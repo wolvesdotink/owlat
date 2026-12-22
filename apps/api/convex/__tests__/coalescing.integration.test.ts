@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
-import { COALESCE_MAX_WAIT_MULTIPLIER } from '../agent/coalescing';
+import { COALESCE_MAX_WAIT_MULTIPLIER, processCoalescedBatch } from '../agent/coalescing';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
 
 // The flow under test schedules the functions below, which this suite's
@@ -251,5 +251,28 @@ describe('coalescing.processCoalescedBatch', () => {
 		const threadId = await makeThread(t);
 		// No messages, no batch — must not throw.
 		await t.mutation(internal.agent.coalescing.processCoalescedBatch, { threadId });
+	});
+
+	it('reads only the waiting messages of a long thread', async () => {
+		const t = convexTest(schema, modules);
+		const threadId = await makeThread(t);
+		const base = Date.now();
+		for (let i = 0; i < 50; i++) {
+			const id = await makeMessage(t, threadId, base + i);
+			await t.run((ctx) => ctx.db.patch(id, { processingStatus: 'sent' }));
+		}
+		const latest = await makeMessage(t, threadId, base + 100);
+
+		const documentsRead = await t.run(async (ctx) => {
+			await (
+				processCoalescedBatch as unknown as {
+					_handler: (c: unknown, a: { threadId: Id<'conversationThreads'> }) => Promise<void>;
+				}
+			)._handler(ctx, { threadId });
+			return (await ctx.meta.getTransactionMetrics()).documentsRead.used;
+		});
+		expect(documentsRead).toBeLessThanOrEqual(2);
+		const started = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
+		expect(started.map((job) => job.args[0])).toEqual([{ inboundMessageId: latest }]);
 	});
 });

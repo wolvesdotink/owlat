@@ -120,13 +120,12 @@ export const processCoalescedBatch = internalMutation({
 		for (const batch of batches) await ctx.db.delete(batch._id);
 
 		// All messages on this thread still waiting at the gate.
-		const pending = (
-			await ctx.db
-				.query('inboundMessages')
-				.withIndex('by_thread', (q) => q.eq('threadId', args.threadId))
-				.collect()
-		) // bounded: one thread's inbound messages
-			.filter((m) => m.processingStatus === 'received');
+		const pending = await ctx.db
+			.query('inboundMessages')
+			.withIndex('by_thread_and_processing_status', (q) =>
+				q.eq('threadId', args.threadId).eq('processingStatus', 'received')
+			)
+			.collect(); // bounded: one thread's messages the agent has not started on
 
 		if (pending.length === 0) return;
 
