@@ -6,7 +6,13 @@ import { resolveSelectedSet, uidRuns } from '../helpers/seqMap.js';
 import { streamEnvelopes } from '../helpers/folderPaging.js';
 import { holdSequence } from '../helpers/sequenceGate.js';
 import { type FetchEnvelope, formatEnvelope, formatFlags, formatInternalDate } from './format.js';
-import { type BodySectionRequest, bodySectionParts, parseBodySectionItem } from './bodySection.js';
+import {
+	type BodySectionRequest,
+	bodySectionParts,
+	parseBodySectionItem,
+	partialsReachEnd,
+} from './bodySection.js';
+import { finishPartialRead, readForPartial } from './partialReads.js';
 import { serverFailure } from '../helpers/replies.js';
 import {
 	downloadRaw,
@@ -166,11 +172,29 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 				};
 
 				type Row = { seq: number; m: FetchEnvelope };
+				// One message read in chunks: its bytes are kept between the
+				// commands (see partialReads.ts), so only the first downloads it.
+				const sendPartial = async (row: Row): Promise<void> => {
+					signal.throwIfAborted();
+					const { _id: id, flagSeen } = row.m;
+					const [seen, raw] = await Promise.all([
+						markSeenBatch(deps.convex, setsSeen && !flagSeen ? [id] : []),
+						readForPartial(id, async () =>
+							downloadRaw((await mintRawUrls(deps.convex, [id])).get(id), signal)
+						),
+					]);
+					signal.throwIfAborted();
+					if (raw !== null && partialsReachEnd(bodyRequests, raw)) finishPartialRead(id);
+					await emit(row, seen.get(id), raw);
+				};
+				const isPartialRead = resolved.length === 1 && bodyRequests.some((b) => b.partial);
+
 				// Per chunk: one \Seen write and one URL mint, side by side,
 				// then the downloads in parallel and the responses in order.
 				// The implicit \Seen still lands before the chunk's FLAGS are
 				// emitted, so each response reflects the new flag set.
 				const sendChunk = async (chunk: Row[]): Promise<void> => {
+					if (isPartialRead) return sendPartial(chunk[0]!);
 					// A cancelled FETCH marks nothing \Seen and mints nothing
 					// past the chunk it was on.
 					signal.throwIfAborted();
