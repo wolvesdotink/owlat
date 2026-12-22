@@ -3,7 +3,8 @@
  * what was written, never the quote or the signature; gaps are counted in what
  * was written only; the backend's "gaps left" refusal is recognised by code.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import * as draftText from '~/utils/postboxDraftText';
 import {
 	aiTextToHtml,
 	authoredTextGaps,
@@ -64,6 +65,17 @@ describe('freshDraftGaps / freshDraftText', () => {
 	it('counts gaps in what was written, not in the quote', () => {
 		const body = `<p>Attached. [[the PO number]]</p>${QUOTE}`;
 		expect(freshDraftGaps(body).map((g) => g.label)).toEqual(['the PO number']);
+	});
+
+	it('never turns the quoted original into text', () => {
+		// `draftTextParts` builds the text of both halves.
+		const bothHalves = vi.spyOn(draftText, 'draftTextParts');
+		const toText = vi.spyOn(draftText, 'draftPlainText');
+		freshDraftGaps(`<p>Attached.</p>${QUOTE}`);
+		expect(bothHalves).not.toHaveBeenCalled();
+		expect(toText.mock.calls).toEqual([['<p>Attached.</p><br><br>']]);
+		bothHalves.mockRestore();
+		toText.mockRestore();
 	});
 
 	it('reads the written text without the signature or the quote', () => {
