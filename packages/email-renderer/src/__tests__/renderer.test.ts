@@ -763,7 +763,7 @@ describe('nested item spacing and background', () => {
 			.map((block) => renderBlockFragment(block))
 			.join('');
 		expect(html).toContain(
-			'style="background-color:#eeeeee"><tr><td style="padding:2px 6px 2px 6px"><table cellpadding="0"'
+			'style="background-color:#eeeeee"><tr><td style="padding:2px 6px 2px 6px"><table width="100%" cellpadding="0"'
 		);
 		expect(html).toContain(
 			'style="background-color:#dddddd"><tr><td style="padding:2px 6px 2px 6px">'

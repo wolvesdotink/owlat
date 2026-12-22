@@ -14,6 +14,7 @@ import { fullSupport, type ContainerBlockContent, type EditorBlock } from '@owla
 import { DEFAULT_BLOCK_MARGIN, DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext, ampPaddedItems } from '../_items';
+import { innerWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { gradientToCssOrEmpty } from '../../helpers/gradient';
 import { msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
@@ -35,11 +36,11 @@ const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'none'] as const;
 
 const renderRoot = (
 	content: ContainerBlockContent,
-	ctx: { baseWidth: number },
+	width: number,
 	walk: (child: EditorBlock, w: number, p: 'container') => string
 ): string => {
 	const maxWidthPercent = px(content.maxWidth, 100);
-	const effectiveWidth = toPixelWidth(maxWidthPercent, ctx.baseWidth);
+	const effectiveWidth = toPixelWidth(maxWidthPercent, width);
 	return content.items
 		.map((item) => walk(itemToBlock(item), effectiveWidth, 'container'))
 		.filter(Boolean)
@@ -48,7 +49,7 @@ const renderRoot = (
 
 const renderNested = (
 	content: ContainerBlockContent,
-	baseWidth: number,
+	width: number,
 	walk: (child: EditorBlock, w: number, p: 'container') => string
 ): string => {
 	const paddingTop = px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop);
@@ -65,14 +66,20 @@ const renderNested = (
 	const bgColor = content.backgroundColor || 'transparent';
 	const maxWidthPercent = px(content.maxWidth, 100);
 
-	const pixelWidth = toPixelWidth(maxWidthPercent, baseWidth);
+	const pixelWidth = toPixelWidth(maxWidthPercent, width);
+	const hasBorder = borderWidth > 0 && borderStyle !== 'none';
+	const childWidth = innerWidth(
+		pixelWidth,
+		paddingLeft,
+		paddingRight,
+		hasBorder ? 2 * borderWidth : 0
+	);
 
 	const childHtml = content.items
-		.map((item) => walk(itemToBlock(item), pixelWidth, 'container'))
+		.map((item) => walk(itemToBlock(item), childWidth, 'container'))
 		.filter(Boolean)
 		.join('');
 
-	const hasBorder = borderWidth > 0 && borderStyle !== 'none';
 	const borderCss = hasBorder
 		? `border:${borderWidth}px ${borderStyle} ${escapeCss(borderColor)};`
 		: '';
@@ -86,7 +93,6 @@ const renderNested = (
 	const bgSize = content.backgroundSize || 'cover';
 	const bgImageCss = bgImage ? backgroundImageCss(escapeCssUrl(bgImage), bgPosition, bgSize) : '';
 
-	const msoTdStyle = [bgCss, borderCss].filter(Boolean).join('');
 	const marginStyle =
 		marginTop > 0 || marginBottom > 0
 			? `margin:${marginTop}px auto ${marginBottom}px auto;`
@@ -106,7 +112,7 @@ const renderNested = (
 	}
 	if (!bgImage) {
 		parts.push(
-			`<!--[if mso]><table width="${pixelWidth}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td style="${msoTdStyle}"><![endif]-->`
+			`<!--[if mso]><table width="${pixelWidth}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`
 		);
 	}
 
@@ -141,11 +147,11 @@ export const containerModule: BlockModule<'container'> = {
 		return !content.items || content.items.length === 0;
 	},
 
-	html({ content, ctx, placement, walk }) {
+	html({ content, placement, walk, width }) {
 		if (placement === 'root') {
-			return renderRoot(content, ctx, walk as never);
+			return renderRoot(content, width, walk as never);
 		}
-		return renderNested(content, ctx.baseWidth, walk as never);
+		return renderNested(content, width, walk as never);
 	},
 
 	plaintext({ content, walk }) {

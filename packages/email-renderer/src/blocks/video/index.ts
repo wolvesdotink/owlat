@@ -15,7 +15,6 @@ import { fullSupport, type VideoBlockContent } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { cssColorOr, escapeAttr, sanitizeUrl } from '../../sanitize';
-import { sectionContentWidth } from '../../helpers/contentWidth';
 import { hideFromOutlook } from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
 import { SEPARATE_BORDERS } from '../../helpers/table';
@@ -48,13 +47,10 @@ const vmlFill = (color: string): string => {
 	return `<v:fill color="#${hex}" opacity="${opacity}%" />`;
 };
 
-export const renderVideoContent = (content: VideoBlockContent, baseWidth: number): string => {
+export const renderVideoContent = (content: VideoBlockContent, availableWidth: number): string => {
 	if (!content.thumbnailUrl || !content.videoUrl) return '';
 
-	const width = Math.min(
-		toPixelWidth(content.width, baseWidth),
-		sectionContentWidth(content, baseWidth)
-	);
+	const width = toPixelWidth(content.width, availableWidth);
 	const height = Math.round(width * ASPECT_RATIO);
 	const playSize = Math.min(px(content.playButtonSize, 64), height);
 	const playColor = cssColorOr(content.playButtonColor, DEFAULT_PLAY_COLOR);
@@ -103,11 +99,11 @@ export const videoModule: BlockModule<'video'> = {
 		return !content.thumbnailUrl || !content.videoUrl;
 	},
 
-	html({ block, content, ctx }) {
+	html({ block, content, ctx, width }) {
 		const transformed = ctx.linkTransform
 			? { ...content, videoUrl: transformUrl(content.videoUrl, 'video', block.id, ctx) }
 			: content;
-		return renderVideoContent(transformed, ctx.baseWidth);
+		return renderVideoContent(transformed, width);
 	},
 
 	amp({ content }) {

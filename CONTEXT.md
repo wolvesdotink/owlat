@@ -53,10 +53,10 @@ _hero_ (inside a `hero` block). A Block declares which placements it allows.
 _Avoid_: Slot, position, location.
 
 **Allotted width**:
-The pixel width budget the parent passes down to a Block. At root it's
-`baseWidth` (default 600). Inside a column it's the column's share of the
-parent. Blocks use this for VML width math and image sizing — they never
-assume 600px.
+The pixel width a Block's own content may take: what is left of the space the
+parent gives it once every margin, border and padding around it is drawn.
+Blocks use it wherever Outlook needs pixels and never assume the email's full
+width.
 
 **Walker**:
 The recursion that descends the Block tree applying placement-specific

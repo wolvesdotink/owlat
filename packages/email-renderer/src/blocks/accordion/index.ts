@@ -17,8 +17,13 @@ import {
 	checkedToggleSupport,
 	hideFromOutlook,
 } from '../../helpers/interactive';
+import { innerWidth } from '../../helpers/contentWidth';
 import { px } from '../../helpers/padding';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
+
+/** Pixels around a section's items. */
+const CONTENT_PADDING = 16;
+const FRAME_BORDER = 1;
 
 const GATE = '.owlat-acc-gate:checked~div';
 const OPEN = '.owlat-acc-toggle:checked+table';
@@ -47,7 +52,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 		);
 	},
 
-	html({ block, content, ctx, walk }) {
+	html({ block, content, ctx, walk, width }) {
 		const headerBg = escapeCss(content.headerBackgroundColor || '#f5f5f5');
 		const headerColor = escapeCss(content.headerTextColor || '#333333');
 		const headerFontSize = px(content.headerFontSize, 0) || 16;
@@ -60,6 +65,8 @@ export const accordionModule: BlockModule<'accordion'> = {
 		// accordion in the same email close this one's open section.
 		const radioGroupName = `owlat-accordion-${escapeAttr(block.id)}`;
 
+		const itemWidth = innerWidth(width, 2 * FRAME_BORDER, 2 * CONTENT_PADDING);
+
 		const sections = content.sections
 			.map((section, idx) => {
 				const isInitiallyExpanded = content.initialExpanded === idx;
@@ -69,7 +76,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 				const checkedAttr = isInitiallyExpanded ? ' checked' : '';
 
 				const childHtml = section.items
-					.map((item) => walk(itemToBlock(item), ctx.baseWidth, 'container'))
+					.map((item) => walk(itemToBlock(item), itemWidth, 'container'))
 					.filter(Boolean)
 					.join('');
 
@@ -87,7 +94,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:right;color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
 					) +
 					`${escapeHtml(section.title)}</label></td></tr></table>` +
-					`<table class="owlat-acc-content" width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${contentBg};padding:16px">` +
+					`<table class="owlat-acc-content" width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${contentBg};padding:${CONTENT_PADDING}px">` +
 					childHtml +
 					`</td></tr></table></div>`
 				);
@@ -101,7 +108,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 
 		const radiusCss = borderRadius > 0 ? `border-radius:${borderRadius}px;overflow:hidden;` : '';
 
-		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td>${gate}<div style="border:1px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
+		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td>${gate}<div style="border:${FRAME_BORDER}px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
 	},
 
 	plaintext({ content, walk }) {

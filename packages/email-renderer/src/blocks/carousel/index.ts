@@ -12,7 +12,6 @@ import type { BlockModule, Placement } from '../_module';
 import type { RenderContext } from '../../types';
 import { cssColorOr, escapeAttr, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
-import { sectionContentWidth } from '../../helpers/contentWidth';
 import {
 	addInteractiveRules,
 	checkedToggleSupport,
@@ -39,7 +38,8 @@ const carouselRules = (count: number): string => {
 const renderCarouselContent = (
 	content: CarouselBlockContent,
 	ctx: RenderContext,
-	blockId: string
+	blockId: string,
+	imageWidth: number
 ): string => {
 	const images = content.images;
 	if (!images || images.length === 0) return '';
@@ -51,7 +51,6 @@ const renderCarouselContent = (
 	const radius = px(content.borderRadius, 0);
 	const borderRadius = radius ? `border-radius:${radius}px;` : '';
 	const thumbnailWidth = px(content.thumbnailWidth, 0);
-	const imageWidth = sectionContentWidth(content, ctx.baseWidth);
 
 	const radios = images
 		.map(
@@ -113,7 +112,7 @@ export const carouselModule: BlockModule<'carousel'> = {
 		);
 	},
 
-	html({ block, content, ctx }) {
+	html({ block, content, ctx, width }) {
 		const transformed = ctx.linkTransform
 			? {
 					...content,
@@ -125,7 +124,7 @@ export const carouselModule: BlockModule<'carousel'> = {
 					})),
 				}
 			: content;
-		return renderCarouselContent(transformed, ctx, block.id);
+		return renderCarouselContent(transformed, ctx, block.id, width);
 	},
 
 	plaintext({ content }) {

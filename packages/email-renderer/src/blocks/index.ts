@@ -1,5 +1,6 @@
 import type { EditorBlock, ColumnItem, ContainerItem } from '@owlat/shared';
 import type { RenderContext } from '../types';
+import { sectionContentWidth } from '../helpers/contentWidth';
 import { wrapSection } from '../helpers/table';
 import { outlineChangedBlock } from '../helpers/diffOutline';
 import type { BlockLayout, BlockModule, BlockOf, HtmlWalk, Placement, RenderArgs } from './_module';
@@ -103,12 +104,13 @@ const wrapForPlacement = (
  * to the legacy switch.
  *
  * Verifies the module accepts the placement (defaults to `['root']`) and
- * applies the Walker-owned wrapping.
+ * applies the Walker-owned wrapping. `outerWidth` is the space the block sits
+ * in, wrapping included.
  */
 const dispatchBlockModule = (
 	block: EditorBlock,
 	ctx: RenderContext,
-	width: number,
+	outerWidth: number,
 	placement: Placement
 ): string | null => {
 	const mod = moduleFor(block.type);
@@ -137,6 +139,10 @@ const dispatchBlockModule = (
 		}
 	};
 
+	const m = mod as BlockModule<T>;
+	const layout = m.layout?.(typed.content);
+	const width =
+		placement === 'root' ? sectionContentWidth(typed.content, outerWidth, layout) : outerWidth;
 	const args: RenderArgs<T> = {
 		block: typed,
 		content: typed.content,
@@ -145,13 +151,11 @@ const dispatchBlockModule = (
 		placement,
 		walk,
 	};
-	const m = mod as BlockModule<T>;
 	m.preflight?.(args);
 	const responsive = m.responsiveCss?.(args);
 	if (responsive) {
 		for (const rule of responsive) ctx.responsiveRules.push(rule);
 	}
-	const layout = m.layout?.(typed.content);
 	const inner = m.html(args);
 	return outlineChangedBlock(block.id, wrapForPlacement(block, inner, ctx, placement, layout), ctx);
 };

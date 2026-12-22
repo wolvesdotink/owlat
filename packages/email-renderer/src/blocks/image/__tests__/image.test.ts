@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { imageModule } from '../index';
 import { validateBlocks } from '../../../validator';
-import type { ImageBlockContent } from '@owlat/shared';
+import { renderEmailHtml } from '../../../renderer';
+import type { EditorBlock, ImageBlockContent } from '@owlat/shared';
 import type { RenderArgs } from '../../_module';
 import type { RenderContext } from '../../../types';
 
@@ -16,6 +17,37 @@ const args = (
 	width: 600,
 	placement,
 	walk: () => '',
+});
+
+describe('image width on a phone', () => {
+	const picture = { src: 'https://example.com/img.jpg', alt: '', align: 'center' } as const;
+	const inColumn = (content: ImageBlockContent) => ({ ...args(content, 'column'), width: 266 });
+
+	it('fills its box at 100%, with the pixel width only as the attribute for Outlook', () => {
+		const html = imageModule.html(inColumn({ ...picture, width: 100 }));
+		expect(html).toMatch(/<table width="100%"[^>]*><tr><td><img [^>]*width="266"[^>]*>/);
+		expect(html).toContain('width:100%;border:0');
+		expect(html).not.toContain('width:266px');
+	});
+
+	it('keeps the size of a narrower image', () => {
+		const html = imageModule.html(inColumn({ ...picture, width: 50 }));
+		expect(html).toContain('width="133"');
+		expect(html).toContain('width:133px;max-width:100%');
+	});
+
+	it('gives a narrower fluid image a full-width table to grow in', () => {
+		const html = imageModule.html(inColumn({ ...picture, width: 50, fluidOnMobile: true }));
+		expect(html).toMatch(/<table class="owlat-col-table"[^>]*><tr><td><img [^>]*owlat-fluid-img/);
+	});
+
+	it('drops a fixed height on a phone, so the image keeps its proportions', () => {
+		const block = { id: 'i', type: 'image', content: { ...picture, width: 100, height: 300 } };
+		const html = renderEmailHtml([block as EditorBlock, block as EditorBlock]);
+		expect(html).toContain('height:300px');
+		expect(html).toContain('class="owlat-img-height"');
+		expect(html.split('.owlat-img-height{height:auto!important}')).toHaveLength(2);
+	});
 });
 
 describe('imageModule.html', () => {

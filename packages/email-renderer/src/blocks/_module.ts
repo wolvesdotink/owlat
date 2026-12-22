@@ -61,7 +61,10 @@ export const itemToBlock = (item: { id: string; type: string; content: unknown }
 export type BlockOf<T extends BlockType> = Extract<EditorBlock, { type: T }>;
 export type ContentOf<T extends BlockType> = BlockOf<T>['content'];
 
-/** Walker recursion entry for HTML — composite blocks call this for each child. */
+/**
+ * Walker recursion entry for HTML — composite blocks call this for each child.
+ * `childWidth` is what is left inside the parent's own padding and border.
+ */
 export type HtmlWalk = (
 	child: EditorBlock,
 	childWidth: number,
@@ -77,7 +80,12 @@ export interface RenderArgs<T extends BlockType> {
 	/** Convenience alias for `block.content`. */
 	content: ContentOf<T>;
 	ctx: RenderContext;
-	/** Pixel width budget at this placement. baseWidth at root, column-share inside columns. */
+	/**
+	 * Pixels the block's own HTML may use. At root the Walker has already taken
+	 * off the section's margin, border and padding, so nothing here may be wider.
+	 * A nested item draws its own shell and takes that off itself
+	 * (`nestedItemContentWidth`).
+	 */
 	width: number;
 	placement: Placement;
 	/** Recursion entry for composite blocks (columns/container/hero). */
