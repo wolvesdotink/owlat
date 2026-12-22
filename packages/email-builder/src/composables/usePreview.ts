@@ -72,6 +72,8 @@ export interface UsePreviewReturn {
 	previewDevice: Ref<PreviewDevice>;
 	previewDarkMode: Ref<boolean>;
 	generatedHtml: Ref<string>;
+	/** The email as sent: `generatedHtml` without the dark-mode preview. */
+	sentHtml: Ref<string>;
 	isGeneratingHtml: Ref<boolean>;
 	plainText: Ref<string>;
 	/** The generated plain text WITHOUT preview variable substitution. */
@@ -141,6 +143,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const previewDevice = ref<PreviewDevice>('desktop');
 	const previewDarkMode = ref(false);
 	const generatedHtml = ref('');
+	const sentHtml = ref('');
 	const isGeneratingHtml = ref(false);
 	const plainText = ref('');
 	const plainTextSource = ref('');
@@ -155,6 +158,8 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// Bumped by every content regenerate; AMP is cached against it.
 	let contentVersion = 0;
 	let ampVersion = -1;
+	// The dark-mode setting of the last render.
+	let renderedDark = false;
 	// Block validation for the current content, shared with health scoring.
 	// `undefined` when validation threw, so health scoring runs its own pass.
 	let contentValidationIssues: ValidationIssue[] | undefined;
@@ -361,9 +366,12 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 
 	// HTML and its analysis, keeping the previous render as the diff baseline.
 	// Shared by the dark-mode path, which changes nothing else.
-	const renderHtml = () => {
+	const renderHtml = ({ sentHtmlIsCurrent = false } = {}) => {
 		previousHtml.value = generatedHtml.value;
-		generatedHtml.value = generateEmailHtml(previewDarkMode.value);
+		const dark = previewDarkMode.value;
+		if (dark && !sentHtmlIsCurrent) sentHtml.value = generateEmailHtml();
+		generatedHtml.value = generateEmailHtml(dark);
+		if (!dark) sentHtml.value = generatedHtml.value;
 		analyzeHtml();
 	};
 
@@ -378,12 +386,17 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		plainTextSource.value = rawPlainText;
 		plainText.value = fillVariables(rawPlainText, false);
 		validateContent();
+		renderedDark = previewDarkMode.value;
 		renderHtml();
 		syncAmp();
 	};
 
+	// A dark-mode change leaves the email as sent alone. Any other call follows a
+	// change of what the email holds.
 	const regenerateHtml = () => {
-		renderHtml();
+		const sentHtmlIsCurrent = previewDarkMode.value !== renderedDark && !!sentHtml.value;
+		renderedDark = previewDarkMode.value;
+		renderHtml({ sentHtmlIsCurrent });
 	};
 
 	// Toggle preview mode
@@ -427,6 +440,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		previewDevice,
 		previewDarkMode,
 		generatedHtml,
+		sentHtml,
 		isGeneratingHtml,
 		plainText,
 		plainTextSource,

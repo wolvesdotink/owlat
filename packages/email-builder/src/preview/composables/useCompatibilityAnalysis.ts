@@ -31,7 +31,7 @@ const cssFeatureMap: Record<string, string> = {
 	grid: 'css-display-grid',
 	'grid-template': 'css-grid-template',
 	'max-width': 'css-max-width',
-	'min-width': 'css-width',
+	'min-width': 'css-min-width',
 	position: 'css-position',
 	'text-shadow': 'css-text-shadow',
 	'letter-spacing': 'css-letter-spacing',
@@ -50,7 +50,7 @@ const cssFeatureMap: Record<string, string> = {
 	'mix-blend-mode': 'css-mix-blend-mode',
 	'text-decoration': 'css-text-decoration',
 	'text-transform': 'css-text-transform',
-	'word-wrap': 'css-overflow-wrap',
+	'word-wrap': 'css-word-wrap',
 	'overflow-wrap': 'css-overflow-wrap',
 };
 
@@ -116,14 +116,14 @@ const problematicPatterns: Array<{
 	},
 	{
 		pattern: /@media\s*\(/i,
-		message: 'Media queries have limited support in Gmail and some clients',
+		message: 'This client ignores media queries and shows the desktop layout',
 		messageKey: 'builder.analysis.compatibility.issues.mediaQueries',
 		severity: 'info',
 		feature: 'css-at-media',
 	},
 	{
 		pattern: /background-image\s*:\s*url/i,
-		message: 'Background images are not supported in Outlook (Windows)',
+		message: 'This client does not show CSS background images',
 		messageKey: 'builder.analysis.compatibility.issues.backgroundImage',
 		severity: 'warning',
 		feature: 'css-background-image',
@@ -151,7 +151,7 @@ const problematicPatterns: Array<{
 	},
 	{
 		pattern: /<form/i,
-		message: 'Forms are not supported in most email clients',
+		message: 'This client removes forms',
 		messageKey: 'builder.analysis.compatibility.issues.form',
 		severity: 'error',
 		feature: 'html-form',
@@ -164,7 +164,7 @@ const problematicPatterns: Array<{
 	},
 	{
 		pattern: /:hover/i,
-		message: 'Hover states are not supported in Gmail and mobile clients',
+		message: 'This client ignores hover styles',
 		messageKey: 'builder.analysis.compatibility.issues.hover',
 		severity: 'info',
 		feature: 'css-pseudo-class-hover',
@@ -177,6 +177,18 @@ const problematicPatterns: Array<{
 		feature: 'css-at-font-face',
 	},
 ];
+
+/**
+ * The email without what Owlat adds for single clients: the markup for Outlook
+ * on Windows, and its own style elements, whose rules are written to be ignored
+ * where they are not supported. The author can change neither.
+ */
+const withoutOwnFallbacks = (html: string): string =>
+	html
+		.replace(/<!--\[if (?:gte )?mso[^\]]*\]>[\s\S]*?<!\[endif\]-->/gi, '')
+		.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, (style) =>
+			style.includes('.owlat-') ? '' : style
+		);
 
 interface AnalysisOptions {
 	clients?: EmailClient[];
@@ -234,7 +246,8 @@ export function useCompatibilityAnalysis(): {
 	}
 
 	/**
-	 * Get list of clients that don't support a feature
+	 * Get list of clients that don't support a feature. Partial support is left
+	 * out: nearly every property is partial somewhere, for values Owlat never writes.
 	 */
 	function getUnsupportedClients(
 		feature: CanIEmailFeature,
@@ -242,7 +255,7 @@ export function useCompatibilityAnalysis(): {
 	): EmailClient[] {
 		return clients.filter((client) => {
 			const support = getClientSupport(feature, client);
-			return support === 'n' || support === 'a';
+			return support === 'n';
 		});
 	}
 
@@ -315,10 +328,11 @@ export function useCompatibilityAnalysis(): {
 	 * when the analysis failed (then `error` says why).
 	 */
 	async function analyzeHtml(
-		html: string,
+		emailHtml: string,
 		options: AnalysisOptions = {}
 	): Promise<CompatibilityReport | null> {
 		const current = ++generation;
+		const html = withoutOwnFallbacks(emailHtml);
 		isAnalyzing.value = true;
 		error.value = null;
 
@@ -356,6 +370,7 @@ export function useCompatibilityAnalysis(): {
 						const featureData = getFeatureBySlug(feature);
 						if (featureData) {
 							const unsupported = getUnsupportedClients(featureData, clientsToCheck);
+							if (unsupported.length === 0) continue;
 							affectedClients.push(...unsupported.map((c) => c.name));
 						}
 					}

@@ -126,6 +126,7 @@ const {
 	previewMode,
 	previewDarkMode,
 	previewHtml,
+	previewSentHtml,
 	isGeneratingHtml,
 	previewPlainText,
 	previewPlainTextSource,
@@ -317,6 +318,7 @@ const canvasInnerElement = computed(
 		<div v-if="previewMode !== 'edit'" class="flex-1 overflow-hidden">
 			<PreviewPanel
 				:html="previewHtml"
+				:sent-html="previewSentHtml"
 				:subject="previewSubject"
 				:preheader="previewPreheader"
 				:is-generating="isGeneratingHtml"
