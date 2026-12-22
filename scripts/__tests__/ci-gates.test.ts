@@ -24,11 +24,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
 	GATE_GLOBAL_INPUTS,
+	LINT_LEGS,
 	PLUGIN_GRAPH_INPUTS,
 	PLUGIN_SMOKES,
 	ROOT_GATES,
 	SCRIPTS_TYPECHECK_INPUTS,
 	gateCommand,
+	gatesOf,
 	listCommands,
 } from '../ci/gates';
 import { gateSelected, matchesAny } from '../ci/selection';
@@ -213,11 +215,12 @@ describe('root gate manifest', () => {
 			'bun packages/plugin-codegen/src/cli.ts --boundaries-only'
 		);
 		expect(() => listCommands('other')).toThrow(/usage/);
+		expect(() => listCommands('gates', 'other')).toThrow(/usage/);
 	});
 });
 
 describe('scripts/ci-gate.sh', () => {
-	const runGate = (mode: string) => {
+	const runGate = (...args: string[]) => {
 		const bin = mkdtempSync(join(tmpdir(), 'owlat-ci-gate-'));
 		try {
 			const log = join(bin, 'calls.log');
@@ -234,7 +237,7 @@ describe('scripts/ci-gate.sh', () => {
 				});
 			const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env['PATH']}` };
 			delete env['TURBO_CONCURRENCY'];
-			execFileSync('bash', [join(REPOSITORY_ROOT, 'scripts/ci-gate.sh'), mode], {
+			execFileSync('bash', [join(REPOSITORY_ROOT, 'scripts/ci-gate.sh'), ...args], {
 				env,
 				stdio: 'ignore',
 			});
@@ -250,6 +253,24 @@ describe('scripts/ci-gate.sh', () => {
 			'bunx turbo lint --filter=!@owlat/desktop',
 			...ROOT_GATES.map((entry) => gateCommand(entry).join(' ')),
 		]);
+	});
+
+	it('runs in the legs of the CI lint job, together, what the whole gate runs', () => {
+		const legs = LINT_LEGS.map((leg) => runGate('lint', leg));
+		expect(legs.flat().sort()).toEqual(runGate('lint').sort());
+		// The one gate that reads what the smokes build runs after them.
+		expect(legs[0]).toEqual([
+			...PLUGIN_SMOKES.map((smoke) => smoke.command.join(' ')),
+			'bunx turbo lint --filter=!@owlat/desktop',
+			...gatesOf('workspaces').map((entry) => gateCommand(entry).join(' ')),
+		]);
+		expect(gatesOf('workspaces').map((entry) => entry.name)).toEqual(['plugin-imports']);
+		expect(() => runGate('lint', 'other')).toThrow();
+		expect(() => runGate('verify', 'gates')).toThrow();
+	});
+
+	it('has a CI runner for every leg', () => {
+		expect(read('.github/workflows/test.yml')).toContain(`leg: [${LINT_LEGS.join(', ')}]`);
 	});
 
 	it('adds typecheck, tests and the scripts/ typecheck in verify mode', () => {

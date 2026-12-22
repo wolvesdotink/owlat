@@ -1,8 +1,10 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { packageCoverage } from '../../vitest.shared';
+import { SizeBalancedSequencer } from '../../vitest.sharding';
 import { scheduledFailureSeam } from './convex/__tests__/helpers/scheduledFailureSeam';
 import { creationTimeSeam } from './convex/__tests__/helpers/creationTimeSeam';
+import { frozenClockSeam } from './convex/__tests__/helpers/frozenClockSeam';
 import { storageStoreSeam } from './convex/__tests__/helpers/storageStoreSeam';
 import { PARALLEL_GATE_TIMEOUT_MS, POPULATION_SUITE_TIMEOUT_MS } from '../../vitest.timeouts';
 
@@ -34,11 +36,13 @@ export default defineConfig({
 	// Lets the scheduled-failure gate (vitest.setup.ts) see a throwing scheduled
 	// function even while a test has console.error mocked, and lets a test give
 	// documents one shared `_creationTime` (helpers/creationTimeSeam.ts), and
+	// keeps a frozen clock still across transactions (helpers/frozenClockSeam.ts), and
 	// keeps parallel blob stores in one action from racing convex-test's
 	// transaction flag (helpers/storageStoreSeam.ts).
-	plugins: [scheduledFailureSeam(), creationTimeSeam(), storageStoreSeam()],
+	plugins: [scheduledFailureSeam(), creationTimeSeam(), frozenClockSeam(), storageStoreSeam()],
 	test: {
 		setupFiles: ['./vitest.setup.ts'],
+		sequence: { sequencer: SizeBalancedSequencer },
 		server: { deps: { inline: ['convex-test'] } },
 		// Every test builds a convex-test harness whose module graph its worker
 		// imports lazily: the HTTP router's whole `convex/` tree on an integration
