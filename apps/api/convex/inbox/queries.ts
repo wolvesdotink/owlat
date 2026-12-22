@@ -31,7 +31,7 @@ import { liveNotices, readPendingReview } from './clarificationHold';
 import { countPendingReview } from './reviewQueueCount';
 import { redactContactCapabilityFields } from '../contacts/listing';
 import { openConversationThreadPreview } from '../lib/messageBody';
-import { openInboundMessageRow, openInboundMessageRows } from '../lib/messageBodyInbound';
+import { openInboundMessageRows, reviewQueueMessage } from '../lib/messageBodyInbound';
 
 /**
  * Enrich a loaded page of threads for the team-inbox list DNA. Shared by the
@@ -294,7 +294,7 @@ export const getReviewQueue = publicQuery({
 				const thread = msg.threadId ? await ctx.db.get(msg.threadId) : null;
 				const contact = msg.contactId ? await ctx.db.get(msg.contactId) : null;
 				return {
-					message: await openInboundMessageRow(msg),
+					message: await reviewQueueMessage(msg, thread !== null),
 					thread: thread ? await openConversationThreadPreview(thread) : null,
 					contact: contact ? redactContactCapabilityFields(contact) : null,
 				};

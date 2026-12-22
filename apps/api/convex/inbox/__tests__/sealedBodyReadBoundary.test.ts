@@ -139,13 +139,33 @@ describe('inboundMessages read boundary — sealed bodies leave as plaintext', (
 		expectPlaintextBody(result!.messages[0]!);
 	});
 
-	it('getReviewQueue: a pending draft carries a decrypted body', async () => {
+	it('getReviewQueue: a pending draft without a thread carries its decrypted text', async () => {
 		const t = convexTest(schema, modules);
 		await seedSealedInbound(t, { status: 'draft_ready' });
 
 		const queue = await t.query(api.inbox.queries.getReviewQueue, {});
 		expect(queue).toHaveLength(1);
-		expectPlaintextBody(queue[0]!.message);
+		expect(queue[0]!.message.textBody).toBe(TEXT);
+		expect(queue[0]!.message.htmlBody).toBeUndefined();
+	});
+
+	it('getReviewQueue: a pending draft on a thread leaves its body to the thread page', async () => {
+		const t = convexTest(schema, modules);
+		const threadId = await seedThread(t);
+		const messageId = await seedSealedInbound(t, { status: 'draft_ready', threadId });
+		await t.run((ctx: { db: DatabaseWriter }) =>
+			ctx.db.patch(messageId, {
+				headers: 'Received: from mx.sender.test',
+				draftResponse: 'Hallo Ana',
+			})
+		);
+
+		const queue = await t.query(api.inbox.queries.getReviewQueue, {});
+		expect(queue).toHaveLength(1);
+		expect(queue[0]!.message.draftResponse).toBe('Hallo Ana');
+		const sent = JSON.stringify(queue);
+		expect(sent).not.toContain(TEXT);
+		expect(sent).not.toContain('mx.sender.test');
 	});
 
 	it('getQuarantined: the admin review list carries a decrypted body', async () => {
