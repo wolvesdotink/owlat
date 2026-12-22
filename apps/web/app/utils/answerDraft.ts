@@ -20,8 +20,8 @@ import {
 	type DraftGap,
 } from '@owlat/shared/answerMode';
 import type { OperationError } from '@owlat/shared/operationError';
-import { splitQuotedText } from '@owlat/shared/quotedText';
-import { draftTextParts } from '~/utils/postboxDraftText';
+import { splitQuotedHtml, splitQuotedText } from '@owlat/shared/quotedText';
+import { draftPlainText, draftTextParts } from '~/utils/postboxDraftText';
 
 export { aiTextToHtml, splitAnswerBody };
 
@@ -37,7 +37,9 @@ export function replaceAnswerText(bodyHtml: string, text: string): string {
  * a `[[...]]` in the mail being answered belongs to its author).
  */
 export function freshDraftGaps(bodyHtml: string): DraftGap[] {
-	return findDraftGaps(draftTextParts(bodyHtml).fresh);
+	// Runs on every keystroke, and the quoted original can be far larger than the
+	// reply: only the written part is turned into text.
+	return findDraftGaps(draftPlainText(splitQuotedHtml(bodyHtml).fresh));
 }
 
 /** The plain text of what was written, for the ask coverage check. */
