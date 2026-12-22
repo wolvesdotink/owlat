@@ -31,7 +31,7 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"mailauth": "^8.0.6",
+		"mailauth": "^8.2.2",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

@@ -90,17 +90,28 @@ function flagKeys(op: RemoteOpRow): Array<(typeof FLAG_KEYS)[number]> {
 /** `d.queued` by key, built once per deferral object. */
 const queuedByKey = new WeakMap<Deferral, Map<string, number>>();
 
-/** Queue a pass unless one already queued covers it. */
+/**
+ * Queue a pass unless one already queued covers it: the same pass, or one over
+ * everything below a folder above it. Without the second, each of the ops a
+ * pass below a folder finds would queue passes of its own over rows that pass
+ * reads anyway, and every one of them costs a query.
+ */
 function queueScan(d: Deferral, scan: Scan): void {
 	let queued = queuedByKey.get(d);
 	if (!queued) {
 		queued = new Map(d.queued.map((q) => [q.key, q.from]));
 		queuedByKey.set(d, queued);
 	}
-	const key = [scan.field, scan.kind, scan.below ? 'below' : 'at', scan.name].join('|');
+	const keyOf = (name: string, below: boolean) =>
+		[scan.field, scan.kind, below ? 'below' : 'at', name].join('|');
+	const key = keyOf(scan.name, scan.below);
 	const from = scan.newerThan ?? -1;
 	const earlier = queued.get(key);
 	if (earlier !== undefined && earlier <= from) return;
+	for (const folder of selfAndAncestors(scan.name).slice(0, -1)) {
+		const above = queued.get(keyOf(folder, true));
+		if (above !== undefined && above <= from) return;
+	}
 	queued.set(key, from);
 	if (earlier !== undefined) d.queued = d.queued.filter((q) => q.key !== key);
 	d.queued.push({ key, from });

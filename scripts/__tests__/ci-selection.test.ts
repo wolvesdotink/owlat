@@ -122,15 +122,9 @@ describe('CI work selection', () => {
 			desktopSpa: false,
 		};
 		expect(expectedJobs({ ...selection, web: true })).toEqual(
-			expect.arrayContaining([
-				'test-web',
-				'test-web-merge',
-				'test-web-browser',
-				'test-web-node-current',
-			])
+			expect.arrayContaining(['test-web', 'test-web-merge', 'test-web-browser'])
 		);
 		expect(expectedJobs({ ...selection, web: false })).not.toContain('test-web-browser');
-		expect(expectedJobs({ ...selection, web: false })).not.toContain('test-web-node-current');
 	});
 	it('selects the PR work the detect job and check:changed both report', () => {
 		const images = [

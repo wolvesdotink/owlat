@@ -21,34 +21,26 @@
  *   advisories this floor clears (GHSA-cg2g-xh64-v4q7, critical;
  *   GHSA-mrv2-3pqr-j5jr, high).
  *
- * The audit gate does block on the dev-server pair below (GHSA-587h-7wmj-h5pm,
- * high), but only in the networked Security workflow. The floors are asserted
- * on the copies the Nuxt dev server loads, so an override or lockfile change
+ * The audit gate does block on the dev-server advisory below (GHSA-587h-7wmj-h5pm,
+ * high), but only in the networked Security workflow. The floor is asserted
+ * on the copy the Nuxt dev server loads, so an override or lockfile change
  * that slides back to a vulnerable release also fails the script tests:
  *
  * - `vite` as reached from apps/web → nuxt → @nuxt/vite-builder. Vite bundles
  *   its own copy of launch-editor for the open-in-editor middleware, so the
  *   fix ships in vite itself (8.3.3 on the 8.3 line).
- * - `launch-editor` as reached from apps/web → nuxt → @nuxt/devtools, which
- *   opens component source files from the devtools panel.
  *
  * simple-git 3 and its @simple-git/argv-parser 1 have high advisories with no
- * fixed release on those lines, and the fixed simple-git 4 has no default
- * export, so an override breaks the consumer that imports it that way.
- * @nuxt/devtools dropped the dependency in 3.4.3, and the root override keeps
- * it at 3.4.4 or later. The lockfile check fails the script tests when any
- * package brings either line back, instead of only the Security workflow.
+ * fixed release on those lines. The lockfile check fails the script tests when
+ * any package brings either line back, instead of only the Security workflow.
  *
- * The gate blocks on the zod advisory too (GHSA-mrhx-c7xc-m3w5, high), but
- * acknowledges it: @nuxt/content keeps a zod 3 copy that has no fixed release
- * (see check-security-audit.ts). An acknowledgement matches the advisory for
- * every copy, so the 4.6.6 floor apps/api declares is asserted here instead:
+ * The gate blocks on the zod advisory too (GHSA-mrhx-c7xc-m3w5, high).
+ * @nuxt/content declares zod 3, which has no fixed release, but handles zod 4
+ * collection schemas natively, so a root override gives it the hoisted copy:
  *
- * - every other zod copy in bun.lock is 4.6.6 or later;
+ * - every zod copy in bun.lock is 4.6.6 or later;
  * - the copy apps/api imports rejects an oversized capped array before it
- *   parses a single element, which is the fix;
- * - @nuxt/content still requires zod 3. When it moves to zod 4 this fails, and
- *   the acknowledgement goes.
+ *   parses a single element, which is the fix.
  *
  * The gate blocks on happy-dom too (GHSA-834v-8h66-3h79, high): before 21.0.4
  * its ESM compiler pasted a named import's alias into generated code unchecked,
@@ -92,7 +84,6 @@ const webRequire = createRequire(`${REPOSITORY_ROOT}apps/web/package.json`);
 const posthogRequire = createRequire(webRequire.resolve('posthog-js/package.json'));
 const nuxtRequire = createRequire(webRequire.resolve('nuxt/package.json'));
 const viteBuilderRequire = createRequire(nuxtRequire.resolve('@nuxt/vite-builder/package.json'));
-const devtoolsRequire = createRequire(nuxtRequire.resolve('@nuxt/devtools/package.json'));
 
 const apiRequire = createRequire(`${REPOSITORY_ROOT}apps/api/package.json`);
 const { z } = apiRequire('zod') as typeof Zod;
@@ -235,19 +226,9 @@ describe('dev-server editor launching (GHSA-587h-7wmj-h5pm)', () => {
 		const { version } = viteBuilderRequire('vite/package.json') as { version: string };
 		expect(atLeast(version, '8.3.3'), `vite ${version}`).toBe(true);
 	});
-
-	it('resolves the launch-editor release that rejects Windows existence-check bypasses', () => {
-		const { version } = devtoolsRequire('launch-editor/package.json') as { version: string };
-		expect(atLeast(version, '2.14.2'), `launch-editor ${version}`).toBe(true);
-	});
 });
 
 describe('simple-git 3 (GHSA-x6jw-m9v5-85vh and three others)', () => {
-	it('resolves an @nuxt/devtools release without simple-git', () => {
-		const { version } = nuxtRequire('@nuxt/devtools/package.json') as { version: string };
-		expect(atLeast(version, '3.4.3'), `@nuxt/devtools ${version}`).toBe(true);
-	});
-
 	it('locks no simple-git 3 or @simple-git/argv-parser 1 copy', () => {
 		const vulnerable = [
 			...LOCKFILE.matchAll(
@@ -270,11 +251,11 @@ describe('zod (GHSA-mrhx-c7xc-m3w5)', () => {
 		return copies;
 	}
 
-	it('locks every zod copy except the acknowledged @nuxt/content one at 4.6.6 or later', () => {
+	it('locks every zod copy at 4.6.6 or later', () => {
 		const copies = lockedZodCopies();
 		expect(copies.get('zod')).toBeDefined();
 		const vulnerable = [...copies]
-			.filter(([path, version]) => path !== '@nuxt/content/zod' && !atLeast(version, '4.6.6'))
+			.filter(([, version]) => !atLeast(version, '4.6.6'))
 			.map(([path, version]) => `${path}@${version}`);
 		expect(vulnerable).toEqual([]);
 	});
@@ -294,15 +275,6 @@ describe('zod (GHSA-mrhx-c7xc-m3w5)', () => {
 			.max(2)
 			.safeParse(Array.from({ length: 10_000 }, () => 'x'));
 		expect(invalid.error?.issues).toHaveLength(1);
-	});
-
-	it('keeps the acknowledgement only while @nuxt/content requires zod 3', () => {
-		const entry = LOCKFILE.split('\n').find((line) =>
-			line.trimStart().startsWith('"@nuxt/content": [')
-		);
-		const range = entry?.match(/"zod": "([^"]+)"/)?.[1];
-		expect(range, 'drop GHSA-MRHX-C7XC-M3W5 from check-security-audit.ts').toMatch(/^\^3\./);
-		expect(lockedZodCopies().get('@nuxt/content/zod')).toMatch(/^3\./);
 	});
 });
 

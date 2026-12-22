@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { api, internal } from '../../_generated/api';
+import { deferralBudget } from '../external/remoteOpDeferral';
+import { deferOpsBehind } from '../external/remoteOpOrder';
 import { enqueueRemoteOp } from '../external/remoteOps';
 import { modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 
@@ -554,6 +556,32 @@ describe('a long queue keeps draining', () => {
 		]);
 		const moves = (await queuedRows(t)).filter((r) => r.rfc822MessageId === 'a@x.example');
 		expect(moves.filter((r) => r.nextAttemptAt <= Date.now())).toEqual([]);
+	});
+
+	it('reads the folder ops held below a folder once, not once per folder', async () => {
+		const { t, accountId } = await externalMailbox();
+		await insertRows(t, accountId, [
+			row(moveOp('a@x.example', { role: 'inbox' }, { remote: 'Clients/Acme' }), 1),
+			renameRow('Clients', 1),
+			...Array.from({ length: 300 }, (_, i) =>
+				row({ kind: 'deleteFolder', source: { remote: `Clients/${i}` } }, 1)
+			),
+		]);
+		const failed = (await listDue(t, accountId))[0]!.opId;
+		const until = Date.now() + 60_000;
+
+		const { read, leftover } = await t.run(async (ctx) => {
+			const budget = deferralBudget();
+			const before = budget.rows;
+			await deferOpsBehind(ctx, (await ctx.db.get(failed))!, until, budget);
+			return { read: before - budget.rows, leftover: budget.leftover.length };
+		});
+
+		expect(leftover).toBe(0);
+		// The 301 folder ops, and a fixed number of passes that find nothing.
+		expect(read).toBeLessThan(301 + 30);
+		const held = (await queuedRows(t)).filter((r) => r.rfc822MessageId === undefined);
+		expect(held.every((r) => r.nextAttemptAt === until)).toBe(true);
 	});
 
 	it('keeps an unrelated op runnable behind more held folder ops than one deferral pass covers', async () => {

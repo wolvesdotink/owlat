@@ -8,7 +8,7 @@
 # uses bun workspace `catalog:` versions, which only resolve inside the
 # workspace — a standalone `npm install` cannot parse them.
 
-FROM oven/bun:1.4-alpine AS builder
+FROM oven/bun:1.5-alpine AS builder
 WORKDIR /build
 COPY package.json bun.lock* ./
 COPY patches/ patches/

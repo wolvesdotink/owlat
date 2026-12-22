@@ -4,6 +4,10 @@
 # gate added here fires in both places and the two chains cannot drift apart.
 #
 #   bash scripts/ci-gate.sh lint     plugin smokes + turbo lint + the ratchets
+#   bash scripts/ci-gate.sh lint <leg>
+#                                    one leg of that, as CI's lint job splits it
+#                                    over runners (LINT_LEGS in gates.ts); the
+#                                    legs together run exactly what lint runs
 #   bash scripts/ci-gate.sh verify   the same, with turbo typecheck, the scripts/
 #                                    typecheck and test
 #
@@ -19,8 +23,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-case "${1:-}" in
-	lint)
+leg="${2:-}"
+case "${1:-}${leg:+ $leg}" in
+	lint | "lint workspaces" | "lint gates" | "lint script-tests")
 		turbo_tasks=(lint)
 		turbo_concurrency_args=()
 		;;
@@ -32,7 +37,7 @@ case "${1:-}" in
 		turbo_concurrency_args=(--concurrency="${TURBO_CONCURRENCY:-4}")
 		;;
 	*)
-		echo "usage: bash scripts/ci-gate.sh lint|verify" >&2
+		echo "usage: bash scripts/ci-gate.sh lint [workspaces|gates|script-tests] | verify" >&2
 		exit 2
 		;;
 esac
@@ -48,17 +53,19 @@ step() {
 # the Bash 3.2 that macOS ships lacks).
 run_manifest() {
 	local commands line argv
-	commands=$(bun scripts/ci/gates.ts "$1")
-	[[ -n "$commands" ]] || { echo "ci-gate: empty $1 list" >&2; exit 1; }
+	commands=$(bun scripts/ci/gates.ts "$@")
+	[[ -n "$commands" ]] || { echo "ci-gate: empty $* list" >&2; exit 1; }
 	while IFS= read -r line <&3; do
 		read -ra argv <<<"$line"
 		step "${argv[@]}"
 	done 3<<<"$commands"
 }
 
-run_manifest smokes
+if [[ -z "$leg" || "$leg" == workspaces ]]; then
+	run_manifest smokes
 
-step bunx turbo "${turbo_tasks[@]}" "${turbo_concurrency_args[@]}" --filter='!@owlat/desktop'
+	step bunx turbo "${turbo_tasks[@]}" "${turbo_concurrency_args[@]}" --filter='!@owlat/desktop'
+fi
 # scripts/ is not a workspace, so turbo typecheck never reaches it; the root
 # scripts and their tests get their own tsc run (ci:typecheck does the same).
 if [[ "$1" == verify ]]; then
@@ -71,4 +78,4 @@ fi
 # prefix each lint:* entry with `vitest run <file>` instead: that boots vitest
 # once per gate, and a test file without a matching lint:* entry would not run
 # in this gate at all.
-run_manifest gates
+run_manifest gates ${leg:+"$leg"}

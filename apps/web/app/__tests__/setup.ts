@@ -2,10 +2,10 @@
  * Vitest setup file for Vue composable tests
  * Mocks Vue auto-imports that Nuxt provides globally
  */
-import { afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, expect, vi } from 'vitest';
 import { enableAutoUnmountOnce } from '@owlat/ui/__tests__/autoUnmount';
 import { installVueWarnGuard } from './vueWarnings';
-import { registerNuxtComponents } from './nuxtComponents';
 import {
 	ref,
 	computed,
@@ -57,7 +57,19 @@ if (typeof document !== 'undefined') {
 	}
 }
 
-registerNuxtComponents();
+// Every test file runs this setup in a worker of its own, and evaluating the
+// auto-registered components (the UI kit and what it imports) takes several
+// times as long as the rest of it. Most files never render one, so only a file
+// that mounts something loads them: it names test-utils, a `.vue` file, the
+// accessibility audit or a harness, or has a helper of its own beside it. A file
+// this misses fails on the warn guard below ("Failed to resolve component"),
+// not silently; name what it mounts through here.
+const MOUNTS = /@vue\/test-utils|\.vue\b|__tests__\/(?:a11y|\w*Harness)\b|['"]\.\//;
+const testPath = expect.getState().testPath;
+if (!testPath || MOUNTS.test(readFileSync(testPath, 'utf8'))) {
+	const { registerNuxtComponents } = await import('./nuxtComponents');
+	registerNuxtComponents();
+}
 installVueWarnGuard();
 // Every wrapper `mount` / `shallowMount` returns is unmounted after its test,
 // also when an assertion or a wait in it failed, so no component, listener or
