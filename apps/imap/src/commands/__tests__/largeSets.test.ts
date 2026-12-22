@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from 'convex/server';
 import { copyModule } from '../copy/index.js';
 import { moveModule } from '../move/index.js';
-import { storeModule } from '../store/index.js';
+import { STORE_BATCH_SIZE, storeModule } from '../store/index.js';
 import { uidModule } from '../uid/index.js';
 import type {
 	CommandDeps,
@@ -297,7 +297,7 @@ describe('STORE over a large folder', () => {
 		const lines = await run(b.deps, selected(LARGE), store, 'STORE', ['1:*', '+FLAGS', '(\\Seen)']);
 
 		for (const call of b.calls('storeFlags')) {
-			expect((call['messageIds'] as string[]).length).toBeLessThanOrEqual(CONVEX_ARRAY_LIMIT);
+			expect((call['messageIds'] as string[]).length).toBeLessThanOrEqual(STORE_BATCH_SIZE);
 		}
 		const fetches = lines.filter((l) => l.includes(' FETCH '));
 		expect(fetches).toHaveLength(LARGE / 2);

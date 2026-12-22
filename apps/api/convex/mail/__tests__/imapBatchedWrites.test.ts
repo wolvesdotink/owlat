@@ -216,3 +216,85 @@ describe('storeFlags on a batch', () => {
 		expect(folderPatches).toBe(1);
 	});
 });
+
+describe('storeFlags and the conversation', () => {
+	/** Two messages in one thread, with the thread row matching them. */
+	async function seedConversation(t: Test, flags: { flagSeen: boolean; flagFlagged: boolean }) {
+		const mailboxId = await seedMailbox(t);
+		const inboxId = await seedFolder(t, mailboxId, 'inbox');
+		const first = await seedMessage(t, mailboxId, { subject: 'first' });
+		const second = await seedMessage(t, mailboxId, { subject: 'second' });
+		const threadId = await t.run(async (ctx) => {
+			const { threadId } = (await ctx.db.get(first))!;
+			await ctx.db.patch(first, { ...flags, uid: 1 });
+			await ctx.db.patch(second, { ...flags, uid: 2, threadId });
+			const unread = flags.flagSeen ? 0 : 2;
+			await ctx.db.patch(threadId, {
+				messageCount: 2,
+				unreadCount: unread,
+				hasFlagged: flags.flagFlagged,
+			});
+			await ctx.db.patch(inboxId, { unseenCount: unread, totalCount: 2 });
+			return threadId;
+		});
+		const store = (
+			messageIds: Id<'mailMessages'>[],
+			mode: 'set' | 'add' | 'remove',
+			names: string[]
+		) => t.mutation(internal.mail.imap.flags.storeFlags, { messageIds, mode, flags: names });
+		const thread = async () => {
+			const row = (await t.run((ctx) => ctx.db.get(threadId)))!;
+			return { unreadCount: row.unreadCount, hasFlagged: row.hasFlagged };
+		};
+		return { inboxId, first, second, store, thread };
+	}
+
+	it('moves the unread count as messages are read and marked unread again', async () => {
+		const t = convexTest(schema, modules);
+		const c = await seedConversation(t, { flagSeen: false, flagFlagged: false });
+
+		await c.store([c.first], 'add', ['\\Seen']);
+		expect(await c.thread()).toEqual({ unreadCount: 1, hasFlagged: false });
+		// Storing a flag the message already has changes nothing.
+		await c.store([c.first], 'add', ['\\Seen']);
+		expect(await c.thread()).toEqual({ unreadCount: 1, hasFlagged: false });
+		await c.store([c.second], 'add', ['\\Seen']);
+		expect(await c.thread()).toEqual({ unreadCount: 0, hasFlagged: false });
+		await c.store([c.first, c.second], 'remove', ['\\Seen']);
+		expect(await c.thread()).toEqual({ unreadCount: 2, hasFlagged: false });
+	});
+
+	it('keeps the star until the last flagged message loses it', async () => {
+		const t = convexTest(schema, modules);
+		const c = await seedConversation(t, { flagSeen: true, flagFlagged: false });
+
+		await c.store([c.first, c.second], 'add', ['\\Flagged']);
+		expect(await c.thread()).toEqual({ unreadCount: 0, hasFlagged: true });
+		await c.store([c.first], 'remove', ['\\Flagged']);
+		expect(await c.thread()).toEqual({ unreadCount: 0, hasFlagged: true });
+		await c.store([c.second], 'remove', ['\\Flagged']);
+		expect(await c.thread()).toEqual({ unreadCount: 0, hasFlagged: false });
+	});
+
+	it('follows a STORE that replaces the whole flag list', async () => {
+		const t = convexTest(schema, modules);
+		const c = await seedConversation(t, { flagSeen: true, flagFlagged: true });
+
+		await c.store([c.first, c.second], 'set', ['\\Answered']);
+		expect(await c.thread()).toEqual({ unreadCount: 2, hasFlagged: false });
+	});
+
+	it('leaves the folder unread count alone for a snoozed message', async () => {
+		const t = convexTest(schema, modules);
+		const c = await seedConversation(t, { flagSeen: false, flagFlagged: false });
+		// Snoozing took the message out of the folder's count.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(c.first, { snoozedUntil: Date.now() + 3_600_000 });
+			await ctx.db.patch(c.inboxId, { unseenCount: 1 });
+		});
+
+		await c.store([c.first], 'add', ['\\Seen']);
+		expect((await t.run((ctx) => ctx.db.get(c.inboxId)))!.unseenCount).toBe(1);
+		expect(await c.thread()).toEqual({ unreadCount: 1, hasFlagged: false });
+	});
+});
