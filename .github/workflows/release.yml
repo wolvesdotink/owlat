@@ -7,11 +7,12 @@ name: Release (unified)
 #   git tag v0.2.0 && git push origin v0.2.0
 #
 # Releases go through a candidate (docs/RELEASING.md): `bun run release:cut`
-# tags `vX.Y.Z-rc.N`, which runs this whole pipeline (verification, both
-# builds, the install gates and the update gate) and publishes a prerelease
-# that no installer, updater or image alias follows. `bun run release:promote`
-# then tags `vX.Y.Z` on that candidate's commit, and the `resolve` job refuses
-# a stable tag anywhere else (scripts/ci/release-gate.ts).
+# and `release:push` merge the candidate and tag it `vX.Y.Z-rc.N`, which runs
+# this whole pipeline (verification, both builds, the install gates and the
+# update gate) and publishes a prerelease that no installer, updater or image
+# alias follows. `bun run release:promote` then tags `vX.Y.Z` on that
+# candidate's commit, and the `resolve` job refuses a stable tag anywhere else
+# (scripts/ci/release-gate.ts).
 #
 # For a single-target fix release, use the dedicated pipelines instead:
 #   git tag server-v0.2.1  && git push origin server-v0.2.1    # server images only

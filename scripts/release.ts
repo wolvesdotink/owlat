@@ -1,14 +1,15 @@
 /**
  * Cut a release candidate in one command: bump every version in the repo to
  * the version being prepared, write its CHANGELOG.md section from
- * conventional commits, commit, and create the annotated `vX.Y.Z-rc.N` tag.
- * Pushing the tag runs the whole unified release pipeline
- * (.github/workflows/release.yml) and publishes a prerelease that neither the
- * installer, the updaters nor the image aliases pick up.
+ * conventional commits, and commit that on a `release/vX.Y.Z-rc.N` branch.
+ * `release:push` (scripts/release-push.ts) merges the branch through a pull
+ * request and tags the merge commit. The tag runs the whole unified release
+ * pipeline (.github/workflows/release.yml) and publishes a prerelease that
+ * neither the installer, the updaters nor the image aliases pick up.
  *
  *   bun run release:cut <version|major|minor|patch|rc> [flags]
  *
- *   bun run release:cut minor --push     # 0.6.16 → prepare 0.7.0, tag v0.7.0-rc.1
+ *   bun run release:cut minor --push     # 0.6.16 → prepare 0.7.0, candidate v0.7.0-rc.1
  *   bun run release:cut rc --push        # next candidate of the prepared 0.7.0
  *   bun run release:cut patch --dry-run  # show what would change
  *
@@ -24,9 +25,8 @@
  *
  * Flags:
  *   --dry-run     print planned changes without touching anything
- *   --no-commit   write the file changes but skip commit + tag (curate first)
- *   --push        after tagging, push the commit to main and the tag once
- *                 main CI of that commit passed (scripts/release-push.ts)
+ *   --no-commit   write the file changes but skip branch + commit (curate first)
+ *   --push        after committing, merge and tag the candidate (release:push)
  *   --any-branch  allow running from a branch other than main
  *
  * Version locations kept in sync (all must hold the same version):
@@ -47,7 +47,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { candidatesOf, classifyReleaseTag, nextCandidateTag } from './ci/release-policy';
 import { readPackageManifest, requiredVersion } from './package-manifest';
-import { pushCandidateCli } from './release-push';
+import { pushCandidateCli, releaseBranch } from './release-push';
 import { bucketSubjects, bucketSummary, writeSection } from './release-changelog';
 
 const ROOT = join(import.meta.dir, '..');
@@ -142,6 +142,11 @@ if (preparing && !released(oldVersion))
 		`${oldVersion} is prepared but not released: cut its next candidate (\`release:cut rc\`) or promote one (\`release:promote\`)`
 	);
 if (tags.includes(tag)) fail(`tag ${tag} already exists`);
+const candidateBranch = releaseBranch(tag);
+if (git('branch', '--list', candidateBranch) !== '')
+	fail(
+		`${tag} is already cut on the branch ${candidateBranch}: run \`bun run release:push ${tag}\`, or delete the branch to cut it again`
+	);
 const previousCandidate = candidatesOf(newVersion, tags)[0]?.tag;
 if (
 	previousCandidate &&
@@ -316,21 +321,21 @@ if (dryRun) process.exit(0);
 
 if (noCommit) {
 	console.info(`\nFiles written, nothing committed. Curate CHANGELOG.md, then:`);
+	console.info(`  git switch -c ${candidateBranch}`);
 	console.info(`  git add -A && git commit -m "chore(release): ${tag}"`);
-	console.info(`  git tag -a ${tag} -m "Owlat ${tag}"`);
 	console.info(`  bun run release:push ${tag}`);
 	process.exit(0);
 }
 
+git('switch', '-c', candidateBranch);
 git('add', '--', ...changed);
 git('commit', '-m', `chore(release): ${tag}`);
-git('tag', '-a', tag, '-m', `Owlat ${tag}`);
-console.info(`\nCommitted and tagged ${tag}.`);
+console.info(`\nCommitted ${tag} on the branch ${candidateBranch}.`);
 
 if (push) {
 	await pushCandidateCli(tag);
 } else {
-	console.info(`To push main and, once its CI passed, the tag:`);
+	console.info(`To merge it through a pull request and tag it once main CI passed:`);
 	console.info(`  bun run release:push ${tag}`);
 }
 console.info(`Once its run is green, publish it as v${newVersion}:`);

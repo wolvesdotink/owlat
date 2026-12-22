@@ -395,8 +395,9 @@ manual dispatch run the full set as a safety valve.
     affected, when the desktop bridge or Tauri config changes, and on full
     runs. The bridge's `invoke()` names are checked against `ipc_commands.rs`
     in **Lint** (`lint:desktop-invoke`).
-  - **Test Summary.** The single required status check; point branch
-    protection at it. Selected jobs must succeed; unselected jobs must be
+  - **Test Summary.** The one job of this workflow that branch protection
+    requires, next to the three **Security** jobs. The rule applies to admins
+    too, so nothing merges into `main` before they are green. Selected jobs must succeed; unselected jobs must be
     skipped. Missing reports, selected skips, failures and cancellations fail
     closed. Full runs upload identified verification evidence for release reuse.
 - **security.yml** (`Security`). **Dependency audit** (`bun audit`; fails on

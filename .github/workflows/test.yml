@@ -626,7 +626,7 @@ jobs:
       - name: Inspect the emitted SPA
         run: bun scripts/check-desktop-spa.ts
 
-  # Single required status check. Skipped matrix jobs (a docs-only PR skips the
+  # The one job here that branch protection requires. Skipped matrix jobs (a docs-only PR skips the
   # api shards, most images, etc.) don't count as failures — only real failures
   # or cancellations do. Point branch protection at THIS job, not the matrices.
   test-summary:
