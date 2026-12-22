@@ -1,5 +1,19 @@
-import { fullSupport, type ClientSupport } from '@owlat/shared';
+import { fullSupport, type ClientSupport, type FeatureCompatibility } from '@owlat/shared';
 import type { RenderContext } from '../types';
+
+const TYPE_SELECTORS_ONLY =
+	'Outlook follows :checked on type selectors only, and Owlat uses classes';
+const MEDIA_FEATURE_MISSING = 'It ignores the media query Owlat puts the toggle rules in';
+
+/** Why `checkedToggleSupport` differs from Can I Email's `:checked` data. */
+export const checkedToggleDifferences: FeatureCompatibility['canIEmailDifferences'] = {
+	outlook365: TYPE_SELECTORS_ONLY,
+	outlookNew: TYPE_SELECTORS_ONLY,
+	outlookMac: TYPE_SELECTORS_ONLY,
+	yahooMail: MEDIA_FEATURE_MISSING,
+	thunderbird: MEDIA_FEATURE_MISSING,
+	samsungMail: 'Not with a Microsoft account, where it drops every style element',
+};
 
 /** Where the rules `addInteractiveRules` emits take effect. */
 export const checkedToggleSupport: ClientSupport = {

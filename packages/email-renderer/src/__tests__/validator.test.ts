@@ -18,7 +18,12 @@ describe('validateBlocks', () => {
 			{
 				id: '3',
 				type: 'text',
-				content: { html: '<a href="#">Unsubscribe</a>', blockType: 'paragraph', fontSize: 14, textColor: '#999' },
+				content: {
+					html: '<a href="#">Unsubscribe</a>',
+					blockType: 'paragraph',
+					fontSize: 14,
+					textColor: '#999',
+				},
 			},
 		];
 		const result = validateBlocks(blocks);
@@ -39,7 +44,11 @@ describe('validateBlocks', () => {
 
 	it('reports IMAGE_NO_ALT warning for empty alt', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'image', content: { src: 'https://example.com/img.jpg', alt: '', width: 100, align: 'center' } },
+			{
+				id: '1',
+				type: 'image',
+				content: { src: 'https://example.com/img.jpg', alt: '', width: 100, align: 'center' },
+			},
 		];
 		const result = validateBlocks(blocks);
 		expect(result.valid).toBe(true);
@@ -50,7 +59,20 @@ describe('validateBlocks', () => {
 
 	it('reports BUTTON_NO_URL error for empty URL', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'button', content: { text: 'Click', url: '', backgroundColor: '#000', textColor: '#fff', align: 'center', borderRadius: 4, paddingX: 24, paddingY: 12 } },
+			{
+				id: '1',
+				type: 'button',
+				content: {
+					text: 'Click',
+					url: '',
+					backgroundColor: '#000',
+					textColor: '#fff',
+					align: 'center',
+					borderRadius: 4,
+					paddingX: 24,
+					paddingY: 12,
+				},
+			},
 		];
 		const result = validateBlocks(blocks);
 		expect(result.valid).toBe(false);
@@ -59,7 +81,20 @@ describe('validateBlocks', () => {
 
 	it('reports BUTTON_NO_URL error for # URL', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'button', content: { text: 'Click', url: '#', backgroundColor: '#000', textColor: '#fff', align: 'center', borderRadius: 4, paddingX: 24, paddingY: 12 } },
+			{
+				id: '1',
+				type: 'button',
+				content: {
+					text: 'Click',
+					url: '#',
+					backgroundColor: '#000',
+					textColor: '#fff',
+					align: 'center',
+					borderRadius: 4,
+					paddingX: 24,
+					paddingY: 12,
+				},
+			},
 		];
 		const result = validateBlocks(blocks);
 		expect(result.valid).toBe(false);
@@ -68,7 +103,20 @@ describe('validateBlocks', () => {
 
 	it('reports BUTTON_NO_TEXT warning for empty text', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'button', content: { text: '', url: 'https://example.com', backgroundColor: '#000', textColor: '#fff', align: 'center', borderRadius: 4, paddingX: 24, paddingY: 12 } },
+			{
+				id: '1',
+				type: 'button',
+				content: {
+					text: '',
+					url: 'https://example.com',
+					backgroundColor: '#000',
+					textColor: '#fff',
+					align: 'center',
+					borderRadius: 4,
+					paddingX: 24,
+					paddingY: 12,
+				},
+			},
 		];
 		const result = validateBlocks(blocks);
 		expect(result.valid).toBe(true);
@@ -114,14 +162,18 @@ describe('validateBlocks', () => {
 
 	it('reports TEXT_EMPTY warning for empty html', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'text', content: { html: '', blockType: 'paragraph', fontSize: 14, textColor: '#000' } },
+			{
+				id: '1',
+				type: 'text',
+				content: { html: '', blockType: 'paragraph', fontSize: 14, textColor: '#000' },
+			},
 		];
 		const result = validateBlocks(blocks);
 		expect(result.valid).toBe(true);
 		expect(result.issues.find((i) => i.code === 'TEXT_EMPTY')).toBeDefined();
 	});
 
-	it('reports HERO_NO_BG warning when no background image', () => {
+	it('reports HERO_NO_BG warning for a hero without any background', () => {
 		const blocks: EditorBlock[] = [
 			{
 				id: '1',
@@ -163,22 +215,45 @@ describe('validateBlocks', () => {
 	it('reports CONTAINER_DEEP_NESTING warning for deeply nested containers', () => {
 		const containerContent = (items: ContainerItem[]): ContainerBlockContent => ({
 			items,
-			maxWidth: 100, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0,
-			paddingLinked: false, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0,
-			borderWidth: 0, borderColor: '#000', borderStyle: 'none' as const, borderRadius: 0,
+			maxWidth: 100,
+			paddingTop: 0,
+			paddingRight: 0,
+			paddingBottom: 0,
+			paddingLeft: 0,
+			paddingLinked: false,
+			marginTop: 0,
+			marginRight: 0,
+			marginBottom: 0,
+			marginLeft: 0,
+			borderWidth: 0,
+			borderColor: '#000',
+			borderStyle: 'none' as const,
+			borderRadius: 0,
 		});
 		// depth 0 -> 1 -> 2 -> 3 -> 4 (triggers at depth > 3)
 		const deepBlock: EditorBlock = {
 			id: 'deep',
 			type: 'container',
 			content: containerContent([
-				{ id: 'c1', type: 'container', content: containerContent([
-					{ id: 'c2', type: 'container', content: containerContent([
-						{ id: 'c3', type: 'container', content: containerContent([
-							{ id: 'c4', type: 'container', content: containerContent([]) },
-						]) },
-					]) },
-				]) },
+				{
+					id: 'c1',
+					type: 'container',
+					content: containerContent([
+						{
+							id: 'c2',
+							type: 'container',
+							content: containerContent([
+								{
+									id: 'c3',
+									type: 'container',
+									content: containerContent([
+										{ id: 'c4', type: 'container', content: containerContent([]) },
+									]),
+								},
+							]),
+						},
+					]),
+				},
 			]),
 		};
 		const result = validateBlocks([deepBlock]);
@@ -187,8 +262,16 @@ describe('validateBlocks', () => {
 
 	it('reports EMAIL_IMAGE_ONLY warning for image-only emails', () => {
 		const blocks: EditorBlock[] = [
-			{ id: '1', type: 'image', content: { src: 'https://example.com/a.jpg', alt: 'A', width: 100, align: 'center' } },
-			{ id: '2', type: 'image', content: { src: 'https://example.com/b.jpg', alt: 'B', width: 100, align: 'center' } },
+			{
+				id: '1',
+				type: 'image',
+				content: { src: 'https://example.com/a.jpg', alt: 'A', width: 100, align: 'center' },
+			},
+			{
+				id: '2',
+				type: 'image',
+				content: { src: 'https://example.com/b.jpg', alt: 'B', width: 100, align: 'center' },
+			},
 			{ id: '3', type: 'spacer', content: { height: 20 } },
 		];
 		const result = validateBlocks(blocks);
@@ -203,7 +286,11 @@ describe('validateBlocks', () => {
 		expect(errorResult.valid).toBe(false);
 
 		const warningBlocks: EditorBlock[] = [
-			{ id: '1', type: 'text', content: { html: '', blockType: 'paragraph', fontSize: 14, textColor: '#000' } },
+			{
+				id: '1',
+				type: 'text',
+				content: { html: '', blockType: 'paragraph', fontSize: 14, textColor: '#000' },
+			},
 		];
 		const warningResult = validateBlocks(warningBlocks);
 		expect(warningResult.valid).toBe(true);
@@ -220,7 +307,11 @@ describe('validateBlocks', () => {
 							id: 'sec1',
 							title: 'Section',
 							items: [
-								{ id: 'img1', type: 'image', content: { src: '', alt: '', width: 100, align: 'center' } },
+								{
+									id: 'img1',
+									type: 'image',
+									content: { src: '', alt: '', width: 100, align: 'center' },
+								},
 							],
 						},
 					],

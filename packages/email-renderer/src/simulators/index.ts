@@ -1,18 +1,16 @@
 /**
- * Client render simulators — public entry.
- *
- * Re-exports the registry primitives from ./registry and side-effect imports
- * every built-in simulator so that consumers importing from `./simulators`
- * receive a populated registry.
+ * Client render simulators: the registry `renderEmailHtml({ targetClient })`
+ * looks clients up in, filled with the built-in ones.
  */
 
-// Side-effect imports: each module registers its simulator at load time.
-// Order does not matter — lookups are keyed by client name.
-import './gmail';
-import './outlookDesktop';
-import './outlookNew';
-import './yahooMail';
-import './appleMail';
+import type { TargetClient } from '../types';
+import { clientProfiles } from './profiles';
+import { registerClientSimulator } from './registry';
+import { simulateEmailClient } from './simulate';
+
+for (const client of Object.keys(clientProfiles) as TargetClient[]) {
+	registerClientSimulator(client, (html) => simulateEmailClient(html, client).html);
+}
 
 export {
 	simulateClient,

@@ -105,7 +105,7 @@ export const getEmailHealthScore = (
 			impact: 'high',
 		});
 	}
-	if (!analysis.hasTextContent) {
+	if (!analysis.hasTextContent && analysis.imageCount > 0) {
 		deliverability -= 25;
 		recommendations.push({
 			category: 'deliverability',

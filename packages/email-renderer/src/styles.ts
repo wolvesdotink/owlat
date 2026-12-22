@@ -1,6 +1,8 @@
 import type { EmailTheme } from '@owlat/shared';
 import type { RenderContext } from './types';
 import { cssColorOr, sanitizeCss } from './sanitize';
+import { PREFERS_DARK_QUERY } from './simulators/colorScheme';
+import { gmailParses } from './simulators/gmailCss';
 
 export const getCssResets = (): string => {
 	return `
@@ -81,19 +83,6 @@ color:#d4ff00!important;
 }
 `;
 };
-
-/** The media query the email's own dark-mode rules sit behind. */
-const PREFERS_DARK_QUERY = '(prefers-color-scheme:dark)';
-
-/**
- * The rendered email as a client set to one colour scheme shows it: the
- * email's own `prefers-color-scheme: dark` rules (colours, the dark logo swap)
- * always apply for `dark` and never for `light`, whatever the viewer's system
- * says. The brand kit preview pins the scheme this way. Clients that recolour
- * an email by themselves (the Gmail app, Outlook) are not modelled.
- */
-export const forceColorScheme = (html: string, scheme: 'light' | 'dark'): string =>
-	html.replaceAll(PREFERS_DARK_QUERY, scheme === 'dark' ? 'all' : 'not all');
 
 /** Elements whose text colour the dark styles take over. */
 const DARK_TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
@@ -240,29 +229,17 @@ export const getAnimationStyles = (): string => {
 };
 
 /**
- * CSS for which Gmail discards the whole `<style>` element, not only the rule
- * (https://developers.google.com/workspace/gmail/design/css). At-rules other
- * than `@media` are included because Gmail documents no support for them.
- * Selectors and properties Gmail merely removes, such as `:checked`, are fine.
+ * CSS Gmail documents nothing about, kept out of the element that must survive
+ * there: at-rules other than `@media`, and a media feature it does not know.
+ * The interactive blocks use the latter, and they are static in Gmail anyway.
  */
-const GMAIL_REJECTED_CSS: readonly RegExp[] = [
-	/:(?:is|where|has)\(/i,
-	// Only a single simple selector may stand inside `:not()`.
-	/:not\([^)]*[\s,(]/i,
-	/\[[^\]]*\s[is]\s*\]/i,
-	/@media[^{]*[<>=]/i,
+const GMAIL_UNDOCUMENTED_CSS: readonly RegExp[] = [
 	/@(?!media\b)/i,
-	// Colour functions written with spaces instead of commas.
-	/\b(?:rgba?|hsla?)\([^,()]*\)/i,
-	/\b(?:hwb|lab|lch|oklab|oklch|color|color-mix|cross-fade)\(/i,
-	// Gmail does not say what it does with a media feature it does not know. The
-	// interactive blocks use this one, and they are static in Gmail anyway.
 	/@media[^{]*device-pixel-ratio/i,
 ];
 
 const gmailAccepts = (css: string): boolean =>
-	!GMAIL_REJECTED_CSS.some((pattern) => pattern.test(css)) &&
-	css.split('{').length === css.split('}').length;
+	gmailParses(css) && !GMAIL_UNDOCUMENTED_CSS.some((pattern) => pattern.test(css));
 
 const styleElement = (parts: readonly string[]): string => {
 	const css = parts.filter(Boolean).join('\n');

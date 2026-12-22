@@ -22,17 +22,12 @@ export type ClientSimulator = (html: string) => string;
  * Built-in simulators register themselves at module load via the
  * side-effect imports in ./index.ts.
  */
-export const clientSimulators = createRegistry<TargetClient, ClientSimulator>(
-	'clientSimulators',
-);
+export const clientSimulators = createRegistry<TargetClient, ClientSimulator>('clientSimulators');
 
 /**
  * Install a client simulator. Replaces any prior simulator for the same client.
  */
-export function registerClientSimulator(
-	client: TargetClient,
-	simulator: ClientSimulator,
-): void {
+export function registerClientSimulator(client: TargetClient, simulator: ClientSimulator): void {
 	clientSimulators.register(client, simulator);
 }
 

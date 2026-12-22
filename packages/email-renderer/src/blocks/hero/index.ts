@@ -28,6 +28,7 @@ import {
 	isArray,
 	isOneOf,
 } from '../../helpers/validation';
+import { vmlBackgroundImage } from '../../helpers/clientSupport';
 
 const HERO_BG_POSITIONS = ['top', 'center', 'bottom'] as const;
 const HERO_BG_SIZES = ['cover', 'contain'] as const;
@@ -151,18 +152,19 @@ export const heroModule: BlockModule<'hero'> = {
 			{
 				feature: 'Background image',
 				description: 'Full-width background image',
-				support: fullSupport,
+				...vmlBackgroundImage,
 				fallback: 'Owlat uses VML v:rect background for Outlook hero sections',
 				owlatHandled: true,
-				canIEmailSlug: 'css-background-image',
 			},
 			{
 				feature: 'background-size: cover',
 				description: 'Background image covers full area',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'VML type="frame" approximates cover behavior',
-				owlatHandled: false,
+				support: { ...fullSupport, gmailApp: 'partial', outlookDesktop: 'partial' },
 				canIEmailSlug: 'css-background-size',
+				canIEmailDifferences: { outlookDesktop: 'The VML shape stretches the image to a frame' },
+				fallback:
+					'Outlook on Windows fills the area with the image as a VML frame. The Gmail app shows it at its own size with an account of another provider.',
+				owlatHandled: false,
 			},
 			{
 				feature: 'background-position',
@@ -199,7 +201,7 @@ export const heroModule: BlockModule<'hero'> = {
 			{
 				property: 'backgroundSize',
 				description: 'Background image sizing (cover/contain)',
-				support: { ...fullSupport, outlookDesktop: 'partial' },
+				support: { ...fullSupport, gmailApp: 'partial', outlookDesktop: 'partial' },
 				severity: 'info',
 				recommendation:
 					'VML approximates cover behavior. Center your subject in the image for best results.',
@@ -279,25 +281,26 @@ export const heroModule: BlockModule<'hero'> = {
 		);
 
 		// Semantic
-		if (!content.backgroundImage || content.backgroundImage.trim() === '') {
+		const hasImage = !!content.backgroundImage?.trim();
+		if (!hasImage && !content.backgroundColor && !content.backgroundGradient) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'hero',
 				severity: 'warning',
 				code: 'HERO_NO_BG',
-				message: 'Hero block has no background image',
+				message: 'Hero block has no background image, color or gradient',
 			});
 		}
 
 		// Outlook
-		if (content.mode === 'fluid-height') {
+		if (content.mode === 'fluid-height' && hasImage) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'hero',
 				severity: 'warning',
 				code: 'OUTLOOK_HERO_FLUID',
 				message:
-					'Hero fluid-height mode is unreliable in Outlook — VML uses a fixed height. Consider using fixed-height for consistent rendering.',
+					'Outlook on Windows draws the background image at the set height, so content that grows past it leaves the image. Use fixed-height, or a background color close to the image.',
 			});
 		}
 		checkGradientStopLimit(content.backgroundGradient, block.id, 'hero', ctx.issues);

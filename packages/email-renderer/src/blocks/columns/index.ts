@@ -40,6 +40,7 @@ import {
 	isArray,
 	isObject,
 } from '../../helpers/validation';
+import { cssBackgroundImage, mobileRules, roundedCorners } from '../../helpers/clientSupport';
 
 /**
  * What a block inherits at the root of the email. The row sets both to 0 to
@@ -260,19 +261,16 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				feature: 'Background image on column',
 				description: 'CSS background-image on individual columns',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
-				fallback:
-					'Falls back to backgroundColor in Outlook (CSS-only, no VML — column height is content-driven)',
+				...cssBackgroundImage,
+				fallback: 'Outlook on Windows shows the background color of the column instead',
 				owlatHandled: false,
-				canIEmailSlug: 'css-background-image',
 			},
 			{
 				feature: 'Mobile stacking',
 				description: 'Columns stack vertically on mobile',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'Outlook keeps side-by-side layout',
+				...mobileRules,
+				fallback: 'Outlook on Windows and Thunderbird keep the columns side by side',
 				owlatHandled: false,
-				canIEmailSlug: 'css-at-media',
 			},
 			{
 				feature: 'Column gap',
@@ -284,23 +282,23 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				feature: 'Column border-radius',
 				description: 'Rounded corners on individual columns',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
-				fallback: 'Square corners in Outlook',
+				...roundedCorners,
+				fallback: 'Square corners in Outlook on Windows',
 				owlatHandled: false,
-				canIEmailSlug: 'css-border-radius',
 			},
 			{
 				feature: 'Reverse mobile stacking',
 				description: 'Columns stack last to first on mobile and keep their order on desktop',
-				support: { ...fullSupport, outlookDesktop: 'none' },
+				support: mobileRules.support,
 				fallback: 'Clients that do not stack the columns show them side by side in normal order',
 				owlatHandled: true,
 			},
 			{
 				feature: 'Non-stacking columns',
 				description: 'Per-column opt-out from mobile stacking using table-cell display',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'Outlook always renders side-by-side (which is the desired behavior)',
+				support: fullSupport,
+				fallback:
+					'Clients that ignore media queries never stack the columns, which is the wanted layout',
 				owlatHandled: true,
 			},
 			{
@@ -316,10 +314,10 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'mobileStacking',
 				description: 'Columns stack vertically on mobile',
-				support: { ...fullSupport, outlookDesktop: 'none' },
+				support: mobileRules.support,
 				severity: 'info',
 				recommendation:
-					'Outlook always renders side-by-side — design content to work in both layouts',
+					'Outlook on Windows and Thunderbird always show the columns side by side — design content to work in both layouts',
 				owlatHandled: true,
 			},
 			{
@@ -333,34 +331,34 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'columnStyles.backgroundImage',
 				description: 'Background image on individual columns',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: { ...fullSupport, outlookDesktop: 'none' },
 				severity: 'warning',
-				recommendation: 'Set a solid backgroundColor as fallback for Outlook',
+				recommendation: 'Set a solid backgroundColor as fallback for Outlook on Windows',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 				fixes: [
 					{
 						action: 'set-fallback',
 						property: 'columnStyles.backgroundColor',
-						description: 'Set a solid background color as Outlook fallback',
+						description: 'Set a solid background color as fallback for Outlook on Windows',
 					},
 				],
 			},
 			{
 				property: 'columnStyles.borderRadius',
 				description: 'Rounded corners on individual columns',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: { ...fullSupport, outlookDesktop: 'none' },
 				severity: 'info',
-				recommendation: 'Square corners in Outlook — acceptable for most designs',
+				recommendation: 'Square corners in Outlook on Windows — acceptable for most designs',
 				owlatHandled: false,
 			},
 			{
 				property: 'mobileStackOrder',
 				description: 'Reverse stacking order on mobile',
-				support: { ...fullSupport, outlookDesktop: 'none' },
+				support: mobileRules.support,
 				severity: 'info',
 				recommendation:
-					'Outlook on Windows never stacks, so it shows the desktop order. Screen readers follow the stacking order.',
+					'Outlook on Windows and Thunderbird never stack, so they show the desktop order. Screen readers follow the stacking order.',
 				owlatHandled: true,
 			},
 		],

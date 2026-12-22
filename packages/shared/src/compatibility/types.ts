@@ -26,7 +26,7 @@ export interface ClientSupport {
 	gmailApp: SupportLevel;
 	/** Outlook Desktop (Classic) — uses Word rendering engine */
 	outlookDesktop: SupportLevel;
-	/** Outlook 365 web — uses Word rendering engine */
+	/** Outlook on the web — a browser client, like the new Outlook */
 	outlook365: SupportLevel;
 	/** New Outlook for Windows — uses Edge/WebView2 (modern CSS) */
 	outlookNew: SupportLevel;
@@ -57,12 +57,13 @@ export interface FeatureCompatibility {
 	owlatHandled: boolean;
 	/** Impact when feature is unsupported */
 	degradationImpact?: DegradationImpact;
-	/** Link to Can I Email feature slug for live data */
+	/** The Can I Email feature `support` is checked against */
 	canIEmailSlug?: string;
-	/** When this feature was last tested by Can I Email */
-	lastTestedDate?: string;
-	/** Notes from Can I Email per client */
-	canIEmailNotes?: Record<string, string[]>;
+	/**
+	 * Why `support` differs from Can I Email for a client, such as a fallback
+	 * Owlat renders or a value it never writes.
+	 */
+	canIEmailDifferences?: Partial<Record<keyof ClientSupport, string>>;
 }
 
 /**

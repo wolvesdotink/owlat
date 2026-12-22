@@ -17,6 +17,7 @@ import { escapeHtml, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
 import {
 	addInteractiveRules,
+	checkedToggleDifferences,
 	checkedToggleSupport,
 	hideFromOutlook,
 } from '../../helpers/interactive';
@@ -189,9 +190,9 @@ export const menuModule: BlockModule<'menu'> = {
 				feature: 'Horizontal navigation',
 				description: 'Horizontal menu links',
 				support: fullSupport,
+				canIEmailSlug: 'html-table',
 				fallback: 'Menu uses table-based horizontal layout with anchor links',
 				owlatHandled: true,
-				canIEmailSlug: 'html-anchor-links',
 			},
 			{
 				feature: 'Hamburger on mobile',
@@ -200,6 +201,7 @@ export const menuModule: BlockModule<'menu'> = {
 				fallback: 'The normal horizontal menu is shown, without a hamburger',
 				owlatHandled: true,
 				canIEmailSlug: 'css-pseudo-class-checked',
+				canIEmailDifferences: checkedToggleDifferences,
 			},
 			{
 				feature: 'Separator character',

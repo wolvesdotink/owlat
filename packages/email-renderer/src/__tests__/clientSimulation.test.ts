@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
+import type { EditorBlock } from '@owlat/shared';
+import { renderEmailHtml } from '../renderer';
+import type { RenderOptions, TargetClient } from '../types';
+
+/** What each client is left with of an email the renderer produced. */
+
+const text = {
+	id: 't',
+	type: 'text',
+	content: { html: 'Hello', blockType: 'paragraph', fontSize: 16, textColor: '#333333' },
+};
+const button = (content: object = {}) => ({
+	id: 'b',
+	type: 'button',
+	content: {
+		text: 'Shop',
+		url: 'https://example.com',
+		backgroundColor: '#1e3a5f',
+		textColor: '#ffffff',
+		align: 'center',
+		borderRadius: 8,
+		paddingX: 24,
+		paddingY: 12,
+		...content,
+	},
+});
+const accordion = {
+	id: 'a',
+	type: 'accordion',
+	content: { sections: [{ id: 's', title: 'Shipping', items: [text] }] },
+};
+
+const render = (targetClient: TargetClient, blocks: unknown[], options: RenderOptions = {}) =>
+	renderEmailHtml(blocks as EditorBlock[], { ...options, targetClient });
+
+const styles = (html: string): string =>
+	[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]).join('\n');
+
+describe('Gmail', () => {
+	it('keeps the base rules and classes, so the mobile layout applies', () => {
+		const html = render('gmail', [text]);
+		expect(styles(html)).toContain('@media only screen and (max-width:480px)');
+		expect(styles(html)).toContain('.owlat-col{');
+		expect(html).toContain('class="owlat-wrap"');
+	});
+
+	it('loses dark mode, animations and toggles', () => {
+		const css = styles(render('gmail', [accordion]));
+		expect(css).not.toContain('prefers-color-scheme');
+		expect(css).not.toContain('@keyframes');
+		expect(css).not.toContain(':checked');
+	});
+
+	it('follows custom CSS it can parse', () => {
+		const css = styles(render('gmail', [text], { customCss: '.a{color:red}' }));
+		expect(css).toContain('.a{color:red}');
+	});
+
+	it.each([
+		['a selector it cannot parse', '.a{color:red}.b:is(p,a){color:red}'],
+		['a colour written with spaces', '.a{color:red}.b{color:rgb(1 2 3)}'],
+		['a missing brace', '.a{color:red}.b{color:red'],
+		['an unclosed string', '.a{color:red}.b{font-family:"Arial}'],
+	])('discards all custom CSS for %s', (_name, customCss) => {
+		const css = styles(render('gmail', [text], { customCss }));
+		expect(css).not.toContain('.a{');
+		expect(css).toContain('.owlat-col{');
+	});
+
+	it('discards the custom CSS that crosses the limit over all style elements', () => {
+		const filler = '.f{color:red}'.repeat(Math.ceil(GMAIL_CSS_LIMIT_CHARS / 13));
+		const css = styles(render('gmail', [text], { customCss: `.a{color:red}${filler}` }));
+		expect(css).not.toContain('.a{');
+		expect(css).toContain('.owlat-col{');
+	});
+
+	it('removes single selectors, queries and properties it does not follow', () => {
+		const customCss = [
+			'.a,.b[href],.c:first-child,.d:hover,[class~="e"]{color:red;position:absolute;--x:1}',
+			'@media (prefers-color-scheme:dark){.f{color:red}}',
+			'@media print{.g{color:red}}',
+			'@import url(https://example.com/x.css);',
+			'@supports (color:red){.h{color:red}}',
+		].join('\n');
+		const css = styles(render('gmail', [text], { customCss }));
+		expect(css).toContain('.a,.d:hover,[class~="e"]{color:red}');
+		expect(css).not.toMatch(/\.[bcfgh]\b[^{}]*\{color:red/);
+		expect(css).not.toContain('example.com');
+	});
+
+	it('drops every style element in the app with another provider’s account', () => {
+		const html = render('gmailOtherAccount', [text, button()]);
+		expect(html).not.toContain('<style');
+		expect(html).toContain('border-radius:8px');
+	});
+});
+
+describe('Outlook on Windows', () => {
+	it('shows what the conditional comments give Word, and only that', () => {
+		const html = render('outlookDesktop', [text]);
+		expect(html).not.toContain('<!--[if');
+		expect(html).toContain('<table width="600"');
+	});
+
+	it('draws a button of a known width as its rounded shape', () => {
+		const html = render('outlookDesktop', [button({ align: 'full' })]);
+		expect(html).not.toContain('<v:');
+		expect(html).toMatch(/<td style="[^"]*border-radius:8px;[^"]*background:#1e3a5f;"/);
+	});
+
+	it('draws other buttons with square corners', () => {
+		expect(render('outlookDesktop', [button()])).not.toContain('border-radius');
+	});
+
+	it('follows no media query, and max-width only on a table', () => {
+		const html = render('outlookDesktop', [
+			{
+				id: 'i',
+				type: 'image',
+				content: { src: 'https://example.com/a.png', alt: 'a', width: 50 },
+			},
+		]);
+		expect(styles(html)).not.toContain('@media');
+		expect(html).not.toMatch(/<(?!table\b)\w+[^>]*style="[^"]*max-width/);
+	});
+
+	it('keeps display:none, so hidden text stays hidden', () => {
+		const html = render('outlookDesktop', [text], { preheaderText: 'Preview line' });
+		expect(html).toMatch(/style="[^"]*display:none[^"]*"[^>]*>Preview line/);
+	});
+});
+
+describe('the other clients', () => {
+	it('Apple Mail shows the email as sent', () => {
+		expect(render('appleMail', [text, button(), accordion])).toBe(
+			renderEmailHtml([text, button(), accordion] as unknown as EditorBlock[])
+		);
+	});
+
+	it.each<[TargetClient, boolean]>([
+		['outlookNew', true],
+		['samsungMail', true],
+		['fastmail', true],
+		['yahooMail', false],
+		['thunderbird', false],
+		['protonMail', false],
+		['hey', false],
+	])('%s follows the dark rules: %s', (client, follows) => {
+		expect(styles(render(client, [text])).includes('prefers-color-scheme:dark')).toBe(follows);
+	});
+
+	it('only Apple Mail loads linked web fonts', () => {
+		const fontUrls = ['https://fonts.example.com/css'];
+		expect(render('appleMail', [text], { fontUrls })).toContain('<link');
+		for (const client of ['gmail', 'outlookNew', 'samsungMail', 'yahooMail'] as const) {
+			expect(render(client, [text], { fontUrls })).not.toContain('<link');
+		}
+	});
+
+	it('Yahoo keeps the mobile layout and Thunderbird does not', () => {
+		expect(styles(render('yahooMail', [text]))).toContain('(max-width:480px)');
+		expect(styles(render('thunderbird', [text]))).not.toContain('@media');
+	});
+
+	it('new Outlook drops gradients and transforms, and follows media queries', () => {
+		const html = render('outlookNew', [text], {
+			customCss: '.a{background:linear-gradient(red,blue);transform:none;color:red}',
+		});
+		expect(styles(html)).toContain('.a{color:red}');
+		expect(styles(html)).toContain('(max-width:480px)');
+	});
+});

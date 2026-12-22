@@ -5,7 +5,21 @@ import type { Placement } from './blocks/_module';
  * Target email client for render preview simulation.
  * Degrades the output to approximate how a specific client would render the email.
  */
-export type TargetClient = 'gmail' | 'outlookDesktop' | 'outlookNew' | 'appleMail' | 'yahooMail';
+export type TargetClient =
+	| 'appleMail'
+	| 'gmail'
+	/** The Gmail app with an account of another provider, which reads no `<style>`. */
+	| 'gmailOtherAccount'
+	/** Outlook on Windows, which lays the email out with Word. */
+	| 'outlookDesktop'
+	/** Outlook.com, the new Outlook and the mobile apps. */
+	| 'outlookNew'
+	| 'yahooMail'
+	| 'samsungMail'
+	| 'thunderbird'
+	| 'protonMail'
+	| 'hey'
+	| 'fastmail';
 
 /**
  * Validation strictness level.
@@ -73,8 +87,8 @@ export interface RenderOptions {
 	baseWidth?: number;
 	/**
 	 * Simulate rendering for a specific email client.
-	 * Post-processes HTML to approximate client behavior (e.g. Gmail strips <style>,
-	 * Outlook ignores border-radius). Useful for development previews.
+	 * Post-processes HTML to approximate client behavior (e.g. Gmail drops the dark
+	 * rules, Outlook on Windows ignores border-radius). Useful for previews.
 	 */
 	targetClient?: TargetClient;
 	/** Validation strictness level (default: 'soft') */

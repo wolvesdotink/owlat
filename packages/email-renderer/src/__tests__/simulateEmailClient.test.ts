@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import type { EditorBlock } from '@owlat/shared';
+import { renderEmailHtml } from '../renderer';
+import { clientProfiles } from '../simulators/profiles';
+import { simulateEmailClient } from '../simulators/simulate';
+import type { TargetClient } from '../types';
+
+const blocks = [
+	{
+		id: 't',
+		type: 'text',
+		content: { html: 'Hello', blockType: 'paragraph', fontSize: 16, textColor: '#333333' },
+	},
+] as EditorBlock[];
+
+describe('simulateEmailClient — what it reports', () => {
+	it.each(Object.keys(clientProfiles).filter((client) => client !== 'gmailOtherAccount'))(
+		'%s: reports no dropped styles for an email without custom CSS',
+		(client) => {
+			const result = simulateEmailClient(renderEmailHtml(blocks), client as TargetClient);
+			expect(result.droppedStyles).toEqual([]);
+		}
+	);
+
+	it('says why Gmail dropped the custom CSS', () => {
+		const dropped = (customCss: string) =>
+			simulateEmailClient(renderEmailHtml(blocks, { customCss }), 'gmail').droppedStyles;
+		expect(dropped('.a{color:red}')).toEqual([]);
+		expect(dropped('.a{color:red')).toEqual(['syntax']);
+		expect(dropped(`.a{color:red}/*${'x'.repeat(17_000)}*/`)).toEqual(['limit']);
+	});
+
+	it('says that the Gmail app reads no styles for another provider’s account', () => {
+		const result = simulateEmailClient(renderEmailHtml(blocks), 'gmailOtherAccount');
+		expect(result.droppedStyles).toEqual(['account']);
+	});
+
+	it('counts declarations, elements and images', () => {
+		const html =
+			'<html><body><p style="color:red;position:absolute;-webkit-hyphens:none">x</p>' +
+			'<picture><source srcset="b.png"><img src="data:image/png;base64,AA" srcset="c.png 2x"></picture></body></html>';
+		expect(simulateEmailClient(html, 'gmail')).toEqual({
+			html: '<html><body><p style="color:red">x</p><img></body></html>',
+			removedCssDeclarations: 1,
+			removedElements: 2,
+			strippedAttributes: 1,
+			blockedImages: 1,
+			droppedStyles: [],
+		});
+	});
+
+	it('blocks remote images only in Thunderbird, and keeps their alt text', () => {
+		const html = '<img alt="Logo" src="https://example.com/a.png">';
+		expect(simulateEmailClient(html, 'thunderbird').html).toBe('<img alt="Logo">');
+		expect(simulateEmailClient(html, 'yahooMail').html).toBe(html);
+		expect(simulateEmailClient(html, 'protonMail').html).toBe(html);
+	});
+
+	it('leaves quoted markup characters and entities in attributes alone', () => {
+		const html = `<p title="a > b" style="font-family:&quot;Open Sans&quot;,Arial;position:fixed">x</p>`;
+		expect(simulateEmailClient(html, 'gmail').html).toBe(
+			'<p title="a > b" style="font-family:&quot;Open Sans&quot;,Arial">x</p>'
+		);
+	});
+});
+
+describe('simulateEmailClient — colour scheme', () => {
+	const html = renderEmailHtml(blocks);
+
+	it('pins the dark rules a client follows', () => {
+		expect(simulateEmailClient(html, 'appleMail', { colorScheme: 'dark' }).html).toContain(
+			'@media (min-width:0){'
+		);
+		expect(simulateEmailClient(html, 'gmail', { colorScheme: 'dark' }).html).toBe(
+			simulateEmailClient(html, 'gmail', { colorScheme: 'light' }).html
+		);
+	});
+
+	it('marks a dark email the way Outlook.com does', () => {
+		expect(simulateEmailClient(html, 'outlookNew', { colorScheme: 'dark' }).html).toContain(
+			'<html data-ogsc data-ogsb'
+		);
+		expect(simulateEmailClient(html, 'outlookNew', { colorScheme: 'light' }).html).not.toContain(
+			'<html data-ogsc'
+		);
+	});
+});

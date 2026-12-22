@@ -20,6 +20,7 @@ import { px } from '../../helpers/padding';
 import { SEPARATE_BORDERS } from '../../helpers/table';
 import { transformUrl } from '../../helpers/linkTransform';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
+import { roundedCorners, vmlBackgroundImage } from '../../helpers/clientSupport';
 
 const VIDEO_ALIGNS = ['left', 'center', 'right'] as const;
 
@@ -139,19 +140,19 @@ export const videoModule: BlockModule<'video'> = {
 			{
 				feature: 'Play button overlay',
 				description: 'Play button centred on the thumbnail',
-				support: fullSupport,
+				...vmlBackgroundImage,
 				fallback:
 					'Built from table cells and a background image; Outlook desktop gets the same picture as VML',
 				owlatHandled: true,
-				canIEmailSlug: 'css-background-image',
 			},
 			{
 				feature: '16:9 thumbnail',
 				description: 'Thumbnail shown at 16:9',
-				support: fullSupport,
+				support: { ...fullSupport, gmailApp: 'partial' },
+				canIEmailSlug: 'css-background-size',
+				canIEmailDifferences: { outlookDesktop: 'Owlat draws the thumbnail as a VML shape' },
 				fallback: 'A thumbnail with other proportions is cropped to 16:9 around its centre',
 				owlatHandled: true,
-				canIEmailSlug: 'css-background-size',
 			},
 			{
 				feature: 'Link to video',
@@ -175,9 +176,9 @@ export const videoModule: BlockModule<'video'> = {
 			{
 				property: 'borderRadius',
 				description: 'Rounded corners on video thumbnail',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook — acceptable for video thumbnails',
+				recommendation: 'Square corners in Outlook on Windows — acceptable for video thumbnails',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 			},
