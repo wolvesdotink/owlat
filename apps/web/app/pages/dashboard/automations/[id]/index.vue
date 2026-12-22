@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
-import type { Doc } from '@owlat/api/dataModel';
 import { defineAsyncComponent } from 'vue';
 import { formatNumber } from '~/utils/formatters';
+import type { StepEmailTemplate } from '~/composables/automations/steps/types';
 import { useFormat } from '~/composables/useFormat';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
 import AutomationsFunnelChart from '~/components/automations/FunnelChart.vue';
@@ -102,11 +102,11 @@ const { getStatusBadge, getTriggerDisplay } = useAutomationBadges();
 // Email templates joined onto each step by getWithRelations (enrichForQuery),
 // so an email step's label resolves to the real template name instead of
 // "Unknown Template".
-const stepEmailTemplates = computed<Doc<'emailTemplates'>[]>(() => {
+const stepEmailTemplates = computed<StepEmailTemplate[]>(() => {
 	const steps = (automation.value?.steps ?? []) as Array<Record<string, unknown>>;
 	return steps
 		.map((s) => s['emailTemplate'])
-		.filter((t): t is Doc<'emailTemplates'> => !!t && typeof t === 'object');
+		.filter((t): t is StepEmailTemplate => !!t && typeof t === 'object');
 });
 
 // Stats cards configuration

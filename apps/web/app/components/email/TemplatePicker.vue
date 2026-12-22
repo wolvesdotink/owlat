@@ -17,10 +17,14 @@
  * it, Escape clears the query; arrowing onto the last loaded row pages in more.
  */
 import { api } from '@owlat/api';
-import type { Doc, Id } from '@owlat/api/dataModel';
+import type { Id } from '@owlat/api/dataModel';
+import type { FunctionReturnType } from 'convex/server';
 import { CheckIcon, SearchIcon } from '@coolicons/vue';
 
 type TemplateType = 'marketing' | 'transactional';
+
+/** A row of the list query: what a picker shows, never the email's body. */
+type TemplateRow = FunctionReturnType<typeof api.emailTemplates.emails.list>['page'][number];
 
 const props = withDefaults(
 	defineProps<{
@@ -34,7 +38,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	'update:modelValue': [value: Id<'emailTemplates'>];
-	select: [template: Doc<'emailTemplates'>];
+	select: [template: TemplateRow];
 }>();
 
 defineSlots<{
@@ -65,7 +69,7 @@ const {
 	{ initialNumItems: PAGE_SIZE }
 );
 
-const templates = computed(() => results.value as Doc<'emailTemplates'>[]);
+const templates = computed(() => results.value);
 
 /** The typed query has not reached the server yet, or its answer has not come back. */
 const pending = computed(() => query.value.trim() !== search.value || isLoading.value);
@@ -82,11 +86,11 @@ function onListScroll(event: Event) {
 }
 
 /** Arrowing onto the last loaded row pages in the next batch, like scrolling to the end. */
-function onHighlight(template: Doc<'emailTemplates'> | null) {
+function onHighlight(template: TemplateRow | null) {
 	if (template && template._id === templates.value.at(-1)?._id) loadMore();
 }
 
-function choose(template: Doc<'emailTemplates'>) {
+function choose(template: TemplateRow) {
 	emit('update:modelValue', template._id);
 	emit('select', template);
 }
@@ -143,7 +147,7 @@ function choose(template: Doc<'emailTemplates'>) {
 				<UiListbox
 					:id="listId"
 					:options="templates"
-					:option-key="(template: Doc<'emailTemplates'>) => template._id"
+					:option-key="(template: TemplateRow) => template._id"
 					:label="t('components.email.templatePicker.listLabel')"
 					:model-value="modelValue ?? null"
 					class="max-h-72 overflow-y-auto divide-y divide-border-subtle"

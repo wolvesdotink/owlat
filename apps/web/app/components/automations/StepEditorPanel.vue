@@ -17,14 +17,15 @@
 import type { Id, Doc } from '@owlat/api/dataModel';
 import { stepEditorModuleFor } from '~/composables/automations/steps';
 import type { StepConfigByKind, StepKind } from '~/composables/automations/steps';
+import type { StepEmailTemplate } from '~/composables/automations/steps/types';
 import type { StepCurrentConfig, StepSaveStatus } from '~/composables/useAutomationStepConfig';
 import { ArrowLeftIcon, CloseIcon, TrashIcon, TriangleWarningIcon } from '@coolicons/vue';
 import { useModalFocus } from '@owlat/ui/composables/useModalFocus';
 
 const props = defineProps<{
-	selectedStep: (Doc<'automationSteps'> & { emailTemplate?: Doc<'emailTemplates'> | null }) | null;
+	selectedStep: (Doc<'automationSteps'> & { emailTemplate?: StepEmailTemplate | null }) | null;
 	saveStatus: StepSaveStatus;
-	emailTemplates: Doc<'emailTemplates'>[] | null | undefined;
+	emailTemplates: StepEmailTemplate[] | null | undefined;
 	currentConfig: StepCurrentConfig;
 	mutableSteps: Doc<'automationSteps'>[];
 }>();

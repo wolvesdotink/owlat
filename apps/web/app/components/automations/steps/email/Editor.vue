@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { Doc, Id } from '@owlat/api/dataModel';
+import type { Id } from '@owlat/api/dataModel';
 import type { EmailStepConfig } from '~/composables/automations/steps';
+import type { StepEmailTemplate } from '~/composables/automations/steps/types';
 import { MailIcon, PlusIcon } from '@coolicons/vue';
 
 const { t } = useI18n();
@@ -11,7 +12,7 @@ const props = defineProps<{
 	 * The builder page's first page of templates, still forwarded by the step
 	 * panel. Not read here: the picker below searches and pages its own list.
 	 */
-	emailTemplates?: Doc<'emailTemplates'>[] | null | undefined;
+	emailTemplates?: StepEmailTemplate[] | null | undefined;
 }>();
 
 const emit = defineEmits<{

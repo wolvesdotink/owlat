@@ -4,7 +4,7 @@ import type { Id, Doc } from '@owlat/api/dataModel';
 import type { TriggerConfig } from '../../../api/convex/lib/automationConfigTypes';
 import { useAutomationStepConfig } from './useAutomationStepConfig';
 import { listStepEditorModules, stepEditorModuleFor, type StepKind } from './automations/steps';
-import type { StepMessage } from './automations/steps/types';
+import type { StepEmailTemplate, StepMessage } from './automations/steps/types';
 import { useAutomationPluginPalette } from './automations/pluginPalette';
 import { useLocalized } from '~/composables/useLocalized';
 
@@ -16,13 +16,13 @@ interface AutomationWithSteps {
 	triggerType: string;
 	triggerConfig?: TriggerConfig;
 	topic?: Doc<'topics'> | null;
-	steps?: (Doc<'automationSteps'> & { emailTemplate?: Doc<'emailTemplates'> | null })[];
+	steps?: (Doc<'automationSteps'> & { emailTemplate?: StepEmailTemplate | null })[];
 }
 
 export function useAutomationSteps(
 	automationId: Ref<Id<'automations'>>,
 	automation: Ref<AutomationWithSteps | null | undefined>,
-	emailTemplates: Ref<Doc<'emailTemplates'>[] | null | undefined>
+	emailTemplates: Ref<StepEmailTemplate[] | null | undefined>
 ) {
 	const { t } = useI18n();
 
@@ -84,7 +84,7 @@ export function useAutomationSteps(
 	// ─── Description Helpers (delegated to per-kind editor modules) ────
 
 	const getStepDescription = (
-		step: Doc<'automationSteps'> & { emailTemplate?: Doc<'emailTemplates'> | null }
+		step: Doc<'automationSteps'> & { emailTemplate?: StepEmailTemplate | null }
 	): string => {
 		const kind = step.stepType as StepKind;
 		const module = stepEditorModuleFor(kind);
@@ -96,7 +96,7 @@ export function useAutomationSteps(
 			(
 				module.getDescription as (
 					c: unknown,
-					ctx: { emailTemplates: Doc<'emailTemplates'>[] }
+					ctx: { emailTemplates: StepEmailTemplate[] }
 				) => StepMessage
 			)(config, { emailTemplates: emailTemplates.value ?? [] })
 		);

@@ -6,9 +6,9 @@
  * The empty, loading and failed states stay with the page's funnel card.
  */
 import type { api } from '@owlat/api';
-import type { Doc } from '@owlat/api/dataModel';
 import type { FunctionReturnType } from 'convex/server';
 import { stepEditorModuleFor, type StepKind } from '~/composables/automations/steps';
+import type { StepEmailTemplate } from '~/composables/automations/steps/types';
 import type { AutomationTriggerType } from '~/composables/useAutomationBadges';
 import { formatNumber } from '~/utils/formatters';
 import { useLocalized } from '~/composables/useLocalized';
@@ -23,7 +23,7 @@ const props = defineProps<{
 	triggerType: AutomationTriggerType;
 	totalEntered: number;
 	/** The email steps' templates, so an email step is labelled by its template's name. */
-	emailTemplates: Doc<'emailTemplates'>[];
+	emailTemplates: StepEmailTemplate[];
 }>();
 
 const { t } = useI18n();
@@ -48,7 +48,7 @@ const getStepLabel = (stepType: StepKind, config: string | Record<string, unknow
 			(
 				module.getDescription as (
 					c: unknown,
-					ctx: { emailTemplates: Doc<'emailTemplates'>[] }
+					ctx: { emailTemplates: StepEmailTemplate[] }
 				) => LocalizedText
 			)(module.parseConfig(raw), { emailTemplates: props.emailTemplates })
 		);
