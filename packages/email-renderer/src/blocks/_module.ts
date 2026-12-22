@@ -213,8 +213,9 @@ export interface BlockModule<T extends BlockType> {
 	 * the returned rules onto `ctx.responsiveRules` for the document-level
 	 * `<style>` block.
 	 *
-	 * Rules SHOULD scope themselves with `[data-block-id="${block.id}"]` so
-	 * they don't leak across blocks.
+	 * Rules SHOULD select a class the block puts on its own markup. Gmail
+	 * removes rules with an attribute selector, so `[data-block-id="…"]` has no
+	 * effect there.
 	 *
 	 * Default: no responsive rules emitted.
 	 */
