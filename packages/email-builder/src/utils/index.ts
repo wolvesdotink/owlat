@@ -49,7 +49,6 @@ export {
 } from './variables';
 export { blockAccessibleLabel, blockContentExcerpt } from './blockLabel';
 export { getByPath, setByPath } from './propertyPath';
-export { gradientCss } from './gradient';
 export {
 	type ConditionOperator,
 	conditionOperatorOptions,

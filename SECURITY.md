@@ -243,10 +243,20 @@ right one:
 | Postbox received email (iframe-sandboxed) | `POSTBOX_SANITIZE_CONFIG` in `packages/shared/src/postboxSanitize.ts` | Defense-in-depth — the iframe sandbox is the primary defense.           |
 | Postbox signature (no sandbox)            | `POSTBOX_SANITIZE_CONFIG` + the 64 KB cap in `mail/signatures.ts`     | Allowlist is the only defense; data: stripped from background-image.    |
 
-The builder canvas shows text blocks through `sanitizeRawHtml` with `v-html`
-and no sandbox. Its CSS allowlist must therefore keep content inside its own
-box: no `position`, `transform`, `z-index` or negative margins, and `url()`
-only for http(s) background images.
+The builder canvas shows most blocks as the renderer's own HTML, in a shadow
+root on the editor page. A shadow root scopes styles; it is not a sandbox.
+Two layers keep that HTML harmless there, and both must stay:
+
+- The renderer escapes every field and runs author HTML through
+  `sanitizeRawHtml`. Its CSS allowlist keeps content inside its own box: no
+  `position`, `transform`, `z-index` or negative margins, and `url()` only for
+  http(s) background images.
+- `parseCanvasFragment` in `packages/email-builder/src/utils/canvasFragment.ts`
+  filters the parsed nodes by tag, attribute and CSS property before they enter
+  the page. It also covers the renderer's own output: a colour field can add
+  declarations to a `style` attribute, and links lose their `href`.
+
+Table, video, carousel, raw HTML and plugin blocks stay in a sandboxed iframe.
 
 Never write a new regex-based HTML stripper. The C4 fix replaced one
 because it was bypassable in multiple ways.

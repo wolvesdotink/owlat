@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick, toRef } from 'vue';
-import { FileCodeIcon } from '@coolicons/vue';
+import { canvasBlockStyles } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme } from '../../../types';
 import { useBlockRenderer } from '../../../composables/useBlockRenderer';
 import { getBlock } from '../../../registry';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
+import BlockEmptyState from './BlockEmptyState.vue';
 
 const { t, label } = useBuilderI18n();
 
@@ -53,8 +54,8 @@ const srcdoc = computed(() => {
 <head>
 <meta charset="utf-8">
 <style>
-body { margin: 0; padding: 0; overflow: hidden; }
-* { box-sizing: border-box; }
+${canvasBlockStyles(props.theme)}
+body { height: auto !important; overflow: hidden; }
 ${CAROUSEL_CONTROLS_CSS}
 </style>
 </head>
@@ -111,15 +112,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<div class="relative">
-		<div
-			v-if="isEmpty"
-			class="flex flex-col items-center justify-center gap-2 h-[120px] m-2 bg-bg-surface border-2 border-dashed border-border-subtle rounded-lg text-text-tertiary"
-		>
-			<FileCodeIcon :size="24" />
-			<span class="text-xs">{{
-				t('builder.canvas.preview.configure', { block: blockLabel })
-			}}</span>
-		</div>
+		<BlockEmptyState v-if="isEmpty" :type="block.type" />
 		<iframe
 			v-else
 			ref="iframeRef"

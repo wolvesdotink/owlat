@@ -108,7 +108,7 @@ describe('z-index layers', () => {
 
 	it("the email builder's popovers sit above its floating chrome and under tooltips", () => {
 		const popovers = [
-			['packages/email-builder/src/components/canvas/DocumentCanvas.vue', 'w-[240px]'],
+			['packages/email-builder/src/components/canvas/CanvasBackgroundPicker.vue', 'w-[240px]'],
 			['packages/email-builder/src/components/canvas/BlockPickerPopover.vue', 'w-[280px]'],
 			['packages/email-builder/src/components/canvas/SavedBlockPickerMenu.vue', 'w-80'],
 			['packages/email-builder/src/components/panel/fields/SelectField.vue', 'scrollbar-thin'],

@@ -17,6 +17,7 @@ import { getRegisteredTypes } from '../../../registry';
 import { createBlock } from '../../../utils/blocks';
 import { defaultTheme } from '../../../defaults';
 import { DEFAULT_BLOCK_MARGIN, DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
+import { findShown, shownElements, shownText } from '../../../__tests__/flatTree';
 import type { EditorBlock, EmailTheme, BlockType } from '../../../types';
 
 // table / rawHtml / video / carousel render through <IframePreview>, which
@@ -95,7 +96,9 @@ describe('every registered block type renders on the canvas', () => {
 		} else {
 			// Something visible must come out — an empty shell means the
 			// canvas silently swallowed the block.
-			expect(host.innerHTML.length).toBeGreaterThan(20);
+			expect(shownElements(host).some((el) => el.matches('td, img, [data-canvas-only]'))).toBe(
+				true
+			);
 		}
 	});
 
@@ -129,21 +132,22 @@ describe('every registered block type renders on the canvas', () => {
 });
 
 describe('button block canvas regression (background shorthand wipe)', () => {
-	// Vue's patchStyle turns `undefined` style values into '' — and assigning
-	// '' to the `background` SHORTHAND clears the background-color longhand set
-	// just before it. That left every button white-on-white in real browsers
-	// (happy-dom's CSSOM doesn't emulate shorthand clearing, so we assert on
-	// the serialized style attribute instead of computed style).
+	// An empty `background` SHORTHAND after the background-color longhand wipes
+	// it and leaves a button white on white in real browsers (happy-dom's CSSOM
+	// doesn't emulate that, so we assert on the serialized style attribute
+	// instead of computed style). The fill is on the cell around the label.
+	const fillOf = (host: HTMLElement) =>
+		findShown(host, 'a')?.closest('td')?.getAttribute('style') ?? '';
+
 	it('emits background-color inline and never the background shorthand', () => {
 		const block = createBlock('button', defaultTheme);
 		const { host } = mountBlock(block);
-		const span = host.querySelector('span');
-		const style = span?.getAttribute('style') ?? '';
+		const style = fillOf(host);
 		expect(style).toContain('background-color');
 		expect(style).not.toMatch(/(?:^|;)\s*background\s*:/);
 	});
 
-	it('uses backgroundImage (not the shorthand) for gradient fills', () => {
+	it('keeps the fill colour under a gradient', () => {
 		const block = createBlock('button', defaultTheme);
 		Object.assign(block.content, {
 			backgroundGradient: {
@@ -155,18 +159,18 @@ describe('button block canvas regression (background shorthand wipe)', () => {
 			},
 		});
 		const { host } = mountBlock(block);
-		const style = host.querySelector('span')?.getAttribute('style') ?? '';
-		expect(style).toContain('background-color');
-		expect(style).toContain('background-image');
-		expect(style).not.toMatch(/(?:^|;)\s*background\s*:/);
+		const style = fillOf(host);
+		// The renderer's order: a gradient after the colour, never an empty value.
+		expect(style).toMatch(/background-color:[^;]+;.*background:\s*linear-gradient\(/);
 	});
 
 	it('paints blockBackgroundColor on the wrapper, matching the renderer section band', () => {
 		const block = createBlock('button', defaultTheme);
 		Object.assign(block.content, { blockBackgroundColor: '#fef3c7' });
 		const { host } = mountBlock(block);
-		const wrapper = host.querySelector('span')?.parentElement;
-		expect(wrapper?.getAttribute('style') ?? '').toContain('background-color: #fef3c7');
+		const wrapper = findShown(host, 'table');
+		expect(wrapper?.style.backgroundColor).toBe('#fef3c7');
+		expect(fillOf(host)).not.toContain('#fef3c7');
 	});
 });
 
@@ -195,26 +199,29 @@ describe('social and spacer previews show what the email shows', () => {
 	it('draws the hosted icons, with the network names when labels are on', () => {
 		const block = createBlock('social', defaultTheme);
 		const { host } = mountBlock(block);
-		const icon = host.querySelector('img')!;
+		const icon = findShown(host, 'img') as HTMLImageElement;
 		expect(icon.getAttribute('src')).toBe('/social-icons/badge/twitter.png');
 		expect(icon.getAttribute('alt')).toBe('X');
 		expect(icon.style.width).toBe('32px');
-		expect(host.textContent).not.toContain('Instagram');
+		expect(shownText(host)).not.toContain('Instagram');
 
 		Object.assign(block.content, { showLabels: true });
 		const labelled = mountBlock(block).host;
-		expect(labelled.textContent).toContain('Instagram');
-		expect(labelled.querySelector('img')!.getAttribute('alt')).toBe('');
+		expect(shownText(labelled)).toContain('Instagram');
+		expect(findShown(labelled, 'img')!.getAttribute('alt')).toBe('');
 	});
 
 	it('starts a spacer without padding and paints the padding an author sets', () => {
 		const spacer = createBlock('spacer', defaultTheme);
 		expect(spacer.content).toMatchObject({ paddingTop: 0, paddingBottom: 0 });
 		const boxOf = (extra: object) =>
-			mountBlock({
-				...spacer,
-				content: { ...spacer.content, ...extra },
-			} as EditorBlock).host.querySelector<HTMLElement>('[style*="padding"]')!.style;
+			findShown(
+				mountBlock({
+					...spacer,
+					content: { ...spacer.content, ...extra },
+				} as EditorBlock).host,
+				'td'
+			)!.style;
 		expect(boxOf({}).paddingTop).toBe('0px');
 		expect(boxOf(DEFAULT_BLOCK_PADDING).paddingTop).toBe('0px');
 		expect(boxOf({ paddingTop: 10 }).paddingTop).toBe('10px');
@@ -226,16 +233,25 @@ describe('text block edit↔render typography parity', () => {
 		const block = createBlock('text', defaultTheme);
 		Object.assign(block.content, { blockType: 'h2', html: 'Heading' });
 		const { host } = mountBlock(block);
-		const heading = host.querySelector('h2');
+		// The email relies on the browser's bold too, so the canvas shows the same
+		// tag, with no weight of its own and none passed down by the page.
+		const heading = findShown(host, 'h2');
 		expect(heading).toBeTruthy();
-		expect(heading?.getAttribute('style') ?? '').toContain('font-weight: bold');
+		expect(heading!.style.fontWeight).toBe('');
+		const css = (heading!.getRootNode() as ShadowRoot).querySelector('style')!.textContent!;
+		expect(css).toContain(':host{all:initial');
+		expect(css).not.toMatch(/h2[^{}]*\{[^}]*font-weight/);
 	});
 
 	it('keeps paragraphs at normal weight', () => {
 		const block = createBlock('text', defaultTheme);
 		const { host } = mountBlock(block);
-		const el = host.querySelector('.text-preview');
-		expect(el?.getAttribute('style') ?? '').toContain('font-weight: normal');
+		const shown = shownElements(host.querySelector('.text-preview')!);
+		expect(shown.length).toBeGreaterThan(0);
+		for (const el of shown) {
+			expect(el.localName).not.toMatch(/^(?:h[1-6]|b|strong|th)$/);
+			expect(el.style.fontWeight).toBe('');
+		}
 	});
 
 	it('applies theme headingDefaults like the render Walker does', () => {
@@ -250,9 +266,9 @@ describe('text block edit↔render typography parity', () => {
 			textColor: undefined,
 		});
 		const host = mountApp(() => h(DocumentBlock, { block, theme: themed }));
-		const style = host.querySelector('h2')?.getAttribute('style') ?? '';
-		expect(style).toContain('font-weight: 800');
-		expect(style).toContain('color: #111111');
+		const { style } = findShown(host, 'h2')!;
+		expect(style.fontWeight).toBe('800');
+		expect(style.color).toBe('#111111');
 	});
 });
 
@@ -277,10 +293,10 @@ describe('DocumentCanvas renders the seeded demo template', () => {
 			}
 		);
 		expect(errors).toEqual([]);
-		expect(host.textContent).toContain('Summer Sale');
-		expect(host.textContent).toContain('Shop the sale');
-		const buttonSpan = host.querySelector('[data-block-id="t-1c"] span');
-		expect(buttonSpan?.getAttribute('style') ?? '').toContain('background-color: #2563eb');
+		expect(shownText(host)).toContain('Summer Sale');
+		expect(shownText(host)).toContain('Shop the sale');
+		const button = findShown(host.querySelector('[data-block-id="t-1c"]')!, 'a')!;
+		expect(button.closest('td')!.style.backgroundColor).toBe('#2563eb');
 	});
 });
 
@@ -305,10 +321,19 @@ describe('canvas previews fall back to the shared block box defaults', () => {
 	}
 
 	function boxOf(host: HTMLElement): CSSStyleDeclaration | undefined {
-		const el = Array.from(host.querySelectorAll<HTMLElement>('[style]')).find(
-			(node) => node.style.paddingTop !== ''
+		return shownElements(host).find((node) => node.style.paddingTop !== '')?.style;
+	}
+
+	/** The default margin is zero, for which the email draws no cell and no margin. */
+	function expectNoMargin(host: HTMLElement) {
+		expect(
+			Object.values(DEFAULT_BLOCK_MARGIN).filter((v) => typeof v === 'number' && v > 0)
+		).toEqual([]);
+		const wrappers = shownElements(host).filter(
+			(el) => el.style.paddingTop !== '' || el.style.marginTop
 		);
-		return el?.style;
+		expect(wrappers.filter((el) => parseFloat(el.style.marginTop) > 0)).toEqual([]);
+		expect(wrappers[0]!.closest('table')?.parentElement?.closest('td') ?? null).toBeNull();
 	}
 
 	const BLOCK_BOX_TYPES: BlockType[] = [
@@ -335,19 +360,19 @@ describe('canvas previews fall back to the shared block box defaults', () => {
 			expect(box?.paddingRight).toBe(`${DEFAULT_BLOCK_PADDING.paddingRight}px`);
 			expect(box?.paddingBottom).toBe(`${DEFAULT_BLOCK_PADDING.paddingBottom}px`);
 			expect(box?.paddingLeft).toBe(`${DEFAULT_BLOCK_PADDING.paddingLeft}px`);
-			expect(box?.marginTop).toBe(`${DEFAULT_BLOCK_MARGIN.marginTop}px`);
-			expect(box?.marginLeft).toBe(`${DEFAULT_BLOCK_MARGIN.marginLeft}px`);
+			expectNoMargin(host);
 		}
 	);
 
 	it('keeps the hero block its own 40px vertical padding default, as the renderer does', () => {
 		const { host, errors } = mountBlock(legacyBlock('hero'));
 		expect(errors).toEqual([]);
-		const box = boxOf(host);
+		// The hero pads its content itself, inside an unpadded section.
+		const box = findShown(host, 'td[valign]')?.style;
 		expect(box?.paddingTop).toBe('40px');
 		expect(box?.paddingBottom).toBe('40px');
 		expect(box?.paddingRight).toBe(`${DEFAULT_BLOCK_PADDING.paddingRight}px`);
 		expect(box?.paddingLeft).toBe(`${DEFAULT_BLOCK_PADDING.paddingLeft}px`);
-		expect(box?.marginTop).toBe(`${DEFAULT_BLOCK_MARGIN.marginTop}px`);
+		expectNoMargin(host);
 	});
 });

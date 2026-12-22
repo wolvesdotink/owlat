@@ -143,6 +143,14 @@ function mountEditor(
 }
 
 const builder = () => wrapper!.findComponent(EmailBuilder);
+// Blocks are drawn in shadow roots, which `text()` does not look into.
+const deepText = (node: Node): string =>
+	node.nodeType === Node.TEXT_NODE
+		? (node.textContent ?? '')
+		: [...((node as Element).shadowRoot?.childNodes ?? []), ...node.childNodes]
+				.map(deepText)
+				.join('');
+const canvasText = () => deepText(builder().element);
 const canvasEdit = (blocks: EditorBlock[]) =>
 	(builder().vm as unknown as { loadState: (s: unknown) => void }).loadState({
 		blocks,
@@ -190,7 +198,7 @@ describe('canvas follows a hydration the tracker accepts', () => {
 			return (revision ?? 0) + 1;
 		});
 		await flushPromises();
-		expect(builder().text()).toContain('Loaded');
+		expect(canvasText()).toContain('Loaded');
 
 		// The user edits b-2 and saves; the echo lands and the editor is clean.
 		// (Any canvas edit arms the builder's same-ids echo guard.)
@@ -206,8 +214,8 @@ describe('canvas follows a hydration the tracker accepts', () => {
 		await flushPromises();
 
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Collaborator');
-		expect(builder().text()).not.toContain('Loaded');
+		expect(canvasText()).toContain('Collaborator');
+		expect(canvasText()).not.toContain('Loaded');
 
 		// The user edits b-2 again: the payload keeps the collaborator's b-1 and
 		// names the revision it was built on.
@@ -234,7 +242,7 @@ describe('canvas follows a hydration the tracker accepts', () => {
 		await flushPromises();
 
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Edited');
+		expect(canvasText()).toContain('Edited');
 		// Same content: no re-seed, so no new emission (and no undo step).
 		expect(builder().emitted('update:blocks')!.length).toBe(emitted);
 	});
@@ -250,8 +258,8 @@ describe('canvas follows a hydration the tracker accepts', () => {
 		await flushPromises();
 
 		expect(bridge().hasChanges.value).toBe(true);
-		expect(builder().text()).toContain('Unsaved edit');
-		expect(builder().text()).not.toContain('Collaborator');
+		expect(canvasText()).toContain('Unsaved edit');
+		expect(canvasText()).not.toContain('Collaborator');
 	});
 
 	it('does not put a row older than the acknowledged write back on the canvas', async () => {
@@ -275,7 +283,7 @@ describe('canvas follows a hydration the tracker accepts', () => {
 		await flushPromises();
 
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Saved copy');
+		expect(canvasText()).toContain('Saved copy');
 		expect(htmlOf(bridge().blocks.value)).toBe('<p>Saved copy</p>');
 	});
 });
@@ -295,7 +303,7 @@ describe('the toolbar Save button', () => {
 
 		expect(boundaryError.value).toBeNull();
 		expect(builder().exists()).toBe(true);
-		expect(builder().text()).toContain('Draft');
+		expect(canvasText()).toContain('Draft');
 		expect(bridge().hasChanges.value).toBe(true);
 		// Already toasted by the operation module; not toasted twice.
 		expect(showToast).not.toHaveBeenCalled();
@@ -344,7 +352,7 @@ describe('stale-revision conflict', () => {
 		expect(revisions).toEqual([0, 1]);
 		expect(bridge().conflict.value).toBeNull();
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Mine');
+		expect(canvasText()).toContain('Mine');
 	});
 
 	it('loads the latest: discards the draft and shows the server version', async () => {
@@ -357,7 +365,7 @@ describe('stale-revision conflict', () => {
 		await flushPromises();
 		source.value = row(1, [text('b-1', '<p>Theirs</p>')]);
 		await flushPromises();
-		expect(builder().text()).toContain('Mine');
+		expect(canvasText()).toContain('Mine');
 
 		await bridge().requestSave();
 		await bridge().loadLatestVersion();
@@ -366,8 +374,8 @@ describe('stale-revision conflict', () => {
 
 		expect(bridge().conflict.value).toBeNull();
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Theirs');
-		expect(builder().text()).not.toContain('Mine');
+		expect(canvasText()).toContain('Theirs');
+		expect(canvasText()).not.toContain('Mine');
 	});
 });
 
@@ -432,7 +440,7 @@ describe('text typed into the inline editor while a collaborator writes', () => 
 		// "Load latest" shows the collaborator's text.
 		await bridge().loadLatestVersion();
 		await flushPromises();
-		expect(builder().text()).toContain('Collaborator rewrite');
+		expect(canvasText()).toContain('Collaborator rewrite');
 		expect(bridge().hasChanges.value).toBe(false);
 	});
 
@@ -457,7 +465,7 @@ describe('text typed into the inline editor while a collaborator writes', () => 
 		await inline.close();
 
 		expect(bridge().hasChanges.value).toBe(false);
-		expect(builder().text()).toContain('Collaborator rewrite');
+		expect(canvasText()).toContain('Collaborator rewrite');
 
 		// The next edit builds on the collaborator's copy and revision.
 		canvasEdit([text('b-1', '<p>Collaborator rewrite</p>'), text('b-2', '<p>Other v2</p>')]);
@@ -522,7 +530,7 @@ describe('keep my version merges field by field', () => {
 			subject: 'My subject',
 			html: '<p>Collaborator</p>',
 		});
-		expect(builder().text()).toContain('Collaborator');
+		expect(canvasText()).toContain('Collaborator');
 		expect(bridge().hasChanges.value).toBe(false);
 	});
 
@@ -556,7 +564,7 @@ describe('keep my version merges field by field', () => {
 		await bridge().loadLatestVersion();
 		await flushPromises();
 		expect(bridge().conflict.value).toBeNull();
-		expect(builder().text()).toContain('Hallo');
+		expect(canvasText()).toContain('Hallo');
 	});
 });
 
