@@ -1368,7 +1368,7 @@
 							}
 						},
 						"maxWidth": {
-							"description": "Maximum width in px.",
+							"description": "Width as a percentage of the space around the container; 100 or more fills it.",
 							"type": "number"
 						},
 						"paddingTop": {
@@ -1504,7 +1504,7 @@
 					"id": "summary-card",
 					"type": "container",
 					"content": {
-						"maxWidth": 600,
+						"maxWidth": 100,
 						"paddingTop": 24,
 						"paddingRight": 24,
 						"paddingBottom": 24,

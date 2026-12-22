@@ -72,7 +72,7 @@ export interface ContainerBlockContent
 		ConditionalOption {
 	/** The blocks inside the container, top to bottom. */
 	items: ContainerItem[];
-	/** Maximum width in px. */
+	/** Width as a percentage of the space around the container; 100 or more fills it. */
 	maxWidth: number;
 	paddingTop: number;
 	paddingRight: number;

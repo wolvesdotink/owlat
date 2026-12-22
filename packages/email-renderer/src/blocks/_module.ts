@@ -35,6 +35,10 @@ export interface BlockLayout {
 	background?: string;
 	/** Section background gradient CSS. Omit → Walker reads `content.backgroundGradient`. Pass `''` for none. */
 	gradient?: string;
+	/** Background image declarations, painted over the colour and gradient. Omit → none. */
+	backgroundImage?: string;
+	/** How much of its space the section takes, centred. Omit → all of it. */
+	maxWidthPercent?: number;
 	/** Section border radius in px. Omit → Walker reads `content.borderRadius`. Pass `0` for none. */
 	borderRadius?: number;
 	/** CSS padding shorthand for the section's `<td>`. Omit → Walker reads the block's padding. */

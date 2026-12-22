@@ -66,6 +66,12 @@ export const heroModule: BlockModule<'hero'> = {
 
 		const heightStyle =
 			content.mode === 'fixed-height' ? `height:${height}px;` : `min-height:${height}px;`;
+		// The table's `height:100%` resolves against a height only, not against
+		// `min-height`. A cell grows past its height when the content is taller.
+		const cellHeight =
+			content.mode === 'fixed-height'
+				? ''
+				: `;height:${Math.max(0, height - paddingTop - paddingBottom)}px`;
 		const overlayStyle = overlayColor ? `background-color:${escapeCss(overlayColor)};` : '';
 		const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 
@@ -95,7 +101,7 @@ export const heroModule: BlockModule<'hero'> = {
 			`<table width="100%" height="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${ownBackground}${overlayStyle ? ` style="${overlayStyle}height:100%"` : ' style="height:100%"'}>`
 		);
 		parts.push(
-			`<tr><td valign="${vAlign}" style="padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;vertical-align:${vAlign}">`
+			`<tr><td valign="${vAlign}" style="padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;vertical-align:${vAlign}${cellHeight}">`
 		);
 		parts.push(childHtml);
 		parts.push(`</td></tr></table>`);
