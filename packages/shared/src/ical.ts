@@ -101,6 +101,34 @@ function parseDateTime(line: ContentLine): ICalDateTime {
 	return { raw: v, date, allDay, tzid };
 }
 
+/**
+ * Zones whose formatter {@link getTzParts} keeps. Building one costs many times
+ * what using it does, and one calendar month asks for the same zone hundreds of
+ * times. Capped because a calendar file names its own zones.
+ */
+const TZ_FORMATTER_LIMIT = 64;
+const tzFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function tzFormatter(timeZone: string): Intl.DateTimeFormat {
+	const known = tzFormatters.get(timeZone);
+	if (known) return known;
+	// Throws for an unknown zone, so only zones that exist are kept.
+	const formatter = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		hourCycle: 'h23',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit',
+		weekday: 'short',
+	});
+	if (tzFormatters.size >= TZ_FORMATTER_LIMIT) tzFormatters.clear();
+	tzFormatters.set(timeZone, formatter);
+	return formatter;
+}
+
 /** Wall-clock fields of an instant, read in a given IANA timezone. Throws a
  * RangeError when `timeZone` is not a zone the runtime knows. */
 export function getTzParts(
@@ -115,18 +143,7 @@ export function getTzParts(
 	second: number;
 	weekday: number;
 } {
-	const dtf = new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		hourCycle: 'h23',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit',
-		weekday: 'short',
-	});
-	const parts = dtf.formatToParts(new Date(ms));
+	const parts = tzFormatter(timeZone).formatToParts(new Date(ms));
 	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
 	const weekdayMap: Record<string, number> = {
 		Sun: 0,

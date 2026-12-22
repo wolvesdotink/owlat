@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
 	parseICalendar,
 	buildReplyICalendar,
 	buildEventICalendar,
 	icalDateTimeToEpoch,
 	wallClockToEpoch,
+	getTzParts,
 	type ICalDateTime,
 } from '../ical';
 
@@ -279,5 +280,30 @@ describe('buildEventICalendar', () => {
 			'Hi\nURL:https://phish.example.com\nLOCATION:Elsewhereend'
 		);
 		expect(ics).toContain('ATTENDEE;CN="GraceX-INJECT:1"');
+	});
+});
+
+describe('getTzParts', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('builds one formatter per zone, not one per instant', () => {
+		const build = vi.spyOn(Intl, 'DateTimeFormat');
+		const hour = 60 * 60 * 1000;
+		const start = Date.UTC(2026, 2, 1);
+		const azores = Array.from({ length: 700 }, (_, i) =>
+			getTzParts(start + i * hour, 'Atlantic/Azores')
+		);
+		const vladivostok = getTzParts(start, 'Asia/Vladivostok');
+
+		expect(build.mock.calls.map(([, options]) => options?.timeZone)).toEqual([
+			'Atlantic/Azores',
+			'Asia/Vladivostok',
+		]);
+		// Two zones never share an answer, and the clock change inside the range holds.
+		expect(azores[0]!.hour).toBe(23);
+		expect(vladivostok.hour).toBe(10);
+		expect(azores[699]!.hour).toBe(3);
 	});
 });
