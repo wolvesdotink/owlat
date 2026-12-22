@@ -12,7 +12,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from 'convex/server';
 import { fetchModule, type FetchArgs } from '../index.js';
-import { formatBodySection, parseBodySectionItem, splitHeaderText } from '../bodySection.js';
+import { splitHeaderText } from '../bodyParts.js';
+import { formatBodySection, parseBodySectionItem } from '../bodySection.js';
 import type { FetchEnvelope } from '../format.js';
 import type { CommandDeps, ConnectionState, StartArgs } from '../../types.js';
 

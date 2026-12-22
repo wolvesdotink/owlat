@@ -45,7 +45,7 @@ const CLOSE_PAREN = Buffer.from(')', 'ascii');
  * fabricated 1..N counter. See `helpers/seqMap.ts#resolveSelectedSet`.
  *
  * Body retrieval (RFC 3501 §6.4.5) supports the whole message, the
- * HEADER / TEXT sections, single-part bodies, the RFC822* aliases, and
+ * HEADER / TEXT sections, single MIME parts, the RFC822* aliases, and
  * partial `<offset.length>` slices. A non-`.PEEK` body retrieval on a
  * read-write mailbox sets \Seen as a side effect (§7.4.2) and the FETCH
  * response carries the resulting FLAGS.
