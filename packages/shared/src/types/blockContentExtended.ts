@@ -46,7 +46,7 @@ export interface TableColumn {
 /**
  * Responsive table mode for mobile viewports
  * - 'default': No responsive behavior (table clips on mobile)
- * - 'stack': Each row becomes a card with header labels repeated via data-label
+ * - 'stack': Each row becomes a card that repeats the column name next to each value
  * - 'scroll': Horizontal scroll wrapper (overflow-x: auto)
  * - 'hide-columns': Columns marked in hideOnMobileColumns are hidden on mobile
  */
