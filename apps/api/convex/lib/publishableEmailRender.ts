@@ -6,7 +6,7 @@
  * and the saved-block rerender (emailBlocks/rendering.ts) all render here.
  */
 
-import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
+import { moduleFor, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import type { EmailTheme } from '@owlat/shared';
 import { brandKitEmailTheme, resolveBrandKitDesign } from '@owlat/shared/brandKit';
 import type { QueryCtx } from '../_generated/server';
@@ -19,6 +19,8 @@ import {
 } from '../emailTemplates/translationMerge';
 import { decodeStoredTranslations, type HtmlTranslation } from './emailJson';
 import { getOptional } from './env';
+import { CURRENT_RENDERER_VERSION } from './constants';
+import { UNSTAMPED_RENDERER_VERSION } from './rendererVersion';
 
 /** Templates personalize per contact; transactional emails interpolate data. */
 export type PublishableEmailVariableType = 'personalization' | 'data';
@@ -164,6 +166,28 @@ export function renderForWrite(
 	} catch {
 		throwInvalidInput('The email content could not be rendered.');
 	}
+}
+
+/**
+ * Whether a row stores HTML from an older renderer that its blocks can replace
+ * (`emailBlocks/rendererRefresh.ts`). Content that does not parse, holds no
+ * block, or holds a root block this renderer has no module for renders to
+ * nothing where the stored HTML may show something, so such a row keeps its
+ * HTML. A template in Recently deleted is frozen.
+ */
+export function needsRendererRefresh(row: {
+	content: string;
+	htmlContent?: string;
+	rendererVersion?: number;
+	deletedAt?: number;
+}): boolean {
+	if (!row.htmlContent || row.deletedAt !== undefined) return false;
+	if ((row.rendererVersion ?? UNSTAMPED_RENDERER_VERSION) >= CURRENT_RENDERER_VERSION) return false;
+	const blocks = parseContentBlocks(row.content);
+	return (
+		blocks.length > 0 &&
+		blocks.every((block) => moduleFor(block?.type as Parameters<typeof moduleFor>[0]) !== undefined)
+	);
 }
 
 /** The instance's email theme, which every render of a stored email uses. */

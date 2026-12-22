@@ -112,7 +112,7 @@ const rerenderPatchArgs = {
 	rendererVersion: rendererVersionArg,
 };
 
-async function patchRenderedHtml(
+export async function patchRenderedHtml(
 	ctx: MutationCtx,
 	id: Id<'emailTemplates'> | Id<'transactionalEmails'>,
 	args: {

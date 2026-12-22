@@ -42,6 +42,8 @@ import type { ErasureBudget } from '../contacts/erasure/budget';
 import { throwNotFound } from '../_utils/errors';
 import { applyUsageCountDelta } from '../emailBlocks/module';
 import { reconcileRestoredLinks } from '../emailBlocks/consumers';
+import { queueRendererRefresh } from '../emailBlocks/rendererRefresh';
+import { needsRendererRefresh } from '../lib/publishableEmailRender';
 import { deleteCoeditState } from '../emailCoediting/sweep';
 import { deleteTemplateVersions } from './versions';
 
@@ -84,6 +86,11 @@ export async function restoreTemplate(
 	// it (propagation skips deleted templates); bring its links up to date.
 	const links = await reconcileRestoredLinks(ctx, template);
 	await ctx.db.patch(templateId, { deletedAt: undefined, deletedBy: undefined, ...links });
+	// The renderer refresh skips deleted templates too, and visits each email
+	// once per renderer version, so a template away for its pass is queued here.
+	if (needsRendererRefresh({ ...template, deletedAt: undefined })) {
+		await queueRendererRefresh(ctx, { table: 'emailTemplates', id: templateId });
+	}
 	await recordListingCounter(ctx, 'templateType', template, { ...template, deletedAt: undefined });
 	await applyUsageCountDelta(ctx, [], links?.linkedBlockIds ?? template.linkedBlockIds ?? []);
 	await recordAuditLog(ctx, {

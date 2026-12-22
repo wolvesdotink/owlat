@@ -475,6 +475,15 @@ crons.interval(
 // Migrations that start themselves (`startsItself` in the manifest).
 registerMigrationCrons(crons);
 
+// Emails saved under an older renderer get the current one's HTML. One indexed
+// read once the pass for this renderer version has completed.
+crons.interval(
+	'refresh email html after a renderer upgrade',
+	{ minutes: 10 },
+	internal.emailBlocks.rendererRefresh.ensure,
+	{}
+);
+
 // Contact-book hygiene (retention cascade, duplicate auto-merge, engagement
 // score decay, sunset policy). Grouped in `contacts/crons.ts`.
 registerContactHygieneCrons(crons);

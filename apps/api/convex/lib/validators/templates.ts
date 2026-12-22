@@ -11,3 +11,9 @@ export const htmlRenderStateValidator = v.object({
 	failureCount: v.optional(v.number()),
 	lastFailureAt: v.optional(v.number()),
 });
+
+/** One email whose HTML an older renderer produced (`emailBlocks/rendererRefresh.ts`). */
+export const refreshTargetValidator = v.union(
+	v.object({ table: v.literal('emailTemplates'), id: v.id('emailTemplates') }),
+	v.object({ table: v.literal('transactionalEmails'), id: v.id('transactionalEmails') })
+);

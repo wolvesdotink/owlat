@@ -119,7 +119,11 @@ type ReducerResult = {
 
 // ─── Content scan ───────────────────────────────────────────────────────────
 
-const SCAN_LEVEL_RANK: Record<ContentScanLevel, number> = { clean: 0, suspicious: 1, blocked: 2 };
+export const SCAN_LEVEL_RANK: Record<ContentScanLevel, number> = {
+	clean: 0,
+	suspicious: 1,
+	blocked: 2,
+};
 
 /**
  * The scan verdict for everything a published template can send: the default

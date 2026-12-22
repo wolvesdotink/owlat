@@ -7,7 +7,9 @@ import { v } from 'convex/values';
  * transaction as each page, so the row is the deployment's own record of how
  * far the migration got and whether it finished. A contract step or a
  * stepping-stone check reads `status` and `completedAt` here instead of
- * trusting a log line. Written through `lib/migrationLedger.ts`.
+ * trusting a log line. Written through `lib/migrationLedger.ts`. The renderer
+ * refresh (`emailBlocks/rendererRefresh.ts`) keeps its row here too: not a
+ * migration, but the same resumable walk, started again per renderer version.
  */
 export const migrationRunTables = {
 	migrationRuns: defineTable({
@@ -26,7 +28,8 @@ export const migrationRunTables = {
 		cursor: v.optional(v.string()),
 		/**
 		 * Which kind of pass this is, for a migration with more than one (0054's
-		 * `rebuild`); absent for the ordinary pass. Set when a pass starts and
+		 * `rebuild`), or the renderer version a renderer refresh is for; absent for the
+		 * ordinary pass. Set when a pass starts and
 		 * kept by a resume, so resuming never turns a pass into another kind.
 		 */
 		mode: v.optional(v.string()),

@@ -759,6 +759,7 @@ import type * as e2ee_wkd from "../e2ee/wkd.js";
 import type * as emailBlocks_blocks from "../emailBlocks/blocks.js";
 import type * as emailBlocks_consumers from "../emailBlocks/consumers.js";
 import type * as emailBlocks_module from "../emailBlocks/module.js";
+import type * as emailBlocks_rendererRefresh from "../emailBlocks/rendererRefresh.js";
 import type * as emailBlocks_rendering from "../emailBlocks/rendering.js";
 import type * as emailBlocks_renderingPool from "../emailBlocks/renderingPool.js";
 import type * as emailCoediting_notices from "../emailCoediting/notices.js";
@@ -2953,6 +2954,7 @@ declare const fullApi: ApiFromModules<{
 	"emailBlocks/blocks": typeof emailBlocks_blocks;
 	"emailBlocks/consumers": typeof emailBlocks_consumers;
 	"emailBlocks/module": typeof emailBlocks_module;
+	"emailBlocks/rendererRefresh": typeof emailBlocks_rendererRefresh;
 	"emailBlocks/rendering": typeof emailBlocks_rendering;
 	"emailBlocks/renderingPool": typeof emailBlocks_renderingPool;
 }> & ApiFromModules<{
