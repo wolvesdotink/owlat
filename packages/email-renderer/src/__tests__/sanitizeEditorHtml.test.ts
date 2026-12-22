@@ -82,13 +82,21 @@ describe('the policy summaries the docs are generated from', () => {
 		);
 	});
 
-	it('differs between text and raw HTML only by strikethrough and the variable chip', () => {
-		expect(TEXT_HTML_POLICY.tags.filter((tag) => !RAW_HTML_POLICY.tags.includes(tag))).toEqual([
-			's',
-			'strike',
-		]);
-		expect(TEXT_HTML_POLICY.attributes['span']).toEqual(['data-variable', 'contenteditable']);
-		expect(RAW_HTML_POLICY.attributes['span']).toBeUndefined();
+	it('keeps in the sent email every tag, style and attribute the editor stores, except the chip markup', () => {
+		const { span, ...textAttributes } = TEXT_HTML_POLICY.attributes;
+		expect(TEXT_HTML_POLICY.tags).toEqual(RAW_HTML_POLICY.tags);
 		expect(TEXT_HTML_POLICY.styles).toEqual(RAW_HTML_POLICY.styles);
+		expect(TEXT_HTML_POLICY.schemes).toEqual(RAW_HTML_POLICY.schemes);
+		expect(TEXT_HTML_POLICY.schemesByTag).toEqual(RAW_HTML_POLICY.schemesByTag);
+		expect(textAttributes).toEqual(RAW_HTML_POLICY.attributes);
+		expect(span).toEqual(['data-variable', 'contenteditable']);
+	});
+
+	it('sends the formatting the editor produces unchanged', () => {
+		const withoutChipMarkup = LEGITIMATE.replace(
+			' contenteditable="false" data-variable="firstName"',
+			''
+		);
+		expect(sanitizeRawHtml(LEGITIMATE)).toBe(withoutChipMarkup);
 	});
 });
