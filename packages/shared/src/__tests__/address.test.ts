@@ -336,16 +336,17 @@ describe('parser swap — deliberate divergences', () => {
 describe('hostile input is bounded', () => {
 	it('parses a 1 MB no-closing-> run reading only the capped prefix, and returns nothing', () => {
 		// Counted, not timed: the work is the bounded parser's, read through its
-		// scan meter (mocked in above). One mailbox costs a comment pass and an
-		// angle split over at most the cap; the list adds its own pass.
+		// scan meter (mocked in above). One mailbox costs a comment pass, an angle
+		// split and a bare-address scan over at most the cap; the list adds its
+		// own pass.
 		const evil = 'A<'.repeat(500_000);
 		scan.chars = 0;
 		expect(parseAddress(evil)).toBeNull();
 		expect(scan.chars).toBeGreaterThan(0);
-		expect(scan.chars).toBeLessThanOrEqual(2 * MAX_ADDRESS_HEADER_LENGTH);
+		expect(scan.chars).toBeLessThanOrEqual(3 * MAX_ADDRESS_HEADER_LENGTH);
 		scan.chars = 0;
 		expect(parseAddressList(evil)).toEqual([]);
-		expect(scan.chars).toBeLessThanOrEqual(3 * MAX_ADDRESS_HEADER_LENGTH);
+		expect(scan.chars).toBeLessThanOrEqual(4 * MAX_ADDRESS_HEADER_LENGTH);
 	});
 
 	it('never reads a single address past the cap', () => {

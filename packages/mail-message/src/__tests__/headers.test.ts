@@ -61,6 +61,17 @@ describe('collapseControlChars', () => {
 	it('trims the ends', () => {
 		expect(collapseControlChars('\r\n hi \n')).toBe('hi');
 	});
+
+	it.each([' ', '\t', 'a ', ' \u0000', '\u0000'])(
+		'reads each character of a long run of %j once',
+		(unit) => {
+			const text = `a${unit.repeat(50_000)}b`;
+			const meter = { chars: 0 };
+			collapseControlChars(text, meter);
+			expect(meter.chars).toBeGreaterThanOrEqual(text.length);
+			expect(meter.chars).toBeLessThanOrEqual(text.length + 1);
+		}
+	);
 });
 
 describe('decodeRfc2231', () => {

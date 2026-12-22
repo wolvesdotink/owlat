@@ -49,8 +49,9 @@ export const MAX_ADDRESS_HEADER_LENGTH = 16 * 1024;
 
 /**
  * Counts the characters the address scans read, for the tests that hold them
- * to linear work: the list scan's pass, each mailbox's comment pass and
- * angle-addr split, and each group-name check's search for `@`.
+ * to linear work: the list scan's pass, each mailbox's comment pass,
+ * angle-addr split and bare-address scan, and each group-name check's search
+ * for `@`.
  */
 interface AddressScanMeter {
 	chars: number;
@@ -140,12 +141,31 @@ function stripComments(input: string): { stripped: string; comments: string[] } 
  * silently matches the same mailbox written cleanly.
  */
 function stripAddressSeparators(address: string): string | null {
-	const stripped = address.replace(/^[,;]+/, '').replace(/[,;]+$/, '');
+	// The trailing separators are walked from the end: a `[,;]+$` pattern is
+	// retried from every separator of a run in the middle of the token.
+	let end = address.length;
+	while (end > 0 && (address[end - 1] === ',' || address[end - 1] === ';')) end -= 1;
+	const stripped = address.slice(0, end).replace(/^[,;]+/, '');
 	const at = stripped.indexOf('@');
 	// Both a local part and a domain must survive; a token that was separators
 	// on one side of the `@` was never an address.
 	if (at <= 0 || at === stripped.length - 1) return null;
 	return stripped;
+}
+
+/**
+ * The first run of characters other than whitespace and angle brackets that
+ * holds an `@` with something on both sides, or `null`. Each run is read once:
+ * a `[^\s<>]+@[^\s<>]+` pattern rereads a run without an `@` from every one of
+ * its characters.
+ */
+function firstBareAddress(text: string, meter: AddressScanMeter | undefined): string | null {
+	for (const [run] of text.matchAll(/[^\s<>]+/g)) {
+		if (meter) meter.chars += run.length;
+		const at = run.indexOf('@', 1);
+		if (at !== -1 && at < run.length - 1) return run;
+	}
+	return null;
 }
 
 /**
@@ -210,9 +230,9 @@ function parseMailbox(input: string, meter?: AddressScanMeter): RawMailbox | nul
 			}
 		}
 	}
-	const bareMatch = trimmed.match(/([^\s<>]+@[^\s<>]+)/);
-	if (!bareMatch || bareMatch[1] === undefined) return null;
-	const bare = stripAddressSeparators(bareMatch[1].toLowerCase());
+	const run = firstBareAddress(trimmed, meter);
+	if (run === null) return null;
+	const bare = stripAddressSeparators(run.toLowerCase());
 	return bare === null ? null : { name: commentName, address: bare };
 }
 

@@ -273,11 +273,10 @@ describe('hostile address-header input is bounded in WORK', () => {
 		const meter = { chars: 0 };
 		const list = parseAddressList(evil, meter);
 		// Counted, not timed: the list scan reads the 16 KiB prefix once and the
-		// one mailbox it buffers at most twice more (comments, angle split). The
-		// retired regex was O(n^2) on this shape. Its fallback regex's own time
-		// is reported by `bun run perf:bench` (family mail-message-regex-scaling).
+		// one mailbox it buffers at most three times more (comments, angle split,
+		// bare-address scan). The retired regex was O(n^2) on this shape.
 		expect(meter.chars).toBeGreaterThan(0);
-		expect(meter.chars).toBeLessThanOrEqual(3 * MAX_ADDRESS_HEADER_LENGTH);
+		expect(meter.chars).toBeLessThanOrEqual(4 * MAX_ADDRESS_HEADER_LENGTH);
 		// No valid `local@domain` exists in the run, so the list is empty — a
 		// bounded, sane result rather than a hang.
 		expect(list).toEqual([]);
