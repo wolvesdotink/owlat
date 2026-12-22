@@ -40,5 +40,11 @@
  *      author's customCss, so CSS Gmail rejects no longer takes the mobile
  *      layout with it. The dark rules are shorter. The outermost table
  *      follows the dark background.
+ *   9  Columns restore the root font size and line height. The gap lies
+ *      only between columns, as cells of its own in Outlook on Windows,
+ *      together with the column's padding, background and border. An rtl or
+ *      reversed row sets the row direction once, so any number of columns
+ *      keeps its order. Outlook reads no div between a table row and its
+ *      cell.
  */
-export const EMAIL_RENDERER_VERSION = 8;
+export const EMAIL_RENDERER_VERSION = 9;
