@@ -74,5 +74,9 @@
  *      icons can show the network name next to them, their alt text is
  *      readable when images are blocked, and a stored outline style uses
  *      the filled icons.
+ *   16  A container at the root honours its background image and maximum
+ *      width, in Outlook on Windows too. A fluid hero aligns its content to
+ *      the top, middle or bottom. A full-width block shrinks with the
+ *      window in clients that drop the head CSS.
  */
-export const EMAIL_RENDERER_VERSION = 15;
+export const EMAIL_RENDERER_VERSION = 16;
