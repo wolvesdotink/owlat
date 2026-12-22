@@ -93,12 +93,15 @@ describe('invitation identity verification with installed BetterAuth', () => {
 				createdAt: now,
 			});
 			invite('admin-invite', 'invitee@owlat.example', 'admin');
-			const listed = await auth.api.listInvitations({
-				headers: editor.headers,
-				query: { organizationId: 'audit-org' },
-			});
-			const target = listed.find((invitation) => invitation.role === 'admin')!;
-			expect(target).toBeDefined();
+			// Editors cannot list invitations, but an invitation id can still leak
+			// (a forwarded email), so acceptance must hold on its own.
+			await expect(
+				auth.api.listInvitations({
+					headers: editor.headers,
+					query: { organizationId: 'audit-org' },
+				})
+			).rejects.toMatchObject({ status: 'FORBIDDEN' });
+			const target = { id: 'admin-invite', email: 'invitee@owlat.example' };
 			const impostor = await signup(target.email);
 			// A new account is asked to confirm its address, not told it is
 			// changing a login email it never had.

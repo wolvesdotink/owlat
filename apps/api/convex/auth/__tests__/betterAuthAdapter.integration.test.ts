@@ -6,10 +6,9 @@ import { createAuth } from '../auth';
 
 /**
  * Drives Better Auth 1.7, configured exactly as production (`createAuth`),
- * through the Convex adapter into the local betterAuth component. The adapter
- * package only declares Better Auth 1.6 support, so
- * patches/@convex-dev%2Fbetter-auth@0.12.6.patch carries the 1.7 contract;
- * each case below fails without one part of it:
+ * through the Convex adapter into the local betterAuth component. The component
+ * supplies its own schema and exported functions, so each case below holds one
+ * part of the 1.7 contract the two sides must agree on:
  *
  * - every read passes `modelKey`, which the component validators reject;
  * - one-time tokens are redeemed through `consumeOne`;

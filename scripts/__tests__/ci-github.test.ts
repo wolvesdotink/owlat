@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { decodePages, jsonPages, isTransientAPIError } from '../ci/github';
 import { arrayOf, object, string } from '../json';
 it('reads concatenated object and array API pages without treating string braces as syntax', () => {
-	expect(jsonPages('{"jobs":[{"name":"a { \\\""}]}\n{"jobs":[]}')).toEqual([
+	expect(jsonPages('{"jobs":[{"name":"a { \\""}]}\n{"jobs":[]}')).toEqual([
 		{ jobs: [{ name: 'a { "' }] },
 		{ jobs: [] },
 	]);

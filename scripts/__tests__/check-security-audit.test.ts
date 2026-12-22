@@ -73,12 +73,7 @@ describe('security audit parser', () => {
 		}
 	);
 
-	it('contains only acknowledgements that are still required by the lockfile policy', () => {
-		expect(ACKNOWLEDGED_ADVISORIES).toEqual({
-			'GHSA-W3RX-R6R6-PGPR': expect.stringContaining('patches/image-size@2.0.2.patch'),
-			'GHSA-5P2G-FCMC-QVQQ': expect.stringContaining('patches/image-size@2.0.2.patch'),
-			'GHSA-VFJ7-8CJW-P6XM': expect.stringContaining('micromatch@4.0.8 at build time'),
-			'GHSA-MRHX-C7XC-M3W5': expect.stringContaining('zod@3.25.76 is the last 3.x release'),
-		});
+	it('acknowledges no advisory', () => {
+		expect(ACKNOWLEDGED_ADVISORIES).toEqual({});
 	});
 });

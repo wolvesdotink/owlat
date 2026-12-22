@@ -195,11 +195,13 @@ describe('TranslationCell', () => {
 		await nextTick();
 		await w.get('textarea').setValue('Hallo!');
 		await nextTick();
-		expect(w.emitted('edit')!.at(-1)).toEqual(['Hallo!']);
+		// Held from before the unmount, which clears the wrapper's record.
+		const edits = w.emitted('edit')!;
+		expect(edits.at(-1)).toEqual(['Hallo!']);
 
 		w.unmount();
 		wrapper = null;
-		expect(w.emitted('edit')!.at(-1)).toEqual([null]);
+		expect(edits.at(-1)).toEqual([null]);
 	});
 
 	it('spells out a failed save with retry and discard, without hover', async () => {
