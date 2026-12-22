@@ -6,9 +6,10 @@ import type {
 } from '@owlat/shared';
 import { normalizeBlockTreeIds } from '@owlat/shared/blockTree';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
-import type { RenderOptions, RenderContext } from './types';
+import type { CanvasBlockOptions, RenderOptions, RenderContext } from './types';
 import { wrapDocument } from './boilerplate';
-import { renderBlock } from './blocks';
+import { renderBlock, renderBlockInFrame } from './blocks';
+import { getFragmentStyles } from './styles';
 import { applyThemeDefaults } from './blocks/_theme';
 import { inlineCss } from './inliner';
 import { minifyHtml } from './minify';
@@ -344,3 +345,19 @@ export const renderBlockFragment = (block: EditorBlock, options?: RenderOptions)
 	const themedBlock = applyThemeDefaults(withBlockIds([block])[0]!, ctx);
 	return renderBlock(themedBlock, ctx);
 };
+
+/**
+ * One Block as the editor canvas shows it: the email's own HTML for the Block
+ * in the given space, with the canvas's children in place of a composite's.
+ */
+export const renderCanvasBlock = (block: EditorBlock, options: CanvasBlockOptions = {}): string => {
+	const ctx = createContext(options);
+	ctx.renderChild = options.renderChild;
+	const themedBlock = applyThemeDefaults(withBlockIds([block])[0]!, ctx);
+	const frame = options.frame ?? { placement: 'root', width: ctx.baseWidth };
+	return renderBlockInFrame(themedBlock, frame, ctx);
+};
+
+/** The head CSS a Block's HTML relies on, for showing it outside an email document. */
+export const canvasBlockStyles = (theme?: RenderOptions['theme']): string =>
+	getFragmentStyles(createContext({ theme }));

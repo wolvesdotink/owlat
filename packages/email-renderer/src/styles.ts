@@ -1,3 +1,4 @@
+import type { EmailTheme } from '@owlat/shared';
 import type { RenderContext } from './types';
 import { cssColorOr, sanitizeCss } from './sanitize';
 
@@ -205,12 +206,22 @@ const LIGHT_IMAGE_STYLES = `
 .owlat-light-img{display:block}
 .owlat-dark-img{display:none}`;
 
+/** The colour of a link that sets none, outside dark mode. */
+export const emailLinkColor = (theme: Pick<EmailTheme, 'linkColor'>): string =>
+	cssColorOr(theme.linkColor, '#2563eb');
+
 export const getLinkStyles = (ctx: RenderContext): string => {
-	const linkColor = ctx.darkMode
-		? darkModeColors(ctx).link
-		: cssColorOr(ctx.theme.linkColor, '#2563eb');
+	const linkColor = ctx.darkMode ? darkModeColors(ctx).link : emailLinkColor(ctx.theme);
 	return `a{color:${linkColor}}`;
 };
+
+/**
+ * The head rules every client applies to a Block at desktop width: the resets,
+ * the link colour and the light image of a pair. Media queries are left out,
+ * because the editor canvas also shows Blocks that are hidden on one viewport.
+ */
+export const getFragmentStyles = (ctx: RenderContext): string =>
+	[getCssResets(), getLinkStyles(ctx), LIGHT_IMAGE_STYLES].join('\n');
 
 /**
  * CSS animations (progressive enhancement).

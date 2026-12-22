@@ -1,4 +1,9 @@
-export { renderEmailHtml, renderBlockFragment } from './renderer';
+export {
+	renderEmailHtml,
+	renderBlockFragment,
+	renderCanvasBlock,
+	canvasBlockStyles,
+} from './renderer';
 export { renderAmpEmail } from './amp';
 export { diffEmails } from './diff';
 export type { EmailDiff, EmailDiffChange } from './diff';
@@ -12,7 +17,7 @@ export type {
 } from './templateDiff';
 export { analyzeEmail, suggestOptimizations } from './analyzer';
 export { getEmailHealthScore } from './emailHealthScore';
-export { forceColorScheme } from './styles';
+export { emailLinkColor, forceColorScheme } from './styles';
 export { socialIconUrl, socialTextColor } from './blocks/social';
 export { spacerPadding } from './blocks/spacer';
 export { renderPlainText, resolvePlainText, hasPlainTextOverride } from './plaintext';
@@ -57,6 +62,7 @@ export {
 export type { ClientSimulator } from './simulators';
 export type {
 	BlockChangeKind,
+	BlockFrame,
 	RenderOptions,
 	RenderContext,
 	TargetClient,
