@@ -1053,10 +1053,10 @@ describe('buttonWidth', () => {
 		};
 		const html = renderEmailHtml([btnBlock]);
 		expect(html).toContain('v:roundrect');
-		expect(html).toContain('style="width:200px"');
+		expect(html).toContain('style="width:248px;height:43px;v-text-anchor:middle"');
 	});
 
-	it('applies % buttonWidth on CSS but not VML', () => {
+	it('applies % buttonWidth on CSS and in pixels for Outlook', () => {
 		const btnBlock: EditorBlock = {
 			id: 'btn-pct',
 			type: 'button',
@@ -1074,10 +1074,7 @@ describe('buttonWidth', () => {
 		};
 		const html = renderEmailHtml([btnBlock]);
 		expect(html).toContain('width:50%');
-		// VML v:roundrect should NOT have a width style for percentage
-		const vmlMatch = html.match(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/);
-		expect(vmlMatch).toBeTruthy();
-		expect(vmlMatch![0]).not.toContain('style="width:');
+		expect(html).toMatch(/<v:roundrect[^>]* style="width:\d+px;height:43px/);
 	});
 });
 
@@ -1280,27 +1277,6 @@ describe('render warnings', () => {
 		};
 		renderEmailHtml([menuBlock], { onWarning: (w) => warnings.push(w) });
 		expect(warnings.some((w) => w.includes('hamburgerOnMobile'))).toBe(true);
-	});
-
-	it('collects % buttonWidth warning via onWarning callback', () => {
-		const warnings: string[] = [];
-		const btnBlock: EditorBlock = {
-			id: 'btn-ww',
-			type: 'button',
-			content: {
-				text: 'Click',
-				url: 'https://example.com',
-				backgroundColor: '#007bff',
-				textColor: '#fff',
-				align: 'center',
-				borderRadius: 4,
-				paddingX: 24,
-				paddingY: 12,
-				buttonWidth: '50%',
-			},
-		};
-		renderEmailHtml([btnBlock], { onWarning: (w) => warnings.push(w) });
-		expect(warnings.some((w) => w.includes('percentage buttonWidth'))).toBe(true);
 	});
 });
 

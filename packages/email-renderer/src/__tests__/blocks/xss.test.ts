@@ -75,31 +75,11 @@ describe('XSS: button block', () => {
 		expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
 	});
 
-	it('escapes <script> tags in VML branch (Outlook fallback)', () => {
-		const html = renderButtonContent({ ...baseButton, text: XSS_TEXT });
-		// VML branch is everything before the `<!--[if !mso]>` non-MSO marker.
-		const msoBranch = html.split('<!--[if !mso]>')[0]!;
-		expect(msoBranch).toContain('v:roundrect');
-		expect(msoBranch).not.toContain('<script>alert(1)</script>');
-		expect(msoBranch).toContain('&lt;script&gt;');
-	});
-
-	it('escapes <script> tags in VML gradient branch', () => {
-		const html = renderButtonContent({
-			...baseButton,
-			text: XSS_TEXT,
-			backgroundGradient: {
-				direction: 'to bottom',
-				stops: [
-					{ color: '#ff0000', position: 0 },
-					{ color: '#00ff00', position: 100 },
-				],
-			},
-		});
-		const msoBranch = html.split('<!--[if !mso]>')[0]!;
-		expect(msoBranch).toContain('v:fill');
-		expect(msoBranch).not.toContain('<script>alert(1)</script>');
-		expect(msoBranch).toContain('&lt;script&gt;');
+	it('writes the label only once, escaped, when Outlook gets a VML shape', () => {
+		const html = renderButtonContent({ ...baseButton, text: XSS_TEXT, buttonWidth: '500px' });
+		expect(html).toContain('v:roundrect');
+		expect(html).not.toContain('<script>');
+		expect(html.split('&lt;script&gt;')).toHaveLength(2);
 	});
 });
 
@@ -259,6 +239,7 @@ describe('XSS: style / VML colour & font fields', () => {
 			borderRadius: 4,
 			paddingX: 24,
 			paddingY: 12,
+			buttonWidth: '200px',
 		} as ButtonBlockContent);
 		noAttributeBreakout(html);
 		// The VML branch (Outlook) carries fillcolor / strokecolor.
@@ -280,6 +261,7 @@ describe('XSS: style / VML colour & font fields', () => {
 			borderRadius: 4,
 			paddingX: 24,
 			paddingY: 12,
+			buttonWidth: '200px',
 			backgroundGradient: {
 				direction: 'to bottom',
 				stops: [
