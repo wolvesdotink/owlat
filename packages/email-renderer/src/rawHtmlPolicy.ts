@@ -8,12 +8,18 @@ import type { IOptions } from 'sanitize-html';
 
 /** Characters a style value is written with outside a function call. */
 const VALUE_CHARS = String.raw`[#\w\s.,%/+-]`;
+/**
+ * Where a function name may start. Without it `oklab(` also reads as the
+ * characters `ok` followed by `lab(`, and every such name doubles the ways a
+ * refused value is retried.
+ */
+const NAME_START = String.raw`(?<![\w-])`;
 /** A colour function. Its arguments hold no parentheses, so nothing can nest in it. */
-const COLOR_FUNCTION = String.raw`(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|var)\(${VALUE_CHARS}*\)`;
+const COLOR_FUNCTION = String.raw`${NAME_START}(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|var)\(${VALUE_CHARS}*\)`;
 const COLORS = `(?:${VALUE_CHARS}|${COLOR_FUNCTION})`;
-const GRADIENT = String.raw`(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
+const GRADIENT = String.raw`${NAME_START}(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
 /** An image with an absolute http(s) URL, which is what `<img src>` may load too. */
-const IMAGE_URL = String.raw`url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
+const IMAGE_URL = String.raw`${NAME_START}url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
 
 // A parenthesis only passes as part of a function named above, and `\`, `:` and
 // `*` only inside an image URL or not at all. That keeps out `expression()`,

@@ -369,4 +369,16 @@ describe('sanitizeRawHtml — attacks on the email layout markup', () => {
 		const hostile = `url(https://example.com/${'a'.repeat(20)}) `.repeat(5000);
 		expect(sanitizeRawHtml(`<p style="background:${hostile}(">x</p>`)).toBe('<p>x</p>');
 	});
+
+	// Backtracking over these would double with every repeat and never end.
+	it.each([
+		'color:oklab(1)',
+		'color:oklch(1)',
+		'background:repeating-linear-gradient(red)',
+		'background:linear-gradient(oklab(1))',
+	])('refuses many repeats of %s without retrying each one', (style) => {
+		const [property, value] = style.split(/:(.*)/) as [string, string];
+		expect(sanitizeRawHtml(`<p style="${property}:${value.repeat(500)}!">x</p>`)).toBe('<p>x</p>');
+		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe(`<p style="${style}">x</p>`);
+	});
 });
