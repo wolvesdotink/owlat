@@ -134,40 +134,40 @@ export async function listActiveAuditUsers(ctx: QueryCtx) {
 	// "Active" is bounded to the last 90 days — the filter dropdown
 	// in /dashboard/admin/team/audit only needs users who have been
 	// recently active; an all-time scan grows linearly with logs.
-	const now = Date.now();
-	const since = now - AUDIT_ANALYTICS_WINDOW_MS;
-	const logs = await loadAuditAnalyticsWindow(ctx, organizationId, since, now);
+	const since = Date.now() - AUDIT_ANALYTICS_WINDOW_MS;
 
-	// Get unique authUserIds from logs
-	const authUserIds = [
-		...new Set(
-			logs
-				.filter((log) => log.organizationId === undefined || log.organizationId === organizationId)
-				.map((log) => log.userId)
-		),
-	];
-
-	// Query userProfiles by authUserId, keeping the authUserId paired so the
-	// filter dropdown can send it. The audit-log `userId` column stores the
-	// BetterAuth authUserId, so filtering must use authUserId — not the
-	// userProfiles _id (which never equals it).
-	const resolved = await Promise.all(
-		authUserIds.map(async (authUserId) => ({
-			authUserId,
-			profile: await ctx.db
-				.query('userProfiles')
-				.withIndex('by_auth_user_id', (q) => q.eq('authUserId', authUserId))
-				.first(),
-		}))
+	// One probe per member for their newest entry, instead of reading the window
+	// to see who is in it: a workspace has far fewer members than log entries.
+	const profiles = await ctx.db.query('userProfiles').collect(); // bounded: one row per member
+	const active = await Promise.all(
+		profiles.map(async (profile) => {
+			const latest = await ctx.db
+				.query('auditLogs')
+				.withIndex('by_user_and_created_at', (q) =>
+					q.eq('userId', profile.authUserId).gte('createdAt', since)
+				)
+				.order('desc')
+				.filter((q) =>
+					q.or(
+						q.eq(q.field('organizationId'), organizationId),
+						q.eq(q.field('organizationId'), undefined)
+					)
+				)
+				.first();
+			return latest ? [{ profile, lastActiveAt: latest.createdAt }] : [];
+		})
 	);
 
-	return resolved
-		.filter((r) => r.profile)
-		.map((r) => ({
-			_id: r.profile!._id,
-			authUserId: r.authUserId,
-			name: r.profile!.name,
-			email: r.profile!.email,
+	// The audit-log `userId` column stores the BetterAuth authUserId, so the
+	// filter dropdown sends that one, never the userProfiles _id.
+	return active
+		.flat()
+		.sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+		.map(({ profile }) => ({
+			_id: profile._id,
+			authUserId: profile.authUserId,
+			name: profile.name,
+			email: profile.email,
 		}));
 }
 
