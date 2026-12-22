@@ -93,3 +93,39 @@ export function shareStructure<T>(prev: unknown, next: T): T {
 	if (isPlainObject(prev) && isPlainObject(next)) return shareObject(prev, next) as T;
 	return next;
 }
+
+/** What the readers of one delivered value have already made of it. */
+interface SharedDelivery {
+	/** The first result: deep-equal to the delivered value, like every other. */
+	first: unknown;
+	/** The result per previous value, so equal starting points walk once. */
+	byPrevious: WeakMap<object, unknown>;
+}
+
+const deliveries = new WeakMap<object, SharedDelivery>();
+
+/**
+ * `shareStructure` for a value the subscription registry hands to every reader
+ * of a query. Readers that hold the same previous value get the same result
+ * from a single walk. A reader with no previous value takes a result another
+ * one already has, so it joins the rest instead of walking on its own from
+ * then on; an empty list counts as none. A reader holding something else (rows kept from other args) still
+ * gets its own walk.
+ */
+export function shareDelivered<T>(prev: unknown, next: T): T {
+	if (next === null || typeof next !== 'object') return shareStructure(prev, next);
+	const delivery = deliveries.get(next);
+	const holdsNothing =
+		prev === null ||
+		typeof prev !== 'object' ||
+		(Array.isArray(prev) && prev.length === 0 && Array.isArray(next) && next.length > 0);
+	if (holdsNothing) return (delivery?.first ?? next) as T;
+	const known = delivery?.byPrevious.get(prev);
+	if (known !== undefined) return known as T;
+	const shared = shareStructure(prev, next);
+	if (delivery) delivery.byPrevious.set(prev, shared);
+	else {
+		deliveries.set(next, { first: shared, byPrevious: new WeakMap([[prev, shared as object]]) });
+	}
+	return shared;
+}
