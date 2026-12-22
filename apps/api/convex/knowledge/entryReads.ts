@@ -17,6 +17,27 @@ import {
 import { batchGet } from '../_utils/batchLoader';
 import { entryTypeValidator } from '../schema/knowledge';
 
+/**
+ * An entry without what only the server uses: the vectors (1,536 numbers each)
+ * and the text the search index is built from. They are most of a row's bytes,
+ * and a list re-sends every row whenever one of them changes.
+ */
+export type KnowledgeEntryView = Omit<
+	Doc<'knowledgeEntries'>,
+	'embedding' | 'secondaryEmbedding' | 'searchableText'
+>;
+
+/** The {@link KnowledgeEntryView} of a row; decide visibility on the row first. */
+export function toKnowledgeEntryView(entry: Doc<'knowledgeEntries'>): KnowledgeEntryView {
+	const {
+		embedding: _embedding,
+		secondaryEmbedding: _secondaryEmbedding,
+		searchableText: _searchableText,
+		...view
+	} = entry;
+	return view;
+}
+
 /** The args of `knowledge.graph.search`. */
 export const searchArgs = {
 	searchQuery: v.string(),
@@ -39,7 +60,8 @@ export async function searchHandler(ctx: QueryCtx, args: ObjectType<typeof searc
 		return sq;
 	});
 
-	return await takeVisibleEntries(searchQuery, viewer.canReadInbox, limit);
+	const entries = await takeVisibleEntries(searchQuery, viewer.canReadInbox, limit);
+	return entries.map(toKnowledgeEntryView);
 }
 
 /** The args of `knowledge.graph.listByType`. */
@@ -57,7 +79,8 @@ export async function listByTypeHandler(ctx: QueryCtx, args: ObjectType<typeof l
 		.query('knowledgeEntries')
 		.withIndex('by_entry_type', (q) => q.eq('entryType', args.entryType))
 		.order('desc');
-	return await takeVisibleEntries(rows, viewer.canReadInbox, pageLimit(args.limit, 50));
+	const entries = await takeVisibleEntries(rows, viewer.canReadInbox, pageLimit(args.limit, 50));
+	return entries.map(toKnowledgeEntryView);
 }
 
 /** The args of `knowledge.graph.listAll`. */
@@ -71,7 +94,8 @@ export async function listAllHandler(ctx: QueryCtx, args: ObjectType<typeof list
 	if (!viewer) return [];
 
 	const rows = ctx.db.query('knowledgeEntries').withIndex('by_created_at').order('desc');
-	return await takeVisibleEntries(rows, viewer.canReadInbox, pageLimit(args.limit, 50));
+	const entries = await takeVisibleEntries(rows, viewer.canReadInbox, pageLimit(args.limit, 50));
+	return entries.map(toKnowledgeEntryView);
 }
 
 /** The args of `knowledge.graph.getByContact`. */
@@ -112,7 +136,8 @@ export async function getByContactHandler(
 				isKnowledgeEntryVisible(viewer.canReadInbox, e)
 		)
 		.sort((a, b) => b.createdAt - a.createdAt)
-		.slice(0, limit);
+		.slice(0, limit)
+		.map(toKnowledgeEntryView);
 }
 
 /** The args of `knowledge.graph.getByIds`. */

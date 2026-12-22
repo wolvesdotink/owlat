@@ -43,6 +43,7 @@ import {
 	listByTypeHandler,
 	searchArgs,
 	searchHandler,
+	toKnowledgeEntryView,
 } from './entryReads';
 import {
 	createEntryArgs,
@@ -151,7 +152,7 @@ export const getEntry = publicQuery({
 		const outgoing = allOutgoing.filter((r) => !hidden.has(r.toEntryId));
 		const incoming = allIncoming.filter((r) => !hidden.has(r.fromEntryId));
 
-		return { entry, outgoing, incoming, relatedEntries };
+		return { entry: toKnowledgeEntryView(entry), outgoing, incoming, relatedEntries };
 	},
 });
 

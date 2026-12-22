@@ -9,6 +9,7 @@ import { v, type ObjectType } from 'convex/values';
 import { literalUnion } from '../lib/literalUnion';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
+import { toKnowledgeEntryView } from './entryReads';
 import { isKnowledgeEntryVisible, pageLimit, resolveKnowledgeViewer } from './visibility';
 import { throwInvalidInput } from '../_utils/errors';
 import { entryKeysForType } from '../lib/aiRouting/embeddingRegistry';
@@ -133,5 +134,5 @@ export async function listPoliciesHandler(
 		}
 	}
 	out.sort((a, b) => b.createdAt - a.createdAt);
-	return out.slice(0, limit);
+	return out.slice(0, limit).map(toKnowledgeEntryView);
 }
