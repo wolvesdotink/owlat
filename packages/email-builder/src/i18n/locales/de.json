@@ -153,7 +153,7 @@
 			"rawHTML": "Eigenes HTML",
 			"customHTMLCodeBlock": "Block mit eigenem HTML-Code",
 			"hTMLCode": "HTML-Code",
-			"enterRawHTMLNoSanitizationIsApplied": "Gib HTML-Code ein. Er wird nicht bereinigt.",
+			"enterHTMLMarkupThatIsNotSafeInEmailIsRemovedIncludingScriptsStyleElementsAndOutlookConditionalCommentsInThePreviewAnalysisValidationListsWhatWasRemoved": "Gib HTML-Code ein. Was in E-Mails nicht sicher ist, wird entfernt, auch Skripte, Style-Elemente und bedingte Kommentare für Outlook. In der Vorschau steht unter Analyse → Prüfung, was entfernt wurde.",
 			"videoThumbnailWithPlayButton": "Video-Vorschaubild mit Play-Button",
 			"videoURL": "Video-URL",
 			"thumbnailURL": "Vorschaubild-URL",

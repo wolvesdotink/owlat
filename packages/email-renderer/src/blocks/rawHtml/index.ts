@@ -1,8 +1,8 @@
 /**
  * Block module: rawHtml.
  *
- * Escape hatch for hand-written HTML. Content is sanitised (`<script>`,
- * `<iframe>`, event handlers stripped) but otherwise passed through. Only
+ * Escape hatch for hand-written HTML. Content is held to the allowlist in
+ * `sanitize.ts`; `validate` tells the author what that removes. Only
  * supported at root placement — nesting raw HTML inside columns/containers
  * is asking for malformed email output.
  */
@@ -12,6 +12,7 @@ import type { BlockModule, Placement } from '../_module';
 import { sanitizeRawHtml } from '../../sanitize';
 import { stripHtml } from '../../helpers/text';
 import { checkShape, isString } from '../../helpers/validation';
+import { describeRemovedMarkup } from './removedMarkup';
 
 export const rawHtmlModule: BlockModule<'rawHtml'> = {
 	type: 'rawHtml',
@@ -51,22 +52,63 @@ export const rawHtmlModule: BlockModule<'rawHtml'> = {
 
 	validate({ block, content, ctx }) {
 		// Shape
-		checkShape(content as unknown as Record<string, unknown>, [
-			{ field: 'html', check: isString, code: 'RAWHTML_HTML_TYPE', message: 'html must be a string' },
-		], block.id, 'rawHtml', ctx.issues);
+		checkShape(
+			content as unknown as Record<string, unknown>,
+			[
+				{
+					field: 'html',
+					check: isString,
+					code: 'RAWHTML_HTML_TYPE',
+					message: 'html must be a string',
+				},
+			],
+			block.id,
+			'rawHtml',
+			ctx.issues
+		);
 
-		// Semantic: warn about dangerous patterns (sanitizer strips them, but the user should know)
-		if (typeof content.html === 'string') {
-			const html = content.html;
-			if (/<script[\s>]/i.test(html)) {
-				ctx.issues.push({ blockId: block.id, blockType: 'rawHtml', severity: 'warning', code: 'RAWHTML_SCRIPT_TAG', message: 'HTML contains <script> tags which will be stripped during rendering' });
-			}
-			if (/\bon\w+\s*=/i.test(html)) {
-				ctx.issues.push({ blockId: block.id, blockType: 'rawHtml', severity: 'warning', code: 'RAWHTML_INLINE_HANDLERS', message: 'HTML contains inline event handlers (onclick, onload, etc.) which will be stripped during rendering' });
-			}
-			if (/<iframe[\s>]/i.test(html)) {
-				ctx.issues.push({ blockId: block.id, blockType: 'rawHtml', severity: 'warning', code: 'RAWHTML_IFRAME', message: 'HTML contains <iframe> tags which may not be supported by all email clients' });
-			}
+		// Semantic: say what the sanitizer removes, which it does silently
+		if (typeof content.html !== 'string') return;
+		const html = content.html;
+		const warn = (code: string, message: string) =>
+			ctx.issues.push({
+				blockId: block.id,
+				blockType: 'rawHtml',
+				severity: 'warning',
+				code,
+				message,
+			});
+		if (/<script[\s>]/i.test(html)) {
+			warn(
+				'RAWHTML_SCRIPT_TAG',
+				'HTML contains <script> tags which will be stripped during rendering'
+			);
 		}
+		if (/\bon\w+\s*=/i.test(html)) {
+			warn(
+				'RAWHTML_INLINE_HANDLERS',
+				'HTML contains inline event handlers (onclick, onload, etc.) which will be stripped during rendering'
+			);
+		}
+		if (/<iframe[\s>]/i.test(html)) {
+			warn(
+				'RAWHTML_IFRAME',
+				'HTML contains <iframe> tags, which are removed when the email renders'
+			);
+		}
+		if (/<style[\s>]/i.test(html)) {
+			warn(
+				'RAWHTML_STYLE_TAG',
+				'HTML contains <style> elements, which are removed when the email renders. Write the styles inline, in style attributes'
+			);
+		}
+		if (/<!(?:--)?\[if\b/i.test(html)) {
+			warn(
+				'RAWHTML_CONDITIONAL_COMMENT',
+				'HTML contains Outlook conditional comments, which are removed when the email renders. Markup inside <!--[if mso]> is not sent, and markup meant for other clients shows in Outlook too'
+			);
+		}
+		const removed = describeRemovedMarkup(html);
+		if (removed) warn('RAWHTML_REMOVED', `Removed when the email renders: ${removed}`);
 	},
 };

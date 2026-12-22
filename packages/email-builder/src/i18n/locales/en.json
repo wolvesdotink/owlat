@@ -696,7 +696,7 @@
 			"rawHTML": "Raw HTML",
 			"customHTMLCodeBlock": "Custom HTML code block",
 			"hTMLCode": "HTML Code",
-			"enterRawHTMLNoSanitizationIsApplied": "Enter raw HTML. No sanitization is applied.",
+			"enterHTMLMarkupThatIsNotSafeInEmailIsRemovedIncludingScriptsStyleElementsAndOutlookConditionalCommentsInThePreviewAnalysisValidationListsWhatWasRemoved": "Enter HTML. Markup that is not safe in email is removed, including scripts, style elements and Outlook conditional comments. In the preview, Analysis → Validation lists what was removed.",
 			"videoThumbnailWithPlayButton": "Video thumbnail with play button",
 			"videoURL": "Video URL",
 			"thumbnailURL": "Thumbnail URL",
