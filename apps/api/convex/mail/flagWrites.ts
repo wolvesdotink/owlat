@@ -9,8 +9,8 @@
  * memory and writes it once, with the same modseq sequence and the same
  * clamped counter the one-at-a-time writes produced.
  *
- * Not a Convex function; shared by `mail/messageActions.ts` and the provider
- * pull in `mail/external/remoteState.ts`.
+ * Not a Convex function; shared by `mail/messageActions.ts`, IMAP STORE
+ * (`mail/imap/flags.ts`) and the provider pull in `mail/external/remoteState.ts`.
  */
 
 import type { Doc, Id } from '../_generated/dataModel';
