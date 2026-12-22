@@ -30,8 +30,11 @@ export type StepConfigByKind = {
 
 export type StepConfigOfKind<K extends StepKind> = StepConfigByKind[K];
 
+/** What a step's label needs of a template: the list row, not the whole email. */
+export type StepEmailTemplate = Pick<Doc<'emailTemplates'>, '_id' | 'name'>;
+
 export interface StepDisplayContext {
-	emailTemplates: Doc<'emailTemplates'>[];
+	emailTemplates: StepEmailTemplate[];
 }
 
 /**

@@ -1,4 +1,11 @@
+import type { Doc } from '../_generated/dataModel';
 import type { ListingDescriptor } from '../lib/listing';
+
+/** A template as a list or picker shows it: without its bodies. */
+type EmailTemplateListRow = Omit<
+	Doc<'emailTemplates'>,
+	'content' | 'htmlContent' | 'plainTextContent' | 'translations' | 'htmlTranslations'
+>;
 
 /**
  * Email-template listing descriptor. Search routes through `search_templates`
@@ -9,7 +16,11 @@ import type { ListingDescriptor } from '../lib/listing';
  * filter on the sort's index (an uncommon combination). A template in Recently
  * deleted is in none of them.
  */
-export const emailTemplateListing: ListingDescriptor<'emailTemplates'> = {
+export const emailTemplateListing: ListingDescriptor<
+	'emailTemplates',
+	Record<never, never>,
+	EmailTemplateListRow
+> = {
 	table: 'emailTemplates',
 	search: {
 		index: 'search_templates',
@@ -36,6 +47,16 @@ export const emailTemplateListing: ListingDescriptor<'emailTemplates'> = {
 	sortKeys: ['updatedAt', 'createdAt', 'name'],
 	filters: ['type', 'status'],
 	softDelete: true,
+	// The bodies (blocks, rendered HTML, and both again per language) are nearly
+	// all of a template. Whoever opens or previews one reads it by id.
+	redact: ({
+		content: _content,
+		htmlContent: _html,
+		plainTextContent: _text,
+		translations: _translations,
+		htmlTranslations: _htmlTranslations,
+		...row
+	}) => row,
 	facets: {
 		total: { kind: 'indexCount', index: 'by_deleted_at_and_updated_at' },
 		byType: {

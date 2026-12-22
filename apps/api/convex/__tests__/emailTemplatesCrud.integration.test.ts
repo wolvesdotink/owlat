@@ -1016,6 +1016,30 @@ describe('emailTemplates.list — sorted pages', () => {
 		return seeded;
 	}
 
+	it('leaves the bodies out of the rows', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await t.mutation(api.emailTemplates.emails.create, {
+			name: 'Welcome',
+			type: 'marketing',
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(templateId, {
+				content: '[{"body":"a"}]',
+				htmlContent: '<p>body</p>',
+				plainTextContent: 'body',
+				translations: '{"de":"body"}',
+				htmlTranslations: '{"de":"body"}',
+			})
+		);
+
+		const { page } = await t.query(api.emailTemplates.emails.list, {
+			paginationOpts: { numItems: 10, cursor: null },
+		});
+
+		expect(page[0]).toMatchObject({ _id: templateId, name: 'Welcome', type: 'marketing' });
+		expect(JSON.stringify(page)).not.toContain('body');
+	});
+
 	async function walk(
 		t: TestConvex<typeof schema>,
 		args: {

@@ -91,7 +91,7 @@ const selectedTemplate = computed(() => {
 	return null;
 });
 
-const handleTemplateSelect = (template: Doc<'emailTemplates'>) => {
+const handleTemplateSelect = (template: Pick<Doc<'emailTemplates'>, '_id' | 'subject'>) => {
 	selectedTemplateId.value = template._id;
 	selectionType.value = 'existing';
 	contentError.value = '';
