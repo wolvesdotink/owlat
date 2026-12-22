@@ -162,11 +162,9 @@ export const renderSocialContent = (
 			used = 0;
 		}
 		used += itemWidth;
-		rows
-			.at(-1)!
-			.push(
-				`<!--[if mso | IE]><td style="vertical-align:top;padding:0 ${halfSpacing}px"><![endif]--><div style="display:inline-block;vertical-align:top;text-align:center;padding:0 ${halfSpacing}px">${html}</div><!--[if mso | IE]></td><![endif]-->`
-			);
+		rows[rows.length - 1]!.push(
+			`<!--[if mso | IE]><td style="vertical-align:top;padding:0 ${halfSpacing}px"><![endif]--><div style="display:inline-block;vertical-align:top;text-align:center;padding:0 ${halfSpacing}px">${html}</div><!--[if mso | IE]></td><![endif]-->`
+		);
 	}
 
 	const alignStyle =
