@@ -82,7 +82,7 @@ export function indexVisibleText(
 ): IndexedText {
 	const isVisible = visibleIn(new Map(), options.skip);
 	const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, 4 /* SHOW_TEXT */, {
-		acceptNode: (node) => (isVisible(node as Text) ? 1 /* ACCEPT */ : 2 /* REJECT */),
+		acceptNode: (node) => (isVisible(node as Text) ? 1 /* ACCEPT */ : 2) /* REJECT */,
 	});
 	const parts: string[] = [];
 	const at: IndexedText['at'] = [];
@@ -103,7 +103,7 @@ export function indexVisibleText(
 
 /**
  * Wrap the raw visible-text range `[start, end)` in `<mark>`s carrying `attrs`
- * (one per text node it touches); return the first. Splits text nodes, so an
+ * (one per text node it touches); return them in order. Splits text nodes, so an
  * index stays valid only for ranges BEFORE this one: wrap several ranges of one
  * index last to first.
  */
@@ -113,7 +113,7 @@ export function wrapTextRange(
 	start: number,
 	end: number,
 	attrs: Readonly<Record<string, string>>
-): HTMLElement {
+): HTMLElement[] {
 	// Per text node: the first and last source offset the range covers.
 	const spans = new Map<Text, { from: number; to: number }>();
 	for (let i = start; i < end; i++) {
@@ -122,7 +122,7 @@ export function wrapTextRange(
 		if (span) span.to = Math.max(span.to, offset);
 		else spans.set(node, { from: offset, to: offset });
 	}
-	let first: HTMLElement | null = null;
+	const marks: HTMLElement[] = [];
 	for (const [node, { from, to }] of spans) {
 		// Split the text node around the range and move the middle into a mark.
 		const middle = node.splitText(from);
@@ -131,7 +131,7 @@ export function wrapTextRange(
 		for (const [name, value] of Object.entries(attrs)) mark.setAttribute(name, value);
 		middle.parentNode?.insertBefore(mark, middle);
 		mark.appendChild(middle);
-		first ??= mark;
+		marks.push(mark);
 	}
-	return first!;
+	return marks;
 }

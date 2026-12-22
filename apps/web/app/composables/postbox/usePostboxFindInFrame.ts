@@ -20,7 +20,11 @@ import { onBeforeUnmount, watch, type Ref } from 'vue';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
 import { chordFromEvent } from '~/utils/shortcutRegistry';
 import { activeShortcutScopes, resolveActiveChord } from '~/utils/shortcutScope';
-import { clearPostboxFindMarks, markPostboxFindMatches } from '~/utils/postboxFindHighlights';
+import {
+	clearPostboxFindMarks,
+	markPostboxFindMatches,
+	type PostboxFindMarks,
+} from '~/utils/postboxFindHighlights';
 import type { PostboxMessageFind } from './usePostboxThreadFind';
 
 const FIND_SHORTCUT_ID = 'global.findInConversation';
@@ -29,9 +33,10 @@ export function usePostboxFindInFrame(opts: {
 	frame: Ref<HTMLIFrameElement | null>;
 	find: () => PostboxMessageFind | null | undefined;
 }) {
-	// Whether this frame's document may hold marks: a body find never touched
-	// is never walked.
-	let marked = false;
+	// What this frame's document holds: a body find never touched is never
+	// walked, and stepping to another match of the same needle only moves the
+	// active mark.
+	let marked: { doc: Document; needle: string; marks: PostboxFindMarks } | null = null;
 	// The reveal already scrolled to, so a reload (images shown) does not pull
 	// the reader back to a match it has since scrolled away from.
 	let scrolledFor = 0;
@@ -70,6 +75,12 @@ export function usePostboxFindInFrame(opts: {
 		keyView?.addEventListener('keydown', forwardFindKey);
 	}
 
+	/** The frame loaded a document: nothing marked before counts for it. */
+	function applyLoaded() {
+		marked = null;
+		apply();
+	}
+
 	function apply() {
 		const doc = opts.frame.value?.contentDocument ?? null;
 		if (!doc?.body) return;
@@ -77,14 +88,18 @@ export function usePostboxFindInFrame(opts: {
 		const find = opts.find();
 		if (!find) {
 			if (marked) clearPostboxFindMarks(doc);
-			marked = false;
+			marked = null;
 			return;
 		}
-		marked = true;
-		const result = markPostboxFindMatches(doc, find.needle, find.active);
-		if (result.active && find.reveal !== scrolledFor) {
+		const isStep = marked?.doc === doc && marked.needle === find.needle;
+		if (!isStep || !marked?.marks.activate(find.active)) {
+			const marks = markPostboxFindMatches(doc, find.needle, find.active);
+			marked = { doc, needle: find.needle, marks };
+		}
+		const { active } = marked.marks;
+		if (active && find.reveal !== scrolledFor) {
 			scrolledFor = find.reveal;
-			result.active.scrollIntoView({
+			active.scrollIntoView({
 				block: 'center',
 				behavior: prefersReducedMotion() ? 'auto' : 'smooth',
 			});
@@ -94,8 +109,8 @@ export function usePostboxFindInFrame(opts: {
 	watch(
 		opts.frame,
 		(frame, previous) => {
-			previous?.removeEventListener('load', apply);
-			frame?.addEventListener('load', apply);
+			previous?.removeEventListener('load', applyLoaded);
+			frame?.addEventListener('load', applyLoaded);
 			// A frame that already holds its document (a re-bound ref).
 			if (frame?.contentDocument?.readyState === 'complete') apply();
 		},
@@ -112,7 +127,7 @@ export function usePostboxFindInFrame(opts: {
 		{ flush: 'post' }
 	);
 	onBeforeUnmount(() => {
-		opts.frame.value?.removeEventListener('load', apply);
+		opts.frame.value?.removeEventListener('load', applyLoaded);
 		listenForKeys(null);
 	});
 }
