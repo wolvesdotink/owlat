@@ -119,8 +119,12 @@ interface LineScanMeter {
  * `meter`, when given, counts the structure check's work (see LineScanMeter).
  */
 export function classifyRawSecureMessage(raw: string, meter?: LineScanMeter): SecureMessageClass {
+	// The structure belongs to the message, not to the line that names the type:
+	// read it once, however many lines (a sender picks how many) ask for it.
+	let structure: boolean | undefined;
+	const hasStructure = () => (structure ??= hasDetachedSignatureStructure(raw, meter));
 	const attachments = extractRawPartContentTypes(raw)
-		.filter((contentType) => isCorroboratedRawPartType(contentType, raw, meter))
+		.filter((contentType) => isCorroboratedRawPartType(contentType, hasStructure))
 		.map((contentType) => ({ contentType }));
 	// The whole raw message doubles as the "body" so inline-armored blocks
 	// (clearsigned text, armored ciphertext directly in the body) are detected.
@@ -144,13 +148,8 @@ export function classifyRawSecureMessage(raw: string, meter?: LineScanMeter): Se
  * demanding one skipped those messages at the ingest gate and left them stuck
  * on the neutral "signed · not verified" badge.
  */
-function isCorroboratedRawPartType(
-	contentType: string,
-	raw: string,
-	meter: LineScanMeter | undefined
-): boolean {
-	if (!contentType.toLowerCase().includes(PGP_SIGNATURE_TYPE)) return true;
-	return hasDetachedSignatureStructure(raw, meter);
+function isCorroboratedRawPartType(contentType: string, hasStructure: () => boolean): boolean {
+	return !contentType.toLowerCase().includes(PGP_SIGNATURE_TYPE) || hasStructure();
 }
 
 /**
