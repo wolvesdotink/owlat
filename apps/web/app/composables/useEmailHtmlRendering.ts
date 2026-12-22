@@ -1,6 +1,7 @@
 import type { EditorBlock, EmailTheme, VariableType } from '@owlat/email-builder';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import { renderEmailHtml, resolvePlainText, type BlockChangeKind } from '@owlat/email-renderer';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 
@@ -8,7 +9,7 @@ export interface RenderOptions {
 	theme?: EmailTheme;
 	variableType: VariableType;
 	minify?: boolean;
-	/** Language the HTML declares; the renderer falls back to 'en'. */
+	/** Language the HTML declares and takes its direction from; the renderer falls back to 'en'. */
 	lang?: string;
 	/** Comparison previews only: the Blocks to outline, by id. Never set on HTML that is saved or sent. */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
@@ -35,6 +36,7 @@ export function useEmailHtmlRendering() {
 			variableType: options.variableType,
 			minify: options.minify,
 			lang: options.lang,
+			direction: languageDirection(options.lang),
 			diffOutlines: options.diffOutlines,
 		});
 	};

@@ -7,6 +7,7 @@ import type {
 	Variable,
 	VariableType,
 } from '../types';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import { fillPreviewVariables } from '../utils/variables';
 import {
 	renderEmailHtml,
@@ -59,6 +60,11 @@ export interface UsePreviewOptions {
 	 * one, as the send renders it from the stored email.
 	 */
 	previewText?: Ref<string | undefined> | ComputedRef<string | undefined>;
+	/**
+	 * The language the email is written in: the document language and direction
+	 * unless the render options set them.
+	 */
+	language?: Ref<string | undefined> | ComputedRef<string | undefined>;
 }
 
 export interface UsePreviewReturn {
@@ -128,6 +134,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		renderOptions,
 		variables,
 		previewText,
+		language,
 	} = options;
 
 	const previewMode = ref<PreviewMode>('edit');
@@ -209,8 +216,9 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		if (opts.title !== undefined) merged.title = opts.title;
 		const preheaderText = opts.preheaderText ?? previewText?.value;
 		if (preheaderText !== undefined) merged.preheaderText = preheaderText;
-		if (opts.lang !== undefined) merged.lang = opts.lang;
-		if (opts.direction !== undefined) merged.direction = opts.direction;
+		const lang = opts.lang ?? language?.value;
+		if (lang !== undefined) merged.lang = lang;
+		merged.direction = opts.direction ?? languageDirection(lang);
 
 		return merged;
 	};

@@ -121,6 +121,7 @@ const {
 	canSaveAsBlock,
 	showShortcutsDialog,
 	renderOptions,
+	panelRenderOptions,
 	previewMode,
 	previewDarkMode,
 	previewHtml,
@@ -331,7 +332,7 @@ const canvasInnerElement = computed(
 				:validation-issues="previewValidationIssues"
 				:email-diff="previewEmailDiff"
 				:diff-available="previewHtmlChanged"
-				:render-options="renderOptions"
+				:render-options="panelRenderOptions"
 				@update:render-options="renderOptions = $event"
 				@update:dark-mode="handlePreviewDarkMode"
 				@update:amp-requested="previewAmpRequested = $event"

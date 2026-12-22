@@ -32,6 +32,8 @@ import {
 const props = defineProps<{
 	templateId: Id<'emailTemplates'>;
 	hasUnsavedChanges: boolean;
+	/** The email's default language, for the previews. */
+	language?: string;
 	/** The editor saves by itself (a draft): a restore needs no Save. */
 	autosaves?: boolean;
 	/** The editor's state right now, unsaved edits included; enables "Compare". */
@@ -132,6 +134,7 @@ async function openPreview(version: VersionSummary) {
 		previewHtml.value = renderBlocksToHtml(state.blocks, {
 			theme: emailTheme.value,
 			variableType: 'personalization',
+			lang: props.language,
 		});
 	} catch {
 		previewVersion.value = null;
@@ -456,6 +459,7 @@ onUnmounted(() => {
 			:before="compareBefore"
 			:after="compareAfter"
 			:loading="isCompareLoading"
+			:language="language"
 		>
 			<template #actions>
 				<UiButton

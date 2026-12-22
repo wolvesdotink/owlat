@@ -183,6 +183,7 @@ function checkEmail() {
 		html: renderBlocksToHtml(snapshot, {
 			theme: emailTheme.value,
 			variableType: 'personalization',
+			lang: template.value?.defaultLanguage,
 		}),
 		blocks: snapshot,
 		subject: subject.value,
@@ -332,6 +333,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							showMandatoryUnsubscribeFooter: true,
 							showSettings: true,
 						}"
+						:language="template?.defaultLanguage"
 						:is-saving="isSaving"
 						:plain-text-override="plainTextOverride"
 						:allow-plain-text-override="true"
@@ -364,6 +366,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							<EmailTemplateHistoryPanel
 								:template-id="templateId"
 								:has-unsaved-changes="hasChanges"
+								:language="template?.defaultLanguage"
 								:autosaves="isDraft && !!drafts"
 								:read-current="readCurrentState"
 								@restore="handleRestoreVersion"

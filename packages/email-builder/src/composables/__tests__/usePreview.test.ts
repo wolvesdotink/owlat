@@ -271,4 +271,20 @@ describe('usePreview — plain-text override source', () => {
 		// still personalizes per recipient at send time.
 		expect(preview.plainTextSource.value).toBe('Hi {{firstName}}');
 	});
+
+	it('declares the email language and its direction unless the panel overrides them', () => {
+		const renderOptions = ref<Partial<PreviewRenderOptions>>({});
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'مرحبا')]),
+			theme: computed(() => defaultTheme),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+			renderOptions,
+			language: ref('ar'),
+		});
+		expect(preview.generateEmailHtml()).toContain(' lang="ar" dir="rtl"');
+
+		renderOptions.value = { direction: 'ltr' };
+		expect(preview.generateEmailHtml()).not.toContain('dir="rtl"');
+	});
 });
