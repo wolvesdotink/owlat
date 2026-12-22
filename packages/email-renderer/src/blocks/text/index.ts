@@ -93,21 +93,25 @@ const textAttributes = (content: TextBlockContent): string => {
 	return `${postalAddressAttribute(content)}${mobile ? ` class="${mobile.className}"` : ''}`;
 };
 
+const isHeading = (content: TextBlockContent): boolean =>
+	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
+
 const renderRoot = (content: TextBlockContent): string => {
 	const styles = baseStyles(content, true, false);
-	const tag =
-		content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3'
-			? content.blockType
-			: 'div';
+	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
 	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
 };
 
-const renderInColumn = (content: TextBlockContent): string =>
-	wrapNestedItem(content, content.html, {
-		cellStyle: baseStyles(content, false, true).join(';'),
+const renderInColumn = (content: TextBlockContent): string => {
+	const styles = baseStyles(content, false, true);
+	// A nested heading is a table cell, without the bold a heading tag brings.
+	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
+	return wrapNestedItem(content, content.html, {
+		cellStyle: styles.join(';'),
 		cellAttrs: textAttributes(content),
 	});
+};
 
 export const textModule: BlockModule<'text'> = {
 	type: 'text',
