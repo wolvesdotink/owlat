@@ -533,7 +533,7 @@ the gate never looks at them.
   env and clamp/scrub emit-time payload data before delivery.
 - A bundled send transport may declare a FEEDBACK webhook on the same
   contribution; all of them arrive on one route, `POST
-  /webhooks/plugin/<pluginId>`, keyed by plugin id (so at most one webhook per
+/webhooks/plugin/<pluginId>`, keyed by plugin id (so at most one webhook per
   plugin, enforced at manifest time). The host owns authenticity end to end: it
   recomputes the declared HMAC over `<timestamp>.<rawBody>` in constant time,
   refuses a timestamp outside the declared tolerance, and refuses a delivery
