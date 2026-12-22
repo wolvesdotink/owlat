@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 7 since Outlook on Windows gets sized and aligned buttons', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(7);
+	it('is 8 since Gmail keeps the base and mobile styles of an email', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(8);
 	});
 });
 

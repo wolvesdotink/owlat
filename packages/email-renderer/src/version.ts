@@ -35,5 +35,10 @@
  *      padded cell or a VML shape around the one link every client uses.
  *      Its font size and line height are explicit, so a button in a column
  *      is as tall as one outside.
+ *   8  The head holds up to three style elements: base and responsive rules
+ *      in syntax Gmail parses, then dark mode and animations, then the
+ *      author's customCss, so CSS Gmail rejects no longer takes the mobile
+ *      layout with it. The dark rules are shorter. The outermost table
+ *      follows the dark background.
  */
-export const EMAIL_RENDERER_VERSION = 7;
+export const EMAIL_RENDERER_VERSION = 8;
