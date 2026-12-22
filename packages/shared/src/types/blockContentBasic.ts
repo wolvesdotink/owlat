@@ -237,7 +237,7 @@ export interface DividerBlockContent
  */
 export interface SpacerBlockContent
 	extends DarkModeOverrides, ResponsiveVisibility, CssClassOption, ConditionalOption {
-	/** Height in px. */
+	/** Height in px. A spacer has no default padding, so this is its full height. */
 	height: number;
 	paddingTop?: number;
 	paddingRight?: number;

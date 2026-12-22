@@ -848,7 +848,7 @@
 					"type": "object",
 					"properties": {
 						"height": {
-							"description": "Height in px.",
+							"description": "Height in px. A spacer has no default padding, so this is its full height.",
 							"type": "number"
 						},
 						"paddingTop": {
@@ -1195,7 +1195,7 @@
 							}
 						},
 						"iconStyle": {
-							"description": "Which set of the built-in icons to use.",
+							"description": "Kept for stored blocks: the built-in icons come in one style, so both values look the same.",
 							"type": "string",
 							"enum": ["filled", "outline"]
 						},
@@ -1212,7 +1212,7 @@
 							"type": "number"
 						},
 						"iconColor": {
-							"description": "Icon color (CSS color).",
+							"description": "Kept for stored blocks: icons are images with fixed colors, so this changes nothing.",
 							"type": "string"
 						},
 						"mode": {
@@ -1221,7 +1221,7 @@
 							"enum": ["horizontal", "vertical"]
 						},
 						"showLabels": {
-							"description": "Show platform name text labels",
+							"description": "Show the network's name next to its icon",
 							"type": "boolean"
 						},
 						"paddingTop": {
