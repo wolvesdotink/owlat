@@ -11,8 +11,10 @@
 import { convexTest } from 'convex-test';
 import { describe, it, expect } from 'vitest';
 import schema from '../../../schema';
+import { internal } from '../../../_generated/api';
 import type { Id } from '../../../_generated/dataModel';
 import { createTestContact, createTestConversationThread } from '../../../__tests__/factories';
+import { expectScheduledFailure } from '../../../__tests__/helpers/scheduledFailures';
 import { findOrCreateForEmail, findOrCreateForChannel, transition } from '../module';
 import { readInstanceCounter } from '../../../lib/instanceCounters';
 
@@ -621,5 +623,65 @@ describe('transition on a missing thread', () => {
 			});
 		});
 		expect(outcome).toEqual({ ok: false, reason: 'thread_not_found' });
+	});
+});
+
+// ─── Pending auto-send on a new inbound ───────────────────────────────────────
+
+describe('a new inbound on a long thread', () => {
+	it('cancels the pending auto-send without reading the other messages', async () => {
+		// The cancel itself is not under test, and this module map leaves it out.
+		expectScheduledFailure('inbox/processingLifecycle:cancelAutoSend');
+		const t = convexTest(schema, modules);
+		const { threadId, pendingId } = await t.run(async (ctx) => {
+			const contactId = await ctx.db.insert('contacts', {
+				source: 'api',
+				doiStatus: 'not_required',
+				createdAt: 1,
+				updatedAt: 1,
+			});
+			const threadId = await ctx.db.insert('conversationThreads', threadData({ contactId }));
+			for (let i = 0; i < 60; i++) {
+				await ctx.db.insert(
+					'inboundMessages',
+					inboundMessageData({ messageId: `old-${i}`, threadId, processingStatus: 'sent' })
+				);
+			}
+			const pendingId = await ctx.db.insert(
+				'inboundMessages',
+				inboundMessageData({ messageId: 'pending', threadId, processingStatus: 'approved' })
+			);
+			const scheduledFnId = await ctx.scheduler.runAfter(
+				60_000,
+				internal.agent.agentPipeline.sendApprovedReply,
+				{ inboundMessageId: pendingId, autonomous: true }
+			);
+			await ctx.db.patch(pendingId, {
+				pendingAutoSend: { scheduledFnId, sendAt: 60_000, scheduledAt: 0 },
+			});
+			return { threadId, pendingId };
+		});
+
+		const { documentsRead, jobs } = await t.run(async (ctx) => {
+			const thread = (await ctx.db.get(threadId))!;
+			const before = (await ctx.meta.getTransactionMetrics()).documentsRead.used;
+			await findOrCreateForChannel(ctx, {
+				contactId: thread.contactId,
+				contactIdentifier: thread.contactIdentifier!,
+				subject: thread.subject,
+				normalizedSubject: thread.normalizedSubject,
+				occurredAt: 5000,
+			});
+			const after = (await ctx.meta.getTransactionMetrics()).documentsRead.used;
+			return {
+				documentsRead: after - before,
+				jobs: await ctx.db.system.query('_scheduled_functions').collect(),
+			};
+		});
+		expect(jobs.map((job) => job.args[0])).toContainEqual({
+			inboundMessageId: pendingId,
+			reason: 'thread_reply',
+		});
+		expect(documentsRead).toBeLessThan(20);
 	});
 });
