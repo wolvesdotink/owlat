@@ -35,6 +35,7 @@ vi.mock('../lib/sessionOrganization', async () => {
 		getMutationContext: vi.fn().mockImplementation(async () => ({
 			userId: sessionMock.userId,
 			role: sessionMock.role,
+			activeOrganizationId: 'test-org',
 		})),
 		getBetterAuthSessionWithRole: vi.fn().mockImplementation(async () => ({
 			userId: sessionMock.userId,
