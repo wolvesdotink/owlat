@@ -35,7 +35,18 @@ export interface RootGate extends GateInputs {
 	 * the same change the rest of the run does.
 	 */
 	readonly baseEnv?: string;
+	/** The leg of CI's lint job that runs it; `gates` when absent. */
+	readonly leg?: LintLeg;
 }
+
+/**
+ * CI's lint job runs one runner per leg (`scripts/ci-gate.sh lint <leg>`):
+ * `workspaces` is the plugin smokes, `turbo lint` and the gate that needs the
+ * contract packages the smokes build, `script-tests` the scripts/ suite, which
+ * takes as long as all the other gates together.
+ */
+export const LINT_LEGS = ['workspaces', 'gates', 'script-tests'] as const;
+export type LintLeg = (typeof LINT_LEGS)[number];
 
 export interface PluginSmoke extends GateInputs {
 	readonly name: string;
@@ -133,6 +144,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 		// The gate scripts' own unit tests, plus the ones that read real repo
 		// configuration (the turbo graph, workflows, compose files, manifests).
 		name: 'script-tests',
+		leg: 'script-tests',
 		paths: [
 			'scripts/',
 			'.github/',
@@ -149,6 +161,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 			// The config this suite runs under.
 			'vitest.config.ts',
 			'vitest.shared.ts',
+			'vitest.sharding.ts',
 			'vitest.timeouts.ts',
 			'oxlintrc.json',
 			'oxfmtrc.json',
@@ -385,6 +398,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 		// `lint:plugin-imports` without its `plugins:prepare` prefix: the
 		// clean-checkout smoke above has already built the contract packages.
 		name: 'plugin-imports',
+		leg: 'workspaces',
 		command: ['bun', 'packages/plugin-codegen/src/cli.ts', '--boundaries-only'],
 		...PLUGIN_GRAPH_INPUTS,
 	},
@@ -403,15 +417,26 @@ export function gateCommand(gate: RootGate): readonly string[] {
 	return gate.command ?? ['bun', 'run', `lint:${gate.name}`];
 }
 
-/** One command per line, for scripts/ci-gate.sh (`bun scripts/ci/gates.ts smokes|gates`). */
-export function listCommands(kind: string): string {
+/** The root gates one leg of the lint job runs. */
+export function gatesOf(leg: LintLeg): readonly RootGate[] {
+	return ROOT_GATES.filter((gate) => (gate.leg ?? 'gates') === leg);
+}
+
+/**
+ * One command per line, for scripts/ci-gate.sh: `bun scripts/ci/gates.ts
+ * smokes`, or `gates` for every root gate, or `gates <leg>` for one leg's.
+ */
+export function listCommands(kind: string, only?: string): string {
+	const leg = LINT_LEGS.find((name) => name === only);
+	const valid = kind === 'smokes' ? !only : kind === 'gates' && (!only || leg !== undefined);
+	if (!valid)
+		throw new Error(
+			`usage: bun scripts/ci/gates.ts smokes|gates [${LINT_LEGS.join('|')}] (got ${kind} ${only ?? ''})`
+		);
 	const commands =
 		kind === 'smokes'
 			? PLUGIN_SMOKES.map((smoke) => smoke.command)
-			: kind === 'gates'
-				? ROOT_GATES.map(gateCommand)
-				: undefined;
-	if (!commands) throw new Error(`usage: bun scripts/ci/gates.ts smokes|gates (got ${kind})`);
+			: (leg ? gatesOf(leg) : ROOT_GATES).map(gateCommand);
 	for (const command of commands)
 		if (command.some((arg) => !arg || /\s/.test(arg)))
 			throw new Error(`Gate command arguments must be non-empty words: ${command.join(' ')}`);
@@ -419,5 +444,5 @@ export function listCommands(kind: string): string {
 }
 
 if (import.meta.main) {
-	process.stdout.write(`${listCommands(process.argv[2] ?? '')}\n`);
+	process.stdout.write(`${listCommands(process.argv[2] ?? '', process.argv[3])}\n`);
 }

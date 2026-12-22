@@ -84,13 +84,13 @@
 		"@owlat/mail-canon": "workspace:*"
 	},
 	"devDependencies": {
-		"@types/mailparser": "^3.9.0",
+		"@types/mailparser": "3.9.0",
 		"@types/node": "catalog:",
 		"@types/nodemailer": "^8.0.2",
 		"@vitest/coverage-v8": "catalog:",
-		"mailauth": "^8.0.6",
+		"mailauth": "^8.2.2",
 		"mailparser": "3.9.39",
-		"nodemailer": "^10.5.0",
+		"nodemailer": "^10.6.10",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

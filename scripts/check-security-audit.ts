@@ -1,17 +1,9 @@
 import { readFileSync } from 'node:fs';
 
-export const ACKNOWLEDGED_ADVISORIES: Readonly<Record<string, string>> = Object.freeze({
-	'GHSA-W3RX-R6R6-PGPR':
-		'image-size@2.0.2 has no upstream release; patches/image-size@2.0.2.patch rejects zero, truncated, and non-advancing ICNS entries.',
-	'GHSA-5P2G-FCMC-QVQQ':
-		'image-size@2.0.2 has no upstream release; patches/image-size@2.0.2.patch rejects undersized and non-advancing HEIF/JXL boxes.',
-	'GHSA-VFJ7-8CJW-P6XM':
-		'braces@3.0.3 has no upstream fix; it only arrives through micromatch@4.0.8 at build time (nitropack via globby/fast-glob, @intlify/unplugin-vue-i18n via fast-glob, and the @nuxt/content module in apps/docs), which expand glob patterns from repository config, never request input. The apps/web Nitro output does not ship braces or micromatch, apps/docs and apps/marketing deploy as static files behind nginx, and no other workspace depends on it. Drop this once braces ships a fix.',
-	// Matches every zod copy, so dependency-advisories.test.ts holds all the
-	// others at the 4.6.6 floor.
-	'GHSA-MRHX-C7XC-M3W5':
-		'zod@3.25.76 is the last 3.x release, and the fix shipped only in 4.6.6. That copy only arrives through @nuxt/content, a devDependency of apps/docs, whose latest release still requires zod ^3.25.76. apps/api declares zod ^4.6.6, and every other consumer shares that hoisted copy. @nuxt/content never validates input with zod: it turns the collection schema in apps/docs/content.config.ts (two string fields, no arrays, maps or sets) into JSON Schema for its content tables, which happens only in the Nuxt build and dev server. apps/docs deploys as static files behind nginx. Drop this once @nuxt/content depends on zod 4.',
-});
+// Keyed by upper-case GHSA id; the value says why the finding does not apply
+// and when to drop the entry. An acknowledgement matches the advisory for every
+// installed copy of the package.
+export const ACKNOWLEDGED_ADVISORIES: Readonly<Record<string, string>> = Object.freeze({});
 
 export interface AuditFinding {
 	pkg: string;

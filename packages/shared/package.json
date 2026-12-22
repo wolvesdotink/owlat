@@ -619,7 +619,7 @@
 	"dependencies": {
 		"@owlat/mail-message": "workspace:*",
 		"prom-client": "^15.1.3",
-		"tldts": "^7.5.1"
+		"tldts": "^7.6.10"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
@@ -629,7 +629,7 @@
 		"yaml": "^2.9.1"
 	},
 	"peerDependencies": {
-		"sanitize-html": "^2.17.6"
+		"sanitize-html": "^2.19.0"
 	},
 	"peerDependenciesMeta": {
 		"sanitize-html": {

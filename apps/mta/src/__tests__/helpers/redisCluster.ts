@@ -10,7 +10,7 @@ import { awaitContainerLog, REDIS_CLUSTER_OK_LOG, REDIS_READY_LOG } from './dock
  * change what a cluster node needs to start, which fails every suite here for
  * a reason no change in the repository caused.
  */
-export const REDIS_IMAGE = 'redis:8.8-alpine';
+export const REDIS_IMAGE = 'redis:8.12-alpine';
 const CLUSTER_NODE_COUNT = 3;
 const CLUSTER_SLOT_COUNT = 16_384;
 const PORT_MIN = 16_000;
@@ -35,7 +35,7 @@ let probed = false;
 /**
  * Gate for the suites that run against a real `REDIS_IMAGE` container
  * (`describe.runIf(dockerRedisAvailable())`). The suites never pull the image
- * themselves; `docker pull redis:8.8-alpine` once.
+ * themselves; `docker pull redis:8.12-alpine` once.
  *
  * Without `OWLAT_REQUIRE_DOCKER=1` a missing daemon or image skips the suites,
  * so the rest of the MTA tests still run on a machine without Docker. With the
@@ -177,6 +177,12 @@ export async function startRedisClusterFixture(prefix: string): Promise<RedisClu
 						'',
 						'--protected-mode',
 						'no',
+						// A node without TLS on its cluster bus refuses to start unless
+						// this is off. The fixture's nodes listen on loopback only.
+						'--cluster-bus-port-protected-mode',
+						'no',
+						'--bind',
+						'127.0.0.1',
 					],
 					{ stdio: 'ignore' }
 				);

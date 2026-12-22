@@ -21,15 +21,15 @@
 		"@owlat/shared": "workspace:*",
 		"@owlat/worker-protocol": "workspace:*",
 		"convex": "catalog:convex",
-		"ioredis": "^6.0.0",
+		"ioredis": "^6.2.0",
 		"pino": "^10.4.0"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"imapflow": "^2.11.0",
-		"ioredis-mock": "^8.13.1",
-		"tsx": "^4.23.15",
+		"imapflow": "^2.15.1",
+		"ioredis-mock": "^9.0.0",
+		"tsx": "^4.23.16",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

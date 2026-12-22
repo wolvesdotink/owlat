@@ -80,6 +80,22 @@ async function storage(
 	return bindAuthenticatedBundledPluginStorage(ctx, pluginId);
 }
 
+/** `ctx` with a database whose page reads of the plugin's entries fail. */
+function withFailingPages(ctx: TestContext): TestContext {
+	const page = { paginate: () => Promise.reject(new Error('page read failed')) };
+	const db = new Proxy(ctx.db, {
+		get(target, property) {
+			if (property === 'query') {
+				return (table: Parameters<typeof target.query>[0]) =>
+					table === 'pluginStorageEntries' ? { withIndex: () => page } : target.query(table);
+			}
+			const value: unknown = Reflect.get(target, property, target);
+			return typeof value === 'function' ? value.bind(target) : value;
+		},
+	});
+	return { ...ctx, db };
+}
+
 beforeEach(() => {
 	vi.stubEnv('INSTANCE_SECRET', 'plugin-storage-test-secret');
 	authentication.organizationId = 'tenant';
@@ -410,8 +426,8 @@ describe('scoped plugin storage', () => {
 			const service = await storage(ctx, 'tenant', 'alpha');
 			await service.set('a', 1);
 			await service.set('b', 2);
-			await service.list({ limit: 1 });
-			await expect(service.list({ limit: 1 })).rejects.toMatchObject({
+			const failing = await storage(withFailingPages(ctx), 'tenant', 'alpha');
+			await expect(failing.list({ limit: 1 })).rejects.toMatchObject({
 				code: 'storage_unavailable',
 			});
 			await expect(service.list({ cursor: 'malformed-client-token' })).rejects.toMatchObject({

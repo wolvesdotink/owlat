@@ -8,4 +8,4 @@
 # directory. Pinned by the digest of the multi-arch index; bump it together
 # with the backend:
 #   docker buildx imagetools inspect ghcr.io/convex/convex-dashboard:latest
-FROM ghcr.io/convex/convex-dashboard:latest@sha256:caf95d3f2241cddc103a84b728294fa0777c6acc291a2c4612c1d06faaa1c43a
+FROM ghcr.io/convex/convex-dashboard:latest@sha256:71803d854ab31f8a349e4fa3d3245dfb83434cb2bd40eda3f15161b51bb7db93
