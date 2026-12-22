@@ -88,4 +88,23 @@ describe('CSS Inliner', () => {
 		expect(result).toContain('<style>');
 		expect(result).toContain('@media');
 	});
+
+	it('reads every <style> in the head, later ones winning', () => {
+		const html =
+			'<head><style>p{color:red;margin:0}</style><style>.a{color:blue}</style></head>' +
+			'<body><style>.a{padding:9px}</style><p class="a">Hi</p></body>';
+		expect(inlineCss(html)).toContain('<p class="a" style="color:red;margin:0;color:blue">');
+	});
+
+	it('keeps a broken <style> from hiding the rules of the others', () => {
+		const html =
+			'<style>p{color:red}</style><style>@media screen{.x{color:blue}</style><style>p{margin:0}</style><p>Hi</p>';
+		expect(inlineCss(html)).toContain('<p style="color:red;margin:0">');
+	});
+
+	it('honours @head-only for a selector that another <style> also sets', () => {
+		const html =
+			'<style>a{color:blue}</style><style>/* @head-only */ a{color:red}</style><a href="#">x</a>';
+		expect(inlineCss(html)).toBe(html);
+	});
 });

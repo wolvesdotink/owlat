@@ -32,7 +32,7 @@ export interface RenderOptions {
 	direction?: 'ltr' | 'rtl';
 	/** Web font URLs to import (Google Fonts, etc.) */
 	fontUrls?: string[];
-	/** Custom CSS injected into the <style> block */
+	/** Custom CSS, written as the last <style> block so it overrides the renderer's rules */
 	customCss?: string;
 	/** Variable values for conditional content evaluation */
 	variableValues?: Record<string, string>;

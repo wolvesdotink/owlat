@@ -17,12 +17,13 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 `;
 };
 
-export const getMediaQueries = (ctx: RenderContext): string => {
-	const bp = ctx.breakpoint;
-	const responsiveRules =
-		ctx.responsiveRules.length > 0 ? '\n' + ctx.responsiveRules.join('\n') : '';
+const mobileQuery = (ctx: RenderContext): string =>
+	`@media only screen and (max-width:${ctx.breakpoint}px)`;
+
+export const getMediaQueries = (ctx: RenderContext, collected: readonly string[]): string => {
+	const responsiveRules = collected.length > 0 ? '\n' + collected.join('\n') : '';
 	return `
-@media only screen and (max-width:${bp}px){
+${mobileQuery(ctx)}{
 body{width:100%!important;min-width:100%!important}
 table[class="owlat-wrap"]{width:100%!important}
 .owlat-col{display:block!important;width:100%!important;max-width:100%!important}
@@ -33,7 +34,7 @@ table[class="owlat-wrap"]{width:100%!important}
 .owlat-full-width-inner{width:100%!important;max-width:100%!important}
 .owlat-show-mobile{display:block!important;max-height:none!important}${responsiveRules}
 }
-@media only screen and (min-width:${bp + 1}px){
+@media only screen and (min-width:${ctx.breakpoint + 1}px){
 .owlat-hide-desktop{display:none!important;max-height:0!important;overflow:hidden!important;mso-hide:all!important}
 }
 `;
@@ -69,9 +70,8 @@ export const getDarkModeStyles = (ctx: RenderContext): string => {
 	// shows, and runs in a browser that parses `:where()`.
 	return `
 body{background-color:${bg}!important}
-.body-section{background-color:${bg}!important}
 .owlat-dark-bg{background-color:var(--dark-bg)!important}
-${darkTextRules({ text, link }, (exclusions) => `:where(${exclusions})`)}
+${darkTextRules({ text, link })}
 ${ownTextRules(ctx)}
 .${ctx.variableClass}{
 background:linear-gradient(135deg,rgba(212,255,0,0.25),rgba(212,255,0,0.15))!important;
@@ -134,21 +134,20 @@ const OWN_COLOR_EXCLUSIONS = `:not(.owlat-own-bg):not(.owlat-own-bg *):not(${HIG
  * `.owlat-dark-text <tag>` outranks the forced `<tag>` rule by its class, so
  * the block's colour reaches the elements that carry the inline text colour.
  * Button anchors (`.owlat-button`) keep their label colour on their own fill.
- * `wrap` decides how the exclusions are written; see `getDarkModeMediaQuery`.
+ * The tags are listed once per rule, because the exclusions are long and every
+ * email carries them. `legacyWebKit` picks the syntax; see
+ * `getDarkModeMediaQuery`.
  */
 const darkTextRules = (
 	colors: { text: string; link: string },
-	wrap: (exclusions: string) => string
+	{ legacyWebKit = false }: { legacyWebKit?: boolean } = {}
 ): string => {
-	const own = wrap(OWN_COLOR_EXCLUSIONS);
-	const forcedText = DARK_TEXT_TAGS.map((tag) => `${tag}${own}`).join(',');
-	const blockText = [
-		'.owlat-dark-text',
-		...DARK_TEXT_TAGS.map((tag) => `.owlat-dark-text ${tag}${own}`),
-	].join(',');
-	const link = `a${wrap(`:not(.owlat-button)${OWN_COLOR_EXCLUSIONS}`)}`;
-	return `${forcedText}{color:${colors.text}!important}
-${blockText}{color:var(--dark-text)!important}
+	const exclude = (exclusions: string) => (legacyWebKit ? exclusions : `:where(${exclusions})`);
+	const anyTag = `:${legacyWebKit ? '-webkit-any' : 'is'}(${DARK_TEXT_TAGS.join(',')})`;
+	const textTag = `${anyTag}${exclude(OWN_COLOR_EXCLUSIONS)}`;
+	const link = `a${exclude(`:not(.owlat-button)${OWN_COLOR_EXCLUSIONS}`)}`;
+	return `${textTag}{color:${colors.text}!important}
+.owlat-dark-text,.owlat-dark-text ${textTag}{color:var(--dark-text)!important}
 ${link}{color:${colors.link}!important}`;
 };
 
@@ -159,11 +158,11 @@ ${link}{color:${colors.link}!important}`;
  * The exclusions sit in `:where()`, so the forced rules keep the specificity
  * of a bare tag and an author's `customCss` dark rules still win over them.
  * Mail on iOS 13 and macOS 10.15 follows the dark media query but cannot
- * parse `:where()` and would drop those rules, so it gets the same rules with
- * bare `:not()` exclusions. Wrapped in parentheses, `selector()` is an unknown
- * condition such an engine reads as false; an engine that knows `selector()`
- * and `:where()` skips the block, so the fallback's higher specificity never
- * meets an author's rules there.
+ * parse `:where()` or `:is()` and would drop those rules, so it gets the same
+ * rules with `:-webkit-any()` and bare `:not()` exclusions. Wrapped in
+ * parentheses, `selector()` is an unknown condition such an engine reads as
+ * false; an engine that knows `selector()` and `:where()` skips the block, so
+ * the fallback's higher specificity never meets an author's rules there.
  *
  * Outlook.com (`[data-ogsc]`) recolours light backgrounds itself, so its
  * forced text colour keeps no exclusions for surfaces with their own
@@ -176,31 +175,35 @@ export const getDarkModeMediaQuery = (ctx: RenderContext): string => {
 		...DARK_TEXT_TAGS.map((tag) => `[data-ogsc] .owlat-dark-text ${tag}`),
 	].join(',');
 	return `
-.owlat-light-img{display:block}
-.owlat-dark-img{display:none}
 @media ${PREFERS_DARK_QUERY}{
-body,.body-bg{background-color:${bg}!important}
-.owlat-wrap{background-color:${bg}!important}
+body,.body-bg,.owlat-wrap{background-color:${bg}!important}
 .owlat-dark-bg{background-color:var(--dark-bg)!important}
-${darkTextRules({ text, link }, (exclusions) => `:where(${exclusions})`)}
+${darkTextRules({ text, link })}
 ${ownTextRules(ctx)}
 @supports not (selector(:where(a))){
-${darkTextRules({ text, link }, (exclusions) => exclusions)}
+${darkTextRules({ text, link }, { legacyWebKit: true })}
 }
 img{opacity:0.9}
 .owlat-light-img{display:none!important}
 .owlat-dark-img{display:block!important}
 }
-[data-ogsc] body,[data-ogsc] .body-bg{background-color:${bg}!important}
+[data-ogsc] body,[data-ogsc] .body-bg,[data-ogsb] body,[data-ogsb] .body-bg{background-color:${bg}!important}
 [data-ogsc] .owlat-dark-bg{background-color:var(--dark-bg)!important}
 [data-ogsc] p,[data-ogsc] span,[data-ogsc] div,[data-ogsc] td{color:${text}!important}
 ${ogscBlockText}{color:var(--dark-text)!important}
 [data-ogsc] a:not(.owlat-button){color:${link}!important}
 [data-ogsc] .owlat-light-img{display:none!important}
 [data-ogsc] .owlat-dark-img{display:block!important}
-[data-ogsb] body,[data-ogsb] .body-bg{background-color:${bg}!important}
 `;
 };
+
+/**
+ * Which image of a light/dark pair shows without dark mode. Kept apart from the
+ * dark rules, so a client that drops those still hides the dark image.
+ */
+const LIGHT_IMAGE_STYLES = `
+.owlat-light-img{display:block}
+.owlat-dark-img{display:none}`;
 
 export const getLinkStyles = (ctx: RenderContext): string => {
 	const linkColor = ctx.darkMode
@@ -225,20 +228,63 @@ export const getAnimationStyles = (): string => {
 `;
 };
 
-export const buildStyleBlock = (ctx: RenderContext): string => {
-	const globalRules = ctx.globalRules.length > 0 ? '\n' + ctx.globalRules.join('\n') : '';
-	const parts = [
+/**
+ * CSS for which Gmail discards the whole `<style>` element, not only the rule
+ * (https://developers.google.com/workspace/gmail/design/css). At-rules other
+ * than `@media` are included because Gmail documents no support for them.
+ * Selectors and properties Gmail merely removes, such as `:checked`, are fine.
+ */
+const GMAIL_REJECTED_CSS: readonly RegExp[] = [
+	/:(?:is|where|has)\(/i,
+	// Only a single simple selector may stand inside `:not()`.
+	/:not\([^)]*[\s,(]/i,
+	/\[[^\]]*\s[is]\s*\]/i,
+	/@media[^{]*[<>=]/i,
+	/@(?!media\b)/i,
+	// Colour functions written with spaces instead of commas.
+	/\b(?:rgba?|hsla?)\([^,()]*\)/i,
+	/\b(?:hwb|lab|lch|oklab|oklch|color|color-mix|cross-fade)\(/i,
+];
+
+const gmailAccepts = (css: string): boolean =>
+	!GMAIL_REJECTED_CSS.some((pattern) => pattern.test(css)) &&
+	css.split('{').length === css.split('}').length;
+
+const styleElement = (parts: readonly string[]): string => {
+	const css = parts.filter(Boolean).join('\n');
+	return css ? `<style>${css}</style>` : '';
+};
+
+/**
+ * The document's `<style>` elements. Gmail discards an element with syntax it
+ * cannot parse, and the one that crosses its size limit together with every
+ * element after it, so the elements are ordered by what must survive:
+ *
+ * 1. Base, link, collected and responsive rules, in syntax Gmail parses.
+ * 2. Dark mode, animations and any theme or block rule Gmail would reject.
+ * 3. The author's `customCss`, which nothing here checks. Being last, it still
+ *    overrides our rules, and a mistake in it costs only itself.
+ */
+export const buildStyleBlocks = (ctx: RenderContext): string => {
+	const link = getLinkStyles(ctx);
+	const rejected = (rules: readonly string[]) => rules.filter((rule) => !gmailAccepts(rule));
+	const rejectedResponsive = rejected(ctx.responsiveRules);
+	const base = [
 		getCssResets(),
-		getLinkStyles(ctx),
+		...[link].filter(gmailAccepts),
 		getVariableStyles(ctx),
+		LIGHT_IMAGE_STYLES,
+		...ctx.globalRules.filter(gmailAccepts),
+		getMediaQueries(ctx, ctx.responsiveRules.filter(gmailAccepts)),
+	];
+	const enhancements = [
+		...rejected([link, ...ctx.globalRules]),
+		rejectedResponsive.length > 0
+			? `${mobileQuery(ctx)}{\n${rejectedResponsive.join('\n')}\n}`
+			: '',
 		getDarkModeStyles(ctx),
 		getDarkModeMediaQuery(ctx),
 		getAnimationStyles(),
-		globalRules,
-		getMediaQueries(ctx),
 	];
-	if (ctx.customCss) {
-		parts.push(sanitizeCss(ctx.customCss));
-	}
-	return `<style>${parts.join('\n')}</style>`;
+	return [base, enhancements, [sanitizeCss(ctx.customCss)]].map(styleElement).join('');
 };
