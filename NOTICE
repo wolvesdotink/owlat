@@ -2,3 +2,7 @@ Owlat
 Copyright 2026 Wolves
 
 Licensed under the Apache License, Version 2.0.
+
+This product includes data from Can I email (https://www.caniemail.com),
+Copyright (c) 2019 Rémi Parmentier, under the MIT License. The full notice is
+in packages/shared/src/generated/caniemail-data.LICENSE.

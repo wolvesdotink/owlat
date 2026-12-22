@@ -3,6 +3,7 @@
  * snapshot in `src/generated/caniemail-data.json`, refreshed with
  * `bun run update-caniemail`. The export points straight at the JSON, so
  * bundlers load it as data and TypeScript never infers a type from ~1 MB of it.
+ * The data is MIT-licensed; `src/generated/caniemail-data.LICENSE` holds the notice.
  * Consumers validate the shape they rely on.
  */
 declare const caniemailData: {
