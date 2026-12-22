@@ -138,17 +138,13 @@ async function rowsForMessageId(
 	messageId: string
 ): Promise<Doc<'mailMessages'>[]> {
 	// The same Message-ID sits in every mailbox a message reached (a newsletter
-	// to the whole team), so walk the index rather than taking a first page that
-	// may hold only other mailboxes' copies.
-	const rows: Doc<'mailMessages'>[] = [];
-	for await (const row of ctx.db
+	// to the whole team), so the index has to name the mailbox too.
+	return await ctx.db
 		.query('mailMessages')
-		.withIndex('by_rfc822_message_id', (q) => q.eq('rfc822MessageId', messageId))) {
-		if (row.mailboxId !== mailboxId) continue;
-		rows.push(row);
-		if (rows.length >= ROWS_PER_MESSAGE_ID) break;
-	}
-	return rows;
+		.withIndex('by_mailbox_and_rfc822_message_id', (q) =>
+			q.eq('mailboxId', mailboxId).eq('rfc822MessageId', messageId)
+		)
+		.take(ROWS_PER_MESSAGE_ID);
 }
 
 /** The local rows behind the Message-IDs that changed on the provider since the last cycle. */
