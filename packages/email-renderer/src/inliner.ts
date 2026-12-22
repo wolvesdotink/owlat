@@ -13,6 +13,10 @@ interface CssRule {
 	declarations: string; // e.g. "color:red;font-size:16px"
 }
 
+interface Declaration {
+	text: string; // e.g. "color:red"
+	prop: string; // e.g. "color"
+}
 
 /**
  * Properties that should NOT be inlined (they only make sense in a <style> block).
@@ -102,7 +106,14 @@ const parseCssRules = (css: string, headOnlyRules: string[]): CssRule[] => {
 		const forceInline = forceInlineSelectors.has(selector);
 
 		// Skip pseudo-selectors and complex selectors that can't be inlined (unless force-inlined)
-		if (!forceInline && (selector.includes(':') || selector.includes('[') || selector.includes('>') || selector.includes('+') || selector.includes('~'))) {
+		if (
+			!forceInline &&
+			(selector.includes(':') ||
+				selector.includes('[') ||
+				selector.includes('>') ||
+				selector.includes('+') ||
+				selector.includes('~'))
+		) {
 			continue;
 		}
 
@@ -136,11 +147,7 @@ const filterDeclarations = (declarations: string): string => {
  * Supports: tag selectors (body, table, td, a, p, etc.), class selectors (.foo),
  * and compound class selectors (.foo.bar).
  */
-const matchesSelector = (
-	tagName: string,
-	classNames: string[],
-	selector: string,
-): boolean => {
+const matchesSelector = (tagName: string, classNames: string[], selector: string): boolean => {
 	const parts = selector.split(',').map((s) => s.trim());
 	return parts.some((part) => {
 		// Pure element selector
@@ -181,8 +188,27 @@ export const inlineCss = (html: string): string => {
 
 	const cssContent = styleMatch[1];
 	const headOnlyRules: string[] = [];
-	const rules = parseCssRules(cssContent!, headOnlyRules);
+	const rules = parseCssRules(cssContent!, headOnlyRules).map((rule) => ({
+		selector: rule.selector,
+		declarations: filterDeclarations(rule.declarations),
+	}));
 	if (rules.length === 0) return html;
+
+	// Which declarations apply depends on the tag and its classes only, and an
+	// email repeats the same few combinations over hundreds of elements.
+	const declarationsByElement = new Map<string, Declaration[]>();
+	const declarationsFor = (tagName: string, classNames: string[]): Declaration[] => {
+		const key = [tagName.toLowerCase(), ...classNames].join(' ');
+		const known = declarationsByElement.get(key);
+		if (known) return known;
+		const declarations = rules
+			.filter((rule) => rule.declarations && matchesSelector(tagName, classNames, rule.selector))
+			.flatMap((rule) => rule.declarations.split(';'))
+			.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
+			.filter((declaration) => declaration.prop);
+		declarationsByElement.set(key, declarations);
+		return declarations;
+	};
 
 	// Process each HTML element that could receive inlined styles
 	// Match opening tags: <tagName ...attributes...>
@@ -195,22 +221,10 @@ export const inlineCss = (html: string): string => {
 			const classNames = classMatch ? classMatch[1]!.split(/\s+/).filter(Boolean) : [];
 			const existingStyle = styleMatch ? styleMatch[1]! : '';
 
-			// Find matching rules
-			const matchingDeclarations: string[] = [];
-			for (const rule of rules) {
-				if (matchesSelector(tagName, classNames, rule.selector)) {
-					const filtered = filterDeclarations(rule.declarations);
-					if (filtered) {
-						matchingDeclarations.push(filtered);
-					}
-				}
-			}
-
-			if (matchingDeclarations.length === 0) return fullMatch;
-
 			// Merge: CSS rule declarations come first (lower priority),
 			// existing inline styles override (higher priority)
-			const newDeclarations = matchingDeclarations.join(';');
+			const newDeclarations = declarationsFor(tagName, classNames);
+			if (newDeclarations.length === 0) return fullMatch;
 
 			// Build merged style: new declarations, then existing (existing wins on conflict)
 			const existingProps = new Set<string>();
@@ -223,18 +237,13 @@ export const inlineCss = (html: string): string => {
 
 			// Filter out declarations that are already set inline
 			const filteredNew = newDeclarations
-				.split(';')
-				.filter((d) => {
-					const prop = d.split(':')[0]?.trim().toLowerCase();
-					return prop && !existingProps.has(prop);
-				})
+				.filter(({ prop }) => !existingProps.has(prop))
+				.map(({ text }) => text)
 				.join(';');
 
 			if (!filteredNew) return fullMatch;
 
-			const mergedStyle = existingStyle
-				? `${filteredNew};${existingStyle}`
-				: filteredNew;
+			const mergedStyle = existingStyle ? `${filteredNew};${existingStyle}` : filteredNew;
 
 			if (styleMatch) {
 				// Replace existing style attribute
@@ -244,7 +253,7 @@ export const inlineCss = (html: string): string => {
 				// Add new style attribute
 				return `<${tagName}${attrs} style="${mergedStyle}">`;
 			}
-		},
+		}
 	);
 
 	return result;
