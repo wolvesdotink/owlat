@@ -76,9 +76,21 @@ export function isWireContractError(err: unknown): err is WireContractError {
 /** The slice of `ConvexHttpClient` the checked client drives. */
 export interface ConvexTransport {
 	query(ref: FunctionReference<'query'>, args: Record<string, unknown>): Promise<unknown>;
-	mutation(ref: FunctionReference<'mutation'>, args: Record<string, unknown>): Promise<unknown>;
+	mutation(
+		ref: FunctionReference<'mutation'>,
+		args: Record<string, unknown>,
+		options?: { skipQueue: boolean }
+	): Promise<unknown>;
 	action(ref: FunctionReference<'action'>, args: Record<string, unknown>): Promise<unknown>;
 }
+
+/**
+ * `ConvexHttpClient` sends one mutation at a time by default. A worker holds one
+ * client for every connection and account, so that queue would make one user's
+ * flag change wait for another user's bulk move. Callers that need an order
+ * await each write before the next.
+ */
+const MUTATION_OPTIONS = { skipQueue: true };
 
 /** The surface worker code calls: `ConvexHttpClient`'s, with every answer checked. */
 export interface CheckedConvexClient {
@@ -131,7 +143,7 @@ export function createCheckedClient(
 			kind === 'query'
 				? await transport.query(ref as FunctionReference<'query'>, args)
 				: kind === 'mutation'
-					? await transport.mutation(ref as FunctionReference<'mutation'>, args)
+					? await transport.mutation(ref as FunctionReference<'mutation'>, args, MUTATION_OPTIONS)
 					: await transport.action(ref as FunctionReference<'action'>, args);
 		const mismatch = validatorMismatch(endpoint.accepts, result, { unknownKeys: 'ignore' });
 		if (mismatch !== null) throw new WireContractError(path, kind, mismatch, true);

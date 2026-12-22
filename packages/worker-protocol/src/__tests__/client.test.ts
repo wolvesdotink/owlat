@@ -114,9 +114,12 @@ describe('after the answer', () => {
 	});
 
 	it('accepts null where the contract says null', async () => {
-		const client = createCheckedClient(transportAnswering(null).transport, REGISTRY);
+		const { transport, respond } = transportAnswering(null);
+		const client = createCheckedClient(transport, REGISTRY);
 		await expect(client.query(fn.counters, { folderId: 'folder-1' })).resolves.toBeNull();
 		await expect(client.mutation(fn.touch, {})).resolves.toBeNull();
+		// One client serves every connection, so no write waits for another's.
+		expect(respond).toHaveBeenLastCalledWith(expect.anything(), {}, { skipQueue: true });
 	});
 
 	it('lets through a field a newer backend added, at any depth', async () => {
