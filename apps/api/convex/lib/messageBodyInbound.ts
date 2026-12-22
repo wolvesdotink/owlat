@@ -25,7 +25,7 @@
  * the same ones (`readSealedBlobBytes`).
  */
 
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { openMessageBody } from './messageBody';
 import { isSealedBytesAtRest } from './atRestBodies';
 import { getOptional } from './env';
@@ -178,6 +178,21 @@ export function inboundMessageEnvelope<
 		...rest
 	} = withHeldGapDraft(withShownDraftVariants(stored));
 	return { ...rest, isBodyDeferred: true };
+}
+
+/**
+ * A message as the review queue (`inbox/queries.getReviewQueue`) lists it. The
+ * queue is a list: a message with a thread is read and answered on that thread's
+ * page, which loads its bodies itself, so only one without a thread carries the
+ * text its card shows. The HTML body, the headers and the draft's edit history
+ * are never shown there, and the queue is sent again whenever any draft in it is
+ * saved.
+ */
+export async function reviewQueueMessage(row: Doc<'inboundMessages'>, hasThread: boolean) {
+	const { headers: _headers, draftRevisions: _revisions, ...message } = inboundMessageEnvelope(row);
+	if (hasThread) return { ...message, textBody: undefined, bodyExcerpt: undefined };
+	const { text, excerpt } = await openInboundMessageBody(row, null);
+	return { ...message, textBody: text, bodyExcerpt: excerpt };
 }
 
 /** {@link openInboundMessageRow} over a page of rows, preserving order. */
