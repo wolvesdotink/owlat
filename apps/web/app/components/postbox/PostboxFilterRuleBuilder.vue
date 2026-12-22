@@ -10,7 +10,6 @@
  * less than no preview at all, so the server evaluates it.
  */
 
-import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import { ARRIVAL_FILTER_ACTION_TYPES, type ArrivalFilterActionType } from '@owlat/shared/arrival';
 import { formatCompactRelativeTime } from '~/utils/formatters';
@@ -24,6 +23,7 @@ import {
 	type MailFilterCondition,
 	type FilterAction,
 } from '~/composables/postbox/usePostboxFilters';
+import { usePostboxFilterPreview } from '~/composables/postbox/usePostboxFilterPreview';
 import { CloseIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 
@@ -163,36 +163,12 @@ function removeCondition(idx: number) {
 	local.conditions.splice(idx, 1);
 }
 
-// ── Dry run ────────────────────────────────────────────────────────────────
-// Opt-in rather than always-on: a preview is a fixed recent-window scan, and
-// firing one on every keystroke of a half-typed value would be a scan per
-// character for an answer nobody asked for yet.
-const previewOpen = ref(false);
-
-const previewArgs = computed(() => {
-	if (!previewOpen.value) return 'skip' as const;
-	// A condition with no operand matches on an empty string, which would make
-	// the preview claim the whole mailbox while the user is still typing.
-	const usable = local.conditions.filter(
-		(c) => c.field === 'hasAttachment' || (c.value ?? '').trim() !== '' || c.valueNumber != null
-	);
-	if (usable.length === 0) return 'skip' as const;
-	return {
+const { previewOpen, preview, previewSkipped, previewLoading, previewError, refetchPreview } =
+	usePostboxFilterPreview(() => ({
 		mailboxId: props.mailboxId,
-		conditions: usable,
-		...(local.matchType === 'any' ? { matchType: 'any' as const } : {}),
-	};
-});
-
-const {
-	data: previewData,
-	isLoading: previewLoading,
-	error: previewError,
-	refetch: refetchPreview,
-} = useConvexQuery(api.mail.filters.preview, () => previewArgs.value);
-const preview = computed(() => previewData.value ?? null);
-// Skipped (no usable condition yet) is a different answer from a failed read.
-const previewSkipped = computed(() => previewArgs.value === 'skip');
+		conditions: local.conditions,
+		matchType: local.matchType,
+	}));
 
 // Each control in a row is named with its row, so a screen reader hears
 // "Condition 2: comparison" rather than a row of unnamed comboboxes.
