@@ -26,14 +26,29 @@ export { getColumnWidths };
  */
 export const OWN_BACKGROUND_CLASS = 'owlat-own-bg';
 
+const getVisibilityClasses = (content: EditorBlock['content']): string[] => {
+	const { hideOnMobile, hideOnDesktop } = content as CommonBlockProperties;
+	return [
+		...(hideOnMobile ? ['owlat-hide-mobile'] : []),
+		...(hideOnDesktop ? ['owlat-hide-desktop'] : []),
+	];
+};
+
+/**
+ * A nested item in the element that hides it on one kind of screen. Items draw
+ * their own shells, so the element goes around whatever the item drew.
+ */
+export const wrapNestedVisibility = (content: EditorBlock['content'], html: string): string => {
+	const classes = getVisibilityClasses(content);
+	return html && classes.length > 0 ? `<div class="${classes.join(' ')}">${html}</div>` : html;
+};
+
 /**
  * Get CSS classes for responsive visibility, dark mode overrides, and custom CSS class.
  */
 const getBlockClasses = (block: EditorBlock): string[] => {
-	const classes: string[] = [];
 	const c = block.content as CommonBlockProperties;
-	if (c.hideOnMobile) classes.push('owlat-hide-mobile');
-	if (c.hideOnDesktop) classes.push('owlat-hide-desktop');
+	const classes = getVisibilityClasses(block.content);
 	if (c.darkBackgroundColor) classes.push('owlat-dark-bg');
 	if (c.darkTextColor) classes.push('owlat-dark-text');
 	if (c.cssClass && typeof c.cssClass === 'string') {
