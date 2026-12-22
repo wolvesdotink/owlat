@@ -9,8 +9,10 @@
  *   - `BODY[HEADER]`      — the header block (up to and including the
  *                           blank line that terminates the headers)
  *   - `BODY[TEXT]`        — the body that follows the header block
- *   - `BODY[<n>]`         — a non-multipart message has a single part `1`,
- *                           which is treated as `TEXT`
+ *   - `BODY[<n.m>]`       — one MIME part's body (`bodyParts.ts`)
+ *   - `BODY[<n.m>.MIME]`  — that part's header block
+ *   - `BODY[<n.m>.HEADER]`, `BODY[<n.m>.TEXT]` — the header block and the
+ *                           text of the message a `message/rfc822` part holds
  *   - `RFC822`            — alias for `BODY[]` (and sets \Seen like a
  *                           non-PEEK BODY[])
  *   - `RFC822.HEADER`     — alias for `BODY.PEEK[HEADER]`
@@ -23,9 +25,11 @@
  * `.PEEK`, per §7.4.2) and, for a partial, the origin octet.
  */
 
+import { findBodyPart, splitHeaderText } from './bodyParts.js';
+
 export interface BodySectionRequest {
 	/** The section spec as it should appear in the response key, e.g. ''
-	 *  for BODY[], 'HEADER', 'TEXT', '1'. Always upper-cased. */
+	 *  for BODY[], 'HEADER', 'TEXT', '1.2'. Always upper-cased. */
 	readonly section: string;
 	/** True for BODY.PEEK[...] / RFC822.HEADER — do not set \Seen. */
 	readonly peek: boolean;
@@ -63,29 +67,6 @@ export function parseBodySectionItem(item: string): BodySectionRequest | null {
 	return { section, peek, partial };
 }
 
-/**
- * Split raw RFC822 bytes into the header block and the text body. The
- * header block includes the terminating blank line (CRLF CRLF or LF LF).
- * If no blank line is found the whole message is treated as the header
- * and the text is empty (matching how servers report a header-only blob).
- *
- * Operates on raw octets (a `Buffer`): the message body is arbitrary
- * 8-bit/binary MIME, so slicing must happen at byte offsets, never on a
- * lossily-decoded UTF-16 string. `subarray` returns a view (no copy) into
- * the same backing store.
- */
-export function splitHeaderText(raw: Buffer): { header: Buffer; text: Buffer } {
-	const crlf = raw.indexOf('\r\n\r\n');
-	if (crlf !== -1) {
-		return { header: raw.subarray(0, crlf + 4), text: raw.subarray(crlf + 4) };
-	}
-	const lf = raw.indexOf('\n\n');
-	if (lf !== -1) {
-		return { header: raw.subarray(0, lf + 2), text: raw.subarray(lf + 2) };
-	}
-	return { header: raw, text: Buffer.alloc(0) };
-}
-
 /** Resolve the section octets (before any partial slicing) for a request. */
 export function sectionBytes(req: BodySectionRequest, raw: Buffer): Buffer {
 	switch (req.section) {
@@ -96,11 +77,22 @@ export function sectionBytes(req: BodySectionRequest, raw: Buffer): Buffer {
 		case 'TEXT':
 			return splitHeaderText(raw).text;
 		default:
-			// A non-multipart message has exactly one part, numbered `1`,
-			// whose content is the TEXT body. Any other part number has no
-			// content.
-			return req.section === '1' ? splitHeaderText(raw).text : Buffer.alloc(0);
+			return partBytes(req.section, raw);
 	}
+}
+
+const PART_RE = /^(\d+(?:\.\d+)*)(?:\.(HEADER|TEXT|MIME))?$/;
+
+/** A section that starts with a part number; empty when it names no part. */
+function partBytes(section: string, raw: Buffer): Buffer {
+	const m = PART_RE.exec(section);
+	const part = m && findBodyPart(raw, m[1]!.split('.').map(Number));
+	if (!part) return Buffer.alloc(0);
+	if (m[2] === undefined) return part.body;
+	if (m[2] === 'MIME') return part.header;
+	if (!part.isMessage) return Buffer.alloc(0);
+	const { header, text } = splitHeaderText(part.body);
+	return m[2] === 'HEADER' ? header : text;
 }
 
 /**
