@@ -3,7 +3,7 @@ import { parseList } from '../../parser.js';
 import type { ImapCommandModule } from '../types.js';
 import { asyncSession } from '../helpers/session.js';
 import { resolveSelectedSet, uidRuns } from '../helpers/seqMap.js';
-import { streamEnvelopes } from '../helpers/folderPaging.js';
+import { loadChangedEnvelopesUpTo, streamEnvelopes } from '../helpers/folderPaging.js';
 import { holdSequence } from '../helpers/sequenceGate.js';
 import { type FetchEnvelope, formatEnvelope, formatFlags, formatInternalDate } from './format.js';
 import {
@@ -27,7 +27,18 @@ export interface FetchArgs {
 	readonly set: string;
 	readonly itemsToken: string;
 	readonly byUid: boolean;
+	/** CONDSTORE: answer only for messages whose modseq is past this one. */
+	readonly changedSince?: number;
 }
+
+/** RFC 7162 §3.1.4.1. The value is a mod-sequence, so digits only. */
+const CHANGED_SINCE = /^\(\s*CHANGEDSINCE\s+(\d{1,15})\s*\)$/i;
+
+/**
+ * Changed messages held in memory at once. A client that asks from long ago
+ * (or from 0) gets the page-by-page walk instead.
+ */
+const MAX_CHANGED_ROWS = 2_000;
 
 /** Octet separators for splicing body literals into a FETCH response Buffer. */
 const SPACE = Buffer.from(' ', 'ascii');
@@ -66,15 +77,25 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 	concurrent: ({ itemsToken }) =>
 		parseList(itemsToken).every((item) => parseBodySectionItem(item.toUpperCase())?.peek ?? true),
 	parseArgs(rawArgs) {
-		const [set, itemsToken] = rawArgs;
+		const [set, itemsToken, modifier] = rawArgs;
 		if (!set || !itemsToken) {
 			return { ok: false, error: 'FETCH requires <set> (items)' };
 		}
-		return { ok: true, args: { set, itemsToken, byUid: false } };
+		if (!modifier?.toUpperCase().includes('CHANGEDSINCE')) {
+			return { ok: true, args: { set, itemsToken, byUid: false } };
+		}
+		const since = CHANGED_SINCE.exec(modifier)?.[1];
+		if (since === undefined) {
+			return { ok: false, error: 'FETCH requires (CHANGEDSINCE <mod-sequence>)' };
+		}
+		return { ok: true, args: { set, itemsToken, byUid: false, changedSince: Number(since) } };
 	},
 	start({ deps, state, args, tag, send }) {
 		const rawItems = parseList(args.itemsToken).map((s) => s.toUpperCase());
 		const items = new Set(rawItems);
+		// RFC 7162 §3.1.4.1: CHANGEDSINCE implies the MODSEQ item.
+		const { changedSince } = args;
+		if (changedSince !== undefined) items.add('MODSEQ');
 		// Body sections in request order; non-body items handled via the set.
 		const bodyRequests: BodySectionRequest[] = [];
 		for (const item of rawItems) {
@@ -108,7 +129,7 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 				// sequence view, a UID set holds UIDs (and first brings the view up
 				// to date). Either way `resolved` is ordered by the sequence number
 				// the client knows and carries the UID to fetch.
-				const { resolved } = await resolveSelectedSet(
+				const named = await resolveSelectedSet(
 					deps,
 					state,
 					args.set,
@@ -118,6 +139,24 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 					signal
 				);
 				lease.downgrade();
+
+				// CHANGEDSINCE asks the modseq index which messages changed, so a
+				// client that resyncs pays for the changes, not for the folder. Past
+				// the cap `changed` is null and the walk below filters instead.
+				const changed =
+					changedSince === undefined || named.resolved.length === 0
+						? null
+						: await loadChangedEnvelopesUpTo(
+								deps.convex,
+								state.selected!.folderId,
+								changedSince,
+								MAX_CHANGED_ROWS,
+								signal
+							);
+				const changedUids = changed && new Set(changed.map((m) => m.uid));
+				const resolved = changedUids
+					? named.resolved.filter(({ uid }) => changedUids.has(uid))
+					: named.resolved;
 
 				if (resolved.length === 0) {
 					send(`${tag} OK ${label} completed`);
@@ -226,13 +265,15 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 				let next = 0;
 				let dropped = 0;
 				let chunk: Row[] = [];
-				const pages = streamEnvelopes(
-					deps.convex,
-					state.selected!.folderId,
-					uidRuns(resolved),
-					resolved.length,
-					signal
-				);
+				const pages = changed
+					? [changed]
+					: streamEnvelopes(
+							deps.convex,
+							state.selected!.folderId,
+							uidRuns(resolved),
+							resolved.length,
+							signal
+						);
 				for await (const page of pages) {
 					for (const m of page) {
 						// The UID list and the envelope pages are separate reads, so
@@ -247,6 +288,7 @@ export const fetchModule: ImapCommandModule<FetchArgs> = {
 						const target = resolved[next];
 						if (target === undefined || target.uid !== m.uid) continue;
 						next += 1;
+						if (changedSince !== undefined && m.modseq <= changedSince) continue;
 						const row: Row = { seq: target.seq, m };
 						if (!needsRaw) {
 							signal.throwIfAborted();
