@@ -335,3 +335,87 @@ describe('CHANGEDSINCE reads go through the modseq index', () => {
 		}
 	});
 });
+
+describe('FETCH (CHANGEDSINCE n)', () => {
+	const UIDS = Array.from({ length: 12 }, (_, i) => (i + 1) * 2);
+
+	/** {@link makePagingConvex} that also serves the modseq index; `modseq` is the uid. */
+	function makeChangedConvex(calls: QueryCall[], changed: readonly number[], isEndless = false) {
+		const convex = makePagingConvex(UIDS, calls);
+		const { query } = convex;
+		return {
+			...convex,
+			query: vi.fn(async (fnRef: AnyFunctionReference, params: Record<string, unknown>) => {
+				const ref = getFunctionName(fnRef);
+				if (!ref.endsWith(':fetchChangedEnvelopes')) return query(fnRef, params);
+				calls.push({ ref, params });
+				const page = isEndless
+					? Array.from({ length: 1_001 }, (_, i) => envelope(i + 1))
+					: changed.map(envelope);
+				return { page, isDone: !isEndless, continueCursor: isEndless ? 'next' : null };
+			}),
+		};
+	}
+
+	async function run(rawArgs: string[], convex: unknown, module: typeof fetchModule = fetchModule) {
+		const parsed = module.parseArgs(rawArgs);
+		if (!parsed.ok) return [parsed.error];
+		const lines: string[] = [];
+		const session = module.start({
+			deps: { convex } as unknown as CommandDeps,
+			state: selectedState(UIDS.length),
+			args: parsed.args,
+			tag: 'a006',
+			verb: 'FETCH' as ImapVerb,
+			send: (line: string) => lines.push(line as string),
+		} as StartArgs<FetchArgs>);
+		await session.completion;
+		return lines;
+	}
+
+	it('answers with the changed messages in the set, reading no other envelope', async () => {
+		const calls: QueryCall[] = [];
+		// UID 24 changed too, but the client did not ask about it.
+		const convex = makeChangedConvex(calls, [20, 24, 18]);
+
+		const lines = await run(['1:10', '(UID FLAGS)', '(CHANGEDSINCE 17)'], convex);
+
+		expect(lines).toEqual([
+			'* 9 FETCH (UID 18 FLAGS (\\Seen) MODSEQ (18))',
+			'* 10 FETCH (UID 20 FLAGS (\\Seen) MODSEQ (20))',
+			'a006 OK FETCH completed',
+		]);
+		const changedReads = calls.filter((c) => c.ref.endsWith(':fetchChangedEnvelopes'));
+		expect(changedReads.map((c) => c.params['modseqSince'])).toEqual([17]);
+		expect(calls.some((c) => c.ref.endsWith(':fetchEnvelopes'))).toBe(false);
+	});
+
+	it('sends nothing but the tagged OK when nothing changed', async () => {
+		const convex = makeChangedConvex([], []);
+		expect(await run(['1:*', '(FLAGS)', '(CHANGEDSINCE 99)'], convex)).toEqual([
+			'a006 OK FETCH completed',
+		]);
+	});
+
+	it('walks the folder and filters when too much changed to hold in memory', async () => {
+		const calls: QueryCall[] = [];
+		const lines = await run(
+			['1:*', '(UID)', '(CHANGEDSINCE 20)'],
+			makeChangedConvex(calls, [], true)
+		);
+
+		expect(lines).toEqual([
+			'* 11 FETCH (UID 22 MODSEQ (22))',
+			'* 12 FETCH (UID 24 MODSEQ (24))',
+			'a006 OK FETCH completed',
+		]);
+		expect(calls.filter((c) => c.ref.endsWith(':fetchChangedEnvelopes'))).toHaveLength(2);
+	});
+
+	it.each(['(CHANGEDSINCE)', '(CHANGEDSINCE x)', '(CHANGEDSINCE 1 VANISHED)'])(
+		'refuses %s',
+		(modifier) => {
+			expect(fetchModule.parseArgs(['1:*', '(UID)', modifier]).ok).toBe(false);
+		}
+	);
+});

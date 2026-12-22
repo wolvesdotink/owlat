@@ -207,10 +207,9 @@ export async function loadMessageIds(
 }
 
 /**
- * Every row whose modseq advanced past `modseqSince` — today the IDLE poll's
- * read, and what a `FETCH … (CHANGEDSINCE n)` parser would call when it lands.
- * Served off `by_folder_and_modseq`, so the cost tracks what changed, not how
- * big the folder is.
+ * Every row whose modseq advanced past `modseqSince`: the read behind the IDLE
+ * poll and `FETCH … (CHANGEDSINCE n)`. Served off `by_folder_and_modseq`, so the
+ * cost tracks what changed, not how big the folder is.
  *
  * Returned ascending by UID, not in the index's modseq (write) order: the
  * unsolicited `* n FETCH` lines IDLE builds from these rows used to come out in
@@ -226,6 +225,33 @@ export async function loadChangedEnvelopes(
 	signal?: AbortSignal,
 	pageSize = 200
 ): Promise<FetchEnvelope[]> {
+	const rows = await readChanged(convex, folderId, modseqSince, Infinity, signal, pageSize);
+	return rows ?? exhausted('fetchChangedEnvelopes');
+}
+
+/**
+ * {@link loadChangedEnvelopes} for a client that names the modseq itself: null
+ * once more than `maxRows` changed, because the rows are held in memory until
+ * all of them are read. The caller then walks the folder page by page.
+ */
+export async function loadChangedEnvelopesUpTo(
+	convex: ConvexClient,
+	folderId: string,
+	modseqSince: number,
+	maxRows: number,
+	signal?: AbortSignal
+): Promise<FetchEnvelope[] | null> {
+	return readChanged(convex, folderId, modseqSince, maxRows, signal, 200);
+}
+
+async function readChanged(
+	convex: ConvexClient,
+	folderId: string,
+	modseqSince: number,
+	maxRows: number,
+	signal: AbortSignal | undefined,
+	pageSize: number
+): Promise<FetchEnvelope[] | null> {
 	const rows: FetchEnvelope[] = [];
 	let cursor: string | null = null;
 	for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -238,6 +264,7 @@ export async function loadChangedEnvelopes(
 			paginationOpts: { numItems: pageSize, cursor },
 		});
 		rows.push(...result.page);
+		if (rows.length > maxRows) return null;
 		if (result.isDone || result.continueCursor === null) {
 			return rows.sort((a, b) => a.uid - b.uid);
 		}
