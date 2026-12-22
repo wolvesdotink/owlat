@@ -189,7 +189,10 @@ function emitDate(raw: string) {
 <template>
 	<div
 		class="flex flex-col gap-[5px]"
-		:class="{ 'flex-row items-center justify-between gap-3 min-h-[34px]': isInlineLayout }"
+		:class="{
+			'flex-row items-center justify-between gap-3 min-h-[34px]': isInlineLayout,
+			'flex-wrap gap-y-1': isInlineLayout && field.helpText,
+		}"
 	>
 		<!-- Label: always shown except for fields that carry their own (toggle, column lists) -->
 		<FieldLabel
@@ -452,7 +455,7 @@ function emitDate(raw: string) {
 		</div>
 
 		<!-- Help text -->
-		<p v-if="field.helpText" class="text-2xs leading-[1.4] text-text-tertiary m-0">
+		<p v-if="field.helpText" class="basis-full text-2xs leading-[1.4] text-text-tertiary m-0">
 			{{ label(field.helpText) }}
 		</p>
 	</div>
