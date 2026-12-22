@@ -8,6 +8,7 @@ import { v, type Infer } from 'convex/values';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { adminQuery } from '../lib/authedFunctions';
 import { estimateCostUsd } from '../lib/llm/pricing';
+import { countPendingMessages } from './healthRollup';
 import { agentMetricTypeValidator } from '../lib/literalValidators';
 
 /** A window reaching back from now; 24 hours when unset. */
@@ -52,11 +53,7 @@ export async function readDashboardMetrics(ctx: QueryCtx) {
 	// Get circuit breaker states
 	const breakers = await ctx.db.query('agentCircuitBreakers').collect(); // bounded: one row per agent category (tiny)
 
-	// Get pending queue depth
-	const pendingMessages = await ctx.db
-		.query('inboundMessages')
-		.withIndex('by_processing_status', (q) => q.eq('processingStatus', 'received'))
-		.take(1000);
+	const queueDepth = await countPendingMessages(ctx);
 
 	// Get processing messages
 	const processingMessages = await ctx.db
@@ -65,7 +62,7 @@ export async function readDashboardMetrics(ctx: QueryCtx) {
 		.take(100);
 
 	return {
-		queueDepth: pendingMessages.length,
+		queueDepth,
 		processingCount: processingMessages.length,
 		processingLatencyMs: latestByType['processing_latency'] ?? 0,
 		errorRate: latestByType['error_rate'] ?? 0,

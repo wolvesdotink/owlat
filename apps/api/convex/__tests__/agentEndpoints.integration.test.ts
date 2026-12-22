@@ -10,6 +10,9 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { OrganizationRole } from '../lib/sessionOrganization';
 import type * as SessionOrganizationModule from '../lib/sessionOrganization';
+import { countPendingMessages } from '../agent/healthRollup';
+import type { QueryCtx } from '../_generated/server';
+import { countingDb, type SourceReads } from './indexRecorder.testlib';
 import {
 	createTestAgentAction,
 	createTestAgentMetric,
@@ -79,8 +82,29 @@ const identity = {
 type T = ReturnType<typeof convexTest>;
 
 /** A pipeline window with every input the health reads and the rollup look at. */
+/** The inbox counter row, with `received` messages waiting. */
+function inboxCounter(received: number) {
+	return {
+		key: 'inbox' as const,
+		inboxStats: {
+			received,
+			processing: 0,
+			draftReady: 0,
+			approved: 0,
+			sent: 0,
+			quarantined: 0,
+			failed: 0,
+			rejected: 0,
+			archived: 0,
+			total: received,
+		},
+		updatedAt: 1,
+	};
+}
+
 async function seedPipeline(t: T) {
 	await t.run(async (ctx) => {
+		await ctx.db.insert('instanceCounters', inboxCounter(1));
 		const messageId = await ctx.db.insert(
 			'inboundMessages',
 			createTestInboundMessage({ threadId: undefined, contactId: undefined })
@@ -226,6 +250,27 @@ describe('agent config endpoints', () => {
 });
 
 describe('agent health endpoints', () => {
+	it('counts the waiting messages without reading one', async () => {
+		const t = convexTest(schema, modules);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 50; i++) {
+				await ctx.db.insert(
+					'inboundMessages',
+					createTestInboundMessage({ threadId: undefined, contactId: undefined })
+				);
+			}
+			await ctx.db.insert('instanceCounters', inboxCounter(50));
+		});
+
+		const reads: SourceReads = new Map();
+		const pending = await t.run((ctx) =>
+			countPendingMessages({ ...ctx, db: countingDb(ctx.db, reads) } as unknown as QueryCtx)
+		);
+
+		expect(pending).toBe(50);
+		expect([...reads]).toEqual([['instanceCounters:by_key', 1]]);
+	});
+
 	it('read the pipeline window the health dashboard and the rollup see', async () => {
 		const t = convexTest(schema, modules);
 		const user = t.withIdentity(identity);

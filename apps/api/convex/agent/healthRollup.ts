@@ -16,6 +16,7 @@ import {
 import { internalMutation } from '../lib/writeFence';
 import type { Doc } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
+import { readInstanceCounter } from '../lib/instanceCounters';
 import { estimateCostUsd } from '../lib/llm/pricing';
 import { agentMetricTypeValidator } from '../lib/literalValidators';
 
@@ -271,12 +272,15 @@ export const getPendingCount = internalQuery({
 	handler: async (ctx) => await countPendingMessages(ctx),
 });
 
+/**
+ * How many inbound messages wait in `received`, from the counter the inbox
+ * stats use. The rows hold whole message bodies, and mail the agent never picks
+ * up (automated, list and bulk mail) stays `received` for good, so counting rows
+ * would read more on every run until it passes the read limit.
+ */
 export async function countPendingMessages(ctx: QueryCtx): Promise<number> {
-	const pending = await ctx.db
-		.query('inboundMessages')
-		.withIndex('by_processing_status', (q) => q.eq('processingStatus', 'received'))
-		.take(1000);
-	return pending.length;
+	const { inboxStats } = await readInstanceCounter(ctx.db, 'inbox');
+	return inboxStats?.received ?? 0;
 }
 
 // ============================================================
