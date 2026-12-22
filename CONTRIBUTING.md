@@ -406,8 +406,6 @@ manual dispatch run the full set as a safety valve.
 - **desktop-ci.yml** (`Desktop CI`). **Rust build + tests** on Ubuntu, macOS
   and Windows, including the TS-bridge lint, typecheck and tests. Only when
   `apps/desktop/**`, `bun.lock` or `package.json` change.
-- **dependabot-lockfile.yml**. On Dependabot's own PRs, regenerates `bun.lock`
-  and pushes it back (needs `DEPENDABOT_LOCKFILE_PAT`, see below).
 
 Out of band:
 
@@ -443,16 +441,15 @@ from `packageManager` in the root `package.json`; bump it there only.
 Every secret the workflows reference, in one place. `GITHUB_TOKEN` is provided
 by Actions and is not listed.
 
-| Secret                                                                      | Used by                                                                                                                       | When unset                                                                        |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `CONVEX_TEST_URL`, `CONVEX_TEST_SITE_URL`                                   | e2e.yml, as `NUXT_PUBLIC_CONVEX_URL` / `NUXT_PUBLIC_CONVEX_SITE_URL` of a dedicated test deployment                           | the E2E job fails with an error naming the missing secret                         |
-| `CONVEX_TEST_ADMIN_KEY`                                                     | e2e.yml, to push the commit under test's functions to that deployment before the suite runs                                   | the E2E job fails with an error naming the missing secret                         |
-| `CONVEX_TEST_INSTANCE_SECRET`                                               | e2e.yml, to call `POST /dev/reset` on that deployment (needs `OWLAT_DEV_MODE` set on it)                                      | the E2E job fails with an error naming the missing secret                         |
-| `DEPENDABOT_LOCKFILE_PAT`                                                   | dependabot-lockfile.yml; a fine-grained PAT (Contents: read & write) stored as a **Dependabot** secret, not an Actions secret | the job warns and skips; Dependabot PRs then fail `bun install --frozen-lockfile` |
-| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`           | _desktop-build.yml, updater bundle signing                                                                                    | unsigned artifacts with a `::warning::`                                           |
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | _desktop-build.yml, macOS code signing                                                                                        | unsigned artifacts                                                                |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`                               | _desktop-build.yml, macOS notarization                                                                                        | unsigned artifacts                                                                |
-| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`                       | _desktop-build.yml, Windows Authenticode                                                                                      | unsigned artifacts                                                                |
+| Secret                                                                      | Used by                                                                                             | When unset                                                |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `CONVEX_TEST_URL`, `CONVEX_TEST_SITE_URL`                                   | e2e.yml, as `NUXT_PUBLIC_CONVEX_URL` / `NUXT_PUBLIC_CONVEX_SITE_URL` of a dedicated test deployment | the E2E job fails with an error naming the missing secret |
+| `CONVEX_TEST_ADMIN_KEY`                                                     | e2e.yml, to push the commit under test's functions to that deployment before the suite runs         | the E2E job fails with an error naming the missing secret |
+| `CONVEX_TEST_INSTANCE_SECRET`                                               | e2e.yml, to call `POST /dev/reset` on that deployment (needs `OWLAT_DEV_MODE` set on it)            | the E2E job fails with an error naming the missing secret |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`           | _desktop-build.yml, updater bundle signing                                                          | unsigned artifacts with a `::warning::`                   |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | _desktop-build.yml, macOS code signing                                                              | unsigned artifacts                                        |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`                               | _desktop-build.yml, macOS notarization                                                              | unsigned artifacts                                        |
+| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`                       | _desktop-build.yml, Windows Authenticode                                                            | unsigned artifacts                                        |
 
 Setup steps for the desktop signing secrets are in `apps/desktop/README.md`.
 

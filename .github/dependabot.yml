@@ -1,18 +1,20 @@
 # Dependabot configuration — S11 / Phase 4.2.
 #
-# Automates security-patch delivery for:
+# Weekly version updates for:
 #   • npm packages (bun workspaces — monorepo root + all apps/packages)
 #   • GitHub Actions (third-party actions used in .github/workflows)
 #   • Docker base images (Dockerfiles under apps/ + docker/)
 #
-# Groups related updates into single PRs to cut review load. Security-
-# only bumps bypass the grouping so they land fast.
+# Groups related updates into single PRs to cut review load. Dependabot has no
+# security updates for Bun projects: a vulnerable npm package shows up in the
+# Dependency audit job (security.yml, every PR and nightly) and is bumped by hand.
 
 version: 2
 
 updates:
-  # ── npm / bun (monorepo root; workspaces propagate) ─────────────────────
-  - package-ecosystem: npm
+  # ── npm packages (monorepo root; workspaces propagate) ──────────────────
+  # `bun`, not `npm`: the npm ecosystem refuses a repository locked by bun.lock.
+  - package-ecosystem: bun
     directory: "/"
     schedule:
       interval: weekly
@@ -39,6 +41,18 @@ updates:
       # reason is in packages/ui/components/ui/Popover.vue.
       - dependency-name: reka-ui
         update-types: [version-update:semver-minor, version-update:semver-major]
+      # Later releases report every barrel export as unused.
+      - dependency-name: knip
+        versions: ['>6.23.0']
+      # Later releases keep the first of a repeated header; Owlat reads the last.
+      # The types follow the package.
+      - dependency-name: mailparser
+        versions: ['>3.9.39']
+      - dependency-name: '@types/mailparser'
+        versions: ['>3.9.0']
+      # A major is a migration of its own: vue-tsc has to support it first.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   # ── GitHub Actions (third-party actions in .github/workflows and the
   #    composite actions under .github/actions; "/" only covers workflows) ──
