@@ -17,7 +17,7 @@ import { postboxMutation } from './_helpers';
 import type { Doc, Id } from '../_generated/dataModel';
 import { getOrThrow, throwForbidden, throwInvalidInput } from '../_utils/errors';
 import { isMessageSnoozed } from '../lib/mailSnooze';
-import { requireMailboxAccess, requireMessageAccess } from './permissions';
+import { createMailboxAccessGate, requireMailboxAccess, requireMessageAccess } from './permissions';
 import { adjustFolderUnseen } from './folders';
 import { syncThreadLatestSnooze } from './threadLatestSnooze';
 import { inboxLastMessageAt } from './threadInboxRecency';
@@ -136,6 +136,24 @@ export async function clearSnoozeUntilReplyForThread(
 }
 
 /**
+ * The message's own half of waking it: the row and its label counters. The
+ * caller settles the folder's unread count and the thread, once per batch.
+ */
+async function wakeMessage(
+	ctx: MutationCtx,
+	message: Doc<'mailMessages'>,
+	now: number
+): Promise<void> {
+	await ctx.db.patch(message._id, {
+		snoozedUntil: undefined,
+		snoozedFromFolderId: undefined,
+		isSnoozeUntilReply: undefined,
+		updatedAt: now,
+	});
+	await recordMessageCounters(ctx, message, { ...message, snoozedUntil: undefined });
+}
+
+/**
  * Return one message to its folder: drop the snooze columns and re-enter the
  * folder unread count. Shared by the manual unsnooze verbs and the wake sweep
  * so "coming back" means the same thing on all three paths.
@@ -146,13 +164,7 @@ async function clearMessageSnooze(
 	now: number
 ): Promise<void> {
 	if (message.snoozedUntil == null) return;
-	await ctx.db.patch(message._id, {
-		snoozedUntil: undefined,
-		snoozedFromFolderId: undefined,
-		isSnoozeUntilReply: undefined,
-		updatedAt: now,
-	});
-	await recordMessageCounters(ctx, message, { ...message, snoozedUntil: undefined });
+	await wakeMessage(ctx, message, now);
 	// Returning to its folder re-enters the unread count. The decrement happened
 	// when `snoozedUntil` was SET, and nothing re-adds it when the wake time
 	// merely passes — so the presence of the column, not `isMessageSnoozed`, is
@@ -261,14 +273,14 @@ const SNOOZE_BATCH_CAP = 500;
  * selection may carry a stale or foreign id, and one of those must not sink the
  * batch. `snoozed` counts the rows that actually moved.
  */
-// authz: each message → mailbox ownership via requireMessageAccess; org
+// authz: each message → its mailbox, via createMailboxAccessGate; org
 // membership via authedMutation.
 export const snoozeMany = postboxMutation({
 	args: {
 		messageIds: v.array(v.id('mailMessages')),
 		until: v.number(),
 	},
-	handler: async (ctx, args): Promise<{ snoozed: number }> => {
+	handler: async (ctx, args, session): Promise<{ snoozed: number }> => {
 		if (args.messageIds.length > SNOOZE_BATCH_CAP) {
 			throwInvalidInput(`At most ${SNOOZE_BATCH_CAP} messages per batch`);
 		}
@@ -279,11 +291,14 @@ export const snoozeMany = postboxMutation({
 
 		let snoozed = 0;
 		const threads = new Set<Id<'mailThreads'>>();
+		const unseen = new Map<Id<'mailFolders'>, number>();
+		const access = createMailboxAccessGate(ctx, session);
 		let userId: string | undefined;
 		for (const messageId of args.messageIds) {
-			const owned = await requireMessageAccess(ctx, messageId);
+			const message = await ctx.db.get(messageId);
+			if (!message) continue;
+			const owned = await access(message.mailboxId);
 			if (!owned.ok) continue;
-			const message = owned.message;
 			const alreadySnoozed = isMessageSnoozed(message, now);
 			await ctx.db.patch(messageId, {
 				snoozedUntil: args.until,
@@ -292,12 +307,13 @@ export const snoozeMany = postboxMutation({
 			});
 			await recordMessageCounters(ctx, message, { ...message, snoozedUntil: args.until });
 			if (!message.flagSeen && !alreadySnoozed) {
-				await adjustFolderUnseen(ctx, message.folderId, -1);
+				unseen.set(message.folderId, (unseen.get(message.folderId) ?? 0) - 1);
 			}
 			threads.add(message.threadId);
 			userId = owned.userId;
 			snoozed += 1;
 		}
+		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
 		for (const threadId of threads) await syncThreadLatestSnooze(ctx, threadId);
 		if (userId) await recordMailSnoozed(ctx, threads, { userId, until: args.until });
 		return { snoozed };
@@ -309,23 +325,32 @@ export const snoozeMany = postboxMutation({
  * the only manual un-snooze verb: the single-message `unsnooze` it replaced
  * had exactly one caller, the bulk bar's per-row loop.
  */
-// authz: each message → mailbox ownership via requireMessageAccess; org
+// authz: each message → its mailbox, via createMailboxAccessGate; org
 // membership via authedMutation.
 export const unsnoozeMany = postboxMutation({
 	args: { messageIds: v.array(v.id('mailMessages')) },
-	handler: async (ctx, args): Promise<{ woken: number }> => {
+	handler: async (ctx, args, session): Promise<{ woken: number }> => {
 		if (args.messageIds.length > SNOOZE_BATCH_CAP) {
 			throwInvalidInput(`At most ${SNOOZE_BATCH_CAP} messages per batch`);
 		}
 		const now = Date.now();
 		let woken = 0;
+		const threads = new Set<Id<'mailThreads'>>();
+		const unseen = new Map<Id<'mailFolders'>, number>();
+		const access = createMailboxAccessGate(ctx, session);
 		for (const messageId of args.messageIds) {
-			const owned = await requireMessageAccess(ctx, messageId);
-			if (!owned.ok) continue;
-			if (owned.message.snoozedUntil == null) continue;
-			await clearMessageSnooze(ctx, owned.message, now);
+			const message = await ctx.db.get(messageId);
+			if (!message || !(await access(message.mailboxId)).ok) continue;
+			if (message.snoozedUntil == null) continue;
+			await wakeMessage(ctx, message, now);
+			if (!message.flagSeen) {
+				unseen.set(message.folderId, (unseen.get(message.folderId) ?? 0) + 1);
+			}
+			threads.add(message.threadId);
 			woken += 1;
 		}
+		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
+		for (const threadId of threads) await syncThreadLatestSnooze(ctx, threadId);
 		return { woken };
 	},
 });

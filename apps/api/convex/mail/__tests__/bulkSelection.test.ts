@@ -15,6 +15,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../../schema';
 import { api } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
+import { observingDb } from '../../__tests__/indexRecorder.testlib';
+import { snoozeMany, unsnoozeMany } from '../snooze';
 import { modules, seedMailbox, seedFolder, seedMessage } from './helpers.testlib';
 
 const sessionMock = vi.hoisted(() => ({
@@ -180,6 +182,49 @@ describe('mail.snooze.snoozeMany / unsnoozeMany', () => {
 				expect((await ctx.db.get(id))?.snoozedUntil).toBeUndefined();
 			}
 		});
+	});
+
+	it('settles the mailbox, the folder and the thread once, however many are selected', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId, messageIds } = await seedInbox(t, 10);
+		const { folderId, threadId } = await t.run(async (ctx) => {
+			const first = (await ctx.db.get(messageIds[0]!))!;
+			for (const id of messageIds) await ctx.db.patch(id, { threadId: first.threadId });
+			await ctx.db.patch(first.folderId, { unseenCount: 10, totalCount: 10 });
+			await ctx.db.patch(first.threadId, { latestMessageId: messageIds[9]! });
+			return first;
+		});
+
+		/** Run one verb, and count its reads of the mailbox and its writes per row. */
+		const observed = async (verb: unknown, args: object) => {
+			const writes = new Map<string, number>();
+			let mailboxReads = 0;
+			await t.run((ctx) =>
+				(verb as { _handler: (ctx: unknown, args: object) => Promise<unknown> })._handler(
+					{
+						...ctx,
+						db: observingDb(ctx.db, {
+							onRead(_source, rows) {
+								mailboxReads += rows.filter((row) => row._id === mailboxId).length;
+							},
+							onWrite: (id) => writes.set(id, (writes.get(id) ?? 0) + 1),
+						}),
+					},
+					args
+				)
+			);
+			return { mailboxReads, folder: writes.get(folderId), thread: writes.get(threadId) };
+		};
+		const unseen = () => t.run(async (ctx) => (await ctx.db.get(folderId))?.unseenCount);
+
+		const snooze = await observed(snoozeMany, { messageIds, until: Date.now() + 60_000 });
+		// The access check, and the thread's one "snoozed" event.
+		expect(snooze).toEqual({ mailboxReads: 2, folder: 1, thread: 1 });
+		expect(await unseen()).toBe(0);
+
+		const wake = await observed(unsnoozeMany, { messageIds });
+		expect(wake).toEqual({ mailboxReads: 1, folder: 1, thread: 1 });
+		expect(await unseen()).toBe(10);
 	});
 
 	it('rejects a wake time in the past for the whole batch', async () => {
