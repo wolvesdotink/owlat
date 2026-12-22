@@ -868,6 +868,20 @@ describe('long blank runs stay linear', () => {
 		}
 	);
 
+	it('reads the structure once, however many lines name the signature type', () => {
+		const raw = [
+			'From: a@example.com',
+			'Content-Type: text/plain',
+			'',
+			...Array.from({ length: 500 }, () => 'Content-Type: application/pgp-signature'),
+			'',
+		].join('\r\n');
+		const meter = { lines: 0, chars: 0 };
+		expect(classifyRawSecureMessage(raw, meter)).toBe('none');
+		expect(meter.lines).toBeGreaterThan(0);
+		expect(meter.lines).toBeLessThanOrEqual(raw.split('\n').length);
+	});
+
 	it('still ignores transport padding after a delimiter', () => {
 		const raw = [
 			'Content-Type: multipart/signed; protocol="application/pgp-signature";',
