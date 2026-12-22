@@ -46,5 +46,11 @@
  *      reversed row sets the row direction once, so any number of columns
  *      keeps its order. Outlook reads no div between a table row and its
  *      cell.
+ *   10  Accordion, menu and carousel are complete static blocks, and head
+ *      CSS adds their toggles only in clients that support them. The body
+ *      holds no style element. A video is its thumbnail as a 16:9
+ *      background with a play button of plain boxes, and a VML group in
+ *      Outlook on Windows. Carousel ids come from the Block's id instead of
+ *      a random number.
  */
-export const EMAIL_RENDERER_VERSION = 9;
+export const EMAIL_RENDERER_VERSION = 10;

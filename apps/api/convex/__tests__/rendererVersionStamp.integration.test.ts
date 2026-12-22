@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 9 since columns keep their text size, gap and order in every client', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(9);
+	it('is 10 since interactive blocks fall back to readable content', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(10);
 	});
 });
 
