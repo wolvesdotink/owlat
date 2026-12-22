@@ -261,6 +261,8 @@ describe('reconcileThreadRows', () => {
 		const result = reconcileThreadRows(cached, live);
 		// Live content wins for shared ids; cached-only rows are dropped.
 		expect(result).toEqual(live);
+		// Same row objects: a copy would re-render every row on every push.
+		expect(result[1]).toBe(live[1]);
 		expect(result.find((r) => r._id === 'gone')).toBeUndefined();
 	});
 

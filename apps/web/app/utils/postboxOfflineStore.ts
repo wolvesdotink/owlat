@@ -130,13 +130,17 @@ function isQuotaError(err: unknown): boolean {
  * set — including dropping cached-only rows, so a deleted/moved message never
  * lingers. This is a whole-list swap, not an id-level merge: the server is
  * authoritative, so `cached` is intentionally unused once `live` has arrived.
+ *
+ * The rows themselves are passed on, never copied: the query layer keeps an
+ * unchanged row's object across pushes, and that identity is what lets the list
+ * skip re-rendering it.
  */
 export function reconcileThreadRows<T extends { _id: string }>(
 	cached: readonly T[],
 	live: readonly T[] | null | undefined
 ): T[] {
 	if (live == null) return [...cached];
-	return live.map((row) => ({ ...row }));
+	return [...live];
 }
 
 /**
