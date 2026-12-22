@@ -69,5 +69,10 @@
  *   14  A text block's mobile font size is a class named after the size,
  *      with one shared rule per size, instead of an attribute selector
  *      Gmail removes.
+ *   15  A spacer is exactly as tall as its height plus the padding its
+ *      author set; the shared default padding no longer applies. Social
+ *      icons can show the network name next to them, their alt text is
+ *      readable when images are blocked, and a stored outline style uses
+ *      the filled icons.
  */
-export const EMAIL_RENDERER_VERSION = 14;
+export const EMAIL_RENDERER_VERSION = 15;

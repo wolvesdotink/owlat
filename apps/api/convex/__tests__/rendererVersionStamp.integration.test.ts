@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 14 since mobile font sizes apply in Gmail', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(14);
+	it('is 15 since spacers are as tall as set and social icons show their labels', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(15);
 	});
 });
 

@@ -32,7 +32,7 @@ import { cssColorOr, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { isBrandHexColor, readableTextColor } from '@owlat/shared/brandKit';
 import { transformUrl } from '../../helpers/linkTransform';
 import { px } from '../../helpers/padding';
-import { sectionContentWidth } from '../../helpers/contentWidth';
+import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { checkShape, isString, isNumber, isArray, isOneOf } from '../../helpers/validation';
 
 const SOCIAL_ALIGNS = ['left', 'center', 'right'] as const;
@@ -205,7 +205,7 @@ export const socialModule: BlockModule<'social'> = {
 				}
 			: content;
 		const inner = renderSocialContent(transformed, ctx.assetBaseUrl, {
-			width: placement === 'root' ? sectionContentWidth(content, width) : width,
+			width: placement === 'root' ? width : nestedItemContentWidth(content, width),
 			fontFamily: ctx.theme.fontFamily,
 			textColor: ctx.theme.bodyTextColor,
 			direction: ctx.direction,
