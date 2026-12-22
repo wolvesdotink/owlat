@@ -41,6 +41,12 @@ const isEmpty = computed(() => {
 
 const blockLabel = computed(() => label(getBlock(props.block.type)?.label ?? props.block.type));
 
+// A block's own HTML is what clients without its head CSS show, which for a
+// carousel means no dots or thumbnails. Show them here, on the first slide, so
+// the author sees what their size and colour settings do.
+const CAROUSEL_CONTROLS_CSS =
+	'.owlat-car-nav { display: block !important; } .owlat-car-c0 { border-color: currentColor !important; }';
+
 const srcdoc = computed(() => {
 	return `<!DOCTYPE html>
 <html>
@@ -49,6 +55,7 @@ const srcdoc = computed(() => {
 <style>
 body { margin: 0; padding: 0; overflow: hidden; }
 * { box-sizing: border-box; }
+${CAROUSEL_CONTROLS_CSS}
 </style>
 </head>
 <body>${renderedHtml.value}</body>
