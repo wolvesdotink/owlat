@@ -24,6 +24,12 @@ interface UseMemberTableOptions<TDate extends string, TRow> {
 	dateField: TDate;
 	/** How many rows each `loadMore` asks the server for. */
 	loadMoreSize: number;
+	/**
+	 * The same while a search is active, when the table reads on until it has
+	 * every member; `loadMoreSize` when omitted. Pages load one after another, so
+	 * this sets how many round trips a match on the last page waits for.
+	 */
+	searchLoadSize?: number;
 	/** The column a fresh visit sorts by; `email` when omitted. */
 	defaultSort?: MemberSortField<TDate>;
 	/** Rows per table page. */
@@ -119,7 +125,8 @@ export function useMemberTable<
 			if (paginated.status.value !== 'CanLoadMore') return;
 			const loaded = paginated.results.value.length;
 			const needed = (currentPage.value + 1) * pageSize;
-			if (debouncedSearch.value || loaded < needed) paginated.loadMore(loadMoreSize);
+			if (debouncedSearch.value) paginated.loadMore(options.searchLoadSize ?? loadMoreSize);
+			else if (loaded < needed) paginated.loadMore(loadMoreSize);
 		},
 		{ immediate: true }
 	);

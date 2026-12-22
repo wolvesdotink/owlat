@@ -89,6 +89,7 @@ const contacts = reactive(
 		dateField: 'addedAt',
 		defaultSort: 'addedAt',
 		loadMoreSize: 50,
+		searchLoadSize: 500,
 	})
 );
 const contactPath = (contact: { _id: Id<'contacts'> }) =>

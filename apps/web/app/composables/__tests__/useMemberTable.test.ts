@@ -33,7 +33,11 @@ const member = (n: number, extra: Partial<Member> = {}): Member => ({
 	...extra,
 });
 
-function setup(rows: Member[], status = 'Exhausted', extra: { defaultSort?: 'addedAt' } = {}) {
+function setup(
+	rows: Member[],
+	status = 'Exhausted',
+	extra: { defaultSort?: 'addedAt'; searchLoadSize?: number } = {}
+) {
 	const paginated = {
 		results: ref(rows),
 		status: ref(status),
@@ -185,6 +189,15 @@ describe('loading more server pages', () => {
 		table.goToPage(4);
 		await nextTick();
 		expect(paginated.loadMore).toHaveBeenCalledWith(50);
+	});
+
+	it('reads on in larger pages while a search is active, when the page asks for it', async () => {
+		vi.useFakeTimers();
+		const { paginated, table } = setup([member(1)], 'CanLoadMore', { searchLoadSize: 500 });
+		expect(paginated.loadMore).toHaveBeenLastCalledWith(50);
+
+		await search(table, 'someone');
+		expect(paginated.loadMore).toHaveBeenLastCalledWith(500);
 	});
 
 	it('keeps loading while a search is active, however much is loaded', async () => {
