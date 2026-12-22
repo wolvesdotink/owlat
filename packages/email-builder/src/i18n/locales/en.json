@@ -489,6 +489,10 @@
 				"usePreset": "Use the ratio preset",
 				"column": "Column {index} width",
 				"help": "Whole percent, at least {min}% per column. Changing a column resizes the one next to it."
+			},
+			"hiddenColumns": {
+				"column": "Column {index}",
+				"help": "Ticked columns are hidden on phones. One column always stays visible."
 			}
 		},
 		"richText": {
@@ -688,6 +692,7 @@
 			"stack": "Stack",
 			"scroll": "Scroll",
 			"hideColumns": "Hide Columns",
+			"hiddenColumns": "Hidden Columns",
 			"rawHTML": "Raw HTML",
 			"customHTMLCodeBlock": "Custom HTML code block",
 			"hTMLCode": "HTML Code",
