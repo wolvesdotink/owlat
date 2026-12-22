@@ -623,6 +623,42 @@ describe('knowledgeGraph.listByType', () => {
 
 // ============ knowledgeGraph.listAll ============
 
+describe('knowledgeGraph lists', () => {
+	it('send the entry without its vectors and search text', async () => {
+		const t = convexTest(schema, modules);
+		await enableFeatures(t, ['ai.knowledge']);
+		const asUser = t.withIdentity(testUser);
+		const contactId = await t.run((ctx) => ctx.db.insert('contacts', createTestContact()));
+		const entryId = await t.run((ctx) =>
+			ctx.db.insert(
+				'knowledgeEntries',
+				createTestKnowledgeEntry({
+					entryType: 'fact',
+					title: 'Refund window',
+					searchableText: 'Refund window',
+					secondaryEmbedding: [0.5, 0.25],
+				})
+			)
+		);
+		await t.run((ctx) => ctx.db.insert('knowledgeEntryContacts', { entryId, contactId }));
+
+		const { graph } = api.knowledge;
+		const lists = [
+			await asUser.query(graph.listAll, {}),
+			await asUser.query(graph.listByType, { entryType: 'fact' }),
+			await asUser.query(graph.search, { searchQuery: 'refund' }),
+			await asUser.query(graph.getByContact, { contactId }),
+			[(await asUser.query(graph.getEntry, { entryId }))!.entry],
+		];
+		for (const list of lists) {
+			expect(list.map((entry) => entry.title)).toEqual(['Refund window']);
+			expect(list[0]).not.toHaveProperty('embedding');
+			expect(list[0]).not.toHaveProperty('secondaryEmbedding');
+			expect(list[0]).not.toHaveProperty('searchableText');
+		}
+	});
+});
+
 describe('knowledgeGraph.listAll', () => {
 	it('returns entries of every type, newest first (not just facts)', async () => {
 		const t = convexTest(schema, modules);
