@@ -5,7 +5,7 @@
  * exercise the package's `encodeTextBody` / `quotedPrintableEncode` directly.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { encodeTextBody, quotedPrintableEncode } from '../src/index';
 
 describe('encodeTextBody', () => {
@@ -31,6 +31,24 @@ describe('encodeTextBody', () => {
 });
 
 describe('quotedPrintableEncode (RFC 2045 §6.7)', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('folds at the same octet whether or not the line ends in a blank', () => {
+		const line = 'x'.repeat(72);
+		expect(quotedPrintableEncode(`${line} `)).toBe(`${line}=\r\n=20`);
+		expect(quotedPrintableEncode(`${line} y`)).toBe(`${line}=20=\r\ny`);
+		expect(quotedPrintableEncode(`${line}\ty`)).toBe(`${line}=09=\r\ny`);
+		expect(quotedPrintableEncode(`${line}xy`)).toBe(`${line}x=\r\ny`);
+	});
+
+	it('encodes a large body without making a string per byte', () => {
+		const body = '<p style="color:#333">Grüße an alle</p>\n'.repeat(2_500);
+		const perByte = vi.spyOn(String, 'fromCharCode');
+		const encoded = quotedPrintableEncode(body);
+		expect(perByte).not.toHaveBeenCalled();
+		expect(encoded.split('\r\n')).toHaveLength(2_501);
+	});
+
 	it('escapes "=" and non-ASCII octets and keeps lines <=76', () => {
 		const out = quotedPrintableEncode('a=b ünïcödé ' + 'z'.repeat(200));
 		expect(out).toContain('=3D'); // '=' escaped

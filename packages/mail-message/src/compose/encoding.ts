@@ -11,6 +11,13 @@ export function randomBoundary(): string {
 	return `--_owlat_${randomBytes(12).toString('hex')}`;
 }
 
+const TAB = 0x09;
+const LF = 0x0a;
+const CR = 0x0d;
+const SPACE = 0x20;
+const EQUALS = 0x3d;
+const HEX = '0123456789ABCDEF';
+
 /**
  * Quoted-printable encode per RFC 2045 §6.7.
  *
@@ -20,66 +27,60 @@ export function randomBoundary(): string {
  * also keeps us comfortably under the RFC 5322 §2.1.1 998-octet hard limit.
  */
 export function quotedPrintableEncode(input: string): string {
-	// Canonicalise all line endings to CRLF first.
-	const normalized = input.replace(/\r\n|\r|\n/g, '\n');
-	const lines = normalized.split('\n');
-	const out: string[] = [];
+	// Canonicalise all line endings first; each LF becomes a CRLF hard break.
+	const bytes = Buffer.from(input.replace(/\r\n|\r/g, '\n'), 'utf-8');
+	// At most 3 octets per input byte, and at most 5 more per soft break ('=20'
+	// for a literal space, then "=\r\n") for every 71 octets of a folded line.
+	const out = Buffer.allocUnsafe(bytes.length * 3 + (Math.floor((bytes.length * 3) / 71) + 1) * 5);
+	let end = 0;
+	let lineStart = 0;
 
-	for (const line of lines) {
-		const bytes = Buffer.from(line, 'utf-8');
-		const tokens: string[] = [];
-		for (let i = 0; i < bytes.length; i++) {
-			const b = bytes[i]!;
-			const isLast = i === bytes.length - 1;
-			// Printable ASCII except '=' (0x3D) is literal. Space/tab are literal
-			// unless they fall at end of line (then they must be encoded).
-			if (b === 0x3d) {
-				tokens.push('=3D');
-			} else if (b === 0x09 || b === 0x20) {
-				tokens.push(isLast ? (b === 0x09 ? '=09' : '=20') : String.fromCharCode(b));
-			} else if (b >= 0x21 && b <= 0x7e) {
-				tokens.push(String.fromCharCode(b));
-			} else {
-				tokens.push(`=${b.toString(16).toUpperCase().padStart(2, '0')}`);
-			}
+	for (let i = 0; i < bytes.length; i++) {
+		const b = bytes[i]!;
+		if (b === LF) {
+			out[end++] = CR;
+			out[end++] = LF;
+			lineStart = end;
+			continue;
 		}
-
-		// Fold into <=76-octet output lines using soft line breaks ("=\r\n").
-		// A soft break and any escape sequence must never be split, so we track
-		// the current line length and break before a token would overflow.
+		// Printable ASCII except '=' (0x3D) is literal. Space/tab are literal
+		// unless they fall at end of line (then they must be encoded).
+		const literal =
+			b === SPACE || b === TAB
+				? i + 1 < bytes.length && bytes[i + 1] !== LF
+				: b > SPACE && b <= 0x7e && b !== EQUALS;
+		// Fold into <=76-octet output lines using soft line breaks ("=\r\n"),
+		// never inside an escape sequence.
 		//
 		// RFC 2045 §6.7 rule (3): whitespace must not appear at the end of an
-		// encoded line, *including* immediately before a soft line break. Space
-		// and tab are emitted literally above (they're only encoded when they're
-		// the last byte of the input line), so folding can push a literal space
-		// or tab to the end of an output line right before the '='. A
+		// encoded line, *including* immediately before a soft line break. A
 		// whitespace-trimming relay would strip it and corrupt the body / break
-		// DKIM, so escape any trailing literal space/tab before the soft break.
+		// DKIM, so a literal space or tab that ends up there is escaped.
 		//
-		// That whitespace->'=20'/'=09' rewrite grows the line by 2 octets (1 char
-		// becomes 3), so we fold at 73 (not 75): worst case a 73-octet `current`
-		// ending in a literal space becomes 75 octets after the rewrite, then the
-		// trailing '=' brings the physical line to exactly 76 — the RFC 2045 cap.
-		let current = '';
-		const pushSoftBreak = () => {
-			if (current.endsWith(' ')) {
-				current = `${current.slice(0, -1)}=20`;
-			} else if (current.endsWith('\t')) {
-				current = `${current.slice(0, -1)}=09`;
+		// That grows the line by 2 octets (1 char becomes 3), so we fold at 73
+		// (not 75): worst case a 73-octet line ending in a literal space becomes
+		// 75 octets, then the trailing '=' brings it to exactly 76, the cap.
+		if (end - lineStart + (literal ? 1 : 3) > 73) {
+			const last = out[end - 1]!;
+			if (last === SPACE || last === TAB) {
+				out[end - 1] = EQUALS;
+				out[end++] = HEX.charCodeAt(last >> 4);
+				out[end++] = HEX.charCodeAt(last & 0x0f);
 			}
-			out.push(current + '=');
-			current = '';
-		};
-		for (const tok of tokens) {
-			if (current.length + tok.length > 73) {
-				pushSoftBreak();
-			}
-			current += tok;
+			out[end++] = EQUALS;
+			out[end++] = CR;
+			out[end++] = LF;
+			lineStart = end;
 		}
-		out.push(current);
+		if (literal) {
+			out[end++] = b;
+		} else {
+			out[end++] = EQUALS;
+			out[end++] = HEX.charCodeAt(b >> 4);
+			out[end++] = HEX.charCodeAt(b & 0x0f);
+		}
 	}
-
-	return out.join('\r\n');
+	return out.toString('latin1', 0, end);
 }
 
 /**
