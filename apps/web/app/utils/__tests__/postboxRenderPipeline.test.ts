@@ -125,3 +125,19 @@ describe('renderPostboxBodyStage', () => {
 		expect(out.html).toContain('src="cid:missing@x.example"');
 	});
 });
+
+describe('links with long blank runs', () => {
+	// No time is asserted: a rewrite that starts over at each blank of the run
+	// does not finish the suite.
+	it('keeps the run and still drops the attributes around it', () => {
+		const blanks = ' '.repeat(500_000);
+		const { html } = renderPostboxBodyStage(
+			input({
+				html: `<a href="https://shop.example/x"${blanks}title="t" target="_self" rel="opener">Shop</a>`,
+			})
+		);
+		expect(html).toContain('href="https://shop.example/x"');
+		expect(html).toContain('target="_blank" rel="noreferrer noopener"');
+		expect(html).not.toMatch(/_self|rel="opener"/);
+	});
+});
