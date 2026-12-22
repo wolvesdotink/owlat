@@ -204,10 +204,15 @@ describe('campaigns', () => {
 				live.push(id);
 			}
 		}
+		// The copy of the sent email behind the public archive page stays out of the list.
+		await t.run(async (ctx) => {
+			for (const id of live) await ctx.db.patch(id, { archiveHtmlContent: '<p>Archived</p>' });
+		});
 		const page = await t.query(api.campaigns.campaigns.list, {
 			status: 'sent',
 			paginationOpts: { numItems: 3, cursor: null },
 		});
+		expect(JSON.stringify(page)).not.toContain('Archived');
 		expect(page.page).toHaveLength(3);
 		expect(page.page.every((c) => live.includes(c._id))).toBe(true);
 	});
