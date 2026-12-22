@@ -227,6 +227,9 @@ export const STEPS: readonly [OrganizationDeletionTable, ...OrganizationDeletion
 	// contactActivities, contactIdentities, contactRelationships)
 	'contactErasureJobs', // erasure progress rows point at the contacts below
 	'contacts',
+	// Derived from the contacts; after them, because a delivery in between
+	// would store it again.
+	'contactDomainDirectory',
 
 	// Orphan sweeps: the contacts step delegates these per contact, but rows
 	// whose parent is already gone would survive — sweep the remainder.

@@ -120,6 +120,7 @@ export type OrganizationDeletionTable =
 	| 'transactionalEmails'
 	| 'emailBlocks'
 	| 'contactErasureJobs'
+	| 'contactDomainDirectory'
 	| 'contacts'
 	| 'contactPropertyDeletionJobs'
 	| 'contactProperties'
@@ -348,6 +349,7 @@ export const organizationDeletionTableValidator = v.union(
 	v.literal('transactionalEmails'),
 	v.literal('emailBlocks'),
 	v.literal('contactErasureJobs'),
+	v.literal('contactDomainDirectory'),
 	v.literal('contacts'),
 	v.literal('contactPropertyDeletionJobs'),
 	v.literal('contactProperties'),

@@ -372,6 +372,7 @@ import type * as contacts_countReconcile from "../contacts/countReconcile.js";
 import type * as contacts_creation from "../contacts/creation.js";
 import type * as contacts_crons from "../contacts/crons.js";
 import type * as contacts_dataExport from "../contacts/dataExport.js";
+import type * as contacts_domainDirectory from "../contacts/domainDirectory.js";
 import type * as contacts_doiLifecycle from "../contacts/doiLifecycle.js";
 import type * as contacts_doiLifecycleReducer from "../contacts/doiLifecycleReducer.js";
 import type * as contacts_erasure_aiRoutingRelations from "../contacts/erasure/aiRoutingRelations.js";
@@ -2558,6 +2559,7 @@ declare const fullApi: ApiFromModules<{
 	"contacts/creation": typeof contacts_creation;
 	"contacts/crons": typeof contacts_crons;
 	"contacts/dataExport": typeof contacts_dataExport;
+	"contacts/domainDirectory": typeof contacts_domainDirectory;
 	"contacts/doiLifecycle": typeof contacts_doiLifecycle;
 	"contacts/doiLifecycleReducer": typeof contacts_doiLifecycleReducer;
 	"contacts/erasure/aiRoutingRelations": typeof contacts_erasure_aiRoutingRelations;
