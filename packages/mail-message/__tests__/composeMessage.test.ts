@@ -282,6 +282,19 @@ describe('composeMessage boundary safety', () => {
 			})
 		).toThrow(/boundary collision/);
 	});
+
+	it.each([
+		['the closing delimiter', '----_owlat_collide_0--', true],
+		['padding after it', 'x\r\n----_owlat_collide_0 \t\r\ny', true],
+		['a longer boundary', 'x\r\n----_owlat_collide_01\r\ny', false],
+		['text before it on the line', 'x ----_owlat_collide_0\r\ny', false],
+		['text after it on the line', '----_owlat_collide_0-- y', false],
+	])('judges a line by the whole delimiter: %s', (_label, text, collides) => {
+		const compose = () =>
+			composeMessage({ ...BASE, boundarySeed: 'collide', text, html: '<p>x</p>' });
+		if (collides) expect(compose).toThrow(/boundary collision/);
+		else expect(compose).not.toThrow();
+	});
 });
 
 describe('composeMessage extra-header name sanitisation', () => {
@@ -329,5 +342,25 @@ describe('composeMessage body structure', () => {
 			messageId: '<id@owlat.test>',
 		});
 		expect(raw.toString('utf-8')).not.toContain('Content-Transfer-Encoding: 8bit');
+	});
+});
+
+describe('composeMessage attachment bodies', () => {
+	const compose = (data: Buffer) =>
+		composeMessage({
+			...BASE,
+			attachments: [
+				{ filename: 'f.bin', contentType: 'application/octet-stream', data, isInline: false },
+			],
+		}).raw.toString('latin1');
+
+	// 57 bytes are one full base64 line, so these end inside, at and after one.
+	it.each([1, 56, 57, 58, 114, 200_000])('wraps %i bytes at 76 characters', async (size) => {
+		const data = Buffer.alloc(size, 'owlat');
+		const raw = compose(data);
+		const body = raw.slice(raw.lastIndexOf('\r\n\r\n', raw.length - 40) + 4);
+		for (const line of body.split('\r\n')) expect(line.length).toBeLessThanOrEqual(76);
+		const parsed = await simpleParser(Buffer.from(raw, 'latin1'));
+		expect(parsed.attachments[0]!.content.equals(data)).toBe(true);
 	});
 });

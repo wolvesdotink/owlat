@@ -64,21 +64,35 @@ function closeMultipart(boundary: string, parts: string[]): string {
  */
 function assertNoBoundaryCollision(boundary: string, child: MimeEntity): void {
 	const delim = `--${boundary}`;
-	const serialized = `${child.headerLines.join('\r\n')}\r\n\r\n${child.body}`;
-	for (const rawLine of serialized.split('\r\n')) {
-		// A MIME parser treats a line as this multipart's delimiter only when it is
-		// exactly `--boundary` or the closing `--boundary--` (transport padding
-		// whitespace allowed after). Match that precisely so a nested boundary that
-		// merely shares a prefix (`_1` vs `_10`) is not a false positive.
-		const line = rawLine.replace(/[ \t]+$/, '');
-		if (line === delim || line === `${delim}--`) {
-			throw new Error(
-				`boundary collision: a child line is the delimiter "${delim}" ` +
-					'(part smuggling); this must never happen with a random boundary and ' +
-					'indicates a hostile body under a seeded boundary'
-			);
-		}
+	if (
+		hasDelimiterLine(child.headerLines.join('\r\n'), delim) ||
+		hasDelimiterLine(child.body, delim)
+	) {
+		throw new Error(
+			`boundary collision: a child line is the delimiter "${delim}" ` +
+				'(part smuggling); this must never happen with a random boundary and ' +
+				'indicates a hostile body under a seeded boundary'
+		);
 	}
+}
+
+/**
+ * Whether a CRLF-separated line of `text` is the delimiter. A MIME parser treats
+ * a line as one only when it is exactly `--boundary` or the closing
+ * `--boundary--` (transport padding whitespace allowed after). Match that
+ * precisely so a nested boundary that merely shares a prefix (`_1` vs `_10`) is
+ * not a false positive. Searches for the delimiter instead of splitting into
+ * lines: an attachment's base64 body has hundreds of thousands of them.
+ */
+function hasDelimiterLine(text: string, delim: string): boolean {
+	for (let at = text.indexOf(delim); at !== -1; at = text.indexOf(delim, at + 1)) {
+		if (at !== 0 && !text.startsWith('\r\n', at - 2)) continue;
+		let end = at + delim.length;
+		if (text.startsWith('--', end)) end += 2;
+		while (text[end] === ' ' || text[end] === '\t') end++;
+		if (end === text.length || text.startsWith('\r\n', end)) return true;
+	}
+	return false;
 }
 
 /** Wrap child entities in a multipart of the given media type, guarding against boundary collision. */
@@ -110,6 +124,29 @@ function sanitizeContentId(id: string): string {
 	return id.replace(/[\r\n<>]/g, '');
 }
 
+const BASE64_LINE = 76;
+
+/**
+ * Break base64 into 76-character lines. A CRLF follows every full line, the
+ * last one included. Copies bytes: building the string line by line allocates
+ * one string per line of the attachment.
+ */
+function wrapBase64(base64: string): string {
+	const source = Buffer.from(base64, 'latin1');
+	const fullLines = Math.floor(source.length / BASE64_LINE);
+	const wrapped = Buffer.allocUnsafe(source.length + fullLines * 2);
+	let read = 0;
+	let written = 0;
+	for (let line = 0; line < fullLines; line++) {
+		written += source.copy(wrapped, written, read, read + BASE64_LINE);
+		read += BASE64_LINE;
+		wrapped[written++] = 0x0d;
+		wrapped[written++] = 0x0a;
+	}
+	source.copy(wrapped, written, read);
+	return wrapped.toString('latin1');
+}
+
 /** A base64 attachment/inline entity (Content-Disposition + optional Content-ID). */
 function attachmentEntity(att: ComposeAttachment): MimeEntity {
 	let base64: string;
@@ -124,7 +161,7 @@ function attachmentEntity(att: ComposeAttachment): MimeEntity {
 	} else {
 		base64 = att.data.toString('base64');
 	}
-	const b64 = base64.replace(/(.{76})/g, '$1\r\n');
+	const b64 = wrapBase64(base64);
 	const dispositionType = att.isInline ? 'inline' : 'attachment';
 	// contentType comes from user-uploaded file metadata; strip CRLF so it cannot
 	// smuggle a header. contentId additionally cannot carry `<`/`>` or CRLF.
