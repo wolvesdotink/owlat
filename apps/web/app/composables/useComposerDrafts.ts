@@ -220,6 +220,21 @@ export function createComposerDraftBook(
 		return Object.assign(settle, { owned: () => ownGeneration === generation });
 	}
 
+	/**
+	 * The keys of the drafts a person would call one. Every keystroke replaces
+	 * `drafts`, but this set only changes when a draft appears or goes, so a list
+	 * that marks rows with {@link has} does not render again while someone types.
+	 */
+	const withContent = computed<ReadonlySet<string>>((previous) => {
+		const next = new Set<string>();
+		for (const [key, fields] of Object.entries(drafts.value)) {
+			const kind = key.slice(0, key.indexOf('\u0000')) as ComposerDraftKind;
+			if (composerDraftHasContent(kind, fields)) next.add(key);
+		}
+		const isSame = previous?.size === next.size && [...next].every((key) => previous.has(key));
+		return isSame ? previous : next;
+	});
+
 	return {
 		/** The device copy for the signed-in person has loaded (or there is none). */
 		ready,
@@ -228,8 +243,7 @@ export function createComposerDraftBook(
 		pin,
 		/** A draft a person would call one is kept for this target. */
 		has(kind: ComposerDraftKind, target: string): boolean {
-			const fields = get(kind, target);
-			return !!fields && composerDraftHasContent(kind, fields);
+			return withContent.value.has(bookKey(kind, target));
 		},
 		/**
 		 * Switch to `next` (null: signed out). The book empties and that
