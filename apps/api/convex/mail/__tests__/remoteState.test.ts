@@ -22,6 +22,8 @@ import { describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { api, internal } from '../../_generated/api';
+import { countingDb, type SourceReads } from '../../__tests__/indexRecorder.testlib';
+import { lookupLocalMessages } from '../external/remoteState';
 import { modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 
 vi.mock('../../lib/sessionOrganization', async () => {
@@ -120,6 +122,33 @@ const observe = (
 		accountId,
 		observations,
 	});
+
+describe('looking up the local copies of a Message-ID', () => {
+	it("reads the mailbox's own copy, not the ones its teammates have", async () => {
+		const { t, mailboxId, accountId } = await fullSyncMailbox();
+		for (let i = 0; i < 20; i++) {
+			const teammate = await seedMailbox(t, { userId: `user-${i}`, address: `u${i}@owlat.test` });
+			await seedFolder(t, teammate, 'inbox');
+			await seedMessage(t, teammate, { rfc822MessageId: 'news@x.example' });
+		}
+		await seedMessage(t, mailboxId, { rfc822MessageId: 'news@x.example' });
+
+		const reads: SourceReads = new Map();
+		const handler = lookupLocalMessages as unknown as {
+			_handler: (ctx: unknown, args: object) => Promise<unknown[]>;
+		};
+		const found = await t.run((ctx) =>
+			handler._handler(
+				{ ...ctx, db: countingDb(ctx.db, reads) },
+				{ accountId, messageIds: ['news@x.example'] }
+			)
+		);
+
+		expect(found).toHaveLength(1);
+		const messageReads = [...reads].filter(([source]) => source.startsWith('mailMessages'));
+		expect(messageReads).toEqual([['mailMessages:by_mailbox_and_rfc822_message_id', 1]]);
+	});
+});
 
 describe('mirroring provider changes once aligned', () => {
 	it('moves a message the provider moved, without queueing it back', async () => {
