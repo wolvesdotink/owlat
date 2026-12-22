@@ -3,8 +3,9 @@ import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
 import { requireOrgPermission } from '../lib/sessionOrganization';
-import { auditLogListQuery } from '../auditActions/logs';
-import { recordingDb, type IndexSeek } from './indexRecorder.testlib';
+import { auditLogListQuery, listActiveAuditUsers } from '../auditActions/logs';
+import type { QueryCtx } from '../_generated/server';
+import { countingDb, recordingDb, type IndexSeek, type SourceReads } from './indexRecorder.testlib';
 
 /**
  * Read-path coverage for the audit-log operator surface
@@ -283,6 +284,43 @@ describe('auditActions/logs.getActiveUsers', () => {
 		expect(users).toHaveLength(1);
 		expect(users[0]!.authUserId).toBe('admin-1');
 		expect(users[0]!.email).toBe('admin@example.com');
+	});
+
+	it('reads one entry per member, however long the log is, newest member first', async () => {
+		const t = convexTest(schema, modules);
+		const now = Date.now();
+		await t.run(async (ctx) => {
+			for (const authUserId of ['quiet', 'busy', 'stale', 'elsewhere']) {
+				await ctx.db.insert('userProfiles', {
+					authUserId,
+					email: `${authUserId}@example.com`,
+					name: authUserId,
+					createdAt: now,
+					updatedAt: now,
+				});
+			}
+			const log = (userId: string, createdAt: number, organizationId = 'tenant-a') =>
+				ctx.db.insert('auditLogs', {
+					userId,
+					organizationId,
+					action: 'settings.updated',
+					resource: 'settings',
+					createdAt,
+				});
+			for (let i = 0; i < 200; i++) await log('busy', now - i);
+			await log('quiet', now - 5_000);
+			await log('stale', now - 200 * 24 * 60 * 60 * 1000);
+			await log('elsewhere', now, 'tenant-b');
+		});
+
+		const reads: SourceReads = new Map();
+		const users = await t.run((ctx) =>
+			listActiveAuditUsers({ ...ctx, db: countingDb(ctx.db, reads) } as unknown as QueryCtx)
+		);
+
+		expect(users.map((user) => user.authUserId)).toEqual(['busy', 'quiet']);
+		expect(reads.get('auditLogs:by_user_and_created_at')).toBe(2);
+		expect([...reads.keys()].filter((source) => source.startsWith('auditLogs'))).toHaveLength(1);
 	});
 });
 
