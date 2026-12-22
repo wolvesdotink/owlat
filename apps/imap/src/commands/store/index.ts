@@ -18,6 +18,14 @@ export interface StoreArgs {
 }
 
 /**
+ * Messages per `storeFlags` call. Beside the message itself each one can move
+ * the counters of its folder and labels and its conversation's unread and
+ * starred state, several index reads a message, and a Convex transaction may
+ * make 4,096 of them.
+ */
+export const STORE_BATCH_SIZE = 250;
+
+/**
  * STORE — set / add / remove flags on a UID set. CONDSTORE
  * `UNCHANGEDSINCE` clause optional. `.SILENT` suppresses the per-row
  * `* N FETCH` reply (but the OK still fires).
@@ -96,7 +104,7 @@ export const storeModule: ImapCommandModule<StoreArgs> = {
 				// if a later batch fails, the rows it did not reach keep their
 				// flags and the updates already sent stand.
 				const modified: number[] = [];
-				for (const batch of inBatches(messageIds)) {
+				for (const batch of inBatches(messageIds, STORE_BATCH_SIZE)) {
 					const result = await deps.convex.mutation(fn.storeFlags, {
 						messageIds: batch,
 						flags: flagList,

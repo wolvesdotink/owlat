@@ -3,7 +3,9 @@
  *
  * Every mutation here bumps the folder's `highestModseq` so CONDSTORE/QRESYNC
  * clients can resync incrementally; UID / modseq allocation stays behind these
- * functions so the IMAP server never needs to know the storage shape.
+ * functions so the IMAP server never needs to know the storage shape. The
+ * conversation's `unreadCount` / `hasFlagged` move with the messages, as they
+ * do for the app's own flag writes (`flagWrites.ts`).
  *
  * The flag vocabulary lives here too: `isImapSystemFlag` is the one place that
  * decides what counts as a system flag, and APPEND reads it from here rather
@@ -13,8 +15,14 @@
 import { storeFlags as storeFlagsContract } from '@owlat/worker-protocol/imap';
 import { internalMutation } from '../../lib/writeFence';
 import type { Id, Doc } from '../../_generated/dataModel';
+import { isMessageSnoozed } from '../../lib/mailSnooze';
 import { FolderFlagWrites } from '../flagWrites';
 import { recordMessageCounters } from '../messageCounters';
+import {
+	applyThreadFlagDeltas,
+	recordThreadFlagChange,
+	type ThreadFlagDeltas,
+} from '../threadAggregates';
 import { changedRemoteFlags, recordRemoteChanges, type RemoteChange } from '../external/remoteOps';
 
 const IMAP_FLAG_TO_FIELD: Record<string, keyof Doc<'mailMessages'>> = {
@@ -76,6 +84,7 @@ export const storeFlags = internalMutation({
 		const unchanged: Array<{ messageId: Id<'mailMessages'>; uid: number }> = [];
 
 		const folders = new FolderFlagWrites(ctx);
+		const threads: ThreadFlagDeltas = new Map();
 
 		const delta = buildFlagDelta(args.flags, args.mode);
 		const remote: RemoteChange[] = [];
@@ -91,7 +100,6 @@ export const storeFlags = internalMutation({
 				continue;
 			}
 
-			const wasSeen = message.flagSeen;
 			const patch: Partial<Doc<'mailMessages'>> = { updatedAt: Date.now() };
 
 			if (args.mode === 'set') {
@@ -137,9 +145,14 @@ export const storeFlags = internalMutation({
 			});
 
 			const newSeen = patch.flagSeen ?? message.flagSeen;
-			if (newSeen !== wasSeen) {
+			// The folder count leaves snoozed messages out, so theirs must not move it.
+			if (newSeen !== message.flagSeen && !isMessageSnoozed(message, Date.now())) {
 				folders.adjustUnseen(message.folderId, newSeen ? -1 : 1);
 			}
+			recordThreadFlagChange(threads, message.threadId, message, {
+				flagSeen: newSeen,
+				flagFlagged: patch.flagFlagged ?? message.flagFlagged,
+			});
 
 			const finalCustom = patch.customFlags ?? message.customFlags;
 			const flagsOut: string[] = [];
@@ -159,6 +172,7 @@ export const storeFlags = internalMutation({
 		}
 
 		await folders.flush();
+		await applyThreadFlagDeltas(ctx, threads);
 		await recordRemoteChanges(ctx, remote);
 		return { updated, unchanged };
 	},
