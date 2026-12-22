@@ -25,7 +25,7 @@ describe('dockerRedisAvailable', () => {
 		expect(dockerRedisAvailable()).toBe(true);
 		expect(execFileSync).toHaveBeenCalledWith(
 			'docker',
-			['image', 'inspect', 'redis:8.8-alpine'],
+			['image', 'inspect', 'redis:8.12-alpine'],
 			expect.objectContaining({ timeout: 30_000 })
 		);
 	});
@@ -44,7 +44,7 @@ describe('dockerRedisAvailable', () => {
 		});
 		const { dockerRedisAvailable, REQUIRE_DOCKER_ENV } = await loadGate();
 		vi.stubEnv(REQUIRE_DOCKER_ENV, '1');
-		expect(() => dockerRedisAvailable()).toThrow(/OWLAT_REQUIRE_DOCKER=1 .*redis:8\.8-alpine/);
+		expect(() => dockerRedisAvailable()).toThrow(/OWLAT_REQUIRE_DOCKER=1 .*redis:8\.12-alpine/);
 	});
 
 	it('probes Docker once per module, however many suites ask', async () => {

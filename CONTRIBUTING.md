@@ -364,8 +364,8 @@ manual dispatch run the full set as a safety valve.
   - **Test group (1–4).** Duration-weighted groups run the small affected
     workspaces with bounded Turbo/Vitest concurrency. MTA retains its own
     runner and required Redis integration tests.
-  - **Test api (shard 1–4/4)** and **Test web (shard 1–3/3)**, each followed
-    by **merge + coverage**. Shards collect coverage without any global or
+  - **Test api (shard 1–4/4)** and **Test web (shard 1–3/3)** (on
+    Node 26), each followed by **merge + coverage**. Shards collect coverage without any global or
     per-path floor; the merge validates every report's commit, run, attempt
     and shard identity, then enforces all original thresholds. Successful
     reports from earlier attempts of the same run survive partial reruns.
@@ -379,7 +379,9 @@ manual dispatch run the full set as a safety valve.
   - **Lint** and **Typecheck**, on separate runners. `bun run ci:lint` (`scripts/ci-gate.sh lint`: the
     plugin codegen and Convex bundle smokes, `turbo lint`, then every
     `lint:*` ratchet and repo gate in the order that script lists them) and
-    `bun run ci:typecheck`.
+    `bun run ci:typecheck`. CI splits `ci:lint` over three
+    runners, **Lint (workspaces | gates | script-tests)**; locally,
+    `bun run ci:lint gates` runs one of them.
   - **Docker Build (<image>).** Builds each affected image listed in
     `.github/docker-images.json`; images marked `runtimeSmoke` also get their
     packaged Node entry imported once. The web image's build is checked

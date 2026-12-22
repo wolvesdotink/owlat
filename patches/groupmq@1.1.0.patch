@@ -1,3 +1,36 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 8258706..d7121c4 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1660,7 +1660,7 @@ var Queue = class {
+ 	*/
+ 	getNextCronTime(pattern, fromTime) {
+ 		try {
+-			return cron_parser.default.parseExpression(pattern, { currentDate: new Date(fromTime) }).next().getTime();
++			return cron_parser.CronExpressionParser.parse(pattern, { currentDate: new Date(fromTime) }).next().getTime();
+ 		} catch (_e) {
+ 			throw new Error(`Invalid cron pattern: ${pattern}`);
+ 		}
+diff --git a/dist/index.js b/dist/index.js
+index 8552fe3..7a3c791 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,5 +1,5 @@
+ import { randomUUID } from "node:crypto";
+-import CronParser from "cron-parser";
++import { CronExpressionParser } from "cron-parser";
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -1655,7 +1655,7 @@ var Queue = class {
+ 	*/
+ 	getNextCronTime(pattern, fromTime) {
+ 		try {
+-			return CronParser.parseExpression(pattern, { currentDate: new Date(fromTime) }).next().getTime();
++			return CronExpressionParser.parse(pattern, { currentDate: new Date(fromTime) }).next().getTime();
+ 		} catch (_e) {
+ 			throw new Error(`Invalid cron pattern: ${pattern}`);
+ 		}
 diff --git a/dist/lua/cleanup.lua b/dist/lua/cleanup.lua
 index 758c8781044f15526e69c1eb207b4cb5018b4561..868d6c6e72d587847f439432eaa9f75656bafc4b 100644
 --- a/dist/lua/cleanup.lua

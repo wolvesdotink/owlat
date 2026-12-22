@@ -11,7 +11,8 @@
 		"tsconfig.base.json",
 		"oxlintrc.json",
 		"vitest.timeouts.ts",
-		"vitest.shared.ts"
+		"vitest.shared.ts",
+		"vitest.sharding.ts"
 	],
 	"tasks": {
 		"//#plugins:check": {
