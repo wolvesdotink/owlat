@@ -33,7 +33,7 @@ const enabledLinks = computed(() => (content.value.links || []).filter((l) => l.
 // the canvas doesn't promise icons the email won't contain.
 const hasUnlinkedIcons = computed(() => enabledLinks.value.some((l) => !l.url));
 
-const iconSize = computed(() => content.value.iconSize ?? 64);
+const iconSize = computed(() => content.value.iconSize ?? 32);
 const nameOf = (platform: SocialPlatform) => SOCIAL_PLATFORMS[platform]?.label ?? platform;
 const labelColor = computed(() => socialTextColor(content.value, props.theme.bodyTextColor));
 const iconOf = (link: SocialLink) => sanitizeUrl(socialIconUrl(link));

@@ -24,7 +24,7 @@ const dataUri = (relativePath: string): string => {
 };
 
 // Social icons live in apps/web/public/ for production use
-const SOCIAL_ICONS_DIR = resolve(ASSETS_DIR, '../../../../../apps/web/public/social-icons/filled');
+const SOCIAL_ICONS_DIR = resolve(ASSETS_DIR, '../../../../../apps/web/public/social-icons/badge');
 
 const socialDataUri = (platform: string): string => {
 	const bytes = readFileSync(resolve(SOCIAL_ICONS_DIR, `${platform}.png`));
@@ -33,7 +33,7 @@ const socialDataUri = (platform: string): string => {
 
 // Pre-load all assets as data URIs
 const assets = {
-	// Social icons (from apps/web/public/social-icons/filled/)
+	// Social icons (from apps/web/public/social-icons/badge/)
 	socialTwitter: socialDataUri('twitter'),
 	socialFacebook: socialDataUri('facebook'),
 	socialInstagram: socialDataUri('instagram'),
@@ -344,7 +344,7 @@ const socialBlock: EditorBlock = {
 		],
 		iconStyle: 'filled',
 		align: 'center',
-		iconSize: 64,
+		iconSize: 32,
 		iconSpacing: 12,
 		iconColor: '#374151',
 		showLabels: true,
