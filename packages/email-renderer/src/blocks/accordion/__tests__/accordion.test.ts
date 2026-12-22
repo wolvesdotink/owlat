@@ -94,15 +94,47 @@ describe('renderAccordionContent', () => {
 		expect(html).toContain('class="owlat-acc-content"');
 	});
 
-	it('hides content via CSS style block with max-height:0', () => {
+	it('shows every section and no control when no CSS is applied', () => {
 		const html = renderAccordionContent(makeContent(), createCtx());
-		expect(html).toContain('<style>');
-		expect(html).toContain('.owlat-acc-content{max-height:0');
+		expect(html).not.toContain('<style');
+		const inputs = html.match(/<input[^>]*>/g) ?? [];
+		expect(inputs.length).toBeGreaterThan(0);
+		for (const input of inputs) expect(input).toContain('style="display:none');
+		const arrows = html.match(/<span[^>]*>&#9660;/g) ?? [];
+		expect(arrows).toHaveLength(2);
+		for (const arrow of arrows) expect(arrow).toContain('display:none');
+		const contents = html.match(/<table class="owlat-acc-content"[^>]*>/g) ?? [];
+		expect(contents).toHaveLength(2);
+		for (const content of contents) expect(content).not.toMatch(/display:none|max-height/);
+	});
+
+	it('hides and reveals with the same kind of selector, so a client drops both or neither', () => {
+		const ctx = createCtx();
+		renderAccordionContent(makeContent(), ctx);
+		const css = ctx.globalRules.join('');
+		expect(css).toContain('{display:none}');
+		const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!);
+		for (const selector of selectors) expect(selector).toMatch(/\.[\w-]+:checked/);
+		expect(css).not.toContain('[');
+	});
+
+	it('shares one set of rules between accordions', () => {
+		const ctx = createCtx();
+		renderAccordionContent(makeContent(), ctx);
+		renderAccordionContent(makeContent({ allowMultiple: true }), ctx);
+		expect(ctx.globalRules).toHaveLength(1);
+	});
+
+	it('keeps the inputs away from Outlook desktop', () => {
+		const html = renderAccordionContent(makeContent(), createCtx());
+		const outlook = html.replace(/<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g, '');
+		expect(outlook).not.toContain('<input');
+		expect(outlook).toContain('Content B');
 	});
 
 	it('uses checkbox input when allowMultiple is true', () => {
 		const html = renderAccordionContent(makeContent({ allowMultiple: true }), createCtx());
-		expect(html).toContain('type="checkbox"');
+		expect(html).toContain('type="checkbox" name="owlat-acc-sec1"');
 		expect(html).not.toContain('type="radio"');
 	});
 
@@ -127,7 +159,7 @@ describe('renderAccordionContent', () => {
 		const html = renderAccordionContent(makeContent({ initialExpanded: 1 }), createCtx());
 		expect(html).toContain('id="owlat-acc-sec2"');
 		// The second input should have checked
-		const inputs = html.match(/<input[^>]*>/g) || [];
+		const inputs = html.match(/<input[^>]*name=[^>]*>/g) || [];
 		expect(inputs[0]).not.toContain('checked');
 		expect(inputs[1]).toContain('checked');
 	});

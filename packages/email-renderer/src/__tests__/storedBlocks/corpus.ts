@@ -120,14 +120,6 @@ function decodeStoredBlocks(fixture: StoredBlockFixture): EditorBlock[] {
 	);
 }
 
-/**
- * The one random part of the output: each carousel draws a fresh
- * `owlat-car-<id>` class prefix per render (blocks/carousel/index.ts).
- */
-export function stableHtml(html: string): string {
-	return html.replace(/owlat-car-[a-z0-9]+/g, 'owlat-car-RANDOM');
-}
-
 /** Render a fixture the way its stored column is rendered for sending. */
 export function renderStoredFixture(fixture: StoredBlockFixture): RenderedFixture {
 	if (fixture.field === 'mailDrafts.bodyBlocks') {
@@ -139,16 +131,17 @@ export function renderStoredFixture(fixture: StoredBlockFixture): RenderedFixtur
 				},
 			}
 		);
-		return { ...bodies, html: stableHtml(bodies.html) };
+		return bodies;
 	}
 	const blocks = decodeStoredBlocks(fixture);
 	// A transactional email leaves its conditions and repeats to the send, as
 	// its server render does (lib/publishableEmailRender.ts).
 	const sendTimeBlockLogic = fixture.field === 'transactionalEmails.content';
 	return {
-		html: stableHtml(
-			renderEmailHtml(blocks, { variableType: STORED_FIELDS[fixture.field], sendTimeBlockLogic })
-		),
+		html: renderEmailHtml(blocks, {
+			variableType: STORED_FIELDS[fixture.field],
+			sendTimeBlockLogic,
+		}),
 		text: renderPlainText(blocks, { sendTimeBlockLogic }),
 	};
 }
