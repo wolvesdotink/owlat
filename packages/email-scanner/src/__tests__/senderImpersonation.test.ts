@@ -17,6 +17,16 @@ describe('sender-impersonation detection', () => {
 		it('returns undefined when there is no @domain', () => {
 			expect(extractHeaderDomain('not-an-address')).toBeUndefined();
 		});
+		it('skips an empty <> and drops trailing separators', () => {
+			expect(extractHeaderDomain('A <> <a@example.com;, >')).toBe('example.com');
+		});
+		it.each(['<', '<>', 'a@b;', ';'])('reads a long run of %j a fixed number of times', (unit) => {
+			const header = `a@b${unit.repeat(50_000)}x`;
+			const meter = { chars: 0 };
+			extractHeaderDomain(header, meter);
+			expect(meter.chars).toBeGreaterThanOrEqual(header.length);
+			expect(meter.chars).toBeLessThanOrEqual(2 * header.length);
+		});
 	});
 
 	describe('registrableDomain', () => {

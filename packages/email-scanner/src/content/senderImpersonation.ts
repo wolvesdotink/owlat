@@ -21,22 +21,46 @@ import { registerContentRule } from './rule.js';
 import { deconfuse, detectScripts, hasLatinChars } from './homoglyphs.js';
 
 /**
+ * What the first non-empty `<...>` in `text` encloses. The search ends at the
+ * first `<` with no `>` after it: no later one can have one either, and looking
+ * again from each would read the rest of the header once per `<`.
+ */
+function firstAngleBracketed(text: string, meter?: { chars: number }): string | undefined {
+	let from = 0;
+	for (;;) {
+		const open = text.indexOf('<', from);
+		const close = open === -1 ? -1 : text.indexOf('>', open + 1);
+		if (meter) meter.chars += (close === -1 ? text.length : close + 1) - from;
+		if (close === -1) return undefined;
+		if (close > open + 1) return text.slice(open + 1, close);
+		from = close + 1;
+	}
+}
+
+/** `text` without the separators, brackets and whitespace it ends in. */
+function trimTrailingSeparators(text: string, meter?: { chars: number }): string {
+	let end = text.length;
+	while (end > 0 && /[>,;\s]/.test(text[end - 1]!)) end -= 1;
+	if (meter) meter.chars += text.length - end + 1;
+	return text.slice(0, end);
+}
+
+/**
  * Extract the lowercased domain from a raw header value that may be a bare
  * address (`a@b.com`), an angle-addr (`Name <a@b.com>`), or already a domain.
- * Returns undefined when no `@domain` can be recovered.
+ * Returns undefined when no `@domain` can be recovered. `meter` counts the
+ * characters read, for the test that holds this to linear work.
  */
-export function extractHeaderDomain(headerValue: string): string | undefined {
+export function extractHeaderDomain(
+	headerValue: string,
+	meter?: { chars: number }
+): string | undefined {
 	const trimmed = headerValue.trim();
 	// Prefer the address inside angle brackets when present.
-	const angle = /<([^>]+)>/.exec(trimmed);
-	const address = angle?.[1] ?? trimmed;
+	const address = firstAngleBracketed(trimmed, meter) ?? trimmed;
 	const at = address.lastIndexOf('@');
 	if (at === -1) return undefined;
-	const domain = address
-		.slice(at + 1)
-		.trim()
-		.replace(/[>,;\s]+$/, '')
-		.toLowerCase();
+	const domain = trimTrailingSeparators(address.slice(at + 1).trim(), meter).toLowerCase();
 	return domain.length > 0 ? domain : undefined;
 }
 

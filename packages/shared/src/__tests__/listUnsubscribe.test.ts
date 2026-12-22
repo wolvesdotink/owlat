@@ -6,12 +6,27 @@ import {
 } from '../listUnsubscribe';
 
 describe('parseListUnsubscribe', () => {
+	it('skips an empty <> and an unclosed <', () => {
+		expect(parseListUnsubscribe('<> <<https://a.test/u> <mailto:u@a.test> <x')).toEqual({
+			httpUrl: undefined,
+			mailtoUrl: 'mailto:u@a.test',
+			oneClick: false,
+		});
+	});
+
+	it.each(['<', '<>', '<a', '<<a>'])('reads a long run of %j once', (unit) => {
+		const header = unit.repeat(50_000);
+		const meter = { chars: 0 };
+		expect(parseListUnsubscribe(header, undefined, meter)).toBeNull();
+		expect(meter.chars).toBe(header.length);
+	});
+
 	it('parses a One-Click https target (RFC 8058)', () => {
 		expect(
 			parseListUnsubscribe(
 				'<https://news.example.com/unsub?u=abc123>',
-				'List-Unsubscribe=One-Click',
-			),
+				'List-Unsubscribe=One-Click'
+			)
 		).toEqual({
 			httpUrl: 'https://news.example.com/unsub?u=abc123',
 			mailtoUrl: undefined,
@@ -30,8 +45,8 @@ describe('parseListUnsubscribe', () => {
 	it('parses both URIs, first of each scheme wins', () => {
 		expect(
 			parseListUnsubscribe(
-				'<mailto:unsub@list.example.com>, <https://a.example.com/u>, <https://b.example.com/u>',
-			),
+				'<mailto:unsub@list.example.com>, <https://a.example.com/u>, <https://b.example.com/u>'
+			)
 		).toEqual({
 			httpUrl: 'https://a.example.com/u',
 			mailtoUrl: 'mailto:unsub@list.example.com',
@@ -45,10 +60,7 @@ describe('parseListUnsubscribe', () => {
 	});
 
 	it('is not One-Click for a mailto-only header even with the Post header', () => {
-		const t = parseListUnsubscribe(
-			'<mailto:unsub@list.example.com>',
-			'List-Unsubscribe=One-Click',
-		);
+		const t = parseListUnsubscribe('<mailto:unsub@list.example.com>', 'List-Unsubscribe=One-Click');
 		expect(t?.oneClick).toBe(false);
 	});
 
@@ -83,7 +95,7 @@ describe('extractListUnsubscribe', () => {
 			'From: news@example.com\r\n' +
 				'Subject: Weekly digest\r\n' +
 				'List-Unsubscribe: <mailto:unsub@example.com>, <https://example.com/unsub?u=1>\r\n' +
-				'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+				'List-Unsubscribe-Post: List-Unsubscribe=One-Click'
 		);
 		expect(extractListUnsubscribe(raw)).toEqual({
 			httpUrl: 'https://example.com/unsub?u=1',
@@ -95,7 +107,7 @@ describe('extractListUnsubscribe', () => {
 	it('unfolds folded header values', () => {
 		const raw = eml(
 			'Subject: x\r\n' +
-				'List-Unsubscribe: <mailto:unsub@example.com>,\r\n <https://example.com/unsub>',
+				'List-Unsubscribe: <mailto:unsub@example.com>,\r\n <https://example.com/unsub>'
 		);
 		expect(extractListUnsubscribe(raw)).toEqual({
 			httpUrl: 'https://example.com/unsub',

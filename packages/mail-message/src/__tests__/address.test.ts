@@ -3,6 +3,8 @@ import {
 	parseAddressList,
 	parseAddressObject,
 	parseAddressObjects,
+	parseMailboxAddress,
+	MAX_ADDRESS_HEADER_LENGTH,
 	formatAddress,
 	addressFieldList,
 	primaryMailbox,
@@ -147,5 +149,24 @@ describe('primaryMailbox', () => {
 		const field = parseAddressObject('=?UTF-8?Q?Smith=2C_John?= <j@x.com>');
 		expect(field.value).toHaveLength(1);
 		expect(primaryMailbox(field)).toEqual({ name: 'Smith, John', address: 'j@x.com' });
+	});
+});
+
+describe('bare-address scan', () => {
+	it('takes the first run with an @ inside it', () => {
+		const address = (raw: string) => parseMailboxAddress(raw)?.address;
+		expect(address('Jane @ jane@owlat.test')).toBe('jane@owlat.test');
+		expect(address('jane@ @owlat a@@b')).toBe('a@@b');
+		expect(address('@a@b')).toBeUndefined();
+		expect(address('no address here')).toBeUndefined();
+	});
+
+	it.each(['a', '@', ',', '@ '])('reads a long run of %j a fixed number of times', (unit) => {
+		const raw = unit.repeat(Math.floor(MAX_ADDRESS_HEADER_LENGTH / unit.length));
+		const meter = { chars: 0 };
+		parseMailboxAddress(raw, meter);
+		// The comment pass and the angle-addr split, then the bare-address scan.
+		expect(meter.chars).toBeGreaterThan(2 * raw.length);
+		expect(meter.chars).toBeLessThanOrEqual(3 * raw.length);
 	});
 });

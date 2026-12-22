@@ -26,6 +26,24 @@ export interface ListUnsubscribeTarget {
 }
 
 /**
+ * What each `<...>` in `text` encloses, skipping an empty `<>`. The search ends
+ * at the first `<` with no `>` after it: no later one can have one either, and
+ * looking again from each would read the rest of the header once per `<`.
+ * `meter` counts the characters read, for the test that holds this to linear work.
+ */
+function* angleBracketed(text: string, meter?: { chars: number }): Generator<string> {
+	let from = 0;
+	for (;;) {
+		const open = text.indexOf('<', from);
+		const close = open === -1 ? -1 : text.indexOf('>', open + 1);
+		if (meter) meter.chars += (close === -1 ? text.length : close + 1) - from;
+		if (close === -1) return;
+		if (close > open + 1) yield text.slice(open + 1, close);
+		from = close + 1;
+	}
+}
+
+/**
  * Parse the two headers' VALUES into an unsubscribe target.
  *
  * `List-Unsubscribe` is a comma-separated list of `<URI>` entries, optionally
@@ -36,14 +54,15 @@ export interface ListUnsubscribeTarget {
  */
 export function parseListUnsubscribe(
 	listUnsubscribe: string | undefined | null,
-	listUnsubscribePost?: string | undefined | null
+	listUnsubscribePost?: string | undefined | null,
+	meter?: { chars: number }
 ): ListUnsubscribeTarget | null {
 	if (!listUnsubscribe) return null;
 
 	let httpUrl: string | undefined;
 	let mailtoUrl: string | undefined;
-	for (const match of listUnsubscribe.matchAll(/<([^>]+)>/g)) {
-		const uri = match[1]?.trim();
+	for (const enclosed of angleBracketed(listUnsubscribe, meter)) {
+		const uri = enclosed.trim();
 		if (!uri) continue;
 		if (!httpUrl && /^https:\/\//i.test(uri)) httpUrl = uri;
 		else if (!mailtoUrl && /^mailto:/i.test(uri)) mailtoUrl = uri;

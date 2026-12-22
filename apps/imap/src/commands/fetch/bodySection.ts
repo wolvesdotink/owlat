@@ -104,6 +104,17 @@ export function sectionBytes(req: BodySectionRequest, raw: Buffer): Buffer {
 }
 
 /**
+ * Whether the partial requests in `requests` run up to the end of their
+ * sections: a client reading `raw` in chunks has now asked for the last one.
+ */
+export function partialsReachEnd(requests: readonly BodySectionRequest[], raw: Buffer): boolean {
+	return requests.every(
+		(req) =>
+			!req.partial || req.partial.offset + req.partial.length >= sectionBytes(req, raw).length
+	);
+}
+
+/**
  * The response key + literal header and the literal octets for a BODY
  * section request, as two Buffers: e.g. `BODY[HEADER] {17}\r\n` and the 17
  * header octets. The octets are a view into `raw` (no copy), so a caller

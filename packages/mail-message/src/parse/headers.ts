@@ -143,12 +143,10 @@ export function decodeRawHeaderValue(raw: string): string {
 	return collapseControlChars(decodeHeaderValue(headerBytesToText(raw)));
 }
 
-/**
- * A run of C0 controls other than TAB, or DEL, with the blanks around it. The
- * run must start with one of those controls; TAB only joins a run.
- */
-// eslint-disable-next-line no-control-regex -- matching control characters is the point
-const CONTROL_RUN = /[ \t]*[\u0000-\u0008\u000a-\u001f\u007f][\u0000-\u001f\u007f \t]*/g;
+/** A C0 control other than TAB, or DEL. */
+function isLineControl(code: number): boolean {
+	return (code < 0x20 && code !== 0x09) || code === 0x7f;
+}
 
 /**
  * Decoded header text as one line: each run of control characters (C0 except
@@ -156,9 +154,32 @@ const CONTROL_RUN = /[ \t]*[\u0000-\u0008\u000a-\u001f\u007f][\u0000-\u001f\u007
  * are trimmed. An RFC 2047 encoded word can carry any byte, CR and LF included,
  * so text decoded from one is not yet safe to place where a header line is
  * rebuilt or framed.
+ *
+ * One pass over each run of blanks and controls, whatever it holds. A pattern
+ * that starts with optional blanks and then needs a control is retried from
+ * every blank of a run that has none, and a sender picks the length of that run.
+ * `meter` counts the characters read, for the test that holds this to linear work.
  */
-export function collapseControlChars(text: string): string {
-	return text.replace(CONTROL_RUN, ' ').trim();
+export function collapseControlChars(text: string, meter?: { chars: number }): string {
+	let out = '';
+	let copied = 0;
+	let i = 0;
+	while (i < text.length) {
+		const start = i;
+		let hasControl = false;
+		for (; i < text.length; i++) {
+			const code = text.charCodeAt(i);
+			if (isLineControl(code)) hasControl = true;
+			else if (code !== 0x20 && code !== 0x09) break;
+		}
+		if (hasControl) {
+			out += `${text.slice(copied, start)} `;
+			copied = i;
+		}
+		i++; // the character that ended the run
+		if (meter) meter.chars += i - start;
+	}
+	return (out + text.slice(copied)).trim();
 }
 
 /**
