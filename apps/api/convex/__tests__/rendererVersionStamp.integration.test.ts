@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 17 since nested blocks follow the theme defaults and the hide settings', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(17);
+	it('is 18 since emails in right-to-left languages are laid out right to left', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(18);
 	});
 });
 

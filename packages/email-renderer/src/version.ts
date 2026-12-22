@@ -81,5 +81,9 @@
  *   17  Theme defaults and the hide settings apply to blocks at every level,
  *      not only at the root. A nested heading without a weight is bold. A
  *      block hidden on desktop is left out of Outlook on Windows.
+ *   18  A right-to-left document also sets its direction on the content
+ *      wrapper, mirrors the accordion arrow, the list bullets and the
+ *      progress bar, and keeps a left alignment the author chose. Left-to-
+ *      right emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 17;
+export const EMAIL_RENDERER_VERSION = 18;
