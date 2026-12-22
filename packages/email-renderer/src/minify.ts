@@ -104,7 +104,7 @@ export const minifyHtml = (html: string, keepSendRegions = false): string => {
 
 		const name = /^<[/!]?([a-z][^\s/>]*)/i.exec(token)?.[1]?.toLowerCase();
 		if (!name) {
-			if (open.at(-1)?.preserve) {
+			if (open[open.length - 1]?.preserve) {
 				write(token);
 				continue;
 			}
@@ -124,10 +124,10 @@ export const minifyHtml = (html: string, keepSendRegions = false): string => {
 			write(token.replace(/[ \t\r\n\f]{2,}/g, ' '), true);
 		} else if (token.startsWith('</')) {
 			write(token, LAYOUT_TAGS.has(name));
-			const index = open.findLastIndex((element) => element.name === name);
+			const index = open.map((element) => element.name).lastIndexOf(name);
 			if (index !== -1) open.length = index;
 		} else {
-			const preserve = preservesWhitespace(name, token) ?? open.at(-1)?.preserve ?? false;
+			const preserve = preservesWhitespace(name, token) ?? open[open.length - 1]?.preserve ?? false;
 			write(minifyStyleAttribute(token), LAYOUT_TAGS.has(name));
 			if (!VOID_TAGS.has(name) && !token.endsWith('/>') && !token.startsWith('<!')) {
 				open.push({ name, preserve });
