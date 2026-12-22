@@ -51,9 +51,58 @@ const MARK = /^\p{M}$/u;
  * Every output unit maps to its run's source range.
  */
 export function normalizeWithMap(text: string): NormalizedText {
-	const out: string[] = [];
-	const from: number[] = [];
-	const to: number[] = [];
+	const map: MapBuilder = { out: [], from: [], to: [] };
+	// ASCII is its own NFKC form and never joins the text before it, so a unit
+	// whose successor is ASCII too (no combining or invisible character attaches
+	// to it) needs none of the Unicode work. Most mail is almost only that.
+	let i = 0;
+	while (i < text.length) {
+		const start = i;
+		while (i < text.length && !isPlainAscii(text, i)) i++;
+		if (i > start) appendNormalized(map, text.slice(start, i), start);
+		for (; i < text.length && isPlainAscii(text, i); i++) appendAscii(map, text, i);
+	}
+	const { out, from, to } = map;
+	if (out[out.length - 1] === ' ') {
+		out.pop();
+		from.pop();
+		to.pop();
+	}
+	return { normalized: out.join(''), from, to };
+}
+
+/** {@link NormalizedText} while it is being built, one entry per unit. */
+interface MapBuilder {
+	out: string[];
+	from: number[];
+	to: number[];
+}
+
+/** Whether the unit at `i` is ASCII with nothing but ASCII (or the end) after it. */
+function isPlainAscii(text: string, i: number): boolean {
+	return text.charCodeAt(i) < 0x80 && !(text.charCodeAt(i + 1) >= 0x80);
+}
+
+/** Append one plain ASCII unit: a blank joins the run before it, the rest is kept. */
+function appendAscii({ out, from, to }: MapBuilder, text: string, at: number): void {
+	const code = text.charCodeAt(at);
+	if (code === 0x20 || (code >= 0x09 && code <= 0x0d)) {
+		if (out.length === 0) return;
+		if (out[out.length - 1] === ' ') {
+			to[to.length - 1] = at + 1;
+			return;
+		}
+		out.push(' ');
+	} else {
+		// The backtick is the one ASCII character `fold` changes.
+		out.push(code === 0x60 ? "'" : (text[at] as string));
+	}
+	from.push(at);
+	to.push(at + 1);
+}
+
+/** Append `text`, which starts at `offset` in the original, by the full rules. */
+function appendNormalized({ out, from, to }: MapBuilder, text: string, offset: number): void {
 	const emit = (run: string, start: number, end: number) => {
 		for (const char of fold(run)) {
 			if (/\s/.test(char)) {
@@ -79,7 +128,7 @@ export function normalizeWithMap(text: string): NormalizedText {
 
 	// 1. Combining sequences over the visible code points.
 	const sequences: { text: string; start: number; end: number }[] = [];
-	let i = 0;
+	let i = offset;
 	for (const cp of text) {
 		const start = i;
 		i += cp.length;
@@ -123,10 +172,4 @@ export function normalizeWithMap(text: string): NormalizedText {
 		runEnd = sequence.end;
 	}
 	if (run) emit(runNormalized, runStart, runEnd);
-	if (out[out.length - 1] === ' ') {
-		out.pop();
-		from.pop();
-		to.pop();
-	}
-	return { normalized: out.join(''), from, to };
 }
