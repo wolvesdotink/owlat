@@ -25,6 +25,13 @@
  * field while the list follows, and a press in that field (`inside`) does not
  * count as outside. Such a panel is only a box around what the field controls
  * (a listbox), so it has no role and no name of its own.
+ *
+ * Reka UI is held at 2.11, the last release whose `PopoverContent` renders in
+ * the update that opens it. From 2.12 it is an async component: the first panel
+ * on a page waits for a chunk, and a suggestion list that is not there yet
+ * leaves the arrow keys and Enter to the field, so Enter breaks the line
+ * instead of picking the highlighted option. `postboxPickers.browser.test.ts`
+ * fails on such a release.
  */
 import { computed, ref, useSlots } from 'vue';
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
