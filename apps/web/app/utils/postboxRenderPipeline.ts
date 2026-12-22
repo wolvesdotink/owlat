@@ -99,12 +99,21 @@ function splitBody(input: PostboxRenderStageInput) {
 	};
 }
 
+/**
+ * A run of blanks with the `target` or `rel` attribute after it, if any. The run
+ * is always taken whole: a pattern that needs the attribute would try again
+ * from each blank of a run without one, and a sender picks how long it is.
+ */
+const TARGET_ATTRIBUTE = /\s+(target\s*=\s*"[^"]*")?/gi;
+const REL_ATTRIBUTE = /\s+(rel\s*=\s*"[^"]*")?/gi;
+const dropAttribute = (run: string, attribute: string | undefined) => (attribute ? '' : run);
+
 /** Every `<a>` opens a new browsing context with no referrer and no opener. */
 function rewriteLinks(html: string): string {
 	return html.replace(/<a\s+([^>]*)>/gi, (_match, attrs: string) => {
 		const cleaned = attrs
-			.replace(/\s+target\s*=\s*"[^"]*"/gi, '')
-			.replace(/\s+rel\s*=\s*"[^"]*"/gi, '');
+			.replace(TARGET_ATTRIBUTE, dropAttribute)
+			.replace(REL_ATTRIBUTE, dropAttribute);
 		return `<a ${cleaned} target="_blank" rel="noreferrer noopener">`;
 	});
 }
