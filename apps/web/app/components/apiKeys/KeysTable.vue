@@ -37,7 +37,7 @@ const { t } = useI18n();
 <template>
 	<div class="card p-0 overflow-hidden">
 		<div class="px-6 py-4 border-b border-border-subtle">
-			<h2 class="text-sm font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('dashboard.admin.team.api.index.activeKeyCount', activeKeysCount) }}
 			</h2>
 		</div>
@@ -46,32 +46,32 @@ const { t } = useI18n();
 				<thead>
 					<tr class="border-b border-border-subtle">
 						<th
-							class="text-left px-4 py-3 first:pl-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-left px-4 py-3 first:pl-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('common.name') }}
 						</th>
 						<th
-							class="text-left px-4 py-3 first:pl-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-left px-4 py-3 first:pl-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('dashboard.admin.team.api.index.table.key') }}
 						</th>
 						<th
-							class="text-left px-4 py-3 first:pl-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-left px-4 py-3 first:pl-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('common.status') }}
 						</th>
 						<th
-							class="text-left px-4 py-3 first:pl-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-left px-4 py-3 first:pl-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('dashboard.admin.team.api.index.table.lastUsed') }}
 						</th>
 						<th
-							class="text-left px-4 py-3 first:pl-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-left px-4 py-3 first:pl-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('dashboard.admin.team.api.index.table.created') }}
 						</th>
 						<th
-							class="text-right px-4 py-3 pr-6 text-sm font-medium text-text-secondary whitespace-nowrap"
+							class="text-right px-4 py-3 pr-6 text-xs font-medium text-text-secondary whitespace-nowrap"
 						>
 							{{ t('common.actions') }}
 						</th>
@@ -119,7 +119,7 @@ const { t } = useI18n();
 							<span v-else class="text-text-primary font-medium">{{ key.name }}</span>
 						</td>
 						<td class="px-4 py-4 whitespace-nowrap">
-							<code class="px-2 py-1 rounded bg-bg-surface text-text-secondary text-sm font-mono">
+							<code class="px-2 py-1 rounded bg-bg-surface text-text-secondary text-xs font-mono">
 								{{ key.keyPrefix }}...
 							</code>
 						</td>

@@ -33,7 +33,7 @@ const truncate = (text: string, max = 100): string => {
 <template>
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="text-lg font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.contacts.contactKnowledgeTab.title') }}
 			</h2>
 			<span v-if="entries" class="text-xs text-text-tertiary">

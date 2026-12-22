@@ -130,8 +130,8 @@ const showClear = computed(() => isNoResults.value && !hasAction.value && hasCle
 
 		<component
 			:is="headingTag"
-			:class="[eyebrowText || eyebrowIcon ? 'mt-3' : '', isNoResults ? 'text-lg' : 'text-xl']"
-			class="max-w-xl text-balance font-medium tracking-[-0.02em] text-text-primary"
+			:class="eyebrowText || eyebrowIcon ? 'mt-3' : ''"
+			class="max-w-xl text-lg text-balance font-medium tracking-[-0.02em] text-text-primary"
 		>
 			{{ title }}
 		</component>

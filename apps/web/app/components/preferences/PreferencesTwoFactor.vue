@@ -215,7 +215,7 @@ async function copyManualKey() {
 	<div>
 		<section class="card !p-0">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">
+				<h2 class="text-base font-medium">
 					{{ t('dashboard.preferences.security.twoFactor.heading') }}
 				</h2>
 				<p class="text-xs text-text-tertiary mt-0.5">

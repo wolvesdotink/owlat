@@ -254,7 +254,7 @@ const showInfo = ref(false);
 			</div>
 
 			<!-- Content -->
-			<div v-else class="space-y-6">
+			<div v-else class="flex flex-col gap-6">
 				<!-- Auto-suppression paused on an uncorroborated clock. Self-contained:
 				     renders nothing at all on a healthy deployment. -->
 				<ContactsSunsetClockBanner />

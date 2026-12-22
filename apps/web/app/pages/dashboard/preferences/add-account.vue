@@ -184,7 +184,7 @@ function handleExternalConnected(result?: { mailboxId: string }) {
 				@update:model-value="(value: string) => (teamTransport = value as typeof teamTransport)"
 			/>
 
-			<h2 class="font-semibold mb-1">
+			<h2 class="text-base font-medium mb-1">
 				{{
 					isExternalTeam
 						? t('dashboard.preferences.addAccount.externalTeamTitle')
@@ -377,7 +377,7 @@ function handleExternalConnected(result?: { mailboxId: string }) {
 			>
 				<CheckIcon class="w-6 h-6 text-success" />
 			</div>
-			<h2 class="font-semibold mt-4">
+			<h2 class="text-lg font-medium mt-4">
 				{{
 					isExternalTeam
 						? t('dashboard.preferences.addAccount.successTeamTitle')

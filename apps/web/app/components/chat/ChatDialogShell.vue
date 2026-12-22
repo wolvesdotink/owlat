@@ -48,7 +48,7 @@ useModalFocus(
 				]"
 			>
 				<div class="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
-					<h3 :id="titleId" class="text-base font-semibold text-text-primary">{{ title }}</h3>
+					<h3 :id="titleId" class="text-lg font-medium text-text-primary">{{ title }}</h3>
 					<UiButton
 						variant="ghost"
 						size="sm"

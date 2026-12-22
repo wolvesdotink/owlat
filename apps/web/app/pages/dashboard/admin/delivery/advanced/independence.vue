@@ -231,7 +231,7 @@ function confirmRelayRemoval(): void {
 				/>
 
 				<UiCard v-if="!isQuietStandalone">
-					<h2 :id="chartHeadingId" class="text-base font-semibold text-text-primary">
+					<h2 :id="chartHeadingId" class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.independence.dailySending') }}
 					</h2>
 					<DeliveryIndependenceTrendChart
@@ -243,7 +243,7 @@ function confirmRelayRemoval(): void {
 				</UiCard>
 
 				<UiCard v-if="!isQuietStandalone">
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.independence.whenYouStopPaying') }}
 					</h2>
 					<p class="mt-2 text-sm text-text-secondary" data-testid="independence-projection">
@@ -255,7 +255,7 @@ function confirmRelayRemoval(): void {
 				</UiCard>
 
 				<UiCard v-if="!isStandalone">
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.independence.disconnectHeading') }}
 					</h2>
 					<p

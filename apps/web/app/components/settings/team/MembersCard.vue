@@ -63,7 +63,7 @@ const dropdownOpenStates = reactive<Record<string, boolean>>({});
 				<div class="flex items-center gap-3">
 					<UiIconBox :icon="UsersIcon" size="sm" variant="surface" rounded="lg" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.team.members.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">

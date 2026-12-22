@@ -115,7 +115,7 @@ async function submitReply(item: TimelineMessage) {
 	     email-only thread (most of them) must not carry an empty card. -->
 	<div v-if="timeline.length > 0" class="card" data-testid="thread-channel-timeline">
 		<div class="mb-4">
-			<h2 class="text-lg font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.inbox.threadChannelTimeline.title') }}
 			</h2>
 			<p class="text-text-tertiary text-sm mt-0.5">

@@ -70,7 +70,7 @@ const externalEnabled = computed(() => isEnabled('mail.external'));
 		     reachable through Postbox): say only that, so it never reads as the
 		     member's own mailboxes being switched off. -->
 		<section v-else class="card p-5 mb-6">
-			<h2 class="font-semibold">
+			<h2 class="text-base font-medium">
 				{{ t('dashboard.preferences.externalAccount.featureOffTitle') }}
 			</h2>
 			<p class="text-sm text-text-secondary mt-1">

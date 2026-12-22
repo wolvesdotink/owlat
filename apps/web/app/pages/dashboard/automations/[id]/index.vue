@@ -318,7 +318,7 @@ const handleToggleStatus = async () => {
 				<!-- Completion Rate Card -->
 				<div class="card p-6 mb-8">
 					<div class="flex items-center justify-between mb-4">
-						<h3 class="text-lg font-medium text-text-primary">
+						<h3 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.automations.detail.index.completionRate') }}
 						</h3>
 						<span class="text-3xl font-semibold text-text-primary tabular-nums">{{
@@ -343,7 +343,7 @@ const handleToggleStatus = async () => {
 
 			<!-- Funnel Visualization -->
 			<div class="card p-6 mb-8">
-				<h3 class="text-lg font-medium text-text-primary mb-6">
+				<h3 class="text-base font-medium text-text-primary mb-6">
 					{{ t('dashboard.automations.detail.index.funnel.title') }}
 				</h3>
 

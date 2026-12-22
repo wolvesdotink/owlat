@@ -49,7 +49,7 @@ const showConnected = computed(() => props.canSend && wasWaiting.value);
 				class="shrink-0"
 			/>
 			<div class="flex-1 min-w-0">
-				<h2 class="text-lg font-semibold" :class="canSend ? 'text-success' : 'text-error'">
+				<h2 class="text-base font-medium" :class="canSend ? 'text-success' : 'text-error'">
 					{{
 						canSend
 							? t('dashboard.admin.delivery.transport.canSend.yes')

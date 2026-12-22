@@ -110,7 +110,7 @@ const roleOptions = computed(() =>
 <template>
 	<div class="px-5 py-4 border-t border-border-subtle">
 		<div class="flex items-center justify-between mb-1">
-			<h3 class="text-sm font-semibold text-text-secondary uppercase tracking-wide">
+			<h3 class="text-2xs font-medium text-text-secondary uppercase tracking-wider">
 				{{ t('components.dashboard.dashboardEditor.adaptiveRules') }}
 			</h3>
 			<UiButton variant="ghost" size="sm" @click="addRule">

@@ -163,7 +163,9 @@ function onSwipeChange(direction: 'left' | 'right', event: Event) {
 <template>
 	<section class="card !p-0 mb-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t('components.preferences.preferencesReading.reading') }}</h2>
+			<h2 class="text-base font-medium">
+				{{ t('components.preferences.preferencesReading.reading') }}
+			</h2>
 		</header>
 		<PreferencesSettingRow
 			first
@@ -348,12 +350,8 @@ function onSwipeChange(direction: 'left' | 'right', event: Event) {
 					class="text-xs text-text-tertiary mt-0.5"
 					scope="global"
 				>
-					<template #replyKey
-						><kbd>{{ labelFor('postbox.reply') ?? '—' }}</kbd></template
-					>
-					<template #replyAllKey
-						><kbd>{{ labelFor('postbox.replyAll') ?? '—' }}</kbd></template
-					>
+					<template #replyKey><kbd>{{ labelFor('postbox.reply') ?? '—' }}</kbd></template>
+					<template #replyAllKey><kbd>{{ labelFor('postbox.replyAll') ?? '—' }}</kbd></template>
 				</I18nT>
 			</template>
 			<select
@@ -387,9 +385,7 @@ function onSwipeChange(direction: 'left' | 'right', event: Event) {
 					class="text-xs text-text-tertiary mt-0.5"
 					scope="global"
 				>
-					<template #oppositeKey
-						><kbd>{{ chordLabel('mod+alt+Enter') }}</kbd></template
-					>
+					<template #oppositeKey><kbd>{{ chordLabel('mod+alt+Enter') }}</kbd></template>
 				</I18nT>
 			</template>
 			<select

@@ -104,7 +104,7 @@ const overlayButton =
 				<div class="min-w-0 flex-1">
 					<!-- The name is the keyboard route into the block; the card click
 					     is a larger pointer target for it. -->
-					<h3 class="font-medium text-text-primary truncate">
+					<h3 class="text-sm font-medium text-text-primary truncate">
 						<!-- native-title: the full name of a block the button truncates -->
 						<button
 							type="button"
@@ -116,7 +116,7 @@ const overlayButton =
 						</button>
 					</h3>
 					<p
-						class="text-sm text-text-tertiary truncate mt-0.5"
+						class="text-xs text-text-tertiary truncate mt-0.5"
 						:title="block.description || undefined"
 					>
 						{{ block.description || t('dashboard.send.blocks.index.noDescription') }}

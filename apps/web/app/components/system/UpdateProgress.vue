@@ -268,7 +268,7 @@ const totalElapsedDisplay = computed(() => {
 <template>
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="text-base font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.system.updateProgress.heading', { version: targetVersion }) }}
 			</h2>
 			<span class="text-xs text-text-tertiary font-mono">{{ totalElapsedDisplay }}</span>

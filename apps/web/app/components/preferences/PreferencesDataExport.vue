@@ -28,7 +28,7 @@ const { t } = useI18n();
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="DownloadIcon" size="sm" variant="surface" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.preferences.account.exportTitle') }}
 					</h2>
 					<p class="text-sm text-text-secondary">
@@ -49,7 +49,7 @@ const { t } = useI18n();
 					<div class="flex items-start gap-4">
 						<UiIconBox :icon="FileCodeIcon" size="lg" variant="brand" rounded="lg" />
 						<div class="flex-1">
-							<h3 class="font-medium text-text-primary mb-1">
+							<h3 class="text-sm font-medium text-text-primary mb-1">
 								{{ t('dashboard.preferences.account.exportJsonTitle') }}
 							</h3>
 							<p class="text-xs text-text-tertiary mb-3">
@@ -85,7 +85,7 @@ const { t } = useI18n();
 					<div class="flex items-start gap-4">
 						<UiIconBox :icon="FileSpreadsheetIcon" size="lg" variant="brand" rounded="lg" />
 						<div class="flex-1">
-							<h3 class="font-medium text-text-primary mb-1">
+							<h3 class="text-sm font-medium text-text-primary mb-1">
 								{{ t('dashboard.preferences.account.exportCsvTitle') }}
 							</h3>
 							<p class="text-xs text-text-tertiary mb-3">

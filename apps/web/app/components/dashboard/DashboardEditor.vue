@@ -131,7 +131,7 @@ const sizeOptions = computed<{ value: CardSize; label: string }[]>(() => [
 				>
 					<!-- Header -->
 					<div class="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('components.dashboard.dashboardEditor.title') }}
 						</h2>
 						<button
@@ -147,7 +147,7 @@ const sizeOptions = computed<{ value: CardSize; label: string }[]>(() => [
 					<div class="flex-1 overflow-y-auto">
 						<!-- Current Cards -->
 						<div class="px-5 py-4">
-							<h3 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">
+							<h3 class="text-2xs font-medium text-text-secondary uppercase tracking-wider mb-3">
 								{{ t('components.dashboard.dashboardEditor.activeCards') }}
 							</h3>
 
@@ -224,7 +224,7 @@ const sizeOptions = computed<{ value: CardSize; label: string }[]>(() => [
 
 						<!-- Available Cards -->
 						<div v-if="availableToAdd.length > 0" class="px-5 py-4 border-t border-border-subtle">
-							<h3 class="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">
+							<h3 class="text-2xs font-medium text-text-secondary uppercase tracking-wider mb-3">
 								{{ t('components.dashboard.dashboardEditor.addCards') }}
 							</h3>
 							<div class="space-y-2">

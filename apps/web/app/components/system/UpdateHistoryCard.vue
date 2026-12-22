@@ -35,7 +35,7 @@ function formatDuration(start?: number, end?: number) {
 
 <template>
 	<div class="card">
-		<h2 class="font-semibold text-text-primary mb-4">
+		<h2 class="text-base font-medium text-text-primary mb-4">
 			{{ t('dashboard.admin.system.index.history.title') }}
 		</h2>
 

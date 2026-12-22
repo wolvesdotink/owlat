@@ -101,7 +101,7 @@ function finishConnect() {
 	<UiCard>
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.delivery.deliveryMeasurementCoverageCard.title') }}
 				</h2>
 				<UiSkeleton v-if="statusPending" class="mt-2 h-4 w-64 max-w-full" />

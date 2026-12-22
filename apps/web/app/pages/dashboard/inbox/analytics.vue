@@ -265,7 +265,7 @@ const labelEvery = computed(() => inboxAnalyticsLabelStep(volumeSeries.value.len
 
 					<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 						<UiCard>
-							<h2 class="text-sm font-medium text-text-primary mb-3">
+							<h2 class="text-base font-medium text-text-primary mb-3">
 								{{ t('dashboard.inbox.analytics.volume.title') }}
 							</h2>
 							<UiBars
@@ -275,7 +275,7 @@ const labelEvery = computed(() => inboxAnalyticsLabelStep(volumeSeries.value.len
 							/>
 						</UiCard>
 						<UiCard>
-							<h2 class="text-sm font-medium text-text-primary mb-3">
+							<h2 class="text-base font-medium text-text-primary mb-3">
 								{{ t('dashboard.inbox.analytics.firstResponse.title') }}
 							</h2>
 							<UiTrendChart
@@ -288,7 +288,7 @@ const labelEvery = computed(() => inboxAnalyticsLabelStep(volumeSeries.value.len
 					</div>
 
 					<UiCard>
-						<h2 class="text-sm font-medium text-text-primary mb-3">
+						<h2 class="text-base font-medium text-text-primary mb-3">
 							{{ t('dashboard.inbox.analytics.assignees.title') }}
 						</h2>
 						<InboxSlaAssigneeTable

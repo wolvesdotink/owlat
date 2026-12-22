@@ -108,7 +108,7 @@ const removeLanguage = async (langCode: string) => {
 					<TranslateIcon class="w-5 h-5 text-brand" />
 				</div>
 				<div class="min-w-0">
-					<h2 class="text-lg font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.send.emails.detail.settings.translations.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">
@@ -206,7 +206,7 @@ const removeLanguage = async (langCode: string) => {
 				>
 					<div class="flex items-center gap-2 mb-4">
 						<GlobeIcon class="w-4 h-4 text-brand" />
-						<h3 class="font-medium text-text-primary">
+						<h3 class="text-sm font-medium text-text-primary">
 							{{ getLanguageLabel(selectedLanguage) }}
 						</h3>
 					</div>

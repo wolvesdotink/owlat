@@ -30,7 +30,7 @@ async function confirmCancel() {
 <template>
 	<section class="card space-y-4 p-5" data-testid="booking-upcoming">
 		<div>
-			<h2 class="text-base font-semibold">{{ t('components.booking.upcoming.heading') }}</h2>
+			<h2 class="text-base font-medium">{{ t('components.booking.upcoming.heading') }}</h2>
 			<p class="text-sm text-text-secondary">
 				{{ t('components.booking.upcoming.intro', { zone }) }}
 			</p>

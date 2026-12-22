@@ -121,7 +121,7 @@ watch(
 
 <template>
 	<div v-if="mxRecords.length > 0" class="pt-2">
-		<h4 class="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
+		<h4 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
 			{{ t('components.domains.receivingDnsSection.heading') }}
 		</h4>
 

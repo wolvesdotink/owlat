@@ -380,16 +380,16 @@ const ZONE_LABEL_CLASS =
 					:key="link.to"
 					:to="link.to"
 					:aria-current="isActive(link.to) ? 'page' : undefined"
-					class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors"
+					class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors"
 					:class="
 						isActive(link.to)
-							? 'bg-(--surface-2-selected) font-medium text-text-primary'
+							? 'bg-(--surface-2-selected) text-text-primary'
 							: 'text-text-secondary hover:bg-(--surface-2-hover) hover:text-text-primary'
 					"
 				>
 					<component
 						:is="navIcon(link.icon, isActive(link.to))"
-						class="size-4"
+						class="size-4.5 shrink-0"
 						:class="isActive(link.to) ? 'text-brand' : 'text-text-tertiary'"
 					/>
 					<span class="truncate">{{ link.label }}</span>

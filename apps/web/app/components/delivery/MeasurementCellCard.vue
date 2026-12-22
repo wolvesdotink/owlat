@@ -130,7 +130,7 @@ const hasQuietRelayHistory = computed(
 		<section :aria-labelledby="headingId" class="space-y-5">
 			<header class="flex flex-wrap items-start justify-between gap-3">
 				<div>
-					<h3 :id="headingId" class="text-base font-semibold text-text-primary">{{ title }}</h3>
+					<h3 :id="headingId" class="text-base font-medium text-text-primary">{{ title }}</h3>
 					<I18nT
 						keypath="components.delivery.measurementCellCard.ownShare"
 						tag="p"
@@ -160,9 +160,7 @@ const hasQuietRelayHistory = computed(
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm" data-testid="measurement-arm-table">
 						<caption class="sr-only">
-							{{
-								t('components.delivery.measurementCellCard.tableCaption', { cell: title })
-							}}
+							{{ t('components.delivery.measurementCellCard.tableCaption', { cell: title }) }}
 						</caption>
 						<thead>
 							<tr class="text-left text-xs uppercase tracking-wide text-text-secondary">
@@ -214,7 +212,7 @@ const hasQuietRelayHistory = computed(
 				/>
 
 				<div v-if="trendPoints.length > 0">
-					<h4 class="text-sm font-semibold text-text-primary">
+					<h4 class="text-sm font-medium text-text-primary">
 						{{ t('components.delivery.measurementCellCard.trend') }}
 					</h4>
 					<p

@@ -37,7 +37,7 @@ const missing = computed(() => {
 		<div class="flex gap-3">
 			<TriangleWarningIcon class="w-5 h-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
 			<div class="min-w-0 space-y-1.5">
-				<h3 class="font-medium text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.delivery.deliverability.bounceFeedback.title') }}
 				</h3>
 				<p class="text-sm text-text-secondary">

@@ -387,14 +387,14 @@ useShellNotices();
 			<!-- Zen mode's chord, its Esc and, in Zen, the slim bar with "Exit Zen". -->
 			<ShellZenExit :show-bar="showZenBar" :page-owns-escape="pageOwnsEscape" />
 
-			<!-- Page content. The floor is "fill what the chrome leaves", and below
-			     lg the chrome is taller than the 4rem bar: the mobile header also
-			     carries the 2.25rem breadcrumb strip and its hairline. Counting only
-			     the bar left every phone page ~37px taller than the viewport — a
-			     screenful of nothing to scroll past at the bottom of every screen. -->
+			<!-- Page content. The floor is "fill what the chrome leaves"; below lg the
+			     chrome also has the 2.25rem breadcrumb strip and its hairline. text-sm is
+			     the app's body size: text that names no size would otherwise get the
+			     browser's 16px. -->
 			<main
 				id="main-content"
 				tabindex="-1"
+				class="text-sm"
 				:class="
 					isFocusMode
 						? 'min-h-[calc(100dvh-var(--titlebar-h,0px)-var(--shell-chrome-h))]'

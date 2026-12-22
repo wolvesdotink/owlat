@@ -94,7 +94,7 @@ async function updateStrategy(category: string, strategyKind: string | number | 
 		<div class="mb-5 flex items-start gap-3">
 			<UiIconBox :icon="RouteIcon" size="sm" variant="surface" />
 			<div>
-				<h3 class="font-medium text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t('components.autonomy.autonomyLearningControls.strategiesTitle') }}
 				</h3>
 				<p class="mt-1 text-sm text-text-secondary">
@@ -128,7 +128,7 @@ async function updateStrategy(category: string, strategyKind: string | number | 
 		<div class="mb-5 flex items-start gap-3">
 			<UiIconBox :icon="BrainIcon" size="sm" variant="surface" />
 			<div>
-				<h3 class="font-medium text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t('components.autonomy.autonomyLearningControls.memoryTitle') }}
 				</h3>
 				<p class="mt-1 text-sm text-text-secondary">

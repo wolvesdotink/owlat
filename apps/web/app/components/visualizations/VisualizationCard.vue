@@ -80,7 +80,7 @@ const handleRemove = async () => {
 		<div class="flex items-start justify-between mb-4">
 			<div class="min-w-0">
 				<!-- h2: the cards are the page's sections under its h1. -->
-				<h2 class="text-text-primary font-medium truncate" :title="title">{{ title }}</h2>
+				<h2 class="text-text-primary text-base font-medium truncate" :title="title">{{ title }}</h2>
 				<p
 					v-if="description"
 					class="text-sm text-text-secondary mt-0.5 line-clamp-2"

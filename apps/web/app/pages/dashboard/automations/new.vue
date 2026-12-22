@@ -239,7 +239,7 @@ const isTriggerConfigComplete = computed(() => {
 						<ArrowLeftIcon class="w-5 h-5" />
 					</button>
 					<div>
-						<h1 class="text-lg font-semibold text-text-primary">
+						<h1 class="text-lg font-medium text-text-primary">
 							{{
 								isEditMode
 									? t('dashboard.automations.new.editTriggerTitle')
@@ -286,7 +286,7 @@ const isTriggerConfigComplete = computed(() => {
 			<div class="card p-6">
 				<!-- Section Header -->
 				<div class="mb-6">
-					<h2 class="text-xl font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.automations.new.chooseTrigger.title') }}
 					</h2>
 					<p class="text-text-secondary mt-1">

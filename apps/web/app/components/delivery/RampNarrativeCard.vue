@@ -96,7 +96,7 @@ const progressPercent = computed(() =>
 						<!-- The phase IS this card's heading, exactly as the checklist's "Do
 						     this next" card puts its item title under its own eyebrow: the
 						     page owns the h1, so the card's own sections descend from here. -->
-						<h2 :id="phaseHeadingId" class="text-xl font-semibold text-text-primary">
+						<h2 :id="phaseHeadingId" class="text-lg font-medium text-text-primary">
 							{{ localized(phase.title) }}
 						</h2>
 						<p class="mt-1 text-sm leading-6 text-text-secondary" data-testid="ramp-phase-detail">
@@ -129,7 +129,7 @@ const progressPercent = computed(() =>
 					</div>
 
 					<section :aria-labelledby="decisionsHeadingId">
-						<h3 :id="decisionsHeadingId" class="text-sm font-semibold text-text-primary">
+						<h3 :id="decisionsHeadingId" class="text-sm font-medium text-text-primary">
 							{{ t('components.delivery.rampNarrativeCard.decisionsTitle') }}
 						</h3>
 						<p
@@ -179,7 +179,7 @@ const progressPercent = computed(() =>
 						:aria-labelledby="actionHeadingId"
 						class="rounded-lg border border-brand/20 bg-brand/5 p-4"
 					>
-						<h3 :id="actionHeadingId" class="text-sm font-semibold text-text-primary">
+						<h3 :id="actionHeadingId" class="text-sm font-medium text-text-primary">
 							{{ localized(action.title) }}
 						</h3>
 						<p
@@ -195,7 +195,7 @@ const progressPercent = computed(() =>
 					</section>
 
 					<nav :aria-labelledby="screensHeadingId" class="border-t border-border-subtle pt-4">
-						<h3 :id="screensHeadingId" class="text-sm font-semibold text-text-primary">
+						<h3 :id="screensHeadingId" class="text-sm font-medium text-text-primary">
 							{{ t('components.delivery.rampNarrativeCard.goDeeper') }}
 						</h3>
 						<ul class="mt-2 grid gap-2 sm:grid-cols-2">

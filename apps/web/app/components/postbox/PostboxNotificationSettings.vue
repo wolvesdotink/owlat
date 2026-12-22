@@ -85,7 +85,7 @@ function onNotifyAboutChange(event: Event) {
 <template>
 	<section class="card !p-0 mb-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">
+			<h2 class="text-base font-medium">
 				{{ t(headingKey) }}
 			</h2>
 		</header>

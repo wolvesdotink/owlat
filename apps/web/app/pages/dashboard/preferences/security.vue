@@ -135,7 +135,7 @@ async function confirmSignOutOthers() {
 				class="px-5 py-3 border-b border-border-subtle flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between"
 			>
 				<div>
-					<h2 class="font-semibold">
+					<h2 class="text-base font-medium">
 						{{ t('dashboard.preferences.security.sessions.heading') }}
 					</h2>
 					<p class="text-xs text-text-tertiary mt-0.5">

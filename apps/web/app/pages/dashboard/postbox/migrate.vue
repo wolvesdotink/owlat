@@ -239,7 +239,9 @@ const steps = computed(() =>
 			<div class="flex items-start gap-3">
 				<UiIconBox :icon="LockIcon" size="md" variant="surface" rounded="xl" />
 				<div>
-					<h2 class="font-semibold">{{ t('dashboard.postbox.migrate.featureOffTitle') }}</h2>
+					<h2 class="text-base font-medium">
+						{{ t('dashboard.postbox.migrate.featureOffTitle') }}
+					</h2>
 					<p class="text-sm text-text-secondary mt-0.5">
 						{{ t('dashboard.postbox.migrate.featureOffBody') }}
 					</p>
@@ -267,7 +269,9 @@ const steps = computed(() =>
 			<section v-if="step === 'connect'" class="space-y-5">
 				<!-- Provider pick -->
 				<div v-if="!selectedProvider">
-					<h2 class="font-semibold mb-3">{{ t('dashboard.postbox.migrate.providerPickTitle') }}</h2>
+					<h2 class="text-base font-medium mb-3">
+						{{ t('dashboard.postbox.migrate.providerPickTitle') }}
+					</h2>
 					<div class="grid sm:grid-cols-2 gap-3">
 						<button
 							v-for="provider in MAIL_PROVIDERS"
@@ -290,7 +294,7 @@ const steps = computed(() =>
 					<template #header>
 						<div class="flex items-center gap-2">
 							<UiIconBox :icon="selectedProvider.icon" size="sm" variant="brand" rounded="lg" />
-							<h2 class="font-semibold">
+							<h2 class="text-base font-medium">
 								{{
 									t('dashboard.postbox.migrate.connectProvider', {
 										provider: t(selectedProvider.name),
@@ -354,7 +358,7 @@ const steps = computed(() =>
 					<div class="flex items-start gap-3">
 						<UiIconBox :icon="KeyIcon" size="md" variant="error" rounded="xl" />
 						<div>
-							<h2 class="font-semibold">
+							<h2 class="text-base font-medium">
 								{{
 									t('dashboard.postbox.migrate.reconnectTitle', {
 										email: editAccount?.emailAddress ?? '',
@@ -409,7 +413,9 @@ const steps = computed(() =>
 					<div class="flex items-start gap-3">
 						<UiIconBox :icon="TriangleWarningIcon" size="md" variant="error" rounded="xl" />
 						<div>
-							<h2 class="font-semibold">{{ t('dashboard.postbox.migrate.failedTitle') }}</h2>
+							<h2 class="text-base font-medium">
+								{{ t('dashboard.postbox.migrate.failedTitle') }}
+							</h2>
 							<p class="text-sm text-text-secondary mt-0.5">
 								{{ failureMessage ?? t('dashboard.postbox.migrate.failedFallbackError') }}
 							</p>
@@ -432,7 +438,9 @@ const steps = computed(() =>
 					<div class="flex items-start gap-3">
 						<UiIconBox :icon="CircleSlashIcon" size="md" variant="surface" rounded="xl" />
 						<div>
-							<h2 class="font-semibold">{{ t('dashboard.postbox.migrate.cancelledTitle') }}</h2>
+							<h2 class="text-base font-medium">
+								{{ t('dashboard.postbox.migrate.cancelledTitle') }}
+							</h2>
 							<p class="text-sm text-text-secondary mt-0.5">
 								{{ t('dashboard.postbox.migrate.cancelledBody') }}
 							</p>

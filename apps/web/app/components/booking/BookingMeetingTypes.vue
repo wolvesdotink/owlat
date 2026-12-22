@@ -55,7 +55,7 @@ async function confirmDelete() {
 	<section class="card space-y-4 p-5" data-testid="booking-meeting-types">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
-				<h2 class="text-base font-semibold">{{ t('components.booking.meetingTypes.heading') }}</h2>
+				<h2 class="text-base font-medium">{{ t('components.booking.meetingTypes.heading') }}</h2>
 				<p class="text-sm text-text-secondary">{{ t('components.booking.meetingTypes.intro') }}</p>
 			</div>
 			<UiButton

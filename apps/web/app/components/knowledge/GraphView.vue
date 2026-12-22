@@ -88,7 +88,7 @@ watch(
 		>
 			<ChartBarVerticalIcon class="w-7 h-7 text-text-tertiary" :stroke-width="1.5" />
 		</div>
-		<h3 class="text-base font-medium text-text-primary">
+		<h3 class="text-lg font-medium text-text-primary">
 			{{ t('components.knowledge.graphView.analyticsOffTitle') }}
 		</h3>
 		<I18nT

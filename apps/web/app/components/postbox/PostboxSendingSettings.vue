@@ -126,7 +126,7 @@ async function choose(preference: 'external' | 'instance') {
 <template>
 	<section class="card !p-0 mb-6" aria-labelledby="postbox-sending-heading">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 id="postbox-sending-heading" class="font-semibold">
+			<h2 id="postbox-sending-heading" class="text-base font-medium">
 				{{ t('components.postbox.postboxSendingSettings.heading') }}
 			</h2>
 		</header>
@@ -194,12 +194,8 @@ async function choose(preference: 'external' | 'instance') {
 									tag="span"
 									scope="global"
 								>
-									<template #domain
-										><code>{{ domain }}</code></template
-									>
-									<template #signedDomain
-										><code>{{ domain }}</code></template
-									>
+									<template #domain><code>{{ domain }}</code></template>
+									<template #signedDomain><code>{{ domain }}</code></template>
 								</I18nT>
 							</p>
 							<UiButton
@@ -226,9 +222,7 @@ async function choose(preference: 'external' | 'instance') {
 							tag="span"
 							scope="global"
 						>
-							<template #address
-								><code>{{ address }}</code></template
-							>
+							<template #address><code>{{ address }}</code></template>
 						</I18nT>
 					</p>
 
@@ -287,9 +281,7 @@ async function choose(preference: 'external' | 'instance') {
 										tag="span"
 										scope="global"
 									>
-										<template #domain
-											><code>{{ domain }}</code></template
-										>
+										<template #domain><code>{{ domain }}</code></template>
 									</I18nT>
 								</span>
 								<span v-if="!domainVerified" class="text-xs text-warning block mt-1">
@@ -298,9 +290,7 @@ async function choose(preference: 'external' | 'instance') {
 										tag="span"
 										scope="global"
 									>
-										<template #domain
-											><code>{{ domain }}</code></template
-										>
+										<template #domain><code>{{ domain }}</code></template>
 									</I18nT>
 								</span>
 								<span v-else-if="!transportConfigured" class="text-xs text-warning block mt-1">

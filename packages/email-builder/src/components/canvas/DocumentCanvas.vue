@@ -295,7 +295,9 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 		@click="handleCanvasClick"
 		@paste="handlePaste"
 	>
-		<div ref="canvasInnerRef" class="document-canvas__inner max-w-full min-h-[200px]" :style="{ width: (props.theme.baseWidth ?? 600) + 60 + 'px' }">
+		<!-- text-base: a block without its own size inherits a mail client's 16px
+		     default, not the smaller body size of the app around the canvas. -->
+		<div ref="canvasInnerRef" class="text-base document-canvas__inner max-w-full min-h-[200px]" :style="{ width: (props.theme.baseWidth ?? 600) + 60 + 'px' }">
 			<div
 				class="relative rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.08)] px-10 py-6"
 				:style="{ backgroundColor: backgroundColor || '#ffffff' }"

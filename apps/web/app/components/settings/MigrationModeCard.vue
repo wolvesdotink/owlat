@@ -102,7 +102,7 @@ async function confirmAndEnable() {
 			<div class="flex items-center gap-3 pb-4">
 				<UiIconBox :icon="ImportIcon" size="sm" variant="surface" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-medium text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('components.settings.migrationModeCard.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">

@@ -105,7 +105,7 @@ const infrastructureChecks = computed(() => {
 						<p class="text-xs font-medium uppercase tracking-wide text-text-tertiary">
 							{{ t('components.delivery.transportCard.eyebrow') }}
 						</p>
-						<h2 class="text-lg font-semibold text-text-primary truncate">
+						<h2 class="text-base font-medium text-text-primary truncate">
 							{{ localized(display.label) }}
 						</h2>
 						<p class="text-sm text-text-secondary mt-0.5">{{ localized(display.description) }}</p>

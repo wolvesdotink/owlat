@@ -78,7 +78,7 @@ const { t } = useI18n();
 		/>
 		<div class="flex-1 min-w-0">
 			<div class="flex items-center gap-2">
-				<h2 class="text-sm font-semibold text-text-primary truncate">
+				<h2 class="text-sm font-medium text-text-primary truncate">
 					{{ room.name }}
 				</h2>
 				<span

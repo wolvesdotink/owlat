@@ -63,7 +63,7 @@ const groups = computed(() => {
 
 		<div class="max-h-[60vh] overflow-y-auto space-y-6">
 			<section v-for="group in groups" :key="group.groupKey">
-				<h3 class="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-3">
+				<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-3">
 					{{ t(group.groupKey) }}
 				</h3>
 				<ul class="space-y-2">

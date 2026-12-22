@@ -123,7 +123,7 @@ const GATE_ICON: Record<ReadinessGateStatus, IconComponent> = {
 					<p class="text-xs font-medium uppercase tracking-wide text-text-tertiary">
 						{{ t('components.delivery.readinessPanel.eyebrow') }}
 					</p>
-					<h2 class="text-lg font-semibold text-text-primary mt-0.5">
+					<h2 class="text-base font-medium text-text-primary mt-0.5">
 						{{ t('components.delivery.readinessPanel.title') }}
 					</h2>
 				</div>

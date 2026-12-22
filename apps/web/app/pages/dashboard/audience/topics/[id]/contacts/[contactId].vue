@@ -247,7 +247,7 @@ const contactInitials = computed(() => {
 								<span class="text-lg font-semibold text-brand">{{ contactInitials }}</span>
 							</div>
 							<div class="flex-1 min-w-0">
-								<h1 class="text-xl font-semibold text-text-primary">
+								<h1 class="text-lg font-medium text-text-primary">
 									{{ contactName }}
 								</h1>
 								<p class="text-text-secondary mt-0.5">{{ details.contact.email }}</p>
@@ -265,7 +265,7 @@ const contactInitials = computed(() => {
 					<div class="card">
 						<div class="flex items-center gap-2 mb-4">
 							<ListUnorderedIcon class="w-5 h-5 text-text-tertiary" />
-							<h2 class="text-lg font-medium text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.audience.topics.detail.contacts.detail.membership.title') }}
 							</h2>
 						</div>
@@ -288,7 +288,7 @@ const contactInitials = computed(() => {
 					<div class="card">
 						<div class="flex items-center gap-2 mb-4">
 							<MailIcon class="w-5 h-5 text-text-tertiary" />
-							<h2 class="text-lg font-medium text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.audience.topics.detail.contacts.detail.emailHistory.title') }}
 							</h2>
 							<span class="text-sm text-text-tertiary">
@@ -315,21 +315,21 @@ const contactInitials = computed(() => {
 							<table class="w-full min-w-[600px]">
 								<thead>
 									<tr class="border-b border-border-subtle">
-										<th class="text-left px-6 py-3 text-sm font-medium text-text-secondary">
+										<th class="text-left px-6 py-3 text-xs font-medium text-text-secondary">
 											{{
 												t('dashboard.audience.topics.detail.contacts.detail.emailHistory.campaign')
 											}}
 										</th>
-										<th class="text-left px-6 py-3 text-sm font-medium text-text-secondary">
+										<th class="text-left px-6 py-3 text-xs font-medium text-text-secondary">
 											{{ t('dashboard.audience.topics.detail.contacts.detail.emailHistory.sent') }}
 										</th>
-										<th class="text-left px-6 py-3 text-sm font-medium text-text-secondary">
+										<th class="text-left px-6 py-3 text-xs font-medium text-text-secondary">
 											{{ t('common.status') }}
 										</th>
-										<th class="text-center px-6 py-3 text-sm font-medium text-text-secondary">
+										<th class="text-center px-6 py-3 text-xs font-medium text-text-secondary">
 											{{ t('dashboard.audience.topics.detail.contacts.detail.emailHistory.opens') }}
 										</th>
-										<th class="text-center px-6 py-3 text-sm font-medium text-text-secondary">
+										<th class="text-center px-6 py-3 text-xs font-medium text-text-secondary">
 											{{
 												t('dashboard.audience.topics.detail.contacts.detail.emailHistory.clicks')
 											}}
@@ -389,7 +389,7 @@ const contactInitials = computed(() => {
 					<div class="card">
 						<div class="flex items-center gap-2 mb-4">
 							<ChartBarVerticalIcon class="w-5 h-5 text-text-tertiary" />
-							<h2 class="text-lg font-medium text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.audience.topics.detail.contacts.detail.engagement.title') }}
 							</h2>
 						</div>
@@ -447,7 +447,7 @@ const contactInitials = computed(() => {
 					<!-- Actions Card: removal is its only action, so it is there for managers only.
 					     The full profile is linked once, under the name in the header card. -->
 					<div v-if="canManage" class="card">
-						<h2 class="text-lg font-medium text-text-primary mb-4">{{ t('common.actions') }}</h2>
+						<h2 class="text-base font-medium text-text-primary mb-4">{{ t('common.actions') }}</h2>
 
 						<div class="space-y-3">
 							<UiButton

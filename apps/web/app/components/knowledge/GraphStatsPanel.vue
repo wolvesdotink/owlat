@@ -47,7 +47,7 @@ const showDistribution = ref(false);
 
 <template>
 	<div v-if="!stats" class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-		<h3 class="text-sm font-semibold text-text-primary mb-1.5">
+		<h3 class="text-sm font-medium text-text-primary mb-1.5">
 			{{ t('components.knowledge.graphStatsPanel.title') }}
 		</h3>
 		<p class="text-sm text-text-tertiary">
@@ -59,7 +59,7 @@ const showDistribution = ref(false);
 		<!-- Summary -->
 		<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
 			<div class="flex items-center justify-between mb-3">
-				<h3 class="text-sm font-semibold text-text-primary">
+				<h3 class="text-sm font-medium text-text-primary">
 					{{ t('components.knowledge.graphStatsPanel.title') }}
 				</h3>
 				<span
@@ -91,7 +91,7 @@ const showDistribution = ref(false);
 
 		<!-- God nodes -->
 		<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-			<h3 class="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
+			<h3 class="text-sm font-medium text-text-primary mb-3 flex items-center gap-2">
 				<ZapIcon class="w-4 h-4 text-brand" />
 				{{ t('components.knowledge.graphStatsPanel.hubs') }}
 			</h3>
@@ -148,7 +148,7 @@ const showDistribution = ref(false);
 				v-model="showDistribution"
 				:label="t('components.knowledge.graphStatsPanel.distributionToggle')"
 			>
-				<h3 class="text-sm font-semibold text-text-primary mb-3">
+				<h3 class="text-sm font-medium text-text-primary mb-3">
 					{{ t('components.knowledge.graphStatsPanel.confidenceTitle') }}
 				</h3>
 				<div class="flex items-end gap-1 h-24" role="list">
@@ -203,7 +203,7 @@ const showDistribution = ref(false);
 				</div>
 
 				<!-- Communities -->
-				<h3 class="text-sm font-semibold text-text-primary mt-5 mb-1 flex items-center gap-2">
+				<h3 class="text-sm font-medium text-text-primary mt-5 mb-1 flex items-center gap-2">
 					<PackagesIcon class="w-4 h-4 text-text-tertiary" aria-hidden="true" />
 					{{ t('components.knowledge.graphStatsPanel.communities') }}
 					<span class="text-text-tertiary font-normal">
@@ -236,7 +236,7 @@ const showDistribution = ref(false);
 
 		<!-- Surprising connections (redacted) -->
 		<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-			<h3 class="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
+			<h3 class="text-sm font-medium text-text-primary mb-3 flex items-center gap-2">
 				<SparklesIcon class="w-4 h-4 text-brand" />
 				{{ t('components.knowledge.graphStatsPanel.surprising') }}
 			</h3>

@@ -271,7 +271,7 @@ const inboundHeadingId = useId();
 						<div class="flex items-center gap-3">
 							<UiIconBox :icon="ServerIcon" size="sm" variant="surface" rounded="lg" />
 							<div>
-								<h2 class="text-lg font-semibold text-text-primary">
+								<h2 class="text-base font-medium text-text-primary">
 									{{ t('dashboard.admin.delivery.transport.config.title') }}
 								</h2>
 								<p class="text-sm text-text-secondary">
@@ -351,8 +351,7 @@ const inboundHeadingId = useId();
 										index === SEND_TRANSPORT_KINDS.length - 1
 											? t('dashboard.admin.delivery.transport.config.listLastSeparator')
 											: t('dashboard.admin.delivery.transport.config.listSeparator')
-									}}</span
-									><code class="text-text-primary">{{ kind }}</code></template
+									}}</span><code class="text-text-primary">{{ kind }}</code></template
 								>
 							</template>
 						</I18nT>
@@ -401,7 +400,7 @@ const inboundHeadingId = useId();
 					data-testid="transport-inbound"
 				>
 					<div>
-						<h2 :id="inboundHeadingId" class="text-lg font-semibold text-text-primary">
+						<h2 :id="inboundHeadingId" class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.delivery.transport.inbound.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">

@@ -355,7 +355,7 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 					<div class="card p-6">
 						<div class="flex items-center justify-between gap-4">
 							<div class="min-w-0">
-								<h3 class="text-lg font-semibold text-text-primary">
+								<h3 class="text-base font-medium text-text-primary">
 									{{ t('dashboard.campaigns.detail.edit.archive.title') }}
 								</h3>
 								<p class="text-sm text-text-secondary mt-1">
@@ -387,7 +387,7 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 					<div class="card p-6">
 						<div class="flex flex-wrap items-center justify-between gap-4">
 							<div class="min-w-0">
-								<h3 class="text-lg font-semibold text-text-primary">
+								<h3 class="text-base font-medium text-text-primary">
 									{{ t('dashboard.campaigns.detail.edit.test.title') }}
 								</h3>
 								<p class="text-sm text-text-secondary mt-1">

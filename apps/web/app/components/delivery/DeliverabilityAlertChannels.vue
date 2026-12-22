@@ -114,7 +114,10 @@ const hasWebhookToManage = computed(() => {
 			>
 				<BellIcon class="mt-0.5 h-5 w-5 shrink-0 text-text-tertiary" aria-hidden="true" />
 				<div class="min-w-0 flex-1">
-					<h2 id="deliverability-alert-channels-heading" class="font-medium text-text-primary">
+					<h2
+						id="deliverability-alert-channels-heading"
+						class="text-base font-medium text-text-primary"
+					>
 						{{ t(`${K}.heading`) }}
 					</h2>
 					<p class="mt-0.5 text-sm text-text-secondary" data-testid="alert-channels-summary">

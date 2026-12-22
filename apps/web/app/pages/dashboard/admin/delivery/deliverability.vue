@@ -288,7 +288,7 @@ async function copyReport() {
 								</p>
 								<h2
 									id="deliverability-grade-heading"
-									class="mt-1 text-xl font-semibold text-text-primary"
+									class="mt-1 text-lg font-medium text-text-primary"
 								>
 									{{ summaryText }}
 								</h2>

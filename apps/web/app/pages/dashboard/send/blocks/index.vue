@@ -252,7 +252,7 @@ const navigateToEditPage = (block: BlockRow) => {
 		</template>
 
 		<template #actions>
-			<UiButton v-if="canManage" size="sm" @click="openCreateModal">
+			<UiButton v-if="canManage" @click="openCreateModal">
 				<template #iconLeft>
 					<PlusIcon class="w-4 h-4" />
 				</template>

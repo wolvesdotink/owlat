@@ -185,7 +185,7 @@ defineExpose({
 <template>
 	<div class="card p-6">
 		<div class="mb-6">
-			<h2 class="text-xl font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.campaigns.steps.contentStep.title') }}
 			</h2>
 			<p class="text-text-secondary mt-1">

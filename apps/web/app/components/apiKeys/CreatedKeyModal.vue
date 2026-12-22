@@ -33,7 +33,7 @@ const titleId = useId();
 			<!-- Header -->
 			<div class="flex items-center gap-3 mb-6">
 				<UiIconBox :icon="KeyIcon" size="sm" variant="success" rounded="lg" />
-				<h2 :id="titleId" class="text-lg font-semibold text-text-primary">
+				<h2 :id="titleId" class="text-lg font-medium text-text-primary">
 					{{ t('dashboard.admin.team.api.index.created.title') }}
 				</h2>
 			</div>

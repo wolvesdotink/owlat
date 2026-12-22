@@ -55,7 +55,7 @@ const failureRows = computed(() => toFailureRows(props.summary?.failureTypeCount
 					<p class="text-xs font-medium uppercase tracking-wide text-text-tertiary">
 						{{ t('components.delivery.tlsReportCard.eyebrow') }}
 					</p>
-					<h3 class="text-lg font-semibold text-text-primary">
+					<h3 class="text-base font-medium text-text-primary">
 						{{ t('components.delivery.tlsReportCard.title') }}
 					</h3>
 					<p class="text-sm text-text-secondary mt-0.5">

@@ -134,7 +134,7 @@ async function onRemove(variant: WorkspaceLogoVariant) {
 			<div class="flex items-center gap-3 pb-4">
 				<UiIconBox :icon="ImageIcon" size="sm" variant="surface" rounded="lg" />
 				<div class="min-w-0">
-					<h2 class="text-lg font-medium text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('components.settings.workspaceLogoCard.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">

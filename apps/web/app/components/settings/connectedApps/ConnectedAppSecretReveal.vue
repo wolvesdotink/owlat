@@ -62,7 +62,7 @@ function done() {
 		<template v-if="secret">
 			<div class="flex items-center gap-3 mb-6">
 				<UiIconBox :icon="KeyIcon" size="sm" variant="success" rounded="lg" />
-				<h2 id="connected-app-secret-title" class="text-lg font-semibold text-text-primary">
+				<h2 id="connected-app-secret-title" class="text-lg font-medium text-text-primary">
 					{{ heading }}
 				</h2>
 			</div>

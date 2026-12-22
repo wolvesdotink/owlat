@@ -259,7 +259,7 @@ const copyMessageId = async () => {
 	<div class="space-y-6">
 		<!-- Timeline -->
 		<div class="card p-6">
-			<h3 class="text-lg font-medium text-text-primary mb-6">
+			<h3 class="text-base font-medium text-text-primary mb-6">
 				{{ t('components.dashboard.emailSendTimeline.title') }}
 			</h3>
 
@@ -325,7 +325,7 @@ const copyMessageId = async () => {
 
 		<!-- Clicked Links -->
 		<div v-if="clickedLinks && clickedLinks.length > 0" class="card p-6">
-			<h3 class="text-lg font-medium text-text-primary mb-4">
+			<h3 class="text-base font-medium text-text-primary mb-4">
 				{{ t('components.dashboard.emailSendTimeline.clickedLinks') }}
 			</h3>
 			<div class="space-y-3">
@@ -356,7 +356,7 @@ const copyMessageId = async () => {
 		<div v-if="hasFailure" class="card p-6 bg-error-subtle border-error/20">
 			<div class="flex items-center gap-3 mb-3">
 				<TriangleWarningIcon class="w-5 h-5 text-error" />
-				<h3 class="text-lg font-medium text-error">
+				<h3 class="text-base font-medium text-error">
 					{{ t('components.dashboard.emailSendTimeline.errorDetails') }}
 				</h3>
 			</div>
@@ -396,7 +396,7 @@ const copyMessageId = async () => {
 		<div v-if="variableNames.length > 0" class="card p-6">
 			<!-- The heading wraps the disclosure button: a heading inside a button
 			     is not announced as a heading. -->
-			<h3 v-if="hasVariableValues" class="text-lg font-medium text-text-primary">
+			<h3 v-if="hasVariableValues" class="text-base font-medium text-text-primary">
 				<button
 					type="button"
 					class="flex items-center justify-between w-full text-left rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -414,7 +414,7 @@ const copyMessageId = async () => {
 					/>
 				</button>
 			</h3>
-			<h3 v-else class="flex items-center gap-3 text-lg font-medium text-text-primary">
+			<h3 v-else class="flex items-center gap-3 text-base font-medium text-text-primary">
 				<BracesIcon class="w-5 h-5 text-text-tertiary" aria-hidden="true" />
 				{{ t('components.dashboard.emailSendTimeline.dataVariables') }}
 			</h3>

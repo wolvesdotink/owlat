@@ -243,7 +243,7 @@ watch(
 		<div class="flex items-center gap-3 mb-6">
 			<UiIconBox :icon="PaperPlaneIcon" size="sm" variant="brand" rounded="lg" />
 			<div>
-				<h2 :id="headingId" class="text-lg font-semibold text-text-primary">
+				<h2 :id="headingId" class="text-lg font-medium text-text-primary">
 					{{ t('components.sendTestEmailModal.title') }}
 				</h2>
 				<p :id="subtitleId" class="text-sm text-text-secondary">

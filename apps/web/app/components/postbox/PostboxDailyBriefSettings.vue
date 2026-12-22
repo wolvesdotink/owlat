@@ -86,7 +86,7 @@ watch(
 <template>
 	<section id="daily-brief" class="card scroll-mt-6">
 		<header class="mb-3">
-			<h2 class="font-semibold">
+			<h2 class="text-base font-medium">
 				{{ t('components.postbox.postboxDailyBriefSettings.title') }}
 			</h2>
 			<p class="text-sm text-text-secondary">

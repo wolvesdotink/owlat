@@ -99,7 +99,7 @@ async function testRule(filterId: Id<'mailFilters'>) {
 <template>
 	<section class="card mb-6 p-5">
 		<header class="mb-3">
-			<h2 class="font-semibold">{{ t('postbox.rules.title') }}</h2>
+			<h2 class="text-base font-medium">{{ t('postbox.rules.title') }}</h2>
 			<p class="mt-1 text-sm text-text-secondary">{{ t('postbox.rules.intro') }}</p>
 		</header>
 

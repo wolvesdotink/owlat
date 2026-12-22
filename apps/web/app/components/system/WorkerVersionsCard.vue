@@ -72,7 +72,7 @@ const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 
 <template>
 	<div class="card">
-		<h2 class="font-semibold text-text-primary mb-1">
+		<h2 class="text-base font-medium text-text-primary mb-1">
 			{{ t('components.system.workerVersionsCard.title') }}
 		</h2>
 		<p class="text-caption text-text-tertiary mb-4">

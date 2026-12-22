@@ -114,7 +114,7 @@ async function applySuggestions() {
 <template>
 	<section class="card !p-0">
 		<header class="px-5 pt-4 pb-3 border-b border-border-subtle">
-			<h1 class="text-lg font-semibold text-text-primary">{{ t('postbox.senders.heading') }}</h1>
+			<h1 class="text-lg font-medium text-text-primary">{{ t('postbox.senders.heading') }}</h1>
 			<p class="text-sm text-text-secondary">{{ t('postbox.senders.subtitle') }}</p>
 			<!-- On a phone the strip scrolls out to the card's edges instead of
 			     being cut inside its padding. -->

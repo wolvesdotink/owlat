@@ -20,7 +20,7 @@ const { t } = useI18n();
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="TriangleWarningIcon" size="sm" variant="warning" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-semibold text-warning">
+					<h2 class="text-base font-medium text-warning">
 						{{ t('dashboard.preferences.account.deletionPendingTitle') }}
 					</h2>
 					<p class="text-sm text-warning/80">

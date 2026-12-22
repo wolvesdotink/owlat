@@ -292,7 +292,7 @@ const rowMenu = (automation: AutomationListItem): ContextMenuItem[] => {
 		@clear-search="clearFilters"
 	>
 		<template #actions>
-			<UiButton v-if="canManage" size="sm" @click="handleNewAutomation">
+			<UiButton v-if="canManage" @click="handleNewAutomation">
 				<template #iconLeft><PlusIcon class="w-4 h-4" /></template>
 				{{ t('dashboard.automations.index.newAutomation') }}
 			</UiButton>

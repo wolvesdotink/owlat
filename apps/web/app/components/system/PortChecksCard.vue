@@ -171,7 +171,7 @@ function statusIcon(row: PortCheckRow): IconComponent {
 	<div class="card">
 		<div class="flex items-start justify-between gap-4 flex-wrap">
 			<div class="min-w-0">
-				<h2 class="font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.system.portChecksCard.title') }}
 				</h2>
 				<p class="mt-2 text-caption text-text-secondary max-w-2xl">
@@ -285,7 +285,7 @@ function statusIcon(row: PortCheckRow): IconComponent {
 			</p>
 
 			<div v-for="group in groups" :key="group.direction" class="mt-5">
-				<h3 class="text-xs font-medium text-text-tertiary uppercase tracking-wider">
+				<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider">
 					{{ t(`components.system.portChecksCard.groups.${group.direction}`) }}
 				</h3>
 				<p class="mt-1 text-xs text-text-tertiary">

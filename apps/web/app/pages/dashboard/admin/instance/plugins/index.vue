@@ -80,7 +80,7 @@ async function confirmPurge() {
 							<div class="flex items-center justify-between gap-4">
 								<div class="min-w-0">
 									<div class="flex items-center gap-2 flex-wrap">
-										<h2 class="text-lg font-medium text-text-primary">{{ plugin.pluginId }}</h2>
+										<h2 class="text-base font-medium text-text-primary">{{ plugin.pluginId }}</h2>
 										<UiBadge :variant="plugin.enabled ? 'success' : 'neutral'" dot>
 											{{ plugin.enabled ? t('common.enabled') : t('common.disabled') }}
 										</UiBadge>
@@ -119,7 +119,7 @@ async function confirmPurge() {
 						<div class="flex items-center gap-3">
 							<UiIconBox :icon="TrashIcon" size="sm" variant="surface" rounded="lg" />
 							<div>
-								<h2 class="text-lg font-semibold text-text-primary">
+								<h2 class="text-base font-medium text-text-primary">
 									{{ t('dashboard.admin.instance.plugins.index.residual.title') }}
 								</h2>
 								<p class="text-sm text-text-secondary">

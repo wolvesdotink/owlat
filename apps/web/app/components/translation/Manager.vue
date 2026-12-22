@@ -382,7 +382,7 @@ const handleBack = () => {
 					:stroke-width="1.5"
 					aria-hidden="true"
 				/>
-				<h2 class="text-xl font-semibold text-text-primary mb-2">
+				<h2 class="text-lg font-medium text-text-primary mb-2">
 					{{ t('components.translation.manager.notFoundTitle') }}
 				</h2>
 				<p class="text-text-secondary mb-6">

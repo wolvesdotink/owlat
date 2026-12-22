@@ -76,7 +76,7 @@ const countText = (item: T) => {
 const subtitle = (item: T) => (props.subtitleOf ? props.subtitleOf(item) : item.description);
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
-const headerCell = 'text-left px-6 py-4 text-sm font-medium text-text-secondary';
+const headerCell = 'text-left px-6 py-3 text-xs font-medium text-text-secondary';
 </script>
 
 <template>
@@ -89,7 +89,7 @@ const headerCell = 'text-left px-6 py-4 text-sm font-medium text-text-secondary'
 					}}</span>
 					<span
 						v-if="subtitle(item)"
-						class="block text-sm text-text-secondary truncate"
+						class="block text-xs text-text-secondary truncate"
 						:title="subtitle(item)"
 					>
 						{{ subtitle(item) }}
@@ -177,7 +177,7 @@ const headerCell = 'text-left px-6 py-4 text-sm font-medium text-text-secondary'
 										class="text-text-primary font-medium group-hover:text-brand transition-colors"
 										>{{ item.name }}</span
 									>
-									<p v-if="item.description" class="text-sm text-text-tertiary">
+									<p v-if="item.description" class="text-xs text-text-tertiary">
 										{{ item.description }}
 									</p>
 								</div>

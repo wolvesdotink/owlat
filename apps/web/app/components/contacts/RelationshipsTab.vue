@@ -94,7 +94,7 @@ const onRemove = async (relationshipId: Id<'contactRelationships'>) => {
 	<div class="space-y-6">
 		<div class="card">
 			<div class="flex items-center justify-between mb-4">
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.contacts.relationshipsTab.title') }}
 				</h2>
 				<UiButton variant="secondary" size="sm" class="gap-1" @click="showAddForm = !showAddForm">

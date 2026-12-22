@@ -4,10 +4,10 @@ import { CalendarClockCornerIcon, CalendarIcon } from '@coolicons/vue';
 
 const { t, locale } = useI18n();
 
-const { data: campaignsPage, isLoading } = useOrganizationQuery(
-	api.campaigns.campaigns.list,
-	{ status: 'scheduled', paginationOpts: { cursor: null, numItems: 5 } }
-);
+const { data: campaignsPage, isLoading } = useOrganizationQuery(api.campaigns.campaigns.list, {
+	status: 'scheduled',
+	paginationOpts: { cursor: null, numItems: 5 },
+});
 
 interface Campaign {
 	_id: string;
@@ -24,7 +24,8 @@ const campaigns = computed<Campaign[]>(() => {
 });
 
 function formatScheduledDate(timestamp?: number): string {
-	if (!timestamp) return t('components.dashboard.cards.upcomingCampaignsCard.schedule.notScheduled');
+	if (!timestamp)
+		return t('components.dashboard.cards.upcomingCampaignsCard.schedule.notScheduled');
 	const date = new Date(timestamp);
 	const now = new Date();
 	const diffMs = timestamp - now.getTime();
@@ -40,7 +41,8 @@ function formatScheduledDate(timestamp?: number): string {
 			hours: diffHours,
 		});
 	}
-	if (diffDays === 1) return t('components.dashboard.cards.upcomingCampaignsCard.schedule.tomorrow');
+	if (diffDays === 1)
+		return t('components.dashboard.cards.upcomingCampaignsCard.schedule.tomorrow');
 	if (diffDays < 7) {
 		return t('components.dashboard.cards.upcomingCampaignsCard.schedule.inDays', {
 			days: diffDays,
@@ -65,7 +67,7 @@ function getTimeUrgency(timestamp?: number): 'default' | 'warning' | 'error' | '
 			<div class="flex items-center justify-between mb-4">
 				<div class="flex items-center gap-2.5">
 					<UiIconBox :icon="CalendarClockCornerIcon" size="sm" variant="surface" />
-					<h3 class="text-sm font-semibold text-text-primary">
+					<h3 class="text-sm font-medium text-text-primary">
 						{{ t('components.dashboard.cards.upcomingCampaignsCard.title') }}
 					</h3>
 				</div>

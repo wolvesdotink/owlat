@@ -27,7 +27,7 @@ const { t } = useI18n();
 
 <template>
 	<div class="border-t border-border-subtle pt-5">
-		<h3 class="font-medium text-text-primary">
+		<h3 class="text-base font-medium text-text-primary">
 			{{ t('components.delivery.transportEditor.fromIdentity') }}
 			<span class="text-sm font-normal text-text-tertiary">
 				{{ t('components.delivery.transportEditor.optionalSuffix') }}

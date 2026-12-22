@@ -52,7 +52,7 @@ const cancelEditThread = () => {
 <template>
 	<div class="bg-surface-2 shadow-surface-1 rounded-(--radius-card) p-5">
 		<div class="flex items-center justify-between mb-3">
-			<h3 class="text-sm font-semibold text-text-primary">
+			<h3 class="text-sm font-medium text-text-primary">
 				{{ t('dashboard.files.detail.linkedConversation') }}
 			</h3>
 			<button

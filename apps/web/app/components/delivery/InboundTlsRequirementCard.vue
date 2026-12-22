@@ -60,7 +60,7 @@ async function setRequired(value: boolean) {
 				<UiIconBox :icon="LockKeyholeIcon" size="sm" variant="surface" rounded="lg" />
 				<div class="min-w-0">
 					<div class="flex items-center gap-2">
-						<h3 class="text-lg font-semibold text-text-primary">
+						<h3 class="text-base font-medium text-text-primary">
 							{{ t('components.delivery.inboundTlsRequirementCard.title') }}
 						</h3>
 						<!-- Unmarked until the setting is read, and never over a failed read. -->

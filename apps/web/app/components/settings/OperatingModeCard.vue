@@ -85,7 +85,7 @@ async function applyMode() {
 
 <template>
 	<UiCard>
-		<h2 class="text-lg font-semibold text-text-primary">
+		<h2 class="text-base font-medium text-text-primary">
 			{{ t('components.settings.operatingModeCard.operatingMode') }}
 		</h2>
 		<p class="mt-1 mb-4 text-sm text-text-secondary max-w-2xl">

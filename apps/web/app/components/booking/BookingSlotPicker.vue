@@ -102,7 +102,7 @@ function pickDay(key: string) {
 		<div class="grid gap-6 @2xl:grid-cols-[minmax(0,1fr)_14rem]">
 			<div>
 				<div class="mb-3 flex items-center justify-between gap-2">
-					<h3 class="text-base font-semibold capitalize text-text-primary">{{ monthLabel }}</h3>
+					<h3 class="text-base font-medium capitalize text-text-primary">{{ monthLabel }}</h3>
 					<div class="flex items-center gap-1">
 						<UiButton
 							variant="ghost"

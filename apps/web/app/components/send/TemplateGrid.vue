@@ -112,11 +112,11 @@ const overlayButton =
 			<div class="p-4">
 				<div class="flex items-start justify-between gap-2">
 					<div class="min-w-0 flex-1">
-						<h3 class="font-medium text-text-primary truncate" :title="item.name">
+						<h3 class="text-sm font-medium text-text-primary truncate" :title="item.name">
 							{{ item.name }}
 						</h3>
 						<p
-							class="text-sm text-text-tertiary truncate mt-0.5"
+							class="text-xs text-text-tertiary truncate mt-0.5"
 							:title="item.subject || undefined"
 						>
 							{{ item.subject || t('shared.templateList.noSubject') }}

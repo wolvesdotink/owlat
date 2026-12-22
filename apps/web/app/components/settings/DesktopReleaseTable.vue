@@ -20,7 +20,7 @@ const { t } = useI18n();
 
 <template>
 	<section class="card p-5">
-		<h2 class="text-base font-semibold text-text-primary">
+		<h2 class="text-base font-medium text-text-primary">
 			{{ t('dashboard.admin.instance.desktopUpdates.releases.title') }}
 		</h2>
 
