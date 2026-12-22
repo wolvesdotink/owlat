@@ -18,10 +18,10 @@
 	},
 	"dependencies": {
 		"@nuxtjs/color-mode": "catalog:vue",
-		"@nuxtjs/i18n": "^10.6.0",
-		"@nuxtjs/seo": "^6.0.1",
+		"@nuxtjs/i18n": "^10.8.0",
+		"@nuxtjs/seo": "^6.2.1",
 		"@tailwindcss/vite": "catalog:vue",
-		"@takumi-rs/core": "^2.20.0",
+		"@takumi-rs/core": "^2.23.2",
 		"nuxt": "catalog:vue",
 		"tailwindcss": "catalog:vue",
 		"vue": "catalog:vue"

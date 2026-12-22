@@ -35,6 +35,10 @@ updates:
     ignore:
       - dependency-name: convex
         update-types: [version-update:semver-major]
+      # Held at 2.11: later releases load popover content asynchronously. The
+      # reason is in packages/ui/components/ui/Popover.vue.
+      - dependency-name: reka-ui
+        update-types: [version-update:semver-minor, version-update:semver-major]
 
   # ── GitHub Actions (third-party actions in .github/workflows and the
   #    composite actions under .github/actions; "/" only covers workflows) ──

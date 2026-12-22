@@ -23,19 +23,18 @@
 const CONVEX_TEST_ENTRY = /[\\/]node_modules[\\/]convex-test[\\/]dist[\\/]index\.js(\?.*)?$/;
 
 const STORE_LINES = [
-	'const storageId = await writeToDatabase(async (db) => {',
-	'                    return db.insert("_storage", {',
+	'return await writeToDatabase(async (db) => {',
+	'                    const storageId = db.insert("_storage", {',
 	'                        size: blob.size,',
 	'                        sha256: await blobSha(blob),',
-	'                    });',
-	'                });',
 ].join('\n');
 
 const STORE_HASHED_FIRST = [
 	'const sha256 = await blobSha(blob);',
-	'                const storageId = await writeToDatabase(async (db) => {',
-	'                    return db.insert("_storage", { size: blob.size, sha256 });',
-	'                });',
+	'                return await writeToDatabase(async (db) => {',
+	'                    const storageId = db.insert("_storage", {',
+	'                        size: blob.size,',
+	'                        sha256,',
 ].join('\n');
 
 /** Structurally a Vite plugin; typed locally so the api package needs no `vite` import. */

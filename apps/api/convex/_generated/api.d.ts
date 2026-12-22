@@ -170,6 +170,7 @@ import type * as auth_apiRequestReceipts from "../auth/apiRequestReceipts.js";
 import type * as auth_apiResponses from "../auth/apiResponses.js";
 import type * as auth_apiScopes from "../auth/apiScopes.js";
 import type * as auth_auth from "../auth/auth.js";
+import type * as auth_desktopConnectToken from "../auth/desktopConnectToken.js";
 import type * as auth_emailVerificationAdmin from "../auth/emailVerificationAdmin.js";
 import type * as auth_erasure_addressBookPhases from "../auth/erasure/addressBookPhases.js";
 import type * as auth_erasure_arrivalRelations from "../auth/erasure/arrivalRelations.js";
@@ -2347,6 +2348,7 @@ declare const fullApi: ApiFromModules<{
 	"auth/apiResponses": typeof auth_apiResponses;
 	"auth/apiScopes": typeof auth_apiScopes;
 	"auth/auth": typeof auth_auth;
+	"auth/desktopConnectToken": typeof auth_desktopConnectToken;
 	"auth/emailVerificationAdmin": typeof auth_emailVerificationAdmin;
 	"auth/erasure/addressBookPhases": typeof auth_erasure_addressBookPhases;
 	"auth/erasure/arrivalRelations": typeof auth_erasure_arrivalRelations;

@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { organization, oneTimeToken, twoFactor } from 'better-auth/plugins';
+import { organization, twoFactor } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { getOptional, getRequired, getBoolean } from '../lib/env';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@owlat/shared/passwordPolicy';
@@ -28,6 +28,7 @@ import {
 	generatePasswordResetEmailHtml,
 	generateChangeEmailVerificationHtml,
 } from '../lib/systemEmails';
+import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
 import { resolveTrustedOrigins } from './trustedOrigins';
 import { assertRegistrationAllowed } from './registrationGate';
@@ -271,20 +272,9 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 		// path, where env vars are unavailable — would throw and fail every push.
 		trustedOrigins: () => resolveTrustedOrigins(),
 		plugins: [
-			// One-time token: the /desktop/connect browser page mints a short-lived
-			// token (bound to the just-authenticated session) that it hands back to
-			// the desktop app via the `owlat://auth?ott=` deep link.
-			//
-			// ORDER MATTERS: this plugin and `crossDomain` both export an endpoint
-			// under the key `verifyOneTimeToken`, and BetterAuth merges plugin
-			// endpoints by key, so whichever plugin comes later wins. With
-			// `oneTimeToken` last, its `/one-time-token/verify` route replaced the
-			// cross-domain `/cross-domain/one-time-token/verify` route the desktop
-			// app redeems its token against, and every "connect an existing
-			// server" handshake ended in a 404. Keep `oneTimeToken` FIRST so the
-			// cross-domain verify survives; the generate endpoint has a unique key
-			// and is kept either way. Pinned by crossDomainVerifyRoute.test.ts.
-			oneTimeToken(),
+			// Mints the short-lived token the desktop app redeems on the
+			// cross-domain verify route below.
+			desktopConnectToken(),
 			// Cross-domain plugin: enables cookieless, cross-origin auth for the
 			// Tauri desktop app. It rewrites the `Better-Auth-Cookie` request
 			// header into a real cookie before session resolution and moves

@@ -51,7 +51,7 @@
 		"@owlat/plugin-host": "workspace:*",
 		"@owlat/plugin-kit": "workspace:*",
 		"@owlat/shared": "workspace:*",
-		"fast-json-patch": "^3.1.1"
+		"fast-json-patch": "^3.2.0"
 	},
 	"devDependencies": {
 		"@owlat/public-contract": "workspace:*",
@@ -64,9 +64,9 @@
 		"vue-tsc": "catalog:"
 	},
 	"peerDependencies": {
-		"@coolicons/vue": "^5.2.0",
+		"@coolicons/vue": "^5.6.0",
 		"@owlat/ui": "workspace:*",
 		"vue": "catalog:vue",
-		"vue-draggable-plus": "^0.6.0"
+		"vue-draggable-plus": "^0.6.1"
 	}
 }

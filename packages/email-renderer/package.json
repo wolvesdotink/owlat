@@ -54,7 +54,7 @@
 	},
 	"dependencies": {
 		"@owlat/shared": "workspace:*",
-		"sanitize-html": "^2.18.2"
+		"sanitize-html": "^2.19.0"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",

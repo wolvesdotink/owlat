@@ -8,6 +8,10 @@
  * class. With two copies, Nuxt's `nuxt:replace` builtin fails that check and
  * runs as a JS-wrapped plugin, and Nuxt runs on a rolldown older than its peer
  * range. bun.lock does not warn about an unmet peer, so these tests do.
+ *
+ * nuxt also installs @nuxt/nitro-v3-server with a rolldown of its own. That is
+ * the opt-in Nitro 3 server builder; Owlat's apps build with Nitro 2, so its
+ * copy never meets Vite's.
  */
 
 import { readFileSync, realpathSync } from 'node:fs';
@@ -53,8 +57,11 @@ describe('rolldown in bun.lock', () => {
 		return found;
 	};
 
-	it('resolves a single copy', () => {
-		const copies = Object.entries(packages).filter(([, value]) => value[0].startsWith('rolldown@'));
+	it('resolves a single copy outside the unused Nitro 3 builder', () => {
+		const copies = Object.entries(packages).filter(
+			([key, value]) =>
+				value[0].startsWith('rolldown@') && !key.startsWith('@nuxt/nitro-v3-server/')
+		);
 		expect(copies.map(([key, value]) => `${key} -> ${value[0]}`)).toEqual([
 			`rolldown -> ${entry('rolldown')[0]}`,
 		]);

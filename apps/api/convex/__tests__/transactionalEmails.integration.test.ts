@@ -1141,7 +1141,7 @@ describe('transactionalEmails.updateSchema', () => {
 					'string' | 'number' | 'boolean' | 'date'
 				>,
 			})
-		).rejects.toThrow(/Invalid type/);
+		).rejects.toThrow(/Validator error/);
 	});
 
 	it('accepts a List variable for a repeated block', async () => {
