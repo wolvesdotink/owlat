@@ -52,8 +52,9 @@ const baseStyles = (
 		`line-height:${lineHeight}`,
 	];
 	if (includeMsoRule) styles.push('mso-line-height-rule:exactly');
-	// At root placement, `text-align:left` is omitted (browser default).
-	// At column placement, every textAlign is emitted (Outlook needs explicit alignment in column cells).
+	// At root placement, `text-align:left` is omitted (the default of a left-to-right document).
+	// At column placement, and in a right-to-left document, every textAlign is emitted
+	// (Outlook needs explicit alignment in column cells).
 	if (
 		alignAllValues ? !!content.textAlign : !!(content.textAlign && content.textAlign !== 'left')
 	) {
@@ -96,8 +97,8 @@ const textAttributes = (content: TextBlockContent): string => {
 const isHeading = (content: TextBlockContent): boolean =>
 	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
 
-const renderRoot = (content: TextBlockContent): string => {
-	const styles = baseStyles(content, true, false);
+const renderRoot = (content: TextBlockContent, isRtl: boolean): string => {
+	const styles = baseStyles(content, true, isRtl);
 	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
 	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
@@ -160,7 +161,9 @@ export const textModule: BlockModule<'text'> = {
 		const transformed = ctx.linkTransform
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
-		return placement === 'root' ? renderRoot(transformed) : renderInColumn(transformed);
+		return placement === 'root'
+			? renderRoot(transformed, ctx.direction === 'rtl')
+			: renderInColumn(transformed);
 	},
 
 	plaintext({ content }) {
