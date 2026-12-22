@@ -54,6 +54,34 @@ export interface DegradationState {
 	allIpsBlocked: boolean;
 }
 
+/** How old a queue depth may be when it decides on backpressure. */
+const QUEUE_DEPTH_MAX_AGE_MS = 1_000;
+
+interface QueueDepthRead {
+	readAt: number;
+	depth: Promise<number>;
+}
+const queueDepthReads = new WeakMap<object, QueueDepthRead>();
+
+/**
+ * The queue's waiting depth, read from Redis at most once per
+ * {@link QUEUE_DEPTH_MAX_AGE_MS}. GroupMQ counts one set per recipient domain in
+ * a script that blocks Redis, so counting for every /send makes a campaign's
+ * intake slower the more domains are already waiting. The threshold is a soft
+ * limit: a second of intake past it does no harm. A failed read is not kept.
+ */
+function recentQueueDepth(queue: Pick<Queue<EmailJob>, 'getWaitingCount'>): Promise<number> {
+	const now = performance.now();
+	const last = queueDepthReads.get(queue);
+	if (last && now - last.readAt < QUEUE_DEPTH_MAX_AGE_MS) return last.depth;
+	const read: QueueDepthRead = { readAt: now, depth: queue.getWaitingCount() };
+	queueDepthReads.set(queue, read);
+	read.depth.catch(() => {
+		if (queueDepthReads.get(queue) === read) queueDepthReads.delete(queue);
+	});
+	return read.depth;
+}
+
 /**
  * Check overall system health for the /send endpoint
  * Returns the degradation state which determines if new work can be accepted
@@ -70,7 +98,7 @@ export async function checkSystemHealth(
 		// GroupMQ's waiting structures are the queue source of truth. Delayed jobs
 		// are a subset while healthy, so adding them would double-count retries.
 		try {
-			const depth = await queue.getWaitingCount();
+			const depth = await recentQueueDepth(queue);
 			if (depth > BACKPRESSURE_QUEUE_THRESHOLD) {
 				backpressure = true;
 			}

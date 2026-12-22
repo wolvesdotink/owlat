@@ -151,7 +151,11 @@ describe('degradation', () => {
 	});
 
 	describe('checkSystemHealth', () => {
-		const queue = { getWaitingCount: vi.fn(async () => 0) };
+		// The depth is kept per queue, so each test has its own.
+		let queue: { getWaitingCount: ReturnType<typeof vi.fn<() => Promise<number>>> };
+		beforeEach(() => {
+			queue = { getWaitingCount: vi.fn(async () => 0) };
+		});
 
 		it('returns redisHealthy=true when isRedisHealthy returns true', async () => {
 			mockIsRedisHealthy.mockResolvedValue(true);
@@ -174,6 +178,36 @@ describe('degradation', () => {
 			const state = await checkSystemHealth(redis, queue as never);
 
 			expect(state.backpressure).toBe(true);
+		});
+
+		describe('how often it counts the queue', () => {
+			beforeEach(() => {
+				vi.useFakeTimers();
+				mockIsRedisHealthy.mockResolvedValue(true);
+			});
+			afterEach(() => {
+				vi.useRealTimers();
+			});
+
+			it('counts once for a burst of sends, and again a second later', async () => {
+				await Promise.all(
+					Array.from({ length: 100 }, () => checkSystemHealth(redis, queue as never))
+				);
+				expect(queue.getWaitingCount).toHaveBeenCalledTimes(1);
+
+				queue.getWaitingCount.mockResolvedValue(10_001);
+				expect((await checkSystemHealth(redis, queue as never)).backpressure).toBe(false);
+				vi.advanceTimersByTime(1_000);
+				expect((await checkSystemHealth(redis, queue as never)).backpressure).toBe(true);
+				expect(queue.getWaitingCount).toHaveBeenCalledTimes(2);
+			});
+
+			it('counts again after a count that failed', async () => {
+				queue.getWaitingCount.mockRejectedValueOnce(new Error('redis busy'));
+				await checkSystemHealth(redis, queue as never);
+				queue.getWaitingCount.mockResolvedValue(10_001);
+				expect((await checkSystemHealth(redis, queue as never)).backpressure).toBe(true);
+			});
 		});
 	});
 
