@@ -52,5 +52,10 @@
  *      background with a play button of plain boxes, and a VML group in
  *      Outlook on Windows. Carousel ids come from the Block's id instead of
  *      a random number.
+ *   11  Every block gets the width left inside its section or parent, so no
+ *      Outlook table, image or VML shape is wider than its container. An
+ *      image at 100% fills a stacked column, and a fixed image height is
+ *      dropped on a phone. A hero without an image has a plain cell in
+ *      Outlook.
  */
-export const EMAIL_RENDERER_VERSION = 10;
+export const EMAIL_RENDERER_VERSION = 11;
