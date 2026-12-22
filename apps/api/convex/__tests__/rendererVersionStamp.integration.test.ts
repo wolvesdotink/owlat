@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 18 since emails in right-to-left languages are laid out right to left', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(18);
+	it('is 19 since the hosted social icons fill their whole image', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(19);
 	});
 });
 

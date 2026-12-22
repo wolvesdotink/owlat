@@ -85,5 +85,8 @@
  *      wrapper, mirrors the accordion arrow, the list bullets and the
  *      progress bar, and keeps a left alignment the author chose. Left-to-
  *      right emails are unchanged.
+ *   19  The hosted social icons load from `social-icons/badge`, where the
+ *      badge fills the whole image. A block without an icon size draws
+ *      them at 32px.
  */
-export const EMAIL_RENDERER_VERSION = 18;
+export const EMAIL_RENDERER_VERSION = 19;
