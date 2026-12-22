@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 11 since blocks know the width left inside their container', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(11);
+	it('is 12 since data tables read out, stack and darken correctly', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(12);
 	});
 });
 

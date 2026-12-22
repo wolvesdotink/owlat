@@ -57,5 +57,10 @@
  *      image at 100% fills a stacked column, and a fixed image height is
  *      dropped on a phone. A hero without an image has a plain cell in
  *      Outlook.
+ *   12  A data table has no presentation role, so screen readers announce
+ *      its headers. Stacked tables share class-scoped rules and carry their
+ *      column names as text. A hidden column takes its width with it. The
+ *      header, footer, striped rows and coloured cells keep their text
+ *      colour in dark mode.
  */
-export const EMAIL_RENDERER_VERSION = 11;
+export const EMAIL_RENDERER_VERSION = 12;
