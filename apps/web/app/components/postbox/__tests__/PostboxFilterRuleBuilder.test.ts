@@ -3,8 +3,8 @@
  * A connected mailbox's filters run only through "Run on existing mail", which
  * never forwards, deletes or discards.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, ref } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { computed, ref, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
@@ -14,15 +14,22 @@ import type { FilterAction } from '~/composables/postbox/usePostboxFilters';
 const HOSTED = { scope: 'personal' };
 const CONNECTED = { scope: 'personal', kind: 'external' };
 
+/** Every set of arguments the preview query was asked with. */
+const previewReads: unknown[] = [];
+
 beforeEach(() => {
+	previewReads.length = 0;
 	installNuxtStubs({
 		...i18nStubs,
-		useConvexQuery: () => ({
-			data: computed(() => undefined),
-			isLoading: ref(false),
-			error: ref(null),
-			refetch: vi.fn(),
-		}),
+		useConvexQuery: (_reference: unknown, args: () => unknown) => {
+			watch(args, (value) => previewReads.push(value), { immediate: true, flush: 'sync' });
+			return {
+				data: computed(() => undefined),
+				isLoading: ref(false),
+				error: ref(null),
+				refetch: vi.fn(),
+			};
+		},
 		usePostboxFolders: () => ({ folders: ref([]) }),
 		usePostboxLabels: () => ({ labels: ref([]) }),
 	});
@@ -88,5 +95,53 @@ describe('the filter editor, per mailbox kind', () => {
 		const notes = wrapper.findAll('[data-testid="filter-action-unavailable"]');
 		expect(notes).toHaveLength(1);
 		expect(notes[0]!.text()).toContain('never runs');
+	});
+});
+
+describe('the preview of matching mail', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const openPreview = async () => {
+		const wrapper = mountBuilder(HOSTED, [{ type: 'addLabel' }]);
+		await wrapper.get('button[aria-expanded]').trigger('click');
+		return wrapper;
+	};
+	const operandsRead = () =>
+		previewReads
+			.filter((args) => args !== 'skip')
+			.map((args) => (args as { conditions: Array<{ value: string }> }).conditions[0]!.value);
+
+	it('reads at once when opened, and once for a word typed without a pause', async () => {
+		const wrapper = await openPreview();
+		expect(operandsRead()).toEqual(['shop']);
+
+		const operand = wrapper
+			.findAll('input')
+			.find((input) => (input.element as HTMLInputElement).value === 'shop')!;
+		for (const value of ['shopp', 'shoppi', 'shoppin', 'shopping']) {
+			await operand.setValue(value);
+			await vi.advanceTimersByTimeAsync(100);
+		}
+		expect(operandsRead()).toEqual(['shop']);
+
+		await vi.advanceTimersByTimeAsync(300);
+		expect(operandsRead()).toEqual(['shop', 'shopping']);
+	});
+
+	it('stops at once when closed, also with a read waiting', async () => {
+		const wrapper = await openPreview();
+		const operand = wrapper
+			.findAll('input')
+			.find((input) => (input.element as HTMLInputElement).value === 'shop')!;
+		await operand.setValue('shopping');
+		await wrapper.get('button[aria-expanded]').trigger('click');
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(previewReads.at(-1)).toBe('skip');
+		expect(operandsRead()).toEqual(['shop']);
 	});
 });
