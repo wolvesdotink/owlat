@@ -12,23 +12,36 @@ green:
 
 ```sh
 bun run release:cut <major|minor|patch|X.Y.Z> --no-commit # prepare X.Y.Z: bump + changelog + schema snapshot
-# curate the generated CHANGELOG.md section, then commit and tag the candidate:
+# curate the generated CHANGELOG.md section, then commit the candidate on its branch:
+git switch -c release/vX.Y.Z-rc.1
 git add -A && git commit -m "chore(release): vX.Y.Z-rc.1"
-git tag -a vX.Y.Z-rc.1 -m "Owlat vX.Y.Z-rc.1"
-bun run release:push vX.Y.Z-rc.1   # push main, wait for its CI, then push the tag
+bun run release:push vX.Y.Z-rc.1   # merge it through a PR, wait for main CI, then tag
 # wait for release.yml to pass on the candidate, test it (below), then:
 bun run release:promote vX.Y.Z-rc.1 --push    # tag vX.Y.Z on the candidate's commit
 ```
 
-Without `--no-commit`, `release:cut` commits and tags the candidate itself
-(add `--push` to push both the way `release:push` does).
+Without `--no-commit`, `release:cut` creates the branch and commits the
+candidate itself (add `--push` to run `release:push` right after).
 
-`release:push` pushes the candidate's commit to main first and the tag only
-once full main CI of that exact commit has passed, using the same lookup as
-the pipeline's `verify` job. The release run then reuses that evidence instead
-of waiting for main CI, and a commit whose CI fails never gets a tag. If main
-CI fails, the tag stays local: rerun main CI and run `release:push` again, or
-cut the next candidate after the fix lands. The stable release is the candidate's commit, so
+`main` takes changes only through a pull request with green required checks,
+for admins too, so nothing in the release flow pushes to it. `release:push`
+opens the pull request from the release branch, merges it once those checks
+pass, waits for full main CI of the merge commit, using the same lookup as the
+pipeline's `verify` job, and only then tags that merge commit. The release run
+reuses that evidence instead of waiting for main CI, and a commit whose CI
+fails never gets a tag. The command can be stopped and run again at any point:
+it continues with the same pull request, also when someone merged it by hand.
+If CI fails, rerun it and run `release:push` again, or cut the next candidate
+after the fix lands.
+
+Merge nothing else into `main` between `release:cut` and the merge. The release
+commit holds the notes and the schema snapshot of exactly the code it was cut
+from, so `release:push` stops when `main` has moved. Close the pull request,
+delete the release branch locally and on origin, and cut the candidate again
+from an up-to-date `main`. After a release, `git switch main && git pull`
+brings the release commit to your checkout.
+
+The stable release is the candidate's commit, so
 changelog edits made after the tag exist only in a later commit: they reach a
 release only through the next candidate (`release:cut rc`).
 
@@ -37,7 +50,7 @@ A fix found while testing goes to main as usual, then
 versions, adds what landed since `rc.1` to the version's CHANGELOG section
 and moves the schema snapshot forward. To fold in hand-written notes under
 [Unreleased] or curate the section again, cut it with `--no-commit` as above
-and commit and tag `vX.Y.Z-rc.2` after curating. Only the newest candidate can be
+and commit it on `release/vX.Y.Z-rc.2` after curating. Only the newest candidate can be
 promoted. `release:cut` refuses to prepare a new version while the prepared one
 is unreleased: cut its next candidate or promote one first.
 
