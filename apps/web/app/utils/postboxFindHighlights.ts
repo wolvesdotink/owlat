@@ -121,7 +121,6 @@ export function clearPostboxFindMarks(doc: Document): void {
 interface MarkSegment {
 	start: number;
 	end: number;
-	active: boolean;
 }
 
 /**
@@ -130,66 +129,92 @@ interface MarkSegment {
  * matches of `f` both sit on the same glyph. Cut the raw text at every match
  * edge into segments that are each covered by the same matches throughout,
  * and wrap every covered segment once. `ranges` is in document order with
- * non-decreasing ends (the normalization map is monotonic). Also returns the
- * index of the active match's first segment.
+ * non-decreasing ends (the normalization map is monotonic).
  */
-function markSegments(
-	ranges: ReadonlyArray<{ start: number; end: number }>,
-	active: number | null
-): { segments: MarkSegment[]; activeFirst: number | null } {
+function markSegments(ranges: ReadonlyArray<{ start: number; end: number }>): MarkSegment[] {
 	const cuts = [...new Set(ranges.flatMap((range) => [range.start, range.end]))].sort(
 		(a, b) => a - b
 	);
 	const segments: MarkSegment[] = [];
-	let activeFirst: number | null = null;
 	let open = 0;
 	for (let c = 0; c + 1 < cuts.length; c++) {
 		const start = cuts[c]!;
 		while (open < ranges.length && ranges[open]!.end <= start) open++;
-		// Every range from `open` that starts by `start` ends at a later cut, so
-		// it covers this whole segment.
-		let covered = false;
-		let isActive = false;
-		for (let k = open; k < ranges.length && ranges[k]!.start <= start; k++) {
-			covered = true;
-			if (k === active) isActive = true;
+		// The first range still open ends at a later cut, so when it starts by
+		// `start` it covers this whole segment.
+		if (open < ranges.length && ranges[open]!.start <= start) {
+			segments.push({ start, end: cuts[c + 1]! });
 		}
-		if (!covered) continue;
-		if (isActive) activeFirst ??= segments.length;
-		segments.push({ start, end: cuts[c + 1]!, active: isActive });
 	}
-	return { segments, activeFirst };
+	return segments;
+}
+
+/** The marks of one needle in one document, and the way to step through them. */
+export interface PostboxFindMarks {
+	/** Matches marked: one per match, also where two share a glyph's mark. */
+	count: number;
+	/** The active match's first mark, to scroll to. */
+	active: HTMLElement | null;
+	/**
+	 * Mark another match as the active one, touching only its marks and the
+	 * previous one's. False when they are no longer in the document: the caller
+	 * has to mark it afresh.
+	 */
+	activate: (match: number | null) => boolean;
+}
+
+function styleMark(mark: HTMLElement, isActive: boolean): void {
+	mark.toggleAttribute(FIND_ACTIVE_ATTR, isActive);
+	mark.setAttribute('style', isActive ? FIND_ACTIVE_STYLE : FIND_STYLE);
 }
 
 /**
  * Mark every match of `needle` in a live body document, the `active`-th one
- * (0-based, in this document) distinctly. Returns how many it marked and the
- * active match's first mark, to scroll to. Matches that share a source glyph
+ * (0-based, in this document) distinctly. Matches that share a source glyph
  * share its mark; the count is still one per match.
  */
 export function markPostboxFindMatches(
 	doc: Document,
 	needle: string,
 	active: number | null
-): { count: number; active: HTMLElement | null } {
+): PostboxFindMarks {
 	clearPostboxFindMarks(doc);
-	if (!needle || !doc.body) return { count: 0, active: null };
+	if (!needle || !doc.body) return { count: 0, active: null, activate: () => true };
 	const { index, hay } = foldedIndex(doc);
 	const starts = postboxFindOccurrences(hay.normalized, needle);
-	const { segments, activeFirst } = markSegments(
-		starts.map((at) => ({ start: hay.from[at]!, end: hay.to[at + needle.length - 1]! })),
-		active
-	);
-	let activeMark: HTMLElement | null = null;
+	const ranges = starts.map((at) => ({
+		start: hay.from[at]!,
+		end: hay.to[at + needle.length - 1]!,
+	}));
+	const segments = markSegments(ranges);
+	const marksOf: HTMLElement[][] = [];
 	// Last to first: wrapping splits text nodes after the range, never before it.
 	for (let k = segments.length - 1; k >= 0; k--) {
-		const segment = segments[k]!;
-		const mark = wrapTextRange(doc, index, segment.start, segment.end, {
-			[FIND_ATTR]: '',
-			...(segment.active ? { [FIND_ACTIVE_ATTR]: '' } : {}),
-			style: segment.active ? FIND_ACTIVE_STYLE : FIND_STYLE,
-		});
-		if (k === activeFirst) activeMark = mark;
+		const { start, end } = segments[k]!;
+		marksOf[k] = wrapTextRange(doc, index, start, end, { [FIND_ATTR]: '', style: FIND_STYLE });
 	}
-	return { count: starts.length, active: activeMark };
+
+	const marksOfMatch = (match: number | null): HTMLElement[] => {
+		const range = match === null ? undefined : ranges[match];
+		if (!range) return [];
+		return segments.flatMap(({ start, end }, k) =>
+			start >= range.start && end <= range.end ? marksOf[k]! : []
+		);
+	};
+	let activeMarks: HTMLElement[] = [];
+	const marks: PostboxFindMarks = {
+		count: starts.length,
+		active: null,
+		activate(match) {
+			const next = marksOfMatch(match);
+			if (![...activeMarks, ...next].every((mark) => mark.isConnected)) return false;
+			for (const mark of activeMarks) styleMark(mark, false);
+			for (const mark of next) styleMark(mark, true);
+			activeMarks = next;
+			marks.active = next[0] ?? null;
+			return true;
+		},
+	};
+	marks.activate(active);
+	return marks;
 }

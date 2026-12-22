@@ -90,6 +90,6 @@ export function highlightQuote(doc: Document, cited: CitedQuote): HighlightResul
 	const end = hay.to[at + needle.length - 1]!;
 	return {
 		status: 'marked',
-		mark: wrapTextRange(doc, index, start, end, { [MARK_ATTR]: '', style: MARK_STYLE }),
+		mark: wrapTextRange(doc, index, start, end, { [MARK_ATTR]: '', style: MARK_STYLE })[0]!,
 	};
 }

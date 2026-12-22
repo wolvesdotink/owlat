@@ -125,9 +125,45 @@ describe('markPostboxFindMatches', () => {
 		expect(activeText(d)).toBe('fﬀ');
 	});
 
+	it('steps to another match without touching the text or the other marks', () => {
+		const d = doc('<p>one refund, <b>two re</b>funds, three refunds</p>');
+		const result = markPostboxFindMatches(d, postboxFindNeedle('refund'), 0);
+		const before = [...d.querySelectorAll('mark[data-owlat-find]')];
+		const observer = new MutationObserver(() => {});
+		observer.observe(d.body, { subtree: true, childList: true, attributes: true });
+
+		expect(result.activate(1)).toBe(true);
+
+		const records = observer.takeRecords();
+		expect(records.filter((record) => record.type === 'childList')).toEqual([]);
+		// The match left behind is one mark, the new one spans the bold edge.
+		expect(new Set(records.map((record) => record.target)).size).toBe(3);
+		expect(activeText(d)).toBe('refund');
+		expect(result.active?.closest('b')?.textContent).toBe('two re');
+		expect([...d.querySelectorAll('mark[data-owlat-find]')]).toEqual(before);
+	});
+
+	it('steps through matches that share a glyph', () => {
+		const d = doc('<p>xfﬀfx</p>');
+		const result = markPostboxFindMatches(d, postboxFindNeedle('ff'), 0);
+		expect(activeText(d)).toBe('fﬀ');
+		expect(result.activate(1)).toBe(true);
+		expect(activeText(d)).toBe('ﬀf');
+		expect(result.activate(null)).toBe(true);
+		expect(activeText(d)).toBe('');
+		expect(result.active).toBeNull();
+	});
+
+	it('refuses to step once its marks left the document', () => {
+		const d = doc('<p>refund refund</p>');
+		const result = markPostboxFindMatches(d, postboxFindNeedle('refund'), 0);
+		d.body.innerHTML = '<p>refund refund</p>';
+		expect(result.activate(1)).toBe(false);
+	});
+
 	it('marks nothing for an empty needle', () => {
 		const d = doc('<p>refund</p>');
-		expect(markPostboxFindMatches(d, '', 0)).toEqual({ count: 0, active: null });
+		expect(markPostboxFindMatches(d, '', 0)).toMatchObject({ count: 0, active: null });
 	});
 });
 
