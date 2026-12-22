@@ -161,21 +161,24 @@ export function providePostboxListMailbox(mailboxId: Ref<Id<'mailboxes'>>) {
  * the attribute/listener object a row binds with `v-bind`. A conversation row
  * passes its newest message (the server pins by message, resolving the
  * thread). Outside a Postbox list (no provided mailbox) rows stay undraggable.
+ *
+ * A row gets the same object on every render of its list: `v-bind` compares
+ * each listener by identity, so fresh handlers would re-render every mounted
+ * row whenever the list does.
  */
 export function usePostboxPinRowDrag() {
 	const { t } = useI18n();
 	const mailboxId = inject(LIST_MAILBOX_KEY, null);
 	const drag = usePostboxMessageDrag();
 
-	function source(messageId: string | undefined, subject: string) {
-		if (!mailboxId || !messageId) return {};
+	function createSource(from: Ref<Id<'mailboxes'>>, messageId: string, subject: string) {
 		return {
 			draggable: 'true' as const,
 			onDragstart: (event: DragEvent) =>
 				drag.start(
 					event,
 					{
-						mailboxId: mailboxId.value,
+						mailboxId: from.value,
 						messageIds: [messageId as Id<'mailMessages'>],
 						sourceFolder: null,
 						moveTo: null,
@@ -184,6 +187,16 @@ export function usePostboxPinRowDrag() {
 				),
 			onDragend: () => drag.end(),
 		};
+	}
+
+	const sources = new Map<string, { subject: string; attrs: ReturnType<typeof createSource> }>();
+	function source(messageId: string | undefined, subject: string) {
+		if (!mailboxId || !messageId) return {};
+		const known = sources.get(messageId);
+		if (known?.subject === subject) return known.attrs;
+		const attrs = createSource(mailboxId, messageId, subject);
+		sources.set(messageId, { subject, attrs });
+		return attrs;
 	}
 
 	return { source };

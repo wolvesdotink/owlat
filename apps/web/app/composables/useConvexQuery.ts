@@ -1,6 +1,6 @@
 import type { FunctionReference, FunctionArgs, FunctionReturnType } from 'convex/server';
 import { createConvexSubscription, type ArgsOrFactory } from '~/lib/convexSubscription';
-import { shareStructure } from '~/lib/structuralSharing';
+import { shareDelivered } from '~/lib/structuralSharing';
 import type { Ref } from 'vue';
 
 export type { ArgsOrFactory } from '~/lib/convexSubscription';
@@ -84,7 +84,7 @@ export function useConvexQuery<Query extends FunctionReference<'query'>>(
 		share: client ? { source: client, variant: 'query' } : undefined,
 		hasData: () => data.value !== undefined,
 		accept: (value) => {
-			data.value = shareStructure(data.value, value);
+			data.value = shareDelivered(data.value, value);
 		},
 		clear: () => {
 			data.value = undefined;

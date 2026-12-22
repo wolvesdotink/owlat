@@ -45,7 +45,7 @@ export function usePostboxOfflineThreads<T extends { _id: string }>(args: {
 
 	const cacheable = computed(() => CACHEABLE_FOLDERS.has(args.folderRole.value));
 
-	const cachedRows = ref<T[]>([]) as Ref<T[]>;
+	const cachedRows = shallowRef<T[]>([]);
 	const loadedFolder = ref<string | null>(null);
 	/** When the served cache snapshot was persisted (ms); null if not from cache. */
 	const cachedAt = ref<number | null>(null);

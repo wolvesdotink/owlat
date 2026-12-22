@@ -379,3 +379,48 @@ describe('PostboxThreadReader find in conversation', () => {
 		expect(w.find('[data-testid="thread-find-coverage"]').exists()).toBe(false);
 	});
 });
+
+describe('PostboxThreadReader render work', () => {
+	it('re-renders only the card whose message changed', async () => {
+		const inlineBody = (text: string) => ({
+			htmlInline: null,
+			textInline: text,
+			hasHtmlBlob: false,
+			hasTextBlob: false,
+		});
+		const ids = Array.from({ length: 30 }, (_, i) => `m${i + 1}`);
+		answers.set(keyOf(THREAD, threadPageArgs('m9')), {
+			thread: { _id: 't1', messageCount: 30, unreadCount: 0 },
+			labels: [],
+			messages: [],
+			envelopes: ids.map((id, i) => row(id, i + 1)),
+			olderCursor: null,
+		});
+		for (const id of ids) answers.set(keyOf(BODY, { messageId: id }), inlineBody(`Body ${id}`));
+
+		const updated: string[] = [];
+		const w = mountReader({
+			PostboxReaderMessage: defineComponent({
+				...PostboxReaderMessageCard,
+				updated(this: { $props: { message: PostboxReaderMessage } }) {
+					updated.push(this.$props.message._id);
+				},
+			} as never),
+		});
+		await flushPromises();
+		const expand = async (id: string) => {
+			const header = w.findAll('button').find((b) => b.text().includes(`Snippet ${id}`));
+			expect(header).toBeDefined();
+			await header?.trigger('click');
+			await flushPromises();
+		};
+		await expand('m3');
+		await expand('m4');
+		updated.length = 0;
+
+		// Expanding one more leaves every other card, expanded or not, alone.
+		await expand('m5');
+		expect(w.get('[data-id="m5"]').attributes('data-text')).toBe('Body m5');
+		expect([...new Set(updated)]).toEqual(['m5']);
+	});
+});

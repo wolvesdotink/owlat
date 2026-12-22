@@ -10,7 +10,6 @@ export type { PostboxReaderMessage } from '~/composables/postbox/postboxReaderMe
 <script setup lang="ts">
 import type { Id } from '@owlat/api/dataModel';
 import { extractEmailAddress } from '~/utils/emailAddress';
-import { postboxBodyImageProps } from '~/utils/postboxImageAllowlist';
 import { openPostboxFilterBuilderFrom } from '~/utils/postboxFilterFromMessage';
 import { usePostboxReaderBrief } from '~/composables/postbox/usePostboxReaderBrief';
 import { usePostboxCalmReader } from '~/composables/postbox/usePostboxCalmReader';
@@ -417,12 +416,7 @@ providePostboxReaderContext({
 						:delivery="facts.deliveryFor(msg)"
 						:scheduling-times="facts.schedulingTimesFor(msg)"
 						:forced-light="facts.isForcedLight(msg._id)"
-						:images="
-							postboxBodyImageProps(msg, {
-								autoLoadImages,
-								isSenderAllowed: facts.imageAllowlist.isAllowed(msg.fromAddress),
-							})
-						"
+						:images="facts.imagePropsFor(msg, autoLoadImages)"
 						:has-invite="!!facts.calendarAttachment(msg)"
 						:seal-status="sealStatusFor(msg)"
 						:latest-line="rb.latestFor(msg._id)"

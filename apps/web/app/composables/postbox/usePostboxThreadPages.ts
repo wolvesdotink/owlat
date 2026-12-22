@@ -175,10 +175,20 @@ export function usePostboxEnvelopeBodies<Row extends OpenRowMessage>(source: {
 		wanted,
 		(id) => ({ messageId: id as Id<'mailMessages'> })
 	);
+	// The folded row is the message card's identity: while its row and body are
+	// the same objects it must be too, or one expansion re-renders every card.
+	const folded = new WeakMap<Row, { body: unknown; failed: boolean; message: Row }>();
 	return computed(() =>
 		source.rows()?.map((row) => {
-			const body = bodies.get(row._id);
-			return body ? withInlineBody(row, body.data.value, body.error.value !== null) : row;
+			const query = bodies.get(row._id);
+			if (!query) return row;
+			const body = query.data.value;
+			const failed = query.error.value !== null;
+			const known = folded.get(row);
+			if (known && known.body === body && known.failed === failed) return known.message;
+			const message = withInlineBody(row, body, failed);
+			folded.set(row, { body, failed, message });
+			return message;
 		})
 	);
 }

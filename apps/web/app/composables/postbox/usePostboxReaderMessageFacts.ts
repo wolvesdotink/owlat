@@ -19,6 +19,11 @@ import type { OutboundDelivery } from '~/utils/postboxDeliveryStrip';
 import { shouldShowSchedulingChip } from '~/utils/postboxSchedulingChip';
 import { formatCompactRelativeTime } from '~/utils/formatters';
 import { useNow } from '~/composables/useNow';
+import {
+	postboxBodyImageProps,
+	type PostboxBodyImageProps,
+	type PostboxImageRiskMessage,
+} from '~/utils/postboxImageAllowlist';
 
 type FactsMessage = {
 	_id: string;
@@ -168,6 +173,23 @@ export function usePostboxReaderMessageFacts(source: {
 	// open one subscription per rendered message.
 	const imageAllowlist = usePostboxImageAllowlist(source.mailboxId);
 
+	// The template asks on every reader render, and a new object would re-render
+	// the message's whole card: the same row and answers get the same object.
+	const imageProps = new WeakMap<PostboxImageRiskMessage, PostboxBodyImageProps>();
+	function imagePropsFor(
+		msg: PostboxImageRiskMessage & { fromAddress: string },
+		autoLoadImages: boolean
+	): PostboxBodyImageProps {
+		const isSenderAllowed = imageAllowlist.isAllowed(msg.fromAddress);
+		const known = imageProps.get(msg);
+		if (known?.autoLoadImages === autoLoadImages && known.senderImagesAllowed === isSenderAllowed) {
+			return known;
+		}
+		const props = postboxBodyImageProps(msg, { autoLoadImages, isSenderAllowed });
+		imageProps.set(msg, props);
+		return props;
+	}
+
 	return {
 		secureClass,
 		hideRawBody,
@@ -181,5 +203,6 @@ export function usePostboxReaderMessageFacts(source: {
 		isForcedLight,
 		toggleForcedLight,
 		imageAllowlist,
+		imagePropsFor,
 	};
 }

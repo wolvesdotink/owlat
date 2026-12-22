@@ -286,6 +286,31 @@ export function useRememberedScroll(opts: {
 }
 
 /**
+ * `next`, or `previous` when both name the same window. A scroll moves the
+ * offset every frame but the mounted slice only once per row, and a list
+ * re-renders whenever its window is a new object.
+ */
+function keepWindow<W extends VirtualRange | SectionWindow>(previous: W | undefined, next: W): W {
+	if (!previous) return next;
+	const unchanged = (Object.keys(next) as Array<keyof W>).every(
+		(field) => previous[field] === next[field]
+	);
+	return unchanged ? previous : next;
+}
+
+/** `keepWindow` per section; the previous array when no section moved. */
+function keepSectionWindows(
+	previous: SectionWindow[] | undefined,
+	next: SectionWindow[]
+): SectionWindow[] {
+	if (!previous) return next;
+	const kept = next.map((section, i) => keepWindow(previous[i], section));
+	return kept.length === previous.length && kept.every((section, i) => section === previous[i])
+		? previous
+		: kept;
+}
+
+/**
  * The scroll container's live geometry: `scrollTop` synced from the element's
  * scroll events and `clientHeight` re-measured through a ResizeObserver (or
  * the window's `resize` when the document itself scrolls). Shared by the flat
@@ -367,7 +392,7 @@ export function usePostboxVirtualList(opts: {
 		opts.listEl
 	);
 
-	const range = computed<VirtualRange>(() => {
+	function currentRange(): VirtualRange {
 		if (!opts.enabled.value) {
 			return {
 				startIndex: 0,
@@ -383,7 +408,8 @@ export function usePostboxVirtualList(opts: {
 			itemCount: opts.itemCount.value,
 			overscan,
 		});
-	});
+	}
+	const range = computed<VirtualRange>((previous) => keepWindow(previous, currentRange()));
 
 	/** Shift the window (and the DOM scroll) so `index` is revealed. */
 	function scrollToIndex(index: number) {
@@ -428,7 +454,7 @@ export function usePostboxSectionedVirtualList(opts: {
 	const overscan = opts.overscan ?? 10;
 	const { scrollTop, viewportHeight, syncScroll, measure } = useScrollMetrics(opts.scrollEl);
 
-	const windows = computed<SectionWindow[]>(() => {
+	function currentWindows(): SectionWindow[] {
 		if (!opts.enabled.value) {
 			return opts.sectionCounts.value.map((count) => ({
 				startIndex: 0,
@@ -445,7 +471,10 @@ export function usePostboxSectionedVirtualList(opts: {
 			sectionCounts: opts.sectionCounts.value,
 			overscan,
 		}).sections;
-	});
+	}
+	const windows = computed<SectionWindow[]>((previous) =>
+		keepSectionWindows(previous, currentWindows())
+	);
 
 	/** Shift the scroll so the `flatIndex`-th row across all sections shows. */
 	function scrollToFlatIndex(flatIndex: number) {

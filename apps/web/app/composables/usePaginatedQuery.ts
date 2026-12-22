@@ -6,7 +6,7 @@ import type {
 } from 'convex/server';
 import type { PaginationStatus } from 'convex/browser';
 import { createConvexSubscription } from '~/lib/convexSubscription';
-import { shareStructure } from '~/lib/structuralSharing';
+import { shareDelivered } from '~/lib/structuralSharing';
 
 export type PaginatedQueryArgs<Query extends FunctionReference<'query'>> = Omit<
 	FunctionArgs<Query>,
@@ -87,7 +87,7 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
 		share: client ? { source: client, variant: `paginated:${options.initialNumItems}` } : undefined,
 		hasData: () => results.value.length > 0,
 		accept: (update) => {
-			results.value = shareStructure(results.value, update.results ?? []);
+			results.value = shareDelivered(results.value, update.results ?? []);
 			status.value = update.status ?? 'Exhausted';
 			_loadMore.value = update.loadMore ?? null;
 		},

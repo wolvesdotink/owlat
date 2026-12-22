@@ -140,6 +140,46 @@ describe('useConvexQuery', () => {
 			expect(onChange).toHaveBeenCalledOnce();
 		});
 
+		it('compares a push once however many components read the query', () => {
+			let reads = 0;
+			/** 50 rows as Convex delivers them, counting every read of a subject. */
+			const push = (edited?: number) =>
+				Array.from({ length: 50 }, (_, i) =>
+					Object.defineProperty({ _id: `row-${i}` }, 'subject', {
+						enumerable: true,
+						get: () => {
+							reads += 1;
+							return i === edited ? 'Edited' : `Subject ${i}`;
+						},
+					})
+				);
+			/** Reads per push, with `count` components on one query and one joining late. */
+			const readsWith = (count: number) => {
+				const read = () => useConvexQuery(fakeQuery, { readers: count }).data;
+				const owners = Array.from({ length: count }, read);
+				const deliver = (edited?: number) => {
+					reads = 0;
+					mockOnUpdateCallback!(push(edited));
+					return reads;
+				};
+				deliver();
+				const unchanged = deliver();
+				const changed = deliver(7);
+				owners.push(read());
+				const afterJoin = deliver(8);
+
+				expect(owners[0]!.value).toMatchObject({ 7: { subject: 'Subject 7' } });
+				expect(owners[0]!.value).toMatchObject({ 8: { subject: 'Edited' } });
+				const copies = new Set(owners.map((owner) => owner.value)).size;
+				return { unchanged, changed, afterJoin, copies };
+			};
+
+			const one = readsWith(1);
+			expect(one).toMatchObject({ unchanged: expect.any(Number), copies: 1 });
+			expect(one.unchanged).toBeGreaterThan(0);
+			expect(readsWith(10)).toEqual(one);
+		});
+
 		it('holds the delivered value shallowly, without reactive proxies', () => {
 			const { data } = useConvexQuery(fakeQuery, { teamId: '123' });
 			const delivered = [doc('a', 'One')];
