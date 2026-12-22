@@ -30,7 +30,10 @@ import {
 export type DataVariableType = 'string' | 'number' | 'boolean' | 'date' | 'array';
 
 /**
- * List all transactional emails for an organization with optional filtering
+ * List all transactional emails for an organization with optional filtering.
+ *
+ * Rows hold what the list shows, not the email's content: every API send bumps
+ * `sendCount` on the email it used, which sends this whole list again.
  */
 // all-members: the transactional template library every role reads; writing
 // it needs templates:manage.
@@ -65,7 +68,7 @@ export const list = transactionalQuery({
 		const sortBy = args.sortBy || 'updatedAt';
 		const sortOrder = args.sortOrder || 'desc';
 
-		return transactionalEmails.sort((a, b) => {
+		transactionalEmails.sort((a, b) => {
 			let comparison = 0;
 			if (sortBy === 'name') {
 				comparison = a.name.localeCompare(b.name);
@@ -76,6 +79,18 @@ export const list = transactionalQuery({
 			}
 			return sortOrder === 'asc' ? comparison : -comparison;
 		});
+		return transactionalEmails.map(
+			({ _id, name, slug, subject, status, sendCount, createdAt, updatedAt }) => ({
+				_id,
+				name,
+				slug,
+				subject,
+				status,
+				sendCount: sendCount ?? 0,
+				createdAt,
+				updatedAt,
+			})
+		);
 	},
 });
 

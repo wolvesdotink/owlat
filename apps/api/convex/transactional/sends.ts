@@ -127,12 +127,9 @@ export const get = transactionalQuery({
 	},
 });
 
-// Get send counts for all transactional emails (batch query for list display).
-// Reads the denormalized `sendCount` field on each template — written by the
-// Transactional send intake (module) atomically with the `transactionalSends`
-// insert. The pre-deepening shape did an N+1 `collect()` over
-// `transactionalSends` per template; for a deployment with many templates
-// and high send volume, that was a list-page hot read.
+// Send counts for all transactional emails. `emails.list` carries them now; this
+// answers web clients of the previous release that still have the page open.
+// Remove after release N+1.
 // all-members: one send count per template for the template list.
 export const getCounts = transactionalQuery({
 	args: {},
