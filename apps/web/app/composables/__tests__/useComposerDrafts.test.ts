@@ -21,7 +21,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { effectScope, ref } from 'vue';
+import { effectScope, ref, watchEffect } from 'vue';
 import { hasReloadBlocker } from '~/lib/reloadBlockers';
 import {
 	createComposerDraftBook,
@@ -103,6 +103,33 @@ describe('createComposerDraftBook', () => {
 		const key = composerDraftKey('u1', 'chat', 'room1');
 		expect(driver.log).toEqual([`set ${key}`, `delete ${key}`]);
 		expect(driver.map.has(key)).toBe(false);
+	});
+
+	it('tells a list of markers only when a draft appears or goes, not on every key', async () => {
+		const { book } = page();
+		book.bindUser('u1');
+		await book.idle();
+		const seen: boolean[][] = [];
+		const scope = effectScope();
+		scope.run(() =>
+			watchEffect(() => seen.push(['room1', 'room2'].map((room) => book.has('chat', room))), {
+				flush: 'sync',
+			})
+		);
+
+		for (const text of ['h', 'he', 'hel', 'hell', 'hello']) {
+			book.set('chat', 'room1', { text, attachments: [] });
+		}
+		book.set('chat', 'room2', { text: 'x', attachments: [] });
+		book.set('chat', 'room1', null);
+		scope.stop();
+
+		expect(seen).toEqual([
+			[false, false],
+			[true, false],
+			[true, true],
+			[false, true],
+		]);
 	});
 
 	it('stores nothing empty, and skips a write that changes nothing', async () => {
