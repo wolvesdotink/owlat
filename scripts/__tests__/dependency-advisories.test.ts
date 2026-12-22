@@ -58,9 +58,12 @@
  * and Nuxt resolve, and the copy apps/api resolves must survive that response
  * in a child process.
  *
- * The gate blocks on domutils (GHSA-42h4-gpjh-8xhf, high). The fix exists only
+ * The gate blocks on domutils (GHSA-42h4-gpjh-8xhf and
+ * GHSA-67qx-9g9r-35qr, high). The fix exists only
  * on 4.x, which dropped `isTag`, so a root override lifts every consumer to it
  * and cheerio cannot come back: all of its selectors call `isTag`.
+ * The override is exact because 4.1.2 needs entities 9, which htmlparser2 12
+ * cannot use, so the browser would load a second copy of its tables.
  */
 
 import { execFile } from 'node:child_process';

@@ -36,7 +36,10 @@
 			// versions (hookable, magic-string, exsolve, unctx, ...) at the top of
 			// node_modules, where the Nuxt layer in packages/ui and the Nuxt modules
 			// resolve them. Dropping it re-hoists older copies other packages ask for.
-			"ignoreDependencies": ["nuxt"],
+			// entities is declared for the same reason: htmlparser2 12 and the
+			// dom-serializer of domutils both need 8.x, and without a copy at the
+			// top each gets its own, which the browser then loads twice (12 KB gzip).
+			"ignoreDependencies": ["entities", "nuxt"],
 			// @owlat/plugin-kit, @owlat/provider-kit and @owlat/sdk-js are tsup
 			// builds whose package.json `exports["."]` points at dist/, which the
 			// global ignore below drops. In a clean CI checkout dist/ does not
