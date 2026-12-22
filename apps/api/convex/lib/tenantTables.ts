@@ -55,6 +55,8 @@ export const TENANT_TABLES = [
 	'emailSends',
 	// Per-contact erasure progress; references the contact rows below.
 	'contactErasureJobs',
+	// Derived from contacts (their email domains).
+	'contactDomainDirectory',
 	'contacts',
 	// Property-deletion progress; references the property rows below.
 	'contactPropertyDeletionJobs',

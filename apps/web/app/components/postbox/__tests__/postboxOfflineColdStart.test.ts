@@ -6,9 +6,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { ref, defineComponent, h, nextTick, type Ref } from 'vue';
+import { ref, shallowRef, defineComponent, h, nextTick, type Ref } from 'vue';
 
 import { usePostboxOfflineThreads } from '../../../composables/postbox/usePostboxOfflineThreads';
+import { shareStructure } from '../../../lib/structuralSharing';
 
 type Row = { _id: string; subject: string };
 
@@ -128,5 +129,54 @@ describe('Postbox offline cold start', () => {
 		isRefetching.value = false;
 		await nextTick();
 		expect(persistThreads).toHaveBeenCalledWith('inbox', [{ _id: 'L2', subject: 'Inbox row' }]);
+	});
+});
+
+describe('Postbox live updates through the offline bridge', () => {
+	/** One mounted row per message; `rendered` lists every row render in order. */
+	function mountRows(liveRows: Ref<Row[]>, folder: string) {
+		const rendered: string[] = [];
+		const RowView = defineComponent({
+			props: { row: { type: Object, required: true } },
+			setup: (props) => () => {
+				rendered.push(props.row['_id']);
+				return h('li', props.row['subject']);
+			},
+		});
+		const List = defineComponent({
+			setup() {
+				const { rows } = usePostboxOfflineThreads<Row>({
+					mailboxId: ref('mbx1'),
+					folderRole: ref(folder),
+					liveRows,
+					isLoading: ref(false),
+				});
+				return () =>
+					h(
+						'ul',
+						rows.value.map((row) => h(RowView, { key: row._id, row }))
+					);
+			},
+		});
+		return { wrapper: mount(List), rendered };
+	}
+
+	it.each(['inbox', 'archive'])('re-renders only the row a push changed (%s)', async (folder) => {
+		const page = (changed?: string): Row[] =>
+			Array.from({ length: 200 }, (_, i) => ({
+				_id: `m${i}`,
+				subject: `m${i}` === changed ? 'Edited' : `Subject ${i}`,
+			}));
+		const liveRows = shallowRef(page());
+		const { wrapper, rendered } = mountRows(liveRows, folder);
+		expect(rendered).toHaveLength(200);
+		rendered.length = 0;
+
+		// A push arrives as all-new objects; the query layer shares the unchanged ones.
+		liveRows.value = shareStructure(liveRows.value, page('m7'));
+		await nextTick();
+
+		expect(rendered).toEqual(['m7']);
+		expect(wrapper.findAll('li')[7]!.text()).toBe('Edited');
 	});
 });

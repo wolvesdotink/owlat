@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shareStructure } from '../structuralSharing';
+import { shareDelivered, shareStructure } from '../structuralSharing';
 
 const row = (id: string, extra: Record<string, unknown> = {}) => ({
 	_id: id,
@@ -112,5 +112,38 @@ describe('shareStructure', () => {
 		expect(shareStructure(null, next)).toBe(next);
 		expect(shareStructure({ not: 'an array' }, next)).toBe(next);
 		expect(shareStructure(next, null)).toBeNull();
+	});
+});
+
+describe('shareDelivered', () => {
+	it('gives readers with the same previous value the same result', () => {
+		const prev = [row('a'), row('b')];
+		const next = [row('a'), row('b', { subject: 'edited' })];
+
+		const shared = shareDelivered(prev, next);
+		expect(shared).toEqual(next);
+		expect(shared[0]).toBe(prev[0]);
+		expect(shareDelivered(prev, next)).toBe(shared);
+		// A reader with nothing yet, or a paginated list still empty, joins them.
+		expect(shareDelivered(undefined, next)).toBe(shared);
+		expect(shareDelivered([], next)).toBe(shared);
+	});
+
+	it('shares with what each reader holds when their previous values differ', () => {
+		const next = [row('a'), row('b')];
+		const one = [row('a')];
+		const other = [row('b')];
+
+		expect(shareDelivered(one, next)[0]).toBe(one[0]);
+		expect(shareDelivered(other, next)[1]).toBe(other[0]);
+	});
+
+	it('keeps the previous value when nothing changed, empty lists included', () => {
+		const prev = [row('a')];
+		const empty: unknown[] = [];
+		expect(shareDelivered(prev, [row('a')])).toBe(prev);
+		expect(shareDelivered(empty, [])).toBe(empty);
+		expect(shareDelivered(prev, null)).toBeNull();
+		expect(shareDelivered(undefined, 3)).toBe(3);
 	});
 });

@@ -144,6 +144,22 @@ describe('usePaginatedQuery', () => {
 			expect(results.value[1]).toEqual(doc('2', 'Robert'));
 		});
 
+		it('gives every component reading the list the same rows after an update', () => {
+			const read = () =>
+				usePaginatedQuery(fakeQuery, { teamId: 'shared' }, { initialNumItems: 2 }).results;
+			const [one, other] = [read(), read()];
+			const page = (name: string) => ({
+				results: [doc('1', 'Alice'), doc('2', name)],
+				status: 'Exhausted',
+			});
+
+			mockSuccessCallback!(page('Bob'));
+			mockSuccessCallback!(page('Robert'));
+
+			expect(one.value[1]).toEqual(doc('2', 'Robert'));
+			expect(other.value).toBe(one.value);
+		});
+
 		it('leaves results untouched, and effects idle, when an update changes nothing', async () => {
 			const { results } = usePaginatedQuery(fakeQuery, { teamId: '123' }, { initialNumItems: 2 });
 			mockSuccessCallback!({ results: [doc('1', 'Alice')], status: 'Exhausted' });

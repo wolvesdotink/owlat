@@ -154,6 +154,7 @@ export const ORGANIZATION_DELETION_STEPS = {
 	emailBlocks: makeSweepStep('emailBlocks'),
 	contactErasureJobs: makeSweepStep('contactErasureJobs'),
 	contacts: contactsStep,
+	contactDomainDirectory: makeSweepStep('contactDomainDirectory'),
 	contactPropertyDeletionJobs: makeSweepStep('contactPropertyDeletionJobs'),
 	contactProperties: makeSweepStep('contactProperties'),
 	topics: makeSweepStep('topics'),

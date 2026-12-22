@@ -13,7 +13,7 @@
 import { storeFlags as storeFlagsContract } from '@owlat/worker-protocol/imap';
 import { internalMutation } from '../../lib/writeFence';
 import type { Id, Doc } from '../../_generated/dataModel';
-import { bumpFolderModseq } from '../folders';
+import { FolderFlagWrites } from '../flagWrites';
 import { recordMessageCounters } from '../messageCounters';
 import { changedRemoteFlags, recordRemoteChanges, type RemoteChange } from '../external/remoteOps';
 
@@ -75,7 +75,7 @@ export const storeFlags = internalMutation({
 		}> = [];
 		const unchanged: Array<{ messageId: Id<'mailMessages'>; uid: number }> = [];
 
-		const folderUnseenDelta = new Map<Id<'mailFolders'>, number>();
+		const folders = new FolderFlagWrites(ctx);
 
 		const delta = buildFlagDelta(args.flags, args.mode);
 		const remote: RemoteChange[] = [];
@@ -119,10 +119,9 @@ export const storeFlags = internalMutation({
 				}
 			}
 
-			// One write path for the folder modseq: bumpFolderModseq reads the
-			// folder's persisted highestModseq (which the previous iteration in
-			// this batch already patched) and increments it.
-			const folderModseqValue = await bumpFolderModseq(ctx, message.folderId);
+			// Each message gets its own modseq; the folder is written once, below.
+			const folderModseqValue = await folders.nextModseq(message.folderId);
+			if (folderModseqValue === null) throw new Error('Folder not found');
 			patch.modseq = folderModseqValue;
 
 			await ctx.db.patch(id, patch);
@@ -139,8 +138,7 @@ export const storeFlags = internalMutation({
 
 			const newSeen = patch.flagSeen ?? message.flagSeen;
 			if (newSeen !== wasSeen) {
-				const cur = folderUnseenDelta.get(message.folderId) ?? 0;
-				folderUnseenDelta.set(message.folderId, cur + (newSeen ? -1 : +1));
+				folders.adjustUnseen(message.folderId, newSeen ? -1 : 1);
 			}
 
 			const finalCustom = patch.customFlags ?? message.customFlags;
@@ -160,16 +158,7 @@ export const storeFlags = internalMutation({
 			});
 		}
 
-		// Apply unseen deltas
-		for (const [folderId, deltaCount] of folderUnseenDelta) {
-			const folder = await ctx.db.get(folderId);
-			if (!folder) continue;
-			await ctx.db.patch(folderId, {
-				unseenCount: Math.max(0, folder.unseenCount + deltaCount),
-				updatedAt: Date.now(),
-			});
-		}
-
+		await folders.flush();
 		await recordRemoteChanges(ctx, remote);
 		return { updated, unchanged };
 	},

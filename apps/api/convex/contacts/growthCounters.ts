@@ -12,8 +12,12 @@
  * reconcile (`contacts/countReconcile.ts`), which walks the table the same way.
  * Outside a reconcile that scope has no state row, so the move is one indexed
  * read that finds nothing.
+ *
+ * It also keeps the contact domain directory (`contacts/domainDirectory.ts`),
+ * which every insert and delete has to reach as well.
  */
 
+import type { Doc } from '../_generated/dataModel';
 import type { DatabaseReader, MutationCtx } from '../_generated/server';
 import {
 	applyCounterChange,
@@ -22,6 +26,7 @@ import {
 	type CounterKind,
 } from '../lib/counters';
 import { utcDayKey } from '../lib/clock';
+import { noteContactAdded, noteContactRemoved } from './domainDirectory';
 
 type CountedContact = { _creationTime?: number; createdAt: number; deletedAt?: number };
 
@@ -40,11 +45,18 @@ export function contactGrowthBuckets(contact: CountedContact): readonly string[]
 	return contact.deletedAt === undefined ? [utcDayKey(contact.createdAt)] : [];
 }
 
+/**
+ * A contact as written: the row, or an insert's fields with `email` spelled out
+ * even when there is none. Left out, the domain directory would silently miss
+ * the contact.
+ */
+type WrittenContact = Doc<'contacts'> | (CountedContact & { email: string | undefined });
+
 /** Move one contact's day bucket (`before` null for an insert, `after` null for a delete). */
 export async function recordContactGrowth(
 	ctx: MutationCtx,
 	before: CountedContact | null,
-	after: CountedContact | null
+	after: WrittenContact | null
 ): Promise<void> {
 	const row = before ?? after;
 	if (!row) return;
@@ -63,6 +75,10 @@ export async function recordContactGrowth(
 		before ? contactLiveBuckets(before) : [],
 		after ? contactLiveBuckets(after) : []
 	);
+	const wasLive = before !== null && before.deletedAt === undefined;
+	const isLive = after !== null && after.deletedAt === undefined;
+	if (after && isLive && !wasLive) await noteContactAdded(ctx, after);
+	if (before && wasLive && !isLive) await noteContactRemoved(ctx, before);
 }
 
 /**

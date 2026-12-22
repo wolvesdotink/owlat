@@ -115,7 +115,7 @@ export function usePostboxCursorFeed<
 	const feedTail = computed(() => tailData.value as unknown as FeedPage | undefined);
 
 	/** Loaded tail pages, keyed by the cursor that opened each (insertion-ordered). */
-	const tailSegments = ref(new Map<string, SegmentRows>()) as Ref<Map<string, SegmentRows>>;
+	const tailSegments = shallowRef(new Map<string, SegmentRows>());
 	/** The page whose cursor the pending tail was opened with: the frontier until it lands. */
 	const openerPage = shallowRef<FeedPage | undefined>(undefined);
 

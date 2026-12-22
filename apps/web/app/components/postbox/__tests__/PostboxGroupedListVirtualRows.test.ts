@@ -13,9 +13,9 @@
  * the row (and the header) whenever the list is virtualizing, and must NOT be
  * there when it isn't — a small list keeps its natural, content-sized rows.
  */
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeAll } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { ref } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef, type Component } from 'vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
 import PostboxThreadGroupList from '../PostboxThreadGroupList.vue';
@@ -25,6 +25,8 @@ import PostboxConversationRow from '../PostboxConversationRow.vue';
 import PostboxThreadListSkeleton from '../PostboxThreadListSkeleton.vue';
 import PostboxEmptyState from '../PostboxEmptyState.vue';
 import { UserIcon } from '@coolicons/vue';
+import { POSTBOX_ROW_HEIGHT } from '~/utils/postboxDensity';
+import { providePostboxListMailbox } from '~/composables/postbox/usePostboxMessageDrag';
 
 // Both renderers virtualize above 100 rows; these bracket that threshold.
 const SMALL = 5;
@@ -140,5 +142,101 @@ describe('PostboxThreadCategoryList windowed rows', () => {
 		expect(rowsOf(w)).toHaveLength(SMALL);
 		expect(rowsOf(w).some((li) => li.classes().includes('pbx-virtual-row'))).toBe(false);
 		expect(w.find('li.sticky').classes()).not.toContain('pbx-section-header');
+	});
+});
+
+describe('render work while a long list scrolls or receives mail', () => {
+	const ROW = POSTBOX_ROW_HEIGHT.compact;
+	/** Updates per component name since the last reset. */
+	const updates = new Map<string, number>();
+	const updatesOf = (name: string) => updates.get(name) ?? 0;
+
+	afterEach(() => vi.stubGlobal('requestAnimationFrame', undefined));
+
+	const views = [
+		{
+			name: 'PostboxThreadGroupList',
+			list: PostboxThreadGroupList as Component,
+			listProps: (threads: ReturnType<typeof makeThread>[]) => ({ threads }),
+		},
+		{
+			name: 'PostboxSectionedThreadList',
+			list: PostboxThreadCategoryList as Component,
+			listProps: (threads: ReturnType<typeof makeThread>[]) => ({
+				sections: [{ key: 'person', label: 'shared.mailCategory.person', icon: UserIcon, threads }],
+				collapsed: {},
+			}),
+		},
+	];
+
+	function mountIn(view: (typeof views)[number], threads: ReturnType<typeof makeThread>[]) {
+		// Scroll handling runs straight through without animation frames.
+		vi.stubGlobal('requestAnimationFrame', undefined);
+		const current = shallowRef(threads);
+		// The layout provides the mailbox, which is what makes rows draggable.
+		const Host = defineComponent({
+			setup() {
+				providePostboxListMailbox(ref('mbx1') as never);
+				return () =>
+					h(view.list, {
+						...view.listProps(current.value),
+						loading: false,
+						folderRole: 'inbox',
+					});
+			},
+		});
+		const wrapper = mount(Host, {
+			global: {
+				...globalOptions,
+				mixins: [
+					{
+						updated(this: { $options: { __name?: string } }) {
+							const name = this.$options.__name ?? '';
+							updates.set(name, updatesOf(name) + 1);
+						},
+					},
+				],
+			},
+		});
+		updates.clear();
+		const scroller = wrapper.find('.overflow-auto');
+		async function scrollTo(top: number) {
+			scroller.element.scrollTop = top;
+			await scroller.trigger('scroll');
+			await nextTick();
+		}
+		return { wrapper, current, scrollTo };
+	}
+
+	const manyThreads = () => Array.from({ length: 1000 }, (_, i) => makeThread(i));
+
+	it.each(views)('$name renders once per row boundary, not per frame', async (view) => {
+		const { scrollTo } = mountIn(view, manyThreads());
+		await scrollTo(100 * ROW + 1);
+		updates.clear();
+
+		// Twenty frames inside the same row mount the same slice.
+		for (let px = 2; px <= 21; px++) await scrollTo(100 * ROW + px);
+		expect(updatesOf(view.name)).toBe(0);
+
+		await scrollTo(101 * ROW + 1);
+		expect(updatesOf(view.name)).toBe(1);
+	});
+
+	it.each(views)('$name leaves the rows that stay mounted alone', async (view) => {
+		const { wrapper, current, scrollTo } = mountIn(view, manyThreads());
+		await scrollTo(100 * ROW + 1);
+		expect(wrapper.find('a[draggable="true"]').exists()).toBe(true);
+		updates.clear();
+
+		await scrollTo(101 * ROW + 1);
+		expect(updatesOf('PostboxConversationRow')).toBe(0);
+
+		const changed = [...current.value];
+		changed[100] = { ...changed[100]!, latestSubject: 'Edited' };
+		current.value = changed;
+		await nextTick();
+		expect(updatesOf('PostboxConversationRow')).toBe(1);
+		expect(wrapper.text()).toContain('Edited');
 	});
 });
