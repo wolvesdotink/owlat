@@ -10,6 +10,11 @@ import { topicListing } from './listing';
 import { batchGet } from '../_utils/batchLoader';
 import { getLiveContact } from '../lib/contactHelpers';
 
+/** The contact's newest sends searched for one topic's history. */
+const CONTACT_SEND_SCAN_LIMIT = 200;
+/** The most history entries the contact-in-topic page shows. */
+const TOPIC_HISTORY_LIMIT = 50;
+
 // Load a single topic by ID, enriched with the descriptor's `contactCount` so
 // list and get can no longer drift. Shared by the session-gated `get` and the
 // API-key `getInternal` variant.
@@ -77,52 +82,41 @@ export async function loadContactInTopicDetails(
 		return null;
 	}
 
-	// Fetch campaigns that target this specific topic. The audience is a
-	// discriminated value whose topic id lives inside the union,
-	// so filter in JS after a bounded scan. The scan rides the live-only
-	// index, newest first, so campaigns in Recently deleted never show up
-	// and never take up the scan limit.
-	const scanned = await ctx.db
-		.query('campaigns')
-		.withIndex('by_deleted_at_and_updated_at', (q) => q.eq('deletedAt', undefined))
+	// Start from what this contact was sent, newest first, not from the
+	// campaigns: no index finds a topic inside the audience union, and a contact
+	// has far fewer sends than the workspace has campaigns.
+	const sends = await ctx.db
+		.query('emailSends')
+		.withIndex('by_contact', (q) => q.eq('contactId', args.contactId))
 		.order('desc')
-		.take(1000); // bounded: topic-detail lookup
-	const campaigns = scanned.filter(
-		(c) => c.audience?.kind === 'topic' && c.audience.topicId === args.topicId
+		.take(CONTACT_SEND_SCAN_LIMIT);
+	const campaigns = await batchGet(
+		ctx,
+		sends.map((send) => send.campaignId)
 	);
-
-	// Limit to most recent campaigns for email history lookup
-	const topicCampaigns = campaigns.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50);
-
-	// Get email sends for this contact from these campaigns
-	const emailHistory = await Promise.all(
-		topicCampaigns.map(async (campaign) => {
-			const emailSend = await ctx.db
-				.query('emailSends')
-				.withIndex('by_campaign_and_contact', (q) =>
-					q.eq('campaignId', campaign._id).eq('contactId', args.contactId)
-				)
-				.first();
-
-			if (!emailSend) return null;
-
-			return {
-				campaignId: campaign._id,
-				campaignName: campaign.name,
-				subject: campaign.subject || '',
-				status: emailSend.status,
-				sentAt: emailSend.sentAt,
-				openedAt: emailSend.openedAt,
-				clickedAt: emailSend.clickedAt,
-				openCount: emailSend.openCount || 0,
-				clickedLinks: emailSend.clickedLinks || [],
-			};
+	const validEmailHistory = sends
+		.flatMap((send) => {
+			const campaign = campaigns.get(send.campaignId);
+			// A campaign in Recently deleted reads as missing.
+			if (!campaign || campaign.deletedAt !== undefined) return [];
+			if (campaign.audience?.kind !== 'topic' || campaign.audience.topicId !== args.topicId) {
+				return [];
+			}
+			return [
+				{
+					campaignId: campaign._id,
+					campaignName: campaign.name,
+					subject: campaign.subject || '',
+					status: send.status,
+					sentAt: send.sentAt,
+					openedAt: send.openedAt,
+					clickedAt: send.clickedAt,
+					openCount: send.openCount || 0,
+					clickedLinks: send.clickedLinks || [],
+				},
+			];
 		})
-	);
-
-	// Filter out null entries and sort by sentAt descending
-	const validEmailHistory = emailHistory
-		.filter((e): e is NonNullable<typeof e> => e !== null)
+		.slice(0, TOPIC_HISTORY_LIMIT)
 		.sort((a, b) => (b.sentAt || 0) - (a.sentAt || 0));
 
 	// Calculate aggregate stats

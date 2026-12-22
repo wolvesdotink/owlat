@@ -9,6 +9,9 @@ import {
 	createTestEmailSend,
 } from './factories';
 import type { Id } from '../_generated/dataModel';
+import type { QueryCtx } from '../_generated/server';
+import { loadContactInTopicDetails } from '../topics/topicReads';
+import { countingDb, type SourceReads } from './indexRecorder.testlib';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
 
 // No MTA runs under test, so the confirmation email's send fails when its
@@ -973,6 +976,49 @@ describe('topics.getContactInTopicDetails', () => {
 		expect(details!.emailHistory).toHaveLength(2);
 		expect(details!.emailStats.totalSent).toBe(2);
 		expect(details!.emailStats.totalOpened).toBe(1);
+	});
+
+	it('reads the campaigns the contact was sent, not the whole list', async () => {
+		const t = convexTest(schema, modules);
+		const { topicId, contactId } = await t.run(async (ctx) => {
+			const topicId = await ctx.db.insert('topics', createTestTopic());
+			const otherTopicId = await ctx.db.insert('topics', createTestTopic());
+			const contactId = await ctx.db.insert('contacts', createTestContact());
+			await ctx.db.insert('contactTopics', { contactId, topicId, addedAt: 1 });
+			for (let i = 0; i < 60; i++) {
+				const campaignId = await ctx.db.insert(
+					'campaigns',
+					createTestCampaign({
+						name: `Campaign ${i}`,
+						audience: { kind: 'topic', topicId: i === 1 ? otherTopicId : topicId },
+						status: 'sent',
+					})
+				);
+				if (i > 2) continue;
+				await ctx.db.insert(
+					'emailSends',
+					createTestEmailSend({ campaignId, contactId, sentAt: 1_000 + i })
+				);
+			}
+			return { topicId, contactId };
+		});
+
+		const reads: SourceReads = new Map();
+		const details = await t.run((ctx) =>
+			loadContactInTopicDetails({ ...ctx, db: countingDb(ctx.db, reads) } as unknown as QueryCtx, {
+				topicId,
+				contactId,
+			})
+		);
+
+		expect(details!.emailHistory.map((entry) => entry.campaignName)).toEqual([
+			'Campaign 2',
+			'Campaign 0',
+		]);
+		expect(reads.get('emailSends:by_contact')).toBe(3);
+		// The topic, the contact and the three campaigns.
+		expect(reads.get('get')).toBe(5);
+		expect([...reads.keys()].filter((source) => source.startsWith('campaigns'))).toEqual([]);
 	});
 
 	it('should return null when no membership exists', async () => {
