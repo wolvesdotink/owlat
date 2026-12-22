@@ -98,6 +98,23 @@ describe('rerenderRow theme propagation', () => {
 	});
 });
 
+describe('rerenderRow direction', () => {
+	it('renders the Arabic translation right-to-left and the English default not', () => {
+		const { html, htmlTranslations } = rerenderRow(
+			{
+				...baseRow,
+				defaultLanguage: 'en',
+				supportedLanguages: ['en', 'ar'],
+				translations: JSON.stringify({ ar: { subject: 'مرحبا', blocks: {} } }),
+			},
+			'personalization',
+			undefined
+		);
+		expect(JSON.parse(htmlTranslations!).ar.htmlContent).toContain(' lang="ar" dir="rtl"');
+		expect(html).not.toContain('dir="rtl"');
+	});
+});
+
 describe('rerenderRow plain-text regeneration', () => {
 	it('regenerates the text/plain body from the blocks alongside the html', () => {
 		const { plainTextContent } = rerenderRow(baseRow, 'personalization', undefined);
