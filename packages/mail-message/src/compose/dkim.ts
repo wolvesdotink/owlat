@@ -50,7 +50,13 @@
  * `mail-auth → shared → mail-message` would otherwise close a build cycle.
  */
 
-import { createHash, createSign, sign as cryptoSign } from 'node:crypto';
+import {
+	createHash,
+	createPrivateKey,
+	createSign,
+	sign as cryptoSign,
+	type KeyObject,
+} from 'node:crypto';
 import {
 	canonicalizeBodyRelaxed,
 	canonicalizeHeaderField,
@@ -215,6 +221,28 @@ function formatDkimSignatureLine(values: Record<string, string | number>, folded
 	return folded ? foldLines(header) : header;
 }
 
+/** Signing keys kept parsed; a sender rarely signs for more domains at once. */
+const MAX_PARSED_KEYS = 256;
+
+/**
+ * Parsed private keys by PEM, least recently used first. OpenSSL works out an
+ * RSA key's signing state on its first use, which costs about half as much as the
+ * signature, and keeps it on the parsed key: handing it the PEM each time pays
+ * that for every message.
+ */
+const parsedKeys = new Map<string, KeyObject>();
+
+/** The parsed form of `pem`. Throws when it is not a usable private key. */
+function parsedPrivateKey(pem: string): KeyObject {
+	const parsed = parsedKeys.get(pem) ?? createPrivateKey(pem);
+	parsedKeys.delete(pem);
+	parsedKeys.set(pem, parsed);
+	if (parsedKeys.size > MAX_PARSED_KEYS) {
+		parsedKeys.delete(parsedKeys.keys().next().value!);
+	}
+	return parsed;
+}
+
 /**
  * Produce a hardened `DKIM-Signature:` header line (no trailing CRLF) for the
  * given raw RFC822 message. Oversigns {@link OVERSIGNED_HEADERS} and stamps `t=`.
@@ -302,6 +330,7 @@ export function buildDkimSignatureLine(
 	canonChunks.push(Buffer.from(dkimCanon, 'binary'));
 
 	const headerHashInput = Buffer.concat(canonChunks);
+	const privateKey = parsedPrivateKey(key.privateKey);
 	// RFC 8463 §3: Ed25519 signs the SHA-256 digest of the header hash input
 	// (PureEdDSA over the hash), not the input itself. `createSign` cannot do
 	// Ed25519, so that branch goes through the one-shot `sign(null, …)`.
@@ -310,9 +339,9 @@ export function buildDkimSignatureLine(
 			? cryptoSign(
 					null,
 					createHash('sha256').update(headerHashInput).digest(),
-					key.privateKey
+					privateKey
 				).toString('base64')
-			: createSign('RSA-SHA256').update(headerHashInput).sign(key.privateKey, 'base64');
+			: createSign('RSA-SHA256').update(headerHashInput).sign(privateKey, 'base64');
 
 	return formatDkimSignatureLine({ b: signature, ...tags }, true);
 }
