@@ -54,6 +54,7 @@ beforeAll(() => {
 			return {
 				results: ref(name.endsWith(':list') && filesStatus === 'Exhausted' ? CARDS : []),
 				status: ref(filesStatus),
+				isLoading: ref(filesStatus === 'LoadingFirstPage' && !filesError),
 				error: ref(filesError),
 				refetch: vi.fn(),
 				loadMore: vi.fn(),
@@ -116,9 +117,11 @@ describe('AnswerFilePicker', () => {
 	});
 
 	it('says a failed Files read failed instead of calling it empty', () => {
-		filesStatus = 'Exhausted';
+		// A failed first page leaves the status where it was.
+		filesStatus = 'LoadingFirstPage';
 		filesError = new Error('boom');
 		const wrapper = mountPicker();
+		expect(wrapper.find('[data-testid="file-picker-loading"]').exists()).toBe(false);
 		expect(wrapper.find('[data-testid="boundary"]').exists()).toBe(true);
 		expect(wrapper.find('[data-testid="file-picker-empty"]').exists()).toBe(false);
 		filesError = null;

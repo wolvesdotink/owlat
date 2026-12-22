@@ -130,6 +130,11 @@ export interface ConvexSubscriptionOptions<Args, Update> {
 	 */
 	onRelease?: () => void;
 	/**
+	 * Whether reopening the subscription can recover from the failure at hand.
+	 * When it returns false, even a transient failure goes straight to `error`.
+	 */
+	canRetry?: () => boolean;
+	/**
 	 * The arg that only sizes a window over one list: a growable `limit` that
 	 * "Load more" raises. When the args change in this arg alone, the previous
 	 * window is superseded rather than left: it closes as soon as no other owner
@@ -301,7 +306,10 @@ export function createConvexSubscription<Args, Update>(
 			// gone. Components that failed together unsubscribe together, so
 			// the first one back re-executes the query instead of inheriting
 			// the cached failure.
-			if (retry.schedule(e, () => subscribe({ background: true, isRetry: true }))) {
+			if (
+				options.canRetry?.() !== false &&
+				retry.schedule(e, () => subscribe({ background: true, isRetry: true }))
+			) {
 				releaseSubscription();
 				return;
 			}

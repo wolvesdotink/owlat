@@ -1,0 +1,164 @@
+diff --git a/dist/cjs/browser/simple_client.js b/dist/cjs/browser/simple_client.js
+index b13ac16..30fcdfc 100644
+--- a/dist/cjs/browser/simple_client.js
++++ b/dist/cjs/browser/simple_client.js
+@@ -206,7 +206,7 @@ class ConvexClient {
+       paginationOptions
+     };
+     this.listeners.add(queryInfo);
+-    if (!!this.paginatedClient.localQueryResultByToken(paginatedQueryToken) && this.callNewListenersWithCurrentValuesTimer === void 0) {
++    if (this.paginatedQueryResultReady(paginatedQueryToken) && this.callNewListenersWithCurrentValuesTimer === void 0) {
+       this.callNewListenersWithCurrentValuesTimer = setTimeout(
+         () => this.callNewListenersWithCurrentValues(),
+         0
+@@ -244,6 +244,14 @@ class ConvexClient {
+   queryResultReady(queryToken) {
+     return this.client.hasLocalQueryResultByToken(queryToken);
+   }
++  // A failure is a result too: the guarded read in _transition hands it to onError.
++  paginatedQueryResultReady(queryToken) {
++    try {
++      return !!this.paginatedClient.localQueryResultByToken(queryToken);
++    } catch {
++      return true;
++    }
++  }
+   createDisabledUnsubscribe() {
+     const disabledUnsubscribe = (() => {
+     });
+@@ -311,7 +319,7 @@ class ConvexClient {
+     for (const queryInfo of this.listeners) {
+       const { callback, queryToken, onError, hasEverRun } = queryInfo;
+       const isPaginatedQuery = (0, import_udf_path_utils.serializedQueryTokenIsPaginated)(queryToken);
+-      const hasResultReady = isPaginatedQuery ? !!this.paginatedClient.localQueryResultByToken(queryToken) : this.client.hasLocalQueryResultByToken(queryToken);
++      const hasResultReady = isPaginatedQuery ? this.paginatedQueryResultReady(queryToken) : this.client.hasLocalQueryResultByToken(queryToken);
+       if (updatedQueries.includes(queryToken) || callNewListeners && !hasEverRun && hasResultReady) {
+         queryInfo.hasEverRun = true;
+         let newValue;
+diff --git a/dist/cjs/browser/sync/paginated_query_client.js b/dist/cjs/browser/sync/paginated_query_client.js
+index 6e41576..90b58e6 100644
+--- a/dist/cjs/browser/sync/paginated_query_client.js
++++ b/dist/cjs/browser/sync/paginated_query_client.js
+@@ -26,6 +26,15 @@ module.exports = __toCommonJS(paginated_query_client_exports);
+ var import_udf_path_utils = require("./udf_path_utils.js");
+ var import_pagination = require("./pagination.js");
+ var import_long = require("../../vendor/long.js");
++// A failed page counts as "no result yet" here, so the transition still reaches
++// every listener. The listener reads the page again and gets its error.
++function resultUnlessFailed(read) {
++  try {
++    return read();
++  } catch {
++    return void 0;
++  }
++}
+ class PaginatedQueryClient {
+   constructor(client, onTransition) {
+     this.client = client;
+@@ -150,13 +159,13 @@ class PaginatedQueryClient {
+     if (changed.length > 0) {
+       this.processPaginatedQuerySplits(
+         changed,
+-        (token) => this.client.localQueryResultByToken(token)
++        (token) => resultUnlessFailed(() => this.client.localQueryResultByToken(token))
+       );
+       paginatedQueries = changed.map((token) => ({
+         token,
+         modification: {
+           kind: "Updated",
+-          result: this.localQueryResultByToken(token)
++          result: resultUnlessFailed(() => this.localQueryResultByToken(token))
+         }
+       }));
+     }
+@@ -202,7 +211,7 @@ class PaginatedQueryClient {
+           token,
+           modification: {
+             kind: "Updated",
+-            result: this.localQueryResultByToken(token)
++            result: resultUnlessFailed(() => this.localQueryResultByToken(token))
+           }
+         }
+       ]
+diff --git a/dist/esm/browser/simple_client.js b/dist/esm/browser/simple_client.js
+index cee158f..f60f476 100644
+--- a/dist/esm/browser/simple_client.js
++++ b/dist/esm/browser/simple_client.js
+@@ -190,7 +190,7 @@ export class ConvexClient {
+       paginationOptions
+     };
+     this.listeners.add(queryInfo);
+-    if (!!this.paginatedClient.localQueryResultByToken(paginatedQueryToken) && this.callNewListenersWithCurrentValuesTimer === void 0) {
++    if (this.paginatedQueryResultReady(paginatedQueryToken) && this.callNewListenersWithCurrentValuesTimer === void 0) {
+       this.callNewListenersWithCurrentValuesTimer = setTimeout(
+         () => this.callNewListenersWithCurrentValues(),
+         0
+@@ -228,6 +228,14 @@ export class ConvexClient {
+   queryResultReady(queryToken) {
+     return this.client.hasLocalQueryResultByToken(queryToken);
+   }
++  // A failure is a result too: the guarded read in _transition hands it to onError.
++  paginatedQueryResultReady(queryToken) {
++    try {
++      return !!this.paginatedClient.localQueryResultByToken(queryToken);
++    } catch {
++      return true;
++    }
++  }
+   createDisabledUnsubscribe() {
+     const disabledUnsubscribe = (() => {
+     });
+@@ -295,7 +303,7 @@ export class ConvexClient {
+     for (const queryInfo of this.listeners) {
+       const { callback, queryToken, onError, hasEverRun } = queryInfo;
+       const isPaginatedQuery = serializedQueryTokenIsPaginated(queryToken);
+-      const hasResultReady = isPaginatedQuery ? !!this.paginatedClient.localQueryResultByToken(queryToken) : this.client.hasLocalQueryResultByToken(queryToken);
++      const hasResultReady = isPaginatedQuery ? this.paginatedQueryResultReady(queryToken) : this.client.hasLocalQueryResultByToken(queryToken);
+       if (updatedQueries.includes(queryToken) || callNewListeners && !hasEverRun && hasResultReady) {
+         queryInfo.hasEverRun = true;
+         let newValue;
+diff --git a/dist/esm/browser/sync/paginated_query_client.js b/dist/esm/browser/sync/paginated_query_client.js
+index 84bf2e6..01e51e2 100644
+--- a/dist/esm/browser/sync/paginated_query_client.js
++++ b/dist/esm/browser/sync/paginated_query_client.js
+@@ -10,6 +10,15 @@ import {
+   asPaginationResult
+ } from "./pagination.js";
+ import { Long } from "../../vendor/long.js";
++// A failed page counts as "no result yet" here, so the transition still reaches
++// every listener. The listener reads the page again and gets its error.
++function resultUnlessFailed(read) {
++  try {
++    return read();
++  } catch {
++    return void 0;
++  }
++}
+ export class PaginatedQueryClient {
+   constructor(client, onTransition) {
+     this.client = client;
+@@ -134,13 +143,13 @@ export class PaginatedQueryClient {
+     if (changed.length > 0) {
+       this.processPaginatedQuerySplits(
+         changed,
+-        (token) => this.client.localQueryResultByToken(token)
++        (token) => resultUnlessFailed(() => this.client.localQueryResultByToken(token))
+       );
+       paginatedQueries = changed.map((token) => ({
+         token,
+         modification: {
+           kind: "Updated",
+-          result: this.localQueryResultByToken(token)
++          result: resultUnlessFailed(() => this.localQueryResultByToken(token))
+         }
+       }));
+     }
+@@ -186,7 +195,7 @@ export class PaginatedQueryClient {
+           token,
+           modification: {
+             kind: "Updated",
+-            result: this.localQueryResultByToken(token)
++            result: resultUnlessFailed(() => this.localQueryResultByToken(token))
+           }
+         }
+       ]

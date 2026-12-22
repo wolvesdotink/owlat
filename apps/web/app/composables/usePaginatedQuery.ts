@@ -44,6 +44,9 @@ interface PaginatedUpdateResult<T> {
  * Transient server failures are retried with backoff before they reach `error`,
  * as in `useConvexQuery`. `refetch` reopens the subscription on demand (the
  * handler behind a "Try again" control); it starts over from the first page.
+ * A page that fails while "Load more" waits for it goes to `error` at once:
+ * a retry would start over too, dropping the pages already loaded without ever
+ * asking for the failed one again.
  *
  * Like `useConvexQuery`, identical queries share one subscription, which stays
  * warm for a while after its last reader leaves, with the pages loaded so far.
@@ -73,14 +76,24 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
 		name: 'usePaginatedQuery',
 		args,
 		open: client
-			? (resolved, onUpdate, onError) =>
-					client.onPaginatedUpdate_experimental(
+			? (resolved, onUpdate, onError) => {
+					let hasFirstPage = false;
+					return client.onPaginatedUpdate_experimental(
 						query,
 						resolved as FunctionArgs<Query>,
 						{ initialNumItems: options.initialNumItems },
-						(result: unknown) => onUpdate(result as PaginatedUpdateResult<PaginatedItem<Query>>),
+						(result: unknown) => {
+							const update = result as PaginatedUpdateResult<PaginatedItem<Query>>;
+							// The client also calls back with no rows while the first page is
+							// on its way. That is not an answer: passing it on would end the
+							// loading state and disarm the timeout.
+							if (update.status === 'LoadingFirstPage' && !hasFirstPage) return;
+							hasFirstPage = true;
+							onUpdate(update);
+						},
 						onError
-					)
+					);
+				}
 			: null,
 		// Shared and kept warm like `useConvexQuery`, pages loaded so far included.
 		// The page size is part of the key: it shapes what the transport holds.
@@ -88,7 +101,10 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
 		hasData: () => results.value.length > 0,
 		accept: (update) => {
 			results.value = shareDelivered(results.value, update.results ?? []);
-			status.value = update.status ?? 'Exhausted';
+			// Only a delivered first page gets here, so with an empty one the client's
+			// "first page" status (no rows yet) means the next page is loading.
+			status.value =
+				update.status === 'LoadingFirstPage' ? 'LoadingMore' : (update.status ?? 'Exhausted');
 			_loadMore.value = update.loadMore ?? null;
 		},
 		// A first load (or a reload with nothing on screen) starts from the first
@@ -105,6 +121,9 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
 		onRelease: () => {
 			_loadMore.value = null;
 		},
+		// `_loadMore` is null until this subscription has its first page, so a
+		// `status` left over from the previous args does not count.
+		canRetry: () => !(_loadMore.value && status.value === 'LoadingMore'),
 		keepPreviousData: options.keepPreviousData,
 		timeout: options.timeout,
 	});
@@ -120,9 +139,11 @@ export function usePaginatedQuery<Query extends FunctionReference<'query'>>(
 		/**
 		 * Load the next page. A no-op while there is none to load from: before the
 		 * first page, during a refetch and after a transition to skip (see
-		 * `onRelease` above).
+		 * `onRelease` above). Also after a failure, where the client would throw the
+		 * failed page's error at the caller; `refetch` is the way on from there.
 		 */
 		loadMore: (numItems: number) => {
+			if (error.value) return;
 			_loadMore.value?.(numItems);
 		},
 	};
