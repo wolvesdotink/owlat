@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 13 since strikethrough and common email markup reach the sent email', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(13);
+	it('is 14 since mobile font sizes apply in Gmail', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(14);
 	});
 });
 
