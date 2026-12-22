@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import type { Id } from '@owlat/api/dataModel';
 import { createTestI18n } from '~/__tests__/i18n';
 import { BATCH_SIZES } from '~/constants/operations';
+import * as contactsCsv from '~/utils/contactsCsv';
 
 interface StubToast {
 	id: string;
@@ -51,7 +52,8 @@ vi.stubGlobal('useState', (key: string, init: () => unknown) => {
 
 const i18n = createTestI18n();
 vi.stubGlobal('useI18n', () => i18n.global);
-vi.stubGlobal('useConvex', () => ({}));
+const convexQuery = vi.fn();
+vi.stubGlobal('useConvex', () => ({ query: convexQuery }));
 
 /** Every backend call, by the operation's label, with a scripted answer. */
 const calls: Array<{ label: string; args: Record<string, unknown> }> = [];
@@ -105,6 +107,37 @@ beforeEach(() => {
 afterEach(() => {
 	usePostboxTriageUndo().dismiss();
 	vi.useRealTimers();
+});
+
+describe('bulk export', () => {
+	it('exports the selected contacts, in the order of the list', async () => {
+		const download = vi.spyOn(contactsCsv, 'downloadCsv').mockImplementation(() => {});
+		const listed = ids(1_000).map((_id) => ({ _id, email: `${_id}@example.com`, createdAt: 1 }));
+		convexQuery.mockResolvedValueOnce(listed).mockResolvedValue({});
+		const selected = [
+			...ids(1_000)
+				.filter((_, i) => i % 2 === 0)
+				.reverse(),
+			'gone',
+		];
+		// One lookup per listed contact: a scan of the selection for each of them
+		// is what makes a large export freeze the page.
+		const includes = vi.spyOn(Array.prototype, 'includes');
+		const { ops } = setup(selected as Id<'contacts'>[]);
+
+		await ops.handleBulkExport();
+
+		const scans = includes.mock.contexts.filter(
+			(list) => (list as unknown[]).length === selected.length
+		);
+		includes.mockRestore();
+		expect(scans).toHaveLength(0);
+		const emails = [...download.mock.calls[0]![0].matchAll(/(c\d+)@example\.com/g)].map(
+			(m) => m[1]
+		);
+		expect(emails).toEqual(ids(1_000).filter((_, i) => i % 2 === 0));
+		download.mockRestore();
+	});
 });
 
 describe('bulk add to a topic', () => {

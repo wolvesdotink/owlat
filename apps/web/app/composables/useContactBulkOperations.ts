@@ -262,10 +262,10 @@ export function useContactBulkOperations(deps: {
 					// loaded here, after the search above was read.
 					const { buildContactsCsv, downloadCsv, fetchPropertyValuesChunked } =
 						await import('~/utils/contactsCsv');
+					// Both lists reach 10,000 contacts, so membership is a set lookup.
+					const selected = new Set<string>(selectedContactIds);
 					const contactsToExport =
-						allContacts?.filter((c: { _id: string }) =>
-							selectedContactIds!.includes(c._id as Id<'contacts'>)
-						) || [];
+						allContacts?.filter((c: { _id: string }) => selected.has(c._id)) || [];
 
 					if (contactsToExport.length === 0) {
 						showToast(t('shared.useContactBulkOperations.noContactsToExport'));
