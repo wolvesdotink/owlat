@@ -54,7 +54,7 @@ async function load(ctx: MutationCtx, rawRecords: unknown[]): Promise<LoadResult
 			createdAt: now,
 			updatedAt: now,
 		});
-		await recordContactGrowth(ctx, null, { createdAt: now });
+		await recordContactGrowth(ctx, null, { createdAt: now, email: rec.email });
 
 		await ctx.db.insert('contactIdentities', {
 			contactId: id,

@@ -10,10 +10,11 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Id } from '../../_generated/dataModel';
 import { internal } from '../../_generated/api';
 import schema from '../../schema';
+import { storeFlags } from '../imap/flags';
 import { modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 import { IMAP_WIRE_VERSION } from '@owlat/shared/imapWire';
 
@@ -175,5 +176,43 @@ describe('discardCopies', () => {
 			uids: [discarded!.targetUid, 999_999],
 		});
 		expect(await folderUids(t, archiveId)).toEqual([kept!.targetUid]);
+	});
+});
+
+describe('storeFlags on a batch', () => {
+	it('writes the folder once and still gives every message its own modseq', async () => {
+		const t = convexTest(schema, modules);
+		const uids = Array.from({ length: 20 }, (_, i) => i + 1);
+		const { inboxId, ids } = await seedInbox(t, uids);
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { flagSeen: false });
+			await ctx.db.patch(inboxId, { unseenCount: ids.length, highestModseq: 7 });
+		});
+
+		const { result, folderReads, folderPatches } = await t.run(async (ctx) => {
+			const get = vi.spyOn(ctx.db, 'get');
+			const patch = vi.spyOn(ctx.db, 'patch');
+			const result = await (
+				storeFlags as unknown as {
+					_handler: (
+						c: unknown,
+						a: { messageIds: Id<'mailMessages'>[]; flags: string[]; mode: 'add' }
+					) => Promise<{ updated: { uid: number; modseq: number }[] }>;
+				}
+			)._handler(ctx, { messageIds: ids, flags: ['\\Seen'], mode: 'add' });
+			const onFolder = (calls: readonly (readonly unknown[])[]) =>
+				calls.filter(([id]) => id === inboxId).length;
+			return {
+				result,
+				folderReads: onFolder(get.mock.calls),
+				folderPatches: onFolder(patch.mock.calls),
+			};
+		});
+
+		expect(result.updated.map((u) => u.modseq)).toEqual(uids.map((uid) => 7 + uid));
+		const folder = await t.run((ctx) => ctx.db.get(inboxId));
+		expect(folder).toMatchObject({ highestModseq: 27, unseenCount: 0 });
+		expect(folderReads).toBe(1);
+		expect(folderPatches).toBe(1);
 	});
 });

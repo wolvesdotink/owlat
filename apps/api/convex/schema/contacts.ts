@@ -358,6 +358,17 @@ export const contactTables = {
 		updatedAt: v.number(),
 	}).index('by_topic', ['topicId']),
 
+	// The distinct domains of the oldest live contacts, on one row, so a delivery
+	// reads one document instead of the contacts. Derived: a missing row is
+	// scanned again. Written only through contacts/domainDirectory.ts.
+	contactDomainDirectory: defineTable({
+		domains: v.array(v.string()),
+		contactCount: v.number(),
+		// `_creationTime` of the last contact scanned, set once the window is full.
+		windowEnd: v.optional(v.number()),
+		scannedAt: v.number(),
+	}),
+
 	// Segments - saved contact filter configurations for reuse in campaigns
 	segments: defineTable({
 		name: v.string(),

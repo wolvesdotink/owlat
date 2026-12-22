@@ -28,6 +28,7 @@ import {
 	scanSenderImpersonation,
 } from '@owlat/email-scanner';
 import { boundedEditDistance, LOOKALIKE_MAX_EDITS } from '@owlat/shared';
+import { readContactDomains } from '../contacts/domainDirectory';
 import type { MutationCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 import type { SenderHeuristics } from '../lib/validators/senderHeuristics';
@@ -41,30 +42,6 @@ export type { SenderHeuristics };
 // composer's outbound typo hint asks the same near-miss question about a domain
 // the user just typed, and one definition of "1-2 single-character slips" has
 // to serve both ends of the mail path.
-
-// Upper bound on contact rows scanned when collecting known domains. Best-effort
-// heuristic: a miss past this window costs a secondary badge line, never a false
-// security claim, so an unbounded table scan is not worth the read amplification.
-const CONTACT_SCAN_LIMIT = 2000;
-
-/**
- * Collect the distinct registrable domains of the workspace's contacts, bounded
- * by CONTACT_SCAN_LIMIT. Single-org deployment, so no org filter is needed;
- * soft-deleted contacts are skipped.
- */
-async function collectContactDomains(ctx: MutationCtx): Promise<Set<string>> {
-	const domains = new Set<string>();
-	const contacts = await ctx.db
-		.query('contacts')
-		.withIndex('by_deleted_at', (q) => q.eq('deletedAt', undefined))
-		.take(CONTACT_SCAN_LIMIT);
-	for (const contact of contacts) {
-		if (!contact.email) continue;
-		const domain = extractHeaderDomain(contact.email);
-		if (domain) domains.add(registrableDomain(domain));
-	}
-	return domains;
-}
 
 /**
  * Compute the ingest-side sender heuristics for a delivered message. Returns
@@ -110,8 +87,8 @@ export async function computeSenderHeuristics(
 	const fromDomain = extractHeaderDomain(params.from ?? params.fromAddress);
 	if (fromDomain) {
 		const fromRegistrable = registrableDomain(fromDomain);
-		const contactDomains = await collectContactDomains(ctx);
-		if (!contactDomains.has(fromRegistrable)) {
+		const contactDomains = await readContactDomains(ctx);
+		if (!contactDomains.includes(fromRegistrable)) {
 			for (const known of contactDomains) {
 				const distance = boundedEditDistance(fromRegistrable, known, LOOKALIKE_MAX_EDITS);
 				if (distance >= 1 && distance <= LOOKALIKE_MAX_EDITS) {
