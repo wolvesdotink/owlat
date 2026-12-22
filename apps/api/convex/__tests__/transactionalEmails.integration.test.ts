@@ -761,6 +761,27 @@ describe('transactionalEmails.countByStatus', () => {
 // ============ transactionalEmails.list ============
 
 describe('transactionalEmails.list', () => {
+	it('sends the row with its send count, not the content', async () => {
+		const t = convexTest(schema, modules);
+		await t.run((ctx) =>
+			ctx.db.insert('transactionalEmails', createTestTransactionalEmail({ sendCount: 42 }))
+		);
+
+		const [row] = await t.query(api.transactional.emails.list, {});
+
+		expect(row!.sendCount).toBe(42);
+		expect(Object.keys(row!).sort()).toEqual([
+			'_id',
+			'createdAt',
+			'name',
+			'sendCount',
+			'slug',
+			'status',
+			'subject',
+			'updatedAt',
+		]);
+	});
+
 	it('should list all emails', async () => {
 		const t = convexTest(schema, modules);
 

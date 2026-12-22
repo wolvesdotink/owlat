@@ -145,14 +145,13 @@ watch(
 );
 
 const { data: statusCounts } = useOrganizationQuery(api.transactional.emails.countByStatus);
-const { data: sendCounts } = useOrganizationQuery(api.transactional.sends.getCounts);
 
 const statusCount = (status: string) =>
 	statusCounts.value
 		? statusCounts.value[status === 'all' ? 'total' : (status as EmailRow['status'])]
 		: undefined;
 
-const sendCount = (email: EmailRow) => formatNumber(sendCounts.value?.[email._id] ?? 0);
+const sendCount = (email: EmailRow) => formatNumber(email.sendCount);
 
 const rowActions = computed<TemplateRowAction<EmailRow>[]>(() => [
 	{
