@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue';
-import { moduleFor, sanitizeEditorHtml } from '@owlat/email-renderer';
+import { emailLinkColor, sanitizeEditorHtml, type BlockFrame } from '@owlat/email-renderer';
 import type {
 	EditorBlock,
 	EmailTheme,
@@ -8,7 +8,7 @@ import type {
 	TextBlockContent,
 	SlashCommand,
 } from '../../types';
-import { defaultPadding } from '../../defaults';
+import { EDITABLE_MARK } from '../../utils/canvasFragment';
 import { useSlashCommands } from '../../composables/useSlashCommands';
 import {
 	menuPosition,
@@ -18,6 +18,7 @@ import {
 import { useRichText } from '@owlat/ui/composables/useRichText';
 import SlashCommandMenu, { orderSlashCommands, SLASH_MENU_ID } from './SlashCommandMenu.vue';
 import VariablePickerMenu from './VariablePickerMenu.vue';
+import RenderedText from './RenderedText.vue';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t } = useBuilderI18n();
@@ -25,6 +26,8 @@ const { t } = useBuilderI18n();
 const props = defineProps<{
 	block: EditorBlock;
 	theme: Required<EmailTheme>;
+	/** Where a nested Block sits. A root Block has none. */
+	frame?: BlockFrame;
 	variables?: Variable[];
 }>();
 
@@ -43,15 +46,6 @@ let blurTimeout: ReturnType<typeof setTimeout> | null = null;
 // link-dialog emission, and strikethrough remain local — they're specific
 // to the campaign-builder context.
 const richText = useRichText({ editorRef: editorEl });
-
-// Same theme-defaults application as TextPreview: keep the inline editor's
-// typography identical to what the Walker renders, so entering edit mode
-// doesn't visibly reflow the block.
-const content = computed(() => {
-	const raw = props.block.content as TextBlockContent;
-	const applied = moduleFor('text')?.applyTheme?.(raw as never, props.theme);
-	return (applied as TextBlockContent | undefined) ?? raw;
-});
 
 // Slash commands
 const slashCommands = useSlashCommands();
@@ -81,31 +75,6 @@ let slashStartNode: Node | null = null;
 const variablePicker = useVariableTrigger({
 	variables: () => props.variables,
 	wrapperEl,
-});
-
-// Compute editor styles from block properties
-const editorStyles = computed(() => {
-	const c = content.value;
-	const t = props.theme;
-	const isHeading = c.blockType === 'h1' || c.blockType === 'h2' || c.blockType === 'h3';
-	return {
-		fontSize: `${c.fontSize || t.bodyFontSize || 16}px`,
-		color: c.textColor || t.bodyTextColor || '#333333',
-		fontFamily: c.fontFamily || t.fontFamily || 'Arial, sans-serif',
-		// Headings render UA-bold in email clients when fontWeight is unset —
-		// mirror TextPreview so entering edit mode doesn't change the weight.
-		fontWeight: c.fontWeight ? String(c.fontWeight) : isHeading ? 'bold' : 'normal',
-		lineHeight: c.lineHeight ? String(c.lineHeight) : '1.5',
-		textAlign: (c.textAlign || 'left') as 'left' | 'right' | 'center' | 'justify',
-		letterSpacing: c.letterSpacing ? `${c.letterSpacing}px` : 'normal',
-		textTransform: c.textTransform || 'none',
-		textDecoration: c.textDecoration || 'none',
-		paddingTop: `${c.paddingTop ?? defaultPadding.paddingTop}px`,
-		paddingRight: `${c.paddingRight ?? defaultPadding.paddingRight}px`,
-		paddingBottom: `${c.paddingBottom ?? defaultPadding.paddingBottom}px`,
-		paddingLeft: `${c.paddingLeft ?? defaultPadding.paddingLeft}px`,
-		backgroundColor: c.backgroundColor || 'transparent',
-	};
 });
 
 function handleInput() {
@@ -301,7 +270,9 @@ function handleKeydown(event: KeyboardEvent) {
 // contenteditable.
 onMounted(() => {
 	if (editorEl.value) {
-		editorEl.value.innerHTML = sanitizeEditorHtml(content.value.html || '');
+		editorEl.value.innerHTML = sanitizeEditorHtml(
+			(props.block.content as TextBlockContent).html || ''
+		);
 		nextTick(() => {
 			editorEl.value?.focus();
 			const selection = window.getSelection();
@@ -330,30 +301,37 @@ defineExpose({
 
 <template>
 	<div ref="wrapperEl" class="relative z-[3]">
-		<div
-			ref="editorEl"
-			class="w-full h-full outline-none cursor-text break-words overflow-wrap-break-word min-h-[1em]"
-			data-inline-text
-			:style="editorStyles"
-			contenteditable="true"
-			role="textbox"
-			aria-multiline="true"
-			:aria-label="t('builder.canvas.textEditor')"
-			:aria-controls="
-				slashCommands.isOpen.value ? SLASH_MENU_ID : variableMenuOpen ? VARIABLE_MENU_ID : undefined
-			"
-			:aria-activedescendant="
-				slashCommands.isOpen.value && orderedSlashCommands.length > 0
-					? `${SLASH_MENU_ID}-option-${slashCommands.state.selectedIndex}`
-					: variableMenuOpen
-						? `${VARIABLE_MENU_ID}-option-${variablePicker.selectedIndex.value}`
-						: undefined
-			"
-			@blur="handleBlur"
-			@focus="handleFocus"
-			@keydown="handleKeydown"
-			@input="handleInput"
-		/>
+		<!-- Box and typography are inherited from the email's own HTML around it. -->
+		<RenderedText :block="block" :theme="theme" :frame="frame" :html="EDITABLE_MARK">
+			<div
+				ref="editorEl"
+				class="outline-none cursor-text min-h-[1lh]"
+				data-inline-text
+				:style="{ '--eb-link-color': emailLinkColor(theme) }"
+				contenteditable="true"
+				role="textbox"
+				aria-multiline="true"
+				:aria-label="t('builder.canvas.textEditor')"
+				:aria-controls="
+					slashCommands.isOpen.value
+						? SLASH_MENU_ID
+						: variableMenuOpen
+							? VARIABLE_MENU_ID
+							: undefined
+				"
+				:aria-activedescendant="
+					slashCommands.isOpen.value && orderedSlashCommands.length > 0
+						? `${SLASH_MENU_ID}-option-${slashCommands.state.selectedIndex}`
+						: variableMenuOpen
+							? `${VARIABLE_MENU_ID}-option-${variablePicker.selectedIndex.value}`
+							: undefined
+				"
+				@blur="handleBlur"
+				@focus="handleFocus"
+				@keydown="handleKeydown"
+				@input="handleInput"
+			/>
+		</RenderedText>
 		<SlashCommandMenu
 			v-if="slashCommands.isOpen.value"
 			:commands="orderedSlashCommands"
@@ -374,8 +352,18 @@ defineExpose({
 </template>
 
 <style>
+/*
+ * The text being edited is in the page, where the CSS reset removes paragraph
+ * spacing and list markers. A mail client applies its browser defaults.
+ */
+[data-inline-text] :where(:not(.variable-tag, [data-variable])) {
+	all: revert;
+}
+[data-inline-text] :is(h1, h2, h3, h4, h5, h6) {
+	margin: 0;
+	padding: 0;
+}
 [data-inline-text] a {
-	color: inherit;
-	text-decoration: underline;
+	color: var(--eb-link-color);
 }
 </style>

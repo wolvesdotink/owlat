@@ -1,5 +1,5 @@
 import type { EditorBlock, ColumnItem, CommonBlockProperties, ContainerItem } from '@owlat/shared';
-import type { RenderContext } from '../types';
+import type { BlockFrame, RenderContext } from '../types';
 import { sectionContentWidth } from '../helpers/contentWidth';
 import { wrapNestedVisibility, wrapSection } from '../helpers/table';
 import { omitFromOutlook } from '../outlook';
@@ -134,6 +134,9 @@ const dispatchBlockModule = (
 	if (mod.isEmpty?.(typed.content)) return '';
 
 	const walk: HtmlWalk = (item, childWidth, childPlacement) => {
+		if (ctx.renderChild) {
+			return ctx.renderChild(item, { placement: childPlacement, width: childWidth });
+		}
 		const child = applyThemeDefaults(item, ctx);
 		const viaModule = dispatchBlockModule(child, ctx, childWidth, childPlacement);
 		if (viaModule !== null) return viaModule;
@@ -190,6 +193,16 @@ export const renderBlock = (block: EditorBlock, ctx: RenderContext): string => {
 	const innerHtml = customRenderer(block.content, ctx, block);
 	return outlineChangedBlock(block.id, wrapForPlacement(block, innerHtml, ctx, 'root'), ctx);
 };
+
+/** Render a Block in the space it has: a root section or a nested item's cell. */
+export const renderBlockInFrame = (
+	block: EditorBlock,
+	frame: BlockFrame,
+	ctx: RenderContext
+): string =>
+	frame.placement === 'root'
+		? renderBlock(block, ctx)
+		: (dispatchBlockModule(block, ctx, frame.width, frame.placement) ?? '');
 
 /**
  * Render a ColumnItem at the `column` placement. All built-in column items

@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import UiTooltip from '@owlat/ui/components/ui/Tooltip.vue';
-import { computed, ref, watch, nextTick, inject, onMounted, onUnmounted, toRaw } from 'vue';
-import type { EditorBlock, EmailTheme, Variable, SlashCommand, BlockType, RemoteBlockMark as RemoteMark } from '../../types';
+import { computed, ref, watch, nextTick, inject, toRaw } from 'vue';
+import type {
+	EditorBlock,
+	EmailTheme,
+	Variable,
+	SlashCommand,
+	BlockType,
+	RemoteBlockMark as RemoteMark,
+} from '../../types';
 import type { ParentContext } from './types';
 import DocumentBlock from './DocumentBlock.vue';
 import RemoteBlockMark from './RemoteBlockMark.vue';
@@ -9,11 +16,13 @@ import DragHandle from './DragHandle.vue';
 import BlockPlaceholder from './BlockPlaceholder.vue';
 import BlockInsertPoint from './BlockInsertPoint.vue';
 import InlineTextEditor from './InlineTextEditor.vue';
-import ColorField from '../panel/fields/ColorField.vue';
+import CanvasBackgroundPicker from './CanvasBackgroundPicker.vue';
+import CanvasEmptyState from './CanvasEmptyState.vue';
 import { useDraggable } from 'vue-draggable-plus';
 import { LinkIcon } from '@coolicons/vue';
 import { blockAccessibleLabel } from '../../utils/blockLabel';
 import { getBlock } from '../../registry';
+import { routeCanvasPaste } from '../../utils/canvasPaste';
 import { isEditableTarget, nextListboxIndex } from '../../utils/canvasListboxNav';
 import {
 	buildLinkedBlockIndex,
@@ -42,7 +51,10 @@ const props = defineProps<{
 const emit = defineEmits<{
 	(e: 'update:blocks', blocks: EditorBlock[]): void;
 	(e: 'select', blockId: string): void;
-	(e: 'select-nested', payload: { itemId: string; context: ParentContext; element: HTMLElement }): void;
+	(
+		e: 'select-nested',
+		payload: { itemId: string; context: ParentContext; element: HTMLElement }
+	): void;
 	(e: 'clear-selection'): void;
 	(e: 'update-children', blockId: string, children: unknown[]): void;
 	(e: 'double-click-block', blockId: string): void;
@@ -57,27 +69,11 @@ const emit = defineEmits<{
 	(e: 'update:backgroundColor', value: string): void;
 }>();
 
-// Background color popover
-const showBgColorPopover = ref(false);
-const bgColorBubbleRef = ref<HTMLElement | null>(null);
-const bgColorPopoverRef = ref<HTMLElement | null>(null);
-
-function toggleBgColorPopover(event: MouseEvent) {
-	event.stopPropagation();
-	showBgColorPopover.value = !showBgColorPopover.value;
-	// Teleported to body, so Tab from the bubble skips it: focus moves in on open.
-	if (showBgColorPopover.value) nextTick(() => bgColorPopoverRef.value?.querySelector('input')?.focus());
-}
-
-function handleBgClickOutside(event: MouseEvent) {
-	if (!showBgColorPopover.value) return;
-	const target = event.target as Node;
-	if (bgColorBubbleRef.value?.contains(target) || bgColorPopoverRef.value?.contains(target)) return;
-	showBgColorPopover.value = false;
-}
-
-onMounted(() => document.addEventListener('mousedown', handleBgClickOutside));
-onUnmounted(() => document.removeEventListener('mousedown', handleBgClickOutside));
+// The sheet's side padding (`px-10`) and a Block's border (`border-2`) lie
+// outside the email's width, so a Block has as much room as in the email and
+// its text wraps at the same words.
+const CANVAS_CHROME_WIDTH = 2 * 40 + 2 * 2;
+const canvasWidth = computed(() => (props.theme.baseWidth ?? 600) + CANVAS_CHROME_WIDTH);
 
 // Dragging state for hiding insert points
 const isDragging = ref(false);
@@ -99,10 +95,16 @@ const isLinkedBlockFn = (id: string) => !!linkedIndex.value.byId.get(id)?.groupI
 const isFirstInLinkedGroup = (id: string) => !!linkedIndex.value.byId.get(id)?.isFirstInGroup;
 const isLastInLinkedGroup = (id: string) => !!linkedIndex.value.byId.get(id)?.isLastInGroup;
 const requestDetachLinkedBlock = inject<(id: string) => void>('requestDetachLinkedBlock', () => {});
-const setBlockElement = inject<(blockId: string, el: HTMLElement | null) => void>('setBlockElement', () => {});
+const setBlockElement = inject<(blockId: string, el: HTMLElement | null) => void>(
+	'setBlockElement',
+	() => {}
+);
 
 // Register inline editor ref with parent EmailBuilder
-const registerInlineEditor = inject<(ref: { el: HTMLElement } | null) => void>('registerInlineEditor', () => {});
+const registerInlineEditor = inject<(ref: { el: HTMLElement } | null) => void>(
+	'registerInlineEditor',
+	() => {}
+);
 
 // Group linked blocks into single draggable units (built with the index above)
 type DisplayItem = CanvasDisplayItem;
@@ -115,11 +117,17 @@ const dragList = ref<DisplayItem[]>([]);
 
 // Sync parent → dragList with guard to prevent re-emission
 let isExternalSync = false;
-watch(displayItems, (newItems) => {
-	isExternalSync = true;
-	dragList.value = [...newItems];
-	nextTick(() => { isExternalSync = false; });
-}, { immediate: true });
+watch(
+	displayItems,
+	(newItems) => {
+		isExternalSync = true;
+		dragList.value = [...newItems];
+		nextTick(() => {
+			isExternalSync = false;
+		});
+	},
+	{ immediate: true }
+);
 
 // Initialize Sortable.js directly via composable
 useDraggable(containerRef, dragList, {
@@ -127,10 +135,14 @@ useDraggable(containerRef, dragList, {
 	handle: '.drag-handle',
 	animation: 200,
 	ghostClass: 'document-canvas__ghost',
-	onStart: () => { isDragging.value = true; },
+	onStart: () => {
+		isDragging.value = true;
+	},
 	onEnd: () => {
 		syncDragListToParent();
-		nextTick(() => { isDragging.value = false; });
+		nextTick(() => {
+			isDragging.value = false;
+		});
 	},
 	onAdd: () => {
 		syncDragListToParent();
@@ -147,7 +159,10 @@ function syncDragListToParent() {
 		return item as DisplayItem;
 	});
 	const newBlocks = normalized.flatMap((item) => item.blocks);
-	if (newBlocks.length === props.blocks.length && newBlocks.every((b, i) => b.id === props.blocks[i]!.id)) {
+	if (
+		newBlocks.length === props.blocks.length &&
+		newBlocks.every((b, i) => b.id === props.blocks[i]!.id)
+	) {
 		return;
 	}
 	emit('update:blocks', newBlocks);
@@ -155,49 +170,19 @@ function syncDragListToParent() {
 
 function handleCanvasClick(event: MouseEvent) {
 	const target = event.target as HTMLElement;
-	if (target.classList.contains('document-canvas__bg') || target.classList.contains('document-canvas__inner')) {
+	if (
+		target.classList.contains('document-canvas__bg') ||
+		target.classList.contains('document-canvas__inner')
+	) {
 		emit('clear-selection');
 	}
 }
 
 function handlePaste(event: ClipboardEvent) {
-	// Don't intercept paste inside contenteditable (inline text editors)
-	const target = event.target as HTMLElement;
-	if (target.isContentEditable || target.closest('[contenteditable="true"]')) return;
-
-	const data = event.clipboardData;
-	if (!data) return;
-
-	// 1. Image paste (existing behavior)
-	const items = data.items;
-	if (items) {
-		for (let i = 0; i < items.length; i++) {
-			const item = items[i]!;
-			if (item.type.startsWith('image/')) {
-				event.preventDefault();
-				const file = item.getAsFile();
-				if (file) emit('paste-image', file);
-				return;
-			}
-		}
-	}
-
-	// 2. Rich HTML paste
-	const html = data.getData('text/html');
-	if (html) {
-		event.preventDefault();
-		emit('paste-rich-content', html);
-		return;
-	}
-
-	// 3. Plain text fallback
-	const text = data.getData('text/plain');
-	if (text?.trim()) {
-		event.preventDefault();
-		const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-		const wrapped = escaped.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
-		emit('paste-rich-content', wrapped);
-	}
+	routeCanvasPaste(event, {
+		image: (file) => emit('paste-image', file),
+		html: (html) => emit('paste-rich-content', html),
+	});
 }
 
 function handleBlockSelect(blockId: string, event: MouseEvent) {
@@ -282,7 +267,7 @@ const inlineEditorComps = ref<Map<string, InlineEditorComponentRef>>(new Map());
 function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentRef) {
 	inlineEditorComps.value.set(blockId, comp);
 	const el = comp?.el;
-	const htmlEl = el && ('value' in el ? el.value : el) as HTMLElement | null;
+	const htmlEl = el && (('value' in el ? el.value : el) as HTMLElement | null);
 	if (htmlEl) {
 		registerInlineEditor({ el: htmlEl });
 	}
@@ -295,45 +280,26 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 		@click="handleCanvasClick"
 		@paste="handlePaste"
 	>
-		<div ref="canvasInnerRef" class="document-canvas__inner max-w-full min-h-[200px]" :style="{ width: (props.theme.baseWidth ?? 600) + 60 + 'px' }">
+		<div
+			ref="canvasInnerRef"
+			class="document-canvas__inner max-w-full min-h-[200px]"
+			:style="{ width: `${canvasWidth}px` }"
+		>
 			<div
 				class="relative rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.08)] px-10 py-6"
 				:style="{ backgroundColor: backgroundColor || '#ffffff' }"
 			>
-				<!-- Background color bubble on the top-right border -->
-				<UiTooltip :text="t('builder.canvas.backgroundColor')">
-					<button
-						ref="bgColorBubbleRef"
-						type="button"
-						class="absolute -top-3 right-4 z-10 flex items-center gap-1.5 h-6 pl-1 pr-2 rounded-full bg-bg-elevated border border-border-subtle shadow-sm cursor-pointer transition-shadow hover:shadow-md"
-						:aria-label="t('builder.canvas.backgroundColor')"
-						aria-haspopup="dialog"
-						:aria-expanded="showBgColorPopover"
-						@click="toggleBgColorPopover"
-					>
-						<span
-							class="w-4 h-4 rounded-full border border-border-default shrink-0"
-							:style="{ backgroundColor: backgroundColor || '#ffffff' }"
-						/>
-						<span class="text-2xs font-medium text-text-secondary leading-none">{{ t('builder.canvas.background') }}</span>
-					</button>
-				</UiTooltip>
-
-				<Teleport to="body">
-					<div
-						v-if="showBgColorPopover"
-						ref="bgColorPopoverRef"
-						role="dialog" :aria-label="t('builder.canvas.emailBackground')" data-eb-popup
-						class="light fixed z-(--z-menu) bg-bg-elevated border border-border-subtle rounded-xl shadow-lg p-3 w-[240px]"
-						:style="{ top: (bgColorBubbleRef?.getBoundingClientRect().bottom ?? 0) + 6 + 'px', left: Math.max(8, (bgColorBubbleRef?.getBoundingClientRect().right ?? 0) - 240) + 'px' }"
-						@keydown.esc.stop.prevent="showBgColorPopover = false; bgColorBubbleRef?.focus()"
-					>
-						<div class="text-2xs font-medium text-text-secondary uppercase tracking-wide mb-2" aria-hidden="true">{{ t('builder.canvas.emailBackground') }}</div>
-						<ColorField :label="t('builder.canvas.emailBackgroundField')" :value="backgroundColor || '#ffffff'" @update="emit('update:backgroundColor', $event)" />
-					</div>
-				</Teleport>
+				<CanvasBackgroundPicker
+					:color="backgroundColor"
+					@update="emit('update:backgroundColor', $event)"
+				/>
 				<!-- Its own surface: on a dark email background the subject went dark on dark. -->
-				<div v-if="$slots['subject-fields']" class="-mx-10 -mt-6 mb-2 px-10 pt-6 pb-2 rounded-t-lg bg-bg-elevated"><slot name="subject-fields" /></div>
+				<div
+					v-if="$slots['subject-fields']"
+					class="-mx-10 -mt-6 mb-2 px-10 pt-6 pb-2 rounded-t-lg bg-bg-elevated"
+				>
+					<slot name="subject-fields" />
+				</div>
 
 				<!--
 					The block list is a list, not a listbox: a block is a container of
@@ -365,19 +331,21 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 								'relative group/block transition-[border-color,box-shadow] duration-(--motion-moderate) rounded-md eb-canvas-block',
 								isLinkedBlockFn(block.id)
 									? [
-										'border-x-2 border-y-0 border-dashed border-border-default my-0 rounded-none',
-										isFirstInLinkedGroup(block.id) && 'border-t-2 rounded-t-md mt-2',
-										isLastInLinkedGroup(block.id) && 'border-b-2 rounded-b-md mb-1',
-										isFirstInLinkedGroup(block.id) && isLastInLinkedGroup(block.id) && '!rounded-md',
-										selectedBlockId === block.id && '!border-brand',
-										selectedBlockId !== block.id && 'hover:border-border-strong',
-									]
+											'border-x-2 border-y-0 border-dashed border-border-default my-0 rounded-none',
+											isFirstInLinkedGroup(block.id) && 'border-t-2 rounded-t-md mt-2',
+											isLastInLinkedGroup(block.id) && 'border-b-2 rounded-b-md mb-1',
+											isFirstInLinkedGroup(block.id) &&
+												isLastInLinkedGroup(block.id) &&
+												'!rounded-md',
+											selectedBlockId === block.id && '!border-brand',
+											selectedBlockId !== block.id && 'hover:border-border-strong',
+										]
 									: [
-										'border-2 my-0.5',
-										selectedBlockId === block.id || inlineEditBlockId === block.id
-											? 'border-brand shadow-[0_0_0_1px_rgba(196,120,90,0.15)]'
-											: 'border-transparent hover:border-border-subtle',
-									],
+											'border-2 my-0.5',
+											selectedBlockId === block.id || inlineEditBlockId === block.id
+												? 'border-brand shadow-[0_0_0_1px_rgba(196,120,90,0.15)]'
+												: 'border-transparent hover:border-border-subtle',
+										],
 							]"
 							:data-block-id="block.id"
 							@click="(e) => handleBlockSelect(block.id, e)"
@@ -404,13 +372,19 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 								v-if="isLinkedBlockFn(block.id) && isFirstInLinkedGroup(block.id)"
 								class="absolute -top-[9px] left-3 z-[6] inline-flex items-center gap-1 bg-bg-elevated px-1.5"
 							>
-								<span class="text-2xs font-semibold text-text-tertiary uppercase whitespace-nowrap tracking-[0.02em]">
+								<span
+									class="text-2xs font-semibold text-text-tertiary uppercase whitespace-nowrap tracking-[0.02em]"
+								>
 									{{ block.savedBlockRef?.blockName || t('builder.toolbar.linkedBlock') }}
 								</span>
 								<UiTooltip :text="t('builder.toolbar.detach')">
 									<button
 										class="inline-flex items-center justify-center w-[18px] h-[18px] p-0 text-text-tertiary bg-transparent border-none rounded-[3px] cursor-pointer transition-colors duration-(--motion-fast) hover:text-brand hover:bg-brand/10"
-										:aria-label="t('builder.canvas.detachBlock', { block: block.savedBlockRef?.blockName || t('builder.canvas.linkedBlock') })"
+										:aria-label="
+											t('builder.canvas.detachBlock', {
+												block: block.savedBlockRef?.blockName || t('builder.canvas.linkedBlock'),
+											})
+										"
 										type="button"
 										@click.stop="requestDetachLinkedBlock(block.id)"
 									>
@@ -422,12 +396,21 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 							<!-- Block content: inline text editor or preview -->
 							<div v-if="inlineEditBlockId === block.id && block.type === 'text'" class="relative">
 								<InlineTextEditor
-									:ref="(comp) => comp && handleInlineEditorMounted(block.id, comp as unknown as InlineEditorComponentRef)"
+									:ref="
+										(comp) =>
+											comp &&
+											handleInlineEditorMounted(
+												block.id,
+												comp as unknown as InlineEditorComponentRef
+											)
+									"
 									:block="block"
 									:theme="theme"
 									:variables="variables"
 									@exit="emit('exit-inline-edit')"
-									@slash-command-select="(cmd: SlashCommand) => emit('slash-command-select', cmd, block.id)"
+									@slash-command-select="
+										(cmd: SlashCommand) => emit('slash-command-select', cmd, block.id)
+									"
 									@insert-block-after="emit('insert-block-after', block.id)"
 									@open-link-dialog="emit('open-link-dialog', block.id)"
 								/>
@@ -440,10 +423,15 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 									:inline-edit-block-id="inlineEditBlockId"
 									:variables="variables"
 									@select-nested="(payload) => emit('select-nested', payload)"
-									@update-children="(blockId, children) => emit('update-children', blockId, children)"
+									@update-children="
+										(blockId, children) => emit('update-children', blockId, children)
+									"
 									@double-click-block="(id) => emit('double-click-block', id)"
 									@exit-inline-edit="emit('exit-inline-edit')"
-									@slash-command-select="(cmd: SlashCommand, blockId: string) => emit('slash-command-select', cmd, blockId)"
+									@slash-command-select="
+										(cmd: SlashCommand, blockId: string) =>
+											emit('slash-command-select', cmd, blockId)
+									"
 									@insert-block-after="(id: string) => emit('insert-block-after', id)"
 									@open-link-dialog="(id: string) => emit('open-link-dialog', id)"
 								/>
@@ -460,27 +448,9 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 				</div>
 
 				<!-- Block placeholder at bottom -->
-				<BlockPlaceholder
-					v-if="blocks.length > 0"
-					@click="emit('add-text-block')"
-				/>
+				<BlockPlaceholder v-if="blocks.length > 0" @click="emit('add-text-block')" />
 
-				<!-- Empty state -->
-				<button
-					v-if="blocks.length === 0"
-					type="button"
-					class="flex flex-col items-center justify-center gap-2 w-full h-60 border-2 border-dashed border-border-subtle rounded-lg my-4 cursor-pointer transition-[border-color,background-color] duration-(--motion-fast) hover:border-brand hover:bg-brand/[0.02]"
-					:aria-label="t('builder.canvas.emptyAction')"
-					@click="emit('add-text-block')"
-				>
-					<svg class="text-text-tertiary" aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<rect x="6" y="6" width="36" height="36" rx="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3" />
-						<line x1="24" y1="16" x2="24" y2="32" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-						<line x1="16" y1="24" x2="32" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-					</svg>
-					<span class="block text-sm font-medium text-text-secondary">{{ t('builder.canvas.emptyTitle') }}</span>
-					<span class="block text-caption text-text-tertiary">{{ t('builder.canvas.emptyHint') }}</span>
-				</button>
+				<CanvasEmptyState v-if="blocks.length === 0" @click="emit('add-text-block')" />
 			</div>
 
 			<!-- Slot for content below the email canvas (e.g. attachments) -->

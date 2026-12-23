@@ -16,6 +16,7 @@ import EmailBuilder from '../EmailBuilder.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { createBlock } from '../../utils/blocks';
 import { defaultTheme } from '../../defaults';
+import { shownText } from '../../__tests__/flatTree';
 import type { EditorBlock, TextBlockContent } from '../../types';
 
 function text(id: string, html: string): EditorBlock {
@@ -44,7 +45,7 @@ async function mountBuilder(blocks: EditorBlock[]) {
 describe('EmailBuilder version restore', () => {
 	it('renders a same-ids/different-content snapshot pushed through loadState', async () => {
 		const w = await mountBuilder([text('b-1', '<p>Current copy</p>')]);
-		expect(w.text()).toContain('Current copy');
+		expect(shownText(w.element)).toContain('Current copy');
 
 		const restored = [text('b-1', '<p>Yesterday copy</p>')];
 		(w.vm as unknown as { loadState: (s: unknown) => void }).loadState({
@@ -54,8 +55,8 @@ describe('EmailBuilder version restore', () => {
 		});
 		await flushPromises();
 
-		expect(w.text()).toContain('Yesterday copy');
-		expect(w.text()).not.toContain('Current copy');
+		expect(shownText(w.element)).toContain('Yesterday copy');
+		expect(shownText(w.element)).not.toContain('Current copy');
 		// The restore round-trips back to the host, so a save persists what the
 		// canvas shows.
 		const emitted = (w.emitted('update:blocks')?.at(-1)?.[0] ?? []) as EditorBlock[];
@@ -75,9 +76,9 @@ describe('EmailBuilder version restore', () => {
 		});
 		await flushPromises();
 
-		expect(w.text()).toContain('Alpha');
-		expect(w.text()).toContain('Beta');
-		expect(w.text()).not.toContain('Only block');
+		expect(shownText(w.element)).toContain('Alpha');
+		expect(shownText(w.element)).toContain('Beta');
+		expect(shownText(w.element)).not.toContain('Only block');
 	});
 
 	it('still ignores a same-ids echo arriving through the prop', async () => {
@@ -98,7 +99,7 @@ describe('EmailBuilder version restore', () => {
 		await w.setProps({ blocks: [text('b-1', '<p>Server echo</p>')] });
 		await flushPromises();
 
-		expect(w.text()).toContain('Unsaved edit');
-		expect(w.text()).not.toContain('Server echo');
+		expect(shownText(w.element)).toContain('Unsaved edit');
+		expect(shownText(w.element)).not.toContain('Server echo');
 	});
 });

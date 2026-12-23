@@ -1,4 +1,5 @@
-import type { EmailTheme, VariableType } from '@owlat/shared';
+import type { EditorBlock, EmailTheme, VariableType } from '@owlat/shared';
+import type { Placement } from './blocks/_module';
 
 /**
  * Target email client for render preview simulation.
@@ -16,6 +17,12 @@ export type ValidationLevel = 'skip' | 'soft' | 'strict';
 
 /** What happened to one Block between two versions of a template (`./templateDiff.ts`). */
 export type BlockChangeKind = 'added' | 'removed' | 'edited' | 'moved';
+
+/** Where a Block sits and how many pixels wide its space is. */
+export interface BlockFrame {
+	placement: Placement;
+	width: number;
+}
 
 export interface RenderOptions {
 	theme?: EmailTheme;
@@ -80,6 +87,18 @@ export interface RenderOptions {
 	 * never sets it.
 	 */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
+}
+
+/** Options of `renderCanvasBlock`. */
+export interface CanvasBlockOptions extends RenderOptions {
+	/** The space the Block sits in. Omit for a root Block. */
+	frame?: BlockFrame;
+	/**
+	 * Draws a composite's child instead of the Walker, given the space the email
+	 * leaves it. The editor puts its own editable children there, inside the
+	 * composite the email shows.
+	 */
+	renderChild?: (child: EditorBlock, frame: BlockFrame) => string;
 }
 
 /**
@@ -151,4 +170,6 @@ export interface RenderContext {
 	gmailAnnotations?: GmailAnnotations;
 	/** Blocks a comparison preview outlines, by id (`RenderOptions.diffOutlines`). */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
+	/** `CanvasBlockOptions.renderChild`; only the editor canvas sets it. */
+	renderChild?: CanvasBlockOptions['renderChild'];
 }

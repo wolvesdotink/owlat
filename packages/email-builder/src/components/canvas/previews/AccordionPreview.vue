@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import type { EditorBlock, EmailTheme, AccordionBlockContent, Variable } from '../../../types';
-import { blockBoxStyle } from '../../../utils/blocks';
-import { ChevronDownIcon } from '@coolicons/vue';
+import { EDITABLE_MARK, slotAtMark } from '../../../utils/canvasFragment';
+import { listStandIn, useCanvasBlock } from '../../../composables/useCanvasBlock';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
+import RenderedBlock from '../RenderedBlock.vue';
+import BlockEmptyState from './BlockEmptyState.vue';
 
 const { t } = useBuilderI18n();
 
-// Lazy import to break the circular dependency, as ContainerPreview does.
+// Lazy import to break the circular dependency, as NestedBlockList does.
 const DocumentBlock = defineAsyncComponent(() => import('../DocumentBlock.vue'));
 
 const props = defineProps<{
@@ -33,70 +35,91 @@ function sectionContentId(sectionId: string): string {
 	return `eb-accordion-${props.block.id}-${sectionId}`;
 }
 
-const wrapperStyles = computed(() => ({
-	...blockBoxStyle(props.block),
+const rendered = useCanvasBlock(() => ({
+	block: {
+		...props.block,
+		content: {
+			...content.value,
+			sections: content.value.sections.map((section, i) => ({
+				...section,
+				title: EDITABLE_MARK,
+				items: [listStandIn(`section-${i}`)],
+			})),
+		},
+	} as EditorBlock,
+	theme: props.theme,
 }));
+
+// The email's head CSS closes sections and shows the arrows where a client can
+// toggle them. It works on form controls the canvas does not have, so its
+// effect is applied here for the section that is open.
+const showSections = computed(() => {
+	const open = expandedIndex.value;
+	return (root: DocumentFragment) => {
+		const headers = Array.from(root.querySelectorAll<HTMLElement>('label'));
+		const bodies = Array.from(root.querySelectorAll<HTMLElement>('.owlat-acc-content'));
+		for (const [i, header] of headers.entries()) {
+			slotAtMark(header, `title-${i}`);
+			header.style.cursor = 'pointer';
+			const icon = header.querySelector<HTMLElement>('.owlat-acc-icon');
+			if (icon) {
+				icon.style.display = 'inline-block';
+				icon.style.transform = i === open ? 'rotate(180deg)' : '';
+			}
+			if (i !== open && bodies[i]) bodies[i].style.display = 'none';
+		}
+	};
+});
+
+/** The header's padding opens the section too, as the label does in the email. */
+function handleClick(event: MouseEvent) {
+	const header = event
+		.composedPath()
+		.find((node): node is Element => node instanceof Element && node.localName === 'label');
+	const root = header?.getRootNode();
+	if (!header || !(root instanceof ShadowRoot)) return;
+	expandedIndex.value = Array.from(root.querySelectorAll('label')).indexOf(
+		header as HTMLLabelElement
+	);
+}
 </script>
 
 <template>
-	<div :style="wrapperStyles">
-		<div class="flex flex-col" :style="{ borderRadius: content.borderRadius ? `${content.borderRadius}px` : undefined, overflow: content.borderRadius ? 'hidden' : undefined }">
-			<div
-				v-for="(section, idx) in content.sections"
-				:key="section.id"
-				class="border"
-				:style="{
-					borderColor: content.sectionBorderColor || '#e0e0e0',
-					borderTopWidth: idx === 0 ? '1px' : '0',
-				}"
+	<BlockEmptyState v-if="!rendered.html" :type="block.type" />
+	<RenderedBlock
+		v-else
+		:html="rendered.html"
+		:theme="theme"
+		:decorate="showSections"
+		@click="handleClick"
+	>
+		<template v-for="(section, idx) in content.sections" :key="section.id">
+			<button
+				:slot="`title-${idx}`"
+				type="button"
+				class="m-0 max-w-[calc(100%-28px)] cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit] [font:inherit]"
+				:aria-expanded="idx === expandedIndex"
+				:aria-controls="idx === expandedIndex ? sectionContentId(section.id) : undefined"
+				@click="expandedIndex = idx"
 			>
-				<button
-					type="button"
-					class="flex w-full items-center justify-between py-3 px-4 text-left cursor-pointer"
-					:aria-expanded="idx === expandedIndex"
-					:aria-controls="idx === expandedIndex ? sectionContentId(section.id) : undefined"
-					@click="expandedIndex = idx"
-					:style="{
-						backgroundColor: content.headerBackgroundColor || '#f5f5f5',
-						color: content.headerTextColor || '#333333',
-						fontSize: `${content.headerFontSize || 16}px`,
-						fontFamily: theme.fontFamily || 'Arial, sans-serif',
-						fontWeight: '600',
-					}"
+				{{ section.title || t('builder.canvas.preview.untitledSection') }}
+			</button>
+			<div v-if="idx === expandedIndex" :id="sectionContentId(section.id)" :slot="`section-${idx}`">
+				<span
+					v-if="section.items.length === 0"
+					data-canvas-only
+					class="font-sans text-sm text-text-tertiary"
+					>{{ t('builder.canvas.preview.sectionPlaceholder') }}</span
 				>
-					<span>{{ section.title || t('builder.canvas.preview.untitledSection') }}</span>
-					<ChevronDownIcon
-						:size="16"
-						aria-hidden="true"
-						class="transition-transform duration-(--motion-moderate) ease-spring"
-						:class="{ '-rotate-90': idx !== expandedIndex }"
-						:style="{ color: content.iconColor || '#666666' }"
-					/>
-				</button>
-				<div
-					v-if="idx === expandedIndex"
-					:id="sectionContentId(section.id)"
-					class="py-3 px-4 text-sm"
-					:style="{
-						backgroundColor: content.contentBackgroundColor || '#ffffff',
-						color: theme.bodyTextColor || '#333333',
-					}"
-				>
-					<span v-if="section.items.length === 0" class="text-text-tertiary">{{
-						t('builder.canvas.preview.sectionPlaceholder')
-					}}</span>
-					<template v-else>
-						<DocumentBlock
-							v-for="item in section.items"
-							:key="item.id"
-							:block="{ id: item.id, type: item.type, content: item.content } as EditorBlock"
-							:theme="theme"
-							:nested="true"
-							:variables="variables"
-						/>
-					</template>
-				</div>
+				<DocumentBlock
+					v-for="item in section.items"
+					:key="item.id"
+					:block="{ id: item.id, type: item.type, content: item.content } as EditorBlock"
+					:theme="theme"
+					:frame="rendered.frames[`section-${idx}`]"
+					:variables="variables"
+				/>
 			</div>
-		</div>
-	</div>
+		</template>
+	</RenderedBlock>
 </template>
