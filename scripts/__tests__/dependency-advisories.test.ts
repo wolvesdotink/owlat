@@ -55,8 +55,15 @@
  * left the body stream it had already created without an error listener, so a
  * server that then closed early crashed the process. The root override keeps
  * every consumer on one 7.x copy. The floor is asserted on the copies apps/api
- * (directly and through cheerio) and Nuxt resolve, and the copy apps/api
- * resolves must survive that response in a child process.
+ * and Nuxt resolve, and the copy apps/api resolves must survive that response
+ * in a child process.
+ *
+ * The gate blocks on domutils (GHSA-42h4-gpjh-8xhf and
+ * GHSA-67qx-9g9r-35qr, high). The fix exists only
+ * on 4.x, which dropped `isTag`, so a root override lifts every consumer to it
+ * and cheerio cannot come back: all of its selectors call `isTag`.
+ * The override is exact because 4.1.2 needs entities 9, which htmlparser2 12
+ * cannot use, so the browser would load a second copy of its tables.
  */
 
 import { execFile } from 'node:child_process';
@@ -94,7 +101,6 @@ const happyDomConsumers = ['apps/web', 'packages/ui', 'packages/email-builder'].
 
 const undiciConsumers = [
 	['apps/api', apiRequire],
-	['apps/api → cheerio', createRequire(apiRequire.resolve('cheerio/package.json'))],
 	['apps/web → nuxt', nuxtRequire],
 ] as const;
 
@@ -328,6 +334,20 @@ describe('happy-dom (GHSA-834v-8h66-3h79)', () => {
 		} finally {
 			await window.happyDOM.close();
 		}
+	});
+});
+
+describe('domutils (GHSA-42h4-gpjh-8xhf)', () => {
+	it('is a fixed release in every lockfile entry', () => {
+		const versions = [...LOCKFILE.matchAll(/\["domutils@([\d.]+)"/g)].map((match) => match[1]!);
+		expect(versions.length).toBeGreaterThan(0);
+		for (const version of versions) {
+			expect(atLeast(version, '4.1.0'), `domutils ${version}`).toBe(true);
+		}
+	});
+
+	it('has no cheerio in the lockfile, whose selectors break on domutils 4', () => {
+		expect(LOCKFILE).not.toMatch(/\["cheerio@/);
 	});
 });
 
