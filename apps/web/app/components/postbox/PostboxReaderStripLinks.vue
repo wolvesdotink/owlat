@@ -2,7 +2,7 @@
 /**
  * The calm reader's meta row (read on arrival §3): whatever the host puts in
  * front (the item you wait on, or "Reading this thread now"), then Full brief,
- * Read the exact wording, Why here? and Details, separated by quiet dots, and
+ * Ask, Read the exact wording, Why here? and Details, separated by quiet dots, and
  * a summary of what Details holds on the right. Shared by the brief strip and
  * the slim line that stands in for it. Presentational: everything emits.
  *
@@ -11,6 +11,9 @@
  */
 const props = defineProps<{
 	showFullBrief?: boolean;
+	showAsk?: boolean;
+	/** The ask box under the strip is open. */
+	askOpen?: boolean;
 	hasExactWording?: boolean;
 	showWhyHere?: boolean;
 	detailsOpen: boolean;
@@ -21,13 +24,14 @@ const emit = defineEmits<{
 	'toggle-details': [];
 	'why-here': [anchor: HTMLElement | null];
 	'full-brief': [];
+	ask: [];
 	'exact-wording': [];
 }>();
 
 const { t } = useI18n();
 const whyEl = ref<HTMLElement | null>(null);
 
-type Link = { id: string; label: string; run: () => void; testid: string };
+type Link = { id: string; label: string; run: () => void; testid: string; expanded?: boolean };
 const links = computed<Link[]>(() => [
 	...(props.showFullBrief
 		? [
@@ -36,6 +40,17 @@ const links = computed<Link[]>(() => [
 					label: t('postbox.reader.strip.fullBrief'),
 					run: () => emit('full-brief'),
 					testid: 'strip-full-brief',
+				},
+			]
+		: []),
+	...(props.showAsk
+		? [
+				{
+					id: 'ask',
+					label: t('postbox.reader.header.ask'),
+					run: () => emit('ask'),
+					testid: 'strip-ask',
+					expanded: props.askOpen === true,
 				},
 			]
 		: []),
@@ -76,6 +91,7 @@ const LINK = 'text-text-secondary hover:text-text-primary hover:underline';
 				:ref="link.id === 'why' ? (el) => (whyEl = el as HTMLElement | null) : undefined"
 				type="button"
 				:class="LINK"
+				:aria-expanded="link.expanded"
 				:data-testid="link.testid"
 				@click="link.run"
 			>

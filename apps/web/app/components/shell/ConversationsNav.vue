@@ -8,6 +8,7 @@ import {
 	InboxIcon,
 	ReplyAllIcon,
 	RobotIcon,
+	SparklesIcon,
 } from '@coolicons/vue';
 import { navIcon } from '~/lib/navIcons';
 import { openMailboxGroupKey } from '~/composables/useShellSidebarPrefs';
@@ -20,7 +21,7 @@ import { useSidebarMailFolders } from '~/composables/shell/useSidebarMailFolders
  * sidebar lists the work, not pages). Three pinned destinations — the
  * Workbench (one tab per inbox), the Answer queue, All inboxes — then every inbox the viewer reads with its
  * latest conversations and one status each (the open one shows its folders instead), the team inbox for owners/admins,
- * chat, and Knowledge for every member while it is on. Collapsed (the icon rail) it keeps the pinned icons and one swatch
+ * chat, and the Assistant and Knowledge for every member while they are on. Collapsed (the icon rail) it keeps the pinned icons and one swatch
  * per inbox with its mark or initials, its unread count and a highlight on the
  * inbox that is open. Every inbox, folded or not, takes a message drag from a
  * Postbox list into that mailbox (`usePostboxMailboxDropTargets`).
@@ -47,11 +48,31 @@ const showChat = computed(() => isAdmin.value && isEnabled('chat'));
 const showRoleSkeleton = computed(
 	() => isRoleLoading.value && (isEnabled('inbox') || isEnabled('chat'))
 );
-// Knowledge is for every member (the welcome page promises it to all), so it
-// is gated on the feature alone. Named with the navigation table's own key, so
-// the sidebar and ⌘K say the same word.
-const showKnowledge = computed(() => isEnabled('ai.knowledge'));
-const KNOWLEDGE_HREF = '/dashboard/knowledge';
+// The Assistant and Knowledge are for every member (the welcome page promises
+// them to all), so each is gated on its feature alone. Named with the
+// navigation table's own keys, so the sidebar and ⌘K say the same word.
+const tools = computed(() => [
+	...(isEnabled('ai.assistant')
+		? [
+				{
+					to: '/dashboard/assistant',
+					icon: SparklesIcon,
+					label: t('shared.dashboardNavigation.sections.assistant'),
+					testid: 'shell-nav-assistant',
+				},
+			]
+		: []),
+	...(isEnabled('ai.knowledge')
+		? [
+				{
+					to: '/dashboard/knowledge',
+					icon: BrainIcon,
+					label: t('shared.dashboardNavigation.sections.knowledge'),
+					testid: 'shell-nav-knowledge',
+				},
+			]
+		: []),
+]);
 const TEAM_INBOX_HREF = '/dashboard/inbox';
 
 const pinned = computed(() => [
@@ -232,16 +253,16 @@ function isActive(to: string, exact: boolean): boolean {
 					<ChatCircleIcon class="size-4.5" />
 				</NuxtLink>
 			</UiTooltip>
-			<UiTooltip v-if="showKnowledge" :text="t('shared.dashboardNavigation.sections.knowledge')">
+			<UiTooltip v-for="tool in tools" :key="tool.to" :text="tool.label">
 				<NuxtLink
-					:to="KNOWLEDGE_HREF"
-					:aria-label="t('shared.dashboardNavigation.sections.knowledge')"
-					:aria-current="isActive(KNOWLEDGE_HREF, false) ? 'page' : undefined"
+					:to="tool.to"
+					:aria-label="tool.label"
+					:aria-current="isActive(tool.to, false) ? 'page' : undefined"
 					class="flex justify-center rounded-lg py-2 hover:bg-(--surface-2-hover) hover:text-text-primary"
-					:class="isActive(KNOWLEDGE_HREF, false) ? 'text-brand' : 'text-text-tertiary'"
-					data-testid="shell-nav-knowledge"
+					:class="isActive(tool.to, false) ? 'text-brand' : 'text-text-tertiary'"
+					:data-testid="tool.testid"
 				>
-					<component :is="navIcon(BrainIcon, isActive(KNOWLEDGE_HREF, false))" class="size-4.5" />
+					<component :is="navIcon(tool.icon, isActive(tool.to, false))" class="size-4.5" />
 				</NuxtLink>
 			</UiTooltip>
 			<UiTooltip v-for="item in extraItems" :key="item.href" :text="t(item.name)">
@@ -256,29 +277,27 @@ function isActive(to: string, exact: boolean): boolean {
 		</template>
 
 		<template v-else>
-			<!-- Knowledge is a fixed destination: it sits with the pinned rows, above
-			     the inbox tree, which grows with mail and used to push it below the
-			     fold on a laptop screen. -->
+			<!-- Fixed destinations sit with the pinned rows, above the inbox tree, which
+			     grows with mail and would push them below the fold on a laptop. -->
 			<NuxtLink
-				v-if="showKnowledge"
-				:to="KNOWLEDGE_HREF"
-				:aria-current="isActive(KNOWLEDGE_HREF, false) ? 'page' : undefined"
+				v-for="tool in tools"
+				:key="tool.to"
+				:to="tool.to"
+				:aria-current="isActive(tool.to, false) ? 'page' : undefined"
 				class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors"
 				:class="
-					isActive(KNOWLEDGE_HREF, false)
+					isActive(tool.to, false)
 						? 'bg-(--surface-2-selected) text-text-primary'
 						: 'text-text-secondary hover:bg-(--surface-2-hover) hover:text-text-primary'
 				"
-				data-testid="shell-nav-knowledge"
+				:data-testid="tool.testid"
 			>
 				<component
-					:is="navIcon(BrainIcon, isActive(KNOWLEDGE_HREF, false))"
+					:is="navIcon(tool.icon, isActive(tool.to, false))"
 					class="size-4.5 shrink-0"
-					:class="isActive(KNOWLEDGE_HREF, false) ? 'text-brand' : 'text-text-tertiary'"
+					:class="isActive(tool.to, false) ? 'text-brand' : 'text-text-tertiary'"
 				/>
-				<span class="flex-1 truncate">{{
-					t('shared.dashboardNavigation.sections.knowledge')
-				}}</span>
+				<span class="flex-1 truncate">{{ tool.label }}</span>
 			</NuxtLink>
 			<div
 				v-if="inboxes.length > 0 || showTeamInbox"

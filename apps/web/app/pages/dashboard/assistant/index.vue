@@ -103,10 +103,17 @@ const sendQuestion = (text: string) => {
 	return send(text);
 };
 
+// One example per kind of work, and only what this workspace has switched on:
+// an example the assistant has no data for is a bad first answer.
+const { isEnabled } = useFeatureFlag();
 const examplePrompts = computed(() => [
-	t('dashboard.assistant.index.examplePrompts.performance'),
-	t('dashboard.assistant.index.examplePrompts.engagedContacts'),
-	t('dashboard.assistant.index.examplePrompts.reEngagement'),
+	...(isEnabled('postbox') || isEnabled('mail.external')
+		? [t('dashboard.assistant.index.examplePrompts.mail')]
+		: []),
+	t('dashboard.assistant.index.examplePrompts.reply'),
+	isEnabled('campaigns')
+		? t('dashboard.assistant.index.examplePrompts.performance')
+		: t('dashboard.assistant.index.examplePrompts.delivery'),
 ]);
 
 const onExample = (prompt: string) => {
@@ -379,6 +386,7 @@ const cancelRename = () => {
 								:key="prompt"
 								type="button"
 								class="text-left text-sm px-4 py-2.5 rounded-xl bg-surface-1 shadow-surface-1 text-text-secondary hover:bg-bg-surface-hover hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+								data-testid="assistant-example"
 								@click="onExample(prompt)"
 							>
 								{{ prompt }}
