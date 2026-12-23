@@ -1094,7 +1094,8 @@
 				"truncated": "Hier ließen sich nicht alle Punkte laden. Im E-Mail-Verlauf steht alles.",
 				"closedTruncated": "Ältere erledigte Punkte sind nicht aufgeführt.",
 				"pagesLoading": "Weitere Punkte dieses Verlaufs werden noch geladen.",
-				"pagesTruncated": "Dieser Verlauf hat mehr Punkte, als hier stehen, vielleicht auch zu prüfende Bitten. Im E-Mail-Verlauf steht alles."
+				"pagesTruncated": "Dieser Verlauf hat mehr Punkte, als hier stehen, vielleicht auch zu prüfende Bitten. Im E-Mail-Verlauf steht alles.",
+				"proposals": "{count} mögliche Aufgabe, nicht nachverfolgt | {count} mögliche Aufgaben, nicht nachverfolgt"
 			},
 			"item": {
 				"due": "fällig {date}",

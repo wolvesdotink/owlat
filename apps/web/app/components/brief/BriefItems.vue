@@ -9,6 +9,9 @@
  * (`total`, tracked items only: unconfirmed proposals are compared apart), not
  * from the items loaded so far; while more pages are on their way, or the walk
  * was cut, the list says so. The empty assurance needs every page in.
+ *
+ * Several unconfirmed proposals (meeting notes, a forwarded thread) fold into
+ * one line under the tracked items; a single one stays in the list.
  */
 import type { BriefItemView } from '../../../../api/convex/mail/interpret/briefShape';
 import type { BriefAction } from '~/utils/threadBriefItems';
@@ -42,6 +45,15 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const title = computed(() => t(`components.brief.items.${props.kind}`));
+const proposals = computed(() =>
+	props.items.filter((i) => i.status === 'open' && i.verify === 'proposal')
+);
+/** Picking items for an answer needs every row on screen. */
+const isFolding = computed(() => !props.selectable && proposals.value.length > 1);
+const listed = computed(() =>
+	isFolding.value ? props.items.filter((i) => !proposals.value.includes(i)) : props.items
+);
+const isProposalsShown = ref(false);
 /** Open TRACKED items on screen: the counters (`total`) count tracked items only. */
 const loadedTracked = computed(
 	() => props.items.filter((i) => i.status === 'open' && i.verify !== 'proposal').length
@@ -66,9 +78,9 @@ const note = computed(() =>
 		:note="items.length > 0 || isShort ? note : undefined"
 		:heading-id="`brief-${kind}`"
 	>
-		<ul v-if="items.length > 0" :data-testid="`brief-items-${kind}`">
+		<ul v-if="listed.length > 0" :data-testid="`brief-items-${kind}`">
 			<BriefItem
-				v-for="item in items"
+				v-for="item in listed"
 				:key="item.id"
 				:item="item"
 				:selectable="selectable"
@@ -80,6 +92,25 @@ const note = computed(() =>
 				@toggle-select="emit('toggle-select', item)"
 			/>
 		</ul>
+		<UiDisclosure
+			v-if="isFolding"
+			v-model="isProposalsShown"
+			:class="{ 'mt-2': listed.length > 0 }"
+			:label="t('components.brief.items.proposals', { count: proposals.length }, proposals.length)"
+			:data-testid="`brief-items-${kind}-proposals`"
+		>
+			<ul>
+				<BriefItem
+					v-for="item in proposals"
+					:key="item.id"
+					:item="item"
+					:compact="compact"
+					:addressed-in-draft="addressed?.has(item.id)"
+					:hide-actions="hideActions"
+					@react="(action) => emit('react', item, action)"
+				/>
+			</ul>
+		</UiDisclosure>
 		<p
 			v-if="isShort"
 			class="text-sm text-text-secondary"

@@ -41,6 +41,7 @@ import type {
 } from './reduceInput';
 import { resolveDue } from './dueDate';
 import { isReplyExpectingIntent } from '../ai/replyIntent';
+import { isMeetingRecap } from '../needsReplyHeuristic';
 
 // ── Input ──────────────────────────────────────────────────────────────────
 
@@ -253,6 +254,7 @@ export interface ToReduceOptions {
 	latestSuppressed?: 'short' | 'security';
 	/** We wrote the message (a sent message or a team reply). */
 	isOurs?: boolean;
+	subject?: string;
 }
 
 /** Grounded + verified proposals → the reducer input. Pure. */
@@ -270,6 +272,16 @@ export function toReduceResult(
 	// else would turn into a "you're waiting on them" nudge for a conversation
 	// we closed. Our own promises in it stay, and so do its transitions.
 	const isClosingOurs = opts.isOurs === true && !isReplyExpectingIntent(output.replyIntent);
+
+	// Meeting notes list what was agreed, and the reader was most likely there.
+	// Their action items are suggestions to pick from, not work the mail hands out.
+	const isRecap =
+		opts.isOurs !== true &&
+		isMeetingRecap({
+			fromAddress: opts.participants.find((p) => p.role === 'from')?.email,
+			subject: opts.subject,
+			isInformational: output.replyIntent === 'informational_update',
+		});
 
 	const items: ReduceItem[] = [];
 	for (const [i, g] of grounding.items.entries()) {
@@ -318,13 +330,14 @@ export function toReduceResult(
 			evidence: evidenceOf(g, opts.canonicalText),
 			// Forwarded-, signature- or disclaimer-only items, and mixed ones whose
 			// fresh quotes did not verify, are proposals (ground.ts).
-			verify: !tracked
-				? 'proposal'
-				: !opts.checked.has(id)
-					? 'na'
-					: verdict === 'supported'
-						? 'passed'
-						: 'proposal',
+			verify:
+				!tracked || isRecap
+					? 'proposal'
+					: !opts.checked.has(id)
+						? 'na'
+						: verdict === 'supported'
+							? 'passed'
+							: 'proposal',
 			isReviewNeeded: g.needsReview,
 		});
 	}

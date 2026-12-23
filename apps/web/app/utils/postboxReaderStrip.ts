@@ -78,8 +78,15 @@ export interface ReaderStripInput {
 
 const META: ReaderStrip = { kind: 'meta', note: null };
 
+/**
+ * The item the strip names: a tracked one first. An unconfirmed one ("Check
+ * this") only when it is the only one. A mail that suggests several, such as
+ * meeting notes, leaves them to the full brief.
+ */
 function firstOpen(items: readonly BriefItemView[] | undefined): BriefItemView | null {
-	return items?.find((item) => item.status === 'open') ?? null;
+	const open = items?.filter((item) => item.status === 'open') ?? [];
+	const tracked = open.find((item) => item.verify !== 'proposal');
+	return tracked ?? (open.length === 1 ? open[0]! : null);
 }
 
 export function resolveReaderStrip(input: ReaderStripInput): ReaderStrip {

@@ -402,6 +402,7 @@ export async function runOnce(
 			checked: new Set(claims.map((c) => c.id)),
 			...(latestSuppressed ? { latestSuppressed } : {}),
 			isOurs: loaded.direction === 'outbound',
+			subject: scoped.subject,
 		});
 		const run = runStatusOf({
 			grounding,

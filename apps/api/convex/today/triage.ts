@@ -20,8 +20,12 @@
  *     known contact, and the model never refined it" (AI off, or it failed).
  *     That is how a first mail from a new client looks, so it counts as a
  *     person. `other` from the model or the user is really "none of these".
+ *
+ * Meeting notes a notetaker mails out are routine whatever the category says:
+ * the reader was most likely in the meeting.
  */
 
+import { isMeetingRecap } from '../mail/needsReplyHeuristic';
 import { FILED_CATEGORIES, type FiledCategory, isFiledCategory } from '@owlat/shared/threadStatus';
 
 export type WorkbenchBucket = 'important' | 'routine' | FiledCategory;
@@ -34,6 +38,8 @@ export interface TriageInput {
 	/** `classifyMailCategory` for the latest message; used only when `category` is absent. */
 	heuristic?: string | null;
 	subject: string;
+	/** The latest message's sender. */
+	fromAddress?: string;
 }
 
 export interface Triage {
@@ -60,6 +66,8 @@ export function triageThread(input: TriageInput): Triage {
 	const stored = input.category ?? null;
 	const label = stored?.label ?? input.heuristic ?? null;
 
+	const isFiled = label !== null && isFiledCategory(label);
+	if (!isFiled && isMeetingRecap(input)) return { bucket: 'routine', reason: null };
 	if (label === null) return { bucket: 'important', reason: 'new_sender' };
 	if (label === 'person') return { bucket: 'important', reason: 'person' };
 	if (label === 'other') {

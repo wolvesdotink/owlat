@@ -14,6 +14,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
 import ThreadBrief from '../ThreadBrief.vue';
 import { createTestI18n, expectFullyLocalized, i18nStubs } from '~/__tests__/i18n';
 import { briefView, evidence, item, T0 } from '~/utils/__tests__/threadBriefFixtures';
@@ -66,6 +67,7 @@ function mountBrief(props: Record<string, unknown> = {}) {
 			components: {
 				UiSkeleton: Plain,
 				UiAvatar: Plain,
+				UiDisclosure,
 				PostboxOverflowMenu: MenuStub,
 				NuxtLink: LinkStub,
 			},
@@ -174,6 +176,29 @@ describe('ThreadBrief', () => {
 		expect(contract.find('[data-testid="brief-item-menu-hint"]').exists()).toBe(true);
 		await contract.get('[data-action="markDone"]').trigger('click');
 		expect(w.emitted('react')?.[0]?.[1]).toBe('markDone');
+	});
+
+	it('folds several proposals under the tracked items, and keeps them within reach', async () => {
+		const brief = briefView({
+			forYou: [
+				item({ id: 't', text: 'Approve the quote' }),
+				item({ id: 'p1', text: 'Book the room', verify: 'proposal' }),
+				item({ id: 'p2', text: 'Send the schedule', verify: 'proposal' }),
+			],
+		});
+		const w = mountBrief({ brief });
+		const listed = w.findAll('[data-testid="brief-items-forYou"] [data-testid="brief-item"]');
+		expect(listed.map((i) => i.text())).toEqual([expect.stringContaining('Approve the quote')]);
+		const fold = w.get('[data-testid="brief-items-forYou-proposals"]');
+		const toggle = fold.get('button');
+		expect(toggle.text()).toBe('2 possible to-dos, not tracked');
+		expect(toggle.attributes('aria-expanded')).toBe('false');
+
+		await toggle.trigger('click');
+		expect(toggle.attributes('aria-expanded')).toBe('true');
+		await fold.findAll('[data-testid="brief-item-primary"]')[1]!.trigger('click');
+		const [reacted, action] = w.emitted('react')![0]!;
+		expect([(reacted as { id: string }).id, action]).toEqual(['p2', 'confirmProposal']);
 	});
 
 	it('lets a phone confirm a proposal from the ⋯ menu', async () => {

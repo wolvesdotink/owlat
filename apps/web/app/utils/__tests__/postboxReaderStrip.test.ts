@@ -46,6 +46,29 @@ describe('resolveReaderStrip', () => {
 		expect(strip.kind === 'brief' && strip.waiting).toBeNull();
 	});
 
+	it('names a tracked item before an unconfirmed one', () => {
+		const strip = resolveReaderStrip({
+			...base,
+			brief: briefView({
+				forYou: [
+					item({ id: 'i_maybe', text: 'Book the room', verify: 'proposal' }),
+					item({ id: 'i_tracked', text: 'Approve the quote' }),
+				],
+			}),
+		});
+		expect(strip.kind === 'brief' && strip.owe?.id).toBe('i_tracked');
+	});
+
+	it('names an unconfirmed item only when it is the only one', () => {
+		const maybe = (id: string) => item({ id, text: id, verify: 'proposal' });
+		const oweOf = (forYou: ReturnType<typeof maybe>[]) => {
+			const strip = resolveReaderStrip({ ...base, brief: briefView({ forYou }) });
+			return strip.kind === 'brief' ? (strip.owe?.id ?? null) : undefined;
+		};
+		expect(oweOf([maybe('i_one')])).toBe('i_one');
+		expect(oweOf([maybe('i_one'), maybe('i_two')])).toBeNull();
+	});
+
 	it('quotes the gist when the brief has items but no latest line', () => {
 		const strip = resolveReaderStrip({ ...base, gist, brief: briefView({ latest: [] }) });
 		expect(strip.kind === 'brief' && strip.lead).toEqual({ kind: 'gist', gist });

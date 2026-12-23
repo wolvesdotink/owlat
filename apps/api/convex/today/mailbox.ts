@@ -238,7 +238,12 @@ export const digest = publicQuery({
 			if (visit && visit.visitedAt >= thread.lastMessageAt) continue; // already seen
 
 			const { stored, heuristic } = await categoryOf(ctx, thread, latest);
-			const triage = triageThread({ category: stored, heuristic, subject: latest.subject });
+			const triage = triageThread({
+				category: stored,
+				heuristic,
+				subject: latest.subject,
+				fromAddress: latest.fromAddress,
+			});
 			// Newsletters, notifications and the like are counted, never listed —
 			// not even when the viewer once opened an earlier issue of the thread.
 			if (isFiledBucket(triage.bucket)) {
