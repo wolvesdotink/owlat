@@ -30,8 +30,22 @@ const alignmentDescription = computed(() => {
 	return detail ? t(detail) : t('components.postbox.postboxComposerGuards.alignment.fallback');
 });
 
+/**
+ * The finding the attachment dialog quotes, taken when the dialog opens.
+ * Working it out reads the whole draft, so the closed dialog must not follow
+ * the draft: that would repeat the check on every keystroke.
+ */
+const attachmentHint = shallowRef<ComposerGuards['attachmentHint']>(null);
+watch(
+	() => props.guards.attachment.open,
+	(open) => {
+		if (open) attachmentHint.value = props.guards.attachmentHint;
+	},
+	{ immediate: true }
+);
+
 const attachmentCopy = computed(() => {
-	const hint = props.guards.attachmentHint;
+	const hint = attachmentHint.value;
 	const kind = hint?.kind === 'forwardedQuote' ? 'forward' : 'mention';
 	return {
 		title: t(`components.postbox.postboxComposerGuards.attachment.${kind}Title`),
@@ -40,7 +54,6 @@ const attachmentCopy = computed(() => {
 		}),
 	};
 });
-
 </script>
 
 <template>

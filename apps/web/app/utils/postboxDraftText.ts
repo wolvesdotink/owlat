@@ -78,9 +78,16 @@ export interface DraftTextParts {
 /** Split a draft body into its fresh and quoted halves, each as plain text. */
 export function draftTextParts(bodyHtml: string): DraftTextParts {
 	const split = splitQuotedHtml(bodyHtml);
+	let quoted: string | undefined;
 	return {
 		fresh: draftPlainText(split.fresh),
-		quoted: draftPlainText(split.quoted),
+		// Built when a caller asks. The composer splits the draft while the person
+		// types, the quoted mail can be hundreds of kilobytes, and most callers
+		// read only what the sender wrote.
+		get quoted() {
+			quoted ??= draftPlainText(split.quoted);
+			return quoted;
+		},
 		hasQuote: split.hasQuote,
 		freshHtml: split.fresh,
 	};
