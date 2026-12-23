@@ -62,5 +62,9 @@
  *      column names as text. A hidden column takes its width with it. The
  *      header, footer, striped rows and coloured cells keep their text
  *      colour in dark mode.
+ *   13  Text and raw HTML blocks keep strikethrough, center, font, common
+ *      presentational attributes, background images over http(s) and more
+ *      inline styles. Negative margins and functions such as expression()
+ *      inside a colour or border are dropped.
  */
-export const EMAIL_RENDERER_VERSION = 12;
+export const EMAIL_RENDERER_VERSION = 13;

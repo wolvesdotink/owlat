@@ -203,3 +203,182 @@ describe('sanitizeRawHtml — keeps safe HTML intact', () => {
 		expect(sanitizeRawHtml('')).toBe('');
 	});
 });
+
+describe('sanitizeRawHtml — email layout markup', () => {
+	it.each([
+		'<center>x</center>',
+		'<font color="#cc0000" face="Arial, sans-serif" size="4">x</font>',
+		'<s>old</s><strike>older</strike>',
+		'<p align="center">x</p>',
+		'<h2 align="right">x</h2>',
+		'<div align="center">x</div>',
+		'<hr align="center" width="80%" size="1" color="#dddddd" noshade />',
+		'<img src="https://example.com/a.png" alt="" width="20" height="20" align="left" border="0" hspace="4" vspace="4" />',
+		'<table role="presentation" height="80" background="https://example.com/bg.png"><tbody valign="top"><tr><td background="http://example.com/bg.png" nowrap>x</td></tr></tbody></table>',
+	])('keeps: %s', (html) => {
+		expect(sanitizeRawHtml(html)).toBe(html);
+	});
+
+	it.each([
+		'background:#fff',
+		'background:rgba(0, 0, 0, 0.5)',
+		"background:#eee url('https://example.com/bg.png') no-repeat center / cover",
+		'background:linear-gradient(90deg, #fff 0%, rgba(0,0,0,.2) 100%)',
+		'background-image:url(https://example.com/a.png?x=1)',
+		'background-image:url(https://example.com/a.png), linear-gradient(#fff, #000)',
+		'background-position:50% 0',
+		'background-repeat:no-repeat',
+		'background-size:cover',
+		'border-top:1px solid #ccc',
+		'border-color:#ccc',
+		'border-style:solid dashed',
+		'border-width:1px 0',
+		'border-collapse:collapse',
+		'border-spacing:0',
+		'padding-left:12px',
+		'margin:0 auto',
+		'margin-bottom:1.5em',
+		'min-width:200px',
+		'min-height:20px',
+		'max-height:200px',
+		'display:inline-block',
+		'display:none',
+		'vertical-align:middle',
+		'white-space:nowrap',
+		'word-break:break-word',
+		'overflow-wrap:break-word',
+		'word-wrap:break-word',
+		'letter-spacing:-0.5px',
+		'text-transform:uppercase',
+		'list-style-type:square',
+		'table-layout:fixed',
+		'mso-line-height-rule:exactly',
+		'mso-table-lspace:0pt',
+		'mso-table-rspace:0pt',
+		'mso-padding-alt:0 12px',
+		'color:hsl(210 80% 70% / 0.9)',
+		'color:#333 !important',
+	])('keeps the style %s', (style) => {
+		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe(`<p style="${style}">x</p>`);
+	});
+});
+
+describe('sanitizeRawHtml — attacks on the email layout markup', () => {
+	it.each([
+		'<center onclick="alert(1)">x</center>',
+		'<font color="red" onmouseover="alert(1)">x</font>',
+		'<font color="&quot; onload=alert(1) x=&quot;">x</font>',
+		'<font face="x&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</font>',
+		'<svg><font color="red"><script>alert(1)</script></font></svg>',
+		'<math><center><style><img src=x onerror=alert(1)></style></center></math>',
+		'<strike><scr<script>ipt>alert(1)</script></strike>',
+		'<hr color="red" onfocus="alert(1)">',
+	])('leaves no active content in: %s', (html) => {
+		const out = sanitizeRawHtml(html);
+		// Quotes and angle brackets inside a kept value stay escaped, so the only
+		// markup left is what a parser sees outside attribute values.
+		const markup = out.replace(/"[^"]*"/g, '""');
+		assertNoDanger(markup);
+	});
+
+	it.each([
+		'javascript:alert(1)',
+		'java&#9;script:alert(1)',
+		'&#106;avascript:alert(1)',
+		'vbscript:x',
+		'data:text/html,<script>alert(1)</script>',
+		'data:image/svg+xml,<svg onload=alert(1)>',
+		'//evil.example/x.png',
+		'mailto:a@example.com',
+		'file:///etc/passwd',
+	])('drops a table or cell background of %s', (url) => {
+		expect(
+			sanitizeRawHtml(`<table background="${url}"><tr><td background="${url}">x</td></tr></table>`)
+		).toBe('<table><tr><td>x</td></tr></table>');
+	});
+
+	it.each([
+		// Images from anywhere but http(s), and escapes or comments that hide one.
+		'background:url(javascript:alert(1))',
+		"background:url('javascript:alert(1)')",
+		'background:URL(JaVaScRiPt:alert(1))',
+		'background:u\\72l(javascript:alert(1))',
+		'background:url(\\6aavascript:alert(1))',
+		'background:url(/**/javascript:alert(1))',
+		'background-image:url(data:text/html,x)',
+		'background-image:url(data:image/svg+xml;base64,PHN2Zz4=)',
+		'background-image:url(//evil.example/x.png)',
+		'background-image:url(relative.png)',
+		'background-image:url(https://example.com/a.png), url(javascript:alert(1))',
+		'background-image:url(https://example.com/a.png) expression(alert(1))',
+		'background-image:-webkit-image-set(url(javascript:x) 1x)',
+		'background-image:element(#x)',
+		'background-image:expression(alert(1))',
+		'background:expression(alert(1))',
+		// Code through other properties.
+		'color:expression(alert(1))',
+		'color:exp/**/ression(alert(1))',
+		'background-color:url(javascript:alert(1))',
+		'border:expression(alert(1))',
+		'border-color:expression(alert(1))',
+		'width:expression(alert(1))',
+		'behavior:url(x.htc)',
+		'-moz-binding:url(https://evil.example/x.xml)',
+		'list-style-type:url(javascript:alert(1))',
+		'list-style-image:url(https://evil.example/x.png)',
+		'filter:progid:DXImageTransform.Microsoft.AlphaImageLoader(src=x)',
+		'cursor:url(https://evil.example/x.cur), auto',
+		'content:url(https://evil.example/x)',
+		// Covering the page or lying over other content.
+		'position:fixed',
+		'position:absolute',
+		'top:0',
+		'inset:0',
+		'z-index:9999',
+		'transform:scale(100)',
+		'opacity:0',
+		'float:left',
+		'pointer-events:none',
+		'margin:-500px',
+		'margin:0 0 -500px',
+		'margin-top:-500px',
+		'margin-left:calc(0px - 500px)',
+		'letter-spacing:-500px',
+		'text-indent:-500px',
+		'display:fixed',
+		'mso-hide:all',
+		'mso-element:header',
+	])('drops the style %s', (style) => {
+		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe('<p>x</p>');
+	});
+
+	it('keeps style breakouts inside the attribute', () => {
+		const out = sanitizeRawHtml(
+			`<p style='background:url("https://example.com/a.png");font-family:"x><img src=x onerror=alert(1)>"'>x</p>`
+		);
+		expect(out).toBe('<p style="background:url(&quot;https://example.com/a.png&quot;)">x</p>');
+	});
+
+	it('still drops style elements and conditional comments with their content', () => {
+		expect(
+			sanitizeRawHtml('<style>p{color:red}</style><!--[if mso]><table><tr><td><![endif]-->x')
+		).toBe('x');
+	});
+
+	it('reads a long hostile background once', () => {
+		const hostile = `url(https://example.com/${'a'.repeat(20)}) `.repeat(5000);
+		expect(sanitizeRawHtml(`<p style="background:${hostile}(">x</p>`)).toBe('<p>x</p>');
+	});
+
+	// Backtracking over these would double with every repeat and never end.
+	it.each([
+		'color:oklab(1)',
+		'color:oklch(1)',
+		'background:repeating-linear-gradient(red)',
+		'background:linear-gradient(oklab(1))',
+	])('refuses many repeats of %s without retrying each one', (style) => {
+		const [property, value] = style.split(/:(.*)/) as [string, string];
+		expect(sanitizeRawHtml(`<p style="${property}:${value.repeat(500)}!">x</p>`)).toBe('<p>x</p>');
+		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe(`<p style="${style}">x</p>`);
+	});
+});

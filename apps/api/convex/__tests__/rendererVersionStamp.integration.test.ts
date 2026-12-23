@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 12 since data tables read out, stack and darken correctly', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(12);
+	it('is 13 since strikethrough and common email markup reach the sent email', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(13);
 	});
 });
 
