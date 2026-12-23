@@ -196,7 +196,7 @@ const granted = computed(() =>
 									{{ t(`${base}.form.areas.${row.key}.description`) }}
 								</p>
 							</div>
-							<div class="flex shrink-0 gap-1.5">
+							<div class="flex shrink-0 flex-wrap gap-1.5">
 								<!-- The API's own scope name, which the docs and a 403 answer use. -->
 								<UiTooltip
 									v-for="scope in row.scopes"
