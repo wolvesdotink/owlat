@@ -9205,7 +9205,8 @@
 						"open": "{count} weiterhin ohne Zuordnung",
 						"summary": "Bounces und Beschwerden ohne passende Sendung (30 Tage): {total} · {breakdown}",
 						"suppressed": "{count} per Adresse unterdrückt"
-					}
+					},
+					"emptyCards": "Noch nichts zu zeigen: {cards}"
 				},
 				"migrate": {
 					"connect": {

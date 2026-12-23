@@ -37,7 +37,9 @@ import RampPresetPicker from '~/components/delivery/RampPresetPicker.vue';
 import MeasurementGateList from '~/components/delivery/MeasurementGateList.vue';
 import PostmasterComplianceCard from '~/components/delivery/PostmasterComplianceCard.vue';
 import QueryBoundary from '~/components/ui/QueryBoundary.vue';
+import RateTrendCard from '~/components/delivery/RateTrendCard.vue';
 import ErrorAlert from '@owlat/ui/components/ui/ErrorAlert.vue';
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
 import {
 	adminNotice,
 	cellControl,
@@ -324,6 +326,8 @@ describe('the delivery hub page', () => {
 		components: {
 			UiQueryBoundary: QueryBoundary,
 			UiErrorAlert: ErrorAlert,
+			UiDisclosure,
+			DeliveryRateTrendCard: RateTrendCard,
 			DeliveryPostmasterComplianceCard: PostmasterComplianceCard,
 			DeliveryDomainTable: DomainTable,
 		},
@@ -391,15 +395,19 @@ describe('the delivery hub page', () => {
 		wrapper.unmount();
 	});
 
-	it('keeps both calm empty states when the two reads answered with nothing', () => {
+	it('folds both calm empty states, by name, when the two reads answered with nothing', async () => {
 		stubHubQueries([
 			[api.analytics.reputationQueries.getDeliveryDomainTable, { data: [] }],
 			[api.delivery.postmaster.getPostmasterStatus, { data: { connected: false, domains: [] } }],
 		]);
 		const wrapper = mount(DeliveryHubPage, { global: hubOptions });
 
-		expect(wrapper.find('[data-testid="postmaster-not-connected"]').exists()).toBe(true);
 		expect(wrapper.text()).toContain('No sending domains yet');
+		expect(wrapper.find('[data-testid="postmaster-not-connected"]').exists()).toBe(false);
+		const fold = wrapper.get('[data-testid="delivery-empty-cards"] button');
+		expect(fold.text()).toBe('Nothing to show yet: Delivery rate, Gmail compliance');
+		await fold.trigger('click');
+		expect(wrapper.find('[data-testid="postmaster-not-connected"]').exists()).toBe(true);
 		// The history read ANSWERED, with nothing, so the sentence about a young
 		// deployment is earned and stays.
 		expect(wrapper.text()).toContain('Collecting history');

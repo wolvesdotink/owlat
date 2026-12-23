@@ -17,6 +17,8 @@ const props = withDefaults(
 		heading?: string;
 		/** Offer the fix link. Off for viewers who cannot open the page it leads to. */
 		showAction?: boolean;
+		/** Name and chip only, where the reason stands right below. */
+		brief?: boolean;
 	}>(),
 	{ heading: undefined, showAction: true }
 );
@@ -43,9 +45,11 @@ const resolvedHeading = computed(
 				{{ localized(verdict.label) }}
 			</span>
 		</div>
-		<p class="flex-1 min-w-0 text-sm text-text-secondary">{{ localized(verdict.sentence) }}</p>
+		<p v-if="!brief" class="flex-1 min-w-0 text-sm text-text-secondary">
+			{{ localized(verdict.sentence) }}
+		</p>
 		<ReadinessActionLink
-			v-if="showAction && verdict.actionHref && verdict.actionLabel"
+			v-if="!brief && showAction && verdict.actionHref && verdict.actionLabel"
 			:href="verdict.actionHref"
 			:label="verdict.actionLabel"
 		/>

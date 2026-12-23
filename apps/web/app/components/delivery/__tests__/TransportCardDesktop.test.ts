@@ -25,12 +25,15 @@ const SUMMARY = {
 	infrastructure: null,
 };
 
+let summary: Record<string, unknown>;
+
 beforeEach(() => {
+	summary = SUMMARY;
 	openExternal.mockClear();
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
 	vi.stubGlobal('formatCompactRelativeTime', () => '');
 	vi.stubGlobal('useOrganizationQuery', () => ({
-		data: ref(SUMMARY),
+		data: ref(summary),
 		isLoading: ref(false),
 		error: ref(null),
 		refetch: vi.fn(),
@@ -51,9 +54,17 @@ function mountCard() {
 }
 
 describe('the hub transport card', () => {
+	it('stays away until a transport is set up: the readiness panel asks for one', () => {
+		expect(mountCard().text()).toBe('');
+		// Advanced routing can send without the main transport, so it is worth showing.
+		summary = { ...SUMMARY, advancedRoutingActive: true };
+		expect(mountCard().text()).toContain(en.components.delivery.transportCard.setUpSending);
+	});
+
 	it('links the transport editor in the browser build', () => {
+		summary = { ...SUMMARY, provider: 'ses', isKnownProvider: true, canSend: true };
 		const wrapper = mountCard();
-		expect(wrapper.text()).toContain(en.components.delivery.transportCard.setUpSending);
+		expect(wrapper.text()).toContain(en.components.delivery.transportCard.changeTransport);
 		expect(wrapper.find('[data-testid="instance-transport-notice"]').exists()).toBe(false);
 	});
 

@@ -14,7 +14,7 @@
  * read only for admins. Editing still happens on the admin-gated pages each
  * gate links to.
  */
-import type { ReadinessGate, ReadinessGateStatus } from '~/utils/deliveryReadiness';
+import type { ReadinessGate, ReadinessGateStatus, StreamVerdict } from '~/utils/deliveryReadiness';
 import { healthTextClass } from '~/utils/healthTone';
 import { useLocalized } from '~/composables/useLocalized';
 import { useDeliveryReadiness } from '~/composables/useDeliveryReadiness';
@@ -46,6 +46,11 @@ const passedGates = computed(
 	() => readiness.value?.gates.filter((g) => g.status === 'ready') ?? []
 );
 const showPassed = ref(false);
+/** An open gate below gives the same reason and link, so the verdict needs neither. */
+function isExplainedBelow(verdict: StreamVerdict): boolean {
+	const reason = localized(verdict.sentence);
+	return openGates.value.some((gate) => localized(gate.detail) === reason);
+}
 
 /** Both verdicts in one sentence, announced when a re-check changes them. */
 const announcement = computed(() =>
@@ -141,7 +146,7 @@ const GATE_ICON: Record<ReadinessGateStatus, IconComponent> = {
 					:key="verdict.stream"
 					class="rounded-lg border border-border-subtle px-3 py-3"
 				>
-					<DeliveryStreamVerdict :verdict="verdict" />
+					<DeliveryStreamVerdict :verdict="verdict" :brief="isExplainedBelow(verdict)" />
 				</li>
 			</ul>
 			<p class="sr-only" role="status">{{ announcement }}</p>

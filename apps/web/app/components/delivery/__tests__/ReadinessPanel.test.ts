@@ -100,15 +100,26 @@ describe('ReadinessPanel', () => {
 		const transactional = wrapper.find('[data-testid="stream-verdict-transactional"]');
 		expect(transactional.text()).toContain('Transactional');
 		expect(transactional.text()).toContain('Blocked');
-		expect(transactional.text()).toContain('No sender is set');
-		expect(transactional.find('a').attributes('href')).toBe(
-			'/dashboard/send/transactional?sender=edit'
-		);
 
 		const marketing = wrapper.find('[data-testid="stream-verdict-marketing"]');
 		expect(marketing.text()).toContain('Ready');
 		expect(marketing.text()).toContain('Campaigns can go out via Owlat MTA.');
 		expectFullyLocalized(wrapper);
+	});
+
+	it('gives a reason once: in the gate that explains it, not in the verdict too', () => {
+		state.readiness.value = readinessFor({
+			transactionalSender: { address: null, isDomainVerified: false },
+		});
+		const wrapper = mount(ReadinessPanel, { global });
+
+		expect(wrapper.text().split('No sender is set')).toHaveLength(2);
+		expect(
+			wrapper.findAll('a').filter((a) => a.attributes('href')?.includes('sender=edit'))
+		).toHaveLength(1);
+		const gates = wrapper.get('[data-testid="readiness-open-gates"]');
+		expect(gates.text()).toContain('No sender is set');
+		expect(gates.find('a').attributes('href')).toBe('/dashboard/send/transactional?sender=edit');
 	});
 
 	it('labels an open gate with its stream and transport', () => {

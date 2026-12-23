@@ -54,6 +54,16 @@ const display = computed(() => (summary.value ? deriveTransportDisplay(summary.v
 // transport is changed instead of linking to controls that would fail there.
 const { isDesktop } = useInstanceTransportPage();
 
+// The readiness panel above names a missing transport as its first gate, with the
+// link to set one up. The desktop app keeps the card for its notice.
+const isCoveredByReadiness = computed(
+	() =>
+		!!display.value &&
+		!display.value.isConfigured &&
+		!summary.value?.advancedRoutingActive &&
+		!isDesktop
+);
+
 const lastCheckedLabel = computed(() => {
 	const at = summary.value?.infrastructure?.observedAt ?? summary.value?.health?.lastCheckedAt;
 	return at ? formatCompactRelativeTime(at) : null;
@@ -81,7 +91,7 @@ const infrastructureChecks = computed(() => {
 </script>
 
 <template>
-	<UiCard padding="none" overflow="hidden">
+	<UiCard v-if="!isCoveredByReadiness" padding="none" overflow="hidden">
 		<!-- Loading -->
 		<div v-if="isLoading" class="p-6 flex items-center gap-3 text-text-tertiary">
 			<SpinnerIcon class="w-5 h-5" />
