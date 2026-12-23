@@ -11,7 +11,7 @@
  *      the canonical bytes match.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createHash } from 'crypto';
 import { dkimBody } from 'mailauth/lib/dkim/body/index.js';
 import {
@@ -47,6 +47,24 @@ describe('canonicalizeHeaderField — RFC 6376 §3.4.5 relaxed example', () => {
 	it('simple mode returns the field verbatim', () => {
 		const folded = 'B : Y\t\r\n\tZ  ';
 		expect(canonicalizeHeaderField(folded, 'simple')).toBe(folded);
+	});
+
+	it('keeps blanks inside a name and drops the ones before the colon', () => {
+		expect(canonicalizeHeaderField('X \t Y \t : v', 'relaxed')).toBe('x \t y:v');
+		expect(canonicalizeHeaderField(' : v', 'relaxed')).toBe(':v');
+	});
+
+	it('runs no pattern over the name, which the sender chooses', () => {
+		// `[ \t]+$` retries from every blank of a run, so its cost grows with the
+		// square of the name's length.
+		const name = 'X' + ' '.repeat(100) + 'Y';
+		const replaced = vi.spyOn(String.prototype, 'replace');
+		try {
+			expect(canonicalizeHeaderField(`${name}: v`, 'relaxed')).toBe(`${name.toLowerCase()}:v`);
+			expect(replaced.mock.contexts.map(String)).not.toContain(name);
+		} finally {
+			replaced.mockRestore();
+		}
 	});
 
 	it('handles a header with no colon under relaxed', () => {
