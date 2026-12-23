@@ -54,7 +54,7 @@ const global = {
 			template: '<span class="pill" :data-status="status" />',
 		},
 	},
-	stubs: { InboxChip: true },
+	stubs: { InboxChip: true, ShellMailboxFolders: true },
 	// A template-level auto-import.
 	mocks: { formatCompactRelativeTime: () => 'now' },
 };
@@ -73,7 +73,7 @@ const thread = (id: string) => ({
 	latestMessageId: `m-${id}`,
 	subject: `Thread ${id}`,
 	lastMessageAt: 1,
-	status: 'needs_reply',
+	status: 'needs_you',
 	isUnread: false,
 });
 
@@ -85,11 +85,13 @@ describe('ShellInboxGroup', () => {
 		});
 		deliveries.at(-1)!({
 			threads: [thread('a'), thread('b')],
-			groupStatus: 'needs_reply',
+			groupStatus: 'needs_you',
 			hiddenStatus: null,
 		});
 		await nextTick();
 		expect(wrapper.findAll('.row')).toHaveLength(2);
+		// Name, unread count and status, as the icon strip names the same inbox.
+		expect(wrapper.find('a').attributes('aria-label')).toBe('Support, Needs you');
 
 		await wrapper.setProps({ limit: 10 });
 		expect(client.onUpdate).toHaveBeenCalledTimes(2);
@@ -97,7 +99,7 @@ describe('ShellInboxGroup', () => {
 
 		await wrapper.setProps({ collapsed: true });
 		expect(client.onUpdate).toHaveBeenCalledTimes(3);
-		expect(wrapper.find('.pill').attributes('data-status')).toBe('needs_reply');
+		expect(wrapper.find('.pill').attributes('data-status')).toBe('needs_you');
 	});
 });
 

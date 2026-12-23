@@ -45,6 +45,7 @@ beforeEach(() => {
 		}),
 		useKeyboardShortcuts: () => ({ openHelpModal: vi.fn() }),
 		useInboxes: () => ({ inboxes: ref([]), hasPersonalMail: ref(false) }),
+		useSidebarState: () => ({ effectiveCollapsed: ref(false) }),
 		usePostboxActiveMailbox: () => ({ activeMailboxId: ref(null) }),
 		useAnswerQueueCount: () => ({ count: ref(0) }),
 		useShellSidebarPrefs: () => ({
@@ -64,6 +65,7 @@ const global = {
 		UiThemeToggle: true,
 		ShellSidebarOptions: true,
 		ShellInboxGroup: true,
+		ShellUnifiedFolders: true,
 		ShellTeamInboxGroup: true,
 		ShellChatGroup: true,
 		InboxChip: true,

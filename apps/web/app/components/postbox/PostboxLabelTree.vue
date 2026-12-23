@@ -41,8 +41,10 @@ const props = withDefaults(
 		activeLabelId?: string;
 		/** Render the CRUD affordances instead of navigation links. */
 		manage?: boolean;
+		/** Render nothing, not a "no labels" line, when there are none. */
+		hideEmpty?: boolean;
 	}>(),
-	{ activeLabelId: undefined, manage: false }
+	{ activeLabelId: undefined, manage: false, hideEmpty: false }
 );
 
 const { t } = useI18n();
@@ -445,7 +447,7 @@ function menuItems(label: { _id: string; name: string }, unreadCount: number): C
 				</li>
 			</template>
 		</UiContextMenu>
-		<li v-if="rows.length === 0" class="text-xs text-text-tertiary px-2 py-1">
+		<li v-if="rows.length === 0 && !hideEmpty" class="text-xs text-text-tertiary px-2 py-1">
 			{{ t('components.postbox.postboxFolderRail.noLabels') }}
 		</li>
 	</ul>

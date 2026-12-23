@@ -3,42 +3,21 @@
  * width, the gutter the content keeps for it, and how it slides when hidden.
  */
 import type { Ref } from 'vue';
-import { useMediaQuery } from '~/composables/useMediaQuery';
 
 export function useShellSidebarLayout(options: {
 	/** The saved collapse preference, resolved for the viewport. */
 	preferredCollapsed: Readonly<Ref<boolean>>;
-	toggleCollapsed: () => void;
 	effectiveHidden: Readonly<Ref<boolean>>;
 	isPeeking: Readonly<Ref<boolean>>;
 	/** The section lending its navigation to the rail, if any. */
 	activeSection: Readonly<Ref<unknown>>;
 }) {
-	const { preferredCollapsed, toggleCollapsed, effectiveHidden, isPeeking, activeSection } =
-		options;
+	const { preferredCollapsed, effectiveHidden, isPeeking, activeSection } = options;
 	const { t } = useI18n();
-	const route = useRoute();
 
-	// The Postbox brings its own folder rail beside the list, and next to it the
-	// full sidebar is a second copy of the same inboxes. There the sidebar folds to
-	// its icon rail on its own (desktop only; below lg it is the drawer), until it
-	// is opened again, which holds for the session.
-	const isDesktopViewport = useMediaQuery('(min-width: 1024px)');
-	const foldsOnItsOwn = computed(
-		() => isDesktopViewport.value && route.path.startsWith('/dashboard/postbox')
-	);
-	const openedOnPostbox = useState('sidebar-opened-on-postbox', () => false);
-	const isCollapsed = computed(() => {
-		if (activeSection.value) return false;
-		return preferredCollapsed.value || (foldsOnItsOwn.value && !openedOnPostbox.value);
-	});
-	function onToggleCollapse() {
-		if (!foldsOnItsOwn.value) return toggleCollapsed();
-		const opening = isCollapsed.value;
-		// Opening there also clears a saved "collapsed", so the rail actually opens.
-		if (opening && preferredCollapsed.value) toggleCollapsed();
-		openedOnPostbox.value = opening;
-	}
+	// One preference on every page, the mailbox included. A section that lends its
+	// navigation to the sidebar needs the full width.
+	const isCollapsed = computed(() => !activeSection.value && preferredCollapsed.value);
 
 	// The collapse control's one label.
 	const sidebarToggleLabel = computed(() => {
@@ -78,7 +57,6 @@ export function useShellSidebarLayout(options: {
 
 	return {
 		isCollapsed,
-		onToggleCollapse,
 		sidebarToggleLabel,
 		sidebarWidthClass,
 		mainPaddingClass,

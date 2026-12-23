@@ -64,6 +64,7 @@ beforeEach(() => {
 		useFeatureFlag: () => ({ isEnabled: () => false }),
 		usePermissions: () => ({ isAdmin: ref(false), isRoleLoading: ref(false) }),
 		useInboxes: () => ({ inboxes: railInboxes, hasPersonalMail: ref(true) }),
+		useSidebarState: () => ({ effectiveCollapsed: ref(false) }),
 		usePostboxActiveMailbox: () => ({ activeMailboxId }),
 		useAnswerQueueCount: () => ({ count: ref(0) }),
 		useShellSidebarPrefs: () => ({
@@ -86,6 +87,7 @@ function mountRail({ realChip = false } = {}) {
 				...(realChip ? {} : { InboxChip: true }),
 				ShellSidebarOptions: true,
 				ShellInboxGroup: true,
+				ShellUnifiedFolders: true,
 				ShellTeamInboxGroup: true,
 				ShellChatGroup: true,
 				UiSkeleton: true,

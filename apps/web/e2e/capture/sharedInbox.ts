@@ -9,8 +9,8 @@ export const SHARED_INBOX = 'Team';
 
 /**
  * How the Team inbox's entry in the mailbox rail is found: a link to its
- * mailbox whose accessible name is the inbox name, alone or with its unread
- * count ("Team, 3 unread"). The collapsed rail names its entries through
+ * mailbox whose accessible name is the inbox name, alone or followed by its
+ * unread count and status ("Team, 3 unread"). The entries are named through
  * `aria-label` only, and the "Team inbox" entry links elsewhere.
  */
 export const SHARED_INBOX_RAIL_ENTRY = {

@@ -55,6 +55,7 @@ beforeEach(() => {
 		useFeatureFlag: () => ({ isEnabled: () => false }),
 		usePermissions: () => ({ isAdmin: ref(false), isRoleLoading: ref(false) }),
 		useInboxes: () => ({ inboxes: ref(inboxes), hasPersonalMail: ref(true) }),
+		useSidebarState: () => ({ effectiveCollapsed: ref(false) }),
 		usePostboxActiveMailbox: () => ({ activeMailboxId: ref('mb_dev') }),
 		useAnswerQueueCount: () => ({ count: ref(0) }),
 		useShellSidebarPrefs: () => ({
@@ -84,6 +85,8 @@ function mountNav(collapsed: boolean) {
 				ShellStatusPill: true,
 				ShellSidebarOptions: true,
 				ShellThreadRow: true,
+				ShellMailboxFolders: true,
+				ShellUnifiedFolders: true,
 				ShellTeamInboxGroup: true,
 				ShellChatGroup: true,
 				UiSkeleton: true,

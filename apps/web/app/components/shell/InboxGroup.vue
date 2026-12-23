@@ -2,7 +2,11 @@
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import type { InboxIdentity } from '~/utils/inboxIdentity';
-import { CONVERSATION_STATUS_PRIORITY, type ConversationStatus } from '~/utils/conversationStatus';
+import {
+	CONVERSATION_STATUS_LABEL,
+	CONVERSATION_STATUS_PRIORITY,
+	type ConversationStatus,
+} from '~/utils/conversationStatus';
 import type { SidebarThreadSort } from '~/composables/useShellSidebarPrefs';
 import { ChevronDownIcon, PlusIcon } from '@coolicons/vue';
 
@@ -11,6 +15,8 @@ import { ChevronDownIcon, PlusIcon } from '@coolicons/vue';
  * "+" to write from this inbox) and its latest conversations, each with one
  * status. "Show more" carries the most urgent status that did not fit, so
  * nothing urgent hides behind the fold. Collapsing keeps the header's dot.
+ * While its mailbox is open (`isOpen`) the group shows the mailbox's folders
+ * instead: the conversations are in the list beside it.
  * The header takes a message drag from a Postbox list (`drop`, from
  * `usePostboxMailboxDropTargets`), moving the rows into this inbox.
  */
@@ -21,6 +27,7 @@ const props = defineProps<{
 	collapsed: boolean;
 	drop?: Record<string, (event: DragEvent) => void>;
 	isDropTarget?: boolean;
+	isOpen?: boolean;
 }>();
 const emit = defineEmits<{ toggle: [] }>();
 
@@ -34,7 +41,7 @@ const { data } = useConvexQuery(
 	api.today.mailbox.sidebarThreads,
 	() => ({
 		mailboxId: props.inbox.mailboxId,
-		limit: props.collapsed ? 0 : props.limit,
+		limit: props.collapsed || props.isOpen ? 0 : props.limit,
 	}),
 	{ keepPreviousData: true }
 );
@@ -57,6 +64,14 @@ const activeMessageId = computed(() => {
 	return match?.[1] ?? null;
 });
 
+/** "Team, 3 unread, Needs you": the same start as the entry on the icon strip. */
+const headerLabel = computed(() => {
+	const { name, unread } = props.inbox;
+	const label = unread > 0 ? t('components.shell.nav.inboxUnread', { name, count: unread }) : name;
+	const status = data.value?.groupStatus;
+	return status ? `${label}, ${t(CONVERSATION_STATUS_LABEL[status])}` : label;
+});
+
 const moreCount = computed(() =>
 	Math.max(0, props.inbox.unread - rows.value.filter((r) => r.isUnread).length)
 );
@@ -74,9 +89,12 @@ const moreCount = computed(() =>
 				class="flex size-6 shrink-0 items-center justify-center rounded text-text-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:size-11"
 				:aria-expanded="!collapsed"
 				:aria-label="
-					collapsed
-						? t('components.shell.inboxGroup.expand', { name: inbox.name })
-						: t('components.shell.inboxGroup.collapse', { name: inbox.name })
+					t(
+						`components.shell.inboxGroup.${collapsed ? 'expand' : 'collapse'}${isOpen ? 'Folders' : ''}`,
+						{
+							name: inbox.name,
+						}
+					)
 				"
 				@click="emit('toggle')"
 			>
@@ -88,6 +106,7 @@ const moreCount = computed(() =>
 			<UiTooltip :text="inbox.address">
 				<NuxtLink
 					:to="inboxHref"
+					:aria-label="headerLabel"
 					class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:min-h-11"
 				>
 					<InboxChip
@@ -99,9 +118,8 @@ const moreCount = computed(() =>
 					/>
 					<ShellStatusPill v-if="data?.groupStatus" :status="data.groupStatus" dot-only />
 					<span
-						v-if="inbox.unread > 0"
+						v-if="inbox.unread > 0 && (!isOpen || collapsed)"
 						class="ml-auto text-2xs tabular-nums text-text-tertiary"
-						:aria-label="t('components.shell.inboxGroup.unread', { count: inbox.unread })"
 						>{{ inbox.unread > 99 ? '99+' : inbox.unread }}</span
 					>
 				</NuxtLink>
@@ -117,7 +135,10 @@ const moreCount = computed(() =>
 			</UiTooltip>
 		</div>
 
-		<div v-if="!collapsed" class="mt-px space-y-px">
+		<!-- Folded, the rail stays mounted: it owns the search key and the folder
+		     dialogs. -->
+		<ShellMailboxFolders v-if="isOpen" v-show="!collapsed" :mailbox-id="inbox.mailboxId" />
+		<div v-else-if="!collapsed" class="mt-px space-y-px">
 			<ShellThreadRow
 				v-for="row in rows"
 				:key="row.threadId"

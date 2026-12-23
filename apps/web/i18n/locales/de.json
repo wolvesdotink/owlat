@@ -8344,7 +8344,9 @@
 				"unread": "{count} ungelesen",
 				"compose": "Neue E-Mail von {name}",
 				"moreUnread": "eine weitere ungelesen | {count} weitere ungelesen",
-				"showMore": "Mehr anzeigen"
+				"showMore": "Mehr anzeigen",
+				"expandFolders": "Ordner in {name} anzeigen",
+				"collapseFolders": "Ordner in {name} ausblenden"
 			},
 			"groupToggle": {
 				"expand": "{name} anzeigen",

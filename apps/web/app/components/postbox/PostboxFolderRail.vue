@@ -4,6 +4,7 @@ import type { ContextMenuItem } from '@owlat/ui/components/ui/ContextMenu.vue';
 import { isFolderRailPress } from '~/utils/fixedShortcutPresses';
 import { resolveActiveShortcut } from '~/utils/shortcutScope';
 import { useShortcutLabels } from '~/composables/useShortcutLabels';
+import { openMailboxGroupKey } from '~/composables/useShellSidebarPrefs';
 import { answerQueueHrefFor } from '~/utils/postboxReplyQueue';
 import { usePostboxMessageDropTargets } from '~/composables/postbox/usePostboxMessageDrag';
 import {
@@ -27,6 +28,10 @@ const props = defineProps<{
 	/** Ignore the persisted icon-strip collapse and render fully expanded —
 	 * used by the stack-mode drawer, which must always open readable. */
 	forceExpanded?: boolean;
+	/** In the app sidebar, under the mailbox's own inbox row: the sidebar already
+	 * names the mailbox and links the Answer queue, so the rail leaves both out,
+	 * along with its section headings and empty sections. */
+	nested?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -155,15 +160,17 @@ const activeLabelId = computed(() =>
 // search, and `/` reaches it here exactly as it reached the box before.
 const { open: openCommandPalette } = useCommandPalette();
 const { toggleHidden: toggleShellNavigation } = useSidebarState();
+const { toggleGroup } = useShellSidebarPrefs();
 
 function onGlobalKey(event: KeyboardEvent) {
 	// A press something nearer claimed (a remapped shortcut) does one thing.
 	if (event.defaultPrevented) return;
-	// Cmd/Ctrl+Shift+D toggles the folder rail between full width and the icon
-	// strip. Works regardless of focus so it's reachable from anywhere.
+	// Cmd/Ctrl+Shift+D folds the folders away: under the inbox in the app
+	// sidebar, or the rail between full width and the icon strip. Works regardless of focus so it's reachable from anywhere.
 	if (isFolderRailPress(event)) {
 		event.preventDefault();
-		if (props.forceExpanded) toggleShellNavigation();
+		if (props.nested) toggleGroup(openMailboxGroupKey(props.mailboxId));
+		else if (props.forceExpanded) toggleShellNavigation();
 		else toggleRail();
 		return;
 	}
@@ -191,15 +198,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 	     or label CRUD, no search box. Search is the app-wide overlay, on `/` and
 	     Cmd/Ctrl+K; CRUD is the "Manage folders & labels" dialog, reachable from
 	     "More" and from a right-click on any folder or label row. -->
-	<aside
-		class="border-r border-border-subtle bg-bg-elevated flex flex-col"
-		:class="railCollapsed ? 'w-12 p-2 gap-1.5 items-center' : 'w-56 p-3 gap-2'"
+	<component
+		:is="nested ? 'div' : 'aside'"
+		class="flex flex-col"
+		:class="
+			nested
+				? 'gap-0.5 pl-5 pb-1'
+				: [
+						'border-r border-border-subtle bg-bg-elevated',
+						railCollapsed ? 'w-12 p-2 gap-1.5 items-center' : 'w-56 p-3 gap-2',
+					]
+		"
 	>
 		<!-- Identity. The mailbox switcher is a single small chip and renders
 		     nothing at all for a lone personal mailbox — a chip offering one
 		     choice is chrome. Compose is the top bar's (and the phone tab bar's)
 		     one create button, so the rail no longer carries a second one. -->
-		<PostboxMailboxSwitcher :mailbox-id="mailboxId" :collapsed="railCollapsed" />
+		<PostboxMailboxSwitcher v-if="!nested" :mailbox-id="mailboxId" :collapsed="railCollapsed" />
 
 		<PostboxFolderList
 			:mailbox-id="mailboxId"
@@ -213,6 +228,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		     one Answer queue filtered to this mailbox, and its count names the
 		     mailbox so it cannot be mistaken for the all-inbox count. -->
 		<PostboxRailLink
+			v-if="!nested"
 			:to="answerQueueHref"
 			:icon="ReplyIcon"
 			:label="t('components.postbox.postboxFolderRail.replyQueue')"
@@ -236,8 +252,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 
 		<!-- Custom folders (no role; user-created or custom IMAP folders).
 		     Expanded-only, and navigation only — right-click for the verbs. -->
-		<div v-if="!railCollapsed" class="mt-3">
-			<header class="flex items-center mb-1 px-2">
+		<div v-if="nested ? customFolders.length > 0 : !railCollapsed" :class="{ 'mt-3': !nested }">
+			<header v-if="!nested" class="flex items-center mb-1 px-2">
 				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.foldersHeading') }}
 				</h3>
@@ -275,8 +291,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		<!-- Pinned saved searches. Expanded-only, and rendered only once something
 		     is pinned: an empty section would be a permanent unexplained heading
 		     in a rail that is already dense. -->
-		<div v-if="!railCollapsed && pinnedSearches.length > 0" class="mt-3">
-			<header class="flex items-center justify-between mb-1 px-2">
+		<div v-if="!railCollapsed && pinnedSearches.length > 0" :class="{ 'mt-3': !nested }">
+			<header v-if="!nested" class="flex items-center justify-between mb-1 px-2">
 				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.pinnedSearchesHeading') }}
 				</h3>
@@ -313,19 +329,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		<!-- Labels, as navigation. Creating, renaming, recolouring, reordering and
 		     deleting them all happen in the manage dialog; a right-click on a row
 		     is the shortcut there. -->
-		<div v-if="!railCollapsed" class="mt-3">
-			<header class="flex items-center mb-1 px-2">
+		<div v-if="!railCollapsed" :class="{ 'mt-3': !nested }">
+			<header v-if="!nested" class="flex items-center mb-1 px-2">
 				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.labelsHeading') }}
 				</h3>
 			</header>
-			<PostboxLabelTree :mailbox-id="mailboxId" :active-label-id="activeLabelId" />
+			<PostboxLabelTree
+				:mailbox-id="mailboxId"
+				:active-label-id="activeLabelId"
+				:hide-empty="nested"
+			/>
 		</div>
 
 		<!-- The long tail: Spam, Trash, Snoozed, Files, Subscriptions, Contacts,
 		     Import, Settings, and the manage surface. -->
 		<PostboxRailMoreGroup
-			class="mt-3"
+			:class="{ 'mt-3': !nested }"
 			:mailbox-id="mailboxId"
 			:collapsed="railCollapsed"
 			:folders="moreFolders"
@@ -362,7 +382,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 				<span v-if="!railCollapsed">{{ t('components.postbox.postboxFolderRail.collapse') }}</span>
 			</button>
 		</UiTooltip>
-	</aside>
+	</component>
 
 	<UiConfirmationDialog
 		:open="!!pendingFolderDelete"

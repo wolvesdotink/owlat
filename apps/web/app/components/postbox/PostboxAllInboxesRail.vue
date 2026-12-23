@@ -6,7 +6,8 @@
  * unified folders (All sent, All drafts, All archive, All spam, All trash),
  * each expandable to the same folder of every mailbox. The team inbox (owners
  * and admins) is a separate product with its own list, so it is a link out
- * rather than a filter.
+ * rather than a filter. `nested`, under All inboxes in the app sidebar, it is
+ * the unified folders alone: the sidebar lists the inboxes itself.
  */
 import {
 	mailboxFolderHref,
@@ -40,6 +41,7 @@ const props = defineProps<{
 	provider: string | null;
 	/** The category filter, kept when switching inboxes. */
 	category: string | null;
+	nested?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -81,8 +83,16 @@ function folderLabel(role: UnifiedFolderRole): string {
 </script>
 
 <template>
-	<aside class="w-56 p-3 flex flex-col gap-2 border-r border-border-subtle bg-bg-elevated">
+	<component
+		:is="nested ? 'div' : 'aside'"
+		:class="
+			nested
+				? 'pl-5 pb-1'
+				: 'w-56 p-3 flex flex-col gap-2 border-r border-border-subtle bg-bg-elevated'
+		"
+	>
 		<NuxtLink
+			v-if="!nested"
 			:to="unifiedFolderHref('inbox', { provider, category })"
 			:class="[ROW_CLASS, isInbox && !only ? 'bg-bg-surface text-brand' : 'hover:bg-bg-surface']"
 			:aria-current="isInbox && !only ? 'page' : undefined"
@@ -92,7 +102,7 @@ function folderLabel(role: UnifiedFolderRole): string {
 			<span class="truncate">{{ t('components.postbox.allInboxes.title') }}</span>
 		</NuxtLink>
 
-		<div class="mt-3">
+		<div v-if="!nested" class="mt-3">
 			<header class="mb-1 px-2">
 				<span class="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{{
 					t('components.postbox.allInboxes.inboxesHeading')
@@ -134,8 +144,8 @@ function folderLabel(role: UnifiedFolderRole): string {
 			</ul>
 		</div>
 
-		<div class="mt-3">
-			<header class="mb-1 px-2">
+		<div :class="{ 'mt-3': !nested }">
+			<header v-if="!nested" class="mb-1 px-2">
 				<span class="text-xs font-semibold uppercase tracking-wider text-text-tertiary">{{
 					t('components.postbox.allInboxes.foldersHeading')
 				}}</span>
@@ -209,11 +219,11 @@ function folderLabel(role: UnifiedFolderRole): string {
 		</div>
 
 		<PostboxRailLink
-			v-if="showTeamInbox"
+			v-if="showTeamInbox && !nested"
 			class="mt-3"
 			to="/dashboard/inbox"
 			:icon="RobotIcon"
 			:label="t('components.shell.teamInbox')"
 		/>
-	</aside>
+	</component>
 </template>

@@ -45,6 +45,9 @@ function prefsStorage() {
 	return storage;
 }
 
+/** The fold of an open mailbox's folders, apart from the fold of its conversations. */
+export const openMailboxGroupKey = (mailboxId: string) => `folders:${mailboxId}`;
+
 export function clampThreadsPerInbox(value: number): number {
 	if (!Number.isFinite(value)) return SIDEBAR_THREADS_DEFAULT;
 	return Math.min(SIDEBAR_THREADS_MAX, Math.max(SIDEBAR_THREADS_MIN, Math.round(value)));

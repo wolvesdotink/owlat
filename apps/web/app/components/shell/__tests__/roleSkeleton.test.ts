@@ -40,6 +40,7 @@ beforeEach(() => {
 			can: () => isAdmin.value === true,
 		}),
 		useInboxes: () => ({ inboxes: ref([]), hasPersonalMail: ref(true) }),
+		useSidebarState: () => ({ effectiveCollapsed: ref(false) }),
 		usePostboxActiveMailbox: () => ({ activeMailboxId: ref(null) }),
 		useAnswerQueueCount: () => ({ count: ref(0) }),
 		useShellSidebarPrefs: () => ({
@@ -61,6 +62,7 @@ const global = {
 		UiSkeleton: true,
 		ShellSidebarOptions: true,
 		ShellInboxGroup: true,
+		ShellUnifiedFolders: true,
 		ShellTeamInboxGroup: true,
 		ShellChatGroup: true,
 		ShellThreadRow: true,

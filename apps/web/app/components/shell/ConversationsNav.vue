@@ -10,14 +10,16 @@ import {
 	RobotIcon,
 } from '@coolicons/vue';
 import { navIcon } from '~/lib/navIcons';
+import { openMailboxGroupKey } from '~/composables/useShellSidebarPrefs';
 import { uniqueRailLabels } from '~/utils/inboxIdentity';
 import { usePostboxMailboxDropTargets } from '~/composables/postbox/usePostboxMessageDrag';
+import { useSidebarMailFolders } from '~/composables/shell/useSidebarMailFolders';
 
 /**
  * The Conversations workspace's sidebar (idea borrowed from T3 Code: the
  * sidebar lists the work, not pages). Three pinned destinations — the
  * Workbench (one tab per inbox), the Answer queue, All inboxes — then every inbox the viewer reads with its
- * latest conversations and one status each, the team inbox for owners/admins,
+ * latest conversations and one status each (the open one shows its folders instead), the team inbox for owners/admins,
  * chat, and Knowledge for every member while it is on. Collapsed (the icon rail) it keeps the pinned icons and one swatch
  * per inbox with its mark or initials, its unread count and a highlight on the
  * inbox that is open. Every inbox, folded or not, takes a message drag from a
@@ -88,7 +90,7 @@ const railLabels = computed(() => {
 });
 
 // The mailbox the Postbox is showing: the one its URL names, else the shared
-// selection the Postbox falls back to. Outside the Postbox no inbox is open,
+// selection, else the first inbox, as the Postbox resolves it. Outside the Postbox no inbox is open,
 // even though the selection persists.
 const { activeMailboxId } = usePostboxActiveMailbox();
 const openMailboxId = computed(() => {
@@ -97,8 +99,21 @@ const openMailboxId = computed(() => {
 	// pinned row is the one lit.
 	if (isUnifiedFolderPath(route.path)) return null;
 	const requested = route.query['mailbox'];
-	return typeof requested === 'string' ? requested : activeMailboxId.value;
+	if (typeof requested === 'string') return requested;
+	const known = inboxes.value.some((inbox) => inbox.mailboxId === activeMailboxId.value);
+	return known ? activeMailboxId.value : (inboxes.value[0]?.mailboxId ?? null);
 });
+
+// The open mailbox unfolds in place to its folders. That fold is its own
+// preference: a group kept folded for its conversations still shows folders.
+const { sidebarHoldsFolders } = useSidebarMailFolders();
+const showsFolders = (mailboxId: string) =>
+	sidebarHoldsFolders.value && openMailboxId.value === mailboxId;
+const groupKey = (mailboxId: string) =>
+	showsFolders(mailboxId) ? openMailboxGroupKey(mailboxId) : `inbox:${mailboxId}`;
+const showsUnifiedFolders = computed(
+	() => sidebarHoldsFolders.value && isUnifiedFolderPath(route.path)
+);
 
 // Collapsed, the link's own label replaces its content, so the waiting count
 // (a dot) has to be part of it to be heard.
@@ -158,6 +173,9 @@ function isActive(to: string, exact: boolean): boolean {
 				/>
 			</NuxtLink>
 		</UiTooltip>
+
+		<!-- All inboxes is the last pinned row, so its folders sit right under it. -->
+		<ShellUnifiedFolders v-if="!props.collapsed && showsUnifiedFolders" />
 
 		<template v-if="props.collapsed">
 			<div class="my-2 border-t border-border-subtle" aria-hidden="true" />
@@ -277,10 +295,11 @@ function isActive(to: string, exact: boolean): boolean {
 				:inbox="inbox"
 				:limit="perInbox"
 				:sort="sort"
-				:collapsed="isCollapsed(`inbox:${inbox.mailboxId}`)"
+				:collapsed="isCollapsed(groupKey(inbox.mailboxId))"
+				:is-open="showsFolders(inbox.mailboxId)"
 				:drop="mailboxDrop.mailbox(inbox.mailboxId)"
 				:is-drop-target="mailboxDrop.isOver(inbox.mailboxId)"
-				@toggle="toggleGroup(`inbox:${inbox.mailboxId}`)"
+				@toggle="toggleGroup(groupKey(inbox.mailboxId))"
 			/>
 			<ShellTeamInboxGroup
 				v-if="showTeamInbox"
