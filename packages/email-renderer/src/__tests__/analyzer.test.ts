@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeEmail } from '../analyzer';
 import { getEmailHealthScore } from '../emailHealthScore';
+import { renderEmailHtml } from '../renderer';
 import type { EditorBlock, ImageBlockContent } from '@owlat/shared';
 
 describe('analyzeEmail', () => {
@@ -93,6 +94,63 @@ describe('analyzeEmail', () => {
 		const result = analyzeEmail(minimalHtml, { subjectLine: 'Your weekly update' });
 		expect(result.warnings.some((w) => w.includes('Subject line'))).toBe(false);
 		expect(result.warnings.some((w) => w.includes('ALL CAPS'))).toBe(false);
+	});
+});
+
+describe('analyzeEmail: style checks', () => {
+	const page = (...styles: string[]) =>
+		`<html><head>${styles.map((css) => `<style>${css}</style>`).join('')}</head><body><p>Hi</p></body></html>`;
+	const filler = (length: number) => '.a{}'.repeat(length / 4);
+	const cssWarnings = (html: string) =>
+		analyzeEmail(html).warnings.filter((w) => w.includes('CSS'));
+
+	it('has nothing to say about the CSS of a plain email', () => {
+		const html = renderEmailHtml([
+			{
+				id: 't',
+				type: 'text',
+				content: {
+					html: '<p>Hello</p>',
+					blockType: 'paragraph',
+					fontSize: 16,
+					textColor: '#333333',
+				},
+			},
+		]);
+		const result = analyzeEmail(html, { includeBreakdown: true });
+		expect(cssWarnings(html)).toEqual([]);
+		expect(result.exceedsGmailCssLimit).toBe(false);
+		expect(result.cssValidationIssues).toBeUndefined();
+		expect(result.optimizations!.filter((o) => o.category === 'css')).toEqual([]);
+	});
+
+	it('counts the characters of every <style> together against the Gmail limit', () => {
+		const atLimit = page(filler(8192), filler(8192));
+		expect(analyzeEmail(atLimit).exceedsGmailCssLimit).toBe(false);
+		expect(cssWarnings(atLimit)).toEqual([
+			expect.stringContaining('100% of the 16,384 characters'),
+		]);
+
+		const over = page(filler(8192), filler(8196));
+		expect(analyzeEmail(over).exceedsGmailCssLimit).toBe(true);
+		expect(cssWarnings(over)).toEqual([
+			expect.stringMatching(/16,388 characters.*limit of 16,384.*every <style> block after it/),
+		]);
+
+		// Gmail counts characters, so text outside ASCII is not over by its bytes.
+		const wide = page(`/*${'ä'.repeat(10_000)}*/`);
+		expect(analyzeEmail(wide).styleBlockSizeBytes).toBeGreaterThan(16_384);
+		expect(analyzeEmail(wide).exceedsGmailCssLimit).toBe(false);
+	});
+
+	it('reports a string only when it is not closed', () => {
+		const issues = (...styles: string[]) => analyzeEmail(page(...styles)).cssValidationIssues;
+		expect(issues('a[href="x"] b[title="it\'s"]{color:red}')).toBeUndefined();
+		expect(issues('/* don\'t { */a{content:"\\"}"}')).toBeUndefined();
+		const unclosed = ['Possible unclosed string in CSS'];
+		expect(issues('a{content:"x;\n}')).toEqual(unclosed);
+		expect(issues("a{color:red}b[title='x]{}")).toContain(unclosed[0]);
+		expect(issues('a{}/*"*/', '/*"*/b{}')).toBeUndefined();
 	});
 });
 

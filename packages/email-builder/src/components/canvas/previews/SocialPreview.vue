@@ -1,71 +1,56 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { BlockFrame } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme, SocialBlockContent } from '../../../types';
-import { blockBoxStyle } from '../../../utils/blocks';
+import { LINK_ATTRIBUTE } from '../../../utils/canvasFragment';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
+import RendererPreview from './RendererPreview.vue';
 
 const { t } = useBuilderI18n();
 
 const props = defineProps<{
 	block: EditorBlock;
 	theme: Required<EmailTheme>;
+	frame?: BlockFrame;
 }>();
 
-const content = computed(() => props.block.content as SocialBlockContent);
+// The email leaves out an icon without a URL. The canvas shows it dimmed, so
+// the author can see it is there to be linked: a stand-in address makes the
+// renderer draw it, and marks it for `dimUnlinked`.
+const STAND_IN_URL = 'https://unlinked.invalid/';
 
-const wrapperStyles = computed(() => ({
-	textAlign: content.value.align || ('center' as const),
-	...blockBoxStyle(props.block),
-}));
+const links = computed(() => (props.block.content as SocialBlockContent).links ?? []);
+const hasUnlinkedIcons = computed(() => links.value.some((link) => link.enabled && !link.url));
 
-const enabledLinks = computed(() => (content.value.links || []).filter((l) => l.enabled !== false));
+const shown = computed(
+	() =>
+		({
+			...props.block,
+			content: {
+				...props.block.content,
+				links: links.value.map((link) => (link.url ? link : { ...link, url: STAND_IN_URL })),
+			},
+		}) as EditorBlock
+);
 
-// The renderer only emits icons that have BOTH enabled and a URL — an icon
-// without a link would be dead weight in the sent email. Dim those here so
-// the canvas doesn't promise icons the email won't contain.
-const hasUnlinkedIcons = computed(() => enabledLinks.value.some((l) => !l.url));
-
-const platformLabels: Record<string, string> = {
-	twitter: 'X',
-	facebook: 'Fb',
-	instagram: 'Ig',
-	linkedin: 'Li',
-	youtube: 'Yt',
-	tiktok: 'Tk',
-	pinterest: 'Pi',
-	github: 'Gh',
-	threads: 'Th',
-	bluesky: 'Bs',
-	mastodon: 'Ma',
-	discord: 'Dc',
-};
+function dimUnlinked(root: DocumentFragment) {
+	for (const anchor of root.querySelectorAll<HTMLElement>(`a[${LINK_ATTRIBUTE}]`)) {
+		const url = anchor.getAttribute(LINK_ATTRIBUTE)!;
+		const isUnlinked = url === STAND_IN_URL;
+		anchor.title = isUnlinked ? t('builder.canvas.preview.socialNoUrl') : url;
+		if (isUnlinked) anchor.style.opacity = '0.35';
+	}
+}
 </script>
 
 <template>
-	<div :style="wrapperStyles">
+	<div>
+		<RendererPreview :block="shown" :theme="theme" :frame="frame" :decorate="dimUnlinked" />
 		<div
-			class="inline-flex items-center"
-			:style="{
-				gap: `${content.iconSpacing || 12}px`,
-				flexDirection: content.mode === 'vertical' ? 'column' : 'row',
-			}"
+			v-if="hasUnlinkedIcons"
+			data-canvas-only
+			class="px-6 pb-1.5 text-center text-2xs text-text-tertiary"
 		>
-			<div
-				v-for="link in enabledLinks"
-				:key="link.platform"
-				class="flex items-center justify-center rounded-full text-white font-bold text-xs"
-				:style="{
-					width: `${content.iconSize || 32}px`,
-					height: `${content.iconSize || 32}px`,
-					backgroundColor: content.iconColor || '#374151',
-					opacity: link.url ? undefined : 0.35,
-				}"
-				:title="link.url ? link.url : t('builder.canvas.preview.socialNoUrl')"
-			>
-				{{ platformLabels[link.platform] || link.platform.slice(0, 2).toUpperCase() }}
-			</div>
-		</div>
-		<div v-if="hasUnlinkedIcons" class="mt-1.5 text-2xs text-text-tertiary">
 			{{ t('builder.canvas.preview.socialDimmed') }}
 		</div>
 	</div>

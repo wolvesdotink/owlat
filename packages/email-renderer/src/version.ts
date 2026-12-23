@@ -31,5 +31,62 @@
  *      an inline highlight) as they are, gives `darkTextColor` to the
  *      elements inside its block, and keeps button labels out of the dark
  *      link colour. A full-width block carries its dark colour variables.
+ *   7  A button has a real size and alignment in Outlook on Windows, as a
+ *      padded cell or a VML shape around the one link every client uses.
+ *      Its font size and line height are explicit, so a button in a column
+ *      is as tall as one outside.
+ *   8  The head holds up to three style elements: base and responsive rules
+ *      in syntax Gmail parses, then dark mode and animations, then the
+ *      author's customCss, so CSS Gmail rejects no longer takes the mobile
+ *      layout with it. The dark rules are shorter. The outermost table
+ *      follows the dark background.
+ *   9  Columns restore the root font size and line height. The gap lies
+ *      only between columns, as cells of its own in Outlook on Windows,
+ *      together with the column's padding, background and border. An rtl or
+ *      reversed row sets the row direction once, so any number of columns
+ *      keeps its order. Outlook reads no div between a table row and its
+ *      cell.
+ *   10  Accordion, menu and carousel are complete static blocks, and head
+ *      CSS adds their toggles only in clients that support them. The body
+ *      holds no style element. A video is its thumbnail as a 16:9
+ *      background with a play button of plain boxes, and a VML group in
+ *      Outlook on Windows. Carousel ids come from the Block's id instead of
+ *      a random number.
+ *   11  Every block gets the width left inside its section or parent, so no
+ *      Outlook table, image or VML shape is wider than its container. An
+ *      image at 100% fills a stacked column, and a fixed image height is
+ *      dropped on a phone. A hero without an image has a plain cell in
+ *      Outlook.
+ *   12  A data table has no presentation role, so screen readers announce
+ *      its headers. Stacked tables share class-scoped rules and carry their
+ *      column names as text. A hidden column takes its width with it. The
+ *      header, footer, striped rows and coloured cells keep their text
+ *      colour in dark mode.
+ *   13  Text and raw HTML blocks keep strikethrough, center, font, common
+ *      presentational attributes, background images over http(s) and more
+ *      inline styles. Negative margins and functions such as expression()
+ *      inside a colour or border are dropped.
+ *   14  A text block's mobile font size is a class named after the size,
+ *      with one shared rule per size, instead of an attribute selector
+ *      Gmail removes.
+ *   15  A spacer is exactly as tall as its height plus the padding its
+ *      author set; the shared default padding no longer applies. Social
+ *      icons can show the network name next to them, their alt text is
+ *      readable when images are blocked, and a stored outline style uses
+ *      the filled icons.
+ *   16  A container at the root honours its background image and maximum
+ *      width, in Outlook on Windows too. A fluid hero aligns its content to
+ *      the top, middle or bottom. A full-width block shrinks with the
+ *      window in clients that drop the head CSS.
+ *   17  Theme defaults and the hide settings apply to blocks at every level,
+ *      not only at the root. A nested heading without a weight is bold. A
+ *      block hidden on desktop is left out of Outlook on Windows.
+ *   18  A right-to-left document also sets its direction on the content
+ *      wrapper, mirrors the accordion arrow, the list bullets and the
+ *      progress bar, and keeps a left alignment the author chose. Left-to-
+ *      right emails are unchanged.
+ *   19  The hosted social icons load from `social-icons/badge`, where the
+ *      badge fills the whole image. A block without an icon size draws
+ *      them at 32px.
  */
-export const EMAIL_RENDERER_VERSION = 6;
+export const EMAIL_RENDERER_VERSION = 19;

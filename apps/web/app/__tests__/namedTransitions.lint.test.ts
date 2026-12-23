@@ -56,10 +56,6 @@ const WIDTH_ALLOWED: Record<string, string> = {
 	'packages/ui/components/ui/SegmentedControl.vue': 'selection indicator',
 	// The device preview morphs between desktop, tablet and phone sizes.
 	'packages/email-builder/src/preview/components/DeviceFrame.vue': 'device frame resize',
-	// The canvas mirror of the email progress-bar block: the sent email draws
-	// its fill as a table-cell width, and the canvas keeps the same geometry.
-	'packages/email-builder/src/components/canvas/previews/ProgressBarPreview.vue':
-		'mirrors the email markup',
 };
 
 function sourceFilesUnder(root: string): string[] {

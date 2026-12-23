@@ -2921,11 +2921,11 @@
 										},
 										"issues": [
 											{
-												"severity": "info",
-												"code": "COMPLIANCE_NO_UNSUBSCRIBE",
-												"message": "No unsubscribe link detected — CAN-SPAM/GDPR requires a clear opt-out mechanism. Gmail/Yahoo require List-Unsubscribe headers for bulk senders (header configuration is outside renderer scope).",
-												"blockId": null,
-												"blockType": null
+												"severity": "warning",
+												"code": "IMAGE_NO_ALT",
+												"message": "Image block is missing alt text (accessibility)",
+												"blockId": "b-logo",
+												"blockType": "image"
 											}
 										]
 									}
@@ -3628,11 +3628,11 @@
 										},
 										"issues": [
 											{
-												"severity": "info",
-												"code": "COMPLIANCE_NO_UNSUBSCRIBE",
-												"message": "No unsubscribe link detected — CAN-SPAM/GDPR requires a clear opt-out mechanism. Gmail/Yahoo require List-Unsubscribe headers for bulk senders (header configuration is outside renderer scope).",
-												"blockId": null,
-												"blockType": null
+												"severity": "warning",
+												"code": "IMAGE_NO_ALT",
+												"message": "Image block is missing alt text (accessibility)",
+												"blockId": "b-logo",
+												"blockType": "image"
 											}
 										]
 									}

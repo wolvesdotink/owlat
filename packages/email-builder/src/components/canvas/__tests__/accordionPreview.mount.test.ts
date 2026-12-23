@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import AccordionPreview from '../previews/AccordionPreview.vue';
 import { createBlock } from '../../../utils/blocks';
 import { defaultTheme } from '../../../defaults';
+import { shownText } from '../../../__tests__/flatTree';
 import type { AccordionBlockContent, EditorBlock } from '../../../types';
 
 function accordion(): EditorBlock {
@@ -33,7 +34,7 @@ describe('AccordionPreview', () => {
 		await vi.dynamicImportSettled();
 		await flushPromises();
 
-		expect(w.text()).toContain('Shipping takes three days');
+		expect(shownText(w.element)).toContain('Shipping takes three days');
 	});
 
 	it('opens another section from its header and reports the state', async () => {
@@ -50,6 +51,6 @@ describe('AccordionPreview', () => {
 
 		expect(second!.attributes('aria-expanded')).toBe('true');
 		expect(first!.attributes('aria-expanded')).toBe('false');
-		expect(w.text()).not.toContain('Shipping takes three days');
+		expect(shownText(w.element)).not.toContain('Shipping takes three days');
 	});
 });

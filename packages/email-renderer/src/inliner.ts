@@ -1,9 +1,9 @@
 /**
  * Lightweight CSS inliner for email rendering.
  *
- * Parses the generated <style> block and applies computable styles inline
+ * Parses the generated <style> blocks and applies computable styles inline
  * onto matching elements. Preserves media queries, prefers-color-scheme,
- * keyframes, and animation rules in the <style> block (they can't be inlined).
+ * keyframes, and animation rules in the <style> blocks (they can't be inlined).
  *
  * This is critical for Gmail, Yahoo, and other clients that strip <style> tags.
  */
@@ -32,32 +32,42 @@ const SKIP_INLINE_PROPS = new Set([
 ]);
 
 /**
- * Parse a CSS string into individual rules, extracting only non-at-rule blocks.
- * At-rules (@media, @keyframes, etc.) are left in the <style> block untouched.
- *
- * Supports annotation comments:
+ * Annotation comments an author can put before a rule:
  * - `/* @inline *\/` before a rule: force-inline that rule even if it has complex selectors
  * - `/* @head-only *\/` before a rule: keep that rule in the <style> block only, never inline
+ *
+ * They hold for the selector in every <style> block: inlining another block's
+ * rule for a head-only selector would beat the head-only rule.
  */
-const parseCssRules = (css: string, headOnlyRules: string[]): CssRule[] => {
-	const rules: CssRule[] = [];
+interface Annotations {
+	headOnly: Set<string>;
+	forceInline: Set<string>;
+}
 
-	// Extract @head-only annotated rules before removing comments
-	// These are kept in <style> and never inlined
-	headOnlyRules.length = 0;
+const parseAnnotations = (css: string): Annotations => {
+	const headOnly = new Set<string>();
 	const headOnlyRegex = /\/\*\s*@head-only\s*\*\/\s*([^{]+)\{([^}]+)\}/g;
 	let headMatch: RegExpExecArray | null;
 	while ((headMatch = headOnlyRegex.exec(css)) !== null) {
-		headOnlyRules.push(headMatch[1]!.trim());
+		headOnly.add(headMatch[1]!.trim());
 	}
 
-	// Extract @inline annotations before removing comments
-	const forceInlineSelectors = new Set<string>();
+	const forceInline = new Set<string>();
 	const inlineRegex = /\/\*\s*@inline\s*\*\/\s*([^{]+)\{/g;
 	let inlineMatch: RegExpExecArray | null;
 	while ((inlineMatch = inlineRegex.exec(css)) !== null) {
-		forceInlineSelectors.add(inlineMatch[1]!.trim());
+		forceInline.add(inlineMatch[1]!.trim());
 	}
+
+	return { headOnly, forceInline };
+};
+
+/**
+ * Parse a CSS string into individual rules, extracting only non-at-rule blocks.
+ * At-rules (@media, @keyframes, etc.) are left in the <style> block untouched.
+ */
+const parseCssRules = (css: string, annotations: Annotations): CssRule[] => {
+	const rules: CssRule[] = [];
 
 	// Remove comments
 	let cleaned = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -98,12 +108,12 @@ const parseCssRules = (css: string, headOnlyRules: string[]): CssRule[] => {
 		const declarations = match[2]!.trim();
 
 		// Skip @head-only annotated rules
-		if (headOnlyRules.includes(selector)) {
+		if (annotations.headOnly.has(selector)) {
 			continue;
 		}
 
 		// Force-inline annotated rules bypass complex selector check
-		const forceInline = forceInlineSelectors.has(selector);
+		const forceInline = annotations.forceInline.has(selector);
 
 		// Skip pseudo-selectors and complex selectors that can't be inlined (unless force-inlined)
 		if (
@@ -172,26 +182,36 @@ const matchesSelector = (tagName: string, classNames: string[], selector: string
 };
 
 /**
- * Inline CSS from the <style> block onto matching HTML elements.
+ * The contents of the document's <style> blocks, in cascade order. A <style> in
+ * the body belongs to the block that wrote it and is not inlined.
+ */
+const styleContents = (html: string): string[] => {
+	const headEnd = html.indexOf('</head>');
+	const scope = headEnd === -1 ? html : html.slice(0, headEnd);
+	return [...scope.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]!);
+};
+
+/**
+ * Inline CSS from the <style> blocks onto matching HTML elements.
  *
  * Strategy:
- * 1. Extract the <style> block content
+ * 1. Extract the content of each <style> block
  * 2. Parse non-at-rule CSS into selector -> declarations
  * 3. For each HTML element, check if any CSS selector matches
  * 4. Merge declarations into the element's existing inline style
- * 5. Leave the <style> block intact (it still contains media queries, etc.)
+ * 5. Leave the <style> blocks intact (they still contain media queries, etc.)
  */
 export const inlineCss = (html: string): string => {
-	// Extract style content
-	const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
-	if (!styleMatch) return html;
-
-	const cssContent = styleMatch[1];
-	const headOnlyRules: string[] = [];
-	const rules = parseCssRules(cssContent!, headOnlyRules).map((rule) => ({
-		selector: rule.selector,
-		declarations: filterDeclarations(rule.declarations),
-	}));
+	const styles = styleContents(html);
+	const annotations = parseAnnotations(styles.join('\n'));
+	// Parsed one by one, so an unclosed brace or comment ends with its block, as
+	// it does in a client.
+	const rules = styles
+		.flatMap((css) => parseCssRules(css, annotations))
+		.map((rule) => ({
+			selector: rule.selector,
+			declarations: filterDeclarations(rule.declarations),
+		}));
 	if (rules.length === 0) return html;
 
 	// Which declarations apply depends on the tag and its classes only, and an

@@ -49,6 +49,16 @@ describe('RenderOptionsPanel', () => {
 		expect(lastOptions(w)).toMatchObject({ minify: true });
 	});
 
+	it('starts from the language of the email and turns the direction with it', async () => {
+		const w = mountPanel({ lang: 'ar', direction: 'rtl' });
+		await w.findAll('.ep-settings-checkbox')[0]!.trigger('click');
+		expect(lastOptions(w)).toMatchObject({ lang: 'ar', direction: 'rtl' });
+
+		await accordion(w, 'Advanced').trigger('click');
+		await w.find('input[placeholder="en"]').setValue('de');
+		expect(lastOptions(w)).toMatchObject({ lang: 'de', direction: 'ltr' });
+	});
+
 	it('opens Advanced on demand and sends its fields and font URLs', async () => {
 		const w = mountPanel({ fontUrls: ['https://fonts.example.com/a.css'] });
 		expect(w.find('.ep-settings-select').exists()).toBe(false);

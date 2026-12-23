@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { renderEmailHtml } from '@owlat/email-renderer';
+import type { EditorBlock } from '../../../types';
 import { emailClients } from '../../data/clients';
 
 /**
@@ -8,6 +10,37 @@ import { emailClients } from '../../data/clients';
  */
 afterEach(() => {
 	vi.unstubAllGlobals();
+});
+
+describe('what the analysis reports about an email as rendered', () => {
+	const analyze = async (clientId: string, blocks: unknown[], customCss = '') => {
+		const { useCompatibilityAnalysis } = await import('../useCompatibilityAnalysis');
+		const html = renderEmailHtml(blocks as EditorBlock[], { customCss });
+		const result = await useCompatibilityAnalysis().analyzeHtml(html, {
+			clients: [emailClients.find((c) => c.id === clientId)!],
+		});
+		return result!.issues.map((issue) => issue.feature);
+	};
+	const text = {
+		id: 't',
+		type: 'text',
+		content: { html: 'Hello', blockType: 'paragraph', fontSize: 16, textColor: '#333333' },
+	};
+
+	it.each(emailClients.map((c) => c.id))('%s: nothing about a plain text email', async (id) => {
+		expect(await analyze(id, [text])).toEqual([]);
+	});
+
+	it('names what the author’s own CSS loses in the selected client', async () => {
+		const css = '@media (max-width:400px){.a{transform:none}}.b:hover{color:red}';
+		expect(await analyze('gmail-webmail', [text], css)).toEqual(['css-transform']);
+		expect(await analyze('apple-mail-ios', [text], css)).toEqual([]);
+		expect((await analyze('outlook-windows', [text], css)).sort()).toEqual([
+			'css-at-media',
+			'css-pseudo-class-hover',
+			'css-transform',
+		]);
+	});
 });
 
 describe('useCompatibilityAnalysis with the bundled Can I Email snapshot', () => {

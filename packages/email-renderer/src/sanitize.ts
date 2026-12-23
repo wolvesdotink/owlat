@@ -67,15 +67,6 @@ export const cssColorOr = (value: unknown, fallback: string): string =>
 	typeof value === 'string' && CSS_COLOR_VALUE.test(value) ? value : fallback;
 
 /**
- * Escape a value for a double-quoted CSS string inside the document `<style>`
- * element, such as an attribute selector. Every character other than ASCII
- * letters, digits, `_` and `-` becomes a CSS hex escape (`\5c ` for a
- * backslash), so the value cannot end the string, the rule or the element.
- */
-export const escapeCssString = (value: string): string =>
-	value.replace(/[^A-Za-z0-9_-]/gu, (ch) => `\\${ch.codePointAt(0)!.toString(16)} `);
-
-/**
  * Escape a value for use inside a CSS url() function.
  * Prevents breakout via ') or other CSS injection.
  */
@@ -172,97 +163,7 @@ export const sanitizeCss = (css: string): string => {
  */
 import sanitizeHtmlLib from 'sanitize-html';
 import type { IOptions } from 'sanitize-html';
-
-const RAW_HTML_SANITIZE_CONFIG: IOptions = {
-	allowedTags: [
-		'h1',
-		'h2',
-		'h3',
-		'h4',
-		'h5',
-		'h6',
-		'p',
-		'br',
-		'hr',
-		'span',
-		'div',
-		'section',
-		'article',
-		'header',
-		'footer',
-		'b',
-		'i',
-		'u',
-		'em',
-		'strong',
-		'small',
-		'sub',
-		'sup',
-		'mark',
-		'a',
-		'ul',
-		'ol',
-		'li',
-		'blockquote',
-		'pre',
-		'code',
-		'figure',
-		'figcaption',
-		'table',
-		'thead',
-		'tbody',
-		'tfoot',
-		'tr',
-		'td',
-		'th',
-		'img',
-		'picture',
-		'source',
-	],
-	disallowedTagsMode: 'discard',
-	allowedAttributes: {
-		a: ['href', 'title', 'name', 'target', 'rel'],
-		img: ['src', 'srcset', 'alt', 'width', 'height', 'loading'],
-		picture: [],
-		source: ['srcset', 'media', 'type'],
-		td: ['colspan', 'rowspan', 'align', 'valign', 'bgcolor', 'width', 'height'],
-		th: ['colspan', 'rowspan', 'align', 'valign', 'bgcolor', 'width', 'height'],
-		table: ['width', 'cellspacing', 'cellpadding', 'border', 'align', 'bgcolor'],
-		tr: ['align', 'valign', 'bgcolor'],
-		'*': ['style', 'class', 'id', 'lang', 'dir'],
-	},
-	allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-	allowedSchemesByTag: {
-		img: ['http', 'https', 'cid'],
-		source: ['http', 'https', 'cid'],
-	},
-	allowedSchemesAppliedToAttributes: ['href', 'src', 'srcset'],
-	allowProtocolRelative: false,
-	// CSS allowlist: a thin, email-safe subset. Anything else is discarded
-	// by sanitize-html silently. We intentionally do not allow position,
-	// behavior, expression, -moz-binding, or url() values.
-	allowedStyles: {
-		'*': {
-			color: [/^.+$/],
-			'background-color': [/^.+$/],
-			'font-size': [/^[\d.]+(px|pt|em|rem|%)$/i],
-			'font-family': [/^[A-Za-z0-9 ,"'\-_]+$/],
-			'font-weight': [/^(normal|bold|bolder|lighter|[1-9]00)$/i],
-			'font-style': [/^(normal|italic|oblique)$/i],
-			'text-align': [/^(left|right|center|justify|start|end)$/i],
-			'text-decoration': [/^(none|underline|overline|line-through)( \w+)*$/i],
-			'line-height': [/^[\d.]+(px|pt|em|rem|%)?$/i],
-			padding: [/^[\d.\s\-a-z%]+$/i],
-			margin: [/^[\d.\s\-a-z%]+$/i],
-			border: [/^[\d.\s\-a-z#%(),]+$/i],
-			'border-radius': [/^[\d.\s\-a-z%]+$/i],
-			width: [/^[\d.\-a-z%]+$/i],
-			height: [/^[\d.\-a-z%]+$/i],
-			'max-width': [/^[\d.\-a-z%]+$/i],
-		},
-	},
-	nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript'],
-};
+import { RAW_HTML_SANITIZE_CONFIG } from './rawHtmlPolicy';
 
 export const sanitizeRawHtml = (html: string): string => {
 	if (!html) return '';
@@ -271,21 +172,16 @@ export const sanitizeRawHtml = (html: string): string => {
 
 /**
  * Policy for text-block HTML as it is stored and edited: the raw-HTML policy
- * above plus the two pieces of editor markup a text block legitimately
- * carries, and nothing else.
+ * above plus the one piece of editor markup that is not for the email, the
+ * variable chip: `<span class="variable-tag" contenteditable="false"
+ * data-variable="key">`. `contenteditable` is kept only as `"false"`.
  *
- * - `<s>` / `<strike>`: strikethrough, which the editors' shortcut and HTML
- *   paste produce.
- * - Variable chips: `<span class="variable-tag" contenteditable="false"
- *   data-variable="key">`. `contenteditable` is kept only as `"false"`.
- *
- * Schemes, styles and every other tag and attribute follow
- * `RAW_HTML_SANITIZE_CONFIG`, so the send-time render of stored text never
- * sees more than this policy lets through.
+ * Tags, styles, schemes and every other attribute follow
+ * `RAW_HTML_SANITIZE_CONFIG`: formatting allowed only here would show in the
+ * editor and be missing from the sent email.
  */
 const EDITOR_HTML_SANITIZE_CONFIG: IOptions = {
 	...RAW_HTML_SANITIZE_CONFIG,
-	allowedTags: [...(RAW_HTML_SANITIZE_CONFIG.allowedTags || []), 's', 'strike'],
 	allowedAttributes: {
 		...RAW_HTML_SANITIZE_CONFIG.allowedAttributes,
 		span: ['data-variable', 'contenteditable'],
@@ -325,7 +221,7 @@ export interface HtmlPolicySummary {
 	tags: readonly string[];
 	/** Attributes per tag; `*` holds the ones every tag keeps. */
 	attributes: Readonly<Record<string, readonly string[]>>;
-	/** URL schemes `href`, `src` and `srcset` may use, per tag where a tag differs. */
+	/** URL schemes `href`, `src`, `srcset` and `background` may use, per tag where a tag differs. */
 	schemes: readonly string[];
 	schemesByTag: Readonly<Record<string, readonly string[]>>;
 	/** Each kept CSS property with the patterns (`/source/flags`) its value must match. */

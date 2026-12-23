@@ -56,6 +56,8 @@ export interface EmailBuilderProps {
 	 * hidden preheader.
 	 */
 	previewText?: string;
+	/** The language the blocks are written in, which sets the preview's text direction. */
+	language?: string;
 	/**
 	 * Other people on root blocks, keyed by root block id (co-editing). A
 	 * locked block cannot be selected or edited here.
@@ -333,6 +335,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		showMandatoryUnsubscribeFooter,
 		variables: computed(() => props.variables),
 		previewText: computed(() => props.previewText),
+		language: computed(() => props.language),
 	});
 
 	// Sidebar, insert points, placeholder, inline editor and paste insertions

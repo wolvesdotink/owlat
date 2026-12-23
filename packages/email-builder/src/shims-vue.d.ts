@@ -7,3 +7,8 @@ declare module '*.vue' {
 // Stylesheets imported for their side effect (EmailBuilder.vue, EmailPreviewer.vue);
 // the host's bundler turns them into CSS that loads with the importing chunk.
 declare module '*.css';
+
+declare module '*.css?raw' {
+	const css: string;
+	export default css;
+}

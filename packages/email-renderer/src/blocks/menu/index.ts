@@ -2,9 +2,9 @@
  * Block module: menu.
  *
  * Horizontal nav links rendered as a single-row table for client
- * compatibility. When `hamburgerOnMobile` is set, also emits a CSS-only
- * `:checked`-toggle hamburger that works in Apple Mail / iOS Mail (the
- * `preflight` warning notes the fallback in other clients).
+ * compatibility. `hamburgerOnMobile` adds a hidden toggle in front of that same
+ * table; on a phone the head CSS closes the menu behind it and stacks the
+ * links once it is open. Clients without the CSS show the plain row.
  *
  * Root placement only — the historical `renderColumnItem` switch did not
  * accept menu blocks.
@@ -15,16 +15,38 @@ import type { BlockModule, Placement } from '../_module';
 import type { RenderContext } from '../../types';
 import { escapeHtml, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
+import {
+	addInteractiveRules,
+	checkedToggleDifferences,
+	checkedToggleSupport,
+	hideFromOutlook,
+} from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
 import { checkShape, isString, isArray, isObject, isOneOf } from '../../helpers/validation';
 
 const MENU_ALIGNS = ['left', 'center', 'right'] as const;
 
+const GATE = '.owlat-menu-gate:checked~';
+const OPEN = '.owlat-menu-toggle:checked~.owlat-menu-nav';
+
+const HAMBURGER_RULES =
+	`${GATE}.owlat-menu-icon{display:block!important;cursor:pointer}` +
+	`${GATE}.owlat-menu-nav{display:none}` +
+	`${OPEN}{display:block}` +
+	`${OPEN} table{width:100%}` +
+	`${OPEN} td{display:block;padding:0!important;border-bottom:1px solid #eee}` +
+	`${OPEN} .owlat-menu-sep{display:none}` +
+	`${OPEN} a{display:block;padding:10px 16px}`;
+
 /**
  * The inner menu HTML. Exported because the legacy unit suite asserts on its
  * output directly.
  */
-export const renderMenuContent = (content: MenuBlockContent, ctx: RenderContext): string => {
+export const renderMenuContent = (
+	content: MenuBlockContent,
+	ctx: RenderContext,
+	blockId: string
+): string => {
 	if (!content.items || content.items.length === 0) return '';
 
 	const fontSize = px(content.fontSize, 0) || 14;
@@ -43,12 +65,14 @@ export const renderMenuContent = (content: MenuBlockContent, ctx: RenderContext)
 
 	const linkStyle = `color:${textColor};text-decoration:none;font-size:${fontSize}px;font-family:${fontFamily};font-weight:${fontWeight};${textTransform}`;
 
+	const separatorClass = content.hamburgerOnMobile ? ' class="owlat-menu-sep"' : '';
+
 	const cells = content.items
 		.map((item, idx) => {
 			const parts: string[] = [];
 			if (idx > 0 && separator) {
 				parts.push(
-					`<td style="padding:0 ${halfSpacing}px;color:${escapeCss(separatorColor)};font-size:${fontSize}px;font-family:${fontFamily}">${escapeHtml(separator)}</td>`
+					`<td${separatorClass} style="padding:0 ${halfSpacing}px;color:${escapeCss(separatorColor)};font-size:${fontSize}px;font-family:${fontFamily}">${escapeHtml(separator)}</td>`
 				);
 			}
 			const paddingStyle = `padding:0 ${halfSpacing}px`;
@@ -60,41 +84,22 @@ export const renderMenuContent = (content: MenuBlockContent, ctx: RenderContext)
 		})
 		.join('');
 
-	const desktopMenu = `<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}"><tr>${cells}</tr></table>`;
+	const menu = `<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}"><tr>${cells}</tr></table>`;
 
 	if (!content.hamburgerOnMobile) {
-		return desktopMenu;
+		return menu;
 	}
 
-	const mobileLinks = content.items
-		.map((item) => {
-			const safeUrl = escapeAttr(sanitizeUrl(item.url));
-			return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 16px;${linkStyle};border-bottom:1px solid #eee">${escapeHtml(item.label)}</a>`;
-		})
-		.join('');
+	addInteractiveRules(ctx, HAMBURGER_RULES, ctx.breakpoint);
 
-	const hamburgerIcon = `<span style="font-size:24px;line-height:1;cursor:pointer;color:${textColor}">&#9776;</span>`;
-
-	const style =
-		`<style>` +
-		`.owlat-menu-toggle{display:none!important;mso-hide:all}` +
-		`.owlat-hamburger{display:none}` +
-		`.owlat-mobile-nav{display:none;max-height:0;overflow:hidden}` +
-		`@media only screen and (max-width:${ctx.breakpoint}px){` +
-		`.owlat-desktop-nav{display:none!important}` +
-		`.owlat-hamburger{display:block!important}` +
-		`.owlat-mobile-nav{display:block!important;max-height:none!important;overflow:visible!important}` +
-		`.owlat-menu-toggle:checked~.owlat-mobile-nav{display:block!important;max-height:none!important}` +
-		`}` +
-		`</style>`;
-
-	return (
-		`${style}` +
-		`<div class="owlat-desktop-nav">${desktopMenu}</div>` +
-		`<input type="checkbox" id="owlat-menu-toggle" class="owlat-menu-toggle" />` +
-		`<label for="owlat-menu-toggle" class="owlat-hamburger" style="text-align:${align}">${hamburgerIcon}</label>` +
-		`<div class="owlat-mobile-nav">${mobileLinks}</div>`
+	const toggleId = `owlat-menu-${escapeAttr(blockId)}`;
+	const toggle = hideFromOutlook(
+		`<input type="checkbox" class="owlat-menu-gate" style="display:none" checked />` +
+			`<input type="checkbox" id="${toggleId}" class="owlat-menu-toggle" style="display:none" />` +
+			`<label for="${toggleId}" class="owlat-menu-icon" style="display:none;text-align:${align};font-size:24px;line-height:1;color:${textColor}">&#9776;</label>`
 	);
+
+	return `${toggle}<div class="owlat-menu-nav">${menu}</div>`;
 };
 
 export const menuModule: BlockModule<'menu'> = {
@@ -108,7 +113,7 @@ export const menuModule: BlockModule<'menu'> = {
 	preflight({ content, ctx }) {
 		if (content.hamburgerOnMobile) {
 			ctx.warnings.push(
-				'Menu with hamburgerOnMobile hides the menu on mobile with no interactive replacement. Consider disabling hamburgerOnMobile or see 3.3 hamburger menu feature.'
+				'Menu with hamburgerOnMobile folds behind a hamburger only on phones in iOS Mail and Samsung Mail. Other clients, Gmail and Outlook among them, show the normal menu row.'
 			);
 		}
 	},
@@ -123,7 +128,7 @@ export const menuModule: BlockModule<'menu'> = {
 					})),
 				}
 			: content;
-		return renderMenuContent(transformed, ctx);
+		return renderMenuContent(transformed, ctx, block.id);
 	},
 
 	plaintext({ content }) {
@@ -185,25 +190,18 @@ export const menuModule: BlockModule<'menu'> = {
 				feature: 'Horizontal navigation',
 				description: 'Horizontal menu links',
 				support: fullSupport,
+				canIEmailSlug: 'html-table',
 				fallback: 'Menu uses table-based horizontal layout with anchor links',
 				owlatHandled: true,
-				canIEmailSlug: 'html-anchor-links',
 			},
 			{
 				feature: 'Hamburger on mobile',
 				description: 'CSS-only hamburger toggle with vertical mobile nav using :checked pattern',
-				support: {
-					...fullSupport,
-					gmail: 'partial',
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'partial',
-				},
-				fallback:
-					'Interactive toggle works in Apple Mail/iOS only. Other clients show expanded vertical nav on mobile (correct fallback). Outlook shows desktop horizontal menu.',
+				support: checkedToggleSupport,
+				fallback: 'The normal horizontal menu is shown, without a hamburger',
 				owlatHandled: true,
 				canIEmailSlug: 'css-pseudo-class-checked',
+				canIEmailDifferences: checkedToggleDifferences,
 			},
 			{
 				feature: 'Separator character',
@@ -217,16 +215,10 @@ export const menuModule: BlockModule<'menu'> = {
 			{
 				property: 'hamburgerOnMobile',
 				description: 'Hamburger toggle on mobile',
-				support: {
-					...fullSupport,
-					gmail: 'partial',
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'partial',
-				},
-				severity: 'warning',
-				recommendation: 'Expanded vertical nav shown as fallback in non-supporting clients',
+				support: checkedToggleSupport,
+				severity: 'info',
+				recommendation:
+					'Keep the menu short enough for a phone: clients without the toggle show the normal row',
 				owlatHandled: true,
 			},
 		],
@@ -280,7 +272,7 @@ export const menuModule: BlockModule<'menu'> = {
 				severity: 'info',
 				code: 'GMAIL_FORM_ELEMENTS',
 				message:
-					'Menu hamburger toggle uses :checked CSS pattern — Gmail strips form elements, showing expanded vertical nav as fallback',
+					'The hamburger menu does not work in Gmail, which does not support :checked: the normal menu row is shown',
 			});
 		}
 	},

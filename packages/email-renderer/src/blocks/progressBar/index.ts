@@ -12,8 +12,12 @@ import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
 import { escapeCss } from '../../sanitize';
 import { px } from '../../helpers/padding';
+import { roundedCorners } from '../../helpers/clientSupport';
 
-export const renderProgressBarContent = (content: ProgressBarBlockContent): string => {
+export const renderProgressBarContent = (
+	content: ProgressBarBlockContent,
+	isRtl = false
+): string => {
 	const maxValue = px(content.maxValue, 100);
 	const percentage = Math.min(100, Math.max(0, (px(content.value, 0) / maxValue) * 100)) || 0;
 	const rounded = Math.round(percentage);
@@ -44,8 +48,9 @@ export const renderProgressBarContent = (content: ProgressBarBlockContent): stri
 		barRadius = '';
 		trackRadius = rFull;
 	} else {
-		barRadius = rLeft;
-		trackRadius = rRight;
+		// The bar's cell comes first, so a right-to-left table puts it on the right.
+		barRadius = isRtl ? rRight : rLeft;
+		trackRadius = isRtl ? rLeft : rRight;
 	}
 
 	const hasInsideLabel = showLabel && labelPosition === 'inside' && percentage > 15;
@@ -63,7 +68,9 @@ export const renderProgressBarContent = (content: ProgressBarBlockContent): stri
 	const barHtml = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse"><tr>${barCells}</tr></table>`;
 
 	if (showLabel && labelPosition === 'right') {
-		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:0;vertical-align:middle">${barHtml}</td><td style="width:50px;padding:0 0 0 8px;vertical-align:middle;text-align:right;font-size:${labelFontSize}px;color:${labelColor};font-family:inherit;white-space:nowrap">${labelText}</td></tr></table>`;
+		const labelSide = isRtl ? 'padding:0 8px 0 0' : 'padding:0 0 0 8px';
+		const labelAlign = isRtl ? 'left' : 'right';
+		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:0;vertical-align:middle">${barHtml}</td><td style="width:50px;${labelSide};vertical-align:middle;text-align:${labelAlign};font-size:${labelFontSize}px;color:${labelColor};font-family:inherit;white-space:nowrap">${labelText}</td></tr></table>`;
 	}
 
 	return barHtml;
@@ -73,8 +80,8 @@ export const progressBarModule: BlockModule<'progressBar'> = {
 	type: 'progressBar',
 	placements: ['root'] as readonly Placement[],
 
-	html({ content }) {
-		return renderProgressBarContent(content);
+	html({ content, ctx }) {
+		return renderProgressBarContent(content, ctx.direction === 'rtl');
 	},
 
 	amp({ content }) {
@@ -114,10 +121,9 @@ export const progressBarModule: BlockModule<'progressBar'> = {
 			{
 				feature: 'Border radius on bar',
 				description: 'Rounded ends on the progress bar',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
-				fallback: 'Square ends in Outlook',
+				...roundedCorners,
+				fallback: 'Square ends in Outlook on Windows',
 				owlatHandled: false,
-				canIEmailSlug: 'css-border-radius',
 			},
 		],
 		properties: [

@@ -329,6 +329,21 @@ afterEach(() => {
 // ─── POST /api/v1/render ─────────────────────────────────────────────────────
 
 describe('POST /api/v1/render', () => {
+	it('renders an Arabic translation right-to-left and the default language not', async () => {
+		const t = setupTest();
+		await seedSendable(t);
+		const { key } = await seedKey(t, ALL);
+		const body = {
+			...RENDER,
+			translations: { ar: { subject: 'طلبك', blocks: { 'b-intro': { html: '<p>مرحبا</p>' } } } },
+		};
+		const render = async (language: string) =>
+			(await renderOk(await request(t, key, 'POST', '/api/v1/render', { ...body, language }))).html;
+
+		expect(await render('ar')).toContain(' lang="ar" dir="rtl"');
+		expect(await render('en')).not.toContain('dir="rtl"');
+	});
+
 	it('answers byte for byte what a save stores, in every language', async () => {
 		const t = setupTest();
 		await seedSendable(t);
@@ -496,7 +511,7 @@ describe('POST /api/v1/render', () => {
 		expect(light.darkHtml).toBeNull();
 		expect(dark.html).toBe(light.html);
 		expect(dark.html).toContain('@media (prefers-color-scheme:dark)');
-		expect(dark.darkHtml).toContain('@media all{');
+		expect(dark.darkHtml).toContain('@media (min-width:0){');
 		expect(dark.darkHtml).not.toContain('prefers-color-scheme:dark');
 	});
 

@@ -16,7 +16,10 @@ import type { EditorBlock, BlockType } from '@owlat/shared';
 // Asset helpers — read local PNGs and convert to data URIs
 // ---------------------------------------------------------------------------
 
-const ASSETS_DIR = resolve(dirname(decodeURIComponent(new URL(import.meta.url).pathname)), 'assets');
+const ASSETS_DIR = resolve(
+	dirname(decodeURIComponent(new URL(import.meta.url).pathname)),
+	'assets'
+);
 
 const dataUri = (relativePath: string): string => {
 	const bytes = readFileSync(resolve(ASSETS_DIR, relativePath));
@@ -24,7 +27,7 @@ const dataUri = (relativePath: string): string => {
 };
 
 // Social icons live in apps/web/public/ for production use
-const SOCIAL_ICONS_DIR = resolve(ASSETS_DIR, '../../../../../apps/web/public/social-icons/filled');
+const SOCIAL_ICONS_DIR = resolve(ASSETS_DIR, '../../../../../apps/web/public/social-icons/badge');
 
 const socialDataUri = (platform: string): string => {
 	const bytes = readFileSync(resolve(SOCIAL_ICONS_DIR, `${platform}.png`));
@@ -33,7 +36,7 @@ const socialDataUri = (platform: string): string => {
 
 // Pre-load all assets as data URIs
 const assets = {
-	// Social icons (from apps/web/public/social-icons/filled/)
+	// Social icons (from apps/web/public/social-icons/badge/)
 	socialTwitter: socialDataUri('twitter'),
 	socialFacebook: socialDataUri('facebook'),
 	socialInstagram: socialDataUri('instagram'),
@@ -79,7 +82,7 @@ const textParagraph: EditorBlock = {
 	id: 'preview-text-paragraph',
 	type: 'text',
 	content: {
-		html: '<p>Welcome to our spring collection. We\'ve curated the finest pieces to help you transition into the new season with style and confidence. Each item has been hand-selected by our design team.</p>',
+		html: "<p>Welcome to our spring collection. We've curated the finest pieces to help you transition into the new season with style and confidence. Each item has been hand-selected by our design team.</p>",
 		blockType: 'paragraph',
 		fontSize: 16,
 		textColor: '#374151',
@@ -334,17 +337,52 @@ const socialBlock: EditorBlock = {
 	type: 'social',
 	content: {
 		links: [
-			{ platform: 'twitter', url: 'https://twitter.com/example', enabled: true, iconUrl: assets.socialTwitter },
-			{ platform: 'facebook', url: 'https://facebook.com/example', enabled: true, iconUrl: assets.socialFacebook },
-			{ platform: 'instagram', url: 'https://instagram.com/example', enabled: true, iconUrl: assets.socialInstagram },
-			{ platform: 'linkedin', url: 'https://linkedin.com/company/example', enabled: true, iconUrl: assets.socialLinkedin },
-			{ platform: 'youtube', url: 'https://youtube.com/@example', enabled: true, iconUrl: assets.socialYoutube },
-			{ platform: 'tiktok', url: 'https://tiktok.com/@example', enabled: true, iconUrl: assets.socialTiktok },
-			{ platform: 'github', url: 'https://github.com/example', enabled: false, iconUrl: assets.socialGithub },
+			{
+				platform: 'twitter',
+				url: 'https://twitter.com/example',
+				enabled: true,
+				iconUrl: assets.socialTwitter,
+			},
+			{
+				platform: 'facebook',
+				url: 'https://facebook.com/example',
+				enabled: true,
+				iconUrl: assets.socialFacebook,
+			},
+			{
+				platform: 'instagram',
+				url: 'https://instagram.com/example',
+				enabled: true,
+				iconUrl: assets.socialInstagram,
+			},
+			{
+				platform: 'linkedin',
+				url: 'https://linkedin.com/company/example',
+				enabled: true,
+				iconUrl: assets.socialLinkedin,
+			},
+			{
+				platform: 'youtube',
+				url: 'https://youtube.com/@example',
+				enabled: true,
+				iconUrl: assets.socialYoutube,
+			},
+			{
+				platform: 'tiktok',
+				url: 'https://tiktok.com/@example',
+				enabled: true,
+				iconUrl: assets.socialTiktok,
+			},
+			{
+				platform: 'github',
+				url: 'https://github.com/example',
+				enabled: false,
+				iconUrl: assets.socialGithub,
+			},
 		],
 		iconStyle: 'filled',
 		align: 'center',
-		iconSize: 64,
+		iconSize: 32,
 		iconSpacing: 12,
 		iconColor: '#374151',
 		showLabels: true,

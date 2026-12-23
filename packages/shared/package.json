@@ -326,6 +326,10 @@
 			"types": "./src/html.ts",
 			"import": "./src/html.ts"
 		},
+		"./languageDirection": {
+			"types": "./src/languageDirection.ts",
+			"import": "./src/languageDirection.ts"
+		},
 		"./appLocales": {
 			"types": "./src/appLocales.ts",
 			"import": "./src/appLocales.ts"
@@ -601,6 +605,10 @@
 		"./aiRouting": {
 			"types": "./src/aiRouting.ts",
 			"import": "./src/aiRouting.ts"
+		},
+		"./caniemailSupport": {
+			"types": "./src/caniemailSupport.ts",
+			"import": "./src/caniemailSupport.ts"
 		},
 		"./caniemailData": {
 			"types": "./src/caniemailData.d.ts",

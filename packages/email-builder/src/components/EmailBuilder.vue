@@ -15,6 +15,7 @@ import { ref, computed } from 'vue';
 // The builder's keyframes and variable-chip style load with the builder chunk,
 // not with every page of the host app.
 import '../styles/utilities.css';
+import '../styles/variable-tag.css';
 import {
 	useEmailBuilder,
 	type EmailBuilderProps,
@@ -121,9 +122,11 @@ const {
 	canSaveAsBlock,
 	showShortcutsDialog,
 	renderOptions,
+	panelRenderOptions,
 	previewMode,
 	previewDarkMode,
 	previewHtml,
+	previewSentHtml,
 	isGeneratingHtml,
 	previewPlainText,
 	previewPlainTextSource,
@@ -315,6 +318,7 @@ const canvasInnerElement = computed(
 		<div v-if="previewMode !== 'edit'" class="flex-1 overflow-hidden">
 			<PreviewPanel
 				:html="previewHtml"
+				:sent-html="previewSentHtml"
 				:subject="previewSubject"
 				:preheader="previewPreheader"
 				:is-generating="isGeneratingHtml"
@@ -331,7 +335,7 @@ const canvasInnerElement = computed(
 				:validation-issues="previewValidationIssues"
 				:email-diff="previewEmailDiff"
 				:diff-available="previewHtmlChanged"
-				:render-options="renderOptions"
+				:render-options="panelRenderOptions"
 				@update:render-options="renderOptions = $event"
 				@update:dark-mode="handlePreviewDarkMode"
 				@update:amp-requested="previewAmpRequested = $event"

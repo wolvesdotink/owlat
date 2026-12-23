@@ -29,7 +29,7 @@ describe('renderEmailHtml with a Block that has no id', () => {
 	it('renders an id-less text Block with a mobile font size (responsive CSS)', () => {
 		const html = renderEmailHtml([idless('text', { html: '<p>Test</p>', mobileFontSize: 14 })]);
 		expect(html).toContain('Test');
-		expect(html).toContain('[data-block-id="block-1"] div{font-size:14px!important}');
+		expect(html).toContain('.owlat-fs-14{font-size:14px!important}');
 	});
 
 	it('renders an id-less accordion and its id-less sections', () => {

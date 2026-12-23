@@ -20,7 +20,7 @@ export const emailClients: EmailClient[] = [
 		icon: 'mail',
 		marketShare: 27.8,
 		renderingEngine: 'Google',
-		quirks: ['Strips class/id', 'Requires inline styles', 'No CSS animations'],
+		quirks: ['No dark mode of its own', 'No CSS animations'],
 	},
 	{
 		id: 'gmail-ios',
@@ -39,6 +39,15 @@ export const emailClients: EmailClient[] = [
 		icon: 'smartphone',
 		marketShare: 4.8,
 		renderingEngine: 'Android WebView',
+	},
+	{
+		id: 'gmail-other-account',
+		family: 'gmail',
+		platform: 'android',
+		name: 'Gmail app (other account)',
+		icon: 'smartphone',
+		renderingEngine: 'Android WebView',
+		quirks: ['Ignores style blocks'],
 	},
 
 	// Apple Mail
@@ -158,7 +167,6 @@ export const emailClients: EmailClient[] = [
 		icon: 'shield',
 		marketShare: 0.2,
 		renderingEngine: 'ProtonMail',
-		quirks: ['Remote content blocked by default'],
 	},
 
 	// Thunderbird
@@ -170,6 +178,7 @@ export const emailClients: EmailClient[] = [
 		icon: 'monitor',
 		marketShare: 0.3,
 		renderingEngine: 'Gecko',
+		quirks: ['Remote content blocked by default'],
 	},
 
 	// HEY

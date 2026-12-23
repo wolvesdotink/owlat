@@ -105,7 +105,7 @@ export const getEmailHealthScore = (
 			impact: 'high',
 		});
 	}
-	if (!analysis.hasTextContent) {
+	if (!analysis.hasTextContent && analysis.imageCount > 0) {
 		deliverability -= 25;
 		recommendations.push({
 			category: 'deliverability',
@@ -136,7 +136,7 @@ export const getEmailHealthScore = (
 		deliverability -= 15;
 		recommendations.push({
 			category: 'deliverability',
-			message: 'CSS exceeds Gmail 8KB limit — styles will be stripped',
+			message: 'CSS exceeds the 16,384 characters Gmail reads. Styles past the limit are dropped.',
 			impact: 'high',
 		});
 	}

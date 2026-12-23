@@ -211,7 +211,7 @@ describe('repaired rows render correctly', () => {
 		).html;
 
 		const toggles = [
-			...html.matchAll(/<input [^>]*id="(owlat-acc-[^"]*)"[^>]*\/><label for="([^"]*)"/g),
+			...html.matchAll(/<input [^>]*id="(owlat-acc-[^"]*)"[^>]*\/>[\s\S]*?<label for="([^"]*)"/g),
 		];
 		expect(toggles).toHaveLength(4);
 		const ids = toggles.map((m) => m[1]);

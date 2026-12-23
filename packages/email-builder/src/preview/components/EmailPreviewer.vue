@@ -29,6 +29,12 @@ const { t } = useBuilderI18n();
 const props = withDefaults(
 	defineProps<{
 		html: string;
+		/**
+		 * The email as it is sent, when `html` is its dark-mode preview. A
+		 * selected client is simulated from it, because `html` then holds dark
+		 * colours the client may not follow.
+		 */
+		sentHtml?: string;
 		subject?: string;
 		preheader?: string;
 		showCompatibility?: boolean;
@@ -82,6 +88,7 @@ const props = withDefaults(
 		darkMode?: boolean;
 	}>(),
 	{
+		sentHtml: '',
 		subject: '',
 		preheader: '',
 		showCompatibility: true,

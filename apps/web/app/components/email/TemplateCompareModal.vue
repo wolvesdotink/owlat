@@ -30,6 +30,8 @@ const props = defineProps<{
 	before: CompareSide | null;
 	after: CompareSide | null;
 	loading?: boolean;
+	/** The email's default language, which both sides are written in. */
+	language?: string;
 }>();
 
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
@@ -65,6 +67,7 @@ const panes = computed(() => {
 		renderBlocksToHtml(blocks, {
 			theme: emailTheme.value,
 			variableType: 'personalization',
+			lang: props.language,
 			diffOutlines: outlines,
 		});
 	return [

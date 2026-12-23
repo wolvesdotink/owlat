@@ -21,7 +21,7 @@ export const emailClients: Record<keyof ClientSupport, EmailClientInfo> = {
 		renderEngine: 'word',
 		marketSharePercent: 7.2,
 	},
-	outlook365: { name: 'Outlook 365 (Web)', renderEngine: 'word', marketSharePercent: 3.1 },
+	outlook365: { name: 'Outlook 365 (Web)', renderEngine: 'blink', marketSharePercent: 3.1 },
 	outlookNew: { name: 'Outlook (New)', renderEngine: 'blink', marketSharePercent: 2.5 },
 	outlookMac: { name: 'Outlook (Mac)', renderEngine: 'webkit', marketSharePercent: 1.8 },
 	appleMail: { name: 'Apple Mail', renderEngine: 'webkit', marketSharePercent: 14.3 },

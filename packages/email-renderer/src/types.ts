@@ -1,10 +1,25 @@
-import type { EmailTheme, VariableType } from '@owlat/shared';
+import type { EditorBlock, EmailTheme, VariableType } from '@owlat/shared';
+import type { Placement } from './blocks/_module';
 
 /**
  * Target email client for render preview simulation.
  * Degrades the output to approximate how a specific client would render the email.
  */
-export type TargetClient = 'gmail' | 'outlookDesktop' | 'outlookNew' | 'appleMail' | 'yahooMail';
+export type TargetClient =
+	| 'appleMail'
+	| 'gmail'
+	/** The Gmail app with an account of another provider, which reads no `<style>`. */
+	| 'gmailOtherAccount'
+	/** Outlook on Windows, which lays the email out with Word. */
+	| 'outlookDesktop'
+	/** Outlook.com, the new Outlook and the mobile apps. */
+	| 'outlookNew'
+	| 'yahooMail'
+	| 'samsungMail'
+	| 'thunderbird'
+	| 'protonMail'
+	| 'hey'
+	| 'fastmail';
 
 /**
  * Validation strictness level.
@@ -16,6 +31,12 @@ export type ValidationLevel = 'skip' | 'soft' | 'strict';
 
 /** What happened to one Block between two versions of a template (`./templateDiff.ts`). */
 export type BlockChangeKind = 'added' | 'removed' | 'edited' | 'moved';
+
+/** Where a Block sits and how many pixels wide its space is. */
+export interface BlockFrame {
+	placement: Placement;
+	width: number;
+}
 
 export interface RenderOptions {
 	theme?: EmailTheme;
@@ -32,7 +53,7 @@ export interface RenderOptions {
 	direction?: 'ltr' | 'rtl';
 	/** Web font URLs to import (Google Fonts, etc.) */
 	fontUrls?: string[];
-	/** Custom CSS injected into the <style> block */
+	/** Custom CSS, written as the last <style> block so it overrides the renderer's rules */
 	customCss?: string;
 	/** Variable values for conditional content evaluation */
 	variableValues?: Record<string, string>;
@@ -66,8 +87,8 @@ export interface RenderOptions {
 	baseWidth?: number;
 	/**
 	 * Simulate rendering for a specific email client.
-	 * Post-processes HTML to approximate client behavior (e.g. Gmail strips <style>,
-	 * Outlook ignores border-radius). Useful for development previews.
+	 * Post-processes HTML to approximate client behavior (e.g. Gmail drops the dark
+	 * rules, Outlook on Windows ignores border-radius). Useful for previews.
 	 */
 	targetClient?: TargetClient;
 	/** Validation strictness level (default: 'soft') */
@@ -80,6 +101,18 @@ export interface RenderOptions {
 	 * never sets it.
 	 */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
+}
+
+/** Options of `renderCanvasBlock`. */
+export interface CanvasBlockOptions extends RenderOptions {
+	/** The space the Block sits in. Omit for a root Block. */
+	frame?: BlockFrame;
+	/**
+	 * Draws a composite's child instead of the Walker, given the space the email
+	 * leaves it. The editor puts its own editable children there, inside the
+	 * composite the email shows.
+	 */
+	renderChild?: (child: EditorBlock, frame: BlockFrame) => string;
 }
 
 /**
@@ -151,4 +184,6 @@ export interface RenderContext {
 	gmailAnnotations?: GmailAnnotations;
 	/** Blocks a comparison preview outlines, by id (`RenderOptions.diffOutlines`). */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
+	/** `CanvasBlockOptions.renderChild`; only the editor canvas sets it. */
+	renderChild?: CanvasBlockOptions['renderChild'];
 }

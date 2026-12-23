@@ -14,6 +14,8 @@ const { t } = useBuilderI18n();
 
 const props = defineProps<{
 	html: string;
+	/** The email as sent; see EmailPreviewer's `sentHtml`. */
+	sentHtml?: string;
 	subject?: string;
 	/** The inbox preview line shown next to the subject. */
 	preheader?: string;
@@ -60,6 +62,7 @@ const emit = defineEmits<{
 		<EmailPreviewer
 			v-else
 			:html="props.html"
+			:sent-html="props.sentHtml"
 			:subject="props.subject"
 			:preheader="props.preheader"
 			:plain-text="props.plainText"

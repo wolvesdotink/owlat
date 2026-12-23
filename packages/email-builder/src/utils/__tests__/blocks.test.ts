@@ -96,7 +96,7 @@ describe('createDefaultContent', () => {
 		expect(content.links[4]!.enabled).toBe(false);
 		expect(content.iconStyle).toBe('filled');
 		expect(content.align).toBe('center');
-		expect(content.iconSize).toBe(64);
+		expect(content.iconSize).toBe(32);
 	});
 
 	it('creates container block with correct defaults', () => {

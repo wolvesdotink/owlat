@@ -113,6 +113,23 @@ describe('usePreview — work per generation', () => {
 		expect(inputs?.validationIssues).toBe(toRaw(preview.validationIssues.value));
 	});
 
+	it('keeps the email as sent next to the dark-mode preview', () => {
+		const { preview, canvasBlocks } = setup();
+		preview.togglePreviewMode();
+		const light = preview.generatedHtml.value;
+		expect(preview.sentHtml.value).toBe(light);
+
+		preview.toggleDarkModePreview();
+		expect(preview.generatedHtml.value).not.toBe(light);
+		expect(preview.sentHtml.value).toBe(light);
+
+		canvasBlocks.value = [textBlock('a', 'Changed')];
+		preview.regenerate();
+		expect(preview.sentHtml.value).toContain('Changed');
+		preview.toggleDarkModePreview();
+		expect(preview.generatedHtml.value).toBe(preview.sentHtml.value);
+	});
+
 	it('a dark-mode toggle re-renders only the HTML and its analysis', () => {
 		const { preview } = setup();
 		preview.togglePreviewMode();

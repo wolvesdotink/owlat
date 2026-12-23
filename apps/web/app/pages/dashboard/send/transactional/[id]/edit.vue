@@ -180,6 +180,7 @@ const {
 const generateHtml = async (): Promise<string> => {
 	return await renderBlocksToHtml(blocks.value, {
 		variableType: 'data',
+		lang: email.value?.defaultLanguage,
 	});
 };
 
@@ -310,6 +311,7 @@ const handleTranslations = () => {
 					theme: emailTheme,
 					brand,
 				}"
+				:language="email?.defaultLanguage"
 				:is-saving="isSaving"
 				:plain-text-override="plainTextOverride"
 				:allow-plain-text-override="true"

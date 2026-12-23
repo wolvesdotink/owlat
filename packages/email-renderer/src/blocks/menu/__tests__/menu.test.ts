@@ -36,7 +36,7 @@ const makeContent = (overrides?: Partial<MenuBlockContent>): MenuBlockContent =>
 
 describe('renderMenuContent', () => {
 	it('renders horizontal links with hrefs and labels', () => {
-		const html = renderMenuContent(makeContent(), createCtx());
+		const html = renderMenuContent(makeContent(), createCtx(), 'm1');
 		expect(html).toContain('href="https://example.com"');
 		expect(html).toContain('Home');
 		expect(html).toContain('href="https://example.com/about"');
@@ -45,31 +45,63 @@ describe('renderMenuContent', () => {
 	});
 
 	it('renders separator characters between items', () => {
-		const html = renderMenuContent(makeContent({ separator: '|' }), createCtx());
+		const html = renderMenuContent(makeContent({ separator: '|' }), createCtx(), 'm1');
 		expect(html).toContain('|');
 	});
 
 	it('returns empty string for no items', () => {
-		const html = renderMenuContent(makeContent({ items: [] }), createCtx());
+		const html = renderMenuContent(makeContent({ items: [] }), createCtx(), 'm1');
 		expect(html).toBe('');
 	});
 
 	it('renders plain table without hamburger markup when hamburgerOnMobile is false', () => {
-		const html = renderMenuContent(makeContent({ hamburgerOnMobile: false }), createCtx());
+		const html = renderMenuContent(makeContent({ hamburgerOnMobile: false }), createCtx(), 'm1');
 		expect(html).toContain('<table');
-		expect(html).not.toContain('owlat-desktop-nav');
-		expect(html).not.toContain('owlat-hamburger');
-		expect(html).not.toContain('owlat-mobile-nav');
+		expect(html).not.toContain('owlat-menu-');
+		expect(html).not.toContain('<input');
 	});
 
-	it('renders hamburger markup when hamburgerOnMobile is true', () => {
-		const html = renderMenuContent(makeContent({ hamburgerOnMobile: true }), createCtx());
-		expect(html).toContain('owlat-desktop-nav');
-		expect(html).toContain('owlat-hamburger');
-		expect(html).toContain('owlat-mobile-nav');
-		expect(html).toContain('owlat-menu-toggle');
-		expect(html).toContain('<style>');
-		// Mobile links are rendered vertically
-		expect(html).toContain('display:block');
+	describe('with hamburgerOnMobile', () => {
+		const hamburger = makeContent({ hamburgerOnMobile: true });
+
+		it('shows one normal menu and no control when no CSS is applied', () => {
+			const html = renderMenuContent(hamburger, createCtx(), 'm1');
+			expect(html).not.toContain('<style');
+			expect(html.match(/>About</g)).toHaveLength(1);
+			for (const input of html.match(/<input[^>]*>/g) ?? []) {
+				expect(input).toContain('style="display:none');
+			}
+			expect(html.match(/<label[^>]*>/)?.[0]).toContain('display:none');
+			expect(html.match(/<div class="owlat-menu-nav"[^>]*>/)?.[0]).not.toContain('display:none');
+		});
+
+		it('is closed on a phone until the toggle is checked', () => {
+			const ctx = createCtx({ breakpoint: 420 });
+			renderMenuContent(hamburger, ctx, 'm1');
+			const css = ctx.globalRules.join('');
+			expect(css).toContain('(max-width:420px)');
+			expect(css).toContain('.owlat-menu-gate:checked~.owlat-menu-nav{display:none}');
+			expect(css).toContain('.owlat-menu-toggle:checked~.owlat-menu-nav{display:block}');
+			const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!);
+			for (const selector of selectors) expect(selector).toMatch(/\.[\w-]+:checked/);
+		});
+
+		it('gives each menu its own toggle and shares the rules', () => {
+			const ctx = createCtx();
+			const first = renderMenuContent(hamburger, ctx, 'm1');
+			const second = renderMenuContent(hamburger, ctx, 'm2');
+			expect(first).toContain('for="owlat-menu-m1"');
+			expect(first).toContain('id="owlat-menu-m1"');
+			expect(second).toContain('for="owlat-menu-m2"');
+			expect(second).toContain('id="owlat-menu-m2"');
+			expect(ctx.globalRules).toHaveLength(1);
+		});
+
+		it('sends Outlook desktop the plain menu only', () => {
+			const html = renderMenuContent(hamburger, createCtx(), 'm1');
+			const outlook = html.replace(/<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g, '');
+			expect(outlook).not.toMatch(/<input|<label|&#9776;/);
+			expect(outlook).toContain('About');
+		});
 	});
 });

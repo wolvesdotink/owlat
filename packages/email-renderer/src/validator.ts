@@ -3,14 +3,14 @@
  *
  * Iterates `blocks`, dispatches each one to its Block module's `validate?` via
  * the `blockValidators` registry (auto-bridged by `registerBlockModule`), and
- * runs document-level cross-block checks (heading hierarchy, compliance,
- * image-only fallback).
+ * runs document-level cross-block checks (heading hierarchy, image-only
+ * fallback).
  *
  * Per-block rules (shape, semantic, Outlook quirks) all live inside each
  * block module's `validate?` — see `packages/email-renderer/src/blocks/<type>/`.
  */
 
-import type { EditorBlock, TextBlockContent, ValidationIssue } from '@owlat/shared';
+import type { EditorBlock, ValidationIssue } from '@owlat/shared';
 import { blockValidators, type ValidatorContext } from './validators';
 // Side-effect: ensure built-in Block modules' `validate?` methods are
 // auto-bridged into `blockValidators` before this orchestrator runs.
@@ -37,13 +37,18 @@ export class ValidationError extends Error {
 	issues: ValidationIssue[];
 	constructor(issues: ValidationIssue[]) {
 		const errorIssues = issues.filter((i) => i.severity === 'error');
-		super(`Validation failed with ${errorIssues.length} error(s): ${errorIssues.map((i) => i.message).join('; ')}`);
+		super(
+			`Validation failed with ${errorIssues.length} error(s): ${errorIssues.map((i) => i.message).join('; ')}`
+		);
 		this.name = 'ValidationError';
 		this.issues = issues;
 	}
 }
 
-export const validateBlocks = (blocks: EditorBlock[], options?: ValidateOptions): { valid: boolean; issues: ValidationIssue[] } => {
+export const validateBlocks = (
+	blocks: EditorBlock[],
+	options?: ValidateOptions
+): { valid: boolean; issues: ValidationIssue[] } => {
 	const level = options?.level;
 
 	if (level === 'skip') {
@@ -65,23 +70,11 @@ export const validateBlocks = (blocks: EditorBlock[], options?: ValidateOptions)
 		validate(block, 0);
 	}
 
-	// Document-level: anti-spam compliance (CAN-SPAM/GDPR)
-	const allHtml = blocks
-		.filter((b) => b.type === 'text')
-		.map((b) => (b.content as TextBlockContent).html || '')
-		.join(' ');
-	const hasUnsubscribe = /unsubscribe|opt[\s-]?out|manage[\s-]?preferences/i.test(allHtml);
-	if (!hasUnsubscribe && blocks.length > 0) {
-		issues.push({
-			severity: 'info',
-			code: 'COMPLIANCE_NO_UNSUBSCRIBE',
-			message: 'No unsubscribe link detected — CAN-SPAM/GDPR requires a clear opt-out mechanism. Gmail/Yahoo require List-Unsubscribe headers for bulk senders (header configuration is outside renderer scope).',
-		});
-	}
-
 	// Document-level: image-only email warning
 	if (!state.hasTextBlock && blocks.length > 0) {
-		const hasOnlyImages = blocks.every((b) => b.type === 'image' || b.type === 'spacer' || b.type === 'divider');
+		const hasOnlyImages =
+			blocks.some((b) => b.type === 'image') &&
+			blocks.every((b) => b.type === 'image' || b.type === 'spacer' || b.type === 'divider');
 		if (hasOnlyImages) {
 			issues.push({
 				severity: 'warning',

@@ -10,11 +10,6 @@
 		"./src/blocks/_builtin-modules.ts",
 		"./src/blocks/index.ts",
 		"./src/simulators/index.ts",
-		"./src/simulators/appleMail.ts",
-		"./src/simulators/gmail.ts",
-		"./src/simulators/outlookDesktop.ts",
-		"./src/simulators/outlookNew.ts",
-		"./src/simulators/yahooMail.ts",
 		"**/*.css"
 	],
 	"main": "./src/index.ts",
@@ -32,6 +27,10 @@
 		"./preheader": {
 			"types": "./src/preheader.ts",
 			"import": "./src/preheader.ts"
+		},
+		"./client-simulation": {
+			"types": "./src/simulators/simulate.ts",
+			"import": "./src/simulators/simulate.ts"
 		},
 		"./sanitize": {
 			"types": "./src/sanitize.ts",

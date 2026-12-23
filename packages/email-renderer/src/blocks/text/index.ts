@@ -12,10 +12,13 @@ import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
 import { stripHtml, extractLinks, underlineHeading } from '../../helpers/text';
-import { escapeAttr, escapeCss, escapeCssString, sanitizeRawHtml } from '../../sanitize';
+import { escapeAttr, escapeCss, sanitizeRawHtml } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
-import { getBlockDataAttrs, wrapNestedItem } from '../../helpers/table';
+import { wrapNestedItem } from '../../helpers/table';
+import { mobileRules, roundedCorners } from '../../helpers/clientSupport';
+
+const LOGICAL_ALIGNMENT = 'Only values Owlat does not write are missing, such as start and end';
 
 const DEFAULT_FONT_SIZE = 16;
 const DEFAULT_LINE_HEIGHT = 1.5;
@@ -52,8 +55,9 @@ const baseStyles = (
 		`line-height:${lineHeight}`,
 	];
 	if (includeMsoRule) styles.push('mso-line-height-rule:exactly');
-	// At root placement, `text-align:left` is omitted (browser default).
-	// At column placement, every textAlign is emitted (Outlook needs explicit alignment in column cells).
+	// At root placement, `text-align:left` is omitted (the default of a left-to-right document).
+	// At column placement, and in a right-to-left document, every textAlign is emitted
+	// (Outlook needs explicit alignment in column cells).
 	if (
 		alignAllValues ? !!content.textAlign : !!(content.textAlign && content.textAlign !== 'left')
 	) {
@@ -75,29 +79,41 @@ const baseStyles = (
 const postalAddressAttribute = (content: TextBlockContent): string =>
 	content.postalAddress === true ? ` ${POSTAL_ADDRESS_BLOCK_ATTRIBUTE}` : '';
 
-const renderRoot = (content: TextBlockContent): string => {
-	const styles = baseStyles(content, true, false);
-	const tag = rootTag(content);
-	if (tag !== 'div') styles.push('margin:0', 'padding:0');
-	return `<${tag}${postalAddressAttribute(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
+/**
+ * The class and rule of a mobile font size, or `null` without one. A class,
+ * because Gmail removes rules with an attribute selector. It is named after
+ * the size, so blocks of one size share a rule and the head CSS stays small.
+ */
+const mobileSize = (content: TextBlockContent): { className: string; rule: string } | null => {
+	const size = px(content.mobileFontSize, 0);
+	if (size <= 0) return null;
+	const className = `owlat-fs-${String(size).replace(/[^0-9a-z]/gi, '_')}`;
+	return { className, rule: `.${className}{font-size:${size}px!important}` };
 };
 
-/** The tag `renderRoot` puts the text in, which carries its font size. */
-const rootTag = (content: TextBlockContent): 'h1' | 'h2' | 'h3' | 'div' =>
-	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3'
-		? content.blockType
-		: 'div';
+/** Attributes of the element that carries the text's font size. */
+const textAttributes = (content: TextBlockContent): string => {
+	const mobile = mobileSize(content);
+	return `${postalAddressAttribute(content)}${mobile ? ` class="${mobile.className}"` : ''}`;
+};
 
-/**
- * A nested item's id is not on any section table, so the cell that carries its
- * font size is marked with it when a mobile size has to find that cell.
- */
-const renderInColumn = (content: TextBlockContent, id: string): string => {
+const isHeading = (content: TextBlockContent): boolean =>
+	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
+
+const renderRoot = (content: TextBlockContent, isRtl: boolean): string => {
+	const styles = baseStyles(content, true, isRtl);
+	const tag = isHeading(content) ? content.blockType : 'div';
+	if (tag !== 'div') styles.push('margin:0', 'padding:0');
+	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
+};
+
+const renderInColumn = (content: TextBlockContent): string => {
 	const styles = baseStyles(content, false, true);
-	const idAttr = px(content.mobileFontSize, 0) ? getBlockDataAttrs({ id }) : '';
+	// A nested heading is a table cell, without the bold a heading tag brings.
+	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
 	return wrapNestedItem(content, content.html, {
 		cellStyle: styles.join(';'),
-		cellAttrs: `${idAttr}${postalAddressAttribute(content)}`,
+		cellAttrs: textAttributes(content),
 	});
 };
 
@@ -133,14 +149,9 @@ export const textModule: BlockModule<'text'> = {
 		return content;
 	},
 
-	responsiveCss({ block, content, placement }) {
-		const mobileFontSize = px(content.mobileFontSize, 0);
-		if (!mobileFontSize) return [];
-		// The size sits inline on the element that holds the text: the div or
-		// heading inside a root section, or the cell of a nested item.
-		const id = `[data-block-id="${escapeCssString(block.id)}"]`;
-		const target = placement === 'root' ? `${id} ${rootTag(content)}` : `td${id}`;
-		return [`${target}{font-size:${mobileFontSize}px!important}`];
+	responsiveCss({ content, ctx }) {
+		const rule = mobileSize(content)?.rule;
+		return rule && !ctx.responsiveRules.includes(rule) ? [rule] : [];
 	},
 
 	html({ block, content, ctx, placement }) {
@@ -153,7 +164,9 @@ export const textModule: BlockModule<'text'> = {
 		const transformed = ctx.linkTransform
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
-		return placement === 'root' ? renderRoot(transformed) : renderInColumn(transformed, block.id);
+		return placement === 'root'
+			? renderRoot(transformed, ctx.direction === 'rtl')
+			: renderInColumn(transformed);
 	},
 
 	plaintext({ content }) {
@@ -188,20 +201,25 @@ export const textModule: BlockModule<'text'> = {
 		features: [
 			{
 				feature: 'Web fonts',
-				description: 'Custom web fonts loaded via @import or <link>',
+				description: 'Custom web fonts loaded from a <link>',
 				support: {
 					...fullSupport,
 					gmail: 'none',
 					gmailApp: 'none',
 					outlookDesktop: 'none',
 					outlook365: 'none',
-					yahooMail: 'partial',
-					samsungMail: 'partial',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'none',
+					thunderbird: 'none',
 					protonMail: 'none',
 				},
-				fallback: 'Falls back to font stack (Arial, sans-serif, etc.)',
+				canIEmailSlug: 'html-link',
+				canIEmailDifferences: { outlookDesktop: 'Word follows the link but loads no font from it' },
+				fallback:
+					'Clients other than Apple Mail show the next font of the stack (Arial, sans-serif, etc.)',
 				owlatHandled: false,
-				canIEmailSlug: 'css-at-font-face',
 			},
 			{
 				feature: 'letter-spacing',
@@ -223,24 +241,23 @@ export const textModule: BlockModule<'text'> = {
 				feature: 'text-align: justify',
 				description: 'Justified text alignment',
 				support: fullSupport,
+				canIEmailSlug: 'css-text-align',
+				canIEmailDifferences: {
+					gmailApp: LOGICAL_ALIGNMENT,
+					outlookDesktop: LOGICAL_ALIGNMENT,
+					yahooMail: LOGICAL_ALIGNMENT,
+					samsungMail: LOGICAL_ALIGNMENT,
+				},
 				fallback: 'N/A — supported everywhere',
 				owlatHandled: false,
-				canIEmailSlug: 'css-text-align',
 			},
 			{
 				feature: 'mobileFontSize',
 				description: 'Responsive font size on mobile via media query',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'partial',
-				},
+				...mobileRules,
 				fallback:
-					'Owlat generates mobile media queries for responsive font sizing — Outlook Desktop ignores media queries (acceptable — desktop client).',
+					'Outlook on Windows, Thunderbird and the Gmail app with a non-Google account show the desktop size',
 				owlatHandled: true,
-				canIEmailSlug: 'css-at-media',
 			},
 		],
 		properties: [
@@ -253,6 +270,11 @@ export const textModule: BlockModule<'text'> = {
 					gmailApp: 'none',
 					outlookDesktop: 'none',
 					outlook365: 'none',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'none',
+					thunderbird: 'none',
 					protonMail: 'none',
 				},
 				severity: 'warning',
@@ -295,24 +317,18 @@ export const textModule: BlockModule<'text'> = {
 			{
 				property: 'mobileFontSize',
 				description: 'Responsive font size on mobile via media query',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'partial',
-				},
+				support: mobileRules.support,
 				severity: 'info',
 				recommendation:
-					'Desktop font size used in Gmail and Outlook. Works in Apple Mail, iOS, and most modern clients.',
+					'Works on phones in Apple Mail, Gmail and most modern clients. Outlook on Windows, Thunderbird and the Gmail app with a non-Google account show the desktop size.',
 				owlatHandled: true,
 			},
 			{
 				property: 'borderRadius',
 				description: 'Border radius on text block wrapper',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook — acceptable for most designs',
+				recommendation: 'Square corners in Outlook on Windows — acceptable for most designs',
 				owlatHandled: false,
 			},
 		],
@@ -365,13 +381,13 @@ export const textModule: BlockModule<'text'> = {
 				message: 'Text block has empty content',
 			});
 		}
-		if (content.fontSize && content.fontSize < 13) {
+		if (content.fontSize && content.fontSize < 12) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'text',
 				severity: 'warning',
 				code: 'TEXT_SMALL_FONT',
-				message: `Font size ${content.fontSize}px is below 13px — some mobile clients enforce minimum font sizes, causing layout shifts`,
+				message: `Font size ${content.fontSize}px is hard to read on a phone — use 12px or more`,
 			});
 		}
 
@@ -409,13 +425,14 @@ export const textModule: BlockModule<'text'> = {
 				message: `Line height ${content.lineHeight} is unusually large — Outlook may add excessive extra spacing. Use unitless values like 1.5.`,
 			});
 		}
-		if (content.fontWeight && content.fontWeight !== 400 && content.fontWeight !== 700) {
+		// Word shows every weight below 600 as normal and the others as bold.
+		if (content.fontWeight && ![400, 600, 700].includes(content.fontWeight)) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'text',
 				severity: 'info',
 				code: 'OUTLOOK_TEXT_FONT_WEIGHT',
-				message: `Font weight ${content.fontWeight} is not supported in Outlook — only 400 (normal) and 700 (bold) are reliable`,
+				message: `Outlook on Windows shows font weight ${content.fontWeight} as ${content.fontWeight < 600 ? 'normal' : 'bold'}, because it knows only those two`,
 			});
 		}
 	},

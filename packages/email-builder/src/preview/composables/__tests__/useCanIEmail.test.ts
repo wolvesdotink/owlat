@@ -26,6 +26,7 @@ const flexbox: CanIEmailFeature = {
 		},
 		outlook: {
 			windows: { '2016': 'y', '2019': 'n' }, // latest version (2019) wins
+			macos: { '2011': 'n', '2016': 'n', '16.80': 'y' },
 		},
 	},
 };
@@ -58,6 +59,10 @@ describe('useCanIEmail.getFeatureSupport', () => {
 
 	it('uses the most recent version when several exist', () => {
 		expect(getFeatureSupport(flexbox, 'outlook', 'windows')).toBe('n');
+	});
+
+	it('knows that Outlook for Mac 16.80 is newer than 2016', () => {
+		expect(getFeatureSupport(flexbox, 'outlook', 'macos')).toBe('y');
 	});
 
 	it('falls back through an array of platform candidates', () => {

@@ -518,41 +518,7 @@ describe('accessibility', () => {
 });
 
 describe('mobileFontSize', () => {
-	it('emits responsive font size rule inside media query', () => {
-		const mobileTextBlock: EditorBlock = {
-			id: 'mobile-text',
-			type: 'text',
-			content: {
-				html: '<p>Responsive text</p>',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#333',
-				mobileFontSize: 14,
-			},
-		};
-		const html = renderEmailHtml([mobileTextBlock]);
-		expect(html).toContain('[data-block-id="mobile-text"] div{font-size:14px!important}');
-	});
-
-	it('escapes the block id inside the style rule selector', () => {
-		const block: EditorBlock = {
-			id: 'a\\',
-			type: 'text',
-			content: {
-				html: '<p>Responsive text</p>',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#333',
-				mobileFontSize: 14,
-			},
-		};
-		const html = renderEmailHtml([block]);
-		expect(html).toContain('[data-block-id="a\\5c "] div{font-size:14px!important}');
-	});
-});
-
-describe('mobileFontSize on headings and nested text', () => {
-	const text = (id: string, extra: Partial<TextBlockContent>): EditorBlock => ({
+	const text = (id: string, extra: Partial<TextBlockContent> = {}): EditorBlock => ({
 		id,
 		type: 'text',
 		content: {
@@ -564,32 +530,46 @@ describe('mobileFontSize on headings and nested text', () => {
 			...extra,
 		},
 	});
+	const columns = (item: EditorBlock): EditorBlock => ({
+		id: 'cols',
+		type: 'columns',
+		content: {
+			columnCount: 1,
+			ratio: 'equal',
+			mobileStacking: true,
+			columns: [[item as ColumnItem]],
+		},
+	});
+	const rules = (html: string) => html.match(/[^\n{}]*\{font-size:[\d.]+px!important\}/g);
 
-	it('targets the heading tag a root heading renders', () => {
-		const block = text('head', { blockType: 'h1' });
-		expect(renderBlockFragment(block)).toContain('<h1 style="font-size:34px');
-		expect(renderEmailHtml([block])).toContain(
-			'[data-block-id="head"] h1{font-size:24px!important}'
+	it('puts a class on the element that carries the size, at any placement', () => {
+		expect(renderBlockFragment(text('p'))).toContain('<div class="owlat-fs-24" style="font-size:');
+		expect(renderBlockFragment(text('h', { blockType: 'h1' }))).toContain(
+			'<h1 class="owlat-fs-24" style="font-size:34px'
+		);
+		expect(renderBlockFragment(columns(text('inner')))).toContain(
+			'<td class="owlat-fs-24" style="padding:8px 0;font-size:34px'
 		);
 	});
 
-	it('marks the cell of a nested text item and targets it', () => {
-		const columns: EditorBlock = {
-			id: 'cols',
-			type: 'columns',
-			content: {
-				columnCount: 1,
-				ratio: 'equal',
-				mobileStacking: true,
-				columns: [[text('inner', {}) as ColumnItem]],
-			},
-		};
-		expect(renderBlockFragment(columns)).toContain(
-			'<td data-block-id="inner" style="padding:8px 0;font-size:34px'
-		);
-		expect(renderEmailHtml([columns])).toContain(
-			'td[data-block-id="inner"]{font-size:24px!important}'
-		);
+	it('writes one rule per size, whatever the number of blocks', () => {
+		const html = renderEmailHtml([
+			text('a'),
+			text('b', { blockType: 'h2' }),
+			columns(text('c')),
+			text('d', { mobileFontSize: 14.5 }),
+		]);
+		expect(rules(html)).toEqual([
+			'.owlat-fs-24{font-size:24px!important}',
+			'.owlat-fs-14_5{font-size:14.5px!important}',
+		]);
+	});
+
+	it('leaves text without a mobile size, or with an impossible one, unmarked', () => {
+		for (const mobileFontSize of [undefined, 0, -3]) {
+			const html = renderEmailHtml([text('a', { mobileFontSize })]);
+			expect(html).not.toContain('owlat-fs-');
+		}
 	});
 });
 
@@ -650,6 +630,20 @@ describe('block margin', () => {
 		const html = renderBlockFragment(block);
 		expect(html).toContain(
 			'<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" data-block-id="plain"><tr><td style="padding:16px 24px 16px 24px;'
+		);
+	});
+});
+
+describe('full-width blocks', () => {
+	// Clients that drop the head CSS have only the inline styles to go by.
+	it('shrink with the window without the head CSS', () => {
+		const html = renderBlockFragment({
+			id: 'wide',
+			type: 'text',
+			content: { html: 'Wide', blockType: 'paragraph', fullWidth: true },
+		} as unknown as EditorBlock);
+		expect(html).toMatch(
+			/<table width="600" style="width:100%;max-width:600px"[^>]* class="owlat-full-width-inner">/
 		);
 	});
 });
@@ -763,7 +757,7 @@ describe('nested item spacing and background', () => {
 			.map((block) => renderBlockFragment(block))
 			.join('');
 		expect(html).toContain(
-			'style="background-color:#eeeeee"><tr><td style="padding:2px 6px 2px 6px"><table cellpadding="0"'
+			'style="background-color:#eeeeee"><tr><td style="padding:2px 6px 2px 6px"><table width="100%" cellpadding="0"'
 		);
 		expect(html).toContain(
 			'style="background-color:#dddddd"><tr><td style="padding:2px 6px 2px 6px">'
@@ -815,9 +809,15 @@ describe('dark mode overrides', () => {
 		selectors: string[];
 		declarations: string;
 	}
-	/** The style rules of the email's `<style>` element, with their at-rules. */
+	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */
+	const expandTagList = (selector: string): string[] => {
+		const list = /:(?:is|-webkit-any)\(([a-z0-9,]+)\)/.exec(selector);
+		if (!list) return [selector];
+		return list[1]!.split(',').map((tag) => selector.replace(list[0], tag));
+	};
+	/** The style rules of the email's `<style>` elements, with their at-rules. */
 	const styleRules = (html: string): CssRule[] => {
-		const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
+		const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
 		const rules: CssRule[] = [];
 		const at: string[] = [];
 		let prelude = '';
@@ -833,7 +833,7 @@ describe('dark mode overrides', () => {
 				const end = css.indexOf('}', i);
 				rules.push({
 					at: [...at],
-					selectors: head.split(/,(?![^(]*\))/).map((s) => s.trim()),
+					selectors: head.split(/,(?![^(]*\))/).flatMap((s) => expandTagList(s.trim())),
 					declarations: css.slice(i + 1, end).trim(),
 				});
 				i = end;
@@ -905,8 +905,8 @@ describe('dark mode overrides', () => {
 		const reversed = renderEmailHtml([
 			columns({ mobileStackOrder: 'reverse', columnStyles: [{ backgroundColor: '#FDE68A' }, {}] }),
 		]);
-		expect(reversed).toContain('class="owlat-col owlat-col-rev-0 owlat-own-bg"');
-		expect(reversed).toContain('class="owlat-col owlat-col-rev-1"');
+		expect(reversed.match(/<div class="owlat-col owlat-own-bg" style="/g)).toHaveLength(1);
+		expect(reversed.match(/<div class="owlat-col" style="/g)).toHaveLength(1);
 		const clear = renderEmailHtml([
 			columns({ columnStyles: [{ backgroundColor: 'transparent' }] }),
 		]);
@@ -1053,10 +1053,10 @@ describe('buttonWidth', () => {
 		};
 		const html = renderEmailHtml([btnBlock]);
 		expect(html).toContain('v:roundrect');
-		expect(html).toContain('style="width:200px"');
+		expect(html).toContain('style="width:248px;height:43px;v-text-anchor:middle"');
 	});
 
-	it('applies % buttonWidth on CSS but not VML', () => {
+	it('applies % buttonWidth on CSS and in pixels for Outlook', () => {
 		const btnBlock: EditorBlock = {
 			id: 'btn-pct',
 			type: 'button',
@@ -1074,10 +1074,7 @@ describe('buttonWidth', () => {
 		};
 		const html = renderEmailHtml([btnBlock]);
 		expect(html).toContain('width:50%');
-		// VML v:roundrect should NOT have a width style for percentage
-		const vmlMatch = html.match(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/);
-		expect(vmlMatch).toBeTruthy();
-		expect(vmlMatch![0]).not.toContain('style="width:');
+		expect(html).toMatch(/<v:roundrect[^>]* style="width:\d+px;height:43px/);
 	});
 });
 
@@ -1250,7 +1247,7 @@ describe('render warnings', () => {
 		expect(warnings.some((w) => w.includes('Accordion'))).toBe(true);
 	});
 
-	it('collects video warning via onWarning callback', () => {
+	it('has nothing to warn about for a video, which looks the same in every client', () => {
 		const warnings: string[] = [];
 		const videoBlock: EditorBlock = {
 			id: 'vid-w',
@@ -1264,7 +1261,7 @@ describe('render warnings', () => {
 			},
 		};
 		renderEmailHtml([videoBlock], { onWarning: (w) => warnings.push(w) });
-		expect(warnings.some((w) => w.includes('Video'))).toBe(true);
+		expect(warnings).toEqual([]);
 	});
 
 	it('collects hamburger menu warning via onWarning callback', () => {
@@ -1280,27 +1277,6 @@ describe('render warnings', () => {
 		};
 		renderEmailHtml([menuBlock], { onWarning: (w) => warnings.push(w) });
 		expect(warnings.some((w) => w.includes('hamburgerOnMobile'))).toBe(true);
-	});
-
-	it('collects % buttonWidth warning via onWarning callback', () => {
-		const warnings: string[] = [];
-		const btnBlock: EditorBlock = {
-			id: 'btn-ww',
-			type: 'button',
-			content: {
-				text: 'Click',
-				url: 'https://example.com',
-				backgroundColor: '#007bff',
-				textColor: '#fff',
-				align: 'center',
-				borderRadius: 4,
-				paddingX: 24,
-				paddingY: 12,
-				buttonWidth: '50%',
-			},
-		};
-		renderEmailHtml([btnBlock], { onWarning: (w) => warnings.push(w) });
-		expect(warnings.some((w) => w.includes('percentage buttonWidth'))).toBe(true);
 	});
 });
 
@@ -1435,25 +1411,25 @@ describe('assetBaseUrl', () => {
 	};
 
 	it('keeps the default icons site-relative without one', () => {
-		expect(renderEmailHtml([socialBlock])).toContain('src="/social-icons/filled/facebook.png"');
+		expect(renderEmailHtml([socialBlock])).toContain('src="/social-icons/badge/facebook.png"');
 	});
 
 	it('prefixes the default icons with the origin, without a doubled slash', () => {
 		const html = renderEmailHtml([socialBlock], { assetBaseUrl: 'https://app.owlat.example/' });
-		expect(html).toContain('src="https://app.owlat.example/social-icons/filled/facebook.png"');
+		expect(html).toContain('src="https://app.owlat.example/social-icons/badge/facebook.png"');
 	});
 
 	it('drops a query or fragment from the base', () => {
 		const html = renderEmailHtml([socialBlock], {
 			assetBaseUrl: 'https://app.owlat.example/?x=1#top',
 		});
-		expect(html).toContain('src="https://app.owlat.example/social-icons/filled/facebook.png"');
+		expect(html).toContain('src="https://app.owlat.example/social-icons/badge/facebook.png"');
 	});
 
 	it('ignores a value that is not an absolute http(s) URL', () => {
 		for (const assetBaseUrl of ['javascript:alert(1)', 'app.owlat.example', ' ']) {
 			expect(renderEmailHtml([socialBlock], { assetBaseUrl })).toContain(
-				'src="/social-icons/filled/facebook.png"'
+				'src="/social-icons/badge/facebook.png"'
 			);
 		}
 	});

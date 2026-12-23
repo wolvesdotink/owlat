@@ -22,3 +22,15 @@ describe('useEmailHtmlRendering renderContentToHtml', () => {
 		expect(render('not json')).not.toContain('Saved block body');
 	});
 });
+
+describe('useEmailHtmlRendering direction', () => {
+	const { renderContentToHtml } = useEmailHtmlRendering();
+	const render = (lang?: string) =>
+		renderContentToHtml(JSON.stringify([textBlock]), { variableType: 'personalization', lang });
+
+	it('renders a right-to-left language with dir="rtl" and no other', () => {
+		expect(render('ar')).toContain(' lang="ar" dir="rtl"');
+		expect(render('en')).not.toContain('dir="rtl"');
+		expect(render()).not.toContain('dir="rtl"');
+	});
+});

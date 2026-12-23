@@ -1,6 +1,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 import type { EditorBlock, EmailTheme, Variable, VariableType } from '../../types';
 import type { PreviewRenderOptions } from '../../preview/types';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import { fillPreviewVariables } from '../../utils/variables';
 import { usePreview } from '../usePreview';
 
@@ -14,6 +15,8 @@ interface UseBuilderPreviewOptions {
 	variables: ComputedRef<Variable[]>;
 	/** The email's own preview text, rendered as the preheader. */
 	previewText: ComputedRef<string | undefined>;
+	/** The language the email is written in. */
+	language: ComputedRef<string | undefined>;
 }
 
 /**
@@ -29,6 +32,7 @@ export function useBuilderPreview({
 	showMandatoryUnsubscribeFooter,
 	variables,
 	previewText,
+	language,
 }: UseBuilderPreviewOptions) {
 	// Preview — driven entirely by usePreview, which wires the renderer's HTML /
 	// plain-text / AMP / analysis / diff generation through the user-controllable
@@ -46,8 +50,21 @@ export function useBuilderPreview({
 		renderOptions,
 		variables,
 		previewText,
+		language,
 	});
 	const { previewMode, previewDarkMode, regenerate, regenerateHtml } = preview;
+
+	// What the render options panel shows. It sends its whole set on every change,
+	// so it has to start from the email's own language and direction.
+	const panelRenderOptions = computed<Partial<PreviewRenderOptions>>(() =>
+		language.value === undefined
+			? renderOptions.value
+			: {
+					lang: language.value,
+					direction: languageDirection(language.value),
+					...renderOptions.value,
+				}
+	);
 
 	// The preview fills the subject's tokens the way it fills the body's, so the
 	// inbox line reads "Alex invited you" instead of "{{inviterName}} invited you".
@@ -71,8 +88,8 @@ export function useBuilderPreview({
 	watch(blocksVersion, () => {
 		if (previewMode.value !== 'edit') regenerate();
 	});
-	// A co-editor can change the preview text while this preview is open.
-	watch(previewText, () => {
+	// A co-editor can change the preview text or the language while this preview is open.
+	watch([previewText, language], () => {
 		if (previewMode.value !== 'edit') regenerateHtml();
 	});
 
@@ -85,9 +102,11 @@ export function useBuilderPreview({
 
 	return {
 		renderOptions,
+		panelRenderOptions,
 		previewMode,
 		previewDarkMode,
 		previewHtml: preview.generatedHtml,
+		previewSentHtml: preview.sentHtml,
 		isGeneratingHtml: preview.isGeneratingHtml,
 		previewPlainText: preview.plainText,
 		previewPlainTextSource: preview.plainTextSource,

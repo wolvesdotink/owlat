@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import blockSchema from '@owlat/public-contract/schemas/blocks.json';
-import { RAW_HTML_POLICY, TEXT_HTML_POLICY } from '@owlat/email-renderer/sanitize';
+import { TEXT_HTML_POLICY } from '@owlat/email-renderer/sanitize';
 import { getColumnWidths } from '@owlat/shared';
 
 type JsonObject = Record<string, unknown>;
@@ -44,10 +44,11 @@ const WORDS = {
 		accepted: 'Value must match',
 		allTags: 'every kept tag',
 		keptTags: 'Tags kept:',
-		schemes: (list: string) => `URLs in \`href\`, \`src\` and \`srcset\` may use ${list}.`,
+		schemes: (list: string) =>
+			`URLs in \`href\`, \`src\`, \`srcset\` and \`background\` may use ${list}.`,
 		schemesByTag: (tag: string, list: string) => `On \`<${tag}>\` they may use ${list} instead.`,
-		rawDiff: (tags: string) =>
-			`When the email renders, a text block's HTML goes through the raw HTML policy: the same lists without ${tags} and without the variable chip attributes on \`<span>\`. Those stay in the stored blocks for the editor but do not reach the email. A raw HTML block uses that policy too.`,
+		rawDiff:
+			"When the email renders, a text block's HTML goes through the raw HTML policy: the same lists without the variable chip attributes on `<span>`, which stay in the stored blocks for the editor. A raw HTML block uses that policy too. It removes `<style>` elements and Outlook conditional comments with everything in them; the check a write returns lists what a raw HTML block lost.",
 		sharedLacking: (list: string) => `Takes the shared fields except ${list}.`,
 		sharedAll: 'Takes all the shared fields.',
 		example: 'Example:',
@@ -69,10 +70,11 @@ const WORDS = {
 		accepted: 'Wert muss passen auf',
 		allTags: 'jedes erlaubte Tag',
 		keptTags: 'Erlaubte Tags:',
-		schemes: (list: string) => `URLs in \`href\`, \`src\` und \`srcset\` dürfen ${list} nutzen.`,
+		schemes: (list: string) =>
+			`URLs in \`href\`, \`src\`, \`srcset\` und \`background\` dürfen ${list} nutzen.`,
 		schemesByTag: (tag: string, list: string) => `Auf \`<${tag}>\` stattdessen ${list}.`,
-		rawDiff: (tags: string) =>
-			`Beim Rendern der E-Mail läuft das HTML eines Textblocks durch die Raw-HTML-Regeln: dieselben Listen ohne ${tags} und ohne die Attribute der Variablen-Chips auf \`<span>\`. Die bleiben in den gespeicherten Blöcken für den Editor, kommen aber nicht in der E-Mail an. Ein Raw-HTML-Block nutzt dieselben Regeln.`,
+		rawDiff:
+			'Beim Rendern der E-Mail läuft das HTML eines Textblocks durch die Raw-HTML-Regeln: dieselben Listen ohne die Attribute der Variablen-Chips auf `<span>`, die für den Editor in den gespeicherten Blöcken bleiben. Ein Raw-HTML-Block nutzt dieselben Regeln. Sie entfernen `<style>`-Elemente und bedingte Kommentare für Outlook samt Inhalt; die Prüfung, die ein Schreibvorgang zurückgibt, nennt, was ein Raw-HTML-Block verloren hat.',
 		sharedLacking: (list: string) => `Nimmt die gemeinsamen Felder außer ${list}.`,
 		sharedAll: 'Nimmt alle gemeinsamen Felder.',
 		example: 'Beispiel:',
@@ -264,7 +266,6 @@ function textHtmlSection(locale: Locale): string {
 		code(property),
 		patterns.map(code).join(', '),
 	]);
-	const textOnly = policy.tags.filter((tag) => !RAW_HTML_POLICY.tags.includes(tag));
 	return [
 		`${words.keptTags} ${list(policy.tags.map((tag) => `<${tag}>`))}`,
 		table([words.tag, words.attributes], attributeRows),
@@ -275,7 +276,7 @@ function textHtmlSection(locale: Locale): string {
 			),
 		].join(' '),
 		table([words.property, words.accepted], styleRows),
-		words.rawDiff(list(textOnly.map((tag) => `<${tag}>`))),
+		words.rawDiff,
 	].join('\n\n');
 }
 

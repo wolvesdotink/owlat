@@ -6,6 +6,7 @@
 // else holds is outlined with their name and cannot be selected.
 import { describe, it, expect } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { shownText } from '../../__tests__/flatTree';
 import type { CoeditOp } from '@owlat/shared/coeditOps';
 import EmailBuilder from '../EmailBuilder.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
@@ -56,8 +57,8 @@ describe('EmailBuilder applyRemoteOps', () => {
 		]);
 		await flushPromises();
 
-		expect(w.text()).toContain('Beta edited');
-		expect(w.text()).toContain('Gamma');
+		expect(shownText(w.element)).toContain('Beta edited');
+		expect(shownText(w.element)).toContain('Gamma');
 		expect(blockEl(w, 'a').attributes('aria-current')).toBe('true');
 		expect(w.emitted('update:subject')?.at(-1)).toEqual(['Their subject']);
 	});

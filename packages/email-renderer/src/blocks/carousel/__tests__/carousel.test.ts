@@ -39,7 +39,7 @@ describe('Carousel Block', () => {
 
 	it('should render thumbnail strip when configured', () => {
 		const html = renderEmailHtml([makeCarouselBlock({ thumbnailWidth: 60 })], { inlineCss: false });
-		expect(html).toContain('thumbs');
+		expect(html.match(/<img[^>]*width="60"/g)).toHaveLength(3);
 	});
 
 	it('should render link-wrapped images', () => {
@@ -73,57 +73,88 @@ describe('Carousel Block', () => {
 		expect(html).toContain('<!--<![endif]-->');
 	});
 
-	it('should generate global CSS with hide-all then show-checked pattern', () => {
-		const html = renderEmailHtml([makeCarouselBlock({})], { inlineCss: false });
-		// The "hide all" default rule should exist
-		expect(html).toMatch(/div\[class\^="owlat-car-.*-slide"\]\{display:none!important/);
-		// The ":checked show" rules should exist
-		expect(html).toMatch(
-			/:checked ~ \.owlat-car-.*-slides \.owlat-car-.*-slide-0\{display:block!important/
-		);
+	const OUTLOOK_HIDDEN = /<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g;
+	const bodyOf = (html: string): string => html.slice(html.indexOf('<body'));
+	const carouselCss = (html: string): string =>
+		styleText(html)
+			.split('\n')
+			.filter((line) => line.includes('.owlat-car-'))
+			.join('\n');
+
+	it('renders the same HTML twice, with ids taken from the block id', () => {
+		const block = makeCarouselBlock({});
+		const html = renderEmailHtml([block]);
+		expect(renderEmailHtml([block])).toBe(html);
+		expect(html).toContain('id="owlat-car-carousel-1-0"');
+		expect(html).toContain('for="owlat-car-carousel-1-0"');
 	});
 
-	it('should place carousel CSS outside media queries (global rules)', () => {
-		const html = renderEmailHtml([makeCarouselBlock({})], { inlineCss: false });
-		// Extract the style block content
-		const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
-		expect(styleMatch).toBeTruthy();
-		const styleContent = styleMatch![1]!;
-
-		// Find the carousel CSS (hide-all rule)
-		const hideAllIndex = styleContent.indexOf('div[class^="owlat-car-');
-		// Find the media query
-		const mediaIndex = styleContent.indexOf('@media only screen and (max-width:');
-
-		// Carousel CSS should appear BEFORE the media query (i.e., outside it)
-		expect(hideAllIndex).toBeGreaterThan(-1);
-		expect(mediaIndex).toBeGreaterThan(-1);
-		expect(hideAllIndex).toBeLessThan(mediaIndex);
+	it('shows only the first slide and no controls when no CSS is applied', () => {
+		const body = bodyOf(renderEmailHtml([makeCarouselBlock({ thumbnailWidth: 60 })]));
+		const slides = body.match(/<div class="owlat-car-slide [^>]*>/g) ?? [];
+		expect(slides).toHaveLength(3);
+		expect(slides.map((slide) => slide.includes('display:none'))).toEqual([false, true, true]);
+		const controls = body.match(/<div class="owlat-car-nav"[^>]*>/g) ?? [];
+		expect(controls).toHaveLength(2);
+		for (const control of controls) expect(control).toContain('display:none');
+		for (const input of body.match(/<input[^>]*>/g) ?? []) expect(input).toContain('display:none');
 	});
 
-	it('keeps only colour values in the style block rules', () => {
-		const html = renderEmailHtml(
-			[
-				makeCarouselBlock({
-					iconColor: 'red}body{display:none}',
-					iconInactiveColor: '#ccc}p{color:red}',
-					thumbnailWidth: 60,
-				}),
-			],
-			{ inlineCss: false }
-		);
-		const css = styleText(html);
-		expect(css).not.toContain('body{display:none}');
-		expect(css).not.toContain('p{color:red}');
+	it('sends Outlook desktop the first image only', () => {
+		const body = bodyOf(renderEmailHtml([makeCarouselBlock({ thumbnailWidth: 60 })]));
+		const outlook = body.replace(OUTLOOK_HIDDEN, '');
+		expect(outlook.match(/<img/g)).toHaveLength(1);
+		expect(outlook).toContain('img1.jpg');
+		expect(outlook).not.toMatch(/<input|<label/);
+	});
+
+	it('sizes slides in pixels inside the padding of the block', () => {
+		const html = renderEmailHtml([
+			makeCarouselBlock({ paddingLeft: 24, paddingRight: 24, marginLeft: 6, marginRight: 6 }),
+		]);
+		const slide = bodyOf(html).match(/<img[^>]*img1\.jpg[^>]*>/)?.[0];
+		expect(slide).toContain('width="540"');
+		expect(slide).toContain('width:100%');
+	});
+
+	it('only changes slides and controls through a checked radio', () => {
+		const css = carouselCss(renderEmailHtml([makeCarouselBlock({})]));
+		expect(css).toContain('.owlat-car-1:checked~div .owlat-car-s1');
+		const inner = css.slice(css.indexOf('{') + 1);
+		const selectors = [...inner.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1]!.split(','));
+		expect(selectors.length).toBeGreaterThan(3);
+		for (const selector of selectors) expect(selector).toMatch(/\.[\w-]+:checked/);
+	});
+
+	it('keeps the CSS small and shares it between carousels', () => {
+		const images = Array.from({ length: 8 }, (_, i) => ({
+			src: `https://example.com/${i}.jpg`,
+			alt: `Image ${i}`,
+		}));
+		const block = makeCarouselBlock({ images, thumbnailWidth: 60 });
+		const one = carouselCss(renderEmailHtml([block]));
+		const two = carouselCss(renderEmailHtml([block, { ...block, id: 'carousel-2' }]));
+		expect(one.length).toBeLessThan(1000);
+		expect(two).toBe(one);
+	});
+
+	it('keeps only colour values in the controls', () => {
+		const html = renderEmailHtml([
+			makeCarouselBlock({
+				iconColor: 'red}body{display:none}',
+				iconInactiveColor: '#ccc}p{color:red}',
+				thumbnailWidth: 60,
+			}),
+		]);
+		expect(html).not.toContain('body{display:none}');
+		expect(html).not.toContain('p{color:red}');
 		// An invalid icon colour falls back to the theme's primary colour.
-		expect(css).toMatch(/dots label\[for="[^"]+"\]\{background-color:#[0-9a-f]{6}!important\}/);
-		expect(css).toContain('background-color:#cccccc!important');
+		expect(html).toMatch(/<label[^>]*color:#c4785a/);
+		expect(html).toMatch(/<label[^>]*solid #cccccc/);
 	});
 
 	it('uses a valid icon colour unchanged', () => {
-		const html = renderEmailHtml([makeCarouselBlock({ iconColor: 'rgb(10, 20, 30)' })], {
-			inlineCss: false,
-		});
-		expect(styleText(html)).toContain('background-color:rgb(10, 20, 30)!important');
+		const html = renderEmailHtml([makeCarouselBlock({ iconColor: 'rgb(10, 20, 30)' })]);
+		expect(html).toMatch(/<label[^>]*color:rgb\(10, 20, 30\)/);
 	});
 });

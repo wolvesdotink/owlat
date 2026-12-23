@@ -1,17 +1,18 @@
 /**
  * Block module: button.
  *
- * VML "bulletproof" button for Outlook (v:roundrect with optional gradient fill)
- * sitting alongside the standard CSS/HTML button for every other client. The
- * %-width warning lives in `preflight` since VML in Outlook ignores percentage
- * widths regardless of placement.
+ * One anchor inside two shells: a CSS-styled cell for most clients and the
+ * padded cell or VML shape of `outlook.ts` for Outlook on Windows.
  */
 
 import { fullSupport, type ButtonBlockContent } from '@owlat/shared';
+import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { BlockModule, Placement } from '../_module';
+import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { gradientToCss } from '../../helpers/gradient';
 import { wrapNestedItem } from '../../helpers/table';
 import { px as toPx } from '../../helpers/padding';
+import { DEFAULT_BUTTON_FONT_SIZE, outlookButtonShell } from './outlook';
 import { escapeAttr, escapeCss, escapeHtml, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
 import {
@@ -22,63 +23,31 @@ import {
 	isOneOf,
 } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
+import { roundedCorners } from '../../helpers/clientSupport';
 
 const ALIGNS_FULL = ['left', 'center', 'right', 'full'] as const;
 
-/**
- * Generate the VML bulletproof button for Outlook (v:roundrect). Supports
- * fillcolor (solid) and v:fill (gradient).
- */
-const renderVmlButton = (content: ButtonBlockContent): string => {
-	const px = toPx(content.paddingX, 24);
-	const py = toPx(content.paddingY, 12);
-	const fontSize = toPx(content.fontSize, 16);
-	const fontFamily = escapeCss(content.fontFamily ?? 'Arial, sans-serif');
-	const fontWeight = toPx(content.fontWeight, 400);
-	const radius = toPx(content.borderRadius, 0);
-
-	let btnWidth: number | undefined;
-	if (content.align === 'full') {
-		btnWidth = 600;
-	} else if (content.buttonWidth && content.buttonWidth.endsWith('px')) {
-		btnWidth = parseInt(content.buttonWidth, 10) || undefined;
-	}
-
-	const buttonBorderWidth = toPx(content.buttonBorderWidth, 0);
-	const strokeWeight = buttonBorderWidth > 0 ? buttonBorderWidth : 0;
-	const strokeColor = escapeAttr(content.buttonBorderColor || content.backgroundColor);
-	const strokeAttr =
-		strokeWeight > 0
-			? ` strokeweight="${strokeWeight}px" strokecolor="${strokeColor}"`
-			: ' stroked="false"';
-
-	const widthAttr = btnWidth ? ` style="width:${btnWidth}px"` : '';
-	const textTransformStyle =
-		content.textTransform && content.textTransform !== 'none'
-			? `text-transform:${escapeCss(content.textTransform)};`
-			: '';
-	const letterSpacing = toPx(content.letterSpacing, 0);
-	const letterSpacingStyle = letterSpacing ? `letter-spacing:${letterSpacing}px;` : '';
-
-	const gradient = content.backgroundGradient;
-	if (gradient && gradient.stops.length >= 2) {
-		const color1 = escapeAttr(gradient.stops[0]!.color);
-		const color2 = escapeAttr(gradient.stops[gradient.stops.length - 1]!.color);
-		const fillHtml = `<v:fill type="gradient" color="${color1}" color2="${color2}" angle="180" />`;
-		return `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeAttr(sanitizeUrl(content.url))}"${widthAttr} arcsize="${Math.round((radius / 40) * 100)}%"${strokeAttr}>${fillHtml}<w:anchorlock/><center style="color:${escapeCss(content.textColor)};font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};${textTransformStyle}${letterSpacingStyle}padding:${py}px ${px}px">${escapeHtml(content.text)}</center></v:roundrect><![endif]-->`;
-	}
-
-	return `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeAttr(sanitizeUrl(content.url))}"${widthAttr} arcsize="${Math.round((radius / 40) * 100)}%" fillcolor="${escapeAttr(content.backgroundColor)}"${strokeAttr}><w:anchorlock/><center style="color:${escapeCss(content.textColor)};font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};${textTransformStyle}${letterSpacingStyle}padding:${py}px ${px}px">${escapeHtml(content.text)}</center></v:roundrect><![endif]-->`;
-};
+export interface ButtonRenderOptions {
+	/** Width in px of the box the button sits in; sizes it in Outlook. */
+	availableWidth?: number;
+	/** Font stack of a button that sets none. */
+	fontFamily?: string;
+}
 
 /**
- * Render the button inner HTML (VML + non-MSO branch). Returned at root
- * placement directly; at column/container placement the Walker-style wrap is
- * added by the module's `html()` below.
+ * Render the button inner HTML (the anchor in its Outlook and regular shells).
+ * Returned at root placement directly; at column/container placement the
+ * Walker-style wrap is added by the module's `html()` below.
  *
  * Exported because the XSS regression suite asserts on the inner output.
  */
-export const renderButtonContent = (content: ButtonBlockContent): string => {
+export const renderButtonContent = (
+	content: ButtonBlockContent,
+	{
+		availableWidth = DEFAULT_EMAIL_BASE_WIDTH,
+		fontFamily: themeFont = DEFAULT_EMAIL_THEME.fontFamily,
+	}: ButtonRenderOptions = {}
+): string => {
 	const tableAlign = content.align === 'full' ? 'center' : escapeAttr(content.align);
 	let btnWidth = '';
 	if (content.align === 'full') {
@@ -89,9 +58,9 @@ export const renderButtonContent = (content: ButtonBlockContent): string => {
 		btnWidth = `width:${escapeCss(content.buttonWidth)};`;
 	}
 	const displayStyle = content.align === 'full' ? 'display:block;' : 'display:inline-block;';
-	const fontSize = toPx(content.fontSize, undefined);
-	const fontFamily = content.fontFamily ? escapeCss(content.fontFamily) : 'inherit';
-	const fontWeight = toPx(content.fontWeight, undefined) ?? 'inherit';
+	const fontSize = toPx(content.fontSize, DEFAULT_BUTTON_FONT_SIZE);
+	const fontFamily = escapeCss(content.fontFamily || themeFont);
+	const fontWeight = toPx(content.fontWeight, 400);
 	const paddingX = toPx(content.paddingX, 24);
 	const paddingY = toPx(content.paddingY, 12);
 	const buttonBorderWidth = toPx(content.buttonBorderWidth, 0);
@@ -100,7 +69,9 @@ export const renderButtonContent = (content: ButtonBlockContent): string => {
 		`background-color:${escapeCss(content.backgroundColor)}`,
 		`border-radius:${toPx(content.borderRadius, 0)}px`,
 		'text-align:center',
-		`mso-padding-alt:${paddingY}px ${paddingX}px`,
+		// A columns row sets `line-height:0`, which the cell would inherit.
+		`font-size:${DEFAULT_BUTTON_FONT_SIZE}px`,
+		'line-height:normal',
 	];
 
 	if (content.backgroundGradient && content.backgroundGradient.stops.length >= 2) {
@@ -118,8 +89,11 @@ export const renderButtonContent = (content: ButtonBlockContent): string => {
 		btnWidth,
 		`color:${escapeCss(content.textColor)}`,
 		`padding:${paddingY}px ${paddingX}px`,
+		// The Outlook shell already pads the label.
+		'mso-padding-alt:0px',
 		'text-decoration:none',
-		`font-size:${fontSize === undefined ? 'inherit' : `${fontSize}px`}`,
+		`font-size:${fontSize}px`,
+		'line-height:normal',
 		`font-family:${fontFamily}`,
 		`font-weight:${fontWeight}`,
 	];
@@ -134,7 +108,6 @@ export const renderButtonContent = (content: ButtonBlockContent): string => {
 	// the label sits on the button's own fill.
 	const target = escapeAttr(content.target || '_blank');
 
-	const vml = renderVmlButton(content);
 	const notMsoStart = '<!--[if !mso]><!-->';
 	const notMsoEnd = '<!--<![endif]-->';
 
@@ -146,20 +119,17 @@ export const renderButtonContent = (content: ButtonBlockContent): string => {
 				: '';
 	const safeUrl = escapeAttr(sanitizeUrl(content.url));
 	const relAttr = target === '_blank' ? ' rel="noopener noreferrer"' : '';
-	return `${vml}${notMsoStart}<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${tableAlign}"${tableWidth}><tr><td style="${tdStyles.join(';')}"><a href="${safeUrl}" target="${target}"${relAttr} class="owlat-button" style="${linkStyleStr}">${escapeHtml(content.text)}</a></td></tr></table>${notMsoEnd}`;
+	const outlook = outlookButtonShell(content, {
+		href: safeUrl,
+		availableWidth,
+		fontFamily: themeFont,
+	});
+	return `${outlook.open}${notMsoStart}<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${tableAlign}"${tableWidth}><tr><td style="${tdStyles.join(';')}">${notMsoEnd}<a href="${safeUrl}" target="${target}"${relAttr} class="owlat-button" style="${linkStyleStr}">${escapeHtml(content.text)}</a>${notMsoStart}</td></tr></table>${notMsoEnd}${outlook.close}`;
 };
 
 export const buttonModule: BlockModule<'button'> = {
 	type: 'button',
 	placements: ['root', 'column', 'container'] as readonly Placement[],
-
-	preflight({ block, ctx }) {
-		if (block.content.buttonWidth && block.content.buttonWidth.endsWith('%')) {
-			ctx.warnings.push(
-				`Button block "${block.id}" uses percentage buttonWidth (${block.content.buttonWidth}) — VML in Outlook ignores percentage widths.`
-			);
-		}
-	},
 
 	layout(content) {
 		// `content.backgroundColor` is the button's fill, not the section's. The
@@ -193,11 +163,14 @@ export const buttonModule: BlockModule<'button'> = {
 		};
 	},
 
-	html({ block, content, ctx, placement }) {
+	html({ block, content, ctx, placement, width }) {
 		const transformed = ctx.linkTransform
 			? { ...content, url: transformUrl(content.url, 'button', block.id, ctx) }
 			: content;
-		const inner = renderButtonContent(transformed);
+		const inner = renderButtonContent(transformed, {
+			availableWidth: placement === 'root' ? width : nestedItemContentWidth(content, width),
+			fontFamily: ctx.theme.fontFamily,
+		});
 		if (placement === 'root') return inner;
 		const layout = buttonModule.layout!(content);
 		return wrapNestedItem(content, inner, {
@@ -233,16 +206,21 @@ export const buttonModule: BlockModule<'button'> = {
 			{
 				feature: 'border-radius',
 				description: 'Rounded corners on buttons',
-				support: fullSupport,
-				fallback: 'Owlat uses VML v:roundrect for pixel-perfect rounded buttons in Outlook',
-				owlatHandled: true,
+				support: { ...fullSupport, outlookDesktop: 'partial' },
 				canIEmailSlug: 'css-border-radius',
+				canIEmailDifferences: {
+					...roundedCorners.canIEmailDifferences,
+					outlookDesktop: 'Owlat draws some buttons as a VML shape',
+				},
+				fallback:
+					'Outlook on Windows rounds a full-width button or one with a set width, when its label has no variable and fits on one line. Other buttons get square corners there.',
+				owlatHandled: true,
 			},
 			{
 				feature: 'Background color',
 				description: 'Button background color',
 				support: fullSupport,
-				fallback: 'Owlat uses VML fillcolor for bulletproof button backgrounds in Outlook',
+				fallback: 'Owlat fills a table cell or a VML shape in Outlook',
 				owlatHandled: true,
 				canIEmailSlug: 'css-background-color',
 			},
@@ -250,29 +228,32 @@ export const buttonModule: BlockModule<'button'> = {
 				feature: 'Button border',
 				description: 'Border on button element',
 				support: fullSupport,
-				fallback: 'Owlat uses VML strokeweight for button borders in Outlook',
-				owlatHandled: true,
 				canIEmailSlug: 'css-border',
+				canIEmailDifferences: {
+					outlookDesktop: 'Owlat draws the border where Word follows it',
+				},
+				fallback: 'Owlat draws the border on a table cell or a VML shape in Outlook',
+				owlatHandled: true,
 			},
 			{
 				feature: 'Full-width mode',
 				description: 'Button stretches to full container width',
-				support: { ...fullSupport, outlookDesktop: 'partial' },
-				fallback: 'VML uses fixed width estimate in Outlook',
-				owlatHandled: false,
+				support: fullSupport,
+				fallback: 'Owlat sets the available width in pixels for Outlook',
+				owlatHandled: true,
 			},
 			{
 				feature: 'Explicit button width',
 				description: 'Custom width on buttons (px or %)',
-				support: { ...fullSupport, outlookDesktop: 'partial' },
-				fallback: 'VML supports pixel widths only. Percentage widths ignored in Outlook.',
+				support: fullSupport,
+				fallback: 'Owlat converts a percentage to pixels for Outlook',
 				owlatHandled: true,
 			},
 			{
 				feature: 'letter-spacing',
 				description: 'Letter spacing on button text',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
-				fallback: 'May be ignored in VML rendering',
+				fallback: 'Outlook on Windows may space the letters differently',
 				owlatHandled: false,
 				canIEmailSlug: 'css-letter-spacing',
 			},
@@ -281,31 +262,39 @@ export const buttonModule: BlockModule<'button'> = {
 				description: 'Gradient background on button',
 				support: {
 					...fullSupport,
-					gmail: 'partial',
-					outlookDesktop: 'none',
+					gmailApp: 'partial',
+					outlookDesktop: 'partial',
 					outlook365: 'none',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'partial',
 				},
-				fallback: 'Use solid color fallback',
-				owlatHandled: false,
 				canIEmailSlug: 'css-linear-gradient',
+				canIEmailDifferences: {
+					outlookDesktop: 'Owlat draws some buttons as a VML shape',
+				},
+				fallback:
+					'The solid background color. Outlook on Windows draws the first and last color on a full-width button or one with a set width, when its label has no variable and fits on one line.',
+				owlatHandled: false,
 			},
 		],
 		properties: [
 			{
 				property: 'borderRadius',
 				description: 'Rounded corners on buttons',
-				support: fullSupport,
+				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
-				recommendation: 'Owlat uses VML v:roundrect — works in all clients including Outlook',
+				recommendation:
+					'For rounded corners in Outlook on Windows, make the button full width or set a width, and use a label without variables that fits on one line',
 				owlatHandled: true,
 			},
 			{
 				property: 'buttonWidth',
 				description: 'Explicit button width (px or %)',
-				support: { ...fullSupport, outlookDesktop: 'partial' },
-				severity: 'warning',
-				recommendation:
-					'Use pixel widths for Outlook compatibility. Percentage widths are ignored in VML.',
+				support: fullSupport,
+				severity: 'info',
+				recommendation: 'Pixel and percentage widths both work, including in Outlook',
 				owlatHandled: true,
 			},
 			{
@@ -313,7 +302,7 @@ export const buttonModule: BlockModule<'button'> = {
 				description: 'Letter spacing on button text',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
-				recommendation: 'May be ignored in VML button rendering',
+				recommendation: 'Outlook on Windows may space the letters differently',
 				owlatHandled: false,
 			},
 		],
@@ -415,7 +404,7 @@ export const buttonModule: BlockModule<'button'> = {
 				severity: 'warning',
 				code: 'OUTLOOK_GRADIENT_BUTTON',
 				message:
-					'Button has a gradient background — Outlook VML v:roundrect uses solid backgroundColor as fallback.',
+					'Button has a gradient background — Outlook on Windows shows it only on a full-width button or one with a set width, when the label has no variable and fits on one line. Other buttons use the solid backgroundColor.',
 			});
 			checkGradientStopLimit(content.backgroundGradient, block.id, 'button', ctx.issues);
 		}

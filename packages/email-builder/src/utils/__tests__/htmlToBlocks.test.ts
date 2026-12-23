@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { describe, it, expect } from 'vitest';
+import { sanitizeRawHtml } from '@owlat/email-renderer';
 import { htmlToBlocks } from '../htmlToBlocks';
 import type { TextBlockContent, ImageBlockContent, EditorBlock } from '../../types';
 
@@ -220,6 +221,16 @@ describe('htmlToBlocks', () => {
 		expect(html).not.toContain('<script>');
 		expect(html).toContain('world');
 	});
+	it.each(['b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sub', 'sup', 'code'])(
+		'sends pasted <%s> formatting as the editor shows it',
+		(tag) => {
+			const [block] = htmlToBlocks(`<p>a <${tag}>b</${tag}></p>`);
+			const { html } = block!.content as TextBlockContent;
+			expect(html).toContain(`<${tag}>b</${tag}>`);
+			expect(sanitizeRawHtml(html)).toBe(html);
+		}
+	);
+
 	it('drops javascript: links from imported text', () => {
 		const blocks = htmlToBlocks('<p>Go <a href="javascript:alert(1)">x</a></p>');
 		const html = (blocks[0]!.content as TextBlockContent).html;

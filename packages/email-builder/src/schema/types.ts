@@ -32,7 +32,9 @@ export type FieldType =
 	| 'repeat'
 	| 'fontFamily'
 	/** Custom per-column widths of a columns Block (`columnWidths`) */
-	| 'columnWidths';
+	| 'columnWidths'
+	/** The columns a table Block hides on mobile (`hideOnMobileColumns`) */
+	| 'hiddenColumns';
 
 /**
  * A single property field in the panel.

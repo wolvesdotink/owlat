@@ -330,7 +330,7 @@
 							"type": "string"
 						},
 						"height": {
-							"description": "Optional fixed height in px",
+							"description": "Fixed height in px. On a phone the image keeps its own proportions instead.",
 							"type": "number"
 						},
 						"title": {
@@ -338,7 +338,7 @@
 							"type": "string"
 						},
 						"fluidOnMobile": {
-							"description": "Whether image should be 100% width on mobile",
+							"description": "Fill the row on a phone. An image with `width` 100 does so anyway.",
 							"type": "boolean"
 						},
 						"srcset": {
@@ -848,7 +848,7 @@
 					"type": "object",
 					"properties": {
 						"height": {
-							"description": "Height in px.",
+							"description": "Height in px. A spacer has no default padding, so this is its full height.",
 							"type": "number"
 						},
 						"paddingTop": {
@@ -1195,7 +1195,7 @@
 							}
 						},
 						"iconStyle": {
-							"description": "Which set of the built-in icons to use.",
+							"description": "Kept for stored blocks: the built-in icons come in one style, so both values look the same.",
 							"type": "string",
 							"enum": ["filled", "outline"]
 						},
@@ -1212,7 +1212,7 @@
 							"type": "number"
 						},
 						"iconColor": {
-							"description": "Icon color (CSS color).",
+							"description": "Kept for stored blocks: icons are images with fixed colors, so this changes nothing.",
 							"type": "string"
 						},
 						"mode": {
@@ -1221,7 +1221,7 @@
 							"enum": ["horizontal", "vertical"]
 						},
 						"showLabels": {
-							"description": "Show platform name text labels",
+							"description": "Show the network's name next to its icon",
 							"type": "boolean"
 						},
 						"paddingTop": {
@@ -1368,7 +1368,7 @@
 							}
 						},
 						"maxWidth": {
-							"description": "Maximum width in px.",
+							"description": "Width as a percentage of the space around the container; 100 or more fills it.",
 							"type": "number"
 						},
 						"paddingTop": {
@@ -1504,7 +1504,7 @@
 					"id": "summary-card",
 					"type": "container",
 					"content": {
-						"maxWidth": 600,
+						"maxWidth": 100,
 						"paddingTop": 24,
 						"paddingRight": 24,
 						"paddingBottom": 24,

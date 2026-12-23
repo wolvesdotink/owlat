@@ -3,15 +3,15 @@ import { getColumnWidths } from '@owlat/shared';
 import type { RenderContext } from '../types';
 import type { BlockLayout } from '../blocks/_module';
 import {
-	getSectionPadding,
 	getSectionMargin,
 	getNestedItemPadding,
 	getSectionBackground,
 	getSectionBorder,
 	getSectionBorderRadius,
-	px,
 } from './padding';
+import { getLayoutPadding, sectionWidth } from './contentWidth';
 import { gradientToCss } from './gradient';
+import { centredBox } from '../outlook';
 import { escapeAttr, escapeCss } from '../sanitize';
 
 // Re-exported from @owlat/shared so existing renderer call sites keep importing
@@ -26,14 +26,29 @@ export { getColumnWidths };
  */
 export const OWN_BACKGROUND_CLASS = 'owlat-own-bg';
 
+const getVisibilityClasses = (content: EditorBlock['content']): string[] => {
+	const { hideOnMobile, hideOnDesktop } = content as CommonBlockProperties;
+	return [
+		...(hideOnMobile ? ['owlat-hide-mobile'] : []),
+		...(hideOnDesktop ? ['owlat-hide-desktop'] : []),
+	];
+};
+
+/**
+ * A nested item in the element that hides it on one kind of screen. Items draw
+ * their own shells, so the element goes around whatever the item drew.
+ */
+export const wrapNestedVisibility = (content: EditorBlock['content'], html: string): string => {
+	const classes = getVisibilityClasses(content);
+	return html && classes.length > 0 ? `<div class="${classes.join(' ')}">${html}</div>` : html;
+};
+
 /**
  * Get CSS classes for responsive visibility, dark mode overrides, and custom CSS class.
  */
 const getBlockClasses = (block: EditorBlock): string[] => {
-	const classes: string[] = [];
 	const c = block.content as CommonBlockProperties;
-	if (c.hideOnMobile) classes.push('owlat-hide-mobile');
-	if (c.hideOnDesktop) classes.push('owlat-hide-desktop');
+	const classes = getVisibilityClasses(block.content);
 	if (c.darkBackgroundColor) classes.push('owlat-dark-bg');
 	if (c.darkTextColor) classes.push('owlat-dark-text');
 	if (c.cssClass && typeof c.cssClass === 'string') {
@@ -79,7 +94,8 @@ export const SEPARATE_BORDERS = 'border-collapse:separate!important';
  * without the Walker switching on `block.type`. Today: button overrides
  * `background` (its `backgroundColor` is the button's fill, not the section's);
  * hero sets `sectionMode: 'outer-only'` so its background image flows to the
- * outer table edges. See `BlockModule.layout?()` in `../blocks/_module.ts`.
+ * outer table edges; container sets `backgroundImage` and `maxWidthPercent`.
+ * See `BlockModule.layout?()` in `../blocks/_module.ts`.
  */
 export const wrapSection = (
 	block: EditorBlock,
@@ -87,9 +103,7 @@ export const wrapSection = (
 	ctx: RenderContext,
 	layout?: BlockLayout
 ): string => {
-	const padding =
-		layout?.padding ??
-		(layout?.sectionMode === 'outer-only' ? '0px 0px 0px 0px' : getSectionPadding(block.content));
+	const padding = getLayoutPadding(block.content, layout);
 	const margin = getSectionMargin(block.content);
 	const bgColor = escapeCss(layout?.background ?? getSectionBackground(block.content));
 	const border = getSectionBorder(block);
@@ -118,12 +132,14 @@ export const wrapSection = (
 		tableStyles.push(`border-radius:${borderRadius}px`);
 		tableStyles.push(SEPARATE_BORDERS);
 	}
+	const backgroundImage = layout?.backgroundImage ?? '';
+	if (backgroundImage) tableStyles.push(backgroundImage);
 
 	const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
 	// A block with a dark background or text colour is restyled in dark mode,
 	// so only a block with neither keeps its own colours. A full-width block
 	// paints its colour but not its gradient.
-	const paintsBackground = isFullWidth ? !!bgColor : !!(bgColor || gradientCss);
+	const paintsBackground = !!(bgColor || backgroundImage) || (!isFullWidth && gradientCss !== '');
 	if (paintsBackground && !c.darkBackgroundColor && !c.darkTextColor) {
 		classes.push(OWN_BACKGROUND_CLASS);
 	}
@@ -137,18 +153,32 @@ export const wrapSection = (
 	const classAttr = boxClasses.length > 0 ? ` class="${boxClasses.join(' ')}"` : '';
 	const dataAttrs = getBlockDataAttrs(block);
 	const fontFamily = escapeCss(ctx.theme.fontFamily);
+	const maxWidthPercent = layout?.maxWidthPercent ?? 100;
+	const boxWidth = sectionWidth(block.content, ctx.baseWidth, layout);
 
 	let section: string;
 	if (isFullWidth) {
 		// Full-width: outer table at 100% width with background, inner content at baseWidth
-		const outerStyles = `${darkModeVars}${bgColor ? `background-color:${bgColor}` : ''}`;
+		const outerStyles = `${darkModeVars}${[
+			bgColor ? `background-color:${bgColor}` : '',
+			backgroundImage,
+		]
+			.filter(Boolean)
+			.join(';')}`;
 		const outerBg = outerStyles ? ` style="${outerStyles}"` : '';
 		// Inside a margin cell the content is narrower than the base width, so
-		// a fixed-width inner table would overflow the margin.
-		const innerWidth = margin ? '100%' : `${px(ctx.baseWidth, 0)}`;
-		section = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${outerBg}${classAttr}${dataAttrs}><tr><td align="center"><table width="${innerWidth}" cellpadding="0" cellspacing="0" border="0" role="presentation" class="owlat-full-width-inner"><tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table></td></tr></table>`;
+		// a fixed-width inner table would overflow the margin. Elsewhere the
+		// attribute is for Outlook on Windows, and the style lets the table
+		// shrink with the window in clients that drop the head CSS.
+		const innerSize = margin
+			? `width="${maxWidthPercent}%"`
+			: `width="${boxWidth}" style="width:${maxWidthPercent}%;max-width:${boxWidth}px"`;
+		// The class fills the window on a phone, which a narrower box must not.
+		const innerClass = maxWidthPercent < 100 ? '' : ' class="owlat-full-width-inner"';
+		section = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${outerBg}${classAttr}${dataAttrs}><tr><td align="center"><table ${innerSize} cellpadding="0" cellspacing="0" border="0" role="presentation"${innerClass}><tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table></td></tr></table>`;
 	} else {
 		section = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${tableStyleAttr}${classAttr}${dataAttrs}><tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table>`;
+		if (maxWidthPercent < 100) section = centredBox(section, maxWidthPercent, boxWidth);
 	}
 
 	if (!margin) return section;

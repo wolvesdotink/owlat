@@ -340,6 +340,98 @@ describe('document language', () => {
 	});
 });
 
+describe('document direction', () => {
+	const AR = { subject: 'مرحبا', blocks: { b1: { html: '<p>نص محفوظ</p>' } } };
+	const withArabic = {
+		defaultLanguage: 'en',
+		supportedLanguages: ['en', 'ar'],
+		translations: JSON.stringify({ ar: AR }),
+	};
+	const rootTag = (html: string | undefined) => /<html[^>]*>/.exec(html ?? '')?.[0];
+
+	type StoredHtml = { htmlContent?: string; htmlTranslations?: string } | null;
+	/** Arabic is stored right-to-left, the English default of the same row is not. */
+	const expectOnlyArabicRtl = (row: StoredHtml) => {
+		const ar = JSON.parse(row!.htmlTranslations!).ar.htmlContent as string;
+		expect(ar).toContain('نص محفوظ');
+		expect(rootTag(ar)).toContain(' lang="ar" dir="rtl"');
+		expect(rootTag(row!.htmlContent)).toContain(' lang="en"');
+		expect(row!.htmlContent).not.toContain('dir="rtl"');
+	};
+
+	it('is right-to-left for the Arabic translation of a saved template', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t, withArabic);
+		await t.mutation(api.emailTemplates.emails.update, {
+			templateId,
+			content: blocksJson('<p>Edited</p>'),
+		});
+		expectOnlyArabicRtl(await t.run((ctx) => ctx.db.get(templateId)));
+	});
+
+	it('is right-to-left when a translation is written', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t, {
+			...withArabic,
+			translations: JSON.stringify({ ar: { subject: 'مرحبا', blocks: {} } }),
+		});
+		await t.mutation(api.emailTemplates.i18n.updateTranslation, {
+			templateId,
+			language: 'ar',
+			blocks: JSON.stringify(AR.blocks),
+		});
+		expectOnlyArabicRtl(await t.run((ctx) => ctx.db.get(templateId)));
+	});
+
+	it('is right-to-left when a template is published or duplicated', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t, withArabic);
+		await t.mutation(api.emailTemplates.emails.publish, { templateId });
+		expectOnlyArabicRtl(await t.run((ctx) => ctx.db.get(templateId)));
+
+		const copyId = await t.mutation(api.emailTemplates.emails.duplicate, { templateId });
+		expectOnlyArabicRtl(await t.run((ctx) => ctx.db.get(copyId)));
+	});
+
+	it('is right-to-left for a transactional email', async () => {
+		const t = convexTest(schema, modules);
+		const id = await t.run((ctx) =>
+			ctx.db.insert(
+				'transactionalEmails',
+				createTestTransactionalEmail({ content: blocksJson('<p>Stored</p>'), ...withArabic })
+			)
+		);
+		await t.mutation(api.transactional.emails.update, {
+			id,
+			content: blocksJson('<p>Edited</p>'),
+		});
+		expectOnlyArabicRtl(await t.run((ctx) => ctx.db.get(id)));
+	});
+
+	it('follows a right-to-left default language and reaches the sent campaign', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t, {
+			defaultLanguage: 'he-IL',
+			supportedLanguages: ['he-IL', 'en'],
+			translations: JSON.stringify({ en: { subject: 'Hello', blocks: {} } }),
+		});
+		await t.mutation(api.emailTemplates.emails.update, {
+			templateId,
+			content: blocksJson('<p>שלום</p>'),
+		});
+
+		const row = await t.run((ctx) => ctx.db.get(templateId));
+		const en = JSON.parse(row!.htmlTranslations!).en.htmlContent as string;
+		expect(en).not.toContain('dir="rtl"');
+		const sent = composeCampaign({
+			kind: 'campaign',
+			template: { subject: row!.subject, htmlContent: row!.htmlContent! },
+			contactInfo: { email: 'reader@owlat.example' },
+		});
+		expect(rootTag(sent.html)).toContain(' lang="he-IL" dir="rtl"');
+	});
+});
+
 describe('default social icons', () => {
 	const socialBlocks = JSON.stringify([
 		{
@@ -371,7 +463,7 @@ describe('default social icons', () => {
 				contactInfo: { email: 'reader@owlat.example' },
 			});
 			expect(sent.html).toContain(
-				'src="https://app.owlat.example/social-icons/filled/facebook.png"'
+				'src="https://app.owlat.example/social-icons/badge/facebook.png"'
 			);
 			expect(sent.html).not.toContain('src="/social-icons/');
 		} finally {

@@ -1,19 +1,43 @@
 /**
  * Block module: accordion.
  *
- * CSS-only `:checked` toggle (hidden `<input>` + `<label>` + sibling selectors).
- * Works in Apple Mail / iOS Mail (~40% of clients); other clients see every
- * section expanded as the fallback, which the `preflight` warning surfaces.
+ * Without the head CSS every section is a header and its open content. The
+ * CSS adds the toggle where it works (see `addInteractiveRules`): a hidden,
+ * always checked "gate" input closes the sections, and each section's own
+ * input opens it again.
  *
  * Composite: recurses into each section's items via `args.walk` at the
  * `container` placement.
  */
 
-import { fullSupport } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { escapeAttr, escapeCss, escapeHtml } from '../../sanitize';
+import {
+	addInteractiveRules,
+	checkedToggleDifferences,
+	checkedToggleSupport,
+	hideFromOutlook,
+} from '../../helpers/interactive';
+import { innerWidth } from '../../helpers/contentWidth';
 import { px } from '../../helpers/padding';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
+
+/** Pixels around a section's items. */
+const CONTENT_PADDING = 16;
+const FRAME_BORDER = 1;
+
+const GATE = '.owlat-acc-gate:checked~div';
+const OPEN = '.owlat-acc-toggle:checked+table';
+
+// The inputs come back as invisible but focusable, so a keyboard can reach them.
+const TOGGLE_RULES =
+	`${GATE} .owlat-acc-content{display:none}` +
+	`${OPEN}+.owlat-acc-content{display:table}` +
+	`${GATE} .owlat-acc-icon{display:inline-block!important}` +
+	`${OPEN} .owlat-acc-icon{transform:rotate(180deg)}` +
+	`${GATE} label{cursor:pointer}` +
+	`${GATE} .owlat-acc-toggle{display:block!important;position:absolute;opacity:0}` +
+	`${GATE} .owlat-acc-toggle:focus-visible+table{outline:2px solid}`;
 
 export const accordionModule: BlockModule<'accordion'> = {
 	type: 'accordion',
@@ -25,11 +49,11 @@ export const accordionModule: BlockModule<'accordion'> = {
 
 	preflight({ ctx }) {
 		ctx.warnings.push(
-			'Accordion block uses CSS :checked selectors — only interactive in Apple Mail/iOS Mail (~40% of clients). Other clients show all sections expanded.'
+			'Accordion sections only open and close in Apple Mail, iOS Mail and Samsung Mail. Other clients, Gmail and Outlook among them, show every section open.'
 		);
 	},
 
-	html({ block, content, ctx, walk }) {
+	html({ block, content, ctx, walk, width }) {
 		const headerBg = escapeCss(content.headerBackgroundColor || '#f5f5f5');
 		const headerColor = escapeCss(content.headerTextColor || '#333333');
 		const headerFontSize = px(content.headerFontSize, 0) || 16;
@@ -37,10 +61,13 @@ export const accordionModule: BlockModule<'accordion'> = {
 		const iconColor = escapeCss(content.iconColor || '#666666');
 		const sectionBorder = escapeCss(content.sectionBorderColor || '#e0e0e0');
 		const borderRadius = px(content.borderRadius, 0);
+		const arrowSide = ctx.direction === 'rtl' ? 'left' : 'right';
 		const headerFontFamily = escapeCss(ctx.theme.fontFamily);
 		// One radio group per Block: a shared name would let a second single-open
 		// accordion in the same email close this one's open section.
 		const radioGroupName = `owlat-accordion-${escapeAttr(block.id)}`;
+
+		const itemWidth = innerWidth(width, 2 * FRAME_BORDER, 2 * CONTENT_PADDING);
 
 		const sections = content.sections
 			.map((section, idx) => {
@@ -51,34 +78,39 @@ export const accordionModule: BlockModule<'accordion'> = {
 				const checkedAttr = isInitiallyExpanded ? ' checked' : '';
 
 				const childHtml = section.items
-					.map((item) => walk(itemToBlock(item), ctx.baseWidth, 'container'))
+					.map((item) => walk(itemToBlock(item), itemWidth, 'container'))
 					.filter(Boolean)
 					.join('');
 
+				const input = hideFromOutlook(
+					`<input type="${inputType}" name="${inputName}" id="owlat-acc-${sectionId}" class="owlat-acc-toggle" style="display:none"${checkedAttr} />`
+				);
+				// Outlook desktop pads table cells only, so the header cell carries
+				// the label's padding for it.
 				return (
 					`<div style="border-bottom:1px solid ${sectionBorder}">` +
-					`<input type="${inputType}" name="${inputName}" id="owlat-acc-${sectionId}" style="position:absolute;left:-9999px;opacity:0;mso-hide:all"${checkedAttr} />` +
-					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;background-color:${headerBg};color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily};cursor:pointer;user-select:none">` +
-					`<span style="display:inline-block;float:right;color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>` +
-					`${escapeHtml(section.title)}</label>` +
-					`<div class="owlat-acc-content" style="background-color:${contentBg};padding:16px">` +
+					input +
+					`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${headerBg};padding:0;mso-padding-alt:12px 16px">` +
+					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily}">` +
+					hideFromOutlook(
+						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:${arrowSide};color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
+					) +
+					`${escapeHtml(section.title)}</label></td></tr></table>` +
+					`<table class="owlat-acc-content" width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${contentBg};padding:${CONTENT_PADDING}px">` +
 					childHtml +
-					`</div></div>`
+					`</td></tr></table></div>`
 				);
 			})
 			.join('');
 
-		const style =
-			`<style>` +
-			`.owlat-acc-content{max-height:0;overflow:hidden;padding:0 16px!important}` +
-			`input[id^="owlat-acc-"]:checked+label span{transform:rotate(180deg)}` +
-			`input[id^="owlat-acc-"]:checked+label+.owlat-acc-content{max-height:none!important;padding:16px!important}` +
-			`.moz-text-html input[id^="owlat-acc-"]{display:block!important;overflow:hidden!important;height:0!important;border:none!important}` +
-			`</style>`;
+		addInteractiveRules(ctx, TOGGLE_RULES);
+		const gate = hideFromOutlook(
+			`<input type="checkbox" class="owlat-acc-gate" style="display:none" checked />`
+		);
 
 		const radiusCss = borderRadius > 0 ? `border-radius:${borderRadius}px;overflow:hidden;` : '';
 
-		return `${style}<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td><div style="border:1px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
+		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td>${gate}<div style="border:${FRAME_BORDER}px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
 	},
 
 	plaintext({ content, walk }) {
@@ -129,64 +161,35 @@ export const accordionModule: BlockModule<'accordion'> = {
 			{
 				feature: 'CSS-only toggle',
 				description: 'Expandable/collapsible sections using :checked selector',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					gmailApp: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'none',
-					samsungMail: 'partial',
-				},
-				fallback:
-					'Falls back to all sections expanded in unsupported clients — content always visible',
+				support: checkedToggleSupport,
+				fallback: 'Every section is shown open, without an arrow',
 				owlatHandled: true,
 				canIEmailSlug: 'css-pseudo-class-checked',
+				canIEmailDifferences: checkedToggleDifferences,
 			},
 			{
 				feature: 'allowMultiple',
 				description: 'Multiple sections open simultaneously',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					gmailApp: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'none',
-				},
-				fallback: 'All sections expanded in unsupported clients',
-				owlatHandled: false,
+				support: checkedToggleSupport,
+				fallback: 'Every section is shown open',
+				owlatHandled: true,
 			},
 		],
 		properties: [
 			{
 				property: 'allowMultiple',
 				description: 'Multiple sections open simultaneously',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					gmailApp: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'none',
-				},
+				support: checkedToggleSupport,
 				severity: 'info',
-				recommendation: 'Only affects clients where accordion is interactive (~40%)',
-				owlatHandled: false,
+				recommendation: 'Only matters where sections can be toggled (Apple, iOS and Samsung Mail)',
+				owlatHandled: true,
 			},
 			{
 				property: 'initialExpanded',
 				description: 'Initially expanded section index',
-				support: {
-					...fullSupport,
-					gmail: 'none',
-					gmailApp: 'none',
-					outlookDesktop: 'none',
-					outlook365: 'none',
-					yahooMail: 'none',
-				},
+				support: checkedToggleSupport,
 				severity: 'info',
-				recommendation: 'All sections expanded in fallback clients — content is always visible',
+				recommendation: 'Clients that cannot toggle sections show all of them open',
 				owlatHandled: true,
 			},
 		],
@@ -231,14 +234,14 @@ export const accordionModule: BlockModule<'accordion'> = {
 			}
 		}
 
-		// Semantic: Gmail strips form elements
+		// Semantic: the toggle is unavailable in Gmail
 		ctx.issues.push({
 			blockId: block.id,
 			blockType: 'accordion',
 			severity: 'info',
 			code: 'GMAIL_FORM_ELEMENTS',
 			message:
-				'Accordion uses :checked CSS pattern with form elements — Gmail strips these, so accordion will show all sections expanded in Gmail',
+				'Accordion sections cannot be toggled in Gmail, which does not support :checked: every section is shown open',
 		});
 
 		// Recurse into section items

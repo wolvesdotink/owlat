@@ -26,20 +26,20 @@ describe('Responsive Table Reflow', () => {
 		const html = renderBlockFragment(tableBlock);
 		expect(html).toContain('<table');
 		expect(html).toContain('Name');
-		expect(html).not.toContain('data-label');
+		expect(html).not.toContain('owlat-stack');
 	});
 
-	it('stack mode adds data-label attributes', () => {
+	it('stack mode repeats the column names inside the cells', () => {
 		const block = {
 			...tableBlock,
 			content: { ...tableBlock.content, responsiveMode: 'stack' as const },
 		};
 		const html = renderEmailHtml([block]);
-		expect(html).toContain('data-label="Name"');
-		expect(html).toContain('data-label="Price"');
-		expect(html).toContain('data-label="Qty"');
+		expect(html).toContain('>Name</span>');
+		expect(html).toContain('>Price</span>');
+		expect(html).toContain('>Qty</span>');
 		// Should inject responsive CSS rules
-		expect(html).toContain('owlat-data-table');
+		expect(html).toContain('.owlat-table-stack td{');
 	});
 
 	it('scroll mode wraps table in scrollable div', () => {

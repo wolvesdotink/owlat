@@ -10,6 +10,7 @@ import EmailBuilder from '../EmailBuilder.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { createBlock } from '../../utils/blocks';
 import { defaultTheme } from '../../defaults';
+import { shownText } from '../../__tests__/flatTree';
 import type { EditorBlock, TextBlockContent } from '../../types';
 
 function text(id: string, html: string): EditorBlock {
@@ -55,7 +56,7 @@ describe('EmailBuilder selectBlock', () => {
 
 		const current = w.find('[aria-current="true"]');
 		expect(current.exists()).toBe(true);
-		expect(current.text()).toContain('Second');
+		expect(shownText(current.element)).toContain('Second');
 		expect(scrollIntoView).toHaveBeenCalled();
 	});
 

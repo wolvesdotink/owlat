@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { renderEmailHtml } from '../../../renderer';
+import { renderBlockFragment, renderEmailHtml } from '../../../renderer';
 import { renderPlainText } from '../../../plaintext';
 import { renderAmpEmail } from '../../../amp';
 import { validateBlocks } from '../../../validator';
+import { getColumnWidths } from '@owlat/shared';
 import type { EditorBlock, ColumnsBlockContent, TextBlockContent } from '@owlat/shared';
 
 describe('Enhanced Columns Block', () => {
@@ -13,6 +14,9 @@ describe('Enhanced Columns Block', () => {
 			columnCount: 2,
 			ratio: 'equal',
 			mobileStacking: true,
+			// The row is as wide as the email, so the widths below are shares of 600.
+			paddingLeft: 0,
+			paddingRight: 0,
 			columns: [
 				[
 					{
@@ -43,23 +47,6 @@ describe('Enhanced Columns Block', () => {
 		} as ColumnsBlockContent,
 	});
 
-	it('should render reverse mobile stacking with CSS classes', () => {
-		const html = renderEmailHtml([makeColumnsBlock({ mobileStackOrder: 'reverse' })], {
-			inlineCss: false,
-		});
-		expect(html).toContain('owlat-col-rev-');
-		// Each reversed column gets its table-footer-group rule.
-		expect(html).toContain('.owlat-col-rev-0{display:table-footer-group!important;}');
-		expect(html).toContain('.owlat-col-rev-1{display:table-footer-group!important;}');
-	});
-
-	it('should render normal stacking without reverse classes', () => {
-		const html = renderEmailHtml([makeColumnsBlock({ mobileStackOrder: 'normal' })], {
-			inlineCss: false,
-		});
-		expect(html).not.toContain('owlat-col-rev-');
-	});
-
 	it('should respect per-column stackOnMobile override', () => {
 		const html = renderEmailHtml(
 			[
@@ -86,7 +73,7 @@ describe('Enhanced Columns Block', () => {
 		const html = renderEmailHtml([makeColumnsBlock({ mobileStacking: false })], {
 			inlineCss: false,
 		});
-		expect(html).toContain('<div style="display:table;width:100%;font-size:0;line-height:0;">');
+		expect(html).toContain('style="display:table;width:100%;font-size:0;line-height:0;"');
 	});
 
 	it('lets a column that opts into stacking leave a non-stacking row on mobile', () => {
@@ -99,7 +86,7 @@ describe('Enhanced Columns Block', () => {
 			],
 			{ inlineCss: false }
 		);
-		expect(html).toContain('<div class="owlat-cols-row" style="display:table;');
+		expect(html).toMatch(/<div class="owlat-cols-row" style="[^"]*display:table;/);
 		expect(html).toContain('.owlat-cols-row{display:block!important}');
 	});
 
@@ -179,14 +166,6 @@ describe('Enhanced Columns Block', () => {
 			expect(columnCss(html)).toEqual(['67% 402px', '33% 198px']);
 			expect(msoWidths(html)).toEqual([402, 198]);
 		});
-
-		it('keeps custom widths in an RTL row with the columns reversed', () => {
-			const html = renderEmailHtml(
-				[makeColumnsBlock({ columnWidths: [15, 85], direction: 'rtl' })],
-				{ inlineCss: false }
-			);
-			expect(msoWidths(html)).toEqual([510, 90]);
-		});
 	});
 
 	describe('five columns', () => {
@@ -218,6 +197,315 @@ describe('Enhanced Columns Block', () => {
 			expect(renderPlainText([fiveColumns()])).toContain('Star 5');
 			expect(renderAmpEmail([fiveColumns()])).toContain('Star 5');
 		});
+	});
+
+	/** What Word reads: conditional comments resolved for Outlook on Windows. */
+	const forWord = (html: string) =>
+		html
+			.replace(/<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g, '')
+			.replace(/<!--\[if [^\]]*mso[^\]]*\]>([\s\S]*?)<!\[endif\]-->/g, '$1');
+	/** What every other client reads. */
+	const forBrowser = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
+
+	interface Tag {
+		name: string;
+		attrs: string;
+		parent: string;
+	}
+	/** Every opening tag with its parent; throws when a tag closes out of order. */
+	const walkTags = (html: string): Tag[] => {
+		const open: string[] = [];
+		const tags: Tag[] = [];
+		for (const [, slash, name, attrs] of html.matchAll(/<(\/?)([a-z][a-z0-9:]*)([^>]*)>/g)) {
+			if (slash) {
+				const closed = open.pop();
+				if (closed !== name) throw new Error(`</${name}> closes <${closed}>`);
+			} else {
+				tags.push({ name: name!, attrs: attrs!, parent: open.at(-1) ?? '' });
+				if (!attrs!.endsWith('/') && !['br', 'img', 'meta'].includes(name!)) open.push(name!);
+			}
+		}
+		if (open.length > 0) throw new Error(`unclosed <${open.join('><')}>`);
+		return tags;
+	};
+
+	const LABELS = ['A', 'B', 'C', 'D', 'E'];
+	const row = (count: number, content: Partial<ColumnsBlockContent> = {}) =>
+		makeColumnsBlock({
+			columnCount: count as ColumnsBlockContent['columnCount'],
+			columns: LABELS.slice(0, count).map((label) => [textItem(label, `Column ${label}`)]),
+			...content,
+		});
+	const render = (block: EditorBlock, options: Parameters<typeof renderEmailHtml>[1] = {}) =>
+		renderEmailHtml([block], { inlineCss: false, ...options });
+	const fragment = (block: EditorBlock, options: Parameters<typeof renderBlockFragment>[1] = {}) =>
+		renderBlockFragment(block, options);
+	/** Column labels in source order, which is the order they stack in. */
+	const sourceOrder = (html: string) =>
+		[...html.matchAll(/Column ([A-E])/g)].map((m) => m[1]).join('');
+	const mirror = (order: string) => [...order].reverse().join('');
+	/** Column labels left to right for a reader in a document of `documentDirection`. */
+	const browserOrder = (html: string, documentDirection: 'ltr' | 'rtl' = 'ltr') => {
+		const rowStyle = /<div[^>]*style="([^"]*font-size:0;line-height:0;)"/.exec(
+			forBrowser(html)
+		)![1]!;
+		const direction = /direction:(ltr|rtl)/.exec(rowStyle)?.[1] ?? documentDirection;
+		return direction === 'rtl' ? mirror(sourceOrder(html)) : sourceOrder(html);
+	};
+	const wordOrder = (html: string, documentDirection: 'ltr' | 'rtl' = 'ltr') => {
+		const table = /<!--\[if mso\]><table ([^>]*)><tr><!\[endif\]-->/.exec(html)![1]!;
+		const direction = /dir="(ltr|rtl)"/.exec(table)?.[1] ?? documentDirection;
+		return direction === 'rtl' ? mirror(sourceOrder(html)) : sourceOrder(html);
+	};
+
+	describe('text defaults', () => {
+		it.each([true, false])(
+			'gives each column the root font size and line height (stacking %s)',
+			(mobileStacking) => {
+				const html = fragment(row(2, { mobileStacking }));
+				const columns = [
+					...html.matchAll(/<div[^>]*style="(display:(?:inline-block|table-cell);[^"]*)"/g),
+				];
+				expect(columns).toHaveLength(2);
+				for (const [, style] of columns) {
+					expect(style).toContain('font-size:16px;line-height:normal;');
+				}
+				expect([
+					...html.matchAll(/<!--\[if mso\]><td [^>]*font-size:16px;line-height:normal/g),
+				]).toHaveLength(2);
+			}
+		);
+	});
+
+	describe('reverse stacking', () => {
+		it.each([2, 3, 4, 5])(
+			'stacks %i columns last to first and keeps the desktop order',
+			(count) => {
+				const html = fragment(row(count, { mobileStackOrder: 'reverse' }));
+				const labels = LABELS.slice(0, count).join('');
+				expect(sourceOrder(html)).toBe(mirror(labels));
+				expect(browserOrder(html)).toBe(labels);
+				expect(wordOrder(html)).toBe(labels);
+				// The columns themselves keep reading in the document's direction.
+				expect(html.match(/<div class="owlat-col" style="[^"]*direction:ltr;/g)).toHaveLength(
+					count
+				);
+			}
+		);
+
+		it('leaves a column that opts out of stacking at its width', () => {
+			const html = fragment(
+				row(3, { mobileStackOrder: 'reverse', columnStyles: [{ stackOnMobile: false }, {}, {}] })
+			);
+			expect(html.match(/class="owlat-col"/g)).toHaveLength(2);
+			expect(html).toContain('style="direction:rtl;text-align:left;font-size:0;line-height:0;"');
+			expect(browserOrder(html)).toBe('ABC');
+			expect(sourceOrder(html)).toBe('CBA');
+		});
+
+		it('keeps the source order when no column stacks', () => {
+			const optedOut = { stackOnMobile: false };
+			for (const content of [
+				{ mobileStacking: false },
+				{ columnStyles: [optedOut, optedOut, optedOut] },
+			]) {
+				const html = fragment(row(3, { mobileStackOrder: 'reverse', ...content }));
+				expect(sourceOrder(html)).toBe('ABC');
+				expect(browserOrder(html)).toBe('ABC');
+			}
+		});
+	});
+
+	describe('direction', () => {
+		it.each([
+			{ document: 'ltr', columns: undefined, visual: 'ABC' },
+			{ document: 'ltr', columns: 'rtl', visual: 'CBA' },
+			{ document: 'rtl', columns: undefined, visual: 'CBA' },
+			{ document: 'rtl', columns: 'rtl', visual: 'CBA' },
+			{ document: 'rtl', columns: 'ltr', visual: 'ABC' },
+		] as const)(
+			'shows $visual for $columns columns in an $document document',
+			({ document, columns, visual }) => {
+				for (const mobileStacking of [true, false]) {
+					const block = row(3, { direction: columns, mobileStacking });
+					const html = fragment(block, { direction: document });
+					expect(browserOrder(html, document)).toBe(visual);
+					expect(wordOrder(html, document)).toBe(visual);
+					expect(sourceOrder(html)).toBe('ABC');
+				}
+				const reversed = fragment(row(3, { direction: columns, mobileStackOrder: 'reverse' }), {
+					direction: document,
+				});
+				expect(browserOrder(reversed, document)).toBe(visual);
+				expect(wordOrder(reversed, document)).toBe(visual);
+				expect(sourceOrder(reversed)).toBe('CBA');
+			}
+		);
+
+		it('keeps each custom width with its column in an RTL row', () => {
+			const html = fragment(row(2, { columnWidths: [15, 85], direction: 'rtl' }));
+			expect(msoWidths(html)).toEqual([90, 510]);
+			expect(columnCss(html)).toEqual(['15% 90px', '85% 510px']);
+		});
+	});
+
+	describe('gap', () => {
+		/** Left padding, content width and right padding of each column at full width. */
+		const boxes = (html: string) =>
+			[
+				...html.matchAll(
+					/display:inline-block;width:[\d.]+%;max-width:(\d+)px;[^"]*?padding:0 (\d+)px 0 (\d+)px;/g
+				),
+			].map(([, width, right, left]) => ({
+				left: Number(left),
+				content: Number(width) - Number(left) - Number(right),
+				right: Number(right),
+			}));
+
+		it.each([
+			{ count: 2, ratio: 'equal' },
+			{ count: 3, ratio: 'equal' },
+			{ count: 5, ratio: 'equal' },
+			{ count: 4, ratio: 'left-wide' },
+			{ count: 5, ratio: 'right-wide' },
+		] as const)(
+			'lies only between $count $ratio columns, which keep their proportions',
+			({ count, ratio }) => {
+				const gap = 20;
+				const html = fragment(row(count, { ratio, columnGap: gap }));
+				const measured = boxes(html);
+				expect(measured).toHaveLength(count);
+				expect(measured[0]!.left).toBe(0);
+				expect(measured.at(-1)!.right).toBe(0);
+				const available = 600 - gap * (count - 1);
+				const shares = getColumnWidths(count, ratio).map((width) => Number.parseFloat(width) / 100);
+				for (const [i, box] of measured.entries()) {
+					if (i > 0) expect(measured[i - 1]!.right + box.left).toBe(gap);
+					expect(Math.abs(box.content - available * shares[i]!)).toBeLessThanOrEqual(1.5);
+				}
+				// The columns wrap onto a second line when their widths pass 100%.
+				const percents = columnCss(html).map((css) => Number.parseFloat(css));
+				expect(percents.reduce((sum, percent) => sum + percent, 0)).toBeLessThanOrEqual(100.001);
+			}
+		);
+
+		it.each([true, false])('is a cell of its own in Outlook (stacking %s)', (mobileStacking) => {
+			const html = fragment(row(3, { columnGap: 20, mobileStacking }));
+			const cells = walkTags(forWord(html))
+				.filter((tag) => tag.name === 'td' && tag.attrs.includes(' width="'))
+				.map((tag) => Number(/ width="(\d+)"/.exec(tag.attrs)![1]));
+			expect(cells).toEqual([187, 20, 186, 20, 187]);
+		});
+
+		it('is a cell between non-stacking columns', () => {
+			const html = forBrowser(fragment(row(3, { columnGap: 20, mobileStacking: false })));
+			expect(
+				html.match(/<div style="display:table-cell;padding-left:20px;"><\/div>/g)
+			).toHaveLength(2);
+			expect(columnCss(html)).toEqual(['31.11% 187px', '31.11% 186px', '31.11% 187px']);
+		});
+
+		it('goes away where the columns stack', () => {
+			const stacking = render(row(2, { columnGap: 20 }));
+			expect(stacking.match(/class="owlat-col owlat-col-gap"/g)).toHaveLength(2);
+			expect(stacking).toContain('.owlat-col-gap{padding:0!important}');
+			const opted = render(
+				row(3, {
+					columnGap: 20,
+					mobileStacking: false,
+					columnStyles: [{}, {}, { stackOnMobile: true }],
+				})
+			);
+			expect(
+				opted.match(
+					/<div class="owlat-hide-mobile" style="display:table-cell;padding-left:20px;">/g
+				)
+			).toHaveLength(1);
+		});
+
+		it('follows the visual order of an RTL row', () => {
+			const html = fragment(row(3, { columnGap: 20, direction: 'rtl' }));
+			expect(boxes(html).map(({ left, right }) => [left, right])).toEqual([
+				[13, 0],
+				[7, 7],
+				[0, 13],
+			]);
+		});
+	});
+
+	describe('column box', () => {
+		const styled = {
+			columnStyles: [
+				{
+					backgroundColor: '#fde68a',
+					paddingTop: 5,
+					paddingRight: 6,
+					paddingBottom: 7,
+					paddingLeft: 8,
+					borderWidth: 2,
+					borderStyle: 'solid' as const,
+					borderColor: '#ff0000',
+				},
+			],
+		};
+		const box = 'background-color:#fde68a;padding:5px 6px 7px 8px;border:2px solid #ff0000;';
+
+		it('is drawn once in Outlook, on the column cell', () => {
+			for (const mobileStacking of [true, false]) {
+				const word = forWord(fragment(row(2, { ...styled, columnGap: 20, mobileStacking })));
+				const drawn = walkTags(word).filter((tag) => tag.attrs.includes('#fde68a'));
+				expect(drawn.map((tag) => tag.name)).toEqual(['td']);
+				expect(drawn[0]!.attrs).toContain(' width="290"');
+				expect(drawn[0]!.attrs).toContain(box);
+			}
+		});
+
+		it('leaves the gap outside the background and border', () => {
+			const html = forBrowser(fragment(row(2, { ...styled, columnGap: 20 })));
+			expect(html).toMatch(
+				new RegExp(
+					`padding:0 10px 0 0px;"><div class="owlat-own-bg" style="${box.replace(/[()]/g, '\\$&')}">`
+				)
+			);
+		});
+
+		it('sizes the items for the space inside the padding and border', () => {
+			const image = {
+				id: 'img',
+				type: 'image' as const,
+				content: {
+					src: 'https://example.com/a.png',
+					alt: 'A',
+					width: 100,
+					align: 'center' as const,
+				},
+			} as ColumnsBlockContent['columns'][number][number];
+			const html = fragment(row(2, { ...styled, columnGap: 20, columns: [[image], [image]] }));
+			expect([...html.matchAll(/<img[^>]* width="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([
+				290 - 14 - 4,
+				290,
+			]);
+		});
+	});
+
+	it('resolves to well-formed markup in Outlook and in other clients', () => {
+		const contents: Partial<ColumnsBlockContent>[] = [
+			{},
+			{ columnGap: 20, columnStyles: [{ backgroundColor: '#fde68a' }] },
+			{ mobileStacking: false, columnGap: 20 },
+			{ mobileStackOrder: 'reverse' },
+			{ direction: 'rtl', columns: [[], [], []] },
+		];
+		for (const content of contents) {
+			const html = fragment(row(3, content));
+			for (const resolved of [forWord(html), forBrowser(html)]) {
+				for (const tag of walkTags(resolved)) {
+					if (tag.name === 'td') expect(tag.parent).toBe('tr');
+					if (tag.name === 'tr') expect(tag.parent).toBe('table');
+					if (tag.parent === 'tr') expect(tag.name).toBe('td');
+				}
+			}
+		}
 	});
 
 	describe('validation', () => {

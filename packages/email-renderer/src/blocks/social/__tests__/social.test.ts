@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { renderSocialContent } from '../index';
-import type { SocialBlockContent } from '@owlat/shared';
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { renderSocialContent, socialIconUrl } from '../index';
+import { SOCIAL_PLATFORMS, type SocialBlockContent, type SocialPlatform } from '@owlat/shared';
 
 const makeContent = (overrides?: Partial<SocialBlockContent>): SocialBlockContent => ({
 	links: [
@@ -15,22 +17,79 @@ const makeContent = (overrides?: Partial<SocialBlockContent>): SocialBlockConten
 	...overrides,
 });
 
+const PUBLIC_DIR = new URL('../../../../../../apps/web/public', import.meta.url).pathname;
+
+/** Decodes an 8-bit RGBA PNG without interlacing, which the hosted icons are. */
+const decodePng = (file: Buffer) => {
+	const width = file.readUInt32BE(16);
+	const height = file.readUInt32BE(20);
+	expect([...file.subarray(24, 29)]).toEqual([8, 6, 0, 0, 0]);
+	const parts: Buffer[] = [];
+	for (let at = 8; at < file.length; at += 12 + file.readUInt32BE(at)) {
+		if (file.toString('latin1', at + 4, at + 8) === 'IDAT') {
+			parts.push(file.subarray(at + 8, at + 8 + file.readUInt32BE(at)));
+		}
+	}
+	const raw = inflateSync(Buffer.concat(parts));
+	const stride = width * 4;
+	const pixels = new Uint8Array(stride * height);
+	for (let y = 0; y < height; y++) {
+		const filter = raw[y * (stride + 1)];
+		for (let x = 0; x < stride; x++) {
+			const left = x < 4 ? 0 : pixels[y * stride + x - 4]!;
+			const up = y === 0 ? 0 : pixels[(y - 1) * stride + x]!;
+			const corner = x < 4 || y === 0 ? 0 : pixels[(y - 1) * stride + x - 4]!;
+			const guess = left + up - corner;
+			const [dLeft, dUp, dCorner] = [left, up, corner].map((v) => Math.abs(guess - v)) as [
+				number,
+				number,
+				number,
+			];
+			const paeth = dLeft <= dUp && dLeft <= dCorner ? left : dUp <= dCorner ? up : corner;
+			const predicted = [0, left, up, (left + up) >> 1, paeth][filter!]!;
+			pixels[y * stride + x] = raw[y * (stride + 1) + 1 + x]! + predicted;
+		}
+	}
+	const at = (x: number, y: number) => [
+		...pixels.subarray(y * stride + x * 4, y * stride + x * 4 + 4),
+	];
+	return { width, height, at };
+};
+
+describe('the hosted social icons', () => {
+	it.each(Object.keys(SOCIAL_PLATFORMS) as SocialPlatform[])(
+		'%s fills its image to every edge, so it shows at the size the author set',
+		(platform) => {
+			const icon = decodePng(readFileSync(PUBLIC_DIR + socialIconUrl({ platform })));
+			expect([icon.width, icon.height]).toEqual([128, 128]);
+			const edges = [icon.at(64, 0), icon.at(127, 64), icon.at(64, 127), icon.at(0, 64)];
+			for (const edge of edges) {
+				expect(edge).toEqual(edges[0]);
+				expect(edge[3]).toBe(255);
+				expect(edge).not.toEqual([255, 255, 255, 255]);
+			}
+			expect(icon.at(0, 0)[3]).toBe(0);
+		}
+	);
+});
+
 describe('renderSocialContent', () => {
 	it('derives default icon URL from platform and iconStyle', () => {
 		const html = renderSocialContent(makeContent());
-		expect(html).toContain('/social-icons/filled/twitter.png');
-		expect(html).toContain('/social-icons/filled/facebook.png');
+		expect(html).toContain('/social-icons/badge/twitter.png');
+		expect(html).toContain('/social-icons/badge/facebook.png');
 	});
 
 	it('loads the default icons from the asset base URL when one is given', () => {
 		const html = renderSocialContent(makeContent(), 'https://app.owlat.example');
-		expect(html).toContain('src="https://app.owlat.example/social-icons/filled/twitter.png"');
+		expect(html).toContain('src="https://app.owlat.example/social-icons/badge/twitter.png"');
 		expect(html).not.toContain('src="/social-icons/');
 	});
 
-	it('derives outline icon URL when iconStyle is outline', () => {
-		const html = renderSocialContent(makeContent({ iconStyle: 'outline' }));
-		expect(html).toContain('/social-icons/outline/twitter.png');
+	it('uses the hosted icons for a stored outline style, which has no icons of its own', () => {
+		expect(renderSocialContent(makeContent({ iconStyle: 'outline' }))).toBe(
+			renderSocialContent(makeContent())
+		);
 	});
 
 	it('uses custom iconUrl when provided', () => {
@@ -47,7 +106,7 @@ describe('renderSocialContent', () => {
 			})
 		);
 		expect(html).toContain('https://cdn.example.com/custom-x.png');
-		expect(html).not.toContain('/social-icons/filled/twitter.png');
+		expect(html).not.toContain('/social-icons/badge/twitter.png');
 	});
 
 	it('sets alt attribute to platform name on img tag', () => {
@@ -62,11 +121,48 @@ describe('renderSocialContent', () => {
 		expect(trMatches.length).toBe(2);
 	});
 
-	it('does not render labels (showLabels ignored)', () => {
-		const html = renderSocialContent(makeContent({ showLabels: true }));
-		// Labels are not rendered — icons use alt text for accessibility
-		expect(html).not.toMatch(/>X<\/(?:div|span|p)>/);
-		expect(html).toContain('alt="X"');
+	it('gives the alt text a size and colour, so blocked images still name the network', () => {
+		const img = /<img[^>]*alt="Facebook"[^>]*>/.exec(renderSocialContent(makeContent()))![0];
+		expect(img).toContain('width="32" height="32"');
+		expect(img).toMatch(/;font-size:1\dpx;/);
+		expect(img).toContain(';color:#333333');
+	});
+
+	it.each(['horizontal', 'vertical'] as const)(
+		'puts the network name in a cell next to each %s icon',
+		(mode) => {
+			const html = renderSocialContent(makeContent({ mode, showLabels: true }));
+			const row = /<td width="32"[^>]*>(.*?)<\/td><td[^>]*>(.*?)<\/td>/g;
+			const cells = [...html.matchAll(row)];
+			expect(cells).toHaveLength(2);
+			expect(cells[1]![1]).toContain('/facebook.png" alt=""');
+			expect(cells[1]![2]).toMatch(/^<a href="https:\/\/facebook.com\/test"[^>]*>Facebook<\/a>$/);
+			// Reached and announced once, through the label.
+			expect(cells[1]![1]).toContain('aria-hidden="true" tabindex="-1"');
+		}
+	);
+
+	it('keeps the labels readable on a dark background of the block', () => {
+		const color = (content: Partial<SocialBlockContent>) =>
+			/color:(#\w+);text-decoration:none">Facebook/.exec(
+				renderSocialContent(makeContent({ showLabels: true, ...content }))
+			)![1];
+		expect(color({})).toBe('#333333');
+		expect(color({ backgroundColor: '#ffffff' })).toBe('#333333');
+		expect(color({ backgroundColor: '#111827' })).toBe('#ffffff');
+	});
+
+	it('breaks a row that is too wide for Outlook, which cannot wrap cells', () => {
+		const links = (['facebook', 'instagram', 'linkedin', 'mastodon', 'youtube'] as const).map(
+			(platform) => ({ platform, url: 'https://example.com', enabled: true })
+		);
+		const rows = (width: number, showLabels: boolean) =>
+			renderSocialContent(makeContent({ links, iconSize: 64, showLabels }), '', { width }).match(
+				/<tr><td align="center">/g
+			)?.length ?? 1;
+		expect(rows(552, false)).toBe(1);
+		expect(rows(552, true)).toBe(2);
+		expect(rows(200, false)).toBe(3);
 	});
 
 	it('returns empty string when no enabled links with URLs', () => {

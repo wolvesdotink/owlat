@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { renderAmpEmail } from '../../../amp';
 import { renderEmailHtml } from '../../../renderer';
 import type { EditorBlock, TableBlockContent, TableCell, TableColumn } from '@owlat/shared';
 
@@ -114,13 +115,159 @@ describe('Enhanced Table Block', () => {
 		expect(html).toContain('Pending');
 	});
 
-	it('keeps only a colour value in the stacked-table style rules', () => {
+	it('keeps the border colour out of the document style rules', () => {
 		const html = renderEmailHtml(
 			[makeTableBlock({ responsiveMode: 'stack', borderColor: 'red}body{display:none}' })],
 			{ inlineCss: false }
 		);
 		const css = styleText(html);
-		expect(css).not.toContain('body{display:none}');
-		expect(css).toContain('border:1px solid #e0e0e0!important');
+		expect(css).toContain('.owlat-table-stack');
+		expect(css).not.toContain('red}body');
+	});
+
+	const dataTable = (html: string): string =>
+		/<table[^>]*class="owlat-data-table[\s\S]*?<\/table>/.exec(html)![0];
+	const cellsOf = (html: string): string[] =>
+		dataTable(html).match(/<t[dh][ >][\s\S]*?<\/t[dh]>/g) ?? [];
+	const cellWith = (html: string, text: string): string =>
+		cellsOf(html).find((cell) => cell.endsWith(`>${text}</td>`) || cell.endsWith(`>${text}</th>`))!;
+
+	it('leaves the data table its table semantics and keeps the layout tables presentational', () => {
+		const html = renderEmailHtml([makeTableBlock({ captionText: 'Orders' })]);
+		expect(dataTable(html)).not.toContain('role=');
+		expect(dataTable(html).match(/<th scope="col"/g)).toHaveLength(3);
+		const layout = html.match(/<table[^>]*data-block-id="table-1"[^>]*>/)![0];
+		expect(layout).toContain('role="presentation"');
+	});
+
+	describe('stack mode', () => {
+		it('stacks only the tables that ask for it, with one shared set of rules', () => {
+			const plain = makeTableBlock({});
+			const stacked = (id: string, borderColor: string): EditorBlock => ({
+				...makeTableBlock({ responsiveMode: 'stack', borderColor }),
+				id,
+			});
+			const one = renderEmailHtml([stacked('a', '#111111')]);
+			const many = renderEmailHtml([stacked('a', '#111111'), plain, stacked('b', '#222222')]);
+			expect(styleText(many)).toBe(styleText(one));
+			expect(styleText(one)).not.toContain('.owlat-data-table');
+			expect(many.match(/<table[^>]*class="owlat-data-table owlat-table-stack"/g)).toHaveLength(2);
+			expect(many.match(/<table[^>]*class="owlat-data-table"/g)).toHaveLength(1);
+		});
+
+		it('needs no pseudo-element, pseudo-class or attribute selector', () => {
+			const css = styleText(renderEmailHtml([makeTableBlock({ responsiveMode: 'stack' })]));
+			const rules = css.split('\n').filter((rule) => rule.startsWith('.owlat-table-stack'));
+			expect(rules.length).toBeGreaterThan(0);
+			for (const rule of rules) expect(rule.slice(0, rule.indexOf('{'))).not.toMatch(/[:[]/);
+			expect(rules.join('')).not.toContain('attr(');
+		});
+
+		it('writes the column name into each body cell, hidden until the table stacks', () => {
+			const html = renderEmailHtml([
+				makeTableBlock({ responsiveMode: 'stack', headers: ['Name', 'A & B', ''] }),
+			]);
+			expect(cellWith(html, 'Item 1')).toMatch(
+				/<span class="owlat-stack-label" style="display:none;[^"]*">Name<\/span>Item 1/
+			);
+			expect(cellWith(html, '$100')).toContain('>A &amp; B</span>$100');
+			expect(cellWith(html, 'Paid')).not.toContain('owlat-stack-label');
+			expect(styleText(html)).toMatch(/\.owlat-table-stack \.owlat-stack-label\{display:block!/);
+		});
+
+		it('labels footer values but not the footer title, and drops empty footer cells', () => {
+			const html = renderEmailHtml([
+				makeTableBlock({ responsiveMode: 'stack', footerRow: ['Total', '', '$300'] }),
+			]);
+			expect(cellWith(html, 'Total')).not.toContain('owlat-stack-label');
+			expect(cellWith(html, '$300')).toContain('>Status</span>$300');
+			expect(dataTable(html).match(/owlat-stack-empty/g)).toHaveLength(1);
+		});
+
+		it('leaves a gap after every row but the last', () => {
+			const rowClasses = (content: Partial<TableBlockContent>) =>
+				[
+					...dataTable(
+						renderEmailHtml([makeTableBlock({ responsiveMode: 'stack', ...content })])
+					).matchAll(/<tr([^>]*)>/g),
+				].map((match) => match[1]!.includes('owlat-stack-gap'));
+			expect(rowClasses({})).toEqual([false, true, false]);
+			expect(rowClasses({ footerRow: ['Total', '', '$300'] })).toEqual([false, true, true, false]);
+		});
+
+		it('adds nothing to a table in another mode or to AMP output', () => {
+			expect(renderEmailHtml([makeTableBlock({})])).not.toContain('owlat-stack');
+			const amp = renderAmpEmail([makeTableBlock({ responsiveMode: 'stack' })]);
+			expect(amp).not.toContain('owlat-stack');
+		});
+	});
+
+	describe('hide-columns mode', () => {
+		const hidden = (html: string) =>
+			cellsOf(html).map((cell) => /class="[^"]*owlat-hide-col/.test(cell));
+
+		it('marks the header, body, footer and <col> of a hidden column by class', () => {
+			const html = renderEmailHtml([
+				makeTableBlock({
+					responsiveMode: 'hide-columns',
+					hideOnMobileColumns: [0, 2],
+					columns: [{ width: '50%' }, { width: '25%' }, { width: '25%' }],
+					footerRow: ['Total', '$300', ''],
+				}),
+			]);
+			expect(hidden(html)).toEqual(Array.from({ length: 4 }, () => [true, false, true]).flat());
+			expect(
+				dataTable(html)
+					.match(/<col [^>]*>/g)!
+					.map((col) => col.includes('hide-col'))
+			).toEqual([true, false, true]);
+			expect(styleText(html)).toContain('\n.owlat-hide-col{display:none!important}');
+		});
+
+		it('follows the grid column of merged cells', () => {
+			const html = renderEmailHtml([
+				makeTableBlock({
+					responsiveMode: 'hide-columns',
+					hideOnMobileColumns: [2],
+					headers: [],
+					rows: [],
+					cells: [
+						[{ content: 'tall', rowSpan: 2 }, { content: 'b1' }, { content: 'c1' }],
+						[{ content: 'b2' }, { content: 'c2' }],
+						[{ content: 'wide', colSpan: 2 }, { content: 'c3' }],
+						[{ content: 'a4' }, { content: 'partly hidden', colSpan: 2 }],
+					],
+				}),
+			]);
+			const names = cellsOf(html).filter((cell) => cell.includes('owlat-hide-col'));
+			expect(names.map((cell) => cell.replace(/<[^>]*>/g, ''))).toEqual(['c1', 'c2', 'c3']);
+		});
+
+		it('adds the rule once for several tables', () => {
+			const table = makeTableBlock({ responsiveMode: 'hide-columns', hideOnMobileColumns: [1] });
+			const css = styleText(renderEmailHtml([table, { ...table, id: 'table-2' }]));
+			expect(css.match(/\.owlat-hide-col\{/g)).toHaveLength(1);
+		});
+	});
+
+	it('marks header, footer, stripe and cell backgrounds so dark mode keeps their text', () => {
+		const own = (cell: string) => /class="[^"]*owlat-own-bg/.test(cell);
+		const html = renderEmailHtml([
+			makeTableBlock({ striped: true, footerRow: ['Total', '', '$300'] }),
+		]);
+		expect(own(cellWith(html, 'Name'))).toBe(true);
+		expect(own(cellWith(html, 'Item 1'))).toBe(false);
+		expect(own(cellWith(html, 'Item 2'))).toBe(true);
+		expect(own(cellWith(html, 'Total'))).toBe(true);
+
+		const rich = renderEmailHtml([
+			makeTableBlock({
+				cells: [[{ content: 'marked', backgroundColor: '#ffff00' }, { content: 'plain' }]],
+				headerBackgroundColor: 'transparent',
+			}),
+		]);
+		expect(own(cellWith(rich, 'marked'))).toBe(true);
+		expect(own(cellWith(rich, 'plain'))).toBe(false);
+		expect(own(cellWith(rich, 'Name'))).toBe(false);
 	});
 });

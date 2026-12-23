@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick, toRef } from 'vue';
-import { FileCodeIcon } from '@coolicons/vue';
+import { canvasBlockStyles } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme } from '../../../types';
 import { useBlockRenderer } from '../../../composables/useBlockRenderer';
 import { getBlock } from '../../../registry';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
+import BlockEmptyState from './BlockEmptyState.vue';
 
 const { t, label } = useBuilderI18n();
 
@@ -41,14 +42,21 @@ const isEmpty = computed(() => {
 
 const blockLabel = computed(() => label(getBlock(props.block.type)?.label ?? props.block.type));
 
+// A block's own HTML is what clients without its head CSS show, which for a
+// carousel means no dots or thumbnails. Show them here, on the first slide, so
+// the author sees what their size and colour settings do.
+const CAROUSEL_CONTROLS_CSS =
+	'.owlat-car-nav { display: block !important; } .owlat-car-c0 { border-color: currentColor !important; }';
+
 const srcdoc = computed(() => {
 	return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <style>
-body { margin: 0; padding: 0; overflow: hidden; }
-* { box-sizing: border-box; }
+${canvasBlockStyles(props.theme)}
+body { height: auto !important; overflow: hidden; }
+${CAROUSEL_CONTROLS_CSS}
 </style>
 </head>
 <body>${renderedHtml.value}</body>
@@ -104,15 +112,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<div class="relative">
-		<div
-			v-if="isEmpty"
-			class="flex flex-col items-center justify-center gap-2 h-[120px] m-2 bg-bg-surface border-2 border-dashed border-border-subtle rounded-lg text-text-tertiary"
-		>
-			<FileCodeIcon :size="24" />
-			<span class="text-xs">{{
-				t('builder.canvas.preview.configure', { block: blockLabel })
-			}}</span>
-		</div>
+		<BlockEmptyState v-if="isEmpty" :type="block.type" />
 		<iframe
 			v-else
 			ref="iframeRef"

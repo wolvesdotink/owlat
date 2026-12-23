@@ -51,7 +51,7 @@ their tests.
 | Session + role lookup          | `apps/api/convex/lib/sessionOrganization.ts`                                                                                                                                        | `getMutationContext`, `getUserIdFromSession`, `getBetterAuthSessionWithRole`                                                 |
 | Permission map                 | `apps/api/convex/lib/sessionOrganization.ts`                                                                                                                                        | `PERMISSION_MAP`, `hasPermission`, `requireAdminContext`                                                                     |
 | Open-redirect filter           | `apps/web/app/utils/safeRedirect.ts`                                                                                                                                                | `safeRedirect(value, fallback)`                                                                                              |
-| Raw-HTML sanitizer (emails)    | `packages/email-renderer/src/sanitize.ts`                                                                                                                                           | `sanitizeRawHtml`, `sanitizeUrl`, `sanitizeCss`                                                                              |
+| Raw-HTML sanitizer (emails)    | `packages/email-renderer/src/sanitize.ts`, `rawHtmlPolicy.ts` (its allowlist)                                                                                                       | `sanitizeRawHtml`, `sanitizeUrl`, `sanitizeCss`                                                                              |
 | Postbox/signature sanitizer    | `packages/shared/src/postboxSanitize.ts`                                                                                                                                            | `POSTBOX_SANITIZE_CONFIG`                                                                                                    |
 | Webhook signature verification | `apps/api/convex/webhooks/security.ts` (shared primitives), `apps/api/convex/webhooks/adapters/` (resend, twilio, meta, mta, mandrill, generic), `apps/api/convex/mail/authHttp.ts` | `constantTimeEqual`, `hmacSha256Hex` / `hmacSha256Base64`, `verifySvixHeaders`, `verifyTwilioRequest`, `verifyMetaSignature` |
 | RFC 5322 header construction   | `apps/api/convex/mail/outbound.ts`                                                                                                                                                  | `escapeHeader`, `encodeHeaderValue`, `safeAttachmentFilename`                                                                |
@@ -239,9 +239,24 @@ right one:
 
 | Use case                                  | Sanitizer                                                             | Notes                                                                   |
 | ----------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Email body (`rawHtml` block, exported)    | `sanitizeRawHtml` in `packages/email-renderer/src/sanitize.ts`        | Tight email-safe allowlist, `data:`/`javascript:`/`vbscript:` stripped. |
+| Email body (`rawHtml` and text blocks)    | `sanitizeRawHtml` in `packages/email-renderer/src/sanitize.ts`        | Tight email-safe allowlist, `data:`/`javascript:`/`vbscript:` stripped. |
 | Postbox received email (iframe-sandboxed) | `POSTBOX_SANITIZE_CONFIG` in `packages/shared/src/postboxSanitize.ts` | Defense-in-depth — the iframe sandbox is the primary defense.           |
 | Postbox signature (no sandbox)            | `POSTBOX_SANITIZE_CONFIG` + the 64 KB cap in `mail/signatures.ts`     | Allowlist is the only defense; data: stripped from background-image.    |
+
+The builder canvas shows most blocks as the renderer's own HTML, in a shadow
+root on the editor page. A shadow root scopes styles; it is not a sandbox.
+Two layers keep that HTML harmless there, and both must stay:
+
+- The renderer escapes every field and runs author HTML through
+  `sanitizeRawHtml`. Its CSS allowlist keeps content inside its own box: no
+  `position`, `transform`, `z-index` or negative margins, and `url()` only for
+  http(s) background images.
+- `parseCanvasFragment` in `packages/email-builder/src/utils/canvasFragment.ts`
+  filters the parsed nodes by tag, attribute and CSS property before they enter
+  the page. It also covers the renderer's own output: a colour field can add
+  declarations to a `style` attribute, and links lose their `href`.
+
+Table, video, carousel, raw HTML and plugin blocks stay in a sandboxed iframe.
 
 Never write a new regex-based HTML stripper. The C4 fix replaced one
 because it was bypassable in multiple ways.

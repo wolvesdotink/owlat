@@ -6,9 +6,10 @@
 
 import {
 	GMAIL_CLIP_BYTES,
-	GMAIL_CSS_LIMIT_BYTES,
-	GMAIL_CSS_WARNING_BYTES,
+	GMAIL_CSS_LIMIT_CHARS,
+	GMAIL_CSS_WARNING_CHARS,
 } from '@owlat/shared/emailLimits';
+import { cssCode } from './simulators/css';
 
 export interface EmailSizeBreakdown {
 	/** Total HTML size in bytes */
@@ -59,9 +60,9 @@ export interface EmailAnalysis {
 	sizeBreakdown?: EmailSizeBreakdown;
 	/** Optimization suggestions with estimated savings */
 	optimizations?: OptimizationSuggestion[];
-	/** Whether the email exceeds Gmail's ~8KB CSS size limit (styles get stripped) */
+	/** Whether all <style> blocks together exceed Gmail's 16,384-character CSS limit */
 	exceedsGmailCssLimit?: boolean;
-	/** Size of the <style> block content in bytes */
+	/** Size of the content of all <style> blocks in bytes */
 	styleBlockSizeBytes?: number;
 	/** Basic CSS syntax issues found */
 	cssValidationIssues?: string[];
@@ -152,7 +153,7 @@ const getTextContent = (html: string): string => {
 const getDisplayNoneCount = (html: string): number => {
 	const matches = html.match(/display:\s*none/gi);
 	const total = matches ? matches.length : 0;
-	// Preheader uses 2 display:none divs + checkbox inputs use display:none
+	// The preheader takes two of them.
 	return Math.max(0, total - 2);
 };
 
@@ -237,8 +238,9 @@ export const suggestOptimizations = (html: string): OptimizationSuggestion[] => 
 		});
 	}
 
-	// CSS savings
-	if (breakdown.styleBlockBytes > 4096) {
+	// CSS savings. The renderer's own rules are several KB, so only CSS that
+	// nears Gmail's limit is worth a suggestion.
+	if (breakdown.styleBlockBytes > GMAIL_CSS_WARNING_CHARS) {
 		suggestions.push({
 			description: 'Inline CSS and remove the <style> block for clients that strip it anyway',
 			estimatedSavings: Math.round(breakdown.styleBlockBytes * 0.4),
@@ -259,22 +261,31 @@ export const suggestOptimizations = (html: string): OptimizationSuggestion[] => 
 		}
 	}
 
-	// Duplicate inline styles
-	const styleAttrMatches = html.match(/style="[^"]+"/gi);
-	if (styleAttrMatches && styleAttrMatches.length > 20) {
-		const styleSet = new Set(styleAttrMatches);
-		const duplicates = styleAttrMatches.length - styleSet.size;
-		if (duplicates > 10) {
-			suggestions.push({
-				description: `Consolidate ${duplicates} duplicate inline style declarations into CSS classes`,
-				estimatedSavings: duplicates * 40,
-				category: 'css',
-			});
-		}
-	}
-
 	return suggestions;
 };
+
+/** Brace counts outside comments and strings, and whether a string stays open. */
+const scanCss = (
+	css: string
+): { openBraces: number; closeBraces: number; unclosedString: boolean } => {
+	const { code, unclosedString } = cssCode(css);
+	return {
+		openBraces: code.split('{').length - 1,
+		closeBraces: code.split('}').length - 1,
+		unclosedString,
+	};
+};
+
+/**
+ * The markup an author's content accounts for: without style rules, the
+ * conditional markup for Outlook, and the hidden inputs behind Owlat's toggles,
+ * which clients that remove them do not need.
+ */
+const withoutOwnMachinery = (html: string): string =>
+	html
+		.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/<input[^>]*\bclass="owlat-[^>]*>/gi, '');
 
 /**
  * Analyze rendered email HTML for potential issues.
@@ -296,7 +307,8 @@ export const analyzeEmail = (
 			: textContent.length > 0
 				? Infinity
 				: 0;
-	const displayNoneCount = getDisplayNoneCount(html);
+	const authored = withoutOwnMachinery(html);
+	const displayNoneCount = getDisplayNoneCount(authored);
 
 	const warnings: string[] = [];
 
@@ -351,15 +363,15 @@ export const analyzeEmail = (
 	}
 
 	// Check for potential issues
-	if (html.includes('position:absolute') || html.includes('position: absolute')) {
+	if (/position:\s*absolute/i.test(authored)) {
 		warnings.push(
 			'Email contains position:absolute — this is stripped by Gmail and some other clients.'
 		);
 	}
 
-	if (html.includes('<form') || html.includes('<input')) {
+	if (/<(?:form|input)\b/i.test(authored)) {
 		warnings.push(
-			'Email contains form elements — these are stripped by most email clients except Apple Mail/iOS.'
+			'Email contains form elements — Outlook on Windows, ProtonMail and others remove them, and many clients do not submit them. Link to a form on a web page instead.'
 		);
 	}
 
@@ -385,36 +397,35 @@ export const analyzeEmail = (
 	}
 
 	// Gmail CSS size guard
-	const styleMatches = html.match(/<style[^>]*>([\s\S]*?)<\/style>/gi);
-	const styleContent = styleMatches
-		? styleMatches.map((s) => s.replace(/<\/?style[^>]*>/gi, '')).join('')
-		: '';
+	const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((match) => match[1]!);
+	const styleContent = styles.join('');
 	const styleBlockSizeBytes = new TextEncoder().encode(styleContent).length;
-	const exceedsGmailCssLimit = styleBlockSizeBytes > GMAIL_CSS_THRESHOLD;
+	const styleChars = styleContent.length;
+	const exceedsGmailCssLimit = styleChars > GMAIL_CSS_LIMIT_CHARS;
+	const cssLimit = GMAIL_CSS_LIMIT_CHARS.toLocaleString('en-US');
 
 	if (exceedsGmailCssLimit) {
-		const sizeKb = Math.round(styleBlockSizeBytes / 1024);
 		warnings.push(
-			`CSS style block (${sizeKb}KB) exceeds Gmail's ~8KB limit. Gmail will strip the entire <style> block, breaking responsive layout and dark mode. Enable CSS inlining.`
+			`CSS (${styleChars.toLocaleString('en-US')} characters in all <style> blocks) exceeds Gmail's limit of ${cssLimit}. Gmail drops the <style> block that crosses the limit and every <style> block after it. Shorten the custom CSS or use fewer blocks that add their own styles.`
 		);
-	} else if (styleBlockSizeBytes > GMAIL_CSS_WARNING_THRESHOLD) {
-		const percent = Math.round((styleBlockSizeBytes / GMAIL_CSS_THRESHOLD) * 100);
+	} else if (styleChars > GMAIL_CSS_WARNING_CHARS) {
+		const percent = Math.round((styleChars / GMAIL_CSS_LIMIT_CHARS) * 100);
 		warnings.push(
-			`CSS style block is at ${percent}% of Gmail's ~8KB limit. Consider reducing CSS to avoid Gmail stripping styles.`
+			`CSS is at ${percent}% of the ${cssLimit} characters Gmail reads from all <style> blocks together. Past the limit, Gmail drops styles.`
 		);
 	}
 
 	// Basic CSS syntax validation
 	const cssValidationIssues: string[] = [];
-	const openBraces = (styleContent.match(/{/g) || []).length;
-	const closeBraces = (styleContent.match(/}/g) || []).length;
+	const scans = styles.map(scanCss);
+	const openBraces = scans.reduce((sum, scan) => sum + scan.openBraces, 0);
+	const closeBraces = scans.reduce((sum, scan) => sum + scan.closeBraces, 0);
 	if (openBraces !== closeBraces) {
 		cssValidationIssues.push(
 			`Unbalanced braces in CSS: ${openBraces} opening vs ${closeBraces} closing`
 		);
 	}
-	const unclosedStrings = styleContent.match(/'[^']*$|"[^"]*$/gm);
-	if (unclosedStrings) {
+	if (scans.some((scan) => scan.unclosedString)) {
 		cssValidationIssues.push('Possible unclosed string in CSS');
 	}
 	if (cssValidationIssues.length > 0) {
@@ -444,10 +455,3 @@ export const analyzeEmail = (
 
 	return result;
 };
-
-// ============================================================
-// Gmail CSS size constants
-// ============================================================
-
-const GMAIL_CSS_THRESHOLD = GMAIL_CSS_LIMIT_BYTES;
-const GMAIL_CSS_WARNING_THRESHOLD = GMAIL_CSS_WARNING_BYTES;

@@ -135,7 +135,7 @@ export const BLOCK_EXAMPLES: { [K in BlockType]: ExampleOf<K> } = {
 		id: 'summary-card',
 		type: 'container',
 		content: {
-			maxWidth: 600,
+			maxWidth: 100,
 			paddingTop: 24,
 			paddingRight: 24,
 			paddingBottom: 24,

@@ -13,9 +13,10 @@
 import { fullSupport } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext, ampPaddedItems } from '../_items';
+import { innerWidth } from '../../helpers/contentWidth';
 import { gradientToCssOrEmpty } from '../../helpers/gradient';
-import { msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
-import { escapeCssUrl, escapeCss } from '../../sanitize';
+import { msoTableClose, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
+import { escapeAttr, escapeCssUrl, escapeCss } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
 import { px } from '../../helpers/padding';
 import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
@@ -27,6 +28,7 @@ import {
 	isArray,
 	isOneOf,
 } from '../../helpers/validation';
+import { vmlBackgroundImage } from '../../helpers/clientSupport';
 
 const HERO_BG_POSITIONS = ['top', 'center', 'bottom'] as const;
 const HERO_BG_SIZES = ['cover', 'contain'] as const;
@@ -45,7 +47,7 @@ export const heroModule: BlockModule<'hero'> = {
 		return { sectionMode: 'outer-only' };
 	},
 
-	html({ content, ctx, walk }) {
+	html({ content, walk, width }) {
 		const bgPosition = content.backgroundPosition || 'center';
 		const bgSize = content.backgroundSize || 'cover';
 		const height = px(content.height, 0) || 400;
@@ -57,18 +59,31 @@ export const heroModule: BlockModule<'hero'> = {
 		const paddingBottom = px(content.paddingBottom, 40);
 		const paddingLeft = px(content.paddingLeft, 24);
 
+		const childWidth = innerWidth(width, paddingLeft, paddingRight);
 		const childHtml = content.items
-			.map((item) => walk(itemToBlock(item), ctx.baseWidth, 'container'))
+			.map((item) => walk(itemToBlock(item), childWidth, 'container'))
 			.filter(Boolean)
 			.join('');
 
 		const heightStyle =
 			content.mode === 'fixed-height' ? `height:${height}px;` : `min-height:${height}px;`;
+		// The table's `height:100%` resolves against a height only, not against
+		// `min-height`. A cell grows past its height when the content is taller.
+		const cellHeight =
+			content.mode === 'fixed-height'
+				? ''
+				: `;height:${Math.max(0, height - paddingTop - paddingBottom)}px`;
 		const overlayStyle = overlayColor ? `background-color:${escapeCss(overlayColor)};` : '';
 		const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 
 		const parts: string[] = [];
-		parts.push(msoVmlBackground(content.backgroundImage, ctx.baseWidth, height, '#ffffff'));
+		// VML with an empty `src` shows a broken picture over the section's
+		// colour, so without an image Outlook gets a cell of the same size.
+		parts.push(
+			content.backgroundImage
+				? msoVmlBackground(content.backgroundImage, width, height, '#ffffff')
+				: `<!--[if mso]><table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td height="${height}" valign="${escapeAttr(vAlign)}"><![endif]-->`
+		);
 		parts.push(`<!--[if !mso]><!-->`);
 		const bgImageCss = content.backgroundImage
 			? backgroundImageCss(escapeCssUrl(content.backgroundImage), bgPosition, bgSize)
@@ -87,12 +102,12 @@ export const heroModule: BlockModule<'hero'> = {
 			`<table width="100%" height="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${ownBackground}${overlayStyle ? ` style="${overlayStyle}height:100%"` : ' style="height:100%"'}>`
 		);
 		parts.push(
-			`<tr><td valign="${vAlign}" style="padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;vertical-align:${vAlign}">`
+			`<tr><td valign="${vAlign}" style="padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;vertical-align:${vAlign}${cellHeight}">`
 		);
 		parts.push(childHtml);
 		parts.push(`</td></tr></table>`);
 		parts.push(`<!--[if !mso]><!--></div><!--<![endif]-->`);
-		parts.push(msoVmlBackgroundClose());
+		parts.push(content.backgroundImage ? msoVmlBackgroundClose() : msoTableClose());
 		return parts.join('');
 	},
 
@@ -137,18 +152,19 @@ export const heroModule: BlockModule<'hero'> = {
 			{
 				feature: 'Background image',
 				description: 'Full-width background image',
-				support: fullSupport,
+				...vmlBackgroundImage,
 				fallback: 'Owlat uses VML v:rect background for Outlook hero sections',
 				owlatHandled: true,
-				canIEmailSlug: 'css-background-image',
 			},
 			{
 				feature: 'background-size: cover',
 				description: 'Background image covers full area',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'VML type="frame" approximates cover behavior',
-				owlatHandled: false,
+				support: { ...fullSupport, gmailApp: 'partial', outlookDesktop: 'partial' },
 				canIEmailSlug: 'css-background-size',
+				canIEmailDifferences: { outlookDesktop: 'The VML shape stretches the image to a frame' },
+				fallback:
+					'Outlook on Windows fills the area with the image as a VML frame. The Gmail app shows it at its own size with an account of another provider.',
+				owlatHandled: false,
 			},
 			{
 				feature: 'background-position',
@@ -185,7 +201,7 @@ export const heroModule: BlockModule<'hero'> = {
 			{
 				property: 'backgroundSize',
 				description: 'Background image sizing (cover/contain)',
-				support: { ...fullSupport, outlookDesktop: 'partial' },
+				support: { ...fullSupport, gmailApp: 'partial', outlookDesktop: 'partial' },
 				severity: 'info',
 				recommendation:
 					'VML approximates cover behavior. Center your subject in the image for best results.',
@@ -265,25 +281,26 @@ export const heroModule: BlockModule<'hero'> = {
 		);
 
 		// Semantic
-		if (!content.backgroundImage || content.backgroundImage.trim() === '') {
+		const hasImage = !!content.backgroundImage?.trim();
+		if (!hasImage && !content.backgroundColor && !content.backgroundGradient) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'hero',
 				severity: 'warning',
 				code: 'HERO_NO_BG',
-				message: 'Hero block has no background image',
+				message: 'Hero block has no background image, color or gradient',
 			});
 		}
 
 		// Outlook
-		if (content.mode === 'fluid-height') {
+		if (content.mode === 'fluid-height' && hasImage) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'hero',
 				severity: 'warning',
 				code: 'OUTLOOK_HERO_FLUID',
 				message:
-					'Hero fluid-height mode is unreliable in Outlook — VML uses a fixed height. Consider using fixed-height for consistent rendering.',
+					'Outlook on Windows draws the background image at the set height, so content that grows past it leaves the image. Use fixed-height, or a background color close to the image.',
 			});
 		}
 		checkGradientStopLimit(content.backgroundGradient, block.id, 'hero', ctx.issues);

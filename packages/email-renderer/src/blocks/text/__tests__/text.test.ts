@@ -223,3 +223,25 @@ describe('textModule.html — sanitization (stored XSS)', () => {
 		expect(result).not.toContain('alert(1)');
 	});
 });
+
+describe('textModule.html (nested heading)', () => {
+	const heading = (extra: Partial<TextBlockContent> = {}): TextBlockContent => ({
+		html: 'Title',
+		blockType: 'h2',
+		fontSize: 24,
+		textColor: '#000',
+		...extra,
+	});
+
+	it('is as bold as the same heading at the root', () => {
+		expect(textModule.html(args(heading(), 'column'))).toContain('font-weight:bold');
+	});
+
+	it('keeps a weight the author set, and leaves paragraphs alone', () => {
+		const light = textModule.html(args(heading({ fontWeight: 300 }), 'column'));
+		expect(light).toContain('font-weight:300');
+		expect(light).not.toContain('font-weight:bold');
+		const paragraph = textModule.html(args(heading({ blockType: 'paragraph' }), 'column'));
+		expect(paragraph).not.toContain('font-weight');
+	});
+});

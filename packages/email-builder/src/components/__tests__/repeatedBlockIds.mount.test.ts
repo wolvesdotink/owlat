@@ -11,6 +11,7 @@ import EmailBuilder from '../EmailBuilder.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { createBlock } from '../../utils/blocks';
 import { defaultTheme } from '../../defaults';
+import { shownText } from '../../__tests__/flatTree';
 import type { ContainerBlockContent, EditorBlock, TextBlockContent } from '../../types';
 
 function text(id: string, html: string): EditorBlock {
@@ -93,8 +94,8 @@ describe('EmailBuilder with repeated Block ids', () => {
 		]);
 
 		expect(recursiveUpdateMessages()).toEqual([]);
-		expect(w.text()).toContain('First copy');
-		expect(w.text()).toContain('Second copy');
+		expect(shownText(w.element)).toContain('First copy');
+		expect(shownText(w.element)).toContain('Second copy');
 		const ids = rootIds(w);
 		expect(ids).toHaveLength(2);
 		expect(ids[0]).toBe('b1');
@@ -113,13 +114,13 @@ describe('EmailBuilder with repeated Block ids', () => {
 		await flushPromises();
 		let current = w.findAll('[aria-current="true"]');
 		expect(current).toHaveLength(1);
-		expect(current[0]!.text()).toContain('Second copy');
+		expect(shownText(current[0]!.element)).toContain('Second copy');
 
 		expect(exposed.selectBlock('b1')).toBe(true);
 		await flushPromises();
 		current = w.findAll('[aria-current="true"]');
 		expect(current).toHaveLength(1);
-		expect(current[0]!.text()).toContain('First copy');
+		expect(shownText(current[0]!.element)).toContain('First copy');
 		expect(recursiveUpdateMessages()).toEqual([]);
 	});
 
@@ -132,8 +133,8 @@ describe('EmailBuilder with repeated Block ids', () => {
 		await flushPromises();
 
 		expect(recursiveUpdateMessages()).toEqual([]);
-		expect(w.text()).toContain('Pasted one');
-		expect(w.text()).toContain('Pasted two');
+		expect(shownText(w.element)).toContain('Pasted one');
+		expect(shownText(w.element)).toContain('Pasted two');
 		const ids = rootIds(w);
 		expect(ids[0]).toBe('b1');
 		expect(new Set(ids).size).toBe(2);
@@ -166,7 +167,7 @@ describe('EmailBuilder with repeated Block ids', () => {
 		await w.setProps({ blocks: stored() });
 		await flushPromises();
 
-		expect(w.text()).toContain('Unsaved edit');
+		expect(shownText(w.element)).toContain('Unsaved edit');
 		expect(rootIds(w)).toEqual(ids);
 	});
 
@@ -181,8 +182,8 @@ describe('EmailBuilder with repeated Block ids', () => {
 		await flushPromises();
 
 		expect(recursiveUpdateMessages()).toEqual([]);
-		expect(w.text()).toContain('Restored one');
-		expect(w.text()).toContain('Restored two');
+		expect(shownText(w.element)).toContain('Restored one');
+		expect(shownText(w.element)).toContain('Restored two');
 		expect(new Set(rootIds(w)).size).toBe(2);
 		expect(new Set(lastEmittedBlocks(w).map((b) => b.id)).size).toBe(2);
 	});

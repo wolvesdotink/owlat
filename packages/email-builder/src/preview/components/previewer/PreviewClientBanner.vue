@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { TriangleWarningIcon } from '@coolicons/vue';
+import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import type { EmailClient } from '../../types';
 import type { SimulationResult } from '../../clientSimulation';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
-const { t, label } = useBuilderI18n();
+const { t, label, locale } = useBuilderI18n();
 
 const props = defineProps<{
 	selectedClient: EmailClient;
@@ -18,6 +19,14 @@ const hasSimulationAdjustments = computed(
 		props.simulationResult.removedElements > 0 ||
 		props.simulationResult.strippedAttributes > 0 ||
 		props.simulationResult.blockedImages > 0
+);
+const droppedStyleNotes = computed(() =>
+	props.simulationResult.droppedStyles.map((reason) =>
+		t(`builder.preview.client.dropped.${reason}`, {
+			client: props.selectedClient.name,
+			limit: GMAIL_CSS_LIMIT_CHARS.toLocaleString(locale.value),
+		})
+	)
 );
 const simulationSummary = computed(() => {
 	const result = props.simulationResult;
@@ -49,6 +58,10 @@ const simulationSummary = computed(() => {
 					{{ simulationSummary }}
 				</template>
 			</span>
+		</div>
+		<div v-for="note in droppedStyleNotes" :key="note" class="ep-simulation-note">
+			<TriangleWarningIcon class="ep-simulation-icon" />
+			<span>{{ note }}</span>
 		</div>
 		<span v-if="selectedClient.quirks?.length" class="ep-client-quirks">
 			{{

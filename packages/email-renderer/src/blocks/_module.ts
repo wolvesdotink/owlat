@@ -35,6 +35,10 @@ export interface BlockLayout {
 	background?: string;
 	/** Section background gradient CSS. Omit → Walker reads `content.backgroundGradient`. Pass `''` for none. */
 	gradient?: string;
+	/** Background image declarations, painted over the colour and gradient. Omit → none. */
+	backgroundImage?: string;
+	/** How much of its space the section takes, centred. Omit → all of it. */
+	maxWidthPercent?: number;
 	/** Section border radius in px. Omit → Walker reads `content.borderRadius`. Pass `0` for none. */
 	borderRadius?: number;
 	/** CSS padding shorthand for the section's `<td>`. Omit → Walker reads the block's padding. */
@@ -61,7 +65,10 @@ export const itemToBlock = (item: { id: string; type: string; content: unknown }
 export type BlockOf<T extends BlockType> = Extract<EditorBlock, { type: T }>;
 export type ContentOf<T extends BlockType> = BlockOf<T>['content'];
 
-/** Walker recursion entry for HTML — composite blocks call this for each child. */
+/**
+ * Walker recursion entry for HTML — composite blocks call this for each child.
+ * `childWidth` is what is left inside the parent's own padding and border.
+ */
 export type HtmlWalk = (
 	child: EditorBlock,
 	childWidth: number,
@@ -77,7 +84,12 @@ export interface RenderArgs<T extends BlockType> {
 	/** Convenience alias for `block.content`. */
 	content: ContentOf<T>;
 	ctx: RenderContext;
-	/** Pixel width budget at this placement. baseWidth at root, column-share inside columns. */
+	/**
+	 * Pixels the block's own HTML may use. At root the Walker has already taken
+	 * off the section's margin, border and padding, so nothing here may be wider.
+	 * A nested item draws its own shell and takes that off itself
+	 * (`nestedItemContentWidth`).
+	 */
 	width: number;
 	placement: Placement;
 	/** Recursion entry for composite blocks (columns/container/hero). */
@@ -205,8 +217,9 @@ export interface BlockModule<T extends BlockType> {
 	 * the returned rules onto `ctx.responsiveRules` for the document-level
 	 * `<style>` block.
 	 *
-	 * Rules SHOULD scope themselves with `[data-block-id="${block.id}"]` so
-	 * they don't leak across blocks.
+	 * Rules SHOULD select a class the block puts on its own markup. Gmail
+	 * removes rules with an attribute selector, so `[data-block-id="…"]` has no
+	 * effect there.
 	 *
 	 * Default: no responsive rules emitted.
 	 */

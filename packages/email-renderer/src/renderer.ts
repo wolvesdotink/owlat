@@ -6,11 +6,13 @@ import type {
 } from '@owlat/shared';
 import { normalizeBlockTreeIds } from '@owlat/shared/blockTree';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
-import type { RenderOptions, RenderContext } from './types';
+import type { CanvasBlockOptions, RenderOptions, RenderContext } from './types';
 import { wrapDocument } from './boilerplate';
-import { renderBlock } from './blocks';
-import { moduleFor } from './blocks/_registry';
+import { renderBlock, renderBlockInFrame } from './blocks';
+import { getFragmentStyles } from './styles';
+import { applyThemeDefaults } from './blocks/_theme';
 import { inlineCss } from './inliner';
+import { minifyHtml } from './minify';
 import { escapeJsonValue } from './sanitize';
 import { simulateClient } from './simulators';
 import { validateBlocks } from './validator';
@@ -257,53 +259,6 @@ const renderBlockForSend = (block: EditorBlock, ctx: RenderContext): string => {
 };
 
 /**
- * Apply theme defaults to a block's content before rendering.
- *
- * Two passes:
- * 1. **Universal `blockDefaults[type]` merge.** The Walker shallow-merges
- *    `theme.blockDefaults[block.type]` into the content; block-level fields
- *    always win. This is the mj-attributes equivalent and is type-agnostic.
- * 2. **Per-module theme hook.** If the Block module exports
- *    `applyTheme(content, theme)`, the Walker calls it. Modules read whatever
- *    theme keys they care about (text reads `headingDefaults` /
- *    `bodyFontSize` / `bodyTextColor`; button reads `buttonDefaults`) and
- *    return the merged content. Block-level values still win — modules
- *    preserve any explicit fields already set on `content`.
- *
- * Adding a new theme key to a block type is a single-module change; the
- * Walker stays type-agnostic.
- */
-const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): EditorBlock => {
-	const theme = ctx.theme;
-	let content: Record<string, unknown> = block.content as unknown as Record<string, unknown>;
-
-	// Step 1: per-module theme hook runs against the ORIGINAL content. The
-	// module reads only the fields the block-author left undefined and fills
-	// them from its preferred theme keys (heading defaults, button defaults,
-	// etc.). Explicit block-level fields are preserved.
-	const mod = moduleFor(block.type);
-	if (mod?.applyTheme) {
-		content = mod.applyTheme(content as never, theme) as unknown as Record<string, unknown>;
-	}
-
-	// Step 2: universal `blockDefaults[type]` merge fills any field that is
-	// still undefined after Step 1. Lowest priority — module's per-type theme
-	// keys win, block-level explicit fields win above both.
-	if (theme.blockDefaults?.[block.type]) {
-		const defaults = theme.blockDefaults[block.type]!;
-		const merged: Record<string, unknown> = { ...defaults };
-		for (const key of Object.keys(content)) {
-			if (content[key] !== undefined) {
-				merged[key] = content[key];
-			}
-		}
-		content = merged;
-	}
-
-	return { ...block, content } as unknown as EditorBlock;
-};
-
-/**
  * `blocks` with an id on every Block and accordion section, at any depth. The
  * block modules key attributes, CSS selectors, link tracking and accordion
  * toggles by id, and a caller's stored data is not trusted to carry one.
@@ -392,34 +347,17 @@ export const renderBlockFragment = (block: EditorBlock, options?: RenderOptions)
 };
 
 /**
- * HTML minification: collapse whitespace, strip comments (preserve MSO conditionals),
- * clean up style attributes.
+ * One Block as the editor canvas shows it: the email's own HTML for the Block
+ * in the given space, with the canvas's children in place of a composite's.
  */
-const minifyHtml = (html: string, keepSendRegions = false): string => {
-	return (
-		html
-			// Strip HTML comments EXCEPT MSO conditionals (<!--[if and <![endif]-->)
-			// and, in a body the send resolves, its region markers.
-			.replace(
-				keepSendRegions
-					? /<!--(?!\[if)(?!<!\[endif\])(?!owlat:)[\s\S]*?-->/g
-					: /<!--(?!\[if)(?!<!\[endif\])[\s\S]*?-->/g,
-				''
-			)
-			// Collapse whitespace between tags
-			.replace(/>\s+</g, '><')
-			// Collapse multiple spaces
-			.replace(/\s{2,}/g, ' ')
-			// Remove trailing semicolons in style attributes
-			.replace(/;"/g, '"')
-			// Collapse whitespace within style attribute values
-			.replace(/style="([^"]*)"/g, (_match, styles: string) => {
-				const cleaned = styles
-					.replace(/\s*;\s*/g, ';')
-					.replace(/\s*:\s*/g, ':')
-					.trim();
-				return `style="${cleaned}"`;
-			})
-			.trim()
-	);
+export const renderCanvasBlock = (block: EditorBlock, options: CanvasBlockOptions = {}): string => {
+	const ctx = createContext(options);
+	ctx.renderChild = options.renderChild;
+	const themedBlock = applyThemeDefaults(withBlockIds([block])[0]!, ctx);
+	const frame = options.frame ?? { placement: 'root', width: ctx.baseWidth };
+	return renderBlockInFrame(themedBlock, frame, ctx);
 };
+
+/** The head CSS a Block's HTML relies on, for showing it outside an email document. */
+export const canvasBlockStyles = (theme?: RenderOptions['theme']): string =>
+	getFragmentStyles(createContext({ theme }));

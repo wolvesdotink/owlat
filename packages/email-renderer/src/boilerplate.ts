@@ -1,5 +1,5 @@
 import type { RenderContext, GmailAnnotations } from './types';
-import { buildStyleBlock } from './styles';
+import { buildStyleBlocks } from './styles';
 import { getOfficeDocumentSettings, msoTableOpen, msoTableClose } from './outlook';
 import { escapeAttr, escapeCss, escapeHtml, isHttpsUrl } from './sanitize';
 import { getPreheaderHtml } from './preheader';
@@ -84,6 +84,8 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext): string =>
 		ctx.darkMode ? (ctx.theme.darkModeBackgroundColor ?? '#121212') : ctx.theme.backgroundColor
 	);
 	const lang = ` lang="${escapeAttr(ctx.lang || 'en')}"`;
+	// On the content's wrapper as well as on `<html>`: a webmail that shows the
+	// message inside its own page drops the `<html>` element.
 	const dir = ctx.direction !== 'ltr' ? ` dir="${escapeAttr(ctx.direction)}"` : '';
 	const titleTag = ctx.title ? `<title>${escapeHtml(ctx.title)}</title>` : '<title></title>';
 	const fontImports = getFontImports(ctx.fontUrls);
@@ -91,5 +93,5 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext): string =>
 	const darkModeMeta = getDarkModeMeta();
 	const gmailJsonLd = getGmailAnnotations(ctx.gmailAnnotations);
 
-	return `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${lang}${dir}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge">${darkModeMeta}${titleTag}${fontImports}${getOfficeDocumentSettings()}${buildStyleBlock(ctx)}${gmailJsonLd}</head><body style="margin:0;padding:0;background-color:${bgColor}">${preheader}<center><table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="background-color:${bgColor}"><tr><td align="center">${msoTableOpen(ctx.baseWidth)}<div class="owlat-wrap" style="max-width:${ctx.baseWidth}px;margin:0 auto">${bodyContent}</div>${msoTableClose()}</td></tr></table></center></body></html>`;
+	return `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${lang}${dir}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge">${darkModeMeta}${titleTag}${fontImports}${getOfficeDocumentSettings()}${buildStyleBlocks(ctx)}${gmailJsonLd}</head><body style="margin:0;padding:0;background-color:${bgColor}">${preheader}<center><table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" class="body-bg" style="background-color:${bgColor}"><tr><td align="center">${msoTableOpen(ctx.baseWidth)}<div class="owlat-wrap"${dir} style="max-width:${ctx.baseWidth}px;margin:0 auto">${bodyContent}</div>${msoTableClose()}</td></tr></table></center></body></html>`;
 };

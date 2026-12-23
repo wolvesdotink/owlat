@@ -34,6 +34,7 @@ const isOpen = ref(false);
 const isLoading = ref(false);
 const before = shallowRef<CompareSide | null>(null);
 const after = shallowRef<CompareSide | null>(null);
+const language = ref<string>();
 // A comparison closed, or reopened for another template, drops a late answer.
 let request = 0;
 
@@ -56,6 +57,7 @@ async function compare() {
 		]);
 		if (ticket !== request) return;
 		if (!template) throw new Error('Template not found');
+		language.value = template.defaultLanguage;
 		before.value = {
 			label: t(`${KEY}.lastSendLabel`),
 			detail: new Date(found.version.sentAt).toLocaleString(locale.value),
@@ -109,6 +111,7 @@ async function compare() {
 			:before="before"
 			:after="after"
 			:loading="isLoading"
+			:language="language"
 		/>
 	</div>
 </template>

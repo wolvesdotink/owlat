@@ -8,8 +8,12 @@
 /** Gmail clips the message ("view entire message" link) above ~102 KB of HTML. */
 export const GMAIL_CLIP_BYTES = 102 * 1024;
 
-/** Gmail strips a `<style>` block larger than ~8 KB. */
-export const GMAIL_CSS_LIMIT_BYTES = 8192;
+/**
+ * Gmail reads at most this many characters of CSS, counted over all `<style>`
+ * blocks of a message. It drops the block that crosses the limit and every
+ * block after it.
+ */
+export const GMAIL_CSS_LIMIT_CHARS = 16_384;
 
 /** 75% early-warning threshold for the Gmail CSS limit. */
-export const GMAIL_CSS_WARNING_BYTES = 6144;
+export const GMAIL_CSS_WARNING_CHARS = 12_288;
