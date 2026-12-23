@@ -20,3 +20,9 @@ f1df650628bfbec08b8a34ba9b686adce3ffae09:scripts/kill-tests/compose.yml:generic-
 # the name of a hash field and holds no key material. In the tree the line
 # carries an inline allow mark.
 c306822985e3cce741ff777a36756e6f2f0e347c:apps/mta/src/smtp/dkimStore.ts:generic-api-key:55
+#
+# The token in the example preview link of the public API contract. It was made
+# up for the documentation and opens nothing. The tree now holds a placeholder.
+5ca9d02aec1a4bc1bb7ab500d0b22356dcb12a4c:packages/public-contract/src/contentExamples.ts:generic-api-key:168
+5ca9d02aec1a4bc1bb7ab500d0b22356dcb12a4c:packages/public-contract/openapi.json:generic-api-key:8695
+5ca9d02aec1a4bc1bb7ab500d0b22356dcb12a4c:packages/public-contract/openapi.json:generic-api-key:9387
