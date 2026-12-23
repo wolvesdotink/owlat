@@ -511,7 +511,7 @@ describe('POST /api/v1/render', () => {
 		expect(light.darkHtml).toBeNull();
 		expect(dark.html).toBe(light.html);
 		expect(dark.html).toContain('@media (prefers-color-scheme:dark)');
-		expect(dark.darkHtml).toContain('@media all{');
+		expect(dark.darkHtml).toContain('@media (min-width:0){');
 		expect(dark.darkHtml).not.toContain('prefers-color-scheme:dark');
 	});
 

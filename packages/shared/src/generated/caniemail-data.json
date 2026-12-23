@@ -1,6 +1,6 @@
 {
 	"api_version": "1.0.4",
-	"last_update_date": "2026-02-16 15:39:06 +0000",
+	"last_update_date": "2026-09-16 13:05:00 +0000",
 	"nicenames": {
 		"family": {
 			"gmail": "Gmail",
@@ -759,7 +759,7 @@
 			"category": "css",
 			"tags": [],
 			"keywords": "keyframes",
-			"last_test_date": "2023-12-19",
+			"last_test_date": "2026-04-07",
 			"test_url": "https://www.caniemail.com/tests/css-animation.html",
 			"test_results_url": "https://app.emailonacid.com/app/acidtest/u4oWccYOFNNyTagHs2NSUZqJYQ3MssrqDMocBnRa35hf7/list",
 			"stats": {
@@ -841,7 +841,8 @@
 				},
 				"thunderbird": {
 					"macos": {
-						"78.10": "y"
+						"78.10": "y",
+						"149.0.1": "n"
 					}
 				},
 				"aol": {
@@ -7445,10 +7446,10 @@
 						"2024-09": "y"
 					},
 					"ios": {
-						"2024-09": "u"
+						"2024-09": "y"
 					},
 					"android": {
-						"2024-09": "u"
+						"2024-09": "y"
 					}
 				},
 				"hey": {
@@ -8336,13 +8337,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"ios": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"android": {
-						"2024-04": "u"
+						"2024-04": "y"
 					}
 				},
 				"hey": {
@@ -8972,11 +8973,13 @@
 					},
 					"ios": {
 						"2019-02": "y",
-						"2020-11": "a #1"
+						"2020-11": "a #1",
+						"2026-03": "a #1"
 					},
 					"android": {
 						"2019-02": "y",
-						"2020-11": "a #1"
+						"2020-11": "a #1",
+						"2026-03": "a #1"
 					},
 					"mobile-webmail": {
 						"2020-02": "y"
@@ -9165,13 +9168,16 @@
 				},
 				"gmail": {
 					"desktop-webmail": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"ios": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "a #1"
 					},
 					"android": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "a #1"
 					},
 					"mobile-webmail": {
 						"2020-02": "y"
@@ -9212,32 +9218,40 @@
 						"2024-01": "y"
 					},
 					"ios": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"android": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					}
 				},
 				"yahoo": {
 					"desktop-webmail": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"ios": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"android": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					}
 				},
 				"aol": {
 					"desktop-webmail": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"ios": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					},
 					"android": {
-						"2019-02": "n"
+						"2019-02": "n",
+						"2026-03": "y"
 					}
 				},
 				"samsung-email": {
@@ -9324,7 +9338,9 @@
 				}
 			},
 			"notes": null,
-			"notes_by_num": null
+			"notes_by_num": {
+				"1": "Not supported with non Google accounts."
+			}
 		},
 		{
 			"slug": "css-display-none",
@@ -10726,6 +10742,202 @@
 			"notes_by_num": null
 		},
 		{
+			"slug": "css-font-size-adjust",
+			"title": "font-size-adjust",
+			"description": "Adjusts the size of lowercase letters relative to the size of uppercase letters.",
+			"url": "https://www.caniemail.com/features/css-font-size-adjust/",
+			"category": "css",
+			"tags": [
+				"accessibility"
+			],
+			"keywords": "font, adjust, fallback, font metric",
+			"last_test_date": "2026-04-16",
+			"test_url": "https://www.caniemail.com/tests/css-font-size-adjust.html",
+			"test_results_url": "https://testi.at/proj/zn7d0pje1e3nsyz2i9",
+			"stats": {
+				"apple-mail": {
+					"macos": {
+						"11": "n",
+						"12": "n",
+						"13": "a #1",
+						"14": "y",
+						"15": "y",
+						"26": "y"
+					},
+					"ios": {
+						"11": "n",
+						"12": "n",
+						"13": "n",
+						"14": "n",
+						"15": "n",
+						"16": "n",
+						"17": "y",
+						"18": "y",
+						"26": "y"
+					}
+				},
+				"gmail": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "a #2"
+					},
+					"android": {
+						"2026-04": "a #2"
+					},
+					"mobile-webmail": {
+						"2026-04": "y"
+					}
+				},
+				"orange": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"outlook": {
+					"windows": {
+						"2013": "n",
+						"2016": "n",
+						"2019": "n",
+						"2021": "n",
+						"2024": "n"
+					},
+					"windows-mail": {
+						"2026-04": "n"
+					},
+					"macos": {
+						"2026-04": "y"
+					},
+					"outlook-com": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "y"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"yahoo": {
+					"desktop-webmail": {
+						"2026-04": "a #3"
+					},
+					"ios": {
+						"2026-04": "a #3"
+					},
+					"android": {
+						"2026-04": "a #3"
+					}
+				},
+				"aol": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"samsung-email": {
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"sfr": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"thunderbird": {
+					"macos": {
+						"149": "y"
+					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "y"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"hey": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"mail-ru": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					}
+				},
+				"fastmail": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"laposte": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"gmx": {
+					"desktop-webmail": {
+						"2026-04": "a #1"
+					},
+					"ios": {
+						"2026-04": "y"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"web-de": {
+					"desktop-webmail": {
+						"2026-04": "a #1"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"ionos-1and1": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				}
+			},
+			"notes": "Rendering may depend on browser and OS support, Also applies to mobile client apps.",
+			"notes_by_num": {
+				"1": "Partial support. Supports one numerical value, 2-value font-metric syntax unsuported (ex-height, cap-height, ch-width, ic-width, ic-height).",
+				"2": "Not supported with non Google accounts.",
+				"3": "2-value syntax is supported, but the first value (font-metric) is ignored."
+			}
+		},
+		{
 			"slug": "css-font-size",
 			"title": "font-size",
 			"description": "Sets the size of the font.",
@@ -10846,13 +11058,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-02": "u"
+						"2024-02": "y"
 					},
 					"ios": {
-						"2024-02": "u"
+						"2024-02": "y"
 					},
 					"android": {
-						"2024-02": "u"
+						"2024-02": "y"
 					}
 				},
 				"hey": {
@@ -12992,13 +13204,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-08": "u"
+						"2024-08": "y"
 					},
 					"ios": {
-						"2024-08": "u"
+						"2024-08": "y"
 					},
 					"android": {
-						"2024-08": "u"
+						"2024-08": "y"
 					}
 				},
 				"hey": {
@@ -13176,13 +13388,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2022-08": "u"
+						"2022-08": "y"
 					},
 					"ios": {
-						"2022-08": "u"
+						"2022-08": "y #1"
 					},
 					"android": {
-						"2022-08": "u"
+						"2022-08": "y #1"
 					}
 				},
 				"hey": {
@@ -13202,7 +13414,9 @@
 				}
 			},
 			"notes": null,
-			"notes_by_num": null
+			"notes_by_num": {
+				"1": "Applies an equivalent behaviour of `word-wrap: break-word` for mobile."
+			}
 		},
 		{
 			"slug": "css-important",
@@ -13397,6 +13611,188 @@
 				"7": "Partial. Removed if there is no space before when used with a `background-image` property. (See [email-bugs#16](https://github.com/hteumeuleu/email-bugs/issues/16))",
 				"8": "Partial. Only supported in lowercase.",
 				"9": "Partial. Only supported if not written in lowercase."
+			}
+		},
+		{
+			"slug": "css-inert-attribute",
+			"title": "inert",
+			"description": "This attribute should render elements inactive",
+			"url": "https://www.caniemail.com/features/css-inert-attribute/",
+			"category": "css",
+			"tags": [
+				"accessibility"
+			],
+			"keywords": "focus, inactive",
+			"last_test_date": "2026-04-16",
+			"test_url": "https://www.caniemail.com/tests/css-inert-attribute.html",
+			"test_results_url": "https://testi.at/proj/eg6o04ae0kv6t3ek0px",
+			"stats": {
+				"apple-mail": {
+					"macos": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "y"
+					}
+				},
+				"gmail": {
+					"desktop-webmail": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					},
+					"mobile-webmail": {
+						"2026-04": "n"
+					}
+				},
+				"orange": {
+					"desktop-webmail": {
+						"2026-04": "u",
+						"2021-03": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"outlook": {
+					"windows": {
+						"2013": "n",
+						"2016": "n",
+						"2019": "n",
+						"2021": "n",
+						"2024": "n"
+					},
+					"windows-mail": {
+						"2026-04": "n"
+					},
+					"macos": {
+						"2026-04": "n"
+					},
+					"outlook-com": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					}
+				},
+				"thunderbird": {
+					"macos": {
+						"2026-04": "u"
+					}
+				},
+				"yahoo": {
+					"desktop-webmail": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					}
+				},
+				"aol": {
+					"desktop-webmail": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					}
+				},
+				"samsung-email": {
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"sfr": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2026-04": "a #1"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					}
+				},
+				"hey": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"mail-ru": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"fastmail": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"laposte": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"gmx": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"web-de": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"ionos-1and1": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				}
+			},
+			"notes": null,
+			"notes_by_num": {
+				"1": "Works except on form tag"
 			}
 		},
 		{
@@ -13695,13 +14091,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-05": "u"
+						"2024-05": "n #1"
 					},
 					"ios": {
-						"2024-05": "u"
+						"2024-05": "n"
 					},
 					"android": {
-						"2024-05": "u"
+						"2024-05": "y"
 					}
 				},
 				"hey": {
@@ -13756,7 +14152,9 @@
 				}
 			},
 			"notes": null,
-			"notes_by_num": null
+			"notes_by_num": {
+				"1": "Buggy. Almost all values are replaced by `unset`."
+			}
 		},
 		{
 			"slug": "css-intrinsic-size",
@@ -16470,13 +16868,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-11": "u"
+						"2024-11": "a #1"
 					},
 					"ios": {
-						"2024-11": "u"
+						"2024-11": "a #1"
 					},
 					"android": {
-						"2024-11": "u"
+						"2024-11": "a #1"
 					}
 				},
 				"hey": {
@@ -16531,7 +16929,9 @@
 				}
 			},
 			"notes": null,
-			"notes_by_num": null
+			"notes_by_num": {
+				"1": "Notation using `url` is not supported."
+			}
 		},
 		{
 			"slug": "css-max-block-size",
@@ -19638,13 +20038,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2022-08": "u"
+						"2022-08": "y"
 					},
 					"ios": {
-						"2022-08": "u"
+						"2022-08": "y"
 					},
 					"android": {
-						"2022-08": "u"
+						"2022-08": "y"
 					}
 				},
 				"hey": {
@@ -21757,6 +22157,372 @@
 					},
 					"android": {
 						"2022-07": "y"
+					}
+				}
+			},
+			"notes": null,
+			"notes_by_num": {
+				"1": "Partial. Only supported on type selectors."
+			}
+		},
+		{
+			"slug": "css-pseudo-class-focus-visible",
+			"title": ":focus-visible",
+			"description": null,
+			"url": "https://www.caniemail.com/features/css-pseudo-class-focus-visible/",
+			"category": "css",
+			"tags": [
+				"accessibility"
+			],
+			"keywords": "pseudo-class, focus",
+			"last_test_date": "2026-04-14",
+			"test_url": "https://www.caniemail.com/tests/css-selectors-pseudo-class-focus.html",
+			"test_results_url": "https://testi.at/proj/pv47sy35udb30ae816",
+			"stats": {
+				"apple-mail": {
+					"macos": {
+						"2026-04": "y #3"
+					},
+					"ios": {
+						"2026-04": "u"
+					}
+				},
+				"gmail": {
+					"desktop-webmail": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					},
+					"mobile-webmail": {
+						"2026-04": "n"
+					}
+				},
+				"orange": {
+					"desktop-webmail": {
+						"2026-04": "u",
+						"2021-03": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"outlook": {
+					"windows": {
+						"2013": "n",
+						"2016": "n",
+						"2019": "n",
+						"2021": "n",
+						"2024": "n"
+					},
+					"windows-mail": {
+						"2026-04": "u"
+					},
+					"macos": {
+						"2026-04": "a #1"
+					},
+					"outlook-com": {
+						"2026-04": "a #1"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "a #1"
+					}
+				},
+				"thunderbird": {
+					"macos": {
+						"2026-04": "u"
+					}
+				},
+				"yahoo": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"aol": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"samsung-email": {
+					"android": {
+						"2026-04": "y #2"
+					}
+				},
+				"sfr": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "y"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"hey": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"mail-ru": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"fastmail": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"laposte": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"gmx": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"web-de": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"ionos-1and1": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				}
+			},
+			"notes": null,
+			"notes_by_num": {
+				"1": "Partial. Only supported on type selectors.",
+				"2": "Input with type text is not focusable at all",
+				"3": "Button is not focusable on tab"
+			}
+		},
+		{
+			"slug": "css-pseudo-class-focus-within",
+			"title": ":focus-within",
+			"description": null,
+			"url": "https://www.caniemail.com/features/css-pseudo-class-focus-within/",
+			"category": "css",
+			"tags": [
+				"accessibility"
+			],
+			"keywords": "pseudo-class, focus",
+			"last_test_date": "2026-04-14",
+			"test_url": "https://www.caniemail.com/tests/css-selectors-pseudo-class-focus.html",
+			"test_results_url": "https://testi.at/proj/pv47sy35udb30ae816",
+			"stats": {
+				"apple-mail": {
+					"macos": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "u"
+					}
+				},
+				"gmail": {
+					"desktop-webmail": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "n"
+					},
+					"android": {
+						"2026-04": "n"
+					},
+					"mobile-webmail": {
+						"2026-04": "n"
+					}
+				},
+				"orange": {
+					"desktop-webmail": {
+						"2026-04": "u",
+						"2021-03": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"outlook": {
+					"windows": {
+						"2013": "n",
+						"2016": "n",
+						"2019": "n",
+						"2021": "n",
+						"2024": "n"
+					},
+					"windows-mail": {
+						"2026-04": "u"
+					},
+					"macos": {
+						"2026-04": "a #1"
+					},
+					"outlook-com": {
+						"2026-04": "n"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "a #1"
+					}
+				},
+				"thunderbird": {
+					"macos": {
+						"2026-04": "u"
+					}
+				},
+				"yahoo": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"aol": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"samsung-email": {
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"sfr": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2026-04": "y"
+					},
+					"ios": {
+						"2026-04": "y"
+					},
+					"android": {
+						"2026-04": "y"
+					}
+				},
+				"hey": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"mail-ru": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"fastmail": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"laposte": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					}
+				},
+				"gmx": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"web-de": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"ios": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
+					}
+				},
+				"ionos-1and1": {
+					"desktop-webmail": {
+						"2026-04": "u"
+					},
+					"android": {
+						"2026-04": "u"
 					}
 				}
 			},
@@ -26153,13 +26919,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-01": "u"
+						"2024-01": "a #3"
 					},
 					"ios": {
 						"2024-01": "n"
 					},
 					"android": {
-						"2024-01": "u"
+						"2024-01": "a #4"
 					}
 				},
 				"hey": {
@@ -26216,7 +26982,9 @@
 			"notes": null,
 			"notes_by_num": {
 				"1": "`resize` property is stripped from style tag",
-				"2": "Does not support `inline` and `block` values"
+				"2": "Does not support `inline` and `block` values",
+				"3": "Supported but depends of browser support",
+				"4": "Supported but barely usable, system gesture management often take priority"
 			}
 		},
 		{
@@ -28914,13 +29682,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-03": "u"
+						"2024-03": "y"
 					},
 					"ios": {
-						"2024-03": "u"
+						"2024-03": "y"
 					},
 					"android": {
-						"2024-03": "u"
+						"2024-03": "y"
 					}
 				},
 				"hey": {
@@ -29060,13 +29828,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-02": "u"
+						"2024-02": "y"
 					},
 					"ios": {
-						"2024-02": "u"
+						"2024-02": "y"
 					},
 					"android": {
-						"2024-02": "u"
+						"2024-02": "y"
 					}
 				},
 				"hey": {
@@ -29714,33 +30482,41 @@
 				"i18n"
 			],
 			"keywords": "align",
-			"last_test_date": "2021-09-24",
+			"last_test_date": "2025-11-14",
 			"test_url": "https://www.caniemail.com/tests/css-text-align.html",
-			"test_results_url": "https://testi.at/proj/G4YtBn8fBxEsLx6uybqcxD",
+			"test_results_url": "https://testi.at/proj/j39ys8ybfbr8srez1ab",
 			"stats": {
 				"apple-mail": {
 					"macos": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"2025-11": "y"
 					},
 					"ios": {
-						"11": "y",
-						"12": "y",
-						"13": "y",
-						"14": "y"
+						"11": "a #3 #5",
+						"12": "a #3 #5",
+						"13": "a #3 #5",
+						"14": "a #3 #5",
+						"15": "y",
+						"16": "y",
+						"17": "y"
 					}
 				},
 				"gmail": {
 					"desktop-webmail": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"2025-11": "y #4"
 					},
 					"ios": {
-						"2021-09": "a #2"
+						"2021-09": "a #2",
+						"2025-11": "y"
 					},
 					"android": {
-						"2021-09": "a #2"
+						"2021-09": "a #2",
+						"2025-11": "a #3 #5"
 					},
 					"mobile-webmail": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"2025-11": "a #3 #5"
 					}
 				},
 				"orange": {
@@ -29756,55 +30532,65 @@
 				},
 				"outlook": {
 					"windows": {
-						"2007": "a #1",
-						"2010": "a #1",
-						"2013": "a #1",
-						"2016": "a #1",
-						"2019": "a #1"
+						"2007": "a #1 #3",
+						"2010": "a #1 #3",
+						"2013": "a #1 #3",
+						"2016": "a #1 #3",
+						"2019": "a #1 #3"
 					},
 					"windows-mail": {
-						"2021-09": "a #1"
+						"2021-09": "a #1 #3"
 					},
 					"macos": {
 						"2021-09": "y",
-						"16.80": "y"
+						"16.80": "y",
+						"16.103": "y"
 					},
 					"outlook-com": {
 						"2021-09": "y",
-						"2024-01": "y"
+						"2024-01": "y",
+						"2025-11": "y #4"
 					},
 					"ios": {
 						"2021-09": "y"
 					},
 					"android": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"5.2543.1": "a #3"
 					}
 				},
 				"yahoo": {
 					"desktop-webmail": {
-						"2021-09": "a #1"
+						"2021-09": "a #1",
+						"2025-11": "a #1 #3"
 					},
 					"ios": {
-						"2021-09": "a #1"
+						"2021-09": "a #1",
+						"2025-11": "a #1 #3"
 					},
 					"android": {
-						"6.37": "a #1"
+						"6.37": "a #1",
+						"7.74": "a #1 #3"
 					}
 				},
 				"aol": {
 					"desktop-webmail": {
-						"2021-09": "a #1"
+						"2021-09": "a #1",
+						"2025-11": "a #1 #3"
 					},
 					"ios": {
-						"2021-09": "a #1"
+						"2021-09": "a #1",
+						"2025-11": "a #1 #3"
 					},
 					"android": {
-						"2021-09": "a #1"
+						"2021-09": "a #1",
+						"2025-11": "a #1 #3"
 					}
 				},
 				"samsung-email": {
 					"android": {
-						"6.1.51.1": "y"
+						"6.1.51.1": "a #3 #5",
+						"6.2.06.0": "a #3 #5"
 					}
 				},
 				"sfr": {
@@ -29820,7 +30606,8 @@
 				},
 				"thunderbird": {
 					"macos": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"2025-11": "y"
 					}
 				},
 				"protonmail": {
@@ -29841,7 +30628,8 @@
 				},
 				"mail-ru": {
 					"desktop-webmail": {
-						"2021-09": "y"
+						"2021-09": "y",
+						"2025-11": "y #4"
 					}
 				},
 				"fastmail": {
@@ -29856,7 +30644,8 @@
 				},
 				"gmx": {
 					"desktop-webmail": {
-						"2022-07": "y #1"
+						"2022-07": "y #1",
+						"2025-11": "a #1 #3"
 					},
 					"ios": {
 						"2022-07": "y"
@@ -29867,7 +30656,8 @@
 				},
 				"web-de": {
 					"desktop-webmail": {
-						"2022-07": "y #1"
+						"2022-07": "y #1",
+						"2025-11": "a #1 #3"
 					},
 					"ios": {
 						"2022-07": "y"
@@ -29888,7 +30678,10 @@
 			"notes": null,
 			"notes_by_num": {
 				"1": "Partial. Flow-relative values `start` and `end` are not supported.",
-				"2": "Partial. Flow-relative values `start` and `end` are not supported with non Gmail account."
+				"2": "Partial. Flow-relative values `start` and `end` are not supported with non Gmail account.",
+				"3": "Partial. Doesn't support the `match-parent` value.",
+				"4": "Support of the `match-parent` value depends on browser support.",
+				"5": "Supports the vendor prefixed value `-webkit-match-parent`."
 			}
 		},
 		{
@@ -31523,7 +32316,7 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2021-01": "y"
+						"2021-01": "a #2"
 					},
 					"ios": {
 						"2021-01": "y"
@@ -31702,13 +32495,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-04": "u"
+						"2024-04": "a #2"
 					},
 					"ios": {
-						"2024-04": "u"
+						"2024-04": "n"
 					},
 					"android": {
-						"2024-04": "u"
+						"2024-04": "y"
 					}
 				},
 				"hey": {
@@ -33008,13 +33801,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"ios": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"android": {
-						"2024-04": "u"
+						"2024-04": "y"
 					}
 				},
 				"hey": {
@@ -38495,13 +39288,25 @@
 					"desktop-webmail": {
 						"2025-05": "y"
 					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2025-05": "y"
+					},
+					"ios": {
+						"2024-11": "a #4"
+					},
+					"android": {
+						"2024-11": "a #4"
+					}
 				}
 			},
 			"notes": null,
 			"notes_by_num": {
 				"1": "Applies `word-wrap: break-word` to all items.",
 				"2": "Does not honor any wrapping, including `word-wrap`, `overflow-wrap`, and `word-break`. Using an equivalent MSO breakdown (`-ms-word-break: break-all` and `mso-hyphenate: none` together) does not work.",
-				"3": "Supports both `word-wrap` and equivalent MSO breakdown (`-ms-word-break: break-all` and `mso-hyphenate: none` together)"
+				"3": "Supports both `word-wrap` and equivalent MSO breakdown (`-ms-word-break: break-all` and `mso-hyphenate: none` together)",
+				"4": "`word-wrap` is correctly supported, however `word-break` seems to break for all values"
 			}
 		},
 		{
@@ -39655,10 +40460,12 @@
 						"2024-01": "y"
 					},
 					"ios": {
-						"2019-08": "n #3"
+						"2019-08": "n #3",
+						"2026-05": "y"
 					},
 					"android": {
-						"2019-08": "n #3"
+						"2019-08": "n #3",
+						"2026-05": "y"
 					}
 				},
 				"samsung-email": {
@@ -42766,6 +43573,184 @@
 			}
 		},
 		{
+			"slug": "html-command-attribute",
+			"title": "command and commandfor attributes",
+			"description": "Attributes used to manage popover and dialog open states. Replacing popovertarget/popovertargetaction",
+			"url": "https://www.caniemail.com/features/html-command-attribute/",
+			"category": "html",
+			"tags": [],
+			"keywords": null,
+			"last_test_date": "2026-07-13",
+			"test_url": "https://www.caniemail.com",
+			"test_results_url": "",
+			"stats": {
+				"apple-mail": {
+					"macos": {
+						"16": "y"
+					},
+					"ios": {
+						"18.7": "n",
+						"26.9": "y"
+					}
+				},
+				"gmail": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "n"
+					},
+					"android": {
+						"2026-07": "n"
+					},
+					"mobile-webmail": {
+						"2026-07": "n"
+					}
+				},
+				"orange": {
+					"desktop-webmail": {
+						"2026-07": "u"
+					},
+					"ios": {
+						"2026-07": "u"
+					},
+					"android": {
+						"2026-07": "u"
+					}
+				},
+				"outlook": {
+					"windows": {
+						"2007": "n",
+						"2010": "n",
+						"2013": "n",
+						"2016": "n",
+						"2019": "n"
+					},
+					"windows-mail": {
+						"2026-07": "n"
+					},
+					"macos": {
+						"2026-07": "n"
+					},
+					"outlook-com": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "u"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"thunderbird": {
+					"macos": {
+						"152": "y"
+					}
+				},
+				"yahoo": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "n"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"aol": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "n"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"samsung-email": {
+					"android": {
+						"6.2.13": "a #1"
+					}
+				},
+				"sfr": {
+					"desktop-webmail": {
+						"2026-07": "u"
+					},
+					"ios": {
+						"2026-07": "u"
+					},
+					"android": {
+						"2026-07": "u"
+					}
+				},
+				"protonmail": {
+					"desktop-webmail": {
+						"2026-07": "a #2"
+					},
+					"ios": {
+						"2026-07": "n"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"hey": {
+					"desktop-webmail": {
+						"2026-07": "u"
+					}
+				},
+				"mail-ru": {
+					"desktop-webmail": {
+						"2026-07": "u"
+					}
+				},
+				"fastmail": {
+					"desktop-webmail": {
+						"2026-07": "u"
+					}
+				},
+				"laposte": {
+					"desktop-webmail": {
+						"2026-078": "u"
+					}
+				},
+				"gmx": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "u"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"web-de": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					},
+					"ios": {
+						"2026-07": "u"
+					},
+					"android": {
+						"2026-07": "n"
+					}
+				},
+				"ionos-1and1": {
+					"desktop-webmail": {
+						"2026-07": "n"
+					}
+				}
+			},
+			"notes": null,
+			"notes_by_num": {
+				"1": "Partial. Not supported with Microsoft (Hotmail/Outlook) accounts.",
+				"2": "Buggy. Webmail styles set dialog to display:block so we need to revert with display:revert"
+			}
+		},
+		{
 			"slug": "html-comments",
 			"title": "HTML comments",
 			"description": "Adds explanatory notes to the code or to prevent the browser from interpreting specific parts of the style sheet",
@@ -42879,13 +43864,13 @@
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"ios": {
-						"2024-04": "u"
+						"2024-04": "y"
 					},
 					"android": {
-						"2024-04": "u"
+						"2024-04": "y"
 					}
 				},
 				"hey": {
@@ -47648,9 +48633,9 @@
 				"accessibility"
 			],
 			"keywords": "dark-mode",
-			"last_test_date": "2023-09-18",
+			"last_test_date": "2026-09-16",
 			"test_url": "https://www.caniemail.com/tests/html-meta-color-scheme.html",
-			"test_results_url": "",
+			"test_results_url": "https://public.mailgun.com/email-preview/ffb681d2-e77b-4990-888d-8d65edfd5877",
 			"stats": {
 				"apple-mail": {
 					"macos": {
@@ -47662,16 +48647,20 @@
 				},
 				"gmail": {
 					"desktop-webmail": {
-						"2023-09": "n"
+						"2023-09": "n",
+						"2026-09": "n"
 					},
 					"ios": {
-						"2019-09": "n"
+						"2019-09": "n",
+						"2026-09": "a #1"
 					},
 					"android": {
-						"2023-09": "n"
+						"2023-09": "n",
+						"2026-09": "a #1"
 					},
 					"mobile-webmail": {
-						"2023-09": "n"
+						"2023-09": "n",
+						"2026-09": "n"
 					}
 				},
 				"orange": {
@@ -47818,7 +48807,9 @@
 				}
 			},
 			"notes": "",
-			"notes_by_num": null
+			"notes_by_num": {
+				"1": "Partial support. Only the value `light only` is supported (see [Google IssueTracker](https://issuetracker.google.com/issues/201441498#comment21)."
+			}
 		},
 		{
 			"slug": "html-meter",
@@ -48581,7 +49572,7 @@
 			"category": "html",
 			"tags": [],
 			"keywords": null,
-			"last_test_date": "2023-09-25",
+			"last_test_date": "2026-07-13",
 			"test_url": "https://www.caniemail.com/tests/html-popover.html",
 			"test_results_url": "",
 			"stats": {
@@ -48664,7 +49655,8 @@
 						"2023-09": "n"
 					},
 					"android": {
-						"2023-09": "u"
+						"2023-09": "u",
+						"2026-07": "n"
 					}
 				},
 				"samsung-email": {
@@ -48686,18 +49678,22 @@
 				},
 				"thunderbird": {
 					"macos": {
+						"152": "a #3",
 						"115.2": "n"
 					}
 				},
 				"protonmail": {
 					"desktop-webmail": {
-						"2023-09": "n"
+						"2023-09": "n",
+						"2026-07": "y"
 					},
 					"ios": {
-						"2023-09": "n"
+						"2023-09": "n",
+						"2026-07": "y #4"
 					},
 					"android": {
-						"2023-09": "u"
+						"2023-09": "u",
+						"2026-07": "y #4"
 					}
 				},
 				"hey": {
@@ -48722,10 +49718,12 @@
 				},
 				"gmx": {
 					"desktop-webmail": {
-						"2022-06": "u"
+						"2022-06": "u",
+						"2026-07": "n"
 					},
 					"ios": {
-						"2022-06": "u"
+						"2022-06": "u",
+						"2026-07": "y"
 					},
 					"android": {
 						"2022-06": "u"
@@ -48733,10 +49731,12 @@
 				},
 				"web-de": {
 					"desktop-webmail": {
-						"2022-06": "u"
+						"2022-06": "u",
+						"2026-07": "n"
 					},
 					"ios": {
-						"2022-06": "u"
+						"2022-06": "u",
+						"2026-07": "y"
 					},
 					"android": {
 						"2022-06": "u"
@@ -48744,7 +49744,8 @@
 				},
 				"ionos-1and1": {
 					"desktop-webmail": {
-						"2022-06": "u"
+						"2022-06": "u",
+						"2026-07": "n"
 					},
 					"android": {
 						"2022-06": "u"
@@ -48754,7 +49755,9 @@
 			"notes": null,
 			"notes_by_num": {
 				"1": "Partial. Not supported with Hotmail/Outlook accounts.",
-				"2": "Partial. The `popovertarget` attribute is supported, but the `popover` attribute and the `dialog` element are not."
+				"2": "Partial. The `popovertarget` attribute is supported, but the `popover` attribute and the `dialog` element are not.",
+				"3": "Buggy. A button with just an image inside will trigger an image zoom rather than the popover.",
+				"4": "Partial. Does not work with command/commandfor attributes only with popovertarget/popovertargetaction"
 			}
 		},
 		{
@@ -55240,9 +56243,9 @@
 			"category": "image",
 			"tags": [],
 			"keywords": "image, SVG",
-			"last_test_date": "2023-01-15",
+			"last_test_date": "2026-09-16",
 			"test_url": "https://www.caniemail.com/tests/images.html",
-			"test_results_url": "https://app.emailonacid.com/app/acidtest/xm1T5nQ1MKtHpVSJidhagmt3Z53CjqbkMhorlvuM0Gz57/list",
+			"test_results_url": "https://public.mailgun.com/email-preview/bfa94a66-b687-47d2-8301-3c53fdb16a5c",
 			"stats": {
 				"apple-mail": {
 					"macos": {
@@ -55252,26 +56255,31 @@
 					"ios": {
 						"13": "n",
 						"14": "n",
-						"15": "y"
+						"15": "y",
+						"26": "y"
 					}
 				},
 				"gmail": {
 					"desktop-webmail": {
 						"2020-02": "n",
 						"2023-01": "n",
-						"2024-07": "n"
+						"2024-07": "n",
+						"2026-09": "a #2"
 					},
 					"ios": {
 						"2020-02": "a #1",
-						"2023-01": "a #1"
+						"2023-01": "a #1",
+						"2026-09": "a #2"
 					},
 					"android": {
 						"2020-02": "a #1",
-						"2023-01": "a #1"
+						"2023-01": "a #1",
+						"2026-09": "a #2"
 					},
 					"mobile-webmail": {
 						"2020-02": "n",
-						"2023-01": "n"
+						"2023-01": "n",
+						"2026-09": "a #2"
 					}
 				},
 				"outlook": {
@@ -55317,7 +56325,8 @@
 				},
 				"aol": {
 					"desktop-webmail": {
-						"2020-02": "y"
+						"2020-02": "y",
+						"2026-09": "y"
 					},
 					"ios": {
 						"2020-02": "y"
@@ -55328,7 +56337,8 @@
 				},
 				"yahoo": {
 					"desktop-webmail": {
-						"2020-02": "y"
+						"2020-02": "y",
+						"2026-09": "y"
 					},
 					"ios": {
 						"2020-02": "y"
@@ -55425,7 +56435,8 @@
 			},
 			"notes": null,
 			"notes_by_num": {
-				"1": "Partially supported. Only works with non Google accounts."
+				"1": "Partially supported. Only works with non Google accounts.",
+				"2": "Partially supported. The image is rendered but rasterized in PNG."
 			}
 		},
 		{

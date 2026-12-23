@@ -1,10 +1,9 @@
 /**
  * Client simulator registry primitive.
  *
- * Lives in its own module so the per-client simulator files (gmail.ts,
- * outlookDesktop.ts, …) can import registerClientSimulator without
- * pulling in the side-effect imports from ./index.ts, which would
- * otherwise create a circular dependency through the temporal dead zone.
+ * Lives in its own module so a simulator can import registerClientSimulator
+ * without ./index.ts, which registers the built-in ones when it loads. A
+ * circular import would read them before they are defined.
  */
 
 import { createRegistry } from '@owlat/shared/registry';
@@ -19,20 +18,15 @@ export type ClientSimulator = (html: string) => string;
 /**
  * Registry of installed client simulators.
  *
- * Built-in simulators register themselves at module load via the
- * side-effect imports in ./index.ts.
+ * Built-in simulators register themselves at module load in
+ * ./index.ts.
  */
-export const clientSimulators = createRegistry<TargetClient, ClientSimulator>(
-	'clientSimulators',
-);
+export const clientSimulators = createRegistry<TargetClient, ClientSimulator>('clientSimulators');
 
 /**
  * Install a client simulator. Replaces any prior simulator for the same client.
  */
-export function registerClientSimulator(
-	client: TargetClient,
-	simulator: ClientSimulator,
-): void {
+export function registerClientSimulator(client: TargetClient, simulator: ClientSimulator): void {
 	clientSimulators.register(client, simulator);
 }
 

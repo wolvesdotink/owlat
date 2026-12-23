@@ -118,13 +118,12 @@ const ORDER_EMAIL_SUMMARY: TransactionalEmailSummary = {
 	updatedAt: ORDER_EMAIL.updatedAt,
 };
 
-const NO_UNSUBSCRIBE_NOTE = {
-	severity: 'info',
-	code: 'COMPLIANCE_NO_UNSUBSCRIBE',
-	message:
-		'No unsubscribe link detected — CAN-SPAM/GDPR requires a clear opt-out mechanism. Gmail/Yahoo require List-Unsubscribe headers for bulk senders (header configuration is outside renderer scope).',
-	blockId: null,
-	blockType: null,
+const MISSING_ALT_WARNING = {
+	severity: 'warning',
+	code: 'IMAGE_NO_ALT',
+	message: 'Image block is missing alt text (accessibility)',
+	blockId: 'b-logo',
+	blockType: 'image',
 } as const;
 
 const FOOTER_BLOCK: SavedBlock = {
@@ -303,7 +302,7 @@ export const OPERATION_EXAMPLES = {
 		response: {
 			data: {
 				email: { ...ORDER_EMAIL, status: 'draft', publishedAt: null, revision: 1 },
-				issues: [NO_UNSUBSCRIBE_NOTE],
+				issues: [MISSING_ALT_WARNING],
 			},
 		} satisfies ApiResponse<TransactionalEmailWriteResult>,
 	},
@@ -315,7 +314,7 @@ export const OPERATION_EXAMPLES = {
 		response: {
 			data: {
 				email: { ...ORDER_EMAIL, revision: 5, updatedAt: '2026-11-03T08:00:00.000Z' },
-				issues: [NO_UNSUBSCRIBE_NOTE],
+				issues: [MISSING_ALT_WARNING],
 			},
 		} satisfies ApiResponse<TransactionalEmailWriteResult>,
 	},

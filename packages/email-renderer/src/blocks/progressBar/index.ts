@@ -12,6 +12,7 @@ import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
 import { escapeCss } from '../../sanitize';
 import { px } from '../../helpers/padding';
+import { roundedCorners } from '../../helpers/clientSupport';
 
 export const renderProgressBarContent = (
 	content: ProgressBarBlockContent,
@@ -120,10 +121,9 @@ export const progressBarModule: BlockModule<'progressBar'> = {
 			{
 				feature: 'Border radius on bar',
 				description: 'Rounded ends on the progress bar',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
-				fallback: 'Square ends in Outlook',
+				...roundedCorners,
+				fallback: 'Square ends in Outlook on Windows',
 				owlatHandled: false,
-				canIEmailSlug: 'css-border-radius',
 			},
 		],
 		properties: [

@@ -7,18 +7,20 @@
  * image only: it ignores `display:none` on images and nested tables.
  */
 
-import { fullSupport, type CarouselBlockContent } from '@owlat/shared';
+import { type CarouselBlockContent } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import type { RenderContext } from '../../types';
 import { cssColorOr, escapeAttr, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
 import {
 	addInteractiveRules,
+	checkedToggleDifferences,
 	checkedToggleSupport,
 	hideFromOutlook,
 } from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
+import { roundedCorners } from '../../helpers/clientSupport';
 
 /** The rules for carousels of `count` slides; they hold no id or colour, so carousels share them. */
 const carouselRules = (count: number): string => {
@@ -172,6 +174,7 @@ export const carouselModule: BlockModule<'carousel'> = {
 				fallback: 'The first image is shown on its own',
 				owlatHandled: true,
 				canIEmailSlug: 'css-pseudo-class-checked',
+				canIEmailDifferences: checkedToggleDifferences,
 			},
 			{
 				feature: 'Navigation dots',
@@ -202,9 +205,9 @@ export const carouselModule: BlockModule<'carousel'> = {
 			{
 				property: 'borderRadius',
 				description: 'Rounded corners on carousel images',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook',
+				recommendation: 'Square corners in Outlook on Windows',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 			},

@@ -23,6 +23,7 @@ import {
 	isOneOf,
 } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
+import { roundedCorners } from '../../helpers/clientSupport';
 
 const ALIGNS_FULL = ['left', 'center', 'right', 'full'] as const;
 
@@ -206,10 +207,14 @@ export const buttonModule: BlockModule<'button'> = {
 				feature: 'border-radius',
 				description: 'Rounded corners on buttons',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
+				canIEmailSlug: 'css-border-radius',
+				canIEmailDifferences: {
+					...roundedCorners.canIEmailDifferences,
+					outlookDesktop: 'Owlat draws some buttons as a VML shape',
+				},
 				fallback:
 					'Outlook on Windows rounds a full-width button or one with a set width, when its label has no variable and fits on one line. Other buttons get square corners there.',
 				owlatHandled: true,
-				canIEmailSlug: 'css-border-radius',
 			},
 			{
 				feature: 'Background color',
@@ -223,9 +228,12 @@ export const buttonModule: BlockModule<'button'> = {
 				feature: 'Button border',
 				description: 'Border on button element',
 				support: fullSupport,
+				canIEmailSlug: 'css-border',
+				canIEmailDifferences: {
+					outlookDesktop: 'Owlat draws the border where Word follows it',
+				},
 				fallback: 'Owlat draws the border on a table cell or a VML shape in Outlook',
 				owlatHandled: true,
-				canIEmailSlug: 'css-border',
 			},
 			{
 				feature: 'Full-width mode',
@@ -254,14 +262,21 @@ export const buttonModule: BlockModule<'button'> = {
 				description: 'Gradient background on button',
 				support: {
 					...fullSupport,
-					gmail: 'partial',
+					gmailApp: 'partial',
 					outlookDesktop: 'partial',
 					outlook365: 'none',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'partial',
+				},
+				canIEmailSlug: 'css-linear-gradient',
+				canIEmailDifferences: {
+					outlookDesktop: 'Owlat draws some buttons as a VML shape',
 				},
 				fallback:
-					'Outlook on Windows draws the first and last color on a full-width button or one with a set width, when its label has no variable and fits on one line. Other buttons use the solid background color there.',
+					'The solid background color. Outlook on Windows draws the first and last color on a full-width button or one with a set width, when its label has no variable and fits on one line.',
 				owlatHandled: false,
-				canIEmailSlug: 'css-linear-gradient',
 			},
 		],
 		properties: [

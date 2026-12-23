@@ -1,3 +1,4 @@
+import type { TargetClient } from '@owlat/email-renderer';
 // caniemail types
 export type {
 	SupportCode,
@@ -155,7 +156,7 @@ export interface PreviewRenderOptions {
 	customCss?: string;
 	inlineCss?: boolean;
 	variableValues?: Record<string, string>;
-	targetClient?: 'gmail' | 'outlookDesktop' | 'outlookNew' | 'appleMail' | 'yahooMail';
+	targetClient?: TargetClient;
 	minify?: boolean;
 	validationLevel?: 'skip' | 'soft' | 'strict';
 	title?: string;

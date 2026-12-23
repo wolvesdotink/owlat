@@ -106,6 +106,7 @@ export function useBuilderPreview({
 		previewMode,
 		previewDarkMode,
 		previewHtml: preview.generatedHtml,
+		previewSentHtml: preview.sentHtml,
 		isGeneratingHtml: preview.isGeneratingHtml,
 		previewPlainText: preview.plainText,
 		previewPlainTextSource: preview.plainTextSource,

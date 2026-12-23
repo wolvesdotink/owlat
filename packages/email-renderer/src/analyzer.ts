@@ -9,6 +9,7 @@ import {
 	GMAIL_CSS_LIMIT_CHARS,
 	GMAIL_CSS_WARNING_CHARS,
 } from '@owlat/shared/emailLimits';
+import { cssCode } from './simulators/css';
 
 export interface EmailSizeBreakdown {
 	/** Total HTML size in bytes */
@@ -152,7 +153,7 @@ const getTextContent = (html: string): string => {
 const getDisplayNoneCount = (html: string): number => {
 	const matches = html.match(/display:\s*none/gi);
 	const total = matches ? matches.length : 0;
-	// Preheader uses 2 display:none divs + checkbox inputs use display:none
+	// The preheader takes two of them.
 	return Math.max(0, total - 2);
 };
 
@@ -260,48 +261,31 @@ export const suggestOptimizations = (html: string): OptimizationSuggestion[] => 
 		}
 	}
 
-	// Duplicate inline styles
-	const styleAttrMatches = html.match(/style="[^"]+"/gi);
-	if (styleAttrMatches && styleAttrMatches.length > 20) {
-		const styleSet = new Set(styleAttrMatches);
-		const duplicates = styleAttrMatches.length - styleSet.size;
-		if (duplicates > 10) {
-			suggestions.push({
-				description: `Consolidate ${duplicates} duplicate inline style declarations into CSS classes`,
-				estimatedSavings: duplicates * 40,
-				category: 'css',
-			});
-		}
-	}
-
 	return suggestions;
 };
-
-/**
- * A comment, or a string up to its closing quote (captured) or the end of its
- * line. Both alternatives always match once started, so the scan stays linear.
- */
-const CSS_COMMENT_OR_STRING =
-	/\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*("?)|'(?:[^'\\\n]|\\[\s\S])*('?)/g;
 
 /** Brace counts outside comments and strings, and whether a string stays open. */
 const scanCss = (
 	css: string
 ): { openBraces: number; closeBraces: number; unclosedString: boolean } => {
-	let unclosedString = false;
-	const code = css.replace(
-		CSS_COMMENT_OR_STRING,
-		(token: string, double: string | undefined, single: string | undefined) => {
-			if (!token.startsWith('/*') && !double && !single) unclosedString = true;
-			return '';
-		}
-	);
+	const { code, unclosedString } = cssCode(css);
 	return {
 		openBraces: code.split('{').length - 1,
 		closeBraces: code.split('}').length - 1,
 		unclosedString,
 	};
 };
+
+/**
+ * The markup an author's content accounts for: without style rules, the
+ * conditional markup for Outlook, and the hidden inputs behind Owlat's toggles,
+ * which clients that remove them do not need.
+ */
+const withoutOwnMachinery = (html: string): string =>
+	html
+		.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/<input[^>]*\bclass="owlat-[^>]*>/gi, '');
 
 /**
  * Analyze rendered email HTML for potential issues.
@@ -323,7 +307,8 @@ export const analyzeEmail = (
 			: textContent.length > 0
 				? Infinity
 				: 0;
-	const displayNoneCount = getDisplayNoneCount(html);
+	const authored = withoutOwnMachinery(html);
+	const displayNoneCount = getDisplayNoneCount(authored);
 
 	const warnings: string[] = [];
 
@@ -378,15 +363,15 @@ export const analyzeEmail = (
 	}
 
 	// Check for potential issues
-	if (html.includes('position:absolute') || html.includes('position: absolute')) {
+	if (/position:\s*absolute/i.test(authored)) {
 		warnings.push(
 			'Email contains position:absolute — this is stripped by Gmail and some other clients.'
 		);
 	}
 
-	if (html.includes('<form') || html.includes('<input')) {
+	if (/<(?:form|input)\b/i.test(authored)) {
 		warnings.push(
-			'Email contains form elements — these are stripped by most email clients except Apple Mail/iOS.'
+			'Email contains form elements — Outlook on Windows, ProtonMail and others remove them, and many clients do not submit them. Link to a form on a web page instead.'
 		);
 	}
 

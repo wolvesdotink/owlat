@@ -16,6 +16,9 @@ import { escapeAttr, escapeCss, sanitizeRawHtml } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
+import { mobileRules, roundedCorners } from '../../helpers/clientSupport';
+
+const LOGICAL_ALIGNMENT = 'Only values Owlat does not write are missing, such as start and end';
 
 const DEFAULT_FONT_SIZE = 16;
 const DEFAULT_LINE_HEIGHT = 1.5;
@@ -198,20 +201,25 @@ export const textModule: BlockModule<'text'> = {
 		features: [
 			{
 				feature: 'Web fonts',
-				description: 'Custom web fonts loaded via @import or <link>',
+				description: 'Custom web fonts loaded from a <link>',
 				support: {
 					...fullSupport,
 					gmail: 'none',
 					gmailApp: 'none',
 					outlookDesktop: 'none',
 					outlook365: 'none',
-					yahooMail: 'partial',
-					samsungMail: 'partial',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'none',
+					thunderbird: 'none',
 					protonMail: 'none',
 				},
-				fallback: 'Falls back to font stack (Arial, sans-serif, etc.)',
+				canIEmailSlug: 'html-link',
+				canIEmailDifferences: { outlookDesktop: 'Word follows the link but loads no font from it' },
+				fallback:
+					'Clients other than Apple Mail show the next font of the stack (Arial, sans-serif, etc.)',
 				owlatHandled: false,
-				canIEmailSlug: 'css-at-font-face',
 			},
 			{
 				feature: 'letter-spacing',
@@ -233,23 +241,23 @@ export const textModule: BlockModule<'text'> = {
 				feature: 'text-align: justify',
 				description: 'Justified text alignment',
 				support: fullSupport,
+				canIEmailSlug: 'css-text-align',
+				canIEmailDifferences: {
+					gmailApp: LOGICAL_ALIGNMENT,
+					outlookDesktop: LOGICAL_ALIGNMENT,
+					yahooMail: LOGICAL_ALIGNMENT,
+					samsungMail: LOGICAL_ALIGNMENT,
+				},
 				fallback: 'N/A — supported everywhere',
 				owlatHandled: false,
-				canIEmailSlug: 'css-text-align',
 			},
 			{
 				feature: 'mobileFontSize',
 				description: 'Responsive font size on mobile via media query',
-				support: {
-					...fullSupport,
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					yahooMail: 'partial',
-				},
+				...mobileRules,
 				fallback:
-					'Clients without media queries, such as Outlook Desktop and the Gmail app with a non-Google account, show the desktop size.',
+					'Outlook on Windows, Thunderbird and the Gmail app with a non-Google account show the desktop size',
 				owlatHandled: true,
-				canIEmailSlug: 'css-at-media',
 			},
 		],
 		properties: [
@@ -262,6 +270,11 @@ export const textModule: BlockModule<'text'> = {
 					gmailApp: 'none',
 					outlookDesktop: 'none',
 					outlook365: 'none',
+					outlookNew: 'none',
+					outlookMac: 'none',
+					yahooMail: 'none',
+					samsungMail: 'none',
+					thunderbird: 'none',
 					protonMail: 'none',
 				},
 				severity: 'warning',
@@ -304,23 +317,18 @@ export const textModule: BlockModule<'text'> = {
 			{
 				property: 'mobileFontSize',
 				description: 'Responsive font size on mobile via media query',
-				support: {
-					...fullSupport,
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					yahooMail: 'partial',
-				},
+				support: mobileRules.support,
 				severity: 'info',
 				recommendation:
-					'Works on phones in Apple Mail, Gmail and most modern clients. Outlook Desktop and the Gmail app with a non-Google account show the desktop size.',
+					'Works on phones in Apple Mail, Gmail and most modern clients. Outlook on Windows, Thunderbird and the Gmail app with a non-Google account show the desktop size.',
 				owlatHandled: true,
 			},
 			{
 				property: 'borderRadius',
 				description: 'Border radius on text block wrapper',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
+				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook — acceptable for most designs',
+				recommendation: 'Square corners in Outlook on Windows — acceptable for most designs',
 				owlatHandled: false,
 			},
 		],
@@ -373,13 +381,13 @@ export const textModule: BlockModule<'text'> = {
 				message: 'Text block has empty content',
 			});
 		}
-		if (content.fontSize && content.fontSize < 13) {
+		if (content.fontSize && content.fontSize < 12) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'text',
 				severity: 'warning',
 				code: 'TEXT_SMALL_FONT',
-				message: `Font size ${content.fontSize}px is below 13px — some mobile clients enforce minimum font sizes, causing layout shifts`,
+				message: `Font size ${content.fontSize}px is hard to read on a phone — use 12px or more`,
 			});
 		}
 
@@ -417,13 +425,14 @@ export const textModule: BlockModule<'text'> = {
 				message: `Line height ${content.lineHeight} is unusually large — Outlook may add excessive extra spacing. Use unitless values like 1.5.`,
 			});
 		}
-		if (content.fontWeight && content.fontWeight !== 400 && content.fontWeight !== 700) {
+		// Word shows every weight below 600 as normal and the others as bold.
+		if (content.fontWeight && ![400, 600, 700].includes(content.fontWeight)) {
 			ctx.issues.push({
 				blockId: block.id,
 				blockType: 'text',
 				severity: 'info',
 				code: 'OUTLOOK_TEXT_FONT_WEIGHT',
-				message: `Font weight ${content.fontWeight} is not supported in Outlook — only 400 (normal) and 700 (bold) are reliable`,
+				message: `Outlook on Windows shows font weight ${content.fontWeight} as ${content.fontWeight < 600 ? 'normal' : 'bold'}, because it knows only those two`,
 			});
 		}
 	},

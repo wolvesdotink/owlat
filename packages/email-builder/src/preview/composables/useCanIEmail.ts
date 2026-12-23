@@ -1,4 +1,5 @@
 import { ref, shallowRef, computed, type Ref, type ComputedRef } from 'vue';
+import { latestSupport } from '@owlat/shared/caniemailSupport';
 import type { CanIEmailData, CanIEmailFeature, SupportCode } from '../types';
 import { loadCanIEmailSnapshot } from './caniemailSnapshot';
 
@@ -100,14 +101,7 @@ export function useCanIEmail(): {
 		}
 		if (!platformStats) return null;
 
-		// Get the most recent version's support
-		const versions = Object.keys(platformStats).sort().reverse();
-		const latestVersion = versions[0];
-		if (!latestVersion) return null;
-
-		const support = platformStats[latestVersion];
-		// Handle annotations like "y #1"
-		return (support?.charAt(0) as SupportCode) ?? null;
+		return latestSupport(platformStats);
 	}
 
 	/**

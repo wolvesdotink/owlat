@@ -606,6 +606,10 @@
 			"types": "./src/aiRouting.ts",
 			"import": "./src/aiRouting.ts"
 		},
+		"./caniemailSupport": {
+			"types": "./src/caniemailSupport.ts",
+			"import": "./src/caniemailSupport.ts"
+		},
 		"./caniemailData": {
 			"types": "./src/caniemailData.d.ts",
 			"import": "./src/generated/caniemail-data.json"

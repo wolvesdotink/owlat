@@ -89,9 +89,13 @@ export const spacerModule: BlockModule<'spacer'> = {
 				feature: 'Fixed height spacing',
 				description: 'Precise vertical spacing',
 				support: fullSupport,
+				canIEmailSlug: 'css-height',
+				canIEmailDifferences: {
+					outlookDesktop: 'Word follows a height on a table cell, which Owlat uses',
+					yahooMail: 'Yahoo turns the height into a minimum height, which is as tall',
+				},
 				fallback: 'Owlat sets mso-height-rule:exactly for precise Outlook spacing',
 				owlatHandled: true,
-				canIEmailSlug: 'css-height',
 			},
 		],
 		properties: [

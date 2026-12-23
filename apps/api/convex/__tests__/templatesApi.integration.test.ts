@@ -255,14 +255,12 @@ describe('POST /api/v1/transactional-emails', () => {
 		const res = await request(t, key, 'POST', '/api/v1/transactional-emails', {
 			...EMAIL,
 			slug: 'order',
-			blocks: [text('b-text', '<p>Hi<script>alert(1)</script></p>')],
+			blocks: [text('b-text', '<p>Hi<script>alert(1)</script></p>'), text('b-empty', '')],
 		});
 		await expectContractSuccess('createTransactionalEmail', res);
 		const { data } = await res.json();
 		expect(data.email).toMatchObject({ slug: 'order', status: 'draft', languages: ['en', 'de'] });
-		expect(data.issues.map((issue: { code: string }) => issue.code)).toContain(
-			'COMPLIANCE_NO_UNSUBSCRIBE'
-		);
+		expect(data.issues.map((issue: { code: string }) => issue.code)).toContain('TEXT_EMPTY');
 		expect(res.headers.get('ETag')).toBe(`"${data.email.revision}"`);
 
 		const row = await rowBySlug(t, 'order');

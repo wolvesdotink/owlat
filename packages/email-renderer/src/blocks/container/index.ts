@@ -31,6 +31,9 @@ import {
 	isObject,
 	isOneOf,
 } from '../../helpers/validation';
+import { darkRulesSupport, roundedCorners, vmlBackgroundImage } from '../../helpers/clientSupport';
+
+const VARIABLES_DROPPED = 'A block’s dark colors are CSS variables, which Outlook drops';
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'none'] as const;
 
@@ -201,33 +204,33 @@ export const containerModule: BlockModule<'container'> = {
 				description:
 					'Per-block dark background/text color via CSS custom properties and prefers-color-scheme',
 				support: {
-					...fullSupport,
-					gmail: 'none',
-					gmailApp: 'none',
-					outlookDesktop: 'none',
+					...darkRulesSupport,
 					outlook365: 'none',
-					yahooMail: 'none',
-					protonMail: 'none',
+					outlookNew: 'none',
+					outlookMac: 'none',
 				},
-				fallback: 'Light mode colors used. Outlook Desktop does not support dark mode.',
-				owlatHandled: true,
 				canIEmailSlug: 'css-at-media-prefers-color-scheme',
+				canIEmailDifferences: {
+					outlook365: VARIABLES_DROPPED,
+					outlookNew: VARIABLES_DROPPED,
+					outlookMac: VARIABLES_DROPPED,
+				},
+				fallback: 'The light colors, or colors the client picks itself',
+				owlatHandled: true,
 			},
 			{
 				feature: 'border-radius',
 				description: 'Rounded corners on container',
-				support: { ...fullSupport, outlookDesktop: 'none', outlook365: 'none' },
-				fallback: 'Square corners in Outlook',
+				...roundedCorners,
+				fallback: 'Square corners in Outlook on Windows',
 				owlatHandled: false,
-				canIEmailSlug: 'css-border-radius',
 			},
 			{
 				feature: 'Background image',
 				description: 'Background image on container',
-				support: fullSupport,
+				...vmlBackgroundImage,
 				fallback: 'Owlat uses VML v:rect with v:fill for Outlook background images',
 				owlatHandled: true,
-				canIEmailSlug: 'css-background-image',
 			},
 			{
 				feature: 'Nested containers',
@@ -349,20 +352,10 @@ export const containerModule: BlockModule<'container'> = {
 						severity: 'info',
 						code: 'OUTLOOK_NESTED_BORDER_RADIUS',
 						message:
-							'Nested border-radius inside a container with border-radius — Outlook ignores both. Visual degradation only.',
+							'Nested border-radius inside a container with border-radius — Outlook on Windows ignores both. Visual degradation only.',
 					});
 				}
 			}
-		}
-		if (content.maxWidth && !content.backgroundImage) {
-			ctx.issues.push({
-				blockId: block.id,
-				blockType: 'container',
-				severity: 'info',
-				code: 'OUTLOOK_MAX_WIDTH_ONLY',
-				message:
-					'Container uses maxWidth — Outlook ignores max-width CSS but Owlat sets width attribute on the table, so this is handled.',
-			});
 		}
 		checkGradientStopLimit(content.backgroundGradient, block.id, 'container', ctx.issues);
 

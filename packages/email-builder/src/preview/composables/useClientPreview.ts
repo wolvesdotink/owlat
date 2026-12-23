@@ -1,11 +1,18 @@
 import { computed, watch, onBeforeUnmount, type Ref } from 'vue';
 import type { CompatibilityReport, EmailClient } from '../types';
-import { applyClientSimulation, type SimulationResult } from '../clientSimulation';
+import {
+	applyClientSimulation,
+	withoutSimulation,
+	type SimulationResult,
+} from '../clientSimulation';
 import { useCompatibilityAnalysis } from './useCompatibilityAnalysis';
 
 /** The previewer props the client preview reads. */
 interface ClientPreviewOptions {
 	html: string;
+	/** The email as it is sent when `html` is its dark-mode preview. */
+	sentHtml: string;
+	darkMode: boolean;
 	autoAnalyze: boolean;
 	/** Skip previewer DOM-based simulation when renderer targetClient was used */
 	useRendererSimulation: boolean;
@@ -30,17 +37,13 @@ export function useClientPreview(
 		error: analysisError,
 	} = useCompatibilityAnalysis();
 
+	const sentHtml = computed(() => props.sentHtml || props.html);
+
 	const simulationResult = computed<SimulationResult>(() => {
 		if (!selectedClient.value || props.useRendererSimulation) {
-			return {
-				html: props.html,
-				removedCssDeclarations: 0,
-				removedElements: 0,
-				strippedAttributes: 0,
-				blockedImages: 0,
-			};
+			return withoutSimulation(props.html);
 		}
-		return applyClientSimulation(props.html, selectedClient.value, report.value);
+		return applyClientSimulation(sentHtml.value, selectedClient.value, props.darkMode);
 	});
 
 	/**
@@ -59,7 +62,7 @@ export function useClientPreview(
 			return;
 		}
 
-		const result = await analyzeHtml(props.html, {
+		const result = await analyzeHtml(sentHtml.value, {
 			clients: [selectedClient.value],
 		});
 		// null: a newer analysis (or unmount) superseded this one.
@@ -68,7 +71,7 @@ export function useClientPreview(
 
 	// Watch for HTML and selected client changes
 	watch(
-		[() => props.html, selectedClient],
+		[sentHtml, selectedClient],
 		([, client], [, previousClient]) => {
 			// Clearing or switching the client stops a manual (Refresh) analysis too,
 			// and the old client's report is never shown as the new client's.

@@ -17,7 +17,8 @@ export type {
 } from './templateDiff';
 export { analyzeEmail, suggestOptimizations } from './analyzer';
 export { getEmailHealthScore } from './emailHealthScore';
-export { emailLinkColor, forceColorScheme } from './styles';
+export { emailLinkColor } from './styles';
+export { forceColorScheme } from './simulators/colorScheme';
 export { socialIconUrl, socialTextColor } from './blocks/social';
 export { spacerPadding } from './blocks/spacer';
 export { renderPlainText, resolvePlainText, hasPlainTextOverride } from './plaintext';

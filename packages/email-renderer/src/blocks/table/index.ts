@@ -29,6 +29,7 @@ import {
 	isArray,
 	isOneOf,
 } from '../../helpers/validation';
+import { mobileRules } from '../../helpers/clientSupport';
 
 const TABLE_ALIGNS = ['left', 'center', 'right'] as const;
 
@@ -321,10 +322,10 @@ export const tableModule: BlockModule<'table'> = {
 			{
 				feature: 'Mobile layout',
 				description: 'Stacked rows, sideways scrolling or hidden columns on narrow screens',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'Outlook keeps the full table, so keep the column count low',
+				...mobileRules,
+				fallback:
+					'Outlook on Windows and Thunderbird keep the full table, so keep the column count low',
 				owlatHandled: true,
-				canIEmailSlug: 'css-at-media',
 			},
 			{
 				feature: 'Column span (colspan)',

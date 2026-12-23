@@ -14,6 +14,7 @@ import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { escapeAttr, escapeCss, escapeHtml } from '../../sanitize';
 import {
 	addInteractiveRules,
+	checkedToggleDifferences,
 	checkedToggleSupport,
 	hideFromOutlook,
 } from '../../helpers/interactive';
@@ -164,6 +165,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 				fallback: 'Every section is shown open, without an arrow',
 				owlatHandled: true,
 				canIEmailSlug: 'css-pseudo-class-checked',
+				canIEmailDifferences: checkedToggleDifferences,
 			},
 			{
 				feature: 'allowMultiple',
