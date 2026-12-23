@@ -9,12 +9,13 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { api } from '../../_generated/api';
 import { evaluateFilters, filterConditionsMatch, type EvalMessage } from '../filters';
-import { hasRetroactiveActions } from '../filterRun';
+import { observingDb } from '../../__tests__/indexRecorder.testlib';
+import { hasRetroactiveActions, runBatch } from '../filterRun';
 import { modules, seedMailbox, seedFolder, seedMessage } from './helpers.testlib';
 
 const sessionMocks = vi.hoisted(() => ({
@@ -46,6 +47,10 @@ vi.mock('../../lib/sessionOrganization', async () => {
 beforeEach(() => {
 	sessionMocks.userId = 'user-A';
 	sessionMocks.role = 'owner';
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 async function drainScheduler(t: TestConvex<typeof schema>): Promise<void> {
@@ -338,6 +343,63 @@ describe('mail.filterRun', () => {
 			// reading it must not shrink the badge below the mail it still stands for.
 			expect((await ctx.db.get(inboxId))!.unseenCount).toBe(2);
 		});
+	});
+
+	it('settles a folder and a conversation once per page, however many messages match', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t);
+		const inboxId = await seedFolder(t, mailboxId);
+		const labelId = await t.mutation(api.mail.labels.create, { mailboxId, name: 'Invoices' });
+		const ids: Id<'mailMessages'>[] = [];
+		for (let i = 0; i < 20; i++) {
+			ids.push(await seedMessage(t, mailboxId, { subject: `Invoice ${i}` }));
+		}
+		const threadId = await t.run(async (ctx) => {
+			const { threadId } = (await ctx.db.get(ids[0]!))!;
+			for (const id of ids) await ctx.db.patch(id, { threadId });
+			await ctx.db.patch(inboxId, { unseenCount: 20 });
+			return threadId;
+		});
+		const filterId = await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'File invoices',
+			conditions: [{ field: 'subject', op: 'contains', value: 'invoice' }],
+			actions: [{ type: 'addLabel', labelId }, { type: 'markRead' }],
+		});
+		// Keeps the scheduled run from doing the page before the observed one does.
+		vi.useFakeTimers();
+		await t.mutation(api.mail.filterRun.start, { filterId });
+
+		const writes = new Map<string, number>();
+		const handler = runBatch as unknown as {
+			_handler: (ctx: unknown, args: object) => Promise<unknown>;
+		};
+		await t.run((ctx) =>
+			handler._handler(
+				{
+					...ctx,
+					db: observingDb(ctx.db, {
+						onRead: () => {},
+						onWrite: (id) => writes.set(id, (writes.get(id) ?? 0) + 1),
+					}),
+				},
+				{ filterId }
+			)
+		);
+
+		expect(writes.get(inboxId)).toBe(1);
+		expect(writes.get(threadId)).toBe(1);
+		await t.run(async (ctx) => {
+			const rows = await Promise.all(ids.map((id) => ctx.db.get(id)));
+			expect(rows.every((row) => row!.flagSeen && row!.labelIds.includes(labelId))).toBe(true);
+			// Every change still has a modseq of its own, for IMAP clients.
+			expect(new Set(rows.map((row) => row!.modseq)).size).toBe(20);
+			const folder = (await ctx.db.get(inboxId))!;
+			expect(folder.unseenCount).toBe(0);
+			expect(folder.highestModseq).toBe(Math.max(...rows.map((row) => row!.modseq)));
+			expect((await ctx.db.get(threadId))!.labelIds).toEqual([labelId]);
+		});
+		await drainScheduler(t);
 	});
 
 	it('never forwards, deletes or discards retroactively', async () => {
