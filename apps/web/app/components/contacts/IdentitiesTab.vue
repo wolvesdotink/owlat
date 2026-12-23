@@ -95,7 +95,7 @@ const identifierPlaceholder = computed(() => {
 		<!-- Identities Card -->
 		<div class="card">
 			<div class="flex items-center justify-between mb-4">
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.contacts.identitiesTab.title') }}
 				</h2>
 				<UiButton variant="secondary" size="sm" class="gap-1" @click="showAddForm = !showAddForm">
@@ -225,7 +225,7 @@ const identifierPlaceholder = computed(() => {
 		<div v-if="mergeSuggestions && mergeSuggestions.length > 0" class="card border-warning/20">
 			<div class="flex items-center gap-2 mb-4">
 				<GitMergeIcon class="w-5 h-5 text-warning" />
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.contacts.identitiesTab.mergeSuggestions') }}
 				</h2>
 			</div>

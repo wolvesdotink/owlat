@@ -164,7 +164,7 @@ async function reset() {
 	     bordered strip. -->
 	<div v-if="guide" class="mt-4 pt-4 border-t border-border-subtle" data-testid="yahoocfl-panel">
 		<div class="flex items-center justify-between gap-3">
-			<h4 class="text-xs font-medium text-text-tertiary uppercase tracking-wider">
+			<h4 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider">
 				{{ t('components.domains.yahooCflPanel.heading') }}
 			</h4>
 			<span

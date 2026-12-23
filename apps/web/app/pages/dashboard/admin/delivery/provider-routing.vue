@@ -312,7 +312,7 @@ watch(isEditDirty, (dirty) => setHasChanges(dirty), { immediate: true });
 				<div class="flex gap-4">
 					<UiIconBox :icon="CircleInfoIcon" size="sm" variant="brand" rounded="lg" />
 					<div>
-						<h3 class="font-medium text-text-primary mb-1">
+						<h3 class="text-base font-medium text-text-primary mb-1">
 							{{ t('dashboard.admin.delivery.providerRouting.howItWorks.title') }}
 						</h3>
 						<I18nT

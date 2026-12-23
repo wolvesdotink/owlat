@@ -126,7 +126,7 @@ async function submit() {
 <template>
 	<form class="space-y-6" data-testid="booking-profile-form" @submit.prevent="submit">
 		<section class="card space-y-4 p-5">
-			<h2 class="text-base font-semibold">{{ t('components.booking.profile.pageHeading') }}</h2>
+			<h2 class="text-base font-medium">{{ t('components.booking.profile.pageHeading') }}</h2>
 			<div>
 				<label for="booking-slug" class="mb-1 block text-sm font-medium">
 					{{ t('components.booking.profile.slug') }}
@@ -186,7 +186,7 @@ async function submit() {
 
 		<section class="card space-y-4 p-5">
 			<div>
-				<h2 class="text-base font-semibold">{{ t('components.booking.profile.weeklyHeading') }}</h2>
+				<h2 class="text-base font-medium">{{ t('components.booking.profile.weeklyHeading') }}</h2>
 				<p class="text-sm text-text-secondary">{{ t('components.booking.profile.weeklyIntro') }}</p>
 			</div>
 			<div
@@ -201,7 +201,7 @@ async function submit() {
 
 		<section class="card space-y-4 p-5">
 			<div>
-				<h2 class="text-base font-semibold">
+				<h2 class="text-base font-medium">
 					{{ t('components.booking.profile.overridesHeading') }}
 				</h2>
 				<p class="text-sm text-text-secondary">
@@ -233,7 +233,7 @@ async function submit() {
 		</section>
 
 		<section class="card space-y-4 p-5">
-			<h2 class="text-base font-semibold">{{ t('components.booking.profile.rulesHeading') }}</h2>
+			<h2 class="text-base font-medium">{{ t('components.booking.profile.rulesHeading') }}</h2>
 			<div class="grid gap-4 sm:grid-cols-3">
 				<label class="text-sm">
 					<span class="mb-1 block font-medium">{{ t('components.booking.profile.notice') }}</span>

@@ -69,7 +69,7 @@ const addresses = computed(() => {
 				aria-hidden="true"
 			/>
 			<div class="min-w-0 space-y-1.5">
-				<h3 class="font-medium text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t(`${K}.title`) }}
 				</h3>
 				<template v-for="address in addresses" :key="address.ip">

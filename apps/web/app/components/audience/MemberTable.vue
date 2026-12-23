@@ -153,12 +153,14 @@ const pagerButtonClass =
 				<ul v-if="!tableFits" class="divide-y divide-border-subtle">
 					<li v-for="row in rows" :key="row._id" class="flex items-center gap-1 px-4 py-2">
 						<NuxtLink :to="rowTo(row)" :class="['flex-1 min-w-0 py-1', linkClass]">
-							<span class="block text-text-primary font-medium truncate" :title="row.email ?? undefined">{{
-								row.email
-							}}</span>
+							<span
+								class="block text-text-primary font-medium truncate"
+								:title="row.email ?? undefined"
+								>{{ row.email }}</span
+							>
 							<span
 								v-if="fullName(row)"
-								class="block text-sm text-text-secondary truncate"
+								class="block text-xs text-text-secondary truncate"
 								:title="fullName(row)"
 							>
 								{{ fullName(row) }}
@@ -176,7 +178,7 @@ const pagerButtonClass =
 								<th
 									v-for="column in columns"
 									:key="column.field"
-									class="text-left px-6 py-4 text-sm font-medium text-text-secondary"
+									class="text-left px-6 py-3 text-xs font-medium text-text-secondary"
 									:aria-sort="isSortable(column.field) ? getAriaSort(column.field) : undefined"
 								>
 									<button
@@ -196,7 +198,7 @@ const pagerButtonClass =
 								</th>
 								<th
 									v-if="slots['row-actions']"
-									class="text-right px-6 py-4 text-sm font-medium text-text-secondary"
+									class="text-right px-6 py-3 text-xs font-medium text-text-secondary"
 								>
 									{{ t('common.actions') }}
 								</th>

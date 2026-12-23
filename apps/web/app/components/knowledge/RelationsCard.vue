@@ -119,7 +119,7 @@ const handleRemoveRelation = async (relationId: string) => {
 <template>
 	<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
 		<div class="flex items-center justify-between mb-4">
-			<h3 class="text-sm font-semibold text-text-primary">
+			<h3 class="text-sm font-medium text-text-primary">
 				{{ t('dashboard.knowledge.detail.relations') }}
 			</h3>
 			<UiButton

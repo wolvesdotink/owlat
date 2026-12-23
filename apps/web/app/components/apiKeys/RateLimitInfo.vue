@@ -10,7 +10,7 @@ const { t } = useI18n();
 		<div class="px-6 py-4 border-b border-border-subtle bg-bg-surface/50">
 			<div class="flex items-center gap-3">
 				<GaugeIcon class="w-5 h-5 text-text-tertiary" />
-				<h2 class="text-sm font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.team.api.index.rateLimit.title') }}
 				</h2>
 			</div>
@@ -49,10 +49,10 @@ const { t } = useI18n();
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="bg-bg-surface">
-							<th class="text-left px-4 py-2 text-text-secondary font-medium">
+							<th class="text-left px-4 py-2 text-text-secondary text-xs font-medium">
 								{{ t('dashboard.admin.team.api.index.rateLimit.headerColumn') }}
 							</th>
-							<th class="text-left px-4 py-2 text-text-secondary font-medium">
+							<th class="text-left px-4 py-2 text-text-secondary text-xs font-medium">
 								{{ t('common.description') }}
 							</th>
 						</tr>

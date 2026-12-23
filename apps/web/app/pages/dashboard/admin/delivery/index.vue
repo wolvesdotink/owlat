@@ -309,7 +309,7 @@ const sendingDetail = computed(() => {
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<div>
-							<h2 class="text-lg font-semibold text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.delivery.index.trend.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary">

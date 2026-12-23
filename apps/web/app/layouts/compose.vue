@@ -4,7 +4,7 @@ import { UNDO_TOAST_REGION_ID } from '~/utils/undoToastRegion';
 </script>
 
 <template>
-	<div class="min-h-dvh bg-bg-base text-text-primary">
+	<div class="min-h-dvh bg-bg-base text-sm text-text-primary">
 		<slot />
 		<!-- The undo countdown toasts teleport here (see layouts/dashboard.vue). -->
 		<div

@@ -57,7 +57,7 @@ const { getStatusBadge, getTriggerDisplay } = useAutomationBadges();
 const nameTo = (automation: AutomationListItem) => automationRowHref(automation, props.canManage);
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand';
-const headerCell = 'text-left px-6 py-4 text-sm font-medium text-text-secondary whitespace-nowrap';
+const headerCell = 'text-left px-6 py-3 text-xs font-medium text-text-secondary whitespace-nowrap';
 const statusPill =
 	'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap';
 </script>
@@ -89,7 +89,7 @@ const statusPill =
 								<component :is="getStatusBadge(automation.status).icon" class="w-3 h-3" />
 								{{ t(getStatusBadge(automation.status).label) }}
 							</span>
-							<span class="text-sm text-text-secondary truncate">
+							<span class="text-xs text-text-secondary truncate">
 								{{ t(getTriggerDisplay(automation.triggerType).label) }}
 							</span>
 						</span>
@@ -122,7 +122,7 @@ const statusPill =
 						{{ t('dashboard.automations.index.table.contactsInFlow') }}
 					</th>
 					<th :class="headerCell">{{ t('dashboard.automations.index.table.lastSevenDays') }}</th>
-					<th class="text-right px-6 py-4 text-sm font-medium text-text-secondary">
+					<th class="text-right px-6 py-3 text-xs font-medium text-text-secondary">
 						{{ t('common.actions') }}
 					</th>
 				</tr>
@@ -153,7 +153,7 @@ const statusPill =
 									<span v-else class="text-text-primary font-medium">{{ automation.name }}</span>
 									<p
 										v-if="automation.description"
-										class="text-sm text-text-tertiary truncate mt-0.5 max-w-xs"
+										class="text-xs text-text-tertiary truncate mt-0.5 max-w-xs"
 										:title="automation.description"
 									>
 										{{ automation.description }}

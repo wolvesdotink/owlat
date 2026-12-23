@@ -108,7 +108,7 @@ async function send() {
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
 			<div>
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.contacts.unifiedTimelineTab.title') }}
 				</h2>
 				<p class="text-text-tertiary text-sm mt-0.5">

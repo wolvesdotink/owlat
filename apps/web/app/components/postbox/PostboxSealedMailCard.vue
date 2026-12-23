@@ -106,7 +106,7 @@ async function download() {
 		class="card !p-0 mb-6 scroll-mt-6"
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">
+			<h2 class="text-base font-medium">
 				{{ t('components.postbox.postboxSealedMailCard.heading') }}
 			</h2>
 			<p class="text-xs text-text-tertiary mt-0.5 max-w-prose">

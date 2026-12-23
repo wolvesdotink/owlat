@@ -47,7 +47,7 @@ const sourceLabel = computed(() => {
 
 <template>
 	<div class="bg-surface-2 shadow-surface-1 rounded-(--radius-card) p-5 space-y-4">
-		<h3 class="text-sm font-semibold text-text-primary">
+		<h3 class="text-sm font-medium text-text-primary">
 			{{ t('dashboard.files.detail.details') }}
 		</h3>
 

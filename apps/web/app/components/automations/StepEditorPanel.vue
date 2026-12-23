@@ -139,7 +139,7 @@ onMounted(() => {
 					<p class="text-xs font-medium text-text-tertiary uppercase tracking-wide">
 						{{ t('dashboard.automations.detail.edit.stepNumber', { number: stepNumber }) }}
 					</p>
-					<h2 class="text-lg font-semibold text-text-primary truncate">
+					<h2 class="text-lg font-medium text-text-primary truncate">
 						{{ t(module.label) }}
 					</h2>
 				</div>

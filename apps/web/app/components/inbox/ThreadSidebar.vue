@@ -41,7 +41,7 @@ function absoluteTime(timestamp: number): string {
 		<BriefElsewhere :thread-ref="{ kind: 'team', id: threadId }" class="card" />
 		<!-- Contact Card -->
 		<div v-if="contact" class="card">
-			<h2 class="text-lg font-medium text-text-primary mb-4">
+			<h2 class="text-base font-medium text-text-primary mb-4">
 				{{ t('dashboard.inbox.detail.contact') }}
 			</h2>
 			<div class="space-y-3">
@@ -70,7 +70,7 @@ function absoluteTime(timestamp: number): string {
 		<!-- Thread Details. Status is changed in the header (its one
 		     control) and not repeated here. -->
 		<div class="card">
-			<h2 class="text-lg font-medium text-text-primary mb-4">
+			<h2 class="text-base font-medium text-text-primary mb-4">
 				{{ t('dashboard.inbox.detail.details') }}
 			</h2>
 			<div class="space-y-3">

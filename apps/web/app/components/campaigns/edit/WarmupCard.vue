@@ -47,7 +47,7 @@ const remainingToday = computed(() =>
 		<div class="flex items-center gap-3 mb-4">
 			<UiIconBox :icon="FlameIcon" size="lg" variant="brand" rounded="xl" />
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.campaigns.detail.edit.warmup.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

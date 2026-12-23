@@ -252,7 +252,7 @@ async function keepHere() {
 			class="fixed z-(--z-menu) w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-xl border border-border-subtle bg-bg-elevated p-4 text-sm shadow-lg outline-none"
 			data-testid="why-here-popover"
 		>
-			<h3 :id="titleId" class="mb-3 font-semibold text-text-primary">{{ title }}</h3>
+			<h3 :id="titleId" class="mb-3 font-medium text-text-primary">{{ title }}</h3>
 			<p v-if="isLoading && !why" class="text-text-tertiary">{{ t('postbox.explain.loading') }}</p>
 			<p v-else-if="!why" class="text-text-secondary" data-testid="why-here-empty">
 				{{ t('postbox.explain.empty') }}

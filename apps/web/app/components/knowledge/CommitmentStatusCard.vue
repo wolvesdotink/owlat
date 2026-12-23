@@ -43,7 +43,7 @@ async function saveCommitmentStatus(next: CommitmentStatus) {
 
 <template>
 	<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-		<h3 class="mb-3 text-sm font-semibold text-text-primary">
+		<h3 class="mb-3 text-sm font-medium text-text-primary">
 			{{ t('dashboard.knowledge.detail.commitmentStatus') }}
 		</h3>
 		<UiSelect

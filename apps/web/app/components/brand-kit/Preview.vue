@@ -110,7 +110,7 @@ const usesWebFont = computed(
 	<div class="card p-0 overflow-hidden xl:sticky xl:top-6">
 		<div class="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
 			<div class="min-w-0">
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.instance.brandKit.preview.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

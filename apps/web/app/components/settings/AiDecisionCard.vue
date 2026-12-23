@@ -131,7 +131,7 @@ watch(baseUrl, (value) => {
 
 <template>
 	<UiCard>
-		<h2 class="text-lg font-medium text-text-primary mb-1">
+		<h2 class="text-base font-medium text-text-primary mb-1">
 			{{ t('dashboard.admin.instance.aiProvider.decision.title') }}
 		</h2>
 		<p class="text-sm text-text-secondary mb-4">

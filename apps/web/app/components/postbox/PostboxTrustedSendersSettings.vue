@@ -20,7 +20,7 @@ const { entries, revoke, isSaving } = usePostboxImageAllowlist(mailboxId);
 <template>
 	<section v-if="entries.length > 0" class="card !p-0 mb-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">
+			<h2 class="text-base font-medium">
 				{{ t('components.postbox.postboxTrustedSendersSettings.heading') }}
 			</h2>
 			<p class="text-xs text-text-tertiary mt-0.5">

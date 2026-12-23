@@ -88,7 +88,7 @@ const isShown = computed(() => {
 		<!-- From sm up the list is always shown, so a plain heading names it; the
 		     disclosure exists only on a phone, where the list starts collapsed. -->
 		<div class="hidden w-full items-center gap-2 sm:flex">
-			<h2 class="text-xs font-medium uppercase tracking-wide text-text-secondary">
+			<h2 class="text-2xs font-medium uppercase tracking-wider text-text-secondary">
 				{{ t('components.team.items.title') }}
 			</h2>
 			<span class="ml-auto text-xs text-text-tertiary" data-testid="team-open-items-count">{{

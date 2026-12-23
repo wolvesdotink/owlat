@@ -74,11 +74,11 @@ const contactName = (contact: { firstName?: string | null; lastName?: string | n
 				>
 				<span
 					v-if="contactHasEmail(contact) && contactName(contact)"
-					class="block text-sm text-text-secondary truncate"
+					class="block text-xs text-text-secondary truncate"
 				>
 					{{ contactName(contact) }}
 				</span>
-				<span v-else-if="!contactHasEmail(contact)" class="block text-sm text-text-tertiary">
+				<span v-else-if="!contactHasEmail(contact)" class="block text-xs text-text-tertiary">
 					{{ t('dashboard.audience.contacts.index.noEmail') }}
 				</span>
 				<span class="block text-xs text-text-tertiary mt-0.5">

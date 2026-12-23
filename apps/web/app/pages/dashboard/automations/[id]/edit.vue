@@ -332,7 +332,7 @@ onUnmounted(() => {
 		<div v-else-if="!automation" class="flex-1 flex items-center justify-center">
 			<div class="text-center">
 				<CircleWarningIcon class="w-12 h-12 text-text-tertiary mx-auto mb-4" :stroke-width="1.5" />
-				<h2 class="text-xl font-semibold text-text-primary mb-2">
+				<h2 class="text-lg font-medium text-text-primary mb-2">
 					{{ t('dashboard.automations.detail.edit.notFound.title') }}
 				</h2>
 				<p class="text-text-secondary mb-4">

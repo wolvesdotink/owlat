@@ -45,7 +45,7 @@ const isDevBuild = computed(() => version.value === 'dev' || version.value === '
 	<div class="card">
 		<div class="flex items-start justify-between gap-6 flex-wrap">
 			<div class="min-w-0">
-				<h2 class="font-semibold text-text-primary mb-2">
+				<h2 class="text-base font-medium text-text-primary mb-2">
 					{{ t('components.system.versionCard.currentVersion') }}
 				</h2>
 				<div class="flex items-baseline gap-3 flex-wrap">

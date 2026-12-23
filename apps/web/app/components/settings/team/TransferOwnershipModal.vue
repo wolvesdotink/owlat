@@ -48,7 +48,7 @@ function confirm() {
 		<div class="flex items-center gap-3 mb-6">
 			<UiIconBox :icon="CrownIcon" size="sm" variant="brand" rounded="lg" />
 			<div>
-				<h2 id="transfer-ownership-title" class="text-lg font-semibold text-text-primary">
+				<h2 id="transfer-ownership-title" class="text-lg font-medium text-text-primary">
 					{{ t('dashboard.admin.team.transferModal.title') }}
 				</h2>
 				<p id="transfer-ownership-subtitle" class="text-sm text-text-secondary">
@@ -83,9 +83,7 @@ function confirm() {
 		<div>
 			<label class="label" for="confirm-transfer-ownership">
 				<I18nT keypath="dashboard.admin.team.transferModal.typeToConfirm" scope="global">
-					<template #phrase
-						><strong class="text-text-primary">{{ PHRASE }}</strong></template
-					>
+					<template #phrase><strong class="text-text-primary">{{ PHRASE }}</strong></template>
 				</I18nT>
 			</label>
 			<input

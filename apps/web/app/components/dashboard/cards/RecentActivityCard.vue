@@ -53,7 +53,7 @@ function getIcon(item: ActivityItem): IconComponent {
 		<div class="p-5">
 			<div class="flex items-center gap-2.5 mb-4">
 				<UiIconBox :icon="ActivityIcon" size="sm" variant="surface" />
-				<h3 class="text-sm font-semibold text-text-primary">
+				<h3 class="text-sm font-medium text-text-primary">
 					{{ t('components.dashboard.cards.recentActivityCard.title') }}
 				</h3>
 			</div>

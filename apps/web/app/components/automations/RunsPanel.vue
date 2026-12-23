@@ -201,7 +201,7 @@ const loadPrevRuns = () => {
 	<div ref="panel" class="card p-0 overflow-hidden">
 		<div class="px-6 py-4 border-b border-border-subtle">
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h3 class="text-lg font-medium text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.automations.detail.index.runs.title') }}
 				</h3>
 				<!-- Status filter: scrolls on a phone instead of widening the page -->

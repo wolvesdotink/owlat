@@ -193,7 +193,7 @@ const missingSpfInclude = computed(() => {
 
 <template>
 	<div class="pt-2" data-testid="external-receiving">
-		<h4 class="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
+		<h4 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
 			{{ t('components.domains.externalReceivingSection.heading') }}
 		</h4>
 

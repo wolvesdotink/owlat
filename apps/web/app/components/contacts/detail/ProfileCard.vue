@@ -28,7 +28,7 @@ const fieldId = useId();
 
 <template>
 	<div class="card">
-		<h2 class="text-lg font-medium text-text-primary mb-4">
+		<h2 class="text-base font-medium text-text-primary mb-4">
 			{{ t('dashboard.audience.contacts.detail.contactDetails') }}
 		</h2>
 

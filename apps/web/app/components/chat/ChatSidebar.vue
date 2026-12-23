@@ -74,7 +74,7 @@ const visibleDms = computed(() => props.dms.filter((d) => matchesQuery(d.display
 	<div class="flex flex-col h-full bg-bg-elevated border-r border-border-subtle">
 		<!-- Header -->
 		<div class="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
-			<h2 class="text-sm font-semibold text-text-primary">
+			<h2 class="text-sm font-medium text-text-primary">
 				{{ t('components.chat.chatSidebar.title') }}
 			</h2>
 			<UiTooltip :text="t('components.chat.chatSidebar.mentions')">

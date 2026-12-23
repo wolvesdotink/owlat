@@ -154,7 +154,7 @@ const registrationSettled = computed(
 				<!-- Mouse-only by design: the disclosure above is the keyboard route. -->
 				<div class="relative min-w-0 cursor-pointer" @click="toggleFromText">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-						<h3 class="font-medium text-text-primary break-all">{{ domain.domain }}</h3>
+						<h3 class="text-sm font-medium text-text-primary break-all">{{ domain.domain }}</h3>
 						<span
 							:class="[
 								'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border',

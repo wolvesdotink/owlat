@@ -120,7 +120,7 @@ async function runPending() {
 	<div class="card">
 		<div class="flex items-start justify-between gap-4 flex-wrap mb-4">
 			<div class="min-w-0">
-				<h2 class="font-semibold text-text-primary mb-1">
+				<h2 class="text-base font-medium text-text-primary mb-1">
 					{{ t('components.system.migrationsCard.title') }}
 				</h2>
 				<p class="text-caption text-text-tertiary max-w-2xl">
@@ -197,7 +197,7 @@ async function runPending() {
 			</div>
 
 			<div v-for="release in releases" :key="release.version" class="mt-4 first:mt-0">
-				<h3 class="text-xs font-medium uppercase tracking-wide text-text-tertiary mb-1">
+				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary mb-1">
 					{{ t('components.system.migrationsCard.introducedIn', { version: release.version }) }}
 				</h3>
 				<ul class="divide-y divide-border-subtle">

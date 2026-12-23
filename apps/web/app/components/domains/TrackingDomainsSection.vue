@@ -180,7 +180,7 @@ const handleVerify = async (id: Id<'trackingDomains'>) => {
 		     and the action pill wraps with them. -->
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.domains.trackingDomainsSection.title') }}
 				</h2>
 				<p class="mt-1 text-sm text-text-secondary">
@@ -203,7 +203,7 @@ const handleVerify = async (id: Id<'trackingDomains'>) => {
 			<div class="flex gap-4">
 				<UiIconBox :icon="LinkIcon" size="sm" variant="brand" rounded="lg" />
 				<div>
-					<h3 class="font-medium text-text-primary mb-1">
+					<h3 class="text-sm font-medium text-text-primary mb-1">
 						{{ t('components.domains.trackingDomainsSection.info.title') }}
 					</h3>
 					<I18nT
@@ -288,7 +288,7 @@ const handleVerify = async (id: Id<'trackingDomains'>) => {
 						<!-- Mouse-only by design: the disclosure above is the keyboard route. -->
 						<div class="relative min-w-0 cursor-pointer" @click="toggleFromText($event, td._id)">
 							<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-								<h3 class="font-medium text-text-primary break-all">{{ td.domain }}</h3>
+								<h3 class="text-sm font-medium text-text-primary break-all">{{ td.domain }}</h3>
 								<span
 									:class="[
 										'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border',

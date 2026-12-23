@@ -112,7 +112,7 @@ usePostboxMarkReadCommands('label', mailboxId, () =>
 					<header
 						class="border-b border-border-subtle px-4 py-3 flex items-center justify-between gap-2"
 					>
-						<h2 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-text-primary">
+						<h2 class="flex min-w-0 items-center gap-2 text-sm font-medium text-text-primary">
 							<span
 								v-if="currentLabel"
 								class="h-2 w-2 flex-shrink-0 rounded-full"

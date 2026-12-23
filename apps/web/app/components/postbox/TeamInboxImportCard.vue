@@ -110,7 +110,7 @@ const errorPreview = computed(() => {
 <template>
 	<div data-testid="team-inbox-import" class="space-y-4">
 		<div>
-			<h3 class="font-semibold text-text-primary">
+			<h3 class="text-base font-medium text-text-primary">
 				{{ t('dashboard.admin.team.inboxes.import.title') }}
 			</h3>
 			<p class="text-sm text-text-secondary mt-1">

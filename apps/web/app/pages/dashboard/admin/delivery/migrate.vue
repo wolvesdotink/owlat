@@ -188,7 +188,7 @@ const STATE_CLASS: Readonly<Record<MigrationStepState, string>> = {
 					/>
 					<div class="min-w-0 flex-1 space-y-3">
 						<div>
-							<h2 class="text-base font-semibold text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ localized(step.title) }}
 								<!-- The icon and its colour carry the state; this says it in words. -->
 								<span class="sr-only">

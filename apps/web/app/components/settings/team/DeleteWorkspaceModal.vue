@@ -48,7 +48,7 @@ function confirm() {
 		<div class="flex items-center gap-3 mb-6">
 			<UiIconBox :icon="TriangleWarningIcon" size="sm" variant="error" rounded="lg" />
 			<div>
-				<h2 id="delete-workspace-title" class="text-lg font-semibold text-text-primary">
+				<h2 id="delete-workspace-title" class="text-lg font-medium text-text-primary">
 					{{ t('dashboard.admin.team.deleteModal.title') }}
 				</h2>
 				<p id="delete-workspace-subtitle" class="text-sm text-text-secondary">
@@ -76,9 +76,7 @@ function confirm() {
 		<div>
 			<label class="label" for="confirm-delete-org">
 				<I18nT keypath="dashboard.admin.team.deleteModal.typeToConfirm" scope="global">
-					<template #phrase
-						><strong class="text-error">{{ PHRASE }}</strong></template
-					>
+					<template #phrase><strong class="text-error">{{ PHRASE }}</strong></template>
 				</I18nT>
 			</label>
 			<input

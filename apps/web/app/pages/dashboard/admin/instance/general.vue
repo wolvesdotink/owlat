@@ -424,7 +424,7 @@ const timezones = computed(() => instanceTimezoneSelectOptions(t));
 		<!-- Connected workspaces (desktop only) -->
 		<div v-if="isDesktop" class="mt-8">
 			<div class="mb-4">
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.instance.general.connectedWorkspaces') }}
 				</h2>
 				<p class="text-sm text-text-secondary mt-0.5">

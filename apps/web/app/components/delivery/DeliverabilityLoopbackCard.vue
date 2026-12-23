@@ -109,7 +109,7 @@ function start() {
 				<div class="flex items-start gap-3">
 					<UiIconBox :icon="PaperPlaneIcon" size="sm" variant="surface" rounded="lg" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('components.delivery.deliverabilityLoopbackCard.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">
@@ -223,7 +223,7 @@ function start() {
 				v-if="latest && !isInFlight"
 				class="rounded-xl border border-border-subtle bg-bg-deep/30 p-4 sm:p-5"
 			>
-				<h3 class="font-semibold text-text-primary">
+				<h3 class="text-sm font-medium text-text-primary">
 					{{
 						latest.status === 'passed'
 							? t('components.delivery.deliverabilityLoopbackCard.resultPassedTitle')

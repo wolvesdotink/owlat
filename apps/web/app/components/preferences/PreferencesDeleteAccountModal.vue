@@ -74,7 +74,7 @@ const handleDeleteAccount = async () => {
 		<div class="flex items-center gap-3 mb-6">
 			<UiIconBox :icon="TriangleWarningIcon" size="sm" variant="error" rounded="lg" />
 			<div>
-				<h2 id="delete-account-title" class="text-lg font-semibold text-text-primary">
+				<h2 id="delete-account-title" class="text-lg font-medium text-text-primary">
 					{{ t('dashboard.preferences.account.deleteModalTitle') }}
 				</h2>
 				<p id="delete-account-subtitle" class="text-sm text-text-secondary">
@@ -119,9 +119,7 @@ const handleDeleteAccount = async () => {
 				class="label"
 				for="confirm-delete"
 			>
-				<template #word
-					><strong class="text-error">{{ confirmWord }}</strong></template
-				>
+				<template #word><strong class="text-error">{{ confirmWord }}</strong></template>
 			</I18nT>
 			<input
 				id="confirm-delete"

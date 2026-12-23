@@ -54,7 +54,7 @@ const formatScheduleDate = (dateStr: string, timeStr: string): string => {
 
 <template>
 	<div class="card p-6">
-		<h3 class="text-lg font-semibold text-text-primary mb-4">
+		<h3 class="text-base font-medium text-text-primary mb-4">
 			{{ t('components.campaigns.steps.reviewStep.whenToSend') }}
 		</h3>
 

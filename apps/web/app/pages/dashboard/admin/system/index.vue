@@ -144,7 +144,7 @@ watch(updateState, (state) => {
 		<div class="card">
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div class="min-w-0">
-					<h2 class="font-semibold text-text-primary mb-2">
+					<h2 class="text-base font-medium text-text-primary mb-2">
 						{{ t('dashboard.admin.system.index.updates.title') }}
 					</h2>
 
@@ -225,7 +225,7 @@ watch(updateState, (state) => {
 						<div class="flex items-start gap-3">
 							<CircleInfoIcon class="w-5 h-5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
 							<div class="min-w-0 space-y-2 text-sm leading-relaxed text-text-secondary">
-								<h3 class="font-semibold text-text-primary">
+								<h3 class="font-medium text-text-primary">
 									{{ t('dashboard.admin.system.index.updates.beforeUpdate') }}
 								</h3>
 								<template v-for="(block, bi) in releaseNotes.upgrading" :key="bi">
@@ -324,7 +324,7 @@ watch(updateState, (state) => {
 			<h2
 				ref="confirmHeading"
 				tabindex="-1"
-				class="text-base font-semibold text-text-primary mb-2 focus:outline-none"
+				class="text-base font-medium text-text-primary mb-2 focus:outline-none"
 			>
 				{{ t('dashboard.admin.system.index.confirm.title', { version: pendingTargetVersion }) }}
 			</h2>
@@ -366,7 +366,7 @@ watch(updateState, (state) => {
 			<div class="flex items-start gap-3">
 				<CircleCheckIcon class="w-6 h-6 text-success shrink-0" />
 				<div>
-					<h2 class="font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.system.index.success.title') }}
 					</h2>
 					<p class="mt-1 text-sm text-text-secondary">
@@ -386,7 +386,7 @@ watch(updateState, (state) => {
 			<div class="flex items-start gap-3">
 				<TriangleWarningIcon class="w-6 h-6 text-warning shrink-0" aria-hidden="true" />
 				<div class="flex-1 min-w-0">
-					<h2 class="font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.system.index.started.title') }}
 					</h2>
 					<I18nT
@@ -416,7 +416,7 @@ watch(updateState, (state) => {
 			<div class="flex items-start gap-3">
 				<CircleCloseIcon class="w-6 h-6 text-error shrink-0" />
 				<div class="flex-1 min-w-0">
-					<h2 class="font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.system.index.failure.title') }}
 					</h2>
 					<p class="mt-1 text-sm text-error break-words">{{ updateError }}</p>

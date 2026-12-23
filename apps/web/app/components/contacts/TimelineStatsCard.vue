@@ -23,7 +23,7 @@ function channelName(channel: string): string {
 <template>
 	<div class="card">
 		<!-- Titled like the sidebar's other cards (Details, Topics): no icon box. -->
-		<h2 class="text-lg font-medium text-text-primary mb-4">
+		<h2 class="text-base font-medium text-text-primary mb-4">
 			{{ t('components.contacts.timelineStatsCard.title') }}
 		</h2>
 

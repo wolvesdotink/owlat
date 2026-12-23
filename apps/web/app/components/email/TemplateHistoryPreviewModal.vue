@@ -32,7 +32,7 @@ const titleId = useId();
 		<div class="flex items-center gap-3 mb-4">
 			<UiIconBox :icon="HistoryIcon" size="sm" variant="brand" rounded="lg" />
 			<div class="min-w-0">
-				<h2 :id="titleId" class="text-lg font-semibold text-text-primary truncate">
+				<h2 :id="titleId" class="text-lg font-medium text-text-primary truncate">
 					{{ version?.name }}
 				</h2>
 				<p class="text-sm text-text-secondary truncate">

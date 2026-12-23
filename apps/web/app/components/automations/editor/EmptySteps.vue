@@ -13,7 +13,7 @@ const { t } = useI18n();
 		<div class="w-16 h-16 mx-auto mb-4 rounded-full bg-bg-surface flex items-center justify-center">
 			<ZapIcon class="w-8 h-8 text-text-tertiary" :stroke-width="1.5" />
 		</div>
-		<h3 class="text-lg font-semibold text-text-primary mb-2">
+		<h3 class="text-lg font-medium text-text-primary mb-2">
 			{{ t('dashboard.automations.detail.edit.empty.title') }}
 		</h3>
 		<p class="text-text-secondary mb-4">

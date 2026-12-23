@@ -95,7 +95,7 @@ async function onRemove(id: Id<'pushSubscriptions'>) {
 		data-testid="web-push-settings"
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t(`${KEY}.heading`) }}</h2>
+			<h2 class="text-base font-medium">{{ t(`${KEY}.heading`) }}</h2>
 			<p class="text-xs text-text-tertiary mt-0.5">{{ t(`${KEY}.intro`) }}</p>
 		</header>
 

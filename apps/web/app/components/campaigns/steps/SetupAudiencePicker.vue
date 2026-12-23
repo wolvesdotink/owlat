@@ -178,7 +178,7 @@ const nonEligibleRecipients = computed(() => {
 <template>
 	<div class="card p-6">
 		<div class="mb-6">
-			<h2 class="text-xl font-semibold text-text-primary">{{ t(`${prefix}.title`) }}</h2>
+			<h2 class="text-base font-medium text-text-primary">{{ t(`${prefix}.title`) }}</h2>
 			<p class="text-text-secondary mt-1">{{ t(`${prefix}.subtitle`) }}</p>
 		</div>
 

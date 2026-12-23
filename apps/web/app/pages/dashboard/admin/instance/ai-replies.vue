@@ -214,7 +214,7 @@ const { data: feedbackStats } = useConvexQuery(api.autonomy.feedback.getFeedback
 				<section id="ai-reply-mode" class="card" aria-labelledby="ai-replies-mode-heading">
 					<div class="flex items-start justify-between gap-4 mb-4">
 						<div>
-							<h2 id="ai-replies-mode-heading" class="text-lg font-medium text-text-primary">
+							<h2 id="ai-replies-mode-heading" class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.instance.aiReplies.mode.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary mt-1">
@@ -270,7 +270,7 @@ const { data: feedbackStats } = useConvexQuery(api.autonomy.feedback.getFeedback
 					aria-labelledby="ai-replies-when-heading"
 					data-testid="ai-replies-when"
 				>
-					<h2 id="ai-replies-when-heading" class="text-lg font-medium text-text-primary mb-1">
+					<h2 id="ai-replies-when-heading" class="text-base font-medium text-text-primary mb-1">
 						{{ t('dashboard.admin.instance.aiReplies.when.title') }}
 					</h2>
 
@@ -370,7 +370,7 @@ const { data: feedbackStats } = useConvexQuery(api.autonomy.feedback.getFeedback
 					<AiReplyCategoryRules v-if="rulesEnabled" :mode="mode" />
 
 					<section v-else class="card" data-testid="ai-replies-rules-off">
-						<h2 class="text-lg font-medium text-text-primary mb-1">
+						<h2 class="text-base font-medium text-text-primary mb-1">
 							{{ t('dashboard.admin.instance.aiReplies.rules.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">
@@ -384,7 +384,7 @@ const { data: feedbackStats } = useConvexQuery(api.autonomy.feedback.getFeedback
 
 				<!-- How replies read -->
 				<section class="card" aria-labelledby="ai-replies-tone-heading">
-					<h2 id="ai-replies-tone-heading" class="text-lg font-medium text-text-primary mb-1">
+					<h2 id="ai-replies-tone-heading" class="text-base font-medium text-text-primary mb-1">
 						{{ t('dashboard.admin.instance.aiReplies.tone.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary mb-6">

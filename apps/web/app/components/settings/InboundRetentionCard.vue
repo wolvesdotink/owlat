@@ -78,7 +78,7 @@ async function onSelect(next: InboundRawRetentionDays | null) {
 			<div class="flex items-center gap-3 pb-4">
 				<UiIconBox :icon="ArchiveIcon" size="sm" variant="surface" rounded="lg" />
 				<div class="min-w-0">
-					<h2 class="text-lg font-medium text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('components.settings.inboundRetentionCard.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">

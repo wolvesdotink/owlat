@@ -70,7 +70,7 @@ const backfillStatusVariant = computed(() => {
 });
 const backfillBadgeVariant = computed(
 	() =>
-		(({ brand: 'default', success: 'success', danger: 'error', neutral: 'neutral' }) as const)[
+		({ brand: 'default', success: 'success', danger: 'error', neutral: 'neutral' } as const)[
 			backfillStatusVariant.value
 		] ?? 'neutral'
 );
@@ -81,7 +81,7 @@ const backfillBadgeVariant = computed(
 	<div v-if="backfillJob" class="card">
 		<div class="flex items-start justify-between gap-4 mb-1">
 			<div>
-				<h2 class="text-lg font-medium text-text-primary mb-1">
+				<h2 class="text-base font-medium text-text-primary mb-1">
 					{{ t('dashboard.admin.instance.agent.backfill.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

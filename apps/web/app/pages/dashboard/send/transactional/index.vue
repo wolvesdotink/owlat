@@ -230,7 +230,7 @@ const rowActions = computed<TemplateRowAction<EmailRow>[]>(() => [
 		</template>
 
 		<template #actions>
-			<UiButton v-if="canManage" size="sm" @click="isCreateOpen = true">
+			<UiButton v-if="canManage" @click="isCreateOpen = true">
 				<template #iconLeft>
 					<PlusIcon class="w-4 h-4" />
 				</template>
@@ -320,14 +320,14 @@ const rowActions = computed<TemplateRowAction<EmailRow>[]>(() => [
 					<td class="px-6 py-4">
 						<div class="flex flex-col">
 							<span class="text-text-primary font-medium">{{ item.name }}</span>
-							<span class="text-text-tertiary text-sm">{{
+							<span class="text-text-tertiary text-xs">{{
 								item.subject || t('shared.templateList.noSubject')
 							}}</span>
 						</div>
 					</td>
 					<td class="px-6 py-4">
 						<code
-							class="px-2 py-1 rounded bg-bg-surface text-text-secondary text-sm font-mono whitespace-nowrap"
+							class="px-2 py-1 rounded bg-bg-surface text-text-secondary text-xs font-mono whitespace-nowrap"
 						>
 							{{ item.slug }}
 						</code>

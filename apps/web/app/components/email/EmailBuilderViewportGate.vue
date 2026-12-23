@@ -17,7 +17,7 @@ const { t } = useI18n();
 				rounded="full"
 				class="mb-4 mx-auto"
 			/>
-			<h2 class="text-xl font-semibold text-text-primary">
+			<h2 class="text-lg font-medium text-text-primary">
 				{{ t('components.email.emailBuilderViewportGate.title') }}
 			</h2>
 			<p class="text-text-secondary mt-2">

@@ -421,7 +421,7 @@ const createdOn = computed(() =>
 			class="border-t border-border-subtle bg-bg-surface/40 p-5 last:rounded-b-(--radius-card) space-y-4"
 		>
 			<div>
-				<h3 class="font-semibold text-text-primary">
+				<h3 class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.team.inboxes.reconnectPanel.title') }}
 				</h3>
 				<p class="text-sm text-text-secondary mt-1">

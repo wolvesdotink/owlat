@@ -60,7 +60,7 @@ const { t } = useI18n();
 			{{ t('components.postbox.postboxMovePickerDialog.noOtherFolders') }}
 		</p>
 		<template v-if="mailboxes.length > 0">
-			<h3 class="mt-4 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-text-tertiary">
+			<h3 class="mt-4 mb-1 px-3 text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 				{{ t('components.postbox.postboxMovePickerDialog.otherMailboxes') }}
 			</h3>
 			<ul class="space-y-1">

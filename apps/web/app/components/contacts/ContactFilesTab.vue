@@ -72,7 +72,7 @@ const sourceIcon = (sourceType: string): IconComponent => {
 <template>
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="text-lg font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.contacts.contactFilesTab.title') }}
 			</h2>
 			<span v-if="files" class="text-xs text-text-tertiary">

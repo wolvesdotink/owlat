@@ -70,13 +70,13 @@ const groupStarts = computed(() => {
 					<tr class="border-b border-border-subtle bg-bg-surface/50">
 						<!-- Field column -->
 						<th
-							class="px-4 py-3 text-left text-sm font-medium text-text-secondary sticky left-0 bg-bg-elevated min-w-[200px]"
+							class="px-4 py-3 text-left text-xs font-medium text-text-secondary sticky left-0 bg-bg-elevated min-w-[200px]"
 						>
 							{{ t('components.translation.manager.fieldColumn') }}
 						</th>
 
 						<!-- Default language column -->
-						<th class="px-4 py-3 text-left text-sm font-medium text-text-secondary min-w-[250px]">
+						<th class="px-4 py-3 text-left text-xs font-medium text-text-secondary min-w-[250px]">
 							<div class="flex items-center gap-2">
 								<span>{{ nativeLabelOf(defaultLanguage) }}</span>
 								<span class="text-xs text-brand bg-brand/10 px-1.5 py-0.5 rounded">{{
@@ -89,7 +89,7 @@ const groupStarts = computed(() => {
 						<th
 							v-for="lang in languages"
 							:key="lang"
-							class="px-4 py-3 text-left text-sm font-medium text-text-secondary min-w-[250px]"
+							class="px-4 py-3 text-left text-xs font-medium text-text-secondary min-w-[250px]"
 						>
 							<div class="flex items-center justify-between">
 								<div class="flex flex-col">
@@ -136,7 +136,7 @@ const groupStarts = computed(() => {
 						</th>
 
 						<!-- Add language column -->
-						<th class="px-4 py-3 text-left text-sm font-medium text-text-secondary min-w-[150px]">
+						<th class="px-4 py-3 text-left text-xs font-medium text-text-secondary min-w-[150px]">
 							<UiDropdownMenu
 								v-if="availableLanguages.length > 0"
 								v-model:open="addLanguageDropdownOpen"

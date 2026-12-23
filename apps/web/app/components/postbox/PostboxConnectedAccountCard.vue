@@ -188,7 +188,7 @@ const showCard = computed(
 		data-testid="connected-account-card"
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 id="connected-account-heading" class="font-semibold">
+			<h2 id="connected-account-heading" class="text-base font-medium">
 				{{ t('components.postbox.postboxConnectedAccountCard.heading') }}
 			</h2>
 		</header>

@@ -49,22 +49,22 @@ const { t } = useI18n();
 						/>
 					</th>
 					<th
-						class="text-left px-6 py-4 density-compact:py-2 text-sm font-medium text-text-secondary"
+						class="text-left px-6 py-3 density-compact:py-2 text-xs font-medium text-text-secondary"
 					>
 						{{ t('common.email') }}
 					</th>
 					<th
-						class="text-left px-6 py-4 density-compact:py-2 text-sm font-medium text-text-secondary"
+						class="text-left px-6 py-3 density-compact:py-2 text-xs font-medium text-text-secondary"
 					>
 						{{ t('dashboard.audience.contacts.index.table.firstName') }}
 					</th>
 					<th
-						class="text-left px-6 py-4 density-compact:py-2 text-sm font-medium text-text-secondary"
+						class="text-left px-6 py-3 density-compact:py-2 text-xs font-medium text-text-secondary"
 					>
 						{{ t('dashboard.audience.contacts.index.table.lastName') }}
 					</th>
 					<th
-						class="text-left px-6 py-4 density-compact:py-2 text-sm font-medium text-text-secondary"
+						class="text-left px-6 py-3 density-compact:py-2 text-xs font-medium text-text-secondary"
 						:aria-sort="sortApplies ? createdAriaSort : undefined"
 					>
 						<UiTooltip

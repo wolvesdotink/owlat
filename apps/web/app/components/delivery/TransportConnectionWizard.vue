@@ -269,7 +269,7 @@ watch(
 				<div class="flex items-center gap-3">
 					<UiIconBox :icon="PlugIcon" size="sm" variant="surface" rounded="lg" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t(entryCopy.title) }}
 							<span v-if="!checksOnly" class="text-sm font-normal text-text-tertiary">
 								{{ t('components.delivery.transportConnectionWizard.optionalSuffix') }}
@@ -350,7 +350,7 @@ watch(
 				<h3
 					ref="headingRef"
 					tabindex="-1"
-					class="text-base font-semibold text-text-primary outline-none"
+					class="text-sm font-medium text-text-primary outline-none"
 				>
 					{{ t(currentStep.title) }}
 				</h3>

@@ -341,7 +341,7 @@ async function changePreset(
 				</UiCard>
 
 				<UiCard>
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.controls.pickCell') }}
 					</h2>
 					<div class="mt-3 flex flex-wrap gap-2">
@@ -424,7 +424,7 @@ async function changePreset(
 				</UiCard>
 
 				<UiCard id="ramp-presets">
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.controls.howHard') }}
 					</h2>
 					<div class="mt-3 space-y-5">
@@ -442,7 +442,7 @@ async function changePreset(
 				</UiCard>
 
 				<UiCard>
-					<h2 :id="noticesHeadingId" class="text-base font-semibold text-text-primary">
+					<h2 :id="noticesHeadingId" class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.controls.pullBacks') }}
 					</h2>
 					<UiQueryBoundary

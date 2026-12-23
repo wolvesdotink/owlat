@@ -180,7 +180,7 @@ const errorTrend = computed<'up' | 'down' | 'stable'>(() => {
 				<!-- Section 1: Circuit Breaker Status -->
 				<section>
 					<div class="mb-4">
-						<h2 class="text-lg font-medium text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.instance.agentHealth.circuitBreakers.title') }}
 						</h2>
 						<p class="text-sm text-text-tertiary mt-1">
@@ -203,7 +203,7 @@ const errorTrend = computed<'up' | 'down' | 'stable'>(() => {
 				<!-- Section 2: Key Metrics Grid -->
 				<section>
 					<div class="mb-4">
-						<h2 class="text-lg font-medium text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.instance.agentHealth.keyMetrics.title') }}
 						</h2>
 						<p class="text-sm text-text-tertiary mt-1">
@@ -261,7 +261,7 @@ const errorTrend = computed<'up' | 'down' | 'stable'>(() => {
 				<!-- Section 3: Metric History -->
 				<section>
 					<div class="mb-4">
-						<h2 class="text-lg font-medium text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.instance.agentHealth.history.title') }}
 						</h2>
 						<p class="text-sm text-text-tertiary mt-1">

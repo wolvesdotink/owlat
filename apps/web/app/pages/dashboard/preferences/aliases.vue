@@ -122,7 +122,9 @@ async function confirmRemove() {
 
 		<section v-if="mailboxId" class="card !p-0">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.aliases.activeAliases') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('dashboard.preferences.aliases.activeAliases') }}
+				</h2>
 			</header>
 			<div v-if="isLoading" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />

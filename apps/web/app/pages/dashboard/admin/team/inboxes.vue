@@ -215,7 +215,7 @@ async function confirmPurge() {
 				rounded="full"
 				class="mb-4 mx-auto"
 			/>
-			<h2 class="font-semibold text-text-primary">
+			<h2 class="text-lg font-medium text-text-primary">
 				{{ t('dashboard.admin.team.inboxes.empty.title') }}
 			</h2>
 			<I18nT

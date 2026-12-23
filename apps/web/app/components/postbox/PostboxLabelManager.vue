@@ -78,7 +78,7 @@ watch(
 		<div class="h-px bg-border-subtle my-5" role="separator" />
 
 		<section>
-			<h3 class="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">
+			<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary mb-2">
 				{{ t('components.postbox.postboxFolderRail.labelsHeading') }}
 			</h3>
 

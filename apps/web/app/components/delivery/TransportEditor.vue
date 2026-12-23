@@ -282,11 +282,11 @@ function cancel() {
 <template>
 	<UiCard padding="none" overflow="hidden">
 		<template #header>
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-3">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="flex min-w-0 flex-[1_1_16rem] items-center gap-3">
 					<UiIconBox :icon="PencilIcon" size="sm" variant="surface" rounded="lg" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('components.delivery.transportEditor.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">
@@ -294,7 +294,13 @@ function cancel() {
 						</p>
 					</div>
 				</div>
-				<UiButton v-if="!isEditing" variant="secondary" size="sm" @click="isEditing = true">
+				<UiButton
+					v-if="!isEditing"
+					variant="secondary"
+					size="sm"
+					class="shrink-0 whitespace-nowrap"
+					@click="isEditing = true"
+				>
 					<template #iconLeft><Slider1Icon class="w-4 h-4" /></template>
 					{{ t('components.delivery.transportEditor.changeProvider') }}
 				</UiButton>

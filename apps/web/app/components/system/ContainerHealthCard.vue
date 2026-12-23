@@ -75,7 +75,7 @@ onMounted(() => {
 <template>
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('dashboard.admin.system.index.containers.title') }}
 			</h2>
 			<UiButton

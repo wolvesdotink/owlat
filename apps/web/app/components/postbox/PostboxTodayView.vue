@@ -272,7 +272,7 @@ function onModeSelect(mode: PostboxInboxMode) {
 				>
 					<PanelLeftIcon class="w-4 h-4" />
 				</button>
-				<h1 class="flex-1 min-w-0 text-lg font-semibold text-text-primary">
+				<h1 class="flex-1 min-w-0 text-lg font-medium text-text-primary">
 					{{ t('components.postbox.postboxTodayView.inbox') }}
 					<span class="font-normal text-text-tertiary tabular-nums">({{ shownCount }})</span>
 				</h1>
@@ -301,7 +301,7 @@ function onModeSelect(mode: PostboxInboxMode) {
 				:aria-label="t('postbox.priority.needsYou.title')"
 			>
 				<h2
-					class="flex items-baseline text-2xs font-semibold uppercase tracking-wider text-text-tertiary tabular-nums"
+					class="flex items-baseline text-2xs font-medium uppercase tracking-wider text-text-tertiary tabular-nums"
 				>
 					{{ t('postbox.priority.needsYou.title') }}
 					<NuxtLink
@@ -340,7 +340,7 @@ function onModeSelect(mode: PostboxInboxMode) {
 				id="postbox-today"
 				:aria-label="t('postbox.priority.everythingElse.title')"
 			>
-				<h2 class="text-2xs font-semibold uppercase tracking-wider text-text-tertiary">
+				<h2 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('postbox.priority.everythingElse.title') }}
 				</h2>
 				<div
@@ -420,7 +420,7 @@ function onModeSelect(mode: PostboxInboxMode) {
 					v-else-if="showPast"
 					:aria-label="t('components.postbox.postboxTodayView.pastMails')"
 				>
-					<h2 class="text-2xs font-semibold uppercase tracking-wider text-text-tertiary">
+					<h2 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 						{{ t('components.postbox.postboxTodayView.past') }}
 					</h2>
 					<div class="mt-2 rounded-lg border border-border-subtle bg-bg-surface overflow-hidden">

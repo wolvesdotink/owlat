@@ -39,7 +39,7 @@ const themeOptions = computed<
 	<section class="card mb-6">
 		<div class="mb-4">
 			<div class="flex items-center gap-2">
-				<h2 class="font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.preferences.preferencesAppearance.title') }}
 				</h2>
 				<SettingsResetToDefault

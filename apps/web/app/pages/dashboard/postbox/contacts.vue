@@ -187,7 +187,7 @@ function sourceOf(c: MailContact): ContactSource {
 		     squeezing the title and wrapping its own label. -->
 		<header class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
 			<div class="min-w-0 flex-[1_1_16rem]">
-				<h1 class="text-xl font-semibold text-text-primary">
+				<h1 class="text-lg font-medium text-text-primary">
 					{{ t('dashboard.postbox.contacts.title') }}
 				</h1>
 				<p class="text-sm text-text-secondary">{{ t('dashboard.postbox.contacts.subtitle') }}</p>

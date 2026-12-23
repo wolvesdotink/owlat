@@ -244,7 +244,7 @@ function testIcon(outcome: TestResult['outcome']): IconComponent {
 						<div class="flex items-start justify-between gap-4">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
-									<h2 class="text-lg font-medium text-text-primary truncate">{{ app.name }}</h2>
+									<h2 class="text-base font-medium text-text-primary truncate">{{ app.name }}</h2>
 									<UiBadge :variant="statusVariant(app.status)" dot>
 										{{ statusLabel(app.status) }}
 									</UiBadge>

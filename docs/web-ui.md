@@ -1,8 +1,29 @@
-# Web UI: form controls
+# Web UI: type sizes and form controls
+
+## Type sizes
+
+Things of the same rank on a page have the same size and weight. The dashboard
+shell sets the body size, `text-sm`, so an element that names no size gets it.
+Name a size only to leave the body size:
+
+| Role                                                                  | Classes                                         |
+| --------------------------------------------------------------------- | ----------------------------------------------- |
+| Page title                                                            | `UiPageHeader`                                  |
+| Dialog title, empty or error state, title of a compact pane or wizard | `text-lg font-medium`                           |
+| Section or card heading                                               | `text-base font-medium`                         |
+| Heading inside a section, name of a list or table row                 | `text-sm font-medium`                           |
+| Second line of a list or table row, column header                     | `text-xs`                                       |
+| Uppercase group label                                                 | `text-2xs font-medium uppercase tracking-wider` |
+
+Headings use `font-medium`. In lists, `font-semibold` means unread or needs
+attention, so a heading that uses it takes that meaning away. Public pages,
+sign-in and onboarding have their own, larger scale.
+
+## Form controls
 
 One way to build a button or a field in the dashboard (`apps/web/app`).
 `bun run lint:ui-controls` (`scripts/check-ui-controls.ts`) enforces the rules
-below; it runs in `ci:lint` and `check:changed`.
+in the sections below; it runs in `ci:lint` and `check:changed`.
 
 ## Buttons
 

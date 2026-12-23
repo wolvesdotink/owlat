@@ -213,7 +213,7 @@ const daysRemaining = computed(() => {
 
 			<!-- Profile -->
 			<div class="card">
-				<h2 class="text-lg font-semibold text-text-primary mb-1">
+				<h2 class="text-base font-medium text-text-primary mb-1">
 					{{ t('dashboard.preferences.account.profileTitle') }}
 				</h2>
 				<p class="text-sm text-text-secondary mb-4">

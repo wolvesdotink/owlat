@@ -44,7 +44,7 @@ const localized = useLocalized();
 		<div class="flex gap-3">
 			<TriangleWarningIcon class="w-5 h-5 text-warning shrink-0 mt-0.5" />
 			<div class="min-w-0 space-y-1.5">
-				<h3 class="font-medium text-text-primary">{{ localized(notice.title) }}</h3>
+				<h3 class="text-base font-medium text-text-primary">{{ localized(notice.title) }}</h3>
 				<!-- The backend's own sentence, verbatim: it names the relays. -->
 				<p class="text-sm text-text-secondary" data-testid="reference-relay-detail">
 					{{ notice.detail }}

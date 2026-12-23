@@ -78,7 +78,7 @@ const durationOptions = computed(() =>
 
 <template>
 	<div class="card p-6">
-		<h2 class="text-lg font-semibold text-text-primary mb-6">
+		<h2 class="text-base font-medium text-text-primary mb-6">
 			{{ t('components.campaigns.abTestConfig.title') }}
 		</h2>
 

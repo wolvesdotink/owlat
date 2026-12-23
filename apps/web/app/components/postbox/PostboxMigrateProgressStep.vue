@@ -40,7 +40,7 @@ function formatCount(value: number | undefined): string {
 			<div v-if="isPaused" data-testid="migrate-paused" class="flex items-center gap-3">
 				<UiIconBox :icon="ClockIcon" size="md" variant="brand" rounded="xl" />
 				<div>
-					<h2 class="font-semibold">
+					<h2 class="text-base font-medium">
 						{{ t('dashboard.postbox.migrate.pausedTitle', { when: resumesAtLabel }) }}
 					</h2>
 					<p class="text-sm text-text-secondary">
@@ -51,7 +51,7 @@ function formatCount(value: number | undefined): string {
 			<div v-else class="flex items-center gap-3">
 				<UiIconBox :icon="CloudDownloadIcon" size="md" variant="brand" rounded="xl" />
 				<div>
-					<h2 class="font-semibold">
+					<h2 class="text-base font-medium">
 						{{
 							isDiscovering
 								? t('dashboard.postbox.migrate.discoveringTitle')
@@ -102,7 +102,7 @@ function formatCount(value: number | undefined): string {
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="SparklesIcon" size="md" variant="success" rounded="xl" />
 				<div>
-					<h2 class="font-semibold">{{ t('dashboard.postbox.migrate.indexingTitle') }}</h2>
+					<h2 class="text-base font-medium">{{ t('dashboard.postbox.migrate.indexingTitle') }}</h2>
 					<p class="text-sm text-text-secondary">
 						{{ t('dashboard.postbox.migrate.indexingBody') }}
 					</p>

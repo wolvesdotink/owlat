@@ -144,7 +144,7 @@ const handleBackdropClick = () => {
 				<component :is="config.icon" class="w-6 h-6" />
 			</div>
 
-			<h3 :id="titleId" class="text-lg font-semibold text-text-primary mb-2">
+			<h3 :id="titleId" class="text-lg font-medium text-text-primary mb-2">
 				{{ resolvedTitle }}
 			</h3>
 

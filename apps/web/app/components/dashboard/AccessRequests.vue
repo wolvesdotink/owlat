@@ -48,7 +48,7 @@ async function resolve(requestId: Id<'accessRequests'>) {
 		<div class="flex items-center gap-3 mb-4">
 			<UiIconBox :icon="UserPlusCornerIcon" variant="surface" />
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.dashboard.accessRequests.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary mt-0.5">

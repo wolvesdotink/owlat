@@ -73,7 +73,7 @@ function getStatusLabel(channel: ChannelConfigRow): string {
 		<div class="p-5">
 			<div class="flex items-center gap-2.5 mb-4">
 				<UiIconBox :icon="BroadcastIcon" size="sm" variant="surface" />
-				<h3 class="text-sm font-semibold text-text-primary">
+				<h3 class="text-sm font-medium text-text-primary">
 					{{ t('components.dashboard.cards.channelHealth.title') }}
 				</h3>
 			</div>

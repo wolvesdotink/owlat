@@ -79,7 +79,7 @@ async function resolve(requestId: Id<'mailboxRequests'>) {
 		<div class="flex items-center gap-3 mb-4">
 			<UiIconBox :icon="MailboxIcon" variant="surface" />
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.dashboard.mailboxRequests.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary mt-0.5">

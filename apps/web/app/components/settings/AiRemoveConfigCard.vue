@@ -27,7 +27,7 @@ async function confirmRemove() {
 	<UiCard class="border-error/20">
 		<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div>
-				<h2 class="text-lg font-medium text-text-primary mb-1">
+				<h2 class="text-base font-medium text-text-primary mb-1">
 					{{ t('dashboard.admin.instance.aiProvider.remove.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

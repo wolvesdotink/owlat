@@ -80,7 +80,7 @@ const GATE_ICON: Record<ReadinessGateStatus, IconComponent> = {
 <template>
 	<section class="card !p-0 mb-6" aria-labelledby="postbox-sending-health-heading">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 id="postbox-sending-health-heading" class="font-semibold">
+			<h2 id="postbox-sending-health-heading" class="text-base font-medium">
 				{{ t('components.postbox.postboxSendingHealthCard.heading') }}
 			</h2>
 		</header>

@@ -57,7 +57,7 @@ const recentId = useId();
 						:snooze-returned-at="data.thread.snoozeReturnedAt"
 					/>
 				</div>
-				<h3 class="text-sm font-semibold text-text-primary truncate mt-0.5">
+				<h3 class="text-sm font-medium text-text-primary truncate mt-0.5">
 					{{ data.thread.subject }}
 				</h3>
 				<p class="text-xs text-text-tertiary truncate">

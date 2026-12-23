@@ -53,7 +53,7 @@ const SPAM_RATE_LABEL = {
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="GaugeIcon" size="lg" variant="brand" rounded="xl" />
 				<div>
-					<h2 class="text-lg font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('components.delivery.complianceTelemetryCard.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">

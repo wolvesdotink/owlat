@@ -165,7 +165,7 @@ const handleDelete = async () => {
 			>
 				<FileHelpIcon class="w-7 h-7 text-text-tertiary" :stroke-width="1.5" />
 			</div>
-			<h3 class="text-base font-medium text-text-primary">
+			<h3 class="text-lg font-medium text-text-primary">
 				{{ t('dashboard.knowledge.detail.notFoundTitle') }}
 			</h3>
 			<p class="text-sm text-text-secondary mt-1">
@@ -235,7 +235,7 @@ const handleDelete = async () => {
 				<div class="lg:col-span-2 space-y-6">
 					<!-- Content -->
 					<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-						<h3 class="text-sm font-semibold text-text-primary mb-3">
+						<h3 class="text-sm font-medium text-text-primary mb-3">
 							{{ t('dashboard.knowledge.detail.content') }}
 						</h3>
 						<p class="text-sm text-text-secondary whitespace-pre-wrap leading-relaxed">
@@ -248,7 +248,7 @@ const handleDelete = async () => {
 						v-if="entry.tags && entry.tags.length > 0"
 						class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5"
 					>
-						<h3 class="text-sm font-semibold text-text-primary mb-3">
+						<h3 class="text-sm font-medium text-text-primary mb-3">
 							{{ t('dashboard.knowledge.detail.tags') }}
 						</h3>
 						<div class="flex flex-wrap gap-2">
@@ -280,7 +280,7 @@ const handleDelete = async () => {
 
 					<!-- Confidence -->
 					<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-						<h3 class="text-sm font-semibold text-text-primary mb-3">
+						<h3 class="text-sm font-medium text-text-primary mb-3">
 							{{ t('dashboard.knowledge.detail.confidence') }}
 						</h3>
 						<div class="flex items-center gap-3">
@@ -302,7 +302,7 @@ const handleDelete = async () => {
 
 					<!-- Source -->
 					<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-						<h3 class="text-sm font-semibold text-text-primary mb-3">
+						<h3 class="text-sm font-medium text-text-primary mb-3">
 							{{ t('dashboard.knowledge.detail.source') }}
 						</h3>
 						<div class="flex items-center gap-2">
@@ -325,7 +325,7 @@ const handleDelete = async () => {
 
 					<!-- Dates -->
 					<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-						<h3 class="text-sm font-semibold text-text-primary mb-3">
+						<h3 class="text-sm font-medium text-text-primary mb-3">
 							{{ t('dashboard.knowledge.detail.details') }}
 						</h3>
 						<dl class="space-y-2.5 text-sm">

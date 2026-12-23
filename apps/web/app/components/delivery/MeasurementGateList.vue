@@ -71,7 +71,7 @@ const rows = computed(() =>
 
 <template>
 	<div>
-		<h4 class="text-sm font-semibold text-text-primary">
+		<h4 class="text-sm font-medium text-text-primary">
 			{{ t('components.delivery.measurementGateList.title') }}
 		</h4>
 		<!--

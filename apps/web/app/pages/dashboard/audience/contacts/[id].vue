@@ -348,7 +348,7 @@ async function handleRemoveSuppression() {
 					<div v-if="isProfileTab && canAnnotateContacts" class="card">
 						<div class="flex items-start justify-between gap-4 mb-3">
 							<div>
-								<h2 class="text-lg font-medium text-text-primary">
+								<h2 class="text-base font-medium text-text-primary">
 									{{ t('dashboard.audience.contacts.detail.teamNote.title') }}
 								</h2>
 								<p class="text-sm text-text-secondary">
@@ -411,7 +411,7 @@ async function handleRemoveSuppression() {
 
 					<!-- Metadata Card -->
 					<div v-if="isAdmin" class="card">
-						<h2 class="text-lg font-medium text-text-primary mb-4">
+						<h2 class="text-base font-medium text-text-primary mb-4">
 							{{ t('dashboard.audience.contacts.detail.details') }}
 						</h2>
 

@@ -19,7 +19,7 @@ const { url, openFailed, openInBrowser } = useInstanceTransportPage();
 	>
 		<div v-if="!compact" class="flex items-center gap-3">
 			<ServerIcon class="w-5 h-5 text-text-tertiary shrink-0" aria-hidden="true" />
-			<h2 class="text-lg font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.delivery.instanceTransport.title') }}
 			</h2>
 		</div>

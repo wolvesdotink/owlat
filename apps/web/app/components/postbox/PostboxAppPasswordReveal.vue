@@ -43,7 +43,7 @@ function close() {
 					<KeyIcon class="w-5 h-5" />
 				</div>
 				<div class="flex-1">
-					<h2 :id="titleId" class="text-lg font-semibold">
+					<h2 :id="titleId" class="text-lg font-medium">
 						{{ t('components.postbox.postboxAppPasswordReveal.title') }}
 					</h2>
 					<I18nT
