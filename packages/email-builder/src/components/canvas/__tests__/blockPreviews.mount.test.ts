@@ -196,9 +196,9 @@ describe('social and spacer previews show what the email shows', () => {
 		const block = createBlock('social', defaultTheme);
 		const { host } = mountBlock(block);
 		const icon = host.querySelector('img')!;
-		expect(icon.getAttribute('src')).toBe('/social-icons/filled/twitter.png');
+		expect(icon.getAttribute('src')).toBe('/social-icons/badge/twitter.png');
 		expect(icon.getAttribute('alt')).toBe('X');
-		expect(icon.style.width).toBe('64px');
+		expect(icon.style.width).toBe('32px');
 		expect(host.textContent).not.toContain('Instagram');
 
 		Object.assign(block.content, { showLabels: true });

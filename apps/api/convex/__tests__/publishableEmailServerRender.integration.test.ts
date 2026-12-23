@@ -463,7 +463,7 @@ describe('default social icons', () => {
 				contactInfo: { email: 'reader@owlat.example' },
 			});
 			expect(sent.html).toContain(
-				'src="https://app.owlat.example/social-icons/filled/facebook.png"'
+				'src="https://app.owlat.example/social-icons/badge/facebook.png"'
 			);
 			expect(sent.html).not.toContain('src="/social-icons/');
 		} finally {

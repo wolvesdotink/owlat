@@ -6,10 +6,10 @@
  * Outlook, or as a vertical stack, with the network names next to the icons
  * when `showLabels` is set.
  *
- * `iconColor` and `iconStyle` draw nothing. The hosted icons are opaque images
- * in one style with fixed brand colours, so no colour behind them would show,
- * and mail clients cannot recolour an image. Both stay in the content type
- * because stored blocks and API callers send them.
+ * `iconColor` and `iconStyle` draw nothing. The hosted icons are images in one
+ * style with fixed brand colours, so a colour behind them would show only at
+ * their rounded corners, and mail clients cannot recolour an image. Both stay
+ * in the content type because stored blocks and API callers send them.
  *
  * Accepted at `root` and `container` placement — the builder offers the social
  * block in the container/hero add-block menu (`canBeInContainer: true`), and
@@ -37,7 +37,7 @@ import { checkShape, isString, isNumber, isArray, isOneOf } from '../../helpers/
 
 const SOCIAL_ALIGNS = ['left', 'center', 'right'] as const;
 const SOCIAL_ICON_STYLES = ['filled', 'outline'] as const;
-const DEFAULT_ICON_SIZE = 64;
+const DEFAULT_ICON_SIZE = 32;
 const DEFAULT_ICON_SPACING = 12;
 
 const PLATFORM_NAMES: Record<SocialPlatform, string> = Object.fromEntries(
@@ -51,11 +51,14 @@ const PLATFORM_NAMES: Record<SocialPlatform, string> = Object.fromEntries(
  * The image a link shows: the author's own, or the icon the web app serves
  * from `apps/web/public/social-icons`. `assetBaseUrl` is that app's absolute
  * origin ('' keeps the path site-relative for previews inside the app).
+ *
+ * The files in `social-icons/filled` next to `badge` must stay: delivered
+ * emails load them from there, and an email in an inbox cannot be changed.
  */
 export const socialIconUrl = (
 	link: Pick<SocialLink, 'platform' | 'iconUrl'>,
 	assetBaseUrl = ''
-): string => link.iconUrl || `${assetBaseUrl}/social-icons/filled/${link.platform}.png`;
+): string => link.iconUrl || `${assetBaseUrl}/social-icons/badge/${link.platform}.png`;
 
 const LABEL_FONT_SIZE = 14;
 const LABEL_GAP = 8;

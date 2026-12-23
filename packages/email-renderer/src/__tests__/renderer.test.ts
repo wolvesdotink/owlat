@@ -1411,25 +1411,25 @@ describe('assetBaseUrl', () => {
 	};
 
 	it('keeps the default icons site-relative without one', () => {
-		expect(renderEmailHtml([socialBlock])).toContain('src="/social-icons/filled/facebook.png"');
+		expect(renderEmailHtml([socialBlock])).toContain('src="/social-icons/badge/facebook.png"');
 	});
 
 	it('prefixes the default icons with the origin, without a doubled slash', () => {
 		const html = renderEmailHtml([socialBlock], { assetBaseUrl: 'https://app.owlat.example/' });
-		expect(html).toContain('src="https://app.owlat.example/social-icons/filled/facebook.png"');
+		expect(html).toContain('src="https://app.owlat.example/social-icons/badge/facebook.png"');
 	});
 
 	it('drops a query or fragment from the base', () => {
 		const html = renderEmailHtml([socialBlock], {
 			assetBaseUrl: 'https://app.owlat.example/?x=1#top',
 		});
-		expect(html).toContain('src="https://app.owlat.example/social-icons/filled/facebook.png"');
+		expect(html).toContain('src="https://app.owlat.example/social-icons/badge/facebook.png"');
 	});
 
 	it('ignores a value that is not an absolute http(s) URL', () => {
 		for (const assetBaseUrl of ['javascript:alert(1)', 'app.owlat.example', ' ']) {
 			expect(renderEmailHtml([socialBlock], { assetBaseUrl })).toContain(
-				'src="/social-icons/filled/facebook.png"'
+				'src="/social-icons/badge/facebook.png"'
 			);
 		}
 	});
