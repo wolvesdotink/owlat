@@ -1,6 +1,6 @@
 /** Deadline phrases resolved deterministically (mail/interpret/dueDate.ts, review F11). */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { localDayKey, resolveDue, zonedMidnight, zonedTime } from '../dueDate';
 
 /** Wednesday 7 October 2026, 09:00 UTC. */
@@ -146,5 +146,19 @@ describe('review round 4 (M6)', () => {
 		['dans une semaine', day(2026, 10, 14)],
 	])('consumes the numeral of "%s"', (phrase, at) => {
 		expect(resolveDue(phrase, SENT, BERLIN)).toEqual({ at, isAmbiguous: false });
+	});
+});
+
+describe('the zone formatters', () => {
+	it('are built once per zone, not at every instant a phrase tries', () => {
+		const built = vi.spyOn(Intl, 'DateTimeFormat');
+		try {
+			// A zone no other test here uses: a date and a clock formatter.
+			resolveDue('by Friday', SENT, 'Asia/Kathmandu');
+			resolveDue('tomorrow', SENT, 'Asia/Kathmandu');
+			expect(built.mock.calls.length).toBeLessThanOrEqual(2);
+		} finally {
+			built.mockRestore();
+		}
 	});
 });
