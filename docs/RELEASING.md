@@ -289,19 +289,35 @@ runs `npm publish --provenance`. It fails if a kit's `package.json` version is
 not the tag's, and skips a version npm already has, so rerunning the job after
 a partial publish completes it.
 
-One-time setup, done by a maintainer with owner rights on npm:
+The job holds no npm token. npm trusts `release.yml` of this repository to
+publish the two kits
+([trusted publishing](https://docs.npmjs.com/trusted-publishers)) and exchanges
+the run's GitHub identity for a short-lived credential. Each kit has its own
+entry on npm, added once by a maintainer with write access and two-factor
+authentication, using npm 11.15 or later:
 
-1. Create the `owlat` organization on npmjs.com if it does not exist.
-2. Create a granular access token with **Read and write (publish and stage)**
-   for the `@owlat` scope under **Packages and scopes** (a stage-only token
-   cannot publish), and turn on **Bypass two-factor
-   authentication**: the job publishes unattended, and npm refuses a publish
-   that asks for a one-time password. Store it as the repository secret
-   `NPM_TOKEN`.
+```bash
+npm login
+npm trust github @owlat/provider-kit --repo wolvesdotink/owlat --file release.yml --allow-publish
+npm trust github @owlat/plugin-kit --repo wolvesdotink/owlat --file release.yml --allow-publish
+```
 
-Without the secret the job fails with a pointer to this section. The GitHub
-Release, the images and the aliases are already out at that point; set the
-secret and rerun the failed job.
+The package's settings page on npmjs.com offers the same under **Trusted
+publishing**; allow `npm publish` there, because a new entry only allows staged
+publishing by default.
+
+**A new entry expires after two days unless a publish has used it.** Add it
+once the candidate is green, right before `release:promote`. The first
+successful publish makes it permanent. An entry cannot be edited: after
+renaming `release.yml` or the repository, delete it and add a new one the same
+way.
+
+Without a valid entry the job fails with a pointer to this section. The GitHub
+Release, the images and the aliases are already out at that point; add the
+entry and rerun the failed job.
+
+A package has to exist on npm before it can have an entry, so a maintainer
+publishes the first version of a new kit by hand.
 
 Check a kit's archive locally without publishing:
 `bun run --cwd packages/plugin-kit test:package` packs both kits, installs the

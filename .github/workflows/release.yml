@@ -168,9 +168,11 @@ jobs:
   # release's version. Stable only: a candidate's package.json already carries
   # X.Y.Z, and an npm version can be published once, so publishing it from the
   # candidate would leave nothing for the stable release to publish. It runs
-  # after `publish`, so a red gate ships nothing to npm either. The token is
-  # handed to the publish step alone, never to the install that runs
-  # dependency scripts.
+  # after `publish`, so a red gate ships nothing to npm either.
+  #
+  # npm trusts this workflow by its file name (docs/RELEASING.md, npm
+  # packages), so renaming the file or moving this job into a workflow another
+  # one calls breaks the publish until npm is told the new name.
   npm:
     name: Publish plugin kits to npm
     needs: [resolve, publish]
@@ -179,7 +181,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing and provenance
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
@@ -212,23 +214,23 @@ jobs:
           ls -l "$RUNNER_TEMP/npm"
       # provider-kit first: plugin-kit depends on it at the same version.
       # A version already on npm is skipped, so a rerun after a partial
-      # publish finishes the job.
+      # publish finishes the job. No npm token is passed on purpose: npm falls
+      # back to one without a word when trusted publishing is refused, which
+      # would hide a missing or expired setup.
       - name: Publish to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
-          if [[ -z "$NODE_AUTH_TOKEN" ]]; then
-            echo "::error::The NPM_TOKEN secret is not set (docs/RELEASING.md, npm packages)"
-            exit 1
-          fi
           for name in provider-kit plugin-kit; do
             if npm view "@owlat/$name@$VERSION" version >/dev/null 2>&1; then
               echo "@owlat/$name@$VERSION is already on npm; skipping."
               continue
             fi
-            npm publish "$RUNNER_TEMP/npm/owlat-$name-$VERSION.tgz" --provenance --access public --tag latest
+            if ! npm publish "$RUNNER_TEMP/npm/owlat-$name-$VERSION.tgz" --provenance --access public --tag latest; then
+              echo "::error::npm refused @owlat/$name. Check that npm still trusts release.yml for it (docs/RELEASING.md, npm packages), then rerun this job."
+              exit 1
+            fi
           done
 
   promote-aliases:
