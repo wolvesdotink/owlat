@@ -48,6 +48,17 @@ export const centredBox = (
 		msoTableClose(),
 	].join('');
 
+/** A conditional comment as the HTML parser ends it, or the bogus comment form of one. */
+const CONDITIONAL_MARKUP = /<!--(?:\[if\b|<!\[endif\])[\s\S]*?-->|<!\[(?:if\b[^\]]*|endif)\]>/g;
+
+/**
+ * `html` without Outlook on Windows. Conditional comments do not nest: the
+ * first `endif` inside would end the outer one. The other clients read those
+ * inside as plain comments, so dropping them leaves what they show unchanged.
+ */
+export const omitFromOutlook = (html: string): string =>
+	html && notMso(html.replace(CONDITIONAL_MARKUP, ''));
+
 const dirAttr = (direction: 'ltr' | 'rtl' | undefined): string =>
 	direction ? ` dir="${direction}"` : '';
 

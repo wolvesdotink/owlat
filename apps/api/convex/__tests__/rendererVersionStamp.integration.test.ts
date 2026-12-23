@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 16 since root containers keep their width and picture', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(16);
+	it('is 17 since nested blocks follow the theme defaults and the hide settings', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(17);
 	});
 });
 

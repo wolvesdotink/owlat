@@ -1,10 +1,12 @@
-import type { EditorBlock, ColumnItem, ContainerItem } from '@owlat/shared';
+import type { EditorBlock, ColumnItem, CommonBlockProperties, ContainerItem } from '@owlat/shared';
 import type { RenderContext } from '../types';
 import { sectionContentWidth } from '../helpers/contentWidth';
-import { wrapSection } from '../helpers/table';
+import { wrapNestedVisibility, wrapSection } from '../helpers/table';
+import { omitFromOutlook } from '../outlook';
 import { outlineChangedBlock } from '../helpers/diffOutline';
 import type { BlockLayout, BlockModule, BlockOf, HtmlWalk, Placement, RenderArgs } from './_module';
 import { moduleFor } from './_registry';
+import { applyThemeDefaults } from './_theme';
 import { enrolEmailBlockRegistry, latchEmailBlockRegistriesOnRead } from '../registryLatch';
 // Side-effect import: registers built-in Block modules with the registry.
 import './_builtin-modules';
@@ -86,7 +88,11 @@ export const getRegisteredBlocks = (): string[] => {
  * different shells: text-style fuses into the column td, spacer IS the cell,
  * divider gets a padding wrapper. Trying to apply a uniform Walker wrap here
  * would force every block to render against the same template, which the
- * historical `renderColumnItem` switch already proves is wrong.
+ * historical `renderColumnItem` switch already proves is wrong. Only the
+ * visibility settings work the same for every item, so those are applied here.
+ *
+ * Outlook on Windows ignores the media query behind `hideOnDesktop`, and it
+ * only runs on desktops, so its markup leaves such a block out.
  */
 const wrapForPlacement = (
 	block: EditorBlock,
@@ -95,7 +101,11 @@ const wrapForPlacement = (
 	placement: Placement,
 	layout?: BlockLayout
 ): string => {
-	return placement === 'root' ? wrapSection(block, inner, ctx, layout) : inner;
+	const html =
+		placement === 'root'
+			? wrapSection(block, inner, ctx, layout)
+			: wrapNestedVisibility(block.content, inner);
+	return (block.content as CommonBlockProperties).hideOnDesktop ? omitFromOutlook(html) : html;
 };
 
 /**
@@ -123,7 +133,8 @@ const dispatchBlockModule = (
 	const typed = block as BlockOf<T>;
 	if (mod.isEmpty?.(typed.content)) return '';
 
-	const walk: HtmlWalk = (child, childWidth, childPlacement) => {
+	const walk: HtmlWalk = (item, childWidth, childPlacement) => {
+		const child = applyThemeDefaults(item, ctx);
 		const viaModule = dispatchBlockModule(child, ctx, childWidth, childPlacement);
 		if (viaModule !== null) return viaModule;
 		// Legacy fallback: delegate to the per-placement renderer below.
@@ -177,7 +188,7 @@ export const renderBlock = (block: EditorBlock, ctx: RenderContext): string => {
 	const customRenderer = customBlockRegistry.get(block.type);
 	if (!customRenderer) return '';
 	const innerHtml = customRenderer(block.content, ctx, block);
-	return outlineChangedBlock(block.id, wrapSection(block, innerHtml, ctx), ctx);
+	return outlineChangedBlock(block.id, wrapForPlacement(block, innerHtml, ctx, 'root'), ctx);
 };
 
 /**

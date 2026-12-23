@@ -1,0 +1,51 @@
+import type { EditorBlock } from '@owlat/shared';
+import type { RenderContext } from '../types';
+import { moduleFor } from './_registry';
+
+/**
+ * Apply theme defaults to a block's content before rendering. Root blocks and
+ * the blocks nested in them go through the same rules.
+ *
+ * Two passes:
+ * 1. **Universal `blockDefaults[type]` merge.** The Walker shallow-merges
+ *    `theme.blockDefaults[block.type]` into the content; block-level fields
+ *    always win. This is the mj-attributes equivalent and is type-agnostic.
+ * 2. **Per-module theme hook.** If the Block module exports
+ *    `applyTheme(content, theme)`, the Walker calls it. Modules read whatever
+ *    theme keys they care about (text reads `headingDefaults` /
+ *    `bodyFontSize` / `bodyTextColor`; button reads `buttonDefaults`) and
+ *    return the merged content. Block-level values still win — modules
+ *    preserve any explicit fields already set on `content`.
+ *
+ * Adding a new theme key to a block type is a single-module change; the
+ * Walker stays type-agnostic.
+ */
+export const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): EditorBlock => {
+	const theme = ctx.theme;
+	let content: Record<string, unknown> = block.content as unknown as Record<string, unknown>;
+
+	// Step 1: per-module theme hook runs against the ORIGINAL content. The
+	// module reads only the fields the block-author left undefined and fills
+	// them from its preferred theme keys (heading defaults, button defaults,
+	// etc.). Explicit block-level fields are preserved.
+	const mod = moduleFor(block.type);
+	if (mod?.applyTheme) {
+		content = mod.applyTheme(content as never, theme) as unknown as Record<string, unknown>;
+	}
+
+	// Step 2: universal `blockDefaults[type]` merge fills any field that is
+	// still undefined after Step 1. Lowest priority — module's per-type theme
+	// keys win, block-level explicit fields win above both.
+	if (theme.blockDefaults?.[block.type]) {
+		const defaults = theme.blockDefaults[block.type]!;
+		const merged: Record<string, unknown> = { ...defaults };
+		for (const key of Object.keys(content)) {
+			if (content[key] !== undefined) {
+				merged[key] = content[key];
+			}
+		}
+		content = merged;
+	}
+
+	return { ...block, content } as unknown as EditorBlock;
+};

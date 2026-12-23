@@ -78,5 +78,8 @@
  *      width, in Outlook on Windows too. A fluid hero aligns its content to
  *      the top, middle or bottom. A full-width block shrinks with the
  *      window in clients that drop the head CSS.
+ *   17  Theme defaults and the hide settings apply to blocks at every level,
+ *      not only at the root. A nested heading without a weight is bold. A
+ *      block hidden on desktop is left out of Outlook on Windows.
  */
-export const EMAIL_RENDERER_VERSION = 16;
+export const EMAIL_RENDERER_VERSION = 17;
