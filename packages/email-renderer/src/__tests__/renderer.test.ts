@@ -815,9 +815,15 @@ describe('dark mode overrides', () => {
 		selectors: string[];
 		declarations: string;
 	}
-	/** The style rules of the email's `<style>` element, with their at-rules. */
+	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */
+	const expandTagList = (selector: string): string[] => {
+		const list = /:(?:is|-webkit-any)\(([a-z0-9,]+)\)/.exec(selector);
+		if (!list) return [selector];
+		return list[1]!.split(',').map((tag) => selector.replace(list[0], tag));
+	};
+	/** The style rules of the email's `<style>` elements, with their at-rules. */
 	const styleRules = (html: string): CssRule[] => {
-		const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
+		const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
 		const rules: CssRule[] = [];
 		const at: string[] = [];
 		let prelude = '';
@@ -833,7 +839,7 @@ describe('dark mode overrides', () => {
 				const end = css.indexOf('}', i);
 				rules.push({
 					at: [...at],
-					selectors: head.split(/,(?![^(]*\))/).map((s) => s.trim()),
+					selectors: head.split(/,(?![^(]*\))/).flatMap((s) => expandTagList(s.trim())),
 					declarations: css.slice(i + 1, end).trim(),
 				});
 				i = end;

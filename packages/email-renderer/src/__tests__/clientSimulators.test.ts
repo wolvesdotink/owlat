@@ -92,6 +92,17 @@ describe('clientSimulators — behavior parity with the legacy switch', () => {
 		expect(out).not.toContain('background-size:');
 	});
 
+	it('outlookDesktop drops whole @media rules and nothing outside their <style>', () => {
+		const html =
+			'<head><style>.a{color:red}@media (max-width:480px){.b{border-radius:4px}.c{color:red}}</style>' +
+			'<style>@media (prefers-color-scheme:dark){.d{color:red}@supports (color:red){.e{color:red}.f{color:red}}.g{color:red}}</style>' +
+			'<style>.h{animation:spin 1s}</style></head><body style="margin:0"><p>An animation, kept.</p></body>';
+		expect(simulateClient(html, 'outlookDesktop')).toBe(
+			'<head><style>.a{color:red}</style><style></style><style>.h{}</style></head>' +
+				'<body style="margin:0"><p>An animation, kept.</p></body>'
+		);
+	});
+
 	it('outlookNew strips only forms and inputs', () => {
 		const out = simulateClient(fixture, 'outlookNew');
 		expect(out).toContain('[outlook-new: input stripped]');

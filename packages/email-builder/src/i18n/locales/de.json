@@ -330,7 +330,7 @@
 				},
 				"total": "Gesamtgröße",
 				"gmailClip": "Gmail wird diese E-Mail kürzen.",
-				"cssLimit": "CSS ist größer als 8 KB – Gmail entfernt eventuell Stile.",
+				"cssLimit": "CSS ist größer als 16 KB (16.384 Zeichen). Gmail entfernt den Style-Block, der die Grenze überschreitet, und alle danach.",
 				"breakdownTitle": "Größe nach Bestandteilen",
 				"images": "Bilder",
 				"textToImage": "Text:Bild",
