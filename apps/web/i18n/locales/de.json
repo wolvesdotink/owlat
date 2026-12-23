@@ -7726,7 +7726,6 @@
 				"loading": "Worker-Versionen werden geladen…",
 				"contract": "Backend spricht Protokollversion {current}, bedient Versionen {min} bis {current}",
 				"contractSingle": "Backend spricht und bedient nur Protokollversion {current}",
-				"empty": "In den letzten 7 Tagen hat sich nichts gemeldet. Das ist zu erwarten, wenn dieses Deployment diesen Dienst nicht betreibt.",
 				"legacyImapWarning": "Ein IMAP-Server aus 0.6.7 oder älter hat am {date} eine Anmeldung bearbeitet. Er meldet seine Version nicht, steht deshalb nicht in der Liste und wird beim Start nicht angehalten. Aktualisiere den IMAP-Container auf das Release des Backends.",
 				"unsupportedWarning": "Ein Worker, der älter ist, als dieses Backend unterstützt, hat sich in den letzten 7 Tagen gemeldet. Aktualisiere seinen Container auf das Release des Backends.",
 				"aheadWarning": "Ein Worker, der neuer ist als dieses Backend, hat sich gemeldet. Aktualisiere zuerst das Backend.",
@@ -7748,7 +7747,8 @@
 					"mailSync": "Mail-Sync",
 					"mta": "MTA",
 					"codeWorker": "Code-Worker"
-				}
+				},
+				"quiet": "Keine Meldung in den letzten 7 Tagen: {services}. Das ist zu erwarten, wenn dieses Deployment einen Dienst nicht betreibt."
 			},
 			"llmSpendCard": {
 				"advisoryPaused": "Beratende KI ist pausiert; das verbleibende Budget ist für autonome Antworten reserviert.",
@@ -7813,8 +7813,17 @@
 					"m0065": "Antwortverlauf im Team-Posteingang",
 					"m0067": "Ausgemusterte Thread-Zusammenfassungen entfernen",
 					"m0068": "Faktenschlüssel der Thread-Briefs versiegeln",
-					"m0069": "Ältere Wissenseinträge auf Inhaber und Administratoren beschränken"
-				}
+					"m0069": "Ältere Wissenseinträge auf Inhaber und Administratoren beschränken",
+					"m0070": "Unterhaltungen mit veralteten Briefs neu einlesen",
+					"m0071": "Absendernamen in der Unterhaltungsliste",
+					"m0072": "Posteingangs-Reihenfolge älterer Unterhaltungen",
+					"m0073": "Nachrichtenlisten der Labels",
+					"m0074": "Antwort-Zähler für das Team-Postfach",
+					"m0075": "Domain des Systemabsenders registrieren",
+					"m0076": "Fehlende Mitgliederprofile",
+					"m0077": "Sortierung der Vorlagen nach Namen"
+				},
+				"showCompleted": "{count} abgeschlossene Migration anzeigen | {count} abgeschlossene Migrationen anzeigen"
 			},
 			"portChecksCard": {
 				"title": "Netzwerk-Ports",
@@ -10835,7 +10844,9 @@
 							"running": "Läuft",
 							"success": "Erfolgreich",
 							"superseded": "Durch neueren Lauf ersetzt"
-						}
+						},
+						"showAll": "Alle {count} anzeigen",
+						"showLess": "Weniger anzeigen"
 					},
 					"intro": "Aktuelle Owlat-Version, Container-Zustand und Update-Verlauf in der App.",
 					"pageTitle": "System & Updates — Owlat",

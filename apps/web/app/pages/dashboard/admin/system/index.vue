@@ -2,7 +2,7 @@
 import { api } from '@owlat/api';
 import { semverCompare } from '@owlat/shared/semver';
 import { formatDateTime } from '~/utils/formatters';
-import { migrationNameKey } from '~/utils/systemMigrations';
+import { useMigrationName } from '~/composables/useMigrationName';
 import { hasReleaseNotes, OWLAT_REPO_URL, parseReleaseNotes } from '~/utils/releaseNotes';
 import {
 	BookOpenIcon,
@@ -19,7 +19,7 @@ import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
 import InstancePageNotice from '~/components/InstancePageNotice.vue';
 
-const { t, te } = useI18n();
+const { t } = useI18n();
 const { showToast } = useToast();
 
 useHead({ title: () => t('dashboard.admin.system.index.pageTitle') });
@@ -88,10 +88,7 @@ const { data: updateBlockers } = useConvexQuery(api.migrations.admin.updateBlock
 		: 'skip'
 );
 const blockingMigrations = computed(() => updateBlockers.value ?? []);
-function migrationName(migration: string): string {
-	const key = `components.system.migrationsCard.names.${migrationNameKey(migration)}`;
-	return te(key) ? t(key) : migration;
-}
+const migrationName = useMigrationName();
 
 // ── Update flow ──────────────────────────────────────────────────────────────
 

@@ -8,6 +8,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createTestI18n, expectFullyLocalized, i18nStubs } from '~/__tests__/i18n';
 import type { MigrationRow } from '~/utils/systemMigrations';
 
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
+import MigrationList from '../MigrationList.vue';
 import MigrationsCard from '../MigrationsCard.vue';
 
 const NOW = Date.UTC(2026, 9, 13, 12);
@@ -63,6 +65,7 @@ function mountCard(data: unknown) {
 	return mount(MigrationsCard, {
 		global: {
 			plugins: [createTestI18n()],
+			components: { SystemMigrationList: MigrationList, UiDisclosure },
 			stubs: {
 				UiQueryBoundary: { template: '<div data-test="boundary" />' },
 				UiButton: {
@@ -76,7 +79,29 @@ function mountCard(data: unknown) {
 }
 
 describe('MigrationsCard', () => {
-	it('shows each state with its progress, error and prerequisites', () => {
+	it('keeps completed migrations behind a disclosure', async () => {
+		const wrapper = mountCard({
+			runner: null,
+			migrations: [
+				row({ state: 'completed', progress: progress(NOW - 5_000) }),
+				row({ migration: '0055_repair_repeated_block_ids', introducedIn: '0.6.7' }),
+			],
+		});
+		expect(wrapper.find('[data-test="migration-0053_project_open_commitments"]').exists()).toBe(
+			false
+		);
+		expect(wrapper.find('[data-test="migration-0055_repair_repeated_block_ids"]').exists()).toBe(
+			true
+		);
+
+		await wrapper.find('[data-test="completed-migrations"] button').trigger('click');
+		expect(wrapper.find('[data-test="migration-0053_project_open_commitments"]').text()).toContain(
+			'400 rows checked, 17 changed'
+		);
+		expectFullyLocalized(wrapper);
+	});
+
+	it('shows each state with its progress, error and prerequisites', async () => {
 		const wrapper = mountCard({
 			runner: null,
 			migrations: [
@@ -105,6 +130,13 @@ describe('MigrationsCard', () => {
 			],
 		});
 
+		// Newest release first, and the completed migration's release is not listed.
+		expect(wrapper.findAll('h3').map((h) => h.text())).toEqual([
+			'Introduced in 0.6.12',
+			'Introduced in 0.6.7',
+		]);
+		await wrapper.find('[data-test="completed-migrations"] button').trigger('click');
+
 		const text = (name: string) => wrapper.find(`[data-test="migration-${name}"]`).text();
 		expect(text('0053_project_open_commitments')).toContain('Completed');
 		expect(text('0053_project_open_commitments')).toContain('400 rows checked, 17 changed');
@@ -118,12 +150,6 @@ describe('MigrationsCard', () => {
 		expect(text('0068_seal_fact_keys')).toContain(
 			'Starts after Remove retired thread summaries has completed.'
 		);
-		// Newest release first.
-		expect(wrapper.findAll('h3').map((h) => h.text())).toEqual([
-			'Introduced in 0.6.12',
-			'Introduced in 0.6.7',
-			'Introduced in 0.6.6',
-		]);
 		expectFullyLocalized(wrapper);
 	});
 
@@ -153,7 +179,7 @@ describe('MigrationsCard', () => {
 		);
 	});
 
-	it('holds the run action while a runner is active and when nothing is left', () => {
+	it('holds the run action while a runner is active and drops it when nothing is left', () => {
 		const active = mountCard({
 			runner: { status: 'active', startedAt: NOW, updatedAt: NOW - 1_000, finishedAt: null },
 			migrations: [
@@ -170,7 +196,7 @@ describe('MigrationsCard', () => {
 			runner: { status: 'finished', startedAt: NOW, updatedAt: NOW, finishedAt: NOW },
 			migrations: [row({ state: 'completed', progress: progress(NOW) })],
 		});
-		expect(done.find('button').attributes('disabled')).toBeDefined();
+		expect(done.text()).not.toContain('Run pending migrations');
 		expect(done.text()).toContain('Every migration of this release has completed.');
 	});
 

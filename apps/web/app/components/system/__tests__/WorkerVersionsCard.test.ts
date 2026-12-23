@@ -107,7 +107,7 @@ const section = (wrapper: ReturnType<typeof mountCard>['wrapper'], name: Service
 	wrapper.find(`[data-test="worker-service-${name}"]`);
 
 describe('WorkerVersionsCard', () => {
-	it('lists every service with its contract and the builds that reported', () => {
+	it('lists the services that reported, with their contract and the builds that reported', () => {
 		const { wrapper } = mountCard(
 			status({
 				mta: service('mta', {
@@ -123,9 +123,7 @@ describe('WorkerVersionsCard', () => {
 
 		expect(wrapper.findAll('section').map((s) => s.find('h3').text())).toEqual([
 			'IMAP server',
-			'Mail sync',
 			'MTA',
-			'Code worker',
 		]);
 		const imap = section(wrapper, 'imap');
 		expect(imap.text()).toContain('Backend speaks wire version 3, serves versions 2 to 3');
@@ -138,7 +136,9 @@ describe('WorkerVersionsCard', () => {
 		expect(rows[0]!.text()).not.toContain('stopped reporting');
 		expect(rows[1]!.text()).toContain('stopped reporting');
 
-		expect(section(wrapper, 'mail-sync').text()).toContain('Nothing reported in the last 7 days.');
+		expect(wrapper.find('[data-test="quiet-services"]').text()).toContain(
+			'No report in the last 7 days: Mail sync, Code worker.'
+		);
 		expect(wrapper.find('[role="status"]').exists()).toBe(false);
 		expectFullyLocalized(wrapper);
 	});
@@ -157,7 +157,7 @@ describe('WorkerVersionsCard', () => {
 		expect(section(wrapper, 'imap').find('[data-test="skew"]').text()).toContain(
 			'Wire versions 2 to 3 reported in the last 7 days.'
 		);
-		expect(section(wrapper, 'mta').find('[data-test="skew"]').exists()).toBe(false);
+		expect(section(wrapper, 'mta').exists()).toBe(false);
 		expectFullyLocalized(wrapper);
 	});
 
@@ -184,7 +184,7 @@ describe('WorkerVersionsCard', () => {
 		expect(section(wrapper, 'mta').find('[role="status"]').text()).toContain(
 			'A worker newer than this backend reported in. Update the backend first.'
 		);
-		expect(section(wrapper, 'code-worker').find('[role="status"]').exists()).toBe(false);
+		expect(section(wrapper, 'code-worker').exists()).toBe(false);
 		expectFullyLocalized(wrapper);
 	});
 
@@ -203,7 +203,7 @@ describe('WorkerVersionsCard', () => {
 		expect(imap.find('[role="status"]').text()).toContain(
 			'An IMAP server from 0.6.7 or older handled a login'
 		);
-		expect(imap.text()).toContain('Nothing reported in the last 7 days.');
+		expect(wrapper.find('[data-test="quiet-services"]').text()).not.toContain('IMAP server');
 	});
 
 	it('marks a row stopped once the live window passes without a new report', async () => {
@@ -224,7 +224,7 @@ describe('WorkerVersionsCard', () => {
 		const { wrapper } = mountCard(undefined, new Error('Forbidden'));
 
 		expect(wrapper.find('[data-test="boundary"]').exists()).toBe(true);
-		expect(wrapper.text()).not.toContain('Nothing reported');
+		expect(wrapper.text()).not.toContain('No report');
 	});
 
 	it('says it is loading before the first answer', () => {
