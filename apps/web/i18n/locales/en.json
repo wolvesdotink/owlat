@@ -7726,7 +7726,6 @@
 				"loading": "Loading worker versions…",
 				"contract": "Backend speaks wire version {current}, serves versions {min} to {current}",
 				"contractSingle": "Backend speaks and serves wire version {current} only",
-				"empty": "Nothing reported in the last 7 days. That is expected when this deployment does not run this service.",
 				"legacyImapWarning": "An IMAP server from 0.6.7 or older handled a login on {date}. It does not report its version, so it is not listed and is not stopped at startup. Update the IMAP container to the backend's release.",
 				"unsupportedWarning": "A worker older than this backend supports reported in the last 7 days. Update its container to the backend's release.",
 				"aheadWarning": "A worker newer than this backend reported in. Update the backend first.",
@@ -7748,7 +7747,8 @@
 					"mailSync": "Mail sync",
 					"mta": "MTA",
 					"codeWorker": "Code worker"
-				}
+				},
+				"quiet": "No report in the last 7 days: {services}. That is expected for a service this deployment does not run."
 			},
 			"llmSpendCard": {
 				"advisoryPaused": "Advisory AI is paused; the remaining budget is reserved for autonomous replies.",
@@ -7813,8 +7813,17 @@
 					"m0065": "Team Inbox response history",
 					"m0067": "Remove retired thread summaries",
 					"m0068": "Seal thread brief fact keys",
-					"m0069": "Restrict older knowledge to owners and admins"
-				}
+					"m0069": "Restrict older knowledge to owners and admins",
+					"m0070": "Re-read conversations with outdated briefs",
+					"m0071": "Sender names in the conversation list",
+					"m0072": "Inbox order of older conversations",
+					"m0073": "Label message lists",
+					"m0074": "Answer queue counts for the Team inbox",
+					"m0075": "Register the system sender's domain",
+					"m0076": "Missing member profiles",
+					"m0077": "Template name sorting"
+				},
+				"showCompleted": "Show {count} completed migration | Show {count} completed migrations"
 			},
 			"portChecksCard": {
 				"title": "Network ports",
@@ -10835,7 +10844,9 @@
 							"running": "Running",
 							"success": "Succeeded",
 							"superseded": "Replaced by a newer run"
-						}
+						},
+						"showAll": "Show all {count}",
+						"showLess": "Show fewer"
 					},
 					"intro": "Current Owlat version, container health, and in-app update history.",
 					"pageTitle": "System & updates — Owlat",

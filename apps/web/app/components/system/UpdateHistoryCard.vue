@@ -16,6 +16,13 @@ const {
 	limit: 20,
 }));
 
+/** Runs shown before the list is expanded: the last update and what led to it. */
+const RECENT_RUNS = 3;
+const isAllShown = ref(false);
+const shownRuns = computed(() =>
+	isAllShown.value ? (history.value ?? []) : (history.value ?? []).slice(0, RECENT_RUNS)
+);
+
 /** The words for a run's verdict; an unknown status falls back to the raw value. */
 function statusLabel(status: string | undefined): string {
 	const key = `dashboard.admin.system.index.history.status.${status}`;
@@ -72,7 +79,7 @@ function formatDuration(start?: number, end?: number) {
 				</thead>
 				<tbody>
 					<tr
-						v-for="row in history"
+						v-for="row in shownRuns"
 						:key="row._id"
 						class="border-b border-border-subtle last:border-b-0"
 					>
@@ -108,6 +115,21 @@ function formatDuration(start?: number, end?: number) {
 					</tr>
 				</tbody>
 			</table>
+			<UiButton
+				v-if="history.length > RECENT_RUNS"
+				variant="ghost"
+				size="sm"
+				class="mt-2 -ml-3"
+				:aria-expanded="isAllShown"
+				data-test="history-toggle"
+				@click="isAllShown = !isAllShown"
+			>
+				{{
+					isAllShown
+						? t('dashboard.admin.system.index.history.showLess')
+						: t('dashboard.admin.system.index.history.showAll', { count: history.length })
+				}}
+			</UiButton>
 		</div>
 	</div>
 </template>

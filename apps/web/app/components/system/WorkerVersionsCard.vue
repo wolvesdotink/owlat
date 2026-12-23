@@ -24,8 +24,16 @@ const {
 
 type Verdict = 'current' | 'supported' | 'unsupported' | 'ahead';
 
-const services = computed(() => status.value?.services ?? []);
-type ServiceStatus = (typeof services.value)[number];
+type ServiceStatus = NonNullable<typeof status.value>['services'][number];
+/**
+ * A service with nothing to say: no report and no warning. Most deployments run
+ * only some of the workers, so these share one line instead of a section each.
+ */
+const isQuiet = (entry: ServiceStatus) => entry.servers.length === 0 && !hasWarning(entry);
+const services = computed(() => (status.value?.services ?? []).filter((e) => !isQuiet(e)));
+const quietNames = computed(() =>
+	(status.value?.services ?? []).filter(isQuiet).map((e) => serviceName(e.service))
+);
 type Server = ServiceStatus['servers'][number];
 
 // The query only re-runs when a report arrives, so once every worker stops
@@ -62,6 +70,10 @@ function hasSkew(entry: ServiceStatus): boolean {
 	);
 }
 
+function hasWarning(entry: ServiceStatus): boolean {
+	return entry.isLegacyInWindow || hasUnsupported(entry) || hasAhead(entry) || hasSkew(entry);
+}
+
 const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 	current: { pill: 'bg-success/10 text-success', dot: 'bg-success' },
 	supported: { pill: 'bg-bg-surface text-text-secondary', dot: 'bg-text-tertiary' },
@@ -75,7 +87,7 @@ const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 		<h2 class="text-base font-medium text-text-primary mb-1">
 			{{ t('components.system.workerVersionsCard.title') }}
 		</h2>
-		<p class="text-caption text-text-tertiary mb-4">
+		<p v-if="services.length > 0" class="text-caption text-text-tertiary mb-4">
 			{{ t('components.system.workerVersionsCard.intro') }}
 		</p>
 
@@ -108,13 +120,7 @@ const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 					</p>
 				</div>
 
-				<div
-					v-if="
-						entry.isLegacyInWindow || hasUnsupported(entry) || hasAhead(entry) || hasSkew(entry)
-					"
-					class="mb-3 space-y-2"
-					role="status"
-				>
+				<div v-if="hasWarning(entry)" class="mb-3 space-y-2" role="status">
 					<p
 						v-if="entry.isLegacyInWindow"
 						class="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-caption text-text-primary"
@@ -150,15 +156,9 @@ const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 					</p>
 				</div>
 
-				<!-- Nothing reported: the service does not run here, or none started
-				     this week. Named, so it does not read as a broken card. -->
-				<p v-if="entry.servers.length === 0" class="text-caption text-text-tertiary">
-					{{ t('components.system.workerVersionsCard.empty') }}
-				</p>
-
 				<!-- Scroll container, as on the other tables of this page: the
 				     columns do not fit a phone. -->
-				<div v-else class="-mx-6 px-6 overflow-x-auto">
+				<div v-if="entry.servers.length > 0" class="-mx-6 px-6 overflow-x-auto">
 					<table class="w-full min-w-max text-caption">
 						<thead>
 							<tr class="border-b border-border-subtle text-text-tertiary">
@@ -219,6 +219,13 @@ const VERDICT_CLASS: Record<Verdict, { pill: string; dot: string }> = {
 					</p>
 				</div>
 			</section>
+			<p
+				v-if="quietNames.length > 0"
+				class="text-caption text-text-tertiary"
+				data-test="quiet-services"
+			>
+				{{ t('components.system.workerVersionsCard.quiet', { services: quietNames.join(', ') }) }}
+			</p>
 		</div>
 	</div>
 </template>
