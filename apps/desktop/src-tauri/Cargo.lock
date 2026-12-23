@@ -2794,7 +2794,7 @@ dependencies = [
 
 [[package]]
 name = "owlat-desktop"
-version = "0.6.28"
+version = "0.6.29"
 dependencies = [
  "block2",
  "flate2",
