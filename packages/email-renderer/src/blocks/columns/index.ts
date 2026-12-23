@@ -2,9 +2,10 @@
  * Block module: columns.
  *
  * Multi-column layout with mobile stacking, RTL ordering, optional gaps and
- * per-column styling (background, border, padding, background image). Uses
- * MSO conditional comments so Outlook gets a `<table>`-based row while
- * non-Outlook clients get an inline-block / table-cell `<div>` row.
+ * per-column styling (background, border, padding, background image). MSO
+ * conditional comments give Outlook on Windows a `<table>` row and every other
+ * client a row of inline-block / table-cell `<div>`s; neither sees the other's
+ * tags, only the items inside.
  *
  * Children are dispatched via `args.walk` at the `column` placement so each
  * primitive renders its column-cell shell.
@@ -17,17 +18,20 @@ import {
 	MIN_COLUMN_WIDTH_PERCENT,
 } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
-import { toPixelWidth, toPercentNumber } from '../../helpers/dimensions';
+import { toPercentNumber } from '../../helpers/dimensions';
 import { OWN_BACKGROUND_CLASS, getColumnWidths } from '../../helpers/table';
 import {
 	msoColumnsOpen,
 	msoColumnCellOpen,
 	msoColumnCellClose,
+	msoColumnGap,
 	msoColumnsClose,
+	notMso,
 } from '../../outlook';
 import { escapeCss, escapeCssUrl } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
 import { px } from '../../helpers/padding';
+import { layoutRow } from './geometry';
 import {
 	checkShape,
 	isString,
@@ -36,6 +40,12 @@ import {
 	isArray,
 	isObject,
 } from '../../helpers/validation';
+
+/**
+ * What a block inherits at the root of the email. The row sets both to 0 to
+ * close the space between inline-block columns, so each column restores them.
+ */
+const ROOT_TEXT = 'font-size:16px;line-height:normal;';
 
 export const columnsModule: BlockModule<'columns'> = {
 	type: 'columns',
@@ -47,55 +57,55 @@ export const columnsModule: BlockModule<'columns'> = {
 
 	html({ content, ctx, walk }) {
 		const widths = getColumnWidths(content.columnCount, content.ratio, content.columnWidths);
-		const verticalAlign = content.verticalAlign || 'top';
-		const gap = px(content.columnGap, 0);
-		const gapLeft = Math.floor(gap / 2);
-		const gapRight = gap - gapLeft;
+		const indices = Array.from({ length: content.columnCount }, (_, i) => i);
+		const stacks = (colIdx: number): boolean =>
+			content.columnStyles?.[colIdx]?.stackOnMobile ?? content.mobileStacking;
+
+		// Stacked columns follow the source, so a reversed row is written last to
+		// first and laid out against its direction, which cancels out on desktop.
+		// Reordering in CSS needs flex properties that Gmail and Yahoo remove.
+		const reversed =
+			content.mobileStacking && content.mobileStackOrder === 'reverse' && indices.some(stacks);
 		const direction = content.direction || ctx.direction;
-		const mobileStackOrder = content.mobileStackOrder || 'normal';
+		const rowDirection = reversed ? (direction === 'rtl' ? 'ltr' : 'rtl') : direction;
+		const flipsDocument = rowDirection !== ctx.direction;
+		const rowDirectionCss =
+			flipsDocument || rowDirection === 'rtl' ? `direction:${rowDirection};` : '';
+		const msoRowDirection = rowDirectionCss ? rowDirection : undefined;
+		// The direction orders the columns; their text keeps the document's.
+		const columnDirectionCss = flipsDocument ? `direction:${ctx.direction};` : '';
+		const msoColumnDirection = flipsDocument ? ctx.direction : undefined;
 
-		let columnIndices = Array.from({ length: content.columnCount }, (_, i) => i);
-		if (direction === 'rtl') columnIndices = columnIndices.reverse();
-
+		const leftToRight = direction === 'rtl' ? [...indices].reverse() : indices;
+		const row = layoutRow(
+			ctx.baseWidth,
+			leftToRight.map((colIdx) => toPercentNumber(widths[colIdx] || '100%', 100)),
+			px(content.columnGap, 0)
+		);
 		const useTableCell = !content.mobileStacking;
-		let someColumnStacks = false;
 
-		const columnHtmlParts = columnIndices.map((colIdx) => {
-			const columnItems = content.columns[colIdx] || [];
-			const width = widths[colIdx] || '100%';
-			const widthPercent = toPercentNumber(width, 100);
-			const columnBaseWidth = toPixelWidth(widthPercent, ctx.baseWidth);
-
-			const itemsHtml = columnItems
-				.map((item) => walk(itemToBlock(item), columnBaseWidth, 'column'))
-				.join('');
-
+		const renderColumn = (colIdx: number): string => {
+			const geometry = row.columns[leftToRight.indexOf(colIdx)]!;
 			const colStyle = content.columnStyles?.[colIdx];
-			const columnStacks = colStyle?.stackOnMobile ?? content.mobileStacking;
-			if (columnStacks) someColumnStacks = true;
 
 			const colBg = colStyle?.backgroundColor
 				? `background-color:${escapeCss(colStyle.backgroundColor)};`
 				: '';
-			const colVAlign = escapeCss(colStyle?.verticalAlign || verticalAlign);
-			const colPaddingTop = px(colStyle?.paddingTop, 0);
-			const colPaddingRight = px(colStyle?.paddingRight, gapRight);
-			const colPaddingBottom = px(colStyle?.paddingBottom, 0);
-			const colPaddingLeft = px(colStyle?.paddingLeft, gapLeft);
+			const colVAlign = escapeCss(colStyle?.verticalAlign || content.verticalAlign || 'top');
+			const paddingTop = px(colStyle?.paddingTop, 0);
+			const paddingRight = px(colStyle?.paddingRight, 0);
+			const paddingBottom = px(colStyle?.paddingBottom, 0);
+			const paddingLeft = px(colStyle?.paddingLeft, 0);
 			const colPadding =
-				colPaddingTop || colPaddingRight || colPaddingBottom || colPaddingLeft
-					? `padding:${colPaddingTop}px ${colPaddingRight}px ${colPaddingBottom}px ${colPaddingLeft}px;`
-					: gap > 0
-						? `padding:0 ${gapLeft}px 0 ${gapRight}px;`
-						: '';
-
-			const colBorderWidth = px(colStyle?.borderWidth, 0);
-			const colBorderStyle = escapeCss(colStyle?.borderStyle ?? 'none');
-			const colBorderColor = escapeCss(colStyle?.borderColor ?? '#000000');
-			const colBorder =
-				colBorderWidth > 0 && colBorderStyle !== 'none'
-					? `border:${colBorderWidth}px ${colBorderStyle} ${colBorderColor};`
+				paddingTop || paddingRight || paddingBottom || paddingLeft
+					? `padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;`
 					: '';
+
+			const borderStyle = escapeCss(colStyle?.borderStyle ?? 'none');
+			const borderWidth = borderStyle === 'none' ? 0 : Math.max(0, px(colStyle?.borderWidth, 0));
+			const colBorder = borderWidth
+				? `border:${borderWidth}px ${borderStyle} ${escapeCss(colStyle?.borderColor ?? '#000000')};`
+				: '';
 			const colRadius = px(colStyle?.borderRadius, 0);
 			const colBorderRadius = colRadius ? `border-radius:${colRadius}px;` : '';
 			const colBgImage = colStyle?.backgroundImage
@@ -106,36 +116,64 @@ export const columnsModule: BlockModule<'columns'> = {
 						'size-position'
 					)
 				: '';
-
-			const reverseStack = columnStacks && content.mobileStacking && mobileStackOrder === 'reverse';
+			const box = `${colBg}${colBgImage}${colPadding}${colBorder}${colBorderRadius}`;
 			const ownBackground = (colBg && colStyle?.backgroundColor !== 'transparent') || colBgImage;
-			const colClasses = [
-				columnStacks ? 'owlat-col' : '',
-				reverseStack ? `owlat-col-rev-${colIdx}` : '',
-				ownBackground ? OWN_BACKGROUND_CLASS : '',
+			const boxClass = ownBackground ? OWN_BACKGROUND_CLASS : '';
+
+			const itemWidth = Math.max(1, geometry.width - paddingLeft - paddingRight - 2 * borderWidth);
+			const itemsHtml = (content.columns[colIdx] || [])
+				.map((item) => walk(itemToBlock(item), itemWidth, 'column'))
+				.join('');
+			const rootText = itemsHtml ? ROOT_TEXT : '';
+
+			// Table-cell columns have the gap in cells of their own. Inline-block
+			// columns carry it as padding, which puts the column's background and
+			// border on a second div inside, clear of the gap.
+			const gapPadding =
+				!useTableCell && (geometry.gapLeft || geometry.gapRight)
+					? `padding:0 ${geometry.gapRight}px 0 ${geometry.gapLeft}px;`
+					: '';
+			const innerBox = gapPadding && box;
+			const classes = [
+				stacks(colIdx) ? 'owlat-col' : '',
+				stacks(colIdx) && gapPadding ? 'owlat-col-gap' : '',
+				innerBox ? '' : boxClass,
 			].filter(Boolean);
-			const colClassAttr = colClasses.length > 0 ? ` class="${colClasses.join(' ')}"` : '';
+			const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
+			const size = useTableCell
+				? `display:table-cell;width:${geometry.widthPercent};max-width:${geometry.width}px;`
+				: `display:inline-block;width:${geometry.outerWidthPercent};max-width:${geometry.outerWidth}px;`;
+			const open = `<div${classAttr} style="${size}vertical-align:${colVAlign};box-sizing:border-box;${columnDirectionCss}${rootText}${innerBox ? gapPadding : gapPadding + box}">`;
+			const innerOpen = innerBox
+				? `<div${boxClass ? ` class="${boxClass}"` : ''} style="${box}">`
+				: '';
 
-			const msoWidth = toPixelWidth(widthPercent, ctx.baseWidth);
+			return [
+				msoColumnCellOpen(
+					geometry.width,
+					colVAlign,
+					`${rootText || 'font-size:0;line-height:0;'}${colBg}${colPadding}${colBorder}`,
+					msoColumnDirection
+				),
+				notMso(open + innerOpen),
+				itemsHtml || '&nbsp;',
+				notMso(innerBox ? '</div></div>' : '</div>'),
+				msoColumnCellClose(),
+			].join('');
+		};
 
-			const safeWidth = escapeCss(width);
-			const displayStyle = useTableCell
-				? `display:table-cell;width:${safeWidth};max-width:${msoWidth}px;vertical-align:${colVAlign};box-sizing:border-box;`
-				: `display:inline-block;width:${safeWidth};max-width:${msoWidth}px;vertical-align:${colVAlign};box-sizing:border-box;font-size:14px;`;
+		const renderGap = (before: number, after: number): string => {
+			if (!row.gap) return '';
+			if (!useTableCell) return msoColumnGap(row.gap);
+			const hidden = stacks(before) || stacks(after) ? ' class="owlat-hide-mobile"' : '';
+			return `${msoColumnGap(row.gap)}${notMso(`<div${hidden} style="display:table-cell;padding-left:${row.gap}px;"></div>`)}`;
+		};
 
-			return `${msoColumnCellOpen(msoWidth, colVAlign)}<div${colClassAttr} style="${displayStyle}${colBg}${colBgImage}${colPadding}${colBorder}${colBorderRadius}">${itemsHtml || '&nbsp;'}</div>${msoColumnCellClose()}`;
-		});
-
-		if (content.mobileStacking && mobileStackOrder === 'reverse') {
-			for (const colIdx of columnIndices) {
-				ctx.responsiveRules.push(`.owlat-col-rev-${colIdx}{display:table-footer-group!important;}`);
-			}
-			return `${msoColumnsOpen(ctx.baseWidth, direction)}<div style="font-size:0;line-height:0;">${columnHtmlParts.join('')}</div>${msoColumnsClose()}`;
-		}
-
-		const inner = columnHtmlParts.join('');
-		if (!useTableCell) {
-			return `${msoColumnsOpen(ctx.baseWidth, direction)}<div style="font-size:0;line-height:0;">${inner}</div>${msoColumnsClose()}`;
+		const addResponsiveRule = (rule: string): void => {
+			if (!ctx.responsiveRules.includes(rule)) ctx.responsiveRules.push(rule);
+		};
+		if (!useTableCell && row.gap && indices.some(stacks)) {
+			addResponsiveRule('.owlat-col-gap{padding:0!important}');
 		}
 		// `display:table-cell` columns need a table parent at full width; inside a
 		// plain block the browser wraps them in an anonymous table that shrinks to
@@ -144,12 +182,31 @@ export const columnsModule: BlockModule<'columns'> = {
 		// of running into the next one. A column that opts into stacking only
 		// leaves the row when the row stops being a table on mobile.
 		let rowClass = '';
-		if (someColumnStacks) {
+		if (useTableCell && indices.some(stacks)) {
 			rowClass = ' class="owlat-cols-row"';
-			const rule = '.owlat-cols-row{display:block!important}';
-			if (!ctx.responsiveRules.includes(rule)) ctx.responsiveRules.push(rule);
+			addResponsiveRule('.owlat-cols-row{display:block!important}');
 		}
-		return `${msoColumnsOpen(ctx.baseWidth, direction)}<div${rowClass} style="display:table;width:100%;font-size:0;line-height:0;">${inner}</div>${msoColumnsClose()}`;
+		const rowDisplay = useTableCell ? 'display:table;width:100%;' : '';
+		// A column that does not stack is left alone on its line. Against the
+		// document's direction that line would start at the wrong edge.
+		const rowAlign =
+			reversed && flipsDocument && !indices.every(stacks)
+				? `text-align:${ctx.direction === 'rtl' ? 'right' : 'left'};`
+				: '';
+
+		const source = reversed ? [...indices].reverse() : indices;
+		const inner = source
+			.map((colIdx, i) => (i > 0 ? renderGap(source[i - 1]!, colIdx) : '') + renderColumn(colIdx))
+			.join('');
+		return [
+			msoColumnsOpen(ctx.baseWidth, msoRowDirection),
+			notMso(
+				`<div${rowClass} style="${rowDisplay}${rowDirectionCss}${rowAlign}font-size:0;line-height:0;">`
+			),
+			inner,
+			notMso('</div>'),
+			msoColumnsClose(),
+		].join('');
 	},
 
 	plaintext({ content, walk }) {
@@ -220,9 +277,9 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				feature: 'Column gap',
 				description: 'Spacing between columns',
-				support: { ...fullSupport, outlookDesktop: 'none' },
-				fallback: 'Outlook ignores padding-based gap',
-				owlatHandled: false,
+				support: fullSupport,
+				fallback: 'Owlat gives Outlook a separate table cell for each gap',
+				owlatHandled: true,
 			},
 			{
 				feature: 'Column border-radius',
@@ -234,16 +291,9 @@ export const columnsModule: BlockModule<'columns'> = {
 			},
 			{
 				feature: 'Reverse mobile stacking',
-				description:
-					'Columns stack in reverse order on mobile using display:table-header/footer-group',
-				support: {
-					...fullSupport,
-					gmail: 'partial',
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					yahooMail: 'partial',
-				},
-				fallback: 'Normal stacking order in unsupported clients',
+				description: 'Columns stack last to first on mobile and keep their order on desktop',
+				support: { ...fullSupport, outlookDesktop: 'none' },
+				fallback: 'Clients that do not stack the columns show them side by side in normal order',
 				owlatHandled: true,
 			},
 			{
@@ -275,10 +325,10 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'columnGap',
 				description: 'Spacing between columns',
-				support: { ...fullSupport, outlookDesktop: 'none' },
+				support: fullSupport,
 				severity: 'info',
-				recommendation: 'Outlook ignores padding-based gap — columns appear tighter',
-				owlatHandled: false,
+				recommendation: 'The gap lies between the columns only, not at the outer edges of the row',
+				owlatHandled: true,
 			},
 			{
 				property: 'columnStyles.backgroundImage',
@@ -307,16 +357,10 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'mobileStackOrder',
 				description: 'Reverse stacking order on mobile',
-				support: {
-					...fullSupport,
-					gmail: 'partial',
-					gmailApp: 'partial',
-					outlookDesktop: 'none',
-					yahooMail: 'partial',
-				},
+				support: { ...fullSupport, outlookDesktop: 'none' },
 				severity: 'info',
 				recommendation:
-					'Normal stacking order in Gmail and Outlook. Design content to be readable in either order.',
+					'Outlook on Windows never stacks, so it shows the desktop order. Screen readers follow the stacking order.',
 				owlatHandled: true,
 			},
 		],

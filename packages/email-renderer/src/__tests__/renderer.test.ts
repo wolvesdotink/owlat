@@ -911,8 +911,8 @@ describe('dark mode overrides', () => {
 		const reversed = renderEmailHtml([
 			columns({ mobileStackOrder: 'reverse', columnStyles: [{ backgroundColor: '#FDE68A' }, {}] }),
 		]);
-		expect(reversed).toContain('class="owlat-col owlat-col-rev-0 owlat-own-bg"');
-		expect(reversed).toContain('class="owlat-col owlat-col-rev-1"');
+		expect(reversed.match(/<div class="owlat-col owlat-own-bg" style="/g)).toHaveLength(1);
+		expect(reversed.match(/<div class="owlat-col" style="/g)).toHaveLength(1);
 		const clear = renderEmailHtml([
 			columns({ columnStyles: [{ backgroundColor: 'transparent' }] }),
 		]);

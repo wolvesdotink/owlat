@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 8 since Gmail keeps the base and mobile styles of an email', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(8);
+	it('is 9 since columns keep their text size, gap and order in every client', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(9);
 	});
 });
 
