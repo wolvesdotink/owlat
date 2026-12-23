@@ -11,6 +11,7 @@ import { wrapDocument } from './boilerplate';
 import { renderBlock } from './blocks';
 import { moduleFor } from './blocks/_registry';
 import { inlineCss } from './inliner';
+import { minifyHtml } from './minify';
 import { escapeJsonValue } from './sanitize';
 import { simulateClient } from './simulators';
 import { validateBlocks } from './validator';
@@ -389,37 +390,4 @@ export const renderBlockFragment = (block: EditorBlock, options?: RenderOptions)
 	const ctx = createContext(options);
 	const themedBlock = applyThemeDefaults(withBlockIds([block])[0]!, ctx);
 	return renderBlock(themedBlock, ctx);
-};
-
-/**
- * HTML minification: collapse whitespace, strip comments (preserve MSO conditionals),
- * clean up style attributes.
- */
-const minifyHtml = (html: string, keepSendRegions = false): string => {
-	return (
-		html
-			// Strip HTML comments EXCEPT MSO conditionals (<!--[if and <![endif]-->)
-			// and, in a body the send resolves, its region markers.
-			.replace(
-				keepSendRegions
-					? /<!--(?!\[if)(?!<!\[endif\])(?!owlat:)[\s\S]*?-->/g
-					: /<!--(?!\[if)(?!<!\[endif\])[\s\S]*?-->/g,
-				''
-			)
-			// Collapse whitespace between tags
-			.replace(/>\s+</g, '><')
-			// Collapse multiple spaces
-			.replace(/\s{2,}/g, ' ')
-			// Remove trailing semicolons in style attributes
-			.replace(/;"/g, '"')
-			// Collapse whitespace within style attribute values
-			.replace(/style="([^"]*)"/g, (_match, styles: string) => {
-				const cleaned = styles
-					.replace(/\s*;\s*/g, ';')
-					.replace(/\s*:\s*/g, ':')
-					.trim();
-				return `style="${cleaned}"`;
-			})
-			.trim()
-	);
 };
