@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 10 since interactive blocks fall back to readable content', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(10);
+	it('is 11 since blocks know the width left inside their container', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(11);
 	});
 });
 

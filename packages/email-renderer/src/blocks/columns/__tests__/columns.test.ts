@@ -14,6 +14,9 @@ describe('Enhanced Columns Block', () => {
 			columnCount: 2,
 			ratio: 'equal',
 			mobileStacking: true,
+			// The row is as wide as the email, so the widths below are shares of 600.
+			paddingLeft: 0,
+			paddingRight: 0,
 			columns: [
 				[
 					{

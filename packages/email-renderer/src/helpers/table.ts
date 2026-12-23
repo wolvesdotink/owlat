@@ -3,7 +3,6 @@ import { getColumnWidths } from '@owlat/shared';
 import type { RenderContext } from '../types';
 import type { BlockLayout } from '../blocks/_module';
 import {
-	getSectionPadding,
 	getSectionMargin,
 	getNestedItemPadding,
 	getSectionBackground,
@@ -11,6 +10,7 @@ import {
 	getSectionBorderRadius,
 	px,
 } from './padding';
+import { getLayoutPadding } from './contentWidth';
 import { gradientToCss } from './gradient';
 import { escapeAttr, escapeCss } from '../sanitize';
 
@@ -87,9 +87,7 @@ export const wrapSection = (
 	ctx: RenderContext,
 	layout?: BlockLayout
 ): string => {
-	const padding =
-		layout?.padding ??
-		(layout?.sectionMode === 'outer-only' ? '0px 0px 0px 0px' : getSectionPadding(block.content));
+	const padding = getLayoutPadding(block.content, layout);
 	const margin = getSectionMargin(block.content);
 	const bgColor = escapeCss(layout?.background ?? getSectionBackground(block.content));
 	const border = getSectionBorder(block);

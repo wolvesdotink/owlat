@@ -106,11 +106,11 @@ export interface ImageBlockContent
 	darkMediaAssetId?: string;
 	/** Where a click on the image leads. */
 	linkUrl?: string;
-	/** Optional fixed height in px */
+	/** Fixed height in px. On a phone the image keeps its own proportions instead. */
 	height?: number;
 	/** Title attribute for accessibility */
 	title?: string;
-	/** Whether image should be 100% width on mobile */
+	/** Fill the row on a phone. An image with `width` 100 does so anyway. */
 	fluidOnMobile?: boolean;
 	/** Responsive image srcset for retina/HiDPI displays */
 	srcset?: string;

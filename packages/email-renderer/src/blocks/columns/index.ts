@@ -55,7 +55,7 @@ export const columnsModule: BlockModule<'columns'> = {
 		return content.columns.every((col) => col.length === 0);
 	},
 
-	html({ content, ctx, walk }) {
+	html({ content, ctx, walk, width }) {
 		const widths = getColumnWidths(content.columnCount, content.ratio, content.columnWidths);
 		const indices = Array.from({ length: content.columnCount }, (_, i) => i);
 		const stacks = (colIdx: number): boolean =>
@@ -78,7 +78,7 @@ export const columnsModule: BlockModule<'columns'> = {
 
 		const leftToRight = direction === 'rtl' ? [...indices].reverse() : indices;
 		const row = layoutRow(
-			ctx.baseWidth,
+			width,
 			leftToRight.map((colIdx) => toPercentNumber(widths[colIdx] || '100%', 100)),
 			px(content.columnGap, 0)
 		);
@@ -199,7 +199,7 @@ export const columnsModule: BlockModule<'columns'> = {
 			.map((colIdx, i) => (i > 0 ? renderGap(source[i - 1]!, colIdx) : '') + renderColumn(colIdx))
 			.join('');
 		return [
-			msoColumnsOpen(ctx.baseWidth, msoRowDirection),
+			msoColumnsOpen(width, msoRowDirection),
 			notMso(
 				`<div${rowClass} style="${rowDisplay}${rowDirectionCss}${rowAlign}font-size:0;line-height:0;">`
 			),

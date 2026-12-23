@@ -8,6 +8,7 @@
 import { fullSupport, type ButtonBlockContent } from '@owlat/shared';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { BlockModule, Placement } from '../_module';
+import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { gradientToCss } from '../../helpers/gradient';
 import { wrapNestedItem } from '../../helpers/table';
 import { px as toPx } from '../../helpers/padding';
@@ -166,7 +167,7 @@ export const buttonModule: BlockModule<'button'> = {
 			? { ...content, url: transformUrl(content.url, 'button', block.id, ctx) }
 			: content;
 		const inner = renderButtonContent(transformed, {
-			availableWidth: width,
+			availableWidth: placement === 'root' ? width : nestedItemContentWidth(content, width),
 			fontFamily: ctx.theme.fontFamily,
 		});
 		if (placement === 'root') return inner;

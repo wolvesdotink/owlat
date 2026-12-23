@@ -330,7 +330,7 @@
 							"type": "string"
 						},
 						"height": {
-							"description": "Optional fixed height in px",
+							"description": "Fixed height in px. On a phone the image keeps its own proportions instead.",
 							"type": "number"
 						},
 						"title": {
@@ -338,7 +338,7 @@
 							"type": "string"
 						},
 						"fluidOnMobile": {
-							"description": "Whether image should be 100% width on mobile",
+							"description": "Fill the row on a phone. An image with `width` 100 does so anyway.",
 							"type": "boolean"
 						},
 						"srcset": {

@@ -13,9 +13,10 @@
 import { fullSupport } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext, ampPaddedItems } from '../_items';
+import { innerWidth } from '../../helpers/contentWidth';
 import { gradientToCssOrEmpty } from '../../helpers/gradient';
-import { msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
-import { escapeCssUrl, escapeCss } from '../../sanitize';
+import { msoTableClose, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
+import { escapeAttr, escapeCssUrl, escapeCss } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
 import { px } from '../../helpers/padding';
 import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
@@ -45,7 +46,7 @@ export const heroModule: BlockModule<'hero'> = {
 		return { sectionMode: 'outer-only' };
 	},
 
-	html({ content, ctx, walk }) {
+	html({ content, walk, width }) {
 		const bgPosition = content.backgroundPosition || 'center';
 		const bgSize = content.backgroundSize || 'cover';
 		const height = px(content.height, 0) || 400;
@@ -57,8 +58,9 @@ export const heroModule: BlockModule<'hero'> = {
 		const paddingBottom = px(content.paddingBottom, 40);
 		const paddingLeft = px(content.paddingLeft, 24);
 
+		const childWidth = innerWidth(width, paddingLeft, paddingRight);
 		const childHtml = content.items
-			.map((item) => walk(itemToBlock(item), ctx.baseWidth, 'container'))
+			.map((item) => walk(itemToBlock(item), childWidth, 'container'))
 			.filter(Boolean)
 			.join('');
 
@@ -68,7 +70,13 @@ export const heroModule: BlockModule<'hero'> = {
 		const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 
 		const parts: string[] = [];
-		parts.push(msoVmlBackground(content.backgroundImage, ctx.baseWidth, height, '#ffffff'));
+		// VML with an empty `src` shows a broken picture over the section's
+		// colour, so without an image Outlook gets a cell of the same size.
+		parts.push(
+			content.backgroundImage
+				? msoVmlBackground(content.backgroundImage, width, height, '#ffffff')
+				: `<!--[if mso]><table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td height="${height}" valign="${escapeAttr(vAlign)}"><![endif]-->`
+		);
 		parts.push(`<!--[if !mso]><!-->`);
 		const bgImageCss = content.backgroundImage
 			? backgroundImageCss(escapeCssUrl(content.backgroundImage), bgPosition, bgSize)
@@ -92,7 +100,7 @@ export const heroModule: BlockModule<'hero'> = {
 		parts.push(childHtml);
 		parts.push(`</td></tr></table>`);
 		parts.push(`<!--[if !mso]><!--></div><!--<![endif]-->`);
-		parts.push(msoVmlBackgroundClose());
+		parts.push(content.backgroundImage ? msoVmlBackgroundClose() : msoTableClose());
 		return parts.join('');
 	},
 
