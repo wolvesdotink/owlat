@@ -37,7 +37,7 @@ const { t, locale } = useI18n();
 					@click="emit('edit', item)"
 				>
 					<span class="block text-text-primary font-medium truncate">{{ item.name }}</span>
-					<span class="block text-sm text-text-secondary truncate">
+					<span class="block text-xs text-text-secondary truncate">
 						{{ item.subject || t('shared.templateList.noSubject') }}
 					</span>
 					<span class="flex flex-wrap items-center gap-2 mt-1.5">

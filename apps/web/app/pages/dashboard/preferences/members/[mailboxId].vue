@@ -47,7 +47,7 @@ const notFound = computed(() => !mailboxLoading.value && mailbox.value === null)
 			>
 				<FolderCloseIcon class="w-6 h-6" />
 			</div>
-			<h2 class="font-semibold mt-4">
+			<h2 class="text-lg font-medium mt-4">
 				{{ t('dashboard.preferences.members.detail.notFoundTitle') }}
 			</h2>
 			<p class="text-text-secondary mt-2 text-sm">

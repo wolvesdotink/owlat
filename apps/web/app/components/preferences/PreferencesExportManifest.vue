@@ -40,7 +40,7 @@ function countLabel(row: AccountExportManifestRow): string {
 
 <template>
 	<div class="mt-4 rounded-lg border border-border-subtle bg-bg-surface/50 p-4">
-		<h4 class="text-xs font-medium text-text-secondary uppercase tracking-wide">
+		<h4 class="text-2xs font-medium text-text-secondary uppercase tracking-wider">
 			{{ t('components.preferences.preferencesExportManifest.title') }}
 		</h4>
 

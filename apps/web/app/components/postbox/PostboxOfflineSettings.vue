@@ -57,7 +57,9 @@ async function onClearOfflineCache() {
 	<!-- On this device: offline read cache (device-local, never synced). -->
 	<section class="card !p-0 mb-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t('components.postbox.postboxOfflineSettings.heading') }}</h2>
+			<h2 class="text-base font-medium">
+				{{ t('components.postbox.postboxOfflineSettings.heading') }}
+			</h2>
 		</header>
 		<div class="px-5 py-4 flex items-center justify-between gap-4">
 			<div class="min-w-0">

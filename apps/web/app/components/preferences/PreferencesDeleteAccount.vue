@@ -20,7 +20,7 @@ const { t } = useI18n();
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="TrashIcon" size="sm" variant="error" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-semibold text-error">
+					<h2 class="text-base font-medium text-error">
 						{{ t('dashboard.preferences.account.deleteAccountTitle') }}
 					</h2>
 					<p class="text-sm text-error/80">

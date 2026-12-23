@@ -110,7 +110,7 @@ function matcherSummary(matcher: {
 <template>
 	<section class="space-y-3">
 		<div>
-			<h2 class="text-sm font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.autonomy.handlingRulesManager.title') }}
 			</h2>
 			<p class="text-xs text-text-secondary">

@@ -39,7 +39,7 @@ function onChange(event: Event) {
 </script>
 
 <template>
-	<div v-if="current" class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+	<div v-if="current" class="mb-5 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
 		<template v-if="mailboxes.length > 1">
 			<label for="settings-mailbox" class="text-sm text-text-secondary">
 				{{ t('components.preferences.preferencesMailboxPicker.label') }}

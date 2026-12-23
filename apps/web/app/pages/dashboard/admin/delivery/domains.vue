@@ -348,7 +348,7 @@ const { autoRecheckActive } = useDomainAutoRecheck({
 				<div class="flex gap-4">
 					<UiIconBox :icon="GlobeIcon" size="sm" variant="brand" rounded="lg" />
 					<div>
-						<h3 class="font-medium text-text-primary mb-1">
+						<h3 class="text-base font-medium text-text-primary mb-1">
 							{{ t('dashboard.admin.delivery.domains.whyCustom.title') }}
 						</h3>
 						<p class="text-sm text-text-secondary">
@@ -382,7 +382,7 @@ const { autoRecheckActive } = useDomainAutoRecheck({
 			>
 				<UiIconBox :icon="MailPlusIcon" size="sm" variant="surface" rounded="lg" />
 				<div class="flex-1">
-					<h3 class="font-medium text-text-primary mb-1">
+					<h3 class="text-base font-medium text-text-primary mb-1">
 						{{ t('dashboard.admin.delivery.domains.noDomain.title') }}
 					</h3>
 					<p class="text-sm text-text-secondary mb-3">

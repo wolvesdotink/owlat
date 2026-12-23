@@ -155,7 +155,7 @@ const presetChanged = computed(
 <template>
 	<section id="shortcuts" class="card !p-0 mb-6 scroll-mt-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t(`${ns}.heading`) }}</h2>
+			<h2 class="text-base font-medium">{{ t(`${ns}.heading`) }}</h2>
 			<p class="text-xs text-text-tertiary mt-0.5">{{ t(`${ns}.hint`) }}</p>
 		</header>
 
@@ -214,7 +214,7 @@ const presetChanged = computed(
 		>
 			<h3
 				:id="`shortcut-scope-${section.scope}`"
-				class="px-5 pt-5 pb-2 text-xs font-medium uppercase tracking-wider text-text-tertiary"
+				class="px-5 pt-5 pb-2 text-2xs font-medium uppercase tracking-wider text-text-tertiary"
 			>
 				{{ scopeTitle(section.scope) }}
 			</h3>

@@ -129,7 +129,7 @@ async function onClaimPlatformAdmin() {
 						<p class="text-sm text-text-tertiary">
 							{{ t('dashboard.admin.index.deliveryVerdict') }}
 						</p>
-						<h2 v-if="level" class="text-xl font-semibold" :class="deliveryTone">
+						<h2 v-if="level" class="text-lg font-medium" :class="deliveryTone">
 							{{ deliveryLabel }}
 						</h2>
 						<UiSkeleton v-else class="mt-1 h-6 w-52" />
@@ -161,7 +161,7 @@ async function onClaimPlatformAdmin() {
 					<div class="flex items-start gap-3">
 						<UiIconBox :icon="group.icon" size="sm" variant="surface" rounded="lg" />
 						<div>
-							<h2 class="font-semibold text-text-primary">{{ group.title }}</h2>
+							<h2 class="text-base font-medium text-text-primary">{{ group.title }}</h2>
 							<p class="mt-1 text-sm text-text-secondary">{{ group.description }}</p>
 						</div>
 					</div>
@@ -171,14 +171,14 @@ async function onClaimPlatformAdmin() {
 
 		<!-- Nobody holds the roster yet and this is the owner: offer the claim -->
 		<section v-if="isPlatformAdmin !== true && canClaimPlatformAdmin" class="mt-10">
-			<h2 class="mb-4 text-lg font-semibold text-text-primary">
+			<h2 class="mb-4 text-base font-medium text-text-primary">
 				{{ t('dashboard.admin.index.platform') }}
 			</h2>
 			<div class="card flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 				<div class="flex items-start gap-3">
 					<UiIconBox :icon="ShieldCheckIcon" size="md" variant="brand" rounded="lg" />
 					<div>
-						<h3 class="font-semibold text-text-primary">
+						<h3 class="text-sm font-medium text-text-primary">
 							{{ t('dashboard.admin.index.claimPlatform.title') }}
 						</h3>
 						<p class="mt-1 max-w-2xl text-sm text-text-secondary">

@@ -143,7 +143,7 @@ async function onCancel() {
 <template>
 	<section v-if="showSection" class="card !p-0 mb-6" aria-labelledby="postbox-move-heading">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 id="postbox-move-heading" class="font-semibold">
+			<h2 id="postbox-move-heading" class="text-base font-medium">
 				{{ t('components.postbox.postboxMailboxMove.heading') }}
 			</h2>
 		</header>

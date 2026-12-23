@@ -17,7 +17,7 @@ const { t } = useI18n();
 
 <template>
 	<div class="card p-6">
-		<h2 class="text-lg font-semibold text-text-primary mb-6">
+		<h2 class="text-base font-medium text-text-primary mb-6">
 			{{ t('dashboard.campaigns.detail.edit.details.title') }}
 		</h2>
 

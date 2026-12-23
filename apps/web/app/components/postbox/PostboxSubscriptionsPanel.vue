@@ -136,7 +136,7 @@ function lastReadLabel(sender: PostboxSubscriptionSender): string {
 	<section class="card !p-0">
 		<header class="px-5 py-3 border-b border-border-subtle flex items-center gap-3">
 			<div class="min-w-0">
-				<h2 class="font-semibold">
+				<h2 class="text-base font-medium">
 					{{ t('components.postbox.postboxSubscriptionsPanel.heading') }}
 				</h2>
 				<p class="text-xs text-text-tertiary mt-0.5">

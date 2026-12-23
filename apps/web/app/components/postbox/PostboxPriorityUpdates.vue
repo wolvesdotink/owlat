@@ -33,7 +33,7 @@ const fold = computed(() => (isOpen.value ? null : updatesFoldLine(props.rows.sl
 		:aria-label="t('postbox.priority.updates.title')"
 	>
 		<h2
-			class="flex items-baseline text-2xs font-semibold uppercase tracking-wider text-text-tertiary"
+			class="flex items-baseline text-2xs font-medium uppercase tracking-wider text-text-tertiary"
 		>
 			{{ t('postbox.priority.updates.title') }}
 			<span class="ml-auto tabular-nums">{{ rows.length }}</span>

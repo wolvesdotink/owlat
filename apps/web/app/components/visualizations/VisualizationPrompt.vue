@@ -73,7 +73,7 @@ const handleCreate = async () => {
 	<div class="card">
 		<div class="flex items-center gap-2 mb-4">
 			<SparklesIcon class="w-5 h-5 text-brand" />
-			<h2 :id="titleId" class="text-lg font-medium text-text-primary">
+			<h2 :id="titleId" class="text-base font-medium text-text-primary">
 				{{ t('components.visualizations.visualizationPrompt.title') }}
 			</h2>
 		</div>

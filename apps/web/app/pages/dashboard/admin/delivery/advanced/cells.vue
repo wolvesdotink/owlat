@@ -157,7 +157,7 @@ function select(cellKey: string): void {
 
 			<div v-else class="space-y-5">
 				<UiCard>
-					<h2 :id="gridHeadingId" class="text-base font-semibold text-text-primary">
+					<h2 :id="gridHeadingId" class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.cells.gridHeading') }}
 					</h2>
 					<DeliveryRampCellsGrid
@@ -170,7 +170,7 @@ function select(cellKey: string): void {
 				</UiCard>
 
 				<UiCard v-if="selectedCell">
-					<h2 :id="evidenceHeadingId" class="text-base font-semibold text-text-primary">
+					<h2 :id="evidenceHeadingId" class="text-base font-medium text-text-primary">
 						{{
 							t('dashboard.admin.delivery.advanced.cells.evidenceHeading', {
 								cell: localized(rampCellLabel(selectedCell.cell)),
@@ -207,7 +207,7 @@ function select(cellKey: string): void {
 				</UiCard>
 
 				<UiCard v-if="selectedCell">
-					<h2 :id="historyHeadingId" class="text-base font-semibold text-text-primary">
+					<h2 :id="historyHeadingId" class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.delivery.advanced.cells.historyHeading') }}
 					</h2>
 					<UiQueryBoundary

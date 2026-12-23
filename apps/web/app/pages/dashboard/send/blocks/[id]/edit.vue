@@ -168,7 +168,7 @@ const handleSettings = () => {
 		<div v-else-if="!block" class="h-full flex items-center justify-center bg-bg-deep">
 			<div class="text-center">
 				<CircleWarningIcon class="w-12 h-12 text-error mx-auto mb-4" :stroke-width="1.5" />
-				<h2 class="text-xl font-semibold text-text-primary mb-2">
+				<h2 class="text-lg font-medium text-text-primary mb-2">
 					{{ t('dashboard.send.blocks.detail.edit.notFoundTitle') }}
 				</h2>
 				<p class="text-text-secondary mb-6">

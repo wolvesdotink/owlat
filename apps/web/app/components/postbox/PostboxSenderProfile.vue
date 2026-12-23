@@ -236,7 +236,7 @@ function close() {
 						@retry="refetchProfile"
 					/>
 					<section v-else-if="profile?.threads.length">
-						<h3 class="mb-1.5 text-xs font-medium tracking-wide text-text-tertiary uppercase">
+						<h3 class="mb-1.5 text-2xs font-medium tracking-wider text-text-tertiary uppercase">
 							{{ t('components.postbox.postboxSenderProfile.recentThreads') }}
 						</h3>
 						<ul class="divide-y divide-border-subtle rounded border border-border-subtle">
@@ -263,7 +263,7 @@ function close() {
 					</section>
 
 					<section v-if="files?.files.length">
-						<h3 class="mb-1.5 text-xs font-medium tracking-wide text-text-tertiary uppercase">
+						<h3 class="mb-1.5 text-2xs font-medium tracking-wider text-text-tertiary uppercase">
 							{{ t('components.postbox.postboxSenderProfile.sharedFiles') }}
 						</h3>
 						<ul class="divide-y divide-border-subtle rounded border border-border-subtle">

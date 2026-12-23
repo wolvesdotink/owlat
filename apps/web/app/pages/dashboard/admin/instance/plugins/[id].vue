@@ -274,7 +274,7 @@ function confirmOrphanClear() {
 							<div class="flex items-center gap-3">
 								<UiIconBox :icon="ShieldCheckIcon" size="sm" variant="surface" rounded="lg" />
 								<div>
-									<h2 class="text-lg font-semibold text-text-primary">
+									<h2 class="text-base font-medium text-text-primary">
 										{{ t('dashboard.admin.instance.plugins.detail.capabilities.title') }}
 									</h2>
 									<p class="text-sm text-text-secondary">
@@ -315,7 +315,7 @@ function confirmOrphanClear() {
 							<div class="flex items-center gap-3">
 								<UiIconBox :icon="Slider1Icon" size="sm" variant="surface" rounded="lg" />
 								<div>
-									<h2 class="text-lg font-semibold text-text-primary">
+									<h2 class="text-base font-medium text-text-primary">
 										{{ t('dashboard.admin.instance.plugins.detail.settings.title') }}
 									</h2>
 									<p class="text-sm text-text-secondary">

@@ -189,7 +189,7 @@ async function runCheck() {
 				<section class="card p-5">
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="min-w-0">
-							<h2 class="text-sm font-medium text-text-tertiary uppercase tracking-wider">
+							<h2 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider">
 								{{ t('dashboard.admin.instance.desktopUpdates.newest.label') }}
 							</h2>
 							<p

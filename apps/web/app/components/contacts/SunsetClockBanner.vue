@@ -50,7 +50,7 @@ const handleConfirmClock = async () => {
 		<div class="flex gap-4">
 			<UiIconBox :icon="ClockIcon" size="sm" variant="warning" rounded="lg" />
 			<div class="flex-1">
-				<h3 class="font-medium text-text-primary mb-1">
+				<h3 class="text-base font-medium text-text-primary mb-1">
 					{{ t('components.contacts.sunsetClockBanner.title') }}
 				</h3>
 				<p class="text-sm text-text-secondary">

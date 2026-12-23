@@ -52,7 +52,7 @@ const ACTIVATE_HELD_CLASS =
 						<ArrowLeftIcon class="w-5 h-5" />
 					</button>
 					<div v-if="automation" class="min-w-0">
-						<h1 class="text-lg font-semibold text-text-primary">{{ automation.name }}</h1>
+						<h1 class="text-lg font-medium text-text-primary">{{ automation.name }}</h1>
 						<p class="text-sm text-text-secondary">
 							{{ t('dashboard.automations.detail.edit.editWorkflow') }}
 						</p>

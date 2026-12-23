@@ -29,7 +29,7 @@ const ADD_ADMIN_HELD_CLASS =
 	<div class="space-y-6">
 		<div class="card">
 			<div class="flex items-center justify-between mb-4">
-				<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider">
+				<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider">
 					{{ t('dashboard.admin.operator.index.admins.title') }}
 				</h3>
 				<UiTooltip

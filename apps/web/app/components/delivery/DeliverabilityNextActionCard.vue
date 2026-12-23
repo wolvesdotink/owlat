@@ -80,7 +80,7 @@ async function copyValue(value: string, key: string) {
 		<div class="space-y-5 p-5 sm:p-6">
 			<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 				<div class="min-w-0">
-					<h2 class="text-xl font-semibold text-text-primary">{{ itemTitle(item) }}</h2>
+					<h2 class="text-lg font-medium text-text-primary">{{ itemTitle(item) }}</h2>
 					<p class="mt-1 text-sm text-text-tertiary">
 						{{ item.protocol }}
 						<span v-if="item.scope.kind === 'domain'"> · {{ item.scope.domain }}</span>
@@ -221,7 +221,7 @@ async function copyValue(value: string, key: string) {
 				<p class="text-xs font-semibold uppercase tracking-wide text-success">
 					{{ t('components.delivery.deliverabilityNextActionCard.complete.eyebrow') }}
 				</p>
-				<h2 class="mt-1 text-xl font-semibold text-text-primary">
+				<h2 class="mt-1 text-lg font-medium text-text-primary">
 					{{ t('components.delivery.deliverabilityNextActionCard.complete.title') }}
 				</h2>
 				<p class="mt-1 text-sm text-text-secondary">

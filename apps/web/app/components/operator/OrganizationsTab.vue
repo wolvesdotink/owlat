@@ -54,7 +54,7 @@ const formatPercent = (value: number | undefined) => formatRate(value, locale.va
 
 		<!-- Flagged organizations -->
 		<div class="card">
-			<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-4">
+			<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-4">
 				{{ t('dashboard.admin.operator.index.flagged.title') }}
 			</h3>
 			<div v-if="!flaggedOrgs || flaggedOrgs.length === 0" class="text-caption text-text-tertiary">
@@ -95,7 +95,7 @@ const formatPercent = (value: number | undefined) => formatRate(value, locale.va
 
 		<!-- All organizations -->
 		<div class="card">
-			<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-4">
+			<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-4">
 				{{ t('dashboard.admin.operator.index.workspaces.title') }}
 			</h3>
 			<!-- Scroll container: sender, two badges and a count do not fit a

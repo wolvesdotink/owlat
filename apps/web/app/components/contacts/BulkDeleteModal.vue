@@ -40,7 +40,7 @@ const handleConfirm = () => {
 				<TrashIcon class="w-5 h-5 text-error" />
 			</div>
 			<div>
-				<h2 :id="titleId" class="text-lg font-semibold text-text-primary">
+				<h2 :id="titleId" class="text-lg font-medium text-text-primary">
 					{{ t('components.contacts.bulkDeleteModal.title') }}
 				</h2>
 				<p class="text-sm text-text-tertiary">

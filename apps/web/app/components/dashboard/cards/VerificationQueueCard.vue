@@ -27,7 +27,7 @@ const openThreads = computed(() => stats.value?.openThreads ?? 0);
 			<div class="flex items-center justify-between mb-4">
 				<div class="flex items-center gap-2.5">
 					<UiIconBox :icon="InboxIcon" size="sm" variant="surface" />
-					<h3 class="text-sm font-semibold text-text-primary">
+					<h3 class="text-sm font-medium text-text-primary">
 						{{ t('components.dashboard.cards.verificationQueueCard.title') }}
 					</h3>
 				</div>

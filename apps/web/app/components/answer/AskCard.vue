@@ -214,7 +214,7 @@ const title = computed(() => {
 		<template v-if="shown.length === 0">
 			<div class="flex flex-wrap items-baseline gap-x-2">
 				<SparklesIcon class="size-3.5 self-center text-brand" aria-hidden="true" />
-				<h2 :id="titleId" class="text-sm font-semibold text-text-primary">
+				<h2 :id="titleId" class="text-sm font-medium text-text-primary">
 					{{ t('components.answer.askCard.allAnswered') }}
 				</h2>
 			</div>
@@ -242,7 +242,7 @@ const title = computed(() => {
 			<template #header>
 				<div class="flex flex-wrap items-baseline gap-x-2">
 					<SparklesIcon class="size-3.5 self-center text-brand" aria-hidden="true" />
-					<h2 :id="titleId" class="text-sm font-semibold text-text-primary">
+					<h2 :id="titleId" class="text-sm font-medium text-text-primary">
 						{{ title }}
 					</h2>
 				</div>

@@ -48,7 +48,7 @@ const statusLine = computed(() => {
 		data-testid="mailto-handler-settings"
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t(`${KEY}.heading`) }}</h2>
+			<h2 class="text-base font-medium">{{ t(`${KEY}.heading`) }}</h2>
 			<I18nT
 				:keypath="`${KEY}.intro`"
 				tag="p"

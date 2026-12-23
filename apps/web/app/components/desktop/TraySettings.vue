@@ -69,7 +69,7 @@ const iconCopy = computed(() =>
 <template>
 	<section id="tray" class="card !p-0 mb-6 scroll-mt-6 overflow-hidden">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ iconCopy.heading }}</h2>
+			<h2 class="text-base font-medium">{{ iconCopy.heading }}</h2>
 		</header>
 		<div class="flex items-center justify-between gap-4 px-5 py-4">
 			<span>

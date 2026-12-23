@@ -153,7 +153,7 @@ async function handleDelete() {
 	<div>
 		<section id="mailboxes" class="card !p-0 scroll-mt-6">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.index.mailboxes') }}</h2>
+				<h2 class="text-base font-medium">{{ t('dashboard.preferences.index.mailboxes') }}</h2>
 			</header>
 			<div v-if="isLoading" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />
@@ -254,9 +254,7 @@ async function handleDelete() {
 					class="text-sm text-text-secondary"
 					scope="global"
 				>
-					<template #address
-						><code>{{ renameTarget?.address }}</code></template
-					>
+					<template #address><code>{{ renameTarget?.address }}</code></template>
 				</I18nT>
 				<div>
 					<label for="mb-display-name" class="label">

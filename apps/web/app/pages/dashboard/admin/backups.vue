@@ -88,7 +88,7 @@ const recordedAtLabel = computed(() =>
 </script>
 
 <template>
-	<div class="space-y-6">
+	<div class="flex flex-col gap-6">
 		<UiPageHeader
 			:title="t('dashboard.admin.backups.title')"
 			:description="t('dashboard.admin.backups.intro')"
@@ -125,7 +125,7 @@ const recordedAtLabel = computed(() =>
 			<div class="space-y-6">
 				<!-- Current recorded status -->
 				<section class="rounded-xl border border-border-default bg-bg-elevated p-6">
-					<h2 class="font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.backups.currentStatus') }}
 					</h2>
 
@@ -198,7 +198,7 @@ const recordedAtLabel = computed(() =>
 				<section class="rounded-xl border border-border-default bg-bg-elevated p-6 space-y-4">
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="min-w-0">
-							<h2 class="font-semibold text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.backups.dailySchedule') }}
 							</h2>
 							<p class="mt-1 text-sm text-text-secondary">
@@ -221,7 +221,7 @@ const recordedAtLabel = computed(() =>
 				<!-- Run now -->
 				<section class="rounded-xl border border-border-default bg-bg-elevated p-6 space-y-4">
 					<div>
-						<h2 class="font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.backups.backUpNow') }}
 						</h2>
 						<p class="mt-1 text-sm text-text-secondary">
@@ -249,7 +249,7 @@ const recordedAtLabel = computed(() =>
 				<!-- Restore -->
 				<section class="rounded-xl border border-border-default bg-bg-elevated p-6 space-y-4">
 					<div>
-						<h2 class="font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('dashboard.admin.backups.restore') }}
 						</h2>
 						<I18nT

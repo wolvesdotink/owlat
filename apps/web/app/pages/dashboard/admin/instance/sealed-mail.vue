@@ -228,7 +228,7 @@ async function runReSeal() {
 			     sealed mail can be restored later; import one to restore access. -->
 			<section class="space-y-4 card p-5">
 				<div>
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.instance.sealedMail.recoveryKit.title') }}
 					</h2>
 					<p class="mt-1 text-sm text-text-secondary">
@@ -311,7 +311,7 @@ async function runReSeal() {
 			     self-host docs point at for the INSTANCE_SECRET rotation acceptance. -->
 			<section class="space-y-4 card p-5">
 				<div>
-					<h2 class="text-base font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.instance.sealedMail.reSeal.title') }}
 					</h2>
 					<p class="mt-1 text-sm text-text-secondary">

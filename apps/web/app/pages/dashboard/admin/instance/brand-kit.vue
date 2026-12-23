@@ -191,7 +191,7 @@ const buttonFields = [
 					<!-- Logo -->
 					<section class="card space-y-5" aria-labelledby="brand-kit-logo">
 						<header>
-							<h2 id="brand-kit-logo" class="text-lg font-semibold text-text-primary">
+							<h2 id="brand-kit-logo" class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.instance.brandKit.logo.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary">
@@ -217,7 +217,7 @@ const buttonFields = [
 					<!-- Colours -->
 					<section id="brand-colors" class="card space-y-5" aria-labelledby="brand-kit-colors">
 						<header>
-							<h2 id="brand-kit-colors" class="text-lg font-semibold text-text-primary">
+							<h2 id="brand-kit-colors" class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.instance.brandKit.colors.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary">
@@ -243,7 +243,7 @@ const buttonFields = [
 					<!-- Typography, buttons, width -->
 					<section class="card space-y-5" aria-labelledby="brand-kit-typography">
 						<header>
-							<h2 id="brand-kit-typography" class="text-lg font-semibold text-text-primary">
+							<h2 id="brand-kit-typography" class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.instance.brandKit.typography.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary">
@@ -336,7 +336,7 @@ const buttonFields = [
 					<!-- Footer -->
 					<section class="card space-y-5" aria-labelledby="brand-kit-footer">
 						<header>
-							<h2 id="brand-kit-footer" class="text-lg font-semibold text-text-primary">
+							<h2 id="brand-kit-footer" class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.instance.brandKit.footer.title') }}
 							</h2>
 							<p class="text-sm text-text-secondary">

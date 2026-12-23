@@ -189,7 +189,7 @@ const previewSrcdoc = computed(() => {
 				<div class="flex items-center gap-3">
 					<UiIconBox :icon="CursorClickIcon" size="sm" variant="warning" rounded="lg" />
 					<div>
-						<h3 class="text-lg font-medium text-text-primary">
+						<h3 class="text-base font-medium text-text-primary">
 							{{ t('components.dashboard.clickHeatmap.detailsTitle') }}
 						</h3>
 						<p class="text-sm text-text-secondary">

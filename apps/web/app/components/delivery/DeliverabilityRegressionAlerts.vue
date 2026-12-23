@@ -96,7 +96,7 @@ function isBusy(alert: DeliverabilityRegressionAlert, kind: DeliverabilityAlertO
      would re-read every alert. -->
 				<h2
 					id="deliverability-alerts-heading"
-					class="font-semibold text-text-primary"
+					class="text-base font-medium text-text-primary"
 					aria-live="polite"
 				>
 					{{ heading }}
@@ -116,7 +116,7 @@ function isBusy(alert: DeliverabilityRegressionAlert, kind: DeliverabilityAlertO
 				data-testid="sending-hold-alert"
 			>
 				<div>
-					<h3 id="deliverability-alert-sending-hold" class="font-medium text-text-primary">
+					<h3 id="deliverability-alert-sending-hold" class="text-sm font-medium text-text-primary">
 						{{ t(`${H}.title.${sendingHold.holdStatus}`) }}
 					</h3>
 					<p v-if="sendingHold.previousHoldStatus" class="mt-1 text-sm text-text-secondary">
@@ -164,7 +164,10 @@ function isBusy(alert: DeliverabilityRegressionAlert, kind: DeliverabilityAlertO
 				:aria-labelledby="`deliverability-alert-${alert.id}`"
 			>
 				<div>
-					<h3 :id="`deliverability-alert-${alert.id}`" class="font-medium text-text-primary">
+					<h3
+						:id="`deliverability-alert-${alert.id}`"
+						class="text-sm font-medium text-text-primary"
+					>
 						{{ itemIdTitle(alert.itemId, item?.title ?? alert.itemId) }}
 					</h3>
 					<p class="mt-1 text-sm leading-6 text-text-secondary">{{ alert.message }}</p>

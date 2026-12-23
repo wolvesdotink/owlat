@@ -155,7 +155,7 @@ function blockedReason(def: FeatureFlagDefinition): string | undefined {
 			>
 				<div class="min-w-0">
 					<div class="flex items-center gap-2 flex-wrap">
-						<h2 class="font-medium text-text-primary">{{ groupLabel(group) }}</h2>
+						<h2 class="text-base font-medium text-text-primary">{{ groupLabel(group) }}</h2>
 						<UiBadge v-if="packState(group) === 'partial'" variant="neutral" pill>
 							{{ t('components.settings.featurePackList.partial') }}
 						</UiBadge>

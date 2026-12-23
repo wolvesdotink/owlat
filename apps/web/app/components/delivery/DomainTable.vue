@@ -63,7 +63,7 @@ function riskLabel(riskLevel: DomainRow['riskLevel']): string {
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="GlobeIcon" size="lg" variant="brand" rounded="xl" />
 				<div>
-					<h2 class="text-lg font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('components.delivery.domainTable.title') }}
 					</h2>
 					<I18nT

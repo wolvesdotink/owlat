@@ -164,7 +164,7 @@ const handleChannelError = (message: string) => {
 					<UiCard v-if="!channels?.length">
 						<div class="py-8 text-center">
 							<UiIconBox :icon="BroadcastIcon" size="lg" variant="surface" class="mx-auto mb-4" />
-							<h3 class="text-base font-medium text-text-primary mb-2">
+							<h3 class="text-lg font-medium text-text-primary mb-2">
 								{{ t('dashboard.admin.instance.channels.emptyTitle') }}
 							</h3>
 							<p class="text-sm text-text-tertiary mb-4 max-w-sm mx-auto">

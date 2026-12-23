@@ -104,7 +104,7 @@ function confirm(): void {
 			:aria-describedby="descriptionId"
 			class="w-full max-h-[85dvh] overflow-y-auto space-y-4 rounded-t-2xl border border-border-subtle bg-bg-elevated p-6 shadow-xl sm:max-w-lg sm:rounded-2xl"
 		>
-			<h2 :id="headingId" class="text-lg font-semibold text-text-primary">{{ title }}</h2>
+			<h2 :id="headingId" class="text-lg font-medium text-text-primary">{{ title }}</h2>
 
 			<div :id="descriptionId" class="space-y-2 text-sm text-text-secondary">
 				<slot name="consequence" />

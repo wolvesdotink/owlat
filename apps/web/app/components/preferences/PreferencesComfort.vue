@@ -34,7 +34,7 @@ function selected<T extends string>(event: Event): T {
 <template>
 	<section class="card !p-0 mb-6">
 		<header class="px-5 py-3 border-b border-border-subtle">
-			<h2 class="font-semibold">{{ t(key('title')) }}</h2>
+			<h2 class="text-base font-medium">{{ t(key('title')) }}</h2>
 			<p class="text-sm text-text-secondary">{{ t(key('subtitle')) }}</p>
 		</header>
 		<PreferencesSettingRow

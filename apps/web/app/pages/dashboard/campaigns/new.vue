@@ -344,7 +344,7 @@ const reviewData = computed(() => {
 						<ArrowLeftIcon class="w-5 h-5" />
 					</button>
 					<div>
-						<h1 class="text-lg font-semibold text-text-primary">
+						<h1 class="text-lg font-medium text-text-primary">
 							{{ t('dashboard.campaigns.new.title') }}
 						</h1>
 						<p class="text-sm text-text-secondary">

@@ -217,7 +217,7 @@ async function onSubmitAdd() {
 				<template #header>
 					<div class="flex items-center justify-between gap-3">
 						<div>
-							<h2 class="text-base font-semibold text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.team.senders.approved.title') }}
 							</h2>
 							<p class="text-xs text-text-tertiary mt-0.5">

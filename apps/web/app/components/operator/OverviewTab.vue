@@ -73,7 +73,7 @@ const formatPercent = (value: number | undefined) => formatRate(value, locale.va
 
 		<!-- Recent abuse signals -->
 		<div class="card">
-			<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-4">
+			<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-4">
 				{{ t('dashboard.admin.operator.index.abuse.title') }}
 			</h3>
 			<div

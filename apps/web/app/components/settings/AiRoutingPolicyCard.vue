@@ -87,7 +87,7 @@ const canSave = computed(
 
 <template>
 	<UiCard data-testid="ai-routing-policy">
-		<h2 class="text-lg font-medium text-text-primary mb-1">{{ t(`${K}.title`) }}</h2>
+		<h2 class="text-base font-medium text-text-primary mb-1">{{ t(`${K}.title`) }}</h2>
 		<p class="text-sm text-text-secondary mb-4">{{ t(`${K}.description`) }}</p>
 
 		<UiQueryBoundary

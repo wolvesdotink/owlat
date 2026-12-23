@@ -96,7 +96,9 @@ function formatTime(ts?: number) {
 		<!-- Approvals wait on the user, so they lead the page whenever any are open. -->
 		<section v-if="approvalsLead" id="approvals" class="card !p-0 mb-6">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.aiClients.approvalsHeading') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('dashboard.preferences.aiClients.approvalsHeading') }}
+				</h2>
 			</header>
 			<UiQueryBoundary v-if="pendingError" :error="pendingError" @retry="refetchPending" />
 			<div v-else class="p-4 space-y-3">
@@ -114,7 +116,9 @@ function formatTime(ts?: number) {
 
 		<section class="card !p-0 mb-6">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.aiClients.serverHeading') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('dashboard.preferences.aiClients.serverHeading') }}
+				</h2>
 			</header>
 			<div class="px-5 py-4 text-sm space-y-3">
 				<div class="flex items-center gap-2">
@@ -133,7 +137,9 @@ function formatTime(ts?: number) {
 
 		<section v-if="!approvalsLead" id="approvals" class="card !p-0 mb-6">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.aiClients.approvalsHeading') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('dashboard.preferences.aiClients.approvalsHeading') }}
+				</h2>
 			</header>
 			<div v-if="isPendingLoading" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />
@@ -145,7 +151,9 @@ function formatTime(ts?: number) {
 
 		<section class="card !p-0">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('dashboard.preferences.aiClients.clientsHeading') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('dashboard.preferences.aiClients.clientsHeading') }}
+				</h2>
 			</header>
 			<div v-if="isLoading" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />

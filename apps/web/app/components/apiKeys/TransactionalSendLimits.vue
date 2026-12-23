@@ -128,7 +128,7 @@ function save() {
 		>
 			<div class="flex items-center gap-3">
 				<GaugeIcon class="w-5 h-5 text-text-tertiary" aria-hidden="true" />
-				<h2 class="text-sm font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.apiKeys.sendLimits.title') }}
 				</h2>
 			</div>

@@ -64,7 +64,7 @@ const DOCS_BASE = 'https://docs.owlat.app';
 	<UiCard padding="none" overflow="hidden">
 		<div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-border-subtle">
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.delivery.sendingDetails.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary mt-0.5">

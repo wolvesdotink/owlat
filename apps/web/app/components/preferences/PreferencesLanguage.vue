@@ -12,7 +12,7 @@ const { t } = useI18n();
 <template>
 	<section class="card mb-6">
 		<div class="mb-4">
-			<h2 class="font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.preferences.preferencesLanguage.title') }}
 			</h2>
 			<p class="text-sm text-text-secondary">

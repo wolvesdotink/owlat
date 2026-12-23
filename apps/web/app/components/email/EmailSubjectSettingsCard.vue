@@ -19,7 +19,7 @@ const previewText = defineModel<string>('previewText', { required: true });
 				<MailIcon class="w-5 h-5 text-brand" />
 			</div>
 			<div>
-				<h2 class="text-lg font-semibold text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.email.emailSubjectSettingsCard.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

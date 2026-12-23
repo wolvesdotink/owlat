@@ -191,7 +191,7 @@ watch(
 
 			<form class="space-y-6 max-w-3xl" @submit.prevent="handleSave">
 				<UiCard id="ai-provider-key">
-					<h2 class="text-lg font-medium text-text-primary mb-1">
+					<h2 class="text-base font-medium text-text-primary mb-1">
 						{{ t('dashboard.admin.instance.aiProvider.language.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary mb-6">
@@ -304,7 +304,7 @@ watch(
 				</UiCard>
 
 				<UiCard>
-					<h2 class="text-lg font-medium text-text-primary mb-1">
+					<h2 class="text-base font-medium text-text-primary mb-1">
 						{{ t('dashboard.admin.instance.aiProvider.embeddings.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary mb-4">

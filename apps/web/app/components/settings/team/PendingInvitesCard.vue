@@ -49,7 +49,7 @@ const formatExpiryTime = (expiresAt: Date) => {
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="MailIcon" size="sm" variant="surface" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-semibold text-text-primary">
+					<h2 class="text-base font-medium text-text-primary">
 						{{ t('dashboard.admin.team.invites.title') }}
 					</h2>
 					<p class="text-sm text-text-secondary">

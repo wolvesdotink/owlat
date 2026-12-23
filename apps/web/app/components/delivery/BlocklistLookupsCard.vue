@@ -141,7 +141,7 @@ async function submit(value: string | null) {
 				<div class="flex items-center gap-3">
 					<UiIconBox :icon="ShieldCheckIcon" size="sm" variant="surface" rounded="lg" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('components.delivery.blocklistLookups.title') }}
 						</h2>
 						<p class="text-sm text-text-secondary">

@@ -218,7 +218,7 @@ const tiles = computed(() => {
 									/>
 								</div>
 								<div>
-									<h2 class="mb-3 text-sm font-medium text-text-primary">
+									<h2 class="mb-3 text-base font-medium text-text-primary">
 										{{ t('dashboard.admin.delivery.dmarc.trendTitle') }}
 									</h2>
 									<DeliveryDmarcTrendChart :points="summary.trend" />
@@ -237,7 +237,7 @@ const tiles = computed(() => {
 						</UiCard>
 
 						<UiCard>
-							<h2 class="mb-4 text-lg font-semibold text-text-primary">
+							<h2 class="mb-4 text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.delivery.dmarc.readinessTitle') }}
 							</h2>
 							<DeliveryDmarcReadinessPanel
@@ -247,7 +247,7 @@ const tiles = computed(() => {
 						</UiCard>
 
 						<UiCard>
-							<h2 class="text-lg font-semibold text-text-primary">
+							<h2 class="text-base font-medium text-text-primary">
 								{{ t('dashboard.admin.delivery.dmarc.sourcesTitle') }}
 							</h2>
 							<p class="mb-4 mt-0.5 text-sm text-text-secondary">

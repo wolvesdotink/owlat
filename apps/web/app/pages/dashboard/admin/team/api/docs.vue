@@ -58,7 +58,7 @@ const endpoints = computed(() =>
 		</UiPageHeader>
 
 		<UiCard class="mb-6">
-			<h2 class="text-sm font-medium text-text-secondary mb-2">
+			<h2 class="text-base font-medium text-text-secondary mb-2">
 				{{ t('dashboard.admin.team.api.docs.baseUrlTitle') }}
 			</h2>
 			<div class="flex items-center gap-2">
@@ -86,7 +86,7 @@ const endpoints = computed(() =>
 
 		<UiCard class="mb-6">
 			<div class="flex items-center justify-between mb-2">
-				<h2 class="text-sm font-medium text-text-secondary">
+				<h2 class="text-base font-medium text-text-secondary">
 					{{ t('dashboard.admin.team.api.docs.createContact') }}
 				</h2>
 				<UiTooltip :text="t('dashboard.admin.team.api.docs.copyRequest')">
@@ -121,13 +121,13 @@ const endpoints = computed(() =>
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="border-b border-border-subtle text-left">
-							<th class="px-4 py-3 font-medium text-text-secondary">
+							<th class="px-4 py-3 text-xs font-medium text-text-secondary">
 								{{ t('dashboard.admin.team.api.docs.table.method') }}
 							</th>
-							<th class="px-4 py-3 font-medium text-text-secondary">
+							<th class="px-4 py-3 text-xs font-medium text-text-secondary">
 								{{ t('dashboard.admin.team.api.docs.table.endpoint') }}
 							</th>
-							<th class="px-4 py-3 font-medium text-text-secondary">
+							<th class="px-4 py-3 text-xs font-medium text-text-secondary">
 								{{ t('common.description') }}
 							</th>
 						</tr>

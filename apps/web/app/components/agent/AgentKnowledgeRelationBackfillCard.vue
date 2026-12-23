@@ -48,7 +48,7 @@ async function handleCancel() {
 	<div v-if="job" class="card">
 		<div class="flex items-start justify-between gap-4">
 			<div>
-				<h2 class="text-lg font-medium text-text-primary">
+				<h2 class="text-base font-medium text-text-primary">
 					{{ t('components.agent.agentKnowledgeRelationBackfillCard.title') }}
 				</h2>
 				<p class="mt-1 text-sm text-text-secondary">

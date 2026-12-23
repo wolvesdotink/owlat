@@ -40,7 +40,7 @@ defineProps<{
 .settings-page-body :deep(h1) {
 	font-size: 1.5rem;
 	line-height: 2rem;
-	font-weight: 500;
+	font-weight: var(--font-weight-medium);
 	letter-spacing: -0.02em;
 }
 </style>

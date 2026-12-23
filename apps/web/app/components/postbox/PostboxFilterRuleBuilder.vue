@@ -210,7 +210,7 @@ function removeAction(idx: number) {
 
 		<section>
 			<header class="flex items-center justify-between mb-2 gap-3">
-				<h3 class="text-sm font-semibold">
+				<h3 class="text-sm font-medium">
 					{{ t('components.postbox.postboxFilterRuleBuilder.conditionsHeading') }}
 				</h3>
 				<!-- ONE grouping level. `all` is the default and what every filter
@@ -304,7 +304,7 @@ function removeAction(idx: number) {
 
 		<section>
 			<header class="flex items-center justify-between mb-2">
-				<h3 class="text-sm font-semibold">
+				<h3 class="text-sm font-medium">
 					{{ t('components.postbox.postboxFilterRuleBuilder.actionsHeading') }}
 				</h3>
 				<button type="button" class="text-sm text-brand hover:underline" @click="addAction">

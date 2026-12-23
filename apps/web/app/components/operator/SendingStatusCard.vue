@@ -58,7 +58,7 @@ function statusLabel(value: string): string {
 	<div class="card">
 		<div class="flex items-start justify-between gap-4 flex-wrap">
 			<div>
-				<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-2">
+				<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
 					{{ t('dashboard.admin.operator.index.sending.title') }}
 				</h3>
 				<div class="flex items-center gap-2">

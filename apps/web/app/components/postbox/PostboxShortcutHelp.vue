@@ -70,7 +70,7 @@ onBeforeUnmount(() => {
 	>
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
 			<section v-for="group in groups" :key="group.groupKey">
-				<h3 class="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">
+				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary mb-2">
 					{{ t(group.groupKey) }}
 				</h3>
 				<ul class="space-y-1.5">

@@ -76,7 +76,7 @@ const subject = (c: PostboxPinnedConversation) =>
 		v-on="dropListeners"
 	>
 		<h2
-			class="flex items-center gap-1.5 px-1.5 text-2xs font-semibold uppercase tracking-wider text-text-tertiary"
+			class="flex items-center gap-1.5 px-1.5 text-2xs font-medium uppercase tracking-wider text-text-tertiary"
 		>
 			<PinIcon class="w-3 h-3" aria-hidden="true" />
 			{{ t('postbox.pins.title') }}

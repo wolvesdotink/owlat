@@ -28,7 +28,7 @@ const { t } = useI18n();
 <template>
 	<div class="card">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="text-lg font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('dashboard.audience.contacts.detail.topics.title') }}
 			</h2>
 

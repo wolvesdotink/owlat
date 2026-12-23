@@ -177,7 +177,7 @@ const busy = computed(
 
 		<!-- Add a member (owners and workspace admins only) -->
 		<section v-if="canManage" class="card p-5">
-			<h2 class="font-semibold mb-3">
+			<h2 class="text-base font-medium mb-3">
 				{{ t('components.postbox.teamInboxMembersPanel.addTitle') }}
 			</h2>
 			<div v-if="addableMembers.length === 0" class="text-sm text-text-secondary">
@@ -237,7 +237,9 @@ const busy = computed(
 		<!-- Roster -->
 		<section class="card !p-0" :class="canManage ? 'mt-6' : ''">
 			<header class="px-5 py-3 border-b border-border-subtle">
-				<h2 class="font-semibold">{{ t('components.postbox.teamInboxMembersPanel.members') }}</h2>
+				<h2 class="text-base font-medium">
+					{{ t('components.postbox.teamInboxMembersPanel.members') }}
+				</h2>
 			</header>
 			<div v-if="membersLoading && members.length === 0" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />

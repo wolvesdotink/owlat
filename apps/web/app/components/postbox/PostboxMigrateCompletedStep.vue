@@ -105,7 +105,7 @@ async function saveDetectedSignature() {
 					rounded="2xl"
 					class="mx-auto"
 				/>
-				<h2 class="text-xl font-semibold mt-4">
+				<h2 class="text-lg font-medium mt-4">
 					{{
 						skippedCount > 0
 							? t('dashboard.postbox.migrate.completedPartialTitle')

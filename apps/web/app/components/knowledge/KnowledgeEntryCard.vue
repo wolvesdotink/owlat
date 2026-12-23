@@ -58,7 +58,7 @@ const hasMoreTags = computed(() => (props.tags ?? []).length > 3);
 			<div class="flex-1 min-w-0">
 				<div class="flex items-center gap-2 mb-1">
 					<h3
-						class="text-sm font-semibold text-text-primary truncate group-hover:text-brand transition-colors"
+						class="text-sm font-medium text-text-primary truncate group-hover:text-brand transition-colors"
 						:title="title"
 					>
 						{{ title }}

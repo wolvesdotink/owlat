@@ -59,7 +59,7 @@ const hiddenCount = computed(() => {
 
 <template>
 	<section class="space-y-5">
-		<h3 class="text-base font-semibold text-text-primary">
+		<h3 class="text-base font-medium text-text-primary">
 			{{ t('dashboard.admin.system.index.updates.whatsNew', { version }) }}
 		</h3>
 

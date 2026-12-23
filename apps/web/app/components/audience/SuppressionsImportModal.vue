@@ -61,7 +61,7 @@ const completedWithProblems = computed(() => {
 		<div class="flex items-center gap-3 mb-6">
 			<UiIconBox :icon="FileUploadIcon" size="sm" variant="surface" rounded="lg" />
 			<div>
-				<h2 :id="titleId" class="text-lg font-semibold text-text-primary">
+				<h2 :id="titleId" class="text-lg font-medium text-text-primary">
 					{{ t('components.audience.suppressionsImportModal.title') }}
 				</h2>
 				<p class="text-sm text-text-tertiary">{{ stepDescription }}</p>

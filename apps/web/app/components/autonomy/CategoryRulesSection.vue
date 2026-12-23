@@ -134,7 +134,7 @@ async function handleAcknowledgeDemotion(payload: { ruleId: string }) {
 	>
 		<div class="flex flex-wrap items-start justify-between gap-4">
 			<div>
-				<h2 id="ai-replies-rules-heading" class="text-lg font-medium text-text-primary">
+				<h2 id="ai-replies-rules-heading" class="text-base font-medium text-text-primary">
 					{{ t('dashboard.admin.instance.aiReplies.rules.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary mt-1 max-w-xl">
@@ -194,7 +194,7 @@ async function handleAcknowledgeDemotion(payload: { ruleId: string }) {
 			/>
 			<UiCard v-if="!rules?.length && !isAddingRule">
 				<div class="py-6 text-center">
-					<h3 class="text-base font-medium text-text-primary mb-2">
+					<h3 class="text-lg font-medium text-text-primary mb-2">
 						{{ t('dashboard.admin.instance.aiReplies.rules.emptyTitle') }}
 					</h3>
 					<p class="text-sm text-text-tertiary mb-4 max-w-sm mx-auto">

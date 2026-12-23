@@ -177,7 +177,7 @@ const handleCancelled = () => {
 							:stroke-width="1.5"
 						/>
 					</div>
-					<h3 class="text-base font-medium text-text-primary">
+					<h3 class="text-lg font-medium text-text-primary">
 						{{
 							searchQuery
 								? t('dashboard.knowledge.index.noResultsTitle')
@@ -215,7 +215,7 @@ const handleCancelled = () => {
 			<!-- Sidebar -->
 			<div class="space-y-4">
 				<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-					<h3 class="flex items-center gap-2 text-sm font-semibold text-text-primary">
+					<h3 class="flex items-center gap-2 text-sm font-medium text-text-primary">
 						<WavyCheckIcon class="h-4 w-4 text-brand" />
 						{{ t('dashboard.knowledge.index.canonicalAnswers') }}
 					</h3>
@@ -303,7 +303,7 @@ const handleCancelled = () => {
 								<p>{{ t('dashboard.knowledge.index.howItWorksStep3') }}</p>
 							</li>
 						</ol>
-						<h4 class="text-sm font-semibold text-text-primary mt-5 mb-3">
+						<h4 class="text-sm font-medium text-text-primary mt-5 mb-3">
 							{{ t('dashboard.knowledge.index.entryTypesTitle') }}
 						</h4>
 						<ul class="space-y-2">

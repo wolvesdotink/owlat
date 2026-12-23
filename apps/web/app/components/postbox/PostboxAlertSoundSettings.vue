@@ -55,7 +55,7 @@ function toggle(kind: AlertSoundKind, enabled: boolean): void {
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
 			<div class="flex items-center justify-between gap-3">
-				<h2 class="font-semibold">{{ t(`${KEY}.heading`) }}</h2>
+				<h2 class="text-base font-medium">{{ t(`${KEY}.heading`) }}</h2>
 				<!-- The page around this card is about this device; these switches
 				     are not, so the card says where they are kept. -->
 				<UiBadge variant="neutral">{{ t(`${KEY}.scopeBadge`) }}</UiBadge>

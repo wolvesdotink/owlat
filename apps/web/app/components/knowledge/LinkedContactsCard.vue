@@ -28,7 +28,7 @@ const rows = computed(() => {
 
 <template>
 	<div class="rounded-(--radius-card) bg-surface-2 shadow-surface-1 p-5">
-		<h3 class="text-sm font-semibold text-text-primary mb-3">
+		<h3 class="text-sm font-medium text-text-primary mb-3">
 			{{ t('dashboard.knowledge.detail.linkedContacts') }}
 		</h3>
 		<div v-if="isLoading && !contacts" class="space-y-2" aria-hidden="true">

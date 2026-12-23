@@ -63,7 +63,7 @@ const description = computed(() => localized(props.messageType.description));
 			<div class="flex items-start gap-4">
 				<UiIconBox :icon="messageType.icon" size="md" variant="surface" rounded="lg" />
 				<div>
-					<h3 class="text-lg font-semibold text-text-primary">{{ label }}</h3>
+					<h3 class="text-sm font-medium text-text-primary">{{ label }}</h3>
 					<p class="text-sm text-text-secondary mt-0.5">{{ description }}</p>
 
 					<!-- Configured route summary -->

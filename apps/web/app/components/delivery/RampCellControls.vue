@@ -192,7 +192,7 @@ function clampPercent(value: number): number {
 <template>
 	<section :aria-labelledby="headingId" class="space-y-4" data-testid="ramp-cell-controls">
 		<header>
-			<h3 :id="headingId" class="text-base font-semibold text-text-primary">
+			<h3 :id="headingId" class="text-base font-medium text-text-primary">
 				{{ localized(rampCellLabel(cell.cell)) }}
 			</h3>
 			<p class="mt-1 text-sm text-text-secondary">

@@ -199,7 +199,7 @@ async function confirmRemoveWorkspace() {
 		<template v-if="isDesktop">
 			<section id="notifications" class="card !p-0 mb-6 scroll-mt-6 overflow-hidden">
 				<header class="px-5 py-3 border-b border-border-subtle">
-					<h2 class="font-semibold">{{ t('desktop.settings.notifications.title') }}</h2>
+					<h2 class="text-base font-medium">{{ t('desktop.settings.notifications.title') }}</h2>
 				</header>
 				<!-- Rows are a <div> with a <label for>, not a wrapping <label>: the
 				     Reset button would otherwise become the label's control. -->
@@ -264,7 +264,7 @@ async function confirmRemoveWorkspace() {
 
 			<section id="startup" class="card !p-0 mb-6 scroll-mt-6 overflow-hidden">
 				<header class="px-5 py-3 border-b border-border-subtle">
-					<h2 class="font-semibold">{{ t('desktop.settings.globalHeading') }}</h2>
+					<h2 class="text-base font-medium">{{ t('desktop.settings.globalHeading') }}</h2>
 				</header>
 				<label class="flex items-center justify-between gap-4 px-5 py-4">
 					<span>
@@ -367,7 +367,7 @@ async function confirmRemoveWorkspace() {
 			</section>
 
 			<section id="workspaces" class="scroll-mt-6">
-				<h2 class="mb-2 text-xs font-medium uppercase tracking-wider text-text-tertiary">
+				<h2 class="mb-2 text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('desktop.settings.workspaces.heading') }}
 				</h2>
 

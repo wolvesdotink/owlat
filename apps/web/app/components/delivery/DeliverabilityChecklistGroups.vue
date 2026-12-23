@@ -76,7 +76,7 @@ function isNotApplicable(item: DeliverabilityChecklistItem): boolean {
 			<div class="mb-2 flex items-start gap-3 px-1">
 				<component :is="groupIcon[group.key]" class="mt-0.5 h-5 w-5 shrink-0 text-text-tertiary" />
 				<div>
-					<h2 :id="`${group.key}-heading`" class="font-semibold text-text-primary">
+					<h2 :id="`${group.key}-heading`" class="text-base font-medium text-text-primary">
 						{{ groupLabel(group) }}
 					</h2>
 					<p class="text-sm text-text-secondary">{{ groupDescription(group) }}</p>

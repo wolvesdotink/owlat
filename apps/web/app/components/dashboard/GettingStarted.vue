@@ -335,7 +335,7 @@ const handleDismiss = () => dismiss(model.value.dismissalScope, props.userId);
 				<div class="flex items-center gap-3">
 					<UiIconBox :icon="ListChecklistIcon" variant="surface" />
 					<div>
-						<h2 class="text-lg font-semibold text-text-primary">
+						<h2 class="text-base font-medium text-text-primary">
 							{{ t('components.dashboard.gettingStarted.title') }}
 						</h2>
 						<p class="mt-0.5 text-sm text-text-secondary">
@@ -389,7 +389,7 @@ const handleDismiss = () => dismiss(model.value.dismissalScope, props.userId);
 				<div v-for="section in model.sections" :key="section.id">
 					<!-- Section heading (only when both sections are present) -->
 					<div v-if="model.sections.length > 1" class="mb-3">
-						<h3 class="text-sm font-semibold text-text-primary">
+						<h3 class="text-sm font-medium text-text-primary">
 							{{ localize(section.title) }}
 						</h3>
 						<p class="mt-0.5 text-sm text-text-secondary">

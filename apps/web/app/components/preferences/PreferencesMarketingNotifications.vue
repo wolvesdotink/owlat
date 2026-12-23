@@ -87,7 +87,7 @@ async function toggle(preference: Preference, enabled: boolean): Promise<void> {
 	>
 		<header class="px-5 py-3 border-b border-border-subtle">
 			<div class="flex items-center justify-between gap-3">
-				<h2 class="font-semibold">
+				<h2 class="text-base font-medium">
 					{{ t('components.preferences.marketingNotifications.heading') }}
 				</h2>
 				<!-- The page around this card is about this device; these switches

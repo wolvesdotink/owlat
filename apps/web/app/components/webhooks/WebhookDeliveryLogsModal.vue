@@ -65,7 +65,7 @@ const emit = defineEmits<{
 			<!-- Header -->
 			<div class="flex items-center gap-3 mb-6">
 				<UiIconBox :icon="WebhookIcon" size="sm" variant="success" rounded="lg" />
-				<h2 :id="titleId" class="text-lg font-semibold text-text-primary">
+				<h2 :id="titleId" class="text-lg font-medium text-text-primary">
 					{{ t('components.webhooks.webhookDeliveryLogsModal.created.title') }}
 				</h2>
 			</div>

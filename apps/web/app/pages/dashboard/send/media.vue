@@ -134,7 +134,6 @@ const handleFileSelect = (event: Event) => {
 				<UiButton
 					v-if="selectedAssets.size > 0"
 					variant="danger-outline"
-					size="sm"
 					@click="showDeleteConfirm = true"
 				>
 					<template #iconLeft>
@@ -142,7 +141,7 @@ const handleFileSelect = (event: Event) => {
 					</template>
 					{{ t('dashboard.send.media.deleteSelected', { count: selectedAssets.size }) }}
 				</UiButton>
-				<UiButton variant="primary" size="sm" :loading="isUploading" @click="fileInputRef?.click()">
+				<UiButton variant="primary" :loading="isUploading" @click="fileInputRef?.click()">
 					<template #iconLeft>
 						<UploadIcon class="w-4 h-4" />
 					</template>
@@ -247,7 +246,7 @@ const handleFileSelect = (event: Event) => {
 			"
 			:icon="ImageIcon"
 		>
-			<UiButton v-if="isAdmin" variant="primary" size="sm" @click="fileInputRef?.click()">
+			<UiButton v-if="isAdmin" variant="primary" @click="fileInputRef?.click()">
 				<template #iconLeft>
 					<UploadIcon class="w-4 h-4" />
 				</template>

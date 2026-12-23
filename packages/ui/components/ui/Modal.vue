@@ -209,7 +209,7 @@ useModalFocus(
 						v-if="title || closable"
 						class="shrink-0 flex items-center justify-between p-6 border-b border-border-subtle"
 					>
-						<h2 v-if="title" :id="titleId" class="text-lg font-semibold text-text-primary">
+						<h2 v-if="title" :id="titleId" class="text-lg font-medium text-text-primary">
 							{{ title }}
 						</h2>
 						<div v-else />
@@ -225,7 +225,7 @@ useModalFocus(
 					</div>
 
 					<!-- Body: the only scrolling region -->
-					<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6">
+					<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 text-sm">
 						<slot />
 					</div>
 

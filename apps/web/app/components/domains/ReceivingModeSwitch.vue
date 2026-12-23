@@ -110,7 +110,7 @@ async function save() {
 
 <template>
 	<div class="mt-4" data-testid="receiving-mode-switch">
-		<h4 class="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
+		<h4 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-2">
 			{{ t('components.domains.receivingModeSwitch.heading') }}
 		</h4>
 

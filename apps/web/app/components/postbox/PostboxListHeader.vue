@@ -159,7 +159,7 @@ const emit = defineEmits<{
 			>
 				<PanelLeftIcon class="w-4 h-4" />
 			</button>
-			<h2 class="text-sm font-semibold text-text-primary flex items-center gap-2 min-w-0">
+			<h2 class="text-sm font-medium text-text-primary flex items-center gap-2 min-w-0">
 				<span class="truncate" :title="folderName">{{ folderName }}</span>
 				<!-- Cold start from the device cache: a quiet "updating…" hint
 				     while the live query catches up. Live rows replace in place.

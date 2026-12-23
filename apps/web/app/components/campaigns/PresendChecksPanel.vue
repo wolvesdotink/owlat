@@ -107,7 +107,7 @@ const headline = computed(() => {
 	>
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
-				<h3 v-if="!embedded" class="text-lg font-semibold text-text-primary">
+				<h3 v-if="!embedded" class="text-base font-medium text-text-primary">
 					{{ t(`${KEY}.title`) }}
 				</h3>
 				<p class="mt-1 text-sm text-text-secondary" data-testid="presend-headline">

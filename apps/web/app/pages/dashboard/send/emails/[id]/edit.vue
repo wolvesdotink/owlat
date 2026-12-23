@@ -296,7 +296,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							:stroke-width="1.5"
 							aria-hidden="true"
 						/>
-						<h2 class="text-xl font-semibold text-text-primary mb-2">
+						<h2 class="text-lg font-medium text-text-primary mb-2">
 							{{ t('dashboard.send.emails.detail.edit.notFound.title') }}
 						</h2>
 						<p class="text-text-secondary mb-6">

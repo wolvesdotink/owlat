@@ -137,7 +137,7 @@ const lastEventLabel = computed(() =>
 			<div class="flex items-center gap-3">
 				<UiIconBox :icon="BroadcastIcon" size="sm" variant="surface" rounded="lg" />
 				<div>
-					<h2 class="text-lg font-semibold text-text-primary" data-testid="signed-webhook-title">
+					<h2 class="text-base font-medium text-text-primary" data-testid="signed-webhook-title">
 						{{ t('components.delivery.signedWebhookCard.title', { provider: providerLabel }) }}
 					</h2>
 					<p class="text-sm text-text-secondary">

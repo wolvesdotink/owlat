@@ -149,7 +149,7 @@ function downloadLightbox(att: { filename: string; partIndex?: string }) {
 <template>
 	<section>
 		<header class="mb-4">
-			<h1 class="text-xl font-semibold">{{ t('components.postbox.postboxFilesPanel.heading') }}</h1>
+			<h1 class="text-lg font-medium">{{ t('components.postbox.postboxFilesPanel.heading') }}</h1>
 			<p class="text-sm text-text-secondary mt-1">
 				{{ t('components.postbox.postboxFilesPanel.intro') }}
 			</p>

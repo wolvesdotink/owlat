@@ -271,7 +271,7 @@ function handleCreated(templateId: Id<'emailTemplates'>) {
 		</template>
 
 		<template #actions>
-			<UiButton v-if="canManage" size="sm" data-testid="new-template" @click="isLibraryOpen = true">
+			<UiButton v-if="canManage" data-testid="new-template" @click="isLibraryOpen = true">
 				<template #iconLeft><PlusIcon class="w-4 h-4" /></template>
 				{{ t('dashboard.send.index.newTemplate') }}
 			</UiButton>

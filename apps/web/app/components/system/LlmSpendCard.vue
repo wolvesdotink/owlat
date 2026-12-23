@@ -37,7 +37,7 @@ const { data: spendBudget } = useOrganizationQuery(
 <template>
 	<div class="card">
 		<div class="flex items-baseline justify-between gap-4 flex-wrap mb-4">
-			<h2 class="font-semibold text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.system.llmSpendCard.title') }}
 			</h2>
 			<p v-if="llmSpend" class="text-2xl font-medium tracking-[-0.02em] text-text-primary">
@@ -96,7 +96,7 @@ const { data: spendBudget } = useOrganizationQuery(
 		<!-- Spend budget: remaining headroom + warn / paused state -->
 		<div v-if="spendBudget?.configured" class="mt-4 pt-4 border-t border-border-subtle space-y-2">
 			<div class="flex items-baseline justify-between gap-2 flex-wrap">
-				<h3 class="text-xs font-medium text-text-tertiary uppercase tracking-wider">
+				<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider">
 					{{ t('components.system.llmSpendCard.spendBudget') }}
 				</h3>
 				<span

@@ -129,7 +129,7 @@ const alreadyAsked = computed(() => Boolean(freshStatus.value?.hasOpenRequest) |
 	>
 		<div class="w-full max-w-sm text-center">
 			<MailboxIcon class="w-10 h-10 mx-auto text-text-tertiary" :stroke-width="1.5" />
-			<h2 class="text-lg font-semibold text-text-primary mt-4">
+			<h2 class="text-lg font-medium text-text-primary mt-4">
 				{{ t('postbox.mailboxGuard.mailOffHeading') }}
 			</h2>
 			<p class="text-sm text-text-secondary mt-2">
@@ -157,7 +157,7 @@ const alreadyAsked = computed(() => Boolean(freshStatus.value?.hasOpenRequest) |
 		<div class="w-full max-w-sm text-center">
 			<MailCheckIcon class="w-10 h-10 mx-auto text-text-tertiary" :stroke-width="1.5" />
 			<template v-if="reservationAwaitingDomain">
-				<h2 class="text-lg font-semibold text-text-primary mt-4">
+				<h2 class="text-lg font-medium text-text-primary mt-4">
 					{{ t('postbox.mailboxGuard.awaitingDomainHeading') }}
 				</h2>
 				<I18nT
@@ -173,7 +173,7 @@ const alreadyAsked = computed(() => Boolean(freshStatus.value?.hasOpenRequest) |
 				</I18nT>
 			</template>
 			<template v-else>
-				<h2 class="text-lg font-semibold text-text-primary mt-4">
+				<h2 class="text-lg font-medium text-text-primary mt-4">
 					{{ t('postbox.mailboxGuard.reservedHeading') }}
 				</h2>
 				<I18nT
@@ -198,7 +198,7 @@ const alreadyAsked = computed(() => Boolean(freshStatus.value?.hasOpenRequest) |
 	>
 		<div class="w-full max-w-sm text-center">
 			<LinkIcon class="w-10 h-10 mx-auto text-text-tertiary" :stroke-width="1.5" />
-			<h2 class="text-lg font-semibold text-text-primary mt-4">
+			<h2 class="text-lg font-medium text-text-primary mt-4">
 				{{ t('postbox.mailboxGuard.externalHeading') }}
 			</h2>
 			<p class="text-sm text-text-secondary mt-2">
@@ -224,7 +224,7 @@ const alreadyAsked = computed(() => Boolean(freshStatus.value?.hasOpenRequest) |
 	>
 		<div class="w-full max-w-sm text-center">
 			<MailboxIcon class="w-10 h-10 mx-auto text-text-tertiary" :stroke-width="1.5" />
-			<h2 class="text-lg font-semibold text-text-primary mt-4">
+			<h2 class="text-lg font-medium text-text-primary mt-4">
 				{{ t('postbox.mailboxGuard.deadEndHeading') }}
 			</h2>
 			<template v-if="canSetUpMailbox">

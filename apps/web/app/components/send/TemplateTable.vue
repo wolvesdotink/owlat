@@ -41,11 +41,11 @@ const iconButton =
 					<th
 						v-for="column in columns"
 						:key="column"
-						class="text-left px-6 py-4 text-sm font-medium text-text-secondary whitespace-nowrap"
+						class="text-left px-6 py-3 text-xs font-medium text-text-secondary whitespace-nowrap"
 					>
 						{{ column }}
 					</th>
-					<th class="text-right px-6 py-4 text-sm font-medium text-text-secondary">
+					<th class="text-right px-6 py-3 text-xs font-medium text-text-secondary">
 						{{ t('common.actions') }}
 					</th>
 				</tr>

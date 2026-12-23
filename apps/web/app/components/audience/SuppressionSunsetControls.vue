@@ -124,7 +124,7 @@ const restore = async (contactId: Id<'contacts'>) => {
 	/>
 	<div v-else-if="isAdmin && policies" class="card p-6 space-y-6">
 		<div>
-			<h2 class="font-medium text-text-primary">
+			<h2 class="text-base font-medium text-text-primary">
 				{{ t('components.audience.suppressionSunsetControls.title') }}
 			</h2>
 			<p class="mt-1 text-sm text-text-secondary">

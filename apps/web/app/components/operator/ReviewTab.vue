@@ -40,7 +40,7 @@ function enumLabel(group: 'scanLevel' | 'resourceType', value: string | undefine
 <template>
 	<div class="space-y-6">
 		<div class="card">
-			<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-4">
+			<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-4">
 				{{ t('dashboard.admin.operator.index.review.title') }}
 			</h3>
 
@@ -112,7 +112,7 @@ function enumLabel(group: 'scanLevel' | 'resourceType', value: string | undefine
 
 		<!-- Recently reviewed -->
 		<div v-if="reviewQueue?.recentlyReviewed?.length" class="card">
-			<h3 class="text-sm font-medium text-text-tertiary uppercase tracking-wider mb-4">
+			<h3 class="text-2xs font-medium text-text-tertiary uppercase tracking-wider mb-4">
 				{{ t('dashboard.admin.operator.index.review.recentlyReviewed') }}
 			</h3>
 			<ul class="space-y-2">

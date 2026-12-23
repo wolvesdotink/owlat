@@ -76,7 +76,7 @@ watch(address, () => {
 		<div class="mb-2 flex items-start gap-3 px-1">
 			<GlobeIcon class="mt-0.5 h-5 w-5 shrink-0 text-text-tertiary" />
 			<div>
-				<h2 id="ipv6-heading" class="font-semibold text-text-primary">
+				<h2 id="ipv6-heading" class="text-base font-medium text-text-primary">
 					{{ t('components.delivery.deliverabilityIpv6Setup.title') }}
 				</h2>
 				<p class="text-sm text-text-secondary">

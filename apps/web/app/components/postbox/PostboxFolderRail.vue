@@ -238,7 +238,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		     Expanded-only, and navigation only — right-click for the verbs. -->
 		<div v-if="!railCollapsed" class="mt-3">
 			<header class="flex items-center mb-1 px-2">
-				<h3 class="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.foldersHeading') }}
 				</h3>
 			</header>
@@ -277,7 +277,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		     in a rail that is already dense. -->
 		<div v-if="!railCollapsed && pinnedSearches.length > 0" class="mt-3">
 			<header class="flex items-center justify-between mb-1 px-2">
-				<h3 class="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.pinnedSearchesHeading') }}
 				</h3>
 			</header>
@@ -315,7 +315,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 		     is the shortcut there. -->
 		<div v-if="!railCollapsed" class="mt-3">
 			<header class="flex items-center mb-1 px-2">
-				<h3 class="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+				<h3 class="text-2xs font-medium uppercase tracking-wider text-text-tertiary">
 					{{ t('components.postbox.postboxFolderRail.labelsHeading') }}
 				</h3>
 			</header>
