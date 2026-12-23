@@ -8,7 +8,8 @@
  * chat room, the Postbox lists) are pinned next to that composable instead.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, ref, type Component } from 'vue';
+import { defineComponent, h, ref, type Component } from 'vue';
+import type { Id } from '@owlat/api/dataModel';
 import { installNuxtStubs, mountDashboardPage } from '~/__tests__/a11y';
 import { i18nStubs } from '~/__tests__/i18n';
 import { useAddDomain } from '~/composables/useAddDomain';
@@ -189,6 +190,18 @@ const PAGES: PageCase[] = [
 			}),
 		}),
 	},
+	{
+		name: 'senders list',
+		load: async () => {
+			const { default: Panel } = await import('~/components/postbox/PostboxSendersPanel.vue');
+			return { default: () => h(Panel, { mailboxId: mailbox._id as Id<'mailboxes'> }) };
+		},
+		absent: ['postbox.senders.empty.all', 'common.loading'],
+		stubs: () => ({
+			useRoute: () => ({ query: { tab: 'all' } }),
+			usePostboxSenderActions: () => ({ isBusy: ref(false) }),
+		}),
+	},
 ];
 
 /** Feature components the pages render around the branch under test. */
@@ -221,6 +234,7 @@ const FEATURE_STUBS = Object.fromEntries(
 		'KnowledgeLinkedContactsCard',
 		'KnowledgeRelationsCard',
 		'KnowledgeShareWithMembers',
+		'PostboxSenderRow',
 		'PreferencesMailboxPicker',
 		'ShellStatusPill',
 		'UiBadge',

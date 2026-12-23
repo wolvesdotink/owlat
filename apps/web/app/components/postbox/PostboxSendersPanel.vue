@@ -62,7 +62,7 @@ const rows = computed<PostboxSenderRow[]>(() =>
 	tab.value === 'review' ? (review.data.value?.rows ?? []) : list.results.value
 );
 const isLoading = computed(() =>
-	tab.value === 'review' ? review.isLoading.value : list.status.value === 'LoadingFirstPage'
+	tab.value === 'review' ? review.isLoading.value : list.isLoading.value
 );
 const error = computed(() => (tab.value === 'review' ? review.error.value : list.error.value));
 function retry() {

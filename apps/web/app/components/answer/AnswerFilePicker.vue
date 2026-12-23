@@ -84,7 +84,7 @@ const mailFiles = computed(() =>
 
 // Both reads start out as empty lists, so "nothing found" waits until they
 // have answered; a failed read says so with a retry instead of looking empty.
-const filesLoading = computed(() => filesRead.value.status.value === 'LoadingFirstPage');
+const filesLoading = computed(() => filesRead.value.isLoading.value);
 const mailLoading = computed(() => !!props.mailboxId && mailQuery.isLoading.value);
 const isLoading = computed(() => filesLoading.value || mailLoading.value);
 
