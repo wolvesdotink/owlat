@@ -1,6 +1,6 @@
 {
-	"release": "v0.6.27",
-	"commit": "56c70bf30c12f74d23dd338024d5f788dda32eed",
+	"release": "v0.6.28",
+	"commit": "094d4dcd0cfcd9e4c07bfb61828e636417fa692d",
 	"tables": {
 		"accessRequests": {"type": "object", "value": {
 			"authUserId": {"fieldType":{"type":"string"},"optional":false},
@@ -735,6 +735,12 @@
 			"contactId": {"fieldType":{"type":"id","tableName":"contacts"},"optional":false},
 			"metadata": {"fieldType":{"type":"object","value":{"campaignId":{"fieldType":{"type":"string"},"optional":true},"transactionalEmailId":{"fieldType":{"type":"string"},"optional":true},"automationId":{"fieldType":{"type":"string"},"optional":true},"emailSubject":{"fieldType":{"type":"string"},"optional":true},"emailType":{"fieldType":{"type":"string"},"optional":true},"linkUrl":{"fieldType":{"type":"string"},"optional":true},"bounceType":{"fieldType":{"type":"string"},"optional":true},"errorMessage":{"fieldType":{"type":"string"},"optional":true},"topicId":{"fieldType":{"type":"string"},"optional":true},"topicName":{"fieldType":{"type":"string"},"optional":true},"reason":{"fieldType":{"type":"string"},"optional":true},"propertyKey":{"fieldType":{"type":"string"},"optional":true},"oldValue":{"fieldType":{"type":"string"},"optional":true},"newValue":{"fieldType":{"type":"string"},"optional":true},"source":{"fieldType":{"type":"string"},"optional":true},"attestSource":{"fieldType":{"type":"string"},"optional":true}}},"optional":true},
 			"occurredAt": {"fieldType":{"type":"number"},"optional":false}
+		}},
+		"contactDomainDirectory": {"type": "object", "value": {
+			"contactCount": {"fieldType":{"type":"number"},"optional":false},
+			"domains": {"fieldType":{"type":"array","value":{"type":"string"}},"optional":false},
+			"scannedAt": {"fieldType":{"type":"number"},"optional":false},
+			"windowEnd": {"fieldType":{"type":"number"},"optional":true}
 		}},
 		"contactErasureJobs": {"type": "object", "value": {
 			"attempts": {"fieldType":{"type":"number"},"optional":false},

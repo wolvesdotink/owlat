@@ -18,7 +18,7 @@
     },
     "apps/api": {
       "name": "@owlat/api",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@ai-sdk/anthropic": "catalog:ai",
         "@ai-sdk/azure": "catalog:ai",
@@ -67,7 +67,7 @@
     },
     "apps/code-worker": {
       "name": "@owlat/code-worker",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@octokit/rest": "^22.0.1",
         "@owlat/plugin-kit": "workspace:*",
@@ -82,7 +82,7 @@
     },
     "apps/convex-fn-proxy": {
       "name": "@owlat/convex-fn-proxy",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "devDependencies": {
         "@types/node": "catalog:",
         "convex": "catalog:convex",
@@ -93,11 +93,11 @@
     },
     "apps/decision-local": {
       "name": "@owlat/decision-local",
-      "version": "0.6.27",
+      "version": "0.6.28",
     },
     "apps/desktop": {
       "name": "@owlat/desktop",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@tauri-apps/api": "^2.13.0",
         "@tauri-apps/plugin-autostart": "^2.7.0",
@@ -115,7 +115,7 @@
     },
     "apps/docs": {
       "name": "@owlat/docs",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@takumi-rs/core": "^2.23.2",
         "nuxt": "catalog:vue",
@@ -140,7 +140,7 @@
     },
     "apps/imap": {
       "name": "@owlat/imap",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/mail-message": "workspace:*",
         "@owlat/shared": "workspace:*",
@@ -161,7 +161,7 @@
     },
     "apps/mail-sync": {
       "name": "@owlat/mail-sync",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@hono/node-server": "^2.1.13",
         "@owlat/mail-message": "workspace:*",
@@ -202,7 +202,7 @@
     },
     "apps/mta": {
       "name": "@owlat/mta",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@hono/node-server": "^2.1.13",
         "@owlat/email-scanner": "workspace:*",
@@ -235,7 +235,7 @@
     },
     "apps/setup-cli": {
       "name": "@owlat/setup-cli",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "bin": {
         "owlat-setup": "./src/index.ts",
       },
@@ -256,7 +256,7 @@
     },
     "apps/updater": {
       "name": "@owlat/updater",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
         "@owlat/worker-protocol": "workspace:*",
@@ -270,7 +270,7 @@
     },
     "apps/web": {
       "name": "@owlat/web",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@convex-dev/better-auth": "catalog:convex",
         "@coolicons/vue": "^5.6.0",
@@ -386,7 +386,7 @@
     },
     "packages/email-builder": {
       "name": "@owlat/email-builder",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/email-renderer": "workspace:*",
         "@owlat/plugin-host": "workspace:*",
@@ -413,7 +413,7 @@
     },
     "packages/email-renderer": {
       "name": "@owlat/email-renderer",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
         "sanitize-html": "^2.19.0",
@@ -428,7 +428,7 @@
     },
     "packages/email-scanner": {
       "name": "@owlat/email-scanner",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
       },
@@ -441,7 +441,7 @@
     },
     "packages/mail-auth": {
       "name": "@owlat/mail-auth",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/mail-canon": "workspace:*",
         "@owlat/shared": "workspace:*",
@@ -457,7 +457,7 @@
     },
     "packages/mail-canon": {
       "name": "@owlat/mail-canon",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "devDependencies": {
         "@types/node": "catalog:",
         "@vitest/coverage-v8": "catalog:",
@@ -468,7 +468,7 @@
     },
     "packages/mail-message": {
       "name": "@owlat/mail-message",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/mail-canon": "workspace:*",
       },
@@ -486,7 +486,7 @@
     },
     "packages/mta-protocol": {
       "name": "@owlat/mta-protocol",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
       },
@@ -499,7 +499,7 @@
     },
     "packages/oxlint-plugin-owlat": {
       "name": "@owlat/oxlint-plugin-owlat",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "devDependencies": {
         "@types/node": "catalog:",
         "@vitest/coverage-v8": "catalog:",
@@ -510,7 +510,7 @@
     },
     "packages/plugin-cli": {
       "name": "@owlat/plugin-cli",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "bin": {
         "owlat-plugins": "./src/index.ts",
       },
@@ -528,7 +528,7 @@
     },
     "packages/plugin-codegen": {
       "name": "@owlat/plugin-codegen",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/plugin-host": "workspace:*",
         "@owlat/plugin-kit": "workspace:*",
@@ -547,7 +547,7 @@
     },
     "packages/plugin-host": {
       "name": "@owlat/plugin-host",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/plugin-kit": "workspace:*",
         "@owlat/shared": "workspace:*",
@@ -561,7 +561,7 @@
     },
     "packages/plugin-kit": {
       "name": "@owlat/plugin-kit",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/provider-kit": "workspace:*",
       },
@@ -575,7 +575,7 @@
     },
     "packages/provider-kit": {
       "name": "@owlat/provider-kit",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "devDependencies": {
         "@types/node": "catalog:",
         "@vitest/coverage-v8": "catalog:",
@@ -586,7 +586,7 @@
     },
     "packages/public-contract": {
       "name": "@owlat/public-contract",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
         "zod": "^4.6.7",
@@ -600,7 +600,7 @@
     },
     "packages/sdk-js": {
       "name": "@owlat/sdk-js",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "devDependencies": {
         "@owlat/public-contract": "workspace:*",
         "@types/node": "catalog:",
@@ -612,7 +612,7 @@
     },
     "packages/shared": {
       "name": "@owlat/shared",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/mail-message": "workspace:*",
         "prom-client": "^15.1.3",
@@ -634,7 +634,7 @@
     },
     "packages/smtp-client": {
       "name": "@owlat/smtp-client",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
       },
@@ -648,7 +648,7 @@
     },
     "packages/smtp-listener": {
       "name": "@owlat/smtp-listener",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
       },
@@ -680,7 +680,7 @@
     },
     "packages/worker-protocol": {
       "name": "@owlat/worker-protocol",
-      "version": "0.6.27",
+      "version": "0.6.28",
       "dependencies": {
         "@owlat/shared": "workspace:*",
         "convex": "catalog:convex",
@@ -697,8 +697,8 @@
     "@owlat/ui",
   ],
   "patchedDependencies": {
-    "convex@1.52.0": "patches/convex@1.52.0.patch",
     "groupmq@1.1.0": "patches/groupmq@1.1.0.patch",
+    "convex@1.52.0": "patches/convex@1.52.0.patch",
   },
   "overrides": {
     "@ai-sdk/provider-utils": "^5.0.98",
