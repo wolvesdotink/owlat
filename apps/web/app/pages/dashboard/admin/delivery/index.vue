@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
-import type { ChartDatum } from '@owlat/ui/utils/chart';
 import { deliveryVerdict, warmupSentence, deliveryStatTiles } from '~/utils/deliveryHub';
 import { healthChipClass, levelTone } from '~/utils/healthTone';
-import { formatDate } from '~/utils/formatters';
 import { useLocalized } from '~/composables/useLocalized';
 import { ArrowRightIcon, MailHelpIcon, ShieldCheckIcon, ShieldOffIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
@@ -132,23 +130,25 @@ const tileValueTone: Record<'ok' | 'warn' | 'error', 'default' | 'warning' | 'er
 	error: 'error',
 };
 
-// --- Trend chart ---
-// The query already bounds itself to the last 30 daily points, so the chart is a
-// true 30-day window (it can't silently grow to the 90-day retention horizon).
-const trendData = computed<ChartDatum[]>(() =>
-	(snapshots.value ?? []).map((s) => ({
-		label: formatDate(s.periodStart, 'short', locale.value),
-		value: s.deliveryRate,
-	}))
+/** The tiles have a figure to show; the rates and the budget arrive with the first sends. */
+const hasStatValues = computed(
+	() => !!sendingOverview.value?.reputation || !!sendingOverview.value?.warming
 );
-const collectingHistory = computed(() => (snapshots.value?.length ?? 0) < 7);
-function formatRate(value: number): string {
-	return new Intl.NumberFormat(locale.value, {
-		style: 'percent',
-		minimumFractionDigits: 1,
-		maximumFractionDigits: 1,
-	}).format(value);
-}
+
+// --- Cards with nothing to show yet ---
+const isTrendEmpty = computed(
+	() => !snapshotsLoading.value && !snapshotsError.value && (snapshots.value?.length ?? 0) === 0
+);
+const isPostmasterUnconnected = computed(
+	() => !postmasterLoading.value && !postmasterError.value && !postmasterStatus.value?.connected
+);
+const isEmptyCardsOpen = ref(false);
+const emptyCards = computed(() => [
+	...(isTrendEmpty.value ? [t('dashboard.admin.delivery.index.trend.title')] : []),
+	...(isPostmasterUnconnected.value
+		? [t('components.delivery.postmasterComplianceCard.title')]
+		: []),
+]);
 
 // --- Suppressions summary line ---
 const suppressionParts = computed(() => {
@@ -278,11 +278,39 @@ const sendingDetail = computed(() => {
 		/>
 
 		<div v-else-if="sendingOverview" class="space-y-6">
+			<!-- Domains first: with the readiness panel they are what an operator acts
+				 on, everything below only reports. Behind its own boundary: an empty domain list here reads
+				 "No sending domains yet — add a domain and publish its DNS records" and
+				 points into the setup flow, which is a claim about the deployment that a
+				 faulted read has not earned. -->
+			<UiQueryBoundary
+				:loading="domainsLoading"
+				:error="domainsError"
+				:error-title="t('dashboard.admin.delivery.index.domains.errorTitle')"
+				:error-message="t('dashboard.admin.delivery.index.domains.errorMessage')"
+				@retry="refetchDomains"
+			>
+				<template #loading>
+					<div
+						class="h-40 animate-pulse motion-reduce:animate-none rounded-(--radius-card) bg-bg-surface"
+						role="status"
+						aria-live="polite"
+						:aria-label="t('dashboard.admin.delivery.index.domains.loading')"
+					/>
+				</template>
+				<DeliveryDomainTable :rows="domainRows ?? []" />
+			</UiQueryBoundary>
+
 			<!-- Sender compliance: the heading and every number it introduces in
 				 one card. The stat tiles (bounce / complaint / send budget — each with
 				 a real day-over-day delta and its threshold as a muted hint) lead. -->
 			<DeliveryComplianceTelemetryCard>
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-6" data-testid="compliance-stat-tiles">
+				<!-- Before the first send all three would be a dash. -->
+				<div
+					v-if="hasStatValues"
+					class="grid grid-cols-1 sm:grid-cols-3 gap-6"
+					data-testid="compliance-stat-tiles"
+				>
 					<UiStatTile
 						v-for="tile in statTiles"
 						:key="tile.key"
@@ -304,50 +332,16 @@ const sendingDetail = computed(() => {
 				:volume="sendingDetail.volume"
 			/>
 
-			<!-- 30-day delivery-rate trend -->
-			<UiCard>
-				<div class="space-y-3">
-					<div class="flex items-center justify-between gap-3">
-						<div>
-							<h2 class="text-base font-medium text-text-primary">
-								{{ t('dashboard.admin.delivery.index.trend.title') }}
-							</h2>
-							<p class="text-sm text-text-secondary">
-								{{ t('dashboard.admin.delivery.index.trend.subtitle') }}
-							</p>
-						</div>
-					</div>
-					<!-- Behind its own boundary: an empty history draws a flat chart under
-						 "Collecting history — full trends in a week", which tells an operator
-						 with three weeks of sending behind them that this deployment is new. -->
-					<UiQueryBoundary
-						:loading="snapshotsLoading"
-						:error="snapshotsError"
-						:error-title="t('dashboard.admin.delivery.index.trend.errorTitle')"
-						:error-message="t('dashboard.admin.delivery.index.trend.errorMessage')"
-						@retry="refetchSnapshots"
-					>
-						<template #loading>
-							<div
-								class="h-40 animate-pulse motion-reduce:animate-none rounded-(--radius-card) bg-bg-surface"
-								role="status"
-								aria-live="polite"
-								:aria-label="t('dashboard.admin.delivery.index.trend.loading')"
-							/>
-						</template>
-						<UiTrendChart
-							:data="trendData"
-							:format-value="formatRate"
-							:aria-label="t('dashboard.admin.delivery.index.trend.chartLabel')"
-						/>
-						<p v-if="collectingHistory" class="mt-3 text-xs text-text-tertiary">
-							{{ t('dashboard.admin.delivery.index.trend.collecting') }}
-						</p>
-					</UiQueryBoundary>
-				</div>
-			</UiCard>
+			<DeliveryRateTrendCard
+				v-if="!isTrendEmpty"
+				:snapshots="snapshots"
+				:is-loading="snapshotsLoading"
+				:error="snapshotsError"
+				@retry="refetchSnapshots"
+			/>
 
 			<DeliveryPostmasterComplianceCard
+				v-if="!isPostmasterUnconnected"
 				:status="postmasterStatus"
 				:is-loading="postmasterLoading"
 				:error="postmasterError"
@@ -355,27 +349,29 @@ const sendingDetail = computed(() => {
 
 			<DeliveryMeasurementCoverageCard />
 
-			<!-- Domain table. Behind its own boundary: an empty domain list here reads
-				 "No sending domains yet — add a domain and publish its DNS records" and
-				 points into the setup flow, which is a claim about the deployment that a
-				 faulted read has not earned. -->
-			<UiQueryBoundary
-				:loading="domainsLoading"
-				:error="domainsError"
-				:error-title="t('dashboard.admin.delivery.index.domains.errorTitle')"
-				:error-message="t('dashboard.admin.delivery.index.domains.errorMessage')"
-				@retry="refetchDomains"
+			<!-- Cards that answered with nothing yet, named but folded. A card that is
+				 loading or failed to load stays above: that is not "nothing yet". -->
+			<UiDisclosure
+				v-if="emptyCards.length > 0"
+				v-model="isEmptyCardsOpen"
+				:label="t('dashboard.admin.delivery.index.emptyCards', { cards: emptyCards.join(', ') })"
+				data-testid="delivery-empty-cards"
 			>
-				<template #loading>
-					<div
-						class="h-40 animate-pulse motion-reduce:animate-none rounded-(--radius-card) bg-bg-surface"
-						role="status"
-						aria-live="polite"
-						:aria-label="t('dashboard.admin.delivery.index.domains.loading')"
+				<div class="space-y-6">
+					<DeliveryRateTrendCard
+						v-if="isTrendEmpty"
+						:snapshots="snapshots"
+						:is-loading="false"
+						:error="null"
 					/>
-				</template>
-				<DeliveryDomainTable :rows="domainRows ?? []" />
-			</UiQueryBoundary>
+					<DeliveryPostmasterComplianceCard
+						v-if="isPostmasterUnconnected"
+						:status="postmasterStatus"
+						:is-loading="false"
+						:error="null"
+					/>
+				</div>
+			</UiDisclosure>
 
 			<!-- Quiet suppressions summary -->
 			<NuxtLink

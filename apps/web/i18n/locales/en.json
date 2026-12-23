@@ -9193,7 +9193,8 @@
 						"open": "{count} still unmatched",
 						"summary": "Bounces and complaints with no matching send (30 days): {total} · {breakdown}",
 						"suppressed": "{count} blocked by address"
-					}
+					},
+					"emptyCards": "Nothing to show yet: {cards}"
 				},
 				"migrate": {
 					"connect": {

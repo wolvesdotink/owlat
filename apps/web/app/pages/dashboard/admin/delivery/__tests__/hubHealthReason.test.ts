@@ -61,6 +61,8 @@ const HUB_STUBS = {
 	DeliveryMeasurementCoverageCard: true,
 	DeliveryReadinessPanel: true,
 	DeliveryTransportCard: true,
+	DeliveryRateTrendCard: true,
+	UiDisclosure: true,
 	DeliveryComplianceTelemetryCard: true,
 	DeliverySendingDetails: true,
 	DeliveryPostmasterComplianceCard: true,
