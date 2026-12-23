@@ -83,6 +83,7 @@ const scope = computed(() =>
 		remembered: remembered.value,
 		available: allScopes.value,
 		shown: shownScopes.value,
+		isLoading: inboxesLoading.value,
 	})
 );
 watch(scope, (next) => {
@@ -344,7 +345,7 @@ useWorkbenchKeyboard({
 			/>
 		</div>
 
-		<div v-if="(inboxesLoading || flagsLoading) && tabs.length === 0" class="mt-8 space-y-3">
+		<div v-if="(inboxesLoading || flagsLoading) && scope === null" class="mt-8 space-y-3">
 			<UiSkeleton class="h-9 w-full max-w-80" />
 			<UiSkeleton class="h-36 w-full rounded-2xl" />
 		</div>

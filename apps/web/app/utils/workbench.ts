@@ -31,7 +31,10 @@ export const WORKBENCH_SCOPE_STORAGE_KEY = 'owlat.workbench.scope';
 /**
  * The tab to show: the one in the URL when the viewer can open it (even an
  * inbox they hid — a link is deliberate), else the one they used last, else
- * the first tab they did not hide. `null` when there is nothing to show.
+ * the first tab they did not hide. `null` when there is nothing to show, or
+ * nothing to pick from yet: while the inbox list loads, the first tab may be
+ * the team inbox only because it is known sooner, and the page remembers what
+ * it opened.
  */
 export function pickWorkbenchScope(input: {
 	requested: unknown;
@@ -40,10 +43,13 @@ export function pickWorkbenchScope(input: {
 	available: readonly WorkbenchScope[];
 	/** The ones with a tab (not hidden). */
 	shown: readonly WorkbenchScope[];
+	/** The inbox list is still loading, so `available` may be missing some. */
+	isLoading?: boolean;
 }): WorkbenchScope | null {
 	const { requested, remembered, available, shown } = input;
 	if (typeof requested === 'string' && available.includes(requested)) return requested;
 	if (remembered && shown.includes(remembered)) return remembered;
+	if (input.isLoading) return null;
 	return shown[0] ?? available[0] ?? null;
 }
 
