@@ -23,11 +23,10 @@ export class SettingsApiKeysPage extends BasePage {
 		await this.createKeyButton.click();
 		await this.waitForModal();
 		await this.modal.locator('#key-name').fill(name);
-		// A key now needs at least one scope ("keys are scoped to least
-		// privilege") — filling only the name leaves the form invalid and the
-		// modal simply never advances, which is what this spec used to sit and
-		// time out on.
-		await this.modal.getByRole('checkbox').first().check();
+		// A key without any access is refused and the modal stays open, so choose a
+		// purpose. Its radio is visually hidden; the card around it is what a
+		// person clicks.
+		await this.modal.getByText('Send emails from your app', { exact: true }).click();
 		await this.clickModalButton(/Create key/i);
 		// The create modal gives way to the one-time "API Key Created" display.
 		// By heading, inside the dialog: the same words also appear in the success
