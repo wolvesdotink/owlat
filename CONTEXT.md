@@ -2648,7 +2648,7 @@ headers + attachment refs + transform config". Sits upstream of the
 **Send dispatch (helper)** in the send pipeline. Mirrors the **Block
 module** family shape with a V8/Node physical split: the composer half
 is V8-pure (variable substitution + envelope assembly), the HTML
-transformation half runs in Node (cheerio). Discriminated by `kind:
+transformation half runs in Node. Discriminated by `kind:
 'campaign' | 'transactional' | 'test' | 'archive_snapshot' |
 'automation'`, one composer per kind in its own folder, dispatched by
 the registry at `sendComposition/index.ts` exporting `composerFor(kind)`.
@@ -2671,7 +2671,7 @@ attachmentRefs, transformConfig }` — full composition. Used by the
 One Node entry point:
 
 - `transformHtml(html, transformConfig) → string` at
-  `sendComposition/transform.ts` (`'use node'`). Single cheerio pass
+  `sendComposition/transform.ts` (`'use node'`). Single DOM pass
   performing view-in-browser injection, footer injection, link
   wrapping, and tracking-pixel injection. The footer and view-in-browser
   links are never wrapped. Called by the worker after `composeForSend`.
