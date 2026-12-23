@@ -23,6 +23,11 @@ const apiBaseUrl = computed(
 	() => runtimeConfig.public.convexSiteUrl || runtimeConfig.public.convexUrl || ''
 );
 
+/** The MCP server over the same operations; it takes the same API keys. */
+const mcpUrl = computed(() =>
+	apiBaseUrl.value ? `${apiBaseUrl.value.replace(/\/+$/, '')}/mcp/workspace` : ''
+);
+
 const { copy, copiedKey } = useCopyToClipboard();
 
 const curlExample = computed(() =>
@@ -107,6 +112,36 @@ const endpoints = computed(() =>
 			<pre
 				class="px-3 py-2 bg-bg-surface border border-border-subtle rounded-lg text-xs text-text-primary overflow-x-auto"
 			><code>{{ curlExample }}</code></pre>
+		</UiCard>
+
+		<UiCard v-if="mcpUrl" class="mb-6">
+			<h2 class="text-base font-medium text-text-secondary mb-2">
+				{{ t('dashboard.admin.team.api.docs.mcpTitle') }}
+			</h2>
+			<p class="text-sm text-text-secondary mb-3">
+				{{ t('dashboard.admin.team.api.docs.mcpDescription') }}
+			</p>
+			<div class="flex items-center gap-2">
+				<code
+					class="flex-1 px-3 py-2 bg-bg-surface border border-border-subtle rounded-lg text-sm text-text-primary overflow-x-auto"
+				>
+					{{ mcpUrl }}
+				</code>
+				<UiTooltip :text="t('dashboard.admin.team.api.docs.copyMcpUrl')">
+					<UiButton
+						variant="secondary"
+						size="sm"
+						:aria-label="t('dashboard.admin.team.api.docs.copyMcpUrl')"
+						@click="copy(mcpUrl, 'mcp-url')"
+					>
+						<component
+							:is="copiedKey === 'mcp-url' ? CheckIcon : CopyIcon"
+							class="w-4 h-4"
+							aria-hidden="true"
+						/>
+					</UiButton>
+				</UiTooltip>
+			</div>
 		</UiCard>
 
 		<!-- The copy buttons swap their icon only; this tells a screen reader. -->

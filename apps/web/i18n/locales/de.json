@@ -10899,6 +10899,8 @@
 						"endpoints": {
 							"blockSchema": "Das JSON-Schema des Block-Inhalts, zum Schreiben von Vorlagen und gespeicherten Blöcken",
 							"brandKit": "Das Markenkit lesen oder einzelne seiner Felder ändern",
+							"campaign": "Eine Kampagne lesen oder einen Entwurf ändern oder löschen",
+							"campaigns": "Kampagnen auflisten oder einen Entwurf anlegen",
 							"contact": "Einen Kontakt lesen, aktualisieren oder löschen",
 							"contacts": "Kontakte auflisten oder anlegen",
 							"domains": "Versanddomains und die DNS-Einträge, die jede braucht",
@@ -10906,20 +10908,30 @@
 							"events": "Eigene Ereignisse erfassen",
 							"health": "Statusprüfung",
 							"limits": "Die Sendelimits dieses Schlüssels und was davon übrig ist",
+							"media": "Die Medienbibliothek auflisten oder ein Bild hochladen",
+							"mediaAsset": "Eine Datei löschen, die keine E-Mail verwendet",
 							"openapi": "Das OpenAPI-Dokument dieser Instanz, für API-Clients und KI-Agenten",
 							"render": "Blöcke so rendern, wie diese Instanz es täte, ohne sie zu speichern, mit den Problemen, die ein Schreiben meldet",
-							"savedBlock": "Einen gespeicherten Block lesen oder ersetzen",
+							"savedBlock": "Einen gespeicherten Block lesen, ersetzen oder löschen",
 							"savedBlocks": "Gespeicherte Blöcke auflisten oder anlegen",
 							"status": "Ob diese Instanz senden kann, und wenn nicht, warum",
+							"template": "Eine Marketing-Vorlage lesen, ersetzen oder löschen",
+							"templateBlocks": "Einzelne Blöcke einer Marketing-Vorlage ändern oder einen gespeicherten Block einfügen",
+							"templatePreviewLink": "Einen öffentlichen Vorschau-Link für eine Marketing-Vorlage erstellen",
+							"templatePublish": "Eine Marketing-Vorlage veröffentlichen",
+							"templates": "Marketing-Vorlagen auflisten oder anlegen",
+							"templateUnpublish": "Eine Marketing-Vorlage zurück in den Entwurf setzen",
 							"topicContactAdd": "Einen Kontakt zu einem Thema hinzufügen",
 							"topicContactRemove": "Einen Kontakt aus einem Thema entfernen",
 							"topics": "Themen auflisten",
 							"transactional": "Eine Transaktions-E-Mail senden (Slug im Body) oder Sendungen auflisten",
 							"transactionalDryRun": "Was ein Send tun würde, ohne zu senden: die zusammengesetzte E-Mail und eine Ablehnung",
-							"transactionalEmail": "Eine Transaktions-E-Mail lesen oder per Slug anlegen oder ersetzen",
+							"transactionalEmail": "Eine Transaktions-E-Mail lesen oder löschen oder per Slug anlegen oder ersetzen",
+							"transactionalEmailBlocks": "Einzelne Blöcke einer Transaktions-E-Mail ändern oder einen gespeicherten Block einfügen",
+							"transactionalEmailPreviewLink": "Einen öffentlichen Vorschau-Link für eine Transaktions-E-Mail erstellen",
 							"transactionalEmailPublish": "Eine Transaktions-E-Mail veröffentlichen",
-							"transactionalEmailUnpublish": "Eine Transaktions-E-Mail zurück in den Entwurf setzen",
 							"transactionalEmails": "Transaktions-E-Mails auflisten oder anlegen",
+							"transactionalEmailUnpublish": "Eine Transaktions-E-Mail zurück in den Entwurf setzen",
 							"transactionalSend": "Zustellstatus einer Sendung"
 						},
 						"fullReference": "Vollständige API-Referenz",
@@ -10932,7 +10944,10 @@
 						},
 						"title": "API-Schnellstart",
 						"copyBaseUrl": "Basis-URL kopieren",
-						"copyRequest": "Anfrage kopieren"
+						"copyRequest": "Anfrage kopieren",
+						"copyMcpUrl": "MCP-Adresse kopieren",
+						"mcpDescription": "Füge diese Adresse in einer KI-App hinzu, die MCP spricht, mit dem API-Schlüssel als Bearer-Token. Die App bekommt die Endpunkte unten als Werkzeuge, begrenzt auf die Berechtigungen des Schlüssels.",
+						"mcpTitle": "KI-Agenten verbinden (MCP)"
 					},
 					"index": {
 						"actions": {
@@ -11016,6 +11031,14 @@
 								"description": "Farben, Schriften, Button-Stil und Fußzeile ändern, mit denen jede E-Mail beginnt. Die Logos bleiben, wie sie sind.",
 								"label": "Markenkit — schreiben"
 							},
+							"campaignsRead": {
+								"description": "Kampagnen auflisten und lesen: Vorlage, Absender, Zielgruppe und Status.",
+								"label": "Kampagnen — lesen"
+							},
+							"campaignsWrite": {
+								"description": "Kampagnenentwürfe anlegen, ändern und löschen. Planen und Senden geht nur in Owlat.",
+								"label": "Kampagnen — schreiben"
+							},
 							"contactsRead": {
 								"description": "Kontakte und ihre Details auflisten und lesen.",
 								"label": "Kontakte — lesen"
@@ -11032,16 +11055,28 @@
 								"description": "Ereignisse einspielen, die Automationen auslösen können.",
 								"label": "Ereignisse — schreiben"
 							},
+							"mediaRead": {
+								"description": "Die Bilder und Dateien der Medienbibliothek auflisten.",
+								"label": "Medien — lesen"
+							},
+							"mediaWrite": {
+								"description": "Bilder in die Medienbibliothek hochladen und Dateien löschen, die keine E-Mail verwendet.",
+								"label": "Medien — schreiben"
+							},
 							"statusRead": {
 								"description": "Sehen, ob diese Instanz senden kann, warum nicht und welche DNS-Einträge jede Absenderdomain noch braucht.",
 								"label": "Status — lesen"
 							},
+							"templatesPublish": {
+								"description": "E-Mails veröffentlichen und zurückziehen und solche ändern oder löschen, die live sind. Ohne diese Berechtigung arbeitet ein Schlüssel nur an Entwürfen.",
+								"label": "Vorlagen — veröffentlichen"
+							},
 							"templatesRead": {
-								"description": "Transaktions-E-Mails und gespeicherte Blöcke lesen: Inhalt, Übersetzungen und Variablenschema.",
+								"description": "Marketing-Vorlagen, Transaktions-E-Mails und gespeicherte Blöcke lesen: Inhalt, Übersetzungen und Variablenschema.",
 								"label": "Vorlagen — lesen"
 							},
 							"templatesWrite": {
-								"description": "Transaktions-E-Mails und gespeicherte Blöcke anlegen und ändern und sie veröffentlichen oder zurückziehen.",
+								"description": "Entwürfe von Marketing-Vorlagen und Transaktions-E-Mails sowie die gespeicherten Blöcke darin anlegen, ändern und löschen.",
 								"label": "Vorlagen — schreiben"
 							},
 							"topicsRead": {

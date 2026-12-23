@@ -10899,6 +10899,8 @@
 						"endpoints": {
 							"blockSchema": "The JSON Schema of block content, for writing templates and saved blocks",
 							"brandKit": "Read the brand kit, or change some of its fields",
+							"campaign": "Read a campaign, or change or delete a draft",
+							"campaigns": "List campaigns, or create a draft",
 							"contact": "Read, update, or delete a contact",
 							"contacts": "List or create contacts",
 							"domains": "Sending domains and the DNS records each needs",
@@ -10906,20 +10908,30 @@
 							"events": "Track custom events",
 							"health": "Health probe",
 							"limits": "This key's send limits and what is left",
+							"media": "List the media library, or upload an image",
+							"mediaAsset": "Delete a file no email uses",
 							"openapi": "This instance's OpenAPI document, for API clients and AI agents",
 							"render": "Render blocks as this instance would, without storing them, with the issues a write reports",
-							"savedBlock": "Read or replace a saved block",
+							"savedBlock": "Read, replace, or delete a saved block",
 							"savedBlocks": "List or create saved blocks",
 							"status": "Whether this instance can send, and why not",
+							"template": "Read, replace, or delete a marketing template",
+							"templateBlocks": "Change single blocks of a marketing template, or insert a saved block",
+							"templatePreviewLink": "Create a public preview link for a marketing template",
+							"templatePublish": "Publish a marketing template",
+							"templates": "List or create marketing templates",
+							"templateUnpublish": "Return a marketing template to draft",
 							"topicContactAdd": "Add a contact to a topic",
 							"topicContactRemove": "Remove a contact from a topic",
 							"topics": "List topics",
 							"transactional": "Send a transactional email (slug in body), or list sends",
 							"transactionalDryRun": "What a send would do, without sending: the composed email and any refusal",
-							"transactionalEmail": "Read a transactional email, or create or replace it by slug",
+							"transactionalEmail": "Read or delete a transactional email, or create or replace it by slug",
+							"transactionalEmailBlocks": "Change single blocks of a transactional email, or insert a saved block",
+							"transactionalEmailPreviewLink": "Create a public preview link for a transactional email",
 							"transactionalEmailPublish": "Publish a transactional email",
-							"transactionalEmailUnpublish": "Return a transactional email to draft",
 							"transactionalEmails": "List or create transactional emails",
+							"transactionalEmailUnpublish": "Return a transactional email to draft",
 							"transactionalSend": "Delivery status of one send"
 						},
 						"fullReference": "Full API reference",
@@ -10932,7 +10944,10 @@
 						},
 						"title": "API quickstart",
 						"copyBaseUrl": "Copy base URL",
-						"copyRequest": "Copy request"
+						"copyRequest": "Copy request",
+						"copyMcpUrl": "Copy MCP address",
+						"mcpDescription": "Add this address to an AI app that speaks MCP, with the API key as bearer token. The app gets the endpoints below as tools, limited to the scopes of the key.",
+						"mcpTitle": "Connect an AI agent (MCP)"
 					},
 					"index": {
 						"actions": {
@@ -11016,6 +11031,14 @@
 								"description": "Change the colours, fonts, button style and footer every email starts from. The logos stay as they are.",
 								"label": "Brand kit — write"
 							},
+							"campaignsRead": {
+								"description": "List and read campaigns: template, sender, audience and status.",
+								"label": "Campaigns — read"
+							},
+							"campaignsWrite": {
+								"description": "Create, change and delete draft campaigns. Scheduling and sending stay in Owlat.",
+								"label": "Campaigns — write"
+							},
 							"contactsRead": {
 								"description": "List and read contacts and their details.",
 								"label": "Contacts — read"
@@ -11032,16 +11055,28 @@
 								"description": "Ingest events that can trigger automations.",
 								"label": "Events — write"
 							},
+							"mediaRead": {
+								"description": "List the images and files in the media library.",
+								"label": "Media — read"
+							},
+							"mediaWrite": {
+								"description": "Upload images to the media library and delete files no email uses.",
+								"label": "Media — write"
+							},
 							"statusRead": {
 								"description": "See whether this instance can send, why not, and which DNS records each sending domain still needs.",
 								"label": "Status — read"
 							},
+							"templatesPublish": {
+								"description": "Publish and unpublish emails, and change or delete ones that are live. Without it, a key works on drafts only.",
+								"label": "Templates — publish"
+							},
 							"templatesRead": {
-								"description": "Read transactional emails and saved blocks: content, translations and variable schema.",
+								"description": "Read marketing templates, transactional emails and saved blocks: content, translations and variable schema.",
 								"label": "Templates — read"
 							},
 							"templatesWrite": {
-								"description": "Create and change transactional emails and saved blocks, and publish or unpublish them.",
+								"description": "Create, change and delete drafts of marketing templates and transactional emails, and the saved blocks they use.",
 								"label": "Templates — write"
 							},
 							"topicsRead": {

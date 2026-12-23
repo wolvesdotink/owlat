@@ -69,6 +69,31 @@ const AVAILABLE_SCOPES = computed<
 		description: t('dashboard.admin.team.api.index.scopes.templatesWrite.description'),
 	},
 	{
+		value: 'templates:publish',
+		label: t('dashboard.admin.team.api.index.scopes.templatesPublish.label'),
+		description: t('dashboard.admin.team.api.index.scopes.templatesPublish.description'),
+	},
+	{
+		value: 'campaigns:read',
+		label: t('dashboard.admin.team.api.index.scopes.campaignsRead.label'),
+		description: t('dashboard.admin.team.api.index.scopes.campaignsRead.description'),
+	},
+	{
+		value: 'campaigns:write',
+		label: t('dashboard.admin.team.api.index.scopes.campaignsWrite.label'),
+		description: t('dashboard.admin.team.api.index.scopes.campaignsWrite.description'),
+	},
+	{
+		value: 'media:read',
+		label: t('dashboard.admin.team.api.index.scopes.mediaRead.label'),
+		description: t('dashboard.admin.team.api.index.scopes.mediaRead.description'),
+	},
+	{
+		value: 'media:write',
+		label: t('dashboard.admin.team.api.index.scopes.mediaWrite.label'),
+		description: t('dashboard.admin.team.api.index.scopes.mediaWrite.description'),
+	},
+	{
 		value: 'brand-kit:read',
 		label: t('dashboard.admin.team.api.index.scopes.brandKitRead.label'),
 		description: t('dashboard.admin.team.api.index.scopes.brandKitRead.description'),
