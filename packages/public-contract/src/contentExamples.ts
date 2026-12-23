@@ -165,7 +165,7 @@ const deleted = (id: string) => ({
 const PREVIEW = {
 	response: {
 		data: {
-			url: 'https://owlat.example/share?token=Zk3v8r5s6d1f0g9h7j3k2m1a',
+			url: 'https://owlat.example/share?token=example-example-example',
 			expiresAt: '2026-11-05T14:30:00.000Z',
 		},
 	} satisfies ApiResponse<PreviewLink>,
