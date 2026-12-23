@@ -1,11 +1,7 @@
 import { v } from 'convex/values';
 import { campaignsQuery, campaignsMutation } from './_helpers';
 import { paginationOptsValidator } from 'convex/server';
-import {
-	hasPermission,
-	requirePermission,
-	type MutationSessionContext,
-} from '../lib/sessionOrganization';
+import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import type { MutationCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
@@ -303,13 +299,14 @@ export const create = campaignsMutation({
 /**
  * Insert a campaign at `draft`, optionally with its email attached: the row
  * `create` makes, and the one the AI drafting commit (`emailGeneration/commit.ts`)
- * makes inside its own transaction. No audience, sender or schedule: those
+ * makes inside its own transaction. The public API (`publicApi/campaigns.ts`)
+ * inserts through it too, with an API key as the actor. No audience, sender or schedule: those
  * stay the author's to set. The caller checks `campaigns:manage` and that the
  * template is live.
  */
 export async function insertDraftCampaign(
 	ctx: MutationCtx,
-	session: MutationSessionContext,
+	session: { userId: string },
 	args: {
 		name: string;
 		subject?: string;

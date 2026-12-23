@@ -86,7 +86,7 @@ export const updateBrandKit = createAuthenticatedHandler(
 			if (!outcome.ok) {
 				return errorResponse(
 					'rate_limited',
-					'Too many template writes from this API key. Retry after the Retry-After header.',
+					'Too many content writes from this API key. Retry after the Retry-After header.',
 					{
 						data: { reason: 'template_write_rate_limited' },
 						retryAfter: outcome.retryAfterSeconds,

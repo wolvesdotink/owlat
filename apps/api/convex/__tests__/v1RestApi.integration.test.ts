@@ -40,6 +40,9 @@ import { verifyDomain } from '../publicApi/domainCheckHttp';
 import { getLimits } from '../publicApi/limitsHttp';
 import * as transactionalEmailsApi from '../publicApi/transactionalEmailsHttp';
 import * as savedBlocksApi from '../publicApi/savedBlocksHttp';
+import * as templatesApi from '../publicApi/templatesHttp';
+import * as campaignsApi from '../publicApi/campaignsHttp';
+import * as mediaApi from '../publicApi/mediaHttp';
 import { renderEmail } from '../publicApi/renderHttp';
 import * as brandKitApi from '../publicApi/brandKitHttp';
 import { dryRunTransactional } from '../transactional/dryRunHttp';
@@ -131,6 +134,11 @@ const ALL_SCOPES = [
 	'status:read',
 	'templates:read',
 	'templates:write',
+	'templates:publish',
+	'campaigns:read',
+	'campaigns:write',
+	'media:read',
+	'media:write',
 	'brand-kit:read',
 	'brand-kit:write',
 	'domains:verify',
@@ -175,6 +183,7 @@ async function seedKey(
 			keyPrefix: 'lm_live_',
 			isActive: true,
 			scopes,
+			hasPublishScopeChoice: true,
 			createdAt: Date.now(),
 			updatedAt: Date.now(),
 		});
@@ -3831,12 +3840,33 @@ const HANDLERS: Record<PublicOperationId, unknown> = {
 	createTransactionalEmail: transactionalEmailsApi.createTransactionalEmail,
 	getTransactionalEmail: transactionalEmailsApi.getTransactionalEmail,
 	putTransactionalEmail: transactionalEmailsApi.putTransactionalEmail,
-	publishTransactionalEmail: transactionalEmailsApi.transitionTransactionalEmail,
-	unpublishTransactionalEmail: transactionalEmailsApi.transitionTransactionalEmail,
+	publishTransactionalEmail: transactionalEmailsApi.actOnTransactionalEmail,
+	unpublishTransactionalEmail: transactionalEmailsApi.actOnTransactionalEmail,
+	editTransactionalEmailBlocks: transactionalEmailsApi.actOnTransactionalEmail,
+	createTransactionalEmailPreviewLink: transactionalEmailsApi.actOnTransactionalEmail,
+	deleteTransactionalEmail: transactionalEmailsApi.deleteTransactionalEmail,
+	listTemplates: templatesApi.listTemplates,
+	createTemplate: templatesApi.createTemplate,
+	getTemplate: templatesApi.getTemplate,
+	updateTemplate: templatesApi.updateTemplate,
+	deleteTemplate: templatesApi.deleteTemplate,
+	publishTemplate: templatesApi.actOnTemplate,
+	unpublishTemplate: templatesApi.actOnTemplate,
+	editTemplateBlocks: templatesApi.actOnTemplate,
+	createTemplatePreviewLink: templatesApi.actOnTemplate,
+	listCampaigns: campaignsApi.listCampaigns,
+	createCampaign: campaignsApi.createCampaign,
+	getCampaign: campaignsApi.getCampaign,
+	updateCampaign: campaignsApi.updateCampaign,
+	deleteCampaign: campaignsApi.deleteCampaign,
+	listMedia: mediaApi.listMedia,
+	uploadMedia: mediaApi.uploadMedia,
+	deleteMedia: mediaApi.deleteMedia,
 	listSavedBlocks: savedBlocksApi.listSavedBlocks,
 	createSavedBlock: savedBlocksApi.createSavedBlock,
 	getSavedBlock: savedBlocksApi.getSavedBlock,
 	updateSavedBlock: savedBlocksApi.updateSavedBlock,
+	deleteSavedBlock: savedBlocksApi.deleteSavedBlock,
 	renderEmail,
 	dryRunTransactional,
 	getBrandKit: brandKitApi.getBrandKit,

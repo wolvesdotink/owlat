@@ -63,9 +63,13 @@ function unknownTypeIssues(blocks: readonly BlockTreeNode[]): ContentIssue[] {
 
 /**
  * Check `blocks` as a write would store them. Variables render as a
- * transactional email's data variables; a saved block has none of its own.
+ * transactional email's data variables unless `variableType` says they are a
+ * marketing template's; a saved block has none of its own.
  */
-export function checkContent(blocks: readonly unknown[]): ContentCheck {
+export function checkContent(
+	blocks: readonly unknown[],
+	variableType: 'data' | 'personalization' = 'data'
+): ContentCheck {
 	const contentJson = sanitizeStoredBlocksJson(JSON.stringify(blocks));
 	// The reader every renderer path uses, so the ids here are the ones a read
 	// of the stored email answers with.
@@ -79,7 +83,7 @@ export function checkContent(blocks: readonly unknown[]): ContentCheck {
 	if (unknown.length === 0) {
 		try {
 			const html = renderEmailHtml(stored as Parameters<typeof renderEmailHtml>[0], {
-				variableType: 'data',
+				variableType,
 				onWarning: (warning) => {
 					if (warning.startsWith(VALIDATION_WARNING_PREFIX)) return;
 					warnings.push({
@@ -175,4 +179,42 @@ export function estimatedStoredBytes(
 		byteLength(translationsJson) +
 		check.htmlBytes * Math.max(1, languageCount)
 	);
+}
+
+/** Why the content cannot be stored: the message and `error.data` of the 400. */
+export interface ContentRefusal {
+	message: string;
+	data: Record<string, unknown>;
+}
+
+/** The refusal for a content check that found an error, naming the first block at fault. */
+export function contentRefusal(check: ContentCheck): ContentRefusal | null {
+	const { firstError, issues } = check;
+	if (!firstError) return null;
+	return {
+		message: firstError.blockId
+			? `Block ${firstError.blockId}: ${firstError.message}`
+			: firstError.message,
+		data: {
+			reason: 'invalid_content',
+			field: 'blocks',
+			...(firstError.blockId ? { blockId: firstError.blockId } : {}),
+			issues,
+		},
+	};
+}
+
+/** The refusal for an email that would not fit in one document, or null when it does. */
+export function sizeRefusal(
+	check: ContentCheck,
+	translationsJson: string,
+	languageCount: number
+): ContentRefusal | null {
+	if (estimatedStoredBytes(check, translationsJson, languageCount) <= MAX_STORED_EMAIL_BYTES) {
+		return null;
+	}
+	return {
+		message: `The email is too large to store: its blocks, translations and the HTML rendered for each of its ${languageCount} languages must stay under about ${Math.floor(MAX_STORED_EMAIL_BYTES / 1000)} KB.`,
+		data: { reason: 'content_too_large', field: 'blocks' },
+	};
 }

@@ -64,6 +64,7 @@ export async function insertShareLink(ctx: MutationCtx, args: ShareLinkTarget, c
 
 	const token = nanoid(24);
 	const now = Date.now();
+	const expiresAt = now + FORTY_EIGHT_HOURS_MS;
 
 	const shareLinkId = await ctx.db.insert('shareLinks', {
 		targetType: args.emailTemplateId ? 'emailTemplate' : 'transactionalEmail',
@@ -74,7 +75,7 @@ export async function insertShareLink(ctx: MutationCtx, args: ShareLinkTarget, c
 		rendererVersion: rendererVersion ?? UNSTAMPED_RENDERER_VERSION,
 		subject,
 		previewText,
-		expiresAt: now + FORTY_EIGHT_HOURS_MS,
+		expiresAt,
 		createdBy,
 		createdAt: now,
 	});
@@ -84,6 +85,7 @@ export async function insertShareLink(ctx: MutationCtx, args: ShareLinkTarget, c
 	return {
 		shareLinkId,
 		token,
+		expiresAt,
 		url: `${siteUrl}/share?token=${encodeURIComponent(token)}`,
 	};
 }

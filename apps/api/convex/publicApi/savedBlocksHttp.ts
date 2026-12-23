@@ -1,6 +1,7 @@
 /**
- * `/api/v1/saved-blocks`: list, read, create and replace saved blocks with an
- * API key. Reads need `templates:read`, writes `templates:write`.
+ * `/api/v1/saved-blocks`: list, read, create, replace and delete saved blocks
+ * with an API key. Reads need `templates:read`, writes `templates:write`, and a
+ * change that reaches a live email `templates:publish` as well.
  */
 
 import type { SavedBlockInput, SavedBlockWriteResult } from '@owlat/public-contract';
@@ -11,7 +12,6 @@ import {
 	savedBlockUpdateRequestSchema,
 } from '@owlat/public-contract/schemas';
 import { internal } from '../_generated/api';
-import type { Id } from '../_generated/dataModel';
 import type { ActionCtx } from '../_generated/server';
 import {
 	createAuthenticatedHandler,
@@ -23,28 +23,21 @@ import {
 	errorResponseFromThrow,
 	invalidInputResponse,
 	jsonResponse,
-	pathSegmentAfter,
 } from '../auth/apiResponses';
-import { isValidConvexId } from '../lib/inputGuards';
-import { checkContent, MAX_STORED_EMAIL_BYTES } from './templateContent';
-import { MAX_TEMPLATE_BODY_BYTES } from './transactionalEmailsHttp';
+import { checkContent, contentRefusal, MAX_STORED_EMAIL_BYTES } from './templateContent';
+import {
+	deletedResponse,
+	idFromPath,
+	MAX_TEMPLATE_BODY_BYTES,
+	mayPublish,
+	rateLimitedResponse,
+	readJson,
+	refusalResponse,
+} from './templateHttp';
 
 const PATH_MARKER = 'saved-blocks';
 
-function blockIdFromPath(request: Request): Id<'emailBlocks'> | Response {
-	const segment = pathSegmentAfter(request, PATH_MARKER);
-	if (!segment.ok && segment.reason === 'missing') {
-		return invalidInputResponse('The saved block ID is required', 'id');
-	}
-	const parts = new URL(request.url).pathname.split('/');
-	if (parts.slice(parts.indexOf(PATH_MARKER) + 2).some(Boolean)) {
-		return errorResponse('not_found', 'Not found');
-	}
-	if (!segment.ok || !isValidConvexId(segment.value)) {
-		return invalidInputResponse('Invalid saved block ID format', 'id');
-	}
-	return segment.value as Id<'emailBlocks'>;
-}
+const blockIdFromPath = (request: Request) => idFromPath(request, PATH_MARKER, 'saved block');
 
 /** The checked fields of a decoded body, or the 400 to answer. */
 function prepareWrite(body: SavedBlockInput):
@@ -55,25 +48,8 @@ function prepareWrite(body: SavedBlockInput):
 	  }
 	| { ok: false; response: Response } {
 	const check = checkContent(body.blocks);
-	if (check.firstError) {
-		return {
-			ok: false,
-			response: errorResponse(
-				'invalid_input',
-				check.firstError.blockId
-					? `Block ${check.firstError.blockId}: ${check.firstError.message}`
-					: check.firstError.message,
-				{
-					data: {
-						reason: 'invalid_content',
-						field: 'blocks',
-						...(check.firstError.blockId ? { blockId: check.firstError.blockId } : {}),
-						issues: check.issues,
-					},
-				}
-			),
-		};
-	}
+	const refusal = contentRefusal(check);
+	if (refusal) return { ok: false, response: refusalResponse(refusal) };
 	const content = JSON.stringify({ blocks: check.blocks });
 	if (new TextEncoder().encode(content).length > MAX_STORED_EMAIL_BYTES) {
 		return {
@@ -94,29 +70,13 @@ async function decodeBody(
 	request: Request,
 	schema: typeof savedBlockRequestSchema | typeof savedBlockUpdateRequestSchema
 ): Promise<{ ok: true; body: SavedBlockInput } | { ok: false; response: Response }> {
-	let raw: unknown;
-	try {
-		raw = await request.json();
-	} catch {
-		return { ok: false, response: errorResponse('invalid_input', 'Invalid JSON in request body') };
-	}
+	const raw = await readJson(request);
+	if (raw instanceof Response) return { ok: false, response: raw };
 	const decoded = decodeRequest(schema, raw);
 	if (!decoded.ok) {
 		return { ok: false, response: invalidInputResponse(decoded.message, decoded.field) };
 	}
 	return { ok: true, body: decoded.value };
-}
-
-function rateLimitedResponse(retryAfterSeconds: number, auth: AuthenticatedContext): Response {
-	return errorResponse(
-		'rate_limited',
-		'Too many template writes from this API key. Retry after the Retry-After header.',
-		{
-			data: { reason: 'template_write_rate_limited' },
-			retryAfter: retryAfterSeconds,
-			rateLimit: auth.rateLimit,
-		}
-	);
 }
 
 /**
@@ -159,7 +119,7 @@ export const createSavedBlock = createAuthenticatedHandler(
 				keyId: auth.keyId,
 				...prepared.fields,
 			});
-			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth);
+			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
 			const data: SavedBlockWriteResult = { block: outcome.block, issues: prepared.issues };
 			return jsonResponse({ data }, 201);
 		} catch (error) {
@@ -206,9 +166,10 @@ export const updateSavedBlock = createAuthenticatedHandler(
 			const outcome = await ctx.runMutation(internal.publicApi.savedBlocks.updateForApi, {
 				keyId: auth.keyId,
 				blockId,
+				canPublish: mayPublish(auth),
 				...prepared.fields,
 			});
-			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth);
+			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
 			const data: SavedBlockWriteResult = { block: outcome.block, issues: prepared.issues };
 			return jsonResponse({ data });
 		} catch (error) {
@@ -216,4 +177,28 @@ export const updateSavedBlock = createAuthenticatedHandler(
 		}
 	},
 	{ maxBodyBytes: MAX_TEMPLATE_BODY_BYTES }
+);
+
+/**
+ * DELETE /api/v1/saved-blocks/{id} - Delete a saved block; emails that link it
+ * keep their copy.
+ */
+export const deleteSavedBlock = createAuthenticatedHandler(
+	async (ctx: ActionCtx, request: Request, auth: AuthenticatedContext): Promise<Response> => {
+		const denied = requireScope(auth, 'templates:write', request.headers.get('Origin'));
+		if (denied) return denied;
+		const blockId = blockIdFromPath(request);
+		if (blockId instanceof Response) return blockId;
+		try {
+			const outcome = await ctx.runMutation(internal.publicApi.savedBlocks.deleteForApi, {
+				keyId: auth.keyId,
+				blockId,
+				canPublish: mayPublish(auth),
+			});
+			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
+			return deletedResponse(outcome.id);
+		} catch (error) {
+			return errorResponseFromThrow(error, 'Failed to delete the saved block');
+		}
+	}
 );

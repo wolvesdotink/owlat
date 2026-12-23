@@ -159,6 +159,12 @@ export interface NormalizeBlockTreeIdsOptions {
 	 * read never detaches a copy from the translation overlay it shares.
 	 */
 	renewRepeated?: boolean;
+	/**
+	 * Makes the fresh ids, instead of the smallest free `block-<n>`. For new
+	 * blocks: a translation overlay outlives its block, so the id of a removed
+	 * block would give a new one that block's old translation.
+	 */
+	newId?: () => string;
 }
 
 const usableId = (id: unknown): id is string => typeof id === 'string' && id !== '';
@@ -201,7 +207,8 @@ function repairTreeIds(
 	roots: readonly unknown[],
 	renewRepeated: boolean,
 	write: boolean,
-	onRenewBlock?: (from: string, to: string) => void
+	onRenewBlock?: (from: string, to: string) => void,
+	newId?: () => string
 ): boolean {
 	const taken = new Set<string>();
 	const collect = (entry: Content): void => {
@@ -214,6 +221,7 @@ function repairTreeIds(
 	const counters = new Map<string, number>();
 	let repaired = false;
 	const freshId = (prefix: string): string => {
+		if (newId) return newId();
 		let counter = counters.get(prefix) ?? 0;
 		let id: string;
 		do id = `${prefix}-${++counter}`;
@@ -274,7 +282,7 @@ export function normalizeBlockTreeIds<T>(
 	// Stored Blocks are plain JSON, so a copy under the JSON rules is a faithful
 	// one (and, unlike structuredClone, accepts a reactive proxy).
 	const copy = jsonClone([...roots]);
-	repairTreeIds(copy, renewRepeated, true);
+	repairTreeIds(copy, renewRepeated, true, undefined, options.newId);
 	return copy;
 }
 

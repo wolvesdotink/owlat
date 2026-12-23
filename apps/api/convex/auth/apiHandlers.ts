@@ -107,62 +107,77 @@ export interface AuthenticatedHandlerOptions {
 	maxBodyBytes?: number;
 }
 
+/** Runs an endpoint for a caller that is already authenticated. */
+export type AuthenticatedRun = (
+	ctx: ActionCtx,
+	request: Request,
+	auth: AuthenticatedContext
+) => Promise<Response>;
+
 /**
  * Create an authenticated HTTP action wrapper
  * This is a factory function that wraps an HTTP action with authentication.
  * The handler receives the real Convex `ActionCtx`, so `ctx.runQuery` /
  * `ctx.runMutation` check their arguments and infer their return types.
+ *
+ * The returned action also carries `runAuthenticated`, the same endpoint after
+ * authentication: body cap, scope checks and error mapping included. The MCP
+ * server (`mcp/workspaceServerHttp.ts`) authenticates a key once and runs its
+ * tools through it, so a tool can never do more than the HTTP route.
  */
 export function createAuthenticatedHandler(
-	handler: (ctx: ActionCtx, request: Request, auth: AuthenticatedContext) => Promise<Response>,
+	handler: AuthenticatedRun,
 	options: AuthenticatedHandlerOptions = {}
 ) {
-	return httpAction(async (ctx, request) => {
+	const runAuthenticated: AuthenticatedRun = async (ctx, request, auth) => {
 		const origin = request.headers.get('Origin');
-
-		// Handle CORS preflight
-		if (request.method === 'OPTIONS') {
-			return new Response(null, {
-				status: 204,
-				headers: {
-					...sharedCorsHeaders(undefined, origin),
-					'Access-Control-Max-Age': '86400',
-				},
-			});
-		}
-
-		// Authenticate the request
-		const authResult = await authenticateApiRequest(ctx as unknown as AuthContext, request);
-		if (!authResult.success) {
-			const category: OperationErrorCategory =
-				authResult.status === 429 ? 'rate_limited' : 'unauthenticated';
-			return errorResponse(category, authResult.error, {
-				...(authResult.reason ? { data: { reason: authResult.reason } } : {}),
-				retryAfter: authResult.retryAfter,
-				rateLimit: authResult.rateLimit,
-				requestOrigin: origin,
-			});
-		}
-
 		// Cap the request body (authenticated callers only — auth reads headers,
 		// not the body, so an unauthenticated flood never reaches this buffer).
 		const capped = await enforceBodyCap(request, origin, options.maxBodyBytes);
 		if (!capped.ok) return capped.response;
-
-		// Call the handler with authenticated context
 		try {
-			const response = await handler(ctx, capped.request, {
+			return await handler(ctx, capped.request, auth);
+		} catch (error) {
+			logError('API handler error:', error);
+			return errorResponse('internal', 'Internal server error', {
+				rateLimit: auth.rateLimit,
+				requestOrigin: origin,
+			});
+		}
+	};
+
+	return Object.assign(
+		httpAction(async (ctx, request) => {
+			const origin = request.headers.get('Origin');
+
+			// Handle CORS preflight
+			if (request.method === 'OPTIONS') {
+				return new Response(null, {
+					status: 204,
+					headers: {
+						...sharedCorsHeaders(undefined, origin),
+						'Access-Control-Max-Age': '86400',
+					},
+				});
+			}
+
+			// Authenticate the request
+			const authResult = await authenticateApiRequest(ctx as unknown as AuthContext, request);
+			if (!authResult.success) return authFailureResponse(authResult, origin);
+
+			const { rateLimit } = authResult;
+			const response = await runAuthenticated(ctx, request, {
 				keyId: authResult.keyId,
 				scopes: authResult.scopes,
-				rateLimit: authResult.rateLimit,
+				rateLimit,
 			});
 
 			// Add rate limit and CORS headers to response
 			const newHeaders = new Headers(response.headers);
 			if (!newHeaders.has('X-RateLimit-Limit')) {
-				newHeaders.set('X-RateLimit-Limit', String(authResult.rateLimit.limit));
-				newHeaders.set('X-RateLimit-Remaining', String(authResult.rateLimit.remaining));
-				newHeaders.set('X-RateLimit-Reset', String(authResult.rateLimit.reset));
+				newHeaders.set('X-RateLimit-Limit', String(rateLimit.limit));
+				newHeaders.set('X-RateLimit-Remaining', String(rateLimit.remaining));
+				newHeaders.set('X-RateLimit-Reset', String(rateLimit.reset));
 			}
 
 			// Ensure correct CORS origin on the response
@@ -175,12 +190,22 @@ export function createAuthenticatedHandler(
 				status: response.status,
 				headers: newHeaders,
 			});
-		} catch (error) {
-			logError('API handler error:', error);
-			return errorResponse('internal', 'Internal server error', {
-				rateLimit: authResult.rateLimit,
-				requestOrigin: origin,
-			});
-		}
+		}),
+		{ runAuthenticated }
+	);
+}
+
+/** The 401 or 429 for a request whose key did not authenticate. */
+export function authFailureResponse(
+	failure: Extract<Awaited<ReturnType<typeof authenticateApiRequest>>, { success: false }>,
+	requestOrigin: string | null
+): Response {
+	const category: OperationErrorCategory =
+		failure.status === 429 ? 'rate_limited' : 'unauthenticated';
+	return errorResponse(category, failure.error, {
+		...(failure.reason ? { data: { reason: failure.reason } } : {}),
+		retryAfter: failure.retryAfter,
+		rateLimit: failure.rateLimit,
+		requestOrigin,
 	});
 }

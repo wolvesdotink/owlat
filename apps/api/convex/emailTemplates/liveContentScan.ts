@@ -164,7 +164,7 @@ function refuse(scan: ContentScanResult, usedBy: string, tail: string): never {
 	throwInvalidState(
 		`${verdict} by our content scanner (score: ${scan.score}/100) on a template ${usedBy}. ` +
 			`Issues: ${issuesOf(scan)}. ${tail}`,
-		{ scanScore: scan.score }
+		{ reason: 'content_blocked', scanScore: scan.score }
 	);
 }
 

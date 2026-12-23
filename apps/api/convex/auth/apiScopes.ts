@@ -19,8 +19,10 @@
  * The vocabulary is partitioned in two:
  *
  * - `ENDPOINT_SCOPES` — one scope per real v1 HTTP endpoint. These are the only
- *   scopes a standalone (operator-managed, unbound) key may carry. `contacts:*`
- *   and `topics:*` also serve as connected-app capabilities.
+ *   scopes a standalone (operator-managed, unbound) key may carry. `contacts:*`,
+ *   `topics:*` and `campaigns:read` also serve as connected-app capabilities.
+ *   `templates:write` prepares content and `templates:publish` puts it live or
+ *   changes what is live, so a key without the second can only draft.
  * - `TIER2_ONLY_SCOPES` — the expanded Tier-2 vocabulary from the plugin-platform
  *   roadmap (break 06): the capability surface connected apps request *only* via
  *   plugin-bound keys. These have no standalone-key meaning; a key must be bound
@@ -39,6 +41,11 @@ export const ENDPOINT_SCOPES = [
 	'status:read',
 	'templates:read',
 	'templates:write',
+	'templates:publish',
+	'campaigns:read',
+	'campaigns:write',
+	'media:read',
+	'media:write',
 	'brand-kit:read',
 	'brand-kit:write',
 	'domains:verify',
@@ -49,7 +56,6 @@ export const ENDPOINT_SCOPES = [
  * Never valid on a standalone key.
  */
 export const TIER2_ONLY_SCOPES = [
-	'campaigns:read',
 	'mail:read',
 	'knowledge:read',
 	'webhooks:manage',
@@ -91,4 +97,25 @@ export function tier2OnlyScopes(scopes: readonly string[]): string[] {
  */
 export function unknownScopes(scopes: readonly string[]): string[] {
 	return scopes.filter((s) => !isApiScope(s));
+}
+
+/**
+ * The scopes a key row stores, as they are to be read. A key made before
+ * publishing had its own scope could publish with `templates:write`, so it
+ * reads as holding `templates:publish` too. Every key made since carries
+ * `hasPublishScopeChoice`: leaving `templates:publish` out of it was a decision.
+ */
+export function storedKeyScopes(key: {
+	scopes?: readonly string[];
+	hasPublishScopeChoice?: boolean;
+}): string[] {
+	const scopes = [...(key.scopes ?? [])];
+	if (
+		key.hasPublishScopeChoice !== true &&
+		scopes.includes('templates:write') &&
+		!scopes.includes('templates:publish')
+	) {
+		scopes.push('templates:publish' satisfies ApiScope);
+	}
+	return scopes;
 }

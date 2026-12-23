@@ -152,3 +152,32 @@ describe('apiKeys.listByTeam — keyHash projection', () => {
 		expect(row._id).toBe(created.keyId);
 	});
 });
+
+describe('the templates:publish scope of a listed key', () => {
+	it('is there for an older key with templates:write, and only where chosen for a new one', async () => {
+		const t = convexTest(schema, modules).withIdentity(testUser);
+		await t.mutation(api.auth.apiKeys.create, { name: 'draft-only', scopes: ['templates:write'] });
+		const older = { keyPrefix: 'lm_live_', isActive: true, createdAt: 1, updatedAt: 1 };
+		await t.run(async (ctx) => {
+			await ctx.db.insert('apiKeys', {
+				...older,
+				name: 'older',
+				keyHash: 'older',
+				scopes: ['templates:write'],
+			});
+			await ctx.db.insert('apiKeys', {
+				...older,
+				name: 'older-reader',
+				keyHash: 'older-reader',
+				scopes: ['templates:read'],
+			});
+		});
+
+		const keys = await t.query(api.auth.apiKeys.listByTeam, {});
+		expect(Object.fromEntries(keys.map((key) => [key.name, key.scopes]))).toEqual({
+			'draft-only': ['templates:write'],
+			older: ['templates:write', 'templates:publish'],
+			'older-reader': ['templates:read'],
+		});
+	});
+});

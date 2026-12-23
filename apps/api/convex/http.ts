@@ -8,7 +8,9 @@ import { registerSeedDemoRoutes } from './seedDemo/indexHttp';
 import { registerSampleDataRoutes } from './sampleData/manageHttp';
 import { registerPublicApiRoutes } from './publicApi/v1Http';
 import { registerBookingRoutes } from './booking/publicHttp';
-import { postboxMcp, postboxMcpMethodNotAllowed } from './mcp/serverHttp';
+import { postboxMcp } from './mcp/serverHttp';
+import { mcpMethodNotAllowed } from './mcp/transport';
+import { workspaceMcp } from './mcp/workspaceServerHttp';
 import { resetHttp } from './devShortcuts/resetHttp';
 import {
 	handleOneClickUnsubscribe,
@@ -152,8 +154,14 @@ registerPublicApiRoutes(http);
 // configs we do not own, so it stays written out. No OPTIONS route: browsers
 // are refused on purpose.
 http.route({ path: '/mcp/postbox', method: 'POST', handler: postboxMcp });
-http.route({ path: '/mcp/postbox', method: 'GET', handler: postboxMcpMethodNotAllowed });
-http.route({ path: '/mcp/postbox', method: 'DELETE', handler: postboxMcpMethodNotAllowed });
+http.route({ path: '/mcp/postbox', method: 'GET', handler: mcpMethodNotAllowed });
+http.route({ path: '/mcp/postbox', method: 'DELETE', handler: mcpMethodNotAllowed });
+
+// The workspace MCP server (mcp/workspaceServerHttp.ts): the public API's
+// operations as tools, authenticated with an API key.
+http.route({ path: '/mcp/workspace', method: 'POST', handler: workspaceMcp });
+http.route({ path: '/mcp/workspace', method: 'GET', handler: mcpMethodNotAllowed });
+http.route({ path: '/mcp/workspace', method: 'DELETE', handler: mcpMethodNotAllowed });
 
 // ============ FORM SUBMISSION ENDPOINTS ============
 

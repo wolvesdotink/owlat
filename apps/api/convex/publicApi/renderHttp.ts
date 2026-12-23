@@ -46,7 +46,7 @@ import {
 	refusalAsSendWouldAnswer,
 } from '../transactional/refusalResponse';
 import { renderRateLimitedResponse } from './render';
-import { MAX_TEMPLATE_BODY_BYTES, prepareContent, readJson } from './transactionalEmailsHttp';
+import { MAX_TEMPLATE_BODY_BYTES, prepareContent, readJson } from './templateHttp';
 
 /** The scores of `getEmailHealthScore` with the analysis they read, in the contract's shape. */
 function healthOf(blocks: readonly EditorBlock[], html: string): EmailHealth {

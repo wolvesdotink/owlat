@@ -201,6 +201,17 @@ function applyLinkedCopyIds(node: BlockTreeNode, groupId: string): void {
 }
 
 /**
+ * The Blocks a saved block's stored `content` puts into an email that links
+ * it: each with its linked-copy ids and the `ref` that ties the run together.
+ */
+export function linkedCopyOf(content: string, ref: SavedBlockRef): EditorBlock[] {
+	return savedBlockRoots(content).map((copy) => {
+		applyLinkedCopyIds(copy as unknown as BlockTreeNode, ref.groupId);
+		return { ...copy, savedBlockRef: { ...ref } };
+	});
+}
+
+/**
  * The renames that move a copy's Blocks to their linked-copy ids, for the
  * Blocks whose id is not one yet: copies inserted by the editor (fresh ids)
  * and copies an older propagation wrote (a fresh root id, the saved block's
@@ -395,18 +406,9 @@ export function replaceLinkedBlocks(
 			const groupId = block.savedBlockRef.groupId;
 			if (!processedGroups.has(groupId)) {
 				processedGroups.add(groupId);
-				// Parsed again for each group: the ids are rewritten in place.
-				for (const copy of savedBlockRoots(newContent)) {
-					applyLinkedCopyIds(copy as unknown as BlockTreeNode, groupId);
-					result.push({
-						...copy,
-						savedBlockRef: {
-							blockId: savedBlockId,
-							groupId,
-							blockName: newName,
-						},
-					});
-				}
+				result.push(
+					...linkedCopyOf(newContent, { blockId: savedBlockId, groupId, blockName: newName })
+				);
 			}
 		} else {
 			result.push(block);
