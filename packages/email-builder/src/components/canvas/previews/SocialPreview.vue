@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { EditorBlock, EmailTheme, SocialBlockContent } from '../../../types';
+import { sanitizeUrl, socialIconUrl, socialTextColor } from '@owlat/email-renderer';
+import { SOCIAL_PLATFORMS } from '@owlat/shared';
+import type {
+	EditorBlock,
+	EmailTheme,
+	SocialBlockContent,
+	SocialLink,
+	SocialPlatform,
+} from '../../../types';
 import { blockBoxStyle } from '../../../utils/blocks';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
@@ -25,44 +33,42 @@ const enabledLinks = computed(() => (content.value.links || []).filter((l) => l.
 // the canvas doesn't promise icons the email won't contain.
 const hasUnlinkedIcons = computed(() => enabledLinks.value.some((l) => !l.url));
 
-const platformLabels: Record<string, string> = {
-	twitter: 'X',
-	facebook: 'Fb',
-	instagram: 'Ig',
-	linkedin: 'Li',
-	youtube: 'Yt',
-	tiktok: 'Tk',
-	pinterest: 'Pi',
-	github: 'Gh',
-	threads: 'Th',
-	bluesky: 'Bs',
-	mastodon: 'Ma',
-	discord: 'Dc',
-};
+const iconSize = computed(() => content.value.iconSize ?? 64);
+const nameOf = (platform: SocialPlatform) => SOCIAL_PLATFORMS[platform]?.label ?? platform;
+const labelColor = computed(() => socialTextColor(content.value, props.theme.bodyTextColor));
+const iconOf = (link: SocialLink) => sanitizeUrl(socialIconUrl(link));
 </script>
 
 <template>
 	<div :style="wrapperStyles">
 		<div
-			class="inline-flex items-center"
+			class="inline-flex"
 			:style="{
-				gap: `${content.iconSpacing || 12}px`,
+				gap: `${content.iconSpacing ?? 12}px`,
 				flexDirection: content.mode === 'vertical' ? 'column' : 'row',
+				flexWrap: content.mode === 'vertical' ? undefined : 'wrap',
+				justifyContent: content.mode === 'vertical' ? undefined : content.align || 'center',
 			}"
 		>
 			<div
-				v-for="link in enabledLinks"
-				:key="link.platform"
-				class="flex items-center justify-center rounded-full text-white font-bold text-xs"
-				:style="{
-					width: `${content.iconSize || 32}px`,
-					height: `${content.iconSize || 32}px`,
-					backgroundColor: content.iconColor || '#374151',
-					opacity: link.url ? undefined : 0.35,
-				}"
+				v-for="(link, index) in enabledLinks"
+				:key="index"
+				class="flex items-center gap-2"
+				:style="{ opacity: link.url ? undefined : 0.35 }"
 				:title="link.url ? link.url : t('builder.canvas.preview.socialNoUrl')"
 			>
-				{{ platformLabels[link.platform] || link.platform.slice(0, 2).toUpperCase() }}
+				<img
+					:src="iconOf(link)"
+					:alt="content.showLabels ? '' : nameOf(link.platform)"
+					class="shrink-0 max-w-none"
+					:style="{ width: `${iconSize}px`, height: `${iconSize}px` }"
+				/>
+				<span
+					v-if="content.showLabels"
+					class="whitespace-nowrap"
+					:style="{ fontSize: '14px', lineHeight: '20px', color: labelColor }"
+					>{{ nameOf(link.platform) }}</span
+				>
 			</div>
 		</div>
 		<div v-if="hasUnlinkedIcons" class="mt-1.5 text-2xs text-text-tertiary">

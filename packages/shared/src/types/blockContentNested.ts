@@ -180,18 +180,18 @@ export interface SocialBlockContent
 		CssClassOption,
 		ConditionalOption {
 	links: SocialLink[];
-	/** Which set of the built-in icons to use. */
+	/** Kept for stored blocks: the built-in icons come in one style, so both values look the same. */
 	iconStyle: 'filled' | 'outline';
 	align: 'left' | 'center' | 'right';
 	/** Icon size in px. */
 	iconSize: number;
 	/** Space between icons in px. */
 	iconSpacing: number;
-	/** Icon color (CSS color). */
+	/** Kept for stored blocks: icons are images with fixed colors, so this changes nothing. */
 	iconColor: string;
 	/** Layout mode: horizontal or vertical */
 	mode?: 'horizontal' | 'vertical';
-	/** Show platform name text labels */
+	/** Show the network's name next to its icon */
 	showLabels?: boolean;
 	paddingTop?: number;
 	paddingRight?: number;

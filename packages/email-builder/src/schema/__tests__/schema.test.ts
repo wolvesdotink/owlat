@@ -133,6 +133,13 @@ describe('schema registry', () => {
 			expect(facebook!.label).toBe('Facebook');
 		});
 
+		it('social offers no setting that the hosted icons cannot follow', () => {
+			const keys = getSchema('social')!.groups.flatMap((g) => g.fields.map((f) => f.key));
+			expect(keys).toContain('showLabels');
+			expect(keys).not.toContain('iconColor');
+			expect(keys).not.toContain('iconStyle');
+		});
+
 		it('number fields have min/max constraints', () => {
 			const schema = getSchema('text')!;
 			const allFields = schema.groups.flatMap((g) => g.fields);

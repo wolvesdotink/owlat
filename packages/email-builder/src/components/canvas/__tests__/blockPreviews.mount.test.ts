@@ -191,6 +191,36 @@ describe('social block edit↔render honesty', () => {
 	});
 });
 
+describe('social and spacer previews show what the email shows', () => {
+	it('draws the hosted icons, with the network names when labels are on', () => {
+		const block = createBlock('social', defaultTheme);
+		const { host } = mountBlock(block);
+		const icon = host.querySelector('img')!;
+		expect(icon.getAttribute('src')).toBe('/social-icons/filled/twitter.png');
+		expect(icon.getAttribute('alt')).toBe('X');
+		expect(icon.style.width).toBe('64px');
+		expect(host.textContent).not.toContain('Instagram');
+
+		Object.assign(block.content, { showLabels: true });
+		const labelled = mountBlock(block).host;
+		expect(labelled.textContent).toContain('Instagram');
+		expect(labelled.querySelector('img')!.getAttribute('alt')).toBe('');
+	});
+
+	it('starts a spacer without padding and paints the padding an author sets', () => {
+		const spacer = createBlock('spacer', defaultTheme);
+		expect(spacer.content).toMatchObject({ paddingTop: 0, paddingBottom: 0 });
+		const boxOf = (extra: object) =>
+			mountBlock({
+				...spacer,
+				content: { ...spacer.content, ...extra },
+			} as EditorBlock).host.querySelector<HTMLElement>('[style*="padding"]')!.style;
+		expect(boxOf({}).paddingTop).toBe('0px');
+		expect(boxOf(DEFAULT_BLOCK_PADDING).paddingTop).toBe('0px');
+		expect(boxOf({ paddingTop: 10 }).paddingTop).toBe('10px');
+	});
+});
+
 describe('text block edit↔render typography parity', () => {
 	it('renders headings bold when fontWeight is unset (matching UA rendering of the emitted <h2>)', () => {
 		const block = createBlock('text', defaultTheme);

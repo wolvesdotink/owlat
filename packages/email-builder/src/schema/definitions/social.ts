@@ -25,7 +25,12 @@ export const socialSchema: BlockAttributeSchema = {
 						},
 						{ key: 'url', label: 'URL', type: 'url' },
 						{ key: 'enabled', label: 'Enabled', type: 'toggle' },
-						{ key: 'iconUrl', label: 'Custom Icon', type: 'url', placeholder: 'Optional custom icon URL' },
+						{
+							key: 'iconUrl',
+							label: 'Custom Icon',
+							type: 'url',
+							placeholder: 'Optional custom icon URL',
+						},
 					],
 					itemDefault: () => ({ platform: 'twitter', url: '', enabled: true }),
 				},
@@ -34,18 +39,10 @@ export const socialSchema: BlockAttributeSchema = {
 		{
 			label: 'Style',
 			fields: [
-				{
-					key: 'iconStyle',
-					label: 'Icon Style',
-					type: 'select',
-					options: [
-						{ label: 'Filled', value: 'filled' },
-						{ label: 'Outline', value: 'outline' },
-					],
-				},
+				// No field for `iconStyle` or `iconColor`: the hosted icons are images in
+				// one style with fixed colours, so neither could change the email.
 				{ key: 'iconSize', label: 'Icon Size', type: 'number', min: 16, max: 128, unit: 'px' },
 				{ key: 'iconSpacing', label: 'Icon Spacing', type: 'number', min: 0, max: 32, unit: 'px' },
-				{ key: 'iconColor', label: 'Icon Color', type: 'color' },
 				{ key: 'align', label: 'Alignment', type: 'align' },
 				{
 					key: 'mode',

@@ -13,6 +13,8 @@ export type {
 export { analyzeEmail, suggestOptimizations } from './analyzer';
 export { getEmailHealthScore } from './emailHealthScore';
 export { forceColorScheme } from './styles';
+export { socialIconUrl, socialTextColor } from './blocks/social';
+export { spacerPadding } from './blocks/spacer';
 export { renderPlainText, resolvePlainText, hasPlainTextOverride } from './plaintext';
 export { renderDraftBodies } from './draftBodies';
 export type { DraftBodies, DraftBodySource, RenderDraftBodiesOptions } from './draftBodies';
