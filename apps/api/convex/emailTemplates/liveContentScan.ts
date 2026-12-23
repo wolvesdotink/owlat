@@ -174,7 +174,7 @@ export type LiveTemplateWrite = 'editor' | 'rerender';
 /**
  * Scan a marketing template after a write changed its HTML, and throw when
  * the content must not reach a send that is already going out (see the module
- * comment). A saved-block re-render also never lands blocked content on any
+ * comment). A background re-render also never lands blocked content on any
  * template: nobody is at the editor to see the verdict, and the next send
  * would only refuse it later.
  */
@@ -187,7 +187,7 @@ export async function scanLiveTemplateWrite(
 	if (!template?.htmlContent) return;
 	const tail =
 		write === 'rerender'
-			? 'The template keeps its previous HTML; review the saved block, then save the template again.'
+			? 'The template keeps its previous HTML; review its content, then save the template again.'
 			: 'The template was not saved; edit the flagged content and save again.';
 	if (write === 'rerender') {
 		const own = scanPublishableVariants(

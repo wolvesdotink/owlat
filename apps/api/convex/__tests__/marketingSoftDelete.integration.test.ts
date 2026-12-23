@@ -26,6 +26,7 @@ import {
 	createTestEmailTemplate,
 	enableFeatures,
 } from './factories';
+import { CURRENT_RENDERER_VERSION } from '../lib/constants';
 import { SOFT_DELETE_RETENTION_MS } from '../lib/softDelete';
 import { PURGE_BATCH } from '../marketing/recentlyDeleted';
 import { ErasureBudget } from '../contacts/erasure/budget';
@@ -716,6 +717,7 @@ describe('saved blocks and deleted templates', () => {
 		const templateId = await seedTemplate(t, {
 			content: linkedContent(blockId, 'original'),
 			linkedBlockIds: [blockId],
+			rendererVersion: CURRENT_RENDERER_VERSION,
 		});
 		await t.mutation(api.emailTemplates.emails.remove, { templateId });
 		const before = await t.run(async (ctx) => ctx.db.get(templateId));
@@ -759,7 +761,11 @@ describe('saved blocks and deleted templates', () => {
 				},
 			],
 		});
-		const templateId = await seedTemplate(t, { content, linkedBlockIds: [goneId, renamedId] });
+		const templateId = await seedTemplate(t, {
+			content,
+			linkedBlockIds: [goneId, renamedId],
+			rendererVersion: CURRENT_RENDERER_VERSION,
+		});
 		await t.mutation(api.emailTemplates.emails.remove, { templateId });
 
 		await t.mutation(internal.emailBlocks.module.remove, { blockId: goneId, userId: 'user-alice' });

@@ -20,8 +20,10 @@ import { internal } from '../_generated/api';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 import type { EmailTheme } from '@owlat/shared';
 import type { RerenderPatchOutcome } from './renderingPool';
+import { refreshTargetValidator } from '../lib/validators/templates';
 import { currentContentRevision } from '../lib/contentRevision';
 import {
+	needsRendererRefresh,
 	renderPublishableEmail,
 	type PublishableEmailVariableType,
 	type RenderablePublishableEmail,
@@ -125,5 +127,44 @@ export const reRenderEmails = internalAction({
 					}),
 			});
 		}
+	},
+});
+
+/**
+ * Render one email again because its HTML came from an older renderer
+ * (`rendererRefresh.ts` queues it). A row that is current by now is left alone,
+ * so a retry or a second job for it does nothing.
+ */
+export const refreshEmail = internalAction({
+	args: { target: refreshTargetValidator },
+	handler: async (ctx, { target }): Promise<RerenderPatchOutcome> => {
+		const theme =
+			(await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {})) ?? undefined;
+		// checkpoint: the row's one write, guarded by the revision it was rendered from;
+		// a refused write changed nothing and is rendered again from the current row.
+		return await rerenderConsumerRow({
+			load: async () => {
+				const row =
+					target.table === 'emailTemplates'
+						? await ctx.runQuery(internal.emailBlocks.renderingPool.getTemplate, {
+								templateId: target.id,
+							})
+						: await ctx.runQuery(internal.emailBlocks.renderingPool.getTransactionalEmail, {
+								emailId: target.id,
+							});
+				return row && needsRendererRefresh(row) ? row : null;
+			},
+			render: (row) =>
+				rerenderRow(row, target.table === 'emailTemplates' ? 'personalization' : 'data', theme),
+			patch: (row, { html, htmlTranslations, plainTextContent }) =>
+				ctx.runMutation(internal.emailBlocks.rendererRefresh.patchRefreshedHtml, {
+					target,
+					htmlContent: html,
+					htmlTranslations,
+					plainTextContent,
+					expectedContentRevision: currentContentRevision(row),
+					rendererVersion: EMAIL_RENDERER_VERSION,
+				}),
+		});
 	},
 });

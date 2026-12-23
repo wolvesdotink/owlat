@@ -1173,7 +1173,10 @@ interrupt a migration.
   passes its own, and `lib/rendererVersion.ts` decides what the row records (a
   write that leaves older HTML in the row keeps the older version; unreported
   means 1). A client's `rendererVersion` argument is ignored. Share links
-  carry the source's version.
+  carry the source's version. A bump needs no migration:
+  `emailBlocks/rendererRefresh.ts` re-renders every email stamped with an older
+  version once after the deploy, leaving share links and campaign archives as
+  they were. It never sets `htmlRenderState.stale`, which would refuse a publish.
 
 ### Boolean naming
 
