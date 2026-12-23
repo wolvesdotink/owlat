@@ -114,3 +114,18 @@ describe('TransactionalEmailsResource', () => {
 		).rejects.toBeInstanceOf(InvalidStateError);
 	});
 });
+
+describe('TemplatesResource', () => {
+	it('sends a block edit with the revision it was built on', async () => {
+		const spy = mockFetch({ status: 200, body: OPERATION_EXAMPLES.editTemplateBlocks.response });
+		const { operations } = OPERATION_EXAMPLES.editTemplateBlocks.request;
+		await createTestClient().templates.editBlocks('t1', operations, {
+			ifRevision: 4,
+			whilePublished: true,
+		});
+		const [url, init] = spy.mock.calls[0]!;
+		expect(new URL(String(url)).searchParams.get('whilePublished')).toBe('true');
+		expect(headersOf(init)['If-Match']).toBe('"4"');
+		expect(JSON.parse(String(init?.body))).toEqual({ operations });
+	});
+});

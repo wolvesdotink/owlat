@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.owlat.sdk.internal.HttpClient;
 import com.owlat.sdk.model.ApiResponse;
 import com.owlat.sdk.model.CursorPaginatedResponse;
+import com.owlat.sdk.model.DeletedResource;
 import com.owlat.sdk.model.PaginationParams;
 import com.owlat.sdk.model.template.SavedBlock;
 import com.owlat.sdk.model.template.SavedBlockInput;
@@ -15,7 +16,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Read and write saved blocks, the reusable blocks emails link to. Reads need
- * the {@code templates:read} scope, writes {@code templates:write}.
+ * the {@code templates:read} scope, writes {@code templates:write}, and a
+ * change that reaches a published email {@code templates:publish}.
  */
 public class SavedBlocksResource extends BaseResource {
 
@@ -62,5 +64,11 @@ public class SavedBlocksResource extends BaseResource {
     public SavedBlockWriteResult update(String id, SavedBlockInput input) {
         return httpClient.put(blockPath(id), input,
                 new TypeReference<ApiResponse<SavedBlockWriteResult>>() {}).getData();
+    }
+
+    /** Delete a saved block. Emails that link it keep their copy, no longer linked. */
+    public DeletedResource delete(String id) {
+        return httpClient.delete(blockPath(id),
+                new TypeReference<ApiResponse<DeletedResource>>() {}).getData();
     }
 }

@@ -33,21 +33,7 @@ import { verifyDomain } from './domainCheckHttp';
 import { getLimits } from './limitsHttp';
 import { getOpenApiDocument } from './openApiHttp';
 import { getBlockSchema } from './blockSchemaHttp';
-import {
-	createTransactionalEmail,
-	getTransactionalEmail,
-	listTransactionalEmails,
-	putTransactionalEmail,
-	transitionTransactionalEmail,
-} from './transactionalEmailsHttp';
-import {
-	createSavedBlock,
-	getSavedBlock,
-	listSavedBlocks,
-	updateSavedBlock,
-} from './savedBlocksHttp';
-import { renderEmail } from './renderHttp';
-import { getBrandKit, updateBrandKit } from './brandKitHttp';
+import { registerContentRoutes } from './contentRoutes';
 
 export function registerPublicApiRoutes(http: HttpRouter): void {
 	// API health check (no authentication required)
@@ -124,43 +110,6 @@ export function registerPublicApiRoutes(http: HttpRouter): void {
 
 	http.route({
 		pathPrefix: '/api/v1/transactional/',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	// Transactional emails and saved blocks (templates)
-	http.route({
-		path: '/api/v1/transactional-emails',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	http.route({
-		pathPrefix: '/api/v1/transactional-emails/',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	http.route({
-		path: '/api/v1/saved-blocks',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	http.route({
-		pathPrefix: '/api/v1/saved-blocks/',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	http.route({
-		path: '/api/v1/render',
-		method: 'OPTIONS',
-		handler: handleCors,
-	});
-
-	http.route({
-		path: '/api/v1/brand-kit',
 		method: 'OPTIONS',
 		handler: handleCors,
 	});
@@ -282,96 +231,6 @@ export function registerPublicApiRoutes(http: HttpRouter): void {
 		handler: getTransactionalSend,
 	});
 
-	// ============ TRANSACTIONAL EMAIL (TEMPLATE) ENDPOINTS ============
-
-	// GET /api/v1/transactional-emails - List transactional emails
-	http.route({
-		path: '/api/v1/transactional-emails',
-		method: 'GET',
-		handler: listTransactionalEmails,
-	});
-
-	// POST /api/v1/transactional-emails - Create a transactional email
-	http.route({
-		path: '/api/v1/transactional-emails',
-		method: 'POST',
-		handler: createTransactionalEmail,
-	});
-
-	// GET /api/v1/transactional-emails/{slug} - One transactional email
-	http.route({
-		pathPrefix: '/api/v1/transactional-emails/',
-		method: 'GET',
-		handler: getTransactionalEmail,
-	});
-
-	// PUT /api/v1/transactional-emails/{slug} - Create or replace by slug
-	http.route({
-		pathPrefix: '/api/v1/transactional-emails/',
-		method: 'PUT',
-		handler: putTransactionalEmail,
-	});
-
-	// POST /api/v1/transactional-emails/{slug}/publish and /unpublish
-	http.route({
-		pathPrefix: '/api/v1/transactional-emails/',
-		method: 'POST',
-		handler: transitionTransactionalEmail,
-	});
-
-	// ============ SAVED BLOCK ENDPOINTS ============
-
-	// GET /api/v1/saved-blocks - List saved blocks
-	http.route({
-		path: '/api/v1/saved-blocks',
-		method: 'GET',
-		handler: listSavedBlocks,
-	});
-
-	// POST /api/v1/saved-blocks - Create a saved block
-	http.route({
-		path: '/api/v1/saved-blocks',
-		method: 'POST',
-		handler: createSavedBlock,
-	});
-
-	// GET /api/v1/saved-blocks/{id} - One saved block
-	http.route({
-		pathPrefix: '/api/v1/saved-blocks/',
-		method: 'GET',
-		handler: getSavedBlock,
-	});
-
-	// PUT /api/v1/saved-blocks/{id} - Replace a saved block
-	http.route({
-		pathPrefix: '/api/v1/saved-blocks/',
-		method: 'PUT',
-		handler: updateSavedBlock,
-	});
-
-	// POST /api/v1/render - Render blocks without storing them
-	http.route({
-		path: '/api/v1/render',
-		method: 'POST',
-		handler: renderEmail,
-	});
-
-	// ============ BRAND KIT ENDPOINTS ============
-
-	// GET /api/v1/brand-kit - The brand kit
-	http.route({
-		path: '/api/v1/brand-kit',
-		method: 'GET',
-		handler: getBrandKit,
-	});
-
-	// PUT /api/v1/brand-kit - Change the fields the body names
-	http.route({
-		path: '/api/v1/brand-kit',
-		method: 'PUT',
-		handler: updateBrandKit,
-	});
-
 	// ============ STATUS API ENDPOINTS ============
 
 	// GET /api/v1/status - Whether the instance can send, and why not
@@ -428,4 +287,7 @@ export function registerPublicApiRoutes(http: HttpRouter): void {
 		method: 'DELETE',
 		handler: removeContactFromTopic,
 	});
+
+	// Emails, templates, saved blocks, campaigns, media and the brand kit
+	registerContentRoutes(http);
 }

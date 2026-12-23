@@ -30,6 +30,12 @@
 			"name": "Templates"
 		},
 		{
+			"name": "Campaigns"
+		},
+		{
+			"name": "Media"
+		},
+		{
 			"name": "Brand kit"
 		},
 		{
@@ -3460,7 +3466,7 @@
 						"name": "whilePublished",
 						"in": "query",
 						"required": false,
-						"description": "`true` to change a published email in place. The change goes live at once, after the content scan; without it a published email is refused with `email_published`.",
+						"description": "`true` to change a published email in place. The change goes live at once, and content that is being sent is scanned first; without it a published email is refused with `email_published`. Needs the `templates:publish` scope.",
 						"schema": {
 							"type": "boolean",
 							"default": false
@@ -3894,6 +3900,249 @@
 						}
 					}
 				}
+			},
+			"delete": {
+				"operationId": "deleteTransactionalEmail",
+				"tags": ["Templates"],
+				"summary": "Delete a transactional email for good. Sends that name it are refused from then on. A published email also needs the templates:publish scope.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"description": "The transactional email's slug.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/DeletedResource"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97em4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"deleted": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/transactional-emails/{slug}/publish": {
@@ -3903,7 +4152,7 @@
 				"summary": "Publish a transactional email so sends can use it. The content scan runs first: suspicious content waits for an admin as pending_review, blocked content is refused. Publishing a published email, or one waiting for review, changes nothing.",
 				"security": [
 					{
-						"apiKey": ["templates:write"]
+						"apiKey": ["templates:publish"]
 					}
 				],
 				"parameters": [
@@ -4257,7 +4506,7 @@
 				"summary": "Return a transactional email to draft, so sends that name it are refused. Unpublishing a draft changes nothing; an email waiting for review is refused with email_in_review.",
 				"security": [
 					{
-						"apiKey": ["templates:write"]
+						"apiKey": ["templates:publish"]
 					}
 				],
 				"parameters": [
@@ -5290,7 +5539,7 @@
 			"put": {
 				"operationId": "updateSavedBlock",
 				"tags": ["Templates"],
-				"summary": "Replace a saved block's name, description and blocks. A content change reaches every email that links the block, as an edit in the editor does; a published email's new HTML is scanned before it goes live.",
+				"summary": "Replace a saved block's name, description and blocks. A content change reaches every email that links the block, as an edit in the editor does; a published email's new HTML is scanned before it goes live. When a published email or a template in use links the block, a content change also needs the templates:publish scope.",
 				"security": [
 					{
 						"apiKey": ["templates:write"]
@@ -5493,6 +5742,3720 @@
 																"reason": {
 																	"type": "string",
 																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteSavedBlock",
+				"tags": ["Templates"],
+				"summary": "Delete a saved block for good. Emails that link it keep their copy as ordinary blocks. When a published email or a template in use links it, the delete also needs the templates:publish scope.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The saved block's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/DeletedResource"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k57sb4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"deleted": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates": {
+			"get": {
+				"operationId": "listTemplates",
+				"tags": ["Templates"],
+				"summary": "List the email templates campaigns and automations send, oldest first, a page at a time, without their content.",
+				"security": [
+					{
+						"apiKey": ["templates:read"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "Items per page, at most 100; a larger value is clamped.",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 25
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "The previous page's `pagination.cursor`. Omit it for the first page.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page of templates.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/TemplateSummary"
+											}
+										},
+										"pagination": {
+											"$ref": "#/components/schemas/CursorPaginationMeta"
+										}
+									},
+									"required": ["data", "pagination"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": [
+										{
+											"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"name": "Spring newsletter",
+											"type": "marketing",
+											"status": "draft",
+											"subject": "Spring is here",
+											"previewText": "New arrivals and a small gift",
+											"defaultLanguage": "en",
+											"languages": ["en", "de"],
+											"revision": 4,
+											"publishedAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z"
+										}
+									],
+									"pagination": {
+										"limit": 25,
+										"cursor": null,
+										"isDone": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["too_many_failed_attempts"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createTemplate",
+				"tags": ["Templates"],
+				"summary": "Create a marketing template as a draft. The blocks are checked, sanitised and rendered as in the editor; the answer lists the warnings the check found.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TemplateRequest"
+							},
+							"example": {
+								"name": "Spring newsletter",
+								"subject": "Spring is here",
+								"previewText": "New arrivals and a small gift",
+								"blocks": [
+									{
+										"id": "intro",
+										"type": "text",
+										"content": {
+											"html": "<p>Hello {{firstName}}</p>",
+											"blockType": "paragraph"
+										}
+									}
+								],
+								"translations": {
+									"de": {
+										"subject": "Der Frühling ist da",
+										"previewText": "Neues und ein kleines Geschenk",
+										"blocks": {
+											"intro": {
+												"html": "<p>Hallo {{firstName}}</p>"
+											}
+										}
+									}
+								},
+								"defaultLanguage": "en"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The created template and what the content check found.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/TemplateWriteResult"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"template": {
+											"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"name": "Spring newsletter",
+											"type": "marketing",
+											"status": "draft",
+											"subject": "Spring is here",
+											"previewText": "New arrivals and a small gift",
+											"defaultLanguage": "en",
+											"languages": ["en", "de"],
+											"revision": 4,
+											"publishedAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z",
+											"blocks": [
+												{
+													"id": "intro",
+													"type": "text",
+													"content": {
+														"html": "<p>Hello {{firstName}}</p>",
+														"blockType": "paragraph"
+													}
+												}
+											],
+											"translations": {
+												"de": {
+													"subject": "Der Frühling ist da",
+													"previewText": "Neues und ein kleines Geschenk",
+													"blocks": {
+														"intro": {
+															"html": "<p>Hallo {{firstName}}</p>"
+														}
+													}
+												}
+											}
+										},
+										"issues": []
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["invalid_content", "content_too_large"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"field": {
+																	"type": "string",
+																	"description": "The request field at fault: `blocks` on an `invalid_content` refusal."
+																},
+																"blockId": {
+																	"type": "string",
+																	"description": "The id of the first block at fault."
+																},
+																"issues": {
+																	"type": "array",
+																	"items": {
+																		"$ref": "#/components/schemas/ContentIssue"
+																	},
+																	"description": "Everything the content check found, each error with the id of its block."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates/{id}": {
+			"get": {
+				"operationId": "getTemplate",
+				"tags": ["Templates"],
+				"summary": "Get a template with its blocks and translations. A PUT to the same path accepts the body as it is.",
+				"security": [
+					{
+						"apiKey": ["templates:read"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The template.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"ETag": {
+								"description": "The revision of the resource in the body, quoted, for an `If-Match`.",
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Template"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring newsletter",
+										"type": "marketing",
+										"status": "draft",
+										"subject": "Spring is here",
+										"previewText": "New arrivals and a small gift",
+										"defaultLanguage": "en",
+										"languages": ["en", "de"],
+										"revision": 4,
+										"publishedAt": null,
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z",
+										"blocks": [
+											{
+												"id": "intro",
+												"type": "text",
+												"content": {
+													"html": "<p>Hello {{firstName}}</p>",
+													"blockType": "paragraph"
+												}
+											}
+										],
+										"translations": {
+											"de": {
+												"subject": "Der Frühling ist da",
+												"previewText": "Neues und ein kleines Geschenk",
+												"blocks": {
+													"intro": {
+														"html": "<p>Hallo {{firstName}}</p>"
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["too_many_failed_attempts"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"operationId": "updateTemplate",
+				"tags": ["Templates"],
+				"summary": "Replace the editable fields of a template. A field left out takes its default. To change single blocks, use editTemplateBlocks. When the template is published, or a scheduled or sending campaign or an active automation sends it, the write also needs the templates:publish scope.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "whilePublished",
+						"in": "query",
+						"required": false,
+						"description": "`true` to change a published email in place. The change goes live at once, and content that is being sent is scanned first; without it a published email is refused with `email_published`. Needs the `templates:publish` scope.",
+						"schema": {
+							"type": "boolean",
+							"default": false
+						}
+					},
+					{
+						"name": "If-Match",
+						"in": "header",
+						"required": false,
+						"description": "The revision the request was built on, as the `ETag` of a read sent it (`\"3\"`). A resource that has moved on since is refused with `revision_mismatch`.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TemplateRequest"
+							},
+							"example": {
+								"name": "Spring newsletter",
+								"subject": "Spring is here",
+								"previewText": "New arrivals and a small gift",
+								"blocks": [
+									{
+										"id": "intro",
+										"type": "text",
+										"content": {
+											"html": "<p>Hello {{firstName}}</p>",
+											"blockType": "paragraph"
+										}
+									}
+								],
+								"translations": {
+									"de": {
+										"subject": "Der Frühling ist da",
+										"previewText": "Neues und ein kleines Geschenk",
+										"blocks": {
+											"intro": {
+												"html": "<p>Hallo {{firstName}}</p>"
+											}
+										}
+									}
+								},
+								"defaultLanguage": "en"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The stored template and what the content check found.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"ETag": {
+								"description": "The revision of the resource in the body, quoted, for an `If-Match`.",
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/TemplateWriteResult"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"template": {
+											"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"name": "Spring newsletter",
+											"type": "marketing",
+											"status": "draft",
+											"subject": "Spring is here",
+											"previewText": "New arrivals and a small gift",
+											"defaultLanguage": "en",
+											"languages": ["en", "de"],
+											"revision": 4,
+											"publishedAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z",
+											"blocks": [
+												{
+													"id": "intro",
+													"type": "text",
+													"content": {
+														"html": "<p>Hello {{firstName}}</p>",
+														"blockType": "paragraph"
+													}
+												}
+											],
+											"translations": {
+												"de": {
+													"subject": "Der Frühling ist da",
+													"previewText": "Neues und ein kleines Geschenk",
+													"blocks": {
+														"intro": {
+															"html": "<p>Hallo {{firstName}}</p>"
+														}
+													}
+												}
+											}
+										},
+										"issues": []
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["invalid_content", "content_too_large"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"field": {
+																	"type": "string",
+																	"description": "The request field at fault: `blocks` on an `invalid_content` refusal."
+																},
+																"blockId": {
+																	"type": "string",
+																	"description": "The id of the first block at fault."
+																},
+																"issues": {
+																	"type": "array",
+																	"items": {
+																		"$ref": "#/components/schemas/ContentIssue"
+																	},
+																	"description": "Everything the content check found, each error with the id of its block."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The request conflicts with existing data, reuses an Idempotency-Key or names a revision that is no longer current.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["revision_mismatch"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"currentRevision": {
+																	"type": ["integer", "null"],
+																	"description": "The email's current revision on a `revision_mismatch` refusal, or null when no email has the slug."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"email_published",
+																		"default_language_change",
+																		"content_blocked",
+																		"workspace_deletion_in_progress"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"scanScore": {
+																	"type": "integer",
+																	"description": "The content scan's score out of 100, on a `content_blocked` refusal."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteTemplate",
+				"tags": ["Templates"],
+				"summary": "Move a template to Recently deleted, where it can be restored in the app for 30 days. A template that is published or in use also needs the templates:publish scope.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/DeletedResource"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"deleted": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates/{id}/blocks": {
+			"post": {
+				"operationId": "editTemplateBlocks",
+				"tags": ["Templates"],
+				"summary": "Edit single blocks without sending the rest: update, replace, insert, insert_saved_block, move, remove and detach, applied in order, all of them or none. The result is checked, sanitised and rendered as in the editor.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "whilePublished",
+						"in": "query",
+						"required": false,
+						"description": "`true` to change a published email in place. The change goes live at once, and content that is being sent is scanned first; without it a published email is refused with `email_published`. Needs the `templates:publish` scope.",
+						"schema": {
+							"type": "boolean",
+							"default": false
+						}
+					},
+					{
+						"name": "If-Match",
+						"in": "header",
+						"required": false,
+						"description": "The revision the request was built on, as the `ETag` of a read sent it (`\"3\"`). A resource that has moved on since is refused with `revision_mismatch`.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EditBlocksRequest"
+							},
+							"example": {
+								"operations": [
+									{
+										"op": "update",
+										"blockId": "intro",
+										"content": {
+											"html": "<p>Hello {{firstName}}</p>"
+										}
+									},
+									{
+										"op": "insert_saved_block",
+										"savedBlockId": "k57sb4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"linked": true,
+										"position": {
+											"after": "intro"
+										}
+									}
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The stored template, what the content check found and what each operation did.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"ETag": {
+								"description": "The revision of the resource in the body, quoted, for an `If-Match`.",
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/TemplateBlocksResult"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"template": {
+											"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"name": "Spring newsletter",
+											"type": "marketing",
+											"status": "draft",
+											"subject": "Spring is here",
+											"previewText": "New arrivals and a small gift",
+											"defaultLanguage": "en",
+											"languages": ["en", "de"],
+											"revision": 5,
+											"publishedAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z",
+											"blocks": [
+												{
+													"id": "intro",
+													"type": "text",
+													"content": {
+														"html": "<p>Hello {{firstName}}</p>",
+														"blockType": "paragraph"
+													}
+												},
+												{
+													"id": "group-a1-footer",
+													"type": "text",
+													"content": {
+														"html": "<p>Example Shop GmbH</p>"
+													},
+													"savedBlockRef": {
+														"blockId": "k57sb4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+														"groupId": "group-a1",
+														"blockName": "Footer"
+													}
+												}
+											],
+											"translations": {
+												"de": {
+													"subject": "Der Frühling ist da",
+													"previewText": "Neues und ein kleines Geschenk",
+													"blocks": {
+														"intro": {
+															"html": "<p>Hallo {{firstName}}</p>"
+														}
+													}
+												}
+											}
+										},
+										"issues": [],
+										"operations": [
+											{
+												"op": "update",
+												"blockIds": ["intro"]
+											},
+											{
+												"op": "insert_saved_block",
+												"blockIds": ["group-a1-footer"]
+											}
+										]
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"invalid_operation",
+																		"block_not_found",
+																		"linked_block",
+																		"saved_block_not_found",
+																		"invalid_content",
+																		"content_too_large"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"operation": {
+																	"type": "integer",
+																	"description": "Which entry of `operations` was refused, counted from 0. Nothing of the request was applied."
+																},
+																"field": {
+																	"type": "string",
+																	"description": "The request field at fault: `blocks` on an `invalid_content` refusal."
+																},
+																"blockId": {
+																	"type": "string",
+																	"description": "The id of the first block at fault."
+																},
+																"issues": {
+																	"type": "array",
+																	"items": {
+																		"$ref": "#/components/schemas/ContentIssue"
+																	},
+																	"description": "Everything the content check found, each error with the id of its block."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The request conflicts with existing data, reuses an Idempotency-Key or names a revision that is no longer current.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["revision_mismatch"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"currentRevision": {
+																	"type": ["integer", "null"],
+																	"description": "The email's current revision on a `revision_mismatch` refusal, or null when no email has the slug."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"email_published",
+																		"content_blocked",
+																		"workspace_deletion_in_progress"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"scanScore": {
+																	"type": "integer",
+																	"description": "The content scan's score out of 100, on a `content_blocked` refusal."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates/{id}/publish": {
+			"post": {
+				"operationId": "publishTemplate",
+				"tags": ["Templates"],
+				"summary": "Publish a template. Publishing a published template changes nothing.",
+				"security": [
+					{
+						"apiKey": ["templates:publish"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "If-Match",
+						"in": "header",
+						"required": false,
+						"description": "The revision the request was built on, as the `ETag` of a read sent it (`\"3\"`). A resource that has moved on since is refused with `revision_mismatch`.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The template, published.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"ETag": {
+								"description": "The revision of the resource in the body, quoted, for an `If-Match`.",
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Template"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring newsletter",
+										"type": "marketing",
+										"status": "published",
+										"subject": "Spring is here",
+										"previewText": "New arrivals and a small gift",
+										"defaultLanguage": "en",
+										"languages": ["en", "de"],
+										"revision": 4,
+										"publishedAt": "2026-11-03T15:00:00.000Z",
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z",
+										"blocks": [
+											{
+												"id": "intro",
+												"type": "text",
+												"content": {
+													"html": "<p>Hello {{firstName}}</p>",
+													"blockType": "paragraph"
+												}
+											}
+										],
+										"translations": {
+											"de": {
+												"subject": "Der Frühling ist da",
+												"previewText": "Neues und ein kleines Geschenk",
+												"blocks": {
+													"intro": {
+														"html": "<p>Hallo {{firstName}}</p>"
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The request conflicts with existing data, reuses an Idempotency-Key or names a revision that is no longer current.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["revision_mismatch"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"currentRevision": {
+																	"type": ["integer", "null"],
+																	"description": "The email's current revision on a `revision_mismatch` refusal, or null when no email has the slug."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["html_render_pending", "workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates/{id}/unpublish": {
+			"post": {
+				"operationId": "unpublishTemplate",
+				"tags": ["Templates"],
+				"summary": "Return a template to draft. Unpublishing a draft changes nothing.",
+				"security": [
+					{
+						"apiKey": ["templates:publish"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The template, now a draft.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Template"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring newsletter",
+										"type": "marketing",
+										"status": "draft",
+										"subject": "Spring is here",
+										"previewText": "New arrivals and a small gift",
+										"defaultLanguage": "en",
+										"languages": ["en", "de"],
+										"revision": 4,
+										"publishedAt": null,
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z",
+										"blocks": [
+											{
+												"id": "intro",
+												"type": "text",
+												"content": {
+													"html": "<p>Hello {{firstName}}</p>",
+													"blockType": "paragraph"
+												}
+											}
+										],
+										"translations": {
+											"de": {
+												"subject": "Der Frühling ist da",
+												"previewText": "Neues und ein kleines Geschenk",
+												"blocks": {
+													"intro": {
+														"html": "<p>Hallo {{firstName}}</p>"
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/templates/{id}/preview-link": {
+			"post": {
+				"operationId": "createTemplatePreviewLink",
+				"tags": ["Templates"],
+				"summary": "Make a link to a public page that shows the email as it is now. Anyone with the link can open it for 48 hours; later edits do not change it.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The template's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"201": {
+						"description": "The link.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/PreviewLink"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"url": "https://owlat.example/share?token=example-example-example",
+										"expiresAt": "2026-11-05T14:30:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/transactional-emails/{slug}/blocks": {
+			"post": {
+				"operationId": "editTransactionalEmailBlocks",
+				"tags": ["Templates"],
+				"summary": "Edit single blocks without sending the rest: update, replace, insert, insert_saved_block, move, remove and detach, applied in order, all of them or none. The result is checked, sanitised and rendered as in the editor.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"description": "The transactional email's slug.",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "whilePublished",
+						"in": "query",
+						"required": false,
+						"description": "`true` to change a published email in place. The change goes live at once, and content that is being sent is scanned first; without it a published email is refused with `email_published`. Needs the `templates:publish` scope.",
+						"schema": {
+							"type": "boolean",
+							"default": false
+						}
+					},
+					{
+						"name": "If-Match",
+						"in": "header",
+						"required": false,
+						"description": "The revision the request was built on, as the `ETag` of a read sent it (`\"3\"`). A resource that has moved on since is refused with `revision_mismatch`.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EditBlocksRequest"
+							},
+							"example": {
+								"operations": [
+									{
+										"op": "update",
+										"blockId": "intro",
+										"content": {
+											"html": "<p>Hello {{firstName}}</p>"
+										}
+									},
+									{
+										"op": "insert_saved_block",
+										"savedBlockId": "k57sb4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"linked": true,
+										"position": {
+											"after": "intro"
+										}
+									}
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The stored email, what the content check found and what each operation did.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"ETag": {
+								"description": "The revision of the resource in the body, quoted, for an `If-Match`.",
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/TransactionalEmailBlocksResult"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"email": {
+											"id": "k97em4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+											"slug": "welcome",
+											"name": "Welcome",
+											"status": "draft",
+											"subject": "Welcome",
+											"defaultLanguage": "en",
+											"languages": ["en"],
+											"revision": 2,
+											"publishedAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z",
+											"blocks": [
+												{
+													"id": "intro",
+													"type": "text",
+													"content": {
+														"html": "<p>Hello {{firstName}}</p>",
+														"blockType": "paragraph"
+													}
+												},
+												{
+													"id": "group-a1-footer",
+													"type": "text",
+													"content": {
+														"html": "<p>Example Shop GmbH</p>"
+													},
+													"savedBlockRef": {
+														"blockId": "k57sb4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+														"groupId": "group-a1",
+														"blockName": "Footer"
+													}
+												}
+											],
+											"translations": {},
+											"dataVariablesSchema": {
+												"firstName": "string"
+											},
+											"dataVariableExamples": {
+												"firstName": "Ada"
+											},
+											"showUnsubscribe": false
+										},
+										"issues": [],
+										"operations": [
+											{
+												"op": "update",
+												"blockIds": ["intro"]
+											},
+											{
+												"op": "insert_saved_block",
+												"blockIds": ["group-a1-footer"]
+											}
+										]
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"invalid_operation",
+																		"block_not_found",
+																		"linked_block",
+																		"saved_block_not_found",
+																		"invalid_content",
+																		"content_too_large"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"operation": {
+																	"type": "integer",
+																	"description": "Which entry of `operations` was refused, counted from 0. Nothing of the request was applied."
+																},
+																"field": {
+																	"type": "string",
+																	"description": "The request field at fault: `blocks` on an `invalid_content` refusal."
+																},
+																"blockId": {
+																	"type": "string",
+																	"description": "The id of the first block at fault."
+																},
+																"issues": {
+																	"type": "array",
+																	"items": {
+																		"$ref": "#/components/schemas/ContentIssue"
+																	},
+																	"description": "Everything the content check found, each error with the id of its block."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The request conflicts with existing data, reuses an Idempotency-Key or names a revision that is no longer current.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["revision_mismatch"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"currentRevision": {
+																	"type": ["integer", "null"],
+																	"description": "The email's current revision on a `revision_mismatch` refusal, or null when no email has the slug."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"email_published",
+																		"content_blocked",
+																		"workspace_deletion_in_progress"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																},
+																"scanScore": {
+																	"type": "integer",
+																	"description": "The content scan's score out of 100, on a `content_blocked` refusal."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/transactional-emails/{slug}/preview-link": {
+			"post": {
+				"operationId": "createTransactionalEmailPreviewLink",
+				"tags": ["Templates"],
+				"summary": "Make a link to a public page that shows the email as it is now. Anyone with the link can open it for 48 hours; later edits do not change it.",
+				"security": [
+					{
+						"apiKey": ["templates:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"description": "The transactional email's slug.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"201": {
+						"description": "The link.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/PreviewLink"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"url": "https://owlat.example/share?token=example-example-example",
+										"expiresAt": "2026-11-05T14:30:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
 																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
 																}
 															}
@@ -6720,6 +10683,1993 @@
 																"reason": {
 																	"type": "string",
 																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/campaigns": {
+			"get": {
+				"operationId": "listCampaigns",
+				"tags": ["Campaigns"],
+				"summary": "List the campaigns, the most recently changed first, a page at a time.",
+				"security": [
+					{
+						"apiKey": ["campaigns:read"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "Items per page, at most 100; a larger value is clamped.",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 25
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "The previous page's `pagination.cursor`. Omit it for the first page.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page of campaigns.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Campaign"
+											}
+										},
+										"pagination": {
+											"$ref": "#/components/schemas/CursorPaginationMeta"
+										}
+									},
+									"required": ["data", "pagination"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": [
+										{
+											"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"name": "Spring launch",
+											"status": "draft",
+											"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+											"subject": "Spring is here",
+											"fromName": "Example Shop",
+											"fromEmail": "news@example.com",
+											"replyTo": "hello@example.com",
+											"audience": {
+												"kind": "topic",
+												"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+											},
+											"scheduledAt": null,
+											"sentAt": null,
+											"createdAt": "2026-11-02T09:00:00.000Z",
+											"updatedAt": "2026-11-03T14:30:00.000Z"
+										}
+									],
+									"pagination": {
+										"limit": 25,
+										"cursor": null,
+										"isDone": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["too_many_failed_attempts"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createCampaign",
+				"tags": ["Campaigns"],
+				"summary": "Create a campaign as a draft. The API cannot schedule or send it: a person reviews and sends it in the app.",
+				"security": [
+					{
+						"apiKey": ["campaigns:write"]
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CreateCampaignRequest"
+							},
+							"example": {
+								"name": "Spring launch",
+								"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+								"subject": "Spring is here",
+								"fromName": "Example Shop",
+								"fromEmail": "news@example.com",
+								"replyTo": "hello@example.com",
+								"audience": {
+									"kind": "topic",
+									"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The created draft.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Campaign"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring launch",
+										"status": "draft",
+										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"subject": "Spring is here",
+										"fromName": "Example Shop",
+										"fromEmail": "news@example.com",
+										"replyTo": "hello@example.com",
+										"audience": {
+											"kind": "topic",
+											"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+										},
+										"scheduledAt": null,
+										"sentAt": null,
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"missing_scope",
+																		"feature_disabled",
+																		"sender_not_allowed"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/campaigns/{id}": {
+			"get": {
+				"operationId": "getCampaign",
+				"tags": ["Campaigns"],
+				"summary": "Get a campaign.",
+				"security": [
+					{
+						"apiKey": ["campaigns:read"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The campaign's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The campaign.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Campaign"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring launch",
+										"status": "draft",
+										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"subject": "Spring is here",
+										"fromName": "Example Shop",
+										"fromEmail": "news@example.com",
+										"replyTo": "hello@example.com",
+										"audience": {
+											"kind": "topic",
+											"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+										},
+										"scheduledAt": null,
+										"sentAt": null,
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["too_many_failed_attempts"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"operationId": "updateCampaign",
+				"tags": ["Campaigns"],
+				"summary": "Change a draft campaign. Send only the fields to change: a field left out keeps its value and null clears it. A campaign that is scheduled, sending or sent is refused.",
+				"security": [
+					{
+						"apiKey": ["campaigns:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The campaign's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UpdateCampaignRequest"
+							},
+							"example": {
+								"name": "Spring launch",
+								"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+								"subject": "Spring is here",
+								"fromName": "Example Shop",
+								"fromEmail": "news@example.com",
+								"replyTo": "hello@example.com",
+								"audience": {
+									"kind": "topic",
+									"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The stored draft.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Campaign"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"name": "Spring launch",
+										"status": "draft",
+										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"subject": "Spring is here",
+										"fromName": "Example Shop",
+										"fromEmail": "news@example.com",
+										"replyTo": "hello@example.com",
+										"audience": {
+											"kind": "topic",
+											"topicId": "k57tp4kq2n3v8r5s6d1f0g9h7j3k2m1a"
+										},
+										"scheduledAt": null,
+										"sentAt": null,
+										"createdAt": "2026-11-02T09:00:00.000Z",
+										"updatedAt": "2026-11-03T14:30:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"missing_scope",
+																		"feature_disabled",
+																		"sender_not_allowed"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["campaign_not_draft", "workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteCampaign",
+				"tags": ["Campaigns"],
+				"summary": "Move a draft campaign to Recently deleted, where it can be restored in the app for 30 days.",
+				"security": [
+					{
+						"apiKey": ["campaigns:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The campaign's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/DeletedResource"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
+										"deleted": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope", "feature_disabled"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["campaign_not_draft", "workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/media": {
+			"get": {
+				"operationId": "listMedia",
+				"tags": ["Media"],
+				"summary": "List the files of the media library, newest first, a page at a time. A page can hold fewer entries than the limit; read on until isDone.",
+				"security": [
+					{
+						"apiKey": ["media:read"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"description": "Items per page, at most 100; a larger value is clamped.",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 25
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "The previous page's `pagination.cursor`. Omit it for the first page.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page of files.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/MediaAsset"
+											}
+										},
+										"pagination": {
+											"$ref": "#/components/schemas/CursorPaginationMeta"
+										}
+									},
+									"required": ["data", "pagination"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": [
+										{
+											"id": "k97md4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+											"filename": "spring.png",
+											"contentType": "image/png",
+											"size": 68,
+											"url": "https://files.owlat.example/spring.png",
+											"alt": "Tulips in a vase",
+											"createdAt": "2026-11-02T09:00:00.000Z"
+										}
+									],
+									"pagination": {
+										"limit": 25,
+										"cursor": null,
+										"isDone": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["too_many_failed_attempts"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "uploadMedia",
+				"tags": ["Media"],
+				"summary": "Upload an image to the media library. Use the answer's url as the src of an image block.",
+				"security": [
+					{
+						"apiKey": ["media:write"]
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UploadMediaRequest"
+							},
+							"example": {
+								"filename": "spring.png",
+								"contentType": "image/png",
+								"contentBase64": "iVBORw0KGgo=",
+								"alt": "Tulips in a vase"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The stored image.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/MediaAsset"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97md4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"filename": "spring.png",
+										"contentType": "image/png",
+										"size": 68,
+										"url": "https://files.owlat.example/spring.png",
+										"alt": "Tulips in a vase",
+										"createdAt": "2026-11-02T09:00:00.000Z"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["invalid_image"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["workspace_deletion_in_progress"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; retry after the `Retry-After` header.",
+						"headers": {
+							"Retry-After": {
+								"description": "Seconds to wait before retrying.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": [
+																		"too_many_failed_attempts",
+																		"template_write_rate_limited"
+																	],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "The server failed to complete the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/media/{id}": {
+			"delete": {
+				"operationId": "deleteMedia",
+				"tags": ["Media"],
+				"summary": "Delete a file of the media library for good. A file that an email, a saved block or the brand kit still shows is refused with media_in_use.",
+				"security": [
+					{
+						"apiKey": ["media:write"]
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "The image's ID.",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "It is deleted.",
+						"headers": {
+							"X-RateLimit-Limit": {
+								"description": "Requests allowed per window for this key.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Remaining": {
+								"description": "A fixed value: 0 on a 429 from the per-key limit, otherwise one less than the limit. Not a count of the requests left; back off by the Retry-After of a 429.",
+								"schema": {
+									"type": "integer"
+								}
+							},
+							"X-RateLimit-Reset": {
+								"description": "A Unix timestamp one second after the response; not when the limit refills.",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/DeletedResource"
+										}
+									},
+									"required": ["data"],
+									"additionalProperties": false
+								},
+								"example": {
+									"data": {
+										"id": "k97md4kq2n3v8r5s6d1f0g9h7j3k2m1a",
+										"deleted": true
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The request is malformed or fails validation.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing, malformed or unknown.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_credentials", "malformed_key", "invalid_key"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key lacks the scope this operation needs, or the feature is disabled.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["missing_scope"],
+																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
+																}
+															}
+														}
+													}
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "A resource the request names does not exist.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorResponse"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The workspace or the resource is not in a state that can carry out the request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"allOf": [
+										{
+											"$ref": "#/components/schemas/ApiErrorResponse"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"error": {
+													"type": "object",
+													"properties": {
+														"data": {
+															"type": "object",
+															"properties": {
+																"reason": {
+																	"type": "string",
+																	"enum": ["media_in_use", "workspace_deletion_in_progress"],
 																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
 																}
 															}
@@ -9008,6 +14958,122 @@
 				},
 				"additionalProperties": false
 			},
+			"Campaign": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string",
+						"enum": ["draft", "pending_review", "scheduled", "sending", "sent", "cancelled"]
+					},
+					"templateId": {
+						"type": ["string", "null"]
+					},
+					"subject": {
+						"description": "Replaces the template's subject, or null to use that one.",
+						"type": ["string", "null"]
+					},
+					"fromName": {
+						"type": ["string", "null"]
+					},
+					"fromEmail": {
+						"type": ["string", "null"]
+					},
+					"replyTo": {
+						"type": ["string", "null"]
+					},
+					"audience": {
+						"anyOf": [
+							{
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "topic"
+											},
+											"topicId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "topicId"],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "segment"
+											},
+											"segmentId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "segmentId"],
+										"additionalProperties": false
+									}
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"scheduledAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601 timestamp."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"sentAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601 timestamp."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					},
+					"updatedAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"status",
+					"templateId",
+					"subject",
+					"fromName",
+					"fromEmail",
+					"replyTo",
+					"audience",
+					"scheduledAt",
+					"sentAt",
+					"createdAt",
+					"updatedAt"
+				],
+				"additionalProperties": false
+			},
 			"Contact": {
 				"type": "object",
 				"properties": {
@@ -9062,6 +15128,78 @@
 				},
 				"required": ["severity", "code", "message", "blockId", "blockType"],
 				"additionalProperties": false
+			},
+			"CreateCampaignRequest": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"templateId": {
+						"type": ["string", "null"]
+					},
+					"subject": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"fromName": {
+						"type": ["string", "null"]
+					},
+					"fromEmail": {
+						"type": ["string", "null"]
+					},
+					"replyTo": {
+						"type": ["string", "null"]
+					},
+					"audience": {
+						"anyOf": [
+							{
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "topic"
+											},
+											"topicId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "topicId"]
+									},
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "segment"
+											},
+											"segmentId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "segmentId"]
+									}
+								],
+								"description": "Who it goes to: the subscribers of a topic, or the contacts a segment matches."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["name"]
 			},
 			"CreateContactRequest": {
 				"type": "object",
@@ -9118,6 +15256,10 @@
 							"additionalProperties": {},
 							"description": "One block as the editor stores it: an id, a type and the content of that type. Blocks such as columns and container hold further blocks inside their content."
 						}
+					},
+					"defaultLanguage": {
+						"type": "string",
+						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 					},
 					"translations": {
 						"type": "object",
@@ -9205,10 +15347,6 @@
 							]
 						}
 					},
-					"defaultLanguage": {
-						"type": "string",
-						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-					},
 					"showUnsubscribe": {
 						"type": "boolean"
 					}
@@ -9233,6 +15371,19 @@
 				"additionalProperties": false
 			},
 			"DeleteContactResponse": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"deleted": {
+						"type": "boolean"
+					}
+				},
+				"required": ["id", "deleted"],
+				"additionalProperties": false
+			},
+			"DeletedResource": {
 				"type": "object",
 				"properties": {
 					"id": {
@@ -9464,6 +15615,262 @@
 				"required": ["id", "domain", "status", "lastCheckedAt", "requestedAt"],
 				"additionalProperties": false
 			},
+			"EditBlocksRequest": {
+				"type": "object",
+				"properties": {
+					"operations": {
+						"minItems": 1,
+						"maxItems": 100,
+						"type": "array",
+						"items": {
+							"oneOf": [
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "update"
+										},
+										"blockId": {
+											"type": "string",
+											"minLength": 1
+										},
+										"content": {
+											"type": "object",
+											"propertyNames": {
+												"type": "string"
+											},
+											"additionalProperties": {}
+										}
+									},
+									"required": ["op", "blockId", "content"],
+									"description": "Change some fields of a block's content. The other fields keep their value; a field set to null is removed. Lists and objects are replaced whole."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "replace"
+										},
+										"blockId": {
+											"type": "string",
+											"minLength": 1
+										},
+										"block": {
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"type": {
+													"type": "string"
+												},
+												"content": {
+													"type": "object",
+													"propertyNames": {
+														"type": "string"
+													},
+													"additionalProperties": {}
+												}
+											},
+											"required": ["type", "content"],
+											"additionalProperties": {},
+											"description": "One block as the editor stores it: an id, a type and the content of that type. Blocks such as columns and container hold further blocks inside their content."
+										}
+									},
+									"required": ["op", "blockId", "block"],
+									"description": "Put another block in a block's place. It keeps the block's id."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "insert"
+										},
+										"blocks": {
+											"minItems": 1,
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"id": {
+														"type": "string"
+													},
+													"type": {
+														"type": "string"
+													},
+													"content": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {}
+													}
+												},
+												"required": ["type", "content"],
+												"additionalProperties": {},
+												"description": "One block as the editor stores it: an id, a type and the content of that type. Blocks such as columns and container hold further blocks inside their content."
+											}
+										},
+										"position": {
+											"type": "object",
+											"properties": {
+												"before": {
+													"description": "Put it before the block with this id.",
+													"type": "string"
+												},
+												"after": {
+													"description": "Put it after the block with this id.",
+													"type": "string"
+												},
+												"inside": {
+													"description": "Put it in the columns, container, hero or accordion block with this id, at index in its list.",
+													"type": "string"
+												},
+												"list": {
+													"description": "With inside: which column or accordion section, counted from 0. Defaults to 0.",
+													"type": "integer",
+													"minimum": 0
+												},
+												"index": {
+													"description": "Counted from 0, in the list inside names or at the top level. Defaults to the end.",
+													"type": "integer",
+													"minimum": 0
+												}
+											},
+											"description": "Where the block goes: before or after a block, inside a block that holds blocks, or at an index of the top level."
+										}
+									},
+									"required": ["op", "blocks"],
+									"description": "Add blocks, by default at the end. A block without an id gets one."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "insert_saved_block"
+										},
+										"savedBlockId": {
+											"type": "string"
+										},
+										"linked": {
+											"description": "true, the default: the copy follows later changes of the saved block and sits at the top level. false: a copy to edit on its own.",
+											"type": "boolean"
+										},
+										"position": {
+											"type": "object",
+											"properties": {
+												"before": {
+													"description": "Put it before the block with this id.",
+													"type": "string"
+												},
+												"after": {
+													"description": "Put it after the block with this id.",
+													"type": "string"
+												},
+												"inside": {
+													"description": "Put it in the columns, container, hero or accordion block with this id, at index in its list.",
+													"type": "string"
+												},
+												"list": {
+													"description": "With inside: which column or accordion section, counted from 0. Defaults to 0.",
+													"type": "integer",
+													"minimum": 0
+												},
+												"index": {
+													"description": "Counted from 0, in the list inside names or at the top level. Defaults to the end.",
+													"type": "integer",
+													"minimum": 0
+												}
+											},
+											"description": "Where the block goes: before or after a block, inside a block that holds blocks, or at an index of the top level."
+										}
+									},
+									"required": ["op", "savedBlockId"],
+									"description": "Add the blocks of a saved block, by default at the end."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "move"
+										},
+										"blockId": {
+											"type": "string",
+											"minLength": 1
+										},
+										"position": {
+											"type": "object",
+											"properties": {
+												"before": {
+													"description": "Put it before the block with this id.",
+													"type": "string"
+												},
+												"after": {
+													"description": "Put it after the block with this id.",
+													"type": "string"
+												},
+												"inside": {
+													"description": "Put it in the columns, container, hero or accordion block with this id, at index in its list.",
+													"type": "string"
+												},
+												"list": {
+													"description": "With inside: which column or accordion section, counted from 0. Defaults to 0.",
+													"type": "integer",
+													"minimum": 0
+												},
+												"index": {
+													"description": "Counted from 0, in the list inside names or at the top level. Defaults to the end.",
+													"type": "integer",
+													"minimum": 0
+												}
+											},
+											"description": "Where the block goes: before or after a block, inside a block that holds blocks, or at an index of the top level."
+										}
+									},
+									"required": ["op", "blockId", "position"],
+									"description": "Move a block. A linked saved block moves as a whole."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "remove"
+										},
+										"blockId": {
+											"type": "string",
+											"minLength": 1
+										}
+									},
+									"required": ["op", "blockId"],
+									"description": "Remove a block with everything in it. A linked saved block is removed as a whole."
+								},
+								{
+									"type": "object",
+									"properties": {
+										"op": {
+											"type": "string",
+											"const": "detach"
+										},
+										"blockId": {
+											"type": "string",
+											"minLength": 1
+										}
+									},
+									"required": ["op", "blockId"],
+									"description": "Turn a linked saved block into ordinary blocks of this email, which can then be edited."
+								}
+							]
+						}
+					}
+				},
+				"required": ["operations"]
+			},
 			"EmailBlock": {
 				"type": "object",
 				"properties": {
@@ -9648,6 +16055,37 @@
 				"required": ["status", "timestamp"],
 				"additionalProperties": false
 			},
+			"MediaAsset": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"filename": {
+						"type": "string"
+					},
+					"contentType": {
+						"type": "string"
+					},
+					"size": {
+						"type": "integer",
+						"description": "Size in bytes."
+					},
+					"url": {
+						"type": "string",
+						"description": "The public address an image block's src takes."
+					},
+					"alt": {
+						"type": ["string", "null"]
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					}
+				},
+				"required": ["id", "filename", "contentType", "size", "url", "alt", "createdAt"],
+				"additionalProperties": false
+			},
 			"PaginationMeta": {
 				"type": "object",
 				"properties": {
@@ -9665,6 +16103,21 @@
 					}
 				},
 				"required": ["limit", "totalItems", "cursor", "isDone"],
+				"additionalProperties": false
+			},
+			"PreviewLink": {
+				"type": "object",
+				"properties": {
+					"url": {
+						"type": "string",
+						"description": "The page. Anyone with this address can open it until it expires."
+					},
+					"expiresAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					}
+				},
+				"required": ["url", "expiresAt"],
 				"additionalProperties": false
 			},
 			"PutTransactionalEmailRequest": {
@@ -9705,6 +16158,10 @@
 							"additionalProperties": {},
 							"description": "One block as the editor stores it: an id, a type and the content of that type. Blocks such as columns and container hold further blocks inside their content."
 						}
+					},
+					"defaultLanguage": {
+						"type": "string",
+						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 					},
 					"translations": {
 						"type": "object",
@@ -9791,10 +16248,6 @@
 								}
 							]
 						}
-					},
-					"defaultLanguage": {
-						"type": "string",
-						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 					},
 					"showUnsubscribe": {
 						"type": "boolean"
@@ -10748,6 +17201,338 @@
 				],
 				"additionalProperties": false
 			},
+			"Template": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string",
+						"enum": ["marketing", "transactional"],
+						"description": "Which kind of email the template is for. The API creates marketing templates."
+					},
+					"status": {
+						"type": "string",
+						"enum": ["draft", "published"]
+					},
+					"subject": {
+						"type": "string",
+						"description": "The default-language subject. A campaign can override it."
+					},
+					"previewText": {
+						"type": "string",
+						"description": "The text an inbox shows after the subject."
+					},
+					"defaultLanguage": {
+						"type": "string"
+					},
+					"languages": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Every language the template has, the default language first."
+					},
+					"revision": {
+						"type": "integer",
+						"description": "The content revision, advanced by every write to the content. Send it as If-Match to refuse a write when the template changed after you read it."
+					},
+					"publishedAt": {
+						"description": "ISO 8601 timestamp of the last publish, or null while not published.",
+						"type": ["string", "null"]
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					},
+					"updatedAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					},
+					"blocks": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/EmailBlock"
+						}
+					},
+					"translations": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"$ref": "#/components/schemas/TemplateTranslation"
+						},
+						"description": "The other languages, keyed by language code."
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"type",
+					"status",
+					"subject",
+					"previewText",
+					"defaultLanguage",
+					"languages",
+					"revision",
+					"publishedAt",
+					"createdAt",
+					"updatedAt",
+					"blocks",
+					"translations"
+				],
+				"additionalProperties": false
+			},
+			"TemplateBlocksResult": {
+				"type": "object",
+				"properties": {
+					"template": {
+						"$ref": "#/components/schemas/Template"
+					},
+					"issues": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ContentIssue"
+						},
+						"description": "Warnings and notes about the stored content. Errors refuse the write instead."
+					},
+					"operations": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"op": {
+									"type": "string"
+								},
+								"blockIds": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							},
+							"required": ["op", "blockIds"],
+							"additionalProperties": false
+						},
+						"description": "One entry per operation, in order, with the ids of the blocks it changed, added, moved or removed."
+					}
+				},
+				"required": ["template", "issues", "operations"],
+				"additionalProperties": false
+			},
+			"TemplateRequest": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"subject": {
+						"type": "string",
+						"maxLength": 500
+					},
+					"blocks": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string"
+								},
+								"content": {
+									"type": "object",
+									"propertyNames": {
+										"type": "string"
+									},
+									"additionalProperties": {}
+								}
+							},
+							"required": ["type", "content"],
+							"additionalProperties": {},
+							"description": "One block as the editor stores it: an id, a type and the content of that type. Blocks such as columns and container hold further blocks inside their content."
+						}
+					},
+					"defaultLanguage": {
+						"type": "string",
+						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"previewText": {
+						"type": "string",
+						"maxLength": 500
+					},
+					"translations": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+						},
+						"additionalProperties": {
+							"type": "object",
+							"properties": {
+								"subject": {
+									"type": ["string", "null"]
+								},
+								"previewText": {
+									"type": ["string", "null"]
+								},
+								"blocks": {
+									"type": "object",
+									"propertyNames": {
+										"type": "string"
+									},
+									"additionalProperties": {
+										"type": "object",
+										"properties": {
+											"html": {
+												"type": "string"
+											},
+											"buttonText": {
+												"type": "string"
+											},
+											"alt": {
+												"type": "string"
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"required": ["name", "blocks"]
+			},
+			"TemplateSummary": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string",
+						"enum": ["marketing", "transactional"],
+						"description": "Which kind of email the template is for. The API creates marketing templates."
+					},
+					"status": {
+						"type": "string",
+						"enum": ["draft", "published"]
+					},
+					"subject": {
+						"type": "string",
+						"description": "The default-language subject. A campaign can override it."
+					},
+					"previewText": {
+						"type": "string",
+						"description": "The text an inbox shows after the subject."
+					},
+					"defaultLanguage": {
+						"type": "string"
+					},
+					"languages": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Every language the template has, the default language first."
+					},
+					"revision": {
+						"type": "integer",
+						"description": "The content revision, advanced by every write to the content. Send it as If-Match to refuse a write when the template changed after you read it."
+					},
+					"publishedAt": {
+						"description": "ISO 8601 timestamp of the last publish, or null while not published.",
+						"type": ["string", "null"]
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					},
+					"updatedAt": {
+						"type": "string",
+						"description": "ISO 8601 timestamp."
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"type",
+					"status",
+					"subject",
+					"previewText",
+					"defaultLanguage",
+					"languages",
+					"revision",
+					"publishedAt",
+					"createdAt",
+					"updatedAt"
+				],
+				"additionalProperties": false
+			},
+			"TemplateTranslation": {
+				"type": "object",
+				"properties": {
+					"subject": {
+						"description": "The subject in this language, or null to use the default subject.",
+						"type": ["string", "null"]
+					},
+					"previewText": {
+						"description": "The preview text in this language, or null to use the default one.",
+						"type": ["string", "null"]
+					},
+					"blocks": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"type": "object",
+							"properties": {
+								"html": {
+									"type": "string"
+								},
+								"buttonText": {
+									"type": "string"
+								},
+								"alt": {
+									"type": "string"
+								}
+							},
+							"additionalProperties": false
+						},
+						"description": "Each block's translated text, keyed by the block's id."
+					}
+				},
+				"required": ["subject", "previewText", "blocks"],
+				"additionalProperties": false
+			},
+			"TemplateWriteResult": {
+				"type": "object",
+				"properties": {
+					"template": {
+						"$ref": "#/components/schemas/Template"
+					},
+					"issues": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ContentIssue"
+						},
+						"description": "Warnings and notes about the stored content. Errors refuse the write instead."
+					}
+				},
+				"required": ["template", "issues"],
+				"additionalProperties": false
+			},
 			"Topic": {
 				"type": "object",
 				"properties": {
@@ -10939,6 +17724,43 @@
 					"dataVariableExamples",
 					"showUnsubscribe"
 				],
+				"additionalProperties": false
+			},
+			"TransactionalEmailBlocksResult": {
+				"type": "object",
+				"properties": {
+					"email": {
+						"$ref": "#/components/schemas/TransactionalEmail"
+					},
+					"issues": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ContentIssue"
+						},
+						"description": "Warnings and notes about the stored content. Errors refuse the write instead."
+					},
+					"operations": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"op": {
+									"type": "string"
+								},
+								"blockIds": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							},
+							"required": ["op", "blockIds"],
+							"additionalProperties": false
+						},
+						"description": "One entry per operation, in order, with the ids of the blocks it changed, added, moved or removed."
+					}
+				},
+				"required": ["email", "issues", "operations"],
 				"additionalProperties": false
 			},
 			"TransactionalEmailSummary": {
@@ -11140,6 +17962,77 @@
 				],
 				"additionalProperties": false
 			},
+			"UpdateCampaignRequest": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200
+					},
+					"templateId": {
+						"type": ["string", "null"]
+					},
+					"subject": {
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"fromName": {
+						"type": ["string", "null"]
+					},
+					"fromEmail": {
+						"type": ["string", "null"]
+					},
+					"replyTo": {
+						"type": ["string", "null"]
+					},
+					"audience": {
+						"anyOf": [
+							{
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "topic"
+											},
+											"topicId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "topicId"]
+									},
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "segment"
+											},
+											"segmentId": {
+												"type": "string"
+											}
+										},
+										"required": ["kind", "segmentId"]
+									}
+								],
+								"description": "Who it goes to: the subscribers of a topic, or the contacts a segment matches."
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				}
+			},
 			"UpdateContactRequest": {
 				"type": "object",
 				"properties": {
@@ -11153,6 +18046,30 @@
 						"type": "string"
 					}
 				}
+			},
+			"UploadMediaRequest": {
+				"type": "object",
+				"properties": {
+					"filename": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 255
+					},
+					"contentType": {
+						"type": "string",
+						"enum": ["image/png", "image/jpeg", "image/gif", "image/webp"]
+					},
+					"contentBase64": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The image's bytes in base64, at most 5 MB before encoding."
+					},
+					"alt": {
+						"type": "string",
+						"maxLength": 1000
+					}
+				},
+				"required": ["filename", "contentType", "contentBase64"]
 			}
 		}
 	}

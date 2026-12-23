@@ -9,6 +9,9 @@ import { StatusResource } from './resources/status';
 import { DomainsResource } from './resources/domains';
 import { LimitsResource } from './resources/limits';
 import { TransactionalEmailsResource } from './resources/transactionalEmails';
+import { TemplatesResource } from './resources/templates';
+import { CampaignsResource } from './resources/campaigns';
+import { MediaResource } from './resources/media';
 import { SavedBlocksResource } from './resources/savedBlocks';
 import { RenderResource } from './resources/render';
 import { BrandKitResource } from './resources/brandKit';
@@ -81,6 +84,21 @@ export class Owlat {
 	readonly transactionalEmails: TransactionalEmailsResource;
 
 	/**
+	 * Read and write marketing templates, block by block or whole, and publish them.
+	 */
+	readonly templates: TemplatesResource;
+
+	/**
+	 * Prepare campaigns. A person reviews and sends them in the app.
+	 */
+	readonly campaigns: CampaignsResource;
+
+	/**
+	 * Upload and list the images email blocks show.
+	 */
+	readonly media: MediaResource;
+
+	/**
 	 * Read and write saved blocks.
 	 */
 	readonly savedBlocks: SavedBlocksResource;
@@ -118,6 +136,9 @@ export class Owlat {
 		this.domains = new DomainsResource(http);
 		this.limits = new LimitsResource(http);
 		this.transactionalEmails = new TransactionalEmailsResource(http);
+		this.templates = new TemplatesResource(http);
+		this.campaigns = new CampaignsResource(http);
+		this.media = new MediaResource(http);
 		this.savedBlocks = new SavedBlocksResource(http);
 		this.render = new RenderResource(http);
 		this.brandKit = new BrandKitResource(http);

@@ -21,11 +21,8 @@ import {
 	RPC_INTERNAL_ERROR,
 	RPC_INVALID_REQUEST,
 	RPC_METHOD_NOT_FOUND,
-	RPC_PARSE_ERROR,
 	actionResult,
-	classifyRpcMessage,
 	initializeResult,
-	isAcceptableProtocolHeader,
 	isToolAllowed,
 	parseToolCall,
 	rpcError,
@@ -36,6 +33,7 @@ import {
 	type ToolArgs,
 	type WriteToolArgs,
 } from './protocol';
+import { json, readRpcRequest, refuseBeforeAuth, refuseWebPage } from './transport';
 import { isMcpWriteTool, type McpClientAccess } from '../lib/validators/mcp';
 import type { ToolOutcome } from './reads';
 
@@ -44,13 +42,6 @@ const READ_ONLY_MESSAGE =
 
 /** One JSON-RPC message is small; anything bigger is not a request we serve. */
 const MAX_BODY_BYTES = 64 * 1024;
-
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { 'Content-Type': 'application/json', ...headers },
-	});
-}
 
 function unauthorized(message: string): Response {
 	return json(rpcError(null, RPC_INVALID_REQUEST, message), 401, {
@@ -167,23 +158,14 @@ async function callTool(
 }
 
 export const postboxMcp = httpAction(async (ctx, request) => {
-	if (request.headers.get('Origin') !== null) {
-		return json(
-			rpcError(null, RPC_INVALID_REQUEST, 'Requests from web pages are not accepted.'),
-			403
-		);
-	}
+	const fromPage = refuseWebPage(request);
+	if (fromPage) return fromPage;
 	const token = extractApiKey(request);
 	if (!token || !token.startsWith(MCP_TOKEN_PREFIX)) {
 		return unauthorized('Missing or malformed bearer token.');
 	}
-	if (!isAcceptableProtocolHeader(request.headers.get('MCP-Protocol-Version'))) {
-		return json(rpcError(null, RPC_INVALID_REQUEST, 'Unsupported MCP-Protocol-Version.'), 400);
-	}
-	const declaredLength = Number(request.headers.get('Content-Length') ?? '0');
-	if (declaredLength > MAX_BODY_BYTES) {
-		return json(rpcError(null, RPC_INVALID_REQUEST, 'Request body too large.'), 413);
-	}
+	const refused = refuseBeforeAuth(request, MAX_BODY_BYTES);
+	if (refused) return refused;
 
 	// checkpoint: the rate-limit spend and the last-used stamp stand whatever the
 	// call does next; a limiter that does not record cannot limit.
@@ -198,23 +180,8 @@ export const postboxMcp = httpAction(async (ctx, request) => {
 		});
 	}
 
-	const text = await request.text();
-	if (text.length > MAX_BODY_BYTES) {
-		return json(rpcError(null, RPC_INVALID_REQUEST, 'Request body too large.'), 413);
-	}
-	let body: unknown;
-	try {
-		body = JSON.parse(text);
-	} catch {
-		return json(rpcError(null, RPC_PARSE_ERROR, 'Body is not valid JSON.'), 400);
-	}
-	const message = classifyRpcMessage(body);
-	if (message.kind === 'notification' || message.kind === 'response') {
-		return new Response(null, { status: 202 });
-	}
-	if (message.kind === 'invalid') {
-		return json(rpcError(message.id, message.code, message.message), 400);
-	}
+	const message = await readRpcRequest(request, MAX_BODY_BYTES);
+	if (message instanceof Response) return message;
 
 	switch (message.method) {
 		case 'initialize':
@@ -240,8 +207,3 @@ export const postboxMcp = httpAction(async (ctx, request) => {
 			return json(rpcError(message.id, RPC_METHOD_NOT_FOUND, `Unknown method: ${message.method}`));
 	}
 });
-
-/** GET (a server-sent event stream) and DELETE (a session end) do not apply to a stateless server. */
-export const postboxMcpMethodNotAllowed = httpAction(
-	async () => new Response(null, { status: 405, headers: { Allow: 'POST' } })
-);

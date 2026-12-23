@@ -1,9 +1,11 @@
 /**
  * `/api/v1/transactional-emails`: list, read, create, replace (an upsert by
- * slug), publish and unpublish transactional emails with an API key.
+ * slug), edit block by block, publish, unpublish and delete transactional
+ * emails with an API key.
  *
- * Reads need `templates:read`, writes and publishing `templates:write`; the
- * send scope grants neither. A route decodes the body, runs the content check
+ * Reads need `templates:read`, writes `templates:write`, and whatever puts
+ * content live or changes live content `templates:publish`; the send scope
+ * grants none of them. A route decodes the body, runs the content check
  * (`templateContent.ts`) and hands the write to one mutation in
  * `transactionalEmails.ts`, which writes through the editor's own path.
  *
@@ -39,17 +41,21 @@ import {
 	invalidInputResponse,
 	jsonResponse,
 	pathSegmentAfter,
-	type RateLimitHeaders,
 } from '../auth/apiResponses';
-import { checkContent, estimatedStoredBytes, MAX_STORED_EMAIL_BYTES } from './templateContent';
-
-/**
- * Body ceiling of a template write. Block content is larger than any other
- * request body, but a stored email has to fit one Convex document together
- * with its rendered HTML, so the content check refuses most of a body this
- * size before the write does.
- */
-export const MAX_TEMPLATE_BODY_BYTES = 1_000_000;
+import {
+	actionFromPath,
+	deletedResponse,
+	etag,
+	hasTrailing,
+	ifMatchRevision,
+	MAX_TEMPLATE_BODY_BYTES,
+	mayPublish,
+	prepareContent,
+	rateLimitedResponse,
+	readBlockEdit,
+	readJson,
+	whilePublishedParam,
+} from './templateHttp';
 
 const PATH_MARKER = 'transactional-emails';
 
@@ -62,40 +68,8 @@ function slugFromPath(request: Request, trailing: readonly string[] = []): strin
 			'slug'
 		);
 	}
-	const parts = new URL(request.url).pathname.split('/');
-	const rest = parts.slice(parts.indexOf(PATH_MARKER) + 2).filter(Boolean);
-	if (rest.length !== trailing.length || rest.some((part, i) => part !== trailing[i])) {
-		return errorResponse('not_found', 'Not found');
-	}
+	if (!hasTrailing(request, PATH_MARKER, trailing)) return errorResponse('not_found', 'Not found');
 	return segment.value;
-}
-
-/** The revision an `If-Match` header names, `undefined` without one, or the 400. */
-function ifMatchRevision(request: Request): number | undefined | Response {
-	const header = request.headers.get('If-Match');
-	if (header === null || header.trim() === '') return undefined;
-	const match = /^\s*(?:W\/)?"?(\d{1,15})"?\s*$/.exec(header);
-	if (!match) {
-		return invalidInputResponse(
-			'If-Match must be the revision a read answered with, such as "3"',
-			'If-Match'
-		);
-	}
-	return Number(match[1]);
-}
-
-const etag = (email: TransactionalEmail) => ({ ETag: `"${email.revision}"` });
-
-function rateLimitedResponse(retryAfterSeconds: number, rateLimit: RateLimitHeaders): Response {
-	return errorResponse(
-		'rate_limited',
-		'Too many template writes from this API key. Retry after the Retry-After header.',
-		{
-			data: { reason: 'template_write_rate_limited' },
-			retryAfter: retryAfterSeconds,
-			rateLimit,
-		}
-	);
 }
 
 /** The editable fields of a decoded body, checked and ready for the write mutation. */
@@ -115,90 +89,6 @@ type PreparedWrite =
 			issues: TransactionalEmailWriteResult['issues'];
 	  }
 	| { ok: false; response: Response };
-
-/** The content of a decoded body, checked and serialised as the row stores it. */
-export type PreparedContent =
-	| {
-			ok: true;
-			defaultLanguage: string;
-			/** The sanitised blocks the content check returned, as stored JSON. */
-			content: string;
-			/** The translation overlays as stored JSON. */
-			translations: string;
-			issues: TransactionalEmailWriteResult['issues'];
-	  }
-	| { ok: false; response: Response };
-
-/**
- * Check the blocks and translations of a body the way the editor would before
- * saving them, and serialise them as the row stores them. Refuses a block the
- * content check finds an error in, naming the block, and content too large to
- * store. A write and the render (`renderHttp.ts`) both start here.
- */
-export function prepareContent(
-	body: Pick<TransactionalEmailInput, 'blocks' | 'translations' | 'defaultLanguage'>
-): PreparedContent {
-	const defaultLanguage = body.defaultLanguage ?? 'en';
-	const translations = body.translations ?? {};
-	if (Object.prototype.hasOwnProperty.call(translations, defaultLanguage)) {
-		return {
-			ok: false,
-			response: invalidInputResponse(
-				'A translation cannot be in the default language; the default-language content is subject and blocks',
-				`translations.${defaultLanguage}`
-			),
-		};
-	}
-
-	const check = checkContent(body.blocks);
-	if (check.firstError) {
-		return {
-			ok: false,
-			response: errorResponse(
-				'invalid_input',
-				check.firstError.blockId
-					? `Block ${check.firstError.blockId}: ${check.firstError.message}`
-					: check.firstError.message,
-				{
-					data: {
-						reason: 'invalid_content',
-						field: 'blocks',
-						...(check.firstError.blockId ? { blockId: check.firstError.blockId } : {}),
-						issues: check.issues,
-					},
-				}
-			),
-		};
-	}
-
-	const stored: Record<string, { subject?: string; blocks: Record<string, unknown> }> = {};
-	for (const [language, overlay] of Object.entries(translations)) {
-		stored[language] = {
-			...(typeof overlay.subject === 'string' ? { subject: overlay.subject } : {}),
-			blocks: overlay.blocks ?? {},
-		};
-	}
-	const translationsJson = JSON.stringify(stored);
-	const languageCount = 1 + Object.keys(stored).length;
-	if (estimatedStoredBytes(check, translationsJson, languageCount) > MAX_STORED_EMAIL_BYTES) {
-		return {
-			ok: false,
-			response: errorResponse(
-				'invalid_input',
-				`The email is too large to store: its blocks, translations and the HTML rendered for each of its ${languageCount} languages must stay under about ${Math.floor(MAX_STORED_EMAIL_BYTES / 1000)} KB.`,
-				{ data: { reason: 'content_too_large', field: 'blocks' } }
-			),
-		};
-	}
-
-	return {
-		ok: true,
-		defaultLanguage,
-		content: JSON.stringify(check.blocks),
-		translations: translationsJson,
-		issues: check.issues,
-	};
-}
 
 /**
  * Check a decoded body the way the editor would before saving it, and
@@ -238,14 +128,6 @@ function prepareWrite(body: TransactionalEmailInput): PreparedWrite {
 		},
 		issues: content.issues,
 	};
-}
-
-export async function readJson(request: Request): Promise<unknown | Response> {
-	try {
-		return await request.json();
-	} catch {
-		return errorResponse('invalid_input', 'Invalid JSON in request body');
-	}
 }
 
 /**
@@ -347,10 +229,8 @@ export const putTransactionalEmail = createAuthenticatedHandler(
 		}
 		const expectedRevision = ifMatchRevision(request);
 		if (expectedRevision instanceof Response) return expectedRevision;
-		const whilePublished = new URL(request.url).searchParams.get('whilePublished');
-		if (whilePublished !== null && whilePublished !== 'true' && whilePublished !== 'false') {
-			return invalidInputResponse('whilePublished must be true or false', 'whilePublished');
-		}
+		const whilePublished = whilePublishedParam(request);
+		if (whilePublished instanceof Response) return whilePublished;
 
 		const raw = await readJson(request);
 		if (raw instanceof Response) return raw;
@@ -370,7 +250,8 @@ export const putTransactionalEmail = createAuthenticatedHandler(
 				slug,
 				fields: prepared.fields,
 				...(expectedRevision === undefined ? {} : { expectedRevision }),
-				whilePublished: whilePublished === 'true',
+				whilePublished,
+				canPublish: mayPublish(auth),
 			});
 			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
 			const data: TransactionalEmailWriteResult = {
@@ -386,42 +267,104 @@ export const putTransactionalEmail = createAuthenticatedHandler(
 );
 
 /**
- * POST /api/v1/transactional-emails/{slug}/publish and /unpublish.
+ * DELETE /api/v1/transactional-emails/{slug} - Delete an email for good.
  */
-export const transitionTransactionalEmail = createAuthenticatedHandler(
+export const deleteTransactionalEmail = createAuthenticatedHandler(
 	async (ctx: ActionCtx, request: Request, auth: AuthenticatedContext): Promise<Response> => {
 		const denied = requireScope(auth, 'templates:write', request.headers.get('Origin'));
 		if (denied) return denied;
-		const segments = new URL(request.url).pathname.split('/').filter(Boolean);
-		const action = segments[segments.length - 1];
-		if (action !== 'publish' && action !== 'unpublish') {
-			return errorResponse('not_found', 'Not found');
-		}
-		const slug = slugFromPath(request, [action]);
+		const slug = slugFromPath(request);
 		if (slug instanceof Response) return slug;
 		try {
-			if (action === 'publish') {
-				const expectedRevision = ifMatchRevision(request);
-				if (expectedRevision instanceof Response) return expectedRevision;
-				const outcome = await ctx.runMutation(
-					internal.publicApi.transactionalEmails.publishForApi,
-					{
-						keyId: auth.keyId,
-						slug,
-						...(expectedRevision === undefined ? {} : { expectedRevision }),
-					}
-				);
-				if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
-				return jsonResponse({ data: outcome.email }, 200, etag(outcome.email));
-			}
-			const outcome = await ctx.runMutation(
-				internal.publicApi.transactionalEmails.unpublishForApi,
-				{ keyId: auth.keyId, slug }
-			);
+			const outcome = await ctx.runMutation(internal.publicApi.transactionalEmails.deleteForApi, {
+				keyId: auth.keyId,
+				slug,
+				canPublish: mayPublish(auth),
+			});
 			if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
-			return jsonResponse({ data: outcome.email });
+			return deletedResponse(outcome.id);
 		} catch (error) {
-			return errorResponseFromThrow(error, `Failed to ${action} the transactional email`);
+			return errorResponseFromThrow(error, 'Failed to delete the transactional email');
 		}
 	}
 );
+
+const ACTIONS = ['publish', 'unpublish', 'blocks', 'preview-link'] as const;
+
+/**
+ * POST /api/v1/transactional-emails/{slug}/publish, /unpublish, /blocks and
+ * /preview-link. The router matches them by prefix, so one handler tells them
+ * apart.
+ */
+export const actOnTransactionalEmail = createAuthenticatedHandler(
+	async (ctx: ActionCtx, request: Request, auth: AuthenticatedContext): Promise<Response> => {
+		const action = actionFromPath(request, ACTIONS);
+		if (!action) return errorResponse('not_found', 'Not found');
+		const scope =
+			action === 'publish' || action === 'unpublish' ? 'templates:publish' : 'templates:write';
+		const denied = requireScope(auth, scope, request.headers.get('Origin'));
+		if (denied) return denied;
+		const slug = slugFromPath(request, [action]);
+		if (slug instanceof Response) return slug;
+		try {
+			switch (action) {
+				case 'publish': {
+					const expectedRevision = ifMatchRevision(request);
+					if (expectedRevision instanceof Response) return expectedRevision;
+					const outcome = await ctx.runMutation(
+						internal.publicApi.transactionalEmails.publishForApi,
+						{
+							keyId: auth.keyId,
+							slug,
+							...(expectedRevision === undefined ? {} : { expectedRevision }),
+						}
+					);
+					if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
+					return jsonResponse({ data: outcome.email }, 200, etag(outcome.email));
+				}
+				case 'unpublish': {
+					const outcome = await ctx.runMutation(
+						internal.publicApi.transactionalEmails.unpublishForApi,
+						{
+							keyId: auth.keyId,
+							slug,
+						}
+					);
+					if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
+					return jsonResponse({ data: outcome.email });
+				}
+				case 'blocks': {
+					const edit = await readBlockEdit(request, auth);
+					if (!edit.ok) return edit.response;
+					const outcome = await ctx.runMutation(
+						internal.publicApi.transactionalEmails.editBlocksForApi,
+						{ ...edit.args, slug }
+					);
+					if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
+					return jsonResponse({ data: outcome.result }, 200, etag(outcome.result.email));
+				}
+				case 'preview-link': {
+					const outcome = await ctx.runMutation(
+						internal.publicApi.transactionalEmails.previewLinkForApi,
+						{
+							keyId: auth.keyId,
+							slug,
+						}
+					);
+					if (!outcome.ok) return rateLimitedResponse(outcome.retryAfterSeconds, auth.rateLimit);
+					return jsonResponse({ data: outcome.link }, 201);
+				}
+			}
+		} catch (error) {
+			return errorResponseFromThrow(error, `Failed to ${ACTION_TASKS[action]}`);
+		}
+	},
+	{ maxBodyBytes: MAX_TEMPLATE_BODY_BYTES }
+);
+
+const ACTION_TASKS: Record<(typeof ACTIONS)[number], string> = {
+	publish: 'publish the transactional email',
+	unpublish: 'unpublish the transactional email',
+	blocks: "edit the transactional email's blocks",
+	'preview-link': 'create the preview link',
+};

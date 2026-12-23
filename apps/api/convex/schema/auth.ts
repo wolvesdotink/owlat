@@ -55,6 +55,10 @@ export const authTables = {
 		// grants (see plugins/apiKeyBinding.ts), so a disabled plugin or revoked
 		// grant fails the key closed immediately.
 		scopes: v.optional(v.array(v.string())),
+		// Set on every key made since `templates:publish` is a scope of its own.
+		// Without it, `templates:write` includes publishing (auth/apiScopes.ts
+		// storedKeyScopes), so older keys keep doing what they were made for.
+		hasPublishScopeChoice: v.optional(v.boolean()),
 		// Tier-2 binding: when set, this key belongs to a connected app / bundled
 		// plugin. Its effective scopes are gated by that plugin's manifest and the
 		// operator's capability grants, and it can be revoked in one shot by

@@ -8,22 +8,15 @@ import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
 import { restoreTemplate } from './deletion';
 import { listResources } from '../lib/listing';
-import { emailTemplateListing, templateNameSortKey } from './listing';
-import { throwNotFound, throwInvalidState } from '../_utils/errors';
+import { applyTemplateEdit, publishTemplate, unpublishTemplate } from './editing';
+import { emailTemplateListing } from './listing';
+import { throwNotFound } from '../_utils/errors';
 import { recordAuditLog } from '../lib/auditLog';
 import { recordListingCounter } from '../lib/listingCounters';
-import {
-	assertEditableForPublishableChange,
-	buildEditablePatch,
-	publishedHtml,
-} from '../lib/publishableEmail';
-import { loadEmailTheme } from '../lib/publishableEmailRender';
+import { assertEditableForPublishableChange } from '../lib/publishableEmail';
 import { brandedNewEmailContent } from '../workspaces/brandKit';
-import { captureTemplateVersion } from './versions';
-import { assertContentRevision } from '../lib/contentRevision';
 import { rendererVersionArg } from '../lib/rendererVersion';
 import { loadCoeditSave, markCoeditSaved } from '../emailCoediting/save';
-import { scanLiveTemplateWrite } from './liveContentScan';
 
 // Query to get a single email template by ID; null once it is in Recently
 // deleted, so an open editor shows it as gone.
@@ -94,55 +87,11 @@ export const update = authedMutation({
 
 		const template = await getLiveOrThrow(ctx, args.templateId, 'Email template');
 
-		assertEditableForPublishableChange(template, 'Template', args.forceWhilePublished);
-		assertContentRevision(template, args.expectedContentRevision);
-
-		const patch = await buildEditablePatch(ctx, template, args, {
-			noun: 'Template',
-			variableType: 'personalization',
-			searchableFields: ['name', 'subject'],
-		});
-		const updates = {
-			...patch,
-			...(patch.name !== undefined && { nameSortKey: templateNameSortKey(patch.name) }),
-		};
-
-		await ctx.db.patch(args.templateId, updates);
-		if (updates.htmlContent !== undefined) {
-			await scanLiveTemplateWrite(ctx, args.templateId, 'editor');
-		}
-		if (coedit) await markCoeditSaved(ctx, coedit, updates.contentRevision);
-
-		// Persisted version history (the editor's undo stack dies with the tab).
-		// Snapshot the POST-patch row, in this transaction, so a rolled-back save
-		// leaves no version claiming content that was never stored. Identical
-		// consecutive saves dedupe inside `captureTemplateVersion`.
-		const capture = await captureTemplateVersion(ctx, {
-			template: { ...template, ...updates },
-			trigger: 'save',
-			userId: session.userId,
-			autosave: args.autosave,
-		});
-
-		// Audit the content/metadata edit — the documented email_template.updated
-		// action was never emitted from this handler.
-		// An autosave that continues this person's editing burst (see the
-		// history row above) was already recorded when the burst began.
-		if (!capture.continuesBurst) {
-			const changedFields = Object.keys(updates).filter(
-				(k) => k !== 'updatedAt' && k !== 'contentRevision'
-			);
-			await recordAuditLog(ctx, {
-				userId: session.userId,
-				action: 'email_template.updated',
-				resource: 'email_template',
-				resourceId: args.templateId,
-				details: { changedFields: changedFields.join(', ') },
-			});
-		}
+		const contentRevision = await applyTemplateEdit(ctx, template, args, session.userId);
+		if (coedit) await markCoeditSaved(ctx, coedit, contentRevision);
 
 		// The revision this write stored; the editor builds its next save on it.
-		return { templateId: args.templateId, contentRevision: updates.contentRevision };
+		return { templateId: args.templateId, contentRevision };
 	},
 });
 
@@ -171,36 +120,7 @@ export const publish = authedMutation({
 		);
 
 		const template = await getLiveOrThrow(ctx, args.templateId, 'Email template');
-		assertContentRevision(template, args.expectedContentRevision, 'publish');
-		const html = publishedHtml(template, {
-			variableType: 'personalization',
-			theme: await loadEmailTheme(ctx),
-		});
-
-		const outcome = await ctx.runMutation(internal.emailTemplates.lifecycle.transition, {
-			templateId: args.templateId,
-			input: { to: 'published', at: Date.now(), ...html },
-			userId: session.userId,
-		});
-
-		if (!outcome.ok) {
-			if (outcome.reason === 'template_not_found') {
-				throwNotFound('Email template');
-			}
-			throwInvalidState(`Cannot publish template: ${outcome.reason}`);
-		}
-
-		// Record what was published, even when the content is byte-identical to
-		// the last save — "this is the version that went live" is the event the
-		// history exists to answer.
-		const published = await ctx.db.get(args.templateId);
-		if (published) {
-			await captureTemplateVersion(ctx, {
-				template: published,
-				trigger: 'publish',
-				userId: session.userId,
-			});
-		}
+		await publishTemplate(ctx, template, session.userId, args.expectedContentRevision);
 
 		return args.templateId;
 	},
@@ -215,18 +135,7 @@ export const unpublish = authedMutation({
 			'Only owners and admins can unpublish email templates'
 		);
 
-		const outcome = await ctx.runMutation(internal.emailTemplates.lifecycle.transition, {
-			templateId: args.templateId,
-			input: { to: 'draft', at: Date.now() },
-			userId: session.userId,
-		});
-
-		if (!outcome.ok) {
-			if (outcome.reason === 'template_not_found') {
-				throwNotFound('Email template');
-			}
-			throwInvalidState(`Cannot unpublish template: ${outcome.reason}`);
-		}
+		await unpublishTemplate(ctx, args.templateId, session.userId);
 
 		return args.templateId;
 	},

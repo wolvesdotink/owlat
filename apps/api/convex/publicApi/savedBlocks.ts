@@ -16,12 +16,11 @@ import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery, type MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { throwInternal, throwNotFound } from '../_utils/errors';
+import { sanitizeStoredBlocksJson } from '../lib/emailContentSanitize';
 import { paginateClientCursor } from '../lib/pagination';
-import { rateLimiter } from '../lib/rateLimiter';
 import { parseContentBlocks } from '../emailBlocks/consumers';
-import { API_KEY_ACTOR } from './transactionalEmails';
-
-const iso = (ms: number) => new Date(ms).toISOString();
+import { assertMayChangeSavedBlock } from './templateLiveness';
+import { API_KEY_ACTOR, isoTime as iso, spendWriteToken, type RateLimited } from './templateWrites';
 
 function toSummary(row: Doc<'emailBlocks'>): SavedBlockSummary {
 	return {
@@ -59,29 +58,21 @@ export const listForApi = internalQuery({
 });
 
 export const getForApi = internalQuery({
-	args: { blockId: v.id('emailBlocks') },
+	args: { blockId: v.string() },
 	handler: async (ctx, args): Promise<SavedBlock | null> => {
-		const block = await ctx.db.get(args.blockId);
+		const blockId = ctx.db.normalizeId('emailBlocks', args.blockId);
+		const block = blockId && (await ctx.db.get(blockId));
 		return block ? toSavedBlock(block) : null;
 	},
 });
 
-type WriteOutcome =
-	| { ok: true; block: SavedBlock }
-	| { ok: false; reason: 'rate_limited'; retryAfterSeconds: number };
+type WriteOutcome = { ok: true; block: SavedBlock } | RateLimited;
 
-/** Spend one of the key's template-write tokens; the brand kit write spends from the same bucket. */
-export async function spendWriteToken(
-	ctx: MutationCtx,
-	keyId: Id<'apiKeys'>
-): Promise<{ ok: true } | { ok: false; reason: 'rate_limited'; retryAfterSeconds: number }> {
-	const { ok, retryAfter } = await rateLimiter.limit(ctx, 'apiTemplateWrite', { key: keyId });
-	if (ok) return { ok: true };
-	return {
-		ok: false,
-		reason: 'rate_limited',
-		retryAfterSeconds: Math.ceil((retryAfter ?? 1000) / 1000),
-	};
+/** The saved block id a path names. */
+function namedBlock(ctx: MutationCtx, id: string): Id<'emailBlocks'> {
+	const blockId = ctx.db.normalizeId('emailBlocks', id);
+	if (!blockId) throwNotFound('Saved block');
+	return blockId;
 }
 
 async function reread(ctx: MutationCtx, blockId: Id<'emailBlocks'>): Promise<SavedBlock> {
@@ -113,17 +104,44 @@ export const createForApi = internalMutation({
 });
 
 export const updateForApi = internalMutation({
-	args: { keyId: v.id('apiKeys'), blockId: v.id('emailBlocks'), ...fields },
+	args: {
+		keyId: v.id('apiKeys'),
+		blockId: v.string(),
+		canPublish: v.boolean(),
+		...fields,
+	},
 	handler: async (ctx, args): Promise<WriteOutcome> => {
 		const token = await spendWriteToken(ctx, args.keyId);
 		if (!token.ok) return token;
+		const blockId = namedBlock(ctx, args.blockId);
+		const stored = await ctx.db.get(blockId);
+		// Only new content reaches the emails that link the block.
+		if (stored && stored.content !== sanitizeStoredBlocksJson(args.content)) {
+			await assertMayChangeSavedBlock(ctx, blockId, args.canPublish);
+		}
 		const outcome = await ctx.runMutation(internal.emailBlocks.module.update, {
-			blockId: args.blockId,
+			blockId,
 			// A write replaces every field: an empty description removes it.
 			patch: { name: args.name, description: args.description, content: args.content },
 			userId: API_KEY_ACTOR,
 		});
 		if (!outcome.ok) throwNotFound('Saved block');
-		return { ok: true, block: await reread(ctx, args.blockId) };
+		return { ok: true, block: await reread(ctx, blockId) };
+	},
+});
+
+export const deleteForApi = internalMutation({
+	args: { keyId: v.id('apiKeys'), blockId: v.string(), canPublish: v.boolean() },
+	handler: async (ctx, args): Promise<{ ok: true; id: string } | RateLimited> => {
+		const token = await spendWriteToken(ctx, args.keyId);
+		if (!token.ok) return token;
+		const blockId = namedBlock(ctx, args.blockId);
+		await assertMayChangeSavedBlock(ctx, blockId, args.canPublish);
+		const outcome = await ctx.runMutation(internal.emailBlocks.module.remove, {
+			blockId,
+			userId: API_KEY_ACTOR,
+		});
+		if (!outcome.ok) throwNotFound('Saved block');
+		return { ok: true, id: blockId };
 	},
 });

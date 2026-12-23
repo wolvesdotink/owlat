@@ -8,11 +8,16 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { API_QUICKSTART_ROUTES } from '../apiQuickstartRoutes';
 const HERE = dirname(fileURLToPath(import.meta.url));
-const V1_HTTP = join(HERE, '../../../../api/convex/publicApi/v1Http.ts');
+/** The modules that register the v1 routes. */
+const ROUTE_MODULES = ['v1Http.ts', 'contentRoutes.ts'].map((file) =>
+	join(HERE, '../../../../api/convex/publicApi', file)
+);
 /** The contract's operation table and the modules of operations it splices in. */
 const OPERATIONS = [
 	'operations.ts',
 	'templateOperations.ts',
+	'marketingTemplateOperations.ts',
+	'campaignOperations.ts',
 	'renderOperations.ts',
 	'brandKitOperations.ts',
 ].map((file) => join(HERE, '../../../../../packages/public-contract/src', file));
@@ -25,9 +30,9 @@ function endpointDescriptions(locale: 'en' | 'de'): Record<string, string> {
 	return catalog.dashboard.admin.team.api.docs.endpoints;
 }
 
-/** `METHOD /path` for every non-preflight route `v1Http.ts` registers. */
+/** `METHOD /path` for every non-preflight route the backend registers. */
 function registeredRoutes(): string[] {
-	const source = readFileSync(V1_HTTP, 'utf8');
+	const source = ROUTE_MODULES.map((file) => readFileSync(file, 'utf8')).join('\n');
 	const routes = [...source.matchAll(/(?:path|pathPrefix): '([^']+)',\s*method: '([A-Z]+)'/g)].map(
 		([, path, method]) => `${method} ${path}`
 	);

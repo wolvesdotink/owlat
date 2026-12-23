@@ -98,6 +98,11 @@ const { copy, isCopied, reset: resetCopiedKey } = useCopyToClipboard({ notify: f
 const CREATED_API_KEY_COPY_KEY = 'created-api-key';
 const copiedKey = computed(() => isCopied(CREATED_API_KEY_COPY_KEY));
 
+// The message is about the draft as it was submitted.
+watch(createForm, () => {
+	createFormError.value = '';
+});
+
 const openCreateModal = () => {
 	createForm.name = '';
 	createForm.scopes = [];

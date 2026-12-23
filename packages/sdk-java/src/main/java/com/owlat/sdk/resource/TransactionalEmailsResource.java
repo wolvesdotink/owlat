@@ -5,8 +5,12 @@ import com.owlat.sdk.internal.HttpClient;
 import com.owlat.sdk.internal.HttpMethod;
 import com.owlat.sdk.model.ApiResponse;
 import com.owlat.sdk.model.CursorPaginatedResponse;
+import com.owlat.sdk.model.DeletedResource;
 import com.owlat.sdk.model.PaginationParams;
+import com.owlat.sdk.model.template.BlockOperation;
+import com.owlat.sdk.model.template.PreviewLink;
 import com.owlat.sdk.model.template.TransactionalEmail;
+import com.owlat.sdk.model.template.TransactionalEmailBlocksResult;
 import com.owlat.sdk.model.template.TransactionalEmailInput;
 import com.owlat.sdk.model.template.TransactionalEmailSummary;
 import com.owlat.sdk.model.template.TransactionalEmailWriteOptions;
@@ -14,11 +18,14 @@ import com.owlat.sdk.model.template.TransactionalEmailWriteResult;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Read and write transactional emails: their blocks, translations and
  * variable schema, and whether they are published. Reads need the
- * {@code templates:read} scope, writes and publishing {@code templates:write}.
+ * {@code templates:read} scope, writes {@code templates:write}, and publishing
+ * or changing a published email {@code templates:publish}.
  *
  * <p>A write is checked, sanitised, rendered and scanned as an edit in the
  * editor is. Its result lists what the content check found; a block with an
@@ -124,5 +131,40 @@ public class TransactionalEmailsResource extends BaseResource {
     public TransactionalEmail unpublish(String slug) {
         return httpClient.post(emailPath(slug) + "/unpublish", null,
                 new TypeReference<ApiResponse<TransactionalEmail>>() {}).getData();
+    }
+
+    /** {@link #editBlocks(String, List, TransactionalEmailWriteOptions)} without options. */
+    public TransactionalEmailBlocksResult editBlocks(String slug, List<BlockOperation> operations) {
+        return editBlocks(slug, operations, null);
+    }
+
+    /**
+     * Change single blocks without sending the rest. The operations are applied
+     * in order, all of them or none.
+     *
+     * @throws com.owlat.sdk.exception.ValidationException if an operation names a
+     *         block or saved block that does not exist; its data names the operation
+     * @throws com.owlat.sdk.exception.ConflictException if the revision in the
+     *         options is no longer current
+     */
+    public TransactionalEmailBlocksResult editBlocks(String slug, List<BlockOperation> operations,
+                                           TransactionalEmailWriteOptions options) {
+        String path = emailPath(slug) + "/blocks"
+                + (options != null && options.isWhilePublished() ? "?whilePublished=true" : "");
+        return httpClient.conditional(HttpMethod.POST, path, Map.of("operations", operations),
+                new TypeReference<ApiResponse<TransactionalEmailBlocksResult>>() {},
+                revisionHeader(options)).getData();
+    }
+
+    /** Make a public link that shows the email as it is now, for someone without an account. */
+    public PreviewLink createPreviewLink(String slug) {
+        return httpClient.post(emailPath(slug) + "/preview-link", null,
+                new TypeReference<ApiResponse<PreviewLink>>() {}).getData();
+    }
+
+    /** Delete an email for good. Sends that name it are refused from then on. */
+    public DeletedResource delete(String slug) {
+        return httpClient.delete(emailPath(slug),
+                new TypeReference<ApiResponse<DeletedResource>>() {}).getData();
     }
 }

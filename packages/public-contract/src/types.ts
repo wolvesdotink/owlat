@@ -9,9 +9,11 @@
  */
 
 export * from './brandKitTypes';
+export * from './campaignTypes';
 export * from './deliveryStatus';
 export * from './domainSetup';
 export * from './errorReasons';
+export * from './marketingTemplateTypes';
 export * from './renderTypes';
 export * from './sendLimits';
 export * from './sendList';

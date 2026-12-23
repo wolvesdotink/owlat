@@ -142,7 +142,7 @@ export const TEMPLATE_OPERATIONS = [
 		tag: 'Templates',
 		summary:
 			'Publish a transactional email so sends can use it. The content scan runs first: suspicious content waits for an admin as pending_review, blocked content is refused. Publishing a published email, or one waiting for review, changes nothing.',
-		scope: 'templates:write',
+		scope: 'templates:publish',
 		pathParameters: [TRANSACTIONAL_EMAIL_SLUG],
 		queryParameters: [],
 		idempotent: false,
@@ -172,7 +172,7 @@ export const TEMPLATE_OPERATIONS = [
 		tag: 'Templates',
 		summary:
 			'Return a transactional email to draft, so sends that name it are refused. Unpublishing a draft changes nothing; an email waiting for review is refused with email_in_review.',
-		scope: 'templates:write',
+		scope: 'templates:publish',
 		pathParameters: [TRANSACTIONAL_EMAIL_SLUG],
 		queryParameters: [],
 		idempotent: false,
@@ -261,7 +261,7 @@ export const TEMPLATE_OPERATIONS = [
 		path: '/api/v1/saved-blocks/{id}',
 		tag: 'Templates',
 		summary:
-			"Replace a saved block's name, description and blocks. A content change reaches every email that links the block, as an edit in the editor does; a published email's new HTML is scanned before it goes live.",
+			"Replace a saved block's name, description and blocks. A content change reaches every email that links the block, as an edit in the editor does; a published email's new HTML is scanned before it goes live. When a published email or a template in use links the block, a content change also needs the templates:publish scope.",
 		scope: 'templates:write',
 		pathParameters: [SAVED_BLOCK_ID],
 		queryParameters: [],

@@ -23,7 +23,7 @@
 
 import { parsePluginId, type PluginId, type PluginManifest } from '@owlat/plugin-kit';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { isApiScope, type ApiScope } from '../auth/apiScopes';
+import { isApiScope, storedKeyScopes, type ApiScope } from '../auth/apiScopes';
 import { getBundledPluginManifest, loadPluginRuntimeFacts } from './authorization';
 
 /**
@@ -107,15 +107,15 @@ export async function loadPluginBoundKeyContext(
 
 /**
  * Effective scopes for any key row at enforcement time. Standalone keys (no
- * `pluginId`) return their stored scopes verbatim (legacy rows with absent
- * scopes ⇒ deny-all). Plugin-bound keys re-derive against the live manifest,
+ * `pluginId`) return their stored scopes (`storedKeyScopes`; legacy rows with
+ * absent scopes ⇒ deny-all). Plugin-bound keys re-derive against the live manifest,
  * flag, and grants.
  */
 export async function deriveEffectiveScopes(
 	ctx: QueryCtx | MutationCtx,
-	key: { scopes?: readonly string[]; pluginId?: string }
+	key: { scopes?: readonly string[]; hasPublishScopeChoice?: boolean; pluginId?: string }
 ): Promise<string[]> {
-	if (key.pluginId === undefined) return [...(key.scopes ?? [])];
+	if (key.pluginId === undefined) return storedKeyScopes(key);
 	const context = await loadPluginBoundKeyContext(ctx, key.pluginId);
-	return resolvePluginBoundScopes(key.scopes ?? [], context);
+	return resolvePluginBoundScopes(storedKeyScopes(key), context);
 }

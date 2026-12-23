@@ -17,8 +17,7 @@ import { internalQuery, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { socialPlatformValidator } from '../lib/validators/brandKit';
 import { loadBrandKit, writeBrandKit } from '../workspaces/brandKit';
-import { spendWriteToken } from './savedBlocks';
-import { API_KEY_ACTOR } from './transactionalEmails';
+import { API_KEY_ACTOR, spendWriteToken } from './templateWrites';
 
 function toLogo(asset: BrandLogoAsset | null): BrandKitLogo | null {
 	return asset ? { url: asset.url, width: asset.width ?? null } : null;

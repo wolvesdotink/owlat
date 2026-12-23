@@ -24,6 +24,11 @@ export type PublicApiScope =
 	| 'status:read'
 	| 'templates:read'
 	| 'templates:write'
+	| 'templates:publish'
+	| 'campaigns:read'
+	| 'campaigns:write'
+	| 'media:read'
+	| 'media:write'
 	| 'brand-kit:read'
 	| 'brand-kit:write'
 	| 'domains:verify';
@@ -52,6 +57,8 @@ export interface PublicOperation {
 		| 'Events'
 		| 'Transactional'
 		| 'Templates'
+		| 'Campaigns'
+		| 'Media'
 		| 'Brand kit'
 		| 'Topics'
 		| 'Status'
@@ -117,6 +124,9 @@ export const TRANSACTIONAL_EMAIL_SLUG: PathParameter = {
 	name: 'slug',
 	description: "The transactional email's slug.",
 };
+export const TEMPLATE_ID: PathParameter = { name: 'id', description: "The template's ID." };
+export const CAMPAIGN_ID: PathParameter = { name: 'id', description: "The campaign's ID." };
+export const MEDIA_ID: PathParameter = { name: 'id', description: "The image's ID." };
 export const SAVED_BLOCK_ID: PathParameter = { name: 'id', description: "The saved block's ID." };
 
 export const SEND_ID: PathParameter = {
@@ -127,7 +137,7 @@ export const SEND_ID: PathParameter = {
 export const WHILE_PUBLISHED: QueryParameter = {
 	name: 'whilePublished',
 	description:
-		'`true` to change a published email in place. The change goes live at once, after the content scan; without it a published email is refused with `email_published`.',
+		'`true` to change a published email in place. The change goes live at once, and content that is being sent is scanned first; without it a published email is refused with `email_published`. Needs the `templates:publish` scope.',
 	schema: { type: 'boolean', default: false },
 };
 

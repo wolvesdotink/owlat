@@ -119,14 +119,17 @@ export const countUsageArgs = { assetId: v.id('mediaAssets') };
  * so a substring match on the unique `_storage` id is an exact, false-positive-
  * free signal — the id is opaque and appears nowhere else. The same picker +
  * editor bridge feeds the saved-block editor, so `emailBlocks.content` carries
- * the identical signal and is scanned too. Bounded by `MEDIA_SCAN_LIMIT` for
+ * the identical signal and is scanned too. A block written through the public
+ * API or typed by hand names the image by its address alone, so the asset's
+ * `url` counts as well, and so do the translations of an email. Bounded by `MEDIA_SCAN_LIMIT` for
  * the same reason `getStats` is: the template set is operator-curated, and the
  * cap keeps an outsized library from blowing the per-query read budget.
  */
 export async function countAssetUsage(ctx: QueryCtx, assetId: Id<'mediaAssets'>) {
 	const asset = await ctx.db.get(assetId);
 	if (!asset || isChatAttachment(asset)) return { count: 0 };
-	const needle = asset.storageId;
+	const names = (text: string | undefined) =>
+		text !== undefined && (text.includes(asset.storageId) || text.includes(asset.url));
 
 	const [templates, transactional, blocks] = await Promise.all([
 		ctx.db.query('emailTemplates').take(MEDIA_SCAN_LIMIT),
@@ -142,13 +145,13 @@ export async function countAssetUsage(ctx: QueryCtx, assetId: Id<'mediaAssets'>)
 			? 1
 			: 0;
 	for (const t of templates) {
-		if (t.content.includes(needle)) count++;
+		if (names(t.content) || names(t.translations)) count++;
 	}
 	for (const e of transactional) {
-		if (e.content.includes(needle)) count++;
+		if (names(e.content) || names(e.translations)) count++;
 	}
 	for (const b of blocks) {
-		if (b.content.includes(needle)) count++;
+		if (names(b.content)) count++;
 	}
 	return { count };
 }

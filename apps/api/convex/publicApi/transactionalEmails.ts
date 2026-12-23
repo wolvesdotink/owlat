@@ -13,7 +13,13 @@
  */
 
 import { v, type Infer } from 'convex/values';
-import type { TransactionalEmail, TransactionalEmailSummary } from '@owlat/public-contract';
+import type {
+	PreviewLink,
+	TransactionalEmail,
+	TransactionalEmailBlocksResult,
+	TransactionalEmailSummary,
+} from '@owlat/public-contract';
+import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
@@ -34,34 +40,38 @@ import {
 import { currentContentRevision } from '../lib/contentRevision';
 import { decodeStoredTranslations } from '../lib/emailJson';
 import { paginateClientCursor } from '../lib/pagination';
-import { rateLimiter } from '../lib/rateLimiter';
-import { parseContentBlocks } from '../emailBlocks/consumers';
-import { linkedBlockIdsOf } from '../emailCoediting/target';
 import { insertTransactionalEmail } from '../transactional/lifecycle';
 import {
 	applyTransactionalEmailEdit,
 	publishTransactionalEmail,
 	unpublishTransactionalEmail,
 } from '../transactional/editing';
-
-/** The audit actor of a write made through an API key, as contact writes name it. */
-export const API_KEY_ACTOR = 'api';
-
-const DEFAULT_LANGUAGE = 'en';
-
-const iso = (ms: number) => new Date(ms).toISOString();
+import { insertShareLink } from '../shareLinks/links';
+import { assertMayChangeEmail } from './templateLiveness';
+import {
+	API_KEY_ACTOR,
+	assertLanguageKept,
+	assertRevision,
+	assertWhilePublished,
+	blockEditArgs,
+	blocksOf,
+	editStoredBlocks,
+	isoTime as iso,
+	languagesOf,
+	linkedSavedBlocks,
+	spendWriteToken,
+	supportedLanguagesOf,
+	type RateLimited,
+} from './templateWrites';
 
 function toSummary(row: Doc<'transactionalEmails'>): TransactionalEmailSummary {
-	const defaultLanguage = row.defaultLanguage ?? DEFAULT_LANGUAGE;
-	const others = (row.supportedLanguages ?? []).filter((lang) => lang !== defaultLanguage);
 	return {
 		id: row._id,
 		slug: row.slug,
 		name: row.name,
 		status: row.status,
 		subject: row.subject,
-		defaultLanguage,
-		languages: [defaultLanguage, ...others],
+		...languagesOf(row),
 		revision: currentContentRevision(row),
 		publishedAt: row.publishedAt === undefined ? null : iso(row.publishedAt),
 		createdAt: iso(row.createdAt),
@@ -80,7 +90,7 @@ export function toTransactionalEmail(row: Doc<'transactionalEmails'>): Transacti
 	}
 	return {
 		...toSummary(row),
-		blocks: parseContentBlocks(row.content) as TransactionalEmail['blocks'],
+		blocks: blocksOf(row.content),
 		translations,
 		dataVariablesSchema: { ...row.dataVariablesSchema },
 		dataVariableExamples: { ...row.dataVariableExamples },
@@ -170,59 +180,9 @@ const editableFieldsValidator = v.object(editableFields);
 
 type EditableFields = Infer<typeof editableFieldsValidator>;
 
-type WriteOutcome =
-	| { ok: true; email: TransactionalEmail; created: boolean }
-	| { ok: false; reason: 'rate_limited'; retryAfterSeconds: number };
+type WriteOutcome = { ok: true; email: TransactionalEmail; created: boolean } | RateLimited;
 
-type TransitionOutcome =
-	| { ok: true; email: TransactionalEmail }
-	| { ok: false; reason: 'rate_limited'; retryAfterSeconds: number };
-
-/** Spend one of the key's template-write tokens, or say how long to wait. */
-async function spendWriteToken(
-	ctx: MutationCtx,
-	keyId: Id<'apiKeys'>
-): Promise<{ ok: true } | { ok: false; reason: 'rate_limited'; retryAfterSeconds: number }> {
-	const { ok, retryAfter } = await rateLimiter.limit(ctx, 'apiTemplateWrite', { key: keyId });
-	if (ok) return { ok: true };
-	return {
-		ok: false,
-		reason: 'rate_limited',
-		retryAfterSeconds: Math.ceil((retryAfter ?? 1000) / 1000),
-	};
-}
-
-/**
- * The saved blocks the content links, each checked to exist. A link to a
- * block this instance does not have is refused: the email would never follow
- * the block's changes, and the editor could not show it as linked.
- */
-async function linkedSavedBlocks(ctx: MutationCtx, content: string): Promise<string[]> {
-	const blocks = parseContentBlocks(content);
-	const ids = linkedBlockIdsOf(blocks as unknown as Parameters<typeof linkedBlockIdsOf>[0]);
-	for (const id of ids) {
-		const blockId = ctx.db.normalizeId('emailBlocks', id);
-		if (!blockId || !(await ctx.db.get(blockId))) {
-			const holder = blocks.find(
-				(block) => (block.savedBlockRef as { blockId?: unknown } | undefined)?.blockId === id
-			);
-			throwInvalidInput(`The saved block "${id}" a block links to does not exist`, {
-				reason: 'invalid_content',
-				field: 'blocks',
-				...(holder ? { blockId: holder.id } : {}),
-			});
-		}
-	}
-	return ids;
-}
-
-function supportedLanguagesOf(fields: EditableFields): string[] {
-	const decoded = decodeStoredTranslations(fields.translations);
-	const others = decoded.ok
-		? Object.keys(decoded.value).filter((lang) => lang !== fields.defaultLanguage)
-		: [];
-	return [fields.defaultLanguage, ...others];
-}
+type TransitionOutcome = { ok: true; email: TransactionalEmail } | RateLimited;
 
 /** Write every editable field of `email` through the editor's update path. */
 async function replaceEditableFields(
@@ -239,7 +199,7 @@ async function replaceEditableFields(
 			subject: fields.subject,
 			content: fields.content,
 			translations: fields.translations,
-			supportedLanguages: supportedLanguagesOf(fields),
+			supportedLanguages: supportedLanguagesOf(fields.translations, fields.defaultLanguage),
 			defaultLanguage: fields.defaultLanguage,
 			dataVariablesSchema: fields.dataVariablesSchema,
 			...(fields.dataVariableExamples !== undefined && {
@@ -290,16 +250,6 @@ async function reread(ctx: MutationCtx, emailId: Id<'transactionalEmails'>) {
 	return toTransactionalEmail(row);
 }
 
-function assertRevision(email: Doc<'transactionalEmails'>, expected: number | undefined): void {
-	if (expected === undefined) return;
-	const current = currentContentRevision(email);
-	if (current === expected) return;
-	throwConflict(
-		`The email is at revision ${current}, not ${expected}: it changed after you read it. Read it again and reapply your change.`,
-		{ reason: 'revision_mismatch', currentRevision: current }
-	);
-}
-
 export const createForApi = internalMutation({
 	args: { keyId: v.id('apiKeys'), slug: v.string(), fields: editableFieldsValidator },
 	handler: async (ctx, args): Promise<WriteOutcome> => {
@@ -318,6 +268,7 @@ export const putForApi = internalMutation({
 		fields: editableFieldsValidator,
 		expectedRevision: v.optional(v.number()),
 		whilePublished: v.boolean(),
+		canPublish: v.boolean(),
 	},
 	handler: async (ctx, args): Promise<WriteOutcome> => {
 		const token = await spendWriteToken(ctx, args.keyId);
@@ -337,19 +288,13 @@ export const putForApi = internalMutation({
 		}
 
 		assertRevision(email, args.expectedRevision);
-		if (email.status === 'published' && !args.whilePublished) {
-			throwInvalidState(
-				'The email is published. Send whilePublished=true to change it while it is live, or unpublish it first.',
-				{ reason: 'email_published' }
-			);
-		}
-		const relabels = args.fields.defaultLanguage !== (email.defaultLanguage ?? DEFAULT_LANGUAGE);
-		if (relabels && supportedLanguagesOf(args.fields).length > 1) {
-			throwInvalidState(
-				'The default language cannot change while the email has translations: the blocks would stay in the old language.',
-				{ reason: 'default_language_change', field: 'defaultLanguage' }
-			);
-		}
+		assertMayChangeEmail(email, args.canPublish);
+		assertWhilePublished(email, args.whilePublished);
+		assertLanguageKept(
+			email,
+			args.fields.defaultLanguage,
+			supportedLanguagesOf(args.fields.translations, args.fields.defaultLanguage)
+		);
 		await replaceEditableFields(ctx, email, args.fields, args.whilePublished);
 		return { ok: true, email: await reread(ctx, email._id), created: false };
 	},
@@ -395,5 +340,62 @@ export const unpublishForApi = internalMutation({
 			await unpublishTransactionalEmail(ctx, email._id, API_KEY_ACTOR);
 		}
 		return { ok: true, email: await reread(ctx, email._id) };
+	},
+});
+
+export const editBlocksForApi = internalMutation({
+	args: { ...blockEditArgs, slug: v.string() },
+	handler: async (
+		ctx,
+		args
+	): Promise<{ ok: true; result: TransactionalEmailBlocksResult } | RateLimited> => {
+		const token = await spendWriteToken(ctx, args.keyId);
+		if (!token.ok) return token;
+		await assertTransactionalEnabled(ctx);
+		const email = await findOrThrow(ctx, args.slug);
+		assertRevision(email, args.expectedRevision);
+		assertMayChangeEmail(email, args.canPublish);
+		assertWhilePublished(email, args.whilePublished);
+		const { content, linkedBlockIds, issues, operations } = await editStoredBlocks(
+			ctx,
+			email,
+			args.operationsJson,
+			'data'
+		);
+		await applyTransactionalEmailEdit(
+			ctx,
+			email,
+			{ content, linkedBlockIds, forceWhilePublished: args.whilePublished },
+			API_KEY_ACTOR
+		);
+		return { ok: true, result: { email: await reread(ctx, email._id), issues, operations } };
+	},
+});
+
+export const deleteForApi = internalMutation({
+	args: { keyId: v.id('apiKeys'), slug: v.string(), canPublish: v.boolean() },
+	handler: async (ctx, args): Promise<{ ok: true; id: string } | RateLimited> => {
+		const token = await spendWriteToken(ctx, args.keyId);
+		if (!token.ok) return token;
+		await assertTransactionalEnabled(ctx);
+		const email = await findOrThrow(ctx, args.slug);
+		assertMayChangeEmail(email, args.canPublish);
+		await ctx.runMutation(internal.transactional.lifecycle.remove, {
+			emailId: email._id,
+			userId: API_KEY_ACTOR,
+		});
+		return { ok: true, id: email._id };
+	},
+});
+
+export const previewLinkForApi = internalMutation({
+	args: { keyId: v.id('apiKeys'), slug: v.string() },
+	handler: async (ctx, args): Promise<{ ok: true; link: PreviewLink } | RateLimited> => {
+		const token = await spendWriteToken(ctx, args.keyId);
+		if (!token.ok) return token;
+		await assertTransactionalEnabled(ctx);
+		const email = await findOrThrow(ctx, args.slug);
+		const link = await insertShareLink(ctx, { transactionalEmailId: email._id }, API_KEY_ACTOR);
+		return { ok: true, link: { url: link.url, expiresAt: iso(link.expiresAt) } };
 	},
 });

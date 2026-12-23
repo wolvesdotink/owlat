@@ -3,7 +3,7 @@ import { authedQuery, authedMutation } from '../lib/authedFunctions';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { validateStringLength, STRING_LIMITS } from '../lib/inputGuards';
 import { getOrThrow, throwInvalidInput, throwInvalidState } from '../_utils/errors';
-import { API_SCOPES, unknownScopes, tier2OnlyScopes } from './apiScopes';
+import { API_SCOPES, storedKeyScopes, unknownScopes, tier2OnlyScopes } from './apiScopes';
 import { hashApiKey } from './apiKeyAuth';
 import { randomToken } from '../lib/randomToken';
 import { parsePluginId } from '@owlat/plugin-kit';
@@ -41,7 +41,10 @@ export const listByTeam = authedQuery({
 		// and returning it hands an admin-scoped reader an offline brute-force
 		// target. `keyPrefix` (the display prefix) stays so the UI can identify a
 		// key. Mirrors the connected-apps list stripping its sealed hook secret.
-		return keys.map(({ keyHash: _keyHash, ...rest }) => rest);
+		return keys.map(({ keyHash: _keyHash, hasPublishScopeChoice: _choice, ...rest }) => ({
+			...rest,
+			scopes: storedKeyScopes({ scopes: rest.scopes, hasPublishScopeChoice: _choice }),
+		}));
 	},
 });
 
@@ -162,6 +165,7 @@ export const create = authedMutation({
 			keyHash,
 			keyPrefix,
 			scopes: resolvedScopes,
+			hasPublishScopeChoice: true,
 			...(boundPluginId !== undefined ? { pluginId: boundPluginId } : {}),
 			isActive: true,
 			...(expiresAt !== undefined ? { expiresAt } : {}),

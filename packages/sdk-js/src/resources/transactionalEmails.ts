@@ -1,10 +1,15 @@
 import { BaseResource } from './base';
 import type { ApiResponse, CursorPaginatedResponse } from '../types/common';
+import { pagePath, revisionHeader, writePath } from '../utils/content';
 import type {
+	BlockOperation,
 	CreateTransactionalEmailRequest,
+	DeletedResource,
 	ListTemplatesParams,
+	PreviewLink,
 	PutTransactionalEmailRequest,
 	TransactionalEmail,
+	TransactionalEmailBlocksResult,
 	TransactionalEmailSummary,
 	TransactionalEmailWriteOptions,
 	TransactionalEmailWriteResult,
@@ -17,7 +22,8 @@ const emailPath = (slug: string) => `${BASE_PATH}/${encodeURIComponent(slug)}`;
 /**
  * Resource for reading and writing transactional emails: their blocks,
  * translations and variable schema, and whether they are published. Reads need
- * the `templates:read` scope, writes and publishing `templates:write`.
+ * the `templates:read` scope, writes `templates:write`, and publishing or
+ * changing a published email `templates:publish`.
  *
  * A write is checked, sanitised, rendered and scanned as an edit in the editor
  * is. Its result lists what the content check found; a block with an error is
@@ -38,12 +44,8 @@ export class TransactionalEmailsResource extends BaseResource {
 	async list(
 		params?: ListTemplatesParams
 	): Promise<CursorPaginatedResponse<TransactionalEmailSummary>> {
-		const searchParams = new URLSearchParams();
-		if (params?.limit) searchParams.set('limit', String(params.limit));
-		if (params?.cursor) searchParams.set('cursor', params.cursor);
-		const queryString = searchParams.toString();
 		const response = await this.http.get<CursorPaginatedResponse<TransactionalEmailSummary>>(
-			queryString ? `${BASE_PATH}?${queryString}` : BASE_PATH
+			pagePath(BASE_PATH, params)
 		);
 		return response.data;
 	}
@@ -97,11 +99,8 @@ export class TransactionalEmailsResource extends BaseResource {
 		params: PutTransactionalEmailRequest,
 		options?: TransactionalEmailWriteOptions
 	): Promise<TransactionalEmailWriteResult> {
-		const path = options?.whilePublished
-			? `${emailPath(slug)}?whilePublished=true`
-			: emailPath(slug);
 		const response = await this.http.put<ApiResponse<TransactionalEmailWriteResult>>(
-			path,
+			writePath(emailPath(slug), options),
 			params,
 			undefined,
 			revisionHeader(options?.ifRevision)
@@ -136,8 +135,41 @@ export class TransactionalEmailsResource extends BaseResource {
 		);
 		return response.data.data;
 	}
-}
 
-function revisionHeader(revision: number | undefined): string | undefined {
-	return revision === undefined ? undefined : `"${revision}"`;
+	/**
+	 * Change single blocks without sending the rest. The operations are applied
+	 * in order, all of them or none.
+	 *
+	 * @throws {ValidationError} If an operation names a block or saved block that
+	 *   does not exist (`data.operation` is its position in the list)
+	 * @throws {ConflictError} If `ifRevision` is no longer current
+	 */
+	async editBlocks(
+		slug: string,
+		operations: BlockOperation[],
+		options?: TransactionalEmailWriteOptions
+	): Promise<TransactionalEmailBlocksResult> {
+		const response = await this.http.post<ApiResponse<TransactionalEmailBlocksResult>>(
+			writePath(`${emailPath(slug)}/blocks`, options),
+			{ operations },
+			undefined,
+			undefined,
+			revisionHeader(options?.ifRevision)
+		);
+		return response.data.data;
+	}
+
+	/** Make a public link that shows the email as it is now, for someone without an account. */
+	async createPreviewLink(slug: string): Promise<PreviewLink> {
+		const response = await this.http.post<ApiResponse<PreviewLink>>(
+			`${emailPath(slug)}/preview-link`
+		);
+		return response.data.data;
+	}
+
+	/** Delete an email for good. Sends that name it are refused from then on. */
+	async delete(slug: string): Promise<DeletedResource> {
+		const response = await this.http.delete<ApiResponse<DeletedResource>>(emailPath(slug));
+		return response.data.data;
+	}
 }

@@ -97,10 +97,13 @@ function wrapperBuilders(): string[] {
 }
 
 // Exported functions that RETURN a builder call (`publicTokenEndpoint`,
-// `createAuthenticatedHandler`). The body is read up to the first line-anchored
+// `createAuthenticatedHandler`), bare or with properties attached by
+// `Object.assign`. The body is read up to the first line-anchored
 // `}` — conservative: an under-read body surfaces as an unclassified wrapper.
 function factoryBuilders(direct: readonly string[]): string[] {
-	const returnsBuilder = new RegExp(`return\\s+(?:${direct.join('|')})\\s*\\(`);
+	const returnsBuilder = new RegExp(
+		`return\\s+(?:Object\\.assign\\(\\s*)?(?:${direct.join('|')})\\s*\\(`
+	);
 	return [...CONVEX_SOURCES.values()].flatMap((source) =>
 		[...source.matchAll(/export function ([A-Za-z_$][\w$]*)[\s\S]*?\n}/g)].flatMap((match) =>
 			match[1] !== undefined && returnsBuilder.test(match[0]) ? [match[1]] : []

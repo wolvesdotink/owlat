@@ -54,6 +54,22 @@ import type {
 	renderResultSchema,
 	sendTransactionalDryRunSchema,
 } from '../render';
+import type {
+	deletedResourceSchema,
+	editBlocksRequestSchema,
+	previewLinkSchema,
+	templateBlocksResultSchema,
+	templateRequestSchema,
+	templateSummarySchema,
+	transactionalEmailBlocksResultSchema,
+} from '../marketingTemplates';
+import type {
+	campaignSchema,
+	createCampaignRequestSchema,
+	mediaAssetSchema,
+	updateCampaignRequestSchema,
+	uploadMediaRequestSchema,
+} from '../campaigns';
 import type * as T from '../types';
 import type {
 	deliverabilityAlertRaisedWebhookSchema,
@@ -119,6 +135,17 @@ describe('schema and type agreement', () => {
 		>().toEqualTypeOf<T.SavedBlockWriteResult>();
 		expectTypeOf<z.output<typeof renderResultSchema>>().toEqualTypeOf<T.RenderResult>();
 		expectTypeOf<z.output<typeof brandKitSchema>>().toEqualTypeOf<T.BrandKit>();
+		expectTypeOf<z.output<typeof templateSummarySchema>>().toEqualTypeOf<T.TemplateSummary>();
+		expectTypeOf<
+			z.output<typeof templateBlocksResultSchema>
+		>().toEqualTypeOf<T.TemplateBlocksResult>();
+		expectTypeOf<
+			z.output<typeof transactionalEmailBlocksResultSchema>
+		>().toEqualTypeOf<T.TransactionalEmailBlocksResult>();
+		expectTypeOf<z.output<typeof previewLinkSchema>>().toEqualTypeOf<T.PreviewLink>();
+		expectTypeOf<z.output<typeof deletedResourceSchema>>().toEqualTypeOf<T.DeletedResource>();
+		expectTypeOf<z.output<typeof campaignSchema>>().toEqualTypeOf<T.Campaign>();
+		expectTypeOf<z.output<typeof mediaAssetSchema>>().toEqualTypeOf<T.MediaAsset>();
 		expectTypeOf<
 			z.output<typeof sendTransactionalDryRunSchema>
 		>().toEqualTypeOf<T.SendTransactionalDryRun>();
@@ -154,6 +181,21 @@ describe('schema and type agreement', () => {
 		>().toEqualTypeOf<true>();
 		expectTypeOf<
 			RequestAgrees<T.SavedBlockInput, typeof savedBlockUpdateRequestSchema>
+		>().toEqualTypeOf<true>();
+		expectTypeOf<
+			RequestAgrees<T.TemplateInput, typeof templateRequestSchema>
+		>().toEqualTypeOf<true>();
+		expectTypeOf<
+			RequestAgrees<T.EditBlocksRequest, typeof editBlocksRequestSchema>
+		>().toEqualTypeOf<true>();
+		expectTypeOf<
+			RequestAgrees<T.CreateCampaignRequest, typeof createCampaignRequestSchema>
+		>().toEqualTypeOf<true>();
+		expectTypeOf<
+			RequestAgrees<T.UpdateCampaignRequest, typeof updateCampaignRequestSchema>
+		>().toEqualTypeOf<true>();
+		expectTypeOf<
+			RequestAgrees<T.UploadMediaRequest, typeof uploadMediaRequestSchema>
 		>().toEqualTypeOf<true>();
 		expectTypeOf<
 			RequestAgrees<T.RenderRequest, typeof renderRequestSchema>

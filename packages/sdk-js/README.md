@@ -310,8 +310,9 @@ const { requestedAt } = await owlat.domains.verify('news.example.com');
 ### Templates
 
 Transactional emails and saved blocks: read, write and publish. Reads need the
-`templates:read` scope, writes `templates:write`. A read is the export, and
-`upsert` takes it back unchanged.
+`templates:read` scope, writes `templates:write`, and publishing or changing a
+published email `templates:publish`. A read is the export, and `upsert` takes it
+back unchanged.
 
 ```typescript
 const email = await owlat.transactionalEmails.get('order-confirmation');
@@ -324,6 +325,27 @@ await owlat.transactionalEmails.publish('order-confirmation');
 const { data: savedBlocks } = await owlat.savedBlocks.list();
 ```
 
+`editBlocks` changes single blocks without sending the rest. The operations run
+in order, all of them or none: `update`, `replace`, `insert`,
+`insert_saved_block`, `move`, `remove` and `detach`. A saved block goes in
+linked, so it follows later changes, unless you pass `linked: false`.
+
+```typescript
+await owlat.transactionalEmails.editBlocks(
+	'order-confirmation',
+	[
+		{ op: 'update', blockId: 'intro', content: { html: '<p>Thank you!</p>' } },
+		{ op: 'insert_saved_block', savedBlockId: savedBlocks[0].id, position: { after: 'intro' } },
+	],
+	{ ifRevision: email.revision }
+);
+```
+
+`owlat.templates` holds the marketing templates campaigns and automations send,
+with the same calls by ID: `list`, `get`, `create`, `update`, `editBlocks`,
+`publish`, `unpublish` and `delete`. `createPreviewLink` on either resource
+returns a public page for someone without an account.
+
 `render.email` renders blocks the way this instance stores them, without
 storing anything: the HTML, the text body, the issues a write would report and
 a health score. With `dataVariables` it composes the email as a send would.
@@ -334,6 +356,26 @@ const { html, issues, sendRefusal } = await owlat.render.email({
 	subject: 'Your order {{orderNumber}}',
 	blocks: email.blocks,
 	dataVariables: { orderNumber: 'A-1001' },
+});
+```
+
+### Campaigns and media
+
+`owlat.campaigns` drafts campaigns (`campaigns:read`, `campaigns:write`). It
+changes and deletes drafts only, and cannot schedule or send: a person does that
+in the app. `owlat.media` uploads images for image blocks (`media:read`,
+`media:write`).
+
+```typescript
+const image = await owlat.media.upload({
+	filename: 'spring.png',
+	contentType: 'image/png',
+	contentBase64: bytes.toString('base64'),
+});
+const campaign = await owlat.campaigns.create({
+	name: 'Spring launch',
+	templateId: template.id,
+	audience: { kind: 'topic', topicId: 'topic_123' },
 });
 ```
 

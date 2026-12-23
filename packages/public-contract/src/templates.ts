@@ -45,7 +45,7 @@ export const emailBlockSchema = z
 	})
 	.meta(blockMeta);
 
-const emailBlockInputSchema = z
+export const emailBlockInputSchema = z
 	.looseObject(
 		{
 			id: z.string({ error: 'A block id must be a string' }).optional(),
@@ -76,18 +76,20 @@ export const emailTranslationSchema = z.strictObject({
 	}),
 });
 
+export const translatedBlocksInputSchema = z
+	.record(
+		z.string(),
+		z.object(translatedBlockTextShape, {
+			error: 'Each translated block must be an object of html, buttonText and alt',
+		}),
+		{ error: 'A translation needs a blocks object' }
+	)
+	.optional();
+
 const emailTranslationInputSchema = z.object(
 	{
 		subject: z.string({ error: 'A translation subject must be a string' }).nullish(),
-		blocks: z
-			.record(
-				z.string(),
-				z.object(translatedBlockTextShape, {
-					error: 'Each translated block must be an object of html, buttonText and alt',
-				}),
-				{ error: 'A translation needs a blocks object' }
-			)
-			.optional(),
+		blocks: translatedBlocksInputSchema,
 	},
 	{ error: 'Each translation must be an object' }
 );
@@ -117,7 +119,8 @@ const dataVariableExamplesDescription = `Sample data per variable, for the edito
 export const languageCode = (message: string) =>
 	z.string({ error: message }).regex(LANGUAGE_CODE_PATTERN, { error: message });
 
-export const transactionalEmailInputShape = {
+/** The fields transactional emails and marketing templates write alike. */
+export const templateContentShape = {
 	name: requiredString('name is required', 'name must be a string').max(TEMPLATE_NAME_MAX_LENGTH, {
 		error: `name must be at most ${TEMPLATE_NAME_MAX_LENGTH} characters`,
 	}),
@@ -128,6 +131,11 @@ export const transactionalEmailInputShape = {
 		})
 		.optional(),
 	blocks: blocksInputSchema,
+	defaultLanguage: languageCode('defaultLanguage must be a language code such as en').optional(),
+};
+
+export const transactionalEmailInputShape = {
+	...templateContentShape,
 	translations: z
 		.record(
 			languageCode('A translation must be keyed by a language code'),
@@ -155,7 +163,6 @@ export const transactionalEmailInputShape = {
 		.meta({
 			description: `${dataVariableExamplesDescription} Left out, each stored example stays while it still matches its variable's type, also after a retype; an empty object clears them.`,
 		}),
-	defaultLanguage: languageCode('defaultLanguage must be a language code such as en').optional(),
 	showUnsubscribe: z.boolean({ error: 'showUnsubscribe must be a boolean' }).optional(),
 };
 
