@@ -9,6 +9,7 @@
 import { moduleFor, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import type { EmailTheme } from '@owlat/shared';
 import { brandKitEmailTheme, resolveBrandKitDesign } from '@owlat/shared/brandKit';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import type { QueryCtx } from '../_generated/server';
 import { throwInvalidInput } from '../_utils/errors';
 import { parseContentBlocks } from '../emailBlocks/consumers';
@@ -95,6 +96,7 @@ export function renderPublishableEmail(
 		variableType,
 		theme,
 		lang: row.defaultLanguage,
+		direction: languageDirection(row.defaultLanguage),
 		assetBaseUrl,
 		sendTimeBlockLogic,
 		preheaderText: row.previewText,
@@ -128,6 +130,7 @@ export function renderPublishableEmail(
 							variableType,
 							theme,
 							lang,
+							direction: languageDirection(lang),
 							assetBaseUrl,
 							sendTimeBlockLogic,
 							// A language without its own preview text keeps the default's; the

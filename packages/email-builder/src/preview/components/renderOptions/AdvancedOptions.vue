@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 import { PlusIcon, TrashIcon } from '@coolicons/vue';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 import SettingsAccordion from './SettingsAccordion.vue';
 import { useRenderOptionsDraft } from './useRenderOptionsDraft';
@@ -44,7 +45,10 @@ const { local, emitUpdate, addFontUrl, removeFontUrl } = useRenderOptionsDraft()
 				type="text"
 				class="ep-settings-input"
 				placeholder="en"
-				@change="emitUpdate()"
+				@change="
+					local.direction = languageDirection(local.lang);
+					emitUpdate();
+				"
 			/>
 		</div>
 

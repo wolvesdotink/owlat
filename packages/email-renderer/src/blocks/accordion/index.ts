@@ -60,6 +60,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 		const iconColor = escapeCss(content.iconColor || '#666666');
 		const sectionBorder = escapeCss(content.sectionBorderColor || '#e0e0e0');
 		const borderRadius = px(content.borderRadius, 0);
+		const arrowSide = ctx.direction === 'rtl' ? 'left' : 'right';
 		const headerFontFamily = escapeCss(ctx.theme.fontFamily);
 		// One radio group per Block: a shared name would let a second single-open
 		// accordion in the same email close this one's open section.
@@ -91,7 +92,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 					`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${headerBg};padding:0;mso-padding-alt:12px 16px">` +
 					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily}">` +
 					hideFromOutlook(
-						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:right;color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
+						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:${arrowSide};color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
 					) +
 					`${escapeHtml(section.title)}</label></td></tr></table>` +
 					`<table class="owlat-acc-content" width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="background-color:${contentBg};padding:${CONTENT_PADDING}px">` +

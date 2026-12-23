@@ -326,6 +326,10 @@
 			"types": "./src/html.ts",
 			"import": "./src/html.ts"
 		},
+		"./languageDirection": {
+			"types": "./src/languageDirection.ts",
+			"import": "./src/languageDirection.ts"
+		},
 		"./appLocales": {
 			"types": "./src/appLocales.ts",
 			"import": "./src/appLocales.ts"

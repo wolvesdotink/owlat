@@ -21,6 +21,7 @@ import { internal } from '../_generated/api';
 import type { EditorBlock } from '@owlat/shared';
 import { escapeHtml } from '@owlat/shared/html';
 import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
+import { languageDirection } from '@owlat/shared/languageDirection';
 import { buildMessageId, buildRfc822, type DraftRow } from './rfc822';
 import { getOptional } from '../lib/env';
 import { logError } from '../lib/runtimeLog';
@@ -198,7 +199,10 @@ async function renderAndDeliver(
 	});
 	if (digest) blocks.push(...digestBlocks({ digest: digest.email, copy, baseUrl }));
 	if (entry.senders) blocks.push(...sendersBlocks({ senders: entry.senders, copy, baseUrl }));
-	const bodyHtml = renderEmailHtml(blocks, { lang: locale });
+	const bodyHtml = renderEmailHtml(blocks, {
+		lang: locale,
+		direction: languageDirection(locale),
+	});
 	const bodyText = renderPlainText(blocks);
 	const domain = entry.address.split('@')[1] ?? 'localhost';
 	const rfc822MessageId = buildMessageId(domain);
