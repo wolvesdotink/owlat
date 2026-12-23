@@ -34,6 +34,16 @@ describe('workbench scope', () => {
 		).toBe(null);
 	});
 
+	it('waits for the inbox list instead of settling on the team inbox', () => {
+		// The team tab comes from a flag, so it can be known before the inboxes.
+		const early = { available: ['team'], shown: ['team'], isLoading: true };
+		expect(pickWorkbenchScope({ requested: undefined, remembered: null, ...early })).toBe(null);
+		expect(pickWorkbenchScope({ requested: undefined, remembered: 'mb_me', ...early })).toBe(null);
+		// A tab the viewer asked for or used last opens at once.
+		expect(pickWorkbenchScope({ requested: 'team', remembered: null, ...early })).toBe('team');
+		expect(pickWorkbenchScope({ requested: undefined, remembered: 'team', ...early })).toBe('team');
+	});
+
 	it('lists inboxes that are not hidden, keeps the open one, then the team inbox', () => {
 		expect(
 			workbenchTabs({
