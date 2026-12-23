@@ -5,7 +5,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { useListPage, type ListSortOption } from '~/composables/useListPage';
 import { BlocksIcon, PlusIcon } from '@coolicons/vue';
 
-type BlockRow = FunctionReturnType<typeof api.emailBlocks.blocks.list>[number];
+type BlockRow = FunctionReturnType<typeof api.emailBlocks.blocks.listCards>[number];
 
 const { t } = useI18n();
 
@@ -69,7 +69,7 @@ const {
 	isLoading: blocksLoading,
 	error: blocksError,
 	refetch: refetchBlocks,
-} = useOrganizationQuery(api.emailBlocks.blocks.list, () => ({
+} = useOrganizationQuery(api.emailBlocks.blocks.listCards, () => ({
 	search: list.debouncedSearch || undefined,
 	sortBy: list.currentSort.value,
 }));

@@ -9,10 +9,11 @@
  * `update_block_usage_counts` effect routed through the module.
  */
 
-import { v } from 'convex/values';
+import { v, type ObjectType } from 'convex/values';
 import { authedMutation, authedQuery } from '../lib/authedFunctions';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
+import type { QueryCtx } from '../_generated/server';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { throwNotFound } from '../_utils/errors';
 import { isRecord } from '@owlat/shared/utils/guards';
@@ -69,45 +70,62 @@ export const getStatsByTeam = authedQuery({
 	},
 });
 
+const listArgs = {
+	search: v.optional(v.string()),
+	sortBy: v.optional(v.union(v.literal('recent'), v.literal('mostUsed'), v.literal('name'))),
+};
+
+/** The saved blocks matching a search, in the asked-for order, with their block count. */
+async function readBlocks(ctx: QueryCtx, args: ObjectType<typeof listArgs>) {
+	let blocks = await ctx.db.query('emailBlocks').collect();
+	// bounded: emailBlocks is intrinsically small (one row per saved block)
+
+	if (args.search) {
+		const search = args.search.toLowerCase().trim();
+		blocks = blocks.filter((b) => {
+			const name = b.name.toLowerCase();
+			const description = (b.description || '').toLowerCase();
+			return name.includes(search) || description.includes(search);
+		});
+	}
+
+	const sortBy = args.sortBy || 'recent';
+	switch (sortBy) {
+		case 'mostUsed':
+			blocks.sort((a, b) => b.usageCount - a.usageCount);
+			break;
+		case 'name':
+			blocks.sort((a, b) => a.name.localeCompare(b.name));
+			break;
+		case 'recent':
+		default:
+			blocks.sort((a, b) => b.updatedAt - a.updatedAt);
+			break;
+	}
+
+	return blocks.map((block) => ({
+		...block,
+		blockCount: getBlockCount(block.content),
+	}));
+}
+
 // all-members: the saved-block library every role inserts into emails;
 // writing it needs templates:manage.
 export const list = authedQuery({
-	args: {
-		search: v.optional(v.string()),
-		sortBy: v.optional(v.union(v.literal('recent'), v.literal('mostUsed'), v.literal('name'))),
-	},
-	handler: async (ctx, args) => {
-		let blocks = await ctx.db.query('emailBlocks').collect();
-		// bounded: emailBlocks is intrinsically small (one row per saved block)
+	args: listArgs,
+	handler: async (ctx, args) => await readBlocks(ctx, args),
+});
 
-		if (args.search) {
-			const search = args.search.toLowerCase().trim();
-			blocks = blocks.filter((b) => {
-				const name = b.name.toLowerCase();
-				const description = (b.description || '').toLowerCase();
-				return name.includes(search) || description.includes(search);
-			});
-		}
-
-		const sortBy = args.sortBy || 'recent';
-		switch (sortBy) {
-			case 'mostUsed':
-				blocks.sort((a, b) => b.usageCount - a.usageCount);
-				break;
-			case 'name':
-				blocks.sort((a, b) => a.name.localeCompare(b.name));
-				break;
-			case 'recent':
-			default:
-				blocks.sort((a, b) => b.updatedAt - a.updatedAt);
-				break;
-		}
-
-		return blocks.map((block) => ({
-			...block,
-			blockCount: getBlockCount(block.content),
-		}));
-	},
+/**
+ * The library page's cards. They show a block's name and numbers, never its
+ * design, so `content` stays behind; the editor's picker, which inserts the
+ * design, reads `list`.
+ */
+// all-members: the same rows as `list`, with less on each.
+export const listCards = authedQuery({
+	args: listArgs,
+	handler: async (ctx, args) =>
+		(await readBlocks(ctx, args)).map(({ content: _content, ...card }) => card),
 });
 
 // ─── Write mutations — thin shells that delegate to the module ──────────────

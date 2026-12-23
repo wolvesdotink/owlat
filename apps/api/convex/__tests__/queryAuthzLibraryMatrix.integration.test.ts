@@ -201,6 +201,7 @@ const ROWS: Record<string, MatrixRow<LibrarySeed>> = {
 	'emailBlocks.blocks.get': member(api.emailBlocks.blocks.get, (s) => ({ blockId: s.blockId })),
 	'emailBlocks.blocks.getStatsByTeam': member(api.emailBlocks.blocks.getStatsByTeam),
 	'emailBlocks.blocks.list': member(api.emailBlocks.blocks.list),
+	'emailBlocks.blocks.listCards': member(api.emailBlocks.blocks.listCards),
 	'emailTemplates.emails.get': member(api.emailTemplates.emails.get, (s) => ({
 		templateId: s.templateId,
 	})),
@@ -286,7 +287,7 @@ const ROWS: Record<string, MatrixRow<LibrarySeed>> = {
 
 describe('query authorization matrix: audience, library, delivery and settings reads', () => {
 	it('covers every reviewed definition', () => {
-		expect(Object.keys(ROWS)).toHaveLength(47);
+		expect(Object.keys(ROWS)).toHaveLength(48);
 	});
 
 	describeQueryMatrix(ROWS, libraryHarness);

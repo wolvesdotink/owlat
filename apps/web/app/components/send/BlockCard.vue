@@ -18,7 +18,7 @@ import {
 	TrashIcon,
 } from '@coolicons/vue';
 
-type BlockRow = FunctionReturnType<typeof api.emailBlocks.blocks.list>[number];
+type BlockRow = FunctionReturnType<typeof api.emailBlocks.blocks.listCards>[number];
 
 defineProps<{
 	block: BlockRow;

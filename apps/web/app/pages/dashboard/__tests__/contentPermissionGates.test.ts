@@ -306,7 +306,7 @@ describe('topics list', () => {
 describe('blocks list', () => {
 	// The list goes through the organization-gated query; the stats query next
 	// to it resolves empty.
-	const BLOCKS_LIST = getFunctionName(api.emailBlocks.blocks.list);
+	const BLOCKS_LIST = getFunctionName(api.emailBlocks.blocks.listCards);
 	const blocksQuery = {
 		useOrganizationQuery: (query: FunctionReference<'query'>) =>
 			queryResult(getFunctionName(query) === BLOCKS_LIST ? BLOCKS : null),
