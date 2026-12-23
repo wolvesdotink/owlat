@@ -1,3 +1,4 @@
+import { relativeTimeFormatter } from '~/utils/formatters';
 import { compactRelativeTime, isSameYear, relativeTimeParts } from '~/utils/relativeTime';
 
 /** The named date/time styles from `i18n/formats.ts`. */
@@ -80,11 +81,6 @@ export function useFormat() {
 		return d(date, 'time');
 	}
 
-	/** `Intl.RelativeTimeFormat` for the active locale, in the given style. */
-	function relativeFormatter(style: Intl.RelativeTimeFormatStyle): Intl.RelativeTimeFormat {
-		return new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto', style });
-	}
-
 	/**
 	 * "2 hours ago" / "in 3 days", in the reader's language and with the
 	 * reader's plural rules. `numeric: 'auto'` is what turns "1 day ago" into
@@ -96,7 +92,7 @@ export function useFormat() {
 		if (date === null) return never();
 		if (date === undefined) return invalidDate();
 		const { value: amount, unit } = relativeTimeParts(date.getTime(), Date.now());
-		return relativeFormatter('long').format(amount, unit);
+		return relativeTimeFormatter(locale.value, 'long').format(amount, unit);
 	}
 
 	/**
@@ -111,7 +107,10 @@ export function useFormat() {
 		if (timestamp === undefined || timestamp === null) return options.emptyLabel ?? never();
 		const rendered = compactRelativeTime(timestamp, Date.now());
 		if (rendered.kind === 'date') return formatDate(rendered.at, 'short');
-		return relativeFormatter('narrow').format(rendered.parts.value, rendered.parts.unit);
+		return relativeTimeFormatter(locale.value, 'narrow').format(
+			rendered.parts.value,
+			rendered.parts.unit
+		);
 	}
 
 	/** A grouped number. "1,234" in English, "1.234" in German. */

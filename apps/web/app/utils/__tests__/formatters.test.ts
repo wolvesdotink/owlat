@@ -257,3 +257,36 @@ describe('formatFileSize', () => {
 		expect(formatFileSize(...(args as [number | null | undefined, number?]))).toBe(expected);
 	});
 });
+
+describe('the Intl formatters', () => {
+	it('are built once per language and style, not once per value', () => {
+		const built = [
+			vi.spyOn(Intl, 'DateTimeFormat'),
+			vi.spyOn(Intl, 'NumberFormat'),
+			vi.spyOn(Intl, 'RelativeTimeFormat'),
+		];
+		try {
+			// A language no other test in this file uses, so nothing is cached yet.
+			const locale = 'fr-CA';
+			for (let i = 0; i < 100; i++) {
+				formatDate(at(-i * DAY), 'short', locale);
+				formatDateTime(at(-i * DAY), locale);
+				formatTime(at(-i * MINUTE), locale);
+				formatNumber(i * 1000, locale);
+				formatCompactNumber(i * 1000, locale);
+				formatRelativeTime(at(-i * HOUR));
+			}
+			expect(built.map((spy) => spy.mock.calls.length)).toEqual([3, 2, expect.any(Number)]);
+			expect(built[2]!.mock.calls.length).toBeLessThanOrEqual(1);
+		} finally {
+			for (const spy of built) spy.mockRestore();
+		}
+	});
+
+	it('keep the styles and the languages apart', () => {
+		expect(formatDate(NOW, 'short', 'en-US')).not.toBe(formatDate(NOW, 'long', 'en-US'));
+		expect(formatNumber(1234.5, 'en-US')).toBe('1,234.5');
+		expect(formatNumber(1234.5, 'de-DE')).toBe('1.234,5');
+		expect(formatCompactNumber(1200, 'en-US')).toBe('1.2K');
+	});
+});
