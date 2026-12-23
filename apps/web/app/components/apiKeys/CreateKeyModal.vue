@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { CircleWarningIcon } from '@coolicons/vue';
+import {
+	CheckIcon,
+	CircleWarningIcon,
+	PaperPlaneIcon,
+	RobotIcon,
+	Slider1Icon,
+	UsersIcon,
+} from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
+import {
+	API_ACCESS_GROUPS,
+	API_KEY_PURPOSE_SCOPES,
+	grantedAccess,
+	type ApiKeyPurpose,
+} from '~/lib/apiKeyAccess';
 
-defineProps<{
+const props = defineProps<{
 	open: boolean;
 	isCreating: boolean;
-	/** Field-bound create error, shown above the name input. */
+	/** The create error, shown beside the submit button. */
 	error: string | null;
 	/** The page's draft; the inputs write into it in place. */
 	form: { name: string; scopes: string[] };
@@ -14,108 +27,53 @@ defineProps<{
 const emit = defineEmits<{ close: []; submit: [] }>();
 
 const { t } = useI18n();
+const base = 'dashboard.admin.team.api.index';
 
-// Scopes are least-privilege by construction: the operator must pick at least
-// one, and the key carries exactly those (the backend rejects an empty list).
-// Mirrors the canonical vocabulary in apps/api/convex/auth/apiScopes.ts; the
-// backend validates against it, so a drift here can only under-offer, never
-// grant an unknown scope.
-const AVAILABLE_SCOPES = computed<
-	ReadonlyArray<{ value: string; label: string; description: string }>
->(() => [
-	{
-		value: 'contacts:read',
-		label: t('dashboard.admin.team.api.index.scopes.contactsRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.contactsRead.description'),
-	},
-	{
-		value: 'contacts:write',
-		label: t('dashboard.admin.team.api.index.scopes.contactsWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.contactsWrite.description'),
-	},
-	{
-		value: 'events:write',
-		label: t('dashboard.admin.team.api.index.scopes.eventsWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.eventsWrite.description'),
-	},
-	{
-		value: 'transactional:send',
-		label: t('dashboard.admin.team.api.index.scopes.transactionalSend.label'),
-		description: t('dashboard.admin.team.api.index.scopes.transactionalSend.description'),
-	},
-	{
-		value: 'topics:write',
-		label: t('dashboard.admin.team.api.index.scopes.topicsWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.topicsWrite.description'),
-	},
-	{
-		value: 'topics:read',
-		label: t('dashboard.admin.team.api.index.scopes.topicsRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.topicsRead.description'),
-	},
-	{
-		value: 'status:read',
-		label: t('dashboard.admin.team.api.index.scopes.statusRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.statusRead.description'),
-	},
-	{
-		value: 'templates:read',
-		label: t('dashboard.admin.team.api.index.scopes.templatesRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.templatesRead.description'),
-	},
-	{
-		value: 'templates:write',
-		label: t('dashboard.admin.team.api.index.scopes.templatesWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.templatesWrite.description'),
-	},
-	{
-		value: 'templates:publish',
-		label: t('dashboard.admin.team.api.index.scopes.templatesPublish.label'),
-		description: t('dashboard.admin.team.api.index.scopes.templatesPublish.description'),
-	},
-	{
-		value: 'campaigns:read',
-		label: t('dashboard.admin.team.api.index.scopes.campaignsRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.campaignsRead.description'),
-	},
-	{
-		value: 'campaigns:write',
-		label: t('dashboard.admin.team.api.index.scopes.campaignsWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.campaignsWrite.description'),
-	},
-	{
-		value: 'media:read',
-		label: t('dashboard.admin.team.api.index.scopes.mediaRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.mediaRead.description'),
-	},
-	{
-		value: 'media:write',
-		label: t('dashboard.admin.team.api.index.scopes.mediaWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.mediaWrite.description'),
-	},
-	{
-		value: 'brand-kit:read',
-		label: t('dashboard.admin.team.api.index.scopes.brandKitRead.label'),
-		description: t('dashboard.admin.team.api.index.scopes.brandKitRead.description'),
-	},
-	{
-		value: 'brand-kit:write',
-		label: t('dashboard.admin.team.api.index.scopes.brandKitWrite.label'),
-		description: t('dashboard.admin.team.api.index.scopes.brandKitWrite.description'),
-	},
-	{
-		value: 'domains:verify',
-		label: t('dashboard.admin.team.api.index.scopes.domainsVerify.label'),
-		description: t('dashboard.admin.team.api.index.scopes.domainsVerify.description'),
-	},
-]);
+const PURPOSES = [
+	{ value: 'agent', icon: RobotIcon },
+	{ value: 'send', icon: PaperPlaneIcon },
+	{ value: 'contacts', icon: UsersIcon },
+	{ value: 'custom', icon: Slider1Icon },
+] as const;
+
+// Nothing is preselected: what a key may do is always the operator's decision.
+const purpose = ref<ApiKeyPurpose | null>(null);
+watch(
+	() => props.open,
+	(open) => {
+		if (open) purpose.value = null;
+	}
+);
+
+function choose(next: ApiKeyPurpose) {
+	purpose.value = next;
+	// Custom keeps the scopes chosen so far, as a start to adjust from.
+	if (next !== 'custom') props.form.scopes = [...API_KEY_PURPOSE_SCOPES[next]];
+}
+
+const purposeInputs = ref<HTMLInputElement[]>([]);
+
+/** The button goes away with the summary, so focus moves to the choice it made. */
+async function adjust() {
+	choose('custom');
+	await nextTick();
+	purposeInputs.value.find((input) => input.value === 'custom')?.focus();
+}
+
+const granted = computed(() =>
+	grantedAccess(props.form.scopes).map((row) => ({
+		key: row.key,
+		area: t(`${base}.form.areas.${row.key}.label`),
+		verbs: row.scopes.map(({ verb }) => t(`${base}.form.verbs.${verb}`)).join(', '),
+	}))
+);
 </script>
 
 <template>
 	<UiModal
 		:open="open"
 		:title="t('dashboard.admin.team.api.index.createKey')"
-		size="md"
+		size="lg"
 		:closable="!isCreating"
 		:persistent="isCreating"
 		@update:open="
@@ -124,20 +82,8 @@ const AVAILABLE_SCOPES = computed<
 			}
 		"
 	>
-		<!-- Form -->
-		<form @submit.prevent="emit('submit')">
-			<!-- Error -->
-			<div
-				v-if="error"
-				role="alert"
-				class="mb-4 p-3 rounded-lg bg-error-subtle border border-error/20 flex items-start gap-3"
-			>
-				<CircleWarningIcon class="w-5 h-5 text-error shrink-0 mt-0.5" />
-				<p class="text-sm text-error">{{ error }}</p>
-			</div>
-
-			<!-- Name Field -->
-			<div class="mb-6">
+		<form class="space-y-6" @submit.prevent="emit('submit')">
+			<div>
 				<label for="key-name" class="label">
 					{{ t('common.name') }} <span class="text-error" aria-hidden="true">*</span>
 				</label>
@@ -148,47 +94,161 @@ const AVAILABLE_SCOPES = computed<
 					:placeholder="t('dashboard.admin.team.api.index.form.namePlaceholder')"
 					class="input"
 					aria-required="true"
-					aria-describedby="key-name-help"
 					:disabled="isCreating"
 				/>
-				<p id="key-name-help" class="mt-1 text-xs text-text-tertiary">
-					{{ t('dashboard.admin.team.api.index.form.nameHelp') }}
-				</p>
 			</div>
 
-			<!-- Scopes Field -->
-			<div role="group" aria-labelledby="key-scopes-label">
-				<span id="key-scopes-label" class="label"
-					>{{ t('dashboard.admin.team.api.index.form.scopesLabel') }}
-					<span class="text-error" aria-hidden="true">*</span></span
-				>
-				<p class="mb-2 text-xs text-text-tertiary">
-					{{ t('dashboard.admin.team.api.index.form.scopesHelp') }}
-				</p>
-				<div class="space-y-2">
+			<fieldset :disabled="isCreating">
+				<legend class="label">
+					{{ t('dashboard.admin.team.api.index.form.purposeLabel') }}
+					<span class="text-error" aria-hidden="true">*</span>
+				</legend>
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<label
-						v-for="scope in AVAILABLE_SCOPES"
-						:key="scope.value"
-						class="flex items-start gap-3 p-3 rounded-lg shadow-surface-1 cursor-pointer hover:bg-bg-surface-hover has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
-						:class="{ 'opacity-60 cursor-not-allowed': isCreating }"
+						v-for="option in PURPOSES"
+						:key="option.value"
+						class="rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
+						:class="[
+							purpose === option.value
+								? 'border-brand bg-brand/10'
+								: 'border-border-subtle hover:border-border-default',
+							isCreating ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
+						]"
 					>
 						<input
-							v-model="form.scopes"
-							type="checkbox"
-							:value="scope.value"
-							:disabled="isCreating"
-							class="mt-0.5 shrink-0"
+							ref="purposeInputs"
+							type="radio"
+							name="key-purpose"
+							class="sr-only"
+							:value="option.value"
+							:checked="purpose === option.value"
+							@change="choose(option.value)"
 						/>
-						<span>
-							<span class="block text-sm font-medium text-text-primary">{{ scope.label }}</span>
-							<span class="block text-xs text-text-tertiary">{{ scope.description }}</span>
+						<span class="mb-1 flex items-center gap-2">
+							<component
+								:is="option.icon"
+								class="h-4 w-4 shrink-0 text-text-secondary"
+								aria-hidden="true"
+							/>
+							<span class="text-sm font-medium text-text-primary">{{
+								t(`${base}.form.purposes.${option.value}.label`)
+							}}</span>
+							<CheckIcon
+								v-if="purpose === option.value"
+								class="ml-auto h-4 w-4 shrink-0 text-brand"
+								aria-hidden="true"
+							/>
 						</span>
+						<span class="block text-xs text-text-secondary">{{
+							t(`${base}.form.purposes.${option.value}.description`)
+						}}</span>
 					</label>
 				</div>
+			</fieldset>
+
+			<!-- A purpose names its access; the toggles are one click away. -->
+			<section
+				v-if="purpose && purpose !== 'custom'"
+				class="rounded-xl bg-bg-surface p-4"
+				data-testid="key-access-summary"
+			>
+				<div class="mb-2 flex items-center justify-between gap-3">
+					<h3 class="text-sm font-medium text-text-primary">
+						{{ t('dashboard.admin.team.api.index.form.accessLabel') }}
+					</h3>
+					<UiButton
+						variant="ghost"
+						size="sm"
+						type="button"
+						:disabled="isCreating"
+						class="-mr-3"
+						@click="adjust"
+					>
+						{{ t('dashboard.admin.team.api.index.form.adjust') }}
+					</UiButton>
+				</div>
+				<dl class="space-y-1 text-sm">
+					<div v-for="row in granted" :key="row.key" class="flex justify-between gap-4">
+						<dt class="text-text-secondary">{{ row.area }}</dt>
+						<dd class="text-right text-text-primary">{{ row.verbs }}</dd>
+					</div>
+				</dl>
+			</section>
+
+			<div v-else-if="purpose === 'custom'" class="space-y-5">
+				<section v-for="group in API_ACCESS_GROUPS" :key="group.key">
+					<h3 class="mb-1 text-xs font-medium text-text-tertiary">
+						{{ t(`${base}.form.groups.${group.key}`) }}
+					</h3>
+					<div class="divide-y divide-border-subtle">
+						<div
+							v-for="row in group.rows"
+							:key="row.key"
+							role="group"
+							:aria-labelledby="`key-area-${row.key}`"
+							class="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+						>
+							<div class="min-w-0">
+								<p :id="`key-area-${row.key}`" class="text-sm font-medium text-text-primary">
+									{{ t(`${base}.form.areas.${row.key}.label`) }}
+								</p>
+								<p class="text-xs text-text-tertiary">
+									{{ t(`${base}.form.areas.${row.key}.description`) }}
+								</p>
+							</div>
+							<div class="flex shrink-0 gap-1.5">
+								<!-- The API's own scope name, which the docs and a 403 answer use. -->
+								<UiTooltip
+									v-for="scope in row.scopes"
+									:key="scope.scope"
+									:text="`${t(`${base}.scopes.${scope.key}.description`)} (${scope.scope})`"
+								>
+									<label
+										class="inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand pointer-coarse:min-h-11"
+										:class="[
+											form.scopes.includes(scope.scope)
+												? 'border-brand bg-brand/10 text-text-primary'
+												: 'border-border-subtle text-text-secondary hover:border-border-default',
+											isCreating ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
+										]"
+									>
+										<input
+											v-model="form.scopes"
+											type="checkbox"
+											class="sr-only"
+											:value="scope.scope"
+											:disabled="isCreating"
+											:aria-label="t(`${base}.scopes.${scope.key}.label`)"
+										/>
+										<!-- Always takes its space, so ticking one does not move the others. -->
+										<span
+											class="flex h-3.5 w-3.5 items-center justify-center rounded-sm border"
+											:class="
+												form.scopes.includes(scope.scope) ? 'border-brand' : 'border-border-default'
+											"
+											aria-hidden="true"
+										>
+											<CheckIcon
+												v-if="form.scopes.includes(scope.scope)"
+												class="h-3 w-3 text-brand"
+											/>
+										</span>
+										{{ t(`${base}.form.verbs.${scope.verb}`) }}
+									</label>
+								</UiTooltip>
+							</div>
+						</div>
+					</div>
+				</section>
 			</div>
 		</form>
 
 		<template #footer>
+			<!-- Beside the button, because the form above can be scrolled away. -->
+			<p v-if="error" role="alert" class="flex w-full items-start gap-2 text-sm text-error">
+				<CircleWarningIcon class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+				{{ error }}
+			</p>
 			<UiButton variant="secondary" type="button" :disabled="isCreating" @click="emit('close')">
 				{{ t('common.cancel') }}
 			</UiButton>

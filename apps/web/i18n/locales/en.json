@@ -10983,13 +10983,81 @@
 							"title": "No API keys yet"
 						},
 						"form": {
+							"accessLabel": "Access",
+							"adjust": "Adjust",
+							"areas": {
+								"brandKit": {
+									"description": "Colours, fonts and footer",
+									"label": "Brand kit"
+								},
+								"campaigns": {
+									"description": "Drafts only when writing",
+									"label": "Campaigns"
+								},
+								"contacts": {
+									"description": "People and their details",
+									"label": "Contacts"
+								},
+								"delivery": {
+									"description": "Whether this instance can send",
+									"label": "Sending setup"
+								},
+								"events": {
+									"description": "Can trigger automations",
+									"label": "Events"
+								},
+								"media": {
+									"description": "Images and files",
+									"label": "Media"
+								},
+								"templates": {
+									"description": "Emails and saved blocks",
+									"label": "Templates"
+								},
+								"topics": {
+									"description": "Who is subscribed to what",
+									"label": "Topics"
+								},
+								"transactional": {
+									"description": "Send them and see their delivery",
+									"label": "Transactional emails"
+								}
+							},
 							"creating": "Creating...",
+							"groups": {
+								"audience": "Audience",
+								"content": "Emails and content",
+								"sending": "Sending"
+							},
 							"nameAriaLabel": "API key name",
-							"nameHelp": "Give your API key a descriptive name to identify its purpose.",
 							"namePlaceholder": "e.g., Production, Development, CI/CD",
-							"scopesHelp": "Grant only the permissions this key needs. A compromised key can do nothing beyond its scopes.",
-							"scopesLabel": "Scopes",
-							"submit": "Create key"
+							"purposeLabel": "What is this key for?",
+							"purposes": {
+								"agent": {
+									"description": "Reads and drafts emails and campaigns. Publishing and sending stay with you.",
+									"label": "AI agent"
+								},
+								"contacts": {
+									"description": "Keeps contacts and topics up to date from your CRM or signup form.",
+									"label": "Sync contacts"
+								},
+								"custom": {
+									"description": "Choose exactly what the key can do.",
+									"label": "Custom"
+								},
+								"send": {
+									"description": "Order confirmations, password resets and other transactional emails.",
+									"label": "Send emails from your app"
+								}
+							},
+							"submit": "Create key",
+							"verbs": {
+								"check": "Check DNS",
+								"publish": "Publish",
+								"read": "Read",
+								"send": "Send",
+								"write": "Write"
+							}
 						},
 						"neverUsed": "Never used",
 						"noWorkspace": {
@@ -11093,7 +11161,7 @@
 							}
 						},
 						"secureNotice": {
-							"body": "API keys grant full access to your account via the API. Never share your keys publicly or commit them to version control. Use environment variables to store your keys securely.",
+							"body": "Anyone who has a key can do everything it was given access to. Never share your keys publicly or commit them to version control. Store them in environment variables.",
 							"title": "Keep your API keys secure"
 						},
 						"status": {
@@ -11115,7 +11183,7 @@
 						},
 						"validation": {
 							"nameRequired": "Name is required",
-							"scopeRequired": "Select at least one scope — keys are scoped to least privilege."
+							"scopeRequired": "Choose at least one thing this key can do"
 						}
 					}
 				},

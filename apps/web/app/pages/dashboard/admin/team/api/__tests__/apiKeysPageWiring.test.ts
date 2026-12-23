@@ -155,18 +155,32 @@ describe('API keys page', () => {
 		expect(modal().text()).toContain('Name is required');
 		await modal().get('#key-name').setValue('Billing relay');
 		await button(wrapper, 'Create key')[0]!.trigger('click');
-		expect(modal().text()).toContain('Select at least one scope');
+		expect(modal().text()).toContain('Choose at least one thing this key can do');
 		expect(ops['Create API key']).not.toHaveBeenCalled();
 
-		const boxes = modal().findAll('input[type="checkbox"]');
-		expect(boxes).toHaveLength(17);
-		await boxes[2]!.setValue(true);
-		await boxes[0]!.setValue(true);
+		// A purpose sets the access, says what it is, and leaves the toggles out.
+		await modal().get('input[type="radio"][value="contacts"]').setValue();
+		expect(modal().text()).not.toContain('Choose at least one thing this key can do');
+		expect(modal().findAll('input[type="checkbox"]')).toHaveLength(0);
+		const summary = modal().get('[data-testid="key-access-summary"]');
+		expect(summary.findAll('dl > div').map((row) => row.text())).toEqual([
+			'ContactsRead, Write',
+			'TopicsRead, Write',
+		]);
+
+		// Adjusting starts from that access, and any single permission can go.
+		await button(wrapper, 'Adjust')[0]!.trigger('click');
+		await flushPromises();
+		expect(document.activeElement).toBe(modal().get('input[type="radio"][value="custom"]').element);
+		expect(modal().findAll('input[type="checkbox"]:checked')).toHaveLength(4);
+		await modal().get('input[aria-label="Contacts — read"]').setValue(false);
+		await modal().get('input[aria-label="Topics — read"]').setValue(false);
+		await modal().get('input[aria-label="Events — write"]').setValue(true);
 		await modal().get('form').trigger('submit');
 		await flushPromises();
 		expect(ops['Create API key']).toHaveBeenCalledWith({
 			name: 'Billing relay',
-			scopes: ['events:write', 'contacts:read'],
+			scopes: ['contacts:write', 'topics:write', 'events:write'],
 		});
 		expect(showToast).toHaveBeenLastCalledWith('API key created successfully');
 		expect(wrapper.find('[aria-label="Create API key"]').exists()).toBe(false);
@@ -184,7 +198,8 @@ describe('API keys page', () => {
 		// Opening the form again starts from a clean draft.
 		await wrapper.get('[data-testid="page-header-actions"] button').trigger('click');
 		expect((modal().get('#key-name').element as HTMLInputElement).value).toBe('');
-		expect(modal().findAll('input[type="checkbox"]:checked')).toHaveLength(0);
+		expect(modal().findAll('input:checked')).toHaveLength(0);
+		expect(modal().find('[data-testid="key-access-summary"]').exists()).toBe(false);
 		wrapper.unmount();
 	});
 

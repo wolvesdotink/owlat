@@ -10983,13 +10983,81 @@
 							"title": "Noch keine API-Schlüssel"
 						},
 						"form": {
+							"accessLabel": "Zugriff",
+							"adjust": "Anpassen",
+							"areas": {
+								"brandKit": {
+									"description": "Farben, Schriften und Fußzeile",
+									"label": "Markenkit"
+								},
+								"campaigns": {
+									"description": "Schreiben nur bei Entwürfen",
+									"label": "Kampagnen"
+								},
+								"contacts": {
+									"description": "Personen und ihre Details",
+									"label": "Kontakte"
+								},
+								"delivery": {
+									"description": "Ob diese Instanz senden kann",
+									"label": "Versand-Einrichtung"
+								},
+								"events": {
+									"description": "Können Automationen auslösen",
+									"label": "Ereignisse"
+								},
+								"media": {
+									"description": "Bilder und Dateien",
+									"label": "Medien"
+								},
+								"templates": {
+									"description": "E-Mails und gespeicherte Blöcke",
+									"label": "Vorlagen"
+								},
+								"topics": {
+									"description": "Wer was abonniert hat",
+									"label": "Themen"
+								},
+								"transactional": {
+									"description": "Senden und Zustellung einsehen",
+									"label": "Transaktions-E-Mails"
+								}
+							},
 							"creating": "Wird erstellt...",
+							"groups": {
+								"audience": "Zielgruppe",
+								"content": "E-Mails und Inhalte",
+								"sending": "Versand"
+							},
 							"nameAriaLabel": "Name des API-Schlüssels",
-							"nameHelp": "Gib deinem API-Schlüssel einen sprechenden Namen, damit sein Zweck erkennbar ist.",
 							"namePlaceholder": "z. B. Produktion, Entwicklung, CI/CD",
-							"scopesHelp": "Gewähre nur die Rechte, die dieser Schlüssel braucht. Ein kompromittierter Schlüssel kann nichts außerhalb seiner Geltungsbereiche tun.",
-							"scopesLabel": "Geltungsbereiche",
-							"submit": "Schlüssel erstellen"
+							"purposeLabel": "Wofür ist dieser Schlüssel?",
+							"purposes": {
+								"agent": {
+									"description": "Liest und entwirft E-Mails und Kampagnen. Veröffentlichen und Senden bleiben bei dir.",
+									"label": "KI-Agent"
+								},
+								"contacts": {
+									"description": "Hält Kontakte und Themen aus deinem CRM oder Anmeldeformular aktuell.",
+									"label": "Kontakte abgleichen"
+								},
+								"custom": {
+									"description": "Lege genau fest, was der Schlüssel kann.",
+									"label": "Eigene Auswahl"
+								},
+								"send": {
+									"description": "Bestellbestätigungen, Passwort-Resets und andere Transaktions-E-Mails.",
+									"label": "E-Mails aus deiner App senden"
+								}
+							},
+							"submit": "Schlüssel erstellen",
+							"verbs": {
+								"check": "DNS prüfen",
+								"publish": "Veröffentlichen",
+								"read": "Lesen",
+								"send": "Senden",
+								"write": "Schreiben"
+							}
 						},
 						"neverUsed": "Nie verwendet",
 						"noWorkspace": {
@@ -11093,7 +11161,7 @@
 							}
 						},
 						"secureNotice": {
-							"body": "API-Schlüssel gewähren über die API vollen Zugriff auf dein Konto. Gib deine Schlüssel nie öffentlich weiter und checke sie nicht in die Versionsverwaltung ein. Speichere deine Schlüssel sicher in Umgebungsvariablen.",
+							"body": "Wer einen Schlüssel hat, kann alles tun, wofür er freigegeben ist. Gib deine Schlüssel nie öffentlich weiter und checke sie nicht in die Versionsverwaltung ein. Speichere sie in Umgebungsvariablen.",
 							"title": "Bewahre deine API-Schlüssel sicher auf"
 						},
 						"status": {
@@ -11115,7 +11183,7 @@
 						},
 						"validation": {
 							"nameRequired": "Name ist erforderlich",
-							"scopeRequired": "Wähle mindestens einen Geltungsbereich — Schlüssel erhalten stets die geringstmöglichen Rechte."
+							"scopeRequired": "Wähle mindestens eine Sache aus, die dieser Schlüssel kann"
 						}
 					}
 				},
