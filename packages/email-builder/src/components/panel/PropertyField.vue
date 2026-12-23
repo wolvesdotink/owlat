@@ -8,6 +8,7 @@ import type {
 	Variable,
 	EmailTheme,
 	ColumnsBlockContent,
+	TableBlockContent,
 	GradientBackground,
 	ImageUploadResult,
 } from '../../types';
@@ -23,6 +24,7 @@ import SelectField from './fields/SelectField.vue';
 import TextField from './fields/TextField.vue';
 import AltTextField from './fields/AltTextField.vue';
 import ColumnWidthsField from './fields/ColumnWidthsField.vue';
+import HiddenColumnsField from './fields/HiddenColumnsField.vue';
 
 // Complex editors
 import RichTextEditor from './RichTextEditor.vue';
@@ -46,6 +48,7 @@ import {
 	mediaAssetIdentityKeyForImageSource,
 	storageIdentityKeyForImageSource,
 } from '../../utils/imageStorage';
+import { withColumnOrder } from '../../utils/tableColumns';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
@@ -89,6 +92,17 @@ function selectStoredImage(result: ImageUploadResult) {
 	}
 	const mediaAssetIdentityKey = mediaAssetIdentityKeyForImageSource(props.field.key);
 	if (mediaAssetIdentityKey) emit('update-keyed', mediaAssetIdentityKey, result.mediaAssetId);
+}
+
+/** `order` is set when items were added, removed or moved, and not on a text edit. */
+function updateArray(value: unknown[], order?: number[]) {
+	if (order && props.block.type === 'table' && props.field.key === 'headers') {
+		const content = props.block.content as TableBlockContent;
+		const change = withColumnOrder(content, value as string[], order);
+		for (const [key, changed] of Object.entries(change)) emit('update-keyed', key, changed);
+		return;
+	}
+	emit('update', value);
 }
 
 // Condition editor ----------------------------------------------------------
@@ -177,9 +191,9 @@ function emitDate(raw: string) {
 		class="flex flex-col gap-[5px]"
 		:class="{ 'flex-row items-center justify-between gap-3 min-h-[34px]': isInlineLayout }"
 	>
-		<!-- Label: always shown except for fields that carry their own (toggle, column widths) -->
+		<!-- Label: always shown except for fields that carry their own (toggle, column lists) -->
 		<FieldLabel
-			v-if="field.type !== 'toggle' && field.type !== 'columnWidths'"
+			v-if="!['toggle', 'columnWidths', 'hiddenColumns'].includes(field.type)"
 			:class="{ 'shrink-0 min-w-0': isInlineLayout }"
 		>
 			{{ fieldLabel }}
@@ -197,6 +211,14 @@ function emitDate(raw: string) {
 		<ColumnWidthsField
 			v-else-if="field.type === 'columnWidths'"
 			:content="block.content as ColumnsBlockContent"
+			:label="fieldLabel"
+			@update="(val) => emit('update', val)"
+		/>
+
+		<!-- Columns a table hides on mobile: renders its own legend -->
+		<HiddenColumnsField
+			v-else-if="field.type === 'hiddenColumns'"
+			:content="block.content as TableBlockContent"
 			:label="fieldLabel"
 			@update="(val) => emit('update', val)"
 		/>
@@ -364,7 +386,7 @@ function emitDate(raw: string) {
 			v-else-if="field.type === 'array'"
 			:field="field"
 			:value="value as unknown[]"
-			@update="(val) => emit('update', val)"
+			@update="updateArray"
 		/>
 
 		<!-- Condition: show/hide the block based on a variable -->

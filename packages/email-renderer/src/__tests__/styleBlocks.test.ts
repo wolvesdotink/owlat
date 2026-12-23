@@ -87,7 +87,7 @@ describe('the style elements of an email', () => {
 			'.owlat-hide-mobile{display:none!important',
 			'.owlat-hide-desktop{display:none!important',
 			'{font-size:20px!important}',
-			'.owlat-data-table thead{display:none!important}',
+			'.owlat-table-stack thead,',
 		]) {
 			expect(base).toContain(rule);
 			expect(dark).not.toContain(rule);

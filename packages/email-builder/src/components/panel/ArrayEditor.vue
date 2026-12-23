@@ -17,7 +17,11 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	(e: 'update', value: unknown[]): void;
+	/**
+	 * `order` comes with an added, removed or moved item: the old position of
+	 * each item, where a new item has the position after the last old one.
+	 */
+	(e: 'update', value: unknown[], order?: number[]): void;
 }>();
 
 const items = computed(() => {
@@ -35,14 +39,26 @@ const isStringArray = computed(() => {
 // Matrix (string[][]): render a row of text inputs, one per cell.
 const isMatrix = computed(() => props.field.itemType === 'string[]');
 
+const positions = computed(() => items.value.map((_, index) => index));
+
 function addItem() {
-	emit('update', [...items.value, createArrayItem(props.field, items.value)]);
+	emit(
+		'update',
+		[...items.value, createArrayItem(props.field, items.value)],
+		[...positions.value, items.value.length]
+	);
+}
+
+function reorder(order: number[]) {
+	emit(
+		'update',
+		order.map((index) => items.value[index]),
+		order
+	);
 }
 
 function removeItem(index: number) {
-	const updated = [...items.value];
-	updated.splice(index, 1);
-	emit('update', updated);
+	reorder(positions.value.filter((position) => position !== index));
 }
 
 function updateItem(index: number, value: unknown) {
@@ -74,9 +90,10 @@ const rootRef = ref<HTMLElement | null>(null);
 function moveItem(index: number, delta: -1 | 1) {
 	const target = index + delta;
 	if (target < 0 || target >= items.value.length) return;
-	const updated = [...items.value];
-	[updated[index], updated[target]] = [updated[target], updated[index]];
-	emit('update', updated);
+	const order = [...positions.value];
+	order[index] = target;
+	order[target] = index;
+	reorder(order);
 	const direction = delta < 0 ? 'up' : 'down';
 	nextTick(() => {
 		const button = rootRef.value?.querySelector<HTMLButtonElement>(
@@ -85,20 +102,16 @@ function moveItem(index: number, delta: -1 | 1) {
 		button?.focus();
 	});
 }
-
-function handleReorder(newItems: unknown[]) {
-	emit('update', [...newItems]);
-}
 </script>
 
 <template>
 	<div ref="rootRef" class="flex flex-col gap-1">
 		<VueDraggable
-			:model-value="items"
+			:model-value="positions"
 			handle=".array-editor-drag-handle"
 			:animation="150"
 			class="flex flex-col gap-1"
-			@update:model-value="handleReorder"
+			@update:model-value="(order: number[]) => reorder([...order])"
 		>
 			<div v-for="(item, index) in items" :key="index" class="group/item flex items-start gap-1 p-1.5 border border-border-subtle rounded-lg bg-bg-surface transition-[border-color] duration-(--motion-fast) hover:border-border-strong">
 				<div class="array-editor-drag-handle flex items-center py-1 cursor-grab text-text-tertiary opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-(--motion-fast) active:cursor-grabbing" aria-hidden="true">

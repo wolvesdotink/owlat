@@ -29,7 +29,12 @@ export const tableSchema: BlockAttributeSchema = {
 					// `footerRow` is a string[] — append plain strings, not objects.
 					itemType: 'string',
 				},
-				{ key: 'captionText', label: 'Caption', type: 'text', placeholder: 'Table description for accessibility' },
+				{
+					key: 'captionText',
+					label: 'Caption',
+					type: 'text',
+					placeholder: 'Table description for accessibility',
+				},
 			],
 		},
 		{
@@ -39,7 +44,12 @@ export const tableSchema: BlockAttributeSchema = {
 				{ key: 'headerTextColor', label: 'Header Text Color', type: 'color' },
 				{ key: 'borderColor', label: 'Border Color', type: 'color' },
 				{ key: 'striped', label: 'Striped Rows', type: 'toggle' },
-				{ key: 'stripeColor', label: 'Stripe Color', type: 'color', showWhen: { key: 'striped', value: true } },
+				{
+					key: 'stripeColor',
+					label: 'Stripe Color',
+					type: 'color',
+					showWhen: { key: 'striped', value: true },
+				},
 				{ key: 'cellPadding', label: 'Cell Padding', type: 'number', min: 0, max: 24, unit: 'px' },
 				{
 					key: 'textAlign',
@@ -63,6 +73,12 @@ export const tableSchema: BlockAttributeSchema = {
 						{ label: 'Scroll', value: 'scroll' },
 						{ label: 'Hide Columns', value: 'hide-columns' },
 					],
+				},
+				{
+					key: 'hideOnMobileColumns',
+					label: 'Hidden Columns',
+					type: 'hiddenColumns',
+					showWhen: { key: 'responsiveMode', value: 'hide-columns' },
 				},
 			],
 		},

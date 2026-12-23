@@ -149,6 +149,7 @@
 			"stack": "Stapeln",
 			"scroll": "Scrollen",
 			"hideColumns": "Spalten ausblenden",
+			"hiddenColumns": "Ausgeblendete Spalten",
 			"rawHTML": "Eigenes HTML",
 			"customHTMLCodeBlock": "Block mit eigenem HTML-Code",
 			"hTMLCode": "HTML-Code",
@@ -752,6 +753,10 @@
 				"usePreset": "Verhältnis-Vorlage verwenden",
 				"column": "Breite von Spalte {index}",
 				"help": "Ganze Prozent, mindestens {min} % pro Spalte. Änderst du eine Spalte, passt sich die daneben an."
+			},
+			"hiddenColumns": {
+				"column": "Spalte {index}",
+				"help": "Angehakte Spalten sind auf dem Smartphone ausgeblendet. Eine Spalte bleibt immer sichtbar."
 			}
 		},
 		"richText": {
