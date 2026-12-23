@@ -181,6 +181,8 @@ describe('maintenance/updates.recordUpdateFinish', () => {
 			status: 'failed',
 			error: 'Docker pull failed — update aborted, nothing changed',
 		});
+		// The console output of each step is kept on the row and not listed.
+		expect(history[0]).not.toHaveProperty('steps');
 	});
 
 	it('rejects a caller with no platformAdmins row', async () => {

@@ -391,9 +391,12 @@ export const listUpdateHistory = platformAdminQuery({
 /** The body of `listUpdateHistory`. */
 export async function listUpdateRuns(ctx: QueryCtx, args: ObjectType<typeof updateHistoryArgs>) {
 	const limit = Math.min(Math.max(args.limit ?? 50, 1), 200);
-	return await ctx.db
+	const runs = await ctx.db
 		.query('systemUpdates')
 		.withIndex('by_kind_and_startedAt', (q) => q.eq('kind', 'updateRun'))
 		.order('desc')
 		.take(limit);
+	// A run keeps the updater's console output per step. The history table shows
+	// versions, times and the verdict; `error` carries the reason of a failure.
+	return runs.map(({ steps: _steps, ...run }) => run);
 }
