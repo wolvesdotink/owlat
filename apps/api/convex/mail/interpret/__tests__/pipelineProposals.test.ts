@@ -57,12 +57,20 @@ const transition: InterpretTransitionProposal = {
 	quotes: [],
 };
 
-function run(kind: Kind, verdict: VerifyVerdict | 'none') {
+function run(
+	kind: Kind,
+	verdict: VerifyVerdict | 'none',
+	mail: {
+		from?: string;
+		subject?: string;
+		replyIntent?: InterpretActionsOutput['replyIntent'];
+	} = {}
+) {
 	const output: InterpretActionsOutput = {
 		mode: 'actions',
 		items: [item],
 		transitions: [transition],
-		replyIntent: 'request_for_action',
+		replyIntent: mail.replyIntent ?? 'request_for_action',
 		urgency: 'normal',
 		meetingIntent: null,
 		coverage: { segmentsRead: ['s0', 's1'], uncertain: false, overflow: false },
@@ -86,7 +94,8 @@ function run(kind: Kind, verdict: VerifyVerdict | 'none') {
 	return toReduceResult(output, grounding, {
 		mode: 'actions',
 		canonicalText: TEXT,
-		participants: [],
+		participants: mail.from ? [{ ref: 'p1', role: 'from', email: mail.from, isUs: false }] : [],
+		...(mail.subject ? { subject: mail.subject } : {}),
 		ownAddresses: new Set(['me@owlat.example']),
 		timezone: 'UTC',
 		sentAt: 0,
@@ -172,5 +181,36 @@ describe('verifyClaimsOf and proposals (G3)', () => {
 
 	it('sends no forwarded-only proposal to the verifier', () => {
 		expect(claimsFor('forwarded')).toEqual([]);
+	});
+});
+
+describe('action items in meeting notes', () => {
+	const verifyOf = (mail: Parameters<typeof run>[2]) =>
+		run('tracked', 'supported', mail).items[0]?.verify;
+
+	it('are suggestions: the reader was in the meeting', () => {
+		expect(
+			verifyOf({ from: 'gemini-notes@google.com', subject: 'Notes: “Weekly” Dec 22, 2026' })
+		).toBe('proposal');
+		expect(
+			verifyOf({
+				from: 'alice@example.com',
+				subject: 'Fwd: Notes: Weekly',
+				replyIntent: 'informational_update',
+			})
+		).toBe('proposal');
+	});
+
+	it('stay tracked when a person asks for something, and in other mail', () => {
+		expect(verifyOf({ from: 'alice@example.com', subject: 'Meeting notes: Weekly' })).toBe(
+			'passed'
+		);
+		expect(
+			verifyOf({
+				from: 'no-reply@example.com',
+				subject: 'Invoice 2231',
+				replyIntent: 'transactional_receipt',
+			})
+		).toBe('passed');
 	});
 });

@@ -9,6 +9,7 @@ import {
 	evaluateNeedsReplyCandidate,
 	isBulkOrNoReplySender,
 	isInformationalSubject,
+	isMeetingRecap,
 	isPublishingAddress,
 	isUnattendedAddress,
 	type NeedsReplyMessageInput,
@@ -259,6 +260,33 @@ describe('isPublishingAddress', () => {
 		expect(isPublishingAddress('gemini-notes@google.com')).toBe(true);
 		expect(isPublishingAddress('weekly.digest@example.com')).toBe(true);
 		expect(isPublishingAddress('alice@example.com')).toBe(false);
+	});
+});
+
+describe('isMeetingRecap', () => {
+	const recap = (fromAddress: string, subject: string, isInformational = false) =>
+		isMeetingRecap({ fromAddress, subject, isInformational });
+
+	it('recognises the mails notetakers send after a meeting', () => {
+		for (const [from, subject] of [
+			['gemini-notes@google.com', 'Notes: “Weekly planning” Dec 22, 2026'],
+			['no-reply@zoom.us', 'Meeting summary for Design sync'],
+			['fred@fireflies.ai', 'Your meeting recap - Budget review'],
+			['no-reply@otter.ai', 'Action items from Sales call'],
+		] as const) {
+			expect(recap(from, subject), subject).toBe(true);
+		}
+	});
+
+	it('reads notes a person sends as a recap only when they ask for nothing', () => {
+		expect(recap('alice@example.com', 'Meeting notes: launch', true)).toBe(true);
+		expect(recap('alice@example.com', 'Meeting notes: launch', false)).toBe(false);
+	});
+
+	it('leaves other mail alone, whoever sends it', () => {
+		expect(recap('billing@fireflies.ai', 'Your payment failed')).toBe(false);
+		expect(recap('alice@example.com', 'Invoice 2231', true)).toBe(false);
+		expect(recap('reports@example.com', 'Report: can you confirm?')).toBe(false);
 	});
 });
 

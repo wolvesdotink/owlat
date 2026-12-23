@@ -46,6 +46,19 @@ describe('workbench triage', () => {
 		).toBe('notification');
 	});
 
+	it('lists meeting notes from a notetaker as routine, not as news from a person', () => {
+		const notes = {
+			subject: 'Notes: “Weekly” Dec 22, 2026',
+			fromAddress: 'gemini-notes@google.com',
+		};
+		expect(triageThread({ category: heuristic('other'), ...notes }).bucket).toBe('routine');
+		expect(triageThread({ heuristic: 'person', ...notes }).bucket).toBe('routine');
+		// A colleague's own notes are still something a person told the reader.
+		expect(
+			triageThread({ category: heuristic('person'), ...notes, fromAddress: 'alice@example.com' })
+		).toEqual({ bucket: 'important', reason: 'person' });
+	});
+
 	it('leaves one-time codes filed; they are stale minutes later', () => {
 		expect(isAlertSubject('Your verification code is 123456')).toBe(false);
 		expect(

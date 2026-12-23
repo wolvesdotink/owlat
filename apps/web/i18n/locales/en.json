@@ -1094,7 +1094,8 @@
 				"truncated": "Not every item could be loaded here. The conversation has them all.",
 				"closedTruncated": "Older finished items are not listed.",
 				"pagesLoading": "More items of this thread are still loading.",
-				"pagesTruncated": "This thread has more items than are shown here, possibly including requests to check. The conversation has everything."
+				"pagesTruncated": "This thread has more items than are shown here, possibly including requests to check. The conversation has everything.",
+				"proposals": "{count} possible to-do, not tracked | {count} possible to-dos, not tracked"
 			},
 			"item": {
 				"due": "due {date}",

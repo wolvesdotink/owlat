@@ -150,6 +150,32 @@ export function isInformationalSubject(subject: string | undefined): boolean {
 	return INFORMATIONAL_SUBJECT_PREFIX.test(value) || INFORMATIONAL_SUBJECT_PHRASE.test(value);
 }
 
+/** Services that join a meeting and mail its notes afterwards. */
+const NOTETAKER_DOMAIN =
+	/@(?:[\w-]+\.)*(?:fireflies\.ai|otter\.ai|fathom\.video|read\.ai|tldv\.io|granola\.(?:ai|so))$/i;
+
+/** What a notetaker calls its notes; its other mail (billing, sign-in) says none of these. */
+const NOTETAKER_SUBJECT =
+	/\b(notes|recap|summary|minutes|transcript|action items|notizen|zusammenfassung|protokoll)\b/i;
+
+/**
+ * True for a record of a meeting the reader most likely sat in. A notetaker or
+ * another publishing address is enough with a recap subject. Notes a person
+ * sends from their own address may still ask for something, so those count only
+ * when the message as a whole asks for nothing (`isInformational`).
+ */
+export function isMeetingRecap(mail: {
+	fromAddress?: string;
+	subject?: string;
+	/** The model named the message an informational update. */
+	isInformational?: boolean;
+}): boolean {
+	const from = mail.fromAddress?.trim() ?? '';
+	if (NOTETAKER_DOMAIN.test(from) && NOTETAKER_SUBJECT.test(mail.subject ?? '')) return true;
+	if (!isInformationalSubject(mail.subject)) return false;
+	return mail.isInformational === true || isUnattendedAddress(from) || isPublishingAddress(from);
+}
+
 // ─── Header screens ──────────────────────────────────────────────────────────
 
 /** Ingest-time headers of the triggering message — none are persisted on the row. */
