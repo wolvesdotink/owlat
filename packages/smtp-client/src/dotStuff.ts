@@ -20,6 +20,9 @@ const LF = 0x0a;
 const DOT = 0x2e;
 
 const CRLF_BYTES = Buffer.from('\r\n');
+const CR_BYTE = Buffer.from('\r');
+const LF_BYTE = Buffer.from('\n');
+const DOT_BYTE = Buffer.from('.');
 const TERMINATOR = Buffer.from('.\r\n');
 
 export class DotStuffEncoder {
@@ -32,41 +35,57 @@ export class DotStuffEncoder {
 		if (this.finished) {
 			throw new Error('DotStuffEncoder.transform called after final()');
 		}
-		// Worst case: a CR held from the previous chunk flushes 2 bytes (CR LF)
-		// before the per-byte worst case of 2 bytes each, so the bound is 2n + 2.
-		const out = Buffer.allocUnsafe(chunk.length * 2 + 2);
-		let o = 0;
-		for (let i = 0; i < chunk.length; i++) {
-			const b = chunk[i] as number;
-			if (this.sawCr) {
-				// A CR was pending: it always closes a line (bare CR -> CRLF).
-				this.sawCr = false;
-				out[o++] = CR;
-				out[o++] = LF;
-				this.atLineStart = true;
-				if (b === LF) {
-					// This LF completes the CRLF pair; consume it silently.
-					continue;
-				}
-				// Otherwise fall through and process `b` as a fresh byte.
+		const n = chunk.length;
+		if (n === 0) return Buffer.alloc(0);
+		// Mail is nearly always CRLF-terminated already, so the output is the
+		// input with a few bytes added: copy the untouched stretches whole, and
+		// break one only where a byte has to be added.
+		const parts: Buffer[] = [];
+		let copied = 0;
+		let i = 0;
+		const insertAt = (at: number, bytes: Buffer): void => {
+			if (at > copied) parts.push(chunk.subarray(copied, at));
+			parts.push(bytes);
+			copied = at;
+		};
+		if (this.sawCr) {
+			// A CR was held back: it always closes a line. An LF that starts this
+			// chunk completes the pair.
+			this.sawCr = false;
+			parts.push(CRLF_BYTES);
+			if (chunk[0] === LF) {
+				i = 1;
+				copied = 1;
 			}
-			if (b === CR) {
-				this.sawCr = true;
-				continue;
-			}
-			if (b === LF) {
-				out[o++] = CR;
-				out[o++] = LF;
-				this.atLineStart = true;
-				continue;
-			}
-			if (this.atLineStart && b === DOT) {
-				out[o++] = DOT; // stuff the extra leading dot
-			}
-			out[o++] = b;
-			this.atLineStart = false;
+			this.atLineStart = true;
 		}
-		return out.subarray(0, o);
+		while (i < n) {
+			if (this.atLineStart && chunk[i] === DOT) insertAt(i, DOT_BYTE);
+			// The rest of the line, up to the byte that ends it.
+			while (i < n && chunk[i] !== LF && chunk[i] !== CR) i++;
+			if (i === n) {
+				this.atLineStart = false;
+				break;
+			}
+			this.atLineStart = true;
+			if (chunk[i] === LF) {
+				insertAt(i, CR_BYTE);
+				i += 1;
+			} else if (i + 1 === n) {
+				// The next chunk decides whether this CR is half of a pair.
+				if (i > copied) parts.push(chunk.subarray(copied, i));
+				copied = n;
+				this.sawCr = true;
+				break;
+			} else if (chunk[i + 1] === LF) {
+				i += 2;
+			} else {
+				insertAt(i + 1, LF_BYTE);
+				i += 1;
+			}
+		}
+		if (copied < n) parts.push(chunk.subarray(copied, n));
+		return Buffer.concat(parts);
 	}
 
 	/** Flush any held CR, close the final line, and emit the terminator. */
