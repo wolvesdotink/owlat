@@ -184,6 +184,8 @@ describe('share link endpoints', () => {
 
 		const list = await t.query(api.shareLinks.links.listShareLinks, { emailTemplateId });
 		expect(list.map((link) => link._id)).toEqual([created.shareLinkId]);
+		// The snapshot of the email is for the public page, not for the list.
+		expect(list[0]).not.toHaveProperty('htmlContent');
 
 		expect(
 			await t.query(internal.shareLinks.queries.getShareLinkByToken, { token: created.token })

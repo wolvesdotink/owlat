@@ -123,8 +123,11 @@ export async function readShareLinks(ctx: QueryCtx, args: ShareLinkTarget) {
 		return [];
 	}
 
-	// Sort by createdAt desc
-	return links.sort((a, b) => b.createdAt - a.createdAt);
+	// Each link holds a snapshot of the whole email. The list shows only the
+	// link's state, and the public page reads the snapshot by token.
+	return links
+		.sort((a, b) => b.createdAt - a.createdAt)
+		.map(({ htmlContent: _html, ...link }) => link);
 }
 
 /**
