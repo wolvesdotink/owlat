@@ -63,10 +63,6 @@ function fixturesOf(version: number): Fixture[] {
 		});
 }
 
-/** Same normalization as the renderer's corpus: carousels draw a random class prefix. */
-const stableHtml = (html: string): string =>
-	html.replace(/owlat-car-[a-z0-9]+/g, 'owlat-car-RANDOM');
-
 describe('stored EditorBlock corpus', () => {
 	const retired = JSON.parse(readFileSync(join(CORPUS_DIR, 'retired.json'), 'utf8')) as Record<
 		string,
@@ -114,6 +110,6 @@ describe('stored EditorBlock corpus', () => {
 		expect(rendered.plainTextContent).toBeTypeOf('string');
 		const snapshot = join(SNAPSHOT_DIR, `${fixture.name}.html`);
 		expect(existsSync(snapshot), `${snapshot}: run the email-renderer tests first`).toBe(true);
-		expect(stableHtml(rendered.html)).toBe(readFileSync(snapshot, 'utf8'));
+		expect(rendered.html).toBe(readFileSync(snapshot, 'utf8'));
 	});
 });

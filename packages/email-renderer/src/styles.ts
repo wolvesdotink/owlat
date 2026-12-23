@@ -244,6 +244,9 @@ const GMAIL_REJECTED_CSS: readonly RegExp[] = [
 	// Colour functions written with spaces instead of commas.
 	/\b(?:rgba?|hsla?)\([^,()]*\)/i,
 	/\b(?:hwb|lab|lch|oklab|oklch|color|color-mix|cross-fade)\(/i,
+	// Gmail does not say what it does with a media feature it does not know. The
+	// interactive blocks use this one, and they are static in Gmail anyway.
+	/@media[^{]*device-pixel-ratio/i,
 ];
 
 const gmailAccepts = (css: string): boolean =>

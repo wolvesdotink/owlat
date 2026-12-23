@@ -88,7 +88,6 @@ describe('the style elements of an email', () => {
 			'.owlat-hide-desktop{display:none!important',
 			'{font-size:20px!important}',
 			'.owlat-data-table thead{display:none!important}',
-			':checked ~',
 		]) {
 			expect(base).toContain(rule);
 			expect(dark).not.toContain(rule);
@@ -97,6 +96,13 @@ describe('the style elements of an email', () => {
 		expect(dark).toContain('@media (prefers-color-scheme:dark){');
 		expect(dark).toContain('[data-ogsc]');
 		expect(dark).toContain('@keyframes');
+	});
+
+	it('keeps the toggles of interactive blocks out of the element Gmail needs', () => {
+		const [base, second] = headStyles(everyBlock) as [string, string];
+		expect(base).not.toContain(':checked');
+		expect(second).toContain('.owlat-acc-gate:checked');
+		expect(second).toContain('.owlat-car-radio:checked');
 	});
 
 	it('gives author CSS the last element, so it wins and cannot break the others', () => {

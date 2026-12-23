@@ -110,6 +110,22 @@ describe('every registered block type renders on the canvas', () => {
 		expect(videoHost.querySelector('iframe')).toBeNull();
 		expect(tableHost.querySelector('iframe')).toBeTruthy();
 	});
+
+	it('shows the carousel dots on the canvas, which the block alone keeps hidden', async () => {
+		vi.useFakeTimers();
+		const block = createBlock('carousel', defaultTheme);
+		Object.assign(block.content, {
+			images: [
+				{ src: 'https://example.com/1.png', alt: 'One' },
+				{ src: 'https://example.com/2.png', alt: 'Two' },
+			],
+		});
+		const { host } = mountBlock(block);
+		await finishRender();
+		const srcdoc = host.querySelector('iframe')?.getAttribute('srcdoc') ?? '';
+		expect(srcdoc).toMatch(/<div class="owlat-car-nav" style="display:none/);
+		expect(srcdoc).toContain('.owlat-car-nav { display: block !important; }');
+	});
 });
 
 describe('button block canvas regression (background shorthand wipe)', () => {

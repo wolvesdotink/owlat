@@ -1253,7 +1253,7 @@ describe('render warnings', () => {
 		expect(warnings.some((w) => w.includes('Accordion'))).toBe(true);
 	});
 
-	it('collects video warning via onWarning callback', () => {
+	it('has nothing to warn about for a video, which looks the same in every client', () => {
 		const warnings: string[] = [];
 		const videoBlock: EditorBlock = {
 			id: 'vid-w',
@@ -1267,7 +1267,7 @@ describe('render warnings', () => {
 			},
 		};
 		renderEmailHtml([videoBlock], { onWarning: (w) => warnings.push(w) });
-		expect(warnings.some((w) => w.includes('Video'))).toBe(true);
+		expect(warnings).toEqual([]);
 	});
 
 	it('collects hamburger menu warning via onWarning callback', () => {

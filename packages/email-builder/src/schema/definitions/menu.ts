@@ -50,7 +50,13 @@ export const menuSchema: BlockAttributeSchema = {
 				{ key: 'itemSpacing', label: 'Item Spacing', type: 'number', min: 0, max: 32, unit: 'px' },
 				{ key: 'separator', label: 'Separator', type: 'text', placeholder: '|' },
 				{ key: 'separatorColor', label: 'Separator Color', type: 'color' },
-				{ key: 'hamburgerOnMobile', label: 'Hamburger on Mobile', type: 'toggle' },
+				{
+					key: 'hamburgerOnMobile',
+					label: 'Hamburger on Mobile',
+					type: 'toggle',
+					helpText:
+						'Folds up on phones in iOS Mail and Samsung Mail. Other apps show the normal menu.',
+				},
 				backgroundColorField,
 				borderRadiusField,
 			],
