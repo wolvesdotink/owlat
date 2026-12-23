@@ -1,8 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { isReactive, nextTick, watch } from 'vue';
+import { createRequire } from 'node:module';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+	effectScope,
+	getCurrentScope,
+	isReactive,
+	nextTick,
+	onScopeDispose,
+	ref,
+	watch,
+	type EffectScope,
+} from 'vue';
+import * as convexBrowserEsm from 'convex/browser';
+import { makeFunctionReference } from 'convex/server';
 import { ConvexError } from 'convex/values';
+import { useConvexQuery } from '../useConvexQuery';
 import { usePaginatedQuery } from '../usePaginatedQuery';
-import { SUBSCRIPTION_LINGER_MS } from '~/lib/sharedConvexSubscriptions';
+import {
+	resetSharedConvexSubscriptions,
+	SUBSCRIPTION_LINGER_MS,
+} from '~/lib/sharedConvexSubscriptions';
 
 const dev = vi.hoisted(() => ({ build: false }));
 vi.mock('~/lib/runtimeLog', async (importOriginal) => ({
@@ -720,5 +736,301 @@ describe('usePaginatedQuery', () => {
 			expect(results.value).toEqual([{ id: '1' }]);
 			expect(isRefetching.value).toBe(true);
 		});
+	});
+});
+
+/**
+ * The real client on a fake socket. A mocked `onPaginatedUpdate_experimental`
+ * calls `onError` itself, so it cannot show whether the client does. These also
+ * fail when `patches/convex@<version>.patch` stops applying, for example after a
+ * convex upgrade.
+ */
+const requireCjs = createRequire(import.meta.url);
+describe.each([
+	['esm', convexBrowserEsm],
+	['cjs', requireCjs('convex/browser') as typeof convexBrowserEsm],
+])('usePaginatedQuery on the real ConvexClient (%s build)', (_build, { ConvexClient }) => {
+	type Answer = { value: unknown } | { refused: string } | { serverError: string };
+	interface QueryAdd {
+		queryId: number;
+		udfPath: string;
+	}
+
+	const plainQuery = makeFunctionReference<'query', Record<string, never>, number>('plain:get');
+	const listQuery = makeFunctionReference<'query'>('list:all') as Parameters<
+		typeof usePaginatedQuery
+	>[0];
+	const otherListQuery = makeFunctionReference<'query'>('other:all') as typeof listQuery;
+
+	const page = (ids: string[], isDone = true) => ({
+		value: { page: ids.map((id) => ({ id })), isDone, continueCursor: `after:${ids.join()}` },
+	});
+	const refused = { refused: 'Feature is off' };
+
+	/** Queries the client asked for and the server has not answered yet. */
+	let pending: QueryAdd[];
+	/** Queries the client let go of, not yet confirmed by the server. */
+	let removed: number[];
+	let querySet: number;
+	let clock: bigint;
+	let socket: FakeSocket;
+	let client: InstanceType<typeof ConvexClient>;
+	let scopes: EffectScope[];
+
+	class FakeSocket {
+		onopen: (() => void) | null = null;
+		onmessage: ((event: { data: string }) => void) | null = null;
+		onclose: ((event: { code: number; reason: string }) => void) | null = null;
+		send(data: string) {
+			const message = JSON.parse(data);
+			if (message.type !== 'ModifyQuerySet') return;
+			querySet = message.newVersion;
+			for (const change of message.modifications) {
+				if (change.type === 'Add') pending.push(change);
+				else {
+					pending = pending.filter((query) => query.queryId !== change.queryId);
+					removed.push(change.queryId);
+				}
+			}
+		}
+		close() {
+			this.onclose?.({ code: 1000, reason: '' });
+		}
+	}
+
+	let answeredQuerySet: number;
+	const version = (querySetVersion: number) => {
+		const ts = Buffer.alloc(8);
+		ts.writeBigUInt64LE(clock);
+		return { querySet: querySetVersion, identity: 0, ts: ts.toString('base64') };
+	};
+	/** Answers every pending query and confirms every release, in one transition. */
+	const answer = (answers: Record<string, Answer> = {}) => {
+		const startVersion = version(answeredQuerySet);
+		clock += 1n;
+		answeredQuerySet = querySet;
+		const modifications = pending.map(({ queryId, udfPath }) => {
+			const reply = answers[udfPath.replace('.js', '')]!;
+			const base = { queryId, logLines: [], journal: null };
+			if ('value' in reply) return { ...base, type: 'QueryUpdated', value: reply.value };
+			if ('serverError' in reply)
+				return { ...base, type: 'QueryFailed', errorMessage: reply.serverError };
+			return {
+				...base,
+				type: 'QueryFailed',
+				errorMessage: reply.refused,
+				errorData: { category: 'forbidden', message: reply.refused },
+			};
+		});
+		const releases = removed.map((queryId) => ({ type: 'QueryRemoved', queryId }));
+		pending = [];
+		removed = [];
+		socket.onmessage!({
+			data: JSON.stringify({
+				type: 'Transition',
+				startVersion,
+				endVersion: version(querySet),
+				modifications: [...releases, ...modifications],
+			}),
+		});
+	};
+	/** Runs `setup` in a scope of its own, as a component would. */
+	const inScope = <T>(setup: () => T) => {
+		const scope = effectScope();
+		scopes.push(scope);
+		return { value: scope.run(setup)!, stop: () => scope.stop() };
+	};
+	const openList = (query = listQuery, options = {}) =>
+		inScope(() => usePaginatedQuery(query, {}, { initialNumItems: 2, ...options })).value;
+	/** Lets the client run its zero-delay "tell new listeners" callback. */
+	const flushClient = () => vi.advanceTimersByTime(1);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		// The scopes here are real, so disposal has to be too.
+		vi.stubGlobal('getCurrentScope', getCurrentScope);
+		vi.stubGlobal('onScopeDispose', onScopeDispose);
+		pending = [];
+		removed = [];
+		scopes = [];
+		querySet = 0;
+		answeredQuerySet = 0;
+		clock = 0n;
+		client = new ConvexClient('https://example.convex.cloud', {
+			webSocketConstructor: function openSocket() {
+				socket = new FakeSocket();
+				return socket;
+			} as unknown as typeof WebSocket,
+			unsavedChangesWarning: false,
+			logger: false,
+		});
+		vi.stubGlobal('useConvex', () => client);
+		socket.onopen!();
+	});
+
+	afterEach(async () => {
+		for (const scope of scopes) scope.stop();
+		resetSharedConvexSubscriptions();
+		await client.close();
+		vi.useRealTimers();
+	});
+
+	it('reports a failed first page and still answers its siblings', () => {
+		const list = openList();
+		const other = openList(otherListQuery);
+		const plain = inScope(() => useConvexQuery(plainQuery, {})).value;
+		flushClient();
+
+		answer({ 'list:all': refused, 'other:all': page(['o1']), 'plain:get': { value: 7 } });
+
+		expect(list.error.value?.message).toContain('Feature is off');
+		expect(list.isLoading.value).toBe(false);
+		expect(other.results.value).toEqual([{ id: 'o1' }]);
+		expect(other.error.value).toBeNull();
+		expect(plain.data.value).toBe(7);
+	});
+
+	it('reports every failure when plain and paginated queries fail together', () => {
+		const list = openList();
+		const other = openList(otherListQuery);
+		const plain = inScope(() => useConvexQuery(plainQuery, {})).value;
+
+		answer({ 'list:all': refused, 'other:all': refused, 'plain:get': refused });
+
+		for (const query of [list, other, plain]) {
+			expect(query.error.value?.message).toContain('Feature is off');
+			expect(query.isLoading.value).toBe(false);
+		}
+	});
+
+	it('keeps answering other queries after a list has failed', () => {
+		const list = openList();
+		answer({ 'list:all': refused });
+		expect(list.error.value).not.toBeNull();
+
+		const plain = inScope(() => useConvexQuery(plainQuery, {})).value;
+		answer({ 'plain:get': { value: 7 } });
+
+		expect(plain.data.value).toBe(7);
+	});
+
+	it('stays loading, with the timeout armed, until the first page arrives', () => {
+		const list = openList();
+		const joined = openList();
+		flushClient();
+
+		for (const query of [list, joined]) {
+			expect(query.isLoading.value).toBe(true);
+			expect(query.status.value).toBe('LoadingFirstPage');
+		}
+
+		vi.advanceTimersByTime(10_000);
+		expect(list.error.value?.message).toBe('Convex query subscription timed out');
+
+		answer({ 'list:all': page(['a']) });
+		for (const query of [list, joined]) {
+			expect(query.error.value).toBeNull();
+			expect(query.isLoading.value).toBe(false);
+			expect(query.results.value).toEqual([{ id: 'a' }]);
+		}
+	});
+
+	it('reports a failed later page, keeps the rows and still answers its siblings', () => {
+		const list = openList();
+		answer({ 'list:all': page(['a', 'b'], false) });
+		expect(list.status.value).toBe('CanLoadMore');
+
+		list.loadMore(2);
+		expect(list.status.value).toBe('LoadingMore');
+		const plain = inScope(() => useConvexQuery(plainQuery, {})).value;
+		// Not retried: a reopened list starts at its first page, so the retry would
+		// drop the pages already loaded and never ask for the failed one.
+		answer({ 'list:all': { serverError: 'Server Error' }, 'plain:get': { value: 7 } });
+
+		expect(list.error.value?.message).toContain('Server Error');
+		expect(list.results.value).toEqual([{ id: 'a' }, { id: 'b' }]);
+		expect(plain.data.value).toBe(7);
+		expect(() => list.loadMore(2)).not.toThrow();
+
+		list.refetch();
+		answer({ 'list:all': page(['a', 'b'], false) });
+		expect(list.error.value).toBeNull();
+		expect(list.status.value).toBe('CanLoadMore');
+	});
+
+	it('says LoadingMore while the page after an empty first one loads', () => {
+		const list = openList();
+		answer({ 'list:all': page([], false) });
+
+		list.loadMore(2);
+		expect(list.status.value).toBe('LoadingMore');
+		expect(list.isLoading.value).toBe(false);
+
+		answer({ 'list:all': page(['a']) });
+		expect(list.results.value).toEqual([{ id: 'a' }]);
+		expect(list.status.value).toBe('Exhausted');
+	});
+
+	it('spends the retry budget on a first page that keeps failing, then reports it', () => {
+		const list = openList();
+		for (let attempt = 0; attempt < 3; attempt++) {
+			flushClient();
+			answer({ 'list:all': { serverError: 'Server Error' } });
+			expect(list.error.value).toBeNull();
+			expect(list.isLoading.value).toBe(true);
+			// The server drops the released query before the retry asks again.
+			answer();
+			vi.advanceTimersByTime(4_800);
+			expect(pending).toHaveLength(1);
+		}
+		answer({ 'list:all': { serverError: 'Server Error' } });
+
+		expect(list.error.value?.message).toContain('Server Error');
+		expect(list.isLoading.value).toBe(false);
+	});
+
+	it('reports the failure to a list opened while another still holds the failed one', () => {
+		openList();
+		answer({ 'list:all': refused });
+
+		const second = openList();
+		expect(second.isLoading.value).toBe(true);
+		flushClient();
+
+		expect(second.error.value?.message).toContain('Feature is off');
+		expect(second.isLoading.value).toBe(false);
+	});
+
+	it('hands a remount the loaded pages while its next page is still loading', () => {
+		const first = inScope(() => usePaginatedQuery(listQuery, {}, { initialNumItems: 2 }));
+		answer({ 'list:all': page(['a', 'b'], false) });
+		first.value.loadMore(2);
+		first.stop();
+
+		const second = openList();
+		expect(second.results.value).toEqual([{ id: 'a' }, { id: 'b' }]);
+		expect(second.status.value).toBe('LoadingMore');
+		expect(second.isLoading.value).toBe(false);
+	});
+
+	it('keeps the previous rows until the first page for new args arrives', async () => {
+		const args = ref({ search: 'a' });
+		const list = inScope(() =>
+			usePaginatedQuery(listQuery, () => args.value, {
+				initialNumItems: 2,
+				keepPreviousData: true,
+			})
+		).value;
+		answer({ 'list:all': page(['a']) });
+
+		args.value = { search: 'b' };
+		await nextTick();
+		flushClient();
+		expect(list.results.value).toEqual([{ id: 'a' }]);
+		expect(list.isRefetching.value).toBe(true);
+
+		answer({ 'list:all': page(['b']) });
+		expect(list.results.value).toEqual([{ id: 'b' }]);
+		expect(list.isRefetching.value).toBe(false);
 	});
 });

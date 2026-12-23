@@ -201,6 +201,7 @@
 	},
 	"packageManager": "bun@1.5.0",
 	"patchedDependencies": {
+		"convex@1.52.0": "patches/convex@1.52.0.patch",
 		"groupmq@1.1.0": "patches/groupmq@1.1.0.patch"
 	},
 	"trustedDependencies": [
