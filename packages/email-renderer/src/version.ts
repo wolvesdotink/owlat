@@ -66,5 +66,8 @@
  *      presentational attributes, background images over http(s) and more
  *      inline styles. Negative margins and functions such as expression()
  *      inside a colour or border are dropped.
+ *   14  A text block's mobile font size is a class named after the size,
+ *      with one shared rule per size, instead of an attribute selector
+ *      Gmail removes.
  */
-export const EMAIL_RENDERER_VERSION = 13;
+export const EMAIL_RENDERER_VERSION = 14;

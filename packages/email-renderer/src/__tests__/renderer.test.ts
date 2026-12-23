@@ -518,41 +518,7 @@ describe('accessibility', () => {
 });
 
 describe('mobileFontSize', () => {
-	it('emits responsive font size rule inside media query', () => {
-		const mobileTextBlock: EditorBlock = {
-			id: 'mobile-text',
-			type: 'text',
-			content: {
-				html: '<p>Responsive text</p>',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#333',
-				mobileFontSize: 14,
-			},
-		};
-		const html = renderEmailHtml([mobileTextBlock]);
-		expect(html).toContain('[data-block-id="mobile-text"] div{font-size:14px!important}');
-	});
-
-	it('escapes the block id inside the style rule selector', () => {
-		const block: EditorBlock = {
-			id: 'a\\',
-			type: 'text',
-			content: {
-				html: '<p>Responsive text</p>',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#333',
-				mobileFontSize: 14,
-			},
-		};
-		const html = renderEmailHtml([block]);
-		expect(html).toContain('[data-block-id="a\\5c "] div{font-size:14px!important}');
-	});
-});
-
-describe('mobileFontSize on headings and nested text', () => {
-	const text = (id: string, extra: Partial<TextBlockContent>): EditorBlock => ({
+	const text = (id: string, extra: Partial<TextBlockContent> = {}): EditorBlock => ({
 		id,
 		type: 'text',
 		content: {
@@ -564,32 +530,46 @@ describe('mobileFontSize on headings and nested text', () => {
 			...extra,
 		},
 	});
+	const columns = (item: EditorBlock): EditorBlock => ({
+		id: 'cols',
+		type: 'columns',
+		content: {
+			columnCount: 1,
+			ratio: 'equal',
+			mobileStacking: true,
+			columns: [[item as ColumnItem]],
+		},
+	});
+	const rules = (html: string) => html.match(/[^\n{}]*\{font-size:[\d.]+px!important\}/g);
 
-	it('targets the heading tag a root heading renders', () => {
-		const block = text('head', { blockType: 'h1' });
-		expect(renderBlockFragment(block)).toContain('<h1 style="font-size:34px');
-		expect(renderEmailHtml([block])).toContain(
-			'[data-block-id="head"] h1{font-size:24px!important}'
+	it('puts a class on the element that carries the size, at any placement', () => {
+		expect(renderBlockFragment(text('p'))).toContain('<div class="owlat-fs-24" style="font-size:');
+		expect(renderBlockFragment(text('h', { blockType: 'h1' }))).toContain(
+			'<h1 class="owlat-fs-24" style="font-size:34px'
+		);
+		expect(renderBlockFragment(columns(text('inner')))).toContain(
+			'<td class="owlat-fs-24" style="padding:8px 0;font-size:34px'
 		);
 	});
 
-	it('marks the cell of a nested text item and targets it', () => {
-		const columns: EditorBlock = {
-			id: 'cols',
-			type: 'columns',
-			content: {
-				columnCount: 1,
-				ratio: 'equal',
-				mobileStacking: true,
-				columns: [[text('inner', {}) as ColumnItem]],
-			},
-		};
-		expect(renderBlockFragment(columns)).toContain(
-			'<td data-block-id="inner" style="padding:8px 0;font-size:34px'
-		);
-		expect(renderEmailHtml([columns])).toContain(
-			'td[data-block-id="inner"]{font-size:24px!important}'
-		);
+	it('writes one rule per size, whatever the number of blocks', () => {
+		const html = renderEmailHtml([
+			text('a'),
+			text('b', { blockType: 'h2' }),
+			columns(text('c')),
+			text('d', { mobileFontSize: 14.5 }),
+		]);
+		expect(rules(html)).toEqual([
+			'.owlat-fs-24{font-size:24px!important}',
+			'.owlat-fs-14_5{font-size:14.5px!important}',
+		]);
+	});
+
+	it('leaves text without a mobile size, or with an impossible one, unmarked', () => {
+		for (const mobileFontSize of [undefined, 0, -3]) {
+			const html = renderEmailHtml([text('a', { mobileFontSize })]);
+			expect(html).not.toContain('owlat-fs-');
+		}
 	});
 });
 

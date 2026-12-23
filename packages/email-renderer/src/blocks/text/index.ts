@@ -12,10 +12,10 @@ import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
 import { stripHtml, extractLinks, underlineHeading } from '../../helpers/text';
-import { escapeAttr, escapeCss, escapeCssString, sanitizeRawHtml } from '../../sanitize';
+import { escapeAttr, escapeCss, sanitizeRawHtml } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
-import { getBlockDataAttrs, wrapNestedItem } from '../../helpers/table';
+import { wrapNestedItem } from '../../helpers/table';
 
 const DEFAULT_FONT_SIZE = 16;
 const DEFAULT_LINE_HEIGHT = 1.5;
@@ -75,31 +75,39 @@ const baseStyles = (
 const postalAddressAttribute = (content: TextBlockContent): string =>
 	content.postalAddress === true ? ` ${POSTAL_ADDRESS_BLOCK_ATTRIBUTE}` : '';
 
+/**
+ * The class and rule of a mobile font size, or `null` without one. A class,
+ * because Gmail removes rules with an attribute selector. It is named after
+ * the size, so blocks of one size share a rule and the head CSS stays small.
+ */
+const mobileSize = (content: TextBlockContent): { className: string; rule: string } | null => {
+	const size = px(content.mobileFontSize, 0);
+	if (size <= 0) return null;
+	const className = `owlat-fs-${String(size).replace(/[^0-9a-z]/gi, '_')}`;
+	return { className, rule: `.${className}{font-size:${size}px!important}` };
+};
+
+/** Attributes of the element that carries the text's font size. */
+const textAttributes = (content: TextBlockContent): string => {
+	const mobile = mobileSize(content);
+	return `${postalAddressAttribute(content)}${mobile ? ` class="${mobile.className}"` : ''}`;
+};
+
 const renderRoot = (content: TextBlockContent): string => {
 	const styles = baseStyles(content, true, false);
-	const tag = rootTag(content);
+	const tag =
+		content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3'
+			? content.blockType
+			: 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
-	return `<${tag}${postalAddressAttribute(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
+	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
 };
 
-/** The tag `renderRoot` puts the text in, which carries its font size. */
-const rootTag = (content: TextBlockContent): 'h1' | 'h2' | 'h3' | 'div' =>
-	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3'
-		? content.blockType
-		: 'div';
-
-/**
- * A nested item's id is not on any section table, so the cell that carries its
- * font size is marked with it when a mobile size has to find that cell.
- */
-const renderInColumn = (content: TextBlockContent, id: string): string => {
-	const styles = baseStyles(content, false, true);
-	const idAttr = px(content.mobileFontSize, 0) ? getBlockDataAttrs({ id }) : '';
-	return wrapNestedItem(content, content.html, {
-		cellStyle: styles.join(';'),
-		cellAttrs: `${idAttr}${postalAddressAttribute(content)}`,
+const renderInColumn = (content: TextBlockContent): string =>
+	wrapNestedItem(content, content.html, {
+		cellStyle: baseStyles(content, false, true).join(';'),
+		cellAttrs: textAttributes(content),
 	});
-};
 
 export const textModule: BlockModule<'text'> = {
 	type: 'text',
@@ -133,14 +141,9 @@ export const textModule: BlockModule<'text'> = {
 		return content;
 	},
 
-	responsiveCss({ block, content, placement }) {
-		const mobileFontSize = px(content.mobileFontSize, 0);
-		if (!mobileFontSize) return [];
-		// The size sits inline on the element that holds the text: the div or
-		// heading inside a root section, or the cell of a nested item.
-		const id = `[data-block-id="${escapeCssString(block.id)}"]`;
-		const target = placement === 'root' ? `${id} ${rootTag(content)}` : `td${id}`;
-		return [`${target}{font-size:${mobileFontSize}px!important}`];
+	responsiveCss({ content, ctx }) {
+		const rule = mobileSize(content)?.rule;
+		return rule && !ctx.responsiveRules.includes(rule) ? [rule] : [];
 	},
 
 	html({ block, content, ctx, placement }) {
@@ -153,7 +156,7 @@ export const textModule: BlockModule<'text'> = {
 		const transformed = ctx.linkTransform
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
-		return placement === 'root' ? renderRoot(transformed) : renderInColumn(transformed, block.id);
+		return placement === 'root' ? renderRoot(transformed) : renderInColumn(transformed);
 	},
 
 	plaintext({ content }) {
@@ -232,13 +235,12 @@ export const textModule: BlockModule<'text'> = {
 				description: 'Responsive font size on mobile via media query',
 				support: {
 					...fullSupport,
-					gmail: 'none',
+					gmailApp: 'partial',
 					outlookDesktop: 'none',
-					outlook365: 'none',
 					yahooMail: 'partial',
 				},
 				fallback:
-					'Owlat generates mobile media queries for responsive font sizing — Outlook Desktop ignores media queries (acceptable — desktop client).',
+					'Clients without media queries, such as Outlook Desktop and the Gmail app with a non-Google account, show the desktop size.',
 				owlatHandled: true,
 				canIEmailSlug: 'css-at-media',
 			},
@@ -297,14 +299,13 @@ export const textModule: BlockModule<'text'> = {
 				description: 'Responsive font size on mobile via media query',
 				support: {
 					...fullSupport,
-					gmail: 'none',
+					gmailApp: 'partial',
 					outlookDesktop: 'none',
-					outlook365: 'none',
 					yahooMail: 'partial',
 				},
 				severity: 'info',
 				recommendation:
-					'Desktop font size used in Gmail and Outlook. Works in Apple Mail, iOS, and most modern clients.',
+					'Works on phones in Apple Mail, Gmail and most modern clients. Outlook Desktop and the Gmail app with a non-Google account show the desktop size.',
 				owlatHandled: true,
 			},
 			{
