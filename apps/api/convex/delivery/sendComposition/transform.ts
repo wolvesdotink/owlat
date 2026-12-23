@@ -1,7 +1,7 @@
 'use node';
 
-import * as cheerio from 'cheerio';
 import { createHmac } from 'node:crypto';
+import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 import { getOptional } from '../../lib/env';
 import { footerHtml, viewInBrowserHtml } from './footer';
 import { isOwnSubscriptionLink } from './ownLinks';
@@ -11,7 +11,8 @@ import { encodeTrackedTarget, trackedLinkPath, trackedLinkSigningInput } from '.
  * Send composition (module) — transform half.
  *
  * Single DOM-pass injection of campaign-time transformations onto the
- * personalized HTML body. Runs in Node (cheerio is a Node-only dependency).
+ * personalized HTML body. Runs in Node because it signs tracked links with
+ * `node:crypto`.
  *
  * Each per-kind composer in `sendComposition/<kind>/` declares the
  * `TransformConfig` for its kind (or returns `null` for kinds that ship
@@ -38,9 +39,34 @@ export interface TransformConfig {
 	senderAddress?: string;
 }
 
+type Element = DefaultTreeAdapterTypes.Element;
+type ParentNode = DefaultTreeAdapterTypes.ParentNode;
+
+/** Every element below `root`, in document order, `<template>` content included. */
+function elementsOf(root: ParentNode): Element[] {
+	const found: Element[] = [];
+	// An explicit stack: a stored body can nest deeper than the call stack.
+	const pending: ParentNode[] = [root];
+	for (let node = pending.pop(); node; node = pending.pop()) {
+		if ('tagName' in node) found.push(node);
+		const children = 'content' in node ? node.content.childNodes : node.childNodes;
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			if (child && 'childNodes' in child) pending.push(child);
+		}
+	}
+	return found;
+}
+
+function insertHtml(target: ParentNode, position: 'start' | 'end', html: string): void {
+	const nodes = parseFragment(html).childNodes;
+	for (const node of nodes) node.parentNode = target;
+	target.childNodes.splice(position === 'start' ? 0 : target.childNodes.length, 0, ...nodes);
+}
+
 /**
  * Inject view-in-browser, footer, link-tracking, and tracking-pixel content
- * onto the HTML body in a single cheerio pass.
+ * onto the HTML body in a single parse.
  *
  * Order of operations (load-bearing):
  *   1. View-in-browser link prepended to body
@@ -52,17 +78,15 @@ export interface TransformConfig {
  *   4. Tracking pixel appended to body
  */
 export function transformHtml(html: string, config: TransformConfig): string {
-	const $ = cheerio.load(html);
+	const document = parse(html);
+	// The parser adds a missing `<body>`; only a frameset document has none.
+	const target: ParentNode =
+		elementsOf(document).find((element) => element.tagName === 'body') ?? document;
 
 	// 0. Inject "View in browser" link at top of email
 	if (config.viewInBrowserUrl) {
 		const viewInBrowser = viewInBrowserHtml(config.viewInBrowserUrl, config.footerLanguage);
-		const $body = $('body');
-		if ($body.length > 0) {
-			$body.prepend(viewInBrowser);
-		} else {
-			$.root().prepend(viewInBrowser);
-		}
+		insertHtml(target, 'start', viewInBrowser);
 	}
 
 	// 1. Inject the unsubscribe footer (see `footer.ts`).
@@ -73,12 +97,7 @@ export function transformHtml(html: string, config: TransformConfig): string {
 			language: config.footerLanguage,
 			senderAddress: config.senderAddress,
 		});
-		const $body = $('body');
-		if ($body.length > 0) {
-			$body.append(footer);
-		} else {
-			$.root().append(footer);
-		}
+		insertHtml(target, 'end', footer);
 	}
 
 	// 2. Wrap trackable links. Footer and view-in-browser anchors opt out.
@@ -97,12 +116,14 @@ export function transformHtml(html: string, config: TransformConfig): string {
 			siteUrl: getOptional('SITE_URL'),
 			convexSiteUrl: getOptional('CONVEX_SITE_URL'),
 		};
-		$('a[href]').each((_index, element) => {
-			const $link = $(element);
-			const href = $link.attr('href');
-			if (!href) return;
-
-			if ($link.attr('data-no-track') !== undefined) return;
+		// An SVG link can carry both `href` and `xlink:href`; each is a target.
+		const hrefs = elementsOf(document)
+			.filter(({ tagName }) => tagName === 'a')
+			.filter(({ attrs }) => !attrs.some((attr) => attr.name === 'data-no-track'))
+			.flatMap(({ attrs }) => attrs.filter((attr) => attr.name === 'href'));
+		for (const hrefAttr of hrefs) {
+			const href = hrefAttr.value;
+			if (!href) continue;
 
 			const lowerUrl = href.toLowerCase();
 
@@ -114,14 +135,14 @@ export function transformHtml(html: string, config: TransformConfig): string {
 				lowerUrl.startsWith('javascript:') ||
 				lowerUrl.includes('/t/c/')
 			) {
-				return;
+				continue;
 			}
 
 			// An unsubscribe or preference link the author wrote into the body
 			// (or `{{unsubscribe_link}}`) opts out like the footer's: see footer.ts.
-			if (isOwnSubscriptionLink(href, ownOrigins)) return;
+			if (isOwnSubscriptionLink(href, ownOrigins)) continue;
 
-			if (!trackingSecret) return; // no secret → leave the link untracked
+			if (!trackingSecret) continue; // no secret → leave the link untracked
 
 			// `/t/c/{id}/{encodedUrl}/{sig}`: the signature binds the target to
 			// this send, and the click handler (`trackingHttp.ts`) rejects any
@@ -131,24 +152,21 @@ export function transformHtml(html: string, config: TransformConfig): string {
 			const sig = createHmac('sha256', trackingSecret)
 				.update(trackedLinkSigningInput(emailSendId, encodedUrl))
 				.digest('base64url');
-			$link.attr('href', trackedLinkPath(siteUrl, emailSendId, encodedUrl, sig));
-		});
+			hrefAttr.value = trackedLinkPath(siteUrl, emailSendId, encodedUrl, sig);
+		}
 	}
 
 	// The marker only steers this pass; it is stripped whether or not the
 	// message is tracked.
-	$('[data-no-track]').removeAttr('data-no-track');
+	for (const element of elementsOf(document)) {
+		element.attrs = element.attrs.filter((attr) => attr.name !== 'data-no-track');
+	}
 
 	// 3. Inject tracking pixel last (after all content)
 	if (config.trackingPixelUrl) {
 		const trackingPixelHtml = `<img src="${config.trackingPixelUrl}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;" />`;
-		const $body = $('body');
-		if ($body.length > 0) {
-			$body.append(trackingPixelHtml);
-		} else {
-			$.root().append(trackingPixelHtml);
-		}
+		insertHtml(target, 'end', trackingPixelHtml);
 	}
 
-	return $.html();
+	return serialize(document);
 }

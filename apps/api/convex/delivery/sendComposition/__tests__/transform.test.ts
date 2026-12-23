@@ -205,6 +205,28 @@ describe('transformHtml — link tracking', () => {
 		expect(matches?.length).toBe(1);
 	});
 
+	it('wraps both targets of an SVG link and keeps the attributes apart', () => {
+		const html =
+			'<svg><a xlink:href="https://old.example.com" href="https://new.example.com">x</a></svg>';
+
+		const result = transformHtml(html, {
+			trackedLinkBase: { siteUrl: 'https://track.example.com', emailSendId: 'send123' },
+		});
+
+		expect(result.match(/ xlink:href="https:\/\/track\.example\.com\/t\/c\//g)).toHaveLength(1);
+		expect(result.match(/ href="https:\/\/track\.example\.com\/t\/c\//g)).toHaveLength(1);
+	});
+
+	it('wraps a link inside a template element', () => {
+		const result = transformHtml(
+			'<template><a href="https://example.com" data-no-track>a</a><a href="https://example.com">b</a></template>',
+			{ trackedLinkBase: { siteUrl: 'https://track.example.com', emailSendId: 'send123' } }
+		);
+
+		expect(result).toContain('<a href="https://example.com">a</a>');
+		expect(result.match(/\/t\/c\/send123\//g)).toHaveLength(1);
+	});
+
 	it('tracks multiple links independently', () => {
 		const html =
 			'<body><a href="https://example1.com">Link1</a><a href="https://example2.com">Link2</a></body>';
