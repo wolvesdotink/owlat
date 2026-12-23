@@ -103,10 +103,12 @@ export async function listPinnedVisualizations(ctx: QueryCtx) {
 	// (no visualization leaves the deployment) and the card shows its empty
 	// state, exactly as it does today when nothing is pinned.
 	if (!(await isFeatureEnabled(ctx, 'ai.visualizations'))) return [];
-	return await ctx.db
+	const pinned = await ctx.db
 		.query('visualizations')
 		.withIndex('by_pinned', (q) => q.eq('pinned', true))
 		.collect(); // bounded: pinned visualizations (few)
+	// The card renders the first one, so only that chart's document travels.
+	return pinned.map(({ html, ...rest }, i) => (i === 0 ? { ...rest, html } : rest));
 }
 
 // ============================================================
