@@ -3,7 +3,8 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { isFeatureEnabled } from '../lib/featureFlags';
-import { openMailDraftBody } from '../lib/messageBody';
+import { htmlToPlainText } from '@owlat/shared/html';
+import { openMailDraftBody, openMessageBody } from '../lib/messageBody';
 import { requireMailboxAccess } from './permissions';
 import { expectedAttachmentsView } from './draftExpectedAttachments';
 import { getMailSyncConfig, getMtaConfig } from './mtaClient';
@@ -93,6 +94,29 @@ export async function getComposerSealStateHandler(
 	};
 }
 
+/** Characters of a draft's text a Drafts row shows. */
+const DRAFT_PREVIEW_CHARS = 100;
+
+/**
+ * A draft as the Drafts lists show it: who it is for, when it was edited and the
+ * start of its text. The body stays on the server, because a reply carries the
+ * whole mail it quotes and the list is sent again on every autosave of any
+ * draft in it. The editor loads the draft itself through `drafts.get`.
+ */
+export async function draftListRow(draft: Doc<'mailDrafts'>) {
+	return {
+		_id: draft._id,
+		mailboxId: draft.mailboxId,
+		inReplyToMessageId: draft.inReplyToMessageId,
+		toAddresses: draft.toAddresses,
+		subject: draft.subject,
+		state: draft.state,
+		scheduledSendAt: draft.scheduledSendAt,
+		lastEditedAt: draft.lastEditedAt,
+		preview: htmlToPlainText(await openMessageBody(draft.bodyHtml)).slice(0, DRAFT_PREVIEW_CHARS),
+	};
+}
+
 export async function listForMailboxHandler(ctx: QueryCtx, args: { mailboxId: Id<'mailboxes'> }) {
 	const owned = await requireMailboxAccess(ctx, args.mailboxId);
 	if (!owned.ok) return [];
@@ -105,7 +129,7 @@ export async function listForMailboxHandler(ctx: QueryCtx, args: { mailboxId: Id
 		)
 		.order('desc')
 		.take(100);
-	return await Promise.all(drafts.map((draft) => openMailDraftBody(draft)));
+	return await Promise.all(drafts.map((draft) => draftListRow(draft)));
 }
 
 export async function getInternalHandler(ctx: QueryCtx, args: { draftId: Id<'mailDrafts'> }) {

@@ -6,7 +6,6 @@ import {
 	usePostboxThreadTimestamp,
 } from '~/composables/postbox/usePostboxListClock';
 import { useAnswerModeNav } from '~/composables/useAnswerMode';
-import { draftPlainText } from '~/utils/postboxDraftText';
 import { ClockIcon, FileEditIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import InboxChip from '~/components/inbox/InboxChip.vue';
@@ -62,10 +61,6 @@ function openDraft(draft: {
 		return;
 	}
 	void composeNav.open({ mailboxId: draft.mailboxId, draftId: draft._id as Id<'mailDrafts'> });
-}
-
-function preview(bodyHtml: string | undefined): string {
-	return draftPlainText(bodyHtml ?? '').slice(0, 100);
 }
 </script>
 
@@ -124,7 +119,7 @@ function preview(bodyHtml: string | undefined): string {
 						d.subject || t('components.postbox.postboxDraftList.noSubject')
 					}}</span>
 				</p>
-				<p class="text-xs text-text-tertiary truncate mt-0.5">{{ preview(d.bodyHtml) }}</p>
+				<p class="text-xs text-text-tertiary truncate mt-0.5">{{ d.preview }}</p>
 			</button>
 		</li>
 	</ul>

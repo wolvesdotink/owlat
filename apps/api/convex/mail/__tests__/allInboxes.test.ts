@@ -386,3 +386,28 @@ describe('mail.mailbox.queries.accessible', () => {
 		});
 	});
 });
+
+describe('what a Drafts list sends', () => {
+	it('is a short preview per draft, from both lists, never the quoted mail', async () => {
+		const t = convexTest(schema, modules);
+		const mine = await seedInbox(t, { address: 'me@owlat.test' });
+		await seedDraft(t, mine.mailboxId, { subject: 'long', lastEditedAt: Date.now() });
+		await t.run(async (ctx) => {
+			const draft = (await ctx.db.query('mailDrafts').first())!;
+			const quoted = '<blockquote>' + '<p>an older mail</p>'.repeat(500) + '</blockquote>';
+			await ctx.db.patch(draft._id, { bodyHtml: `<p>Thanks &amp; hi</p>${quoted}` });
+		});
+
+		const lists = [
+			await t.query(api.mail.drafts.listForMailbox, { mailboxId: mine.mailboxId }),
+			await t.query(api.mail.mailbox.allInboxes.listDrafts, { mailboxIds: [mine.mailboxId] }),
+		];
+
+		for (const [row] of lists) {
+			expect(row).not.toHaveProperty('bodyHtml');
+			expect(row).toMatchObject({ subject: 'long', state: 'draft' });
+			expect(row!.preview).toMatch(/^Thanks & hi/);
+			expect(row!.preview.length).toBeLessThanOrEqual(100);
+		}
+	});
+});

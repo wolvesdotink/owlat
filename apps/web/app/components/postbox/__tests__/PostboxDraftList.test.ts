@@ -64,7 +64,7 @@ const draft = (over: Record<string, unknown>) => ({
 	mailboxId: 'mbx_1',
 	toAddresses: ['jonas@example.com'],
 	subject: 'Re: September invoice',
-	bodyHtml: '<p>Here it is</p>',
+	preview: 'Here it is',
 	lastEditedAt: Date.now(),
 	state: 'draft',
 	...over,
@@ -78,6 +78,11 @@ function mountList(props: Record<string, unknown> = { mailboxId: 'mbx_1' }) {
 }
 
 describe('PostboxDraftList', () => {
+	it('shows the start of the text the list sent', () => {
+		drafts.value = [draft({})];
+		expect(mountList().text()).toContain('Here it is');
+	});
+
 	it('continues a reply draft in Answer mode', async () => {
 		drafts.value = [draft({ inReplyToMessageId: 'msg_1' })];
 		await mountList().get('button').trigger('click');
