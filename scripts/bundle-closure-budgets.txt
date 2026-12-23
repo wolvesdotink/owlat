@@ -305,6 +305,8 @@ deferred 7 ConfirmationDialog
 deferred 19 FileUploadModal
 deferred 4 Input
 deferred 12 KnowledgeEntryForm
+deferred 11 PostboxAllInboxesRail
+deferred 61 PostboxFolderRail
 deferred 18 PostboxMailboxConnectForm
 deferred 36 PostboxUndoSendToast
 deferred 6 RunFailureNote
