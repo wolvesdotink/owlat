@@ -465,3 +465,50 @@ describe('backfillFolder with a staged ingest (plan 3.6)', () => {
 		expect(rec.ingested).toEqual([]);
 	});
 });
+
+describe('backfillFolder when the server lists the UIDs', () => {
+	const uids = [3, 40_000, 90_000, 90_001, 200_000];
+	const target = {
+		remoteName: 'INBOX',
+		role: 'inbox' as const,
+		ceilingUid: 200_000,
+		messageCount: uids.length,
+	};
+	const listing = (listed: number[] | null, startCursor = 200_000) => {
+		const { deps, rec } = fakeDeps({ uids, batchSize: 2, startCursor });
+		return { deps: { ...deps, listUids: async () => listed }, rec };
+	};
+
+	it('goes from message to message instead of through the empty UID space', async () => {
+		const { deps, rec } = listing([...uids].reverse());
+
+		expect(await backfillFolder(deps, target)).toBe(true);
+
+		expect(rec.fetchedRanges).toEqual([
+			{ start: 90_001, end: 200_000 },
+			{ start: 40_000, end: 90_000 },
+			{ start: 1, end: 39_999 },
+		]);
+		expect([...rec.ingested].sort((a, b) => a - b)).toEqual(uids);
+		expect(rec.progress.at(-1)?.newCursor).toBe(0);
+	});
+
+	it('resumes below the saved cursor', async () => {
+		const { deps, rec } = listing(uids.slice(0, 2), 89_999);
+		expect(await backfillFolder(deps, target)).toBe(true);
+		expect([...rec.ingested].sort((a, b) => a - b)).toEqual([3, 40_000]);
+	});
+
+	it('steps through the UID space when the list is refused or misses messages', async () => {
+		for (const listed of [null, uids.slice(1)]) {
+			const { deps, rec } = fakeDeps({ uids: [2, 5, 9], batchSize: 5, startCursor: 10 });
+			const small = { ...target, ceilingUid: 10, messageCount: uids.length };
+			await backfillFolder({ ...deps, listUids: async () => listed }, small);
+			expect(rec.fetchedRanges).toEqual([
+				{ start: 6, end: 10 },
+				{ start: 1, end: 5 },
+			]);
+			expect(rec.ingested).toHaveLength(3);
+		}
+	});
+});

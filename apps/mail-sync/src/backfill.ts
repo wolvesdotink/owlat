@@ -38,6 +38,17 @@ export function nextBackfillRange(cursor: number, batchSize: number): BackfillRa
 	return { start, end };
 }
 
+/**
+ * The next range when the folder's UIDs are known (`remaining`, ascending, all
+ * at or below `cursor`): the `batchSize` newest messages left, however far apart
+ * their UIDs are. Takes them off `remaining`. The last range reaches down to
+ * UID 1, so the persisted cursor says the folder is done.
+ */
+function nextListedRange(remaining: number[], cursor: number, batchSize: number): BackfillRange {
+	const batch = remaining.splice(-Math.max(1, Math.floor(batchSize)));
+	return { start: remaining.length > 0 ? (batch[0] ?? 1) : 1, end: cursor };
+}
+
 export interface BackfillFetchedMessage {
 	uid: number;
 	/** Raw RFC822 bytes, or null if the server returned no source. */
@@ -79,6 +90,11 @@ export interface BackfillFolderDeps {
 		ceilingUid: number,
 		messageCount: number
 	): Promise<{ startCursor: number } | null>;
+	/** The UIDs the folder holds at or below `cursor`, or null when the server
+	 * would not say. With them the walk goes from message to message; without, it
+	 * steps through the whole UID space, most of which is empty in a folder that
+	 * mail has been moved out of for years. */
+	listUids?(remoteName: string, cursor: number): Promise<number[] | null>;
 	/** Fetch one UID range (inclusive) — collected fully, with no IMAP lock held
 	 * during the per-message ingest that follows. Sparse UIDs ⇒ fewer than
 	 * `end-start+1` results. Messages the mailbox already holds may come back
@@ -151,9 +167,13 @@ export async function backfillFolder(
 	if (!init) return false; // no active migration / sync row — nothing to do
 
 	let cursor = init.startCursor;
+	const remaining = await remainingUids(deps, target, cursor);
 	while (!deps.isStopped()) {
-		const range = nextBackfillRange(cursor, deps.batchSize);
-		if (!range) return true; // walked to UID 1 — folder done
+		if (cursor <= 0) return true; // walked to UID 1 — folder done
+		const range = remaining
+			? nextListedRange(remaining, cursor, deps.batchSize)
+			: nextBackfillRange(cursor, deps.batchSize);
+		if (!range) return true;
 
 		const messages = await deps.fetchBatch(target.remoteName, range.start, range.end);
 		let imported = 0;
@@ -222,6 +242,24 @@ export async function backfillFolder(
 		if (cursor > 0 && !deps.isStopped()) await deps.betweenBatches?.();
 	}
 	return false; // interrupted
+}
+
+/**
+ * The UIDs still to walk, ascending, or null to step through the UID space
+ * instead: when one batch covers it anyway, when the server gives no list, and
+ * when the list names fewer messages than the folder reported, since a message
+ * the list left out would never be imported.
+ */
+async function remainingUids(
+	deps: BackfillFolderDeps,
+	target: BackfillFolderTarget,
+	cursor: number
+): Promise<number[] | null> {
+	if (!deps.listUids || cursor <= deps.batchSize) return null;
+	const listed = await deps.listUids(target.remoteName, cursor);
+	if (!listed) return null;
+	if (cursor >= target.ceilingUid && listed.length < target.messageCount) return null;
+	return listed.filter((uid) => uid >= 1 && uid <= cursor).sort((a, b) => a - b);
 }
 
 /**

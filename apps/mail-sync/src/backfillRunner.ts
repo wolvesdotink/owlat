@@ -234,6 +234,19 @@ export class BackfillRunner {
 		}
 	}
 
+	/** The folder's UIDs at or below `cursor`, or null when the server refuses the search. */
+	private async listUids(remoteName: string, cursor: number): Promise<number[] | null> {
+		const client = this.host.client();
+		if (!client) return null;
+		const lock = await client.getMailboxLock(remoteName);
+		try {
+			const uids = await client.search({ uid: `1:${cursor}` }, { uid: true });
+			return Array.isArray(uids) ? uids : null;
+		} finally {
+			lock.release();
+		}
+	}
+
 	/**
 	 * Fetch one descending backfill range, paying the provider's bandwidth ONLY
 	 * for messages the mailbox does not already have.
@@ -393,6 +406,7 @@ export class BackfillRunner {
 					ceilingUid,
 					messageCount,
 				}),
+			listUids: (remoteName, cursor) => this.listUids(remoteName, cursor),
 			fetchBatch: (remoteName, start, end) => this.fetchBackfillBatch(remoteName, start, end),
 			ingest: async (remoteName, role, uid, raw, flags) =>
 				landedOrWarn(

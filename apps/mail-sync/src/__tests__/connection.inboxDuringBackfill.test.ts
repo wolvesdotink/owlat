@@ -91,6 +91,7 @@ function fakeImap(onAllMailBatch: (batch: number) => void) {
 			open = remoteName;
 			return boxes[remoteName];
 		},
+		search: async () => [1, 2, 3],
 		async *fetch(range: string, query: FetchQueryObject) {
 			if (open === 'INBOX') {
 				const from = Number(range.split(':')[0]);
