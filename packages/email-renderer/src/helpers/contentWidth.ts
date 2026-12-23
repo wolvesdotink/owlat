@@ -1,5 +1,6 @@
 import type { CommonBlockProperties, EditorBlock } from '@owlat/shared';
 import type { BlockLayout } from '../blocks/_module';
+import { toPixelWidth } from './dimensions';
 import {
 	getNestedItemPadding,
 	getSectionBorder,
@@ -36,6 +37,14 @@ const bordersOf = (content: EditorBlock['content']): number => {
 	return style === 'none' ? 0 : 2 * width;
 };
 
+/** Pixel width of a root block's section inside its margin, border and padding included. */
+export const sectionWidth = (
+	content: EditorBlock['content'],
+	outerWidth: number,
+	layout?: BlockLayout
+): number =>
+	toPixelWidth(layout?.maxWidthPercent, innerWidth(outerWidth, sidesOf(getSectionMargin(content))));
+
 /**
  * Pixels left for a root block's own HTML once its section (`wrapSection`) has
  * drawn the margin, border and padding. Outlook on Windows needs this number:
@@ -47,8 +56,7 @@ export const sectionContentWidth = (
 	layout?: BlockLayout
 ): number =>
 	innerWidth(
-		outerWidth,
-		sidesOf(getSectionMargin(content)),
+		sectionWidth(content, outerWidth, layout),
 		sidesOf(getLayoutPadding(content, layout)),
 		// A full-width section draws no border.
 		(content as CommonBlockProperties).fullWidth === true ? 0 : bordersOf(content)

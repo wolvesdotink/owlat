@@ -65,7 +65,7 @@ const heroStyles = computed(() => {
 	backgroundSize: content.value.backgroundSize || 'cover',
 	backgroundRepeat: 'no-repeat',
 	backgroundColor: content.value.backgroundColor || '#f0f0f0',
-	minHeight: content.value.mode === 'fixed-height' ? `${content.value.height || 400}px` : '200px',
+	minHeight: `${content.value.height || 400}px`,
 	...blockBoxStyle(props.block),
 	// A hero's vertical padding defaults to 40, not the block default of 16,
 	// matching the renderer's hero module.

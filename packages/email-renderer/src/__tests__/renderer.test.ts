@@ -634,6 +634,20 @@ describe('block margin', () => {
 	});
 });
 
+describe('full-width blocks', () => {
+	// Clients that drop the head CSS have only the inline styles to go by.
+	it('shrink with the window without the head CSS', () => {
+		const html = renderBlockFragment({
+			id: 'wide',
+			type: 'text',
+			content: { html: 'Wide', blockType: 'paragraph', fullWidth: true },
+		} as unknown as EditorBlock);
+		expect(html).toMatch(
+			/<table width="600" style="width:100%;max-width:600px"[^>]* class="owlat-full-width-inner">/
+		);
+	});
+});
+
 describe('nested item spacing and background', () => {
 	const inContainer = (item: ContainerItem): EditorBlock =>
 		({

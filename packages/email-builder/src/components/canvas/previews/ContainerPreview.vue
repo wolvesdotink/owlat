@@ -49,6 +49,9 @@ const containerStyles = computed(() => {
 	if (content.value.backgroundImage) bgParts.push(`url(${content.value.backgroundImage})`);
 	if (gradientCss.value) bgParts.push(gradientCss.value);
 
+	const { maxWidth } = content.value;
+	const isNarrowed = !!maxWidth && maxWidth < 100;
+
 	return {
 		backgroundColor: bgColor,
 		backgroundImage: bgParts.length ? bgParts.join(', ') : undefined,
@@ -60,7 +63,8 @@ const containerStyles = computed(() => {
 		borderWidth: content.value.borderWidth ? `${content.value.borderWidth}px` : undefined,
 		borderColor: content.value.borderColor || undefined,
 		borderStyle: content.value.borderWidth ? (content.value.borderStyle || 'solid') : undefined,
-		maxWidth: content.value.maxWidth && content.value.maxWidth < 100 ? `${content.value.maxWidth}%` : undefined,
+		// The renderer centres a narrowed container.
+		...(isNarrowed ? { maxWidth: `${maxWidth}%`, marginLeft: 'auto', marginRight: 'auto' } : {}),
 	};
 });
 

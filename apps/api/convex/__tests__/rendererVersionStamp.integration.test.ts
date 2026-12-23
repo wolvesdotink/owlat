@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 15 since spacers are as tall as set and social icons show their labels', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(15);
+	it('is 16 since root containers keep their width and picture', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(16);
 	});
 });
 

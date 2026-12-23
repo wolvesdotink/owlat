@@ -30,6 +30,24 @@ export const notMso = (html: string): string => {
 	return `<!--[if !mso]><!-->${html}<!--<![endif]-->`;
 };
 
+/**
+ * Centres `html` in a box of `percent` of its parent. Outlook on Windows
+ * ignores `max-width`, so it gets a table of `widthPx`.
+ */
+export const centredBox = (
+	html: string,
+	percent: number,
+	widthPx: number,
+	margin = 'margin:0 auto;'
+): string =>
+	[
+		`<!--[if mso]><table width="${px(widthPx, 0)}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`,
+		notMso(`<div style="max-width:${percent}%;${margin}">`),
+		html,
+		notMso('</div>'),
+		msoTableClose(),
+	].join('');
+
 const dirAttr = (direction: 'ltr' | 'rtl' | undefined): string =>
 	direction ? ` dir="${direction}"` : '';
 

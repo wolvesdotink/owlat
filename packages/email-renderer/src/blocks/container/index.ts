@@ -3,9 +3,9 @@
  *
  * Wraps a group of items in an MSO-fixed-width table with background, border,
  * border-radius, and optional background image (VML for Outlook). At root
- * placement, the Walker's `wrapSection` already handles padding/bg/border,
- * so the container module just concatenates children. At container placement
- * (nested), the module emits the full nested wrapping itself.
+ * placement, the Walker's `wrapSection` draws the box, following `layout()`
+ * for the width and the image. At container placement (nested), the module
+ * emits the full nested wrapping itself.
  *
  * Children are dispatched via `args.walk` at the `container` placement.
  */
@@ -17,11 +17,11 @@ import { walkItemsPlaintext, ampPaddedItems } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { gradientToCssOrEmpty } from '../../helpers/gradient';
-import { msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
+import { centredBox, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
 import { escapeCss, escapeCssUrl } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
 import { OWN_BACKGROUND_CLASS, SEPARATE_BORDERS } from '../../helpers/table';
-import { px } from '../../helpers/padding';
+import { getSectionBackground, px } from '../../helpers/padding';
 import {
 	checkShape,
 	checkGradientStopLimit,
@@ -34,31 +34,68 @@ import {
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'none'] as const;
 
-const renderRoot = (
-	content: ContainerBlockContent,
-	width: number,
-	walk: (child: EditorBlock, w: number, p: 'container') => string
-): string => {
-	const maxWidthPercent = px(content.maxWidth, 100);
-	const effectiveWidth = toPixelWidth(maxWidthPercent, width);
-	return content.items
-		.map((item) => walk(itemToBlock(item), effectiveWidth, 'container'))
+const paddingCss = (content: ContainerBlockContent): string =>
+	[
+		px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop),
+		px(content.paddingRight, DEFAULT_BLOCK_PADDING.paddingRight),
+		px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom),
+		px(content.paddingLeft, DEFAULT_BLOCK_PADDING.paddingLeft),
+	]
+		.map((side) => `${side}px`)
+		.join(' ');
+
+const imageCss = (content: ContainerBlockContent): string =>
+	content.backgroundImage
+		? backgroundImageCss(
+				escapeCssUrl(content.backgroundImage),
+				content.backgroundPosition || 'center',
+				content.backgroundSize || 'cover'
+			)
+		: '';
+
+/**
+ * What goes in the cell of a container with a background image: the image as
+ * a VML shape for Outlook on Windows, and the padded children on it. The cell
+ * itself is unpadded, so the shape covers the whole box. The colour belongs to
+ * the table outside the shape, since a table inside would paint over the image.
+ */
+const paddedOnImage = (content: ContainerBlockContent, width: number, childHtml: string): string =>
+	[
+		msoVmlBackground(
+			content.backgroundImage ?? '',
+			width,
+			px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop) +
+				px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom) +
+				200,
+			getSectionBackground(content) || '#ffffff'
+		),
+		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${paddingCss(content)}">${childHtml}</td></tr></table>`,
+		msoVmlBackgroundClose(),
+	].join('');
+
+const insidePadding = (content: ContainerBlockContent, width: number): number =>
+	innerWidth(
+		width,
+		px(content.paddingLeft, DEFAULT_BLOCK_PADDING.paddingLeft),
+		px(content.paddingRight, DEFAULT_BLOCK_PADDING.paddingRight)
+	);
+
+type WalkItem = (child: EditorBlock, w: number, p: 'container') => string;
+
+const renderItems = (content: ContainerBlockContent, width: number, walk: WalkItem): string =>
+	content.items
+		.map((item) => walk(itemToBlock(item), width, 'container'))
 		.filter(Boolean)
 		.join('');
-};
 
-const renderNested = (
-	content: ContainerBlockContent,
-	width: number,
-	walk: (child: EditorBlock, w: number, p: 'container') => string
-): string => {
-	const paddingTop = px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop);
-	const paddingRight = px(content.paddingRight, DEFAULT_BLOCK_PADDING.paddingRight);
-	const paddingBottom = px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom);
-	const paddingLeft = px(content.paddingLeft, DEFAULT_BLOCK_PADDING.paddingLeft);
+const renderRoot = (content: ContainerBlockContent, width: number, walk: WalkItem): string =>
+	content.backgroundImage
+		? paddedOnImage(content, width, renderItems(content, insidePadding(content, width), walk))
+		: renderItems(content, width, walk);
+
+const renderNested = (content: ContainerBlockContent, width: number, walk: WalkItem): string => {
 	const marginTop = px(content.marginTop, 0);
 	const marginBottom = px(content.marginBottom, 0);
-
 	const borderWidth = px(content.borderWidth, 0);
 	const borderStyle = escapeCss(content.borderStyle ?? 'none');
 	const borderColor = content.borderColor ?? '#000000';
@@ -68,17 +105,8 @@ const renderNested = (
 
 	const pixelWidth = toPixelWidth(maxWidthPercent, width);
 	const hasBorder = borderWidth > 0 && borderStyle !== 'none';
-	const childWidth = innerWidth(
-		pixelWidth,
-		paddingLeft,
-		paddingRight,
-		hasBorder ? 2 * borderWidth : 0
-	);
-
-	const childHtml = content.items
-		.map((item) => walk(itemToBlock(item), childWidth, 'container'))
-		.filter(Boolean)
-		.join('');
+	const widthInBorder = innerWidth(pixelWidth, hasBorder ? 2 * borderWidth : 0);
+	const childHtml = renderItems(content, insidePadding(content, widthInBorder), walk);
 
 	const borderCss = hasBorder
 		? `border:${borderWidth}px ${borderStyle} ${escapeCss(borderColor)};`
@@ -86,57 +114,24 @@ const renderNested = (
 	const bgCss = bgColor !== 'transparent' ? `background-color:${escapeCss(bgColor)};` : '';
 	const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 	const radiusCss = borderRadius > 0 ? `border-radius:${borderRadius}px;${SEPARATE_BORDERS};` : '';
-	const padding = `padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px`;
+	const bgImageCss = imageCss(content);
 
-	const bgImage = content.backgroundImage;
-	const bgPosition = content.backgroundPosition || 'center';
-	const bgSize = content.backgroundSize || 'cover';
-	const bgImageCss = bgImage ? backgroundImageCss(escapeCssUrl(bgImage), bgPosition, bgSize) : '';
-
-	const marginStyle =
-		marginTop > 0 || marginBottom > 0
-			? `margin:${marginTop}px auto ${marginBottom}px auto;`
-			: 'margin:0 auto;';
-
-	const parts: string[] = [];
-
-	if (bgImage) {
-		parts.push(
-			msoVmlBackground(
-				bgImage,
-				pixelWidth,
-				paddingTop + paddingBottom + 200,
-				bgColor !== 'transparent' ? bgColor : '#ffffff'
-			)
-		);
-	}
-	if (!bgImage) {
-		parts.push(
-			`<!--[if mso]><table width="${pixelWidth}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`
-		);
-	}
-
-	parts.push(
-		`<!--[if !mso]><!--><div style="max-width:${maxWidthPercent}%;${marginStyle}"><!--<![endif]-->`
-	);
-	const innerTableStyle = [bgCss, gradientCss, bgImageCss, borderCss, radiusCss]
+	const tableStyle = [bgCss, gradientCss, bgImageCss, borderCss, radiusCss]
 		.filter(Boolean)
 		.join('');
 	const classAttr = bgCss || gradientCss || bgImageCss ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
-	parts.push(
-		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${classAttr}${innerTableStyle ? ` style="${innerTableStyle}"` : ''}>`
+	const cell = bgImageCss
+		? `<td>${paddedOnImage(content, widthInBorder, childHtml)}</td>`
+		: `<td style="padding:${paddingCss(content)}">${childHtml}</td>`;
+
+	return centredBox(
+		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${classAttr}${tableStyle ? ` style="${tableStyle}"` : ''}><tr>${cell}</tr></table>`,
+		maxWidthPercent,
+		pixelWidth,
+		marginTop > 0 || marginBottom > 0
+			? `margin:${marginTop}px auto ${marginBottom}px auto;`
+			: undefined
 	);
-	parts.push(`<tr><td style="${padding}">${childHtml}</td></tr>`);
-	parts.push('</table>');
-	parts.push('<!--[if !mso]><!--></div><!--<![endif]-->');
-
-	if (bgImage) {
-		parts.push(msoVmlBackgroundClose());
-	} else {
-		parts.push('<!--[if mso]></td></tr></table><![endif]-->');
-	}
-
-	return parts.join('');
 };
 
 export const containerModule: BlockModule<'container'> = {
@@ -147,11 +142,22 @@ export const containerModule: BlockModule<'container'> = {
 		return !content.items || content.items.length === 0;
 	},
 
+	layout(content) {
+		const maxWidth = px(content.maxWidth, 100);
+		return {
+			maxWidthPercent: maxWidth > 0 ? Math.min(100, maxWidth) : 100,
+			// The image runs under the padding, which `paddedOnImage` draws.
+			...(content.backgroundImage
+				? { backgroundImage: imageCss(content), padding: '0px 0px 0px 0px' }
+				: {}),
+		};
+	},
+
 	html({ content, placement, walk, width }) {
 		if (placement === 'root') {
-			return renderRoot(content, width, walk as never);
+			return renderRoot(content, width, walk);
 		}
-		return renderNested(content, width, walk as never);
+		return renderNested(content, width, walk);
 	},
 
 	plaintext({ content, walk }) {
