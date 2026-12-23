@@ -271,8 +271,9 @@ String requestedAt = check.getRequestedAt();
 ### Templates
 
 Transactional emails and saved blocks: read, write and publish. Reads need the
-`templates:read` scope, writes `templates:write`. A read is the export, and
-`toInput()` gives what `upsert` takes.
+`templates:read` scope, writes `templates:write`, and publishing or changing a
+published email `templates:publish`. A read is the export, and `toInput()` gives
+what `upsert` takes.
 
 ```java
 TransactionalEmail email = owlat.transactionalEmails().get("order-confirmation");
@@ -281,6 +282,11 @@ owlat.transactionalEmails().upsert(email.getSlug(), email.toInput(),
 owlat.transactionalEmails().publish("order-confirmation");
 CursorPaginatedResponse<SavedBlockSummary> savedBlocks = owlat.savedBlocks().list();
 
+// Change single blocks. All operations apply, or none.
+owlat.transactionalEmails().editBlocks("order-confirmation", List.of(
+        BlockOperation.update("intro", Map.of("html", "<p>Thank you!</p>")),
+        BlockOperation.insertSavedBlock(savedBlocks.getData().get(0).getId(), BlockPosition.after("intro"))));
+
 // Render blocks as the instance would store them, without storing anything.
 RenderResult rendered = owlat.render().email(RenderParams.builder(email.getBlocks())
         .subject(email.getSubject())
@@ -288,6 +294,26 @@ RenderResult rendered = owlat.render().email(RenderParams.builder(email.getBlock
         .build());
 rendered.getHtml();
 rendered.getIssues();
+```
+
+`owlat.templates()` holds the marketing templates campaigns and automations
+send, with the same calls by ID. `createPreviewLink` on either resource returns a
+public page for someone without an account.
+
+### Campaigns and media
+
+`owlat.campaigns()` drafts campaigns (`campaigns:read`, `campaigns:write`). It
+changes and deletes drafts only, and cannot schedule or send: a person does that
+in the app. `owlat.media()` uploads images for image blocks (`media:read`,
+`media:write`).
+
+```java
+MediaAsset image = owlat.media().upload(
+        new UploadMediaParams("spring.png", "image/png", bytes, "Tulips in a vase"));
+Campaign campaign = owlat.campaigns().create(CampaignInput.builder("Spring launch")
+        .templateId(templateId)
+        .audience(CampaignAudience.topic("topic_123"))
+        .build());
 ```
 
 ### Brand kit

@@ -25,6 +25,9 @@ const CONTACT_ID = 'k57c0ntact00000000000000000000';
 const TOPIC_ID = 'k57t0pic0000000000000000000000';
 const SEND_ID = 'k57s3nd00000000000000000000000';
 const BLOCK_ID = 'k57bl0ck000000000000000000000';
+const TEMPLATE_ID = 'k57temp1ate000000000000000000';
+const CAMPAIGN_ID = 'k57campa1gn000000000000000000';
+const MEDIA_ID = 'k57med1a000000000000000000000';
 
 const example = <Id extends PublicOperationId>(id: Id) => OPERATION_EXAMPLES[id];
 const requestOf = (id: PublicOperationId) =>
@@ -169,6 +172,116 @@ const CALLS: Record<
 		call: (client) => client.savedBlocks.update(BLOCK_ID, example('updateSavedBlock').request),
 		path: `/api/v1/saved-blocks/${BLOCK_ID}`,
 		result: example('updateSavedBlock').response.data,
+	},
+	editTransactionalEmailBlocks: {
+		call: (client) =>
+			client.transactionalEmails.editBlocks(
+				'order-confirmation',
+				example('editTransactionalEmailBlocks').request.operations
+			),
+		path: '/api/v1/transactional-emails/order-confirmation/blocks',
+		result: example('editTransactionalEmailBlocks').response.data,
+	},
+	createTransactionalEmailPreviewLink: {
+		call: (client) => client.transactionalEmails.createPreviewLink('order-confirmation'),
+		path: '/api/v1/transactional-emails/order-confirmation/preview-link',
+		result: example('createTransactionalEmailPreviewLink').response.data,
+	},
+	deleteTransactionalEmail: {
+		call: (client) => client.transactionalEmails.delete('order-confirmation'),
+		path: '/api/v1/transactional-emails/order-confirmation',
+		result: example('deleteTransactionalEmail').response.data,
+	},
+	listTemplates: {
+		call: (client) => client.templates.list(),
+		path: '/api/v1/templates',
+		result: example('listTemplates').response,
+	},
+	createTemplate: {
+		call: (client) => client.templates.create(example('createTemplate').request),
+		path: '/api/v1/templates',
+		result: example('createTemplate').response.data,
+	},
+	getTemplate: {
+		call: (client) => client.templates.get(TEMPLATE_ID),
+		path: `/api/v1/templates/${TEMPLATE_ID}`,
+		result: example('getTemplate').response.data,
+	},
+	updateTemplate: {
+		call: (client) => client.templates.update(TEMPLATE_ID, example('updateTemplate').request),
+		path: `/api/v1/templates/${TEMPLATE_ID}`,
+		result: example('updateTemplate').response.data,
+	},
+	editTemplateBlocks: {
+		call: (client) =>
+			client.templates.editBlocks(TEMPLATE_ID, example('editTemplateBlocks').request.operations),
+		path: `/api/v1/templates/${TEMPLATE_ID}/blocks`,
+		result: example('editTemplateBlocks').response.data,
+	},
+	publishTemplate: {
+		call: (client) => client.templates.publish(TEMPLATE_ID),
+		path: `/api/v1/templates/${TEMPLATE_ID}/publish`,
+		result: example('publishTemplate').response.data,
+	},
+	unpublishTemplate: {
+		call: (client) => client.templates.unpublish(TEMPLATE_ID),
+		path: `/api/v1/templates/${TEMPLATE_ID}/unpublish`,
+		result: example('unpublishTemplate').response.data,
+	},
+	createTemplatePreviewLink: {
+		call: (client) => client.templates.createPreviewLink(TEMPLATE_ID),
+		path: `/api/v1/templates/${TEMPLATE_ID}/preview-link`,
+		result: example('createTemplatePreviewLink').response.data,
+	},
+	deleteTemplate: {
+		call: (client) => client.templates.delete(TEMPLATE_ID),
+		path: `/api/v1/templates/${TEMPLATE_ID}`,
+		result: example('deleteTemplate').response.data,
+	},
+	deleteSavedBlock: {
+		call: (client) => client.savedBlocks.delete(BLOCK_ID),
+		path: `/api/v1/saved-blocks/${BLOCK_ID}`,
+		result: example('deleteSavedBlock').response.data,
+	},
+	listCampaigns: {
+		call: (client) => client.campaigns.list(),
+		path: '/api/v1/campaigns',
+		result: example('listCampaigns').response,
+	},
+	createCampaign: {
+		call: (client) => client.campaigns.create(example('createCampaign').request),
+		path: '/api/v1/campaigns',
+		result: example('createCampaign').response.data,
+	},
+	getCampaign: {
+		call: (client) => client.campaigns.get(CAMPAIGN_ID),
+		path: `/api/v1/campaigns/${CAMPAIGN_ID}`,
+		result: example('getCampaign').response.data,
+	},
+	updateCampaign: {
+		call: (client) => client.campaigns.update(CAMPAIGN_ID, example('updateCampaign').request),
+		path: `/api/v1/campaigns/${CAMPAIGN_ID}`,
+		result: example('updateCampaign').response.data,
+	},
+	deleteCampaign: {
+		call: (client) => client.campaigns.delete(CAMPAIGN_ID),
+		path: `/api/v1/campaigns/${CAMPAIGN_ID}`,
+		result: example('deleteCampaign').response.data,
+	},
+	listMedia: {
+		call: (client) => client.media.list(),
+		path: '/api/v1/media',
+		result: example('listMedia').response,
+	},
+	uploadMedia: {
+		call: (client) => client.media.upload(example('uploadMedia').request),
+		path: '/api/v1/media',
+		result: example('uploadMedia').response.data,
+	},
+	deleteMedia: {
+		call: (client) => client.media.delete(MEDIA_ID),
+		path: `/api/v1/media/${MEDIA_ID}`,
+		result: example('deleteMedia').response.data,
 	},
 	dryRunTransactional: {
 		call: (client) => client.transactional.dryRun(example('dryRunTransactional').request),

@@ -13,11 +13,15 @@ import com.owlat.sdk.OwlatConfig;
 import com.owlat.sdk.RequestOptions;
 import com.owlat.sdk.internal.JsonMapper;
 import com.owlat.sdk.model.CursorPaginatedResponse;
+import com.owlat.sdk.model.DeletedResource;
 import com.owlat.sdk.model.PaginatedResponse;
 import com.owlat.sdk.model.PaginationParams;
 import com.owlat.sdk.model.brandkit.BrandKit;
 import com.owlat.sdk.model.brandkit.BrandKitInput;
 import com.owlat.sdk.model.brandkit.BrandKitSocialLink;
+import com.owlat.sdk.model.campaign.Campaign;
+import com.owlat.sdk.model.campaign.CampaignAudience;
+import com.owlat.sdk.model.campaign.CampaignInput;
 import com.owlat.sdk.model.contact.Contact;
 import com.owlat.sdk.model.contact.CreateContactParams;
 import com.owlat.sdk.model.contact.DeleteContactResponse;
@@ -28,15 +32,28 @@ import com.owlat.sdk.model.event.SendEventParams;
 import com.owlat.sdk.model.event.SendEventResponse;
 import com.owlat.sdk.model.limits.GetLimitsParams;
 import com.owlat.sdk.model.limits.SendLimits;
+import com.owlat.sdk.model.media.MediaAsset;
+import com.owlat.sdk.model.media.UploadMediaParams;
 import com.owlat.sdk.model.status.DeliveryStatus;
+import com.owlat.sdk.model.template.BlockOperation;
+import com.owlat.sdk.model.template.BlockPosition;
 import com.owlat.sdk.model.template.EmailTranslation;
+import com.owlat.sdk.model.template.PreviewLink;
 import com.owlat.sdk.model.template.RenderParams;
 import com.owlat.sdk.model.template.RenderResult;
 import com.owlat.sdk.model.template.SavedBlock;
 import com.owlat.sdk.model.template.SavedBlockInput;
 import com.owlat.sdk.model.template.SavedBlockSummary;
 import com.owlat.sdk.model.template.SavedBlockWriteResult;
+import com.owlat.sdk.model.template.Template;
+import com.owlat.sdk.model.template.TemplateBlocksResult;
+import com.owlat.sdk.model.template.TemplateInput;
+import com.owlat.sdk.model.template.TemplateSummary;
+import com.owlat.sdk.model.template.TemplateTranslation;
+import com.owlat.sdk.model.template.TemplateWriteOptions;
+import com.owlat.sdk.model.template.TemplateWriteResult;
 import com.owlat.sdk.model.template.TransactionalEmail;
+import com.owlat.sdk.model.template.TransactionalEmailBlocksResult;
 import com.owlat.sdk.model.template.TransactionalEmailInput;
 import com.owlat.sdk.model.template.TransactionalEmailSummary;
 import com.owlat.sdk.model.template.TransactionalEmailWriteOptions;
@@ -108,6 +125,9 @@ class OpenApiContractTest {
     private static final String CONTACT_ID = "k57c0ntact00000000000000000000";
     private static final String TOPIC_ID = "k57t0pic0000000000000000000000";
     private static final String BLOCK_ID = "k57bl0ck000000000000000000000";
+    private static final String TEMPLATE_ID = "k57temp1ate000000000000000000";
+    private static final String CAMPAIGN_ID = "k57campa1gn000000000000000000";
+    private static final String MEDIA_ID = "k57med1a000000000000000000000";
 
     private static Function<ObjectMapper, JavaType> type(Class<?> model) {
         return mapper -> mapper.constructType(model);
@@ -217,6 +237,76 @@ class OpenApiContractTest {
         calls.put("updateSavedBlock", new Call(
                 owlat -> owlat.savedBlocks().update(BLOCK_ID, blockInput()),
                 type(SavedBlockWriteResult.class), false));
+        calls.put("editTransactionalEmailBlocks", new Call(
+                owlat -> owlat.transactionalEmails().editBlocks("order-confirmation", blockOperations(),
+                        TransactionalEmailWriteOptions.ifRevision(4).whilePublished()),
+                type(TransactionalEmailBlocksResult.class), false));
+        calls.put("createTransactionalEmailPreviewLink", new Call(
+                owlat -> owlat.transactionalEmails().createPreviewLink("order-confirmation"),
+                type(PreviewLink.class), false));
+        calls.put("deleteTransactionalEmail", new Call(
+                owlat -> owlat.transactionalEmails().delete("order-confirmation"),
+                type(DeletedResource.class), false));
+        calls.put("listTemplates", new Call(
+                owlat -> owlat.templates().list(PaginationParams.builder().limit(25).cursor("c1").build()),
+                mapper -> mapper.getTypeFactory().constructParametricType(
+                        CursorPaginatedResponse.class, TemplateSummary.class), true));
+        calls.put("createTemplate", new Call(
+                owlat -> owlat.templates().create(templateInput()),
+                type(TemplateWriteResult.class), false));
+        calls.put("getTemplate", new Call(
+                owlat -> owlat.templates().get(TEMPLATE_ID),
+                type(Template.class), false));
+        calls.put("updateTemplate", new Call(
+                owlat -> owlat.templates().update(TEMPLATE_ID, templateInput(),
+                        TemplateWriteOptions.ifRevision(4).whilePublished()),
+                type(TemplateWriteResult.class), false));
+        calls.put("editTemplateBlocks", new Call(
+                owlat -> owlat.templates().editBlocks(TEMPLATE_ID, blockOperations(),
+                        TemplateWriteOptions.ifRevision(4).whilePublished()),
+                type(TemplateBlocksResult.class), false));
+        calls.put("publishTemplate", new Call(
+                owlat -> owlat.templates().publish(TEMPLATE_ID, TemplateWriteOptions.ifRevision(4)),
+                type(Template.class), false));
+        calls.put("unpublishTemplate", new Call(
+                owlat -> owlat.templates().unpublish(TEMPLATE_ID),
+                type(Template.class), false));
+        calls.put("createTemplatePreviewLink", new Call(
+                owlat -> owlat.templates().createPreviewLink(TEMPLATE_ID),
+                type(PreviewLink.class), false));
+        calls.put("deleteTemplate", new Call(
+                owlat -> owlat.templates().delete(TEMPLATE_ID),
+                type(DeletedResource.class), false));
+        calls.put("deleteSavedBlock", new Call(
+                owlat -> owlat.savedBlocks().delete(BLOCK_ID),
+                type(DeletedResource.class), false));
+        calls.put("listCampaigns", new Call(
+                owlat -> owlat.campaigns().list(PaginationParams.builder().limit(25).cursor("c1").build()),
+                mapper -> mapper.getTypeFactory().constructParametricType(
+                        CursorPaginatedResponse.class, Campaign.class), true));
+        calls.put("createCampaign", new Call(
+                owlat -> owlat.campaigns().create(campaignInput(CampaignInput.builder("Spring launch"))),
+                type(Campaign.class), false));
+        calls.put("getCampaign", new Call(
+                owlat -> owlat.campaigns().get(CAMPAIGN_ID),
+                type(Campaign.class), false));
+        calls.put("updateCampaign", new Call(
+                owlat -> owlat.campaigns().update(CAMPAIGN_ID, campaignInput(CampaignInput.builder())),
+                type(Campaign.class), false));
+        calls.put("deleteCampaign", new Call(
+                owlat -> owlat.campaigns().delete(CAMPAIGN_ID),
+                type(DeletedResource.class), false));
+        calls.put("listMedia", new Call(
+                owlat -> owlat.media().list(PaginationParams.builder().limit(25).cursor("c1").build()),
+                mapper -> mapper.getTypeFactory().constructParametricType(
+                        CursorPaginatedResponse.class, MediaAsset.class), true));
+        calls.put("uploadMedia", new Call(
+                owlat -> owlat.media().upload(new UploadMediaParams(
+                        "spring.png", "image/png", new byte[] {1, 2, 3}, "Tulips in a vase")),
+                type(MediaAsset.class), false));
+        calls.put("deleteMedia", new Call(
+                owlat -> owlat.media().delete(MEDIA_ID),
+                type(DeletedResource.class), false));
         calls.put("renderEmail", new Call(
                 owlat -> owlat.render().email(RenderParams.builder(textBlocks("b-heading"))
                         .transactional()
@@ -245,6 +335,56 @@ class OpenApiContractTest {
                 mapper -> mapper.getTypeFactory().constructCollectionType(List.class, SendingDomainSetup.class),
                 false));
         return calls;
+    }
+
+    /** Every kind of block edit, with every position. */
+    private static List<BlockOperation> blockOperations() {
+        Map<String, Object> cleared = new LinkedHashMap<>();
+        cleared.put("html", "<p>Hello</p>");
+        cleared.put("fontSize", null);
+        return List.of(
+                BlockOperation.update("b-heading", cleared),
+                BlockOperation.replace("b-heading", textBlocks("b-heading").get(0)),
+                BlockOperation.insert(textBlocks("b-new"), BlockPosition.after("b-heading")),
+                BlockOperation.insert(textBlocks("b-inner"), BlockPosition.inside("b-columns", 1)),
+                BlockOperation.insertSavedBlock(BLOCK_ID, null),
+                BlockOperation.insertSavedBlockCopy(BLOCK_ID, BlockPosition.inside("b-columns", 0, 2)),
+                BlockOperation.move("b-new", BlockPosition.before("b-heading")),
+                BlockOperation.move("b-new", BlockPosition.at(0)),
+                BlockOperation.remove("b-new"),
+                BlockOperation.detach("b-footer"));
+    }
+
+    /** A template input with every field the SDK can send. */
+    private static TemplateInput templateInput() {
+        return TemplateInput.builder("Spring newsletter")
+                .subject("Spring is here")
+                .previewText("New arrivals")
+                .blocks(textBlocks("b-heading"))
+                .translations(Map.of("de", new TemplateTranslation("Der Frühling ist da", "Neues",
+                        Map.of("b-heading", new TranslatedBlockText("<p>Hallo</p>", "Los", "Bild")))))
+                .defaultLanguage("en")
+                .build();
+    }
+
+    /** Every field of a campaign, one of them cleared. */
+    private static CampaignInput campaignInput(CampaignInput.Builder builder) {
+        return builder.templateId(TEMPLATE_ID)
+                .subject(null)
+                .fromName("Example Shop")
+                .fromEmail("news@example.com")
+                .replyTo("hello@example.com")
+                .audience(CampaignAudience.topic(TOPIC_ID))
+                .build();
+    }
+
+    @Test
+    void aFieldSetToNullIsSentAsNull() throws IOException {
+        JsonNode update = JsonMapper.instance().valueToTree(blockOperations().get(0));
+        assertTrue(update.get("content").get("fontSize").isNull());
+        JsonNode campaign = JsonMapper.instance().readTree(JsonMapper.instance().writeValueAsString(
+                CampaignInput.builder().subject(null).audience(null).build()));
+        assertEquals(JsonMapper.instance().readTree("{\"subject\":null,\"audience\":null}"), campaign);
     }
 
     private static List<Map<String, Object>> textBlocks(String id) {

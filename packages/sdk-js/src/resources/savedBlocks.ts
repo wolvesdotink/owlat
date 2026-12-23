@@ -1,6 +1,8 @@
 import { BaseResource } from './base';
 import type { ApiResponse, CursorPaginatedResponse } from '../types/common';
+import { pagePath } from '../utils/content';
 import type {
+	DeletedResource,
 	ListTemplatesParams,
 	SavedBlock,
 	SavedBlockInput,
@@ -12,17 +14,14 @@ const BASE_PATH = '/api/v1/saved-blocks';
 
 /**
  * Resource for reading and writing saved blocks, the reusable blocks emails
- * link to. Reads need the `templates:read` scope, writes `templates:write`.
+ * link to. Reads need the `templates:read` scope, writes `templates:write`, and
+ * a change that reaches a published email `templates:publish`.
  */
 export class SavedBlocksResource extends BaseResource {
 	/** List the saved blocks, oldest first, a page at a time, without their content. */
 	async list(params?: ListTemplatesParams): Promise<CursorPaginatedResponse<SavedBlockSummary>> {
-		const searchParams = new URLSearchParams();
-		if (params?.limit) searchParams.set('limit', String(params.limit));
-		if (params?.cursor) searchParams.set('cursor', params.cursor);
-		const queryString = searchParams.toString();
 		const response = await this.http.get<CursorPaginatedResponse<SavedBlockSummary>>(
-			queryString ? `${BASE_PATH}?${queryString}` : BASE_PATH
+			pagePath(BASE_PATH, params)
 		);
 		return response.data;
 	}
@@ -53,6 +52,14 @@ export class SavedBlocksResource extends BaseResource {
 		const response = await this.http.put<ApiResponse<SavedBlockWriteResult>>(
 			`${BASE_PATH}/${encodeURIComponent(id)}`,
 			params
+		);
+		return response.data.data;
+	}
+
+	/** Delete a saved block. Emails that link it keep their copy, no longer linked. */
+	async delete(id: string): Promise<DeletedResource> {
+		const response = await this.http.delete<ApiResponse<DeletedResource>>(
+			`${BASE_PATH}/${encodeURIComponent(id)}`
 		);
 		return response.data.data;
 	}
