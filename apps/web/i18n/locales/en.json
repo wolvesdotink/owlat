@@ -8353,7 +8353,9 @@
 				"unread": "{count} unread",
 				"compose": "New email from {name}",
 				"moreUnread": "one more unread | {count} more unread",
-				"showMore": "Show more"
+				"showMore": "Show more",
+				"expandFolders": "Show folders in {name}",
+				"collapseFolders": "Hide folders in {name}"
 			},
 			"groupToggle": {
 				"expand": "Show {name}",

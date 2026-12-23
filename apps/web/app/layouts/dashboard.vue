@@ -53,14 +53,12 @@ const {
 const { activeSection, showAppNavigation } = useSectionNavigation();
 const {
 	isCollapsed,
-	onToggleCollapse,
 	sidebarToggleLabel,
 	sidebarWidthClass,
 	mainPaddingClass,
 	sidebarDesktopClass,
 } = useShellSidebarLayout({
 	preferredCollapsed,
-	toggleCollapsed,
 	effectiveHidden,
 	isPeeking,
 	activeSection,
@@ -362,14 +360,12 @@ useShellNotices();
 			</nav>
 
 			<!-- Account, Settings and the collapse toggle share one row. The toggle
-			     is one saved preference, except in the Postbox, where the rail
-			     folds on its own and opening it holds for the session
-			     (`onToggleCollapse`); a section that lends its navigation to the
-			     rail keeps it expanded. -->
+			     is one saved preference on every page; a section that lends its
+			     navigation to the rail keeps it expanded. -->
 			<ShellSidebarFooter
 				:collapsed="isCollapsed"
 				:collapse-label="activeSection ? null : sidebarToggleLabel"
-				@toggle-collapse="onToggleCollapse"
+				@toggle-collapse="toggleCollapsed"
 			/>
 		</aside>
 

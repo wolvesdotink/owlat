@@ -2,9 +2,11 @@
 import type { Id } from '@owlat/api/dataModel';
 import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { useModalFocus } from '@owlat/ui/composables/useModalFocus';
+import { useSidebarMailFolders } from '~/composables/shell/useSidebarMailFolders';
 
-// Pane 1's responsive shell: a static column at lg+, an off-canvas drawer below
-// it (same pattern as the dashboard shell's mobile sidebar). The rail itself is
+// Pane 1's responsive shell: an off-canvas drawer below lg (same pattern as the
+// dashboard shell's mobile sidebar). At lg+ the folders are in the app sidebar,
+// and this is a static column only while that sidebar is an icon strip. The rail itself is
 // unchanged — this only decides where it sits. The default slot replaces the
 // mailbox's folder rail (All inboxes puts its inbox list there).
 const props = defineProps<{
@@ -17,6 +19,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { sidebarHoldsFolders } = useSidebarMailFolders();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
@@ -50,7 +53,11 @@ useEscapeLayer(() => props.open && !isOverlay.value, close);
 		<div v-if="open" class="fixed inset-0 bg-scrim/50 z-40 lg:hidden" @click="close" />
 	</Transition>
 
-	<DashboardNavigationPortal :title="t('shell.dashboard.mailNavigation')" inline>
+	<DashboardNavigationPortal
+		v-if="!sidebarHoldsFolders"
+		:title="t('shell.dashboard.mailNavigation')"
+		inline
+	>
 		<div
 			ref="panelEl"
 			:role="isOverlay ? 'dialog' : undefined"

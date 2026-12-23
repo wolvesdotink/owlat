@@ -16,6 +16,7 @@ import PostboxRailLink from '../PostboxRailLink.vue';
 import { tooltipOf } from '~/__tests__/tooltip';
 
 const replyCount = ref(2);
+const toggleGroup = vi.fn();
 const collapsed = ref(false);
 const sections = ref({
 	personal: [{ mailboxId: 'mbx-1', label: 'Ada', unread: 0 }],
@@ -48,6 +49,7 @@ beforeAll(() => {
 		}),
 		usePostboxSavedSearches: () => ({ pinnedSearches: ref([]), setPinned: vi.fn() }),
 		useCommandPalette: () => ({ open: vi.fn() }),
+		useShellSidebarPrefs: () => ({ toggleGroup }),
 		useSidebarState: () => ({ toggleHidden: vi.fn() }),
 	});
 });
@@ -62,9 +64,9 @@ const nuxtLinkStub = {
 	template: '<a :href="to" v-bind="$attrs"><slot /></a>',
 };
 
-function mountRail() {
+function mountRail(extra: Record<string, unknown> = {}) {
 	return mount(PostboxFolderRail, {
-		props: { mailboxId: 'mbx-1' as never, folderRole: 'inbox' },
+		props: { mailboxId: 'mbx-1' as never, folderRole: 'inbox', ...extra },
 		global: {
 			plugins: [createTestI18n()],
 			components: { PostboxRailLink, NuxtLink: nuxtLinkStub },
@@ -112,5 +114,21 @@ describe('PostboxFolderRail', () => {
 		replyCount.value = 0;
 		const link = mountRail().find('a[href="/dashboard/answer?in=mbx-1"]');
 		expect(link.text()).toBe('Answer queue');
+	});
+
+	it('leaves out what the app sidebar already shows when nested in it', () => {
+		const rail = mountRail({ nested: true });
+		expect(rail.find('a[href="/dashboard/answer?in=mbx-1"]').exists()).toBe(false);
+		expect(rail.findComponent({ name: 'PostboxMailboxSwitcher' }).exists()).toBe(false);
+		expect(rail.findAll('h3')).toHaveLength(0);
+	});
+
+	it('folds its own folders on the folder-list chord when nested', () => {
+		const rail = mountRail({ nested: true });
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'D', code: 'KeyD', ctrlKey: true, shiftKey: true })
+		);
+		expect(toggleGroup).toHaveBeenCalledWith('folders:mbx-1');
+		rail.unmount();
 	});
 });

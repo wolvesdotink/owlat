@@ -39,7 +39,7 @@ async function setAppLocale(
 
 /** `nuxt dev`'s own overlays: present in dev only, never part of the product. */
 const HIDE_DEV_OVERLAYS =
-	'#nuxt-devtools-container, nuxt-devtools-inspect-panel, #vue-tracer-overlay { display: none !important; }';
+	'#nuxt-devtools-container, nuxt-devtools-inspect-panel, nuxt-error-overlay-badge, #vue-tracer-overlay { display: none !important; }';
 
 async function launch(): Promise<Browser> {
 	try {
