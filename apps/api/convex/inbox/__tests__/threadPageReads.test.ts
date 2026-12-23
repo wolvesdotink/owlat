@@ -232,3 +232,23 @@ describe('opening a Team Inbox conversation', () => {
 		expect(paged.messagesRead).toBe(THREAD_PAGE_SIZE + 1);
 	});
 });
+
+describe('the raw header block', () => {
+	it('stays on the server, on the page, the waiting drafts and an opened message', async () => {
+		const t = convexTest(schema, modules);
+		const { threadId, ids } = await seedThread(t, 3);
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { headers: 'Received: from mx.sender.test' });
+		});
+
+		for (const withBodies of [false, true]) {
+			const { result } = await counted(t, (ctx) => readPage(ctx, { threadId, withBodies }));
+			expect(result.messages).toHaveLength(3);
+			expect(result.head.waiting).toHaveLength(1);
+			expect(JSON.stringify(result)).not.toContain('mx.sender.test');
+		}
+		const { result } = await counted(t, (ctx) => readMessage(ctx, { messageId: ids[0]! }));
+		expect(result.textBody).toBe(bodyOf(0));
+		expect(result).not.toHaveProperty('headers');
+	});
+});
