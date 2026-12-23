@@ -34,6 +34,7 @@ const conversations = ref([
 	},
 	{ _id: 'conv_2', title: 'Re-engagement ideas', lastMessageAt: 1_699_000_000_000 },
 ]);
+let flags: Set<string>;
 const activeId = ref<string | null>('conv_1');
 const messages = ref<Message[]>([]);
 const promptHistory = ref([{ id: 'msg_u1', prompt: 'What did the October launch earn?' }]);
@@ -53,6 +54,7 @@ const RailDrawerStub = defineComponent({
 });
 
 beforeEach(() => {
+	flags = new Set(['postbox', 'campaigns']);
 	activeId.value = 'conv_1';
 	messages.value = [];
 	selectConversation.mockClear();
@@ -63,6 +65,7 @@ beforeEach(() => {
 		useI18n: i18nStubs.useI18n,
 		useHead: vi.fn(),
 		definePageMeta: vi.fn(),
+		useFeatureFlag: () => ({ isEnabled: (flag: string) => flags.has(flag) }),
 		useAssistant: () => ({
 			activeId,
 			conversations,
@@ -175,6 +178,27 @@ describe('Assistant question field (#1051)', () => {
 
 		expect(document.activeElement).toBe(w.get('textarea').element);
 		w.unmount();
+	});
+});
+
+describe('Assistant example questions', () => {
+	const examples = () => {
+		activeId.value = null;
+		const w = mountPage();
+		return w.findAll('[data-testid="assistant-example"]').map((b) => b.text());
+	};
+
+	it('leads with mail and only suggests what the workspace has switched on', () => {
+		expect(examples()).toEqual([
+			'What did people last write to me about an invoice?',
+			'Draft a friendly reply that moves a meeting to next week.',
+			'How did our most recent campaign do?',
+		]);
+		flags = new Set();
+		expect(examples()).toEqual([
+			'Draft a friendly reply that moves a meeting to next week.',
+			'Is our email sending healthy?',
+		]);
 	});
 });
 

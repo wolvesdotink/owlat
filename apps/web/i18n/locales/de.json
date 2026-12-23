@@ -552,7 +552,7 @@
 		},
 		"assistant": {
 			"assistantComposer": {
-				"hint": "Enter zum Senden · Umschalt+Enter für einen Zeilenumbruch · ↑ für deine vorige Frage · der Assistent kann deinen Workspace durchsuchen und Texte entwerfen",
+				"hint": "Enter zum Senden · Umschalt+Enter für einen Zeilenumbruch · ↑ für deine vorige Frage",
 				"label": "Frage an den Assistenten",
 				"placeholder": "Frage den Assistenten alles…",
 				"sendFailed": "Senden hat nicht geklappt. Deine Frage ist noch da.",
@@ -11508,9 +11508,10 @@
 					"title": "Chat löschen"
 				},
 				"examplePrompts": {
-					"engagedContacts": "Was wissen wir über unsere aktivsten Kontakte?",
-					"performance": "Fasse die Ergebnisse unserer letzten Kampagne zusammen.",
-					"reEngagement": "Entwirf eine freundliche Reaktivierungs-E-Mail für inaktive Abonnenten."
+					"performance": "Wie lief unsere letzte Kampagne?",
+					"mail": "Was wurde mir zuletzt zu einer Rechnung geschrieben?",
+					"reply": "Entwirf eine freundliche Antwort, die ein Treffen auf nächste Woche verschiebt.",
+					"delivery": "Läuft unser E-Mail-Versand gut?"
 				},
 				"jumpToLatest": "Zur neuesten Nachricht",
 				"moreActions": "Weitere Aktionen",
@@ -11520,7 +11521,7 @@
 				"openConversations": "Unterhaltungen",
 				"pageTitle": "Assistent — Owlat",
 				"renameConversation": "Unterhaltung umbenennen",
-				"welcomeBody": "Frag nach deinen Kontakten, Kampagnen, Wissensinhalten und Dateien — oder lass mich eine E-Mail oder einen Kampagnentext entwerfen. Ich kann deinen Workspace durchsuchen, um meine Antworten zu belegen.",
+				"welcomeBody": "Frag nach deinen E-Mails, Kontakten, Kampagnen und Dateien, oder lass mich eine E-Mail entwerfen. Ich sende und ändere nie selbst etwas.",
 				"welcomeTitle": "Wie kann ich helfen?",
 				"heading": "Assistent"
 			}

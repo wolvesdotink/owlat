@@ -202,4 +202,17 @@ describe('PostboxReaderStrip', () => {
 			'Waiting on Lena: final paper sample\u00a0·'
 		);
 	});
+
+	it('offers the thread question next to the brief, and says when its box is open', async () => {
+		const meta: ReaderStrip = { kind: 'meta', note: null };
+		const w = mountStrip(meta, { showAsk: true, askOpen: false });
+		const ask = w.get('[data-testid="strip-ask"]');
+		expect(ask.text()).toBe('Ask about this thread');
+		expect(ask.attributes('aria-expanded')).toBe('false');
+		await ask.trigger('click');
+		expect(w.emitted('ask')).toHaveLength(1);
+		await w.setProps({ askOpen: true });
+		expect(w.get('[data-testid="strip-ask"]').attributes('aria-expanded')).toBe('true');
+		expect(mountStrip(meta).find('[data-testid="strip-ask"]').exists()).toBe(false);
+	});
 });

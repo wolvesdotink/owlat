@@ -1,8 +1,8 @@
 /**
  * Knowledge and the Assistant are for every member while their features are
  * on. Onboarding promises both to everyone and the routes are member-level,
- * so the ways in are too: the Assistant in the user menu and Knowledge in the
- * Conversations sidebar. These pin the member's view.
+ * so the ways in are too: both in the Conversations sidebar, and the Assistant
+ * in the user menu, which the Sending workspace has as well. These pin the member's view.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -84,6 +84,26 @@ describe('the Assistant in the user menu', () => {
 		const wrapper = mount(SidebarFooter, { props: { collapsed: false }, global });
 		await wrapper.get('button[aria-haspopup="menu"]').trigger('click');
 		expect(wrapper.find('a[href="/dashboard/assistant"]').exists()).toBe(false);
+	});
+});
+
+describe('the Assistant in the Conversations sidebar', () => {
+	const mountNav = (collapsed: boolean) =>
+		mount(ConversationsNav, { props: { collapsed, extraItems: [] }, global });
+
+	it('is listed for a member, expanded and as an icon', () => {
+		path = '/dashboard/assistant';
+		for (const collapsed of [false, true]) {
+			const link = mountNav(collapsed).get('[data-testid="shell-nav-assistant"]');
+			expect(link.attributes('href')).toBe('/dashboard/assistant');
+			expect(link.attributes('aria-current')).toBe('page');
+			expect(collapsed ? link.attributes('aria-label') : link.text()).toBe('Assistant');
+		}
+	});
+
+	it('is not listed while the feature is off', () => {
+		flags.delete('ai.assistant');
+		expect(mountNav(false).find('[data-testid="shell-nav-assistant"]').exists()).toBe(false);
 	});
 });
 

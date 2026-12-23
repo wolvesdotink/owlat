@@ -552,7 +552,7 @@
 		},
 		"assistant": {
 			"assistantComposer": {
-				"hint": "Enter to send · Shift+Enter for newline · ↑ for your previous question · the assistant can search your workspace and draft copy",
+				"hint": "Enter to send · Shift+Enter for newline · ↑ for your previous question",
 				"label": "Question for the assistant",
 				"placeholder": "Ask the assistant anything…",
 				"sendFailed": "Couldn't send. Your question is still here.",
@@ -11508,9 +11508,10 @@
 					"title": "Delete chat"
 				},
 				"examplePrompts": {
-					"engagedContacts": "What do we know about our most engaged contacts?",
-					"performance": "Summarize the performance of our most recent campaign.",
-					"reEngagement": "Draft a friendly re-engagement email for inactive subscribers."
+					"performance": "How did our most recent campaign do?",
+					"mail": "What did people last write to me about an invoice?",
+					"reply": "Draft a friendly reply that moves a meeting to next week.",
+					"delivery": "Is our email sending healthy?"
 				},
 				"jumpToLatest": "Jump to latest",
 				"moreActions": "More actions",
@@ -11520,7 +11521,7 @@
 				"openConversations": "Conversations",
 				"pageTitle": "Assistant — Owlat",
 				"renameConversation": "Rename conversation",
-				"welcomeBody": "Ask about your contacts, campaigns, knowledge, and files — or have me draft an email or campaign copy. I can search your workspace to ground my answers.",
+				"welcomeBody": "Ask about your mail, contacts, campaigns and files, or have me draft an email. I never send or change anything myself.",
 				"welcomeTitle": "How can I help?",
 				"heading": "Assistant"
 			}

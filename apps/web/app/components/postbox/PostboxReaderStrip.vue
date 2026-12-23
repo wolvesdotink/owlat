@@ -8,7 +8,7 @@
  *   brief   the lead (the brief's first "Latest update" line, or the gist
  *           quoted verbatim with its sender), the first item you owe with
  *           Reply and Done, then the meta row: the first item you wait on,
- *           Full brief, Why here?, Details, and a quiet summary on the right.
+ *           Full brief, Ask, Why here?, Details, and a quiet summary on the right.
  *   gist    gist-depth mail: the quoted gist line and the meta row.
  *   meta    "Why here? · Details", with "Reading this thread now" in front
  *           while this open is what reads it. No skeleton, ever: the strip
@@ -39,12 +39,16 @@ const props = defineProps<{
 	hasExactWording?: boolean;
 	/** The brief holds anything at all (`briefHasContent`): offer "Full brief". */
 	hasFullBrief?: boolean;
+	/** Offer "Ask about this thread" (AI is on), and whether its box is open. */
+	showAsk?: boolean;
+	askOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
 	'update:detailsOpen': [open: boolean];
 	'why-here': [anchor: HTMLElement | null];
 	'full-brief': [];
+	ask: [];
 	'exact-wording': [];
 	react: [item: BriefItemView, action: BriefAction];
 }>();
@@ -95,6 +99,8 @@ const note = computed(() => (props.strip.kind === 'meta' ? props.strip.note : nu
 /** The meta row's props and handlers, one set for both renderings. */
 const linkProps = computed(() => ({
 	showFullBrief: props.hasFullBrief,
+	showAsk: props.showAsk,
+	askOpen: props.askOpen,
 	hasExactWording: props.hasExactWording,
 	showWhyHere: props.showWhyHere,
 	detailsOpen: props.detailsOpen,
@@ -104,6 +110,7 @@ const linkHandlers = {
 	onToggleDetails: () => emit('update:detailsOpen', !props.detailsOpen),
 	onWhyHere: (anchor: HTMLElement | null) => emit('why-here', anchor),
 	onFullBrief: () => emit('full-brief'),
+	onAsk: () => emit('ask'),
 	onExactWording: () => emit('exact-wording'),
 };
 </script>
@@ -175,8 +182,10 @@ const linkHandlers = {
 					data-testid="strip-meta"
 				>
 					<span v-if="waiting" class="text-text-secondary"
-						><span data-testid="strip-waiting">{{ waitingLine }}</span
-						>&nbsp;<span aria-hidden="true">·</span></span
+						><span data-testid="strip-waiting">{{ waitingLine }}</span>&nbsp;<span
+							aria-hidden="true"
+							>·</span
+						></span
 					>
 				</PostboxReaderStripLinks>
 			</div>
