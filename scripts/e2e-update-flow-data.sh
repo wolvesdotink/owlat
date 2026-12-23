@@ -41,7 +41,8 @@
 #   - other added fields pass (a migration may add defaults), except on the
 #     queued Send, which must be the identical document: an added
 #     `firstAttemptAt` or provider id means something attempted it.
-# A field a migration of TO rewrites on purpose goes in DATA_REWRITE_ALLOWLIST.
+# A field TO rewrites on purpose, in a migration or by rendering saved emails
+# again, goes in DATA_REWRITE_ALLOWLIST.
 #   rows         no contacts/campaigns/emailSends/emailTemplates row went missing
 #
 # Stats: the sample loader writes the sent campaign's `stats*` counters inline,
@@ -71,15 +72,23 @@ convex_query() {
 # How far the baseline follows id-valued fields from a root.
 DATA_HOPS=2
 
-# Fields a migration shipped in TO rewrites on purpose, so their FROM value is
-# not expected to survive. One object per field:
-#   {"to": "<TO version>", "doc": "<document label>", "field": "<dotted path>",
-#    "migration": "<migrations/NNNN_name.ts>"}
+# Fields TO rewrites on purpose, so their FROM value is not expected to survive.
+# One object per field:
+#   {"to": "<X.Y.Z>", "doc": "<document label>", "field": "<dotted path>",
+#    "migration": "<module under apps/api/convex that rewrites it>"}
 # The label is the one failures print (`contact`, `draft/emailTemplateId`, ...).
-# An entry applies only to an update to its `to` version, and never to the
-# check after a rollback, which compares against FROM. v0.6.14 → v0.6.15
-# needs none: no migration or schema change shipped in that range.
-DATA_REWRITE_ALLOWLIST='[]'
+# An entry applies only to an update to its `to` version or a candidate of it
+# (`X.Y.Z-rc.N`), and never to the check after a rollback, which compares
+# against FROM.
+#
+# A release that raises EMAIL_RENDERER_VERSION needs the two `htmlContent`
+# entries: the renderer refresh starts as soon as TO's functions are deployed.
+DATA_REWRITE_ALLOWLIST='[
+	{"to": "0.6.28", "doc": "campaign/emailTemplateId", "field": "htmlContent",
+	 "migration": "emailBlocks/rendererRefresh.ts"},
+	{"to": "0.6.28", "doc": "draft/emailTemplateId", "field": "htmlContent",
+	 "migration": "emailBlocks/rendererRefresh.ts"}
+]'
 
 # Ids of the rows the invariants are about. `queuedSends` lists every queued
 # Send; seeding expects none before the import and exactly one after it.
@@ -261,7 +270,7 @@ data_compare_snapshots() {
 		def present($doc; $p):
 			($doc | getpath($p[:-1])) as $parent | ($parent | type) == "object" and ($parent | has($p[-1]));
 		def dotted: map(tostring) | join(".");
-		def allowed($label; $field): $allow | any(.to == $to and .doc == $label and .field == $field);
+		def allowed($label; $field): $allow | any(.to == ($to | sub("-rc\\.[0-9]+$"; "")) and .doc == $label and .field == $field);
 		def problems($m; $before; $after):
 			if $before == null then empty
 			elif $after == null then "\($m.label) is gone (was \($before._id))"

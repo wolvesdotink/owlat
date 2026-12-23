@@ -533,7 +533,7 @@ the gate never looks at them.
   env and clamp/scrub emit-time payload data before delivery.
 - A bundled send transport may declare a FEEDBACK webhook on the same
   contribution; all of them arrive on one route, `POST
-/webhooks/plugin/<pluginId>`, keyed by plugin id (so at most one webhook per
+  /webhooks/plugin/<pluginId>`, keyed by plugin id (so at most one webhook per
   plugin, enforced at manifest time). The host owns authenticity end to end: it
   recomputes the declared HMAC over `<timestamp>.<rawBody>` in constant time,
   refuses a timestamp outside the declared tolerance, and refuses a delivery
@@ -1128,7 +1128,9 @@ campaign's Sends and every document within two id references of them must still
 exist with every field they had, deep-equal, and no added soft-delete marker.
 Added fields are allowed, except on the queued Send, which must be identical. A
 migration that rewrites such a field on purpose lists it in
-`DATA_REWRITE_ALLOWLIST` (`scripts/e2e-update-flow-data.sh`). The update flow
+`DATA_REWRITE_ALLOWLIST` (`scripts/e2e-update-flow-data.sh`), and so does a
+release that raises `EMAIL_RENDERER_VERSION`, because the renderer refresh
+replaces the `htmlContent` of saved emails. The update flow
 checks that rows survive, not what the functions return, and it does not
 interrupt a migration.
 

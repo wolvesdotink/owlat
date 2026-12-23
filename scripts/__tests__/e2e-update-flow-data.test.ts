@@ -355,9 +355,9 @@ describe('data_compare_snapshots', () => {
 	 * Takes the baseline of the seeded tables, applies `change` to them the way
 	 * an upgrade would, reloads the baseline's ids and compares, for an update
 	 * to 0.6.15. `allowlist` replaces DATA_REWRITE_ALLOWLIST after the library
-	 * set its default.
+	 * set its default, and `to` the version.
 	 */
-	async function upgrade(change: (data: Tables) => void, allowlist?: unknown[]) {
+	async function upgrade(change: (data: Tables) => void, allowlist?: unknown[], to = '0.6.15') {
 		const data = tables();
 		const baseline = await baselineOf(data);
 		change(data);
@@ -365,7 +365,7 @@ describe('data_compare_snapshots', () => {
 		const files = [
 			await writeJson('baseline.json', baseline),
 			await writeJson('after.json', reload),
-			'0.6.15',
+			to,
 		];
 		const { code, stdout } = allowlist
 			? await runLib('DATA_REWRITE_ALLOWLIST="$ALLOW"; data_compare_snapshots', files, {
@@ -510,6 +510,33 @@ describe('data_compare_snapshots', () => {
 		};
 		expect((await upgrade(clear, [{ ...entry, to: '0.6.15' }])).code).toBe(0);
 		expect((await upgrade(clear, [{ ...entry, to: '0.6.16' }])).code).toBe(1);
+	});
+
+	it("applies a release's allowlist entry to its candidates, and to no other version", async () => {
+		const clear = (data: Tables) => void (row(data, T2)['html'] = '');
+		const allow = [{ to: '0.6.16', doc: 'draft/emailTemplateId', field: 'html', migration: 'x' }];
+		expect((await upgrade(clear, allow, '0.6.16-rc.2')).code).toBe(0);
+		expect((await upgrade(clear, allow, '0.6.17-rc.1')).code).toBe(1);
+		expect((await upgrade(clear, allow, '0.6.16-beta.1')).code).toBe(1);
+	});
+
+	it('lets 0.6.28 render the HTML of saved emails again, and change nothing else in them', async () => {
+		const render = (data: Tables) => void (row(data, T2)['htmlContent'] = '<p>June, again</p>');
+		const seeded = async (change: (data: Tables) => void, to: string) => {
+			const data = tables();
+			row(data, T2)['htmlContent'] = '<p>June</p>';
+			const baseline = await baselineOf(data);
+			change(data);
+			return await runLib('data_compare_snapshots', [
+				await writeJson('baseline.json', baseline),
+				await writeJson('after.json', await reloadOf(data, baseline)),
+				to,
+			]);
+		};
+		expect((await seeded(render, '0.6.28-rc.2')).code).toBe(0);
+		expect((await seeded(render, '0.6.28')).code).toBe(0);
+		expect((await seeded(render, '0.6.29')).code).toBe(1);
+		expect((await seeded((data) => void (row(data, T2)['name'] = 'x'), '0.6.28')).code).toBe(1);
 	});
 });
 
