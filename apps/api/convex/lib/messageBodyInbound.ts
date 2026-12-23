@@ -195,6 +195,27 @@ export async function reviewQueueMessage(row: Doc<'inboundMessages'>, hasThread:
 	return { ...message, textBody: text, bodyExcerpt: excerpt };
 }
 
+/** More than the three lines the delivery lists show of a message. */
+const ADMIN_LIST_TEXT_CHARS = 1000;
+
+/**
+ * A message as the quarantine and failed lists show it: the start of its text,
+ * without the HTML body and the headers. Both lists are sent again whenever any
+ * message enters or leaves them.
+ */
+export async function adminListMessage(row: Doc<'inboundMessages'>) {
+	const { headers: _headers, ...message } = inboundMessageEnvelope(row);
+	const [text, excerpt] = await Promise.all([
+		openOptional(row.textBody),
+		openOptional(row.bodyExcerpt),
+	]);
+	return {
+		...message,
+		textBody: text?.slice(0, ADMIN_LIST_TEXT_CHARS),
+		bodyExcerpt: excerpt?.slice(0, ADMIN_LIST_TEXT_CHARS),
+	};
+}
+
 /** {@link openInboundMessageRow} over a page of rows, preserving order. */
 export async function openInboundMessageRows<
 	T extends InboundMessageBodyFields & DraftVariantFields & HeldGapDraftFields,

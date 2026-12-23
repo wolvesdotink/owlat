@@ -174,7 +174,8 @@ describe('inboundMessages read boundary — sealed bodies leave as plaintext', (
 
 		const rows = await t.query(api.inbox.queries.getQuarantined, {});
 		expect(rows).toHaveLength(1);
-		expectPlaintextBody(rows[0]!);
+		expect(rows[0]!.textBody).toBe(TEXT);
+		expect(rows[0]).not.toHaveProperty('htmlBody');
 	});
 
 	it('getFailed: the terminal-failure list carries a decrypted body', async () => {
@@ -183,7 +184,31 @@ describe('inboundMessages read boundary — sealed bodies leave as plaintext', (
 
 		const rows = await t.query(api.inbox.queries.getFailed, {});
 		expect(rows).toHaveLength(1);
-		expectPlaintextBody(rows[0]!);
+		expect(rows[0]!.textBody).toBe(TEXT);
+		expect(rows[0]).not.toHaveProperty('htmlBody');
+	});
+
+	it.each([
+		['getQuarantined', 'quarantined'],
+		['getFailed', 'failed'],
+	] as const)('%s sends the start of a long body and no headers', async (query, status) => {
+		const t = convexTest(schema, modules);
+		await t.run(async (ctx: { db: DatabaseWriter }) => {
+			await ctx.db.insert('inboundMessages', {
+				messageId: '<long@sender.test>',
+				from: 'ana@acme.test',
+				to: 'support@org.example',
+				subject: 'Rechnung',
+				textBody: 'x'.repeat(20_000),
+				headers: 'Received: from mx.sender.test',
+				processingStatus: status,
+				receivedAt: Date.now(),
+			});
+		});
+
+		const rows = await t.query(api.inbox.queries[query], {});
+		expect(rows[0]!.textBody).toBe('x'.repeat(1000));
+		expect(rows[0]).not.toHaveProperty('headers');
 	});
 
 	it('a legacy-plaintext row is returned verbatim, absent columns stay absent', async () => {
