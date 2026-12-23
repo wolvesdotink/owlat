@@ -17,6 +17,7 @@ import {
 import { sendingDomainSetupSchema } from './domains';
 import { emailHealthSchema, sendRefusalSchema } from './render';
 import { sendingHoldLiftSchema } from './status';
+import { templateTranslationSchema } from './marketingTemplates';
 import { contentIssueSchema, emailBlockSchema, emailTranslationSchema } from './templates';
 import { transactionalAttachmentSchema } from './transactional';
 import type { ApiErrorReason } from './types';
@@ -79,6 +80,19 @@ function componentSchemas(
 }
 
 /**
+ * The JSON Schema of one operation's body, complete in itself: no `$ref` into
+ * a document. An AI tool definition takes its arguments in this form.
+ */
+export function requestBodyJsonSchema(operation: PublicOperation): JsonObject | null {
+	if (!operation.request) return null;
+	const { $schema: _dialect, ...rest } = z.toJSONSchema(operation.request.schema, {
+		io: 'input',
+		unrepresentable: 'throw',
+	}) as JsonObject;
+	return withoutSafeIntegerBounds(rest) as JsonObject;
+}
+
+/**
  * Drop the `±Number.MAX_SAFE_INTEGER` bounds zod attaches to every integer:
  * they restate what `integer` means to a JavaScript server and are noise to
  * every other reader of the document.
@@ -134,6 +148,13 @@ const REASON_DATA: Partial<Record<ApiErrorReason, JsonObject>> = {
 			type: ['integer', 'null'],
 			description:
 				"The email's current revision on a `revision_mismatch` refusal, or null when no email has the slug.",
+		},
+	},
+	invalid_operation: {
+		operation: {
+			type: 'integer',
+			description:
+				'Which entry of `operations` was refused, counted from 0. Nothing of the request was applied.',
 		},
 	},
 	content_blocked: {
@@ -382,6 +403,7 @@ export function buildOpenApiDocument(
 			['ContentIssue', contentIssueSchema],
 			['EmailBlock', emailBlockSchema],
 			['EmailTranslation', emailTranslationSchema],
+			['TemplateTranslation', templateTranslationSchema],
 			['CursorPaginationMeta', cursorPaginationMetaSchema],
 			['PaginationMeta', paginationMetaSchema],
 			['SendingDomainSetup', sendingDomainSetupSchema],
@@ -413,6 +435,8 @@ export function buildOpenApiDocument(
 			'Events',
 			'Transactional',
 			'Templates',
+			'Campaigns',
+			'Media',
 			'Brand kit',
 			'Topics',
 			'Status',

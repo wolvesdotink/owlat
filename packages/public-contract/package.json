@@ -23,6 +23,10 @@
 			"types": "./src/openapi.ts",
 			"import": "./src/openapi.ts"
 		},
+		"./operations": {
+			"types": "./src/operations.ts",
+			"import": "./src/operations.ts"
+		},
 		"./openapi.json": "./openapi.json",
 		"./schemas/blocks.json": "./schemas/blocks.json"
 	},

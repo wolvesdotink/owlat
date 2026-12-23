@@ -25,6 +25,8 @@ import { domainCheckRequestSchema, sendingDomainSetupListSchema } from './domain
 import { sendEventRequestSchema, sendEventResponseSchema } from './events';
 import { sendLimitsSchema } from './limits';
 import { BRAND_KIT_OPERATIONS } from './brandKitOperations';
+import { CAMPAIGN_AND_MEDIA_OPERATIONS } from './campaignOperations';
+import { MARKETING_TEMPLATE_OPERATIONS } from './marketingTemplateOperations';
 import { RENDER_OPERATIONS } from './renderOperations';
 import { TEMPLATE_OPERATIONS } from './templateOperations';
 import { deliveryStatusSchema } from './status';
@@ -291,8 +293,10 @@ export const PUBLIC_OPERATIONS = [
 		reasons: ['feature_disabled'],
 	},
 	...TEMPLATE_OPERATIONS,
+	...MARKETING_TEMPLATE_OPERATIONS,
 	...RENDER_OPERATIONS,
 	...BRAND_KIT_OPERATIONS,
+	...CAMPAIGN_AND_MEDIA_OPERATIONS,
 	{
 		operationId: 'listTopics',
 		method: 'GET',

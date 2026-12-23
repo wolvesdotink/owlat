@@ -78,6 +78,14 @@ export type WriteRefusalReason = (typeof WRITE_REFUSAL_REASONS)[number];
  *   email; `error.data.scanScore` is the scan's score.
  * - `html_render_pending`: a saved block the email uses changed and its HTML is
  *   still being rendered; try again shortly.
+ * - `invalid_operation`: a block edit cannot be carried out as asked, for
+ *   example a move into the block itself; `error.data.operation` is its place
+ *   in the request's `operations`, counted from 0.
+ * - `block_not_found`: a block edit names a block the email does not have.
+ * - `linked_block`: a block edit would change one block of a linked saved
+ *   block. Edit the saved block, or `detach` the copy first.
+ * - `saved_block_not_found`: a block edit inserts a saved block that does not
+ *   exist.
  * - `template_write_rate_limited`: too many template writes from this key.
  *
  * New reasons can be added; treat an unknown one by its HTTP status.
@@ -92,6 +100,10 @@ export const TEMPLATE_WRITE_REFUSAL_REASONS = [
 	'default_language_change',
 	'content_blocked',
 	'html_render_pending',
+	'invalid_operation',
+	'block_not_found',
+	'linked_block',
+	'saved_block_not_found',
 	'template_write_rate_limited',
 ] as const;
 
@@ -121,11 +133,32 @@ export const RENDER_REFUSAL_REASONS = ['render_rate_limited'] as const;
 /** Why a render was refused. */
 export type RenderRefusalReason = (typeof RENDER_REFUSAL_REASONS)[number];
 
+/**
+ * Why a write to a campaign was refused, in `error.data.reason`: the campaign
+ * is no longer a draft, or the workspace does not allow the sender address.
+ */
+export const CAMPAIGN_WRITE_REFUSAL_REASONS = ['campaign_not_draft', 'sender_not_allowed'] as const;
+
+/** Why a write to a campaign was refused. */
+export type CampaignWriteRefusalReason = (typeof CAMPAIGN_WRITE_REFUSAL_REASONS)[number];
+
+/**
+ * Why a change to the media library was refused, in `error.data.reason`: the
+ * bytes are not an image of the declared type or are too many, or an email,
+ * a saved block or the brand kit still shows the image.
+ */
+export const MEDIA_REFUSAL_REASONS = ['invalid_image', 'media_in_use'] as const;
+
+/** Why a change to the media library was refused. */
+export type MediaRefusalReason = (typeof MEDIA_REFUSAL_REASONS)[number];
+
 /** Every `error.data.reason` the contract declares. */
 export type ApiErrorReason =
 	| ApiKeyErrorReason
 	| TransactionalRefusalReason
 	| WriteRefusalReason
 	| TemplateWriteRefusalReason
+	| CampaignWriteRefusalReason
+	| MediaRefusalReason
 	| DomainCheckRefusalReason
 	| RenderRefusalReason;
