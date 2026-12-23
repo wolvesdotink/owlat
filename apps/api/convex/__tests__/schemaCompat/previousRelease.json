@@ -1,6 +1,6 @@
 {
-	"release": "v0.6.28",
-	"commit": "e4589f9be3cbe64f96684d67f27e5683d251a5d2",
+	"release": "v0.6.29",
+	"commit": "81fd62cbd76ed7de7fdf820d276c6cdc441b9f0a",
 	"tables": {
 		"accessRequests": {"type": "object", "value": {
 			"authUserId": {"fieldType":{"type":"string"},"optional":false},
@@ -245,6 +245,7 @@
 		"apiKeys": {"type": "object", "value": {
 			"createdAt": {"fieldType":{"type":"number"},"optional":false},
 			"expiresAt": {"fieldType":{"type":"number"},"optional":true},
+			"hasPublishScopeChoice": {"fieldType":{"type":"boolean"},"optional":true},
 			"isActive": {"fieldType":{"type":"boolean"},"optional":false},
 			"keyHash": {"fieldType":{"type":"string"},"optional":false},
 			"keyPrefix": {"fieldType":{"type":"string"},"optional":false},
