@@ -7,6 +7,7 @@ import {
 	createTestEmailSend,
 	createTestEmailSendWithHistory,
 	createTestContact,
+	createTestEmailTemplate,
 } from './factories';
 import type { Id } from '../_generated/dataModel';
 
@@ -246,5 +247,33 @@ describe('campaign status transitions (data validation)', () => {
 			expect(campaign?.subject).toBe('Hello World');
 			expect(campaign?.audience).toEqual({ kind: 'topic', topicId: topicId! });
 		});
+	});
+});
+
+// ============ getWithRelations ============
+
+describe('campaigns.getWithRelations', () => {
+	it('sends the email once: not its archived copy, plain text or translations', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) => {
+			const emailTemplateId = await ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({
+					htmlContent: '<p>shown</p>',
+					plainTextContent: 'unshown text',
+					translations: JSON.stringify({ de: 'unshown blocks' }),
+					htmlTranslations: JSON.stringify({ de: 'unshown html' }),
+				})
+			);
+			return await ctx.db.insert(
+				'campaigns',
+				createTestCampaign({ emailTemplateId, archiveHtmlContent: 'unshown archive' })
+			);
+		});
+
+		const campaign = await t.query(api.campaigns.campaigns.getWithRelations, { campaignId });
+
+		expect(campaign?.emailTemplate?.htmlContent).toBe('<p>shown</p>');
+		expect(JSON.stringify(campaign)).not.toContain('unshown');
 	});
 });
