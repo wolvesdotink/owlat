@@ -45,6 +45,7 @@ describe('Gradient Background Support', () => {
 				borderRadius: 8,
 				paddingX: 24,
 				paddingY: 12,
+				buttonWidth: '200px',
 				backgroundGradient: {
 					direction: '135deg',
 					stops: [
@@ -77,6 +78,7 @@ describe('Gradient Background Support', () => {
 				borderRadius: 4,
 				paddingX: 24,
 				paddingY: 12,
+				buttonWidth: '200px',
 			},
 		};
 

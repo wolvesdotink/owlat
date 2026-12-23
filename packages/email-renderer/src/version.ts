@@ -31,5 +31,9 @@
  *      an inline highlight) as they are, gives `darkTextColor` to the
  *      elements inside its block, and keeps button labels out of the dark
  *      link colour. A full-width block carries its dark colour variables.
+ *   7  A button has a real size and alignment in Outlook on Windows, as a
+ *      padded cell or a VML shape around the one link every client uses.
+ *      Its font size and line height are explicit, so a button in a column
+ *      is as tall as one outside.
  */
-export const EMAIL_RENDERER_VERSION = 6;
+export const EMAIL_RENDERER_VERSION = 7;

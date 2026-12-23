@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 6 since dark mode keeps the text colours of surfaces with their own background', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(6);
+	it('is 7 since Outlook on Windows gets sized and aligned buttons', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(7);
 	});
 });
 
