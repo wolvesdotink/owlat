@@ -19,6 +19,7 @@ vi.mock('@owlat/smtp-client', async (importOriginal) => ({
 	sendMessage,
 }));
 
+import { SmtpError } from '@owlat/smtp-client';
 import { _resetSmtpConfigCacheForTests, smtpSendProvider } from '../index';
 import type { SendTransportRecord } from '../../transports';
 
@@ -122,6 +123,39 @@ describe('smtpSendProvider.sendEmail — the custom return path on the wire', ()
 		vi.stubEnv('MTA_BOUNCE_VERP_KEY', 'x'.repeat(VERP_KEY_MIN_BYTES - 1));
 		await smtpSendProvider.sendEmail(TRANSPORT, PARAMS, { returnPathHost: 'bounces.example.com' });
 		expect(lastEnvelope().from).toBe('news@example.com');
+	});
+});
+
+describe('proof that the relay did not take the message', () => {
+	const attempt = async (init: ConstructorParameters<typeof SmtpError>[0]) => {
+		sendMessage.mockRejectedValue(new SmtpError(init));
+		return await smtpSendProvider.sendEmail(TRANSPORT, PARAMS);
+	};
+
+	it.each([
+		{
+			label: 'a throttle at the end of DATA',
+			init: {
+				phase: 'data-final' as const,
+				replyCode: 454,
+				secured: true,
+				message: 'server rejected data with 454',
+			},
+			errorCode: 'SERVER_ERROR',
+		},
+		{
+			label: 'a refused connection',
+			init: { phase: 'connect' as const, secured: false, message: 'connect ECONNREFUSED' },
+			errorCode: 'SERVER_ERROR',
+		},
+	])('$label carries it', async ({ init, errorCode }) => {
+		expect(await attempt(init)).toMatchObject({ errorCode, notAccepted: true });
+	});
+
+	it('a connection lost after the final dot does not', async () => {
+		const result = await attempt({ phase: 'data-final', secured: true, message: 'closed' });
+		expect(result).toMatchObject({ errorCode: 'AMBIGUOUS_TIMEOUT' });
+		expect(result).not.toHaveProperty('notAccepted');
 	});
 });
 

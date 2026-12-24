@@ -63,6 +63,10 @@ const acceptedArm = v.object({
  *     container restarts. Nobody judged the message.
  *   - `sending_suspended` — the worker's own gate held a marketing envelope
  *     before dispatch because the deployment's sending is suspended.
+ *   - `relay_throttled` — the relay declined the message for its rate limit or
+ *     sending quota.
+ *   - `relay_unavailable` — the relay declined it with a temporary error, or
+ *     could not be reached before the message was handed over.
  *
  * The completion names the hold in the failure code when one outlives the
  * deadline, so the cause survives on the Send.
@@ -70,13 +74,15 @@ const acceptedArm = v.object({
 export const deliveryHoldValidator = v.union(
 	v.literal('routing_policy'),
 	v.literal('mta_unreachable'),
-	v.literal('sending_suspended')
+	v.literal('sending_suspended'),
+	v.literal('relay_throttled'),
+	v.literal('relay_unavailable')
 );
 export type DeliveryHold = Infer<typeof deliveryHoldValidator>;
 
 /**
  * A last-mile deferral: the message was NOT dispatched (or was withdrawn at
- * intake) and waits to be re-entered.
+ * intake, or provably declined by the relay) and waits to be re-entered.
  *
  * `deferralOrigin` is required. Only `governed` is evidence about this sending
  * identity and only `governed` reaches gate 2's numerator; `local` — a policy

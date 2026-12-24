@@ -48,7 +48,7 @@ import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
-import { isAmbiguousPostDispatchTimeout } from '../errors';
+import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
 import { postMandrill } from './client';
 import { mandrillRejectCode, mandrillRejectSuppression } from '../../../webhooks/adapters/mandrill';
 import {
@@ -185,6 +185,7 @@ function readRecipientResult(payload: unknown): EmailSendAttempt {
 		errorMessage: `Mandrill ${detail.trim()}`,
 		errorCode: categorizeMandrillError(detail),
 		...(suppression ? { suppression } : {}),
+		...(status === 'rejected' ? { notAccepted: true as const } : {}),
 	};
 }
 
@@ -274,11 +275,15 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 
 			if (!result.ok) {
 				const retryAfterMs = parseRetryAfterMs(result.retryAfter);
+				const errorCode = this.categorizeError(result.error.classifyText, result.status);
 				return {
 					success: false,
 					errorMessage: result.error.surfaced,
-					errorCode: this.categorizeError(result.error.classifyText, result.status),
+					errorCode,
 					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+					...(isDefiniteHttpRefusal(errorCode, result.status)
+						? { notAccepted: true as const }
+						: {}),
 				};
 			}
 

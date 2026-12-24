@@ -163,6 +163,16 @@ const EXHAUSTED_HOLD_FAILURE = {
 		message: 'Sending stayed suspended for this workspace until the delivery deadline passed',
 		code: 'SENDING_SUSPENDED',
 	},
+	relay_throttled: {
+		message:
+			'The delivery provider kept declining the message for its rate limit or sending quota until the delivery deadline passed',
+		code: 'RELAY_RATE_LIMITED',
+	},
+	relay_unavailable: {
+		message:
+			'The delivery provider stayed temporarily unavailable until the delivery deadline passed',
+		code: 'RELAY_UNAVAILABLE',
+	},
 } as const satisfies Record<DeliveryHold, { message: string; code: string }>;
 
 const EXHAUSTED_DEFERRAL_FAILURE = {

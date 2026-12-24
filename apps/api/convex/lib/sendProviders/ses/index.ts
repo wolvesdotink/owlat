@@ -31,7 +31,7 @@ import {
 	type SendProviderModule,
 	type SesExtras,
 } from '../types';
-import { isAmbiguousPostDispatchTimeout } from '../errors';
+import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
@@ -64,6 +64,11 @@ function getSesClient(transport: SendTransportRecord): SESClient {
 	});
 	cachedClients.set(transport.id, client);
 	return client;
+}
+
+/** The HTTP status of an AWS answer; absent when the SDK threw without one. */
+function awsHttpStatus(error: unknown): number | undefined {
+	return (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode;
 }
 
 export const sesSendProvider: SendProviderModule<'ses'> = {
@@ -155,10 +160,14 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 				};
 			}
+			const errorCode = this.categorizeError(`${errorName ?? ''}: ${errorMessage}`);
 			return {
 				success: false,
 				errorMessage,
-				errorCode: this.categorizeError(`${errorName ?? ''}: ${errorMessage}`),
+				errorCode,
+				...(isDefiniteHttpRefusal(errorCode, awsHttpStatus(error))
+					? { notAccepted: true as const }
+					: {}),
 			};
 		}
 	},

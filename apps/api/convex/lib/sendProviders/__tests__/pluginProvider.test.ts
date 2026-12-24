@@ -39,6 +39,18 @@ describe('bundled plugin send transport boundary', () => {
 		expect(send).toHaveBeenCalledWith(params, { token: 'opaque' }, { instanceKey: null, env: {} });
 	});
 
+	it('takes only a throttle as proof that the relay kept no copy', async () => {
+		const attempt = async (code: string) =>
+			await createHostedSendProvider(kind, [], {
+				parseExtras: () => undefined,
+				send: async () => ({ success: false, code }),
+			}).sendEmail(transport, params);
+
+		expect(await attempt('rate_limited')).toMatchObject({ notAccepted: true });
+		// Covers any 5xx a module met, a gateway's included.
+		expect(await attempt('temporary_failure')).not.toHaveProperty('notAccepted');
+	});
+
 	it.each([
 		['rate_limited', EmailErrorCode.RATE_LIMIT],
 		['temporary_failure', EmailErrorCode.SERVER_ERROR],
@@ -53,7 +65,7 @@ describe('bundled plugin send transport boundary', () => {
 			parseExtras: () => undefined,
 			send: async () => ({ success: false, code }),
 		});
-		await expect(provider.sendEmail(transport, params)).resolves.toEqual({
+		await expect(provider.sendEmail(transport, params)).resolves.toMatchObject({
 			success: false,
 			errorCode,
 			errorMessage: 'Bundled send transport failed',

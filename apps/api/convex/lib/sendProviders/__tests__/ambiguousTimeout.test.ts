@@ -192,6 +192,121 @@ describe.each(SENTINEL_CASES)(
 	}
 );
 
+/**
+ * `notAccepted` is what lets a refusal be sent again after a long wait, so each
+ * adapter sets it only on an answer that proves the provider took nothing.
+ */
+describe('proof that a relay did not take the message', () => {
+	const awsError = (name: string, message: string, httpStatusCode: number) =>
+		Object.assign(new Error(message), { name, $metadata: { httpStatusCode } });
+	const sesThrows = (error: Error) => {
+		vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(error as never);
+		return sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
+	};
+	const resendAnswers = (
+		name: string,
+		message: string,
+		statusCode: number | null,
+		headers = {}
+	) => {
+		resendSendMock.mockResolvedValue({ data: null, error: { name, message, statusCode }, headers });
+		return resendSendProvider.sendEmail(resolveSendTransport('resend'), params);
+	};
+	const fetchAnswers = (status: number, body: unknown) => {
+		global.fetch = vi
+			.fn()
+			.mockResolvedValue(new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+	};
+	const mandrillAnswers = (status: number, body: unknown) => {
+		fetchAnswers(status, body);
+		return mandrillSendProvider.sendEmail(resolveSendTransport('mandrill'), params);
+	};
+	const emailitAnswers = (status: number) => {
+		fetchAnswers(status, { message: 'no' });
+		return emailitSendProvider.sendEmail(resolveSendTransport('emailit'), params);
+	};
+	const { RATE_LIMIT, SERVER_ERROR } = EmailErrorCode;
+
+	it.each([
+		{
+			label: 'SES per-second limit',
+			send: () => sesThrows(awsError('Throttling', 'Maximum sending rate exceeded.', 400)),
+			errorCode: RATE_LIMIT,
+		},
+		{
+			label: 'SES daily quota',
+			send: () => sesThrows(awsError('Throttling', 'Daily message quota exceeded.', 400)),
+			errorCode: RATE_LIMIT,
+		},
+		{
+			label: 'SES 503',
+			send: () => sesThrows(awsError('ServiceUnavailable', 'try again', 503)),
+			errorCode: SERVER_ERROR,
+		},
+		{
+			label: 'Resend per-second limit',
+			send: () =>
+				resendAnswers('rate_limit_exceeded', 'Too many requests.', 429, { 'retry-after': '2' }),
+			errorCode: RATE_LIMIT,
+			retryAfterMs: 2_000,
+		},
+		{
+			label: 'Resend daily quota',
+			send: () =>
+				resendAnswers('daily_quota_exceeded', 'You have reached your daily email quota.', 429),
+			errorCode: RATE_LIMIT,
+		},
+		{
+			label: 'Mandrill hourly quota under a 500',
+			send: () =>
+				mandrillAnswers(500, {
+					status: 'error',
+					name: 'GeneralError',
+					message: 'Exceeded hourly quota',
+				}),
+			errorCode: RATE_LIMIT,
+		},
+		{ label: 'Emailit 429', send: () => emailitAnswers(429), errorCode: RATE_LIMIT },
+		{ label: 'Emailit 503', send: () => emailitAnswers(503), errorCode: SERVER_ERROR },
+	])('$label carries it', async ({ send, errorCode, retryAfterMs }) => {
+		expect(await send()).toMatchObject({
+			success: false,
+			errorCode,
+			notAccepted: true,
+			...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+		});
+	});
+
+	it.each([
+		{
+			label: 'SES 200 without a message id',
+			send: () => {
+				vi.spyOn(SESClient.prototype, 'send').mockResolvedValue({} as never);
+				return sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
+			},
+		},
+		{
+			label: 'SES 500',
+			send: () => sesThrows(awsError('InternalFailure', 'unknown error', 500)),
+		},
+		{
+			label: 'Resend request that never got an answer',
+			send: () => resendAnswers('application_error', 'Unable to fetch data.', null),
+		},
+		{
+			label: 'Mandrill acceptance without an id',
+			send: () => mandrillAnswers(200, [{ email: 'to@example.com', status: 'queued' }]),
+		},
+		{ label: 'Emailit 500', send: () => emailitAnswers(500) },
+		{ label: 'Emailit 502', send: () => emailitAnswers(502) },
+		{ label: 'Emailit 504', send: () => emailitAnswers(504) },
+	])('$label does not', async ({ send }) => {
+		const result = await send();
+		expect(result).toMatchObject({ success: false, errorCode: SERVER_ERROR });
+		expect(result).not.toHaveProperty('notAccepted');
+	});
+});
+
 describe('Mandrill specifics', () => {
 	it('aborts the in-flight request so it cannot deliver after we reported a timeout', async () => {
 		// Promise.race cannot cancel its losing branch, so the adapter must abort the

@@ -14,7 +14,7 @@ import {
 	type EmailSendParams,
 	type SendProviderModule,
 } from '../types';
-import { isAmbiguousPostDispatchTimeout } from '../errors';
+import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
@@ -119,11 +119,15 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 			if (!response.ok) {
 				const body = await response.text().catch(() => '');
 				const retryAfterMs = parseRetryAfterDeltaMs(response.headers.get('Retry-After'));
+				const errorCode = this.categorizeError(body, response.status);
 				return {
 					success: false,
 					errorMessage: safeErrorMessage(body, response.status, apiKey),
-					errorCode: this.categorizeError(body, response.status),
+					errorCode,
 					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+					...(isDefiniteHttpRefusal(errorCode, response.status)
+						? { notAccepted: true as const }
+						: {}),
 				};
 			}
 

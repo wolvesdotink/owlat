@@ -10,10 +10,8 @@ installBundledPluginComponents(app);
 app.use(betterAuth);
 app.use(rateLimiter);
 
-// Email workpools for rate-limited sending
-// Two pools with different priorities:
-// - transactionalEmailPool: Higher parallelism (30/sec) for time-sensitive emails
-// - campaignEmailPool: Lower parallelism (20/sec) for bulk marketing
+// Email workpools: two, so a campaign's queue never blocks transactional mail.
+// Their sizes (sends in flight, not a rate) live in delivery/workpool.ts.
 app.use(workpool, { name: 'transactionalEmailPool' });
 app.use(workpool, { name: 'campaignEmailPool' });
 
