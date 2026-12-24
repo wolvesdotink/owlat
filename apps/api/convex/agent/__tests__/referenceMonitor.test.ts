@@ -14,7 +14,7 @@ import {
 describe('deriveAuthenticatedRecipient', () => {
 	it('extracts the address from a "Name <addr>" inbound From', () => {
 		expect(deriveAuthenticatedRecipient('Alice Customer <alice@customer.example>')).toBe(
-			'alice@customer.example',
+			'alice@customer.example'
 		);
 	});
 	it('returns undefined when nothing address-shaped is present', () => {
@@ -25,8 +25,7 @@ describe('deriveAuthenticatedRecipient', () => {
 
 describe('sanitizeOutboundHtml', () => {
 	it('strips remote images / tracking pixels', () => {
-		const html =
-			'<div>Hi<img src="https://tracker.evil/pixel.gif" width="1" height="1"></div>';
+		const html = '<div>Hi<img src="https://tracker.evil/pixel.gif" width="1" height="1"></div>';
 		const out = sanitizeOutboundHtml(html, ['customer.example']);
 		expect(out.strippedRemoteImages).toBe(1);
 		expect(out.html).not.toContain('<img');
