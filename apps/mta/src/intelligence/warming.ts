@@ -18,6 +18,7 @@ import {
 	recordDailyWarmingOutcomeOnce,
 	recordUnreservedWarmingSendOnce,
 } from './warmingOutcomeStore.js';
+import { sanitizeCount } from './warmingProviderPolicy.js';
 import { evaluateProviderWarmingDay } from './warmingProviderStore.js';
 import {
 	applyWarmingGraduation,
@@ -322,8 +323,12 @@ export async function initializeWarming(redis: Redis, ip: string): Promise<void>
 }
 
 /**
- * Evaluate and adjust warming schedule based on today's performance.
- * Should be called at end of each day or periodically.
+ * Judge the completed previous UTC day and adjust the warming schedule once.
+ * The leader's cron calls this hourly; the first tick of a UTC day does the work.
+ *
+ * The window is YESTERDAY because the running day is only a sample of itself: an
+ * hour after midnight a clean start hides a day of refusals, and one greylisted
+ * message reads as a deferral rate past the halt threshold.
  */
 export async function evaluateDay(redis: Redis, ip: string, config: MtaConfig): Promise<void> {
 	const state = await getWarmingState(redis, ip);
@@ -332,43 +337,42 @@ export async function evaluateDay(redis: Redis, ip: string, config: MtaConfig): 
 	const now = Date.now();
 	const today = utcDateKey(now);
 
-	// Per-UTC-day idempotency guard. The cron calls evaluateDay hourly, but a
-	// schedule advance must happen AT MOST once per UTC day — otherwise a clean
-	// IP would graduate the entire BASE_WARMING_SCHEDULE in ~30 hours, defeating
-	// the GRADUATION_MIN_DAYS=30 ramp. Once we've evaluated for `today`, bail.
+	// At most one adjustment per UTC day, however often the cron ticks: a clean IP
+	// would otherwise walk the whole 30-day schedule in 30 ticks.
 	if (state.lastEvaluatedDate === today) return;
 
 	const hashKey = warmingStateKey(ip);
-	const dailyStats = await redis.hgetall(warmingDailyStatsKey(ip, today));
+	const judgedDate = utcDateKey(now - MS_PER_UTC_DAY);
+	const dailyStats = await redis.hgetall(warmingDailyStatsKey(ip, judgedDate));
 
-	const sent = parseInt(dailyStats['sent'] ?? '0', 10);
-	const bounced = parseInt(dailyStats['bounced'] ?? '0', 10);
-	const deferred = parseInt(dailyStats['deferred'] ?? '0', 10);
+	const sent = sanitizeCount(dailyStats['sent']);
+	const bounced = sanitizeCount(dailyStats['bounced']);
+	const deferred = sanitizeCount(dailyStats['deferred']);
+	// `sent` counts accepted mail only, so the rates need every attempt as their
+	// denominator: a day of nothing but refusals has no accepted mail at all.
+	const attempts = sent + bounced + deferred;
 
-	if (sent === 0) return; // No sends today — leave the guard unset so a later
-	// call the same day (after sends arrive) can still evaluate once.
+	if (attempts === 0) return; // An idle day neither advances the schedule nor ends a halt.
 
-	const bounceRate = bounced / sent;
-	const deferralRate = deferred / sent;
 	const enforcedCap = Number.isFinite(state.dailyCap) ? state.dailyCap : LAST_FINITE_WARMING_CAP;
-	const usageRate = sent / enforcedCap;
 
 	// Mark the day evaluated up front: every branch below performs exactly one
 	// schedule adjustment, after which the hourly cron must not re-advance today.
 	await redis.hset(hashKey, 'lastEvaluatedDate', today);
 
-	// The four-way schedule adjustment and the graduation gate live in
-	// `warmingScheduleAdjustment.ts`; both are unchanged from the shipped
-	// cascade and run exactly once, under the guard armed above.
+	const bounceRate = bounced / attempts;
 	const adjustment = await applyWarmingScheduleAdjustment(redis, ip, hashKey, config, {
 		state,
+		judgedDate,
+		attempts,
 		bounceRate,
-		deferralRate,
+		deferralRate: deferred / attempts,
 		enforcedCap,
-		usageRate,
+		// The stored cap only moves in this function, so what it holds before the
+		// adjustment is the cap the judged day ended under.
+		usageRate: sent / enforcedCap,
 	});
-	// As shipped: a halt or a deceleration ends the day here; only an advance is
-	// followed by the graduation check.
+	// Only an advance can reach the graduation gate.
 	if (adjustment === 'advanced') {
 		await applyWarmingGraduation(
 			redis,
@@ -380,31 +384,19 @@ export async function evaluateDay(redis: Redis, ip: string, config: MtaConfig): 
 		);
 	}
 
-	// Re-shape the per-(IP x mailbox provider) caps under the SAME per-UTC-day
-	// guard. This narrows or widens a provider's share of the per-IP cap; it
-	// never changes the per-IP schedule applied above.
+	// Re-shape the per-(IP x mailbox provider) caps for the same completed day,
+	// under the same guard. This narrows or widens a provider's share of the
+	// per-IP cap; it never changes the per-IP schedule applied above.
 	//
-	// It runs LAST and it CANNOT FAIL THE CALLER. The guard was armed before the
-	// shipped cascade, so anything that throws between arming it and completing
-	// that cascade would cost this IP its entire UTC day of schedule progress —
-	// including the critical HALT branch — with no retry. The additive dimension
+	// It runs LAST and it CANNOT FAIL THE CALLER. The guard is armed before the
+	// cascade, so anything that throws between arming it and completing that
+	// cascade would cost this IP its entire UTC day of schedule progress,
+	// including the critical HALT branch, with no retry. The provider dimension
 	// therefore runs after the authoritative schedule is durable, and its failure
-	// is logged and swallowed (the base schedule is untouched by the
-	// additive one).
-	//
-	// The window is YESTERDAY, not `today`: the guard above arms at the FIRST
-	// hourly tick with any traffic, so `today` is a minutes-old partial window
-	// that keeps every provider below `minimumSampleSends` (=>
-	// `insufficient_data`, which HOLDS) and whose daily `pressure` counter is
-	// still almost entirely in the future. The completed previous UTC day is a
-	// whole window and is still live under PROVIDER_DAILY_STATS_TTL_SECONDS (48h).
-	// Accepted consequence: a zero-send day returns above, so a fully idle day
-	// defers yesterday's provider evaluation to the next day that sends anything.
-	await evaluateProviderWarmingDay(redis, ip, utcDateKey(now - MS_PER_UTC_DAY)).catch(
-		(err: unknown) => {
-			logger.warn({ err, ip }, 'Per-provider warming evaluation failed');
-		}
-	);
+	// is logged and swallowed.
+	await evaluateProviderWarmingDay(redis, ip, judgedDate).catch((err: unknown) => {
+		logger.warn({ err, ip }, 'Per-provider warming evaluation failed');
+	});
 }
 
 /**
@@ -435,5 +427,6 @@ export async function getWarmingState(redis: Redis, ip: string): Promise<Warming
 		bounceRate: parseFloat(persistedFields['bounceRate'] ?? '0'),
 		deferralRate: parseFloat(persistedFields['deferralRate'] ?? '0'),
 		phase: (persistedFields['phase'] as WarmingPhase) ?? 'ramp',
+		haltCleanDays: sanitizeCount(persistedFields['haltCleanDays']),
 	};
 }

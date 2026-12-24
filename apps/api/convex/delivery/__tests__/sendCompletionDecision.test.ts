@@ -210,6 +210,8 @@ describe('planCompletionOutcome', () => {
 		{ hold: undefined, errorCode: 'DELIVERY_DEADLINE_EXPIRED' },
 		{ hold: 'routing_policy' as const, errorCode: 'DELIVERY_HOLD_EXPIRED' },
 		{ hold: 'mta_unreachable' as const, errorCode: 'MTA_UNREACHABLE' },
+		{ hold: 'relay_throttled' as const, errorCode: 'RELAY_RATE_LIMITED' },
+		{ hold: 'relay_unavailable' as const, errorCode: 'RELAY_UNAVAILABLE' },
 	])('fails a $hold wait that outlived the deadline as $errorCode', ({ hold, errorCode }) => {
 		const outcome = { ...deferred('local', retryState(EXPIRED, 2)), ...(hold ? { hold } : {}) };
 		expect(planFor(outcome).step).toMatchObject({ kind: 'fail', errorCode });

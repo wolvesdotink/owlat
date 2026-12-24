@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
+import { useNow } from '~/composables/useNow';
 import { formatDateTime } from '~/utils/formatters';
 
 // Renders a form's recent submission records. Its own query so it only runs
@@ -9,6 +10,14 @@ import { formatDateTime } from '~/utils/formatters';
 const props = defineProps<{ formEndpointId: Id<'formEndpoints'> }>();
 
 const { t } = useI18n();
+const now = useNow({ intervalMs: 60_000 });
+
+// An email sent at once carries the signup's own time. A live row can be newer
+// than the clock's last tick, so the time alone does not say it is waiting.
+function isConfirmationWaiting(s: { submittedAt: number; confirmationEmailSentAt?: number }) {
+	const dueAt = s.confirmationEmailSentAt ?? 0;
+	return dueAt > s.submittedAt && dueAt > now.value;
+}
 
 const {
 	data: submissions,
@@ -91,9 +100,12 @@ function statusClass(status: string): string {
 				</dl>
 				<p v-if="s.confirmationEmailSentAt" class="text-text-tertiary text-xs mt-1.5">
 					{{
-						t('components.forms.submissionsPanel.confirmationSent', {
-							time: formatRelativeTime(s.confirmationEmailSentAt),
-						})
+						t(
+							isConfirmationWaiting(s)
+								? 'components.forms.submissionsPanel.confirmationWaiting'
+								: 'components.forms.submissionsPanel.confirmationSent',
+							{ time: formatRelativeTime(s.confirmationEmailSentAt) }
+						)
 					}}
 				</p>
 			</div>

@@ -4,7 +4,7 @@ import type { Doc } from '../../_generated/dataModel';
 import {
 	deploymentSetupValuesForItem,
 	domainSetupValuesForItem,
-	hardenedSpfRecordValue,
+	verifiableSpfRecordValue,
 } from '../checklistRecords';
 
 describe('Deliverability Center setup values', () => {
@@ -75,41 +75,42 @@ describe('Deliverability Center setup values', () => {
 		expect(records[0]).not.toHaveProperty('ttl');
 	});
 
-	it.each(['~all', 'all'])(
-		'renders the strict replacement for a staged domain SPF record ending in %s',
-		(qualifier) => {
-			const domain = {
-				domain: 'example.test',
-				dnsRecords: {
-					spf: {
-						type: 'TXT',
-						host: '@',
-						value: `v=spf1 include:sender.example ${qualifier}`,
-					},
+	it.each([
+		['~all', '~all'],
+		['-all', '-all'],
+		['all', '~all'],
+	])('shows a domain SPF record ending in %s as one ending in %s', (qualifier, shown) => {
+		const domain = {
+			domain: 'example.test',
+			dnsRecords: {
+				spf: {
+					type: 'TXT',
+					host: '@',
+					value: `v=spf1 include:sender.example ${qualifier}`,
 				},
-			} as unknown as Doc<'domains'>;
+			},
+		} as unknown as Doc<'domains'>;
 
-			expect(domainSetupValuesForItem('domain.spf', domain, [], null)).toMatchObject([
-				{
-					kind: 'dns_record',
-					name: 'example.test',
-					recordType: 'TXT',
-					value: 'v=spf1 include:sender.example -all',
-				},
-			]);
-		}
-	);
+		expect(domainSetupValuesForItem('domain.spf', domain, [], null)).toMatchObject([
+			{
+				kind: 'dns_record',
+				name: 'example.test',
+				recordType: 'TXT',
+				value: `v=spf1 include:sender.example ${shown}`,
+			},
+		]);
+	});
 
 	it.each([
 		[
 			'a soft-fail record',
 			'v=spf1 include:sender.example ~all',
-			'v=spf1 include:sender.example -all',
+			'v=spf1 include:sender.example ~all',
 		],
-		['a bare all', 'v=spf1 mx all', 'v=spf1 mx -all'],
-		['an upper-case +ALL', 'V=SPF1 MX +ALL', 'V=SPF1 MX -all'],
-		['an already strict record', ' v=spf1 mx -all ', 'v=spf1 mx -all'],
-		['a record with no all', 'v=spf1 include:sender.example', 'v=spf1 include:sender.example -all'],
+		['a bare all', 'v=spf1 mx all', 'v=spf1 mx ~all'],
+		['an upper-case +ALL', 'V=SPF1 MX +ALL', 'V=SPF1 MX ~all'],
+		['a hard-fail record', ' v=spf1 mx -all ', 'v=spf1 mx -all'],
+		['a record with no all', 'v=spf1 include:sender.example', 'v=spf1 include:sender.example ~all'],
 		[
 			'a redirect= record (an all would disable the redirect)',
 			'v=spf1 redirect=_spf.example.com',
@@ -117,11 +118,11 @@ describe('Deliverability Center setup values', () => {
 		],
 		['an unknown version string', 'v=spf1:broken ~all', 'v=spf1:broken ~all'],
 		['a non-SPF value', 'v=DMARC1; p=none', 'v=DMARC1; p=none'],
-	])('hardens %s', (_label, value, hardened) => {
-		expect(hardenedSpfRecordValue(value)).toBe(hardened);
+	])('shows a value that can verify for %s', (_label, value, shown) => {
+		expect(verifiableSpfRecordValue(value)).toBe(shown);
 	});
 
-	it('shows the hardened return-path SPF record when no apex SPF record was generated', () => {
+	it('shows the return-path SPF record when no apex SPF record was generated', () => {
 		const domain = {
 			domain: 'example.test',
 			providerType: 'mta',
@@ -138,7 +139,7 @@ describe('Deliverability Center setup values', () => {
 				kind: 'dns_record',
 				name: 'bounce.example.test',
 				recordType: 'TXT',
-				value: 'v=spf1 ip4:203.0.113.10 -all',
+				value: 'v=spf1 ip4:203.0.113.10 ~all',
 			},
 		]);
 	});

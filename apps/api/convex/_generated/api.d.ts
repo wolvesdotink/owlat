@@ -302,6 +302,7 @@ import type * as campaigns_startGate from "../campaigns/startGate.js";
 import type * as campaigns_statShards from "../campaigns/statShards.js";
 import type * as campaigns_testSend from "../campaigns/testSend.js";
 import type * as campaigns_testSendCommit from "../campaigns/testSendCommit.js";
+import type * as campaigns_testSendContent from "../campaigns/testSendContent.js";
 import type * as campaigns_walkerCommit from "../campaigns/walkerCommit.js";
 import type * as channels_adapters_index from "../channels/adapters/index.js";
 import type * as channels_adapters_sms from "../channels/adapters/sms.js";
@@ -395,6 +396,7 @@ import type * as contacts_import from "../contacts/import.js";
 import type * as contacts_importDecision from "../contacts/importDecision.js";
 import type * as contacts_importRequest from "../contacts/importRequest.js";
 import type * as contacts_listing from "../contacts/listing.js";
+import type * as contacts_mailDomains from "../contacts/mailDomains.js";
 import type * as contacts_organization from "../contacts/organization.js";
 import type * as contacts_properties from "../contacts/properties.js";
 import type * as contacts_propertyCatalog from "../contacts/propertyCatalog.js";
@@ -801,6 +803,7 @@ import type * as files_processFileDecision from "../files/processFileDecision.js
 import type * as files_processing from "../files/processing.js";
 import type * as forms__helpers from "../forms/_helpers.js";
 import type * as forms_apiHttp from "../forms/apiHttp.js";
+import type * as forms_confirmationQueue from "../forms/confirmationQueue.js";
 import type * as forms_endpoints from "../forms/endpoints.js";
 import type * as forms_pendingConfirmations from "../forms/pendingConfirmations.js";
 import type * as forms_submission from "../forms/submission.js";
@@ -2506,6 +2509,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/statShards": typeof campaigns_statShards;
 	"campaigns/testSend": typeof campaigns_testSend;
 	"campaigns/testSendCommit": typeof campaigns_testSendCommit;
+	"campaigns/testSendContent": typeof campaigns_testSendContent;
 	"campaigns/walkerCommit": typeof campaigns_walkerCommit;
 }> & ApiFromModules<{
 	"channels/adapters/index": typeof channels_adapters_index;
@@ -2604,6 +2608,7 @@ declare const fullApi: ApiFromModules<{
 	"contacts/importDecision": typeof contacts_importDecision;
 	"contacts/importRequest": typeof contacts_importRequest;
 	"contacts/listing": typeof contacts_listing;
+	"contacts/mailDomains": typeof contacts_mailDomains;
 	"contacts/organization": typeof contacts_organization;
 	"contacts/properties": typeof contacts_properties;
 	"contacts/propertyCatalog": typeof contacts_propertyCatalog;
@@ -3021,6 +3026,7 @@ declare const fullApi: ApiFromModules<{
 }> & ApiFromModules<{
 	"forms/_helpers": typeof forms__helpers;
 	"forms/apiHttp": typeof forms_apiHttp;
+	"forms/confirmationQueue": typeof forms_confirmationQueue;
 	"forms/endpoints": typeof forms_endpoints;
 	"forms/pendingConfirmations": typeof forms_pendingConfirmations;
 	"forms/submission": typeof forms_submission;

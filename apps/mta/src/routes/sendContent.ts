@@ -25,22 +25,16 @@ import {
 	UPLOAD_HOLD_MS,
 } from '../queue/contentStore.js';
 import {
+	AUTHORED_HEADER_ERRORS,
 	isSameMailbox,
 	MAX_AUTHORED_HEADER_BYTES,
 	readAuthoredHeader,
-	type AuthoredHeader,
 } from '../smtp/authoredMessage.js';
 import { SEND_BODY_MAX_BYTES, sendContentBodyValidator } from './sendBody.js';
 
 const MESSAGE_ID_RE = /^[\x21-\x7e]{1,200}$/;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const TOO_LARGE = `The message is too large: the limit is ${MAX_SEND_CONTENT_BYTES / 1024 / 1024} MiB`;
-
-const HEADER_ERRORS: Record<Extract<AuthoredHeader, { ok: false }>['error'], string> = {
-	header_too_large: 'The message header is missing or too large',
-	invalid_from: 'The message must have exactly one valid From address',
-	has_bcc: 'The message must not contain a Bcc header',
-};
 
 export function createSendContentHandler(queue: Queue<EmailJob>, redis: Redis) {
 	return async (c: Context) => {
@@ -66,7 +60,7 @@ export function createSendContentHandler(queue: Queue<EmailJob>, redis: Redis) {
 		const bytes = Buffer.from(mimeBase64, 'base64');
 		if (bytes.length > MAX_SEND_CONTENT_BYTES) return c.json({ error: TOO_LARGE }, 413);
 		const header = readAuthoredHeader(bytes);
-		if (!header.ok) return c.json({ error: HEADER_ERRORS[header.error] }, 400);
+		if (!header.ok) return c.json({ error: AUTHORED_HEADER_ERRORS[header.error] }, 400);
 
 		try {
 			const contentId = await putContent(redis, bytes, messageIds, UPLOAD_HOLD_MS);

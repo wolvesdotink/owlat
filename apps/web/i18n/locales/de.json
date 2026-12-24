@@ -2242,6 +2242,19 @@
 				"limitNote": "Es werden die ersten {count} Einträge angezeigt."
 			},
 			"csvImportModal": {
+				"addressCheck": {
+					"title": "Adressprüfung",
+					"checking": "Es wird geprüft, welche Domains E-Mails empfangen können. Du kannst importieren, ohne zu warten.",
+					"clean": "Keine Probleme gefunden.",
+					"undeliverable": "{count} Adresse nutzt eine Domain, die keine E-Mails empfangen kann. Mails dorthin kämen zurück. | {count} Adressen nutzen eine Domain, die keine E-Mails empfangen kann. Mails dorthin kämen zurück.",
+					"domainEntry": "{domain} ({count})",
+					"leaveOut": "Diese Adresse auslassen | Diese {count} Adressen auslassen",
+					"typos": "{count} Adresse enthält vermutlich einen Tippfehler | {count} Adressen enthalten vermutlich einen Tippfehler",
+					"typoEntry": "{domain} ({count}): meintest du {suggested}?",
+					"typoHint": "Adressen werden so importiert, wie sie in der Datei stehen. Zum Korrigieren ändere die Datei und lade sie erneut hoch.",
+					"roles": "{count} Adresse gehört zu einer Funktion, etwa info{'@'} oder noreply{'@'}. Mails dorthin führen öfter zu Beschwerden und kommen öfter zurück. | {count} Adressen gehören zu einer Funktion, etwa info{'@'} oder noreply{'@'}. Mails dorthin führen öfter zu Beschwerden und kommen öfter zurück.",
+					"unknown": "{count} Adresse konnte nicht geprüft werden. Sie wird wie die anderen importiert. | {count} Adressen konnten nicht geprüft werden. Sie werden wie die anderen importiert."
+				},
 				"complete": {
 					"addToTopic": "Zu Thema hinzufügen",
 					"addToTopicOperation": "Kontakte zu Thema hinzufügen",
@@ -2256,6 +2269,8 @@
 					"imported": "Importiert",
 					"incompleteTitle": "Import unvollständig",
 					"keptUnsubscribed": "{count} Kontakt bleibt abgemeldet. Ein Import meldet niemanden wieder an, der sich abgemeldet hat. | {count} Kontakte bleiben abgemeldet. Ein Import meldet niemanden wieder an, der sich abgemeldet hat.",
+					"leftOut": "{count} Adresse wurde ausgelassen, weil ihre Domain keine E-Mails empfangen kann. Sie zählt als übersprungen. | {count} Adressen wurden ausgelassen, weil ihre Domain keine E-Mails empfangen kann. Sie zählen als übersprungen.",
+					"leftOutRow": "Ausgelassen (Zeile {row}): {email} – Domain kann keine E-Mails empfangen",
 					"notImportedRow": "Nicht importiert (Zeile {row}): {email} – {reason}",
 					"notImportedSummary": "{processed} von {total} Zeilen verarbeitet. {count} Zeile wurde nicht importiert. | {processed} von {total} Zeilen verarbeitet. {count} Zeilen wurden nicht importiert.",
 					"notSent": "Zeile {first} wurde nach dem Fehler nicht gesendet. | Zeilen {first}–{last} wurden nach dem Fehler nicht gesendet.",
@@ -2748,7 +2763,7 @@
 					"phase": {
 						"graduated": "Vollständig aufgewärmt",
 						"none": "Kein IP-Warming",
-						"plateau": "Hochlauf",
+						"plateau": "Aufwärmen pausiert",
 						"ramp": "Aufwärmphase"
 					},
 					"remaining": "{count} verbleibend",
@@ -3168,15 +3183,20 @@
 				"resolve": "Alarm auflösen",
 				"sendingHold": {
 					"changedFrom": {
+						"allMail": "Vorher galt die Sperre für alle Mails.",
 						"banned": "Vorher war er gesperrt.",
+						"marketingOnly": "Vorher galt die Sperre nur für Marketing-Mails.",
 						"suspended": "Vorher war er ausgesetzt."
 					},
 					"heading": "Versand gestoppt",
+					"headingMarketing": "Marketing-Versand gestoppt",
 					"openHealth": "Zustellungsgesundheit öffnen",
 					"subheading": "Von dieser Instanz geht keine neue Mail raus, bis die Sperre aufgehoben ist.",
+					"subheadingMarketing": "Kampagnen und Automations-E-Mails warten, bis die Sperre aufgehoben ist. Transaktions-Mails und Antworten gehen weiter raus.",
 					"title": {
 						"banned": "Versand gesperrt",
-						"suspended": "Versand ausgesetzt"
+						"suspended": "Versand ausgesetzt",
+						"suspendedMarketing": "Marketing-Versand ausgesetzt"
 					}
 				},
 				"statusLabel": "Status:",
@@ -4592,6 +4612,10 @@
 			}
 		},
 		"forms": {
+			"confirmationQueueNotice": {
+				"past": "Bei diesem Formular warteten zuletzt bis {time} Bestätigungs-E-Mails, weil sich viele auf einmal angemeldet haben.",
+				"waiting": "Es haben sich mehr Menschen angemeldet, als dieses Formular auf einmal anschreiben darf. Die übrigen Bestätigungs-E-Mails gehen im Minutentakt raus, die letzte gegen {time}. Sehen die Anmeldungen nach einem Angriff aus, schalte das Formular aus: Das verwirft die wartenden E-Mails."
+			},
 			"fieldsEditor": {
 				"addField": "Feld hinzufügen",
 				"help": "Jedes Feld wird zu einem Eingabefeld im eingebetteten Formular. Die Schlüssel {firstName} und {lastName} werden dem Kontakt zugeordnet; {email} ist erforderlich.",
@@ -4612,6 +4636,7 @@
 			},
 			"submissionsPanel": {
 				"confirmationSent": "Bestätigungs-E-Mail gesendet {time}",
+				"confirmationWaiting": "Bestätigungs-E-Mail wartet, Versand {time}",
 				"empty": "Noch keine Einsendungen.",
 				"statuses": {
 					"duplicate": "Duplikat",
@@ -9181,6 +9206,7 @@
 						"reason": "Hinterlegter Grund:",
 						"since": "Seit {date}",
 						"suspended": "Der Versand ist auf dieser Instanz ausgesetzt. Bis die Sperre aufgehoben wird, geht keine neue Mail raus.",
+						"suspendedMarketing": "Der Marketing-Versand ist auf dieser Instanz ausgesetzt. Kampagnen und Automations-E-Mails warten, bis die Sperre aufgehoben wird. Transaktions-Mails und Antworten gehen weiter raus.",
 						"warned": "Dein Konto ist wegen erhöhter Bounce- oder Beschwerderaten markiert. Verbessere die Listenqualität, um weitere Einschränkungen zu vermeiden."
 					},
 					"domains": {
@@ -10741,8 +10767,10 @@
 					},
 					"sending": {
 						"blocked": "Jeder Versand ist derzeit blockiert.",
+						"marketingBlocked": "Der Marketing-Versand ist blockiert. Transaktions-Mails und Antworten gehen weiter raus.",
 						"reason": "Grund: {reason}",
 						"suspend": "Versand sperren",
+						"suspendAll": "Gesamten Versand sperren",
 						"title": "Versandstatus",
 						"unsuspend": "Sperre aufheben (Versand wiederherstellen)",
 						"warned": "Markiert — Versand weiterhin erlaubt."
@@ -17087,7 +17115,7 @@
 			},
 			"warmup": {
 				"graduated": "Vollständig aufgewärmt — Versand mit vollem Volumen.",
-				"plateau": "Aufwärmen pausiert — der Versand wird vorübergehend gehalten.",
+				"plateau": "Aufwärmen pausiert nach zu vielen Bounces oder Zurückstellungen. Mails gehen weiter raus, aber das Tageslimit wächst erst nach 3 sauberen Versandtagen wieder.",
 				"warming": "Aufwärmen läuft — Tag {day} von {total} · {percent} % des vollen Versandvolumens"
 			}
 		},
@@ -17168,6 +17196,7 @@
 					"action": "Grund und Wiederaufnahme ansehen",
 					"banned": "Der Versand ist auf dieser Instanz gesperrt. Auf keinem Weg geht neue Mail raus.",
 					"suspended": "Der Versand ist auf dieser Instanz ausgesetzt. Auf keinem Weg geht neue Mail raus.",
+					"suspendedMarketing": "Der Marketing-Versand ist auf dieser Instanz ausgesetzt. Kampagnen und Automations-E-Mails warten.",
 					"title": "Versandstatus"
 				},
 				"transactionalSender": {
@@ -19794,6 +19823,11 @@
 				"body": "Mails von dieser Instanz gehen wieder raus",
 				"private": "Mails von dieser Instanz gehen wieder raus",
 				"title": "Versand wieder aktiv"
+			},
+			"marketingSuspended": {
+				"body": "Kampagnen und Automations-E-Mails warten. Transaktions-Mails und Antworten gehen weiter raus. Unter Zustellungsgesundheit siehst du, warum",
+				"private": "Kampagnen und Automations-E-Mails warten auf dieser Instanz",
+				"title": "Marketing-Versand ausgesetzt"
 			}
 		},
 		"useDesktopNotifications": {
@@ -20564,7 +20598,8 @@
 				"warmupHalted": "Das IP-Warm-up ist angehalten",
 				"reputationCritical": "Die Versandreputation ist kritisch",
 				"reputationHigh": "Die Versandreputation ist gefährdet",
-				"reputationMedium": "Die Versandreputation braucht Aufmerksamkeit"
+				"reputationMedium": "Die Versandreputation braucht Aufmerksamkeit",
+				"marketingSuspended": "Der Marketing-Versand ist auf dieser Instanz ausgesetzt"
 			}
 		},
 		"campaignStartHold": {
@@ -20606,9 +20641,11 @@
 			"hold": "Die automatische Prüfung pausiert bis {date} für: {triggers}. Liegen die Werte der letzten 30 Tage dann noch über der Grenze, wird der Versand wieder ausgesetzt.",
 			"lift": {
 				"admin": "Diese Sperre hebt sich nicht von selbst auf. Eine Person mit Plattform-Admin-Rechten muss sie aufheben.",
-				"bounce": "Der Versand läuft von selbst wieder an, sobald die Bounce-Rate der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
-				"cleared": "Die Raten liegen wieder unter der Grenze. Der Versand läuft bei der nächsten stündlichen Prüfung wieder an.",
-				"complaint": "Der Versand läuft von selbst wieder an, sobald die Beschwerderate der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
+				"bounce": "Der Versand läuft von selbst wieder an, sobald die Bounce-Rate der Marketing-Mails der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
+				"bounceTransactional": "Der Versand läuft von selbst wieder an, sobald die Bounce-Rate der Transaktions-Mails der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
+				"cleared": "Die Zahlen dahinter haben sich erholt. Der Versand läuft bei der nächsten stündlichen Prüfung wieder an.",
+				"complaint": "Der Versand läuft von selbst wieder an, sobald die Beschwerderate der Marketing-Mails der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
+				"complaintTransactional": "Der Versand läuft von selbst wieder an, sobald die Beschwerderate der Transaktions-Mails der letzten 30 Tage unter {limit} liegt. Aktuell sind es {current}.",
 				"gmail": "Der Versand läuft von selbst wieder an, sobald Gmail für {domain} in den letzten 30 Tagen keinen Wert ab {limit} mehr meldet. Der höchste liegt bei {current}; der letzte Wert über der Grenze fällt am {date} aus den 30 Tagen.",
 				"manualSetting": "Diese Instanz wartet auf eine Person mit Plattform-Admin-Rechten: Der Versand läuft erst wieder an, wenn sie die Sperre aufhebt, auch wenn sich die Raten erholt haben."
 			},
@@ -20618,8 +20655,10 @@
 				"label": "Aufheben einer Sperre durch Plattform-Admins abwarten"
 			},
 			"trigger": {
-				"bounce_rate": "Bounce-Rate",
-				"complaint_rate": "Beschwerderate",
+				"bounce_rate": "Bounce-Rate der Marketing-Mails",
+				"bounce_rate_transactional": "Bounce-Rate der Transaktions-Mails",
+				"complaint_rate": "Beschwerderate der Marketing-Mails",
+				"complaint_rate_transactional": "Beschwerderate der Transaktions-Mails",
 				"gmail_spam_rate": "Gmail-Spamrate für {domain}"
 			}
 		}
@@ -20809,7 +20848,7 @@
 						"title": "Halte Beschwerden unter den Grenzwerten der Empfänger"
 					},
 					"spf": {
-						"impact": "SPF autorisiert Owlat und weist unbefugte Absender ab, die deine Domain verwenden.",
+						"impact": "SPF autorisiert Owlat und hilft Empfängern, andere Absender zu erkennen, die deine Domain verwenden.",
 						"title": "Teile der Welt mit, wer für deine Domain senden darf"
 					},
 					"tls_rpt": {

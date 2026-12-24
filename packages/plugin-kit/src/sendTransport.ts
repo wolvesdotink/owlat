@@ -356,7 +356,13 @@ export interface PluginSendTransportParams {
 	readonly attachments?: readonly PluginSendAttachment[];
 }
 
-/** Typed terminal/retry semantics. Plugins never control host error text. */
+/**
+ * Typed terminal/retry semantics. Plugins never control host error text.
+ *
+ * `rate_limited` states that the provider did NOT take the message: the host
+ * holds such a send and hands it over again for up to four days. A module that
+ * cannot tell returns `ambiguous_timeout` or `temporary_failure`.
+ */
 export const PLUGIN_SEND_FAILURE_CODES = [
 	'rate_limited',
 	'temporary_failure',

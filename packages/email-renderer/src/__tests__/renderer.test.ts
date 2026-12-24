@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { GMAIL_CLIP_BYTES } from '@owlat/shared/emailLimits';
 import { renderEmailHtml, renderBlockFragment } from '../renderer';
 import type {
 	ButtonBlockContent,
@@ -82,6 +83,36 @@ describe('renderEmailHtml', () => {
 		expect(html).toContain('<style>');
 		expect(html).toContain('-webkit-text-size-adjust');
 		expect(html).toContain('mso-table-lspace');
+	});
+
+	it('writes each reset once, in the head', () => {
+		const html = renderEmailHtml([textBlock, buttonBlock]);
+		const [head, body] = html.split('</head>') as [string, string];
+		expect(head).toContain('table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}');
+		expect(body).not.toContain('mso-table-');
+		// The outermost table passes the text size on to clients that drop the head.
+		expect(body.match(/-webkit-text-size-adjust:100%/g)).toHaveLength(1);
+	});
+
+	it('keeps ten rows of three products well under the size Gmail clips', () => {
+		const product = (i: number): ColumnItem[] => [
+			{ ...imageBlock, id: `image-${i}` } as ColumnItem,
+			{ ...textBlock, id: `text-${i}` } as ColumnItem,
+			{ ...buttonBlock, id: `button-${i}` } as ColumnItem,
+		];
+		const rows = Array.from({ length: 10 }, (_, row): EditorBlock => ({
+			id: `row-${row}`,
+			type: 'columns',
+			content: {
+				columnCount: 3,
+				ratio: 'equal',
+				mobileStacking: true,
+				columnGap: 16,
+				columns: [0, 1, 2].map((column) => product(row * 3 + column)),
+			},
+		}));
+		// Tracked links, a footer and longer copy come on top of this.
+		expect(Buffer.byteLength(renderEmailHtml(rows))).toBeLessThan(0.9 * GMAIL_CLIP_BYTES);
 	});
 
 	it('includes Outlook conditional comments', () => {

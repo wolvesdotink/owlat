@@ -220,6 +220,7 @@ export const listRecent = authedQuery({
 				...(row.count !== undefined ? { count: row.count } : {}),
 				...(row.detail !== undefined ? { detail: row.detail } : {}),
 				...(row.holdStatus !== undefined ? { holdStatus: row.holdStatus } : {}),
+				...(row.holdScope !== undefined ? { holdScope: row.holdScope } : {}),
 				...(row.scheduledAt !== undefined ? { scheduledAt: row.scheduledAt } : {}),
 				...(liveness.liveUntil !== undefined ? { liveUntil: liveness.liveUntil } : {}),
 			});

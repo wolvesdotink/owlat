@@ -24,6 +24,13 @@ import { buildGroupKey, extractDomain } from '../../queue/groups.js';
 import { PRIORITY_BANDS, priorityToOrderMs } from '../../intelligence/engagementPriority.js';
 import { logger } from '../../monitoring/logger.js';
 import { createTestConfig } from '../../__tests__/helpers/fixtures.js';
+import { ATTACHMENTS_UNSUPPORTED_ERROR } from '@owlat/mta-protocol';
+import {
+	CONTENT_STORE_MAX_BYTES,
+	readContent,
+	releaseJobContent,
+} from '../../queue/contentStore.js';
+import type { EmailJob } from '../../types.js';
 
 vi.mock('../../redis.js', () => ({
 	isRedisHealthy: vi.fn().mockResolvedValue(true),
@@ -1059,7 +1066,7 @@ describe('POST /send — engagement score is validated, never cast', () => {
 	});
 });
 
-describe('POST /send/system — attachments', () => {
+describe('POST /send — attachments', () => {
 	const ICS = Buffer.from('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n').toString('base64');
 	const systemOverrides = {
 		organizationId: 'system',
@@ -1098,9 +1105,77 @@ describe('POST /send/system — attachments', () => {
 		expect(arg.data).not.toHaveProperty('attachments');
 	});
 
-	it('refuses attachments on the tenant intake', async () => {
-		const { res, queue } = await send('governed', { attachments: [invite] });
+	describe('of tenant mail', () => {
+		const store = new RedisMock() as unknown as Redis;
+		const contentKeys = () => store.keys('mta:{content}:data:*');
+		const sendFiles = async (attachments: unknown[], queue = fakeQueue()) => ({
+			res: await post(buildApp(queue, store), validBody({ attachments })),
+			queue,
+		});
+
+		beforeEach(async () => {
+			await store.flushall();
+		});
+
+		it('are stored outside the job, which holds them for its delivery', async () => {
+			const { res, queue } = await sendFiles([invite]);
+			expect(res.status).toBe(200);
+			const { data } = queue.add.mock.calls[0]![0] as { data: EmailJob };
+			expect(data).not.toHaveProperty('attachments');
+			expect(data.storedAttachments).toMatchObject({ count: 1, bytes: 32 });
+			const stored = await readContent(store, data.storedAttachments!.contentId);
+			expect(JSON.parse(stored.toString())).toEqual([invite]);
+			await releaseJobContent(store, data);
+			expect(await contentKeys()).toEqual([]);
+		});
+
+		it('keep going when their name or type cannot be a MIME header', async () => {
+			const { res, queue } = await sendFiles([
+				{ filename: 'a "b"\r\n.pdf', contentType: 'pdf\r\nBcc: x@example.com', contentBase64: ICS },
+			]);
+			expect(res.status).toBe(200);
+			const { data } = queue.add.mock.calls[0]![0] as { data: EmailJob };
+			const stored = await readContent(store, data.storedAttachments!.contentId);
+			expect(JSON.parse(stored.toString())).toEqual([
+				{ filename: 'a _b___.pdf', contentType: 'application/octet-stream', contentBase64: ICS },
+			]);
+		});
+
+		it('are refused with the limit they exceed', async () => {
+			const { res } = await sendFiles([
+				{ ...invite, contentBase64: Buffer.alloc(25 * 1024 * 1024 + 1).toString('base64') },
+			]);
+			expect(res.status).toBe(400);
+			expect(await res.json()).toEqual({ error: 'attachments exceed the 25 MiB limit' });
+		});
+
+		it('leave nothing behind when the job is not queued', async () => {
+			const queue = fakeQueue();
+			queue.add.mockRejectedValue(new Error('queue down'));
+			expect((await sendFiles([invite], queue)).res.status).toBe(500);
+			expect(await contentKeys()).toEqual([]);
+		});
+
+		it('wait at the backend while the message store is full', async () => {
+			await store.set('mta:{content}:total', String(CONTENT_STORE_MAX_BYTES));
+			const { res, queue } = await sendFiles([invite]);
+			expect(res.status).toBe(503);
+			expect(await res.json()).toMatchObject({ code: 'CONTENT_STORE_FULL' });
+			expect(queue.add).not.toHaveBeenCalled();
+			await store.del('mta:{content}:total');
+			expect((await sendFiles([invite])).res.status).toBe(200);
+		});
+	});
+
+	it('are refused on the Postbox intake', async () => {
+		const { res, queue } = await send('postbox', {
+			...systemOverrides,
+			organizationId: 'postbox',
+			allowedFromAddresses: ['alice@example.com'],
+			attachments: [invite],
+		});
 		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({ error: ATTACHMENTS_UNSUPPORTED_ERROR });
 		expect(queue.add).not.toHaveBeenCalled();
 	});
 

@@ -27,6 +27,7 @@ const analyticsGlob = Object.fromEntries(
 );
 const modules = { ...rootGlob, ...analyticsGlob };
 
+const NO_MAIL = { totalSent: 0, totalComplaints: 0, bounceRate: 0, complaintRate: 0 };
 const ZERO: ReputationSummary = {
 	totalSent: 0,
 	totalDelivered: 0,
@@ -36,6 +37,8 @@ const ZERO: ReputationSummary = {
 	bounceRate: 0,
 	complaintRate: 0,
 	riskLevel: 'low',
+	marketing: NO_MAIL,
+	transactional: NO_MAIL,
 };
 
 describe('deriveSnapshot', () => {
@@ -78,7 +81,7 @@ async function seedOrgBucket(
 			totalSent: counters.sent,
 			totalDelivered: counters.delivered,
 			totalBounced: counters.bounced,
-			totalHardBounced: 0,
+			totalHardBounced: counters.bounced,
 			totalComplaints: counters.complaints,
 			lastCalculatedAt: Date.now(),
 		});

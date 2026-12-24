@@ -255,4 +255,11 @@ describe('useFormSettings field editor', () => {
 			honeypotFieldName: '',
 		});
 	});
+
+	it('puts the spam trap the server checks into every embed code', () => {
+		const { getEmbedCode } = useFormSettings();
+		const form = { _id: 'form1' as never, name: 'Signup', fields: [] };
+		expect(getEmbedCode(form)).toContain('name="_hp_field" style="display:none"');
+		expect(getEmbedCode({ ...form, honeypotFieldName: 'website' })).toContain('name="website"');
+	});
 });

@@ -21,7 +21,7 @@ import {
 } from '@owlat/mail-message';
 import { extractDomainOrNull } from '@owlat/shared';
 import type { MtaConfig } from '../../config.js';
-import type { EmailJob } from '../../types.js';
+import type { EmailAttachment, EmailJob } from '../../types.js';
 import { logger } from '../../monitoring/logger.js';
 import { cfblEmissionsTotal, dkimEd25519SignaturesTotal } from '../../monitoring/collector.js';
 import { buildVerpAddress } from '../../bounce/verp.js';
@@ -41,7 +41,7 @@ import { getReturnPathHost } from '../dkimStore.js';
 import { resolveOptionalEd25519Key } from '../dkimEd25519.js';
 import { buildUnsubscribeAddress } from '@owlat/shared/verp';
 import { resolveSignedTokenKey } from '../../bounce/signedToken.js';
-import { readContent } from '../../queue/contentStore.js';
+import { readContent, readStoredAttachments } from '../../queue/contentStore.js';
 
 /** The one payload every delivery attempt for this job writes. */
 export interface SignedMessage {
@@ -190,14 +190,15 @@ function composeStructured(
 	job: EmailJob,
 	identity: MessageIdentity,
 	verpAddress: string,
-	feedbackHeaders: Record<string, string>
+	feedbackHeaders: Record<string, string>,
+	files: EmailAttachment[] | undefined
 ): { raw: Buffer } {
 	const suppliedMessageId = headerOf(job, 'message-id');
 	const fromDomain = extractDomainOrNull(job.from) ?? '';
 
 	const attachments: ComposeAttachment[] | undefined =
-		job.attachments && job.attachments.length > 0
-			? job.attachments.map((a) => ({
+		files && files.length > 0
+			? files.map((a) => ({
 					filename: a.filename,
 					contentType: a.contentType,
 					isInline: false,
@@ -239,6 +240,11 @@ function composeStructured(
 	});
 }
 
+function hasDate(message: Buffer): boolean {
+	const headerEnd = message.indexOf('\r\n\r\n');
+	return /^date[ \t]*:/im.test(message.toString('latin1', 0, Math.max(0, headerEnd)));
+}
+
 /** The unsigned message a job sends. */
 async function unsignedBytes(
 	job: EmailJob,
@@ -250,9 +256,19 @@ async function unsignedBytes(
 	if (job.sealedMimeBase64) return Buffer.from(job.sealedMimeBase64, 'base64');
 	if (job.contentId) {
 		const message = await readContent(redis, job.contentId);
-		return withOwnHeaders(message, { ...tracingHeaders(job), ...feedbackHeaders });
+		return withOwnHeaders(message, {
+			// A mail client may leave the Date out. The job's own date is the same for
+			// every attempt; one written when the client submits would differ when it
+			// submits again.
+			...(hasDate(message) ? {} : { Date: identity.date.toUTCString().replace(/GMT$/, '+0000') }),
+			...tracingHeaders(job),
+			...feedbackHeaders,
+		});
 	}
-	return composeStructured(job, identity, verpAddress, feedbackHeaders).raw;
+	const files = job.storedAttachments
+		? await readStoredAttachments(redis, job.storedAttachments.contentId)
+		: job.attachments;
+	return composeStructured(job, identity, verpAddress, feedbackHeaders, files).raw;
 }
 
 /**

@@ -76,7 +76,7 @@ const {
 	showMediaPicker,
 	onMediaPickerSelect: handleMediaPickerSelect,
 	showTestEmailModal,
-	testEmailHtml,
+	testVariableValues,
 	onSendTest: handleSendTest,
 	requestSave,
 	builderRef,
@@ -463,7 +463,9 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 		<LazySendTestEmailModal
 			v-if="hasActiveOrganization"
 			v-model:open="showTestEmailModal"
-			:html="testEmailHtml"
+			:blocks="blocks"
+			:plain-text-override="plainTextOverride"
+			:variable-values="testVariableValues"
 			:subject="subject"
 			:template-id="templateId"
 			:variables="variables"

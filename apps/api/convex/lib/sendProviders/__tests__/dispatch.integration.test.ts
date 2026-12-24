@@ -277,7 +277,7 @@ describe('sendProviderDispatch — per-provider retry counts', () => {
 			const { ctx } = buildFakeCtx();
 			const sendSpy = vi.spyOn(mandrillSendProvider, 'sendEmail').mockResolvedValue({
 				success: false,
-				errorMessage: 'GeneralError: hourly quota exceeded',
+				errorMessage: 'GeneralError: rate limit exceeded',
 				errorCode: EmailErrorCode.RATE_LIMIT,
 			});
 

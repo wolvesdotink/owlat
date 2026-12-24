@@ -27,6 +27,11 @@ const REASON_PATHS: ReadonlyArray<{
 	{ inputs: {}, level: 'ok', reasonCode: 'healthy' },
 	{ inputs: { canSend: false }, level: 'error', reasonCode: 'no_provider' },
 	{ inputs: { abuseStatus: 'suspended' }, level: 'error', reasonCode: 'sending_suspended' },
+	{
+		inputs: { abuseStatus: 'suspended', stopScope: 'marketing' },
+		level: 'error',
+		reasonCode: 'marketing_suspended',
+	},
 	{ inputs: { abuseStatus: 'banned' }, level: 'error', reasonCode: 'sending_banned' },
 	{
 		inputs: { streamsWithoutTransport: ['transactional'] },

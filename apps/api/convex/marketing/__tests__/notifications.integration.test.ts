@@ -532,7 +532,7 @@ describe('sending domain DNS', () => {
 			expect.objectContaining({
 				kind: 'domain_dns',
 				name: 'mail.example.com',
-				detail: 'SPF with -all',
+				detail: 'SPF with ~all or -all',
 				url: '/dashboard/admin/delivery/domains?domain=mail.example.com',
 			}),
 		]);
@@ -747,6 +747,7 @@ describe('sending suspended and resumed', () => {
 					kind: 'sending_suspended',
 					changedAt: NOW,
 					holdStatus: 'suspended',
+					holdScope: 'all',
 					sendingHoldAlertId: expect.any(String),
 				},
 			},

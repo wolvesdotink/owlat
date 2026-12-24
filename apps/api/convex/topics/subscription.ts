@@ -108,6 +108,7 @@ export const subscribe = internalMutation({
 			skipDoi: args.skipDoi === true,
 			forceDoi: args.forceDoi === true,
 			siteUrl: args.siteUrl,
+			formEndpointId: args.formEndpointId,
 			now,
 		});
 

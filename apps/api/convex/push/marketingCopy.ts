@@ -47,6 +47,8 @@ interface MarketingCopy {
 	alertPrivate: string;
 	suspendedTitle: string;
 	suspendedBody: string;
+	marketingSuspendedTitle: string;
+	marketingSuspendedBody: string;
 	bannedTitle: string;
 	bannedBody: string;
 	resumedTitle: string;
@@ -97,6 +99,9 @@ const COPY: Record<AppLocale, MarketingCopy> = {
 		alertPrivate: 'A deliverability check stopped passing',
 		suspendedTitle: 'Sending suspended',
 		suspendedBody: 'No new mail goes out from this instance. Open Delivery health to see why',
+		marketingSuspendedTitle: 'Marketing sending suspended',
+		marketingSuspendedBody:
+			'Campaigns and automation emails wait. Transactional mail and replies still go out. Open Delivery health to see why',
 		bannedTitle: 'Sending banned',
 		bannedBody:
 			'No new mail goes out from this instance until a platform admin lifts the ban. Open Delivery health to see why',
@@ -150,6 +155,9 @@ const COPY: Record<AppLocale, MarketingCopy> = {
 		suspendedTitle: 'Versand ausgesetzt',
 		suspendedBody:
 			'Von dieser Instanz geht keine neue Mail raus. Unter Zustellungsgesundheit siehst du, warum',
+		marketingSuspendedTitle: 'Marketing-Versand ausgesetzt',
+		marketingSuspendedBody:
+			'Kampagnen und Automations-E-Mails warten. Transaktions-Mails und Antworten gehen weiter raus. Unter Zustellungsgesundheit siehst du, warum',
 		bannedTitle: 'Versand gesperrt',
 		bannedBody:
 			'Von dieser Instanz geht keine neue Mail raus, bis ein Plattform-Admin die Sperre aufhebt. Unter Zustellungsgesundheit siehst du, warum',
@@ -266,8 +274,11 @@ export function marketingPayload(
 		// The stored reason can name rates and domains, so the push stays generic
 		// and the delivery hub shows the detail.
 		case 'sending_suspended':
-			return notice.holdStatus === 'banned'
-				? { ...base, title: copy.bannedTitle, body: copy.bannedBody }
+			if (notice.holdStatus === 'banned') {
+				return { ...base, title: copy.bannedTitle, body: copy.bannedBody };
+			}
+			return notice.holdScope === 'marketing'
+				? { ...base, title: copy.marketingSuspendedTitle, body: copy.marketingSuspendedBody }
 				: { ...base, title: copy.suspendedTitle, body: copy.suspendedBody };
 		case 'sending_resumed':
 			return { ...base, title: copy.resumedTitle, body: copy.resumedBody };

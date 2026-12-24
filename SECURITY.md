@@ -132,7 +132,8 @@ Convex-side rate limits _are_ in place for:
 - Webhook ingestion (`publicRateLimit.checkPublicRateLimit`)
 - Transactional send volume: per template and recipient, and per API key
   per UTC day (`apps/api/convex/transactional/sendCaps.ts`)
-- Form submissions
+- Form submissions, and the double opt-in mail one form may cause
+  (`apps/api/convex/forms/confirmationQueue.ts`)
 
 If you add a new public Convex `httpAction`, run it through
 `publicRateLimit.checkPublicRateLimit` near the top of the handler.

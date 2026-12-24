@@ -15,7 +15,9 @@
  * a new one (`reopen`) instead of reusing the old confirmation.
  *
  * Effects:
- *   send_confirmation_email          — schedules contacts/confirmationEmail:sendConfirmationEmail
+ *   send_confirmation_email          — schedules contacts/confirmationEmail:sendConfirmationEmail;
+ *                                      for a public form signup, through the
+ *                                      form's mail cap (forms/confirmationQueue)
  *   fire_topic_subscribed_triggers   — fans out to DOI-required memberships
  *   contact_activity                 — one `topic_confirmed` row per
  *                                      DOI-required membership; routed
@@ -39,6 +41,7 @@ import { isFeatureEnabled } from '../lib/featureFlags';
 import {
 	consentEpisodeOf,
 	DOI_LIFECYCLE,
+	DOI_TOKEN_TTL_MS,
 	outgoingTokenToCarry,
 	reduceConfirmed,
 	reducePending,
@@ -92,6 +95,17 @@ async function applyEffects(ctx: MutationCtx, effects: ReadonlyArray<Effect>): P
 	for (const effect of effects) {
 		switch (effect.kind) {
 			case 'send_confirmation_email': {
+				if (effect.formEndpointId !== undefined) {
+					await ctx.runMutation(internal.forms.confirmationQueue.sendOrDelay, {
+						formEndpointId: effect.formEndpointId,
+						contactId: effect.contactId,
+						email: effect.email,
+						firstName: effect.firstName,
+						token: effect.token,
+						siteUrl: effect.siteUrl,
+					});
+					break;
+				}
 				await ctx.scheduler.runAfter(0, internal.contacts.confirmationEmail.sendConfirmationEmail, {
 					email: effect.email,
 					firstName: effect.firstName,
@@ -393,6 +407,22 @@ export const refreshPendingToken = internalMutation({
 		return { ok: true, from, contactId: args.contactId };
 	},
 });
+
+/**
+ * Count a pending Contact's token from `issuedAt` instead of from the signup.
+ * Two callers, both in the Form submission (module)'s mail cap: a confirmation
+ * mail that has to wait counts from the time it goes out, so a token with an
+ * issue time ahead of now is one nobody has received yet; and a waiting mail
+ * that was dropped makes its token lapse, so the next signup mints and mails
+ * another instead of sharing it.
+ */
+export async function setTokenIssueTime(
+	ctx: MutationCtx,
+	contactId: Id<'contacts'>,
+	issuedAt: number
+): Promise<void> {
+	await ctx.db.patch(contactId, { doiTokenExpiresAt: issuedAt + DOI_TOKEN_TTL_MS });
+}
 
 // ─── Ending a consent episode ───────────────────────────────────────────────
 //

@@ -208,6 +208,7 @@ describe('deliverToMailbox: where the message lands', () => {
 			bodyText: 'Plain notes for the week.',
 			headers: {},
 			filterForwardTo: ['archive@owlat.example'],
+			isAutoReplyAllowed: true,
 		});
 	});
 

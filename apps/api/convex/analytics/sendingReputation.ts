@@ -33,69 +33,33 @@ import type { DatabaseReader, MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import type { Doc } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
-import { REPUTATION_THRESHOLDS, REPUTATION_MIN_SAMPLE_SIZE } from '@owlat/shared/reputation';
 import { utcDayStart } from '../lib/clock';
 import { REPUTATION_WINDOW_MS } from './reputationResume';
+import {
+	rateRiskLevel,
+	type MailStream,
+	type OrgRates,
+	type RiskLevel,
+	type StreamRates,
+} from './reputationEnforcement';
 import { DAY_MS } from '../lib/constants';
 
-// ============ RISK LEVEL THRESHOLDS ============
+// ============ RISK LEVEL ============
+
+const RISK_ORDER: readonly RiskLevel[] = ['critical', 'high', 'medium', 'low'];
 
 /**
- * Industry-standard thresholds for sending reputation, derived from the shared
- * single source of truth (`@owlat/shared/reputation`) so the backend's risk
- * classification and the web reputation UI can never diverge. Google and Yahoo
- * publish 0.3% as a complaint-rate ceiling; major ESPs warn at >2% bounce rate.
+ * The worst risk either stream carries on either rate. Judged per stream, like
+ * enforcement, so the level shown is the level acted on.
  */
-const RISK_THRESHOLDS = {
-	MIN_SAMPLE_SIZE: REPUTATION_MIN_SAMPLE_SIZE,
-	COMPLAINT_MEDIUM: REPUTATION_THRESHOLDS.complaint.medium,
-	COMPLAINT_HIGH: REPUTATION_THRESHOLDS.complaint.high,
-	COMPLAINT_CRITICAL: REPUTATION_THRESHOLDS.complaint.critical,
-	BOUNCE_MEDIUM: REPUTATION_THRESHOLDS.bounce.medium,
-	BOUNCE_HIGH: REPUTATION_THRESHOLDS.bounce.high,
-	BOUNCE_CRITICAL: REPUTATION_THRESHOLDS.bounce.critical,
-} as const;
-
-export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
-
-/**
- * Calculate risk level from bounce and complaint rates.
- */
-export function calculateRiskLevel(
-	bounceRate: number,
-	complaintRate: number,
-	totalSent: number
-): RiskLevel {
-	// Not enough data to assess
-	if (totalSent < RISK_THRESHOLDS.MIN_SAMPLE_SIZE) {
-		return 'low';
-	}
-
-	// Critical: any critical threshold exceeded
-	if (
-		bounceRate >= RISK_THRESHOLDS.BOUNCE_CRITICAL ||
-		complaintRate >= RISK_THRESHOLDS.COMPLAINT_CRITICAL
-	) {
-		return 'critical';
-	}
-
-	// High: any high threshold exceeded
-	if (
-		bounceRate >= RISK_THRESHOLDS.BOUNCE_HIGH ||
-		complaintRate >= RISK_THRESHOLDS.COMPLAINT_HIGH
-	) {
-		return 'high';
-	}
-
-	// Medium: any medium threshold exceeded
-	if (
-		bounceRate >= RISK_THRESHOLDS.BOUNCE_MEDIUM ||
-		complaintRate >= RISK_THRESHOLDS.COMPLAINT_MEDIUM
-	) {
-		return 'medium';
-	}
-
-	return 'low';
+export function calculateRiskLevel(org: OrgRates): RiskLevel {
+	const levels = new Set(
+		[org.marketing, org.transactional].flatMap((rates) => [
+			rateRiskLevel('bounce_rate', rates),
+			rateRiskLevel('complaint_rate', rates),
+		])
+	);
+	return RISK_ORDER.find((level) => levels.has(level)) ?? 'low';
 }
 
 // ============ TYPES ============
@@ -105,8 +69,12 @@ type EventType = 'send' | 'deliver' | 'bounce' | 'hard_bounce' | 'complaint';
 /** Which window a read/write targets. */
 export type ReputationScope = { kind: 'org' } | { kind: 'domain'; domain: string };
 
-/** Derived rolling-window view. Rate + risk are computed, never stored. */
-export interface ReputationSummary {
+/**
+ * Derived rolling-window view. Rate + risk are computed, never stored.
+ * `bounceRate` counts permanent refusals of the recipient's address: a soft
+ * bounce or a refusal of our own IP or domain is in `totalBounced` only.
+ */
+export interface ReputationSummary extends OrgRates {
 	totalSent: number;
 	totalDelivered: number;
 	totalBounced: number;
@@ -167,6 +135,8 @@ function summarizeBuckets(buckets: readonly ReputationBucket[], cutoff: number):
 	let totalBounced = 0;
 	let totalHardBounced = 0;
 	let totalComplaints = 0;
+	let addressBounced = 0;
+	const transactional = { sent: 0, bounced: 0, complaints: 0 };
 
 	for (const b of buckets) {
 		if (b.periodStart < cutoff) continue; // outside the rolling window
@@ -175,10 +145,21 @@ function summarizeBuckets(buckets: readonly ReputationBucket[], cutoff: number):
 		totalBounced += b.totalBounced;
 		totalHardBounced += b.totalHardBounced;
 		totalComplaints += b.totalComplaints;
+		addressBounced += b.totalHardBounced - (b.senderHardBounced ?? 0);
+		transactional.sent += b.transactionalSent ?? 0;
+		transactional.bounced += b.transactionalHardBounced ?? 0;
+		transactional.complaints += b.transactionalComplaints ?? 0;
 	}
 
-	const bounceRate = totalSent > 0 ? totalBounced / totalSent : 0;
-	const complaintRate = totalSent > 0 ? totalComplaints / totalSent : 0;
+	const { bounceRate, complaintRate } = ratesOf(totalSent, addressBounced, totalComplaints);
+	const streams = {
+		marketing: ratesOf(
+			totalSent - transactional.sent,
+			addressBounced - transactional.bounced,
+			totalComplaints - transactional.complaints
+		),
+		transactional: ratesOf(transactional.sent, transactional.bounced, transactional.complaints),
+	};
 	return {
 		totalSent,
 		totalDelivered,
@@ -187,7 +168,17 @@ function summarizeBuckets(buckets: readonly ReputationBucket[], cutoff: number):
 		totalComplaints,
 		bounceRate,
 		complaintRate,
-		riskLevel: calculateRiskLevel(bounceRate, complaintRate, totalSent),
+		...streams,
+		riskLevel: calculateRiskLevel(streams),
+	};
+}
+
+function ratesOf(totalSent: number, bounced: number, totalComplaints: number): StreamRates {
+	return {
+		totalSent,
+		totalComplaints,
+		bounceRate: totalSent > 0 ? bounced / totalSent : 0,
+		complaintRate: totalSent > 0 ? totalComplaints / totalSent : 0,
 	};
 }
 
@@ -254,11 +245,23 @@ export async function summarizeDomains(
 
 // ============ WRITER ============
 
+/** One send event as the counters see it. */
+interface ReputationEvent {
+	eventType: EventType;
+	stream: MailStream;
+	/** A hard bounce the receiver gave our IP or domain, not the address. */
+	isSenderRefusal: boolean;
+}
+
 /** Per-event counter delta for a bucket. */
-function countersFor(bucket: ReputationBucket, eventType: EventType): Partial<ReputationBucket> {
-	switch (eventType) {
+function countersFor(bucket: ReputationBucket, event: ReputationEvent): Partial<ReputationBucket> {
+	const isTransactional = event.stream === 'transactional';
+	switch (event.eventType) {
 		case 'send':
-			return { totalSent: bucket.totalSent + 1 };
+			return {
+				totalSent: bucket.totalSent + 1,
+				...(isTransactional ? { transactionalSent: (bucket.transactionalSent ?? 0) + 1 } : {}),
+			};
 		case 'deliver':
 			return { totalDelivered: bucket.totalDelivered + 1 };
 		case 'bounce':
@@ -267,9 +270,19 @@ function countersFor(bucket: ReputationBucket, eventType: EventType): Partial<Re
 			return {
 				totalBounced: bucket.totalBounced + 1,
 				totalHardBounced: bucket.totalHardBounced + 1,
+				...(event.isSenderRefusal
+					? { senderHardBounced: (bucket.senderHardBounced ?? 0) + 1 }
+					: isTransactional
+						? { transactionalHardBounced: (bucket.transactionalHardBounced ?? 0) + 1 }
+						: {}),
 			};
 		case 'complaint':
-			return { totalComplaints: bucket.totalComplaints + 1 };
+			return {
+				totalComplaints: bucket.totalComplaints + 1,
+				...(isTransactional
+					? { transactionalComplaints: (bucket.transactionalComplaints ?? 0) + 1 }
+					: {}),
+			};
 	}
 }
 
@@ -330,13 +343,13 @@ async function todayShardBucket(
 async function bumpBucket(
 	ctx: MutationCtx,
 	scope: ReputationScope,
-	eventType: EventType
+	event: ReputationEvent
 ): Promise<void> {
 	const now = Date.now();
 	const shardKey = Math.floor(Math.random() * SHARD_COUNT);
 	const bucket = await todayShardBucket(ctx, scope, utcDayStart(now), shardKey, now);
 	await ctx.db.patch(bucket._id, {
-		...countersFor(bucket, eventType),
+		...countersFor(bucket, event),
 		lastCalculatedAt: now,
 	});
 }
@@ -361,11 +374,20 @@ export const recordEvent = internalMutation({
 		eventType: eventTypeValidator,
 		// Optional sending domain for domain-level reputation tracking.
 		domain: v.optional(v.string()),
+		// Absent on a job queued before the counters were split: marketing, as
+		// the rows written before the split are read.
+		stream: v.optional(v.union(v.literal('marketing'), v.literal('transactional'))),
+		isSenderRefusal: v.optional(v.boolean()),
 	},
 	handler: async (ctx, args) => {
-		await bumpBucket(ctx, { kind: 'org' }, args.eventType);
+		const event = {
+			eventType: args.eventType,
+			stream: args.stream ?? 'marketing',
+			isSenderRefusal: args.isSenderRefusal === true,
+		};
+		await bumpBucket(ctx, { kind: 'org' }, event);
 		if (args.domain) {
-			await bumpBucket(ctx, { kind: 'domain', domain: args.domain }, args.eventType);
+			await bumpBucket(ctx, { kind: 'domain', domain: args.domain }, event);
 		}
 	},
 });

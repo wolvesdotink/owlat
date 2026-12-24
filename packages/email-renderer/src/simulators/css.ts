@@ -82,8 +82,8 @@ const VENDOR_PROPERTY = /^(?:-|mso-)/;
 
 /**
  * Declarations without the ones `keep` refuses. `removed` leaves out vendor
- * properties and variables: the renderer repeats them on every element, and
- * dropping them changes nothing an author can see.
+ * properties and variables, because dropping them changes nothing an author can
+ * see.
  */
 export const filterDeclarations = (
 	css: string,

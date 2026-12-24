@@ -167,7 +167,7 @@ export interface RampMixState {
  * does not own any of these policies.
  */
 export interface RampHardStopSignals {
-	/** `isSendingAllowed(instanceSettings.abuseStatus)`. */
+	/** The abuse gate lets this cell's kind of mail out (`isStreamSendingAllowed`). */
 	readonly isSendingAllowed: boolean;
 	/** The MTA circuit breaker is open for this cell's provider slice. */
 	readonly isCircuitBreakerOpen: boolean;

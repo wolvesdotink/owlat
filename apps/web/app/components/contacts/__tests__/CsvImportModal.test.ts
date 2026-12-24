@@ -70,7 +70,11 @@ const UiModalStub = defineComponent({
 beforeEach(() => {
 	toasts = [];
 	navigate = vi.fn();
-	runOperation = vi.fn().mockResolvedValue({ ok: true, result: { addedToList: 2 } });
+	// One stub answers both operations: the topic assignment and the domain check.
+	runOperation = vi.fn().mockResolvedValue({
+		ok: true,
+		result: { addedToList: 2, undeliverable: ['dead.example'], unknown: ['slow.example'] },
+	});
 	downloads = [];
 
 	vi.stubGlobal('useI18n', () => i18n.global);
@@ -601,5 +605,68 @@ describe('CsvImportModal — contacts that unsubscribed', () => {
 		const { wrapper } = mountModal({ step: 'complete', results: { imported: 3 } });
 
 		expect(wrapper.find('[data-testid="kept-unsubscribed"]').exists()).toBe(false);
+	});
+});
+
+describe('CsvImportModal — the address check', () => {
+	const rows = [
+		['ada@good.example', 'Ada'],
+		['bob@dead.example', 'Bob'],
+		['cy@gmial.com', 'Cy'],
+		['info@slow.example', 'Info'],
+	];
+
+	async function preview() {
+		const mounted = mountModal({ step: 'mapping', rows }, [{ _id: 't1', name: 'News' }]);
+		mounted.csvImport.goToPreview();
+		await flushPromises();
+		// The panel is a chunk of its own.
+		await vi.dynamicImportSettled();
+		await flushPromises();
+		return mounted;
+	}
+
+	it('sends domains, never addresses, and reports each finding', async () => {
+		const { wrapper } = await preview();
+		expect(runOperation.mock.calls).toEqual([
+			[{ domains: ['good.example', 'dead.example', 'gmial.com', 'slow.example'] }],
+		]);
+		const text = wrapper.find('[data-testid="address-check"]').text();
+		expect(text).toContain('1 address uses a domain that cannot receive mail');
+		expect(text).toContain('dead.example (1)');
+		expect(text).toContain('gmial.com (1): did you mean gmail.com?');
+		expect(text).toContain('1 address belongs to a role, such as info@ or noreply@');
+		expect(text).toContain('1 address could not be checked');
+		expect(wrapper.text()).toContain('Import 4 contacts');
+	});
+
+	it('leaves the ticked addresses out of the import, the download and a later topic', async () => {
+		const { wrapper, csvImport } = await preview();
+		await wrapper.find('[data-testid="address-check"] input[type="checkbox"]').setValue(true);
+		expect(wrapper.text()).toContain('Import 3 contacts');
+
+		await csvImport.startImport(async () => ({
+			ok: true,
+			result: { imported: 3, updated: 0, skipped: 0, failed: 0, errors: [] },
+		}));
+		await flushPromises();
+		expect(wrapper.find('[data-testid="left-out"]').text()).toContain('1 address was left out');
+
+		await clickButton(wrapper, 'Download error rows');
+		expect(await downloads[0]!.blob.text()).toContain('Left out (row 2): bob@dead.example');
+
+		await clickButton(wrapper, 'Add to topic');
+		await wrapper.find('select').setValue('t1');
+		runOperation.mockClear();
+		await wrapper
+			.findAll('button')
+			.find((b) => b.text() === 'Add')!
+			.trigger('click');
+		await flushPromises();
+		expect(runOperation.mock.calls[0]![0].contacts).toEqual([
+			{ email: 'ada@good.example' },
+			{ email: 'cy@gmial.com' },
+			{ email: 'info@slow.example' },
+		]);
 	});
 });

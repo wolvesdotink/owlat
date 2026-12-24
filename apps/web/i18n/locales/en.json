@@ -2242,6 +2242,19 @@
 				"limitNote": "Showing the first {count} entries."
 			},
 			"csvImportModal": {
+				"addressCheck": {
+					"title": "Address check",
+					"checking": "Checking which domains can receive mail. You can import without waiting.",
+					"clean": "No problems found.",
+					"undeliverable": "{count} address uses a domain that cannot receive mail. It would bounce. | {count} addresses use a domain that cannot receive mail. They would bounce.",
+					"domainEntry": "{domain} ({count})",
+					"leaveOut": "Leave out this address | Leave out these {count} addresses",
+					"typos": "{count} address looks mistyped | {count} addresses look mistyped",
+					"typoEntry": "{domain} ({count}): did you mean {suggested}?",
+					"typoHint": "Addresses are imported as written. To correct one, change the file and upload it again.",
+					"roles": "{count} address belongs to a role, such as info{'@'} or noreply{'@'}. Mail to it gets more complaints and bounces. | {count} addresses belong to a role, such as info{'@'} or noreply{'@'}. Mail to them gets more complaints and bounces.",
+					"unknown": "{count} address could not be checked. It is imported like the others. | {count} addresses could not be checked. They are imported like the others."
+				},
 				"complete": {
 					"addToTopic": "Add to topic",
 					"addToTopicOperation": "Add contacts to topic",
@@ -2256,6 +2269,8 @@
 					"imported": "Imported",
 					"incompleteTitle": "Import incomplete",
 					"keptUnsubscribed": "{count} contact stayed unsubscribed. An import never re-subscribes someone who opted out. | {count} contacts stayed unsubscribed. An import never re-subscribes someone who opted out.",
+					"leftOut": "{count} address was left out because its domain cannot receive mail. It is counted as skipped. | {count} addresses were left out because their domain cannot receive mail. They are counted as skipped.",
+					"leftOutRow": "Left out (row {row}): {email} – domain cannot receive mail",
 					"notImportedRow": "Not imported (row {row}): {email} – {reason}",
 					"notImportedSummary": "{processed} of {total} rows processed. {count} row was not imported. | {processed} of {total} rows processed. {count} rows were not imported.",
 					"notSent": "Row {first} was not sent after the failure. | Rows {first}–{last} were not sent after the failure.",
@@ -2748,7 +2763,7 @@
 					"phase": {
 						"graduated": "Fully warmed",
 						"none": "No IP warming",
-						"plateau": "Ramping",
+						"plateau": "Warm-up paused",
 						"ramp": "Warming up"
 					},
 					"remaining": "{count} remaining",
@@ -3168,15 +3183,20 @@
 				"resolve": "Resolve alert",
 				"sendingHold": {
 					"changedFrom": {
+						"allMail": "It covered all mail before.",
 						"banned": "It was banned before.",
+						"marketingOnly": "It covered only marketing mail before.",
 						"suspended": "It was suspended before."
 					},
 					"heading": "Sending is stopped",
+					"headingMarketing": "Marketing sending is stopped",
 					"openHealth": "Open delivery health",
 					"subheading": "No new mail goes out from this instance until it lifts.",
+					"subheadingMarketing": "Campaigns and automation emails wait until it lifts. Transactional mail and replies still go out.",
 					"title": {
 						"banned": "Sending banned",
-						"suspended": "Sending suspended"
+						"suspended": "Sending suspended",
+						"suspendedMarketing": "Marketing sending suspended"
 					}
 				},
 				"statusLabel": "Status:",
@@ -4592,6 +4612,10 @@
 			}
 		},
 		"forms": {
+			"confirmationQueueNotice": {
+				"past": "This form last had confirmation emails waiting until {time}, because many people signed up at once.",
+				"waiting": "More people signed up than this form may email at once. The remaining confirmation emails go out one a minute, the last around {time}. If the signups look like an attack, turn the form off: that cancels the waiting emails."
+			},
 			"fieldsEditor": {
 				"addField": "Add field",
 				"help": "Each field becomes an input in the embedded form. {firstName} and {lastName} keys map onto the contact; {email} is required.",
@@ -4612,6 +4636,7 @@
 			},
 			"submissionsPanel": {
 				"confirmationSent": "Confirmation email sent {time}",
+				"confirmationWaiting": "Confirmation email waiting, goes out {time}",
 				"empty": "No submissions yet.",
 				"statuses": {
 					"duplicate": "duplicate",
@@ -9181,6 +9206,7 @@
 						"reason": "Reason recorded:",
 						"since": "Since {date}",
 						"suspended": "Sending is suspended on this instance. No new mail goes out until the suspension is lifted.",
+						"suspendedMarketing": "Marketing sending is suspended on this instance. Campaigns and automation emails wait until the suspension is lifted. Transactional mail and replies still go out.",
 						"warned": "Your account is flagged for elevated bounce or complaint rates. Improve list quality to avoid further restrictions."
 					},
 					"domains": {
@@ -10741,8 +10767,10 @@
 					},
 					"sending": {
 						"blocked": "All sending is currently blocked.",
+						"marketingBlocked": "Marketing sending is blocked. Transactional mail and replies still go out.",
 						"reason": "Reason: {reason}",
 						"suspend": "Suspend sending",
+						"suspendAll": "Suspend all sending",
 						"title": "Sending status",
 						"unsuspend": "Un-suspend (restore sending)",
 						"warned": "Flagged — sending still allowed."
@@ -17087,7 +17115,7 @@
 			},
 			"warmup": {
 				"graduated": "Fully warmed — sending at full volume.",
-				"plateau": "Warm-up paused — sending is temporarily held.",
+				"plateau": "Warm-up paused after too many bounces or deferrals. Mail still goes out, but the daily limit won't grow until you've had 3 clean sending days.",
 				"warming": "Warming up — day {day} of {total} · {percent}% of full sending volume"
 			}
 		},
@@ -17168,6 +17196,7 @@
 					"action": "See why and how it resumes",
 					"banned": "Sending is disabled on this instance, so no new mail goes out on any stream.",
 					"suspended": "Sending is suspended on this instance, so no new mail goes out on any stream.",
+					"suspendedMarketing": "Marketing sending is suspended on this instance. Campaigns and automation emails wait.",
 					"title": "Sending status"
 				},
 				"transactionalSender": {
@@ -19794,6 +19823,11 @@
 				"body": "Mail from this instance goes out again",
 				"private": "Mail from this instance goes out again",
 				"title": "Sending resumed"
+			},
+			"marketingSuspended": {
+				"body": "Campaigns and automation emails wait. Transactional mail and replies still go out. Open Delivery health to see why",
+				"private": "Campaigns and automation emails wait on this instance",
+				"title": "Marketing sending suspended"
 			}
 		},
 		"useDesktopNotifications": {
@@ -20564,7 +20598,8 @@
 				"warmupHalted": "IP warm-up is halted",
 				"reputationCritical": "Sending reputation is critical",
 				"reputationHigh": "Sending reputation is at risk",
-				"reputationMedium": "Sending reputation needs attention"
+				"reputationMedium": "Sending reputation needs attention",
+				"marketingSuspended": "Marketing sending is suspended on this instance"
 			}
 		},
 		"campaignStartHold": {
@@ -20606,9 +20641,11 @@
 			"hold": "The automatic check is paused for the {triggers} until {date}. If the 30-day numbers are still over the line then, sending is suspended again.",
 			"lift": {
 				"admin": "This suspension does not lift by itself. A platform admin has to lift it.",
-				"bounce": "Sending resumes by itself once the bounce rate over the last 30 days is under {limit}. It is {current} now.",
-				"cleared": "The rates are back under the line, so sending resumes at the next hourly check.",
-				"complaint": "Sending resumes by itself once the complaint rate over the last 30 days is under {limit}. It is {current} now.",
+				"bounce": "Sending resumes by itself once the bounce rate of marketing mail over the last 30 days is under {limit}. It is {current} now.",
+				"bounceTransactional": "Sending resumes by itself once the bounce rate of transactional mail over the last 30 days is under {limit}. It is {current} now.",
+				"cleared": "The numbers behind it have recovered, so sending resumes at the next hourly check.",
+				"complaint": "Sending resumes by itself once the complaint rate of marketing mail over the last 30 days is under {limit}. It is {current} now.",
+				"complaintTransactional": "Sending resumes by itself once the complaint rate of transactional mail over the last 30 days is under {limit}. It is {current} now.",
 				"gmail": "Sending resumes by itself once no Gmail reading for {domain} in the last 30 days is at or above {limit}. The highest is {current}; the last reading over the line leaves the 30 days on {date}.",
 				"manualSetting": "This instance waits for a platform admin: sending resumes only once one lifts the suspension, even after the rates recover."
 			},
@@ -20618,8 +20655,10 @@
 				"label": "Wait for a platform admin to lift a suspension"
 			},
 			"trigger": {
-				"bounce_rate": "bounce rate",
-				"complaint_rate": "complaint rate",
+				"bounce_rate": "bounce rate of marketing mail",
+				"bounce_rate_transactional": "bounce rate of transactional mail",
+				"complaint_rate": "complaint rate of marketing mail",
+				"complaint_rate_transactional": "complaint rate of transactional mail",
 				"gmail_spam_rate": "Gmail spam rate for {domain}"
 			}
 		}
@@ -20809,7 +20848,7 @@
 						"title": "Keep complaints below receiver limits"
 					},
 					"spf": {
-						"impact": "SPF authorizes Owlat and rejects unauthorized senders using your domain.",
+						"impact": "SPF authorizes Owlat and helps receivers spot other senders using your domain.",
 						"title": "Tell the world who may send for your domain"
 					},
 					"tls_rpt": {

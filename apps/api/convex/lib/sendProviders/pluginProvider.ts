@@ -310,7 +310,12 @@ function parsePluginAttempt(input: unknown): EmailSendAttempt {
 		if (typeof values['code'] !== 'string' || !failureCodes.has(values['code'])) {
 			return pluginFailure(EmailErrorCode.UNKNOWN);
 		}
-		return pluginFailure(failureCodeMap[values['code'] as keyof typeof failureCodeMap]);
+		return {
+			...pluginFailure(failureCodeMap[values['code'] as keyof typeof failureCodeMap]),
+			// `temporary_failure` covers any 5xx a module met, a gateway's included,
+			// so only a throttle proves the relay declined the message.
+			...(values['code'] === 'rate_limited' ? { notAccepted: true as const } : {}),
+		};
 	}
 	return pluginFailure(EmailErrorCode.UNKNOWN);
 }

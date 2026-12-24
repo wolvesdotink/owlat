@@ -2117,7 +2117,7 @@ module's input is typed, well-formed data.
 Per-call order of operations:
 
 1. The **Send intake gates (module)** sequence — abuse gate
-   (`isSendingAllowed` on `instanceSettings.abuseStatus`) →
+   (`isStreamSendingAllowed` on `instanceSettings`) →
    `abuse_blocked`; delivery-provider gate (`isDeliveryConfigured` for
    `messageType: 'transactional'`) → `no_delivery_provider`; blocklist
    (`isSuppressed`, scope `'transactional'`) → `recipient_blocked`.
@@ -4322,7 +4322,7 @@ The module at `convex/analytics/sendingReputation.ts` that owns the
 rolling-window reputation table and is its only writer. Two
 responsibilities behind one small interface:
 
-- `recordEvent({ eventType, domain? })` — the only writer. Buckets the
+- `recordEvent({ eventType, domain?, stream?, isSenderRefusal? })` — the only writer. Buckets the
   event by UTC day at each **Reputation scope** (org always; domain when
   present), then summarizes the `org` scope and, when its derived risk
   reaches `high` / `critical`, asks the **Abuse status (module)** to
@@ -4362,7 +4362,8 @@ control that auto-suspends, not a report), Deliverability module
 (overbroad — warming and DNS verification are separate concerns).
 
 Sending reputation is the deployment-wide SAFETY control: it counts bounces and
-complaints across the whole org and can suspend sending. It is not the control
+complaints across the whole org, marketing and transactional mail apart, and can
+suspend marketing mail or all sending. It is not the control
 that decides how much mail leaves through our own MTA — that is a separate,
 per-cell controller with its own measurements; see
 **§ Ramp controller and measurement plane**.
@@ -4541,6 +4542,13 @@ _Avoid_: Org status (overloaded with verification/billing state),
 Sending status (collides with `Send status`), Suspension state (names
 one literal).
 
+**Stop scope**:
+What a suspension or ban stops: `marketing` (campaigns and automation
+emails) or `all`. Only a suspension the reputation check made on marketing
+numbers is `marketing`; one made on transactional numbers, one a platform
+admin set, and every ban are `all`.
+_Avoid_: Suspension level (collides with the severity order).
+
 **Abuse status (module)**:
 The module at `convex/organizations/abuseStatus.ts` that owns
 _writes_ of `abuseStatus` and its companion fields. Mirrors the
@@ -4590,12 +4598,12 @@ of `abuseStatus` for sending-allowed predicates. Sibling of the
 - `requireSendingAllowed(ctx)` — fetches `instanceSettings` and
   throws `ConvexError` on `suspended | banned`. Used in mutation
   hot paths (campaign send, transactional send).
-- `isSendingAllowed(status)` — pure predicate over a status value.
-  Used in actions and HTTP handlers that already have the status in
-  hand from a prior query.
+- `isStreamSendingAllowed(settings, stream)` — pure predicate over the
+  settings row, for marketing or transactional mail. Follows the **Stop
+  scope**.
 
-Encodes the canonical gate semantics in one place: today's "warned
-and clean both pass, suspended and banned both block" stays unchanged;
+Encodes the canonical gate semantics in one place: `warned` and `clean`
+pass, `banned` blocks, and `suspended` blocks what its stop scope says;
 the legacy `throttled` literal is no longer in scope (dropped from
 the value union). Future product decisions about what `warned` means
 operationally (rate-limit reductions, campaign-only blocks, etc.)

@@ -11,7 +11,8 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import schema from '../schema';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
@@ -208,6 +209,7 @@ async function createForm(
 		honeypotFieldName?: string;
 		isActive?: boolean;
 		redirectUrl?: string;
+		doubleOptIn?: boolean;
 		fields?: Array<{
 			key: string;
 			label: string;
@@ -231,6 +233,7 @@ async function createForm(
 			honeypotFieldName: args.honeypotFieldName,
 			isActive: args.isActive ?? true,
 			redirectUrl: args.redirectUrl,
+			doubleOptIn: args.doubleOptIn,
 			submissionCount: 0,
 			createdAt: Date.now(),
 			updatedAt: Date.now(),
@@ -397,6 +400,7 @@ describe('submission.submit', () => {
 
 	it("writes 'pending_confirmation' + records the DOI token for a DOI-required topic", async () => {
 		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
 		const topicId = await createTopic(t, true);
 		const formEndpointId = await createForm(t, { topicId });
 
@@ -595,6 +599,7 @@ describe('submission.markConfirmedByToken', () => {
 
 	it('patches a pending_confirmation row to success', async () => {
 		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
 		const { submissionId, token, contactId } = await submitPending(t, 'confirm@example.com');
 
 		const outcome = await t.mutation(internal.forms.submission.markConfirmedByToken, {
@@ -630,6 +635,7 @@ describe('submission.markConfirmedByToken', () => {
 
 	it("returns 'already_confirmed' for an already-success row (idempotent)", async () => {
 		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
 		const { token, contactId } = await submitPending(t, 'idem@example.com');
 
 		// First confirm.
@@ -688,6 +694,7 @@ describe('submission.markConfirmedByToken', () => {
 
 	it('leaves a pending row that belongs to another contact untouched', async () => {
 		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
 		const { submissionId, token } = await submitPending(t, 'owner@example.com');
 		const { contactId: otherContactId } = await resolveThroughModule(t, {
 			channel: 'email',
@@ -703,5 +710,217 @@ describe('submission.markConfirmedByToken', () => {
 
 		expect(outcome.ok).toBe(false);
 		expect((await getSubmission(t, submissionId))?.status).toBe('pending_confirmation');
+	});
+});
+
+// ─── The confirmation mail cap ──────────────────────────────────────────────
+
+describe('confirmation mail cap per form', () => {
+	/** What a quiet form may send at once before mail starts to wait. */
+	const BURST = 100;
+	const MINUTE = 60_000;
+	const NOW = Date.UTC(2026, 0, 15, 12);
+
+	beforeEach(() => {
+		// Fake timers so no scheduled mail job fires by itself; `now` stands
+		// still, so the bucket refills only when a test moves the clock.
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		vi.stubEnv('SITE_URL', 'https://app.example.com');
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.useRealTimers();
+	});
+
+	function setup() {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		return t;
+	}
+
+	async function submitMany(
+		t: TestConvex<typeof schema>,
+		formEndpointId: Id<'formEndpoints'>,
+		emails: string[]
+	) {
+		const outcomes = [];
+		for (const email of emails) {
+			outcomes.push(
+				await t.mutation(internal.forms.submission.submit, {
+					formEndpointId,
+					submissionData: { email },
+				})
+			);
+		}
+		return outcomes;
+	}
+
+	const addresses = (count: number, prefix = 'visitor') =>
+		Array.from({ length: count }, (_, i) => `${prefix}${i}@example.com`);
+
+	/** Scheduled jobs of one function, oldest first. */
+	async function jobs(t: TestConvex<typeof schema>, name: string) {
+		return await t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect()).filter((job) =>
+				job.name.includes(name)
+			)
+		);
+	}
+
+	it('accepts every signup of a peak but sends only the burst at once; the rest wait', async () => {
+		const t = setup();
+		const formId = await createForm(t, { topicId: await createTopic(t, true) });
+
+		const outcomes = await submitMany(t, formId, addresses(BURST + 3));
+
+		expect(outcomes.every((o) => o.ok && o.action === 'pending_confirmation')).toBe(true);
+		expect(await jobs(t, 'sendConfirmationEmail')).toHaveLength(BURST);
+		// One slot a minute, in signup order.
+		const waiting = await jobs(t, 'sendDelayed');
+		expect(waiting.map((job) => job.scheduledTime)).toEqual([
+			NOW + MINUTE,
+			NOW + 2 * MINUTE,
+			NOW + 3 * MINUTE,
+		]);
+
+		const form = await t.run((ctx) => ctx.db.get(formId));
+		expect(form?.confirmationsDelayedUntil).toBe(NOW + 3 * MINUTE);
+		const last = outcomes[BURST + 2];
+		if (!last?.ok) throw new Error('last signup was refused');
+		expect((await getSubmission(t, last.submissionId))?.confirmationEmailSentAt).toBe(
+			NOW + 3 * MINUTE
+		);
+	});
+
+	it('caps a form without a topic too, and leaves other forms alone', async () => {
+		const t = setup();
+		const busy = await createForm(t, { doubleOptIn: true });
+		const quiet = await createForm(t, { doubleOptIn: true });
+
+		await submitMany(t, busy, addresses(BURST + 1));
+		await submitMany(t, quiet, ['other@example.com']);
+
+		expect(await jobs(t, 'sendDelayed')).toHaveLength(1);
+		expect(await jobs(t, 'sendConfirmationEmail')).toHaveLength(BURST + 1);
+		expect((await t.run((ctx) => ctx.db.get(quiet)))?.confirmationsDelayedUntil).toBeUndefined();
+	});
+
+	/** A form with one mail waiting: its job's arguments and its contact. */
+	async function oneWaiting(t: TestConvex<typeof schema>) {
+		const formId = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, formId, [...addresses(BURST), 'late@example.com']);
+		const [job] = await jobs(t, 'sendDelayed');
+		const contact = await getContactByEmail(t, 'late@example.com');
+		if (!job || !contact) throw new Error('nothing is waiting');
+		const args = job.args[0] as {
+			formEndpointId: Id<'formEndpoints'>;
+			contactId: Id<'contacts'>;
+			token: string;
+			siteUrl: string;
+			queuedAt: number;
+		};
+		return { formId, contactId: contact._id, args };
+	}
+
+	it('sends a waiting mail when its slot comes', async () => {
+		const t = setup();
+		const { args } = await oneWaiting(t);
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: true,
+		});
+
+		const [mail] = (await jobs(t, 'sendConfirmationEmail')).slice(-1);
+		expect(mail?.args[0]).toMatchObject({
+			email: 'late@example.com',
+			confirmationToken: args.token,
+		});
+	});
+
+	it('does not send a waiting mail whose link a resend replaced', async () => {
+		const t = setup();
+		const { args, contactId } = await oneWaiting(t);
+		await t.run((ctx) => ctx.db.patch(contactId, { doiConfirmationToken: 'resent-token' }));
+
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+		const contact = await t.run((ctx) => ctx.db.get(contactId));
+		expect(contact?.doiConfirmationToken).toBe('resent-token');
+	});
+
+	it('mails a new link on the next signup after a waiting mail was dropped', async () => {
+		const t = setup();
+		const { formId, args, contactId } = await oneWaiting(t);
+		// Turned off and on again before the slot came.
+		await t.run((ctx) => ctx.db.patch(formId, { confirmationsDroppedAt: NOW }));
+
+		vi.setSystemTime(NOW + 1_000);
+		await submitMany(t, formId, ['late@example.com']);
+		const contact = await t.run((ctx) => ctx.db.get(contactId));
+		const token = contact?.doiConfirmationToken;
+		expect(token).not.toBe(args.token);
+		expect((await jobs(t, 'sendDelayed')).map((job) => job.args[0].token)).toEqual([
+			args.token,
+			token,
+		]);
+		// Confirming the new link finalizes both signups.
+		const rows = await t.run((ctx) =>
+			ctx.db
+				.query('formSubmissions')
+				.withIndex('by_contact', (q) => q.eq('contactId', contactId))
+				.collect()
+		);
+		expect(rows.map((row) => row.confirmationToken)).toEqual([token, token]);
+
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+		// A further signup shares the link that is now on its way.
+		await submitMany(t, formId, ['late@example.com']);
+		expect(await jobs(t, 'sendDelayed')).toHaveLength(2);
+	});
+
+	it('lapses the link of a dropped mail when its slot comes', async () => {
+		const t = setup();
+		const { formId, args, contactId } = await oneWaiting(t);
+		await t.run((ctx) => ctx.db.patch(formId, { isActive: false }));
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+		const contact = await t.run((ctx) => ctx.db.get(contactId));
+		expect(contact?.doiStatus).toBe('pending');
+		expect(contact?.doiTokenExpiresAt).toBeLessThan(NOW + MINUTE);
+	});
+
+	it('shows a repeat signup the send time of the mail it waits for', async () => {
+		const t = setup();
+		const { formId } = await oneWaiting(t);
+		const [repeat] = await submitMany(t, formId, ['late@example.com']);
+		if (!repeat?.ok) throw new Error('refused');
+		expect((await getSubmission(t, repeat.submissionId))?.confirmationEmailSentAt).toBe(
+			NOW + MINUTE
+		);
+		expect(await jobs(t, 'sendDelayed')).toHaveLength(1);
+	});
+
+	it('refuses a signup, and writes nothing, once a day of mail is waiting', async () => {
+		const t = setup();
+		const formId = await createForm(t, { doubleOptIn: true });
+		const day = 24 * 60 * MINUTE;
+		await t.run((ctx) => ctx.db.patch(formId, { confirmationsDelayedUntil: NOW + day }));
+
+		const [refused] = await submitMany(t, formId, ['late@example.com']);
+		expect(refused).toEqual({ ok: false, reason: 'confirmation_queue_full' });
+		expect(await getContactByEmail(t, 'late@example.com')).toBeNull();
+
+		vi.setSystemTime(NOW + MINUTE);
+		const [accepted] = await submitMany(t, formId, ['late@example.com']);
+		expect(accepted).toMatchObject({ ok: true, action: 'pending_confirmation' });
 	});
 });

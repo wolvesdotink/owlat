@@ -1,0 +1,56 @@
+import { isBrandHexColor } from '@owlat/shared/brandKit';
+import { msoTableClose, msoTableOpen } from './outlook';
+import { escapeCss } from './sanitize';
+import { getContrastRatio, hexToRgb } from './validators/registry';
+
+/** What a section added to a rendered email takes from that email. */
+export interface SendSectionLayout {
+	/** The email's content width in px. */
+	width: number;
+	fontFamily: string;
+	/** The page background. Anything but a hex colour is drawn on white. */
+	backgroundColor: string;
+}
+
+/** Text contrast WCAG asks for at small sizes. */
+const MIN_CONTRAST = 4.5;
+
+/** `share` of black or white, whichever stands out more, mixed into `background`. */
+const toneOn = (background: string, share: number): string => {
+	const ink =
+		getContrastRatio(background, '#000000') >= getContrastRatio(background, '#ffffff') ? 0 : 255;
+	const mixed = hexToRgb(background)!.map((c) => Math.round(c + (ink - c) * share));
+	return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+};
+
+/** The most muted text colour that is still readable on `background`. */
+const mutedTextOn = (background: string): string => {
+	const tones = [0.55, 0.7, 0.85].map((share) => toneOn(background, share));
+	return (
+		tones.find((c) => getContrastRatio(background, c) >= MIN_CONTRAST) ?? toneOn(background, 1)
+	);
+};
+
+/**
+ * A line of small centred text the send adds above or below a finished email:
+ * the view-in-browser link and the unsubscribe footer. It is a sibling of the
+ * email's own table, so it brings the page background, the content width and
+ * the font along, none of which every client inherits from `<body>`. Spacing is
+ * cell padding, the only kind Word follows.
+ *
+ * `body-bg` hands the section to the dark-mode rules in the email's head, which
+ * recolour the page and its text together.
+ */
+export const renderSendSection = (
+	layout: SendSectionLayout,
+	style: { fontSize: number; padding: string; ruleAbove?: { spacing: number } },
+	content: (textColor: string) => string
+): string => {
+	const background = isBrandHexColor(layout.backgroundColor) ? layout.backgroundColor : '#ffffff';
+	const color = mutedTextOn(background);
+	const { fontSize, padding, ruleAbove } = style;
+	const spacing = ruleAbove ? ` style="padding-top:${ruleAbove.spacing}px"` : '';
+	const rule = ruleAbove ? `border-top:1px solid ${toneOn(background, 0.12)};` : '';
+	const table = 'cellpadding="0" cellspacing="0" border="0" role="presentation"';
+	return `<table width="100%" ${table} class="body-bg" style="background-color:${background}"><tr><td align="center"${spacing}>${msoTableOpen(layout.width)}<div style="max-width:${layout.width}px;margin:0 auto"><table width="100%" ${table}><tr><td align="center" style="${rule}padding:${padding};text-align:center;font-family:${escapeCss(layout.fontFamily)};font-size:${fontSize}px;line-height:1.5;color:${color}">${content(color)}</td></tr></table></div>${msoTableClose()}</td></tr></table>`;
+};

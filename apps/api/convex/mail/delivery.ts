@@ -371,12 +371,15 @@ export const deliverToMailbox = internalMutation({
 
 		// 12. Post-delivery hooks — forwarding + vacation auto-reply.
 		// Scheduled as an action so HTTP calls to the MTA happen in the
-		// Node runtime; the mutation completes immediately.
-		await ctx.scheduler.runAfter(
-			0,
-			internal.mail.deliveryHooks.runPostDelivery,
-			postDeliveryHookArgs(args, routing, mailbox, messageId)
-		);
+		// Node runtime; the mutation completes immediately. Never for quarantined
+		// mail: it would leave again under the operator's own domain and IP.
+		if (!routing.isQuarantined) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.mail.deliveryHooks.runPostDelivery,
+				postDeliveryHookArgs(args, routing, { mailbox, folder }, messageId)
+			);
+		}
 
 		return deliveryAnswer(messageId, routing, folder);
 	},

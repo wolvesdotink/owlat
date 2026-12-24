@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
 import CsvImportPreviewIssues from './PreviewIssues.vue';
 import {
 	CircleCheckIcon,
@@ -9,6 +10,9 @@ import {
 	TagIcon,
 	TriangleWarningIcon,
 } from '@coolicons/vue';
+
+// A chunk of its own: only this step needs it, and it stays out of the modal's.
+const CsvImportAddressCheck = defineAsyncComponent(() => import('./AddressCheck.vue'));
 
 const props = defineProps<{
 	csvImport: ReturnType<typeof useCsvImport>;
@@ -126,7 +130,7 @@ const mappedPropertyKeys = computed(() => props.csvImport.getMappedPropertyKeys(
 
 		<!-- No valid contacts error -->
 		<div
-			v-if="!csvImport.canImport.value"
+			v-if="!csvImport.canImport.value && csvImport.addressCheck.leftOutRows.value.length === 0"
 			class="mb-4 p-3 rounded-lg bg-error-subtle border border-error/20 flex items-start gap-3"
 		>
 			<CircleWarningIcon class="w-5 h-5 text-error shrink-0 mt-0.5" />
@@ -134,6 +138,11 @@ const mappedPropertyKeys = computed(() => props.csvImport.getMappedPropertyKeys(
 				{{ t('components.contacts.csvImportModal.preview.noValidContacts') }}
 			</p>
 		</div>
+
+		<CsvImportAddressCheck
+			v-if="validationResult && validationResult.validCount > 0"
+			:csv-import="csvImport"
+		/>
 
 		<!-- Preview Table -->
 		<div class="mb-4">

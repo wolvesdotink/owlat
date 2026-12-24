@@ -148,6 +148,7 @@ export function useDeliveryReadiness(options: { scope?: 'all' | 'transactional' 
 			reputation: overview?.reputation ?? null,
 			oneClickUnsubscribe: oneClickUnsubscribe.value,
 			abuseStatus: overview?.abuseStatus ?? null,
+			sendingStopScope: overview?.sendingStopScope ?? null,
 		};
 	});
 

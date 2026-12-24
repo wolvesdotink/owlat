@@ -1,5 +1,5 @@
-import { spfTrailingAllQualifier } from '@owlat/shared/spf';
 import type { Doc } from '../_generated/dataModel';
+import { spfRecordMatches } from '../domains/dnsMatch';
 import type { runDnsLookups } from '../domains/dnsVerification';
 import {
 	dnsRecordObservation,
@@ -8,7 +8,7 @@ import {
 } from './checklistDnsObservations';
 import {
 	checklistSpfSource,
-	hardenedSpfRecordValue,
+	verifiableSpfRecordValue,
 	type ChecklistSpfSource,
 } from './checklistRecords';
 import {
@@ -19,8 +19,9 @@ import {
 
 type DomainDnsResults = Awaited<ReturnType<typeof runDnsLookups>>;
 
-function hasStrictSpfPolicy(value: string | undefined): boolean {
-	return spfTrailingAllQualifier(value ?? '') === '-all';
+/** Whether the record ends in `~all` or `-all`, read the way the Domains verifier reads it. */
+function rejectsOtherSenders(value: string): boolean {
+	return spfRecordMatches(value, 'v=spf1 ~all');
 }
 
 /** The lookup result for the record {@link checklistSpfSource} picked. */
@@ -28,7 +29,7 @@ export function spfSourceResult(source: ChecklistSpfSource, results: DomainDnsRe
 	return source.kind === 'apex' ? results.spf : results.mailFrom?.[source.mailFromIndex];
 }
 
-/** The `domain.spf` observation: the SPF record receivers evaluate, held to -all. */
+/** The `domain.spf` observation: the SPF record receivers evaluate. */
 export function observeSpfCheck(
 	domain: Doc<'domains'>,
 	results: DomainDnsResults,
@@ -45,11 +46,11 @@ export function observeSpfCheck(
 		);
 	}
 	// The lookup used the stored record, the same input the Domains
-	// verifier uses, so both read one verdict; the -all bar is this
-	// checklist's own, judged on the value that is actually live.
+	// verifier uses, so both read one verdict. A stored record without an
+	// `all` verifies there without one, so the live value is checked for it.
 	const result = spfSourceResult(source, results);
 	const isLive = isSuccessfulDnsResult(result);
-	const isStrict = hasStrictSpfPolicy(result?.foundValue ?? source.record.value);
+	const hasPolicy = rejectsOtherSenders(result?.foundValue ?? source.record.value);
 	const subject =
 		source.kind === 'apex'
 			? 'SPF'
@@ -57,20 +58,22 @@ export function observeSpfCheck(
 	return checklistObservation(
 		'dns.spf',
 		isLive
-			? isStrict
+			? hasPolicy
 				? 'pass'
 				: pendingDnsStatus(isFinalDnsRetry)
 			: dnsResultStatus(result, isFinalDnsRetry),
-		isLive && !isStrict
-			? `${subject} is published, but it must end in -all for this checklist.`
+		isLive && !hasPolicy
+			? `${subject} is published, but it must end in ~all or -all.`
 			: (result?.error ??
-					(isLive ? `${subject} is live and ends in -all.` : `${subject} is not live yet.`)),
+					(isLive
+						? `${subject} is live and authorizes your sending hosts.`
+						: `${subject} is not live yet.`)),
 		[
 			...providerValues,
 			dnsRecordObservation(
 				'spf',
 				domain.domain,
-				{ ...source.record, value: hardenedSpfRecordValue(source.record.value) },
+				{ ...source.record, value: verifiableSpfRecordValue(source.record.value) },
 				result
 			),
 		]

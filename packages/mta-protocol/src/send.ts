@@ -43,11 +43,7 @@ export interface MtaRoutingReentry {
 	};
 }
 
-/**
- * One file on a `/send/system` message (a booking's `.ics` invite). The bytes
- * are base64 so the job survives JSON through Redis, the shape the MTA's own
- * internally generated mail already uses.
- */
+/** One file on a `/send` or `/send/system` message, its bytes in base64. */
 export interface MtaSendAttachment {
 	filename: string;
 	/** Full MIME type, parameters included (`text/calendar; method=REQUEST`). */
@@ -76,8 +72,10 @@ export interface MtaSendRequest {
 	 */
 	contentId?: string;
 	/**
-	 * System-intake only: small files the message carries. `/send` and
-	 * `/send/postbox` refuse a body that sets it.
+	 * The files of a `/send` message, or the few small ones of a `/send/system`
+	 * message (a booking's `.ics` invite). `/send/postbox` refuses them: its files
+	 * are part of the finished message. An MTA from before `/send` took files
+	 * answers {@link ATTACHMENTS_UNSUPPORTED_ERROR}.
 	 */
 	attachments?: MtaSendAttachment[];
 	/** AMP4Email body — delivered as a `text/x-amp-html` alternative part. */
@@ -127,6 +125,13 @@ export interface MtaSendRequest {
 	routingLease?: string;
 	allowWarmupOverflow?: boolean;
 }
+
+/**
+ * The prose an MTA without file support on `/send` refuses such a post with. It
+ * sends no code, so this is how a backend that was deployed first tells "not
+ * yet" from a refused message.
+ */
+export const ATTACHMENTS_UNSUPPORTED_ERROR = 'attachments are only accepted on /send/system';
 
 /** The largest finished message the MTA stores and sends, in bytes. */
 export const MAX_SEND_CONTENT_BYTES = 25 * 1024 * 1024;
@@ -192,6 +197,7 @@ export const MTA_SEND_ERROR_CODES = [
 	'ROUTING_DECISION_CHANGED',
 	'GLOBAL_SAFETY_DEFER',
 	'INTAKE_PENDING',
+	'CONTENT_STORE_FULL',
 ] as const;
 
 export type MtaSendErrorCode = (typeof MTA_SEND_ERROR_CODES)[number];

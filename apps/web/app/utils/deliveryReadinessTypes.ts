@@ -159,8 +159,10 @@ export interface ReadinessInput {
 	 * checklist; `null` or absent when unknown, which is never shown as a failure.
 	 */
 	oneClickUnsubscribe?: 'pass' | 'fail' | null;
-	/** Sending is stopped on the whole instance; `null` or absent while it is allowed. */
+	/** The status sending is stopped with; `null` or absent while it is allowed. */
 	sendingSuspension?: 'suspended' | 'banned' | null;
+	/** What that status stops; absent reads as all mail. */
+	sendingStopScope?: 'marketing' | 'all' | null;
 }
 
 /** The resolved transactional sender, as `delivery.status.getTransportSummary` reports it. */
@@ -193,6 +195,8 @@ export interface ReadinessStreamSources {
 	oneClickUnsubscribe?: 'pass' | 'fail' | null;
 	/** The instance's abuse status (`getSendingOverview`). */
 	abuseStatus?: string | null;
+	/** What that status stops: marketing mail alone, or all mail. */
+	sendingStopScope?: 'marketing' | 'all' | null;
 }
 
 /**

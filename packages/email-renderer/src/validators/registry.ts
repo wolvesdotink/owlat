@@ -91,7 +91,7 @@ const getRelativeLuminance = (hex: string): number => {
 	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
 
-const hexToRgb = (hex: string): [number, number, number] | null => {
+export const hexToRgb = (hex: string): [number, number, number] | null => {
 	const clean = hex.replace('#', '');
 	if (clean.length === 3) {
 		return [

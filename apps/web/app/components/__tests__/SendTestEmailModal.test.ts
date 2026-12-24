@@ -3,7 +3,7 @@
  * values, so the test reads like a real email without the author typing
  * sample data again; a variable without an example starts empty, as before.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { computed, ref, watch } from 'vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
@@ -50,12 +50,55 @@ const stubs = {
 	},
 };
 
+beforeEach(() => action.mockClear());
+
 describe('SendTestEmailModal', () => {
+	it('sends the blocks in the editor, and the values set in the preview', async () => {
+		const blocks = [{ id: 'b1', type: 'text', content: { html: '<p>Hi {{firstName}}</p>' } }];
+		const wrapper = mount(SendTestEmailModal, {
+			props: {
+				open: false,
+				blocks: blocks as never,
+				subject: 'Hello',
+				previewText: 'Preview line',
+				plainTextOverride: '',
+				variables: [{ key: 'firstName' }, { key: 'company' }],
+				// The preview takes any typed name; the backend refuses `$` and non-ASCII keys.
+				variableValues: {
+					firstName: 'Kim',
+					company: 'Example GmbH',
+					'2nd_address': 'Side Street',
+					$index: '1',
+					größe: 'M',
+				},
+			},
+			global: { plugins: [createTestI18n()], stubs },
+		});
+		await wrapper.setProps({ open: true });
+
+		await wrapper.get('input[type="email"]').setValue('dev@owlat.app');
+		const send = wrapper.findAll('button').find((b) => b.text().includes('Queue test'));
+		await send!.trigger('click');
+
+		const [, args] = action.mock.calls[0] as unknown as [string, Record<string, unknown>];
+		expect(JSON.parse(args['content'] as string)).toEqual(blocks);
+		expect(args).not.toHaveProperty('htmlContent');
+		expect(args).toMatchObject({
+			previewText: 'Preview line',
+			plainTextOverride: '',
+			sampleData: { firstName: 'Kim', lastName: 'User', email: 'dev@owlat.app' },
+		});
+		expect(args['dataVariables']).toEqual({
+			company: 'Example GmbH',
+			'2nd_address': 'Side Street',
+		});
+	});
+
 	it("sends a transactional email's example values as the test's data variables", async () => {
 		const wrapper = mount(SendTestEmailModal, {
 			props: {
 				open: false,
-				html: '<p>x</p>',
+				blocks: [],
 				subject: 'Your order {{orderNumber}}',
 				dataVariableSchema: [
 					{ key: 'orderNumber', type: 'string', example: 'A-1001' },

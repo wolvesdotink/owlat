@@ -811,6 +811,147 @@ describe('useCsvImport', () => {
 		});
 	});
 
+	describe('address check', () => {
+		const ROWS = [
+			['ada@good.example'],
+			['bob@dead.example'],
+			['cy@dead.example'],
+			['bob@dead.example'],
+			['dee@slow.example'],
+		];
+
+		async function previewed(rows: string[][] = ROWS) {
+			const csvImport = useCsvImport();
+			await simulateFileSelect(csvImport, ['email'], rows);
+			csvImport.goToPreview();
+			return csvImport;
+		}
+
+		const answer = vi.fn(async (domains: string[]) => ({
+			undeliverable: domains.filter((d) => d === 'dead.example'),
+			unknown: domains.filter((d) => d === 'slow.example'),
+		}));
+
+		it('asks for each distinct domain once, and not again on a second visit', async () => {
+			const csvImport = await previewed();
+			await csvImport.addressCheck.checkDomains(answer);
+			await csvImport.addressCheck.checkDomains(answer);
+
+			expect(answer.mock.calls).toEqual([[['dead.example', 'good.example', 'slow.example']]]);
+			expect(csvImport.addressCheck.undeliverableCount.value).toBe(2);
+			expect(csvImport.addressCheck.unknownCount.value).toBe(1);
+		});
+
+		it('imports every address until the operator leaves some out', async () => {
+			const csvImport = await previewed();
+			await csvImport.addressCheck.checkDomains(answer);
+			const importFn = vi.fn().mockResolvedValue(committed({ imported: 4 }));
+			await csvImport.startImport(importFn);
+
+			expect(importFn.mock.calls[0]![0]).toHaveLength(ROWS.length);
+			expect(csvImport.addressCheck.leftOutRows.value).toEqual([]);
+		});
+
+		it('leaves out only undeliverable domains, counts them as skipped and names the rows', async () => {
+			const csvImport = await previewed();
+			await csvImport.addressCheck.checkDomains(answer);
+			csvImport.addressCheck.leaveOutUndeliverable.value = true;
+			expect(csvImport.validContactCount.value).toBe(2);
+
+			const importFn = vi.fn().mockResolvedValue(committed({ imported: 2 }));
+			await csvImport.startImport(importFn);
+
+			expect((importFn.mock.calls[0]![0] as ContactImport[]).map((c) => c.email)).toEqual([
+				'ada@good.example',
+				'dee@slow.example',
+			]);
+			expect(csvImport.results.value).toMatchObject({ imported: 2, skipped: 3 });
+			expect(csvImport.addressCheck.leftOutRows.value).toEqual([
+				{ row: 2, email: 'bob@dead.example' },
+				{ row: 3, email: 'cy@dead.example' },
+			]);
+		});
+
+		it.each([
+			['fails', async () => null],
+			['throws', () => Promise.reject(new Error('offline'))],
+			['has no answer', async (d: string[]) => ({ undeliverable: [], unknown: d })],
+		])('stops after the first batch and imports everything when the check %s', async (_, reply) => {
+			const csvImport = await previewed(
+				Array.from({ length: 600 }, (__, i) => [`a@d${i}.example`])
+			);
+			const check = vi.fn(reply);
+			await csvImport.addressCheck.checkDomains(check);
+
+			expect(check).toHaveBeenCalledTimes(1);
+			expect(csvImport.addressCheck.isChecking.value).toBe(false);
+			expect(csvImport.addressCheck.unknownCount.value).toBe(600);
+			expect(csvImport.validContactCount.value).toBe(600);
+		});
+
+		it('checks a large file in batches, up to a fixed number of domains', async () => {
+			const csvImport = await previewed(
+				Array.from({ length: 6000 }, (_, i) => [`a@d${i}.example`])
+			);
+			const check = vi.fn(async (_domains: string[]) => ({ undeliverable: [], unknown: [] }));
+			await csvImport.addressCheck.checkDomains(check);
+
+			expect(check).toHaveBeenCalledTimes(20);
+			expect(Math.max(...check.mock.calls.map(([domains]) => domains.length))).toBe(250);
+			expect(csvImport.addressCheck.unknownCount.value).toBe(1000);
+		});
+
+		it('does not hold back an import started before the answers are in', async () => {
+			const csvImport = await previewed();
+			let reply!: (value: { undeliverable: string[]; unknown: string[] }) => void;
+			const pending = csvImport.addressCheck.checkDomains(
+				() => new Promise((resolve) => (reply = resolve))
+			);
+			const importFn = vi.fn().mockResolvedValue(committed({ imported: 4 }));
+			await csvImport.startImport(importFn);
+			expect(importFn.mock.calls[0]![0]).toHaveLength(ROWS.length);
+
+			reply({ undeliverable: ['dead.example'], unknown: [] });
+			await pending;
+			expect(csvImport.addressCheck.leftOutRows.value).toEqual([]);
+		});
+
+		it('sends an invalid address so its error is reported, whatever its domain', async () => {
+			const csvImport = await previewed([['bob@dead.example'], ['@dead.example']]);
+			await csvImport.addressCheck.checkDomains(answer);
+			csvImport.addressCheck.leaveOutUndeliverable.value = true;
+			const importFn = vi.fn().mockResolvedValue(committed({ failed: 1 }));
+			await csvImport.startImport(importFn);
+			expect(importFn.mock.calls[0]![0]).toEqual([{ email: '@dead.example' }]);
+		});
+
+		it('asks again, with the box unticked, for a second file in the same dialog', async () => {
+			const csvImport = await previewed();
+			await csvImport.addressCheck.checkDomains(answer);
+			csvImport.addressCheck.leaveOutUndeliverable.value = true;
+
+			await simulateFileSelect(csvImport, ['email'], [['bob@dead.example']]);
+			csvImport.goToPreview();
+			await csvImport.addressCheck.checkDomains(answer);
+			expect(answer).toHaveBeenCalledTimes(2);
+			expect(csvImport.addressCheck.leaveOutUndeliverable.value).toBe(false);
+			expect(csvImport.addressCheck.undeliverableCount.value).toBe(1);
+		});
+
+		it('ignores an answer for a file that was replaced', async () => {
+			const csvImport = await previewed();
+			let reply!: (value: { undeliverable: string[]; unknown: string[] }) => void;
+			const pending = csvImport.addressCheck.checkDomains(
+				() => new Promise((resolve) => (reply = resolve))
+			);
+			csvImport.open();
+			reply({ undeliverable: ['dead.example'], unknown: [] });
+			await pending;
+			await simulateFileSelect(csvImport, ['email'], ROWS);
+			expect(csvImport.addressCheck.undeliverableCount.value).toBe(0);
+		});
+	});
+
 	describe('validation', () => {
 		it('produces clean validation for valid CSV', async () => {
 			const csvImport = useCsvImport();

@@ -196,4 +196,41 @@ describe('Retry-After in the dispatch loop', () => {
 			});
 		}
 	);
+
+	it('returns a used-up quota at once, with an hour to wait', async () => {
+		const sendSpy = vi.spyOn(providerFor('ses'), 'sendEmail').mockResolvedValue({
+			success: false,
+			errorMessage: 'Daily message quota exceeded.',
+			errorCode: EmailErrorCode.RATE_LIMIT,
+			notAccepted: true,
+		});
+
+		const out = await sendProviderDispatch(fakeDispatchCtx(), 'ses', params);
+
+		expect(sendSpy).toHaveBeenCalledTimes(1);
+		expect(out.result).toMatchObject({ notAccepted: true, retryAfterMs: 3_600_000 });
+	});
+
+	it('drops the proof of a refusal when an earlier attempt may have been accepted', async () => {
+		vi.spyOn(providerFor('ses'), 'sendEmail')
+			.mockResolvedValueOnce({
+				success: false,
+				errorMessage: 'Bad gateway',
+				errorCode: EmailErrorCode.SERVER_ERROR,
+			})
+			.mockResolvedValue({
+				success: false,
+				errorMessage: 'Maximum sending rate exceeded.',
+				errorCode: EmailErrorCode.RATE_LIMIT,
+				notAccepted: true,
+			});
+
+		const pending = sendProviderDispatch(fakeDispatchCtx(), 'ses', params);
+		await vi.runAllTimersAsync();
+		const { result } = await pending;
+
+		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.RATE_LIMIT });
+		if (result.success) throw new Error('expected a failure');
+		expect(result.notAccepted).toBeUndefined();
+	});
 });

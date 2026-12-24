@@ -15,6 +15,7 @@ vi.mock('../routingReservations.js', () => ({
 }));
 
 import { queueConvexWebhook } from '../../webhooks/convexNotifier.js';
+import { putContent, readContent } from '../contentStore.js';
 import { handoffRoutingReentry, resumeRoutingReentryHandoff } from '../routingReentryHandoff.js';
 
 const KEY = 'mta:routing-reentry-handoffs:job-1';
@@ -72,6 +73,19 @@ describe('routing re-entry handoff receipts', () => {
 			state: 'accepted',
 			addedLater: 'kept',
 		});
+	});
+
+	it('lets the stored files go, since the next attempt brings its own', async () => {
+		await redis.flushall();
+		const contentId = await putContent(redis, Buffer.from('[]'), ['work-attempt-1'], 60_000);
+		const withFiles = {
+			...job,
+			intakeReceiptId: 'work-attempt-1',
+			storedAttachments: { contentId, count: 1, bytes: 1 },
+		};
+		await handoffRoutingReentry(withFiles, { redis, config }, 'circuit breaker', 'job-1');
+		await expect(readContent(redis, contentId)).rejects.toThrow('no longer stored');
+		await redis.flushall();
 	});
 
 	it.each<[string, unknown]>([

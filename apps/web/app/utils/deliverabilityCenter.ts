@@ -98,7 +98,9 @@ export interface DeliverabilityAlertChannels {
 export interface DeliverabilitySendingHold {
 	alertId: string;
 	holdStatus: 'suspended' | 'banned';
-	/** Set when the status changed while sending stayed stopped. */
+	/** What it stops: marketing mail alone, or all mail; absent from an older backend. */
+	holdScope?: 'marketing' | 'all';
+	/** Set when the status or the scope changed while sending stayed stopped. */
 	previousHoldStatus: 'suspended' | 'banned' | null;
 	/** The reason recorded with the status, as stored. */
 	reason: string;

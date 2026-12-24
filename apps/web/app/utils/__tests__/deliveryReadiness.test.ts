@@ -909,6 +909,20 @@ describe('deriveDeliveryReadiness — a suspended instance', () => {
 		);
 	});
 
+	it('blocks marketing alone while only marketing is suspended', () => {
+		const r = deriveDeliveryReadiness({
+			...ready,
+			sendingSuspension: 'suspended',
+			sendingStopScope: 'marketing',
+		});
+		const levels = Object.fromEntries(r.streams.map((stream) => [stream.stream, stream.level]));
+		expect(levels).toEqual({ transactional: 'ready', marketing: 'blocked' });
+		expect(r.level).toBe('blocked');
+		expect(localized(gate(r, 'sending-suspended').detail)).toContain(
+			'Marketing sending is suspended on this instance'
+		);
+	});
+
 	it('adds no gate while sending is allowed', () => {
 		const r = deriveDeliveryReadiness(ready);
 		expect(r.level).toBe('ready');
@@ -921,7 +935,9 @@ describe('deriveDeliveryReadiness — a suspended instance', () => {
 			mailServer: null,
 			transactionalSender: null,
 			abuseStatus: 'suspended',
+			sendingStopScope: 'marketing',
 		});
 		expect(folded.sendingSuspension).toBe('suspended');
+		expect(folded.sendingStopScope).toBe('marketing');
 	});
 });

@@ -1,3 +1,4 @@
+import { useCsvAddressCheck } from '~/composables/csvImport/useCsvAddressCheck';
 import { useCsvFileIntake } from '~/composables/csvImport/useCsvFileIntake';
 import { useCsvImportRun } from '~/composables/csvImport/useCsvImportRun';
 import type {
@@ -122,8 +123,11 @@ export function useCsvImport() {
 		const owner = scalarOwners.value.email;
 		return owner === undefined ? null : (csvHeaders.value[owner] ?? null);
 	});
+	const { addressCheck, isLeftOut, resetAddressCheck } = useCsvAddressCheck(preparedRows);
 	const totalRowCount = computed(() => parsedData.value.length);
-	const validContactCount = computed(() => validation.value?.validCount ?? 0);
+	const validContactCount = computed(() =>
+		Math.max(0, (validation.value?.validCount ?? 0) - addressCheck.leftOutRows.value.length)
+	);
 	const hasValidationWarnings = computed(() => {
 		if (!validation.value) return false;
 		const v = validation.value;
@@ -149,8 +153,10 @@ export function useCsvImport() {
 		return Object.values(listNameMapping.value).filter((v) => v === null).length;
 	});
 
-	// Auto-detect column mapping based on header names
+	// Auto-detect column mapping based on header names. Runs once per new file,
+	// so answers and the leave-out choice for the last file end here.
 	const autoDetectMapping = () => {
+		resetAddressCheck();
 		columnMapping.value = detectColumnMapping(csvHeaders.value);
 	};
 
@@ -180,6 +186,7 @@ export function useCsvImport() {
 		columnMapping.value = {};
 		handleDuplicates.value = 'skip';
 		validation.value = null;
+		resetAddressCheck();
 		progress.value = 0;
 		results.value = null;
 		pendingContacts.value = [];
@@ -333,6 +340,7 @@ export function useCsvImport() {
 		columnMapping,
 		handleDuplicates,
 		preparedRows,
+		isLeftOut,
 		progress,
 		results,
 		pendingContacts,
@@ -369,6 +377,7 @@ export function useCsvImport() {
 		handleDuplicates,
 		preparedRows,
 		validation,
+		addressCheck,
 		progress,
 		results,
 		failedBatch,

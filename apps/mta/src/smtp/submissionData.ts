@@ -5,19 +5,14 @@
  */
 
 import type { SmtpHandlerResult } from '@owlat/smtp-listener';
-import {
-	parseMessage,
-	parseMimeTree,
-	walkLeaves,
-	transferDecode,
-	type AddressObject,
-} from '@owlat/mail-message';
+import { parseMessage, parseMimeTree, walkLeaves, transferDecode } from '@owlat/mail-message';
+import { escapeHtml } from '@owlat/shared/html';
 import { emailDomain } from '@owlat/shared/spfAlignment';
 import type { EmailJob } from '../types.js';
 import { buildGroupKey, extractDomain } from '../queue/groups.js';
 import { mapToPriority, priorityToOrderMs } from '../intelligence/engagementPriority.js';
 import { logger } from '../monitoring/logger.js';
-import { enqueueReconciledIntake } from '../queue/intakeEnqueue.js';
+import { enqueueReconciledIntake, isIntakeCommitted } from '../queue/intakeEnqueue.js';
 import {
 	bindSubmissionClientRequest,
 	normalizeEnvelopeAddress,
@@ -26,6 +21,15 @@ import {
 } from './submissionIdentity.js';
 import { claimMailboxAllowance } from './mailboxAllowance.js';
 import type { SubmissionDeps, SubmissionSession } from './submissionSession.js';
+import { isSameMailbox } from './authoredMessage.js';
+import { normalizeSubmission, prepareSubmittedMessage } from './submittedMessage.js';
+import type { FileCheck } from '../intelligence/attachmentScan.js';
+import {
+	acceptContentHolder,
+	ContentStoreFullError,
+	putContent,
+	UPLOAD_HOLD_MS,
+} from '../queue/contentStore.js';
 
 function submissionRecipients(session: SubmissionSession): string[] {
 	const seen = new Set<string>();
@@ -37,13 +41,6 @@ function submissionRecipients(session: SubmissionSession): string[] {
 		recipients.push(normalized);
 	}
 	return recipients;
-}
-
-/** The first From address, lowercased (identity for the forgery guard + DKIM domain). */
-function firstFrom(field: AddressObject | AddressObject[] | undefined): string {
-	if (!field) return '';
-	const obj = Array.isArray(field) ? field[0] : field;
-	return obj?.value[0]?.address?.toLowerCase() ?? '';
 }
 
 /**
@@ -79,10 +76,10 @@ function extractAmpHtml(binary: string): string | undefined {
  * for tests. Returns a rejection {@link SmtpHandlerResult} to refuse, or nothing
  * to accept with the listener's default 250.
  */
-export function buildOnData(deps: SubmissionDeps) {
-	const { queue, redis } = deps;
+export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
+	const { queue, redis, checkFile } = deps;
 	return async function onData(
-		message: Buffer,
+		received: Buffer,
 		session: SubmissionSession
 	): Promise<SmtpHandlerResult> {
 		try {
@@ -93,6 +90,7 @@ export function buildOnData(deps: SubmissionDeps) {
 
 			// The listener hands us the fully-buffered, byte-budget-bounded (I4),
 			// dot-decoded message. `parseMessage` reads it as a binary string.
+			const message = normalizeSubmission(received);
 			const binary = message.toString('latin1');
 			const parsed = parseMessage(binary);
 
@@ -102,8 +100,6 @@ export function buildOnData(deps: SubmissionDeps) {
 				return { code: 554, enhanced: '5.5.0', text: 'No valid recipients' };
 			}
 
-			const fromAddress = firstFrom(parsed.from);
-			const fromDomain = emailDomain(fromAddress);
 			const envelope = session.mailFrom;
 			if (!envelope?.address) {
 				return { code: 503, enhanced: '5.5.1', text: 'MAIL FROM required' };
@@ -112,6 +108,10 @@ export function buildOnData(deps: SubmissionDeps) {
 			if (!identity.ok) {
 				return { code: 554, enhanced: '5.5.4', text: identity.message };
 			}
+			const submitted = prepareSubmittedMessage(message, identity.fingerprint.slice(0, 32));
+			if (!submitted.ok) return { code: 554, enhanced: '5.6.0', text: submitted.error };
+			const { fromAddress } = submitted;
+			const fromDomain = emailDomain(fromAddress);
 
 			// RFC 2046 §5.1.4: preserve the AMP alternative so the sender re-emits the
 			// `text/x-amp-html` part (see {@link extractAmpHtml}).
@@ -119,7 +119,7 @@ export function buildOnData(deps: SubmissionDeps) {
 
 			// Postbox sessions MUST send From: their bound mailbox. Anyone who
 			// exfiltrates an app password should not be able to forge identities.
-			if (authData.postbox && fromAddress !== authData.postbox.mailboxAddress) {
+			if (authData.postbox && !isSameMailbox(fromAddress, authData.postbox.mailboxAddress)) {
 				logger.warn(
 					{ expected: authData.postbox.mailboxAddress, got: fromAddress },
 					'SMTP submission rejected — From-address mismatch'
@@ -154,6 +154,18 @@ export function buildOnData(deps: SubmissionDeps) {
 				}
 			}
 
+			for (const file of submitted.files()) {
+				const refusal = await checkFile(file.filename, file.bytes);
+				if (refusal) {
+					logger.warn({ refusal }, 'SMTP submission rejected — attachment refused');
+					return {
+						code: 554,
+						enhanced: '5.7.1',
+						text: `Attachment refused: ${refusal.replace(/[^\x20-\x7e]/g, '?').slice(0, 300)}`,
+					};
+				}
+			}
+
 			const clientRequestBinding = await bindSubmissionClientRequest(redis, identity, recipients);
 			if (clientRequestBinding === 'conflict' || clientRequestBinding === 'recipient-expansion') {
 				return {
@@ -177,21 +189,45 @@ export function buildOnData(deps: SubmissionDeps) {
 				if (refusal) return refusal;
 			}
 
-			// Fan out: one job per recipient.
-			let queued = 0;
+			// Postbox-prefixed messageId so the bounce/sent webhook can look the
+			// row back up — same convention as the webmail dispatch path.
+			const prefix = authData.postbox ? `pb-smtp-${authData.postbox.mailboxId}` : 'smtp';
+			const intakes: { to: string; messageId: string; isCommitted: boolean }[] = [];
 			for (const to of recipients) {
-				// Postbox-prefixed messageId so the bounce/sent webhook can look the
-				// row back up — same convention as the webmail dispatch path.
-				const prefix = authData.postbox ? `pb-smtp-${authData.postbox.mailboxId}` : 'smtp';
 				const messageId = submissionRecipientJobId(prefix, identity.fingerprint, to);
+				const isCommitted = await isIntakeCommitted(queue, redis, messageId, messageId);
+				intakes.push({ to, messageId, isCommitted });
+			}
+			const pending = intakes.filter((intake) => !intake.isCommitted);
+			// Not for a recipient an earlier try committed: that job may be delivered
+			// already, and then nobody would release a new hold.
+			const contentId =
+				pending.length > 0
+					? await putContent(
+							redis,
+							submitted.bytes,
+							pending.map((intake) => intake.messageId),
+							UPLOAD_HOLD_MS
+						)
+					: undefined;
+
+			// Fan out: one job per recipient. The content is held for the whole delivery
+			// before its job exists. When the enqueue fails the hold stays: the job may
+			// be queued all the same, and the client's retry uses the same content.
+			for (const { to, messageId } of pending) {
+				if (!contentId || !(await acceptContentHolder(redis, contentId, messageId))) {
+					throw new Error('The message content was not stored');
+				}
 				const job: EmailJob & { intakeReceiptId: string } = {
 					messageId,
 					intakeReceiptId: messageId,
 					to,
 					from: fromAddress,
+					// The recipient gets `contentId`; content screening reads these.
+					contentId,
 					subject: parsed.subject ?? '(no subject)',
-					html: parsed.html || `<pre>${parsed.text ?? ''}</pre>`,
-					text: parsed.text,
+					html: submitted.html || `<pre>${escapeHtml(submitted.text ?? '')}</pre>`,
+					text: submitted.text,
 					...(amp ? { amp } : {}),
 					ipPool: 'transactional',
 					...(authData.postbox ? { queueLane: 'postbox' as const } : {}),
@@ -212,20 +248,23 @@ export function buildOnData(deps: SubmissionDeps) {
 					data: job,
 					orderMs: priorityToOrderMs(priority),
 				});
-				queued++;
 			}
 
 			logger.info(
 				{
 					from: fromAddress,
 					recipients: recipients.length,
-					queued,
+					queued: pending.length,
 					submissionIdentityMode: identity.mode,
 				},
 				'SMTP submission accepted'
 			);
 			return;
 		} catch (err) {
+			if (err instanceof ContentStoreFullError) {
+				logger.error({ bytes: received.length }, 'SMTP submission deferred — message store full');
+				return { code: 452, enhanced: '4.3.1', text: 'Too much mail is waiting, try again later' };
+			}
 			logger.error({ err }, 'SMTP submission processing error');
 			return { code: 451, enhanced: '4.3.0', text: 'Processing failed' };
 		}

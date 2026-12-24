@@ -552,10 +552,10 @@ describe('per-provider caps as the hourly cron actually drives them', () => {
 		}
 	}
 
-	/** Roll to the next UTC day and give the per-IP guard a reason to arm. */
+	/** Roll past the day whose traffic the per-IP dimension counted too. */
 	async function rollToNextDayWithTraffic(): Promise<void> {
+		await redis.hset(warmingDailyStatsKey(ip, DAY_N), 'sent', '20');
 		vi.setSystemTime(new Date(`${DAY_N1}T00:30:00.000Z`));
-		await redis.hset(warmingDailyStatsKey(ip, DAY_N1), 'sent', '20');
 	}
 
 	it('tightens the provider whose COMPLETED day went bad, and leaves the clean one alone', async () => {
@@ -605,7 +605,7 @@ describe('per-provider caps as the hourly cron actually drives them', () => {
 	it('does not judge the PARTIAL current day: same-day traffic moves nothing', async () => {
 		// Traffic on DAY_N1 only — exactly the shape the cron sees at 00:30 — is
 		// never the evaluated window, so no provider decision is taken from it.
-		vi.setSystemTime(new Date(`${DAY_N1}T00:30:00.000Z`));
+		await rollToNextDayWithTraffic();
 		for (let index = 0; index < 500; index += 1) {
 			await recordProviderWarmingSend(
 				redis,

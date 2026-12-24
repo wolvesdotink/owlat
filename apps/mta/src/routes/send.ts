@@ -31,9 +31,13 @@ import {
 } from './sendReceipt.js';
 
 import { readEngagementScore } from './sendEngagementScore.js';
-import { readSystemAttachments } from './sendAttachments.js';
+import {
+	STORE_FULL_REFUSAL,
+	readSendAttachments,
+	storeSendAttachments,
+} from './sendAttachments.js';
 import { claimAuthoredContent } from './sendContent.js';
-import { releaseJobContent } from '../queue/contentStore.js';
+import { ContentStoreFullError, releaseJobContent } from '../queue/contentStore.js';
 import { isSameMailbox } from '../smtp/authoredMessage.js';
 import { decodeJson } from '@owlat/worker-protocol/decodeJson';
 import { SEND_BODY_MAX_BYTES, sendBodyValidator } from './sendBody.js';
@@ -294,10 +298,11 @@ export function createSendHandler(
 			}
 		}
 
-		const attachmentsReading = readSystemAttachments(body.attachments, mode);
+		const attachmentsReading = readSendAttachments(body.attachments, mode);
 		if (!attachmentsReading.ok) {
 			return refuse(c, { error: attachmentsReading.error }, 400);
 		}
+		const files = attachmentsReading.attachments;
 
 		if (body.ipPool !== 'transactional' && body.ipPool !== 'campaign') {
 			return refuse(c, { error: 'ipPool must be "transactional" or "campaign"' }, 400);
@@ -415,7 +420,7 @@ export function createSendHandler(
 			sealedMimeBase64: body.sealedMimeBase64,
 			...(body.contentId !== undefined ? { contentId: body.contentId } : {}),
 			amp: body.amp,
-			...(attachmentsReading.attachments ? { attachments: attachmentsReading.attachments } : {}),
+			...(files && mode === 'system' ? { attachments: files } : {}),
 			replyTo: body.replyTo,
 			headers: body.headers,
 			ipPool: body.ipPool,
@@ -448,6 +453,9 @@ export function createSendHandler(
 		const priority = mapToPriority(engagementScore);
 
 		try {
+			if (files && mode === 'governed') {
+				job.storedAttachments = await storeSendAttachments(redis, files, queueIdentity);
+			}
 			// GroupMQ identity is attempt-scoped. `job.data.messageId` remains the
 			// stable provider/VERP correlation id used by lifecycle webhooks.
 			const result = await queue.add({
@@ -485,6 +493,7 @@ export function createSendHandler(
 			// No job took the content over, and the producer ends this send here.
 			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
+			if (err instanceof ContentStoreFullError) return refuse(c, STORE_FULL_REFUSAL, 503);
 			return refuse(c, { error: 'Failed to queue email' }, 500);
 		}
 	};

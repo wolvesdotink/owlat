@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AddEndpointModal from '~/components/forms/AddEndpointModal.vue';
+import ConfirmationQueueNotice from '~/components/forms/ConfirmationQueueNotice.vue';
 import EditEndpointModal from '~/components/forms/EditEndpointModal.vue';
 import EndpointDetails from '~/components/forms/EndpointDetails.vue';
 import EndpointHeader from '~/components/forms/EndpointHeader.vue';
@@ -199,6 +200,12 @@ watch([isAddDirty, isEditDirty], ([add, edit]) => setHasChanges(add || edit), { 
 								totalSubmissions: form.totalSubmissions,
 							}
 						"
+					/>
+
+					<ConfirmationQueueNotice
+						:delayed-until="form.confirmationsDelayedUntil"
+						:dropped-at="form.confirmationsDroppedAt"
+						:expanded="expandedFormId === form._id"
 					/>
 
 					<!-- Expanded Content (Embed Code & Stats) -->

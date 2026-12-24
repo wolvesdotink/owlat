@@ -102,7 +102,7 @@ describe('editable lists keep a row its own element', () => {
 
 	it('test email recipients: removing the first address keeps the second its input', async () => {
 		const w = mount(SendTestEmailModal, {
-			props: { open: true, html: '<p>x</p>', subject: 'S' },
+			props: { open: true, blocks: [], subject: 'S' },
 			global,
 		});
 		const addButton = () => w.findAll('button').find((b) => b.text().includes('Add another'));

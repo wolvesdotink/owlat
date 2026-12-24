@@ -38,10 +38,10 @@ export function scanForPresend(html: string): PresendScan {
 // URLs, the tracking pixel, and every web link rewritten to a signed tracking
 // redirect that carries the target base64url-encoded. Estimated from the markup
 // that transform writes, rounded up.
-const FOOTER_BYTES = 1200;
+const FOOTER_BYTES = 1700;
 // The line and, for an email without a preheader, the hidden preview text and
 // filler that go ahead of it.
-const VIEW_IN_BROWSER_BYTES = 1900;
+const VIEW_IN_BROWSER_BYTES = 2200;
 const PIXEL_BYTES = 250;
 const TRACKED_LINK_OVERHEAD_BYTES = 130;
 

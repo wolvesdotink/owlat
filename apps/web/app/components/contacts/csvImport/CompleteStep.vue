@@ -27,6 +27,7 @@ const {
 	failedCount,
 	failedBatchRows,
 	unsentRows,
+	leftOutCount,
 	importedTopicId,
 	isAddToTopicOpen,
 	addToTopicId,
@@ -138,6 +139,23 @@ const {
 						'components.contacts.csvImportModal.complete.keptUnsubscribed',
 						{ count: csvImport.results.value.keptUnsubscribed },
 						csvImport.results.value.keptUnsubscribed
+					)
+				}}
+			</p>
+		</div>
+		<!-- The operator left these out on the preview; the download names each one. -->
+		<div
+			v-if="leftOutCount > 0"
+			class="mb-4 p-3 rounded-lg bg-bg-surface border border-border-default flex items-center gap-3"
+			data-testid="left-out"
+		>
+			<CircleWarningIcon class="w-5 h-5 text-text-tertiary shrink-0" />
+			<p class="text-sm text-text-secondary">
+				{{
+					t(
+						'components.contacts.csvImportModal.complete.leftOut',
+						{ count: leftOutCount },
+						leftOutCount
 					)
 				}}
 			</p>

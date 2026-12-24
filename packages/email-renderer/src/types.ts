@@ -68,8 +68,10 @@ export interface RenderOptions {
 	/**
 	 * Language of the HTML document, a BCP 47 tag such as `de` or `pt-BR`
 	 * (default: 'en'). A value that is not a language tag renders as 'en'.
+	 * `null` says the language is unknown: the document then names none, because
+	 * a wrong one makes screen readers mispronounce the text.
 	 */
-	lang?: string;
+	lang?: string | null;
 	/**
 	 * Absolute http(s) origin the renderer's own assets (the social block's
 	 * default icons) are loaded from, such as `https://app.example.com`. Unset,

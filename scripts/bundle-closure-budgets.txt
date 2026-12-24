@@ -337,6 +337,7 @@ deferred 7 components/contacts/BulkDeleteModal.vue
 deferred 27 components/contacts/CsvImportModal.vue
 deferred 8 components/contacts/ExportModal.vue
 deferred 12 components/contacts/IntegrationImportModal.vue
+deferred 7 components/contacts/csvImport/AddressCheck.vue
 deferred 5 components/contacts/integrationImport/ConfigureStep.vue
 deferred 138 components/delivery/TransactionalReadinessLine.vue
 deferred 16 components/mail/TemplateLibraryModal.vue

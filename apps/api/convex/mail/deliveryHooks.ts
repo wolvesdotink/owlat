@@ -31,6 +31,8 @@ import { FETCH_TIMEOUTS, fetchWithTimeout } from '../lib/fetchWithTimeout';
  * backscatter to a forged address.
  *
  * Returns false (suppress the auto-reply) when:
+ *   - the delivery refused one (`isAutoReplyAllowed`: trashed mail, or a return
+ *     path nothing authenticates),
  *   - the message is automated (Auto-Submitted / List-Id / Precedence / our
  *     own forward header — via isAutomatedMail),
  *   - the sender is the mailbox itself (self-send loop),
@@ -49,7 +51,9 @@ export function shouldAutoReply(args: {
 	mailboxAddress: string;
 	returnPath?: string;
 	headers: Record<string, string>;
+	isAutoReplyAllowed?: boolean;
 }): boolean {
+	if (args.isAutoReplyAllowed === false) return false;
 	if (isAutomatedMail(args.headers)) return false;
 	const fromLower = args.fromAddress.toLowerCase();
 	if (fromLower === '') return false;
@@ -143,6 +147,10 @@ export const runPostDelivery = internalAction({
 		// their targets (lower case) and when they were first held. Such a run
 		// sends no vacation reply, because the first run already decided that.
 		heldForwards: v.optional(v.object({ targets: v.array(v.string()), since: v.number() })),
+		// The delivery's verdict on a vacation reply (trashed mail and forgeable
+		// return paths get none). Optional: a job scheduled by an older deployment
+		// has none, and then only the checks below apply.
+		isAutoReplyAllowed: v.optional(v.boolean()),
 	},
 	handler: async (ctx, args) => {
 		const headers = (args.headers ?? {}) as Record<string, string>;
@@ -172,20 +180,12 @@ export const runPostDelivery = internalAction({
 		if (args.heldForwards) return;
 
 		// ── Vacation auto-reply ──────────────────────────────────────
-		// Single pure gate: automated / self-send / null-return-path (bounce) /
-		// no-sender. See shouldAutoReply for the RFC 3834 §2 rationale. Keyed off
-		// the SMTP envelope return-path, NOT the spoofable `From:` header, so a
-		// DSN with `From: MAILER-DAEMON` and no Auto-Submitted header is skipped.
-		if (
-			!shouldAutoReply({
-				fromAddress: args.fromAddress,
-				mailboxAddress: args.mailboxAddress,
-				returnPath: args.returnPath,
-				headers,
-			})
-		) {
-			return;
-		}
+		// Single pure gate: refused at delivery / automated / self-send /
+		// null-return-path (bounce) / no-sender. See shouldAutoReply for the
+		// RFC 3834 §2 rationale. Keyed off the SMTP envelope return-path, NOT the
+		// spoofable `From:` header, so a DSN with `From: MAILER-DAEMON` and no
+		// Auto-Submitted header is skipped.
+		if (!shouldAutoReply(args)) return;
 
 		const responder = await ctx.runQuery(internal.mail.vacation.internalLoad, {
 			mailboxId: args.mailboxId,
@@ -196,10 +196,22 @@ export const runPostDelivery = internalAction({
 		if (responder.startAt && now < responder.startAt) return;
 		if (responder.endAt && now > responder.endAt) return;
 
-		// Dedup window
+		// RFC 3834 §4: reply to the envelope return-path, not the spoofable
+		// `From:` header (falls back to `From:` on a legacy build that didn't
+		// thread the envelope). The null sender never reaches here — it is
+		// suppressed by shouldAutoReply above.
+		const replyTo = autoReplyRecipient({
+			fromAddress: args.fromAddress,
+			returnPath: args.returnPath,
+		});
+
+		// Dedup window, on both addresses: the one replied to, so changing the
+		// `From:` cannot draw more replies to it, and the `From:`, because a
+		// sender's return path can differ on every message (VERP, SRS, BATV).
+		const senderEmails = [...new Set([replyTo, fromLower])];
 		const lastRepliedAt = await ctx.runQuery(internal.mail.vacation.internalLastReplied, {
 			mailboxId: args.mailboxId,
-			senderEmail: fromLower,
+			senderEmails,
 		});
 		const intervalMs = responder.replyIntervalDays * 24 * 60 * 60 * 1000;
 		if (lastRepliedAt && now - lastRepliedAt < intervalMs) return;
@@ -209,14 +221,6 @@ export const runPostDelivery = internalAction({
 			return;
 		}
 
-		// RFC 3834 §4: reply to the envelope return-path, not the spoofable
-		// `From:` header (falls back to `From:` on a legacy build that didn't
-		// thread the envelope). The null sender never reaches here — it is
-		// suppressed by shouldAutoReply above.
-		const replyTo = autoReplyRecipient({
-			fromAddress: args.fromAddress,
-			returnPath: args.returnPath,
-		});
 		// RFC 3834 §3.1.5/§3.1.6: thread the reply onto the triggering message
 		// (In-Reply-To + References) so it isn't a thread-orphaning new message.
 		const threadingHeaders = autoReplyThreadingHeaders({
@@ -286,14 +290,14 @@ export const runPostDelivery = internalAction({
 			);
 			await ctx.runMutation(internal.mail.vacation.internalRecordReply, {
 				mailboxId: args.mailboxId,
-				senderEmail: fromLower,
+				senderEmails,
 			});
 			logEvent('postbox.vacation_reply.sent', {
 				correlationId,
 				outcome: 'sent',
 				detail: {
 					mailbox: redactEmailAddress(args.mailboxAddress),
-					target: redactEmailAddress(fromLower),
+					target: redactEmailAddress(replyTo),
 				},
 			});
 		} catch (err) {

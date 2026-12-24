@@ -77,8 +77,8 @@ describe('presentMarketingNotice', () => {
 
 	it('names the failing DNS check when it is known', () => {
 		expect(
-			render({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with -all' }).body
-		).toBe('mail.example.com: SPF with -all check failed');
+			render({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with ~all or -all' }).body
+		).toBe('mail.example.com: SPF with ~all or -all check failed');
 		expect(render({ kind: 'domain_dns', name: 'mail.example.com' }).body).toBe(
 			'mail.example.com: a DNS check failed'
 		);
@@ -118,6 +118,13 @@ describe('a sending stop', () => {
 		expect(render({ kind: 'sending_suspended', holdStatus: 'suspended' }).title).toBe(
 			'Sending suspended'
 		);
+		const marketing = render({
+			kind: 'sending_suspended',
+			holdStatus: 'suspended',
+			holdScope: 'marketing',
+		});
+		expect(marketing.title).toBe('Marketing sending suspended');
+		expect(marketing.body).toContain('Transactional mail and replies still go out');
 		const banned = render({ kind: 'sending_suspended', holdStatus: 'banned' });
 		expect(banned.title).toBe('Sending banned');
 		expect(banned.body).toContain('until a platform admin lifts the ban');

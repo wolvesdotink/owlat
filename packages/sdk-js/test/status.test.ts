@@ -31,6 +31,7 @@ describe('StatusResource', () => {
 			mode: 'automatic',
 			condition: {
 				trigger: 'complaint_rate',
+				stream: 'marketing',
 				domain: null,
 				currentPct: 0.3,
 				limitPct: 0.2,
@@ -43,17 +44,24 @@ describe('StatusResource', () => {
 			body: {
 				data: {
 					level: 'error',
-					reasonCode: 'sending_suspended',
-					explanation: 'Sending is suspended.',
+					reasonCode: 'marketing_suspended',
+					explanation: 'Marketing sending is suspended.',
 					fix: null,
 					domains: [],
 					rates: null,
-					sendingHold: { status: 'suspended', since: null, detail: null, lift },
+					sendingHold: {
+						status: 'suspended',
+						scope: 'marketing',
+						since: null,
+						detail: null,
+						lift,
+					},
 				},
 			},
 			headers: TEST_RATE_LIMIT_HEADERS,
 		});
 		const status = await createTestClient().status.get();
+		expect(status.sendingHold?.scope).toBe('marketing');
 		expect(status.sendingHold?.lift).toEqual(lift);
 		expect(status.sendingHold?.lift.condition?.limitPct).toBe(0.2);
 	});

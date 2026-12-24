@@ -255,6 +255,7 @@ describe('EmailErrorCode + isRetryableErrorCode', () => {
 			'AMBIGUOUS_TIMEOUT',
 			'AUTH_FAILED',
 			'CONTENT_REJECTED',
+			'FILES_NOT_ACCEPTED_YET',
 			'INVALID_RECIPIENT',
 			'INVALID_SENDER',
 			'RATE_LIMIT',
@@ -278,6 +279,7 @@ describe('EmailErrorCode + isRetryableErrorCode', () => {
 		// through a provider-attempt retry of the withdrawn one.
 		expect(isRetryableErrorCode(EmailErrorCode.ROUTING_DEFERRED)).toBe(false);
 		expect(isRetryableErrorCode(EmailErrorCode.ROUTING_LEASE_UNREADABLE)).toBe(false);
+		expect(isRetryableErrorCode(EmailErrorCode.FILES_NOT_ACCEPTED_YET)).toBe(false);
 		expect(isRetryableErrorCode(EmailErrorCode.UNKNOWN)).toBe(false);
 	});
 });

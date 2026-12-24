@@ -16,6 +16,7 @@ import { isMarketingOnlyBlockReason } from '../suppressionMirror';
 import { scheduleSuppressionMirror } from '../suppressionMirrorScheduler';
 import { supersedesBlockedRow } from '../../blockedEmails/lookup';
 import type { TransportOutcomeEvent } from '../../analytics/transportOutcomes';
+import type { MailStream } from '../../analytics/reputationEnforcement';
 import type { SendRef } from './types';
 import type { SendTimeGroup } from '../../lib/validators/sendTime';
 import { sendTimeStatDelta, type SendTimeEngagementEffect } from './sendTimeEffects';
@@ -108,6 +109,9 @@ export type Effect =
 			kind: 'reputation_update';
 			eventType: 'send' | 'deliver' | 'bounce' | 'hard_bounce' | 'complaint';
 			domain?: string;
+			stream: MailStream;
+			/** A hard bounce the receiver gave our IP or domain, not the address. */
+			isSenderRefusal?: true;
 	  }
 	| {
 			// Per-cell, per-arm DELIVERABILITY counter. Reuses this
@@ -337,6 +341,8 @@ export async function applyEffects(
 				await ctx.scheduler.runAfter(0, internal.analytics.sendingReputation.recordEvent, {
 					eventType: effect.eventType,
 					...(effect.domain ? { domain: effect.domain } : {}),
+					stream: effect.stream,
+					...(effect.isSenderRefusal ? { isSenderRefusal: true } : {}),
 				});
 				break;
 			}

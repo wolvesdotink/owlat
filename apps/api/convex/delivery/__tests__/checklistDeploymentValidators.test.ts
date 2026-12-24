@@ -65,7 +65,12 @@ function context(dnsblCheckedAt?: number): ChecklistVerificationContext {
 }
 
 describe('the warm-up check', () => {
-	function rampContext(overrides: { phase?: string; bounceRate?: number; deferralRate?: number }) {
+	function rampContext(overrides: {
+		phase?: string;
+		sentToday?: number;
+		bounceRate?: number;
+		deferralRate?: number;
+	}) {
 		const snapshot = context();
 		snapshot.warming = {
 			...snapshot.warming!,
@@ -75,6 +80,7 @@ describe('the warm-up check', () => {
 					...snapshot.warming!.ips[0]!,
 					phase: overrides.phase ?? 'ramp',
 					currentDay: 6,
+					sentToday: overrides.sentToday ?? 400,
 					bounceRate: overrides.bounceRate ?? 0.005,
 					deferralRate: overrides.deferralRate ?? 0.02,
 				},
@@ -96,6 +102,16 @@ describe('the warm-up check', () => {
 		await expect(
 			observeDeploymentCheck('deployment.warmup', rampContext({ deferralRate: 0.2 }), false)
 		).resolves.toMatchObject({ status: 'warn' });
+	});
+
+	it('passes high rates on fewer attempts than the MTA judges a day on', async () => {
+		await expect(
+			observeDeploymentCheck(
+				'deployment.warmup',
+				rampContext({ sentToday: 4, deferralRate: 0.25 }),
+				false
+			)
+		).resolves.toMatchObject({ status: 'pass' });
 	});
 });
 

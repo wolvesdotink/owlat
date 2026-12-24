@@ -22,6 +22,7 @@ export type SuspensionLiftView =
 			mode: 'automatic';
 			code: TriggerCode;
 			domain?: string;
+			stream?: 'transactional';
 			limit: number;
 			current: number | null;
 			isClear: boolean;
@@ -33,11 +34,13 @@ export type SuspensionLiftView =
 /** What a platform admin's lift pauses (`getOrganizationDetail.settings.reputationCheckHold`). */
 export interface ReputationCheckHoldView {
 	until: number;
-	triggers: ReadonlyArray<{ code: TriggerCode; domain?: string }>;
+	triggers: ReadonlyArray<{ code: TriggerCode; domain?: string; stream?: 'transactional' }>;
 }
 
 /** The sending part of `getOrganizationDetail.settings` the operator console shows. */
 export interface SendingStatusView {
+	/** What the status stops: marketing mail alone, or all mail. */
+	sendingStopScope?: 'marketing' | 'all' | null;
 	suspensionLift?: SuspensionLiftView | null;
 	reputationCheckHold?: ReputationCheckHoldView | null;
 	isSendingResumeManual?: boolean;
@@ -72,10 +75,16 @@ export function suspensionLiftText(
 			},
 		};
 	}
-	return {
-		key: lift.code === 'bounce_rate' ? `${PREFIX}.lift.bounce` : `${PREFIX}.lift.complaint`,
-		params,
-	};
+	const metric = lift.code === 'bounce_rate' ? 'bounce' : 'complaint';
+	const mail = lift.stream === 'transactional' ? 'Transactional' : '';
+	return { key: `${PREFIX}.lift.${metric}${mail}`, params };
+}
+
+/** A Gmail rate is named by its domain alone, whichever mail it was put down to. */
+function triggerKey(trigger: ReputationCheckHoldView['triggers'][number]): string {
+	return trigger.stream === 'transactional' && trigger.code !== 'gmail_spam_rate'
+		? `${trigger.code}_transactional`
+		: trigger.code;
 }
 
 /** "The automatic check is paused for the bounce rate until 27 Nov 2026 …" */
@@ -87,7 +96,7 @@ export function reputationHoldText(
 	const triggers = hold.triggers
 		.map((trigger) =>
 			resolveLocalized(i18n, {
-				key: `${PREFIX}.trigger.${trigger.code}`,
+				key: `${PREFIX}.trigger.${triggerKey(trigger)}`,
 				params: { domain: trigger.domain ?? '' },
 			})
 		)

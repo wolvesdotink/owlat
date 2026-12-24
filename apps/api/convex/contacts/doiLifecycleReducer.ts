@@ -32,6 +32,11 @@ export type TransitionInput =
 			ttlMs: number;
 			siteUrl?: string;
 			/**
+			 * The public form the signup came through. Its confirmation mail then
+			 * counts against that form's mail cap and may wait for a free slot.
+			 */
+			formEndpointId?: Id<'formEndpoints'>;
+			/**
 			 * Open a new consent episode for a contact whose earlier confirmation
 			 * a global opt-out has since ended. Sanctions `confirmed → pending`,
 			 * and only while `contacts.unsubscribedAt` is set; refused otherwise.
@@ -59,6 +64,7 @@ export const transitionInputValidator = v.union(
 		token: v.string(),
 		ttlMs: v.number(),
 		siteUrl: v.optional(v.string()),
+		formEndpointId: v.optional(v.id('formEndpoints')),
 		reopen: v.optional(v.boolean()),
 	}),
 	// Admin-attest variant declared before the plain `{ to: 'confirmed', at }`
@@ -117,6 +123,8 @@ type ContactActivityEffect = {
 export type Effect =
 	| {
 			kind: 'send_confirmation_email';
+			contactId: Id<'contacts'>;
+			formEndpointId: Id<'formEndpoints'> | undefined;
 			email: string;
 			firstName: string | undefined;
 			token: string;
@@ -257,6 +265,8 @@ export function reducePending(
 	if (args.siteUrl && contact.email) {
 		effects.push({
 			kind: 'send_confirmation_email',
+			contactId: contact._id,
+			formEndpointId: args.formEndpointId,
 			email: contact.email,
 			firstName: contact.firstName,
 			token: args.token,

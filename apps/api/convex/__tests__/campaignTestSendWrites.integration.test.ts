@@ -15,6 +15,7 @@ import {
 	createTestDomain,
 	createTestEmailTemplate,
 	createTestInstanceSettings,
+	createTestTransactionalEmail,
 } from './factories';
 
 vi.mock('../lib/sessionOrganization', async () => {
@@ -22,6 +23,7 @@ vi.mock('../lib/sessionOrganization', async () => {
 	const session = { userId: 'member-1', role: 'owner', activeOrganizationId: 'org-1' };
 	return {
 		...actual,
+		requireOrgPermission: vi.fn().mockResolvedValue(session),
 		requireOrgMember: vi.fn().mockResolvedValue(session),
 		isActiveOrgMember: vi.fn().mockResolvedValue(true),
 		getUserIdFromSession: vi.fn().mockResolvedValue(session.userId),
@@ -131,6 +133,12 @@ async function spendBurstOnOutsiders(send: () => Promise<unknown>) {
 		await expect(send()).rejects.toThrow(/only be sent to your organization's own member/);
 	}
 }
+
+const textBlock = (id: string, html: string, extra: Record<string, unknown> = {}) => ({
+	id,
+	type: 'text',
+	content: { html, ...extra },
+});
 
 describe('sendTestEmail', () => {
 	it('queues one test Send, seeds the default sender and schedules its retention', async () => {
@@ -252,7 +260,7 @@ describe('sendTestEmail', () => {
 
 describe('sendTestEmailFromTemplate', () => {
 	const preview = {
-		htmlContent: '<p>Hi {{firstName}}</p>',
+		content: JSON.stringify([textBlock('b1', '<p>Hi {{firstName}}</p>')]),
 		subject: 'Preview {{firstName}}',
 		fromEmail: 'news@example.com',
 		fromName: 'Example News',
@@ -304,6 +312,183 @@ describe('sendTestEmailFromTemplate', () => {
 		).rejects.toThrow(
 			/Failed to send test emails: ann@example\.com: No email delivery provider.*bob@example\.com: No email delivery provider/
 		);
+		expect((await written(t)).sends).toEqual([]);
+	});
+});
+
+describe('sendTestEmailFromTemplate renders what a send delivers', () => {
+	const from = { fromEmail: 'news@example.com', testEmails: ['ann@example.com'] };
+
+	/** The html and text of the one test Send `run` queues. */
+	async function queuedTemplate(run: () => Promise<unknown>) {
+		const { transactionalEmailPool } = await import('../delivery/workpool');
+		const enqueueAction = vi.mocked(transactionalEmailPool.enqueueAction);
+		enqueueAction.mockClear();
+		await run();
+		expect(enqueueAction.mock.calls).toHaveLength(1);
+		const args = enqueueAction.mock.calls[0]?.[2] as {
+			envelopeInput: { template: { htmlContent: string; plainTextContent: string } };
+		};
+		return args.envelopeInput.template;
+	}
+
+	it('sends the unsaved blocks exactly as a save of them is stored, personalized', async () => {
+		const { t } = await setup();
+		const templateId = await t.run(async (ctx) => {
+			const settings = await ctx.db.query('instanceSettings').first();
+			await ctx.db.patch(settings!._id, {
+				emailTheme: {
+					primaryColor: '#123456',
+					fontFamily: 'Georgia, serif',
+					backgroundColor: '#fafafa',
+				},
+			});
+			return await ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({
+					status: 'draft',
+					// No footer, so the test is the stored body and nothing else.
+					type: 'transactional',
+					content: JSON.stringify([textBlock('b1', '<p>Saved text</p>')]),
+					previewText: 'Preview for {{firstName}}',
+					defaultLanguage: 'ar',
+				})
+			);
+		});
+		const content = JSON.stringify([
+			textBlock('b1', '<p>Hi {{firstName}}<img src="x" onerror="alert(1)"></p>'),
+			{ id: 'b2', type: 'button', content: { text: 'Open', url: 'https://example.com' } },
+		]);
+
+		const sent = await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				templateId,
+				content,
+				subject: 'Draft',
+				sampleData: { firstName: 'Sam' },
+			})
+		);
+		expect((await t.run((ctx) => ctx.db.get(templateId)))!.content).toContain('Saved text');
+
+		await t.mutation(api.emailTemplates.emails.update, { templateId, content });
+		const saved = (await t.run((ctx) => ctx.db.get(templateId)))!;
+		const personalized = (body: string) => body.replaceAll('{{firstName}}', 'Sam');
+		expect(sent.htmlContent).toBe(personalized(saved.htmlContent!));
+		expect(sent.plainTextContent).toBe(personalized(saved.plainTextContent!));
+		expect(sent.htmlContent).toContain('Hi Sam');
+		expect(sent.htmlContent).toContain('dir="rtl"');
+		expect(sent.htmlContent).not.toContain('onerror');
+	});
+
+	it('carries the marketing footer once, in the language of the email', async () => {
+		vi.stubEnv('SITE_URL', 'https://app.example.com');
+		const { t } = await setup();
+		const templateId = await t.run((ctx) =>
+			ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({ type: 'marketing', defaultLanguage: 'de' })
+			)
+		);
+
+		const sent = await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				templateId,
+				content: JSON.stringify([textBlock('b1', '<p>Hallo</p>')]),
+				subject: 'Entwurf',
+			})
+		);
+
+		expect(sent.htmlContent.match(/unsubscribe\?preview=test/g)).toHaveLength(1);
+		expect(sent.htmlContent).toContain('Abmelden');
+		expect(sent.htmlContent).toContain('lang="de"');
+	});
+
+	it('resolves a transactional email against the sample data, lists included', async () => {
+		const { t } = await setup();
+		const transactionalEmailId = await t.run((ctx) =>
+			ctx.db.insert(
+				'transactionalEmails',
+				createTestTransactionalEmail({
+					status: 'draft',
+					fromEmail: 'news@example.com',
+					dataVariablesSchema: { items: 'array', isExpress: 'boolean' },
+				})
+			)
+		);
+
+		const sent = await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				transactionalEmailId,
+				content: JSON.stringify([
+					textBlock('line', '<p>{{item.name}} no. {{$index}}</p>', {
+						repeat: { variable: 'items', itemAlias: 'item' },
+					}),
+					textBlock('fast', '<p>Express</p>', {
+						condition: { variable: 'isExpress', operator: 'equals', value: 'true' },
+					}),
+					textBlock('slow', '<p>Standard</p>', {
+						condition: { variable: 'isExpress', operator: 'notEquals', value: 'true' },
+					}),
+				]),
+				subject: 'Order',
+				previewText: 'Your {{isExpress}} order',
+				dataVariables: { items: '[{"name":"Tent"},{"name":"<b>Stove</b>"}]', isExpress: 'true' },
+			})
+		);
+
+		for (const body of [sent.htmlContent, sent.plainTextContent]) {
+			expect(body).toContain('Tent no. 0');
+			expect(body).toContain('no. 1');
+			expect(body).toContain('Express');
+			expect(body).not.toContain('Standard');
+			expect(body).not.toContain('owlat:');
+		}
+		expect(sent.htmlContent).toContain('&lt;b&gt;Stove&lt;/b&gt;');
+		expect(sent.htmlContent).toContain('Your true order');
+	});
+
+	it("sends the author's own text body when the editor has one", async () => {
+		const { t } = await setup();
+		const sent = await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				content: JSON.stringify([textBlock('b1', '<p>Hi</p>')]),
+				subject: 'Block',
+				plainTextOverride: 'Written by hand for {{firstName}}',
+				sampleData: { firstName: 'Sam' },
+			})
+		);
+		expect(sent.plainTextContent).toBe('Written by hand for Sam');
+	});
+
+	it('needs the permission a save needs, and queues nothing without it', async () => {
+		const { t } = await setup();
+		const { requireOrgPermission } = await import('../lib/sessionOrganization');
+		vi.mocked(requireOrgPermission).mockRejectedValueOnce(new Error('forbidden'));
+
+		await expect(
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				content: '[]',
+				subject: 'Draft',
+			})
+		).rejects.toThrow('forbidden');
+		expect(vi.mocked(requireOrgPermission).mock.lastCall?.[1]).toBe('templates:manage');
+		expect((await written(t)).sends).toEqual([]);
+	});
+
+	it('never sends html from the client: an editor that sends no blocks must reload', async () => {
+		const { t } = await setup();
+		await expect(
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				htmlContent: '<p>Client html</p>',
+				subject: 'Draft',
+			})
+		).rejects.toThrow(/Reload the page/);
 		expect((await written(t)).sends).toEqual([]);
 	});
 });

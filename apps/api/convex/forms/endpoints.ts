@@ -15,6 +15,7 @@ import { isFeatureEnabled } from '../lib/featureFlags';
 import { spendPublicTokenFailure } from '../lib/publicRateLimit';
 import { capabilityKey, MAX_TOKEN_LENGTH } from '../lib/publicTokenPolicy';
 import { formFieldValidator } from '../lib/convexValidators';
+import { dropWaitingConfirmations, wasConfirmationDropped } from './confirmationQueue';
 import type { TransitionOutcome as DoiTransitionOutcome } from '../contacts/doiLifecycle';
 import { findContactByConfirmationToken, isFormTokenDisabled } from '../contacts/doiLifecycle';
 
@@ -139,7 +140,7 @@ export const update = formsMutation({
 
 		const { formEndpointId, ...updates } = args;
 
-		await getOrThrow(ctx, formEndpointId, 'Form endpoint');
+		const form = await getOrThrow(ctx, formEndpointId, 'Form endpoint');
 
 		// Build update object with only provided fields
 		const updateData: Record<string, unknown> = {
@@ -158,6 +159,7 @@ export const update = formsMutation({
 		if (updates.doubleOptIn !== undefined) updateData['doubleOptIn'] = updates.doubleOptIn;
 
 		await ctx.db.patch(formEndpointId, updateData);
+		if (updates.isActive === false) await dropWaitingConfirmations(ctx, form, Date.now());
 
 		return formEndpointId;
 	},
@@ -248,7 +250,10 @@ export const getSubmissions = formsQuery({
 
 		// Omit the DOI confirmationToken — it is a capability that confirms the
 		// subscription; the member-facing submission list must not expose it.
-		return submissions.map(({ confirmationToken: _confirmationToken, ...rest }) => rest);
+		// A mail that was dropped while it waited has no send time to show.
+		return submissions.map(({ confirmationToken: _confirmationToken, ...rest }) =>
+			wasConfirmationDropped(form, rest) ? { ...rest, confirmationEmailSentAt: undefined } : rest
+		);
 	},
 });
 

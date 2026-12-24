@@ -11,7 +11,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { newBetterAuthHarness } from './testModules';
 import { _resetSingletonOrgCacheForTests } from '../lib/sessionOrganization';
 import { components, internal } from '../_generated/api';
-import { isSendingAllowed } from '../workspaces/abuseGate';
+import { isStreamSendingAllowed, sendingStopScope } from '../workspaces/abuseGate';
 import { CAMPAIGN_ALERT_RECEIPT_RETENTION_MS } from '../workspaces/abuseStatus';
 
 vi.mock('../lib/contactCountHelpers', async () => {
@@ -466,10 +466,12 @@ describe('abuseStatus — suspend and resume', () => {
 		expect(await noticeKinds(t)).toEqual(['sending_suspended']);
 	});
 
-	it('a platform admin who re-imposes an automatic suspension takes it over', async () => {
+	it('a platform admin who re-imposes an automatic suspension takes it over, and it stops all mail', async () => {
 		const t = await harness();
 		await seedSettings(t, {
 			abuseStatus: 'suspended',
+			abuseStatusChangedAt: 1,
+			sendingStoppedAt: 1,
 			abuseStatusChangedBy: 'system',
 			abuseStatusTrigger: { code: 'bounce_rate' },
 		});
@@ -483,8 +485,12 @@ describe('abuseStatus — suspend and resume', () => {
 			expect(s?.abuseStatusTrigger).toBeUndefined();
 			expect(s?.abuseStatusChangedBy).toBe('admin-1');
 			expect(s?.abuseStatusReason).toBe('keep it off');
+			expect(sendingStopScope(s)).toBe('all');
+			// The stretch keeps its start; only the change time moves.
+			expect(s?.sendingStoppedAt).toBe(1);
+			expect(s?.abuseStatusChangedAt).toBeGreaterThan(1);
 		});
-		expect(await noticeKinds(t)).toEqual([]);
+		expect(await noticeKinds(t)).toEqual(['sending_suspended']);
 	});
 
 	it('a manual lift is audited with its hold and notifies', async () => {
@@ -504,7 +510,7 @@ describe('abuseStatus — suspend and resume', () => {
 				totalSent: 1000,
 				totalDelivered: 880,
 				totalBounced: 120,
-				totalHardBounced: 0,
+				totalHardBounced: 120,
 				totalComplaints: 0,
 				lastCalculatedAt: Date.now(),
 			});
@@ -546,17 +552,35 @@ describe('abuseStatus — suspend and resume', () => {
 // abuseGate — read predicates
 // ============================================================
 
-describe('abuseGate.isSendingAllowed', () => {
-	it('allows clean / warned / null / undefined', () => {
-		expect(isSendingAllowed('clean')).toBe(true);
-		expect(isSendingAllowed('warned')).toBe(true);
-		expect(isSendingAllowed(null)).toBe(true);
-		expect(isSendingAllowed(undefined)).toBe(true);
-	});
+describe('abuseGate — what a status stops', () => {
+	const marketing = { code: 'complaint_rate' } as const;
+	const transactional = { code: 'complaint_rate', stream: 'transactional' } as const;
 
-	it('blocks suspended and banned', () => {
-		expect(isSendingAllowed('suspended')).toBe(false);
-		expect(isSendingAllowed('banned')).toBe(false);
+	it.each([
+		['a missing row', null, null],
+		['a missing status', {}, null],
+		['clean', { abuseStatus: 'clean' }, null],
+		['a warning', { abuseStatus: 'warned', abuseStatusTrigger: marketing }, null],
+		[
+			'an automatic suspension on marketing numbers',
+			{ abuseStatus: 'suspended', abuseStatusTrigger: marketing },
+			'marketing',
+		],
+		[
+			'an automatic suspension on transactional numbers',
+			{ abuseStatus: 'suspended', abuseStatusTrigger: transactional },
+			'all',
+		],
+		['a suspension without a trigger', { abuseStatus: 'suspended' }, 'all'],
+		[
+			'a ban, whatever trigger is stored',
+			{ abuseStatus: 'banned', abuseStatusTrigger: marketing },
+			'all',
+		],
+	] as const)('%s', (_label, settings, scope) => {
+		expect(sendingStopScope(settings)).toBe(scope);
+		expect(isStreamSendingAllowed(settings, 'marketing')).toBe(scope === null);
+		expect(isStreamSendingAllowed(settings, 'transactional')).toBe(scope !== 'all');
 	});
 });
 

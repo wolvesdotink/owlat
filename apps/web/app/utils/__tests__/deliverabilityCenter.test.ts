@@ -29,7 +29,7 @@ function domainItem(
 	return {
 		id: 'domain.spf',
 		title: 'Tell the world who may send for your domain',
-		protocol: 'SPF with -all',
+		protocol: 'SPF with ~all or -all',
 		severity: 'blocking',
 		impact: 'SPF authorizes Owlat.',
 		docsHref: '/guide/deliverability',

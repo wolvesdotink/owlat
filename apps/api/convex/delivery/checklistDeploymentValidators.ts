@@ -38,29 +38,32 @@ export const OUTBOUND_IDENTITY_MAX_AGE_MS = 75 * 60_000;
 
 /**
  * A ramp in progress is the intended state, not a finding: it passes while no
- * active address is halted (`plateau`) or past the thresholds at which the MTA
- * steps its schedule back. Only a halted or regressing ramp needs attention.
+ * active address is halted (`plateau`) or on course for the MTA to step its
+ * schedule back. The MTA decides that on the completed day and only from a
+ * minimum sample; the rows hold the running day, so this is a warning ahead of
+ * the verdict. `sentToday` counts attempts, refused and deferred ones included.
  */
 function observeWarmup(
 	warming: NonNullable<ChecklistVerificationContext['warming']>
 ): ChecklistObservation {
-	const { deceleration } = ADAPTIVE_WARMING_POLICY;
+	const { deceleration, halt, minimumSampleAttempts } = ADAPTIVE_WARMING_POLICY;
 	const warmingIps = warming.ips.filter((entry) => entry.active && entry.phase !== 'graduated');
 	const halted =
 		warming.phase === 'plateau' || warmingIps.some((entry) => entry.phase === 'plateau');
 	const regressing = warmingIps.some(
 		(entry) =>
-			entry.bounceRate > deceleration.bounceRateExclusiveMin ||
-			entry.deferralRate > deceleration.deferralRateExclusiveMin
+			entry.sentToday >= minimumSampleAttempts &&
+			(entry.bounceRate > deceleration.bounceRateExclusiveMin ||
+				entry.deferralRate > deceleration.deferralRateExclusiveMin)
 	);
 	const progress = `${warming.totalSentToday}/${warming.totalDailyCap} sent today.`;
 	return checklistObservation(
 		'mta.warming',
 		halted || regressing ? 'warn' : 'pass',
 		halted
-			? `Warm-up is halted. ${progress}`
+			? `Warm-up is halted: the daily limit cannot grow until ${halt.cleanDaysToResume} clean sending days have passed. ${progress}`
 			: regressing
-				? `Warm-up is stepping back because bounces or deferrals are too high. ${progress}`
+				? `Bounces or deferrals are too high today, so warm-up steps back tomorrow unless they drop. ${progress}`
 				: warming.phase === 'graduated'
 					? `Warm-up is complete. ${progress}`
 					: `Warm-up is progressing normally. ${progress}`,
