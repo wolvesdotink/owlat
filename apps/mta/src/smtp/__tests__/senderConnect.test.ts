@@ -84,8 +84,22 @@ describe('sendToMx connection handling', () => {
 		});
 
 		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
 		expect(acquireMock).not.toHaveBeenCalled();
 		expect(connectMock).not.toHaveBeenCalled();
+	});
+
+	it('keeps the recipient when the lease is revoked during MX discovery', async () => {
+		leaseValidMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+		const result = await sendToMx(createJob(), config, redis, '10.0.0.1', {
+			ip: '10.0.0.1',
+			eligibilityGeneration: 7,
+		});
+
+		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
+		expect(acquireMock).not.toHaveBeenCalled();
 	});
 
 	it('closes an acquired connection when its source IP is quarantined before MAIL FROM', async () => {
@@ -102,6 +116,7 @@ describe('sendToMx connection handling', () => {
 		});
 
 		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
 		expect(acquireMock).toHaveBeenCalledTimes(1);
 		expect(connectMock).toHaveBeenCalledTimes(1);
 		expect(sendEnvelopeMock).not.toHaveBeenCalled();

@@ -1,14 +1,26 @@
 /**
- * How a bounce's typed fields name WHO IT IS ABOUT ({@link BounceCause}): the
- * one rule the MTA's SMTP and DSN classifiers and Convex's relay adapters share,
- * so a `5.7.1` reads the same whichever path reported it.
+ * WHO A REFUSAL IS ABOUT ({@link BounceCause}): our sending identity, or the
+ * recipient. The one set of rules for a reply to our own SMTP session, for a DSN
+ * and for a bounce a relay reports, so a refusal reads the same whichever path
+ * reported it.
  *
- * Typed fields only: an RFC 3463 enhanced status code, and a relay's own
- * documented bounce vocabulary. Never the prose around them, which names spam
- * and blocklists in "user unknown" replies as often as in real blocks.
+ * A bounce about the sender ends the attempt like any other, and still trains
+ * the breaker, the throttle, warming and the ramp, but it must never suppress
+ * the address: one blocklisting or one DKIM outage would otherwise wipe every
+ * recipient at the affected providers off the list.
+ *
+ * Typed fields come first: the stage the reply came at, the RFC 3463 enhanced
+ * status code, and a relay's own documented bounce vocabulary. The wording
+ * decides only where those name nobody, because prose names spam and blocklists
+ * in "user unknown" replies as often as in real blocks.
  */
 
-import type { BounceCause } from './smtpBlockCategories';
+import {
+	isVolumePressureCategory,
+	SMTP_BLOCK_CATEGORIES,
+	type BounceCause,
+} from './smtpBlockCategories';
+import { classifySmtpResponse, type SmtpClassification } from './smtpClassifier';
 
 /**
  * X.7.x codes that are about the recipient's mailbox rather than our identity:
@@ -42,31 +54,104 @@ export function enhancedCodeCause(enhancedCode: string | undefined): BounceCause
 }
 
 /**
- * The enhanced status code of an SMTP reply quoted as a diagnostic, e.g.
- * `5.7.1` from `smtp; 550 5.7.1 Client host blocked` (the RFC 3464
- * `Diagnostic-Code` form) or from a bare `550 5.7.1 ...`. Anchored to the
- * start of the text after the reply code, so a code that merely appears in the
- * prose is not read.
+ * The cause of a refusal the receiver answered with.
+ *
+ * Precedence, most authoritative first:
+ *  1. a reply given before RCPT TO was accepted is about the sender;
+ *  2. an enhanced code that names a party decides;
+ *  3. a block category (spam verdict, sender policy, IP identity) or a rate
+ *     limit is the sender's;
+ *  4. a reply after RCPT TO was accepted is the sender's, unless the classifier
+ *     found it about the mailbox (unknown or full);
+ *  5. anything else is the recipient's.
+ *
+ * Rule 4 leans towards keeping the address, because the two mistakes differ in
+ * cost: a wrong suppression loses a valid recipient for good and nobody notices,
+ * a missed one costs another bounce on the next send. Servers that look up the
+ * user only after DATA mostly name it with a 5.1.x code (rule 2); the
+ * classifier's `recipientUnknown` covers those that say it only in words.
+ *
+ * The code outranks the category because the category is matched from prose: a
+ * `5.1.1` whose text happens to say "spam" is still an unknown user. A refusal
+ * with no stage is either synthetic (no MX, Null MX, no SMTPUTF8) or was
+ * reported to us without it, and stays the recipient's.
  */
+export function smtpRefusalCause(refusal: {
+	stage: 'before-recipient' | 'after-recipient' | undefined;
+	enhancedCode: string | undefined;
+	classification: Pick<SmtpClassification, 'category' | 'recipientUnknown'>;
+}): BounceCause {
+	if (refusal.stage === 'before-recipient') return 'sender';
+	const fromCode = enhancedCodeCause(refusal.enhancedCode);
+	if (fromCode !== undefined) return fromCode;
+	const { category, recipientUnknown } = refusal.classification;
+	if (SMTP_BLOCK_CATEGORIES.has(category) || isVolumePressureCategory(category)) return 'sender';
+	if (recipientUnknown || category === 'mailbox_full') return 'recipient';
+	return refusal.stage === 'after-recipient' ? 'sender' : 'recipient';
+}
+
+/** An SMTP reply quoted by whoever talked to the receiver. */
+export interface SmtpReply {
+	/** Absent when the reporter kept only the wording. */
+	code?: number;
+	enhancedCode?: string;
+	text: string;
+}
+
+/**
+ * The remote server's reply in a diagnostic, taken apart: `smtp; 550 5.7.1
+ * Client host blocked` (the RFC 3464 `Diagnostic-Code` form) or a bare
+ * `550 5.7.1 ...`. Any other diagnostic type (`X-Postfix`, `X-Exim`) is the
+ * reporting MTA's own text and is not read. The enhanced code is anchored to the
+ * reply code, so one that merely appears in the prose is not read either.
+ */
+export function readSmtpReply(diagnostic: string | undefined): SmtpReply | undefined {
+	const reply = /^\s*(?:smtp\s*;\s*)?([245]\d\d)[ \t-]+(\S[^]*)$/i.exec(diagnostic ?? '');
+	if (!reply?.[1] || reply[2] === undefined) return undefined;
+	const enhancedCode = /^[245]\.\d{1,3}\.\d{1,3}\b/.exec(reply[2])?.[0];
+	return {
+		code: Number(reply[1]),
+		...(enhancedCode === undefined ? {} : { enhancedCode }),
+		text: reply[2],
+	};
+}
+
+/** The enhanced status code of the reply in a diagnostic ({@link readSmtpReply}). */
 export function smtpReplyEnhancedCode(diagnostic: string | undefined): string | undefined {
-	if (!diagnostic) return undefined;
-	return /^[ \t]*(?:smtp[ \t]*;[ \t]*)?[245]\d\d[ \t-]+([245]\.\d{1,3}\.\d{1,3})\b/i.exec(
-		diagnostic
-	)?.[1];
+	return readSmtpReply(diagnostic)?.enhancedCode;
+}
+
+/**
+ * The cause of a refusal somebody else reported to us, from the report's own
+ * `Status` and the reply it quotes. Without a code that names a party, the reply
+ * is judged like a reply to our own session. The report does not say which
+ * command it answered, so there is no stage to read.
+ */
+export function reportedRefusalCause(
+	status: string | undefined,
+	reply: SmtpReply | undefined
+): BounceCause {
+	const causeCode = causeCodeOf(status, reply);
+	if (reply === undefined) return enhancedCodeCause(causeCode) ?? 'recipient';
+	return smtpRefusalCause({
+		stage: undefined,
+		enhancedCode: causeCode,
+		classification: classifySmtpResponse(reply.code, reply.text, reply.enhancedCode),
+	});
 }
 
 /**
  * The code that decides the cause, from a DSN-style `Status` and the reply the
  * remote server gave. A specific status is authoritative; a generic `X.0.0`
- * names nobody, so the remote server's own code from the diagnostic decides.
+ * names nobody, so the remote server's own code decides.
  */
 export function causeCodeOf(
 	status: string | undefined,
-	diagnostic: string | undefined
+	reply: SmtpReply | undefined
 ): string | undefined {
 	const specific = status !== undefined && /^[245]\.\d{1,3}\.\d{1,3}$/.test(status);
 	if (specific && !/^[245]\.0\.0$/.test(status)) return status;
-	return smtpReplyEnhancedCode(diagnostic) ?? (specific ? status : undefined);
+	return reply?.enhancedCode ?? (specific ? status : undefined);
 }
 
 /**
@@ -84,7 +169,9 @@ export type RelayBounceVerdict = BounceCause | 'address-failed' | 'unattributed'
 /**
  * The cause of a bounce a relay reported. Its own verdict on a named party
  * decides; otherwise an enhanced status code that names a party; otherwise the
- * address is the recipient's problem only when the relay reported it failed.
+ * address is the recipient's problem only when the relay reported it failed and
+ * the receiver's reply does not refuse us ({@link reportedRefusalCause}).
+ * `status` is the DSN status, `diagnostic` the receiver's reply.
  *
  * An unattributed bounce is `sender`, the cause that never blocklists and never
  * advances the soft-bounce counter: a relay that cannot say the address is bad
@@ -93,10 +180,11 @@ export type RelayBounceVerdict = BounceCause | 'address-failed' | 'unattributed'
  */
 export function relayBounceCause(
 	verdict: RelayBounceVerdict,
-	enhancedCode: string | undefined
+	report: { status?: string | undefined; diagnostic?: string | undefined }
 ): BounceCause {
 	if (verdict === 'recipient' || verdict === 'sender') return verdict;
-	const fromCode = enhancedCodeCause(enhancedCode);
-	if (fromCode !== undefined) return fromCode;
-	return verdict === 'address-failed' ? 'recipient' : 'sender';
+	const reply = readSmtpReply(report.diagnostic);
+	return verdict === 'address-failed'
+		? reportedRefusalCause(report.status, reply)
+		: (enhancedCodeCause(causeCodeOf(report.status, reply)) ?? 'sender');
 }

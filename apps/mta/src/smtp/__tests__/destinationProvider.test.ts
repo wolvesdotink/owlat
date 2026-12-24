@@ -18,6 +18,8 @@ describe('MX-derived destination provider identity', () => {
 	it('matches provider suffixes on DNS label boundaries', () => {
 		expect(providerFromMxHostnames(['aspmx.l.google.com.'])).toBe('gmail');
 		expect(providerFromMxHostnames(['tenant.mail.protection.outlook.com'])).toBe('microsoft');
+		expect(providerFromMxHostnames(['example-com.mail.eo.outlook.com'])).toBe('microsoft');
+		expect(providerFromMxHostnames(['mx.outlook.com.attacker.example'])).toBe('other');
 		expect(providerFromMxHostnames(['mx-biz.mail.am0.yahoodns.net'])).toBe('yahoo');
 		expect(providerFromMxHostnames(['google.com.attacker.example'])).toBe('other');
 		expect(providerFromMxHostnames(['aspmx.l.google.com', 'mx.attacker.example'])).toBe('other');

@@ -1,7 +1,7 @@
 /** Emailit event semantics. Authentication is supplied by the host verifier registry. */
 import { v, type Infer } from 'convex/values';
 import { classifyBounceMessage } from '@owlat/shared/bounceClassification';
-import { relayBounceCause, smtpReplyEnhancedCode } from '@owlat/shared/bounceCause';
+import { relayBounceCause } from '@owlat/shared/bounceCause';
 import type { InboundEvent, InboundEventOf } from '../types';
 import { decodeWebhookBody, decodeWebhookValue } from './webhookBody';
 
@@ -178,7 +178,7 @@ export const emailitAdapter = {
 					at,
 					providerType,
 					bounceType: classifyBounceMessage(bounceMessage),
-					bounceCause: relayBounceCause('unattributed', smtpReplyEnhancedCode(bounceMessage)),
+					bounceCause: relayBounceCause('unattributed', { diagnostic: bounceMessage }),
 					...(bounceMessage ? { bounceMessage } : {}),
 				};
 			}

@@ -16162,6 +16162,10 @@
 				"summary": "The receiving server doesn't accept mail sent this way from your domain.",
 				"action": "Ask whoever runs this instance to finish SPF, DKIM and DMARC for your domain."
 			},
+			"senderBlocked": {
+				"summary": "The receiving server has blocked the server this message was sent from.",
+				"action": "Ask whoever runs this instance to check the sending server's IP address on block lists and request its removal."
+			},
 			"authRequired": {
 				"summary": "The receiving server refused the message because our sending credentials weren't accepted.",
 				"action": "Ask whoever runs this instance to check the send transport's credentials."

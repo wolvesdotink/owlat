@@ -89,7 +89,7 @@ import type { MtaConfig } from '../../config.js';
 import type { CtxWithProviderPressure } from '../../dispatch/types.js';
 import { createOwlatHostConfig } from '../../__tests__/helpers/fixtures.js';
 import { deferBudgetKey, MAX_DEFER_SUCCESSORS_PER_MESSAGE } from '../deferBudget.js';
-import { MAX_GREYLIST_DELAY_MS } from '../../intelligence/smtpClassifier.js';
+import { MAX_GREYLIST_DELAY_MS } from '@owlat/shared/smtpClassifier';
 import { generateKeyPairSync } from 'crypto';
 import { clearCache as clearDkimCache, setDkimKey } from '../../smtp/dkimStore.js';
 import { DkimSignatureUnavailableError, clearDkimPublicationCache } from '../../smtp/dkim.js';

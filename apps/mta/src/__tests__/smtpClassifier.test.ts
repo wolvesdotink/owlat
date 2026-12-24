@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseReply } from '@owlat/smtp-client';
-import { classifySmtpResponse, MAX_GREYLIST_DELAY_MS } from '../intelligence/smtpClassifier.js';
+import { classifySmtpResponse, MAX_GREYLIST_DELAY_MS } from '@owlat/shared/smtpClassifier';
 
 describe('Enhanced SMTP response classifier', () => {
 	describe('provider feedback signatures', () => {
@@ -168,6 +168,83 @@ describe('Enhanced SMTP response classifier', () => {
 			});
 		});
 
+		// Google's documented texts, wrapped as smtp-client passes them on.
+		it.each([
+			[
+				'4.7.24',
+				'The SPF record of the sending domain has one or more suspicious entries. To protect our users from spam, email sent from your IP address has been temporarily rate limited.',
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.26',
+				'This email has been rate limited because it is unauthenticated. Gmail requires all senders\nto authenticate with either SPF or DKIM.',
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.27',
+				"Your email has been rate limited because SPF authentication didn't pass for this message.",
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.30',
+				"Your email has been rate limited because DKIM authentication didn't pass for this message.",
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.32',
+				"Your email has been rate limited because the From: header (RFC5322) in this message isn't aligned with either the authenticated SPF or DKIM organizational domain.",
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.40',
+				"Your email has been rate limited because the sending domain doesn't have a DMARC record, or the DMARC record doesn't specify a DMARC policy.",
+				'policy_rejected',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'4.7.0',
+				'The IP address sending this message does not have a PTR\nrecord, or the corresponding forward DNS entry does not point to the sending IP. To protect our users from spam, email sent from your IP address has been temporarily rate limited.',
+				'gmail_ip_identity',
+				FIRST_WAIT_60_MIN,
+			],
+		] as const)('gmail %s, a setup problem of ours: %s', (enhanced, text, category, delay) => {
+			const result = classifySmtpResponse(
+				421,
+				`server rejected data-final with 421: ${text}`,
+				enhanced,
+				'gmail'
+			);
+			expect(result).toMatchObject({ category, retryable: true, suggestedDelayMs: delay });
+			expect(result.annotation).toMatch(/SPF, DKIM and DMARC|PTR/);
+		});
+
+		it.each([
+			['5.7.24', 'policy_rejected'],
+			['5.7.25', 'gmail_ip_identity'],
+			['5.7.26', 'policy_rejected'],
+			['5.7.27', 'policy_rejected'],
+			['5.7.30', 'policy_rejected'],
+			['5.7.32', 'policy_rejected'],
+			['5.7.40', 'policy_rejected'],
+		] as const)(
+			'gmail %s names authentication as the cause of a final refusal',
+			(code, category) => {
+				const result = classifySmtpResponse(
+					550,
+					'server rejected data-final with 550: This message was blocked.',
+					code,
+					'gmail'
+				);
+				expect(result).toMatchObject({ category, retryable: false, countAsBounce: true });
+				expect(result.annotation).toMatch(/SPF, DKIM and DMARC|PTR/);
+			}
+		);
+
 		it('reads a wrapped reply off the wire', () => {
 			const reply = parseReply(
 				[
@@ -316,6 +393,38 @@ describe('Enhanced SMTP response classifier', () => {
 			expect(result.suggestedDelayMs).toBe(900_000);
 		});
 
+		it.each([
+			['421 Too many connections, try again later', 900_000],
+			['421 4.7.0 Too many concurrent SMTP\nconnections; please try again later.', 900_000],
+			['450 Message rate exceeded, please try again in 30 seconds', 900_000],
+			['450 Too many messages, try again in 40 minutes', 2_400_000],
+		])('is not read as greylisting when it asks to try again: %s', (response, delay) => {
+			expect(classifySmtpResponse(421, response)).toEqual({
+				category: 'rate_limited',
+				retryable: true,
+				suggestedDelayMs: delay,
+				countAsBounce: false,
+			});
+		});
+
+		it('still reports a clamped interval', () => {
+			const result = classifySmtpResponse(
+				421,
+				'421 Too many connections, try again in 999 minutes'
+			);
+			expect(result).toMatchObject({
+				category: 'rate_limited',
+				suggestedDelayMs: MAX_GREYLIST_DELAY_MS,
+			});
+			expect(result.annotation).toContain('999 minutes');
+		});
+
+		it('leaves a reply that names greylisting alone', () => {
+			expect(
+				classifySmtpResponse(450, '450 Greylisted: too many connections, try again later').category
+			).toBe('greylisted');
+		});
+
 		it('should detect "rate limit exceeded"', () => {
 			const result = classifySmtpResponse(421, '421 Rate limit exceeded, slow down');
 			expect(result.category).toBe('rate_limited');
@@ -371,6 +480,17 @@ describe('Enhanced SMTP response classifier', () => {
 		it('should detect reverse DNS rejection', () => {
 			const result = classifySmtpResponse(550, '550 5.7.1 Reverse DNS lookup failure');
 			expect(result.category).toBe('policy_rejected');
+		});
+
+		it.each([
+			"550 Unfortunately, messages from [192.0.2.1] weren't sent. Please contact your Internet service provider since part of\ntheir network is on our block\nlist (S3140).",
+			'554 Your IP address 192.0.2.1 has been blocked',
+			'554 Message refused because of the poor reputation of 192.0.2.1',
+		])('reads a block of our IP or domain from any receiver: %s', (response) => {
+			expect(classifySmtpResponse(550, response)).toMatchObject({
+				category: 'policy_rejected',
+				retryable: false,
+			});
 		});
 
 		it('should detect PTR record rejection', () => {

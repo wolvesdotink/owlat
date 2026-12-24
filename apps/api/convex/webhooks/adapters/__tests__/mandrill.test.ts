@@ -427,7 +427,10 @@ describe('Mandrill event mapping', () => {
 				async (ctx: { db: DatabaseWriter }) => (await ctx.db.get(contactId))?.softBounceCount
 			);
 
-		it('a `hard_bounce` that refused our IP ends the send but blocklists no one', async () => {
+		it.each([
+			'smtp;554 5.7.1 Service unavailable; Client host [192.0.2.10] blocked using zen.spamhaus.org',
+			'smtp;554 Transaction failed Reject due to policy restrictions.',
+		])('a `hard_bounce` that refused our IP blocklists no one: %s', async (diag) => {
 			const t = setupTest();
 			const { sendId, email } = await seedMandrillSend(t, {
 				providerMessageId: 'm-blocked',
@@ -437,7 +440,7 @@ describe('Mandrill event mapping', () => {
 				event('hard_bounce', {
 					_id: 'm-blocked',
 					email,
-					diag: 'smtp;554 5.7.1 Service unavailable; Client host [192.0.2.10] blocked using zen.spamhaus.org',
+					diag,
 				}),
 			]);
 

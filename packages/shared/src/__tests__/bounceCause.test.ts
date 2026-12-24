@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	causeCodeOf,
 	enhancedCodeCause,
+	readSmtpReply,
 	relayBounceCause,
 	smtpReplyEnhancedCode,
 } from '../bounceCause';
@@ -37,31 +38,77 @@ describe('smtpReplyEnhancedCode', () => {
 	});
 });
 
+describe('readSmtpReply', () => {
+	it.each([
+		['smtp; 550 5.1.1 user unknown', { code: 550, enhancedCode: '5.1.1' }],
+		['SMTP;554-Transaction failed\n554-Reject due to policy', { code: 554 }],
+		['421 4.7.0 try later', { code: 421, enhancedCode: '4.7.0' }],
+	])('%j', (diagnostic, reply) => {
+		expect(readSmtpReply(diagnostic)).toMatchObject(reply);
+	});
+
+	it.each(['X-Postfix; 550 5.7.1 rejected', 'mail rejected with 550 5.7.1', '', undefined])(
+		'%j is no reply of the remote server',
+		(diagnostic) => {
+			expect(readSmtpReply(diagnostic)).toBeUndefined();
+		}
+	);
+});
+
 describe('causeCodeOf', () => {
 	it('keeps a specific Status', () => {
-		expect(causeCodeOf('5.1.1', 'smtp; 550 5.7.1 blocked')).toBe('5.1.1');
+		expect(causeCodeOf('5.1.1', readSmtpReply('smtp; 550 5.7.1 blocked'))).toBe('5.1.1');
 	});
 
 	it('reads the remote reply behind a generic X.0.0 Status', () => {
-		expect(causeCodeOf('5.0.0', 'smtp; 554 5.7.1 blocked')).toBe('5.7.1');
-		expect(causeCodeOf('5.0.0', 'smtp; 550 user unknown')).toBe('5.0.0');
-		expect(causeCodeOf(undefined, 'smtp; 550 5.1.1 user unknown')).toBe('5.1.1');
+		expect(causeCodeOf('5.0.0', readSmtpReply('smtp; 554 5.7.1 blocked'))).toBe('5.7.1');
+		expect(causeCodeOf('5.0.0', readSmtpReply('smtp; 550 user unknown'))).toBe('5.0.0');
+		expect(causeCodeOf(undefined, readSmtpReply('smtp; 550 5.1.1 user unknown'))).toBe('5.1.1');
 	});
 });
 
 describe('relayBounceCause', () => {
 	it("keeps the relay's own verdict on a named party", () => {
-		expect(relayBounceCause('sender', '5.1.1')).toBe('sender');
-		expect(relayBounceCause('recipient', '5.7.1')).toBe('recipient');
+		expect(relayBounceCause('sender', { status: '5.1.1' })).toBe('sender');
+		expect(relayBounceCause('recipient', { status: '5.7.1' })).toBe('recipient');
 	});
 
 	it('lets a code that names a party decide the rest', () => {
-		expect(relayBounceCause('address-failed', '5.7.1')).toBe('sender');
-		expect(relayBounceCause('unattributed', '4.2.2')).toBe('recipient');
+		expect(relayBounceCause('address-failed', { status: '5.7.1' })).toBe('sender');
+		expect(relayBounceCause('unattributed', { status: '4.2.2' })).toBe('recipient');
+		// The code outranks the wording around it.
+		expect(
+			relayBounceCause('address-failed', { diagnostic: 'smtp; 550 5.1.1 spamhaus: no such user' })
+		).toBe('recipient');
 	});
 
 	it('blames the address only when the relay reported it failed', () => {
-		expect(relayBounceCause('address-failed', '5.0.0')).toBe('recipient');
-		expect(relayBounceCause('unattributed', undefined)).toBe('sender');
+		expect(relayBounceCause('address-failed', { status: '5.0.0' })).toBe('recipient');
+		expect(relayBounceCause('unattributed', {})).toBe('sender');
+	});
+
+	it.each([
+		'smtp; 554-Transaction failed\n554-Reject due to policy restrictions.',
+		'smtp; 550 IP address is block listed',
+		'smtp; 550 Part of their network is on our block list (S3140).',
+		'smtp; 554 Service refused, blocked using zen.spamhaus.org',
+		'554 Too many connections from your host',
+	])('a refusal without a code is judged by its wording: %j', (diagnostic) => {
+		expect(relayBounceCause('address-failed', { status: '5.0.0', diagnostic })).toBe('sender');
+	});
+
+	it.each([
+		'smtp; 550 No such user here',
+		'smtp; 550 Requested action not taken: mailbox unavailable',
+		'smtp; 552 Mailbox full',
+		'X-Postfix; mail rejected due to policy restrictions',
+	])('wording that does not refuse us leaves the address failed: %j', (diagnostic) => {
+		expect(relayBounceCause('address-failed', { status: '5.0.0', diagnostic })).toBe('recipient');
+	});
+
+	it('wording never turns an unattributed bounce against the address', () => {
+		expect(relayBounceCause('unattributed', { diagnostic: 'smtp; 550 No such user here' })).toBe(
+			'sender'
+		);
 	});
 });

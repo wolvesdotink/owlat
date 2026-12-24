@@ -26,6 +26,7 @@ import type { TlsPolicyContext } from '../tlsRpt.js';
 import {
 	asHostRefusal,
 	classifyFailure,
+	sourceIpIneligible,
 	type AttemptOutcome,
 	type FailureClassificationContext,
 } from './outcome.js';
@@ -159,12 +160,9 @@ export async function openMxConnection(
 				kind: 'failed',
 				outcome: {
 					kind: 'smtp',
-					result: {
-						success: false,
-						error: 'Selected outbound IP became ineligible before SMTP acquisition',
-						bounceType: 'deferred',
-						smtpCode: 451,
-					},
+					result: sourceIpIneligible(
+						'Selected outbound IP became ineligible before SMTP acquisition'
+					),
 				},
 			};
 		}

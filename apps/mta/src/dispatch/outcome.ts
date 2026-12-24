@@ -10,6 +10,7 @@
  * See CONTEXT.md's MTA dispatch section.
  */
 
+import { isVolumePressureCategory } from '@owlat/shared/smtpBlockCategories';
 import { parseCampaignFromFeedbackId } from '../intelligence/campaignComplaintRate.js';
 import type { AttemptCtx } from './types.js';
 import type { DispatchEffect } from './effects.js';
@@ -17,10 +18,7 @@ import { outcomeEventBase } from './outcomeEvent.js';
 import type { DispatchOutcome } from './outcomeClassification.js';
 import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
 import { primarySendingDomain } from '../intelligence/gmailBulkSender.js';
-import {
-	isVolumePressureCategory,
-	pressureAdjustedDelayMs,
-} from '../intelligence/warmingProviderPolicy.js';
+import { pressureAdjustedDelayMs } from '../intelligence/warmingProviderPolicy.js';
 import { isMailboxRefusal } from '../intelligence/mailboxRefusal.js';
 import { applyDeliveryDomainPolicy } from './outcomeDeliveryDomain.js';
 import { escalatedRetryDelayMs } from './retryEscalation.js';

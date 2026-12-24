@@ -185,9 +185,9 @@ export interface EmailJobResult {
 	/** Enhanced status code (e.g., 5.1.1) */
 	enhancedCode?: string;
 	/**
-	 * The protocol phase the server's reply came in. Set only on a real 4xx/5xx
-	 * reply; a synthetic refusal (no MX, Null MX, no SMTPUTF8) has none. A reply
-	 * before RCPT TO is about our sending identity, never the recipient.
+	 * The protocol phase the server's reply came in. A synthetic refusal about the
+	 * recipient (no MX, Null MX, no SMTPUTF8) has none; our own source IP losing its
+	 * eligibility carries `connect`. A reply before RCPT TO is about our sending identity, never the recipient.
 	 */
 	smtpPhase?: SmtpPhase;
 }

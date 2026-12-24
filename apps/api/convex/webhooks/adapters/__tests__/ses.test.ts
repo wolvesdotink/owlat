@@ -416,6 +416,8 @@ describe('sesAdapter.parseEvent — who the bounce is about', () => {
 		// permanent General bounce: the enhanced code names our identity.
 		'permanentGeneralIpBlocked',
 		'permanentGeneralUnauthenticated',
+		// The same without a code: only the wording says so.
+		'permanentGeneralPolicyWithoutCode',
 		// SES's own subtypes for a refusal of the message.
 		'transientContentRejected',
 		'transientMessageTooLarge',

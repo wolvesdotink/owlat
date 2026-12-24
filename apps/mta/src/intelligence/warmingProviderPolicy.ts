@@ -17,7 +17,6 @@
 
 import { nextDelay } from '@owlat/shared/retryPolicy';
 import { ADAPTIVE_WARMING_POLICY } from '@owlat/shared/warming';
-import type { SmtpFailureCategory } from './smtpClassifier.js';
 
 export const PROVIDER_WARMING_POLICY = Object.freeze({
 	/** A provider with no recorded state is unrestricted — shipped behaviour. */
@@ -65,25 +64,6 @@ export const PROVIDER_WARMING_POLICY = Object.freeze({
 	/** Absolute ceiling for a pressure-lengthened retry delay. */
 	maximumPressureRetryDelayMs: 4 * 60 * 60 * 1000,
 });
-
-/**
- * Classifier verdicts that mean "this provider is signalling volume pressure".
- *
- * Greylisting is deliberately excluded: it is a per-message challenge, not a
- * statement about our sending volume, and treating it as pressure would tighten
- * caps for every well-behaved greylisting receiver.
- */
-const VOLUME_PRESSURE_CATEGORIES: ReadonlySet<SmtpFailureCategory> = new Set<SmtpFailureCategory>([
-	'rate_limited',
-	'gmail_rate_limited',
-	'yahoo_ts03',
-	'yahoo_tss04',
-	'microsoft_resource_throttle',
-]);
-
-export function isVolumePressureCategory(category: SmtpFailureCategory): boolean {
-	return VOLUME_PRESSURE_CATEGORIES.has(category);
-}
 
 /** Coerce an arbitrary persisted/observed counter into a safe non-negative int. */
 export function sanitizeCount(value: unknown): number {

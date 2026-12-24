@@ -3,7 +3,7 @@
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import type { SmtpPhase } from '@owlat/smtp-client';
 import type { EmailJobResult } from '../types.js';
-import { classifySmtpResponse, type SmtpClassification } from '../intelligence/smtpClassifier.js';
+import { classifySmtpResponse, type SmtpClassification } from '@owlat/shared/smtpClassifier';
 
 export type DispatchOutcome =
 	| {

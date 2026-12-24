@@ -321,6 +321,72 @@ describe('classifyBounce', () => {
 		});
 	});
 
+	describe('a report without the RFC 3464 fields', () => {
+		const copy = [
+			'--- Below this line is a copy of the message.',
+			'',
+			'Received: from mail.example.org',
+			'Subject: Our new spam policy',
+			'',
+			'We rebuilt our reputation. Read why 554 Reject due to policy restrictions is gone.',
+		];
+		const qmail = (...reply: string[]) =>
+			[
+				'Hi. This is the qmail-send program at relay.example.net.',
+				"I'm afraid I wasn't able to deliver your message to the following addresses.",
+				'',
+				'<user@example.com>:',
+				'192.0.2.25 does not like recipient.',
+				...reply,
+				'Giving up on 192.0.2.25.',
+				'',
+				...copy,
+			].join('\n');
+		const exim = (...reply: string[]) =>
+			[
+				'A message that you sent could not be delivered to one or more of its recipients.',
+				'',
+				'  user@example.com',
+				'    host mx.example.com [192.0.2.25]',
+				'    SMTP error from remote mail server after RCPT TO:<user@example.com>:',
+				...reply.map((line) => `    ${line}`),
+				'',
+				'------ This is a copy of your message, including all the headers. ------',
+				...copy,
+			].join('\n');
+
+		it.each([
+			[
+				'qmail, GMX',
+				qmail(
+					'Remote host said: 554-Transaction failed',
+					'554-Reject due to policy restrictions.',
+					'554 For explanation visit https://postmaster.gmx.net/en/error-messages'
+				),
+			],
+			['exim, GMX', exim('554-Transaction failed', '554-Reject due to policy restrictions.')],
+			[
+				'exim, Microsoft without a code',
+				exim('550 Part of their network is on our block list (S3140).'),
+			],
+			['one line', 'host mx.example.com[192.0.2.25] said: 550 IP address is block listed'],
+			['no reply code', 'Your message was rejected due to policy violations.'],
+			['a code that names nobody', exim('554 5.3.0 Rejected, blocked using zen.spamhaus.org')],
+		])("a refusal of our identity is the sender's (%s)", (_name, body) => {
+			expect(classifyBounce(body).bounceCause).toBe('sender');
+		});
+
+		it.each([
+			['qmail', qmail('Remote host said: 550 No such user here')],
+			['exim', exim('550 Requested action not taken: mailbox unavailable')],
+			['a code', exim('550 5.1.1 User unknown, see our spam policy')],
+		])('an unknown user stays a recipient bounce, whatever the copy says (%s)', (_name, body) => {
+			const result = classifyBounce(body);
+			expect(result.bounceType).toBe('hard');
+			expect(result.bounceCause).toBeUndefined();
+		});
+	});
+
 	describe('defaults and edge cases', () => {
 		it('defaults to soft bounce when no patterns match', () => {
 			const result = classifyBounce('some generic error occurred');

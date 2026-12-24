@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Redis from 'ioredis-mock';
 import type RealRedis from 'ioredis';
-import { classifySmtpResponse, type SmtpFailureCategory } from '../smtpClassifier.js';
 import {
 	isVolumePressureCategory,
+	type SmtpFailureCategory,
+} from '@owlat/shared/smtpBlockCategories';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
+import {
 	nextProviderCapMultiplier,
 	pressureAdjustedDelayMs,
 	PROVIDER_WARMING_POLICY,
