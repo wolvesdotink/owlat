@@ -37,7 +37,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 
 const { t } = useI18n();
-const { emailTheme } = useEmailTheme();
+const { renderSettings } = useEmailTheme();
 const { renderBlocksToHtml } = useEmailHtmlRendering();
 
 const KEY = 'components.email.templateCompareModal';
@@ -63,20 +63,29 @@ const diff = computed(() => {
 const panes = computed(() => {
 	const result = diff.value;
 	if (!result || !props.before || !props.after) return [];
-	const render = (blocks: EditorBlock[], outlines: Record<string, BlockChangeKind>) =>
+	const render = (
+		side: CompareSide,
+		blocks: EditorBlock[],
+		outlines: Record<string, BlockChangeKind>
+	) =>
 		renderBlocksToHtml(blocks, {
-			theme: emailTheme.value,
+			organization: renderSettings.value,
 			variableType: 'personalization',
-			lang: props.language,
+			language: props.language,
+			previewText: side.previewText,
 			diffOutlines: outlines,
 		});
 	return [
 		{
 			key: 'before',
 			side: props.before,
-			html: render(result.trees.before, result.outlines.before),
+			html: render(props.before, result.trees.before, result.outlines.before),
 		},
-		{ key: 'after', side: props.after, html: render(result.trees.after, result.outlines.after) },
+		{
+			key: 'after',
+			side: props.after,
+			html: render(props.after, result.trees.after, result.outlines.after),
+		},
 	];
 });
 

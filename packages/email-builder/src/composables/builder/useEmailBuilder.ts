@@ -336,6 +336,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		variables: computed(() => props.variables),
 		previewText: computed(() => props.previewText),
 		language: computed(() => props.language),
+		assetBaseUrl: computed(() => props.config?.assetBaseUrl),
 	});
 
 	// Sidebar, insert points, placeholder, inline editor and paste insertions

@@ -18,12 +18,12 @@
 import { internalAction, type ActionCtx } from '../_generated/server';
 import type { FunctionReturnType } from 'convex/server';
 import { internal } from '../_generated/api';
-import type { EditorBlock } from '@owlat/shared';
+import type { EditorBlock, EmailTheme } from '@owlat/shared';
 import { escapeHtml } from '@owlat/shared/html';
-import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
-import { languageDirection } from '@owlat/shared/languageDirection';
+import { buildRenderOptions, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import { buildMessageId, buildRfc822, type DraftRow } from './rfc822';
 import { getOptional } from '../lib/env';
+import { organizationRenderSettings } from '../lib/publishableEmailRender';
 import { logError } from '../lib/runtimeLog';
 import {
 	DIGEST_WAIT_MS,
@@ -170,10 +170,11 @@ type DigestRef = Extract<PreparedDigest, { kind: 'ready' }>;
 /** Renders of one brief before it goes without a digest whose lines keep changing. */
 const MAX_DIGEST_RENDERS = 2;
 
-/** One delivery pass: when it listed the due briefs, and the site links point at. */
+/** One delivery pass: when it listed the due briefs, the site links point at, and the theme. */
 interface Pass {
 	listedAt: number;
 	baseUrl: string;
+	theme: EmailTheme | undefined;
 }
 
 /** Render one brief (with its digest lines, when given), store it and deliver it. */
@@ -199,10 +200,13 @@ async function renderAndDeliver(
 	});
 	if (digest) blocks.push(...digestBlocks({ digest: digest.email, copy, baseUrl }));
 	if (entry.senders) blocks.push(...sendersBlocks({ senders: entry.senders, copy, baseUrl }));
-	const bodyHtml = renderEmailHtml(blocks, {
-		lang: locale,
-		direction: languageDirection(locale),
-	});
+	const bodyHtml = renderEmailHtml(
+		blocks,
+		buildRenderOptions(
+			{ variableType: 'personalization', language: locale, previewText: undefined },
+			organizationRenderSettings(pass.theme)
+		)
+	);
 	const bodyText = renderPlainText(blocks);
 	const domain = entry.address.split('@')[1] ?? 'localhost';
 	const rfc822MessageId = buildMessageId(domain);
@@ -342,6 +346,8 @@ export const deliverDueBriefs = internalAction({
 		const pass: Pass = {
 			listedAt,
 			baseUrl: (getOptional('SITE_URL') ?? '').replace(/\/+$/, ''),
+			theme:
+				(await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {})) ?? undefined,
 		};
 		let delivered = 0;
 		for (const entry of due) {

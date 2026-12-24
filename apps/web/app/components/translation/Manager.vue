@@ -46,7 +46,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const router = useRouter();
 const { showToast } = useToast();
-const { emailTheme } = useEmailTheme();
+const { renderSettings } = useEmailTheme();
 
 const {
 	email,
@@ -74,7 +74,7 @@ const translationBase = computed<TranslationBase | null>(() =>
 );
 
 const renderOptions = () => ({
-	theme: emailTheme.value,
+	organization: renderSettings.value,
 	variableType: props.emailType === 'marketing' ? ('personalization' as const) : ('data' as const),
 });
 
@@ -210,7 +210,7 @@ const addLanguage = async (langCode: string) => {
 	try {
 		// The overlay the backend seeds and its HTML land in the same write.
 		const added = await runWrite((base) =>
-			addTranslation({ language: langCode, ...buildLanguageAdd(base, renderOptions()) })
+			addTranslation({ language: langCode, ...buildLanguageAdd(base, langCode, renderOptions()) })
 		);
 		if (!added.ok) return;
 		showToast(

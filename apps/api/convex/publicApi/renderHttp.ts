@@ -106,7 +106,12 @@ export const renderEmail = createAuthenticatedHandler(
 			});
 		}
 
-		const prepared = prepareContent(body);
+		const theme = settings.theme ?? undefined;
+		const prepared = prepareContent(
+			body,
+			kind === 'transactional' ? 'data' : 'personalization',
+			theme
+		);
 		if (!prepared.ok) return prepared.response;
 		const languages = [prepared.defaultLanguage, ...Object.keys(body.translations ?? {})];
 		const stored = storedContentFields({
@@ -126,11 +131,7 @@ export const renderEmail = createAuthenticatedHandler(
 
 		let rendered: ReturnType<typeof renderForWrite>;
 		try {
-			rendered = renderForWrite(
-				row,
-				kind === 'transactional' ? 'data' : 'personalization',
-				settings.theme ?? undefined
-			);
+			rendered = renderForWrite(row, kind === 'transactional' ? 'data' : 'personalization', theme);
 		} catch (error) {
 			return errorResponseFromThrow(error, 'Failed to render the email');
 		}

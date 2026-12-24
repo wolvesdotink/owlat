@@ -5,7 +5,7 @@
  * theme projection that send real emails, so what it shows is what goes out.
  */
 import type { EditorBlock } from '@owlat/email-builder';
-import { renderEmailHtml } from '@owlat/email-renderer';
+import { buildRenderOptions, renderEmailHtml } from '@owlat/email-renderer';
 import { DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
 import { escapeHtml } from '@owlat/shared/html';
 import {
@@ -14,6 +14,7 @@ import {
 	brandWebFontUrls,
 	type BrandKitDesign,
 } from '@owlat/shared/brandKit';
+import { currentConversationLinkOrigin } from '~/composables/useConversationLink';
 import { brandFooterBlocks, brandLogoBlock, type BrandLogos } from '@owlat/shared/brandKitBlocks';
 
 const props = defineProps<{
@@ -94,11 +95,17 @@ const blocks = computed<EditorBlock[]>(() => {
  * and "Dark" shows the dark logo on a light one.
  */
 const html = computed(() =>
-	renderEmailHtml(blocks.value, {
-		theme: brandKitEmailTheme(fullDesign.value),
-		variableType: 'personalization',
-		darkMode: mode.value === 'dark',
-	}).replaceAll('(prefers-color-scheme:dark)', mode.value === 'dark' ? 'all' : 'not all')
+	renderEmailHtml(
+		blocks.value,
+		buildRenderOptions(
+			{ variableType: 'personalization', language: undefined, previewText: undefined },
+			{
+				theme: brandKitEmailTheme(fullDesign.value),
+				assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
+			},
+			{ darkMode: mode.value === 'dark' }
+		)
+	).replaceAll('(prefers-color-scheme:dark)', mode.value === 'dark' ? 'all' : 'not all')
 );
 
 const usesWebFont = computed(

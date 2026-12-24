@@ -28,6 +28,7 @@ import { checkContent, contentRefusal, MAX_STORED_EMAIL_BYTES } from './template
 import {
 	deletedResponse,
 	idFromPath,
+	loadThemeInAction,
 	MAX_TEMPLATE_BODY_BYTES,
 	mayPublish,
 	rateLimitedResponse,
@@ -40,14 +41,24 @@ const PATH_MARKER = 'saved-blocks';
 const blockIdFromPath = (request: Request) => idFromPath(request, PATH_MARKER, 'saved block');
 
 /** The checked fields of a decoded body, or the 400 to answer. */
-function prepareWrite(body: SavedBlockInput):
+async function prepareWrite(
+	ctx: ActionCtx,
+	body: SavedBlockInput
+): Promise<
 	| {
 			ok: true;
 			fields: { name: string; description: string; content: string };
 			issues: SavedBlockWriteResult['issues'];
 	  }
-	| { ok: false; response: Response } {
-	const check = checkContent(body.blocks);
+	| { ok: false; response: Response }
+> {
+	// A saved block has no variables, language or preview line of its own; the
+	// emails that link it bring theirs.
+	const check = checkContent(
+		body.blocks,
+		{ variableType: 'data', language: undefined, previewText: undefined },
+		await loadThemeInAction(ctx)
+	);
 	const refusal = contentRefusal(check);
 	if (refusal) return { ok: false, response: refusalResponse(refusal) };
 	const content = JSON.stringify({ blocks: check.blocks });
@@ -112,7 +123,7 @@ export const createSavedBlock = createAuthenticatedHandler(
 		if (denied) return denied;
 		const decoded = await decodeBody(request, savedBlockRequestSchema);
 		if (!decoded.ok) return decoded.response;
-		const prepared = prepareWrite(decoded.body);
+		const prepared = await prepareWrite(ctx, decoded.body);
 		if (!prepared.ok) return prepared.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.savedBlocks.createForApi, {
@@ -160,7 +171,7 @@ export const updateSavedBlock = createAuthenticatedHandler(
 		if (blockId instanceof Response) return blockId;
 		const decoded = await decodeBody(request, savedBlockUpdateRequestSchema);
 		if (!decoded.ok) return decoded.response;
-		const prepared = prepareWrite(decoded.body);
+		const prepared = await prepareWrite(ctx, decoded.body);
 		if (!prepared.ok) return prepared.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.savedBlocks.updateForApi, {

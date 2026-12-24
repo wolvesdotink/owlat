@@ -241,6 +241,25 @@ describe('usePreview', () => {
 		expect(preview.generatedHtml.value).not.toContain('your receipt');
 	});
 
+	it("loads the renderer's own icons from the web app's origin, as the sent email does", () => {
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([
+				{
+					id: 's',
+					type: 'social',
+					content: { links: [{ platform: 'github', url: 'https://example.com', enabled: true }] },
+				} as unknown as EditorBlock,
+			]),
+			theme: computed(() => defaultTheme),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+			assetBaseUrl: ref('https://mail.example.com'),
+		});
+		expect(preview.generateEmailHtml()).toContain(
+			'src="https://mail.example.com/social-icons/badge/github.png"'
+		);
+	});
+
 	it('toggles back to edit mode', () => {
 		const { preview } = setup();
 		preview.togglePreviewMode();

@@ -117,7 +117,9 @@ beforeEach(() => {
 		refetch: vi.fn(),
 	}));
 	vi.stubGlobal('useConvex', () => ({ query: vi.fn(async () => SNAPSHOT) }));
-	vi.stubGlobal('useEmailTheme', () => ({ emailTheme: ref({}) }));
+	vi.stubGlobal('useEmailTheme', () => ({
+		renderSettings: ref({ theme: undefined, assetBaseUrl: undefined }),
+	}));
 	vi.stubGlobal('useEmailHtmlRendering', () => ({ renderBlocksToHtml: () => '<p>hi</p>' }));
 	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 	vi.stubGlobal('useClickOutside', vi.fn());

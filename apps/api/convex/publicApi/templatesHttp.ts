@@ -34,6 +34,7 @@ import {
 	etag,
 	idFromPath,
 	ifMatchRevision,
+	loadThemeInAction,
 	MAX_TEMPLATE_BODY_BYTES,
 	mayPublish,
 	prepareContent,
@@ -47,7 +48,7 @@ const templateIdFromPath = (request: Request, trailing: readonly string[] = []) 
 	idFromPath(request, 'templates', 'template', trailing);
 
 /** Decode and check a body, or the 400 to answer. */
-async function readWrite(request: Request) {
+async function readWrite(ctx: ActionCtx, request: Request) {
 	const raw = await readJson(request);
 	if (raw instanceof Response) return { ok: false as const, response: raw };
 	const decoded = decodeRequest(templateRequestSchema, raw);
@@ -58,7 +59,7 @@ async function readWrite(request: Request) {
 		};
 	}
 	const body: TemplateInput = decoded.value;
-	const content = prepareContent(body, 'personalization');
+	const content = prepareContent(body, 'personalization', await loadThemeInAction(ctx));
 	if (!content.ok) return content;
 	return {
 		ok: true as const,
@@ -106,7 +107,7 @@ export const createTemplate = createAuthenticatedHandler(
 	async (ctx: ActionCtx, request: Request, auth: AuthenticatedContext): Promise<Response> => {
 		const denied = requireScope(auth, 'templates:write', request.headers.get('Origin'));
 		if (denied) return denied;
-		const write = await readWrite(request);
+		const write = await readWrite(ctx, request);
 		if (!write.ok) return write.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.templates.createForApi, {
@@ -155,7 +156,7 @@ export const updateTemplate = createAuthenticatedHandler(
 		if (expectedRevision instanceof Response) return expectedRevision;
 		const whilePublished = whilePublishedParam(request);
 		if (whilePublished instanceof Response) return whilePublished;
-		const write = await readWrite(request);
+		const write = await readWrite(ctx, request);
 		if (!write.ok) return write.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.templates.updateForApi, {

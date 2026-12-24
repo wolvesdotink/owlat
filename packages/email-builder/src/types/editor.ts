@@ -34,6 +34,13 @@ export interface EmailBuilderConfig {
 	/** Email theme for styling */
 	theme?: EmailTheme;
 	/**
+	 * The web app's public origin, which the preview, the exported HTML and the
+	 * test send load the renderer's own assets from. Required, because a host
+	 * that leaves it out gets icons only the web app itself can show; pass
+	 * `undefined` where the sent email has none either.
+	 */
+	assetBaseUrl: string | undefined;
+	/**
 	 * Show a required, non-editable unsubscribe footer in the builder and preview output.
 	 * Use this for marketing emails where unsubscribe links are mandatory.
 	 */

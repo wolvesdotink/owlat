@@ -56,7 +56,9 @@ function mountModal(props: Record<string, unknown>) {
 beforeEach(() => {
 	renders.length = 0;
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
-	vi.stubGlobal('useEmailTheme', () => ({ emailTheme: ref({}) }));
+	vi.stubGlobal('useEmailTheme', () => ({
+		renderSettings: ref({ theme: undefined, assetBaseUrl: undefined }),
+	}));
 	vi.stubGlobal('useEmailHtmlRendering', () => ({
 		renderBlocksToHtml: (
 			blocks: Array<{ id: string }>,

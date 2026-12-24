@@ -47,7 +47,7 @@ const triggerRef = ref<HTMLElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
 
 const { t, locale } = useI18n();
-const { emailTheme } = useEmailTheme();
+const { renderSettings } = useEmailTheme();
 const { renderBlocksToHtml } = useEmailHtmlRendering();
 const { showToast } = useToast();
 const convex = useConvex();
@@ -132,9 +132,11 @@ async function openPreview(version: VersionSummary) {
 	try {
 		const state = await loadState(version._id);
 		previewHtml.value = renderBlocksToHtml(state.blocks, {
-			theme: emailTheme.value,
+			organization: renderSettings.value,
 			variableType: 'personalization',
-			lang: props.language,
+			language: props.language,
+			// A version restores without its preview line, and the line is hidden.
+			previewText: undefined,
 		});
 	} catch {
 		previewVersion.value = null;

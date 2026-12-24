@@ -29,7 +29,9 @@ beforeAll(() => {
 		useI18n: i18nStubs.useI18n,
 		useRouter: () => ({ push: vi.fn() }),
 		useToast: () => ({ showToast: vi.fn() }),
-		useEmailTheme: () => ({ emailTheme: ref(undefined) }),
+		useEmailTheme: () => ({
+			renderSettings: ref({ theme: undefined, assetBaseUrl: undefined }),
+		}),
 		useUnsavedChanges: (options: { onSave: () => Promise<void> }) => {
 			leaveGuard = { onSave: options.onSave, hasChanges: false };
 			return {

@@ -23,7 +23,7 @@ import {
 } from '../publishableEmailSave';
 import type { EditorBlock } from '@owlat/email-builder';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
-import type { RenderOptions } from '../useEmailHtmlRendering';
+import type { SharedRenderOptions } from '../useEmailHtmlRendering';
 
 const text = (id: string, html: string, savedBlockId?: string): EditorBlock =>
 	({
@@ -33,14 +33,18 @@ const text = (id: string, html: string, savedBlockId?: string): EditorBlock =>
 		...(savedBlockId ? { savedBlockRef: { blockId: savedBlockId } } : {}),
 	}) as unknown as EditorBlock;
 
-const renderOptions: RenderOptions = {
+const renderOptions: SharedRenderOptions = {
 	variableType: 'personalization',
-	theme: { primaryColor: '#000', fontFamily: 'Arial', backgroundColor: '#fff' },
+	organization: {
+		theme: { primaryColor: '#000', fontFamily: 'Arial', backgroundColor: '#fff' },
+		assetBaseUrl: 'https://mail.example.com',
+	},
 };
 
 const draft = (overrides: Partial<PublishableEmailDraft> = {}): PublishableEmailDraft => ({
 	name: 'Welcome',
 	subject: 'Hello',
+	previewText: 'A first look',
 	blocks: [text('b1', 'Hi there')],
 	plainTextOverride: '',
 	...overrides,
@@ -86,7 +90,11 @@ describe('publishableEmailSave', () => {
 
 		const payload = await saveAndCapture(draft({ blocks }), base());
 
-		expect(renderBlocksToHtml).toHaveBeenCalledWith(blocks, { ...renderOptions, lang: 'en' });
+		expect(renderBlocksToHtml).toHaveBeenCalledWith(blocks, {
+			...renderOptions,
+			language: 'en',
+			previewText: 'A first look',
+		});
 		expect(payload).toEqual({
 			name: 'Welcome',
 			subject: 'Hello',

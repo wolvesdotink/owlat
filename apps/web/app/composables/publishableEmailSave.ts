@@ -3,7 +3,7 @@ import { plainClone } from '@owlat/email-builder/plain-clone';
 import { mergeTranslationIntoItem, type BlockLikeItem } from '@owlat/api/translationMerge';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 import { requireTranslationOverlays } from '~/utils/translationOverlays';
-import { useEmailHtmlRendering, type RenderOptions } from './useEmailHtmlRendering';
+import { useEmailHtmlRendering, type SharedRenderOptions } from './useEmailHtmlRendering';
 
 /**
  * Publishable-email save — the app-side helper shared by the Email template and
@@ -25,6 +25,8 @@ import { useEmailHtmlRendering, type RenderOptions } from './useEmailHtmlRenderi
 export interface PublishableEmailDraft {
 	name: string;
 	subject: string;
+	/** The inbox preview line, for the rendered HTML; the write stores it separately. */
+	previewText: string | undefined;
 	blocks: EditorBlock[];
 	/** The author's manual text/plain body, or '' to ship the generated one. */
 	plainTextOverride: string;
@@ -60,8 +62,8 @@ export interface PublishableEmailPayload {
 export interface PublishableEmailSaveArgs {
 	draft: PublishableEmailDraft;
 	base: PublishableEmailBase;
-	/** Theme + variableType used for both the default render and translations. */
-	renderOptions: RenderOptions;
+	/** What the default render and every translation share. */
+	renderOptions: SharedRenderOptions;
 	/**
 	 * Persist the payload. Throw on failure so the editor stays dirty; resolve
 	 * with the revision the write stored.
@@ -85,7 +87,7 @@ function deriveLinkedBlockIds(blocks: EditorBlock[]): string[] {
 function buildPublishableEmailPayload(
 	draft: PublishableEmailDraft,
 	base: PublishableEmailBase,
-	renderOptions: RenderOptions
+	renderOptions: SharedRenderOptions
 ): PublishableEmailPayload {
 	const { renderBlocksToHtml, renderBlocksToPlainText } = useEmailHtmlRendering();
 
@@ -114,7 +116,8 @@ function buildPublishableEmailPayload(
 		htmlTranslations[language] = {
 			htmlContent: renderBlocksToHtml(languageBlocks as unknown as EditorBlock[], {
 				...renderOptions,
-				lang: language,
+				language,
+				previewText: overlay?.previewText || draft.previewText,
 			}),
 			subject: overlay?.subject ?? draft.subject,
 		};
@@ -124,7 +127,11 @@ function buildPublishableEmailPayload(
 		name: draft.name,
 		subject: draft.subject,
 		content,
-		htmlContent: renderBlocksToHtml(blocks, { ...renderOptions, lang: base.defaultLanguage }),
+		htmlContent: renderBlocksToHtml(blocks, {
+			...renderOptions,
+			language: base.defaultLanguage,
+			previewText: draft.previewText,
+		}),
 		htmlTranslations: JSON.stringify(htmlTranslations),
 		rendererVersion: EMAIL_RENDERER_VERSION,
 		linkedBlockIds: deriveLinkedBlockIds(blocks),
