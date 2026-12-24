@@ -13,7 +13,11 @@ import { isRecord } from '@owlat/shared/utils/guards';
 import type { MtaConfig } from '../config.js';
 import { logger } from '../monitoring/logger.js';
 
-const TIMEOUT_MS = 5_000;
+/**
+ * Generous, because an answer given up on may already have been counted.
+ * Clients wait minutes for the reply to DATA.
+ */
+const TIMEOUT_MS = 20_000;
 
 type Allowance =
 	| { allowed: true }
@@ -74,7 +78,10 @@ function waitText(retryAfterMs: number): string {
  * A client that lost the reply submits the same message again. Its recipients
  * are remembered under the submission's fingerprint, for no longer than the
  * intake receipts that keep the second submission from being sent, so a retry
- * is not counted again and every message that is sent is.
+ * is not counted again and every message that is sent is. The exception is a
+ * backend that counts but whose answer is lost: the client is told to try later,
+ * and that retry counts again. This errs towards a lower limit, never a higher
+ * one.
  */
 export async function claimMailboxAllowance(
 	deps: { redis: Redis; config: Pick<MtaConfig, 'convexSiteUrl' | 'webhookSecret'> },
@@ -100,9 +107,13 @@ export async function claimMailboxAllowance(
 		};
 	}
 	if (allowance.allowed) {
-		const write = redis.multi().sadd(key, ...added);
-		if (counted.size === 0) write.pexpire(key, GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
-		await write.exec();
+		// NX keeps the first expiry. Extending it would let a recipient outlive its
+		// intake receipt and be sent again uncounted.
+		await redis
+			.multi()
+			.sadd(key, ...added)
+			.pexpire(key, GOVERNED_MTA_MAX_MESSAGE_AGE_MS, 'NX')
+			.exec();
 		return null;
 	}
 

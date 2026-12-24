@@ -29,6 +29,7 @@
 import { api } from '@owlat/api';
 import { plainClone } from '@owlat/email-builder/plain-clone';
 import type { Id } from '@owlat/api/dataModel';
+import { extractOperationError } from '@owlat/shared/operationError';
 import {
 	getPostboxOfflineStore,
 	isOutboxClaimLive,
@@ -37,6 +38,7 @@ import {
 	type OfflineOutboxItem,
 } from '~/utils/postboxOfflineStore';
 import { POSTBOX_UNDO_SEND_DEFAULT_SECONDS } from '~/utils/postboxUndoSendWindow';
+import { useOperationErrorToast } from '~/composables/useOperationErrorToast';
 import { usePostboxOfflineCache } from './usePostboxOfflineCache';
 import { registerUnsavedWorkProbe } from '~/lib/pendingOperations';
 
@@ -115,6 +117,11 @@ function errorMessage(err: unknown): string {
 	return 'Send failed';
 }
 
+/** Only `drafts.send` refuses with this, so the draft holds the whole message. */
+function isSendLimitRefusal(err: unknown): boolean {
+	return Boolean(extractOperationError(err)?.data?.['sendLimitHit']);
+}
+
 /**
  * @param mailboxId Active mailbox id — the outbox namespace this instance
  *   queues into, counts, and drains. Callers that only consume tokens (the
@@ -123,6 +130,7 @@ function errorMessage(err: unknown): string {
 export function usePostboxOfflineOutbox(mailboxId?: MaybeRefOrGetter<string | undefined>) {
 	const { isOnline, isOffline } = usePostboxOfflineCache(mailboxId);
 	const { showToast } = useToast();
+	const { showOperationError } = useOperationErrorToast();
 	const { t } = useI18n();
 	// The Convex client for the drain replays. Deliberately NOT
 	// useBackendOperation: per-item failures are bookkept on the item
@@ -320,6 +328,7 @@ export function usePostboxOfflineOutbox(mailboxId?: MaybeRefOrGetter<string | un
 		const s = store();
 		if (!s || !client) return;
 		const items = await s.listOutbox(ns);
+		let limitRefusal: unknown;
 		for (const item of items) {
 			// Went offline again mid-drain: stop, the rest stays queued.
 			if (!isOnline.value) break;
@@ -341,12 +350,22 @@ export function usePostboxOfflineOutbox(mailboxId?: MaybeRefOrGetter<string | un
 				await replayItem(ns, claimed);
 				await s.removeOutbox(ns, item.id);
 			} catch (err) {
+				if (isSendLimitRefusal(err)) {
+					// The message is a draft on the server now. A replay after the limit
+					// would overwrite what the user has since changed there, or send
+					// again what they have since sent.
+					limitRefusal ??= err;
+					await s.removeOutbox(ns, item.id).catch(() => {});
+					continue;
+				}
 				// Keep the item, with the honest reason — never silently drop it.
 				// markOutboxAttempt also drops the claim, so a failed item is
 				// undoable again.
 				await s.markOutboxAttempt(ns, item.id, errorMessage(err)).catch(() => {});
 			}
 		}
+		// Once per drain: every item of the mailbox meets the same limit.
+		if (limitRefusal) showOperationError(limitRefusal);
 		await refreshCounts(ns);
 	}
 

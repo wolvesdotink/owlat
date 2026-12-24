@@ -412,10 +412,26 @@ describe('forwards and vacation replies', () => {
 		expect(await replies(t)).toEqual([]);
 
 		const [held] = await scheduled(t, 'runPostDelivery');
-		expect(held?.scheduledTime).toBe(NEXT_HOUR);
+		expect(held?.scheduledTime).toBeGreaterThanOrEqual(NEXT_HOUR);
+		expect(held?.scheduledTime).toBeLessThan(NEXT_HOUR + 5 * 60_000);
 		vi.setSystemTime(NEXT_HOUR);
 		await t.action(internal.mail.deliveryHooks.runPostDelivery, held!.args[0] as typeof args);
 		expect(posted).toEqual(['one@example.com', 'Two@example.com']);
+	});
+
+	it('tries a forward again when it could not be counted', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		// Without the rate limiter component every charge throws.
+		const t = convexTest(schema, modules);
+		const posted = capturePosts();
+		const args = await delivered(t, ['one@example.com', 'two@example.com']);
+		await t.action(internal.mail.deliveryHooks.runPostDelivery, args);
+		expect(posted).toEqual([]);
+		const [held] = await scheduled(t, 'runPostDelivery');
+		expect(held?.args[0]).toMatchObject({
+			heldForwards: { targets: ['one@example.com', 'two@example.com'], since: NOW },
+		});
 	});
 
 	it('gives up on a forward that has waited three days', async () => {

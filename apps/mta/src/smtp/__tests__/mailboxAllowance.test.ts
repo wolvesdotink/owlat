@@ -55,6 +55,18 @@ describe('claimMailboxAllowance', () => {
 		expect(asked()).toEqual([2, 1, 1]);
 	});
 
+	it('forgets the counted recipients again, also when the key expired meanwhile', async () => {
+		answer({ allowed: true });
+		await claim(['a@example.com']);
+		const [key] = await redis.keys('mta:mailbox-allowance:*');
+		fetchMock.mockImplementationOnce(async () => {
+			await redis.del(key!);
+			return new Response(JSON.stringify({ allowed: true }));
+		});
+		await claim(['b@example.com']);
+		expect(await redis.pttl(key!)).toBeGreaterThan(0);
+	});
+
 	it.each([
 		['hour', 500, 40 * 60_000 - 1, 'an hour. Try again in 40 minutes'],
 		['hour', 500, 1_000, 'an hour. Try again in 1 minute'],

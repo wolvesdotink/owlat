@@ -190,6 +190,15 @@ export function autoReplyThreadingHeaders(args: {
  */
 const HELD_FORWARD_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
+/** How soon a forward is tried again when it could not be counted. */
+const UNCOUNTED_FORWARD_RETRY_MS = 60 * 1000;
+
+/**
+ * Held forwards of one mailbox all wait for the same moment and write the same
+ * counters, so their runs are spread out to keep them from conflicting.
+ */
+const HELD_FORWARD_SPREAD_MS = 5 * 60 * 1000;
+
 export const runPostDelivery = internalAction({
 	args: {
 		mailboxId: v.id('mailboxes'),
@@ -259,8 +268,9 @@ export const runPostDelivery = internalAction({
 				...forwarding.filter((r) => r.isEnabled).map((r) => r.forwardTo),
 				...(args.filterForwardTo ?? []),
 			].filter((target) => !held || held.targets.includes(target.toLowerCase()));
-			const overLimit: string[] = [];
+			const heldTargets: string[] = [];
 			let retryAt: number | undefined;
+			let heldReason = 'mailbox_limit';
 			// De-dup and skip forwarding to the mailbox itself (anti-loop).
 			const seen = new Set<string>();
 			for (const target of targets) {
@@ -268,23 +278,28 @@ export const runPostDelivery = internalAction({
 				if (lower === selfLower || seen.has(lower)) continue;
 				seen.add(lower);
 				if (retryAt !== undefined) {
-					overLimit.push(lower);
+					heldTargets.push(lower);
+					continue;
+				}
+				// checkpoint: each forward is counted right before it is posted, so a
+				// run that dies here has counted at most one that did not leave.
+				const charged = await ctx
+					.runMutation(internal.mail.sendingLimit.charge, {
+						mailboxId: args.mailboxId,
+						recipientCount: 1,
+					})
+					.catch(() => {
+						heldReason = 'not_counted';
+						return { ok: false as const, retryAt: Date.now() + UNCOUNTED_FORWARD_RETRY_MS };
+					});
+				if (!charged) return;
+				if (!charged.ok) {
+					retryAt = charged.retryAt;
+					heldTargets.push(lower);
 					continue;
 				}
 				const correlationId = mintCorrelationId('fwd');
 				try {
-					// checkpoint: each forward is counted right before it is posted, so a
-					// run that dies here has counted at most one that did not leave.
-					const charged = await ctx.runMutation(internal.mail.sendingLimit.charge, {
-						mailboxId: args.mailboxId,
-						recipientCount: 1,
-					});
-					if (!charged) return;
-					if (!charged.ok) {
-						retryAt = charged.retryAt;
-						overLimit.push(lower);
-						continue;
-					}
 					await forwardToTarget(
 						mta,
 						{ ...args, requireDkimSignature: await isDkimSignatureRequired() },
@@ -315,10 +330,11 @@ export const runPostDelivery = internalAction({
 				const since = held?.since ?? Date.now();
 				const isGivenUp = retryAt - since > HELD_FORWARD_MAX_AGE_MS;
 				if (!isGivenUp) {
-					await ctx.scheduler.runAt(retryAt, internal.mail.deliveryHooks.runPostDelivery, {
-						...args,
-						heldForwards: { targets: overLimit, since },
-					});
+					await ctx.scheduler.runAt(
+						retryAt + Math.floor(Math.random() * HELD_FORWARD_SPREAD_MS),
+						internal.mail.deliveryHooks.runPostDelivery,
+						{ ...args, heldForwards: { targets: heldTargets, since } }
+					);
 				}
 				logEvent(
 					isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
@@ -326,8 +342,8 @@ export const runPostDelivery = internalAction({
 						outcome: isGivenUp ? 'dropped' : 'held',
 						detail: {
 							mailbox: redactEmailAddress(args.mailboxAddress),
-							targets: overLimit.length,
-							reason: 'mailbox_limit',
+							targets: heldTargets.length,
+							reason: heldReason,
 						},
 					},
 					'warn'
