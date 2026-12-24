@@ -244,13 +244,14 @@ const sendingDetail = computed(() => {
 			</template>
 		</UiPageHeader>
 
-		<!-- Abuse status banner. It leads the hub: while sending is suspended
-			 nothing below can make mail go out, whatever the readiness panel says. -->
+		<!-- Abuse status banner. It leads the hub: nothing below can make the
+			 suspended mail go out, whatever the readiness panel says. -->
 		<DeliveryAbuseStatusBanner
 			:status="sendingOverview?.abuseStatus"
 			:reason="sendingOverview?.abuseStatusReason"
 			:changed-at="sendingOverview?.abuseStatusChangedAt"
 			:lift="sendingOverview?.suspensionLift"
+			:stop-scope="sendingOverview?.sendingStopScope"
 		/>
 
 		<!-- The one readiness panel leads the hub: it derives a single truth for

@@ -239,6 +239,47 @@ describe('delivery.nonCampaignIntake.intake — typed rejections', () => {
 		});
 	});
 
+	// A suspension the reputation check set on marketing numbers stops marketing
+	// mail only. One a platform admin set, one set on transactional numbers, and
+	// a ban stop every kind.
+	it.each([
+		['the reputation check', { code: 'complaint_rate' as const }, true],
+		[
+			'the reputation check, on transactional mail',
+			{ code: 'complaint_rate' as const, stream: 'transactional' as const },
+			false,
+		],
+		['a platform admin', undefined, false],
+	] as const)(
+		'a suspension set by %s refuses automations and answers for a reply',
+		async (_setBy, abuseStatusTrigger, isReplyAllowed) => {
+			const t = convexTest(schema, modules);
+			await verifySendingDomain(t);
+			await t.run(async (ctx) => {
+				await ctx.db.insert(
+					'instanceSettings',
+					createTestInstanceSettings({
+						abuseStatus: 'suspended',
+						...(abuseStatusTrigger ? { abuseStatusTrigger } : {}),
+					})
+				);
+			});
+
+			expect(await enqueueAutomation(t, 'reader@example.com')).toMatchObject({
+				ok: false,
+				reason: 'abuse_blocked',
+			});
+			const reply = await t.mutation(internal.delivery.nonCampaignIntake.intake, {
+				kind: 'agent_reply' as const,
+				email: 'reader@example.com',
+				subject: 'Re: Hi',
+				html: '<p>Re: Hi</p>',
+				from: 'Owlat <support@example.com>',
+			});
+			expect(reply.ok).toBe(isReplyAllowed);
+		}
+	);
+
 	// THE ORDER IS THE CONTRACT, not an accident of where the checks sit: the
 	// broadest refusal must answer first, so a suspended instance reports
 	// `abuse_blocked` even when the recipient would ALSO have been refused.

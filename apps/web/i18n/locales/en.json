@@ -3168,15 +3168,20 @@
 				"resolve": "Resolve alert",
 				"sendingHold": {
 					"changedFrom": {
+						"allMail": "It covered all mail before.",
 						"banned": "It was banned before.",
+						"marketingOnly": "It covered only marketing mail before.",
 						"suspended": "It was suspended before."
 					},
 					"heading": "Sending is stopped",
+					"headingMarketing": "Marketing sending is stopped",
 					"openHealth": "Open delivery health",
 					"subheading": "No new mail goes out from this instance until it lifts.",
+					"subheadingMarketing": "Campaigns and automation emails wait until it lifts. Transactional mail and replies still go out.",
 					"title": {
 						"banned": "Sending banned",
-						"suspended": "Sending suspended"
+						"suspended": "Sending suspended",
+						"suspendedMarketing": "Marketing sending suspended"
 					}
 				},
 				"statusLabel": "Status:",
@@ -9169,6 +9174,7 @@
 						"reason": "Reason recorded:",
 						"since": "Since {date}",
 						"suspended": "Sending is suspended on this instance. No new mail goes out until the suspension is lifted.",
+						"suspendedMarketing": "Marketing sending is suspended on this instance. Campaigns and automation emails wait until the suspension is lifted. Transactional mail and replies still go out.",
 						"warned": "Your account is flagged for elevated bounce or complaint rates. Improve list quality to avoid further restrictions."
 					},
 					"domains": {
@@ -10729,8 +10735,10 @@
 					},
 					"sending": {
 						"blocked": "All sending is currently blocked.",
+						"marketingBlocked": "Marketing sending is blocked. Transactional mail and replies still go out.",
 						"reason": "Reason: {reason}",
 						"suspend": "Suspend sending",
+						"suspendAll": "Suspend all sending",
 						"title": "Sending status",
 						"unsuspend": "Un-suspend (restore sending)",
 						"warned": "Flagged — sending still allowed."
@@ -17156,6 +17164,7 @@
 					"action": "See why and how it resumes",
 					"banned": "Sending is disabled on this instance, so no new mail goes out on any stream.",
 					"suspended": "Sending is suspended on this instance, so no new mail goes out on any stream.",
+					"suspendedMarketing": "Marketing sending is suspended on this instance. Campaigns and automation emails wait.",
 					"title": "Sending status"
 				},
 				"transactionalSender": {
@@ -19782,6 +19791,11 @@
 				"body": "Mail from this instance goes out again",
 				"private": "Mail from this instance goes out again",
 				"title": "Sending resumed"
+			},
+			"marketingSuspended": {
+				"body": "Campaigns and automation emails wait. Transactional mail and replies still go out. Open Delivery health to see why",
+				"private": "Campaigns and automation emails wait on this instance",
+				"title": "Marketing sending suspended"
 			}
 		},
 		"useDesktopNotifications": {
@@ -20552,7 +20566,8 @@
 				"warmupHalted": "IP warm-up is halted",
 				"reputationCritical": "Sending reputation is critical",
 				"reputationHigh": "Sending reputation is at risk",
-				"reputationMedium": "Sending reputation needs attention"
+				"reputationMedium": "Sending reputation needs attention",
+				"marketingSuspended": "Marketing sending is suspended on this instance"
 			}
 		},
 		"campaignStartHold": {
@@ -20594,9 +20609,11 @@
 			"hold": "The automatic check is paused for the {triggers} until {date}. If the 30-day numbers are still over the line then, sending is suspended again.",
 			"lift": {
 				"admin": "This suspension does not lift by itself. A platform admin has to lift it.",
-				"bounce": "Sending resumes by itself once the bounce rate over the last 30 days is under {limit}. It is {current} now.",
-				"cleared": "The rates are back under the line, so sending resumes at the next hourly check.",
-				"complaint": "Sending resumes by itself once the complaint rate over the last 30 days is under {limit}. It is {current} now.",
+				"bounce": "Sending resumes by itself once the bounce rate of marketing mail over the last 30 days is under {limit}. It is {current} now.",
+				"bounceTransactional": "Sending resumes by itself once the bounce rate of transactional mail over the last 30 days is under {limit}. It is {current} now.",
+				"cleared": "The numbers behind it have recovered, so sending resumes at the next hourly check.",
+				"complaint": "Sending resumes by itself once the complaint rate of marketing mail over the last 30 days is under {limit}. It is {current} now.",
+				"complaintTransactional": "Sending resumes by itself once the complaint rate of transactional mail over the last 30 days is under {limit}. It is {current} now.",
 				"gmail": "Sending resumes by itself once no Gmail reading for {domain} in the last 30 days is at or above {limit}. The highest is {current}; the last reading over the line leaves the 30 days on {date}.",
 				"manualSetting": "This instance waits for a platform admin: sending resumes only once one lifts the suspension, even after the rates recover."
 			},
@@ -20606,8 +20623,10 @@
 				"label": "Wait for a platform admin to lift a suspension"
 			},
 			"trigger": {
-				"bounce_rate": "bounce rate",
-				"complaint_rate": "complaint rate",
+				"bounce_rate": "bounce rate of marketing mail",
+				"bounce_rate_transactional": "bounce rate of transactional mail",
+				"complaint_rate": "complaint rate of marketing mail",
+				"complaint_rate_transactional": "complaint rate of transactional mail",
 				"gmail_spam_rate": "Gmail spam rate for {domain}"
 			}
 		}

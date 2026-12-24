@@ -12,6 +12,7 @@
  */
 
 import type { SendingHoldLift } from '@owlat/public-contract';
+import { streamOf } from '../analytics/reputationEnforcement';
 import type { SuspensionLift } from '../analytics/reputationResume';
 
 /** A ratio (0–1) as a percentage to three decimals, as the status's rates are. */
@@ -25,6 +26,7 @@ export function publicSendingHoldLift(lift: SuspensionLift): SendingHoldLift {
 		mode: 'automatic',
 		condition: {
 			trigger: lift.code,
+			stream: streamOf(lift),
 			domain: lift.domain ?? null,
 			currentPct: lift.current === null ? null : ratioToPct(lift.current),
 			limitPct: ratioToPct(lift.limit),
@@ -48,7 +50,7 @@ export function sendingHoldLiftSentence(lift: SendingHoldLift): string {
 	const condition = lift.condition;
 	if (!condition) return 'It lifts by itself once the rate behind it is back under the line.';
 	if (condition.isClear) {
-		return 'The rate behind it is back under the line, so it lifts by itself at the next hourly check.';
+		return 'The numbers behind it have recovered, so it lifts by itself at the next hourly check.';
 	}
 	if (condition.trigger === 'gmail_spam_rate') {
 		const leaves = condition.clearsAt
@@ -57,6 +59,7 @@ export function sendingHoldLiftSentence(lift: SendingHoldLift): string {
 		return `It lifts by itself once no Gmail spam rate for ${condition.domain ?? 'the domain'} in the last 30 days is at or above ${pct(condition.limitPct)}${leaves}.`;
 	}
 	const metric = condition.trigger === 'bounce_rate' ? 'bounce rate' : 'complaint rate';
+	const mail = condition.stream ? ` of ${condition.stream} mail` : '';
 	const now = condition.currentPct === null ? '' : `; it is ${pct(condition.currentPct)} now`;
-	return `It lifts by itself once the ${metric} over the last 30 days is under ${pct(condition.limitPct)}${now}.`;
+	return `It lifts by itself once the ${metric}${mail} over the last 30 days is under ${pct(condition.limitPct)}${now}.`;
 }

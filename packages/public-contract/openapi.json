@@ -1832,6 +1832,11 @@
 																	"enum": ["suspended", "banned"],
 																	"description": "Whether sending is suspended or banned."
 																},
+																"scope": {
+																	"type": "string",
+																	"enum": ["all"],
+																	"description": "What is stopped: always all, because a hold on marketing mail alone refuses no transactional send."
+																},
 																"since": {
 																	"type": ["string", "null"],
 																	"description": "ISO 8601 timestamp of when the status was set; null if not recorded."
@@ -10100,6 +10105,11 @@
 																	"enum": ["suspended", "banned"],
 																	"description": "Whether sending is suspended or banned."
 																},
+																"scope": {
+																	"type": "string",
+																	"enum": ["all"],
+																	"description": "What is stopped: always all, because a hold on marketing mail alone refuses no transactional send."
+																},
 																"since": {
 																	"type": ["string", "null"],
 																	"description": "ISO 8601 timestamp of when the status was set; null if not recorded."
@@ -13531,8 +13541,8 @@
 								"example": {
 									"data": {
 										"level": "error",
-										"reasonCode": "sending_suspended",
-										"explanation": "Sending is suspended on this instance, so new sends are refused and campaigns hold until it lifts; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while transactional mail already queued is still delivered and a campaign held past its delivery deadline stops without mailing the rest.",
+										"reasonCode": "marketing_suspended",
+										"explanation": "Marketing sending is suspended on this instance, so campaigns and automation emails hold until it lifts, while transactional mail and replies still go out; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while a campaign held past its delivery deadline stops without mailing the rest.",
 										"fix": {
 											"route": "/dashboard/admin/operator",
 											"who": "platform_admin"
@@ -13563,14 +13573,16 @@
 										},
 										"sendingHold": {
 											"status": "suspended",
+											"scope": "marketing",
 											"since": "2026-11-20T09:00:00.000Z",
-											"detail": "Auto-suspended: complaint rate 0.42% over the 0.1% limit",
+											"detail": "Auto-suspended: complaint rate or bounce rate exceeded critical thresholds",
 											"lift": {
 												"mode": "automatic",
 												"condition": {
 													"trigger": "complaint_rate",
+													"stream": "marketing",
 													"domain": null,
-													"currentPct": 0.42,
+													"currentPct": 0.61,
 													"limitPct": 0.2,
 													"isClear": false,
 													"clearsAt": null
@@ -15409,6 +15421,7 @@
 						"enum": [
 							"healthy",
 							"sending_suspended",
+							"marketing_suspended",
 							"sending_banned",
 							"no_provider",
 							"no_provider_transactional",
@@ -15545,7 +15558,7 @@
 								"type": "null"
 							}
 						],
-						"description": "The rolling rates; null while the window holds no sends, deliveries, bounces or complaints."
+						"description": "The rolling rates of all mail together; the bounce rate counts permanent refusals of a recipient's address, not soft bounces or refusals the server's own IP address or domain caused. null while the window holds no sends, deliveries, bounces or complaints."
 					},
 					"sendingHold": {
 						"anyOf": [
@@ -15555,6 +15568,11 @@
 									"status": {
 										"type": "string",
 										"enum": ["suspended", "banned"]
+									},
+									"scope": {
+										"type": "string",
+										"enum": ["marketing", "all"],
+										"description": "What is stopped. marketing: campaigns and automation emails are held, transactional mail and replies still go out. all: transactional sends and replies are refused too."
 									},
 									"since": {
 										"description": "ISO 8601 timestamp of when the status was set; null if not recorded.",
@@ -15568,7 +15586,7 @@
 										"$ref": "#/components/schemas/SendingHoldLift"
 									}
 								},
-								"required": ["status", "since", "detail", "lift"],
+								"required": ["status", "scope", "since", "detail", "lift"],
 								"additionalProperties": false
 							},
 							{
@@ -16796,6 +16814,11 @@
 										"type": "string",
 										"enum": ["bounce_rate", "complaint_rate", "gmail_spam_rate"],
 										"description": "The metric the lift waits on: the 30-day bounce or complaint rate, or Gmail's spam rate for one sending domain."
+									},
+									"stream": {
+										"description": "The mail the metric is about: marketing (campaigns, automations) or transactional. Absent from servers that predate the field.",
+										"type": "string",
+										"enum": ["marketing", "transactional"]
 									},
 									"domain": {
 										"description": "The sending domain of a Gmail spam rate; null for the instance-wide rates.",

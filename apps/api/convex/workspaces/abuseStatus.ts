@@ -16,9 +16,11 @@
  * The status also records the reputation check's trigger while the check set
  * it (`abuseStatusTrigger`), which is what lets the check lift its own
  * suspension (`analytics/reputationResume.ts`), and the hold a platform
- * admin's lift puts on the check (`reputationCheckHold`). Sending stopping or
- * resuming, and a stop moving between suspended and banned, notifies owners
- * and admins, and travels the deliverability alert channels
+ * admin's lift puts on the check (`reputationCheckHold`). The trigger also
+ * decides what a suspension stops (`sendingStopScope` in the gate). Sending
+ * stopping or resuming, a stop moving between suspended and banned, and a
+ * suspension moving between marketing mail and all mail, notifies owners and
+ * admins, and travels the deliverability alert channels
  * (`delivery/sendingHoldAlerts.ts`).
  */
 
@@ -30,6 +32,7 @@ import { recordAuditLog } from '../lib/auditLog';
 import { reputationTriggerValidator } from '../lib/validators/abuseStatus';
 import { scheduleMarketingNotice } from '../marketing/noticeEvents';
 import {
+	isSameTrigger,
 	suspendingTriggers,
 	type ReputationCheckHold,
 	type ReputationTrigger,
@@ -37,6 +40,7 @@ import {
 import { MANUAL_LIFT_HOLD_MS } from '../analytics/reputationResume';
 import { readEnforcementEvidence } from '../analytics/reputationEvidence';
 import { scheduleSendingHoldAlert } from '../delivery/sendingHoldAlerts';
+import { sendingStopScope } from './abuseGate';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -123,8 +127,22 @@ function isSendingAllowed(status: AbuseStatus): boolean {
 	return status !== 'suspended' && status !== 'banned';
 }
 
-function sameTrigger(a: ReputationTrigger | undefined, b: ReputationTrigger | undefined): boolean {
-	return a?.code === b?.code && a?.domain === b?.domain;
+/**
+ * A same-status patch, with the status change time moved when it changes what
+ * is stopped: the alert and the notice of that change are identified by it.
+ */
+function withScopeChange(
+	settings: Doc<'instanceSettings'>,
+	patch: Partial<Doc<'instanceSettings'>>,
+	at: number
+): Partial<Doc<'instanceSettings'>> {
+	if (sendingStopScope(settings) === sendingStopScope({ ...settings, ...patch })) return patch;
+	return {
+		...patch,
+		abuseStatusChangedAt: at,
+		// The stretch keeps the time it started, and with it its alert id.
+		sendingStoppedAt: settings.sendingStoppedAt ?? settings.abuseStatusChangedAt ?? at,
+	};
 }
 
 function reduce(
@@ -141,11 +159,15 @@ function reduce(
 		// trigger goes, so the check no longer lifts what the admin decided.
 		if (options.adminOverride) {
 			return {
-				patch: {
-					abuseStatusReason: input.reason,
-					abuseStatusChangedBy: input.changedBy,
-					abuseStatusTrigger: undefined,
-				},
+				patch: withScopeChange(
+					settings,
+					{
+						abuseStatusReason: input.reason,
+						abuseStatusChangedBy: input.changedBy,
+						abuseStatusTrigger: undefined,
+					},
+					input.at
+				),
 				applied: 'recorded',
 			};
 		}
@@ -155,9 +177,15 @@ function reduce(
 		const isRetriggered =
 			settings.abuseStatusTrigger !== undefined &&
 			trigger !== undefined &&
-			!sameTrigger(settings.abuseStatusTrigger, trigger);
+			!isSameTrigger(settings.abuseStatusTrigger, trigger);
 		return {
-			patch: isRetriggered ? { abuseStatusTrigger: trigger, abuseStatusReason: input.reason } : {},
+			patch: isRetriggered
+				? withScopeChange(
+						settings,
+						{ abuseStatusTrigger: trigger, abuseStatusReason: input.reason },
+						input.at
+					)
+				: {},
 			applied: 'recorded',
 		};
 	}
@@ -235,27 +263,29 @@ async function dispatch(
 	if (Object.keys(result.patch).length > 0) {
 		await ctx.db.patch(settings._id, result.patch as Partial<Doc<'instanceSettings'>>);
 	}
-	// Announced: sending stopping or resuming, and a stop moving between
-	// suspended and banned, which changes what owners and admins were told
-	// (who lifts it, and whether it lifts at all).
-	if (
-		result.applied === 'transitioned' &&
-		!(isSendingAllowed(from) && isSendingAllowed(input.to))
-	) {
+	// Announced: sending stopping or resuming, a stop moving between suspended
+	// and banned, and a suspension moving between marketing mail and all mail.
+	// Each changes what owners and admins were told (what is stopped, who lifts
+	// it, and whether it lifts at all).
+	const after = { ...settings, ...result.patch } as Doc<'instanceSettings'>;
+	const scope = sendingStopScope(after);
+	const isScopeChanged = scope !== sendingStopScope(settings);
+	if (isScopeChanged || (scope !== null && from !== input.to)) {
 		const sendingHoldAlertId = await scheduleSendingHoldAlert(ctx, {
 			before: settings,
-			after: { ...settings, ...result.patch } as Doc<'instanceSettings'>,
+			after,
 			at: input.at,
 			reason: input.reason,
 			isPlatformAdmin: options.adminOverride,
 		});
 		await scheduleMarketingNotice(
 			ctx,
-			input.to === 'suspended' || input.to === 'banned'
+			scope !== null
 				? {
 						kind: 'sending_suspended',
 						changedAt: input.at,
-						holdStatus: input.to,
+						holdStatus: input.to === 'banned' ? 'banned' : 'suspended',
+						holdScope: scope,
 						...(sendingHoldAlertId ? { sendingHoldAlertId } : {}),
 					}
 				: { kind: 'sending_resumed', changedAt: input.at }
@@ -286,6 +316,7 @@ async function dispatch(
 			...(options.eventId ? { eventId: options.eventId } : {}),
 			...(input.trigger ? { trigger: input.trigger.code } : {}),
 			...(input.trigger?.domain ? { triggerDomain: input.trigger.domain } : {}),
+			...(input.trigger?.stream ? { triggerStream: input.trigger.stream } : {}),
 			...(hold ? { holdUntil: hold.until } : {}),
 		},
 	});

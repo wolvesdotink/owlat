@@ -9,6 +9,7 @@ import {
 	DELIVERY_STATUS_REASONS,
 	SENDING_DOMAIN_STATUSES,
 	SENDING_HOLD_LIFT_MODES,
+	SENDING_HOLD_SCOPES,
 	SENDING_HOLD_TRIGGERS,
 } from './types';
 
@@ -29,6 +30,10 @@ export const sendingHoldLiftSchema = z
 				trigger: z.enum(SENDING_HOLD_TRIGGERS).meta({
 					description:
 						"The metric the lift waits on: the 30-day bounce or complaint rate, or Gmail's spam rate for one sending domain.",
+				}),
+				stream: z.enum(['marketing', 'transactional']).optional().meta({
+					description:
+						'The mail the metric is about: marketing (campaigns, automations) or transactional. Absent from servers that predate the field.',
 				}),
 				domain: z.string().nullable().meta({
 					description: 'The sending domain of a Gmail spam rate; null for the instance-wide rates.',
@@ -84,11 +89,15 @@ export const deliveryStatusSchema = z.strictObject({
 		.nullable()
 		.meta({
 			description:
-				'The rolling rates; null while the window holds no sends, deliveries, bounces or complaints.',
+				"The rolling rates of all mail together; the bounce rate counts permanent refusals of a recipient's address, not soft bounces or refusals the server's own IP address or domain caused. null while the window holds no sends, deliveries, bounces or complaints.",
 		}),
 	sendingHold: z
 		.strictObject({
 			status: z.enum(['suspended', 'banned']),
+			scope: z.enum(SENDING_HOLD_SCOPES).meta({
+				description:
+					'What is stopped. marketing: campaigns and automation emails are held, transactional mail and replies still go out. all: transactional sends and replies are refused too.',
+			}),
 			since: z.string().nullable().meta({
 				description: 'ISO 8601 timestamp of when the status was set; null if not recorded.',
 			}),

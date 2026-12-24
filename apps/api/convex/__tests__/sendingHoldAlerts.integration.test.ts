@@ -203,14 +203,15 @@ async function alertPayloads(t: Tester) {
 	return logs.map((log) => ({ status: log.status, payload: log.payload }));
 }
 
-function suspend(t: Tester, at = Date.now()) {
+/** The check's suspension on marketing numbers, or on transactional ones. */
+function suspend(t: Tester, at = Date.now(), stream?: 'transactional') {
 	return t.mutation(internal.workspaces.abuseStatus.transition, {
 		input: {
 			to: 'suspended',
 			at,
 			reason: SUSPEND_REASON,
 			changedBy: 'system',
-			trigger: { code: 'bounce_rate' },
+			trigger: { code: 'bounce_rate', ...(stream ? { stream } : {}) },
 		},
 	});
 }
@@ -239,24 +240,26 @@ describe('sending suspended and resumed on the alert channels', () => {
 		const raised = deliverabilityAlertRaisedWebhookSchema.parse(logs[0]!.payload);
 		expect(raised.data).toMatchObject({
 			checkId: 'deployment.sending_hold',
-			check: 'Sending suspended',
+			check: 'Marketing sending suspended',
 			severity: 'blocking',
 			scope: 'deployment',
 			domain: null,
 			message: SUSPEND_REASON,
 			holdStatus: 'suspended',
+			holdScope: 'marketing',
 			observedAt: new Date(NOW).toISOString(),
 			emailMayNotArrive: true,
 			isTest: false,
 		});
 		expect(raised.data.nextAction).toBe(
-			'It lifts by itself once the bounce rate over the last 30 days is under 5%; it is 12% now. Nothing to do unless you want sending back sooner: a platform admin can lift it in the Operator console.'
+			'It lifts by itself once the bounce rate of marketing mail over the last 30 days is under 5%; it is 12% now. Nothing to do unless you want sending back sooner: a platform admin can lift it in the Operator console.'
 		);
 		// The lift is the status endpoint's object, carried as JSON in the flat payload.
 		expect(sendingHoldLiftSchema.parse(JSON.parse(raised.data.lift!))).toEqual({
 			mode: 'automatic',
 			condition: {
 				trigger: 'bounce_rate',
+				stream: 'marketing',
 				domain: null,
 				currentPct: 12,
 				limitPct: 5,
@@ -272,11 +275,12 @@ describe('sending suspended and resumed on the alert channels', () => {
 			'owner@example.com',
 		]);
 		const mail = transport.sent[0]!;
-		expect(mail.subject).toBe('Owlat: sending is suspended');
-		expect(mail.html).toContain('Sending on your Owlat instance is suspended.');
+		expect(mail.subject).toBe('Owlat: marketing sending is suspended');
+		expect(mail.html).toContain('Marketing sending on your Owlat instance is suspended.');
+		expect(mail.html).toContain('Transactional mail and replies still go out.');
 		expect(mail.html).toContain(SUSPEND_REASON);
 		expect(mail.html).toContain(
-			'It lifts by itself once the bounce rate over the last 30 days is under 5%'
+			'It lifts by itself once the bounce rate of marketing mail over the last 30 days is under 5%'
 		);
 	});
 
@@ -299,7 +303,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 		expect(resolved.data).toEqual({
 			alertId: raised.data.alertId,
 			checkId: 'deployment.sending_hold',
-			check: 'Sending suspended',
+			check: 'Marketing sending suspended',
 			scope: 'deployment',
 			domain: null,
 			resolvedAt: new Date(NOW + 3 * DAY_MS).toISOString(),
@@ -578,7 +582,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 
 	it('a new reason under the same status announces nothing', async () => {
 		const t = await harness();
-		await suspend(t, NOW);
+		await suspend(t, NOW, 'transactional');
 		await settle(t);
 		await t.mutation(internal.workspaces.abuseStatus.adminOverride, {
 			input: { to: 'suspended', at: NOW + 1, reason: 'kept by hand', changedBy: 'admin-1' },
@@ -587,6 +591,37 @@ describe('sending suspended and resumed on the alert channels', () => {
 
 		expect(await alertPayloads(t)).toHaveLength(1);
 		expect(transport.sent).toHaveLength(2);
+	});
+
+	it('a suspension that moves between marketing mail and all mail raises the alert again', async () => {
+		const t = await harness();
+		await suspend(t, NOW);
+		await settle(t);
+		transport.sent = [];
+		await suspend(t, NOW + 1, 'transactional');
+		await settle(t);
+
+		expect(transport.sent.map((mail) => mail.subject)).toEqual([
+			'Owlat: all sending is now suspended',
+			'Owlat: all sending is now suspended',
+		]);
+		transport.sent = [];
+		await suspend(t, NOW + 2);
+		await settle(t);
+		expect(transport.sent[0]!.subject).toBe('Owlat: only marketing sending is still suspended');
+
+		const raised = (await alertPayloads(t)).map(
+			(log) => deliverabilityAlertRaisedWebhookSchema.parse(log.payload).data
+		);
+		expect(
+			raised.map((data) => [data.check, data.holdScope, data.previousHoldStatus, data.alertId])
+		).toEqual([
+			['Marketing sending suspended', 'marketing', undefined, `sending_hold:${NOW}`],
+			['Sending suspended', 'all', 'suspended', `sending_hold:${NOW}`],
+			['Marketing sending suspended', 'marketing', 'suspended', `sending_hold:${NOW}`],
+		]);
+		const notices = await t.run((ctx) => ctx.db.query('marketingNotices').collect());
+		expect(notices.map((notice) => notice.holdScope)).toEqual(['marketing', 'all', 'marketing']);
 	});
 
 	it('records what each channel did with the hold, for the Deliverability Center', async () => {
@@ -600,6 +635,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 		expect(standing).toEqual({
 			alertId: `sending_hold:${NOW}`,
 			holdStatus: 'suspended',
+			holdScope: 'marketing',
 			previousHoldStatus: null,
 			reason: SUSPEND_REASON,
 			observedAt: NOW,
@@ -638,11 +674,11 @@ describe('sending suspended and resumed on the alert channels', () => {
 		await settle(t);
 
 		const byRecipient = Object.fromEntries(transport.sent.map((mail) => [mail.to, mail]));
-		expect(byRecipient['admin@example.com']!.subject).toBe('Owlat: Versand ausgesetzt');
+		expect(byRecipient['admin@example.com']!.subject).toBe('Owlat: Marketing-Versand ausgesetzt');
 		expect(byRecipient['admin@example.com']!.html).toContain(
-			'Der Versand startet von selbst wieder, sobald die Bounce-Rate der letzten 30 Tage unter 5 % liegt; aktuell sind es 12 %.'
+			'Der Versand startet von selbst wieder, sobald die Bounce-Rate der Marketing-Mails der letzten 30 Tage unter 5 % liegt; aktuell sind es 12 %.'
 		);
-		expect(byRecipient['owner@example.com']!.subject).toBe('Owlat: sending is suspended');
+		expect(byRecipient['owner@example.com']!.subject).toBe('Owlat: marketing sending is suspended');
 
 		transport.sent = [];
 		await resumeByCheck(t, NOW + 1);

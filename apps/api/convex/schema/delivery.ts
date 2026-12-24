@@ -141,6 +141,12 @@ export const deliveryTables = {
 		totalBounced: v.number(),
 		totalHardBounced: v.number(),
 		totalComplaints: v.number(),
+		// Breakdowns of the totals above, absent until the first event of their kind.
+		// Absent reads strictly: marketing mail, refused for the recipient's sake.
+		senderHardBounced: v.optional(v.number()), // hard bounces our own IP or domain caused
+		transactionalSent: v.optional(v.number()),
+		transactionalHardBounced: v.optional(v.number()), // without the sender-caused ones
+		transactionalComplaints: v.optional(v.number()),
 		lastCalculatedAt: v.number(),
 	}).index('by_scope_domain_period_shard', ['scope', 'domain', 'periodStart', 'shardKey']),
 

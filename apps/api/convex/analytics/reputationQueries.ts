@@ -8,10 +8,11 @@ import {
 	readDomainReputationBucketGroups,
 	summarizeDomainReputationGroups,
 	type ReputationSummary,
-	type RiskLevel,
 } from './sendingReputation';
+import type { RiskLevel } from './reputationEnforcement';
 import { summarizeDomainSpamRateGroups, type SpamRateSummary } from './spamRate';
 import { readSuspensionLift } from './reputationEvidence';
+import { sendingStopScope } from '../workspaces/abuseGate';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
 import { microsoftHeldIps, readSndsIpStandings } from '../delivery/sndsStanding';
 import { buildCapacitySchedule } from '../campaigns/capacityPlan';
@@ -113,6 +114,8 @@ export const getSendingOverview = authedQuery({
 			volume,
 			reputation,
 			abuseStatus: settings.abuseStatus ?? null,
+			// What a suspension or ban stops: marketing mail alone, or all mail.
+			sendingStopScope: sendingStopScope(settings),
 			// The stored reason is shown to the members of the workspace it is
 			// about. Its writers name the evidence (rates, sending domain, campaign
 			// id) or carry an operator's note, never a credential.

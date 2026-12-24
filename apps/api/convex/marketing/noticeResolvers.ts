@@ -46,6 +46,7 @@ export interface NoticeDraft {
 	alertId?: Doc<'marketingNotices'>['alertId'];
 	sendingHoldAlertId?: Doc<'marketingNotices'>['sendingHoldAlertId'];
 	holdStatus?: Doc<'marketingNotices'>['holdStatus'];
+	holdScope?: Doc<'marketingNotices'>['holdScope'];
 	threadId?: Doc<'marketingNotices'>['threadId'];
 	name?: string;
 	percent?: number;
@@ -351,7 +352,7 @@ async function draftSendingStatus(
 ): Promise<NoticeDraft | null> {
 	const settings = await ctx.db.query('instanceSettings').first();
 	if (isSendingBlocked(settings) !== (event.kind === 'sending_suspended')) return null;
-	// A stop whose status has changed since is announced by its own notice.
+	// A stop whose status or scope has changed since is announced by its own notice.
 	if (
 		event.kind === 'sending_suspended' &&
 		event.holdStatus !== undefined &&
@@ -364,12 +365,11 @@ async function draftSendingStatus(
 		eventKey: `${event.kind}:${event.changedAt}`,
 		subjectKey: 'sending_status',
 		...(settings?.abuseStatusReason ? { detail: settings.abuseStatusReason } : {}),
-		...(event.kind === 'sending_suspended' && event.holdStatus
-			? { holdStatus: event.holdStatus }
-			: {}),
-		...(event.kind === 'sending_suspended' && event.sendingHoldAlertId
-			? { sendingHoldAlertId: event.sendingHoldAlertId }
-			: {}),
+		...(event.kind === 'sending_suspended' && {
+			...(event.holdStatus && { holdStatus: event.holdStatus }),
+			...(event.holdScope && { holdScope: event.holdScope }),
+			...(event.sendingHoldAlertId && { sendingHoldAlertId: event.sendingHoldAlertId }),
+		}),
 		url: DELIVERY_HUB_URL,
 	};
 }

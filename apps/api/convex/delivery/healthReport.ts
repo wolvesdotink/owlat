@@ -17,6 +17,7 @@ import type { SendingHoldLift } from '@owlat/public-contract';
 import { readSuspensionLift } from '../analytics/reputationEvidence';
 import { readOrgReputation } from '../analytics/reputationQueries';
 import { loadDeliveryHealth, type DeliveryHealthLevel, type DomainStatus } from './health';
+import { sendingStopScope, type SendingStopScope } from '../workspaces/abuseGate';
 import { publicSendingHoldLift } from './sendingHoldLift';
 import {
 	DELIVERY_HEALTH_EXPLANATIONS,
@@ -39,16 +40,18 @@ function rateAgainstLimit(rate: number, limit: number) {
  */
 export async function readSendingHoldRecord(db: DatabaseReader): Promise<{
 	status: 'suspended' | 'banned';
+	scope: SendingStopScope;
 	reason: string | null;
 	since: number | null;
 	lift: SendingHoldLift;
 } | null> {
 	const settings = await db.query('instanceSettings').first();
-	const status = settings?.abuseStatus;
-	if (status !== 'suspended' && status !== 'banned') return null;
+	const scope = sendingStopScope(settings);
+	if (scope === null) return null;
 	const lift = await readSuspensionLift(db, settings, Date.now());
 	return {
-		status,
+		status: settings?.abuseStatus === 'banned' ? 'banned' : 'suspended',
+		scope,
 		reason: settings?.abuseStatusReason || null,
 		since: settings?.abuseStatusChangedAt ?? null,
 		lift: publicSendingHoldLift(lift ?? { mode: 'admin' }),

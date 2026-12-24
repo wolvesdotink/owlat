@@ -225,6 +225,21 @@ describe('platformAdmin.getOrganizationDetail', () => {
 		});
 		expect(detail?.blockedCounts).toEqual(operatorCounts);
 	});
+
+	it('says what a suspension stops, for the console to name it', async () => {
+		const t = convexTest(schema, modules);
+		const settingsId = await seedInstanceSettings(t, 'suspended');
+		await seedAdmin(t, 'caller-user', 'admin');
+		const scope = async () =>
+			(await t.query(api.platformAdmin.queries.getOrganizationDetail, {}))?.settings
+				.sendingStopScope;
+
+		expect(await scope()).toBe('all');
+		await t.run((ctx) =>
+			ctx.db.patch(settingsId, { abuseStatusTrigger: { code: 'complaint_rate' } })
+		);
+		expect(await scope()).toBe('marketing');
+	});
 });
 
 // ============ setOrganizationStatus ============
@@ -267,7 +282,7 @@ describe('platformAdmin.setOrganizationStatus', () => {
 				totalSent: 1000,
 				totalDelivered: 880,
 				totalBounced: 120,
-				totalHardBounced: 0,
+				totalHardBounced: 120,
 				totalComplaints: 0,
 				lastCalculatedAt: Date.now(),
 			});

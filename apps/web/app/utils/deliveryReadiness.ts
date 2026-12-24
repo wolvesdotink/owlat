@@ -179,6 +179,7 @@ function streamInputFromSources(sources: ReadinessStreamSources): Partial<Readin
 			sources.abuseStatus === 'suspended' || sources.abuseStatus === 'banned'
 				? sources.abuseStatus
 				: null,
+		sendingStopScope: sources.sendingStopScope ?? null,
 	};
 }
 

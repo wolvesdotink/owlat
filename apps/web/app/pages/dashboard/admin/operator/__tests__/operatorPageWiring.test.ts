@@ -295,7 +295,9 @@ describe('operator console', () => {
 			});
 			// The lift says at once what the check will not suspend on, and until when.
 			expect(showToast).toHaveBeenLastCalledWith(
-				expect.stringContaining('The automatic check is paused for the complaint rate until')
+				expect.stringContaining(
+					'The automatic check is paused for the complaint rate of marketing mail until'
+				)
 			);
 			wrapper.unmount();
 		} finally {

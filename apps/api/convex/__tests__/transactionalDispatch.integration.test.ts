@@ -354,6 +354,21 @@ describe('transactional.dispatch.dispatch — rejections', () => {
 		expect(outcome.reason).toBe('abuse_blocked');
 	});
 
+	it('sends while the reputation check has suspended marketing mail', async () => {
+		const t = newTest();
+		const { templateId, settingsId } = await seedBaseline(t, { abuseStatus: 'suspended' });
+		await t.run(async (ctx) => {
+			await ctx.db.patch(settingsId, { abuseStatusTrigger: { code: 'bounce_rate' } });
+		});
+
+		const outcome = await t.mutation(internal.transactional.dispatch.dispatch, {
+			templateLookup: { kind: 'id', id: templateId },
+			email: 'recipient@example.com',
+		});
+
+		expect(outcome.ok).toBe(true);
+	});
+
 	it("returns 'no_delivery_provider' and writes no row when no provider is configured", async () => {
 		const t = newTest();
 		const { templateId } = await seedBaseline(t);

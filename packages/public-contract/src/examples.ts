@@ -389,9 +389,9 @@ export const OPERATION_EXAMPLES = {
 		response: {
 			data: {
 				level: 'error',
-				reasonCode: 'sending_suspended',
+				reasonCode: 'marketing_suspended',
 				explanation:
-					'Sending is suspended on this instance, so new sends are refused and campaigns hold until it lifts; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while transactional mail already queued is still delivered and a campaign held past its delivery deadline stops without mailing the rest.',
+					'Marketing sending is suspended on this instance, so campaigns and automation emails hold until it lifts, while transactional mail and replies still go out; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while a campaign held past its delivery deadline stops without mailing the rest.',
 				fix: { route: '/dashboard/admin/operator', who: 'platform_admin' },
 				domains: [
 					{ domain: 'mail.example.com', status: 'verified' },
@@ -405,14 +405,16 @@ export const OPERATION_EXAMPLES = {
 				},
 				sendingHold: {
 					status: 'suspended',
+					scope: 'marketing',
 					since: '2026-11-20T09:00:00.000Z',
-					detail: 'Auto-suspended: complaint rate 0.42% over the 0.1% limit',
+					detail: 'Auto-suspended: complaint rate or bounce rate exceeded critical thresholds',
 					lift: {
 						mode: 'automatic',
 						condition: {
 							trigger: 'complaint_rate',
+							stream: 'marketing',
 							domain: null,
-							currentPct: 0.42,
+							currentPct: 0.61,
 							limitPct: 0.2,
 							isClear: false,
 							clearsAt: null,

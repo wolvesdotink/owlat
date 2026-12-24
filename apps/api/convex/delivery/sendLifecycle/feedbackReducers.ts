@@ -1,6 +1,6 @@
 import type { Doc } from '../../_generated/dataModel';
 import type { Effect } from './effects';
-import { nonCampaignBounceProvenance, sendIdentityOf } from './lookups';
+import { mailStreamOf, nonCampaignBounceProvenance, sendIdentityOf } from './lookups';
 import type {
 	EmailSendDoc,
 	ReducerResult,
@@ -83,10 +83,11 @@ export function reduceBounced(
 
 	// A bounce the receiver gave because it refused OUR sending identity (IP or
 	// domain reputation, SPF/DKIM/DMARC, PTR/HELO, a spam verdict, a reply before
-	// RCPT TO) says nothing about the address. The Send still ends as bounced and
-	// the sender's reputation and stats still take it, but the address is neither
-	// blocklisted nor counted toward its soft-bounce escalation: one blocklisting
-	// would otherwise suppress every recipient at the affected providers.
+	// RCPT TO) says nothing about the address or the list. The Send still ends as
+	// bounced and the stats still take it, but it stays out of the bounce rate that
+	// suspends sending, and the address is neither blocklisted nor counted toward
+	// its soft-bounce escalation: one blocklisting would otherwise suppress every
+	// recipient at the affected providers.
 	const recipientAtFault = args.bounceCause !== 'sender';
 	const cause = recipientAtFault ? ('recipient' as const) : ('sender' as const);
 
@@ -155,6 +156,8 @@ export function reduceBounced(
 		kind: 'reputation_update',
 		eventType: isHard ? 'hard_bounce' : 'bounce',
 		domain: senderDomain,
+		stream: mailStreamOf(send, ref),
+		...(recipientAtFault ? {} : { isSenderRefusal: true as const }),
 	});
 
 	effects.push({
@@ -251,6 +254,7 @@ export function reduceComplained(
 		kind: 'reputation_update',
 		eventType: 'complaint',
 		domain: senderDomain,
+		stream: mailStreamOf(send, ref),
 	});
 
 	effects.push({

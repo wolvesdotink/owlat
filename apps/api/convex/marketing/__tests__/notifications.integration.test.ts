@@ -747,6 +747,7 @@ describe('sending suspended and resumed', () => {
 					kind: 'sending_suspended',
 					changedAt: NOW,
 					holdStatus: 'suspended',
+					holdScope: 'all',
 					sendingHoldAlertId: expect.any(String),
 				},
 			},

@@ -1,6 +1,9 @@
 import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
-import { sendingHoldStatusValidator } from '../lib/validators/deliverability';
+import {
+	sendingHoldScopeValidator,
+	sendingHoldStatusValidator,
+} from '../lib/validators/deliverability';
 import { marketingNoticeKindValidator } from '../lib/validators/marketingNotifications';
 
 /**
@@ -48,6 +51,7 @@ export const marketingNotificationTables = {
 		// and the status sending stopped on (absent on older rows: suspended).
 		sendingHoldAlertId: v.optional(v.id('sendingHoldAlerts')),
 		holdStatus: v.optional(sendingHoldStatusValidator),
+		holdScope: v.optional(sendingHoldScopeValidator), // absent: all mail
 		// Postmaster mail: the Team Inbox thread it landed in.
 		threadId: v.optional(v.id('conversationThreads')),
 		// The campaign, automation or domain name; the destination provider for

@@ -23,6 +23,7 @@ export const getForApi = internalQuery({
 			sendingHold: hold
 				? {
 						status: hold.status,
+						scope: hold.scope,
 						since: hold.since === null ? null : new Date(hold.since).toISOString(),
 						detail: hold.reason,
 						lift: hold.lift,
