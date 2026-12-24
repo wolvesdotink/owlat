@@ -52,9 +52,12 @@ export const REFERENCE_FLOODS: readonly HostileShape[] = [
 		'<style>a{background:url(https://a.example/x)}</style>',
 		'<![CDATA[>',
 		"<!--<b src='",
+		'<!--<style><b title=">">-->',
 	].map((unit) => ({ unit, before: '<svg>', after: '' })),
 	{ unit: '//a.example/x&#32;1x, cid:b 2x, ', before: '<img srcset="', after: '">' },
 	{ unit: '&lpar;url(//a.example/x)', before: '<b style="', after: '">' },
+	{ unit: '<style>', before: '<!--', after: '-->' },
+	{ unit: '<b title="x>', before: '<!--', after: '"-->' },
 	{ unit: 'src=//a.example/x ', before: '<b ', after: '>' },
 ].map(({ unit, before, after }) => ({
 	name: `flood of ${unit}`,

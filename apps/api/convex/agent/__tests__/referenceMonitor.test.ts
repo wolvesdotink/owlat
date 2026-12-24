@@ -46,10 +46,15 @@ describe('sanitizeOutboundHtml', () => {
 	});
 
 	it('does not turn quoted text into markup when it neutralizes a link', () => {
-		const html = `<a x=' href='https://evil.example' y='><img src=https://tracker.evil/a>'>`;
-		const out = sanitizeOutboundHtml(html, []);
-		expect(out.neutralizedLinks).toBe(1);
-		expect(out.html).toBe(`<a x=' href='' y='><img src=https://tracker.evil/a>'>`);
+		for (const html of [
+			`<a x=' href='https://evil.example' y='><img src=https://tracker.evil/a>'>`,
+			'<a b=href="https://evil.example/><b title="><img src=//tracker.evil/a>">x</a>',
+		]) {
+			const out = sanitizeOutboundHtml(html, []);
+			expect(out.neutralizedLinks, html).toBe(1);
+			expect(out.strippedRemoteImages, html).toBe(1);
+			expect(out.html, html).not.toContain('tracker.evil');
+		}
 	});
 
 	it('neutralizes off-allowlist link hosts but keeps allow-listed and relative links', () => {

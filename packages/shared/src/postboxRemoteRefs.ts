@@ -5,10 +5,9 @@
  * rules between them for `stripRemoteImages`.
  *
  * Except for a remote `<img>`, which goes whole, only the URL is replaced and
- * the tag stays. An element's `display:none` is what keeps hidden text away
- * from the agent (`stripHiddenContent` runs after this), so dropping a tag or a
- * whole `style` would show the model text no reader sees. Replacing a value
- * inside its own quotes also cannot change where any tag starts or ends.
+ * the tag stays: dropping a whole `style` could take a `display:none` with it
+ * and show text the sender hid, and replacing a value inside its own quotes
+ * cannot change where any tag starts or ends.
  */
 
 import { cssFunctionUnits, srcsetCandidates } from './postboxResourceParsers';
@@ -71,7 +70,9 @@ const NAMED_CHAR_REFS: ReadonlyMap<string, string> = new Map([
 /** The references a browser also reads without their `;`. */
 const SEMICOLON_OPTIONAL = new Set(['AMP', 'GT', 'LT', 'QUOT', 'amp', 'gt', 'lt', 'quot']);
 
-const CHAR_REF_RE = /&(?:#(\d+);?|#x([\da-f]+);?|([a-z]+)(;|(?![=\d])))/gi;
+// A letter in the lookahead keeps `[a-z]+` from giving one back: `&quott=` is
+// text, not a quote followed by `t=`.
+const CHAR_REF_RE = /&(?:#(\d+);?|#x([\da-f]+);?|([a-z]+)(;|(?![=\da-z])))/gi;
 
 function charRefText(ref: string, dec?: string, hex?: string, name?: string, end?: string): string {
 	if (name !== undefined) {
@@ -268,6 +269,7 @@ function keepLocalStyleSheet(css: string, work?: ScanWork): string {
 }
 
 const TAG_START_RE = /<(?=[a-z])/gi;
+const STYLE_START_RE = /^<style[\t\n\f\r />]/i;
 const IMG_START_RE = /<img(?!\w)/i;
 const LOOSE_HREF_RE = /<(?:\w+:)?(base|feimage|fill|image|imagedata|link|use)\b/i;
 // An attribute anywhere in a text, quoted or bare, also after a stray quote.
@@ -345,7 +347,7 @@ export function remoteImageRewriter(
 		});
 	};
 
-	/** A would-be tag in skipped text, up to its first `>`. */
+	/** A would-be tag in skipped text. */
 	const looseTag = (text: string): string => {
 		if (work) work.chars += text.length;
 		if (!text.includes('=')) return text;
@@ -376,20 +378,32 @@ export function remoteImageRewriter(
 		return raw !== undefined && isRemoteUrl(decodeValue(raw, work).text);
 	};
 
+	const styleSheet = (css: string): string => {
+		const kept = keepLocalStyleSheet(css, work);
+		if (kept !== css) tally.stripped += 1;
+		return kept;
+	};
+
 	return {
 		tag,
-		styleSheet: (css) => {
-			const kept = keepLocalStyleSheet(css, work);
-			if (kept !== css) tally.stripped += 1;
-			return kept;
-		},
+		styleSheet,
 		skipped: (text) => {
 			const starts = new RegExp(TAG_START_RE.source, 'gi');
 			if (work) work.chars += text.length;
 			let out = '';
 			let last = 0;
+			// Up to where style sheets were read, so a flood of `<style>` is not
+			// read again from each one.
+			let sheetsEnd = 0;
+			let quotesClose = true;
 			for (let start = starts.exec(text); start; start = starts.exec(text)) {
-				const close = text.indexOf('>', start.index);
+				// The tag's own end, or its first `>` once a quote stays open. A
+				// failed scan reads to the end, so there is only one.
+				let close = quotesClose ? scanStartTag(text, start.index + 1, undefined, work) : -1;
+				if (close === -1) {
+					quotesClose = false;
+					close = text.indexOf('>', start.index);
+				}
 				// No `>` left: no later tag can close either.
 				if (close === -1) break;
 				if (work) {
@@ -399,6 +413,16 @@ export function remoteImageRewriter(
 				out += text.slice(last, start.index) + looseTag(text.slice(start.index, close + 1));
 				last = close + 1;
 				starts.lastIndex = last;
+				if (last < sheetsEnd || !STYLE_START_RE.test(text.slice(start.index, start.index + 7))) {
+					continue;
+				}
+				const sheet = /<\/style/i.exec(text.slice(last));
+				sheetsEnd = sheet ? last + sheet.index : text.length;
+				if (work) work.chars += sheetsEnd - last;
+				if (styleSheet(text.slice(last, sheetsEnd)) === '') {
+					last = sheetsEnd;
+					starts.lastIndex = last;
+				}
 			}
 			return out + text.slice(last);
 		},

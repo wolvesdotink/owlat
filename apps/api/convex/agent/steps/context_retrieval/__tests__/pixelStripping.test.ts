@@ -79,6 +79,17 @@ describe('inboundBodyForContext', () => {
 		expect(body).not.toContain('HIDDENPAYLOAD');
 	});
 
+	it('keeps text hidden whose hiding tag the image strip drops', async () => {
+		for (const htmlBody of [
+			'<p>Hi</p><svg></svg><![CDATA[><div style="display:none">]]>HIDDENPAYLOAD</div>',
+			'<p>Hi</p><select><title><option hidden></title>HIDDENPAYLOAD</select>',
+		]) {
+			const body = await inboundBodyForContext({ textBody: null, htmlBody }, null);
+			expect(body, htmlBody).toContain('<p>Hi</p>');
+			expect(body, htmlBody).not.toContain('HIDDENPAYLOAD');
+		}
+	});
+
 	it('prefers the plain-text part verbatim (no images to strip)', async () => {
 		const body = await inboundBodyForContext(
 			{

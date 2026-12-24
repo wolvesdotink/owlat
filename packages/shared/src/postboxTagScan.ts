@@ -242,8 +242,8 @@ export interface MarkupRewriter {
 }
 
 // Inside these the tree builder, not the tokenizer, decides whether `<style>`
-// or `<title>` holds text and whether `<![CDATA[` runs to `]]>`.
-const AMBIGUOUS_CONTEXT_RE = /<(?:svg|math|select)[\t\n\f\r />]/i;
+// or `<title>` holds text (a `<frameset>` ignores them) and whether `<![CDATA[` runs to `]]>`.
+const AMBIGUOUS_CONTEXT_RE = /<(?:svg|math|select|frameset)[\t\n\f\r />]/i;
 
 /**
  * Hand every start tag, style sheet and skipped text to `rewriter`, in one
@@ -254,7 +254,7 @@ const AMBIGUOUS_CONTEXT_RE = /<(?:svg|math|select)[\t\n\f\r />]/i;
  * Where a browser could read the text differently from this tokenizer, the
  * text that makes the readings differ goes, so that a tag it hid cannot come
  * alive: raw text that holds a `<` and CDATA sections when the document has
- * SVG, MathML or a `<select>`, and a `<script>` holding a `<!--`.
+ * SVG, MathML, a `<select>` or a `<frameset>`, and a `<script>` holding a `<!--`.
  * `</noscript` inside a tag, comment or raw text becomes text, because with
  * scripting on it would end the element there.
  */

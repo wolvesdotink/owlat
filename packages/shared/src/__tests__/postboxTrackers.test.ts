@@ -29,9 +29,9 @@ function strippingWork(html: string): number {
 
 // These bodies take two rounds, and a round reads each character a bounded
 // number of times: walking, tokenizing and decoding, plus the loose readings of
-// skipped text. That measured 3 to 16 reads per character. A quadratic rescan
+// skipped text. That measured 3 to 19 reads per character. A quadratic rescan
 // multiplies it by the unit count (thousands here).
-const MAX_WORK_PER_CHAR = 18;
+const MAX_WORK_PER_CHAR = 22;
 // Linear work at 4n is 4 times the work at n.
 const MAX_GROWTH_AT_4N = 5;
 
@@ -378,7 +378,7 @@ describe('stripRemoteImages', () => {
 			'<math><img src="https://cdn.example/c"><title><img alt=">" src="https://cdn.example/b">';
 		expect(stripRemoteImages(html)).toEqual({
 			html: '<math><title>',
-			strippedRemoteImages: 1,
+			strippedRemoteImages: 2,
 		});
 		for (const kept of [
 			`<svg viewBox="0 0 1 1"><title>Logo</title></svg>${INLINE_CID}<!-- <img alt="x"> -->`,
@@ -451,6 +451,10 @@ describe('stripRemoteImages', () => {
 				'<!--[if mso]><v:fill src="https://cdn.example/a"/><td background="//cdn.example/a"><![endif]-->',
 				'<!--[if mso]><v:fill src="data:,"/><td background="data:,"><![endif]-->',
 			],
+			[
+				'<!--[if mso]><style>p{background:url(//cdn.example/a)}</style><img alt="1 > 0" src="//cdn.example/a"><![endif]-->',
+				'<!--[if mso]><style></style><![endif]-->',
+			],
 		] as const) {
 			const out = stripRemoteImages(html);
 			expect(out.html, html).toBe(expected);
@@ -470,6 +474,8 @@ describe('stripRemoteImages', () => {
 			'<img srcset="cid:a ((), https://cdn.example/a 2x">',
 			'<source srcset="cid:a,, , https:&Tab;//cdn.example/a">',
 			'<p style="background:u&#114;l&lpar;https://cdn.example/a&rpar;">',
+			// `&quott=` is text to the browser, not a quote that hides the url().
+			'<p style="a:&quott=;background:url(https://cdn.example/a)">',
 			'<p style="background:\\75 rl(https://cdn.example/a)">',
 			'<p style=background:url(//cdn.example/a)>',
 			'<p STYLE="background:URL( \'//cdn.example/a\' )">',
@@ -483,6 +489,12 @@ describe('stripRemoteImages', () => {
 		}
 	});
 
+	it('empties a <title> the browser ignores inside a frameset', () => {
+		expect(
+			stripRemoteImages('<frameset><title><frame title="</title>" src="//cdn.example/a">').html
+		).toBe('<frameset><title></title>" src="//cdn.example/a">');
+	});
+
 	it('empties a script the browser would end later than this tokenizer', () => {
 		// With the script's text gone both see the quoted <td> as text.
 		const quoted = '<b title="</script><td title=">" background=//cdn.example/a>">';
@@ -492,8 +504,7 @@ describe('stripRemoteImages', () => {
 	});
 
 	it('keeps the rest of a tag it takes a reference out of', () => {
-		// The agent pipeline drops hidden elements after this strip, so a tag that
-		// lost its `display:none` here would show the model hidden text.
+		// A tag that lost its `display:none` would show text the sender hid.
 		expect(
 			stripRemoteImages(
 				'<p title="&nbsp;" style="a:&nbsp;url(//cdn.example/a);display:none" class=x>y</p>'

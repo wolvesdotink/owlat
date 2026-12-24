@@ -56,7 +56,7 @@ interface OutboundHtmlSanitizeResult {
  *
  *   - Every remote image reference (`src`, `srcset`, `poster`, CSS, …) is
  *     removed: that covers 1×1 tracking pixels and remote images alike.
- *   - Any `<a href>` whose host is not on `allowedHosts` has its `href` emptied
+ *   - Any `<a href>` whose host is not on `allowedHosts` has its `href` dropped
  *     (the visible text is preserved) so the link can't navigate off-allowlist.
  *
  * `allowedHosts` is compared case-insensitively; an empty allowlist neutralizes
@@ -76,25 +76,33 @@ export function sanitizeOutboundHtml(
 	// Remove every remote image reference via the shared privacy-strip primitive
 	// so outbound + inbound neutralize remote images identically (covers 1×1
 	// tracking pixels and remote images).
-	const { html: withoutRemoteImages, strippedRemoteImages } = stripRemoteImages(html);
+	const images = stripRemoteImages(html);
 
-	// Neutralize <a href="..."> whose host is not allow-listed: empty the href,
-	// keep the tag (and its inner text) intact. The quotes stay: this regex also
-	// matches inside another attribute's value, where removing them would turn
-	// quoted text, an `<img>` in it included, into live markup after the strip.
-	const sanitized = withoutRemoteImages.replace(
+	// Neutralize <a href="..."> whose host is not allow-listed: drop the href
+	// attribute, keep the tag (and its inner text) intact.
+	const sanitized = images.html.replace(
 		/(<a\b[^>]*?)\bhref\s*=\s*(["'])([^"']*)\2([^>]*>)/gi,
-		(match, pre: string, quote: string, url: string, post: string) => {
+		(match, pre: string, _quote: string, url: string, post: string) => {
 			const host = linkHost(url);
 			// Fragment / relative / mailto links have no external host — leave them.
 			if (host === undefined) return match;
 			if (allowed.has(host)) return match;
 			neutralizedLinks += 1;
-			return `${pre}href=${quote}${quote}${post}`;
+			return `${pre}${post}`;
 		}
 	);
 
-	return { html: sanitized, strippedRemoteImages, neutralizedLinks };
+	if (neutralizedLinks === 0) {
+		return { html: sanitized, strippedRemoteImages: images.strippedRemoteImages, neutralizedLinks };
+	}
+	// The link regex does not tokenize, so what it drops can hold a quote or a
+	// `>` that kept an `<img>` in an attribute's value. Strip what that freed.
+	const freed = stripRemoteImages(sanitized);
+	return {
+		html: freed.html,
+		strippedRemoteImages: images.strippedRemoteImages + freed.strippedRemoteImages,
+		neutralizedLinks,
+	};
 }
 
 /**
