@@ -72,6 +72,7 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	ROUTING_RETRY_EXHAUSTED: 'deferredTooLong',
 	ROUTING_DEFERRED: 'deferredTooLong',
 	ROUTING_LEASE_UNREADABLE: 'deferredTooLong',
+	FILES_NOT_ACCEPTED_YET: 'deferredTooLong',
 	AMBIGUOUS_TIMEOUT: 'unconfirmed',
 	PROVIDER_ACCEPTANCE_UNCONFIRMED: 'unconfirmed',
 	MTA_ACCEPTANCE_UNCONFIRMED: 'unconfirmed',

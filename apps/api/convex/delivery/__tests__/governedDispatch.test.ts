@@ -355,7 +355,12 @@ describe('dispatchGovernedEmail', () => {
 	// receiver refused anything and nothing was decided about this identity.
 	// Marking it `governed` would let a lease-store outage spend gate 2's 10% ceiling
 	// and walk a cell towards its 25% halt.
-	it('defers an unreadable-lease answer as our own fault, not the identity’s', async () => {
+	// Files the MTA cannot take yet are the same claim about ourselves, and that
+	// wait spends no attempt: only the delivery deadline ends it.
+	it.each([
+		['ROUTING_LEASE_UNREADABLE', 3],
+		['FILES_NOT_ACCEPTED_YET', 2],
+	])('defers a %s answer as our own fault, not the identity’s', async (errorCode, attempt) => {
 		runMutation
 			.mockResolvedValueOnce({ token: 'reentry-token', expiresAt: Date.now() })
 			.mockResolvedValueOnce({ ok: true });
@@ -370,7 +375,7 @@ describe('dispatchGovernedEmail', () => {
 		sendProviderDispatch.mockResolvedValue({
 			result: {
 				success: false,
-				errorCode: 'ROUTING_LEASE_UNREADABLE',
+				errorCode,
 				errorMessage: 'Routing lease could not be read; resolve again',
 				retryAfterMs: 5_000,
 			},
@@ -388,7 +393,7 @@ describe('dispatchGovernedEmail', () => {
 			kind: 'deferred',
 			retryAfterMs: 5_000,
 			deferralOrigin: 'local',
-			retryState: { attempt: 3, startedAt, idempotencyKey: 'send_original' },
+			retryState: { attempt, startedAt, idempotencyKey: 'send_original' },
 		});
 	});
 

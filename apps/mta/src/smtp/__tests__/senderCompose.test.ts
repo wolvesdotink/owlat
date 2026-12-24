@@ -44,7 +44,7 @@ const {
 } = harness;
 
 import { generateKeyPairSync } from 'crypto';
-import { signMessageWithKeys } from '@owlat/mail-message';
+import { parseMessage, signMessageWithKeys } from '@owlat/mail-message';
 import { verifyDkim } from '@owlat/mail-auth';
 import { sendToMx } from '../sender.js';
 import { clearCache, ED25519_FIELDS, setDkimKey } from '../dkimStore.js';
@@ -268,6 +268,27 @@ describe('sendToMx message composition', () => {
 			from: 'bounce+encoded@bounces.owlat.com',
 			to: ['user@example.com'],
 		});
+	});
+
+	it('attaches the files kept in the message store', async () => {
+		const files = [
+			{ filename: 'März.pdf', contentType: 'application/pdf', contentBase64: 'JVBERi0xLjQ=' },
+		];
+		const contentId = await putContent(
+			redis,
+			Buffer.from(JSON.stringify(files)),
+			['msg-001'],
+			UPLOAD_HOLD_MS
+		);
+		await sendToMx(
+			createJob({ storedAttachments: { contentId, count: 1, bytes: 8 } }),
+			config,
+			redis,
+			'10.0.0.1'
+		);
+		const [attachment] = parseMessage(rawOf()).attachments;
+		expect(attachment).toMatchObject({ filename: 'März.pdf', contentType: 'application/pdf' });
+		expect(attachment!.content.toString()).toBe('%PDF-1.4');
 	});
 
 	it('keeps the threading headers of a composed reply', async () => {

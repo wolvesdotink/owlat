@@ -8,7 +8,7 @@
  */
 
 import { ROUTING_LEASE_UNREADABLE_CODE } from '@owlat/shared';
-import { isMtaSendErrorCode } from '@owlat/mta-protocol/send';
+import { ATTACHMENTS_UNSUPPORTED_ERROR, isMtaSendErrorCode } from '@owlat/mta-protocol/send';
 
 /** A refusal code as the MTA spells them: upper-case words joined by `_`. */
 const REFUSAL_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -34,6 +34,17 @@ export function decodeMtaRefusal(body: string): MtaRefusal {
 		...(typeof code === 'string' && REFUSAL_CODE_PATTERN.test(code) ? { code } : {}),
 		...(typeof retryAfterMs === 'number' ? { retryAfterMs } : {}),
 	};
+}
+
+/**
+ * Whether a refusal is only about the message's files, and only for now: see
+ * `EmailErrorCode.FILES_NOT_ACCEPTED_YET`. An MTA without file support sends no
+ * code, so its one sentence is the exception to reading codes only.
+ */
+export function filesNotAcceptedYet(body: string): boolean {
+	const { code } = decodeMtaRefusal(body);
+	if (code !== undefined) return isMtaSendErrorCode(code) && code === 'CONTENT_STORE_FULL';
+	return body.includes(ATTACHMENTS_UNSUPPORTED_ERROR);
 }
 
 /**

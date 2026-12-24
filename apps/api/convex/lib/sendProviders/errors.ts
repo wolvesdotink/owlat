@@ -48,6 +48,12 @@ export enum EmailErrorCode {
 	 * `ROUTING_LEASE_UNREADABLE_CODE` in `@owlat/shared`.
 	 */
 	ROUTING_LEASE_UNREADABLE = 'ROUTING_LEASE_UNREADABLE',
+	/**
+	 * The MTA cannot take this message's files yet: its message store is full, or
+	 * an update has not replaced it. Nothing was queued and nobody refused the
+	 * message, so it is tried again until the delivery deadline and spends no attempt.
+	 */
+	FILES_NOT_ACCEPTED_YET = 'FILES_NOT_ACCEPTED_YET',
 	/** Unknown error */
 	UNKNOWN = 'UNKNOWN',
 }

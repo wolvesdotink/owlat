@@ -1,19 +1,28 @@
 /**
  * The send intake's attachment boundary.
  *
- * Only `/send/system` carries files: a booking's `.ics` invite is the one
- * producer, and it is a few KB. The tenant and Postbox intakes never did, so a
- * body that sets `attachments` there is refused rather than silently dropped.
- * Each entry becomes a MIME part, so its filename and type must not be able to
- * carry a header break, and the decoded bytes are capped well below the queue's
- * per-job budget.
+ * `/send/system` carries a booking's `.ics` invite, a few KB from our own code,
+ * and refuses anything else. `/send` carries the files of tenant mail: whoever
+ * sent them named them, so an unusual name or type is replaced where it could
+ * not go into a MIME header, and never costs the recipient the message. Their
+ * bytes are checked and scanned by the backend, limited here to what one message
+ * may weigh, and kept out of the job (`queue/contentStore.ts`).
  */
 
-import type { MtaSendAttachment } from '@owlat/mta-protocol';
-import type { EmailAttachment } from '../types.js';
+import type Redis from 'ioredis';
+import {
+	ATTACHMENTS_UNSUPPORTED_ERROR,
+	MAX_SEND_CONTENT_BYTES,
+	type MtaSendAttachment,
+} from '@owlat/mta-protocol';
+import { safeAttachmentFilename } from '@owlat/mail-message';
+import { ACCEPTED_HOLD_MS, putContent } from '../queue/contentStore.js';
+import type { EmailAttachment, EmailJob } from '../types.js';
 
-const MAX_SYSTEM_ATTACHMENTS = 4;
-const MAX_SYSTEM_ATTACHMENT_BYTES = 512 * 1024;
+const LIMITS = {
+	system: { count: 4, bytes: 512 * 1024, label: '512 KiB' },
+	governed: { count: 100, bytes: MAX_SEND_CONTENT_BYTES, label: '25 MiB' },
+} as const;
 
 const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 /** `type/subtype` plus optional printable-ASCII parameters; no CR, LF or quote breaks out. */
@@ -29,6 +38,10 @@ function isSafeFilename(name: string): boolean {
 	return true;
 }
 
+function isSafeContentType(type: string): boolean {
+	return type.length <= 200 && CONTENT_TYPE_RE.test(type);
+}
+
 type AttachmentsReading =
 	| { ok: true; attachments: EmailAttachment[] | undefined }
 	| { ok: false; error: string };
@@ -37,20 +50,19 @@ type AttachmentsReading =
  * Read `attachments` off an unvalidated body. Absent or empty reads as none;
  * anything else must be a short list of well-formed entries.
  */
-export function readSystemAttachments(
+export function readSendAttachments(
 	value: unknown,
 	mode: 'governed' | 'postbox' | 'system'
 ): AttachmentsReading {
 	if (value === undefined || (Array.isArray(value) && value.length === 0)) {
 		return { ok: true, attachments: undefined };
 	}
-	if (mode !== 'system') {
-		return { ok: false, error: 'attachments are only accepted on /send/system' };
-	}
-	if (!Array.isArray(value) || value.length > MAX_SYSTEM_ATTACHMENTS) {
+	if (mode === 'postbox') return { ok: false, error: ATTACHMENTS_UNSUPPORTED_ERROR };
+	const limits = LIMITS[mode];
+	if (!Array.isArray(value) || value.length > limits.count) {
 		return {
 			ok: false,
-			error: `attachments must be an array of at most ${MAX_SYSTEM_ATTACHMENTS} entries`,
+			error: `attachments must be an array of at most ${limits.count} entries`,
 		};
 	}
 	let totalBytes = 0;
@@ -61,23 +73,47 @@ export function readSystemAttachments(
 			typeof entry.filename !== 'string' ||
 			typeof entry.contentType !== 'string' ||
 			typeof entry.contentBase64 !== 'string' ||
-			!isSafeFilename(entry.filename) ||
-			entry.contentType.length > 200 ||
-			!CONTENT_TYPE_RE.test(entry.contentType) ||
+			(mode === 'system' &&
+				(!isSafeFilename(entry.filename) || !isSafeContentType(entry.contentType))) ||
 			entry.contentBase64.length % 4 !== 0 ||
 			!BASE64_RE.test(entry.contentBase64)
 		) {
 			return { ok: false, error: 'attachments contain a malformed entry' };
 		}
 		totalBytes += Buffer.byteLength(entry.contentBase64, 'base64');
-		if (totalBytes > MAX_SYSTEM_ATTACHMENT_BYTES) {
-			return { ok: false, error: 'attachments exceed the 512 KiB limit' };
+		if (totalBytes > limits.bytes) {
+			return { ok: false, error: `attachments exceed the ${limits.label} limit` };
 		}
 		attachments.push({
-			filename: entry.filename,
-			contentType: entry.contentType,
+			filename: safeAttachmentFilename(entry.filename) || 'attachment',
+			contentType: isSafeContentType(entry.contentType)
+				? entry.contentType
+				: 'application/octet-stream',
 			contentBase64: entry.contentBase64,
 		});
 	}
 	return { ok: true, attachments };
 }
+
+/** Keep the files out of the job: it names them, and `holder` is the job's own identity. */
+export async function storeSendAttachments(
+	redis: Redis,
+	files: EmailAttachment[],
+	holder: string
+): Promise<NonNullable<EmailJob['storedAttachments']>> {
+	return {
+		contentId: await putContent(
+			redis,
+			Buffer.from(JSON.stringify(files)),
+			[holder],
+			ACCEPTED_HOLD_MS
+		),
+		count: files.length,
+		bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.contentBase64, 'base64'), 0),
+	};
+}
+
+export const STORE_FULL_REFUSAL = {
+	error: 'Too much mail is waiting for delivery — try again later',
+	code: 'CONTENT_STORE_FULL',
+} as const;
