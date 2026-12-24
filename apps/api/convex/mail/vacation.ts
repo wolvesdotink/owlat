@@ -6,6 +6,9 @@
  * lives in deliveryHooks.runPostDelivery; this module exposes the CRUD
  * surface plus the internal load / dedup-log helpers it consumes.
  *
+ * Quarantined or trashed mail, and mail whose return path nothing
+ * authenticates, draws no reply: deliveryPipeline/mailboxDecision decides that.
+ *
  * Anti-loop guards (all applied in deliveryHooks.runPostDelivery):
  *   - skip if message is automated: Auto-Submitted (RFC 3834 §3),
  *     List-Id (mailing list), or auto Precedence — via isAutomatedMail
@@ -13,7 +16,8 @@
  *   - skip if the SMTP return-path is null/empty (bounce/DSN; RFC 3834 §2,
  *     RFC 5321 §4.5.5) or there is no sender address to reply to
  *   - skip if the responder window is currently outside [startAt, endAt]
- *   - skip if we've already replied to this sender within `replyIntervalDays`
+ *   - skip if we've already replied to this return path or this `From:` address
+ *     within `replyIntervalDays`
  */
 
 import { v } from 'convex/values';
@@ -124,43 +128,51 @@ export const internalLoad = internalQuery({
 	},
 });
 
+/** When any of these addresses last drew a reply; null when none has. */
 export const internalLastReplied = internalQuery({
 	args: {
 		mailboxId: v.id('mailboxes'),
-		senderEmail: v.string(),
+		senderEmails: v.array(v.string()),
 	},
 	handler: async (ctx, args) => {
-		const row = await ctx.db
-			.query('mailVacationLog')
-			.withIndex('by_mailbox_and_sender', (q) =>
-				q.eq('mailboxId', args.mailboxId).eq('senderEmail', args.senderEmail)
-			)
-			.first();
-		return row?.repliedAt ?? null;
+		let lastRepliedAt: number | null = null;
+		for (const senderEmail of args.senderEmails) {
+			const row = await ctx.db
+				.query('mailVacationLog')
+				.withIndex('by_mailbox_and_sender', (q) =>
+					q.eq('mailboxId', args.mailboxId).eq('senderEmail', senderEmail)
+				)
+				.first();
+			if (row) lastRepliedAt = Math.max(lastRepliedAt ?? 0, row.repliedAt);
+		}
+		return lastRepliedAt;
 	},
 });
 
 export const internalRecordReply = internalMutation({
 	args: {
 		mailboxId: v.id('mailboxes'),
-		senderEmail: v.string(),
+		// The address the reply went to and the `From:` address, without duplicates.
+		senderEmails: v.array(v.string()),
 	},
 	handler: async (ctx, args) => {
-		const existing = await ctx.db
-			.query('mailVacationLog')
-			.withIndex('by_mailbox_and_sender', (q) =>
-				q.eq('mailboxId', args.mailboxId).eq('senderEmail', args.senderEmail)
-			)
-			.first();
 		const now = Date.now();
-		if (existing) {
-			await ctx.db.patch(existing._id, { repliedAt: now });
-		} else {
-			await ctx.db.insert('mailVacationLog', {
-				mailboxId: args.mailboxId,
-				senderEmail: args.senderEmail,
-				repliedAt: now,
-			});
+		for (const senderEmail of args.senderEmails) {
+			const existing = await ctx.db
+				.query('mailVacationLog')
+				.withIndex('by_mailbox_and_sender', (q) =>
+					q.eq('mailboxId', args.mailboxId).eq('senderEmail', senderEmail)
+				)
+				.first();
+			if (existing) {
+				await ctx.db.patch(existing._id, { repliedAt: now });
+			} else {
+				await ctx.db.insert('mailVacationLog', {
+					mailboxId: args.mailboxId,
+					senderEmail,
+					repliedAt: now,
+				});
+			}
 		}
 	},
 });

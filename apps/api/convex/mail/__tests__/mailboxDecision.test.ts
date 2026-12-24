@@ -154,13 +154,36 @@ describe('the insert, the hook and the answer', () => {
 	});
 
 	it('hands the hook the forward targets and defaults the headers', () => {
-		expect(postDeliveryHookArgs(args(), routing, mailbox, messageId)).toMatchObject({
+		expect(
+			postDeliveryHookArgs(args(), routing, { mailbox, folder: folder('inbox') }, messageId)
+		).toMatchObject({
 			mailboxId,
 			mailboxAddress: 'me@owlat.test',
 			fromAddress: 'news@example.com',
 			headers: {},
 			filterForwardTo: ['archive@owlat.example'],
 		});
+	});
+
+	it.each<[string, Partial<MailboxDeliveryArgs>, boolean]>([
+		['an SPF pass without DMARC', { spfResult: 'pass', dmarcResult: 'none' }, true],
+		['an SPF pass beside a DMARC fail', { spfResult: 'pass', dmarcResult: 'fail' }, true],
+		['a DMARC pass for its own domain', { spfResult: 'softfail', dmarcResult: 'pass' }, true],
+		[
+			'a DMARC pass for another domain',
+			{ returnPath: 'victim@isp.example', spfResult: 'softfail', dmarcResult: 'pass' },
+			false,
+		],
+		['no pass at all', { spfResult: 'none', dmarcResult: 'none' }, false],
+		['two failures', { spfResult: 'softfail', dmarcResult: 'fail' }, false],
+		['SPF checking turned off', { dmarcResult: 'none' }, true],
+	])('decides on a vacation reply to a return path with %s', (_, overrides, expected) => {
+		const message = args({ returnPath: 'news@bounces.example.com', ...overrides });
+		const settled = routeDelivery(message, filterDelivery(message, []), undefined);
+		const target = { mailbox, folder: folder('inbox') };
+		expect(postDeliveryHookArgs(message, settled, target, messageId).isAutoReplyAllowed).toBe(
+			expected
+		);
 	});
 
 	it('answers with the folder role and verdict only when present', () => {
