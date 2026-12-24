@@ -148,6 +148,12 @@ describe('visualization endpoints', () => {
 		expect(list).toHaveLength(2);
 		const pinned = await user.query(api.analytics.visualizationAgent.listPinned, {});
 		expect(pinned.map((viz) => viz._id)).toEqual([first]);
+		// The card draws the first pinned chart; the others come without a document.
+		const second = await insertVisualization(t);
+		await t.run((ctx) => ctx.db.patch(second, { pinned: true }));
+		const both = await user.query(api.analytics.visualizationAgent.listPinned, {});
+		expect(both.map((viz) => viz._id)).toEqual([first, second]);
+		expect(both.map((viz) => 'html' in viz)).toEqual([true, false]);
 
 		const campaigns = await t.query(
 			internal.analytics.visualizationAgent.dataCampaignPerformance,
