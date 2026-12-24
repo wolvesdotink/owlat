@@ -137,7 +137,9 @@ const campaignSendStats = derived({
 		return { status: 'counted', expected: { ...sum } };
 	},
 	// The domain's own rollup: it rewrites every sharded field and the freshness stamp.
-	repair: (ctx, campaign) => rollupCampaignStatsRow(ctx, campaign),
+	repair: async (ctx, campaign) => {
+		await rollupCampaignStatsRow(ctx, campaign);
+	},
 });
 
 const pluginStorageQuota = derived({

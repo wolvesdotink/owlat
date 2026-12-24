@@ -1766,6 +1766,7 @@ import type * as maintenance_systemMail from "../maintenance/systemMail.js";
 import type * as maintenance_updates from "../maintenance/updates.js";
 import type * as maintenance_workerRegistry from "../maintenance/workerRegistry.js";
 import type * as maintenance_workerReportHttp from "../maintenance/workerReportHttp.js";
+import type * as marketing_campaignNotices from "../marketing/campaignNotices.js";
 import type * as marketing_noticeEvents from "../marketing/noticeEvents.js";
 import type * as marketing_noticePolicy from "../marketing/noticePolicy.js";
 import type * as marketing_noticeResolvers from "../marketing/noticeResolvers.js";
@@ -4000,6 +4001,7 @@ declare const fullApi: ApiFromModules<{
 	"maintenance/workerRegistry": typeof maintenance_workerRegistry;
 	"maintenance/workerReportHttp": typeof maintenance_workerReportHttp;
 }> & ApiFromModules<{
+	"marketing/campaignNotices": typeof marketing_campaignNotices;
 	"marketing/noticeEvents": typeof marketing_noticeEvents;
 	"marketing/noticePolicy": typeof marketing_noticePolicy;
 	"marketing/noticeResolvers": typeof marketing_noticeResolvers;
