@@ -63,7 +63,14 @@ describe('SendTestEmailModal', () => {
 				previewText: 'Preview line',
 				plainTextOverride: '',
 				variables: [{ key: 'firstName' }, { key: 'company' }],
-				variableValues: { firstName: 'Kim', company: 'Example GmbH' },
+				// The preview takes any typed name; the backend refuses `$` and non-ASCII keys.
+				variableValues: {
+					firstName: 'Kim',
+					company: 'Example GmbH',
+					'2nd_address': 'Side Street',
+					$index: '1',
+					größe: 'M',
+				},
 			},
 			global: { plugins: [createTestI18n()], stubs },
 		});
@@ -80,7 +87,10 @@ describe('SendTestEmailModal', () => {
 			previewText: 'Preview line',
 			plainTextOverride: '',
 			sampleData: { firstName: 'Kim', lastName: 'User', email: 'dev@owlat.app' },
-			dataVariables: { company: 'Example GmbH' },
+		});
+		expect(args['dataVariables']).toEqual({
+			company: 'Example GmbH',
+			'2nd_address': 'Side Street',
 		});
 	});
 

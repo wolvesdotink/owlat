@@ -60,7 +60,8 @@ export function usePermissions() {
 	const showGateFor = (permission: Permission) => role.value !== null && !can(permission);
 
 	/**
-	 * All authenticated organization members can send test emails
+	 * All authenticated organization members can send a test email of a campaign;
+	 * a test from the email editor needs `templates:manage`
 	 */
 	const canSendTestEmails = computed(() => can('emails:test'));
 

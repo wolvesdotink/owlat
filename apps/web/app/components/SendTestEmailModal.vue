@@ -166,10 +166,11 @@ const handleSend = async () => {
 			email: sampleData.value['email'] || validEmails[0],
 		};
 
-		// Collect non-empty data variable values
+		// Collect non-empty data variable values. A name typed in the preview can be
+		// anything, and one the backend cannot take as a key would refuse the test.
 		const nonEmptyDataVars: Record<string, string> = {};
 		for (const [key, val] of Object.entries(dataVariableValues.value)) {
-			if (val) nonEmptyDataVars[key] = val;
+			if (val && /^[a-zA-Z0-9]\w*$/.test(key)) nonEmptyDataVars[key] = val;
 		}
 
 		const result = await convex.action(api.campaigns.testSend.sendTestEmailFromTemplate, {

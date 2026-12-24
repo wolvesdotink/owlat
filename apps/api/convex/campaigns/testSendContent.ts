@@ -89,7 +89,7 @@ export const renderEditorTest = internalQuery({
  * The sample data as a request would send it. The test form holds every value
  * as text, but a repeated Block only reads a list, so a declared list is
  * parsed from its JSON. Text that is no list a send would accept stays text,
- * and the Block repeats zero times, as the editor preview shows it.
+ * and the Block repeats zero times, as a send without a list repeats it.
  */
 export function sampleRequestData(
 	sample: Readonly<Record<string, string>>,
