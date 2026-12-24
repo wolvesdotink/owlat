@@ -88,5 +88,11 @@
  *   19  The hosted social icons load from `social-icons/badge`, where the
  *      badge fills the whole image. A block without an icon size draws
  *      them at 32px.
+ *   20  No element needs `box-sizing`, which Yahoo, AOL, Orange and Gmail's
+ *      mobile webmail ignore. A column's width, its share of the gap and its
+ *      padding and border sit on separate divs, so the row no longer wraps
+ *      there. A stacked column and a button of full or percentage width are
+ *      blocks that fill their parent. A row that does not stack keeps
+ *      separate borders and stays inside its container.
  */
-export const EMAIL_RENDERER_VERSION = 19;
+export const EMAIL_RENDERER_VERSION = 20;

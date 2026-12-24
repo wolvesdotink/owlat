@@ -107,6 +107,10 @@ suite. Drive the page with `userEvent` from `vitest/browser` (real key presses
 and clicks), and wait for the browser's own events (`app/__tests__/browser/events.ts`),
 never for a timer.
 
+The same project lays rendered emails out in every simulated mail client
+(`emailLayout.browser.test.ts`). A change to an email Block's layout adds an
+entry to its `CASES`.
+
 ## Backend conventions
 
 The Convex backend (`apps/api/convex/`) has its own file-layout, naming, and

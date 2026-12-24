@@ -49,15 +49,17 @@ export const renderButtonContent = (
 	}: ButtonRenderOptions = {}
 ): string => {
 	const tableAlign = content.align === 'full' ? 'center' : escapeAttr(content.align);
-	let btnWidth = '';
-	if (content.align === 'full') {
-		// The anchor carries the horizontal padding; without border-box it is
-		// wider than its cell by twice that padding.
-		btnWidth = 'width:100%;box-sizing:border-box;';
-	} else if (content.buttonWidth) {
-		btnWidth = `width:${escapeCss(content.buttonWidth)};`;
-	}
-	const displayStyle = content.align === 'full' ? 'display:block;' : 'display:inline-block;';
+	// The anchor carries the horizontal padding, so a percentage on it would
+	// pass its cell by twice that padding. Where the table has the width, a
+	// block fills the cell without one, `box-sizing` or not.
+	const fillsCell =
+		content.align === 'full' ||
+		String(content.buttonWidth ?? '')
+			.trim()
+			.endsWith('%');
+	const btnWidth =
+		!fillsCell && content.buttonWidth ? `width:${escapeCss(content.buttonWidth)};` : '';
+	const displayStyle = fillsCell ? 'display:block;' : 'display:inline-block;';
 	const fontSize = toPx(content.fontSize, DEFAULT_BUTTON_FONT_SIZE);
 	const fontFamily = escapeCss(content.fontFamily || themeFont);
 	const fontWeight = toPx(content.fontWeight, 400);

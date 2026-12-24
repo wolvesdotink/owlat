@@ -73,7 +73,9 @@ describe('Enhanced Columns Block', () => {
 		const html = renderEmailHtml([makeColumnsBlock({ mobileStacking: false })], {
 			inlineCss: false,
 		});
-		expect(html).toContain('style="display:table;width:100%;font-size:0;line-height:0;"');
+		expect(html).toContain(
+			'style="display:table;width:100%;border-collapse:separate;font-size:0;line-height:0;"'
+		);
 	});
 
 	it('lets a column that opts into stacking leave a non-stacking row on mobile', () => {
@@ -354,7 +356,7 @@ describe('Enhanced Columns Block', () => {
 		const boxes = (html: string) =>
 			[
 				...html.matchAll(
-					/display:inline-block;width:[\d.]+%;max-width:(\d+)px;[^"]*?padding:0 (\d+)px 0 (\d+)px;/g
+					/display:inline-block;width:[\d.]+%;max-width:(\d+)px;[^"]*"><div[^>]* style="padding:0 (\d+)px 0 (\d+)px;"/g
 				),
 			].map(([, width, right, left]) => ({
 				left: Number(left),
@@ -407,7 +409,7 @@ describe('Enhanced Columns Block', () => {
 
 		it('goes away where the columns stack', () => {
 			const stacking = render(row(2, { columnGap: 20 }));
-			expect(stacking.match(/class="owlat-col owlat-col-gap"/g)).toHaveLength(2);
+			expect(stacking.match(/class="owlat-col-gap"/g)).toHaveLength(2);
 			expect(stacking).toContain('.owlat-col-gap{padding:0!important}');
 			const opted = render(
 				row(3, {
@@ -467,6 +469,16 @@ describe('Enhanced Columns Block', () => {
 					`padding:0 10px 0 0px;"><div class="owlat-own-bg" style="${box.replace(/[()]/g, '\\$&')}">`
 				)
 			);
+		});
+
+		it('puts no padding or border on an inline-block column, whose width they would add to', () => {
+			for (const columnGap of [0, 20]) {
+				const html = forBrowser(fragment(row(2, { ...styled, columnGap })));
+				const sized = [...html.matchAll(/style="(display:inline-block;[^"]*)"/g)];
+				expect(sized).toHaveLength(2);
+				for (const [, style] of sized) expect(style).not.toMatch(/padding|border/);
+				expect(html).toContain(`<div class="owlat-own-bg" style="${box}">`);
+			}
 		});
 
 		it('sizes the items for the space inside the padding and border', () => {

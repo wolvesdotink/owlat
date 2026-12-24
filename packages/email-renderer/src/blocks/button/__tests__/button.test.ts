@@ -53,12 +53,11 @@ describe('renderButtonContent', () => {
 		};
 		const result = renderButtonContent(content);
 		expect(result).toContain('width="100%"');
-		expect(result).toContain('width:100%');
 		expect(result).toContain('display:block');
 		expect(result).not.toContain('display:inline-block');
 	});
 
-	it('keeps the padding of a full-width button inside its width', () => {
+	it('puts no width on the padded link of a full-width button', () => {
 		const result = renderButtonContent({
 			text: 'Full Width',
 			url: 'https://example.com',
@@ -69,7 +68,9 @@ describe('renderButtonContent', () => {
 			paddingX: 24,
 			paddingY: 12,
 		});
-		expect(result).toContain('width:100%;box-sizing:border-box;');
+		const link = /<a [^>]*style="([^"]*)"/.exec(result)![1]!;
+		expect(link).toContain('padding:12px 24px');
+		expect(link).not.toMatch(/(?:^|;)width:|box-sizing/);
 	});
 
 	it('keeps an explicit padding of 0', () => {
