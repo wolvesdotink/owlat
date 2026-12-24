@@ -1,15 +1,18 @@
 /**
- * Whether a temporary refusal is about ONE recipient's mailbox: it is full, or
- * it receives mail faster than its provider allows. Such a reply says nothing
- * about our IP, our sending rate or the recipient's domain, so it must not slow
- * the mail to anyone else.
+ * Whether a temporary refusal is about ONE recipient: the mailbox is full or
+ * receives mail faster than its provider allows, or the address could not be
+ * verified. Such a reply says nothing about our IP or our sending rate, so it
+ * must not slow the mail to anyone else.
  */
 
 import type { DispatchOutcome } from '../dispatch/outcomeClassification.js';
 import { dispatchOutcomeCause } from './bounceCause.js';
 
-/** RFC 3463 X.2.z, mailbox status. X.2.0 is left out: it names no condition. */
-const MAILBOX_STATUS = /^[45]\.2\.[1-9]\d{0,2}$/;
+/**
+ * RFC 3463 X.2.z (mailbox status) and the X.1.z codes about the destination
+ * address. X.1.0 and X.2.0 are left out: they name no condition.
+ */
+const RECIPIENT_STATUS = /^[45]\.(?:2\.[1-9]\d{0,2}|1\.(?:[1-46]|10))$/;
 
 /**
  * Only the enhanced code can prove it. The classifier's category is matched from
@@ -24,7 +27,7 @@ export function isMailboxRefusal(outcome: Extract<DispatchOutcome, { kind: 'defe
 	return (
 		outcome.smtpCode !== 421 &&
 		outcome.enhancedCode !== undefined &&
-		MAILBOX_STATUS.test(outcome.enhancedCode) &&
+		RECIPIENT_STATUS.test(outcome.enhancedCode) &&
 		dispatchOutcomeCause(outcome) === 'recipient'
 	);
 }

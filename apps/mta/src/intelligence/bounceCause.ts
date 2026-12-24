@@ -15,6 +15,7 @@ import type { SmtpPhase } from '@owlat/smtp-client';
 import { SMTP_BLOCK_CATEGORIES, type BounceCause } from '@owlat/shared/smtpBlockCategories';
 import { enhancedCodeCause } from '@owlat/shared/bounceCause';
 import type { SmtpClassification } from './smtpClassifier.js';
+import { isVolumePressureCategory } from './warmingProviderPolicy.js';
 import type { DispatchOutcome } from '../dispatch/outcomeClassification.js';
 
 /**
@@ -39,8 +40,8 @@ const POST_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>(['data'
  * Precedence, most authoritative first:
  *  1. a reply given before RCPT TO was accepted is about the sender;
  *  2. an enhanced code that names a party decides;
- *  3. a block category (spam verdict, sender policy, IP identity) is the
- *     sender's;
+ *  3. a block category (spam verdict, sender policy, IP identity) or a rate
+ *     limit is the sender's;
  *  4. a reply after RCPT TO was accepted is the sender's, unless the classifier
  *     found it about the mailbox (unknown or full);
  *  5. anything else is the recipient's.
@@ -65,7 +66,7 @@ export function smtpRefusalCause(refusal: {
 	const fromCode = enhancedCodeCause(refusal.enhancedCode);
 	if (fromCode !== undefined) return fromCode;
 	const { category, recipientUnknown } = refusal.classification;
-	if (SMTP_BLOCK_CATEGORIES.has(category)) return 'sender';
+	if (SMTP_BLOCK_CATEGORIES.has(category) || isVolumePressureCategory(category)) return 'sender';
 	if (recipientUnknown || category === 'mailbox_full') return 'recipient';
 	return refusal.phase !== undefined && POST_RECIPIENT_PHASES.has(refusal.phase)
 		? 'sender'

@@ -658,10 +658,41 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			response: '550 Requested action not taken: mailbox unavailable',
 			smtpPhase: 'data-final',
 		},
+		{
+			name: 'a Microsoft block with no enhanced code at RCPT',
+			provider: 'microsoft',
+			smtpCode: 550,
+			response:
+				"Unfortunately, messages from [192.0.2.1] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3140).",
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'an SC-001 at RCPT',
+			provider: 'microsoft',
+			smtpCode: 550,
+			response: 'SC-001 Mail rejected by Outlook.com for policy reasons.',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'a permanent Yahoo sender refusal with no enhanced code at RCPT',
+			provider: 'yahoo',
+			smtpCode: 553,
+			response: '[TSS09] All messages from 192.0.2.1 will be permanently deferred',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'a permanent rate limit with no enhanced code at RCPT',
+			smtpCode: 550,
+			response: '550 Too many connections from your IP',
+			smtpPhase: 'rcpt',
+		},
 	] as const;
 
 	it.each(SENDER_REFUSALS)('$name: terminal, recipient kept', (sample) => {
-		const outcome = classifyResult(rejection(sample));
+		const outcome = classifyResult(
+			rejection(sample),
+			'provider' in sample ? sample.provider : undefined
+		);
 		const { effects, defer } = reduce(outcome, makeCtx());
 		expect(defer).toBeUndefined();
 		expect(effects.some((e) => e.kind === 'suppress_recipient')).toBe(false);
@@ -909,6 +940,24 @@ describe('reduce — a refusal about one mailbox leaves the provider alone', () 
 			refusal(450, '450 4.2.1 Too many messages for this user', '4.2.1'),
 			900_000,
 		],
+		[
+			'450 4.1.1 unverified address',
+			refusal(
+				450,
+				'450 4.1.1 <user@example.com>: Recipient address rejected: unverified address',
+				'4.1.1'
+			),
+			30_000,
+		],
+		[
+			'450 4.1.2 recipient domain not resolving',
+			refusal(
+				450,
+				'450 4.1.2 <user@example.com>: Recipient address rejected: Domain not found',
+				'4.1.2'
+			),
+			30_000,
+		],
 	];
 
 	it.each(MAILBOX_REFUSALS)('%s: retried, no provider signal', (_name, result, delayMs) => {
@@ -929,6 +978,17 @@ describe('reduce — a refusal about one mailbox leaves the provider alone', () 
 		['421 with a mailbox code', refusal(421, '421 4.2.1 Closing connection', '4.2.1')],
 		['a mailbox code at MAIL FROM', refusal(452, '452 4.2.2 Over quota', '4.2.2', 'mail')],
 		['the generic 4.2.0', refusal(450, '450 4.2.0 Recipient address rejected', '4.2.0')],
+		[
+			'a sender address that does not resolve',
+			refusal(
+				450,
+				'450 4.1.8 <sender@example.com>: Sender address rejected: Domain not found',
+				'4.1.8'
+			),
+		],
+		['the generic 4.1.0', refusal(450, '450 4.1.0 Address rejected', '4.1.0')],
+		['421 with an address code', refusal(421, '421 4.1.1 Closing connection', '4.1.1')],
+		['an address code at MAIL FROM', refusal(450, '450 4.1.1 Rejected', '4.1.1', 'mail')],
 		['a full server disk', refusal(452, '452 4.3.1 Insufficient system storage', '4.3.1')],
 		['a sending quota', refusal(450, '450 4.7.1 Sending quota exceeded', '4.7.1')],
 		['a quota reply with no enhanced code', refusal(450, '450 Hourly quota exceeded')],

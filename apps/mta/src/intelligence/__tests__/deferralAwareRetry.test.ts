@@ -65,6 +65,32 @@ const PRESSURE_FIXTURES: ReadonlyArray<{
 		category: 'microsoft_resource_throttle',
 	},
 	{
+		name: 'Yahoo TSS05 deferral',
+		provider: 'yahoo',
+		smtpCode: 421,
+		enhancedCode: '4.7.0',
+		response:
+			'421 4.7.0 [TSS05] Messages from 203.0.113.9 temporarily deferred due to unexpected volume or user complaints',
+		category: 'rate_limited',
+	},
+	{
+		name: 'Microsoft Server busy',
+		provider: 'microsoft',
+		smtpCode: 451,
+		enhancedCode: '4.7.500',
+		response: '451 4.7.500 Server busy. Please try again later from [203.0.113.9]. (S77719)',
+		category: 'rate_limited',
+	},
+	{
+		name: 'Gmail very low IP reputation',
+		provider: 'gmail',
+		smtpCode: 421,
+		enhancedCode: '4.7.0',
+		response:
+			'421 4.7.0 This message is suspicious due to the very low reputation of the sending IP address. To protect our users from spam, email sent from your IP address has been temporarily rate limited.',
+		category: 'gmail_rate_limited',
+	},
+	{
 		name: 'generic rate limit',
 		provider: 'other',
 		smtpCode: 452,
