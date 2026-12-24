@@ -2,7 +2,8 @@
 // The campaign report's title block: Back, the name, which of the five states
 // the send is in (badge and timing line), the recipient count once the send has
 // started, the multi-day send plan and Duplicate. A scheduled start the start
-// gate is holding past its time reads as waiting, with why and until when.
+// gate is holding past its time reads as waiting, with why and until when. A
+// campaign that paused itself reads as paused; the notice below says why.
 import type { FunctionReturnType } from 'convex/server';
 // TYPE-ONLY: the header needs the send plan's shape, never the client.
 import type { api } from '@owlat/api';
@@ -14,6 +15,7 @@ import {
 	ArrowLeftIcon,
 	CircleCheckIcon,
 	CircleCloseIcon,
+	CirclePauseIcon,
 	ClockIcon,
 	CopyIcon,
 	FileTextIcon,
@@ -28,6 +30,8 @@ const props = defineProps<{
 		startHold?: StoredStartHold;
 	};
 	reportStatus: 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
+	/** Sending, but the campaign paused itself. */
+	isPaused?: boolean;
 	hasSendStarted: boolean;
 	/** Everyone the campaign was addressed to, failed sends included. */
 	recipientCount: number;
@@ -53,6 +57,14 @@ const statusBadge = computed(() => {
 		return {
 			label: t('shared.campaignStartHold.title'),
 			icon: ClockIcon,
+			tone: 'bg-warning/10 text-warning',
+			spin: false,
+		};
+	}
+	if (props.isPaused) {
+		return {
+			label: t(`${prefix}.paused`),
+			icon: CirclePauseIcon,
 			tone: 'bg-warning/10 text-warning',
 			spin: false,
 		};
@@ -103,7 +115,9 @@ const timingLine = computed(() => {
 		case 'sent':
 			return t(`${prefix}.sentAt`, { date: formatDateTime(props.campaign.sentAt) });
 		case 'sending':
-			return t(`${prefix}.startedAt`, { date: formatDateTime(props.campaign.sentAt) });
+			return t(props.isPaused ? `${prefix}.startedOn` : `${prefix}.startedAt`, {
+				date: formatDateTime(props.campaign.sentAt),
+			});
 		case 'scheduled':
 			return t(`${prefix}.scheduledFor`, { date: formatDateTime(props.campaign.scheduledAt) });
 		case 'cancelled':

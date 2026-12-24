@@ -1,6 +1,6 @@
 /**
  * Campaign attention classifier (utils/campaignAttention):
- *   - precedence: A/B decision > needs review > didn't start > send stopped >
+ *   - precedence: send paused > A/B decision > needs review > didn't start > send stopped >
  *     scheduled today
  *   - draft / sent / plain-scheduled-future campaigns do NOT need attention
  *   - overdue-but-still-scheduled surfaces as "going out today"
@@ -33,6 +33,23 @@ describe('classifyCampaignAttention', () => {
 
 	it('a sent campaign needs no attention', () => {
 		expect(classifyCampaignAttention({ status: 'sent', now: NOW }).needsAttention).toBe(false);
+	});
+
+	it('a campaign that paused itself comes before its open A/B decision', () => {
+		const sendPause = { reason: 'complaints', pausedAt: NOW, sent: 1000, count: 5 };
+		const paused = {
+			isABTest: true,
+			abTestStatus: 'testing',
+			sendPause,
+			now: NOW,
+		} as const;
+		const r = classifyCampaignAttention({ ...paused, status: 'sending' });
+		expect(r.reason).toBe('send_paused');
+		expect(t(r.actionLabel!)).toBe('Review');
+		// The stored pause outlives the send; it asks for nothing then.
+		expect(
+			classifyCampaignAttention({ ...paused, abWinner: 'A', status: 'sent' }).needsAttention
+		).toBe(false);
 	});
 
 	it('an A/B test still testing with no winner asks to Pick winner', () => {

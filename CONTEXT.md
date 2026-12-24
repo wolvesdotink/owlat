@@ -1294,6 +1294,14 @@ _reset_, the Send lifecycle owns the bumps.
 _Avoid_: Campaign state (vague), Send status (overloaded with
 `emailSends.status`).
 
+**Campaign pause**:
+A Campaign in `sending` that holds its remaining mail because its own
+complaints or refused addresses crossed a line. Not a **Campaign
+status**: the Campaign stays `sending` until a person resumes it or the
+hold runs out.
+_Avoid_: Suspension (the whole instance's sending), Hold alone (also what
+a suspension or an open breaker does).
+
 **Campaign lifecycle (module)**:
 The module at `convex/campaigns/lifecycle.ts` that owns transitions of
 `campaigns.status`. Mirrors the **Outbound lifecycle** shape — typed

@@ -15,6 +15,7 @@ export type MarketingNoticeKind =
 	| 'campaign_finished'
 	| 'campaign_reminder'
 	| 'campaign_not_started'
+	| 'campaign_paused'
 	| 'delivery_hold'
 	| 'automation_stalled'
 	| 'automation_paused'
@@ -119,6 +120,16 @@ export function presentMarketingNotice(
 				toastType: 'warning',
 				href,
 			};
+		case 'campaign_paused':
+			return {
+				title: { key: `${PREFIX}.campaignPaused.title` },
+				body: {
+					key: `${PREFIX}.campaignPaused.${notice.detail === 'complaints' ? 'complaints' : 'refusals'}`,
+					params: { name, count: notice.count ?? 0 },
+				},
+				toastType: 'warning',
+				href,
+			};
 		case 'delivery_hold': {
 			const provider = PROVIDERS.has(name) ? name : 'other';
 			return {
@@ -208,6 +219,7 @@ const KIND_KEY: Record<MarketingNoticeKind, string> = {
 	campaign_finished: 'campaignFinished',
 	campaign_reminder: 'campaignReminder',
 	campaign_not_started: 'campaignNotStarted',
+	campaign_paused: 'campaignPaused',
 	delivery_hold: 'deliveryHold',
 	automation_stalled: 'automationStalled',
 	automation_paused: 'automationPaused',

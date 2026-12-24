@@ -51,6 +51,18 @@ describe('presentMarketingNotice', () => {
 		);
 	});
 
+	it('says what a campaign paused itself for', () => {
+		const paused = { kind: 'campaign_paused', name: 'Autumn launch', count: 8 } as const;
+		expect(render({ ...paused, detail: 'complaints' })).toMatchObject({
+			title: 'Campaign paused itself',
+			body: 'Autumn launch: 8 recipients reported it as spam. Open it to decide whether to go on',
+			toastType: 'warning',
+		});
+		expect(render({ ...paused, detail: 'address_refusals' }).body).toContain(
+			'8 addresses were refused'
+		);
+	});
+
 	it('counts down a reminder from now', () => {
 		const rendered = render(
 			{ kind: 'campaign_reminder', name: 'Webinar', scheduledAt: 14 * 60_000 + 20_000 },
@@ -174,6 +186,11 @@ describe('presentNativeMarketingNotice', () => {
 			'campaign_not_started',
 			'Secret launch',
 			'A scheduled campaign is back in draft. Open it to see why',
+		],
+		[
+			'campaign_paused',
+			'Secret launch',
+			'A campaign paused itself. Open it to decide whether to go on',
 		],
 		['automation_stalled', 'Secret flow', 'Contacts stalled in an automation'],
 		['automation_paused', 'Secret flow', 'An automation paused itself after repeated failed runs'],

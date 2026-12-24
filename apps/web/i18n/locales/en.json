@@ -1398,11 +1398,19 @@
 				"unfilteredWithOpens": "Opens and clicks counted before automated ones were filtered out may include Apple Mail Privacy Protection and security scanners."
 			},
 			"campaignSendHoldNotice": {
+				"askSender": "Someone who can send campaigns can resume it.",
 				"heldBanned": "Sending is disabled for this workspace, so this campaign is not sending. Messages that have not left yet wait up to {days} days and are not sent if sending is still disabled then.",
 				"heldSince": "On hold since {date}",
 				"heldSuspended": "Sending is suspended for this workspace, so this campaign is on hold. Messages that have not left yet go out once sending is restored. Anything still waiting after {days} days is not sent.",
+				"pausedComplaints": "This campaign paused itself after {count} spam complaints on {sent} messages ({rate}). Google and Yahoo ask senders to stay below 0.3%. Check that these people asked for this mail before you go on.",
+				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out. Anything still waiting after {days} days is not sent.",
+				"pausedRefusals": "This campaign paused itself because {count} of {sent} messages ({rate}) were refused: the address does not exist or takes no mail. An old or imported list is the usual cause. Clean it up before you go on.",
+				"pausedSince": "Paused since {date}",
+				"resume": "Resume sending",
 				"stopped": "Sending stopped on {date}: sending stayed suspended for {days} days, so recipients this campaign had not reached yet were not mailed.",
+				"stoppedPaused": "Sending stopped on {date}: the campaign stayed paused for {days} days, so recipients it had not reached yet were not mailed.",
 				"title": "Sending on hold",
+				"titlePaused": "Campaign paused itself",
 				"titleStopped": "Sending stopped"
 			},
 			"campaignSendPlanLine": {
@@ -1444,7 +1452,9 @@
 					"updated": "Updated {updated}",
 					"variantLeads": "Variant {variant} leads by {points} pts",
 					"variantsEven": "Variants are running even",
-					"sentAt": "Sent {at}"
+					"sentAt": "Sent {at}",
+					"pausedComplaints": "{count} spam complaints on {sent} messages",
+					"pausedRefusals": "{count} of {sent} messages refused by the address"
 				},
 				"moreActions": "More actions",
 				"openCampaign": "Open {name}",
@@ -7223,8 +7233,8 @@
 				"intro": "About campaigns, automations and sending. These switches belong to your account: turning one off stops that notification in the app, in the desktop app and by push on every device.",
 				"scopeBadge": "All your devices",
 				"campaignFinished": {
-					"label": "Campaign finished",
-					"hint": "When a campaign has finished sending, with the share that was delivered."
+					"label": "Campaign finished or paused",
+					"hint": "When a campaign has finished sending, with the share that was delivered, or when it paused itself after too many complaints or refused addresses."
 				},
 				"campaignReminder": {
 					"label": "Scheduled campaign about to send",
@@ -12621,7 +12631,8 @@
 						"cancelled": "Cancelled",
 						"draft": "Draft",
 						"scheduled": "Scheduled",
-						"sending": "Sending"
+						"sending": "Sending",
+						"paused": "Paused"
 					},
 					"tabs": {
 						"bounced": "Bounced ({count})",
@@ -12639,9 +12650,12 @@
 					},
 					"toasts": {
 						"duplicated": "Campaign duplicated successfully",
-						"winnerDeclared": "Variant {variant} declared as winner!"
+						"winnerDeclared": "Variant {variant} declared as winner!",
+						"resumed": "Campaign resumed"
 					},
-					"viewSendDetails": "View send details"
+					"viewSendDetails": "View send details",
+					"resumeOperation": "Resume campaign",
+					"startedOn": "Started {date}"
 				},
 				"sends": {
 					"detail": {
@@ -16310,6 +16324,10 @@
 			"start_refused": {
 				"chip": "Didn't start",
 				"action": "Review"
+			},
+			"send_paused": {
+				"chip": "Paused itself",
+				"action": "Review"
 			}
 		},
 		"campaignCapacityRefusal": {
@@ -18431,6 +18449,7 @@
 				"addressUnsupported": "Address not supported",
 				"automationPaused": "Automation paused",
 				"blocklisted": "On the blocklist",
+				"campaignPaused": "Campaign paused",
 				"contactDeleted": "Contact deleted",
 				"content": "Content refused",
 				"credentials": "Provider refused the account",
@@ -18454,6 +18473,7 @@
 				"addressUnsupported": "The mail server used for this send cannot handle addresses with characters outside plain ASCII, such as ü, in the sender or the recipient.",
 				"automationPaused": "Not sent because its automation was paused before the message went out. Resuming the automation does not send it.",
 				"blocklisted": "Skipped because the address is on the blocklist. Owlat does this on its own, so there is nothing to do.",
+				"campaignPaused": "Not sent because the campaign had paused itself and nobody resumed it before the delivery deadline.",
 				"contactDeleted": "Skipped because the contact was deleted before the message went out.",
 				"content": "The provider refused the content of the message, for example as spam. Change the content before you send it again.",
 				"credentials": "The delivery provider refused Owlat's sending credentials or account, so nothing went out through it. Check the settings of the delivery transport.",
@@ -19828,6 +19848,12 @@
 				"body": "Campaigns and automation emails wait. Transactional mail and replies still go out. Open Delivery health to see why",
 				"private": "Campaigns and automation emails wait on this instance",
 				"title": "Marketing sending suspended"
+			},
+			"campaignPaused": {
+				"title": "Campaign paused itself",
+				"complaints": "{name}: {count} recipients reported it as spam. Open it to decide whether to go on",
+				"refusals": "{name}: {count} addresses were refused. Open it to decide whether to go on",
+				"private": "A campaign paused itself. Open it to decide whether to go on"
 			}
 		},
 		"useDesktopNotifications": {

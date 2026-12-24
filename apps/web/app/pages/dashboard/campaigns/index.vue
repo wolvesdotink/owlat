@@ -244,8 +244,9 @@ function openCampaign(campaign: CampaignRowFields) {
 function runAttentionAction(row: DecoratedRow) {
 	const id = row.campaign._id;
 	switch (row.reason) {
+		case 'send_paused':
 		case 'ab_decision':
-			// A/B results are folded into the campaign report.
+			// The report holds both the pause with its Resume and the A/B results.
 			router.push(`/dashboard/campaigns/${id}/report`);
 			break;
 		case 'needs_review':
