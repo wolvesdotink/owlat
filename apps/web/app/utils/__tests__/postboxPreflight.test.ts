@@ -5,7 +5,7 @@
  * Two properties matter more than coverage of the happy path: every finding
  * carries a KEY (never English), and no check fires on the quoted reply chain.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { preflightDraft } from '../postboxPreflight';
 import { draftPlainText, draftTextParts } from '../postboxDraftText';
 
@@ -38,6 +38,22 @@ describe('draftTextParts', () => {
 		expect(parts.hasQuote).toBe(true);
 		expect(parts.fresh).toBe('My reply');
 		expect(parts.quoted).toContain('Their [TODO]');
+	});
+
+	it('turns the quoted original into text only when a caller asks for it', () => {
+		const quoted = '<blockquote>' + '<p>an older mail</p>'.repeat(50) + '</blockquote>';
+		const parts = draftTextParts(`<p>My reply</p>${quoted}`);
+		const replaced = vi.spyOn(String.prototype, 'replace');
+		try {
+			// Turning HTML into text is a chain of `replace` calls over all of it.
+			expect(parts.quoted).toContain('an older mail');
+			expect(replaced.mock.contexts.map(String)).toContain(quoted);
+			replaced.mockClear();
+			expect(parts.quoted).toContain('an older mail');
+			expect(replaced).not.toHaveBeenCalled();
+		} finally {
+			replaced.mockRestore();
+		}
 	});
 
 	it('treats a body with no quote boundary as entirely fresh', () => {

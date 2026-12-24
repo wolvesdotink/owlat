@@ -9,6 +9,7 @@
  * (PostboxRecipientField), never a line that parks the send.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { nextTick, reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
@@ -93,6 +94,29 @@ describe('PostboxComposerGuards — attachment dialog (idea 15)', () => {
 		const dialog = dialogs(wrapper)[1]!;
 		expect(dialog.attributes('data-title')).toBe('Forwarded attachment missing?');
 		expect(dialog.text()).toContain('forwarding');
+	});
+});
+
+describe('PostboxComposerGuards — while the dialog is closed', () => {
+	it('does not ask for the hint, which reads the whole draft', async () => {
+		let asked = 0;
+		const attachment = reactive(gate());
+		const { wrapper, guards } = mountGuards({ attachment });
+		const counting = Object.create(guards, {
+			attachmentHint: {
+				get() {
+					asked += 1;
+					return { kind: 'mention', phrase: 'attached' };
+				},
+			},
+		}) as ComposerGuards;
+		await wrapper.setProps({ guards: counting });
+		expect(asked).toBe(0);
+
+		attachment.open = true;
+		await nextTick();
+		expect(asked).toBeGreaterThan(0);
+		expect(dialogs(wrapper)[1]!.text()).toContain('“attached”');
 	});
 });
 

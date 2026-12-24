@@ -122,6 +122,8 @@ const DE: LanguagePatterns = [
 const FORWARD_SUBJECT = /^\s*(?:fwd?|wg)\s*:/i;
 const FORWARD_MARKER =
 	/(?:-{2,}\s*(?:forwarded message|weitergeleitete nachricht)\s*-{2,}|begin forwarded message|anfang der weitergeleiteten nachricht)/i;
+/** A word every {@link FORWARD_MARKER} contains. */
+const FORWARD_WORD = /forwarded|weitergeleitete/i;
 
 /** How much text around a match counts as its context. */
 const CONTEXT_BEFORE = 32;
@@ -169,11 +171,13 @@ export function detectMissingAttachment(input: AttachmentMentionInput): Attachme
 	// that did not survive into this draft. Restricted to forwards on purpose —
 	// on a plain reply the quoted "see attached" belongs to the other person and
 	// warning about it would be exactly the mis-fire this module exists to end.
+	if (!body.hasQuote) return null;
+	// `body.quoted` turns the whole quoted mail into text, so a plain reply is
+	// told apart by the marker's own word before that.
 	const isForward =
-		FORWARD_SUBJECT.test(input.subject) || FORWARD_MARKER.test(body.fresh + body.quoted);
-	if (isForward && body.hasQuote) {
-		const quoted = firstUnnegatedMatch(body.quoted, languages);
-		if (quoted) return { kind: 'forwardedQuote', phrase: clipForDisplay(quoted) };
-	}
-	return null;
+		FORWARD_SUBJECT.test(input.subject) ||
+		(FORWARD_WORD.test(input.bodyHtml) && FORWARD_MARKER.test(body.fresh + body.quoted));
+	if (!isForward) return null;
+	const quoted = firstUnnegatedMatch(body.quoted, languages);
+	return quoted ? { kind: 'forwardedQuote', phrase: clipForDisplay(quoted) } : null;
 }
