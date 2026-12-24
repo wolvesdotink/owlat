@@ -347,7 +347,8 @@ export async function dispatchGovernedEmail(
 	}
 	if (
 		dispatched.result.errorCode === 'ROUTING_DEFERRED' ||
-		dispatched.result.errorCode === 'ROUTING_LEASE_UNREADABLE'
+		dispatched.result.errorCode === 'ROUTING_LEASE_UNREADABLE' ||
+		dispatched.result.errorCode === 'FILES_NOT_ACCEPTED_YET'
 	) {
 		return {
 			kind: 'deferred',
@@ -362,8 +363,7 @@ export async function dispatchGovernedEmail(
 			// endpoint. The message waits the same either way; only the counting
 			// differs, so a lease-store outage cannot walk a cell towards gate
 			// 2's 25% halt.
-			deferralOrigin:
-				dispatched.result.errorCode === 'ROUTING_LEASE_UNREADABLE' ? 'local' : 'governed',
+			deferralOrigin: dispatched.result.errorCode === 'ROUTING_DEFERRED' ? 'governed' : 'local',
 			envelopeInput: request.envelopeInput,
 			retryState: nextRetryState(retryState),
 		};

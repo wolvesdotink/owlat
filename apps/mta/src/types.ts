@@ -66,12 +66,14 @@ export interface EmailJob {
 	/** Optional custom headers */
 	headers?: Record<string, string>;
 	/**
-	 * Optional MIME attachments. Used by internally-generated mail (e.g.
-	 * TLS-RPT aggregate reports per RFC 8460 §5.3) — the public /send route
-	 * does not populate this. `contentBase64` is the raw attachment bytes
+	 * Optional MIME attachments, only for a few small files: internally-generated
+	 * mail (e.g. TLS-RPT aggregate reports per RFC 8460 §5.3) and system mail. The
+	 * files of tenant mail are in `storedAttachments`. `contentBase64` is the raw attachment bytes
 	 * base64-encoded so the job survives JSON serialization through Redis.
 	 */
 	attachments?: EmailAttachment[];
+	/** Files kept in the shared store (`queue/contentStore.ts`) as {@link EmailAttachment}[] JSON. */
+	storedAttachments?: { contentId: string; count: number; bytes: number };
 	/** IP pool for routing: transactional (time-sensitive) or campaign (bulk) */
 	ipPool: IpPoolType;
 	/**

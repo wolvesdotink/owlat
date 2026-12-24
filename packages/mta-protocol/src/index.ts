@@ -48,7 +48,12 @@ export type {
 	MtaSendRequestDraft,
 	MtaSendResponse,
 } from './send';
-export { MAX_SEND_CONTENT_BYTES, MTA_SEND_ERROR_CODES, isMtaSendErrorCode } from './send';
+export {
+	ATTACHMENTS_UNSUPPORTED_ERROR,
+	MAX_SEND_CONTENT_BYTES,
+	MTA_SEND_ERROR_CODES,
+	isMtaSendErrorCode,
+} from './send';
 
 export type {
 	MtaDeferOrigin,

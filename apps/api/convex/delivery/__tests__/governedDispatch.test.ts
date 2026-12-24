@@ -355,42 +355,46 @@ describe('dispatchGovernedEmail', () => {
 	// receiver refused anything and nothing was decided about this identity.
 	// Marking it `governed` would let a lease-store outage spend gate 2's 10% ceiling
 	// and walk a cell towards its 25% halt.
-	it('defers an unreadable-lease answer as our own fault, not the identity’s', async () => {
-		runMutation
-			.mockResolvedValueOnce({ token: 'reentry-token', expiresAt: Date.now() })
-			.mockResolvedValueOnce({ ok: true });
-		const startedAt = Date.now() - 100;
-		resolveLastMileRouting.mockResolvedValue({
-			kind: 'ready',
-			providerKind: 'mta',
-			route: null,
-			organizationId: 'org-1',
-			routingLease: 'lease-3',
-		});
-		sendProviderDispatch.mockResolvedValue({
-			result: {
-				success: false,
-				errorCode: 'ROUTING_LEASE_UNREADABLE',
-				errorMessage: 'Routing lease could not be read; resolve again',
-				retryAfterMs: 5_000,
-			},
-			providerType: 'mta',
-			latencyMs: 3,
-			attempts: 1,
-		});
+	// Files the MTA cannot take yet are the same claim about ourselves.
+	it.each(['ROUTING_LEASE_UNREADABLE', 'FILES_NOT_ACCEPTED_YET'])(
+		'defers a %s answer as our own fault, not the identity’s',
+		async (errorCode) => {
+			runMutation
+				.mockResolvedValueOnce({ token: 'reentry-token', expiresAt: Date.now() })
+				.mockResolvedValueOnce({ ok: true });
+			const startedAt = Date.now() - 100;
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'mta',
+				route: null,
+				organizationId: 'org-1',
+				routingLease: 'lease-3',
+			});
+			sendProviderDispatch.mockResolvedValue({
+				result: {
+					success: false,
+					errorCode,
+					errorMessage: 'Routing lease could not be read; resolve again',
+					retryAfterMs: 5_000,
+				},
+				providerType: 'mta',
+				latencyMs: 3,
+				attempts: 1,
+			});
 
-		expect(
-			await dispatchGovernedEmail(ctx, {
-				...baseRequest,
-				retryState: { attempt: 2, startedAt, idempotencyKey: 'send_original' },
-			})
-		).toMatchObject({
-			kind: 'deferred',
-			retryAfterMs: 5_000,
-			deferralOrigin: 'local',
-			retryState: { attempt: 3, startedAt, idempotencyKey: 'send_original' },
-		});
-	});
+			expect(
+				await dispatchGovernedEmail(ctx, {
+					...baseRequest,
+					retryState: { attempt: 2, startedAt, idempotencyKey: 'send_original' },
+				})
+			).toMatchObject({
+				kind: 'deferred',
+				retryAfterMs: 5_000,
+				deferralOrigin: 'local',
+				retryState: { attempt: 3, startedAt, idempotencyKey: 'send_original' },
+			});
+		}
+	);
 
 	it('replays a request-never-arrived ambiguity with the same MTA-only work identity', async () => {
 		runMutation

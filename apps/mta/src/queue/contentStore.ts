@@ -232,5 +232,7 @@ export function contentHolderOf(job: Pick<EmailJob, 'intakeReceiptId' | 'message
 
 /** Let go of a settled job's content. A job that carries its own body has none. */
 export async function releaseJobContent(redis: Redis, job: EmailJob): Promise<void> {
-	if (job.contentId) await releaseContent(redis, job.contentId, contentHolderOf(job));
+	for (const id of [job.contentId, job.storedAttachments?.contentId]) {
+		if (id) await releaseContent(redis, id, contentHolderOf(job));
+	}
 }

@@ -317,11 +317,11 @@ export function createQueueRoutes(queue: Queue<EmailJob>, redis: Redis, config: 
 					ampBytes: utf8Bytes(data?.amp),
 					/** Decoded size of the sealed MIME, not its base64 length. */
 					sealedMimeBytes: base64Bytes(data?.sealedMimeBase64),
-					attachmentCount: data?.attachments?.length ?? 0,
+					attachmentCount: data?.storedAttachments?.count ?? data?.attachments?.length ?? 0,
 					/** Decoded attachment payload, summed. */
 					attachmentBytes: (data?.attachments ?? []).reduce(
 						(total, attachment) => total + base64Bytes(attachment.contentBase64),
-						0
+						data?.storedAttachments?.bytes ?? 0
 					),
 				},
 				processedOn: job.processedOn ?? null,

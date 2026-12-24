@@ -7,6 +7,7 @@ import type { MtaConfig } from '../config.js';
 import type { EmailJob, MtaWebhookEvent } from '../types.js';
 import { logger } from '../monitoring/logger.js';
 import { queueConvexWebhook } from '../webhooks/convexNotifier.js';
+import { releaseJobContent } from './contentStore.js';
 import { releaseRoutingReservations } from './routingReservations.js';
 
 type RoutingReentryReason =
@@ -126,6 +127,8 @@ async function completeHandoff(
 		deps.redis,
 		`routing-reentry:${receipt.workAttemptId}:${job.routingReentryToken}`
 	);
+	// Convex posts the message again, files included, as another work attempt.
+	await releaseJobContent(deps.redis, job);
 	const accepted = JSON.stringify({
 		...receipt,
 		state: 'accepted',

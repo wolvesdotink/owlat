@@ -21,7 +21,7 @@ import {
 } from '@owlat/mail-message';
 import { extractDomainOrNull } from '@owlat/shared';
 import type { MtaConfig } from '../../config.js';
-import type { EmailJob } from '../../types.js';
+import type { EmailAttachment, EmailJob } from '../../types.js';
 import { logger } from '../../monitoring/logger.js';
 import { cfblEmissionsTotal, dkimEd25519SignaturesTotal } from '../../monitoring/collector.js';
 import { buildVerpAddress } from '../../bounce/verp.js';
@@ -190,14 +190,15 @@ function composeStructured(
 	job: EmailJob,
 	identity: MessageIdentity,
 	verpAddress: string,
-	feedbackHeaders: Record<string, string>
+	feedbackHeaders: Record<string, string>,
+	files: EmailAttachment[] | undefined
 ): { raw: Buffer } {
 	const suppliedMessageId = headerOf(job, 'message-id');
 	const fromDomain = extractDomainOrNull(job.from) ?? '';
 
 	const attachments: ComposeAttachment[] | undefined =
-		job.attachments && job.attachments.length > 0
-			? job.attachments.map((a) => ({
+		files && files.length > 0
+			? files.map((a) => ({
 					filename: a.filename,
 					contentType: a.contentType,
 					isInline: false,
@@ -264,7 +265,12 @@ async function unsignedBytes(
 			...feedbackHeaders,
 		});
 	}
-	return composeStructured(job, identity, verpAddress, feedbackHeaders).raw;
+	const files = job.storedAttachments
+		? (JSON.parse(
+				(await readContent(redis, job.storedAttachments.contentId)).toString('utf8')
+			) as EmailAttachment[])
+		: job.attachments;
+	return composeStructured(job, identity, verpAddress, feedbackHeaders, files).raw;
 }
 
 /**

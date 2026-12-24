@@ -30,7 +30,7 @@ import {
 	type SystemMailExtrasInput,
 } from '../types';
 import { clampRetryAfterMs, LOCAL_DEFER_MS } from '../errors';
-import { decodeMtaRefusal, mtaConflictOf } from './refusal';
+import { decodeMtaRefusal, filesNotAcceptedYet, mtaConflictOf } from './refusal';
 import { readMtaSendAnswer } from './answer';
 import { mtaIpPoolFor } from './ipPool';
 import { bytesToBase64 } from '../../bytes';
@@ -39,6 +39,8 @@ import { transportEnvOptional } from '../transportEnv';
 import { sendTransportEnvName, type SendTransportRecord } from '../transports';
 
 const MTA_TIMEOUT_MS = 30_000;
+/** Spreads the governed attempts over about an hour, longer than an update takes. */
+const FILES_RETRY_MS = 10 * 60_000;
 const MTA_DECISION_TIMEOUT_MS = 5_000;
 
 /**
@@ -313,9 +315,7 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 			deliveryDomain: extras?.deliveryDomain,
 			routingLease: extras?.routingLease,
 			allowWarmupOverflow: extras?.allowWarmupOverflow,
-			// Only the system intake takes files (a booking's `.ics`); the tenant
-			// intake refuses a body that carries them, so they are never sent there.
-			...(extras?.intakePath === 'system' && params.attachments?.length
+			...(params.attachments?.length
 				? {
 						attachments: params.attachments.map((attachment) => ({
 							filename: attachment.filename,
@@ -345,6 +345,14 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 
 			if (!response.ok) {
 				const errorText = await response.text().catch(() => 'Unknown error');
+				if (body.attachments && filesNotAcceptedYet(errorText)) {
+					return {
+						success: false,
+						errorMessage: errorText,
+						errorCode: EmailErrorCode.FILES_NOT_ACCEPTED_YET,
+						retryAfterMs: FILES_RETRY_MS,
+					};
+				}
 				let retryAfterMs: number | undefined;
 				let intakePending = false;
 				if (response.status === 409) {
