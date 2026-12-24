@@ -45,7 +45,13 @@ import {
 	type MtaRelayDecisionReason,
 	type MtaRoutingDecisionResponse,
 } from './routingDecision';
-import type { MtaSendAccepted, MtaSendRefused, MtaSendRequest } from './send';
+import type {
+	MtaSendAccepted,
+	MtaSendContentAccepted,
+	MtaSendContentRequest,
+	MtaSendRefused,
+	MtaSendRequest,
+} from './send';
 import type { MtaWebhookEventType, ValidatedMtaWebhookEvent } from './webhookEventShape';
 
 /**
@@ -68,7 +74,7 @@ const WIRE_FIXTURE_DATE = new Date(WIRE_FIXTURE_NOW).toISOString().slice(0, 10);
  * A governed `/send` body, with every optional field the governed adapter can
  * emit populated so none is dropped.
  *
- * NOT the whole of `MtaSendRequest`: `sealedMimeBase64`, `amp` and
+ * NOT the whole of `MtaSendRequest`: `sealedMimeBase64`, `contentId`, `amp` and
  * `allowedFromAddresses` are set by the Postbox producers only, and are covered
  * by {@link POSTBOX_SEND_REQUEST_BYTES} below.
  */
@@ -118,6 +124,35 @@ export const POSTBOX_SEND_REQUEST_BYTES = JSON.stringify({
 	text: 'hi',
 	amp: '<html amp4email><body>hi</body></html>',
 	headers: { 'Message-ID': '<pb-fixture-1@mail.example.org>' },
+	ipPool: 'transactional',
+	organizationId: 'postbox',
+	dkimDomain: 'mail.example.org',
+	allowedFromAddresses: ['postbox@mail.example.org'],
+} satisfies MtaSendRequest);
+
+/** Upload of the finished message two Postbox recipients share. */
+export const SEND_CONTENT_REQUEST_BYTES = JSON.stringify({
+	messageIds: ['pb-fixture-3', 'pb-fixture-4'],
+	// From: Owlat <postbox@mail.example.org>, Subject: Hi, text body "hi".
+	mimeBase64: 'RnJvbTogT3dsYXQgPHBvc3Rib3hAbWFpbC5leGFtcGxlLm9yZz4NClN1YmplY3Q6IEhpDQoNCmhpDQo=',
+} satisfies MtaSendContentRequest);
+
+/** The id is the SHA-256 of the decoded message above. */
+export const SEND_CONTENT_ACCEPTED_BYTES = JSON.stringify({
+	success: true,
+	contentId: 'ce5398b7d1c87210eda5d7b5d3ff39f9a3af58dc7d673a4da59487e9d1a5b21b',
+} satisfies MtaSendContentAccepted);
+
+/** A Postbox body that names the uploaded message instead of carrying it. */
+export const POSTBOX_CONTENT_SEND_REQUEST_BYTES = JSON.stringify({
+	messageId: 'pb-fixture-3',
+	from: 'Owlat <postbox@mail.example.org>',
+	to: 'recipient@example.com',
+	subject: 'Hi',
+	html: '<p>hi</p>',
+	text: 'hi',
+	contentId: 'ce5398b7d1c87210eda5d7b5d3ff39f9a3af58dc7d673a4da59487e9d1a5b21b',
+	headers: { 'Message-ID': '<pb-fixture-3@mail.example.org>' },
 	ipPool: 'transactional',
 	organizationId: 'postbox',
 	dkimDomain: 'mail.example.org',

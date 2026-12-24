@@ -13,6 +13,7 @@ import type { OrgCredential } from './auth/credentials.js';
 import { lookupCredential } from './auth/credentials.js';
 import { secretMatches } from '@owlat/shared/constantTimeEqual';
 import { createSendHandler, createSendReceiptHandler } from './routes/send.js';
+import { createSendContentHandler } from './routes/sendContent.js';
 import { createHealthHandler, createMetricsHandler } from './routes/health.js';
 import { createCredentialRoutes } from './routes/credentials.js';
 import { createOrgLimitsRoutes } from './routes/orgLimits.js';
@@ -90,6 +91,7 @@ export function createApp(
 	// ── Routes ──
 	app.post('/send', createSendHandler(queue, redis));
 	app.post('/send/postbox', createSendHandler(queue, redis, 'postbox'));
+	app.post('/send/content', createSendContentHandler(queue, redis));
 	app.post('/send/system', createSendHandler(queue, redis, 'system'));
 	app.post('/send/decision', createRoutingDecisionHandler(redis, config));
 	app.get('/send/receipt/:workAttemptId', createSendReceiptHandler(redis));

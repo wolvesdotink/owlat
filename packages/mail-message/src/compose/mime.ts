@@ -6,7 +6,7 @@
  */
 
 import { encodeTextBody } from './encoding';
-import { escapeHeader, safeAttachmentFilename } from './headers';
+import { attachmentFilenameParams, escapeHeader } from './headers';
 
 /**
  * Attachment content at the package boundary: either decoded `Buffer` bytes or
@@ -168,7 +168,7 @@ function attachmentEntity(att: ComposeAttachment): MimeEntity {
 	const headerLines = [
 		`Content-Type: ${escapeHeader(att.contentType)}`,
 		'Content-Transfer-Encoding: base64',
-		`Content-Disposition: ${dispositionType}; filename="${safeAttachmentFilename(att.filename)}"`,
+		`Content-Disposition: ${dispositionType}; ${attachmentFilenameParams(att.filename)}`,
 	];
 	if (att.contentId) headerLines.push(`Content-ID: <${sanitizeContentId(att.contentId)}>`);
 	return { headerLines, body: b64 };
@@ -206,9 +206,13 @@ export interface BodyParams {
  * AMP-email order is text/plain -> text/x-amp-html -> text/html.
  */
 export function assembleBody(p: BodyParams): MimeEntity {
-	const relatedWrap = (inner: MimeEntity): MimeEntity => {
+	// RFC 2387: `type` names the media type of the part the related images belong to.
+	const relatedWrap = (
+		inner: MimeEntity,
+		type: 'text/html' | 'multipart/alternative' = 'text/html'
+	): MimeEntity => {
 		const b = p.nextBoundary();
-		return multipart(b, `Content-Type: multipart/related; type="text/html"; boundary="${b}"`, [
+		return multipart(b, `Content-Type: multipart/related; type="${type}"; boundary="${b}"`, [
 			inner,
 			...p.inlineParts.map(attachmentEntity),
 		]);
@@ -225,7 +229,9 @@ export function assembleBody(p: BodyParams): MimeEntity {
 			...(p.amp ? [textEntity('text/x-amp-html', p.amp)] : []),
 			htmlSlot,
 		]);
-		if (p.legacyRelatedNesting && p.inlineParts.length > 0) content = relatedWrap(content);
+		if (p.legacyRelatedNesting && p.inlineParts.length > 0) {
+			content = relatedWrap(content, 'multipart/alternative');
+		}
 	} else {
 		// Single part: text/html or text/plain. CRLF-normalize and pick a CTE that
 		// keeps every line <=998 octets and never emits 8bit (RFC 5322, RFC 6152).

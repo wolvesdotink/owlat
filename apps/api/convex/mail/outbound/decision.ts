@@ -2,7 +2,8 @@
  * The personal-mail dispatch's decisions, without storage, crypto or the
  * network: whether a dispatch hop may build the message at all, whether a
  * plaintext send needs consent it does not have, what the `→ sent` transition
- * records, and what the hop does with the lifecycle's answer. `../outbound.ts`
+ * records, what the hop does with the lifecycle's answer, and what it does when
+ * the MTA does not take the message. `../outbound.ts`
  * reads, builds, stores and calls the transports; the authoritative state,
  * undo-token and From checks stay atomic with the lifecycle's own writes
  * (`../draftLifecycle`), so these are prechecks and plans, never a substitute.
@@ -220,4 +221,45 @@ export function sendingMailboxId(
 	draft: Pick<DraftRow, 'mailboxId' | 'sendAsMailboxId'>
 ): Id<'mailboxes'> {
 	return draft.sendAsMailboxId ?? draft.mailboxId;
+}
+
+/**
+ * Waits between uploads of a finished message the MTA did not take, about an
+ * hour in all. An update deploys the backend before it replaces the MTA, so for
+ * that window the MTA does not know the upload route and answers 404.
+ */
+const UPLOAD_RETRY_DELAYS_MS = [30, 60, 120, 300, 600, 900, 1_800].map((s) => s * 1_000);
+
+/** What to do with a send whose message the MTA did not store. */
+export type UploadRefusalPlan =
+	/** Let the MTA compose the message itself: nothing is lost by it. */
+	| { readonly kind: 'post_structured' }
+	| { readonly kind: 'retry'; readonly delayMs: number }
+	| { readonly kind: 'fail'; readonly errorMessage: string; readonly errorCode: string };
+
+export function decideAfterUploadRefusal(input: {
+	/** The HTTP status, or null when no readable answer came back. */
+	readonly status: number | null;
+	readonly detail: string;
+	readonly attempt: number;
+	readonly isStructuredComplete: boolean;
+}): UploadRefusalPlan {
+	const { status, detail, attempt } = input;
+	if (status === 413) {
+		return {
+			kind: 'fail',
+			// 5.3.4 is the enhanced status code clients translate as "too large".
+			errorMessage: '5.3.4 The message is too large to send. Remove or shrink the attachments.',
+			errorCode: 'MESSAGE_TOO_LARGE',
+		};
+	}
+	if (status === 404 && input.isStructuredComplete) return { kind: 'post_structured' };
+	const isTransient = status === null || status === 404 || status === 429 || status >= 500;
+	const delayMs = isTransient ? UPLOAD_RETRY_DELAYS_MS[attempt] : undefined;
+	if (delayMs !== undefined) return { kind: 'retry', delayMs };
+	return {
+		kind: 'fail',
+		errorMessage: `The mail server did not accept the message (${status ?? 'no answer'}): ${detail}`,
+		errorCode: isTransient ? 'MTA_UNAVAILABLE' : 'MTA_CONTENT_REFUSED',
+	};
 }

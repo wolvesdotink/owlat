@@ -312,6 +312,37 @@ function unquotePhrase(phrase: string): string {
 	return phrase;
 }
 
+/** Longest `filename*` value on one line; percent-encoding makes a name up to 9x longer. */
+const EXTENDED_FILENAME_CHUNK = 900;
+
+/**
+ * The `filename` parameter(s) of a Content-Disposition. A non-ASCII name goes
+ * out in the RFC 2231 extended form, since a raw UTF-8 header field is only
+ * legal in an SMTPUTF8 message, next to a plain ASCII one for readers that know
+ * only `filename`. Continuations keep a very long name below the line limit.
+ */
+export function attachmentFilenameParams(name: string): string {
+	// The round trip replaces a lone surrogate, which has no percent-encoding.
+	const safe = Buffer.from(safeAttachmentFilename(name), 'utf-8').toString('utf-8');
+	const plain = `filename="${safe.replace(/[^\x20-\x7E]/gu, '_')}"`;
+	if (/^[\x20-\x7E]*$/.test(safe)) return plain;
+	const encoded = encodeURIComponent(safe).replace(
+		/['()*!]/g,
+		(char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+	);
+	if (encoded.length <= EXTENDED_FILENAME_CHUNK) {
+		return `${plain};\r\n filename*=UTF-8''${encoded}`;
+	}
+	// Whole %XX triplets only: a reader may decode each section on its own line.
+	const sections = encoded.match(
+		new RegExp(`(?:%[0-9A-F]{2}|[^%]){1,${EXTENDED_FILENAME_CHUNK / 3}}`, 'g')
+	)!;
+	return [
+		plain,
+		...sections.map((part, i) => `filename*${i}*=${i === 0 ? "UTF-8''" : ''}${part}`),
+	].join(';\r\n ');
+}
+
 /** Filenames in `Content-Disposition: …; filename="…"` — strip CRLF, quotes, control chars. */
 export function safeAttachmentFilename(name: string): string {
 	// eslint-disable-next-line no-control-regex -- control characters must never reach a MIME filename

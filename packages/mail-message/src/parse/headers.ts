@@ -185,15 +185,25 @@ export function collapseControlChars(text: string, meter?: { chars: number }): s
 /**
  * Decode an RFC 2231 extended parameter value (`charset'lang'pct-encoded`),
  * falling back to the raw value when there is no language/charset prefix or
- * the percent-decode fails.
+ * the percent-decode fails. Bytes that are no UTF-8 are read in the declared
+ * charset, or kept one character per byte when the platform cannot decode it.
+ * `charset.ts` is not used here: web pages load this module, not its label table.
  */
 export function decodeRfc2231(v: string): string {
-	const m = v.match(/^[^']*'[^']*'(.*)$/);
-	const enc = m ? m[1]! : v;
+	const m = v.match(/^([^']*)'[^']*'(.*)$/);
+	const enc = m ? m[2]! : v;
 	try {
 		return decodeURIComponent(enc);
 	} catch {
-		return enc;
+		const binary = enc.replace(/%([0-9A-F]{2})/gi, (_, hex: string) =>
+			String.fromCharCode(Number.parseInt(hex, 16))
+		);
+		if (!m?.[1] || binary === enc || NOT_A_BYTE.test(binary)) return enc;
+		try {
+			return new TextDecoder(m[1] as DecoderLabel).decode(binaryStringToBytes(binary));
+		} catch {
+			return binary;
+		}
 	}
 }
 
@@ -241,8 +251,11 @@ export function getRawParam(headerValue: string | undefined, name: string): stri
 			.join('');
 		return decodeRfc2231(joined);
 	}
-	const re = new RegExp(`(?:^|[;\\s])${name}\\*?\\s*=\\s*("([^"]*)"|([^;\\r\\n]+))`, 'i');
-	const m = headerValue.match(re);
+	// A sender that writes both forms puts the real value in the extended one and
+	// an ASCII stand-in in the plain one.
+	const valueOf = (key: string) =>
+		headerValue.match(new RegExp(`(?:^|[;\\s])${key}\\s*=\\s*("([^"]*)"|([^;\\r\\n]+))`, 'i'));
+	const m = valueOf(`${name}\\*`) ?? valueOf(name);
 	const value = m ? (m[2] ?? m[3] ?? '') : undefined;
 	return value ? decodeRfc2231(value.trim()) : undefined;
 }

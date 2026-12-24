@@ -27,6 +27,11 @@ export const SEND_BODY_MAX_BYTES = 48 * 1024 * 1024;
 
 const optionalString = v.optional(v.string());
 
+export const sendContentBodyValidator = v.object({
+	messageIds: v.array(v.string()),
+	mimeBase64: v.string(),
+});
+
 export const sendBodyValidator = v.object({
 	messageId: v.string(),
 	workAttemptId: optionalString,
@@ -50,6 +55,7 @@ export const sendBodyValidator = v.object({
 	html: v.string(),
 	text: optionalString,
 	sealedMimeBase64: optionalString,
+	contentId: optionalString,
 	attachments: v.optional(
 		v.array(v.object({ filename: v.string(), contentType: v.string(), contentBase64: v.string() }))
 	),

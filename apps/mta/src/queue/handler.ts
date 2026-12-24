@@ -56,7 +56,13 @@ import {
 import { resumeJournaledSmtpAttempt, runJournaledSmtpAttempt } from './journaledSmtpAttempt.js';
 import { releaseRoutingReservations } from './routingReservations.js';
 import { handoffRoutingReentry, resumeRoutingReentryHandoff } from './routingReentryHandoff.js';
-import { emitExpiredBounce, emitRunawayDeferBounce, handleDrop } from './nonDeliveryOutcomes.js';
+import {
+	emitContentMissing,
+	emitExpiredBounce,
+	emitRunawayDeferBounce,
+	handleDrop,
+} from './nonDeliveryOutcomes.js';
+import { ContentMissingError, releaseJobContent } from './contentStore.js';
 import { claimDeferSuccessor } from './deferBudget.js';
 import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
 import type { BounceCause } from '@owlat/shared/smtpBlockCategories';
@@ -216,6 +222,10 @@ export async function handleEmailJob(
 			startedAt: startTime,
 		});
 	} catch (error) {
+		if (error instanceof ContentMissingError) {
+			await emitContentMissing(job, deps, domain, providerKey);
+			return;
+		}
 		// Compose refused to build the bytes before any connection opened, and the
 		// journal released its pre-DATA reservation: nothing left, so the message
 		// waits for its key exactly as the pipeline's DKIM phase would hold it.
@@ -298,6 +308,10 @@ async function applyCompletedAttempt(
 		// authenticated reservation/probe instead of leaving persistent capacity.
 		await releaseRoutingReservations(job.data, deps);
 	}
+	// A deferred message goes on in its successor, which sends the same content.
+	// Released before the journal closes: a replay needs only the journal, and
+	// after it closes there is none.
+	if (!reduction.defer) await releaseJobContent(deps.redis, job.data);
 	await markSmtpEffectsApplied(deps.redis, completed.entry, completed.raw, {
 		now: Date.now(),
 	});

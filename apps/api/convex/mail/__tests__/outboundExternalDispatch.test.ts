@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionCtx } from '../../_generated/server';
 import type { Id } from '../../_generated/dataModel';
-import { dispatchViaExternalWorker } from '../outbound/dispatch';
+import { dispatchViaExternalWorker } from '../outbound/externalDispatch';
 
 vi.mock('../mtaClient', () => ({
 	getMailSyncConfig: () => ({ baseUrl: 'https://mail-sync.test', apiKey: 'sync-key' }),

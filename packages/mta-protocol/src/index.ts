@@ -40,13 +40,15 @@ export type {
 	MtaRoutingReentry,
 	MtaSendAccepted,
 	MtaSendAttachment,
+	MtaSendContentAccepted,
+	MtaSendContentRequest,
 	MtaSendErrorCode,
 	MtaSendRefused,
 	MtaSendRequest,
 	MtaSendRequestDraft,
 	MtaSendResponse,
 } from './send';
-export { MTA_SEND_ERROR_CODES, isMtaSendErrorCode } from './send';
+export { MAX_SEND_CONTENT_BYTES, MTA_SEND_ERROR_CODES, isMtaSendErrorCode } from './send';
 
 export type {
 	MtaDeferOrigin,

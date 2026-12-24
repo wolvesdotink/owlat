@@ -69,6 +69,13 @@ export interface MtaSendRequest {
 	/** Postbox-only complete PGP/MIME bytes, base64-encoded. */
 	sealedMimeBase64?: string;
 	/**
+	 * Postbox-only: the id {@link MtaSendContentAccepted} answered for the
+	 * finished message. The MTA signs and sends those bytes; `subject`, `html` and
+	 * `text` are then read by content screening only, so they must be the
+	 * message's own.
+	 */
+	contentId?: string;
+	/**
 	 * System-intake only: small files the message carries. `/send` and
 	 * `/send/postbox` refuse a body that sets it.
 	 */
@@ -119,6 +126,29 @@ export interface MtaSendRequest {
 	/** Opaque lease token returned by POST /send/decision. */
 	routingLease?: string;
 	allowWarmupOverflow?: boolean;
+}
+
+/** The largest finished message the MTA stores and sends, in bytes. */
+export const MAX_SEND_CONTENT_BYTES = 25 * 1024 * 1024;
+
+/**
+ * The POST body of `/send/content`: one finished RFC 822 message for every
+ * recipient of a Postbox send, uploaded once and named by its id in the
+ * `/send/postbox` posts that follow.
+ *
+ * An MTA without the route answers 404, which is how a backend that was
+ * deployed first learns that it must not post a `contentId` yet: that MTA would
+ * ignore the field and send a message without its files.
+ */
+export interface MtaSendContentRequest {
+	/** The `messageId` of every `/send/postbox` post that will name this content. */
+	messageIds: string[];
+	mimeBase64: string;
+}
+
+export interface MtaSendContentAccepted {
+	success: true;
+	contentId: string;
 }
 
 /**
