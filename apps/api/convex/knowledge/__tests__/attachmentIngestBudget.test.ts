@@ -45,9 +45,9 @@ function setupTest() {
 	return t;
 }
 
-/** The per-sender bucket's burst capacity, from rateLimiter.ts. */
+/** The per-sender bucket's burst capacity, from aiRateLimits.ts. */
 const PER_SENDER_CAPACITY = 40;
-/** The global bucket's burst capacity, from rateLimiter.ts. */
+/** The global bucket's burst capacity, from aiRateLimits.ts. */
 const GLOBAL_CAPACITY = 400;
 /**
  * Files per charge. The real caller batches at the per-message part cap, and
@@ -57,7 +57,7 @@ const GLOBAL_CAPACITY = 400;
  */
 const BATCH = 10;
 
-/** The per-sender refill rate (tokens per hour), from rateLimiter.ts. */
+/** The per-sender refill rate (tokens per hour), from aiRateLimits.ts. */
 const PER_SENDER_RATE = 20;
 const HOUR_MS = 60 * 60 * 1000;
 
