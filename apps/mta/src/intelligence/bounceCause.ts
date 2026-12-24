@@ -41,15 +41,15 @@ const POST_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>(['data'
  *  2. an enhanced code that names a party decides;
  *  3. a block category (spam verdict, sender policy, IP identity) is the
  *     sender's;
- *  4. a party the classifier found named in words, or a full mailbox, decides;
- *  5. a reply after RCPT TO was accepted is the sender's;
- *  6. anything else is the recipient's.
+ *  4. a reply after RCPT TO was accepted is the sender's, unless the classifier
+ *     found it about the mailbox (unknown or full);
+ *  5. anything else is the recipient's.
  *
- * Rule 5 leans towards keeping the address, because the two mistakes differ in
+ * Rule 4 leans towards keeping the address, because the two mistakes differ in
  * cost: a wrong suppression loses a valid recipient for good and nobody notices,
  * a missed one costs another bounce on the next send. Servers that look up the
  * user only after DATA mostly name it with a 5.1.x code (rule 2); the
- * classifier's `namedParty` covers those that say it only in words.
+ * classifier's `recipientUnknown` covers those that say it only in words.
  *
  * The code outranks the category because the category is matched from prose: a
  * `5.1.1` whose text happens to say "spam" is still an unknown user. A refusal
@@ -59,15 +59,14 @@ const POST_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>(['data'
 export function smtpRefusalCause(refusal: {
 	phase: SmtpPhase | undefined;
 	enhancedCode: string | undefined;
-	classification: Pick<SmtpClassification, 'category' | 'namedParty'>;
+	classification: Pick<SmtpClassification, 'category' | 'recipientUnknown'>;
 }): BounceCause {
 	if (refusal.phase !== undefined && PRE_RECIPIENT_PHASES.has(refusal.phase)) return 'sender';
 	const fromCode = enhancedCodeCause(refusal.enhancedCode);
 	if (fromCode !== undefined) return fromCode;
-	const { category, namedParty } = refusal.classification;
+	const { category, recipientUnknown } = refusal.classification;
 	if (SMTP_BLOCK_CATEGORIES.has(category)) return 'sender';
-	if (namedParty !== undefined) return namedParty;
-	if (category === 'mailbox_full') return 'recipient';
+	if (recipientUnknown || category === 'mailbox_full') return 'recipient';
 	return refusal.phase !== undefined && POST_RECIPIENT_PHASES.has(refusal.phase)
 		? 'sender'
 		: 'recipient';

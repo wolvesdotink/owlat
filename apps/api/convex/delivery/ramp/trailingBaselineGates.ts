@@ -285,11 +285,10 @@ export function evaluateStandaloneDeferralGate(input: RampGateEvaluationInput): 
  *
  * LIVE ON EVERY CLASSIFIED PATH OF THE MTA. The classification is the MTA's
  * (`apps/mta/src/dispatch/outcome.ts`) and each branch reports its verdict as a
- * TYPED category on an `smtp.classified` webhook — the RETRYABLE 4xx one, which
- * supplies this clause's DENOMINATOR, and the two terminal ones, which also
- * produce a bounce and supply the NUMERATOR: the NON-RETRYABLE 4xx and the 5xx
- * HARD BOUNCE, so a `550 5.7.1 ... blocked` counts too. Every one of them adds
- * to the denominator. Wiring only the terminal paths would deliver refusals
+ * TYPED category on an `smtp.classified` webhook: the 4xx DEFERRAL, on every
+ * attempt, and the 5xx HARD BOUNCE. Either can be a refusal, so a `450 4.7.1 ...
+ * blocked` and a `550 5.7.1 ... blocked` both add to the NUMERATOR, and every
+ * one adds to the DENOMINATOR. Wiring only the bounce would deliver refusals
  * over a denominator made of refusals: a 100% block rate on the first one any cell ever collected.
  *
  * The category travels as a field and is never re-parsed out of the bounce's

@@ -478,94 +478,82 @@ describe('reduce(deferred)', () => {
 	});
 });
 
-describe('reduce(deferred) — non-retryable classification', () => {
-	// A 4xx that the classifier marks `retryable: false` (e.g. a 451 rejected
-	// under a spam policy) must NOT keep deferring — that loops the job toward
-	// the dead-letter queue. It must drop terminally with a hard-bounce-style
-	// effect set. RFC 6647 / RFC 5321 §4.2.1.
-	function deferredNonRetryable(): DispatchOutcome {
-		const error = '451 Message rejected due to spam policy';
-		return {
-			kind: 'deferred',
+describe('reduce(deferred) — a temporary refusal of our sending identity', () => {
+	// A 4xx asks for a retry whatever its text says. The wording sets the category,
+	// so the ramp counts the refusal and its cause is the sender, and a long wait,
+	// but only the message's age limit ends the message.
+	const deferral = (sample: { smtpCode: number; response: string; enhancedCode?: string }) =>
+		classifyResult({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: sample.smtpCode,
+			error: sample.response,
+			smtpPhase: 'rcpt',
+			...(sample.enhancedCode === undefined ? {} : { enhancedCode: sample.enhancedCode }),
+		});
+
+	const TEMPORARY_REFUSALS = [
+		{
+			name: 'a Gmail 421 4.7.0 for a low domain reputation',
+			smtpCode: 421,
+			response:
+				'Our system has detected that this message is suspicious due to the very low reputation of the sending domain. To best protect our users from spam, the message has been blocked.',
+			enhancedCode: '4.7.0',
+			category: 'content_rejected',
+		},
+		{
+			name: 'a 450 4.7.1 zen.spamhaus.org listing',
+			smtpCode: 450,
+			response: 'Service unavailable; client host [192.0.2.1] blocked using zen.spamhaus.org',
+			enhancedCode: '4.7.1',
+			category: 'content_rejected',
+		},
+		{
+			name: 'a 451 spam policy with no enhanced code',
 			smtpCode: 451,
-			error,
-			enhancedCode: undefined,
-			classification: classifySmtpResponse(451, error, undefined),
-		};
-	}
+			response: 'Message rejected due to spam policy',
+			category: 'content_rejected',
+		},
+		{
+			name: 'a 450 4.7.1 HELO rejection',
+			smtpCode: 450,
+			response: '<mta.example.org>: Helo command rejected: Host not found',
+			enhancedCode: '4.7.1',
+			category: 'policy_rejected',
+		},
+		{
+			name: 'a United Internet 450 policy refusal',
+			smtpCode: 450,
+			response: 'Requested mail action not taken\nReject due to policy restrictions.',
+			category: 'policy_rejected',
+		},
+		{
+			name: 'a United Internet 421 policy refusal',
+			smtpCode: 421,
+			response: 'Rejected due to policy violations',
+			category: 'policy_rejected',
+		},
+	] as const;
 
-	it('classifies a 451 spam-policy rejection as non-retryable', () => {
-		const outcome = deferredNonRetryable();
-		if (outcome.kind === 'deferred') {
-			expect(outcome.classification.retryable).toBe(false);
-		}
-	});
-
-	it('drops terminally (defer: undefined) instead of re-deferring', () => {
-		const { defer } = reduce(deferredNonRetryable(), makeCtx());
-		expect(defer).toBeUndefined();
-	});
-
-	it('emits the terminal hard-bounce effect set but keeps a recipient a spam verdict refused', () => {
-		const { effects } = reduce(deferredNonRetryable(), makeCtx());
-		expect(effects.map((e) => e.kind)).toEqual([
-			'circuit_breaker_outcome',
+	it.each(TEMPORARY_REFUSALS)('$name is retried after 30 minutes', (sample) => {
+		const outcome = deferral(sample);
+		const { effects, defer } = reduce(outcome, makeCtx());
+		expect(defer?.delayMs).toBe(30 * 60_000);
+		// The retryable effect list: no `bounced` event and no suppression.
+		expect(effects.map((e) => (e.kind === 'notify_convex' ? e.event.event : e.kind))).toEqual([
+			'domain_throttle_defer',
 			'smtp_response',
-			'domain_throttle_reject',
 			'warming_record',
 			'metrics_record',
 			'log_delivery_event',
-			'notify_convex',
-			'notify_convex',
+			'smtp.classified',
 		]);
-		// TWO notifications, and they are not interchangeable. The bounce moves the
-		// send to a terminal status; the classified response moves a counter. The
-		// retryable branch above emits only the second, which is what lets it report
-		// the same fact about a message that is still in flight.
-		expect(
-			effects
-				.filter((e) => e.kind === 'notify_convex')
-				.map((e) => (e.kind === 'notify_convex' ? e.event.event : null))
-		).toEqual(['bounced', 'smtp.classified']);
-		const notify = effects.find((e) => e.kind === 'notify_convex' && e.event.event === 'bounced');
-		if (notify?.kind === 'notify_convex') {
-			expect(notify.event.event).toBe('bounced');
-			expect(notify.event.bounceType).toBe('hard');
-		}
-	});
-
-	it('carries the category as a TYPED field, not only in prose (issue #501)', () => {
-		// THE OTHER END OF THIS READS IT: the standalone ramp's gate-2 block clause
-		// (`apps/api/convex/delivery/ramp/trailingBaselineGates.ts`) counts the
-		// categories this service assigns. It used to receive them only inside the
-		// bounce's prose `message`, so a consumer wanting the category would have
-		// had to re-parse the sentence with a SECOND classifier free to disagree
-		// with this one — which is what `@owlat/shared/smtpBlockCategories` exists
-		// to prevent.
-		//
-		// The bounce still SAYS the category in its message, for the operator
-		// reading a failure. What decides a ramp verdict is the typed field beside
-		// it, on its own event.
-		const outcome = deferredNonRetryable();
-		const category = outcome.kind === 'deferred' ? outcome.classification.category : '';
-		expect(category).toBe('content_rejected');
-		const effects = reduce(outcome, makeCtx()).effects;
-		const bounce = effects.find((e) => e.kind === 'notify_convex' && e.event.event === 'bounced');
-		if (bounce?.kind !== 'notify_convex') throw new Error('expected a bounced notification');
-		expect(bounce.event.message).toContain(category);
-		// The bounce itself still carries NO typed category — the split is the
-		// design, not an accident: a lifecycle event beside a measurement event.
-		expect(bounce.event.smtpCategory).toBeUndefined();
-
-		const classified = effects.find(
-			(e) => e.kind === 'notify_convex' && e.event.event === 'smtp.classified'
-		);
+		const classified = effects.find((e) => e.kind === 'notify_convex');
 		if (classified?.kind !== 'notify_convex') throw new Error('expected a classified response');
-		expect(classified.event.smtpCategory).toBe(category);
-		// The SHARED vocabulary, checked against the shared guards rather than
-		// against a literal this file spells for itself.
-		expect(isSmtpFailureCategory(classified.event.smtpCategory ?? '')).toBe(true);
-		expect(isBlockCategory(classified.event.smtpCategory ?? '')).toBe(true);
+		expect(classified.event.smtpCategory).toBe(sample.category);
+		expect(isBlockCategory(sample.category)).toBe(true);
+		// The cause a message carries if it expires on these deferrals.
+		expect(dispatchOutcomeCause(outcome)).toBe('sender');
 	});
 
 	it('still re-defers a retryable greylist deferral (regression guard)', () => {
@@ -642,20 +630,6 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			smtpPhase: 'mail',
 		},
 		{
-			name: '451 4.7.1 zen.spamhaus.org listing',
-			smtpCode: 451,
-			response: '451 4.7.1 Client host rejected: blocked using zen.spamhaus.org',
-			enhancedCode: '4.7.1',
-			smtpPhase: 'rcpt',
-		},
-		{
-			name: '450 4.7.1 HELO rejection',
-			smtpCode: 450,
-			response: '450 4.7.1 <mta.example.org>: Helo command rejected: Host not found',
-			enhancedCode: '4.7.1',
-			smtpPhase: 'rcpt',
-		},
-		{
 			name: 'a United Internet policy refusal after DATA',
 			smtpCode: 554,
 			response: UNITED_INTERNET_POLICY_554,
@@ -713,7 +687,7 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 
 	it.each([
 		SENDER_REFUSALS[0],
-		{ ...SENDER_REFUSALS[6], name: 'a United Internet policy refusal' },
+		{ ...SENDER_REFUSALS[4], name: 'a United Internet policy refusal' },
 	])('counts $name toward the ramp block clause', (sample) => {
 		const outcome = classifyResult(rejection(sample));
 		const classified = reduce(outcome, makeCtx()).effects.find(
@@ -786,16 +760,6 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 		});
 		expect(bouncedEvent(effects).bounceCause).toBeUndefined();
 	});
-
-	it.each(['Reject due to policy restrictions.', 'Rejected due to policy violations'])(
-		"keeps retrying a temporary United Internet refusal (%s) as the sender's",
-		(response) => {
-			const outcome = classifyResult(rejection({ smtpCode: 450, response, smtpPhase: 'rcpt' }));
-			expect(reduce(outcome, makeCtx()).defer).toBeDefined();
-			// The cause a message carries if it expires on these deferrals.
-			expect(dispatchOutcomeCause(outcome)).toBe('sender');
-		}
-	);
 
 	it('keeps a recipient whose server failed to verify the sender', () => {
 		const outcome = classifyResult(
@@ -1132,7 +1096,7 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 			classified: true,
 		},
 		{
-			name: 'deferred (retryable)',
+			name: 'deferred (greylisted)',
 			outcome: {
 				kind: 'deferred',
 				smtpCode: 450,
@@ -1143,7 +1107,7 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 			classified: true,
 		},
 		{
-			name: 'deferred (non-retryable)',
+			name: 'deferred (spam policy)',
 			outcome: {
 				kind: 'deferred',
 				smtpCode: 451,
@@ -1179,55 +1143,5 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 			(e) => e.kind === 'notify_convex' && e.event.event === 'smtp.classified'
 		);
 		expect(reports).toHaveLength(classified ? 1 : 0);
-	});
-
-	it('emits the same terminal effect list for a hard bounce and a non-retryable deferral', () => {
-		// ONE builder (`terminalBounceEffects`) for both. The documented differences
-		// are the codes and text themselves and the `bounced` message: the hard
-		// bounce passes the receiver text through, the deferral names its category.
-		const error = '550 5.7.1 Message rejected due to spam policy';
-		const hard: DispatchOutcome = {
-			kind: 'hard_bounce',
-			smtpCode: 550,
-			error,
-			enhancedCode: '5.7.1',
-			classification: classifySmtpResponse(550, error, '5.7.1'),
-		};
-		const deferral: DispatchOutcome = {
-			kind: 'deferred',
-			smtpCode: 550,
-			error,
-			enhancedCode: '5.7.1',
-			classification: classifySmtpResponse(550, error, '5.7.1'),
-		};
-		const withoutTime = (effects: ReturnType<typeof reduce>['effects']) =>
-			effects.map((effect) =>
-				effect.kind === 'notify_convex'
-					? { ...effect, event: { ...effect.event, timestamp: 0 } }
-					: effect
-			);
-
-		const hardEffects = withoutTime(reduce(hard, makeCtx()).effects);
-		const deferralEffects = withoutTime(reduce(deferral, makeCtx()).effects);
-		const bouncedMessage = (effects: typeof hardEffects) =>
-			effects.find((e) => e.kind === 'notify_convex' && e.event.event === 'bounced');
-
-		const hardBounced = bouncedMessage(hardEffects);
-		const deferralBounced = bouncedMessage(deferralEffects);
-		if (hardBounced?.kind !== 'notify_convex' || deferralBounced?.kind !== 'notify_convex') {
-			throw new Error('expected a bounced notification on both paths');
-		}
-		expect(hardBounced.event.message).toBe(error);
-		expect(deferralBounced.event.message).toBe(
-			`Non-retryable SMTP deferral (content_rejected): ${error}`
-		);
-
-		const withoutMessage = (effects: typeof hardEffects) =>
-			effects.map((effect) =>
-				effect.kind === 'notify_convex' && effect.event.event === 'bounced'
-					? { ...effect, event: { ...effect.event, message: undefined } }
-					: effect
-			);
-		expect(withoutMessage(hardEffects)).toEqual(withoutMessage(deferralEffects));
 	});
 });

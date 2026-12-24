@@ -163,24 +163,19 @@ function reduceHardBounce(
 	outcome: Extract<DispatchOutcome, { kind: 'hard_bounce' }>,
 	ctx: AttemptCtx
 ): OutcomeReduction {
-	return { effects: terminalBounceEffects(ctx, outcome, outcome.error), defer: undefined };
+	return { effects: terminalBounceEffects(ctx, outcome), defer: undefined };
 }
 
+/**
+ * A 4xx is always retried (RFC 5321 §4.2.1), whatever its category: only the
+ * message's age limit ends it. Text that names spam or policy is no reason to
+ * stop, because reputation blocks and blocklistings are lifted while the message
+ * waits. The category sets the wait and tells the ramp what was refused.
+ */
 function reduceDeferred(
 	outcome: Extract<DispatchOutcome, { kind: 'deferred' }>,
 	ctx: AttemptCtx
 ): OutcomeReduction {
-	// The SMTP classifier (smtpClassifier.ts) distinguishes transient 4xx
-	// deferrals (greylisting, rate limiting, mailbox full) from 4xx responses
-	// that are permanent for this message (policy/content rejection — RFC 6647,
-	// RFC 5321 §4.2.1). Re-deferring a non-retryable response just loops the
-	// job back into the queue until it exhausts attempts and lands in the
-	// dead-letter — never delivered, never suppressed. When the classifier says
-	// `retryable: false`, drop the message terminally (no defer) and treat it
-	// as a hard bounce so the domain state is updated correctly.
-	if (!outcome.classification.retryable) {
-		return reduceNonRetryableDeferral(outcome, ctx);
-	}
 	const { ip, domain } = ctx;
 	const { throttleKey, providerKey } = ctx.destination;
 	// Deferral-aware retry: while this destination provider is signalling volume
@@ -231,31 +226,6 @@ function reduceDeferred(
 			delayMs: deferDelayMs,
 			reason: `SMTP deferral (${outcome.classification.category}): ${outcome.error}`,
 		},
-	};
-}
-
-/**
- * Terminal handling for a 4xx that the classifier marked non-retryable
- * (`policy_rejected` / `content_rejected`, or an unrecognised 5xx that surfaced
- * via the deferred path). It emits the hard bounce's effect list
- * (`terminalBounceEffects`): no defer, and report the failure as a hard bounce
- * so the message stops cycling toward the dead-letter queue (RFC 5321 §4.2.1 —
- * a 4xx is "transient" by code class, but the classifier knows this particular
- * response will never succeed for this message). Only the `bounced` message
- * text differs. A content or policy verdict is about our sending identity, so it
- * keeps the recipient.
- */
-function reduceNonRetryableDeferral(
-	outcome: Extract<DispatchOutcome, { kind: 'deferred' }>,
-	ctx: AttemptCtx
-): OutcomeReduction {
-	return {
-		effects: terminalBounceEffects(
-			ctx,
-			outcome,
-			`Non-retryable SMTP deferral (${outcome.classification.category}): ${outcome.error}`
-		),
-		defer: undefined,
 	};
 }
 

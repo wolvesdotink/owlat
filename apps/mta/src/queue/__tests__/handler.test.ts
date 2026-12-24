@@ -1523,6 +1523,43 @@ describe('handleEmailJob', () => {
 		);
 	});
 
+	it('keeps the recipient of a message that expired on a temporary spam verdict', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+		const { suppress } = await import('../../intelligence/suppressionList.js');
+		// No enhanced code, so only the wording says whom the refusal is about.
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 451,
+			smtpPhase: 'rcpt',
+			error: 'server rejected rcpt with 451: Message rejected due to spam policy',
+		});
+
+		// Inside the age limit it waits for a retry.
+		await run(createJob());
+		expect(queue.add).toHaveBeenCalledOnce();
+		expect(vi.mocked(notifyConvex).mock.calls.map(([event]) => event.event)).not.toContain(
+			'bounced'
+		);
+
+		queue.add.mockClear();
+		const firstEnqueuedAt = Date.now() - 5 * DAY_MS;
+		const expired = createJob({
+			messageId: 'msg-expired',
+			intakeReceiptId: 'work-attempt-expired',
+			firstEnqueuedAt,
+		});
+		await run(expired, { id: 'job-expired', timestamp: firstEnqueuedAt });
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(suppress).not.toHaveBeenCalled();
+		expect(notifyConvex).toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'bounced', bounceType: 'soft', bounceCause: 'sender' }),
+			config,
+			redis
+		);
+	});
+
 	describe('a message our own machinery held until it expired', () => {
 		// Each hold is a decision of ours, taken before any receiver heard of the
 		// message, so the give-up must not count toward the recipient.

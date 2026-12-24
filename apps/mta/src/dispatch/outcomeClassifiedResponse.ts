@@ -13,18 +13,17 @@ import type { AttemptCtx } from './types.js';
 
 /**
  * THE MEASUREMENT HALF OF A CLASSIFIED RESPONSE — one `notify_convex` effect
- * carrying the classifier's category as a TYPED field, emitted by BOTH deferral
- * branches and by the 5xx hard bounce.
+ * carrying the classifier's category as a TYPED field, emitted by the 4xx
+ * deferral and by the 5xx hard bounce.
  *
- * WHY ALL THREE, and why this is not a field on `bounced`. The ramp's gate-2
- * block clause divides refusals by classified responses. The terminal branches
- * (a non-retryable 4xx, and every 5xx hard bounce such as a `550 5.7.1 ...
- * blocked`) carry most of the numerator (`content_rejected`, `policy_rejected`),
- * and the retryable deferral carries the rest of the denominator (greylisting,
- * throttling, a full mailbox) — so reporting only the branches that already talk
- * to Convex would deliver a numerator with no denominator, read as a 100% block
- * rate, and halt a healthy cell on its first refusal. That is why the category
- * travels on its own event rather than as a field on the bounce beside it.
+ * WHY BOTH, and why this is not a field on `bounced`. The ramp's gate-2 block
+ * clause divides refusals by classified responses. Refusals (`content_rejected`,
+ * `policy_rejected`) arrive on either path, but the deferral alone carries most
+ * of the denominator (greylisting, throttling, a full mailbox) — so reporting
+ * only the bounce would deliver a numerator with no denominator, read as a 100%
+ * block rate, and halt a healthy cell on its first refusal. That is why the
+ * category travels on its own event rather than as a field on the bounce beside
+ * it.
  *
  * IT CARRIES NO CELL AND NO ARM, deliberately. This service knows the
  * destination provider and nothing about the stream or which arm carried the

@@ -8,8 +8,7 @@
  * Used by the handler to make smarter retry decisions:
  * - Greylisted: retry sooner (2-5 minutes)
  * - Rate limited: back off more (15-30 minutes)
- * - Content rejected: don't retry (permanent)
- * - Policy rejection: don't retry (permanent)
+ * - Content or policy rejection: a 5xx is permanent, a 4xx waits longest
  * - Authentication required: defer with longer delay
  */
 
@@ -28,7 +27,7 @@ import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting
  * behaviour change here.
  */
 export type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
-import type { BounceCause, SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
+import type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 
 export interface SmtpClassification {
 	/** Failure category */
@@ -40,10 +39,11 @@ export interface SmtpClassification {
 	/** Whether to count this as a bounce for circuit breaker purposes */
 	countAsBounce: boolean;
 	/**
-	 * Whom an `unknown` reply names in words, for receivers that send no enhanced
-	 * code to do it (`bounceCause.ts`).
+	 * Set when a permanent `unknown` refusal says in words that the recipient does
+	 * not exist, for receivers that send no enhanced code to do it
+	 * (`bounceCause.ts`).
 	 */
-	namedParty?: BounceCause;
+	recipientUnknown?: true;
 	/**
 	 * Short operator-facing explanation of what the receiver said and what we
 	 * did about it — recognized provider feedback, or a remote-requested retry
@@ -129,16 +129,12 @@ const RATE_LIMIT_PATTERNS =
 const CONTENT_REJECT_PATTERNS =
 	/spam|phishing|malware|virus|blocked.*content|content.*rejected|message.*rejected.*policy|banned.*content|url.*blacklist|url.*blocklist|dnsbl.*listed|rbl.*listed|spamhaus|barracuda/i;
 
-// Policy rejection patterns — sender not authorized (SPF/DMARC/DKIM fail)
+// Policy rejection patterns — sender not authorized (SPF/DMARC/DKIM fail). The
+// last alternatives are how United Internet (GMX, WEB.DE, mail.com, IONOS) words
+// it: it sends no enhanced codes, and its 550s open with the same "mailbox
+// unavailable" line as an unknown user.
 const POLICY_REJECT_PATTERNS =
-	/spf.*fail|dmarc.*fail|dkim.*fail|not authorized|authentication.*required|sender.*verify|sender.*rejected|domain.*not.*allowed|from.*not.*permitted|reverse dns|rdns|ptr.*record|no ptr|helo.*rejected|ehlo.*rejected/i;
-
-// How United Internet (GMX, WEB.DE, mail.com, IONOS) words a refusal of the
-// sender. It sends no enhanced codes, and its 550s open with the same "mailbox
-// unavailable" line as an unknown user. Only a 5xx becomes a policy verdict: its
-// 4xx replies ask for a retry, and that verdict would end the message.
-const UNITED_INTERNET_POLICY_PATTERNS =
-	/reject due to policy restrictions|rejected due to policy violations|ip address is (?:block listed|blacklisted)|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
+	/spf.*fail|dmarc.*fail|dkim.*fail|not authorized|authentication.*required|sender.*verify|sender.*rejected|domain.*not.*allowed|from.*not.*permitted|reverse dns|rdns|ptr.*record|no ptr|helo.*rejected|ehlo.*rejected|reject due to policy restrictions|rejected due to policy violations|ip address is (?:block listed|blacklisted)|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
 
 // A recipient that does not exist, in words. "Mailbox unavailable" is left out:
 // it is RFC 5321's stock text for every 550, policy refusals included.
@@ -174,7 +170,6 @@ export function classifySmtpResponse(
 ): SmtpClassification {
 	const text = response.slice(0, MAX_CLASSIFIED_LENGTH).toLowerCase();
 	const permanent = smtpCode !== undefined && smtpCode >= 500;
-	const unitedInternetPolicy = UNITED_INTERNET_POLICY_PATTERNS.test(text);
 	const providerSignatures = PROVIDER_FEEDBACK.filter(
 		(signature) => signature.provider === providerKey
 	);
@@ -238,24 +233,14 @@ export function classifySmtpResponse(
 		};
 	}
 
-	// Content rejection: permanent for this message
+	// Content rejection
 	if (CONTENT_REJECT_PATTERNS.test(text)) {
-		return {
-			category: 'content_rejected',
-			retryable: false,
-			suggestedDelayMs: 0,
-			countAsBounce: true,
-		};
+		return senderRefusal('content_rejected', permanent);
 	}
 
-	// Policy rejection (SPF/DKIM/DMARC): permanent
-	if (POLICY_REJECT_PATTERNS.test(text) || (permanent && unitedInternetPolicy)) {
-		return {
-			category: 'policy_rejected',
-			retryable: false,
-			suggestedDelayMs: 0,
-			countAsBounce: true,
-		};
+	// Policy rejection (SPF/DKIM/DMARC)
+	if (POLICY_REJECT_PATTERNS.test(text)) {
+		return senderRefusal('policy_rejected', permanent);
 	}
 
 	// Fallback: use SMTP code class
@@ -265,7 +250,7 @@ export function classifySmtpResponse(
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
-			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { namedParty: 'recipient' as const } : {}),
+			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
 		};
 	}
 
@@ -275,7 +260,6 @@ export function classifySmtpResponse(
 			retryable: true,
 			suggestedDelayMs: 30_000, // 30 seconds (default)
 			countAsBounce: false,
-			...(unitedInternetPolicy ? { namedParty: 'sender' as const } : {}),
 		};
 	}
 
@@ -285,6 +269,30 @@ export function classifySmtpResponse(
 		retryable: true,
 		suggestedDelayMs: 60_000, // 1 minute
 		countAsBounce: false,
+	};
+}
+
+/**
+ * The wait after a temporary refusal of our identity or content. A reputation or
+ * blocklist verdict lasts hours, and asking again within minutes prolongs it, so
+ * this starts at the 30 minutes RFC 5321 §4.5.4.1 asks for between attempts.
+ * Repeated refusals of one message lift it to an hour (`retryEscalation.ts`).
+ */
+const SENDER_REFUSAL_DELAY_MS = 30 * 60_000;
+
+/**
+ * A refusal of our identity or content. The reply code alone decides whether it
+ * is final: a 4xx asks for a retry, and its wording must not lose the message.
+ */
+function senderRefusal(
+	category: 'content_rejected' | 'policy_rejected',
+	permanent: boolean
+): SmtpClassification {
+	return {
+		category,
+		retryable: !permanent,
+		suggestedDelayMs: permanent ? 0 : SENDER_REFUSAL_DELAY_MS,
+		countAsBounce: permanent,
 	};
 }
 
