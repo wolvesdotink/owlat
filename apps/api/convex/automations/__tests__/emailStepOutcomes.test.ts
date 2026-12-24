@@ -39,6 +39,7 @@ import {
 	createTestEmailTemplate,
 	createTestInstanceSettings,
 } from '../../__tests__/factories';
+import { transactionalEmailPool } from '../../delivery/workpool';
 
 vi.mock('../../delivery/workpool', () => ({
 	transactionalEmailPool: {
@@ -84,6 +85,7 @@ const onRejection = (err: Error) => {
 };
 beforeEach(() => {
 	suppressed.length = 0;
+	vi.mocked(transactionalEmailPool.enqueueAction).mockClear();
 	process.on('unhandledRejection', onRejection);
 });
 afterEach(() => {
@@ -118,7 +120,12 @@ async function seedSettings(
 
 async function seedActiveEmailAutomation(
 	t: TestConvex<typeof schema>,
-	contactEmail: string
+	contactEmail: string,
+	overrides: {
+		template?: Record<string, unknown>;
+		contact?: Record<string, unknown>;
+		subjectOverride?: string;
+	} = {}
 ): Promise<{ automationRunId: Id<'automationRuns'>; stepRunId: Id<'automationStepRuns'> }> {
 	return await t.run(async (ctx) => {
 		const templateId = await ctx.db.insert(
@@ -126,6 +133,7 @@ async function seedActiveEmailAutomation(
 			createTestEmailTemplate({
 				subject: 'Welcome {{firstName}}',
 				htmlContent: '<p>Hello {{firstName}}</p>',
+				...overrides.template,
 			})
 		);
 		const automationId = await ctx.db.insert(
@@ -138,12 +146,15 @@ async function seedActiveEmailAutomation(
 				automationId,
 				stepIndex: 0,
 				stepType: 'email',
-				config: { emailTemplateId: templateId },
+				config: {
+					emailTemplateId: templateId,
+					...(overrides.subjectOverride && { subjectOverride: overrides.subjectOverride }),
+				},
 			})
 		);
 		const contactId = await ctx.db.insert(
 			'contacts',
-			createTestContact({ email: contactEmail, firstName: 'Pat' })
+			createTestContact({ email: contactEmail, firstName: 'Pat', ...overrides.contact })
 		);
 		const now = Date.now();
 		const automationRunId = await ctx.db.insert('automationRuns', {
@@ -291,4 +302,71 @@ describe('automation email step — intake rejection mapping', () => {
 		expect(stepRun?.status).toBe('completed');
 		expect(stepRun?.emailSendId).toBe(rows[0]?._id);
 	});
+});
+
+describe('automation email step — content in the language of the contact', () => {
+	const TRANSLATED = {
+		defaultLanguage: 'en',
+		supportedLanguages: ['en', 'de', 'fr'],
+		plainTextContent: 'Hello {{firstName}}, by hand\n{{unsubscribe_link}}',
+		htmlTranslations: JSON.stringify({
+			de: { subject: 'Willkommen {{firstName}}', htmlContent: '<p>Hallo {{firstName}}</p>' },
+			es: { subject: 'Hola {{firstName}}', htmlContent: '<p>Hola {{firstName}}</p>' },
+		}),
+	};
+	const DEFAULT_CONTENT = {
+		subject: 'Welcome Pat',
+		htmlContent: '<p>Hello Pat</p>',
+		// The worker fills the link next to the footer, in both parts.
+		plainTextContent: 'Hello Pat, by hand\n{{unsubscribe_link}}',
+	};
+
+	/** The content of the one envelope the step enqueued, with its footer language. */
+	async function enqueuedContent(
+		overrides: Parameters<typeof seedActiveEmailAutomation>[2]
+	): Promise<{ template: unknown; footerLanguage: unknown }> {
+		const t = convexTest(schema, modules);
+		await seedSettings(t);
+		const ids = await seedActiveEmailAutomation(t, 'reader@example.com', overrides);
+		const result = await t.action(internal.automations.stepWalker.executeStep, ids);
+		expect(result.success).toBe(true);
+		const calls = vi.mocked(transactionalEmailPool.enqueueAction).mock.calls;
+		expect(calls).toHaveLength(1);
+		const { envelopeInput } = calls[0]![2] as {
+			envelopeInput: { template: unknown; footerLanguage?: string };
+		};
+		return { template: envelopeInput.template, footerLanguage: envelopeInput.footerLanguage };
+	}
+
+	it('sends the translation, without the default language text body', async () => {
+		expect(await enqueuedContent({ template: TRANSLATED, contact: { language: 'de' } })).toEqual({
+			template: { subject: 'Willkommen Pat', htmlContent: '<p>Hallo Pat</p>' },
+			footerLanguage: 'de',
+		});
+	});
+
+	it("keeps the step's own subject in every language", async () => {
+		expect(
+			await enqueuedContent({
+				template: TRANSLATED,
+				contact: { language: 'de' },
+				subjectOverride: 'For {{firstName}}',
+			})
+		).toMatchObject({ template: { subject: 'For Pat', htmlContent: '<p>Hallo Pat</p>' } });
+	});
+
+	it.each([
+		['no language', undefined],
+		['the default language', 'en'],
+		['a supported language with no rendered translation', 'fr'],
+		['a language removed from the template', 'es'],
+	])(
+		'sends the default content and its text body to a contact with %s',
+		async (_label, language) => {
+			expect(await enqueuedContent({ template: TRANSLATED, contact: { language } })).toEqual({
+				template: DEFAULT_CONTENT,
+				footerLanguage: 'en',
+			});
+		}
+	);
 });
