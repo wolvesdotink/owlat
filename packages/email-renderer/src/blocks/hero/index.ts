@@ -14,7 +14,7 @@ import { fullSupport } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext, ampPaddedItems } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
-import { gradientToCssOrEmpty } from '../../helpers/gradient';
+import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
 import { msoTableClose, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
 import { escapeAttr, escapeCssUrl, escapeCss } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
@@ -47,7 +47,7 @@ export const heroModule: BlockModule<'hero'> = {
 		return { sectionMode: 'outer-only' };
 	},
 
-	html({ content, walk, width }) {
+	html({ block, content, ctx, walk, width }) {
 		const bgPosition = content.backgroundPosition || 'center';
 		const bgSize = content.backgroundSize || 'cover';
 		const height = px(content.height, 0) || 400;
@@ -75,20 +75,24 @@ export const heroModule: BlockModule<'hero'> = {
 				: `;height:${Math.max(0, height - paddingTop - paddingBottom)}px`;
 		const overlayStyle = overlayColor ? `background-color:${escapeCss(overlayColor)};` : '';
 		const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
+		const fallback = gradientFallback(block, ctx);
+		// The section around the hero paints the fallback, except a full-width
+		// one, which paints no gradient either.
+		const fallbackCss = content.fullWidth && fallback ? `background-color:${fallback};` : '';
 
 		const parts: string[] = [];
 		// VML with an empty `src` shows a broken picture over the section's
 		// colour, so without an image Outlook gets a cell of the same size.
 		parts.push(
 			content.backgroundImage
-				? msoVmlBackground(content.backgroundImage, width, height, '#ffffff')
-				: `<!--[if mso]><table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td height="${height}" valign="${escapeAttr(vAlign)}"><![endif]-->`
+				? msoVmlBackground(content.backgroundImage, width, height, fallback || '#ffffff')
+				: `<!--[if mso]><table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td height="${height}" valign="${escapeAttr(vAlign)}"${fallbackCss && ` style="${fallbackCss}"`}><![endif]-->`
 		);
 		parts.push(`<!--[if !mso]><!-->`);
 		const bgImageCss = content.backgroundImage
 			? backgroundImageCss(escapeCssUrl(content.backgroundImage), bgPosition, bgSize)
 			: '';
-		const divStyle = [gradientCss, bgImageCss, heightStyle].filter(Boolean).join('');
+		const divStyle = [fallbackCss, gradientCss, bgImageCss, heightStyle].filter(Boolean).join('');
 		parts.push(`<div style="${divStyle}">`);
 		parts.push(`<!--<![endif]-->`);
 		// The section wrapper marks a hero only for its background colour; the

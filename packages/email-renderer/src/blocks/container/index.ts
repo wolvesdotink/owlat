@@ -16,7 +16,7 @@ import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext, ampPaddedItems } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
-import { gradientToCssOrEmpty } from '../../helpers/gradient';
+import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
 import { centredBox, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
 import { escapeCss, escapeCssUrl } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
@@ -62,7 +62,12 @@ const imageCss = (content: ContainerBlockContent): string =>
  * itself is unpadded, so the shape covers the whole box. The colour belongs to
  * the table outside the shape, since a table inside would paint over the image.
  */
-const paddedOnImage = (content: ContainerBlockContent, width: number, childHtml: string): string =>
+const paddedOnImage = (
+	content: ContainerBlockContent,
+	width: number,
+	background: string,
+	childHtml: string
+): string =>
 	[
 		msoVmlBackground(
 			content.backgroundImage ?? '',
@@ -70,7 +75,7 @@ const paddedOnImage = (content: ContainerBlockContent, width: number, childHtml:
 			px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop) +
 				px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom) +
 				200,
-			getSectionBackground(content) || '#ffffff'
+			background || '#ffffff'
 		),
 		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${paddingCss(content)}">${childHtml}</td></tr></table>`,
 		msoVmlBackgroundClose(),
@@ -91,19 +96,33 @@ const renderItems = (content: ContainerBlockContent, width: number, walk: WalkIt
 		.filter(Boolean)
 		.join('');
 
-const renderRoot = (content: ContainerBlockContent, width: number, walk: WalkItem): string =>
+const renderRoot = (
+	content: ContainerBlockContent,
+	width: number,
+	background: string,
+	walk: WalkItem
+): string =>
 	content.backgroundImage
-		? paddedOnImage(content, width, renderItems(content, insidePadding(content, width), walk))
+		? paddedOnImage(
+				content,
+				width,
+				background,
+				renderItems(content, insidePadding(content, width), walk)
+			)
 		: renderItems(content, width, walk);
 
-const renderNested = (content: ContainerBlockContent, width: number, walk: WalkItem): string => {
+const renderNested = (
+	content: ContainerBlockContent,
+	width: number,
+	background: string,
+	walk: WalkItem
+): string => {
 	const marginTop = px(content.marginTop, 0);
 	const marginBottom = px(content.marginBottom, 0);
 	const borderWidth = px(content.borderWidth, 0);
 	const borderStyle = escapeCss(content.borderStyle ?? 'none');
 	const borderColor = content.borderColor ?? '#000000';
 	const borderRadius = px(content.borderRadius, 0);
-	const bgColor = content.backgroundColor || 'transparent';
 	const maxWidthPercent = px(content.maxWidth, 100);
 
 	const pixelWidth = toPixelWidth(maxWidthPercent, width);
@@ -114,7 +133,7 @@ const renderNested = (content: ContainerBlockContent, width: number, walk: WalkI
 	const borderCss = hasBorder
 		? `border:${borderWidth}px ${borderStyle} ${escapeCss(borderColor)};`
 		: '';
-	const bgCss = bgColor !== 'transparent' ? `background-color:${escapeCss(bgColor)};` : '';
+	const bgCss = background ? `background-color:${escapeCss(background)};` : '';
 	const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 	const radiusCss = borderRadius > 0 ? `border-radius:${borderRadius}px;${SEPARATE_BORDERS};` : '';
 	const bgImageCss = imageCss(content);
@@ -124,7 +143,7 @@ const renderNested = (content: ContainerBlockContent, width: number, walk: WalkI
 		.join('');
 	const classAttr = bgCss || gradientCss || bgImageCss ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
 	const cell = bgImageCss
-		? `<td>${paddedOnImage(content, widthInBorder, childHtml)}</td>`
+		? `<td>${paddedOnImage(content, widthInBorder, background, childHtml)}</td>`
 		: `<td style="padding:${paddingCss(content)}">${childHtml}</td>`;
 
 	return centredBox(
@@ -156,11 +175,12 @@ export const containerModule: BlockModule<'container'> = {
 		};
 	},
 
-	html({ content, placement, walk, width }) {
+	html({ block, content, ctx, placement, walk, width }) {
+		const background = getSectionBackground(content) || gradientFallback(block, ctx);
 		if (placement === 'root') {
-			return renderRoot(content, width, walk);
+			return renderRoot(content, width, background, walk);
 		}
-		return renderNested(content, width, walk);
+		return renderNested(content, width, background, walk);
 	},
 
 	plaintext({ content, walk }) {

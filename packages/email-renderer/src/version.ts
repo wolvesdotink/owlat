@@ -98,5 +98,8 @@
  *      and cell, so an email is up to half as large. A table keeps an inline
  *      `border-collapse` where it changes the look: with borders, spacing or
  *      padding of its own.
+ *   22  A gradient of opaque colours without a background colour has one of
+ *      its stops as a solid colour under it, for clients that drop CSS
+ *      gradients: the stop that contrasts most with the text on it.
  */
-export const EMAIL_RENDERER_VERSION = 21;
+export const EMAIL_RENDERER_VERSION = 22;

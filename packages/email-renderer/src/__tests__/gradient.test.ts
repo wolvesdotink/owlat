@@ -192,3 +192,116 @@ describe('Gradient Background Support', () => {
 		expect(html).toContain('hero.jpg');
 	});
 });
+
+describe('Solid colour under a gradient', () => {
+	const stops = (...colors: string[]) => ({
+		direction: 'to right',
+		stops: colors.map((color, i) => ({ color, position: i * 50 })),
+	});
+	const text = (textColor?: string, content: object = {}) => ({
+		id: 't',
+		type: 'text',
+		content: { html: 'Hello', blockType: 'paragraph', textColor, ...content },
+	});
+	const button = {
+		id: 'b',
+		type: 'button',
+		content: { text: 'Go', url: '#', textColor: '#ffffff' },
+	};
+	const container = (backgroundGradient: object, items: object[], content: object = {}) =>
+		({
+			id: 'c',
+			type: 'container',
+			content: { items, backgroundGradient, ...content },
+		}) as unknown as EditorBlock;
+	/** The solid colour of the section around `block`. */
+	const colorOf = (block: EditorBlock, options?: Parameters<typeof renderBlockFragment>[1]) =>
+		/^<table[^>]*?background-color:([^;"]*)/.exec(renderBlockFragment(block, options))?.[1];
+
+	const LIGHT_TO_DARK = stops('#e0f2fe', '#0369a1', '#0c4a6e');
+
+	it('is the stop that contrasts most with the text', () => {
+		expect(colorOf(container(LIGHT_TO_DARK, [text('#ffffff')]))).toBe('#0c4a6e');
+		expect(colorOf(container(LIGHT_TO_DARK, [text('#1f2937')]))).toBe('#e0f2fe');
+	});
+
+	it('keeps the least readable of several text colours as readable as it can', () => {
+		const items = [text('#ffffff'), text('#fde047')];
+		expect(colorOf(container(stops('#fef9c3', '#3f6212'), items))).toBe('#3f6212');
+	});
+
+	it('takes a text colour that comes from the theme', () => {
+		const theme = { bodyTextColor: '#ffffff' };
+		expect(colorOf(container(LIGHT_TO_DARK, [text()]), { theme })).toBe('#0c4a6e');
+	});
+
+	it('ignores text on a background of its own', () => {
+		const card = text('#111111', { backgroundColor: '#ffffff' });
+		const columns = {
+			id: 'cols',
+			type: 'columns',
+			content: {
+				columnCount: 2,
+				ratio: 'equal',
+				columns: [[text('#111111')], [text('#ffffff')]],
+				columnStyles: [{ backgroundColor: '#ffffff' }, {}],
+			},
+		};
+		expect(colorOf(container(LIGHT_TO_DARK, [card, columns, button]))).toBe('#0c4a6e');
+	});
+
+	it('counts text in nested columns, which do not draw their own background', () => {
+		const columns = {
+			id: 'cols',
+			type: 'columns',
+			content: {
+				columnCount: 1,
+				ratio: 'equal',
+				columns: [[text('#111111')]],
+				backgroundColor: '#ffffff',
+			},
+		};
+		expect(colorOf(container(stops('#0c4a6e', '#e0f2fe'), [columns]))).toBe('#e0f2fe');
+	});
+
+	it('is the first stop by position without text to compare with', () => {
+		const gradient = {
+			direction: 'to right',
+			stops: [
+				{ color: '#0c4a6e', position: 100 },
+				{ color: '#e0f2fe', position: 0 },
+			],
+		};
+		expect(colorOf(container(gradient, [button]))).toBe('#e0f2fe');
+		expect(colorOf(container(gradient, [text('white')]))).toBe('#e0f2fe');
+	});
+
+	it('is the author’s own colour when there is one', () => {
+		const block = container(LIGHT_TO_DARK, [text('#ffffff')], { backgroundColor: '#7c2d12' });
+		expect(colorOf(block)).toBe('#7c2d12');
+		expect(renderBlockFragment(block)).not.toContain('background-color:#0c4a6e');
+	});
+
+	it.each(['rgba(12,74,110,0.5)', 'transparent', '#0c4a6e80'])(
+		'is left out when the page shows through a %s stop',
+		(color) => {
+			expect(colorOf(container(stops('#0c4a6e', color), [text('#ffffff')]))).toBeUndefined();
+		}
+	);
+
+	it('stands in for a transparent button fill, also under the Outlook shape', () => {
+		const html = renderBlockFragment({
+			...button,
+			content: {
+				...button.content,
+				align: 'full',
+				borderRadius: 8,
+				backgroundColor: 'transparent',
+				backgroundGradient: LIGHT_TO_DARK,
+			},
+		} as unknown as EditorBlock);
+		expect(html).toContain('background-color:#0c4a6e;');
+		expect(html).toContain('fillcolor="#0c4a6e"');
+		expect(html).toContain('<v:fill type="gradient" color="#e0f2fe" color2="#0c4a6e"');
+	});
+});

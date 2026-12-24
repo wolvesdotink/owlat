@@ -10,7 +10,7 @@ import {
 	getSectionBorderRadius,
 } from './padding';
 import { getLayoutPadding, sectionWidth } from './contentWidth';
-import { gradientToCss } from './gradient';
+import { gradientFallback, gradientToCss } from './gradient';
 import { centredBox } from '../outlook';
 import { escapeAttr, escapeCss } from '../sanitize';
 
@@ -121,6 +121,8 @@ export const wrapSection = (
 		layout?.gradient ?? (gradient && gradient.stops?.length >= 2 ? gradientToCss(gradient) : '')
 	);
 	if (gradientCss) {
+		const fallback = bgColor ? '' : gradientFallback(block, ctx);
+		if (fallback) tableStyles.push(`background-color:${fallback}`);
 		tableStyles.push(`background:${gradientCss}`);
 	}
 	if (border.width > 0 && border.style !== 'none') {

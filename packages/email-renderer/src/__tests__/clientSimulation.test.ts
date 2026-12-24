@@ -172,3 +172,90 @@ describe('the other clients', () => {
 		expect(styles(html)).toContain('(max-width:480px)');
 	});
 });
+
+describe('clients that drop CSS gradients', () => {
+	const NAVY_TO_SKY = {
+		direction: 'to right',
+		stops: [
+			{ color: '#bae6fd', position: 0 },
+			{ color: '#1e3a8a', position: 100 },
+		],
+	};
+	const white = { ...text, content: { ...text.content, textColor: '#ffffff' } };
+	const onGradient = (type: string, content: object = {}) => ({
+		id: 'g',
+		type,
+		content: { backgroundGradient: NAVY_TO_SKY, ...content },
+	});
+	const DROPPING: TargetClient[] = ['yahooMail', 'outlookDesktop', 'outlookNew'];
+
+	/** The background colour under `label`: the innermost open element that has one. */
+	const colorUnder = (html: string, label: string): string | undefined => {
+		const open: { tag: string; color?: string }[] = [];
+		const before = html.slice(html.indexOf('<body'), html.lastIndexOf(label));
+		for (const [, close, tag, attributes] of before.matchAll(/<(\/?)(\w+)([^>]*)>/g)) {
+			if (/^(?:img|br|hr|meta|input)$/.test(tag!)) continue;
+			if (close) open.splice(open.map((element) => element.tag).lastIndexOf(tag!));
+			else {
+				const color = /[;"]\s*background(?:-color)?:\s*(#[\da-f]+)/i.exec(attributes!)?.[1];
+				open.push({ tag: tag!, color });
+			}
+		}
+		return open.findLast((element) => element.color)?.color;
+	};
+
+	const image = 'https://example.com/a.jpg';
+	const cases: Record<string, [label: string, block: object]> = {
+		section: ['Hello', onGradient('text', white.content)],
+		columns: [
+			'Hello',
+			onGradient('columns', { columnCount: 1, ratio: 'equal', columns: [[white]] }),
+		],
+		container: ['Hello', onGradient('container', { items: [white] })],
+		'container with an image': [
+			'Hello',
+			onGradient('container', { items: [white], backgroundImage: image }),
+		],
+		'nested container': [
+			'Hello',
+			{
+				id: 'c',
+				type: 'container',
+				content: { items: [onGradient('container', { items: [white] })] },
+			},
+		],
+		'nested container with an image': [
+			'Hello',
+			{
+				id: 'c',
+				type: 'container',
+				content: { items: [onGradient('container', { items: [white], backgroundImage: image })] },
+			},
+		],
+		hero: ['Hello', onGradient('hero', { items: [white] })],
+		'hero with an image': ['Hello', onGradient('hero', { items: [white], backgroundImage: image })],
+		'full-width hero': ['Hello', onGradient('hero', { items: [white], fullWidth: true })],
+		button: ['Shop', button({ backgroundColor: '', backgroundGradient: NAVY_TO_SKY })],
+	};
+
+	describe.each(Object.entries(cases))('%s', (_name, [label, block]) => {
+		it.each(DROPPING)('stands on a solid colour in %s', (client) => {
+			const html = render(client, [block]);
+			expect(html).not.toContain('linear-gradient');
+			expect(colorUnder(html, label)).toBe('#1e3a8a');
+		});
+
+		it('paints the gradient over the colour elsewhere', () => {
+			const html = render('appleMail', [block]);
+			for (const [style] of html.matchAll(/style="[^"]*linear-gradient[^"]*"/g)) {
+				expect(style).not.toMatch(/background:.*background-color:/);
+			}
+			expect(html).toContain('linear-gradient(to right, #bae6fd 0%, #1e3a8a 100%)');
+		});
+	});
+
+	it('leaves a full-width section, which paints no gradient, without a colour', () => {
+		const html = render('yahooMail', [onGradient('text', { ...white.content, fullWidth: true })]);
+		expect(html).not.toContain('#1e3a8a');
+	});
+});
