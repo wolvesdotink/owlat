@@ -13,6 +13,7 @@ import { transportEnvOptional } from '../lib/sendProviders/transportEnv';
 import { defaultSendTransportId, resolveSendTransport } from '../lib/sendProviders/transports';
 import { selectSendProviderKind } from '../lib/sendProviders/types';
 import { LOCAL_DEFER_MS } from '../lib/sendProviders/errors';
+import { heldRetryMs } from './sendRetryPlan';
 import type { DeliveryHold } from './workerOutcome';
 
 interface LastMileInput {
@@ -98,18 +99,6 @@ export interface LastMileRoutingDeferred {
 
 /** Poll at the deliverability signal's own freshness horizon while held. */
 const POLICY_HOLD_RETRY_MS = 10 * 60 * 1000;
-
-/**
- * How long a send waits for an unreachable MTA before asking again: as long
- * as it has already waited, between one minute and the policy-hold interval.
- * A restart of a minute or two is caught within a minute or two, and an
- * outage of hours costs each queued send six attempts an hour, not sixty.
- */
-function mtaUnreachableRetryMs(startedAt: number, now: number): number {
-	const waitedMs = now - startedAt;
-	if (!Number.isFinite(waitedMs)) return LOCAL_DEFER_MS;
-	return Math.min(Math.max(waitedMs, LOCAL_DEFER_MS), POLICY_HOLD_RETRY_MS);
-}
 
 type LastMileRoutingResult = LastMileRoutingReady | LastMileRoutingDeferred;
 
@@ -260,7 +249,7 @@ async function routeFromPlan(
 		console.warn('[lastMileRouting] holding delivery: MTA_UNREACHABLE');
 		return {
 			kind: 'defer',
-			retryAfterMs: mtaUnreachableRetryMs(input.startedAt, Date.now()),
+			retryAfterMs: heldRetryMs(input.startedAt, Date.now()),
 			hold: 'mta_unreachable',
 			origin: 'local',
 		};

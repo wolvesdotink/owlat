@@ -33,6 +33,7 @@ import { getOptional } from '../../env';
 import { withTimeout } from '../../inputGuards';
 import {
 	EmailErrorCode,
+	isRetryableErrorCode,
 	type DispatchExtrasInput,
 	type EmailSendAttempt,
 	type EmailSendParams,
@@ -265,15 +266,28 @@ async function sendViaRelay(
 		// A structured SmtpError carries the protocol phase + reply code — the
 		// only inputs the retry-vs-terminal decision is allowed to read.
 		if (isSmtpError(error)) {
+			const errorCode = classifySmtpError({
+				phase: error.phase,
+				replyCode: error.replyCode,
+				message: errorMessage,
+				clientRefusal: error.clientRefusal,
+			});
+			const isTlsSetupFailure =
+				error.replyCode === undefined &&
+				error.tlsCause !== undefined &&
+				// A broken handshake can be a passing network fault.
+				error.tlsCause !== 'handshake';
 			return sent({
 				success: false,
 				errorMessage,
-				errorCode: classifySmtpError({
-					phase: error.phase,
-					replyCode: error.replyCode,
-					message: errorMessage,
-					clientRefusal: error.clientRefusal,
-				}),
+				errorCode,
+				// A retryable code here is either the relay's own 4xx or an end before
+				// DATA; everything open lands on AMBIGUOUS_TIMEOUT instead. A TLS setup
+				// failure is left out: waiting does not fix a certificate, so it fails
+				// at once under its own message.
+				...(isRetryableErrorCode(errorCode) && !isTlsSetupFailure
+					? { notAccepted: true as const }
+					: {}),
 			});
 		}
 

@@ -17,7 +17,13 @@ import {
 	takesCustodyOnAcceptance,
 } from '../lib/sendProviders/catalog';
 import { sendProviderDispatch } from '../lib/sendProviders/dispatch';
-import { LOCAL_DEFER_MS } from '../lib/sendProviders/errors';
+import {
+	clampRetryAfterMs,
+	EmailErrorCode,
+	isRetryableErrorCode,
+	LOCAL_DEFER_MS,
+	RETRY_AFTER_MIN_MS,
+} from '../lib/sendProviders/errors';
 import { defaultSendTransportId } from '../lib/sendProviders/transports';
 import { buildDispatchExtrasFor, type EmailSendParams } from '../lib/sendProviders';
 import { resolveLastMileRouting } from './lastMileRouting';
@@ -26,6 +32,7 @@ import {
 	type WorkerEnvelopeInput,
 	type WorkerRetryState,
 } from './workerEnvelope';
+import { heldRetryMs } from './sendRetryPlan';
 import type { SendWorkerOutcome } from './workerOutcome';
 import type { Id } from '../_generated/dataModel';
 import { recordSendResponseRefusal } from '../webhooks/providerSuppression';
@@ -371,6 +378,29 @@ export async function dispatchGovernedEmail(
 			retryState: nextRetryState(retryState, {
 				isPolicyHold: dispatched.result.errorCode === 'FILES_NOT_ACCEPTED_YET',
 			}),
+		};
+	}
+	if (dispatched.result.notAccepted && isRetryableErrorCode(dispatched.result.errorCode)) {
+		// THE RELAY SAID "NOT NOW", and provably holds no copy. A hold rather than
+		// churn: a daily quota frees up over hours, which eight attempts would not
+		// outlast, so the delivery deadline is the bound. The next attempt resolves
+		// its route afresh, so a failover route can move it to a healthy relay.
+		//
+		// `local`, never `governed`: the operator's relay account ran into its own
+		// limit. No receiver judged this identity, so gate 2 must not count it.
+		return {
+			kind: 'deferred',
+			retryAfterMs: Math.max(
+				heldRetryMs(retryState.startedAt, Date.now()),
+				clampRetryAfterMs(dispatched.result.retryAfterMs, RETRY_AFTER_MIN_MS)
+			),
+			deferralOrigin: 'local',
+			hold:
+				dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT
+					? 'relay_throttled'
+					: 'relay_unavailable',
+			envelopeInput: request.envelopeInput,
+			retryState: nextRetryState(retryState, { isPolicyHold: true }),
 		};
 	}
 	if (dispatched.result.acceptanceUnknown) {

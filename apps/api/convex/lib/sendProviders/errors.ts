@@ -68,6 +68,15 @@ export type EmailSendAttempt =
 			/** MTA request outcome is unknown because no HTTP response was observed. */
 			acceptanceUnknown?: true;
 			/**
+			 * PROOF that the relay did not take the message: it answered and declined
+			 * (a 429, a 503, an SMTP 4xx), or the SMTP transaction ended before DATA.
+			 * Only a refusal carrying this may be sent again after a long wait, so an
+			 * adapter that cannot tell leaves it out, and the send fails instead of
+			 * risking a second copy. The owned MTA never sets it: its intake has a
+			 * replay protocol of its own.
+			 */
+			notAccepted?: true;
+			/**
 			 * The recipient consequence the provider attached to a refusal in its
 			 * own send response (a Mandrill `rejected` result off its reject list),
 			 * minted by the adapter from the same table its webhook uses. The
@@ -95,6 +104,20 @@ export function httpStatusToErrorCode(status: number): EmailErrorCode | undefine
 }
 
 /**
+ * Does this HTTP answer prove the provider did not take the message (see
+ * `notAccepted`)? A 429 or 503 does, and so does a throttle or quota error a
+ * provider reports under a 400 (SES) or a 500 (Mandrill). A bare 500 does not:
+ * the provider may have queued the message before it broke. Neither do 502, 504
+ * and the CDN codes above them, which a gateway writes without knowing what the
+ * provider did.
+ */
+export function isDefiniteHttpRefusal(code: EmailErrorCode, status: number | undefined): boolean {
+	if (status === undefined || status < 400) return false;
+	if (code === EmailErrorCode.RATE_LIMIT) return status <= 500 || status === 503;
+	return code === EmailErrorCode.SERVER_ERROR && status === 503;
+}
+
+/**
  * Retry predicate over the typed error code. The dispatch helper retries
  * on `RATE_LIMIT` and `SERVER_ERROR`; everything else is terminal.
  */
@@ -112,6 +135,11 @@ export const RETRY_AFTER_MAX_MS = 3_600_000;
  * receiver or the MTA asked for.
  */
 export const LOCAL_DEFER_MS = 60_000;
+/**
+ * The wait after a used-up sending quota when the provider names none. Quotas
+ * free up over hours, so a shorter wait only spends workers on refusals.
+ */
+export const QUOTA_RETRY_AFTER_MS = RETRY_AFTER_MAX_MS;
 
 /**
  * Bound a retry delay to `[RETRY_AFTER_MIN_MS, RETRY_AFTER_MAX_MS]`. The one

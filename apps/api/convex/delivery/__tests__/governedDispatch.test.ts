@@ -571,6 +571,77 @@ describe('dispatchGovernedEmail', () => {
 		);
 	});
 
+	describe('a relay that declines the message for now', () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+		});
+
+		function relayAnswers(result: Record<string, unknown>) {
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+			});
+			sendProviderDispatch.mockResolvedValue({
+				result: { success: false, errorMessage: 'declined', ...result },
+				providerType: 'ses',
+				latencyMs: 5,
+				attempts: 1,
+			});
+		}
+		const dispatchAfter = (waitedMs: number) =>
+			dispatchGovernedEmail(ctx, {
+				...baseRequest,
+				retryState: {
+					attempt: 8,
+					startedAt: Date.now() - waitedMs,
+					idempotencyKey: 'send_send-row-1',
+				},
+			});
+
+		it.each([
+			{ errorCode: 'RATE_LIMIT', hold: 'relay_throttled' },
+			{ errorCode: 'SERVER_ERROR', hold: 'relay_unavailable' },
+		])('holds the send on a proven $errorCode', async ({ errorCode, hold }) => {
+			relayAnswers({ errorCode, notAccepted: true });
+
+			expect(await dispatchAfter(0)).toMatchObject({
+				kind: 'deferred',
+				retryAfterMs: 60_000,
+				// The relay account's own limit: gate 2 must not count it.
+				deferralOrigin: 'local',
+				hold,
+				// The last routing attempt is kept, so only the deadline ends the wait.
+				retryState: { attempt: 8, idempotencyKey: 'send_send-row-1' },
+			});
+		});
+
+		it.each([
+			{ waitedMs: 4 * 60_000, retryAfterMs: undefined, expected: 4 * 60_000 },
+			{ waitedMs: 5 * 3_600_000, retryAfterMs: undefined, expected: 10 * 60_000 },
+			{ waitedMs: 0, retryAfterMs: 1_800_000, expected: 1_800_000 },
+			{ waitedMs: 0, retryAfterMs: 86_400_000, expected: 3_600_000 },
+		])(
+			'waits $expected ms after $waitedMs ms with a Retry-After of $retryAfterMs',
+			async ({ waitedMs, retryAfterMs, expected }) => {
+				relayAnswers({ errorCode: 'RATE_LIMIT', notAccepted: true, retryAfterMs });
+				expect(await dispatchAfter(waitedMs)).toMatchObject({ retryAfterMs: expected });
+			}
+		);
+
+		it.each([
+			{ errorCode: 'RATE_LIMIT' },
+			{ errorCode: 'SERVER_ERROR' },
+			// A permanent refusal is proven too, and still fails at once.
+			{ errorCode: 'CONTENT_REJECTED', notAccepted: true },
+		])('fails the send instead on $errorCode with proof $notAccepted', async (result) => {
+			relayAnswers(result);
+			await expect(dispatchAfter(0)).rejects.toThrow('declined');
+		});
+	});
+
 	it('still spends an attempt on ordinary routing churn', async () => {
 		resolveLastMileRouting.mockResolvedValue({
 			kind: 'defer',

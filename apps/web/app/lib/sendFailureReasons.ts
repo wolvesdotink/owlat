@@ -64,6 +64,8 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	PROVIDER_FAILED: 'providerRefused',
 	RATE_LIMIT: 'providerUnavailable',
 	SERVER_ERROR: 'providerUnavailable',
+	RELAY_RATE_LIMITED: 'providerUnavailable',
+	RELAY_UNAVAILABLE: 'providerUnavailable',
 	DELIVERY_HOLD_EXPIRED: 'deliveryHold',
 	MTA_UNREACHABLE: 'mailServerUnreachable',
 	SENDING_SUSPENDED: 'sendingSuspended',
