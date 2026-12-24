@@ -37,6 +37,11 @@ import { jsonPrimitiveRecord } from '../lib/convexValidators';
 import { getOptional } from '../lib/env';
 import { logWarn } from '../lib/runtimeLog';
 import { isFeatureEnabled } from '../lib/featureFlags';
+import {
+	isConfirmationQueueFull,
+	lapseDroppedToken,
+	waitingConfirmationDueAt,
+} from './confirmationQueue';
 import { finalizeSubmissions } from './pendingConfirmations';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -65,7 +70,7 @@ export type SubmitOutcome =
 	  }
 	| {
 			ok: false;
-			reason: 'form_not_found' | 'form_inactive' | 'feature_disabled';
+			reason: 'form_not_found' | 'form_inactive' | 'feature_disabled' | 'confirmation_queue_full';
 	  };
 
 export type MarkConfirmedOutcome =
@@ -185,6 +190,8 @@ async function insertSubmission(
 		contactId?: Id<'contacts'>;
 		errorMessage?: string;
 		confirmationToken?: string;
+		/** Set while the mail with that token waits for the form's mail cap. */
+		confirmationDueAt?: number;
 	}
 ): Promise<Id<'formSubmissions'>> {
 	const now = Date.now();
@@ -197,7 +204,7 @@ async function insertSubmission(
 		userAgent: args.userAgent,
 		errorMessage: args.errorMessage,
 		confirmationToken: args.confirmationToken,
-		confirmationEmailSentAt: args.confirmationToken ? now : undefined,
+		confirmationEmailSentAt: args.confirmationToken ? (args.confirmationDueAt ?? now) : undefined,
 		submittedAt: now,
 	});
 
@@ -237,7 +244,8 @@ const submitArgsValidator = {
 /**
  * Submit a form. One HTTP POST → one row.
  *
- * Pre-classification gates (form_not_found, form_inactive) return
+ * Pre-classification gates (form_not_found, form_inactive, and
+ * confirmation_queue_full for an otherwise valid signup) return
  * `{ ok: false, reason }` without writing a row. Everything else lands as
  * a `formSubmissions` row with one of the five terminal-or-pending statuses.
  *
@@ -308,6 +316,10 @@ export const submit = internalMutation({
 			};
 		}
 
+		if (isConfirmationQueueFull(form, Date.now())) {
+			return { ok: false, reason: 'confirmation_queue_full' };
+		}
+
 		// ─── Contact resolution (upsert) ─────────────────────────────────────
 		const contactFields = extractContactFields(data);
 		const resolveResult = await createContact(ctx, {
@@ -318,6 +330,7 @@ export const submit = internalMutation({
 			contactFields,
 		});
 		const contactId = resolveResult.contactId;
+		await lapseDroppedToken(ctx, contactId);
 
 		// ─── Topic subscription, or the contacts-only consent check ──────────
 		const siteUrl = getOptional('SITE_URL') || undefined;
@@ -337,6 +350,7 @@ export const submit = internalMutation({
 					// GDPR/compliance footgun.
 					...(form.doubleOptIn === true ? { forceDoi: true } : {}),
 					...(siteUrl ? { siteUrl } : {}),
+					formEndpointId: form._id,
 				}
 			);
 
@@ -361,7 +375,11 @@ export const submit = internalMutation({
 			const contact = await ctx.db.get(contactId);
 			const doiRequired = form.doubleOptIn === true;
 			if (contact && requiresFreshConfirmation(contact, { source: 'form', doiRequired })) {
-				contactsOnlyToken = await requestConfirmation(ctx, contact, { now: Date.now(), siteUrl });
+				contactsOnlyToken = await requestConfirmation(ctx, contact, {
+					now: Date.now(),
+					siteUrl,
+					formEndpointId: form._id,
+				});
 			}
 		}
 
@@ -383,6 +401,7 @@ export const submit = internalMutation({
 			userAgent: args.userAgent,
 			contactId,
 			confirmationToken,
+			confirmationDueAt: waitingConfirmationDueAt(await ctx.db.get(contactId), Date.now()),
 		});
 
 		return {

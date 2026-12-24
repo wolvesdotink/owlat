@@ -60,6 +60,10 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		period: MINUTE,
 	},
 
+	// Double opt-in mail per public form; over it a mail waits
+	// (forms/confirmationQueue.ts). The burst covers a small sender's launch day.
+	formConfirmationMail: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 100 },
+
 	// Admin seed endpoint (`POST /seed/admin`). A one-shot bootstrap that hashes
 	// nothing and touches the auth store; cap per IP so a spoofable-header-less
 	// caller can't hammer it. Strict, since a healthy deployment calls it once.

@@ -4592,6 +4592,10 @@
 			}
 		},
 		"forms": {
+			"confirmationQueueNotice": {
+				"past": "Bei diesem Formular warteten zuletzt bis {time} Bestätigungs-E-Mails, weil sich viele auf einmal angemeldet haben.",
+				"waiting": "Es haben sich mehr Menschen angemeldet, als dieses Formular auf einmal anschreiben darf. Die übrigen Bestätigungs-E-Mails gehen im Minutentakt raus, die letzte gegen {time}. Sehen die Anmeldungen nach einem Angriff aus, schalte das Formular aus: Das verwirft die wartenden E-Mails."
+			},
 			"fieldsEditor": {
 				"addField": "Feld hinzufügen",
 				"help": "Jedes Feld wird zu einem Eingabefeld im eingebetteten Formular. Die Schlüssel {firstName} und {lastName} werden dem Kontakt zugeordnet; {email} ist erforderlich.",
@@ -4612,6 +4616,7 @@
 			},
 			"submissionsPanel": {
 				"confirmationSent": "Bestätigungs-E-Mail gesendet {time}",
+				"confirmationWaiting": "Bestätigungs-E-Mail wartet, Versand {time}",
 				"empty": "Noch keine Einsendungen.",
 				"statuses": {
 					"duplicate": "Duplikat",
