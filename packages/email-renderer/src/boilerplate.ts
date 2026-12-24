@@ -79,11 +79,15 @@ const getGmailAnnotations = (annotations: GmailAnnotations | undefined): string 
 	return `<script type="application/ld+json">${serialized}</script>`;
 };
 
+/** ` lang="…"` for the root element, or nothing when the language is unknown. */
+export const getLanguageAttribute = (ctx: RenderContext): string =>
+	ctx.lang ? ` lang="${escapeAttr(ctx.lang)}"` : '';
+
 export const wrapDocument = (bodyContent: string, ctx: RenderContext): string => {
 	const bgColor = escapeCss(
 		ctx.darkMode ? (ctx.theme.darkModeBackgroundColor ?? '#121212') : ctx.theme.backgroundColor
 	);
-	const lang = ` lang="${escapeAttr(ctx.lang || 'en')}"`;
+	const lang = getLanguageAttribute(ctx);
 	// On the content's wrapper as well as on `<html>`: a webmail that shows the
 	// message inside its own page drops the `<html>` element.
 	const dir = ctx.direction !== 'ltr' ? ` dir="${escapeAttr(ctx.direction)}"` : '';

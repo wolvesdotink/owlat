@@ -125,7 +125,11 @@ export function renderStoredFixture(fixture: StoredBlockFixture): RenderedFixtur
 	if (fixture.field === 'mailDrafts.bodyBlocks') {
 		const bodies = renderDraftBodies(
 			{ composerMode: 'full', bodyBlocks: fixture.stored },
+			// A send names no language. The snapshot records what the stored blocks
+			// render to, so it names the renderer's default like the ones below.
 			{
+				language: 'en',
+				assetBaseUrl: undefined,
 				onBlockParseError: (err) => {
 					throw err;
 				},
