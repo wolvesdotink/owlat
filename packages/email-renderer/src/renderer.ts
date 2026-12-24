@@ -62,7 +62,8 @@ export const DEFAULT_THEME = {
 // The value lands in the document's `lang` attribute and often comes from a
 // stored row, so anything else is dropped rather than only escaped.
 const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
-const documentLanguage = (lang: string | undefined): string => {
+const documentLanguage = (lang: string | null | undefined): string => {
+	if (lang === null) return '';
 	const trimmed = lang?.trim();
 	return trimmed && LANGUAGE_TAG.test(trimmed) ? trimmed : 'en';
 };
@@ -82,7 +83,7 @@ const assetBase = (url: string | undefined): string => {
 	}
 };
 
-const createContext = (options: RenderOptions = {}): RenderContext => {
+export const createContext = (options: RenderOptions = {}): RenderContext => {
 	const theme = { ...DEFAULT_THEME, ...options.theme };
 	const darkMode = options.darkMode ?? false;
 	const variableType = options.variableType ?? 'personalization';

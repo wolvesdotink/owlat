@@ -19,6 +19,7 @@
 import type { ComposerMode } from '~/composables/postbox/usePostboxCompose';
 import type { EditorBlock } from '@owlat/email-builder';
 import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import {
 	SENT_PREVIEW_PANES,
 	buildSentPreview,
@@ -65,6 +66,7 @@ const preview = computed(() => {
 			bodyBlocks: props.composerMode === 'full' ? JSON.stringify(props.bodyBlocks) : undefined,
 			subject: props.subject,
 		},
+		currentConversationLinkOrigin() ?? undefined,
 		(contentId) => urls?.get(contentId)
 	);
 });

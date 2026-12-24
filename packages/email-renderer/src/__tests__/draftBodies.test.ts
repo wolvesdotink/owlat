@@ -1,5 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
-import { renderDraftBodies } from '../draftBodies';
+import {
+	renderDraftBodies as renderBodies,
+	type DraftBodySource,
+	type RenderDraftBodiesOptions,
+} from '../draftBodies';
+
+const renderDraftBodies = (
+	draft: DraftBodySource,
+	options: Partial<RenderDraftBodiesOptions> = {}
+) => renderBodies(draft, { assetBaseUrl: 'https://mail.example.com', ...options });
 
 /**
  * The shared derivation behind BOTH the outbound dispatch action and the
@@ -135,5 +144,82 @@ describe('renderDraftBodies', () => {
 		const bodies = renderDraftBodies({});
 		expect(typeof bodies.html).toBe('string');
 		expect(typeof bodies.text).toBe('string');
+	});
+});
+
+describe('renderDraftBodies as person-to-person mail', () => {
+	const text = (html: string, content: object = {}) => ({
+		id: 't',
+		type: 'text',
+		content: { html, blockType: 'paragraph', ...content },
+	});
+	const divider = { id: 'd', type: 'divider', content: { color: '#dddddd', thickness: 1 } };
+	const design = (...blocks: object[]) => ({
+		composerMode: 'full',
+		bodyBlocks: JSON.stringify(blocks),
+	});
+	const NEWSLETTER = /<center|owlat-wrap|max-width:600px|<style|\[if mso\]/;
+	const body = '<p>Hallo Ines,</p><p>passt so.</p>';
+
+	it('sends a written mail without the newsletter layout', () => {
+		const { html } = renderDraftBodies({ composerMode: 'simple', bodyHtml: body });
+		expect(html).not.toMatch(NEWSLETTER);
+		expect(html).not.toContain('<table');
+		expect(html).toContain(`line-height:1.5">${body}</div>`);
+		expect(html.length).toBeLessThan(body.length + 400);
+	});
+
+	it('sends a design made of text alone the same way, with its text settings', () => {
+		const { html } = renderDraftBodies(
+			design(text('Hallo', { fontSize: 20, textColor: '#aa0000' }), text('Bis bald'))
+		);
+		expect(html).not.toMatch(NEWSLETTER);
+		expect(html).toContain('font-size:20px;color:#aa0000');
+		expect(html).toContain('Bis bald');
+	});
+
+	it.each([
+		['another block', [text('Hallo'), divider]],
+		['text hidden on phones', [text('Hallo', { hideOnMobile: true })]],
+		['text hidden on desktops', [text('Hallo', { hideOnDesktop: true })]],
+		['text with a phone size', [text('Hallo', { mobileFontSize: 22 })]],
+		['text with a dark background', [text('Hallo', { darkBackgroundColor: '#112233' })]],
+		['text with a dark colour', [text('Hallo', { darkTextColor: '#ddeeff' })]],
+	])('keeps the layout of a design with %s', (_name, blocks) => {
+		const { html } = renderDraftBodies(design(...blocks));
+		expect(html).toContain('owlat-wrap');
+		expect(html).toContain('<style');
+	});
+
+	it.each([
+		['simple mail', { composerMode: 'simple', bodyHtml: body }],
+		['a design', design(text('Hallo'), divider)],
+	])('names no language nobody chose in %s', (_name, draft) => {
+		expect(renderDraftBodies(draft).html).not.toMatch(/\slang=/);
+	});
+
+	it('lets the text decide the direction of simple mail', () => {
+		const { html } = renderDraftBodies({ composerMode: 'simple', bodyHtml: '<p>שלום</p>' });
+		expect(html).toContain('<body><div dir="auto"');
+	});
+
+	it('strips active markup from simple mail', () => {
+		const { html } = renderDraftBodies({
+			composerMode: 'simple',
+			bodyHtml: '<p onclick="x()">Hi</p><script>x()</script>',
+		});
+		expect(html).toContain('<p>Hi</p>');
+		expect(html).not.toMatch(/script|onclick/);
+	});
+
+	it('loads social icons from the web app of the instance', () => {
+		const { html } = renderDraftBodies(
+			design({
+				id: 's',
+				type: 'social',
+				content: { links: [{ enabled: true, platform: 'github', url: 'https://example.com/x' }] },
+			})
+		);
+		expect(html).toContain('src="https://mail.example.com/social-icons/badge/github.png"');
 	});
 });

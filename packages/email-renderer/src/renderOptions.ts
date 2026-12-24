@@ -8,8 +8,11 @@ import type { RenderOptions } from './types';
  */
 export interface EmailRenderSource {
 	variableType: VariableType;
-	/** BCP 47 tag of the language this render's text is in; it also sets the direction. */
-	language: string | undefined;
+	/**
+	 * BCP 47 tag of the language this render's text is in; it also sets the
+	 * direction. `null` when nobody knows it (see `RenderOptions.lang`).
+	 */
+	language: string | null | undefined;
 	/** The inbox preview line, rendered as the hidden preheader. */
 	previewText: string | undefined;
 }
