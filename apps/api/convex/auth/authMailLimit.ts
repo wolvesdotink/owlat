@@ -14,7 +14,7 @@
  * A stranger can use up the owner's allowance. That must not lock the owner
  * out, so a slot comes back (30 minutes) sooner than a link expires (one hour,
  * BetterAuth's default for both link kinds) and a new link does not cancel the
- * earlier ones: whenever a mail is held back, the one before it still works.
+ * earlier ones: whenever a reset or verification mail is held back, the one before it still works.
  * Each kind has its own allowance for the same reason. Keep the refill period
  * of `authMailPerRecipient` below the link lifetime.
  */
@@ -77,7 +77,7 @@ export const chargeAdminResend = internalMutation({
 		if (ok) return;
 		const minutes = Math.ceil(retryAfter / 60_000);
 		throwRateLimited(
-			`This member was just sent several verification emails. Try again in ${minutes} min, or mark the email as verified.`,
+			`Verification emails for this member were requested several times. Try again in ${minutes} min, or mark the email as verified.`,
 			Math.ceil(retryAfter / 1000)
 		);
 	},
@@ -98,6 +98,15 @@ export const chargeClient = internalMutation({
 const ANONYMOUS_MAIL_PATHS = new Set(['/request-password-reset', '/send-verification-email']);
 
 /**
+ * Whether an address in the form `getIP` returns it is public. It expands IPv6
+ * and cuts it to its /64, so `::1` arrives as all zeros and only the global
+ * unicast range (2000::/3) can be told apart.
+ */
+function isPublicIp(ip: string): boolean {
+	return ip.includes(':') ? /^[23]/.test(ip) : !isPrivateOrLoopbackIp(ip);
+}
+
+/**
  * BetterAuth before-hook: the stored per-client limit on the endpoints above.
  * It runs before any account lookup, so its refusal says nothing about the
  * address.
@@ -113,7 +122,7 @@ export function limitAuthMailPerClient(ctx: ActionCtx) {
 	return createAuthMiddleware(async (request) => {
 		if (!request.request || !ANONYMOUS_MAIL_PATHS.has(request.path)) return;
 		const ip = getIP(request.request, request.context.options);
-		if (!ip || isPrivateOrLoopbackIp(ip)) return;
+		if (!ip || !isPublicIp(ip)) return;
 		const retryAfter = await ctx.runMutation(internal.auth.authMailLimit.chargeClient, {
 			path: request.path,
 			ip,

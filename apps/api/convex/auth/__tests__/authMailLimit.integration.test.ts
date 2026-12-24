@@ -271,6 +271,12 @@ describe('auth mail requests per client address', () => {
 			'xforwarded',
 			{ 'x-forwarded-for': '172.18.0.5' },
 		],
+		['that reverse proxy connects over IPv6 loopback', 'xforwarded', { 'x-forwarded-for': '::1' }],
+		[
+			'that reverse proxy has a unique-local address',
+			'xforwarded',
+			{ 'x-forwarded-for': 'fd00::5' },
+		],
 	])('never refuses everyone at once when %s', async (_title, mode, headers) => {
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', mode);
 		const h = harness();
