@@ -9,13 +9,15 @@
  * may weigh, and kept out of the job (`queue/contentStore.ts`).
  */
 
+import type Redis from 'ioredis';
 import {
 	ATTACHMENTS_UNSUPPORTED_ERROR,
 	MAX_SEND_CONTENT_BYTES,
 	type MtaSendAttachment,
 } from '@owlat/mta-protocol';
 import { safeAttachmentFilename } from '@owlat/mail-message';
-import type { EmailAttachment } from '../types.js';
+import { ACCEPTED_HOLD_MS, putContent } from '../queue/contentStore.js';
+import type { EmailAttachment, EmailJob } from '../types.js';
 
 const LIMITS = {
 	system: { count: 4, bytes: 512 * 1024, label: '512 KiB' },
@@ -92,3 +94,26 @@ export function readSendAttachments(
 	}
 	return { ok: true, attachments };
 }
+
+/** Keep the files out of the job: it names them, and `holder` is the job's own identity. */
+export async function storeSendAttachments(
+	redis: Redis,
+	files: EmailAttachment[],
+	holder: string
+): Promise<NonNullable<EmailJob['storedAttachments']>> {
+	return {
+		contentId: await putContent(
+			redis,
+			Buffer.from(JSON.stringify(files)),
+			[holder],
+			ACCEPTED_HOLD_MS
+		),
+		count: files.length,
+		bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.contentBase64, 'base64'), 0),
+	};
+}
+
+export const STORE_FULL_REFUSAL = {
+	error: 'Too much mail is waiting for delivery — try again later',
+	code: 'CONTENT_STORE_FULL',
+} as const;

@@ -31,14 +31,13 @@ import {
 } from './sendReceipt.js';
 
 import { readEngagementScore } from './sendEngagementScore.js';
-import { readSendAttachments } from './sendAttachments.js';
-import { claimAuthoredContent } from './sendContent.js';
 import {
-	ACCEPTED_HOLD_MS,
-	ContentStoreFullError,
-	putContent,
-	releaseJobContent,
-} from '../queue/contentStore.js';
+	STORE_FULL_REFUSAL,
+	readSendAttachments,
+	storeSendAttachments,
+} from './sendAttachments.js';
+import { claimAuthoredContent } from './sendContent.js';
+import { ContentStoreFullError, releaseJobContent } from '../queue/contentStore.js';
 import { isSameMailbox } from '../smtp/authoredMessage.js';
 import { decodeJson } from '@owlat/worker-protocol/decodeJson';
 import { SEND_BODY_MAX_BYTES, sendBodyValidator } from './sendBody.js';
@@ -455,16 +454,7 @@ export function createSendHandler(
 
 		try {
 			if (files && mode === 'governed') {
-				job.storedAttachments = {
-					contentId: await putContent(
-						redis,
-						Buffer.from(JSON.stringify(files)),
-						[queueIdentity],
-						ACCEPTED_HOLD_MS
-					),
-					count: files.length,
-					bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.contentBase64, 'base64'), 0),
-				};
+				job.storedAttachments = await storeSendAttachments(redis, files, queueIdentity);
 			}
 			// GroupMQ identity is attempt-scoped. `job.data.messageId` remains the
 			// stable provider/VERP correlation id used by lifecycle webhooks.
@@ -503,16 +493,7 @@ export function createSendHandler(
 			// No job took the content over, and the producer ends this send here.
 			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
-			if (err instanceof ContentStoreFullError) {
-				return refuse(
-					c,
-					{
-						error: 'Too much mail is waiting for delivery — try again later',
-						code: 'CONTENT_STORE_FULL',
-					},
-					503
-				);
-			}
+			if (err instanceof ContentStoreFullError) return refuse(c, STORE_FULL_REFUSAL, 503);
 			return refuse(c, { error: 'Failed to queue email' }, 500);
 		}
 	};
