@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
 	binaryStringToBytes,
 	bytesToBinaryString,
@@ -350,6 +350,32 @@ describe('extractAttachmentAt', () => {
 		);
 		expect(extractAttachments(raw).map((a) => a.filename)).toEqual(['Rechnung März.pdf']);
 		expect(extractAttachmentAt(raw, '9', 'Rechnung März.pdf')?.filename).toBe('Rechnung März.pdf');
+	});
+
+	it('decodes the attachment it returns and leaves the others alone', () => {
+		const part = (name: string) => [
+			'--b',
+			`Content-Type: image/jpeg; name="${name}"`,
+			`Content-Disposition: attachment; filename="${name}"`,
+			'Content-Transfer-Encoding: base64',
+			'',
+			btoa(name),
+		];
+		const raw = [
+			'Content-Type: multipart/mixed; boundary="b"',
+			'',
+			...part('one.jpg'),
+			...part('two.jpg'),
+			...part('three.jpg'),
+			'--b--',
+		].join('\r\n');
+		const decoded = vi.spyOn(globalThis, 'atob');
+		try {
+			expect(decode(extractAttachmentAt(raw, '1', 'two.jpg')!.bytes)).toBe('two.jpg');
+			expect(decoded).toHaveBeenCalledTimes(1);
+		} finally {
+			decoded.mockRestore();
+		}
 	});
 
 	it('returns null when nothing matches', () => {
