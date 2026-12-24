@@ -68,6 +68,21 @@ describe('campaigns', () => {
 			fromEmail: 'news@example.com',
 		});
 
+		expect(changed.pause).toBeNull();
+		await t.run((ctx) =>
+			ctx.db.patch(campaign.id as Id<'campaigns'>, {
+				status: 'sending',
+				sendPause: { reason: 'complaints', pausedAt: Date.UTC(2027, 0, 4), sent: 1000, count: 5 },
+			})
+		);
+		expect(await success('getCampaign', await request(t, key, 'GET', path))).toMatchObject({
+			status: 'sending',
+			pause: { reason: 'complaints', pausedAt: '2027-01-04T00:00:00.000Z', sent: 1000, count: 5 },
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(campaign.id as Id<'campaigns'>, { status: 'draft', sendPause: undefined })
+		);
+
 		await success('deleteCampaign', await request(t, key, 'DELETE', path));
 		const list = await request(t, key, 'GET', '/api/v1/campaigns');
 		expect(await success('listCampaigns', list)).toEqual([]);

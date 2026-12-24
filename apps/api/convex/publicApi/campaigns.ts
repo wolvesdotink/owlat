@@ -18,6 +18,7 @@ import {
 	throwNotFound,
 } from '../_utils/errors';
 import { insertDraftCampaign } from '../campaigns/campaigns';
+import { activeSendPause } from '../campaigns/pauseGuard';
 import { softDeleteCampaign } from '../campaigns/deletion';
 import {
 	isCampaignSenderAllowed,
@@ -41,10 +42,17 @@ function audienceOf(audience: Doc<'campaigns'>['audience']): Campaign['audience'
 }
 
 function toCampaign(row: Doc<'campaigns'>): Campaign {
+	const pause = activeSendPause(row);
 	return {
 		id: row._id,
 		name: row.name,
 		status: row.status,
+		pause: pause && {
+			reason: pause.reason,
+			pausedAt: iso(pause.pausedAt),
+			sent: pause.sent,
+			count: pause.count,
+		},
 		templateId: row.emailTemplateId ?? null,
 		// The app stores a cleared text field as an empty string.
 		subject: row.subject || null,

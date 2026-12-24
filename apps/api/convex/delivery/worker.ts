@@ -373,8 +373,8 @@ export const sendSingleEmail = internalAction({
 		// Real transactional mail gets the blocklist half of the same gate.
 		//
 		// It also HOLDS marketing mail while the deployment's sending is
-		// suspended or banned: the envelope comes back as a deferral that spends
-		// no attempt and is re-entered until the suspension is lifted or the
+		// suspended or banned, or its campaign has paused itself: the envelope comes back as a deferral that spends
+		// no attempt and is re-entered until the hold is lifted or the
 		// delivery deadline passes (see `sendingHoldOutcome`).
 		const gateRecipient =
 			marketingDispatchRecipient(envelopeInput) ?? transactionalDispatchRecipient(envelopeInput);
@@ -386,6 +386,7 @@ export const sendSingleEmail = internalAction({
 			if (verdict?.kind === 'suppressed') return verdict;
 			if (verdict?.kind === 'held') {
 				return sendingHoldOutcome({
+					hold: verdict.hold,
 					envelopeInput,
 					retryState,
 					idempotencyKey:

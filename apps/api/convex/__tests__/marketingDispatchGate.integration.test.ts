@@ -251,6 +251,38 @@ describe('worker — marketing dispatch gate', () => {
 			expect(fetchSpy).not.toHaveBeenCalled();
 		});
 
+		it('waits while its campaign has paused itself, and goes out once after the resume', async () => {
+			const t = convexTest(schema, modules);
+			const seed = await seedQueuedCampaignSend(t, ({ segmentId }) => ({
+				kind: 'segment',
+				segmentId,
+			}));
+			await t.run((ctx) =>
+				ctx.db.patch(seed.campaignId, {
+					sendPause: { reason: 'complaints', pausedAt: Date.now(), sent: 1000, count: 5 },
+				})
+			);
+			const fetchSpy = vi.fn();
+			global.fetch = fetchSpy as unknown as typeof fetch;
+			const held = await t.action(internal.delivery.worker.sendSingleEmail, {
+				envelopeInput: campaignEnvelope(seed),
+			});
+			expect(fetchSpy).not.toHaveBeenCalled();
+			if (held.kind !== 'deferred') throw new Error(`expected a hold, got ${held.kind}`);
+			expect(held.hold).toBe('campaign_paused');
+
+			await t.run((ctx) => ctx.db.patch(seed.campaignId, { sendPause: undefined }));
+			fetchSpy
+				.mockResolvedValueOnce(decisionResponse())
+				.mockResolvedValueOnce(acceptedResponse(`send_${seed.emailSendId}`));
+			const resumed = await t.action(internal.delivery.worker.sendSingleEmail, {
+				envelopeInput: held.envelopeInput,
+				retryState: held.retryState,
+			});
+			expect(resumed.kind).toBe('accepted');
+			expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/send'))).toHaveLength(1);
+		});
+
 		it('to a topic is recorded as a non-delivery with code RECIPIENT_LEFT_TOPIC', async () => {
 			const t = convexTest(schema, modules);
 			const seed = await seedQueuedCampaignSend(t, ({ topicId }) => ({ kind: 'topic', topicId }));

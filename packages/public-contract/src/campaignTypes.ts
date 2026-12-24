@@ -21,11 +21,30 @@ export type CampaignAudience =
 	| { kind: 'topic'; topicId: string }
 	| { kind: 'segment'; segmentId: string };
 
+/** What a campaign paused itself on: spam complaints, or refused addresses. */
+export const CAMPAIGN_PAUSE_REASONS = ['complaints', 'address_refusals'] as const;
+
+/** What a campaign paused itself on: spam complaints, or refused addresses. */
+export type CampaignPauseReason = (typeof CAMPAIGN_PAUSE_REASONS)[number];
+
+/** A sending campaign that paused itself and waits for a person to resume it in the app. */
+export interface CampaignPause {
+	reason: CampaignPauseReason;
+	/** ISO 8601 timestamp. */
+	pausedAt: string;
+	/** Mail sent when it paused, since the start or since it was last resumed. */
+	sent: number;
+	/** Complaints or refused addresses among it. */
+	count: number;
+}
+
 /** A campaign: which template goes to whom, from which sender. */
 export interface Campaign {
 	id: string;
 	name: string;
 	status: CampaignStatus;
+	/** Set while a `sending` campaign has paused itself, else `null`. */
+	pause: CampaignPause | null;
 	/** The template it sends, or `null` while none is chosen. */
 	templateId: string | null;
 	/** Replaces the template's subject, or `null` to use that one. */

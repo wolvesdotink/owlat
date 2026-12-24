@@ -49,6 +49,13 @@ export const MARKETING_NOTICE_POLICY: Record<MarketingNoticeKind, NoticePolicy> 
 		permission: 'campaigns:schedule',
 		features: ['campaigns'],
 	},
+	// Shares the finished notice's switch: both say how a send is going, and
+	// whoever may send is who can resume it.
+	campaign_paused: {
+		preference: 'campaignFinished',
+		permission: 'campaigns:send',
+		features: ['campaigns'],
+	},
 	delivery_hold: {
 		preference: 'deliveryHold',
 		permission: 'settings:manage',

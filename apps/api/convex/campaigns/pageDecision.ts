@@ -18,7 +18,7 @@ import type { SendTimeHistogram } from '../analytics/sendTimeProfile';
 import { getListIdHeader } from '../delivery/sendComposition/listId';
 import { nextUtcDayStart } from '../lib/clock';
 import { governedDeliveryDeadlineAt } from '@owlat/shared';
-import { SENDING_HOLD_RECHECK_MS, type SendingHold } from '../workspaces/abuseGate';
+import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import type { CampaignRecipient } from './audienceCandidates';
 import { planTodaysSlice, remainingRecipients } from './multiDaySendPlan';
 import {
@@ -87,16 +87,16 @@ export function decideHopStart(
 }
 
 /**
- * Does a suspension hold this walk? While sending is not allowed the hop
+ * Does a suspension, or the campaign's own pause, hold this walk? While one does the hop
  * enqueues nothing and asks again after `SENDING_HOLD_RECHECK_MS`, keeping its
- * cursor, so a lift resumes the walk where it stopped and nobody is mailed
+ * cursor, so a lift or a resume continues the walk where it stopped and nobody is mailed
  * twice. The hold is bounded like a held delivery: past the delivery deadline,
  * counted from the first held hop, the walk ends instead of mailing whatever is
  * left days later.
  */
 export function decideWalkHold(input: {
 	readonly job: Pick<Job, 'holdStartedAt'>;
-	readonly hold: SendingHold | null;
+	readonly hold: object | null;
 	readonly now: number;
 }):
 	| { readonly kind: 'walk' }

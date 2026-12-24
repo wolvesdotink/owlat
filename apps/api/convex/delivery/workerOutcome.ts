@@ -63,6 +63,8 @@ const acceptedArm = v.object({
  *     container restarts. Nobody judged the message.
  *   - `sending_suspended` — the worker's own gate held a marketing envelope
  *     before dispatch because the deployment's sending is suspended.
+ *   - `campaign_paused` — the same gate held it because its campaign paused
+ *     itself (`campaigns/pauseGuard.ts`).
  *   - `relay_throttled` — the relay declined the message for its rate limit or
  *     sending quota.
  *   - `relay_unavailable` — the relay declined it with a temporary error, or
@@ -75,6 +77,7 @@ export const deliveryHoldValidator = v.union(
 	v.literal('routing_policy'),
 	v.literal('mta_unreachable'),
 	v.literal('sending_suspended'),
+	v.literal('campaign_paused'),
 	v.literal('relay_throttled'),
 	v.literal('relay_unavailable')
 );

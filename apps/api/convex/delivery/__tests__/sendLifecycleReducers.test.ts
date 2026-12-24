@@ -478,6 +478,9 @@ describe('reduceBounced', () => {
 		expect(result.effects.find((e) => e.kind === 'campaign_stats_bounced')).toMatchObject({
 			isHard: true,
 		});
+		expect(result.effects.find((e) => e.kind === 'campaign_stats_bounced')).not.toHaveProperty(
+			'isAddressRefusal'
+		);
 		expect(result.effects.find((e) => e.kind === 'reputation_update')).toMatchObject({
 			eventType: 'hard_bounce',
 			isSenderRefusal: true,
@@ -514,6 +517,10 @@ describe('reduceBounced', () => {
 		expect(result.effects.find((e) => e.kind === 'blocklist_insert')).toMatchObject({
 			reason: 'bounced',
 			bounceType: 'hard',
+		});
+		// It counts toward the line at which the campaign pauses itself.
+		expect(result.effects.find((e) => e.kind === 'campaign_stats_bounced')).toMatchObject({
+			isAddressRefusal: true,
 		});
 	});
 

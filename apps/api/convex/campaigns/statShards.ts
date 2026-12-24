@@ -75,15 +75,16 @@ export async function summarizeCampaignStats(
 /**
  * Roll a campaign's sharded counters into its `campaigns.stats*` cache (the read
  * interface). Skips the write when nothing changed. Leaves statsUnsubscribed
- * (not sharded) untouched.
+ * (not sharded) untouched. Returns the sum.
  */
 export async function rollupCampaignStatsRow(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>
-): Promise<void> {
+): Promise<CampaignStatsSummary> {
 	const sum = await summarizeCampaignStats(ctx.db, campaign._id);
-	if (CAMPAIGN_SHARDED_STAT_FIELDS.every((f) => (campaign[f] ?? 0) === sum[f])) return; // no change
+	if (CAMPAIGN_SHARDED_STAT_FIELDS.every((f) => (campaign[f] ?? 0) === sum[f])) return sum; // no change
 	await ctx.db.patch(campaign._id, { ...sum, statsUpdatedAt: Date.now() });
+	return sum;
 }
 
 /**

@@ -411,6 +411,8 @@ function buildPatch(
 				statsBounced: 0,
 				statsHardBounced: 0,
 				statsSoftBounced: 0,
+				statsAddressRefused: 0,
+				statsComplained: 0,
 				statsSendTimeOptimizedDelivered: 0,
 				statsSendTimeOptimizedOpened: 0,
 				statsSendTimeOptimizedClicked: 0,
@@ -421,6 +423,9 @@ function buildPatch(
 				// Clear any prior block reason on re-send.
 				...(campaign.contentBlockReason ? { contentBlockReason: undefined } : {}),
 				...(campaign.startRefusal ? { startRefusal: undefined } : {}),
+				// A new send is judged on its own mail.
+				...(campaign.sendPause ? { sendPause: undefined } : {}),
+				...(campaign.sendResume ? { sendResume: undefined } : {}),
 				updatedAt,
 			};
 		case 'sent':

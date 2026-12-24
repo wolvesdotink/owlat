@@ -27,6 +27,9 @@ interface MarketingCopy {
 	reminderPrivate: string;
 	notStartedTitle: string;
 	notStartedPrivate: string;
+	campaignPausedTitle: string;
+	campaignPausedBody: (name: string, reason: string | undefined, count: number) => string;
+	campaignPausedPrivate: string;
 	holdTitle: string;
 	holdBody: (provider: string) => string;
 	providers: Record<DestinationProviderKey, string>;
@@ -67,6 +70,12 @@ const COPY: Record<AppLocale, MarketingCopy> = {
 		reminderPrivate: 'Open it to review or cancel the send',
 		notStartedTitle: 'Scheduled campaign did not start',
 		notStartedPrivate: 'A scheduled campaign is back in draft. Open it to see why',
+		campaignPausedTitle: 'Campaign paused itself',
+		campaignPausedBody: (name, reason, count) =>
+			reason === 'complaints'
+				? `${name}: ${count} recipients reported it as spam. Open it to decide whether to go on`
+				: `${name}: ${count} addresses were refused. Open it to decide whether to go on`,
+		campaignPausedPrivate: 'A campaign paused itself. Open it to decide whether to go on',
 		holdTitle: 'Bounce spike: sending protection on',
 		holdBody: (provider) =>
 			`Owlat is holding back mail to ${provider}, or rerouting it through your relay, after a spike in bounces or complaints`,
@@ -120,6 +129,13 @@ const COPY: Record<AppLocale, MarketingCopy> = {
 		notStartedTitle: 'Geplante Kampagne nicht gestartet',
 		notStartedPrivate:
 			'Eine geplante Kampagne ist wieder ein Entwurf. Öffne sie, um den Grund zu sehen',
+		campaignPausedTitle: 'Kampagne hat sich pausiert',
+		campaignPausedBody: (name, reason, count) =>
+			reason === 'complaints'
+				? `${name}: ${count} Empfänger haben sie als Spam gemeldet. Öffne sie und entscheide, ob es weitergeht`
+				: `${name}: ${count} Adressen wurden abgelehnt. Öffne sie und entscheide, ob es weitergeht`,
+		campaignPausedPrivate:
+			'Eine Kampagne hat sich pausiert. Öffne sie und entscheide, ob es weitergeht',
 		holdTitle: 'Bounce-Spitze: Versandschutz aktiv',
 		holdBody: (provider) =>
 			`Owlat hält Mails an ${provider} nach vielen Bounces oder Beschwerden zurück oder leitet sie über dein Relay um`,
@@ -230,6 +246,14 @@ export function marketingPayload(
 				...base,
 				title: copy.notStartedTitle,
 				body: isPrivate ? copy.notStartedPrivate : name,
+			};
+		case 'campaign_paused':
+			return {
+				...base,
+				title: copy.campaignPausedTitle,
+				body: isPrivate
+					? copy.campaignPausedPrivate
+					: clip(copy.campaignPausedBody(name, notice.detail, notice.count ?? 0), MAX_BODY),
 			};
 		case 'delivery_hold':
 			return {

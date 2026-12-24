@@ -21,6 +21,7 @@ export const marketingNoticeKindValidator = v.union(
 	v.literal('campaign_finished'),
 	v.literal('campaign_reminder'),
 	v.literal('campaign_not_started'),
+	v.literal('campaign_paused'),
 	v.literal('delivery_hold'),
 	v.literal('automation_stalled'),
 	v.literal('automation_paused'),
@@ -80,6 +81,13 @@ export const marketingNoticeEventValidator = v.union(
 		kind: v.literal('campaign_not_started'),
 		campaignId: v.id('campaigns'),
 		refusedAt: v.number(),
+	}),
+	// A sending campaign paused itself on its own complaints or refused
+	// addresses. `pausedAt` identifies the occurrence.
+	v.object({
+		kind: v.literal('campaign_paused'),
+		campaignId: v.id('campaigns'),
+		pausedAt: v.number(),
 	}),
 	// The MTA's circuit breaker for one destination provider opened (a bounce
 	// or complaint spike): sending to it is held. `openedAt` identifies the

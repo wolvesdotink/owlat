@@ -37,6 +37,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import { recordAuditLog } from '../lib/auditLog';
 import { refuse, type LifecycleReason } from '../lib/lifecycle';
 import { rollupCampaignStatsRow } from './statShards';
+import { pauseCampaignOverLine } from './pauseGuard';
 import { trackEvent } from '../lib/posthogHelpers';
 import { recordListingCounter } from '../lib/listingCounters';
 import { throwInvalidState } from '../_utils/errors';
@@ -304,6 +305,8 @@ export const reconcileCampaignCompletion = internalMutation({
  * Safety-net sweep (cron) — reconcile every campaign still in 'sending'. Catches
  * campaigns the per-send callback missed (a callback that errored, or whose
  * final Send was transitioned by a provider webhook rather than the workpool).
+ * It also pauses a campaign that crossed a line (`pauseGuard.ts`): this is where
+ * the sharded counters are summed, so judging here adds no contention to a blast.
  */
 export const reconcileSendingCampaigns = internalMutation({
 	args: {},
@@ -318,8 +321,9 @@ export const reconcileSendingCampaigns = internalMutation({
 			// Roll the sharded send counters into campaigns.stats* each minute while
 			// the campaign is in flight (the read cache; `sent` campaigns are kept
 			// fresh by rollupSentCampaignStats).
-			await rollupCampaignStatsRow(ctx, campaign);
+			const stats = await rollupCampaignStatsRow(ctx, campaign);
 			if (await tryCompleteCampaign(ctx, campaign)) completed++;
+			else await pauseCampaignOverLine(ctx, campaign, stats);
 		}
 		return { checked: sending.length, completed };
 	},

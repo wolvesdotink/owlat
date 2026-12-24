@@ -11,6 +11,7 @@ import {
 import type { ContactActivityType } from '../../contactActivities/catalog';
 import { bumpSendDailyStat } from '../../lib/sendDailyStats';
 import { bumpCampaignStats } from '../../campaigns/statShards';
+import { recordPauseFeedback } from '../../campaigns/pauseGuard';
 import { normalizeEmail } from '../../lib/inputGuards';
 import { isMarketingOnlyBlockReason } from '../suppressionMirror';
 import { scheduleSuppressionMirror } from '../suppressionMirrorScheduler';
@@ -61,7 +62,15 @@ export type Effect =
 			campaignId: Id<'campaigns'>;
 			isHard: boolean;
 			previousBounceType?: 'soft';
+			/** A hard bounce about the address, not a refusal of our IP or domain. */
+			isAddressRefusal?: true;
+			sentAt?: number;
 			at: number;
+	  }
+	| {
+			kind: 'campaign_stats_complained';
+			campaignId: Id<'campaigns'>;
+			sentAt?: number;
 	  }
 	| {
 			kind: 'campaign_stats_sent';
@@ -277,6 +286,13 @@ export async function applyEffects(
 								...(effect.isHard ? { statsHardBounced: 1 } : { statsSoftBounced: 1 }),
 							}
 				);
+				if (effect.isAddressRefusal) {
+					await recordPauseFeedback(ctx, effect.campaignId, 'refused', effect.sentAt);
+				}
+				break;
+			}
+			case 'campaign_stats_complained': {
+				await recordPauseFeedback(ctx, effect.campaignId, 'complained', effect.sentAt);
 				break;
 			}
 			case 'campaign_stats_sent': {

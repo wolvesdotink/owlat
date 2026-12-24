@@ -10844,6 +10844,7 @@
 											"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 											"name": "Spring launch",
 											"status": "draft",
+											"pause": null,
 											"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 											"subject": "Spring is here",
 											"fromName": "Example Shop",
@@ -11071,6 +11072,7 @@
 										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"name": "Spring launch",
 										"status": "draft",
+										"pause": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11324,6 +11326,7 @@
 										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"name": "Spring launch",
 										"status": "draft",
+										"pause": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11566,6 +11569,7 @@
 										"id": "k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"name": "Spring launch",
 										"status": "draft",
+										"pause": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -14983,6 +14987,37 @@
 						"type": "string",
 						"enum": ["draft", "pending_review", "scheduled", "sending", "sent", "cancelled"]
 					},
+					"pause": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"reason": {
+										"type": "string",
+										"enum": ["complaints", "address_refusals"]
+									},
+									"pausedAt": {
+										"type": "string",
+										"description": "ISO 8601 timestamp."
+									},
+									"sent": {
+										"type": "integer",
+										"description": "Mail sent when it paused, since the start or since it was last resumed."
+									},
+									"count": {
+										"type": "integer",
+										"description": "Complaints or refused addresses among it."
+									}
+								},
+								"required": ["reason", "pausedAt", "sent", "count"],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set while a sending campaign has paused itself, because too many recipients reported it as spam or too many addresses were refused. A person resumes it in the app."
+					},
 					"templateId": {
 						"type": ["string", "null"]
 					},
@@ -15073,6 +15108,7 @@
 					"id",
 					"name",
 					"status",
+					"pause",
 					"templateId",
 					"subject",
 					"fromName",

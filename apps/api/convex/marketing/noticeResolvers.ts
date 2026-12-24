@@ -23,6 +23,7 @@ import type {
 	MarketingNoticeEvent,
 	MarketingNoticeKind,
 } from '../lib/validators/marketingNotifications';
+import { activeSendPause } from '../campaigns/pauseGuard';
 import { summarizeCampaignStats } from '../campaigns/statShards';
 import {
 	DELIVERABILITY_URL,
@@ -136,6 +137,25 @@ async function draftCampaignNotStarted(
 		name: campaign.name,
 		scheduledAt: campaign.startRefusal?.scheduledAt,
 		url: campaignEditUrl(campaign._id),
+	};
+}
+
+async function draftCampaignPaused(
+	ctx: MutationCtx,
+	event: Extract<MarketingNoticeEvent, { kind: 'campaign_paused' }>
+): Promise<NoticeDraft | null> {
+	const campaign = await getLive(ctx, event.campaignId);
+	const pause = activeSendPause(campaign);
+	if (!campaign || pause?.pausedAt !== event.pausedAt) return null;
+	return {
+		kind: 'campaign_paused',
+		eventKey: `campaign_paused:${campaign._id}:${event.pausedAt}`,
+		subjectKey: `campaign:${campaign._id}`,
+		campaignId: campaign._id,
+		name: campaign.name,
+		count: pause.count,
+		detail: pause.reason,
+		url: campaignReportUrl(campaign._id),
 	};
 }
 
@@ -387,6 +407,8 @@ export async function draftNotice(
 			return draftCampaignReminder(ctx, event, now);
 		case 'campaign_not_started':
 			return draftCampaignNotStarted(ctx, event);
+		case 'campaign_paused':
+			return draftCampaignPaused(ctx, event);
 		case 'delivery_hold':
 			return draftDeliveryHold(ctx, event, now);
 		case 'automation_stalled':
@@ -450,6 +472,12 @@ export async function noticeLiveness(
 			// holding a refusal is what keeps it true.
 			return isNotStartedCurrent(campaign, campaign?.startRefusal?.refusedAt) ? LIVE : null;
 		}
+		case 'campaign_paused':
+			// Holds until someone resumes the campaign or it ends.
+			return notice.campaignId !== undefined &&
+				activeSendPause(await getLive(ctx, notice.campaignId)) !== null
+				? LIVE
+				: null;
 		case 'delivery_hold': {
 			if (notice.name === undefined) return null;
 			const liveUntil = await breakerOpenUntil(ctx, notice.name, now);
