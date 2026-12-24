@@ -34,8 +34,12 @@ export class FolderFlagWrites {
 
 	constructor(private readonly ctx: MutationCtx) {}
 
-	/** The next modseq for a change in this folder, or null when the folder is gone. */
-	async nextModseq(folderId: Id<'mailFolders'>): Promise<number | null> {
+	/**
+	 * The next modseq for a change in this folder, or null when the folder is
+	 * gone. It always passes `above`, the modseq the changed message already has,
+	 * so a row ahead of its folder's watermark still moves forward.
+	 */
+	async nextModseq(folderId: Id<'mailFolders'>, above = 0): Promise<number | null> {
 		let entry = this.folders.get(folderId);
 		if (!entry) {
 			const doc = await this.ctx.db.get(folderId);
@@ -43,7 +47,7 @@ export class FolderFlagWrites {
 			entry = { doc, modseq: doc.highestModseq, unseen: doc.unseenCount };
 			this.folders.set(folderId, entry);
 		}
-		entry.modseq += 1;
+		entry.modseq = Math.max(entry.modseq, above) + 1;
 		return entry.modseq;
 	}
 

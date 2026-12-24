@@ -31,7 +31,8 @@ import { isMessageSnoozed } from '../lib/mailSnooze';
 import { cancelJob, readJob, startJob } from './_jobLifecycle';
 import { recordMessageCounters } from './messageCounters';
 import { recordLabelMembership } from './labelMessageIndex';
-import { changedRemoteFlags, recordRemoteChanges } from './external/remoteOps';
+import { changedRemoteFlags, recordRemoteChanges, type RemoteChange } from './external/remoteOps';
+import { FolderFlagWrites } from './flagWrites';
 
 /**
  * Messages read per transaction. Smaller than the attachment backfill's page:
@@ -125,87 +126,116 @@ export const cancel = postboxMutation({
 	},
 });
 
-/**
- * Apply one filter's safe actions to one message. Every branch is a no-op when
- * the message is already in the requested state, which is what makes a re-run
- * (after a cancel, or a second click) harmless.
- */
-async function applyActions(
+/** The filter's labels that exist in this mailbox: a stale reference is never applied. */
+async function usableLabels(
 	ctx: MutationCtx,
 	filter: Doc<'mailFilters'>,
-	message: Doc<'mailMessages'>
-): Promise<void> {
-	const flagPatch: { flagSeen?: boolean; flagFlagged?: boolean; pinnedSection?: string } = {};
-	let labelIds = message.labelIds;
-
+	mailboxId: Id<'mailboxes'>
+): Promise<Id<'mailLabels'>[]> {
+	const usable: Id<'mailLabels'>[] = [];
 	for (const action of filter.actions) {
-		if (action.type === 'markRead' && !message.flagSeen) flagPatch.flagSeen = true;
-		else if (action.type === 'markFlagged' && !message.flagFlagged) flagPatch.flagFlagged = true;
+		if (action.type !== 'addLabel' || !action.labelId) continue;
+		const label = await ctx.db.get(action.labelId);
+		if (label?.mailboxId === mailboxId) usable.push(action.labelId);
+	}
+	return usable;
+}
+
+/** The flag and section writes the filter still has to make on this message. */
+function flagWritesFor(filter: Doc<'mailFilters'>, message: Doc<'mailMessages'>) {
+	const patch: { flagSeen?: boolean; flagFlagged?: boolean; pinnedSection?: string } = {};
+	for (const action of filter.actions) {
+		if (action.type === 'markRead' && !message.flagSeen) patch.flagSeen = true;
+		else if (action.type === 'markFlagged' && !message.flagFlagged) patch.flagFlagged = true;
 		else if (
 			// FIRST pin wins, mirroring the delivery-time precedence in
 			// deliveryPipeline/routing.ts — a message belongs to one section.
 			action.type === 'pinToSection' &&
 			action.sectionName &&
-			flagPatch.pinnedSection === undefined &&
+			patch.pinnedSection === undefined &&
 			message.pinnedSection !== action.sectionName
 		) {
-			flagPatch.pinnedSection = action.sectionName;
-		} else if (action.type === 'addLabel' && action.labelId) {
-			// A label from another mailbox can only be a stale reference; applying
-			// it would put a foreign id on the row.
-			const label = await ctx.db.get(action.labelId);
-			if (!label || label.mailboxId !== message.mailboxId) continue;
-			if (!labelIds.includes(action.labelId)) labelIds = [...labelIds, action.labelId];
+			patch.pinnedSection = action.sectionName;
 		}
 	}
+	return patch;
+}
 
-	if (Object.keys(flagPatch).length > 0 || labelIds !== message.labelIds) {
-		const now = Date.now();
-		const folder = await ctx.db.get(message.folderId);
-		// Bump the folder's modseq so IMAP CONDSTORE clients see the change, and
-		// decrement `unseenCount` when a row goes read — otherwise the rail badge
-		// outlives the mail it counted.
-		//
-		// A snoozed message was never in `unseenCount` (the counter tracks unread
-		// AND not-snoozed; `snooze.ts` adjusts it when the flag flips), so marking
-		// one read must leave the counter alone — mirrors `applyFlagDelta` in
-		// `messageActions.ts`. Without this a retroactive sweep over a mailbox
-		// holding snoozed unread mail permanently undercounts the folder badge.
-		const wasCounted = flagPatch.flagSeen === true && !isMessageSnoozed(message, now);
+/**
+ * Apply one filter's safe actions to a page's matches. Every write is skipped
+ * when the message is already in the requested state, which is what makes a
+ * re-run (after a cancel, or a second click) harmless.
+ *
+ * The matches are often one long conversation, so folder counters are written
+ * once per folder and a thread is rebuilt once per page. Per message, each of
+ * them would re-read the whole conversation.
+ */
+async function applyActions(
+	ctx: MutationCtx,
+	filter: Doc<'mailFilters'>,
+	mailboxId: Id<'mailboxes'>,
+	messages: Doc<'mailMessages'>[]
+): Promise<void> {
+	if (messages.length === 0) return;
+	const now = Date.now();
+	const addedLabels = await usableLabels(ctx, filter, mailboxId);
+	const folders = new FolderFlagWrites(ctx);
+	const staleThreads = new Set<Id<'mailThreads'>>();
+	const remote: RemoteChange[] = [];
+
+	for (const message of messages) {
+		const flagPatch = flagWritesFor(filter, message);
+		const labelIds = [...new Set([...message.labelIds, ...addedLabels])];
+		const isLabelled = addedLabels.some((id) => !message.labelIds.includes(id));
+		if (Object.keys(flagPatch).length === 0 && !isLabelled) continue;
+
+		// Bump the folder's modseq so IMAP CONDSTORE clients see the change.
 		// Folder deletion normally relocates every message first. Still advance
-		// an orphaned row (or one ahead of its folder watermark) so a changed
-		// message can never retain an already-observed modseq.
-		const modseq = Math.max(folder?.highestModseq ?? 0, message.modseq) + 1;
-		if (folder) {
-			await ctx.db.patch(folder._id, {
-				highestModseq: modseq,
-				...(wasCounted ? { unseenCount: Math.max(0, folder.unseenCount - 1) } : {}),
-				updatedAt: now,
-			});
+		// an orphaned row so a changed message can never retain an
+		// already-observed modseq.
+		const modseq =
+			(await folders.nextModseq(message.folderId, message.modseq)) ?? message.modseq + 1;
+		// `unseenCount` counts unread AND not-snoozed (`snooze.ts` adjusts it when
+		// a snooze starts or ends), so marking a snoozed message read must leave it
+		// alone or the folder badge undercounts.
+		if (flagPatch.flagSeen && !isMessageSnoozed(message, now)) {
+			folders.adjustUnseen(message.folderId, -1);
 		}
-		await ctx.db.patch(message._id, { ...flagPatch, labelIds, modseq, updatedAt: now });
-		await recordMessageCounters(ctx, message, { ...message, ...flagPatch, labelIds });
-		await recordLabelMembership(ctx, message, { ...message, labelIds });
-		await rebuildThreadAggregates(ctx, message.threadId);
+		const after = { ...message, ...flagPatch, ...(isLabelled ? { labelIds } : {}) };
+		await ctx.db.patch(message._id, {
+			...flagPatch,
+			labelIds: after.labelIds,
+			modseq,
+			updatedAt: now,
+		});
+		await recordMessageCounters(ctx, message, after);
+		await recordLabelMembership(ctx, message, after);
+		staleThreads.add(message.threadId);
 		const flags = changedRemoteFlags(message, {
 			seen: flagPatch.flagSeen,
 			flagged: flagPatch.flagFlagged,
 		});
-		await recordRemoteChanges(ctx, [{ kind: 'flags', message, flags }]);
+		remote.push({ kind: 'flags', message, flags });
 	}
+	await folders.flush();
+	await recordRemoteChanges(ctx, remote);
 
-	// The move goes last so the flag/label writes above act on the row while it
-	// is still in its original folder, keeping that folder's counters right.
+	// The move goes last so the flag/label writes above act on the rows while
+	// they are still in their original folder, keeping that folder's counters right.
 	const move = filter.actions.find((a) => a.type === 'moveToFolder' && a.folderId);
-	if (move?.folderId && move.folderId !== message.folderId) {
-		const target = await ctx.db.get(move.folderId);
-		if (target && target.mailboxId === message.mailboxId) {
+	const target = move?.folderId ? await ctx.db.get(move.folderId) : null;
+	if (target?.mailboxId === mailboxId) {
+		const moving = messages.filter((message) => message.folderId !== target._id);
+		if (moving.length > 0) {
 			await moveMessagesToFolder(ctx, {
-				messageIds: [message._id],
-				targetFolderId: move.folderId,
+				messageIds: moving.map((message) => message._id),
+				targetFolderId: target._id,
 			});
+			// The move rebuilds the threads it touches.
+			for (const message of moving) staleThreads.delete(message.threadId);
 		}
 	}
+	for (const threadId of staleThreads) await rebuildThreadAggregates(ctx, threadId);
 }
 
 /**
@@ -234,18 +264,17 @@ export const runBatch = internalMutation({
 			.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', job.mailboxId))
 			.paginate({ cursor: job.cursor ?? null, numItems: FILTER_RUN_BATCH });
 
-		let matched = 0;
+		const matches: Doc<'mailMessages'>[] = [];
 		for (const message of page) {
-			if (!filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
-				continue;
-			matched += 1;
-			await applyActions(ctx, filter, message);
+			if (filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
+				matches.push(message);
 		}
+		await applyActions(ctx, filter, job.mailboxId, matches);
 
 		await ctx.db.patch(job._id, {
 			cursor: isDone ? undefined : continueCursor,
 			scannedCount: job.scannedCount + page.length,
-			matchedCount: job.matchedCount + matched,
+			matchedCount: job.matchedCount + matches.length,
 			status: isDone ? 'completed' : 'running',
 			updatedAt: Date.now(),
 			...(isDone ? { finishedAt: Date.now() } : {}),
