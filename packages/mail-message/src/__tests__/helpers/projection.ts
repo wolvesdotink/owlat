@@ -82,28 +82,19 @@ export function contentTypeSignal(raw: unknown): { value: string; reportType: st
  * The document-order attachment set, projected onto the consumed fields. Ordering
  * is a consumed field (partIndex feeds the Convex wire shape per W8/CI1) — the
  * list is NEVER sorted; a divergence in order is a real divergence and must fail.
- *
- * `excludeContentTypes` drops parts with the given (lowercased) content types from
- * BOTH sides before comparison — used only for the golden suite's sanctioned AMP
- * exclusion (`text/x-amp-html`, an outbound-only concern with no inbound consumer).
  */
 export function attSet(
-	attachments: ParsedMail['attachments'] | ParsedMessage['attachments'],
-	excludeContentTypes: readonly string[] = []
+	attachments: ParsedMail['attachments'] | ParsedMessage['attachments']
 ): Array<Record<string, unknown>> {
-	const excluded = new Set(excludeContentTypes.map((t) => t.toLowerCase()));
-	return attachments
-		.map((a) => ({
-			filename: a.filename ?? '',
-			contentType: a.contentType,
-			contentId: (a.contentId ?? '').replace(/[<>]/g, ''),
-			disposition:
-				('disposition' in a ? a.disposition : (a.contentDisposition ?? 'attachment')) ??
-				'attachment',
-			size: a.size,
-			content: a.content.toString('base64'),
-		}))
-		.filter((a) => !excluded.has(String(a.contentType).toLowerCase()));
+	return attachments.map((a) => ({
+		filename: a.filename ?? '',
+		contentType: a.contentType,
+		contentId: (a.contentId ?? '').replace(/[<>]/g, ''),
+		disposition:
+			('disposition' in a ? a.disposition : (a.contentDisposition ?? 'attachment')) ?? 'attachment',
+		size: a.size,
+		content: a.content.toString('base64'),
+	}));
 }
 
 /**
@@ -113,8 +104,6 @@ export function attSet(
 export interface ProjectOptions {
 	/** Replace the default `.html` normalizer (e.g. collapse inline-image `src`). */
 	htmlNormalizer?: (s: string | false | undefined) => string | false;
-	/** Content types to drop from the attachment set on both sides (lowercased). */
-	excludeAttachmentContentTypes?: readonly string[];
 }
 
 /** The consumed-field projection two parses must agree on. */
@@ -137,7 +126,7 @@ export function project(
 		replyTo: addrList(p.replyTo as AnyAddrObject | AnyAddrObject[] | undefined),
 		text: normBody(p.text),
 		html: htmlNormalizer(p.html),
-		attachments: attSet(p.attachments, options.excludeAttachmentContentTypes),
+		attachments: attSet(p.attachments),
 		contentType: contentTypeSignal(headerLookup('content-type')),
 	};
 }

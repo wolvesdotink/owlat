@@ -12,7 +12,7 @@ import { htmlToPlainText } from '@owlat/shared/html';
 import { linkDestination } from '@owlat/shared/postboxLinkTransparency';
 
 /** Which part of the message a link is in. */
-export type ReviewLinkPart = 'html' | 'text' | 'amp';
+export type ReviewLinkPart = 'html' | 'text';
 
 export type ReviewLink = {
 	part: ReviewLinkPart;
@@ -116,12 +116,8 @@ function textLinks(text: string): ReviewLink[] {
  * the same text. Read from the bodies the review digest covers, so the list
  * cannot disagree with what goes out.
  */
-export function reviewLinks(rendered: { html: string; text: string; amp?: string }): ReviewLink[] {
-	const all = [
-		...htmlLinks('html', rendered.html),
-		...textLinks(rendered.text),
-		...(rendered.amp ? htmlLinks('amp', rendered.amp) : []),
-	];
+export function reviewLinks(rendered: { html: string; text: string }): ReviewLink[] {
+	const all = [...htmlLinks('html', rendered.html), ...textLinks(rendered.text)];
 	const seen = new Set<string>();
 	return all.filter((link) => {
 		const key = JSON.stringify([link.part, link.href, link.text]);

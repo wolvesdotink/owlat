@@ -29,7 +29,7 @@ A Block's full surface, physically split into two halves because one runs in
 Node/CLI and the other imports Vue components:
 
 - **Renderer half** — `packages/email-renderer/src/blocks/<type>/index.ts`
-  exporting a `BlockModule<T>`: HTML render, plaintext render, AMP render,
+  exporting a `BlockModule<T>`: HTML render, plaintext render,
   validators, default factory, placement metadata, compatibility data
   (Feature compatibility + Property compatibility), section-layout overrides
   (`layout?`), theme-default consumption (`applyTheme?`), responsive CSS

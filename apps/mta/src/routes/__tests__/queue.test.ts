@@ -301,7 +301,6 @@ describe('GET /jobs/:jobId', () => {
 		const pdf = 'A'.repeat(64 * 1024);
 		await enqueue('fat', {
 			html: '€uro',
-			amp: '<amp>body</amp>',
 			attachments: [
 				{ filename: 'a.pdf', contentType: 'application/pdf', contentBase64: pdf },
 				{ filename: 'b.pdf', contentType: 'application/pdf', contentBase64: pdf },
@@ -317,8 +316,6 @@ describe('GET /jobs/:jobId', () => {
 		expect(body.bytes.attachmentBytes).toBeGreaterThan(body.bytes.attachmentCount * 1000);
 		// UTF-8 bytes, not UTF-16 code units: '€' is three bytes.
 		expect(body.bytes.htmlBytes).toBe(6);
-		// `amp` is a whole body part and used not to be counted at all.
-		expect(body.bytes.ampBytes).toBe(15);
 	});
 
 	it('reports the delay a retrying job is sitting out', async () => {

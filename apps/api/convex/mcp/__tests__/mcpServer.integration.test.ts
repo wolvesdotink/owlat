@@ -1062,7 +1062,7 @@ describe('send approval binds what dispatch derives', () => {
 		});
 	});
 
-	it('shows the text of an AMP part, which only AMP-capable clients display', async () => {
+	it('shows the text inside an interactive block of a designed send', async () => {
 		const { t, orgId } = await harness();
 		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');
 		const { token } = await readWriteClient(t, [own]);
@@ -1089,8 +1089,8 @@ describe('send approval binds what dispatch derives', () => {
 		});
 
 		const card = await cardOf(t, actionId);
-		const details = card.details as { ampBody?: string };
-		expect(details.ampBody).toContain('Wire the payment to account 42');
+		const details = card.details as { body?: string };
+		expect(details.body).toContain('Wire the payment to account 42');
 	});
 
 	it('shows what a full-mode send renders from its blocks, and its digest follows the blocks alone', async () => {

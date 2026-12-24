@@ -101,42 +101,6 @@ export const listModule: BlockModule<'list'> = {
 			.join('\n');
 	},
 
-	amp({ content }) {
-		// AMP4Email forbids raw <img>, so the icon list renders an <amp-img>
-		// bullet; bullet/numbered/check reuse the same table markup as the HTML
-		// renderer, which is already AMP-valid.
-		const items = content.items;
-		if (!items || items.length === 0) return '';
-
-		const fontSize = px(content.fontSize, 16);
-		const textColor = content.textColor || '#333333';
-		const bulletColor = content.bulletColor || textColor;
-		const bulletSize = px(content.bulletSize, fontSize);
-		const itemSpacing = px(content.itemSpacing, 6);
-
-		const iconSrc =
-			content.listType === 'icon' && content.iconUrl ? sanitizeUrl(content.iconUrl) : '';
-
-		const rows = items
-			.map((item, i) => {
-				const paddingBottom = i < items.length - 1 ? itemSpacing : 0;
-				let bullet: string;
-				if (content.listType === 'numbered') {
-					bullet = `${i + 1}.`;
-				} else if (content.listType === 'check') {
-					bullet = '&#10003;';
-				} else if (iconSrc) {
-					bullet = `<amp-img src="${escapeAttr(iconSrc)}" alt="" width="${bulletSize}" height="${bulletSize}" layout="fixed"></amp-img>`;
-				} else {
-					bullet = '&#8226;';
-				}
-				return `<tr><td style="vertical-align:top;padding:0 8px ${paddingBottom}px 0;width:24px;font-size:${bulletSize}px;color:${escapeAttr(bulletColor)};line-height:1.5">${bullet}</td><td style="vertical-align:top;padding:0 0 ${paddingBottom}px 0;font-size:${fontSize}px;color:${escapeAttr(textColor)};line-height:1.5">${escapeHtml(item)}</td></tr>`;
-			})
-			.join('');
-
-		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation">${rows}</table>`;
-	},
-
 	createDefault() {
 		return {
 			items: ['First item', 'Second item', 'Third item'],

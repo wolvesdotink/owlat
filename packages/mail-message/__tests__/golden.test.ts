@@ -62,9 +62,9 @@ describe('golden .eml corpus — byte-for-byte + mailauth re-verification', () =
 		for (const name of onDisk) {
 			expect(expected.has(name), `orphan golden ${name} — run "bun run goldens:update"`).toBe(true);
 		}
-		// Same cardinality (and the corpus itself is the reviewed >=40-input set).
+		// Same cardinality (and the corpus itself is the reviewed >=38-input set).
 		expect(onDisk.size).toBe(expected.size);
-		expect(GOLDEN_CASES.length).toBeGreaterThanOrEqual(40);
+		expect(GOLDEN_CASES.length).toBeGreaterThanOrEqual(38);
 	});
 
 	it.each(GOLDEN_CASES.map((testCase) => [testCase.name, testCase] as const))(

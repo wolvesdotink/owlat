@@ -66,7 +66,7 @@ export interface FillPreviewVariablesOptions {
 	labels?: Record<string, string>;
 	/**
 	 * The content is rendered HTML: escape substituted values and find tokens
-	 * inside escaped attributes (use for HTML/AMP output, not plain text)
+	 * inside escaped attributes (use for HTML output, not plain text)
 	 */
 	escape?: boolean;
 }

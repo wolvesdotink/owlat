@@ -103,7 +103,7 @@ export const packages: ScopeItem[] = [
 		name: 'email-renderer',
 		path: 'packages/email-renderer',
 		tech: 'TypeScript',
-		desc: 'Email HTML engine — table layouts, VML, CSS inlining, dark mode, AMP',
+		desc: 'Email HTML engine — table layouts, VML, CSS inlining, dark mode',
 		icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4',
 	},
 	{

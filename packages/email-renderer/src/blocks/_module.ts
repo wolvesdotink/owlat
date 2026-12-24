@@ -1,6 +1,6 @@
 /**
  * Block module — the per-block-type vertical that owns rendering, plaintext,
- * AMP, validation, default factory, placement metadata, and compatibility data.
+ * validation, default factory, placement metadata, and compatibility data.
  *
  * See the project glossary at `CONTEXT.md` (Block, Block module, Placement, Allotted width, Walker).
  *
@@ -104,14 +104,6 @@ export interface PlainArgs<T extends BlockType> {
 	walk: PlaintextWalk;
 }
 
-/** Args passed to `amp()`. */
-export interface AmpArgs<T extends BlockType> {
-	block: BlockOf<T>;
-	content: ContentOf<T>;
-	/** AMP walker for composite blocks that recurse into children. */
-	walk: PlaintextWalk;
-}
-
 /** Args passed to `validate()`. */
 export interface ValidateArgs<T extends BlockType> {
 	block: BlockOf<T>;
@@ -123,7 +115,7 @@ export interface ValidateArgs<T extends BlockType> {
  * The Block module — single source of truth for one block type.
  *
  * Invariants:
- * - `html`, `plaintext`, `amp` MUST be referentially transparent for the same
+ * - `html` and `plaintext` MUST be referentially transparent for the same
  *   input (no I/O, no globals).
  * - `validate` MUST NOT depend on the render context — only on block content
  *   and the validator state.
@@ -146,9 +138,6 @@ export interface BlockModule<T extends BlockType> {
 
 	/** Plain text for multipart emails. Default: block is skipped. */
 	plaintext?(args: PlainArgs<T>): string;
-
-	/** AMP4Email variant. Default: block is omitted from AMP output. */
-	amp?(args: AmpArgs<T>): string | undefined;
 
 	/** Domain-level validation (shape + semantic). Pushes to `args.ctx.issues`. */
 	validate?(args: ValidateArgs<T>): void;

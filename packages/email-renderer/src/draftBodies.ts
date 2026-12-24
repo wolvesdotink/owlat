@@ -1,6 +1,5 @@
 import type { EditorBlock } from '@owlat/shared';
 import { renderBlockFragment, renderEmailHtml } from './renderer';
-import { renderAmpEmail } from './amp';
 import { resolvePlainText } from './plaintext';
 import { isPlainMail, renderPlainMail } from './plainMail';
 import { buildRenderOptions, type OrganizationRenderSettings } from './renderOptions';
@@ -34,8 +33,6 @@ export interface DraftBodySource {
 export interface DraftBodies {
 	html: string;
 	text: string;
-	/** Only for block designs that use an interactive block. */
-	amp?: string;
 }
 
 export interface RenderDraftBodiesOptions extends Pick<OrganizationRenderSettings, 'assetBaseUrl'> {
@@ -84,19 +81,13 @@ function isRenderableBlock(value: unknown): value is EditorBlock {
 }
 
 /**
- * Resolve the final HTML + plain-text (+ optional AMP) bodies for a draft.
+ * Resolve the final HTML + plain-text bodies for a draft.
  *
  *   - composerMode='full': bodyBlocks holds the block document built by the
- *     @owlat/email-builder; render it through the pipeline directly. Block
- *     designs also get an AMP4Email rendering so interactive blocks (accordion,
- *     carousel) ship as a `text/x-amp-html` alternative for AMP-capable
- *     clients — but only when the design actually uses one, since otherwise the
- *     AMP body is byte-for-byte the static fallback and just inflates the
- *     message. A design of nothing but text goes out as a plain mail
- *     (`isPlainMail`).
+ *     @owlat/email-builder; render it through the pipeline directly. A design
+ *     of nothing but text goes out as a plain mail (`isPlainMail`).
  *   - composerMode='simple' (or unset): bodyHtml holds rich-text HTML from the
- *     in-house PostboxBasicEditor, always a plain mail. No AMP variant — the
- *     simple editor has no interactive blocks.
+ *     in-house PostboxBasicEditor, always a plain mail.
  */
 export function renderDraftBodies(
 	draft: DraftBodySource,
@@ -124,10 +115,7 @@ export function renderDraftBodies(
 						)
 					: renderEmailHtml(blocks, renderOptions);
 				const text = resolvePlainText(blocks, draft.bodyText);
-				const amp = blocks.some((b) => b.type === 'accordion' || b.type === 'carousel')
-					? renderAmpEmail(blocks, { title: draft.subject })
-					: undefined;
-				return { html, text, amp };
+				return { html, text };
 			}
 		} catch (err) {
 			options.onBlockParseError?.(err);

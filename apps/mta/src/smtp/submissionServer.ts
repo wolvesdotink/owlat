@@ -12,9 +12,8 @@
  *     as the listener's single `authenticate` hook, gated by the per-IP
  *     failed-AUTH throttle (RFC 4954 §4, OWASP brute-force);
  *   - a require-auth-before-MAIL gate (submission never relays unauthenticated);
- *   - per-recipient job fan-out off the authenticated SMTP envelope, the From
- *     forgery 553 5.7.1 guard for Postbox sessions, and AMP `text/x-amp-html`
- *     recovery, all in the DATA hook;
+ *   - per-recipient job fan-out off the authenticated SMTP envelope, and the From
+ *     forgery 553 5.7.1 guard for Postbox sessions, both in the DATA hook;
  *   - connection admission (the global cap and the per-IP counter in
  *     lib/connectionSlots.ts), which the listener applies on 587 and, before
  *     the TLS handshake, on 465.

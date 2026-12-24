@@ -45,17 +45,6 @@ describe('spacerModule.plaintext', () => {
 	});
 });
 
-describe('spacerModule.amp', () => {
-	it('emits a height-styled div', () => {
-		const result = spacerModule.amp!({
-			block: { id: 'b', type: 'spacer', content: { height: 25 } },
-			content: { height: 25 },
-			walk: () => '',
-		});
-		expect(result).toContain('height:25px');
-	});
-});
-
 describe('spacer height in the email', () => {
 	const spacer = (content: Partial<SpacerBlockContent>): EditorBlock => ({
 		id: 'gap',

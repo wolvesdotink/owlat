@@ -195,7 +195,6 @@ export async function buildOutboundMime(
 	);
 	draft.bodyHtml = rendered.html;
 	draft.bodyText = rendered.text;
-	draft.bodyAmp = rendered.amp;
 
 	const { raw } = buildRfc822(
 		draft,

@@ -399,8 +399,7 @@
 				"close": "Renderwarnungen schließen"
 			},
 			"frame": {
-				"email": "E-Mail-Vorschau",
-				"amp": "AMP-E-Mail-Vorschau"
+				"email": "E-Mail-Vorschau"
 			},
 			"client": {
 				"previewingAs": "Vorschau als",

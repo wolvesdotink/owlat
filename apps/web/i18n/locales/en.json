@@ -6753,8 +6753,6 @@
 				"tryAgain": "Try again"
 			},
 			"postboxPreviewAsSent": {
-				"ampNote": "+ AMP part",
-				"ampNoteTitle": "This design uses an interactive block, so an AMP alternative ships alongside the HTML.",
 				"captions": {
 					"dark": "The same message rendered by a client in dark mode.",
 					"html": "The text/html part, as the recipient’s mail client will lay it out.",
@@ -7358,7 +7356,6 @@
 				"attachments": "Attachments",
 				"body": "Full message",
 				"plainTextBody": "Plain-text version",
-				"ampBody": "Interactive (AMP) version",
 				"fullText": "All text in the message",
 				"fullTextHint": "Includes text that shows only in some mail apps, modes or screen sizes.",
 				"hiddenContent": "This message has content some recipients may not see — check the full text.",
@@ -7367,8 +7364,7 @@
 				"links": "Links and where they go",
 				"linkParts": {
 					"html": "In the message",
-					"text": "In the plain-text version",
-					"amp": "In the AMP version"
+					"text": "In the plain-text version"
 				},
 				"linkNoText": "(no text)",
 				"linkMismatch": "Shows {shown}, goes to {target}",

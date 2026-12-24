@@ -1,11 +1,11 @@
 /**
  * The submission DATA hook: per-recipient job fan-out off the authenticated
- * SMTP envelope, the From forgery 553 5.7.1 guard for Postbox and per-org
- * credential sessions, and AMP `text/x-amp-html` recovery.
+ * SMTP envelope, and the From forgery 553 5.7.1 guard for Postbox and per-org
+ * credential sessions.
  */
 
 import type { SmtpHandlerResult } from '@owlat/smtp-listener';
-import { parseMessage, parseMimeTree, walkLeaves, transferDecode } from '@owlat/mail-message';
+import { parseMessage } from '@owlat/mail-message';
 import { escapeHtml } from '@owlat/shared/html';
 import { emailDomain } from '@owlat/shared/spfAlignment';
 import type { EmailJob } from '../types.js';
@@ -44,33 +44,6 @@ function submissionRecipients(session: SubmissionSession): string[] {
 }
 
 /**
- * Recover the AMP alternative (`text/x-amp-html`) from a raw (binary-string)
- * message, if present. `parseMessage` neither folds a `text/x-amp-html` part
- * into `html`/`text` nor (absent a filename/attachment disposition) surfaces it
- * in `attachments`, so the AMP alternative is recovered by walking the MIME tree
- * directly — preserving the behavior the old `mailparser`-attachment path
- * provided (RFC 2046 §5.1.4).
- *
- * The first `text/x-amp-html` leaf in document order wins, decoded with the
- * package's single `transferDecode` (7bit / QP / base64 — one decoder, no second
- * copy). NOTE (sanctioned divergence, PR body): `MimeNode.rawBody` is CRLF→LF
- * normalized for nested non-`message/*` leaves, so a multi-line
- * AMP document's `job.amp` carries LF line endings rather than the wire's CRLF.
- * This is immaterial: the sender re-encodes the part when re-emitting it, applying
- * canonical CRLF + transfer-encoding on the way out.
- */
-function extractAmpHtml(binary: string): string | undefined {
-	let amp: string | undefined;
-	walkLeaves(parseMimeTree(binary), (leaf) => {
-		if (amp !== undefined) return; // first-in-document-order wins
-		if (leaf.contentType.value !== 'text/x-amp-html') return;
-		const bytes = transferDecode(leaf.rawBody, leaf.headers.last('content-transfer-encoding'));
-		amp = Buffer.from(bytes).toString('utf-8');
-	});
-	return amp;
-}
-
-/**
  * DATA handler: parse the body, extract recipients, enforce the From-forgery
  * guard for Postbox sessions, and fan out one queue job per recipient. Exported
  * for tests. Returns a rejection {@link SmtpHandlerResult} to refuse, or nothing
@@ -91,8 +64,7 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 			// The listener hands us the fully-buffered, byte-budget-bounded (I4),
 			// dot-decoded message. `parseMessage` reads it as a binary string.
 			const message = normalizeSubmission(received);
-			const binary = message.toString('latin1');
-			const parsed = parseMessage(binary);
+			const parsed = parseMessage(message.toString('latin1'));
 
 			const recipients = submissionRecipients(session);
 
@@ -112,10 +84,6 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 			if (!submitted.ok) return { code: 554, enhanced: '5.6.0', text: submitted.error };
 			const { fromAddress } = submitted;
 			const fromDomain = emailDomain(fromAddress);
-
-			// RFC 2046 §5.1.4: preserve the AMP alternative so the sender re-emits the
-			// `text/x-amp-html` part (see {@link extractAmpHtml}).
-			const amp = extractAmpHtml(binary);
 
 			// Postbox sessions MUST send From: their bound mailbox. Anyone who
 			// exfiltrates an app password should not be able to forge identities.
@@ -228,7 +196,6 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 					subject: parsed.subject ?? '(no subject)',
 					html: submitted.html || `<pre>${escapeHtml(submitted.text ?? '')}</pre>`,
 					text: submitted.text,
-					...(amp ? { amp } : {}),
 					ipPool: 'transactional',
 					...(authData.postbox ? { queueLane: 'postbox' as const } : {}),
 					organizationId: authData.organizationId,

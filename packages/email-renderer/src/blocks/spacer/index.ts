@@ -75,10 +75,6 @@ export const spacerModule: BlockModule<'spacer'> = {
 		return '';
 	},
 
-	amp({ content }) {
-		return `<div style="height:${px(content.height, DEFAULT_SPACER_HEIGHT)}px"></div>`;
-	},
-
 	createDefault() {
 		return { height: DEFAULT_SPACER_HEIGHT };
 	},

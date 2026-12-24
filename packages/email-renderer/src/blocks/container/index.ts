@@ -13,7 +13,7 @@
 import { fullSupport, type ContainerBlockContent, type EditorBlock } from '@owlat/shared';
 import { DEFAULT_BLOCK_MARGIN, DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
-import { walkItemsPlaintext, ampPaddedItems } from '../_items';
+import { walkItemsPlaintext } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
@@ -187,23 +187,6 @@ export const containerModule: BlockModule<'container'> = {
 
 	plaintext({ content, walk }) {
 		return walkItemsPlaintext(content.items, walk);
-	},
-
-	amp({ content, walk }) {
-		// Same padding defaults as the HTML path (renderNested / getSectionPadding).
-		return ampPaddedItems(
-			{
-				items: content.items,
-				background: content.backgroundColor,
-				padding: {
-					top: px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop),
-					right: px(content.paddingRight, DEFAULT_BLOCK_PADDING.paddingRight),
-					bottom: px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom),
-					left: px(content.paddingLeft, DEFAULT_BLOCK_PADDING.paddingLeft),
-				},
-			},
-			walk
-		);
 	},
 
 	createDefault() {

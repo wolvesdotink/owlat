@@ -406,12 +406,12 @@ describe('send intake', () => {
 /**
  * Drive the SHIPPED postbox intake with the frozen Postbox bodies.
  *
- * The three fields only this leg carries — `sealedMimeBase64`, `amp`,
+ * The two fields only this leg carries — `sealedMimeBase64` and
  * `allowedFromAddresses` — would have no typed producer without binding
  * `mail/outbound.ts` and `mail/deliveryHooks.ts` to `MtaSendRequest`, and they
  * fail QUIETLY: a dropped `sealedMimeBase64` ships the placeholder `html: ' '`
- * body and loses the ciphertext, a dropped `amp` loses the alternative part,
- * and a dropped `allowedFromAddresses` refuses every personal-mailbox send.
+ * body and loses the ciphertext, and a dropped `allowedFromAddresses` refuses
+ * every personal-mailbox send.
  */
 async function postboxIntake(body: string) {
 	const queue = {
@@ -448,7 +448,7 @@ describe('postbox send intake', () => {
 		vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
 	});
 
-	it('accepts the frozen unsealed postbox bytes and carries amp onto the job', async () => {
+	it('accepts the frozen unsealed postbox bytes and carries the bodies onto the job', async () => {
 		const { response, queue } = await postboxIntake(POSTBOX_SEND_REQUEST_BYTES);
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe(
@@ -459,12 +459,24 @@ describe('postbox send intake', () => {
 			messageId: 'pb-fixture-1',
 			to: 'recipient@example.com',
 			subject: 'Postbox wire fixture',
+			html: '<p>hi</p>',
 			text: 'hi',
-			amp: '<html amp4email><body>hi</body></html>',
 			ipPool: 'transactional',
 			organizationId: 'postbox',
 			dkimDomain: 'mail.example.org',
 		});
+	});
+
+	it('accepts the AMP body an older backend still sends, and drops it', async () => {
+		const older = {
+			...(JSON.parse(POSTBOX_SEND_REQUEST_BYTES) as Record<string, unknown>),
+			amp: '<html amp4email><body>hi</body></html>',
+		};
+		const { response, queue } = await postboxIntake(JSON.stringify(older));
+		expect(response.status).toBe(200);
+		const job = queue.add.mock.calls[0]![0]!.data as EmailJob;
+		expect(job).toMatchObject({ html: '<p>hi</p>', text: 'hi' });
+		expect(job).not.toHaveProperty('amp');
 	});
 
 	it('accepts the frozen sealed postbox bytes and carries the ciphertext unchanged', async () => {

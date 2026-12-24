@@ -59,7 +59,6 @@ export interface StoredBlockFixture {
 export interface RenderedFixture {
 	html: string;
 	text: string;
-	amp?: string;
 }
 
 /** The `v<N>` directories present, as version numbers. */

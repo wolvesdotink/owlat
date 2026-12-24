@@ -126,19 +126,6 @@ export const accordionModule: BlockModule<'accordion'> = {
 			.join('\n\n');
 	},
 
-	amp({ content, walk }) {
-		const sections = content.sections
-			.map((s) => {
-				const itemsHtml = s.items.map((item) => walk(itemToBlock(item))).join('\n');
-				return `<section>
-<h3>${escapeHtml(s.title)}</h3>
-<div>${itemsHtml}</div>
-</section>`;
-			})
-			.join('\n');
-		return `<amp-accordion>${sections}</amp-accordion>`;
-	},
-
 	createDefault() {
 		return {
 			sections: [

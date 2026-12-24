@@ -48,14 +48,6 @@ export interface DraftRow {
 	subject: string;
 	bodyHtml: string;
 	bodyText?: string;
-	/**
-	 * Rendered AMP4Email body. Present only for block-designed drafts that use
-	 * an interactive block (accordion/carousel). When set, the multipart message
-	 * carries it as a `text/x-amp-html` alternative for AMP-capable clients,
-	 * with the HTML part as the fallback. Not stored on the draft row itself —
-	 * `outbound.ts` renders it at dispatch time and mutates it onto the row.
-	 */
-	bodyAmp?: string;
 	bodyBlocks?: string;
 	composerMode?: 'simple' | 'full';
 	attachments: Array<{
@@ -86,7 +78,6 @@ function toComposeInput(draft: DraftRow): ComposeInput {
 		subject: draft.subject,
 		bodyHtml: draft.bodyHtml,
 		bodyText: draft.bodyText,
-		bodyAmp: draft.bodyAmp,
 		...(draft.isReadReceiptRequested ? { dispositionNotificationTo: draft.fromAddress } : {}),
 	};
 }

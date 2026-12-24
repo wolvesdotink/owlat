@@ -103,15 +103,6 @@ const plainIsEmpty = computed(() => isEmptyPlainText(plainText.value));
 					:options="paneOptions"
 					:aria-label="t('components.postbox.postboxPreviewAsSent.title')"
 				/>
-				<!-- An AMP alternative only exists for designs with an interactive
-				     block; say so rather than silently omitting a part that ships. -->
-				<span
-					v-if="preview?.hasAmp"
-					class="ml-auto text-2xs text-text-tertiary"
-					:title="t('components.postbox.postboxPreviewAsSent.ampNoteTitle')"
-				>
-					{{ t('components.postbox.postboxPreviewAsSent.ampNote') }}
-				</span>
 			</div>
 
 			<p class="text-xs text-text-secondary">

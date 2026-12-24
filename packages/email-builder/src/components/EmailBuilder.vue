@@ -130,8 +130,6 @@ const {
 	isGeneratingHtml,
 	previewPlainText,
 	previewPlainTextSource,
-	previewAmpHtml,
-	previewAmpRequested,
 	previewRenderWarnings,
 	previewEmailAnalysis,
 	previewHealthScore,
@@ -327,8 +325,6 @@ const canvasInnerElement = computed(
 				:plain-text-source="previewPlainTextSource"
 				:plain-text-override="props.plainTextOverride ?? ''"
 				:allow-plain-text-override="props.allowPlainTextOverride ?? false"
-				:amp-html="previewAmpHtml"
-				amp-available
 				:render-warnings="previewRenderWarnings"
 				:email-analysis="previewEmailAnalysis"
 				:health-score="previewHealthScore"
@@ -338,7 +334,6 @@ const canvasInnerElement = computed(
 				:render-options="panelRenderOptions"
 				@update:render-options="renderOptions = $event"
 				@update:dark-mode="handlePreviewDarkMode"
-				@update:amp-requested="previewAmpRequested = $event"
 				@update:diff-requested="previewDiffRequested = $event"
 				@send-test="emit('send-test', { ...renderOptions.variableValues })"
 				@update:plain-text-override="emit('update:plainTextOverride', $event)"

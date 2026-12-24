@@ -3,7 +3,6 @@ import { ref, computed, toRaw } from 'vue';
 import {
 	renderEmailHtml,
 	renderPlainText,
-	renderAmpEmail,
 	analyzeEmail,
 	getEmailHealthScore,
 	suggestOptimizations,
@@ -26,7 +25,6 @@ vi.mock('@owlat/email-renderer', async (importOriginal) => {
 	const spied = [
 		'renderEmailHtml',
 		'renderPlainText',
-		'renderAmpEmail',
 		'analyzeEmail',
 		'getEmailHealthScore',
 		'suggestOptimizations',
@@ -42,7 +40,6 @@ vi.mock('@owlat/email-renderer', async (importOriginal) => {
 const renderer = {
 	renderEmailHtml,
 	renderPlainText,
-	renderAmpEmail,
 	analyzeEmail,
 	getEmailHealthScore,
 	suggestOptimizations,
@@ -85,14 +82,13 @@ beforeEach(() => {
 });
 
 describe('usePreview — work per generation', () => {
-	it('entering preview renders plain text once, validates once, analyzes once and skips AMP', () => {
+	it('entering preview renders plain text once, validates once and analyzes once', () => {
 		const { preview } = setup();
 		preview.togglePreviewMode();
 
 		expect(calls()).toMatchObject({
 			renderEmailHtml: 1,
 			renderPlainText: 1,
-			renderAmpEmail: 0,
 			analyzeEmail: 1,
 			getEmailHealthScore: 1,
 			validateBlocks: 1,
@@ -101,7 +97,6 @@ describe('usePreview — work per generation', () => {
 		// One plaintext render still feeds both the filled preview and the raw source.
 		expect(preview.plainText.value).toBe('Hi Jane, welcome');
 		expect(preview.plainTextSource.value).toBe('Hi {{firstName}}, welcome');
-		expect(preview.ampHtml.value).toBe('');
 	});
 
 	it('hands its own analysis and validation to health scoring', () => {
@@ -142,7 +137,6 @@ describe('usePreview — work per generation', () => {
 		expect(calls()).toMatchObject({
 			renderEmailHtml: 1,
 			renderPlainText: 0,
-			renderAmpEmail: 0,
 			validateBlocks: 0,
 			analyzeEmail: 1,
 			getEmailHealthScore: 1,
@@ -186,61 +180,6 @@ describe('usePreview — work per generation', () => {
 		void preview.optimizations.value;
 		void preview.optimizations.value;
 		expect(calls().suggestOptimizations).toBe(1);
-	});
-});
-
-describe('usePreview — AMP on request', () => {
-	it('renders AMP when requested and reuses it while the content is unchanged', () => {
-		const { preview } = setup();
-		preview.togglePreviewMode();
-
-		preview.ampRequested.value = true;
-		expect(calls().renderAmpEmail).toBe(1);
-		expect(preview.ampHtml.value).toContain('Hi Jane, welcome');
-
-		// Switching views away and back, or toggling dark mode, reuses it.
-		preview.ampRequested.value = false;
-		preview.ampRequested.value = true;
-		preview.toggleDarkModePreview();
-		expect(calls().renderAmpEmail).toBe(1);
-	});
-
-	it('re-renders requested AMP with the content so an open AMP view stays current', () => {
-		const { canvasBlocks, preview } = setup();
-		preview.togglePreviewMode();
-		preview.ampRequested.value = true;
-
-		canvasBlocks.value = [textBlock('a', 'Edited body')];
-		preview.regenerate();
-
-		expect(calls().renderAmpEmail).toBe(2);
-		expect(preview.ampHtml.value).toContain('Edited body');
-	});
-
-	it('never exposes AMP for outdated content once it is no longer requested', () => {
-		const { canvasBlocks, renderOptions, preview } = setup();
-		preview.togglePreviewMode();
-		preview.ampRequested.value = true;
-		preview.ampRequested.value = false;
-
-		canvasBlocks.value = [textBlock('a', 'Edited body')];
-		renderOptions.value = { title: 'New title' };
-		preview.regenerate();
-		expect(preview.ampHtml.value).toBe('');
-		expect(calls().renderAmpEmail).toBe(1);
-
-		// An export opening the menu gets AMP for the current content.
-		preview.ampRequested.value = true;
-		expect(preview.ampHtml.value).toContain('Edited body');
-		expect(preview.ampHtml.value).toContain('<title>New title</title>');
-	});
-
-	it('drops the AMP request when leaving preview', () => {
-		const { preview } = setup();
-		preview.togglePreviewMode();
-		preview.ampRequested.value = true;
-		preview.togglePreviewMode();
-		expect(preview.ampRequested.value).toBe(false);
 	});
 });
 

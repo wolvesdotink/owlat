@@ -6,9 +6,11 @@
  * re-entry context carries a numeric clock), so the handler never meets a
  * number where it calls `.toLowerCase()`. The intake's own policy stays in the
  * handler: which route accepts which fields, the routing-lease and re-entry
- * bounds, address syntax, attachment limits. Unknown keys are ignored, so a
- * Convex one release ahead can add a field without every send being refused
- * during the rollout.
+ * bounds, address syntax, attachment limits. Unknown keys are ignored, so
+ * during a rollout a Convex one release ahead can add a field, and one behind can
+ * still send a dropped one (`amp`, an AMP body), without a send being refused.
+ * Queued jobs keep such a field too; `composeStructured` reads only the fields it
+ * knows.
  *
  * The handler assigns the decoded value to `MtaSendRequest`, so a field the
  * protocol package makes required, or narrows, stops compiling here until this
@@ -59,7 +61,6 @@ export const sendBodyValidator = v.object({
 	attachments: v.optional(
 		v.array(v.object({ filename: v.string(), contentType: v.string(), contentBase64: v.string() }))
 	),
-	amp: optionalString,
 	replyTo: optionalString,
 	headers: v.optional(v.record(v.string(), v.string())),
 	ipPool: literalUnion(['campaign', 'transactional'] as const),

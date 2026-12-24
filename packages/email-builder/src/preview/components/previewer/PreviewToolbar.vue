@@ -12,7 +12,6 @@ import {
 	SettingsIcon,
 	SunIcon,
 	TriangleWarningIcon,
-	ZapIcon,
 } from '@coolicons/vue';
 import type { EmailClient, DevicePreset } from '../../types';
 import { useEmailExport } from '../../composables/useEmailExport';
@@ -26,8 +25,6 @@ defineProps<{
 	html: string;
 	/** The plain text the Text view shows; empty when there is none. */
 	plainText: string;
-	ampHtml: string;
-	ampAvailable: boolean;
 	showCodeView: boolean;
 	showDeviceControls: boolean;
 	renderWarnings: string[];
@@ -46,7 +43,7 @@ const emit = defineEmits<{
 
 // The previewer owns these: they decide what it renders below the toolbar and
 // what it asks its host for.
-const viewMode = defineModel<'preview' | 'code' | 'plaintext' | 'amp'>('viewMode', {
+const viewMode = defineModel<'preview' | 'code' | 'plaintext'>('viewMode', {
 	required: true,
 });
 const selectedClient = defineModel<EmailClient | null>('selectedClient', { required: true });
@@ -95,17 +92,6 @@ const { copiedFormat, copyToClipboard, downloadFile } = useEmailExport(() => {
 				>
 					<FileTextIcon class="ep-view-icon" aria-hidden="true" />
 					{{ t('builder.preview.views.text') }}
-				</button>
-				<button
-					v-if="ampHtml || ampAvailable"
-					type="button"
-					class="ep-view-btn"
-					:class="{ 'ep-view-active': viewMode === 'amp' }"
-					:aria-pressed="viewMode === 'amp'"
-					@click="viewMode = 'amp'"
-				>
-					<ZapIcon class="ep-view-icon" aria-hidden="true" />
-					AMP
 				</button>
 			</div>
 
@@ -202,7 +188,6 @@ const { copiedFormat, copyToClipboard, downloadFile } = useEmailExport(() => {
 					v-if="exportMenuOpen"
 					:html="html"
 					:plain-text="plainText"
-					:amp-html="ampHtml"
 					:copied-format="copiedFormat"
 					@copy="copyToClipboard"
 					@download="downloadFile"

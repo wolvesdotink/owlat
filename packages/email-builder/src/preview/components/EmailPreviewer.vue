@@ -55,13 +55,6 @@ const props = withDefaults(
 		plainTextOverride?: string;
 		/** Whether the host persists a manual plain-text override. */
 		allowPlainTextOverride?: boolean;
-		/** AMP HTML version of the email */
-		ampHtml?: string;
-		/**
-		 * The host renders AMP on request: show the AMP view even while `ampHtml`
-		 * is still empty, and listen to `update:amp-requested`.
-		 */
-		ampAvailable?: boolean;
 		/** Render warnings from the renderer */
 		renderWarnings?: string[];
 		/** Email size/quality analysis */
@@ -101,8 +94,6 @@ const props = withDefaults(
 		plainTextSource: '',
 		plainTextOverride: '',
 		allowPlainTextOverride: false,
-		ampHtml: '',
-		ampAvailable: false,
 		renderWarnings: () => [],
 		emailAnalysis: null,
 		healthScore: null,
@@ -122,7 +113,6 @@ const emit = defineEmits<{
 	(e: 'update:render-options', options: Partial<PreviewRenderOptions>): void;
 	(e: 'update:dark-mode', value: boolean): void;
 	(e: 'update:plain-text-override', value: string): void;
-	(e: 'update:amp-requested', value: boolean): void;
 	(e: 'update:diff-requested', value: boolean): void;
 }>();
 
@@ -131,7 +121,7 @@ const selectedClient = ref<EmailClient | null>(null);
 const selectedDevice = ref<DevicePreset>(
 	devicePresets.find((d) => d.id === props.defaultDevice) ?? devicePresets[0]!
 );
-const viewMode = ref<'preview' | 'code' | 'plaintext' | 'amp'>('preview');
+const viewMode = ref<'preview' | 'code' | 'plaintext'>('preview');
 const compatibilityExpanded = ref(false);
 const iframeKey = ref(0);
 const warningsExpanded = ref(false);
@@ -176,14 +166,6 @@ const {
 	resetPlainTextOverride,
 } = usePlainTextOverride(props, (value) => emit('update:plain-text-override', value));
 
-// AMP is only needed by the AMP view and the export menu; tell the host when,
-// so it does not render AMP for every preview.
-const ampNeeded = computed(() => viewMode.value === 'amp' || exportMenuOpen.value);
-watch(ampNeeded, (needed) => emit('update:amp-requested', needed));
-onBeforeUnmount(() => {
-	if (ampNeeded.value) emit('update:amp-requested', false);
-});
-
 const hasWarnings = computed(() => (props.renderWarnings?.length ?? 0) > 0);
 const hasDiff = computed(
 	() => props.diffAvailable || (!!props.emailDiff && !props.emailDiff.identical)
@@ -226,8 +208,6 @@ function handleClickOutside(event: MouseEvent) {
 			v-model:export-menu-open="exportMenuOpen"
 			:html="html"
 			:plain-text="displayPlainText"
-			:amp-html="ampHtml"
-			:amp-available="ampAvailable"
 			:show-code-view="showCodeView"
 			:show-device-controls="showDeviceControls"
 			:render-warnings="renderWarnings"
@@ -320,21 +300,6 @@ function handleClickOutside(event: MouseEvent) {
 				<pre v-else class="ep-code-block ep-plaintext-block">{{
 					displayPlainText || t('builder.preview.plainText.none')
 				}}</pre>
-			</div>
-
-			<!-- AMP Mode -->
-			<div v-else-if="viewMode === 'amp'" class="ep-preview-area">
-				<div class="ep-preview-scroll">
-					<DeviceFrame :device="selectedDevice" :dark-mode="darkMode">
-						<iframe
-							:key="iframeKey"
-							:srcdoc="ampHtml"
-							class="ep-preview-iframe"
-							sandbox="allow-same-origin"
-							:title="t('builder.preview.frame.amp')"
-						></iframe>
-					</DeviceFrame>
-				</div>
 			</div>
 
 			<!-- Analysis Panel (replaces standalone CompatibilityPanel) -->

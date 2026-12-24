@@ -39,7 +39,7 @@ export const escapeAttr = (str: string | undefined | null): string => {
  * neutralises the breakout while leaving benign values (`#fff`, `rgb(0,0,0)`,
  * `1px solid #ccc`, `Arial, sans-serif`, `600px`, `100%`) rendered identically —
  * browsers decode entities inside attribute values before the CSS/VML parser
- * sees them. This mirrors the escaping the AMP path already applies.
+ * sees them.
  *
  * Nullish input is coerced to '' so applying this to an optional colour/font/
  * width field that is absent at runtime does not throw. Before escaping, an

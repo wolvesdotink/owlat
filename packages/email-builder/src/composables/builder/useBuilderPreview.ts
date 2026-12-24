@@ -38,7 +38,7 @@ export function useBuilderPreview({
 	assetBaseUrl,
 }: UseBuilderPreviewOptions) {
 	// Preview — driven entirely by usePreview, which wires the renderer's HTML /
-	// plain-text / AMP / analysis / diff generation through the user-controllable
+	// plain-text / analysis / diff generation through the user-controllable
 	// render options (base width, direction, custom CSS, web fonts, preheader,
 	// title, variables, minify, CSS inlining, …). The RenderOptionsPanel in the
 	// previewer emits update:render-options; we own the backing ref so every
@@ -98,7 +98,7 @@ export function useBuilderPreview({
 	});
 
 	// Dark-mode toggle from the previewer re-renders the HTML against the new mode;
-	// plain text, AMP and Block validation do not depend on it.
+	// plain text and Block validation do not depend on it.
 	function handlePreviewDarkMode(value: boolean) {
 		previewDarkMode.value = value;
 		if (previewMode.value !== 'edit') regenerateHtml();
@@ -114,8 +114,6 @@ export function useBuilderPreview({
 		isGeneratingHtml: preview.isGeneratingHtml,
 		previewPlainText: preview.plainText,
 		previewPlainTextSource: preview.plainTextSource,
-		previewAmpHtml: preview.ampHtml,
-		previewAmpRequested: preview.ampRequested,
 		previewRenderWarnings: preview.renderWarnings,
 		previewEmailAnalysis: preview.emailAnalysis,
 		previewHealthScore: preview.healthScore,

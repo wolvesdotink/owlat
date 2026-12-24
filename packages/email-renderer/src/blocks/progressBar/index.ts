@@ -84,12 +84,6 @@ export const progressBarModule: BlockModule<'progressBar'> = {
 		return renderProgressBarContent(content, ctx.direction === 'rtl');
 	},
 
-	amp({ content }) {
-		// The progress bar is a flat two-cell table with no images or scripts,
-		// so it is already AMP4Email-valid.
-		return renderProgressBarContent(content);
-	},
-
 	plaintext({ content }) {
 		const maxValue = content.maxValue ?? 100;
 		const percentage = Math.min(100, Math.max(0, Math.round((content.value / maxValue) * 100)));

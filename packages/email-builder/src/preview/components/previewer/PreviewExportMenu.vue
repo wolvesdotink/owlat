@@ -8,7 +8,6 @@ defineProps<{
 	html: string;
 	/** The plain text the Text view shows; empty when there is none. */
 	plainText: string;
-	ampHtml: string;
 	/** The format copied last, while its confirmation shows. */
 	copiedFormat: string | null;
 }>();
@@ -43,14 +42,6 @@ const emit = defineEmits<{
 		>
 			<DownloadIcon class="ep-export-item-icon" />
 			<span>{{ t('builder.preview.export.download', { file: '.txt' }) }}</span>
-		</button>
-		<button
-			v-if="ampHtml"
-			class="ep-export-item"
-			@click="emit('download', ampHtml, 'email.amp.html', 'text/html')"
-		>
-			<DownloadIcon class="ep-export-item-icon" />
-			<span>{{ t('builder.preview.export.download', { file: '.amp.html' }) }}</span>
 		</button>
 	</div>
 </template>

@@ -106,18 +106,6 @@ export const videoModule: BlockModule<'video'> = {
 		return renderVideoContent(transformed, width);
 	},
 
-	amp({ content }) {
-		// AMP4Email forbids raw <img> and position:absolute overlays, so the
-		// video degrades to a clickable <amp-img> thumbnail linking to the
-		// video URL. The play-button overlay is dropped.
-		if (!content.thumbnailUrl || !content.videoUrl) return '';
-		const src = escapeAttr(sanitizeUrl(content.thumbnailUrl));
-		const alt = escapeAttr(content.alt || 'Video thumbnail');
-		const href = escapeAttr(sanitizeUrl(content.videoUrl));
-		const img = `<amp-img src="${src}" alt="${alt}" width="600" height="338" layout="responsive"></amp-img>`;
-		return `<a href="${href}">${img}</a>`;
-	},
-
 	plaintext({ content }) {
 		return `[Video: ${content.alt || 'Watch video'}] ${content.videoUrl}`;
 	},

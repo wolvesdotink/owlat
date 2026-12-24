@@ -9,8 +9,8 @@
  * Every case pins an explicit `messageId` and `date` so the two composers agree
  * on those header values (and so the determinism gate can re-run a case with the
  * same seed and get byte-identical output). Structural decisions (single part vs
- * multipart/alternative) are driven by whether `text`/`html`/`amp` are present,
- * and BOTH composers see identical `text`/`html`/`amp`, so any part-tree
+ * multipart/alternative) are driven by whether `text`/`html` are present,
+ * and BOTH composers see identical `text`/`html`, so any part-tree
  * divergence is a real bug — not a fixture artefact.
  *
  * Inputs are kept free of control characters and non-ASCII attachment filenames:
@@ -40,7 +40,6 @@ export interface CorpusCase {
 	subject: string;
 	html?: string;
 	text?: string;
-	amp?: string;
 	attachments?: CorpusAttachment[];
 	headers?: Record<string, string>;
 	messageId: string;
@@ -301,36 +300,6 @@ export const CORPUS: CorpusCase[] = [
 		date: FIXED_DATE,
 	},
 	{
-		name: 'amp-html-text',
-		from: 'sender@owlat.test',
-		to: ['rcpt@example.com'],
-		subject: 'AMP email',
-		html: '<p>HTML fallback</p>',
-		text: 'plain fallback',
-		amp: '<!doctype html><html amp4email><body>AMP body</body></html>',
-		messageId: mid(21),
-		date: FIXED_DATE,
-	},
-	{
-		name: 'amp-with-attachments-and-inline',
-		from: 'sender@owlat.test',
-		to: ['rcpt@example.com'],
-		subject: 'AMP with parts',
-		html: '<p>fallback <img src="cid:hero1"></p>',
-		text: 'fallback',
-		amp: '<!doctype html><html amp4email><body>AMP</body></html>',
-		attachments: [
-			{ filename: 'hero.png', contentType: 'image/png', content: PNG_1x1, cid: 'hero1' },
-			{
-				filename: 'terms.txt',
-				contentType: 'text/plain',
-				content: Buffer.from('terms and conditions'),
-			},
-		],
-		messageId: mid(22),
-		date: FIXED_DATE,
-	},
-	{
 		name: 'empty-text-with-html',
 		from: 'sender@owlat.test',
 		to: ['rcpt@example.com'],
@@ -463,17 +432,6 @@ export const CORPUS: CorpusCase[] = [
 		date: FIXED_DATE,
 	},
 	{
-		name: 'amp-minimal',
-		from: 'sender@owlat.test',
-		to: ['rcpt@example.com'],
-		subject: 'Minimal amp',
-		html: '<p>h</p>',
-		text: 't',
-		amp: '<html amp4email><body>a</body></html>',
-		messageId: mid(35),
-		date: FIXED_DATE,
-	},
-	{
 		name: 'bcc-only-recipient',
 		from: 'sender@owlat.test',
 		to: ['visible@example.com'],
@@ -531,7 +489,6 @@ export const CORPUS: CorpusCase[] = [
 		subject: 'Grüße — your monthly digest ☕',
 		html: '<p>Hi <img src="cid:brand7"> — see attached résumé</p>',
 		text: 'Hi — see attached résumé',
-		amp: '<!doctype html><html amp4email><body>Interactive digest</body></html>',
 		attachments: [
 			{ filename: 'brand.png', contentType: 'image/png', content: PNG_1x1, cid: 'brand7' },
 			{
@@ -575,7 +532,6 @@ export function toComposeInput(c: CorpusCase): ComposeMessageInput {
 		subject: c.subject,
 		html: c.html,
 		text: c.text,
-		amp: c.amp,
 		attachments: c.attachments?.map((a) => ({
 			filename: a.filename,
 			contentType: a.contentType,
@@ -608,7 +564,6 @@ export function toNodemailerOptions(c: CorpusCase): Mail.Options {
 	if (c.bcc !== undefined) options.bcc = c.bcc;
 	if (c.html !== undefined && c.html !== '') options.html = c.html;
 	if (c.text !== undefined && c.text !== '') options.text = c.text;
-	if (c.amp !== undefined) options.amp = c.amp;
 	if (c.inReplyTo !== undefined) options.inReplyTo = c.inReplyTo;
 	if (c.references !== undefined) options.references = c.references;
 	if (c.headers !== undefined) options.headers = c.headers;

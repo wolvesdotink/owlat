@@ -201,11 +201,6 @@ export const buttonModule: BlockModule<'button'> = {
 		return `[${content.text}] ${content.url}`;
 	},
 
-	amp({ content }) {
-		const href = sanitizeUrl(content.url);
-		return `<div style="text-align:${content.align === 'full' ? 'center' : escapeAttr(content.align)}"><a href="${escapeAttr(href)}" class="owlat-btn" style="background-color:${escapeAttr(content.backgroundColor)};color:${escapeAttr(content.textColor)};border-radius:${toPx(content.borderRadius, 0)}px;font-size:${toPx(content.fontSize, 16)}px">${escapeHtml(content.text)}</a></div>`;
-	},
-
 	createDefault(theme) {
 		return {
 			text: 'Click here',

@@ -228,25 +228,6 @@ export const columnsModule: BlockModule<'columns'> = {
 		return parts.join('\n');
 	},
 
-	amp({ content, walk }) {
-		// AMP4Email has no float/inline-block guarantees across clients, so we
-		// stack columns vertically (the same as the mobile layout) and recurse
-		// each column's items via `walk` rather than collapsing to an empty
-		// comment. Children render their own AMP output.
-		const columns = content.columns
-			.slice(0, content.columnCount)
-			.map((column) => {
-				const itemsHtml = column
-					.map((item) => walk(itemToBlock(item)))
-					.filter(Boolean)
-					.join('\n');
-				return itemsHtml ? `<div>${itemsHtml}</div>` : '';
-			})
-			.filter(Boolean)
-			.join('\n');
-		return columns ? `<div>${columns}</div>` : '';
-	},
-
 	createDefault() {
 		return {
 			columnCount: 2,

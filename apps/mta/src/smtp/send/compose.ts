@@ -177,7 +177,7 @@ function withOwnHeaders(message: Buffer, headers: Record<string, string>): Buffe
 /**
  * Compose a structured (non-sealed) job into RFC 822 bytes via
  * `@owlat/mail-message`. Preserves the historic payload: html/text (with an
- * HTML-derived fallback), the AMP alternative, decoded attachments, the tracing
+ * HTML-derived fallback), decoded attachments, the tracing
  * headers, the VERP envelope, and a From-aligned Message-ID (a caller-supplied
  * Message-ID header wins). Date, Message-ID and boundaries come from
  * {@link messageIdentity}.
@@ -220,7 +220,6 @@ function composeStructured(
 		// RFC 8058 §4): the explicit text when supplied, else an HTML-derived
 		// fallback — the historic behaviour.
 		text: job.text || htmlToPlainText(job.html),
-		...(job.amp ? { amp: job.amp } : {}),
 		...(job.replyTo ? { replyTo: job.replyTo } : {}),
 		...(attachments ? { attachments } : {}),
 		...(inReplyTo ? { inReplyTo } : {}),

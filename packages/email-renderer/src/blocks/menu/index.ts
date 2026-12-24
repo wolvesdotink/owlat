@@ -135,40 +135,6 @@ export const menuModule: BlockModule<'menu'> = {
 		return content.items.map((item) => `${item.label}: ${item.url}`).join(' | ');
 	},
 
-	amp({ content }) {
-		// AMP4Email has no `:checked` hamburger toggle, so we render the static
-		// horizontal nav row (a plain table of links — already AMP-valid) and
-		// drop the mobile hamburger affordance.
-		if (!content.items || content.items.length === 0) return '';
-
-		const fontSize = px(content.fontSize, 0) || 14;
-		const fontWeight = px(content.fontWeight, 0) || 400;
-		const textColor = content.textColor || '#333333';
-		const separator = content.separator || '';
-		const separatorColor = content.separatorColor || '#999999';
-		const itemSpacing = px(content.itemSpacing, 16);
-		const halfSpacing = Math.floor(itemSpacing / 2);
-		const linkStyle = `color:${escapeAttr(textColor)};text-decoration:none;font-size:${fontSize}px;font-weight:${fontWeight}`;
-
-		const cells = content.items
-			.map((item, idx) => {
-				const parts: string[] = [];
-				if (idx > 0 && separator) {
-					parts.push(
-						`<td style="padding:0 ${halfSpacing}px;color:${escapeAttr(separatorColor)};font-size:${fontSize}px">${escapeHtml(separator)}</td>`
-					);
-				}
-				const safeUrl = escapeAttr(sanitizeUrl(item.url));
-				parts.push(
-					`<td style="padding:0 ${halfSpacing}px"><a href="${safeUrl}" style="${linkStyle}">${escapeHtml(item.label)}</a></td>`
-				);
-				return parts.join('');
-			})
-			.join('');
-
-		return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${escapeAttr(content.align)}"><tr>${cells}</tr></table>`;
-	},
-
 	createDefault() {
 		return {
 			items: [

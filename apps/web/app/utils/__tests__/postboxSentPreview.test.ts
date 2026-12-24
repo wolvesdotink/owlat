@@ -38,24 +38,6 @@ describe('buildSentPreview', () => {
 		expect(preview.text).toContain('Numbers attached.');
 		expect(preview.text).not.toMatch(/<[a-z]/i);
 		expect(preview.dark).not.toBe(preview.html);
-		expect(preview.hasAmp).toBe(false);
-	});
-
-	it('reports the AMP alternative that ships with an interactive design', () => {
-		const preview = buildSentPreview(
-			{
-				composerMode: 'full',
-				bodyBlocks: JSON.stringify([
-					{
-						id: 'a',
-						type: 'accordion',
-						content: { sections: [{ id: 's', title: 'T', items: [] }] },
-					},
-				]),
-			},
-			ORIGIN
-		);
-		expect(preview.hasAmp).toBe(true);
 	});
 
 	it('shows the document the send builds, byte for byte', () => {

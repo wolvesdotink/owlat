@@ -24,7 +24,7 @@ export function threadingHeaders(
 }
 
 /**
- * The HTML, text and AMP bodies a draft goes out with: its blocks in full
+ * The HTML and text bodies a draft goes out with: its blocks in full
  * mode, its HTML otherwise, and its own text/plain override when it has one.
  * The social block's icons load from the web app's public origin.
  */

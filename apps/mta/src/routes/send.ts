@@ -419,7 +419,6 @@ export function createSendHandler(
 			text: body.text,
 			sealedMimeBase64: body.sealedMimeBase64,
 			...(body.contentId !== undefined ? { contentId: body.contentId } : {}),
-			amp: body.amp,
 			...(files && mode === 'system' ? { attachments: files } : {}),
 			replyTo: body.replyTo,
 			headers: body.headers,

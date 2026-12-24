@@ -138,23 +138,6 @@ export const carouselModule: BlockModule<'carousel'> = {
 			.join('\n');
 	},
 
-	amp({ content }) {
-		const slides = content.images
-			.map((img) => {
-				const src = sanitizeUrl(img.src);
-				if (!src) return '';
-				const alt = escapeAttr(img.alt || '');
-				const tag = `<amp-img src="${escapeAttr(src)}" alt="${alt}" width="600" height="400" layout="responsive"></amp-img>`;
-				if (img.linkUrl) {
-					const href = sanitizeUrl(img.linkUrl);
-					return href ? `<a href="${escapeAttr(href)}">${tag}</a>` : tag;
-				}
-				return tag;
-			})
-			.join('\n');
-		return `<amp-carousel width="600" height="400" layout="responsive" type="slides">${slides}</amp-carousel>`;
-	},
-
 	createDefault(theme) {
 		return {
 			images: [],

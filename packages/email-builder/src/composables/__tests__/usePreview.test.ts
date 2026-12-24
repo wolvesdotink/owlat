@@ -10,8 +10,7 @@ import type { EditorBlock, VariableType } from '../../types';
  * wiring was exercised. EmailBuilder now owns a `renderOptions` ref and consumes
  * this composable, so these tests pin the contract the editor relies on:
  *
- *  - entering preview generates HTML, plain text and analysis together, and
- *    AMP as soon as a view asks for it,
+ *  - entering preview generates HTML, plain text and analysis together,
  *  - the render options (custom CSS, base width, …) actually flow into the
  *    regenerated output while a preview is open (the core gap that was broken),
  *  - leaving and re-entering preview keeps everything consistent.
@@ -43,11 +42,10 @@ describe('usePreview', () => {
 		expect(preview.previewMode.value).toBe('edit');
 		expect(preview.generatedHtml.value).toBe('');
 		expect(preview.plainText.value).toBe('');
-		expect(preview.ampHtml.value).toBe('');
 		expect(preview.emailAnalysis.value).toBeNull();
 	});
 
-	it('generates html, plain text and analysis on entry, and AMP on request', () => {
+	it('generates html, plain text and analysis on entry', () => {
 		const { preview } = setup();
 		preview.togglePreviewMode();
 
@@ -55,9 +53,6 @@ describe('usePreview', () => {
 		expect(preview.generatedHtml.value).toContain('Hello preview world');
 		// Plain-text view is no longer permanently empty.
 		expect(preview.plainText.value).toContain('Hello preview world');
-		// AMP is rendered once the AMP view (or export menu) asks for it.
-		preview.ampRequested.value = true;
-		expect(preview.ampHtml.value).toContain('⚡4email');
 		// HTML-compatibility analysis populates (drives the Size sub-tab).
 		expect(preview.emailAnalysis.value).not.toBeNull();
 		expect(preview.emailAnalysis.value?.htmlSizeBytes).toBeGreaterThan(0);

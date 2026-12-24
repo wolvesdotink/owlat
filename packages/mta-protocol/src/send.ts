@@ -12,8 +12,8 @@
  * dispatch adapter (`lib/sendProviders/mta/index.ts`), the Postbox send
  * (`mail/outbound.ts`), the mailbox forward (`mail/forwardDelivery.ts`) and the
  * vacation auto-reply (`mail/deliveryHooks.ts`). Without it their only contract
- * would be that all five were edited by the same hand, and the three fields only the Postbox
- * producers set (`sealedMimeBase64`, `amp`, `allowedFromAddresses`) would have
+ * would be that all five were edited by the same hand, and the two fields only
+ * the Postbox producers set (`sealedMimeBase64`, `allowedFromAddresses`) would have
  * no typed producer at all.
  */
 
@@ -78,8 +78,6 @@ export interface MtaSendRequest {
 	 * answers {@link ATTACHMENTS_UNSUPPORTED_ERROR}.
 	 */
 	attachments?: MtaSendAttachment[];
-	/** AMP4Email body — delivered as a `text/x-amp-html` alternative part. */
-	amp?: string;
 	replyTo?: string;
 	headers?: Record<string, string>;
 	ipPool: GovernedIpPool;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { EditorBlock } from '@owlat/shared';
-import { renderAmpEmail } from '../amp';
 import { renderBlockFragment, renderEmailHtml } from '../renderer';
 
 // A Block without an id. Legacy saved Blocks were stored without one;
@@ -73,10 +72,5 @@ describe('other renderer entry points with a Block that has no id', () => {
 		const html = renderBlockFragment(idless('text', { html: '<p>Frag</p>', mobileFontSize: 12 }));
 		expect(html).toContain('Frag');
 		expect(html).not.toContain('undefined');
-	});
-
-	it('renderAmpEmail renders an id-less accordion', () => {
-		const html = renderAmpEmail([idless('accordion', { sections: [{ title: 'Amp', items: [] }] })]);
-		expect(html).toContain('Amp');
 	});
 });
