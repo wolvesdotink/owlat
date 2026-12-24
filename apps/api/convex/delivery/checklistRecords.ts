@@ -6,7 +6,7 @@ import type { Doc } from '../_generated/dataModel';
 import { getOptional } from '../lib/env';
 import { returnPathProviderFor } from '../domains/returnPathProviders';
 import { OWN_SENDING_DOMAIN_PROVIDER_KIND } from '../domains/providers';
-import { RETURN_PATH_MX_PRIORITY } from '../domains/spf';
+import { DEFAULT_SPF_QUALIFIER, isSpfQualifier, RETURN_PATH_MX_PRIORITY } from '../domains/spf';
 import { checklistTraits } from './checklistTraits';
 
 export type ChecklistDnsRecord = {
@@ -27,24 +27,25 @@ export function absoluteDnsRecordName(record: ChecklistDnsRecord, domain: string
 const SPF_REDIRECT_TERM_RE = /(?:^|\s)redirect=/i;
 
 /**
- * The readiness checklist requires a terminal hard-fail policy. Domain
- * registration may retain a staged soft-fail value while addresses settle, so
- * the checklist must show the exact hardened replacement it will verify:
+ * The SPF value the checklist tells the operator to publish. A record ending in
+ * `~all` or `-all` is shown as it is, the same value the Domains page shows. The
+ * check does not pass on a weaker ending or on none, so such a stored record is
+ * shown with the ending the generator defaults to:
  *
- *   - a trailing `~all` / `?all` / `+all` / bare `all` becomes `-all`;
- *   - an SPF record with no trailing `all` gets ` -all` appended;
+ *   - a trailing `?all` / `+all` / bare `all` becomes `~all`;
+ *   - an SPF record with no trailing `all` gets ` ~all` appended;
  *   - a record that delegates its policy with `redirect=` is returned
  *     unchanged, because any `all` mechanism disables the redirect
- *     (RFC 7208 §6.1) — the hard fail has to be set on the redirect target;
+ *     (RFC 7208 §6.1) — the ending has to be set on the redirect target;
  *   - a value that is not an SPF record is returned unchanged.
  */
-export function hardenedSpfRecordValue(value: string): string {
+export function verifiableSpfRecordValue(value: string): string {
 	const trimmed = value.trim();
 	const qualifier = spfTrailingAllQualifier(trimmed);
-	if (qualifier === '-all') return trimmed;
-	if (qualifier !== null) return trimmed.replace(/\S+$/, '-all');
+	if (isSpfQualifier(qualifier)) return trimmed;
+	if (qualifier !== null) return trimmed.replace(/\S+$/, DEFAULT_SPF_QUALIFIER);
 	if (!isSpfRecord(trimmed) || SPF_REDIRECT_TERM_RE.test(trimmed)) return trimmed;
-	return `${trimmed} -all`;
+	return `${trimmed} ${DEFAULT_SPF_QUALIFIER}`;
 }
 
 /** Where the SPF record that `domain.spf` judges lives, and its index in `mailFrom` if there. */
@@ -109,7 +110,7 @@ export function domainSetupValuesForItem(
 		case 'domain.spf': {
 			const source = checklistSpfSource(domain);
 			records = source
-				? [{ ...source.record, value: hardenedSpfRecordValue(source.record.value) }]
+				? [{ ...source.record, value: verifiableSpfRecordValue(source.record.value) }]
 				: [];
 			break;
 		}

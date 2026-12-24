@@ -108,7 +108,7 @@ export const DELIVERABILITY_NEXT_ACTIONS: Record<DeliverabilityCheckId, string> 
 	'deployment.ipv6_aaaa': 'Publish the exact AAAA record for the IPv6 PTR hostname.',
 	'deployment.ipv6_spf': 'Add the exact sending address as an SPF ip6 mechanism.',
 	'deployment.ipv6_pool': 'Enable IPv6 only after every preceding IPv6 proof passes.',
-	'domain.spf': 'Publish the exact SPF TXT value shown, ending in -all.',
+	'domain.spf': 'Publish the exact SPF TXT value shown, ending in ~all or -all.',
 	'domain.dkim': 'Publish every DKIM selector exactly as shown by Owlat.',
 	'domain.dmarc': 'Publish the shown DMARC policy after SPF and DKIM pass.',
 	'domain.return_path': 'Publish the displayed return-path MX and SPF records.',

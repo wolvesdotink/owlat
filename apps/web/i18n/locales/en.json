@@ -20792,7 +20792,7 @@
 						"title": "Keep complaints below receiver limits"
 					},
 					"spf": {
-						"impact": "SPF authorizes Owlat and rejects unauthorized senders using your domain.",
+						"impact": "SPF authorizes Owlat and helps receivers spot other senders using your domain.",
 						"title": "Tell the world who may send for your domain"
 					},
 					"tls_rpt": {

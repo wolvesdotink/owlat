@@ -45,10 +45,31 @@ describe('domain checklist validation', () => {
 	beforeEach(() => vi.mocked(runDnsLookups).mockReset());
 	afterEach(() => vi.unstubAllEnvs());
 
-	it.each(['~all', '?all', 'all', 'redirect=_spf.example.com'])(
-		'retries a live non-strict SPF policy ending in %s before failing',
+	it.each(['~all', '-all', '~all exp=explain.example.com'])(
+		'passes a live SPF record ending in %s, the record the Domains page shows',
+		async (ending) => {
+			const policy = `v=spf1 include:sender.example ${ending}`;
+			vi.mocked(runDnsLookups).mockResolvedValue({
+				spf: { verified: true, foundValue: policy },
+			} as never);
+			await expect(
+				observeDomainCheck(
+					{} as never,
+					'domain.spf',
+					context({}, { spf: { type: 'TXT', host: '@', value: policy } }),
+					true
+				)
+			).resolves.toMatchObject({
+				status: 'pass',
+				diagnostic: 'SPF is live and authorizes your sending hosts.',
+			});
+		}
+	);
+
+	it.each(['?all', '+all', 'all', 'redirect=_spf.example.com', ''])(
+		'retries a live SPF policy ending in "%s" before failing',
 		async (qualifier) => {
-			const policy = `v=spf1 include:sender.example ${qualifier}`;
+			const policy = `v=spf1 include:sender.example ${qualifier}`.trim();
 			vi.mocked(runDnsLookups).mockResolvedValue({
 				spf: { verified: true, foundValue: policy },
 			} as never);
@@ -61,7 +82,7 @@ describe('domain checklist validation', () => {
 				)
 			).resolves.toMatchObject({
 				status: 'pending-dns',
-				diagnostic: expect.stringContaining('must end in -all'),
+				diagnostic: expect.stringContaining('must end in ~all or -all'),
 			});
 			await expect(
 				observeDomainCheck(
@@ -74,7 +95,7 @@ describe('domain checklist validation', () => {
 		}
 	);
 
-	it('verifies the strict SPF replacement shown for a staged soft-fail record', async () => {
+	it('passes a published -all record when the generated one ends in ~all', async () => {
 		vi.mocked(runDnsLookups).mockResolvedValue({
 			spf: {
 				verified: true,
@@ -142,13 +163,18 @@ describe('domain checklist validation', () => {
 			);
 		});
 
-		it('holds the return-path SPF record to the same -all rule as an apex record', async () => {
+		it('holds the return-path SPF record to the same rule as an apex record', async () => {
 			vi.mocked(runDnsLookups).mockResolvedValue(lookups(bounceSpf) as never);
+			await expect(
+				observeDomainCheck({} as never, 'domain.spf', bounceContext(), false)
+			).resolves.toMatchObject({ status: 'pass' });
+
+			vi.mocked(runDnsLookups).mockResolvedValue(lookups('v=spf1 ip4:203.0.113.10 ?all') as never);
 			await expect(
 				observeDomainCheck({} as never, 'domain.spf', bounceContext(), false)
 			).resolves.toMatchObject({
 				status: 'pending-dns',
-				diagnostic: expect.stringContaining('must end in -all'),
+				diagnostic: expect.stringContaining('must end in ~all or -all'),
 			});
 			await expect(
 				observeDomainCheck({} as never, 'domain.spf', bounceContext(), true)
