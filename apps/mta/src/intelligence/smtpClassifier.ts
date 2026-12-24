@@ -28,7 +28,7 @@ import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting
  * behaviour change here.
  */
 export type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
-import type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
+import type { BounceCause, SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 
 export interface SmtpClassification {
 	/** Failure category */
@@ -40,11 +40,10 @@ export interface SmtpClassification {
 	/** Whether to count this as a bounce for circuit breaker purposes */
 	countAsBounce: boolean;
 	/**
-	 * Set when a permanent refusal says in words that the recipient does not
-	 * exist. It names the recipient where the reply has no enhanced code to do it
-	 * (`bounceCause.ts`).
+	 * Whom an `unknown` reply names in words, for receivers that send no enhanced
+	 * code to do it (`bounceCause.ts`).
 	 */
-	recipientUnknown?: true;
+	namedParty?: BounceCause;
 	/**
 	 * Short operator-facing explanation of what the receiver said and what we
 	 * did about it — recognized provider feedback, or a remote-requested retry
@@ -136,10 +135,10 @@ const POLICY_REJECT_PATTERNS =
 
 // How United Internet (GMX, WEB.DE, mail.com, IONOS) words a refusal of the
 // sender. It sends no enhanced codes, and its 550s open with the same "mailbox
-// unavailable" line as an unknown user. Read on a 5xx only: its 4xx replies ask
-// for a retry, and a policy verdict would end the message.
+// unavailable" line as an unknown user. Only a 5xx becomes a policy verdict: its
+// 4xx replies ask for a retry, and that verdict would end the message.
 const UNITED_INTERNET_POLICY_PATTERNS =
-	/reject due to policy restrictions|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
+	/reject due to policy restrictions|rejected due to policy violations|ip address is (?:block listed|blacklisted)|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
 
 // A recipient that does not exist, in words. "Mailbox unavailable" is left out:
 // it is RFC 5321's stock text for every 550, policy refusals included.
@@ -155,6 +154,12 @@ const MAILBOX_FULL_PATTERNS =
 	/mailbox.*full|over.*quota|quota.*exceeded|insufficient.*storage|disk.*full|storage.*limit|no space/i;
 
 /**
+ * How much of a reply the patterns read. Several backtrack quadratically over one
+ * long line, and a DSN quotes a remote reply of any length.
+ */
+const MAX_CLASSIFIED_LENGTH = 4096;
+
+/**
  * Classify an SMTP error response for optimal retry behavior
  *
  * @param smtpCode - SMTP response code (4xx or 5xx)
@@ -167,8 +172,9 @@ export function classifySmtpResponse(
 	enhancedCode?: string,
 	providerKey: DestinationProviderKey = 'other'
 ): SmtpClassification {
-	const text = response.toLowerCase();
+	const text = response.slice(0, MAX_CLASSIFIED_LENGTH).toLowerCase();
 	const permanent = smtpCode !== undefined && smtpCode >= 500;
+	const unitedInternetPolicy = UNITED_INTERNET_POLICY_PATTERNS.test(text);
 	const providerSignatures = PROVIDER_FEEDBACK.filter(
 		(signature) => signature.provider === providerKey
 	);
@@ -243,10 +249,7 @@ export function classifySmtpResponse(
 	}
 
 	// Policy rejection (SPF/DKIM/DMARC): permanent
-	if (
-		POLICY_REJECT_PATTERNS.test(text) ||
-		(permanent && UNITED_INTERNET_POLICY_PATTERNS.test(text))
-	) {
+	if (POLICY_REJECT_PATTERNS.test(text) || (permanent && unitedInternetPolicy)) {
 		return {
 			category: 'policy_rejected',
 			retryable: false,
@@ -262,7 +265,7 @@ export function classifySmtpResponse(
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
-			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
+			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { namedParty: 'recipient' as const } : {}),
 		};
 	}
 
@@ -272,6 +275,7 @@ export function classifySmtpResponse(
 			retryable: true,
 			suggestedDelayMs: 30_000, // 30 seconds (default)
 			countAsBounce: false,
+			...(unitedInternetPolicy ? { namedParty: 'sender' as const } : {}),
 		};
 	}
 

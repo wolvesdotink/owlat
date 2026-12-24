@@ -787,15 +787,25 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 		expect(bouncedEvent(effects).bounceCause).toBeUndefined();
 	});
 
-	it('keeps retrying a temporary United Internet policy refusal', () => {
+	it.each(['Reject due to policy restrictions.', 'Rejected due to policy violations'])(
+		"keeps retrying a temporary United Internet refusal (%s) as the sender's",
+		(response) => {
+			const outcome = classifyResult(rejection({ smtpCode: 450, response, smtpPhase: 'rcpt' }));
+			expect(reduce(outcome, makeCtx()).defer).toBeDefined();
+			// The cause a message carries if it expires on these deferrals.
+			expect(dispatchOutcomeCause(outcome)).toBe('sender');
+		}
+	);
+
+	it('keeps a recipient whose server failed to verify the sender', () => {
 		const outcome = classifyResult(
 			rejection({
-				smtpCode: 450,
-				response: 'Requested mail action not taken\nReject due to policy restrictions.',
+				smtpCode: 550,
+				response: '550 Sender verify failed: no such user',
 				smtpPhase: 'rcpt',
 			})
 		);
-		expect(reduce(outcome, makeCtx()).defer).toBeDefined();
+		expect(dispatchOutcomeCause(outcome)).toBe('sender');
 	});
 
 	it("a mailbox reported full after DATA stays the recipient's", () => {
@@ -815,6 +825,13 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 		};
 		const { effects } = reduce(classifyResult(nullMx), makeCtx());
 		expect(effects.at(-1)?.kind).toBe('suppress_recipient');
+	});
+});
+
+describe('classifySmtpResponse — bounded input', () => {
+	it('reads only the start of an overlong reply', () => {
+		expect(classifySmtpResponse(550, `${'x'.repeat(10)} spam`).category).toBe('content_rejected');
+		expect(classifySmtpResponse(550, `${'x'.repeat(4096)} spam`).category).toBe('unknown');
 	});
 });
 

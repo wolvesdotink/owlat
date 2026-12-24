@@ -278,6 +278,20 @@ describe('classifyBounce', () => {
 			}
 		);
 
+		it.each([
+			{
+				status: '5.0.0',
+				diagnostic:
+					'554-gmx.net (mxgmx104) Nemesis ESMTP Service not available 554-No SMTP service 554-IP address is block listed.',
+			},
+			{ status: '4.4.7', diagnostic: '450 Reject due to policy restrictions.' },
+		])(
+			"a United Internet refusal under Status: $status ($diagnostic) is the sender's",
+			({ status, diagnostic }) => {
+				expect(classifyBounce(`Report.\n${dsn(status, diagnostic)}`).bounceCause).toBe('sender');
+			}
+		);
+
 		it('a non-smtp Diagnostic-Code never decides the cause', () => {
 			const result = classifyBounce(
 				[
