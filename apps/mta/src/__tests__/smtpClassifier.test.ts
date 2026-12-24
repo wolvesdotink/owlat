@@ -220,6 +220,7 @@ describe('Enhanced SMTP response classifier', () => {
 			],
 			['451 4.7.1 Greylisted, not blocked. Please try again later'],
 			['451 4.7.1 mx-antispam.example.net: please try again later'],
+			['451 4.7.1 Temporary DNSBL lookup failure, please try again later'],
 		])('retries early: %s', (response) => {
 			expect(classifySmtpResponse(450, response)).toMatchObject({
 				category: 'greylisted',

@@ -187,7 +187,7 @@ const NAMED_GREYLIST_PATTERN = /gr[ea]ylist/;
 // Bare "blocked" and "spam" are left out: receivers use them about one mailbox
 // and in the host names of their filters.
 const SENDER_BLOCK_PATTERNS =
-	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|\b(?:dns|r)bl\b|spamhaus|unsolicited|\breputation\b/;
+	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|unsolicited|\breputation\b/;
 
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =
