@@ -112,7 +112,7 @@ export type CampaignPauseReason = Infer<typeof campaignPauseReasonValidator>;
  * A sending campaign that paused itself (`campaigns/pauseGuard.ts`), with the
  * numbers it did so on. The campaign stays `sending`; its mail waits until a
  * person resumes it or the hold runs out. It stays on a campaign whose hold ran
- * out, so its report can say why the rest was not mailed.
+ * out, so a walk that ended there can name its cause (`campaignSendHold`).
  */
 export const campaignSendPauseValidator = v.object({
 	reason: campaignPauseReasonValidator,

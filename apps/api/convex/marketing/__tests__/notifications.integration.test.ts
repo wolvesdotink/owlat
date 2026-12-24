@@ -363,6 +363,13 @@ describe('a campaign that paused itself', () => {
 			}),
 		]);
 
+		// A pause after a resume brings its own notice; this one is about the first.
+		await t.run((ctx) =>
+			ctx.db.patch(campaignId, {
+				sendPause: { reason: 'complaints', pausedAt: NOW + 60_000, sent: 200, count: 5 },
+			})
+		);
+		expect(await t.query(api.marketing.notifications.listRecent, {})).toEqual([]);
 		await t.run((ctx) => ctx.db.patch(campaignId, { sendPause: undefined }));
 		expect(await t.query(api.marketing.notifications.listRecent, {})).toEqual([]);
 	});

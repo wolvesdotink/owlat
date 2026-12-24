@@ -27,6 +27,7 @@ import { recordAuditLog } from '../lib/auditLog';
 import type { CampaignPauseReason } from '../lib/validators/campaigns';
 import { scheduleMarketingNotice } from '../marketing/noticeEvents';
 import { readSendJob } from './sendJob';
+import { testFractionForSplit } from './sendVariantSplit';
 import { bumpCampaignStats } from './statShards';
 
 const PAUSE_GUARD_USER = 'system:campaign_pause_guard';
@@ -83,7 +84,11 @@ export function decideCampaignPause(
  * would be untrue.
  */
 async function hasMailToHold(ctx: MutationCtx, campaign: Doc<'campaigns'>): Promise<boolean> {
-	if (campaign.isABTest && campaign.abTestStatus !== 'winner_selected') return true;
+	const isRemainderWaiting =
+		campaign.isABTest &&
+		campaign.abTestStatus !== 'winner_selected' &&
+		testFractionForSplit(campaign.abTestConfig?.splitPercentage ?? 0) < 1;
+	if (isRemainderWaiting) return true;
 	if ((await readSendJob(ctx, campaign._id))?.phase === 'resolving') return true;
 	const waiting = await ctx.db
 		.query('emailSends')

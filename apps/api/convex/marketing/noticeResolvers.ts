@@ -472,12 +472,13 @@ export async function noticeLiveness(
 			// holding a refusal is what keeps it true.
 			return isNotStartedCurrent(campaign, campaign?.startRefusal?.refusedAt) ? LIVE : null;
 		}
-		case 'campaign_paused':
-			// Holds until someone resumes the campaign or it ends.
-			return notice.campaignId !== undefined &&
-				activeSendPause(await getLive(ctx, notice.campaignId)) !== null
-				? LIVE
-				: null;
+		case 'campaign_paused': {
+			if (notice.campaignId === undefined) return null;
+			// Holds until someone resumes the campaign or it ends; a later pause has
+			// a notice of its own.
+			const pause = activeSendPause(await getLive(ctx, notice.campaignId));
+			return pause && notice.createdAt >= pause.pausedAt ? LIVE : null;
+		}
 		case 'delivery_hold': {
 			if (notice.name === undefined) return null;
 			const liveUntil = await breakerOpenUntil(ctx, notice.name, now);

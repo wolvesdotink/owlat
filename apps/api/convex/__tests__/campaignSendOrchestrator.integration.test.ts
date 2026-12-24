@@ -1792,6 +1792,48 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			expect(await pauseOf()).toMatchObject({ reason: 'complaints', sent: 200, count: 5 });
 		});
 
+		it('keeps an A/B test open until its whole test group is mailed', async () => {
+			const t = convexTest(schema, modules);
+			const data = await setupWalker(t, 6);
+			const { campaignId } = data;
+			await t.run((ctx) =>
+				ctx.db.patch(campaignId, {
+					isABTest: true,
+					abTestStatus: 'testing',
+					// Everyone is in the test group, so the winner phase mails nobody.
+					abTestConfig: {
+						testType: 'subject',
+						splitPercentage: 50,
+						winnerCriteria: 'open_rate',
+						testDuration: 1,
+						variantBSubject: 'B',
+					},
+				})
+			);
+			await enableFeatures(t, ['campaigns']);
+			await seedCapacity(t, 2);
+			await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await countSent(t, campaignId, 1000);
+			await complain(t, campaignId, 5);
+			await sweep(t);
+
+			const pickWinner = () =>
+				t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId });
+			expect(await pickWinner()).toEqual({ skipped: true });
+			await expect(
+				t.mutation(api.campaigns.abTest.declareABTestWinner, { campaignId, winner: 'A' })
+			).rejects.toThrow(/test group/);
+
+			await t.mutation(api.campaigns.sendPause.resume, { campaignId });
+			await nextDayHop(t, campaignId);
+			await nextDayHop(t, campaignId);
+			const mailed = await sendsOfAudience(t, campaignId);
+			expect(mailed).toHaveLength(6);
+			expect(new Set(mailed).size).toBe(6);
+			expect(await pickWinner()).toMatchObject({ skipped: false });
+		});
+
 		it('ends without the rest when nobody resumes it, and says why', async () => {
 			const t = convexTest(schema, modules);
 			const { campaignId } = await startDayOne(t, 1000);
