@@ -50,9 +50,13 @@ function urlsInHtml(html: string): Span[] {
 	return spans;
 }
 
-/** The URL a plain text ends with, or '' when its last word holds none. */
+/**
+ * The URL a plain text ends with, or '' when its last word holds none. A label
+ * such as `Hotel:` or `Tel:` is prose, so `tel:` and `mailto:` count only as a
+ * lowercase word of their own.
+ */
 const urlAtEndOf = (text: string): string =>
-	/(?:https?:\/\/|mailto:|tel:)\S*$/i.exec(text)?.[0] ?? '';
+	/(?:[hH][tT]{2}[pP][sS]?:\/\/|(?<![\p{L}\p{N}])(?:mailto|tel):)\S*$/u.exec(text)?.[0] ?? '';
 
 /** Nothing yet, or no further than the host. */
 const URL_START = /^\s*(?:(?:[a-z][a-z\d+.-]*:)?\/\/[^/\\]*|[^:/\\]*)$/i;
@@ -73,7 +77,8 @@ function encodeForUrl(value: string, url: string): string {
 	// The encoders throw on half of a surrogate pair.
 	const text = value.replace(/\p{Surrogate}/gu, '\ufffd');
 	// A path keeps its slashes, and an address or phone number its `@` and `+`.
-	// Quotes and parentheses would end a CSS `url()` or a link in the text part.
+	// A quote would end a CSS `url()`, and in a query so would a parenthesis,
+	// which also ends a link in the text part.
 	return inPath
 		? encodeURI(text).replace(/[?#']/g, percent)
 		: encodeURIComponent(text).replace(/['()]/g, percent);

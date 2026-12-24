@@ -759,6 +759,9 @@ describe('personalize — a variable inside a URL', () => {
 		);
 		expect(text('Open ({{url}})')).toBe(`Open (${values.url})`);
 		expect(text('A/{{firstName}}')).toBe('A/Tom & Jo #1');
+		// A label can end in a scheme's name.
+		expect(text('Hotel:{{firstName}} Tel:{{firstName}}')).toBe('Hotel:Tom & Jo #1 Tel:Tom & Jo #1');
+		expect(text('Call (tel:{{firstName}})')).toBe('Call (tel:Tom%20&%20Jo%20%231)');
 	});
 
 	it('leaves the subject alone', () => {
