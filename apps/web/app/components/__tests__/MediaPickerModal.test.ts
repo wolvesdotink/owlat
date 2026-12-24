@@ -53,6 +53,7 @@ beforeEach(() => {
 	}));
 	vi.stubGlobal('uploadFileToStorage', uploadFileToStorage);
 	vi.stubGlobal('requireConvex', () => ({ query: getStorageUrl }));
+	vi.stubGlobal('usePermissions', () => ({ can: () => true }));
 	vi.stubGlobal('formatCompactFileSize', (bytes: number) => `${bytes} B`);
 });
 
@@ -144,5 +145,26 @@ describe('MediaPickerModal and the slow-save episode', () => {
 		await vi.advanceTimersByTimeAsync(EPISODE_QUIET_MS);
 		expect(outcomes).toEqual(['saved']);
 		stop();
+	});
+
+	it('offers a member who may not add to the library only its images', () => {
+		vi.stubGlobal('usePermissions', () => ({
+			can: (permission: string) => permission !== 'media:manage',
+		}));
+		const wrapper = mount(MediaPickerModal, {
+			props: { open: true },
+			global: {
+				plugins: [createTestI18n()],
+				components: { UiTabs },
+				stubs: {
+					UiInput: true,
+					UiSpinner: true,
+					UiModal: { template: '<div><slot /></div>' },
+					UiButton: { template: '<button><slot /></button>' },
+				},
+			},
+		});
+		expect(wrapper.findAll('[role="tab"]')).toHaveLength(0);
+		expect(wrapper.text()).toContain('Owners and admins can add to the media library.');
 	});
 });

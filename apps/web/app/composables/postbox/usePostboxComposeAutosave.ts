@@ -340,11 +340,10 @@ export function usePostboxComposeAutosave(opts: AutosaveOptions) {
 	function persistRestored(
 		restored: ReturnType<typeof snapshot> & { bodyBlocks: string }
 	): Promise<BackendOperationResult<Id<'mailDrafts'>>> {
-		const { bodyBlocks: _blocks, ...wire } = restored;
-		const acknowledgedWire = {
-			...wire,
-			bodyBlocks: restored.composerMode === 'full' ? restored.bodyBlocks : undefined,
-		};
+		// As the live fields read back (composeDraftFields): simple mode without
+		// a design leaves the empty list out.
+		const isBlank = restored.composerMode === 'simple' && restored.bodyBlocks === '[]';
+		const acknowledgedWire = { ...restored, bodyBlocks: isBlank ? undefined : restored.bodyBlocks };
 		return enqueue(() =>
 			write(
 				() => restored,

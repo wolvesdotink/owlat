@@ -99,6 +99,7 @@ beforeEach(() => {
 	vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en'), te: () => true }));
 	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 	vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn() }));
+	vi.stubGlobal('usePermissions', () => ({ can: () => true }));
 	vi.stubGlobal('useUnsavedChanges', () => ({
 		showDialog: ref(false),
 		confirmDiscard: vi.fn(),

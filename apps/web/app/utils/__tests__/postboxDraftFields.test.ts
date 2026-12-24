@@ -46,11 +46,19 @@ function fieldRefs(mode: DraftComposerMode) {
 }
 
 describe('composeDraftFields', () => {
-	it('serialises bodyBlocks only in full mode', () => {
-		expect(composeDraftFields(fieldRefs('full')).bodyBlocks).toBe(JSON.stringify(BLOCKS));
-		const simple = composeDraftFields(fieldRefs('simple'));
-		expect(simple.bodyBlocks).toBeUndefined();
-		expect(simple.composerMode).toBe('simple');
+	it.each(['full', 'simple'] as const)('serialises a design in %s mode', (mode) => {
+		const fields = composeDraftFields(fieldRefs(mode));
+		expect(fields.bodyBlocks).toBe(JSON.stringify(BLOCKS));
+		expect(fields.composerMode).toBe(mode);
+	});
+
+	it('writes an empty list only in full mode, so plain writing clears no stored blocks', () => {
+		const empty = (mode: DraftComposerMode) => ({
+			...fieldRefs(mode),
+			bodyBlocks: ref<EditorBlock[]>([]),
+		});
+		expect(composeDraftFields(empty('full')).bodyBlocks).toBe('[]');
+		expect(composeDraftFields(empty('simple')).bodyBlocks).toBeUndefined();
 	});
 
 	it('copies the recipient lists, so a later edit cannot reach the snapshot', () => {
@@ -177,12 +185,8 @@ describe('autosave and offline payload share one snapshot; the mirror reads it b
 	it.each(['simple', 'full'] as const)('in %s mode', async (mode) => {
 		const { saved, mirrored, queued } = await captureAll(mode);
 
-		// The row the save leaves behind (a simple-mode save keeps the stored
-		// blocks, which are the composer's) reads back equal to the mirror.
-		const row = mirrorFieldsOfRow({
-			...(saved as Record<string, never>),
-			bodyBlocks: (saved['bodyBlocks'] as string | undefined) ?? JSON.stringify(BLOCKS),
-		});
+		// The row the save leaves behind reads back equal to the mirror.
+		const row = mirrorFieldsOfRow(saved as Record<string, never>);
 		expect(mirrorFieldsEqual(mirrored, row)).toBe(true);
 		expect(mirrored.subject).toBe('Quarterly numbers (final)');
 		expect(mirrored.bodyBlocks).toBe(canonicalBlocks(BLOCKS));

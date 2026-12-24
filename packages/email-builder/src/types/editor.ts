@@ -21,7 +21,7 @@ export interface EmailBuilderBrand {
 /**
  * Email builder mode
  */
-export type EmailBuilderMode = 'email' | 'block';
+export type EmailBuilderMode = 'email' | 'block' | 'compose';
 
 /**
  * Email builder configuration
@@ -47,7 +47,13 @@ export interface EmailBuilderConfig {
 	showMandatoryUnsubscribeFooter?: boolean;
 	/** Hide the subject field (default: true). Set to false to show subject field in editor header. */
 	hideSubject?: boolean;
-	/** Editor mode: 'email' for full email templates, 'block' for saved blocks */
+	/**
+	 * Editor mode: 'email' for full email templates, 'block' for saved blocks,
+	 * 'compose' for the body of a message whose composer owns the subject, saving,
+	 * leaving and sending. 'compose' leaves out the controls only a page can
+	 * answer (back, name, save, focus mode, send test) and the canvas colour,
+	 * which a message does not store.
+	 */
 	mode?: EmailBuilderMode;
 	/**
 	 * Show the settings gear button in the editor header (default: false).
@@ -74,8 +80,11 @@ export interface ImageUploadResult {
  * Handlers for backend integration
  */
 export interface EmailBuilderHandlers {
-	/** Upload image and return URL */
-	uploadImage: (file: File) => Promise<ImageUploadResult>;
+	/**
+	 * Upload image and return URL. Without it the canvas leaves a pasted image to
+	 * the host.
+	 */
+	uploadImage?: (file: File) => Promise<ImageUploadResult>;
 	/** Pick an image from the media library (optional). Calls onSelect with the result. */
 	pickFromMediaLibrary?: (onSelect: (result: ImageUploadResult) => void) => void;
 	/** Saved blocks integration (optional) */
@@ -84,9 +93,9 @@ export interface EmailBuilderHandlers {
 		/**
 		 * Persist a block as a saved block. Resolve only once it is stored; reject
 		 * on any failure (after surfacing it to the user) so the builder keeps its
-		 * save dialog open with the entered name.
+		 * save dialog open with the entered name. Left out, saving is not offered.
 		 */
-		save: (block: { name: string; content: EditorBlock[] }) => Promise<void>;
+		save?: (block: { name: string; content: EditorBlock[] }) => Promise<void>;
 	};
 	/** Error callback for surfacing upload failures and other errors to the host app (optional) */
 	onError?: (message: string) => void;

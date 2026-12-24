@@ -131,6 +131,7 @@ export function useBuilderInsertCommands({
 
 	// Paste image handler: create image block and upload
 	async function handlePasteImage(file: File) {
+		if (!handlers.uploadImage) return;
 		const newBlock = handleAddBlock('image');
 		try {
 			const result = await handlers.uploadImage(file);

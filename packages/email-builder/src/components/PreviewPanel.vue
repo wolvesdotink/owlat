@@ -34,6 +34,8 @@ const props = defineProps<{
 	diffAvailable?: boolean;
 	renderOptions?: Partial<PreviewRenderOptions>;
 	darkMode?: boolean;
+	/** The host sends test emails (it handles `send-test`). */
+	showSendTest?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -77,7 +79,7 @@ const emit = defineEmits<{
 			:show-device-controls="true"
 			:show-code-view="true"
 			:auto-analyze="true"
-			:show-send-test="true"
+			:show-send-test="props.showSendTest"
 			:show-render-options="true"
 			class="flex-1 min-h-0"
 			@send-test="emit('send-test')"

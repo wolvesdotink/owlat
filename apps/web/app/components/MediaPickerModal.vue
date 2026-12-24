@@ -19,6 +19,8 @@ const props = withDefaults(
 		accept?: string;
 		/** Whether to allow any file type (overrides accept) */
 		allowAllFiles?: boolean;
+		/** What to know before uploading, shown under the upload field. */
+		uploadNote?: string;
 	}>(),
 	{
 		accept: 'image/jpeg,image/png,image/gif,image/webp,image/svg+xml',
@@ -41,6 +43,9 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// Every member picks from the library; adding to it is refused without this.
+const { can } = usePermissions();
+const canUpload = computed(() => can('media:manage'));
 
 const resolvedAccept = computed(() => (props.allowAllFiles ? '*/*' : props.accept));
 // The default title is a message, so it is resolved here rather than frozen as
@@ -193,6 +198,7 @@ const getFileIcon = (mimeType: string) => {
 	<UiModal :open="open" :title="resolvedTitle" size="xl" @update:open="emit('update:open', $event)">
 		<!-- Tabs -->
 		<UiTabs
+			v-if="canUpload"
 			class="mb-4"
 			:model-value="activeTab"
 			:tabs="tabOptions"
@@ -201,7 +207,10 @@ const getFileIcon = (mimeType: string) => {
 		/>
 
 		<!-- Library tab -->
-		<div v-if="activeTab === 'library'" v-bind="tabPanelAttrs(tabPanelId, tabOptions, activeTab)">
+		<div
+			v-if="!canUpload || activeTab === 'library'"
+			v-bind="canUpload ? tabPanelAttrs(tabPanelId, tabOptions, activeTab) : {}"
+		>
 			<!-- Search -->
 			<div class="mb-4">
 				<UiInput
@@ -221,7 +230,9 @@ const getFileIcon = (mimeType: string) => {
 				{{
 					searchQuery
 						? t('components.mediaPickerModal.emptySearch')
-						: t('components.mediaPickerModal.empty')
+						: canUpload
+							? t('components.mediaPickerModal.empty')
+							: t('components.mediaPickerModal.emptyReadOnly')
 				}}
 			</div>
 
@@ -303,6 +314,7 @@ const getFileIcon = (mimeType: string) => {
 					@change="handleFileInput"
 				/>
 			</div>
+			<p v-if="uploadNote" class="mt-3 text-xs text-text-tertiary">{{ uploadNote }}</p>
 		</div>
 	</UiModal>
 </template>

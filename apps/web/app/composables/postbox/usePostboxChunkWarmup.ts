@@ -17,7 +17,7 @@
  * (`<Lazy…>`) in the app, so the list cannot drift back to no-ops.
  *
  * Deliberately excluded: the Designer-mode `@owlat/email-builder` chunk, which
- * stays lazy (it is large and rarely used) — see PostboxComposer.vue.
+ * stays lazy (it is large and rarely used) — see PostboxComposerBody.vue.
  *
  * The loaders and the idle scheduler are injectable so the trigger logic can be
  * unit-tested without touching Vite's real dynamic imports or the DOM.

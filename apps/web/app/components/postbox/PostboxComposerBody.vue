@@ -3,8 +3,8 @@
  * The mailbox composer's body: the basic editor in Simple mode, the full email
  * builder in Designer mode, and a skeleton while a reopened draft's body loads.
  *
- * Mounted for the composer's whole life (only its branches switch), so the
- * designer's name and canvas colour survive a round trip through Simple mode.
+ * The designer is a chunk of its own, loaded when it is first opened: it
+ * brings the whole email builder with it.
  */
 import type { EditorBlock } from '@owlat/email-builder';
 import type { ComposerMode, ComposerSeed } from '~/composables/postbox/usePostboxCompose';
@@ -14,13 +14,9 @@ import type {
 	EditorSnippet,
 	SnippetInsertOptions,
 } from '~/composables/postbox/usePostboxSnippetPicker';
-import { SIMPLE_BLOCK_TYPES } from '~/composables/postbox/postboxBlockTypes';
-import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import UiSkeletonText from '@owlat/ui/components/ui/SkeletonText.vue';
 
-const EmailBuilder = defineAsyncComponent(() =>
-	import('@owlat/email-builder').then((m) => m.EmailBuilder)
-);
+const PostboxComposerDesigner = defineAsyncComponent(() => import('./PostboxComposerDesigner.vue'));
 
 const props = defineProps<{
 	mailboxId: ComposerSeed['mailboxId'];
@@ -38,27 +34,16 @@ const props = defineProps<{
 	bindEditor: (editor: BasicEditorHandle | null) => void;
 }>();
 
+const emit = defineEmits<{ (e: 'return-to-writing'): void }>();
+
 const bodyHtml = defineModel<string>('bodyHtml', { required: true });
 const bodyBlocks = defineModel<EditorBlock[]>('bodyBlocks', { required: true });
 const subject = defineModel<string>('subject', { required: true });
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 // Inline ghost-text autocomplete: gated by the `ai` flag AND the per-user
 // toggle; the subject line is the bounded thread context for the prompt.
 const { ghostSuggestionsEnabled } = usePostboxGhostGate();
-
-const composerName = ref(
-	t('components.postbox.postboxComposer.composerName', {
-		timestamp: new Date().toLocaleString(locale.value),
-	})
-);
-const backgroundColor = ref('#ffffff');
-
-const builderConfig = computed(() => ({
-	hideSubject: true,
-	assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
-	blockTypes: props.composerMode === 'simple' ? SIMPLE_BLOCK_TYPES : undefined,
-}));
 
 function bindEditorRef(editor: unknown) {
 	props.bindEditor(editor as BasicEditorHandle | null);
@@ -94,18 +79,10 @@ function bindEditorRef(editor: unknown) {
 		:snippets="snippets"
 		:snippet-insert="snippetInsert"
 	/>
-	<EmailBuilder
+	<PostboxComposerDesigner
 		v-else
-		:blocks="bodyBlocks"
-		:subject="subject"
-		:name="composerName"
-		:background-color="backgroundColor"
-		:variables="[]"
-		:config="builderConfig"
-		class="h-full"
-		@update:blocks="bodyBlocks = $event"
-		@update:subject="subject = $event"
-		@update:name="composerName = $event"
-		@update:background-color="backgroundColor = $event"
+		v-model:blocks="bodyBlocks"
+		v-model:subject="subject"
+		@return-to-writing="emit('return-to-writing')"
 	/>
 </template>

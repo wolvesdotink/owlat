@@ -77,6 +77,9 @@ function shortcutTitle(description: string, fallbackKeys: string[]): string {
 	return `${label(description)} (${keys})`;
 }
 
+// The host around the canvas owns the name, saving and leaving.
+const isCompose = computed(() => props.config?.mode === 'compose');
+
 const nameLabel = computed(() =>
 	props.config?.mode === 'block' ? t('builder.header.blockName') : t('builder.header.templateName')
 );
@@ -101,7 +104,7 @@ const redoTitle = computed(() => shortcutTitle('Redo', ['Mod', 'Shift', 'Z']));
 		class="shrink-0 h-14 border-b border-border-subtle bg-bg-base flex items-center justify-between gap-2 px-2 sm:gap-3 sm:px-4"
 	>
 		<div class="flex min-w-0 flex-1 items-center gap-2 lg:gap-4">
-			<UiTooltip :text="t('builder.header.back')">
+			<UiTooltip v-if="!isCompose" :text="t('builder.header.back')">
 				<UiButton
 					variant="ghost"
 					class="!px-2 !py-2"
@@ -112,7 +115,7 @@ const redoTitle = computed(() => shortcutTitle('Redo', ['Mod', 'Shift', 'Z']));
 				</UiButton>
 			</UiTooltip>
 
-			<div class="flex min-w-0 flex-1 flex-col">
+			<div v-if="!isCompose" class="flex min-w-0 flex-1 flex-col">
 				<input
 					:value="name"
 					type="text"
@@ -155,7 +158,7 @@ const redoTitle = computed(() => shortcutTitle('Redo', ['Mod', 'Shift', 'Z']));
 			</UiSegmentedControl>
 
 			<!-- Focus Mode Toggle -->
-			<UiTooltip :text="focusModeLabel">
+			<UiTooltip v-if="!isCompose" :text="focusModeLabel">
 				<UiButton
 					:variant="isFocusMode ? 'primary' : 'ghost'"
 					class="!px-2 !py-2 max-sm:!hidden"
@@ -220,7 +223,7 @@ const redoTitle = computed(() => shortcutTitle('Redo', ['Mod', 'Shift', 'Z']));
 				</UiButton>
 			</UiTooltip>
 
-			<div class="w-px h-6 bg-border-default max-sm:hidden" />
+			<div v-if="!isCompose" class="w-px h-6 bg-border-default max-sm:hidden" />
 
 			<!-- Toolbar actions slot -->
 			<slot name="toolbar-actions" />
@@ -239,7 +242,13 @@ const redoTitle = computed(() => shortcutTitle('Redo', ['Mod', 'Shift', 'Z']));
 
 			<!-- Save Button, or the host's save status where it saves on its own -->
 			<slot name="save-status">
-				<UiButton variant="primary" size="sm" :disabled="isSaving" @click="emit('save')">
+				<UiButton
+					v-if="!isCompose"
+					variant="primary"
+					size="sm"
+					:disabled="isSaving"
+					@click="emit('save')"
+				>
 					<SpinnerIcon v-if="isSaving" class="w-4 h-4" />
 					<SaveIcon v-else class="w-4 h-4" aria-hidden="true" />
 					<span class="max-sm:sr-only">{{

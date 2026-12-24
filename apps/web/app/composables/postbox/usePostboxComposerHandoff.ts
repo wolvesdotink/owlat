@@ -16,6 +16,7 @@ export function usePostboxComposerHandoff(opts: {
 	draftId: Readonly<Ref<Id<'mailDrafts'> | null | undefined>>;
 	toAddresses: Readonly<Ref<string[]>>;
 	bodyHtml: Readonly<Ref<string>>;
+	bodyBlocks: Readonly<Ref<readonly unknown[]>>;
 	attachmentCount: () => number;
 	discard: () => Promise<unknown>;
 	emitDiscarded: () => void;
@@ -37,7 +38,10 @@ export function usePostboxComposerHandoff(opts: {
 	const snapshot = () => ({
 		draftId: opts.draftId.value ?? null,
 		toAddresses: [...opts.toAddresses.value],
-		hasContent: answerDraftHasContent(opts.bodyHtml.value, opts.attachmentCount()),
+		// A design counts in either mode: plain writing keeps it one switch away.
+		hasContent:
+			opts.bodyBlocks.value.length > 0 ||
+			answerDraftHasContent(opts.bodyHtml.value, opts.attachmentCount()),
 	});
 
 	return { handleDiscard, snapshot };

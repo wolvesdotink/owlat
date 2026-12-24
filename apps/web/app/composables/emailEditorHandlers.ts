@@ -17,8 +17,9 @@ import {
 } from '~/utils/mediaAssetReference';
 
 /**
- * The EmailBuilder handlers the email editor bridge (useEmailEditorBridge.ts)
- * injects. The two factories are pure functions of their injected mutations,
+ * The EmailBuilder handlers a host of the builder provides: the email editor
+ * bridge (useEmailEditorBridge.ts) for the editor pages, and the Postbox
+ * composer's designer (PostboxComposerDesigner.vue). The two factories are pure functions of their injected mutations,
  * so they are testable without mounting a page.
  */
 
@@ -114,10 +115,14 @@ export function createSavedBlockSaveHandler(
 /**
  * Produce the EmailBuilderHandlers the builder injects (zero config: every
  * editor page shares this rather than its own copy) and the media-picker state
- * its "pick from library" opens.
+ * its "pick from library" opens. The caller renders the picker.
+ *
+ * `uploadPastedImages: false` leaves an image pasted on the canvas to the host.
+ * Uploading one puts it in the media library, which every member can browse.
  */
-export function provideEmailEditorHandlers() {
+export function provideEmailEditorHandlers(options: { uploadPastedImages?: boolean } = {}) {
 	const { t } = useI18n();
+	const { can } = usePermissions();
 	const { run: generateUploadUrl } = useBackendOperation(api.storage.files.generateUploadUrl, {
 		label: () => t('shared.useEmailEditorBridge.getUploadUrlOperation'),
 	});
@@ -137,19 +142,22 @@ export function provideEmailEditorHandlers() {
 		showMediaPicker.value = false;
 	};
 
+	const uploadToLibrary = createUploadImageHandler({
+		generateUploadUrl: async () => {
+			const minted = await generateUploadUrl({});
+			return minted.ok ? minted.result : null;
+		},
+		getUrl: (storageId) => requireConvex().query(api.storage.files.getUrl, { storageId }),
+		createMediaAsset: async (asset) => {
+			const created = await createMediaAsset(asset);
+			return created.ok ? created.result : undefined;
+		},
+		getImageDimensions,
+	});
+	const saveBlock = createSavedBlockSaveHandler(createEmailBlock);
+
 	provideEmailBuilderHandlers({
-		uploadImage: createUploadImageHandler({
-			generateUploadUrl: async () => {
-				const minted = await generateUploadUrl({});
-				return minted.ok ? minted.result : null;
-			},
-			getUrl: (storageId) => requireConvex().query(api.storage.files.getUrl, { storageId }),
-			createMediaAsset: async (asset) => {
-				const created = await createMediaAsset(asset);
-				return created.ok ? created.result : undefined;
-			},
-			getImageDimensions,
-		}),
+		uploadImage: options.uploadPastedImages === false ? undefined : uploadToLibrary,
 		pickFromMediaLibrary: (onSelect) => {
 			mediaPickerCallback = onSelect;
 			showMediaPicker.value = true;
@@ -161,7 +169,11 @@ export function provideEmailEditorHandlers() {
 				});
 				return (result ?? []) as SavedBlock[];
 			},
-			save: createSavedBlockSaveHandler(createEmailBlock),
+			// Every member inserts saved blocks; `emailBlocks.blocks.create` refuses
+			// one without this permission. A getter: the role loads after setup.
+			get save() {
+				return can('templates:manage') ? saveBlock : undefined;
+			},
 		},
 	});
 

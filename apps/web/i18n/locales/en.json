@@ -5190,6 +5190,7 @@
 			"dropAnyFile": "Drag and drop a file, or",
 			"dropImage": "Drag and drop an image, or",
 			"empty": "No media uploaded yet. Switch to Upload tab.",
+			"emptyReadOnly": "Nothing here yet. Owners and admins can add to the media library.",
 			"emptySearch": "No media found.",
 			"getUploadUrlOperation": "Get upload URL",
 			"loadMore": "Load more",
@@ -5300,7 +5301,6 @@
 			"postboxComposer": {
 				"bodyLoading": "Message body, loading",
 				"bodyPlaceholder": "Write your message…",
-				"composerName": "Postbox compose {timestamp}",
 				"dropHint": "Drop to attach · drop in text to embed",
 				"newMessage": "New message",
 				"savedAt": "Saved {time}",
@@ -5327,6 +5327,9 @@
 				"share": "Share {filename} as a link instead",
 				"shareTitle": "Share as link instead",
 				"sizeOf": "{used} of {budget}"
+			},
+			"postboxComposerDesigner": {
+				"uploadNote": "Images you add here are kept in the media library, where everyone in your organization can see them."
 			},
 			"postboxComposerEnvelope": {
 				"alsoInclude": "Also include {names}",

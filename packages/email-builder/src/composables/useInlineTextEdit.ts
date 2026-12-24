@@ -17,6 +17,7 @@ export interface UseInlineTextEditReturn {
 	linkDialogIsEditing: Ref<boolean>;
 	enterInlineEdit: (blockId: string) => void;
 	exitInlineEdit: () => void;
+	syncInlineEdit: () => void;
 	handleInlineFormat: (command: string, value?: string) => void;
 	openLinkDialog: () => void;
 	handleLinkApply: (url: string) => void;
@@ -64,22 +65,34 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 				return;
 			}
 
-			// Belt-and-suspenders: scrub contenteditable output before it is
-			// persisted, so a pasted `<img onerror=…>`/`<script>` never reaches
-			// storage. The renderer sanitises again at the email boundary.
-			const committed = sanitizeEditorHtml(html);
-			// Closing without a change commits nothing: rewriting the block would
-			// count as an edit, and a host that held a newer server copy back
-			// while the editor was open could no longer follow it.
-			const block = activeBlock.value;
-			const unchanged =
-				block?.id === inlineEditBlockId.value &&
-				(block.content as { html?: unknown }).html === committed;
-			if (!unchanged) onUpdate(inlineEditBlockId.value, 'html', committed);
+			commitHtml(inlineEditBlockId.value, html);
 		}
 
 		inlineEditBlockId.value = null;
 		inlineEditorRef.value = null;
+	}
+
+	function commitHtml(blockId: string, html: string) {
+		// Belt-and-suspenders: scrub contenteditable output before it is
+		// persisted, so a pasted `<img onerror=…>`/`<script>` never reaches
+		// storage. The renderer sanitises again at the email boundary.
+		const committed = sanitizeEditorHtml(html);
+		// Closing without a change commits nothing: rewriting the block would
+		// count as an edit, and a host that held a newer server copy back
+		// while the editor was open could no longer follow it.
+		const block = activeBlock.value;
+		const unchanged =
+			block?.id === blockId && (block.content as { html?: unknown }).html === committed;
+		if (!unchanged) onUpdate(blockId, 'html', committed);
+	}
+
+	/**
+	 * Write the text typed so far to the block and keep the editor open. The
+	 * canvas draws the open editor from its own DOM, so the caret stays put.
+	 */
+	function syncInlineEdit() {
+		if (!inlineEditBlockId.value || !inlineEditorRef.value?.el) return;
+		commitHtml(inlineEditBlockId.value, inlineEditorRef.value.el.innerHTML);
 	}
 
 	function handleInlineFormat(command: string, value?: string) {
@@ -177,6 +190,7 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		linkDialogIsEditing,
 		enterInlineEdit,
 		exitInlineEdit,
+		syncInlineEdit,
 		handleInlineFormat,
 		openLinkDialog,
 		handleLinkApply,
