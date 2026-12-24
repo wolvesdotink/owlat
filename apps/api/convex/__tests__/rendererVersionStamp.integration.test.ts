@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 20 since no element needs box-sizing', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(20);
+	it('is 21 since the CSS resets stay in the head', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(21);
 	});
 });
 

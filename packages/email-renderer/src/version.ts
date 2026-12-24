@@ -94,5 +94,9 @@
  *      there. A stacked column and a button of full or percentage width are
  *      blocks that fill their parent. A row that does not stack keeps
  *      separate borders and stays inside its container.
+ *   21  The resets stay in the head instead of being copied onto every table
+ *      and cell, so an email is up to half as large. A table keeps an inline
+ *      `border-collapse` where it changes the look: with borders, spacing or
+ *      padding of its own.
  */
-export const EMAIL_RENDERER_VERSION = 20;
+export const EMAIL_RENDERER_VERSION = 21;

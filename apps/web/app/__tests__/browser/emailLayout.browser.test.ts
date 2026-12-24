@@ -138,6 +138,19 @@ const CASES: Record<string, LayoutCase> = {
 		desktop: 'A B',
 		phone: 'A / B',
 	},
+	// Cells stand apart by default, which leaves room around them. Clients that
+	// read no head styles need the inline reset to close it.
+	'author table with borders': {
+		blocks: [
+			block('rawHtml', {
+				html:
+					'<table class="grid" width="100%" style="border:2px solid #94a3b8"><tr>' +
+					'<td style="border:2px solid #94a3b8">A</td><td>B</td></tr></table>',
+			}),
+		],
+		desktop: 'A B',
+		fills: '.grid tbody',
+	},
 	'full-width button': { blocks: [button()], fills: '.owlat-button' },
 	'full-width button with a border': {
 		blocks: [button({ buttonBorderWidth: 2, buttonBorderColor: '#ff0000' })],

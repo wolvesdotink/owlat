@@ -107,4 +107,68 @@ describe('CSS Inliner', () => {
 			'<style>a{color:blue}</style><style>/* @head-only */ a{color:red}</style><a href="#">x</a>';
 		expect(inlineCss(html)).toBe(html);
 	});
+
+	it('leaves the resets of Outlook and of text sizes in the head', () => {
+		const html =
+			'<style>table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;mso-line-height-rule:exactly;' +
+			'-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}img{-ms-interpolation-mode:bicubic}</style>' +
+			'<table><tr><td><img src="a.png"></td></tr></table>';
+		expect(inlineCss(html)).toBe(html);
+	});
+
+	describe('border-collapse, for clients that read no <style>', () => {
+		const collapsed = (body: string, css = ''): boolean[] =>
+			[
+				...inlineCss(`<style>table{border-collapse:collapse!important}${css}</style>${body}`)
+					.split('</style>')[1]!
+					.matchAll(/<table\b[^>]*>/g),
+			].map(([tag]) => tag.includes('border-collapse:collapse!important'));
+
+		it('is left out on a table where it changes nothing', () => {
+			const plain = '<table cellspacing="0" border="0"><tr><td>a</td></tr></table>';
+			expect(collapsed(plain)).toEqual([false]);
+			expect(collapsed(`<!--[if mso]>${plain}<![endif]-->`)).toEqual([false]);
+		});
+
+		it.each([
+			['a table without cellspacing', '<table><tr><td>a</td></tr></table>'],
+			['a border attribute', '<table cellspacing="0" border="1"><tr><td>a</td></tr></table>'],
+			['a bare border attribute', '<table cellspacing="0" border><tr><td>a</td></tr></table>'],
+			[
+				'a border on the table',
+				'<table cellspacing="0" style="border:1px solid red"><tr><td>a</td></tr></table>',
+			],
+			[
+				'padding on the table',
+				'<table cellspacing="0" style="padding:9px"><tr><td>a</td></tr></table>',
+			],
+			[
+				'a border on a cell',
+				'<table cellspacing="0"><tr><td>a</td><td style="color:red;border-top:1px solid red">b</td></tr></table>',
+			],
+			[
+				'a border on a row',
+				'<table cellspacing="0"><tr style="border-bottom:1px solid red"><td>a</td></tr></table>',
+			],
+		])('is written on a table with %s', (_name, body) => {
+			expect(collapsed(body)).toEqual([true]);
+		});
+
+		it('counts a border that a class draws', () => {
+			const body = '<table cellspacing="0"><tr><td class="b">a</td></tr></table>';
+			expect(collapsed(body, '.b{border:1px solid red}')).toEqual([true]);
+		});
+
+		it('tells nested tables apart', () => {
+			const table = (style: string, inner: string) =>
+				`<table cellspacing="0"><tr><td${style}>${inner}</td></tr></table>`;
+			const bordered = ' style="border:1px solid red"';
+			expect(collapsed(table('', table(bordered, 'a') + table('', 'b')))).toEqual([
+				false,
+				true,
+				false,
+			]);
+			expect(collapsed(table(bordered, table('', 'a')))).toEqual([true, false]);
+		});
+	});
 });
