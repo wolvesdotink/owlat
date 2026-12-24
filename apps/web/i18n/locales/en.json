@@ -10057,7 +10057,7 @@
 						"addressTooLong": "The address is too long.",
 						"buttonOutOfRange": "The button radius or padding is out of range.",
 						"companyNameTooLong": "The company name is too long.",
-						"invalidColor": "Enter a hex color such as #c4785a.",
+						"invalidColor": "Enter a solid color, such as #c4785a, rgb(196, 120, 90) or teal.",
 						"invalidSocialUrl": "Enter a full address starting with https://.",
 						"tooManySocialLinks": "A brand kit has at most eight social links.",
 						"tooManySwatches": "A brand kit has at most six extra swatches.",

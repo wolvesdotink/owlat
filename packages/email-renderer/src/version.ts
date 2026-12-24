@@ -101,5 +101,9 @@
  *   22  A gradient of opaque colours without a background colour has one of
  *      its stops as a solid colour under it, for clients that drop CSS
  *      gradients: the stop that contrasts most with the text on it.
+ *   23  Every colour is six-digit hex where it is solid. A see-through one is
+ *      preceded by its blend with what it sits on, for clients that drop
+ *      `rgba()`. Gradients in any colour notation have a solid colour under
+ *      them.
  */
-export const EMAIL_RENDERER_VERSION = 22;
+export const EMAIL_RENDERER_VERSION = 23;

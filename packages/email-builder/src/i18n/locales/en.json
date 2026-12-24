@@ -473,6 +473,8 @@
 				"hexFor": "{field}, hex value",
 				"pick": "Pick color",
 				"pickFor": "Pick color, {field}",
+				"invalid": "This is not a color. Enter a hex value like #c4785a, rgb(), hsl() or a color name. The previous color is kept.",
+				"invalidStored": "This is not a color, so mail programs ignore it. Enter a hex value like #c4785a, rgb(), hsl() or a color name.",
 				"brandColors": "Brand colors",
 				"brand": "Brand",
 				"brandColor": "Brand color {color}",

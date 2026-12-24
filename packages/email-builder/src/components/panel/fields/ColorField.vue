@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiTooltip from '@owlat/ui/components/ui/Tooltip.vue';
-import { ref, inject, type Ref } from 'vue';
+import { colorFromInput, normalizeCssColor, parseCssColor, toCss } from '@owlat/shared/cssColor';
+import { computed, inject, ref, useId, watch, type Ref } from 'vue';
 import { EyedropperIcon } from '@coolicons/vue';
 import ColorSwatch from '../../ui/ColorSwatch.vue';
 import { BRAND_SWATCHES_KEY } from '../../../composables/useBrandKit';
@@ -31,28 +32,66 @@ function openColorPicker() {
 	colorInputRef.value?.click();
 }
 
-function handleNativeColor(event: Event) {
-	const color = (event.target as HTMLInputElement).value;
-	emit('update', color);
-	addRecentColor(color);
-}
+/** `<input type="color">` only takes #rrggbb. */
+const pickerValue = computed(() => {
+	const color = parseCssColor(props.value ?? '');
+	return color && color.a > 0 ? toCss(color) : '#000000';
+});
+
+const isSelected = (color: string): boolean => {
+	const current = normalizeCssColor(props.value ?? '');
+	return current !== null && current === normalizeCssColor(color);
+};
+
+/**
+ * The text being edited, or null while the field shows its value. Text that is
+ * no colour stays here and never becomes the value.
+ */
+const draft = ref<{ text: string; valueBefore: string; isRefused: boolean } | null>(null);
+let lastTyped: string | undefined;
 
 function handleTextInput(event: Event) {
-	let val = (event.target as HTMLInputElement).value;
-	if (val && /^[0-9a-fA-F]{3,8}$/.test(val)) {
-		val = '#' + val;
-	}
-	emit('update', val);
+	const text = (event.target as HTMLInputElement).value;
+	const valueBefore = draft.value ? draft.value.valueBefore : props.value;
+	draft.value = { text, valueBefore, isRefused: false };
+	// Half-typed text can be another colour ("#fff" of "#fff000"), so text that
+	// is none goes back to the value from before the edit.
+	lastTyped = text.trim() === '' ? '' : (colorFromInput(text) ?? valueBefore);
+	if (lastTyped !== props.value) emit('update', lastTyped);
 }
 
-function handleTextBlur(event: FocusEvent) {
-	const val = (event.target as HTMLInputElement).value;
-	if (val && val !== 'transparent') {
-		addRecentColor(val);
+function handleTextChange() {
+	if (!draft.value) return;
+	const { text } = draft.value;
+	const color = colorFromInput(text);
+	if (color === null && text.trim() !== '') {
+		draft.value = { ...draft.value, isRefused: true };
+		return;
 	}
+	draft.value = null;
+	if (color && color !== 'transparent') addRecentColor(color);
+}
+
+watch(
+	() => props.value,
+	(value) => {
+		if (value !== lastTyped) draft.value = null;
+	}
+);
+
+const messageId = useId();
+const message = computed(() => {
+	if (draft.value) return draft.value.isRefused ? t('builder.panel.color.invalid') : '';
+	const isStoredInvalid = !!props.value && normalizeCssColor(props.value) === null;
+	return isStoredInvalid ? t('builder.panel.color.invalidStored') : '';
+});
+
+function handleNativeColor(event: Event) {
+	selectSwatch((event.target as HTMLInputElement).value);
 }
 
 function selectSwatch(color: string) {
+	draft.value = null;
 	emit('update', color);
 	if (color !== 'transparent') {
 		addRecentColor(color);
@@ -86,11 +125,14 @@ function selectSwatch(color: string) {
 					label ? t('builder.panel.color.hexFor', { field: label }) : t('builder.panel.color.hex')
 				"
 				class="flex-1 py-2 px-2 text-caption pointer-coarse:text-base font-mono border-none bg-transparent text-text-primary outline-none min-w-0"
-				:value="value"
+				:value="draft ? draft.text : value"
 				:placeholder="placeholder ?? '#000000'"
+				:aria-invalid="message !== ''"
+				:aria-describedby="message ? messageId : undefined"
 				spellcheck="false"
 				@input="handleTextInput"
-				@blur="handleTextBlur"
+				@change="handleTextChange"
+				@blur="handleTextChange"
 			/>
 			<UiTooltip :text="t('builder.panel.color.pick')">
 				<button
@@ -112,10 +154,12 @@ function selectSwatch(color: string) {
 				tabindex="-1"
 				aria-hidden="true"
 				class="absolute w-0 h-0 opacity-0 pointer-events-none"
-				:value="value && value !== 'transparent' ? value : '#000000'"
+				:value="pickerValue"
 				@input="handleNativeColor"
 			/>
 		</div>
+
+		<p v-if="message" :id="messageId" role="alert" class="text-2xs text-error">{{ message }}</p>
 
 		<!-- Brand kit colours first, in their own row -->
 		<div
@@ -133,7 +177,7 @@ function selectSwatch(color: string) {
 				:key="'b-' + color"
 				:color="color"
 				:label="t('builder.panel.color.brandColor', { color })"
-				:selected="(value ?? '').toLowerCase() === color"
+				:selected="isSelected(color)"
 				@click="selectSwatch(color)"
 			/>
 		</div>
@@ -144,7 +188,7 @@ function selectSwatch(color: string) {
 				v-for="color in presetSwatches"
 				:key="'p-' + color"
 				:color="color"
-				:selected="value === color"
+				:selected="isSelected(color)"
 				@click="selectSwatch(color)"
 			/>
 			<template v-if="recentColors.length > 0">
@@ -153,7 +197,7 @@ function selectSwatch(color: string) {
 					v-for="color in recentColors.slice(0, 5)"
 					:key="'r-' + color"
 					:color="color"
-					:selected="value === color"
+					:selected="isSelected(color)"
 					@click="selectSwatch(color)"
 				/>
 			</template>

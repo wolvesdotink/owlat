@@ -1,5 +1,6 @@
 import type { EditorBlock } from '@owlat/shared';
 import type { RenderContext } from '../types';
+import { withEmailColors } from '../helpers/emailColors';
 import { moduleFor } from './_registry';
 
 /**
@@ -16,6 +17,8 @@ import { moduleFor } from './_registry';
  *    `bodyFontSize` / `bodyTextColor`; button reads `buttonDefaults`) and
  *    return the merged content. Block-level values still win — modules
  *    preserve any explicit fields already set on `content`.
+ *
+ * The colours of the result are in the notations emails use (`withEmailColors`).
  *
  * Adding a new theme key to a block type is a single-module change; the
  * Walker stays type-agnostic.
@@ -47,5 +50,5 @@ export const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): Edit
 		content = merged;
 	}
 
-	return { ...block, content } as unknown as EditorBlock;
+	return { ...block, content: withEmailColors(content) } as unknown as EditorBlock;
 };

@@ -32,12 +32,18 @@ export interface ButtonRenderOptions {
 	availableWidth?: number;
 	/** Font stack of a button that sets none. */
 	fontFamily?: string;
+	/** What shows through a see-through gradient. */
+	pageColor?: string;
 }
 
 /** The button with a solid colour under its gradient, unless the author set one. */
-const withFill = (content: ButtonBlockContent): ButtonBlockContent => {
+const withFill = (content: ButtonBlockContent, pageColor?: string): ButtonBlockContent => {
 	if (getSectionBackground(content)) return content;
-	const fallback = gradientFallbackColor(content.backgroundGradient, [content.textColor]);
+	const fallback = gradientFallbackColor(
+		content.backgroundGradient,
+		[content.textColor],
+		pageColor
+	);
 	return fallback ? { ...content, backgroundColor: fallback } : content;
 };
 
@@ -53,9 +59,10 @@ export const renderButtonContent = (
 	{
 		availableWidth = DEFAULT_EMAIL_BASE_WIDTH,
 		fontFamily: themeFont = DEFAULT_EMAIL_THEME.fontFamily,
+		pageColor,
 	}: ButtonRenderOptions = {}
 ): string => {
-	const content = withFill(authored);
+	const content = withFill(authored, pageColor);
 	const tableAlign = content.align === 'full' ? 'center' : escapeAttr(content.align);
 	// The anchor carries the horizontal padding, so a percentage on it would
 	// pass its cell by twice that padding. Where the table has the width, a
@@ -180,6 +187,7 @@ export const buttonModule: BlockModule<'button'> = {
 		const inner = renderButtonContent(transformed, {
 			availableWidth: placement === 'root' ? width : nestedItemContentWidth(content, width),
 			fontFamily: ctx.theme.fontFamily,
+			pageColor: ctx.theme.backgroundColor,
 		});
 		if (placement === 'root') return inner;
 		const layout = buttonModule.layout!(content);

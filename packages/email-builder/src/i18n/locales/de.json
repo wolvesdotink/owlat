@@ -734,6 +734,8 @@
 				"hexFor": "{field}, Hex-Wert",
 				"pick": "Farbe wählen",
 				"pickFor": "Farbe wählen, {field}",
+				"invalid": "Das ist keine Farbe. Gib einen Hex-Wert wie #c4785a, rgb(), hsl() oder einen englischen Farbnamen ein. Die bisherige Farbe bleibt.",
+				"invalidStored": "Das ist keine Farbe, deshalb ignorieren Mailprogramme sie. Gib einen Hex-Wert wie #c4785a, rgb(), hsl() oder einen englischen Farbnamen ein.",
 				"brandColors": "Markenfarben",
 				"brand": "Marke",
 				"brandColor": "Markenfarbe {color}",

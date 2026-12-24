@@ -3,13 +3,16 @@
  * The brand kit's extra swatches: up to `MAX_BRAND_SWATCHES` colours the
  * editor's pickers offer after the five named ones.
  */
-import { MAX_BRAND_SWATCHES, isBrandHexColor } from '@owlat/shared/brandKit';
+import { MAX_BRAND_SWATCHES, brandColorFromInput, isBrandHexColor } from '@owlat/shared/brandKit';
 import { CloseIcon, PlusIcon } from '@coolicons/vue';
 
 defineProps<{ disabled?: boolean }>();
 
 const swatches = defineModel<string[]>({ required: true });
 const { t } = useI18n();
+
+const messageId = useId();
+const isValid = computed(() => swatches.value.every(isBrandHexColor));
 
 const canAdd = computed(() => swatches.value.length < MAX_BRAND_SWATCHES);
 
@@ -18,7 +21,7 @@ function add() {
 }
 
 function update(index: number, value: string) {
-	swatches.value = swatches.value.map((c, i) => (i === index ? value.trim().toLowerCase() : c));
+	swatches.value = swatches.value.map((c, i) => (i === index ? brandColorFromInput(value) : c));
 }
 
 function remove(index: number) {
@@ -49,6 +52,8 @@ function remove(index: number) {
 					spellcheck="false"
 					class="input-bare w-20 font-mono text-xs"
 					:class="{ 'text-error': !isBrandHexColor(color) }"
+					:aria-invalid="!isBrandHexColor(color)"
+					:aria-describedby="messageId"
 					:aria-label="t('dashboard.admin.instance.brandKit.colors.swatchValue', { n: index + 1 })"
 					:disabled="disabled"
 					@change="update(index, ($event.target as HTMLInputElement).value)"
@@ -76,7 +81,10 @@ function remove(index: number) {
 				</UiButton>
 			</li>
 		</ul>
-		<p class="mt-1 text-xs text-text-tertiary">
+		<p v-if="!isValid" :id="messageId" class="mt-1 text-xs text-error">
+			{{ t('dashboard.admin.instance.brandKit.errors.invalidColor') }}
+		</p>
+		<p v-else :id="messageId" class="mt-1 text-xs text-text-tertiary">
 			{{ t('dashboard.admin.instance.brandKit.colors.swatchesHelp', { max: MAX_BRAND_SWATCHES }) }}
 		</p>
 	</div>

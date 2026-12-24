@@ -1,9 +1,10 @@
 import type { CommonBlockProperties, EditorBlock, GradientBackground } from '@owlat/shared';
 import { gradientToCss, gradientToCssOrUndefined } from '@owlat/shared';
 import { childBlockLists } from '@owlat/shared/blockTree';
+import { composite, contrastRatio, parseCssColor, type Rgba } from '@owlat/shared/cssColor';
 import type { RenderContext } from '../types';
 import { applyThemeDefaults } from '../blocks/_theme';
-import { getContrastRatio } from '../validators/registry';
+import { pageSurface } from './emailColors';
 import { getSectionBackground } from './padding';
 
 // The gradient→CSS rule lives in @owlat/shared so the renderer and the editor
@@ -24,34 +25,41 @@ export const gradientToCssOrEmpty = (gradient: GradientBackground | undefined): 
 	return css ? `background:${css};` : '';
 };
 
-const HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
-
 /**
  * The solid colour for clients that drop CSS gradients, or `''` for none. Of
  * the gradient's stops it is the one on which the least readable of
- * `textColors` reads best, and the first stop when no text colour is known.
- *
- * Only a gradient of opaque hex colours gets one. Where the page shows through
- * a stop, a solid colour could hide text that is readable on the page.
+ * `textColors` reads best, and the first stop that paints anything when no text
+ * colour is known. A see-through stop counts as it looks on `pageColor`. When
+ * that is best for the text and the stop is fully transparent, there is no
+ * colour: the page itself is what the text reads best on.
  *
  * Write it before the gradient: the `background` shorthand then resets it in
  * clients that follow the gradient.
  */
 export const gradientFallbackColor = (
 	gradient: GradientBackground | undefined,
-	textColors: readonly (string | undefined)[]
+	textColors: readonly (string | undefined)[],
+	pageColor: string = '#ffffff'
 ): string => {
 	const stops = gradient?.stops;
 	if (!Array.isArray(stops) || stops.length < 2) return '';
-	const colors = stops
-		.slice()
-		.sort((a, b) => a.position - b.position)
-		.map((stop) => stop.color);
-	if (!colors.every((color) => HEX_COLOR.test(color))) return '';
-	const texts = textColors.filter((color) => color !== undefined && HEX_COLOR.test(color));
-	const contrast = (color: string): number =>
-		Math.min(...texts.map((text) => getContrastRatio(text!, color)));
-	return colors.reduce((best, color) => (contrast(color) > contrast(best) ? color : best));
+	const under = pageSurface(pageColor);
+	const candidates: { color: string; parsed: Rgba }[] = [];
+	for (const { color } of stops.slice().sort((a, b) => a.position - b.position)) {
+		const parsed = parseCssColor(color);
+		if (!parsed) return '';
+		candidates.push({ color, parsed });
+	}
+	const texts = textColors.flatMap((color) => parseCssColor(color ?? '') ?? []);
+	const contrast = ({ parsed }: { parsed: Rgba }): number => {
+		const surface = composite(parsed, under);
+		return Math.min(...texts.map((text) => contrastRatio(composite(text, surface), surface)));
+	};
+	const best =
+		texts.length > 0
+			? candidates.reduce((a, b) => (contrast(b) > contrast(a) ? b : a))
+			: candidates.find(({ parsed }) => parsed.a > 0);
+	return best && best.parsed.a > 0 ? best.color : '';
 };
 
 /** Whether a nested item's text stands on a background the item itself paints. */
@@ -99,5 +107,9 @@ export const gradientFallback = (block: EditorBlock, ctx: RenderContext): string
 	const { backgroundGradient } = block.content as CommonBlockProperties;
 	return getSectionBackground(block.content)
 		? ''
-		: gradientFallbackColor(backgroundGradient, textColorsOn(block, ctx));
+		: gradientFallbackColor(
+				backgroundGradient,
+				textColorsOn(block, ctx),
+				ctx.theme.backgroundColor
+			);
 };

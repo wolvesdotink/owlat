@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { contrastRatio, parseCssColor } from '@owlat/shared/cssColor';
 import { buildBaseStyle } from '../postboxBaseStyle';
-import { contrastRatio, parseCssColor, relativeLuminance } from '../postboxCssColor';
 import {
 	adaptEmailHtml,
 	classifyEmailHtml,
@@ -10,44 +10,7 @@ import {
 	POSTBOX_DARK_PALETTE,
 } from '../postboxDarkMode';
 
-describe('parseCssColor', () => {
-	it('parses 6-digit hex', () => {
-		expect(parseCssColor('#1a2b3c')).toEqual({ r: 26, g: 43, b: 60, a: 1 });
-	});
-
-	it('parses 3-digit hex', () => {
-		expect(parseCssColor('#fff')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
-	});
-
-	it('parses rgb() and rgba()', () => {
-		expect(parseCssColor('rgb(10, 20, 30)')).toEqual({ r: 10, g: 20, b: 30, a: 1 });
-		expect(parseCssColor('rgba(10, 20, 30, 0.5)')).toEqual({ r: 10, g: 20, b: 30, a: 0.5 });
-	});
-
-	it('parses common named colors and transparent', () => {
-		expect(parseCssColor('white')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
-		expect(parseCssColor('transparent')?.a).toBe(0);
-	});
-
-	it('returns null for unparseable values', () => {
-		expect(parseCssColor('var(--x)')).toBeNull();
-		expect(parseCssColor('linear-gradient(red, blue)')).toBeNull();
-	});
-});
-
-describe('luminance / contrast', () => {
-	it('computes relative luminance bounds', () => {
-		expect(relativeLuminance({ r: 0, g: 0, b: 0, a: 1 })).toBe(0);
-		expect(relativeLuminance({ r: 255, g: 255, b: 255, a: 1 })).toBe(1);
-	});
-
-	it('black vs white is 21:1', () => {
-		expect(contrastRatio({ r: 0, g: 0, b: 0, a: 1 }, { r: 255, g: 255, b: 255, a: 1 })).toBeCloseTo(
-			21,
-			1
-		);
-	});
-
+describe('readable text on dark', () => {
 	it('near-black text is unreadable on the dark background, white is readable', () => {
 		expect(isReadableOnDark(parseCssColor('#1a1a1a')!)).toBe(false);
 		expect(isReadableOnDark(parseCssColor('#ffffff')!)).toBe(true);
@@ -69,33 +32,6 @@ describe('luminance / contrast', () => {
 		const text = parseCssColor(POSTBOX_DARK_PALETTE.text);
 		expect(lightenForDark(parseCssColor('#000000')!)).toEqual(text);
 		expect(lightenForDark(parseCssColor('#333333')!)).toEqual(text);
-	});
-});
-
-describe('parseCssColor named colors', () => {
-	it('knows the full CSS named color list', () => {
-		expect(parseCssColor('whitesmoke')).toEqual({ r: 245, g: 245, b: 245, a: 1 });
-		expect(parseCssColor('RebeccaPurple')).toEqual({ r: 102, g: 51, b: 153, a: 1 });
-		expect(parseCssColor('notacolor')).toBeNull();
-	});
-});
-
-describe('parseCssColor functional notations', () => {
-	it('parses percentage and space-separated rgb()', () => {
-		expect(parseCssColor('rgb(100%, 0%, 0%)')).toEqual({ r: 255, g: 0, b: 0, a: 1 });
-		expect(parseCssColor('rgb(255 255 255 / 50%)')).toEqual({ r: 255, g: 255, b: 255, a: 0.5 });
-	});
-
-	it('parses hsl() and hsla()', () => {
-		expect(parseCssColor('hsl(0, 0%, 100%)')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
-		expect(parseCssColor('hsl(120deg 100% 25%)')).toEqual({ r: 0, g: 128, b: 0, a: 1 });
-		expect(parseCssColor('hsla(240, 100%, 50%, 0.5)')).toEqual({ r: 0, g: 0, b: 255, a: 0.5 });
-	});
-
-	it('rejects malformed functions', () => {
-		expect(parseCssColor('rgb(10, 20)')).toBeNull();
-		expect(parseCssColor('hsl(10, 20, 30)')).toBeNull();
-		expect(parseCssColor('rgb(var(--x))')).toBeNull();
 	});
 });
 

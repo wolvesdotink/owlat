@@ -4,7 +4,7 @@
  * colors, and writes declarations back.
  */
 
-import { parseCssColor, type Rgba } from './postboxCssColor';
+import { parseCssColor, type Rgba } from '@owlat/shared/cssColor';
 
 export function isNonTransparentBackground(value: string): boolean {
 	const trimmed = value.trim();

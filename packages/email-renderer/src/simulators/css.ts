@@ -70,6 +70,9 @@ const splitTopLevel = (css: string, separator: ',' | ';'): string[] => {
 	return parts;
 };
 
+/** The declarations of a `style`, each as it was written. */
+export const splitDeclarations = (css: string): string[] => splitTopLevel(css, ';');
+
 export const splitList = (css: string): string[] =>
 	splitTopLevel(css, ',')
 		.map((part) => part.trim())
@@ -91,7 +94,7 @@ export const filterDeclarations = (
 ): { css: string; removed: number } => {
 	let removed = 0;
 	let changed = false;
-	const kept = splitTopLevel(css, ';').filter((declaration) => {
+	const kept = splitDeclarations(css).filter((declaration) => {
 		const colon = declaration.indexOf(':');
 		if (colon === -1) return true;
 		const property = declaration

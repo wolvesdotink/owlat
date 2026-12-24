@@ -24,7 +24,7 @@ import {
 	toCss,
 	WHITE,
 	type Rgba,
-} from './postboxCssColor';
+} from '@owlat/shared/cssColor';
 import {
 	appendWinning,
 	backgroundColorOf,

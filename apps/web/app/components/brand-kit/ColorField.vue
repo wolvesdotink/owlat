@@ -3,7 +3,7 @@
  * One named brand colour: a native picker beside the hex value, with its help
  * line or the validation error in place of it.
  */
-import { isBrandHexColor } from '@owlat/shared/brandKit';
+import { brandColorFromInput, isBrandHexColor } from '@owlat/shared/brandKit';
 import SettingsResetToDefault from '~/components/settings/ResetToDefault.vue';
 
 const props = defineProps<{
@@ -60,6 +60,7 @@ const messageId = useId();
 				:aria-invalid="!isValid"
 				:aria-describedby="messageId"
 				:disabled="disabled"
+				@change="color = brandColorFromInput(($event.target as HTMLInputElement).value)"
 			/>
 		</div>
 		<p v-if="!isValid" :id="messageId" class="mt-1 text-xs text-error">

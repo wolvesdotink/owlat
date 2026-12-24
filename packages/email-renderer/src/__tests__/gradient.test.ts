@@ -273,7 +273,8 @@ describe('Solid colour under a gradient', () => {
 			],
 		};
 		expect(colorOf(container(gradient, [button]))).toBe('#e0f2fe');
-		expect(colorOf(container(gradient, [text('white')]))).toBe('#e0f2fe');
+		expect(colorOf(container(gradient, [text('currentColor')]))).toBe('#e0f2fe');
+		expect(colorOf(container(stops('transparent', '#0c4a6e'), [button]))).toBe('#0c4a6e');
 	});
 
 	it('is the author’s own colour when there is one', () => {
@@ -282,12 +283,35 @@ describe('Solid colour under a gradient', () => {
 		expect(renderBlockFragment(block)).not.toContain('background-color:#0c4a6e');
 	});
 
-	it.each(['rgba(12,74,110,0.5)', 'transparent', '#0c4a6e80'])(
-		'is left out when the page shows through a %s stop',
-		(color) => {
-			expect(colorOf(container(stops('#0c4a6e', color), [text('#ffffff')]))).toBeUndefined();
-		}
-	);
+	it('compares colours in any notation', () => {
+		const gradient = stops('hsl(0, 0%, 100%)', 'navy', '#777');
+		expect(colorOf(container(gradient, [text('white')]))).toBe('#000080');
+		expect(colorOf(container(gradient, [text('rgb(0, 0, 0)')]))).toBe('#ffffff');
+	});
+
+	it('compares a see-through stop as it looks on the page', () => {
+		const gradient = stops('rgba(0,0,0,0.9)', 'rgba(255,255,255,0.1)');
+		expect(colorOf(container(gradient, [text('#ffffff')]))).toBe('#191919');
+		const theme = { backgroundColor: '#000000' };
+		expect(colorOf(container(gradient, [text('#ffffff')]), { theme })).toBe('#000000');
+	});
+
+	it.each(['transparent', 'rgba(0,0,0,0.05)'])('sees a %s page as light, not black', (page) => {
+		const gradient = stops('rgba(255,255,255,0.1)', '#c4785a');
+		const theme = { backgroundColor: page };
+		expect(colorOf(container(gradient, [text('#ffffff')]), { theme })).toBe('#c4785a');
+	});
+
+	it('is left out when the text reads best on the page itself', () => {
+		const gradient = stops('#0c4a6e', 'transparent');
+		expect(colorOf(container(gradient, [text('#111111')]))).toBeUndefined();
+		expect(colorOf(container(gradient, [text('#ffffff')]))).toBe('#0c4a6e');
+	});
+
+	it('is left out when a stop cannot be read', () => {
+		const gradient = stops('#0c4a6e', 'color-mix(in srgb, red, blue)');
+		expect(colorOf(container(gradient, [text('#ffffff')]))).toBeUndefined();
+	});
 
 	it('stands in for a transparent button fill, also under the Outlook shape', () => {
 		const html = renderBlockFragment({

@@ -73,7 +73,11 @@ export const heroModule: BlockModule<'hero'> = {
 			content.mode === 'fixed-height'
 				? ''
 				: `;height:${Math.max(0, height - paddingTop - paddingBottom)}px`;
-		const overlayStyle = overlayColor ? `background-color:${escapeCss(overlayColor)};` : '';
+		// Over the image, the `transparent` keeps clients without alpha from getting
+		// a solid box in place of a see-through overlay (`writeEmailColors`).
+		const overlayStyle = overlayColor
+			? `${content.backgroundImage && overlayColor.startsWith('rgba(') ? 'background-color:transparent;' : ''}background-color:${escapeCss(overlayColor)};`
+			: '';
 		const gradientCss = escapeCss(gradientToCssOrEmpty(content.backgroundGradient));
 		const fallback = gradientFallback(block, ctx);
 		// The section around the hero paints the fallback, except a full-width
@@ -182,7 +186,7 @@ export const heroModule: BlockModule<'hero'> = {
 				feature: 'Overlay color',
 				description: 'Semi-transparent overlay on background',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
-				fallback: 'Outlook shows solid color overlay',
+				fallback: 'Outlook on Windows shows the image without the overlay',
 				owlatHandled: false,
 			},
 			{
@@ -225,7 +229,7 @@ export const heroModule: BlockModule<'hero'> = {
 				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
 				recommendation:
-					'Outlook shows solid overlay. Ensure text is readable on both transparent and solid overlay.',
+					'Outlook on Windows shows the image without the overlay. Ensure text is readable on both.',
 				owlatHandled: false,
 			},
 		],

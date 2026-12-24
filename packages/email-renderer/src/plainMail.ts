@@ -1,5 +1,6 @@
 import type { CommonBlockProperties, EditorBlock, TextBlockContent } from '@owlat/shared';
 import { getLanguageAttribute } from './boilerplate';
+import { writeEmailColors } from './helpers/emailColors';
 import { createContext } from './renderer';
 import { escapeCss } from './sanitize';
 import type { RenderOptions } from './types';
@@ -54,5 +55,5 @@ export const renderPlainMail = (content: string, options: RenderOptions): string
 	const ctx = createContext(options);
 	const dark = ctx.darkMode ? DARK_PREVIEW_STYLES : '';
 	const font = escapeCss(ctx.theme.fontFamily);
-	return `<!DOCTYPE html><html${getLanguageAttribute(ctx)}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">${dark}</head><body><div dir="auto" style="font-family:${font};font-size:16px;line-height:1.5">${content}</div></body></html>`;
+	return `<!DOCTYPE html><html${getLanguageAttribute(ctx)}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">${dark}</head><body><div dir="auto" style="font-family:${font};font-size:16px;line-height:1.5">${writeEmailColors(content)}</div></body></html>`;
 };

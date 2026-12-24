@@ -703,6 +703,8 @@ describe('transformHtml — the added sections take the look of the email', () =
 	it.each([
 		['a light theme', rendered('#fafafa'), '#fafafa'],
 		['a dark theme', rendered('#101820'), '#101820'],
+		['a theme with a named colour', rendered('navy'), '#000080'],
+		['a see-through theme', rendered('rgba(0,0,0,0.8)'), '#333333'],
 		['stored version 1 HTML', versionOne('#101820'), '#101820'],
 	])('sets them in the font, width and background of %s', (_name, html, background) => {
 		for (const section of sections(transformHtml(html, config))) {
