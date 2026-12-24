@@ -21,9 +21,7 @@ import {
  * Subscribes to `api.channels.messages.getContactTimeline` — the pure
  * multi-channel message stream (email / sms / whatsapp / chat / generic),
  * already returned newest-first by the backend. Provides per-channel and
- * per-direction display helpers plus a channel filter. The activity-event
- * timeline (`api.contacts.timeline.getTimeline`) is rendered separately by
- * the Activity tab via `useContactTimeline`.
+ * per-direction display helpers plus a channel filter.
  */
 
 export type UnifiedTimelineChannel = 'email' | 'sms' | 'whatsapp' | 'generic' | 'chat';
