@@ -81,7 +81,7 @@ async function seedMailboxAndSent(
 			userId: 'test-user',
 			organizationId: 'test-org',
 			address,
-			domain: address.split('@')[1],
+			domain: address.slice(address.indexOf('@') + 1),
 			status: 'active',
 			usedBytes: 0,
 			uidValidity: now,

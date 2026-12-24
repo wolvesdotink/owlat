@@ -122,7 +122,7 @@ function refusalFor(
 ): SendingLimitRefusal | null {
 	const tooSmall = usages.find((usage) => recipientCount > usage.limit);
 	if (tooSmall) return { ok: false, window: tooSmall.window, limit: tooSmall.limit };
-	const full = usages.filter((usage) => usage.used + recipientCount > usage.limit).at(-1);
+	const full = usages.filter((usage) => usage.used + recipientCount > usage.limit).pop();
 	if (!full) return null;
 	return { ok: false, window: full.window, limit: full.limit, retryAt: full.endsAt };
 }
@@ -166,7 +166,7 @@ export async function chargeMailboxSend(
 	// A refused Send in the composer rolls its transaction back and cannot
 	// notify anyone, so the notice also goes out with the send that uses up the
 	// limit.
-	const reached = usages.filter((usage) => usage.used + recipientCount >= usage.limit).at(-1);
+	const reached = usages.filter((usage) => usage.used + recipientCount >= usage.limit).pop();
 	if (reached) {
 		const { window, limit, endsAt } = reached;
 		await notifyOnce(ctx, mailboxId, { window, limit, retryAt: endsAt });
