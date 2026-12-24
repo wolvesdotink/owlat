@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { htmlToPlainText } from '@owlat/shared/html';
+import { getContrastRatio, renderEmailHtml } from '@owlat/email-renderer';
 import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
 import { transformHtml, type TransformConfig } from '../transform';
 import { footerText } from '../footer';
@@ -31,7 +32,7 @@ describe('transformHtml — footer injection', () => {
 		expect(result).toContain('Unsubscribe');
 		expect(result).toContain('href="https://example.com/preferences"');
 		expect(result).toContain('href="https://example.com/unsubscribe"');
-		expect(result).toContain('border-top: 1px solid #e5e7eb');
+		expect(result).toContain('border-top:1px solid');
 	});
 
 	it('injects footer into body tag when present', () => {
@@ -495,7 +496,7 @@ describe('transformHtml — view-in-browser injection', () => {
 			{ viewInBrowserUrl }
 		);
 
-		const [beforeLink = '', afterLink = ''] = result.split(/<div[^>]*><a href="https:\/\/archive/);
+		const [beforeLink = '', afterLink = ''] = result.split(/<table[^>]*class="body-bg"/);
 		expect(htmlToPlainText(beforeLink)).toMatch(/^Spring sale & more/);
 		expect(beforeLink).toContain('</span></div>');
 		expect(afterLink).toContain('<center><p>Hello</p></center>');
@@ -543,7 +544,7 @@ describe('transformHtml — view-in-browser injection', () => {
 			viewInBrowserUrl,
 		});
 
-		expect(result).toMatch(/<body><div[^>]*><a href="https:\/\/archive\.example\.com\/abc"/);
+		expect(result).toMatch(/<body><table[^>]*class="body-bg"/);
 	});
 
 	it('prepends view-in-browser to root when no body tag', () => {
@@ -672,6 +673,58 @@ describe('transformHtml — footer sender address and language', () => {
 			);
 		}
 	);
+});
+
+describe('transformHtml — the added sections take the look of the email', () => {
+	const config: TransformConfig = {
+		viewInBrowserUrl: 'https://app.example/archive?token=a',
+		unsubscribeUrl: 'https://app.example/unsubscribe?token=t',
+		preferenceUrl: 'https://app.example/preferences?token=p',
+	};
+	const FONT = `Georgia, 'Times New Roman', serif`;
+	const rendered = (backgroundColor: string) =>
+		renderEmailHtml([{ id: 'd1', type: 'divider', content: {} } as never], {
+			theme: { backgroundColor, fontFamily: FONT, baseWidth: 640 },
+			preheaderText: 'Hello',
+		});
+	/** What version 1 of the renderer wrote, as it wrote it. */
+	const versionOne = (backgroundColor: string) =>
+		`<!DOCTYPE html><html><head></head><body style="margin:0;padding:0;background-color:${backgroundColor}"><center><table width="100%" style="background-color:${backgroundColor}"><tr><td align="center"><div class="owlat-wrap" style="max-width:640px;margin:0 auto"><table width="100%"><tr><td style="padding:16px 24px 16px 24px;font-family:${FONT}">Hi</td></tr></table></div></td></tr></table></center></body></html>`;
+
+	/** The first and the last table of the body: the two sections a send adds. */
+	const sections = (html: string) => {
+		const tables = html.split(/(?=<table[^>]* class="body-bg")/);
+		return [
+			tables.find((table) => table.includes('View in browser')) ?? '',
+			tables.find((table) => table.includes('Unsubscribe')) ?? '',
+		] as const;
+	};
+
+	it.each([
+		['a light theme', rendered('#fafafa'), '#fafafa'],
+		['a dark theme', rendered('#101820'), '#101820'],
+		['stored version 1 HTML', versionOne('#101820'), '#101820'],
+	])('sets them in the font, width and background of %s', (_name, html, background) => {
+		for (const section of sections(transformHtml(html, config))) {
+			expect(section).toContain(`style="background-color:${background}"`);
+			expect(section).toContain('max-width:640px');
+			expect(section).toContain('<!--[if mso]><table width="640"');
+			expect(section).toContain(`font-family:${FONT}`);
+			const colors = [...section.matchAll(/[;"]color:(#[0-9a-f]{6})/g)].map((match) => match[1]!);
+			expect(colors.length).toBeGreaterThanOrEqual(2);
+			for (const color of colors) {
+				expect(getContrastRatio(color, background)).toBeGreaterThanOrEqual(4.5);
+			}
+		}
+	});
+
+	it('falls back to the default look for HTML without a theme', () => {
+		for (const section of sections(transformHtml('<p>Hello</p>', config))) {
+			expect(section).toContain('style="background-color:#ffffff"');
+			expect(section).toContain('max-width:600px');
+			expect(section).toContain('font-family:Arial, sans-serif');
+		}
+	});
 });
 
 describe('transformHtml — the instance’s own subscription links', () => {

@@ -2,6 +2,8 @@
 
 import { createHmac } from 'node:crypto';
 import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
+import { renderSendSection, type SendSectionLayout } from '@owlat/email-renderer/send-section';
+import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 import { getOptional } from '../../lib/env';
@@ -77,14 +79,46 @@ function preheaderEnd(body: ParentNode): number {
 	let end = 0;
 	for (const [index, node] of body.childNodes.entries()) {
 		if ('tagName' in node) {
-			const style = node.attrs.find((attr) => attr.name === 'style')?.value ?? '';
-			if (!/(?:^|;)\s*display\s*:\s*none\b/i.test(style)) break;
+			if (!/(?:^|;)\s*display\s*:\s*none\b/i.test(attribute(node, 'style'))) break;
 			end = index + 1;
 		} else if ('value' in node && node.value.trim()) {
 			break;
 		}
 	}
 	return end;
+}
+
+function attribute(element: Element | undefined, name: string): string {
+	return element?.attrs.find((attr) => attr.name === name)?.value ?? '';
+}
+
+/** The value of one `style` declaration, or `undefined` without it. */
+function styleValue(element: Element | undefined, property: string): string | undefined {
+	const declaration = new RegExp(`(?:^|;)\\s*${property}\\s*:([^;]+)`, 'i');
+	return declaration.exec(attribute(element, 'style'))?.[1]?.trim();
+}
+
+/**
+ * The look of the email, read off its own HTML: the stored body may have been
+ * rendered with an older brand kit than today's, and its sections must match
+ * it. Every version of the renderer writes the page background on `<body>`,
+ * the content width on `.owlat-wrap`, and the theme's font on the cell around
+ * the first block. What is missing gets the renderer's default.
+ */
+function emailLayout(body: ParentNode): SendSectionLayout {
+	const elements = elementsOf(body);
+	const wrap = elements.find((element) =>
+		attribute(element, 'class').split(/\s+/).includes('owlat-wrap')
+	);
+	const cell = elements.find(
+		(element) => element.tagName === 'td' && styleValue(element, 'font-family')
+	);
+	const background = 'tagName' in body ? styleValue(body, 'background-color') : undefined;
+	return {
+		width: Number.parseInt(styleValue(wrap, 'max-width') ?? '', 10) || DEFAULT_EMAIL_BASE_WIDTH,
+		fontFamily: styleValue(cell, 'font-family') ?? DEFAULT_EMAIL_THEME.fontFamily,
+		backgroundColor: background ?? DEFAULT_EMAIL_THEME.backgroundColor,
+	};
 }
 
 /** Longer than the preview any common inbox shows next to a subject. */
@@ -119,9 +153,16 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	const target: ParentNode =
 		elementsOf(document).find((element) => element.tagName === 'body') ?? document;
 
+	const { viewInBrowserUrl, unsubscribeUrl, preferenceUrl, footerLanguage: language } = config;
+	const layout = emailLayout(target);
+
 	// 0. Inject "View in browser" link at top of email
-	if (config.viewInBrowserUrl) {
-		const viewInBrowser = viewInBrowserHtml(config.viewInBrowserUrl, config.footerLanguage);
+	if (viewInBrowserUrl) {
+		const viewInBrowser = renderSendSection(
+			layout,
+			{ fontSize: 11, padding: '8px 24px' },
+			(color) => viewInBrowserHtml(viewInBrowserUrl, language, color)
+		);
 		const end = preheaderEnd(target);
 		// Without a preheader the link would be the preview, so the body's own
 		// opening text goes ahead of it.
@@ -130,13 +171,13 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	}
 
 	// 1. Inject the unsubscribe footer (see `footer.ts`).
-	if (config.unsubscribeUrl && config.preferenceUrl) {
-		const footer = footerHtml({
-			unsubscribeUrl: config.unsubscribeUrl,
-			preferenceUrl: config.preferenceUrl,
-			language: config.footerLanguage,
-			senderAddress: config.senderAddress,
-		});
+	if (unsubscribeUrl && preferenceUrl) {
+		const { senderAddress } = config;
+		const footer = renderSendSection(
+			layout,
+			{ fontSize: 12, padding: '16px 24px', ruleAbove: { spacing: 32 } },
+			(color) => footerHtml({ unsubscribeUrl, preferenceUrl, language, senderAddress }, color)
+		);
 		insertHtml(target, target.childNodes.length, footer);
 	}
 
