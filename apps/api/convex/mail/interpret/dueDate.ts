@@ -113,25 +113,49 @@ const MONTH_RE = Object.keys(MONTHS)
 	.join('|');
 const WEEKDAY_RE = Object.keys(WEEKDAYS).join('|');
 
-function partsIn(ms: number, timeZone: string): YMD {
-	let fmt: Intl.DateTimeFormat;
+/** A calendar-date and a clock formatter for one zone. */
+interface ZoneFormatters {
+	date: Intl.DateTimeFormat;
+	clock: Intl.DateTimeFormat;
+}
+
+/**
+ * One pair per zone. Placing a wall-clock time reads the zone's offset at more
+ * than fifty instants, and building an `Intl.DateTimeFormat` costs far more than
+ * formatting with it.
+ */
+const zoneFormatters = new Map<string, ZoneFormatters>();
+
+/** The zone's formatters. A zone Intl does not know reads as UTC. */
+function formattersFor(timeZone: string): ZoneFormatters {
+	const known = zoneFormatters.get(timeZone);
+	if (known) return known;
+	let built: ZoneFormatters;
 	try {
-		fmt = new Intl.DateTimeFormat('en-US', {
-			timeZone,
-			year: 'numeric',
-			month: 'numeric',
-			day: 'numeric',
-		});
+		built = {
+			date: new Intl.DateTimeFormat('en-US', {
+				timeZone,
+				year: 'numeric',
+				month: 'numeric',
+				day: 'numeric',
+			}),
+			clock: new Intl.DateTimeFormat('en-US', {
+				timeZone,
+				hour: 'numeric',
+				minute: 'numeric',
+				hourCycle: 'h23',
+			}),
+		};
 	} catch {
-		fmt = new Intl.DateTimeFormat('en-US', {
-			timeZone: 'UTC',
-			year: 'numeric',
-			month: 'numeric',
-			day: 'numeric',
-		});
+		return formattersFor('UTC');
 	}
-	const get = (type: string) =>
-		Number(fmt.formatToParts(new Date(ms)).find((p) => p.type === type)?.value);
+	zoneFormatters.set(timeZone, built);
+	return built;
+}
+
+function partsIn(ms: number, timeZone: string): YMD {
+	const parts = formattersFor(timeZone).date.formatToParts(new Date(ms));
+	const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
 	return { y: get('year'), m: get('month'), d: get('day') };
 }
 
@@ -185,23 +209,7 @@ export function zonedTimeExact(date: YMD, minutes: number, timeZone: string): nu
 }
 
 function hourIn(ms: number, timeZone: string): { ms: number } {
-	let fmt: Intl.DateTimeFormat;
-	try {
-		fmt = new Intl.DateTimeFormat('en-US', {
-			timeZone,
-			hour: 'numeric',
-			minute: 'numeric',
-			hourCycle: 'h23',
-		});
-	} catch {
-		fmt = new Intl.DateTimeFormat('en-US', {
-			timeZone: 'UTC',
-			hour: 'numeric',
-			minute: 'numeric',
-			hourCycle: 'h23',
-		});
-	}
-	const parts = fmt.formatToParts(new Date(ms));
+	const parts = formattersFor(timeZone).clock.formatToParts(new Date(ms));
 	const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
 	const min = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
 	return { ms: (h * 60 + min) * 60_000 };
