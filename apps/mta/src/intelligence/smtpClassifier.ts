@@ -8,8 +8,7 @@
  * Used by the handler to make smarter retry decisions:
  * - Greylisted: retry sooner (2-5 minutes)
  * - Rate limited: back off more (15-30 minutes)
- * - Content rejected: don't retry (permanent)
- * - Policy rejection: don't retry (permanent)
+ * - Content or policy rejection: a 5xx is permanent, a 4xx waits 30 minutes
  * - Authentication required: defer with longer delay
  */
 
@@ -39,6 +38,12 @@ export interface SmtpClassification {
 	suggestedDelayMs: number;
 	/** Whether to count this as a bounce for circuit breaker purposes */
 	countAsBounce: boolean;
+	/**
+	 * Set when a permanent `unknown` refusal says in words that the recipient does
+	 * not exist, for receivers that send no enhanced code to do it
+	 * (`bounceCause.ts`).
+	 */
+	recipientUnknown?: true;
 	/**
 	 * Short operator-facing explanation of what the receiver said and what we
 	 * did about it — recognized provider feedback, or a remote-requested retry
@@ -124,9 +129,17 @@ const RATE_LIMIT_PATTERNS =
 const CONTENT_REJECT_PATTERNS =
 	/spam|phishing|malware|virus|blocked.*content|content.*rejected|message.*rejected.*policy|banned.*content|url.*blacklist|url.*blocklist|dnsbl.*listed|rbl.*listed|spamhaus|barracuda/i;
 
-// Policy rejection patterns — sender not authorized (SPF/DMARC/DKIM fail)
+// Policy rejection patterns — sender not authorized (SPF/DMARC/DKIM fail). The
+// last alternatives are how United Internet (GMX, WEB.DE, mail.com, IONOS) words
+// it: it sends no enhanced codes, and its 550s open with the same "mailbox
+// unavailable" line as an unknown user.
 const POLICY_REJECT_PATTERNS =
-	/spf.*fail|dmarc.*fail|dkim.*fail|not authorized|authentication.*required|sender.*verify|sender.*rejected|domain.*not.*allowed|from.*not.*permitted|reverse dns|rdns|ptr.*record|no ptr|helo.*rejected|ehlo.*rejected/i;
+	/spf.*fail|dmarc.*fail|dkim.*fail|not authorized|authentication.*required|sender.*verify|sender.*rejected|domain.*not.*allowed|from.*not.*permitted|reverse dns|rdns|ptr.*record|no ptr|helo.*rejected|ehlo.*rejected|reject due to policy restrictions|rejected due to policy violations|ip address is (?:block listed|blacklisted)|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
+
+// A recipient that does not exist, in words. "Mailbox unavailable" is left out:
+// it is RFC 5321's stock text for every 550, policy refusals included.
+const RECIPIENT_UNKNOWN_PATTERNS =
+	/(?:no such|unknown) (?:user|recipient|mailbox)|(?:user|recipient|mailbox|account) (?:is )?(?:unknown|not found|does not exist|doesn't exist)|no mailbox here by that name/i;
 
 // Authentication patterns
 const AUTH_PATTERNS =
@@ -135,6 +148,12 @@ const AUTH_PATTERNS =
 // Mailbox full patterns (some ISPs return 4xx for this)
 const MAILBOX_FULL_PATTERNS =
 	/mailbox.*full|over.*quota|quota.*exceeded|insufficient.*storage|disk.*full|storage.*limit|no space/i;
+
+/**
+ * How much of a reply the patterns read. Several backtrack quadratically over one
+ * long line, and a DSN quotes a remote reply of any length.
+ */
+const MAX_CLASSIFIED_LENGTH = 4096;
 
 /**
  * Classify an SMTP error response for optimal retry behavior
@@ -149,7 +168,8 @@ export function classifySmtpResponse(
 	enhancedCode?: string,
 	providerKey: DestinationProviderKey = 'other'
 ): SmtpClassification {
-	const text = response.toLowerCase();
+	const text = response.slice(0, MAX_CLASSIFIED_LENGTH).toLowerCase();
+	const permanent = smtpCode !== undefined && smtpCode >= 500;
 	const providerSignatures = PROVIDER_FEEDBACK.filter(
 		(signature) => signature.provider === providerKey
 	);
@@ -213,33 +233,24 @@ export function classifySmtpResponse(
 		};
 	}
 
-	// Content rejection: permanent for this message
+	// Content rejection
 	if (CONTENT_REJECT_PATTERNS.test(text)) {
-		return {
-			category: 'content_rejected',
-			retryable: false,
-			suggestedDelayMs: 0,
-			countAsBounce: true,
-		};
+		return senderRefusal('content_rejected', permanent);
 	}
 
-	// Policy rejection (SPF/DKIM/DMARC): permanent
+	// Policy rejection (SPF/DKIM/DMARC)
 	if (POLICY_REJECT_PATTERNS.test(text)) {
-		return {
-			category: 'policy_rejected',
-			retryable: false,
-			suggestedDelayMs: 0,
-			countAsBounce: true,
-		};
+		return senderRefusal('policy_rejected', permanent);
 	}
 
 	// Fallback: use SMTP code class
-	if (smtpCode && smtpCode >= 500) {
+	if (permanent) {
 		return {
 			category: 'unknown',
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
+			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
 		};
 	}
 
@@ -258,6 +269,30 @@ export function classifySmtpResponse(
 		retryable: true,
 		suggestedDelayMs: 60_000, // 1 minute
 		countAsBounce: false,
+	};
+}
+
+/**
+ * The wait after a temporary refusal of our identity or content. A reputation or
+ * blocklist verdict lasts hours, and asking again within minutes prolongs it, so
+ * this starts at the 30 minutes RFC 5321 §4.5.4.1 asks for between attempts.
+ * Repeated refusals of one message lift it to an hour (`retryEscalation.ts`).
+ */
+const SENDER_REFUSAL_DELAY_MS = 30 * 60_000;
+
+/**
+ * A refusal of our identity or content. The reply code alone decides whether it
+ * is final: a 4xx asks for a retry, and its wording must not lose the message.
+ */
+function senderRefusal(
+	category: 'content_rejected' | 'policy_rejected',
+	permanent: boolean
+): SmtpClassification {
+	return {
+		category,
+		retryable: !permanent,
+		suggestedDelayMs: permanent ? 0 : SENDER_REFUSAL_DELAY_MS,
+		countAsBounce: permanent,
 	};
 }
 

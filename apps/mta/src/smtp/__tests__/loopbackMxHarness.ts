@@ -81,6 +81,8 @@ export interface StartServerOptions {
 	 * then fails the handshake, as against a legacy MX.
 	 */
 	legacyTlsOnly?: boolean;
+	/** Refuse the message at this command with this reply. */
+	refuse?: { at: 'rcpt' | 'data'; code: number; text: string };
 }
 
 /**
@@ -93,6 +95,10 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
 	let sawData = false;
 	let dataSecure: boolean | null = null;
 	const sniNames: string[] = [];
+	const refusalAt = (at: 'rcpt' | 'data'): Error | undefined =>
+		options.refuse?.at === at
+			? Object.assign(new Error(options.refuse.text), { responseCode: options.refuse.code })
+			: undefined;
 
 	const server = new SMTPServer({
 		secure: false,
@@ -108,11 +114,12 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
 			sniNames.push(servername);
 			cb(null, undefined);
 		},
+		onRcptTo: (_address, _session, cb) => cb(refusalAt('rcpt')),
 		onData(stream, session, cb) {
 			sawData = true;
 			dataSecure = session.secure === true;
 			stream.on('data', () => {});
-			stream.on('end', () => cb());
+			stream.on('end', () => cb(refusalAt('data')));
 		},
 	});
 	server.on('error', () => {});

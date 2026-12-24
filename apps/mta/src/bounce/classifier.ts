@@ -6,6 +6,8 @@
  */
 
 import type { BounceClassification } from '../types.js';
+import { smtpRefusalCause } from '../intelligence/bounceCause.js';
+import { classifySmtpResponse } from '../intelligence/smtpClassifier.js';
 // Hard/soft free-text patterns are shared with the Resend webhook adapter so the
 // two can't drift. The DSN-code precedence + complaint detection below stay local.
 import { classifyBounceMessage } from '@owlat/shared/bounceClassification';
@@ -53,7 +55,7 @@ export function classifyBounce(
 			structured.status,
 			bodyText,
 			structured.action,
-			structured.diagnosticEnhancedCode
+			structured.remoteReply
 		);
 		if (classification) return classification;
 	}
@@ -63,6 +65,7 @@ export function classifyBounce(
 		return {
 			type: 'bounced',
 			bounceType: 'hard',
+			...senderCause(structured.remoteReply?.enhancedCode, structured.remoteReply),
 			message: truncate(bodyText),
 			diagnosticCode: structured.diagnosticCode,
 		};
@@ -97,11 +100,17 @@ interface StructuredDsn {
 	/** Raw `Diagnostic-Code:` field value, if present. */
 	diagnosticCode?: string;
 	/**
-	 * The enhanced code inside an `smtp`-typed `Diagnostic-Code`, which holds
-	 * the remote server's reply verbatim (RFC 3464 §2.3.6), e.g. `5.7.1` from
-	 * `smtp; 550 5.7.1 Client host blocked`.
+	 * The remote server's reply, which an `smtp`-typed `Diagnostic-Code` holds
+	 * verbatim (RFC 3464 §2.3.6).
 	 */
-	diagnosticEnhancedCode?: string;
+	remoteReply?: RemoteReply;
+}
+
+/** `smtp; 550 5.7.1 Client host blocked`, taken apart. */
+interface RemoteReply {
+	code: number;
+	enhancedCode?: string;
+	text: string;
 }
 
 /**
@@ -117,21 +126,52 @@ function parseStructuredDsn(text: string): StructuredDsn {
 		status: statusMatch?.[1],
 		action: actionMatch?.[1]?.toLowerCase(),
 		diagnosticCode: diagMatch?.[1]?.trim(),
-		diagnosticEnhancedCode: smtpDiagnosticEnhancedCode(text),
+		remoteReply: smtpDiagnosticReply(text),
 	};
 }
 
 /**
- * The enhanced code of the SMTP reply in an `smtp`-typed Diagnostic-Code. The
+ * The SMTP reply in an `smtp`-typed Diagnostic-Code. The
  * field may be folded onto continuation lines, so those are joined first. Any
  * other diagnostic type (`X-Postfix`, `X-Exim`) is the reporting MTA's own text
  * and is not read.
  */
-function smtpDiagnosticEnhancedCode(text: string): string | undefined {
+function smtpDiagnosticReply(text: string): RemoteReply | undefined {
 	const field = text.match(/^[ \t]*Diagnostic-Code:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/im)?.[1];
 	if (!field) return undefined;
 	const unfolded = field.replace(/\r?\n[ \t]+/g, ' ');
-	return unfolded.match(/^smtp[ \t]*;[ \t]*[245]\d\d[ \t-]+([245]\.\d{1,3}\.\d{1,3})\b/i)?.[1];
+	const reply = unfolded.match(/^smtp[ \t]*;[ \t]*([245]\d\d)[ \t-]+(.*)$/i);
+	if (!reply?.[1] || reply[2] === undefined) return undefined;
+	return {
+		code: Number(reply[1]),
+		enhancedCode: reply[2].match(/^[245]\.\d{1,3}\.\d{1,3}\b/)?.[0],
+		text: reply[2],
+	};
+}
+
+/**
+ * The `bounceCause` field for a DSN that refuses our sending identity, else
+ * nothing. A code that names a party decides; without one the remote server's own
+ * reply is judged like a reply to our own session. The DSN does not say which
+ * command the reply answered, so there is no phase to read.
+ */
+function senderCause(
+	causeCode: string | undefined,
+	remoteReply: RemoteReply | undefined
+): { bounceCause?: 'sender' } {
+	const cause =
+		remoteReply === undefined
+			? enhancedCodeCause(causeCode)
+			: smtpRefusalCause({
+					phase: undefined,
+					enhancedCode: causeCode,
+					classification: classifySmtpResponse(
+						remoteReply.code,
+						remoteReply.text,
+						remoteReply.enhancedCode
+					),
+				});
+	return cause === 'sender' ? { bounceCause: 'sender' } : {};
 }
 
 /**
@@ -157,7 +197,7 @@ function classifyByEnhancedCode(
 	code: string,
 	bodyText: string,
 	_action?: string,
-	diagnosticEnhancedCode?: string
+	remoteReply?: RemoteReply
 ): BounceClassification | null {
 	const [classDigit] = code.split('.').map(Number);
 	// X.7.x (security/policy) and the X.1.x codes about the sender's own address
@@ -165,8 +205,8 @@ function classifyByEnhancedCode(
 	// unchanged; the cause tells Convex not to blocklist or count the address.
 	// A generic `X.0.0` Status names nobody, so the remote server's own enhanced
 	// code from the Diagnostic-Code decides; a specific Status stays authoritative.
-	const causeCode = /^[245]\.0\.0$/.test(code) ? (diagnosticEnhancedCode ?? code) : code;
-	const cause = enhancedCodeCause(causeCode) === 'sender' ? { bounceCause: 'sender' as const } : {};
+	const causeCode = /^[245]\.0\.0$/.test(code) ? (remoteReply?.enhancedCode ?? code) : code;
+	const cause = senderCause(causeCode, remoteReply);
 
 	// Class 5 = permanent failure, except 5.2.2 mailbox full (soft despite 5xx).
 	if (classDigit === 5) {

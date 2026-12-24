@@ -269,12 +269,17 @@ describe('applyEffects — per-effect dispatch', () => {
 		await applyEffects(
 			[
 				{ kind: 'domain_failure_clear', domain: 'gmail.com' },
-				{ kind: 'domain_failure_record', domain: 'aol.com' },
+				{ kind: 'domain_failure_record', domain: 'aol.com', bounceCause: 'sender' },
 			],
 			makeDeps()
 		);
 		expect(degradation.clearDomainFailure).toHaveBeenCalledWith(expect.anything(), 'gmail.com');
-		expect(degradation.recordDomainFailure).toHaveBeenCalledWith(expect.anything(), 'aol.com');
+		expect(degradation.recordDomainFailure).toHaveBeenCalledWith(
+			expect.anything(),
+			'aol.com',
+			'sender',
+			undefined
+		);
 	});
 
 	it('log_delivery_event → logDeliveryEvent (fire-and-forget)', async () => {

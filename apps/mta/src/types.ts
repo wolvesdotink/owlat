@@ -122,6 +122,11 @@ export interface EmailJob {
 	 * escalates with it (`dispatch/retryEscalation.ts`). Absent means none.
 	 */
 	remoteDeferrals?: number;
+	/**
+	 * This message's refusal reached the ramp (`dispatch/outcomeClassifiedResponse.ts`).
+	 * Carried across defer re-enqueues, but lost when a governed message goes back to Convex.
+	 */
+	refusalReported?: true;
 	/** Authenticated last-mile routing lease issued by this MTA. */
 	routingLease?: {
 		token: string;

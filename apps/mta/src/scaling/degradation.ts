@@ -12,6 +12,7 @@ import { isRedisHealthy } from '../redis.js';
 import { logger } from '../monitoring/logger.js';
 import { createHash } from 'crypto';
 import { nextDelay, type RetryPolicy } from '@owlat/shared/retryPolicy';
+import type { BounceCause } from '@owlat/shared/smtpBlockCategories';
 import {
 	DURABLE_EFFECT_IDEMPOTENCY_TTL_MS,
 	type DurableEffectIdentity,
@@ -35,6 +36,7 @@ if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
 local count = redis.call('HINCRBY', KEYS[1], 'count', 1)
 local delay = math.min(tonumber(ARGV[2]) * (tonumber(ARGV[5]) ^ (count - 1)), tonumber(ARGV[3]))
 redis.call('HSET', KEYS[1], 'retryAt', tostring(tonumber(ARGV[1]) + delay))
+redis.call('HSET', KEYS[1], 'bounceCause', ARGV[6])
 redis.call('PEXPIRE', KEYS[1], math.max(3600000, delay))
 redis.call('SET', KEYS[2], 'recorded', 'PX', ARGV[4])
 return {count, delay}
@@ -129,6 +131,9 @@ export async function checkSystemHealth(
  * so a domain that fails again takes the next step of the backoff instead of
  * restarting at its base. Only a delivery (`clearDomainFailure`) resets it, or
  * the key's TTL once the domain has had no failure for an hour.
+ *
+ * `bounceCause` says who a message that expires inside the window counts
+ * against. State that names nobody reads as a connection failure.
  */
 export async function shouldBackoffDomain(
 	redis: Redis,
@@ -136,25 +141,34 @@ export async function shouldBackoffDomain(
 ): Promise<{
 	backoff: boolean;
 	retryAfter?: number;
+	bounceCause?: BounceCause;
 }> {
 	const key = domainFailureKey(domain);
-	const data = await redis.hget(key, 'retryAt');
+	const [data, cause] = await redis.hmget(key, 'retryAt', 'bounceCause');
 	if (!data) return { backoff: false };
 
 	const retryAt = parseInt(data, 10);
 	const now = Date.now();
 	if (!Number.isFinite(retryAt) || now >= retryAt) return { backoff: false };
 
-	return { backoff: true, retryAfter: retryAt - now };
+	return {
+		backoff: true,
+		retryAfter: retryAt - now,
+		bounceCause: cause === 'sender' ? 'sender' : 'recipient',
+	};
 }
 
 /**
- * Record a domain connection failure (TCP-level, not SMTP)
+ * Record a domain connection failure: no host got as far as MAIL FROM.
  * Applies exponential backoff per domain
+ *
+ * `bounceCause` is `sender` when a host answered and refused us, and `recipient`
+ * when none could be reached. The last failure decides.
  */
 export async function recordDomainFailure(
 	redis: Redis,
 	domain: string,
+	bounceCause: BounceCause,
 	idempotencyIdentity?: DurableEffectIdentity
 ): Promise<void> {
 	const key = domainFailureKey(domain);
@@ -168,7 +182,8 @@ export async function recordDomainFailure(
 			String(DOMAIN_FAILURE_BACKOFF.baseMs),
 			String(DOMAIN_FAILURE_BACKOFF.capMs),
 			String(DURABLE_EFFECT_IDEMPOTENCY_TTL_MS),
-			String(DOMAIN_FAILURE_BACKOFF.factor)
+			String(DOMAIN_FAILURE_BACKOFF.factor),
+			bounceCause
 		)) as [number, number] | number;
 		if (!Array.isArray(result)) return;
 		logger.warn(
@@ -183,7 +198,7 @@ export async function recordDomainFailure(
 	const delay = nextDelay(DOMAIN_FAILURE_BACKOFF, count - 1);
 	const retryAt = Date.now() + delay;
 
-	await redis.hset(key, 'retryAt', String(retryAt));
+	await redis.hset(key, 'retryAt', String(retryAt), 'bounceCause', bounceCause);
 	await redis.pexpire(key, Math.max(3_600_000, delay));
 
 	logger.warn({ domain, delay, failureCount: count }, 'Domain connection failure — backing off');

@@ -7,14 +7,14 @@
  * recipient at the affected providers off the list.
  *
  * The verdict reads typed fields only, never the reply text: the protocol phase
- * the reply came in, the RFC 3463 enhanced status code, and the category the
- * SMTP classifier already assigned.
+ * the reply came in, the RFC 3463 enhanced status code, and what the SMTP
+ * classifier already made of the reply.
  */
 
 import type { SmtpPhase } from '@owlat/smtp-client';
 import { SMTP_BLOCK_CATEGORIES, type BounceCause } from '@owlat/shared/smtpBlockCategories';
 import { enhancedCodeCause } from '@owlat/shared/bounceCause';
-import type { SmtpFailureCategory } from './smtpClassifier.js';
+import type { SmtpClassification } from './smtpClassifier.js';
 import type { DispatchOutcome } from '../dispatch/outcomeClassification.js';
 
 /**
@@ -30,6 +30,9 @@ const PRE_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>([
 	'mail',
 ]);
 
+/** Phases reached only once the server has accepted the recipient. */
+const POST_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>(['data', 'data-final']);
+
 /**
  * The cause of a refusal the receiver answered with.
  *
@@ -38,7 +41,15 @@ const PRE_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>([
  *  2. an enhanced code that names a party decides;
  *  3. a block category (spam verdict, sender policy, IP identity) is the
  *     sender's;
- *  4. anything else is the recipient's.
+ *  4. a reply after RCPT TO was accepted is the sender's, unless the classifier
+ *     found it about the mailbox (unknown or full);
+ *  5. anything else is the recipient's.
+ *
+ * Rule 4 leans towards keeping the address, because the two mistakes differ in
+ * cost: a wrong suppression loses a valid recipient for good and nobody notices,
+ * a missed one costs another bounce on the next send. Servers that look up the
+ * user only after DATA mostly name it with a 5.1.x code (rule 2); the
+ * classifier's `recipientUnknown` covers those that say it only in words.
  *
  * The code outranks the category because the category is matched from prose: a
  * `5.1.1` whose text happens to say "spam" is still an unknown user. A refusal
@@ -48,12 +59,17 @@ const PRE_RECIPIENT_PHASES: ReadonlySet<SmtpPhase> = new Set<SmtpPhase>([
 export function smtpRefusalCause(refusal: {
 	phase: SmtpPhase | undefined;
 	enhancedCode: string | undefined;
-	category: SmtpFailureCategory;
+	classification: Pick<SmtpClassification, 'category' | 'recipientUnknown'>;
 }): BounceCause {
 	if (refusal.phase !== undefined && PRE_RECIPIENT_PHASES.has(refusal.phase)) return 'sender';
 	const fromCode = enhancedCodeCause(refusal.enhancedCode);
 	if (fromCode !== undefined) return fromCode;
-	return SMTP_BLOCK_CATEGORIES.has(refusal.category) ? 'sender' : 'recipient';
+	const { category, recipientUnknown } = refusal.classification;
+	if (SMTP_BLOCK_CATEGORIES.has(category)) return 'sender';
+	if (recipientUnknown || category === 'mailbox_full') return 'recipient';
+	return refusal.phase !== undefined && POST_RECIPIENT_PHASES.has(refusal.phase)
+		? 'sender'
+		: 'recipient';
 }
 
 /**
@@ -67,6 +83,6 @@ export function dispatchOutcomeCause(outcome: DispatchOutcome): BounceCause {
 	return smtpRefusalCause({
 		phase: outcome.smtpPhase,
 		enhancedCode: outcome.enhancedCode,
-		category: outcome.classification.category,
+		classification: outcome.classification,
 	});
 }

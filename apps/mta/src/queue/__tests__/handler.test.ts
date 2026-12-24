@@ -1299,14 +1299,33 @@ describe('handleEmailJob', () => {
 		expectJitteredDelay(opts.delay as number, 480_000);
 	});
 
+	it('remembers on the successor that a refusal was already reported to the ramp', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 450,
+			smtpPhase: 'rcpt',
+			error: '450 blocked using zen.spamhaus.org',
+		});
+
+		await run(createJob());
+
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		expect(queue.add.mock.calls[0]![0].data.refusalReported).toBe(true);
+	});
+
 	it('does not count a self-throttle defer as a receiver deferral', async () => {
 		const { checkCap } = await import('../../intelligence/warming.js');
 		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
 
-		await run(createJob({ remoteDeferrals: 2 }));
+		await run(createJob({ remoteDeferrals: 2, refusalReported: true }));
 
 		expect(queue.add).toHaveBeenCalledTimes(1);
-		expect(queue.add.mock.calls[0]![0].data.remoteDeferrals).toBe(2);
+		expect(queue.add.mock.calls[0]![0].data).toMatchObject({
+			remoteDeferrals: 2,
+			refusalReported: true,
+		});
 	});
 
 	// ── PR-04 (2): self-throttle defers re-enqueue WITHOUT burning an attempt ──
@@ -1548,6 +1567,43 @@ describe('handleEmailJob', () => {
 		await run(createJob({ firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
 
 		expect(queue.add).not.toHaveBeenCalled();
+		expect(notifyConvex).toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'bounced', bounceType: 'soft', bounceCause: 'sender' }),
+			config,
+			redis
+		);
+	});
+
+	it('keeps the recipient of a message that expired on a temporary spam verdict', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+		const { suppress } = await import('../../intelligence/suppressionList.js');
+		// No enhanced code, so only the wording says whom the refusal is about.
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 451,
+			smtpPhase: 'rcpt',
+			error: 'server rejected rcpt with 451: Message rejected due to spam policy',
+		});
+
+		// Inside the age limit it waits for a retry.
+		await run(createJob());
+		expect(queue.add).toHaveBeenCalledOnce();
+		expect(vi.mocked(notifyConvex).mock.calls.map(([event]) => event.event)).not.toContain(
+			'bounced'
+		);
+
+		queue.add.mockClear();
+		const firstEnqueuedAt = Date.now() - 5 * DAY_MS;
+		const expired = createJob({
+			messageId: 'msg-expired',
+			intakeReceiptId: 'work-attempt-expired',
+			firstEnqueuedAt,
+		});
+		await run(expired, { id: 'job-expired', timestamp: firstEnqueuedAt });
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(suppress).not.toHaveBeenCalled();
 		expect(notifyConvex).toHaveBeenCalledWith(
 			expect.objectContaining({ event: 'bounced', bounceType: 'soft', bounceCause: 'sender' }),
 			config,
