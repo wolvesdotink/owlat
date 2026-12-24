@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { extractAttachments } from '../parse/attachments';
 import { transferDecode } from '../parse/body';
 
@@ -16,6 +16,30 @@ describe('transferDecode', () => {
 		// `Hello=20World` → "Hello World"; the trailing `=\r\n` is a soft break.
 		const bytes = transferDecode('Hello=20World=\r\n!', 'quoted-printable');
 		expect(Buffer.from(bytes).toString('latin1')).toBe('Hello World!');
+	});
+
+	it('quoted-printable: reads an escape split by soft breaks, keeps a stray `=`', () => {
+		const text = (raw: string) =>
+			Buffer.from(transferDecode(raw, 'quoted-printable')).toString('latin1');
+		expect(text('a=4=\r\n1b')).toBe('aAb');
+		expect(text('a=\n=\r\n=41b')).toBe('aAb');
+		expect(text('1 + 1 = 2, =ZZ, =4')).toBe('1 + 1 = 2, =ZZ, =4');
+		expect(text('=3D41')).toBe('=41');
+	});
+
+	it('quoted-printable: makes no string per escape', () => {
+		const cyrillic = 'Квартальный отчёт'.repeat(20);
+		const raw = [...Buffer.from(cyrillic)]
+			.map((b) => '=' + b.toString(16).toUpperCase().padStart(2, '0'))
+			.join('');
+		const made = vi.spyOn(String, 'fromCharCode');
+		try {
+			const bytes = transferDecode(raw, 'quoted-printable');
+			expect(made).not.toHaveBeenCalled();
+			expect(Buffer.from(bytes).toString('utf-8')).toBe(cyrillic);
+		} finally {
+			made.mockRestore();
+		}
 	});
 
 	it('quoted-printable is case-insensitive on the encoding token', () => {

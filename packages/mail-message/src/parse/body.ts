@@ -13,13 +13,13 @@
 import {
 	parseHeaders,
 	getRawParam,
-	decodeQpHexEscapes,
 	decodeEncodedWords,
 	headerBytesToText,
 	type ContentType,
 	type MessageHeaders,
 } from './headers';
 import { decodeCharset } from './charset';
+import { decodeQuotedPrintable } from './quotedPrintable';
 
 /** Hard ceiling on multipart nesting depth; beyond it a node is left as a leaf. */
 export const MAX_DEPTH = 100;
@@ -432,10 +432,7 @@ export function transferDecode(
 		return out;
 	}
 	if (enc === 'quoted-printable') {
-		const decoded = decodeQpHexEscapes(rawBody.replace(/=\r?\n/g, ''));
-		const out = new Uint8Array(decoded.length);
-		for (let i = 0; i < decoded.length; i++) out[i] = decoded.charCodeAt(i) & 0xff;
-		return out;
+		return decodeQuotedPrintable(rawBody);
 	}
 	const out = new Uint8Array(rawBody.length);
 	for (let i = 0; i < rawBody.length; i++) out[i] = rawBody.charCodeAt(i) & 0xff;
