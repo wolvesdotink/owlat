@@ -364,7 +364,7 @@ export function usePostboxOfflineOutbox(mailboxId?: MaybeRefOrGetter<string | un
 				await s.markOutboxAttempt(ns, item.id, errorMessage(err)).catch(() => {});
 			}
 		}
-		// Once per drain: every item of the mailbox meets the same limit.
+		// Once per drain: the first refusal stands for the others, which are drafts too.
 		if (limitRefusal) showOperationError(limitRefusal);
 		await refreshCounts(ns);
 	}
