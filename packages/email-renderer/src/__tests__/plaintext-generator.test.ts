@@ -192,6 +192,29 @@ describe('renderPlainText — document shape', () => {
 		expect(out).toContain('Right');
 	});
 
+	it('leaves out what only phones show, at every level, and keeps the desktop version', () => {
+		const phone = (html: string, extra: object = {}): EditorBlock => {
+			const block = text(html);
+			return {
+				...block,
+				content: { ...block.content, hideOnDesktop: true, ...extra },
+			} as EditorBlock;
+		};
+		const desktop = text('Desktop');
+		const blocks = [
+			phone('Phone'),
+			{ ...desktop, content: { ...desktop.content, hideOnMobile: true } } as EditorBlock,
+			{
+				id: 'c1',
+				type: 'container',
+				content: { items: [text('Inside'), phone('Phone inside')] },
+			} as unknown as EditorBlock,
+			phone('Phone if', { condition: { variable: 'plan', operator: 'equals', value: 'pro' } }),
+		];
+		expect(renderPlainText(blocks)).toBe('Desktop\n\nInside');
+		expect(renderPlainText(blocks, { sendTimeBlockLogic: true })).toBe('Desktop\n\nInside');
+	});
+
 	it('returns an empty string for an empty document', () => {
 		expect(renderPlainText([])).toBe('');
 	});

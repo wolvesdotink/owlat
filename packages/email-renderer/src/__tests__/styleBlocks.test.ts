@@ -85,7 +85,7 @@ describe('the style elements of an email', () => {
 			'.owlat-dark-img{display:none}',
 			'.owlat-col{display:block!important',
 			'.owlat-hide-mobile{display:none!important',
-			'.owlat-hide-desktop{display:none!important',
+			'.owlat-hide-desktop{display:block!important',
 			'{font-size:20px!important}',
 			'.owlat-table-stack thead,',
 		]) {

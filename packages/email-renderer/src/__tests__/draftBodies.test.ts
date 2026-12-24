@@ -4,6 +4,7 @@ import {
 	type DraftBodySource,
 	type RenderDraftBodiesOptions,
 } from '../draftBodies';
+import { preheaderTextHtml } from '../preheader';
 
 const renderDraftBodies = (
 	draft: DraftBodySource,
@@ -178,6 +179,14 @@ describe('renderDraftBodies as person-to-person mail', () => {
 		const { html } = renderDraftBodies(design(...blocks));
 		expect(html).toContain('owlat-wrap');
 		expect(html).toContain('<style');
+	});
+
+	it('previews what every recipient sees when a mobile-only block opens a design', () => {
+		const { html, text: plain } = renderDraftBodies(
+			design(text('Handy', { hideOnDesktop: true }), text('Rechner', { hideOnMobile: true }))
+		);
+		expect(preheaderTextHtml(html)).toBe('Rechner');
+		expect(plain).toBe('Rechner');
 	});
 
 	it.each([

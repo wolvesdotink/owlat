@@ -1,10 +1,9 @@
 'use node';
 
 import { createHmac } from 'node:crypto';
-import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
+import { openingTextPreheader } from '@owlat/email-renderer/preheader';
 import { renderSendSection, type SendSectionLayout } from '@owlat/email-renderer/send-section';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
-import { htmlToPlainText } from '@owlat/shared/html';
 import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 import { getOptional } from '../../lib/env';
 import { footerHtml, viewInBrowserHtml } from './footer';
@@ -121,18 +120,6 @@ function emailLayout(body: ParentNode): SendSectionLayout {
 	};
 }
 
-/** Longer than the preview any common inbox shows next to a subject. */
-const PREVIEW_CHARS = 150;
-
-/** A preheader holding the text `body` opens with; empty for a body without text. */
-function openingTextPreheader(body: ParentNode): string {
-	// The text conversion joins neighbouring table cells, such as menu links.
-	const html = serialize(body).replace(/<\/t[dh]>/g, ' $&');
-	const text = htmlToPlainText(html, { preserveBreaks: true }).replace(/\s+/g, ' ');
-	// By code point, so the cut cannot split an emoji.
-	return getPreheaderHtml([...text].slice(0, PREVIEW_CHARS).join(''));
-}
-
 /**
  * Inject view-in-browser, footer, link-tracking, and tracking-pixel content
  * onto the HTML body in a single parse.
@@ -166,7 +153,7 @@ export function transformHtml(html: string, config: TransformConfig): string {
 		const end = preheaderEnd(target);
 		// Without a preheader the link would be the preview, so the body's own
 		// opening text goes ahead of it.
-		const preheader = end === 0 ? openingTextPreheader(target) : '';
+		const preheader = end === 0 ? openingTextPreheader(serialize(target)) : '';
 		insertHtml(target, end, preheader + viewInBrowser);
 	}
 

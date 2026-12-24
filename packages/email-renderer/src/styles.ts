@@ -23,6 +23,10 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 const mobileQuery = (ctx: RenderContext): string =>
 	`@media only screen and (max-width:${ctx.breakpoint}px)`;
 
+/** Undoes the inline styles of `wrapMobileOnly`. */
+const SHOW_MOBILE_ONLY =
+	'.owlat-hide-desktop{display:block!important;max-height:none!important;overflow:visible!important}';
+
 export const getMediaQueries = (ctx: RenderContext, collected: readonly string[]): string => {
 	const responsiveRules = collected.length > 0 ? '\n' + collected.join('\n') : '';
 	return `
@@ -33,12 +37,10 @@ table[class="owlat-wrap"]{width:100%!important}
 .owlat-col-table{width:100%!important}
 .owlat-wrap{max-width:100%!important}
 .owlat-fluid-img{width:100%!important;height:auto!important}
+${SHOW_MOBILE_ONLY}
 .owlat-hide-mobile{display:none!important;max-height:0!important;overflow:hidden!important;mso-hide:all!important}
 .owlat-full-width-inner{width:100%!important;max-width:100%!important}
 .owlat-show-mobile{display:block!important;max-height:none!important}${responsiveRules}
-}
-@media only screen and (min-width:${ctx.breakpoint + 1}px){
-.owlat-hide-desktop{display:none!important;max-height:0!important;overflow:hidden!important;mso-hide:all!important}
 }
 `;
 };
@@ -206,11 +208,12 @@ export const getLinkStyles = (ctx: RenderContext): string => {
 
 /**
  * The head rules every client applies to a Block at desktop width: the resets,
- * the link colour and the light image of a pair. Media queries are left out,
- * because the editor canvas also shows Blocks that are hidden on one viewport.
+ * the link colour and the light image of a pair. The editor canvas also shows
+ * Blocks that are hidden on one viewport, so media queries are left out and the
+ * Blocks only phones show are visible.
  */
 export const getFragmentStyles = (ctx: RenderContext): string =>
-	[getCssResets(), getLinkStyles(ctx), LIGHT_IMAGE_STYLES].join('\n');
+	[getCssResets(), getLinkStyles(ctx), LIGHT_IMAGE_STYLES, SHOW_MOBILE_ONLY].join('\n');
 
 /**
  * CSS animations (progressive enhancement).

@@ -1,9 +1,10 @@
-import { escapeHtml } from '@owlat/shared/html';
+import { escapeHtml, htmlToPlainText } from '@owlat/shared/html';
 
 /**
- * The hidden preheader: the inbox preview line at the top of the body. Kept in
- * its own module with no renderer imports, so the send path can strip it from
- * the HTML it turns into a text part without loading the renderer.
+ * The hidden parts of the HTML: the preheader, which is the inbox preview line
+ * at the top of the body, and the blocks only phones show. Kept in its own
+ * module with no renderer imports, so the send path can strip them from the
+ * HTML it turns into a text part without loading the renderer.
  */
 
 const TEXT_OPEN =
@@ -42,4 +43,55 @@ export function stripPreheaderHtml(html: string): string {
 /** The preheader's own text as the HTML carries it (escaped), or undefined without one. */
 export function preheaderTextHtml(html: string): string | undefined {
 	return PREHEADER_RE.exec(html)?.[1];
+}
+
+/** Longer than the preview any common inbox shows next to a subject. */
+const PREVIEW_CHARS = 150;
+
+/** A preheader holding the text `bodyHtml` opens with; empty for a body without text. */
+export function openingTextPreheader(bodyHtml: string): string {
+	// The text conversion joins neighbouring table cells, such as menu links.
+	const html = bodyHtml.replace(/<\/t[dh]>/g, ' $&');
+	const text = htmlToPlainText(html, { preserveBreaks: true }).replace(/\s+/g, ' ');
+	// By code point, so the cut cannot split an emoji.
+	return getPreheaderHtml([...text].slice(0, PREVIEW_CHARS).join(''));
+}
+
+/** How the element around a block that only phones show opens. */
+export const MOBILE_ONLY_OPEN = '<div class="owlat-hide-desktop"';
+const MOBILE_ONLY_START = `<!--[if !mso]><!-->${MOBILE_ONLY_OPEN}`;
+const MOBILE_ONLY_END = '<!--<![endif]-->';
+
+/**
+ * The HTML without the blocks only phones show, which clients without media
+ * queries hide. Such a block holds no conditional comment of its own, so the
+ * first end mark is its own.
+ */
+export function withoutMobileOnlyHtml(html: string): string {
+	const [before = '', ...blocks] = html.split(MOBILE_ONLY_START);
+	return (
+		before +
+		blocks
+			.map((block) => {
+				const end = block.indexOf(MOBILE_ONLY_END);
+				return end === -1 ? MOBILE_ONLY_START + block : block.slice(end + MOBILE_ONLY_END.length);
+			})
+			.join('')
+	);
+}
+
+/**
+ * The HTML with a preheader where it has none and a block only phones show is
+ * in its opening text. An inbox builds the preview from the first text it
+ * finds, hidden or not. Without other text there is nothing better to show.
+ */
+export function withVisiblePreview(html: string): string {
+	if (preheaderTextHtml(html) !== undefined) return html;
+	const visible = withoutMobileOnlyHtml(html);
+	const bodyTag = visible === html ? null : /<body\b[^>]*>/i.exec(html);
+	if (!bodyTag) return html;
+	const start = bodyTag.index + bodyTag[0].length;
+	const preheader = openingTextPreheader(visible.slice(start));
+	if (preheader === openingTextPreheader(html.slice(start))) return html;
+	return html.slice(0, start) + preheader + html.slice(start);
 }

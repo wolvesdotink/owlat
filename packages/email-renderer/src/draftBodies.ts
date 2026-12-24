@@ -1,6 +1,7 @@
 import type { EditorBlock } from '@owlat/shared';
 import { renderBlockFragment, renderEmailHtml } from './renderer';
 import { resolvePlainText } from './plaintext';
+import { withVisiblePreview } from './preheader';
 import { isPlainMail, renderPlainMail } from './plainMail';
 import { buildRenderOptions, type OrganizationRenderSettings } from './renderOptions';
 import { sanitizeRawHtml } from './sanitize';
@@ -113,7 +114,7 @@ export function renderDraftBodies(
 							blocks.map((block) => renderBlockFragment(block, renderOptions)).join(''),
 							renderOptions
 						)
-					: renderEmailHtml(blocks, renderOptions);
+					: withVisiblePreview(renderEmailHtml(blocks, renderOptions));
 				const text = resolvePlainText(blocks, draft.bodyText);
 				return { html, text };
 			}

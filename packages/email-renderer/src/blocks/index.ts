@@ -1,8 +1,7 @@
 import type { EditorBlock, ColumnItem, CommonBlockProperties, ContainerItem } from '@owlat/shared';
 import type { BlockFrame, RenderContext } from '../types';
 import { sectionContentWidth } from '../helpers/contentWidth';
-import { wrapNestedVisibility, wrapSection } from '../helpers/table';
-import { omitFromOutlook } from '../outlook';
+import { wrapMobileOnly, wrapNestedVisibility, wrapSection } from '../helpers/table';
 import { outlineChangedBlock } from '../helpers/diffOutline';
 import type { BlockLayout, BlockModule, BlockOf, HtmlWalk, Placement, RenderArgs } from './_module';
 import { moduleFor } from './_registry';
@@ -90,9 +89,6 @@ export const getRegisteredBlocks = (): string[] => {
  * would force every block to render against the same template, which the
  * historical `renderColumnItem` switch already proves is wrong. Only the
  * visibility settings work the same for every item, so those are applied here.
- *
- * Outlook on Windows ignores the media query behind `hideOnDesktop`, and it
- * only runs on desktops, so its markup leaves such a block out.
  */
 const wrapForPlacement = (
 	block: EditorBlock,
@@ -105,7 +101,7 @@ const wrapForPlacement = (
 		placement === 'root'
 			? wrapSection(block, inner, ctx, layout)
 			: wrapNestedVisibility(block.content, inner);
-	return (block.content as CommonBlockProperties).hideOnDesktop ? omitFromOutlook(html) : html;
+	return (block.content as CommonBlockProperties).hideOnDesktop ? wrapMobileOnly(html) : html;
 };
 
 /**

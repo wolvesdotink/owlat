@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 24 since a dark-mode picture has no srcset', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(24);
+	it('is 25 since a mobile-only block is hidden inline', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(25);
 	});
 });
 

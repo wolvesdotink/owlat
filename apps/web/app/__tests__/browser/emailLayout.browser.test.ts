@@ -7,9 +7,9 @@
  * To cover a layout, add an entry to `CASES`. Every case is laid out in every
  * client at desktop and phone width, and no element may stick out of its
  * container. Name one-word texts in `desktop` and `phone` to check where they
- * stand (`A B` side by side, `A / B` below each other), and an element in
- * `fills` that must be as wide as its container. Use no remote images: the
- * frame would wait for them.
+ * stand (`A B` side by side, `A / B` below each other); one left out of a width
+ * must not show there. Name an element in `fills` that must be as wide as its
+ * container. Use no remote images: the frame would wait for them.
  */
 import { describe, expect, it } from 'vitest';
 import { clientSimulators, type RenderOptions, type TargetClient } from '@owlat/email-renderer';
@@ -38,7 +38,8 @@ let blockCount = 0;
 const block = (type: EditorBlock['type'], content: object): EditorBlock =>
 	({ id: `b${++blockCount}`, type, content }) as EditorBlock;
 
-const text = (html: string) => block('text', { html, fontSize: 16, textColor: '#333333' });
+const text = (html: string, content: object = {}) =>
+	block('text', { html, fontSize: 16, textColor: '#333333', ...content });
 
 const button = (content: object = {}) =>
 	block('button', {
@@ -64,6 +65,10 @@ const columns = (labels: string, content: object = {}) => {
 		...content,
 	});
 };
+
+/** One version for wide windows and one for phones. */
+const DESKTOP_ONLY = { hideOnMobile: true };
+const MOBILE_ONLY = { hideOnDesktop: true };
 
 const padding = { paddingTop: 12, paddingRight: 16, paddingBottom: 12, paddingLeft: 16 };
 const border = { borderWidth: 2, borderStyle: 'solid', borderColor: '#94a3b8' };
@@ -172,6 +177,50 @@ const CASES: Record<string, LayoutCase> = {
 		blocks: [button({ align: 'center', buttonWidth: '100%' })],
 		fills: '.owlat-button',
 	},
+	'a text for each screen': {
+		blocks: [text('A', DESKTOP_ONLY), text('B', MOBILE_ONLY)],
+		desktop: 'A',
+		phone: 'B',
+	},
+	'boxed columns for each screen': {
+		blocks: [
+			columns('A B', { ...DESKTOP_ONLY, columnGap: 24, columnStyles: [box, box] }),
+			columns('C D', { ...MOBILE_ONLY, ...box, marginTop: 16, columnStyles: [box, box] }),
+		],
+		desktop: 'A B',
+		phone: 'C / D',
+	},
+	'a mobile-only container in full width': {
+		blocks: [
+			text('A'),
+			block('container', { ...MOBILE_ONLY, ...box, fullWidth: true, items: [text('B'), button()] }),
+		],
+		desktop: 'A',
+		phone: 'A / B',
+	},
+	'items for each screen in a column': {
+		blocks: [
+			columns('A B', {
+				columnStyles: [box, box],
+				columns: [
+					[text('A', DESKTOP_ONLY), text('C', MOBILE_ONLY), button(MOBILE_ONLY)],
+					[text('B')],
+				],
+			}),
+		],
+		desktop: 'A B',
+		phone: 'C / B',
+	},
+	'items for each screen in a container': {
+		blocks: [
+			block('container', {
+				...box,
+				items: [text('A', DESKTOP_ONLY), columns('B C', MOBILE_ONLY), text('D', MOBILE_ONLY)],
+			}),
+		],
+		desktop: 'A',
+		phone: 'B / C / D',
+	},
 };
 
 describe.each(Object.entries(CASES))('%s', (_name, { blocks, options, desktop, phone, fills }) => {
@@ -180,7 +229,8 @@ describe.each(Object.entries(CASES))('%s', (_name, { blocks, options, desktop, p
 			const page = await showEmail(blocks, client, width, options);
 			expect(overflowingElements(page), `at ${width}px`).toEqual([]);
 			if (expected) {
-				const labels = expected.split(/[ /]+/);
+				// Labels of the other width too, so one that should be hidden here is found.
+				const labels = `${desktop ?? ''} ${phone ?? ''}`.split(/[ /]+/).filter(Boolean);
 				expect(arrangement(page, labels), `at ${width}px`).toBe(expected);
 			}
 			// Outlook on Windows fills the shape around the label, not the link.
