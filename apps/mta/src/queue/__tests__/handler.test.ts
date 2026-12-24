@@ -1499,6 +1499,37 @@ describe('handleEmailJob', () => {
 		);
 	});
 
+	it.each([
+		[452, '4.2.2'],
+		[552, '5.2.2'],
+	])(
+		"expires a mailbox that stayed full (%i %s) as the recipient's soft bounce",
+		async (...reply) => {
+			const [smtpCode, enhancedCode] = reply;
+			const { sendToMx } = await import('../../smtp/sender.js');
+			const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+			vi.mocked(sendToMx).mockResolvedValue({
+				success: false,
+				bounceType: 'deferred',
+				smtpCode,
+				enhancedCode,
+				smtpPhase: 'rcpt',
+				error: `${smtpCode} ${enhancedCode} Mailbox full`,
+			});
+
+			const firstEnqueuedAt = Date.now() - 5 * DAY_MS;
+			await run(createJob({ firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
+
+			expect(queue.add).not.toHaveBeenCalled();
+			expect(notifyConvex).toHaveBeenCalledWith(
+				expect.objectContaining({ event: 'bounced', bounceType: 'soft' }),
+				config,
+				redis
+			);
+			expect(vi.mocked(notifyConvex).mock.calls[0]?.[0]).not.toHaveProperty('bounceCause');
+		}
+	);
+
 	it("expires a message the receiver kept refusing for our sending identity as the sender's", async () => {
 		const { sendToMx } = await import('../../smtp/sender.js');
 		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
