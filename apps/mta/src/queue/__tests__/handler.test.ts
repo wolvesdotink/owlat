@@ -46,6 +46,7 @@ vi.mock('../../intelligence/suppressionList.js', () => ({
 	suppress: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../../intelligence/orgLimits.js', () => ({
+	check: vi.fn().mockResolvedValue({ allowed: true }),
 	checkAndIncrement: vi.fn().mockResolvedValue({ allowed: true }),
 }));
 vi.mock('../../intelligence/contentScreening.js', () => ({
@@ -269,6 +270,7 @@ describe('handleEmailJob', () => {
 		vi.mocked(supp.suppress).mockResolvedValue(undefined);
 
 		const org = await import('../../intelligence/orgLimits.js');
+		vi.mocked(org.check).mockResolvedValue({ allowed: true });
 		vi.mocked(org.checkAndIncrement).mockResolvedValue({ allowed: true });
 
 		const cs = await import('../../intelligence/contentScreening.js');
@@ -1639,8 +1641,8 @@ describe('handleEmailJob', () => {
 			[
 				'the organization rate limit',
 				async () => {
-					const { checkAndIncrement } = await import('../../intelligence/orgLimits.js');
-					vi.mocked(checkAndIncrement).mockResolvedValue({ allowed: false });
+					const { check } = await import('../../intelligence/orgLimits.js');
+					vi.mocked(check).mockResolvedValue({ allowed: false });
 				},
 			],
 		];

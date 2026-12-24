@@ -1,10 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Redis from 'ioredis-mock';
-import { checkAndIncrement, setOrgLimits, getOrgUsage, setDefaults } from '../orgLimits.js';
+import { check, checkAndIncrement, setOrgLimits, getOrgUsage, setDefaults } from '../orgLimits.js';
+import { throttleStateKey } from '../domainThrottle.js';
+import { mainPipeline } from '../../dispatch/phases/index.js';
+import { runPipeline } from '../../dispatch/pipeline.js';
+import { makeDispatchCtx } from '../../__tests__/helpers/dispatchCtx.js';
+import { createOwlatJob, createTestConfig } from '../../__tests__/helpers/fixtures.js';
 
 vi.mock('../../monitoring/logger.js', () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+
+/** Count a message the org has not sent before. */
+let nextMessage = 0;
+const countNew = (redis: InstanceType<typeof Redis>, orgId: string) =>
+	checkAndIncrement(redis, orgId, `msg-${nextMessage++}`);
 
 describe('orgLimits', () => {
 	let redis: InstanceType<typeof Redis>;
@@ -17,7 +27,7 @@ describe('orgLimits', () => {
 
 	describe('checkAndIncrement', () => {
 		it('allows when under limits and returns allowed:true', async () => {
-			const result = await checkAndIncrement(redis, 'org-1');
+			const result = await countNew(redis, 'org-1');
 			expect(result.allowed).toBe(true);
 			expect(result.dailySent).toBe(1);
 			expect(result.hourlySent).toBe(1);
@@ -27,10 +37,10 @@ describe('orgLimits', () => {
 			setDefaults(3, 5_000);
 
 			for (let i = 0; i < 3; i++) {
-				await checkAndIncrement(redis, 'org-daily');
+				await countNew(redis, 'org-daily');
 			}
 
-			const result = await checkAndIncrement(redis, 'org-daily');
+			const result = await countNew(redis, 'org-daily');
 			expect(result.allowed).toBe(false);
 			expect(result.retryAfter).toBeGreaterThan(0);
 		});
@@ -38,17 +48,17 @@ describe('orgLimits', () => {
 		it('blocks when hourly limit reached', async () => {
 			setDefaults(50_000, 2);
 
-			await checkAndIncrement(redis, 'org-hourly');
-			await checkAndIncrement(redis, 'org-hourly');
+			await countNew(redis, 'org-hourly');
+			await countNew(redis, 'org-hourly');
 
-			const result = await checkAndIncrement(redis, 'org-hourly');
+			const result = await countNew(redis, 'org-hourly');
 			expect(result.allowed).toBe(false);
 			expect(result.retryAfter).toBeGreaterThan(0);
 		});
 
 		it('increments counters on each allowed call', async () => {
-			await checkAndIncrement(redis, 'org-inc');
-			const result = await checkAndIncrement(redis, 'org-inc');
+			await countNew(redis, 'org-inc');
+			const result = await countNew(redis, 'org-inc');
 			expect(result.allowed).toBe(true);
 			expect(result.dailySent).toBe(2);
 			expect(result.hourlySent).toBe(2);
@@ -57,10 +67,10 @@ describe('orgLimits', () => {
 		it('uses custom limits set via setOrgLimits', async () => {
 			await setOrgLimits(redis, 'org-custom', 2, 1);
 
-			const first = await checkAndIncrement(redis, 'org-custom');
+			const first = await countNew(redis, 'org-custom');
 			expect(first.allowed).toBe(true);
 
-			const second = await checkAndIncrement(redis, 'org-custom');
+			const second = await countNew(redis, 'org-custom');
 			expect(second.allowed).toBe(false);
 		});
 	});
@@ -78,8 +88,8 @@ describe('orgLimits', () => {
 
 	describe('getOrgUsage', () => {
 		it('returns counts and limits', async () => {
-			await checkAndIncrement(redis, 'org-usage');
-			await checkAndIncrement(redis, 'org-usage');
+			await countNew(redis, 'org-usage');
+			await countNew(redis, 'org-usage');
 
 			const usage = await getOrgUsage(redis, 'org-usage');
 			expect(usage.dailySent).toBe(2);
@@ -93,7 +103,7 @@ describe('orgLimits', () => {
 	// PR-73 regression lock: per-org daily/hourly send caps.
 	// Locks the EXACT enforcement at the cap, the retryAfter pointing at the
 	// next UTC window boundary (next hour / next midnight), and that
-	// concurrent racing cannot overshoot the cap unboundedly.
+	// concurrent racing cannot overshoot the cap.
 	// ────────────────────────────────────────────────────────────────────
 	describe('PR-73: exact cap enforcement and window-boundary retryAfter', () => {
 		beforeEach(() => {
@@ -112,7 +122,7 @@ describe('orgLimits', () => {
 
 			let allowed = 0;
 			for (let i = 0; i < 10; i++) {
-				if ((await checkAndIncrement(redis, 'org-h')).allowed) allowed++;
+				if ((await countNew(redis, 'org-h')).allowed) allowed++;
 			}
 
 			expect(allowed).toBe(5);
@@ -123,7 +133,7 @@ describe('orgLimits', () => {
 
 			let allowed = 0;
 			for (let i = 0; i < 8; i++) {
-				if ((await checkAndIncrement(redis, 'org-d')).allowed) allowed++;
+				if ((await countNew(redis, 'org-d')).allowed) allowed++;
 			}
 
 			expect(allowed).toBe(3);
@@ -132,8 +142,8 @@ describe('orgLimits', () => {
 		it('hourly retryAfter points at the next UTC hour boundary', async () => {
 			setDefaults(50_000, 1);
 
-			await checkAndIncrement(redis, 'org-hr'); // hits the cap of 1
-			const denied = await checkAndIncrement(redis, 'org-hr');
+			await countNew(redis, 'org-hr'); // hits the cap of 1
+			const denied = await countNew(redis, 'org-hr');
 
 			expect(denied.allowed).toBe(false);
 			// From 12:30:00 to 13:00:00 = 30 minutes.
@@ -143,8 +153,8 @@ describe('orgLimits', () => {
 		it('daily retryAfter points at the next UTC midnight', async () => {
 			setDefaults(1, 5_000);
 
-			await checkAndIncrement(redis, 'org-dr'); // hits the daily cap of 1
-			const denied = await checkAndIncrement(redis, 'org-dr');
+			await countNew(redis, 'org-dr'); // hits the daily cap of 1
+			const denied = await countNew(redis, 'org-dr');
 
 			expect(denied.allowed).toBe(false);
 			// From 12:30:00 to the next midnight (00:00:00 the following day) =
@@ -154,9 +164,9 @@ describe('orgLimits', () => {
 
 		it('reports the limits alongside a denial for observability', async () => {
 			setDefaults(50_000, 2);
-			await checkAndIncrement(redis, 'org-obs');
-			await checkAndIncrement(redis, 'org-obs');
-			const denied = await checkAndIncrement(redis, 'org-obs');
+			await countNew(redis, 'org-obs');
+			await countNew(redis, 'org-obs');
+			const denied = await countNew(redis, 'org-obs');
 
 			expect(denied.allowed).toBe(false);
 			expect(denied.hourlyLimit).toBe(2);
@@ -164,7 +174,7 @@ describe('orgLimits', () => {
 		});
 	});
 
-	describe('PR-73: concurrent racing cannot overshoot the cap unboundedly', () => {
+	describe('PR-73: concurrent racing cannot overshoot the cap', () => {
 		beforeEach(() => {
 			vi.useFakeTimers();
 			vi.setSystemTime(new Date('2026-03-22T12:30:00.000Z'));
@@ -174,29 +184,16 @@ describe('orgLimits', () => {
 			vi.useRealTimers();
 		});
 
-		it('overshoot from a parallel burst is bounded by the in-flight racer count', async () => {
+		it('a parallel burst is admitted exactly up to the cap', async () => {
 			const cap = 10;
-			const racers = 40;
 			setDefaults(50_000, cap);
 
-			// checkAndIncrement is check-then-increment (not atomic), so a fully
-			// concurrent burst can let racers that all observed a sub-cap count
-			// through before any of them increments. The contract we lock is that
-			// this overshoot is BOUNDED — admitted sends never exceed the number
-			// of in-flight racers — and the stored counter never disagrees with
-			// the number actually admitted.
 			const results = await Promise.all(
-				Array.from({ length: racers }, () => checkAndIncrement(redis, 'org-race')),
+				Array.from({ length: 40 }, () => countNew(redis, 'org-race'))
 			);
-			const allowed = results.filter((r) => r.allowed).length;
 
-			expect(allowed).toBeGreaterThanOrEqual(cap); // at least the cap goes out
-			expect(allowed).toBeLessThanOrEqual(racers); // bounded — never unbounded
-
-			// The persisted counter exactly equals the number admitted (no
-			// double-counting or lost increments).
-			const usage = await getOrgUsage(redis, 'org-race');
-			expect(usage.hourlySent).toBe(allowed);
+			expect(results.filter((r) => r.allowed)).toHaveLength(cap);
+			expect((await getOrgUsage(redis, 'org-race')).hourlySent).toBe(cap);
 		});
 
 		it('after a burst, the next SEQUENTIAL call past the cap is denied', async () => {
@@ -204,14 +201,129 @@ describe('orgLimits', () => {
 			setDefaults(50_000, cap);
 
 			// Drain the cap sequentially so the counter is at/above the cap.
-			for (let i = 0; i < cap; i++) await checkAndIncrement(redis, 'org-seq');
+			for (let i = 0; i < cap; i++) await countNew(redis, 'org-seq');
 
-			// Once the counter has reached the cap, further sequential calls are
-			// firmly denied with a retryAfter — the race window only exists for
-			// simultaneously in-flight calls, not for serialised ones.
-			const denied = await checkAndIncrement(redis, 'org-seq');
+			const denied = await countNew(redis, 'org-seq');
 			expect(denied.allowed).toBe(false);
 			expect(denied.retryAfter).toBeGreaterThan(0);
+		});
+	});
+
+	describe('one message counts once per window', () => {
+		const org = 'org-once';
+		const usage = () => getOrgUsage(redis, org);
+
+		beforeEach(async () => {
+			await redis.flushall();
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2026-03-22T12:30:00.000Z'));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('counts repeated and concurrent attempts in the same hour once', async () => {
+			await Promise.all(Array.from({ length: 5 }, () => checkAndIncrement(redis, org, 'msg')));
+			await checkAndIncrement(redis, org, 'msg');
+			expect(await usage()).toMatchObject({ dailySent: 1, hourlySent: 1 });
+		});
+
+		it('lets an already counted message retry after the org reached its limit', async () => {
+			setDefaults(1, 1);
+			await checkAndIncrement(redis, org, 'msg');
+			expect((await check(redis, org, 'msg')).allowed).toBe(true);
+			expect((await checkAndIncrement(redis, org, 'msg')).allowed).toBe(true);
+			expect((await check(redis, org, 'other')).allowed).toBe(false);
+		});
+
+		it('counts a retry in a later hour for that hour but not again for the day', async () => {
+			setDefaults(1, 5_000);
+			await checkAndIncrement(redis, org, 'msg');
+			vi.setSystemTime(new Date('2026-03-22T13:00:00.000Z'));
+			expect((await checkAndIncrement(redis, org, 'msg')).allowed).toBe(true);
+			expect(await usage()).toMatchObject({ dailySent: 1, hourlySent: 1 });
+		});
+
+		it('counts a retry on the next day for that day', async () => {
+			await checkAndIncrement(redis, org, 'msg');
+			vi.setSystemTime(new Date('2026-03-23T12:30:00.000Z'));
+			await checkAndIncrement(redis, org, 'msg');
+			expect(await usage()).toMatchObject({ dailySent: 1, hourlySent: 1 });
+		});
+
+		it('checks without counting or writing', async () => {
+			expect((await check(redis, org, 'msg')).allowed).toBe(true);
+			expect(await redis.keys('*')).toEqual([]);
+		});
+
+		it('leaves one key per counted message and drops it at the end of the day', async () => {
+			await checkAndIncrement(redis, org, 'msg');
+			await checkAndIncrement(redis, org, 'msg');
+			const keys = await redis.keys('mta:org-limit:counted:*');
+			expect(keys).toHaveLength(1);
+			expect(await redis.pttl(keys[0]!)).toBe((11 * 60 + 30) * 60 * 1000);
+		});
+
+		it('refused messages leave no key behind', async () => {
+			setDefaults(0, 0);
+			await checkAndIncrement(redis, org, 'msg');
+			expect(await redis.keys('*')).toEqual([]);
+		});
+	});
+
+	describe('through the dispatch pipeline', () => {
+		const ip = '10.0.0.1';
+		const throttleKey = throttleStateKey(ip, 'example.com');
+
+		beforeEach(async () => {
+			await redis.flushall();
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2026-03-22T12:30:00.000Z'));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const attempt = (messageId: string) =>
+			runPipeline(
+				{ redis, config: createTestConfig() },
+				mainPipeline,
+				makeDispatchCtx({
+					job: createOwlatJob({
+						messageId,
+						organizationId: 'org-pipe',
+						routingLease: {
+							token: 'lease-1',
+							destinationProvider: 'other',
+							probe: false,
+							globalBreakerGeneration: 0,
+							providerBreakerGeneration: 0,
+							globalProbe: false,
+							ip,
+							eligibilityGeneration: 1,
+						},
+					}),
+				})
+			);
+
+		const holdDomain = () => redis.hset(throttleKey, 'currentRate', '0');
+		const releaseDomain = () => redis.del(throttleKey);
+
+		it('spends none of the limit on mail that a later phase keeps waiting', async () => {
+			setDefaults(50_000, 2);
+			await holdDomain();
+
+			for (const messageId of ['waiting-1', 'waiting-2', 'waiting-1', 'waiting-2']) {
+				expect(await attempt(messageId)).toMatchObject({ kind: 'defer', phase: 'acquire_slot' });
+			}
+			expect(await getOrgUsage(redis, 'org-pipe')).toMatchObject({ dailySent: 0, hourlySent: 0 });
+
+			await releaseDomain();
+			expect((await attempt('waiting-1')).kind).toBe('continue');
+			expect((await attempt('waiting-2')).kind).toBe('continue');
+			expect(await getOrgUsage(redis, 'org-pipe')).toMatchObject({ dailySent: 2, hourlySent: 2 });
 		});
 	});
 });

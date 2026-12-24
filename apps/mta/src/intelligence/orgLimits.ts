@@ -10,6 +10,7 @@ import { logger } from '../monitoring/logger.js';
 
 const DAILY_PREFIX = 'mta:org-limit:daily:';
 const HOURLY_PREFIX = 'mta:org-limit:hourly:';
+const COUNTED_PREFIX = 'mta:org-limit:counted:';
 const CONFIG_PREFIX = 'mta:org-config:';
 
 interface OrgLimitConfig {
@@ -36,60 +37,103 @@ export function setDefaults(daily: number, hourly: number): void {
 }
 
 /**
- * Check if org is within rate limits and increment counters
+ * Compare the org's counters with its limits and, when ARGV[6] is '1', count
+ * the message. One script, so concurrent workers cannot pass the limit between
+ * the read and the increment.
+ *
+ * KEYS: daily counter, hourly counter, the message's counted marker.
+ * ARGV: daily limit, hourly limit, day key, hour key, marker TTL (ms), count.
+ *
+ * The marker holds the hour key the message was last counted in, and an hour
+ * key starts with its day key, so one key answers for both windows.
  */
-export async function checkAndIncrement(redis: Redis, orgId: string): Promise<LimitCheckResult> {
-	const now = new Date();
-	const dateKey = now.toISOString().split('T')[0]; // YYYY-MM-DD
-	const hourKey = `${dateKey}:${now.getUTCHours()}`; // YYYY-MM-DD:HH
+const EVALUATE_LUA = `
+local daily = tonumber(redis.call('GET', KEYS[1]) or '0')
+local hourly = tonumber(redis.call('GET', KEYS[2]) or '0')
+local countedIn = redis.call('GET', KEYS[3])
+local isNewHour = countedIn ~= ARGV[4]
+local isNewDay = not countedIn or string.sub(countedIn, 1, #ARGV[3]) ~= ARGV[3]
+if isNewDay and daily >= tonumber(ARGV[1]) then return {'daily', daily, hourly} end
+if isNewHour and hourly >= tonumber(ARGV[2]) then return {'hourly', daily, hourly} end
+if ARGV[6] == '1' and isNewHour then
+  if isNewDay then
+    daily = redis.call('INCR', KEYS[1])
+    redis.call('EXPIRE', KEYS[1], 172800)
+  end
+  hourly = redis.call('INCR', KEYS[2])
+  redis.call('EXPIRE', KEYS[2], 7200)
+  redis.call('SET', KEYS[3], ARGV[4], 'PX', ARGV[5])
+end
+return {'allowed', daily, hourly}
+`;
 
-	const dailyKey = `${DAILY_PREFIX}${orgId}:${dateKey}`;
-	const hourlyKey = `${HOURLY_PREFIX}${orgId}:${hourKey}`;
+/**
+ * Check whether the org may send this message now, without counting it.
+ */
+export function check(redis: Redis, orgId: string, messageId: string): Promise<LimitCheckResult> {
+	return evaluate(redis, orgId, messageId, false);
+}
 
-	// Get org-specific limits (or use defaults)
+/**
+ * Check whether the org may send this message now and count it.
+ *
+ * A message counts at most once per UTC hour and once per UTC day, however many
+ * attempts it makes in them. A retry in a later hour counts in that hour, which
+ * keeps the hourly limit a limit on what leaves in the hour, and does not count
+ * again for the day.
+ */
+export function checkAndIncrement(
+	redis: Redis,
+	orgId: string,
+	messageId: string
+): Promise<LimitCheckResult> {
+	return evaluate(redis, orgId, messageId, true);
+}
+
+async function evaluate(
+	redis: Redis,
+	orgId: string,
+	messageId: string,
+	shouldCount: boolean
+): Promise<LimitCheckResult> {
 	const limits = await getOrgLimits(redis, orgId);
 
-	// Check current counts
-	const [dailyCount, hourlyCount] = await Promise.all([
-		redis.get(dailyKey),
-		redis.get(hourlyKey),
-	]);
+	const now = new Date();
+	const dateKey = now.toISOString().split('T')[0]!; // YYYY-MM-DD
+	const hourKey = `${dateKey}:${now.getUTCHours()}`; // YYYY-MM-DD:HH
 
-	const dailySent = parseInt(dailyCount ?? '0', 10);
-	const hourlySent = parseInt(hourlyCount ?? '0', 10);
+	const tomorrow = new Date(now);
+	tomorrow.setUTCHours(24, 0, 0, 0);
+	const msUntilTomorrow = tomorrow.getTime() - now.getTime();
 
-	// Check daily limit
-	if (dailySent >= limits.dailyLimit) {
-		// Retry after midnight UTC
-		const tomorrow = new Date(now);
-		tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-		tomorrow.setUTCHours(0, 0, 0, 0);
-		const retryAfter = tomorrow.getTime() - now.getTime();
+	const [verdict, dailySent, hourlySent] = (await redis.eval(
+		EVALUATE_LUA,
+		3,
+		`${DAILY_PREFIX}${orgId}:${dateKey}`,
+		`${HOURLY_PREFIX}${orgId}:${hourKey}`,
+		`${COUNTED_PREFIX}${orgId}:${messageId}`,
+		String(limits.dailyLimit),
+		String(limits.hourlyLimit),
+		dateKey,
+		hourKey,
+		// Redis never evicts, so the marker goes as soon as it answers for no window.
+		String(msUntilTomorrow),
+		shouldCount ? '1' : '0'
+	)) as ['allowed' | 'daily' | 'hourly', number, number];
+	const usage = { dailySent, hourlySent, ...limits };
 
+	if (verdict === 'daily') {
 		logger.warn({ orgId, dailySent, dailyLimit: limits.dailyLimit }, 'Org daily limit reached');
-		return { allowed: false, retryAfter, dailySent, hourlySent, dailyLimit: limits.dailyLimit, hourlyLimit: limits.hourlyLimit };
+		return { allowed: false, retryAfter: msUntilTomorrow, ...usage };
 	}
-
-	// Check hourly limit
-	if (hourlySent >= limits.hourlyLimit) {
-		// Retry after next hour
+	if (verdict === 'hourly') {
 		const nextHour = new Date(now);
 		nextHour.setUTCHours(nextHour.getUTCHours() + 1, 0, 0, 0);
 		const retryAfter = nextHour.getTime() - now.getTime();
-
 		logger.warn({ orgId, hourlySent, hourlyLimit: limits.hourlyLimit }, 'Org hourly limit reached');
-		return { allowed: false, retryAfter, hourlySent, dailySent, dailyLimit: limits.dailyLimit, hourlyLimit: limits.hourlyLimit };
+		return { allowed: false, retryAfter, ...usage };
 	}
-
-	// Increment both counters
-	const pipeline = redis.pipeline();
-	pipeline.incr(dailyKey);
-	pipeline.expire(dailyKey, 172800); // 48h TTL
-	pipeline.incr(hourlyKey);
-	pipeline.expire(hourlyKey, 7200); // 2h TTL
-	await pipeline.exec();
-
-	return { allowed: true, dailySent: dailySent + 1, hourlySent: hourlySent + 1, dailyLimit: limits.dailyLimit, hourlyLimit: limits.hourlyLimit };
+	return { allowed: true, ...usage };
 }
 
 /**
@@ -119,9 +163,12 @@ export async function setOrgLimits(
 }
 
 /**
- * Get current usage for an org
+ * Get current usage for an org: the messages counted in this UTC day and hour.
  */
-export async function getOrgUsage(redis: Redis, orgId: string): Promise<{
+export async function getOrgUsage(
+	redis: Redis,
+	orgId: string
+): Promise<{
 	dailySent: number;
 	hourlySent: number;
 	limits: OrgLimitConfig;
