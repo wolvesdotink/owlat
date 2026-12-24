@@ -37,6 +37,24 @@ type PlanBucketArgs = HopSendContext & {
 export function planBucket(args: PlanBucketArgs): PageBucket {
 	const { plannedSendTimes } = args;
 	const fallbackZone = isValidTimeZone(args.defaultTimezone) ? args.defaultTimezone : 'UTC';
+	// A page has hundreds of recipients in a few dozen zones, and every recipient
+	// of a zone goes out at the same instant: resolve it once per zone.
+	const zoneInstants = new Map<string | undefined, { key: string; sendAt: number }>();
+	const zoneInstant = (timezone: string | undefined) => {
+		let instant = zoneInstants.get(timezone);
+		if (!instant) {
+			const zone = isValidTimeZone(timezone) ? timezone : fallbackZone;
+			const sendAt = resolveNextSendTime(
+				zone,
+				args.scheduledHour!,
+				args.scheduledMinute!,
+				args.now
+			);
+			instant = { key: zone, sendAt };
+			zoneInstants.set(timezone, instant);
+		}
+		return instant;
+	};
 	// When a recipient goes out, keyed by the group it shares with others.
 	const sendInstant = (r: CampaignRecipient): { key: string; sendAt?: number } => {
 		if (plannedSendTimes) {
@@ -52,14 +70,7 @@ export function planBucket(args: PlanBucketArgs): PageBucket {
 			// unlike a static UTC-offset table. Recipients without a valid zone fall
 			// back to the org-level timezone (General settings) when it is a valid
 			// zone, otherwise to UTC.
-			const zone = isValidTimeZone(r.timezone) ? r.timezone : fallbackZone;
-			const sendAt = resolveNextSendTime(
-				zone,
-				args.scheduledHour!,
-				args.scheduledMinute!,
-				args.now
-			);
-			return { key: zone, sendAt };
+			return zoneInstant(r.timezone);
 		}
 		return { key: 'now' };
 	};

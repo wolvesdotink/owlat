@@ -20,16 +20,7 @@ type WallClock = {
 
 /** Wall-clock parts of `instant` as observed in `timeZone`. */
 function zonedParts(instant: number, timeZone: string): WallClock {
-	const parts = new Intl.DateTimeFormat('en-US', {
-		timeZone,
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit',
-		hour12: false,
-	}).formatToParts(new Date(instant));
+	const parts = partsFormatter(timeZone).formatToParts(new Date(instant));
 	const out: Record<string, number> = {};
 	for (const p of parts) if (p.type !== 'literal') out[p.type] = Number(p.value);
 	// Intl renders midnight as hour 24 in some engines; normalize to 0.
@@ -42,17 +33,11 @@ function zonedParts(instant: number, timeZone: string): WallClock {
  * than formatting with it, and the send-time planner reads local parts for
  * every candidate hour of every recipient.
  */
-const weekdayFormatters = new Map<string, Intl.DateTimeFormat>();
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
 
-/**
- * Local hour (0-23), minute, second and weekday (0 = Sunday) of `instant` in
- * `timeZone`. The zone must be valid (see `isValidTimeZone`).
- */
-export function localTimeParts(
-	instant: number,
-	timeZone: string
-): { hour: number; minute: number; second: number; weekday: number } {
-	let formatter = weekdayFormatters.get(timeZone);
+/** Throws a RangeError for a zone Intl does not know, and keeps no entry for it. */
+function partsFormatter(timeZone: string): Intl.DateTimeFormat {
+	let formatter = partsFormatters.get(timeZone);
 	if (!formatter) {
 		formatter = new Intl.DateTimeFormat('en-US', {
 			timeZone,
@@ -64,10 +49,21 @@ export function localTimeParts(
 			second: '2-digit',
 			hour12: false,
 		});
-		weekdayFormatters.set(timeZone, formatter);
+		partsFormatters.set(timeZone, formatter);
 	}
+	return formatter;
+}
+
+/**
+ * Local hour (0-23), minute, second and weekday (0 = Sunday) of `instant` in
+ * `timeZone`. The zone must be valid (see `isValidTimeZone`).
+ */
+export function localTimeParts(
+	instant: number,
+	timeZone: string
+): { hour: number; minute: number; second: number; weekday: number } {
 	const out: Record<string, number> = {};
-	for (const p of formatter.formatToParts(new Date(instant))) {
+	for (const p of partsFormatter(timeZone).formatToParts(new Date(instant))) {
 		if (p.type !== 'literal') out[p.type] = Number(p.value);
 	}
 	const hour = out['hour'] === 24 ? 0 : (out['hour'] ?? 0);
@@ -106,8 +102,7 @@ function wallClockToUtc(
 export function isValidTimeZone(timeZone: string | undefined): timeZone is string {
 	if (!timeZone) return false;
 	try {
-		// Building the formatter throws a RangeError for a zone Intl does not know.
-		new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions();
+		partsFormatter(timeZone);
 		return true;
 	} catch {
 		return false;
