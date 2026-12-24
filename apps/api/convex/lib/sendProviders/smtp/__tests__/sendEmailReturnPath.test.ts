@@ -152,6 +152,17 @@ describe('proof that the relay did not take the message', () => {
 		expect(await attempt(init)).toMatchObject({ errorCode, notAccepted: true });
 	});
 
+	it('an untrusted certificate does not, because waiting cannot fix it', async () => {
+		const result = await attempt({
+			phase: 'starttls',
+			secured: false,
+			tlsCause: 'cert-untrusted',
+			message: 'self-signed certificate',
+		});
+		expect(result).toMatchObject({ errorCode: 'SERVER_ERROR' });
+		expect(result).not.toHaveProperty('notAccepted');
+	});
+
 	it('a connection lost after the final dot does not', async () => {
 		const result = await attempt({ phase: 'data-final', secured: true, message: 'closed' });
 		expect(result).toMatchObject({ errorCode: 'AMBIGUOUS_TIMEOUT' });

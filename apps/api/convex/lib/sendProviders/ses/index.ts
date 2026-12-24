@@ -66,9 +66,14 @@ function getSesClient(transport: SendTransportRecord): SESClient {
 	return client;
 }
 
-/** The HTTP status of an AWS answer; absent when the SDK threw without one. */
-function awsHttpStatus(error: unknown): number | undefined {
-	return (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode;
+/** Did AWS answer, and provably decline? An SDK error without an answer has no status. */
+function isDefiniteAwsRefusal(error: unknown): boolean {
+	if (!(error instanceof Error)) return false;
+	const { $metadata } = error as { $metadata?: { httpStatusCode?: number } };
+	return isDefiniteHttpRefusal(
+		sesSendProvider.categorizeError(`${error.name}: ${error.message}`),
+		$metadata?.httpStatusCode
+	);
 }
 
 export const sesSendProvider: SendProviderModule<'ses'> = {
@@ -117,6 +122,10 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 			return { success: false, errorMessage, errorCode: this.categorizeError(errorMessage) };
 		}
 
+		// The SDK retries inside one `send` and reports only its last error, so a
+		// throttle can hide an earlier attempt whose outcome is open. Each attempt
+		// is therefore judged on the wire, below the SDK's retry middleware.
+		let isEveryAttemptRefused = true;
 		try {
 			// Tag every send with the Configuration Set (when configured) so SES
 			// event-publishing attributes the resulting bounce/complaint/delivery
@@ -126,6 +135,17 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 				RawMessage: { Data: new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength) },
 				...(configurationSetName ? { ConfigurationSetName: configurationSetName } : {}),
 			});
+			command.middlewareStack.add(
+				(next) => async (args) => {
+					try {
+						return await next(args);
+					} catch (error) {
+						isEveryAttemptRefused &&= isDefiniteAwsRefusal(error);
+						throw error;
+					}
+				},
+				{ step: 'finalizeRequest', priority: 'low', name: 'owlatRefusalProof' }
+			);
 			// Bound the send so a stuck socket becomes a deterministic timeout the
 			// catch below reports as AMBIGUOUS_TIMEOUT (SES cannot dedup a retry).
 			const response = await withTimeout(
@@ -160,12 +180,11 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 				};
 			}
-			const errorCode = this.categorizeError(`${errorName ?? ''}: ${errorMessage}`);
 			return {
 				success: false,
 				errorMessage,
-				errorCode,
-				...(isDefiniteHttpRefusal(errorCode, awsHttpStatus(error))
+				errorCode: this.categorizeError(`${errorName ?? ''}: ${errorMessage}`),
+				...(isEveryAttemptRefused && isDefiniteAwsRefusal(error)
 					? { notAccepted: true as const }
 					: {}),
 			};

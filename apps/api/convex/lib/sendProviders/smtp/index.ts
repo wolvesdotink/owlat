@@ -272,13 +272,22 @@ async function sendViaRelay(
 				message: errorMessage,
 				clientRefusal: error.clientRefusal,
 			});
+			const isTlsSetupFailure =
+				error.replyCode === undefined &&
+				error.tlsCause !== undefined &&
+				// A broken handshake can be a passing network fault.
+				error.tlsCause !== 'handshake';
 			return sent({
 				success: false,
 				errorMessage,
 				errorCode,
 				// A retryable code here is either the relay's own 4xx or an end before
-				// DATA; everything open lands on AMBIGUOUS_TIMEOUT instead.
-				...(isRetryableErrorCode(errorCode) ? { notAccepted: true as const } : {}),
+				// DATA; everything open lands on AMBIGUOUS_TIMEOUT instead. A TLS setup
+				// failure is left out: waiting does not fix a certificate, so it fails
+				// at once under its own message.
+				...(isRetryableErrorCode(errorCode) && !isTlsSetupFailure
+					? { notAccepted: true as const }
+					: {}),
 			});
 		}
 

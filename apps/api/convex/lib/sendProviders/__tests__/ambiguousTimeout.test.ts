@@ -13,6 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Readable } from 'node:stream';
 import { SESClient } from '@aws-sdk/client-ses';
 import { mandrillSendProvider, _resetMandrillConfigCacheForTests } from '../mandrill';
 import { MANDRILL_SEND_TIMEOUT_MESSAGE } from '../mandrill/errors';
@@ -297,13 +298,61 @@ describe('proof that a relay did not take the message', () => {
 			label: 'Mandrill acceptance without an id',
 			send: () => mandrillAnswers(200, [{ email: 'to@example.com', status: 'queued' }]),
 		},
+		{
+			label: 'gateway 500 page in front of Mandrill',
+			send: () => mandrillAnswers(500, 'too many connections'),
+			errorCode: RATE_LIMIT,
+		},
 		{ label: 'Emailit 500', send: () => emailitAnswers(500) },
 		{ label: 'Emailit 502', send: () => emailitAnswers(502) },
 		{ label: 'Emailit 504', send: () => emailitAnswers(504) },
-	])('$label does not', async ({ send }) => {
+	])('$label does not', async ({ send, errorCode = SERVER_ERROR }) => {
 		const result = await send();
-		expect(result).toMatchObject({ success: false, errorCode: SERVER_ERROR });
+		expect(result).toMatchObject({ success: false, errorCode });
 		expect(result).not.toHaveProperty('notAccepted');
+	});
+});
+
+/** The real SDK with its own retries; only the wire below it is scripted. */
+describe('proof across the attempts the AWS SDK makes on its own', () => {
+	const throttle = () => ({
+		response: {
+			statusCode: 400,
+			headers: { 'content-type': 'text/xml' },
+			body: Readable.from([
+				'<ErrorResponse><Error><Type>Sender</Type><Code>Throttling</Code>' +
+					'<Message>Daily message quota exceeded.</Message></Error></ErrorResponse>',
+			]),
+		},
+	});
+	const reset = () => {
+		throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+	};
+
+	async function sendOver(...answers: Array<() => unknown>) {
+		// The SDK's backoff is a random share of its ceiling, so this makes it none.
+		vi.spyOn(Math, 'random').mockReturnValue(0);
+		const handle = vi.fn(async () => answers[handle.mock.calls.length - 1]!());
+		const realSend = SESClient.prototype.send;
+		vi.spyOn(SESClient.prototype, 'send').mockImplementation(function (
+			this: SESClient,
+			command: never
+		) {
+			this.config.requestHandler = { handle } as never;
+			return realSend.call(this, command) as never;
+		} as never);
+		const result = await sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
+		expect(handle).toHaveBeenCalledTimes(answers.length);
+		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.RATE_LIMIT });
+		return result;
+	}
+
+	it('holds when every attempt was throttled', async () => {
+		expect(await sendOver(throttle, throttle, throttle)).toMatchObject({ notAccepted: true });
+	});
+
+	it('is gone when the connection broke before the throttle', async () => {
+		expect(await sendOver(reset, throttle, throttle)).not.toHaveProperty('notAccepted');
 	});
 });
 

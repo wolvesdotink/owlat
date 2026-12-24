@@ -281,7 +281,12 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 					errorMessage: result.error.surfaced,
 					errorCode,
 					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
-					...(isDefiniteHttpRefusal(errorCode, result.status)
+					// Judged on the surfaced text, which quotes only Mandrill's own error
+					// fields: a gateway's 500 page saying "too many" is no answer.
+					...(isDefiniteHttpRefusal(
+						this.categorizeError(result.error.surfaced, result.status),
+						result.status
+					)
 						? { notAccepted: true as const }
 						: {}),
 				};

@@ -19,6 +19,7 @@ vi.mock('@aws-sdk/client-ses', () => ({
 	},
 	SendRawEmailCommand: class {
 		input: unknown;
+		middlewareStack = { add: () => {} };
 		constructor(input: unknown) {
 			this.input = input;
 			lastRawEmailInput.current = input;
