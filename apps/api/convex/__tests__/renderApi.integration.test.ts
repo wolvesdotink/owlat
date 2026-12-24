@@ -486,7 +486,7 @@ describe('POST /api/v1/render', () => {
 			blocks: [...BLOCKS, unnamed],
 		});
 		const { issues } = await renderOk(written);
-		expect(issues.map((issue) => issue.blockId)).toEqual(['b-image']);
+		expect(issues).toEqual([expect.objectContaining({ blockId: 'b-image' })]);
 		for (const issue of issues) expect(issue.severity).not.toBe('error');
 	});
 
