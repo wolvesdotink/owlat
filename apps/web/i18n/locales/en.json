@@ -2242,6 +2242,19 @@
 				"limitNote": "Showing the first {count} entries."
 			},
 			"csvImportModal": {
+				"addressCheck": {
+					"title": "Address check",
+					"checking": "Checking which domains can receive mail. You can import without waiting.",
+					"clean": "No problems found.",
+					"undeliverable": "{count} address uses a domain that cannot receive mail. It would bounce. | {count} addresses use a domain that cannot receive mail. They would bounce.",
+					"domainEntry": "{domain} ({count})",
+					"leaveOut": "Leave out this address | Leave out these {count} addresses",
+					"typos": "{count} address looks mistyped | {count} addresses look mistyped",
+					"typoEntry": "{domain} ({count}): did you mean {suggested}?",
+					"typoHint": "Addresses are imported as written. To correct one, change the file and upload it again.",
+					"roles": "{count} address belongs to a role, such as info{'@'} or noreply{'@'}. Mail to it gets more complaints and bounces. | {count} addresses belong to a role, such as info{'@'} or noreply{'@'}. Mail to them gets more complaints and bounces.",
+					"unknown": "{count} address could not be checked. It is imported like the others. | {count} addresses could not be checked. They are imported like the others."
+				},
 				"complete": {
 					"addToTopic": "Add to topic",
 					"addToTopicOperation": "Add contacts to topic",
@@ -2256,6 +2269,8 @@
 					"imported": "Imported",
 					"incompleteTitle": "Import incomplete",
 					"keptUnsubscribed": "{count} contact stayed unsubscribed. An import never re-subscribes someone who opted out. | {count} contacts stayed unsubscribed. An import never re-subscribes someone who opted out.",
+					"leftOut": "{count} address was left out because its domain cannot receive mail. It is counted as skipped. | {count} addresses were left out because their domain cannot receive mail. They are counted as skipped.",
+					"leftOutRow": "Left out (row {row}): {email} – domain cannot receive mail",
 					"notImportedRow": "Not imported (row {row}): {email} – {reason}",
 					"notImportedSummary": "{processed} of {total} rows processed. {count} row was not imported. | {processed} of {total} rows processed. {count} rows were not imported.",
 					"notSent": "Row {first} was not sent after the failure. | Rows {first}–{last} were not sent after the failure.",

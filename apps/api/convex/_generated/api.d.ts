@@ -395,6 +395,7 @@ import type * as contacts_import from "../contacts/import.js";
 import type * as contacts_importDecision from "../contacts/importDecision.js";
 import type * as contacts_importRequest from "../contacts/importRequest.js";
 import type * as contacts_listing from "../contacts/listing.js";
+import type * as contacts_mailDomains from "../contacts/mailDomains.js";
 import type * as contacts_organization from "../contacts/organization.js";
 import type * as contacts_properties from "../contacts/properties.js";
 import type * as contacts_propertyCatalog from "../contacts/propertyCatalog.js";
@@ -2600,6 +2601,7 @@ declare const fullApi: ApiFromModules<{
 	"contacts/importDecision": typeof contacts_importDecision;
 	"contacts/importRequest": typeof contacts_importRequest;
 	"contacts/listing": typeof contacts_listing;
+	"contacts/mailDomains": typeof contacts_mailDomains;
 	"contacts/organization": typeof contacts_organization;
 	"contacts/properties": typeof contacts_properties;
 	"contacts/propertyCatalog": typeof contacts_propertyCatalog;

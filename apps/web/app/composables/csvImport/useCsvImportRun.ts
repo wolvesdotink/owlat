@@ -28,6 +28,8 @@ export interface CsvImportRunState {
 	columnMapping: Ref<ColumnMapping>;
 	handleDuplicates: Ref<HandleDuplicates>;
 	preparedRows: ComputedRef<PreparedRow[]>;
+	/** Whether the operator chose to leave this address out. */
+	isLeftOut: (email: string) => boolean;
 	progress: Ref<number>;
 	results: Ref<ImportResults | null>;
 	pendingContacts: ShallowRef<PreparedContact[]>;
@@ -47,6 +49,7 @@ export function useCsvImportRun(state: CsvImportRunState) {
 		columnMapping,
 		handleDuplicates,
 		preparedRows,
+		isLeftOut,
 		progress,
 		results,
 		pendingContacts,
@@ -71,11 +74,15 @@ export function useCsvImportRun(state: CsvImportRunState) {
 	};
 
 	// The prepared rows that carry an email, each tagged with the data row it
-	// came from so a failed batch can name its rows. Rows without an email are
-	// not sent at all; `startImport` counts them as skipped.
+	// came from so a failed batch can name its rows. Rows without an email, or
+	// left out by the operator, are not sent at all; `startImport` counts them as skipped.
 	const getContactsFromParsedData = (): PreparedContact[] =>
 		preparedRows.value
-			.filter((prepared) => prepared.contact.email)
+			.filter(
+				({ contact, status }) =>
+					// An invalid address is sent anyway, so the backend's error names it.
+					contact.email && (status === 'invalid' || !isLeftOut(contact.email))
+			)
 			.map(({ row, contact }) => ({ row, contact }));
 
 	// Build per-contact list assignments from CSV data + listNameMapping
@@ -253,7 +260,8 @@ export function useCsvImportRun(state: CsvImportRunState) {
 		return runBatches(contacts, importFn, {
 			imported: 0,
 			updated: 0,
-			// Rows without an email are never sent; the preview already flagged them.
+			// Rows without an email and rows left out are never sent; the preview
+			// already named both.
 			skipped: parsedData.value.length - contacts.length,
 			failed: 0,
 			errors: [],

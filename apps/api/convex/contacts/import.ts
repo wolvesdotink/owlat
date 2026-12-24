@@ -36,7 +36,9 @@
 import { v } from 'convex/values';
 import { literalUnion } from '../lib/literalUnion';
 import type { MutationCtx } from '../_generated/server';
+import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
+import { requireOrgPermission } from '../lib/sessionOrganization';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { resolveContact } from './resolution';
@@ -208,6 +210,22 @@ async function applyRowProperties(
 
 	return summary;
 }
+
+/**
+ * The permission check of the import's domain check (`mailDomains.ts`): an
+ * action cannot read a session itself, so it asks here with its own identity.
+ */
+export const assertCanImport = internalQuery({
+	args: {},
+	handler: async (ctx): Promise<{ userId: string }> => {
+		const session = await requireOrgPermission(
+			ctx,
+			'contacts:manage',
+			'Only owners and admins can import contacts'
+		);
+		return { userId: session.userId };
+	},
+});
 
 // ─── Public entry ───────────────────────────────────────────────────────────
 
