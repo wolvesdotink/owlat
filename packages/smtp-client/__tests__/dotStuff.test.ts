@@ -70,6 +70,13 @@ describe('dot-stuffing round trip', () => {
 		expect(referenceUnstuff(encoded)).toEqual(toWireBody(body));
 	});
 
+	it('allocates about the size of the chunk, not twice that', () => {
+		const chunk = Buffer.from('a line of a base64 attachment\r\n'.repeat(4000) + '.dot\r\n');
+		const encoded = new DotStuffEncoder().transform(chunk);
+		expect(encoded.length).toBe(chunk.length + 1);
+		expect(encoded.buffer.byteLength).toBeLessThan(chunk.length * 1.1);
+	});
+
 	it('produces byte-identical output regardless of chunk boundaries', () => {
 		for (const [, body] of ADVERSARIAL) {
 			const whole = dotStuffMessage(body);
