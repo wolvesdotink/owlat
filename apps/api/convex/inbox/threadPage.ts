@@ -48,6 +48,17 @@ const STATUS_ROWS = 25;
 const WAITING_STATUSES = ['draft_ready', 'awaiting_clarification'] as const;
 const TAKEOVER_STATUSES = ['received', 'security_check'] as const;
 
+/**
+ * A message as this page hands it out. The raw header block is a few kilobytes
+ * per message and no reader shows it.
+ */
+async function pageMessage(row: Doc<'inboundMessages'>, withBodies: boolean) {
+	const { headers: _headers, ...message } = withBodies
+		? await openInboundMessageRow(row)
+		: inboundMessageEnvelope(row);
+	return message;
+}
+
 type InboundStatus = Doc<'inboundMessages'>['processingStatus'];
 
 function rowsInStatus(ctx: QueryCtx, threadId: Id<'conversationThreads'>, status: InboundStatus) {
@@ -81,9 +92,7 @@ async function readHead(ctx: QueryCtx, thread: Doc<'conversationThreads'>, withB
 		// for the pending DOI token.
 		contact: linkedContact ? redactContactCapabilityFields(linkedContact) : null,
 		takeOver: await takeOverViewFor(ctx, pending),
-		waiting: withBodies
-			? await Promise.all(waiting.map((row) => openInboundMessageRow(row)))
-			: waiting.map((row) => inboundMessageEnvelope(row)),
+		waiting: await Promise.all(waiting.map((row) => pageMessage(row, withBodies))),
 	};
 }
 
@@ -124,9 +133,7 @@ export const getThreadPage = publicQuery({
 				maximumBytesRead: THREAD_PAGE_BYTES,
 			});
 		const rows = [...page.page].reverse();
-		const messages = withBodies
-			? await Promise.all(rows.map((row) => openInboundMessageRow(row)))
-			: rows.map((row) => inboundMessageEnvelope(row));
+		const messages = await Promise.all(rows.map((row) => pageMessage(row, withBodies)));
 
 		return {
 			head: args.cursor ? null : await readHead(ctx, thread, withBodies),
@@ -149,6 +156,6 @@ export const getMessage = publicQuery({
 		const session = await getBetterAuthSessionWithRole(ctx);
 		if (!isSharedInboxReader(session)) return null;
 		const row = await ctx.db.get(args.messageId);
-		return row ? await openInboundMessageRow(row) : null;
+		return row ? await pageMessage(row, true) : null;
 	},
 });
