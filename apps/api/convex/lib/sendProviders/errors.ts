@@ -51,7 +51,7 @@ export enum EmailErrorCode {
 	/**
 	 * The MTA cannot take this message's files yet: its message store is full, or
 	 * an update has not replaced it. Nothing was queued and nobody refused the
-	 * message, so it reschedules like `ROUTING_LEASE_UNREADABLE`.
+	 * message, so it is tried again until the delivery deadline and spends no attempt.
 	 */
 	FILES_NOT_ACCEPTED_YET = 'FILES_NOT_ACCEPTED_YET',
 	/** Unknown error */

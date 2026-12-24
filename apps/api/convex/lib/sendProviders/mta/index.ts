@@ -39,7 +39,7 @@ import { transportEnvOptional } from '../transportEnv';
 import { sendTransportEnvName, type SendTransportRecord } from '../transports';
 
 const MTA_TIMEOUT_MS = 30_000;
-/** Spreads the governed attempts over about an hour, longer than an update takes. */
+/** How often a message whose files the MTA cannot take yet is tried; the delivery deadline ends it. */
 const FILES_RETRY_MS = 10 * 60_000;
 const MTA_DECISION_TIMEOUT_MS = 5_000;
 
