@@ -333,7 +333,7 @@ describe('proof across the attempts the AWS SDK makes on its own', () => {
 		// The SDK's backoff is a random share of its ceiling, so this makes it none.
 		vi.spyOn(Math, 'random').mockReturnValue(0);
 		const handle = vi.fn(async () => answers[handle.mock.calls.length - 1]!());
-		const realSend = SESClient.prototype.send;
+		const realSend = SESClient.prototype.send as (command: never) => Promise<unknown>;
 		vi.spyOn(SESClient.prototype, 'send').mockImplementation(function (
 			this: SESClient,
 			command: never
