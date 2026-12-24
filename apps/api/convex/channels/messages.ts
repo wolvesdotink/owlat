@@ -18,15 +18,42 @@ import { unifiedMessageChannelValidator, outboundChannelValidator } from '../lib
 import { openUnifiedMessageContent, sealUnifiedMessageContentAtWrite } from '../lib/messageBody';
 
 /**
- * Open one `unifiedMessages` row for a timeline query: unseal the sealed-at-rest
- * `content` (E8b) and parse the metadata JSON. Shared by the three timeline
- * queries so the identical mapper lives in exactly one place.
+ * Open one `unifiedMessages` row for the thread timeline: unseal the
+ * sealed-at-rest `content` and parse the metadata JSON. The timeline reads a
+ * message as text and can expand it in place, so the text travels whole and the
+ * HTML body does not travel at all.
  */
 async function openTimelineRow(msg: Doc<'unifiedMessages'>) {
+	const { html: _html, ...content } = await openUnifiedMessageContent(msg.content);
 	return {
 		...msg,
-		content: await openUnifiedMessageContent(msg.content),
+		content,
 		metadata: msg.metadata ? parseMetadata(msg.metadata) : undefined,
+	};
+}
+
+/**
+ * Text a list row carries. More than the 120 characters the lists show, so the
+ * client still sees that there is more and adds its ellipsis.
+ */
+const LIST_TEXT_CHARS = 200;
+
+/**
+ * One row of the contact and recent-message lists. They show a subject and one
+ * clipped line per message, and are sent again whenever any message arrives, so
+ * neither the bodies nor the provider metadata travel with them.
+ */
+async function timelineListRow(msg: Doc<'unifiedMessages'>) {
+	const { subject, text, isBodyTruncated } = await openUnifiedMessageContent(msg.content);
+	return {
+		_id: msg._id,
+		threadId: msg.threadId,
+		contactId: msg.contactId,
+		channel: msg.channel,
+		direction: msg.direction,
+		status: msg.status,
+		createdAt: msg.createdAt,
+		content: { subject, text: text?.slice(0, LIST_TEXT_CHARS), isBodyTruncated },
 	};
 }
 
@@ -84,7 +111,7 @@ export async function contactTimeline(
 		.order('desc')
 		.take(args.limit ?? 50);
 
-	return await Promise.all(messages.map(openTimelineRow));
+	return await Promise.all(messages.map(timelineListRow));
 }
 
 // authz: contactTimeline requires a shared-inbox reader before it reads.
@@ -119,7 +146,7 @@ export async function recentMessages(
 
 	const messages = await q.order('desc').take(args.limit ?? 50);
 
-	return await Promise.all(messages.map(openTimelineRow));
+	return await Promise.all(messages.map(timelineListRow));
 }
 
 // authz: recentMessages requires a shared-inbox reader before it reads.

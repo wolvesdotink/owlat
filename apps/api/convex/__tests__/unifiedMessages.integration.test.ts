@@ -956,3 +956,36 @@ describe('channels.health.runChannelHealthChecks', () => {
 		});
 	});
 });
+
+// ============ What a timeline read sends ============
+
+describe('channels.messages payloads', () => {
+	it('sends no HTML body anywhere, and only the start of the text in a list', async () => {
+		const t = convexTest(schema, modules);
+		const text = 'word '.repeat(1000);
+		const { threadId, contactId } = await t.run(async (ctx) => {
+			const contactId = await ctx.db.insert('contacts', createTestContact());
+			const threadId = await ctx.db.insert('conversationThreads', threadData());
+			await ctx.db.insert(
+				'unifiedMessages',
+				createTestUnifiedMessage({
+					threadId,
+					contactId,
+					content: JSON.stringify({ subject: 'Hello', text, html: '<p>design</p>' }),
+				})
+			);
+			return { threadId, contactId };
+		});
+
+		const [open] = await t.query(api.channels.messages.getThreadTimeline, { threadId });
+		// The open conversation can expand a message in place, so its text is whole.
+		expect(open!.content).toEqual({ subject: 'Hello', text });
+
+		const [listed] = await t.query(api.channels.messages.getContactTimeline, { contactId });
+		const [recent] = await t.query(api.channels.messages.listRecent, {});
+		for (const row of [listed!, recent!]) {
+			expect(row.content).toMatchObject({ subject: 'Hello', text: text.slice(0, 200) });
+			expect(row.content).not.toHaveProperty('html');
+		}
+	});
+});
