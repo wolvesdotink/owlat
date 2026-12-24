@@ -58,6 +58,9 @@ export function buildRfc822(
 	// emits the obsolete `GMT` form (RFC 5322 §4.3 obs-zone), so rewrite the
 	// trailing zone to the canonical `+0000`.
 	headers.push(`Date: ${new Date().toUTCString().replace(/GMT$/, '+0000')}`);
+	// An address with a non-ASCII local part has no ASCII form, so it goes out as
+	// UTF-8 to every recipient. The SMTP client declares SMTPUTF8 for the envelope
+	// only, so a strict server may refuse the copy of a recipient beside it.
 	headers.push(`From: ${encodeAddressHeader([idnNormalizeAddress(input.fromAddress)])}`);
 	const to = encodeAddressHeader(input.toAddresses.map(idnNormalizeAddress));
 	const cc = encodeAddressHeader(input.ccAddresses.map(idnNormalizeAddress));

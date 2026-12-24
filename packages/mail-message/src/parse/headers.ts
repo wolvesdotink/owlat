@@ -11,6 +11,7 @@
  */
 
 import { binaryStringToBytes } from './binaryString';
+import { decodeCharset } from './charset';
 
 /**
  * Collapse RFC 5322 folding whitespace: a CRLF (or bare LF) followed by at
@@ -185,15 +186,20 @@ export function collapseControlChars(text: string, meter?: { chars: number }): s
 /**
  * Decode an RFC 2231 extended parameter value (`charset'lang'pct-encoded`),
  * falling back to the raw value when there is no language/charset prefix or
- * the percent-decode fails.
+ * the percent-decode fails. Bytes that are no UTF-8 are read in the declared
+ * charset.
  */
 export function decodeRfc2231(v: string): string {
-	const m = v.match(/^[^']*'[^']*'(.*)$/);
-	const enc = m ? m[1]! : v;
+	const m = v.match(/^([^']*)'[^']*'(.*)$/);
+	const enc = m ? m[2]! : v;
 	try {
 		return decodeURIComponent(enc);
 	} catch {
-		return enc;
+		const binary = enc.replace(/%([0-9A-F]{2})/gi, (_, hex: string) =>
+			String.fromCharCode(Number.parseInt(hex, 16))
+		);
+		if (!m?.[1] || binary === enc || NOT_A_BYTE.test(binary)) return enc;
+		return decodeCharset(binaryStringToBytes(binary), m[1]);
 	}
 }
 

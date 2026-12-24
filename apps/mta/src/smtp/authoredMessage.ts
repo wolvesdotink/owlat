@@ -8,6 +8,7 @@
 
 import { domainToASCII } from 'node:url';
 import { parseMessage } from '@owlat/mail-message';
+import { headerBytesToText } from '@owlat/mail-message/parse/headers';
 import { dmarcFromIdentity } from '../inbound/parsedAddress.js';
 
 /** Largest header block of an authored message. */
@@ -37,7 +38,9 @@ export function readAuthoredHeader(prefix: Buffer): AuthoredHeader {
 	if (end === undefined) return { ok: false, error: 'header_too_large' };
 	const header = parseMessage(binary.slice(0, end));
 	const mailbox = Array.isArray(header.from) ? undefined : header.from?.value[0]?.address;
-	if (!mailbox || dmarcFromIdentity(header.from, header.rawFrom).invalid) {
+	// The raw values are bytes, the parsed address is text (RFC 6532 allows UTF-8).
+	const rawFrom = header.rawFrom.map(headerBytesToText);
+	if (!mailbox || dmarcFromIdentity(header.from, rawFrom).invalid) {
 		return { ok: false, error: 'invalid_from' };
 	}
 	if (header.headerCounts.has('bcc') || header.headerCounts.has('resent-bcc')) {

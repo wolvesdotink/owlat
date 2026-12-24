@@ -33,6 +33,7 @@ import {
 import { readEngagementScore } from './sendEngagementScore.js';
 import { readSystemAttachments } from './sendAttachments.js';
 import { claimAuthoredContent } from './sendContent.js';
+import { releaseJobContent } from '../queue/contentStore.js';
 import { isSameMailbox } from '../smtp/authoredMessage.js';
 import { decodeJson } from '@owlat/worker-protocol/decodeJson';
 import { SEND_BODY_MAX_BYTES, sendBodyValidator } from './sendBody.js';
@@ -293,6 +294,15 @@ export function createSendHandler(
 			}
 		}
 
+		const attachmentsReading = readSystemAttachments(body.attachments, mode);
+		if (!attachmentsReading.ok) {
+			return refuse(c, { error: attachmentsReading.error }, 400);
+		}
+
+		if (body.ipPool !== 'transactional' && body.ipPool !== 'campaign') {
+			return refuse(c, { error: 'ipPool must be "transactional" or "campaign"' }, 400);
+		}
+
 		if (body.contentId !== undefined) {
 			if (mode !== 'postbox') {
 				return refuse(c, { error: 'contentId is restricted to Postbox mail' }, 400);
@@ -313,15 +323,6 @@ export function createSendHandler(
 				);
 				if (!claim.ok) return refuse(c, { error: claim.error }, claim.status);
 			}
-		}
-
-		const attachmentsReading = readSystemAttachments(body.attachments, mode);
-		if (!attachmentsReading.ok) {
-			return refuse(c, { error: attachmentsReading.error }, 400);
-		}
-
-		if (body.ipPool !== 'transactional' && body.ipPool !== 'campaign') {
-			return refuse(c, { error: 'ipPool must be "transactional" or "campaign"' }, 400);
 		}
 
 		// Provider/VERP identity is stable, but each bounded routing attempt must
@@ -481,6 +482,8 @@ export function createSendHandler(
 				dedupKey,
 				reservedReceipt
 			);
+			// No job took the content over, and the producer ends this send here.
+			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
 			return refuse(c, { error: 'Failed to queue email' }, 500);
 		}

@@ -230,8 +230,8 @@ interface MtaDispatch {
 	raw: Buffer | null;
 	/** The bodies the MTA screens, and sends itself when it cannot take `raw`. */
 	content: Pick<MtaSendRequest, 'subject' | 'html' | 'text' | 'amp' | 'sealedMimeBase64'>;
-	/** `content` and `headers` say everything `raw` does: one recipient, no files. */
-	isStructuredComplete: boolean;
+	recipientCount: number;
+	fileCount: number;
 	headers: Record<string, string>;
 	allowedFromAddresses: string[];
 	/** The From domain is registered with the MTA: hold rather than send unsigned. */
@@ -283,7 +283,8 @@ export async function dispatchViaMta(
 					text: draft.bodyText,
 					...(draft.bodyAmp ? { amp: draft.bodyAmp } : {}),
 				},
-		isStructuredComplete: params.recipients.length === 1 && draft.attachments.length === 0,
+		recipientCount: params.recipients.length,
+		fileCount: draft.attachments.length,
 		headers: {
 			'Message-ID': params.rfc822MessageId,
 			...(params.inReplyToHeaderValue ? { 'In-Reply-To': params.inReplyToHeaderValue } : {}),
@@ -305,24 +306,24 @@ export async function redispatchViaMta(
 		| 'mailMessageId'
 		| 'fromAddress'
 		| 'recipients'
+		| 'recipientCount'
 		| 'allowedFromAddresses'
 		| 'requireDkimSignature'
 		| 'mta'
 		| 'attempt'
-	> & { raw: Buffer; recipientCount: number }
+	> & { raw: Buffer }
 ): Promise<void> {
-	const { recipientCount, ...rest } = params;
 	const parsed = parseMessage(params.raw);
 	const references = [parsed.references ?? []].flat().join(' ');
 	const receiptTo = parsed.headers.get('disposition-notification-to');
 	await dispatchToMta(ctx, {
-		...rest,
+		...params,
 		content: {
 			subject: parsed.subject ?? '(no subject)',
 			html: parsed.html || ' ',
 			text: parsed.text,
 		},
-		isStructuredComplete: recipientCount === 1 && parsed.attachments.length === 0,
+		fileCount: parsed.attachments.length,
 		headers: {
 			...(parsed.messageId ? { 'Message-ID': parsed.messageId } : {}),
 			...(parsed.inReplyTo ? { 'In-Reply-To': parsed.inReplyTo } : {}),
@@ -404,7 +405,17 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 		if ('contentId' in upload) {
 			contentId = upload.contentId;
 		} else {
-			const plan = decideAfterUploadRefusal({ ...upload, ...send });
+			const plan = decideAfterUploadRefusal({
+				...upload,
+				attempt: send.attempt,
+				// An MTA without the upload names one recipient, sends no files and
+				// drops the threading headers.
+				isStructuredComplete:
+					send.recipientCount === 1 &&
+					send.fileCount === 0 &&
+					!send.headers['In-Reply-To'] &&
+					!send.headers['References'],
+			});
 			logEvent(
 				'postbox.mta_content.refused',
 				{

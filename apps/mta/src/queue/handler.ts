@@ -308,11 +308,13 @@ async function applyCompletedAttempt(
 		// authenticated reservation/probe instead of leaving persistent capacity.
 		await releaseRoutingReservations(job.data, deps);
 	}
+	// A deferred message goes on in its successor, which sends the same content.
+	// Released before the journal closes: a replay needs only the journal, and
+	// after it closes there is none.
+	if (!reduction.defer) await releaseJobContent(deps.redis, job.data);
 	await markSmtpEffectsApplied(deps.redis, completed.entry, completed.raw, {
 		now: Date.now(),
 	});
-	// A deferred message goes on in its successor, which sends the same content.
-	if (!reduction.defer) await releaseJobContent(deps.redis, job.data);
 }
 
 /**

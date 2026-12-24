@@ -3,7 +3,7 @@
  * post. The claims are what keeps a stored message from leaving under another
  * mailbox's name or for a recipient it was not stored for.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import RedisMock from 'ioredis-mock';
 import type { Queue } from 'groupmq';
@@ -33,7 +33,10 @@ let add: ReturnType<typeof vi.fn>;
 let app: Hono<AuthEnv>;
 let isMasterKey: boolean;
 
+afterEach(() => vi.useRealTimers());
+
 beforeEach(async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
 	redis = new RedisMock() as unknown as Redis;
 	await redis.flushall();
 	add = vi.fn(async () => ({ id: 'job-1' }));
@@ -124,6 +127,24 @@ describe('POST /send/postbox with a contentId', () => {
 		const contentId = await uploaded('From: a@xn--bcher-kva.example\r\n\r\nhi');
 		const from = 'a@bücher.example';
 		expect((await send({ contentId, from, allowedFromAddresses: [from] })).status).toBe(200);
+	});
+
+	it('takes a mailbox with a non-ASCII local part', async () => {
+		const from = 'jörg@example.com';
+		const contentId = await uploaded(`From: ${from}\r\n\r\nhi`);
+		expect((await send({ contentId, from, allowedFromAddresses: [from] })).status).toBe(200);
+	});
+
+	it.each([
+		['cannot be queued', {}, 500],
+		['is refused for another reason', { ipPool: 'nope' }, 400],
+	])('does not hold content for a post that %s', async (_label, overrides, status) => {
+		vi.setSystemTime(1_800_000_000_000);
+		const contentId = await uploaded(`${FROM}\r\nhi`);
+		add.mockRejectedValue(new Error('queue down'));
+		expect((await send({ contentId, ...overrides })).status).toBe(status);
+		const deadline = Number((await redis.zscore('mta:{content}:index', contentId)) ?? 0);
+		expect(deadline).toBeLessThanOrEqual(Date.now() + UPLOAD_HOLD_MS);
 	});
 
 	it('refuses content stored for another message, or none at all', async () => {

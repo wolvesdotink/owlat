@@ -356,6 +356,24 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 		expect(outbound.recipients[0]).toMatchObject({ errorCode: 'MTA_UNAVAILABLE' });
 	});
 
+	it('keeps a reply back too, since that MTA would send it without its thread', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(() => 404);
+		const draftId = await seedDraft(t);
+		await t.run((ctx) =>
+			ctx.db.patch(draftId, {
+				approvedSend: {
+					inReplyToHeaderValue: '<a@example.com>',
+					referencesHeaderValue: '<a@example.com>',
+					sealing: { isSealed: false },
+				},
+			})
+		);
+		await dispatch(t, draftId);
+		expect(mta.posts).toEqual([]);
+		expect((await outboundOf(t)).state).toBe('queued');
+	});
+
 	it('lets an MTA without the upload compose a plain message to one person', async () => {
 		const t = convexTest(schema, modules);
 		const mta = fakeMta(() => 404);
