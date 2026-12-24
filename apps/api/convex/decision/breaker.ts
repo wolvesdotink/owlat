@@ -17,7 +17,7 @@
  * vocabulary is how an operator ends up reading two words for one state.
  *
  * WHERE THE STATE LIVES. A failure budget over a rolling window IS a token
- * bucket, so the breaker is one: `decisionPlaneFailure` in `rateLimiter.ts`.
+ * bucket, so the breaker is one: `decisionPlaneFailure` in `aiRateLimits.ts`.
  * The component already gives us atomic, persistent, contention-safe accounting
  * with time-based refill, which is precisely the recovery curve a breaker
  * wants. It also keeps the guarantee legible: a failure cannot produce a hop
