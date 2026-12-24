@@ -808,6 +808,98 @@ describe('reduce — every MX host refused the connection at the greeting or EHL
 	});
 });
 
+describe('reduce — a refusal about one mailbox leaves the provider alone', () => {
+	// A full mailbox, or one that receives mail too quickly, says nothing about
+	// our IP, our rate or the domain. The message is retried; every other message
+	// to the provider keeps its speed.
+	const refusal = (
+		smtpCode: number,
+		error: string,
+		enhancedCode?: string,
+		smtpPhase: EmailJobResult['smtpPhase'] = 'rcpt'
+	): EmailJobResult => ({
+		success: false,
+		bounceType: 'deferred',
+		smtpCode,
+		error,
+		smtpPhase,
+		...(enhancedCode === undefined ? {} : { enhancedCode }),
+	});
+	const reduceAt = (result: EmailJobResult, provider: DestinationProviderKey) =>
+		reduce(
+			classifyResult(result, provider),
+			makeCtx({
+				destination: { ...makeCtx().destination, providerKey: provider, throttleKey: provider },
+			})
+		);
+
+	const MAILBOX_REFUSALS: ReadonlyArray<readonly [string, EmailJobResult, number]> = [
+		[
+			'452 4.2.2 full mailbox',
+			refusal(452, '452 4.2.2 The recipient is over their storage quota', '4.2.2'),
+			3_600_000,
+		],
+		[
+			'450 4.2.1 mailbox receiving too quickly',
+			refusal(450, '450 4.2.1 The user is receiving mail too quickly, resend later', '4.2.1'),
+			30_000,
+		],
+		[
+			'452 4.2.2 after DATA',
+			refusal(452, '452 4.2.2 Mailbox full', '4.2.2', 'data-final'),
+			3_600_000,
+		],
+		['552 5.2.2 full mailbox', refusal(552, '552 5.2.2 Mailbox full', '5.2.2'), 3_600_000],
+		[
+			'a 4.2.1 whose text reads like a rate limit',
+			refusal(450, '450 4.2.1 Too many messages for this user', '4.2.1'),
+			900_000,
+		],
+	];
+
+	it.each(MAILBOX_REFUSALS)('%s: retried, no provider signal', (_name, result, delayMs) => {
+		const { effects, defer } = reduceAt(result, 'gmail');
+		expect(effects.map((e) => e.kind)).toEqual([
+			'metrics_record',
+			'log_delivery_event',
+			'notify_convex',
+		]);
+		// The provider's `deferred` metric can move its mail onto the relay.
+		expect(effects[0]).toMatchObject({ outcome: 'error' });
+		expect(effects[1]).toMatchObject({ event: { status: 'deferred' } });
+		expect(effects[2]).toMatchObject({ event: { event: 'smtp.classified' } });
+		expect(defer?.delayMs).toBe(delayMs);
+	});
+
+	const PROVIDER_DEFERRALS: ReadonlyArray<readonly [string, EmailJobResult]> = [
+		['421 with a mailbox code', refusal(421, '421 4.2.1 Closing connection', '4.2.1')],
+		['a mailbox code at MAIL FROM', refusal(452, '452 4.2.2 Over quota', '4.2.2', 'mail')],
+		['the generic 4.2.0', refusal(450, '450 4.2.0 Recipient address rejected', '4.2.0')],
+		['a full server disk', refusal(452, '452 4.3.1 Insufficient system storage', '4.3.1')],
+		['a sending quota', refusal(450, '450 4.7.1 Sending quota exceeded', '4.7.1')],
+		['a quota reply with no enhanced code', refusal(450, '450 Hourly quota exceeded')],
+		['greylisting', refusal(451, '451 4.7.1 Greylisted, please try again later', '4.7.1')],
+		[
+			'a block worded like greylisting',
+			refusal(421, '421 4.7.0 Unsolicited mail from your IP. Try again later', '4.7.0'),
+		],
+	];
+
+	it.each(PROVIDER_DEFERRALS)('%s: still slows the provider down', (_name, result) => {
+		const { effects, defer } = reduceAt(result, 'gmail');
+		expect(effects.map((e) => e.kind)).toEqual([
+			'domain_throttle_defer',
+			'smtp_response',
+			'warming_record',
+			'metrics_record',
+			'log_delivery_event',
+			'notify_convex',
+		]);
+		expect(effects[3]).toMatchObject({ outcome: 'deferred' });
+		expect(defer).toBeDefined();
+	});
+});
+
 describe('reduce(soft_bounce)', () => {
 	it('keeps a retryable soft bounce provisional until the four-day expiry', () => {
 		const outcome: DispatchOutcome = { kind: 'soft_bounce', error: 'Connection refused' };

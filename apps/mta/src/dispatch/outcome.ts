@@ -20,6 +20,7 @@ import {
 	isVolumePressureCategory,
 	pressureAdjustedDelayMs,
 } from '../intelligence/warmingProviderPolicy.js';
+import { isMailboxRefusal } from '../intelligence/mailboxRefusal.js';
 import { applyDeliveryDomainPolicy } from './outcomeDeliveryDomain.js';
 import { escalatedRetryDelayMs } from './retryEscalation.js';
 import { classifiedResponseEffect } from './outcomeClassifiedResponse.js';
@@ -191,27 +192,39 @@ function reduceDeferred(
 		pressureAdjustedDelayMs(outcome.classification.suggestedDelayMs, ctx.providerVolumePressure),
 		ctx.job.remoteDeferrals ?? 0
 	);
+	// Everything a deferral teaches about the provider, the domain or our IP. A
+	// refusal about one mailbox teaches none of it, and because the message is
+	// retried for days it would teach it again on every attempt. The warm-up
+	// deferral rate is included: it judges how receivers take mail from our IP.
+	const mailboxRefusal = isMailboxRefusal(outcome);
+	const senderSignals: DispatchEffect[] = mailboxRefusal
+		? []
+		: [
+				{ kind: 'domain_throttle_defer', ip, throttleKey, providerKey },
+				{
+					kind: 'smtp_response',
+					domain,
+					smtpCode: outcome.smtpCode,
+					enhancedCode: outcome.enhancedCode,
+				},
+				{ kind: 'warming_record', ip, result: 'deferral', providerKey, utcDate: ctx.utcDate },
+				...(volumePressure
+					? [
+							{
+								kind: 'warming_provider_pressure',
+								ip,
+								providerKey,
+								utcDate: ctx.utcDate,
+							} as const satisfies DispatchEffect,
+						]
+					: []),
+			];
 	return {
 		effects: [
-			{ kind: 'domain_throttle_defer', ip, throttleKey, providerKey },
-			{
-				kind: 'smtp_response',
-				domain,
-				smtpCode: outcome.smtpCode,
-				enhancedCode: outcome.enhancedCode,
-			},
-			{ kind: 'warming_record', ip, result: 'deferral', providerKey, utcDate: ctx.utcDate },
-			...(volumePressure
-				? [
-						{
-							kind: 'warming_provider_pressure',
-							ip,
-							providerKey,
-							utcDate: ctx.utcDate,
-						} as const satisfies DispatchEffect,
-					]
-				: []),
-			metricsEffect(ctx, 'deferred'),
+			...senderSignals,
+			// The provider's `deferred` count feeds the `persistent_defers` signal,
+			// which can move all its mail onto the relay (`routes/ipReputation.ts`).
+			metricsEffect(ctx, mailboxRefusal ? 'error' : 'deferred'),
 			{
 				kind: 'log_delivery_event',
 				event: {
