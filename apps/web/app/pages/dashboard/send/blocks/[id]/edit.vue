@@ -81,7 +81,7 @@ const {
 	showMediaPicker,
 	onMediaPickerSelect: handleMediaPickerSelect,
 	showTestEmailModal,
-	testEmailHtml,
+	testVariableValues,
 	onSendTest: handleSendTest,
 	save,
 	builderRef,
@@ -260,7 +260,8 @@ const handleSettings = () => {
 		<LazySendTestEmailModal
 			v-if="hasActiveOrganization"
 			v-model:open="showTestEmailModal"
-			:html="testEmailHtml"
+			:blocks="blocks"
+			:variable-values="testVariableValues"
 			:subject="name || t('dashboard.send.blocks.detail.edit.previewSubject')"
 			:variables="variables"
 		/>

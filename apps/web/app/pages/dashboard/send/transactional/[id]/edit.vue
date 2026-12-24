@@ -108,7 +108,7 @@ const {
 	showMediaPicker,
 	onMediaPickerSelect: handleMediaPickerSelect,
 	showTestEmailModal,
-	testEmailHtml,
+	testVariableValues,
 	onSendTest: handleSendTest,
 	requestSave,
 	builderRef,
@@ -418,7 +418,10 @@ const handleTranslations = () => {
 		<LazySendTestEmailModal
 			v-if="hasActiveOrganization"
 			v-model:open="showTestEmailModal"
-			:html="testEmailHtml"
+			:blocks="blocks"
+			:preview-text="previewText"
+			:plain-text-override="plainTextOverride"
+			:variable-values="testVariableValues"
 			:subject="subject"
 			:variables="variables"
 			:data-variable-schema="dataVariables"

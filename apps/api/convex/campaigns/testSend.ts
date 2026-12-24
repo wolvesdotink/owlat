@@ -15,6 +15,7 @@ import {
 import { getOptional } from '../lib/env';
 import { formatFromAddress } from '../lib/emailProviders/domainVerification';
 import { senderNotAllowedMessage } from './senders';
+import { assertRepeatsFit, sampleRequestData } from './testSendContent';
 import { assertCampaignsEnabledInAction } from './_helpers';
 import { isValidEmail } from '../lib/inputGuards';
 import {
@@ -203,15 +204,24 @@ export const sendTestEmail = authedAction({
 });
 
 // Action to send a test email directly from the email editor (works with templates, transactional emails, and blocks)
-// all-members: sending a test email is the emails:test capability (all members);
-// the sending domain must be verified.
+// authz: `testSendContent.renderEditorTest` requires templates:manage, as a
+// save of the same blocks does; the sending domain must be verified.
 // flag-exempt: the template, block and transactional editors send tests
 // through it, and none of them depends on `campaigns`.
 export const sendTestEmailFromTemplate = authedAction({
 	args: {
 		templateId: v.optional(v.id('emailTemplates')), // Optional - not required for transactional emails or blocks
-		htmlContent: v.string(),
+		// The blocks on the editor's canvas as JSON, unsaved edits included: the
+		// test is rendered from them on the server. Optional only so that an
+		// editor of the previous release, which sends none, is told to reload.
+		content: v.optional(v.string()),
+		// Accepted for older clients and ignored: no client HTML is sent.
+		htmlContent: v.optional(v.string()),
 		subject: v.string(),
+		// Omitted, the stored preview text of the email.
+		previewText: v.optional(v.string()),
+		// The author's own text/plain body; omitted or empty, the generated one.
+		plainTextOverride: v.optional(v.string()),
 		testEmails: v.array(v.string()),
 		fromEmail: v.string(),
 		fromName: v.optional(v.string()),
@@ -244,34 +254,52 @@ export const sendTestEmailFromTemplate = authedAction({
 			}
 		}
 
+		if (args.content === undefined) {
+			throwInvalidInput('This editor is out of date. Reload the page and send the test again.');
+		}
+
 		// Build from address
 		const from = formatFromAddress(args.fromEmail, args.fromName);
 
 		// Sample contact data for personalization (merge custom data variables)
-		const sampleContact = {
+		const sampleContact: Record<string, string> = {
 			email: args.sampleData?.email || args.testEmails[0] || 'test@example.com',
 			firstName: args.sampleData?.firstName || 'Test',
 			lastName: args.sampleData?.lastName || 'User',
 			...args.dataVariables,
-		} as { email: string; firstName: string; lastName: string; [key: string]: unknown };
+		};
 
-		// A marketing email (campaigns and automations send it) previews with
-		// the footer and one-click pair its recipients get; a transactional email
-		// or a saved block, which have no template row here, without them.
-		const template = args.templateId
-			? await ctx.runQuery(internal.campaigns.sendQueries.getEmailTemplate, {
-					templateId: args.templateId,
-				})
-			: null;
-		const isMarketing = template?.type === 'marketing';
-
-		// Compose subject + body for the test kind; never tracked.
-		const composed = composeForSend({
-			kind: 'test',
-			template: { subject: args.subject, htmlContent: args.htmlContent },
-			sampleContact,
-			...(isMarketing ? await marketingPreview(ctx, template.defaultLanguage) : {}),
+		const content = await ctx.runQuery(internal.campaigns.testSendContent.renderEditorTest, {
+			templateId: args.templateId,
+			transactionalEmailId: args.transactionalEmailId,
+			content: args.content,
+			subject: args.subject,
+			previewText: args.previewText,
+			plainTextOverride: args.plainTextOverride,
 		});
+		const template = {
+			subject: content.subject,
+			htmlContent: content.htmlContent,
+			plainTextContent: content.plainTextContent,
+		};
+
+		// A transactional email composes as its real sends do, so its conditions
+		// and repeats resolve against the sample data. A marketing email
+		// (campaigns and automations send it) previews with the footer and
+		// one-click pair its recipients get; a saved block without them.
+		let composed: ReturnType<typeof composeForSend>;
+		if (args.transactionalEmailId) {
+			const dataVariables = sampleRequestData(sampleContact, content.dataVariablesSchema);
+			assertRepeatsFit(content, dataVariables);
+			composed = composeForSend({ kind: 'transactional', template, dataVariables });
+		} else {
+			composed = composeForSend({
+				kind: 'test',
+				template,
+				sampleContact,
+				...(content.isMarketing ? await marketingPreview(ctx, content.language) : {}),
+			});
+		}
 		const personalizedSubject = `[TEST] ${composed.subject}`;
 
 		// COMMIT. One queued test Send per recipient, behind the sender,

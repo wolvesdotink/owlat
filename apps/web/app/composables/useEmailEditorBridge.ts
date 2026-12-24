@@ -146,8 +146,9 @@ export interface EmailEditorBridgeReturn {
 	onMediaPickerSelect: (result: ImageUploadResult) => void;
 	// Test-email modal.
 	showTestEmailModal: Ref<boolean>;
-	testEmailHtml: Ref<string>;
-	onSendTest: (html: string) => void;
+	/** The variable values set in the preview, which the test starts from. */
+	testVariableValues: Ref<Record<string, string>>;
+	onSendTest: (variableValues: Record<string, string>) => void;
 	// The save entrypoint: setSaving → opts.save() → clear dirty. Rejects on
 	// failure, for callers that act on the outcome (the unsaved-changes dialog).
 	save: () => Promise<void>;
@@ -310,9 +311,9 @@ export function useEmailEditorBridge<S>(
 	const { showMediaPicker, onMediaPickerSelect } = provideEmailEditorHandlers();
 
 	const showTestEmailModal = ref(false);
-	const testEmailHtml = ref('');
-	const onSendTest = (html: string) => {
-		testEmailHtml.value = html;
+	const testVariableValues = ref<Record<string, string>>({});
+	const onSendTest = (variableValues: Record<string, string>) => {
+		testVariableValues.value = variableValues;
 		showTestEmailModal.value = true;
 	};
 
@@ -471,7 +472,7 @@ export function useEmailEditorBridge<S>(
 		showMediaPicker,
 		onMediaPickerSelect,
 		showTestEmailModal,
-		testEmailHtml,
+		testVariableValues,
 		onSendTest,
 		save,
 		requestSave,
