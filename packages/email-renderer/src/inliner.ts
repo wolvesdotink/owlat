@@ -19,9 +19,19 @@ interface Declaration {
 }
 
 /**
- * Properties that should NOT be inlined (they only make sense in a <style> block).
+ * Properties that stay in the <style> block. An email repeats the resets on
+ * hundreds of tables and cells, and Gmail clips a message at about 102 KB.
  */
 const SKIP_INLINE_PROPS = new Set([
+	// Only Outlook on Windows and Internet Explorer know these, and both read a
+	// <style> in the head.
+	'mso-table-lspace',
+	'mso-table-rspace',
+	'mso-line-height-rule',
+	'-ms-interpolation-mode',
+	// Inherited, so the copy `wrapDocument` puts on the outermost table is enough.
+	'-webkit-text-size-adjust',
+	'-ms-text-size-adjust',
 	'animation',
 	'animation-name',
 	'animation-duration',
@@ -191,6 +201,46 @@ const styleContents = (html: string): string[] => {
 	return [...scope.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]!);
 };
 
+const attributeValue = (attrs: string, name: string): string | undefined =>
+	new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(attrs)?.[1];
+
+const TABLE_PARTS = /<(\/?)(table|thead|tbody|tfoot|tr|td|th|colgroup|col)\b([^>]*)>/gi;
+
+/**
+ * Where in `html` the tables start that look different without
+ * `border-collapse:collapse`, for clients that read no <style>. The others have
+ * `cellspacing="0"`, no border on themselves or their own cells, and no padding,
+ * which a collapsed table ignores. `styleOf` returns all of an element's CSS.
+ */
+const tablesToCollapse = (
+	html: string,
+	styleOf: (tagName: string, attrs: string) => string
+): Set<number> => {
+	const found = new Set<number>();
+	const open: number[] = [];
+	for (const { index, 1: slash, 2: tagName, 3: attrs } of html.matchAll(TABLE_PARTS)) {
+		const isTable = tagName!.toLowerCase() === 'table';
+		if (slash) {
+			if (isTable) open.pop();
+			continue;
+		}
+		if (isTable) open.push(index);
+		const style = styleOf(tagName!, attrs!);
+		const table = open[open.length - 1];
+		if (table === undefined) continue;
+		if (
+			/(?:^|;)\s*border(?!-collapse)/i.test(style) ||
+			(isTable &&
+				(/(?:^|;)\s*padding/i.test(style) ||
+					attributeValue(attrs!, 'cellspacing') !== '0' ||
+					/\sborder(?!="0"|[-\w])/i.test(attrs!)))
+		) {
+			found.add(table);
+		}
+	}
+	return found;
+};
+
 /**
  * Inline CSS from the <style> blocks onto matching HTML elements.
  *
@@ -230,11 +280,17 @@ export const inlineCss = (html: string): string => {
 		return declarations;
 	};
 
+	const collapsing = tablesToCollapse(html, (tagName, attrs) => {
+		const classNames = (attributeValue(attrs, 'class') ?? '').split(/\s+/).filter(Boolean);
+		const fromRules = declarationsFor(tagName, classNames).map(({ text }) => text);
+		return [...fromRules, attributeValue(attrs, 'style') ?? ''].join(';');
+	});
+
 	// Process each HTML element that could receive inlined styles
 	// Match opening tags: <tagName ...attributes...>
 	const result = html.replace(
 		/<((?:table|tr|td|th|div|p|span|a|img|h[1-6]|body|center))\b([^>]*)>/gi,
-		(fullMatch, tagName: string, attrs: string) => {
+		(fullMatch, tagName: string, attrs: string, offset: number) => {
 			// Extract existing class and style
 			const classMatch = attrs.match(/class="([^"]*)"/);
 			const styleMatch = attrs.match(/style="([^"]*)"/);
@@ -243,7 +299,10 @@ export const inlineCss = (html: string): string => {
 
 			// Merge: CSS rule declarations come first (lower priority),
 			// existing inline styles override (higher priority)
-			const newDeclarations = declarationsFor(tagName, classNames);
+			const keepsSeparate = tagName.toLowerCase() === 'table' && !collapsing.has(offset);
+			const newDeclarations = declarationsFor(tagName, classNames).filter(
+				({ prop }) => !(keepsSeparate && prop === 'border-collapse')
+			);
 			if (newDeclarations.length === 0) return fullMatch;
 
 			// Build merged style: new declarations, then existing (existing wins on conflict)
