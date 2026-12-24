@@ -13,6 +13,7 @@
 import type { Doc } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { authedQuery } from '../lib/authedFunctions';
+import { activeSendPause } from '../campaigns/pauseGuard';
 import { assertFeatureEnabled } from '../lib/featureFlags';
 import { readDailyStats } from '../lib/sendDailyStats';
 import { readOrgReputation } from './reputationQueries';
@@ -121,6 +122,7 @@ export const get = authedQuery({
 					unsubscribed: counts.unsubscribed,
 					bounced: counts.bounced,
 					isSending,
+					...(activeSendPause(c) ? { isPaused: true } : {}),
 					...(progress === undefined ? {} : { progress }),
 				};
 			})

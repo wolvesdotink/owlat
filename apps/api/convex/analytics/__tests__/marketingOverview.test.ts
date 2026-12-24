@@ -172,6 +172,14 @@ describe('analytics.marketingOverview.get', () => {
 		expect(overview.latest[1]!.isSending).toBe(false);
 		expect(overview.latest[1]!.unsubscribed).toBe(2);
 		expect('progress' in overview.latest[1]!).toBe(false);
+		expect(overview.latest[0]).not.toHaveProperty('isPaused');
+		await t.run(async (ctx) => {
+			await ctx.db.patch(overview.latest[0]!.id, {
+				sendPause: { reason: 'complaints', pausedAt: Date.now(), sent: 1000, count: 5 },
+			});
+		});
+		const paused = await t.query(api.analytics.marketingOverview.get, {});
+		expect(paused.latest.map((c) => c.isPaused)).toEqual([true, undefined, undefined]);
 
 		// Comparison list: finished sends only, oldest first.
 		expect(overview.recent.campaigns.map((c) => c.name)).toEqual(['Old', 'Middle', 'Newest sent']);

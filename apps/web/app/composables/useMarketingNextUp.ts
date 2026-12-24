@@ -38,8 +38,9 @@ export interface NextUpRow {
 }
 
 function hrefFor(id: string, reason?: CampaignAttentionReason): string {
-	// A/B results are folded into the report; review and resume live in the editor.
-	return reason === 'ab_decision'
+	// The report holds the A/B results and the resume of a campaign that paused
+	// itself; review and the revival of a stopped send live in the editor.
+	return reason === 'ab_decision' || reason === 'send_paused'
 		? `/dashboard/campaigns/${id}/report`
 		: `/dashboard/campaigns/${id}/edit`;
 }

@@ -287,8 +287,8 @@ export const autoDeclareWinner = internalAction({
 		// have already resolved it. Idempotent and safe to re-run.
 		if (!data || data.abTestStatus !== 'testing') return { skipped: true };
 
-		// Ask again later. The walk always ends: a hold that outlasts the delivery
-		// deadline closes it too.
+		// Ask again later. A hold that outlasts the delivery deadline closes the
+		// walk too, and then the winner still goes to the rest of the audience.
 		if (data.isTestGroupUnfinished) {
 			await ctx.scheduler.runAfter(
 				SENDING_HOLD_RECHECK_MS,
