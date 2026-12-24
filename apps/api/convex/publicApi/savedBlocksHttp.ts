@@ -52,11 +52,12 @@ async function prepareWrite(
 	  }
 	| { ok: false; response: Response }
 > {
-	// A saved block has no variables, language or preview line of its own; the
-	// emails that link it bring theirs.
+	// A saved block has no language or preview line of its own; the emails that
+	// link it bring theirs. Checked as a template's, the kind that skips a repeat,
+	// so its author is told.
 	const check = checkContent(
 		body.blocks,
-		{ variableType: 'data', language: undefined, previewText: undefined },
+		{ variableType: 'personalization', language: undefined, previewText: undefined },
 		await loadThemeInAction(ctx)
 	);
 	const refusal = contentRefusal(check);

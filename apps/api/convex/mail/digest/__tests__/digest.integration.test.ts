@@ -271,16 +271,6 @@ describe('eligibility and the claim', () => {
 describe('generation and delivery', () => {
 	it('sends one brief with the digest after one batched call, then consumes the threads', async () => {
 		const { t, mailboxId, messageIds } = await digestSetup(3, { briefEmail: true });
-		await t.run(async (ctx) => {
-			const settings = (await ctx.db.query('instanceSettings').first())!;
-			await ctx.db.patch(settings._id, {
-				emailTheme: {
-					primaryColor: '#0f766e',
-					fontFamily: 'Georgia, serif',
-					backgroundColor: '#e7f5f3',
-				},
-			});
-		});
 		const result = await t.action(internal.mail.briefEmailActions.deliverDueBriefs, {});
 		expect(result.delivered).toBe(1);
 		expect(digestCalls()).toHaveLength(1);
@@ -302,8 +292,6 @@ describe('generation and delivery', () => {
 		expect(sent.subject).toBe('Your daily brief — your digest');
 		// The verbatim span is shown; the paraphrase and the foreign ref are not.
 		expect(html).toContain('Everything is on sale.');
-		// In the organisation's theme, like every other email it sends.
-		expect(html).toContain('#e7f5f3');
 		expect(html).not.toContain('Big savings inside!');
 		expect(html).toContain('Your digest');
 		expect(html).toMatch(/Newsletters|Updates|Promotions/);

@@ -48,7 +48,7 @@ async function mountBuilder(blocks: EditorBlock[], remoteMarks: Record<string, R
 			name: 'Name',
 			variables: [],
 			remoteMarks,
-			config: { brand },
+			config: { brand, assetBaseUrl: undefined },
 		},
 		global: {
 			provide: {
