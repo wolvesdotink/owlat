@@ -206,6 +206,21 @@ export const applyRemoteObservations = internalMutation({
 				.first();
 		const inbox = await roleFolder('inbox');
 		const touchedThreads = new Set<Id<'mailThreads'>>();
+		let trash: Promise<Doc<'mailFolders'> | null> | undefined;
+		// A provider reports an archived conversation as one observation per
+		// message, so the whole-thread rebuild waits for the end of the batch: run
+		// per move it would read a long conversation once for each of its messages.
+		const moveRow = async (
+			row: Doc<'mailMessages'>,
+			targetFolderId: Id<'mailFolders'>
+		): Promise<void> => {
+			await moveMessagesToFolder(
+				ctx,
+				{ messageIds: [row._id], targetFolderId },
+				{ writeBack: false, isFolderRolesOnly: true }
+			);
+			touchedThreads.add(row.threadId);
+		};
 		const purged: PurgedMessages = new Map();
 		let pulled = 0;
 		let pushed = 0;
@@ -239,13 +254,10 @@ export const applyRemoteObservations = internalMutation({
 						pulled += 1;
 						continue;
 					}
-					const trash = await roleFolder('trash');
-					if (trash) {
-						await moveMessagesToFolder(
-							ctx,
-							{ messageIds: [row._id], targetFolderId: trash._id },
-							{ writeBack: false }
-						);
+					trash ??= roleFolder('trash');
+					const trashFolder = await trash;
+					if (trashFolder) {
+						await moveRow(row, trashFolder._id);
 						if (row.remoteSighting) await ctx.db.patch(row._id, { remoteSighting: undefined });
 						pulled += 1;
 					}
@@ -263,11 +275,7 @@ export const applyRemoteObservations = internalMutation({
 					const targetFolderId = targetName ? folderByRemote.get(targetName) : undefined;
 					if (targetName && targetFolderId && targetFolderId !== row.folderId) {
 						if (isAligned || folder.role === 'inbox' || local === undefined) {
-							await moveMessagesToFolder(
-								ctx,
-								{ messageIds: [row._id], targetFolderId },
-								{ writeBack: false }
-							);
+							await moveRow(row, targetFolderId);
 							at = targetName;
 							pulled += 1;
 						} else {

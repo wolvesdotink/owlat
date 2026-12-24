@@ -22,8 +22,8 @@ import { describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { api, internal } from '../../_generated/api';
-import { countingDb, type SourceReads } from '../../__tests__/indexRecorder.testlib';
-import { lookupLocalMessages } from '../external/remoteState';
+import { countingDb, observingDb, type SourceReads } from '../../__tests__/indexRecorder.testlib';
+import { applyRemoteObservations, lookupLocalMessages } from '../external/remoteState';
 import { modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 
 vi.mock('../../lib/sessionOrganization', async () => {
@@ -674,5 +674,59 @@ describe('mirrored folders renamed or deleted', () => {
 			).map((r) => r.remoteName)
 		);
 		expect(names).toEqual(['INBOX.Bills']);
+	});
+});
+
+describe('a conversation the provider archived', () => {
+	/** Archive a conversation of `size` messages in one batch; the reads and thread writes it took. */
+	async function archive(size: number) {
+		const { t, mailboxId, accountId, folders } = await fullSyncMailbox();
+		const ids: Id<'mailMessages'>[] = [];
+		for (let i = 0; i < size; i++) {
+			ids.push(await seedMessage(t, mailboxId, { rfc822MessageId: `m${i}@x.example` }));
+		}
+		const threadId = await t.run(async (ctx) => {
+			const { threadId } = (await ctx.db.get(ids[0]!))!;
+			for (const id of ids) await ctx.db.patch(id, { threadId });
+			return threadId;
+		});
+
+		let reads = 0;
+		let threadWrites = 0;
+		const handler = applyRemoteObservations as unknown as {
+			_handler: (ctx: unknown, args: object) => Promise<unknown>;
+		};
+		await t.run((ctx) =>
+			handler._handler(
+				{
+					...ctx,
+					db: observingDb(ctx.db, {
+						onRead: (_source, rows) => (reads += rows.length),
+						onWrite: (id) => (threadWrites += id === threadId ? 1 : 0),
+					}),
+				},
+				{
+					accountId,
+					observations: ids.map((_, i) => ({
+						messageId: `m${i}@x.example`,
+						remoteFolders: ['Archive'],
+					})),
+				}
+			)
+		);
+
+		for (const id of ids) expect(await folderOf(t, id)).toBe(folders.archive);
+		const thread = await t.run((ctx) => ctx.db.get(threadId));
+		expect(thread).toMatchObject({ folderRoles: ['archive'], messageCount: size });
+		return { reads, threadWrites };
+	}
+
+	it('is read once per batch, not once per message', async () => {
+		const small = await archive(5);
+		const large = await archive(20);
+
+		// Per message a fixed number of rows; rebuilding the conversation for every
+		// message would read 20 x 20 of them.
+		expect(large.reads).toBeLessThan(small.reads * 5);
 	});
 });
