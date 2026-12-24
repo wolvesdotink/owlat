@@ -36,9 +36,9 @@ export type SmtpFailureCategory =
 	| 'greylisted'
 	/** Too many connections/messages — back off. */
 	| 'rate_limited'
-	/** Message content blocked (spam/virus) — no retry. */
+	/** Message content blocked (spam/virus) — final on a 5xx, retried on a 4xx. */
 	| 'content_rejected'
-	/** Sender policy violation (DMARC/SPF/PTR) — no retry. */
+	/** Sender policy violation (DMARC/SPF/PTR) — final on a 5xx, retried on a 4xx. */
 	| 'policy_rejected'
 	/** Recipient mailbox full — soft, retry later. */
 	| 'mailbox_full'

@@ -8,7 +8,7 @@
  * Used by the handler to make smarter retry decisions:
  * - Greylisted: retry sooner (2-5 minutes)
  * - Rate limited: back off more (15-30 minutes)
- * - Content or policy rejection: a 5xx is permanent, a 4xx waits longest
+ * - Content or policy rejection: a 5xx is permanent, a 4xx waits 30 minutes
  * - Authentication required: defer with longer delay
  */
 

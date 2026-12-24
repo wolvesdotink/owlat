@@ -15,6 +15,7 @@ import type { AttemptCtx } from './types.js';
 import type { DispatchEffect } from './effects.js';
 import { outcomeEventBase } from './outcomeEvent.js';
 import type { DispatchOutcome } from './outcomeClassification.js';
+import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
 import { primarySendingDomain } from '../intelligence/gmailBulkSender.js';
 import {
 	isVolumePressureCategory,
@@ -70,7 +71,14 @@ export function reduce(outcome: DispatchOutcome, ctx: AttemptCtx): OutcomeReduct
 	if (refusedEveryConnection(outcome)) {
 		reduction = {
 			...reduction,
-			effects: [...reduction.effects, { kind: 'domain_failure_record', domain: ctx.domain }],
+			effects: [
+				...reduction.effects,
+				{
+					kind: 'domain_failure_record',
+					domain: ctx.domain,
+					bounceCause: dispatchOutcomeCause(outcome),
+				},
+			],
 		};
 	}
 	return applyDeliveryDomainPolicy(reduction, ctx);
@@ -239,7 +247,7 @@ function reduceSoftBounce(
 		effects: [
 			circuitBreakerEffect(ctx, 'bounced'),
 			{ kind: 'warming_record', ip, result: 'bounce', providerKey, utcDate: ctx.utcDate },
-			{ kind: 'domain_failure_record', domain },
+			{ kind: 'domain_failure_record', domain, bounceCause: dispatchOutcomeCause(outcome) },
 			metricsEffect(ctx, 'error'),
 			{
 				kind: 'log_delivery_event',

@@ -846,7 +846,7 @@ describe('reduce — every MX host refused the connection at the greeting or EHL
 	it.each(refusals)('%s records one domain connection failure', (_name, result) => {
 		const { effects } = reduce(classifyResult(result), makeCtx());
 		expect(effects.filter((e) => e.kind === 'domain_failure_record')).toEqual([
-			{ kind: 'domain_failure_record', domain: 'example.com' },
+			{ kind: 'domain_failure_record', domain: 'example.com', bounceCause: 'sender' },
 		]);
 	});
 
@@ -878,6 +878,11 @@ describe('reduce(soft_bounce)', () => {
 			'metrics_record',
 			'log_delivery_event',
 		]);
+		expect(effects).toContainEqual({
+			kind: 'domain_failure_record',
+			domain: 'example.com',
+			bounceCause: 'recipient',
+		});
 		expect(defer).toEqual({
 			delayMs: 60_000,
 			reason: expect.stringContaining('Soft bounce'),
