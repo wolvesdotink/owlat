@@ -19,7 +19,8 @@ import { getOrThrow, throwForbidden, throwInvalidInput } from '../_utils/errors'
 import { isMessageSnoozed } from '../lib/mailSnooze';
 import { createMailboxAccessGate, requireMailboxAccess, requireMessageAccess } from './permissions';
 import { adjustFolderUnseen } from './folders';
-import { syncThreadLatestSnooze } from './threadLatestSnooze';
+import { batchGet } from '../_utils/batchLoader';
+import { readLatestSnoozedUntil, syncThreadLatestSnooze } from './threadLatestSnooze';
 import { inboxLastMessageAt } from './threadInboxRecency';
 import { recordMessageCounters } from './messageCounters';
 import { recordMailSnoozed } from './interpret/threadEvents';
@@ -154,28 +155,6 @@ async function wakeMessage(
 }
 
 /**
- * Return one message to its folder: drop the snooze columns and re-enter the
- * folder unread count. Shared by the manual unsnooze verbs and the wake sweep
- * so "coming back" means the same thing on all three paths.
- */
-async function clearMessageSnooze(
-	ctx: MutationCtx,
-	message: Doc<'mailMessages'>,
-	now: number
-): Promise<void> {
-	if (message.snoozedUntil == null) return;
-	await wakeMessage(ctx, message, now);
-	// Returning to its folder re-enters the unread count. The decrement happened
-	// when `snoozedUntil` was SET, and nothing re-adds it when the wake time
-	// merely passes — so the presence of the column, not `isMessageSnoozed`, is
-	// what says the message is currently out of the count.
-	if (!message.flagSeen) {
-		await adjustFolderUnseen(ctx, message.folderId, 1);
-	}
-	await syncThreadLatestSnooze(ctx, message.threadId);
-}
-
-/**
  * Snooze a whole CONVERSATION (idea 18) — the scope the `h` shortcut and the
  * snooze dialog now default to.
  *
@@ -206,13 +185,17 @@ export const snoozeThread = postboxMutation({
 			.query('mailMessages')
 			.withIndex('by_thread', (q) => q.eq('threadId', args.threadId))
 			.collect(); // bounded: one thread's messages
+		// A conversation sits in a handful of folders: read each once, and settle
+		// its unread count once.
+		const folders = await batchGet(
+			ctx,
+			messages.map((m) => m.folderId)
+		);
+		const unseen = new Map<Id<'mailFolders'>, number>();
 		let snoozed = 0;
 		for (const m of messages) {
 			const alreadySnoozed = isMessageSnoozed(m, now);
-			if (!alreadySnoozed) {
-				const folder = await ctx.db.get(m.folderId);
-				if (folder?.role !== 'inbox') continue;
-			}
+			if (!alreadySnoozed && folders.get(m.folderId)?.role !== 'inbox') continue;
 			await ctx.db.patch(m._id, {
 				snoozedUntil: args.until,
 				snoozedFromFolderId: m.snoozedFromFolderId ?? m.folderId,
@@ -220,10 +203,11 @@ export const snoozeThread = postboxMutation({
 			});
 			await recordMessageCounters(ctx, m, { ...m, snoozedUntil: args.until });
 			if (!m.flagSeen && !alreadySnoozed) {
-				await adjustFolderUnseen(ctx, m.folderId, -1);
+				unseen.set(m.folderId, (unseen.get(m.folderId) ?? 0) - 1);
 			}
 			snoozed += 1;
 		}
+		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
 		await syncThreadLatestSnooze(ctx, args.threadId);
 		// Deferring the conversation supersedes any "you came back from snooze"
 		// marker still on it from a previous round trip.
@@ -385,11 +369,17 @@ export const internalSweep = internalMutation({
 		const due = dueRows.filter((m) => m.snoozedUntil != null);
 		const touchedThreads = new Set<Id<'mailThreads'>>();
 		const wokenIds = new Set<Id<'mailMessages'>>();
-		for (const m of due) {
-			await clearMessageSnooze(ctx, m, now);
+		const unseen = new Map<Id<'mailFolders'>, number>();
+		const wake = async (m: Doc<'mailMessages'>) => {
+			await wakeMessage(ctx, m, now);
+			// Returning to its folder re-enters the unread count. The decrement
+			// happened when `snoozedUntil` was SET, and nothing re-adds it when the
+			// wake time merely passes, so every row with the column set is out of it.
+			if (!m.flagSeen) unseen.set(m.folderId, (unseen.get(m.folderId) ?? 0) + 1);
 			wokenIds.add(m._id);
 			touchedThreads.add(m.threadId);
-		}
+		};
+		for (const m of due) await wake(m);
 		// Finish every thread the page started: a thread-level snooze writes one
 		// `until` across all its inbox messages, and a take() boundary in the
 		// middle of that set would otherwise resurface the conversation in pieces.
@@ -401,14 +391,15 @@ export const internalSweep = internalMutation({
 			for (const m of siblings) {
 				if (wokenIds.has(m._id)) continue;
 				if (m.snoozedUntil == null || m.snoozedUntil > now) continue;
-				await clearMessageSnooze(ctx, m, now);
-				wokenIds.add(m._id);
+				await wake(m);
 			}
 		}
+		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
 		for (const tid of touchedThreads) {
 			const t = await ctx.db.get(tid);
 			if (!t) continue;
 			await ctx.db.patch(tid, {
+				latestSnoozedUntil: await readLatestSnoozedUntil(ctx, t),
 				lastMessageAt: now,
 				inboxLastMessageAt: inboxLastMessageAt({ folderRoles: t.folderRoles, lastMessageAt: now }),
 				// Transient recognition cue; the reader clears it on open.
