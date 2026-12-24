@@ -13,6 +13,7 @@ import type { Id } from '../../_generated/dataModel';
 import {
 	createTestAutomation,
 	createTestAutomationStep,
+	createTestEmailTemplate,
 	enableFeatures,
 } from '../../__tests__/factories';
 import { loadOrderedSteps } from '../steps';
@@ -85,5 +86,37 @@ describe('loadOrderedSteps', () => {
 
 		const funnel = await t.query(api.automations.analytics.getStepAnalytics, { automationId });
 		expect(funnel.map((s) => s.stepIndex)).toEqual([0, 1, 2, 3]);
+	});
+});
+
+describe('automations.getWithRelations', () => {
+	it('names the email of a step and leaves its design on the server', async () => {
+		const t = convexTest(schema, walkerModules);
+		await enableFeatures(t, ['automations']);
+		const { automationId, templateId } = await t.run(async (ctx) => {
+			const automationId = await ctx.db.insert('automations', createTestAutomation());
+			const templateId = await ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({ name: 'Welcome', htmlContent: '<p>design</p>' })
+			);
+			await ctx.db.insert(
+				'automationSteps',
+				createTestAutomationStep({
+					automationId,
+					stepType: 'email',
+					stepIndex: 0,
+					config: { emailTemplateId: templateId },
+				})
+			);
+			return { automationId, templateId };
+		});
+
+		const related = await t.query(api.automations.automations.getWithRelations, { automationId });
+
+		expect(related?.steps).toMatchObject([{ stepType: 'email' }]);
+		expect(related?.steps[0]).toHaveProperty('emailTemplate', {
+			_id: templateId,
+			name: 'Welcome',
+		});
 	});
 });

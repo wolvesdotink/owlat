@@ -99,7 +99,9 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 	async enrichForQuery(ctx, config) {
 		if (!config.emailTemplateId) return {};
 		const template = await getLive(ctx, config.emailTemplateId as Id<'emailTemplates'>);
-		return { emailTemplate: template };
+		// The step list names the email and nothing more. The body, its block JSON
+		// and the translations would travel once per step on every change.
+		return { emailTemplate: template && { _id: template._id, name: template.name } };
 	},
 	async execute(ctx: ActionCtx, args: StepExecuteArgs<EmailStepConfig>): Promise<StepOutcome> {
 		const { config, contact, automation } = args;
