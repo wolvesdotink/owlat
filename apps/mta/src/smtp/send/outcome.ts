@@ -141,34 +141,21 @@ export function classifyFailure(
 	}
 
 	// 2. A server reply code is the DEFINITIVE verdict. 5xx = permanent (hard
-	//    bounce) unless 5.2.2 "mailbox full" (soft); 4xx = temporary (deferred).
+	//    bounce) unless 5.2.2 "mailbox full"; that and 4xx = temporary (deferred).
 	//    The phase rides along: dispatch reads it to tell a refusal of our
 	//    sending identity from a refusal of the recipient.
 	if (err.replyCode !== undefined) {
 		const smtpCode = err.replyCode;
 		const enhancedCode = err.enhancedCode;
 		const smtpPhase = err.phase;
-		if (smtpCode >= 500 && smtpCode < 600) {
-			const isSoftDespite5xx = enhancedCode === '5.2.2';
+		if (smtpCode >= 400 && smtpCode < 600) {
+			const isTemporary = smtpCode < 500 || enhancedCode === '5.2.2';
 			return {
 				kind: 'smtp',
 				result: {
 					success: false,
 					error: response,
-					bounceType: isSoftDespite5xx ? 'soft' : 'hard',
-					smtpCode,
-					smtpPhase,
-					...(enhancedCode !== undefined ? { enhancedCode } : {}),
-				},
-			};
-		}
-		if (smtpCode >= 400 && smtpCode < 500) {
-			return {
-				kind: 'smtp',
-				result: {
-					success: false,
-					error: response,
-					bounceType: 'deferred',
+					bounceType: isTemporary ? 'deferred' : 'hard',
 					smtpCode,
 					smtpPhase,
 					...(enhancedCode !== undefined ? { enhancedCode } : {}),

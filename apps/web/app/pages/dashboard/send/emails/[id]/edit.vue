@@ -50,7 +50,7 @@ const commitTemplate = useEditorSaveOperation(api.emailTemplates.emails.update, 
 const isDraft = computed(() => template.value?.status === 'draft');
 
 // Organization email theme (incl. baseWidth) from the shared source.
-const { emailTheme, brand } = useEmailTheme();
+const { emailTheme, renderSettings, brand } = useEmailTheme();
 
 // Personalization variables: built-in contact fields plus custom properties.
 const variables = usePersonalizationVariables();
@@ -115,6 +115,7 @@ const {
 			draft: {
 				name: ctx.name.value,
 				subject: ctx.subject.value,
+				previewText: base.source?.previewText,
 				blocks: ctx.blocks.value,
 				plainTextOverride: plainTextOverride.value,
 			},
@@ -124,7 +125,7 @@ const {
 				translations: base.source?.translations,
 				revision: base.revision,
 			},
-			renderOptions: { theme: emailTheme.value, variableType: 'personalization' },
+			renderOptions: { organization: renderSettings.value, variableType: 'personalization' },
 			commit: async (payload) =>
 				(
 					await commitTemplate(
@@ -181,9 +182,10 @@ function checkEmail() {
 	const snapshot = plainClone(blocks.value);
 	presendSnapshot.value = {
 		html: renderBlocksToHtml(snapshot, {
-			theme: emailTheme.value,
+			organization: renderSettings.value,
 			variableType: 'personalization',
-			lang: template.value?.defaultLanguage,
+			language: template.value?.defaultLanguage,
+			previewText: template.value?.previewText,
 		}),
 		blocks: snapshot,
 		subject: subject.value,
@@ -329,6 +331,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 						:config="{
 							variableType: 'personalization',
 							theme: emailTheme,
+							assetBaseUrl: renderSettings.assetBaseUrl,
 							brand,
 							showMandatoryUnsubscribeFooter: true,
 							showSettings: true,

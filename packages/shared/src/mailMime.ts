@@ -53,6 +53,9 @@ function stripBrackets(s: string | undefined): string | undefined {
 	return s ? s.replace(/[<>]/g, '').trim() || undefined : undefined;
 }
 
+/** The name an attachment without one is listed, and found again, under. */
+const UNNAMED_ATTACHMENT = 'attachment';
+
 function toExtracted(leaf: MimeNode, fallbackName: string): ExtractedAttachment {
 	return {
 		filename: partFilename(leaf) || fallbackName,
@@ -84,7 +87,7 @@ export function extractAttachmentsWithBounds(rawEml: string): AttachmentExtracti
 	const { root, truncated } = parseMimeTreeWithBounds(rawEml);
 	const attachments: ExtractedAttachment[] = [];
 	walkLeaves(root, (leaf) => {
-		if (isAttachmentPart(leaf)) attachments.push(toExtracted(leaf, 'attachment'));
+		if (isAttachmentPart(leaf)) attachments.push(toExtracted(leaf, UNNAMED_ATTACHMENT));
 	});
 	return { attachments, truncated };
 }
@@ -150,17 +153,19 @@ export function extractAttachmentAt(
 	partIndex: string,
 	filename?: string
 ): ExtractedAttachment | null {
-	const all = extractAttachments(rawEml);
-	const idx = Number.parseInt(partIndex, 10);
-	if (Number.isInteger(idx) && idx >= 0 && idx < all.length) {
-		const byIdx = all[idx]!;
-		if (!filename || byIdx.filename === filename) return byIdx;
-	}
-	if (filename) {
-		const byName = all.find((a) => a.filename === filename);
-		if (byName) return byName;
-	}
-	return Number.isInteger(idx) && idx >= 0 && idx < all.length ? all[idx]! : null;
+	// Choose first and decode after, so opening one photo does not decode the
+	// other attachments of the message.
+	const leaves: MimeNode[] = [];
+	walkLeaves(parseMimeTree(rawEml), (leaf) => {
+		if (isAttachmentPart(leaf)) leaves.push(leaf);
+	});
+	const nameOf = (leaf: MimeNode) => partFilename(leaf) || UNNAMED_ATTACHMENT;
+	const byIndex = leaves[Number.parseInt(partIndex, 10)];
+	const chosen =
+		filename && (!byIndex || nameOf(byIndex) !== filename)
+			? (leaves.find((leaf) => nameOf(leaf) === filename) ?? byIndex)
+			: byIndex;
+	return chosen ? toExtracted(chosen, UNNAMED_ATTACHMENT) : null;
 }
 
 /** One part a forward carries, located but not decoded. */

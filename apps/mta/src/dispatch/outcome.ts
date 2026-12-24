@@ -15,14 +15,16 @@ import type { AttemptCtx } from './types.js';
 import type { DispatchEffect } from './effects.js';
 import { outcomeEventBase } from './outcomeEvent.js';
 import type { DispatchOutcome } from './outcomeClassification.js';
+import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
 import { primarySendingDomain } from '../intelligence/gmailBulkSender.js';
 import {
 	isVolumePressureCategory,
 	pressureAdjustedDelayMs,
 } from '../intelligence/warmingProviderPolicy.js';
+import { isMailboxRefusal } from '../intelligence/mailboxRefusal.js';
 import { applyDeliveryDomainPolicy } from './outcomeDeliveryDomain.js';
 import { escalatedRetryDelayMs } from './retryEscalation.js';
-import { classifiedResponseEffect } from './outcomeClassifiedResponse.js';
+import { classifiedResponseEffects, isMessageRefusal } from './outcomeClassifiedResponse.js';
 import {
 	circuitBreakerEffect,
 	metricsEffect,
@@ -38,7 +40,14 @@ export type { DispatchOutcome } from './outcomeClassification.js';
  */
 export interface OutcomeReduction {
 	effects: DispatchEffect[];
-	defer: { delayMs: number; reason: string } | undefined;
+	defer:
+		| {
+				delayMs: number;
+				reason: string;
+				/** Mark the successor, so this message reports no further responses. */
+				refusalReported?: true;
+		  }
+		| undefined;
 }
 
 /**
@@ -70,7 +79,14 @@ export function reduce(outcome: DispatchOutcome, ctx: AttemptCtx): OutcomeReduct
 	if (refusedEveryConnection(outcome)) {
 		reduction = {
 			...reduction,
-			effects: [...reduction.effects, { kind: 'domain_failure_record', domain: ctx.domain }],
+			effects: [
+				...reduction.effects,
+				{
+					kind: 'domain_failure_record',
+					domain: ctx.domain,
+					bounceCause: dispatchOutcomeCause(outcome),
+				},
+			],
 		};
 	}
 	return applyDeliveryDomainPolicy(reduction, ctx);
@@ -163,24 +179,19 @@ function reduceHardBounce(
 	outcome: Extract<DispatchOutcome, { kind: 'hard_bounce' }>,
 	ctx: AttemptCtx
 ): OutcomeReduction {
-	return { effects: terminalBounceEffects(ctx, outcome, outcome.error), defer: undefined };
+	return { effects: terminalBounceEffects(ctx, outcome), defer: undefined };
 }
 
+/**
+ * A 4xx is always retried (RFC 5321 §4.2.1), whatever its category: only the
+ * message's age limit ends it. Text that names spam or policy is no reason to
+ * stop, because reputation blocks and blocklistings are lifted while the message
+ * waits. The category sets the wait and tells the ramp what was refused.
+ */
 function reduceDeferred(
 	outcome: Extract<DispatchOutcome, { kind: 'deferred' }>,
 	ctx: AttemptCtx
 ): OutcomeReduction {
-	// The SMTP classifier (smtpClassifier.ts) distinguishes transient 4xx
-	// deferrals (greylisting, rate limiting, mailbox full) from 4xx responses
-	// that are permanent for this message (policy/content rejection — RFC 6647,
-	// RFC 5321 §4.2.1). Re-deferring a non-retryable response just loops the
-	// job back into the queue until it exhausts attempts and lands in the
-	// dead-letter — never delivered, never suppressed. When the classifier says
-	// `retryable: false`, drop the message terminally (no defer) and treat it
-	// as a hard bounce so the domain state is updated correctly.
-	if (!outcome.classification.retryable) {
-		return reduceNonRetryableDeferral(outcome, ctx);
-	}
 	const { ip, domain } = ctx;
 	const { throttleKey, providerKey } = ctx.destination;
 	// Deferral-aware retry: while this destination provider is signalling volume
@@ -191,27 +202,39 @@ function reduceDeferred(
 		pressureAdjustedDelayMs(outcome.classification.suggestedDelayMs, ctx.providerVolumePressure),
 		ctx.job.remoteDeferrals ?? 0
 	);
+	// Everything a deferral teaches about the provider, the domain or our IP. A
+	// refusal about one mailbox teaches none of it, and because the message is
+	// retried for days it would teach it again on every attempt. The warm-up
+	// deferral rate is included: it judges how receivers take mail from our IP.
+	const mailboxRefusal = isMailboxRefusal(outcome);
+	const senderSignals: DispatchEffect[] = mailboxRefusal
+		? []
+		: [
+				{ kind: 'domain_throttle_defer', ip, throttleKey, providerKey },
+				{
+					kind: 'smtp_response',
+					domain,
+					smtpCode: outcome.smtpCode,
+					enhancedCode: outcome.enhancedCode,
+				},
+				{ kind: 'warming_record', ip, result: 'deferral', providerKey, utcDate: ctx.utcDate },
+				...(volumePressure
+					? [
+							{
+								kind: 'warming_provider_pressure',
+								ip,
+								providerKey,
+								utcDate: ctx.utcDate,
+							} as const satisfies DispatchEffect,
+						]
+					: []),
+			];
 	return {
 		effects: [
-			{ kind: 'domain_throttle_defer', ip, throttleKey, providerKey },
-			{
-				kind: 'smtp_response',
-				domain,
-				smtpCode: outcome.smtpCode,
-				enhancedCode: outcome.enhancedCode,
-			},
-			{ kind: 'warming_record', ip, result: 'deferral', providerKey, utcDate: ctx.utcDate },
-			...(volumePressure
-				? [
-						{
-							kind: 'warming_provider_pressure',
-							ip,
-							providerKey,
-							utcDate: ctx.utcDate,
-						} as const satisfies DispatchEffect,
-					]
-				: []),
-			metricsEffect(ctx, 'deferred'),
+			...senderSignals,
+			// The provider's `deferred` count feeds the `persistent_defers` signal,
+			// which can move all its mail onto the relay (`routes/ipReputation.ts`).
+			metricsEffect(ctx, mailboxRefusal ? 'error' : 'deferred'),
 			{
 				kind: 'log_delivery_event',
 				event: {
@@ -225,37 +248,13 @@ function reduceDeferred(
 			},
 			// THE DENOMINATOR of the ramp's block clause: an observation about what the
 			// receiver said, and no send-state change. See `outcomeClassifiedResponse.ts`.
-			classifiedResponseEffect(outcome, ctx),
+			...classifiedResponseEffects(outcome, ctx),
 		],
 		defer: {
 			delayMs: deferDelayMs,
 			reason: `SMTP deferral (${outcome.classification.category}): ${outcome.error}`,
+			...(isMessageRefusal(outcome.classification.category) ? { refusalReported: true } : {}),
 		},
-	};
-}
-
-/**
- * Terminal handling for a 4xx that the classifier marked non-retryable
- * (`policy_rejected` / `content_rejected`, or an unrecognised 5xx that surfaced
- * via the deferred path). It emits the hard bounce's effect list
- * (`terminalBounceEffects`): no defer, and report the failure as a hard bounce
- * so the message stops cycling toward the dead-letter queue (RFC 5321 §4.2.1 —
- * a 4xx is "transient" by code class, but the classifier knows this particular
- * response will never succeed for this message). Only the `bounced` message
- * text differs. A content or policy verdict is about our sending identity, so it
- * keeps the recipient.
- */
-function reduceNonRetryableDeferral(
-	outcome: Extract<DispatchOutcome, { kind: 'deferred' }>,
-	ctx: AttemptCtx
-): OutcomeReduction {
-	return {
-		effects: terminalBounceEffects(
-			ctx,
-			outcome,
-			`Non-retryable SMTP deferral (${outcome.classification.category}): ${outcome.error}`
-		),
-		defer: undefined,
 	};
 }
 
@@ -269,7 +268,7 @@ function reduceSoftBounce(
 		effects: [
 			circuitBreakerEffect(ctx, 'bounced'),
 			{ kind: 'warming_record', ip, result: 'bounce', providerKey, utcDate: ctx.utcDate },
-			{ kind: 'domain_failure_record', domain },
+			{ kind: 'domain_failure_record', domain, bounceCause: dispatchOutcomeCause(outcome) },
 			metricsEffect(ctx, 'error'),
 			{
 				kind: 'log_delivery_event',

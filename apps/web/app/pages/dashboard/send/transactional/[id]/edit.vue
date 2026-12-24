@@ -25,7 +25,7 @@ const emailId = useRouteId<'transactionalEmails'>();
 const { hasActiveOrganization } = useOrganizationContext();
 const { renderBlocksToHtml, buildHtmlTranslationsForEmail } = useEmailHtmlRendering();
 const { isFocusMode } = useFocusMode();
-const { emailTheme, brand } = useEmailTheme();
+const { emailTheme, renderSettings, brand } = useEmailTheme();
 const builderFits = useEmailBuilderViewport();
 
 // Fetch transactional email data
@@ -159,6 +159,7 @@ const {
 			draft: {
 				name: ctx.name.value,
 				subject: ctx.subject.value,
+				previewText: previewText.value,
 				blocks: ctx.blocks.value,
 				plainTextOverride: plainTextOverride.value,
 			},
@@ -168,7 +169,7 @@ const {
 				translations: base.source?.translations,
 				revision: base.revision,
 			},
-			renderOptions: { theme: emailTheme.value, variableType: 'data' },
+			renderOptions: { organization: renderSettings.value, variableType: 'data' },
 			commit: async (payload) =>
 				(await commitEmail({ id, ...payload, ...surfaceFields, coeditVersion: base.coeditVersion }))
 					.contentRevision,
@@ -180,7 +181,9 @@ const {
 const generateHtml = async (): Promise<string> => {
 	return await renderBlocksToHtml(blocks.value, {
 		variableType: 'data',
-		lang: email.value?.defaultLanguage,
+		organization: renderSettings.value,
+		language: email.value?.defaultLanguage,
+		previewText: email.value?.previewText,
 	});
 };
 
@@ -213,7 +216,8 @@ const handleTogglePublish = async () => {
 				{ emailType: 'transactional', emailId: emailId.value },
 				supported,
 				defaultLanguage,
-				{ variableType: 'data' }
+				email.value.previewText,
+				{ variableType: 'data', organization: renderSettings.value }
 			);
 			const htmlTranslations = JSON.stringify(translationsObject);
 
@@ -309,6 +313,7 @@ const handleTranslations = () => {
 					hideSubject: false,
 					// The theme the server renders this email with, and the brand kit.
 					theme: emailTheme,
+					assetBaseUrl: renderSettings.assetBaseUrl,
 					brand,
 				}"
 				:language="email?.defaultLanguage"

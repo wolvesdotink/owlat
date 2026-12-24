@@ -32,6 +32,9 @@ import {
 
 import { readEngagementScore } from './sendEngagementScore.js';
 import { readSystemAttachments } from './sendAttachments.js';
+import { claimAuthoredContent } from './sendContent.js';
+import { releaseJobContent } from '../queue/contentStore.js';
+import { isSameMailbox } from '../smtp/authoredMessage.js';
 import { decodeJson } from '@owlat/worker-protocol/decodeJson';
 import { SEND_BODY_MAX_BYTES, sendBodyValidator } from './sendBody.js';
 
@@ -281,7 +284,8 @@ export function createSendHandler(
 			const rawFrom = parseAddress(header('From') ?? '');
 			const contentType = header('Content-Type') ?? '';
 			if (
-				rawFrom?.address !== parsedFrom.address ||
+				!rawFrom ||
+				!isSameMailbox(rawFrom.address, parsedFrom.address) ||
 				header('Subject') !== '...' ||
 				!/^multipart\/encrypted\b/i.test(contentType) ||
 				!/[;\s]protocol="?application\/pgp-encrypted"?/i.test(contentType)
@@ -297,6 +301,28 @@ export function createSendHandler(
 
 		if (body.ipPool !== 'transactional' && body.ipPool !== 'campaign') {
 			return refuse(c, { error: 'ipPool must be "transactional" or "campaign"' }, 400);
+		}
+
+		if (body.contentId !== undefined) {
+			if (mode !== 'postbox') {
+				return refuse(c, { error: 'contentId is restricted to Postbox mail' }, 400);
+			}
+			if (body.sealedMimeBase64 !== undefined) {
+				return refuse(c, { error: 'contentId and sealedMimeBase64 are exclusive' }, 400);
+			}
+			// A repeat of an accepted post is answered from its receipt below: its
+			// content is gone once the job delivered.
+			if (
+				!(await hasAcceptedIntakeReceipt(redis, intakeReceiptKey(body.messageId), body.messageId))
+			) {
+				const claim = await claimAuthoredContent(
+					redis,
+					body.contentId,
+					body.messageId,
+					parsedFrom.address
+				);
+				if (!claim.ok) return refuse(c, { error: claim.error }, claim.status);
+			}
 		}
 
 		// Provider/VERP identity is stable, but each bounded routing attempt must
@@ -387,6 +413,7 @@ export function createSendHandler(
 			html: body.html,
 			text: body.text,
 			sealedMimeBase64: body.sealedMimeBase64,
+			...(body.contentId !== undefined ? { contentId: body.contentId } : {}),
 			amp: body.amp,
 			...(attachmentsReading.attachments ? { attachments: attachmentsReading.attachments } : {}),
 			replyTo: body.replyTo,
@@ -455,6 +482,8 @@ export function createSendHandler(
 				dedupKey,
 				reservedReceipt
 			);
+			// No job took the content over, and the producer ends this send here.
+			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
 			return refuse(c, { error: 'Failed to queue email' }, 500);
 		}

@@ -32,31 +32,6 @@ export function conversationLinkPath(target: ConversationLinkTarget): string {
 	return `/dashboard/postbox/${folder}/${encodeURIComponent(target.messageId)}?${params}`;
 }
 
-function httpOrigin(raw: string | null | undefined): string | null {
-	if (!raw) return null;
-	try {
-		const url = new URL(raw);
-		return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
-	} catch {
-		return null;
-	}
-}
-
-/**
- * The origin a copied link points at. In the desktop app the page origin is the
- * webview's own (`tauri://…`), which no browser and no teammate can open, so
- * the active workspace's web address is used instead. `null` when there is no
- * HTTP(S) origin to point at: the caller reports a failed copy rather than
- * handing out a link that cannot work.
- */
-export function conversationLinkOrigin(env: {
-	desktop: boolean;
-	workspaceSiteUrl?: string | null;
-	locationOrigin: string;
-}): string | null {
-	return env.desktop ? httpOrigin(env.workspaceSiteUrl) : httpOrigin(env.locationOrigin);
-}
-
 /** The routes a conversation link may lead to. Anything else stays plain text. */
 const CONVERSATION_PATH = /^\/dashboard\/(?:postbox\/[^/]+\/[^/]+|inbox\/[^/]+)$/;
 

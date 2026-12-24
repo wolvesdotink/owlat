@@ -31,6 +31,7 @@
  * did not.
  */
 
+import { MICROSOFT_MX_SUFFIXES } from './microsoftMx';
 import { mergeSpfRecords } from './spf';
 
 /**
@@ -93,10 +94,9 @@ const EXTERNAL_RECEIVING_PROVIDERS: Record<
 	microsoft: {
 		id: 'microsoft',
 		spfInclude: 'spf.protection.outlook.com',
-		// Microsoft 365 publishes `<tenant>.mail.protection.outlook.com`;
 		// `outlook.com` additionally covers the legacy `<tenant>.mail.eo.outlook.com`
 		// shape some tenants still carry.
-		mxSuffixes: ['protection.outlook.com', 'outlook.com'],
+		mxSuffixes: [...MICROSOFT_MX_SUFFIXES, 'outlook.com'],
 	},
 	other: {
 		id: 'other',

@@ -900,13 +900,17 @@ describe('dark mode overrides', () => {
 		expect(nested).toMatch(/class="owlat-own-bg" style="[^"]*background-color:#BFDBFE"/);
 
 		const cols = renderEmailHtml([columns({ columnStyles: [{ backgroundColor: '#FDE68A' }, {}] })]);
-		expect(cols.match(/<div class="owlat-col owlat-own-bg" style="/g)).toHaveLength(1);
-		expect(cols.match(/<div class="owlat-col" style="/g)).toHaveLength(1);
+		expect(cols.match(/<div class="owlat-col" style="/g)).toHaveLength(2);
+		expect(cols.match(/<div class="owlat-own-bg" style="background-color:#FDE68A/g)).toHaveLength(
+			1
+		);
 		const reversed = renderEmailHtml([
 			columns({ mobileStackOrder: 'reverse', columnStyles: [{ backgroundColor: '#FDE68A' }, {}] }),
 		]);
-		expect(reversed.match(/<div class="owlat-col owlat-own-bg" style="/g)).toHaveLength(1);
-		expect(reversed.match(/<div class="owlat-col" style="/g)).toHaveLength(1);
+		expect(reversed.match(/<div class="owlat-col" style="/g)).toHaveLength(2);
+		expect(
+			reversed.match(/<div class="owlat-own-bg" style="background-color:#FDE68A/g)
+		).toHaveLength(1);
 		const clear = renderEmailHtml([
 			columns({ columnStyles: [{ backgroundColor: 'transparent' }] }),
 		]);
@@ -1056,7 +1060,7 @@ describe('buttonWidth', () => {
 		expect(html).toContain('style="width:248px;height:43px;v-text-anchor:middle"');
 	});
 
-	it('applies % buttonWidth on CSS and in pixels for Outlook', () => {
+	it('applies % buttonWidth on the table and in pixels for Outlook', () => {
 		const btnBlock: EditorBlock = {
 			id: 'btn-pct',
 			type: 'button',
@@ -1073,7 +1077,11 @@ describe('buttonWidth', () => {
 			},
 		};
 		const html = renderEmailHtml([btnBlock]);
-		expect(html).toContain('width:50%');
+		// The table has the width. On the padded link it would pass the cell.
+		expect(html).toMatch(/<table[^>]* width="50%"[^>]*><tr><td/);
+		const link = /class="owlat-button" style="([^"]*)"/.exec(html)![1]!;
+		expect(link).toContain('display:block;');
+		expect(link).not.toMatch(/(?:^|;)width:/);
 		expect(html).toMatch(/<v:roundrect[^>]* style="width:\d+px;height:43px/);
 	});
 });

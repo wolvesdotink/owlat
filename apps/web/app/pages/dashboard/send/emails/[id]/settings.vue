@@ -26,7 +26,7 @@ const router = useRouter();
 const templateId = useRouteId<'emailTemplates'>();
 const { showToast } = useToast();
 const { showOperationError } = useOperationErrorToast();
-const { emailTheme } = useEmailTheme();
+const { renderSettings } = useEmailTheme();
 
 // Fetch template data
 const {
@@ -190,7 +190,7 @@ const handleSave = async (): Promise<boolean> => {
 				translations: row.translations,
 				revision: row.contentRevision ?? 0,
 			},
-			renderOptions: { theme: emailTheme.value, variableType: 'personalization' },
+			renderOptions: { organization: renderSettings.value, variableType: 'personalization' },
 			update: (payload) => updateTemplate({ templateId: templateId.value, ...payload }),
 			setDefaultLanguage: (payload) =>
 				promoteDefaultLanguage({ templateId: templateId.value, ...payload }),

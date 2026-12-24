@@ -186,7 +186,7 @@ describe.runIf(dockerRedisAvailable())('complaint deduplication on Redis Cluster
 			await recordDefer(cluster as never, '192.0.2.20', 'gmail.com', 'gmail', identity);
 			await recordResponse(cluster as never, 'gmail.com', 421, '4.7.0', identity);
 			await recordBounce(cluster as never, '192.0.2.20', identity);
-			await recordDomainFailure(cluster as never, 'example.com', identity);
+			await recordDomainFailure(cluster as never, 'example.com', 'recipient', identity);
 		}
 
 		expect((await getStats(cluster as never, campaign)).delivered).toBe(1);

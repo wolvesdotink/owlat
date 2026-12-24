@@ -1,0 +1,181 @@
+/**
+ * The email's real layout in each simulated mail client. The renderer's own
+ * tests read its HTML; only a browser shows that columns fit on their line, or
+ * that a button is as wide as its cell, once a client has dropped the CSS it
+ * does not follow.
+ *
+ * To cover a layout, add an entry to `CASES`. Every case is laid out in every
+ * client at desktop and phone width, and no element may stick out of its
+ * container. Name one-word texts in `desktop` and `phone` to check where they
+ * stand (`A B` side by side, `A / B` below each other), and an element in
+ * `fills` that must be as wide as its container. Use no remote images: the
+ * frame would wait for them.
+ */
+import { describe, expect, it } from 'vitest';
+import { clientSimulators, type RenderOptions, type TargetClient } from '@owlat/email-renderer';
+import type { EditorBlock } from '@owlat/shared';
+import { arrangement, overflowingElements, showEmail, unusedWidth } from './emailLayout';
+
+interface LayoutCase {
+	blocks: EditorBlock[];
+	options?: RenderOptions;
+	desktop?: string;
+	/** Same as `desktop` when left out. */
+	phone?: string;
+	fills?: string;
+}
+
+const DESKTOP_WIDTH = 700;
+const PHONE_WIDTH = 375;
+
+const CLIENTS = [...clientSimulators.keys()] as TargetClient[];
+/** Runs on desktops only. */
+const NO_PHONE = new Set<TargetClient>(['outlookDesktop']);
+/** Ignore media queries, so a phone shows the desktop arrangement. */
+const NO_MEDIA_QUERIES = new Set<TargetClient>(['gmailOtherAccount', 'thunderbird']);
+
+let blockCount = 0;
+const block = (type: EditorBlock['type'], content: object): EditorBlock =>
+	({ id: `b${++blockCount}`, type, content }) as EditorBlock;
+
+const text = (html: string) => block('text', { html, fontSize: 16, textColor: '#333333' });
+
+const button = (content: object = {}) =>
+	block('button', {
+		text: 'Order',
+		url: 'https://example.com',
+		backgroundColor: '#282d3a',
+		textColor: '#ffffff',
+		align: 'full',
+		borderRadius: 4,
+		paddingX: 24,
+		paddingY: 12,
+		...content,
+	});
+
+/** One column per word of `labels`, each holding that word. */
+const columns = (labels: string, content: object = {}) => {
+	const names = labels.split(' ');
+	return block('columns', {
+		columnCount: names.length,
+		ratio: 'equal',
+		mobileStacking: true,
+		columns: names.map((name) => [text(name)]),
+		...content,
+	});
+};
+
+const padding = { paddingTop: 12, paddingRight: 16, paddingBottom: 12, paddingLeft: 16 };
+const border = { borderWidth: 2, borderStyle: 'solid', borderColor: '#94a3b8' };
+const box = { ...padding, ...border, backgroundColor: '#e2e8f0' };
+
+const CASES: Record<string, LayoutCase> = {
+	'plain columns': { blocks: [columns('A B')], desktop: 'A B', phone: 'A / B' },
+	'columns with a gap': {
+		blocks: [columns('A B', { columnGap: 24 })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'columns with padding': {
+		blocks: [columns('A B', { columnStyles: [padding, padding] })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'columns with a border': {
+		blocks: [columns('A B', { columnStyles: [border, border] })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'boxed columns with a gap': {
+		blocks: [columns('A B C', { columnGap: 24, columnStyles: [box, box, box] })],
+		desktop: 'A B C',
+		phone: 'A / B / C',
+	},
+	'uneven boxed columns with a gap': {
+		blocks: [columns('A B', { ratio: 'left-wide', columnGap: 16, columnStyles: [box, {}] })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'five columns with a gap': {
+		blocks: [columns('A B C D E', { columnGap: 10 })],
+		desktop: 'A B C D E',
+		phone: 'A / B / C / D / E',
+	},
+	'reversed boxed columns': {
+		blocks: [
+			columns('A B', { mobileStackOrder: 'reverse', columnGap: 24, columnStyles: [box, box] }),
+		],
+		desktop: 'A B',
+		phone: 'B / A',
+	},
+	'right-to-left boxed columns': {
+		blocks: [columns('A B', { columnGap: 24, columnStyles: [box, box] })],
+		options: { direction: 'rtl' },
+		desktop: 'B A',
+		phone: 'A / B',
+	},
+	'boxed columns that do not stack': {
+		blocks: [columns('A B', { mobileStacking: false, columnGap: 24, columnStyles: [box, box] })],
+		desktop: 'A B',
+	},
+	'boxed columns of which one stacks': {
+		blocks: [
+			columns('A B', {
+				mobileStacking: false,
+				columnStyles: [box, { ...box, stackOnMobile: true }],
+			}),
+		],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'boxed columns in a container': {
+		blocks: [
+			block('container', {
+				...box,
+				items: [columns('A B', { columnGap: 24, columnStyles: [box, box] })],
+			}),
+		],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'full-width button': { blocks: [button()], fills: '.owlat-button' },
+	'full-width button with a border': {
+		blocks: [button({ buttonBorderWidth: 2, buttonBorderColor: '#ff0000' })],
+		fills: '.owlat-button',
+	},
+	'full-width button in a boxed column': {
+		blocks: [
+			columns('A B', {
+				columnGap: 24,
+				columnStyles: [box, box],
+				columns: [[text('A'), button()], [text('B')]],
+			}),
+		],
+		desktop: 'A B',
+		phone: 'A / B',
+		fills: '.owlat-button',
+	},
+	'button with a width in percent': {
+		blocks: [button({ align: 'center', buttonWidth: '100%' })],
+		fills: '.owlat-button',
+	},
+};
+
+describe.each(Object.entries(CASES))('%s', (_name, { blocks, options, desktop, phone, fills }) => {
+	it.each(CLIENTS)('fits in %s', async (client) => {
+		const expectLayout = async (width: number, expected: string | undefined) => {
+			const page = await showEmail(blocks, client, width, options);
+			expect(overflowingElements(page), `at ${width}px`).toEqual([]);
+			if (expected) {
+				const labels = expected.split(/[ /]+/);
+				expect(arrangement(page, labels), `at ${width}px`).toBe(expected);
+			}
+			// Outlook on Windows fills the shape around the label, not the link.
+			if (fills && client !== 'outlookDesktop') expect(unusedWidth(page, fills)).toBe(0);
+		};
+
+		await expectLayout(DESKTOP_WIDTH, desktop);
+		if (NO_PHONE.has(client)) return;
+		await expectLayout(PHONE_WIDTH, NO_MEDIA_QUERIES.has(client) ? desktop : (phone ?? desktop));
+	});
+});

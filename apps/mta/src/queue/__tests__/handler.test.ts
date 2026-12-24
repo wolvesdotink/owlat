@@ -46,6 +46,7 @@ vi.mock('../../intelligence/suppressionList.js', () => ({
 	suppress: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../../intelligence/orgLimits.js', () => ({
+	check: vi.fn().mockResolvedValue({ allowed: true }),
 	checkAndIncrement: vi.fn().mockResolvedValue({ allowed: true }),
 }));
 vi.mock('../../intelligence/contentScreening.js', () => ({
@@ -93,6 +94,7 @@ import { generateKeyPairSync } from 'crypto';
 import { clearCache as clearDkimCache, setDkimKey } from '../../smtp/dkimStore.js';
 import { DkimSignatureUnavailableError, clearDkimPublicationCache } from '../../smtp/dkim.js';
 import { readDkimSigningHolds } from '../../smtp/dkimSigningHold.js';
+import { ContentMissingError, putContent, UPLOAD_HOLD_MS } from '../contentStore.js';
 
 const createConfig = (overrides: Partial<MtaConfig> = {}): MtaConfig =>
 	createOwlatHostConfig({ maxMessageAgeMs: 4 * 24 * 60 * 60 * 1000, ...overrides });
@@ -268,6 +270,7 @@ describe('handleEmailJob', () => {
 		vi.mocked(supp.suppress).mockResolvedValue(undefined);
 
 		const org = await import('../../intelligence/orgLimits.js');
+		vi.mocked(org.check).mockResolvedValue({ allowed: true });
 		vi.mocked(org.checkAndIncrement).mockResolvedValue({ allowed: true });
 
 		const cs = await import('../../intelligence/contentScreening.js');
@@ -1298,14 +1301,33 @@ describe('handleEmailJob', () => {
 		expectJitteredDelay(opts.delay as number, 480_000);
 	});
 
+	it('remembers on the successor that a refusal was already reported to the ramp', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 450,
+			smtpPhase: 'rcpt',
+			error: '450 blocked using zen.spamhaus.org',
+		});
+
+		await run(createJob());
+
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		expect(queue.add.mock.calls[0]![0].data.refusalReported).toBe(true);
+	});
+
 	it('does not count a self-throttle defer as a receiver deferral', async () => {
 		const { checkCap } = await import('../../intelligence/warming.js');
 		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
 
-		await run(createJob({ remoteDeferrals: 2 }));
+		await run(createJob({ remoteDeferrals: 2, refusalReported: true }));
 
 		expect(queue.add).toHaveBeenCalledTimes(1);
-		expect(queue.add.mock.calls[0]![0].data.remoteDeferrals).toBe(2);
+		expect(queue.add.mock.calls[0]![0].data).toMatchObject({
+			remoteDeferrals: 2,
+			refusalReported: true,
+		});
 	});
 
 	// ── PR-04 (2): self-throttle defers re-enqueue WITHOUT burning an attempt ──
@@ -1498,6 +1520,37 @@ describe('handleEmailJob', () => {
 		);
 	});
 
+	it.each([
+		[452, '4.2.2'],
+		[552, '5.2.2'],
+	])(
+		"expires a mailbox that stayed full (%i %s) as the recipient's soft bounce",
+		async (...reply) => {
+			const [smtpCode, enhancedCode] = reply;
+			const { sendToMx } = await import('../../smtp/sender.js');
+			const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+			vi.mocked(sendToMx).mockResolvedValue({
+				success: false,
+				bounceType: 'deferred',
+				smtpCode,
+				enhancedCode,
+				smtpPhase: 'rcpt',
+				error: `${smtpCode} ${enhancedCode} Mailbox full`,
+			});
+
+			const firstEnqueuedAt = Date.now() - 5 * DAY_MS;
+			await run(createJob({ firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
+
+			expect(queue.add).not.toHaveBeenCalled();
+			expect(notifyConvex).toHaveBeenCalledWith(
+				expect.objectContaining({ event: 'bounced', bounceType: 'soft' }),
+				config,
+				redis
+			);
+			expect(vi.mocked(notifyConvex).mock.calls[0]?.[0]).not.toHaveProperty('bounceCause');
+		}
+	);
+
 	it("expires a message the receiver kept refusing for our sending identity as the sender's", async () => {
 		const { sendToMx } = await import('../../smtp/sender.js');
 		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
@@ -1516,6 +1569,43 @@ describe('handleEmailJob', () => {
 		await run(createJob({ firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
 
 		expect(queue.add).not.toHaveBeenCalled();
+		expect(notifyConvex).toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'bounced', bounceType: 'soft', bounceCause: 'sender' }),
+			config,
+			redis
+		);
+	});
+
+	it('keeps the recipient of a message that expired on a temporary spam verdict', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+		const { suppress } = await import('../../intelligence/suppressionList.js');
+		// No enhanced code, so only the wording says whom the refusal is about.
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 451,
+			smtpPhase: 'rcpt',
+			error: 'server rejected rcpt with 451: Message rejected due to spam policy',
+		});
+
+		// Inside the age limit it waits for a retry.
+		await run(createJob());
+		expect(queue.add).toHaveBeenCalledOnce();
+		expect(vi.mocked(notifyConvex).mock.calls.map(([event]) => event.event)).not.toContain(
+			'bounced'
+		);
+
+		queue.add.mockClear();
+		const firstEnqueuedAt = Date.now() - 5 * DAY_MS;
+		const expired = createJob({
+			messageId: 'msg-expired',
+			intakeReceiptId: 'work-attempt-expired',
+			firstEnqueuedAt,
+		});
+		await run(expired, { id: 'job-expired', timestamp: firstEnqueuedAt });
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(suppress).not.toHaveBeenCalled();
 		expect(notifyConvex).toHaveBeenCalledWith(
 			expect.objectContaining({ event: 'bounced', bounceType: 'soft', bounceCause: 'sender' }),
 			config,
@@ -1551,8 +1641,8 @@ describe('handleEmailJob', () => {
 			[
 				'the organization rate limit',
 				async () => {
-					const { checkAndIncrement } = await import('../../intelligence/orgLimits.js');
-					vi.mocked(checkAndIncrement).mockResolvedValue({ allowed: false });
+					const { check } = await import('../../intelligence/orgLimits.js');
+					vi.mocked(check).mockResolvedValue({ allowed: false });
 				},
 			],
 		];
@@ -1678,6 +1768,56 @@ describe('handleEmailJob', () => {
 			expect.objectContaining({ status: 'expired', provider: 'other' }),
 			config
 		);
+	});
+
+	describe('a message kept in the content store', () => {
+		const stored = () =>
+			putContent(redis, Buffer.from('message'), ['work-attempt-1'], UPLOAD_HOLD_MS);
+		const hasContent = async () => (await redis.keys('mta:{content}:data:*')).length > 0;
+
+		it('is dropped from the store once delivered', async () => {
+			await run(createJob({ contentId: await stored() }));
+			expect(await hasContent()).toBe(false);
+		});
+
+		it.each([
+			{ age: 0, queued: 1, kept: true },
+			{ age: 5 * DAY_MS, queued: 0, kept: false },
+		])('is kept ($kept) by a deferral after $age ms', async ({ age, queued, kept }) => {
+			const contentId = await stored();
+			const { sendToMx } = await import('../../smtp/sender.js');
+			vi.mocked(sendToMx).mockResolvedValue({
+				success: false,
+				bounceType: 'deferred',
+				smtpCode: 451,
+				error: '451 4.7.1 greylisted, please try again later',
+			});
+			const firstEnqueuedAt = Date.now() - age;
+			await run(createJob({ contentId, firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
+
+			expect(queue.add).toHaveBeenCalledTimes(queued);
+			if (kept) expect(queue.add.mock.calls[0]![0]!.data).toMatchObject({ contentId });
+			expect(await hasContent()).toBe(kept);
+		});
+
+		it('is dropped when the message is never sent', async () => {
+			const { isSuppressed } = await import('../../intelligence/suppressionList.js');
+			vi.mocked(isSuppressed).mockResolvedValue(true);
+			await run(createJob({ contentId: await stored() }));
+			expect(await hasContent()).toBe(false);
+		});
+
+		it('fails the send, without blaming the recipient, when the content is gone', async () => {
+			const { sendToMx } = await import('../../smtp/sender.js');
+			vi.mocked(sendToMx).mockRejectedValue(new ContentMissingError('f'.repeat(64)));
+			await run(createJob({ contentId: 'f'.repeat(64) }));
+
+			const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+			expect(vi.mocked(notifyConvex).mock.calls.map((call) => call[0])).toEqual([
+				expect.objectContaining({ event: 'failed', errorCode: 'CONTENT_UNAVAILABLE' }),
+			]);
+			expect(queue.add).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('a send that requires a DKIM signature', () => {

@@ -34,6 +34,7 @@ import { queueConvexWebhook } from '../webhooks/convexNotifier.js';
 import { logger } from '../monitoring/logger.js';
 import { fireAndForget } from '../lib/fireAndForget.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
+import type { BounceCause } from '@owlat/shared/smtpBlockCategories';
 import type { IpPoolType, MtaWebhookEvent, MetricOutcome } from '../types.js';
 import {
 	recordProviderVolumePressure,
@@ -152,7 +153,7 @@ export type DispatchEffect =
 	| { kind: 'notify_convex'; event: MtaWebhookEvent }
 	| { kind: 'suppress_recipient'; address: string; reason: SuppressionReason }
 	| { kind: 'domain_failure_clear'; domain: string }
-	| { kind: 'domain_failure_record'; domain: string };
+	| { kind: 'domain_failure_record'; domain: string; bounceCause: BounceCause };
 
 export interface DispatchEffectReplayGuard {
 	/** Apply an effect and checkpoint it only after it resolves successfully. */
@@ -443,9 +444,7 @@ function applyOne(
 		case 'domain_failure_clear':
 			return clearDomainFailure(deps.redis, effect.domain);
 		case 'domain_failure_record':
-			return downstreamIdentity
-				? recordDomainFailure(deps.redis, effect.domain, downstreamIdentity)
-				: recordDomainFailure(deps.redis, effect.domain);
+			return recordDomainFailure(deps.redis, effect.domain, effect.bounceCause, downstreamIdentity);
 		// These are handled before `applyOne`; this branch only
 		// exists to make the switch exhaustive at the type level.
 		case 'log_delivery_event':

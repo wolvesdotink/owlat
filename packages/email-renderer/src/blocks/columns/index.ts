@@ -127,27 +127,32 @@ export const columnsModule: BlockModule<'columns'> = {
 				.join('');
 			const rootText = itemsHtml ? ROOT_TEXT : '';
 
-			// Table-cell columns have the gap in cells of their own. Inline-block
-			// columns carry it as padding, which puts the column's background and
-			// border on a second div inside, clear of the gap.
+			// Yahoo and others drop `box-sizing`, so an inline-block column holds
+			// only its width. Padding or a border there would add to the width and
+			// wrap the row; the share of the gap and the column's own box each get
+			// a div inside. Table-cell columns have the gap in cells of their own,
+			// and the row's table layout counts a cell's padding and border as part
+			// of its percentage, so they keep the box, as tall as the row.
 			const gapPadding =
 				!useTableCell && (geometry.gapLeft || geometry.gapRight)
 					? `padding:0 ${geometry.gapRight}px 0 ${geometry.gapLeft}px;`
 					: '';
-			const innerBox = gapPadding && box;
-			const classes = [
-				stacks(colIdx) ? 'owlat-col' : '',
-				stacks(colIdx) && gapPadding ? 'owlat-col-gap' : '',
-				innerBox ? '' : boxClass,
-			].filter(Boolean);
-			const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
+			const div = (classes: readonly string[], style: string): string => {
+				const names = classes.filter(Boolean).join(' ');
+				return `<div${names ? ` class="${names}"` : ''} style="${style}">`;
+			};
+			const stackClass = stacks(colIdx) ? 'owlat-col' : '';
 			const size = useTableCell
 				? `display:table-cell;width:${geometry.widthPercent};max-width:${geometry.width}px;`
 				: `display:inline-block;width:${geometry.outerWidthPercent};max-width:${geometry.outerWidth}px;`;
-			const open = `<div${classAttr} style="${size}vertical-align:${colVAlign};box-sizing:border-box;${columnDirectionCss}${rootText}${innerBox ? gapPadding : gapPadding + box}">`;
-			const innerOpen = innerBox
-				? `<div${boxClass ? ` class="${boxClass}"` : ''} style="${box}">`
-				: '';
+			const column = `${size}vertical-align:${colVAlign};${columnDirectionCss}${rootText}`;
+			const shells = useTableCell
+				? [div([stackClass, boxClass], column + box)]
+				: [
+						div([stackClass], column),
+						gapPadding ? div([stackClass && 'owlat-col-gap'], gapPadding) : '',
+						box ? div([boxClass], box) : '',
+					].filter(Boolean);
 
 			return [
 				msoColumnCellOpen(
@@ -156,9 +161,9 @@ export const columnsModule: BlockModule<'columns'> = {
 					`${rootText || 'font-size:0;line-height:0;'}${colBg}${colPadding}${colBorder}`,
 					msoColumnDirection
 				),
-				notMso(open + innerOpen),
+				notMso(shells.join('')),
 				itemsHtml || '&nbsp;',
-				notMso(innerBox ? '</div></div>' : '</div>'),
+				notMso('</div>'.repeat(shells.length)),
 				msoColumnCellClose(),
 			].join('');
 		};
@@ -181,13 +186,15 @@ export const columnsModule: BlockModule<'columns'> = {
 		// the content, and the percentage widths resolve against nothing. The
 		// layout stays automatic so an unbreakable word widens its column instead
 		// of running into the next one. A column that opts into stacking only
-		// leaves the row when the row stops being a table on mobile.
+		// leaves the row when the row stops being a table on mobile. Collapsed
+		// borders, which the row inherits from the table around it, would lie
+		// half outside its width.
 		let rowClass = '';
 		if (useTableCell && indices.some(stacks)) {
 			rowClass = ' class="owlat-cols-row"';
 			addResponsiveRule('.owlat-cols-row{display:block!important}');
 		}
-		const rowDisplay = useTableCell ? 'display:table;width:100%;' : '';
+		const rowDisplay = useTableCell ? 'display:table;width:100%;border-collapse:separate;' : '';
 		// A column that does not stack is left alone on its line. Against the
 		// document's direction that line would start at the wrong edge.
 		const rowAlign =

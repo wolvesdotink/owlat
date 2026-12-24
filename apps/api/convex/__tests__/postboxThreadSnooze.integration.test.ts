@@ -17,6 +17,8 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { enableFeatures } from './factories';
+import { observingDb } from './indexRecorder.testlib';
+import { internalSweep, snoozeThread } from '../mail/snooze';
 
 const sessionMock = vi.hoisted(() => ({
 	userId: 'test-user',
@@ -351,5 +353,58 @@ describe('postbox thread-scope snooze', () => {
 
 		await t.mutation(api.mail.snooze.snoozeThread, { threadId, until: Date.now() + HOUR });
 		expect((await t.run((ctx) => ctx.db.get(threadId)))?.snoozeReturnedAt).toBeUndefined();
+	});
+});
+
+describe('what snoozing a long conversation costs', () => {
+	/** Run a mutation's handler; how often it wrote each document. */
+	async function writesOf(
+		t: ReturnType<typeof convexTest>,
+		mutation: unknown,
+		args: object
+	): Promise<(id: string) => number> {
+		const writes = new Map<string, number>();
+		const { _handler } = mutation as { _handler: (ctx: unknown, args: object) => Promise<unknown> };
+		await t.run((ctx) =>
+			_handler(
+				{
+					...ctx,
+					db: observingDb(ctx.db as never, {
+						onRead: () => {},
+						onWrite: (id) => writes.set(id, (writes.get(id) ?? 0) + 1),
+					}),
+				},
+				args
+			)
+		);
+		return (id) => writes.get(id) ?? 0;
+	}
+
+	it('writes the folder count and the thread once, going to sleep and waking up', async () => {
+		const t = convexTest(schema, modules);
+		await enableFeatures(t, ['mail.external']);
+		const seeded = await seed(t);
+		const threadId = await newThread(t, seeded, 'planning');
+		const ids: Id<'mailMessages'>[] = [];
+		for (let i = 0; i < 20; i++) {
+			ids.push(await addMessage(t, seeded, { threadId, subject: `planning-${i}` }));
+		}
+		const inbox = () => t.run((ctx) => ctx.db.get(seeded.inboxId));
+		await t.run((ctx) => ctx.db.patch(seeded.inboxId, { totalCount: 20, unseenCount: 20 }));
+
+		const asleep = await writesOf(t, snoozeThread, { threadId, until: Date.now() + HOUR });
+		expect(asleep(seeded.inboxId)).toBe(1);
+		expect((await inbox())?.unseenCount).toBe(0);
+
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { snoozedUntil: Date.now() - 1000 });
+		});
+		const awake = await writesOf(t, internalSweep, {});
+		expect(awake(seeded.inboxId)).toBe(1);
+		expect(awake(threadId)).toBe(1);
+		expect((await inbox())?.unseenCount).toBe(20);
+		const thread = await t.run((ctx) => ctx.db.get(threadId));
+		expect(thread?.latestSnoozedUntil).toBeNull();
+		expect(thread?.snoozeReturnedAt).toBeGreaterThan(0);
 	});
 });

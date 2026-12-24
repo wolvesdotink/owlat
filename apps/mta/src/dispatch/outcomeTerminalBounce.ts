@@ -2,36 +2,32 @@
  * The shared effect builders of the Dispatch reducer (`outcome.ts`).
  *
  * A sibling of `outcomeEvent.ts` and `outcomeClassifiedResponse.ts` rather than
- * more lines in `outcome.ts` (CONVENTIONS' ~500 LOC guideline). It holds the one
- * terminal-bounce effect list that both the 5xx hard bounce and the non-retryable
- * 4xx deferral emit, plus the two effect literals every reducer repeats.
+ * more lines in `outcome.ts` (CONVENTIONS' ~500 LOC guideline). It holds the
+ * terminal-bounce effect list of the 5xx hard bounce, plus the two effect
+ * literals every reducer repeats.
  */
 
 import type { MetricOutcome } from '../types.js';
 import type { DispatchEffect } from './effects.js';
 import type { DispatchOutcome } from './outcomeClassification.js';
 import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
-import { classifiedResponseEffect } from './outcomeClassifiedResponse.js';
+import { classifiedResponseEffects } from './outcomeClassifiedResponse.js';
 import { outcomeEventBase } from './outcomeEvent.js';
 import type { AttemptCtx } from './types.js';
-
-/** The two outcomes that end a message as a hard bounce. */
-type TerminalBounceOutcome = Extract<DispatchOutcome, { kind: 'hard_bounce' | 'deferred' }>;
 
 /**
  * THE TERMINAL-BOUNCE EFFECT LIST, in the order `applyEffects` runs it.
  *
- * Both callers get the same list: a 5xx hard bounce, and a 4xx the classifier
- * marked non-retryable. They differ only in `notifyMessage`, the prose the
- * `bounced` event carries for the operator. The order is load-bearing: the
- * effects and idempotency suites pin it, and `suppress_recipient` must stay last.
+ * The order is load-bearing: the effects and idempotency suites pin it, and
+ * `suppress_recipient` must stay last.
  *
  * A REFUSAL OF OUR SENDING IDENTITY KEEPS THE RECIPIENT. When the receiver
  * refused our IP, domain, authentication or content, or answered before it had
- * a recipient (`bounceCause.ts`), the address is fine: `suppress_recipient` is
- * left out and the `bounced` event says `bounceCause: 'sender'`, so Convex does
- * not blocklist it either. Everything that trains on the sender (breaker,
- * throttle, warming, metrics, the ramp's block clause) still runs.
+ * a recipient or after it had accepted one (`bounceCause.ts`), the address is
+ * fine: `suppress_recipient` is left out and the `bounced` event says
+ * `bounceCause: 'sender'`, so Convex does not blocklist it either. Everything
+ * that trains on the sender (breaker, throttle, warming, metrics, the ramp's
+ * block clause) still runs.
  *
  * TWO `notify_convex` events, and they are not interchangeable. `bounced` moves
  * the send to a terminal status; `smtp.classified` moves the ramp's block-clause
@@ -40,8 +36,7 @@ type TerminalBounceOutcome = Extract<DispatchOutcome, { kind: 'hard_bounce' | 'd
  */
 export function terminalBounceEffects(
 	ctx: AttemptCtx,
-	outcome: TerminalBounceOutcome,
-	notifyMessage: string
+	outcome: Extract<DispatchOutcome, { kind: 'hard_bounce' }>
 ): DispatchEffect[] {
 	const { job, ip, domain } = ctx;
 	const { throttleKey, providerKey } = ctx.destination;
@@ -77,11 +72,11 @@ export function terminalBounceEffects(
 				organizationId: job.organizationId,
 				bounceType: 'hard',
 				...(senderRefused ? { bounceCause: 'sender' as const } : {}),
-				message: notifyMessage,
+				message: outcome.error,
 				timestamp: Date.now(),
 			},
 		},
-		classifiedResponseEffect(outcome, ctx),
+		...classifiedResponseEffects(outcome, ctx),
 		...(senderRefused
 			? []
 			: [

@@ -1,23 +1,6 @@
-import { getActiveWorkspace, isDesktopRuntime } from '~/lib/desktop/activeWorkspace';
 import { useCopyToClipboard } from '~/composables/useCopyToClipboard';
-import {
-	type ConversationLinkTarget,
-	conversationLinkOrigin,
-	conversationLinkPath,
-} from '~/utils/conversationLink';
-
-/**
- * The origin links to this instance point at, read now (see
- * `conversationLinkOrigin`). The desktop workspace is fixed for a page load.
- */
-export function currentConversationLinkOrigin(): string | null {
-	if (import.meta.server) return null;
-	return conversationLinkOrigin({
-		desktop: isDesktopRuntime(),
-		workspaceSiteUrl: getActiveWorkspace()?.siteUrl ?? null,
-		locationOrigin: window.location.origin,
-	});
-}
+import { type ConversationLinkTarget, conversationLinkPath } from '~/utils/conversationLink';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 
 /** The absolute URL of a conversation, or `null` when there is no web origin to use. */
 export function conversationLinkUrl(target: ConversationLinkTarget): string | null {

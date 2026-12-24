@@ -50,6 +50,12 @@ export interface EmailJob {
 	 */
 	sealedMimeBase64?: string;
 	/**
+	 * The finished message in the shared store (`queue/contentStore.ts`). When
+	 * present the SMTP sender signs and sends those bytes; `subject`, `html` and
+	 * `text` are what content screening reads.
+	 */
+	contentId?: string;
+	/**
 	 * AMP4Email content. When present, delivered as a `text/x-amp-html`
 	 * alternative part so AMP-capable clients (Gmail, Yahoo, Mail.ru) render
 	 * the interactive version; everyone else falls through to the HTML part.
@@ -116,6 +122,11 @@ export interface EmailJob {
 	 * escalates with it (`dispatch/retryEscalation.ts`). Absent means none.
 	 */
 	remoteDeferrals?: number;
+	/**
+	 * This message's refusal reached the ramp (`dispatch/outcomeClassifiedResponse.ts`).
+	 * Carried across defer re-enqueues, but lost when a governed message goes back to Convex.
+	 */
+	refusalReported?: true;
 	/** Authenticated last-mile routing lease issued by this MTA. */
 	routingLease?: {
 		token: string;
@@ -335,38 +346,14 @@ export type { DestinationProviderProfile } from '@owlat/shared/deliverabilityPol
 
 export type SmtpDomainStatus = 'healthy' | 'degraded' | 'blocking';
 
-// ============ Circuit Breaker Types ============
+// ============ Circuit Breaker and Warming Types ============
 
-export type CircuitState = 'closed' | 'open' | 'half-open';
-
-export interface CircuitBreakerState {
-	status: CircuitState;
-	openedAt?: number;
-	cooldownUntil?: number;
-	tripReason?: string;
-	halfOpenSent?: number;
-	/** Bounces + complaints during half-open test */
-	halfOpenBounced?: number;
-}
-
-// ============ Warming Types ============
-
-export type WarmingPhase = 'ramp' | 'plateau' | 'graduated';
-
-export interface WarmingState {
-	startedAt: number;
-	currentDay: number;
-	dailyCap: number;
-	sentToday: number;
-	sentTodayReset: string; // YYYY-MM-DD
-	/** UTC date (YYYY-MM-DD) `evaluateDay` last ran to a verdict: its guard. It judged the day before. */
-	lastEvaluatedDate: string;
-	bounceRate: number;
-	deferralRate: number;
-	phase: WarmingPhase;
-	/** Clean days since the last bad one, counted only while halted (`plateau`). */
-	haltCleanDays: number;
-}
+export type {
+	CircuitBreakerState,
+	CircuitState,
+	WarmingPhase,
+	WarmingState,
+} from './sendingStateTypes.js';
 
 // ============ IP Pool Types ============
 

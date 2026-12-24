@@ -10,11 +10,18 @@
  * scan, audit); this check only adds what an API caller cannot see.
  */
 
-import { moduleFor, renderEmailHtml, validateBlocks } from '@owlat/email-renderer';
+import {
+	moduleFor,
+	renderEmailHtml,
+	validateBlocks,
+	type EmailRenderSource,
+} from '@owlat/email-renderer';
 import type { ContentIssue } from '@owlat/public-contract';
+import type { EmailTheme } from '@owlat/shared';
 import { childBlockLists, type BlockTreeNode } from '@owlat/shared/blockTree';
 import { parseContentBlocks } from '../emailBlocks/consumers';
 import { sanitizeStoredBlocksJson } from '../lib/emailContentSanitize';
+import { storedRenderOptions } from '../lib/publishableEmailRender';
 
 /**
  * Most bytes a transactional email's stored content may take. A Convex
@@ -62,13 +69,14 @@ function unknownTypeIssues(blocks: readonly BlockTreeNode[]): ContentIssue[] {
 }
 
 /**
- * Check `blocks` as a write would store them. Variables render as a
- * transactional email's data variables unless `variableType` says they are a
- * marketing template's; a saved block has none of its own.
+ * Check `blocks` as a write would store them, rendered with the options of the
+ * stored HTML (`email`, and the instance's `theme`), so the warnings and the
+ * size are those of the row.
  */
 export function checkContent(
 	blocks: readonly unknown[],
-	variableType: 'data' | 'personalization' = 'data'
+	email: EmailRenderSource,
+	theme: EmailTheme | undefined
 ): ContentCheck {
 	const contentJson = sanitizeStoredBlocksJson(JSON.stringify(blocks));
 	// The reader every renderer path uses, so the ids here are the ones a read
@@ -82,19 +90,21 @@ export function checkContent(
 	let htmlBytes = 0;
 	if (unknown.length === 0) {
 		try {
-			const html = renderEmailHtml(stored as Parameters<typeof renderEmailHtml>[0], {
-				variableType,
-				onWarning: (warning) => {
-					if (warning.startsWith(VALIDATION_WARNING_PREFIX)) return;
-					warnings.push({
-						severity: 'warning',
-						code: 'RENDER_WARNING',
-						message: warning,
-						blockId: null,
-						blockType: null,
-					});
-				},
-			});
+			const html = renderEmailHtml(
+				stored as Parameters<typeof renderEmailHtml>[0],
+				storedRenderOptions(email, theme, {
+					onWarning: (warning) => {
+						if (warning.startsWith(VALIDATION_WARNING_PREFIX)) return;
+						warnings.push({
+							severity: 'warning',
+							code: 'RENDER_WARNING',
+							message: warning,
+							blockId: null,
+							blockType: null,
+						});
+					},
+				})
+			);
 			htmlBytes = byteLength(html);
 		} catch {
 			warnings.push({

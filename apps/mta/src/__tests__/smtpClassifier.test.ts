@@ -196,6 +196,22 @@ describe('Enhanced SMTP response classifier', () => {
 		});
 	});
 
+	describe('a 4xx is retried whatever its text says', () => {
+		it.each([
+			['421 This message is spam', 'content_rejected'],
+			['450 Client host blocked using zen.spamhaus.org', 'content_rejected'],
+			['450 Sender address rejected: Domain not found', 'policy_rejected'],
+			['450 Reject due to policy restrictions.', 'policy_rejected'],
+		])('%s → %s, retried after 30 minutes', (response, category) => {
+			expect(classifySmtpResponse(Number(response.slice(0, 3)), response)).toEqual({
+				category,
+				retryable: true,
+				suggestedDelayMs: 30 * 60_000,
+				countAsBounce: false,
+			});
+		});
+	});
+
 	describe('mailbox full detection', () => {
 		it('should detect mailbox full with 5.2.2', () => {
 			const result = classifySmtpResponse(552, '552 5.2.2 Mailbox full', '5.2.2');

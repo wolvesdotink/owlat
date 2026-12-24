@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { htmlToPlainText } from '@owlat/shared/html';
+import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
 import { transformHtml, type TransformConfig } from '../transform';
 import { footerText } from '../footer';
 
@@ -481,8 +483,67 @@ describe('transformHtml — view-in-browser injection', () => {
 
 		// View in browser should be before the original content
 		const viewIndex = result.indexOf('View in browser');
-		const helloIndex = result.indexOf('Hello');
+		const helloIndex = result.indexOf('<p>Hello');
 		expect(viewIndex).toBeLessThan(helloIndex);
+	});
+
+	const viewInBrowserUrl = 'https://archive.example.com/abc';
+
+	it('puts the link between the preheader with its filler and the content', () => {
+		const result = transformHtml(
+			`<html><body>${getPreheaderHtml('Spring sale & more')}<center><p>Hello</p></center></body></html>`,
+			{ viewInBrowserUrl }
+		);
+
+		const [beforeLink = '', afterLink = ''] = result.split(/<div[^>]*><a href="https:\/\/archive/);
+		expect(htmlToPlainText(beforeLink)).toMatch(/^Spring sale & more/);
+		expect(beforeLink).toContain('</span></div>');
+		expect(afterLink).toContain('<center><p>Hello</p></center>');
+		// The author's preview text stays the only one.
+		expect(result.match(/mso-hide:all/g)).toHaveLength(1);
+	});
+
+	it('recognizes a stored preheader whose styles are spelled differently', () => {
+		const result = transformHtml(
+			`<body>
+	<!-- preview --><div style="max-height: 0; DISPLAY : None !important">Spring sale</div>
+	<!--[if mso]><table><tr><td><![endif]--><p>Hello</p><!--[if mso]></td></tr></table><![endif]--></body>`,
+			{ viewInBrowserUrl }
+		);
+
+		expect(htmlToPlainText(result)).toBe('Spring sale View in browser Hello');
+		// The link must not land inside the table only Outlook opens.
+		expect(result.indexOf('View in browser')).toBeLessThan(result.indexOf('<!--[if mso]><table>'));
+	});
+
+	it('previews the opening text of an email without a preheader', () => {
+		const result = transformHtml(
+			`<body><center><h1>Hi <b>Jo</b>, it&rsquo;s &lt;here&gt;</h1><p>${'\u{1F600}'.repeat(400)}</p></center></body>`,
+			{ viewInBrowserUrl }
+		);
+
+		const opening = 'Hi Jo, it\u2019s &lt;here&gt; ';
+		expect(result).toMatch(
+			new RegExp(`<body><div style="display:none[^>]*>${opening}(?:\u{1F600}){131}</div>`, 'u')
+		);
+		expect(result.indexOf('View in browser')).toBeLessThan(result.indexOf('<center>'));
+	});
+
+	it('keeps table cells apart in the preview of an email without a preheader', () => {
+		const result = transformHtml(
+			'<body><table><tr><th>Home</th><td>Shop</td><td>About</td></tr></table></body>',
+			{ viewInBrowserUrl }
+		);
+
+		expect(result).toMatch(/<body><div style="display:none[^>]*>Home Shop About<\/div>/);
+	});
+
+	it('adds no preview line to an email without any text', () => {
+		const result = transformHtml('<body><img src="https://example.com/a.png"></body>', {
+			viewInBrowserUrl,
+		});
+
+		expect(result).toMatch(/<body><div[^>]*><a href="https:\/\/archive\.example\.com\/abc"/);
 	});
 
 	it('prepends view-in-browser to root when no body tag', () => {

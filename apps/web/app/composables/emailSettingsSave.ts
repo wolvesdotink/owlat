@@ -27,7 +27,7 @@
 
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 import { readTranslationOverlays } from '~/utils/translationOverlays';
-import type { RenderOptions } from './useEmailHtmlRendering';
+import type { SharedRenderOptions } from './useEmailHtmlRendering';
 import {
 	parseSettingsOverlays,
 	renderHtmlTranslations,
@@ -92,8 +92,8 @@ export interface EmailSettingsSaveArgs {
 	updatePayload: EmailSettingsUpdatePayload;
 	/** The server row the writes are built on. */
 	base: EmailSettingsBase;
-	/** Theme + variableType for every rendered language. */
-	renderOptions: RenderOptions;
+	/** What every rendered language shares. */
+	renderOptions: SharedRenderOptions;
 	/**
 	 * Patch the row's editable fields (no content re-keying). Resolves with the
 	 * revision the write stored.
@@ -128,6 +128,7 @@ function languageStateOf(
 		content: base.content,
 		// The backend trims the stored subject.
 		subject: payload.subject.trim(),
+		previewText: payload.previewText,
 		defaultLanguage,
 		supportedLanguages: payload.supportedLanguages,
 		translations: parseSettingsOverlays(payload.translations),

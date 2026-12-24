@@ -20,10 +20,10 @@ import type { FunctionReturnType } from 'convex/server';
 import { internal } from '../_generated/api';
 import type { EditorBlock } from '@owlat/shared';
 import { escapeHtml } from '@owlat/shared/html';
-import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
-import { languageDirection } from '@owlat/shared/languageDirection';
+import { buildRenderOptions, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import { buildMessageId, buildRfc822, type DraftRow } from './rfc822';
 import { getOptional } from '../lib/env';
+import { organizationRenderSettings } from '../lib/publishableEmailRender';
 import { logError } from '../lib/runtimeLog';
 import {
 	DIGEST_WAIT_MS,
@@ -199,10 +199,15 @@ async function renderAndDeliver(
 	});
 	if (digest) blocks.push(...digestBlocks({ digest: digest.email, copy, baseUrl }));
 	if (entry.senders) blocks.push(...sendersBlocks({ senders: entry.senders, copy, baseUrl }));
-	const bodyHtml = renderEmailHtml(blocks, {
-		lang: locale,
-		direction: languageDirection(locale),
-	});
+	// No theme: the brief's blocks set text colours that read on the default
+	// white page, and a dark brand background would hide them.
+	const bodyHtml = renderEmailHtml(
+		blocks,
+		buildRenderOptions(
+			{ variableType: 'personalization', language: locale, previewText: undefined },
+			organizationRenderSettings(undefined)
+		)
+	);
 	const bodyText = renderPlainText(blocks);
 	const domain = entry.address.split('@')[1] ?? 'localhost';
 	const rfc822MessageId = buildMessageId(domain);

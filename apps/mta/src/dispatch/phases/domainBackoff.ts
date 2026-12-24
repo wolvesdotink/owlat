@@ -1,14 +1,15 @@
 /**
  * Phase: per-domain connection-failure backoff.
  *
- * Defers the attempt when the recipient domain has had recent TCP-level
- * connection failures (distinct from SMTP-level intel). The helper
- * tracks exponential backoff per domain.
+ * Defers the attempt when the recipient domain has had recent connection
+ * failures (distinct from SMTP-level intel). The helper tracks exponential
+ * backoff per domain.
  *
- * Unlike the other holds, an expiry here is the recipient's: the backoff stands
- * in for the connection failures that started it, and a connection failure that
- * outlives the message counts against the recipient domain, so a domain that
- * never answers is eventually suppressed.
+ * An expiry here counts against whoever caused the failure the backoff stands
+ * for. A domain that never answers is the recipient's, unlike the other holds,
+ * so it is eventually suppressed. When a host answered and refused us at the
+ * greeting or EHLO, and none took the message, the domain is refusing the sender
+ * and its recipients stay deliverable.
  */
 
 import { shouldBackoffDomain } from '../../scaling/degradation.js';
@@ -24,7 +25,7 @@ export const domainBackoffPhase: Phase<BasePhaseCtx, BasePhaseCtx> = {
 				kind: 'defer',
 				delayMs: backoff.retryAfter ?? 30_000,
 				reason: `Domain ${ctx.domain} connection backoff`,
-				bounceCause: 'recipient',
+				bounceCause: backoff.bounceCause ?? 'recipient',
 			};
 		}
 		return { kind: 'continue', ctx };

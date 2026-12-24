@@ -26,6 +26,8 @@ const DRAFT = {
 	state: 'pending_send',
 } as unknown as DraftRow;
 
+const RAW = Buffer.from('From: me@owlat.test\r\n\r\nhi\r\n');
+
 type Answer = () => Response | Promise<Response>;
 
 /**
@@ -49,7 +51,10 @@ function heldFetch() {
 	};
 	let inFlight = 0;
 	let peak = 0;
-	const fetchMock = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+	const fetchMock = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+		if (String(url).endsWith('/send/content')) {
+			return Promise.resolve(Response.json({ contentId: 'c1' }));
+		}
 		const body = JSON.parse(String(init?.body)) as { to: string; messageId: string };
 		inFlight += 1;
 		peak = Math.max(peak, inFlight);
@@ -96,6 +101,7 @@ describe('dispatchViaMta', () => {
 		const run = dispatchViaMta(ctx, {
 			draft: DRAFT,
 			sealed: null,
+			raw: RAW,
 			mailMessageId: MAIL_MESSAGE_ID,
 			recipients,
 			rfc822MessageId: '<m1@owlat.test>',
@@ -146,6 +152,7 @@ describe('dispatchViaMta', () => {
 		const run = dispatchViaMta(ctx, {
 			draft: DRAFT,
 			sealed: null,
+			raw: RAW,
 			mailMessageId: MAIL_MESSAGE_ID,
 			recipients,
 			rfc822MessageId: '<m2@owlat.test>',
@@ -174,11 +181,12 @@ describe('dispatchViaMta', () => {
 
 describe('dispatchViaMta — read receipt request', () => {
 	async function sentHeaders(draft: DraftRow): Promise<Record<string, string>> {
-		const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+		const fetchMock = vi.fn(async () => Response.json({ contentId: 'c1' }));
 		vi.stubGlobal('fetch', fetchMock);
 		await dispatchViaMta(fakeCtx().ctx, {
 			draft,
 			sealed: null,
+			raw: RAW,
 			mailMessageId: MAIL_MESSAGE_ID,
 			recipients: ['a@example.com'],
 			rfc822MessageId: '<m1@owlat.test>',
@@ -186,7 +194,7 @@ describe('dispatchViaMta — read receipt request', () => {
 			requireDkimSignature: false,
 			mta: MTA,
 		});
-		const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+		const init = (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1];
 		return (JSON.parse(String(init.body)) as { headers: Record<string, string> }).headers;
 	}
 

@@ -179,7 +179,7 @@ describe('the block set', () => {
 		expect(isSmtpFailureCategory('not_a_category')).toBe(false);
 	});
 
-	it('never contains a retryable throttle: a block does not get better by sending', () => {
+	it('never waits less than half an hour: a block does not get better by sending', () => {
 		for (const sample of SMTP_BLOCK_MESSAGE_SAMPLES) {
 			if (!sample.isBlock) continue;
 			const classification = classifySmtpResponse(
@@ -188,12 +188,10 @@ describe('the block set', () => {
 				sample.enhancedCode,
 				sample.provider
 			);
-			// A permanent refusal, or Gmail's 4.7.23 IP-identity rejection — which is
-			// retryable at the SMTP layer but is a reputation problem, not a queue
-			// one, and must not be read as "slow down".
-			expect(
-				classification.retryable === false || classification.category === 'gmail_ip_identity'
-			).toBe(true);
+			// Final on a 5xx. A temporary one is a reputation problem, not a queue
+			// one, so it waits far longer than a throttle.
+			if (sample.smtpCode >= 500) expect(classification.retryable).toBe(false);
+			else expect(classification.suggestedDelayMs).toBeGreaterThanOrEqual(30 * 60_000);
 		}
 	});
 });

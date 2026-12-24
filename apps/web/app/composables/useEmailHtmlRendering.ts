@@ -1,23 +1,30 @@
-import type { EditorBlock, EmailTheme, VariableType } from '@owlat/email-builder';
+import type { EditorBlock } from '@owlat/email-builder';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
-import { renderEmailHtml, resolvePlainText, type BlockChangeKind } from '@owlat/email-renderer';
-import { languageDirection } from '@owlat/shared/languageDirection';
+import {
+	buildRenderOptions,
+	renderEmailHtml,
+	resolvePlainText,
+	type EmailRenderSource,
+	type OrganizationRenderSettings,
+	type RenderOptionExtras,
+} from '@owlat/email-renderer';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 
-export interface RenderOptions {
-	theme?: EmailTheme;
-	variableType: VariableType;
-	minify?: boolean;
-	/** Language the HTML declares and takes its direction from; the renderer falls back to 'en'. */
-	lang?: string;
+/** What one render needs: the email's part and the organization's (`useEmailTheme().renderSettings`). */
+export interface RenderOptions extends EmailRenderSource {
+	organization: OrganizationRenderSettings;
 	/** Comparison previews only: the Blocks to outline, by id. Never set on HTML that is saved or sent. */
-	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
+	diffOutlines?: RenderOptionExtras['diffOutlines'];
 }
+
+/** The part of `RenderOptions` that is the same for every language of an email. */
+export type SharedRenderOptions = Pick<RenderOptions, 'variableType' | 'organization'>;
 
 interface LanguageRenderContent {
 	content: string;
 	subject: string;
+	previewText: string | undefined;
 }
 
 interface RenderedTranslation {
@@ -31,14 +38,8 @@ export type EmailIdentifier =
 
 export function useEmailHtmlRendering() {
 	const renderBlocksToHtml = (blocks: EditorBlock[], options: RenderOptions): string => {
-		return renderEmailHtml(blocks, {
-			theme: options.theme,
-			variableType: options.variableType,
-			minify: options.minify,
-			lang: options.lang,
-			direction: languageDirection(options.lang),
-			diffOutlines: options.diffOutlines,
-		});
+		const { organization, diffOutlines, ...email } = options;
+		return renderEmailHtml(blocks, buildRenderOptions(email, organization, { diffOutlines }));
 	};
 
 	/**
@@ -70,7 +71,11 @@ export function useEmailHtmlRendering() {
 				language,
 			});
 			if (!result) return null;
-			return { content: result.content, subject: result.subject };
+			return {
+				content: result.content,
+				subject: result.subject,
+				previewText: result.previewText,
+			};
 		}
 
 		const result = await convex.query(api.transactional.translations.getForLanguage, {
@@ -78,13 +83,18 @@ export function useEmailHtmlRendering() {
 			language,
 		});
 		if (!result) return null;
-		return { content: result.content, subject: result.subject };
+		return {
+			content: result.content,
+			subject: result.subject,
+			previewText: result.previewText,
+		};
 	};
 
 	const buildHtmlTranslations = async (
 		languages: string[],
 		loadLanguageContent: (language: string) => Promise<LanguageRenderContent | null>,
-		options: RenderOptions
+		defaultPreviewText: string | undefined,
+		options: SharedRenderOptions
 	): Promise<Record<string, RenderedTranslation>> => {
 		if (languages.length === 0) {
 			return {};
@@ -96,7 +106,8 @@ export function useEmailHtmlRendering() {
 				if (!languageContent) return null;
 				const htmlContent = renderContentToHtml(languageContent.content, {
 					...options,
-					lang: language,
+					language,
+					previewText: languageContent.previewText || defaultPreviewText,
 				});
 				return [language, { htmlContent, subject: languageContent.subject }] as const;
 			})
@@ -111,12 +122,14 @@ export function useEmailHtmlRendering() {
 		identifier: EmailIdentifier,
 		supportedLanguages: string[],
 		defaultLanguage: string,
-		options: RenderOptions
+		defaultPreviewText: string | undefined,
+		options: SharedRenderOptions
 	): Promise<Record<string, RenderedTranslation>> => {
 		const languages = supportedLanguages.filter((lang) => lang !== defaultLanguage);
 		return await buildHtmlTranslations(
 			languages,
 			(language) => loadLanguageContentForEmail(identifier, language),
+			defaultPreviewText,
 			options
 		);
 	};

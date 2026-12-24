@@ -1668,6 +1668,7 @@ import type * as mail_outbound_build from "../mail/outbound/build.js";
 import type * as mail_outbound_decision from "../mail/outbound/decision.js";
 import type * as mail_outbound_derive from "../mail/outbound/derive.js";
 import type * as mail_outbound_dispatch from "../mail/outbound/dispatch.js";
+import type * as mail_outbound_externalDispatch from "../mail/outbound/externalDispatch.js";
 import type * as mail_outboundCron from "../mail/outboundCron.js";
 import type * as mail_outboundQueries from "../mail/outboundQueries.js";
 import type * as mail_outboundTransport from "../mail/outboundTransport.js";
@@ -3887,6 +3888,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/outbound/decision": typeof mail_outbound_decision;
 	"mail/outbound/derive": typeof mail_outbound_derive;
 	"mail/outbound/dispatch": typeof mail_outbound_dispatch;
+	"mail/outbound/externalDispatch": typeof mail_outbound_externalDispatch;
 	"mail/outboundCron": typeof mail_outboundCron;
 	"mail/outboundQueries": typeof mail_outboundQueries;
 	"mail/outboundTransport": typeof mail_outboundTransport;

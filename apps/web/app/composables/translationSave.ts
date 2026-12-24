@@ -10,7 +10,11 @@ import {
 	readTranslationOverlays,
 	type StoredTranslationOverlay,
 } from '~/utils/translationOverlays';
-import { useEmailHtmlRendering, type RenderOptions } from './useEmailHtmlRendering';
+import {
+	useEmailHtmlRendering,
+	type RenderOptions,
+	type SharedRenderOptions,
+} from './useEmailHtmlRendering';
 
 /**
  * Translation-table save — what the translation manager writes for one
@@ -57,6 +61,8 @@ export interface TranslationBase {
 	content: string;
 	/** Default subject, which a newly added language starts from. */
 	subject: string;
+	/** Default preview line, which a language without its own keeps. */
+	previewText: string | undefined;
 	translations: Record<string, StoredTranslationOverlay>;
 	/**
 	 * Set when the row's `translations` could not be read: the cells show no
@@ -72,6 +78,7 @@ export interface TranslationBase {
 interface TranslatableRow {
 	content: string;
 	subject: string;
+	previewText?: string;
 	translations?: string;
 	contentRevision?: number;
 }
@@ -82,6 +89,7 @@ export function translationBaseOf(row: TranslatableRow): TranslationBase {
 	return {
 		content: row.content,
 		subject: row.subject,
+		previewText: row.previewText,
 		translations: translations ?? {},
 		...(translations ? {} : { translationsUnreadable: true as const }),
 		revision: row.contentRevision ?? 0,
@@ -170,7 +178,7 @@ export function buildTranslationUpdate(
 	base: TranslationBase,
 	language: string,
 	edits: readonly TranslationFieldEdit[],
-	renderOptions: RenderOptions
+	renderOptions: SharedRenderOptions
 ): TranslationUpdatePayload {
 	if (base.translationsUnreadable) {
 		throw new Error('Could not read the translations stored on the email');
@@ -183,7 +191,8 @@ export function buildTranslationUpdate(
 		blocks: JSON.stringify(overlay.blocks),
 		htmlContent: renderLanguageHtml(base.content, overlay.blocks, {
 			...renderOptions,
-			lang: language,
+			language,
+			previewText: overlay.previewText || base.previewText,
 		}),
 		rendererVersion: EMAIL_RENDERER_VERSION,
 		expectedContentRevision: base.revision,
@@ -196,10 +205,15 @@ export function buildTranslationUpdate(
  */
 export function buildLanguageAdd(
 	base: TranslationBase,
-	renderOptions: RenderOptions
+	language: string,
+	renderOptions: SharedRenderOptions
 ): { htmlContent: string; rendererVersion: number; expectedContentRevision: number } {
 	return {
-		htmlContent: renderLanguageHtml(base.content, {}, renderOptions),
+		htmlContent: renderLanguageHtml(
+			base.content,
+			{},
+			{ ...renderOptions, language, previewText: base.previewText }
+		),
 		rendererVersion: EMAIL_RENDERER_VERSION,
 		expectedContentRevision: base.revision,
 	};

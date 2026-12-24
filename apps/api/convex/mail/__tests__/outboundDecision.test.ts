@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Id } from '../../_generated/dataModel';
 import {
 	decideAfterSent,
+	decideAfterUploadRefusal,
 	decideDispatchStart,
 	dispatchRecipients,
 	isUnsealedConsentMissing,
@@ -265,5 +266,29 @@ describe('recipients and the sending mailbox', () => {
 			PERSONAL_MAILBOX
 		);
 		expect(sendingMailboxId({ mailboxId: THREAD_MAILBOX })).toBe(THREAD_MAILBOX);
+	});
+});
+
+describe('decideAfterUploadRefusal', () => {
+	const refusal = { status: 404, detail: 'no', attempt: 0, isStructuredComplete: false };
+
+	it.each([null, 404, 429, 500, 503])('tries again after %s, up to seven times', (status) => {
+		expect(decideAfterUploadRefusal({ ...refusal, status })).toMatchObject({ kind: 'retry' });
+		expect(decideAfterUploadRefusal({ ...refusal, status, attempt: 7 })).toMatchObject({
+			kind: 'fail',
+			errorCode: 'MTA_UNAVAILABLE',
+		});
+	});
+
+	it('leaves the composing to the MTA only where that loses nothing', () => {
+		const complete = { ...refusal, isStructuredComplete: true };
+		expect(decideAfterUploadRefusal(complete)).toEqual({ kind: 'post_structured' });
+		expect(decideAfterUploadRefusal({ ...complete, status: 503 })).toMatchObject({ kind: 'retry' });
+	});
+
+	it('names the size as the reason at once', () => {
+		const plan = decideAfterUploadRefusal({ ...refusal, status: 413 });
+		expect(plan).toMatchObject({ kind: 'fail', errorCode: 'MESSAGE_TOO_LARGE' });
+		expect(plan.kind === 'fail' && plan.errorMessage).toMatch(/^5\.3\.4 .*too large/);
 	});
 });

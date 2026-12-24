@@ -46,6 +46,7 @@ describe('provider detection', () => {
 
 	it('detects Microsoft 365 from its tenant MX', async () => {
 		expect(await providerFor('owlat-app.mail.protection.outlook.com.')).toBe('microsoft');
+		expect(await providerFor('owlat-app.o-v1.mx.microsoft.')).toBe('microsoft');
 	});
 
 	it('returns null — never "other" — for an unrecognised MX set', async () => {
@@ -59,6 +60,7 @@ describe('provider detection', () => {
 	it('matches on a dot boundary, so a lookalike domain is not reported as Google', async () => {
 		expect(await providerFor('mx.notgoogle.com')).toBeNull();
 		expect(await providerFor('mx.evil-googlemail.com')).toBeNull();
+		expect(await providerFor('notmx.microsoft')).toBeNull();
 		// The registrable domain itself still matches.
 		expect(await providerFor('google.com')).toBe('google');
 	});

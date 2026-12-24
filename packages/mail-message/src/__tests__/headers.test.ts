@@ -83,6 +83,9 @@ describe('decodeRfc2231', () => {
 	});
 	it('falls back to the raw value on a malformed percent-escape', () => {
 		expect(decodeRfc2231("utf-8''%zz")).toBe('%zz');
+		expect(decodeRfc2231("ISO-8859-1''M%E4rz.pdf")).toBe('März.pdf');
+		expect(decodeRfc2231("x-unknown''M%E4rz.pdf")).toBe('März.pdf');
+		expect(decodeRfc2231('100%E4')).toBe('100%E4');
 	});
 });
 

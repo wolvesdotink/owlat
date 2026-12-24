@@ -1,6 +1,6 @@
 /**
  * Outcome classification (smtp/send/outcome.ts): how a structured SmtpError
- * from one attempt becomes a delivery result — 5xx hard, 5.2.2 soft, 4xx
+ * from one attempt becomes a delivery result — 5xx hard, 5.2.2 and 4xx
  * deferred, a client refusal, a next-MX connection failure, and the post-DATA
  * ambiguity that must never be auto-retried.
  */
@@ -118,7 +118,7 @@ describe('sendToMx outcome classification', () => {
 		expect(result.smtpPhase).toBe('greeting');
 	});
 
-	it('returns soft bounce for 5.2.2 (mailbox full) despite 5xx code', async () => {
+	it('defers a 5.2.2 (mailbox full) despite its 5xx code', async () => {
 		sendEnvelopeMock.mockRejectedValue(
 			smtpError({
 				phase: 'rcpt',
@@ -132,9 +132,10 @@ describe('sendToMx outcome classification', () => {
 		const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
 
 		expect(result.success).toBe(false);
-		expect(result.bounceType).toBe('soft');
+		expect(result.bounceType).toBe('deferred');
 		expect(result.smtpCode).toBe(552);
 		expect(result.enhancedCode).toBe('5.2.2');
+		expect(result.smtpPhase).toBe('rcpt');
 	});
 
 	it('returns hard bounce on an SMTPUTF8 client refusal and stops trying (X3)', async () => {

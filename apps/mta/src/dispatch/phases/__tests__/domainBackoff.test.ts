@@ -36,6 +36,16 @@ describe('domainBackoffPhase', () => {
 		});
 	});
 
+	it('blames the sender when the domain answered and refused us', async () => {
+		vi.mocked(degradation.shouldBackoffDomain).mockResolvedValueOnce({
+			backoff: true,
+			retryAfter: 240_000,
+			bounceCause: 'sender',
+		});
+		const out = await domainBackoffPhase.run(deps, makeDispatchCtx());
+		expect(out).toMatchObject({ kind: 'defer', bounceCause: 'sender' });
+	});
+
 	it('falls back to 30s when retryAfter is missing', async () => {
 		vi.mocked(degradation.shouldBackoffDomain).mockResolvedValueOnce({ backoff: true });
 		const out = await domainBackoffPhase.run(deps, makeDispatchCtx());

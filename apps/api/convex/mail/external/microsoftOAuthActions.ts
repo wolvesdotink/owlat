@@ -16,17 +16,14 @@
 
 import dns from 'node:dns/promises';
 import { v } from 'convex/values';
+import { isMicrosoftMxHost } from '@owlat/shared/microsoftMx';
 import { authedAction } from '../../lib/authedFunctions';
 import { internal } from '../../_generated/api';
 import { throwInvalidInput } from '../../_utils/errors';
 import { STRING_LIMITS, validateStringLength } from '../../lib/inputGuards';
 import { oauthIntentValidator } from '../../schema/mailAccounts';
 import { assertExternalEnabled } from './externalFeature';
-import {
-	isMicrosoftConsumerDomain,
-	isMicrosoftMxHost,
-	isMicrosoftOAuthConfigured,
-} from './microsoftOAuth';
+import { isMicrosoftConsumerDomain, isMicrosoftOAuthConfigured } from './microsoftOAuth';
 import { OAUTH_STATE_TTL_MS, assertSafeReturnTo } from './oauthState';
 import { landOAuthGrant, precheckOAuthIntent, toOAuthConnectFields } from './oauthConnect';
 import { pkceChallenge, randomUrlSafeToken } from './oauthTokenShared';

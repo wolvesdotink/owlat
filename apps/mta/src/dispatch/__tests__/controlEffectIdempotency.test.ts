@@ -137,10 +137,10 @@ describe('replay-sensitive dispatch controls', () => {
 		const identity = durableEffectIdentity('smtp-attempt:backoff', '3:domain_failure_record');
 		loseFirstEvalResponse(redis, '^ (count - 1)');
 
-		await expect(recordDomainFailure(redis, 'example.com', identity)).rejects.toThrow(
+		await expect(recordDomainFailure(redis, 'example.com', 'recipient', identity)).rejects.toThrow(
 			'lost Redis response'
 		);
-		await recordDomainFailure(redis, 'example.com', identity);
+		await recordDomainFailure(redis, 'example.com', 'recipient', identity);
 
 		expect(await shouldBackoffDomain(redis, 'example.com')).toMatchObject({
 			backoff: true,

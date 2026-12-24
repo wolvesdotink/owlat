@@ -20,6 +20,7 @@ import { resolvePoolPhase } from './resolvePool.js';
 import { selectIpPhase } from './selectIp.js';
 import { acquireSlotPhase } from './acquireSlot.js';
 import { warmingCapPhase } from './warmingCap.js';
+import { orgCountPhase } from './orgCount.js';
 
 export {
 	contentScreeningPhase,
@@ -33,13 +34,15 @@ export {
 	selectIpPhase,
 	acquireSlotPhase,
 	warmingCapPhase,
+	orgCountPhase,
 };
 
 /**
  * The main dispatch pipeline composed in the order the pre-deepening
  * handler ran its check blocks. Type-checking enforces the chain:
  * `resolvePoolPhase` must precede `selectIpPhase`, which must precede
- * `acquireSlotPhase` and `warmingCapPhase`.
+ * `acquireSlotPhase` and `warmingCapPhase`. `orgCountPhase` stays last: a phase
+ * after it that defers would count mail against the org's limit while it waits.
  */
 export const mainPipeline = compose(
 	contentScreeningPhase,
@@ -52,5 +55,6 @@ export const mainPipeline = compose(
 	resolvePoolPhase,
 	selectIpPhase,
 	acquireSlotPhase,
-	warmingCapPhase
+	warmingCapPhase,
+	orgCountPhase
 );

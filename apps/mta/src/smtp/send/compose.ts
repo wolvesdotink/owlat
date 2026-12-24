@@ -1,7 +1,8 @@
 /**
  * Compose + sign phase: build the exact wire bytes for a job ONCE.
  *
- * The structured job is composed (or the sealed-mail raw MIME taken verbatim),
+ * The structured job is composed (or a finished message taken as it is: sealed
+ * mail from the job, an author's own message from the shared store),
  * then DKIM-signed over those bytes, and the SAME buffer is retried across every
  * MX host and TLS profile — byte-identical, DKIM-stable retries. A later queue
  * attempt of the same job composes the same bytes again (see `messageIdentity`).
@@ -40,6 +41,7 @@ import { getReturnPathHost } from '../dkimStore.js';
 import { resolveOptionalEd25519Key } from '../dkimEd25519.js';
 import { buildUnsubscribeAddress } from '@owlat/shared/verp';
 import { resolveSignedTokenKey } from '../../bounce/signedToken.js';
+import { readContent } from '../../queue/contentStore.js';
 
 /** The one payload every delivery attempt for this job writes. */
 export interface SignedMessage {
@@ -151,6 +153,27 @@ function messageIdentity(job: EmailJob, mtaSecret: string, now: number): Message
 	return { date, boundarySeed, messageIdLocalPart };
 }
 
+function headerOf(job: EmailJob, lowerName: string): string | undefined {
+	const key = Object.keys(job.headers ?? {}).find((name) => name.toLowerCase() === lowerName);
+	return key ? job.headers?.[key] : undefined;
+}
+
+/** The fields that lead a reported message back to its send. */
+function tracingHeaders(job: EmailJob): Record<string, string> {
+	return { 'X-Owlat-Message-Id': job.messageId, 'X-Owlat-Org-Id': job.organizationId };
+}
+
+/**
+ * The author's finished message with our own fields on top. Everything below
+ * them stays byte for byte what the author's side built.
+ */
+function withOwnHeaders(message: Buffer, headers: Record<string, string>): Buffer {
+	const block = Object.entries(headers)
+		.map(([name, value]) => `${name}: ${value.replace(/[\r\n]+/g, ' ')}\r\n`)
+		.join('');
+	return Buffer.concat([Buffer.from(block, 'utf8'), message]);
+}
+
 /**
  * Compose a structured (non-sealed) job into RFC 822 bytes via
  * `@owlat/mail-message`. Preserves the historic payload: html/text (with an
@@ -169,11 +192,7 @@ function composeStructured(
 	verpAddress: string,
 	feedbackHeaders: Record<string, string>
 ): { raw: Buffer } {
-	const suppliedMessageIdKey = job.headers
-		? Object.keys(job.headers).find((h) => h.toLowerCase() === 'message-id')
-		: undefined;
-	const suppliedMessageId =
-		suppliedMessageIdKey && job.headers ? job.headers[suppliedMessageIdKey] : undefined;
+	const suppliedMessageId = headerOf(job, 'message-id');
 	const fromDomain = extractDomainOrNull(job.from) ?? '';
 
 	const attachments: ComposeAttachment[] | undefined =
@@ -187,6 +206,9 @@ function composeStructured(
 			: undefined;
 
 	const callerHeaders = withoutCfblHeaders(job.headers);
+	// The composer drops the threading fields from `headers`; it takes them here.
+	const inReplyTo = headerOf(job, 'in-reply-to');
+	const references = headerOf(job, 'references');
 
 	return composeMessage({
 		from: job.from,
@@ -200,12 +222,9 @@ function composeStructured(
 		...(job.amp ? { amp: job.amp } : {}),
 		...(job.replyTo ? { replyTo: job.replyTo } : {}),
 		...(attachments ? { attachments } : {}),
-		headers: {
-			...callerHeaders,
-			...feedbackHeaders,
-			'X-Owlat-Message-Id': job.messageId,
-			'X-Owlat-Org-Id': job.organizationId,
-		},
+		...(inReplyTo ? { inReplyTo } : {}),
+		...(references ? { references } : {}),
+		headers: { ...callerHeaders, ...feedbackHeaders, ...tracingHeaders(job) },
 		// A caller-supplied Message-ID wins; otherwise a From-aligned one derived
 		// from the job id (only when the From carries a domain — else the composer
 		// derives one from the From addr-spec).
@@ -220,9 +239,24 @@ function composeStructured(
 	});
 }
 
+/** The unsigned message a job sends. */
+async function unsignedBytes(
+	job: EmailJob,
+	redis: Redis,
+	identity: MessageIdentity,
+	verpAddress: string,
+	feedbackHeaders: Record<string, string>
+): Promise<Buffer> {
+	if (job.sealedMimeBase64) return Buffer.from(job.sealedMimeBase64, 'base64');
+	if (job.contentId) {
+		const message = await readContent(redis, job.contentId);
+		return withOwnHeaders(message, { ...tracingHeaders(job), ...feedbackHeaders });
+	}
+	return composeStructured(job, identity, verpAddress, feedbackHeaders).raw;
+}
+
 /**
- * Build the exact wire bytes for a job: compose the structured message (or take
- * the sealed-mail raw MIME verbatim), then DKIM-sign over those bytes.
+ * DKIM-sign the message into the exact wire bytes.
  *
  * Without `requireDkimSignature`, a missing DKIM key ships the message UNSIGNED
  * and a signing failure falls back to the unsigned bytes rather than a corrupt
@@ -237,15 +271,11 @@ function composeStructured(
  */
 function buildSignedBytes(
 	job: EmailJob,
+	raw: Buffer,
 	identity: MessageIdentity,
 	dkimConfig: DkimSigningKey | undefined,
-	ed25519Key: DkimSigningKey | undefined,
-	verpAddress: string,
-	feedbackHeaders: Record<string, string>
+	ed25519Key: DkimSigningKey | undefined
 ): { bytes: Buffer; signed: boolean } {
-	const raw = job.sealedMimeBase64
-		? Buffer.from(job.sealedMimeBase64, 'base64')
-		: composeStructured(job, identity, verpAddress, feedbackHeaders).raw;
 	if (!dkimConfig) return { bytes: raw, signed: false };
 	try {
 		// `t=` is the message date too, so a retry signs to the same signature.
@@ -421,12 +451,11 @@ export async function prepareSignedMessage(
 			});
 
 	const { bytes: signedBytes, signed: dkimSigned } = buildSignedBytes(
-		composedJob,
+		job,
+		await unsignedBytes(composedJob, redis, identity, verpAddress, cfbl.headers),
 		identity,
 		dkimConfig,
-		ed25519Key,
-		verpAddress,
-		cfbl.headers
+		ed25519Key
 	);
 
 	// Count the emission only once the bytes exist, and derive the outcome from

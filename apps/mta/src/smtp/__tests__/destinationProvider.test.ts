@@ -23,6 +23,27 @@ describe('MX-derived destination provider identity', () => {
 		expect(providerFromMxHostnames(['aspmx.l.google.com', 'mx.attacker.example'])).toBe('other');
 	});
 
+	it('counts both Microsoft 365 MX suffixes as one provider', () => {
+		const classic = 'example-com.mail.protection.outlook.com';
+		const dnssec = 'example-com.o-v1.mx.microsoft';
+		expect(providerFromMxHostnames([`${dnssec}.`])).toBe('microsoft');
+		expect(providerFromMxHostnames([classic, dnssec])).toBe('microsoft');
+		expect(providerFromMxHostnames([dnssec, classic])).toBe('microsoft');
+		expect(providerFromMxHostnames([dnssec, 'mx.attacker.example'])).toBe('other');
+		expect(providerFromMxHostnames(['notmx.microsoft'])).toBe('other');
+		expect(providerFromMxHostnames(['mx.microsoft.attacker.example'])).toBe('other');
+
+		const { providerKey, throttleKey } = destinationFromMx('example.com', {
+			status: 'deliverable',
+			source: 'mx',
+			hosts: [{ exchange: dnssec, priority: 0 }],
+		});
+		expect({ providerKey, throttleKey }).toEqual({
+			providerKey: 'microsoft',
+			throttleKey: 'microsoft',
+		});
+	});
+
 	it('rolls Workspace domains into one Gmail throttle bucket without changing queue FIFO groups', async () => {
 		const redis = new Redis() as unknown as RealRedis;
 		const lookup = vi.fn(async (domain: string) => [

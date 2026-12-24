@@ -6,6 +6,9 @@
 
 import type { ApiErrorReason, ContentIssue, TransactionalEmailInput } from '@owlat/public-contract';
 import { decodeRequest, editBlocksRequestSchema } from '@owlat/public-contract/schemas';
+import type { EmailTheme } from '@owlat/shared';
+import { internal } from '../_generated/api';
+import type { ActionCtx } from '../_generated/server';
 import type { AuthenticatedContext } from '../auth/apiHandlers';
 import {
 	errorResponse,
@@ -118,6 +121,11 @@ export function rateLimitedResponse(
 export const refusalResponse = (refusal: ContentRefusal) =>
 	errorResponse('invalid_input', refusal.message, { data: refusal.data });
 
+/** The instance's email theme, which `prepareContent` and `checkContent` render with. */
+export async function loadThemeInAction(ctx: ActionCtx): Promise<EmailTheme | undefined> {
+	return (await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {})) ?? undefined;
+}
+
 /** The content of a decoded body, checked and serialised as the row stores it. */
 export type PreparedContent =
 	| {
@@ -132,6 +140,7 @@ export type PreparedContent =
 	| { ok: false; response: Response };
 
 type ContentBody = Pick<TransactionalEmailInput, 'blocks' | 'defaultLanguage'> & {
+	previewText?: string | null;
 	translations?: Record<
 		string,
 		{ subject?: string | null; previewText?: string | null; blocks?: Record<string, unknown> }
@@ -142,11 +151,13 @@ type ContentBody = Pick<TransactionalEmailInput, 'blocks' | 'defaultLanguage'> &
  * Check the blocks and translations of a body the way the editor would before
  * saving them, and serialise them as the row stores them. Refuses a block the
  * content check finds an error in, naming the block, and content too large to
- * store. A write and the render (`renderHttp.ts`) both start here.
+ * store. A write and the render (`renderHttp.ts`) both start here. `theme` is
+ * the instance's email theme, which the stored HTML is rendered with.
  */
 export function prepareContent(
 	body: ContentBody,
-	variableType: 'data' | 'personalization' = 'data'
+	variableType: 'data' | 'personalization',
+	theme: EmailTheme | undefined
 ): PreparedContent {
 	const defaultLanguage = body.defaultLanguage ?? 'en';
 	const translations = body.translations ?? {};
@@ -160,7 +171,11 @@ export function prepareContent(
 		};
 	}
 
-	const check = checkContent(body.blocks, variableType);
+	const check = checkContent(
+		body.blocks,
+		{ variableType, language: defaultLanguage, previewText: body.previewText ?? undefined },
+		theme
+	);
 	const stored: Record<string, Record<string, unknown>> = {};
 	for (const [language, overlay] of Object.entries(translations)) {
 		stored[language] = {

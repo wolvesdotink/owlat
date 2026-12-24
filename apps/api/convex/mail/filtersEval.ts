@@ -57,7 +57,27 @@ export interface EvalResult {
 	stopped: boolean;
 }
 
-function fieldValue(message: EvalMessage, field: string, headerName?: string): unknown {
+/**
+ * One message's fields as the conditions compare them. The body is lowercased
+ * at most once: it can be hundreds of kilobytes and every `body:` rule of the
+ * mailbox reads it.
+ */
+class MessageFields {
+	private loweredBody: string | undefined;
+
+	constructor(readonly message: EvalMessage) {}
+
+	get body(): string {
+		if (this.loweredBody === undefined) {
+			const { bodyText, bodyHtml } = this.message;
+			this.loweredBody = ((bodyText ?? '') + ' ' + (bodyHtml ?? '')).toLowerCase();
+		}
+		return this.loweredBody;
+	}
+}
+
+function fieldValue(fields: MessageFields, field: string, headerName?: string): unknown {
+	const { message } = fields;
 	switch (field) {
 		case 'from':
 			return message.from.toLowerCase();
@@ -68,7 +88,7 @@ function fieldValue(message: EvalMessage, field: string, headerName?: string): u
 		case 'subject':
 			return (message.subject ?? '').toLowerCase();
 		case 'body':
-			return ((message.bodyText ?? '') + ' ' + (message.bodyHtml ?? '')).toLowerCase();
+			return fields.body;
 		case 'header':
 			if (!headerName) return '';
 			return (message.headers?.[headerName.toLowerCase()] ?? '').toLowerCase();
@@ -91,9 +111,9 @@ function compileRegex(pattern: string): RegExp | null {
 
 function conditionMatches(
 	condition: Doc<'mailFilters'>['conditions'][number],
-	message: EvalMessage
+	fields: MessageFields
 ): boolean {
-	const lhs = fieldValue(message, condition.field, condition.headerName);
+	const lhs = fieldValue(fields, condition.field, condition.headerName);
 	const value = (condition.value ?? '').toLowerCase();
 	switch (condition.op) {
 		case 'contains':
@@ -133,10 +153,17 @@ export function filterConditionsMatch(
 	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
 	message: EvalMessage
 ): boolean {
+	return matchesFields(filter, new MessageFields(message));
+}
+
+function matchesFields(
+	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
+	fields: MessageFields
+): boolean {
 	if (filter.conditions.length === 0) return false;
 	return filter.matchType === 'any'
-		? filter.conditions.some((c) => conditionMatches(c, message))
-		: filter.conditions.every((c) => conditionMatches(c, message));
+		? filter.conditions.some((c) => conditionMatches(c, fields))
+		: filter.conditions.every((c) => conditionMatches(c, fields));
 }
 
 /**
@@ -199,9 +226,10 @@ export function evaluateFilters(filters: Doc<'mailFilters'>[], message: EvalMess
 	const matched: Id<'mailFilters'>[] = [];
 	const actions: EvalResultAction[] = [];
 	let stopped = false;
+	const fields = new MessageFields(message);
 
 	for (const filter of ordered) {
-		if (!filterConditionsMatch(filter, message)) continue;
+		if (!matchesFields(filter, fields)) continue;
 
 		matched.push(filter._id);
 		for (const action of filter.actions) {
