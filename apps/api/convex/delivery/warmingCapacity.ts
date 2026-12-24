@@ -40,6 +40,10 @@
  *    a send is a visible, correctable inconvenience; a silently expired tail is
  *    not.
  *
+ *    A HALTED IP (`plateau`) is held at its current schedule day for as long as
+ *    the MTA needs clean days to end the halt. Projecting growth through a halt
+ *    is that same unsound direction.
+ *
  *    The array ENDS at the last day it can bound — schedule day 30 lifts the
  *    cap entirely — so callers must treat a short array as "unknown beyond
  *    here", never as "zero beyond here".
@@ -47,7 +51,7 @@
 
 import { campaignSendingIps } from '@owlat/shared/campaignIpPool';
 import { normalizeIpAddress } from '@owlat/shared/ipAddress';
-import { getWarmingCapForDay } from '@owlat/shared/warming';
+import { ADAPTIVE_WARMING_POLICY, getWarmingCapForDay } from '@owlat/shared/warming';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 import { DAY_MS } from '../lib/constants';
@@ -150,6 +154,18 @@ function sumRemainingToday(campaignIps: readonly WarmingIp[]): number {
 }
 
 /**
+ * The schedule day an IP can have reached `daysAhead` from now. The last of the
+ * clean days a halt needs is also the day the schedule moves again, so a halted
+ * IP loses one day less than that. The synced row does not say how many it has
+ * already had: assume none.
+ */
+function projectedScheduleDay(ip: WarmingIp, daysAhead: number): number {
+	const frozenDays =
+		ip.phase === 'plateau' ? ADAPTIVE_WARMING_POLICY.halt.cleanDaysToResume - 1 : 0;
+	return Math.floor(ip.currentDay) + Math.max(0, daysAhead - frozenDays);
+}
+
+/**
  * Project sendable campaign volume per day. Returns `null` whenever capacity
  * is UNKNOWN or effectively unbounded.
  *
@@ -234,7 +250,7 @@ export async function loadWarmingCapacity(
 		let projected = 0;
 		let unbounded = false;
 		for (const ip of sendingIps) {
-			const cap = getWarmingCapForDay(Math.floor(ip.currentDay) + day);
+			const cap = getWarmingCapForDay(projectedScheduleDay(ip, day));
 			if (!Number.isFinite(cap)) {
 				unbounded = true;
 				break;

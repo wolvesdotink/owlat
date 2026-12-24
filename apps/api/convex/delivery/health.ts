@@ -213,7 +213,7 @@ function sendingIpHealth(posture: SendingIpPosture | null | undefined): Delivery
 	}
 }
 
-/** A halted warm-up stops campaign volume from growing until it is cleared. */
+/** A halted warm-up stops campaign volume from growing until delivery stays clean. */
 function warmupHealth(isHalted: boolean): DeliveryHealthRollup {
 	return isHalted ? verdict('warn', 'warmup_halted') : HEALTHY;
 }

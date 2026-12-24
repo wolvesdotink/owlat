@@ -42,6 +42,12 @@ export const LAST_FINITE_WARMING_CAP = BASE_WARMING_SCHEDULE.reduce(
  * All rate boundaries are fractions (for example, 0.01 means 1%).
  */
 export const ADAPTIVE_WARMING_POLICY = {
+	/**
+	 * Attempts (accepted, refused and deferred) a day needs before its rates may
+	 * slow or halt the schedule. At 50 a single refusal stays under the slow-down
+	 * threshold, and the first day's cap still reaches it.
+	 */
+	minimumSampleAttempts: 50,
 	acceleration: {
 		bounceRateExclusiveMax: 0.01,
 		deferralRateExclusiveMax: 0.05,
@@ -58,6 +64,8 @@ export const ADAPTIVE_WARMING_POLICY = {
 	halt: {
 		bounceRateExclusiveMin: 0.08,
 		deferralRateExclusiveMin: 0.25,
+		/** Days with mail and below the slow-down thresholds that end a halt. */
+		cleanDaysToResume: 3,
 	},
 	graduation: {
 		minimumScheduleDay: 30,

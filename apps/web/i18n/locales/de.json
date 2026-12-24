@@ -2748,7 +2748,7 @@
 					"phase": {
 						"graduated": "Vollständig aufgewärmt",
 						"none": "Kein IP-Warming",
-						"plateau": "Hochlauf",
+						"plateau": "Aufwärmen pausiert",
 						"ramp": "Aufwärmphase"
 					},
 					"remaining": "{count} verbleibend",
@@ -17070,7 +17070,7 @@
 			},
 			"warmup": {
 				"graduated": "Vollständig aufgewärmt — Versand mit vollem Volumen.",
-				"plateau": "Aufwärmen pausiert — der Versand wird vorübergehend gehalten.",
+				"plateau": "Aufwärmen pausiert nach zu vielen Bounces oder Zurückstellungen. Mails gehen weiter raus, aber das Tageslimit wächst erst nach 3 sauberen Versandtagen wieder.",
 				"warming": "Aufwärmen läuft — Tag {day} von {total} · {percent} % des vollen Versandvolumens"
 			}
 		},

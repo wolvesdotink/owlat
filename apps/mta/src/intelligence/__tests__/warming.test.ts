@@ -12,6 +12,7 @@ import {
 	getWarmingState,
 	reserveWarmingSlot,
 } from '../warming.js';
+import { notifyConvex } from '../../webhooks/convexNotifier.js';
 import { createTestConfig } from '../../__tests__/helpers/fixtures.js';
 import {
 	ADAPTIVE_WARMING_POLICY,
@@ -31,7 +32,7 @@ describe('warming', () => {
 	const ip = '10.0.0.1';
 	const config = createTestConfig();
 	const stateKey = `mta:warming:{warming:${ip}}:state`;
-	const dailyStatsKey = `mta:warming:{warming:${ip}}:daily:2026-03-22`;
+	const dailyStatsKey = `mta:warming:{warming:${ip}}:daily:2026-03-21`;
 	const invalidIntegerTextRepresentations: ReadonlyArray<{
 		name: string;
 		value: string;
@@ -209,7 +210,7 @@ describe('warming', () => {
 		});
 
 		it('atomically repairs a non-graduated legacy Infinity cap', async () => {
-			await seedLegacyUncappedRamp({ sent: 1000, bounced: 20 });
+			await seedLegacyUncappedRamp({ sent: 980, bounced: 20 });
 
 			expect(await getDailyCap(redis, ip)).toBe(LAST_FINITE_WARMING_CAP);
 			expect(await redis.hget(stateKey, 'dailyCap')).toBe(String(LAST_FINITE_WARMING_CAP));
@@ -445,7 +446,7 @@ describe('warming', () => {
 
 			// Record some sends in daily stats
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'100',
 				'bounced',
@@ -462,13 +463,13 @@ describe('warming', () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'dailyCap', '100');
 
-			// 10 sent, 1 bounced = 10% > 8%
+			// 100 sent, 20 bounced: 20 of 120 attempts = 17% > 8%
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
-				'10',
+				'100',
 				'bounced',
-				'1'
+				'20'
 			);
 
 			await evaluateDay(redis, ip, config);
@@ -481,9 +482,9 @@ describe('warming', () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'dailyCap', '200', 'currentDay', '5');
 
-			// 100 sent, 4 bounced = 4% > 3%
+			// 100 sent, 4 bounced: 4 of 104 attempts = 3.8% > 3%
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'100',
 				'bounced',
@@ -503,7 +504,7 @@ describe('warming', () => {
 
 			// 180 sent out of 200 cap = 90% usage, 0 bounces, 0 defers
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'180',
 				'bounced',
@@ -522,7 +523,7 @@ describe('warming', () => {
 		it('ACCELERATE: a clean, fully used first day advances instead of stalling at day 1', async () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'50',
 				'bounced',
@@ -545,7 +546,7 @@ describe('warming', () => {
 			// 100 sent, 2 bounced = 2% (between 1% and 3%), 0 deferred
 			// This doesn't hit accelerate (bounce >=1%) or decelerate (bounce <=3%)
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'100',
 				'bounced',
@@ -572,7 +573,7 @@ describe('warming', () => {
 
 			// 1000 sent, 5 bounced = 0.5% < 2%
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'1000',
 				'bounced',
@@ -601,9 +602,9 @@ describe('warming', () => {
 				String(ADAPTIVE_WARMING_POLICY.graduation.minimumScheduleDay - 1)
 			);
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
-				'1000',
+				'980',
 				'bounced',
 				'20',
 				'deferred',
@@ -620,7 +621,7 @@ describe('warming', () => {
 		});
 
 		it('repairs a legacy day-30 Infinity row at the exclusive 2% boundary', async () => {
-			await seedLegacyUncappedRamp({ sent: 1000, bounced: 20 });
+			await seedLegacyUncappedRamp({ sent: 980, bounced: 20 });
 
 			await evaluateDay(redis, ip, config);
 
@@ -646,19 +647,21 @@ describe('warming', () => {
 			await evaluateDay(redis, ip, config);
 
 			expect(await getWarmingState(redis, ip)).toMatchObject({
-				currentDay: ADAPTIVE_WARMING_POLICY.graduation.minimumScheduleDay,
+				currentDay: 15,
 				phase: 'plateau',
-				dailyCap: LAST_FINITE_WARMING_CAP,
+				dailyCap: Math.floor(
+					LAST_FINITE_WARMING_CAP * ADAPTIVE_WARMING_POLICY.deceleration.capMultiplier
+				),
 			});
 		});
 
 		it('keeps a repaired legacy row finite on the following evaluation', async () => {
-			await seedLegacyUncappedRamp({ sent: 1000, bounced: 20 });
+			await seedLegacyUncappedRamp({ sent: 980, bounced: 20 });
 			await evaluateDay(redis, ip, config);
 
 			vi.setSystemTime(new Date('2026-03-23T12:00:00Z'));
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-23',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
 				'sent',
 				'1000',
 				'bounced',
@@ -716,7 +719,7 @@ describe('warming', () => {
 			// 40 sent, 1 bounced = 2.5% (>1% so NOT accelerate, <3% so NOT
 			// decelerate) → NORMAL branch advances exactly one schedule day.
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'40',
 				'bounced',
@@ -745,7 +748,7 @@ describe('warming', () => {
 			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'currentDay', '5', 'dailyCap', '200');
 			// 180/200 = 90% usage, clean → accelerate branch.
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'180',
 				'bounced',
@@ -764,7 +767,7 @@ describe('warming', () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'currentDay', '5', 'dailyCap', '200');
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'180',
 				'bounced',
@@ -783,7 +786,7 @@ describe('warming', () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'currentDay', '1', 'dailyCap', '50');
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'40',
 				'bounced',
@@ -803,7 +806,7 @@ describe('warming', () => {
 			// Roll the clock forward one UTC day and record clean sends for it.
 			vi.setSystemTime(new Date('2026-03-23T12:00:00Z'));
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-23',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
 				'sent',
 				'40',
 				'bounced',
@@ -830,7 +833,7 @@ describe('warming', () => {
 
 			// Sends arrive later the same UTC day; the next call must evaluate.
 			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-22',
+				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
 				'sent',
 				'100',
 				'bounced',
@@ -845,9 +848,208 @@ describe('warming', () => {
 		});
 	});
 
+	/**
+	 * The hourly cron as production drives it: outcomes are booked on the day of
+	 * the attempt, and every tick of every UTC day runs `evaluateDay`.
+	 */
+	describe('evaluateDay judges the completed UTC day', () => {
+		const { minimumSampleAttempts, halt, deceleration } = ADAPTIVE_WARMING_POLICY;
+
+		interface Outcomes {
+			sent?: number;
+			bounced?: number;
+			deferred?: number;
+		}
+
+		/** Midnight UTC of the n-th simulated day (1-based). */
+		const dayStart = (day: number) => Date.UTC(2026, 2, day);
+
+		async function book(outcomes: Outcomes): Promise<void> {
+			for (let i = 0; i < (outcomes.sent ?? 0); i += 1) await recordSend(redis, ip);
+			for (let i = 0; i < (outcomes.bounced ?? 0); i += 1) await recordBounce(redis, ip);
+			for (let i = 0; i < (outcomes.deferred ?? 0); i += 1) await recordDeferral(redis, ip);
+		}
+
+		/** One UTC day: outcomes before the first tick, the rest at noon, 24 ticks. */
+		async function runDay(day: number, atNoon: Outcomes, firstHour: Outcomes = {}): Promise<void> {
+			vi.setSystemTime(dayStart(day) + 5 * 60_000);
+			await book(firstHour);
+			for (let hour = 0; hour < 24; hour += 1) {
+				vi.setSystemTime(dayStart(day) + hour * 3_600_000 + 30 * 60_000);
+				await evaluateDay(redis, ip, config);
+				if (hour === 12) await book(atNoon);
+			}
+		}
+
+		async function startWarming(fields: Record<string, string> = {}): Promise<void> {
+			vi.setSystemTime(dayStart(1));
+			await initializeWarming(redis, ip);
+			if (Object.keys(fields).length > 0) await redis.hset(stateKey, fields);
+		}
+
+		beforeEach(() => {
+			vi.mocked(notifyConvex).mockClear();
+		});
+
+		it('never raises the cap on a clean first hour when the day itself goes bad', async () => {
+			await startWarming();
+			for (let day = 1; day <= 8; day += 1) {
+				await runDay(day, { sent: 20, bounced: 20 }, { sent: 5 });
+			}
+			await runDay(9, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 1, dailyCap: 50 });
+		});
+
+		it('does not halt or slow on one deferral in the first hour of a clean day', async () => {
+			await startWarming({ currentDay: '5', dailyCap: '700' });
+			await runDay(1, { sent: 300 }, { sent: 3, deferred: 1 });
+			await runDay(2, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ phase: 'ramp', currentDay: 6 });
+			expect(notifyConvex).not.toHaveBeenCalled();
+		});
+
+		it('halts on a day where every message was refused', async () => {
+			await startWarming({ currentDay: '10', dailyCap: '3000' });
+			await runDay(1, { bounced: 200 });
+			await runDay(2, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'plateau',
+				currentDay: 5,
+				dailyCap: 2100,
+				bounceRate: 1,
+			});
+			expect(notifyConvex).toHaveBeenCalledTimes(1);
+		});
+
+		it('holds the schedule when a bad day is below the minimum sample', async () => {
+			await startWarming({ currentDay: '5', dailyCap: '700' });
+			await runDay(1, { sent: minimumSampleAttempts - 2, bounced: 1 });
+			await runDay(2, {});
+			// One bounce in 49 is under the slow-down threshold: a normal advance.
+			expect(await getWarmingState(redis, ip)).toMatchObject({ phase: 'ramp', currentDay: 6 });
+
+			await runDay(3, { bounced: minimumSampleAttempts - 1 });
+			await runDay(4, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'ramp',
+				currentDay: 6,
+				dailyCap: 700,
+				bounceRate: 1,
+			});
+
+			await runDay(5, { bounced: minimumSampleAttempts });
+			await runDay(6, {});
+			expect((await getWarmingState(redis, ip))?.phase).toBe('plateau');
+		});
+
+		it('reaches the minimum sample inside the first day at the first cap', () => {
+			expect(minimumSampleAttempts).toBeLessThanOrEqual(getWarmingCapForDay(1));
+			// One refusal in the smallest judged sample must not slow the ramp.
+			expect(1 / minimumSampleAttempts).toBeLessThan(deceleration.bounceRateExclusiveMin);
+		});
+
+		it('freezes the schedule while halted and resumes after enough clean days', async () => {
+			await startWarming({ currentDay: '10', dailyCap: '3000' });
+			await runDay(1, { sent: 80, bounced: 20 });
+			for (let clean = 1; clean < halt.cleanDaysToResume; clean += 1) {
+				await runDay(1 + clean, { sent: 60 });
+				expect(await getWarmingState(redis, ip)).toMatchObject({
+					phase: 'plateau',
+					currentDay: 5,
+					dailyCap: 2100,
+				});
+			}
+			await runDay(1 + halt.cleanDaysToResume, { sent: 60 });
+			expect((await getWarmingState(redis, ip))?.phase).toBe('plateau');
+			await runDay(2 + halt.cleanDaysToResume, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ phase: 'ramp', currentDay: 6 });
+		});
+
+		it('restarts the clean-day count and stays halted when a day is bad again', async () => {
+			await startWarming({ currentDay: '20', dailyCap: '15000' });
+			await runDay(1, { sent: 80, bounced: 20 });
+			await runDay(2, { sent: 60 });
+			await runDay(3, { sent: 60 });
+			// Past the slow-down threshold but not the halt one.
+			await runDay(4, { sent: 95, bounced: 5 });
+			await runDay(5, { sent: 60 });
+			await runDay(6, { sent: 60 });
+			await runDay(7, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'plateau',
+				currentDay: 5,
+				haltCleanDays: 2,
+			});
+		});
+
+		it('leaves a halt and its clean-day count alone on idle days', async () => {
+			await startWarming({ currentDay: '10', dailyCap: '3000' });
+			await runDay(1, { sent: 80, bounced: 20 });
+			await runDay(2, { sent: 60 });
+			for (let day = 3; day <= 8; day += 1) await runDay(day, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'plateau',
+				haltCleanDays: 1,
+			});
+		});
+
+		it('graduates an IP an earlier version left halted, once its days are clean', async () => {
+			// A row without `haltCleanDays`, whose schedule day ran on past graduation.
+			await startWarming({ phase: 'plateau', currentDay: '78', dailyCap: '30000' });
+			for (let day = 1; day <= halt.cleanDaysToResume; day += 1) {
+				await runDay(day, { sent: 100 });
+				expect((await getWarmingState(redis, ip))?.dailyCap).toBe(LAST_FINITE_WARMING_CAP);
+			}
+			await runDay(1 + halt.cleanDaysToResume, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'graduated',
+				dailyCap: Infinity,
+			});
+		});
+
+		it('steps an overrun schedule day back from the graduation day, not from the overrun', async () => {
+			await startWarming({ phase: 'plateau', currentDay: '78', dailyCap: '30000' });
+			await runDay(1, { sent: 50, bounced: 50 });
+			await runDay(2, {});
+			expect((await getWarmingState(redis, ip))?.currentDay).toBe(15);
+		});
+
+		it('leaves a day an earlier version already evaluated alone, then judges it in full', async () => {
+			// The earlier version stamped the running day after its first hour.
+			await startWarming({
+				currentDay: '10',
+				dailyCap: '3000',
+				lastEvaluatedDate: '2026-03-01',
+			});
+			await runDay(1, { sent: 80, bounced: 20 });
+			expect((await getWarmingState(redis, ip))?.currentDay).toBe(10);
+			await runDay(2, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ phase: 'plateau', currentDay: 5 });
+		});
+
+		it('measures usage against the cap that was in force on the judged day', async () => {
+			await startWarming({ currentDay: '5', dailyCap: '700' });
+			// Each day fills over 80% of its own cap, and under 80% of the next one.
+			await runDay(1, { sent: 600 });
+			await runDay(2, { sent: 1300 });
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 7, dailyCap: 1500 });
+			await runDay(3, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 10, dailyCap: 3000 });
+		});
+
+		it('still has the day to judge at the last tick of the following day', async () => {
+			await startWarming({ currentDay: '10', dailyCap: '3000' });
+			vi.setSystemTime(dayStart(1) + 60_000);
+			await book({ bounced: 200 });
+			vi.setSystemTime(dayStart(2) + 23.5 * 3_600_000);
+			await evaluateDay(redis, ip, config);
+			expect((await getWarmingState(redis, ip))?.phase).toBe('plateau');
+		});
+	});
+
 	describe('checkCap atomic day-rollover reset', () => {
 		it('atomically repairs legacy Infinity before checking or reserving capacity', async () => {
-			await seedLegacyUncappedRamp({ sent: 1000, bounced: 20 });
+			await seedLegacyUncappedRamp({ sent: 980, bounced: 20 });
 			await redis.hset(stateKey, 'sentToday', String(LAST_FINITE_WARMING_CAP));
 
 			expect(await checkCap(redis, ip)).toEqual({

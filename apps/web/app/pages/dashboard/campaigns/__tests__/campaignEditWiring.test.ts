@@ -382,7 +382,7 @@ describe('campaign editor wiring', () => {
 		const wrapper = mountPage({ _id: 'campaign_1', name: 'Spring launch', status: 'draft' });
 
 		const halted = wrapper.find('[data-testid="warmup-halted"]');
-		expect(halted.text()).toContain('Warm-up paused — sending is temporarily held.');
+		expect(halted.text()).toContain('Mail still goes out, but the daily limit');
 		expect(halted.find('a').attributes('data-to')).toBe('/dashboard/admin/delivery');
 		expect(wrapper.text()).not.toContain('Day 9 of 30');
 		expect(wrapper.find('[data-testid="warmup-estimate"]').exists()).toBe(false);

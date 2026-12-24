@@ -359,11 +359,17 @@ export interface WarmingState {
 	dailyCap: number;
 	sentToday: number;
 	sentTodayReset: string; // YYYY-MM-DD
-	/** UTC date (YYYY-MM-DD) the warming schedule was last advanced — per-day idempotency guard for evaluateDay */
+	/**
+	 * UTC date (YYYY-MM-DD) on which `evaluateDay` last ran to a verdict: its
+	 * per-day idempotency guard. The day it judged is the one before.
+	 */
 	lastEvaluatedDate: string;
 	bounceRate: number;
 	deferralRate: number;
+	/** `plateau` is a halt: the cap still releases mail, but cannot grow. */
 	phase: WarmingPhase;
+	/** Clean days since the last bad one. Only counted while halted. */
+	haltCleanDays: number;
 }
 
 // ============ IP Pool Types ============

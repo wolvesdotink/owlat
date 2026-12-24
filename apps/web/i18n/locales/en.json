@@ -2748,7 +2748,7 @@
 					"phase": {
 						"graduated": "Fully warmed",
 						"none": "No IP warming",
-						"plateau": "Ramping",
+						"plateau": "Warm-up paused",
 						"ramp": "Warming up"
 					},
 					"remaining": "{count} remaining",
@@ -17070,7 +17070,7 @@
 			},
 			"warmup": {
 				"graduated": "Fully warmed — sending at full volume.",
-				"plateau": "Warm-up paused — sending is temporarily held.",
+				"plateau": "Warm-up paused after too many bounces or deferrals. Mail still goes out, but the daily limit won't grow until you've had 3 clean sending days.",
 				"warming": "Warming up — day {day} of {total} · {percent}% of full sending volume"
 			}
 		},
