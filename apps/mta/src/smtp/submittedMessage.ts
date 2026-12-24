@@ -83,7 +83,14 @@ export type SubmittedMessage =
 export function prepareSubmittedMessage(message: Buffer, id: string): SubmittedMessage {
 	// DKIM signs these bytes and the SMTP client sends only CRLF line ends, so a
 	// bare CR or LF left in here would break the signature.
-	const raw = Buffer.from(message.toString('latin1').replace(/\r\n|\r|\n/g, '\r\n'), 'latin1');
+	// Blank lines before the header would end it before its first field.
+	const raw = Buffer.from(
+		message
+			.toString('latin1')
+			.replace(/^[\r\n]+/, '')
+			.replace(/\r\n|\r|\n/g, '\r\n'),
+		'latin1'
+	);
 	const tree = locateMimeTree(raw);
 	if (tree.truncated) return { ok: false, error: 'The message has too many parts' };
 
@@ -180,19 +187,19 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 	let copied = 0;
 	const visit = (node: MimeNode) => {
 		const { value } = node.contentType;
+		const bare = bareBody(raw, tree, node);
 		// A signature covers the exact bytes of the part next to it.
-		if (value === 'multipart/signed') return;
-		for (const child of node.children) visit(child);
+		if (!bare && value === 'multipart/signed') return;
+		if (!bare) for (const child of node.children) visit(child);
 		const segment = tree.segments.get(node);
-		const body = bodyOf(raw, tree, node);
+		const body = bare ?? tree.bodies.get(node);
 		if (!segment || !body) return;
-		const { isBare } = body;
 		// RFC 2046 allows neither a multipart nor an attached message to be encoded.
-		if (!isBare && /^(?:multipart|message)\//.test(value)) return;
+		if (!bare && /^(?:multipart|message)\//.test(value)) return;
 		const bytes = raw.subarray(body.start, body.end);
 		if (isSevenBit(bytes)) return;
 		const { cte, charset, encoded } = encodeBody(
-			isBare ? '' : (node.headers.last('content-transfer-encoding') ?? ''),
+			bare ? '' : (node.headers.last('content-transfer-encoding') ?? ''),
 			bytes
 		);
 		let header = raw.toString('latin1', segment.start, body.start).replace(CTE_FIELD, '');
@@ -201,7 +208,7 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 		if (node === tree.root && !node.headers.last('mime-version')) {
 			header = `MIME-Version: 1.0\r\n${header}`;
 		}
-		if (charset && (isBare || !node.headers.last('content-type'))) {
+		if (charset && (bare || !node.headers.last('content-type'))) {
 			header = `Content-Type: text/plain; charset=${charset}\r\n${header}`;
 		} else if (charset && value.startsWith('text/') && !node.contentType.params['charset']) {
 			header = header.replace(MEDIA_TYPE, `$&; charset=${charset}`);
@@ -217,15 +224,14 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 }
 
 /**
- * Where a leaf's body is. A part that starts with a blank line has no header
- * (`isBare`): it is all body, and what the parser read as its header is text.
+ * The body of a part that starts with a blank line. Such a part has no header:
+ * by RFC 2046 all of it is text, also the lines the parser reads as its header.
  */
-function bodyOf(raw: Buffer, tree: LocatedTree, leaf: MimeNode) {
-	const body = tree.bodies.get(leaf);
-	const segment = tree.segments.get(leaf);
-	if (!body || !segment) return undefined;
+function bareBody(raw: Buffer, tree: LocatedTree, node: MimeNode) {
+	const segment = tree.segments.get(node);
+	if (!segment || segment.end < segment.start + 2) return undefined;
 	const isBare = raw[segment.start] === 0x0d && raw[segment.start + 1] === 0x0a;
-	return { ...body, isBare, start: isBare ? segment.start + 2 : body.start };
+	return isBare ? { start: segment.start + 2, end: segment.end } : undefined;
 }
 
 function isSevenBit(bytes: Buffer): boolean {
@@ -321,9 +327,9 @@ function base64Lines(base64: string): string {
  * nothing in a damaged part that still opens for the recipient.
  */
 function decodePart(raw: Buffer, tree: LocatedTree, leaf: MimeNode): Buffer {
-	const body = bodyOf(raw, tree, leaf);
+	const body = tree.bodies.get(leaf);
 	if (!body) return Buffer.alloc(0);
-	const encoding = body.isBare ? undefined : leaf.headers.last('content-transfer-encoding');
+	const encoding = leaf.headers.last('content-transfer-encoding');
 	if (BASE64.test(encoding ?? '')) return decodeBase64(raw.subarray(body.start, body.end));
 	return Buffer.from(decodeLocated(raw, body, encoding, decodedLength(raw, body, encoding)).buffer);
 }
@@ -358,30 +364,41 @@ function decodeBase64(encoded: Buffer): Buffer {
 	return out.subarray(0, length);
 }
 
-function leafKind(raw: Buffer, tree: LocatedTree, leaf: MimeNode): 'text' | 'html' | null {
-	return bodyOf(raw, tree, leaf)?.isBare ? 'text' : bodyLeafKind(leaf);
+/**
+ * The text and HTML a recipient can read, for content screening. A part without
+ * a header counts twice: whole, as RFC 2046 reads it, and as the parser reads
+ * it, because a recipient's reader may do either.
+ */
+function submittedBodies(raw: Buffer, tree: LocatedTree): { text?: string; html?: string } {
+	const text: string[] = [];
+	const html: string[] = [];
+	const visit = (node: MimeNode, isInBarePart: boolean) => {
+		// The parts inside one are in its text already.
+		const bare = isInBarePart ? undefined : bareBody(raw, tree, node);
+		if (bare) text.push(decodeText(raw.subarray(bare.start, bare.end), undefined));
+		for (const child of node.children) visit(child, isInBarePart || bare !== undefined);
+		const kind = node.isMultipart ? null : bodyLeafKind(node);
+		if (kind === null) return;
+		const decoded = decodeText(decodePart(raw, tree, node), node.contentType.params['charset']);
+		(kind === 'html' ? html : text).push(decoded);
+	};
+	visit(tree.root, false);
+	return {
+		...(text.length > 0 ? { text: text.join('\n') } : {}),
+		...(html.length > 0 ? { html: html.join('\n') } : {}),
+	};
 }
 
-/** The text and HTML a recipient can read, for content screening. */
-function submittedBodies(raw: Buffer, tree: LocatedTree): { text?: string; html?: string } {
-	const found: { text: string[]; html: string[] } = { text: [], html: [] };
-	walkLeaves(tree.root, (leaf) => {
-		const kind = leafKind(raw, tree, leaf);
-		if (kind === null) return;
-		const charset = leaf.contentType.params['charset'];
-		found[kind].push(decodeCharset(decodePart(raw, tree, leaf), charset));
-	});
-	return {
-		...(found.text.length > 0 ? { text: found.text.join('\n') } : {}),
-		...(found.html.length > 0 ? { html: found.html.join('\n') } : {}),
-	};
+/** UTF-8 without a declared charset goes out declared as UTF-8, so it is read as that here. */
+function decodeText(bytes: Buffer, charset: string | undefined): string {
+	return decodeCharset(bytes, charset || (isUtf8(bytes) ? 'utf-8' : undefined));
 }
 
 /** Every part that is not a text or HTML body, decoded one at a time. */
 function* submittedFiles(raw: Buffer, tree: LocatedTree): Iterable<SubmittedPart> {
 	const leaves: MimeNode[] = [];
 	walkLeaves(tree.root, (leaf) => {
-		if (leafKind(raw, tree, leaf) === null) leaves.push(leaf);
+		if (bodyLeafKind(leaf) === null) leaves.push(leaf);
 	});
 	for (const leaf of leaves) {
 		yield { filename: partFilename(leaf), bytes: decodePart(raw, tree, leaf) };

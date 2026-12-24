@@ -198,8 +198,44 @@ describe('prepareSubmittedMessage', () => {
 				`--b\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: base64\r\n\r\n${html}\r\n` +
 				'--b\r\n\r\nfirst\r\n\r\nsecond\r\n--b--\r\n'
 		);
-		expect(prepared).toMatchObject({ ok: true, html: '<p>Hi <a>', text: 'first\n\nsecond' });
+		expect(prepared).toMatchObject({
+			ok: true,
+			html: '<p>Hi <a>',
+			text: 'first\r\n\r\nsecond\nsecond',
+		});
 		expect(prepared.ok && [...prepared.files()]).toEqual([]);
+		expect(
+			prepare(`${HEAD}Content-Type: text/html\r\n\r\n<a href="https://spaß.example/">`)
+		).toMatchObject({ html: '<a href="https://spaß.example/">' });
+	});
+
+	it('checks a part that only looks like it has a header both ways', () => {
+		const wrap = (part: string) =>
+			`${HEAD}Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\n${part}\r\n--b--\r\n`;
+		const file = prepare(
+			wrap(
+				'Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n' +
+					'Content-Disposition: attachment; filename="run.exe"\r\n\r\nTVo='
+			)
+		);
+		expect(file.ok && [...file.files()]).toEqual([
+			{ filename: 'run.exe', bytes: Buffer.from('MZ') },
+		]);
+		const charset = prepare(
+			wrap('Content-Type: text/plain; charset=utf-16le\r\n\r\nsee http://x.example')
+		);
+		expect(charset).toMatchObject({ text: expect.stringContaining('see http://x.example') });
+		const multipart = prepare(
+			wrap(
+				'Content-Type: multipart/mixed; boundary=z\r\n\r\none\r\n--z\r\n\r\nx\r\n--z--\r\nzwei ü'
+			)
+		);
+		expect(multipart).toMatchObject({ text: expect.stringMatching(/one[^]*zwei ü/) });
+		expect(multipart.ok && multipart.bytes.toString('latin1')).not.toMatch(/[\x80-\xff]/);
+	});
+
+	it('finds the header after leading blank lines', () => {
+		expect(sent(`\r\n\n${HEAD}\r\nhi`)).toBe(`${HEAD}\r\nhi`);
 	});
 
 	it('reads a damaged base64 file the way a mail client opens it', () => {
