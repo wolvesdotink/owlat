@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
+import type { EditorBlock } from '@owlat/email-builder';
 import { isValidEmail } from '@owlat/shared';
 import {
 	exampleAsPreviewText,
@@ -20,10 +21,20 @@ import {
 
 interface Props {
 	open: boolean;
-	html: string;
+	/**
+	 * The editor's canvas, unsaved edits included. The server renders the test
+	 * from it the way a send renders the saved email.
+	 */
+	blocks: EditorBlock[];
 	subject: string;
+	/** Omitted, the server takes the email's stored preview text. */
+	previewText?: string;
+	/** The author's own text/plain body ('' sends the generated one). */
+	plainTextOverride?: string;
 	templateId?: Id<'emailTemplates'> | null;
 	variables?: Array<{ key: string; label?: string }>;
+	/** Values set in the editor's preview, by variable: what the form starts from. */
+	variableValues?: Record<string, string>;
 	/**
 	 * A transactional email's data variables. Each starts at its example value,
 	 * the sample data the editor preview shows, so the test reads like a real
@@ -42,6 +53,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
 	variables: () => [],
+	variableValues: () => ({}),
 	dataVariableSchema: () => [],
 });
 
@@ -162,8 +174,10 @@ const handleSend = async () => {
 
 		const result = await convex.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
 			templateId: props.templateId || undefined,
-			htmlContent: props.html,
+			content: JSON.stringify(props.blocks),
 			subject: props.subject,
+			previewText: props.previewText,
+			plainTextOverride: props.plainTextOverride,
 			testEmails: validEmails,
 			fromEmail: fromEmail.value,
 			fromName: fromName.value || undefined,
@@ -211,14 +225,15 @@ watch(
 	(isOpen) => {
 		if (isOpen) {
 			testEmails.value = [{ address: '' }];
+			const { firstName, lastName, email, ...vars } = props.variableValues;
 			sampleData.value = {
-				firstName: 'Test',
-				lastName: 'User',
-				email: '',
+				firstName: firstName || 'Test',
+				lastName: lastName || 'User',
+				email: email || '',
 			};
-			const vars: Record<string, string> = {};
-			for (const v of props.dataVariableSchema) {
-				vars[v.key] = v.example !== undefined ? exampleAsPreviewText(v.example) : '';
+			for (const { key, example } of props.dataVariableSchema) {
+				vars[key] =
+					props.variableValues[key] ?? (example !== undefined ? exampleAsPreviewText(example) : '');
 			}
 			dataVariableValues.value = vars;
 			sendResult.value = null;

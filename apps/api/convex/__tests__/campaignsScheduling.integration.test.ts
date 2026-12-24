@@ -597,7 +597,7 @@ describe('campaigns.testSend.sendTestEmailFromTemplate (recipient allowlist)', (
 		// must reject it so test-send can't relay HTML to arbitrary externals.
 		await expect(
 			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
-				htmlContent: '<p>hi</p>',
+				content: '[]',
 				subject: 'Preview',
 				testEmails: ['attacker@evil.test'],
 				fromEmail: 'sender@owlat.test',
@@ -609,7 +609,7 @@ describe('campaigns.testSend.sendTestEmailFromTemplate (recipient allowlist)', (
 		const t = setupTest();
 		await expect(
 			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
-				htmlContent: '<p>hi</p>',
+				content: '[]',
 				subject: 'Preview',
 				testEmails: ['not-an-email'],
 				fromEmail: 'sender@owlat.test',
@@ -621,7 +621,7 @@ describe('campaigns.testSend.sendTestEmailFromTemplate (recipient allowlist)', (
 		const t = setupTest();
 		await expect(
 			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
-				htmlContent: '<p>hi</p>',
+				content: '[]',
 				subject: 'Preview',
 				testEmails: [],
 				fromEmail: 'sender@owlat.test',
