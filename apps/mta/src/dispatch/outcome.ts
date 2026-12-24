@@ -43,7 +43,7 @@ export interface OutcomeReduction {
 		| {
 				delayMs: number;
 				reason: string;
-				/** Mark the successor, so this message's next refusal is not reported again. */
+				/** Mark the successor, so this message reports no further responses. */
 				refusalReported?: true;
 		  }
 		| undefined;

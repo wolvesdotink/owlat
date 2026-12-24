@@ -1174,9 +1174,9 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 		});
 	};
 
-	it('reports a refusal of our identity or content once per message', () => {
-		// The block clause halts a cell at 20 responses, fewer than one message
-		// collects in a day of retries.
+	it('reports nothing more about a message once its refusal was reported', () => {
+		// The block clause needs 20 responses, fewer than one message collects in a
+		// day of retries: a refusal and its later greylisting would halt a cell.
 		expect(
 			reportedAcross([
 				[450, '450 Greylisted, try again in 90 seconds'],
@@ -1185,7 +1185,7 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 				[450, '450 Greylisted, try again in 90 seconds'],
 				[554, '554 Reject due to policy restrictions.'],
 			])
-		).toEqual([['greylisted'], ['content_rejected'], [], ['greylisted'], []]);
+		).toEqual([['greylisted'], ['content_rejected'], [], [], []]);
 	});
 
 	it('reports a refused IP identity on every attempt', () => {

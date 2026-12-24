@@ -35,10 +35,10 @@ export function isMessageRefusal(category: SmtpFailureCategory): boolean {
  * category travels on its own event rather than as a field on the bounce beside
  * it.
  *
- * A REFUSAL COUNTS ONCE PER MESSAGE. A refused message is retried for days, and
- * one day of retries is more than the 20 responses the block clause needs, so a
- * single strict receiver could otherwise halt a cell. Everything else counts on
- * every attempt.
+ * A MESSAGE REPORTS NOTHING AFTER ITS REFUSAL. It is retried for days, and one
+ * day of retries is more than the 20 responses the block clause needs, so its
+ * refusal and whatever the receiver answers next could otherwise halt a cell
+ * alone. Until then every attempt counts.
  *
  * IT CARRIES NO CELL AND NO ARM, deliberately. This service knows the
  * destination provider and nothing about the stream or which arm carried the
@@ -50,8 +50,7 @@ export function classifiedResponseEffects(
 	outcome: Extract<DispatchOutcome, { kind: 'hard_bounce' | 'deferred' }>,
 	ctx: AttemptCtx
 ): DispatchEffect[] {
-	const { category } = outcome.classification;
-	if (ctx.job.refusalReported && isMessageRefusal(category)) return [];
+	if (ctx.job.refusalReported) return [];
 	return [
 		{
 			kind: 'notify_convex',
@@ -60,7 +59,7 @@ export function classifiedResponseEffects(
 				messageId: ctx.job.messageId,
 				organizationId: ctx.job.organizationId,
 				destinationProvider: ctx.destination.providerKey,
-				smtpCategory: category,
+				smtpCategory: outcome.classification.category,
 				timestamp: Date.now(),
 			},
 		},
