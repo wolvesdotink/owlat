@@ -5402,7 +5402,24 @@
 				"empty": "No drafts",
 				"noRecipient": "No recipient",
 				"noSubject": "(no subject)",
-				"scheduled": "Scheduled {when}"
+				"scheduled": "Scheduled {when}",
+				"sendLimit": "Not sent: sending limit reached",
+				"sendLimitUntil": "Not sent: sending limit reached. Send again from {when}"
+			},
+			"sendLimit": {
+				"over": "This email was not sent because the mailbox had reached its sending limit. You can send it now.",
+				"tooMany": {
+					"day": "This email has too many recipients. A mailbox can send to {limit} recipients a day.",
+					"hour": "This email has too many recipients. A mailbox can send to {limit} recipients an hour."
+				},
+				"until": {
+					"day": "Not sent: this mailbox has reached its limit of {limit} recipients a day. You can send again from {when}. Your draft is saved.",
+					"hour": "Not sent: this mailbox has reached its limit of {limit} recipients an hour. You can send again from {when}. Your draft is saved."
+				},
+				"waiting": {
+					"day": "This mailbox has reached its limit of {limit} recipients a day. You can send again in about {wait} h. Your draft is saved.",
+					"hour": "This mailbox has reached its limit of {limit} recipients an hour. You can send again in about {wait} min. Your draft is saved."
+				}
 			},
 			"postboxEditorToolbar": {
 				"blockquote": "Blockquote",

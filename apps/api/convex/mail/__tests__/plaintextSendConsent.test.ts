@@ -8,13 +8,21 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { convexTest } from 'convex-test';
+import { convexTest as baseConvexTest } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as openpgp from 'openpgp';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModulesWithoutNodeActions';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 // Only the resolver is replaced, with a public-unicast answer, so the discovery
 // fetch guard runs for real against an allowed address.

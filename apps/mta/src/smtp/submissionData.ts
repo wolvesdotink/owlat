@@ -24,6 +24,7 @@ import {
 	resolveSubmissionIdentity,
 	submissionRecipientJobId,
 } from './submissionIdentity.js';
+import { claimMailboxAllowance } from './mailboxAllowance.js';
 import type { SubmissionDeps, SubmissionSession } from './submissionSession.js';
 
 function submissionRecipients(session: SubmissionSession): string[] {
@@ -78,7 +79,7 @@ function extractAmpHtml(binary: string): string | undefined {
  * for tests. Returns a rejection {@link SmtpHandlerResult} to refuse, or nothing
  * to accept with the listener's default 250.
  */
-export function buildOnData(deps: Pick<SubmissionDeps, 'queue' | 'redis'>) {
+export function buildOnData(deps: SubmissionDeps) {
 	const { queue, redis } = deps;
 	return async function onData(
 		message: Buffer,
@@ -163,6 +164,17 @@ export function buildOnData(deps: Pick<SubmissionDeps, 'queue' | 'redis'>) {
 							? 'Idempotency key is already bound to different message content or sender'
 							: 'Idempotency key cannot add recipients after first use',
 				};
+			}
+
+			if (authData.postbox) {
+				const { mailboxId } = authData.postbox;
+				const refusal = await claimMailboxAllowance(
+					deps,
+					mailboxId,
+					identity.fingerprint,
+					recipients
+				);
+				if (refusal) return refusal;
 			}
 
 			// Fan out: one job per recipient.

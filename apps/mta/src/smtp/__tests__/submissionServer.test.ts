@@ -14,12 +14,14 @@ import type RealRedis from 'ioredis';
 vi.mock('../../monitoring/logger.js', () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-const { lookupCredentialMock, verifyAppPasswordMock } = vi.hoisted(() => ({
+const { lookupCredentialMock, verifyAppPasswordMock, claimAllowanceMock } = vi.hoisted(() => ({
+	claimAllowanceMock: vi.fn(),
 	lookupCredentialMock: vi.fn(),
 	verifyAppPasswordMock: vi.fn(),
 }));
 vi.mock('../../auth/credentials.js', () => ({ lookupCredential: lookupCredentialMock }));
 vi.mock('../../auth/postboxAuth.js', () => ({ verifyPostboxAppPassword: verifyAppPasswordMock }));
+vi.mock('../mailboxAllowance.js', () => ({ claimMailboxAllowance: claimAllowanceMock }));
 
 import {
 	buildOnMailFrom,
@@ -113,7 +115,7 @@ async function dataCall(
 		mailFrom: { address: envelope.from ?? headerAddresses(raw, 'From')[0] ?? '' },
 		rcptTo: recipients.map((address) => ({ address })),
 	});
-	const reply = await buildOnData({ queue: queue as never, redis: receiptRedis as never })(
+	const reply = await buildOnData({ queue: queue as never, redis: receiptRedis as never, config })(
 		Buffer.from(raw),
 		session as never
 	);
@@ -134,13 +136,14 @@ function acceptingDataHarness() {
 	return {
 		queue,
 		receiptRedis,
-		onData: buildOnData({ queue: queue as never, redis: receiptRedis as never }),
+		onData: buildOnData({ queue: queue as never, redis: receiptRedis as never, config }),
 	};
 }
 
 beforeEach(() => {
 	lookupCredentialMock.mockReset().mockResolvedValue(null);
 	verifyAppPasswordMock.mockReset().mockResolvedValue(null);
+	claimAllowanceMock.mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -321,6 +324,31 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 		expect(queue.add.mock.calls[0]![0].groupId).toBe('postbox:transactional:x.com');
 	});
 
+	it('queues nothing for a Postbox session over the sending limit of its mailbox', async () => {
+		const overLimit = { code: 451, enhanced: '4.7.1', text: 'Try again in 40 minutes' };
+		claimAllowanceMock.mockResolvedValue(overLimit);
+		const { reply, queue } = await dataCall(
+			baseMime('jane@example.com', 'friend@x.com'),
+			{
+				organizationId: 'org1',
+				credentialName: 'postbox:jane@example.com',
+				postbox: {
+					mailboxId: 'mb1',
+					mailboxAddress: 'jane@example.com',
+					appPasswordId: 'ap1',
+					userId: 'u1',
+				},
+			},
+			{ recipients: ['friend@x.com', 'friend@X.com', 'other@x.com'] }
+		);
+		expect(reply).toEqual(overLimit);
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(claimAllowanceMock).toHaveBeenCalledWith(expect.anything(), 'mb1', expect.any(String), [
+			'friend@x.com',
+			'other@x.com',
+		]);
+	});
+
 	it('allows master/credential sessions to send any From and fans out per recipient', async () => {
 		const mime =
 			'From: anyone@brand.com\r\nTo: a@x.com, b@y.com\r\nCc: c@z.com\r\nSubject: s\r\n\r\nhi\r\n';
@@ -332,6 +360,8 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 		expect(queue.add).toHaveBeenCalledTimes(3);
 		const jobs = queue.add.mock.calls.map((c) => c[0].data);
 		expect(jobs.map((j) => j.to).sort()).toEqual(['a@x.com', 'b@y.com', 'c@z.com']);
+		// Only mailboxes have a limit of their own; a credential has its organization's.
+		expect(claimAllowanceMock).not.toHaveBeenCalled();
 		for (const [index, j] of jobs.entries()) {
 			expect(j.organizationId).toBe('org1');
 			expect(j.dkimDomain).toBe('brand.com');
@@ -435,7 +465,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'first@example.com' }, { address: 'second@example.net' }],
 		});
 		const message = Buffer.from(baseMime('sender@brand.com', 'ignored@example.org'));
-		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never });
+		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never, config });
 
 		expect((await onData(message, session as never))?.code).toBe(451);
 		session.rcptTo = [{ address: 'second@example.net' }, { address: 'first@example.com' }];
@@ -472,7 +502,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'first@example.com' }, { address: 'second@example.net' }],
 		});
 		const message = Buffer.from(baseMime('sender@brand.com', 'ignored@example.org'));
-		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never });
+		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never, config });
 
 		expect((await onData(message, session as never))?.code).toBe(451);
 		const committedJobId = queue.add.mock.calls[0]![0].jobId;
@@ -509,10 +539,11 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'recipient@example.com' }],
 		});
 
-		const reply = await buildOnData({ queue: queue as never, redis: receiptRedis as never })(
-			Buffer.from(baseMime('sender@brand.com', 'recipient@example.com')),
-			session as never
-		);
+		const reply = await buildOnData({
+			queue: queue as never,
+			redis: receiptRedis as never,
+			config,
+		})(Buffer.from(baseMime('sender@brand.com', 'recipient@example.com')), session as never);
 
 		expect(reply).toBeUndefined();
 		expect(queue.add).toHaveBeenCalledOnce();

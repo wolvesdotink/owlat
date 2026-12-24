@@ -6,7 +6,7 @@ import {
 	usePostboxThreadTimestamp,
 } from '~/composables/postbox/usePostboxListClock';
 import { useAnswerModeNav } from '~/composables/useAnswerMode';
-import { ClockIcon, FileEditIcon } from '@coolicons/vue';
+import { ClockIcon, FileEditIcon, TriangleWarningIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import InboxChip from '~/components/inbox/InboxChip.vue';
 import PostboxEmptyState from './PostboxEmptyState.vue';
@@ -23,7 +23,8 @@ const props = defineProps<{
 
 const { t } = useI18n();
 // The list is its own row renderer: one minute clock for every draft's age.
-const formatTimestamp = usePostboxThreadTimestamp(usePostboxListNow());
+const now = usePostboxListNow();
+const formatTimestamp = usePostboxThreadTimestamp(now);
 
 const composeNav = usePostboxComposeNav();
 
@@ -104,6 +105,20 @@ function openDraft(draft: {
 						t('components.postbox.postboxDraftList.scheduled', {
 							when: formatDateTime(d.scheduledSendAt),
 						})
+					}}
+				</p>
+				<p
+					v-else-if="d.sendLimitHit"
+					class="flex items-center gap-1 mt-1 text-xs text-error"
+					data-testid="draft-send-limit"
+				>
+					<TriangleWarningIcon class="w-3 h-3 flex-shrink-0" />
+					{{
+						d.sendLimitHit.retryAt !== undefined && d.sendLimitHit.retryAt > now
+							? t('components.postbox.postboxDraftList.sendLimitUntil', {
+									when: formatDateTime(d.sendLimitHit.retryAt),
+								})
+							: t('components.postbox.postboxDraftList.sendLimit')
 					}}
 				</p>
 				<p class="flex items-center gap-2 min-w-0 text-sm text-text-secondary mt-0.5">

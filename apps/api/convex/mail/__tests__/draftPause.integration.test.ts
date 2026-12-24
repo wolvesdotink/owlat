@@ -8,7 +8,8 @@
  * no streak.
  */
 
-import { convexTest } from 'convex-test';
+import { convexTest as baseConvexTest } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import { api, internal } from '../../_generated/api';
@@ -18,6 +19,13 @@ import { seedProfile, type T } from '../senders/__tests__/senders.testlib';
 import { ANSWERED_RETENTION_MS, settleOwnerReply } from '../answeredReply';
 import { aiTextToHtml } from '@owlat/shared/answerMode';
 import { rebuildThreadAggregates } from '../threadAggregates';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 vi.mock('../../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../../lib/sessionOrganization');

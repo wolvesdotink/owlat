@@ -7,13 +7,21 @@
  * `assertStateIs` helper.
  */
 
-import { convexTest } from 'convex-test';
+import { convexTest as baseConvexTest } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import { assertStateIs, dedupedRecipients } from '../mail/draftLifecycle/reducers';
 import { DEFAULT_UNDO_SEND_DELAY_MS } from '../mail/draftLifecycle/types';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 vi.mock('../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../lib/sessionOrganization');
@@ -415,7 +423,12 @@ describe('draftLifecycle.transition — to: scheduled', () => {
 
 describe('draftLifecycle.transition — to: draft (revert)', () => {
 	const REASONS: Array<{
-		reason: 'user_cancel' | 'from_revoked' | 'scan_blocked' | 'seal_consent_required';
+		reason:
+			| 'user_cancel'
+			| 'from_revoked'
+			| 'scan_blocked'
+			| 'seal_consent_required'
+			| 'mailbox_limit';
 		auditAction: string;
 	}> = [
 		{ reason: 'user_cancel', auditAction: 'postbox_draft.cancelled' },
@@ -425,6 +438,7 @@ describe('draftLifecycle.transition — to: draft (revert)', () => {
 			reason: 'seal_consent_required',
 			auditAction: 'postbox_draft.seal_consent_required',
 		},
+		{ reason: 'mailbox_limit', auditAction: 'postbox_draft.mailbox_limit' },
 	];
 
 	it.each(REASONS.map(({ reason, auditAction }) => [auditAction, reason] as const))(

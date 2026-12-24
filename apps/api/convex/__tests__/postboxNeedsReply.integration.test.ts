@@ -747,6 +747,7 @@ describe('mail.needsReplyClassify.classifyThread', () => {
 describe('needs-reply clearing', () => {
 	it('clears on outbound send in the thread (draftLifecycle → sent)', async () => {
 		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
 		await enableFeatures(t, ['mail.external']);
 		const seeded = await seedMailbox(t);
 		const { threadId, messageId } = await seedThreadWithMessage(t, seeded);

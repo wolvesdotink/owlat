@@ -9,7 +9,8 @@
  *     from their personal address does not bring the flag back.
  */
 
-import { convexTest, type TestConvex } from 'convex-test';
+import { convexTest as baseConvexTest, type TestConvex } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
@@ -20,6 +21,13 @@ import {
 	seedMailbox,
 	seedMessage,
 } from '../../mail/__tests__/helpers.testlib';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 const sessionMock = vi.hoisted(() => ({
 	userId: 'user-C',

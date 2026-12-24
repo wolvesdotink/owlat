@@ -32,6 +32,7 @@ import { handleRawMessageDownload, handleRawMessageUpload } from './mail/externa
 import { serveSealedBlob } from './mail/sealedBlobHttp';
 import { serveAttachmentShare } from './mail/attachmentShareHttp';
 import { handleVerifyCredential } from './mail/authHttp';
+import { handleMailboxAllowance } from './mail/sendingLimitHttp';
 import { handleTlsReportWebhook } from './domains/tlsReportsHttp';
 import { handleDmarcReportWebhook } from './domains/dmarcReportsHttp';
 import { handleMtaWorkerReport } from './maintenance/workerReportHttp';
@@ -286,6 +287,14 @@ http.route({
 	path: '/webhooks/mta-verify-credential',
 	method: 'POST',
 	handler: handleVerifyCredential,
+});
+
+// POST /webhooks/mta-mailbox-allowance - whether a mailbox may send to more
+// recipients, asked by the MTA before it accepts an SMTP submission
+http.route({
+	path: '/webhooks/mta-mailbox-allowance',
+	method: 'POST',
+	handler: handleMailboxAllowance,
 });
 
 // POST /webhooks/mta-tls-report - inbound TLS-RPT (RFC 8460) aggregate reports

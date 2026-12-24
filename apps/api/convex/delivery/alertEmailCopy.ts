@@ -1,7 +1,7 @@
 /**
- * What the deliverability alert emails say, in the recipient's language: the
- * regression alert (`checklistAlerts.ts`) and the sending-hold alert
- * (`sendingHoldAlertEmail.ts`). Server-side for the reason
+ * What the alert emails say, in the recipient's language: the regression alert
+ * (`checklistAlerts.ts`), the sending-hold alert (`sendingHoldAlertEmail.ts`)
+ * and a mailbox at its sending limit (`mail/sendingLimitNotice.ts`). Server-side for the reason
  * `lib/systemEmailCopy.ts` gives, keyed by `userProfiles.locale` and falling
  * back to English.
  *
@@ -24,7 +24,7 @@ import { sendingHoldLiftSentence } from './sendingHoldLift';
 type HoldStatus = 'suspended' | 'banned';
 
 interface AlertEmailCopy {
-	/** The line every alert email ends with: where else the alert went. */
+	/** The line the deliverability alert emails end with: where else the alert went. */
 	otherChannels: string;
 	regressionSubject: string;
 	regressionIntro: string;
@@ -42,6 +42,15 @@ interface AlertEmailCopy {
 	resumedAutomatic: (reasonHtml: string) => string;
 	resumedManual: (reasonHtml: string) => string;
 	resumedContinue: string;
+	sendLimitSubject: (address: string) => string;
+	sendLimitIntro: (addressHtml: string, limit: number, window: 'hour' | 'day') => string;
+	sendLimitUntil: (retryAt: Date) => string;
+	sendLimitAdvice: string;
+}
+
+/** A date and time in UTC, because the server does not know the reader's time zone. */
+function utcDateTime(at: Date, locale: string): string {
+	return at.toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
 }
 
 /** "0,2 %": a percentage with the digits it has, the way German writes it. */
@@ -108,6 +117,13 @@ const COPY: Record<AppLocale, AlertEmailCopy> = {
 			`Sending on your Owlat instance resumed. A platform admin lifted it: ${reasonHtml}`,
 		resumedContinue:
 			'Campaigns and automation emails that are still waiting continue where they stopped; nobody is mailed twice.',
+		sendLimitSubject: (address) => `Owlat: ${address} has reached its sending limit`,
+		sendLimitIntro: (addressHtml, limit, window) =>
+			`The mailbox ${addressHtml} has sent to as many recipients as a mailbox may in ${window === 'hour' ? 'one hour' : 'one day'} (${limit}).`,
+		sendLimitUntil: (retryAt) =>
+			`It can send again from ${utcDateTime(retryAt, 'en-GB')} UTC. Nothing is lost until then: messages stay in Drafts, and mail apps are asked to try again later.`,
+		sendLimitAdvice:
+			'If you did not expect this, someone else may be using the mailbox. Revoke its app passwords, have its owner change their password, and check the Sent folder.',
 	},
 	de: {
 		otherChannels:
@@ -138,6 +154,13 @@ const COPY: Record<AppLocale, AlertEmailCopy> = {
 			`Der Versand auf deiner Owlat-Instanz läuft wieder. Ein Plattform-Admin hat die Sperre aufgehoben: ${reasonHtml}`,
 		resumedContinue:
 			'Kampagnen und Automations-E-Mails, die noch warten, machen dort weiter, wo sie gestoppt haben. Niemand bekommt eine Mail doppelt.',
+		sendLimitSubject: (address) => `Owlat: ${address} hat das Versandlimit erreicht`,
+		sendLimitIntro: (addressHtml, limit, window) =>
+			`Das Postfach ${addressHtml} hat an so viele Empfänger gesendet, wie ein Postfach in ${window === 'hour' ? 'einer Stunde' : 'einem Tag'} darf (${limit}).`,
+		sendLimitUntil: (retryAt) =>
+			`Es kann ab ${utcDateTime(retryAt, 'de-DE')} UTC wieder senden. Bis dahin geht nichts verloren: Nachrichten bleiben in den Entwürfen, und Mailprogramme werden gebeten, es später noch einmal zu versuchen.`,
+		sendLimitAdvice:
+			'Wenn du das nicht erwartet hast, benutzt vielleicht jemand anderes das Postfach. Widerrufe seine App-Passwörter, lass die Person, der es gehört, ihr Passwort ändern und sieh im Ordner Gesendet nach.',
 	},
 };
 

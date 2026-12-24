@@ -27,12 +27,20 @@
  * one mutable hoisted session so `setUser(...)` flips the acting identity.
  */
 
-import { convexTest, type TestConvex } from 'convex-test';
+import { convexTest as baseConvexTest, type TestConvex } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { enableFeatures } from './factories';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 // Mutable session — `setUser` flips who the request is acting as.
 const sessionMock = vi.hoisted(() => ({

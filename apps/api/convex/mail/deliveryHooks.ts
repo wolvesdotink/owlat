@@ -184,6 +184,12 @@ export function autoReplyThreadingHeaders(args: {
 	return { 'In-Reply-To': msgId, References: references };
 }
 
+/**
+ * How long a forward waits for its mailbox to have room under the sending
+ * limit. The message itself stays in the mailbox either way.
+ */
+const HELD_FORWARD_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
 export const runPostDelivery = internalAction({
 	args: {
 		mailboxId: v.id('mailboxes'),
@@ -223,6 +229,10 @@ export const runPostDelivery = internalAction({
 		// Filter-level "Forward to…" action targets (mail/filters.ts), forwarded
 		// alongside the account-level mailForwarding rules.
 		filterForwardTo: v.optional(v.array(v.string())),
+		// A later run for the forwards the mailbox's sending limit held back:
+		// their targets (lower case) and when they were first held. Such a run
+		// sends no vacation reply, because the first run already decided that.
+		heldForwards: v.optional(v.object({ targets: v.array(v.string()), since: v.number() })),
 	},
 	handler: async (ctx, args) => {
 		const headers = (args.headers ?? {}) as Record<string, string>;
@@ -244,18 +254,37 @@ export const runPostDelivery = internalAction({
 			const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
 				mailboxId: args.mailboxId,
 			});
+			const held = args.heldForwards;
 			const targets = [
 				...forwarding.filter((r) => r.isEnabled).map((r) => r.forwardTo),
 				...(args.filterForwardTo ?? []),
-			];
+			].filter((target) => !held || held.targets.includes(target.toLowerCase()));
+			const overLimit: string[] = [];
+			let retryAt: number | undefined;
 			// De-dup and skip forwarding to the mailbox itself (anti-loop).
 			const seen = new Set<string>();
 			for (const target of targets) {
 				const lower = target.toLowerCase();
 				if (lower === selfLower || seen.has(lower)) continue;
 				seen.add(lower);
+				if (retryAt !== undefined) {
+					overLimit.push(lower);
+					continue;
+				}
 				const correlationId = mintCorrelationId('fwd');
 				try {
+					// checkpoint: each forward is counted right before it is posted, so a
+					// run that dies here has counted at most one that did not leave.
+					const charged = await ctx.runMutation(internal.mail.sendingLimit.charge, {
+						mailboxId: args.mailboxId,
+						recipientCount: 1,
+					});
+					if (!charged) return;
+					if (!charged.ok) {
+						retryAt = charged.retryAt;
+						overLimit.push(lower);
+						continue;
+					}
 					await forwardToTarget(
 						mta,
 						{ ...args, requireDkimSignature: await isDkimSignatureRequired() },
@@ -282,7 +311,30 @@ export const runPostDelivery = internalAction({
 					);
 				}
 			}
+			if (retryAt !== undefined) {
+				const since = held?.since ?? Date.now();
+				const isGivenUp = retryAt - since > HELD_FORWARD_MAX_AGE_MS;
+				if (!isGivenUp) {
+					await ctx.scheduler.runAt(retryAt, internal.mail.deliveryHooks.runPostDelivery, {
+						...args,
+						heldForwards: { targets: overLimit, since },
+					});
+				}
+				logEvent(
+					isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
+					{
+						outcome: isGivenUp ? 'dropped' : 'held',
+						detail: {
+							mailbox: redactEmailAddress(args.mailboxAddress),
+							targets: overLimit.length,
+							reason: 'mailbox_limit',
+						},
+					},
+					'warn'
+				);
+			}
 		}
+		if (args.heldForwards) return;
 
 		// ── Vacation auto-reply ──────────────────────────────────────
 		// Single pure gate: automated / self-send / null-return-path (bounce) /
@@ -339,6 +391,27 @@ export const runPostDelivery = internalAction({
 
 		const correlationId = mintCorrelationId('vac');
 		try {
+			// checkpoint: counted before the post, and before the reply is recorded.
+			const charged = await ctx.runMutation(internal.mail.sendingLimit.charge, {
+				mailboxId: args.mailboxId,
+				recipientCount: 1,
+			});
+			if (!charged?.ok) {
+				// Not recorded as replied: the sender's next message gets the reply.
+				logEvent(
+					'postbox.vacation_reply.skipped',
+					{
+						correlationId,
+						outcome: 'skipped',
+						detail: {
+							mailbox: redactEmailAddress(args.mailboxAddress),
+							reason: 'mailbox_limit',
+						},
+					},
+					'warn'
+				);
+				return;
+			}
 			await fetchWithTimeout(
 				`${mta.baseUrl}/send/postbox`,
 				{
