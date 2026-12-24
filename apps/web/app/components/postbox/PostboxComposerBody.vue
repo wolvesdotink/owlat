@@ -55,6 +55,8 @@ const backgroundColor = ref('#ffffff');
 
 const builderConfig = computed(() => ({
 	hideSubject: true,
+	// The outgoing mail is rendered without one (`renderDraftBodies`).
+	assetBaseUrl: undefined,
 	blockTypes: props.composerMode === 'simple' ? SIMPLE_BLOCK_TYPES : undefined,
 }));
 

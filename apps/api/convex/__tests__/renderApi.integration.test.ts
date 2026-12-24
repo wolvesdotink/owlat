@@ -477,9 +477,16 @@ describe('POST /api/v1/render', () => {
 			expect.objectContaining({ code: 'BUTTON_NO_URL', blockId: 'b-broken', severity: 'error' })
 		);
 
-		const written = await request(t, key, 'POST', '/api/v1/render', { blocks: BLOCKS });
+		const unnamed = {
+			id: 'b-image',
+			type: 'image',
+			content: { src: 'https://cdn.example.com/a.png', alt: '', width: 100, align: 'center' },
+		};
+		const written = await request(t, key, 'POST', '/api/v1/render', {
+			blocks: [...BLOCKS, unnamed],
+		});
 		const { issues } = await renderOk(written);
-		expect(issues.length).toBeGreaterThan(0);
+		expect(issues).toEqual([expect.objectContaining({ blockId: 'b-image' })]);
 		for (const issue of issues) expect(issue.severity).not.toBe('error');
 	});
 

@@ -17,6 +17,8 @@ interface UseBuilderPreviewOptions {
 	previewText: ComputedRef<string | undefined>;
 	/** The language the email is written in. */
 	language: ComputedRef<string | undefined>;
+	/** The web app's public origin, for the renderer's own assets. */
+	assetBaseUrl: ComputedRef<string | undefined>;
 }
 
 /**
@@ -33,6 +35,7 @@ export function useBuilderPreview({
 	variables,
 	previewText,
 	language,
+	assetBaseUrl,
 }: UseBuilderPreviewOptions) {
 	// Preview — driven entirely by usePreview, which wires the renderer's HTML /
 	// plain-text / AMP / analysis / diff generation through the user-controllable
@@ -51,6 +54,7 @@ export function useBuilderPreview({
 		variables,
 		previewText,
 		language,
+		assetBaseUrl,
 	});
 	const { previewMode, previewDarkMode, regenerate, regenerateHtml } = preview;
 

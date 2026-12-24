@@ -6,10 +6,17 @@
  * and the saved-block rerender (emailBlocks/rendering.ts) all render here.
  */
 
-import { moduleFor, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
+import {
+	buildRenderOptions,
+	moduleFor,
+	renderEmailHtml,
+	renderPlainText,
+	type EmailRenderSource,
+	type OrganizationRenderSettings,
+	type RenderOptionExtras,
+} from '@owlat/email-renderer';
 import type { EmailTheme } from '@owlat/shared';
 import { brandKitEmailTheme, resolveBrandKitDesign } from '@owlat/shared/brandKit';
-import { languageDirection } from '@owlat/shared/languageDirection';
 import type { QueryCtx } from '../_generated/server';
 import { throwInvalidInput } from '../_utils/errors';
 import { parseContentBlocks } from '../emailBlocks/consumers';
@@ -52,6 +59,35 @@ export interface RenderedPublishableEmail {
 }
 
 /**
+ * What a server render takes from the organisation. HTML rendered here reaches
+ * mail clients, so the renderer's own assets (the social block's default icons)
+ * load from the web app's public origin. A changed SITE_URL reaches a stored
+ * row only when it is rendered again.
+ */
+export function organizationRenderSettings(
+	theme: EmailTheme | undefined
+): OrganizationRenderSettings {
+	return { theme, assetBaseUrl: getOptional('SITE_URL') };
+}
+
+/**
+ * The options that render the HTML a row stores. A transactional email's
+ * conditions and repeats depend on the data each request sends, so they stay in
+ * the stored body as regions the send resolves (`@owlat/shared/sendRegions`). A
+ * template's are decided by the render.
+ */
+export function storedRenderOptions(
+	email: EmailRenderSource,
+	theme: EmailTheme | undefined,
+	extras: Omit<RenderOptionExtras, 'sendTimeBlockLogic'> = {}
+) {
+	return buildRenderOptions(email, organizationRenderSettings(theme), {
+		...extras,
+		sendTimeBlockLogic: email.variableType === 'data',
+	});
+}
+
+/**
  * Overlay a language's translated text onto the default-language blocks. Falls
  * back to the unmerged blocks if the translation has no per-block map.
  */
@@ -84,28 +120,16 @@ export function renderPublishableEmail(
 	theme: EmailTheme | undefined
 ): RenderedPublishableEmail {
 	const blocks = parseContentBlocks(row.content);
-	// The stored HTML is what a send delivers, so the renderer's own assets (the
-	// social block's default icons) load from the web app's public origin. A
-	// changed SITE_URL reaches a row only when it is rendered again.
-	const assetBaseUrl = getOptional('SITE_URL');
-	// A transactional email's conditions and repeats depend on the data each
-	// request sends, so they stay in the stored body as regions the send resolves
-	// (`@owlat/shared/sendRegions`). A template's are decided here, as before.
-	const sendTimeBlockLogic = variableType === 'data';
-	const html = renderEmailHtml(blocks as Parameters<typeof renderEmailHtml>[0], {
-		variableType,
-		theme,
-		lang: row.defaultLanguage,
-		direction: languageDirection(row.defaultLanguage),
-		assetBaseUrl,
-		sendTimeBlockLogic,
-		preheaderText: row.previewText,
-	});
+	const options = storedRenderOptions(
+		{ variableType, language: row.defaultLanguage, previewText: row.previewText },
+		theme
+	);
+	const html = renderEmailHtml(blocks as Parameters<typeof renderEmailHtml>[0], options);
 	// The text/plain body tracks the blocks exactly as the html does — EXCEPT
 	// when the author wrote their own, which a render must not clobber.
 	const plainTextContent = row.plainTextOverride?.trim()
 		? undefined
-		: renderPlainText(blocks as Parameters<typeof renderPlainText>[0], { sendTimeBlockLogic });
+		: renderPlainText(blocks as Parameters<typeof renderPlainText>[0], options);
 
 	let htmlTranslations: string | undefined;
 	// Overlays that do not decode are skipped, and so are the translated renders
@@ -126,17 +150,16 @@ export function renderPublishableEmail(
 				translationsObj[lang] = {
 					htmlContent: renderEmailHtml(
 						translatedBlocks as unknown as Parameters<typeof renderEmailHtml>[0],
-						{
-							variableType,
-							theme,
-							lang,
-							direction: languageDirection(lang),
-							assetBaseUrl,
-							sendTimeBlockLogic,
-							// A language without its own preview text keeps the default's; the
-							// settings page stores an empty field as '', so that counts as none.
-							preheaderText: langTranslation.previewText || row.previewText,
-						}
+						storedRenderOptions(
+							{
+								variableType,
+								language: lang,
+								// A language without its own preview text keeps the default's; the
+								// settings page stores an empty field as '', so that counts as none.
+								previewText: langTranslation.previewText || row.previewText,
+							},
+							theme
+						)
 					),
 					subject: langTranslation.subject ?? row.subject,
 				};

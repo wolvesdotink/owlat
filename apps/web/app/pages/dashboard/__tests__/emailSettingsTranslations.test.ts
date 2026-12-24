@@ -121,7 +121,9 @@ beforeEach(() => {
 	vi.stubGlobal('useRouteId', () => ref('tmpl_1'));
 	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 	vi.stubGlobal('useOperationErrorToast', () => ({ showOperationError }));
-	vi.stubGlobal('useEmailTheme', () => ({ emailTheme: ref(undefined) }));
+	vi.stubGlobal('useEmailTheme', () => ({
+		renderSettings: ref({ theme: undefined, assetBaseUrl: undefined }),
+	}));
 	vi.stubGlobal('useBackendOperation', (fn: unknown) =>
 		getFunctionName(fn as typeof updateRef) === getFunctionName(updateRef)
 			? { run: update }

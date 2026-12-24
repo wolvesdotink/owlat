@@ -12,6 +12,7 @@ import type { MutationCtx } from '../_generated/server';
 import { throwConflict, throwInvalidInput, throwInvalidState } from '../_utils/errors';
 import { currentContentRevision } from '../lib/contentRevision';
 import { decodeStoredTranslations } from '../lib/emailJson';
+import { loadEmailTheme } from '../lib/publishableEmailRender';
 import { rateLimiter } from '../lib/rateLimiter';
 import { parseContentBlocks } from '../emailBlocks/consumers';
 import { linkedBlockIdsOf } from '../emailCoediting/target';
@@ -169,7 +170,11 @@ export async function editStoredBlocks(
 		});
 	}
 
-	const check = checkContent(edit.blocks, variableType);
+	const check = checkContent(
+		edit.blocks,
+		{ variableType, language: row.defaultLanguage, previewText: row.previewText },
+		await loadEmailTheme(ctx)
+	);
 	const refusal =
 		contentRefusal(check) ??
 		sizeRefusal(check, row.translations ?? '', languagesOf(row).languages.length);

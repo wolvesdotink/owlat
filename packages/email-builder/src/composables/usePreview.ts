@@ -7,9 +7,9 @@ import type {
 	Variable,
 	VariableType,
 } from '../types';
-import { languageDirection } from '@owlat/shared/languageDirection';
 import { fillPreviewVariables } from '../utils/variables';
 import {
+	buildRenderOptions as buildEmailRenderOptions,
 	renderEmailHtml,
 	renderPlainText,
 	renderAmpEmail,
@@ -65,6 +65,8 @@ export interface UsePreviewOptions {
 	 * unless the render options set them.
 	 */
 	language?: Ref<string | undefined> | ComputedRef<string | undefined>;
+	/** The web app's public origin, which the renderer's own assets load from. */
+	assetBaseUrl?: Ref<string | undefined> | ComputedRef<string | undefined>;
 }
 
 export interface UsePreviewReturn {
@@ -137,6 +139,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		variables,
 		previewText,
 		language,
+		assetBaseUrl,
 	} = options;
 
 	const previewMode = ref<PreviewMode>('edit');
@@ -196,36 +199,18 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		...renderOptions?.value?.variableValues,
 	}));
 
-	/** Build merged render options for the renderer */
+	/** The email's render options, with what the render options panel sets over them. */
 	const buildRenderOptions = (darkMode = false): RenderOptions => {
-		const opts = renderOptions?.value ?? {};
-		const warnings: string[] = [];
-
-		const merged: RenderOptions = {
-			theme: theme.value,
-			darkMode,
-			variableType: variableType.value,
-			onWarning: (msg: string) => warnings.push(msg),
-		};
-
-		if (opts.baseWidth !== undefined) merged.baseWidth = opts.baseWidth;
-		if (opts.breakpoint !== undefined) merged.breakpoint = opts.breakpoint;
-		if (opts.fontUrls !== undefined) merged.fontUrls = opts.fontUrls;
-		if (opts.customCss !== undefined) merged.customCss = opts.customCss;
-		if (opts.inlineCss !== undefined) merged.inlineCss = opts.inlineCss;
-		if (Object.keys(previewValues.value).length > 0) merged.variableValues = previewValues.value;
-		if (opts.linkTransform !== undefined) merged.linkTransform = opts.linkTransform;
-		if (opts.targetClient !== undefined) merged.targetClient = opts.targetClient;
-		if (opts.minify !== undefined) merged.minify = opts.minify;
-		if (opts.validationLevel !== undefined) merged.validationLevel = opts.validationLevel;
-		if (opts.title !== undefined) merged.title = opts.title;
-		const preheaderText = opts.preheaderText ?? previewText?.value;
-		if (preheaderText !== undefined) merged.preheaderText = preheaderText;
-		const lang = opts.lang ?? language?.value;
-		if (lang !== undefined) merged.lang = lang;
-		merged.direction = opts.direction ?? languageDirection(lang);
-
-		return merged;
+		const { lang, preheaderText, ...panel } = renderOptions?.value ?? {};
+		return buildEmailRenderOptions(
+			{
+				variableType: variableType.value,
+				language: lang ?? language?.value,
+				previewText: preheaderText ?? previewText?.value,
+			},
+			{ theme: theme.value, assetBaseUrl: assetBaseUrl?.value },
+			{ ...panel, darkMode, variableValues: previewValues.value }
+		);
 	};
 
 	// Preview-time variable substitution. The renderer intentionally leaves

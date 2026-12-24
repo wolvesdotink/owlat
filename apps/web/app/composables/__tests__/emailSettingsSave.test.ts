@@ -5,7 +5,7 @@ import {
 	type EmailSettingsSaveArgs,
 	type EmailSettingsUpdatePayload,
 } from '../emailSettingsSave';
-import type { RenderOptions } from '../useEmailHtmlRendering';
+import type { SharedRenderOptions } from '../useEmailHtmlRendering';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 
 /**
@@ -15,7 +15,10 @@ import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
  * renderer, so the assertions read what a recipient would get.
  */
 
-const renderOptions: RenderOptions = { variableType: 'personalization' };
+const renderOptions: SharedRenderOptions = {
+	variableType: 'personalization',
+	organization: { theme: undefined, assetBaseUrl: undefined },
+};
 
 const CONTENT = JSON.stringify([
 	{ id: 'b1', type: 'text', content: { html: '<p>Hello world</p>' } },

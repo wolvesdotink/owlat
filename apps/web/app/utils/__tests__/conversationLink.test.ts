@@ -6,10 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import {
 	type ConversationLinkTarget,
-	conversationLinkOrigin,
 	conversationLinkPath,
 	splitConversationLinks,
 } from '../conversationLink';
+import { conversationLinkOrigin } from '../conversationLinkOrigin';
 
 const ORIGIN = 'https://mail.owlat.example';
 

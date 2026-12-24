@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as EmailScannerModule from '@owlat/email-scanner';
 import { createTestCampaign, enableFeatures } from '../../__tests__/factories';
 import type { Id } from '../../_generated/dataModel';
+import { renderPublishableEmail } from '../../lib/publishableEmailRender';
+import { checkContent } from '../templateContent';
 import { refusal, request, seedKey, setupTest, success, text, type T } from './helpers.testlib';
 
 vi.mock('@owlat/email-scanner', async (importOriginal) => {
@@ -289,6 +291,58 @@ describe('a key without templates:publish only drafts', () => {
 			'publishTemplate',
 			await request(t, key, 'POST', `/api/v1/templates/${id}/publish`)
 		);
+	});
+});
+
+describe('the content check renders what a write stores', () => {
+	const line = text('line', '<p>{{item.name}}</p>');
+	const REPEATED = [
+		text('intro', '<p>Hello</p>'),
+		{
+			...line,
+			content: { ...line.content, repeat: { variable: 'items', itemAlias: 'item' } },
+		},
+	];
+
+	it('does not call a repeat the send resolves skipped', async () => {
+		const t = setupTest();
+		const { key } = await seedKey(t, DRAFT_ONLY);
+		const { issues } = await success(
+			'createTransactionalEmail',
+			await request(t, key, 'POST', '/api/v1/transactional-emails', {
+				name: 'Order',
+				slug: 'order',
+				subject: 'Your order',
+				blocks: REPEATED,
+				dataVariablesSchema: { items: 'array' },
+			})
+		);
+		expect(issues.filter((issue: { code: string }) => issue.code === 'RENDER_WARNING')).toEqual([]);
+	});
+
+	it('measures the stored HTML: its theme, language, preview text and regions', () => {
+		const theme = {
+			primaryColor: '#0f766e',
+			fontFamily: 'Georgia, serif',
+			backgroundColor: '#eeeeee',
+			fontUrls: ['https://fonts.example.com/css?family=Inter'],
+		};
+		const check = checkContent(
+			REPEATED,
+			{ variableType: 'data', language: 'ar', previewText: 'New arrivals' },
+			theme
+		);
+		const { html } = renderPublishableEmail(
+			{
+				content: check.contentJson,
+				subject: 'S',
+				previewText: 'New arrivals',
+				defaultLanguage: 'ar',
+			},
+			'data',
+			theme
+		);
+		expect(check.htmlBytes).toBe(new TextEncoder().encode(html).length);
 	});
 });
 

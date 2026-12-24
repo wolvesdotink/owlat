@@ -6,7 +6,7 @@ import {
 	translationBaseOf,
 	type TranslationBase,
 } from '../translationSave';
-import type { RenderOptions } from '../useEmailHtmlRendering';
+import type { SharedRenderOptions } from '../useEmailHtmlRendering';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 import { itemTextKey } from '@owlat/api/translationMerge';
 
@@ -17,7 +17,10 @@ import { itemTextKey } from '@owlat/api/translationMerge';
  * assertions read what a recipient would get.
  */
 
-const renderOptions: RenderOptions = { variableType: 'personalization' };
+const renderOptions: SharedRenderOptions = {
+	variableType: 'personalization',
+	organization: { theme: undefined, assetBaseUrl: undefined },
+};
 
 const CONTENT = JSON.stringify([
 	{ id: 'b1', type: 'text', content: { html: 'Hello world' } },
@@ -27,6 +30,7 @@ const CONTENT = JSON.stringify([
 const base = (overrides: Partial<TranslationBase> = {}): TranslationBase => ({
 	content: CONTENT,
 	subject: 'English subject',
+	previewText: undefined,
 	translations: {
 		de: {
 			subject: 'Deutscher Betreff',
@@ -146,12 +150,19 @@ describe('buildTranslationUpdate', () => {
 
 describe('buildLanguageAdd', () => {
 	it('renders the default content as the seeded language HTML, at the base revision', () => {
-		const write = buildLanguageAdd(base({ revision: 3 }), renderOptions);
+		const write = buildLanguageAdd(
+			base({ revision: 3, previewText: 'Default preview' }),
+			'ar',
+			renderOptions
+		);
 
 		expect(write.expectedContentRevision).toBe(3);
 		expect(write.rendererVersion).toBe(EMAIL_RENDERER_VERSION);
 		expect(write.htmlContent).toContain('Hello world');
 		expect(write.htmlContent).toContain('Click me');
+		// Declared as the language it is added for, with the default's preview line.
+		expect(write.htmlContent).toContain(' lang="ar" dir="rtl"');
+		expect(write.htmlContent).toContain('Default preview');
 	});
 });
 

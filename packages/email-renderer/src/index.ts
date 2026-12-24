@@ -4,6 +4,12 @@ export {
 	renderCanvasBlock,
 	canvasBlockStyles,
 } from './renderer';
+export { buildRenderOptions } from './renderOptions';
+export type {
+	EmailRenderSource,
+	OrganizationRenderSettings,
+	RenderOptionExtras,
+} from './renderOptions';
 export { renderAmpEmail } from './amp';
 export { diffEmails } from './diff';
 export type { EmailDiff, EmailDiffChange } from './diff';

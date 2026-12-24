@@ -50,6 +50,7 @@ import {
 	ifMatchRevision,
 	MAX_TEMPLATE_BODY_BYTES,
 	mayPublish,
+	loadThemeInAction,
 	prepareContent,
 	rateLimitedResponse,
 	readBlockEdit,
@@ -94,7 +95,7 @@ type PreparedWrite =
  * Check a decoded body the way the editor would before saving it, and
  * serialise it as the row stores it.
  */
-function prepareWrite(body: TransactionalEmailInput): PreparedWrite {
+async function prepareWrite(ctx: ActionCtx, body: TransactionalEmailInput): Promise<PreparedWrite> {
 	// Checked here as well as by the write, so a field name Convex cannot store
 	// is a 400 naming the variable rather than a refused mutation argument.
 	if (body.dataVariableExamples !== undefined) {
@@ -110,7 +111,7 @@ function prepareWrite(body: TransactionalEmailInput): PreparedWrite {
 		}
 	}
 
-	const content = prepareContent(body);
+	const content = prepareContent(body, 'data', await loadThemeInAction(ctx));
 	if (!content.ok) return content;
 	return {
 		ok: true,
@@ -171,7 +172,7 @@ export const createTransactionalEmail = createAuthenticatedHandler(
 				'slug'
 			);
 		}
-		const prepared = prepareWrite(decoded.value);
+		const prepared = await prepareWrite(ctx, decoded.value);
 		if (!prepared.ok) return prepared.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.transactionalEmails.createForApi, {
@@ -242,7 +243,7 @@ export const putTransactionalEmail = createAuthenticatedHandler(
 				'slug'
 			);
 		}
-		const prepared = prepareWrite(decoded.value);
+		const prepared = await prepareWrite(ctx, decoded.value);
 		if (!prepared.ok) return prepared.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.transactionalEmails.putForApi, {

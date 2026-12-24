@@ -5,6 +5,8 @@ import {
 	brandKitEmailTheme,
 	senderPostalAddress,
 } from '@owlat/shared/brandKit';
+import type { OrganizationRenderSettings } from '@owlat/email-renderer';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 
 /**
  * The organization's email theme and brand kit — the single source for every
@@ -12,6 +14,10 @@ import {
  * kit's projection (`brandKitEmailTheme`), the same one the server renders
  * stored emails with; before the kit loads, and on an instance that never
  * saved one, it is the shared defaults.
+ *
+ * `renderSettings` is the organization's share of a render
+ * (`buildRenderOptions`): that theme, and the address this instance is reached
+ * at, which stands for the server's SITE_URL.
  *
  * `brand` is what the email builder takes as `config.brand`: brand swatches in
  * every colour picker, the logo and footer Blocks and "Apply brand kit".
@@ -25,9 +31,13 @@ export function useEmailTheme() {
 	const emailTheme = computed(() =>
 		brandKitEmailTheme(brandKit.value?.design ?? DEFAULT_BRAND_KIT_DESIGN)
 	);
+	const renderSettings = computed<OrganizationRenderSettings>(() => ({
+		theme: emailTheme.value,
+		assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
+	}));
 	const brand = computed<EmailBuilderBrand | undefined>(() =>
 		brandKit.value ? { design: brandKit.value.design, logos: brandKit.value.logos } : undefined
 	);
 	const senderAddress = computed(() => senderPostalAddress(brandKit.value?.design));
-	return { emailTheme, brand, senderAddress };
+	return { emailTheme, renderSettings, brand, senderAddress };
 }

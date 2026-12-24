@@ -2,6 +2,7 @@ import type { EditorBlock } from '@owlat/shared';
 import { renderEmailHtml } from './renderer';
 import { renderAmpEmail } from './amp';
 import { resolvePlainText } from './plaintext';
+import { buildRenderOptions } from './renderOptions';
 
 /**
  * The ONE place a Postbox draft becomes wire bodies.
@@ -92,7 +93,13 @@ export function renderDraftBodies(
 	draft: DraftBodySource,
 	options: RenderDraftBodiesOptions = {}
 ): DraftBodies {
-	const renderOptions = { darkMode: options.darkMode ?? false };
+	// A draft stores neither a language nor a preview line, and its mail goes out
+	// in the renderer's default theme.
+	const renderOptions = buildRenderOptions(
+		{ variableType: 'personalization', language: undefined, previewText: undefined },
+		{ theme: undefined, assetBaseUrl: undefined },
+		{ darkMode: options.darkMode ?? false }
+	);
 	const wantsFull =
 		draft.composerMode === 'full' ||
 		(!draft.composerMode && draft.bodyBlocks && draft.bodyBlocks !== '[]');

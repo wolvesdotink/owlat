@@ -14,7 +14,7 @@ import {
 	requireTranslationOverlays,
 	type StoredTranslationOverlay,
 } from '~/utils/translationOverlays';
-import { useEmailHtmlRendering, type RenderOptions } from './useEmailHtmlRendering';
+import { useEmailHtmlRendering, type SharedRenderOptions } from './useEmailHtmlRendering';
 
 /**
  * The delivery HTML behind a template Settings save. The send path delivers a
@@ -33,6 +33,7 @@ export interface SettingsLanguageState {
 	/** Default-language block JSON; every language is rendered on its structure. */
 	content: string;
 	subject: string;
+	previewText: string | undefined;
 	defaultLanguage: string;
 	supportedLanguages: string[];
 	translations: Record<string, SettingsOverlay>;
@@ -108,7 +109,7 @@ function overlaid(content: string, overlay: SettingsOverlay | undefined): Editor
  */
 export function renderHtmlTranslations(
 	state: SettingsLanguageState,
-	renderOptions: RenderOptions
+	renderOptions: SharedRenderOptions
 ): string {
 	const { renderBlocksToHtml } = useEmailHtmlRendering();
 	const rendered: Record<string, { htmlContent: string; subject: string }> = {};
@@ -118,7 +119,8 @@ export function renderHtmlTranslations(
 		rendered[language] = {
 			htmlContent: renderBlocksToHtml(overlaid(state.content, overlay), {
 				...renderOptions,
-				lang: language,
+				language,
+				previewText: overlay?.previewText || state.previewText,
 			}),
 			subject: overlay?.subject?.trim() || state.subject,
 		};
@@ -150,6 +152,7 @@ export function promoteLanguage(
 	return {
 		content,
 		subject: promoted.subject ?? '',
+		previewText: promoted.previewText,
 		defaultLanguage: language,
 		supportedLanguages: [
 			...state.supportedLanguages,
@@ -161,6 +164,7 @@ export function promoteLanguage(
 			...others,
 			[state.defaultLanguage]: {
 				subject: state.subject,
+				previewText: state.previewText,
 				blocks: rekey(extractTranslatableContent(state.content)),
 			},
 		},
@@ -176,13 +180,17 @@ export function renderSwappedDelivery(
 	state: SettingsLanguageState,
 	language: string,
 	plainTextOverride: string | undefined,
-	renderOptions: RenderOptions
+	renderOptions: SharedRenderOptions
 ): SwappedDelivery {
 	const { renderBlocksToHtml, renderBlocksToPlainText } = useEmailHtmlRendering();
 	const swapped = promoteLanguage(state, language);
 	const blocks = parseStoredBlocks(swapped.content);
 	return {
-		htmlContent: renderBlocksToHtml(blocks, { ...renderOptions, lang: language }),
+		htmlContent: renderBlocksToHtml(blocks, {
+			...renderOptions,
+			language,
+			previewText: swapped.previewText,
+		}),
 		plainTextContent: renderBlocksToPlainText(blocks, plainTextOverride),
 		htmlTranslations: renderHtmlTranslations(swapped, renderOptions),
 		rendererVersion: EMAIL_RENDERER_VERSION,
