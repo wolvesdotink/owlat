@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 19 since the hosted social icons fill their whole image', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(19);
+	it('is 20 since no element needs box-sizing', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(20);
 	});
 });
 
