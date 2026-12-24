@@ -65,9 +65,13 @@ export function useCsvImportCompletion(
 					})
 		);
 	});
+	const leftOutCount = computed(() => csvImport.addressCheck.leftOutRows.value.length);
 	const downloadableErrorRows = computed(() => [
 		...errorRows.value,
 		...notImportedErrorLines.value,
+		...csvImport.addressCheck.leftOutRows.value.map((leftOut) =>
+			t('components.contacts.csvImportModal.complete.leftOutRow', { ...leftOut })
+		),
 	]);
 
 	/**
@@ -135,11 +139,15 @@ export function useCsvImportCompletion(
 	 * The distinct addresses this import carried, in file order. The results only
 	 * carry counts, so the rows are re-derived from the parsed file — `close()` is
 	 * what clears it, and the complete step is still open. Rows a failed batch left
-	 * behind are left out: `importBatch` would create them, which is the retry's
-	 * job, not a topic assignment's.
+	 * behind, and rows the operator left out, are not among them: `importBatch`
+	 * would create them, which is not a topic assignment's job.
 	 */
 	const importedEmails = computed(() => {
-		const notImported = new Set(csvImport.notImportedRows.value.map((r) => r.row));
+		const notImported = new Set(
+			[...csvImport.notImportedRows.value, ...csvImport.addressCheck.leftOutRows.value].map(
+				(r) => r.row
+			)
+		);
 		const seen = new Set<string>();
 		const emails: string[] = [];
 		for (const { row, contact } of csvImport.preparedRows.value) {
@@ -209,6 +217,7 @@ export function useCsvImportCompletion(
 		failedCount,
 		failedBatchRows,
 		unsentRows,
+		leftOutCount,
 		downloadableErrorRows,
 		downloadErrorRows,
 		importedTopicId,

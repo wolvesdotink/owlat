@@ -494,4 +494,11 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		period: MINUTE,
 		capacity: 3,
 	},
+
+	// CSV import domain check, per user: up to 250 domains a call, at most 20 calls a file.
+	importDomainCheck: {
+		kind: 'token bucket',
+		rate: 40,
+		period: MINUTE,
+	},
 });

@@ -54,6 +54,14 @@ export type ImportBatchFn = (
 
 export type RegisterPropertiesFn = (keys: string[]) => Promise<PreparationOutcome>;
 
+/**
+ * Which of these domains cannot receive mail, and which gave no answer. `null`
+ * when the check itself failed. Domains in neither list can receive mail.
+ */
+export type CheckDomainsFn = (
+	domains: string[]
+) => Promise<{ undeliverable: string[]; unknown: string[] } | null>;
+
 /** A CSV data row that did not reach the backend, or reached it in a batch that failed. */
 export interface NotImportedRow {
 	/** 1-based data-row number, the numbering the preview's warnings use. */

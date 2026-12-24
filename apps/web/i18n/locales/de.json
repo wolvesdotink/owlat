@@ -2242,6 +2242,19 @@
 				"limitNote": "Es werden die ersten {count} Einträge angezeigt."
 			},
 			"csvImportModal": {
+				"addressCheck": {
+					"title": "Adressprüfung",
+					"checking": "Es wird geprüft, welche Domains E-Mails empfangen können. Du kannst importieren, ohne zu warten.",
+					"clean": "Keine Probleme gefunden.",
+					"undeliverable": "{count} Adresse nutzt eine Domain, die keine E-Mails empfangen kann. Mails dorthin kämen zurück. | {count} Adressen nutzen eine Domain, die keine E-Mails empfangen kann. Mails dorthin kämen zurück.",
+					"domainEntry": "{domain} ({count})",
+					"leaveOut": "Diese Adresse auslassen | Diese {count} Adressen auslassen",
+					"typos": "{count} Adresse enthält vermutlich einen Tippfehler | {count} Adressen enthalten vermutlich einen Tippfehler",
+					"typoEntry": "{domain} ({count}): meintest du {suggested}?",
+					"typoHint": "Adressen werden so importiert, wie sie in der Datei stehen. Zum Korrigieren ändere die Datei und lade sie erneut hoch.",
+					"roles": "{count} Adresse gehört zu einer Funktion, etwa info{'@'} oder noreply{'@'}. Mails dorthin führen öfter zu Beschwerden und kommen öfter zurück. | {count} Adressen gehören zu einer Funktion, etwa info{'@'} oder noreply{'@'}. Mails dorthin führen öfter zu Beschwerden und kommen öfter zurück.",
+					"unknown": "{count} Adresse konnte nicht geprüft werden. Sie wird wie die anderen importiert. | {count} Adressen konnten nicht geprüft werden. Sie werden wie die anderen importiert."
+				},
 				"complete": {
 					"addToTopic": "Zu Thema hinzufügen",
 					"addToTopicOperation": "Kontakte zu Thema hinzufügen",
@@ -2256,6 +2269,8 @@
 					"imported": "Importiert",
 					"incompleteTitle": "Import unvollständig",
 					"keptUnsubscribed": "{count} Kontakt bleibt abgemeldet. Ein Import meldet niemanden wieder an, der sich abgemeldet hat. | {count} Kontakte bleiben abgemeldet. Ein Import meldet niemanden wieder an, der sich abgemeldet hat.",
+					"leftOut": "{count} Adresse wurde ausgelassen, weil ihre Domain keine E-Mails empfangen kann. Sie zählt als übersprungen. | {count} Adressen wurden ausgelassen, weil ihre Domain keine E-Mails empfangen kann. Sie zählen als übersprungen.",
+					"leftOutRow": "Ausgelassen (Zeile {row}): {email} – Domain kann keine E-Mails empfangen",
 					"notImportedRow": "Nicht importiert (Zeile {row}): {email} – {reason}",
 					"notImportedSummary": "{processed} von {total} Zeilen verarbeitet. {count} Zeile wurde nicht importiert. | {processed} von {total} Zeilen verarbeitet. {count} Zeilen wurden nicht importiert.",
 					"notSent": "Zeile {first} wurde nach dem Fehler nicht gesendet. | Zeilen {first}–{last} wurden nach dem Fehler nicht gesendet.",
