@@ -31,7 +31,11 @@ import { liveNotices, readPendingReview } from './clarificationHold';
 import { countPendingReview } from './reviewQueueCount';
 import { redactContactCapabilityFields } from '../contacts/listing';
 import { openConversationThreadPreview } from '../lib/messageBody';
-import { openInboundMessageRows, reviewQueueMessage } from '../lib/messageBodyInbound';
+import {
+	adminListMessage,
+	openInboundMessageRows,
+	reviewQueueMessage,
+} from '../lib/messageBodyInbound';
 
 /**
  * Enrich a loaded page of threads for the team-inbox list DNA. Shared by the
@@ -320,6 +324,16 @@ export const countReviewQueue = publicQuery({
 	},
 });
 
+/** The newest messages stopped in a state, as the admin lists show them. */
+async function newestInStatus(ctx: QueryCtx, status: 'quarantined' | 'failed', limit = 50) {
+	const rows = await ctx.db
+		.query('inboundMessages')
+		.withIndex('by_processing_status', (q) => q.eq('processingStatus', status))
+		.order('desc')
+		.take(limit);
+	return await Promise.all(rows.map(adminListMessage));
+}
+
 /**
  * Get quarantined messages for admin review
  */
@@ -332,15 +346,7 @@ export const getQuarantined = publicQuery({
 		const session = await getBetterAuthSessionWithRole(ctx);
 		if (!isSharedInboxReader(session)) return [];
 
-		const limit = args.limit ?? 50;
-
-		const quarantined = await ctx.db
-			.query('inboundMessages')
-			.withIndex('by_processing_status', (q) => q.eq('processingStatus', 'quarantined'))
-			.order('desc')
-			.take(limit);
-
-		return openInboundMessageRows(quarantined);
+		return await newestInStatus(ctx, 'quarantined', args.limit);
 	},
 });
 
@@ -362,15 +368,7 @@ export const getFailed = publicQuery({
 		const session = await getBetterAuthSessionWithRole(ctx);
 		if (!isSharedInboxReader(session)) return [];
 
-		const limit = args.limit ?? 50;
-
-		const failed = await ctx.db
-			.query('inboundMessages')
-			.withIndex('by_processing_status', (q) => q.eq('processingStatus', 'failed'))
-			.order('desc')
-			.take(limit);
-
-		return openInboundMessageRows(failed);
+		return await newestInStatus(ctx, 'failed', args.limit);
 	},
 });
 
