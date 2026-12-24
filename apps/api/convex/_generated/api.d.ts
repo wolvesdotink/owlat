@@ -590,6 +590,7 @@ import type * as delivery_sendComposition_trackingUrl from "../delivery/sendComp
 import type * as delivery_sendComposition_transactional_index from "../delivery/sendComposition/transactional/index.js";
 import type * as delivery_sendComposition_transform from "../delivery/sendComposition/transform.js";
 import type * as delivery_sendComposition_types from "../delivery/sendComposition/types.js";
+import type * as delivery_sendComposition_urlVariables from "../delivery/sendComposition/urlVariables.js";
 import type * as delivery_sendEngagement from "../delivery/sendEngagement.js";
 import type * as delivery_sendFailures from "../delivery/sendFailures.js";
 import type * as delivery_sendIntakeGates from "../delivery/sendIntakeGates.js";
@@ -928,6 +929,7 @@ import type * as lib_adminRequests from "../lib/adminRequests.js";
 import type * as lib_agentConfigDefaults from "../lib/agentConfigDefaults.js";
 import type * as lib_aiNotConfigured from "../lib/aiNotConfigured.js";
 import type * as lib_aiProviderSecrets from "../lib/aiProviderSecrets.js";
+import type * as lib_aiRateLimits from "../lib/aiRateLimits.js";
 import type * as lib_aiRouting_admissionRules from "../lib/aiRouting/admissionRules.js";
 import type * as lib_aiRouting_batchConsumers from "../lib/aiRouting/batchConsumers.js";
 import type * as lib_aiRouting_embedderForSpace from "../lib/aiRouting/embedderForSpace.js";
@@ -2799,6 +2801,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/sendComposition/transactional/index": typeof delivery_sendComposition_transactional_index;
 	"delivery/sendComposition/transform": typeof delivery_sendComposition_transform;
 	"delivery/sendComposition/types": typeof delivery_sendComposition_types;
+	"delivery/sendComposition/urlVariables": typeof delivery_sendComposition_urlVariables;
 	"delivery/sendEngagement": typeof delivery_sendEngagement;
 	"delivery/sendFailures": typeof delivery_sendFailures;
 	"delivery/sendIntakeGates": typeof delivery_sendIntakeGates;
@@ -3150,6 +3153,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/agentConfigDefaults": typeof lib_agentConfigDefaults;
 	"lib/aiNotConfigured": typeof lib_aiNotConfigured;
 	"lib/aiProviderSecrets": typeof lib_aiProviderSecrets;
+	"lib/aiRateLimits": typeof lib_aiRateLimits;
 	"lib/aiRouting/admissionRules": typeof lib_aiRouting_admissionRules;
 	"lib/aiRouting/batchConsumers": typeof lib_aiRouting_batchConsumers;
 	"lib/aiRouting/embedderForSpace": typeof lib_aiRouting_embedderForSpace;

@@ -66,10 +66,15 @@ export function containsTemplateVariable(value: string | undefined | null): bool
 	return new RegExp(TOKEN_SOURCE).test(value);
 }
 
-/** One token as written: its name and, when it declared one, its fallback as text. */
+/**
+ * One token as written: its name, its fallback as text when it declared one,
+ * and its place in the string (`end` is just after it).
+ */
 export interface TemplateVariableToken {
 	name: string;
 	fallback: string | undefined;
+	start: number;
+	end: number;
 }
 
 /** Every token in `value`, in order of appearance, duplicates included. */
@@ -81,6 +86,8 @@ export function matchTemplateVariables(
 	return [...value.matchAll(templateVariablePattern(syntax))].map((match) => ({
 		name: match[1]!,
 		fallback: fallbackText(match[2], syntax),
+		start: match.index,
+		end: match.index + match[0].length,
 	}));
 }
 
