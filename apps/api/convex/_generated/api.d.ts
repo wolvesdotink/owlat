@@ -929,6 +929,7 @@ import type * as lib_adminRequests from "../lib/adminRequests.js";
 import type * as lib_agentConfigDefaults from "../lib/agentConfigDefaults.js";
 import type * as lib_aiNotConfigured from "../lib/aiNotConfigured.js";
 import type * as lib_aiProviderSecrets from "../lib/aiProviderSecrets.js";
+import type * as lib_aiRateLimits from "../lib/aiRateLimits.js";
 import type * as lib_aiRouting_admissionRules from "../lib/aiRouting/admissionRules.js";
 import type * as lib_aiRouting_batchConsumers from "../lib/aiRouting/batchConsumers.js";
 import type * as lib_aiRouting_embedderForSpace from "../lib/aiRouting/embedderForSpace.js";
@@ -3152,6 +3153,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/agentConfigDefaults": typeof lib_agentConfigDefaults;
 	"lib/aiNotConfigured": typeof lib_aiNotConfigured;
 	"lib/aiProviderSecrets": typeof lib_aiProviderSecrets;
+	"lib/aiRateLimits": typeof lib_aiRateLimits;
 	"lib/aiRouting/admissionRules": typeof lib_aiRouting_admissionRules;
 	"lib/aiRouting/batchConsumers": typeof lib_aiRouting_batchConsumers;
 	"lib/aiRouting/embedderForSpace": typeof lib_aiRouting_embedderForSpace;
