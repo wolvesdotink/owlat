@@ -34,9 +34,8 @@ import {
 	type MtaContentScreeningRequest,
 } from '@owlat/mta-protocol/contentScreening';
 import type { MtaConfig } from '../config.js';
+import { lazyClamClient, validateFileBytes } from '../intelligence/attachmentScan.js';
 import { previewScreening } from '../intelligence/contentScreening.js';
-import { validateFile } from '@owlat/email-scanner/files';
-import { createClamClient, type ClamClient } from '@owlat/email-scanner/clamav';
 import { MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import { logger } from '../monitoring/logger.js';
 import { masterKeyAuth } from '../auth/masterKeyAuth.js';
@@ -104,32 +103,7 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 	// All scan routes require the master key (constant-time compare)
 	app.use('*', masterKeyAuth(config));
 
-	// The address is validated at config load (boot); the client itself is lazy
-	// and starts health checks on the first request.
-	const { host: clamHost, port: clamPort } = config.clamav;
-	let clamClient: ClamClient | null = null;
-
-	function getClamClient(): ClamClient {
-		if (!clamClient) {
-			clamClient = createClamClient({
-				host: clamHost,
-				port: clamPort,
-				failOpen: true,
-				poolSize: 3,
-				scanTimeout: 30000,
-				connectTimeout: 5000,
-				logger: (level, message, meta) => {
-					if (level === 'error') logger.error(meta ?? {}, message);
-					else if (level === 'warn') logger.warn(meta ?? {}, message);
-					else logger.info(meta ?? {}, message);
-				},
-			});
-
-			clamClient.start();
-			logger.info({ host: clamHost, port: clamPort }, 'ClamAV client initialized');
-		}
-		return clamClient;
-	}
+	const getClamClient = lazyClamClient(config);
 
 	// POST /scan/attachment
 	app.post('/attachment', async (c) => {
@@ -156,13 +130,9 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 		}
 
 		const buffer = Buffer.from(body);
-		const firstBytes = new Uint8Array(buffer.subarray(0, 32));
-		// Probe the ISO 9660 descriptor at offset 0x8001 to catch renamed ISOs.
-		const isoProbe =
-			buffer.length >= 0x8006 ? new Uint8Array(buffer.subarray(0x8001, 0x8006)) : undefined;
 
 		// Step 1: File type validation (fast, pure TS)
-		const fileValidation = validateFile(filename, firstBytes, undefined, buffer.length, isoProbe);
+		const fileValidation = validateFileBytes(filename, buffer);
 
 		if (!fileValidation.allowed) {
 			logger.warn(

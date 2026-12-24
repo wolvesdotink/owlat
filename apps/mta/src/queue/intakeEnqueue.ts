@@ -40,6 +40,17 @@ async function markAccepted(
 	);
 }
 
+/** Whether this intake is in the queue already, or was taken from it by a worker. */
+export async function isIntakeCommitted(
+	queue: ReconciledIntakeQueue,
+	redis: Redis,
+	intakeReceiptId: string,
+	messageId: string
+): Promise<boolean> {
+	const hasReceipt = await redis.exists(intakeReceiptKey(intakeReceiptId));
+	return hasReceipt === 1 && (await isCommitted(queue, redis, intakeReceiptId, messageId));
+}
+
 async function isCommitted(
 	queue: ReconciledIntakeQueue,
 	redis: Redis,

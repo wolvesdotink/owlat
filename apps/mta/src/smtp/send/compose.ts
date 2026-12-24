@@ -239,6 +239,11 @@ function composeStructured(
 	});
 }
 
+function hasDate(message: Buffer): boolean {
+	const headerEnd = message.indexOf('\r\n\r\n');
+	return /^date[ \t]*:/im.test(message.toString('latin1', 0, Math.max(0, headerEnd)));
+}
+
 /** The unsigned message a job sends. */
 async function unsignedBytes(
 	job: EmailJob,
@@ -250,7 +255,14 @@ async function unsignedBytes(
 	if (job.sealedMimeBase64) return Buffer.from(job.sealedMimeBase64, 'base64');
 	if (job.contentId) {
 		const message = await readContent(redis, job.contentId);
-		return withOwnHeaders(message, { ...tracingHeaders(job), ...feedbackHeaders });
+		return withOwnHeaders(message, {
+			// A mail client may leave the Date out. The job's own date is the same for
+			// every attempt; one written when the client submits would differ when it
+			// submits again.
+			...(hasDate(message) ? {} : { Date: identity.date.toUTCString().replace(/GMT$/, '+0000') }),
+			...tracingHeaders(job),
+			...feedbackHeaders,
+		});
 	}
 	return composeStructured(job, identity, verpAddress, feedbackHeaders).raw;
 }
