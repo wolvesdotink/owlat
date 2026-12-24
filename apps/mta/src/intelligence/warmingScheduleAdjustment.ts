@@ -37,9 +37,9 @@ export type WarmingScheduleAdjustment = 'halted' | 'decelerated' | 'held' | 'adv
  * Apply exactly one schedule adjustment: step back (and halt, past the critical
  * thresholds), hold, accelerate, or the normal one-day advance.
  *
- * A halt is a step back that also freezes the schedule: `plateau` keeps sending
- * at the lowered cap, and only `cleanDaysToResume` days below the step-back
- * thresholds let it grow again.
+ * A halt also freezes the schedule: `plateau` keeps sending at the lowered cap,
+ * and only `cleanDaysToResume` days below the step-back thresholds let it grow
+ * again.
  */
 export async function applyWarmingScheduleAdjustment(
 	redis: Redis,
@@ -84,10 +84,16 @@ export async function applyWarmingScheduleAdjustment(
 					deceleration.scheduleDayMultiplier
 			)
 		);
-		const newCap = Math.max(
+		const reducedCap = Math.max(
 			deceleration.minimumCap,
 			Math.floor(enforcedCap * deceleration.capMultiplier)
 		);
+		const phase = isCritical ? 'plateau' : state.phase;
+		// A frozen cap must be the one its schedule day publishes. Convex derives the
+		// cap from the day alone, and the advance that ends the halt continues from
+		// the day, so a higher cap here would drop on a clean day.
+		const newCap =
+			phase === 'plateau' ? Math.min(reducedCap, getWarmingCapForDay(newDay)) : reducedCap;
 
 		await redis.hset(
 			hashKey,
@@ -100,7 +106,7 @@ export async function applyWarmingScheduleAdjustment(
 			'deferralRate',
 			String(deferralRate),
 			'phase',
-			isCritical ? 'plateau' : state.phase,
+			phase,
 			'haltCleanDays',
 			'0'
 		);

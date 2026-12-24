@@ -649,9 +649,7 @@ describe('warming', () => {
 			expect(await getWarmingState(redis, ip)).toMatchObject({
 				currentDay: 15,
 				phase: 'plateau',
-				dailyCap: Math.floor(
-					LAST_FINITE_WARMING_CAP * ADAPTIVE_WARMING_POLICY.deceleration.capMultiplier
-				),
+				dailyCap: getWarmingCapForDay(15),
 			});
 		});
 
@@ -915,7 +913,7 @@ describe('warming', () => {
 			expect(await getWarmingState(redis, ip)).toMatchObject({
 				phase: 'plateau',
 				currentDay: 5,
-				dailyCap: 2100,
+				dailyCap: getWarmingCapForDay(5),
 				bounceRate: 1,
 			});
 			expect(notifyConvex).toHaveBeenCalledTimes(1);
@@ -956,13 +954,18 @@ describe('warming', () => {
 				expect(await getWarmingState(redis, ip)).toMatchObject({
 					phase: 'plateau',
 					currentDay: 5,
-					dailyCap: 2100,
+					dailyCap: getWarmingCapForDay(5),
 				});
 			}
 			await runDay(1 + halt.cleanDaysToResume, { sent: 60 });
 			expect((await getWarmingState(redis, ip))?.phase).toBe('plateau');
 			await runDay(2 + halt.cleanDaysToResume, {});
-			expect(await getWarmingState(redis, ip)).toMatchObject({ phase: 'ramp', currentDay: 6 });
+			// The clean day that ends the halt never lowers the cap.
+			expect(await getWarmingState(redis, ip)).toMatchObject({
+				phase: 'ramp',
+				currentDay: 6,
+				dailyCap: getWarmingCapForDay(6),
+			});
 		});
 
 		it('restarts the clean-day count and stays halted when a day is bad again', async () => {
@@ -978,6 +981,7 @@ describe('warming', () => {
 			expect(await getWarmingState(redis, ip)).toMatchObject({
 				phase: 'plateau',
 				currentDay: 5,
+				dailyCap: getWarmingCapForDay(5),
 				haltCleanDays: 2,
 			});
 		});
