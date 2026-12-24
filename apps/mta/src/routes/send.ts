@@ -360,7 +360,12 @@ export function createSendHandler(
 				log.info({ jobId: queueIdentity }, 'Duplicate work attempt — skipping');
 				return accepted(c, { success: true, id: body.messageId, deduplicated: true });
 			}
-			const queued = typeof queue.getJob === 'function' ? await queue.getJob(queueIdentity) : null;
+			// It rejects for a job the queue does not hold. Failing here would leave a
+			// reservation that a crash orphaned unanswerable until it expires.
+			const queued =
+				typeof queue.getJob === 'function'
+					? await queue.getJob(queueIdentity).catch(() => null)
+					: null;
 			if (queued && (!existing || existing.messageId === body.messageId)) {
 				await redis.set(dedupKey, acceptedReceipt, 'PX', GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
 			}
