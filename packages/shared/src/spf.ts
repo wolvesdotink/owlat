@@ -44,7 +44,7 @@ export type SpfAllQualifier = '-all' | '~all' | '?all' | '+all';
  * qualifier. Case-insensitive; the result is lowercased.
  *
  * The one reading of "what does this record do with everyone else" for the
- * deliverability checklist's strict-policy check and its hardened-value hint.
+ * value the deliverability checklist tells the operator to publish.
  */
 export function spfTrailingAllQualifier(record: string): SpfAllQualifier | null {
 	if (!isSpfRecord(record)) return null;

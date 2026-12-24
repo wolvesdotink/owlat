@@ -20792,7 +20792,7 @@
 						"title": "Halte Beschwerden unter den Grenzwerten der Empfänger"
 					},
 					"spf": {
-						"impact": "SPF autorisiert Owlat und weist unbefugte Absender ab, die deine Domain verwenden.",
+						"impact": "SPF autorisiert Owlat und hilft Empfängern, andere Absender zu erkennen, die deine Domain verwenden.",
 						"title": "Teile der Welt mit, wer für deine Domain senden darf"
 					},
 					"tls_rpt": {

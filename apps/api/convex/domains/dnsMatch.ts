@@ -114,20 +114,21 @@ const SPF_MIN_VERIFIABLE_ALL_STRICTNESS = 2;
 
 /**
  * True when `published` is an SPF record that authorises everything the
- * `expected` record authorises, with a terminal policy at least as strict:
+ * `expected` record authorises and turns everyone else away:
  *
  *   - every expected term other than its `all` (mechanisms and modifiers,
  *     `redirect=` included, compared literally) appears in the published
  *     record before its first `all`. Receivers stop at that `all`
  *     (RFC 7208 §4.6.2), so a mechanism after it authorises nothing. Extra
  *     mechanisms (a domain that also sends through another provider) are fine;
- *   - when the expected record ends in an `all`, the published one has an
- *     `all` at least as strict: `-all` satisfies a generated `~all`, a
- *     generated `-all` needs `-all`;
+ *   - when the expected record ends in an `all`, the published one has one
+ *     too, and `~all` and `-all` both do, whichever was generated. Merging our
+ *     mechanisms into an operator's existing record keeps that record's
+ *     qualifier, so requiring ours would refuse the merge we suggest;
  *   - a published `+all`, bare `all` or `?all` term anywhere never verifies.
  *
  * The Domains verifier and the deliverability checklist both judge SPF with
- * this one function; the checklist adds its own `-all` requirement on top.
+ * this one function.
  */
 export function spfRecordMatches(published: string, expected: string): boolean {
 	const expectedTerms = parseSpfTerms(expected);
@@ -148,18 +149,15 @@ export function spfRecordMatches(published: string, expected: string): boolean {
 		allIndex === -1 ? publishedTerms : publishedTerms.slice(0, allIndex)
 	);
 
-	let expectedAll: number | null = null;
+	let expectsAll = false;
 	for (const term of expectedTerms) {
-		const strictness = spfAllStrictness(term);
-		if (strictness !== null) {
-			expectedAll ??= strictness;
+		if (spfAllStrictness(term) !== null) {
+			expectsAll = true;
 			continue;
 		}
 		if (!evaluatedTerms.has(term)) return false;
 	}
-	if (expectedAll === null) return true;
-	const effectiveAll = allIndex === -1 ? null : (publishedAll[allIndex] ?? null);
-	return effectiveAll !== null && effectiveAll >= expectedAll;
+	return !expectsAll || allIndex !== -1;
 }
 
 const DMARC_POLICY_STRICTNESS: Readonly<Record<string, number>> = {

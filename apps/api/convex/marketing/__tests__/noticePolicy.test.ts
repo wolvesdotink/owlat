@@ -203,12 +203,12 @@ describe('marketing push copy', () => {
 		).toBe('Welcome: 12 stalled contacts');
 		expect(
 			marketingPayload(
-				notice({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with -all' }),
+				notice({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with ~all or -all' }),
 				'en',
 				false,
 				0
 			).body
-		).toBe('mail.example.com: SPF with -all check failed');
+		).toBe('mail.example.com: SPF with ~all or -all check failed');
 	});
 
 	it('names who wrote to postmaster or abuse, except on a private lock screen', () => {

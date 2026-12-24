@@ -77,8 +77,8 @@ describe('presentMarketingNotice', () => {
 
 	it('names the failing DNS check when it is known', () => {
 		expect(
-			render({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with -all' }).body
-		).toBe('mail.example.com: SPF with -all check failed');
+			render({ kind: 'domain_dns', name: 'mail.example.com', detail: 'SPF with ~all or -all' }).body
+		).toBe('mail.example.com: SPF with ~all or -all check failed');
 		expect(render({ kind: 'domain_dns', name: 'mail.example.com' }).body).toBe(
 			'mail.example.com: a DNS check failed'
 		);

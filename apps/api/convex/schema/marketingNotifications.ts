@@ -58,7 +58,7 @@ export const marketingNotificationTables = {
 		// Automation stalled: runs ended.
 		count: v.optional(v.number()),
 		// Domain DNS and deliverability alert: the failing check's protocol
-		// label ("SPF with -all", "Outbound SMTP port 25"). Postmaster mail:
+		// label ("SPF with ~all or -all", "Outbound SMTP port 25"). Postmaster mail:
 		// the sender's address.
 		detail: v.optional(v.string()),
 		// Campaign reminder: the start the reminder is for.
