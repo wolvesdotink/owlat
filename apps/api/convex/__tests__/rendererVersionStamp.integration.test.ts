@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 21 since the CSS resets stay in the head', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(21);
+	it('is 22 since a gradient has a solid colour under it', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(22);
 	});
 });
 

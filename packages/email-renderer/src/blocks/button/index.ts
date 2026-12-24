@@ -9,9 +9,9 @@ import { fullSupport, type ButtonBlockContent } from '@owlat/shared';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { BlockModule, Placement } from '../_module';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
-import { gradientToCss } from '../../helpers/gradient';
+import { gradientFallbackColor, gradientToCss } from '../../helpers/gradient';
 import { wrapNestedItem } from '../../helpers/table';
-import { px as toPx } from '../../helpers/padding';
+import { getSectionBackground, px as toPx } from '../../helpers/padding';
 import { DEFAULT_BUTTON_FONT_SIZE, outlookButtonShell } from './outlook';
 import { escapeAttr, escapeCss, escapeHtml, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
@@ -34,6 +34,13 @@ export interface ButtonRenderOptions {
 	fontFamily?: string;
 }
 
+/** The button with a solid colour under its gradient, unless the author set one. */
+const withFill = (content: ButtonBlockContent): ButtonBlockContent => {
+	if (getSectionBackground(content)) return content;
+	const fallback = gradientFallbackColor(content.backgroundGradient, [content.textColor]);
+	return fallback ? { ...content, backgroundColor: fallback } : content;
+};
+
 /**
  * Render the button inner HTML (the anchor in its Outlook and regular shells).
  * Returned at root placement directly; at column/container placement the
@@ -42,12 +49,13 @@ export interface ButtonRenderOptions {
  * Exported because the XSS regression suite asserts on the inner output.
  */
 export const renderButtonContent = (
-	content: ButtonBlockContent,
+	authored: ButtonBlockContent,
 	{
 		availableWidth = DEFAULT_EMAIL_BASE_WIDTH,
 		fontFamily: themeFont = DEFAULT_EMAIL_THEME.fontFamily,
 	}: ButtonRenderOptions = {}
 ): string => {
+	const content = withFill(authored);
 	const tableAlign = content.align === 'full' ? 'center' : escapeAttr(content.align);
 	// The anchor carries the horizontal padding, so a percentage on it would
 	// pass its cell by twice that padding. Where the table has the width, a
@@ -406,7 +414,7 @@ export const buttonModule: BlockModule<'button'> = {
 				severity: 'warning',
 				code: 'OUTLOOK_GRADIENT_BUTTON',
 				message:
-					'Button has a gradient background — Outlook on Windows shows it only on a full-width button or one with a set width, when the label has no variable and fits on one line. Other buttons use the solid backgroundColor.',
+					'Button has a gradient background — Outlook on Windows shows it only on a full-width button or one with a set width, when the label has no variable and fits on one line. Other buttons show a solid color.',
 			});
 			checkGradientStopLimit(content.backgroundGradient, block.id, 'button', ctx.issues);
 		}
