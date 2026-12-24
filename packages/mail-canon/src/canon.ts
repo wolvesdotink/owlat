@@ -68,10 +68,12 @@ export function canonicalizeHeaderField(field: string, mode: Canonicalization): 
 		return field.trim().toLowerCase();
 	}
 
-	const name = field
-		.slice(0, colon)
-		.replace(/[ \t]+$/, '')
-		.toLowerCase();
+	// Walk back over the blanks instead of matching `[ \t]+$`, which retries from
+	// every blank of a run that something else follows: a header name is the
+	// sender's to choose, and that cost grows with the square of its length.
+	let nameEnd = colon;
+	while (nameEnd > 0 && ' \t'.includes(field.charAt(nameEnd - 1))) nameEnd -= 1;
+	const name = field.slice(0, nameEnd).toLowerCase();
 	const value = field
 		.slice(colon + 1)
 		// Unfold: continuation CRLFs (and stray CR / LF) vanish.
