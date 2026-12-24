@@ -24,7 +24,7 @@ import type { QueryCtx } from '../../_generated/server';
 import { loadAccessibleMailboxes } from '../permissions';
 import { isMessageSnoozed } from '../../lib/mailSnooze';
 import { readSession } from './shared';
-import { openMailDraftBody } from '../../lib/messageBody';
+import { draftListRow } from '../draftQueries';
 import { attachThreadState, type MailListRow, type RowThreadState } from './rowThreadState';
 import type { SenderLogoField } from '../senderLogos/cache';
 import {
@@ -189,6 +189,6 @@ export const listDrafts = publicQuery({
 		// No cap on the merge: each mailbox is already held to its own bound, and
 		// a global one would hide drafts no other view reaches.
 		drafts.sort((a, b) => b.lastEditedAt - a.lastEditedAt);
-		return await Promise.all(drafts.map((draft) => openMailDraftBody(draft)));
+		return await Promise.all(drafts.map((draft) => draftListRow(draft)));
 	},
 });
