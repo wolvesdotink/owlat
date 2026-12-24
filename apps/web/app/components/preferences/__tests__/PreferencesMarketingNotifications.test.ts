@@ -76,7 +76,7 @@ describe('PreferencesMarketingNotifications', () => {
 		};
 		const w = mountCard();
 		const labels = w.findAll('label').map((label) => label.text());
-		expect(labels).toEqual(['Campaign finished', 'Scheduled campaign about to send']);
+		expect(labels).toEqual(['Campaign finished or paused', 'Scheduled campaign about to send']);
 		expect((w.get('#marketing-notify-campaignFinished').element as HTMLInputElement).checked).toBe(
 			true
 		);

@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { v, type Infer } from 'convex/values';
 
 /**
  * The per-campaign send counters that are write-sharded: each recipient event
@@ -19,6 +19,10 @@ import { v } from 'convex/values';
  *   followed. Those requests never count into `statsClicked`; a later reader
  *   click of the same send still does, so the two can overlap. See
  *   `delivery/automatedClicks.ts`.
+ * - `statsAddressRefused`: the hard bounces that were about the address, without
+ *   the refusals of our own IP or domain that `statsHardBounced` also holds.
+ *   With `statsComplained`, what the campaign pauses itself on
+ *   (`campaigns/pauseGuard.ts`).
  * - `statsSendTime{Optimized,Holdout}{Delivered,Opened,Clicked}`: the same
  *   delivered / reader-opened / reader-clicked counts split by the send-time
  *   optimization arm (`emailSends.sendTimeGroup`), for the report's
@@ -35,6 +39,8 @@ export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsBounced',
 	'statsHardBounced',
 	'statsSoftBounced',
+	'statsAddressRefused',
+	'statsComplained',
 	'statsSendTimeOptimizedDelivered',
 	'statsSendTimeOptimizedOpened',
 	'statsSendTimeOptimizedClicked',
@@ -93,4 +99,38 @@ export const campaignStartHoldValidator = v.object({
 	scheduledAt: v.number(),
 	/** When the gate stops waiting and returns the campaign to draft. */
 	givesUpAt: v.number(),
+});
+
+/** What a campaign paused itself on. */
+export const campaignPauseReasonValidator = v.union(
+	v.literal('complaints'),
+	v.literal('address_refusals')
+);
+export type CampaignPauseReason = Infer<typeof campaignPauseReasonValidator>;
+
+/**
+ * A sending campaign that paused itself (`campaigns/pauseGuard.ts`), with the
+ * numbers it did so on. The campaign stays `sending`; its mail waits until a
+ * person resumes it or the hold runs out. It stays on a campaign whose hold ran
+ * out, so a walk that ended there can name its cause (`campaignSendHold`).
+ */
+export const campaignSendPauseValidator = v.object({
+	reason: campaignPauseReasonValidator,
+	pausedAt: v.number(),
+	/** Mail sent when the line was crossed, since the start or the last resume. */
+	sent: v.number(),
+	/** Complaints or refused addresses among it. */
+	count: v.number(),
+});
+
+/**
+ * Where a resumed campaign starts to be judged again: its counters when the
+ * person resumed it. Feedback that arrives later about mail sent before the
+ * resume is added here too, so only mail sent since can pause it again.
+ */
+export const campaignSendResumeValidator = v.object({
+	resumedAt: v.number(),
+	sent: v.number(),
+	complained: v.number(),
+	refused: v.number(),
 });

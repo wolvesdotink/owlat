@@ -1,13 +1,14 @@
 /**
  * Campaign send hold (module): what the walker does, and what the campaign
- * shows, while the deployment's sending is suspended or banned.
+ * shows, while the deployment's sending is suspended or banned, or while the
+ * campaign has paused itself (`pauseGuard.ts`).
  *
  * Abuse status was read only when a campaign started, so a multi-day plan kept
  * sending its remaining days after a suspension. The walker now asks before
  * every page (`campaigns/send.ts:resolveCampaignPage`) and the worker asks again
  * before every marketing envelope leaves (`delivery/marketingDispatchGate.ts`).
- * Both hold rather than fail, so a lift resumes the send without a manual
- * re-send. The decision is `pageDecision.ts:decideWalkHold`; this module loads
+ * Both hold rather than fail, so a lift or a resume continues the send
+ * without a manual re-send. The decision is `pageDecision.ts:decideWalkHold`; this module loads
  * and writes around it.
  */
 
@@ -15,19 +16,33 @@ import { v } from 'convex/values';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
-import { internalQuery } from '../_generated/server';
+import { internalQuery, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { DAY_MS } from '../lib/constants';
 import { getLive } from '../lib/softDelete';
 import { readSendingHold, type SendingHold } from '../workspaces/abuseGate';
 import { campaignsQuery } from './_helpers';
 import { decideHopStart, decideWalkHold } from './pageDecision';
+import { activeSendPause } from './pauseGuard';
 import { readSendJob } from './sendJob';
 
-/** The hop's cheap pre-check: is marketing mail held right now? */
+type WalkHold = SendingHold | NonNullable<Doc<'campaigns'>['sendPause']>;
+
+/** What holds this campaign's walk right now: the deployment's hold, or its own pause. */
+async function readWalkHold(
+	ctx: QueryCtx,
+	campaign: Doc<'campaigns'> | null
+): Promise<WalkHold | null> {
+	return (await readSendingHold(ctx.db)) ?? activeSendPause(campaign);
+}
+
+/** The hop's cheap pre-check: is this campaign's mail held right now? */
 export const getSendHold = internalQuery({
-	args: {},
-	handler: async (ctx): Promise<SendingHold | null> => await readSendingHold(ctx.db),
+	// Optional: a hop of the previous release still running during the deploy
+	// names no campaign. Required after release N+1.
+	args: { campaignId: v.optional(v.id('campaigns')) },
+	handler: async (ctx, { campaignId }): Promise<WalkHold | null> =>
+		await readWalkHold(ctx, campaignId === undefined ? null : await ctx.db.get(campaignId)),
 });
 
 /** What `holdSendWalk` did, mapped onto the hop's result by the action. */
@@ -52,11 +67,11 @@ export const holdSendWalk = internalMutation({
 	handler: async (ctx, { campaignId, read }): Promise<WalkHoldOutcome> => {
 		const start = decideHopStart(await readSendJob(ctx, campaignId), await ctx.db.get(campaignId));
 		if (start.kind === 'stop') return 'stale';
-		const { job } = start;
+		const { job, campaign } = start;
 		if (job.startedAt !== read.startedAt || job.cursor !== read.cursor) return 'stale';
 
 		const now = Date.now();
-		const decision = decideWalkHold({ job, hold: await readSendingHold(ctx.db), now });
+		const decision = decideWalkHold({ job, hold: await readWalkHold(ctx, campaign), now });
 		if (decision.kind === 'walk') {
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
 			return 'resumed';
@@ -89,26 +104,39 @@ export const holdSendWalk = internalMutation({
  *   - `held`: the campaign is sending and marketing mail is held because the
  *     deployment is suspended or banned. `since` is when the walk was first
  *     held, absent when only already-enqueued mail is waiting in the worker.
+ *   - `paused`: the campaign paused itself on its own numbers and waits for a
+ *     person to resume it. A suspension in force at the same time is shown
+ *     first, because a resume would not send anything then.
  *   - `stopped`: the hold outlasted the delivery deadline and the walk ended;
  *     recipients it had not reached were not mailed.
  */
 export type CampaignSendHold =
 	| { kind: 'held'; status: SendingHold['status']; since?: number; holdDays: number }
-	| { kind: 'stopped'; at: number; holdDays: number };
+	| (NonNullable<Doc<'campaigns'>['sendPause']> & { kind: 'paused'; holdDays: number })
+	| { kind: 'stopped'; cause: 'suspended' | 'paused'; at: number; holdDays: number };
 
 /** How long a hold lasts before held mail is given up, in whole days, for the copy. */
 const HOLD_DAYS = Math.round(GOVERNED_MTA_MAX_MESSAGE_AGE_MS / DAY_MS);
 
 export function campaignSendHold(input: {
-	readonly campaign: Pick<Doc<'campaigns'>, 'status'>;
+	readonly campaign: Pick<Doc<'campaigns'>, 'status' | 'sendPause'>;
 	readonly job: Pick<Doc<'campaignSendJobs'>, 'holdStartedAt' | 'holdExpiredAt'> | null;
 	readonly hold: SendingHold | null;
 }): CampaignSendHold | null {
-	const { job } = input;
+	const { campaign, job } = input;
 	if (job?.holdExpiredAt !== undefined) {
-		return { kind: 'stopped', at: job.holdExpiredAt, holdDays: HOLD_DAYS };
+		return {
+			kind: 'stopped',
+			cause: campaign.sendPause ? 'paused' : 'suspended',
+			at: job.holdExpiredAt,
+			holdDays: HOLD_DAYS,
+		};
 	}
-	if (input.campaign.status !== 'sending' || input.hold === null) return null;
+	if (campaign.status !== 'sending') return null;
+	if (input.hold === null) {
+		const pause = activeSendPause(campaign);
+		return pause && { kind: 'paused', ...pause, holdDays: HOLD_DAYS };
+	}
 	return {
 		kind: 'held',
 		status: input.hold.status,

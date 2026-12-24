@@ -10,6 +10,8 @@ import { throwInvalidState, throwInvalidInput } from '../_utils/errors';
 import { abVariantValidator } from '../lib/literalValidators';
 import { hasClicked, hasOpened, hasReachedDelivered } from '../delivery/sendEngagement';
 import { getLiveOrThrow } from '../lib/softDelete';
+import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
+import { readSendJob } from './sendJob';
 
 /**
  * Per-variant A/B stats from a variant's `emailSends` rows. delivered, opened
@@ -195,6 +197,15 @@ export const disableABTest = campaignsMutation({
 	},
 });
 
+/**
+ * Whether the test group is still being mailed: over several days, or on hold.
+ * A winner picked now would restart the walk for the rest of the audience, and
+ * the part of the test group it had not reached would never be mailed.
+ */
+async function isTestGroupUnfinished(ctx: QueryCtx, campaignId: Id<'campaigns'>): Promise<boolean> {
+	return (await readSendJob(ctx, campaignId))?.phase === 'resolving';
+}
+
 // Mutation to declare A/B test winner (for manual selection or auto-triggered).
 export const declareABTestWinner = campaignsMutation({
 	args: {
@@ -215,6 +226,12 @@ export const declareABTestWinner = campaignsMutation({
 
 		if (campaign.abTestStatus !== 'testing') {
 			throwInvalidState('A/B test is not in testing phase');
+		}
+
+		if (await isTestGroupUnfinished(ctx, args.campaignId)) {
+			throwInvalidState(
+				'The test group has not been mailed completely yet. Pick a winner once it has.'
+			);
 		}
 
 		const outcome = await ctx.runMutation(internal.campaigns.abTestLifecycle.transition, {
@@ -245,6 +262,7 @@ export const getAbTestWinnerInputs = internalQuery({
 
 		return {
 			abTestStatus: campaign.abTestStatus ?? null,
+			isTestGroupUnfinished: await isTestGroupUnfinished(ctx, args.campaignId),
 			winnerCriteria: campaign.abTestConfig?.winnerCriteria ?? 'manual',
 			variantA,
 			variantB,
@@ -268,6 +286,17 @@ export const autoDeclareWinner = internalAction({
 		// Only act while still in `testing` — a manual winner or a disable may
 		// have already resolved it. Idempotent and safe to re-run.
 		if (!data || data.abTestStatus !== 'testing') return { skipped: true };
+
+		// Ask again later. A hold that outlasts the delivery deadline closes the
+		// walk too, and then the winner still goes to the rest of the audience.
+		if (data.isTestGroupUnfinished) {
+			await ctx.scheduler.runAfter(
+				SENDING_HOLD_RECHECK_MS,
+				internal.campaigns.abTest.autoDeclareWinner,
+				args
+			);
+			return { skipped: true };
+		}
 
 		// Pick by the configured criterion. On a tie — including the common
 		// no-engagement-data case — default to variant A so the remainder

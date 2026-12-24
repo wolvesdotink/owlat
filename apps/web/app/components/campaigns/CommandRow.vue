@@ -4,6 +4,7 @@ import type { DecoratedRow } from '~/utils/campaignCommandRow';
 import { useLocalized } from '~/composables/useLocalized';
 import { useFormat } from '~/composables/useFormat';
 import { useNow } from '~/composables/useNow';
+import { formatNumber } from '~/utils/formatters';
 import { blockerFromStartRefusal, type StoredStartRefusal } from '~/lib/campaignRefusal';
 import {
 	activeStartHold,
@@ -85,6 +86,13 @@ const metaLine = computed(() => {
 	const c = row.campaign;
 	const meta = 'components.campaigns.commandRow.meta';
 	if (startRefusal.value) return message(startRefusal.value.message);
+	if (row.reason === 'send_paused' && c.sendPause) {
+		const { reason, count, sent } = c.sendPause;
+		const numbers = { count: formatNumber(count), sent: formatNumber(sent) };
+		return reason === 'complaints'
+			? t(`${meta}.pausedComplaints`, numbers)
+			: t(`${meta}.pausedRefusals`, numbers);
+	}
 	if (row.reason === 'ab_decision') {
 		const a = row.variantA;
 		const b = row.variantB;

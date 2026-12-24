@@ -20,6 +20,7 @@ import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import {
 	createTestCampaign,
 	createTestContact,
+	createTestEmailSend,
 	createTestEmailTemplate,
 	createTestTopic,
 	createTestDomain,
@@ -34,6 +35,7 @@ import { readInstanceCounter, writeInstanceCounter } from '../lib/instanceCounte
 import { hashFraction, testFractionForSplit, variantForHash } from '../campaigns/sendVariantSplit';
 import { SCHEDULED_START_MAX_WAIT_MS } from '../campaigns/startGate';
 import { PREFLIGHT_MESSAGE_KEYS } from '../campaigns/refusalCopy';
+import { bumpCampaignStats } from '../campaigns/statShards';
 
 vi.mock('../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../lib/sessionOrganization');
@@ -1669,7 +1671,210 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			expect(await countSends(t, data.campaignId)).toBe(2);
 			expect(
 				await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId: data.campaignId })
-			).toEqual({ kind: 'stopped', at: job?.holdExpiredAt, holdDays: 4 });
+			).toEqual({
+				kind: 'stopped',
+				cause: 'suspended',
+				at: job?.holdExpiredAt,
+				holdDays: 4,
+			});
+		});
+	});
+
+	// A campaign crosses its own complaint line between two days of its plan.
+	describe('a campaign that draws too many complaints on day one', () => {
+		/** Two of six mailed for real; the counters say it was `sent` of a larger campaign. */
+		async function startDayOne(t: TestConvex<typeof schema>, sent: number) {
+			const data = await setupWalker(t, 6);
+			await enableFeatures(t, ['campaigns']);
+			await seedCapacity(t, 2);
+			await t.action(internal.campaigns.send.startCampaignSend, { campaignId: data.campaignId });
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
+			await countSent(t, data.campaignId, sent);
+			return data;
+		}
+
+		async function countSent(t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>, n: number) {
+			await t.run((ctx) => bumpCampaignStats(ctx, campaignId, { statsSent: n }));
+		}
+
+		/** `n` recipients of mail sent at `sentAt` report it; not part of the walk's audience. */
+		async function complain(
+			t: TestConvex<typeof schema>,
+			campaignId: Id<'campaigns'>,
+			n: number,
+			sentAt = Date.now()
+		) {
+			for (let i = 0; i < n; i += 1) {
+				const id = await t.run(async (ctx) => {
+					const contactId = await ctx.db.insert('contacts', createTestContact());
+					return await ctx.db.insert(
+						'emailSends',
+						createTestEmailSend({ campaignId, contactId, status: 'sent', sentAt })
+					);
+				});
+				await t.mutation(internal.delivery.sendLifecycle.transition, {
+					send: { kind: 'campaign', id },
+					transition: { to: 'complained', at: Date.now() },
+				});
+			}
+		}
+
+		const sweep = (t: TestConvex<typeof schema>) =>
+			t.mutation(internal.campaigns.lifecycle.reconcileSendingCampaigns, {});
+
+		async function nextDayHop(t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>) {
+			vi.setSystemTime(new Date(Date.now() + DAY_MS));
+			await seedCapacity(t, 2);
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+		}
+
+		async function sendsOfAudience(t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>) {
+			return await t.run(async (ctx) => {
+				const sends = await ctx.db
+					.query('emailSends')
+					.withIndex('by_campaign_and_status', (q) =>
+						q.eq('campaignId', campaignId).eq('status', 'queued')
+					)
+					.collect();
+				return sends.map((send) => String(send.contactId));
+			});
+		}
+
+		it('mails nobody further until a person resumes it, then each recipient once', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await startDayOne(t, 1000);
+			await complain(t, campaignId, 5);
+			await sweep(t);
+
+			await nextDayHop(t, campaignId);
+			expect(await sendsOfAudience(t, campaignId)).toHaveLength(2);
+			expect((await getJob(t, campaignId))?.phase).toBe('resolving');
+			expect(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })).toEqual({
+				kind: 'paused',
+				reason: 'complaints',
+				pausedAt: Date.now() - DAY_MS,
+				sent: 1000,
+				count: 5,
+				holdDays: 4,
+			});
+
+			await t.mutation(api.campaigns.sendPause.resume, { campaignId });
+			// The same numbers do not pause it again.
+			await sweep(t);
+			expect(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })).toBeNull();
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await nextDayHop(t, campaignId);
+
+			const mailed = await sendsOfAudience(t, campaignId);
+			expect(mailed).toHaveLength(6);
+			expect(new Set(mailed).size).toBe(6);
+			expect((await getJob(t, campaignId))?.phase).toBe('done');
+		});
+
+		it('after a resume only complaints about mail sent since pause it again', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await startDayOne(t, 1000);
+			const dayOne = Date.now();
+			await complain(t, campaignId, 5);
+			await sweep(t);
+			vi.setSystemTime(new Date(dayOne + 60_000));
+			await t.mutation(api.campaigns.sendPause.resume, { campaignId });
+			const pauseOf = async () => (await t.run((ctx) => ctx.db.get(campaignId)))?.sendPause;
+
+			vi.setSystemTime(new Date(dayOne + 120_000));
+			await countSent(t, campaignId, 200);
+			await complain(t, campaignId, 8, dayOne);
+			await sweep(t);
+			expect(await pauseOf()).toBeUndefined();
+
+			await complain(t, campaignId, 5);
+			await sweep(t);
+			expect(await pauseOf()).toMatchObject({ reason: 'complaints', sent: 200, count: 5 });
+		});
+
+		it('keeps an A/B test open until its whole test group is mailed', async () => {
+			const t = convexTest(schema, modules);
+			const data = await setupWalker(t, 6);
+			const { campaignId } = data;
+			await t.run((ctx) =>
+				ctx.db.patch(campaignId, {
+					isABTest: true,
+					abTestStatus: 'testing',
+					// Everyone is in the test group, so the winner phase mails nobody.
+					abTestConfig: {
+						testType: 'subject',
+						splitPercentage: 50,
+						winnerCriteria: 'open_rate',
+						testDuration: 1,
+						variantBSubject: 'B',
+					},
+				})
+			);
+			await enableFeatures(t, ['campaigns']);
+			await seedCapacity(t, 2);
+			await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await countSent(t, campaignId, 1000);
+			await complain(t, campaignId, 5);
+			await sweep(t);
+
+			const pickWinner = () =>
+				t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId });
+			expect(await pickWinner()).toEqual({ skipped: true });
+			await expect(
+				t.mutation(api.campaigns.abTest.declareABTestWinner, { campaignId, winner: 'A' })
+			).rejects.toThrow(/test group/);
+
+			await t.mutation(api.campaigns.sendPause.resume, { campaignId });
+			await nextDayHop(t, campaignId);
+			await nextDayHop(t, campaignId);
+			const mailed = await sendsOfAudience(t, campaignId);
+			expect(mailed).toHaveLength(6);
+			expect(new Set(mailed).size).toBe(6);
+			expect(await pickWinner()).toMatchObject({ skipped: false });
+		});
+
+		it('ends without the rest when nobody resumes it, and says why', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await startDayOne(t, 1000);
+			await complain(t, campaignId, 5);
+			await sweep(t);
+			await nextDayHop(t, campaignId);
+			vi.setSystemTime(
+				new Date((await getJob(t, campaignId))!.holdStartedAt! + GOVERNED_MTA_MAX_MESSAGE_AGE_MS)
+			);
+			await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+
+			expect(await sendsOfAudience(t, campaignId)).toHaveLength(2);
+			expect(
+				await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })
+			).toMatchObject({ kind: 'stopped', cause: 'paused' });
+			await expect(t.mutation(api.campaigns.sendPause.resume, { campaignId })).rejects.toThrow(
+				/ended/
+			);
+		});
+
+		it('does not call a campaign paused when every mail is already with the mail server', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await startDayOne(t, 1000);
+			await complain(t, campaignId, 5);
+			await t.run(async (ctx) => {
+				const job = await ctx.db.query('campaignSendJobs').first();
+				await ctx.db.patch(job!._id, { phase: 'done' });
+				const queued = await ctx.db
+					.query('emailSends')
+					.withIndex('by_campaign_and_status', (q) =>
+						q.eq('campaignId', campaignId).eq('status', 'queued')
+					)
+					.collect();
+				for (const send of queued) {
+					await ctx.db.patch(send._id, { providerMessageId: `send_${send._id}` });
+				}
+			});
+			await sweep(t);
+			const campaign = await t.run((ctx) => ctx.db.get(campaignId));
+			expect(campaign?.status).toBe('sending');
+			expect(campaign?.sendPause).toBeUndefined();
 		});
 	});
 });

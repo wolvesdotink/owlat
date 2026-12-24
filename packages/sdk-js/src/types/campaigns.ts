@@ -3,6 +3,8 @@ import type { ListQuery } from '@owlat/public-contract';
 export type {
 	Campaign,
 	CampaignAudience,
+	CampaignPause,
+	CampaignPauseReason,
 	CampaignStatus,
 	CreateCampaignRequest,
 	UpdateCampaignRequest,

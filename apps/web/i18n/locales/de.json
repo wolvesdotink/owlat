@@ -1398,11 +1398,19 @@
 				"unfilteredWithOpens": "Öffnungen und Klicks, die vor dem Herausfiltern automatischer Zugriffe gezählt wurden, können Abrufe durch Apple Mail Privacy Protection und Sicherheitsscanner enthalten."
 			},
 			"campaignSendHoldNotice": {
+				"askSender": "Wer Kampagnen versenden darf, kann sie fortsetzen.",
 				"heldBanned": "Der Versand ist für diesen Workspace gesperrt, deshalb wird diese Kampagne nicht verschickt. Nachrichten, die noch nicht raus sind, warten bis zu {days} Tage und werden nicht verschickt, wenn der Versand dann noch gesperrt ist.",
 				"heldSince": "Angehalten seit {date}",
 				"heldSuspended": "Der Versand ist für diesen Workspace ausgesetzt, deshalb ist diese Kampagne angehalten. Nachrichten, die noch nicht raus sind, gehen raus, sobald der Versand wieder freigegeben ist. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
+				"pausedComplaints": "Diese Kampagne hat sich nach {count} Spam-Beschwerden bei {sent} Nachrichten ({rate}) pausiert. Google und Yahoo verlangen weniger als 0,3 %. Prüfe, ob diese Personen die Mail wirklich wollten, bevor du weitermachst.",
+				"pausedNext": "Nachrichten, die noch nicht raus sind, warten auf dich. Was der Mailserver schon übernommen hat, geht noch raus. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
+				"pausedRefusals": "Diese Kampagne hat sich pausiert, weil {count} von {sent} Nachrichten ({rate}) abgelehnt wurden: Die Adresse gibt es nicht oder sie nimmt keine Mails an. Meist liegt das an einer alten oder importierten Liste. Räum sie auf, bevor du weitermachst.",
+				"pausedSince": "Pausiert seit {date}",
+				"resume": "Versand fortsetzen",
 				"stopped": "Versand am {date} beendet: Der Versand blieb {days} Tage lang ausgesetzt, deshalb haben Empfänger, die diese Kampagne noch nicht erreicht hatte, keine Mail bekommen.",
+				"stoppedPaused": "Versand am {date} beendet: Die Kampagne blieb {days} Tage lang pausiert, deshalb haben Empfänger, die sie noch nicht erreicht hatte, keine Mail bekommen.",
 				"title": "Versand angehalten",
+				"titlePaused": "Kampagne hat sich pausiert",
 				"titleStopped": "Versand beendet"
 			},
 			"campaignSendPlanLine": {
@@ -1444,7 +1452,9 @@
 					"updated": "Aktualisiert {updated}",
 					"variantLeads": "Variante {variant} führt mit {points} Punkten",
 					"variantsEven": "Die Varianten liegen gleichauf",
-					"sentAt": "Gesendet {at}"
+					"sentAt": "Gesendet {at}",
+					"pausedComplaints": "{count} Spam-Beschwerden bei {sent} Nachrichten",
+					"pausedRefusals": "{count} von {sent} Nachrichten von der Adresse abgelehnt"
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -7223,8 +7233,8 @@
 				"intro": "Zu Kampagnen, Automationen und dem Versand. Diese Schalter gehören zu deinem Konto: Schaltest du einen aus, kommt diese Benachrichtigung auf keinem Gerät mehr, weder in der App noch in der Desktop-App noch per Push.",
 				"scopeBadge": "Alle deine Geräte",
 				"campaignFinished": {
-					"label": "Kampagne abgeschlossen",
-					"hint": "Wenn eine Kampagne fertig versendet ist, mit dem Anteil, der zugestellt wurde."
+					"label": "Kampagne abgeschlossen oder pausiert",
+					"hint": "Wenn eine Kampagne fertig versendet ist, mit dem Anteil, der zugestellt wurde, oder wenn sie sich nach zu vielen Beschwerden oder abgelehnten Adressen pausiert hat."
 				},
 				"campaignReminder": {
 					"label": "Geplante Kampagne startet gleich",
@@ -12621,7 +12631,8 @@
 						"cancelled": "Abgebrochen",
 						"draft": "Entwurf",
 						"scheduled": "Geplant",
-						"sending": "Wird gesendet"
+						"sending": "Wird gesendet",
+						"paused": "Pausiert"
 					},
 					"tabs": {
 						"bounced": "Unzustellbar ({count})",
@@ -12639,9 +12650,12 @@
 					},
 					"toasts": {
 						"duplicated": "Kampagne erfolgreich dupliziert",
-						"winnerDeclared": "Variante {variant} wurde als Gewinner festgelegt!"
+						"winnerDeclared": "Variante {variant} wurde als Gewinner festgelegt!",
+						"resumed": "Kampagne wird fortgesetzt"
 					},
-					"viewSendDetails": "Versanddetails ansehen"
+					"viewSendDetails": "Versanddetails ansehen",
+					"resumeOperation": "Kampagne fortsetzen",
+					"startedOn": "Gestartet am {date}"
 				},
 				"sends": {
 					"detail": {
@@ -16310,6 +16324,10 @@
 			"start_refused": {
 				"chip": "Nicht gestartet",
 				"action": "Prüfen"
+			},
+			"send_paused": {
+				"chip": "Hat sich pausiert",
+				"action": "Prüfen"
 			}
 		},
 		"campaignCapacityRefusal": {
@@ -18431,6 +18449,7 @@
 				"addressUnsupported": "Adresse nicht unterstützt",
 				"automationPaused": "Automation pausiert",
 				"blocklisted": "Auf der Unterdrückungsliste",
+				"campaignPaused": "Kampagne pausiert",
 				"contactDeleted": "Kontakt gelöscht",
 				"content": "Inhalt abgelehnt",
 				"credentials": "Konto beim Anbieter abgelehnt",
@@ -18454,6 +18473,7 @@
 				"addressUnsupported": "Der Mailserver, über den gesendet wurde, kann keine Adressen mit Zeichen außerhalb von einfachem ASCII verarbeiten, etwa ü, weder beim Absender noch beim Empfänger.",
 				"automationPaused": "Nicht verschickt, weil die Automation pausiert wurde, bevor die Nachricht rausging. Wenn du die Automation fortsetzt, wird sie nicht nachgeholt.",
 				"blocklisted": "Übersprungen, weil die Adresse auf der Unterdrückungsliste steht. Das macht Owlat von selbst, du musst nichts tun.",
+				"campaignPaused": "Nicht verschickt, weil sich die Kampagne pausiert hatte und niemand sie vor Ablauf der Zustellfrist fortgesetzt hat.",
 				"contactDeleted": "Übersprungen, weil der Kontakt gelöscht wurde, bevor die Nachricht rausging.",
 				"content": "Der Anbieter hat den Inhalt der Nachricht abgelehnt, zum Beispiel als Spam. Ändere den Inhalt, bevor du sie noch einmal sendest.",
 				"credentials": "Der Zustellanbieter hat die Zugangsdaten oder das Konto von Owlat abgelehnt, deshalb ging nichts über ihn raus. Prüfe die Einstellungen des Versandwegs.",
@@ -19828,6 +19848,12 @@
 				"body": "Kampagnen und Automations-E-Mails warten. Transaktions-Mails und Antworten gehen weiter raus. Unter Zustellungsgesundheit siehst du, warum",
 				"private": "Kampagnen und Automations-E-Mails warten auf dieser Instanz",
 				"title": "Marketing-Versand ausgesetzt"
+			},
+			"campaignPaused": {
+				"title": "Kampagne hat sich pausiert",
+				"complaints": "{name}: {count} Empfänger haben sie als Spam gemeldet. Öffne sie und entscheide, ob es weitergeht",
+				"refusals": "{name}: {count} Adressen wurden abgelehnt. Öffne sie und entscheide, ob es weitergeht",
+				"private": "Eine Kampagne hat sich pausiert. Öffne sie und entscheide, ob es weitergeht"
 			}
 		},
 		"useDesktopNotifications": {

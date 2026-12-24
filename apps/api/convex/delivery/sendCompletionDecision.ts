@@ -163,6 +163,10 @@ const EXHAUSTED_HOLD_FAILURE = {
 		message: 'Sending stayed suspended for this workspace until the delivery deadline passed',
 		code: 'SENDING_SUSPENDED',
 	},
+	campaign_paused: {
+		message: 'The campaign stayed paused until the delivery deadline passed',
+		code: 'CAMPAIGN_PAUSED',
+	},
 	relay_throttled: {
 		message:
 			'The delivery provider kept declining the message for its rate limit or sending quota until the delivery deadline passed',

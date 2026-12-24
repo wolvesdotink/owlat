@@ -1,5 +1,6 @@
 import type { DestinationProviderKey } from './deliverabilityRouting';
 import type { OutboundTlsMode } from './outboundTlsMode';
+import { REPUTATION_MIN_COMPLAINTS, REPUTATION_THRESHOLDS } from './reputation';
 
 /**
  * Deliverability policy shared by the MTA, API, and operational documentation.
@@ -26,9 +27,28 @@ export const CIRCUIT_BREAKER_POLICY = Object.freeze({
 	cooldownMs: 30 * 60 * 1000,
 });
 
+/**
+ * When one campaign's complaints are too many. Over the rate the MTA raises
+ * its alert, which only warns; with `minimumComplaints` on top the campaign
+ * pauses itself (`campaigns/pauseGuard.ts`).
+ */
 export const CAMPAIGN_COMPLAINT_POLICY = Object.freeze({
 	rateExclusiveMax: 0.003,
 	minimumDeliveries: 100,
+	minimumComplaints: REPUTATION_MIN_COMPLAINTS,
+});
+
+/**
+ * When one campaign's permanently refused addresses pause it. The rate is the
+ * one the reputation check only warns at: a person can resume a paused
+ * campaign, so it may stop earlier than the whole workspace does. Ten refusals
+ * keep a clean list from tripping it by chance: at 100 sends the rate alone
+ * would take five.
+ */
+export const CAMPAIGN_REFUSAL_POLICY = Object.freeze({
+	rateExclusiveMax: REPUTATION_THRESHOLDS.bounce.high,
+	minimumDeliveries: 100,
+	minimumRefusals: 10,
 });
 
 export interface DestinationProviderProfile {

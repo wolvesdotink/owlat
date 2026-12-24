@@ -51,9 +51,11 @@
  * enqueued before the suspension, including a campaign's timezone groups and a
  * multi-day plan's earlier pages, must not leave while it lasts, and must not be
  * lost either: the worker returns a deferral that the completion re-enters.
+ * A campaign that paused itself (`campaigns/pauseGuard.ts`) holds its own
+ * envelopes the same way.
  *
  * Point reads only: one `blockedEmails.by_email` lookup, one contact get and the
- * `instanceSettings` singleton, plus for an automation Send the Send, its
+ * `instanceSettings` singleton, plus the campaign of a campaign envelope, for an automation Send the Send, its
  * automation and the topic membership, and for a topic campaign its send job
  * and the topic membership. The automation read serves both the pause and the
  * topic check.
@@ -70,8 +72,9 @@ import {
 	type MarketingIneligibility,
 } from '../lib/marketingEligibility';
 import { readSendingHold, SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
+import { activeSendPause } from '../campaigns/pauseGuard';
 import type { WorkerEnvelopeInput, WorkerRetryState } from './workerEnvelope';
-import type { SendWorkerOutcome } from './workerOutcome';
+import type { DeliveryHold, SendWorkerOutcome } from './workerOutcome';
 
 /** Why the gate refuses an envelope, beside a blocklist hit (which carries none). */
 export type MarketingDispatchRefusalReason = MarketingIneligibility | 'automation_paused';
@@ -115,7 +118,12 @@ async function campaignTopicId(
 }
 
 /** What the worker's last gate answers for a marketing envelope, or `null` to send it. */
-export type MarketingDispatchVerdict = MarketingDispatchRefusal | { kind: 'held' };
+export type MarketingDispatchVerdict =
+	| MarketingDispatchRefusal
+	| { kind: 'held'; hold: MarketingHold };
+
+/** What a marketing envelope is held by. */
+type MarketingHold = Extract<DeliveryHold, 'sending_suspended' | 'campaign_paused'>;
 
 /**
  * The worker's `suppressed` outcome when a marketing envelope must not be
@@ -133,6 +141,9 @@ export const checkMarketingDispatch = internalQuery({
 		// Absent for a segment campaign and a seed probe, which have no topic to
 		// check.
 		topicCampaignId: v.optional(v.id('campaigns')),
+		// The campaign of any campaign envelope, whose own pause holds it. Absent
+		// for a seed probe.
+		campaignId: v.optional(v.id('campaigns')),
 		// Set for real transactional mail: the blocklist on that scope, nothing else.
 		scope: v.optional(v.literal('transactional')),
 	},
@@ -168,7 +179,10 @@ export const checkMarketingDispatch = internalQuery({
 				if (reason !== null) return { kind: 'suppressed', reason };
 			}
 		}
-		return (await readSendingHold(ctx.db)) === null ? null : { kind: 'held' };
+		if ((await readSendingHold(ctx.db)) !== null)
+			return { kind: 'held', hold: 'sending_suspended' };
+		const campaign = args.campaignId !== undefined ? await ctx.db.get(args.campaignId) : null;
+		return activeSendPause(campaign) ? { kind: 'held', hold: 'campaign_paused' } : null;
 	},
 });
 
@@ -183,6 +197,7 @@ export const checkMarketingDispatch = internalQuery({
  * receivers see the sending identity, so the ramp's deferral gate ignores it.
  */
 export function sendingHoldOutcome(input: {
+	readonly hold: MarketingHold;
 	readonly envelopeInput: WorkerEnvelopeInput;
 	readonly retryState: WorkerRetryState | undefined;
 	readonly idempotencyKey: string;
@@ -193,7 +208,7 @@ export function sendingHoldOutcome(input: {
 		kind: 'deferred',
 		retryAfterMs: SENDING_HOLD_RECHECK_MS,
 		deferralOrigin: 'local',
-		hold: 'sending_suspended',
+		hold: input.hold,
 		envelopeInput: input.envelopeInput,
 		retryState: {
 			...retryState,
@@ -213,6 +228,7 @@ export function marketingDispatchRecipient(envelope: WorkerEnvelopeInput): {
 	contactId?: Id<'contacts'>;
 	sendId?: Id<'transactionalSends'>;
 	topicCampaignId?: Id<'campaigns'>;
+	campaignId?: Id<'campaigns'>;
 } | null {
 	if (envelope.kind === 'campaign') {
 		if (envelope.seedProbeRef !== undefined) return { email: envelope.to };
@@ -224,6 +240,7 @@ export function marketingDispatchRecipient(envelope: WorkerEnvelopeInput): {
 			email: envelope.to,
 			...(contactId !== undefined ? { contactId } : {}),
 			...(topicCampaignId !== undefined ? { topicCampaignId } : {}),
+			...(envelope.campaignId !== undefined ? { campaignId: envelope.campaignId } : {}),
 		};
 	}
 	if (envelope.emailPurpose === 'marketing' && envelope.sendId !== undefined) {

@@ -3,7 +3,12 @@
 import { z } from 'zod';
 import { requestBody, requiredString } from './common';
 import { TEMPLATE_NAME_MAX_LENGTH, TEMPLATE_SUBJECT_MAX_LENGTH } from './templates';
-import { CAMPAIGN_STATUSES, MAX_MEDIA_UPLOAD_BYTES, MEDIA_UPLOAD_TYPES } from './types';
+import {
+	CAMPAIGN_PAUSE_REASONS,
+	CAMPAIGN_STATUSES,
+	MAX_MEDIA_UPLOAD_BYTES,
+	MEDIA_UPLOAD_TYPES,
+} from './types';
 
 const isoTimestamp = z.string().meta({ description: 'ISO 8601 timestamp.' });
 
@@ -33,6 +38,20 @@ export const campaignSchema = z.strictObject({
 	id: z.string(),
 	name: z.string(),
 	status: z.enum(CAMPAIGN_STATUSES),
+	pause: z
+		.strictObject({
+			reason: z.enum(CAMPAIGN_PAUSE_REASONS),
+			pausedAt: isoTimestamp,
+			sent: z.number().int().meta({
+				description: 'Mail sent when it paused, since the start or since it was last resumed.',
+			}),
+			count: z.number().int().meta({ description: 'Complaints or refused addresses among it.' }),
+		})
+		.nullable()
+		.meta({
+			description:
+				'Set while a sending campaign has paused itself, because too many recipients reported it as spam or too many addresses were refused. A person resumes it in the app.',
+		}),
 	templateId: z.string().nullable(),
 	subject: z
 		.string()

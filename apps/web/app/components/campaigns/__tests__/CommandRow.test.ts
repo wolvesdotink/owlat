@@ -107,6 +107,26 @@ describe('campaign row meta line', () => {
 	});
 });
 
+describe('a campaign that paused itself', () => {
+	it('says so with the numbers instead of a spinning Sending badge', () => {
+		const wrapper = mountRow({
+			...row({
+				status: 'sending',
+				sendPause: { reason: 'complaints', pausedAt: SCHEDULED_AT, sent: 1600, count: 8 },
+			}),
+			needsAttention: true,
+			reason: 'send_paused',
+			reasonChip: { label: 'shared.campaignAttention.send_paused.chip', dot: 'bg-warning' },
+			actionLabel: 'shared.campaignAttention.send_paused.action',
+		});
+		expect(wrapper.text()).toContain('Paused itself');
+		expect(wrapper.find('[data-testid="campaign-row-meta"]').text()).toBe(
+			'8 spam complaints on 1,600 messages'
+		);
+		expect(wrapper.find('.animate-spin').exists()).toBe(false);
+	});
+});
+
 /**
  * A draft the start gate returned because its scheduled start was refused: the
  * row says why, with the stored reason, and an admin gets the same fix link the

@@ -342,6 +342,39 @@ describe('scheduled campaign that did not start', () => {
 	});
 });
 
+describe('a campaign that paused itself', () => {
+	it('tells whoever can resume it, with the number, until it goes on', async () => {
+		const t = await harness();
+		const campaignId = await seedCampaign(t, {
+			status: 'sending',
+			sendPause: { reason: 'complaints', pausedAt: NOW, sent: 1000, count: 7 },
+		});
+		const event = { kind: 'campaign_paused', campaignId, pausedAt: NOW } as const;
+		expect(await fanOut(t, event)).toEqual({ written: 3 });
+
+		as('editor-1');
+		expect(await t.query(api.marketing.notifications.listRecent, {})).toEqual([
+			expect.objectContaining({
+				kind: 'campaign_paused',
+				name: 'Autumn launch',
+				count: 7,
+				detail: 'complaints',
+				url: `/dashboard/campaigns/${campaignId}/report`,
+			}),
+		]);
+
+		// A pause after a resume brings its own notice; this one is about the first.
+		await t.run((ctx) =>
+			ctx.db.patch(campaignId, {
+				sendPause: { reason: 'complaints', pausedAt: NOW + 60_000, sent: 200, count: 5 },
+			})
+		);
+		expect(await t.query(api.marketing.notifications.listRecent, {})).toEqual([]);
+		await t.run((ctx) => ctx.db.patch(campaignId, { sendPause: undefined }));
+		expect(await t.query(api.marketing.notifications.listRecent, {})).toEqual([]);
+	});
+});
+
 describe('delivery hold', () => {
 	async function applySnapshot(t: T, appliedAt: number, breaker: boolean) {
 		const organizationId = await t.run((ctx) => getSingletonOrganizationId(ctx));

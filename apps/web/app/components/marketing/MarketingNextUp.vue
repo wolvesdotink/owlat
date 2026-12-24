@@ -2,7 +2,7 @@
 /**
  * Band 3 of the Marketing overview: Needs you, Scheduled, Drafts. Always the
  * last band — it is only the whole page before the first send. Every row links
- * to the campaign (the report for an A/B decision, the editor otherwise).
+ * to the campaign (the report for an A/B decision or a paused send, the editor otherwise).
  */
 import type { NextUpRow } from '~/composables/useMarketingNextUp';
 import { formatDateTime, formatRelativeTime } from '~/utils/formatters';

@@ -12,7 +12,7 @@ import {
 	isPreferenceOn,
 	type ResolvedFlags,
 } from '../noticePolicy';
-import { deliveredPercent } from '../noticeResolvers';
+import { deliveredPercent } from '../campaignNotices';
 import { campaignReminderDelayMs, CAMPAIGN_REMINDER_LEAD_MS } from '../noticeEvents';
 import { marketingPayload } from '../../push/marketingCopy';
 

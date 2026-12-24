@@ -77,6 +77,8 @@ function campaignStatus(c: {
 	contentBlockReason?: string;
 	/** A scheduled start that did not happen; the campaign is a draft again. */
 	startRefusal?: unknown;
+	/** The campaign paused itself while sending. */
+	sendPause?: unknown;
 	isABTest?: boolean;
 	abTestStatus?: string;
 	abWinner?: string;
@@ -84,6 +86,7 @@ function campaignStatus(c: {
 	if (c.status === 'pending_review' || (c.contentBlockReason && c.status !== 'sent'))
 		return 'needs_review';
 	if (c.startRefusal && c.status === 'draft') return 'needs_review';
+	if (c.sendPause && c.status === 'sending') return 'needs_review';
 	if (c.isABTest && c.abTestStatus === 'testing' && !c.abWinner) return 'needs_review';
 	if (c.status === 'sending') return 'running';
 	if (c.status === 'scheduled') return 'scheduled';

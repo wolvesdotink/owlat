@@ -148,6 +148,8 @@ export function reduceBounced(
 			campaignId: (send as EmailSendDoc).campaignId,
 			isHard,
 			...(wasSoftBounced && isHard ? { previousBounceType: 'soft' as const } : {}),
+			...(isHard && recipientAtFault ? { isAddressRefusal: true as const } : {}),
+			...(send.sentAt !== undefined ? { sentAt: send.sentAt } : {}),
 			at: args.at,
 		});
 	}
@@ -247,6 +249,11 @@ export function reduceComplained(
 			kind: 'content_scan_complaint',
 			campaignId: (send as EmailSendDoc).campaignId,
 			contactEmail,
+		});
+		effects.push({
+			kind: 'campaign_stats_complained',
+			campaignId: (send as EmailSendDoc).campaignId,
+			...(send.sentAt !== undefined ? { sentAt: send.sentAt } : {}),
 		});
 	}
 

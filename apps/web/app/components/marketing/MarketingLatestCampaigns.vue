@@ -112,7 +112,10 @@ const qualityIcon: Record<-1 | 0 | 1, IconComponent> = {
 					{{ card.campaign.name }}
 				</p>
 				<p class="mt-0.5 text-xs text-text-tertiary tabular-nums">
-					<template v-if="card.campaign.isSending">
+					<span v-if="card.campaign.isPaused" class="text-warning">
+						{{ t('dashboard.campaigns.detail.report.status.paused') }}
+					</span>
+					<template v-else-if="card.campaign.isSending">
 						<span class="inline-flex items-center gap-1 text-info">
 							<SpinnerIcon class="w-3 h-3" aria-hidden="true" />
 							{{

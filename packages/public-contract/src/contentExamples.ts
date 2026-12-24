@@ -124,6 +124,7 @@ const CAMPAIGN: Campaign = {
 	id: 'k97cmp4kq2n3v8r5s6d1f0g9h7j3k2m1',
 	name: 'Spring launch',
 	status: 'draft',
+	pause: null,
 	templateId: SUMMARY.id,
 	subject: 'Spring is here',
 	fromName: 'Example Shop',

@@ -5,6 +5,8 @@ import { abTestConfigValidator, campaignStatusValidator } from '../lib/convexVal
 import { audienceValidator } from '../campaigns/audience';
 import { sendStatusValidator, abVariantValidator } from '../lib/literalValidators';
 import {
+	campaignSendPauseValidator,
+	campaignSendResumeValidator,
 	campaignShardedStatFields,
 	campaignStartHoldValidator,
 	campaignStartRefusalValidator,
@@ -122,12 +124,12 @@ const campaignSendJobs = defineTable({
 	// again and schedule ANOTHER resume hop at the same instant. Cleared on every
 	// hop that makes progress, so a walk that genuinely dies is still re-driven.
 	resumeAt: v.optional(v.number()),
-	// A WALK HELD BECAUSE SENDING IS SUSPENDED. Set by the first hop that finds
-	// the deployment suspended or banned, kept while the hold lasts and cleared
+	// A WALK HELD BY A SUSPENSION OR THE CAMPAIGN'S OWN PAUSE. Set by the first
+	// hop that finds the deployment suspended or banned or the campaign paused, kept while the hold lasts and cleared
 	// by the first hop that commits a page again. The hold re-checks through
 	// `resumeAt`, like a capacity park, and is bounded by the delivery deadline
 	// measured from this instant: past it the walk ends (`holdExpiredAt`) rather
-	// than sending stale mail whenever the suspension is lifted.
+	// than sending stale mail whenever the hold is lifted.
 	holdStartedAt: v.optional(v.number()),
 	holdExpiredAt: v.optional(v.number()),
 	startedAt: v.number(),
@@ -287,6 +289,9 @@ export const campaignTables = {
 		startRefusal: v.optional(campaignStartRefusalValidator),
 		// A scheduled start the start gate is waiting on, past its time.
 		startHold: v.optional(campaignStartHoldValidator),
+		// The campaign paused itself while sending; read through `activeSendPause`.
+		sendPause: v.optional(campaignSendPauseValidator),
+		sendResume: v.optional(campaignSendResumeValidator),
 		// Denormalized search field: "name subject" for full-text search
 		searchableText: v.optional(v.string()),
 		// Aggregated stats freshness (stats* fields are updated only by the Send
@@ -375,6 +380,9 @@ export const campaignTables = {
 		.index('by_contact', ['contactId'])
 		.index('by_campaign_and_contact', ['campaignId', 'contactId'])
 		.index('by_campaign_and_status', ['campaignId', 'status'])
+		// Whether a campaign has queued mail no transport took yet, which is the
+		// mail a pause can still hold (campaigns/pauseGuard.ts).
+		.index('by_campaign_and_status_and_provider', ['campaignId', 'status', 'providerMessageId'])
 		.index('by_provider_message_id', ['providerMessageId'])
 		.index('by_campaign_and_variant', ['campaignId', 'abVariant'])
 		// Global status index: lets systemHealth probe the queue depth (count of

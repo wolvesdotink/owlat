@@ -127,6 +127,8 @@ export type {
 	// Campaigns
 	Campaign,
 	CampaignAudience,
+	CampaignPause,
+	CampaignPauseReason,
 	CampaignStatus,
 	CreateCampaignRequest,
 	ListCampaignsParams,

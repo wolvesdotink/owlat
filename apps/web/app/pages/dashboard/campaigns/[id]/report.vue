@@ -40,7 +40,19 @@ const { run: declareWinner } = useBackendOperation(api.campaigns.abTest.declareA
 	label: () => t('dashboard.campaigns.detail.report.declareWinnerOperation'),
 });
 
+const { run: resumeCampaign, isLoading: isResuming } = useBackendOperation(
+	api.campaigns.sendPause.resume,
+	{ label: () => t('dashboard.campaigns.detail.report.resumeOperation') }
+);
+
 const { showToast: showNotification } = useToast();
+
+// A campaign that paused itself goes on; the live query clears the notice.
+const handleResume = async () => {
+	if (isResuming.value) return;
+	const resumed = await resumeCampaign({ campaignId: campaignId.value });
+	if (resumed.ok) showNotification(t('dashboard.campaigns.detail.report.toasts.resumed'));
+};
 
 // Handle duplicate
 const isDuplicating = ref(false);
@@ -113,7 +125,7 @@ const { data: sendPlan } = useConvexQuery(
 	})
 );
 
-// Whether a suspension holds this campaign's mail, or ended its send. `null`
+// Whether a suspension or the campaign's own pause holds its mail, or ended its send. `null`
 // for every campaign sending normally.
 const { data: sendHold } = useConvexQuery(api.campaigns.sendHold.getCampaignSendHold, () => ({
 	campaignId: campaignId.value,
@@ -267,6 +279,7 @@ const currentSnapshot = computed(() => ({
 				<CampaignReportHeader
 					:campaign="campaign"
 					:report-status="reportStatus"
+					:is-paused="sendHold?.kind === 'paused'"
 					:has-send-started="hasSendStarted"
 					:recipient-count="sendCounts.recipients"
 					:send-plan="sendPlan"
@@ -274,7 +287,7 @@ const currentSnapshot = computed(() => ({
 					@duplicate="handleDuplicate"
 				/>
 
-				<CampaignSendHoldNotice :hold="sendHold" />
+				<CampaignSendHoldNotice :hold="sendHold" :is-resuming="isResuming" @resume="handleResume" />
 
 				<!-- The story first: one sentence, then the funnel it comes from. -->
 				<div v-if="(hasSendStarted || isSendPending) && stats" class="card p-4 sm:p-6 mb-8">

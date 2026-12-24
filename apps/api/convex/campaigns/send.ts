@@ -271,11 +271,11 @@ export const resolveCampaignPage = internalAction({
 		if (start.kind === 'stop') return { done: true, pageEnqueued: 0 };
 		const { job, campaign } = start;
 
-		// A SUSPENDED DEPLOYMENT HOLDS THE WALK at its cursor (see `decideWalkHold`);
+		// A SUSPENSION OR THE CAMPAIGN'S OWN PAUSE HOLDS THE WALK at its cursor (see `decideWalkHold`);
 		// the hold mutation re-checks and schedules the re-check hop.
 		const walkHold = decideWalkHold({
 			job,
-			hold: await ctx.runQuery(internal.campaigns.sendHold.getSendHold, {}),
+			hold: await ctx.runQuery(internal.campaigns.sendHold.getSendHold, { campaignId }),
 			now: Date.now(),
 		});
 		if (walkHold.kind !== 'walk') {

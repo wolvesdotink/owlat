@@ -281,6 +281,7 @@ import type * as campaigns_multiDaySendPlan from "../campaigns/multiDaySendPlan.
 import type * as campaigns_organization from "../campaigns/organization.js";
 import type * as campaigns_pageBucketPlan from "../campaigns/pageBucketPlan.js";
 import type * as campaigns_pageDecision from "../campaigns/pageDecision.js";
+import type * as campaigns_pauseGuard from "../campaigns/pauseGuard.js";
 import type * as campaigns_preflight from "../campaigns/preflight.js";
 import type * as campaigns_refusalCopy from "../campaigns/refusalCopy.js";
 import type * as campaigns_scheduling from "../campaigns/scheduling.js";
@@ -288,6 +289,7 @@ import type * as campaigns_send from "../campaigns/send.js";
 import type * as campaigns_sendCommit from "../campaigns/sendCommit.js";
 import type * as campaigns_sendHold from "../campaigns/sendHold.js";
 import type * as campaigns_sendJob from "../campaigns/sendJob.js";
+import type * as campaigns_sendPause from "../campaigns/sendPause.js";
 import type * as campaigns_sendPlanProgress from "../campaigns/sendPlanProgress.js";
 import type * as campaigns_sendPlanQueries from "../campaigns/sendPlanQueries.js";
 import type * as campaigns_sendPlanning from "../campaigns/sendPlanning.js";
@@ -1764,6 +1766,7 @@ import type * as maintenance_systemMail from "../maintenance/systemMail.js";
 import type * as maintenance_updates from "../maintenance/updates.js";
 import type * as maintenance_workerRegistry from "../maintenance/workerRegistry.js";
 import type * as maintenance_workerReportHttp from "../maintenance/workerReportHttp.js";
+import type * as marketing_campaignNotices from "../marketing/campaignNotices.js";
 import type * as marketing_noticeEvents from "../marketing/noticeEvents.js";
 import type * as marketing_noticePolicy from "../marketing/noticePolicy.js";
 import type * as marketing_noticeResolvers from "../marketing/noticeResolvers.js";
@@ -2491,6 +2494,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/organization": typeof campaigns_organization;
 	"campaigns/pageBucketPlan": typeof campaigns_pageBucketPlan;
 	"campaigns/pageDecision": typeof campaigns_pageDecision;
+	"campaigns/pauseGuard": typeof campaigns_pauseGuard;
 	"campaigns/preflight": typeof campaigns_preflight;
 	"campaigns/refusalCopy": typeof campaigns_refusalCopy;
 	"campaigns/scheduling": typeof campaigns_scheduling;
@@ -2498,6 +2502,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/sendCommit": typeof campaigns_sendCommit;
 	"campaigns/sendHold": typeof campaigns_sendHold;
 	"campaigns/sendJob": typeof campaigns_sendJob;
+	"campaigns/sendPause": typeof campaigns_sendPause;
 	"campaigns/sendPlanProgress": typeof campaigns_sendPlanProgress;
 	"campaigns/sendPlanQueries": typeof campaigns_sendPlanQueries;
 	"campaigns/sendPlanning": typeof campaigns_sendPlanning;
@@ -3996,6 +4001,7 @@ declare const fullApi: ApiFromModules<{
 	"maintenance/workerRegistry": typeof maintenance_workerRegistry;
 	"maintenance/workerReportHttp": typeof maintenance_workerReportHttp;
 }> & ApiFromModules<{
+	"marketing/campaignNotices": typeof marketing_campaignNotices;
 	"marketing/noticeEvents": typeof marketing_noticeEvents;
 	"marketing/noticePolicy": typeof marketing_noticePolicy;
 	"marketing/noticeResolvers": typeof marketing_noticeResolvers;

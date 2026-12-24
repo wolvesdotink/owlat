@@ -342,8 +342,8 @@ const DISPATCH: DispatchTable = {
 	'internal.campaign_complaint_rate': async (ctx, e) => {
 		// A single campaign crossing Gmail's 0.3% spam ceiling is an
 		// operator-actionable abuse signal. Mirror the circuit-breaker handler:
-		// flip the instance abuse status to `warned` (advisory, never auto-pauses
-		// sends) with a campaign-specific reason + audit entry so the alert is
+		// flip the instance abuse status to `warned` (advisory; the campaign's own
+		// pause is judged in `campaigns/pauseGuard.ts`) with a campaign-specific reason + audit entry so the alert is
 		// persisted and operator-visible instead of being a dead drop.
 		logWarn(`[Webhook Dispatcher] Campaign complaint rate alert: ${e.message}`);
 		const outcome = await ctx.runMutation(

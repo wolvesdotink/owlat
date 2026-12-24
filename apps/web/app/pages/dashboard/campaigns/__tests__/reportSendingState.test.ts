@@ -37,7 +37,7 @@ const ZERO_STATS = {
 
 function mountReport(
 	campaign: Record<string, unknown>,
-	data: { stats?: typeof ZERO_STATS; comparables?: unknown[] } = {}
+	data: { stats?: typeof ZERO_STATS; comparables?: unknown[]; hold?: unknown } = {}
 ) {
 	installNuxtStubs({
 		...i18nStubs,
@@ -53,6 +53,7 @@ function mountReport(
 			if (name === 'campaigns/campaigns:getWithRelations') return queryResult(campaign);
 			if (name === 'delivery/sends:getStatsByCampaign')
 				return queryResult(data.stats ?? ZERO_STATS);
+			if (name === 'campaigns/sendHold:getCampaignSendHold') return queryResult(data.hold);
 			if (name === 'campaigns/analytics:getComparableSentCampaigns') {
 				return queryResult(data.comparables);
 			}
@@ -151,6 +152,34 @@ describe('campaign report while the send is still pending', () => {
 		expect(text).toContain(`Sending since ${formatDateTime(SENT_AT)}`);
 		// The send HAS started, so the dispatched count is real information again.
 		expect(text).toContain('0 recipients');
+	});
+
+	it('reads as paused, not as sending, once the campaign paused itself', () => {
+		const wrapper = mountReport(
+			{
+				_id: CAMPAIGN_ID,
+				name: 'Weekly digest #34',
+				status: 'sending',
+				sentAt: SENT_AT,
+				isABTest: false,
+			},
+			{
+				hold: {
+					kind: 'paused',
+					reason: 'complaints',
+					pausedAt: SENT_AT,
+					sent: 1600,
+					count: 8,
+					holdDays: 4,
+				},
+			}
+		);
+
+		const text = wrapper.text();
+		expect(text).toContain('Paused');
+		expect(text).toContain(`Started ${formatDateTime(SENT_AT)}`);
+		expect(text).not.toContain('Sending since');
+		expect(text).toContain('8 spam complaints on 1,600 messages');
 	});
 
 	it('keeps the finished report exactly as it was', () => {

@@ -4,17 +4,18 @@
  * action should say.
  *
  * The campaign command center opens on "Needs attention" so the operator sees
- * only campaigns that are actually waiting on them — an undecided A/B test, a
+ * only campaigns that are actually waiting on them — a send that paused itself, an undecided A/B test, a
  * stopped/failed send, something held for review, a scheduled start that was
  * refused, or a send that goes out today. Everything else is browsing (All / Drafts / Scheduled / Sent).
  *
  * Precedence (highest first) — a campaign lands in exactly one bucket so the
  * row shows at most one attention chip + at most one inline action:
- *   1. A/B decision   — the test has run and no winner is picked yet.
- *   2. Needs review    — held in review, or its content was blocked.
- *   3. Didn't start    — a draft again because its scheduled start was refused.
- *   4. Send stopped    — a cancelled/failed send the operator may want to revive.
- *   5. Going out today  — scheduled for today (or overdue and still scheduled).
+ *   1. Send paused     — it paused itself; held mail is dropped after four days.
+ *   2. A/B decision   — the test has run and no winner is picked yet.
+ *   3. Needs review    — held in review, or its content was blocked.
+ *   4. Didn't start    — a draft again because its scheduled start was refused.
+ *   5. Send stopped    — a cancelled/failed send the operator may want to revive.
+ *   6. Going out today  — scheduled for today (or overdue and still scheduled).
  *
  * Copy is human: "Pick winner", "Review", "Resume" — no enum strings, no AI
  * jargon. Pure and clock-injectable so the ordering logic is unit-testable.
@@ -30,6 +31,7 @@ import type { CampaignStatus } from '~/composables/useCampaignStatusBadge';
 const K = 'shared.campaignAttention';
 
 export type CampaignAttentionReason =
+	| 'send_paused'
 	| 'ab_decision'
 	| 'needs_review'
 	| 'start_refused'
@@ -46,6 +48,8 @@ export interface CampaignAttentionInput {
 	contentBlockReason?: string | null;
 	/** Why the last scheduled start did not happen (the start gate's stored refusal). */
 	startRefusal?: object | null;
+	/** The campaign paused itself on its own complaints or refused addresses. */
+	sendPause?: object | null;
 	/** Injectable clock for deterministic tests. Defaults to `Date.now()`. */
 	now?: number;
 }
@@ -74,6 +78,11 @@ export interface CampaignAttentionDisplay {
  */
 export const CAMPAIGN_ATTENTION_DISPLAY: Record<CampaignAttentionReason, CampaignAttentionDisplay> =
 	{
+		send_paused: {
+			chipLabel: `${K}.send_paused.chip`,
+			dot: 'bg-warning',
+			actionLabel: `${K}.send_paused.action`,
+		},
 		ab_decision: {
 			chipLabel: `${K}.ab_decision.chip`,
 			dot: 'bg-brand',
@@ -130,7 +139,13 @@ function endOfLocalDay(now: number): number {
 export function classifyCampaignAttention(input: CampaignAttentionInput): CampaignAttention {
 	const now = input.now ?? Date.now();
 
-	// 1. An A/B test whose split has run but has no declared winner is the most
+	// 1. A campaign that paused itself. Before the A/B decision: a winner picked
+	//    now would not go out until the campaign is resumed.
+	if (input.status === 'sending' && input.sendPause != null) {
+		return needing('send_paused');
+	}
+
+	// 2. An A/B test whose split has run but has no declared winner is the most
 	//    actionable state — a human must pick. A `winner_selected` test is done.
 	if (
 		input.isABTest === true &&
@@ -141,7 +156,7 @@ export function classifyCampaignAttention(input: CampaignAttentionInput): Campai
 		return needing('ab_decision');
 	}
 
-	// 2. Held for review, or content the scanner blocked — a decision either way.
+	// 3. Held for review, or content the scanner blocked — a decision either way.
 	if (
 		input.status === 'pending_review' ||
 		(input.contentBlockReason != null &&
@@ -152,19 +167,19 @@ export function classifyCampaignAttention(input: CampaignAttentionInput): Campai
 		return needing('needs_review');
 	}
 
-	// 3. The start gate gave up on a scheduled start and put the campaign back
+	// 4. The start gate gave up on a scheduled start and put the campaign back
 	//    to draft with the reason. It stays a draft until someone fixes the cause
 	//    and schedules it again, which clears the refusal.
 	if (input.status === 'draft' && input.startRefusal != null) {
 		return needing('start_refused');
 	}
 
-	// 4. A stopped/failed send the operator may want to revive.
+	// 5. A stopped/failed send the operator may want to revive.
 	if (input.status === 'cancelled') {
 		return needing('send_stopped');
 	}
 
-	// 5. Scheduled for today, or overdue and still scheduled (the cron hasn't
+	// 6. Scheduled for today, or overdue and still scheduled (the cron hasn't
 	//    fired yet) — surfaced so it isn't a surprise. View-only; no inline action.
 	if (
 		input.status === 'scheduled' &&
