@@ -176,3 +176,26 @@ describe('saved blocks', () => {
 		expectClean((await t.run((ctx) => ctx.db.get(blockId)))!.content);
 	});
 });
+
+describe('the two reads of the saved blocks', () => {
+	it('gives the library page the same rows as the picker, without their design', async () => {
+		const t = convexTest(schema, modules);
+		for (const name of ['Header', 'Footer']) {
+			await t.mutation(api.emailBlocks.blocks.create, {
+				name,
+				content: JSON.stringify({ type: 'text', content: { html: '<p>design</p>' } }),
+			});
+		}
+
+		const args = { sortBy: 'name' as const };
+		const picker = await t.query(api.emailBlocks.blocks.list, args);
+		const cards = await t.query(api.emailBlocks.blocks.listCards, args);
+
+		expect(picker[0]!.content).toContain('design');
+		expect(cards).toEqual(picker.map(({ content: _content, ...card }) => card));
+		expect(cards.map((card) => card.name)).toEqual(['Footer', 'Header']);
+
+		const found = await t.query(api.emailBlocks.blocks.listCards, { search: 'foot' });
+		expect(found.map((card) => card.name)).toEqual(['Footer']);
+	});
+});
