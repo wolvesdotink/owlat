@@ -31,7 +31,7 @@ const LAYOUT_TAGS = new Set([
 	'caption',
 ]);
 
-const VOID_TAGS = new Set([
+export const VOID_TAGS = new Set([
 	'area',
 	'base',
 	'br',
@@ -44,7 +44,8 @@ const VOID_TAGS = new Set([
 	'wbr',
 ]);
 
-const TOKENS = new RegExp(
+/** The parts of an HTML document, each matched whole: comments, tags and text. */
+export const HTML_TOKENS = new RegExp(
 	[
 		// A conditional comment's opening, with the part that reveals its content.
 		/<!--\[if[^\]]*\]>(?:<!-->|-->)?/,
@@ -94,7 +95,7 @@ export const minifyHtml = (html: string, keepSendRegions = false): string => {
 		afterLayoutTag = isLayoutTag;
 	};
 
-	for (const [token] of html.matchAll(TOKENS)) {
+	for (const [token] of html.matchAll(HTML_TOKENS)) {
 		if (token.startsWith('<!--') || /^<!\[endif/i.test(token)) {
 			const isConditional = /^<!(?:--)?(?:<!)?\[(?:end)?if/i.test(token);
 			const isSendRegion = keepSendRegions && token.startsWith('<!--owlat:');

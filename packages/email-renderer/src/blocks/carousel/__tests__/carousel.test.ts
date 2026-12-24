@@ -153,8 +153,8 @@ describe('Carousel Block', () => {
 		expect(html).toMatch(/<label[^>]*solid #cccccc/);
 	});
 
-	it('uses a valid icon colour unchanged', () => {
+	it('uses a valid icon colour', () => {
 		const html = renderEmailHtml([makeCarouselBlock({ iconColor: 'rgb(10, 20, 30)' })]);
-		expect(html).toMatch(/<label[^>]*color:rgb\(10, 20, 30\)/);
+		expect(html).toMatch(/<label[^>]*color:#0a141e/);
 	});
 });

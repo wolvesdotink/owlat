@@ -75,7 +75,9 @@ const paddedOnImage = (
 			px(content.paddingTop, DEFAULT_BLOCK_PADDING.paddingTop) +
 				px(content.paddingBottom, DEFAULT_BLOCK_PADDING.paddingBottom) +
 				200,
-			background || '#ffffff'
+			// The table outside already paints the colour; a see-through one would
+			// count twice.
+			background ? 'transparent' : '#ffffff'
 		),
 		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${paddingCss(content)}">${childHtml}</td></tr></table>`,
 		msoVmlBackgroundClose(),

@@ -13,6 +13,7 @@
  * Pure and dependency-free (type imports only): it loads in the Convex
  * runtime, the renderer bundle and the browser.
  */
+import { colorFromInput } from './cssColor';
 import { DEFAULT_EMAIL_THEME } from './emailDefaults';
 import type { BlockType, BlockTypeContentMap, SocialPlatform } from './types/blocks';
 import type { EmailTheme } from './types/editor';
@@ -213,6 +214,12 @@ function expandHex(hex: string): string | null {
 /** `#rgb` or `#rrggbb`: the colours a brand kit stores. */
 export function isBrandHexColor(value: string): boolean {
 	return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value);
+}
+
+/** A typed colour as `#rrggbb`. Text that is no solid colour stays, for the form to refuse. */
+export function brandColorFromInput(text: string): string {
+	const color = colorFromInput(text);
+	return color && isBrandHexColor(color) ? color : text.trim();
 }
 
 /**

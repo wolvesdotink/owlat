@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 22 since a gradient has a solid colour under it', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(22);
+	it('is 23 since every colour has a hex form', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(23);
 	});
 });
 

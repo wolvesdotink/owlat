@@ -1,5 +1,6 @@
 /**
- * CSS color parsing and WCAG contrast math for the Postbox dark-mode adapter.
+ * CSS color parsing, notation and WCAG contrast math, for the email renderer,
+ * the color fields of the editor and the Postbox dark-mode adapter.
  */
 
 export interface Rgba {
@@ -10,7 +11,7 @@ export interface Rgba {
 }
 
 /** The CSS named colors, as `name:hex` pairs. */
-const NAMED_COLORS: Record<string, string> = Object.fromEntries(
+const NAMED_COLORS = new Map<string, string>(
 	`
 	aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff
 	beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff
@@ -107,29 +108,31 @@ function parseColorFunction(isHsl: boolean, args: string): Rgba | null {
  * Outlook writes `color:windowtext` on nearly every span; inside the iframe's
  * dark color scheme the browser paints the same keyword white.
  */
-const SYSTEM_COLORS: Record<string, string> = {
-	canvas: '#ffffff',
-	canvastext: '#000000',
-	window: '#ffffff',
-	windowtext: '#000000',
-	field: '#ffffff',
-	fieldtext: '#000000',
-	buttonface: '#efefef',
-	buttontext: '#000000',
-	mark: '#ffff00',
-	marktext: '#000000',
-	graytext: '#808080',
-	linktext: '#0000ee',
-	infobackground: '#ffffff',
-	infotext: '#000000',
-	menu: '#ffffff',
-	menutext: '#000000',
-	captiontext: '#000000',
-};
+const SYSTEM_COLORS = new Map<string, string>(
+	Object.entries({
+		canvas: '#ffffff',
+		canvastext: '#000000',
+		window: '#ffffff',
+		windowtext: '#000000',
+		field: '#ffffff',
+		fieldtext: '#000000',
+		buttonface: '#efefef',
+		buttontext: '#000000',
+		mark: '#ffff00',
+		marktext: '#000000',
+		graytext: '#808080',
+		linktext: '#0000ee',
+		infobackground: '#ffffff',
+		infotext: '#000000',
+		menu: '#ffffff',
+		menutext: '#000000',
+		captiontext: '#000000',
+	})
+);
 
 /** The light-scheme hex of a CSS system color keyword, or null for anything else. */
 export function systemColorHex(value: string): string | null {
-	return SYSTEM_COLORS[value.trim().toLowerCase()] ?? null;
+	return SYSTEM_COLORS.get(value.trim().toLowerCase()) ?? null;
 }
 
 /**
@@ -141,7 +144,7 @@ export function systemColorHex(value: string): string | null {
 export function parseCssColor(raw: string): Rgba | null {
 	const value = raw.trim().toLowerCase();
 	if (value === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
-	const named = NAMED_COLORS[value] ?? SYSTEM_COLORS[value];
+	const named = NAMED_COLORS.get(value) ?? SYSTEM_COLORS.get(value);
 	const v = named ?? value;
 
 	const hexMatch = v.match(/^#([0-9a-f]{3,8})$/);
@@ -171,7 +174,7 @@ export function parseCssColor(raw: string): Rgba | null {
 }
 
 /** WCAG relative luminance (0 = black, 1 = white). */
-export function relativeLuminance({ r, g, b }: Rgba): number {
+function relativeLuminance({ r, g, b }: Rgba): number {
 	const channel = (c: number) => {
 		const s = c / 255;
 		return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -198,4 +201,25 @@ export function composite(top: Rgba, bottom: Rgba): Rgba {
 export function toCss({ r, g, b }: Rgba): string {
 	const hex = (n: number) => n.toString(16).padStart(2, '0');
 	return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+/**
+ * What a person typed into a color field, as `normalizeCssColor` writes it.
+ * Hex digits without their `#` count as a color too.
+ */
+export function colorFromInput(text: string): string | null {
+	const value = text.trim();
+	return normalizeCssColor(/^[\da-f]{3,8}$/i.test(value) ? `#${value}` : value);
+}
+
+/**
+ * A color in the notation emails use: `#rrggbb`, `rgba(r,g,b,a)` when it is
+ * see-through, or `transparent`. Null for text that is not a color.
+ */
+export function normalizeCssColor(value: string): string | null {
+	const color = parseCssColor(value);
+	if (!color) return null;
+	if (color.a === 0) return 'transparent';
+	if (color.a === 1) return toCss(color);
+	return `rgba(${color.r},${color.g},${color.b},${Math.round(color.a * 1000) / 1000})`;
 }

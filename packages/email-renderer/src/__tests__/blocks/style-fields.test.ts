@@ -242,9 +242,9 @@ describe('theme colours in the document style block', () => {
 			} as never,
 		});
 		expect(html).toContain('background-color:#0a0a0a!important');
-		expect(html).toContain('{color:rgb(240, 240, 240)!important}');
-		expect(html).toContain('a:not(.owlat-button){color:hsl(210 80% 70% / 0.9)!important}');
-		expect(html).toContain('a{color:rebeccapurple}');
+		expect(html).toContain('{color:#f0f0f0!important}');
+		expect(html).toContain('a:not(.owlat-button){color:rgba(117,178,240,0.9)!important}');
+		expect(html).toContain('a{color:#663399}');
 	});
 });
 

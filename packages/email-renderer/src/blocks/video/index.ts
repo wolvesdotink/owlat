@@ -12,6 +12,7 @@
  */
 
 import { fullSupport, type VideoBlockContent } from '@owlat/shared';
+import { parseCssColor, toCss } from '@owlat/shared/cssColor';
 import type { BlockModule, Placement } from '../_module';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { cssColorOr, escapeAttr, sanitizeUrl } from '../../sanitize';
@@ -38,14 +39,12 @@ const PLACEHOLDER_COLOR = '#1f2937';
 const cssUrl = (url: string): string =>
 	escapeAttr(`"${url.replace(/["\\\r\n]/g, encodeURIComponent)}"`);
 
-/** VML has no alpha in its colours, so an `rgba()` becomes a hex colour and an opacity. */
+/** VML has no alpha in its colours, so a colour becomes a hex colour and an opacity. */
 const vmlFill = (color: string): string => {
-	const [, r, g, b, alpha] =
-		/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(color.trim()) ?? [];
-	if (r === undefined) return `<v:fill color="${escapeAttr(color)}" />`;
-	const hex = [r, g, b].map((v) => Math.min(255, Number(v)).toString(16).padStart(2, '0')).join('');
-	const opacity = Math.round(Math.min(1, px(alpha, 1)) * 100);
-	return `<v:fill color="#${hex}" opacity="${opacity}%" />`;
+	const parsed = parseCssColor(color);
+	if (!parsed) return `<v:fill color="${escapeAttr(color)}" />`;
+	const opacity = parsed.a < 1 ? ` opacity="${Math.round(parsed.a * 100)}%"` : '';
+	return `<v:fill color="${toCss(parsed)}"${opacity} />`;
 };
 
 export const renderVideoContent = (content: VideoBlockContent, availableWidth: number): string => {

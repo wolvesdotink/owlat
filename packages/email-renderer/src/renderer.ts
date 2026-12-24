@@ -11,6 +11,7 @@ import { wrapDocument } from './boilerplate';
 import { renderBlock, renderBlockInFrame } from './blocks';
 import { getFragmentStyles } from './styles';
 import { applyThemeDefaults } from './blocks/_theme';
+import { withEmailColors, writeEmailColors } from './helpers/emailColors';
 import { inlineCss } from './inliner';
 import { minifyHtml } from './minify';
 import { escapeJsonValue } from './sanitize';
@@ -84,7 +85,7 @@ const assetBase = (url: string | undefined): string => {
 };
 
 export const createContext = (options: RenderOptions = {}): RenderContext => {
-	const theme = { ...DEFAULT_THEME, ...options.theme };
+	const theme = withEmailColors({ ...DEFAULT_THEME, ...options.theme });
 	const darkMode = options.darkMode ?? false;
 	const variableType = options.variableType ?? 'personalization';
 
@@ -326,6 +327,9 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 		html = inlineCss(html);
 	}
 
+	// After inlining, so the colours of custom CSS are among them.
+	html = writeEmailColors(html);
+
 	if (options?.minify) {
 		html = minifyHtml(html, sendTimeBlockLogic);
 	}
@@ -344,7 +348,7 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 export const renderBlockFragment = (block: EditorBlock, options?: RenderOptions): string => {
 	const ctx = createContext(options);
 	const themedBlock = applyThemeDefaults(withBlockIds([block])[0]!, ctx);
-	return renderBlock(themedBlock, ctx);
+	return writeEmailColors(renderBlock(themedBlock, ctx), ctx.theme.backgroundColor);
 };
 
 /**

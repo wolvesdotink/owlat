@@ -13,6 +13,7 @@
  */
 
 import type { ButtonBlockContent, GradientBackground } from '@owlat/shared';
+import { parseCssColor } from '@owlat/shared/cssColor';
 import { px as toPx } from '../../helpers/padding';
 import { escapeAttr, escapeCss } from '../../sanitize';
 
@@ -101,9 +102,17 @@ export const vmlGradientAngle = (direction: string | undefined): number => {
 	return Math.round((((360 - css) % 360) + 360) % 360) % 360;
 };
 
+/** Over a picture a transparent stop has no colour to show, so it takes the other end's. */
+const vmlStop = (color: string, otherEnd: string): string => {
+	const other = color === 'transparent' ? parseCssColor(otherEnd) : null;
+	return other ? `rgba(${other.r},${other.g},${other.b},0)` : color;
+};
+
 const vmlGradientFill = (gradient: GradientBackground): string => {
 	const stops = [...gradient.stops].sort((a, b) => a.position - b.position);
-	return `<v:fill type="gradient" color="${escapeAttr(stops[0]!.color)}" color2="${escapeAttr(stops[stops.length - 1]!.color)}" angle="${vmlGradientAngle(gradient.direction)}" />`;
+	const first = stops[0]!.color;
+	const last = stops[stops.length - 1]!.color;
+	return `<v:fill type="gradient" color="${escapeAttr(vmlStop(first, last))}" color2="${escapeAttr(vmlStop(last, first))}" angle="${vmlGradientAngle(gradient.direction)}" />`;
 };
 
 export interface OutlookShellOptions {
@@ -167,9 +176,10 @@ export const outlookButtonShell = (
 	}
 
 	const widthAttr = width === undefined ? '' : ` width="${width}"`;
-	// `bgcolor` reads anything but a hex colour or a name as a wrong colour.
-	const bgcolor = /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(content.backgroundColor)
-		? ` bgcolor="${content.backgroundColor}"`
+	// `writeEmailColors` turns it into the hex `bgcolor` needs. Anything it cannot
+	// read would show as a wrong colour.
+	const bgcolor = parseCssColor(content.backgroundColor ?? '')
+		? ` bgcolor="${escapeAttr(content.backgroundColor)}"`
 		: '';
 	const borderStyle =
 		border > 0

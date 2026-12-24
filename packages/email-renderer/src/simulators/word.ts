@@ -9,7 +9,7 @@ const OFFICE_XML = /<xml>[\s\S]*?<\/xml>/g;
 const CONDITION = /<!--\[if ([^\]]*)\]>(<!-->)?/g;
 
 /** Whether a conditional comment is for Outlook on Windows, versions 2007 and later. */
-const appliesToWord = (condition: string): boolean =>
+export const appliesToWord = (condition: string): boolean =>
 	/\bmso\b/i.test(condition) && !/!\s*\(?\s*mso/i.test(condition);
 
 /** `html` as Word reads it: its conditional comments opened, the others' left out. */
