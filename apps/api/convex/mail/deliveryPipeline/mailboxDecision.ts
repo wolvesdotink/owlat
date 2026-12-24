@@ -17,6 +17,7 @@
  *      the insert, the scheduled hook and the ingest action get.
  */
 
+import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { extractEmail } from '../../lib/emailAddress';
 import type { SenderStatusAtDelivery } from '../arrival/hooks';
@@ -172,13 +173,40 @@ export function deliveredMessageInput(
 	};
 }
 
-/** `mail/deliveryHooks.runPostDelivery`'s arguments: forwarding and vacation. */
+/**
+ * Whether the return path, where a vacation reply goes, is plausibly the real
+ * sender. SPF authenticates exactly that domain, so an SPF pass is enough and a
+ * sender without DMARC still gets a reply. DMARC authenticates the `From:`
+ * domain, so its pass (or a trusted forwarder's ARC rescue) counts only when the
+ * return path belongs to the same organisation. Without either, anyone could
+ * have named the address, and the reply would be backscatter.
+ *
+ * No SPF verdict at all means the operator turned the check off (or runs an MTA
+ * without it). Nothing judged the return path then, and a DMARC fail proves
+ * little because SPF never counted toward it, so replies keep going out.
+ */
+function isReturnPathPlausible(args: MailboxDeliveryArgs, routing: MailboxRouting): boolean {
+	if (args.spfResult === undefined || args.spfResult === 'pass') return true;
+	return (
+		(args.dmarcResult === 'pass' || routing.dmarcOverride === 'arc') &&
+		isIdentifierAligned(
+			emailDomain(args.returnPath || routing.fromAddress),
+			emailDomain(routing.fromAddress)
+		)
+	);
+}
+
+/**
+ * `mail/deliveryHooks.runPostDelivery`'s arguments: forwarding and vacation.
+ * Only for mail that is not quarantined, which must trigger neither.
+ */
 export function postDeliveryHookArgs(
 	args: MailboxDeliveryArgs,
 	routing: MailboxRouting,
-	mailbox: Doc<'mailboxes'>,
+	target: { mailbox: Doc<'mailboxes'>; folder: Doc<'mailFolders'> },
 	messageId: Id<'mailMessages'>
 ) {
+	const { mailbox, folder } = target;
 	return {
 		mailboxId: mailbox._id,
 		mailboxAddress: mailbox.address,
@@ -197,6 +225,10 @@ export function postDeliveryHookArgs(
 		headers: args.antiLoopHeaders ?? {},
 		// Filter-level "Forward to…" targets, beside account-level forwarding.
 		filterForwardTo: routing.filter.filterForwardTo,
+		// Mail the user's own filter threw away is still forwarded, since the user
+		// asked for that, but its sender gets no reply.
+		isAutoReplyAllowed:
+			folder.role !== 'trash' && folder.role !== 'spam' && isReturnPathPlausible(args, routing),
 	};
 }
 

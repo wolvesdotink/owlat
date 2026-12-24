@@ -30,9 +30,13 @@ const modules = Object.fromEntries(
 	)
 );
 
-async function insertMailbox(ctx: { db: DatabaseWriter }): Promise<Id<'mailboxes'>> {
+async function insertMailbox(
+	ctx: { db: DatabaseWriter },
+	scope: 'personal' | 'shared' = 'personal'
+): Promise<Id<'mailboxes'>> {
 	const now = Date.now();
 	return ctx.db.insert('mailboxes', {
+		scope,
 		userId: 'test-user',
 		organizationId: 'test-org',
 		address: 'me@example.com',
@@ -47,13 +51,14 @@ async function insertMailbox(ctx: { db: DatabaseWriter }): Promise<Id<'mailboxes
 
 async function insertInbox(
 	ctx: { db: DatabaseWriter },
-	mailboxId: Id<'mailboxes'>
+	mailboxId: Id<'mailboxes'>,
+	role: 'inbox' | 'spam' | 'trash' = 'inbox'
 ): Promise<Id<'mailFolders'>> {
 	const now = Date.now();
 	return ctx.db.insert('mailFolders', {
 		mailboxId,
-		name: 'INBOX',
-		role: 'inbox',
+		name: role.toUpperCase(),
+		role,
 		uidValidity: now,
 		uidNext: 1,
 		highestModseq: 1,
@@ -86,6 +91,9 @@ interface DeliverArgs {
 	from: string;
 	returnPath?: string;
 	references?: string;
+	spamVerdict?: 'ham' | 'spam';
+	spfResult?: string;
+	dmarcResult?: string;
 }
 
 /**
@@ -116,6 +124,9 @@ async function deliverAndDrain(
 			attachments: [],
 			messageId: args.messageId,
 			references: args.references,
+			spamVerdict: args.spamVerdict,
+			spfResult: args.spfResult,
+			dmarcResult: args.dmarcResult,
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	} finally {
@@ -334,5 +345,143 @@ describe('vacation auto-reply — threading + envelope return-path (PR-47)', () 
 		// No envelope return-path → reply to the From header.
 		expect(calls[0]!.body.to).toBe('carol@isp.example');
 		expect(calls[0]!.body.headers['In-Reply-To']).toBe('<legacy-1@isp.example>');
+	});
+});
+
+describe('post-delivery hooks: which mail may trigger a reply or a forward', () => {
+	/** A mailbox with a responder, an account forward and a filter that always matches. */
+	async function seed(
+		t: ReturnType<typeof convexTest>,
+		filterActions: Array<{ type: 'forward'; forwardTo: string } | { type: 'delete' }> = [],
+		scope: 'personal' | 'shared' = 'personal'
+	): Promise<Id<'_storage'>> {
+		return t.run(async (ctx) => {
+			const mailboxId = await insertMailbox(ctx, scope);
+			for (const role of ['inbox', 'spam', 'trash'] as const) {
+				await insertInbox(ctx, mailboxId, role);
+			}
+			await enableResponder(ctx, mailboxId);
+			if (filterActions.length > 0) {
+				await ctx.db.insert('mailForwarding', {
+					mailboxId,
+					forwardTo: 'account-rule@archive.example',
+					keepLocalCopy: true,
+					isEnabled: true,
+					createdAt: 0,
+					updatedAt: 0,
+				});
+				await ctx.db.insert('mailFilters', {
+					mailboxId,
+					name: 'everything',
+					isEnabled: true,
+					priority: 1,
+					conditions: [{ field: 'subject', op: 'contains', value: 'hello' }],
+					actions: filterActions,
+					stopProcessing: false,
+					createdAt: 0,
+					updatedAt: 0,
+				});
+			}
+			return ctx.storage.store(new Blob(['x']));
+		});
+	}
+
+	it.each(['personal', 'shared'] as const)(
+		'sends nothing for mail filed as spam in a %s mailbox',
+		async (scope) => {
+			const t = convexTest(schema, modules);
+			rateLimiterTest.register(t);
+			const calls = captureSend();
+			const rawStorageId = await seed(
+				t,
+				[{ type: 'forward', forwardTo: 'filter@archive.example' }],
+				scope
+			);
+
+			await deliverAndDrain(t, rawStorageId, {
+				messageId: '<spam-1@isp.example>',
+				from: 'alice@isp.example',
+				returnPath: 'alice@isp.example',
+				spfResult: 'pass',
+				spamVerdict: 'spam',
+			});
+
+			expect(calls).toHaveLength(0);
+		}
+	);
+
+	it('forwards mail a filter trashed but sends no vacation reply to it', async () => {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const calls = captureSend();
+		const rawStorageId = await seed(t, [
+			{ type: 'forward', forwardTo: 'filter@archive.example' },
+			{ type: 'delete' },
+		]);
+
+		await deliverAndDrain(t, rawStorageId, {
+			messageId: '<trashed-1@isp.example>',
+			from: 'alice@isp.example',
+			returnPath: 'alice@isp.example',
+			spfResult: 'pass',
+		});
+
+		expect(calls.map((call) => call.body.to)).toEqual([
+			'account-rule@archive.example',
+			'filter@archive.example',
+		]);
+	});
+
+	it('does not reply to a return path nothing authenticates', async () => {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const calls = captureSend();
+		const rawStorageId = await seed(t);
+
+		await deliverAndDrain(t, rawStorageId, {
+			messageId: '<forged-1@evil.example>',
+			from: 'someone@evil.example',
+			returnPath: 'victim@isp.example',
+			spfResult: 'softfail',
+			dmarcResult: 'none',
+		});
+
+		expect(calls).toHaveLength(0);
+	});
+
+	it('replies once to a return path however often the From address changes', async () => {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const calls = captureSend();
+		const rawStorageId = await seed(t);
+
+		for (const n of [1, 2, 3]) {
+			await deliverAndDrain(t, rawStorageId, {
+				messageId: `<rotating-${n}@isp.example>`,
+				from: `sender-${n}@isp.example`,
+				returnPath: 'Victim@isp.example',
+				spfResult: 'pass',
+			});
+		}
+
+		expect(calls.map((call) => call.body.to)).toEqual(['victim@isp.example']);
+	});
+
+	it('replies once to a sender whose return path is unique per message', async () => {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const calls = captureSend();
+		const rawStorageId = await seed(t);
+
+		for (const n of [1, 2]) {
+			await deliverAndDrain(t, rawStorageId, {
+				messageId: `<verp-${n}@isp.example>`,
+				from: 'alice@isp.example',
+				returnPath: `bounce+${n}@isp.example`,
+				spfResult: 'pass',
+			});
+		}
+
+		expect(calls.map((call) => call.body.to)).toEqual(['bounce+1@isp.example']);
 	});
 });
