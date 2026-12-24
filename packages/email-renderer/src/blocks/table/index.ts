@@ -259,13 +259,6 @@ export const tableModule: BlockModule<'table'> = {
 		return renderTableContent(content, ctx);
 	},
 
-	amp({ content }) {
-		// The table HTML is pure table markup (no <img>, no scripts) so it is
-		// already AMP4Email-valid. We render without a RenderContext, which only
-		// omits the responsive media-query rules (those have no AMP equivalent).
-		return renderTableContent(content);
-	},
-
 	plaintext({ content }) {
 		const lines: string[] = [];
 		if (content.captionText) {

@@ -116,8 +116,6 @@ describe('preview canvas fixture fidelity', () => {
 		open.preview.diffRequested.value = true;
 		expect(open.preview.emailDiff.value).not.toBeNull();
 		expect(open.preview.emailDiff.value!.identical).toBe(false);
-		// AMP is rendered only on request, so the benchmark leaves it out too.
-		expect(open.preview.ampHtml.value).toBe('');
 		open.toggleDarkMode();
 		expect(open.preview.previewDarkMode.value).toBe(true);
 		open.stop();

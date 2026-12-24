@@ -60,24 +60,6 @@ describe('dividerModule.plaintext', () => {
 	});
 });
 
-describe('dividerModule.amp', () => {
-	it('emits an HR with thickness/style/color/width', () => {
-		const content: DividerBlockContent = {
-			color: '#cccccc',
-			thickness: 1,
-			width: 100,
-			style: 'solid',
-		};
-		const result = dividerModule.amp!({
-			block: { id: 'b1', type: 'divider', content },
-			content,
-			walk: () => '',
-		});
-		expect(result).toContain('border-top:1px solid #cccccc');
-		expect(result).toContain('width:100%');
-	});
-});
-
 describe('dividerModule.placements', () => {
 	it('accepts root, column, container', () => {
 		expect(dividerModule.placements).toEqual(['root', 'column', 'container']);

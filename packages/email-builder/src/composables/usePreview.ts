@@ -12,7 +12,6 @@ import {
 	buildRenderOptions as buildEmailRenderOptions,
 	renderEmailHtml,
 	renderPlainText,
-	renderAmpEmail,
 	analyzeEmail,
 	getEmailHealthScore,
 	suggestOptimizations,
@@ -82,15 +81,6 @@ export interface UsePreviewReturn {
 	plainTextSource: Ref<string>;
 	/** The values the preview fills variables with, examples included. */
 	previewValues: ComputedRef<Record<string, string>>;
-	/**
-	 * AMP HTML for the current content. Rendered only while `ampRequested` is
-	 * true (the AMP view or the export menu is open); otherwise it is the last
-	 * AMP rendered for unchanged content, or '' once the content has moved on,
-	 * so nothing can read a stale AMP body.
-	 */
-	ampHtml: Ref<string>;
-	/** Set while a view or export needs `ampHtml`; flipping it on renders AMP on demand. */
-	ampRequested: Ref<boolean>;
 	renderWarnings: Ref<string[]>;
 	emailAnalysis: Ref<EmailAnalysis | null>;
 	healthScore: Ref<EmailHealthScore | null>;
@@ -113,13 +103,12 @@ export interface UsePreviewReturn {
 
 	generateEmailHtml: (darkMode?: boolean) => string;
 	generatePlainText: (options?: { fillVariables?: boolean }) => string;
-	generateAmpHtml: () => string;
 	runAnalysis: () => void;
 	/** Re-render every artifact after a Block, theme or render-option change. */
 	regenerate: () => void;
 	/**
 	 * Re-render only the HTML and its analysis (e.g. after a dark-mode change).
-	 * Plain text, AMP and Block validation do not depend on dark mode and are kept.
+	 * Plain text and Block validation do not depend on dark mode and are kept.
 	 */
 	regenerateHtml: () => void;
 	togglePreviewMode: () => void;
@@ -150,17 +139,12 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const isGeneratingHtml = ref(false);
 	const plainText = ref('');
 	const plainTextSource = ref('');
-	const ampHtml = ref('');
-	const ampRequested = ref(false);
 	const renderWarnings = ref<string[]>([]);
 	const emailAnalysis = ref<EmailAnalysis | null>(null);
 	const healthScore = ref<EmailHealthScore | null>(null);
 	const validationIssues = ref<ValidationIssue[]>([]);
 	const diffRequested = ref(false);
 	const previousHtml = ref('');
-	// Bumped by every content regenerate; AMP is cached against it.
-	let contentVersion = 0;
-	let ampVersion = -1;
 	// The dark-mode setting of the last render.
 	let renderedDark = false;
 	// Block validation for the current content, shared with health scoring.
@@ -250,12 +234,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		return options?.fillVariables === false ? raw : fillVariables(raw, false);
 	};
 
-	// Generate AMP HTML from blocks
-	const generateAmpHtml = (): string => {
-		const opts = buildRenderOptions();
-		return fillVariables(renderAmpEmail(canvasBlocks.value, opts), true);
-	};
-
 	// Validate the Blocks once per content change. Health scoring validates
 	// with level 'soft'; the level only changes `valid`, never the issue list, so
 	// the same issues feed both the Validation tab and the accessibility score.
@@ -336,19 +314,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		}
 	});
 
-	// Render AMP only while a view or export asks for it, once per content
-	// version. Unrequested AMP for outdated content is dropped rather than kept.
-	const syncAmp = () => {
-		if (ampVersion === contentVersion) return;
-		if (ampRequested.value) {
-			ampHtml.value = generateAmpHtml();
-			ampVersion = contentVersion;
-		} else {
-			ampHtml.value = '';
-		}
-	};
-	watch(ampRequested, syncAmp, { flush: 'sync' });
-
 	// HTML and its analysis, keeping the previous render as the diff baseline.
 	// Shared by the dark-mode path, which changes nothing else.
 	const renderHtml = ({ sentHtmlIsCurrent = false } = {}) => {
@@ -363,17 +328,14 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// Regenerate the preview artifacts from the current canvas + render options.
 	// Shared by the toggle, the render-options watch, and host-driven re-renders
 	// so each content change produces a complete, consistent preview. Plain text
-	// is rendered once and the substituted copy derived from it; AMP follows
-	// `ampRequested`.
+	// is rendered once and the substituted copy derived from it.
 	const regenerate = () => {
-		contentVersion++;
 		const rawPlainText = renderRawPlainText();
 		plainTextSource.value = rawPlainText;
 		plainText.value = fillVariables(rawPlainText, false);
 		validateContent();
 		renderedDark = previewDarkMode.value;
 		renderHtml();
-		syncAmp();
 	};
 
 	// A dark-mode change leaves the email as sent alone. Any other call follows a
@@ -391,7 +353,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 			regenerate();
 		} else {
 			previewMode.value = 'edit';
-			ampRequested.value = false;
 			diffRequested.value = false;
 		}
 	};
@@ -430,8 +391,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		plainText,
 		plainTextSource,
 		previewValues,
-		ampHtml,
-		ampRequested,
 		renderWarnings,
 		emailAnalysis,
 		healthScore,
@@ -442,7 +401,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		htmlChanged,
 		generateEmailHtml,
 		generatePlainText,
-		generateAmpHtml,
 		runAnalysis,
 		regenerate,
 		regenerateHtml,

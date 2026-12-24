@@ -79,14 +79,6 @@ const props = withDefaults(defineProps<{ class?: string }>(), { class: '' })
 				stroke-opacity="0.5"
 				class="email-flow-path"
 			/>
-			<path
-				d="M 490 205 C 520 210, 530 225, 555 230"
-				stroke="var(--color-brand)"
-				stroke-width="1"
-				stroke-dasharray="3 5"
-				stroke-opacity="0.3"
-				class="email-flow-path"
-			/>
 			<!-- Outputs → Providers -->
 			<path
 				d="M 650 190 C 680 220, 660 280, 640 300"
@@ -195,14 +187,6 @@ const props = withDefaults(defineProps<{ class?: string }>(), { class: '' })
 				<rect x="565" y="140" width="24" height="3" rx="1" fill="var(--color-text-tertiary)" opacity="0.3" />
 				<rect x="592" y="140" width="16" height="3" rx="1" fill="var(--color-text-tertiary)" opacity="0.2" />
 				<text x="565" y="152" fill="var(--color-text-secondary)" font-size="7" font-family="var(--font-mono, monospace)">Plain Text</text>
-			</g>
-
-			<!-- AMP -->
-			<g class="email-node email-node-amp">
-				<rect x="555" y="222" width="95" height="28" rx="6" fill="var(--color-bg-surface)" stroke="var(--color-border-default)" stroke-width="0.7" />
-				<!-- Lightning bolt -->
-				<path d="M 570 229 L 575 229 L 573 234 L 578 234 L 571 243 L 573 237 L 569 237 Z" fill="var(--color-warning)" opacity="0.6" />
-				<text x="583" y="240" fill="var(--color-text-secondary)" font-size="7" font-family="var(--font-mono, monospace)">AMP</text>
 			</g>
 
 			<!-- ═══ Provider Layer ═══ -->
@@ -355,7 +339,6 @@ const props = withDefaults(defineProps<{ class?: string }>(), { class: '' })
 .email-node-renderer { animation-delay: 0.35s; }
 .email-node-html { animation-delay: 0.45s; }
 .email-node-text { animation-delay: 0.5s; }
-.email-node-amp { animation-delay: 0.55s; }
 .email-node-providers { animation-delay: 0.6s; }
 .email-node-dns { animation-delay: 0.7s; }
 

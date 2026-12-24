@@ -29,10 +29,7 @@
  *
  * Everything else — subject, threading headers, addresses, the real attachment set
  * in document order, the `Content-Type` signal, and the `.html` body structure — is
- * compared at the full P3 bar. `text/x-amp-html` alternative parts are excluded from
- * the attachment set on both sides (an outbound-only concern with no inbound
- * consumer; mailparser and our parser expose it differently and neither exposure is
- * a consumed field).
+ * compared at the full P3 bar.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -54,13 +51,9 @@ function collapseInlineImgSrc(s: string | false | undefined): string | false {
 	return normBody(collapsed);
 }
 
-/** `text/x-amp-html` is outbound-only with no inbound consumer — excluded both sides. */
-const AMP_CONTENT_TYPE = 'text/x-amp-html';
-
-/** The golden suite's sanctioned deltas over the base P3 projection (enrichment (i) + AMP). */
+/** The golden suite's sanctioned delta over the base P3 projection (enrichment (i)). */
 const GOLDEN_PROJECT_OPTIONS: ProjectOptions = {
 	htmlNormalizer: collapseInlineImgSrc,
-	excludeAttachmentContentTypes: [AMP_CONTENT_TYPE],
 };
 
 describe('parseMessage differential parity vs mailparser on the compose-side golden corpus', () => {
@@ -99,7 +92,7 @@ describe('parseMessage differential parity vs mailparser on the compose-side gol
 		}
 	);
 
-	it('covers the full golden corpus (>= 40 signed inputs)', () => {
-		expect(GOLDEN_CASES.length).toBeGreaterThanOrEqual(40);
+	it('covers the full golden corpus (>= 38 signed inputs)', () => {
+		expect(GOLDEN_CASES.length).toBeGreaterThanOrEqual(38);
 	});
 });

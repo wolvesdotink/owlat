@@ -12,7 +12,7 @@
 
 import { fullSupport } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
-import { walkItemsPlaintext, ampPaddedItems } from '../_items';
+import { walkItemsPlaintext } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
 import { msoTableClose, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
@@ -121,26 +121,6 @@ export const heroModule: BlockModule<'hero'> = {
 
 	plaintext({ content, walk }) {
 		return walkItemsPlaintext(content.items, walk);
-	},
-
-	amp({ content, walk }) {
-		// AMP4Email forbids VML and is unreliable with CSS background-image, so
-		// the hero degrades to a padded block carrying the overlay/background
-		// color. Its child blocks still recurse via `walk` instead of being
-		// dropped to an empty comment.
-		return ampPaddedItems(
-			{
-				items: content.items,
-				background: content.overlayColor || content.backgroundColor,
-				padding: {
-					top: px(content.paddingTop, 40),
-					right: px(content.paddingRight, 24),
-					bottom: px(content.paddingBottom, 40),
-					left: px(content.paddingLeft, 24),
-				},
-			},
-			walk
-		);
 	},
 
 	createDefault() {

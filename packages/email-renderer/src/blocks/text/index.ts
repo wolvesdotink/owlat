@@ -12,7 +12,7 @@ import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
 import { stripHtml, extractLinks, underlineHeading } from '../../helpers/text';
-import { escapeAttr, escapeCss, sanitizeRawHtml } from '../../sanitize';
+import { escapeCss, sanitizeRawHtml } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
@@ -176,15 +176,6 @@ export const textModule: BlockModule<'text'> = {
 		// Headings keep their rank in the text part via a setext-style rule so a
 		// text-only reader still sees the document's section structure.
 		return underlineHeading(text, content.blockType ?? 'paragraph');
-	},
-
-	amp({ content }) {
-		const tag =
-			content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3'
-				? content.blockType
-				: 'p';
-		const style = `font-size:${px(content.fontSize, DEFAULT_FONT_SIZE)}px;color:${escapeAttr(content.textColor)};line-height:${px(content.lineHeight, DEFAULT_LINE_HEIGHT)}`;
-		return `<${tag} style="${style}">${sanitizeRawHtml(content.html || '')}</${tag}>`;
 	},
 
 	createDefault() {

@@ -33,7 +33,7 @@ export interface MimeEntity {
 	body: string;
 }
 
-/** A text MIME entity (text/plain, text/html, text/x-amp-html): content-type, chosen CTE, encoded body. */
+/** A text MIME entity (text/plain, text/html): content-type, chosen CTE, encoded body. */
 function textEntity(contentType: string, body: string): MimeEntity {
 	const { cte, encoded } = encodeTextBody(body);
 	return {
@@ -178,7 +178,6 @@ function attachmentEntity(att: ComposeAttachment): MimeEntity {
 export interface BodyParams {
 	text: string;
 	html: string;
-	amp: string | undefined;
 	useMultipartAlt: boolean;
 	inlineParts: ComposeAttachment[];
 	fileParts: ComposeAttachment[];
@@ -197,13 +196,13 @@ export interface BodyParams {
  * Build the message "content" entity — the body plus its attachments — shared by
  * `buildRfc822` and `composeMessage`, collapsing each MIME layer that is
  * unneeded. The nodemailer-parity shape is
- * `mixed(alternative(plain[, amp], related(html, inline)), files)`: the
+ * `mixed(alternative(plain, related(html, inline)), files)`: the
  * `related` sits as the LAST alternative child and wraps only the html leaf +
  * its inline cid: parts. `legacyRelatedNesting` restores the older shape where
  * `related` wraps the whole alternative.
  *
- * RFC 2046: an alternative reader picks the LAST part it can render, so the
- * AMP-email order is text/plain -> text/x-amp-html -> text/html.
+ * RFC 2046: an alternative reader picks the LAST part it can render, so
+ * text/plain comes before text/html.
  */
 export function assembleBody(p: BodyParams): MimeEntity {
 	// RFC 2387: `type` names the media type of the part the related images belong to.
@@ -226,7 +225,6 @@ export function assembleBody(p: BodyParams): MimeEntity {
 		const altB = p.nextBoundary();
 		content = multipart(altB, `Content-Type: multipart/alternative; boundary="${altB}"`, [
 			textEntity('text/plain', p.text),
-			...(p.amp ? [textEntity('text/x-amp-html', p.amp)] : []),
 			htmlSlot,
 		]);
 		if (p.legacyRelatedNesting && p.inlineParts.length > 0) {

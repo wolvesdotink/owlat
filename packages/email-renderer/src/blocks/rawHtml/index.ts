@@ -26,8 +26,6 @@ export const rawHtmlModule: BlockModule<'rawHtml'> = {
 		return stripHtml(content.html || '');
 	},
 
-	/** rawHtml has no AMP equivalent — AMP forbids arbitrary HTML. */
-
 	createDefault() {
 		return { html: '<!-- Your custom HTML here -->' };
 	},

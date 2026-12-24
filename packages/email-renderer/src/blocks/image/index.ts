@@ -130,21 +130,6 @@ export const imageModule: BlockModule<'image'> = {
 		return content.linkUrl ? `${alt} (${content.linkUrl})` : alt;
 	},
 
-	amp({ content }) {
-		if (!content.src) return '';
-		const src = sanitizeUrl(content.src);
-		if (!src) return '';
-		const width = px(content.width, 0) || 600;
-		const height = px(content.height, 0) || Math.round(width * 0.6);
-		const alt = escapeAttr(content.alt || '');
-		const imgTag = `<amp-img src="${escapeAttr(src)}" alt="${alt}" width="${width}" height="${height}" layout="responsive"></amp-img>`;
-		if (content.linkUrl) {
-			const href = sanitizeUrl(content.linkUrl);
-			return href ? `<a href="${escapeAttr(href)}">${imgTag}</a>` : imgTag;
-		}
-		return imgTag;
-	},
-
 	createDefault() {
 		return {
 			src: '',

@@ -40,8 +40,6 @@ export interface SentPreview {
 	dark: string;
 	/** The REAL text/plain alternative that ships beside the HTML. */
 	text: string;
-	/** Present only when the design carries an interactive (AMP) block. */
-	hasAmp: boolean;
 }
 
 /**
@@ -68,7 +66,7 @@ export function buildSentPreview(
 		: draft;
 	const light = renderDraftBodies(source, { assetBaseUrl });
 	const dark = renderDraftBodies(source, { assetBaseUrl, darkMode: true });
-	return { html: light.html, dark: dark.html, text: light.text, hasAmp: light.amp !== undefined };
+	return { html: light.html, dark: dark.html, text: light.text };
 }
 
 /**

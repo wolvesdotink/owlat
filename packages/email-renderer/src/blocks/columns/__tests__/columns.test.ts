@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderBlockFragment, renderEmailHtml } from '../../../renderer';
 import { renderPlainText } from '../../../plaintext';
-import { renderAmpEmail } from '../../../amp';
 import { validateBlocks } from '../../../validator';
 import { getColumnWidths } from '@owlat/shared';
 import type { EditorBlock, ColumnsBlockContent, TextBlockContent } from '@owlat/shared';
@@ -195,9 +194,8 @@ describe('Enhanced Columns Block', () => {
 			expect(msoWidths(html)).toEqual([60, 60, 60, 60, 360]);
 		});
 
-		it('includes the fifth column in the plain text and AMP output', () => {
+		it('includes the fifth column in the plain text output', () => {
 			expect(renderPlainText([fiveColumns()])).toContain('Star 5');
-			expect(renderAmpEmail([fiveColumns()])).toContain('Star 5');
 		});
 	});
 

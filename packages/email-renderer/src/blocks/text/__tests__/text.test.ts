@@ -206,22 +206,6 @@ describe('textModule.html — sanitization (stored XSS)', () => {
 		expect(result).toContain('{{firstName}}');
 		expect(result).toContain('variable-tag');
 	});
-
-	it('amp branch also strips scripts', () => {
-		const content: TextBlockContent = {
-			html: '<p>Hi</p><script>alert(1)</script>',
-			blockType: 'paragraph',
-			fontSize: 16,
-			textColor: '#000',
-		};
-		const result = textModule.amp!({
-			block: { id: 'b1', type: 'text', content },
-			content,
-			walk: () => '',
-		});
-		expect(result).not.toContain('<script>');
-		expect(result).not.toContain('alert(1)');
-	});
 });
 
 describe('textModule.html (nested heading)', () => {

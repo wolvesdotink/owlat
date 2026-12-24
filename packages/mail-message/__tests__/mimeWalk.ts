@@ -1,31 +1,14 @@
 /**
  * A deliberately small MIME structure walker used ONLY by the differential test
  * harness. mailparser's `simpleParser` is the primary semantic oracle (headers,
- * decoded text/html, attachments), but it flattens the multipart tree and does
- * not surface a `text/x-amp-html` alternative. This walker recovers two things
- * that flattening loses and that the differential suite must compare between our
- * composer and nodemailer's:
- *   - `tree`: the ordered list of media types INCLUDING the multipart wrappers,
- *     so part ordering and nesting (plain -> amp -> html; mixed(related(alt))) is
- *     provable, not just the set of leaves.
- *   - `leaves`: each leaf's decoded body, so the AMP part's bytes are compared.
+ * decoded text/html, attachments), but it flattens the multipart tree. This
+ * walker recovers the ordered list of media types INCLUDING the multipart
+ * wrappers, so part ordering and nesting (plain -> html; mixed(related(alt)))
+ * are provable, not just the set of leaves.
  *
  * It is not a general MIME parser — it handles exactly the shapes our composer
- * and nodemailer emit (7bit / quoted-printable / base64 leaves, CRLF framing).
+ * and nodemailer emit (CRLF framing).
  */
-
-export interface LeafPart {
-	contentType: string;
-	encoding: string;
-	/** Decoded body as UTF-8 text (base64 leaves are decoded too). */
-	text: string;
-}
-
-export interface MimeTree {
-	/** Ordered media types, multipart wrappers included, depth-first. */
-	tree: string[];
-	leaves: LeafPart[];
-}
 
 function splitHeadersBody(section: string): { headers: string; body: string } {
 	const idx = section.indexOf('\r\n\r\n');
@@ -53,33 +36,6 @@ function contentTypeOf(headers: string): { media: string; boundary: string | und
 	return { media, boundary: bm ? bm[1] : undefined };
 }
 
-function decodeQuotedPrintable(input: string): string {
-	const noSoftBreaks = input.replace(/=\r?\n/g, '');
-	const bytes: number[] = [];
-	for (let i = 0; i < noSoftBreaks.length; i++) {
-		const c = noSoftBreaks[i]!;
-		if (c === '=') {
-			const hex = noSoftBreaks.slice(i + 1, i + 3);
-			bytes.push(Number.parseInt(hex, 16));
-			i += 2;
-		} else {
-			bytes.push(c.charCodeAt(0));
-		}
-	}
-	return Buffer.from(bytes).toString('utf-8');
-}
-
-function decodeBody(body: string, cte: string): string {
-	const enc = cte.toLowerCase();
-	if (enc === 'base64') {
-		return Buffer.from(body.replace(/\r?\n/g, ''), 'base64').toString('utf-8');
-	}
-	if (enc === 'quoted-printable') {
-		return decodeQuotedPrintable(body);
-	}
-	return body;
-}
-
 function escapeRegExp(s: string): string {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -98,23 +54,17 @@ function splitByBoundary(body: string, boundary: string): string[] {
 	return parts;
 }
 
-function walk(section: string, tree: string[], leaves: LeafPart[]): void {
+function walk(section: string, tree: string[]): void {
 	const { headers, body } = splitHeadersBody(section);
 	const { media, boundary } = contentTypeOf(headers);
 	tree.push(media);
-	if (media.startsWith('multipart/') && boundary !== undefined) {
-		for (const part of splitByBoundary(body, boundary)) {
-			walk(part, tree, leaves);
-		}
-		return;
-	}
-	const cte = headerValue(headers, 'Content-Transfer-Encoding') || '7bit';
-	leaves.push({ contentType: media, encoding: cte.toLowerCase(), text: decodeBody(body, cte) });
+	if (!media.startsWith('multipart/') || boundary === undefined) return;
+	for (const part of splitByBoundary(body, boundary)) walk(part, tree);
 }
 
-export function parseMime(raw: Buffer): MimeTree {
+/** Ordered media types of a raw message, multipart wrappers included, depth-first. */
+export function mimeTree(raw: Buffer): string[] {
 	const tree: string[] = [];
-	const leaves: LeafPart[] = [];
-	walk(raw.toString('utf-8'), tree, leaves);
-	return { tree, leaves };
+	walk(raw.toString('utf-8'), tree);
+	return tree;
 }

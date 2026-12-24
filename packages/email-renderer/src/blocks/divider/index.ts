@@ -48,11 +48,6 @@ export const dividerModule: BlockModule<'divider'> = {
 		return '---';
 	},
 
-	amp({ content }) {
-		const { style, width, thickness } = dividerParts(content);
-		return `<hr style="border:none;border-top:${thickness}px ${style} ${escapeAttr(content.color)};width:${width}%">`;
-	},
-
 	createDefault() {
 		return { color: '#282D3A', thickness: 1, width: 100, style: 'solid' };
 	},

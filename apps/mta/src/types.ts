@@ -55,12 +55,6 @@ export interface EmailJob {
 	 * `text` are what content screening reads.
 	 */
 	contentId?: string;
-	/**
-	 * AMP4Email content. When present, delivered as a `text/x-amp-html`
-	 * alternative part so AMP-capable clients (Gmail, Yahoo, Mail.ru) render
-	 * the interactive version; everyone else falls through to the HTML part.
-	 */
-	amp?: string;
 	/** Optional reply-to address */
 	replyTo?: string;
 	/** Optional custom headers */

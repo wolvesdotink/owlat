@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { renderAmpEmail } from '../../../amp';
 import { renderEmailHtml } from '../../../renderer';
 import type { EditorBlock, TableBlockContent, TableCell, TableColumn } from '@owlat/shared';
 
@@ -195,10 +194,8 @@ describe('Enhanced Table Block', () => {
 			expect(rowClasses({ footerRow: ['Total', '', '$300'] })).toEqual([false, true, true, false]);
 		});
 
-		it('adds nothing to a table in another mode or to AMP output', () => {
+		it('adds nothing to a table in another mode', () => {
 			expect(renderEmailHtml([makeTableBlock({})])).not.toContain('owlat-stack');
-			const amp = renderAmpEmail([makeTableBlock({ responsiveMode: 'stack' })]);
-			expect(amp).not.toContain('owlat-stack');
 		});
 	});
 

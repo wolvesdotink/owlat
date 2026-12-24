@@ -49,7 +49,7 @@ interface MtaDispatch {
 	/** The finished message, or null when `content` carries the sealed one. */
 	raw: Buffer | null;
 	/** The bodies the MTA screens, and sends itself when it cannot take `raw`. */
-	content: Pick<MtaSendRequest, 'subject' | 'html' | 'text' | 'amp' | 'sealedMimeBase64'>;
+	content: Pick<MtaSendRequest, 'subject' | 'html' | 'text' | 'sealedMimeBase64'>;
 	recipientCount: number;
 	fileCount: number;
 	headers: Record<string, string>;
@@ -101,7 +101,6 @@ export async function dispatchViaMta(
 					subject: draft.subject || '(no subject)',
 					html: draft.bodyHtml || ' ',
 					text: draft.bodyText,
-					...(draft.bodyAmp ? { amp: draft.bodyAmp } : {}),
 				},
 		recipientCount: params.recipients.length,
 		fileCount: draft.attachments.length,
@@ -284,12 +283,12 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 						...correlation,
 					},
 					// The postbox intake wire, typed against its one declaration.
-					// `sealedMimeBase64`, `amp` and `allowedFromAddresses` exist on
+					// `sealedMimeBase64` and `allowedFromAddresses` exist on
 					// `MtaSendRequest` for THIS producer and the two in
 					// `deliveryHooks.ts` only, so without the annotation they had no
 					// compile-time producer at all: renaming one on the MTA side would
 					// leave this literal emitting the old key, and the MTA silently
-					// dropping the ciphertext / the AMP part / the From allow-list.
+					// dropping the ciphertext / the From allow-list.
 					body: JSON.stringify({
 						messageId: mtaMessageId,
 						from: send.fromAddress,

@@ -10,7 +10,6 @@ export type {
 	OrganizationRenderSettings,
 	RenderOptionExtras,
 } from './renderOptions';
-export { renderAmpEmail } from './amp';
 export { diffEmails } from './diff';
 export type { EmailDiff, EmailDiffChange } from './diff';
 export { diffTemplateVersions } from './templateDiff';
@@ -55,7 +54,6 @@ export type {
 	Placement,
 	RenderArgs,
 	PlainArgs,
-	AmpArgs,
 	ValidateArgs,
 	HtmlWalk,
 	PlaintextWalk,

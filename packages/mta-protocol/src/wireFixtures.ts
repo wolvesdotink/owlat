@@ -74,7 +74,7 @@ const WIRE_FIXTURE_DATE = new Date(WIRE_FIXTURE_NOW).toISOString().slice(0, 10);
  * A governed `/send` body, with every optional field the governed adapter can
  * emit populated so none is dropped.
  *
- * NOT the whole of `MtaSendRequest`: `sealedMimeBase64`, `contentId`, `amp` and
+ * NOT the whole of `MtaSendRequest`: `sealedMimeBase64`, `contentId` and
  * `allowedFromAddresses` are set by the Postbox producers only, and are covered
  * by {@link POSTBOX_SEND_REQUEST_BYTES} below.
  */
@@ -109,11 +109,11 @@ export const GOVERNED_SEND_REQUEST_BYTES = JSON.stringify({
  * takes when the draft is not end-to-end encrypted, in that literal's key
  * order.
  *
- * The Postbox leg carries three fields no other producer sets, and each is
- * load-bearing in a way a missing field is not: `amp` is a whole alternative
- * part, `allowedFromAddresses` is the ONLY place the MTA itself enforces From
- * ownership (a rename refuses every personal-mailbox send 403), and
- * `sealedMimeBase64` below is the ciphertext itself.
+ * The Postbox leg carries two fields no other producer sets, and each is
+ * load-bearing in a way a missing field is not: `allowedFromAddresses` is the
+ * ONLY place the MTA itself enforces From ownership (a rename refuses every
+ * personal-mailbox send 403), and `sealedMimeBase64` below is the ciphertext
+ * itself.
  */
 export const POSTBOX_SEND_REQUEST_BYTES = JSON.stringify({
 	messageId: 'pb-fixture-1',
@@ -122,7 +122,6 @@ export const POSTBOX_SEND_REQUEST_BYTES = JSON.stringify({
 	subject: 'Postbox wire fixture',
 	html: '<p>hi</p>',
 	text: 'hi',
-	amp: '<html amp4email><body>hi</body></html>',
 	headers: { 'Message-ID': '<pb-fixture-1@mail.example.org>' },
 	ipPool: 'transactional',
 	organizationId: 'postbox',

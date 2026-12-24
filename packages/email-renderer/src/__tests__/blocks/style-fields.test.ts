@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_THEME, renderEmailHtml } from '../../renderer';
-import { renderAmpEmail } from '../../amp';
 import { moduleFor, registeredBlockTypes } from '../../blocks/_registry';
 import { px } from '../../helpers/padding';
 
@@ -176,11 +175,6 @@ describe('numeric style fields are coerced before interpolation', () => {
 		expect(html).not.toContain(MARKER);
 	});
 
-	it.each(blockTypes)('%s in the AMP output', (type) => {
-		const html = renderAmpEmail([poisonedBlock(type, 'b1')]);
-		expect(html).not.toContain(MARKER);
-	});
-
 	it('uses the default padding when paddingTop is not a number', () => {
 		const block = {
 			id: 't',
@@ -334,11 +328,6 @@ describe('string style fields are escaped before interpolation', () => {
 
 	it.each(blockTypes)('%s in the HTML output', (type) => {
 		const html = renderEmailHtml([withStrings(type)], { inlineCss: false });
-		expect(html).not.toContain(RAW_BREAKOUT);
-	});
-
-	it.each(blockTypes)('%s in the AMP output', (type) => {
-		const html = renderAmpEmail([withStrings(type)]);
 		expect(html).not.toContain(RAW_BREAKOUT);
 	});
 

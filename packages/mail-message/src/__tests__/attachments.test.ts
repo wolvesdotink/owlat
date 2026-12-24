@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { extractAttachments } from '../parse/attachments';
 import { transferDecode } from '../parse/body';
+import { parseMessage } from '../parse/index';
 
 const eml = (...lines: string[]): string => lines.join('\r\n');
 
@@ -123,5 +124,35 @@ describe('extractAttachments decode surface', () => {
 		);
 		const [att] = extractAttachments(raw);
 		expect(att!.filename).toBe('na me.pdf');
+	});
+});
+
+describe('an AMP part another sender put in its mail', () => {
+	it('is neither the body nor an attachment', () => {
+		const message = parseMessage(
+			eml(
+				'From: news@example.com',
+				'Content-Type: multipart/alternative; boundary="alt"',
+				'',
+				'--alt',
+				'Content-Type: text/plain; charset=utf-8',
+				'',
+				'plain body',
+				'--alt',
+				'Content-Type: text/x-amp-html; charset=utf-8',
+				'',
+				'<html amp4email><body>interactive body</body></html>',
+				'--alt',
+				'Content-Type: text/html; charset=utf-8',
+				'',
+				'<p>html body</p>',
+				'--alt--',
+				''
+			)
+		);
+		expect(message.text?.trim()).toBe('plain body');
+		expect(message.html).toContain('html body');
+		expect(message.html).not.toContain('interactive body');
+		expect(message.attachments).toEqual([]);
 	});
 });

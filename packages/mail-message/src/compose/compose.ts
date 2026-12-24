@@ -32,13 +32,6 @@ export interface ComposeInput {
 	bodyHtml: string;
 	bodyText?: string;
 	/**
-	 * Rendered AMP4Email body. Present only for block-designed drafts that use an
-	 * interactive block. When set, the multipart message carries it as a
-	 * `text/x-amp-html` alternative for AMP-capable clients, with the HTML part as
-	 * the fallback.
-	 */
-	bodyAmp?: string;
-	/**
 	 * Asks the recipient's client for a read receipt (RFC 8098): the address
 	 * the receipt goes to, normally the sender's own.
 	 */
@@ -97,8 +90,7 @@ export function buildRfc822(
 	const content = assembleBody({
 		text: input.bodyText ?? htmlToPlainText(input.bodyHtml ?? ''),
 		html: input.bodyHtml ?? '',
-		amp: input.bodyAmp,
-		useMultipartAlt: (!!input.bodyText && !!input.bodyHtml) || !!input.bodyAmp,
+		useMultipartAlt: !!input.bodyText && !!input.bodyHtml,
 		inlineParts,
 		fileParts,
 		nextBoundary: randomBoundary,
@@ -132,12 +124,6 @@ export interface ComposeMessageInput {
 	html?: string;
 	/** Explicit text part. When absent and `html` is present, derived via `htmlToPlainText`. */
 	text?: string;
-	/**
-	 * Rendered AMP4Email body. Emitted as a `text/x-amp-html` alternative ordered
-	 * BEFORE the HTML part (plain -> amp -> html) so a non-AMP reader falls through
-	 * to the HTML fallback (RFC 2046 alternative: last renderable part wins).
-	 */
-	amp?: string;
 	attachments?: ComposeAttachment[];
 	/**
 	 * Arbitrary extra headers (e.g. `X-Owlat-*` tracing). CRLF is stripped from
@@ -362,8 +348,8 @@ function deriveEnvelope(input: ComposeMessageInput): { from: string; to: string[
  * Compose a full RFC 5322 / RFC 2045 message from the neutral
  * `ComposeMessageInput`, returning the wire bytes, the Message-ID used, and the
  * SMTP envelope. This is the nodemailer-composer replacement: it covers
- * from/replyTo/to/cc/bcc, subject, html + text (with `htmlToPlainText` fallback), an
- * AMP alternative ordered before HTML, Buffer/inline-CID attachments, arbitrary
+ * from/replyTo/to/cc/bcc, subject, html + text (with `htmlToPlainText` fallback),
+ * Buffer/inline-CID attachments, arbitrary
  * injection-stripped extra headers, and an explicit-or-generated Message-ID.
  *
  * Body encoding is always 7-bit safe (quoted-printable / base64) — never 8bit,
@@ -458,7 +444,7 @@ export function composeMessage(input: ComposeMessageInput): ComposedMessage {
 /**
  * Build the message "content" entity for `composeMessage` — the body and its
  * attachments — in nodemailer-parity nesting via the shared `assembleBody`:
- * `mixed(alternative(plain[, amp], related(html, inline)), files)`, collapsing
+ * `mixed(alternative(plain, related(html, inline)), files)`, collapsing
  * each layer that is unneeded.
  */
 function buildContentEntity(input: ComposeMessageInput, nextBoundary: () => string): MimeEntity {
@@ -466,8 +452,7 @@ function buildContentEntity(input: ComposeMessageInput, nextBoundary: () => stri
 	return assembleBody({
 		text: input.text ?? htmlToPlainText(input.html ?? ''),
 		html: input.html ?? '',
-		amp: input.amp,
-		useMultipartAlt: (!!input.text && !!input.html) || !!input.amp,
+		useMultipartAlt: !!input.text && !!input.html,
 		inlineParts: attachments.filter((a) => a.isInline && !!a.contentId),
 		fileParts: attachments.filter((a) => !(a.isInline && a.contentId)),
 		nextBoundary,

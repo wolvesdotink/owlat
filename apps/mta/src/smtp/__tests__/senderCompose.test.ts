@@ -102,18 +102,17 @@ describe('sendToMx message composition', () => {
 		return m ? m[1]!.replace(/\r?\n[ \t]+/g, ' ').trim() : undefined;
 	}
 
-	it('forwards an AMP body to the composer as a text/x-amp-html alternative', async () => {
-		const amp = '<!doctype html><html ⚡4email><head></head><body>amp</body></html>';
+	it('sends a job queued with an AMP body as the same message without it', async () => {
+		const queued = { ...createJob(), amp: '<html amp4email><body>amp</body></html>' };
 
-		await sendToMx(createJob({ amp }), config, redis, '10.0.0.1');
-
-		expect(rawOf()).toContain('text/x-amp-html');
-	});
-
-	it('omits the amp alternative when the job has no AMP body', async () => {
 		await sendToMx(createJob(), config, redis, '10.0.0.1');
+		await sendToMx(queued, config, redis, '10.0.0.1');
 
-		expect(rawOf()).not.toContain('x-amp-html');
+		const bodyOf = (raw: string) => raw.slice(raw.indexOf('\r\n\r\n'));
+		expect(bodyOf(rawOf(1))).toBe(bodyOf(rawOf(0)));
+		expect(rawOf(1)).toContain('Content-Type: text/plain');
+		expect(rawOf(1)).toContain('Content-Type: text/html');
+		expect(rawOf(1)).not.toContain('amp4email');
 	});
 
 	it('forwards the campaign List-Unsubscribe headers verbatim (angle brackets, single URL)', async () => {

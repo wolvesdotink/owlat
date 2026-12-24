@@ -297,9 +297,9 @@ describe('Convex -> MTA send intake bytes', () => {
 describe('Convex -> MTA postbox intake bytes', () => {
 	// The Postbox leg has three producers, none of them the send adapter:
 	// `mail/outbound.ts`, the forward in `mail/forwardDelivery.ts` and the
-	// vacation reply in `mail/deliveryHooks.ts`. They are the only writers of `sealedMimeBase64`,
-	// `amp` and `allowedFromAddresses`, so without binding them to
-	// `MtaSendRequest` those three fields had no typed producer anywhere. The
+	// vacation reply in `mail/deliveryHooks.ts`. They are the only writers of `sealedMimeBase64`
+	// and `allowedFromAddresses`, so without binding them to
+	// `MtaSendRequest` those two fields had no typed producer anywhere. The
 	// forward is the one of the three that is exported and drivable, so it is
 	// what pins the CODE here; the other two are pinned by the type and by
 	// `apps/mta`'s postbox intake tests over the same frozen fixture.
@@ -324,13 +324,13 @@ describe('Convex -> MTA postbox intake bytes', () => {
 		expect(captured?.url).toBe('https://mta.test/send/postbox');
 		const body = JSON.parse(captured!.body) as Record<string, unknown>;
 		// `replyTo` is the one key the forward adds over the frozen body (it is
-		// what keeps the original sender reachable, RFC 7960); `amp` is the one it
-		// never sets. Everything else is key-for-key the same wire.
+		// what keeps the original sender reachable, RFC 7960). Everything else is
+		// key-for-key the same wire.
 		expect(
 			Object.keys(body)
 				.filter((key) => key !== 'replyTo')
 				.sort()
-		).toEqual([...WIRE_KEYS].filter((key) => key !== 'amp').sort());
+		).toEqual([...WIRE_KEYS].sort());
 		// The field the MTA enforces From ownership with. A rename that reached
 		// only one end refuses every forward, every vacation reply and every
 		// personal-mailbox send with a 403.

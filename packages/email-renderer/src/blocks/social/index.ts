@@ -226,31 +226,6 @@ export const socialModule: BlockModule<'social'> = {
 			.join('\n');
 	},
 
-	amp({ content }) {
-		// AMP4Email forbids raw <img>, so each icon becomes an <amp-img>. We use
-		// a single-row table of linked icons rather than the MSO inline-block
-		// markup, which AMP does not need.
-		const enabledLinks = content.links.filter((link) => link.enabled && link.url);
-		if (enabledLinks.length === 0) return '';
-
-		const size = px(content.iconSize, DEFAULT_ICON_SIZE);
-		const halfSpacing = Math.floor(px(content.iconSpacing, DEFAULT_ICON_SPACING) / 2);
-
-		const cells = enabledLinks
-			.map((link) => {
-				const name = escapeAttr(PLATFORM_NAMES[link.platform] || link.platform);
-				const iconSrc = escapeAttr(sanitizeUrl(socialIconUrl(link)));
-				const safeUrl = escapeAttr(sanitizeUrl(link.url));
-				const img = `<amp-img src="${iconSrc}" alt="${name}" width="${size}" height="${size}" layout="fixed"></amp-img>`;
-				const cell = `<td style="padding:0 ${halfSpacing}px"><a href="${safeUrl}">${img}</a></td>`;
-				if (content.showLabels !== true) return cell;
-				return `${cell}<td style="padding-right:${halfSpacing}px;font-size:${LABEL_FONT_SIZE}px"><a href="${safeUrl}" style="color:${DEFAULT_TEXT_COLOR};text-decoration:none">${name}</a></td>`;
-			})
-			.join('');
-
-		return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${escapeAttr(content.align)}"><tr>${cells}</tr></table>`;
-	},
-
 	createDefault() {
 		return {
 			links: [

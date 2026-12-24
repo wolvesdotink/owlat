@@ -5,8 +5,8 @@
  * with our pure `composeMessage`, once with nodemailer's `MailComposer` (the
  * library we are replacing). We parse both wire results with mailparser — the
  * independent oracle — and assert SEMANTIC equality: same effective header
- * values, same decoded text/html bodies, same attachment set, same multipart
- * part tree (ordering + nesting), and the same decoded AMP part. Byte equality is
+ * values, same decoded text/html bodies, same attachment set, and same
+ * multipart part tree (ordering + nesting). Byte equality is
  * NOT required; parsed equality is (encoding stays 7-bit safe
  * on both sides, but boundary strings and CTE choices may legitimately differ).
  *
@@ -20,7 +20,7 @@ import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import type Mail from 'nodemailer/lib/mailer';
 import { composeMessage } from '../src/index';
-import { parseMime } from './mimeWalk';
+import { mimeTree } from './mimeWalk';
 import { CORPUS, toComposeInput, toNodemailerOptions, type CorpusCase } from './fixtures/corpus';
 
 /** Build the raw RFC822 bytes nodemailer's MailComposer would ship. */
@@ -135,12 +135,6 @@ function project(mail: ParsedMail) {
 	};
 }
 
-/** Decoded `text/x-amp-html` leaf body, or '' when there is no AMP part. */
-function ampBody(raw: Buffer): string {
-	const leaf = parseMime(raw).leaves.find((l) => l.contentType === 'text/x-amp-html');
-	return normBody(leaf?.text);
-}
-
 describe('composeMessage differential parity vs nodemailer MailComposer', () => {
 	it.each(CORPUS.map((testCase) => [testCase.name, testCase] as const))(
 		'matches nodemailer semantically: %s',
@@ -155,17 +149,13 @@ describe('composeMessage differential parity vs nodemailer MailComposer', () => 
 			expect(project(parsedOurs)).toEqual(project(parsedTheirs));
 
 			// Same multipart part tree (ordering + nesting), including the
-			// plain -> amp -> html alternative order.
-			expect(parseMime(ours).tree).toEqual(parseMime(theirs).tree);
-
-			// Same decoded AMP body (mailparser flattens the alternative, so this is
-			// compared structurally).
-			expect(ampBody(ours)).toEqual(ampBody(theirs));
+			// plain -> html alternative order.
+			expect(mimeTree(ours)).toEqual(mimeTree(theirs));
 		}
 	);
 
-	it('covers a corpus of at least 40 structured inputs', () => {
-		expect(CORPUS.length).toBeGreaterThanOrEqual(40);
+	it('covers a corpus of at least 38 structured inputs', () => {
+		expect(CORPUS.length).toBeGreaterThanOrEqual(38);
 		// Every case names itself uniquely (reviewable corpus).
 		const names = new Set(CORPUS.map((c: CorpusCase) => c.name));
 		expect(names.size).toBe(CORPUS.length);

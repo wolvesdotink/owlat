@@ -303,18 +303,14 @@ export function createQueueRoutes(queue: Queue<EmailJob>, redis: Redis, config: 
 				/**
 				 * Body sizes only — see `summarizeJob` on why not the body.
 				 *
-				 * Every field is a BYTE count, UTF-8, and every field is named
-				 * for what it counts. The previous shape called itself `bytes`
-				 * and then reported `attachments` as a COUNT (three 4 MB PDFs
-				 * read as `3`), the text parts as UTF-16 code units, `sealedMime`
-				 * as base64 characters, and left `amp` — a whole extra body part
-				 * — out. It answered "why is this job 12 MB" by making a huge job
-				 * look tiny, which is the wrong direction to be wrong in.
+				 * Every field but `attachmentCount` is a BYTE count, UTF-8, and
+				 * every field is named for what it counts, so a job with three
+				 * 4 MB PDFs reads as 12 MB and not as `3`. Base64 fields report
+				 * their decoded size.
 				 */
 				bytes: {
 					htmlBytes: utf8Bytes(data?.html),
 					textBytes: utf8Bytes(data?.text),
-					ampBytes: utf8Bytes(data?.amp),
 					/** Decoded size of the sealed MIME, not its base64 length. */
 					sealedMimeBytes: base64Bytes(data?.sealedMimeBase64),
 					attachmentCount: data?.storedAttachments?.count ?? data?.attachments?.length ?? 0,

@@ -31,8 +31,6 @@ describe('renderDraftBodies', () => {
 		expect(bodies.text).toContain('The invoice is attached.');
 		// Plain text is plain: no tags survive into the text/plain alternative.
 		expect(bodies.text).not.toMatch(/<[a-z]/i);
-		// Simple mode has no interactive blocks, so it never ships an AMP part.
-		expect(bodies.amp).toBeUndefined();
 	});
 
 	it('honours an author-written text/plain override', () => {
@@ -49,7 +47,7 @@ describe('renderDraftBodies', () => {
 		expect(dark.text).toBe(light.text);
 	});
 
-	it('renders a block design and gives interactive blocks an AMP part', () => {
+	it('renders a block design, interactive blocks included', () => {
 		const blocks = [
 			{
 				id: 'a',
@@ -69,17 +67,8 @@ describe('renderDraftBodies', () => {
 		});
 		expect(bodies.html).toContain('Quarterly numbers');
 		expect(bodies.text).toContain('Quarterly numbers');
-		expect(bodies.amp).toBeTruthy();
-	});
-
-	it('omits the AMP part for a block design with nothing interactive in it', () => {
-		const bodies = renderDraftBodies({
-			composerMode: 'full',
-			bodyBlocks: JSON.stringify([
-				{ id: 'a', type: 'text', content: { html: '<p>Plain</p>', blockType: 'paragraph' } },
-			]),
-		});
-		expect(bodies.amp).toBeUndefined();
+		expect(bodies.html).toContain('Detail');
+		expect(bodies.text).toContain('Detail');
 	});
 
 	it('falls back to bodyHtml and reports when the blocks will not parse', () => {
