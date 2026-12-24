@@ -33,6 +33,25 @@ describe('sanitizeOutboundHtml', () => {
 		expect(out.html).toContain('Hi');
 	});
 
+	it('strips a remote reference that is not in an <img src>', () => {
+		const out = sanitizeOutboundHtml(
+			'<div>Hi<img srcset="https://tracker.evil/a 1x">' +
+				'<picture><source srcset="https://tracker.evil/b"><img src="cid:logo"></picture>' +
+				'<p style="background:url(https://tracker.evil/c)">text</p></div>',
+			['customer.example']
+		);
+		expect(out.strippedRemoteImages).toBe(3);
+		expect(out.html).not.toContain('tracker.evil');
+		expect(out.html).toContain('<img src="cid:logo">');
+	});
+
+	it('does not turn quoted text into markup when it neutralizes a link', () => {
+		const html = `<a x=' href='https://evil.example' y='><img src=https://tracker.evil/a>'>`;
+		const out = sanitizeOutboundHtml(html, []);
+		expect(out.neutralizedLinks).toBe(1);
+		expect(out.html).toBe(`<a x=' href='' y='><img src=https://tracker.evil/a>'>`);
+	});
+
 	it('neutralizes off-allowlist link hosts but keeps allow-listed and relative links', () => {
 		const html =
 			'<a href="https://evil.example/steal">click</a>' +

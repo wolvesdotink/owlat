@@ -7,6 +7,7 @@ import {
 	type ScanWork,
 } from '../postboxTrackers';
 import {
+	REFERENCE_FLOODS,
 	SKIPPED_CONTEXT_FLOODS,
 	UNTERMINATED_IMG_FLOOD,
 	UNTERMINATED_QUOTE,
@@ -26,11 +27,11 @@ function strippingWork(html: string): number {
 	return work.chars + work.steps;
 }
 
-// Each strip round runs two passes (the tokenizer and the first-`>` floor) of
-// about two reads per character, and these bodies take two rounds plus the
-// foreign-content check: about 4 to 9.3 reads per character as measured. A
-// quadratic rescan multiplies that by the unit count (12,500 here).
-const MAX_WORK_PER_CHAR = 12;
+// These bodies take two rounds, and a round reads each character a bounded
+// number of times: walking, tokenizing and decoding, plus the loose readings of
+// skipped text. That measured 3 to 16 reads per character. A quadratic rescan
+// multiplies it by the unit count (thousands here).
+const MAX_WORK_PER_CHAR = 18;
 // Linear work at 4n is 4 times the work at n.
 const MAX_GROWTH_AT_4N = 5;
 
@@ -299,12 +300,13 @@ describe('stripRemoteImages', () => {
 		const joined = '<<img src="https://cdn.example/a">img src="https://cdn.example/b"><p>x</p>';
 		expect(stripRemoteImages(joined)).toEqual({ html: '<p>x</p>', strippedRemoteImages: 2 });
 
-		// Nesting deeper than the rounds go: every `<img` left becomes text.
+		// Nesting deeper than the rounds go: the last pass blanks the URL and
+		// removes no tag, so what follows stays text.
 		const deep = `${'<'.repeat(12)}${'img src=https://cdn.example/a>'.repeat(13)}`;
 		const out = stripRemoteImages(deep);
 		expect(out.strippedRemoteImages).toBeGreaterThan(0);
-		expect(out.html).not.toMatch(/<img/i);
-		expect(out.html).toContain('&lt;img');
+		expect(out.html).toContain('<img src=data:,>img src=https://cdn.example/a>');
+		expect(out.html).not.toMatch(/<img[^>]*cdn\.example/i);
 	});
 
 	it('does not read an `<img` inside a comment or another tag as a tag', () => {
@@ -369,38 +371,154 @@ describe('stripRemoteImages', () => {
 		expect(out.html).not.toContain('cdn.example');
 	});
 
-	it('turns an `<img` it does not read as a tag into text when SVG or MathML is present', () => {
+	it('drops raw text that hides markup when SVG or MathML is present', () => {
 		// Removing the breakout `<img>` leaves the `<title>` inside MathML,
 		// where it holds markup, so the `<img` in it would become a tag.
 		const html =
 			'<math><img src="https://cdn.example/c"><title><img alt=">" src="https://cdn.example/b">';
 		expect(stripRemoteImages(html)).toEqual({
-			html: '<math><title>&lt;img alt=">" src="https://cdn.example/b">',
+			html: '<math><title>',
 			strippedRemoteImages: 1,
 		});
-		// A tag it does read keeps its form, and without SVG/MathML nothing changes.
-		const inline = `<svg viewBox="0 0 1 1"></svg>${INLINE_CID}<!-- <img alt="x"> -->`;
-		expect(stripRemoteImages(inline).html).toBe(
-			`<svg viewBox="0 0 1 1"></svg>${INLINE_CID}<!-- &lt;img alt="x"> -->`
-		);
-		const plain = `${INLINE_CID}<!-- <img alt="x"> -->`;
-		expect(stripRemoteImages(plain).html).toBe(plain);
+		for (const kept of [
+			`<svg viewBox="0 0 1 1"><title>Logo</title></svg>${INLINE_CID}<!-- <img alt="x"> -->`,
+			`<title><b></title>${INLINE_CID}<!-- <img alt="x"> -->`,
+		]) {
+			expect(stripRemoteImages(kept).html).toBe(kept);
+		}
 	});
 
 	it('stays linear over floods of comments and raw-text elements', () => {
 		for (const shape of SKIPPED_CONTEXT_FLOODS) expectLinearStripping(shape);
 	});
 
-	it('meters every round and the foreign-content pass', () => {
-		// Two rounds (the second finds nothing left), then the SVG check reads
-		// the whole output, tokenizes it and scans it for `<img` starts. The
-		// second round's two passes and the check's three each read the output.
+	it('stays linear over floods of references outside src', () => {
+		for (const shape of REFERENCE_FLOODS) expectLinearStripping(shape);
+	});
+
+	it('meters every round', () => {
+		// Two rounds; the second finds nothing left. Each reads the text for the
+		// SVG and noscript checks, for the next `<` and for the tag it starts.
 		const html = '<svg></svg><img src="https://cdn.example/a"><p>x</p>';
 		const work: ScanWork = { chars: 0, steps: 0 };
 		expect(stripRemoteImages(html, work).strippedRemoteImages).toBe(1);
-		// Two rounds plus the one tag handed to the replacer in the first.
-		expect(work.steps).toBe(3);
+		// Two rounds, three start tags in the first and two in the second.
+		expect(work.steps).toBe(7);
 		expect(work.chars).toBeGreaterThanOrEqual(5 * '<svg></svg><p>x</p>'.length);
+	});
+
+	it('takes the remote reference out of any attribute that loads one', () => {
+		for (const [html, expected] of [
+			// An <img> with nothing inline left to show goes whole.
+			['<img srcset="https://cdn.example/a 1x, //cdn.example/b 2x">', ''],
+			['<img src="" srcset="https://cdn.example/a">', ''],
+			['<img src="cid:logo" srcset="https://cdn.example/a 2x">', '<img src="cid:logo" srcset=",">'],
+			[
+				'<img srcset="cid:logo 1x, https://cdn.example/a 2x, data:image/gif;base64,R0 3x">',
+				'<img srcset="cid:logo 1x, ,, data:image/gif;base64,R0 3x">',
+			],
+			[
+				'<picture><source srcset="https://cdn.example/a"><img src="cid:logo"></picture>',
+				'<picture><source srcset=","><img src="cid:logo"></picture>',
+			],
+			['<input type=image src=https://cdn.example/a>', '<input type=image src=data:,>'],
+			['<video poster="//cdn.example/a"></video>', '<video poster="data:,"></video>'],
+			['<table background="https://cdn.example/a">', '<table background="data:,">'],
+			[
+				'<p style="color:red;background:#000 url(https://cdn.example/a) no-repeat">',
+				'<p style="color:red;background:#000 none no-repeat">',
+			],
+			[
+				'<p style=\'background:image-set("https://cdn.example/a" 1x)\'>',
+				"<p style='background:none'>",
+			],
+			[
+				'<p style=\'--a:"//cdn.example/a";background:image-set(var(--a) 1x)\'>',
+				"<p style='--a:none;background:image-set(var(--a) 1x)'>",
+			],
+			['<style>p{background:url(https://cdn.example/a)}</style>', '<style></style>'],
+			["<style>@import 'https://cdn.example/a'</style>", '<style></style>'],
+			['<svg><image href="https://cdn.example/a"/></svg>', '<svg><image href="data:,"/></svg>'],
+			[
+				'<svg><image xlink:href="//cdn.example/a"/></svg>',
+				'<svg><image xlink:href="data:,"/></svg>',
+			],
+			['<image src="https://cdn.example/a">', '<image src="data:,">'],
+			['<iframe srcdoc="&lt;img src=//cdn.example/a>">', '<iframe srcdoc="data:,">'],
+			['<object data="https://cdn.example/a">', '<object data="data:,">'],
+			// Outlook renders both.
+			[
+				'<!--[if mso]><v:fill src="https://cdn.example/a"/><td background="//cdn.example/a"><![endif]-->',
+				'<!--[if mso]><v:fill src="data:,"/><td background="data:,"><![endif]-->',
+			],
+		] as const) {
+			const out = stripRemoteImages(html);
+			expect(out.html, html).toBe(expected);
+			expect(out.strippedRemoteImages, html).toBe(html.startsWith('<!--') ? 2 : 1);
+		}
+	});
+
+	it('finds a reference however its attribute is spelled', () => {
+		for (const html of [
+			'<IMG SRCSET = https://cdn.example/a>',
+			'<img\nsrcset\n=\n"\t//cdn.example/a\n1x">',
+			'<img/srcset=//cdn.example/a>',
+			'<img srcset="cid:a&#32;1x&comma;https&colon;//cdn.example/a">',
+			'<img srcset="data:a,&#x9;ht&#116;ps:\\\\cdn.example/a">',
+			// A no-break space does not end a URL, and parentheses do not nest.
+			'<img srcset="data:a\u00a0( , https://cdn.example/a 1x">',
+			'<img srcset="cid:a ((), https://cdn.example/a 2x">',
+			'<source srcset="cid:a,, , https:&Tab;//cdn.example/a">',
+			'<p style="background:u&#114;l&lpar;https://cdn.example/a&rpar;">',
+			'<p style="background:\\75 rl(https://cdn.example/a)">',
+			'<p style=background:url(//cdn.example/a)>',
+			'<p STYLE="background:URL( \'//cdn.example/a\' )">',
+			'<td title=">" background="https://cdn.example/a">',
+			'<svg><style>p{background:url&#40;https://cdn.example/a)}</style></svg>',
+			'<svg><style/><image title=">" href="https://cdn.example/a"/></svg>',
+			'<select><title></select><td title=">" background="https://cdn.example/a">',
+		]) {
+			const out = stripRemoteImages(`${html}<p>x</p>`);
+			expect(out.html, html).not.toContain('cdn.example');
+		}
+	});
+
+	it('empties a script the browser would end later than this tokenizer', () => {
+		// With the script's text gone both see the quoted <td> as text.
+		const quoted = '<b title="</script><td title=">" background=//cdn.example/a>">';
+		expect(stripRemoteImages(`<script><!--<script></script>${quoted}`).html).toBe(
+			`<script></script>${quoted}`
+		);
+	});
+
+	it('keeps the rest of a tag it takes a reference out of', () => {
+		// The agent pipeline drops hidden elements after this strip, so a tag that
+		// lost its `display:none` here would show the model hidden text.
+		expect(
+			stripRemoteImages(
+				'<p title="&nbsp;" style="a:&nbsp;url(//cdn.example/a);display:none" class=x>y</p>'
+			).html
+		).toBe('<p title="&nbsp;" style="a:&nbsp;none;display:none" class=x>y</p>');
+		// Without its semicolon `&lpar` is text, not a `(` that would take the
+		// declarations after it along.
+		expect(
+			stripRemoteImages('<p style="a:&lpar b;display:none;background:url(//cdn.example/a)">').html
+		).toBe('<p style="a:&lpar b;display:none;background:none">');
+		expect(stripRemoteImages('<td background=//cdn.example/a style=display:none>').html).toBe(
+			'<td background=data:, style=display:none>'
+		);
+	});
+
+	it('leaves inline, same-document and non-loading references alone', () => {
+		const html = [
+			'<img src="cid:a" srcset="cid:a 1x, data:image/png;base64,AA 2x">',
+			'<td background="cid:a" style="background:url(cid:a);font-family:var(--f, \'Arial\')">',
+			'<style>p{background:url(data:image/png;base64,AA);font:12px "Arial"}</style>',
+			'<svg><rect fill="url(#g)"/><use href="#g"/><image href="data:image/png;base64,AA"/></svg>',
+			'<a href="https://example.com/a" title="srcset=https://example.com/a">x</a>',
+			'<p>src="https://example.com/a"</p>',
+		].join('');
+		expect(stripRemoteImages(html)).toEqual({ html, strippedRemoteImages: 0 });
 	});
 
 	it('fails soft on non-string input', () => {

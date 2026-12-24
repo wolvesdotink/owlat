@@ -242,6 +242,7 @@
 				"src/deliverabilityProbeToken.ts",
 				"src/deliverabilityProviderGuidance.ts",
 				"src/postboxSanitize.ts",
+				"src/postboxResourceParsers.ts",
 				"src/postboxTrackers.ts",
 				"src/snoozePresets.ts",
 				"src/quotedText.ts",

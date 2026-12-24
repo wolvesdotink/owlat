@@ -1,17 +1,20 @@
 /**
- * Finding `<img>` start tags in an HTML string the way the browser does, for
- * the remote-image strip in `postboxTrackers.ts`. String surgery only: the
- * strip runs where there is no DOM (the Convex agent pipeline), so this reads
- * just enough of the HTML tokenizer to know where a tag starts and ends.
+ * Walking an HTML string the way the browser's tokenizer does, for the
+ * remote-image strip in `postboxTrackers.ts`. String surgery only: the strip
+ * runs where there is no DOM (the Convex agent pipeline), so this reads just
+ * enough of the tokenizer to know which text is a tag, which attributes it
+ * has, and which text (comments, raw-text elements) is not markup.
  */
 
-/**
- * Called with each `<img …>` tag's text; returns what replaces it. `tokenized`
- * is true when the text is the whole tag as the tokenizer read it in its
- * context, and false for the floor's first-`>` reading, which may be cut
- * short inside a quoted value or sit where the browser sees no tag at all.
- */
-type ImgTagReplacer = (tag: string, tokenized: boolean) => string;
+/** One attribute of a tag, with the offsets of its value (quotes excluded). */
+export interface TagAttribute {
+	/** Lowercased. */
+	name: string;
+	/** As written, character references included. */
+	value: string;
+	start: number;
+	end: number;
+}
 
 /**
  * The work a scan did, for tests that hold hostile input to linear cost by
@@ -85,7 +88,7 @@ function isAsciiAlpha(c: string): boolean {
 
 /**
  * Tokenize the tag whose name begins at `from` the way the browser does,
- * reporting each attribute (lowercased name, raw value) to `onAttr`. Returns
+ * reporting each attribute (offsets into `html`) to `onAttr`. Returns
  * the index of the `>` that closes the tag, or -1 when the input ends first.
  * A `>` inside a quoted value does not close the tag, and a quote only opens a
  * value right after `=`: in a name or an unquoted value it is a character.
@@ -94,7 +97,7 @@ function isAsciiAlpha(c: string): boolean {
 export function scanStartTag(
 	html: string,
 	from: number,
-	onAttr?: (name: string, value: string) => void,
+	onAttr?: (attr: TagAttribute) => void,
 	work?: ScanWork
 ): number {
 	const close = scanToTagEnd(html, from, onAttr);
@@ -106,7 +109,7 @@ export function scanStartTag(
 function scanToTagEnd(
 	html: string,
 	from: number,
-	onAttr: ((name: string, value: string) => void) | undefined
+	onAttr: ((attr: TagAttribute) => void) | undefined
 ): number {
 	let state: TagState = TAG_NAME;
 	let nameStart = 0;
@@ -138,7 +141,7 @@ function scanToTagEnd(
 					state = BEFORE_ATTR_VALUE;
 					break;
 				}
-				onAttr?.(name, '');
+				onAttr?.({ name, value: '', start: i, end: i });
 				if (c === '>') return i;
 				if (c === '/') {
 					state = BEFORE_ATTR_NAME;
@@ -150,7 +153,7 @@ function scanToTagEnd(
 			case BEFORE_ATTR_VALUE:
 				if (isTagWhitespace(c)) break;
 				if (c === '>') {
-					onAttr?.(name, '');
+					onAttr?.({ name, value: '', start: i, end: i });
 					return i;
 				}
 				valueStart = c === '"' || c === "'" ? i + 1 : i;
@@ -159,12 +162,12 @@ function scanToTagEnd(
 			case DOUBLE_QUOTED:
 			case SINGLE_QUOTED:
 				if (c !== (state === DOUBLE_QUOTED ? '"' : "'")) break;
-				onAttr?.(name, html.slice(valueStart, i));
+				onAttr?.({ name, value: html.slice(valueStart, i), start: valueStart, end: i });
 				state = BEFORE_ATTR_NAME;
 				break;
 			case UNQUOTED:
 				if (!isTagWhitespace(c) && c !== '>') break;
-				onAttr?.(name, html.slice(valueStart, i));
+				onAttr?.({ name, value: html.slice(valueStart, i), start: valueStart, end: i });
 				if (c === '>') return i;
 				state = BEFORE_ATTR_NAME;
 				break;
@@ -197,19 +200,23 @@ const TEXT_CONTENT_END: ReadonlyMap<string, RegExp> = new Map(
 );
 
 /**
- * Index just past a comment whose `<!--` ends right before `from`, or the
- * input's length when the input ends inside it. `<!-->` and `<!--->` close at
- * once; otherwise the first `-->` or `--!>` closes it.
+ * Where a comment's content and the comment itself end, for a `<!--` that ends
+ * right before `from`. `<!-->` and `<!--->` close at once; otherwise the first
+ * `-->` or `--!>` closes it, or the end of the input.
  */
-function afterComment(html: string, from: number, work: ScanWork | undefined): number {
-	if (html.charAt(from) === '>') return from + 1;
-	if (html.startsWith('->', from)) return from + 2;
+function commentEnd(
+	html: string,
+	from: number,
+	work: ScanWork | undefined
+): { content: number; end: number } {
+	if (html.charAt(from) === '>') return { content: from, end: from + 1 };
+	if (html.startsWith('->', from)) return { content: from, end: from + 2 };
 	let at = from;
 	for (;;) {
 		const dashes = countedIndexOf(html, '--', at, work);
-		if (dashes === -1) return html.length;
-		if (html.charAt(dashes + 2) === '>') return dashes + 3;
-		if (html.startsWith('!>', dashes + 2)) return dashes + 4;
+		if (dashes === -1) return { content: html.length, end: html.length };
+		if (html.charAt(dashes + 2) === '>') return { content: dashes, end: dashes + 3 };
+		if (html.startsWith('!>', dashes + 2)) return { content: dashes, end: dashes + 4 };
 		at = dashes + 1;
 	}
 }
@@ -220,73 +227,118 @@ function afterBogusComment(html: string, from: number, work: ScanWork | undefine
 	return close === -1 ? html.length : close + 1;
 }
 
+/** What `rewriteMarkup` does with each part; each returns the text to keep. */
+export interface MarkupRewriter {
+	/** A start tag, read whole. Attribute offsets are into `text`. */
+	tag: (name: string, text: string, attrs: readonly TagAttribute[]) => string;
+	/** The content of a `<style>` element. */
+	styleSheet: (css: string) => string;
+	/**
+	 * Text the browser does not read as markup: the content of a comment or of
+	 * another raw-text element, or a tag the input ends inside. Something else
+	 * may still render it (Outlook reads conditional comments).
+	 */
+	skipped: (text: string) => string;
+}
+
+// Inside these the tree builder, not the tokenizer, decides whether `<style>`
+// or `<title>` holds text and whether `<![CDATA[` runs to `]]>`.
+const AMBIGUOUS_CONTEXT_RE = /<(?:svg|math|select)[\t\n\f\r />]/i;
+
 /**
- * Replace every `<img …>` start tag the browser's tokenizer would emit, in one
- * linear pass. Comments, bogus comments (`<!DOCTYPE …>`, `<?…>`, `<![CDATA[…`
- * outside SVG/MathML), end tags, the attributes of every other tag, and the
- * text content of `<style>`, `<script>`, `<textarea>`, `<title>` and the other
- * raw-text elements are read and stepped over, so an `<img` written inside
- * them never starts a tag. A construct the input ends inside (an open
- * comment, an unterminated quote) runs to the end, as in the browser, and the
- * rest of the input is left as it is. Returns the output and the offsets in
- * it of the `<img` tags that were read and kept.
+ * Hand every start tag, style sheet and skipped text to `rewriter`, in one
+ * linear pass, and return the result. End tags, bogus comments (`<!DOCTYPE …>`,
+ * `<?…>`) and plain text are stepped over. A construct the input ends inside
+ * (an open comment, an unterminated quote) runs to the end, as in the browser.
  *
- * Not modelled: SVG/MathML foreign content (where `<style>` holds markup and
- * `<![CDATA[` runs to `]]>`), the script-data escape states, and `<noscript>`
- * read with scripting on. `replaceImgTags` covers those with a second pass,
- * and `escapeImgTextInForeignContent` with a last one.
+ * Where a browser could read the text differently from this tokenizer, the
+ * text that makes the readings differ goes, so that a tag it hid cannot come
+ * alive: raw text that holds a `<` and CDATA sections when the document has
+ * SVG, MathML or a `<select>`, and a `<script>` holding a `<!--`.
+ * `</noscript` inside a tag, comment or raw text becomes text, because with
+ * scripting on it would end the element there.
  */
-function replaceTokenizedImgTags(
-	html: string,
-	replace: ImgTagReplacer,
-	work: ScanWork | undefined
-): { html: string; keptAt: Set<number> } {
-	const keptAt = new Set<number>();
+export function rewriteMarkup(html: string, rewriter: MarkupRewriter, work?: ScanWork): string {
+	const ambiguous = AMBIGUOUS_CONTEXT_RE.test(html);
+	const hasNoscript = /<noscript/i.test(html);
+	if (work) work.chars += 2 * html.length;
 	let out = '';
 	let from = 0;
+	const put = (start: number, end: number, text: string) => {
+		const safe = hasNoscript ? text.replace(/<(?=\/noscript)/gi, '&lt;') : text;
+		out += html.slice(from, start) + safe;
+		from = end;
+	};
+	const putSkipped = (start: number, end: number) => {
+		if (start < end) put(start, end, rewriter.skipped(html.slice(start, end)));
+	};
 	let at = 0;
+	let cdataEnd = 0;
 	while (at < html.length) {
 		const open = countedIndexOf(html, '<', at, work);
 		if (open === -1) break;
 		const next = html.charAt(open + 1);
 		if (isAsciiAlpha(next)) {
-			const close = scanStartTag(html, open + 1, undefined, work);
-			// The input ends inside the tag: nothing after it is a tag.
-			if (close === -1) break;
-			const name = tagName(html, open + 1, work);
-			if (name === 'img') {
-				const tag = html.slice(open, close + 1);
-				if (work) work.steps += 1;
-				const replacement = replace(tag, true);
-				out += html.slice(from, open);
-				if (replacement === tag) keptAt.add(out.length);
-				out += replacement;
-				from = close + 1;
+			const attrs: TagAttribute[] = [];
+			const close = scanStartTag(
+				html,
+				open + 1,
+				(attr) => attrs.push({ ...attr, start: attr.start - open, end: attr.end - open }),
+				work
+			);
+			if (close === -1) {
+				// The input ends inside the tag: nothing after it is a tag.
+				putSkipped(open, html.length);
+				break;
 			}
+			const name = tagName(html, open + 1, work);
+			if (work) work.steps += 1;
 			at = close + 1;
-			if (name === 'plaintext') break;
+			put(open, at, rewriter.tag(name, html.slice(open, at), attrs));
 			const textEnd = TEXT_CONTENT_END.get(name);
+			if (!textEnd && name !== 'plaintext') continue;
+			let end = html.length;
 			if (textEnd) {
 				textEnd.lastIndex = at;
-				const end = countedExec(textEnd, html, work);
-				if (!end) break;
-				at = end.index;
+				end = countedExec(textEnd, html, work)?.index ?? end;
 			}
+			const content = html.slice(at, end);
+			let kept = rewriter.skipped(name === 'style' ? rewriter.styleSheet(content) : content);
+			if (work) work.chars += content.length;
+			if (ambiguous ? content.includes('<') : name === 'script' && content.includes('<!--')) {
+				kept = '';
+			}
+			put(at, end, kept);
+			at = end;
 		} else if (next === '/') {
 			const after = html.charAt(open + 2);
 			if (isAsciiAlpha(after)) {
 				const close = scanStartTag(html, open + 2, undefined, work);
-				if (close === -1) break;
+				if (close === -1) {
+					putSkipped(open, html.length);
+					break;
+				}
 				at = close + 1;
+				// The leading `</` stays; only what its attributes hold is guarded.
+				if (hasNoscript) put(open + 2, at, html.slice(open + 2, at));
 			} else if (after === '>') {
 				at = open + 3;
 			} else {
 				at = afterBogusComment(html, open + 2, work);
 			}
 		} else if (next === '!') {
-			at = html.startsWith('--', open + 2)
-				? afterComment(html, open + 4, work)
-				: afterBogusComment(html, open + 2, work);
+			if (html.startsWith('--', open + 2)) {
+				const comment = commentEnd(html, open + 4, work);
+				putSkipped(open + 4, comment.content);
+				at = comment.end;
+			} else {
+				const isCdata = ambiguous && html.startsWith('[CDATA[', open + 2);
+				// Searched for once when there is none left, so a flood stays linear.
+				if (isCdata && cdataEnd !== -1) cdataEnd = countedIndexOf(html, ']]>', open, work);
+				if (isCdata && cdataEnd !== -1) at = cdataEnd + 3;
+				else at = afterBogusComment(html, open + 2, work);
+				if (isCdata) put(open, at, ' ');
+			}
 		} else if (next === '?') {
 			at = afterBogusComment(html, open + 1, work);
 		} else {
@@ -294,77 +346,5 @@ function replaceTokenizedImgTags(
 			at = open + 1;
 		}
 	}
-	return { html: out + html.slice(from), keptAt };
-}
-
-// The start of an `<img` tag for the floor pass, which ends each tag at its
-// first `>` (with indexOf rather than `<img\b[^>]*>`, which backtracks
-// quadratically over unterminated tags).
-const IMG_TAG_START_RE = /<img(?![\w])/gi;
-
-/**
- * The scanner `replaceImgTags` used before it read context, kept as a floor.
- * A tag at an offset in `keptAt` was read whole and kept by the tokenizer, so
- * it is kept again; the scan still resumes after its first `>`, as before.
- */
-function replaceImgTagsToFirstGt(
-	html: string,
-	keptAt: ReadonlySet<number>,
-	replace: ImgTagReplacer,
-	work: ScanWork | undefined
-): string {
-	const starts = new RegExp(IMG_TAG_START_RE.source, 'gi');
-	let out = '';
-	let from = 0;
-	let match: RegExpExecArray | null;
-	while ((match = countedExec(starts, html, work))) {
-		const close = countedIndexOf(html, '>', match.index, work);
-		// No `>` left: no later tag can close either.
-		if (close === -1) break;
-		if (!keptAt.has(match.index)) {
-			if (work) work.steps += 1;
-			out += html.slice(from, match.index) + replace(html.slice(match.index, close + 1), false);
-			from = close + 1;
-		}
-		starts.lastIndex = close + 1;
-	}
 	return out + html.slice(from);
-}
-
-/**
- * Replace every `<img …>` tag, in two linear passes. The first reads the
- * document as the browser's tokenizer does (`replaceTokenizedImgTags`), so a
- * `>` inside a quoted value neither ends a tag nor hides one. The second is
- * the earlier first-`>` scanner run over the result, so wherever the
- * tokenizer's model and a real parser disagree (SVG/MathML content, Outlook
- * conditional comments, which Outlook renders) an `<img` the earlier scanner
- * would have handed to `replace` still reaches it, marked as not tokenized.
- */
-export function replaceImgTags(html: string, replace: ImgTagReplacer, work?: ScanWork): string {
-	const tokenized = replaceTokenizedImgTags(html, replace, work);
-	return replaceImgTagsToFirstGt(tokenized.html, tokenized.keptAt, replace, work);
-}
-
-// An `<svg>` or `<math>` start tag: SVG/MathML foreign content, where the
-// tree builder (not just the tokenizer) decides which `<img` is a tag.
-const FOREIGN_CONTENT_RE = /<(?:svg|math)[\t\n\f\r />]/i;
-
-/**
- * In a document with SVG or MathML content, turn every `<img` the tokenizer
- * does not read as a tag into text (`&lt;img`). There, a `<style>` or
- * `<title>` holds markup, a `<![CDATA[` runs to `]]>`, and an `<img` closes
- * the SVG it sits in, so removing a tag can turn text the tokenizer stepped
- * over into a tag. An `<img` it does read as a tag starts one in any context
- * and keeps its attributes, so those are left as they are.
- */
-export function escapeImgTextInForeignContent(html: string, work?: ScanWork): string {
-	const foreign = FOREIGN_CONTENT_RE.exec(html);
-	if (work) work.chars += foreign ? foreign.index + foreign[0].length : html.length;
-	if (!foreign) return html;
-	const { keptAt } = replaceTokenizedImgTags(html, (tag) => tag, work);
-	// One more pass over the input to find every `<img` start.
-	if (work) work.chars += html.length;
-	return html.replace(new RegExp(IMG_TAG_START_RE.source, 'gi'), (start, at: number) =>
-		keptAt.has(at) ? start : `&lt;${start.slice(1)}`
-	);
 }

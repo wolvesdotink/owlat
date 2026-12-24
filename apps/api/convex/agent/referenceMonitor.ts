@@ -54,9 +54,9 @@ interface OutboundHtmlSanitizeResult {
  * backstop in case a draft ever carries markup (e.g. a future rich draft or a
  * signature-adjacent fragment).
  *
- *   - Any `<img>` with a remote `src` (http/https/protocol-relative) is removed
- *     whole — that covers 1×1 tracking pixels and remote images alike.
- *   - Any `<a href>` whose host is not on `allowedHosts` has its `href` dropped
+ *   - Every remote image reference (`src`, `srcset`, `poster`, CSS, …) is
+ *     removed: that covers 1×1 tracking pixels and remote images alike.
+ *   - Any `<a href>` whose host is not on `allowedHosts` has its `href` emptied
  *     (the visible text is preserved) so the link can't navigate off-allowlist.
  *
  * `allowedHosts` is compared case-insensitively; an empty allowlist neutralizes
@@ -73,22 +73,24 @@ export function sanitizeOutboundHtml(
 
 	let neutralizedLinks = 0;
 
-	// Remove <img> tags whose src is remote (absolute http(s) or protocol-relative)
-	// via the shared privacy-strip primitive so outbound + inbound neutralize
-	// remote images identically (covers 1×1 tracking pixels and remote images).
+	// Remove every remote image reference via the shared privacy-strip primitive
+	// so outbound + inbound neutralize remote images identically (covers 1×1
+	// tracking pixels and remote images).
 	const { html: withoutRemoteImages, strippedRemoteImages } = stripRemoteImages(html);
 
-	// Neutralize <a href="..."> whose host is not allow-listed: drop the href
-	// attribute, keep the tag (and its inner text) intact.
+	// Neutralize <a href="..."> whose host is not allow-listed: empty the href,
+	// keep the tag (and its inner text) intact. The quotes stay: this regex also
+	// matches inside another attribute's value, where removing them would turn
+	// quoted text, an `<img>` in it included, into live markup after the strip.
 	const sanitized = withoutRemoteImages.replace(
 		/(<a\b[^>]*?)\bhref\s*=\s*(["'])([^"']*)\2([^>]*>)/gi,
-		(match, pre: string, _quote: string, url: string, post: string) => {
+		(match, pre: string, quote: string, url: string, post: string) => {
 			const host = linkHost(url);
 			// Fragment / relative / mailto links have no external host — leave them.
 			if (host === undefined) return match;
 			if (allowed.has(host)) return match;
 			neutralizedLinks += 1;
-			return `${pre}${post}`;
+			return `${pre}href=${quote}${quote}${post}`;
 		}
 	);
 

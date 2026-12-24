@@ -44,7 +44,7 @@ import {
 	cssFunctionUnits,
 	splitStyleDeclarations,
 	srcsetCandidates,
-} from '~/utils/postboxResourceParsers';
+} from '@owlat/shared/postboxResourceParsers';
 
 /** What the reader currently lets the body load. */
 export type PostboxImageConsent = 'blocked' | 'images' | 'everything';

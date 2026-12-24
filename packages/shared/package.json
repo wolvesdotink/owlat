@@ -258,6 +258,10 @@
 			"types": "./src/postboxSanitize.ts",
 			"import": "./src/postboxSanitize.ts"
 		},
+		"./postboxResourceParsers": {
+			"types": "./src/postboxResourceParsers.ts",
+			"import": "./src/postboxResourceParsers.ts"
+		},
 		"./postboxTrackers": {
 			"types": "./src/postboxTrackers.ts",
 			"import": "./src/postboxTrackers.ts"

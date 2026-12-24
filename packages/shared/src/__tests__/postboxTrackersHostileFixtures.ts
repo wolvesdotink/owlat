@@ -43,8 +43,28 @@ export const SKIPPED_CONTEXT_FLOODS: readonly HostileShape[] = [
 	build: (n: number) => `${unit.repeat(n)}<img src="https://cdn.example/a">`,
 }));
 
+/** References outside `src`, in tags, in skipped text and in one long value. */
+export const REFERENCE_FLOODS: readonly HostileShape[] = [
+	...[
+		'<img srcset="https://a.example/x 1x, cid:a 2x">',
+		'<td style="background:url(https://a.example/x)">',
+		'<!--<td style="&lpar;url(https://a.example/x)" background="//a.example">-->',
+		'<style>a{background:url(https://a.example/x)}</style>',
+		'<![CDATA[>',
+		"<!--<b src='",
+	].map((unit) => ({ unit, before: '<svg>', after: '' })),
+	{ unit: '//a.example/x&#32;1x, cid:b 2x, ', before: '<img srcset="', after: '">' },
+	{ unit: '&lpar;url(//a.example/x)', before: '<b style="', after: '">' },
+	{ unit: 'src=//a.example/x ', before: '<b ', after: '>' },
+].map(({ unit, before, after }) => ({
+	name: `flood of ${unit}`,
+	n: 5_000,
+	build: (n: number) => `${before}${unit.repeat(n)}${after}<img src="https://cdn.example/a">`,
+}));
+
 export const HOSTILE_SHAPES: readonly HostileShape[] = [
 	UNTERMINATED_IMG_FLOOD,
 	UNTERMINATED_QUOTE,
 	...SKIPPED_CONTEXT_FLOODS,
+	...REFERENCE_FLOODS,
 ];

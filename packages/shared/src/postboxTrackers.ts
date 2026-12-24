@@ -23,82 +23,22 @@
  */
 
 import {
-	escapeImgTextInForeignContent,
-	replaceImgTags,
-	scanStartTag,
-	type ScanWork,
-} from './postboxImgTags';
+	isEmbeddedResourceUrl,
+	normalizeResourceUrl,
+	remoteImageRewriter,
+	type RewriteTally,
+} from './postboxRemoteRefs';
+import { rewriteMarkup, type ScanWork } from './postboxTagScan';
 import { TRACKER_HOST_PATTERNS } from './postboxTrackerHosts';
 
-export type { ScanWork } from './postboxImgTags';
+export { isEmbeddedResourceUrl } from './postboxRemoteRefs';
+export type { ScanWork } from './postboxTagScan';
 
 export interface TrackerDetection {
 	/** Number of elements in the sanitized HTML that load a probable tracker. */
 	pixelCount: number;
 	/** Deduped, sorted hosts of the flagged resources (for the badge popover). */
 	trackerHosts: readonly string[];
-}
-
-// The named references that can spell a URL's scheme or authority; anything
-// else a URL could hide behind a named reference leaves it unparseable, and an
-// unparseable remote reference is classified conservatively. A Map, so a
-// reference named after an Object.prototype member (`&constructor;`) is left
-// as it is.
-const NAMED_CHAR_REFS: ReadonlyMap<string, string> = new Map([
-	['amp', '&'],
-	['apos', "'"],
-	['colon', ':'],
-	['gt', '>'],
-	['lt', '<'],
-	['newline', '\n'],
-	['period', '.'],
-	['quot', '"'],
-	['sol', '/'],
-	['tab', '\t'],
-]);
-
-/** Decode character references in a raw attribute value read from a tag string. */
-function decodeCharRefs(value: string, work?: ScanWork): string {
-	if (work) work.chars += value.length;
-	return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));?/gi, (ref, dec, hex, name) => {
-		if (dec || hex) {
-			const code = Number.parseInt(dec ?? hex, dec ? 10 : 16);
-			return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
-		}
-		return NAMED_CHAR_REFS.get(String(name).toLowerCase()) ?? ref;
-	});
-}
-
-/**
- * Extract an attribute value from a single tag string, decoded. Read with the
- * tag tokenizer, so text inside another attribute's quoted value (or a
- * `data-src`) is never mistaken for it; the first of duplicates wins, as in
- * the browser.
- */
-function attrValue(tag: string, name: string, work?: ScanWork): string | null {
-	let raw: string | null = null;
-	scanStartTag(
-		tag,
-		1,
-		(attr, value) => {
-			if (raw === null && attr === name) raw = value;
-		},
-		work
-	);
-	return raw === null ? null : decodeCharRefs(raw, work);
-}
-
-/**
- * The first `src=` anywhere in a tag's text, quoted or bare, decoded: how the
- * scanner read tags before it tokenized them. Only for an `<img` the tokenizer
- * did not read as a tag (see `replaceImgTags`), where the browser's reading is
- * not known, so any `src=` in the text may be the one that loads.
- */
-function looseSrcValue(tag: string, work?: ScanWork): string | null {
-	const m = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
-	if (work) work.chars += m ? m.index + m[0].length : tag.length;
-	const raw = m ? (m[1] ?? m[2] ?? m[3]) : undefined;
-	return raw == null ? null : decodeCharRefs(raw, work);
 }
 
 /** Read one property value out of an inline style string. */
@@ -127,26 +67,6 @@ function isVisibleSize(value: string | null): boolean {
 	if (value == null) return false;
 	const n = Number.parseFloat(value);
 	return Number.isFinite(n) && n > 1;
-}
-
-/**
- * A URL as the browser's URL parser sees it: leading and trailing C0 controls
- * and spaces stripped, and every tab and newline removed wherever it sits, so
- * `https:<TAB>//tracker.example/` is read as the fetch it becomes.
- */
-function normalizeResourceUrl(url: string): string {
-	// Index scans rather than an anchored regex, which is quadratic on a long
-	// run of spaces that does not reach the end.
-	let start = 0;
-	let end = url.length;
-	while (start < end && url.charCodeAt(start) <= 0x20) start++;
-	while (end > start && url.charCodeAt(end - 1) <= 0x20) end--;
-	return url.slice(start, end).replace(/[\t\n\r]/g, '');
-}
-
-/** True for `data:`/`cid:` references: they arrived with the message. */
-export function isEmbeddedResourceUrl(url: string): boolean {
-	return /^(data|cid):/i.test(normalizeResourceUrl(url));
 }
 
 /**
@@ -227,45 +147,27 @@ export function isTrackingResource(url: string, hints: TrackingHints): boolean {
 	return isKnownTrackerHost(host) || hints.looksLikePixel;
 }
 
-/** True for a src that is set and is not an inline `data:`/`cid:` part. */
-function isRemoteSrc(src: string | null): boolean {
-	if (!src || normalizeResourceUrl(src) === '') return false;
-	// Only inline parts are known not to phone home; anything else, however it
-	// is spelled (`https:&#9;//…`, `//host/…`), is stripped.
-	return !isEmbeddedResourceUrl(src);
-}
-
-/**
- * True when an <img ...> tag string has a remote src. A tag that was not
- * tokenized (see `replaceImgTags`) also counts when any `src=` in its text is
- * remote, as the earlier scanner read it.
- */
-function isRemoteImgTag(tag: string, tokenized: boolean, work?: ScanWork): boolean {
-	return (
-		isRemoteSrc(attrValue(tag, 'src', work)) ||
-		(!tokenized && isRemoteSrc(looseSrcValue(tag, work)))
-	);
-}
-
-// A removal can join the text around it into a new tag (`<<img …>img …>`) or
-// pair a quote differently, so an `<img` that sat inside a value becomes a
-// tag; each round re-reads the previous round's output. Crafted input that
-// keeps doing so past the last round has every `<img` left turned into text.
+// Removing a tag can join the text around it into a new one (`<<img …>img …>`)
+// or pair a quote differently, so each round re-reads the previous one's
+// output. Crafted input that keeps doing so past the last round gets a pass
+// that blanks the URLs left and removes no tag, so it can form no new one.
 const MAX_STRIP_ROUNDS = 4;
-const IMG_TAG_OPEN_RE = /<(?=img(?![\w]))/gi;
 
 export interface RemoteImageStripResult {
-	/** HTML with every remote-src <img> tag removed. */
+	/** HTML with every remote image reference removed. */
 	html: string;
-	/** How many remote-image tags were removed (tracking pixels included). */
+	/** How many elements lost a remote reference (tracking pixels included). */
 	strippedRemoteImages: number;
 }
 
 /**
- * Remove EVERY remote-src <img> tag from an HTML body — a 1×1 /
- * display:none / known-tracker pixel is just a remote image, so this covers
- * them all — while leaving inline `data:`/`cid:` images and non-image content
- * untouched.
+ * Remove EVERY remote image reference from an HTML body, whichever element
+ * carries it: a 1×1 / display:none / known-tracker pixel is just a remote
+ * image, so this covers them all. An `<img>` with nothing inline to show goes
+ * whole. Anywhere else (`srcset`, `<source>`, `poster`, `background`, inline
+ * styles, SVG, …; the list is in `postboxRemoteRefs.ts`) only the reference
+ * goes, and a `<style>` that names one is emptied. Inline `data:`/`cid:` images
+ * and non-image content stay as they are.
  *
  * This is the single privacy-strip primitive shared by:
  *   - the OUTBOUND auto-send reference monitor (so an unattended reply can't
@@ -284,25 +186,14 @@ export function stripRemoteImages(html: string, work?: ScanWork): RemoteImageStr
 	try {
 		let out = html;
 		let strippedRemoteImages = 0;
-		for (let round = 0; round < MAX_STRIP_ROUNDS; round++) {
-			let removed = 0;
+		for (let round = 0; round <= MAX_STRIP_ROUNDS; round++) {
+			const tally: RewriteTally = { removed: 0, stripped: 0 };
 			if (work) work.steps += 1;
-			out = replaceImgTags(
-				out,
-				(tag, tokenized) => {
-					if (!isRemoteImgTag(tag, tokenized, work)) return tag;
-					removed += 1;
-					return '';
-				},
-				work
-			);
-			strippedRemoteImages += removed;
-			if (removed === 0) {
-				return { html: escapeImgTextInForeignContent(out, work), strippedRemoteImages };
-			}
+			out = rewriteMarkup(out, remoteImageRewriter(tally, round < MAX_STRIP_ROUNDS, work), work);
+			strippedRemoteImages += tally.stripped;
+			if (tally.removed === 0) break;
 		}
-		if (work) work.chars += out.length;
-		return { html: out.replace(IMG_TAG_OPEN_RE, '&lt;'), strippedRemoteImages };
+		return { html: out, strippedRemoteImages };
 	} catch {
 		return { html, strippedRemoteImages: 0 };
 	}

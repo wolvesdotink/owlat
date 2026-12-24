@@ -383,6 +383,18 @@ describe('applyPostboxImageConsent — failing closed', () => {
 		expect(out.noRemote).toBe(false);
 	});
 
+	it('counts and withholds a candidate behind an unbalanced descriptor', () => {
+		// Parentheses in a descriptor do not nest, so the browser reads two.
+		const out = applyPostboxImageConsent(
+			`<img srcset="cid:a ((), https://click.list-manage.com/o.gif 2x">`,
+			'blocked',
+			LABEL
+		);
+		expect(out.hasRemoteResources).toBe(true);
+		expect(out.detection.pixelCount).toBe(1);
+		expect(out.html).toBe('<img srcset="cid:a (()">');
+	});
+
 	it('pins the no-network policy when the body cannot be inventoried', () => {
 		const createElement = document.createElement.bind(document);
 		vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
