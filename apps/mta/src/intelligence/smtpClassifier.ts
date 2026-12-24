@@ -40,6 +40,12 @@ export interface SmtpClassification {
 	/** Whether to count this as a bounce for circuit breaker purposes */
 	countAsBounce: boolean;
 	/**
+	 * Set when a permanent refusal says in words that the recipient does not
+	 * exist. It names the recipient where the reply has no enhanced code to do it
+	 * (`bounceCause.ts`).
+	 */
+	recipientUnknown?: true;
+	/**
 	 * Short operator-facing explanation of what the receiver said and what we
 	 * did about it — recognized provider feedback, or a remote-requested retry
 	 * interval this classifier had to clamp. Surfaced on the deferral's
@@ -128,6 +134,18 @@ const CONTENT_REJECT_PATTERNS =
 const POLICY_REJECT_PATTERNS =
 	/spf.*fail|dmarc.*fail|dkim.*fail|not authorized|authentication.*required|sender.*verify|sender.*rejected|domain.*not.*allowed|from.*not.*permitted|reverse dns|rdns|ptr.*record|no ptr|helo.*rejected|ehlo.*rejected/i;
 
+// How United Internet (GMX, WEB.DE, mail.com, IONOS) words a refusal of the
+// sender. It sends no enhanced codes, and its 550s open with the same "mailbox
+// unavailable" line as an unknown user. Read on a 5xx only: its 4xx replies ask
+// for a retry, and a policy verdict would end the message.
+const UNITED_INTERNET_POLICY_PATTERNS =
+	/reject due to policy restrictions|invalid dns mx or a\/aaaa resource record|sender address has null mx/i;
+
+// A recipient that does not exist, in words. "Mailbox unavailable" is left out:
+// it is RFC 5321's stock text for every 550, policy refusals included.
+const RECIPIENT_UNKNOWN_PATTERNS =
+	/(?:no such|unknown) (?:user|recipient|mailbox)|(?:user|recipient|mailbox|account) (?:is )?(?:unknown|not found|does not exist|doesn't exist)|no mailbox here by that name/i;
+
 // Authentication patterns
 const AUTH_PATTERNS =
 	/authentication required|auth.*required|credentials.*required|starttls.*required|must.*authenticate|tls.*required/i;
@@ -150,6 +168,7 @@ export function classifySmtpResponse(
 	providerKey: DestinationProviderKey = 'other'
 ): SmtpClassification {
 	const text = response.toLowerCase();
+	const permanent = smtpCode !== undefined && smtpCode >= 500;
 	const providerSignatures = PROVIDER_FEEDBACK.filter(
 		(signature) => signature.provider === providerKey
 	);
@@ -224,7 +243,10 @@ export function classifySmtpResponse(
 	}
 
 	// Policy rejection (SPF/DKIM/DMARC): permanent
-	if (POLICY_REJECT_PATTERNS.test(text)) {
+	if (
+		POLICY_REJECT_PATTERNS.test(text) ||
+		(permanent && UNITED_INTERNET_POLICY_PATTERNS.test(text))
+	) {
 		return {
 			category: 'policy_rejected',
 			retryable: false,
@@ -234,12 +256,13 @@ export function classifySmtpResponse(
 	}
 
 	// Fallback: use SMTP code class
-	if (smtpCode && smtpCode >= 500) {
+	if (permanent) {
 		return {
 			category: 'unknown',
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
+			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
 		};
 	}
 

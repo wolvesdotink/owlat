@@ -456,6 +456,25 @@ describe('PIPELINING — classification is identical forced on and off', () => {
 		}
 	});
 
+	it.each([
+		{ phase: 'mail', reply: 'mailReply' },
+		{ phase: 'rcpt', reply: 'rcptReply' },
+		{ phase: 'data', reply: 'dataReply' },
+		{ phase: 'data-final', reply: 'finalReply' },
+	] as const)('a refusal in phase `$phase` quotes the whole reply either way', async (refused) => {
+		const refusal = '554-Transaction failed\r\n554 Reject due to policy restrictions.\r\n';
+		const server: PipeServerOptions = {
+			ehloReply: PIPELINING_EHLO,
+			[refused.reply]: refused.reply === 'rcptReply' ? () => refusal : refusal,
+		};
+		for (const mode of ['always', 'never'] as const) {
+			const { error } = await run(mode, server, ['rcpt@example.net']);
+			if (!isSmtpError(error)) throw new Error('expected an SmtpError');
+			expect(error.phase).toBe(refused.phase);
+			expect(error.message).toContain('Transaction failed\nReject due to policy restrictions.');
+		}
+	});
+
 	it('a mid-DATA socket drop surfaces phase `data-final` either way', async () => {
 		const server: PipeServerOptions = { ehloReply: PIPELINING_EHLO, dropOnData: true };
 		const on = await run('always', server, ['rcpt@example.net']);

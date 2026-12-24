@@ -122,7 +122,8 @@ export const SMTP_BLOCK_CATEGORIES: ReadonlySet<SmtpFailureCategory> = new Set<S
 /**
  * WHO A BOUNCE IS ABOUT. `sender` is a refusal of our sending identity: the
  * receiver blocked our IP or domain, failed our SPF/DKIM/DMARC, PTR or HELO, or
- * called our content spam, or it refused us before it had heard a recipient.
+ * called our content spam, or it refused us before it had heard a recipient or
+ * after it had accepted one, without naming the mailbox.
  * The address is fine, so such a bounce must never suppress or blocklist it.
  * A relay's bounce is also `sender` when the relay does not say the address is
  * the problem: what cannot be shown to be the recipient's must not suppress it.

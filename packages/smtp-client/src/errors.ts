@@ -75,7 +75,10 @@ export type SmtpAuthCause = 'token-expired' | 'credentials-rejected';
 export interface SmtpErrorInit {
 	/** Protocol phase the failure occurred in. */
 	phase: SmtpPhase;
-	/** Human-readable message (for logs only — never classified against). */
+	/**
+	 * Human-readable message. For a server refusal it quotes the reply text, which
+	 * is prose: control flow reads the discriminants below, never this.
+	 */
 	message: string;
 	/** Three-digit SMTP reply code, when the failure carried one. */
 	replyCode?: number;

@@ -258,6 +258,26 @@ describe('classifyBounce', () => {
 			expect(result.bounceCause).toBe('sender');
 		});
 
+		// GMX, WEB.DE, mail.com and IONOS send no enhanced codes, so the reporting
+		// MTA has only a status that names nobody, or none at all.
+		it.each(['5.0.0', '5.5.0', undefined])(
+			"a United Internet policy refusal under Status: %s is the sender's",
+			(status) => {
+				const result = classifyBounce(
+					[
+						'Final-Recipient: rfc822; user@example.com',
+						'Action: failed',
+						...(status === undefined ? [] : [`Status: ${status}`]),
+						'Diagnostic-Code: smtp; 554-Transaction failed 554-Reject due to policy',
+						'    restrictions. 554 For explanation visit',
+						'    https://postmaster.gmx.net/en/error-messages?ip=192.0.2.1&c=hi',
+					].join('\n')
+				);
+				expect(result.bounceType).toBe('hard');
+				expect(result.bounceCause).toBe('sender');
+			}
+		);
+
 		it('a non-smtp Diagnostic-Code never decides the cause', () => {
 			const result = classifyBounce(
 				[
@@ -275,6 +295,8 @@ describe('classifyBounce', () => {
 			{ status: '5.2.1', diagnostic: '550 5.2.1 Mailbox disabled' },
 			{ status: '5.7.13', diagnostic: '525 5.7.13 User account disabled' },
 			{ status: '5.0.0', diagnostic: '550 Requested action not taken' },
+			{ status: '5.0.0', diagnostic: '550 No such user here' },
+			{ status: '5.0.0', diagnostic: '550 Requested action not taken: mailbox unavailable' },
 			{ status: '5.0.0', diagnostic: '550 5.1.1 User unknown' },
 			// A specific Status is authoritative; only a generic X.0.0 defers.
 			{ status: '5.1.1', diagnostic: '550 5.7.1 Relaying denied' },

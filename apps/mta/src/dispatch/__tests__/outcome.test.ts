@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { classifyResult, reduce, type DispatchOutcome } from '../outcome.js';
+import { dispatchOutcomeCause } from '../../intelligence/bounceCause.js';
 import { classifySmtpResponse } from '../../intelligence/smtpClassifier.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import {
@@ -609,6 +610,10 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 		return bounce.event;
 	};
 
+	/** GMX, WEB.DE, mail.com and IONOS send no enhanced status codes. */
+	const UNITED_INTERNET_POLICY_554 =
+		'Transaction failed\nReject due to policy restrictions.\nFor explanation visit https://postmaster.gmx.net/en/error-messages?ip=192.0.2.1&c=hi';
+
 	const SENDER_REFUSALS = [
 		{
 			name: '550 5.7.1 Spamhaus blocklisting at RCPT',
@@ -650,6 +655,39 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			enhancedCode: '4.7.1',
 			smtpPhase: 'rcpt',
 		},
+		{
+			name: 'a United Internet policy refusal after DATA',
+			smtpCode: 554,
+			response: UNITED_INTERNET_POLICY_554,
+			smtpPhase: 'data-final',
+		},
+		{
+			name: 'a United Internet policy refusal at RCPT that opens like an unknown mailbox',
+			smtpCode: 550,
+			response:
+				'Requested action not taken: mailbox unavailable\nReject due to policy restrictions.\nFor explanation visit https://postmaster.gmx.net/en/error-messages?ip=192.0.2.1&c=hi',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'a United Internet refusal of the sender domain DNS at RCPT',
+			smtpCode: 550,
+			response:
+				'Requested action not taken: mailbox unavailable\nInvalid DNS MX or A/AAAA resource record',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'an unclassified 554 after DATA',
+			smtpCode: 554,
+			response: '554 Transaction failed',
+			smtpPhase: 'data-final',
+		},
+		{
+			// RFC 5321's stock 550 text, which it also gives for policy refusals.
+			name: 'the stock 550 text after DATA',
+			smtpCode: 550,
+			response: '550 Requested action not taken: mailbox unavailable',
+			smtpPhase: 'data-final',
+		},
 	] as const;
 
 	it.each(SENDER_REFUSALS)('$name: terminal, recipient kept', (sample) => {
@@ -673,8 +711,11 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 		]);
 	});
 
-	it('still counts a Spamhaus refusal toward the ramp block clause', () => {
-		const outcome = classifyResult(rejection(SENDER_REFUSALS[0]));
+	it.each([
+		SENDER_REFUSALS[0],
+		{ ...SENDER_REFUSALS[6], name: 'a United Internet policy refusal' },
+	])('counts $name toward the ramp block clause', (sample) => {
+		const outcome = classifyResult(rejection(sample));
 		const classified = reduce(outcome, makeCtx()).effects.find(
 			(e) => e.kind === 'notify_convex' && e.event.event === 'smtp.classified'
 		);
@@ -704,9 +745,27 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			smtpPhase: 'rcpt',
 		},
 		{
-			name: 'an unclassified 554 after DATA',
-			smtpCode: 554,
-			response: '554 Transaction failed',
+			name: 'an unknown user with no enhanced code at RCPT',
+			smtpCode: 550,
+			response: '550 No such user here',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'an unavailable mailbox with no enhanced code at RCPT',
+			smtpCode: 550,
+			response: '550 mailbox unavailable',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'the stock 550 text at RCPT',
+			smtpCode: 550,
+			response: '550 Requested action not taken: mailbox unavailable',
+			smtpPhase: 'rcpt',
+		},
+		{
+			name: 'an unknown user with no enhanced code after DATA',
+			smtpCode: 550,
+			response: '550 No such user here',
 			smtpPhase: 'data-final',
 		},
 		{
@@ -726,6 +785,24 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			reason: 'hard_bounce',
 		});
 		expect(bouncedEvent(effects).bounceCause).toBeUndefined();
+	});
+
+	it('keeps retrying a temporary United Internet policy refusal', () => {
+		const outcome = classifyResult(
+			rejection({
+				smtpCode: 450,
+				response: 'Requested mail action not taken\nReject due to policy restrictions.',
+				smtpPhase: 'rcpt',
+			})
+		);
+		expect(reduce(outcome, makeCtx()).defer).toBeDefined();
+	});
+
+	it("a mailbox reported full after DATA stays the recipient's", () => {
+		const outcome = classifyResult(
+			rejection({ smtpCode: 452, response: '452 Mailbox full', smtpPhase: 'data-final' })
+		);
+		expect(dispatchOutcomeCause(outcome)).toBe('recipient');
 	});
 
 	it('a synthetic Null MX refusal still suppresses the recipient', () => {

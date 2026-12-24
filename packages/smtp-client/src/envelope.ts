@@ -44,6 +44,24 @@ export function errorFromReply(
 	return new SmtpError(init);
 }
 
+/**
+ * The error for a refusal the server answered with. The message quotes the whole
+ * reply: many receivers send no enhanced code, so their text is the only record
+ * of why they refused, and callers show it and derive a failure category from it.
+ */
+function refusalFromReply(
+	phase: SmtpPhase,
+	secured: boolean,
+	reply: { code: number; enhancedCode?: string; text: string }
+): SmtpError {
+	return errorFromReply(
+		phase,
+		`server rejected ${phase} with ${reply.code}: ${reply.text}`,
+		secured,
+		reply
+	);
+}
+
 // ── Envelope + DATA ───────────────────────────────────────────────────────────
 
 /** The verdict the server returned for a single recipient's RCPT TO. */
@@ -306,12 +324,7 @@ async function sendEnvelopePipelined(
 			// desynced connection whose next job's RSET is swallowed as body.
 			conn.close();
 		}
-		throw errorFromReply(
-			'mail',
-			`server rejected mail with ${mailReply.code}`,
-			conn.secured,
-			mailReply
-		);
+		throw refusalFromReply('mail', conn.secured, mailReply);
 	}
 
 	const accepted: RecipientVerdict[] = [];
@@ -353,16 +366,18 @@ function partitionVerdict(
 
 /**
  * The shared all-recipients-rejected error: phase `rcpt` (pre-DATA, safely
- * retryable) carrying the last rejection's code. Identical in both dispatch paths.
+ * retryable) carrying the last rejection's reply. Identical in both dispatch paths.
  */
 function everyRecipientRejected(conn: SmtpConnection, rejected: RecipientVerdict[]): SmtpError {
 	const last = rejected[rejected.length - 1];
-	return errorFromReply(
-		'rcpt',
-		'every recipient was rejected',
-		conn.secured,
-		last === undefined ? undefined : { code: last.replyCode, enhancedCode: last.enhancedCode }
-	);
+	if (last === undefined) {
+		return errorFromReply('rcpt', 'every recipient was rejected', conn.secured);
+	}
+	return refusalFromReply('rcpt', conn.secured, {
+		code: last.replyCode,
+		enhancedCode: last.enhancedCode,
+		text: last.message,
+	});
 }
 
 /**
@@ -380,12 +395,7 @@ async function completeData(
 	beforeDataBodyWrite: EnvelopeOptions['beforeDataBodyWrite']
 ): Promise<SendResult> {
 	if (!isPositiveIntermediate(dataReply.code)) {
-		throw errorFromReply(
-			'data',
-			`server rejected data with ${dataReply.code}`,
-			conn.secured,
-			dataReply
-		);
+		throw refusalFromReply('data', conn.secured, dataReply);
 	}
 	await beforeDataBodyWrite?.();
 	// The socket-lifecycle mechanics live on SmtpConnection, which owns the socket.
@@ -429,12 +439,7 @@ async function completeData(
 					return { accepted, rejected, response: buffered };
 				}
 			} else {
-				throw errorFromReply(
-					'data-final',
-					`server rejected data with ${buffered.code}`,
-					conn.secured,
-					buffered
-				);
+				throw refusalFromReply('data-final', conn.secured, buffered);
 			}
 		}
 		throw err;
@@ -493,5 +498,5 @@ function assertCompletion(reply: SmtpReply, phase: 'mail' | 'data-final', secure
 	if (isPositiveCompletion(reply.code)) {
 		return;
 	}
-	throw errorFromReply(phase, `server rejected ${phase} with ${reply.code}`, secured, reply);
+	throw refusalFromReply(phase, secured, reply);
 }

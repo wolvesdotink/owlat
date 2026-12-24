@@ -28,7 +28,8 @@ type TerminalBounceOutcome = Extract<DispatchOutcome, { kind: 'hard_bounce' | 'd
  *
  * A REFUSAL OF OUR SENDING IDENTITY KEEPS THE RECIPIENT. When the receiver
  * refused our IP, domain, authentication or content, or answered before it had
- * a recipient (`bounceCause.ts`), the address is fine: `suppress_recipient` is
+ * a recipient or after it had accepted one (`bounceCause.ts`), the address is
+ * fine: `suppress_recipient` is
  * left out and the `bounced` event says `bounceCause: 'sender'`, so Convex does
  * not blocklist it either. Everything that trains on the sender (breaker,
  * throttle, warming, metrics, the ramp's block clause) still runs.
