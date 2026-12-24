@@ -41,7 +41,7 @@ import { getReturnPathHost } from '../dkimStore.js';
 import { resolveOptionalEd25519Key } from '../dkimEd25519.js';
 import { buildUnsubscribeAddress } from '@owlat/shared/verp';
 import { resolveSignedTokenKey } from '../../bounce/signedToken.js';
-import { readContent } from '../../queue/contentStore.js';
+import { readContent, readStoredAttachments } from '../../queue/contentStore.js';
 
 /** The one payload every delivery attempt for this job writes. */
 export interface SignedMessage {
@@ -266,9 +266,7 @@ async function unsignedBytes(
 		});
 	}
 	const files = job.storedAttachments
-		? (JSON.parse(
-				(await readContent(redis, job.storedAttachments.contentId)).toString('utf8')
-			) as EmailAttachment[])
+		? await readStoredAttachments(redis, job.storedAttachments.contentId)
 		: job.attachments;
 	return composeStructured(job, identity, verpAddress, feedbackHeaders, files).raw;
 }

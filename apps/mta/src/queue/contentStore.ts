@@ -21,10 +21,12 @@
  */
 
 import { createHash } from 'node:crypto';
+import { v } from 'convex/values';
 import type Redis from 'ioredis';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { logger } from '../monitoring/logger.js';
-import type { EmailJob } from '../types.js';
+import type { EmailAttachment, EmailJob } from '../types.js';
 
 /** Sized for the default 512 MB `REDIS_MAXMEMORY`, leaving the queue its room. */
 export const CONTENT_STORE_MAX_BYTES = 200 * 1024 * 1024;
@@ -235,4 +237,19 @@ export async function releaseJobContent(redis: Redis, job: EmailJob): Promise<vo
 	for (const id of [job.contentId, job.storedAttachments?.contentId]) {
 		if (id) await releaseContent(redis, id, contentHolderOf(job));
 	}
+}
+
+const attachmentsValidator = v.array(
+	v.object({ filename: v.string(), contentType: v.string(), contentBase64: v.string() })
+);
+
+/** The files behind `EmailJob.storedAttachments`. Unreadable ones count as missing. */
+export async function readStoredAttachments(
+	redis: Redis,
+	contentId: string
+): Promise<EmailAttachment[]> {
+	const text = (await readContent(redis, contentId)).toString('utf8');
+	const decoded = decodeJsonText(text, attachmentsValidator);
+	if (!decoded.ok) throw new ContentMissingError(contentId);
+	return decoded.value;
 }
