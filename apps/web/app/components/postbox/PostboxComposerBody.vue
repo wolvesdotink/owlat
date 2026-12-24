@@ -15,6 +15,7 @@ import type {
 	SnippetInsertOptions,
 } from '~/composables/postbox/usePostboxSnippetPicker';
 import { SIMPLE_BLOCK_TYPES } from '~/composables/postbox/postboxBlockTypes';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import UiSkeletonText from '@owlat/ui/components/ui/SkeletonText.vue';
 
 const EmailBuilder = defineAsyncComponent(() =>
@@ -55,8 +56,7 @@ const backgroundColor = ref('#ffffff');
 
 const builderConfig = computed(() => ({
 	hideSubject: true,
-	// The outgoing mail is rendered without one (`renderDraftBodies`).
-	assetBaseUrl: undefined,
+	assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
 	blockTypes: props.composerMode === 'simple' ? SIMPLE_BLOCK_TYPES : undefined,
 }));
 

@@ -5,7 +5,10 @@ import {
 	isEmptyPlainText,
 	sentPreviewSrcdoc,
 } from '../postboxSentPreview';
+import { renderDraftBodies } from '@owlat/email-renderer';
 import { createTestI18n } from '~/__tests__/i18n';
+
+const ORIGIN = 'https://mail.example.com';
 
 // The panes carry catalog KEYS, not copy — the component resolves them.
 const { t } = createTestI18n().global;
@@ -30,7 +33,7 @@ describe('buildSentPreview', () => {
 	};
 
 	it('derives the HTML, the real plain-text alternative and a dark rendering', () => {
-		const preview = buildSentPreview(draft);
+		const preview = buildSentPreview(draft, ORIGIN);
 		expect(preview.html).toContain('Numbers attached.');
 		expect(preview.text).toContain('Numbers attached.');
 		expect(preview.text).not.toMatch(/<[a-z]/i);
@@ -39,13 +42,39 @@ describe('buildSentPreview', () => {
 	});
 
 	it('reports the AMP alternative that ships with an interactive design', () => {
-		const preview = buildSentPreview({
+		const preview = buildSentPreview(
+			{
+				composerMode: 'full',
+				bodyBlocks: JSON.stringify([
+					{
+						id: 'a',
+						type: 'accordion',
+						content: { sections: [{ id: 's', title: 'T', items: [] }] },
+					},
+				]),
+			},
+			ORIGIN
+		);
+		expect(preview.hasAmp).toBe(true);
+	});
+
+	it('shows the document the send builds, byte for byte', () => {
+		const design = {
 			composerMode: 'full',
 			bodyBlocks: JSON.stringify([
-				{ id: 'a', type: 'accordion', content: { sections: [{ id: 's', title: 'T', items: [] }] } },
+				{
+					id: 's',
+					type: 'social',
+					content: { links: [{ enabled: true, platform: 'github', url: ORIGIN }] },
+				},
 			]),
-		});
-		expect(preview.hasAmp).toBe(true);
+		};
+		for (const source of [draft, design]) {
+			expect(buildSentPreview(source, ORIGIN).html).toBe(
+				renderDraftBodies(source, { assetBaseUrl: ORIGIN }).html
+			);
+		}
+		expect(buildSentPreview(design, ORIGIN).html).toContain(`src="${ORIGIN}/social-icons/`);
 	});
 });
 
@@ -61,7 +90,7 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 	const imgOf = (html: string) => /<img\b[^>]*>/.exec(html)?.[0] ?? '';
 
 	it('shows each one from the URL the editor has for its part, light and dark', () => {
-		const preview = buildSentPreview(draft, (cid) => urls.get(cid));
+		const preview = buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid));
 		const escaped = url.replace(/&/g, '&amp;');
 		expect(imgOf(preview.html)).toContain(`src="${escaped}"`);
 		expect(imgOf(preview.dark)).toContain(`src="${escaped}"`);
@@ -70,19 +99,21 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 	});
 
 	it('loads it under the frame policy: the proxy URL is https', () => {
-		const srcdoc = sentPreviewSrcdoc(buildSentPreview(draft, (cid) => urls.get(cid)).html);
+		const srcdoc = sentPreviewSrcdoc(buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid)).html);
 		expect(srcdoc).toMatch(/img-src https: data:;/);
 		expect(new URL(url).protocol).toBe('https:');
 	});
 
 	it('leaves one whose URL is not known yet without a src', () => {
-		const preview = buildSentPreview(draft, () => undefined);
+		const preview = buildSentPreview(draft, ORIGIN, () => undefined);
 		expect(imgOf(preview.html)).not.toContain('src=');
 		expect(imgOf(preview.html)).toContain('alt="logo.png"');
 	});
 
 	it('derives the same plain-text part with or without the URLs', () => {
-		expect(buildSentPreview(draft, (cid) => urls.get(cid)).text).toBe(buildSentPreview(draft).text);
+		expect(buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid)).text).toBe(
+			buildSentPreview(draft, ORIGIN).text
+		);
 	});
 });
 

@@ -9,6 +9,7 @@
  */
 
 import { renderDraftBodies, type DraftBodies, type DraftBodySource } from '@owlat/email-renderer';
+import { getOptional } from '../../lib/env';
 
 /** In-Reply-To and References for a reply to `original`; none without one. */
 export function threadingHeaders(
@@ -24,12 +25,12 @@ export function threadingHeaders(
 
 /**
  * The HTML, text and AMP bodies a draft goes out with: its blocks in full
- * mode, its HTML wrapped in a text block otherwise, and its own text/plain
- * override when it has one.
+ * mode, its HTML otherwise, and its own text/plain override when it has one.
+ * The social block's icons load from the web app's public origin.
  */
 export function renderOutgoingBodies(
 	draft: DraftBodySource,
 	onBlockParseError?: (err: unknown) => void
 ): DraftBodies {
-	return renderDraftBodies(draft, onBlockParseError ? { onBlockParseError } : {});
+	return renderDraftBodies(draft, { assetBaseUrl: getOptional('SITE_URL'), onBlockParseError });
 }
