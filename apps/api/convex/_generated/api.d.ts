@@ -1161,6 +1161,7 @@ import type * as lib_sendProviders_mandrill_errors from "../lib/sendProviders/ma
 import type * as lib_sendProviders_mandrill_index from "../lib/sendProviders/mandrill/index.js";
 import type * as lib_sendProviders_mandrill_subaccounts from "../lib/sendProviders/mandrill/subaccounts.js";
 import type * as lib_sendProviders_mta_answer from "../lib/sendProviders/mta/answer.js";
+import type * as lib_sendProviders_mta_custody from "../lib/sendProviders/mta/custody.js";
 import type * as lib_sendProviders_mta_index from "../lib/sendProviders/mta/index.js";
 import type * as lib_sendProviders_mta_ipPool from "../lib/sendProviders/mta/ipPool.js";
 import type * as lib_sendProviders_mta_refusal from "../lib/sendProviders/mta/refusal.js";
@@ -3393,6 +3394,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/sendProviders/mandrill/index": typeof lib_sendProviders_mandrill_index;
 	"lib/sendProviders/mandrill/subaccounts": typeof lib_sendProviders_mandrill_subaccounts;
 	"lib/sendProviders/mta/answer": typeof lib_sendProviders_mta_answer;
+	"lib/sendProviders/mta/custody": typeof lib_sendProviders_mta_custody;
 	"lib/sendProviders/mta/index": typeof lib_sendProviders_mta_index;
 	"lib/sendProviders/mta/ipPool": typeof lib_sendProviders_mta_ipPool;
 	"lib/sendProviders/mta/refusal": typeof lib_sendProviders_mta_refusal;

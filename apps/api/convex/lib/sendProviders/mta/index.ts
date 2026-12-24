@@ -8,7 +8,7 @@
  * code derived from the HTTP response.
  */
 
-import { extractDomainOrNull, isRecord, ROUTING_LEASE_TOKEN_MAX_LENGTH } from '@owlat/shared';
+import { extractDomainOrNull, ROUTING_LEASE_TOKEN_MAX_LENGTH } from '@owlat/shared';
 import { correlationHeader } from '@owlat/shared/correlation';
 import {
 	MTA_RELAY_ALLOWED_REASON,
@@ -32,6 +32,7 @@ import {
 import { clampRetryAfterMs, LOCAL_DEFER_MS } from '../errors';
 import { decodeMtaRefusal, filesNotAcceptedYet, mtaConflictOf } from './refusal';
 import { readMtaSendAnswer } from './answer';
+import { custodyAfterRefusal, neverConnected } from './custody';
 import { mtaIpPoolFor } from './ipPool';
 import { bytesToBase64 } from '../../bytes';
 import { sendProviderCatalogEntry } from '../catalog';
@@ -42,19 +43,6 @@ const MTA_TIMEOUT_MS = 30_000;
 /** How often a message whose files the MTA cannot take yet is tried; the delivery deadline ends it. */
 const FILES_RETRY_MS = 10 * 60_000;
 const MTA_DECISION_TIMEOUT_MS = 5_000;
-
-/** The fetch causes that mean no connection was made, so nothing of the request left this host. */
-const NEVER_CONNECTED_CODES: ReadonlySet<unknown> = new Set([
-	'ECONNREFUSED',
-	'ENOTFOUND',
-	'EAI_AGAIN',
-	'UND_ERR_CONNECT_TIMEOUT',
-]);
-
-function neverConnected(error: unknown): boolean {
-	const cause = error instanceof Error ? error.cause : undefined;
-	return isRecord(cause) && NEVER_CONNECTED_CODES.has(cause['code']);
-}
 
 /**
  * A decision, plus whether a `defer` means the endpoint could not be reached
@@ -382,11 +370,6 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 						retryAfterMs = clampRetryAfterMs(refusal.retryAfterMs, LOCAL_DEFER_MS);
 					}
 				}
-				// The intake answers 429 and 503 before it queues anything. Any other
-				// 5xx can follow a queued job (a lost Redis reply, a gateway that gave
-				// up), and the MTA deduplicates the replay.
-				const isRefused = response.status === 429 || response.status === 503;
-				const isOpen = intakePending || (response.status >= 500 && !isRefused);
 				return {
 					success: false,
 					errorMessage: errorText,
@@ -394,8 +377,7 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 						? EmailErrorCode.SERVER_ERROR
 						: this.categorizeError(errorText, response.status),
 					...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-					...(isRefused ? { notAccepted: true as const } : {}),
-					...(isOpen ? { acceptanceUnknown: true as const } : {}),
+					...custodyAfterRefusal(response.status, intakePending),
 				};
 			}
 
