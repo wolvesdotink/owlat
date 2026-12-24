@@ -244,6 +244,7 @@ export const subscribeArgsValidator = {
 	skipDoi: v.optional(v.boolean()),
 	forceDoi: v.optional(v.boolean()),
 	siteUrl: v.optional(v.string()),
+	formEndpointId: v.optional(v.id('formEndpoints')),
 };
 
 export const subscribeManyArgsValidator = {

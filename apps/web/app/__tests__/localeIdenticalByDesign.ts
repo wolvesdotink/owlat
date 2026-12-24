@@ -32,6 +32,7 @@ export const INTENTIONALLY_IDENTICAL_KEYS: readonly string[] = [
 	'components.chat.chatNewChannelDialog.optionalHint',
 	'components.chat.chatSidebar.title',
 	'components.conditions.contactProperty.editor.operator',
+	'components.contacts.csvImportModal.addressCheck.domainEntry',
 	'components.contacts.identitiesTab.identifierPlaceholder.phone',
 	'components.contacts.integrationImportModal.configure.audienceListIdPlaceholder',
 	'components.contacts.integrationImportModal.configure.mailchimpApiKeyPlaceholder',

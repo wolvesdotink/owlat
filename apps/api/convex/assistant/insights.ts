@@ -136,6 +136,7 @@ function suspensionForModel(hold: Awaited<ReturnType<typeof readSendingHoldRecor
 	if (!hold) return null;
 	return {
 		status: hold.status,
+		scope: hold.scope,
 		reason: hold.reason ? clampText(hold.reason, MAX_SUSPENSION_REASON) : null,
 		since: hold.since !== null ? new Date(hold.since).toISOString() : null,
 		lift: hold.lift,

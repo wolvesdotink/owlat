@@ -11,6 +11,7 @@ import { withTimeout } from '../../inputGuards';
 import {
 	EmailErrorCode,
 	httpStatusToErrorCode,
+	parseRetryAfterDeltaMs,
 	type DispatchExtrasInput,
 	type EmailSendAttempt,
 	type EmailSendParams,
@@ -18,7 +19,7 @@ import {
 	type SendProviderModule,
 	type SystemMailExtrasInput,
 } from '../types';
-import { isAmbiguousPostDispatchTimeout } from '../errors';
+import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { bytesToBase64 } from '../../bytes';
 import { transportEnvRequired } from '../transportEnv';
@@ -117,10 +118,17 @@ export const resendSendProvider: SendProviderModule<'resend'> = {
 			if (result.error) {
 				const errorName = result.error.name ?? '';
 				const errorMessage = result.error.message ?? 'Resend send failed';
+				const errorCode = this.categorizeError(`${errorName}: ${errorMessage}`);
+				const retryAfterMs = parseRetryAfterDeltaMs(result.headers?.['retry-after'] ?? null);
 				return {
 					success: false,
 					errorMessage,
-					errorCode: this.categorizeError(`${errorName}: ${errorMessage}`),
+					errorCode,
+					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+					// The status is null when the SDK's own fetch failed, which proves nothing.
+					...(isDefiniteHttpRefusal(errorCode, result.error.statusCode ?? undefined)
+						? { notAccepted: true as const }
+						: {}),
 				};
 			}
 
@@ -164,7 +172,9 @@ export const resendSendProvider: SendProviderModule<'resend'> = {
 		if (
 			lower.includes('rate_limit') ||
 			lower.includes('rate limit') ||
-			lower.includes('too many')
+			lower.includes('too many') ||
+			// `daily_quota_exceeded` / `monthly_quota_exceeded`
+			lower.includes('quota_exceeded')
 		) {
 			return EmailErrorCode.RATE_LIMIT;
 		}

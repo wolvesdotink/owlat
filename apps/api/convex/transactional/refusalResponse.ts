@@ -54,6 +54,8 @@ function abuseBlockedResponse(
 		data: {
 			reason: 'abuse_blocked',
 			status,
+			// A transactional send is refused only while all mail is stopped.
+			scope: 'all',
 			since: since === null ? null : new Date(since).toISOString(),
 			detail,
 			lift,

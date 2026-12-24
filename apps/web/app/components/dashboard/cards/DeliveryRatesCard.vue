@@ -35,12 +35,11 @@ const tierLabel = computed(() => {
 	}
 });
 
-const tierVariant = computed<'neutral' | 'warning' | 'default' | 'success'>(() => {
+const tierVariant = computed<'neutral' | 'warning' | 'success'>(() => {
 	switch (phase.value) {
 		case 'ramp':
-			return 'warning';
 		case 'plateau':
-			return 'default';
+			return 'warning';
 		case 'graduated':
 			return 'success';
 		default:

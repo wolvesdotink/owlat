@@ -37,6 +37,8 @@ export interface MarketingNoticeView {
 	detail?: string;
 	/** Sending stopped: the status it stopped on; absent on older notices, which read as suspended. */
 	holdStatus?: 'suspended' | 'banned';
+	/** Sending stopped: marketing mail alone, or all mail; absent on older notices, which read as all. */
+	holdScope?: 'marketing' | 'all';
 	scheduledAt?: number;
 	/**
 	 * The last instant the notice holds by the clock alone (a reminder until
@@ -216,11 +218,13 @@ const KIND_KEY: Record<MarketingNoticeKind, string> = {
 	sending_resumed: 'sendingResumed',
 };
 
-/** The catalog group of one notice: a ban is a stop with copy of its own. */
+/** The catalog group of one notice: a ban and a marketing-only stop have copy of their own. */
 function kindKey(notice: MarketingNoticeView): string {
-	return notice.kind === 'sending_suspended' && notice.holdStatus === 'banned'
-		? 'sendingBanned'
-		: KIND_KEY[notice.kind];
+	if (notice.kind === 'sending_suspended') {
+		if (notice.holdStatus === 'banned') return 'sendingBanned';
+		if (notice.holdScope === 'marketing') return 'marketingSuspended';
+	}
+	return KIND_KEY[notice.kind];
 }
 
 /** What an OS notification says, and the page it opens when clicked. */

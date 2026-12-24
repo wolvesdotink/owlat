@@ -13,16 +13,18 @@
  * the Center shows the one for the hold that stands.
  *
  * The Abuse status (module) calls `scheduleSendingHoldAlert` in the
- * transaction that flips sending between allowed and stopped, or moves a stop
- * between suspended and banned, so each real transition is announced once and
- * a same-state call announces nothing. A status change while stopped raises
- * the same `alertId` again with the new status and `previousHoldStatus`: the
- * people told "suspended" learn it is now "banned" (or the reverse), and one
- * resolve still closes the stretch. A reason or trigger changing under the
- * same status is not announced: what is stopped and who lifts it stay as the
- * last raise said. What the announcement says is fixed there, so a job that
- * runs after a later transition still reports its own. The webhook and the
- * email are separate jobs: neither can fail the transition or the other.
+ * transaction that flips sending between allowed and stopped, moves a stop
+ * between suspended and banned, or moves a suspension between marketing mail
+ * and all mail, so each real transition is announced once and a same-state call
+ * announces nothing. A change while stopped raises the same `alertId` again
+ * with the new status and scope and `previousHoldStatus`: the people told
+ * "suspended" learn it is now "banned" (or the reverse), or that it now covers
+ * all mail, and one resolve still closes the stretch. A reason or trigger
+ * changing under the same status and scope is not announced: what is stopped
+ * and who lifts it stay as the last raise said. What the announcement says is
+ * fixed there, so a job that runs after a later transition still reports its
+ * own. The webhook and the email are separate jobs: neither can fail the
+ * transition or the other.
  *
  * Not called by the "Send test alert": its test payload is the alert shape
  * every receiver already routes, and a hold arrives in that same shape.
@@ -40,9 +42,11 @@ import { internalMutation } from '../lib/writeFence';
 import { enqueueSubscribedDeliveries } from '../webhooks/deliveryAttempts';
 import { buildPayload } from '../webhooks/scheduleFanout';
 import {
+	sendingHoldScopeValidator,
 	sendingHoldStatusValidator,
 	type SendingHoldStatus,
 } from '../lib/validators/deliverability';
+import { sendingStopScope, type SendingStopScope } from '../workspaces/abuseGate';
 import { alertEmailCopy } from './alertEmailCopy';
 import { alertChannelsView, type AlertChannelsView } from './checklistAlertChannelLedger';
 import { publicSendingHoldLift } from './sendingHoldLift';
@@ -60,19 +64,23 @@ export const sendingHoldAlertValidator = v.union(
 		kind: v.literal('raised'),
 		alertId: v.string(),
 		holdStatus: holdStatusValidator,
+		// Absent on a job a previous release queued: all mail.
+		holdScope: v.optional(sendingHoldScopeValidator),
 		reason: v.string(),
 		/** The `SendingHoldLift` as JSON text, the form the flat event data carries. */
 		lift: v.string(),
 		nextAction: v.string(),
 		at: v.number(),
 		emailMayNotArrive: v.boolean(),
-		// A raise that changed the status of a hold that already stood.
+		// A raise that changed a hold that already stood. The same status as
+		// `holdStatus` means its scope changed.
 		previousHoldStatus: v.optional(holdStatusValidator),
 	}),
 	v.object({
 		kind: v.literal('resolved'),
 		alertId: v.string(),
 		holdStatus: holdStatusValidator,
+		holdScope: v.optional(sendingHoldScopeValidator),
 		reason: v.string(),
 		resolution: v.union(v.literal('manual'), v.literal('automatic')),
 		at: v.number(),
@@ -89,8 +97,12 @@ export function sendingHoldAlertId(stoppedAt: number): string {
 	return `sending_hold:${stoppedAt}`;
 }
 
-export function sendingHoldCheckLabel(status: HoldStatus): string {
-	return status === 'banned' ? 'Sending banned' : 'Sending suspended';
+export function sendingHoldCheckLabel(
+	status: HoldStatus,
+	scope: SendingStopScope | undefined
+): string {
+	if (status === 'banned') return 'Sending banned';
+	return scope === 'marketing' ? 'Marketing sending suspended' : 'Sending suspended';
 }
 
 /** What the reader does: nothing when it lifts by itself, otherwise who lifts it. In English, for the webhook. */
@@ -100,8 +112,8 @@ export function sendingHoldNextAction(lift: SendingHoldLift): string {
 
 /**
  * Announce a transition that stopped or resumed sending, or changed the
- * status of a stop. `before` is the settings row as the transition found it,
- * `after` with its patch applied. A resolve names the alert its raise named,
+ * status or the scope of a stop. `before` is the settings row as the
+ * transition found it, `after` with its patch applied. A resolve names the alert its raise named,
  * from when sending stopped; a stop recorded before that was kept falls back
  * to the status change time. Returns the record a raise's channels report
  * to, for the in-app notice the same transition schedules.
@@ -120,7 +132,10 @@ export async function scheduleSendingHoldAlert(
 	let alert: SendingHoldAlert;
 	let recordId: Id<'sendingHoldAlerts'> | null = null;
 	if (isHold(after.abuseStatus)) {
-		if (before.abuseStatus === after.abuseStatus) return null;
+		const holdScope = sendingStopScope(after) ?? 'all';
+		if (before.abuseStatus === after.abuseStatus && sendingStopScope(before) === holdScope) {
+			return null;
+		}
 		const lift = publicSendingHoldLift(
 			(await readSuspensionLift(ctx.db, after, at)) ?? { mode: 'admin' }
 		);
@@ -130,6 +145,7 @@ export async function scheduleSendingHoldAlert(
 			// A status change while stopped keeps the stretch's id.
 			alertId: sendingHoldAlertId(after.sendingStoppedAt ?? before.abuseStatusChangedAt ?? at),
 			holdStatus: after.abuseStatus,
+			holdScope,
 			reason,
 			lift: JSON.stringify(lift),
 			nextAction: sendingHoldNextAction(lift),
@@ -155,6 +171,7 @@ export async function scheduleSendingHoldAlert(
 			kind: 'resolved',
 			alertId: sendingHoldAlertId(before.sendingStoppedAt ?? before.abuseStatusChangedAt ?? at),
 			holdStatus: before.abuseStatus,
+			holdScope: sendingStopScope(before) ?? 'all',
 			reason,
 			resolution: change.isPlatformAdmin ? 'manual' : 'automatic',
 			at,
@@ -188,7 +205,7 @@ export const announce = internalMutation({
 		const subject = {
 			alertId: alert.alertId,
 			checkId: SENDING_HOLD_CHECK_ID,
-			check: sendingHoldCheckLabel(alert.holdStatus),
+			check: sendingHoldCheckLabel(alert.holdStatus, alert.holdScope),
 			domain: null,
 		};
 		if (alert.kind === 'resolved') {
@@ -209,6 +226,7 @@ export const announce = internalMutation({
 				emailMayNotArrive: alert.emailMayNotArrive,
 				isTest: false,
 				holdStatus: alert.holdStatus,
+				holdScope: alert.holdScope ?? 'all',
 				...(alert.previousHoldStatus ? { previousHoldStatus: alert.previousHoldStatus } : {}),
 				lift: alert.lift,
 			},
@@ -266,6 +284,7 @@ export const recordEmailOutcome = internalMutation({
 export interface SendingHoldCenterAlert {
 	alertId: string;
 	holdStatus: HoldStatus;
+	holdScope: SendingStopScope;
 	previousHoldStatus: HoldStatus | null;
 	reason: string;
 	observedAt: number;
@@ -294,6 +313,7 @@ export async function readStandingSendingHold(
 	return {
 		alertId,
 		holdStatus: record.holdStatus,
+		holdScope: sendingStopScope(settings) ?? 'all',
 		previousHoldStatus: record.previousHoldStatus ?? null,
 		reason: record.reason,
 		observedAt: record.announcedAt,

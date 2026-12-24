@@ -1,8 +1,10 @@
 import type { EditorBlock } from '@owlat/shared';
-import { renderEmailHtml } from './renderer';
+import { renderBlockFragment, renderEmailHtml } from './renderer';
 import { renderAmpEmail } from './amp';
 import { resolvePlainText } from './plaintext';
-import { buildRenderOptions } from './renderOptions';
+import { isPlainMail, renderPlainMail } from './plainMail';
+import { buildRenderOptions, type OrganizationRenderSettings } from './renderOptions';
+import { sanitizeRawHtml } from './sanitize';
 
 /**
  * The ONE place a Postbox draft becomes wire bodies.
@@ -36,7 +38,14 @@ export interface DraftBodies {
 	amp?: string;
 }
 
-export interface RenderDraftBodiesOptions {
+export interface RenderDraftBodiesOptions extends Pick<OrganizationRenderSettings, 'assetBaseUrl'> {
+	/**
+	 * BCP 47 tag of the language the text is in. Sends and the preview leave it
+	 * out, and the mail then names no language: nothing records one for a draft,
+	 * and the interface language of its author says nothing about a mail to
+	 * someone else. The stored-block corpus sets it.
+	 */
+	language?: string;
 	/** Render the dark-mode variant (the composer preview's third pane). */
 	darkMode?: boolean;
 	/**
@@ -83,21 +92,21 @@ function isRenderableBlock(value: unknown): value is EditorBlock {
  *     carousel) ship as a `text/x-amp-html` alternative for AMP-capable
  *     clients — but only when the design actually uses one, since otherwise the
  *     AMP body is byte-for-byte the static fallback and just inflates the
- *     message.
+ *     message. A design of nothing but text goes out as a plain mail
+ *     (`isPlainMail`).
  *   - composerMode='simple' (or unset): bodyHtml holds rich-text HTML from the
- *     in-house PostboxBasicEditor. Wrap it in a synthetic text block so it
- *     inherits the same boilerplate, CSS inlining and dark-mode handling.
- *     No AMP variant — the simple editor has no interactive blocks.
+ *     in-house PostboxBasicEditor, always a plain mail. No AMP variant — the
+ *     simple editor has no interactive blocks.
  */
 export function renderDraftBodies(
 	draft: DraftBodySource,
-	options: RenderDraftBodiesOptions = {}
+	options: RenderDraftBodiesOptions
 ): DraftBodies {
-	// A draft stores neither a language nor a preview line, and its mail goes out
-	// in the renderer's default theme.
+	// A draft stores no preview line, and its mail goes out in the renderer's
+	// default theme.
 	const renderOptions = buildRenderOptions(
-		{ variableType: 'personalization', language: undefined, previewText: undefined },
-		{ theme: undefined, assetBaseUrl: undefined },
+		{ variableType: 'personalization', language: options.language ?? null, previewText: undefined },
+		{ theme: undefined, assetBaseUrl: options.assetBaseUrl },
 		{ darkMode: options.darkMode ?? false }
 	);
 	const wantsFull =
@@ -108,7 +117,12 @@ export function renderDraftBodies(
 		try {
 			const blocks = parseDraftBlocks(draft.bodyBlocks);
 			if (blocks.length > 0) {
-				const html = renderEmailHtml(blocks, renderOptions);
+				const html = isPlainMail(blocks)
+					? renderPlainMail(
+							blocks.map((block) => renderBlockFragment(block, renderOptions)).join(''),
+							renderOptions
+						)
+					: renderEmailHtml(blocks, renderOptions);
 				const text = resolvePlainText(blocks, draft.bodyText);
 				const amp = blocks.some((b) => b.type === 'accordion' || b.type === 'carousel')
 					? renderAmpEmail(blocks, { title: draft.subject })
@@ -120,14 +134,15 @@ export function renderDraftBodies(
 		}
 	}
 
-	// Simple mode (or an empty designer): wrap bodyHtml in a single text block.
+	// Simple mode (or an empty designer). The plain text is derived from blocks,
+	// so it reads bodyHtml as a single text block.
 	const wrapped: EditorBlock = {
 		id: 'postbox-body',
 		type: 'text',
 		content: { html: draft.bodyHtml || '' },
 	} as unknown as EditorBlock;
 	return {
-		html: renderEmailHtml([wrapped], renderOptions),
+		html: renderPlainMail(sanitizeRawHtml(draft.bodyHtml || ''), renderOptions),
 		text: resolvePlainText([wrapped], draft.bodyText),
 	};
 }

@@ -38,9 +38,16 @@ export interface DeliverabilityAlertRaisedData extends DeliverabilityAlertSubjec
 	/** Set only on a `deployment.sending_hold` alert: sending on the instance stopped. */
 	holdStatus?: 'suspended' | 'banned';
 	/**
+	 * Set only on a `deployment.sending_hold` alert: `marketing` when only
+	 * campaigns and automation emails are held, `all` when transactional sends
+	 * and replies are refused too.
+	 */
+	holdScope?: 'marketing' | 'all';
+	/**
 	 * Set only on a `deployment.sending_hold` alert raised again because the
-	 * hold's status changed while sending stayed stopped (suspended to banned,
-	 * or back): the status it had. The `alertId` is the first raise's.
+	 * hold changed while sending stayed stopped: the status it had. The same
+	 * value as `holdStatus` means `holdScope` changed. The `alertId` is the
+	 * first raise's.
 	 */
 	previousHoldStatus?: 'suspended' | 'banned';
 	/**

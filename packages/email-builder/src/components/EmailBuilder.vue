@@ -340,7 +340,7 @@ const canvasInnerElement = computed(
 				@update:dark-mode="handlePreviewDarkMode"
 				@update:amp-requested="previewAmpRequested = $event"
 				@update:diff-requested="previewDiffRequested = $event"
-				@send-test="emit('send-test', previewHtml)"
+				@send-test="emit('send-test', { ...renderOptions.variableValues })"
 				@update:plain-text-override="emit('update:plainTextOverride', $event)"
 			/>
 		</div>

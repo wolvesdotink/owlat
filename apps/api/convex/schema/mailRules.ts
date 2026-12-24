@@ -170,8 +170,9 @@ export const mailRulesTables = {
 		'mailboxId',
 	]),
 
-	// Per-(mailbox, sender) record so the responder doesn't reply to the
-	// same person more than once within `replyIntervalDays`.
+	// Per-(mailbox, address) record so the responder doesn't reply to the
+	// same person more than once within `replyIntervalDays`. One reply writes a
+	// row for the address it went to and one for the `From:` address.
 
 	mailVacationLog: defineTable({
 		mailboxId: v.id('mailboxes'),

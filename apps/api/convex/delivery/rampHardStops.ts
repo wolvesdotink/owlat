@@ -22,7 +22,8 @@ import {
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { loadStreamlessRouteState } from '../lib/deliverabilityRouteState';
-import { isSendingAllowed } from '../workspaces/abuseGate';
+import { isStreamSendingAllowed } from '../workspaces/abuseGate';
+import type { MailStream } from '../analytics/reputationEnforcement';
 import { RAMP_MAX_FREEZE_MS } from './ramp/controllerConfig';
 import { readActiveFreeze } from './ramp/controllerReaders';
 import { DELIVERABILITY_SIGNAL_MAX_AGE_MS } from './deliverabilityRouting';
@@ -77,13 +78,18 @@ export function readHardStopSignals(
 	return { isSendingAllowed: args.isSendingPermitted, isCircuitBreakerOpen, isPoolBlocklisted };
 }
 
+/** The mail a cell carries, as the abuse gate names it. */
+export function mailStreamOfCell(cell: DeliverabilityCell): MailStream {
+	return cell.stream === 'transactional' ? 'transactional' : 'marketing';
+}
+
 /**
  * IS AN OPERATOR ALLOWED TO RAISE THIS CELL RIGHT NOW?
  *
  * The controls can write a share directly, which means they can reach
  * past the decision function that normally enforces the hard stops. That
  * would make every hard stop optional in exactly the situation it exists for:
- * while the ramp is globally paused for an incident, while the organization is
+ * while the ramp is globally paused for an incident, while the cell's mail is
  * abuse-suspended, while a critical blocklist freeze is running or while the
  * cell is inside a cooldown, an operator could raise the share and the router
  * would read the raised value until the next hourly tick pulled it back.
@@ -124,7 +130,7 @@ export async function readRampIncreaseBlock(
 		args.cell.destinationProvider
 	);
 	const signals = readHardStopSignals([args.perStream, streamless, pool], {
-		isSendingPermitted: isSendingAllowed(settings?.abuseStatus),
+		isSendingPermitted: isStreamSendingAllowed(settings, mailStreamOfCell(args.cell)),
 		now: args.now,
 	});
 	if (!signals.isSendingAllowed) return 'hard_stop_active';

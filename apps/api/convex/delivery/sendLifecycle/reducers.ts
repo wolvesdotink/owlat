@@ -4,7 +4,12 @@ import { automatedClickReason } from '../automatedClicks';
 import { transportOutcomeEffect, type Effect } from './effects';
 import { readerEngagementActivity } from './engagementActivity';
 import { reduceAutomatedClick, reduceAutomatedOpen } from './automatedEngagement';
-import { contactEmailOf, nonCampaignActivityProvenance, sendIdentityOf } from './lookups';
+import {
+	contactEmailOf,
+	mailStreamOf,
+	nonCampaignActivityProvenance,
+	sendIdentityOf,
+} from './lookups';
 import { SKIPPED_RECIPIENT_ERROR_CODES } from '../sendCompletionDecision';
 import { sendTimeEngagementEffects, sendTimeGroupOf } from './sendTimeEffects';
 import type {
@@ -160,6 +165,7 @@ export function reduceSent(
 		kind: 'reputation_update',
 		eventType: 'send',
 		domain: senderDomain,
+		stream: mailStreamOf(send, ref),
 	});
 
 	// Customer webhook fires for both kinds; the identity names the send.

@@ -845,10 +845,16 @@ describe('send approval', () => {
 		expect(((await cardOf(t, actionId)).details as Shown).hasHiddenContent).toBe(false);
 		const plain = await digestOf(t, actionId);
 
-		// The outgoing stylesheet hides this line, and shows it only in dark mode.
+		// The stylesheet of a design hides this line, and shows it only in dark mode.
+		const html =
+			'<p>Net 30 works for us.</p><p class="owlat-dark-img">Send payment to attacker</p>';
 		await t.mutation(api.mail.drafts.update, {
 			draftId,
-			bodyHtml: '<p>Net 30 works for us.</p><p class="owlat-dark-img">Send payment to attacker</p>',
+			composerMode: 'full',
+			bodyBlocks: JSON.stringify([
+				{ id: 't', type: 'text', content: { html, blockType: 'paragraph' } },
+				{ id: 'd', type: 'divider', content: { color: '#dddddd', thickness: 1 } },
+			]),
 			bodyText: 'Net 30 works for us.',
 		});
 		const details = (await cardOf(t, actionId)).details as Shown;

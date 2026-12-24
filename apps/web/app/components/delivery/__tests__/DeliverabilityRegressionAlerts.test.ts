@@ -177,9 +177,12 @@ describe('DeliverabilityRegressionAlerts', () => {
 			},
 		};
 
-		function mountHold(alerts: DeliverabilityRegressionAlert[] = []) {
+		function mountHold(
+			alerts: DeliverabilityRegressionAlert[] = [],
+			overrides: Partial<DeliverabilitySendingHold> = {}
+		) {
 			return mount(DeliverabilityRegressionAlerts, {
-				props: { alerts, sendingHold: hold, groups },
+				props: { alerts, sendingHold: { ...hold, ...overrides }, groups },
 				global: { plugins: [createTestI18n()], stubs },
 			});
 		}
@@ -198,6 +201,25 @@ describe('DeliverabilityRegressionAlerts', () => {
 			expect(article.find('[data-testid="alert-email-may-not-arrive"]').exists()).toBe(true);
 			expect(wrapper.text()).not.toContain('Acknowledge');
 			expect(wrapper.text()).not.toContain('Resolve alert');
+		});
+
+		it('says when only marketing mail is stopped, and when a stop widened to all mail', () => {
+			const narrow = mountHold([], {
+				holdStatus: 'suspended',
+				holdScope: 'marketing',
+				previousHoldStatus: null,
+			}).text();
+			expect(narrow).toContain('Marketing sending is stopped');
+			expect(narrow).toContain('Marketing sending suspended');
+			expect(narrow).toContain('Transactional mail and replies still go out.');
+
+			const widened = mountHold([], {
+				holdStatus: 'suspended',
+				holdScope: 'all',
+				previousHoldStatus: 'suspended',
+			}).text();
+			expect(widened).toContain('It covered only marketing mail before.');
+			expect(widened).not.toContain('still go out');
 		});
 
 		it('keeps the regression heading when checks regressed too', () => {

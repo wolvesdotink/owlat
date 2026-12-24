@@ -44,17 +44,32 @@ const C = 'components.delivery.deliverabilityRegressionAlerts.channels';
 const H = 'components.delivery.deliverabilityRegressionAlerts.sendingHold';
 
 const alertCount = computed(() => rows.value.length + (props.sendingHold ? 1 : 0));
+const isMarketingHold = computed(() => props.sendingHold?.holdScope === 'marketing');
 /** A hold is not a regression: on its own it gets its own heading. */
 const heading = computed(() =>
 	rows.value.length
 		? t('components.delivery.deliverabilityRegressionAlerts.heading', rows.value.length)
-		: t(`${H}.heading`)
+		: t(isMarketingHold.value ? `${H}.headingMarketing` : `${H}.heading`)
 );
 const subheading = computed(() =>
 	rows.value.length
 		? t('components.delivery.deliverabilityRegressionAlerts.subheading')
-		: t(`${H}.subheading`)
+		: t(isMarketingHold.value ? `${H}.subheadingMarketing` : `${H}.subheading`)
 );
+const holdTitle = computed(() =>
+	isMarketingHold.value
+		? t(`${H}.title.suspendedMarketing`)
+		: t(`${H}.title.${props.sendingHold?.holdStatus}`)
+);
+/** What the hold was before it changed; the same status means its scope did. */
+const holdChangedFrom = computed(() => {
+	const hold = props.sendingHold;
+	if (!hold?.previousHoldStatus) return null;
+	if (hold.previousHoldStatus !== hold.holdStatus) {
+		return t(`${H}.changedFrom.${hold.previousHoldStatus}`);
+	}
+	return t(isMarketingHold.value ? `${H}.changedFrom.allMail` : `${H}.changedFrom.marketingOnly`);
+});
 
 /**
  * One line naming every channel that carried the alert. The email part never
@@ -117,10 +132,10 @@ function isBusy(alert: DeliverabilityRegressionAlert, kind: DeliverabilityAlertO
 			>
 				<div>
 					<h3 id="deliverability-alert-sending-hold" class="text-sm font-medium text-text-primary">
-						{{ t(`${H}.title.${sendingHold.holdStatus}`) }}
+						{{ holdTitle }}
 					</h3>
-					<p v-if="sendingHold.previousHoldStatus" class="mt-1 text-sm text-text-secondary">
-						{{ t(`${H}.changedFrom.${sendingHold.previousHoldStatus}`) }}
+					<p v-if="holdChangedFrom" class="mt-1 text-sm text-text-secondary">
+						{{ holdChangedFrom }}
 					</p>
 					<p class="mt-1 text-sm leading-6 text-text-secondary">{{ sendingHold.reason }}</p>
 				</div>

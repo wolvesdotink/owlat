@@ -254,7 +254,7 @@ describe('error reasons', () => {
 		};
 		const data = forbidden.allOf[1]!.properties!.error.properties.data;
 		expect(Object.keys(data.properties).sort()).toEqual(
-			['detail', 'lift', 'reason', 'since', 'status'].sort()
+			['detail', 'lift', 'reason', 'scope', 'since', 'status'].sort()
 		);
 		// Optional and open: the other 403 reasons send none of these.
 		expect(data.required).toBeUndefined();

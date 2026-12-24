@@ -27,7 +27,7 @@ import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting
  * behaviour change here.
  */
 export type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
-import type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
+import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 
 export interface SmtpClassification {
 	/** Failure category */
@@ -56,11 +56,19 @@ export interface SmtpClassification {
 interface ProviderFeedbackSignature {
 	category: SmtpFailureCategory;
 	provider: DestinationProviderKey;
-	enhancedCode?: string;
+	/** One code, or a pattern for a documented code range. */
+	enhancedCode?: string | RegExp;
+	/** Read against the reply with its line breaks turned into spaces. */
 	responsePattern: RegExp;
+	/** The wait after a temporary reply. A final one is not retried. */
 	delayMs: number;
 	annotation: string;
 }
+
+/** The enhanced codes of Microsoft's IP throttling: 4.7.500-699 and 4.7.850-899. */
+const MICROSOFT_THROTTLE_CODE = String.raw`4\.7\.(?:[56]\d\d|8[5-9]\d)`;
+/** The enhanced codes of a banned sending IP at Microsoft: 5.7.511 and 5.7.606-649. */
+const MICROSOFT_BAN_CODE = String.raw`5\.7\.(?:511|60[6-9]|6[1-4]\d)`;
 
 const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 	{
@@ -90,6 +98,24 @@ const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 		annotation:
 			'Gmail reported an unencrypted delivery attempt; its provider profile requires TLS.',
 	},
+	// Both reputation replies carry the 4.7.0 that Gmail also gives for unrelated
+	// refusals, so only the wording tells them apart.
+	{
+		provider: 'gmail',
+		category: 'gmail_rate_limited',
+		responsePattern: /very low reputation of the sending ip/,
+		delayMs: 30 * 60_000,
+		annotation:
+			'Gmail is limiting this IP because of its very low reputation; the shared Gmail throttle bucket was tightened.',
+	},
+	{
+		provider: 'gmail',
+		category: 'policy_rejected',
+		responsePattern: /very low reputation of the sending domain/,
+		delayMs: 30 * 60_000,
+		annotation:
+			'Gmail blocked this message because of the very low reputation of the sending domain.',
+	},
 	{
 		provider: 'yahoo',
 		category: 'yahoo_ts03',
@@ -106,6 +132,16 @@ const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 		annotation:
 			'Yahoo imposed an extended sender deferral (TSS04); delivery will resume cautiously.',
 	},
+	// Every other TS code. Yahoo documents them as one group: complaints, unusual
+	// traffic or poor IP reputation. They are worded like TSS04, so they wait as long.
+	{
+		provider: 'yahoo',
+		category: 'rate_limited',
+		responsePattern: /(?:^|[\s[(])tss?\d{2}(?:[\s\])]|$)/i,
+		delayMs: 60 * 60_000,
+		annotation:
+			'Yahoo deferred this sender over complaints or unexpected volume (TS code); the Yahoo throttle bucket was tightened.',
+	},
 	{
 		provider: 'microsoft',
 		category: 'microsoft_resource_throttle',
@@ -115,11 +151,43 @@ const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 		annotation:
 			'Microsoft reported temporary system throttling (4.3.2); the Microsoft bucket was slowed.',
 	},
+	{
+		provider: 'microsoft',
+		category: 'policy_rejected',
+		enhancedCode: new RegExp(`^${MICROSOFT_BAN_CODE}$`),
+		responsePattern: new RegExp(
+			String.raw`(?:^|\s)${MICROSOFT_BAN_CODE}(?:\s|$)|on our block list|\(s31[45]0\)|(?:^|\s)(?:sc-00[1-4]|dy-00[12]|ou-00[12])(?=[\s:(]|$)`
+		),
+		delayMs: 30 * 60_000,
+		annotation:
+			'Microsoft blocks this sending IP or its network; check the IP and request delisting from Microsoft.',
+	},
+	// "Server busy" is how this throttle is worded. It is about our IP, not their load.
+	{
+		provider: 'microsoft',
+		category: 'rate_limited',
+		enhancedCode: new RegExp(`^${MICROSOFT_THROTTLE_CODE}$`),
+		responsePattern: new RegExp(
+			String.raw`(?:^|\s)(?:${MICROSOFT_THROTTLE_CODE}|rp-00[1-3])(?=[\s:(]|$)`
+		),
+		delayMs: 30 * 60_000,
+		annotation:
+			'Microsoft is limiting this IP because of its reputation or a change in volume; the Microsoft bucket was slowed.',
+	},
 ];
 
 // Greylisting patterns — ISPs asking us to try again later
 const GREYLIST_PATTERNS =
 	/greylist|graylist|try again later|please try again|try again in \d+ (second|minute)|temporarily deferred|temporarily rejected|not yet authorized|come back later/i;
+
+/** A reply that names greylisting means it, whatever else it mentions. */
+const NAMED_GREYLIST_PATTERN = /gr[ea]ylist/;
+
+// A block of our IP or domain, for replies that also ask us to try again later.
+// Bare "blocked" and "spam" are left out: receivers use them about one mailbox
+// and in the host names of their filters.
+const SENDER_BLOCK_PATTERNS =
+	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|unsolicited|\breputation\b/;
 
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =
@@ -169,6 +237,9 @@ export function classifySmtpResponse(
 	providerKey: DestinationProviderKey = 'other'
 ): SmtpClassification {
 	const text = response.slice(0, MAX_CLASSIFIED_LENGTH).toLowerCase();
+	// smtp-client joins the lines of a reply with "\n", and receivers wrap in the
+	// middle of a phrase. The patterns with ".*" stay on `text`, one line at a time.
+	const unwrapped = text.replace(/\s+/g, ' ');
 	const permanent = smtpCode !== undefined && smtpCode >= 500;
 	const providerSignatures = PROVIDER_FEEDBACK.filter(
 		(signature) => signature.provider === providerKey
@@ -176,10 +247,19 @@ export function classifySmtpResponse(
 	// Prefer the separately parsed enhanced status code over tokens embedded in
 	// free-form response text when a provider returns conflicting signals.
 	const providerFeedback =
-		providerSignatures.find(
-			(signature) => signature.enhancedCode !== undefined && signature.enhancedCode === enhancedCode
-		) ?? providerSignatures.find((signature) => signature.responsePattern.test(text));
+		providerSignatures.find((signature) => matchesCode(signature, enhancedCode)) ??
+		providerSignatures.find((signature) => signature.responsePattern.test(unwrapped));
 	if (providerFeedback) {
+		// A provider that ends the message over our rate or reputation blocks us: a
+		// throttle category would tell the ramp to slow down where it has to stop.
+		if (permanent) {
+			return SMTP_BLOCK_CATEGORIES.has(providerFeedback.category)
+				? {
+						...senderRefusal(providerFeedback.category, true),
+						annotation: providerFeedback.annotation,
+					}
+				: senderRefusal('policy_rejected', true);
+		}
 		return {
 			category: providerFeedback.category,
 			retryable: true,
@@ -197,6 +277,17 @@ export function classifySmtpResponse(
 			suggestedDelayMs: 3600_000, // 1 hour
 			countAsBounce: false,
 		};
+	}
+
+	if (
+		GREYLIST_PATTERNS.test(unwrapped) &&
+		!NAMED_GREYLIST_PATTERN.test(unwrapped) &&
+		SENDER_BLOCK_PATTERNS.test(unwrapped)
+	) {
+		return senderRefusal(
+			CONTENT_REJECT_PATTERNS.test(text) ? 'content_rejected' : 'policy_rejected',
+			permanent
+		);
 	}
 
 	// Greylisting: retry sooner
@@ -272,6 +363,16 @@ export function classifySmtpResponse(
 	};
 }
 
+function matchesCode(
+	signature: ProviderFeedbackSignature,
+	enhancedCode: string | undefined
+): boolean {
+	if (enhancedCode === undefined || signature.enhancedCode === undefined) return false;
+	return typeof signature.enhancedCode === 'string'
+		? signature.enhancedCode === enhancedCode
+		: signature.enhancedCode.test(enhancedCode);
+}
+
 /**
  * The wait after a temporary refusal of our identity or content. A reputation or
  * blocklist verdict lasts hours, and asking again within minutes prolongs it, so
@@ -284,10 +385,7 @@ const SENDER_REFUSAL_DELAY_MS = 30 * 60_000;
  * A refusal of our identity or content. The reply code alone decides whether it
  * is final: a 4xx asks for a retry, and its wording must not lose the message.
  */
-function senderRefusal(
-	category: 'content_rejected' | 'policy_rejected',
-	permanent: boolean
-): SmtpClassification {
+function senderRefusal(category: SmtpFailureCategory, permanent: boolean): SmtpClassification {
 	return {
 		category,
 		retryable: !permanent,

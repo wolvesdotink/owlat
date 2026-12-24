@@ -19,9 +19,12 @@
 import type { SendingHoldLift } from '@owlat/public-contract';
 import type { AppLocale } from '@owlat/shared/appLocales';
 import { systemEmailLocale } from '../lib/systemEmailCopy';
+import type { SendingStopScope } from '../workspaces/abuseGate';
 import { sendingHoldLiftSentence } from './sendingHoldLift';
 
 type HoldStatus = 'suspended' | 'banned';
+/** A hold as its alert records it; without a scope it stops all mail. */
+type Hold = { holdStatus: HoldStatus; holdScope?: SendingStopScope };
 
 interface AlertEmailCopy {
 	/** The line every alert email ends with: where else the alert went. */
@@ -29,11 +32,11 @@ interface AlertEmailCopy {
 	regressionSubject: string;
 	regressionIntro: string;
 	regressionOpen: string;
-	holdSubject: (status: HoldStatus) => string;
-	holdIntro: (status: HoldStatus, heldMailDays: number) => string;
-	/** A raise while sending was already stopped: the status changed under it. */
-	holdChangedSubject: (from: HoldStatus, to: HoldStatus) => string;
-	holdChangedLine: (from: HoldStatus, to: HoldStatus) => string;
+	holdSubject: (hold: Hold) => string;
+	holdIntro: (hold: Hold, heldMailDays: number) => string;
+	/** A raise while sending was already stopped: its status or its scope changed. */
+	holdChangedSubject: (from: HoldStatus, to: Hold) => string;
+	holdChangedLine: (from: HoldStatus, to: Hold) => string;
 	reasonLine: (reasonHtml: string) => string;
 	/** Whether and on what condition sending comes back, and who acts. */
 	nextAction: (lift: SendingHoldLift) => string;
@@ -59,7 +62,7 @@ function liftSentenceDe(lift: SendingHoldLift): string {
 		return 'Der Versand startet von selbst wieder, sobald die Rate dahinter wieder unter der Grenze liegt.';
 	}
 	if (condition.isClear) {
-		return 'Die Rate dahinter liegt wieder unter der Grenze, deshalb startet der Versand bei der nächsten stündlichen Prüfung von selbst wieder.';
+		return 'Die Zahlen dahinter haben sich erholt, deshalb startet der Versand bei der nächsten stündlichen Prüfung von selbst wieder.';
 	}
 	if (condition.trigger === 'gmail_spam_rate') {
 		const leaves = condition.clearsAt
@@ -68,10 +71,17 @@ function liftSentenceDe(lift: SendingHoldLift): string {
 		return `Der Versand startet von selbst wieder, sobald in den letzten 30 Tagen keine Gmail-Spamrate für ${condition.domain ?? 'die Domain'} bei ${pctDe(condition.limitPct)} oder darüber liegt${leaves}.`;
 	}
 	const metric = condition.trigger === 'bounce_rate' ? 'Bounce-Rate' : 'Beschwerderate';
+	const mail = condition.stream ? ` ${STREAM_MAIL_DE[condition.stream]}` : '';
 	const now =
 		condition.currentPct === null ? '' : `; aktuell sind es ${pctDe(condition.currentPct)}`;
-	return `Der Versand startet von selbst wieder, sobald die ${metric} der letzten 30 Tage unter ${pctDe(condition.limitPct)} liegt${now}.`;
+	return `Der Versand startet von selbst wieder, sobald die ${metric}${mail} der letzten 30 Tage unter ${pctDe(condition.limitPct)} liegt${now}.`;
 }
+
+/** The mail a metric is about, as it follows the metric's name. */
+const STREAM_MAIL_DE = {
+	marketing: 'der Marketing-Mails',
+	transactional: 'der Transaktions-Mails',
+} as const;
 
 const HOLD_WORD_DE: Record<HoldStatus, string> = {
 	suspended: 'ausgesetzt',
@@ -86,12 +96,28 @@ const COPY: Record<AppLocale, AlertEmailCopy> = {
 		regressionIntro: 'Owlat detected that a previously verified deliverability check regressed.',
 		regressionOpen:
 			'Open the Deliverability Center to review the live evidence and remediation guidance.',
-		holdSubject: (status) => `Owlat: sending is ${status}`,
-		holdIntro: (status, days) =>
-			`Sending on your Owlat instance is ${status}. Campaigns and automation emails wait, and new transactional sends are refused, until it lifts. Mail that waits ${days} days or more can be dropped.`,
-		holdChangedSubject: (_from, to) => `Owlat: sending is now ${to}`,
-		holdChangedLine: (from, to) =>
-			`Sending on your Owlat instance was ${from} and is now ${to}. It stays stopped.`,
+		holdSubject: ({ holdStatus, holdScope }) =>
+			holdScope === 'marketing'
+				? `Owlat: marketing sending is ${holdStatus}`
+				: `Owlat: sending is ${holdStatus}`,
+		holdIntro: ({ holdStatus, holdScope }, days) =>
+			holdScope === 'marketing'
+				? `Marketing sending on your Owlat instance is ${holdStatus}. Campaigns and automation emails wait until it lifts. Transactional mail and replies still go out. Mail that waits ${days} days or more can be dropped.`
+				: `Sending on your Owlat instance is ${holdStatus}. Campaigns and automation emails wait, and new transactional sends are refused, until it lifts. Mail that waits ${days} days or more can be dropped.`,
+		holdChangedSubject: (from, { holdStatus, holdScope }) => {
+			if (from !== holdStatus) return `Owlat: sending is now ${holdStatus}`;
+			return holdScope === 'marketing'
+				? 'Owlat: only marketing sending is still suspended'
+				: 'Owlat: all sending is now suspended';
+		},
+		holdChangedLine: (from, { holdStatus, holdScope }) => {
+			if (from !== holdStatus) {
+				return `Sending on your Owlat instance was ${from} and is now ${holdStatus}. No new mail goes out.`;
+			}
+			return holdScope === 'marketing'
+				? 'The suspension on your Owlat instance covered all mail and now covers marketing mail only. Transactional mail and replies go out again.'
+				: 'The suspension on your Owlat instance covered marketing mail only and now covers all mail. New transactional sends and replies are refused too.';
+		},
 		reasonLine: (reasonHtml) => `Reason: ${reasonHtml}`,
 		// The English wording is the webhook's `nextAction`, so the two read the same.
 		nextAction: (lift) => {
@@ -117,12 +143,28 @@ const COPY: Record<AppLocale, AlertEmailCopy> = {
 			'Owlat hat erkannt, dass eine zuvor bestandene Zustellbarkeitsprüfung wieder fehlschlägt.',
 		regressionOpen:
 			'Unter Zustellbarkeit in Owlat siehst du die aktuellen Messwerte und wie du das Problem behebst.',
-		holdSubject: (status) => `Owlat: Versand ${HOLD_WORD_DE[status]}`,
-		holdIntro: (status, days) =>
-			`Der Versand auf deiner Owlat-Instanz ist ${HOLD_WORD_DE[status]}. Kampagnen und Automations-E-Mails warten, und neue Transaktions-Mails werden abgelehnt, bis die Sperre aufgehoben ist. Mails, die ${days} Tage oder länger warten, können verworfen werden.`,
-		holdChangedSubject: (_from, to) => `Owlat: Versand jetzt ${HOLD_WORD_DE[to]}`,
-		holdChangedLine: (from, to) =>
-			`Der Versand auf deiner Owlat-Instanz war ${HOLD_WORD_DE[from]} und ist jetzt ${HOLD_WORD_DE[to]}. Er bleibt gestoppt.`,
+		holdSubject: ({ holdStatus, holdScope }) =>
+			holdScope === 'marketing'
+				? `Owlat: Marketing-Versand ${HOLD_WORD_DE[holdStatus]}`
+				: `Owlat: Versand ${HOLD_WORD_DE[holdStatus]}`,
+		holdIntro: ({ holdStatus, holdScope }, days) =>
+			holdScope === 'marketing'
+				? `Der Marketing-Versand auf deiner Owlat-Instanz ist ${HOLD_WORD_DE[holdStatus]}. Kampagnen und Automations-E-Mails warten, bis die Sperre aufgehoben ist. Transaktions-Mails und Antworten gehen weiter raus. Mails, die ${days} Tage oder länger warten, können verworfen werden.`
+				: `Der Versand auf deiner Owlat-Instanz ist ${HOLD_WORD_DE[holdStatus]}. Kampagnen und Automations-E-Mails warten, und neue Transaktions-Mails werden abgelehnt, bis die Sperre aufgehoben ist. Mails, die ${days} Tage oder länger warten, können verworfen werden.`,
+		holdChangedSubject: (from, { holdStatus, holdScope }) => {
+			if (from !== holdStatus) return `Owlat: Versand jetzt ${HOLD_WORD_DE[holdStatus]}`;
+			return holdScope === 'marketing'
+				? 'Owlat: nur noch der Marketing-Versand ausgesetzt'
+				: 'Owlat: jetzt der gesamte Versand ausgesetzt';
+		},
+		holdChangedLine: (from, { holdStatus, holdScope }) => {
+			if (from !== holdStatus) {
+				return `Der Versand auf deiner Owlat-Instanz war ${HOLD_WORD_DE[from]} und ist jetzt ${HOLD_WORD_DE[holdStatus]}. Es geht keine neue Mail raus.`;
+			}
+			return holdScope === 'marketing'
+				? 'Die Sperre auf deiner Owlat-Instanz galt für alle Mails und gilt jetzt nur noch für Marketing-Mails. Transaktions-Mails und Antworten gehen wieder raus.'
+				: 'Die Sperre auf deiner Owlat-Instanz galt nur für Marketing-Mails und gilt jetzt für alle Mails. Neue Transaktions-Mails und Antworten werden ebenfalls abgelehnt.';
+		},
 		reasonLine: (reasonHtml) => `Grund: ${reasonHtml}`,
 		nextAction: (lift) => {
 			const sentence = liftSentenceDe(lift);

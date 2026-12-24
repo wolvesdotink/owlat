@@ -106,32 +106,36 @@ export function addressLines(senderAddress: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-/** The view-in-browser link the top of a campaign carries, labelled like the footer. */
-export function viewInBrowserHtml(url: string, language: string | undefined): string {
-	return `<div style="text-align:center;font-size:11px;color:#999;padding:8px 0 4px"><a href="${url}" data-no-track style="color:#999;text-decoration:underline">${footerCopy(language).viewInBrowser}</a></div>`;
+const linkHtml = (url: string, label: string, color: string): string =>
+	`<a href="${url}" data-no-track style="color:${color};text-decoration:underline">${label}</a>`;
+
+/**
+ * The view-in-browser link the top of a campaign carries, labelled like the
+ * footer. `color` is the text colour of the section it is shown in, set on the
+ * link itself because the email's own link colour would win otherwise.
+ */
+export function viewInBrowserHtml(
+	url: string,
+	language: string | undefined,
+	color: string
+): string {
+	return linkHtml(url, footerCopy(language).viewInBrowser, color);
 }
 
-export function footerHtml({
-	unsubscribeUrl,
-	preferenceUrl,
-	language,
-	senderAddress,
-}: FooterContent): string {
+/** The footer's content, for the section `transform.ts` lays out. */
+export function footerHtml(
+	{ unsubscribeUrl, preferenceUrl, language, senderAddress }: FooterContent,
+	color: string
+): string {
 	const copy = footerCopy(language);
 	const lines = addressLines(senderAddress);
 	const address =
-		lines.length > 0
-			? `
-  <p style="margin: 0 0 8px;">${lines.map(escapeHtml).join('<br>')}</p>`
-			: '';
-	return `
-<div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #6b7280;">${address}
-  <p style="margin: 0;">
-    <a href="${preferenceUrl}" data-no-track style="color: #6b7280; text-decoration: underline;">${copy.managePreferences}</a>
-    &nbsp;&middot;&nbsp;
-    <a href="${unsubscribeUrl}" data-no-track style="color: #6b7280; text-decoration: underline;">${copy.unsubscribe}</a>
-  </p>
-</div>`;
+		lines.length > 0 ? `<p style="margin:0 0 8px">${lines.map(escapeHtml).join('<br>')}</p>` : '';
+	const links = [
+		linkHtml(preferenceUrl, copy.managePreferences, color),
+		linkHtml(unsubscribeUrl, copy.unsubscribe, color),
+	];
+	return `${address}<p style="margin:0">${links.join(' &nbsp;&middot;&nbsp; ')}</p>`;
 }
 
 export function footerText({

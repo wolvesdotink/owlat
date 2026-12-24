@@ -28,6 +28,7 @@ const analyticsGlob = Object.fromEntries(
 );
 const modules = { ...rootGlob, ...analyticsGlob };
 
+const NO_MAIL = { totalSent: 0, totalComplaints: 0, bounceRate: 0, complaintRate: 0 };
 const ZERO: ReputationSummary = {
 	totalSent: 0,
 	totalDelivered: 0,
@@ -37,6 +38,8 @@ const ZERO: ReputationSummary = {
 	bounceRate: 0,
 	complaintRate: 0,
 	riskLevel: 'low',
+	marketing: NO_MAIL,
+	transactional: NO_MAIL,
 };
 
 describe('toReputationDto', () => {
@@ -58,6 +61,7 @@ describe('toReputationDto', () => {
 
 	it('projects exactly the UI fields, dropping totalHardBounced', () => {
 		const summary: ReputationSummary = {
+			...ZERO,
 			totalSent: 1000,
 			totalDelivered: 980,
 			totalBounced: 15,

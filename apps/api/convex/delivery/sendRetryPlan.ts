@@ -18,6 +18,22 @@ export function deadlineAdmits(verdict: GovernedDeadlineVerdict): boolean {
 	return verdict === 'ok' || verdict === 'clock_reversed';
 }
 
+/** The longest a hold waits between two looks, unless a provider asked for longer. */
+const HOLD_RETRY_MAX_MS = 10 * 60 * 1000;
+
+/**
+ * How long a send held by an outage or a throttling relay waits before asking
+ * again: as long as it has already waited, between one minute and
+ * `HOLD_RETRY_MAX_MS`. A restart of a minute or two is caught within a minute
+ * or two, and an outage of hours costs each queued send six attempts an hour,
+ * not sixty.
+ */
+export function heldRetryMs(startedAt: number, now: number): number {
+	const waitedMs = now - startedAt;
+	if (!Number.isFinite(waitedMs)) return LOCAL_DEFER_MS;
+	return Math.min(Math.max(waitedMs, LOCAL_DEFER_MS), HOLD_RETRY_MAX_MS);
+}
+
 type RetryableOutcome = Extract<SendWorkerOutcome, { kind: 'deferred' | 'acceptanceUnknown' }>;
 
 /**

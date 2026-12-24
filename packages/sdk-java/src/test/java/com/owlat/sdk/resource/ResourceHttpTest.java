@@ -369,22 +369,23 @@ class ResourceHttpTest {
 
     @Test
     void statusGetReadsTheStatusRoute() {
-        responseBody = "{\"data\":{\"level\":\"error\",\"reasonCode\":\"sending_suspended\","
-                + "\"explanation\":\"Sending is suspended.\","
+        responseBody = "{\"data\":{\"level\":\"error\",\"reasonCode\":\"marketing_suspended\","
+                + "\"explanation\":\"Marketing sending is suspended.\","
                 + "\"fix\":{\"route\":\"/dashboard/admin/operator\",\"who\":\"platform_admin\"},"
                 + "\"domains\":[{\"domain\":\"mail.example.com\",\"status\":\"verified\"}],"
                 + "\"rates\":{\"windowDays\":30,\"sent\":1000,"
                 + "\"bounce\":{\"ratePct\":6,\"limitPct\":2,\"isOver\":true},"
                 + "\"complaint\":{\"ratePct\":0.05,\"limitPct\":0.1,\"isOver\":false}},"
-                + "\"sendingHold\":{\"status\":\"suspended\",\"since\":\"2026-11-20T09:00:00.000Z\",\"detail\":null,"
-                + "\"lift\":{\"mode\":\"automatic\",\"condition\":{\"trigger\":\"gmail_spam_rate\","
+                + "\"sendingHold\":{\"status\":\"suspended\",\"scope\":\"marketing\",\"since\":\"2026-11-20T09:00:00.000Z\",\"detail\":null,"
+                + "\"lift\":{\"mode\":\"automatic\",\"condition\":{\"trigger\":\"gmail_spam_rate\",\"stream\":\"marketing\","
                 + "\"domain\":\"mail.example.com\",\"currentPct\":0.4,\"limitPct\":0.1,\"isClear\":false,"
                 + "\"clearsAt\":\"2026-12-18T00:00:00.000Z\"}}}}}";
         DeliveryStatus status = client().status().get();
         assertEquals("GET", method);
         assertEquals("/api/v1/status", rawPath);
         assertEquals("", body);
-        assertEquals("sending_suspended", status.getReasonCode());
+        assertEquals("marketing_suspended", status.getReasonCode());
+        assertEquals("marketing", status.getSendingHold().getScope());
         assertEquals("platform_admin", status.getFix().getWho());
         assertEquals("verified", status.getDomains().get(0).getStatus());
         assertEquals(6.0, status.getRates().getBounce().getRatePct());
@@ -395,6 +396,7 @@ class ResourceHttpTest {
         SendingHoldLift lift = status.getSendingHold().getLift();
         assertEquals("automatic", lift.getMode());
         assertEquals("gmail_spam_rate", lift.getCondition().getTrigger());
+        assertEquals("marketing", lift.getCondition().getStream());
         assertEquals("mail.example.com", lift.getCondition().getDomain());
         assertEquals(0.4, lift.getCondition().getCurrentPct());
         assertEquals(0.1, lift.getCondition().getLimitPct());

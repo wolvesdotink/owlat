@@ -3,6 +3,7 @@ import { countBlockedByReason } from '../blockedEmails/lookup';
 import { platformAdminQuery } from '../lib/authedFunctions';
 import { utcDayKey } from '../lib/clock';
 import { summarize } from '../analytics/sendingReputation';
+import { sendingStopScope } from '../workspaces/abuseGate';
 import { readSuspensionLift } from '../analytics/reputationEvidence';
 import { readInstanceCounter } from '../lib/instanceCounters';
 import { readCachedContactCount } from '../lib/contactCountHelpers';
@@ -88,6 +89,7 @@ export const getOrganizationDetail = platformAdminQuery({
 				abuseStatusReason: settings.abuseStatusReason,
 				abuseStatusChangedAt: settings.abuseStatusChangedAt,
 				abuseStatusChangedBy: settings.abuseStatusChangedBy,
+				sendingStopScope: sendingStopScope(settings),
 				suspensionLift: await readSuspensionLift(ctx.db, settings, Date.now()),
 				isSendingResumeManual: settings.isSendingResumeManual === true,
 				// The pause a lift put on the check, while it lasts.

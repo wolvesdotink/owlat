@@ -11,6 +11,7 @@
 
 import dns from 'node:dns/promises';
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import { mergeSpfRecords } from '@owlat/shared/spf';
 import {
 	tagValueRecordMatches,
 	dmarcRecordMatches,
@@ -182,10 +183,19 @@ describe('spfRecordMatches', () => {
 		).toBe(true);
 	});
 
-	it('requires -all when the generated record ends in -all', () => {
-		const expected = 'v=spf1 ip4:203.0.113.10 -all';
-		expect(spfRecordMatches('v=spf1 ip4:203.0.113.10 -all', expected)).toBe(true);
-		expect(spfRecordMatches('v=spf1 ip4:203.0.113.10 ~all', expected)).toBe(false);
+	it('accepts a published ~all against a generated -all', () => {
+		const expected = 'v=spf1 include:amazonses.com -all';
+		expect(spfRecordMatches(expected, expected)).toBe(true);
+		expect(spfRecordMatches('v=spf1 include:amazonses.com ~all', expected)).toBe(true);
+		expect(spfRecordMatches('v=spf1 include:amazonses.com ?all', expected)).toBe(false);
+		expect(spfRecordMatches('v=spf1 include:amazonses.com', expected)).toBe(false);
+	});
+
+	it('accepts the merged record it tells the operator to publish', () => {
+		const expected = 'v=spf1 include:amazonses.com -all';
+		const merged = mergeSpfRecords('v=spf1 include:_spf.google.com ~all', expected);
+		expect(merged).toBe('v=spf1 include:_spf.google.com include:amazonses.com ~all');
+		expect(spfRecordMatches(merged, expected)).toBe(true);
 	});
 
 	it.each([

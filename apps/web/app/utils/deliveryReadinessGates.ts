@@ -401,17 +401,21 @@ function mtaStsGate(): ReadinessGate {
 }
 
 /**
- * A suspended or banned instance sends nothing on any stream, whatever else is
- * in place. Links to the delivery hub's banner, which says why and how sending
- * comes back.
+ * A suspended or banned instance sends nothing on any stream, or no marketing
+ * mail when the suspension is about marketing, whatever else is in place. Links
+ * to the delivery hub's banner, which says why and how sending comes back.
  */
 function suspensionGate(input: ReadinessInput): ReadinessGate | null {
 	const status = input.sendingSuspension;
 	if (status == null) return null;
+	const isMarketingOnly = input.sendingStopScope === 'marketing';
 	return {
 		key: 'sending-suspended',
 		title: 'shared.deliveryReadiness.gates.suspension.title',
-		detail: `shared.deliveryReadiness.gates.suspension.${status}`,
+		detail: isMarketingOnly
+			? 'shared.deliveryReadiness.gates.suspension.suspendedMarketing'
+			: `shared.deliveryReadiness.gates.suspension.${status}`,
+		...(isMarketingOnly ? { streams: ['marketing'] as const } : {}),
 		status: 'attention',
 		tone: 'error',
 		actionHref: '/dashboard/admin/delivery#sending-status',

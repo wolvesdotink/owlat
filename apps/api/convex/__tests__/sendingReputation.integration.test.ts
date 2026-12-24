@@ -101,10 +101,25 @@ async function seedBucket(
 		totalBounced?: number;
 		totalHardBounced?: number;
 		totalComplaints?: number;
+		senderHardBounced?: number;
+		transactionalSent?: number;
+		transactionalHardBounced?: number;
+		transactionalComplaints?: number;
 	}
 ): Promise<void> {
+	const {
+		senderHardBounced,
+		transactionalSent,
+		transactionalHardBounced,
+		transactionalComplaints,
+	} = fields;
 	await t.run(async (ctx) => {
 		await ctx.db.insert('sendingReputation', {
+			// Absent on rows from before the counters were split.
+			...(senderHardBounced !== undefined ? { senderHardBounced } : {}),
+			...(transactionalSent !== undefined ? { transactionalSent } : {}),
+			...(transactionalHardBounced !== undefined ? { transactionalHardBounced } : {}),
+			...(transactionalComplaints !== undefined ? { transactionalComplaints } : {}),
 			scope: fields.scope,
 			...(fields.domain ? { domain: fields.domain } : {}),
 			periodStart: fields.periodStart,
@@ -112,7 +127,8 @@ async function seedBucket(
 			totalSent: fields.totalSent ?? 0,
 			totalDelivered: fields.totalDelivered ?? 0,
 			totalBounced: fields.totalBounced ?? 0,
-			totalHardBounced: fields.totalHardBounced ?? 0,
+			// Bounces are hard unless a test says otherwise.
+			totalHardBounced: fields.totalHardBounced ?? fields.totalBounced ?? 0,
 			totalComplaints: fields.totalComplaints ?? 0,
 			lastCalculatedAt: Date.now(),
 		});
@@ -122,11 +138,13 @@ async function seedBucket(
 async function record(
 	t: Tester,
 	eventType: 'send' | 'deliver' | 'bounce' | 'hard_bounce' | 'complaint',
-	domain?: string
+	domain?: string,
+	split: { stream?: 'transactional'; isSenderRefusal?: true } = {}
 ): Promise<void> {
 	await t.mutation(internal.analytics.sendingReputation.recordEvent, {
 		eventType,
 		...(domain ? { domain } : {}),
+		...split,
 	});
 }
 
@@ -224,6 +242,41 @@ describe('recordEvent — accumulation', () => {
 		expect(org.totalHardBounced).toBe(1);
 	});
 
+	it('keeps refusals of our own IP or domain out of the bounce rate, but not out of the counts', async () => {
+		const t = await harness();
+		await record(t, 'send');
+		await record(t, 'send');
+		await record(t, 'hard_bounce', undefined, { isSenderRefusal: true });
+		await record(t, 'hard_bounce');
+
+		const org = await t.run((ctx) => summarize(ctx.db, { kind: 'org' }));
+		expect(org).toMatchObject({ totalBounced: 2, totalHardBounced: 2, bounceRate: 0.5 });
+	});
+
+	it('counts each stream apart', async () => {
+		const t = await harness();
+		const transactional = { stream: 'transactional' } as const;
+		for (let i = 0; i < 4; i++) await record(t, 'send');
+		for (let i = 0; i < 2; i++) await record(t, 'send', undefined, transactional);
+		await record(t, 'hard_bounce', undefined, transactional);
+		await record(t, 'complaint', undefined, transactional);
+		await record(t, 'complaint');
+
+		const org = await t.run((ctx) => summarize(ctx.db, { kind: 'org' }));
+		expect(org.marketing).toEqual({
+			totalSent: 4,
+			totalComplaints: 1,
+			bounceRate: 0,
+			complaintRate: 0.25,
+		});
+		expect(org.transactional).toEqual({
+			totalSent: 2,
+			totalComplaints: 1,
+			bounceRate: 0.5,
+			complaintRate: 0.5,
+		});
+	});
+
 	it('an event without a domain creates no domain-scoped buckets', async () => {
 		const t = await harness();
 
@@ -241,8 +294,8 @@ describe('recordEvent — accumulation', () => {
 	// ── PR-72 regression-lock: hard_bounce vs bounce vs complaint distinction ──
 	//
 	// Reputation must distinguish the three failure event types: a soft `bounce`
-	// and a `hard_bounce` both count toward totalBounced (→ bounceRate), but only
-	// hard_bounce also advances totalHardBounced; a `complaint` counts ONLY toward
+	// and a `hard_bounce` both count toward totalBounced, but only hard_bounce
+	// also advances totalHardBounced (→ bounceRate); a `complaint` counts ONLY toward
 	// totalComplaints (→ complaintRate) and never toward bounces. The risk
 	// thresholds then read those separate rates. See
 	// EMAIL_BEST_PRACTICES_AUDIT_2026-06-21.md "PR-72".
@@ -276,9 +329,9 @@ describe('summarize — complaint rate drives risk independently (PR-72)', () =>
 		await seedBucket(t, {
 			scope: 'org',
 			periodStart: dayStart(Date.now()),
-			totalSent: 1000,
+			totalSent: 2000,
 			totalBounced: 0,
-			totalComplaints: 3, // 0.3% → Gmail/Yahoo critical ceiling
+			totalComplaints: 6, // 0.3% → Gmail/Yahoo critical ceiling
 		});
 
 		const org = await t.run((ctx) => summarize(ctx.db, { kind: 'org' }));
@@ -301,7 +354,7 @@ describe('sharded writes — summarize sums across shards', () => {
 		const BOUNCES = 25;
 		const COMPLAINTS = 3;
 		for (let i = 0; i < SENDS; i++) await record(t, 'send');
-		for (let i = 0; i < BOUNCES; i++) await record(t, 'bounce');
+		for (let i = 0; i < BOUNCES; i++) await record(t, 'hard_bounce');
 		for (let i = 0; i < COMPLAINTS; i++) await record(t, 'complaint');
 
 		// The window summarizer must recover the exact pre-shard totals, summing
@@ -551,6 +604,35 @@ describe('evaluateAutoEnforce — enforce decision', () => {
 			trigger: { code: 'bounce_rate' },
 		});
 		expect(await pendingEnforceJobs(t)).toHaveLength(0);
+	});
+
+	it('one complaint in a small month of mail warns and does not suspend', async () => {
+		const t = await harness();
+		await seedSettings(t);
+		await seedBucket(t, {
+			scope: 'org',
+			periodStart: dayStart(Date.now()),
+			totalSent: 200,
+			totalComplaints: 1, // 0.5%, over the 0.3% line on a single report
+		});
+
+		expect((await evaluate(t)).riskLevel).toBe('high');
+		expect((await abuseState(t)).status).toBe('warned');
+	});
+
+	it('soft bounces do not count toward the suspension line', async () => {
+		const t = await harness();
+		await seedSettings(t);
+		await seedBucket(t, {
+			scope: 'org',
+			periodStart: dayStart(Date.now()),
+			totalSent: 1000,
+			totalBounced: 150, // 15%, all of them soft
+			totalHardBounced: 0,
+		});
+
+		expect((await evaluate(t)).riskLevel).toBe('low');
+		expect((await abuseState(t)).status).toBeUndefined();
 	});
 
 	it('writes no audit row on an hour when nothing changed', async () => {
@@ -867,13 +949,13 @@ describe('evaluateAutoEnforce — automatic resume', () => {
 		vi.setSystemTime(NOW);
 		const t = await harness();
 		await seedSettings(t, systemSuspension);
-		// Bounces 7% (not cleared), complaints 0.4% (over the suspension line).
+		// Bounces 7% (not cleared), complaints 0.5% (over the suspension line).
 		await seedBucket(t, {
 			scope: 'org',
 			periodStart: dayStart(NOW),
 			totalSent: 1000,
 			totalBounced: 70,
-			totalComplaints: 4,
+			totalComplaints: 5,
 		});
 
 		await evaluate(t);
@@ -886,13 +968,13 @@ describe('evaluateAutoEnforce — automatic resume', () => {
 		vi.setSystemTime(NOW);
 		const t = await harness();
 		await seedSettings(t, systemSuspension);
-		// Bounces 1% (cleared), complaints 0.4% (over the suspension line).
+		// Bounces 1% (cleared), complaints 0.5% (over the suspension line).
 		await seedBucket(t, {
 			scope: 'org',
 			periodStart: dayStart(NOW),
 			totalSent: 1000,
 			totalBounced: 10,
-			totalComplaints: 4,
+			totalComplaints: 5,
 		});
 
 		const lift = await t.run(async (ctx) =>
@@ -990,6 +1072,190 @@ describe('evaluateAutoEnforce — automatic resume', () => {
 		vi.setSystemTime(NOW + 21 * DAY_MS);
 		await evaluate(t);
 		expect((await settingsRow(t))?.abuseStatus).toBe('clean');
+	});
+});
+
+describe('evaluateAutoEnforce — the two streams', () => {
+	const NOW = Date.UTC(2026, 10, 20, 12);
+	afterEach(() => vi.useRealTimers());
+
+	/** 1000 sends of each stream today, with these permanent refusals. */
+	async function seedStreams(t: Tester, bounced: { marketing: number; transactional: number }) {
+		await seedBucket(t, {
+			scope: 'org',
+			periodStart: dayStart(NOW),
+			totalSent: 2000,
+			totalBounced: bounced.marketing + bounced.transactional,
+			transactionalSent: 1000,
+			transactionalHardBounced: bounced.transactional,
+		});
+	}
+	async function clearBuckets(t: Tester) {
+		await t.run(async (ctx) => {
+			for (const row of await ctx.db.query('sendingReputation').collect()) {
+				await ctx.db.delete(row._id);
+			}
+		});
+	}
+	const transactionalSuspension = {
+		abuseStatus: 'suspended',
+		abuseStatusChangedBy: 'system',
+		abuseStatusChangedAt: NOW - DAY_MS,
+		sendingStoppedAt: NOW - DAY_MS,
+		abuseStatusTrigger: { code: 'bounce_rate', stream: 'transactional' },
+	};
+
+	it('bad marketing numbers stop marketing; bad transactional numbers then stop everything', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t);
+		await seedStreams(t, { marketing: 120, transactional: 0 });
+		await evaluate(t);
+		expect((await abuseState(t)).trigger).toEqual({ code: 'bounce_rate' });
+
+		await clearBuckets(t);
+		await seedStreams(t, { marketing: 120, transactional: 120 });
+		await evaluate(t);
+		expect(await abuseState(t)).toMatchObject({
+			status: 'suspended',
+			trigger: { code: 'bounce_rate', stream: 'transactional' },
+		});
+	});
+
+	it('gives transactional mail back once its own numbers recover, while marketing stays stopped', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t, transactionalSuspension);
+		await seedStreams(t, { marketing: 120, transactional: 60 });
+		await evaluate(t);
+		expect((await abuseState(t)).trigger).toMatchObject({ stream: 'transactional' });
+
+		await clearBuckets(t);
+		await seedStreams(t, { marketing: 120, transactional: 40 });
+		await evaluate(t);
+		expect(await abuseState(t)).toMatchObject({
+			status: 'suspended',
+			trigger: { code: 'bounce_rate' },
+		});
+		expect((await abuseState(t)).trigger).not.toHaveProperty('stream');
+	});
+
+	it('goes back to the marketing suspension it widened until that one has cleared too', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t);
+		await seedStreams(t, { marketing: 120, transactional: 0 });
+		await evaluate(t);
+		await clearBuckets(t);
+		await seedStreams(t, { marketing: 120, transactional: 120 });
+		await evaluate(t);
+		expect((await abuseState(t)).trigger).toMatchObject({ stream: 'transactional' });
+
+		// Transactional mail recovers. Marketing at 7% is under the 10% that
+		// suspends, but not yet under the 5% that lifts.
+		await clearBuckets(t);
+		await seedStreams(t, { marketing: 70, transactional: 0 });
+		const lift = await t.run(async (ctx) =>
+			readSuspensionLift(ctx.db, await ctx.db.query('instanceSettings').first(), NOW)
+		);
+		expect(lift).toMatchObject({ code: 'bounce_rate', current: 0.07, isClear: false });
+		expect(lift).not.toHaveProperty('stream');
+		await evaluate(t);
+		expect(await abuseState(t)).toMatchObject({ status: 'suspended' });
+		expect((await abuseState(t)).trigger).toEqual({ code: 'bounce_rate' });
+		const settings = await t.run((ctx) => ctx.db.query('instanceSettings').first());
+		expect(settings?.abuseStatusReason).toBe(
+			'Auto-suspended: marketing mail stays suspended until its bounce rate is under 5.00%'
+		);
+
+		await clearBuckets(t);
+		await seedStreams(t, { marketing: 40, transactional: 0 });
+		await evaluate(t);
+		expect((await abuseState(t)).status).toBe('clean');
+	});
+
+	it('forgets the marketing suspension it widened once the whole suspension turns into a warning', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t, {
+			...transactionalSuspension,
+			abuseStatusTrigger: {
+				code: 'complaint_rate',
+				stream: 'transactional',
+				replaced: { code: 'bounce_rate' },
+			},
+		});
+		// Marketing has recovered. Four transactional complaints are too few to
+		// suspend, and at 0.4% still enough to warn.
+		await seedBucket(t, {
+			scope: 'org',
+			periodStart: dayStart(NOW),
+			totalSent: 2000,
+			totalComplaints: 4,
+			transactionalSent: 1000,
+			transactionalComplaints: 4,
+		});
+		await evaluate(t);
+		expect(await abuseState(t)).toMatchObject({ status: 'warned' });
+		expect((await abuseState(t)).trigger).toEqual({
+			code: 'complaint_rate',
+			stream: 'transactional',
+		});
+	});
+
+	it('gives nothing back while a platform admin has to lift suspensions', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t, { ...transactionalSuspension, isSendingResumeManual: true });
+		await seedStreams(t, { marketing: 120, transactional: 0 });
+
+		await evaluate(t);
+
+		expect((await abuseState(t)).trigger).toEqual({ code: 'bounce_rate', stream: 'transactional' });
+	});
+
+	it.each([
+		['only transactional mail left the domain', 2000, { stream: 'transactional' }],
+		['some marketing left the domain too', 1999, {}],
+	])('a Gmail reading over the limit, when %s', async (_label, transactionalSent, stream) => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW);
+		const t = await harness();
+		await seedSettings(t);
+		await seedBucket(t, {
+			scope: 'domain',
+			domain: 'mail.example.com',
+			periodStart: dayStart(NOW - DAY_MS),
+			totalSent: 2000,
+			transactionalSent,
+		});
+		await t.run(async (ctx) => {
+			const domainId = await ctx.db.insert(
+				'domains',
+				createTestDomain({ domain: 'mail.example.com', status: 'verified' })
+			);
+			await ctx.db.insert('googlePostmasterStats', {
+				domainId,
+				domain: 'mail.example.com',
+				periodStart: dayStart(NOW - DAY_MS),
+				userReportedSpamRatio: 0.004,
+				fetchedAt: NOW,
+				ingestedAt: NOW,
+			});
+		});
+
+		await evaluate(t);
+
+		expect((await abuseState(t)).trigger).toEqual({
+			code: 'gmail_spam_rate',
+			domain: 'mail.example.com',
+			...stream,
+		});
 	});
 });
 
@@ -1240,8 +1506,8 @@ describe('evaluateAutoEnforce — a warning the check set clears by itself', () 
 	});
 
 	it.each([
-		['keeps its uncleared trigger when another metric only warns', 2, 'warned', 'bounce_rate'],
-		['suspends on the metric that crossed the suspension line', 3, 'suspended', 'complaint_rate'],
+		['keeps its uncleared trigger when another metric only warns', 4, 'warned', 'bounce_rate'],
+		['suspends on the metric that crossed the suspension line', 6, 'suspended', 'complaint_rate'],
 	])('%s', async (_label, complaints, status, trigger) => {
 		vi.useFakeTimers();
 		vi.setSystemTime(NOW);
@@ -1251,8 +1517,8 @@ describe('evaluateAutoEnforce — a warning the check set clears by itself', () 
 		await seedBucket(t, {
 			scope: 'org',
 			periodStart: dayStart(NOW),
-			totalSent: 1000,
-			totalBounced: 30,
+			totalSent: 2000,
+			totalBounced: 60,
 			totalComplaints: complaints,
 		});
 

@@ -73,7 +73,12 @@ export interface EmailBuilderEmits {
 	(e: 'save'): void;
 	(e: 'back'): void;
 	(e: 'settings'): void;
-	(e: 'send-test', html: string): void;
+	/**
+	 * Send a test of the canvas. The payload is the Variable Values set in the
+	 * preview, by variable; the email itself is the host's `blocks`, never the
+	 * preview's HTML, which has its tokens filled and may show dark mode.
+	 */
+	(e: 'send-test', variableValues: Record<string, string>): void;
 	(e: 'create-variable', variable: CreatedVariable): void;
 	(e: 'update:plainTextOverride', value: string): void;
 	(e: 'update:previewText', value: string): void;

@@ -245,7 +245,7 @@ DeliveryStatus status = owlat.status().get();
 status.getLevel();       // "ok", "warn" or "error"
 status.getReasonCode();  // e.g. "domain_failed"
 status.getFix();         // the page in the web app that fixes it, or null
-status.getSendingHold(); // set while sending is suspended or banned, or null
+status.getSendingHold(); // set while marketing mail or all mail is stopped (getScope()), or null
 ```
 
 ### Domains

@@ -22,6 +22,7 @@ export type DeliveryStatusLevel = (typeof DELIVERY_STATUS_LEVELS)[number];
 export const DELIVERY_STATUS_REASONS = [
 	'healthy',
 	'sending_suspended',
+	'marketing_suspended',
 	'sending_banned',
 	'no_provider',
 	'no_provider_transactional',
@@ -96,7 +97,12 @@ export interface RateAgainstLimit {
 	isOver: boolean;
 }
 
-/** The instance's bounce and complaint rates over a rolling window. */
+/**
+ * The instance's bounce and complaint rates over a rolling window, all mail
+ * together. The bounce rate counts permanent refusals of a recipient's
+ * address: soft bounces, and refusals the server's own IP address or domain
+ * caused, are left out.
+ */
 export interface DeliveryRates {
 	/** Length of the rolling window, in days. */
 	windowDays: number;
@@ -130,6 +136,11 @@ export type SendingHoldTrigger = (typeof SENDING_HOLD_TRIGGERS)[number];
 /** What has to be true for an automatic lift, and where it stands. */
 export interface SendingHoldLiftCondition {
 	trigger: SendingHoldTrigger;
+	/**
+	 * The mail the metric is about: `marketing` (campaigns, automations) or
+	 * `transactional`. Absent from servers that predate the field.
+	 */
+	stream?: 'marketing' | 'transactional';
 	/** The sending domain of a Gmail spam rate; `null` for the instance-wide rates. */
 	domain: string | null;
 	/**
@@ -153,11 +164,23 @@ export interface SendingHoldLift {
 }
 
 /**
- * Sending is suspended or banned: every new send is refused. The same fields
- * the `403 abuse_blocked` refusal of `POST /api/v1/transactional` carries.
+ * What a hold stops: `marketing` holds campaigns and automation emails and
+ * lets transactional mail and replies out; `all` refuses transactional sends
+ * and replies too.
+ */
+export const SENDING_HOLD_SCOPES = ['marketing', 'all'] as const;
+
+/** What a hold stops. */
+export type SendingHoldScope = (typeof SENDING_HOLD_SCOPES)[number];
+
+/**
+ * Sending is suspended or banned. The same fields the `403 abuse_blocked`
+ * refusal of `POST /api/v1/transactional` carries.
  */
 export interface SendingHold {
 	status: 'suspended' | 'banned';
+	/** What is stopped: only marketing mail, or all mail. */
+	scope: SendingHoldScope;
 	/** ISO 8601 timestamp of when the status was set; `null` if it was not recorded. */
 	since: string | null;
 	/** The reason recorded with the status, or `null` when none was. */
@@ -170,8 +193,13 @@ export interface SendingHold {
  * `error.data` of the `403 abuse_blocked` refusal of `POST /api/v1/transactional`:
  * the sending hold, as `GET /api/v1/status` reports it.
  */
-export interface AbuseBlockedErrorData extends Omit<SendingHold, 'lift'> {
+export interface AbuseBlockedErrorData extends Omit<SendingHold, 'lift' | 'scope'> {
 	reason: 'abuse_blocked';
+	/**
+	 * Always `all`: a hold on marketing mail alone refuses no transactional send.
+	 * Absent from servers that predate the field.
+	 */
+	scope?: 'all';
 	/**
 	 * How it lifts; `null` only if the suspension lifted while the request ran.
 	 * Absent from servers that predate the field, so a client can talk to either.

@@ -4,7 +4,8 @@
  *
  * It composes the existing read surfaces into one cheap query so the nav can
  * subscribe once (no N+1):
- *  - the instance's abuse status: a suspension or ban stops every send
+ *  - the instance's abuse status: a ban stops every send, a suspension stops
+ *    every send or marketing mail alone
  *  - org sending reputation risk (`summarize` → `riskLevel`)
  *  - sending-domain verification states (`domains` table); going live needs
  *    at least one verified domain, matching the Delivery page's readiness panel
@@ -44,6 +45,7 @@ import type { QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 import type { mtaHealthSnapshotValidator } from '../schema/instance';
 import type { DeliveryHealthReason, DeliveryHealthReasonParams } from './healthCopy';
+import { sendingStopScope, type SendingStopScope } from '../workspaces/abuseGate';
 import type { AbuseStatus } from '../workspaces/abuseStatus';
 
 /** Traffic-light level for the Delivery status dot. */
@@ -58,6 +60,8 @@ export type DomainStatus = 'registering' | 'pending' | 'verified' | 'failed';
 export interface DeliveryHealthInputs {
 	/** `instanceSettings.abuseStatus`. Optional: absent means clean. */
 	abuseStatus?: AbuseStatus | null;
+	/** What a suspension stops (`sendingStopScope`). Optional: absent means all mail. */
+	stopScope?: SendingStopScope | null;
 	/** Rolling org reputation risk, or `null` when there's no in-window activity. */
 	reputationRisk: ReputationRisk | null;
 	/** Verification status of every configured sending domain. */
@@ -149,13 +153,17 @@ function verdict(
 
 /**
  * Abuse-status dimension: the send gate refuses everything while the instance
- * is suspended or banned. `warned` still sends, and the reputation dimension
+ * is suspended or banned, or marketing mail alone when the suspension is about
+ * marketing. `warned` still sends, and the reputation dimension
  * already speaks for the rates behind it.
  */
-function abuseStatusHealth(status: AbuseStatus | null | undefined): DeliveryHealthRollup {
+function abuseStatusHealth(
+	status: AbuseStatus | null | undefined,
+	scope: SendingStopScope | null | undefined
+): DeliveryHealthRollup {
 	switch (status) {
 		case 'suspended':
-			return verdict('error', 'sending_suspended');
+			return verdict('error', scope === 'marketing' ? 'marketing_suspended' : 'sending_suspended');
 		case 'banned':
 			return verdict('error', 'sending_banned');
 		default:
@@ -213,7 +221,7 @@ function sendingIpHealth(posture: SendingIpPosture | null | undefined): Delivery
 	}
 }
 
-/** A halted warm-up stops campaign volume from growing until it is cleared. */
+/** A halted warm-up stops campaign volume from growing until delivery stays clean. */
 function warmupHealth(isHalted: boolean): DeliveryHealthRollup {
 	return isHalted ? verdict('warn', 'warmup_halted') : HEALTHY;
 }
@@ -285,7 +293,7 @@ function reputationHealth(risk: ReputationRisk | null): DeliveryHealthRollup {
  */
 export function rollUpDeliveryHealth(inputs: DeliveryHealthInputs): DeliveryHealthRollup {
 	const candidates: DeliveryHealthRollup[] = [
-		abuseStatusHealth(inputs.abuseStatus),
+		abuseStatusHealth(inputs.abuseStatus, inputs.stopScope),
 		providerHealth(inputs.canSend, inputs.streamsWithoutTransport ?? []),
 		feedbackHealth(inputs.streamsWithoutFeedback ?? []),
 		mtaHealth(inputs.mtaInfrastructure, inputs.heldSigningDomains),
@@ -376,6 +384,7 @@ async function streamHealthInputs(
 		| 'isWarmupHalted'
 		| 'transactionalSender'
 		| 'abuseStatus'
+		| 'stopScope'
 	>
 > {
 	const settings = await ctx.db.query('instanceSettings').first();
@@ -401,6 +410,7 @@ async function streamHealthInputs(
 	);
 	return {
 		abuseStatus: settings?.abuseStatus ?? null,
+		stopScope: sendingStopScope(settings),
 		streamsWithoutTransport,
 		streamsWithoutFeedback,
 		sendingIps: postures.has('all_held')

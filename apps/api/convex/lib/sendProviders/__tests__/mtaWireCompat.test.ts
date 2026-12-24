@@ -42,7 +42,7 @@ import {
 	MTA_DEFER_REASON_ORIGIN,
 	MTA_ROUTING_DECISION_REQUEST_KEYS,
 } from '@owlat/mta-protocol/routingDecision';
-import type { MtaSendRequest } from '@owlat/mta-protocol/send';
+import { ATTACHMENTS_UNSUPPORTED_ERROR, type MtaSendRequest } from '@owlat/mta-protocol/send';
 import { mtaSendProvider, resolveMtaRoutingDecision } from '../mta';
 import { EmailErrorCode } from '../types';
 import { resolveSendTransport } from '../transports';
@@ -130,7 +130,7 @@ describe('Convex -> MTA send intake bytes', () => {
 		expect(captured?.body).toBe(SYSTEM_SEND_REQUEST_BYTES);
 	});
 
-	it('carries files on the system intake only, base64-encoded', async () => {
+	it('carries files on both intakes, base64-encoded', async () => {
 		const attachments = [
 			{
 				filename: 'invite.ics',
@@ -145,24 +145,39 @@ describe('Convex -> MTA send intake bytes', () => {
 			html: '<p>invite</p>',
 			attachments,
 		};
-		stubFetch(new Response(SEND_ACCEPTED_BYTES, { status: 200 }));
-		await mtaSendProvider.sendEmail(
-			resolveSendTransport('mta'),
-			params,
-			mtaSendProvider.buildSystemMailExtras!({})
-		);
-		expect(JSON.parse(captured!.body).attachments).toEqual([
-			{
-				filename: 'invite.ics',
-				contentType: 'text/calendar; method=REQUEST; charset=utf-8',
-				contentBase64: Buffer.from('BEGIN:VCALENDAR').toString('base64'),
-			},
-		]);
+		for (const extras of [mtaSendProvider.buildSystemMailExtras!({}), undefined]) {
+			stubFetch(new Response(SEND_ACCEPTED_BYTES, { status: 200 }));
+			await mtaSendProvider.sendEmail(resolveSendTransport('mta'), params, extras);
+			expect(captured!.url).toBe(`https://mta.test/send${extras ? '/system' : ''}`);
+			expect(JSON.parse(captured!.body).attachments).toEqual([
+				{
+					filename: 'invite.ics',
+					contentType: 'text/calendar; method=REQUEST; charset=utf-8',
+					contentBase64: Buffer.from('BEGIN:VCALENDAR').toString('base64'),
+				},
+			]);
+		}
+	});
 
-		// The tenant intake refuses files, so they are never put on that wire.
-		stubFetch(new Response(SEND_ACCEPTED_BYTES, { status: 200 }));
-		await mtaSendProvider.sendEmail(resolveSendTransport('mta'), params);
-		expect(Object.keys(JSON.parse(captured!.body))).not.toContain('attachments');
+	it.each([
+		['an MTA that takes no files yet', 400, { error: ATTACHMENTS_UNSUPPORTED_ERROR }],
+		['a full message store', 503, { error: 'try later', code: 'CONTENT_STORE_FULL' }],
+	])('has a message with files wait for %s', async (_label, status, body) => {
+		stubFetch(new Response(JSON.stringify(body), { status }));
+		const params = {
+			to: 'recipient@example.com',
+			from: 'sender@mail.example.org',
+			subject: 'offer',
+			html: '<p>offer</p>',
+		};
+		const attachments = [{ filename: 'offer.pdf', content: new Uint8Array([1]) }];
+		expect(
+			await mtaSendProvider.sendEmail(resolveSendTransport('mta'), { ...params, attachments })
+		).toMatchObject({
+			success: false,
+			errorCode: EmailErrorCode.FILES_NOT_ACCEPTED_YET,
+			retryAfterMs: 600_000,
+		});
 	});
 
 	it('omits absent optional fields rather than zeroing them', async () => {

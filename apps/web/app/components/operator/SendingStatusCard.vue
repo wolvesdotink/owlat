@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The instance's sending status in the operator console: the status, how a
- * suspension lifts (or what a lift paused), the button that lifts or imposes
- * one, and the switch that makes every suspension wait for a platform admin.
+ * suspension lifts (or what a lift paused), the buttons that lift it, impose
+ * one or widen a marketing suspension to all mail, and the switch that makes
+ * every suspension wait for a platform admin.
  */
 import { api } from '@owlat/api';
 import { resolveLocalized } from '~/utils/localizedText';
@@ -29,6 +30,8 @@ const props = defineProps<{
 const emit = defineEmits<{ setStatus: [initial: AbuseStatus] }>();
 
 const { t, te, locale } = useI18n();
+
+const isMarketingOnly = computed(() => props.sending?.sendingStopScope === 'marketing');
 
 const liftLine = computed(() => {
 	const text = suspensionLiftText(props.sending?.suspensionLift, locale.value);
@@ -66,7 +69,13 @@ function statusLabel(value: string): string {
 						statusLabel(currentAbuseStatus)
 					}}</UiBadge>
 					<span v-if="isBlockingAbuseStatus(currentAbuseStatus)" class="text-caption text-error">
-						{{ t('dashboard.admin.operator.index.sending.blocked') }}
+						{{
+							t(
+								isMarketingOnly
+									? 'dashboard.admin.operator.index.sending.marketingBlocked'
+									: 'dashboard.admin.operator.index.sending.blocked'
+							)
+						}}
 					</span>
 					<span v-else-if="isWarned" class="text-caption text-warning">
 						{{ t('dashboard.admin.operator.index.sending.warned') }}
@@ -93,13 +102,19 @@ function statusLabel(value: string): string {
 					{{ t('dashboard.admin.operator.index.sending.unsuspend') }}
 				</UiButton>
 				<UiButton
-					v-else
+					v-if="isMarketingOnly || !isBlockingAbuseStatus(currentAbuseStatus)"
 					variant="danger-outline"
 					size="sm"
 					:disabled="busy"
 					@click="emit('setStatus', 'suspended')"
 				>
-					{{ t('dashboard.admin.operator.index.sending.suspend') }}
+					{{
+						t(
+							isMarketingOnly
+								? 'dashboard.admin.operator.index.sending.suspendAll'
+								: 'dashboard.admin.operator.index.sending.suspend'
+						)
+					}}
 				</UiButton>
 			</div>
 		</div>

@@ -15,6 +15,10 @@
  *      provider's Retry-After is honoured. The loop never waits longer in total
  *      than the sum of `retryDelays`: a Retry-After that does not fit in what is
  *      left of that budget returns the failure (with its `retryAfterMs`) at once.
+ *      A used-up quota with no Retry-After is given a long one, so it returns at
+ *      once too. The governed boundary holds and re-sends a failure that carries
+ *      `notAccepted`; the loop drops that proof when an earlier attempt of the
+ *      same call lacked it.
  *   2. The ambiguous-timeout policy, decided here from the catalog rather than
  *      in each adapter. Adapters only report `AMBIGUOUS_TIMEOUT` ("the request
  *      may have been accepted"). It is retried only when the kind deduplicates
@@ -46,6 +50,7 @@ import { getBundledPluginManifest } from '../../plugins/authorization';
 import { providerFor } from './index';
 import { resolveSendTransport, type SendTransportId, type SendTransportRecord } from './transports';
 import { acceptanceSemanticsFor, deduplicatesOnIdempotencyKeyFor } from './catalog';
+import { QUOTA_RETRY_AFTER_MS } from './errors';
 import {
 	EmailErrorCode,
 	isRetryableErrorCode,
@@ -113,6 +118,9 @@ export async function sendProviderDispatch(
 	// stretch one wait, but never the total.
 	const waitBudgetMs = module.retryDelays.reduce((sum, delayMs) => sum + delayMs, 0);
 	let waitedMs = 0;
+	// The proof is about the MESSAGE, not the last attempt: a 429 that follows a
+	// 502 leaves open whether the first request was accepted.
+	let isEveryAttemptRefused = true;
 	const mayRetryAmbiguousTimeout =
 		deduplicatesOnIdempotencyKeyFor(kind) && carriesIdempotencyKey(extras);
 
@@ -132,11 +140,15 @@ export async function sendProviderDispatch(
 		}
 		attempts++;
 		const sendEmail = module.sendEmail.bind(module);
-		const result = await runAttempt(pluginHost, sendEmail, transport, params, extras);
+		const attempted = await runAttempt(pluginHost, sendEmail, transport, params, extras);
 
-		if (result.success) {
-			return await terminalResult(ctx, transport, startTime, attempts, result, pluginId);
+		if (attempted.success) {
+			return await terminalResult(ctx, transport, startTime, attempts, attempted, pluginId);
 		}
+		isEveryAttemptRefused &&= attempted.notAccepted === true;
+		const result = withQuotaWait(
+			isEveryAttemptRefused ? attempted : { ...attempted, notAccepted: undefined }
+		);
 
 		const isLastAttempt = attempt === module.retryDelays.length;
 		const ambiguous = result.errorCode === EmailErrorCode.AMBIGUOUS_TIMEOUT;
@@ -176,6 +188,17 @@ function carriesIdempotencyKey(extras: unknown): boolean {
 	return typeof key === 'string' && key.length > 0;
 }
 
+type FailedAttempt = Extract<DispatchResult['result'], { success: false }>;
+
+/** Give a used-up quota the wait it needs when the provider did not name one. */
+function withQuotaWait(result: FailedAttempt): FailedAttempt {
+	return result.errorCode === EmailErrorCode.RATE_LIMIT &&
+		result.retryAfterMs === undefined &&
+		/quota/i.test(result.errorMessage)
+		? { ...result, retryAfterMs: QUOTA_RETRY_AFTER_MS }
+		: result;
+}
+
 /**
  * The terminal form of an ambiguous timeout. A kind that declares
  * `'unknown-on-timeout'` is marked `acceptanceUnknown`, so the governed
@@ -184,7 +207,7 @@ function carriesIdempotencyKey(extras: unknown): boolean {
  */
 function settleAmbiguousTimeout(
 	kind: SendProviderKind,
-	result: Extract<DispatchResult['result'], { success: false }>
+	result: FailedAttempt
 ): DispatchResult['result'] {
 	return acceptanceSemanticsFor(kind) === 'unknown-on-timeout'
 		? { ...result, acceptanceUnknown: true }

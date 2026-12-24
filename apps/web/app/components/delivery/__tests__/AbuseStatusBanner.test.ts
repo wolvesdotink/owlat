@@ -19,9 +19,9 @@ beforeEach(() => {
 	vi.stubGlobal('useConvexQuery', () => ({ data: ref(true) }));
 });
 
-function render(status: string, lift: SuspensionLiftView | null) {
+function render(status: string, lift: SuspensionLiftView | null, stopScope?: 'marketing' | 'all') {
 	return mount(AbuseStatusBanner, {
-		props: { status, reason: 'Auto-suspended: something', changedAt: null, lift },
+		props: { status, reason: 'Auto-suspended: something', changedAt: null, lift, stopScope },
 		global,
 	}).text();
 }
@@ -38,9 +38,23 @@ describe('AbuseStatusBanner — how a suspension lifts', () => {
 	it('names the rate, the line and where it stands now', () => {
 		const text = render('suspended', { ...automatic, code: 'complaint_rate' });
 		expect(text).toContain(
-			'Sending resumes by itself once the complaint rate over the last 30 days is under 0.2%. It is 0.24% now.'
+			'Sending resumes by itself once the complaint rate of marketing mail over the last 30 days is under 0.2%. It is 0.24% now.'
 		);
 		expect(text).toContain('Auto-suspended: something');
+	});
+
+	it('names transactional mail when its rate is the one that suspended', () => {
+		expect(
+			render('suspended', { ...automatic, code: 'complaint_rate', stream: 'transactional' })
+		).toContain('once the complaint rate of transactional mail over the last 30 days');
+	});
+
+	it('says what a marketing suspension leaves running', () => {
+		const lift = { ...automatic, code: 'complaint_rate' } as const;
+		expect(render('suspended', lift, 'marketing')).toContain(
+			'Transactional mail and replies still go out.'
+		);
+		expect(render('suspended', lift, 'all')).not.toContain('still go out');
 	});
 
 	it('gives the day a Gmail reading leaves the window', () => {

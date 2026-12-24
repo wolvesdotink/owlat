@@ -4,12 +4,14 @@ import { components } from '../_generated/api';
 /**
  * Email Workpool Configuration
  *
- * Two separate pools for rate limiting email sends:
- * - transactionalEmailPool: Higher priority, 30/sec for time-sensitive transactional emails
- * - campaignEmailPool: Lower priority, 20/sec for bulk marketing campaigns
+ * Two separate pools, so transactional emails are never blocked behind a
+ * campaign's queue:
+ * - transactionalEmailPool: 30 sends in flight, for time-sensitive mail
+ * - campaignEmailPool: 20 sends in flight, for bulk marketing campaigns
  *
- * Combined ~50/sec stays under Resend's 100/sec limit with safety margin.
- * This ensures transactional emails won't be blocked behind campaign queues.
+ * These bound CONCURRENCY, not a rate: 20 sends of 100 ms each are 200 per
+ * second, more than many relay accounts accept. A relay that answers with its
+ * rate limit or quota is waited out by `delivery/governedDispatch.ts`.
  *
  * Producers do not call `enqueueAction` on these pools directly: they go
  * through `delivery/governedEnqueue.ts`, which owns the worker reference and
@@ -44,14 +46,14 @@ export const EMAIL_WORKPOOL_RETRY_BEHAVIOR = {
 
 // Transactional emails - higher priority, higher parallelism
 export const transactionalEmailPool = new Workpool(components.transactionalEmailPool, {
-	maxParallelism: 30, // 30/sec for time-sensitive transactional emails
+	maxParallelism: 30,
 	retryActionsByDefault: true,
 	defaultRetryBehavior: EMAIL_WORKPOOL_RETRY_BEHAVIOR,
 });
 
 // Campaign emails - lower priority, bulk sending
 export const campaignEmailPool = new Workpool(components.campaignEmailPool, {
-	maxParallelism: 20, // 20/sec for bulk marketing (lower priority)
+	maxParallelism: 20,
 	retryActionsByDefault: true,
 	defaultRetryBehavior: EMAIL_WORKPOOL_RETRY_BEHAVIOR,
 });

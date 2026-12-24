@@ -250,9 +250,9 @@ export const DELIVERABILITY_CHECKLIST = [
 	check(
 		'domain.spf',
 		'Tell the world who may send for your domain',
-		'SPF with -all',
+		'SPF with ~all or -all',
 		'blocking',
-		'SPF authorizes Owlat and rejects unauthorized senders using your domain.',
+		'SPF authorizes Owlat and helps receivers spot other senders using your domain.',
 		`${DOMAIN}#required-dns-records`,
 		[],
 		true

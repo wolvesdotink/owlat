@@ -1,6 +1,6 @@
 import type { MutationCtx } from '../../_generated/server';
 import { transportOutcomeEffect, type Effect } from './effects';
-import { senderDomainFor } from './lookups';
+import { mailStreamOf, senderDomainFor } from './lookups';
 import type { EmailSendDoc, SendRef, TransactionalSendDoc, TransitionInput } from './reducers';
 import { transportOutcomeEventForTransition } from '../../analytics/transportOutcomeSummary';
 
@@ -67,6 +67,7 @@ export async function queuedTerminalSendAccountingEffects(
 			kind: 'reputation_update',
 			eventType: 'send',
 			domain: args.senderDomain ?? (await senderDomainFor(ctx, send, ref)),
+			stream: mailStreamOf(send, ref),
 		},
 		// Same evidence rule as the reputation counter above it.
 		transportOutcomeEffect(ref, 'sent', input.at),

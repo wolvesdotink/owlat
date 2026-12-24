@@ -187,3 +187,5 @@ export type _RampPresetValidatorMatchesShared = AssertTrue<Exact<ValidatedRampPr
 /** The abuse statuses that stop sending, as a sending-hold alert names them. */
 export const sendingHoldStatusValidator = v.union(v.literal('suspended'), v.literal('banned'));
 export type SendingHoldStatus = Infer<typeof sendingHoldStatusValidator>;
+/** What a hold stops, as `workspaces/abuseGate.ts` derives it. Stored data without it means all mail. */
+export const sendingHoldScopeValidator = v.union(v.literal('marketing'), v.literal('all'));

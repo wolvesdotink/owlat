@@ -170,7 +170,12 @@ describe('reduceSent', () => {
 		);
 		const reputationEvents = result.effects.filter((effect) => effect.kind === 'reputation_update');
 		expect(reputationEvents).toEqual([
-			{ kind: 'reputation_update', eventType: 'send', domain: 'org.example' },
+			{
+				kind: 'reputation_update',
+				eventType: 'send',
+				domain: 'org.example',
+				stream: 'marketing',
+			},
 		]);
 		expect(result.patch['status']).toBe('sent');
 	});
@@ -468,12 +473,14 @@ describe('reduceBounced', () => {
 		expect(result.patch).toMatchObject({ status: 'bounced', bounceType: 'hard' });
 		expect(result.effects.map((e) => e.kind)).not.toContain('blocklist_insert');
 		expect(result.effects.map((e) => e.kind)).not.toContain('contact_soft_bounce_count');
-		// The send still counts as a hard bounce everywhere else.
+		// The send still ends as a hard bounce; the reputation counters are told
+		// that the address was not at fault.
 		expect(result.effects.find((e) => e.kind === 'campaign_stats_bounced')).toMatchObject({
 			isHard: true,
 		});
 		expect(result.effects.find((e) => e.kind === 'reputation_update')).toMatchObject({
 			eventType: 'hard_bounce',
+			isSenderRefusal: true,
 		});
 		expect(result.effects.find((e) => e.kind === 'customer_webhook')).toMatchObject({
 			spec: { literal: 'email.bounced', input: { bounceType: 'hard' } },
