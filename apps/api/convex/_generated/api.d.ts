@@ -590,6 +590,7 @@ import type * as delivery_sendComposition_trackingUrl from "../delivery/sendComp
 import type * as delivery_sendComposition_transactional_index from "../delivery/sendComposition/transactional/index.js";
 import type * as delivery_sendComposition_transform from "../delivery/sendComposition/transform.js";
 import type * as delivery_sendComposition_types from "../delivery/sendComposition/types.js";
+import type * as delivery_sendComposition_urlVariables from "../delivery/sendComposition/urlVariables.js";
 import type * as delivery_sendEngagement from "../delivery/sendEngagement.js";
 import type * as delivery_sendFailures from "../delivery/sendFailures.js";
 import type * as delivery_sendIntakeGates from "../delivery/sendIntakeGates.js";
@@ -2799,6 +2800,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/sendComposition/transactional/index": typeof delivery_sendComposition_transactional_index;
 	"delivery/sendComposition/transform": typeof delivery_sendComposition_transform;
 	"delivery/sendComposition/types": typeof delivery_sendComposition_types;
+	"delivery/sendComposition/urlVariables": typeof delivery_sendComposition_urlVariables;
 	"delivery/sendEngagement": typeof delivery_sendEngagement;
 	"delivery/sendFailures": typeof delivery_sendFailures;
 	"delivery/sendIntakeGates": typeof delivery_sendIntakeGates;

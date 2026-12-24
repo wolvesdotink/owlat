@@ -1,6 +1,6 @@
 import { decodeHtmlEntities } from '@owlat/mail-message/text/htmlToPlainText';
 import { escapeHtml } from '@owlat/shared/html';
-import { matchTemplateVariables, replaceTemplateVariables } from '@owlat/shared/templateVariables';
+import { matchTemplateVariables } from '@owlat/shared/templateVariables';
 import {
 	hasSendRegions,
 	ownValue,
@@ -8,6 +8,8 @@ import {
 	type RepeatItemScope,
 	type SendRegionFill,
 } from '@owlat/shared/sendRegions';
+import { urlValueEncoder } from './urlVariables';
+
 /**
  * Send composition (module) — personalization leaf.
  *
@@ -81,23 +83,52 @@ export function variablesWithoutFallback(
  *
  * Missing variables, `undefined`, `null`, and empty-string values all
  * trigger the fallback path (or `''` if no fallback declared).
+ *
+ * In a body, a value or fallback that fills part of a URL is percent-encoded
+ * for its place first (see `urlVariables.ts`).
  */
 export function personalize(
 	content: string,
 	variables: Record<string, unknown>,
 	options: { escape: EscapePolicy }
 ): string {
-	return replaceTemplateVariables(
-		content,
-		(variable, fallback) => {
-			const value = variables[variable];
-			if (value !== undefined && value !== null && value !== '') {
-				return applyEscape(valueText(value), options.escape);
-			}
-			return fallback ? applyEscape(fallback, options.escape) : '';
-		},
-		{ html: options.escape === 'html' }
-	);
+	return fillVariables(content, 0, variables, options, valueWriter(content, options));
+}
+
+/** Turns a token's value into the text the output carries in its place. */
+type ValueWriter = (value: string, token: { start: number; end: number }) => string;
+
+/** Called once per token of `content`, in order, because a URL is read along. */
+function valueWriter(content: string, { escape }: { escape: EscapePolicy }): ValueWriter {
+	if (escape === 'header') return (value) => applyEscape(value, escape);
+	const encode = urlValueEncoder(content, {
+		html: escape === 'html',
+		deferred: DEFERRED_UNSUBSCRIBE_LINK,
+	});
+	return (value, token) => applyEscape(encode(value, token), escape);
+}
+
+/** Fills the variables of `part`, which starts at `offset` of the writer's content. */
+function fillVariables(
+	part: string,
+	offset: number,
+	variables: Record<string, unknown>,
+	options: { escape: EscapePolicy },
+	write: ValueWriter
+): string {
+	let out = '';
+	let last = 0;
+	for (const token of matchTemplateVariables(part, { html: options.escape === 'html' })) {
+		const value = variables[token.name];
+		const text =
+			value !== undefined && value !== null && value !== ''
+				? valueText(value)
+				: (token.fallback ?? '');
+		out += part.slice(last, token.start);
+		out += write(text, { start: offset + token.start, end: offset + token.end });
+		last = token.end;
+	}
+	return out + part.slice(last);
 }
 
 /**
@@ -128,19 +159,23 @@ function personalizeRepeatItem(
 		String.raw`\{\{(?:${escapeRegExp(item.alias)}\.([^{}]+)|\$index)\}\}`,
 		'g'
 	);
+	const write = valueWriter(segment, options);
+	const fill = (start: number, end?: number) =>
+		fillVariables(segment.slice(start, end), start, variables, options, write);
 	let out = '';
 	let last = 0;
 	for (const match of segment.matchAll(itemToken)) {
-		out += personalize(segment.slice(last, match.index), variables, options);
+		out += fill(last, match.index);
 		// The renderer HTML-escapes text, so a field name such as `a&b` reaches
 		// the HTML as `a&amp;b`.
 		const field =
 			match[1] !== undefined && options.escape === 'html' ? decodeHtmlEntities(match[1]) : match[1];
 		const value = field === undefined ? item.index : ownValue(item.fields, field);
-		out += value === undefined || value === null ? '' : applyEscape(String(value), options.escape);
-		last = match.index + match[0].length;
+		const start = match.index;
+		last = start + match[0].length;
+		out += write(value === undefined || value === null ? '' : String(value), { start, end: last });
 	}
-	return out + personalize(segment.slice(last), variables, options);
+	return out + fill(last);
 }
 
 /** Fills each kept segment of a body with regions, as `personalizeBody` does. */
@@ -209,6 +244,7 @@ export function resolvedTemplate(content: string, variables: Record<string, unkn
  * (a transactional API call's data variable of that name) is kept.
  */
 export const UNSUBSCRIBE_LINK_VARIABLE = 'unsubscribe_link';
+const DEFERRED_UNSUBSCRIBE_LINK = `{{${UNSUBSCRIBE_LINK_VARIABLE}}}`;
 
 export function withUnsubscribeLink(
 	variables: Record<string, unknown>,
@@ -227,5 +263,5 @@ export function withUnsubscribeLink(
  * resolves it next to the footer.
  */
 export function automationVariables(contactInfo: Record<string, unknown>): Record<string, unknown> {
-	return { ...contactInfo, [UNSUBSCRIBE_LINK_VARIABLE]: `{{${UNSUBSCRIBE_LINK_VARIABLE}}}` };
+	return { ...contactInfo, [UNSUBSCRIBE_LINK_VARIABLE]: DEFERRED_UNSUBSCRIBE_LINK };
 }
