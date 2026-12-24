@@ -20,7 +20,7 @@
 
 import type { MutationCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
-import { scanContent, type ContentScanResult } from '@owlat/email-scanner';
+import type { ContentScanResult } from '@owlat/email-scanner';
 import { scanPublishableVariants } from '../transactional/lifecycleReducer';
 import { resolveVariantBSource } from '../campaigns/sendPlanning';
 import { throwInvalidState } from '../_utils/errors';
@@ -116,13 +116,15 @@ function emailStepSubjectOverride(step: Doc<'automationSteps'>): string | undefi
 
 /**
  * What an automation email step sends: the step's subject (the template's
- * unless the step overrides it) with the default-language HTML. The step never
- * sends a translation.
+ * unless the step overrides it) with the HTML of the contact's language. The
+ * override replaces the subject of every language.
  */
 function scanEmailStep(step: Doc<'automationSteps'>, template: Doc<'emailTemplates'>) {
-	return scanContent(
-		emailStepSubjectOverride(step) ?? template.subject,
-		template.htmlContent ?? ''
+	return scanPublishableVariants(
+		template.subject,
+		template.htmlContent ?? '',
+		template.htmlTranslations,
+		emailStepSubjectOverride(step)
 	);
 }
 

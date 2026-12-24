@@ -11,6 +11,7 @@ import { getOptional } from '../../../lib/env';
 import { senderPostalAddress } from '@owlat/shared/brandKit';
 import type { StepExecuteArgs, StepModule, StepOutcome } from '../../types';
 import { getLive } from '../../../lib/softDelete';
+import { templateContentForLanguage } from '../../../lib/templateLanguageContent';
 
 export interface EmailStepConfig {
 	emailTemplateId: string;
@@ -122,7 +123,10 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 		if (!template) {
 			return { status: 'failed', reason: 'template_missing', error: 'Email template not found' };
 		}
-		if (!template.htmlContent) {
+		// The same choice a campaign makes for this contact. A retry may choose
+		// again, but only until the intake has written this step run's one Send.
+		const content = templateContentForLanguage(template, contact.language);
+		if (!content) {
 			return {
 				status: 'failed',
 				reason: 'template_empty',
@@ -158,7 +162,7 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 
 		const fromEmail = orgSettings.defaultFromEmail;
 		const fromName = orgSettings.defaultFromName;
-		const subject = config.subjectOverride || template.subject;
+		const subject = config.subjectOverride || content.subject;
 
 		// Personalize subject + body for the automation kind. The composer
 		// substitutes the contact's variables (firstName/lastName); the result is
@@ -168,8 +172,8 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 			kind: 'automation',
 			template: {
 				subject,
-				htmlContent: template.htmlContent,
-				plainTextContent: template.plainTextContent,
+				htmlContent: content.htmlContent,
+				plainTextContent: content.plainTextContent,
 			},
 			contactInfo: {
 				email: contactEmail,
@@ -219,12 +223,15 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 				automationId: automation._id,
 				subject: personalizedSubject,
 				html: personalizedHtml,
+				// Only a stored text body: without one the worker derives the text part
+				// from the html, once the unsubscribe link in it is resolved.
+				...(content.plainTextContent?.trim() ? { text: composed.text } : {}),
 				from,
 				...(convexSiteUrl ? { listUnsubscribe: true, convexSiteUrl } : {}),
 				...(siteUrl ? { siteUrl } : {}),
-				// The footer's labels in the template's language (an automation sends
-				// the default content), and the brand kit's postal address.
-				...(template.defaultLanguage ? { footerLanguage: template.defaultLanguage } : {}),
+				// The footer's labels in the body's language, and the brand kit's
+				// postal address.
+				footerLanguage: content.resolvedLanguage,
 				...(senderAddress ? { senderAddress } : {}),
 				// The step run is the intake's idempotency key: a retried or
 				// recovered attempt of this step gets its first Send back.

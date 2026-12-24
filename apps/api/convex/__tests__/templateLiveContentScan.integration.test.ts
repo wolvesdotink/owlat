@@ -249,6 +249,22 @@ describe('editor saves of a template that is going out are scanned', () => {
 		);
 	});
 
+	it('refuses a save of a template an active automation sends while a translation is flagged', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		await t.run(async (ctx) =>
+			ctx.db.patch(templateId, {
+				supportedLanguages: ['en', 'de'],
+				translations: JSON.stringify({ de: { subject: 'SUSPICIOUS-MARKER', blocks: {} } }),
+			})
+		);
+		await seedAutomation(t, templateId, 'active');
+
+		await expect(saveSubject(t, templateId, 'June news, again')).rejects.toThrow(
+			/active automation/
+		);
+	});
+
 	it('ignores a step retyped away from email that kept its email config', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t);
@@ -308,6 +324,22 @@ describe('switching an automation on scans its email steps', () => {
 		if (outcome.ok) return;
 		expect(outcome.detail).toMatch(/Content blocked.*"June news".*bad link/);
 		expect((await t.run(async (ctx) => ctx.db.get(automationId)))?.status).toBe('draft');
+	});
+
+	it('refuses activation while a translation is flagged', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		await t.run(async (ctx) =>
+			ctx.db.patch(templateId, {
+				supportedLanguages: ['en', 'de'],
+				htmlTranslations: JSON.stringify({
+					de: { subject: 'Juni', htmlContent: '<p>BLOCKED-MARKER</p>' },
+				}),
+			})
+		);
+		const automationId = await seedAutomation(t, templateId, 'draft');
+
+		expect(await activate(t, automationId)).toMatchObject({ ok: false, reason: 'content_refused' });
 	});
 
 	it("scans the step's own subject on resume", async () => {

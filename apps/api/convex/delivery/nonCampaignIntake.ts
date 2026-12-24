@@ -23,7 +23,7 @@
  * so a new rejection reason is a compile error at every consumer rather than a
  * silently mis-handled string.
  *
- * The subject + html are PRE-RENDERED by the caller (automation personalizes
+ * The subject, html and text are PRE-RENDERED by the caller (automation personalizes
  * against the contact; agent escapes its draft). They are passed straight to
  * the transactional envelope with NO `dataVariables`, so the transactional
  * composer's re-personalization is a no-op on already-substituted text.
@@ -180,6 +180,9 @@ export const intake = internalMutation({
 		transactionalEmailId: v.optional(v.id('transactionalEmails')),
 		subject: v.string(),
 		html: v.string(),
+		// The text/plain body, pre-rendered like the html. Omitted, the worker
+		// derives the text part from the html.
+		text: v.optional(v.string()),
 		from: v.string(),
 		replyTo: v.optional(v.string()),
 		headers: v.optional(v.record(v.string(), v.string())),
@@ -364,6 +367,7 @@ export const intake = internalMutation({
 					template: {
 						subject: args.subject,
 						htmlContent: args.html,
+						...(args.text !== undefined ? { plainTextContent: args.text } : {}),
 					},
 					// RFC 3834: an agent 1:1 reply IS an automatic reply to a
 					// specific inbound message, so it stamps
