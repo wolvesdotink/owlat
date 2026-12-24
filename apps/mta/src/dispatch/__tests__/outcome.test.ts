@@ -3,11 +3,7 @@ import { classifyResult, reduce, type DispatchOutcome } from '../outcome.js';
 import { dispatchOutcomeCause } from '../../intelligence/bounceCause.js';
 import { classifySmtpResponse } from '../../intelligence/smtpClassifier.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
-import {
-	isSmtpFailureCategory,
-	SMTP_BLOCK_CATEGORIES,
-	type SmtpFailureCategory,
-} from '@owlat/shared/smtpBlockCategories';
+import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 import type { AttemptCtx } from '../types.js';
 import type { EmailJob, EmailJobResult } from '../../types.js';
 
