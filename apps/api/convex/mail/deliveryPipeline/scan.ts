@@ -131,7 +131,7 @@ export type InboundScanResult = {
  * scanned" — so the cleared parts travel with the verdict.
  *
  * Pure (no Convex ctx): takes the raw MIME + resolved MTA config so it can be
- * unit-tested with a `fetch` spy, mirroring `deliveryHooks.forwardToTarget`.
+ * unit-tested with a `fetch` spy, mirroring `forwardDelivery.forwardToTarget`.
  */
 export async function scanInboundAttachments(
 	mta: { baseUrl: string; apiKey: string } | null,

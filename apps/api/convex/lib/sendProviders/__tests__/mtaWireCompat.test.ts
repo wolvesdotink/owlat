@@ -47,7 +47,7 @@ import { mtaSendProvider, resolveMtaRoutingDecision } from '../mta';
 import { EmailErrorCode } from '../types';
 import { resolveSendTransport } from '../transports';
 import { mtaAdapter } from '../../../webhooks/adapters/mta';
-import { forwardToTarget } from '../../../mail/deliveryHooks';
+import { forwardToTarget } from '../../../mail/forwardDelivery';
 
 const GOVERNED = JSON.parse(GOVERNED_SEND_REQUEST_BYTES) as MtaSendRequest;
 const SYSTEM = JSON.parse(SYSTEM_SEND_REQUEST_BYTES) as MtaSendRequest;
@@ -296,8 +296,8 @@ describe('Convex -> MTA send intake bytes', () => {
 
 describe('Convex -> MTA postbox intake bytes', () => {
 	// The Postbox leg has three producers, none of them the send adapter:
-	// `mail/outbound.ts` and the forward + vacation reply in
-	// `mail/deliveryHooks.ts`. They are the only writers of `sealedMimeBase64`,
+	// `mail/outbound.ts`, the forward in `mail/forwardDelivery.ts` and the
+	// vacation reply in `mail/deliveryHooks.ts`. They are the only writers of `sealedMimeBase64`,
 	// `amp` and `allowedFromAddresses`, so without binding them to
 	// `MtaSendRequest` those three fields had no typed producer anywhere. The
 	// forward is the one of the three that is exported and drivable, so it is

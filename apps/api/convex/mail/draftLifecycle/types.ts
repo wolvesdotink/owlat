@@ -11,7 +11,11 @@
 
 import { DEFAULT_UNDO_SEND_SECONDS } from '@owlat/shared/undoSendPolicy';
 import { v } from 'convex/values';
-import { mailMessageAttachmentValidator } from '../../lib/validators/mailContent';
+import {
+	mailboxSendLimitHitValidator,
+	mailMessageAttachmentValidator,
+	type MailboxSendLimitHit,
+} from '../../lib/validators/mailContent';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { mailEncryptionInfoValidator, type OutboundEncryptionInfo } from '../sealPolicy';
 
@@ -32,7 +36,8 @@ export type RevertReason =
 	| 'user_cancel'
 	| 'from_revoked'
 	| 'scan_blocked'
-	| 'seal_consent_required';
+	| 'seal_consent_required'
+	| 'mailbox_limit';
 
 export interface SentInputContext {
 	rawStorageId: Id<'_storage'>;
@@ -57,7 +62,7 @@ export interface SentInputContext {
 export type TransitionInput =
 	| { to: 'pending_send'; at: number; undoSendDelayMs?: number }
 	| { to: 'scheduled'; at: number; scheduledSendAt: number }
-	| { to: 'draft'; at: number; reason: RevertReason }
+	| { to: 'draft'; at: number; reason: RevertReason; sendLimitHit?: MailboxSendLimitHit }
 	| { to: 'sent'; at: number; context: SentInputContext };
 
 export type TransitionOutcome =
@@ -84,10 +89,13 @@ export type TransitionOutcome =
 				| 'from_revoked'
 				| 'undo_token_mismatch'
 				| 'already_draft'
-				| 'sent_folder_missing';
+				| 'sent_folder_missing'
+				| 'mailbox_limit';
 			draftId?: Id<'mailDrafts'>;
 			from?: DraftState;
 			to?: TransitionInput['to'];
+			// Populated for `mailbox_limit`.
+			sendLimitHit?: MailboxSendLimitHit;
 	  };
 
 // ─── Validators ─────────────────────────────────────────────────────────────
@@ -122,8 +130,10 @@ export const transitionInputValidator = v.union(
 			v.literal('user_cancel'),
 			v.literal('from_revoked'),
 			v.literal('scan_blocked'),
-			v.literal('seal_consent_required')
+			v.literal('seal_consent_required'),
+			v.literal('mailbox_limit')
 		),
+		sendLimitHit: v.optional(mailboxSendLimitHitValidator),
 	}),
 	v.object({
 		to: v.literal('sent'),
@@ -142,7 +152,8 @@ export type AuditLogEffect = {
 		| 'postbox_draft.cancelled'
 		| 'postbox_draft.from_revoked'
 		| 'postbox_draft.scan_blocked'
-		| 'postbox_draft.seal_consent_required';
+		| 'postbox_draft.seal_consent_required'
+		| 'postbox_draft.mailbox_limit';
 	draftId: Id<'mailDrafts'>;
 	mailboxId: Id<'mailboxes'>;
 	details: Record<string, string | number | boolean>;

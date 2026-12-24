@@ -568,6 +568,7 @@ describe('mail.deliveryHooks.runPostDelivery', () => {
 		t: ReturnType<typeof convexTest>,
 		address: string
 	): Promise<{ mailboxId: Id<'mailboxes'>; folderId: Id<'mailFolders'> }> {
+		rateLimiterTest.register(t); // each forward and reply counts against the mailbox
 		return t.run(async (ctx) => {
 			const now = Date.now();
 			const mailboxId = await ctx.db.insert('mailboxes', {

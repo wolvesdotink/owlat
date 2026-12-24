@@ -101,6 +101,7 @@ const {
 	lastSavedAt,
 	draftMirror,
 	draftNotice,
+	sendLimitNotice,
 	bodyPending,
 	retryLoad,
 	isUploading,
@@ -346,6 +347,7 @@ function onKeydown(event: KeyboardEvent) {
 		<!-- The shell's scroll region: the strips keep their height (the draft
 		     notice leads), the body keeps at least 6rem. -->
 		<PostboxComposerDraftNotice :notice="draftNotice" @retry="retryLoad" />
+		<PostboxComposerSendLimitNotice v-if="sendLimitNotice && !isScheduled" :hit="sendLimitNotice" />
 
 		<!-- Plan idea 7: keystrokes the server row never received, after a crash.
 		     Above the editor, because it offers to replace what is in it. -->

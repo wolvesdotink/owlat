@@ -10,9 +10,9 @@
  * Both sides of the wire are bound to it: the MTA's handler
  * (`apps/mta/src/routes/send.ts`) and the four producers in Convex — the
  * dispatch adapter (`lib/sendProviders/mta/index.ts`), the Postbox send
- * (`mail/outbound.ts`) and the mailbox forward and vacation auto-reply
- * (`mail/deliveryHooks.ts`). Without it their only contract would be that all
- * five were edited by the same hand, and the three fields only the Postbox
+ * (`mail/outbound.ts`), the mailbox forward (`mail/forwardDelivery.ts`) and the
+ * vacation auto-reply (`mail/deliveryHooks.ts`). Without it their only contract
+ * would be that all five were edited by the same hand, and the three fields only the Postbox
  * producers set (`sealedMimeBase64`, `amp`, `allowedFromAddresses`) would have
  * no typed producer at all.
  */

@@ -35,7 +35,11 @@ describe('workerWireWindow', () => {
 
 	it('still serves an MTA that sends submitted mail without asking for a signature', () => {
 		expect(workerWireVerdict(1, workerWireWindow('mta'))).toBe('supported');
-		expect(workerWireVerdict(2, workerWireWindow('mta'))).toBe('current');
+	});
+
+	it('still serves an MTA that takes submitted mail without asking for the sending limit', () => {
+		expect(workerWireVerdict(2, workerWireWindow('mta'))).toBe('supported');
+		expect(workerWireVerdict(3, workerWireWindow('mta'))).toBe('current');
 	});
 
 	it('still serves the first reporting mail-sync worker, which sends through SMTP only', () => {

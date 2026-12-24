@@ -203,13 +203,21 @@ export function decideAfterSent(
 	return { kind: 'transport', mailMessageId: outcome.messageId };
 }
 
-/** Every recipient once, in To, Cc, Bcc order. */
+/**
+ * Every recipient once, in To, Cc, Bcc order. Case does not make another
+ * recipient: the sending limit and the Sent row (`dedupedRecipients`) count and
+ * index the same list, so a variant sent here would be sent uncounted.
+ */
 export function dispatchRecipients(
 	draft: Pick<DraftRow, 'toAddresses' | 'ccAddresses' | 'bccAddresses'>
 ): string[] {
-	return [...draft.toAddresses, ...draft.ccAddresses, ...draft.bccAddresses].filter(
-		(r, i, arr) => arr.indexOf(r) === i
-	);
+	const seen = new Set<string>();
+	return [...draft.toAddresses, ...draft.ccAddresses, ...draft.bccAddresses].filter((address) => {
+		const lower = address.toLowerCase();
+		if (seen.has(lower)) return false;
+		seen.add(lower);
+		return true;
+	});
 }
 
 /**

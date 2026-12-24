@@ -208,7 +208,7 @@ function buildSubmissionListener(
 		admission: submissionAdmission(config, redis),
 		// Submission never relays unauthenticated: refuse MAIL FROM until AUTH.
 		onMailFrom: buildOnMailFrom(),
-		onData: buildOnData({ queue, redis, checkFile: createFileCheck(config) }),
+		onData: buildOnData({ queue, redis, config, checkFile: createFileCheck(config) }),
 		onError: (err) => logger.error({ err }, 'SMTP submission listener error'),
 	});
 }

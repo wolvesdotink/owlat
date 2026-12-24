@@ -53,7 +53,7 @@ export interface WorkerWireWindow {
 
 const WIRE_WINDOWS: Readonly<Record<Exclude<WorkerService, 'imap'>, WorkerWireWindow>> = {
 	'mail-sync': { current: 3, minSupported: 0 },
-	mta: { current: 2, minSupported: 0 },
+	mta: { current: 3, minSupported: 0 },
 	'code-worker': { current: 1, minSupported: 0 },
 };
 
@@ -70,6 +70,9 @@ const WIRE_WINDOWS: Readonly<Record<Exclude<WorkerService, 'imap'>, WorkerWireWi
  * - mta 2: the MTA reads `requireDkimSignature` off the verify-credential
  *   answer and holds submitted mail that is owed a signature. An older backend
  *   omits it, and the MTA then sends submitted mail as before.
+ * - mta 3: the MTA asks `/webhooks/mta-mailbox-allowance` before it accepts
+ *   mail submitted from a mailbox. An older backend has no such route, and the
+ *   MTA then accepts the mail without a limit.
  */
 export function workerWireWindow(service: WorkerService): WorkerWireWindow {
 	if (service === 'imap') {

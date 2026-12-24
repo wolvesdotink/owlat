@@ -22,6 +22,7 @@ import {
 import type { ComposerMode, ComposerSeed } from './usePostboxCompose';
 import type { RestoredWrite } from './usePostboxComposeMirrorTypes';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
+import type { SendLimitHit } from './usePostboxComposeSendRefusals';
 import {
 	usePostboxComposeHydration,
 	type InitialHydrationState,
@@ -48,6 +49,7 @@ interface RowFields {
 	attachments: Ref<ComposerAttachment[]>;
 	lastSavedAt: Ref<number | null>;
 	isGapGuarded: Ref<boolean>;
+	sendLimitHit: Ref<SendLimitHit | null>;
 }
 
 /** What the compose page parks when it is left with text the server may not hold. */

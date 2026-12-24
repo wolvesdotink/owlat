@@ -15,12 +15,8 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import {
-	forwardToTarget,
-	shouldAutoReply,
-	autoReplyRecipient,
-	autoReplyThreadingHeaders,
-} from '../deliveryHooks';
+import { shouldAutoReply, autoReplyRecipient, autoReplyThreadingHeaders } from '../deliveryHooks';
+import { forwardToTarget } from '../forwardDelivery';
 import { FETCH_TIMEOUTS } from '../../lib/fetchWithTimeout';
 
 afterEach(() => {

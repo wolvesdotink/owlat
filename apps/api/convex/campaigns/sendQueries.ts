@@ -5,8 +5,10 @@ import { internalMutation } from '../lib/writeFence';
 import { components } from '../_generated/api';
 import { contentScanResultsFields } from '../schema/delivery';
 import type { StoredAudience } from './audience';
-import { logError } from '../lib/runtimeLog';
-import { pickHtmlTranslation } from '../lib/emailJson';
+import {
+	templateContentForLanguage,
+	type TemplateLanguageContent,
+} from '../lib/templateLanguageContent';
 import { nextDailySendCount } from '../lib/sendingLimits';
 import { readInstanceCounter, writeInstanceCounter } from '../lib/instanceCounters';
 import { requireOrgMember } from '../lib/sessionOrganization';
@@ -151,69 +153,9 @@ export const getEmailTemplateForLanguage = internalQuery({
 		templateId: v.id('emailTemplates'),
 		language: v.optional(v.string()),
 	},
-	handler: async (
-		ctx,
-		args
-	): Promise<{
-		htmlContent: string;
-		subject: string;
-		// Pre-generated text/plain body. Carried for the DEFAULT language only —
-		// a translated arm has no translated text body, and shipping the default
-		// language's text beside translated html would send two languages in one
-		// message. Absent → `composeForSend` derives the text part from the html.
-		plainTextContent?: string;
-		resolvedLanguage: string;
-	} | null> => {
+	handler: async (ctx, args): Promise<TemplateLanguageContent | null> => {
 		const template = await getLive(ctx, args.templateId);
-		if (!template) {
-			return null;
-		}
-
-		if (!template.htmlContent) {
-			return null;
-		}
-
-		const defaultLanguage = template.defaultLanguage ?? 'en';
-		const requestedLanguage = args.language ?? defaultLanguage;
-
-		// If requesting default language or no specific language, return main content
-		if (requestedLanguage === defaultLanguage) {
-			return {
-				htmlContent: template.htmlContent,
-				subject: template.subject,
-				plainTextContent: template.plainTextContent,
-				resolvedLanguage: defaultLanguage,
-			};
-		}
-
-		// Check if HTML translation exists for requested language. A language
-		// removed from the template is not delivered even while HTML rendered
-		// for it is still stored; its recipients get the default language. A
-		// row without the list restricts nothing.
-		const supported = template.supportedLanguages?.includes(requestedLanguage) ?? true;
-		if (supported && template.htmlTranslations) {
-			const translation = pickHtmlTranslation(template.htmlTranslations, requestedLanguage);
-			if (!translation.ok) {
-				// Fall through to the default language.
-				logError(`Failed to read htmlTranslations for template ${template._id}:`, {
-					issue: translation.issue,
-				});
-			} else if (translation.value?.htmlContent) {
-				return {
-					htmlContent: translation.value.htmlContent,
-					subject: translation.value.subject,
-					resolvedLanguage: requestedLanguage,
-				};
-			}
-		}
-
-		// Fall back to default language
-		return {
-			htmlContent: template.htmlContent,
-			subject: template.subject,
-			plainTextContent: template.plainTextContent,
-			resolvedLanguage: defaultLanguage,
-		};
+		return template ? templateContentForLanguage(template, args.language) : null;
 	},
 });
 

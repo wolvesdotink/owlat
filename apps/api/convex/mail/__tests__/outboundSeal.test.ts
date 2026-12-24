@@ -18,7 +18,8 @@
  *   - `draftLifecycle.getSealState` returns all three composer states.
  */
 
-import { convexTest } from 'convex-test';
+import { convexTest as baseConvexTest } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as openpgp from 'openpgp';
 import schema from '../../schema';
@@ -28,6 +29,13 @@ import { decideSeal } from '../sealPolicy';
 import { modules } from '../../__tests__/testModulesWithoutNodeActions';
 import { isSealedBytesAtRest } from '../../lib/atRestBodies';
 import { readSealedBlobBytes } from '../../lib/sealedBlob';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 const INSTANCE_SECRET = 'unit-test-instance-secret-value';
 

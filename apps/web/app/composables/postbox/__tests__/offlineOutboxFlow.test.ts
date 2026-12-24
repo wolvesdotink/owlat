@@ -663,6 +663,40 @@ describe('drain on reconnect', () => {
 		expect(backend.callsFor('drafts.send')).toHaveLength(1);
 	});
 
+	it('leaves an email the sending limit refused in Drafts, and says so once', async () => {
+		const composer = await makeComposer({ subject: 'One' });
+		goOffline();
+		await composer.send();
+		composer.subject.value = 'Two';
+		await composer.send();
+
+		backend.call = async function (op, args) {
+			if (op !== 'drafts.send') return originalBackendCall.call(this, op, args);
+			throw Object.assign(new Error('refused'), {
+				data: {
+					category: 'rate_limited',
+					message: 'This mailbox has reached its limit',
+					data: {
+						sendLimitHit: { window: 'hour', limit: 500, retryAt: 1 },
+						messageKey: 'components.postbox.sendLimit.waiting.hour',
+						messageParams: { limit: 500, wait: 40 },
+					},
+				},
+			});
+		};
+		const outbox = await makeOutbox();
+		goOnline();
+		await outbox.drain();
+
+		// Nothing is left to replay over a draft the user may have sent by then.
+		expect(fakeOutbox.list('mbx-1')).toHaveLength(0);
+		expect(backend.drafts.size).toBe(2);
+		expect(outbox.failedCount.value).toBe(0);
+		expect(toasts).toEqual([
+			'This mailbox has reached its limit of 500 recipients an hour. You can send again in about 40 min. Your draft is saved.',
+		]);
+	});
+
 	it('never double-sends on rapid reconnect flaps (single-flight)', async () => {
 		const composer = await makeComposer({ subject: 'Once only' });
 		goOffline();

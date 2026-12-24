@@ -88,11 +88,15 @@ export function throwInvalidState(message: string, data?: Record<string, unknown
 	throwOperationError('invalid_state', message, data);
 }
 
-export function throwRateLimited(message: string, retryAfter?: number): never {
+export function throwRateLimited(
+	message: string,
+	retryAfter?: number,
+	data?: Record<string, unknown>
+): never {
 	throwOperationError(
 		'rate_limited',
 		message,
-		retryAfter !== undefined ? { retryAfter } : undefined
+		retryAfter !== undefined ? { ...data, retryAfter } : data
 	);
 }
 

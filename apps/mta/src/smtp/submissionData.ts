@@ -19,6 +19,7 @@ import {
 	resolveSubmissionIdentity,
 	submissionRecipientJobId,
 } from './submissionIdentity.js';
+import { claimMailboxAllowance } from './mailboxAllowance.js';
 import type { SubmissionDeps, SubmissionSession } from './submissionSession.js';
 import { isSameMailbox } from './authoredMessage.js';
 import { normalizeSubmission, prepareSubmittedMessage } from './submittedMessage.js';
@@ -75,9 +76,7 @@ function extractAmpHtml(binary: string): string | undefined {
  * for tests. Returns a rejection {@link SmtpHandlerResult} to refuse, or nothing
  * to accept with the listener's default 250.
  */
-export function buildOnData(
-	deps: Pick<SubmissionDeps, 'queue' | 'redis'> & { checkFile: FileCheck }
-) {
+export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 	const { queue, redis, checkFile } = deps;
 	return async function onData(
 		received: Buffer,
@@ -177,6 +176,17 @@ export function buildOnData(
 							? 'Idempotency key is already bound to different message content or sender'
 							: 'Idempotency key cannot add recipients after first use',
 				};
+			}
+
+			if (authData.postbox) {
+				const { mailboxId } = authData.postbox;
+				const refusal = await claimMailboxAllowance(
+					deps,
+					mailboxId,
+					identity.fingerprint,
+					recipients
+				);
+				if (refusal) return refusal;
 			}
 
 			// Postbox-prefixed messageId so the bounce/sent webhook can look the

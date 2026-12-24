@@ -5427,7 +5427,24 @@
 				"empty": "Keine Entwürfe",
 				"noRecipient": "Kein Empfänger",
 				"noSubject": "(kein Betreff)",
-				"scheduled": "Geplant für {when}"
+				"scheduled": "Geplant für {when}",
+				"sendLimit": "Nicht gesendet: Versandlimit erreicht",
+				"sendLimitUntil": "Nicht gesendet: Versandlimit erreicht. Wieder möglich ab {when}"
+			},
+			"sendLimit": {
+				"over": "Diese E-Mail wurde nicht gesendet, weil das Postfach sein Versandlimit erreicht hatte. Du kannst sie jetzt senden.",
+				"tooMany": {
+					"day": "Diese E-Mail hat zu viele Empfänger. Ein Postfach kann pro Tag an {limit} Empfänger senden.",
+					"hour": "Diese E-Mail hat zu viele Empfänger. Ein Postfach kann pro Stunde an {limit} Empfänger senden."
+				},
+				"until": {
+					"day": "Nicht gesendet: Dieses Postfach hat sein Limit von {limit} Empfängern pro Tag erreicht. Du kannst ab {when} wieder senden. Dein Entwurf ist gespeichert.",
+					"hour": "Nicht gesendet: Dieses Postfach hat sein Limit von {limit} Empfängern pro Stunde erreicht. Du kannst ab {when} wieder senden. Dein Entwurf ist gespeichert."
+				},
+				"waiting": {
+					"day": "Dieses Postfach hat sein Limit von {limit} Empfängern pro Tag erreicht. Du kannst in etwa {wait} Std. wieder senden. Dein Entwurf ist gespeichert.",
+					"hour": "Dieses Postfach hat sein Limit von {limit} Empfängern pro Stunde erreicht. Du kannst in etwa {wait} Min. wieder senden. Dein Entwurf ist gespeichert."
+				}
 			},
 			"postboxEditorToolbar": {
 				"blockquote": "Zitat",

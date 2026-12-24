@@ -5,7 +5,7 @@
  * Owns the three-state machine `draft → pending_send | scheduled → draft (revert) |
  * sent (terminal, deletes the row)`. Four entry points: `create` (initial
  * insert), `transition` (direct, by draftId), `commitSent` (the dispatch hop's
- * `→ sent`, reverting a revoked From in the same transaction) and
+ * `→ sent`, reverting a refused send in the same transaction) and
  * `transitionByUndoToken` (undo-button path keyed by `undoToken`). Reducers return { patch, effects,
  * applied }; the runner is the only place that touches the DB or the
  * scheduler.
@@ -119,10 +119,11 @@ export const transition = internalMutation({
 
 /**
  * The dispatch hop's commit (`mail/outbound.ts dispatchDraft`): the `→ sent`
- * transition, and when the From is no longer allowed, the revert to the
- * composer in the same transaction, so a refused send never leaves the draft
- * in `pending_send` with nothing left to move it. Returns the `→ sent`
- * outcome either way; the hop reads `from_revoked` from it.
+ * transition, and when the From is no longer allowed or the mailbox has reached
+ * its sending limit, the revert to the composer in the same transaction, so a
+ * refused send never leaves the draft in `pending_send` with nothing left to
+ * move it. Returns the `→ sent` outcome either way; the hop reads the refusal
+ * from it.
  */
 export const commitSent = internalMutation({
 	args: {
@@ -132,11 +133,12 @@ export const commitSent = internalMutation({
 	},
 	handler: async (ctx, args): Promise<TransitionOutcome> => {
 		const outcome = await applyTransition(ctx, args);
-		if (!outcome.ok && outcome.reason === 'from_revoked') {
+		if (!outcome.ok && (outcome.reason === 'from_revoked' || outcome.reason === 'mailbox_limit')) {
+			const { reason, sendLimitHit } = outcome;
 			await applyTransition(ctx, {
 				draftId: args.draftId,
 				expectedUndoToken: args.expectedUndoToken,
-				input: { to: 'draft', at: Date.now(), reason: 'from_revoked' },
+				input: { to: 'draft', at: Date.now(), reason, sendLimitHit },
 			});
 		}
 		return outcome;

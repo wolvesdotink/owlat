@@ -12,7 +12,8 @@
  *     copy + transport route from that mailbox) and clears it for the team pick.
  */
 
-import { convexTest, type TestConvex } from 'convex-test';
+import { convexTest as baseConvexTest, type TestConvex } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
@@ -21,6 +22,13 @@ import { modules, seedMailbox } from './helpers.testlib';
 import { createTestDomain } from '../../__tests__/factories';
 import { resolveSendAsIdentitiesForCtx, isSanctionedSendAsForUser } from '../identities';
 import { readMailboxUsage } from '../mailboxUsage';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 // One mutable hoisted session drives both the authedMutation wrapper floor
 // (`getMutationContext`) and the in-handler mailbox gate

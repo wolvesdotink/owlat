@@ -23,6 +23,7 @@ import { openMailDraftBody } from '../lib/messageBody';
 import { assertNoAnswerGaps } from './ai/composeDraftStore';
 import { assertNothingOwed } from './draftExpectedAttachments';
 import { assertBorrowedFilesPresent } from './savedReplyAttachments';
+import { assertDraftFitsSendingLimit } from './sendingLimit';
 import { recordPostboxSendCancelled, recordPostboxSendQueued } from './interpret/sendActivity';
 
 /**
@@ -47,6 +48,8 @@ export async function sendHandler(
 	// A file the draft was opened to carry is not on it yet (an RSVP's `.ics`).
 	assertNothingOwed(draft);
 	await assertBorrowedFilesPresent(ctx, draft);
+
+	await assertDraftFitsSendingLimit(ctx, draft, args.scheduledSendAt !== undefined);
 
 	// Answer mode gap placeholders block the send (mail/ai/composeDraftStore.ts).
 	await assertNoAnswerGaps(ctx, { kind: 'mailDraft', draftId: args.draftId }, async () => {
