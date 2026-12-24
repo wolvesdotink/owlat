@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { imageModule } from '../index';
 import { validateBlocks } from '../../../validator';
 import { renderEmailHtml } from '../../../renderer';
+import { simulateEmailClient } from '../../../simulators/simulate';
 import type { EditorBlock, ImageBlockContent } from '@owlat/shared';
 import type { RenderArgs } from '../../_module';
 import type { RenderContext } from '../../../types';
@@ -115,6 +116,62 @@ describe('imageModule.html', () => {
 		expect(result).toContain('padding:8px 0');
 		expect(result).toContain('<img');
 	});
+});
+
+describe('dark-mode picture', () => {
+	const LIGHT = 'https://example.com/logo.png';
+	const LIGHT_2X = 'https://example.com/logo@2x.png';
+	const DARK = 'https://example.com/logo-dark.png';
+	const pair: ImageBlockContent = {
+		src: LIGHT,
+		srcset: `${LIGHT_2X} 2x`,
+		sizes: '100vw',
+		darkSrc: DARK,
+		alt: 'Logo',
+		width: 100,
+		align: 'center',
+	};
+	const render = (content: ImageBlockContent): string =>
+		renderEmailHtml([{ id: 'i', type: 'image', content }]);
+	const images = (html: string): string[] => html.match(/<img\b[^>]*>/g) ?? [];
+	/** The file a screen with two pixels per point loads for the image with `className`. */
+	const fileAt2x = (html: string, className: string): string | undefined => {
+		const image = images(html).find((tag) => tag.includes(className)) ?? '';
+		return (/ srcset="(\S+) 2x"/.exec(image) ?? / src="([^"]*)"/.exec(image))?.[1];
+	};
+
+	it('shows its own file on a sharp screen', () => {
+		const { html } = simulateEmailClient(render(pair), 'appleMail', { colorScheme: 'dark' });
+		expect(fileAt2x(html, 'owlat-light-img')).toBe(LIGHT_2X);
+		expect(fileAt2x(html, 'owlat-dark-img')).toBe(DARK);
+	});
+
+	it('takes neither srcset nor sizes from the light picture', () => {
+		const [light, dark] = images(render(pair));
+		expect(light).toContain(`srcset="${LIGHT_2X} 2x" sizes="100vw"`);
+		expect(dark).toContain(`src="${DARK}"`);
+		expect(dark).not.toMatch(/ (?:srcset|sizes)=/);
+	});
+
+	it('is left out of Outlook on Windows, which draws a hidden image', () => {
+		const shown = images(simulateEmailClient(render(pair), 'outlookDesktop').html);
+		expect(shown).toHaveLength(1);
+		expect(shown[0]).toContain(`src="${LIGHT}"`);
+	});
+
+	it('sits in the same link as the light picture', () => {
+		const html = render({ ...pair, linkUrl: 'https://example.com/shop' });
+		const link =
+			/<a href="https:\/\/example\.com\/shop"[^>]*>([\s\S]*?)<\/a>/.exec(html)?.[1] ?? '';
+		expect(images(link)).toHaveLength(2);
+	});
+
+	it.each(['', '   ', 'data:image/png;base64,AA'])(
+		'leaves the light picture alone when it has no usable address: "%s"',
+		(darkSrc) => {
+			expect(render({ ...pair, darkSrc })).toBe(render({ ...pair, darkSrc: undefined }));
+		}
+	);
 });
 
 describe('decorative images', () => {

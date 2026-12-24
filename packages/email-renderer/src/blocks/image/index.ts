@@ -14,6 +14,7 @@ import { toPixelWidth } from '../../helpers/dimensions';
 import { escapeAttr, sanitizeUrl } from '../../sanitize';
 import { px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
+import { notMso } from '../../outlook';
 import { transformUrl } from '../../helpers/linkTransform';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { darkRulesSupport, mobileRules, roundedCorners } from '../../helpers/clientSupport';
@@ -53,14 +54,17 @@ const renderImgElement = (
 	const safeAlt = isDecorative ? '' : escapeAttr(content.alt || '');
 	const roleAttr = isDecorative ? ' role="presentation"' : '';
 
+	const safeDarkSrc = escapeAttr(sanitizeUrl(content.darkSrc ?? ''));
 	let imageHtml: string;
-	if (content.darkSrc) {
-		const safeDarkSrc = escapeAttr(sanitizeUrl(content.darkSrc));
+	if (safeDarkSrc) {
 		const lightClasses = [mobileClass, 'owlat-light-img'].filter(Boolean).join(' ');
 		const darkClasses = [mobileClass, 'owlat-dark-img'].filter(Boolean).join(' ');
 		const lightImg = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${lightClasses}"${srcsetAttr}${sizesAttr} style="${imgStyles.join(';')}" />`;
-		const darkImg = `<img src="${safeDarkSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${darkClasses}"${srcsetAttr}${sizesAttr} style="${[...imgStyles, 'display:none'].join(';')}" />`;
-		imageHtml = lightImg + darkImg;
+		// No `srcset`: it lists sizes of the light picture, and a client that reads
+		// it prefers it to `src`.
+		const darkImg = `<img src="${safeDarkSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${darkClasses}" style="${[...imgStyles, 'display:none'].join(';')}" />`;
+		// Outlook on Windows ignores `display:none` on an image and would draw both.
+		imageHtml = lightImg + notMso(darkImg);
 	} else {
 		imageHtml = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0"${mobileClass ? ` class="${mobileClass}"` : ''}${srcsetAttr}${sizesAttr} style="${imgStyles.join(';')}" />`;
 	}
