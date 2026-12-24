@@ -110,6 +110,18 @@ async function readUsage(
 	return usages;
 }
 
+/** The longest window with no room for `recipientCount` more. `usages` has the shortest first. */
+function longestWithoutRoom(
+	usages: readonly WindowUsage[],
+	recipientCount: number
+): WindowUsage | undefined {
+	let longest: WindowUsage | undefined;
+	for (const usage of usages) {
+		if (usage.used + recipientCount > usage.limit) longest = usage;
+	}
+	return longest;
+}
+
 /**
  * Why `recipientCount` more recipients do not fit, or null when they do. A
  * message with more recipients than a limit allows can never be sent, so it is
@@ -122,7 +134,7 @@ function refusalFor(
 ): SendingLimitRefusal | null {
 	const tooSmall = usages.find((usage) => recipientCount > usage.limit);
 	if (tooSmall) return { ok: false, window: tooSmall.window, limit: tooSmall.limit };
-	const full = usages.filter((usage) => usage.used + recipientCount > usage.limit).pop();
+	const full = longestWithoutRoom(usages, recipientCount);
 	if (!full) return null;
 	return { ok: false, window: full.window, limit: full.limit, retryAt: full.endsAt };
 }
@@ -166,7 +178,7 @@ export async function chargeMailboxSend(
 	// A refused Send in the composer rolls its transaction back and cannot
 	// notify anyone, so the notice also goes out with the send that uses up the
 	// limit.
-	const reached = usages.filter((usage) => usage.used + recipientCount >= usage.limit).pop();
+	const reached = longestWithoutRoom(usages, recipientCount + 1);
 	if (reached) {
 		const { window, limit, endsAt } = reached;
 		await notifyOnce(ctx, mailboxId, { window, limit, retryAt: endsAt });
