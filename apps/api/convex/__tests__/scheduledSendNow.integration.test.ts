@@ -73,6 +73,8 @@ vi.mock('../lib/sealedBlob', async () => ({
 }));
 vi.mock('../mail/outbound/dispatch', () => ({
 	dispatchViaMta: vi.fn(async () => {}),
+}));
+vi.mock('../mail/outbound/externalDispatch', () => ({
 	dispatchViaExternalWorker: vi.fn(async () => {}),
 }));
 vi.mock('../mail/mtaClient', async () => ({

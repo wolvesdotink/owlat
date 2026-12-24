@@ -35,14 +35,22 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 	it('emits a multipart/related with the inline part carrying a matching Content-ID', () => {
 		const { raw } = buildRfc822(
 			makeDraft(),
-			[{ filename: 'pic.png', contentType: 'image/png', isInline: true, contentId: 'pic-1', data: PNG }],
+			[
+				{
+					filename: 'pic.png',
+					contentType: 'image/png',
+					isInline: true,
+					contentId: 'pic-1',
+					data: PNG,
+				},
+			],
 			'<id@owlat.test>',
 			undefined,
-			undefined,
+			undefined
 		);
 		const eml = raw.toString('utf-8');
 
-		expect(eml).toContain('Content-Type: multipart/related; type="text/html"');
+		expect(eml).toContain('Content-Type: multipart/related; type="multipart/alternative"');
 		expect(eml).toContain('Content-ID: <pic-1>');
 		expect(eml).toContain('Content-Disposition: inline; filename="pic.png"');
 		// The body still references the image by cid.
@@ -57,19 +65,32 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 		const { raw } = buildRfc822(
 			makeDraft(),
 			[
-				{ filename: 'pic.png', contentType: 'image/png', isInline: true, contentId: 'pic-1', data: PNG },
-				{ filename: 'report.pdf', contentType: 'application/pdf', isInline: false, data: Buffer.from('%PDF-1.4') },
+				{
+					filename: 'pic.png',
+					contentType: 'image/png',
+					isInline: true,
+					contentId: 'pic-1',
+					data: PNG,
+				},
+				{
+					filename: 'report.pdf',
+					contentType: 'application/pdf',
+					isInline: false,
+					data: Buffer.from('%PDF-1.4'),
+				},
 			],
 			'<id@owlat.test>',
 			undefined,
-			undefined,
+			undefined
 		);
 		const eml = raw.toString('utf-8');
 
 		expect(eml).toContain('Content-Type: multipart/mixed');
 		expect(eml).toContain('Content-Type: multipart/related');
 		// The related (with the inline image) comes before the attached file part.
-		expect(eml.indexOf('multipart/related')).toBeLessThan(eml.indexOf('Content-Disposition: attachment'));
+		expect(eml.indexOf('multipart/related')).toBeLessThan(
+			eml.indexOf('Content-Disposition: attachment')
+		);
 		expect(eml).toContain('Content-Disposition: inline; filename="pic.png"');
 		expect(eml).toContain('Content-Disposition: attachment; filename="report.pdf"');
 		expect(eml).toContain('Content-ID: <pic-1>');
@@ -81,7 +102,7 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 			[{ filename: 'x.png', contentType: 'image/png', isInline: true, data: PNG }],
 			'<id@owlat.test>',
 			undefined,
-			undefined,
+			undefined
 		);
 		const eml = raw.toString('utf-8');
 		expect(eml).not.toContain('multipart/related');

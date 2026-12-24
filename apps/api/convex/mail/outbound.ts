@@ -13,9 +13,10 @@
  * This file is the orchestrating action. Steps 2 and 3's message assembly
  * (attachment buffering + scan, threading headers, body rendering, RFC 5322
  * build, Sealed Mail sealing) live in `./outbound/build.ts`; step 5's two
- * transports live in `./outbound/dispatch.ts`; the pure decisions between the
- * steps (skip a stale hop, refuse without consent, the sent record, what the
- * lifecycle's answer means) live in `./outbound/decision.ts`.
+ * transports live in `./outbound/dispatch.ts` and
+ * `./outbound/externalDispatch.ts`; the pure decisions between the steps (skip a
+ * stale hop, refuse without consent, the sent record, what the lifecycle's
+ * answer means) live in `./outbound/decision.ts`.
  *
  * MTA delivery webhooks (sent/bounced) flow back to /webhooks/mta and
  * update mailMessages.outbound.state — see webhooks/adapters/mta.ts and the
@@ -37,7 +38,8 @@ import {
 	buildOutboundMime,
 	sealOutboundMessage,
 } from './outbound/build';
-import { dispatchViaExternalWorker, dispatchViaMta, redispatchViaMta } from './outbound/dispatch';
+import { dispatchViaMta, redispatchViaMta } from './outbound/dispatch';
+import { dispatchViaExternalWorker } from './outbound/externalDispatch';
 import type { TransitionInput } from './postboxOutboundLifecycle';
 import {
 	breaksApprovedSealing,
