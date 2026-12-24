@@ -359,16 +359,12 @@ export interface WarmingState {
 	dailyCap: number;
 	sentToday: number;
 	sentTodayReset: string; // YYYY-MM-DD
-	/**
-	 * UTC date (YYYY-MM-DD) on which `evaluateDay` last ran to a verdict: its
-	 * per-day idempotency guard. The day it judged is the one before.
-	 */
+	/** UTC date (YYYY-MM-DD) `evaluateDay` last ran to a verdict: its guard. It judged the day before. */
 	lastEvaluatedDate: string;
 	bounceRate: number;
 	deferralRate: number;
-	/** `plateau` is a halt: the cap still releases mail, but cannot grow. */
 	phase: WarmingPhase;
-	/** Clean days since the last bad one. Only counted while halted. */
+	/** Clean days since the last bad one, counted only while halted (`plateau`). */
 	haltCleanDays: number;
 }
 
