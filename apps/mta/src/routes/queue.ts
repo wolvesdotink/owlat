@@ -46,6 +46,7 @@ import { logger } from '../monitoring/logger.js';
 import { masterKeyAuth } from '../auth/masterKeyAuth.js';
 import { probeDelayedQueue } from '../queue/delayedOrphans.js';
 import { readDelayedRunAt, scanWaitingByDomain } from '../queue/inspect.js';
+import { releaseJobContent } from '../queue/contentStore.js';
 
 /**
  * Ceiling on `/pending?limit=`. This endpoint exists to let an operator eyeball
@@ -421,6 +422,8 @@ export function createQueueRoutes(queue: Queue<EmailJob>, redis: Redis, config: 
 				);
 				return c.json({ error: 'Failed to remove job' }, 500);
 			}
+
+			if (job.data) await releaseJobContent(redis, job.data);
 
 			logger.warn(
 				{

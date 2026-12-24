@@ -55,6 +55,7 @@ import {
 	resolveOptionalEd25519Key,
 } from '../dkimEd25519.js';
 import { prepareSignedMessage } from '../send/compose.js';
+import { putContent, UPLOAD_HOLD_MS } from '../../queue/contentStore.js';
 import { dkimEd25519SignaturesTotal } from '../../monitoring/collector.js';
 import { DkimSignatureUnavailableError, getDkimOptions, resolveRequiredDkimKey } from '../dkim.js';
 import type { MtaConfig } from '../../config.js';
@@ -227,6 +228,62 @@ describe('sendToMx message composition', () => {
 		const env = sendEnvelopeMock.mock.calls[0]![1] as { from: string; to: string[] };
 		expect(env.from).toBe('bounce+encoded@bounces.owlat.com');
 		expect(env.to).toEqual(['user@example.com']);
+	});
+
+	it('sends an authored message as its author wrote it, under our own headers', async () => {
+		// Every part the composer would rewrite or drop: Cc, a cid: image, a file.
+		const message = [
+			'Message-ID: <authored@owlat.com>',
+			'From: Sender <sender@owlat.com>',
+			'To: user@example.com, other@example.com',
+			'Cc: copied@example.com',
+			'Subject: Report',
+			'MIME-Version: 1.0',
+			'Content-Type: multipart/mixed; boundary="b"',
+			'',
+			'--b',
+			'Content-Type: application/pdf',
+			'Content-Disposition: attachment; filename="report.pdf"',
+			'',
+			'%PDF',
+			'--b--',
+			'',
+		].join('\r\n');
+		const contentId = await putContent(redis, Buffer.from(message), ['msg-001'], UPLOAD_HOLD_MS);
+		vi.mocked(getDkimOptions).mockResolvedValue({
+			domainName: 'owlat.com',
+			keySelector: 's1',
+			privateKey,
+		});
+
+		await sendToMx(createJob({ contentId }), config, redis, '10.0.0.1');
+
+		const raw = rawOf();
+		expect(raw).toMatch(/^DKIM-Signature: /);
+		expect(raw.endsWith(`X-Owlat-Org-Id: org-1\r\n${message}`)).toBe(true);
+		expect(headerValueOf(0, 'X-Owlat-Message-Id')).toBe('msg-001');
+		expect((headerBlockOf(0).match(/^Message-ID:/gim) ?? []).length).toBe(1);
+		const env = sendEnvelopeMock.mock.calls[0]![1] as { from: string; to: string[] };
+		expect(env).toMatchObject({
+			from: 'bounce+encoded@bounces.owlat.com',
+			to: ['user@example.com'],
+		});
+	});
+
+	it('keeps the threading headers of a composed reply', async () => {
+		await sendToMx(
+			createJob({
+				headers: {
+					'In-Reply-To': '<b@example.com>',
+					References: '<a@example.com> <b@example.com>',
+				},
+			}),
+			config,
+			redis,
+			'10.0.0.1'
+		);
+		expect(headerValueOf(0, 'In-Reply-To')).toBe('<b@example.com>');
+		expect(headerValueOf(0, 'References')).toBe('<a@example.com> <b@example.com>');
 	});
 
 	it('composes deterministic bytes for the send (From-aligned, VERP envelope)', async () => {

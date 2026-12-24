@@ -93,6 +93,7 @@ import { generateKeyPairSync } from 'crypto';
 import { clearCache as clearDkimCache, setDkimKey } from '../../smtp/dkimStore.js';
 import { DkimSignatureUnavailableError, clearDkimPublicationCache } from '../../smtp/dkim.js';
 import { readDkimSigningHolds } from '../../smtp/dkimSigningHold.js';
+import { ContentMissingError, putContent, UPLOAD_HOLD_MS } from '../contentStore.js';
 
 const createConfig = (overrides: Partial<MtaConfig> = {}): MtaConfig =>
 	createOwlatHostConfig({ maxMessageAgeMs: 4 * 24 * 60 * 60 * 1000, ...overrides });
@@ -1678,6 +1679,56 @@ describe('handleEmailJob', () => {
 			expect.objectContaining({ status: 'expired', provider: 'other' }),
 			config
 		);
+	});
+
+	describe('a message kept in the content store', () => {
+		const stored = () =>
+			putContent(redis, Buffer.from('message'), ['work-attempt-1'], UPLOAD_HOLD_MS);
+		const hasContent = async () => (await redis.keys('mta:{content}:data:*')).length > 0;
+
+		it('is dropped from the store once delivered', async () => {
+			await run(createJob({ contentId: await stored() }));
+			expect(await hasContent()).toBe(false);
+		});
+
+		it.each([
+			{ age: 0, queued: 1, kept: true },
+			{ age: 5 * DAY_MS, queued: 0, kept: false },
+		])('is kept ($kept) by a deferral after $age ms', async ({ age, queued, kept }) => {
+			const contentId = await stored();
+			const { sendToMx } = await import('../../smtp/sender.js');
+			vi.mocked(sendToMx).mockResolvedValue({
+				success: false,
+				bounceType: 'deferred',
+				smtpCode: 451,
+				error: '451 4.7.1 greylisted, please try again later',
+			});
+			const firstEnqueuedAt = Date.now() - age;
+			await run(createJob({ contentId, firstEnqueuedAt }), { timestamp: firstEnqueuedAt });
+
+			expect(queue.add).toHaveBeenCalledTimes(queued);
+			if (kept) expect(queue.add.mock.calls[0]![0]!.data).toMatchObject({ contentId });
+			expect(await hasContent()).toBe(kept);
+		});
+
+		it('is dropped when the message is never sent', async () => {
+			const { isSuppressed } = await import('../../intelligence/suppressionList.js');
+			vi.mocked(isSuppressed).mockResolvedValue(true);
+			await run(createJob({ contentId: await stored() }));
+			expect(await hasContent()).toBe(false);
+		});
+
+		it('fails the send, without blaming the recipient, when the content is gone', async () => {
+			const { sendToMx } = await import('../../smtp/sender.js');
+			vi.mocked(sendToMx).mockRejectedValue(new ContentMissingError('f'.repeat(64)));
+			await run(createJob({ contentId: 'f'.repeat(64) }));
+
+			const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+			expect(vi.mocked(notifyConvex).mock.calls.map((call) => call[0])).toEqual([
+				expect.objectContaining({ event: 'failed', errorCode: 'CONTENT_UNAVAILABLE' }),
+			]);
+			expect(queue.add).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('a send that requires a DKIM signature', () => {

@@ -7,7 +7,7 @@
  * 2. Builds a minimal RFC 5322 multipart message from draft fields + attachments
  * 3. Stores raw .eml in ctx.storage
  * 4. Inserts a mailMessages row in the Sent folder (outbound.state='queued')
- * 5. POSTs to the existing MTA /send endpoint per recipient
+ * 5. Uploads the message to the MTA once and POSTs its /send/postbox per recipient
  * 6. Deletes the draft row
  *
  * This file is the orchestrating action. Steps 2 and 3's message assembly
@@ -26,7 +26,8 @@ import { v } from 'convex/values';
 import { internalAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { logError, logInfo } from '../lib/runtimeLog';
-import { storeSealedBlob } from '../lib/sealedBlob';
+import type { Doc } from '../_generated/dataModel';
+import { readSealedBlobBytes, storeSealedBlob } from '../lib/sealedBlob';
 import { getMtaConfig } from './mtaClient';
 import type { TransitionOutcome as DraftTransitionOutcome } from './draftLifecycle/types';
 import type { DraftRow } from './rfc822';
@@ -36,7 +37,8 @@ import {
 	buildOutboundMime,
 	sealOutboundMessage,
 } from './outbound/build';
-import { dispatchViaExternalWorker, dispatchViaMta } from './outbound/dispatch';
+import { dispatchViaExternalWorker, dispatchViaMta, redispatchViaMta } from './outbound/dispatch';
+import type { TransitionInput } from './postboxOutboundLifecycle';
 import {
 	breaksApprovedSealing,
 	decideAfterSent,
@@ -216,6 +218,7 @@ export const dispatchDraft = internalAction({
 		await dispatchViaMta(ctx, {
 			draft,
 			sealed,
+			raw: storedBytes,
 			mailMessageId,
 			recipients,
 			rfc822MessageId,
@@ -224,6 +227,62 @@ export const dispatchDraft = internalAction({
 			allowedFromAddresses,
 			requireDkimSignature,
 			mta: getMtaConfig(),
+		});
+	},
+});
+
+/**
+ * Send a message again whose upload the MTA did not take. The Sent row and its
+ * stored `.eml` are the whole state: only recipients still `queued` go out, and
+ * the MTA drops a post it already accepted.
+ */
+export const retryMtaDispatch = internalAction({
+	args: { mailMessageId: v.id('mailMessages'), attempt: v.number() },
+	handler: async (ctx, args): Promise<void> => {
+		const message: Doc<'mailMessages'> | null = await ctx.runQuery(
+			internal.mail.outboundQueries.getMessage,
+			{ messageId: args.mailMessageId }
+		);
+		const all = message?.outbound?.recipients ?? [];
+		const recipients = all.filter((recipient) => recipient.state === 'queued');
+		if (!message) {
+			logError(`[Outbound] ${args.mailMessageId} was deleted before the MTA took it; not sent`);
+			return;
+		}
+		if (recipients.length === 0) return;
+
+		const [raw, allowedFromAddresses, requireDkimSignature] = await Promise.all([
+			readSealedBlobBytes(ctx.storage, message.rawStorageId),
+			ctx.runQuery(internal.mail.identities.resolveAllowedFromAddresses, {
+				mailboxId: message.mailboxId,
+			}) as Promise<string[]>,
+			ctx.runQuery(internal.delivery.dkimSignatureRequirement.isRequiredForSender, {
+				from: message.fromAddress,
+			}),
+		]);
+		if (!raw) {
+			const input: TransitionInput = {
+				to: 'failed',
+				at: Date.now(),
+				errorMessage: 'The stored message is no longer available, so it was not sent.',
+				errorCode: 'RAW_EML_MISSING',
+			};
+			await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transitionRecipients, {
+				mailMessageId: message._id,
+				transitions: recipients.map(({ idx }) => ({ recipientIdx: idx, input })),
+			});
+			return;
+		}
+		await redispatchViaMta(ctx, {
+			mailMessageId: message._id,
+			fromAddress: message.fromAddress,
+			recipients,
+			recipientCount: all.length,
+			raw: Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength),
+			allowedFromAddresses,
+			requireDkimSignature,
+			mta: getMtaConfig(),
+			attempt: args.attempt,
 		});
 	},
 });

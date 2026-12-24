@@ -241,8 +241,11 @@ export function getRawParam(headerValue: string | undefined, name: string): stri
 			.join('');
 		return decodeRfc2231(joined);
 	}
-	const re = new RegExp(`(?:^|[;\\s])${name}\\*?\\s*=\\s*("([^"]*)"|([^;\\r\\n]+))`, 'i');
-	const m = headerValue.match(re);
+	// A sender that writes both forms puts the real value in the extended one and
+	// an ASCII stand-in in the plain one.
+	const valueOf = (key: string) =>
+		headerValue.match(new RegExp(`(?:^|[;\\s])${key}\\s*=\\s*("([^"]*)"|([^;\\r\\n]+))`, 'i'));
+	const m = valueOf(`${name}\\*`) ?? valueOf(name);
 	const value = m ? (m[2] ?? m[3] ?? '') : undefined;
 	return value ? decodeRfc2231(value.trim()) : undefined;
 }

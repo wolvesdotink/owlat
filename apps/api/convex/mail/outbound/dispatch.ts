@@ -6,8 +6,9 @@
  * Two transports for an already-built, already-stored message, branched on the
  * sending mailbox's kind by `../outbound.ts`:
  *
- *   - {@link dispatchViaMta} — hosted mailboxes, one POST per recipient to the
- *     MTA `/send/postbox` intake. Delivery outcomes arrive later by webhook;
+ *   - {@link dispatchViaMta} — hosted mailboxes: the finished message goes to
+ *     the MTA once (`/send/content`), then one POST per recipient names it on
+ *     the `/send/postbox` intake. Delivery outcomes arrive later by webhook;
  *     only synchronous refusals are recorded here.
  *   - {@link dispatchViaExternalWorker} — external mailboxes, a SINGLE POST to
  *     the mail-sync worker, which relays through the user's own SMTP.
@@ -26,17 +27,23 @@ import { logError, logEvent } from '../../lib/runtimeLog';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import { sealedBlobUrl } from '../../lib/sealedBlob';
-import { getMailSyncConfig } from '../mtaClient';
+import { getMailSyncConfig, type MtaConfig } from '../mtaClient';
 import { FETCH_TIMEOUTS, fetchWithTimeout } from '../../lib/fetchWithTimeout';
 import { mapWithConcurrency } from '../../lib/mapWithConcurrency';
 import type { DraftRow } from '../rfc822';
-import type { MtaSendRequest } from '@owlat/mta-protocol/send';
+import {
+	MAX_SEND_CONTENT_BYTES,
+	type MtaSendContentRequest,
+	type MtaSendRequest,
+} from '@owlat/mta-protocol/send';
+import { parseMessage } from '@owlat/mail-message';
+import { decideAfterUploadRefusal } from './decision';
 import type { SealedMime } from '../../e2ee/seal';
 import type { TransitionInput } from '../postboxOutboundLifecycle';
 
 /**
- * How many MTA intake POSTs one send keeps in flight. Each carries its own copy
- * of the message body (attachments included, up to ~14 MB of base64), so an
+ * How many MTA intake POSTs one send keeps in flight. A sealed message rides
+ * whole in each of them (attachments included, up to ~14 MB of base64), so an
  * unbounded fan-out over a long recipient list could exhaust the action's
  * memory; six covers the usual To/Cc/Bcc list in a single round.
  */
@@ -213,49 +220,164 @@ export async function dispatchViaExternalWorker(
 	);
 }
 
+/** One finished message on its way to the MTA, on the first attempt or a later one. */
+interface MtaDispatch {
+	mailMessageId: Id<'mailMessages'>;
+	fromAddress: string;
+	/** Still waiting for the MTA; `idx` is the position in the row's recipients. */
+	recipients: ReadonlyArray<{ idx: number; address: string }>;
+	/** The finished message, or null when `content` carries the sealed one. */
+	raw: Buffer | null;
+	/** The bodies the MTA screens, and sends itself when it cannot take `raw`. */
+	content: Pick<MtaSendRequest, 'subject' | 'html' | 'text' | 'amp' | 'sealedMimeBase64'>;
+	/** `content` and `headers` say everything `raw` does: one recipient, no files. */
+	isStructuredComplete: boolean;
+	headers: Record<string, string>;
+	allowedFromAddresses: string[];
+	/** The From domain is registered with the MTA: hold rather than send unsigned. */
+	requireDkimSignature: boolean;
+	mta: MtaConfig | null;
+	/** How many uploads of this message came back unanswered or refused before. */
+	attempt: number;
+}
+
 /**
- * POST to MTA /send for each recipient. We prefix the MTA messageId with
- * "pb-<mailMessagesId>-" so the bounce/sent webhook can look the row back up.
+ * Hand a just-built message to the MTA.
  *
- * When sealing applied, the complete PGP/MIME bytes pass through the MTA
- * unchanged; the placeholder Subject and ciphertext body are already inside
- * that envelope. When not sealed, the classic structured fields ride exactly
- * as before. (The external worker fetches the same stored `.eml` directly.)
+ * When sealing applied, the complete PGP/MIME bytes ride in every post; the
+ * placeholder Subject and ciphertext body are already inside that envelope.
+ * Otherwise the finished message is uploaded once and every post names it, so
+ * each recipient gets the files, the cid: images and the Cc list the author
+ * sees in the Sent copy. (The external worker fetches the same stored `.eml`.)
  */
 export async function dispatchViaMta(
 	ctx: ActionCtx,
-	params: {
+	params: Pick<
+		MtaDispatch,
+		'mailMessageId' | 'allowedFromAddresses' | 'requireDkimSignature' | 'mta'
+	> & {
 		draft: DraftRow;
 		sealed: SealedMime | null;
-		mailMessageId: Id<'mailMessages'>;
+		raw: Buffer;
 		recipients: string[];
 		rfc822MessageId: string;
 		inReplyToHeaderValue?: string;
 		referencesHeaderValue?: string;
-		allowedFromAddresses: string[];
-		/** The From domain is registered with the MTA: hold rather than send unsigned. */
-		requireDkimSignature: boolean;
-		mta: { baseUrl: string; apiKey: string } | null;
 	}
 ): Promise<void> {
-	const { draft, sealed, mailMessageId, mta } = params;
-	const dkimDomain = draft.fromAddress.split('@')[1] ?? 'localhost';
+	const { draft, sealed } = params;
+	await dispatchToMta(ctx, {
+		mailMessageId: params.mailMessageId,
+		fromAddress: draft.fromAddress,
+		recipients: params.recipients.map((address, idx) => ({ idx, address })),
+		raw: sealed ? null : params.raw,
+		content: sealed
+			? {
+					subject: sealed.outerSubject,
+					html: ' ',
+					sealedMimeBase64: Buffer.from(sealed.mime, 'utf-8').toString('base64'),
+				}
+			: {
+					subject: draft.subject || '(no subject)',
+					html: draft.bodyHtml || ' ',
+					text: draft.bodyText,
+					...(draft.bodyAmp ? { amp: draft.bodyAmp } : {}),
+				},
+		isStructuredComplete: params.recipients.length === 1 && draft.attachments.length === 0,
+		headers: {
+			'Message-ID': params.rfc822MessageId,
+			...(params.inReplyToHeaderValue ? { 'In-Reply-To': params.inReplyToHeaderValue } : {}),
+			...(params.referencesHeaderValue ? { References: params.referencesHeaderValue } : {}),
+			...(draft.isReadReceiptRequested ? { 'Disposition-Notification-To': draft.fromAddress } : {}),
+		},
+		allowedFromAddresses: params.allowedFromAddresses,
+		requireDkimSignature: params.requireDkimSignature,
+		mta: params.mta,
+		attempt: 0,
+	});
+}
 
-	const wireContent: Pick<
-		MtaSendRequest,
-		'subject' | 'html' | 'text' | 'amp' | 'sealedMimeBase64'
-	> = sealed
-		? {
-				subject: sealed.outerSubject,
-				html: ' ',
-				sealedMimeBase64: Buffer.from(sealed.mime, 'utf-8').toString('base64'),
-			}
-		: {
-				subject: draft.subject || '(no subject)',
-				html: draft.bodyHtml || ' ',
-				text: draft.bodyText,
-				...(draft.bodyAmp ? { amp: draft.bodyAmp } : {}),
-			};
+/** Dispatch a message whose upload failed before, from its stored `.eml`. */
+export async function redispatchViaMta(
+	ctx: ActionCtx,
+	params: Pick<
+		MtaDispatch,
+		| 'mailMessageId'
+		| 'fromAddress'
+		| 'recipients'
+		| 'allowedFromAddresses'
+		| 'requireDkimSignature'
+		| 'mta'
+		| 'attempt'
+	> & { raw: Buffer; recipientCount: number }
+): Promise<void> {
+	const { recipientCount, ...rest } = params;
+	const parsed = parseMessage(params.raw);
+	const references = [parsed.references ?? []].flat().join(' ');
+	const receiptTo = parsed.headers.get('disposition-notification-to');
+	await dispatchToMta(ctx, {
+		...rest,
+		content: {
+			subject: parsed.subject ?? '(no subject)',
+			html: parsed.html || ' ',
+			text: parsed.text,
+		},
+		isStructuredComplete: recipientCount === 1 && parsed.attachments.length === 0,
+		headers: {
+			...(parsed.messageId ? { 'Message-ID': parsed.messageId } : {}),
+			...(parsed.inReplyTo ? { 'In-Reply-To': parsed.inReplyTo } : {}),
+			...(references ? { References: references } : {}),
+			...(typeof receiptTo === 'string' ? { 'Disposition-Notification-To': receiptTo } : {}),
+		},
+	});
+}
+
+type ContentUpload = { contentId: string } | { status: number | null; detail: string };
+
+const decodeUploadAnswer = validatorDecoder(v.object({ contentId: v.string() }));
+
+/** Store the finished message with the MTA for the posts of these recipients. */
+async function uploadContent(
+	mta: MtaConfig,
+	raw: Buffer,
+	messageIds: string[],
+	correlation: Record<string, string>
+): Promise<ContentUpload> {
+	// Checked here too: past this size the upload itself could not be read.
+	if (raw.byteLength > MAX_SEND_CONTENT_BYTES) return { status: 413, detail: 'message too large' };
+	try {
+		const res = await fetchWithTimeout(
+			`${mta.baseUrl}/send/content`,
+			{
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${mta.apiKey}`,
+					...correlation,
+				},
+				body: JSON.stringify({
+					messageIds,
+					mimeBase64: raw.toString('base64'),
+				} satisfies MtaSendContentRequest),
+			},
+			FETCH_TIMEOUTS.mtaIntake
+		);
+		if (!res.ok) return { status: res.status, detail: (await res.text()).slice(0, 200) };
+		const answer = decodeUploadAnswer(await res.json());
+		if (answer.ok) return { contentId: answer.value.contentId };
+		return { status: null, detail: `unreadable answer (${answer.issue})` };
+	} catch (err) {
+		return { status: null, detail: err instanceof Error ? err.message : String(err) };
+	}
+}
+
+/**
+ * POST to MTA /send for each recipient. We prefix the MTA messageId with
+ * "pb-<mailMessagesId>-" so the bounce/sent webhook can look the row back up.
+ */
+async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
+	const { mailMessageId, mta } = send;
+	const dkimDomain = send.fromAddress.split('@')[1] ?? 'localhost';
 
 	if (!mta) {
 		logError(
@@ -267,18 +389,59 @@ export async function dispatchViaMta(
 	// One correlation id for the whole message, so every recipient's MTA job and
 	// webhook joins this send's log lines.
 	const correlationId = mintCorrelationId('pbx');
+	const correlation = correlationHeader(correlationId, 'pbx');
+	// Prefix lets the `pb-` branch of webhooks/dispatcher.ts parse the
+	// Convex mailMessages id out of the `payload.messageId` that
+	// webhooks/adapters/mta.ts reports on sent/bounced events. Matches the
+	// recipients[idx].mtaJobId written by the lifecycle's
+	// insert_mail_message effect.
+	const mtaMessageIdOf = (idx: number) => `pb-${mailMessageId}-${idx}`;
+
+	let contentId: string | undefined;
+	if (send.raw) {
+		const messageIds = send.recipients.map(({ idx }) => mtaMessageIdOf(idx));
+		const upload = await uploadContent(mta, send.raw, messageIds, correlation);
+		if ('contentId' in upload) {
+			contentId = upload.contentId;
+		} else {
+			const plan = decideAfterUploadRefusal({ ...upload, ...send });
+			logEvent(
+				'postbox.mta_content.refused',
+				{
+					messageId: mailMessageId,
+					correlationId,
+					outcome: plan.kind,
+					detail: { status: upload.status, error: upload.detail, attempt: send.attempt },
+				},
+				plan.kind === 'fail' ? 'error' : 'warn'
+			);
+			if (plan.kind === 'retry') {
+				// The recipients stay `queued`: the stored `.eml` is sent again.
+				await ctx.scheduler.runAfter(plan.delayMs, internal.mail.outbound.retryMtaDispatch, {
+					mailMessageId,
+					attempt: send.attempt + 1,
+				});
+				return;
+			}
+			if (plan.kind === 'fail') {
+				const { errorMessage, errorCode } = plan;
+				const input: TransitionInput = { to: 'failed', at: Date.now(), errorMessage, errorCode };
+				await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transitionRecipients, {
+					mailMessageId,
+					transitions: send.recipients.map(({ idx }) => ({ recipientIdx: idx, input })),
+				});
+				return;
+			}
+		}
+	}
 
 	// Every recipient is POSTed concurrently (up to POSTBOX_SEND_CONCURRENCY at
 	// once) instead of one after another: each POST is an independent intake
 	// with its own `pb-<id>-<idx>` job id, and each keeps its own outcome — a
 	// refusal or a network error still lands on that recipient's index alone.
-	await mapWithConcurrency(params.recipients, POSTBOX_SEND_CONCURRENCY, async (to, i) => {
-		// Prefix lets the `pb-` branch of webhooks/dispatcher.ts parse the
-		// Convex mailMessages id out of the `payload.messageId` that
-		// webhooks/adapters/mta.ts reports on sent/bounced events. Matches the
-		// recipients[idx].mtaJobId written by the lifecycle's
-		// insert_mail_message effect.
-		const mtaMessageId = `pb-${mailMessageId}-${i}`;
+	await mapWithConcurrency(send.recipients, POSTBOX_SEND_CONCURRENCY, async (recipient) => {
+		const { idx: i, address: to } = recipient;
+		const mtaMessageId = mtaMessageIdOf(i);
 		try {
 			const res = await fetchWithTimeout(
 				`${mta.baseUrl}/send/postbox`,
@@ -287,7 +450,7 @@ export async function dispatchViaMta(
 					headers: {
 						'Content-Type': 'application/json',
 						Authorization: `Bearer ${mta.apiKey}`,
-						...correlationHeader(correlationId, 'pbx'),
+						...correlation,
 					},
 					// The postbox intake wire, typed against its one declaration.
 					// `sealedMimeBase64`, `amp` and `allowedFromAddresses` exist on
@@ -298,19 +461,11 @@ export async function dispatchViaMta(
 					// dropping the ciphertext / the AMP part / the From allow-list.
 					body: JSON.stringify({
 						messageId: mtaMessageId,
-						from: draft.fromAddress,
+						from: send.fromAddress,
 						to,
-						...wireContent,
-						headers: {
-							'Message-ID': params.rfc822MessageId,
-							...(params.inReplyToHeaderValue
-								? { 'In-Reply-To': params.inReplyToHeaderValue }
-								: {}),
-							...(params.referencesHeaderValue ? { References: params.referencesHeaderValue } : {}),
-							...(draft.isReadReceiptRequested
-								? { 'Disposition-Notification-To': draft.fromAddress }
-								: {}),
-						},
+						...send.content,
+						...(contentId ? { contentId } : {}),
+						headers: send.headers,
 						// Same IP pool as system/API mail, but not the same queue: the
 						// MTA's /send/postbox route puts every job on the `postbox`
 						// lane (its own per-domain group), so a transactional burst to
@@ -319,8 +474,8 @@ export async function dispatchViaMta(
 						ipPool: 'transactional',
 						organizationId: 'postbox',
 						dkimDomain,
-						...(params.requireDkimSignature ? { requireDkimSignature: true } : {}),
-						allowedFromAddresses: params.allowedFromAddresses,
+						...(send.requireDkimSignature ? { requireDkimSignature: true } : {}),
+						allowedFromAddresses: send.allowedFromAddresses,
 					} satisfies MtaSendRequest),
 				},
 				FETCH_TIMEOUTS.mtaIntake

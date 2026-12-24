@@ -34,9 +34,9 @@ export const FETCH_TIMEOUTS = {
 	 */
 	internalPush: 10_000,
 	/**
-	 * One POST to the MTA's `/send/postbox` intake. The MTA validates and queues;
-	 * delivery happens later. The body can carry ~14 MB of base64 attachments,
-	 * hence more room than a control push.
+	 * One POST to the MTA's `/send/postbox` or `/send/content` intake. The MTA
+	 * validates and queues; delivery happens later. The body can carry ~14 MB of
+	 * base64 attachments, hence more room than a control push.
 	 */
 	mtaIntake: 30_000,
 	/**

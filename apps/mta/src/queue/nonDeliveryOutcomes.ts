@@ -23,6 +23,7 @@ import { applyEffects } from '../dispatch/effects.js';
 import type { PipelineResult } from '../dispatch/pipeline.js';
 import type { BasePhaseCtx } from '../dispatch/types.js';
 import { logger } from '../monitoring/logger.js';
+import { releaseJobContent } from './contentStore.js';
 import { releaseRoutingReservations } from './routingReservations.js';
 
 type DropResult = Extract<PipelineResult<BasePhaseCtx>, { kind: 'drop' }>;
@@ -88,7 +89,7 @@ export async function emitExpiredBounce(
 	await applyEffects(effects, deps);
 	// Nothing reached the wire, so holding the slot burns real capacity for the
 	// rest of the UTC day on exactly the warming IPs that can least afford it.
-	await releaseRoutingReservations(data, deps);
+	await settleUnsent(data, deps);
 }
 
 /**
@@ -156,7 +157,7 @@ export async function emitRunawayDeferBounce(
 	];
 
 	await applyEffects(effects, deps);
-	await releaseRoutingReservations(data, deps);
+	await settleUnsent(data, deps);
 }
 
 /**
@@ -238,7 +239,65 @@ export async function handleDrop(
 	await applyEffects(effects, deps);
 	// Every drop ends the message before any SMTP conversation,
 	// so the reserved warming slot and half-open probe were never consumed.
+	await settleUnsent(job, deps);
+}
+
+/**
+ * End a message whose stored content is gone. Waiting would not bring it back,
+ * so the author hears about it now. The recipient did nothing wrong: this is a
+ * failed send, not a bounce.
+ */
+export async function emitContentMissing(
+	job: ReservedJob<EmailJob>,
+	deps: { redis: Redis; config: MtaConfig },
+	domain: string,
+	providerKey: DestinationProviderKey
+): Promise<void> {
+	const data = job.data;
+	const message = 'The stored message is no longer available, so it was not sent';
+	logger.error({ messageId: data.messageId, to: data.to, domain }, message);
+	await applyEffects(
+		[
+			{
+				kind: 'log_delivery_event',
+				event: {
+					messageId: data.messageId,
+					to: data.to,
+					from: data.from,
+					orgId: data.organizationId,
+					status: 'expired',
+					domain,
+					provider: providerKey,
+					pool: data.ipPool,
+					reason: message,
+				},
+			},
+			{
+				kind: 'notify_convex',
+				event: {
+					event: 'failed',
+					messageId: data.messageId,
+					organizationId: data.organizationId,
+					deliveryDomain: data.deliveryDomain,
+					...(data.correlationId ? { correlationId: data.correlationId } : {}),
+					message,
+					errorCode: 'CONTENT_UNAVAILABLE',
+					timestamp: data.firstEnqueuedAt ?? job.timestamp,
+				},
+			},
+		],
+		deps
+	);
+	await settleUnsent(data, deps);
+}
+
+/** Hand back what a message reserved or stored when it ends without a delivery. */
+async function settleUnsent(
+	job: EmailJob,
+	deps: { redis: Redis; config: MtaConfig }
+): Promise<void> {
 	await releaseRoutingReservations(job, deps);
+	await releaseJobContent(deps.redis, job);
 }
 
 function buildDropEvent(

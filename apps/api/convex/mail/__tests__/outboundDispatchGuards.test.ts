@@ -7,6 +7,7 @@
  */
 
 import { convexTest } from 'convex-test';
+import { parseMessage } from '@owlat/mail-message';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
@@ -188,7 +189,7 @@ describe('mail/outbound · the MTA intake', () => {
 	async function intakeBody(t: T, draftId: Id<'mailDrafts'>): Promise<Record<string, unknown>> {
 		const fetchSpy = vi
 			.spyOn(globalThis, 'fetch')
-			.mockImplementation(async () => new Response('{}', { status: 200 }));
+			.mockImplementation(async () => Response.json({ contentId: 'c1' }));
 		await dispatch(t, draftId);
 		const call = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/send/postbox'));
 		expect(call).toBeDefined();
@@ -221,5 +222,145 @@ describe('mail/outbound · the MTA intake', () => {
 		const draftId = await seedDraft(t);
 		await registerDomain(t, 'ses');
 		expect(await intakeBody(t, draftId)).not.toHaveProperty('requireDkimSignature');
+	});
+});
+
+describe('mail/outbound · what the recipients of an unsealed message get', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.stubEnv('INSTANCE_SECRET', 'unit-test-instance-secret-value');
+		vi.stubEnv('MTA_INTERNAL_URL', 'https://mta.test');
+		vi.stubEnv('MTA_API_KEY', 'mta-key');
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
+
+	/** An MTA that keeps uploads and reports the message each accepted post sends. */
+	function fakeMta(uploadStatus: () => number = () => 200) {
+		const contents: string[] = [];
+		const posts: Array<{ to: string; messageId: string; html: string; mime?: string }> = [];
+		let uploads = 0;
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+			if (String(url).includes('/scan/')) return Response.json({ clean: true });
+			const body = JSON.parse(String(init?.body)) as Record<string, string>;
+			if (!String(url).endsWith('/send/content')) {
+				const { to, messageId, html, contentId } = body as Record<string, string>;
+				const mime = contentId === undefined ? undefined : contents[Number(contentId)];
+				posts.push({ to: to!, messageId: messageId!, html: html!, mime });
+				return Response.json({ success: true });
+			}
+			uploads += 1;
+			const status = uploadStatus();
+			if (status !== 200) return new Response('no', { status });
+			contents.push(Buffer.from(body['mimeBase64']!, 'base64').toString('latin1'));
+			return Response.json({ contentId: String(contents.length - 1) });
+		});
+		return { posts, uploads: () => uploads };
+	}
+
+	async function seedFullDraft(t: T) {
+		const draftId = await seedDraft(t);
+		await t.run(async (ctx) => {
+			const store = (content: string, type: string) =>
+				ctx.storage.store(new Blob([content], { type }));
+			await ctx.db.patch(draftId, {
+				ccAddresses: ['carol@b.test'],
+				bccAddresses: ['secret@c.test'],
+				bodyHtml: '<p>Hi <img data-inline-cid="logo@owlat"></p>',
+				attachments: [
+					{
+						storageId: await store('%PDF-1', 'application/pdf'),
+						filename: 'Angebot März.pdf',
+						contentType: 'application/pdf',
+						size: 6,
+						isInline: false,
+					},
+					{
+						storageId: await store('PNG', 'image/png'),
+						filename: 'logo.png',
+						contentType: 'image/png',
+						size: 3,
+						isInline: true,
+						contentId: 'logo@owlat',
+					},
+				],
+			});
+		});
+		return draftId;
+	}
+	const outboundOf = async (t: T) =>
+		(await t.run((ctx) => ctx.db.query('mailMessages').first()))!.outbound!;
+
+	it('is the message in the Sent folder: files, inline images and every visible recipient', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta();
+		const { sent } = await dispatch(t, await seedFullDraft(t));
+
+		expect(mta.posts.map((post) => post.to)).toEqual([
+			'bob@b.test',
+			'carol@b.test',
+			'secret@c.test',
+		]);
+		expect(mta.uploads()).toBe(1);
+		for (const { mime } of mta.posts) {
+			const received = parseMessage(mime ?? '');
+			expect(received.messageId).toBe(`<${sent[0]!.rfc822MessageId}>`);
+			expect(received.to).toMatchObject({ text: 'bob@b.test' });
+			expect(received.cc).toMatchObject({ text: 'carol@b.test' });
+			expect(mime).not.toContain('secret@c.test');
+			expect(received.html).toContain('cid:logo@owlat');
+			expect(
+				received.attachments.map((part) => [part.filename, part.content.toString(), part.contentId])
+			).toEqual([
+				['logo.png', 'PNG', 'logo@owlat'],
+				['Angebot März.pdf', '%PDF-1', undefined],
+			]);
+		}
+	});
+
+	it('waits for an MTA that cannot take the finished message yet, then sends it whole', async () => {
+		const t = convexTest(schema, modules);
+		let status = 404;
+		const mta = fakeMta(() => status);
+		await dispatch(t, await seedFullDraft(t));
+		expect(mta.posts).toEqual([]);
+		expect((await outboundOf(t)).state).toBe('queued');
+
+		status = 200;
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(mta.posts.map((post) => post.to)).toEqual([
+			'bob@b.test',
+			'carol@b.test',
+			'secret@c.test',
+		]);
+		const received = parseMessage(mta.posts[0]!.mime ?? '');
+		expect(received.attachments).toHaveLength(2);
+		expect(mta.posts[0]!.html).toBe(received.html);
+	});
+
+	it('tells the author when the MTA never took it', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(() => 503);
+		await dispatch(t, await seedFullDraft(t));
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(mta.uploads()).toBe(8);
+		expect(mta.posts).toEqual([]);
+		const outbound = await outboundOf(t);
+		expect(outbound.state).toBe('failed');
+		expect(outbound.recipients[0]).toMatchObject({ errorCode: 'MTA_UNAVAILABLE' });
+	});
+
+	it('lets an MTA without the upload compose a plain message to one person', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(() => 404);
+		await dispatch(t, await seedDraft(t));
+		expect(mta.posts).toEqual([expect.objectContaining({ to: 'bob@b.test', mime: undefined })]);
+		expect(mta.posts[0]!.html).toContain('Hi Bob');
 	});
 });

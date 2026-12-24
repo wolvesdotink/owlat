@@ -50,6 +50,12 @@ export interface EmailJob {
 	 */
 	sealedMimeBase64?: string;
 	/**
+	 * The finished message in the shared store (`queue/contentStore.ts`). When
+	 * present the SMTP sender signs and sends those bytes; `subject`, `html` and
+	 * `text` are what content screening reads.
+	 */
+	contentId?: string;
+	/**
 	 * AMP4Email content. When present, delivered as a `text/x-amp-html`
 	 * alternative part so AMP-capable clients (Gmail, Yahoo, Mail.ru) render
 	 * the interactive version; everyone else falls through to the HTML part.
