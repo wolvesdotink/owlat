@@ -1001,6 +1001,17 @@ describe('what the recipients of a submitted message get', () => {
 		expect(await contentKeys(receiptRedis as unknown as RealRedis)).toEqual([]);
 	});
 
+	it('gets the date of its job when the client sent none, for each attempt', async () => {
+		const { queue, receiptRedis } = await dataCall(message, auth, { recipients: ['b@x.com'] });
+		const job = queue.add.mock.calls[0]![0].data;
+		const compose = () => prepareSignedMessage(job, composeConfig, receiptRedis as never);
+		const first = (await compose()).signedBytes.toString('latin1');
+		expect(first.match(/^Date: .* \+0000\r$/gm)).toEqual([
+			`Date: ${new Date(job.firstEnqueuedAt).toUTCString().replace('GMT', '+0000')}\r`,
+		]);
+		expect((await compose()).signedBytes.toString('latin1')).toBe(first);
+	});
+
 	it('is deferred with a reason while the message store is full', async () => {
 		await new Redis().set('mta:{content}:total', String(CONTENT_STORE_MAX_BYTES));
 		const { reply, queue } = await dataCall(message, auth, { recipients });

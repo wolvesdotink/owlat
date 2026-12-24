@@ -1,6 +1,6 @@
 /** Attachment checks shared by `/scan/attachment` and SMTP submission. */
 
-import { validateFile } from '@owlat/email-scanner/files';
+import { isExecutableExtension, validateFile } from '@owlat/email-scanner/files';
 import { createClamClient, type ClamClient } from '@owlat/email-scanner/clamav';
 import type { MtaConfig } from '../config.js';
 import { logger } from '../monitoring/logger.js';
@@ -55,7 +55,13 @@ export function createFileCheck(config: Pick<MtaConfig, 'clamav'>): FileCheck {
 	const clam = lazyClamClient(config);
 	return async (filename, bytes) => {
 		const type = validateFileBytes(filename, bytes);
-		if (type.dangerousType) return type.reason ?? 'Dangerous file type';
+		// An installer shares its first bytes with Outlook messages (.msg), slide
+		// shows (.pps) and Visio drawings (.vsd), so there the name decides.
+		const isOtherOle2 =
+			type.detectedType === 'application/x-msi' &&
+			/\.[a-z0-9]+$/i.test(filename) &&
+			!isExecutableExtension(filename);
+		if (type.dangerousType && !isOtherOle2) return type.reason ?? 'Dangerous file type';
 		const scan = await clam().scan(bytes);
 		if (scan.skipped) logger.warn({ error: scan.error }, 'ClamAV scan skipped — failing open');
 		return scan.skipped || scan.clean ? null : `Malware detected: ${scan.virus}`;

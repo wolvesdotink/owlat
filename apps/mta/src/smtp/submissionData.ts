@@ -108,11 +108,7 @@ export function buildOnData(
 			if (!identity.ok) {
 				return { code: 554, enhanced: '5.5.4', text: identity.message };
 			}
-			const submitted = prepareSubmittedMessage(
-				message,
-				identity.fingerprint.slice(0, 32),
-				new Date()
-			);
+			const submitted = prepareSubmittedMessage(message, identity.fingerprint.slice(0, 32));
 			if (!submitted.ok) return { code: 554, enhanced: '5.6.0', text: submitted.error };
 			const { fromAddress } = submitted;
 			const fromDomain = emailDomain(fromAddress);
