@@ -801,6 +801,7 @@ import type * as files_processFileDecision from "../files/processFileDecision.js
 import type * as files_processing from "../files/processing.js";
 import type * as forms__helpers from "../forms/_helpers.js";
 import type * as forms_apiHttp from "../forms/apiHttp.js";
+import type * as forms_confirmationQueue from "../forms/confirmationQueue.js";
 import type * as forms_endpoints from "../forms/endpoints.js";
 import type * as forms_pendingConfirmations from "../forms/pendingConfirmations.js";
 import type * as forms_submission from "../forms/submission.js";
@@ -3017,6 +3018,7 @@ declare const fullApi: ApiFromModules<{
 }> & ApiFromModules<{
 	"forms/_helpers": typeof forms__helpers;
 	"forms/apiHttp": typeof forms_apiHttp;
+	"forms/confirmationQueue": typeof forms_confirmationQueue;
 	"forms/endpoints": typeof forms_endpoints;
 	"forms/pendingConfirmations": typeof forms_pendingConfirmations;
 	"forms/submission": typeof forms_submission;

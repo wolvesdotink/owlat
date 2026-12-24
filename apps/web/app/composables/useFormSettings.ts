@@ -338,9 +338,8 @@ export function useFormSettings() {
 			})
 			.join('\n');
 
-		const honeypotHtml = form.honeypotFieldName
-			? `\n  <!-- Honeypot field for spam prevention (keep hidden) -->\n  <input type="text" name="${form.honeypotFieldName}" style="display:none" tabindex="-1" autocomplete="off">`
-			: '';
+		// `_hp_field` is the name forms/submission.ts checks when the form sets none.
+		const honeypotHtml = `\n  <!-- Honeypot field for spam prevention (keep hidden) -->\n  <input type="text" name="${form.honeypotFieldName || '_hp_field'}" style="display:none" tabindex="-1" autocomplete="off">`;
 
 		return `<form action="${formUrl}" method="POST">
 ${fieldHtml}${honeypotHtml}

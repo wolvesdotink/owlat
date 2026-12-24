@@ -30,6 +30,8 @@ import { recordUploadedBlob } from './uploadFixtures.testlib';
 import { api } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { createTestTopic, createTestContact } from './factories';
+import { expectScheduledFailure } from './helpers/scheduledFailures';
+import { rateLimiter } from '../lib/rateLimiter';
 import type * as SessionOrganizationModule from '../lib/sessionOrganization';
 
 // Mutable mocked session — role flips between admin (owner/admin) and editor so
@@ -283,6 +285,71 @@ describe('submitForm (POST /forms/{formId})', () => {
 			const rows = await ctx.db.query('formSubmissions').collect();
 			expect(rows).toHaveLength(0);
 		});
+	});
+
+	it('answers 429 while a day of confirmation mail is waiting, until the form is turned off and on', async () => {
+		const t = setupTest();
+		process.env['SITE_URL'] = 'https://app.example.com';
+		expectScheduledFailure('contacts/confirmationEmail:sendConfirmationEmail');
+		const formId = await seedForm(t, { doubleOptIn: true });
+		await t.run(async (ctx) => {
+			// The state a flood leaves: the bucket's burst spent and a full queue.
+			await rateLimiter.limit(ctx, 'formConfirmationMail', { key: formId, count: 100 });
+			await ctx.db.patch(formId, {
+				confirmationsDelayedUntil: Date.now() + 25 * 60 * 60 * 1000,
+			});
+		});
+		const post = () =>
+			t.fetch(`/forms/${formId}`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ email: 'visitor@example.com' }),
+			});
+
+		const refused = await post();
+		expect(refused.status).toBe(429);
+		expect(await refused.json()).toMatchObject({
+			error: { category: 'rate_limited', data: { reason: 'confirmation_queue_full' } },
+		});
+
+		await t.mutation(api.forms.endpoints.update, { formEndpointId: formId, isActive: false });
+		await t.mutation(api.forms.endpoints.update, { formEndpointId: formId, isActive: true });
+
+		// The queue is gone and the bucket is fresh, so this mail does not wait.
+		const accepted = await post();
+		expect(accepted.status).toBe(200);
+		await t.run(async (ctx) => {
+			const form = await ctx.db.get(formId);
+			expect(form?.confirmationsDroppedAt).toBeTypeOf('number');
+			expect(form?.confirmationsDelayedUntil).toBe(form?.confirmationsDroppedAt);
+			const jobs = await ctx.db.system.query('_scheduled_functions').collect();
+			expect(jobs.filter((job) => job.name.includes('sendDelayed'))).toHaveLength(0);
+		});
+	});
+
+	it('lists no send time for a confirmation mail that was dropped while it waited', async () => {
+		const t = setupTest();
+		const formId = await seedForm(t, { doubleOptIn: true });
+		await t.run(async (ctx) => {
+			await ctx.db.patch(formId, { confirmationsDroppedAt: 2_000 });
+			// Sent before the drop, waiting at the drop, and signed up after it.
+			for (const [submittedAt, confirmationEmailSentAt] of [
+				[1_000, 1_000],
+				[1_000, 3_000],
+				[2_500, 3_000],
+			] as const) {
+				await ctx.db.insert('formSubmissions', {
+					formEndpointId: formId,
+					data: { email: 'visitor@example.com' },
+					status: 'pending_confirmation',
+					submittedAt,
+					confirmationEmailSentAt,
+				});
+			}
+		});
+
+		const rows = await t.query(api.forms.endpoints.getSubmissions, { formEndpointId: formId });
+		expect(rows.map((row) => row.confirmationEmailSentAt)).toEqual([3_000, undefined, 1_000]);
 	});
 
 	it('refuses submissions (403) without writing a row while the forms feature is off', async () => {

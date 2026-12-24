@@ -39,7 +39,12 @@ import {
 export async function requestConfirmation(
 	ctx: MutationCtx,
 	contact: Doc<'contacts'>,
-	args: { now: number; siteUrl: string | undefined }
+	args: {
+		now: number;
+		siteUrl: string | undefined;
+		/** The public form asking; its mail cap then applies. */
+		formEndpointId?: Id<'formEndpoints'>;
+	}
 ): Promise<string> {
 	const tokenCandidate = nanoid(32);
 	await ctx.runMutation(internal.contacts.doiLifecycle.transition, {
@@ -50,6 +55,7 @@ export async function requestConfirmation(
 			token: tokenCandidate,
 			ttlMs: DOI_TOKEN_TTL_MS,
 			...(args.siteUrl ? { siteUrl: args.siteUrl } : {}),
+			...(args.formEndpointId ? { formEndpointId: args.formEndpointId } : {}),
 			...(contact.doiStatus === 'confirmed' ? { reopen: true } : {}),
 		},
 	});
@@ -85,6 +91,8 @@ export async function subscribeOne(
 		 */
 		forceDoi?: boolean;
 		siteUrl: string | undefined;
+		/** The public form the signup came through, for its confirmation mail cap. */
+		formEndpointId?: Id<'formEndpoints'>;
 		now: number;
 	}
 ): Promise<SubscribeOneResult> {
@@ -185,6 +193,7 @@ export async function subscribeOne(
 	const doiToken = await requestConfirmation(ctx, contact, {
 		now: args.now,
 		siteUrl: args.siteUrl,
+		formEndpointId: args.formEndpointId,
 	});
 
 	return {

@@ -4592,6 +4592,10 @@
 			}
 		},
 		"forms": {
+			"confirmationQueueNotice": {
+				"past": "This form last had confirmation emails waiting until {time}, because many people signed up at once.",
+				"waiting": "More people signed up than this form may email at once. The remaining confirmation emails go out one a minute, the last around {time}. If the signups look like an attack, turn the form off: that cancels the waiting emails."
+			},
 			"fieldsEditor": {
 				"addField": "Add field",
 				"help": "Each field becomes an input in the embedded form. {firstName} and {lastName} keys map onto the contact; {email} is required.",
@@ -4612,6 +4616,7 @@
 			},
 			"submissionsPanel": {
 				"confirmationSent": "Confirmation email sent {time}",
+				"confirmationWaiting": "Confirmation email waiting, goes out {time}",
 				"empty": "No submissions yet.",
 				"statuses": {
 					"duplicate": "duplicate",

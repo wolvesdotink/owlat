@@ -12,7 +12,7 @@ import FormsPage from '../forms.vue';
 import { installNuxtStubs, mountDashboardPage, queryResult } from '~/__tests__/a11y';
 import { i18nStubs } from '~/__tests__/i18n';
 import { useFormSettings } from '~/composables/useFormSettings';
-import { formatDate } from '~/utils/formatters';
+import { formatDate, formatDateTime } from '~/utils/formatters';
 
 const FORMS = [
 	{
@@ -118,6 +118,32 @@ describe('forms admin page', () => {
 			'embed-form_news'
 		);
 		wrapper.unmount();
+	});
+
+	it('warns on the collapsed card while confirmation emails wait for the cap', () => {
+		vi.useFakeTimers({ now: Date.parse('2026-09-02T10:00:00Z') });
+		const delayedUntil = Date.parse('2026-09-02T10:30:00Z');
+		vi.stubGlobal('useOrganizationQuery', () =>
+			queryResult([{ ...FORMS[0], confirmationsDelayedUntil: delayedUntil }])
+		);
+		const wrapper = mountPage();
+		expect(wrapper.get('[role="status"]').text()).toContain(formatDateTime(delayedUntil));
+		wrapper.unmount();
+
+		// Turning the form off ends the queue, also on a clock that lags behind.
+		vi.stubGlobal('useOrganizationQuery', () =>
+			queryResult([
+				{
+					...FORMS[0],
+					confirmationsDelayedUntil: delayedUntil,
+					confirmationsDroppedAt: delayedUntil,
+				},
+			])
+		);
+		const dropped = mountPage();
+		expect(dropped.find('[role="status"]').exists()).toBe(false);
+		dropped.unmount();
+		vi.useRealTimers();
 	});
 
 	it('toggles the endpoint from its switch without expanding it', async () => {

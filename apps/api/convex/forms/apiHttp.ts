@@ -123,6 +123,14 @@ export const submitForm = publicTokenEndpoint(
 					status: 404,
 				};
 			}
+			if (outcome.reason === 'confirmation_queue_full') {
+				return {
+					ok: false,
+					reason: 'confirmation_queue_full',
+					message: 'This form is receiving too many signups right now. Please try again later.',
+					status: 429,
+				};
+			}
 			return {
 				ok: false,
 				reason: 'form_inactive',
