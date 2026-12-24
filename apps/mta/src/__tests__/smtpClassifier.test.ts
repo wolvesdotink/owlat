@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { parseReply } from '@owlat/smtp-client';
-import { classifySmtpResponse, MAX_GREYLIST_DELAY_MS } from '@owlat/shared/smtpClassifier';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
+
+/** The longest wait a receiver can ask for: one hour. */
+const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
 
 describe('Enhanced SMTP response classifier', () => {
 	describe('provider feedback signatures', () => {

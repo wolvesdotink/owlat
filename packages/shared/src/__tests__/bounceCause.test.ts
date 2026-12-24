@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-	causeCodeOf,
-	enhancedCodeCause,
 	readSmtpReply,
 	relayBounceCause,
+	reportedRefusalCause,
 	smtpReplyEnhancedCode,
 } from '../bounceCause';
 
-describe('enhancedCodeCause', () => {
+describe('the party an enhanced code names', () => {
 	it.each([
 		['5.1.1', 'recipient'],
 		['5.2.2', 'recipient'],
@@ -15,11 +14,14 @@ describe('enhancedCodeCause', () => {
 		['5.7.1', 'sender'],
 		['4.7.26', 'sender'],
 		['5.7.13', 'recipient'],
-		['5.0.0', undefined],
-		['4.4.7', undefined],
-		['not-a-code', undefined],
-	] as const)('%s → %s', (code, cause) => {
-		expect(enhancedCodeCause(code)).toBe(cause);
+	] as const)('%s names the %s, whatever the relay left open', (status, cause) => {
+		expect(relayBounceCause('address-failed', { status })).toBe(cause);
+		expect(relayBounceCause('unattributed', { status })).toBe(cause);
+	});
+
+	it.each(['5.0.0', '4.4.7', 'not-a-code'])('%s names nobody', (status) => {
+		expect(relayBounceCause('address-failed', { status })).toBe('recipient');
+		expect(relayBounceCause('unattributed', { status })).toBe('sender');
 	});
 });
 
@@ -55,15 +57,18 @@ describe('readSmtpReply', () => {
 	);
 });
 
-describe('causeCodeOf', () => {
+describe('the code that decides a reported refusal', () => {
+	const cause = (status: string | undefined, diagnostic: string) =>
+		reportedRefusalCause(status, readSmtpReply(diagnostic));
+
 	it('keeps a specific Status', () => {
-		expect(causeCodeOf('5.1.1', readSmtpReply('smtp; 550 5.7.1 blocked'))).toBe('5.1.1');
+		expect(cause('5.1.1', 'smtp; 550 5.7.1 blocked')).toBe('recipient');
 	});
 
-	it('reads the remote reply behind a generic X.0.0 Status', () => {
-		expect(causeCodeOf('5.0.0', readSmtpReply('smtp; 554 5.7.1 blocked'))).toBe('5.7.1');
-		expect(causeCodeOf('5.0.0', readSmtpReply('smtp; 550 user unknown'))).toBe('5.0.0');
-		expect(causeCodeOf(undefined, readSmtpReply('smtp; 550 5.1.1 user unknown'))).toBe('5.1.1');
+	it('reads the remote reply behind a generic or absent Status', () => {
+		expect(cause('5.0.0', 'smtp; 554 5.7.1 no reason given')).toBe('sender');
+		expect(cause('5.0.0', 'smtp; 550 user unknown')).toBe('recipient');
+		expect(cause(undefined, 'smtp; 550 5.1.1 blocked by policy')).toBe('recipient');
 	});
 });
 

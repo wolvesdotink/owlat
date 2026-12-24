@@ -41,7 +41,7 @@ const SENDER_ADDRESS_DETAILS: ReadonlySet<number> = new Set([7, 8]);
  * What an enhanced status code alone says about the cause, or `undefined` when
  * the code names neither party (X.0.x, X.3.x, X.4.x, X.5.x, X.6.x).
  */
-export function enhancedCodeCause(enhancedCode: string | undefined): BounceCause | undefined {
+function enhancedCodeCause(enhancedCode: string | undefined): BounceCause | undefined {
 	if (enhancedCode === undefined) return undefined;
 	const match = /^[245]\.(\d{1,3})\.(\d{1,3})$/.exec(enhancedCode);
 	if (!match) return undefined;
@@ -145,10 +145,7 @@ export function reportedRefusalCause(
  * remote server gave. A specific status is authoritative; a generic `X.0.0`
  * names nobody, so the remote server's own code decides.
  */
-export function causeCodeOf(
-	status: string | undefined,
-	reply: SmtpReply | undefined
-): string | undefined {
+function causeCodeOf(status: string | undefined, reply: SmtpReply | undefined): string | undefined {
 	const specific = status !== undefined && /^[245]\.\d{1,3}\.\d{1,3}$/.test(status);
 	if (specific && !/^[245]\.0\.0$/.test(status)) return status;
 	return reply?.enhancedCode ?? (specific ? status : undefined);

@@ -449,7 +449,7 @@ const DEFAULT_GREYLIST_DELAY_MS = 120_000;
  * can still be lengthened to the shipped 4-hour pressure ceiling, and at hourly
  * rungs a message still gets ~96 attempts inside its four-day lifetime.
  */
-export const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
+const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
 
 interface GreylistDelay {
 	delayMs: number;

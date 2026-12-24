@@ -89,12 +89,14 @@ import type { MtaConfig } from '../../config.js';
 import type { CtxWithProviderPressure } from '../../dispatch/types.js';
 import { createOwlatHostConfig } from '../../__tests__/helpers/fixtures.js';
 import { deferBudgetKey, MAX_DEFER_SUCCESSORS_PER_MESSAGE } from '../deferBudget.js';
-import { MAX_GREYLIST_DELAY_MS } from '@owlat/shared/smtpClassifier';
 import { generateKeyPairSync } from 'crypto';
 import { clearCache as clearDkimCache, setDkimKey } from '../../smtp/dkimStore.js';
 import { DkimSignatureUnavailableError, clearDkimPublicationCache } from '../../smtp/dkim.js';
 import { readDkimSigningHolds } from '../../smtp/dkimSigningHold.js';
 import { ContentMissingError, putContent, UPLOAD_HOLD_MS } from '../contentStore.js';
+
+/** The longest wait a receiver can ask for: one hour. */
+const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
 
 const createConfig = (overrides: Partial<MtaConfig> = {}): MtaConfig =>
 	createOwlatHostConfig({ maxMessageAgeMs: 4 * 24 * 60 * 60 * 1000, ...overrides });
