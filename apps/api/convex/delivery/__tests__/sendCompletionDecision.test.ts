@@ -163,12 +163,15 @@ describe('planCompletionOutcome', () => {
 			envelopeInput,
 			retryState: retryState(NOW),
 		});
-		expect(planFor(acceptanceUnknown(EXPIRED)).step).toEqual({
-			kind: 'failByProviderMessageId',
-			providerMessageId: 'mta-1',
-			errorMessage: 'MTA intake acceptance could not be confirmed before the delivery deadline',
-			errorCode: 'MTA_ACCEPTANCE_UNCONFIRMED',
-		});
+		// The second one is still in time, but its next replay would not be.
+		for (const startedAt of [EXPIRED, EXPIRED + 120_000]) {
+			expect(planFor(acceptanceUnknown(startedAt)).step).toEqual({
+				kind: 'failByProviderMessageId',
+				providerMessageId: 'mta-1',
+				errorMessage: 'MTA intake acceptance could not be confirmed before the delivery deadline',
+				errorCode: 'MTA_ACCEPTANCE_UNCONFIRMED',
+			});
+		}
 	});
 
 	it('refuses a re-entry without a stored envelope, but not a terminal one', () => {
