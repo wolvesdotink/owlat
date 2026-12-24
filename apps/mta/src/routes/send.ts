@@ -489,7 +489,7 @@ export function createSendHandler(
 				dedupKey,
 				reservedReceipt
 			);
-			// No job took the content over, and the producer ends this send here.
+			// No job took the content over; a producer that tries again uploads it again.
 			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
 			if (err instanceof ContentStoreFullError) return refuse(c, STORE_FULL_REFUSAL, 503);
