@@ -261,6 +261,16 @@ describe('recipients and the sending mailbox', () => {
 		).toEqual(['a@x.test', 'b@x.test', 'c@x.test', 'd@x.test']);
 	});
 
+	it('counts spellings of one address as one recipient, and keeps the first', () => {
+		expect(
+			dispatchRecipients({
+				toAddresses: ['Ines@x.test', 'ines@x.test'],
+				ccAddresses: ['INES@X.test', 'b@x.test'],
+				bccAddresses: ['iNes@x.test'],
+			})
+		).toEqual(['Ines@x.test', 'b@x.test']);
+	});
+
 	it('sends through the send-as mailbox when one is chosen', () => {
 		expect(sendingMailboxId({ mailboxId: THREAD_MAILBOX, sendAsMailboxId: PERSONAL_MAILBOX })).toBe(
 			PERSONAL_MAILBOX

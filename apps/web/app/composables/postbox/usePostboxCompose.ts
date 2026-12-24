@@ -18,13 +18,11 @@
  */
 
 import type { FunctionReturnType } from 'convex/server';
-import type { OperationError } from '@owlat/shared/operationError';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import type { EditorBlock } from '@owlat/email-builder';
 import type { MailboxComposerTarget } from '~/utils/composerTarget';
 import { postboxUndoSendDelayMsArg } from '~/utils/postboxUndoSendWindow';
-import { freshDraftGaps, isDraftGapsRefusal } from '~/utils/answerDraft';
 import {
 	usePostboxComposeAttachments,
 	type ComposerAttachment,
@@ -40,6 +38,7 @@ import {
 } from './usePostboxComposeRow';
 import { usePostboxComposeOfflineSend } from './usePostboxComposeOfflineSend';
 import { createSendNetworkClaim, usePostboxComposeSend } from './usePostboxComposeSend';
+import { usePostboxComposeSendRefusals } from './usePostboxComposeSendRefusals';
 import { usePostboxComposeSignatures } from './usePostboxComposeSignatures';
 import { usePostboxOfflineOutbox } from './usePostboxOfflineOutbox';
 import { usePostboxSettings } from './usePostboxSettings';
@@ -178,18 +177,13 @@ export function usePostboxCompose(seed: ComposerSeed, options: ComposeOptions = 
 	const discardDraft = useBackendOperation(api.mail.drafts.discard, {
 		label: () => t('shared.postbox.usePostboxCompose.discardOperation'),
 	});
-	// An AI draft with a `[[...]]` gap left: Send is disabled for that already,
-	// so this is a race (a gap typed in the last moment); say it the same way.
-	const { showToast } = useToast();
-	const claimGapRefusal = (op: OperationError): boolean => {
-		if (!isDraftGapsRefusal(op)) return false;
-		const count = Math.max(1, freshDraftGaps(bodyHtml.value).length);
-		showToast(t('components.postbox.postboxComposerFooter.gapsLeft', { count }, count), 'error');
-		return true;
-	};
+	const refusals = usePostboxComposeSendRefusals({
+		bodyHtml,
+		recipients: [toAddresses, ccAddresses, bccAddresses],
+	});
 	const sendDraft = useBackendOperation(api.mail.drafts.send, {
 		label: () => t('shared.postbox.usePostboxCompose.sendOperation'),
-		onError: (op) => sendNetwork.claim(op) || claimGapRefusal(op),
+		onError: (op) => sendNetwork.claim(op) || refusals.claim(op),
 	});
 	const cancelPending = useBackendOperation(api.mail.drafts.cancelPendingSend, {
 		label: () => t('shared.postbox.usePostboxCompose.undoSendOperation'),
@@ -299,6 +293,7 @@ export function usePostboxCompose(seed: ComposerSeed, options: ComposeOptions = 
 			attachments,
 			lastSavedAt,
 			isGapGuarded,
+			sendLimitHit: refusals.sendLimitHit,
 		},
 		touched,
 		options.beforeReady,
@@ -480,6 +475,7 @@ export function usePostboxCompose(seed: ComposerSeed, options: ComposeOptions = 
 		lastSavedAt,
 		draftMirror,
 		draftNotice,
+		sendLimitNotice: refusals.sendLimitNotice,
 		bodyPending,
 		retryLoad: () => row.hydration.retry(),
 		parkable: row.parkable,

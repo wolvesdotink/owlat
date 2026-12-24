@@ -7,6 +7,7 @@ import {
 	mailApprovedSendValidator,
 	mailDraftAttachmentValidator,
 	mailDraftExpectedAttachmentValidator,
+	mailboxSendLimitHitValidator,
 	mailSnippetVariableValidator,
 	savedReplyAttachmentValidator,
 } from '../lib/validators/mailContent';
@@ -162,6 +163,9 @@ export const mailCompositionTables = {
 		// mail up to then is archived (mail/replyDone.ts) and anything newer stays.
 		// Per send: set or cleared by `drafts.send`, cleared on every revert.
 		doneOnSendAt: v.optional(v.number()),
+		// Set when the mailbox's sending limit put this draft back instead of
+		// sending it. Cleared by the next send and by every other revert.
+		sendLimitHit: v.optional(mailboxSendLimitHitValidator),
 
 		// Idempotency key for offline-outbox replays: the queued outbox
 		// item's client-generated id, threaded through `drafts.create` so a

@@ -10,6 +10,7 @@ import { ref } from 'vue';
 
 import PostboxDraftList from '../PostboxDraftList.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import { formatDateTime } from '~/utils/formatters';
 
 vi.mock('@owlat/api', () => ({
 	api: {
@@ -73,7 +74,7 @@ const draft = (over: Record<string, unknown>) => ({
 function mountList(props: Record<string, unknown> = { mailboxId: 'mbx_1' }) {
 	return mount(PostboxDraftList, {
 		props: props as never,
-		global: { plugins: [createTestI18n()] },
+		global: { plugins: [createTestI18n()], mocks: { formatDateTime } },
 	});
 }
 
@@ -108,6 +109,19 @@ describe('PostboxDraftList', () => {
 		expect(wrapper.text()).toContain('Support');
 		await wrapper.get('button').trigger('click');
 		expect(composeOpen).toHaveBeenCalledWith({ mailboxId: 'mbx_2', draftId: 'draft_2' });
+	});
+
+	it('marks a draft the sending limit put back, with the time only while it lasts', () => {
+		const hit = { window: 'hour', limit: 500 };
+		drafts.value = [
+			draft({ _id: 'waiting', sendLimitHit: { ...hit, retryAt: Date.now() + 3_600_000 } }),
+			draft({ _id: 'over', sendLimitHit: { ...hit, retryAt: Date.now() - 1 } }),
+			draft({ _id: 'plain' }),
+		];
+		const lines = mountList().findAll('[data-testid="draft-send-limit"]');
+		expect(lines).toHaveLength(2);
+		expect(lines[0]!.text()).toMatch(/^Not sent: sending limit reached\. Send again from .*\d/);
+		expect(lines[1]!.text()).toBe('Not sent: sending limit reached');
 	});
 
 	it('shows a failed read with a retry instead of an empty folder', async () => {

@@ -65,6 +65,7 @@ const ROUTES = [
 	{ path: '/webhooks/mta-inbound', windowSeconds: 300, body: { event: 'unsupported.kind' } },
 	{ path: '/webhooks/mta-tls-report', windowSeconds: 60, body: { attachments: [] } },
 	{ path: '/webhooks/mta-verify-credential', windowSeconds: 60, body: {} },
+	{ path: '/webhooks/mta-mailbox-allowance', windowSeconds: 60, body: {} },
 	{ path: '/webhooks/mta-worker-report', windowSeconds: 60, body: {} },
 ] as const;
 

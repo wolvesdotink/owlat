@@ -19,7 +19,7 @@ import type { MtaSendRequest } from '@owlat/mta-protocol/send';
 import { CORRELATION_HEADER } from '@owlat/shared/correlation';
 import { mtaSendProvider, resolveMtaRoutingDecision } from '../mta';
 import { resolveSendTransport } from '../transports';
-import { forwardToTarget } from '../../../mail/deliveryHooks';
+import { forwardToTarget } from '../../../mail/forwardDelivery';
 import type { DispatchExtrasInput } from '../types';
 
 const GOVERNED = JSON.parse(GOVERNED_SEND_REQUEST_BYTES) as MtaSendRequest;

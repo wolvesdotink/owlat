@@ -224,3 +224,13 @@ export const mailApprovedSendValidator = v.object({
 	),
 });
 export type MailApprovedSend = Infer<typeof mailApprovedSendValidator>;
+
+// Why a mailbox's sending limit refused a send (mail/sendingLimit.ts): the
+// window that is full, its limit in recipients, and when the mailbox can send
+// again. No `retryAt` when the one message has more recipients than the limit.
+export const mailboxSendLimitHitValidator = v.object({
+	window: v.union(v.literal('hour'), v.literal('day')),
+	limit: v.number(),
+	retryAt: v.optional(v.number()),
+});
+export type MailboxSendLimitHit = Infer<typeof mailboxSendLimitHitValidator>;

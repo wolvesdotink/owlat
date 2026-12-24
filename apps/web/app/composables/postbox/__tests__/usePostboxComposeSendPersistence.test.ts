@@ -84,6 +84,8 @@ let updateGate: Promise<void> | null;
 let duringUpdate: (() => void) | null;
 let updateRun: ReturnType<typeof vi.fn>;
 let sendRun: ReturnType<typeof vi.fn>;
+/** Makes the next `drafts.send` fail with this refusal, through the composer's `onError`. */
+let refuseSend: (op: unknown) => void;
 let draftQuery: ReturnType<typeof queryResult<unknown>>;
 
 const SAVED_ROW = {
@@ -134,7 +136,15 @@ beforeEach(() => {
 				});
 				return { run, isLoading: ref(false) };
 			}
-			if (fn === 'drafts.send') return { run: sendRun, isLoading: ref(false) };
+			if (fn === 'drafts.send') {
+				refuseSend = (op) => {
+					sendRun.mockImplementationOnce(async () => {
+						if (!opts?.onError?.(op)) throw new Error('left to the standard toast');
+						return { ok: false };
+					});
+				};
+				return { run: sendRun, isLoading: ref(false) };
+			}
 			if (fn === 'drafts.create') {
 				return {
 					run: vi.fn(async () => ({ ok: true, result: { draftId: 'draft-new' } })),
@@ -438,5 +448,44 @@ describe('usePostboxCompose — flush() reports whether it saved (#895)', () => 
 
 		expect(result).toEqual({ ok: true, result: 'draft-1' });
 		expect(lastUpdate()).toMatchObject({ toAddresses: ['new@example.com'] });
+	});
+});
+
+describe('usePostboxCompose — the sending limit of the mailbox', () => {
+	const hit = { window: 'hour', limit: 500, retryAt: 9_000_000 };
+
+	it('stays open with the text and says when sending works again', async () => {
+		const composer = await reopenDraft();
+		await editRecipientsAndBody(composer);
+		expect(composer.sendLimitNotice.value).toBeNull();
+
+		refuseSend({ category: 'rate_limited', message: 'Limit', data: { sendLimitHit: hit } });
+		await expect(composer.send()).rejects.toSatisfy(isSurfacedOperationError);
+
+		expect(composer.sendLimitNotice.value).toEqual(hit);
+		expect(composer.toAddresses.value).toEqual(['new@example.com']);
+		expect(composer.bodyHtml.value).toBe('<p>New body</p>');
+		expect(undoArm).not.toHaveBeenCalled();
+		expect(retire).not.toHaveBeenCalled();
+	});
+
+	it('says so again on a draft the limit put back after the undo window', async () => {
+		draftQuery = queryResult<unknown>({ ...SAVED_ROW, sendLimitHit: hit });
+		const composer = await reopenDraft();
+		expect(composer.sendLimitNotice.value).toEqual(hit);
+	});
+
+	it('stops asking for fewer recipients once there are few enough', async () => {
+		const composer = await reopenDraft();
+		composer.ccAddresses.value = ['a@example.com', 'b@example.com'];
+		await nextTick();
+		const tooMany = { window: 'hour', limit: 2 };
+		refuseSend({ category: 'invalid_input', message: 'Many', data: { sendLimitHit: tooMany } });
+		await expect(composer.send()).rejects.toSatisfy(isSurfacedOperationError);
+		expect(composer.sendLimitNotice.value).toEqual(tooMany);
+
+		// The same address twice is one recipient.
+		composer.ccAddresses.value = ['a@example.com', 'Old@example.com'];
+		expect(composer.sendLimitNotice.value).toBeNull();
 	});
 });

@@ -26,6 +26,7 @@ import type { EditorBlock } from '@owlat/email-builder';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import type { ComposerMode } from './usePostboxCompose';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
+import type { SendLimitHit } from './usePostboxComposeSendRefusals';
 import { mirrorFieldsOfRow, type MirrorFields } from '~/utils/postboxDraftMirror';
 import type { ComposeTouched } from './usePostboxComposeTouched';
 
@@ -70,6 +71,8 @@ interface ComposeHydrationTargets {
 	 * `isGapGuarded`), so its gaps keep holding Send after a reload.
 	 */
 	isGapGuarded: Ref<boolean>;
+	/** The sending limit that put this draft back instead of sending it. */
+	sendLimitHit: Ref<SendLimitHit | null>;
 }
 
 /**
@@ -122,6 +125,7 @@ type DraftRow = {
 	followUpRemindAt?: number;
 	lastEditedAt?: number;
 	isGapGuarded?: boolean;
+	sendLimitHit?: SendLimitHit;
 	attachments?: Array<{
 		storageId: string;
 		filename: string;
@@ -220,6 +224,7 @@ export function usePostboxComposeHydration(
 				return;
 			}
 			const row = d as DraftRow;
+			if (row.sendLimitHit) fields.sendLimitHit.value = row.sendLimitHit;
 			const rowFields = mirrorFieldsOfRow(row);
 			latestRow.value = {
 				status: 'loaded',

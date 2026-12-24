@@ -6,7 +6,8 @@
  * rows, the same revert and the same blob cleanup.
  */
 
-import { convexTest } from 'convex-test';
+import { convexTest as baseConvexTest } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { parseMessage } from '@owlat/mail-message';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../../schema';
@@ -14,6 +15,13 @@ import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModulesWithoutNodeActions';
 import { seedFolder, seedMessage } from './helpers.testlib';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 type T = ReturnType<typeof convexTest>;
 

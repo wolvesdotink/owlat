@@ -112,6 +112,7 @@ export async function draftListRow(draft: Doc<'mailDrafts'>) {
 		subject: draft.subject,
 		state: draft.state,
 		scheduledSendAt: draft.scheduledSendAt,
+		sendLimitHit: draft.sendLimitHit,
 		lastEditedAt: draft.lastEditedAt,
 		preview: htmlToPlainText(await openMessageBody(draft.bodyHtml)).slice(0, DRAFT_PREVIEW_CHARS),
 	};

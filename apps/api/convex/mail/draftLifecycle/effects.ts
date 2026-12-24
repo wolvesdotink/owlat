@@ -35,6 +35,7 @@ import { noteDraftSent } from '../draftPause';
 import { refreshArrivalProjection } from '../arrival/projection';
 import { generateUndoToken } from './undoToken';
 import { requestedReadReceipt } from '../readReceipts';
+import { chargeDraftSend } from '../sendingLimit';
 import {
 	DRAFT_LIFECYCLE,
 	dedupedRecipients,
@@ -377,6 +378,20 @@ export async function dispatch(
 				draftId: draft._id,
 				from,
 				to: input.to,
+			};
+		}
+		// Counted here, in the transaction that makes the draft sent mail: the
+		// MTA uploads that follow can be retried and must not count again.
+		const charged = await chargeDraftSend(ctx, draft);
+		if (!charged.ok) {
+			const { window, limit, retryAt } = charged;
+			return {
+				ok: false,
+				reason: 'mailbox_limit',
+				draftId: draft._id,
+				from,
+				to: input.to,
+				sendLimitHit: { window, limit, ...(retryAt !== undefined ? { retryAt } : {}) },
 			};
 		}
 	}

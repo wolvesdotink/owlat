@@ -7,7 +7,8 @@
  * generation included, do not.
  */
 
-import { convexTest, type TestConvex } from 'convex-test';
+import { convexTest as baseConvexTest, type TestConvex } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, expect, it, vi } from 'vitest';
 import { aiTextToHtml } from '@owlat/shared/answerMode';
 import schema from '../../schema';
@@ -15,6 +16,13 @@ import { api, internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 import { settleOwnerReply } from '../answeredReply';
+
+/** A send is counted against its mailbox's sending limit, in the rate limiter. */
+function convexTest(...args: [typeof schema, Record<string, () => Promise<unknown>>]) {
+	const t = baseConvexTest(...args);
+	rateLimiterTest.register(t);
+	return t;
+}
 
 vi.mock('../../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../../lib/sessionOrganization');

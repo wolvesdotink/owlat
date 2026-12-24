@@ -89,6 +89,7 @@ export function reducePendingSend(
 			state: 'pending_send',
 			scheduledSendAt: sendAt,
 			undoToken,
+			sendLimitHit: undefined,
 			lastEditedAt: args.at,
 		},
 		effects: [
@@ -125,6 +126,7 @@ export function reduceScheduled(
 			state: 'scheduled',
 			scheduledSendAt: args.scheduledSendAt,
 			undoToken,
+			sendLimitHit: undefined,
 			lastEditedAt: args.at,
 		},
 		effects: [
@@ -155,6 +157,7 @@ const REVERT_AUDIT_ACTION: Record<RevertReason, AuditLogEffect['action']> = {
 	from_revoked: 'postbox_draft.from_revoked',
 	scan_blocked: 'postbox_draft.scan_blocked',
 	seal_consent_required: 'postbox_draft.seal_consent_required',
+	mailbox_limit: 'postbox_draft.mailbox_limit',
 };
 
 export function reduceDraftRevert(
@@ -169,6 +172,7 @@ export function reduceDraftRevert(
 			isUnsealedSendAllowed: undefined,
 			approvedSend: undefined,
 			doneOnSendAt: undefined,
+			sendLimitHit: args.sendLimitHit,
 			lastEditedAt: args.at,
 		},
 		effects: [

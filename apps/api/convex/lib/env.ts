@@ -71,6 +71,8 @@ export type EnvKey =
 	// other value (`?all` and `+all` included, which never verify) ⇒ `~all`
 	// with a logged warning. RFC 7208 §5.1.
 	| 'SPF_QUALIFIER'
+	| 'MAILBOX_HOURLY_RECIPIENT_LIMIT'
+	| 'MAILBOX_DAILY_RECIPIENT_LIMIT'
 	// VERP bounce return-path domain (matches the MTA's RETURN_PATH_DOMAIN,
 	// e.g. `bounces.example.com`). When set together with MTA_IP_POOLS the
 	// generated DNS bundle includes a return-path SPF TXT record authorizing

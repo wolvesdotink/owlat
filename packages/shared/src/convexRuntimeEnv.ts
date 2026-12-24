@@ -107,6 +107,8 @@ export const CONVEX_RUNTIME_ENV_KEYS = [
 	// runtime (delivery status + campaign From-picker), so it must be pushed.
 	'OUTBOUND_DKIM_DOMAIN',
 	'SPF_QUALIFIER',
+	'MAILBOX_HOURLY_RECIPIENT_LIMIT',
+	'MAILBOX_DAILY_RECIPIENT_LIMIT',
 	// BIMI. The DOMAIN WIZARD generates the `_bimi` record at Convex
 	// function runtime, so these must reach the deployment and not merely the
 	// MTA's env — a self-hoster who set them would otherwise find the wizard
