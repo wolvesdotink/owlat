@@ -1029,7 +1029,7 @@ describe('what the recipients of a submitted message get', () => {
 		const compose = () => prepareSignedMessage(job, composeConfig, receiptRedis as never);
 		const first = (await compose()).signedBytes.toString('latin1');
 		expect(first.match(/^Date: .* \+0000\r$/gm)).toEqual([
-			`Date: ${new Date(job.firstEnqueuedAt).toUTCString().replace('GMT', '+0000')}\r`,
+			`Date: ${new Date(job.firstEnqueuedAt!).toUTCString().replace('GMT', '+0000')}\r`,
 		]);
 		expect((await compose()).signedBytes.toString('latin1')).toBe(first);
 	});

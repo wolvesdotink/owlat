@@ -1,6 +1,7 @@
 /** Attachment checks shared by `/scan/attachment` and SMTP submission. */
 
 import { isExecutableExtension, validateFile } from '@owlat/email-scanner/files';
+import type { FileValidationResult } from '@owlat/email-scanner';
 import { createClamClient, type ClamClient } from '@owlat/email-scanner/clamav';
 import type { MtaConfig } from '../config.js';
 import { logger } from '../monitoring/logger.js';
@@ -35,7 +36,7 @@ export function lazyClamClient(config: Pick<MtaConfig, 'clamav'>): () => ClamCli
 }
 
 /** Judge a file by its name and first bytes. */
-export function validateFileBytes(filename: string, bytes: Buffer) {
+export function validateFileBytes(filename: string, bytes: Buffer): FileValidationResult {
 	const firstBytes = new Uint8Array(bytes.subarray(0, 32));
 	// Probe the ISO 9660 descriptor at offset 0x8001 to catch renamed ISOs.
 	const isoProbe =
