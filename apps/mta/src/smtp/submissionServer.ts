@@ -44,6 +44,7 @@ import { logger } from '../monitoring/logger.js';
 import { MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import { ipRateLimitKey } from '@owlat/shared/ipAddress';
 import { createConnectionLimiter } from '../lib/connectionSlots.js';
+import { createFileCheck } from '../intelligence/attachmentScan.js';
 import {
 	SUBMISSION_DEDUPLICATION_MAIL_PARAMETER,
 	SUBMISSION_IDEMPOTENCY_MAIL_PARAMETER,
@@ -207,7 +208,7 @@ function buildSubmissionListener(
 		admission: submissionAdmission(config, redis),
 		// Submission never relays unauthenticated: refuse MAIL FROM until AUTH.
 		onMailFrom: buildOnMailFrom(),
-		onData: buildOnData({ queue, redis }),
+		onData: buildOnData({ queue, redis, checkFile: createFileCheck(config) }),
 		onError: (err) => logger.error({ err }, 'SMTP submission listener error'),
 	});
 }

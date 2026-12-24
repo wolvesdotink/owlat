@@ -37,6 +37,7 @@ import { promoteIntakeReceipt } from '../../routes/sendReceipt.js';
 import { watchSlotScripts } from '../../__tests__/helpers/connectionSlotScripts.js';
 import { socketClosed } from '../../__tests__/helpers/socketClosed.js';
 import { prepareSignedMessage } from '../send/compose.js';
+import { CONTENT_STORE_MAX_BYTES, releaseJobContent } from '../../queue/contentStore.js';
 import { parseMessage } from '@owlat/mail-message';
 import { generateKeyPairSync } from 'node:crypto';
 import { dkimSignaturePhase } from '../../dispatch/phases/dkimSignature.js';
@@ -52,6 +53,7 @@ const config = {
 	submissionMaxAuthFailuresPerIp: 5,
 } as MtaConfig;
 const redis = {} as never;
+const checkFile = vi.fn(async (): Promise<string | null> => null);
 
 // A minimal listener session for driving the exported hooks directly. The hooks
 // read only `remoteAddress`, `clientHostname`, `authenticated` and mutate/read
@@ -113,10 +115,11 @@ async function dataCall(
 		mailFrom: { address: envelope.from ?? headerAddresses(raw, 'From')[0] ?? '' },
 		rcptTo: recipients.map((address) => ({ address })),
 	});
-	const reply = await buildOnData({ queue: queue as never, redis: receiptRedis as never })(
-		Buffer.from(raw),
-		session as never
-	);
+	const reply = await buildOnData({
+		queue: queue as never,
+		redis: receiptRedis as never,
+		checkFile,
+	})(Buffer.from(raw), session as never);
 	return { reply: reply as SmtpReply | undefined, queue, receiptRedis };
 }
 
@@ -134,13 +137,14 @@ function acceptingDataHarness() {
 	return {
 		queue,
 		receiptRedis,
-		onData: buildOnData({ queue: queue as never, redis: receiptRedis as never }),
+		onData: buildOnData({ queue: queue as never, redis: receiptRedis as never, checkFile }),
 	};
 }
 
 beforeEach(() => {
 	lookupCredentialMock.mockReset().mockResolvedValue(null);
 	verifyAppPasswordMock.mockReset().mockResolvedValue(null);
+	checkFile.mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -435,7 +439,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'first@example.com' }, { address: 'second@example.net' }],
 		});
 		const message = Buffer.from(baseMime('sender@brand.com', 'ignored@example.org'));
-		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never });
+		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never, checkFile });
 
 		expect((await onData(message, session as never))?.code).toBe(451);
 		session.rcptTo = [{ address: 'second@example.net' }, { address: 'first@example.com' }];
@@ -472,7 +476,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'first@example.com' }, { address: 'second@example.net' }],
 		});
 		const message = Buffer.from(baseMime('sender@brand.com', 'ignored@example.org'));
-		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never });
+		const onData = buildOnData({ queue: queue as never, redis: receiptRedis as never, checkFile });
 
 		expect((await onData(message, session as never))?.code).toBe(451);
 		const committedJobId = queue.add.mock.calls[0]![0].jobId;
@@ -509,10 +513,11 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 			rcptTo: [{ address: 'recipient@example.com' }],
 		});
 
-		const reply = await buildOnData({ queue: queue as never, redis: receiptRedis as never })(
-			Buffer.from(baseMime('sender@brand.com', 'recipient@example.com')),
-			session as never
-		);
+		const reply = await buildOnData({
+			queue: queue as never,
+			redis: receiptRedis as never,
+			checkFile,
+		})(Buffer.from(baseMime('sender@brand.com', 'recipient@example.com')), session as never);
 
 		expect(reply).toBeUndefined();
 		expect(queue.add).toHaveBeenCalledOnce();
@@ -892,6 +897,115 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 		expect(headerBlock).not.toMatch(/[\u0080-\uffff]/);
 		expect(headerBlock).toMatch(/^Subject: =\?UTF-8\?/m);
 		expect(parseMessage(signedBytes).subject).toBe(subject);
+	});
+});
+
+describe('what the recipients of a submitted message get', () => {
+	const auth = { organizationId: 'org1', credentialName: 'cred' };
+	const composeConfig = {
+		returnPathDomain: 'bounces.example.com',
+		mtaSecret: 'test-mta-secret-at-least-32-bytes-long!!',
+	} as MtaConfig;
+	const message = [
+		'From: "Ann Example" <ann@brand.com>',
+		'To: b@x.com, "Cy" <c@y.com>',
+		'Cc: d@z.com',
+		'Bcc: hidden@example.net',
+		'Reply-To: team@brand.com',
+		'Message-ID: <own@brand.com>',
+		'In-Reply-To: <parent@x.com>',
+		'References: <root@x.com> <parent@x.com>',
+		'Subject: files',
+		'MIME-Version: 1.0',
+		'Content-Type: multipart/mixed; boundary=b',
+		'',
+		'--b',
+		'Content-Type: text/plain; charset=utf-8',
+		'',
+		'1 < 2 & done',
+		'--b',
+		'Content-Type: application/pdf',
+		'Content-Disposition: attachment; filename="offer.pdf"',
+		'Content-Transfer-Encoding: base64',
+		'',
+		'JVBERi0xLjQ=',
+		'--b--',
+		'',
+	].join('\r\n');
+	const recipients = ['b@x.com', 'c@y.com', 'd@z.com', 'hidden@example.net'];
+	const contentKeys = (store: RealRedis) => store.keys('mta:{content}:data:*');
+
+	beforeEach(async () => {
+		await new Redis().flushall();
+	});
+
+	it('is the message its author wrote, without the Bcc list', async () => {
+		const { reply, queue, receiptRedis } = await dataCall(message, auth, { recipients });
+		expect(reply).toBeUndefined();
+		expect(queue.add).toHaveBeenCalledTimes(4);
+		for (const [{ data: job }] of queue.add.mock.calls) {
+			const { signedBytes } = await prepareSignedMessage(job, composeConfig, receiptRedis as never);
+			const raw = signedBytes.toString('latin1');
+			expect(raw).toContain(
+				message.replace('Bcc: hidden@example.net\r\n', '').split('\r\n\r\n')[1]
+			);
+			expect(raw).not.toMatch(/hidden@example\.net/);
+			const parsed = parseMessage(raw);
+			expect(parsed.from).toMatchObject({ value: [{ name: 'Ann Example' }] });
+			expect(parsed.to).toMatchObject({ value: [{ address: 'b@x.com' }, { name: 'Cy' }] });
+			expect(parsed.cc).toMatchObject({ value: [{ address: 'd@z.com' }] });
+			expect(parsed.replyTo).toMatchObject({ value: [{ address: 'team@brand.com' }] });
+			expect(parsed).toMatchObject({ messageId: '<own@brand.com>', inReplyTo: '<parent@x.com>' });
+			expect(parsed.references).toEqual(['<root@x.com>', '<parent@x.com>']);
+			expect(parsed.text).toBe('1 < 2 & done');
+			expect(parsed.html).toBe(false);
+			expect(parsed.attachments[0]).toMatchObject({ filename: 'offer.pdf' });
+			expect(parsed.attachments[0]!.content.toString()).toBe('%PDF-1.4');
+		}
+	});
+
+	it('is stored once, until the last recipient is settled', async () => {
+		const { queue, receiptRedis } = await dataCall(message, auth, { recipients });
+		const jobs = queue.add.mock.calls.map(([options]) => options.data);
+		expect(new Set(jobs.map((job) => job.contentId)).size).toBe(1);
+		const store = receiptRedis as unknown as RealRedis;
+		for (const job of jobs) {
+			expect(await contentKeys(store)).toHaveLength(1);
+			await releaseJobContent(store, job);
+		}
+		expect(await contentKeys(store)).toEqual([]);
+	});
+
+	it('is not stored again for a retry after every recipient was delivered', async () => {
+		const { queue, receiptRedis, onData } = acceptingDataHarness();
+		const session = makeSession({
+			authenticated: true,
+			state: { auth },
+			mailFrom: { address: 'ann@brand.com' },
+			rcptTo: [{ address: 'b@x.com' }],
+		});
+		expect(await onData(Buffer.from(message), session as never)).toBeUndefined();
+		const store = receiptRedis as unknown as RealRedis;
+		await releaseJobContent(store, queue.add.mock.calls[0]![0].data);
+		expect(await onData(Buffer.from(message), session as never)).toBeUndefined();
+		expect(await contentKeys(store)).toEqual([]);
+	});
+
+	it('is refused, not cut down, when a file must not go out', async () => {
+		checkFile.mockResolvedValueOnce('Malware detected: Ünsafe');
+		const { reply, queue, receiptRedis } = await dataCall(message, auth, { recipients });
+		expect(checkFile).toHaveBeenCalledWith('offer.pdf', Buffer.from('%PDF-1.4'));
+		expect(reply).toMatchObject({ code: 554, enhanced: '5.7.1' });
+		expect(reply?.text).toBe('Attachment refused: Malware detected: ?nsafe');
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(await contentKeys(receiptRedis as unknown as RealRedis)).toEqual([]);
+	});
+
+	it('is deferred with a reason while the message store is full', async () => {
+		await new Redis().set('mta:{content}:total', String(CONTENT_STORE_MAX_BYTES));
+		const { reply, queue } = await dataCall(message, auth, { recipients });
+		expect(reply).toMatchObject({ code: 452, enhanced: '4.3.1' });
+		expect(queue.add).not.toHaveBeenCalled();
 	});
 });
 

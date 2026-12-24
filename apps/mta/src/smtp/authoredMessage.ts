@@ -18,6 +18,15 @@ export type AuthoredHeader =
 	| { ok: true; fromAddress: string }
 	| { ok: false; error: 'header_too_large' | 'invalid_from' | 'has_bcc' };
 
+export const AUTHORED_HEADER_ERRORS: Record<
+	Extract<AuthoredHeader, { ok: false }>['error'],
+	string
+> = {
+	header_too_large: 'The message header is missing or too large',
+	invalid_from: 'The message must have exactly one valid From address',
+	has_bcc: 'The message must not contain a Bcc header',
+};
+
 /**
  * Whether two addresses are the same mailbox. A header writes an
  * internationalized domain in its ASCII form, a request may carry the other.
