@@ -123,7 +123,7 @@ describe('accepting an invitation with a new account', () => {
 			email: 'new@owlat.example',
 			callbackURL: '/invite/accept?id=inv-1',
 		});
-		expect(wrapper.text()).toContain('sent another link');
+		expect(wrapper.text()).toContain('Another link is on its way');
 	});
 
 	it('accepts once the email is confirmed and the person checks again', async () => {

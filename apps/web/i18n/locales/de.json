@@ -38,7 +38,7 @@
 			"pageTitle": "Passwort vergessen — Owlat",
 			"submit": "Link senden",
 			"submitting": "Wird gesendet...",
-			"successBody": "Falls ein Konto für {email} existiert, haben wir einen Link zum Zurücksetzen des Passworts gesendet. Es kann einige Minuten dauern, bis er ankommt.",
+			"successBody": "Falls ein Konto für {email} existiert, kommt in wenigen Minuten ein Link zum Zurücksetzen an. Schau im Spam-Ordner nach, bevor du einen neuen anforderst: Wir senden höchstens ein paar Links pro Stunde, und jeder gilt eine Stunde.",
 			"successHeading": "Prüfe deine E-Mails",
 			"title": "Passwort",
 			"titleAccent": "zurücksetzen"
@@ -13813,8 +13813,8 @@
 				"changePasswordTitle": "Passwort ändern",
 				"confirmDeleteLabel": "Gib {word} ein, um zu bestätigen",
 				"confirmPasswordLabel": "Neues Passwort bestätigen",
-				"confirmationSentApprove": "Wir haben einen Bestätigungslink an {email} gesendet. Folge ihm, um die Änderung deiner Anmelde-E-Mail zu genehmigen.",
-				"confirmationSentFinish": "Wir haben einen Bestätigungslink an {email} gesendet. Folge ihm, um die Änderung deiner Anmelde-E-Mail abzuschließen.",
+				"confirmationSentApprove": "Ein Bestätigungslink geht an {email}. Folge ihm, um die Änderung deiner Anmelde-E-Mail zu genehmigen. Falls keiner ankommt, schau im Spam-Ordner nach und versuch es in einer halben Stunde noch einmal.",
+				"confirmationSentFinish": "Ein Bestätigungslink geht an {email}. Folge ihm, um die Änderung deiner Anmelde-E-Mail abzuschließen. Falls keiner ankommt, schau im Spam-Ordner nach und versuch es in einer halben Stunde noch einmal.",
 				"currentPasswordLabel": "Aktuelles Passwort",
 				"daysRemaining": "Noch {days} Tag | Noch {days} Tage",
 				"deleteAccountBody": "Beim Löschen deines Kontos werden alle deine Daten nach einer Frist von 30 Tagen dauerhaft entfernt. Innerhalb dieses Zeitraums kannst du die Löschung jederzeit abbrechen.",
@@ -15154,7 +15154,7 @@
 			"verifyEmailCheck": "Ich habe bestätigt",
 			"verifyEmailResend": "E-Mail erneut senden",
 			"verifyEmailResendFailed": "Die E-Mail konnte nicht gesendet werden. Versuch es gleich noch einmal.",
-			"verifyEmailResent": "Wir haben einen neuen Link geschickt. Es kann eine Minute dauern, bis er ankommt.",
+			"verifyEmailResent": "Ein neuer Link ist unterwegs, außer wir haben dir gerade schon mehrere geschickt. Schau auch im Spam-Ordner nach: Jeder Link gilt eine Stunde.",
 			"verifyEmailTitle": "Bestätige deine E-Mail-Adresse",
 			"askForNewLink": "Wenn es weiterhin nicht klappt, bitte die Person, die dich eingeladen hat, um einen neuen Link."
 		}

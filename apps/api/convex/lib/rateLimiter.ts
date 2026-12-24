@@ -67,6 +67,12 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	// (forms/confirmationQueue.ts). The burst covers a small sender's launch day.
 	formConfirmationMail: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 100 },
 
+	// Auth mail (auth/authMailLimit.ts). Per recipient and kind of mail; the
+	// refill period has to stay below the one-hour lifetime of the links. Per
+	// client, the same rate as BetterAuth's own limit on these endpoints.
+	authMailPerRecipient: { kind: 'token bucket', rate: 2, period: HOUR, capacity: 3 },
+	authMailPerIp: { kind: 'token bucket', rate: 3, period: MINUTE },
+
 	// Admin seed endpoint (`POST /seed/admin`). A one-shot bootstrap that hashes
 	// nothing and touches the auth store; cap per IP so a spoofable-header-less
 	// caller can't hammer it. Strict, since a healthy deployment calls it once.

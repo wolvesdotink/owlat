@@ -39,6 +39,8 @@ function ctxWithCapture(): { ctx: ActionCtx; sends: CapturedSend[] } {
 			sends.push(params);
 			return undefined;
 		}),
+		// The recipient limit: nothing is held back.
+		runMutation: vi.fn(async () => false),
 	} as unknown as ActionCtx;
 	return { ctx: captureCtx, sends };
 }

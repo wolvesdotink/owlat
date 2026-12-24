@@ -371,7 +371,9 @@ export function useAuth() {
 		});
 
 		if (result.error) {
-			throw new Error(authErrorCopy(t, result.error, 'shared.useAuth.resetEmailFailed'));
+			throw new Error(authErrorCopy(t, result.error, 'shared.useAuth.resetEmailFailed'), {
+				cause: result.error,
+			});
 		}
 
 		return result.data;

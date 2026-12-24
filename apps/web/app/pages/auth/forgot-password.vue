@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isValidEmail } from '@owlat/shared';
 import { MailIcon } from '@coolicons/vue';
+import type { AuthClientError } from '~/utils/authErrorCopy';
 
 const { t } = useI18n();
 
@@ -48,8 +49,15 @@ async function handleSubmit() {
 		// Always show success to prevent account enumeration
 		isSuccess.value = true;
 	} catch (error) {
-		// Still show success to prevent account enumeration
-		isSuccess.value = true;
+		// Too many requests from this client is refused before the server looks
+		// the address up, so saying so reveals nothing. Every other failure still
+		// shows success, to prevent account enumeration.
+		const cause = error instanceof Error ? (error.cause as AuthClientError | undefined) : undefined;
+		if (cause?.status === 429 && error instanceof Error) {
+			errorMessage.value = error.message;
+		} else {
+			isSuccess.value = true;
+		}
 	} finally {
 		isLoading.value = false;
 	}
@@ -81,9 +89,7 @@ async function handleSubmit() {
 				scope="global"
 				class="text-text-secondary text-sm mb-6"
 			>
-				<template #email
-					><strong class="text-text-primary">{{ email }}</strong></template
-				>
+				<template #email><strong class="text-text-primary">{{ email }}</strong></template>
 			</I18nT>
 			<NuxtLink to="/auth/login" class="link font-medium text-sm">
 				{{ t('auth.forgotPassword.backToLogin') }}
