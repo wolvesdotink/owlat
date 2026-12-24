@@ -21,7 +21,7 @@ import {
 } from './submissionIdentity.js';
 import type { SubmissionDeps, SubmissionSession } from './submissionSession.js';
 import { isSameMailbox } from './authoredMessage.js';
-import { prepareSubmittedMessage } from './submittedMessage.js';
+import { normalizeSubmission, prepareSubmittedMessage } from './submittedMessage.js';
 import type { FileCheck } from '../intelligence/attachmentScan.js';
 import {
 	acceptContentHolder,
@@ -80,7 +80,7 @@ export function buildOnData(
 ) {
 	const { queue, redis, checkFile } = deps;
 	return async function onData(
-		message: Buffer,
+		received: Buffer,
 		session: SubmissionSession
 	): Promise<SmtpHandlerResult> {
 		try {
@@ -91,6 +91,7 @@ export function buildOnData(
 
 			// The listener hands us the fully-buffered, byte-budget-bounded (I4),
 			// dot-decoded message. `parseMessage` reads it as a binary string.
+			const message = normalizeSubmission(received);
 			const binary = message.toString('latin1');
 			const parsed = parseMessage(binary);
 
@@ -251,7 +252,7 @@ export function buildOnData(
 			return;
 		} catch (err) {
 			if (err instanceof ContentStoreFullError) {
-				logger.error({ bytes: message.length }, 'SMTP submission deferred — message store full');
+				logger.error({ bytes: received.length }, 'SMTP submission deferred — message store full');
 				return { code: 452, enhanced: '4.3.1', text: 'Too much mail is waiting, try again later' };
 			}
 			logger.error({ err }, 'SMTP submission processing error');

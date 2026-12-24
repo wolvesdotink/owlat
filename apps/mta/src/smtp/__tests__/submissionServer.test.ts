@@ -964,6 +964,28 @@ describe('what the recipients of a submitted message get', () => {
 		}
 	});
 
+	it.each([
+		['blank lines before the header', '\r\n\r\n'],
+		['a bare line end in the header', 'X-A: 1\r'],
+	])('is the message that was checked, with %s', async (_label, before) => {
+		const keyed = `${before}X-Owlat-Idempotency-Key: key-1\r\n${message}`;
+		const { onData, queue, receiptRedis } = acceptingDataHarness();
+		const session = makeSession({
+			authenticated: true,
+			state: { auth },
+			mailFrom: { address: 'ann@brand.com' },
+			rcptTo: [{ address: 'b@x.com' }],
+		});
+		expect(await onData(Buffer.from(keyed), session as never)).toBeUndefined();
+		const job = queue.add.mock.calls[0]![0].data;
+		expect(job.subject).toBe('files');
+		const { signedBytes } = await prepareSignedMessage(job, composeConfig, receiptRedis as never);
+		expect(parseMessage(signedBytes).subject).toBe('files');
+		expect(
+			await onData(Buffer.from(keyed.replace('1 < 2', '1 < 3')), session as never)
+		).toMatchObject({ code: 554, enhanced: '5.5.4' });
+	});
+
 	it('is stored once, until the last recipient is settled', async () => {
 		const { queue, receiptRedis } = await dataCall(message, auth, { recipients });
 		const jobs = queue.add.mock.calls.map(([options]) => options.data);

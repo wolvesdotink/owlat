@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseMessage } from '@owlat/mail-message';
-import { prepareSubmittedMessage } from '../submittedMessage.js';
+import { normalizeSubmission, prepareSubmittedMessage } from '../submittedMessage.js';
 
 const prepare = (message: string | Buffer) =>
-	prepareSubmittedMessage(Buffer.from(message as string), 'abc');
+	prepareSubmittedMessage(normalizeSubmission(Buffer.from(message as string)), 'abc');
 
 function sent(message: string | Buffer): string {
 	const prepared = prepare(message);
@@ -168,6 +168,13 @@ describe('prepareSubmittedMessage', () => {
 			`${HEAD}Content-Type: multipart/signed; boundary=s\r\n\r\n--s\r\n` +
 			'Content-Type: text/plain\r\n\r\nä\r\n--s\r\nContent-Type: application/pgp-signature\r\n\r\nx\r\n--s--\r\n';
 		expect(sent(signed)).toBe(Buffer.from(signed).toString('latin1'));
+	});
+
+	it('does not turn the attached messages of a digest into text', () => {
+		const digest =
+			`${HEAD}Content-Type: multipart/digest; boundary=d\r\n\r\n--d\r\n\r\n` +
+			'From: x@example.net\r\nSubject: inner\r\n\r\nGrüße\r\n--d--\r\n';
+		expect(sent(digest)).toBe(Buffer.from(digest).toString('latin1'));
 	});
 
 	it.each([

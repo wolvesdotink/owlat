@@ -77,20 +77,22 @@ export type SubmittedMessage =
 	| { ok: false; error: string };
 
 /**
+ * The bytes every reader of one submission has to use, so that the message that
+ * is checked is the message that is sent. DKIM signs these bytes and the SMTP
+ * client sends only CRLF line ends, so a bare CR or LF would break the
+ * signature. Blank lines before the header would end it before its first field.
+ */
+export function normalizeSubmission(message: Buffer): Buffer {
+	const binary = message.toString('latin1').replace(/^[\r\n]+/, '');
+	return Buffer.from(binary.replace(/\r\n|\r|\n/g, '\r\n'), 'latin1');
+}
+
+/**
+ * `raw` comes from {@link normalizeSubmission}.
  * `id` has to be the same for every retry and recipient of one submission: it
  * becomes the Message-ID of a message that has none.
  */
-export function prepareSubmittedMessage(message: Buffer, id: string): SubmittedMessage {
-	// DKIM signs these bytes and the SMTP client sends only CRLF line ends, so a
-	// bare CR or LF left in here would break the signature.
-	// Blank lines before the header would end it before its first field.
-	const raw = Buffer.from(
-		message
-			.toString('latin1')
-			.replace(/^[\r\n]+/, '')
-			.replace(/\r\n|\r|\n/g, '\r\n'),
-		'latin1'
-	);
+export function prepareSubmittedMessage(raw: Buffer, id: string): SubmittedMessage {
 	const tree = locateMimeTree(raw);
 	if (tree.truncated) return { ok: false, error: 'The message has too many parts' };
 
@@ -185,12 +187,14 @@ function encodeNames(value: string): string {
 function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 	const chunks: Buffer[] = [];
 	let copied = 0;
-	const visit = (node: MimeNode) => {
+	const visit = (node: MimeNode, isInDigest: boolean) => {
 		const { value } = node.contentType;
 		const bare = bareBody(raw, tree, node);
+		// Undeclared parts of a digest are attached messages, which stay as they are.
+		if (isInDigest && (bare || !node.headers.last('content-type'))) return;
 		// A signature covers the exact bytes of the part next to it.
 		if (!bare && value === 'multipart/signed') return;
-		if (!bare) for (const child of node.children) visit(child);
+		if (!bare) for (const child of node.children) visit(child, value === 'multipart/digest');
 		const segment = tree.segments.get(node);
 		const body = bare ?? tree.bodies.get(node);
 		if (!segment || !body) return;
@@ -219,13 +223,14 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 		);
 		copied = body.end;
 	};
-	visit(tree.root);
+	visit(tree.root, false);
 	return chunks.length === 0 ? raw : Buffer.concat([...chunks, raw.subarray(copied)]);
 }
 
 /**
  * The body of a part that starts with a blank line. Such a part has no header:
- * by RFC 2046 all of it is text, also the lines the parser reads as its header.
+ * by RFC 2046 all of it is text (in a digest an attached message), also the
+ * lines the parser reads as its header.
  */
 function bareBody(raw: Buffer, tree: LocatedTree, node: MimeNode) {
 	const segment = tree.segments.get(node);
