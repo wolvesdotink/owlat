@@ -18,8 +18,8 @@
  *
  *   Public:   isConfigured
  *   Internal: _createStateInternal, _consumeStateInternal
- *   Helpers:  isMicrosoftConsumerDomain, isMicrosoftMxHost (the hosted-domain
- *             check `microsoftOAuthActions.isMicrosoftHosted` runs)
+ *   Helpers:  isMicrosoftConsumerDomain (the lookup-free half of the check
+ *             `microsoftOAuthActions.isMicrosoftHosted` runs)
  *
  * Abandoned rows are swept by `googleOAuth._sweepExpiredInternal`, which covers
  * the whole table.
@@ -72,20 +72,8 @@ export function isMicrosoftOAuthConfigured(): boolean {
 /** Microsoft's own consumer mail domains (Outlook.com and its older names). */
 const MICROSOFT_CONSUMER_DOMAINS = new Set(['outlook.com', 'hotmail.com', 'live.com', 'msn.com']);
 
-/**
- * Every MX host Microsoft receives mail on ends in this: a Microsoft 365
- * tenant's domain points at `<tenant>.mail.protection.outlook.com`, the consumer
- * domains at `*.olc.protection.outlook.com`.
- */
-const MICROSOFT_MX_SUFFIX = '.protection.outlook.com';
-
 export function isMicrosoftConsumerDomain(domain: string): boolean {
 	return MICROSOFT_CONSUMER_DOMAINS.has(domain.toLowerCase());
-}
-
-/** Whether an MX exchange (`contoso-com.mail.protection.outlook.com.`) is Microsoft's. */
-export function isMicrosoftMxHost(exchange: string): boolean {
-	return exchange.trim().toLowerCase().replace(/\.$/, '').endsWith(MICROSOFT_MX_SUFFIX);
 }
 
 /**
