@@ -159,12 +159,11 @@ export async function shouldBackoffDomain(
 }
 
 /**
- * Record a domain connection failure: no host could be reached, or every host
- * refused us at the greeting or EHLO.
+ * Record a domain connection failure: no host got as far as MAIL FROM.
  * Applies exponential backoff per domain
  *
- * `bounceCause` is `sender` when the servers answered and refused us, and
- * `recipient` when none could be reached. The last failure decides.
+ * `bounceCause` is `sender` when a host answered and refused us, and `recipient`
+ * when none could be reached. The last failure decides.
  */
 export async function recordDomainFailure(
 	redis: Redis,

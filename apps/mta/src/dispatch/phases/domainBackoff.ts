@@ -7,9 +7,9 @@
  *
  * An expiry here counts against whoever caused the failure the backoff stands
  * for. A domain that never answers is the recipient's, unlike the other holds,
- * so it is eventually suppressed. A domain whose servers all answered and
- * refused us at the greeting or EHLO is refusing the sender, and its recipients
- * stay deliverable.
+ * so it is eventually suppressed. When a host answered and refused us at the
+ * greeting or EHLO, and none took the message, the domain is refusing the sender
+ * and its recipients stay deliverable.
  */
 
 import { shouldBackoffDomain } from '../../scaling/degradation.js';

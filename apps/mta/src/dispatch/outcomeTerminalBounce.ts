@@ -11,7 +11,7 @@ import type { MetricOutcome } from '../types.js';
 import type { DispatchEffect } from './effects.js';
 import type { DispatchOutcome } from './outcomeClassification.js';
 import { dispatchOutcomeCause } from '../intelligence/bounceCause.js';
-import { classifiedResponseEffect } from './outcomeClassifiedResponse.js';
+import { classifiedResponseEffects } from './outcomeClassifiedResponse.js';
 import { outcomeEventBase } from './outcomeEvent.js';
 import type { AttemptCtx } from './types.js';
 
@@ -76,7 +76,7 @@ export function terminalBounceEffects(
 				timestamp: Date.now(),
 			},
 		},
-		classifiedResponseEffect(outcome, ctx),
+		...classifiedResponseEffects(outcome, ctx),
 		...(senderRefused
 			? []
 			: [

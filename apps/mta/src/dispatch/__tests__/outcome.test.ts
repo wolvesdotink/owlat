@@ -1149,4 +1149,50 @@ describe('reduce — which outcomes report smtp.classified (issue #866)', () => 
 		);
 		expect(reports).toHaveLength(classified ? 1 : 0);
 	});
+
+	/** What each attempt of one message reports, its retry state carried along. */
+	const reportedAcross = (replies: Array<[code: number, error: string]>, provider?: 'gmail') => {
+		let job = makeJob();
+		return replies.map(([smtpCode, error]) => {
+			const classified = classifySmtpResponse(smtpCode, error, undefined, provider);
+			const { effects, defer } = reduce(
+				{
+					kind: smtpCode >= 500 ? 'hard_bounce' : 'deferred',
+					smtpCode,
+					error,
+					enhancedCode: undefined,
+					classification: classified,
+				},
+				makeCtx({ job })
+			);
+			if (defer?.refusalReported) job = { ...job, refusalReported: true };
+			return effects.flatMap((e) =>
+				e.kind === 'notify_convex' && e.event.event === 'smtp.classified'
+					? [e.event.smtpCategory]
+					: []
+			);
+		});
+	};
+
+	it('reports a refusal of our identity or content once per message', () => {
+		// The block clause halts a cell at 20 responses, fewer than one message
+		// collects in a day of retries.
+		expect(
+			reportedAcross([
+				[450, '450 Greylisted, try again in 90 seconds'],
+				[450, '450 blocked using zen.spamhaus.org'],
+				[450, '450 blocked using zen.spamhaus.org'],
+				[450, '450 Greylisted, try again in 90 seconds'],
+				[554, '554 Reject due to policy restrictions.'],
+			])
+		).toEqual([['greylisted'], ['content_rejected'], [], ['greylisted'], []]);
+	});
+
+	it('reports a refused IP identity on every attempt', () => {
+		const reply: [number, string] = [421, '421 4.7.23 Missing PTR'];
+		expect(reportedAcross([reply, reply], 'gmail')).toEqual([
+			['gmail_ip_identity'],
+			['gmail_ip_identity'],
+		]);
+	});
 });

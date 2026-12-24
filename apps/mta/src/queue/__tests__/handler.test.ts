@@ -1298,14 +1298,33 @@ describe('handleEmailJob', () => {
 		expectJitteredDelay(opts.delay as number, 480_000);
 	});
 
+	it('remembers on the successor that a refusal was already reported to the ramp', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 450,
+			smtpPhase: 'rcpt',
+			error: '450 blocked using zen.spamhaus.org',
+		});
+
+		await run(createJob());
+
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		expect(queue.add.mock.calls[0]![0].data.refusalReported).toBe(true);
+	});
+
 	it('does not count a self-throttle defer as a receiver deferral', async () => {
 		const { checkCap } = await import('../../intelligence/warming.js');
 		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
 
-		await run(createJob({ remoteDeferrals: 2 }));
+		await run(createJob({ remoteDeferrals: 2, refusalReported: true }));
 
 		expect(queue.add).toHaveBeenCalledTimes(1);
-		expect(queue.add.mock.calls[0]![0].data.remoteDeferrals).toBe(2);
+		expect(queue.add.mock.calls[0]![0].data).toMatchObject({
+			remoteDeferrals: 2,
+			refusalReported: true,
+		});
 	});
 
 	// ── PR-04 (2): self-throttle defers re-enqueue WITHOUT burning an attempt ──

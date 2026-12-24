@@ -288,7 +288,8 @@ export function evaluateStandaloneDeferralGate(input: RampGateEvaluationInput): 
  * TYPED category on an `smtp.classified` webhook: the 4xx DEFERRAL, on every
  * attempt, and the 5xx HARD BOUNCE. Either can be a refusal, so a `450 4.7.1 ...
  * blocked` and a `550 5.7.1 ... blocked` both add to the NUMERATOR, and every
- * one adds to the DENOMINATOR. Wiring only the bounce would deliver refusals
+ * one adds to the DENOMINATOR. A spam or policy refusal is reported once per
+ * message, so one message retried all day cannot halt a cell. Wiring only the bounce would deliver refusals
  * over a denominator made of refusals: a 100% block rate on the first one any cell ever collected.
  *
  * The category travels as a field and is never re-parsed out of the bounce's

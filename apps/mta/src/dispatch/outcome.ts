@@ -23,7 +23,7 @@ import {
 } from '../intelligence/warmingProviderPolicy.js';
 import { applyDeliveryDomainPolicy } from './outcomeDeliveryDomain.js';
 import { escalatedRetryDelayMs } from './retryEscalation.js';
-import { classifiedResponseEffect } from './outcomeClassifiedResponse.js';
+import { classifiedResponseEffects, isMessageRefusal } from './outcomeClassifiedResponse.js';
 import {
 	circuitBreakerEffect,
 	metricsEffect,
@@ -39,7 +39,14 @@ export type { DispatchOutcome } from './outcomeClassification.js';
  */
 export interface OutcomeReduction {
 	effects: DispatchEffect[];
-	defer: { delayMs: number; reason: string } | undefined;
+	defer:
+		| {
+				delayMs: number;
+				reason: string;
+				/** Mark the successor, so this message's next refusal is not reported again. */
+				refusalReported?: true;
+		  }
+		| undefined;
 }
 
 /**
@@ -228,11 +235,12 @@ function reduceDeferred(
 			},
 			// THE DENOMINATOR of the ramp's block clause: an observation about what the
 			// receiver said, and no send-state change. See `outcomeClassifiedResponse.ts`.
-			classifiedResponseEffect(outcome, ctx),
+			...classifiedResponseEffects(outcome, ctx),
 		],
 		defer: {
 			delayMs: deferDelayMs,
 			reason: `SMTP deferral (${outcome.classification.category}): ${outcome.error}`,
+			...(isMessageRefusal(outcome.classification.category) ? { refusalReported: true } : {}),
 		},
 	};
 }

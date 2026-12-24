@@ -116,6 +116,12 @@ export interface EmailJob {
 	 * escalates with it (`dispatch/retryEscalation.ts`). Absent means none.
 	 */
 	remoteDeferrals?: number;
+	/**
+	 * Set once a spam or policy refusal of this message was reported to the ramp,
+	 * and carried across defer re-enqueues, so its retries are not counted as
+	 * further refusals (`dispatch/outcomeClassifiedResponse.ts`).
+	 */
+	refusalReported?: true;
 	/** Authenticated last-mile routing lease issued by this MTA. */
 	routingLease?: {
 		token: string;

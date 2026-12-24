@@ -290,7 +290,8 @@ async function applyCompletedAttempt(
 				'remote_4xx',
 				reduction.defer.delayMs,
 				reduction.defer.reason,
-				dispatchOutcomeCause(outcome)
+				dispatchOutcomeCause(outcome),
+				reduction.defer.refusalReported
 			);
 		}
 	} else if (job.data.deliveryDomain === 'member_test') {
@@ -328,7 +329,8 @@ async function disposeDefer(
 	kind: DeferKind,
 	delayMs: number,
 	reason: string,
-	bounceCause: BounceCause
+	bounceCause: BounceCause,
+	refusalReported?: true
 ): Promise<void> {
 	const data = job.data;
 	const now = Date.now();
@@ -356,6 +358,7 @@ async function disposeDefer(
 		...data,
 		firstEnqueuedAt: data.firstEnqueuedAt ?? job.timestamp,
 		...(kind === 'remote_4xx' ? { remoteDeferrals: (data.remoteDeferrals ?? 0) + 1 } : {}),
+		...(refusalReported ? { refusalReported } : {}),
 	};
 
 	await handoffDeferredJob(
