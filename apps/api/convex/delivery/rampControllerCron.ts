@@ -40,11 +40,12 @@ import { v } from 'convex/values';
 import { allDeliverabilityCells, deliverabilityCellKey } from '@owlat/shared/deliverabilityRouting';
 import { internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';
-import { isSendingAllowed } from '../workspaces/abuseGate';
+import { isStreamSendingAllowed } from '../workspaces/abuseGate';
 import { loadStreamlessRouteState } from '../lib/deliverabilityRouteState';
 import { recordAuditLog } from '../lib/auditLog';
 import { recordMixDecision } from './rampMixDecisions';
 import { loadCellInput, resolveRampOrganizationId } from './rampControllerInputs';
+import { mailStreamOfCell } from './rampHardStops';
 import { summarizeSeedPlacementSweeps } from '../analytics/seedPlacement';
 import { loadPaceUtilisation, readPaceState } from './rampPaceInputs';
 import { loadRampDeploymentPresence } from './rampIntegrationPresence';
@@ -119,7 +120,6 @@ export const runRampController = internalMutation({
 
 		const settings = await ctx.db.query('instanceSettings').first();
 		const isKillSwitchEngaged = settings?.isRampControllerPaused === true;
-		const isSendingPermitted = isSendingAllowed(settings?.abuseStatus);
 
 		// Cell-independent, so it is read ONCE for the whole slice rather than once
 		// per cell: the pool row carries the same verdict for all fifteen cells.
@@ -177,7 +177,7 @@ export const runRampController = internalMutation({
 					seeds,
 					presence,
 					isKillSwitchEngaged,
-					isSendingPermitted,
+					isSendingPermitted: isStreamSendingAllowed(settings, mailStreamOfCell(cell)),
 					presets,
 					presetFallback,
 					now,

@@ -1213,6 +1213,7 @@ describe('POST /api/v1/transactional (sendTransactional → transactional:send)'
 		expect(body.error.data).toEqual({
 			reason: 'abuse_blocked',
 			status: 'suspended',
+			scope: 'all',
 			since: '2026-11-20T09:00:00.000Z',
 			detail: reason,
 			// No recorded trigger: the check did not impose it, so it does not lift by itself.

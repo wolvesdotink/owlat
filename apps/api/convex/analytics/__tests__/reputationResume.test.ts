@@ -3,14 +3,26 @@
  * evidence. `sendingReputation.integration.test.ts` holds the cron step to it.
  */
 import { describe, expect, it } from 'vitest';
-import { decideAutoClear, resumeCondition } from '../reputationResume';
+import {
+	carryReplacedTrigger,
+	decideAutoClear,
+	keepsStoredTrigger,
+	resumeCondition,
+	resumeReason,
+} from '../reputationResume';
+import type { ReputationTrigger } from '../reputationEnforcement';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 20, 12);
+const NOTHING = { totalSent: 0, totalComplaints: 0, bounceRate: 0, complaintRate: 0 };
 const org = (bounceRate: number, complaintRate = 0, totalSent = 1000) => ({
-	totalSent,
-	bounceRate,
-	complaintRate,
+	marketing: {
+		totalSent,
+		totalComplaints: Math.round(totalSent * complaintRate),
+		bounceRate,
+		complaintRate,
+	},
+	transactional: NOTHING,
 });
 
 describe('resumeCondition', () => {
@@ -28,8 +40,53 @@ describe('resumeCondition', () => {
 			resumeCondition({ code: 'bounce_rate' }, { org: org(0.049), gmail: [] }, 'suspended').isClear
 		).toBe(true);
 		expect(
-			resumeCondition({ code: 'complaint_rate' }, { org: org(0, 0.0024), gmail: [] }, 'suspended')
+			resumeCondition(
+				{ code: 'complaint_rate' },
+				{ org: org(0, 0.0024, 5000), gmail: [] },
+				'suspended'
+			)
 		).toMatchObject({ limit: 0.002, current: 0.0024, isClear: false });
+	});
+
+	it('lifts a complaint suspension once fewer complaints are left than it takes to suspend', () => {
+		const left = (complaints: number, status: 'suspended' | 'warned') =>
+			resumeCondition(
+				{ code: 'complaint_rate' },
+				{ org: org(0, complaints / 1000), gmail: [] },
+				status
+			).isClear;
+		expect(left(5, 'suspended')).toBe(false);
+		expect(left(4, 'suspended')).toBe(true);
+		expect(left(4, 'warned')).toBe(false);
+	});
+
+	it('gives the reason that lifted a complaint suspension: the rate, or the count', () => {
+		const reason = (complaints: number) =>
+			resumeReason(
+				resumeCondition(
+					{ code: 'complaint_rate' },
+					{ org: org(0, complaints / 1000), gmail: [] },
+					'suspended'
+				),
+				'suspended'
+			);
+		expect(reason(1)).toBe('Resumed automatically: the complaint rate is back under 0.20%');
+		expect(reason(4)).toBe(
+			'Resumed automatically: fewer than 5 complaints are left in the last 30 days'
+		);
+	});
+
+	it('reads the rates of the stream the trigger is about', () => {
+		expect(
+			resumeCondition(
+				{ code: 'bounce_rate', stream: 'transactional' },
+				{
+					org: { marketing: NOTHING, transactional: { ...org(0.07).marketing } },
+					gmail: [],
+				},
+				'suspended'
+			)
+		).toMatchObject({ stream: 'transactional', current: 0.07, isClear: false });
 	});
 
 	it('clears a warning under the line below the warning line', () => {
@@ -114,5 +171,86 @@ describe('decideAutoClear', () => {
 		['nothing recorded who set it', { trigger: undefined }],
 	])('keeps a warning when %s', (_label, override) => {
 		expect(decideAutoClear({ ...base, status: 'warned', ...override })).toBe(false);
+	});
+});
+
+describe('carryReplacedTrigger', () => {
+	const carry = (trigger: ReputationTrigger, riskLevel: 'high' | 'critical', isClear: boolean) =>
+		carryReplacedTrigger({
+			status: 'suspended',
+			trigger,
+			condition: {
+				...resumeCondition(trigger, { org: org(0), gmail: [] }, 'suspended'),
+				isClear,
+			},
+			decision: {
+				riskLevel,
+				reason: '',
+				trigger: { code: 'complaint_rate', stream: 'transactional' },
+			},
+		}).replaced;
+
+	it('carries an uncleared marketing trigger into a suspension of all mail', () => {
+		expect(carry({ code: 'bounce_rate' }, 'critical', false)).toEqual({ code: 'bounce_rate' });
+		expect(carry({ code: 'bounce_rate' }, 'critical', true)).toBeUndefined();
+	});
+
+	it('drops it when the suspension ends in a warning', () => {
+		const widened: ReputationTrigger = {
+			code: 'complaint_rate',
+			stream: 'transactional',
+			replaced: { code: 'bounce_rate' },
+		};
+		expect(carry(widened, 'critical', true)).toEqual({ code: 'bounce_rate' });
+		expect(carry(widened, 'high', true)).toBeUndefined();
+	});
+});
+
+describe('keepsStoredTrigger', () => {
+	const marketing: ReputationTrigger = { code: 'bounce_rate' };
+	const transactional: ReputationTrigger = { code: 'complaint_rate', stream: 'transactional' };
+	const keeps = (input: {
+		status?: string;
+		trigger: ReputationTrigger;
+		to: ReputationTrigger;
+		riskLevel?: 'high' | 'critical';
+		isClear: boolean;
+		isManualResumeRequired?: boolean;
+	}) =>
+		keepsStoredTrigger({
+			status: input.status ?? 'suspended',
+			trigger: input.trigger,
+			isManualResumeRequired: input.isManualResumeRequired ?? false,
+			decision: { riskLevel: input.riskLevel ?? 'critical', reason: '', trigger: input.to },
+			condition: {
+				...resumeCondition(input.trigger, { org: org(0), gmail: [] }, 'suspended'),
+				isClear: input.isClear,
+			},
+		});
+
+	it('keeps a trigger that has not cleared, and hands off one that has', () => {
+		const to: ReputationTrigger = { code: 'complaint_rate' };
+		expect(keeps({ trigger: marketing, to, isClear: false })).toBe(true);
+		expect(keeps({ trigger: marketing, to, isClear: true })).toBe(false);
+	});
+
+	it('widens a marketing suspension to all mail at once, but not on a warning', () => {
+		expect(keeps({ trigger: marketing, to: transactional, isClear: false })).toBe(false);
+		expect(
+			keeps({ trigger: marketing, to: transactional, riskLevel: 'high', isClear: false })
+		).toBe(true);
+	});
+
+	it('narrows to marketing once the transactional trigger clears, unless an admin has to lift', () => {
+		expect(keeps({ trigger: transactional, to: marketing, isClear: false })).toBe(true);
+		expect(keeps({ trigger: transactional, to: marketing, isClear: true })).toBe(false);
+		expect(
+			keeps({
+				trigger: transactional,
+				to: marketing,
+				isClear: true,
+				isManualResumeRequired: true,
+			})
+		).toBe(true);
 	});
 });

@@ -181,6 +181,12 @@ const REASON_DATA: Partial<Record<ApiErrorReason, JsonObject>> = {
 			enum: ['suspended', 'banned'],
 			description: 'Whether sending is suspended or banned.',
 		},
+		scope: {
+			type: 'string',
+			enum: ['all'],
+			description:
+				'What is stopped: always all, because a hold on marketing mail alone refuses no transactional send.',
+		},
 		since: {
 			type: ['string', 'null'],
 			description: 'ISO 8601 timestamp of when the status was set; null if not recorded.',

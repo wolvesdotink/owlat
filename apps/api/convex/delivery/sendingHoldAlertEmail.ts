@@ -90,12 +90,12 @@ export function sendingHoldEmail(
 	const reason = escapeHtml(alert.reason);
 	if (alert.kind === 'raised') {
 		const opening = alert.previousHoldStatus
-			? copy.holdChangedLine(alert.previousHoldStatus, alert.holdStatus)
-			: copy.holdIntro(alert.holdStatus, HELD_MAIL_DAYS);
+			? copy.holdChangedLine(alert.previousHoldStatus, alert)
+			: copy.holdIntro(alert, HELD_MAIL_DAYS);
 		return {
 			subject: alert.previousHoldStatus
-				? copy.holdChangedSubject(alert.previousHoldStatus, alert.holdStatus)
-				: copy.holdSubject(alert.holdStatus),
+				? copy.holdChangedSubject(alert.previousHoldStatus, alert)
+				: copy.holdSubject(alert),
 			html: `<p>${opening}</p><p>${copy.reasonLine(reason)}</p><p>${escapeHtml(copy.nextAction(parseLift(alert.lift)))}</p><p>${copy.holdOpen}</p><p>${copy.otherChannels}</p>`,
 		};
 	}
@@ -108,9 +108,9 @@ export function sendingHoldEmail(
 }
 
 /**
- * The provider's dedupe key. A status change while stopped shares the first
- * raise's `alertId` and kind, so it also names its status and time: without
- * them the provider would drop the "now banned" email as a repeat.
+ * The provider's dedupe key. A status or scope change while stopped shares the
+ * first raise's `alertId` and kind, so it also names its status and time:
+ * without them the provider would drop the "now banned" email as a repeat.
  */
 function idempotencyKey(alert: SendingHoldAlert, userId: string): string {
 	const announcement =

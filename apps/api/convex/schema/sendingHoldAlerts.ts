@@ -13,14 +13,15 @@ import { sendingHoldStatusValidator } from '../lib/validators/deliverability';
  * Spread into `defineSchema()` from schema.ts via `...sendingHoldAlertTables`.
  */
 export const sendingHoldAlertTables = {
-	// One row per raise: sending stopping, or its status changing while it
-	// stays stopped (suspended to banned and back). A resume writes none; the
-	// Center shows only the hold that stands.
+	// One row per raise: sending stopping, or its status or scope changing while
+	// it stays stopped (suspended to banned and back, marketing mail to all mail
+	// and back). A resume writes none; the Center shows only the hold that stands.
 	sendingHoldAlerts: defineTable({
 		// The `alertId` the webhook carries: one per stretch of stopped sending.
 		alertId: v.string(),
 		holdStatus: sendingHoldStatusValidator,
-		// Set when this raise changed the status of a hold that already stood.
+		// Set when this raise changed a hold that already stood. The same status
+		// as `holdStatus` means its scope changed.
 		previousHoldStatus: v.optional(sendingHoldStatusValidator),
 		reason: v.string(),
 		// The status change this raise announces; with `alertId`, its identity.

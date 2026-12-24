@@ -67,6 +67,7 @@ export type {
 	SendingHoldLift,
 	SendingHoldLiftCondition,
 	SendingHoldLiftMode,
+	SendingHoldScope,
 	SendingHoldTrigger,
 	// Templates
 	ContentIssue,

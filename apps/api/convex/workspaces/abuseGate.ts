@@ -3,12 +3,13 @@
  * for sending-allowed predicates. Sibling of **Abuse status (module)**
  * (which owns the writes).
  *
- * Two surfaces:
+ * Its surfaces:
  *   - requireSendingAllowed(ctx) — mutation-hot-path; throws ConvexError
  *                                 on `suspended` / `banned`.
- *   - isSendingAllowed(status)    — pure predicate; used in actions/HTTP
- *                                 handlers that already have the status
- *                                 in hand.
+ *   - sendingStopScope(settings)  — pure; what is stopped: marketing mail
+ *                                 alone, everything, or nothing.
+ *   - isStreamSendingAllowed(settings, stream) — the same as a yes or no for
+ *                                 one kind of mail.
  *
  * Replaces the pre-deepening `lib/abuseHelpers.ts` (same two functions
  * lived there). Co-located with `abuseStatus.ts` so the gate semantics
@@ -17,7 +18,8 @@
 
 import type { DatabaseReader, MutationCtx } from '../_generated/server';
 import { throwInvalidState } from '../_utils/errors';
-import type { AbuseStatus } from './abuseStatus';
+import type { Doc } from '../_generated/dataModel';
+import { streamOf, type MailStream } from '../analytics/reputationEnforcement';
 
 /**
  * How often held marketing mail asks again whether sending is allowed. The
@@ -39,8 +41,8 @@ export interface SendingHold {
  *
  * A hold, not a refusal: the mail waits and goes out once the status returns
  * to allowed. Transactional mail is not held here; its intake gate
- * (`delivery/sendIntakeGates.ts`) refuses new sends while suspended, and
- * transactional mail already queued is delivered.
+ * (`delivery/sendIntakeGates.ts`) refuses new sends while everything is
+ * stopped, and transactional mail already queued is delivered.
  */
 export async function readSendingHold(db: DatabaseReader): Promise<SendingHold | null> {
 	const settings = await db.query('instanceSettings').first();
@@ -49,17 +51,39 @@ export async function readSendingHold(db: DatabaseReader): Promise<SendingHold |
 	return null;
 }
 
+/** What a suspension or ban stops: marketing mail alone, or every kind. */
+export type SendingStopScope = 'marketing' | 'all';
+
+/** The settings fields that say what is stopped. */
+export type SendingStopState = Partial<
+	Pick<Doc<'instanceSettings'>, 'abuseStatus' | 'abuseStatusTrigger'>
+>;
+
 /**
- * Pure predicate: returns true when sending is permitted under the given
- * abuse status. Used in actions and HTTP handlers that already have the
- * status from a prior query.
+ * What the abuse status stops right now, or `null` when sending is allowed (a
+ * missing row or status counts as `clean`).
  *
- * `null` / `undefined` are treated as `clean` (deployments early enough
- * that no status was ever written).
+ * Only a suspension the reputation check made on marketing numbers leaves
+ * transactional mail and replies running. One it made on transactional
+ * numbers, one without a stored trigger (a platform admin's), and a ban stop
+ * everything.
  */
-export function isSendingAllowed(status: AbuseStatus | string | null | undefined): boolean {
-	if (!status) return true;
-	return status !== 'suspended' && status !== 'banned';
+export function sendingStopScope(
+	settings: SendingStopState | null | undefined
+): SendingStopScope | null {
+	if (settings?.abuseStatus === 'banned') return 'all';
+	if (settings?.abuseStatus !== 'suspended') return null;
+	const trigger = settings.abuseStatusTrigger;
+	return trigger !== undefined && streamOf(trigger) === 'marketing' ? 'marketing' : 'all';
+}
+
+/** Whether mail of this stream may be sent under the current abuse status. */
+export function isStreamSendingAllowed(
+	settings: SendingStopState | null | undefined,
+	stream: MailStream
+): boolean {
+	const scope = sendingStopScope(settings);
+	return scope === null || (scope === 'marketing' && stream === 'transactional');
 }
 
 /**

@@ -118,6 +118,13 @@ describe('a sending stop', () => {
 		expect(render({ kind: 'sending_suspended', holdStatus: 'suspended' }).title).toBe(
 			'Sending suspended'
 		);
+		const marketing = render({
+			kind: 'sending_suspended',
+			holdStatus: 'suspended',
+			holdScope: 'marketing',
+		});
+		expect(marketing.title).toBe('Marketing sending suspended');
+		expect(marketing.body).toContain('Transactional mail and replies still go out');
 		const banned = render({ kind: 'sending_suspended', holdStatus: 'banned' });
 		expect(banned.title).toBe('Sending banned');
 		expect(banned.body).toContain('until a platform admin lifts the ban');

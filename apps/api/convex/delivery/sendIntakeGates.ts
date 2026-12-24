@@ -22,7 +22,7 @@
 
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { isSendingAllowed } from '../workspaces/abuseGate';
+import { isStreamSendingAllowed } from '../workspaces/abuseGate';
 import { isSuppressed, type SuppressionScope } from '../lib/suppression';
 import { isDeliveryConfigured, selectedSendProviderReady } from '../lib/sendProviders/capability';
 import { resolveSendRouteOrHoldFromDb, type MessageType } from '../lib/sendProviders/route';
@@ -98,7 +98,8 @@ interface SendIntakeGateInput {
 	 * Which {@link SuppressionScope} THIS kind of mail is gated at. There is no
 	 * default: marketing mail must take the strict scope and a 1:1 answer to a
 	 * human must not be thrown away by a marketing-hygiene row, and a caller
-	 * that has not thought about which it is has no business sending.
+	 * that has not thought about which it is has no business sending. The abuse
+	 * gate reads it as the mail's stream.
 	 */
 	suppressionScope: SuppressionScope;
 	/** @see ProviderReadinessProbe */
@@ -121,7 +122,7 @@ interface SendIntakeGateInput {
  *
  * The ORDER is load-bearing and is why this is one function rather than three
  * exported predicates: the cheapest and most absolute refusal answers first (a
- * suspended instance sends nothing at all), then the deployment-wide one (no
+ * suspension stops the whole stream), then the deployment-wide one (no
  * provider ⇒ every send would fail in the worker), and only then the
  * per-recipient one. Reversing any pair would spend reads deciding about a
  * recipient for a deployment that cannot send, and would report the narrower
@@ -132,10 +133,11 @@ export async function runSendIntakeGates(
 	ctx: QueryCtx | MutationCtx,
 	input: SendIntakeGateInput
 ): Promise<SendIntakeRejection | SendIntakeGatesPassed> {
-	// 1. Abuse gate. A suspended or banned instance sends nothing.
+	// 1. Abuse gate. The scope names the stream here too: a suspension on
+	//    marketing numbers refuses marketing mail and lets the rest through.
 	const settings =
 		input.settings !== undefined ? input.settings : await ctx.db.query('instanceSettings').first();
-	if (!isSendingAllowed(settings?.abuseStatus ?? null)) {
+	if (!isStreamSendingAllowed(settings, input.suppressionScope)) {
 		// The stored reason names the evidence, so the caller can show why
 		// instead of a bare refusal.
 		return {

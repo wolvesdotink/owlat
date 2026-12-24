@@ -13,5 +13,6 @@ export type {
 	SendingHoldLift,
 	SendingHoldLiftCondition,
 	SendingHoldLiftMode,
+	SendingHoldScope,
 	SendingHoldTrigger,
 } from '@owlat/public-contract';

@@ -1,6 +1,7 @@
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { findLiveContactByEmail } from '../../lib/contactHelpers';
+import type { MailStream } from '../../analytics/reputationEnforcement';
 import type { SendIdentity } from '../../webhooks/events/sendIdentity';
 import type { EmailSendDoc, SendRef, TransactionalSendDoc } from './types';
 
@@ -49,6 +50,15 @@ export async function senderDomainFor(
 	if (fromEmail) return fromEmail.split('@')[1]?.toLowerCase();
 	const settings = await ctx.db.query('instanceSettings').first();
 	return settings?.defaultFromEmail?.split('@')[1]?.toLowerCase();
+}
+
+/**
+ * The stream a send's reputation counts under: the one the abuse gate refused
+ * or let through at intake (`sendIntakeGates.ts`).
+ */
+export function mailStreamOf(send: EmailSendDoc | TransactionalSendDoc, ref: SendRef): MailStream {
+	if (ref.kind === 'campaign') return 'marketing';
+	return (send as TransactionalSendDoc).kind === 'automation' ? 'marketing' : 'transactional';
 }
 
 // ─── Contact-email lookup ───────────────────────────────────────────────────

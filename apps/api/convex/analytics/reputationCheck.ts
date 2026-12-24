@@ -8,8 +8,17 @@
 import { internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';
 import { decideReputationEnforcement } from './reputationEnforcement';
-import { decideAutoClear, resumeReason } from './reputationResume';
-import { readEnforcementEvidence, readResumeCondition } from './reputationEvidence';
+import {
+	carryReplacedTrigger,
+	decideAutoClear,
+	keepsStoredTrigger,
+	resumeReason,
+} from './reputationResume';
+import {
+	callOfReplacedTrigger,
+	readEnforcementEvidence,
+	readResumeCondition,
+} from './reputationEvidence';
 
 /**
  * The auto-enforce step, off the hot path. Runs on the reputation cron:
@@ -37,19 +46,26 @@ export const evaluateAutoEnforce = internalMutation({
 		const settings = await ctx.db.query('instanceSettings').first();
 		const evidence = await readEnforcementEvidence(ctx.db, now);
 		const org = evidence.org;
-		const decision = decideReputationEnforcement({
-			...evidence,
-			hold: settings?.reputationCheckHold ?? null,
-		});
 		const status = settings?.abuseStatus;
 		const checked = status === 'suspended' || status === 'warned' ? status : null;
 		const trigger = settings?.abuseStatusTrigger;
 		const condition =
 			trigger && checked ? await readResumeCondition(ctx.db, trigger, org, now, checked) : null;
+		const decision = await callOfReplacedTrigger(ctx.db, {
+			trigger,
+			condition,
+			decision: decideReputationEnforcement({
+				...evidence,
+				hold: settings?.reputationCheckHold ?? null,
+			}),
+			org,
+			now,
+		});
+		const isManualResumeRequired = settings?.isSendingResumeManual === true;
 		const isClearing = decideAutoClear({
 			status,
 			trigger,
-			isManualResumeRequired: settings?.isSendingResumeManual === true,
+			isManualResumeRequired,
 			call: decision?.riskLevel ?? null,
 			condition,
 		});
@@ -64,13 +80,13 @@ export const evaluateAutoEnforce = internalMutation({
 				},
 			});
 		}
-		// A status stays on its trigger until that one clears: handing it to
-		// another metric first could clear it while the first is still over its
-		// clear line. A warning that escalates takes the trigger that suspends.
-		const keepsTrigger =
-			condition !== null &&
-			!condition.isClear &&
-			(status === 'suspended' || (status === 'warned' && decision?.riskLevel === 'high'));
+		const keepsTrigger = keepsStoredTrigger({
+			status,
+			trigger,
+			isManualResumeRequired,
+			decision,
+			condition,
+		});
 		// Applied in this mutation, not queued: the decision was made on the hold
 		// read above, and a platform admin's lift committed in between would
 		// otherwise be undone by it.
@@ -82,7 +98,16 @@ export const evaluateAutoEnforce = internalMutation({
 					at: now,
 					reason: decision.reason,
 					changedBy: 'system',
-					...(keepsTrigger ? {} : { trigger: decision.trigger }),
+					...(keepsTrigger
+						? {}
+						: {
+								trigger: carryReplacedTrigger({
+									status,
+									trigger,
+									condition,
+									decision,
+								}),
+							}),
 				},
 			});
 		}

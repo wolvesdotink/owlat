@@ -57,8 +57,21 @@ describe('SendingStatusCard', () => {
 			},
 		}).text();
 		expect(text).toContain(
-			'Sending resumes by itself once the bounce rate over the last 30 days is under 5%. It is 7.20% now.'
+			'Sending resumes by itself once the bounce rate of marketing mail over the last 30 days is under 5%. It is 7.20% now.'
 		);
+	});
+
+	it('offers to widen a marketing suspension to all mail, next to lifting it', async () => {
+		const marketing = mountCard('suspended', { sendingStopScope: 'marketing' });
+		expect(marketing.text()).toContain('Marketing sending is blocked.');
+		expect(marketing.text()).toContain('Un-suspend');
+		const widen = marketing.findAll('button').find((b) => b.text() === 'Suspend all sending');
+		await widen!.trigger('click');
+		expect(marketing.emitted('setStatus')).toEqual([['suspended']]);
+
+		const all = mountCard('suspended', { sendingStopScope: 'all' });
+		expect(all.text()).toContain('All sending is currently blocked.');
+		expect(all.text()).not.toContain('Suspend all sending');
 	});
 
 	it('says what a lift paused, and until when', () => {
@@ -68,7 +81,9 @@ describe('SendingStatusCard', () => {
 				triggers: [{ code: 'bounce_rate' }],
 			},
 		}).text();
-		expect(text).toContain('The automatic check is paused for the bounce rate until');
+		expect(text).toContain(
+			'The automatic check is paused for the bounce rate of marketing mail until'
+		);
 		expect(text).toContain('sending is suspended again');
 	});
 

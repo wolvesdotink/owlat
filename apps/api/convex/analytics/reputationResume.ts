@@ -9,7 +9,8 @@
  * `@owlat/shared/reputation`:
  *   - bounce rate: suspends at 10%, lifts under 5%; warns at 5%, clears under 2%;
  *   - complaint rate: suspends at 0.3%, lifts under 0.2%; warns at 0.2%, clears
- *     under 0.1%;
+ *     under 0.1%. A suspension also lifts once fewer complaints are left than
+ *     it takes to suspend, because the rate says nothing about the sender then;
  *   - Gmail spam rate (per domain): suspends at Google's 0.3% limit, lifts once
  *     no reading for that domain inside the 30-day window is at or above
  *     Google's 0.1% guidance. Gmail reports a day only when enough mail was
@@ -17,10 +18,10 @@
  *     the window is what clears it. A Gmail warning (a fresh reading at the
  *     guidance) clears on the same condition: Google publishes no line below
  *     it, and 30 days without a reading over it is the hysteresis.
- * The internal rates are judged on whatever sends are left in the window, even
- * fewer than the minimum sample enforcement needs: a suspended instance sends
- * nothing new, so the window only shrinks. An empty window counts as clear,
- * because the evidence has aged out of it.
+ * The internal rates are those of the trigger's own stream, on whatever sends
+ * are left in the window, even fewer than the minimum sample enforcement needs:
+ * a suspended stream sends nothing new, so its window only shrinks. An empty
+ * window counts as clear, because the evidence has aged out of it.
  *
  * Only a status that records its trigger clears, so one a platform admin set,
  * an MTA complaint alert, a legacy row written before triggers were stored,
@@ -31,9 +32,19 @@
  * PURE: every reading and `now` are parameters (scripts/purity-roots.txt).
  */
 
-import { PROVIDER_SPAM_RATE_POLICY, REPUTATION_THRESHOLDS } from '@owlat/shared/reputation';
+import {
+	PROVIDER_SPAM_RATE_POLICY,
+	REPUTATION_MIN_COMPLAINTS,
+	REPUTATION_THRESHOLDS,
+} from '@owlat/shared/reputation';
 import { DAY_MS } from '../lib/constants';
-import type { OrgRates, ReputationTrigger, ReputationTriggerCode } from './reputationEnforcement';
+import {
+	streamOf,
+	type EnforcementDecision,
+	type OrgRates,
+	type ReputationTrigger,
+	type ReputationTriggerCode,
+} from './reputationEnforcement';
 
 /** The rolling window the internal rates are summed over. */
 export const REPUTATION_WINDOW_MS = 30 * DAY_MS;
@@ -63,6 +74,8 @@ export interface ResumeEvidence {
 export interface ResumeCondition {
 	readonly code: ReputationTriggerCode;
 	readonly domain?: string;
+	/** Set when the metric is about transactional mail, as on the trigger. */
+	readonly stream?: 'transactional';
 	/** The metric lifts the suspension once it is under this. */
 	readonly limit: number;
 	/** The metric now; `null` when no evidence is left in the window. */
@@ -90,6 +103,7 @@ export function resumeCondition(
 		return {
 			code: trigger.code,
 			...(trigger.domain !== undefined ? { domain: trigger.domain } : {}),
+			...(trigger.stream !== undefined ? { stream: trigger.stream } : {}),
 			limit,
 			current: over.length > 0 ? worst : null,
 			isClear: over.length === 0,
@@ -99,14 +113,19 @@ export function resumeCondition(
 	const lines =
 		trigger.code === 'bounce_rate' ? REPUTATION_THRESHOLDS.bounce : REPUTATION_THRESHOLDS.complaint;
 	const limit = status === 'warned' ? lines.medium : lines.high;
-	const rate =
-		trigger.code === 'bounce_rate' ? evidence.org.bounceRate : evidence.org.complaintRate;
-	const current = evidence.org.totalSent > 0 ? rate : null;
+	const rates = evidence.org[streamOf(trigger)];
+	const rate = trigger.code === 'bounce_rate' ? rates.bounceRate : rates.complaintRate;
+	const current = rates.totalSent > 0 ? rate : null;
+	const isBelowSuspendingCount =
+		trigger.code === 'complaint_rate' &&
+		status === 'suspended' &&
+		rates.totalComplaints < REPUTATION_MIN_COMPLAINTS;
 	return {
 		code: trigger.code,
+		...(trigger.stream !== undefined ? { stream: trigger.stream } : {}),
 		limit,
 		current,
-		isClear: current === null || current < limit,
+		isClear: current === null || current < limit || isBelowSuspendingCount,
 		clearsAt: null,
 	};
 }
@@ -131,6 +150,61 @@ export function decideAutoClear(input: {
 	return input.status === 'warned' && input.call === null;
 }
 
+/**
+ * Whether the check leaves a status on its stored trigger. It does until that
+ * one clears: handing it to another metric first could clear it while the
+ * first is still over its clear line. Two calls move it anyway:
+ *   - a warning that turns into a suspension takes the trigger that suspends;
+ *   - a marketing suspension takes a transactional one, which stops more mail.
+ * A suspension that stops everything never narrows to marketing alone while
+ * the instance requires a platform admin to lift it, since that would let
+ * transactional mail out again without one.
+ */
+export function keepsStoredTrigger(input: {
+	readonly status: string | undefined;
+	readonly trigger: ReputationTrigger | undefined;
+	readonly isManualResumeRequired: boolean;
+	readonly decision: EnforcementDecision | null;
+	readonly condition: ResumeCondition | null;
+}): boolean {
+	const { trigger, decision, condition } = input;
+	if (!trigger || !decision || !condition) return false;
+	if (input.status === 'warned') return !condition.isClear && decision.riskLevel === 'high';
+	if (input.status !== 'suspended') return false;
+	const from = streamOf(trigger);
+	const to = streamOf(decision.trigger);
+	if (from === 'marketing' && to === 'transactional' && decision.riskLevel === 'critical') {
+		return false;
+	}
+	if (from === 'transactional' && to === 'marketing' && input.isManualResumeRequired) return true;
+	return !condition.isClear;
+}
+
+/**
+ * The trigger to store for a call that takes over a suspension. A
+ * transactional suspension carries the marketing trigger it replaces while that
+ * one has not cleared, so marketing mail does not resume with transactional
+ * mail before its own numbers have recovered. A warning carries none: sending
+ * has resumed by then, and marketing is judged on the suspension line again.
+ */
+export function carryReplacedTrigger(input: {
+	readonly status: string | undefined;
+	readonly trigger: ReputationTrigger | undefined;
+	readonly condition: ResumeCondition | null;
+	readonly decision: EnforcementDecision;
+}): ReputationTrigger {
+	const { trigger, condition, decision } = input;
+	const next = decision.trigger;
+	const isStillStopped = input.status === 'suspended' && decision.riskLevel === 'critical';
+	if (!isStillStopped || !trigger || streamOf(next) !== 'transactional') return next;
+	if (streamOf(trigger) === 'transactional') {
+		return trigger.replaced ? { ...next, replaced: trigger.replaced } : next;
+	}
+	if (!condition || condition.isClear) return next;
+	const { code, domain } = trigger;
+	return { ...next, replaced: { code, ...(domain !== undefined ? { domain } : {}) } };
+}
+
 function percent(ratio: number): string {
 	return `${(ratio * 100).toFixed(2)}%`;
 }
@@ -139,13 +213,30 @@ function percent(ratio: number): string {
 export function resumeReason(condition: ResumeCondition, status: CheckedStatus): string {
 	const limit = percent(condition.limit);
 	const done = status === 'warned' ? 'Cleared automatically' : 'Resumed automatically';
+	const mail = condition.stream === 'transactional' ? ' of transactional mail' : '';
 	switch (condition.code) {
 		case 'bounce_rate':
-			return `${done}: the bounce rate is back under ${limit}`;
+			return `${done}: the bounce rate${mail} is back under ${limit}`;
 		case 'complaint_rate':
-			return `${done}: the complaint rate is back under ${limit}`;
+			return condition.current !== null && condition.current >= condition.limit
+				? `${done}: fewer than ${REPUTATION_MIN_COMPLAINTS} complaints${mail} are left in the last 30 days`
+				: `${done}: the complaint rate${mail} is back under ${limit}`;
 		case 'gmail_spam_rate':
 			return `${done}: Gmail reported no spam rate at or above ${limit} for ${condition.domain ?? 'the domain'} in the last 30 days`;
+	}
+}
+
+/** The reason stored when a suspension goes back to the marketing trigger it replaced. */
+export function replacedReason(condition: ResumeCondition): string {
+	const limit = percent(condition.limit);
+	const stays = 'Auto-suspended: marketing mail stays suspended until';
+	switch (condition.code) {
+		case 'bounce_rate':
+			return `${stays} its bounce rate is under ${limit}`;
+		case 'complaint_rate':
+			return `${stays} its complaint rate is under ${limit}`;
+		case 'gmail_spam_rate':
+			return `${stays} Gmail reports no spam rate at or above ${limit} for ${condition.domain ?? 'the domain'} in the last 30 days`;
 	}
 }
 

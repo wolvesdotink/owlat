@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class SendingHoldLiftCondition {
 
     private final String trigger;
+    private final String stream;
     private final String domain;
     private final Double currentPct;
     private final double limitPct;
@@ -16,12 +17,14 @@ public class SendingHoldLiftCondition {
     @JsonCreator
     public SendingHoldLiftCondition(
             @JsonProperty("trigger") String trigger,
+            @JsonProperty("stream") String stream,
             @JsonProperty("domain") String domain,
             @JsonProperty("currentPct") Double currentPct,
             @JsonProperty("limitPct") double limitPct,
             @JsonProperty("isClear") boolean isClear,
             @JsonProperty("clearsAt") String clearsAt) {
         this.trigger = trigger;
+        this.stream = stream;
         this.domain = domain;
         this.currentPct = currentPct;
         this.limitPct = limitPct;
@@ -32,6 +35,14 @@ public class SendingHoldLiftCondition {
     /** {@code bounce_rate}, {@code complaint_rate} or {@code gmail_spam_rate}. */
     public String getTrigger() {
         return trigger;
+    }
+
+    /**
+     * The mail the metric is about: {@code marketing} (campaigns, automations) or
+     * {@code transactional}; {@code null} from servers that predate the field.
+     */
+    public String getStream() {
+        return stream;
     }
 
     /** The sending domain of a Gmail spam rate; {@code null} for the instance-wide rates. */

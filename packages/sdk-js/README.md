@@ -285,7 +285,7 @@ const status = await owlat.status.get();
 console.log(status.level); // 'ok' | 'warn' | 'error'
 console.log(status.reasonCode); // e.g. 'domain_failed'
 console.log(status.fix?.route); // the page in the web app that fixes it
-console.log(status.sendingHold); // set while sending is suspended or banned
+console.log(status.sendingHold); // set while marketing mail or all mail is stopped, see its scope
 ```
 
 ### Domains

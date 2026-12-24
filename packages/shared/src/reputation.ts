@@ -15,6 +15,16 @@ export const REPUTATION_THRESHOLDS = {
 /** Minimum sends before reputation enforcement kicks in (avoid penalizing tiny senders). */
 export const REPUTATION_MIN_SAMPLE_SIZE = 100;
 
+/**
+ * Complaints a stream needs before its complaint rate may suspend it. At the
+ * minimum sample a single report is a 1% rate, which says nothing about the
+ * sender; five are over the 0.3% line for anyone sending up to about 1,700
+ * messages in the window, and still come from five different messages. Below
+ * the count a rate over the line warns. The bounce rate needs no such count:
+ * 10% of the minimum sample already takes ten permanently refused addresses.
+ */
+export const REPUTATION_MIN_COMPLAINTS = 5;
+
 /** Google/Yahoo operator-facing FBL spam-rate guidance (complaints / delivered). */
 export const PROVIDER_SPAM_RATE_POLICY = {
 	target: 0.001,

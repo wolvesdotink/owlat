@@ -78,7 +78,7 @@ function headers(key: string) {
 async function seed(
 	t: Tester,
 	settings: Record<string, unknown>,
-	window: { sent: number; bounced: number; complaints: number }
+	window: { sent: number; bounced: number; complaints: number; stream?: 'transactional' }
 ) {
 	await t.run(async (ctx) => {
 		await ctx.db.insert('instanceSettings', {
@@ -98,6 +98,13 @@ async function seed(
 			totalBounced: window.bounced,
 			totalHardBounced: window.bounced,
 			totalComplaints: window.complaints,
+			...(window.stream
+				? {
+						transactionalSent: window.sent,
+						transactionalHardBounced: window.bounced,
+						transactionalComplaints: window.complaints,
+					}
+				: {}),
 			lastCalculatedAt: NOW,
 		});
 		await ctx.db.insert(
@@ -159,8 +166,11 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 		rateLimiterTest.register(t);
 		await seed(
 			t,
-			{ abuseStatusChangedBy: 'system', abuseStatusTrigger: { code: 'complaint_rate' } },
-			{ sent: 1000, bounced: 0, complaints: 3 }
+			{
+				abuseStatusChangedBy: 'system',
+				abuseStatusTrigger: { code: 'complaint_rate', stream: 'transactional' },
+			},
+			{ sent: 2000, bounced: 0, complaints: 6, stream: 'transactional' }
 		);
 
 		const read = await readEverySurface(t);
@@ -168,6 +178,7 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			mode: 'automatic',
 			condition: {
 				trigger: 'complaint_rate',
+				stream: 'transactional',
 				domain: null,
 				currentPct: 0.3,
 				limitPct: 0.2,
@@ -176,8 +187,44 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			},
 		});
 		expect(read.message).toBe(
-			`Sending is suspended on this Owlat instance. It lifts by itself once the complaint rate over the last 30 days is under 0.2%; it is 0.3% now. A platform admin of this instance can lift it in the operator console. Reason: ${REASON}`
+			`Sending is suspended on this Owlat instance. It lifts by itself once the complaint rate of transactional mail over the last 30 days is under 0.2%; it is 0.3% now. A platform admin of this instance can lift it in the operator console. Reason: ${REASON}`
 		);
+	});
+
+	it('a suspension of marketing mail says so, and lets transactional sends through', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(NOW);
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		await seed(
+			t,
+			{ abuseStatusChangedBy: 'system', abuseStatusTrigger: { code: 'complaint_rate' } },
+			{ sent: 2000, bounced: 0, complaints: 6 }
+		);
+
+		const statusKey = await seedKey(t, ['status:read']);
+		const status = await t.fetch('/api/v1/status', { method: 'GET', headers: headers(statusKey) });
+		const { sendingHold } = (await status.json()).data;
+		expect(sendingHold).toMatchObject({
+			status: 'suspended',
+			scope: 'marketing',
+			lift: {
+				mode: 'automatic',
+				condition: { trigger: 'complaint_rate', stream: 'marketing', currentPct: 0.3 },
+			},
+		});
+
+		// Past the gate: the request fails only on the template it names.
+		const sendKey = await seedKey(t, ['transactional:send']);
+		const response = await t.fetch('/api/v1/transactional', {
+			method: 'POST',
+			headers: headers(sendKey),
+			body: JSON.stringify({ email: 'to@example.com', slug: 'no-such-template' }),
+		});
+		expect(response.status).toBe(404);
+
+		const health = await t.query(internal.assistant.insights.deliveryHealth, {});
+		expect(health.sendHold).toMatchObject({ scope: 'marketing', lift: sendingHold.lift });
 	});
 
 	it('a Gmail suspension names the domain and when its last bad reading leaves the window', async () => {
@@ -189,7 +236,11 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			t,
 			{
 				abuseStatusChangedBy: 'system',
-				abuseStatusTrigger: { code: 'gmail_spam_rate', domain: 'news.example.com' },
+				abuseStatusTrigger: {
+					code: 'gmail_spam_rate',
+					domain: 'news.example.com',
+					stream: 'transactional',
+				},
 			},
 			{ sent: 1000, bounced: 0, complaints: 0 }
 		);
@@ -214,6 +265,7 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			mode: 'automatic',
 			condition: {
 				trigger: 'gmail_spam_rate',
+				stream: 'transactional',
 				domain: 'news.example.com',
 				currentPct: 0.4,
 				limitPct: 0.1,
@@ -249,10 +301,10 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			t,
 			{
 				abuseStatusChangedBy: 'system',
-				abuseStatusTrigger: { code: 'complaint_rate' },
+				abuseStatusTrigger: { code: 'complaint_rate', stream: 'transactional' },
 				isSendingResumeManual: true,
 			},
-			{ sent: 1000, bounced: 0, complaints: 3 }
+			{ sent: 2000, bounced: 0, complaints: 6, stream: 'transactional' }
 		);
 
 		const read = await readEverySurface(t);
@@ -273,10 +325,13 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			t,
 			{
 				abuseStatusChangedBy: 'system',
-				abuseStatusTrigger: { code: 'complaint_rate' },
-				reputationCheckHold: { until: NOW + 3 * DAY_MS, triggers: [{ code: 'bounce_rate' }] },
+				abuseStatusTrigger: { code: 'complaint_rate', stream: 'transactional' },
+				reputationCheckHold: {
+					until: NOW + 3 * DAY_MS,
+					triggers: [{ code: 'bounce_rate', stream: 'transactional' }],
+				},
 			},
-			{ sent: 1000, bounced: 120, complaints: 3 }
+			{ sent: 2000, bounced: 240, complaints: 6, stream: 'transactional' }
 		);
 
 		const read = await readEverySurface(t);
@@ -284,6 +339,7 @@ describe('how a suspension lifts, on the API and in the assistant', () => {
 			mode: 'automatic',
 			condition: {
 				trigger: 'complaint_rate',
+				stream: 'transactional',
 				domain: null,
 				currentPct: 0.3,
 				limitPct: 0.2,

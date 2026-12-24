@@ -15,6 +15,7 @@
 export const DELIVERY_HEALTH_REASONS = [
 	'healthy',
 	'sending_suspended',
+	'marketing_suspended',
 	'sending_banned',
 	'no_provider',
 	'no_provider_transactional',
@@ -50,6 +51,7 @@ export type DeliveryHealthReason = (typeof DELIVERY_HEALTH_REASONS)[number];
 export const DELIVERY_HEALTH_REASON_KEYS = {
 	healthy: 'shared.deliveryHealth.reasons.healthy',
 	sending_suspended: 'shared.deliveryHealth.reasons.sendingSuspended',
+	marketing_suspended: 'shared.deliveryHealth.reasons.marketingSuspended',
 	sending_banned: 'shared.deliveryHealth.reasons.sendingBanned',
 	no_provider: 'shared.deliveryHealth.reasons.noProvider',
 	no_provider_transactional: 'shared.deliveryHealth.reasons.noProviderTransactional',
@@ -121,6 +123,11 @@ export const DELIVERY_HEALTH_EXPLANATIONS = {
 	sending_suspended: {
 		sentence:
 			'Sending is suspended on this instance, so new sends are refused and campaigns hold until it lifts; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while transactional mail already queued is still delivered and a campaign held past its delivery deadline stops without mailing the rest.',
+		fix: OPERATOR_CONSOLE,
+	},
+	marketing_suspended: {
+		sentence:
+			'Marketing sending is suspended on this instance, so campaigns and automation emails hold until it lifts, while transactional mail and replies still go out; the sending hold says whether it lifts by itself once the rate behind it recovers, and a platform admin of this instance can lift it in the operator console, while a campaign held past its delivery deadline stops without mailing the rest.',
 		fix: OPERATOR_CONSOLE,
 	},
 	sending_banned: {

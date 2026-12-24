@@ -18,6 +18,8 @@ const props = defineProps<{
 	reason: string | null | undefined;
 	changedAt: number | null | undefined;
 	lift?: SuspensionLiftView | null;
+	/** What the status stops (`getSendingOverview`): marketing mail alone, or all mail. */
+	stopScope?: 'marketing' | 'all' | null;
 }>();
 
 const { t, te, locale } = useI18n();
@@ -46,7 +48,11 @@ const abuseWarning = computed(() => {
 			};
 		case 'suspended':
 			return {
-				message: t('dashboard.admin.delivery.index.abuse.suspended'),
+				message: t(
+					props.stopScope === 'marketing'
+						? 'dashboard.admin.delivery.index.abuse.suspendedMarketing'
+						: 'dashboard.admin.delivery.index.abuse.suspended'
+				),
 				severity: 'error' as const,
 				...detail,
 			};
