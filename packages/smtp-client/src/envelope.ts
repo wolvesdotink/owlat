@@ -54,12 +54,8 @@ function refusalFromReply(
 	secured: boolean,
 	reply: { code: number; enhancedCode?: string; text: string }
 ): SmtpError {
-	return errorFromReply(
-		phase,
-		`server rejected ${phase} with ${reply.code}: ${reply.text}`,
-		secured,
-		reply
-	);
+	const message = `server rejected ${phase} with ${reply.code}: ${reply.text}`;
+	return errorFromReply(phase, message, secured, reply);
 }
 
 // ── Envelope + DATA ───────────────────────────────────────────────────────────
