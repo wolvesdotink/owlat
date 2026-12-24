@@ -6,7 +6,7 @@ import {
 	senderPostalAddress,
 } from '@owlat/shared/brandKit';
 import type { OrganizationRenderSettings } from '@owlat/email-renderer';
-import { currentConversationLinkOrigin } from '~/composables/useConversationLink';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 
 /**
  * The organization's email theme and brand kit — the single source for every

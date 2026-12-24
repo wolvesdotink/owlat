@@ -14,7 +14,7 @@ import {
 	brandWebFontUrls,
 	type BrandKitDesign,
 } from '@owlat/shared/brandKit';
-import { currentConversationLinkOrigin } from '~/composables/useConversationLink';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import { brandFooterBlocks, brandLogoBlock, type BrandLogos } from '@owlat/shared/brandKitBlocks';
 
 const props = defineProps<{

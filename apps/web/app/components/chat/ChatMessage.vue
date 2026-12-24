@@ -2,7 +2,7 @@
 import type { Id } from '@owlat/api/dataModel';
 import { splitMentionSegments } from '@owlat/shared/chatMentions';
 import type { ChatMessageRow } from '~/composables/chat/useChatRoom';
-import { currentConversationLinkOrigin } from '~/composables/useConversationLink';
+import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import { type ConversationLinkSegment, splitConversationLinks } from '~/utils/conversationLink';
 import { PencilIcon, SparklesIcon, TrashIcon } from '@coolicons/vue';
 
