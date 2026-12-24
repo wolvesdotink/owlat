@@ -12,7 +12,8 @@ import { v } from 'convex/values';
 import sanitizeHtml from 'sanitize-html';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import type { MtaSendRequest } from '@owlat/mta-protocol/send';
-import { internalAction } from '../_generated/server';
+import { internalAction, type ActionCtx } from '../_generated/server';
+import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { logEvent, logInfo } from '../lib/runtimeLog';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
@@ -199,6 +200,128 @@ const UNCOUNTED_FORWARD_RETRY_MS = 60 * 1000;
  */
 const HELD_FORWARD_SPREAD_MS = 5 * 60 * 1000;
 
+/**
+ * Where a message is forwarded: each address once, never the mailbox itself (a
+ * loop), and in a later run only the targets that were held back.
+ */
+export function forwardTargets(input: {
+	candidates: readonly string[];
+	mailboxAddress: string;
+	/** Lower case, or undefined on the first run. */
+	heldTargets: readonly string[] | undefined;
+}): string[] {
+	const seen = new Set([input.mailboxAddress.toLowerCase()]);
+	return input.candidates.filter((target) => {
+		const lower = target.toLowerCase();
+		if (seen.has(lower) || (input.heldTargets && !input.heldTargets.includes(lower))) return false;
+		seen.add(lower);
+		return true;
+	});
+}
+
+/**
+ * Forward a delivered message to every target its mailbox still has room for
+ * under the sending limit. Returns the rest with the moment to try them again,
+ * or null when nothing is left to do.
+ */
+async function sendForwards(
+	ctx: ActionCtx,
+	mta: { baseUrl: string; apiKey: string },
+	args: Parameters<typeof forwardToTarget>[1] & {
+		mailboxId: Id<'mailboxes'>;
+		filterForwardTo?: string[];
+		heldForwards?: { targets: string[]; since: number };
+	},
+	isDkimSignatureRequired: () => Promise<boolean>
+): Promise<{ runAt: number; heldForwards: { targets: string[]; since: number } } | null> {
+	const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
+		mailboxId: args.mailboxId,
+	});
+	const held = args.heldForwards;
+	const targets = forwardTargets({
+		candidates: [
+			...forwarding.filter((r) => r.isEnabled).map((r) => r.forwardTo),
+			...(args.filterForwardTo ?? []),
+		],
+		mailboxAddress: args.mailboxAddress,
+		heldTargets: held?.targets,
+	});
+	const heldTargets: string[] = [];
+	let retryAt: number | undefined;
+	let heldReason = 'mailbox_limit';
+	for (const target of targets) {
+		if (retryAt !== undefined) {
+			heldTargets.push(target.toLowerCase());
+			continue;
+		}
+		// checkpoint: each forward is counted right before it is posted, so a
+		// run that dies here has counted at most one that did not leave.
+		const charged = await ctx
+			.runMutation(internal.mail.sendingLimit.charge, {
+				mailboxId: args.mailboxId,
+				recipientCount: 1,
+			})
+			.catch(() => {
+				heldReason = 'not_counted';
+				return { ok: false as const, retryAt: Date.now() + UNCOUNTED_FORWARD_RETRY_MS };
+			});
+		if (!charged) return null;
+		if (!charged.ok) {
+			retryAt = charged.retryAt;
+			heldTargets.push(target.toLowerCase());
+			continue;
+		}
+		const correlationId = mintCorrelationId('fwd');
+		try {
+			await forwardToTarget(
+				mta,
+				{ ...args, requireDkimSignature: await isDkimSignatureRequired() },
+				target,
+				correlationId
+			);
+			logEvent('postbox.forward.sent', {
+				correlationId,
+				outcome: 'sent',
+				detail: {
+					mailbox: redactEmailAddress(args.mailboxAddress),
+					target: redactEmailAddress(target),
+				},
+			});
+		} catch (err) {
+			logEvent(
+				'postbox.forward.failed',
+				{
+					correlationId,
+					outcome: 'failed',
+					detail: { error: err instanceof Error ? err.message : String(err) },
+				},
+				'error'
+			);
+		}
+	}
+	if (retryAt === undefined) return null;
+
+	const since = held?.since ?? Date.now();
+	const isGivenUp = retryAt - since > HELD_FORWARD_MAX_AGE_MS;
+	logEvent(
+		isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
+		{
+			outcome: isGivenUp ? 'dropped' : 'held',
+			detail: {
+				mailbox: redactEmailAddress(args.mailboxAddress),
+				targets: heldTargets.length,
+				reason: heldReason,
+			},
+		},
+		'warn'
+	);
+	if (isGivenUp) return null;
+	return {
+		runAt: retryAt + Math.floor(Math.random() * HELD_FORWARD_SPREAD_MS),
+		heldForwards: { targets: heldTargets, since },
+	};
+}
+
 export const runPostDelivery = internalAction({
 	args: {
 		mailboxId: v.id('mailboxes'),
@@ -260,94 +383,12 @@ export const runPostDelivery = internalAction({
 
 		// ── Forwarding (account-level rules + filter "Forward to…" actions) ──
 		if (!automated && mta) {
-			const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
-				mailboxId: args.mailboxId,
-			});
-			const held = args.heldForwards;
-			const targets = [
-				...forwarding.filter((r) => r.isEnabled).map((r) => r.forwardTo),
-				...(args.filterForwardTo ?? []),
-			].filter((target) => !held || held.targets.includes(target.toLowerCase()));
-			const heldTargets: string[] = [];
-			let retryAt: number | undefined;
-			let heldReason = 'mailbox_limit';
-			// De-dup and skip forwarding to the mailbox itself (anti-loop).
-			const seen = new Set<string>();
-			for (const target of targets) {
-				const lower = target.toLowerCase();
-				if (lower === selfLower || seen.has(lower)) continue;
-				seen.add(lower);
-				if (retryAt !== undefined) {
-					heldTargets.push(lower);
-					continue;
-				}
-				// checkpoint: each forward is counted right before it is posted, so a
-				// run that dies here has counted at most one that did not leave.
-				const charged = await ctx
-					.runMutation(internal.mail.sendingLimit.charge, {
-						mailboxId: args.mailboxId,
-						recipientCount: 1,
-					})
-					.catch(() => {
-						heldReason = 'not_counted';
-						return { ok: false as const, retryAt: Date.now() + UNCOUNTED_FORWARD_RETRY_MS };
-					});
-				if (!charged) return;
-				if (!charged.ok) {
-					retryAt = charged.retryAt;
-					heldTargets.push(lower);
-					continue;
-				}
-				const correlationId = mintCorrelationId('fwd');
-				try {
-					await forwardToTarget(
-						mta,
-						{ ...args, requireDkimSignature: await isDkimSignatureRequired() },
-						target,
-						correlationId
-					);
-					logEvent('postbox.forward.sent', {
-						correlationId,
-						outcome: 'sent',
-						detail: {
-							mailbox: redactEmailAddress(args.mailboxAddress),
-							target: redactEmailAddress(target),
-						},
-					});
-				} catch (err) {
-					logEvent(
-						'postbox.forward.failed',
-						{
-							correlationId,
-							outcome: 'failed',
-							detail: { error: err instanceof Error ? err.message : String(err) },
-						},
-						'error'
-					);
-				}
-			}
-			if (retryAt !== undefined) {
-				const since = held?.since ?? Date.now();
-				const isGivenUp = retryAt - since > HELD_FORWARD_MAX_AGE_MS;
-				if (!isGivenUp) {
-					await ctx.scheduler.runAt(
-						retryAt + Math.floor(Math.random() * HELD_FORWARD_SPREAD_MS),
-						internal.mail.deliveryHooks.runPostDelivery,
-						{ ...args, heldForwards: { targets: heldTargets, since } }
-					);
-				}
-				logEvent(
-					isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
-					{
-						outcome: isGivenUp ? 'dropped' : 'held',
-						detail: {
-							mailbox: redactEmailAddress(args.mailboxAddress),
-							targets: heldTargets.length,
-							reason: heldReason,
-						},
-					},
-					'warn'
-				);
+			const rest = await sendForwards(ctx, mta, args, isDkimSignatureRequired);
+			if (rest) {
+				await ctx.scheduler.runAt(rest.runAt, internal.mail.deliveryHooks.runPostDelivery, {
+					...args,
+					heldForwards: rest.heldForwards,
+				});
 			}
 		}
 		if (args.heldForwards) return;
