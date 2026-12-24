@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { parseReply } from '@owlat/smtp-client';
 import { classifySmtpResponse, MAX_GREYLIST_DELAY_MS } from '../intelligence/smtpClassifier.js';
 
 describe('Enhanced SMTP response classifier', () => {
@@ -43,6 +44,154 @@ describe('Enhanced SMTP response classifier', () => {
 			}
 		);
 
+		// Replies as smtp-client passes them on: codes stripped, wrapped lines joined
+		// with a newline, the enhanced code separate.
+		const FIRST_WAIT_30_MIN = 30 * 60_000;
+		const FIRST_WAIT_60_MIN = 60 * 60_000;
+		it.each([
+			[
+				'yahoo',
+				'server rejected mail with 421: [TSS05] Messages from 192.0.2.1 temporarily deferred due to unexpected volume or user complaints - 4.16.55.1; see https://postmaster.yahooinc.com/error-codes',
+				'4.7.0',
+				'rate_limited',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'yahoo',
+				'server rejected mail with 421: [TS02] Messages from 192.0.2.1 temporarily deferred due to user complaints - 4.16.56.1; see https://postmaster.yahooinc.com/error-codes',
+				'4.7.0',
+				'rate_limited',
+				FIRST_WAIT_60_MIN,
+			],
+			[
+				'microsoft',
+				'server rejected data-final with 451: Server busy. Please try again later from [192.0.2.1]. (S77719)',
+				'4.7.500',
+				'rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'microsoft',
+				'server rejected mail with 451: The mail server [192.0.2.1] has been temporarily rate limited due to IP reputation. For e-mail delivery information, see https://aka.ms/postmaster (S775)',
+				'4.7.650',
+				'rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'microsoft',
+				'server rejected rcpt with 451: Access denied, please try again later',
+				'4.7.850',
+				'rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'microsoft',
+				'server rejected mail with 421: RP-001 The mail server IP connecting to Outlook.com server has exceeded the rate limit allowed.',
+				undefined,
+				'rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'gmail',
+				'server rejected data-final with 421: This message is suspicious due to the very low\nreputation of the sending IP address. To protect our users from\nspam, email sent from your IP address has been temporarily rate\nlimited.',
+				'4.7.0',
+				'gmail_rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'gmail',
+				'server rejected data-final with 421: This message is suspicious due to the very low reputation of\nthe sending domain. To best protect our users from spam, the\nmessage has been blocked.',
+				'4.7.0',
+				'policy_rejected',
+				FIRST_WAIT_30_MIN,
+			],
+			[
+				'gmail',
+				'server rejected data-final with 421: Gmail has detected an unusual rate of unsolicited email originating\nfrom your DKIM domain example.com. To protect our users from spam,\nemail sent from your domain has been temporarily rate limited.',
+				'4.7.28',
+				'gmail_rate_limited',
+				FIRST_WAIT_30_MIN,
+			],
+		] as const)('%s: %s', (provider, response, enhanced, category, delay) => {
+			const result = classifySmtpResponse(421, response, enhanced, provider);
+			expect(result).toMatchObject({
+				category,
+				retryable: true,
+				suggestedDelayMs: delay,
+				countAsBounce: false,
+			});
+			expect(result.annotation).toBeTruthy();
+		});
+
+		it.each([
+			[
+				'microsoft',
+				"server rejected mail with 550: Unfortunately, messages from [192.0.2.1] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3140).",
+				'5.7.1',
+			],
+			[
+				'microsoft',
+				"server rejected mail with 550: Unfortunately, messages from [192.0.2.1] weren't sent. Please contact your Internet service provider since part of\ntheir network is on our block\nlist (S3150).",
+				'5.7.1',
+			],
+			[
+				'microsoft',
+				'server rejected rcpt with 550: Access denied, banned sending IP [192.0.2.1]',
+				'5.7.606',
+			],
+			['microsoft', 'server rejected rcpt with 550: Access denied, banned sender', '5.7.511'],
+			[
+				'microsoft',
+				'server rejected mail with 550: SC-001 Mail rejected by Outlook.com for policy reasons.',
+				undefined,
+			],
+			[
+				'microsoft',
+				'server rejected mail with 550: OU-002 Mail rejected by Outlook.com for policy reasons.',
+				undefined,
+			],
+			[
+				'gmail',
+				'server rejected data-final with 550: This message is likely suspicious due to the very low\nreputation of the sending IP address. To best protect our users\nfrom spam, the message has been blocked.',
+				'5.7.1',
+			],
+			[
+				'yahoo',
+				'server rejected mail with 553: [TSS09] All messages from 192.0.2.1 will be permanently deferred; Retrying will NOT succeed.',
+				'5.7.2',
+			],
+		] as const)('%s, a final block: %s', (provider, response, enhanced) => {
+			expect(classifySmtpResponse(550, response, enhanced, provider)).toMatchObject({
+				category: 'policy_rejected',
+				retryable: false,
+				countAsBounce: true,
+			});
+		});
+
+		it('reads a wrapped reply off the wire', () => {
+			const reply = parseReply(
+				[
+					'421-4.7.0 This message is suspicious due to the very low',
+					'421-4.7.0 reputation of the sending IP address. To protect our users from',
+					'421 4.7.0 spam, email sent from your IP address has been temporarily rate limited.',
+				].join('\r\n')
+			);
+			expect(
+				classifySmtpResponse(reply.code, reply.text, reply.enhancedCode, 'gmail').category
+			).toBe('gmail_rate_limited');
+		});
+
+		it('reads a Microsoft block code only where the reply puts it', () => {
+			expect(
+				classifySmtpResponse(
+					550,
+					'server rejected rcpt with 550: No such user (mx.sc-001.example.com)',
+					undefined,
+					'microsoft'
+				)
+			).toMatchObject({ category: 'unknown', recipientUnknown: true });
+		});
+
 		it('prefers the parsed enhanced code when response text conflicts', () => {
 			const result = classifySmtpResponse(421, '421 4.7.28 rate limit text', '4.7.23', 'gmail');
 			expect(result.category).toBe('gmail_ip_identity');
@@ -63,6 +212,39 @@ describe('Enhanced SMTP response classifier', () => {
 			const result = classifySmtpResponse(421, '421 Please try again later');
 			expect(result.category).toBe('greylisted');
 			expect(result.retryable).toBe(true);
+		});
+
+		it.each([
+			[
+				'450 4.2.0 <user@example.com>: Recipient address rejected: Greylisted, see http://postgrey.schweikert.ch/help/example.com.html',
+			],
+			['451 4.7.1 Greylisted, not blocked. Please try again later'],
+			['451 4.7.1 mx-antispam.example.net: please try again later'],
+		])('retries early: %s', (response) => {
+			expect(classifySmtpResponse(450, response)).toMatchObject({
+				category: 'greylisted',
+				suggestedDelayMs: 120_000,
+			});
+		});
+
+		it.each([
+			[
+				'450 4.7.1 Client host [192.0.2.1] blocked using zen.spamhaus.org; try again later',
+				'content_rejected',
+			],
+			['421 4.7.0 Unsolicited mail from your IP. Try again later', 'policy_rejected'],
+			[
+				'421 Your IP address has been\ntemporarily blocked. Please try again\nlater',
+				'policy_rejected',
+			],
+			['451 192.0.2.1 is on our block list, try again in 5 minutes', 'policy_rejected'],
+		])('is not fooled by a block that asks for a retry: %s', (response, category) => {
+			expect(classifySmtpResponse(421, response)).toEqual({
+				category,
+				retryable: true,
+				suggestedDelayMs: 30 * 60_000,
+				countAsBounce: false,
+			});
 		});
 
 		it('should extract delay from greylisting response', () => {

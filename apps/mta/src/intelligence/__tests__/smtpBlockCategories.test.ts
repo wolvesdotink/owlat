@@ -85,7 +85,33 @@ const SMTP_BLOCK_MESSAGE_SAMPLES: readonly {
 		category: 'gmail_ip_identity',
 		isBlock: true,
 	},
+	{
+		smtpCode: 550,
+		response:
+			"550 5.7.1 Unfortunately, messages from [203.0.113.10] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3140).",
+		enhancedCode: '5.7.1',
+		provider: 'microsoft',
+		category: 'policy_rejected',
+		isBlock: true,
+	},
+	{
+		smtpCode: 421,
+		response:
+			'421 4.7.0 This message is suspicious due to the very low reputation of the sending domain. To best protect our users from spam, the message has been blocked.',
+		enhancedCode: '4.7.0',
+		provider: 'gmail',
+		category: 'policy_rejected',
+		isBlock: true,
+	},
 	// ---- rate pressure, deliberately NOT blocks ----
+	{
+		smtpCode: 451,
+		response: '451 4.7.500 Server busy. Please try again later from [203.0.113.10]. (S77719)',
+		enhancedCode: '4.7.500',
+		provider: 'microsoft',
+		category: 'rate_limited',
+		isBlock: false,
+	},
 	{
 		smtpCode: 421,
 		response:
