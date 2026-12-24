@@ -93,6 +93,8 @@ describe('relayBounceCause', () => {
 		'smtp; 550 Part of their network is on our block list (S3140).',
 		'smtp; 554 Service refused, blocked using zen.spamhaus.org',
 		'554 Too many connections from your host',
+		'smtp; 554 Reject due to policy restrictions, please try again later',
+		'smtp; 550 Sender verify failed: no such user',
 	])('a refusal without a code is judged by its wording: %j', (diagnostic) => {
 		expect(relayBounceCause('address-failed', { status: '5.0.0', diagnostic })).toBe('sender');
 	});
@@ -101,6 +103,9 @@ describe('relayBounceCause', () => {
 		'smtp; 550 No such user here',
 		'smtp; 550 Requested action not taken: mailbox unavailable',
 		'smtp; 552 Mailbox full',
+		// A filter's name is no verdict when the reply says who it is about.
+		'smtp; 550 No such user here (mx1.spamfilter.example.net)',
+		'smtp; 550 <info@example.com>: user unknown, protected by Barracuda',
 		'X-Postfix; mail rejected due to policy restrictions',
 	])('wording that does not refuse us leaves the address failed: %j', (diagnostic) => {
 		expect(relayBounceCause('address-failed', { status: '5.0.0', diagnostic })).toBe('recipient');

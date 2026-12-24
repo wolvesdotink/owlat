@@ -291,14 +291,18 @@ export function classifySmtpResponse(
 
 	const asksToRetry = GREYLIST_PATTERNS.test(unwrapped);
 	const namesGreylisting = NAMED_GREYLIST_PATTERN.test(unwrapped);
-	if (asksToRetry && !namesGreylisting && SENDER_BLOCK_PATTERNS.test(unwrapped)) {
+	// Policy wording counts here only when the refusal is final: a temporary one
+	// that asks for a retry may be a sender check that has not finished yet.
+	const refusesSender =
+		SENDER_BLOCK_PATTERNS.test(unwrapped) || (permanent && POLICY_REJECT_PATTERNS.test(text));
+	if (asksToRetry && !namesGreylisting && refusesSender) {
 		return senderRefusal(
 			CONTENT_REJECT_PATTERNS.test(text) ? 'content_rejected' : 'policy_rejected',
 			permanent
 		);
 	}
 
-	const isRateLimited = RATE_LIMIT_PATTERNS.test(text);
+	const isRateLimited = RATE_LIMIT_PATTERNS.test(asksToRetry ? unwrapped : text);
 	if (asksToRetry) {
 		const requested = extractGreylistDelay(unwrapped);
 		// "Too many connections, try again later" asks us to slow down. Only a reply
@@ -337,8 +341,10 @@ export function classifySmtpResponse(
 		};
 	}
 
-	// Content rejection
-	if (CONTENT_REJECT_PATTERNS.test(text)) {
+	// Content rejection. "No such user" outranks it, because the content words also
+	// occur in the names of the filters that say so.
+	const recipientUnknown = RECIPIENT_UNKNOWN_PATTERNS.test(unwrapped);
+	if (!recipientUnknown && CONTENT_REJECT_PATTERNS.test(text)) {
 		return senderRefusal('content_rejected', permanent);
 	}
 
@@ -354,7 +360,7 @@ export function classifySmtpResponse(
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
-			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
+			...(recipientUnknown ? { recipientUnknown: true as const } : {}),
 		};
 	}
 

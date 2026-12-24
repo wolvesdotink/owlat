@@ -301,10 +301,15 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 /** Sender-identity wording, which is what separates a 5.7.1 policy fail from spam. */
 const POLICY_PATTERNS =
 	/dmarc|spf|dkim|sender policy|not authori[sz]ed|unauthenticated|ptr record|reverse dns|domainkeys/i;
-/** Block list wording. A greylisting reply may mention a list without naming us. */
+/** Replies that mention a list without listing our server: greylisting, or a link. */
+const OTHER_LIST_PATTERNS =
+	/gr[ea]ylist|\burls? (?:is )?(?:block|black) ?list|(?:block|black) ?list(?:ed)? urls?\b/i;
+/** Block list wording about the server we sent from. */
 function isSenderListed(text: string): boolean {
-	return SENDER_LISTED_PATTERNS.test(text.replace(/\s+/g, ' ')) && !/gr[ea]ylist/i.test(text);
+	const unwrapped = text.replace(/\s+/g, ' ');
+	return SENDER_LISTED_PATTERNS.test(unwrapped) && !OTHER_LIST_PATTERNS.test(unwrapped);
 }
+
 /** Content/reputation wording on the same codes. */
 const CONTENT_PATTERNS =
 	/spam|unsolicited|bulk|blocked using|blacklist|blocklist|spamhaus|content rejected|virus|phishing/i;

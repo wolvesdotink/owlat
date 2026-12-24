@@ -370,6 +370,18 @@ describe('classifyBounce', () => {
 				exim('550 Part of their network is on our block list (S3140).'),
 			],
 			['one line', 'host mx.example.com[192.0.2.25] said: 550 IP address is block listed'],
+			[
+				'old Exim, one line per reply line',
+				'host mx.example.com [192.0.2.25]: 554-Reject due to policy restrictions.\n554 For explanation visit https://postmaster.gmx.net',
+			],
+			[
+				'sendmail transcript',
+				'   ----- Transcript of session follows -----\n>>> DATA\n<<< 554 Reject due to policy restrictions\n554 5.0.0 Service unavailable',
+			],
+			[
+				'a banner above the reply',
+				'--- Undelivered mail returned to sender ---\nSubject: Delivery failed\n\n554 Reject due to policy restrictions',
+			],
 			['no reply code', 'Your message was rejected due to policy violations.'],
 			['a code that names nobody', exim('554 5.3.0 Rejected, blocked using zen.spamhaus.org')],
 		])("a refusal of our identity is the sender's (%s)", (_name, body) => {
@@ -379,6 +391,8 @@ describe('classifyBounce', () => {
 		it.each([
 			['qmail', qmail('Remote host said: 550 No such user here')],
 			['exim', exim('550 Requested action not taken: mailbox unavailable')],
+			['old Exim', 'host mx.spamfilter.example [192.0.2.1]: 550 No such user'],
+			['no reply', 'Mail system at antispam.example\n\nSorry, no such user here.'],
 			['a code', exim('550 5.1.1 User unknown, see our spam policy')],
 		])('an unknown user stays a recipient bounce, whatever the copy says (%s)', (_name, body) => {
 			const result = classifyBounce(body);

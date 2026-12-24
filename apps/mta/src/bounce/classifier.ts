@@ -144,16 +144,17 @@ function smtpDiagnosticReply(text: string): SmtpReply | undefined {
  * header of the copy. Our subject and body say nothing about the refusal.
  */
 const RETURNED_MESSAGE_START =
-	/^--.*\b(?:copy|original|returned|undelivered|message (?:headers?|body|text|follows))\b|^(?:Received|Return-Path|DKIM-Signature|Message-ID|MIME-Version|Subject):/im;
+	/^--.*\b(?:copy|original|message (?:headers?|body|text|follows))\b|^(?:Received|Return-Path|DKIM-Signature|Message-ID|MIME-Version):/im;
 
 /**
  * The reply a report without the RFC 3464 fields quotes in its text, as qmail
- * (`Remote host said: 554-...`) and Exim (indented on lines of its own) do. It
- * runs to the next blank line.
+ * (`Remote host said: 554-...`), Exim (on lines of its own, or after `host
+ * mx.example.com [192.0.2.1]:`) and sendmail (`<<< 554 ...`) do. It runs to the
+ * next blank line.
  */
 function quotedReply(report: string): SmtpReply | undefined {
 	const quoted = report.match(
-		/(?:^[ \t]*|\bsaid:[ \t]*)([45]\d\d[ -][ \t]*\S.*(?:\r?\n[ \t]*\S.*)*)/m
+		/(?:^[ \t]*(?:<<<[ \t]*)?|\bsaid:[ \t]*|\]:[ \t]*)([45]\d\d[ -][ \t]*\S.*(?:\r?\n[ \t]*\S.*)*)/m
 	)?.[1];
 	return readSmtpReply(quoted);
 }

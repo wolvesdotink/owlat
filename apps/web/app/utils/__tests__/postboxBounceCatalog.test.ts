@@ -116,6 +116,15 @@ describe('bounceCause — a block of the sending server', () => {
 		expect(explanation.isRetryable).toBe(false);
 	});
 
+	it('blames the message, not the server, for a link on a block list', () => {
+		expect(bounceCause({ bounceMessage: '554 5.7.1 Blacklisted URL in message' })).toBe(
+			'content_rejected'
+		);
+		expect(bounceCause({ bounceMessage: '550 5.7.1 [BL21] URL Blacklisted' })).toBe(
+			'content_rejected'
+		);
+	});
+
 	it('leaves an unknown user alone when the reply mentions a block list', () => {
 		expect(
 			bounceCause({ bounceMessage: '550 5.1.1 User unknown, see example.com/blocklist' })

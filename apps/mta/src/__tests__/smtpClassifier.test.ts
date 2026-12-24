@@ -396,6 +396,7 @@ describe('Enhanced SMTP response classifier', () => {
 		it.each([
 			['421 Too many connections, try again later', 900_000],
 			['421 4.7.0 Too many concurrent SMTP\nconnections; please try again later.', 900_000],
+			['421 Too many\nconnections, try again later', 900_000],
 			['450 Message rate exceeded, please try again in 30 seconds', 900_000],
 			['450 Too many messages, try again in 40 minutes', 2_400_000],
 		])('is not read as greylisting when it asks to try again: %s', (response, delay) => {
