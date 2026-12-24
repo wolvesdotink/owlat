@@ -4,6 +4,7 @@ import type Redis from 'ioredis';
 import { normalizeDomain } from '@owlat/shared';
 import type { MtaConfig } from '../config.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
+import { isMicrosoftMxHost } from '@owlat/shared/microsoftMx';
 import { resolveDaneMxDestinations, type DaneMxDestination } from './daneMxResolver.js';
 import { resolveMxDestination, type MxDnsLookup, type MxResolution } from './mxResolver.js';
 
@@ -46,7 +47,7 @@ export function providerFromMxHostnames(mxHostnames: readonly string[]): Destina
 function providerFromMxHostname(mxHostname: string): DestinationProviderKey {
 	const host = normalizeHostname(mxHostname);
 	if (hasDnsSuffix(host, 'google.com') || hasDnsSuffix(host, 'googlemail.com')) return 'gmail';
-	if (hasDnsSuffix(host, 'protection.outlook.com')) return 'microsoft';
+	if (isMicrosoftMxHost(host)) return 'microsoft';
 	if (hasDnsSuffix(host, 'yahoodns.net')) return 'yahoo';
 	if (hasDnsSuffix(host, 'icloud.com')) return 'apple';
 	return 'other';

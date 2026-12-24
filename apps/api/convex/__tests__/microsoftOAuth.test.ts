@@ -945,6 +945,11 @@ describe('microsoftOAuthActions.isMicrosoftHosted', () => {
 		]);
 		expect(await hosted('ada@contoso.com')).toEqual({ hosted: true });
 		expect(dnsMocks.resolveMx).toHaveBeenCalledWith('contoso.com');
+
+		dnsMocks.resolveMx.mockResolvedValue([
+			{ exchange: 'contoso-com.o-v1.mx.microsoft', priority: 0 },
+		]);
+		expect(await hosted('ada@contoso.com')).toEqual({ hosted: true });
 	});
 
 	it('answers false for another provider, a look-alike host, or a failed lookup', async () => {

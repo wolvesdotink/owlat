@@ -498,6 +498,10 @@
 			"types": "./src/externalReceiving.ts",
 			"import": "./src/externalReceiving.ts"
 		},
+		"./microsoftMx": {
+			"types": "./src/microsoftMx.ts",
+			"import": "./src/microsoftMx.ts"
+		},
 		"./semver": {
 			"types": "./src/semver.ts",
 			"import": "./src/semver.ts"
