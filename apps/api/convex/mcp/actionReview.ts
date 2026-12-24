@@ -8,6 +8,7 @@
 
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
+import { stripPreheaderPadding } from '@owlat/email-renderer/preheader';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { openMailDraftBody } from '../lib/messageBody';
 import { sha256Hex } from '../lib/aiRouting/routeDigest';
@@ -210,7 +211,9 @@ export async function review(
 				return { details: { ...base, isDraftGone: true }, reviewDigest: null };
 			}
 			const inputs = await sendInputs(ctx, draft);
-			const body = htmlToPlainText(inputs.rendered.html, { preserveBreaks: true });
+			const body = htmlToPlainText(stripPreheaderPadding(inputs.rendered.html), {
+				preserveBreaks: true,
+			});
 			return sealed(
 				{
 					...base,

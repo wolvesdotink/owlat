@@ -11,6 +11,8 @@ const TEXT_OPEN =
 	'<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all">';
 const PADDING_OPEN =
 	'<div style="display:none;max-height:0;overflow:hidden" aria-hidden="true"><span style="font:0px/0 Arial">';
+/** Zero-width and non-breaking spaces that fill the preview, so no body text leaks into it. */
+const PADDING = `${PADDING_OPEN}${'&#847; &zwnj; &nbsp; &#8199; &#65279; '.repeat(30)}</span></div>`;
 
 /**
  * Hidden preheader text, padded with zero-width spaces so email clients do not
@@ -18,9 +20,7 @@ const PADDING_OPEN =
  */
 export function getPreheaderHtml(text: string): string {
 	if (!text) return '';
-	// Zero-width spaces + non-breaking spaces to fill preview and prevent body text leaking
-	const padding = '&#847; &zwnj; &nbsp; &#8199; &#65279; '.repeat(30);
-	return `${TEXT_OPEN}${escapeHtml(text)}</div>${PADDING_OPEN}${padding}</span></div>`;
+	return `${TEXT_OPEN}${escapeHtml(text)}</div>${PADDING}`;
 }
 
 const PREHEADER_RE = new RegExp(
@@ -38,6 +38,15 @@ function escapeRegExp(text: string): string {
  */
 export function stripPreheaderHtml(html: string): string {
 	return html.replace(PREHEADER_RE, '');
+}
+
+/**
+ * The HTML without the filler behind the preheader. Unlike
+ * {@link stripPreheaderHtml} it removes no text, so markup that imitates a
+ * preheader cannot hide a line from someone who reviews the message.
+ */
+export function stripPreheaderPadding(html: string): string {
+	return html.replace(PADDING, '');
 }
 
 /** The preheader's own text as the HTML carries it (escaped), or undefined without one. */
