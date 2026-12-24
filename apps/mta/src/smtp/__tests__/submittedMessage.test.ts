@@ -83,7 +83,7 @@ describe('prepareSubmittedMessage', () => {
 		expect(parseMessage(plain).text).toBe('Grüße');
 		const html = sent(`${HEAD}MIME-Version: 1.0\r\nContent-Type: text/html;\r\n\r\n<p>ü</p>`);
 		expect(html.match(/MIME-Version/g)).toHaveLength(1);
-		expect(html).toContain('Content-Type: text/html;\r\n charset=utf-8\r\n');
+		expect(html).toContain('Content-Type: text/html; charset=utf-8;\r\n\r\n');
 	});
 
 	it('encodes a part without a header as the text it is', () => {
@@ -97,15 +97,15 @@ describe('prepareSubmittedMessage', () => {
 
 	it('gives over-long encoded bodies shorter lines and nothing else', () => {
 		const base64 = Buffer.from('x'.repeat(3001)).toString('base64');
-		const qp = `${'a=3Db'.repeat(400)}=\r\nend`;
+		const qp = `${'a=3Db'.repeat(400)}=\r\nend ü`;
 		const out = sent(
 			`${HEAD}MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n` +
 				`--b\r\nContent-Type: application/x\r\nContent-Transfer-Encoding: base64\r\n\r\n${base64}*\r\n` +
-				`--b\r\nContent-Type: text/plain\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${qp}\r\n--b--\r\n`
+				`--b\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${qp}\r\n--b--\r\n`
 		);
 		expect(Math.max(...out.split('\r\n').map((line) => line.length))).toBeLessThanOrEqual(100);
 		expect(out.replace(/\r\n/g, '')).toContain(base64);
-		expect(parseMessage(out).text).toBe(`${'a=b'.repeat(400)}end`);
+		expect(parseMessage(out).text).toBe(`${'a=b'.repeat(400)}end ü`);
 	});
 
 	it('gives a From name the quotes it needs', () => {
@@ -116,6 +116,17 @@ describe('prepareSubmittedMessage', () => {
 		expect(fromOf('"Acme, Inc." <a@example.com>')).toBe(' "Acme, Inc." <a@example.com>');
 		const from = parseMessage(`From:${fromOf('Müller, Inc. <a@example.com>')}\r\n\r\n`).from;
 		expect(from).toMatchObject({ value: [{ name: 'Müller, Inc.', address: 'a@example.com' }] });
+	});
+
+	it.each([
+		['Info <info@müller.example>', 'info@müller.example', 'Info'],
+		['Jörg <info@müller.example>', 'info@müller.example', 'Jörg'],
+		['Jörg, Info <jörg@example.com>', 'jörg@example.com', 'Jörg, Info'],
+	])('keeps the address of From: %s', (from, address, name) => {
+		const prepared = prepare(HEAD.replace('a@example.com', from) + '\r\n');
+		expect(prepared).toMatchObject({ ok: true, fromAddress: address });
+		const parsed = parseMessage(prepared.ok ? prepared.bytes : '').from;
+		expect(parsed).toMatchObject({ value: [{ name, address }] });
 	});
 
 	it('keeps every address of a long list with 8-bit names', () => {
@@ -144,6 +155,14 @@ describe('prepareSubmittedMessage', () => {
 		expect(parseMessage(out).text).toBe('a'.repeat(3000));
 	});
 
+	it('encodes a very large 8-bit text as base64', () => {
+		const text = 'ä\n'.repeat(400_000);
+		const out = sent(`${HEAD}\r\n${text}`);
+		expect(out).toMatch(/^Content-Transfer-Encoding: base64\r$/m);
+		expect(out).toMatch(/^Content-Type: text\/plain; charset=utf-8\r$/m);
+		expect(parseMessage(out).text?.replace(/\r\n/g, '\n') === text).toBe(true);
+	});
+
 	it('does not touch what a signature covers', () => {
 		const signed =
 			`${HEAD}Content-Type: multipart/signed; boundary=s\r\n\r\n--s\r\n` +
@@ -170,6 +189,17 @@ describe('prepareSubmittedMessage', () => {
 			['a.txt', 'abc'],
 			['', 'MZ'],
 		]);
+	});
+
+	it('hands screening the text a mail client would show', () => {
+		const html = `${Buffer.from('<p>H').toString('base64')}=\r\n${Buffer.from('i <a>').toString('base64')}`;
+		const prepared = prepare(
+			`${HEAD}Content-Type: multipart/mixed; boundary=b\r\n\r\n` +
+				`--b\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: base64\r\n\r\n${html}\r\n` +
+				'--b\r\n\r\nfirst\r\n\r\nsecond\r\n--b--\r\n'
+		);
+		expect(prepared).toMatchObject({ ok: true, html: '<p>Hi <a>', text: 'first\n\nsecond' });
+		expect(prepared.ok && [...prepared.files()]).toEqual([]);
 	});
 
 	it('reads a damaged base64 file the way a mail client opens it', () => {

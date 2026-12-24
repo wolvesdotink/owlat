@@ -215,8 +215,8 @@ export function buildOnData(
 					// The recipient gets `contentId`; content screening reads these.
 					contentId,
 					subject: parsed.subject ?? '(no subject)',
-					html: parsed.html || `<pre>${escapeHtml(parsed.text ?? '')}</pre>`,
-					text: parsed.text,
+					html: submitted.html || `<pre>${escapeHtml(submitted.text ?? '')}</pre>`,
+					text: submitted.text,
 					...(amp ? { amp } : {}),
 					ipPool: 'transactional',
 					...(authData.postbox ? { queueLane: 'postbox' as const } : {}),

@@ -8,6 +8,7 @@
  * rewrite it and break the DKIM signature.
  */
 
+import { isAscii, isUtf8 } from 'node:buffer';
 import { domainToASCII } from 'node:url';
 import {
 	addressFieldList,
@@ -21,7 +22,12 @@ import {
 } from '@owlat/mail-message';
 import { encodeHeaderValue, encodeWords } from '@owlat/mail-message/compose/headers';
 import { bodyLeafKind } from '@owlat/mail-message/parse/body';
-import { decodeRawHeaderValue, headerBytesToText } from '@owlat/mail-message/parse/headers';
+import { decodeCharset } from '@owlat/mail-message/parse/charset';
+import {
+	decodeHeaderValue,
+	decodeRawHeaderValue,
+	headerBytesToText,
+} from '@owlat/mail-message/parse/headers';
 import {
 	decodedLength,
 	decodeLocated,
@@ -34,6 +40,9 @@ import { AUTHORED_HEADER_ERRORS, readAuthoredHeader } from './authoredMessage.js
 
 /** The longest line RFC 5322 allows, without its CRLF. */
 const MAX_LINE_OCTETS = 998;
+
+/** A longer text goes out as base64, which grows less and costs far less memory to write. */
+const MAX_READABLE_BODY_BYTES = 1024 * 1024;
 
 /**
  * Fields that never leave with a submitted message. Bcc would name hidden
@@ -49,7 +58,7 @@ const NON_ASCII = /[\x80-\xff]/;
 const BASE64 = /^\s*base64/i;
 const NOT_BASE64 = /[^A-Za-z0-9+/=]+/g;
 const CTE_FIELD = /^content-transfer-encoding[ \t]*:.*\r\n(?:[ \t].*\r\n)*/gim;
-const CONTENT_TYPE_FIELD = /^content-type[ \t]*:.*\r\n(?:[ \t].*\r\n)*/im;
+const MEDIA_TYPE = /^content-type[ \t]*:\s*[^\s;]+/im;
 
 export interface SubmittedPart {
 	filename: string;
@@ -57,7 +66,14 @@ export interface SubmittedPart {
 }
 
 export type SubmittedMessage =
-	| { ok: true; fromAddress: string; bytes: Buffer; files: () => Iterable<SubmittedPart> }
+	| {
+			ok: true;
+			fromAddress: string;
+			bytes: Buffer;
+			text?: string;
+			html?: string;
+			files: () => Iterable<SubmittedPart>;
+	  }
 	| { ok: false; error: string };
 
 /**
@@ -77,7 +93,8 @@ export function prepareSubmittedMessage(message: Buffer, id: string): SubmittedM
 	const fields = header.split(/\r\n(?![ \t])/).flatMap(outgoingField);
 	const has = (...names: string[]) => fields.some((field) => names.includes(field.name));
 	const from = fields.find((field) => field.name === 'from');
-	const mailbox = from && addressFieldList(parseAddressObject(from.value))[0]?.address;
+	const mailbox =
+		from && addressFieldList(parseAddressObject(headerBytesToText(from.value)))[0]?.address;
 	const domain = domainToASCII(emailDomain(mailbox ?? ''));
 	const added = [
 		...(has('message-id') || !domain ? [] : [`Message-ID: <${id}@${domain}>`]),
@@ -95,6 +112,7 @@ export function prepareSubmittedMessage(message: Buffer, id: string): SubmittedM
 		ok: true,
 		fromAddress: authored.fromAddress.toLowerCase(),
 		bytes,
+		...submittedBodies(raw, tree),
 		files: () => submittedFiles(raw, tree),
 	};
 }
@@ -124,12 +142,13 @@ function outgoingField(field: string): { name: string; value: string; line: stri
  * and is refused later.
  */
 function withQuotedName(value: string): string {
-	const nameAddr = /^([^<>]*)<([^<>\s@]+@[^<>\s@]+)>\s*$/.exec(value);
-	const parsed = parseAddressObject(value);
+	const text = headerBytesToText(value);
+	const nameAddr = /^([^<>]*)<[^<>\s@]+@[^<>\s@]+>\s*$/.exec(text);
+	const parsed = parseAddressObject(text);
 	const [mailbox, ...others] = parsed.value;
 	if (!nameAddr || !mailbox || others.length > 0 || mailbox.group) return value;
-	if (!dmarcFromIdentity(parsed, [headerBytesToText(value)]).invalid) return value;
-	const name = decodeRawHeaderValue(nameAddr[1] ?? '').replace(/["\\]/g, '');
+	if (!dmarcFromIdentity(parsed, [text]).invalid) return value;
+	const name = decodeHeaderValue(nameAddr[1] ?? '').replace(/["\\]/g, '');
 	const quoted = encodeAddressHeader([formatAddress({ name, address: mailbox.address })]);
 	return ` ${Buffer.from(quoted, 'utf8').toString('latin1')}`;
 }
@@ -164,22 +183,19 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 		// A signature covers the exact bytes of the part next to it.
 		if (value === 'multipart/signed') return;
 		for (const child of node.children) visit(child);
-		const located = tree.bodies.get(node);
 		const segment = tree.segments.get(node);
-		if (!located || !segment) return;
-		// A part that starts with a blank line has no header: it is all body, and
-		// what the parser read as its header is text.
-		const isBare = raw.toString('latin1', segment.start, segment.start + 2) === '\r\n';
+		const body = bodyOf(raw, tree, node);
+		if (!segment || !body) return;
+		const { isBare } = body;
 		// RFC 2046 allows neither a multipart nor an attached message to be encoded.
 		if (!isBare && /^(?:multipart|message)\//.test(value)) return;
-		const bodyStart = isBare ? segment.start + 2 : located.start;
-		const bytes = raw.subarray(bodyStart, located.end);
+		const bytes = raw.subarray(body.start, body.end);
 		if (isSevenBit(bytes)) return;
 		const { cte, charset, encoded } = encodeBody(
 			isBare ? '' : (node.headers.last('content-transfer-encoding') ?? ''),
 			bytes
 		);
-		let header = raw.toString('latin1', segment.start, bodyStart).replace(CTE_FIELD, '');
+		let header = raw.toString('latin1', segment.start, body.start).replace(CTE_FIELD, '');
 		// Without a MIME header the recipient would show the encoded text as it is,
 		// and without a charset would read it as ASCII.
 		if (node === tree.root && !node.headers.last('mime-version')) {
@@ -188,19 +204,28 @@ function withSevenBitParts(raw: Buffer, tree: LocatedTree): Buffer {
 		if (charset && (isBare || !node.headers.last('content-type'))) {
 			header = `Content-Type: text/plain; charset=${charset}\r\n${header}`;
 		} else if (charset && value.startsWith('text/') && !node.contentType.params['charset']) {
-			header = header.replace(
-				CONTENT_TYPE_FIELD,
-				(field) => `${field.replace(/[;\s]+$/, '')};\r\n charset=${charset}\r\n`
-			);
+			header = header.replace(MEDIA_TYPE, `$&; charset=${charset}`);
 		}
 		chunks.push(
 			raw.subarray(copied, segment.start),
 			Buffer.from(`Content-Transfer-Encoding: ${cte}\r\n${header}${encoded}`, 'latin1')
 		);
-		copied = located.end;
+		copied = body.end;
 	};
 	visit(tree.root);
 	return chunks.length === 0 ? raw : Buffer.concat([...chunks, raw.subarray(copied)]);
+}
+
+/**
+ * Where a leaf's body is. A part that starts with a blank line has no header
+ * (`isBare`): it is all body, and what the parser read as its header is text.
+ */
+function bodyOf(raw: Buffer, tree: LocatedTree, leaf: MimeNode) {
+	const body = tree.bodies.get(leaf);
+	const segment = tree.segments.get(leaf);
+	if (!body || !segment) return undefined;
+	const isBare = raw[segment.start] === 0x0d && raw[segment.start + 1] === 0x0a;
+	return { ...body, isBare, start: isBare ? segment.start + 2 : body.start };
 }
 
 function isSevenBit(bytes: Buffer): boolean {
@@ -226,29 +251,64 @@ function encodeBody(
 	encoding: string,
 	bytes: Buffer
 ): { cte: string; charset?: string; encoded: string } {
-	const binary = bytes.toString('latin1');
 	if (BASE64.test(encoding)) {
-		return { cte: 'base64', encoded: base64Lines(binary.replace(NOT_BASE64, '')) };
+		const base64 = bytes.toString('latin1').replace(NOT_BASE64, '');
+		return { cte: 'base64', encoded: base64Lines(base64) };
 	}
 	if (/^\s*quoted-printable/i.test(encoding)) {
-		const ascii = binary.replace(
-			/[\x80-\xff]/g,
-			(byte) => `=${byte.charCodeAt(0).toString(16).toUpperCase()}`
-		);
-		const encoded = ascii.replace(/[^\r\n]{77,}/g, (line) =>
-			(line.match(/(?:=[0-9A-F]{2}|.){1,25}/gi) ?? []).join('=\r\n')
-		);
-		return { cte: 'quoted-printable', encoded };
+		return { cte: 'quoted-printable', encoded: shortQuotedPrintable(bytes) };
 	}
-	const text = bytes.toString('utf8');
-	if (!Buffer.from(text, 'utf8').equals(bytes)) {
-		return { cte: 'base64', encoded: base64Lines(bytes.toString('base64')) };
+	const isUtf8Text = isUtf8(bytes);
+	const charset = isUtf8Text && !isAscii(bytes) ? { charset: 'utf-8' } : {};
+	return isUtf8Text && bytes.length <= MAX_READABLE_BODY_BYTES
+		? {
+				cte: 'quoted-printable',
+				...charset,
+				encoded: quotedPrintableEncode(bytes.toString('utf8')),
+			}
+		: { cte: 'base64', ...charset, encoded: base64Lines(bytes.toString('base64')) };
+}
+
+/**
+ * Quoted-printable with soft breaks in its over-long lines and its raw 8-bit
+ * bytes escaped. One pass into one buffer, because a body can be 25 MiB of them.
+ */
+function shortQuotedPrintable(bytes: Buffer): string {
+	// An escape is three bytes, and a soft break of three follows at least 73.
+	const out = Buffer.alloc(bytes.length * 4 + 3);
+	let length = 0;
+	let column = 0;
+	for (let i = 0; i < bytes.length;) {
+		const byte = bytes[i]!;
+		const isLineEnd = byte === 0x0d || byte === 0x0a;
+		const isEscape = byte === 0x3d && isHexDigit(bytes[i + 1]) && isHexDigit(bytes[i + 2]);
+		const isSoftBreak = byte === 0x3d && bytes[i + 1] === 0x0d;
+		const width = isEscape || byte > 0x7f ? 3 : 1;
+		if (!isLineEnd && !isSoftBreak && column + width > 75) {
+			out[length++] = 0x3d;
+			out[length++] = 0x0d;
+			out[length++] = 0x0a;
+			column = 0;
+		}
+		if (byte > 0x7f) {
+			out[length++] = 0x3d;
+			out[length++] = HEX_DIGITS[byte >> 4]!;
+			out[length++] = HEX_DIGITS[byte & 0x0f]!;
+			i += 1;
+		} else {
+			for (const end = i + width; i < end; i++) out[length++] = bytes[i]!;
+		}
+		column = isLineEnd ? 0 : column + width;
 	}
-	return {
-		cte: 'quoted-printable',
-		...(NON_ASCII.test(binary) ? { charset: 'utf-8' } : {}),
-		encoded: quotedPrintableEncode(text),
-	};
+	return out.toString('latin1', 0, length);
+}
+
+const HEX_DIGITS = Buffer.from('0123456789ABCDEF');
+
+function isHexDigit(byte: number | undefined): boolean {
+	if (byte === undefined) return false;
+	const upper = byte > 0x60 ? byte - 0x20 : byte;
+	return HEX_DIGITS.includes(upper);
 }
 
 function base64Lines(base64: string): string {
@@ -256,26 +316,72 @@ function base64Lines(base64: string): string {
 }
 
 /**
- * A part's content for the file check. Base64 is read as mail clients read it,
- * past stray characters and padding in the middle: a strict decoder would find
+ * A part's content for the checks. Base64 is read as mail clients read it, past
+ * stray characters and padding in the middle: a strict decoder would find
  * nothing in a damaged part that still opens for the recipient.
  */
 function decodePart(raw: Buffer, tree: LocatedTree, leaf: MimeNode): Buffer {
-	const body = tree.bodies.get(leaf);
+	const body = bodyOf(raw, tree, leaf);
 	if (!body) return Buffer.alloc(0);
-	const encoding = leaf.headers.last('content-transfer-encoding');
-	if (BASE64.test(encoding ?? '')) {
-		const runs = raw.toString('latin1', body.start, body.end).replace(NOT_BASE64, '').split(/=+/);
-		return Buffer.concat(runs.map((run) => Buffer.from(run, 'base64')));
-	}
+	const encoding = body.isBare ? undefined : leaf.headers.last('content-transfer-encoding');
+	if (BASE64.test(encoding ?? '')) return decodeBase64(raw.subarray(body.start, body.end));
 	return Buffer.from(decodeLocated(raw, body, encoding, decodedLength(raw, body, encoding)).buffer);
+}
+
+const SEXTETS = new Uint8Array(256).fill(0xff);
+for (const [value, char] of Buffer.from(
+	'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+).entries()) {
+	SEXTETS[char] = value;
+}
+const PADDING = 0x3d;
+
+/** One pass into one buffer: a sender picks how many padded runs a body has. */
+function decodeBase64(encoded: Buffer): Buffer {
+	const out = Buffer.alloc(Math.ceil((encoded.length * 3) / 4));
+	let length = 0;
+	let bits = 0;
+	let pending = 0;
+	for (const byte of encoded) {
+		const sextet = SEXTETS[byte]!;
+		if (sextet !== 0xff) {
+			pending = ((pending << 6) | sextet) & 0xffff;
+			bits += 6;
+			if (bits >= 8) {
+				bits -= 8;
+				out[length++] = pending >> bits;
+			}
+		} else if (byte === PADDING) {
+			bits = 0;
+		}
+	}
+	return out.subarray(0, length);
+}
+
+function leafKind(raw: Buffer, tree: LocatedTree, leaf: MimeNode): 'text' | 'html' | null {
+	return bodyOf(raw, tree, leaf)?.isBare ? 'text' : bodyLeafKind(leaf);
+}
+
+/** The text and HTML a recipient can read, for content screening. */
+function submittedBodies(raw: Buffer, tree: LocatedTree): { text?: string; html?: string } {
+	const found: { text: string[]; html: string[] } = { text: [], html: [] };
+	walkLeaves(tree.root, (leaf) => {
+		const kind = leafKind(raw, tree, leaf);
+		if (kind === null) return;
+		const charset = leaf.contentType.params['charset'];
+		found[kind].push(decodeCharset(decodePart(raw, tree, leaf), charset));
+	});
+	return {
+		...(found.text.length > 0 ? { text: found.text.join('\n') } : {}),
+		...(found.html.length > 0 ? { html: found.html.join('\n') } : {}),
+	};
 }
 
 /** Every part that is not a text or HTML body, decoded one at a time. */
 function* submittedFiles(raw: Buffer, tree: LocatedTree): Iterable<SubmittedPart> {
 	const leaves: MimeNode[] = [];
 	walkLeaves(tree.root, (leaf) => {
-		if (bodyLeafKind(leaf) === null) leaves.push(leaf);
+		if (leafKind(raw, tree, leaf) === null) leaves.push(leaf);
 	});
 	for (const leaf of leaves) {
 		yield { filename: partFilename(leaf), bytes: decodePart(raw, tree, leaf) };
