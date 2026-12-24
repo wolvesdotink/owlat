@@ -13,6 +13,7 @@
  * Signed like every MTA request (`webhooks/mtaSignature.ts`).
  */
 
+import type { HttpRouter } from 'convex/server';
 import { v } from 'convex/values';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { httpAction } from '../_generated/server';
@@ -31,7 +32,7 @@ const MAX_BODY_BYTES = 10_000;
 
 const allowanceBody = v.object({ mailboxId: v.string(), recipientCount: v.number() });
 
-export const handleMailboxAllowance = httpAction(async (ctx, request) => {
+const handleMailboxAllowance = httpAction(async (ctx, request) => {
 	const secret = getOptional('MTA_WEBHOOK_SECRET');
 	if (!secret) {
 		logError('[mta-mailbox-allowance] MTA_WEBHOOK_SECRET not configured');
@@ -74,3 +75,11 @@ export const handleMailboxAllowance = httpAction(async (ctx, request) => {
 		retryAfterMs: retryAt === undefined ? null : Math.max(0, retryAt - Date.now()),
 	});
 });
+
+export function registerMailboxAllowanceRoute(http: HttpRouter): void {
+	http.route({
+		path: '/webhooks/mta-mailbox-allowance',
+		method: 'POST',
+		handler: handleMailboxAllowance,
+	});
+}
