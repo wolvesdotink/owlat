@@ -117,10 +117,8 @@ export interface EmailJob {
 	 */
 	remoteDeferrals?: number;
 	/**
-	 * Set once a spam or policy refusal of this message was reported to the ramp,
-	 * and carried across defer re-enqueues, so its retries are not reported again
-	 * (`dispatch/outcomeClassifiedResponse.ts`). A governed message that goes back
-	 * to Convex returns without it.
+	 * This message's refusal reached the ramp (`dispatch/outcomeClassifiedResponse.ts`).
+	 * Carried across defer re-enqueues, but lost when a governed message goes back to Convex.
 	 */
 	refusalReported?: true;
 	/** Authenticated last-mile routing lease issued by this MTA. */
