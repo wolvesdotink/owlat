@@ -34,7 +34,8 @@ const emit = defineEmits<{ dismissCapacity: [] }>();
 const { t } = useI18n();
 const { isAdmin } = usePermissions();
 
-// `plateau` is the MTA's critical halt: sending is held until it recovers.
+// `plateau` is the MTA's critical halt: mail still goes out up to the daily cap,
+// which cannot grow until delivery stays clean.
 const isHalted = computed(() => props.warming.phase === 'plateau');
 const day = computed(() => warmupDay(props.warming.ips ?? []));
 const remainingToday = computed(() =>

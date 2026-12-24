@@ -225,7 +225,7 @@ export const DELIVERY_HEALTH_EXPLANATIONS = {
 	},
 	warmup_halted: {
 		sentence:
-			'IP warm-up is halted, so daily campaign volume stops growing until an admin reviews it on the deliverability page.',
+			'IP warm-up is halted after too many bounces or deferrals, so daily campaign volume stops growing until delivery stays clean for three sending days.',
 		fix: DELIVERABILITY,
 	},
 	reputation_critical: {

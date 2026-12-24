@@ -42,18 +42,14 @@ describe('warming regression — schedule semantics are unchanged', () => {
 		vi.useRealTimers();
 	});
 
-	/**
-	 * The COMPLETED previous UTC day — the window the provider dimension is
-	 * evaluated against, because `today` is only ever a partial window when the
-	 * hourly cron arms the guard.
-	 */
+	/** The COMPLETED previous UTC day: the window both dimensions are judged on. */
 	const YESTERDAY = '2026-07-26';
 
 	async function seedCleanDay(sent: number): Promise<string> {
 		await initializeWarming(redis, ip);
 		const today = new Date().toISOString().split('T')[0]!;
 		await redis.hset(stateKey, 'currentDay', '5', 'dailyCap', '700');
-		await redis.hset(warmingDailyStatsKey(ip, today), 'sent', String(sent));
+		await redis.hset(warmingDailyStatsKey(ip, YESTERDAY), 'sent', String(sent));
 		return today;
 	}
 
@@ -125,10 +121,9 @@ describe('warming regression — schedule semantics are unchanged', () => {
 		const state = await getWarmingState(redis, ip);
 		expect(state?.lastEvaluatedDate).toBe('');
 		expect(state?.currentDay).toBe(1);
-		// Zero per-IP sends returns BEFORE the provider call, so yesterday's
-		// provider evaluation is deferred to the next day that sends anything —
-		// no provider STATE key is created (the seeded daily-stats key is the only
-		// `provider:` key in the space).
+		// Zero per-IP attempts returns BEFORE the provider call, so no provider
+		// STATE key is created (the seeded daily-stats key is the only `provider:`
+		// key in the space).
 		expect(await redis.keys(`mta:warming:{warming:${ip}}:provider:*:state`)).toEqual([]);
 	});
 
@@ -172,7 +167,7 @@ describe('warming regression — schedule semantics are unchanged', () => {
 		vi.setSystemTime(new Date('2026-07-28T00:30:00.000Z'));
 		const tomorrow = new Date().toISOString().split('T')[0]!;
 		expect(tomorrow).not.toBe(today);
-		await redis.hset(warmingDailyStatsKey(ip, tomorrow), 'sent', '700');
+		await redis.hset(warmingDailyStatsKey(ip, today), 'sent', '700');
 		await evaluateDay(redis, ip, config);
 
 		const afterSecondDay = await getWarmingState(redis, ip);

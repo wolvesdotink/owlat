@@ -24,9 +24,11 @@ export interface WarmingState {
 	dailyCap: number;
 	sentToday: number;
 	sentTodayReset: string; // YYYY-MM-DD
-	/** UTC date (YYYY-MM-DD) the warming schedule was last advanced — per-day idempotency guard for evaluateDay */
+	/** UTC date (YYYY-MM-DD) `evaluateDay` last ran to a verdict: its guard. It judged the day before. */
 	lastEvaluatedDate: string;
 	bounceRate: number;
 	deferralRate: number;
 	phase: WarmingPhase;
+	/** Clean days since the last bad one, counted only while halted (`plateau`). */
+	haltCleanDays: number;
 }
