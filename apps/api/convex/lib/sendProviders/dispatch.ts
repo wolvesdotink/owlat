@@ -18,7 +18,8 @@
  *      A used-up quota with no Retry-After is given a long one, so it returns at
  *      once too. The governed boundary holds and re-sends a failure that carries
  *      `notAccepted`; the loop drops that proof when an earlier attempt of the
- *      same call lacked it.
+ *      same call lacked it, and keeps `acceptanceUnknown` once an attempt
+ *      reported it.
  *   2. The ambiguous-timeout policy, decided here from the catalog rather than
  *      in each adapter. Adapters only report `AMBIGUOUS_TIMEOUT` ("the request
  *      may have been accepted"). It is retried only when the kind deduplicates
@@ -121,6 +122,7 @@ export async function sendProviderDispatch(
 	// The proof is about the MESSAGE, not the last attempt: a 429 that follows a
 	// 502 leaves open whether the first request was accepted.
 	let isEveryAttemptRefused = true;
+	let isAcceptanceOpen = false;
 	const mayRetryAmbiguousTimeout =
 		deduplicatesOnIdempotencyKeyFor(kind) && carriesIdempotencyKey(extras);
 
@@ -146,9 +148,12 @@ export async function sendProviderDispatch(
 			return await terminalResult(ctx, transport, startTime, attempts, attempted, pluginId);
 		}
 		isEveryAttemptRefused &&= attempted.notAccepted === true;
-		const result = withQuotaWait(
-			isEveryAttemptRefused ? attempted : { ...attempted, notAccepted: undefined }
-		);
+		isAcceptanceOpen ||= attempted.acceptanceUnknown === true;
+		const result = withQuotaWait({
+			...attempted,
+			...(isEveryAttemptRefused ? {} : { notAccepted: undefined }),
+			...(isAcceptanceOpen ? { acceptanceUnknown: true as const } : {}),
+		});
 
 		const isLastAttempt = attempt === module.retryDelays.length;
 		const ambiguous = result.errorCode === EmailErrorCode.AMBIGUOUS_TIMEOUT;

@@ -352,6 +352,31 @@ export async function dispatchGovernedEmail(
 			isCustodyHandoff: transportTakesCustody,
 		};
 	}
+	// A refusal of a REPLAY says nothing about the attempt it replays: the MTA
+	// checks its queue and Redis before it looks for an accepted receipt.
+	const isAcceptanceOpen =
+		dispatched.result.acceptanceUnknown === true ||
+		(retryState.acceptanceReconciliation === true && dispatched.result.notAccepted === true);
+	if (transportTakesCustody && isAcceptanceOpen) {
+		// RE-ASKABLE, BY DECLARATION. A transport that takes custody under an
+		// idempotency key we minted answers the same question twice without
+		// mailing anyone twice, so the ambiguity is resolved by replaying the
+		// attempt rather than by guessing. Decided ahead of every deferral below:
+		// those re-enter as new work, which the MTA would not deduplicate.
+		return {
+			kind: 'acceptanceUnknown',
+			providerMessageId: idempotencyKey,
+			workAttemptId,
+			startedAt: retryState.startedAt,
+			envelopeInput: request.envelopeInput,
+			retryState: {
+				...retryState,
+				workAttemptId,
+				acceptanceReconciliation: true,
+			},
+			retryAfterMs: dispatched.result.retryAfterMs ?? heldRetryMs(retryState.startedAt, Date.now()),
+		};
+	}
 	if (
 		dispatched.result.errorCode === 'ROUTING_DEFERRED' ||
 		dispatched.result.errorCode === 'ROUTING_LEASE_UNREADABLE' ||
@@ -381,13 +406,18 @@ export async function dispatchGovernedEmail(
 		};
 	}
 	if (dispatched.result.notAccepted && isRetryableErrorCode(dispatched.result.errorCode)) {
-		// THE RELAY SAID "NOT NOW", and provably holds no copy. A hold rather than
-		// churn: a daily quota frees up over hours, which eight attempts would not
-		// outlast, so the delivery deadline is the bound. The next attempt resolves
-		// its route afresh, so a failover route can move it to a healthy relay.
+		// THE TRANSPORT SAID "NOT NOW", and provably holds no copy. A hold rather than
+		// churn: a daily quota or a full MTA queue frees up over hours, which eight
+		// attempts would not outlast, so the delivery deadline is the bound. The
+		// next attempt resolves its route afresh, so a failover route can move it to
+		// a healthy relay.
 		//
-		// `local`, never `governed`: the operator's relay account ran into its own
-		// limit. No receiver judged this identity, so gate 2 must not count it.
+		// `local`, never `governed`: the operator's relay account or mail server ran
+		// into its own limit. No receiver judged this identity, so gate 2 must not
+		// count it.
+		const [throttled, unavailable] = transportTakesCustody
+			? (['mta_busy', 'mta_unreachable'] as const)
+			: (['relay_throttled', 'relay_unavailable'] as const);
 		return {
 			kind: 'deferred',
 			retryAfterMs: Math.max(
@@ -395,33 +425,12 @@ export async function dispatchGovernedEmail(
 				clampRetryAfterMs(dispatched.result.retryAfterMs, RETRY_AFTER_MIN_MS)
 			),
 			deferralOrigin: 'local',
-			hold:
-				dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT
-					? 'relay_throttled'
-					: 'relay_unavailable',
+			hold: dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT ? throttled : unavailable,
 			envelopeInput: request.envelopeInput,
 			retryState: nextRetryState(retryState, { isPolicyHold: true }),
 		};
 	}
 	if (dispatched.result.acceptanceUnknown) {
-		// RE-ASKABLE, BY DECLARATION. A transport that takes custody under an
-		// idempotency key we minted answers the same question twice without
-		// mailing anyone twice, so the ambiguity is resolved by replaying the
-		// attempt rather than by guessing.
-		if (transportTakesCustody) {
-			return {
-				kind: 'acceptanceUnknown',
-				providerMessageId: idempotencyKey,
-				workAttemptId,
-				startedAt: retryState.startedAt,
-				envelopeInput: request.envelopeInput,
-				retryState: {
-					...retryState,
-					workAttemptId,
-					acceptanceReconciliation: true,
-				},
-			};
-		}
 		// A CAPABILITY, NOT A KIND LIST. The question a park is waiting on is
 		// "could this transport still tell us what happened?", and the catalog
 		// already answers it (`hasProviderFeedback`). A transport with no feedback

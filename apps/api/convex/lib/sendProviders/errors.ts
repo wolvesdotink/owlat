@@ -65,15 +65,18 @@ export type EmailSendAttempt =
 			errorMessage: string;
 			errorCode: EmailErrorCode;
 			retryAfterMs?: number;
-			/** MTA request outcome is unknown because no HTTP response was observed. */
+			/**
+			 * The transport may hold the message: no answer was observed, or one that
+			 * does not settle it (an MTA 500, a gateway error, a pending intake).
+			 */
 			acceptanceUnknown?: true;
 			/**
 			 * PROOF that the relay did not take the message: it answered and declined
 			 * (a 429, a 503, an SMTP 4xx), or the SMTP transaction ended before DATA.
 			 * Only a refusal carrying this may be sent again after a long wait, so an
 			 * adapter that cannot tell leaves it out, and the send fails instead of
-			 * risking a second copy. The owned MTA never sets it: its intake has a
-			 * replay protocol of its own.
+			 * risking a second copy. The owned MTA reports what it cannot prove as
+			 * `acceptanceUnknown` instead: its intake deduplicates the replay.
 			 */
 			notAccepted?: true;
 			/**

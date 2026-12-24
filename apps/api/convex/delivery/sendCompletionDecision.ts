@@ -159,6 +159,10 @@ const EXHAUSTED_HOLD_FAILURE = {
 		message: 'The mail server could not be reached before the delivery deadline passed',
 		code: 'MTA_UNREACHABLE',
 	},
+	mta_busy: {
+		message: 'The mail server had too much mail waiting until the delivery deadline passed',
+		code: 'MTA_BUSY',
+	},
 	sending_suspended: {
 		message: 'Sending stayed suspended for this workspace until the delivery deadline passed',
 		code: 'SENDING_SUSPENDED',
