@@ -342,7 +342,7 @@
 							"type": "boolean"
 						},
 						"srcset": {
-							"description": "Responsive image srcset for retina/HiDPI displays",
+							"description": "Responsive image srcset for retina/HiDPI displays. Belongs to `src` only, not to `darkSrc`.",
 							"type": "string"
 						},
 						"sizes": {
@@ -350,7 +350,7 @@
 							"type": "string"
 						},
 						"darkSrc": {
-							"description": "Alternative image source for dark mode (toggled via prefers-color-scheme CSS)",
+							"description": "Alternative image source for dark mode (toggled via prefers-color-scheme CSS). Shown at every pixel density, so make the file large enough for a sharp screen.",
 							"type": "string"
 						},
 						"paddingTop": {

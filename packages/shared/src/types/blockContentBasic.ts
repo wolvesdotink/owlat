@@ -112,11 +112,14 @@ export interface ImageBlockContent
 	title?: string;
 	/** Fill the row on a phone. An image with `width` 100 does so anyway. */
 	fluidOnMobile?: boolean;
-	/** Responsive image srcset for retina/HiDPI displays */
+	/** Responsive image srcset for retina/HiDPI displays. Belongs to `src` only, not to `darkSrc`. */
 	srcset?: string;
 	/** Sizes attribute for responsive images */
 	sizes?: string;
-	/** Alternative image source for dark mode (toggled via prefers-color-scheme CSS) */
+	/**
+	 * Alternative image source for dark mode (toggled via prefers-color-scheme CSS). Shown at every
+	 * pixel density, so make the file large enough for a sharp screen.
+	 */
 	darkSrc?: string;
 	paddingTop?: number;
 	paddingRight?: number;

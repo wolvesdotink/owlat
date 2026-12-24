@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 23 since every colour has a hex form', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(23);
+	it('is 24 since a dark-mode picture has no srcset', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(24);
 	});
 });
 

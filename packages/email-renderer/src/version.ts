@@ -105,5 +105,9 @@
  *      preceded by its blend with what it sits on, for clients that drop
  *      `rgba()`. Gradients in any colour notation have a solid colour under
  *      them.
+ *   24  The dark-mode picture of an image has no `srcset` or `sizes`, which
+ *      list the light picture's files, and is left out of Outlook on Windows,
+ *      which draws hidden images. One without a usable address is left out
+ *      everywhere.
  */
-export const EMAIL_RENDERER_VERSION = 23;
+export const EMAIL_RENDERER_VERSION = 24;
