@@ -84,6 +84,42 @@ const dateFormatOptions: Record<
 };
 
 /**
+ * Formatters by language and style. Building an `Intl` formatter costs many
+ * times what formatting with it does, and a list formats a value or two per
+ * row on every render. Both the languages and the styles are a fixed handful.
+ */
+const formatters = new Map<string, unknown>();
+
+function cachedFormatter<T>(locale: string, style: string, build: () => T): T {
+	const key = `${locale}|${style}`;
+	const known = formatters.get(key) as T | undefined;
+	if (known) return known;
+	const built = build();
+	formatters.set(key, built);
+	return built;
+}
+
+function dateFormatter(
+	locale: string,
+	style: string,
+	options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+	return cachedFormatter(locale, style, () => new Intl.DateTimeFormat(locale, options));
+}
+
+/** `Intl.RelativeTimeFormat` for a language, in the given style ("yesterday", not "1 day ago"). */
+export function relativeTimeFormatter(
+	locale: string,
+	style: Intl.RelativeTimeFormatStyle
+): Intl.RelativeTimeFormat {
+	return cachedFormatter(
+		locale,
+		`relative-${style}`,
+		() => new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style })
+	);
+}
+
+/**
  * Format a date value to a human-readable string
  * @param date - Date object, timestamp, or ISO string
  * @param style - Format style: 'short', 'medium', 'long', 'full', or 'relative'
@@ -104,7 +140,7 @@ export function formatDate(
 		return formatRelativeTime(d);
 	}
 
-	return new Intl.DateTimeFormat(locale, dateFormatOptions[style]).format(d);
+	return dateFormatter(locale, style, dateFormatOptions[style]).format(d);
 }
 
 /**
@@ -141,7 +177,9 @@ export function formatUtcDayKey(dayKey: string, locale = appLocale): string {
 
 	if (isNaN(d.getTime())) return appLabels.invalidDate;
 
-	return new Intl.DateTimeFormat(locale, { ...dateFormatOptions.short, timeZone: 'UTC' }).format(d);
+	return dateFormatter(locale, 'utc-day', { ...dateFormatOptions.short, timeZone: 'UTC' }).format(
+		d
+	);
 }
 
 /**
@@ -159,7 +197,7 @@ export function formatDateTime(
 
 	if (isNaN(d.getTime())) return appLabels.invalidDate;
 
-	return new Intl.DateTimeFormat(locale, {
+	return dateFormatter(locale, 'date-time', {
 		year: 'numeric',
 		month: 'short',
 		day: 'numeric',
@@ -183,15 +221,10 @@ export function formatTime(
 
 	if (isNaN(d.getTime())) return appLabels.invalidTime;
 
-	return new Intl.DateTimeFormat(locale, {
+	return dateFormatter(locale, 'time', {
 		hour: '2-digit',
 		minute: '2-digit',
 	}).format(d);
-}
-
-/** `Intl.RelativeTimeFormat` for the active locale, in the requested style. */
-function relativeFormatter(style: Intl.RelativeTimeFormatStyle): Intl.RelativeTimeFormat {
-	return new Intl.RelativeTimeFormat(appLocale, { numeric: 'auto', style });
 }
 
 /**
@@ -211,7 +244,7 @@ export function formatRelativeTime(date: Date | number | string | undefined | nu
 	if (isNaN(d.getTime())) return appLabels.invalidDate;
 
 	const { value, unit } = relativeTimeParts(d.getTime(), Date.now());
-	return relativeFormatter('long').format(value, unit);
+	return relativeTimeFormatter(appLocale, 'long').format(value, unit);
 }
 
 /**
@@ -234,7 +267,10 @@ export function formatCompactRelativeTime(
 	}
 	const rendered = compactRelativeTime(timestamp, Date.now());
 	if (rendered.kind === 'date') return formatDate(rendered.at, 'short');
-	return relativeFormatter('narrow').format(rendered.parts.value, rendered.parts.unit);
+	return relativeTimeFormatter(appLocale, 'narrow').format(
+		rendered.parts.value,
+		rendered.parts.unit
+	);
 }
 
 /**
@@ -248,7 +284,7 @@ export function formatCompactRelativeTime(
  */
 export function formatNumber(value: number | undefined | null, locale = appLocale): string {
 	if (value === undefined || value === null) return '0';
-	return new Intl.NumberFormat(locale).format(value);
+	return cachedFormatter(locale, 'number', () => new Intl.NumberFormat(locale)).format(value);
 }
 
 /**
@@ -258,10 +294,11 @@ export function formatNumber(value: number | undefined | null, locale = appLocal
  */
 export function formatCompactNumber(value: number | undefined | null, locale = appLocale): string {
 	if (value === undefined || value === null) return '0';
-	return new Intl.NumberFormat(locale, {
-		notation: 'compact',
-		compactDisplay: 'short',
-	}).format(value);
+	return cachedFormatter(
+		locale,
+		'compact-number',
+		() => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' })
+	).format(value);
 }
 
 /**
