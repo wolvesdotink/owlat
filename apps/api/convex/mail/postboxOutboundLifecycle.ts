@@ -432,8 +432,8 @@ async function observeRemoteAcceptance(
  * Transition one recipient's state on a `mailMessages.outbound` row.
  *
  * Called by the synchronous dispatcher (`mail/outbound.ts:dispatchDraft`)
- * inside the per-recipient MTA POST loop: 5xx → `to: 'bounced'`,
- * network error → `to: 'failed'`.
+ * inside the per-recipient MTA POST loop: a refusal → `to: 'bounced'`, an MTA
+ * that stayed busy or unreachable → `to: 'failed'`.
  *
  * Atomic with: per-recipient state patch, aggregate re-derivation,
  * audit_log effect. Duplicate / illegal / terminal transitions are

@@ -83,7 +83,9 @@ function heldFetch() {
 
 function fakeCtx() {
 	const runMutation = vi.fn(async () => undefined);
-	return { ctx: { runMutation } as unknown as ActionCtx, runMutation };
+	const runAfter = vi.fn(async () => undefined);
+	const ctx = { runMutation, scheduler: { runAfter } } as unknown as ActionCtx;
+	return { ctx, runMutation, runAfter };
 }
 
 afterEach(() => {
@@ -95,7 +97,7 @@ describe('dispatchViaMta', () => {
 	it('posts every recipient before any answer arrives, and records each outcome on its own index', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const held = heldFetch();
-		const { ctx, runMutation } = fakeCtx();
+		const { ctx, runMutation, runAfter } = fakeCtx();
 		const recipients = ['a@example.com', 'b@example.com', 'c@example.com'];
 
 		const run = dispatchViaMta(ctx, {
@@ -132,16 +134,24 @@ describe('dispatchViaMta', () => {
 		const transitions = runMutation.mock.calls.map(
 			(call) => (call as unknown[])[1] as { recipientIdx: number; input: Record<string, unknown> }
 		);
-		expect(transitions).toHaveLength(2);
-		const byIdx = new Map(transitions.map((t) => [t.recipientIdx, t.input]));
-		expect(byIdx.get(1)).toMatchObject({ to: 'bounced', bounceMessage: 'MTA POST 403: bad from' });
-		expect(byIdx.get(2)).toMatchObject({
-			to: 'failed',
-			errorMessage: 'fetch failed',
-			errorCode: 'MTA_POST_NETWORK',
-		});
-		// The accepted recipient waits for its webhook; nothing is written for it now.
-		expect(byIdx.has(0)).toBe(false);
+		// The accepted recipient waits for its webhook and the unanswered one is
+		// posted again, so nothing is written for either now.
+		expect(transitions).toEqual([
+			expect.objectContaining({
+				recipientIdx: 1,
+				input: expect.objectContaining({
+					to: 'bounced',
+					bounceMessage: 'MTA POST 403: bad from',
+				}),
+			}),
+		]);
+		expect(runAfter.mock.calls).toEqual([
+			[
+				30_000,
+				expect.anything(),
+				{ mailMessageId: MAIL_MESSAGE_ID, attempt: 1, recipientIdxs: [2] },
+			],
+		]);
 	});
 
 	it('keeps a long recipient list to a bounded number of intakes in flight', async () => {

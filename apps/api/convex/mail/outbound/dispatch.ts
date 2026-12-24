@@ -28,7 +28,7 @@ import {
 	type MtaSendRequest,
 } from '@owlat/mta-protocol/send';
 import { parseMessage } from '@owlat/mail-message';
-import { decideAfterUploadRefusal } from './decision';
+import { decideAfterPostRefusal, decideAfterUploadRefusal } from './decision';
 import type { SealedMime } from '../../e2ee/seal';
 import type { TransitionInput } from '../postboxOutboundLifecycle';
 
@@ -57,7 +57,7 @@ interface MtaDispatch {
 	/** The From domain is registered with the MTA: hold rather than send unsigned. */
 	requireDkimSignature: boolean;
 	mta: MtaConfig | null;
-	/** How many uploads of this message came back unanswered or refused before. */
+	/** How many earlier attempts left recipients waiting for the MTA. */
 	attempt: number;
 }
 
@@ -92,11 +92,7 @@ export async function dispatchViaMta(
 		recipients: params.recipients.map((address, idx) => ({ idx, address })),
 		raw: sealed ? null : params.raw,
 		content: sealed
-			? {
-					subject: sealed.outerSubject,
-					html: ' ',
-					sealedMimeBase64: Buffer.from(sealed.mime, 'utf-8').toString('base64'),
-				}
+			? sealedContent(sealed.outerSubject, Buffer.from(sealed.mime, 'utf-8'))
 			: {
 					subject: draft.subject || '(no subject)',
 					html: draft.bodyHtml || ' ',
@@ -117,7 +113,7 @@ export async function dispatchViaMta(
 	});
 }
 
-/** Dispatch a message whose upload failed before, from its stored `.eml`. */
+/** Dispatch a message the MTA did not take before, from its stored `.eml`. */
 export async function redispatchViaMta(
 	ctx: ActionCtx,
 	params: Pick<
@@ -130,18 +126,22 @@ export async function redispatchViaMta(
 		| 'requireDkimSignature'
 		| 'mta'
 		| 'attempt'
-	> & { raw: Buffer }
+	> & { raw: Buffer; isSealed: boolean }
 ): Promise<void> {
-	const parsed = parseMessage(params.raw);
+	const { raw, isSealed, ...rest } = params;
+	const parsed = parseMessage(raw);
 	const references = [parsed.references ?? []].flat().join(' ');
 	const receiptTo = parsed.headers.get('disposition-notification-to');
 	await dispatchToMta(ctx, {
-		...params,
-		content: {
-			subject: parsed.subject ?? '(no subject)',
-			html: parsed.html || ' ',
-			text: parsed.text,
-		},
+		...rest,
+		raw: isSealed ? null : raw,
+		content: isSealed
+			? sealedContent(parsed.subject ?? '...', raw)
+			: {
+					subject: parsed.subject ?? '(no subject)',
+					html: parsed.html || ' ',
+					text: parsed.text,
+				},
 		fileCount: parsed.attachments.length,
 		headers: {
 			...(parsed.messageId ? { 'Message-ID': parsed.messageId } : {}),
@@ -150,6 +150,11 @@ export async function redispatchViaMta(
 			...(typeof receiptTo === 'string' ? { 'Disposition-Notification-To': receiptTo } : {}),
 		},
 	});
+}
+
+/** A sealed message rides whole in each post, beside its outer placeholders. */
+function sealedContent(subject: string, mime: Buffer): MtaDispatch['content'] {
+	return { subject, html: ' ', sealedMimeBase64: mime.toString('base64') };
 }
 
 type ContentUpload = { contentId: string } | { status: number | null; detail: string };
@@ -216,6 +221,14 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 	// recipients[idx].mtaJobId written by the lifecycle's
 	// insert_mail_message effect.
 	const mtaMessageIdOf = (idx: number) => `pb-${mailMessageId}-${idx}`;
+	// The recipients stay `queued`, and the stored `.eml` is sent again to them
+	// alone: an accepted recipient is `queued` too, until its webhook arrives.
+	const retryLater = (delayMs: number, recipientIdxs: number[]) =>
+		ctx.scheduler.runAfter(delayMs, internal.mail.outbound.retryMtaDispatch, {
+			mailMessageId,
+			attempt: send.attempt + 1,
+			recipientIdxs,
+		});
 
 	let contentId: string | undefined;
 	if (send.raw) {
@@ -246,11 +259,10 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 				plan.kind === 'fail' ? 'error' : 'warn'
 			);
 			if (plan.kind === 'retry') {
-				// The recipients stay `queued`: the stored `.eml` is sent again.
-				await ctx.scheduler.runAfter(plan.delayMs, internal.mail.outbound.retryMtaDispatch, {
-					mailMessageId,
-					attempt: send.attempt + 1,
-				});
+				await retryLater(
+					plan.delayMs,
+					send.recipients.map(({ idx }) => idx)
+				);
 				return;
 			}
 			if (plan.kind === 'fail') {
@@ -268,10 +280,13 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 	// Every recipient is POSTed concurrently (up to POSTBOX_SEND_CONCURRENCY at
 	// once) instead of one after another: each POST is an independent intake
 	// with its own `pb-<id>-<idx>` job id, and each keeps its own outcome — a
-	// refusal or a network error still lands on that recipient's index alone.
+	// refusal still lands on that recipient's index alone.
+	const waiting: number[] = [];
+	let retryDelayMs = 0;
 	await mapWithConcurrency(send.recipients, POSTBOX_SEND_CONCURRENCY, async (recipient) => {
 		const { idx: i, address: to } = recipient;
 		const mtaMessageId = mtaMessageIdOf(i);
+		let refusal: { status: number | null; detail: string };
 		try {
 			const res = await fetchWithTimeout(
 				`${mta.baseUrl}/send/postbox`,
@@ -310,62 +325,51 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 				},
 				FETCH_TIMEOUTS.mtaIntake
 			);
-			if (!res.ok) {
-				const body = await res.text().catch(() => '');
-				logEvent(
-					'postbox.mta_intake.refused',
-					{
-						messageId: mtaMessageId,
-						correlationId,
-						outcome: 'refused',
-						detail: { recipient: redactEmailAddress(to), status: res.status, error: body },
-					},
-					'error'
-				);
-				// Per-recipient synchronous bounce — record it now rather
-				// than waiting forever in `queued`.
-				// checkpoint: this recipient's intake is its own send; its refusal stands
-				// even if the action dies later in the fan-out. A repeat leaves the recipient
-				// as it is, and a change away from a terminal outcome is refused
-				await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transition, {
-					mailMessageId,
-					recipientIdx: i,
-					input: {
-						to: 'bounced',
-						at: Date.now(),
-						bounceMessage: `MTA POST ${res.status}: ${body.slice(0, 200)}`,
-					},
-				});
-			}
+			if (res.ok) return;
+			const body = await res.text().catch(() => '');
+			refusal = { status: res.status, detail: body.slice(0, 200) };
 		} catch (err) {
-			logEvent(
-				'postbox.mta_intake.failed',
-				{
-					messageId: mtaMessageId,
-					correlationId,
-					outcome: 'failed',
-					detail: {
-						recipient: redactEmailAddress(to),
-						error: err instanceof Error ? err.message : String(err),
-					},
-				},
-				'error'
-			);
-			// Per-recipient pre-MTA error (network failure, DNS, etc.).
-			// Recipient resolves to `failed` instead of staying `queued`.
-			// checkpoint: this recipient's intake is its own send; its failure stands
-			// even if the action dies later in the fan-out. A repeat leaves the recipient
-			// as it is, and a change away from a terminal outcome is refused
-			await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transition, {
-				mailMessageId,
-				recipientIdx: i,
-				input: {
-					to: 'failed',
-					at: Date.now(),
-					errorMessage: err instanceof Error ? err.message : String(err),
-					errorCode: 'MTA_POST_NETWORK',
-				},
-			});
+			refusal = { status: null, detail: err instanceof Error ? err.message : String(err) };
 		}
+
+		const plan = decideAfterPostRefusal({ ...refusal, attempt: send.attempt });
+		logEvent(
+			'postbox.mta_intake.refused',
+			{
+				messageId: mtaMessageId,
+				correlationId,
+				outcome: plan.kind,
+				detail: {
+					recipient: redactEmailAddress(to),
+					status: refusal.status,
+					error: refusal.detail,
+					attempt: send.attempt,
+				},
+			},
+			plan.kind === 'retry' ? 'warn' : 'error'
+		);
+		if (plan.kind === 'retry') {
+			waiting.push(i);
+			retryDelayMs = plan.delayMs;
+			return;
+		}
+		// Recorded now rather than waiting forever in `queued`.
+		// checkpoint: this recipient's intake is its own send; its refusal stands
+		// even if the action dies later in the fan-out. A repeat leaves the recipient
+		// as it is, and a change away from a terminal outcome is refused
+		await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transition, {
+			mailMessageId,
+			recipientIdx: i,
+			input:
+				plan.kind === 'bounce'
+					? { to: 'bounced', at: Date.now(), bounceMessage: plan.bounceMessage }
+					: {
+							to: 'failed',
+							at: Date.now(),
+							errorMessage: plan.errorMessage,
+							errorCode: plan.errorCode,
+						},
+		});
 	});
+	if (waiting.length > 0) await retryLater(retryDelayMs, waiting);
 }

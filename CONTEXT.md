@@ -2819,9 +2819,9 @@ Per-recipient state on each entry in `mailMessages.outbound.recipients[]`:
 `queued | sent | bounced | failed`. Legal edges:
 
 - `queued → sent` (MTA webhook accepts)
-- `queued → bounced` (synchronous bounce from MTA POST 5xx)
-- `queued → failed` (pre-MTA error: attachment scan failure, dispatcher
-  exception, network error before MTA accepted the request)
+- `queued → bounced` (the MTA refused the POST itself)
+- `queued → failed` (the MTA never took the message: it stayed busy or
+  unreachable, or the stored copy is gone)
 - `sent → bounced` (async bounce after MTA acceptance)
 
 `bounced` and `failed` are terminal at the per-recipient level. Each
@@ -2873,8 +2873,8 @@ read-only (no caller writes it). Two entry points:
 
 - `transition({ mailMessageId, recipientIdx, input })` — direct path,
   per-recipient. Used by `mail/outbound.ts:dispatchDraft` inside the
-  MTA POST loop for synchronous failures: 5xx response maps to
-  `to: 'bounced'`, network error maps to `to: 'failed'`, per recipient.
+  MTA POST loop, per recipient: a refusal maps to `to: 'bounced'`, an MTA
+  that stayed busy or unreachable maps to `to: 'failed'`.
 - `transitionByMtaMessageId({ rawProviderMessageId, input })` —
   external-key path; takes the raw `pb-<mailMessageId>-<idx>` string,
   parses both ids internally, and transitions the matching recipient.

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Id } from '../../_generated/dataModel';
 import {
 	decideAfterSent,
+	decideAfterPostRefusal,
 	decideAfterUploadRefusal,
 	decideDispatchStart,
 	dispatchRecipients,
@@ -300,5 +301,22 @@ describe('decideAfterUploadRefusal', () => {
 		const plan = decideAfterUploadRefusal({ ...refusal, status: 413 });
 		expect(plan).toMatchObject({ kind: 'fail', errorCode: 'MESSAGE_TOO_LARGE' });
 		expect(plan.kind === 'fail' && plan.errorMessage).toMatch(/^5\.3\.4 .*too large/);
+	});
+});
+
+describe('decideAfterPostRefusal', () => {
+	it.each([null, 409, 429, 500, 503])('tries again after %s, up to seven times', (status) => {
+		expect(decideAfterPostRefusal({ status, detail: 'no', attempt: 0 }).kind).toBe('retry');
+		expect(decideAfterPostRefusal({ status, detail: 'no', attempt: 7 })).toMatchObject({
+			kind: 'fail',
+			errorCode: 'MTA_UNAVAILABLE',
+		});
+	});
+
+	it.each([400, 403, 413])('takes %s as the answer', (status) => {
+		expect(decideAfterPostRefusal({ status, detail: 'no', attempt: 0 })).toEqual({
+			kind: 'bounce',
+			bounceMessage: `MTA POST ${status}: no`,
+		});
 	});
 });

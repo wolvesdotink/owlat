@@ -85,7 +85,7 @@ those prefixes.
 | `mta.webhook.received`                                          | Convex, per MTA webhook event                | debug        |
 | `mta.webhook.rejected`                                          | Convex, webhook refused by the ingress guard | warn         |
 | `function.query.failed` / `.mutation.failed` / `.action.failed` | Convex public function builders, on a throw  | warn / error |
-| `postbox.mta_intake.refused` / `.failed`                        | Convex Postbox send, per recipient           | error        |
+| `postbox.mta_intake.refused`                                    | Convex Postbox send, per recipient           | warn / error |
 | `postbox.forward.*`, `postbox.vacation_reply.*`                 | Convex delivery hooks                        | info / error |
 | `runtime.event_loop.stalled`                                    | IMAP, mail sync, updater, per stall (below)  | warn         |
 | `derived_field.drift`                                           | Convex drift sampler, per drifted parent     | warn         |

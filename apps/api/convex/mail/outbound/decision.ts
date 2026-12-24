@@ -232,11 +232,12 @@ export function sendingMailboxId(
 }
 
 /**
- * Waits between uploads of a finished message the MTA did not take, about an
- * hour in all. An update deploys the backend before it replaces the MTA, so for
- * that window the MTA does not know the upload route and answers 404.
+ * Waits between attempts to hand the MTA a finished message, about an hour in
+ * all; the upload and the posts draw on the same ones. An update deploys the
+ * backend before it replaces the MTA, so for that window the MTA does not know
+ * the upload route and answers 404.
  */
-const UPLOAD_RETRY_DELAYS_MS = [30, 60, 120, 300, 600, 900, 1_800].map((s) => s * 1_000);
+const MTA_RETRY_DELAYS_MS = [30, 60, 120, 300, 600, 900, 1_800].map((s) => s * 1_000);
 
 /** What to do with a send whose message the MTA did not store. */
 export type UploadRefusalPlan =
@@ -263,11 +264,46 @@ export function decideAfterUploadRefusal(input: {
 	}
 	if (status === 404 && input.isStructuredComplete) return { kind: 'post_structured' };
 	const isTransient = status === null || status === 404 || status === 429 || status >= 500;
-	const delayMs = isTransient ? UPLOAD_RETRY_DELAYS_MS[attempt] : undefined;
+	const delayMs = isTransient ? MTA_RETRY_DELAYS_MS[attempt] : undefined;
 	if (delayMs !== undefined) return { kind: 'retry', delayMs };
 	return {
 		kind: 'fail',
-		errorMessage: `The mail server did not accept the message (${status ?? 'no answer'}): ${detail}`,
+		errorMessage: notAcceptedMessage(status, detail),
 		errorCode: isTransient ? 'MTA_UNAVAILABLE' : 'MTA_CONTENT_REFUSED',
+	};
+}
+
+function notAcceptedMessage(status: number | null, detail: string): string {
+	return `The mail server did not accept the message (${status ?? 'no answer'}): ${detail}`;
+}
+
+/** What to do with a recipient whose post the MTA did not accept. */
+export type PostRefusalPlan =
+	| { readonly kind: 'retry'; readonly delayMs: number }
+	| { readonly kind: 'fail'; readonly errorMessage: string; readonly errorCode: string }
+	| { readonly kind: 'bounce'; readonly bounceMessage: string };
+
+/**
+ * An unanswered post, or a 5xx, may have been accepted all the same. It is safe
+ * to repeat because the MTA keeps the id of every post it accepted for days and
+ * drops a second one. 409 is the MTA still deciding on an earlier copy, or
+ * missing the upload, which the next attempt repeats.
+ */
+export function decideAfterPostRefusal(input: {
+	/** The HTTP status, or null when no answer came back. */
+	readonly status: number | null;
+	readonly detail: string;
+	readonly attempt: number;
+}): PostRefusalPlan {
+	const { status, detail, attempt } = input;
+	if (status !== null && status !== 409 && status !== 429 && status < 500) {
+		return { kind: 'bounce', bounceMessage: `MTA POST ${status}: ${detail}` };
+	}
+	const delayMs = MTA_RETRY_DELAYS_MS[attempt];
+	if (delayMs !== undefined) return { kind: 'retry', delayMs };
+	return {
+		kind: 'fail',
+		errorMessage: notAcceptedMessage(status, detail),
+		errorCode: 'MTA_UNAVAILABLE',
 	};
 }

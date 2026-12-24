@@ -249,9 +249,14 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 	});
 
 	/** An MTA that keeps uploads and reports the message each accepted post sends. */
-	function fakeMta(uploadStatus: () => number = () => 200) {
+	function fakeMta(
+		uploadStatus: () => number = () => 200,
+		/** The status per recipient, or null for a connection that breaks. */
+		postStatus: (to: string) => number | null = () => 200
+	) {
 		const contents: string[] = [];
 		const posts: Array<{ to: string; messageId: string; html: string; mime?: string }> = [];
+		const sealed: string[] = [];
 		let uploads = 0;
 		vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
 			if (String(url).includes('/scan/')) return Response.json({ clean: true });
@@ -260,6 +265,10 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 				const { to, messageId, html, contentId } = body as Record<string, string>;
 				const mime = contentId === undefined ? undefined : contents[Number(contentId)];
 				posts.push({ to: to!, messageId: messageId!, html: html!, mime });
+				if (body['sealedMimeBase64']) sealed.push(body['sealedMimeBase64']);
+				const answer = postStatus(to!);
+				if (answer === null) throw new TypeError('fetch failed');
+				if (answer !== 200) return new Response('no', { status: answer });
 				return Response.json({ success: true });
 			}
 			uploads += 1;
@@ -268,7 +277,7 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 			contents.push(Buffer.from(body['mimeBase64']!, 'base64').toString('latin1'));
 			return Response.json({ contentId: String(contents.length - 1) });
 		});
-		return { posts, uploads: () => uploads };
+		return { posts, sealed, uploads: () => uploads };
 	}
 
 	async function seedFullDraft(t: T) {
@@ -388,5 +397,101 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 		await dispatch(t, await seedDraft(t));
 		expect(mta.posts).toEqual([expect.objectContaining({ to: 'bob@b.test', mime: undefined })]);
 		expect(mta.posts[0]!.html).toContain('Hi Bob');
+	});
+
+	it.each([429, 503, 409, null])(
+		'waits for an MTA that answers a post with %s, for that recipient alone',
+		async (busy) => {
+			const t = convexTest(schema, modules);
+			let carol: number | null = busy;
+			const mta = fakeMta(undefined, (to) => (to === 'carol@b.test' ? carol : 200));
+			await dispatch(t, await seedFullDraft(t));
+			expect((await outboundOf(t)).recipients.map((r) => r.state)).toEqual([
+				'queued',
+				'queued',
+				'queued',
+			]);
+
+			carol = 200;
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(mta.posts.map((post) => post.to)).toEqual([
+				'bob@b.test',
+				'carol@b.test',
+				'secret@c.test',
+				'carol@b.test',
+			]);
+			// The MTA drops a second copy by this id, so both posts have to carry it.
+			expect(mta.posts[3]!.messageId).toBe(mta.posts[1]!.messageId);
+			expect(mta.posts[3]!.mime).toBe(mta.posts[1]!.mime);
+			expect((await outboundOf(t)).state).toBe('queued');
+		}
+	);
+
+	it('keeps to the waiting recipients when the MTA then refuses the upload too', async () => {
+		const t = convexTest(schema, modules);
+		const uploads = [200, 503];
+		let carol = 503;
+		const mta = fakeMta(
+			() => uploads.shift() ?? 200,
+			(to) => (to === 'carol@b.test' ? carol : 200)
+		);
+		await dispatch(t, await seedFullDraft(t));
+		carol = 200;
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(mta.uploads()).toBe(3);
+		expect(mta.posts.slice(3).map((post) => post.to)).toEqual(['carol@b.test']);
+	});
+
+	it('fails only the recipients the MTA never took, after about an hour', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(undefined, (to) => (to === 'carol@b.test' ? 503 : 200));
+		await dispatch(t, await seedFullDraft(t));
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(mta.posts.filter((post) => post.to === 'carol@b.test')).toHaveLength(8);
+		expect(mta.posts).toHaveLength(10);
+		const [bob, carol, secret] = (await outboundOf(t)).recipients;
+		expect(carol).toMatchObject({ state: 'failed', errorCode: 'MTA_UNAVAILABLE' });
+		expect(carol!.bounceMessage).toContain('did not accept the message (503)');
+		expect([bob!.state, secret!.state]).toEqual(['queued', 'queued']);
+	});
+
+	it('does not wait on a refusal of the message itself', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(undefined, () => 403);
+		await dispatch(t, await seedDraft(t));
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(mta.posts).toHaveLength(1);
+		expect((await outboundOf(t)).state).toBe('bounced');
+	});
+
+	it('sends a waiting sealed message again exactly as it was sealed', async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta(undefined, () => 200);
+		await dispatch(t, await seedDraft(t));
+		const mime = [
+			'From: alice@a.test',
+			'Subject: ...',
+			'Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="b"',
+			'',
+			'--b\r\nContent-Type: application/octet-stream\r\n\r\nciphertext\r\n--b--\r\n',
+		].join('\r\n');
+		const mailMessageId = await t.run(async (ctx) => {
+			const row = (await ctx.db.query('mailMessages').first())!;
+			await ctx.db.patch(row._id, {
+				rawStorageId: await ctx.storage.store(new Blob([mime])),
+				encryptionInfo: {
+					isSealed: true,
+					algorithm: 'pgp-mime',
+					recipientFingerprints: ['AA'],
+					signingFingerprint: 'BB',
+				},
+			});
+			return row._id;
+		});
+		await t.action(internal.mail.outbound.retryMtaDispatch, { mailMessageId, attempt: 1 });
+		expect(mta.uploads()).toBe(1);
+		expect(mta.posts).toHaveLength(2);
+		expect(mta.sealed.map((b64) => Buffer.from(b64, 'base64').toString())).toEqual([mime]);
 	});
 });
