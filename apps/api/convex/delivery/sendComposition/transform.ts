@@ -1,6 +1,8 @@
 'use node';
 
 import { createHmac } from 'node:crypto';
+import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
+import { htmlToPlainText } from '@owlat/shared/html';
 import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 import { getOptional } from '../../lib/env';
 import { footerHtml, viewInBrowserHtml } from './footer';
@@ -58,10 +60,43 @@ function elementsOf(root: ParentNode): Element[] {
 	return found;
 }
 
-function insertHtml(target: ParentNode, position: 'start' | 'end', html: string): void {
+function insertHtml(target: ParentNode, index: number, html: string): void {
 	const nodes = parseFragment(html).childNodes;
 	for (const node of nodes) node.parentNode = target;
-	target.childNodes.splice(position === 'start' ? 0 : target.childNodes.length, 0, ...nodes);
+	target.childNodes.splice(index, 0, ...nodes);
+}
+
+/**
+ * The index just after the hidden elements `body` opens with: the preheader
+ * and its filler, or 0 without them. Stored HTML carries no marker for them, so
+ * they are told by not being displayed, whatever else their style holds. A
+ * comment after the last one stays with the content, because an Outlook
+ * conditional comment may open a table there.
+ */
+function preheaderEnd(body: ParentNode): number {
+	let end = 0;
+	for (const [index, node] of body.childNodes.entries()) {
+		if ('tagName' in node) {
+			const style = node.attrs.find((attr) => attr.name === 'style')?.value ?? '';
+			if (!/(?:^|;)\s*display\s*:\s*none\b/i.test(style)) break;
+			end = index + 1;
+		} else if ('value' in node && node.value.trim()) {
+			break;
+		}
+	}
+	return end;
+}
+
+/** Longer than the preview any common inbox shows next to a subject. */
+const PREVIEW_CHARS = 150;
+
+/** A preheader holding the text `body` opens with; empty for a body without text. */
+function openingTextPreheader(body: ParentNode): string {
+	// The text conversion joins neighbouring table cells, such as menu links.
+	const html = serialize(body).replace(/<\/t[dh]>/g, ' $&');
+	const text = htmlToPlainText(html, { preserveBreaks: true }).replace(/\s+/g, ' ');
+	// By code point, so the cut cannot split an emoji.
+	return getPreheaderHtml([...text].slice(0, PREVIEW_CHARS).join(''));
 }
 
 /**
@@ -69,7 +104,8 @@ function insertHtml(target: ParentNode, position: 'start' | 'end', html: string)
  * onto the HTML body in a single parse.
  *
  * Order of operations (load-bearing):
- *   1. View-in-browser link prepended to body
+ *   1. View-in-browser link inserted at the top of the body, after the hidden
+ *      preheader: an inbox builds its preview from the first text it finds
  *   2. Footer appended to body (before wrapping, which must see its
  *      `data-no-track` anchors to leave them alone)
  *   3. Link wrapping (skips data-no-track, mailto:, tel:, #anchors,
@@ -86,7 +122,11 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	// 0. Inject "View in browser" link at top of email
 	if (config.viewInBrowserUrl) {
 		const viewInBrowser = viewInBrowserHtml(config.viewInBrowserUrl, config.footerLanguage);
-		insertHtml(target, 'start', viewInBrowser);
+		const end = preheaderEnd(target);
+		// Without a preheader the link would be the preview, so the body's own
+		// opening text goes ahead of it.
+		const preheader = end === 0 ? openingTextPreheader(target) : '';
+		insertHtml(target, end, preheader + viewInBrowser);
 	}
 
 	// 1. Inject the unsubscribe footer (see `footer.ts`).
@@ -97,7 +137,7 @@ export function transformHtml(html: string, config: TransformConfig): string {
 			language: config.footerLanguage,
 			senderAddress: config.senderAddress,
 		});
-		insertHtml(target, 'end', footer);
+		insertHtml(target, target.childNodes.length, footer);
 	}
 
 	// 2. Wrap trackable links. Footer and view-in-browser anchors opt out.
@@ -165,7 +205,7 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	// 3. Inject tracking pixel last (after all content)
 	if (config.trackingPixelUrl) {
 		const trackingPixelHtml = `<img src="${config.trackingPixelUrl}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;" />`;
-		insertHtml(target, 'end', trackingPixelHtml);
+		insertHtml(target, target.childNodes.length, trackingPixelHtml);
 	}
 
 	return serialize(document);
