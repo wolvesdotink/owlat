@@ -3,7 +3,7 @@ import { campaignsQuery, campaignsMutation } from './_helpers';
 import { paginationOptsValidator } from 'convex/server';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import type { MutationCtx } from '../_generated/server';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
 import { restoreCampaign, softDeleteCampaign } from './deletion';
 import { listResources } from '../lib/listing';
@@ -45,14 +45,28 @@ export const getWithRelations = campaignsQuery({
 			segmentId ? ctx.db.get(segmentId) : null,
 		]);
 
+		// The wizard and the report show one language of the email. The archived
+		// copy and the translations are each as large as the email again, and
+		// nothing that reads this query renders them.
+		const { archiveHtmlContent: _archive, ...fields } = campaign;
 		return {
-			...campaign,
-			emailTemplate,
+			...fields,
+			emailTemplate: emailTemplate && withoutUnshownBodies(emailTemplate),
 			topic,
 			segment,
 		};
 	},
 });
+
+function withoutUnshownBodies(template: Doc<'emailTemplates'>) {
+	const {
+		translations: _translations,
+		htmlTranslations: _htmlTranslations,
+		plainTextContent: _plainText,
+		...shown
+	} = template;
+	return shown;
+}
 
 // Mutation to update campaign basics (step 1 of wizard)
 export const updateBasics = campaignsMutation({
