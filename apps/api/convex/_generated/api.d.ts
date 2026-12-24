@@ -1461,6 +1461,7 @@ import type * as mail_folderBulk from "../mail/folderBulk.js";
 import type * as mail_folderMembership from "../mail/folderMembership.js";
 import type * as mail_folders from "../mail/folders.js";
 import type * as mail_followUps from "../mail/followUps.js";
+import type * as mail_forwardDelivery from "../mail/forwardDelivery.js";
 import type * as mail_forwarding from "../mail/forwarding.js";
 import type * as mail_handlingRules from "../mail/handlingRules.js";
 import type * as mail_handlingRules_engine from "../mail/handlingRules/engine.js";
@@ -3684,6 +3685,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/folderMembership": typeof mail_folderMembership;
 	"mail/folders": typeof mail_folders;
 	"mail/followUps": typeof mail_followUps;
+	"mail/forwardDelivery": typeof mail_forwardDelivery;
 	"mail/forwarding": typeof mail_forwarding;
 	"mail/handlingRules": typeof mail_handlingRules;
 	"mail/handlingRules/engine": typeof mail_handlingRules_engine;
