@@ -75,8 +75,23 @@ pattern+="|process${ws}[[]${ws}${quote}env"
 pattern+="|[{](${body}[^${ident}{}])?env([^${ident}{}]${body})?[}]${ws}=${ws}(globalThis${ws}[.]${ws})?process([^${ident}.]|$)"
 pattern+="|import${ws}[{](${body}[^${ident}{}])?env([^${ident}{}]${body})?[}]${ws}from${ws}${quote}(node:)?process${quote}"
 
+# Every form above spells both words, so only a file that holds both is read
+# closely: that costs a few processes per file, and the tree has thousands.
+# grep exits 1 when no file matches, which is a pass; any other status is not.
+files_containing() {
+	xargs -0 sh -c 'word=$1; shift; [ $# -eq 0 ] || LC_ALL=C grep -l --null -e "$word" -- "$@" || [ $? -eq 1 ]' sh "$1"
+}
+
+# A failed scan must not read as an empty one, and a process substitution hides
+# its status, so the failure travels in the list.
+scan_failed="!scan-failed"
+
 matches=""
 while IFS= read -r -d '' file; do
+	if [[ "$file" == "$scan_failed" ]]; then
+		echo "check-env: could not read every file under ${root}" >&2
+		exit 2
+	fi
 	relative="${file#"${root}"/}"
 	case "/${relative}" in
 		*/__tests__/* | *.test.ts | *.spec.ts) continue ;;
@@ -102,7 +117,10 @@ while IFS= read -r -d '' file; do
 		reported+="${line} "
 		matches+="${relative}:${line}:$(sed -n "${line}p" "$file")"$'\n'
 	done <<<"$offsets"
-done < <(find "$root" -type d -name node_modules -prune -o -type f -name '*.ts' -print0 | sort -z)
+done < <(
+	find "$root" -type d -name node_modules -prune -o -type f -name '*.ts' -print0 | sort -z |
+		files_containing process | files_containing env || printf '%s\0' "$scan_failed"
+)
 
 if [[ -n "$matches" ]]; then
 	echo "ERROR: process.env read outside ${allowed[*]} (under ${root}):"

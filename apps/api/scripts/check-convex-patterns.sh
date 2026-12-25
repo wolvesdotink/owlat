@@ -20,6 +20,15 @@
 
 cd "$(dirname "$0")/.."
 
+# Every backend module, NUL-separated, for one awk that reads them all: a
+# process per file costs more than the scan itself. An awk program here keeps no
+# state from one file to the next, and xargs may still split a long list, so a
+# count is summed over its runs.
+backend_modules() {
+	find convex -name "*.ts" -not -path "*/_generated/*" -not -path "*/__tests__/*" -print0
+}
+sum() { awk '{ total += $1 } END { print total + 0 }'; }
+
 # ── Pattern 1: full-table `ctx.db.query().filter()` scans ────────────────────
 # Best practice: narrow with `.withIndex(...)` rather than an in-memory predicate.
 # This flags ONLY the real anti-pattern — a `.filter(...)` on a `ctx.db.query()`
@@ -39,12 +48,9 @@ cd "$(dirname "$0")/.."
 # the read is `.take()`-bounded, and no index preserves creation-desc order while
 # filtering deletedAt). A NEW full-table filter must add the index instead.
 FILTER_BASELINE=1
-filter_count=0
-while IFS= read -r f; do
-	c=$(awk '
-		{ lines[NR] = $0 }
-		END {
-			for (i = 1; i <= NR; i++) {
+filter_count=$(backend_modules | xargs -0 -r awk '
+		function scan(   i, k, line, t, isDb, hasIndex, ends) {
+			for (i = 1; i <= count; i++) {
 				line = lines[i]
 				if (line !~ /\.filter\(/) continue
 				t = line; sub(/^[[:space:]]+/, "", t)
@@ -63,10 +69,10 @@ while IFS= read -r f; do
 				}
 				if (isDb && !hasIndex) n++
 			}
-			print n + 0
-		}' "$f")
-	filter_count=$((filter_count + c))
-done < <(find convex -name "*.ts" -not -path "*/_generated/*" -not -path "*/__tests__/*")
+		}
+		FNR == 1 { scan() }
+		{ lines[FNR] = $0; count = FNR }
+		END { scan(); print n + 0 }' | sum)
 
 # ── Pattern 2: unbounded `.collect()` ────────────────────────────────────────
 # Best practice: bound reads via `.take(n)`, pagination, or a per-parent /
@@ -88,24 +94,21 @@ done < <(find convex -name "*.ts" -not -path "*/_generated/*" -not -path "*/__te
 # them means batched self-rescheduling deletes and denormalized counts. Do NOT
 # slap `// bounded:` on these; fix one and lower the baseline with it.
 COLLECT_BASELINE=6
-collect_count=0
-while IFS= read -r f; do
-	c=$(awk '
-		{ lines[NR] = $0 }
-		END {
-			for (i = 1; i <= NR; i++) {
+collect_count=$(backend_modules | xargs -0 -r awk '
+		function scan(   i) {
+			for (i = 1; i <= count; i++) {
 				if (lines[i] !~ /\.collect\(\)/) continue
 				# skip comment-only lines (prose mentions of .collect())
 				if (lines[i] ~ /^[[:space:]]*(\/\/|\*|\/\*)/) continue
 				# exempt when justified on the same or the next line
 				if (lines[i] ~ /\/\/ bounded:/) continue
-				if (i < NR && lines[i + 1] ~ /\/\/ bounded:/) continue
+				if (i < count && lines[i + 1] ~ /\/\/ bounded:/) continue
 				n++
 			}
-			print n + 0
-		}' "$f")
-	collect_count=$((collect_count + c))
-done < <(find convex -name "*.ts" -not -path "*/_generated/*" -not -path "*/__tests__/*")
+		}
+		FNR == 1 { scan() }
+		{ lines[FNR] = $0; count = FNR }
+		END { scan(); print n + 0 }' | sum)
 
 # ── Pattern 3: Exported Convex function with no `args:` (`handler:` directly) ─
 # `awk` walks each .ts file: when it sees `export const X = query({` (or any
@@ -113,10 +116,8 @@ done < <(find convex -name "*.ts" -not -path "*/_generated/*" -not -path "*/__te
 # starts with `handler:` (not `args:`), it's a violation. Portable across
 # macOS/Linux without depending on GNU grep `-P`.
 ARGS_BASELINE=0
-args_count=$(find convex -name "*.ts" \
-	-not -path "*/_generated/*" \
-	-not -path "*/__tests__/*" \
-	-exec awk '
+args_count=$(backend_modules | xargs -0 -r awk '
+		FNR == 1 { watching = 0 }
 		/^export const [A-Za-z_][A-Za-z_0-9]* = (query|mutation|action|internalQuery|internalMutation|internalAction)\(\{[[:space:]]*$/ {
 			watching = 1
 			next
@@ -124,9 +125,9 @@ args_count=$(find convex -name "*.ts" \
 		watching && /^[[:space:]]*$/ { next }
 		watching {
 			watching = 0
-			if ($0 ~ /^[[:space:]]*handler:/) print FILENAME ":" NR
+			if ($0 ~ /^[[:space:]]*handler:/) print FILENAME ":" FNR
 		}
-	' {} \; 2>/dev/null | wc -l | tr -d ' ')
+	' 2>/dev/null | wc -l | tr -d ' ')
 
 # ── Pattern 4: Debug `console.log` (use console.info/warn/error instead) ────
 CONSOLE_LOG_BASELINE=0

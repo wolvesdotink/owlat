@@ -335,6 +335,43 @@ const generatedPath = (entry: ConvexEntry): string =>
 const workerPath = (entry: ConvexEntry): string =>
 	`${entry.module.replace(/\.ts$/, '')}:${entry.name}`;
 
+/**
+ * The files behind each name, so finding an entry's callers is a lookup. Asking
+ * every file about every entry is thousands of files times thousands of entries.
+ */
+function filesBy(
+	references: ReadonlyMap<string, References>,
+	keysOf: (references: References) => Iterable<string>
+): ReadonlyMap<string, ReadonlySet<string>> {
+	const index = new Map<string, Set<string>>();
+	for (const [file, named] of references) {
+		for (const key of keysOf(named)) {
+			const files = index.get(key);
+			if (files) files.add(file);
+			else index.set(key, new Set([file]));
+		}
+	}
+	return index;
+}
+
+// A generated path has dots and no colon, a worker path has the colon, so one
+// index holds both.
+const addressedNames = ({ generated, workers }: References) => [...generated, ...workers];
+const CONVEX_ADDRESSERS = filesBy(CONVEX_REFERENCES, addressedNames);
+const CLIENT_ADDRESSERS = filesBy(CLIENT_REFERENCES, addressedNames);
+const CONVEX_IMPORTERS = filesBy(CONVEX_REFERENCES, ({ imports }) =>
+	imports.flatMap(({ targets, names }) =>
+		targets.flatMap((target) => names.map((name) => `${target}#${name}`))
+	)
+);
+
+function addressersOf(
+	index: ReadonlyMap<string, ReadonlySet<string>>,
+	entry: ConvexEntry
+): string[] {
+	return [...(index.get(generatedPath(entry)) ?? []), ...(index.get(workerPath(entry)) ?? [])];
+}
+
 function addresses(references: References, entry: ConvexEntry): boolean {
 	return (
 		references.generated.has(generatedPath(entry)) || references.workers.has(workerPath(entry))
@@ -343,25 +380,18 @@ function addresses(references: References, entry: ConvexEntry): boolean {
 
 // A value import wires an entry up only if the importer USES the name as a
 // value; `typeof x` is `import type` one syntax over and is refused.
-function importsAndUses(references: References, entry: ConvexEntry): boolean {
-	const imported = references.imports.some(
-		({ targets, names }) => targets.includes(entry.module) && names.includes(entry.name)
-	);
-	return (
-		imported && new RegExp(`(?<!typeof\\s+)(?<![\\w$.])${entry.name}\\b`).test(references.body)
+function importersUsing(entry: ConvexEntry): string[] {
+	const use = new RegExp(`(?<!typeof\\s+)(?<![\\w$.])${entry.name}\\b`);
+	return [...(CONVEX_IMPORTERS.get(label(entry)) ?? [])].filter((file) =>
+		use.test(CONVEX_REFERENCES.get(file)?.body ?? '')
 	);
 }
 
 function callersOf(entry: ConvexEntry): string[] {
-	const callers: string[] = [];
-	for (const [file, references] of CONVEX_REFERENCES) {
-		if (file === entry.module) continue;
-		if (addresses(references, entry) || importsAndUses(references, entry)) callers.push(file);
-	}
-	for (const [file, references] of CLIENT_REFERENCES) {
-		if (addresses(references, entry)) callers.push(`client:${file}`);
-	}
-	return callers.sort();
+	const callers = new Set([...addressersOf(CONVEX_ADDRESSERS, entry), ...importersUsing(entry)]);
+	callers.delete(entry.module);
+	for (const file of addressersOf(CLIENT_ADDRESSERS, entry)) callers.add(`client:${file}`);
+	return [...callers].sort();
 }
 
 const label = (entry: ConvexEntry): string => `${entry.module}#${entry.name}`;
