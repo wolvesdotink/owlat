@@ -65,24 +65,29 @@ files=$(
 		2>/dev/null | sort
 )
 
+# Every `path:line:text` hit of one pattern over $files, in list order. One grep
+# reads them all: a process per file and per hit is most of this gate's time.
+scan() {
+	printf '%s\n' "$files" | grep . | tr '\n' '\0' | xargs -0 grep -nHE "$1" -- 2>/dev/null || true
+}
+
 fail=0
 
 # ── Pattern 1: stored-row body-field dot-reads ───────────────────────────────
 read_violations=""
-while IFS= read -r f; do
-	[ -n "$f" ] || continue
-	while IFS= read -r hit; do
-		ln="${hit%%:*}"
-		content="${hit#*:}"
-		# Remove the allowed-receiver reads, then see if any body-field dot-read
-		# survives. This is per-occurrence, so a line mixing an allowed read and a
-		# real one is still caught.
-		stripped=$(printf '%s' "$content" | perl -pe "s/\b(${allowed})\.(${fields})\b//g")
-		if printf '%s' "$stripped" | grep -qE "\.(${fields})\b"; then
-			read_violations="${read_violations}${f}:${ln}:${content}"$'\n'
-		fi
-	done < <(grep -nE "\.(${fields})\b" "$f" 2>/dev/null || true)
-done < <(printf '%s\n' "$files")
+while IFS= read -r hit; do
+	read_violations="${read_violations}${hit}"$'\n'
+done < <(
+	# Remove the allowed-receiver reads, then see if any body-field dot-read
+	# survives. This is per-occurrence, so a line mixing an allowed read and a
+	# real one is still caught.
+	scan "\.(${fields})\b" | perl -ne "
+		my \$line = \$_;
+		s/^[^:]*:\\d+://;
+		s/\\b(${allowed})\\.(${fields})\\b//g;
+		print \$line if /\\.(${fields})\\b/;
+	"
+)
 
 if [ -n "$read_violations" ]; then
 	count=$(printf '%s' "$read_violations" | grep -c .)
@@ -101,12 +106,9 @@ fi
 # ── Pattern 2: body-blob CONTENT reads ───────────────────────────────────────
 # Scan the SAME `$files` list pattern 1 uses so "in scope" has one definition.
 blob_violations=""
-while IFS= read -r f; do
-	[ -n "$f" ] || continue
-	while IFS= read -r hit; do
-		blob_violations="${blob_violations}${f}:${hit}"$'\n'
-	done < <(grep -nE 'storage\.get\([^)]*(textBodyStorageId|htmlBodyStorageId)' "$f" 2>/dev/null || true)
-done < <(printf '%s\n' "$files")
+while IFS= read -r hit; do
+	blob_violations="${blob_violations}${hit}"$'\n'
+done < <(scan 'storage\.get\([^)]*(textBodyStorageId|htmlBodyStorageId)')
 
 if [ -n "$blob_violations" ]; then
 	count=$(printf '%s' "$blob_violations" | grep -c .)
@@ -124,12 +126,9 @@ fi
 # a destructuring binding target (`{ … } =`) that names a body field. An object
 # literal write (`= { textBody: … }`) puts the brace after `=` and never matches.
 destructure_violations=""
-while IFS= read -r f; do
-	[ -n "$f" ] || continue
-	while IFS= read -r hit; do
-		destructure_violations="${destructure_violations}${f}:${hit}"$'\n'
-	done < <(grep -nE "\{[^}]*\b(${fields})\b[^}]*\}[[:space:]]*=" "$f" 2>/dev/null || true)
-done < <(printf '%s\n' "$files")
+while IFS= read -r hit; do
+	destructure_violations="${destructure_violations}${hit}"$'\n'
+done < <(scan "\{[^}]*\b(${fields})\b[^}]*\}[[:space:]]*=")
 
 if [ -n "$destructure_violations" ]; then
 	count=$(printf '%s' "$destructure_violations" | grep -c .)

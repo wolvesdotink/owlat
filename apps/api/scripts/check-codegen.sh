@@ -35,9 +35,17 @@ in_component() {
 	return 1
 }
 
+# The source files with no import or export line, one per line. Read in one pass:
+# a grep per file is some two thousand processes.
+without_module_syntax=$'\n'"$(
+	find "$CONVEX_ROOT" -type f \( -name '*.ts' -o -name '*.tsx' \) \
+		-not -path '*/node_modules/*' \
+		-exec grep -LE '^[[:space:]]{0,100}(import|export)' {} + || true
+)"$'\n'
+
 is_module() {
 	local file="$1" base
-	base="$(basename "$file")"
+	base="${file##*/}"
 	case "$base" in
 	.* | '#'* | schema.ts | schema.js) return 1 ;;
 	esac
@@ -45,7 +53,7 @@ is_module() {
 	[[ "$base" == *.*.* ]] && return 1
 	[[ "$file" == *' '* ]] && return 1
 	case "$base" in
-	*.ts | *.tsx) grep -Eq '^[[:space:]]{0,100}(import|export)' "$file" || return 1 ;;
+	*.ts | *.tsx) [[ "$without_module_syntax" == *$'\n'"$file"$'\n'* ]] && return 1 ;;
 	esac
 	return 0
 }
@@ -63,26 +71,30 @@ done < <(find "$CONVEX_ROOT" -type f \
 	-not -path '*/__tests__/*' \
 	-not -path '*/node_modules/*' | LC_ALL=C sort)
 
+# Reads the declaration once and looks every module up in it: its import line,
+# then the fullApi entry that maps the module to that import's alias. The key
+# in fullApi may be bare or quoted.
 missing=0
-for key in ${expected[@]+"${expected[@]}"}; do
-	import_line="$(
-		grep -F "../$key.js" "$GEN" |
-			grep -E '^import type \* as [A-Za-z0-9_]+ from ' || true
-	)"
-	if [[ -z "$import_line" ]]; then
-		echo "  missing import from _generated/api.d.ts: $key"
-		missing=$((missing + 1))
-		continue
-	fi
-	module_alias="${import_line#import type * as }"
-	module_alias="${module_alias%% from *}"
-	if ! grep -Fq "'$key': typeof $module_alias;" "$GEN" &&
-		! grep -Fq "\"$key\": typeof $module_alias;" "$GEN" &&
-		! grep -Fq "$key: typeof $module_alias;" "$GEN"; then
-		echo "  missing fullApi mapping from _generated/api.d.ts: $key"
-		missing=$((missing + 1))
-	fi
-done
+while IFS= read -r problem; do
+	echo "  missing $problem"
+	missing=$((missing + 1))
+done < <(
+	printf '%s\n' ${expected[@]+"${expected[@]}"} | awk '
+		FILENAME != "-" {
+			if ($0 ~ /^import type \* as [A-Za-z0-9_]+ from / && match($0, /\.\.\/.+\.js/))
+				alias[substr($0, RSTART + 3, RLENGTH - 6)] = $5
+			else if (match($0, /: typeof [A-Za-z0-9_]+;/)) {
+				key = substr($0, 1, RSTART - 1)
+				gsub(/^[ \t]+|["\047]/, "", key)
+				mapped[key, substr($0, RSTART + 9, RLENGTH - 10)] = 1
+			}
+			next
+		}
+		$0 == "" { next }
+		!($0 in alias) { print "import from _generated/api.d.ts: " $0; next }
+		!(($0, alias[$0]) in mapped) { print "fullApi mapping from _generated/api.d.ts: " $0 }
+	' "$GEN" -
+)
 
 # An entry for a file the CLI does not treat as a module types a function that
 # is never deployed.
