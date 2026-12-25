@@ -59,19 +59,25 @@ existing pre-commit hook, or a `core.hooksPath` setup, alone; call
 
 ## Testing
 
+While you work, run `bun run check:changed` (see
+[Code Quality](#code-quality)). It picks the tests your change can affect. CI
+runs the full suite of every workspace a pull request affects.
+
 All packages use **vitest**. Never use `bun test` — it skips the vitest setup file that polyfills Nuxt auto-imports and will produce false failures.
 
 ```bash
-# Run tests for a single package
-cd apps/api && npx vitest run
-cd apps/web && npx vitest run
-cd packages/email-renderer && npx vitest run
-cd packages/email-builder && npx vitest run
+# Run one test file
+cd apps/web && npx vitest run path/to/foo.test.ts
+
+# Run a small package's whole suite
 cd packages/sdk-js && npx vitest run
 
 # Run all tests via Turbo (result-cached; unchanged packages replay instantly)
 bun run ci:test
 ```
+
+The full `apps/web` and `apps/api` suites take several gigabytes for minutes.
+Leave them to CI on a machine you share.
 
 The `ci:*` scripts run over every workspace except `desktop` (built by its own
 Rust/Tauri workflow). They use a negative `--filter` so a newly-added package is
@@ -83,10 +89,14 @@ else replays from cache. Inside a single package, narrow further with vitest's
 own change detection:
 
 ```bash
-cd apps/api
+cd apps/web
 npx vitest --changed              # only tests affected by uncommitted changes
 npx vitest related path/to/file.ts  # only tests that import the given file
 ```
+
+Don't use these two in `apps/api`. Its tests glob every Convex module, so one
+backend file selects most of the suite and the run goes out of memory. Name the
+test files there, or let `check:changed` pick them.
 
 ### Real-browser component tests
 
