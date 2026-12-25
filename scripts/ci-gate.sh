@@ -48,13 +48,13 @@ step() {
 	"$@"
 }
 
-# Each manifest line is one command of plain words. The list is read from fd 3
-# so no step can consume the rest of it from stdin (and without mapfile, which
-# the Bash 3.2 that macOS ships lacks).
-run_manifest() {
+# Each line of the list is one command of plain words. It is read from fd 3 so
+# no step can consume the rest of it from stdin (and without mapfile, which the
+# Bash 3.2 that macOS ships lacks).
+run_smokes() {
 	local commands line argv
-	commands=$(bun scripts/ci/gates.ts "$@")
-	[[ -n "$commands" ]] || { echo "ci-gate: empty $* list" >&2; exit 1; }
+	commands=$(bun scripts/ci/gates.ts)
+	[[ -n "$commands" ]] || { echo "ci-gate: empty smoke list" >&2; exit 1; }
 	while IFS= read -r line <&3; do
 		read -ra argv <<<"$line"
 		step "${argv[@]}"
@@ -62,7 +62,7 @@ run_manifest() {
 }
 
 if [[ -z "$leg" || "$leg" == workspaces ]]; then
-	run_manifest smokes
+	run_smokes
 
 	step bunx turbo "${turbo_tasks[@]}" "${turbo_concurrency_args[@]}" --filter='!@owlat/desktop'
 fi
@@ -72,10 +72,10 @@ if [[ "$1" == verify ]]; then
 	step bun run typecheck:scripts
 fi
 
-# The root gates, ending with lint:plugin-imports without its plugins:prepare
-# prefix (see above). script-tests is the single vitest boot for
-# scripts/__tests__, the unit tests for the gate scripts themselves. Don't
-# prefix each lint:* entry with `vitest run <file>` instead: that boots vitest
-# once per gate, and a test file without a matching lint:* entry would not run
-# in this gate at all.
-run_manifest gates ${leg:+"$leg"}
+# The root gates, side by side: they only read the tree (scripts/ci/run-gates.ts).
+# lint:plugin-imports runs without its plugins:prepare prefix (see above).
+# script-tests is the single vitest boot for scripts/__tests__, the unit tests
+# for the gate scripts themselves. Don't prefix each lint:* entry with
+# `vitest run <file>` instead: that boots vitest once per gate, and a test file
+# without a matching lint:* entry would not run in this gate at all.
+bun scripts/ci/run-gates.ts ${leg:+"$leg"}
