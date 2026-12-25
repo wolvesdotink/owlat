@@ -197,7 +197,7 @@ describe('auth mail per recipient', () => {
 				token: `header.${claims}.signature`,
 			});
 		}
-		expect(sent.map((mail) => mail.to).toSorted()).toEqual([
+		expect(sent.map((mail) => mail.to).sort()).toEqual([
 			...Array(3).fill('ada@owlat.example'),
 			...Array(3).fill('new@owlat.example'),
 		]);

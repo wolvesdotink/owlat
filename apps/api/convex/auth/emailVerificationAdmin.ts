@@ -158,6 +158,8 @@ export const resendMemberVerificationEmail = authedAction({
 			return { sent: false, email: target.email };
 		}
 
+		// checkpoint: the allowance is spent before the mail goes out, so parallel
+		// clicks cannot all send, and stays spent when the send fails.
 		await ctx.runMutation(internal.auth.authMailLimit.chargeAdminResend, {
 			recipient: target.email,
 		});
