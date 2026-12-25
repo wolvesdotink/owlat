@@ -47,11 +47,9 @@
 #   bash scripts/check-crypto-primitives.sh              check, exit 1 on a hit
 #   bash scripts/check-crypto-primitives.sh --generate   print hits, exit 0
 #
-# The oxlint rule owlat/no-crypto-primitives (packages/oxlint-plugin-owlat)
-# enforces this on the AST and runs beside this script until
-# scripts/ast-gate-parity.ts (`bun run lint:ast-gate-parity`) shows the two
-# agree; a change to what this script reports needs the same change in the
-# rule, or that gate fails.
+# The oxlint rule owlat/no-crypto-primitives
+# (packages/oxlint-plugin-owlat) checks the same thing on the AST. A change to
+# what this script reports needs the same change in the rule.
 
 set -uo pipefail
 cd "$(dirname "$0")/.."

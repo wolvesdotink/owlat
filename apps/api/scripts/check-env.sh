@@ -24,10 +24,9 @@
 # a test run rather than a deployment. So is codegen output (`_generated/`).
 #
 # For the Convex backend (the no-argument form) the oxlint rule
-# owlat/no-process-env (packages/oxlint-plugin-owlat) enforces this on the AST
-# and runs beside this script until scripts/ast-gate-parity.ts
-# (`bun run lint:ast-gate-parity`) shows the two agree; a change to what this
-# script reports there needs the same change in the rule, or that gate fails.
+# owlat/no-process-env (packages/oxlint-plugin-owlat) checks the same thing on
+# the AST. A change to what this script reports there needs the same change in
+# the rule.
 
 set -euo pipefail
 
