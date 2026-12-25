@@ -339,15 +339,22 @@ keep locally is a different tool and stays out of the repository.
 | Stop Nuxt and the watcher                  | Ctrl-C in the `dev:stack` terminal                    |
 | Stop this checkout's containers, keep data | `bun run dev:stack down`                              |
 | Delete this checkout's data as well        | `bun run dev:stack down --volumes`                    |
+| List the data of removed checkouts         | `bun run dev:stack prune` (`--yes` deletes it)        |
 | See what is running                        | `bun run dev:stack status`                            |
 | Read the container logs                    | `bun run dev:stack logs [convex \| redis] [--follow]` |
 
 Ctrl-C stops only the processes `dev:stack` started (each runs in its own
 process group) and returns once those groups are empty, including anything a
 process left behind when it exited. The containers keep running so the next start skips the cold
-boot; `down` stops them. Every command acts on this checkout's Compose project
-only. Never stop another checkout's stack by name pattern, and never
+boot; `down` stops them. Every command except `prune` acts on this checkout's
+Compose project only. Never stop another checkout's stack by name pattern, and never
 `docker system|volume prune` on a shared machine.
+
+Removing a worktree leaves its stack's volumes behind, about 130 MB for each
+checkout. `prune` lists the volumes whose checkout is not in `git worktree list`
+and that no container uses. It cannot see a second clone of the repository on
+the same machine, so read the list before you add `--yes`. To avoid the
+leftovers, run `bun run dev:stack down --volumes` before you remove a worktree.
 
 Starting again after `down` keeps the data: the next start reports the owner
 account as already present and the demo rows as skipped.
