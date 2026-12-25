@@ -10,7 +10,7 @@
 		"dev": "tsx watch src/index.ts",
 		"build": "tsc",
 		"start": "node dist/index.js",
-		"typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+		"typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit && node ../../node_modules/typescript-native/bin/tsc -p tsconfig.test.json",
 		"lint": "oxlint --config ../../oxlintrc.json src && bun scripts/check-env-example.ts && bash ../api/scripts/check-env.sh src config.ts monitoring/logger.ts",
 		"lint:fix": "oxlint --config ../../oxlintrc.json src --fix",
 		"test": "vitest run",

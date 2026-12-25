@@ -33,7 +33,7 @@
 	"scripts": {
 		"lint": "oxlint --config ../../oxlintrc.json src scripts && bun scripts/openapi.ts --check && bun scripts/blockSchema.ts --check",
 		"lint:fix": "oxlint --config ../../oxlintrc.json src scripts --fix",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",

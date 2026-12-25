@@ -6,6 +6,10 @@
  * `typecheck:scripts` entry runs it from both CI typecheck paths. These cases
  * pin that wiring, so a file left out of the program or a gate that stops
  * calling it fails here.
+ *
+ * Two compilers are installed: TypeScript 6 as `typescript`, which vue-tsc and
+ * the gates load as a library, and TypeScript 7 as `typescript-native`, which
+ * the plain typechecks run. Both ship a bin called `tsc`.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -46,8 +50,10 @@ describe('scripts/ typecheck', () => {
 		expect(tracked.filter((file) => !listed.has(file))).toEqual([]);
 	});
 
-	it('is a root script that runs tsc on scripts/', () => {
-		expect(rootScripts['typecheck:scripts']).toBe('tsc -p scripts');
+	it('is a root script that runs the native compiler on scripts/', () => {
+		expect(rootScripts['typecheck:scripts']).toBe(
+			'node node_modules/typescript-native/bin/tsc -p scripts'
+		);
 	});
 
 	it('runs from the typecheck entries, the PR lint job and the release verify gate', () => {
@@ -57,5 +63,25 @@ describe('scripts/ typecheck', () => {
 
 		const gate = read('scripts/ci-gate.sh');
 		expect(gate).toMatch(/if \[\[ "\$1" == verify \]\]; then\n\tstep bun run typecheck:scripts\n/);
+	});
+});
+
+describe('the two compilers', () => {
+	const version = (...command: [string, ...string[]]) =>
+		execFileSync(command[0], [...command.slice(1), '--version'], {
+			cwd: REPOSITORY_ROOT,
+			encoding: 'utf8',
+		});
+
+	it('keeps `tsc` on TypeScript 6, whichever package the installer links last', () => {
+		expect(version('node_modules/.bin/tsc')).toMatch(/^Version 6\./);
+		expect(version('node', 'node_modules/typescript-native/bin/tsc')).toMatch(/^Version 7\./);
+	});
+
+	it('typechecks the backend with the native one', () => {
+		const api = JSON.parse(read('apps/api/package.json')) as { scripts: Record<string, string> };
+		expect(api.scripts['typecheck']).toBe(
+			'node ../../node_modules/typescript-native/bin/tsc --noEmit -p convex/tsconfig.json'
+		);
 	});
 });

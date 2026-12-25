@@ -79,7 +79,7 @@
 		"build:docs": "turbo build --filter=@owlat/docs",
 		"build:marketing": "turbo build --filter=@owlat/marketing",
 		"typecheck": "turbo typecheck && bun run typecheck:scripts",
-		"typecheck:scripts": "tsc -p scripts",
+		"typecheck:scripts": "node node_modules/typescript-native/bin/tsc -p scripts",
 		"lint": "bun run lint:warnings && bun run lint:owlat && turbo lint",
 		"lint:fix": "turbo lint:fix",
 		"lint:warnings": "bun scripts/check-lint-warnings.ts",
@@ -155,7 +155,8 @@
 		"knip": "6.23.0",
 		"oxfmt": "^0.84.0",
 		"oxlint": "^1.99.0",
-		"turbo": "^2.11.17"
+		"turbo": "^2.11.17",
+		"typescript-native": "npm:typescript@7.1.2"
 	},
 	"overrides": {
 		"@ai-sdk/provider-utils": "^5.0.98",
