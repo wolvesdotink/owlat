@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		// The tests sit beside their subject here rather than under __tests__,
 		// so the include pattern is wider than the sibling kits'.
 		include: ['src/**/*.test.ts'],

@@ -1,9 +1,11 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { localWorkers } from '../../../vitest.shared';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../../vitest.timeouts';
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		include: ['src/**/__tests__/**/*.test.ts'],
 		environment: 'node',
 		// The scanner-cap suite analyzes an adversarial body whose capped prefix is

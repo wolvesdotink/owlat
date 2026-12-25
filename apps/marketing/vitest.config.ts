@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { localWorkers } from '../../vitest.shared';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,6 +7,7 @@ const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		include: ['**/__tests__/**/*.test.ts'],
 		exclude: ['node_modules/**', '.nuxt/**', '.output/**'],
 		environment: 'node',

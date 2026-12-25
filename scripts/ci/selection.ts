@@ -286,6 +286,7 @@ export const ROOT_TEST_INPUTS = [
 	'tsconfig.base.json',
 	'vitest.shared.ts',
 	'vitest.sharding.ts',
+	'scripts/usable-memory.ts',
 	'vitest.timeouts.ts',
 ];
 /** Relative to a workspace: its manifest, test config and setup files. */

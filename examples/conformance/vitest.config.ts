@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { localWorkers } from '../../vitest.shared';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
 
 /**
@@ -10,6 +11,7 @@ import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
  */
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		include: ['src/**/__tests__/**/*.test.ts'],
 		environment: 'node',
 		// The lifecycle suite runs the real codegen against throwaway workspaces,

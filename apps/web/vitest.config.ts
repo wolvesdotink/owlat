@@ -2,11 +2,12 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 import vue from '@vitejs/plugin-vue';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
 	plugins: [vue()],
 	test: {
+		...localWorkers(),
 		include: [
 			'app/**/__tests__/**/*.test.ts',
 			'server/**/__tests__/**/*.test.ts',

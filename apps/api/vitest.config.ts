@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 import { SizeBalancedSequencer } from '../../vitest.sharding';
 import { scheduledFailureSeam } from './convex/__tests__/helpers/scheduledFailureSeam';
 import { creationTimeSeam } from './convex/__tests__/helpers/creationTimeSeam';
@@ -41,6 +41,7 @@ export default defineConfig({
 	// transaction flag (helpers/storageStoreSeam.ts).
 	plugins: [scheduledFailureSeam(), creationTimeSeam(), frozenClockSeam(), storageStoreSeam()],
 	test: {
+		...localWorkers(),
 		setupFiles: ['./vitest.setup.ts'],
 		sequence: { sequencer: SizeBalancedSequencer },
 		server: { deps: { inline: ['convex-test'] } },
