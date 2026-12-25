@@ -44,10 +44,13 @@ one git object store. Each of these has cost a run before:
    `bun run ci:typecheck`.
 7. **Running out of memory.** The web `typecheck` (vue-tsc) peaks at about
    4.4 GB, and its script allows an 8 GB heap. The API `tsc` and full vitest
-   suites are in the same class. Count what else is running before starting
-   one. On a 32 GB machine shared with other sessions, about three heavy checks
-   at once is the limit. Pass `--maxWorkers` to full vitest runs, and judge a
-   command by its exit code, never through `| tail`, which masks it.
+   suites are in the same class. Start each of them through the machine-wide
+   queue: `bun run heavy -- <command>`. It waits for a slot and for free
+   memory, then runs the command and ends with its exit code (75 means it gave
+   up waiting). `HEAVY_MB=9000` asks for more room, for example for the web
+   typecheck. `check:changed` queues its own heavy steps. Don't write a lock of
+   your own: two queues that don't know each other don't limit anything. Judge
+   a command by its exit code, never through `| tail`, which masks it.
 
 ## Worktrees and the local stack
 

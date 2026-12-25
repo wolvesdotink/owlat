@@ -363,6 +363,7 @@ describe('buildPlan', () => {
 				'app/pages/index.vue',
 			],
 			cwd: 'apps/web',
+			heavy: true,
 		});
 		expect(p.skipped).toContain('smoke convex-bundle');
 		expect(p.skipped).toContain('lint:compose');
@@ -422,6 +423,8 @@ describe('buildPlan', () => {
 		expect(p.steps.some((entry) => entry.command.includes('--filter=@owlat/desktop'))).toBe(false);
 		expect(names(p).some((name) => name.startsWith('test '))).toBe(false);
 		expect(step(p, 'typecheck (')?.command).toContain('--concurrency=2');
+		// Several gigabytes, so it takes its turn with the machine's other checkouts.
+		expect(step(p, 'typecheck (')?.heavy).toBe(true);
 		const q = plan(
 			[{ path: 'packages/shared/src/a.ts', deleted: false }],
 			['@owlat/shared', '@owlat/web'],

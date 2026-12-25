@@ -24,7 +24,8 @@
  *
  * Every step runs even after one fails; the exit status is non-zero if any
  * failed. TURBO_CONCURRENCY bounds the typecheck (default 4) and
- * VITEST_MAX_WORKERS each vitest run (default 4).
+ * VITEST_MAX_WORKERS each vitest run (default 4). The typecheck and the larger
+ * test runs wait their turn with every other checkout's (scripts/heavy.ts).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
@@ -57,6 +58,8 @@ import { decodeTurboTasks, parseTurboWorkspaces } from './turbo-json';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+const HEAVY = join(ROOT, 'scripts/heavy.ts');
+
 /** CI's lint, typecheck and test entries all leave the desktop shell out. */
 const EXCLUDED_WORKSPACES = new Set(['@owlat/desktop']);
 /**
@@ -77,6 +80,8 @@ export interface Step {
 	/** Repo-relative working directory; the root when absent. */
 	cwd?: string;
 	env?: Record<string, string | undefined>;
+	/** Takes gigabytes: waits for a slot and free memory (scripts/heavy.ts). */
+	heavy?: true;
 }
 
 export interface WorkspaceInfo {
@@ -230,7 +235,7 @@ export function buildPlan(input: PlanInput): Plan {
 		else skipped.push(`smoke ${smoke.name}`);
 	}
 
-	const turboStep = (task: string, extra: string[]) => {
+	const turboStep = (task: string, extra: string[], heavy?: true) => {
 		const targets = selected(task);
 		if (targets.length)
 			steps.push({
@@ -242,10 +247,11 @@ export function buildPlan(input: PlanInput): Plan {
 					...extra,
 					...targets.map((w) => `--filter=${w.name}`),
 				],
+				...(heavy && { heavy }),
 			});
 	};
 	turboStep('lint', []);
-	turboStep('typecheck', [`--concurrency=${input.env['TURBO_CONCURRENCY'] || '4'}`]);
+	turboStep('typecheck', [`--concurrency=${input.env['TURBO_CONCURRENCY'] || '4'}`], true);
 	if (gateOn(SCRIPTS_TYPECHECK_INPUTS))
 		steps.push({ name: 'typecheck scripts/', command: ['bun', 'run', 'typecheck:scripts'] });
 
@@ -274,6 +280,7 @@ export function buildPlan(input: PlanInput): Plan {
 				name: `test ${name} (full suite: ${test.reason})`,
 				command: [vitest, 'run', '--passWithNoTests', workers],
 				cwd: directory,
+				heavy: true,
 			});
 		else if (test.mode === 'related' && test.files.length)
 			steps.push({
@@ -287,6 +294,7 @@ export function buildPlan(input: PlanInput): Plan {
 					...test.files.map((file) => relative(directory, file)),
 				],
 				cwd: directory,
+				heavy: true,
 			});
 		else if (test.files.length)
 			steps.push({
@@ -365,7 +373,9 @@ export const spawnStep =
 			if (value === undefined) delete env[key];
 			else env[key] = value;
 		const [bin, ...args] = step.command;
-		const run = spawnSync(bin!.includes('/') ? resolve(root, bin!) : bin!, args, {
+		const target = bin!.includes('/') ? resolve(root, bin!) : bin!;
+		const queued = step.heavy ? ['bun', HEAVY, '--', target] : [target];
+		const run = spawnSync(queued[0]!, [...queued.slice(1), ...args], {
 			cwd: join(root, step.cwd ?? ''),
 			env,
 			stdio: 'inherit',
