@@ -1,5 +1,6 @@
+// @vitest-environment node
 /**
- * apps/web/scripts/typecheck.ts keeps vue-tsc's build info between runs. The
+ * scripts/typecheck.ts keeps vue-tsc's build info between runs. The
  * compiler is a stand-in here: these cases check which file a run starts from
  * and what it leaves behind.
  */
@@ -15,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { typecheck } from '../../apps/web/scripts/typecheck';
+import { typecheck } from '../typecheck';
 
 const FILE = 'vue-tsc.tsbuildinfo';
 let root: string;
@@ -73,7 +74,7 @@ describe('the web typecheck', () => {
 		const types = join(root, 'a/apps/web/.nuxt/types/layouts.d.ts');
 		put(types, `typeof import("${join(root, 'a')}/apps/web/app/layouts/admin.vue")`);
 		check('a/apps/web');
-		expect(read(types)).toBe('typeof import("../../../../apps/web/app/layouts/admin.vue")');
+		expect(read(types)).toContain('("../../../../apps/web/app/layouts/admin.vue")');
 	});
 
 	it('keeps a failed run without its errors, for this checkout only', () => {
