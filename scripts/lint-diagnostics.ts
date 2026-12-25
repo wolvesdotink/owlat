@@ -1,8 +1,8 @@
 /**
  * oxlint's `--format json` report, as the lint gates read it: the zero-warning
- * gate (check-lint-warnings.ts), the owlat finding generator
- * (owlat-lint-findings.ts) and the AST-gate parity check (ast-gate-parity.ts).
- * They turn a diagnostic into a verdict, a baseline key or a site, so a report
+ * gate (check-lint-warnings.ts) and the owlat finding generator
+ * (owlat-lint-findings.ts). They turn a diagnostic into a verdict or a baseline
+ * key, so a report
  * of the wrong shape (an oxlint upgrade that renamed a field) must fail the gate
  * rather than produce keys that silently match nothing.
  */

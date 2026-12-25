@@ -35,9 +35,8 @@ repository-relative globs matched as a path suffix, test files are always
 skipped, and each `allow` entry names the files (or, for the feature floors,
 the `<path>:<function>` sites) it exempts together with its reason.
 `scripts/__tests__/owlat-boundary-allowances.test.ts` fails an entry whose file
-is gone or no longer needs it. Until the old scripts are retired, both run and
-`bun run lint:ast-gate-parity` (`scripts/ast-gate-parity.ts`) diffs their
-findings per rule.
+is gone or no longer needs it. Six of the old scripts still run beside their
+rule, so a change to what one of them reports needs the same change in the rule.
 
 The Convex rules need to know which names are public builders and the floor
 each enforces. `src/lib/convexBuilders.ts` derives that table from the inputs
