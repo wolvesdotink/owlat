@@ -163,12 +163,15 @@ describe('planCompletionOutcome', () => {
 			envelopeInput,
 			retryState: retryState(NOW),
 		});
-		expect(planFor(acceptanceUnknown(EXPIRED)).step).toEqual({
-			kind: 'failByProviderMessageId',
-			providerMessageId: 'mta-1',
-			errorMessage: 'MTA intake acceptance could not be confirmed before the delivery deadline',
-			errorCode: 'MTA_ACCEPTANCE_UNCONFIRMED',
-		});
+		// The second one is still in time, but its next replay would not be.
+		for (const startedAt of [EXPIRED, EXPIRED + 120_000]) {
+			expect(planFor(acceptanceUnknown(startedAt)).step).toEqual({
+				kind: 'failByProviderMessageId',
+				providerMessageId: 'mta-1',
+				errorMessage: 'MTA intake acceptance could not be confirmed before the delivery deadline',
+				errorCode: 'MTA_ACCEPTANCE_UNCONFIRMED',
+			});
+		}
 	});
 
 	it('refuses a re-entry without a stored envelope, but not a terminal one', () => {
@@ -210,6 +213,7 @@ describe('planCompletionOutcome', () => {
 		{ hold: undefined, errorCode: 'DELIVERY_DEADLINE_EXPIRED' },
 		{ hold: 'routing_policy' as const, errorCode: 'DELIVERY_HOLD_EXPIRED' },
 		{ hold: 'mta_unreachable' as const, errorCode: 'MTA_UNREACHABLE' },
+		{ hold: 'mta_busy' as const, errorCode: 'MTA_BUSY' },
 		{ hold: 'relay_throttled' as const, errorCode: 'RELAY_RATE_LIMITED' },
 		{ hold: 'relay_unavailable' as const, errorCode: 'RELAY_UNAVAILABLE' },
 	])('fails a $hold wait that outlived the deadline as $errorCode', ({ hold, errorCode }) => {

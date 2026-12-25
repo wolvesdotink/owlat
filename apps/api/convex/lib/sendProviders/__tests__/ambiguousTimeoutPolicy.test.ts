@@ -233,4 +233,26 @@ describe('Retry-After in the dispatch loop', () => {
 		if (result.success) throw new Error('expected a failure');
 		expect(result.notAccepted).toBeUndefined();
 	});
+
+	it('keeps acceptance open when a later MTA attempt is refused', async () => {
+		vi.stubEnv('MTA_API_URL', 'https://mta.test');
+		vi.stubEnv('MTA_API_KEY', 'test-key');
+		vi.spyOn(providerFor('mta'), 'sendEmail')
+			.mockResolvedValueOnce({
+				success: false,
+				errorMessage: 'This operation was aborted',
+				errorCode: EmailErrorCode.SERVER_ERROR,
+				acceptanceUnknown: true,
+			})
+			.mockResolvedValue({
+				success: false,
+				errorMessage: 'Routing decision expired; resolve again',
+				errorCode: EmailErrorCode.ROUTING_DEFERRED,
+			});
+
+		const pending = sendProviderDispatch(fakeDispatchCtx(), 'mta', params);
+		await vi.runAllTimersAsync();
+
+		expect((await pending).result).toMatchObject({ success: false, acceptanceUnknown: true });
+	});
 });

@@ -32,6 +32,7 @@ import {
 import { clampRetryAfterMs, LOCAL_DEFER_MS } from '../errors';
 import { decodeMtaRefusal, filesNotAcceptedYet, mtaConflictOf } from './refusal';
 import { readMtaSendAnswer } from './answer';
+import { custodyAfterRefusal, neverConnected } from './custody';
 import { mtaIpPoolFor } from './ipPool';
 import { bytesToBase64 } from '../../bytes';
 import { sendProviderCatalogEntry } from '../catalog';
@@ -376,7 +377,7 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 						? EmailErrorCode.SERVER_ERROR
 						: this.categorizeError(errorText, response.status),
 					...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-					...(intakePending ? { acceptanceUnknown: true as const } : {}),
+					...custodyAfterRefusal(response.status, intakePending),
 				};
 			}
 
@@ -404,6 +405,14 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 			};
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+			if (neverConnected(error)) {
+				return {
+					success: false,
+					errorMessage,
+					errorCode: EmailErrorCode.SERVER_ERROR,
+					notAccepted: true,
+				};
+			}
 			return {
 				success: false,
 				errorMessage,

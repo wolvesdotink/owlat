@@ -642,6 +642,107 @@ describe('dispatchGovernedEmail', () => {
 		});
 	});
 
+	describe('an MTA that does not take the message', () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+			runMutation.mockImplementation(async (ref) =>
+				getFunctionName(ref) === BIND_PROVIDER_IDENTITY
+					? { ok: true }
+					: { token: 'reentry-token', expiresAt: Date.now() }
+			);
+			onTestFinished(() => {
+				runMutation.mockReset();
+				runMutation.mockResolvedValue({ token: 'reentry-token', expiresAt: Date.now() });
+			});
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'mta',
+				route: { ipPool: 'campaign' },
+				organizationId: 'org-1',
+				routingLease: 'lease-1',
+			});
+		});
+
+		const dispatchAgainst = (
+			result: Record<string, unknown>,
+			retryState: Partial<WorkerRetryState> = {}
+		) => {
+			sendProviderDispatch.mockResolvedValue({
+				result: { success: false, errorMessage: 'declined', ...result },
+				providerType: 'mta',
+				latencyMs: 5,
+				attempts: 3,
+			});
+			return dispatchGovernedEmail(ctx, {
+				...baseRequest,
+				retryState: {
+					attempt: 8,
+					startedAt: Date.now() - 4 * 60_000,
+					idempotencyKey: 'send_send-row-1',
+					...retryState,
+				},
+			});
+		};
+
+		it.each([
+			{ errorCode: 'RATE_LIMIT', hold: 'mta_busy' },
+			{ errorCode: 'SERVER_ERROR', hold: 'mta_unreachable' },
+		])('holds the send on a proven $errorCode', async ({ errorCode, hold }) => {
+			const result = await dispatchAgainst({ errorCode, notAccepted: true });
+
+			expect(result).toMatchObject({
+				kind: 'deferred',
+				retryAfterMs: 4 * 60_000,
+				// Our own outage: gate 2 must not count it against the domain.
+				deferralOrigin: 'local',
+				hold,
+				retryState: { attempt: 8, idempotencyKey: 'send_send-row-1' },
+			});
+			if (result.kind !== 'deferred') throw new Error('expected a hold');
+			// Nothing was accepted, so the next attempt is new work, free to take another route.
+			expect(result.retryState).not.toHaveProperty('workAttemptId');
+			expect(result.retryState).not.toHaveProperty('acceptanceReconciliation');
+		});
+
+		it('replays an open acceptance at the pace of a hold, under the same work identity', async () => {
+			expect(
+				await dispatchAgainst(
+					{ errorCode: 'ROUTING_DEFERRED', acceptanceUnknown: true },
+					{ workAttemptId: 'work-1' }
+				)
+			).toMatchObject({
+				kind: 'acceptanceUnknown',
+				workAttemptId: 'work-1',
+				retryAfterMs: 4 * 60_000,
+				retryState: { workAttemptId: 'work-1', acceptanceReconciliation: true },
+			});
+		});
+
+		it('honours the wait the MTA names for a pending intake', async () => {
+			expect(
+				await dispatchAgainst({
+					errorCode: 'SERVER_ERROR',
+					acceptanceUnknown: true,
+					retryAfterMs: 1_000,
+				})
+			).toMatchObject({ kind: 'acceptanceUnknown', retryAfterMs: 1_000 });
+		});
+
+		it('does not take a refused replay as proof about the attempt it replays', async () => {
+			expect(
+				await dispatchAgainst(
+					{ errorCode: 'RATE_LIMIT', notAccepted: true },
+					{ workAttemptId: 'work-1', acceptanceReconciliation: true }
+				)
+			).toMatchObject({
+				kind: 'acceptanceUnknown',
+				workAttemptId: 'work-1',
+				retryState: { workAttemptId: 'work-1', acceptanceReconciliation: true },
+			});
+		});
+	});
+
 	it('still spends an attempt on ordinary routing churn', async () => {
 		resolveLastMileRouting.mockResolvedValue({
 			kind: 'defer',

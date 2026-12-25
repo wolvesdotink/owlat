@@ -72,6 +72,7 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	DELIVERY_HOLD_EXPIRED: 'deliveryHold',
 	MTA_UNREACHABLE: 'mailServerUnreachable',
 	SENDING_SUSPENDED: 'sendingSuspended',
+	MTA_BUSY: 'deferredTooLong',
 	DELIVERY_DEADLINE_EXPIRED: 'deferredTooLong',
 	ROUTING_RETRY_LIMIT_EXHAUSTED: 'deferredTooLong',
 	ROUTING_RETRY_EXHAUSTED: 'deferredTooLong',

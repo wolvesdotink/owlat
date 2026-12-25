@@ -192,3 +192,62 @@ describe('mtaSendProvider.sendEmail on a 409', () => {
 		expect(attempt).not.toHaveProperty('retryAfterMs');
 	});
 });
+
+describe('mtaSendProvider.sendEmail when the MTA is busy or down', () => {
+	const originalFetch = global.fetch;
+	beforeEach(() => {
+		vi.stubEnv('MTA_API_URL', 'https://mta.test');
+		vi.stubEnv('MTA_API_KEY', 'test-key');
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		global.fetch = originalFetch;
+	});
+
+	async function sendAgainst(answer: () => Promise<Response>) {
+		global.fetch = vi.fn(answer);
+		return await mtaSendProvider.sendEmail(resolveSendTransport('mta'), {
+			to: 'recipient@example.com',
+			from: 'sender@mail.example.org',
+			subject: 'later',
+			html: '<p>later</p>',
+		});
+	}
+	const answers = (status: number, body: Record<string, unknown>) => () =>
+		sendAgainst(async () => new Response(refusal(body), { status }));
+	const throws = (code?: string) => () =>
+		sendAgainst(async () => {
+			throw new TypeError(
+				'fetch failed',
+				code ? { cause: Object.assign(new Error(), { code }) } : {}
+			);
+		});
+
+	it.each([
+		['a full queue', answers(429, { error: 'Queue backpressure' }), EmailErrorCode.RATE_LIMIT],
+		['Redis down', answers(503, { error: 'unavailable' }), EmailErrorCode.SERVER_ERROR],
+		['a refused connection', throws('ECONNREFUSED'), EmailErrorCode.SERVER_ERROR],
+		['a host name that is gone', throws('ENOTFOUND'), EmailErrorCode.SERVER_ERROR],
+	])('proves on %s that nothing was accepted', async (_label, send, errorCode) => {
+		const attempt = await send();
+		expect(attempt).toMatchObject({ success: false, errorCode, notAccepted: true });
+		expect(attempt).not.toHaveProperty('acceptanceUnknown');
+	});
+
+	it.each([
+		['a failed enqueue', answers(500, { error: 'Failed to queue email' })],
+		['a gateway error', answers(502, { error: 'Bad gateway' })],
+		['a connection reset under the request', throws('ECONNRESET')],
+		['a network error without a cause', throws()],
+	])('leaves acceptance open on %s', async (_label, send) => {
+		const attempt = await send();
+		expect(attempt).toMatchObject({ success: false, acceptanceUnknown: true });
+		expect(attempt).not.toHaveProperty('notAccepted');
+	});
+
+	it('leaves a refused request a plain failure, whatever its wording', async () => {
+		const attempt = await answers(400, { error: 'too many recipients' })();
+		expect(attempt).not.toHaveProperty('acceptanceUnknown');
+		expect(attempt).not.toHaveProperty('notAccepted');
+	});
+});

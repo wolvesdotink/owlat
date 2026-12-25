@@ -360,7 +360,7 @@ export function createSendHandler(
 				log.info({ jobId: queueIdentity }, 'Duplicate work attempt — skipping');
 				return accepted(c, { success: true, id: body.messageId, deduplicated: true });
 			}
-			const queued = typeof queue.getJob === 'function' ? await queue.getJob(queueIdentity) : null;
+			const queued = await queue.getJob(queueIdentity).catch(() => null); // rejects for an unknown id
 			if (queued && (!existing || existing.messageId === body.messageId)) {
 				await redis.set(dedupKey, acceptedReceipt, 'PX', GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
 			}
@@ -489,7 +489,7 @@ export function createSendHandler(
 				dedupKey,
 				reservedReceipt
 			);
-			// No job took the content over, and the producer ends this send here.
+			// No job took the content over; a producer that tries again uploads it again.
 			await releaseJobContent(redis, job);
 			log.error({ err }, 'Failed to enqueue email');
 			if (err instanceof ContentStoreFullError) return refuse(c, STORE_FULL_REFUSAL, 503);

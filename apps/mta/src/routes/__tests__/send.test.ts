@@ -81,7 +81,11 @@ function fakeQueue(): FakeQueue {
 			if (options.jobId) jobs.set(options.jobId, options);
 			return { id: 'mock-job-id' };
 		}),
-		getJob: vi.fn().mockImplementation(async (id: string) => jobs.get(id) ?? null),
+		// GroupMQ rejects for a job it does not hold; it never answers null.
+		getJob: vi.fn().mockImplementation(async (id: string) => {
+			if (!jobs.has(id)) throw new Error(`Job ${id} not found`);
+			return jobs.get(id);
+		}),
 	};
 }
 

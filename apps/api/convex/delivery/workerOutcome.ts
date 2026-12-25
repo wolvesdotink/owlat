@@ -58,9 +58,11 @@ const acceptedArm = v.object({
  *
  *   - `routing_policy` — an open org-wide safety circuit, or a relay this
  *     route needs that is unverified or unavailable.
- *   - `mta_unreachable` — our own MTA's decision endpoint could not be
- *     reached (a refused connection, a timeout, a 5xx), e.g. while its
- *     container restarts. Nobody judged the message.
+ *   - `mta_unreachable` — our own MTA could not be reached or could not work
+ *     (a refused connection, a decision request that timed out, a 503), e.g.
+ *     while its container restarts. Nobody judged the message.
+ *   - `mta_busy` — our own MTA declined the message because too much mail is
+ *     already waiting in its queue.
  *   - `sending_suspended` — the worker's own gate held a marketing envelope
  *     before dispatch because the deployment's sending is suspended.
  *   - `campaign_paused` — the same gate held it because its campaign paused
@@ -76,6 +78,7 @@ const acceptedArm = v.object({
 export const deliveryHoldValidator = v.union(
 	v.literal('routing_policy'),
 	v.literal('mta_unreachable'),
+	v.literal('mta_busy'),
 	v.literal('sending_suspended'),
 	v.literal('campaign_paused'),
 	v.literal('relay_throttled'),
@@ -85,7 +88,7 @@ export type DeliveryHold = Infer<typeof deliveryHoldValidator>;
 
 /**
  * A last-mile deferral: the message was NOT dispatched (or was withdrawn at
- * intake, or provably declined by the relay) and waits to be re-entered.
+ * intake, or provably declined by the transport) and waits to be re-entered.
  *
  * `deferralOrigin` is required. Only `governed` is evidence about this sending
  * identity and only `governed` reaches gate 2's numerator; `local` — a policy
