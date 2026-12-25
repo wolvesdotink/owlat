@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { releaseBranch } from '../release-push';
 import {
 	GATE_GLOBAL_INPUTS,
 	LINT_LEGS,
@@ -296,5 +297,25 @@ describe('check:changed wiring', () => {
 			workflow.indexOf('\n    steps:', workflow.indexOf('\n  lint:\n'))
 		);
 		expect(lintJob).toMatch(/\n    timeout-minutes: \d+/);
+	});
+});
+
+describe('CI runs for pushes', () => {
+	const group = /concurrency:[\s\S]*?group: >-\n([\s\S]*?)\n  cancel-in-progress: (.*)/.exec(
+		read('.github/workflows/test.yml')
+	)!;
+
+	it('gives branch pushes one shared group, so a burst of merges is verified once', () => {
+		expect(group[1]).toContain("github.event_name == 'push' && github.ref_type == 'branch'");
+		expect(group[1]).toContain("&& 'latest'");
+	});
+
+	it('gives the merge of a release branch its own run, which the release reuses', () => {
+		expect(group[1]).toContain("!contains(github.event.head_commit.message, '/release/v')");
+		expect(`from owner/${releaseBranch('v1.2.3-rc.1')}`).toContain('/release/v');
+	});
+
+	it('never cancels a push run that has started', () => {
+		expect(group[2]).toBe("${{ github.event_name == 'pull_request' }}");
 	});
 });

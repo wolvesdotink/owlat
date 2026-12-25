@@ -68,33 +68,34 @@ details.
 
 ## Testing
 
-All packages use **vitest**, not bun's built-in test runner. Always run tests with:
+While you work, run `bun run check:changed`. It runs what CI's fast checks would
+run for your change and nothing else: format, lint, the affected typechecks, the
+root gates whose inputs changed, and the tests related to the changed files. Add
+`-- --dry-run` to see the plan first.
+
+Leave the full `apps/web` and `apps/api` suites and `bun run ci:verify` to CI,
+which runs them for every pull request that affects them. One of them takes
+several gigabytes for minutes, so on a shared machine two or three at once end
+in the kernel's out-of-memory killer. Run one locally only to reproduce a CI
+failure that the single test file does not show.
+
+All packages use **vitest**, not bun's built-in test runner. To run single files:
 
 ```sh
-# Per-package
-cd apps/api && npx vitest run
-cd apps/web && npx vitest run
-cd packages/email-renderer && npx vitest run
-cd packages/email-builder && npx vitest run
-
-# All packages via turbo (cached — unchanged packages replay instantly)
-bun run ci:test
+cd apps/web && npx vitest run app/components/__tests__/foo.test.ts
 ```
 
 Do **not** use `bun test` — it skips the vitest setup file that polyfills Nuxt auto-imports (`ref`, `computed`, etc.) and will produce false failures.
 
-### Faster inner loop
+`npx vitest related <file>` and `npx vitest --changed` narrow a run to what
+imports a file. Don't use either in `apps/api`: its tests glob every Convex
+module, so one backend file selects most of the suite and the run goes out of
+memory. Name the test files there, or let `check:changed` pick them.
 
-`turbo test` is result-cached and dependency-aware (via the `transit` node in
-`turbo.json`), so a change in `packages/shared` re-runs only the packages that
-depend on it and everything else is a cache hit. Inside a single package, narrow
-further with vitest's own change detection:
-
-```sh
-cd apps/api
-npx vitest --changed              # only tests affected by uncommitted changes
-npx vitest related path/to/file.ts  # only tests that import the given file
-```
+`bun run ci:test` runs every suite through turbo. Results are cached and
+dependency-aware (via the `transit` node in `turbo.json`), so an unchanged
+package replays instantly, but a change in `packages/shared` re-runs nearly all
+of them.
 
 CI mirrors this: pull requests run only the workspaces Turborepo reports as
 affected (`scripts/ci-select-affected.sh`); pushes, the nightly schedule and

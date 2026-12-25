@@ -36,11 +36,12 @@ generate() {
 		-not -name '*.spec.ts' \
 		-not -name '*.d.ts' \
 		-not -iname '*fixture*' \
-		-print 2>/dev/null \
-		| while read -r f; do
-			lines=$(wc -l <"$f" 2>/dev/null | tr -d ' ')
-			[ -n "$lines" ] && [ "$lines" -gt "$cap" ] && printf '%s\n' "$f"
-		done
+		-exec wc -l {} + 2>/dev/null \
+		| awk -v cap="$cap" '
+			# wc prints one line per file and a "total" per batch; every path here
+			# starts with apps/ or packages/, so the total never matches.
+			$1 > cap && match($0, /(apps|packages)\//) { print substr($0, RSTART) }
+		'
 }
 
 if [ "${1:-}" = "--generate" ]; then

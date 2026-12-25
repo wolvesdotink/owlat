@@ -11,6 +11,7 @@
 		"tsconfig.base.json",
 		"oxlintrc.json",
 		"vitest.timeouts.ts",
+		"vitest.barrels.ts",
 		"vitest.shared.ts",
 		"vitest.sharding.ts"
 	],
