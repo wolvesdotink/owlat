@@ -210,6 +210,10 @@ plugin package is affected, and the tests related to the changed files. Its
 summary lists what CI still runs on top. Add `-- --dry-run` to see the plan
 without running it.
 
+The typecheck and the larger test runs take several gigabytes, so they wait
+until the machine has room, together with those of every other checkout. Queue
+your own the same way: `bun run heavy -- <command>` (`scripts/heavy.ts`).
+
 Or run everything CI checks at once:
 
 ```bash
