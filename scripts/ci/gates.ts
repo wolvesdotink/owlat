@@ -2,12 +2,12 @@
  * The root lint gates and plugin smokes, in the order CI runs them, with the
  * inputs that make each one worth running for a given change.
  *
- * `scripts/ci-gate.sh` (CI's lint job and `ci:verify`) reads the command lists
- * from here, so it always runs every entry. `bun run check:changed` reads the
- * inputs and runs only the entries a change can affect. A gate added to the
- * lint chain therefore has to be added here, with its inputs, or neither runs
- * it; scripts/__tests__/ci-gates.test.ts fails when a root `lint:*` script is
- * missing from this list.
+ * `scripts/ci-gate.sh` (CI's lint job and `ci:verify`) runs the smokes from
+ * here in order and the gates through run-gates.ts, always every entry.
+ * `bun run check:changed` reads the inputs and runs only the entries a change
+ * can affect. A gate added to the lint chain therefore has to be added here,
+ * with its inputs, or neither runs it; scripts/__tests__/ci-gates.test.ts fails
+ * when a root `lint:*` script is missing from this list.
  *
  * Inputs are repo-relative path patterns (see `pathPattern` in selection.ts:
  * a trailing `/` is a directory, `*`, `**` and `{a,b}` are globs, anything else
@@ -35,6 +35,11 @@ export interface RootGate extends GateInputs {
 	 * the same change the rest of the run does.
 	 */
 	readonly baseEnv?: string;
+	/**
+	 * What it takes at its peak, when that is well over 1 GB. run-gates.ts starts
+	 * a gate beside others only while their sum fits in free memory.
+	 */
+	readonly memoryMb?: number;
 	/** The leg of CI's lint job that runs it; `gates` when absent. */
 	readonly leg?: LintLeg;
 }
@@ -145,6 +150,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 		// configuration (the turbo graph, workflows, compose files, manifests).
 		name: 'script-tests',
 		leg: 'script-tests',
+		memoryMb: 3_000,
 		paths: [
 			'scripts/',
 			'.github/',
@@ -176,6 +182,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 		// knip walks the whole monorepo, and the shared-export ratchet counts
 		// production callers anywhere, so any source or manifest edit counts.
 		name: 'deadcode',
+		memoryMb: 4_700,
 		paths: [
 			CODE_ANYWHERE,
 			'**/package.json',
@@ -267,6 +274,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 	},
 	{
 		name: 'desktop-invoke',
+		memoryMb: 1_200,
 		paths: [
 			'apps/desktop/src/',
 			'apps/desktop/src-tauri/',
@@ -410,26 +418,15 @@ export function gatesOf(leg: LintLeg): readonly RootGate[] {
 }
 
 /**
- * One command per line, for scripts/ci-gate.sh: `bun scripts/ci/gates.ts
- * smokes`, or `gates` for every root gate, or `gates <leg>` for one leg's.
+ * The plugin smokes for scripts/ci-gate.sh, one command per line, in order.
+ * run-gates.ts runs the root gates.
  */
-export function listCommands(kind: string, only?: string): string {
-	const leg = LINT_LEGS.find((name) => name === only);
-	const valid = kind === 'smokes' ? !only : kind === 'gates' && (!only || leg !== undefined);
-	if (!valid)
-		throw new Error(
-			`usage: bun scripts/ci/gates.ts smokes|gates [${LINT_LEGS.join('|')}] (got ${kind} ${only ?? ''})`
-		);
-	const commands =
-		kind === 'smokes'
-			? PLUGIN_SMOKES.map((smoke) => smoke.command)
-			: (leg ? gatesOf(leg) : ROOT_GATES).map(gateCommand);
+export function listSmokes(): string {
+	const commands = PLUGIN_SMOKES.map((smoke) => smoke.command);
 	for (const command of commands)
 		if (command.some((arg) => !arg || /\s/.test(arg)))
-			throw new Error(`Gate command arguments must be non-empty words: ${command.join(' ')}`);
+			throw new Error(`Smoke command arguments must be non-empty words: ${command.join(' ')}`);
 	return commands.map((command) => command.join(' ')).join('\n');
 }
 
-if (import.meta.main) {
-	process.stdout.write(`${listCommands(process.argv[2] ?? '', process.argv[3])}\n`);
-}
+if (import.meta.main) process.stdout.write(`${listSmokes()}\n`);
