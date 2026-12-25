@@ -1,11 +1,12 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 import vue from '@vitejs/plugin-vue';
+import { directBarrelImports } from '../../vitest.barrels';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
 import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
-	plugins: [vue()],
+	plugins: [vue(), directBarrelImports(['@coolicons/vue', 'reka-ui'])],
 	test: {
 		...localWorkers(),
 		include: [

@@ -284,6 +284,7 @@ export type TestPlan =
 export const ROOT_TEST_INPUTS = [
 	'bun.lock',
 	'tsconfig.base.json',
+	'vitest.barrels.ts',
 	'vitest.shared.ts',
 	'vitest.sharding.ts',
 	'scripts/usable-memory.ts',

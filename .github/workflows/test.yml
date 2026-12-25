@@ -21,8 +21,16 @@ on:
   workflow_call: {}
 
 concurrency:
-  # PR updates cancel stale work; main commits and nightly runs do not collide.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  # PR updates cancel stale work. Pushes to a branch share one group: the running
+  # run finishes and GitHub keeps only the newest pending one, so a burst of
+  # merges is verified once, at its last commit. The merge of a release branch
+  # keeps a group of its own, because a release reuses the run of its exact
+  # commit. Tags, nightly and manual runs never collide.
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{
+    github.event_name == 'pull_request' && 'pr'
+    || (github.event_name == 'push' && github.ref_type == 'branch' && !contains(github.event.head_commit.message, '/release/v')) && 'latest'
+    || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -535,7 +543,7 @@ jobs:
             id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=web-bundle-$BASE_SHA&per_page=20" \
               --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == env.BASE_SHA)][0].id // empty' || true)
             if [ -z "$id" ]; then
-              reason="No report was kept for the base commit: its run may still be in progress, may have failed before the report, or the report expired."
+              reason="No report was kept for the base commit: its run may still be in progress, may have been skipped for a newer commit, may have failed before the report, or the report expired."
             elif ! { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/web-bundle-base.zip" \
               && unzip -q -o "$RUNNER_TEMP/web-bundle-base.zip" -d "$base_dir"; }; then
               reason="The base commit's report could not be downloaded."
