@@ -164,8 +164,7 @@
 			}
 		],
 		// The boundary rules below replaced text-matching gates (scripts/check-*.sh)
-		// that still run beside them for one release; scripts/ast-gate-parity.ts
-		// diffs the two finding sets per rule. `files` / `ignore` / `allow` paths are
+		// that still run beside them. `files` / `ignore` / `allow` paths are
 		// repository-relative globs matched as a path suffix (see the plugin README),
 		// and every rule skips test files. Each `allow` entry says why.
 		"owlat/no-crypto-primitives": [

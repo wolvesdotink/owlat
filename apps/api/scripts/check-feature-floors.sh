@@ -26,10 +26,8 @@
 # stale entry means a justified site went away: delete its line.
 #
 # The oxlint rule owlat/feature-floor-in-builder
-# (packages/oxlint-plugin-owlat) enforces this on the AST and runs beside this
-# script until scripts/ast-gate-parity.ts (`bun run lint:ast-gate-parity`)
-# shows the two agree; a change to what this script reports needs the same
-# change in the rule, or that gate fails.
+# (packages/oxlint-plugin-owlat) checks the same thing on the AST. A change to
+# what this script reports needs the same change in the rule.
 
 set -uo pipefail
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
