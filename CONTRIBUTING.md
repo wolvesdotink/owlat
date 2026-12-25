@@ -427,8 +427,10 @@ Out of band:
 - **release.yml**, **server-release.yml**, **desktop-release.yml**.
   Tag-triggered. Each starts with `_verify.yml`, which reuses successful full
   main CI for the exact commit or calls the full CI graph as a fallback.
-  Main pushes use per-commit concurrency groups; PR updates still cancel stale
-  work. See `docs/RELEASING.md` for evidence rules, cache producers, stable alias
+  Pushes to `main` share one concurrency group: the current run finishes, and
+  of the commits that land meanwhile only the newest gets a run. A release
+  merge always gets its own. For an older commit without a run, dispatch the
+  workflow on a branch at that commit. PR updates cancel stale work. See `docs/RELEASING.md` for evidence rules, cache producers, stable alias
   reconciliation and post-publication update checks.
 
 For timing and cache baselines, run `bun run ci:report` with read-only GitHub
