@@ -160,6 +160,7 @@ export const ROOT_GATES: readonly RootGate[] = [
 			'tsconfig.base.json',
 			// The config this suite runs under.
 			'vitest.config.ts',
+			'vitest.barrels.ts',
 			'vitest.shared.ts',
 			'vitest.sharding.ts',
 			'vitest.timeouts.ts',
