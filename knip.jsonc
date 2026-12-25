@@ -39,7 +39,11 @@
 			// entities is declared for the same reason: htmlparser2 12 and the
 			// dom-serializer of domutils both need 8.x, and without a copy at the
 			// top each gets its own, which the browser then loads twice (12 KB gzip).
-			"ignoreDependencies": ["entities", "nuxt"],
+			// typescript-native is TypeScript 7, the native compiler. The typecheck
+			// scripts run its bin by path, because its bin is called `tsc` too and
+			// the one on PATH must stay TypeScript 6: vue-tsc and the gates need the
+			// compiler API that 7 does not have.
+			"ignoreDependencies": ["entities", "nuxt", "typescript-native"],
 			// @owlat/plugin-kit, @owlat/provider-kit and @owlat/sdk-js are tsup
 			// builds whose package.json `exports["."]` points at dist/, which the
 			// global ignore below drops. In a clean CI checkout dist/ does not
