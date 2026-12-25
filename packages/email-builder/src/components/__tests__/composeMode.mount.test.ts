@@ -3,10 +3,12 @@
 // In a composer the message around the builder has the subject, the sending and
 // the leaving, so compose mode drops the controls that stand for them. The
 // other modes keep every one.
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import EmailBuilder from '../EmailBuilder.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
+import { HISTORY_DEBOUNCE_MS } from '../../constants';
 import type { EmailBuilderMode } from '../../types';
 
 async function mountBuilder(mode: EmailBuilderMode) {
@@ -20,6 +22,10 @@ async function mountBuilder(mode: EmailBuilderMode) {
 	await flushPromises();
 	return wrapper;
 }
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 it.each([
 	['compose', false],
@@ -38,5 +44,19 @@ it.each([
 	header.vm.$emit('toggle-preview');
 	await flushPromises();
 	expect(wrapper.findComponent({ name: 'PreviewPanel' }).props('showSendTest')).toBe(offered);
+	wrapper.unmount();
+});
+
+it.each([
+	['compose', false],
+	['email', true],
+] as const)('%s mode counts a new subject as an edit to undo: %s', async (mode, undoable) => {
+	const wrapper = await mountBuilder(mode);
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	await wrapper.setProps({ subject: 'Team lunch' });
+	await nextTick();
+	vi.advanceTimersByTime(HISTORY_DEBOUNCE_MS);
+	await nextTick();
+	expect(wrapper.findComponent({ name: 'EditorHeader' }).props('canUndo')).toBe(undoable);
 	wrapper.unmount();
 });

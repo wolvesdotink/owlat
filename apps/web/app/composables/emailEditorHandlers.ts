@@ -19,8 +19,9 @@ import {
 /**
  * The EmailBuilder handlers a host of the builder provides: the email editor
  * bridge (useEmailEditorBridge.ts) for the editor pages, and the Postbox
- * composer's designer (PostboxComposerDesigner.vue). The two factories are pure functions of their injected mutations,
- * so they are testable without mounting a page.
+ * composer's designer (PostboxComposerDesigner.vue). The two factories are pure
+ * functions of their injected mutations, so they are testable without mounting
+ * a page.
  */
 
 // uploadImage pipeline: the four steps, the three error modes, and the

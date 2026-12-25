@@ -183,8 +183,9 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		onTreeMutated: bumpBlocks,
 	});
 
-	// History
-	const history = useHistory(canvasBlocks, formName, formSubject, {
+	// History. A composer's subject is a field of the message, not of the design:
+	// recorded here, the design's Undo would take back a subject typed above it.
+	const history = useHistory(canvasBlocks, formName, isCompose.value ? ref('') : formSubject, {
 		blocksVersion,
 	});
 
