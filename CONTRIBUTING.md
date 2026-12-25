@@ -60,8 +60,8 @@ existing pre-commit hook, or a `core.hooksPath` setup, alone; call
 ## Testing
 
 While you work, run `bun run check:changed` (see
-[Code Quality](#code-quality)). It picks the tests your change
-can affect. CI runs the full suites on every pull request.
+[Code Quality](#code-quality)). It picks the tests your change can affect. CI
+runs the full suite of every workspace a pull request affects.
 
 All packages use **vitest**. Never use `bun test` — it skips the vitest setup file that polyfills Nuxt auto-imports and will produce false failures.
 

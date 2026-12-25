@@ -74,7 +74,7 @@ root gates whose inputs changed, and the tests related to the changed files. Add
 `-- --dry-run` to see the plan first.
 
 Leave the full `apps/web` and `apps/api` suites and `bun run ci:verify` to CI,
-which runs them on every pull request on machines of its own. One of them takes
+which runs them for every pull request that affects them. One of them takes
 several gigabytes for minutes, so on a shared machine two or three at once end
 in the kernel's out-of-memory killer. Run one locally only to reproduce a CI
 failure that the single test file does not show.
