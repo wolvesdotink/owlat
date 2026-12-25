@@ -12,6 +12,7 @@
 		"oxlintrc.json",
 		"scripts/usable-memory.ts",
 		"vitest.timeouts.ts",
+		"vitest.barrels.ts",
 		"vitest.shared.ts",
 		"vitest.sharding.ts"
 	],
