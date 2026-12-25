@@ -25,16 +25,12 @@ forbidden='(github\.com[:/]owlat/owlat|api\.github\.com/repos/owlat/owlat|ghcr\.
 # Files allowed to contain the pattern (negative-assertion guards + this script).
 allow_re='^(scripts/check-branding\.sh|apps/setup-cli/src/lib/__tests__/installerEntrypoints\.guards\.test\.ts)$'
 
-hits=""
-while IFS= read -r f; do
-	[ -f "$f" ] || continue
-	if printf '%s\n' "$f" | grep -qE "$allow_re"; then continue; fi
-	if grep -IlE "$forbidden" "$f" >/dev/null 2>&1; then
-		hits="$hits$f"$'\n'
-	fi
-done < <(git ls-files)
+# One grep reads the whole list: a grep per file is several thousand processes.
+# A tracked file deleted from the working tree is skipped (-s).
+hits=$(git ls-files -z | xargs -0 grep -IlsE "$forbidden" -- | grep -vE "$allow_re")
 
 if [ -n "$hits" ]; then
+	hits="$hits"$'\n'
 	count=$(printf '%s' "$hits" | grep -c .)
 	echo "FAIL: $count file(s) reference the stale org (use wolvesdotink/owlat + ghcr.io/wolvesdotink):"
 	echo ""
