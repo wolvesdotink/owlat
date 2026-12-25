@@ -201,6 +201,37 @@ export function ruleHits(piece: Pick<TextPiece, 'text' | 'kind' | 'previous'>): 
 	return hits;
 }
 
+/**
+ * Whatever may stand between two words of a phrase that wraps in a comment:
+ * the line end, the next line's delimiter or bullet, and blanks.
+ */
+const WRAP = '[^A-Za-z0-9]+';
+
+/**
+ * The rules as they apply to the raw text of a whole file: each matches
+ * wherever its rule would match one of the file's comments or test titles, and
+ * in code and strings too. They are the rules' own patterns, so a new phrase is
+ * covered as soon as it is listed. Two differ: a narration phrase may wrap, and
+ * an issue number may open a shell or YAML comment, where the character before
+ * `#` is not part of the comment the rule reads.
+ */
+const POSSIBLE_HITS = [
+	new RegExp(ISSUE_REFERENCE.source.replace(/^\(\?<!.*?\)/, '')),
+	...NARRATION.map(({ source, flags }) => new RegExp(source.replaceAll(' ', WRAP), flags)),
+	/previously/i,
+	new RegExp(DANGLING_DOCUMENT.source),
+	new RegExp(DECISION_TAG.source),
+];
+
+/**
+ * Whether any rule could report something in a file with this text. False means
+ * no comment in it can break a rule, so the file needs no parse; true means
+ * nothing yet.
+ */
+export function mayBreakRules(text: string): boolean {
+	return POSSIBLE_HITS.some((pattern) => pattern.test(text));
+}
+
 let lastCommentId = 0;
 
 /** A fresh comment id, unique across every file kind a run reads. */
