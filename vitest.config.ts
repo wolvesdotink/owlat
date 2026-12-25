@@ -11,10 +11,12 @@
  * is sized for; vitest's 5000ms default failed them on a loaded CI runner.
  */
 import { defineConfig } from 'vitest/config';
+import { localWorkers } from './vitest.shared';
 import { PARALLEL_GATE_TIMEOUT_MS } from './vitest.timeouts';
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		include: ['scripts/__tests__/**/*.test.ts'],
 		environment: 'node',
 		testTimeout: PARALLEL_GATE_TIMEOUT_MS,

@@ -1,10 +1,11 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		coverage: packageCoverage({ lines: 86, exclude: ['**/*.d.ts'] }),
 		include: ['src/**/__tests__/**/*.test.ts'],
 		environment: 'node',

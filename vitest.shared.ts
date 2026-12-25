@@ -11,8 +11,10 @@
  * Changing this file invalidates every turbo test cache (turbo.json
  * `globalDependencies`), exactly like vitest.timeouts.ts.
  */
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import type { CoverageOptions } from 'vitest/node';
+import { usableMemoryMb } from './scripts/usable-memory';
 import { PARALLEL_GATE_TIMEOUT_MS } from './vitest.timeouts';
 
 type Thresholds = NonNullable<CoverageOptions['thresholds']>;
@@ -58,6 +60,31 @@ export function packageCoverage({
 	};
 }
 
+/** What one worker of the API or web suite grows to. */
+const WORKER_MB = 1024;
+/** Vitest's main process, which transforms every module for the workers. */
+const MAIN_PROCESS_MB = 1536;
+
+/**
+ * The worker limit for a run on a developer's machine, to spread into a
+ * config's `test` block. Vitest's own default is one worker per core, which
+ * takes about 15 GB on a 16-core machine whatever else is running there, and
+ * the kernel then kills workers mid-run. This one uses at most half the cores
+ * and only the memory that is free when the run starts.
+ *
+ * CI runners are dedicated, so they keep vitest's default. `--maxWorkers` and
+ * VITEST_MAX_WORKERS win over a config value, so both still work.
+ */
+export function localWorkers({
+	ci = Boolean(process.env['CI']),
+	cores = availableParallelism(),
+	freeMb = usableMemoryMb(),
+}: { ci?: boolean; cores?: number; freeMb?: number } = {}): { maxWorkers?: number } {
+	if (ci) return {};
+	const fits = Math.floor((freeMb - MAIN_PROCESS_MB) / WORKER_MB);
+	return { maxWorkers: Math.max(1, Math.min(Math.floor(cores / 2), fits)) };
+}
+
 interface NodePackageConfigOptions {
 	/** Test files. Defaults to `src/**\/__tests__/**\/*.test.ts`. */
 	include?: string[];
@@ -83,6 +110,7 @@ export function nodePackageConfig({
 }: NodePackageConfigOptions) {
 	return defineConfig({
 		test: {
+			...localWorkers(),
 			include,
 			environment: 'node',
 			...(timeout === 'parallel-gate'

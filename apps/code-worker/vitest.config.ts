@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
 	// The worker consumes plugin-kit's packaged dist in production; tests run from
@@ -13,6 +13,7 @@ export default defineConfig({
 		},
 	},
 	test: {
+		...localWorkers(),
 		include: ['src/**/__tests__/**/*.test.ts'],
 		environment: 'node',
 		coverage: packageCoverage({

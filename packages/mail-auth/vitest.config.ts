@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
-import { packageCoverage } from '../../vitest.shared';
+import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
 	test: {
+		...localWorkers(),
 		include: ['src/**/__tests__/**/*.test.ts'],
 		environment: 'node',
 		coverage: packageCoverage({
