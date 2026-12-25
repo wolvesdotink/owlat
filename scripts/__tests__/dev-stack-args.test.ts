@@ -35,7 +35,17 @@ describe('parseDevStackArgs', () => {
 		expect(parseDevStackArgs(['codegen'])).toMatchObject({ kind: 'run', command: 'codegen' });
 	});
 
+	it('lets prune delete only when told to', () => {
+		expect(parseDevStackArgs(['prune'])).toMatchObject({ command: 'prune', flags: new Set() });
+		expect(parseDevStackArgs(['prune', '--yes'])).toMatchObject({
+			command: 'prune',
+			flags: new Set(['--yes']),
+		});
+	});
+
 	it.each([
+		[['prune', 'owlat-dev-a']],
+		[['down', '--yes']],
 		[['up', 'extra']],
 		[['status', 'extra']],
 		[['logs', 'convex', 'redis']],
