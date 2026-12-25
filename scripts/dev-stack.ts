@@ -7,6 +7,7 @@
  *   bun run dev:stack ports              the resolved ports only
  *   bun run dev:stack logs [convex|redis] [--follow]   container logs
  *   bun run dev:stack codegen            regenerate apps/api/convex/_generated
+ *   bun run dev:stack prune [--yes]      list (delete) the data of removed checkouts
  *
  * `up` starts the Convex backend and Redis in a Compose project of their own,
  * pushes the functions, seeds demo data, then runs the Convex watcher and
@@ -23,6 +24,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { DEV_STACK_USAGE, parseDevStackArgs } from './dev-stack/args';
 import {
+	composeProjectName,
 	DevStackConfigError,
 	describePorts,
 	resolveDevStackConfig,
@@ -31,6 +33,7 @@ import {
 } from './dev-stack/config';
 import { selfHostedCliEnv } from './dev-stack/convexTarget';
 import { parseAdminKey, writeEnvFile } from './dev-stack/envFile';
+import { orphanVolumes, VOLUME_FORMAT, worktreePaths } from './dev-stack/prune';
 import { copyGeneratedBack, syncStage, watchStage } from './dev-stack/stage';
 import {
 	composeEnvEntries,
@@ -252,6 +255,40 @@ async function down(volumes: boolean): Promise<number> {
 	return 0;
 }
 
+function captureOrThrow(command: string, args: string[]): string {
+	const result = capture(command, args);
+	if (result.status !== 0)
+		throw new Error(`${command} ${args.slice(0, 2).join(' ')} failed:\n${result.stderr.trim()}`);
+	return result.stdout;
+}
+
+async function prune(confirmed: boolean): Promise<number> {
+	const checkouts = worktreePaths(
+		captureOrThrow('git', ['worktree', 'list', '--porcelain', '-z'])
+	).map(composeProjectName);
+	const orphans = orphanVolumes(
+		captureOrThrow('docker', ['system', 'df', '-v', '--format', VOLUME_FORMAT]),
+		// This checkout by its real path, which is what its own stack hashed.
+		new Set([...checkouts, config.project])
+	);
+	if (orphans.length === 0) {
+		console.info('No stack data without a checkout.');
+		return 0;
+	}
+	for (const { name, size } of orphans) console.info(`${size.padStart(9)}  ${name}`);
+	if (!confirmed) {
+		console.info(
+			`\n${orphans.length} volumes belong to no worktree of this repository. ` +
+				'A second clone on this machine keeps its data here too: check the names.\n' +
+				'`bun run dev:stack prune --yes` deletes them.'
+		);
+		return 0;
+	}
+	// Without --force, so Docker refuses a volume that a container took meanwhile.
+	await run('docker', ['volume', 'rm', ...orphans.map((volume) => volume.name)]);
+	return 0;
+}
+
 async function status(): Promise<number> {
 	console.info(describePorts(config));
 	writeComposeEnv();
@@ -290,6 +327,8 @@ async function main(argv: string[]): Promise<number> {
 			return logs(args.service, flags.has('--follow'));
 		case 'codegen':
 			return codegen();
+		case 'prune':
+			return prune(flags.has('--yes'));
 		default:
 			return up(!flags.has('--no-seed'), !flags.has('--no-web'));
 	}
