@@ -3,7 +3,8 @@
  * A guest's own booking, opened from the link in their confirmation mail:
  * `/book/manage?token=…`. They can cancel it, or pick a new time from the
  * host's open times (their current slot counts as free). A reschedule mails a
- * fresh link and retires this one, so after it the page only confirms.
+ * fresh link and retires this one, so after it the page only confirms. When that
+ * mail has to wait, this link keeps working and the page says so.
  */
 import { getTzParts } from '@owlat/shared/ical';
 import RecipientStateCard from '~/components/recipient/RecipientStateCard.vue';
@@ -14,6 +15,7 @@ import {
 	fetchManagedBooking,
 	rescheduleManagedBooking,
 	type ManagedBooking,
+	type RescheduleResult,
 } from '~/lib/bookingClient';
 import { useUrlCredential } from '~/composables/useUrlCredential';
 import { browserTimeZone, formatSlotRange, monthWindow } from '~/utils/bookingSlots';
@@ -38,7 +40,7 @@ const selected = ref<number | null>(null);
 const busy = ref(false);
 const actionError = ref<string | null>(null);
 const confirmCancel = ref(false);
-const movedTo = ref<{ startAt: number; endAt: number } | null>(null);
+const movedTo = ref<RescheduleResult | null>(null);
 /** A month or time-zone reload failed after the booking loaded once. */
 const timesFailed = ref(false);
 
@@ -152,7 +154,13 @@ async function reschedule() {
 			<p class="mb-2 text-text-primary">
 				{{ formatSlotRange(movedTo.startAt, movedTo.endAt, locale, timeZone) }}
 			</p>
-			<p class="text-sm text-text-secondary">{{ t('booking.manage.movedBody') }}</p>
+			<p class="text-sm text-text-secondary">
+				{{
+					movedTo.isGuestMailDelayed
+						? t('booking.manage.movedMailDelayed')
+						: t('booking.manage.movedBody')
+				}}
+			</p>
 		</RecipientStateCard>
 
 		<main v-else class="card w-full max-w-3xl space-y-6 p-6 md:p-8">

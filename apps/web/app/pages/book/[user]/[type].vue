@@ -17,7 +17,7 @@ import BookingGuestForm from '~/components/booking/BookingGuestForm.vue';
 import {
 	bookMeeting,
 	fetchMeetingPage,
-	type BookedMeeting,
+	type BookResult,
 	type MeetingPageData,
 } from '~/lib/bookingClient';
 import { browserTimeZone, formatSlotRange, monthWindow } from '~/utils/bookingSlots';
@@ -42,7 +42,7 @@ const selected = ref<number | null>(null);
 const step = ref<'pick' | 'details' | 'booked'>('pick');
 const submitting = ref(false);
 const formError = ref<string | null>(null);
-const booked = ref<{ meeting: BookedMeeting; email: string } | null>(null);
+const booked = ref<(BookResult & { email: string }) | null>(null);
 /** A month or time-zone reload failed after the page loaded once. */
 const timesFailed = ref(false);
 
@@ -102,7 +102,7 @@ async function submit(details: { name: string; email: string; note: string; webs
 	});
 	submitting.value = false;
 	if (result.ok) {
-		booked.value = { meeting: result.data.booking, email: details.email.trim() };
+		booked.value = { ...result.data, email: details.email.trim() };
 		step.value = 'booked';
 		return;
 	}
@@ -160,11 +160,15 @@ watch(step, async (next) => {
 			class="mt-[10vh]"
 		>
 			<p class="mb-2 break-words text-text-primary" data-testid="booking-confirmation">
-				{{ booked.meeting.title }} ·
-				{{ formatSlotRange(booked.meeting.startAt, booked.meeting.endAt, locale, timeZone) }}
+				{{ booked.booking.title }} ·
+				{{ formatSlotRange(booked.booking.startAt, booked.booking.endAt, locale, timeZone) }}
 			</p>
 			<p class="text-sm break-words text-text-secondary">
-				{{ t('booking.page.bookedBody', { email: booked.email }) }}
+				{{
+					booked.isGuestMailDelayed
+						? t('booking.page.bookedMailDelayed', { email: booked.email })
+						: t('booking.page.bookedBody', { email: booked.email })
+				}}
 			</p>
 		</RecipientStateCard>
 

@@ -254,6 +254,7 @@ import type * as booking__helpers from "../booking/_helpers.js";
 import type * as booking_emailCopy from "../booking/emailCopy.js";
 import type * as booking_emails from "../booking/emails.js";
 import type * as booking_hostBookings from "../booking/hostBookings.js";
+import type * as booking_inviteQueue from "../booking/inviteQueue.js";
 import type * as booking_model from "../booking/model.js";
 import type * as booking_public from "../booking/public.js";
 import type * as booking_publicHttp from "../booking/publicHttp.js";
@@ -2495,6 +2496,7 @@ declare const fullApi: ApiFromModules<{
 	"booking/emailCopy": typeof booking_emailCopy;
 	"booking/emails": typeof booking_emails;
 	"booking/hostBookings": typeof booking_hostBookings;
+	"booking/inviteQueue": typeof booking_inviteQueue;
 	"booking/model": typeof booking_model;
 	"booking/public": typeof booking_public;
 	"booking/publicHttp": typeof booking_publicHttp;

@@ -338,11 +338,16 @@ describe('managing a booking', () => {
 		expect(managed?.reschedule?.slots).toContain(start);
 
 		const moved = await t.mutation(internal.booking.public.rescheduleByToken, {
-			manageTokenHash: firstHash,
+			manageToken: 'bk_first',
 			start: start + HOUR,
 			nextManageToken: 'bk_second',
 		});
-		expect(moved).toEqual({ ok: true, startAt: start + HOUR, endAt: start + HOUR + 30 * 60_000 });
+		expect(moved).toEqual({
+			ok: true,
+			startAt: start + HOUR,
+			endAt: start + HOUR + 30 * 60_000,
+			isGuestMailDelayed: false,
+		});
 		expect(
 			await t.query(internal.booking.public.getManaged, { manageTokenHash: firstHash })
 		).toBeNull();

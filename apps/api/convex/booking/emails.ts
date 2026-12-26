@@ -22,6 +22,11 @@
  * nothing: a confirmation still queued when the booking is cancelled must not
  * reach a calendar as a `REQUEST` after the `CANCEL`.
  *
+ * While the host's mail limit is used up, the guest's mail is a job of its own
+ * that runs later (`booking/inviteQueue.ts`). It sends nothing once the booking page
+ * is off: its links would lead nowhere, and turning the page off is how an
+ * operator stops a flood.
+ *
  * A failed send is logged and not retried; the booking itself stands either
  * way, and the page told the guest it was booked.
  */
@@ -142,6 +147,8 @@ export const send = internalAction({
 		/** The `icalSequence` the change that queued this mail wrote. */
 		sequence: v.number(),
 		manageToken: v.optional(v.string()),
+		/** Only this reader's mail, when the two go out apart. */
+		reader: v.optional(v.union(v.literal('guest'), v.literal('host'))),
 	},
 	handler: async (ctx, args) => {
 		const loaded = await ctx.runQuery(internal.booking.public.loadForEmail, {
@@ -149,6 +156,7 @@ export const send = internalAction({
 		});
 		if (!loaded) return;
 		const { booking, host } = loaded;
+		if (args.reader === 'guest' && !loaded.isPageLive) return;
 		const kind: BookingMailKind = args.kind;
 		const isCancelled = kind === 'cancelled';
 		// Overtaken by a later change, which queued its own mail.
@@ -236,6 +244,7 @@ export const send = internalAction({
 			},
 		];
 		for (const mail of sends) {
+			if (args.reader && args.reader !== mail.reader) continue;
 			const outcome = await attemptSystemEmail(ctx, {
 				to: mail.to,
 				from,

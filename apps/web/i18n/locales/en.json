@@ -151,6 +151,7 @@
 			"moveTo": "Move to {time}",
 			"movedBody": "We emailed you the new time and an updated invite. Use the links in that email from now on.",
 			"movedHeading": "Your meeting has moved",
+			"movedMailDelayed": "Many people are booking right now, so the email with the new time and an updated invite can take a few hours. The link you used for this page keeps working.",
 			"notChangeable": "This meeting can no longer be changed here.",
 			"notFoundBody": "This link does not work anymore. If you moved the meeting, use the link in your newest email.",
 			"notFoundHeading": "Booking not found",
@@ -162,6 +163,7 @@
 		"page": {
 			"bookedBody": "The details and a calendar invite are on their way to {email}.",
 			"bookedHeading": "You are booked",
+			"bookedMailDelayed": "This time is yours. Many people are booking right now, so the email to {email} with the details and a calendar invite can take a few hours. Please note the time until then.",
 			"detailsHeading": "Your details",
 			"loading": "Loading open times…",
 			"notFoundHeading": "Page not found",

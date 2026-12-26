@@ -151,6 +151,7 @@
 			"moveTo": "Auf {time} verschieben",
 			"movedBody": "Wir haben dir die neue Zeit und eine aktualisierte Einladung geschickt. Nutz ab jetzt die Links aus dieser E-Mail.",
 			"movedHeading": "Dein Termin wurde verschoben",
+			"movedMailDelayed": "Gerade buchen viele Leute, deshalb kann die E-Mail mit der neuen Zeit und der aktualisierten Einladung ein paar Stunden dauern. Der Link zu dieser Seite funktioniert weiter.",
 			"notChangeable": "Dieser Termin lässt sich hier nicht mehr ändern.",
 			"notFoundBody": "Dieser Link funktioniert nicht mehr. Wenn du den Termin verschoben hast, nimm den Link aus deiner neuesten E-Mail.",
 			"notFoundHeading": "Buchung nicht gefunden",
@@ -162,6 +163,7 @@
 		"page": {
 			"bookedBody": "Die Details und eine Kalendereinladung sind unterwegs an {email}.",
 			"bookedHeading": "Du bist gebucht",
+			"bookedMailDelayed": "Diese Zeit gehört dir. Gerade buchen viele Leute, deshalb kann die E-Mail an {email} mit den Details und der Kalendereinladung ein paar Stunden dauern. Notier dir die Zeit bis dahin.",
 			"detailsHeading": "Deine Angaben",
 			"loading": "Freie Zeiten werden geladen…",
 			"notFoundHeading": "Seite nicht gefunden",
