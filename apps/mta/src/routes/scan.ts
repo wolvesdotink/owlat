@@ -15,11 +15,15 @@
  *   Content-Type: application/octet-stream
  *   X-Filename: invoice.pdf   (percent-encoded and bounded to ~1 KiB by the
  *                              caller; see decodeFilenameHeader)
+ *   X-File-Policy: received   (optional: a file out of received mail that is
+ *                              forwarded. Refuses programs and scripts only,
+ *                              where uploads must be on the type allowlist)
  *
  * Response:
  *   200: { clean: true }
  *   200: { clean: false, virus: "Eicar-Signature", reason: "Malware detected" }
- *   200: { clean: true, skipped: true, reason: "ClamAV unavailable" }
+ *   200: { clean: true, skipped: true, reason: "ClamAV unavailable", hasScanner }
+ *        (`hasScanner: false` when none has answered here for a month)
  *   400: { error: "Missing X-Filename header" }
  *   401: { error: "Unauthorized" }
  *   413: { error: "Attachment too large" }
@@ -34,7 +38,11 @@ import {
 	type MtaContentScreeningRequest,
 } from '@owlat/mta-protocol/contentScreening';
 import type { MtaConfig } from '../config.js';
-import { lazyClamClient, validateFileBytes } from '../intelligence/attachmentScan.js';
+import {
+	lazyClamClient,
+	programFileReason,
+	validateFileBytes,
+} from '../intelligence/attachmentScan.js';
 import { previewScreening } from '../intelligence/contentScreening.js';
 import { MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import { logger } from '../monitoring/logger.js';
@@ -97,6 +105,13 @@ function parseContentRequest(value: unknown): MtaContentScreeningRequest | null 
 	return { subject, html, ...(from ? { from } : {}) };
 }
 
+/**
+ * Set while ClamAV answers scans, so that a stopped one differs from none at all.
+ * One that still loads its first signatures counts as none until it answers.
+ */
+const SCANNER_SEEN_KEY = 'mta:scan:clamav-seen';
+const SCANNER_SEEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
 export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 	const app = new Hono();
 
@@ -133,16 +148,22 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 
 		// Step 1: File type validation (fast, pure TS)
 		const fileValidation = validateFileBytes(filename, buffer);
+		const refusal =
+			c.req.header('X-File-Policy') === 'received'
+				? programFileReason(filename, buffer)
+				: fileValidation.allowed
+					? null
+					: (fileValidation.reason ?? 'File type not accepted');
 
-		if (!fileValidation.allowed) {
+		if (refusal !== null) {
 			logger.warn(
-				{ filename, reason: fileValidation.reason, detectedType: fileValidation.detectedType },
+				{ filename, reason: refusal, detectedType: fileValidation.detectedType },
 				'Attachment blocked by file type validation'
 			);
 
 			return c.json({
 				clean: false,
-				reason: fileValidation.reason,
+				reason: refusal,
 				detectedType: fileValidation.detectedType,
 				stage: 'file_type_validation',
 			});
@@ -159,8 +180,16 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 				clean: true,
 				skipped: true,
 				reason: scanResult.error ?? 'ClamAV unavailable',
+				// Not known counts as yes: the caller then waits, and asks again.
+				hasScanner: await redis.exists(SCANNER_SEEN_KEY).then(
+					(count) => count > 0,
+					() => true
+				),
 			});
 		}
+		await redis.set(SCANNER_SEEN_KEY, '1', 'EX', SCANNER_SEEN_TTL_SECONDS).catch((err: unknown) => {
+			logger.warn({ err }, 'Could not record that ClamAV answered');
+		});
 
 		if (!scanResult.clean) {
 			logger.warn({ filename, virus: scanResult.virus }, 'Malware detected in attachment');

@@ -107,8 +107,16 @@ const { arm: armUndoSend } = useCampaignUndoSend();
  * schedule, not a failure); any other reason renders beside the send button
  * with a link to where it is fixed. Neither is left to the generic toast.
  */
-const { capacitySchedule, sendRefusal, claimSendRefusal, dismissSendRefusal } =
-	useCampaignSendRefusal();
+const {
+	capacitySchedule,
+	sendRefusal,
+	claimSendRefusal,
+	dismissCapacitySchedule,
+	dismissSendRefusal,
+} = useCampaignSendRefusal();
+// The refused plan answers for the start it was asked about. Once that changes
+// it is an answer to another question, and must not be there to accept.
+watch([sendOption, scheduledDate, scheduledTime], dismissCapacitySchedule);
 const { presend: presendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker({
 	fromEmail: () => props.data.fromEmail,
 	sendRefusal,
@@ -219,9 +227,11 @@ const validate = (): boolean => {
 /**
  * The send itself, past every gate. Both options end the same way: on the
  * campaign's report, which is the thing the operator actually wants to look at
- * once the scary button is pressed.
+ * once the scary button is pressed. `sendOverDays` is the operator's agreement
+ * to the multi-day plan a refusal offered; it holds for this one attempt.
  */
-const submitSend = async () => {
+const submitSend = async (sendOverDays = false) => {
+	const agreement = sendOverDays ? { sendOverDays } : {};
 	dismissSendRefusal();
 	setLoading(true);
 	try {
@@ -234,6 +244,7 @@ const submitSend = async () => {
 				campaignId: props.data.campaignId,
 				scheduledAt: sendAt,
 				useRecipientTimezone: false,
+				...agreement,
 			});
 			if (!result.ok) return;
 
@@ -249,6 +260,7 @@ const submitSend = async () => {
 				campaignId: props.data.campaignId,
 				scheduledAt: scheduledDateTime.getTime(),
 				...sendTimingScheduleArgs(timing.value, scheduledDateTime),
+				...agreement,
 			});
 			if (!result.ok) return;
 
@@ -271,14 +283,17 @@ const submitSend = async () => {
 	}
 };
 
-// Handle campaign send
-const handleSendCampaign = async () => {
+const canSubmit = (): boolean => {
 	if (sendBlockedReason.value) {
 		setError(sendBlockedReason.value);
-		return;
+		return false;
 	}
+	return validate();
+};
 
-	if (!validate()) return;
+// Handle campaign send
+const handleSendCampaign = async () => {
+	if (!canSubmit()) return;
 
 	if (requiresSendConfirmation.value) {
 		isSendConfirmOpen.value = true;
@@ -291,6 +306,11 @@ const handleSendCampaign = async () => {
 const handleConfirmSend = async () => {
 	isSendConfirmOpen.value = false;
 	await submitSend();
+};
+
+/** Take the multi-day plan. The button names the days, so it asks nothing more. */
+const handleAcceptPlan = async () => {
+	if (canSubmit()) await submitSend(true);
 };
 </script>
 
@@ -306,14 +326,6 @@ const handleConfirmSend = async () => {
 					{{ t('components.campaigns.steps.reviewStep.subtitle') }}
 				</p>
 			</div>
-
-			<!-- Only ever a refusal here, so it is announced like one. -->
-			<CampaignsCapacitySchedulePanel
-				v-if="capacitySchedule"
-				role="alert"
-				:plan="capacitySchedule"
-				class="mb-6"
-			/>
 
 			<!-- Campaign Details Summary -->
 			<ReviewSummary
@@ -375,6 +387,14 @@ const handleConfirmSend = async () => {
 		     at the top of a long page where nothing seems to change. -->
 		<UiErrorAlert v-if="error" role="alert" :message="error" />
 		<CampaignsSendBlockedNote v-if="refusalBlocker" role="alert" :blocker="refusalBlocker" />
+		<!-- Only ever a refusal here, so it is announced like one. -->
+		<CampaignsCapacitySchedulePanel
+			v-if="capacitySchedule"
+			role="alert"
+			:plan="capacitySchedule"
+			acceptable
+			@accept="handleAcceptPlan"
+		/>
 
 		<!-- Actions -->
 		<div class="flex items-center justify-between pt-2">

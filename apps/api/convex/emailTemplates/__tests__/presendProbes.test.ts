@@ -234,6 +234,31 @@ describe('image probes', () => {
 		]);
 	});
 
+	it('says what type a working image is, by HEAD or by the GET that measured it', async () => {
+		serve((url, method) => {
+			if (url.includes('head')) {
+				return new Response(null, {
+					status: 200,
+					headers: { 'content-length': '900', 'content-type': 'Image/SVG+XML; charset=utf-8' },
+				});
+			}
+			return method === 'HEAD'
+				? new Response(null, { status: 200 })
+				: new Response(new Uint8Array(9), {
+						status: 200,
+						headers: { 'content-type': 'image/webp' },
+					});
+		});
+
+		const { images } = await probeResources(
+			[],
+			['https://cdn.example/head', 'https://cdn.example/get']
+		);
+
+		expect(images[0]).toMatchObject({ contentType: 'image/svg+xml', bytes: 900 });
+		expect(images[1]).toMatchObject({ contentType: 'image/webp', bytes: 9 });
+	});
+
 	it('reports a missing image without measuring it', async () => {
 		serve(() => new Response(null, { status: 404 }));
 

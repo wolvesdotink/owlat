@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 27 since web fonts have a substitute in Outlook on Windows', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(27);
+	it('is 29 since the dark colours of a block no longer need CSS variables', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(29);
 	});
 });
 

@@ -109,6 +109,7 @@ export const createContext = (options: RenderOptions = {}): RenderContext => {
 		assetBaseUrl: assetBase(options.assetBaseUrl),
 		responsiveRules: [],
 		globalRules: [],
+		darkColorRules: [],
 		linkTransform: options.linkTransform,
 		warnings: [],
 		gmailAnnotations: options.gmailAnnotations,

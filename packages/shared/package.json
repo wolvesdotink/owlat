@@ -382,6 +382,10 @@
 			"types": "./src/bounceCause.ts",
 			"import": "./src/bounceCause.ts"
 		},
+		"./emailImageFormats": {
+			"types": "./src/emailImageFormats.ts",
+			"import": "./src/emailImageFormats.ts"
+		},
 		"./emailLimits": {
 			"types": "./src/emailLimits.ts",
 			"import": "./src/emailLimits.ts"

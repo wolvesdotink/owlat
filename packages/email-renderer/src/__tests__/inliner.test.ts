@@ -8,6 +8,18 @@ describe('CSS Inliner', () => {
 		expect(result).toContain('style="color:red;font-size:16px"');
 	});
 
+	it('keeps a quoted value inside the style attribute', () => {
+		const html = '<style>p{font-family:"Lora",serif}</style><p>a</p><p style="color:red">b</p>';
+		const result = inlineCss(html);
+		expect(result).toContain('<p style="font-family:&quot;Lora&quot;,serif">a</p>');
+		expect(result).toContain('<p style="font-family:&quot;Lora&quot;,serif;color:red">b</p>');
+		expect(inlineCss('<style>p{color:red" onclick="alert(1)}</style><p>a</p>')).toContain(
+			'<p style="color:red&quot; onclick=&quot;alert(1)">a</p>'
+		);
+		const pattern = '<style>p{x:$& onclick=alert(1)}</style><p style="color:red">a</p>';
+		expect(inlineCss(pattern)).toContain('<p style="x:$& onclick=alert(1);color:red">a</p>');
+	});
+
 	it('should inline element selector styles', () => {
 		const html = '<style>p{color:blue}</style><p>Hello</p>';
 		const result = inlineCss(html);

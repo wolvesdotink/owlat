@@ -68,7 +68,10 @@ route 42 pages/dashboard/admin/instance/ai-replies.vue
 route 3 pages/dashboard/admin/instance/autonomy.vue
 # Its preview renders a sample email, so the whole renderer loads with the page,
 # with the colour parser the colour fields share.
-route 151 pages/dashboard/admin/instance/brand-kit.vue
+# The logo picker on this page decides whether a picture needs a copy for emails,
+# so the list of formats and the composable that stores the copy load with it. The
+# drawing itself loads on demand (utils/emailImage.ts).
+route 153 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -115,7 +118,9 @@ route 36 pages/dashboard/campaigns/[id]/report.vue
 # timeline would put the main content behind a second fetch.
 route 15 pages/dashboard/campaigns/[id]/sends/[sendId].vue
 route 55 pages/dashboard/campaigns/index.vue
-route 352 pages/dashboard/campaigns/new.vue
+# The check before sending names picture formats some mail apps do not show, so the
+# list of formats loads with the page.
+route 354 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -167,9 +172,19 @@ route 150 pages/dashboard/preferences/signatures.vue
 route 153 pages/dashboard/preferences/snippets.vue
 route 19 pages/dashboard/preferences/vacation.vue
 route 16 pages/dashboard/preferences/writing-voice.vue
-route 297 pages/dashboard/send/blocks/[id]/edit.vue
+# The editor cleans pasted text, and has to do it while the paste event runs: a
+# cleaner that loads later would insert the text after keys typed in the meantime.
+# Its picture picker decides whether a picture needs a copy for emails, so the list
+# of formats and the composable that stores the copy load with the page. The drawing
+# loads on demand (utils/emailImage.ts).
+route 303 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
-route 328 pages/dashboard/send/emails/[id]/edit.vue
+# The editor cleans pasted text, and has to do it while the paste event runs: a
+# cleaner that loads later would insert the text after keys typed in the meantime.
+# Its picture picker decides whether a picture needs a copy for emails, so the list
+# of formats and the composable that stores the copy load with the page. The drawing
+# loads on demand (utils/emailImage.ts).
+route 333 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, and the client simulators behind
 # `targetClient`.
@@ -183,7 +198,12 @@ route 3 pages/dashboard/send/marketing/index.vue
 route 30 pages/dashboard/send/media.vue
 # The editor renders the email to save it: the renderer writes every colour in a
 # form each mail client reads, and the colour fields parse what is typed.
-route 321 pages/dashboard/send/transactional/[id]/edit.vue
+# The editor cleans pasted text, and has to do it while the paste event runs: a
+# cleaner that loads later would insert the text after keys typed in the meantime.
+# Its picture picker decides whether a picture needs a copy for emails, so the list
+# of formats and the composable that stores the copy load with the page. The drawing
+# loads on demand (utils/emailImage.ts).
+route 328 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, and the client simulators behind
@@ -385,11 +405,14 @@ deferred 8 middleware/auth.ts
 deferred 3 middleware/guest.ts
 deferred 3 middleware/platform-admin.ts
 deferred 3 postboxCheckForMail
-deferred 247 src
+# The editor cleans pasted text, and has to do it while the paste event runs: a
+# cleaner that loads later would insert the text after keys typed in the meantime.
+deferred 252 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache
 deferred 9 useWebPush
 deferred 10 utils/alertSound.ts
+deferred 4 utils/emailImage.ts
 deferred 12 utils/postboxSendSound.ts
 deferred 7 window

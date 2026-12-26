@@ -142,22 +142,44 @@ function campaignIps(warmingState: Doc<'warmingState'>): {
 	return { rows: [...new Set(ips)].flatMap((ip) => rows.get(ip) ?? []), isBorrowed };
 }
 
-/** Sum of per-IP headroom, floored per IP so one over-sent IP cannot eat another's. */
-function sumRemainingToday(campaignIps: readonly WarmingIp[]): number {
+/**
+ * Sum of per-IP headroom, floored per IP so one over-sent IP cannot eat another's.
+ *
+ * `daysSinceSync` counts the UTC midnights since the row was synced. The MTA's
+ * `sentToday` restarts at midnight and the row follows up to one sync later, so
+ * a row from an earlier day says nothing about today's count: read as today's,
+ * a cap spent yesterday would leave a multi-day send no capacity at the very
+ * instant it resumes, on every day. Its `dailyCap` is that earlier day's as
+ * well, so the cap comes from the schedule day the IP reaches today.
+ */
+function sumRemainingToday(campaignIps: readonly WarmingIp[], daysSinceSync: number): number {
 	let remainingToday = 0;
 	for (const ip of campaignIps) {
-		const dailyCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
+		const syncedCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
+		if (daysSinceSync > 0) {
+			remainingToday += capAfterSync(ip, syncedCap, daysSinceSync);
+			continue;
+		}
 		const sentToday = Number.isFinite(ip.sentToday) ? ip.sentToday : 0;
-		remainingToday += Math.max(0, dailyCap - sentToday);
+		remainingToday += Math.max(0, syncedCap - sentToday);
 	}
 	return remainingToday;
 }
 
 /**
- * The schedule day an IP can have reached `daysAhead` from now. The last of the
- * clean days a halt needs is also the day the schedule moves again, so a halted
- * IP loses one day less than that. The synced row does not say how many it has
- * already had: assume none.
+ * The whole cap of a day the row was not synced on. An IP that reaches day 30
+ * keeps the synced cap, because only the MTA's health check lifts it there.
+ */
+function capAfterSync(ip: WarmingIp, syncedCap: number, daysSinceSync: number): number {
+	const cap = getWarmingCapForDay(projectedScheduleDay(ip, daysSinceSync));
+	return Number.isFinite(cap) ? cap : syncedCap;
+}
+
+/**
+ * The schedule day an IP can have reached `daysAhead` days after its row was
+ * synced. The last of the clean days a halt needs is also the day the schedule
+ * moves again, so a halted IP loses one day less than that. The synced row does
+ * not say how many it has already had: assume none.
  */
 function projectedScheduleDay(ip: WarmingIp, daysAhead: number): number {
 	const frozenDays =
@@ -237,7 +259,11 @@ export async function loadWarmingCapacity(
 			: 0;
 
 	// Today's remainder over the SAME population index k>0 projects.
-	const remainingToday = sumRemainingToday(sendingIps);
+	const daysSinceSync = Math.max(
+		0,
+		Math.floor(options.now / DAY_MS) - Math.floor(warmingState.syncedAt / DAY_MS)
+	);
+	const remainingToday = sumRemainingToday(sendingIps, daysSinceSync);
 
 	const byDay: number[] = [];
 	// Only today's slice is partially consumed; every later day is whole.
@@ -250,7 +276,7 @@ export async function loadWarmingCapacity(
 		let projected = 0;
 		let unbounded = false;
 		for (const ip of sendingIps) {
-			const cap = getWarmingCapForDay(projectedScheduleDay(ip, day));
+			const cap = getWarmingCapForDay(projectedScheduleDay(ip, daysSinceSync + day));
 			if (!Number.isFinite(cap)) {
 				unbounded = true;
 				break;

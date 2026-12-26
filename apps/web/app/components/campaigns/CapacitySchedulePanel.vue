@@ -6,15 +6,16 @@
  * message-retention horizon it hands back the multi-day plan it would take.
  * A multi-day send is a normal, visible state for a warming deployment —
  * never an error, never a surprise. So this is an informational panel in the
- * neutral/accent palette, not the red error treatment, and it names the one
- * thing the operator can actually do today (schedule the send for a later
- * date, which is judged against the larger warm-up capacity it will have
- * then).
+ * neutral/accent palette, not the red error treatment. After a refusal it
+ * offers the plan itself as the one choice that sends the whole audience; the
+ * other ways out (a smaller audience, a later start) are named beside it. A
+ * truncated plan is not offered: the send gate refuses it however it is asked.
  *
  * Deliberately says only what the plan knows: a truncated enumeration is never
  * quoted as a finish date, and an under-counted audience is quoted as a floor.
  */
 import {
+	capacityAcceptLabel,
 	capacityFinishSentence,
 	capacityScheduleHeadline,
 	capacitySliceDayStart,
@@ -27,6 +28,8 @@ import { CalendarClockCornerIcon } from '@coolicons/vue';
 
 const props = defineProps<{
 	plan: CampaignCapacitySchedulePlan;
+	/** The send was refused with this plan, so the operator can accept it. */
+	acceptable?: boolean;
 	/** Shown when the operator can dismiss the panel and change the send options. */
 	dismissible?: boolean;
 	/**
@@ -36,7 +39,7 @@ const props = defineProps<{
 	now?: number;
 }>();
 
-defineEmits<{ dismiss: [] }>();
+defineEmits<{ accept: []; dismiss: [] }>();
 
 const { t, locale } = useI18n();
 
@@ -47,6 +50,8 @@ const { t, locale } = useI18n();
  * here — is what turns that into words.
  */
 const message = useLocalized();
+
+const canAccept = computed(() => props.acceptable === true && !props.plan.truncated);
 
 const headline = computed(() => message(capacityScheduleHeadline(props.plan)));
 
@@ -132,20 +137,36 @@ const hiddenSliceCount = computed(() => Math.max(0, props.plan.slices.length - 5
 				}}
 			</p>
 
+			<p v-if="canAccept" class="text-sm text-text-secondary mt-3">
+				{{ t('components.campaigns.capacitySchedulePanel.accepting') }}
+			</p>
+			<p v-else-if="!plan.truncated" class="text-sm text-text-secondary mt-3">
+				{{ t('components.campaigns.capacitySchedulePanel.preview') }}
+			</p>
 			<p class="text-sm text-text-secondary mt-3">
 				{{ t('components.campaigns.capacitySchedulePanel.escape') }}
 			</p>
 
-			<UiButton
-				variant="secondary"
-				size="sm"
-				v-if="dismissible"
-				type="button"
-				class="mt-3"
-				@click="$emit('dismiss')"
-			>
-				{{ t('components.campaigns.capacitySchedulePanel.changeSendOptions') }}
-			</UiButton>
+			<div v-if="canAccept || dismissible" class="flex flex-wrap gap-2 mt-3">
+				<UiButton
+					v-if="canAccept"
+					size="sm"
+					type="button"
+					data-testid="capacity-schedule-accept"
+					@click="$emit('accept')"
+				>
+					{{ message(capacityAcceptLabel(plan)) }}
+				</UiButton>
+				<UiButton
+					v-if="dismissible"
+					variant="secondary"
+					size="sm"
+					type="button"
+					@click="$emit('dismiss')"
+				>
+					{{ t('components.campaigns.capacitySchedulePanel.changeSendOptions') }}
+				</UiButton>
+			</div>
 		</div>
 	</div>
 </template>

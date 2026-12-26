@@ -21,15 +21,15 @@ const props = defineProps<{
 	 */
 	readiness: SendingReadiness | null | undefined;
 	capacityPlan: CampaignCapacitySchedulePlan | null;
-	/** The plan came from a refused send, so it can be dismissed. */
-	capacityDismissible: boolean;
+	/** The plan came from a refused send, so it can be accepted or dismissed. */
+	capacityRefused: boolean;
 	/** `isTruncated`: the projection stopped before reaching everyone, so `days` is a floor. */
 	sendEstimate: { days: number; isTruncated: boolean } | null;
 	/** The exact eligible count, or `null` while it is only a lower bound. */
 	audienceSize: number | null;
 }>();
 
-const emit = defineEmits<{ dismissCapacity: [] }>();
+const emit = defineEmits<{ acceptCapacity: []; dismissCapacity: [] }>();
 
 const { t } = useI18n();
 const { isAdmin } = usePermissions();
@@ -37,6 +37,12 @@ const { isAdmin } = usePermissions();
 // `plateau` is the MTA's critical halt: mail still goes out up to the daily cap,
 // which cannot grow until delivery stays clean.
 const isHalted = computed(() => props.warming.phase === 'plateau');
+// The phase covers the campaign IPs only. Without one, campaign mail borrows
+// transactional IPs, which can still be warming while the phase says graduated.
+const isGraduated = computed(
+	() =>
+		props.warming.phase === 'graduated' && !props.capacityPlan && props.readiness?.capped !== true
+);
 const day = computed(() => warmupDay(props.warming.ips ?? []));
 const remainingToday = computed(() =>
 	props.readiness?.capped === true ? props.readiness.today : null
@@ -59,7 +65,7 @@ const remainingToday = computed(() =>
 
 		<!-- Graduated State -->
 		<div
-			v-if="warming.phase === 'graduated'"
+			v-if="isGraduated"
 			class="flex items-center gap-3 p-4 bg-success/10 border border-success/20 rounded-lg"
 		>
 			<CircleCheckIcon class="w-5 h-5 text-success shrink-0" />
@@ -143,9 +149,11 @@ const remainingToday = computed(() =>
 			<!-- A refused send is announced; the preview before it is not. -->
 			<CampaignsCapacitySchedulePanel
 				v-if="capacityPlan"
-				:role="capacityDismissible ? 'alert' : undefined"
+				:role="capacityRefused ? 'alert' : undefined"
 				:plan="capacityPlan"
-				:dismissible="capacityDismissible"
+				:acceptable="capacityRefused"
+				:dismissible="capacityRefused"
+				@accept="emit('acceptCapacity')"
 				@dismiss="emit('dismissCapacity')"
 			/>
 

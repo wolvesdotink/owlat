@@ -11,7 +11,7 @@ import type { LocalizedText } from '~/utils/localizedText';
 import { findBlockIdContaining } from './blockLocator';
 import { darkContrastItems, lightContrastItems } from './contrast';
 import { planImages, planLinks } from './links';
-import { imageAltCheck, imageLoadCheck, imageWidthCheck } from './imageChecks';
+import { imageAltCheck, imageFormatCheck, imageLoadCheck, imageWidthCheck } from './imageChecks';
 import type { PresendInput, PresendScan } from './input';
 import { hasPostalAddress } from './postalAddress';
 import { PRESEND_KEY as KEY, isProblem, probeReason, remoteUnavailable, verdict } from './remote';
@@ -29,7 +29,7 @@ export function scanForPresend(html: string): PresendScan {
 	return {
 		html: scanned,
 		links: planLinks(scanned.links),
-		images: planImages(scanned.images.map((image) => image.src)),
+		...planImages([...scanned.images.map((image) => image.src), ...scanned.backgrounds]),
 	};
 }
 
@@ -294,6 +294,7 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 		linksCheck(input, scan),
 		linkSyntaxCheck(input, scan),
 		imageLoadCheck(input, scan),
+		imageFormatCheck(input, scan),
 		imageAltCheck(input, scan),
 		imageWidthCheck(input, scan),
 		contrastCheck('contrastLight', lightContrastItems(input.blocks, input.theme)),

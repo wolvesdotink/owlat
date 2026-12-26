@@ -143,6 +143,83 @@ describe('planTodaysSlice — resuming across days', () => {
 	});
 });
 
+describe('planTodaysSlice — how long the plan is', () => {
+	/** Day three of six: 5 000 went out on each of the first two days. */
+	const DAY_THREE: SendPlanState = {
+		...NO_PLAN,
+		planDayKey: TODAY,
+		enqueuedToday: 0,
+		planDayIndex: 2,
+		planTotalDays: 6,
+	};
+
+	it('counts the days already behind it, not only the ones left', () => {
+		const slice = planTodaysSlice({
+			state: DAY_THREE,
+			remaining: exact(20_000),
+			capacityByDay: [5_000, 5_000, 5_000, 5_000],
+			now: NOON,
+		});
+		expect(slice.dayIndex).toBe(2);
+		expect(slice.totalDays).toBe(6);
+	});
+
+	it('keeps its length once today’s slice is out', () => {
+		const slice = planTodaysSlice({
+			state: { ...DAY_THREE, enqueuedToday: 5_000 },
+			remaining: exact(15_000),
+			capacityByDay: [5_000, 5_000, 5_000, 5_000],
+			now: NOON,
+		});
+		expect(slice.totalDays).toBe(6);
+	});
+});
+
+describe('planTodaysSlice — mail still waiting from earlier days', () => {
+	const YESTERDAY: SendPlanState = {
+		...NO_PLAN,
+		planDayKey: TODAY,
+		enqueuedToday: 5_000,
+		planDayIndex: 0,
+	};
+
+	it('takes its share of a new day’s cap before new mail does', () => {
+		const slice = planTodaysSlice({
+			state: YESTERDAY,
+			remaining: exact(15_000),
+			capacityByDay: [5_000, 5_000, 5_000, 5_000],
+			carriedOver: 2_000,
+			now: NOON + DAY,
+		});
+		expect(slice.enqueuedToday).toBe(2_000);
+		expect(slice.remainingToday).toBe(3_000);
+		// 3 000 today, then 5 000, 5 000 and 2 000: day two of five.
+		expect(slice.totalDays).toBe(5);
+	});
+
+	it('adds nothing while it fills the whole cap', () => {
+		const slice = planTodaysSlice({
+			state: YESTERDAY,
+			remaining: exact(15_000),
+			capacityByDay: [5_000, 5_000],
+			carriedOver: 5_000,
+			now: NOON + DAY,
+		});
+		expect(slice.isDayExhausted).toBe(true);
+	});
+
+	it('is only read on a new day', () => {
+		const slice = planTodaysSlice({
+			state: YESTERDAY,
+			remaining: exact(15_000),
+			capacityByDay: [6_000, 5_000],
+			carriedOver: 3_000,
+			now: NOON,
+		});
+		expect(slice.enqueuedToday).toBe(5_000);
+	});
+});
+
 describe('planTodaysSlice — a capacity change mid-plan', () => {
 	it('re-lengthens the plan when capacity shrinks', () => {
 		const before = planTodaysSlice({

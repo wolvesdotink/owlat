@@ -1018,7 +1018,7 @@ describe('dark mode overrides', () => {
 			}),
 		]);
 		expect(wide).toMatch(
-			/style="[^"]*--dark-bg:#1e1e1e;--dark-text:#FFE98A;"[^>]* class="owlat-dark-bg owlat-dark-text"/
+			/style="[^"]*--dark-bg:#1e1e1e;--dark-text:#FFE98A;"[^>]* class="owlat-dark-bg owlat-dark-bg-1e1e1e owlat-dark-text owlat-dark-text-ffe98a"/
 		);
 	});
 

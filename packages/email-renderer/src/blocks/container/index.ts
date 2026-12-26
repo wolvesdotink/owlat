@@ -33,8 +33,6 @@ import {
 } from '../../helpers/validation';
 import { darkRulesSupport, roundedCorners, vmlBackgroundImage } from '../../helpers/clientSupport';
 
-const VARIABLES_DROPPED = 'A block’s dark colors are CSS variables, which Outlook drops';
-
 const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'none'] as const;
 
 const paddingCss = (content: ContainerBlockContent): string =>
@@ -206,20 +204,9 @@ export const containerModule: BlockModule<'container'> = {
 		features: [
 			{
 				feature: 'Dark mode overrides',
-				description:
-					'Per-block dark background/text color via CSS custom properties and prefers-color-scheme',
-				support: {
-					...darkRulesSupport,
-					outlook365: 'none',
-					outlookNew: 'none',
-					outlookMac: 'none',
-				},
+				description: 'Per-block dark background/text color shown in dark mode',
+				support: darkRulesSupport,
 				canIEmailSlug: 'css-at-media-prefers-color-scheme',
-				canIEmailDifferences: {
-					outlook365: VARIABLES_DROPPED,
-					outlookNew: VARIABLES_DROPPED,
-					outlookMac: VARIABLES_DROPPED,
-				},
 				fallback: 'The light colors, or colors the client picks itself',
 				owlatHandled: true,
 			},

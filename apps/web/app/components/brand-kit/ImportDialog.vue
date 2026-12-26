@@ -6,6 +6,7 @@
  * applies the proposal, and the kit itself is saved from the page.
  */
 import { api } from '@owlat/api';
+import type { Id } from '@owlat/api/dataModel';
 import type { FunctionReturnType } from 'convex/server';
 import type { BrandLogoAsset } from '@owlat/shared/brandKitBlocks';
 
@@ -42,6 +43,8 @@ const logoOp = useBackendOperation(api.workspaces.brandKitImport.importLogo, {
 	label: () => t('dashboard.admin.instance.brandKit.import.logoOperation'),
 	inlineTarget: error,
 });
+
+const { toEmailPicture } = useEmailImageCopy();
 
 const COLOR_KEYS = [
 	['primaryColor', 'primary'],
@@ -103,11 +106,14 @@ async function apply() {
 			error.value = errorText(result.result.error);
 			return;
 		}
-		selection.logo = {
-			url: result.result.value.url,
-			storageId: result.result.value.storageId,
-			mediaAssetId: result.result.value.mediaAssetId,
-		};
+		const { url: logoUrl, storageId, mediaAssetId, filename, mimeType } = result.result.value;
+		selection.logo = await toEmailPicture({
+			url: logoUrl,
+			storageId: storageId as Id<'_storage'>,
+			mediaAssetId,
+			filename,
+			mimeType,
+		});
 	}
 	emit('apply', selection);
 	open.value = false;

@@ -97,7 +97,7 @@ export interface EmailBuilderHandlers {
 		 */
 		save?: (block: { name: string; content: EditorBlock[] }) => Promise<void>;
 	};
-	/** Error callback for surfacing upload failures and other errors to the host app (optional) */
+	/** Shows the author what went wrong, such as pictures a paste left out (optional) */
 	onError?: (message: string) => void;
 }
 

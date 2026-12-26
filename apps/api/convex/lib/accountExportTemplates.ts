@@ -20,9 +20,13 @@ type AccountExportMediaAsset = {
 };
 
 type TemplateExportContext = {
-	authorizedAssets: ReadonlyMap<string, string>;
+	authorizedAssets: ReadonlySet<string>;
 	decodedMediaBytes: number;
 };
+
+/** One file of an asset: a picture and its email copy are two files of one. */
+const authorizationKey = (mediaAssetId: string, storageId: string) =>
+	`${mediaAssetId}:${storageId}`;
 
 function authorizedStorageId(
 	context: TemplateExportContext,
@@ -30,7 +34,9 @@ function authorizedStorageId(
 	storageId: unknown
 ): string | undefined {
 	if (typeof mediaAssetId !== 'string' || typeof storageId !== 'string') return undefined;
-	return context.authorizedAssets.get(mediaAssetId) === storageId ? storageId : undefined;
+	return context.authorizedAssets.has(authorizationKey(mediaAssetId, storageId))
+		? storageId
+		: undefined;
 }
 
 async function storedContent(
@@ -267,8 +273,8 @@ function templateExportContext(
 	authorizedAssets: readonly AccountExportMediaAsset[]
 ): TemplateExportContext {
 	return {
-		authorizedAssets: new Map(
-			authorizedAssets.map((asset) => [asset.mediaAssetId, asset.storageId])
+		authorizedAssets: new Set(
+			authorizedAssets.map((asset) => authorizationKey(asset.mediaAssetId, asset.storageId))
 		),
 		decodedMediaBytes: 0,
 	};

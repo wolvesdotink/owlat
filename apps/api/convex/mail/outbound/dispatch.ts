@@ -162,7 +162,7 @@ type ContentUpload = { contentId: string } | { status: number | null; detail: st
 const decodeUploadAnswer = validatorDecoder(v.object({ contentId: v.string() }));
 
 /** Store the finished message with the MTA for the posts of these recipients. */
-async function uploadContent(
+export async function uploadContent(
 	mta: MtaConfig,
 	raw: Buffer,
 	messageIds: string[],

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue';
-import { emailLinkColor, sanitizeEditorHtml, type BlockFrame } from '@owlat/email-renderer';
+import {
+	emailLinkColor,
+	innerHeadingFont,
+	sanitizeEditorHtml,
+	type BlockFrame,
+} from '@owlat/email-renderer';
 import type {
 	EditorBlock,
 	EmailTheme,
@@ -8,6 +13,7 @@ import type {
 	TextBlockContent,
 	SlashCommand,
 } from '../../types';
+import { isHeadingBlock } from '../../utils/blocks';
 import { EDITABLE_MARK } from '../../utils/canvasFragment';
 import { useSlashCommands } from '../../composables/useSlashCommands';
 import {
@@ -17,6 +23,8 @@ import {
 } from '../../composables/useVariableTrigger';
 import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { useRichText } from '@owlat/ui/composables/useRichText';
+import { useTextClipboard } from '../../composables/useTextClipboard';
+import { lockChips } from '../../utils/textClipboard';
 import SlashCommandMenu, { orderSlashCommands, SLASH_MENU_ID } from './SlashCommandMenu.vue';
 import VariablePickerMenu from './VariablePickerMenu.vue';
 import RenderedText from './RenderedText.vue';
@@ -47,6 +55,10 @@ let blurTimeout: ReturnType<typeof setTimeout> | null = null;
 // link-dialog emission, and strikethrough remain local — they're specific
 // to the campaign-builder context.
 const richText = useRichText({ editorRef: editorEl });
+const clipboard = useTextClipboard({
+	editorEl,
+	inlineOnly: () => isHeadingBlock(props.block),
+});
 
 // Slash commands
 const slashCommands = useSlashCommands();
@@ -83,6 +95,7 @@ const variablePicker = useVariableTrigger({
 
 function handleInput() {
 	if (!editorEl.value) return;
+	lockChips(editorEl.value);
 
 	// Variable triggers take precedence, but only while the slash menu is closed.
 	if (!slashCommands.isOpen.value && variablePicker.detect()) return;
@@ -305,7 +318,11 @@ defineExpose({
 				ref="editorEl"
 				class="outline-none cursor-text min-h-[1lh]"
 				data-inline-text
-				:style="{ '--eb-link-color': emailLinkColor(theme) }"
+				:style="{
+					'--eb-link-color': emailLinkColor(theme),
+					'--eb-heading-font':
+						innerHeadingFont(block.content as TextBlockContent, theme) ?? 'inherit',
+				}"
 				contenteditable="true"
 				role="textbox"
 				aria-multiline="true"
@@ -328,6 +345,9 @@ defineExpose({
 				@focus="handleFocus"
 				@keydown="handleKeydown"
 				@input="handleInput"
+				@copy="clipboard.onCopy"
+				@cut="clipboard.onCopy"
+				@paste="clipboard.onPaste"
 			/>
 		</RenderedText>
 		<SlashCommandMenu
@@ -360,6 +380,7 @@ defineExpose({
 [data-inline-text] :is(h1, h2, h3, h4, h5, h6) {
 	margin: 0;
 	padding: 0;
+	font-family: var(--eb-heading-font);
 }
 [data-inline-text] a {
 	color: var(--eb-link-color);

@@ -177,6 +177,8 @@ export interface SendPlanCapacity {
 	readonly plannedTotal: number | null;
 	readonly isPlannedTotalLowerBound?: boolean;
 	readonly isPlannedTotalCounted: boolean;
+	/** The campaign's mail still waiting from earlier days, when it was counted. */
+	readonly carriedOver?: number;
 }
 
 /**

@@ -56,6 +56,7 @@ function row(campaign: Partial<DecoratedRow['campaign']>): DecoratedRow {
 		variantA: null,
 		variantB: null,
 		spark: [],
+		sendPlan: null,
 	};
 }
 
@@ -133,6 +134,33 @@ describe('a campaign that paused itself', () => {
  * editor's in-place note offers. A member, who cannot open that admin page,
  * gets the Review action instead.
  */
+describe('a send that runs over several days', () => {
+	const sending = (plan: Partial<NonNullable<DecoratedRow['sendPlan']>> | null): string =>
+		mountRow({
+			...row({ status: 'sending', scheduledAt: undefined }),
+			sendPlan: plan && {
+				day: 2,
+				totalDays: 6,
+				isTotalLowerBound: false,
+				isTruncated: false,
+				...plan,
+			},
+		}).text();
+
+	it('says which day it is on and how long it will take', () => {
+		expect(sending({})).toContain('Day 2 of about 6');
+	});
+
+	it('quotes a partly counted or cut-off plan as the bound it is', () => {
+		expect(sending({ isTotalLowerBound: true })).toContain('Day 2 of at least 6');
+		expect(sending({ isTruncated: true })).toContain('Day 2 of more than 6');
+	});
+
+	it('adds nothing to a send that finishes the same day', () => {
+		expect(sending(null)).not.toContain('Day');
+	});
+});
+
 describe('a refused scheduled start', () => {
 	const refused = (): DecoratedRow => ({
 		...row({

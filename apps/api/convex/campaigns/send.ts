@@ -26,6 +26,7 @@ import {
 	needsSendTimePlanning,
 	planSendTimes,
 	shouldCountAudience,
+	shouldCountCarriedOver,
 } from './pageDecision';
 // Campaign send orchestrator (module) — the single live action that takes a
 // campaign from `draft|scheduled|sending` through content scan, archive,
@@ -287,15 +288,19 @@ export const resolveCampaignPage = internalAction({
 		}
 
 		// THE MULTI-DAY SEND PLAN: today's capacity slice, or a park until the
-		// next cap window (see `decideHopPlan`).
+		// next cap window (see `decideHopPlan`). One clock for all of it: a hop that
+		// crosses midnight must not count one day's mail against the other's cap.
+		const now = Date.now();
 		const hop = decideHopPlan({
 			job,
 			capacity: await ctx.runQuery(internal.campaigns.sendPlanQueries.getSendPlanCapacity, {
 				audience: job.audience,
+				now,
 				countAudienceSize: shouldCountAudience(job),
+				...(shouldCountCarriedOver(job, now) ? { countCarriedOverFor: campaignId } : {}),
 			}),
 			fullPageSize: SEND_PAGE_SIZE,
-			now: Date.now(),
+			now,
 		});
 		if (hop.kind === 'park') {
 			// `recordSendPlanDay` owns the `updatedAt` touch, so there is no

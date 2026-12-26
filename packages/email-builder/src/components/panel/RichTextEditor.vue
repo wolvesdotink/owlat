@@ -4,6 +4,8 @@ import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRichText } from '@owlat/ui/composables/useRichText';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import type { Variable } from '../../types';
+import { useTextClipboard } from '../../composables/useTextClipboard';
+import { lockChips } from '../../utils/textClipboard';
 import { insertVariableChip, useVariableTrigger } from '../../composables/useVariableTrigger';
 import {
 	BoldIcon,
@@ -20,6 +22,8 @@ const { t, label } = useBuilderI18n();
 
 const props = defineProps<{
 	value: string;
+	/** One line of text with marks, such as a heading: a paste adds no paragraphs or lists. */
+	inlineOnly?: boolean;
 	variables?: Variable[];
 }>();
 
@@ -36,6 +40,7 @@ const showVariableMenu = ref(false);
 // Formatting (toolbar and Cmd/Ctrl+B/I/U/K) shares the Range-based helpers the
 // canvas inline editor uses; Cmd/Ctrl+K and the Link button prompt for the URL.
 const richText = useRichText({ editorRef, onChange: emitHtml });
+const clipboard = useTextClipboard({ editorEl: editorRef, inlineOnly: () => props.inlineOnly });
 
 // Inline variable picker, triggered by "{{" or "@".
 const variablePicker = useVariableTrigger({
@@ -87,6 +92,7 @@ function emitHtml() {
 }
 
 function handleInput() {
+	if (editorRef.value) lockChips(editorRef.value);
 	emitHtml();
 	nextTick(() => variablePicker.detect());
 }
@@ -296,6 +302,9 @@ function handleSourceInput(event: Event) {
 			:aria-label="t('builder.richText.content')"
 			@input="handleInput"
 			@keydown="handleKeydown"
+			@copy="clipboard.onCopy"
+			@cut="clipboard.onCopy"
+			@paste="clipboard.onPaste"
 			@blur="variablePicker.close"
 		/>
 

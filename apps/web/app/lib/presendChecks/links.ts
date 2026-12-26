@@ -89,10 +89,22 @@ export function planLinks(links: readonly ScannedLink[]): LinkPlan {
 	return { probes, malformed, notProbed };
 }
 
-/** The image URLs to measure: web images only, deduplicated, capped. */
-export function planImages(sources: readonly string[]): string[] {
-	const unique = [...new Set(sources.map((src) => src.trim()))].filter(
-		(src) => isWeb(src) && !hasMergeTag(src) && src.length <= MAX_URL_CHARS
-	);
-	return unique.slice(0, MAX_PROBED_IMAGES);
+export interface ImagePlan {
+	/** The image URLs to measure: web images only, deduplicated, capped. */
+	images: string[];
+	/** The rest: personalized, too long or over the cap. */
+	imagesNotProbed: string[];
+}
+
+export function planImages(sources: readonly string[]): ImagePlan {
+	const images: string[] = [];
+	const imagesNotProbed: string[] = [];
+	for (const src of new Set(sources.map((source) => source.trim()))) {
+		if (hasMergeTag(src)) imagesNotProbed.push(src);
+		else if (!isWeb(src)) continue;
+		else if (src.length > MAX_URL_CHARS || images.length >= MAX_PROBED_IMAGES) {
+			imagesNotProbed.push(src);
+		} else images.push(src);
+	}
+	return { images, imagesNotProbed };
 }

@@ -238,12 +238,13 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	// The minted blob is inert until a gated mutation references it, but an
 	// unbounded mint loop still fills `_storage` with orphaned bytes the
 	// instance pays for. Cap per-user; roomy enough that interactive multi-file
-	// uploads never hit it.
+	// uploads never hit it. A picture in a format some mail apps do not show
+	// takes two: the file and its copy for emails.
 	storageUpload: {
 		kind: 'token bucket',
-		rate: 20,
+		rate: 40,
 		period: MINUTE,
-		capacity: 40,
+		capacity: 80,
 	},
 
 	// The public booking page (`/booking/*`, see booking/publicHttp.ts), keyed

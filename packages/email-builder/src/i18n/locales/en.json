@@ -501,6 +501,9 @@
 				"help": "Ticked columns are hidden on phones. One column always stays visible."
 			}
 		},
+		"paste": {
+			"droppedImages": "A picture in the pasted text was left out. Add it with an image block. | {count} pictures in the pasted text were left out. Add them with image blocks."
+		},
 		"richText": {
 			"formatting": "Text formatting",
 			"insertVariable": "Insert variable",

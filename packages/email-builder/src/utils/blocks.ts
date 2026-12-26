@@ -11,6 +11,7 @@ import type {
 	CommonBlockProperties,
 	ImageBlockContent,
 	ImageUploadResult,
+	TextBlockContent,
 } from '../types';
 import {
 	defaultPadding,
@@ -76,6 +77,10 @@ export const createBlock = (type: BlockType, theme?: EmailTheme): EditorBlock =>
 		content: createDefaultContent(type, theme),
 	} as EditorBlock;
 };
+
+/** A text Block that is one heading: its content is a line of text, without blocks in it. */
+export const isHeadingBlock = (block: Pick<EditorBlock, 'type' | 'content'>): boolean =>
+	block.type === 'text' && /^h[1-6]$/.test((block.content as TextBlockContent).blockType);
 
 /**
  * Pair an uploaded image's render URL with its durable storage identity.

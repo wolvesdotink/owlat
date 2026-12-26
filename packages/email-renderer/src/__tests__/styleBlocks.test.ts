@@ -4,6 +4,7 @@ import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import { registerBlock, unregisterBlock } from '../blocks';
 import { blockFixtures } from '../preview/fixtures';
 import { renderEmailHtml } from '../renderer';
+import { sanitizeCss } from '../sanitize';
 import type { RenderContext, RenderOptions } from '../types';
 
 /** The contents of the `<style>` elements in `<head>`, the only ones Gmail reads. */
@@ -139,6 +140,59 @@ describe('the style elements of an email', () => {
 	});
 });
 
+describe('the dark colours of single blocks', () => {
+	const dark = (id: string, colors: Record<string, string>): EditorBlock =>
+		({ ...text, id, content: { ...text.content, ...colors } }) as EditorBlock;
+	const manyColors = Array.from({ length: 40 }, (_, i) =>
+		dark(`b${i}`, { darkTextColor: `#ff00${(i + 16).toString(16)}` })
+	);
+
+	it('has one set of rules per colour, however it is written', () => {
+		const [, second] = headStyles([
+			dark('a', { darkBackgroundColor: 'navy', darkTextColor: '#FFE98A' }),
+			dark('b', { darkBackgroundColor: '#000080', darkTextColor: 'rgb(255 233 138)' }),
+			dark('c', { darkTextColor: '#fffc' }),
+		]) as [string, string];
+		expect(second.match(/\{background-color:#000080!important\}/g)).toHaveLength(2);
+		expect(second.match(/\{color:#ffe98a!important\}/g)).toHaveLength(2);
+		expect(second).toContain('.owlat-dark-text-rgba_255_255_255_0_8_,');
+	});
+
+	it.each([
+		'{{color}}',
+		'canvas',
+		'rgb(1,2',
+		'red}a{color:red',
+		'</style><b>',
+		'oklch(70% 0.1 200)',
+	])('writes no rules for %s', (value) => {
+		const colors = { darkBackgroundColor: value, darkTextColor: value };
+		expect(headStyles([dark('a', colors)])).toEqual(headStyles([text]));
+	});
+
+	it('never pushes author CSS out of the space Gmail reads', () => {
+		const customCss = `.a{color:red}/*${'x'.repeat(6_000)}*/`;
+		const styles = headStyles(manyColors, { customCss });
+		expect(styles.join('').length).toBeLessThanOrEqual(GMAIL_CSS_LIMIT_CHARS);
+		expect(styles.at(-1)).toBe(customCss);
+		expect(styles[1]).toContain('{color:#ff0010!important}');
+		expect(styles[1]).not.toContain('{color:#ff0037!important}');
+	});
+
+	it('leaves author rules their place when only their web fonts are over the limit', () => {
+		const rules = `.a{color:red}/*${'x'.repeat(10_000)}*/`;
+		const fontFace = `@font-face{font-family:A;src:url(https://example.com/${'a'.repeat(1_500)}.woff2)}`;
+		const styles = headStyles(manyColors, { customCss: rules + fontFace });
+		expect(styles[2]).toContain('.a{color:red}');
+		expect(styles.slice(0, 3).join('').length).toBeLessThanOrEqual(GMAIL_CSS_LIMIT_CHARS);
+	});
+
+	it('are written out when author CSS alone is over the limit', () => {
+		const customCss = `/*${'x'.repeat(GMAIL_CSS_LIMIT_CHARS)}*/`;
+		expect(headStyles(manyColors, { customCss })[1]).toContain('{color:#ff0010!important}');
+	});
+});
+
 describe('the outermost layout table', () => {
 	const outerTable = (options?: RenderOptions) =>
 		/<center>(<table[^>]*>)/.exec(renderEmailHtml([text], options))![1]!;
@@ -150,5 +204,83 @@ describe('the outermost layout table', () => {
 		const dark = headStyles([text])[1]!;
 		const query = dark.slice(dark.indexOf('@media (prefers-color-scheme:dark){'));
 		expect(query).toMatch(/^[^{]*\{\n[^{}]*\.body-bg[^{}]*\{background-color:#121212!important\}/);
+	});
+});
+
+describe('custom CSS', () => {
+	it.each([
+		'</style><script>alert(1)</script>',
+		'<</style>/style><script>alert(1)</script>',
+		'<</STYLE\n>/STYLE ><script>alert(1)</script>',
+		'<<<style>/style>/style><script>alert(1)</script>',
+		'<@import x;/style><script>alert(1)</script>',
+		'<expression(x)/style><script>alert(1)</script>',
+		'<behavior:x;/style><script>alert(1)</script>',
+		'\\</style\\><script>alert(1)</script>',
+	])('cannot close its element: %s', (customCss) => {
+		for (const minify of [false, true]) {
+			const html = renderEmailHtml([text], { customCss, minify });
+			expect(html.match(/<\/style/gi)).toHaveLength(
+				renderEmailHtml([text], { minify }).match(/<\/style/gi)!.length + 1
+			);
+			expect(html).toMatch(/<\/style><\/head>/);
+		}
+	});
+
+	it.each([
+		['@import', '@import url(https://example.com/a.css);'],
+		['@import', '@import"https://example.com/a.css";'],
+		['@import', '@import/**/"https://example.com/a.css";'],
+		['@import', '@imp@import x;ort url(https://example.com/a.css);'],
+		['@import', '@importexpression(x) url(https://example.com/a.css);'],
+		['@import', '@\\69mport "https://example.com/a.css";'],
+		['@import', '@IMPOR\\000054 "https://example.com/a.css";'],
+		['@import', '@i\\mport "https://example.com/a.css";'],
+		['@import', '@i\\6<style>dport "https://example.com/a.css";'],
+		['expression(', 'a{width:expression(alert(1))}'],
+		['expression(', 'a{width:expexpression()ression(alert(1))}'],
+		['expression(', 'a{width:e\\78 pression(alert(1))}'],
+		['expression(', 'a{width:expression/**/(alert(1))}'],
+		['behavior:', 'a{behavior:url(x.htc)}'],
+		['behavior:', 'a{behav@import x;ior:url(x.htc)}'],
+		['behavior:', 'a{be\\68 avior:url(x.htc)}'],
+		['behavior:', 'a{behavior/**/:url(x.htc)}'],
+		['-moz-binding:', 'a{-moz-bin-moz-binding:x;ding:url(x.xml)}'],
+		['javascript:', 'a{background:url("java\\73 cript:alert(1)")}'],
+		['javascript:', 'a{background:u\\72l(javascript:alert(1))}'],
+	])('holds no %s after %s', (blocked, css) => {
+		const plain = sanitizeCss(css)
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\\([\da-f]{1,6})\s?|\\(.)/gi, (_escape, hex?: string, char?: string) =>
+				hex ? String.fromCodePoint(parseInt(hex, 16)) : char!
+			);
+		expect(plain.toLowerCase()).not.toContain(blocked);
+	});
+
+	it('holds no blocked name put together by moving its web fonts out', () => {
+		const customCss = 'a{behavior@font-face{}:url(x.htc);width:expression@font-face{}(1)}';
+		const html = renderEmailHtml([text], { customCss });
+		expect(html).not.toMatch(/behavior\s*:|expression\s*\(/);
+	});
+
+	it.each([
+		'.a{color:red}\n.a>.b~c+d{content:"a > b"}',
+		'@media (400px<=width<=700px){.a{color:red}}',
+		'@media (width < 600px){.a{color:red}}',
+		'@media (400px<width){.a{color:red}}',
+		'@supports not (display:grid){.a{float:left}}',
+		'.a::before{content:"1 < 2 <b> \\201C \\"x\\" \\\\"}',
+		'html{scroll-behavior:smooth;overscroll-behavior:none;color:red}',
+		'.behavior:hover,.import,#behavior:hover{color:red}',
+		'.\\31 0px,.w-1\\/2,.md\\:flex{width:50%\\9}',
+		'<!-- .a{color:red} -->',
+		'/* @head-only */ .a{background:url("https://example.com/import.png?a=1&b=2")}',
+	])('stays as written: %s', (css) => {
+		expect(sanitizeCss(css)).toBe(css);
+	});
+
+	it('loses the element tags pasted with it, and shows a closing tag in a string', () => {
+		expect(sanitizeCss('<style type="text/css">.a{color:red}</style>')).toBe('.a{color:red}');
+		expect(sanitizeCss('.a{content:"</b>"}')).toBe('.a{content:"\\3c /b>"}');
 	});
 });

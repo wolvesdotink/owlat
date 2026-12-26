@@ -5,6 +5,7 @@ import { useLocalized } from '~/composables/useLocalized';
 import { useFormat } from '~/composables/useFormat';
 import { useNow } from '~/composables/useNow';
 import { formatNumber } from '~/utils/formatters';
+import { sendPlanLength } from '~/lib/campaignSendPlan';
 import { blockerFromStartRefusal, type StoredStartRefusal } from '~/lib/campaignRefusal';
 import {
 	activeStartHold,
@@ -121,6 +122,12 @@ const metaLine = computed(() => {
 	}
 	// The status chip already names these states; the meta line only adds
 	// detail it does not carry.
+	if (c.status === 'sending' && row.sendPlan) {
+		return t(`${meta}.sendingDay.${sendPlanLength(row.sendPlan)}`, {
+			day: row.sendPlan.day,
+			totalDays: row.sendPlan.totalDays,
+		});
+	}
 	if (c.status === 'sending' || c.status === 'cancelled') return '';
 	if (c.status === 'sent') {
 		const recipients = c.statsDelivered ?? c.statsSent ?? 0;

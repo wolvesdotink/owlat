@@ -32,18 +32,22 @@ import { scheduleCampaignReminder } from '../marketing/noticeEvents';
 async function assertSchedulable(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>,
-	scheduledAt: number
+	scheduledAt: number,
+	sendOverDays: boolean | undefined
 ): Promise<void> {
 	// Bootstrap the curated list from the org default before pre-flight so an
 	// upgraded deployment (empty list, toggle off) can still schedule from its
 	// own default address instead of failing `sender_not_allowed`.
 	await seedDefaultSenderIfNeeded(ctx);
 
-	const preflight = await validateReadyToSend(ctx, campaign, { scheduledAt });
+	const preflight = await validateReadyToSend(ctx, campaign, {
+		scheduledAt,
+		acceptMultiDayPlan: sendOverDays === true,
+	});
 	if (!preflight.ok) {
 		// Carry the structured refusal (and, for a capacity refusal, the
-		// multi-day plan) so the client can offer "send over N days" as a
-		// first-class choice instead of just showing prose.
+		// multi-day plan) so the client can offer "send over N days", which
+		// repeats the call with `sendOverDays`.
 		throwInvalidState(preflight.message, preflightErrorData(preflight));
 	}
 }
@@ -74,6 +78,11 @@ function assertSendTimeOptimizationAllowed(
 
 // `null` turns optimization off on reschedule; omitted leaves it as stored.
 const sendTimeOptimizationArg = v.optional(v.union(v.null(), sendTimeOptimizationValidator));
+
+// The answer to a capacity refusal: send the campaign over as many days as the
+// warm-up needs. Not stored, because a later reschedule meets another capacity
+// and has to ask again.
+const sendOverDaysArg = v.optional(v.boolean());
 
 interface SchedulingOptions {
 	useRecipientTimezone?: boolean;
@@ -137,6 +146,7 @@ export const reschedule = campaignsMutation({
 		scheduledHour: v.optional(v.number()),
 		scheduledMinute: v.optional(v.number()),
 		sendTimeOptimization: sendTimeOptimizationArg,
+		sendOverDays: sendOverDaysArg,
 	},
 	handler: async (ctx, args, session) => {
 		requirePermission(
@@ -163,7 +173,7 @@ export const reschedule = campaignsMutation({
 
 		// The same pre-flight as `schedule`, anchored at the new start: capacity,
 		// sender allow-list, domain verification and the future-time check.
-		await assertSchedulable(ctx, campaign, args.scheduledAt);
+		await assertSchedulable(ctx, campaign, args.scheduledAt, args.sendOverDays);
 
 		// Reschedule is a "stay in scheduled, replace scheduledAt" operation, not a
 		// status transition. We don't cancel the original hop; instead
@@ -244,6 +254,7 @@ export const schedule = campaignsMutation({
 		scheduledHour: v.optional(v.number()),
 		scheduledMinute: v.optional(v.number()),
 		sendTimeOptimization: sendTimeOptimizationArg,
+		sendOverDays: sendOverDaysArg,
 	},
 	handler: async (ctx, args, session) => {
 		// Deliberately NOT requireDraftCampaign: scheduling is gated on the
@@ -263,7 +274,7 @@ export const schedule = campaignsMutation({
 		const sendTimeOptimization = args.sendTimeOptimization ?? undefined;
 		assertSendTimeOptimizationAllowed(campaign, sendTimeOptimization, args.useRecipientTimezone);
 
-		await assertSchedulable(ctx, campaign, args.scheduledAt);
+		await assertSchedulable(ctx, campaign, args.scheduledAt, args.sendOverDays);
 
 		const outcome = await ctx.runMutation(internal.campaigns.lifecycle.transition, {
 			campaignId: args.campaignId,

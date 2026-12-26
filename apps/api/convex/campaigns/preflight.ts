@@ -101,6 +101,14 @@ export interface PreflightOptions {
 	 */
 	checkCapacity?: boolean;
 	/**
+	 * The operator chose to send over several days, so a capacity refusal whose
+	 * schedule reaches everyone passes: the walker paces the audience one cap
+	 * window at a time, and each message's delivery deadline starts on the day it
+	 * is queued. A schedule cut off at `MAX_PLAN_DAYS` names no finish anyone
+	 * could have accepted and still refuses.
+	 */
+	acceptMultiDayPlan?: boolean;
+	/**
 	 * Run the built-in mail server check (default `true`). The orchestrator's
 	 * re-check of a send that already started (`validateReadyToSendQuery`)
 	 * passes `false`: that campaign is `sending` with no send job yet, nothing
@@ -328,7 +336,9 @@ export async function validateReadyToSend(
 			now,
 			...(options.scheduledAt !== undefined ? { startsAt: options.scheduledAt } : {}),
 		});
-		if (!capacity.fits) return capacityRefusal(capacity.schedule);
+		if (!capacity.fits && !(options.acceptMultiDayPlan && !capacity.schedule.truncated)) {
+			return capacityRefusal(capacity.schedule);
+		}
 	}
 
 	return { ok: true };

@@ -109,6 +109,19 @@ export function capacityScheduleHeadline(plan: CampaignCapacitySchedulePlan): Ca
 	return { key: `shared.campaignCapacityRefusal.headline.over.${plural}`, params };
 }
 
+/**
+ * The button that accepts the schedule. Not offered for a truncated plan, so it
+ * only knows the headline's other two readings.
+ */
+export function capacityAcceptLabel(plan: CampaignCapacitySchedulePlan): CapacityMessage {
+	const reading = plan.audienceUnderCounted ? 'atLeast' : 'over';
+	const plural = plan.days === 1 ? 'one' : 'other';
+	return {
+		key: `shared.campaignCapacityRefusal.accept.${reading}.${plural}`,
+		params: { days: plan.days },
+	};
+}
+
 /** One UTC day, in ms. The backend slices the schedule on UTC day boundaries. */
 export const CAPACITY_DAY_MS = 86_400_000;
 

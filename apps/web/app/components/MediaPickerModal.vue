@@ -110,11 +110,48 @@ const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useDropZone(
 	void handleUploadAndSelect(files);
 });
 
-const selectAsset = (asset: (typeof assets.value)[0]) => {
-	emit('select', {
+// A picker for pictures only fills an email, where a format some mail apps do
+// not show is replaced by its copy. One for any file attaches the file itself.
+const { needsConversion, toEmailPicture } = useEmailImageCopy();
+/** The library picture being converted; the others wait. */
+const convertingId = ref<string | null>(null);
+
+// The host may open the picker again for another picture field while a pick or
+// an upload from before is still on its way, and that one is not for it.
+let closings = 0;
+let openings = 0;
+watch(
+	() => props.open,
+	(open) => {
+		if (open) {
+			openings += 1;
+			return;
+		}
+		closings += 1;
+		convertingId.value = null;
+	},
+	{ flush: 'sync' }
+);
+
+const selectAsset = async (asset: (typeof assets.value)[0]) => {
+	if (convertingId.value) return;
+	const original = {
 		url: asset.url,
 		storageId: asset.storageId as Id<'_storage'>,
 		mediaAssetId: asset._id,
+	};
+	let reference: StoredMediaReference = original;
+	if (!props.allowAllFiles) {
+		const picture = { ...asset, ...original };
+		const closed = closings;
+		if (needsConversion(picture)) convertingId.value = asset._id;
+		reference = await toEmailPicture(picture);
+		// Closed in the meantime: the picture is no longer wanted.
+		if (closings !== closed) return;
+		convertingId.value = null;
+	}
+	emit('select', {
+		...reference,
 		width: asset.width,
 		height: asset.height,
 		filename: asset.filename,
@@ -130,6 +167,7 @@ const handleUploadAndSelect = async (files: File[]) => {
 	// Upload, measure, register, resolve the URL and hand it over are one save:
 	// hold any slow-save episode open until the picked file is emitted.
 	const release = holdPendingWork();
+	const opened = openings;
 	let handedOver = false;
 	try {
 		const file = files[0]!;
@@ -161,8 +199,18 @@ const handleUploadAndSelect = async (files: File[]) => {
 			}
 		);
 		if (registered.ok) {
+			const reference = props.allowAllFiles
+				? registered.reference
+				: await toEmailPicture(
+						{ ...registered.reference, filename: file.name, mimeType: file.type },
+						file
+					);
+			handedOver = true;
+			// Opened for another field since. The picture is in the library. A picker
+			// for any file fills one list, so its upload is never for another field.
+			if (openings !== opened && !props.allowAllFiles) return;
 			emit('select', {
-				...registered.reference,
+				...reference,
 				width: dimensions?.width,
 				height: dimensions?.height,
 				filename: file.name,
@@ -170,7 +218,6 @@ const handleUploadAndSelect = async (files: File[]) => {
 				fileSize: file.size,
 			});
 			emit('update:open', false);
-			handedOver = true;
 		}
 	} finally {
 		release(handedOver);
@@ -243,8 +290,16 @@ const getFileIcon = (mimeType: string) => {
 					:key="asset._id"
 					type="button"
 					class="group relative aspect-square bg-checker border border-border-subtle rounded-lg overflow-hidden cursor-pointer transition-[border-color,box-shadow] hover:border-brand hover:ring-2 hover:ring-brand/30 focus-visible:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+					:disabled="convertingId !== null"
+					:aria-busy="convertingId === asset._id || undefined"
 					@click="selectAsset(asset)"
 				>
+					<span
+						v-if="convertingId === asset._id"
+						class="absolute inset-0 flex items-center justify-center bg-bg-base/70"
+					>
+						<UiSpinner size="md" />
+					</span>
 					<img
 						v-if="asset.mimeType?.startsWith('image/')"
 						:src="asset.url"

@@ -14,6 +14,7 @@ import { gradientFallback, gradientToCss } from './gradient';
 import { centredBox, omitFromOutlook } from '../outlook';
 import { MOBILE_ONLY_OPEN } from '../preheader';
 import { escapeAttr, escapeCss } from '../sanitize';
+import { blockDarkColor } from '../styles';
 
 // Re-exported from @owlat/shared so existing renderer call sites keep importing
 // it from here; the implementation is shared with the editor half of the
@@ -55,11 +56,23 @@ export const wrapMobileOnly = (html: string): string =>
 /**
  * Get CSS classes for responsive visibility, dark mode overrides, and custom CSS class.
  */
-const getBlockClasses = (block: EditorBlock): string[] => {
+const getBlockClasses = (block: EditorBlock, ctx: RenderContext): string[] => {
 	const c = block.content as CommonBlockProperties;
 	const classes = hidesOnMobile(block.content) ? [HIDE_ON_MOBILE_CLASS] : [];
-	if (c.darkBackgroundColor) classes.push('owlat-dark-bg');
-	if (c.darkTextColor) classes.push('owlat-dark-text');
+	const addDarkColor = (kind: 'background' | 'text', color: string): void => {
+		const literal = blockDarkColor(kind, color);
+		if (!literal) return;
+		classes.push(literal.className);
+		if (!ctx.darkColorRules.includes(literal.rules)) ctx.darkColorRules.push(literal.rules);
+	};
+	if (c.darkBackgroundColor) {
+		classes.push('owlat-dark-bg');
+		addDarkColor('background', c.darkBackgroundColor);
+	}
+	if (c.darkTextColor) {
+		classes.push('owlat-dark-text');
+		addDarkColor('text', c.darkTextColor);
+	}
 	if (c.cssClass && typeof c.cssClass === 'string') {
 		classes.push(escapeAttr(c.cssClass));
 	}
@@ -117,7 +130,7 @@ export const wrapSection = (
 	const bgColor = escapeCss(layout?.background ?? getSectionBackground(block.content));
 	const border = getSectionBorder(block);
 	const borderRadius = layout?.borderRadius ?? getSectionBorderRadius(block);
-	const classes = getBlockClasses(block);
+	const classes = getBlockClasses(block, ctx);
 	const c = block.content as CommonBlockProperties;
 	const isFullWidth = c.fullWidth === true;
 

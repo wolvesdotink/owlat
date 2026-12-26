@@ -315,8 +315,8 @@ describe('Convex -> MTA postbox intake bytes', () => {
 				mailboxAddress: 'me@owlat.test',
 				fromAddress: 'alice@external.example',
 				subject: 'Hello',
-				bodyText: 'plain body',
-				bodyHtml: '<p>hi</p>',
+				content: { html: '<p>hi</p>', text: 'plain body', files: [] },
+				since: 0,
 			},
 			'forward-target@elsewhere.example'
 		);

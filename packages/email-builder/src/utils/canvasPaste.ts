@@ -1,51 +1,39 @@
+import { plainTextToHtml } from '@owlat/ui/utils/pastedHtml';
+import { isEditableTarget } from './canvasListboxNav';
+import { pastedImage } from './textClipboard';
+
 /**
- * Routes a paste on the canvas: an image first, then rich HTML, then plain text
- * as paragraphs. Without an `image` handler a paste holding an image is left
- * untouched for the host, its HTML included, so it is not inserted twice.
+ * Routes a paste on the canvas: an image, rich HTML, or plain text as
+ * paragraphs. Without an `image` handler an image is left untouched for the
+ * host. An image pasted into the inline text editor becomes a Block too: the
+ * editor takes everything else and stops the event.
  */
 export function routeCanvasPaste(
 	event: ClipboardEvent,
 	handlers: { image?: (file: File) => void; html: (html: string) => void }
 ): void {
-	// Don't intercept paste inside contenteditable (inline text editors)
-	const target = event.target as HTMLElement;
-	if (target.isContentEditable || target.closest('[contenteditable="true"]')) return;
-
 	const data = event.clipboardData;
 	if (!data) return;
 
-	// 1. Image paste
-	const items = data.items;
-	if (items) {
-		for (let i = 0; i < items.length; i++) {
-			const item = items[i]!;
-			if (item.type.startsWith('image/')) {
-				if (!handlers.image) return;
-				event.preventDefault();
-				const file = item.getAsFile();
-				if (file) handlers.image(file);
-				return;
-			}
-		}
-	}
+	const target = event.target as HTMLElement;
+	const isInField = isEditableTarget(target) && !target.closest('[data-inline-text]');
+	if (isInField) return;
 
-	// 2. Rich HTML paste
-	const html = data.getData('text/html');
-	if (html) {
+	const image = pastedImage(data);
+	if (image) {
+		if (!handlers.image) return;
 		event.preventDefault();
-		handlers.html(html);
+		const file = image.getAsFile();
+		if (file) handlers.image(file);
 		return;
 	}
+	if (isEditableTarget(target)) return;
 
-	// 3. Plain text fallback
 	const text = data.getData('text/plain');
-	if (text?.trim()) {
-		event.preventDefault();
-		const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-		const wrapped = escaped
-			.split(/\n{2,}/)
-			.map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
-			.join('');
-		handlers.html(wrapped);
-	}
+	const html = data.getData('text/html') || (text?.trim() ? plainTextToHtml(text) : '');
+	if (!html) return;
+	event.preventDefault();
+	// A host that attaches pasted files would add the picture of the same text.
+	event.stopPropagation();
+	handlers.html(html);
 }

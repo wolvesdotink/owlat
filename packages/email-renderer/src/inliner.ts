@@ -274,6 +274,8 @@ export const inlineCss = (html: string): string => {
 		const declarations = rules
 			.filter((rule) => rule.declarations && matchesSelector(tagName, classNames, rule.selector))
 			.flatMap((rule) => rule.declarations.split(';'))
+			// The declarations go into a double-quoted `style` attribute.
+			.map((declaration) => declaration.replace(/"/g, '&quot;'))
 			.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
 			.filter((declaration) => declaration.prop);
 		declarationsByElement.set(key, declarations);
@@ -326,7 +328,7 @@ export const inlineCss = (html: string): string => {
 
 			if (styleMatch) {
 				// Replace existing style attribute
-				const newAttrs = attrs.replace(/style="[^"]*"/, `style="${mergedStyle}"`);
+				const newAttrs = attrs.replace(/style="[^"]*"/, () => `style="${mergedStyle}"`);
 				return `<${tagName}${newAttrs}>`;
 			} else {
 				// Add new style attribute

@@ -209,8 +209,10 @@ function ownedBlobs(table: (typeof TENANT_TABLES)[number], row: Doc<TableNames>)
 		}
 		case 'accountExportArtifacts':
 			return [(row as Doc<'accountExportArtifacts'>).storageId];
-		case 'mediaAssets':
-			return [(row as Doc<'mediaAssets'>).storageId];
+		case 'mediaAssets': {
+			const asset = row as Doc<'mediaAssets'>;
+			return [asset.storageId, ...(asset.emailCopy ? [asset.emailCopy.storageId] : [])];
+		}
 		case 'inboundMessages': {
 			const message = row as Doc<'inboundMessages'>;
 			return [

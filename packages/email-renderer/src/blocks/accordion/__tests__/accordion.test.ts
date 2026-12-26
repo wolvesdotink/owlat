@@ -38,6 +38,7 @@ const createCtx = (overrides?: Partial<RenderContext>): RenderContext => ({
 	assetBaseUrl: '',
 	responsiveRules: [],
 	globalRules: [],
+	darkColorRules: [],
 	warnings: [],
 	...overrides,
 });

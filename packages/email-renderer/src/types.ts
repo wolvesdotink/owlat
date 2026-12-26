@@ -178,6 +178,8 @@ export interface RenderContext {
 	responsiveRules: string[];
 	/** Collected global CSS rules injected into <style> block outside any media query */
 	globalRules: string[];
+	/** The rules of each distinct dark colour set on a block (`blockDarkColor` in `styles.ts`). */
+	darkColorRules: string[];
 	/** Link URL transform function for UTM/tracking rewriting */
 	linkTransform?: (url: string, context: { blockType: string; blockId: string }) => string;
 	/** Warnings emitted during rendering */

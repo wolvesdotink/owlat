@@ -1415,20 +1415,29 @@
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",
-				"dayOf": "Tag {day} von {totalDays}",
+				"dayOf": {
+					"about": "Tag {day} von etwa {totalDays}",
+					"atLeast": "Tag {day} von mindestens {totalDays}",
+					"moreThan": "Tag {day} von mehr als {totalDays}"
+				},
 				"enqueuedOfTotal": "{enqueued} von {total}",
 				"enqueuedSent": "{enqueued} gesendet",
-				"headline": "Versand über {days} Tage",
-				"headlineTruncated": "Versand über mehr als {days} Tage"
+				"headline": {
+					"about": "Versand über etwa {days} Tage",
+					"atLeast": "Versand über mindestens {days} Tage",
+					"moreThan": "Versand über mehr als {days} Tage"
+				}
 			},
 			"capacitySchedulePanel": {
 				"changeSendOptions": "Versandoptionen ändern",
-				"escape": "Um jetzt zu starten, verkleinere die Zielgruppe. Um die gesamte Zielgruppe zu behalten, plane die Kampagne für ein späteres Datum — sie wird dann an der größeren Kapazität gemessen, die du bis dahin hast.",
-				"intro": "Deine Versandkapazität wärmt sich noch auf, daher wird diese Zielgruppe über mehrere Tage verteilt statt auf einmal angeschrieben.",
+				"escape": "Du kannst auch die Zielgruppe verkleinern oder die Kampagne für ein späteres Datum planen, wenn deine Kapazität größer ist.",
+				"intro": "Deine Versandkapazität wärmt sich noch auf, daher kann diese Zielgruppe nicht auf einmal erreicht werden.",
 				"moreDays": "+{n} weiterer Tag | +{n} weitere Tage",
 				"recipients": "{count} Empfänger",
-				"truncated": "Nur die ersten {covered} Empfänger konnten mit deiner aktuellen Kapazität eingeplant werden. Verkleinere die Zielgruppe oder versende in Etappen.",
-				"underCounted": "Diese Zielgruppe ist größer, als wir sie genau gezählt haben, daher ist der Plan oben eine Untergrenze — der tatsächliche Versand kann länger dauern."
+				"truncated": "Nur die ersten {covered} Empfänger konnten mit deiner aktuellen Kapazität eingeplant werden, daher kann diese Kampagne noch nicht an alle gesendet werden.",
+				"underCounted": "Diese Zielgruppe ist größer, als wir genau zählen konnten, daher kann der Versand länger dauern als hier gezeigt.",
+				"preview": "Wenn du die Kampagne sendest oder planst, kannst du sie über diese Tage verteilen.",
+				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn nicht mehr abbrechen."
 			},
 			"changedSinceLastSend": {
 				"changed": "Geändert seit dem letzten Versand ({time})",
@@ -1454,7 +1463,12 @@
 					"variantsEven": "Die Varianten liegen gleichauf",
 					"sentAt": "Gesendet {at}",
 					"pausedComplaints": "{count} Spam-Beschwerden bei {sent} Nachrichten",
-					"pausedRefusals": "{count} von {sent} Nachrichten von der Adresse abgelehnt"
+					"pausedRefusals": "{count} von {sent} Nachrichten von der Adresse abgelehnt",
+					"sendingDay": {
+						"about": "Tag {day} von etwa {totalDays}",
+						"atLeast": "Tag {day} von mindestens {totalDays}",
+						"moreThan": "Tag {day} von mehr als {totalDays}"
+					}
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -1501,6 +1515,13 @@
 					"found": "Bilder ohne Alt-Text: {count}",
 					"pass": "Jedes Bild hat einen Alt-Text oder ist als dekorativ markiert."
 				},
+				"imageFormat": {
+					"fix": "Wähle das Bild noch einmal aus der Medienbibliothek, dann wandelt Owlat es um. Oder nimm ein PNG oder JPEG.",
+					"found": "Bilder, die manche Mail-Apps nicht anzeigen: {count}. Empfänger sehen dort ein leeres Feld.",
+					"pass": "Jede Mail-App zeigt die Bildformate in dieser E-Mail an.",
+					"pending": "Bildformate werden geprüft …",
+					"unread": "Bilder, deren Format nicht gelesen werden konnte: {count}."
+				},
 				"imageLoad": {
 					"found": "Bilder, die nicht laden oder sehr groß sind: {count}",
 					"none": "Keine gehosteten Bilder zu prüfen.",
@@ -1532,6 +1553,7 @@
 					"contrastDark": "Kontrast im Dark Mode",
 					"contrastLight": "Kontrast",
 					"imageAlt": "Alt-Text",
+					"imageFormat": "Bildformate",
 					"imageLoad": "Bilder",
 					"imageWidth": "Bildbreite",
 					"linkSyntax": "Link-Adressen",
@@ -1557,6 +1579,8 @@
 					"hashHref": "der Link zeigt auf „#“ und führt nirgendwohin",
 					"httpStatus": "die Website antwortet mit {status}",
 					"imageAtLeast": "über {size} MB, halte Bilder unter {limit} MB",
+					"imageFormat": "{format} wird hier nicht angezeigt: {apps}",
+					"imageFormatMost": "{format} wird in den meisten Mail-Apps nicht angezeigt",
 					"imageLarge": "{size} MB, halte Bilder unter {limit} MB",
 					"invalidMailto": "keine gültige E-Mail-Adresse",
 					"lowContrast": "Kontrast {ratio}:1, nötig sind {required}:1",
@@ -16336,17 +16360,27 @@
 		"campaignCapacityRefusal": {
 			"finish": {
 				"earliest": "Alle sind frühestens bis {day} erreicht.",
-				"exact": "Alle sind bis {day} erreicht."
+				"exact": "Alle sollten bis {day} erreicht sein."
 			},
 			"headline": {
 				"atLeast": {
-					"one": "Versand über mindestens {days} Tag",
-					"other": "Versand über mindestens {days} Tage"
+					"one": "Dieser Versand dauert mindestens {days} Tag",
+					"other": "Dieser Versand dauert mindestens {days} Tage"
 				},
-				"moreThan": "Versand über mehr als {days} Tage",
+				"moreThan": "Dieser Versand dauert mehr als {days} Tage",
 				"over": {
-					"one": "Versand über {days} Tag",
-					"other": "Versand über {days} Tage"
+					"one": "Dieser Versand dauert etwa {days} Tag",
+					"other": "Dieser Versand dauert etwa {days} Tage"
+				}
+			},
+			"accept": {
+				"atLeast": {
+					"one": "Über mindestens {days} Tag senden",
+					"other": "Über mindestens {days} Tage senden"
+				},
+				"over": {
+					"one": "Über etwa {days} Tag senden",
+					"other": "Über etwa {days} Tage senden"
 				}
 			}
 		},
@@ -19918,6 +19952,13 @@
 			"saveMediaAssetOperation": "Medien-Asset speichern",
 			"stalePublish": "Diese E-Mail wurde an anderer Stelle geändert, nachdem du sie geöffnet hast, und wurde deshalb nicht veröffentlicht. Prüfe die aktuelle Version und veröffentliche sie dann erneut.",
 			"staleRevision": "Diese E-Mail wurde an anderer Stelle geändert, nachdem du sie geöffnet hast. Deine Änderungen wurden deshalb noch nicht gespeichert."
+		},
+		"useEmailImageCopy": {
+			"animated": "„{filename}“ ist animiert und wurde deshalb nicht umgewandelt. Manche Mail-Apps zeigen das Bild nicht an. Ein GIF zeigen alle.",
+			"getUploadUrlOperation": "Upload-URL abrufen",
+			"notConverted": "„{filename}“ wurde nicht umgewandelt, und manche Mail-Apps zeigen dieses Format nicht an. Nimm sicherheitshalber ein PNG oder JPEG.",
+			"notConvertedMany": "{count} Bilder wurden nicht umgewandelt, und manche Mail-Apps zeigen sie nicht an. Nimm sicherheitshalber PNG oder JPEG.",
+			"saveOperation": "Bild für E-Mails speichern"
 		},
 		"useFormSettings": {
 			"errors": {
