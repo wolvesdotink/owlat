@@ -4,14 +4,11 @@ import type { ActionCtx } from '../../_generated/server';
 import { createAuthOptions } from '../auth';
 
 /**
- * Regression: the betterAuth component (convex/betterAuth/adapter.ts) calls
- * `createAuthOptions({})` at import time purely to derive its table schema via
- * `getAuthTables`. Convex components cannot read deployment environment
- * variables, so an EAGER `getRequired('BETTER_AUTH_SECRET')` inside
- * createAuthOptions throws during module analysis and fails every push with
- * "Missing required environment variable: BETTER_AUTH_SECRET" — even when the
- * variable IS set on the deployment (app modules see it, the component does
- * not).
+ * `http.ts` registers the auth routes at import time, and that builds the auth
+ * options with an empty ctx. Convex evaluates the module while it analyses a
+ * push, so an EAGER `getRequired('BETTER_AUTH_SECRET')` inside
+ * createAuthOptions fails every push to a deployment that has not set the
+ * secret yet with "Missing required environment variable: BETTER_AUTH_SECRET".
  *
  * The secret is therefore exposed as a lazy getter: building the options (and
  * deriving the schema) must work without the env var, while actually READING
@@ -28,12 +25,11 @@ afterEach(() => {
 });
 
 describe('createAuthOptions secret handling', () => {
-	it('builds options and derives auth tables without BETTER_AUTH_SECRET (component import path)', () => {
+	it('builds options and derives auth tables without BETTER_AUTH_SECRET (import path)', () => {
 		// getRequired treats empty as unset; vitest.setup.ts seeds a test secret,
-		// so blank it out to reproduce the component analysis environment.
+		// so blank it out to reproduce a deployment without it.
 		vi.stubEnv('BETTER_AUTH_SECRET', '');
 
-		// Mirrors convex/betterAuth/adapter.ts: createApi runs this at import time.
 		const tables = getAuthTables(createAuthOptions(ctx));
 
 		expect(Object.keys(tables).length).toBeGreaterThan(0);

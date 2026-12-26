@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import type { Infer } from 'convex/values';
 import { SYSTEM_GUARD } from '../mail/ai/promptGuards';
+import { isCredentialSolicitation } from './credentialSolicitation';
 import type { clarificationOriginValidator } from '../lib/validators/clarification';
 
 /** How many candidate replies to sample for the divergence check. */
@@ -226,21 +227,6 @@ export function buildDivergencePrompt(slots: ReplySlot[], drafts: string[]): str
 }
 
 // ─── Safety filter (deterministic) ──────────────────────────────────────────
-
-/**
- * Phrases that mark a question as a credential / one-time-code solicitation.
- * A legitimate reply NEVER needs the owner to type these into a chip, and
- * inbound mail asking for them is phishing — so any generated question that
- * looks like it is fishing for a secret is dropped outright, regardless of the
- * model's judgment.
- */
-const CREDENTIAL_SOLICITATION =
-	/\b(password|passwort|kennwort|mot de passe|contraseña|passphrase|passcode|pin\b|otp\b|one[-\s]?time\s*(code|password|pin)|2fa|mfa|verification\s*code|security\s*code|auth(?:entication)?\s*code|social\s*security|ssn\b|credit\s*card|card\s*number|cvv|cvc|routing\s*number|account\s*number|api[-\s]?key|secret\s*key|private\s*key|seed\s*phrase|recovery\s*(phrase|code))\b/i;
-
-/** True when a question is fishing for a secret the owner must never disclose. */
-export function isCredentialSolicitation(text: string): boolean {
-	return CREDENTIAL_SOLICITATION.test(text);
-}
 
 /** Extract a display domain from a sender address ("a@b.com" → "b.com"). */
 function senderDomain(fromAddress: string): string | undefined {

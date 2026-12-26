@@ -5,9 +5,9 @@
  * The gate walks the value-import closure of `convex/schema.ts` and
  * `convex/schema/*.ts` and fails when it reaches `_generated/api`,
  * `_generated/server` or `lib/sessionOrganization`, and it keeps
- * `lib/validators/` a leaf. These cases run the REAL script with the REAL
- * `lib/sourceGraph.ts` against throwaway trees, and once against the
- * repository itself.
+ * `lib/validators/` a leaf and the betterAuth component inside its folder.
+ * These cases run the REAL script with the REAL `lib/sourceGraph.ts` against
+ * throwaway trees, and once against the repository itself.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -205,5 +205,30 @@ describe('check-schema-imports.ts', () => {
 		});
 		expect(result.status).toBe(1);
 		expect(result.output).toContain("schema/widgets.ts: cannot resolve '../widgets/missing'");
+	});
+
+	it('passes when the auth component loads only its own folder', () => {
+		const result = gate({
+			'schema.ts': 'export default {};\n',
+			'betterAuth/adapter.ts':
+				"import { createApi } from '@convex-dev/better-auth';\nimport schema from './schema';\nexport const { findOne } = createApi(schema);\n",
+			'betterAuth/schema.ts':
+				"import { defineSchema } from 'convex/server';\nimport type { BetterAuthOptions } from 'better-auth/minimal';\nexport default defineSchema({});\n",
+		});
+		expect(result.output).toContain('check-schema-imports: OK');
+		expect(result.status).toBe(0);
+	});
+
+	it('fails when the auth component loads the app or Better Auth itself', () => {
+		const result = gate({
+			'betterAuth/adapter.ts':
+				"import { createAuthOptions } from '../auth/auth';\nimport schema from './schema';\nexport const api = [schema, createAuthOptions];\n",
+			'betterAuth/schema.ts':
+				"import { organization } from 'better-auth/plugins';\nexport default organization;\n",
+			'auth/auth.ts': 'export const createAuthOptions = () => ({});\n',
+		});
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('betterAuth/adapter.ts -> auth/auth.ts');
+		expect(result.output).toContain('betterAuth/schema.ts -> better-auth/plugins');
 	});
 });

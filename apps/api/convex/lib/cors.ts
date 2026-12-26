@@ -26,8 +26,8 @@ import { isDevDeployment } from '../devShortcuts/_guard';
  * misconfiguration. When `ALLOWED_ORIGINS` is unset we fall back to
  * `SITE_URL` / `ADMIN_SITE_URL`, and if none of those are set the request fails
  * closed. Dev deployments (`OWLAT_DEV_MODE`) keep the loopback default so a local
- * checkout works with no env. Evaluating this at import time would also throw on
- * the Convex component schema-analysis path, where env vars are unavailable.
+ * checkout works with no env. Evaluating this at import time would also fail a
+ * push that comes before those variables are set.
  */
 function allowedOrigins(): string[] {
 	const configured = getOptional('ALLOWED_ORIGINS');
