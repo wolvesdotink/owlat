@@ -186,9 +186,15 @@ export interface SuppressionMeta {
 }
 
 /**
- * Check if an email address is on the suppression list
+ * Check if an email address is on the suppression list. `allowComplaint` lets a
+ * recipient pass whose only entry is a complaint: the mailbox works, and the
+ * complaint was about other mail.
  */
-export async function isSuppressed(redis: Redis, email: string): Promise<boolean> {
+export async function isSuppressed(
+	redis: Redis,
+	email: string,
+	{ allowComplaint = false }: { allowComplaint?: boolean } = {}
+): Promise<boolean> {
 	const normalized = normalizeEmail(email);
 	const isMember = (await redis.sismember(SUPPRESSION_SET, normalized)) === 1;
 	if (!isMember) return false;
@@ -203,7 +209,7 @@ export async function isSuppressed(redis: Redis, email: string): Promise<boolean
 		return !(await expireIfDue(redis, normalized));
 	}
 
-	return true;
+	return !(allowComplaint && meta?.reason === 'complaint');
 }
 
 /**

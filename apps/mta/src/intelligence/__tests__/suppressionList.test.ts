@@ -37,6 +37,24 @@ describe('suppressionList', () => {
 	});
 
 	describe('suppress + isSuppressed', () => {
+		it.each([
+			['complaint', false],
+			['hard_bounce', true],
+			['manual', true],
+			['soft_bounce', true],
+		] as const)('with allowComplaint, a %s entry still blocks: %s', async (reason, blocks) => {
+			await suppress(redis, 'member@example.com', reason);
+			expect(await isSuppressed(redis, 'member@example.com')).toBe(true);
+			expect(await isSuppressed(redis, 'member@example.com', { allowComplaint: true })).toBe(
+				blocks
+			);
+		});
+
+		it('with allowComplaint, an entry whose reason is unknown still blocks', async () => {
+			await redis.sadd(SUPPRESSION_SET, 'member@example.com');
+			expect(await isSuppressed(redis, 'member@example.com', { allowComplaint: true })).toBe(true);
+		});
+
 		it('returns true for suppressed email', async () => {
 			await suppress(redis, 'bad@example.com', 'hard_bounce');
 			const result = await isSuppressed(redis, 'bad@example.com');

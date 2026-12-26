@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { components, internal } from '../_generated/api';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
+import { createTestBlockedEmail, createTestContact } from './factories';
 import { newBetterAuthHarness } from './testModules';
 import { paragraphsEmail, passwordResetEmail } from '../lib/systemEmails';
 
@@ -331,6 +332,86 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			answer = accepted;
 			await settle();
 			expect(requests).toHaveLength(refusedPosts);
+		});
+	});
+
+	describe('for a double opt-in confirmation', () => {
+		/** A pending contact whose confirmation mail is refused at first. */
+		async function refusedConfirmation() {
+			const t = convexTest(schema, modules);
+			const contactId = await t.run((ctx) =>
+				ctx.db.insert(
+					'contacts',
+					createTestContact({
+						email: mail.to,
+						doiStatus: 'pending',
+						doiConfirmationToken: 'doi-1',
+						doiTokenExpiresAt: mail.expiresAt,
+					})
+				)
+			);
+			answer = refused;
+			await t.action(internal.maintenance.systemMail.sendLinkEmail, {
+				...mail,
+				confirmationToken: 'doi-1',
+			});
+			const refusedPosts = requests.length;
+			/** The mails taken once the mail server takes mail again. */
+			const takenLater = async () => {
+				answer = accepted;
+				await t.finishAllScheduledFunctions(vi.runAllTimers);
+				return requests.length - refusedPosts;
+			};
+			return { t, contactId, takenLater };
+		}
+
+		it('sends it once the mail server takes mail again', async () => {
+			const { takenLater } = await refusedConfirmation();
+			expect(await takenLater()).toBe(1);
+		});
+
+		it.each([
+			['a resend replaced the link', { doiConfirmationToken: 'doi-2' }],
+			['the contact is confirmed', { doiStatus: 'confirmed' }],
+			['the contact was deleted', { deletedAt: NOW }],
+			['the contact has another address', { email: 'new@example.com' }],
+		] as const)('does not send it once %s', async (_, patch) => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			await t.run((ctx) => ctx.db.patch(contactId, patch));
+			expect(await takenLater()).toBe(0);
+		});
+
+		it('does not send it once the address is suppressed', async () => {
+			const { t, takenLater } = await refusedConfirmation();
+			await t.run((ctx) =>
+				ctx.db.insert(
+					'blockedEmails',
+					createTestBlockedEmail({ email: mail.to, reason: 'complained' })
+				)
+			);
+			expect(await takenLater()).toBe(0);
+		});
+
+		it('does not send it once its form was turned off', async () => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			await t.run(async (ctx) => {
+				const formEndpointId = await ctx.db.insert('formEndpoints', {
+					name: 'Signup',
+					fields: [{ key: 'email', label: 'Email', type: 'email', required: true }],
+					isActive: false,
+					createdAt: NOW,
+					updatedAt: NOW,
+				});
+				await ctx.db.insert('formSubmissions', {
+					formEndpointId,
+					contactId,
+					data: {},
+					status: 'pending_confirmation',
+					confirmationToken: 'doi-1',
+					submittedAt: NOW,
+				});
+			});
+			expect(await takenLater()).toBe(0);
 		});
 	});
 

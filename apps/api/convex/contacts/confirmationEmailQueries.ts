@@ -5,7 +5,10 @@
 import { v } from 'convex/values';
 import { shippedLocaleOf, type AppLocale } from '@owlat/shared/appLocales';
 import { internalQuery, type QueryCtx } from '../_generated/server';
-import { findContactByConfirmationToken } from './doiLifecycle';
+import { findContactByConfirmationToken, isFormTokenDisabled } from './doiLifecycle';
+import { DOI_TOKEN_TTL_MS } from './doiLifecycleReducer';
+import { normalizeEmail } from '../lib/inputGuards';
+import { isSuppressed } from '../lib/suppression';
 import { checkEmailDomainVerification } from '../domains/domains';
 
 /** The instance's default sender name and address, from its settings row. */
@@ -31,6 +34,50 @@ export const getSenderDomainVerification = internalQuery({
 	handler: async (ctx, args) => await checkEmailDomainVerification(ctx, args.email),
 });
 
+/** Whether the double opt-in mail may go to `email`, and until when its link works. */
+export const getConfirmationDelivery = internalQuery({
+	args: { email: v.string(), token: v.string() },
+	handler: async (ctx, args) => {
+		const contact = await findContactByConfirmationToken(ctx, args.token);
+		return {
+			isSuppressed: await isSuppressed(ctx, args.email, { scope: 'transactional' }),
+			expiresAt: contact?.doiTokenExpiresAt ?? Date.now() + DOI_TOKEN_TTL_MS,
+		};
+	},
+});
+
+/**
+ * Whether a double opt-in mail to `email` that was refused should still be tried
+ * again: the contact waits on this token, still has that address and may get mail
+ * there, and the form that asked for it was
+ * not turned off since, which is how an operator stops a flood of signups.
+ */
+export const isMailStillWanted = internalQuery({
+	args: { email: v.string(), token: v.string() },
+	handler: async (ctx, { email, token }): Promise<boolean> => {
+		const contact = await findContactByConfirmationToken(ctx, token);
+		if (!contact?.email || contact.deletedAt !== undefined) return false;
+		if (contact.doiStatus !== 'pending') return false;
+		if (normalizeEmail(contact.email) !== normalizeEmail(email)) return false;
+		if (await isSuppressed(ctx, email, { scope: 'transactional' })) return false;
+		if (await isFormTokenDisabled(ctx, token)) return false;
+		const signup = await latestWaitingSignup(ctx, token);
+		if (!signup) return true;
+		return (await ctx.db.get(signup.formEndpointId))?.isActive === true;
+	},
+});
+
+/** The latest form signup that waits for `token` to be confirmed. */
+async function latestWaitingSignup(ctx: QueryCtx, token: string) {
+	return await ctx.db
+		.query('formSubmissions')
+		.withIndex('by_confirmation_token_and_status', (q) =>
+			q.eq('confirmationToken', token).eq('status', 'pending_confirmation')
+		)
+		.order('desc')
+		.first();
+}
+
 /**
  * The language of the double opt-in mail that carries `token`: the one of the
  * latest form signup waiting on it, else the contact's, else English. Read when
@@ -39,13 +86,7 @@ export const getSenderDomainVerification = internalQuery({
 export const getConfirmationLocale = internalQuery({
 	args: { token: v.string() },
 	handler: async (ctx, args): Promise<AppLocale> => {
-		const signup = await ctx.db
-			.query('formSubmissions')
-			.withIndex('by_confirmation_token_and_status', (q) =>
-				q.eq('confirmationToken', args.token).eq('status', 'pending_confirmation')
-			)
-			.order('desc')
-			.first();
+		const signup = await latestWaitingSignup(ctx, args.token);
 		if (signup?.locale) return signup.locale;
 		const contact = await findContactByConfirmationToken(ctx, args.token);
 		return shippedLocaleOf(contact?.language) ?? 'en';
