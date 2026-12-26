@@ -45,7 +45,11 @@ export interface RenderOptions {
 	minify?: boolean;
 	/** Hidden preview text shown in inbox after subject line */
 	preheaderText?: string;
-	/** Document title (shown in browser tab if email is viewed in browser) */
+	/**
+	 * Document title, which screen readers and browser tabs name the email by.
+	 * Left out, the title is empty and a send fills it with the subject it
+	 * personalizes (`composeForSend`).
+	 */
 	title?: string;
 	/** Responsive breakpoint in px (default: 480) */
 	breakpoint?: number;

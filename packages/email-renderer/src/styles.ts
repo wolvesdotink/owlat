@@ -222,7 +222,7 @@ img{opacity:0.9}
 }
 [data-ogsc] body,[data-ogsc] .body-bg,[data-ogsb] body,[data-ogsb] .body-bg{background-color:${bg}!important}
 [data-ogsc] .owlat-dark-bg{background-color:var(--dark-bg)!important}
-[data-ogsc] p,[data-ogsc] span,[data-ogsc] div,[data-ogsc] td{color:${text}!important}
+[data-ogsc] p,[data-ogsc] span,[data-ogsc] div,[data-ogsc] td,[data-ogsc] h1,[data-ogsc] h2,[data-ogsc] h3{color:${text}!important}
 ${outlookBlockText('owlat-dark-text')}{color:var(--dark-text)!important}
 [data-ogsc] a:not(.owlat-button){color:${link}!important}
 [data-ogsc] .owlat-light-img{display:none!important}

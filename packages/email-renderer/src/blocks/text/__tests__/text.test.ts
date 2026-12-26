@@ -29,7 +29,7 @@ describe('textModule.html (root)', () => {
 		expect(result).toContain('font-size:16px');
 		expect(result).toContain('color:#333333');
 		expect(result).toContain('line-height:1.5');
-		expect(result).toContain('<p>Hello World</p>');
+		expect(result).toContain('<p style="margin:1em 0">Hello World</p>');
 	});
 
 	it('includes text-align when not left', () => {
@@ -96,6 +96,50 @@ describe('textModule.html (column)', () => {
 	});
 });
 
+describe('textModule.html — paragraph and list margins', () => {
+	const render = (html: string, extra: Partial<RenderContext> = {}) =>
+		textModule.html({
+			...args({ html, blockType: 'paragraph', fontSize: 16, textColor: '#000' }),
+			ctx: { ...ctx, ...extra },
+		});
+
+	it('writes the margins browsers give paragraphs and lists', () => {
+		expect(render('<p>One</p>')).toContain('<p style="margin:1em 0">One</p>');
+		for (const tag of ['ul', 'ol']) {
+			// Word reads a left margin of 0 as no room for the bullets.
+			expect(render(`<${tag}><li>One</li></${tag}>`)).toContain(
+				`<${tag} style="margin-top:1em;margin-bottom:1em"><li>One</li></${tag}>`
+			);
+		}
+	});
+
+	it('gives a list inside another none, and the one after it the full margin', () => {
+		const html = render('<ul><li>A<ol><li>B</li></ol></li></ul><ul><li>C</li></ul>');
+		expect(html.match(/<[uo]l[^>]*>/g)).toEqual([
+			'<ul style="margin-top:1em;margin-bottom:1em">',
+			'<ol style="margin-top:0;margin-bottom:0">',
+			'<ul style="margin-top:1em;margin-bottom:1em">',
+		]);
+	});
+
+	it("lets the author's own margins win", () => {
+		expect(render('<p style="margin:0 0 8px;color:#111111">One</p>')).toContain(
+			'<p style="margin:0 0 8px;color:#111111">One</p>'
+		);
+		expect(render('<ul style="margin:0 0 0 20px"><li>One</li></ul>')).toContain(
+			'<ul style="margin:0 0 0 20px">'
+		);
+		expect(render('<p style="margin-top:0">One</p>')).toContain(
+			'<p style="margin:1em 0;margin-top:0">One</p>'
+		);
+	});
+
+	it('leaves margins to custom CSS that sets some, which an inline style would beat', () => {
+		expect(render('<p>One</p>', { customCss: 'p{margin:0}' })).toContain('<p>One</p>');
+		expect(render('<p>One</p>', { customCss: 'p{color:red}' })).toContain('margin:1em 0');
+	});
+});
+
 describe('textModule.html — postal address marker', () => {
 	const address: TextBlockContent = {
 		html: '1 Example Street',
@@ -134,7 +178,7 @@ describe('textModule.html — sanitization (stored XSS)', () => {
 		expect(result).not.toContain('<script>');
 		expect(result).not.toContain('alert(1)');
 		// Benign content survives.
-		expect(result).toContain('<p>Hi</p>');
+		expect(result).toContain('<p style="margin:1em 0">Hi</p>');
 	});
 
 	it('strips event-handler attributes like onerror from <img> (root)', () => {
@@ -218,7 +262,10 @@ describe('textModule.html (nested heading)', () => {
 	});
 
 	it('is as bold as the same heading at the root', () => {
-		expect(textModule.html(args(heading(), 'column'))).toContain('font-weight:bold');
+		const element = (placement: 'root' | 'column') =>
+			/<h2 .*<\/h2>/.exec(textModule.html(args(heading(), placement)))?.[0];
+		expect(element('column')).toBeDefined();
+		expect(element('column')).toBe(element('root'));
 	});
 
 	it('keeps a weight the author set, and leaves paragraphs alone', () => {

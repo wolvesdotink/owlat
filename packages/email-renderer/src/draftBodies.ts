@@ -124,7 +124,7 @@ export function renderDraftBodies(
 	const renderOptions = buildRenderOptions(
 		{ variableType: 'personalization', language: options.language ?? null, previewText: undefined },
 		{ theme: undefined, assetBaseUrl: options.assetBaseUrl },
-		{ darkMode: options.darkMode ?? false }
+		{ darkMode: options.darkMode ?? false, title: draft.subject }
 	);
 	const wantsFull =
 		draft.composerMode === 'full' ||

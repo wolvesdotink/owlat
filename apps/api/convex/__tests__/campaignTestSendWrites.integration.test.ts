@@ -374,7 +374,9 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		await t.mutation(api.emailTemplates.emails.update, { templateId, content });
 		const saved = (await t.run((ctx) => ctx.db.get(templateId)))!;
 		const personalized = (body: string) => body.replaceAll('{{firstName}}', 'Sam');
-		expect(sent.htmlContent).toBe(personalized(saved.htmlContent!));
+		// A stored body leaves its title empty, and the send fills in the subject.
+		const titled = saved.htmlContent!.replace('<title></title>', '<title>Draft</title>');
+		expect(sent.htmlContent).toBe(personalized(titled));
 		expect(sent.plainTextContent).toBe(personalized(saved.plainTextContent!));
 		expect(sent.htmlContent).toContain('Hi Sam');
 		expect(sent.htmlContent).toContain('dir="rtl"');

@@ -20,16 +20,18 @@ export function renderSystemEmail(opts: {
 	lang?: string;
 }): string {
 	const footer = opts.footer ?? 'Sent by Owlat';
+	// Also on the outermost table: webmails drop the html element.
+	const lang = opts.lang ?? 'en';
 	return `
 <!DOCTYPE html>
-<html lang="${opts.lang ?? 'en'}">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${opts.title}</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #12110e; color: #f5f2ef;">
-  <table role="presentation" style="width: 100%; border-collapse: collapse;">
+  <table role="presentation" lang="${lang}" style="width: 100%; border-collapse: collapse;">
     <tr>
       <td style="padding: 40px 20px;">
         <table role="presentation" style="max-width: 500px; margin: 0 auto; background-color: #1a1816; border-radius: 16px; border: 1px solid #252220;">

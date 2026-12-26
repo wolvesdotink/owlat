@@ -43,12 +43,14 @@ export interface FooterContent extends FooterUrls {
 type FooterLanguage = 'en' | 'de' | 'fr' | 'es' | 'it' | 'nl' | 'pt';
 
 interface FooterCopy {
+	/** The language of these labels, which is not the body's when the table lacks that. */
+	language: FooterLanguage;
 	managePreferences: string;
 	unsubscribe: string;
 	viewInBrowser: string;
 }
 
-const FOOTER_COPY: Record<FooterLanguage, FooterCopy> = {
+const FOOTER_COPY: Record<FooterLanguage, Omit<FooterCopy, 'language'>> = {
 	en: {
 		managePreferences: 'Manage Preferences',
 		unsubscribe: 'Unsubscribe',
@@ -94,9 +96,11 @@ const FOOTER_COPY: Record<FooterLanguage, FooterCopy> = {
  */
 function footerCopy(language: string | undefined): FooterCopy {
 	const primary = language?.trim().toLowerCase().split(/[-_]/)[0];
-	return primary && Object.prototype.hasOwnProperty.call(FOOTER_COPY, primary)
-		? FOOTER_COPY[primary as FooterLanguage]
-		: FOOTER_COPY.en;
+	const known =
+		primary && Object.prototype.hasOwnProperty.call(FOOTER_COPY, primary)
+			? (primary as FooterLanguage)
+			: 'en';
+	return { language: known, ...FOOTER_COPY[known] };
 }
 
 export function addressLines(senderAddress: string | undefined): string[] {
@@ -106,8 +110,10 @@ export function addressLines(senderAddress: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-const linkHtml = (url: string, label: string, color: string): string =>
-	`<a href="${url}" data-no-track style="color:${color};text-decoration:underline">${label}</a>`;
+// `lang` on the link: the sections sit outside the content that declares the
+// email's language, and the postal address next to the links may be in another.
+const linkHtml = (url: string, label: string, language: string, color: string): string =>
+	`<a href="${url}" lang="${language}" data-no-track style="color:${color};text-decoration:underline">${label}</a>`;
 
 /**
  * The view-in-browser link the top of a campaign carries, labelled like the
@@ -119,7 +125,8 @@ export function viewInBrowserHtml(
 	language: string | undefined,
 	color: string
 ): string {
-	return linkHtml(url, footerCopy(language).viewInBrowser, color);
+	const copy = footerCopy(language);
+	return linkHtml(url, copy.viewInBrowser, copy.language, color);
 }
 
 /** The footer's content, for the section `transform.ts` lays out. */
@@ -132,8 +139,8 @@ export function footerHtml(
 	const address =
 		lines.length > 0 ? `<p style="margin:0 0 8px">${lines.map(escapeHtml).join('<br>')}</p>` : '';
 	const links = [
-		linkHtml(preferenceUrl, copy.managePreferences, color),
-		linkHtml(unsubscribeUrl, copy.unsubscribe, color),
+		linkHtml(preferenceUrl, copy.managePreferences, copy.language, color),
+		linkHtml(unsubscribeUrl, copy.unsubscribe, copy.language, color),
 	];
 	return `${address}<p style="margin:0">${links.join(' &nbsp;&middot;&nbsp; ')}</p>`;
 }

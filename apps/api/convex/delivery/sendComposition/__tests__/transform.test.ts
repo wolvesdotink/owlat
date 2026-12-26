@@ -675,6 +675,27 @@ describe('transformHtml — footer sender address and language', () => {
 	);
 });
 
+describe('transformHtml — the language of the added links', () => {
+	it.each([
+		['de-AT', 'de'],
+		['pt_BR', 'pt'],
+		['pl', 'en'],
+		[undefined, 'en'],
+	])('is declared on them: a %s body has %s labels', (footerLanguage, lang) => {
+		const html = transformHtml('<body></body>', {
+			viewInBrowserUrl: 'https://app.example/archive?token=a',
+			unsubscribeUrl: 'https://app.example/unsubscribe?token=t',
+			preferenceUrl: 'https://app.example/preferences?token=p',
+			...(footerLanguage ? { footerLanguage } : {}),
+		});
+		expect(html.match(/<a [^>]*>/g)!.map((tag) => / lang="([^"]*)"/.exec(tag)?.[1])).toEqual([
+			lang,
+			lang,
+			lang,
+		]);
+	});
+});
+
 describe('transformHtml — the added sections take the look of the email', () => {
 	const config: TransformConfig = {
 		viewInBrowserUrl: 'https://app.example/archive?token=a',
