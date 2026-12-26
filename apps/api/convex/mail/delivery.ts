@@ -162,6 +162,7 @@ export const ingestFromWebhook = internalAction({
 			spamScore: args.spamScore,
 			spamVerdict: args.spamVerdict,
 			virusVerdict: prepared.virusVerdict,
+			isAttachmentRefused: prepared.scan.typeRefusedParts.length > 0 ? true : undefined,
 			spfResult: args.spfResult,
 			dkimResult: args.dkimResult,
 			dmarcResult: args.dmarcResult,

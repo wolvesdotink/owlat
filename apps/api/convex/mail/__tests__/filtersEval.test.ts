@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Doc } from '../../_generated/dataModel';
-import { evaluateFilters, type EvalMessage } from '../filtersEval';
+import { evaluateFilters, filterConditionsMatch, type EvalMessage } from '../filtersEval';
 
 const bodyFilter = (i: number, value: string) =>
 	({
@@ -35,5 +35,28 @@ describe('evaluateFilters', () => {
 
 		expect(evaluateFilters(filters, message).matchedFilterIds).toEqual(['f7']);
 		expect(reads).toBe(1);
+	});
+});
+
+describe('a condition on the sender domain', () => {
+	const matches = (from: string, value: string, field: 'from' | 'to' = 'from') =>
+		filterConditionsMatch(
+			{ conditions: [{ field, op: 'domainIs', value }] },
+			{ from, to: ['me@example.com'], cc: [], subject: '', size: 1, hasAttachment: false }
+		);
+
+	it('compares the whole domain, in any spelling', () => {
+		for (const value of ['example.com', '@Example.com', ' example.com. ']) {
+			expect(matches('ines@example.com', value)).toBe(true);
+		}
+	});
+
+	it('does not match a lookalike, a subdomain or another field', () => {
+		expect(matches('ines@notexample.com', 'example.com')).toBe(false);
+		expect(matches('ines@example.com.evil.example', 'example.com')).toBe(false);
+		expect(matches('ines@mail.example.com', 'example.com')).toBe(false);
+		expect(matches('example.com@evil.example', 'example.com')).toBe(false);
+		expect(matches('ines@example.org', '')).toBe(false);
+		expect(matches('ines@example.org', 'example.com', 'to')).toBe(false);
 	});
 });

@@ -31,6 +31,7 @@ import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
 import { mailTriageVerbValidator, type MailTriageVerb } from '../lib/validators/mailContent';
 import type { Doc, Id } from '../_generated/dataModel';
+import { removeAddressTrust } from './senderRules';
 import { requireMailboxAccess } from './permissions';
 import { throwForbidden, throwInvalidInput } from '../_utils/errors';
 
@@ -310,6 +311,8 @@ export const acceptSuggestion = postboxMutation({
 		const row = tallies.find((t) => t.verb === args.verb);
 		if (!row) throwInvalidInput('That suggestion is no longer on offer');
 
+		// The rule files this sender to Spam, so one that keeps them out goes.
+		if (args.verb === 'spam') await removeAddressTrust(ctx, args.mailboxId, sender);
 		const now = Date.now();
 		const filterId = await ctx.db.insert('mailFilters', {
 			mailboxId: args.mailboxId,

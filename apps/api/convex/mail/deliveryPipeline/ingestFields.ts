@@ -72,6 +72,8 @@ export const mailboxDeliveryFields = {
 	spamScore: v.optional(v.number()),
 	spamVerdict: v.optional(spamVerdictValidator),
 	virusVerdict: v.optional(virusVerdictValidator),
+	// The file-type gate refused one of the attachments.
+	isAttachmentRefused: v.optional(v.boolean()),
 	spfResult: v.optional(v.string()),
 	dkimResult: v.optional(v.string()),
 	dmarcResult: v.optional(v.string()),

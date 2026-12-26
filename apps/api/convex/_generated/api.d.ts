@@ -1735,6 +1735,8 @@ import type * as mail_senderLogos_eligibility from "../mail/senderLogos/eligibil
 import type * as mail_senderLogos_fetch from "../mail/senderLogos/fetch.js";
 import type * as mail_senderLogos_logoRecords from "../mail/senderLogos/logoRecords.js";
 import type * as mail_senderProfile from "../mail/senderProfile.js";
+import type * as mail_senderRules from "../mail/senderRules.js";
+import type * as mail_senderTrust from "../mail/senderTrust.js";
 import type * as mail_senders_brief from "../mail/senders/brief.js";
 import type * as mail_senders_counters from "../mail/senders/counters.js";
 import type * as mail_senders_delivery from "../mail/senders/delivery.js";
@@ -1768,6 +1770,7 @@ import type * as mail_threadView from "../mail/threadView.js";
 import type * as mail_threadVisits from "../mail/threadVisits.js";
 import type * as mail_trashRetention from "../mail/trashRetention.js";
 import type * as mail_triageTally from "../mail/triageTally.js";
+import type * as mail_trustedSenders from "../mail/trustedSenders.js";
 import type * as mail_unsubscribe from "../mail/unsubscribe.js";
 import type * as mail_vacation from "../mail/vacation.js";
 import type * as mail_vacationReply from "../mail/vacationReply.js";
@@ -3989,6 +3992,8 @@ declare const fullApi: ApiFromModules<{
 	"mail/senderLogos/fetch": typeof mail_senderLogos_fetch;
 	"mail/senderLogos/logoRecords": typeof mail_senderLogos_logoRecords;
 	"mail/senderProfile": typeof mail_senderProfile;
+	"mail/senderRules": typeof mail_senderRules;
+	"mail/senderTrust": typeof mail_senderTrust;
 	"mail/senders/brief": typeof mail_senders_brief;
 	"mail/senders/counters": typeof mail_senders_counters;
 	"mail/senders/delivery": typeof mail_senders_delivery;
@@ -4022,6 +4027,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/threadVisits": typeof mail_threadVisits;
 	"mail/trashRetention": typeof mail_trashRetention;
 	"mail/triageTally": typeof mail_triageTally;
+	"mail/trustedSenders": typeof mail_trustedSenders;
 	"mail/unsubscribe": typeof mail_unsubscribe;
 	"mail/vacation": typeof mail_vacation;
 	"mail/vacationReply": typeof mail_vacationReply;

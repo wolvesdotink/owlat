@@ -229,6 +229,31 @@ describe('mail.triageTally suggestion lifecycle', () => {
 		).rejects.toThrow();
 	});
 
+	it('drops the rule that kept the sender out of Spam when the spam offer is accepted', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedEarnedSuggestion(t);
+		await seedFolder(t, mailboxId, 'spam');
+		await t.run(async (ctx) => {
+			const tally = (await ctx.db.query('mailTriageTallies').first())!;
+			await ctx.db.patch(tally._id, { verb: 'spam' });
+		});
+		await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'news',
+			conditions: [{ field: 'from', op: 'equals', value: 'news@x.example' }],
+			actions: [{ type: 'neverSpam' }],
+		});
+
+		const { filterId } = await t.mutation(api.mail.triageTally.acceptSuggestion, {
+			mailboxId,
+			senderAddress: 'news@x.example',
+			verb: 'spam',
+			name: 'Always spam news@x.example',
+		});
+		const filters = await t.query(api.mail.filters.list, { mailboxId });
+		expect(filters.map((f) => f._id)).toEqual([filterId]);
+	});
+
 	it('retires the offer on dismiss and never brings it back', async () => {
 		const t = convexTest(schema, modules);
 		const { mailboxId, messageId } = await seedEarnedSuggestion(t);

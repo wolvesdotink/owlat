@@ -35,6 +35,7 @@ import {
 	writeMessageFlags,
 	type Flag,
 } from './flagWrites';
+import { insertSenderBlock } from './senderRules';
 import { recordTriageVerb } from './triageTally';
 import { recordMessageCounters } from './messageCounters';
 import { recordFolderMembership } from './folderMembership';
@@ -462,15 +463,15 @@ export const notSpam = postboxMutation({
 /**
  * Block a sender: create a high-priority filter that routes future mail from
  * this address to Spam (or deletes it if there's no Spam folder), and move the
- * current message to Spam.
+ * current message to Spam. A rule that kept this address out of Spam is removed.
  */
 // authz: the mailbox gate on the message's mailbox (createMailboxAccessGate), shared
 // with the move to Spam.
 export const blockSender = postboxMutation({
 	args: { messageId: v.id('mailMessages') },
-	handler: async (ctx, args, session): Promise<void> => {
+	handler: async (ctx, args, session): Promise<{ isTrustRemoved: boolean } | null> => {
 		const message = await ctx.db.get(args.messageId);
-		if (!message) return;
+		if (!message) return null;
 		const access = createMailboxAccessGate(ctx, session);
 		const owned = await access(message.mailboxId);
 		if (!owned.ok) throwForbidden('Message not accessible');
@@ -481,20 +482,10 @@ export const blockSender = postboxMutation({
 				q.eq('mailboxId', message.mailboxId).eq('role', 'spam')
 			)
 			.first();
-		const now = Date.now();
-		await ctx.db.insert('mailFilters', {
-			mailboxId: message.mailboxId,
-			name: `Block ${message.fromAddress}`,
-			isEnabled: true,
-			priority: 0,
-			conditions: [{ field: 'from', op: 'contains', value: message.fromAddress }],
-			actions: spam ? [{ type: 'moveToFolder', folderId: spam._id }] : [{ type: 'delete' }],
-			stopProcessing: true,
-			createdAt: now,
-			updatedAt: now,
-		});
+		const block = await insertSenderBlock(ctx, message.mailboxId, message.fromAddress, spam?._id);
 		if (spam) {
 			await moveWithAccess(ctx, access, { messageIds: [args.messageId], targetFolderId: spam._id });
 		}
+		return block;
 	},
 });

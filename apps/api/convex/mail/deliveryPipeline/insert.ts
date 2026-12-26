@@ -190,6 +190,8 @@ export async function insertDeliveredMessage(
 		spamScore?: number;
 		spamVerdict?: 'ham' | 'spam' | 'quarantine';
 		virusVerdict?: VirusVerdict;
+		/** The file-type gate refused one of the attachments. */
+		isAttachmentRefused?: boolean;
 		spfResult?: string;
 		dkimResult?: string;
 		dmarcResult?: string;
@@ -341,6 +343,7 @@ export async function insertDeliveredMessage(
 		spamScore: params.spamScore,
 		spamVerdict: params.spamVerdict,
 		virusVerdict: params.virusVerdict,
+		isAttachmentRefused: params.isAttachmentRefused,
 		spfResult: params.spfResult,
 		dkimResult: params.dkimResult,
 		dmarcResult: params.dmarcResult,

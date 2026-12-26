@@ -4,34 +4,33 @@
  */
 
 import { convexTest } from 'convex-test';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { enableFeatures } from './factories';
+
+const sessionMocks = vi.hoisted(() => ({ role: 'owner' as 'owner' | 'editor' }));
 
 vi.mock('../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../lib/sessionOrganization');
+	const session = async () => ({
+		userId: 'test-user',
+		role: sessionMocks.role,
+		activeOrganizationId: 'test-org',
+	});
 	return {
 		...actual,
-		requireOrgMember: vi.fn().mockResolvedValue({
-			userId: 'test-user',
-			role: 'owner',
-			activeOrganizationId: 'test-org',
-		}),
+		requireOrgMember: vi.fn(session),
 		isActiveOrgMember: vi.fn().mockResolvedValue(true),
 		getUserIdFromSession: vi.fn().mockResolvedValue('test-user'),
-		getMutationContext: vi.fn().mockResolvedValue({
-			userId: 'test-user',
-			role: 'owner',
-			activeOrganizationId: 'test-org',
-		}),
-		getBetterAuthSessionWithRole: vi.fn().mockResolvedValue({
-			userId: 'test-user',
-			role: 'owner',
-			activeOrganizationId: 'test-org',
-		}),
+		getMutationContext: vi.fn(session),
+		getBetterAuthSessionWithRole: vi.fn(session),
 	};
+});
+
+beforeEach(() => {
+	sessionMocks.role = 'owner';
 });
 
 const allModules = import.meta.glob('../**/*.*s');
@@ -185,5 +184,139 @@ describe('postbox spam triage', () => {
 		});
 		const msg = await t.run((ctx) => ctx.db.get(messageId));
 		expect(msg?.folderId).toBe(spamId);
+	});
+});
+
+describe('never send a sender to Spam', () => {
+	const PROVEN = {
+		fromAddress: 'news@shop.example',
+		dmarcResult: 'pass',
+		dkimResult: 'pass',
+		dkimSigningDomain: 'shop.example',
+		spamVerdict: 'spam' as const,
+	};
+
+	async function setup(patch: Partial<Doc<'mailMessages'>> = {}) {
+		const t = convexTest(schema, modules);
+		await enableFeatures(t, ['mail.external']);
+		const seeded = await seed(t);
+		const { messageId, spamId } = seeded;
+		await t.run((ctx) => ctx.db.patch(messageId, { ...PROVEN, folderId: spamId, ...patch }));
+		const filters = () => t.run((ctx) => ctx.db.query('mailFilters').collect());
+		const view = () => t.query(api.mail.trustedSenders.forMessage, { messageId });
+		const add = (scope: 'address' | 'domain') =>
+			t.mutation(api.mail.trustedSenders.add, { messageId, scope });
+		return { t, ...seeded, filters, view, add };
+	}
+
+	it('writes one filter for the address and says so on the message', async () => {
+		const { add, filters, view } = await setup();
+		expect(await view()).toEqual({
+			address: 'news@shop.example',
+			domain: 'shop.example',
+			canTrust: true,
+			isConnected: false,
+			trustedAs: null,
+			isBlocked: false,
+			hold: null,
+		});
+		expect(await add('address')).toEqual({ sender: 'news@shop.example', isBlockRemoved: false });
+		await add('address');
+		expect(await filters()).toMatchObject([
+			{
+				conditions: [{ field: 'from', op: 'equals', value: 'news@shop.example' }],
+				actions: [{ type: 'neverSpam' }],
+				isEnabled: true,
+			},
+		]);
+		expect(await view()).toMatchObject({ trustedAs: 'news@shop.example', hold: null });
+	});
+
+	it('trusts a whole domain, but not one that everybody shares', async () => {
+		const own = await setup();
+		expect(await own.add('domain')).toMatchObject({ sender: 'shop.example' });
+		expect(await own.view()).toMatchObject({ trustedAs: 'shop.example' });
+
+		const shared = await setup({
+			fromAddress: 'someone@gmail.com',
+			dkimSigningDomain: 'gmail.com',
+		});
+		expect(await shared.view()).toMatchObject({ domain: null, canTrust: true });
+		await expect(shared.add('domain')).rejects.toThrow();
+		await shared.add('address');
+		expect(await shared.view()).toMatchObject({ trustedAs: 'someone@gmail.com' });
+	});
+
+	it.each<[Partial<Doc<'mailMessages'>>, string]>([
+		[{ dmarcResult: 'fail' }, 'unproven'],
+		[{ dmarcResult: undefined, dkimResult: undefined }, 'unproven'],
+		[{ virusVerdict: 'infected' }, 'malware'],
+		[{ isAttachmentRefused: true }, 'attachment'],
+		[{ spamVerdict: 'quarantine' }, 'quarantined'],
+		[{ htmlBodyInline: '<a href="https://paypa1.fake.xyz/login">Open</a>' }, 'phishing'],
+	])('tells the reader why the message stays: %o', async (patch, hold) => {
+		const { view } = await setup(patch);
+		expect(await view()).toMatchObject({ hold });
+	});
+
+	it('keeps only the last of a block and a trust rule for one address', async () => {
+		const { t, messageId, add, filters, view } = await setup();
+		await t.mutation(api.mail.messageActions.blockSender, { messageId });
+		expect(await view()).toMatchObject({ isBlocked: true });
+		expect(await add('address')).toMatchObject({ isBlockRemoved: true });
+		expect(await filters()).toMatchObject([{ actions: [{ type: 'neverSpam' }] }]);
+		expect(await t.mutation(api.mail.messageActions.blockSender, { messageId })).toEqual({
+			isTrustRemoved: true,
+		});
+		expect(await filters()).toMatchObject([{ actions: [{ type: 'moveToFolder' }] }]);
+	});
+
+	it('leaves a trusted domain in place when one of its addresses is blocked', async () => {
+		const { t, messageId, add, filters, view } = await setup();
+		await add('domain');
+		expect(await t.mutation(api.mail.messageActions.blockSender, { messageId })).toEqual({
+			isTrustRemoved: false,
+		});
+		expect(await filters()).toHaveLength(2);
+		expect(await view()).toMatchObject({ trustedAs: 'shop.example', isBlocked: true });
+	});
+
+	it('drops the remembered spam label of the sender, and the label drops the rule', async () => {
+		const { t, messageId, add, filters, view } = await setup();
+		const threadId = (await t.run((ctx) => ctx.db.get(messageId)))!.threadId;
+		await t.run((ctx) => ctx.db.patch(threadId, { latestFromAddress: PROVEN.fromAddress }));
+		await add('address');
+		await t.mutation(api.mail.category.recategorize, { threadId, label: 'spam' });
+		expect(await filters()).toHaveLength(0);
+		expect(await view()).toMatchObject({ isBlocked: true });
+		expect(await add('address')).toMatchObject({ isBlockRemoved: true });
+		expect(await view()).toMatchObject({ isBlocked: false });
+	});
+
+	it('is refused where the provider decides about spam', async () => {
+		const { t, mailboxId, add, view } = await setup();
+		await t.run((ctx) => ctx.db.patch(mailboxId, { kind: 'external' }));
+		expect(await view()).toMatchObject({ isConnected: true, canTrust: false });
+		await expect(add('address')).rejects.toThrow(/synced from its provider/);
+	});
+
+	it('is left to the owners of a team inbox, while every member may block', async () => {
+		const { t, mailboxId, messageId, add, filters, view } = await setup();
+		await t.run(async (ctx) => {
+			await ctx.db.patch(mailboxId, { scope: 'shared', userId: 'someone-else' });
+			await ctx.db.insert('mailboxMembers', {
+				mailboxId,
+				authUserId: 'test-user',
+				role: 'member',
+				addedBy: 'someone-else',
+				createdAt: 0,
+			});
+		});
+		sessionMocks.role = 'editor';
+		expect(await view()).toMatchObject({ canTrust: false });
+		await expect(add('address')).rejects.toThrow();
+		expect(await filters()).toHaveLength(0);
+		await t.mutation(api.mail.messageActions.blockSender, { messageId });
+		expect(await filters()).toHaveLength(1);
 	});
 });

@@ -164,6 +164,10 @@ export const mailMessagesTables = {
 		spamScore: v.optional(v.number()),
 		spamVerdict: v.optional(spamVerdictValidator),
 		virusVerdict: v.optional(virusVerdictValidator),
+		// The file-type gate refused an attachment: a program, a file whose content
+		// is not what its name says, or a type outside its allowlist. The gate does
+		// not say which, so a reader treats all three as unsafe. Only `true` is stored.
+		isAttachmentRefused: v.optional(v.boolean()),
 		// What attachment capture did with this message's files (indexed, names
 		// only, or why they were left out): the same marker the Team Inbox row
 		// carries (`inboundMessages.attachmentIndexing`), written by the hosted

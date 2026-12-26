@@ -13,6 +13,8 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { DatabaseReader } from '../_generated/server';
 import type { ArrivalFilterActionType } from '@owlat/shared/arrival';
+import { senderDomainOf } from '@owlat/shared/senderTrust';
+import { emailDomain } from '@owlat/shared/spfAlignment';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
 
 export interface EvalMessage {
@@ -37,6 +39,8 @@ export interface EvalResultAction {
 		| 'delete'
 		| 'pinToSection'
 		| 'discard'
+		// Settled before the filters act (`senderTrust.ts`), so a no-op here.
+		| 'neverSpam'
 		// Read on arrival. Explicit no-ops in this evaluator's
 		// consumers (`resolveFilterOutcome`, the retroactive run): handled by
 		// lane rules in the arrival hook.
@@ -122,6 +126,12 @@ function conditionMatches(
 			return typeof lhs === 'string' && (value.length === 0 || !lhs.includes(value));
 		case 'equals':
 			return typeof lhs === 'string' && lhs === value;
+		case 'domainIs': {
+			const domain = senderDomainOf(condition.value);
+			return (
+				condition.field === 'from' && domain !== '' && emailDomain(fields.message.from) === domain
+			);
+		}
 		case 'matches': {
 			if (typeof lhs !== 'string') return false;
 			const re = compileRegex(condition.value ?? '');

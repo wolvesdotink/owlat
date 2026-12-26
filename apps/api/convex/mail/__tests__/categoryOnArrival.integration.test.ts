@@ -18,7 +18,7 @@ import { describe, it, expect, vi } from 'vitest';
 import schema from '../../schema';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { internal } from '../../_generated/api';
-import { modules } from './helpers.testlib';
+import { liveMailTest, modules, seedFolder, seedMailbox, seedMessage } from './helpers.testlib';
 import {
 	ARRIVAL_INBOUND_SCAN,
 	ARRIVAL_SPAM_MOVE_MAX_MESSAGES,
@@ -489,5 +489,79 @@ describe('category on arrival stays off the rest of the thread', () => {
 			source: 'user',
 		});
 		expect(new Set(await folders())).toEqual(new Set([seeded.spamId]));
+	});
+});
+
+describe('a late spam verdict on a sender that never goes to Spam', () => {
+	async function seedThread(t: T, patches: Array<Partial<Doc<'mailMessages'>>>) {
+		const mailboxId = await seedMailbox(t);
+		const inboxId = await seedFolder(t, mailboxId);
+		const spamId = await seedFolder(t, mailboxId, 'spam');
+		const ids: Id<'mailMessages'>[] = [];
+		for (const [index, patch] of patches.entries()) {
+			const id = await seedMessage(t, mailboxId, {
+				subject: 'Offer',
+				fromAddress: SENDER,
+				receivedAt: 1000 + index,
+			});
+			await t.run((ctx) =>
+				ctx.db.patch(id, {
+					dmarcResult: 'pass',
+					dkimResult: 'pass',
+					dkimSigningDomain: 'acme.test',
+					...patch,
+				})
+			);
+			ids.push(id);
+		}
+		const threadId = (await t.run((ctx) => ctx.db.get(ids[0]!)))!.threadId;
+		await t.run(async (ctx) => {
+			for (const id of ids) await ctx.db.patch(id, { threadId });
+			await ctx.db.insert('mailFilters', {
+				mailboxId,
+				name: 'acme',
+				isEnabled: true,
+				priority: 100,
+				conditions: [{ field: 'from', op: 'equals', value: SENDER }],
+				actions: [{ type: 'neverSpam' }],
+				stopProcessing: false,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+		});
+		const judge = (source: 'llm' | 'user') =>
+			t.mutation(internal.mail.category.applyCategory, { threadId, label: 'spam', source });
+		const label = async () => (await t.run((ctx) => ctx.db.get(threadId)))?.category?.label;
+		const folders = async () =>
+			t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))!.folderId)));
+		return { inboxId, spamId, judge, label, folders };
+	}
+
+	it('falls when the sender is proven, and stands when it is not', async () => {
+		const t = liveMailTest();
+		const proven = await seedThread(t, [{}]);
+		await proven.judge('llm');
+		expect(await proven.label()).toBe('other');
+		expect(await proven.folders()).toEqual([proven.inboxId]);
+
+		const u = liveMailTest();
+		const forged = await seedThread(u, [{ dmarcResult: 'fail' }]);
+		await forged.judge('llm');
+		expect(await forged.label()).toBe('spam');
+		expect(await forged.folders()).toEqual([forged.spamId]);
+	});
+
+	it('takes only the forged reply of a conversation to Spam', async () => {
+		const t = liveMailTest();
+		const mixed = await seedThread(t, [{}, { dmarcResult: 'fail' }]);
+		await mixed.judge('llm');
+		expect(await mixed.folders()).toEqual([mixed.inboxId, mixed.spamId]);
+	});
+
+	it("does not overrule the owner's own label", async () => {
+		const t = liveMailTest();
+		const own = await seedThread(t, [{}]);
+		await own.judge('user');
+		expect(await own.folders()).toEqual([own.spamId]);
 	});
 });

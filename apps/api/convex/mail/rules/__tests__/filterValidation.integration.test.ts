@@ -263,3 +263,102 @@ describe('the save boundaries', () => {
 		expect(job?.scannedCount).toBe(0);
 	});
 });
+
+describe('a never-spam filter', () => {
+	const from = (op: 'equals' | 'contains' | 'domainIs' | 'matches', value: string) => ({
+		field: 'from' as const,
+		op,
+		value,
+	});
+	const NEVER_SPAM = { origin: undefined, actions: [{ type: 'neverSpam' as const }] };
+
+	it('names one full address or one domain of its own', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedPersonalMailbox(t);
+		const save = (conditions: FilterForSave['conditions'], matchType?: 'any') =>
+			check(t, mailboxId, { ...NEVER_SPAM, conditions, matchType });
+		const subject = { field: 'subject' as const, op: 'contains' as const, value: 'invoice' };
+
+		expect(await save([from('equals', 'news@shop.example')])).toBe('ok');
+		expect(await save([from('equals', 'someone@gmail.com')])).toBe('ok');
+		expect(await save([from('domainIs', 'shop.example')])).toBe('ok');
+		expect(await save([from('domainIs', 'shop.example'), subject])).toBe('ok');
+		for (const conditions of [
+			[from('contains', '@shop.example')],
+			[from('matches', '@shop\\.example$')],
+			[from('equals', '@shop.example')],
+			[from('domainIs', 'gmail.com')],
+			[from('domainIs', 'gmx.de')],
+			[from('domainIs', 'mail.web.de')],
+			[from('domainIs', 'com')],
+			[subject],
+		]) {
+			expect(await save(conditions), JSON.stringify(conditions)).toMatch(/must name one full/);
+		}
+		expect(await save([from('equals', 'news@shop.example'), subject], 'any')).toMatch(
+			/must name one full/
+		);
+	});
+
+	it('is refused for rules an AI reads and beside a move to Spam', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId, folders } = await seedPersonalMailbox(t);
+		const conditions = [from('equals', 'news@shop.example')];
+		expect(
+			await check(t, mailboxId, { ...NEVER_SPAM, origin: 'plain_language', conditions })
+		).toMatch(/cannot use the action/);
+		expect(
+			await check(t, mailboxId, { ...NEVER_SPAM, aiCondition: { question: 'Wanted?' }, conditions })
+		).toMatch(/cannot use the action/);
+		expect(
+			await check(t, mailboxId, {
+				origin: undefined,
+				conditions,
+				actions: [{ type: 'neverSpam' }, { type: 'moveToFolder', folderId: folders.spam }],
+			})
+		).toMatch(/cannot file mail into Spam/);
+	});
+
+	it('is refused in a connected mailbox, where it could never act', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedPersonalMailbox(t);
+		await t.run((ctx) => ctx.db.patch(mailboxId, { kind: 'external' }));
+		expect(
+			await check(t, mailboxId, {
+				...NEVER_SPAM,
+				conditions: [from('equals', 'news@shop.example')],
+			})
+		).toMatch(/synced from its provider/);
+	});
+
+	it('compares only the sender by domain', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedPersonalMailbox(t);
+		expect(
+			await check(t, mailboxId, {
+				origin: undefined,
+				conditions: [{ field: 'to', op: 'domainIs', value: 'shop.example' }],
+			})
+		).toMatch(/Only the sender/);
+	});
+
+	it('cannot be widened by an update', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedPersonalMailbox(t);
+		const filterId = await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'shop',
+			conditions: [
+				from('equals', 'news@shop.example'),
+				{ field: 'subject', op: 'contains', value: 'a' },
+			],
+			actions: [{ type: 'neverSpam' }],
+		});
+		await expect(
+			t.mutation(api.mail.filters.update, { filterId, matchType: 'any' })
+		).rejects.toThrow(/must name one full/);
+		await expect(
+			t.mutation(api.mail.filters.update, { filterId, conditions: [from('contains', 'shop')] })
+		).rejects.toThrow(/must name one full/);
+	});
+});

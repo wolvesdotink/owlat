@@ -3,7 +3,14 @@ import { isFreemailDomain } from '../freemailDomains';
 
 describe('isFreemailDomain', () => {
 	it('flags shared mailbox providers, including brand ccTLD variants', () => {
-		for (const domain of ['gmail.com', 'Outlook.com.', 'posteo.de', 'gmx.at', 'yahoo.fr']) {
+		for (const domain of [
+			'gmail.com',
+			'Outlook.com.',
+			'posteo.de',
+			'gmx.at',
+			'yahoo.fr',
+			'hotmail.fr',
+		]) {
 			expect(isFreemailDomain(domain)).toBe(true);
 		}
 	});

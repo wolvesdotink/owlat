@@ -259,3 +259,188 @@ describe('the insert, the hook and the answer', () => {
 		);
 	});
 });
+
+describe('a sender that never goes to Spam', () => {
+	const trust = (op: 'equals' | 'domainIs', value: string, overrides = {}) =>
+		({
+			...filter([{ type: 'neverSpam' }]),
+			conditions: [{ field: 'from', op, value }],
+			...overrides,
+		}) as Doc<'mailFilters'>;
+	const NEWS = trust('equals', 'news@example.com');
+	const DOMAIN = trust('domainIs', 'example.com');
+	/** Marked as spam, and proven to come from example.com. */
+	const spam = (overrides: Partial<MailboxDeliveryArgs> = {}) =>
+		args({
+			spamScore: 50,
+			spamVerdict: 'spam',
+			dmarcResult: 'pass',
+			dkimResult: 'pass',
+			dkimSigningDomain: 'example.com',
+			...overrides,
+		});
+	const place = (message: MailboxDeliveryArgs, filters: Doc<'mailFilters'>[], arc?: string[]) =>
+		targetFolderRole(routeDelivery(message, filterDelivery(message, filters), arc), null);
+
+	it('delivers their mail to the Inbox and keeps the score', () => {
+		expect(place(spam(), [])).toBe('spam');
+		expect(place(spam(), [NEWS])).toBe('inbox');
+		expect(place(spam(), [DOMAIN])).toBe('inbox');
+		expect(filterDelivery(spam(), [NEWS])).toMatchObject({ spamScore: 50, spamVerdict: 'ham' });
+	});
+
+	it.each<[string, Partial<MailboxDeliveryArgs>]>([
+		[
+			'an aligned DKIM signature',
+			{ dmarcResult: 'none', dkimResult: 'pass', dkimSigningDomain: 'mail.example.com' },
+		],
+		[
+			'an aligned SPF pass',
+			{
+				dmarcResult: 'none',
+				dkimResult: 'none',
+				dkimSigningDomain: undefined,
+				spfResult: 'pass',
+				envelopeFromDomain: 'bounces.example.com',
+			},
+		],
+	])('accepts %s when the domain has no DMARC record', (_case, overrides) => {
+		expect(place(spam(overrides), [NEWS])).toBe('inbox');
+	});
+
+	it.each<[string, Partial<MailboxDeliveryArgs>]>([
+		['no checks at all', { dmarcResult: undefined, dkimResult: undefined }],
+		['a DMARC fail under a policy of none', { dmarcResult: 'fail', dmarcPolicy: 'none' }],
+		['a DMARC fail under quarantine', { dmarcResult: 'fail', dmarcPolicy: 'quarantine' }],
+		['a DMARC fail under reject', { dmarcResult: 'fail', dmarcPolicy: 'reject' }],
+		['a DMARC record nobody could read', { dmarcResult: 'permerror' }],
+		['a DMARC lookup that timed out', { dmarcResult: 'temperror' }],
+		["the forger's own DKIM", { dmarcResult: 'none', dkimSigningDomain: 'evil.example' }],
+		[
+			"the forger's own SPF",
+			{
+				dmarcResult: 'none',
+				dkimResult: 'none',
+				spfResult: 'pass',
+				envelopeFromDomain: 'evil.example',
+			},
+		],
+		[
+			'a signing domain that only ends in the same letters',
+			{ dmarcResult: 'none', dkimSigningDomain: 'notexample.com' },
+		],
+		[
+			'a DMARC pass that belongs to another From',
+			{ dmarcResult: 'pass', dkimSigningDomain: 'evil.example' },
+		],
+	])('leaves a forged From in Spam: %s', (_case, overrides) => {
+		expect(place(spam(overrides), [NEWS])).toBe('spam');
+		expect(place(spam(overrides), [DOMAIN])).toBe('spam');
+	});
+
+	it("does not take a forwarder's word for the sender", () => {
+		const forwarded = spam({
+			dmarcResult: 'fail',
+			dmarcPolicy: 'reject',
+			dkimResult: 'fail',
+			arcCv: 'pass',
+			arcSealerDomain: 'lists.example.org',
+			arcAttestsOriginalPass: true,
+		});
+		expect(place(forwarded, [NEWS], ['lists.example.org'])).toBe('spam');
+	});
+
+	it.each([
+		['news@examp1e.com', 'examp1e.com'],
+		['news@example.com.evil.example', 'evil.example'],
+		['news@notexample.com', 'notexample.com'],
+		['news@sub.example.com', 'sub.example.com'],
+		['"news@example.com" <x@evil.example>', 'evil.example'],
+	])('does not cover the lookalike or subdomain sender %s, proven or not', (from, signer) => {
+		const message = spam({ from, dkimSigningDomain: signer });
+		expect(place(message, [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it('covers one address without covering its neighbours', () => {
+		expect(place(spam({ from: 'other@example.com' }), [NEWS])).toBe('spam');
+		expect(place(spam({ from: 'other@example.com' }), [DOMAIN])).toBe('inbox');
+	});
+
+	it.each<[string, Doc<'mailFilters'>]>([
+		['a shared mailbox domain', trust('domainIs', 'gmail.com')],
+		[
+			'part of an address',
+			trust('equals', '', {
+				conditions: [{ field: 'from', op: 'contains', value: '@gmail.com' }],
+			}),
+		],
+		[
+			'the display subject only',
+			trust('equals', '', {
+				conditions: [{ field: 'subject', op: 'contains', value: 'notes' }],
+			}),
+		],
+		[
+			'any of several, one of them not a sender',
+			trust('equals', '', {
+				matchType: 'any',
+				conditions: [
+					{ field: 'from', op: 'equals', value: 'someone@gmail.com' },
+					{ field: 'subject', op: 'contains', value: 'notes' },
+				],
+			}),
+		],
+		['a switched-off filter', trust('equals', 'someone@gmail.com', { isEnabled: false })],
+		['a plain-language filter', trust('equals', 'someone@gmail.com', { origin: 'plain_language' })],
+	])('ignores a stored rule that names %s', (_case, rule) => {
+		const message = spam({ from: 'someone@gmail.com', dkimSigningDomain: 'gmail.com' });
+		expect(place(message, [rule])).toBe('spam');
+	});
+
+	it.each<[string, Partial<MailboxDeliveryArgs>]>([
+		['malware', { virusVerdict: 'infected' }],
+		['a quarantine verdict', { spamVerdict: 'quarantine' }],
+		['a refused attachment', { isAttachmentRefused: true }],
+		[
+			'a program as attachment',
+			{ attachments: [{ filename: 'setup.exe', contentType: 'x', size: 1, partIndex: '2' }] },
+		],
+		[
+			'a program that hides its extension',
+			{
+				attachments: [{ filename: 'invoice.pdf.exe. ', contentType: 'x', size: 1, partIndex: '2' }],
+			},
+		],
+		[
+			'a link to a phishing page',
+			{ htmlBodyInline: '<a href="https://paypa1.fake.xyz/login">Open</a>' },
+		],
+		[
+			'two links that lie about where they go',
+			{
+				htmlBodyInline:
+					'<a href="https://a.evil.example">bank.example</a> <a href="https://b.evil.example">post.example</a>',
+			},
+		],
+	])('never lets %s through', (_case, overrides) => {
+		expect(place(spam(overrides), [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it('loses to a block of the same sender, in any order', () => {
+		const spamFolder = 'folder-spam' as Id<'mailFolders'>;
+		const block = (priority: number) =>
+			({
+				...filter([{ type: 'moveToFolder', folderId: spamFolder }]),
+				priority,
+				conditions: [{ field: 'from', op: 'contains', value: 'news@example.com' }],
+			}) as Doc<'mailFilters'>;
+		for (const priority of [0, 500]) {
+			expect(filterDelivery(spam(), [NEWS, block(priority)]).filter.folderId).toBe(spamFolder);
+		}
+	});
+
+	it('leaves the other filters and a muted conversation in charge of the folder', () => {
+		const move = filter([{ type: 'moveToFolder', folderId: projectsId }]);
+		expect(filterDelivery(spam(), [NEWS, move]).filter.folderId).toBe(projectsId);
+	});
+});

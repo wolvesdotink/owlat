@@ -14,7 +14,13 @@
 
 import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.js';
 import { contentRules, type ScanInput } from './rule.js';
-import { extractUrls } from './phishingUrls.js';
+import { organizationalDomain } from '@owlat/shared/spfAlignment';
+import {
+	extractUrls,
+	linkTargetDomain,
+	linkTextDomain,
+	scanExtractedUrls,
+} from './phishingUrls.js';
 import { decodeHtmlEntities } from './htmlEntities.js';
 import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 
@@ -25,12 +31,12 @@ import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 //     → caps-abuse + excessive-punctuation (both from subjectAnalysis)
 //     → prohibited-content
 import './spamKeywords.js';
-import './homoglyphs.js';
+import { scanHomoglyphs } from './homoglyphs.js';
 import './subjectAnalysis.js';
-import './prohibitedContent.js';
+import { scanProhibitedContent } from './prohibitedContent.js';
 // Header-aware rule — no-ops unless scanContent is given From/Reply-To. Ordered
 // last so its flags append after the body/URL rules (stable iteration order).
-import './senderImpersonation.js';
+import { scanSenderImpersonation } from './senderImpersonation.js';
 
 /**
  * Strip HTML tags to get plain text for keyword scanning.
@@ -134,6 +140,49 @@ export function scanContent(
 		flags,
 		level,
 	};
+}
+
+/**
+ * Whether the content tries to pass for someone else, for a caller that is
+ * ready to overlook ordinary spam wording from a sender it can identify.
+ *
+ * One sign that has no innocent reading is enough: a link to a known phishing
+ * pattern or a dangerous scheme, look-alike letters in a link or in the sender
+ * domain. The signs honest mail shows too (a link whose text names another site,
+ * a request to confirm a password) count together, against the same threshold
+ * that marks content as spam. An internationalised sender domain is no sign by
+ * itself.
+ *
+ * `ownDomain` is the domain the message is proven to come from. A link that
+ * opens that organisation's site is not a disguise, and neither is a link that
+ * names it and goes through a click tracker first; where such a link goes is
+ * still checked.
+ */
+export function hasPhishingSigns(
+	htmlContent: string,
+	sender: { from?: string; ownDomain?: string }
+): boolean {
+	const html = capContentScanInput(htmlContent);
+	const own = organizationalDomain(sender.ownDomain ?? '');
+	const isOwn = (domain: string | null) =>
+		own !== '' && domain !== null && organizationalDomain(domain) === own;
+	const links = extractUrls(html);
+	const foreign = links
+		.filter((link) => !isOwn(linkTargetDomain(link.href)))
+		.map((link) => (isOwn(linkTextDomain(link.text)) ? { ...link, text: '' } : link));
+	const linkFlags = scanExtractedUrls(foreign);
+	const isDisguised =
+		scanHomoglyphs(links).length > 0 ||
+		linkFlags.some((flag) => flag.type === 'phishing_url') ||
+		scanSenderImpersonation(sender.from).some(
+			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
+		);
+	if (isDisguised) return true;
+	const weak = [
+		...linkFlags.filter((flag) => flag.type === 'url_mismatch'),
+		...scanProhibitedContent(stripHtml(html)),
+	];
+	return levelForScore(calculateScore(weak)) === 'blocked';
 }
 
 // Pluggability primitives (the public extension surface)

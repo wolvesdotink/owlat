@@ -86,6 +86,18 @@ function normalizeHref(href: string): string {
 	return normalized;
 }
 
+/** The domain a link's text shows the reader, or null when it shows none. */
+export function linkTextDomain(text: string): string | null {
+	if (!text.includes('.')) return null;
+	return extractDomain(text.startsWith('http') ? text : `https://${text}`);
+}
+
+/** The domain a link opens, or null when it opens no web page. */
+export function linkTargetDomain(rawHref: string): string | null {
+	const href = normalizeHref(rawHref);
+	return /^https?:/i.test(href) ? extractDomain(href) : null;
+}
+
 /**
  * Scan URLs for phishing patterns, URL shorteners, and anchor mismatches.
  */
@@ -93,7 +105,8 @@ export function scanPhishingUrls(html: string): ContentFlag[] {
 	return scanExtractedUrls(extractUrls(html));
 }
 
-function scanExtractedUrls(urls: Array<{ href: string; text: string }>): ContentFlag[] {
+/** {@link scanPhishingUrls} over links that are already extracted. */
+export function scanExtractedUrls(urls: Array<{ href: string; text: string }>): ContentFlag[] {
 	const flags: ContentFlag[] = [];
 	for (const { href: rawHref, text } of urls) {
 		// Normalize href to prevent bypass via encoded characters
@@ -138,8 +151,8 @@ function scanExtractedUrls(urls: Array<{ href: string; text: string }>): Content
 
 		// Check for anchor text / href mismatch (phishing pattern)
 		if (text) {
-			const textDomain = extractDomain(text.startsWith('http') ? text : `https://${text}`);
-			if (textDomain && domain !== textDomain && text.includes('.')) {
+			const textDomain = linkTextDomain(text);
+			if (textDomain && domain !== textDomain) {
 				flags.push({
 					type: 'url_mismatch',
 					severity: 'high',
