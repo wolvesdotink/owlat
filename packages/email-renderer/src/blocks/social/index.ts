@@ -13,11 +13,8 @@
  *
  * Accepted at `root` and `container` placement — the builder offers the social
  * block in the container/hero add-block menu (`canBeInContainer: true`), and
- * container/hero dispatch their children at the `container` placement. At
- * `container` placement the icons are wrapped in a padding cell so they get
- * vertical rhythm between sibling items (the container just concatenates
- * children). The historical `renderColumnItem` switch did not accept social
- * blocks, so `column` remains unsupported.
+ * container/hero dispatch their children at the `container` placement, where
+ * the block draws its own box (`wrapNestedItem`). `column` is not supported.
  */
 
 import {
@@ -34,6 +31,7 @@ import { transformUrl } from '../../helpers/linkTransform';
 import { px } from '../../helpers/padding';
 import { notMso, onlyMso, openLayoutTable } from '../../outlook';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
+import { wrapNestedItem } from '../../helpers/table';
 import { checkShape, isString, isNumber, isArray, isOneOf } from '../../helpers/validation';
 import { darkRulesSupport } from '../../helpers/clientSupport';
 
@@ -227,12 +225,9 @@ export const socialModule: BlockModule<'social'> = {
 			direction: ctx.direction,
 			isLightOnly: ctx.isLightOnly,
 		});
-		if (placement === 'container' && inner) {
-			// Wrap in a padding cell so nested icons get vertical rhythm between
-			// sibling container items (the container concatenates children raw).
-			return `${openLayoutTable()}<tr><td style="padding:8px 0">${inner}</td></tr></table>`;
-		}
-		return inner;
+		// The label colour is chosen for the block's own background, which only the
+		// root section draws by itself.
+		return placement === 'root' ? inner : wrapNestedItem(content, inner);
 	},
 
 	plaintext({ content }) {

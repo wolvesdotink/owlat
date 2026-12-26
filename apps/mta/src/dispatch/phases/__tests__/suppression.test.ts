@@ -35,7 +35,23 @@ describe('suppressionPhase', () => {
 		await suppressionPhase.run(deps, makeDispatchCtx());
 		expect(suppressionList.isSuppressed).toHaveBeenCalledWith(
 			expect.anything(),
-			'user@example.com'
+			'user@example.com',
+			{ allowComplaint: false }
+		);
+	});
+
+	it.each([
+		['system', true],
+		['postbox', false],
+		['transactional', false],
+		['bulk', false],
+	] as const)('%s mail passes a complaint: %s', async (queueLane, allowComplaint) => {
+		vi.mocked(suppressionList.isSuppressed).mockResolvedValueOnce(false);
+		await suppressionPhase.run(deps, makeDispatchCtx({ job: createOwlatJob({ queueLane }) }));
+		expect(suppressionList.isSuppressed).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.any(String),
+			{ allowComplaint }
 		);
 	});
 });

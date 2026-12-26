@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { renderSocialContent, socialIconUrl } from '../index';
-import { SOCIAL_PLATFORMS, type SocialBlockContent, type SocialPlatform } from '@owlat/shared';
+import { renderBlockFragment } from '../../../renderer';
+import {
+	SOCIAL_PLATFORMS,
+	type EditorBlock,
+	type SocialBlockContent,
+	type SocialPlatform,
+} from '@owlat/shared';
 
 const makeContent = (overrides?: Partial<SocialBlockContent>): SocialBlockContent => ({
 	links: [
@@ -171,6 +177,31 @@ describe('renderSocialContent', () => {
 		expect(color({})).toBe('#333333');
 		expect(color({ backgroundColor: '#ffffff' })).toBe('#333333');
 		expect(color({ backgroundColor: '#111827' })).toBe('#ffffff');
+	});
+
+	it('draws its own box in a container, under labels that are white because of it', () => {
+		const nested = (content: Partial<SocialBlockContent>) => {
+			const social = { id: 's', type: 'social', content: makeContent(content) };
+			const container = { id: 'c', type: 'container', content: { items: [social] } };
+			return renderBlockFragment(container as unknown as EditorBlock);
+		};
+		const boxed = nested({
+			showLabels: true,
+			backgroundColor: '#111827',
+			paddingTop: 4,
+			paddingRight: 24,
+			paddingBottom: 4,
+			paddingLeft: 24,
+			borderWidth: 2,
+			borderStyle: 'solid',
+			borderColor: '#b91c1c',
+		});
+		expect(boxed).toMatch(
+			/ class="owlat-own-bg" style="background-color:#111827;border:2px solid #b91c1c"><tr><td style="padding:4px 24px 4px 24px">/
+		);
+		expect(boxed).toContain('color:#ffffff;text-decoration:none">Facebook');
+		// Without a box it keeps the spacing between the items of a container.
+		expect(nested({})).toContain('<tr><td style="padding:8px 0"><div style="text-align:center;');
 	});
 
 	it('breaks a row that is too wide for Outlook, which cannot wrap cells', () => {
