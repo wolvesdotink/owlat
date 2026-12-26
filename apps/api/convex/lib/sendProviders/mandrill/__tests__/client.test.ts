@@ -4,7 +4,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isAmbiguousPostDispatchTimeout } from '../../errors';
 import { MANDRILL_API_BASE, postMandrill } from '../client';
 
 const KEY = 'md-client-secret';
@@ -71,6 +70,7 @@ describe('postMandrill failure bodies', () => {
 			status: 400,
 			retryAfter: '7',
 			error: {
+				isNamedRefusal: true,
 				surfaced: 'ValidationError: bad key=[redacted]',
 				classifyText: 'ValidationError: bad key=[redacted]',
 			},
@@ -109,6 +109,15 @@ describe('postMandrill thrown errors', () => {
 		expect((error as Error).cause).toBeUndefined();
 	});
 
+	it('carries what the dropped cause proved about the request', async () => {
+		const cause = Object.assign(new Error('connect'), { code: 'ECONNREFUSED', syscall: 'connect' });
+		fetchMock.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
+
+		const error = await rejectionOf(postMandrill('/messages/send-raw', { key: KEY }, OPTIONS));
+
+		expect(error).toMatchObject({ failure: 'never_connected' });
+	});
+
 	it('redacts the key from a JSON parse error on a 200 body that echoed the request', async () => {
 		fetchMock.mockImplementationOnce(
 			async (_url: string, init: RequestInit) =>
@@ -121,7 +130,7 @@ describe('postMandrill thrown errors', () => {
 		expect(error.message).not.toContain(KEY);
 	});
 
-	it('still reports the timeout sentinel, which the ambiguity check recognises', async () => {
+	it('still reports the timeout sentinel, as an open failure', async () => {
 		vi.useFakeTimers();
 		let signal: AbortSignal | undefined;
 		fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
@@ -134,9 +143,7 @@ describe('postMandrill thrown errors', () => {
 		const error = await pending;
 
 		expect(error.message).toBe(OPTIONS.timeoutMessage);
-		expect(isAmbiguousPostDispatchTimeout(error.name, error.message, OPTIONS.timeoutMessage)).toBe(
-			true
-		);
+		expect(error).toMatchObject({ failure: 'open' });
 		// The losing fetch is aborted rather than left running.
 		expect(signal?.aborted).toBe(true);
 	});

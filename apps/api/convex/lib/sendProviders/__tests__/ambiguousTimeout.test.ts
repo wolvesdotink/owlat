@@ -2,9 +2,10 @@
  * A post-dispatch timeout is AMBIGUOUS, and every adapter reports it the same way.
  *
  * Once a request is on the wire, a lost response may sit on top of a message the
- * provider already accepted and delivered. The adapters only REPORT that fact as
- * `AMBIGUOUS_TIMEOUT`, through one predicate (`isAmbiguousPostDispatchTimeout`)
- * with their own `withTimeout` sentinel. What it means (retry, or terminal with
+ * provider already accepted and delivered. So may a bare 500 and a 200 nobody can
+ * read. The adapters only REPORT that fact as `AMBIGUOUS_TIMEOUT`, and what a
+ * request without an answer proves is read in one place (`requestFailureOf`).
+ * What it means (retry, or terminal with
  * `acceptanceUnknown`) is decided once, in `sendProviderDispatch`, from the
  * catalog. See `./ambiguousTimeoutPolicy.test.ts` for that half.
  *
@@ -21,9 +22,9 @@ import { emailitSendProvider } from '../emailit';
 import { sesSendProvider, _resetSesClientCacheForTests } from '../ses';
 import { resendSendProvider, _resetResendClientCacheForTests } from '../resend';
 import { sendProviderDispatch } from '../dispatch';
-import { fakeDispatchCtx } from './dispatchFixtures';
-import { isAmbiguousPostDispatchTimeout } from '../errors';
-import { EmailErrorCode, isRetryableErrorCode } from '../types';
+import { fakeDispatchCtx, scriptSesWire } from './dispatchFixtures';
+import { requestFailureOf } from '../errors';
+import { EmailErrorCode, isRetryableErrorCode, type EmailitExtras } from '../types';
 import { resolveSendTransport, _resetSendTransportCacheForTests } from '../transports';
 
 const { resendSendMock } = vi.hoisted(() => ({ resendSendMock: vi.fn() }));
@@ -66,41 +67,75 @@ afterEach(() => {
 	_resetResendClientCacheForTests();
 });
 
-describe('isAmbiguousPostDispatchTimeout', () => {
-	const sentinel = 'Some provider send timed out';
+/** The errors as Node's HTTP client throws them. `fetch` puts the same error into `cause`. */
+const nodeError = (message: string, fields: object) => Object.assign(new Error(message), fields);
+const refusedConnection = () =>
+	nodeError('connect ECONNREFUSED 192.0.2.4:443', { code: 'ECONNREFUSED', syscall: 'connect' });
+const brokenConnection = () =>
+	nodeError('read ECONNRESET', { code: 'ECONNRESET', syscall: 'read' });
+const fetchFailure = (cause: Error) => new TypeError('fetch failed', { cause });
 
-	it('recognises the adapter’s own withTimeout sentinel', () => {
-		expect(isAmbiguousPostDispatchTimeout(undefined, sentinel, sentinel)).toBe(true);
+describe('requestFailureOf', () => {
+	it.each([
+		{ label: 'a refused connection', error: refusedConnection() },
+		{
+			label: 'an unknown host',
+			error: nodeError('getaddrinfo ENOTFOUND', { code: 'ENOTFOUND', syscall: 'getaddrinfo' }),
+		},
+		{
+			label: 'a connect that timed out',
+			error: nodeError('connect ETIMEDOUT 192.0.2.4:443', {
+				code: 'ETIMEDOUT',
+				syscall: 'connect',
+			}),
+		},
+		{
+			label: 'every address refused',
+			error: Object.assign(new AggregateError([refusedConnection(), refusedConnection()]), {
+				code: 'ECONNREFUSED',
+			}),
+		},
+		{
+			label: 'a TLS handshake that was cut off',
+			error: nodeError(
+				'Client network socket disconnected before secure TLS connection was established',
+				{ code: 'ECONNRESET' }
+			),
+		},
+	])('$label never reached the provider', ({ error }) => {
+		expect(requestFailureOf(error)).toBe('never_connected');
+		expect(requestFailureOf(fetchFailure(error))).toBe('never_connected');
 	});
 
-	it('recognises a sentinel that carries no timeout wording of its own', () => {
-		expect(isAmbiguousPostDispatchTimeout(undefined, 'deadline hit', 'deadline hit')).toBe(true);
+	it.each([
+		{
+			label: 'an untrusted certificate',
+			error: fetchFailure(nodeError('x', { code: 'CERT_HAS_EXPIRED' })),
+		},
+		{ label: 'a request fetch cannot build', error: new TypeError('invalid header value') },
+	])('$label cannot be sent, now or later', ({ error }) => {
+		expect(requestFailureOf(error)).toBe('not_sendable');
 	});
 
-	it.each(['TimeoutError', 'AbortError', 'timeouterror', 'aborterror'])(
-		'recognises the runtime error name %s',
-		(name) => {
-			expect(isAmbiguousPostDispatchTimeout(name, 'whatever', sentinel)).toBe(true);
-		}
-	);
-
-	it.each(['socket timed out', 'request timeout', 'ETIMEDOUT', 'socket hang up'])(
-		'recognises the message text %j',
-		(message) => {
-			expect(isAmbiguousPostDispatchTimeout(undefined, message, sentinel)).toBe(true);
-		}
-	);
-
-	it('does NOT swallow a definite refusal that never reached acceptance', () => {
-		// Over-broadening this predicate would make genuinely retryable failures
-		// terminal and silently drop mail — the opposite failure to double-delivery,
-		// and just as bad.
-		expect(
-			isAmbiguousPostDispatchTimeout('TypeError', 'connect ECONNREFUSED 1.2.3.4:443', sentinel)
-		).toBe(false);
-		expect(
-			isAmbiguousPostDispatchTimeout(undefined, 'ServiceUnavailable: try again', sentinel)
-		).toBe(false);
+	it.each([
+		{ label: 'a reset', error: brokenConnection() },
+		{
+			label: 'a socket the other side closed',
+			error: nodeError('other side closed', { code: 'UND_ERR_SOCKET' }),
+		},
+		{
+			label: 'a read that timed out',
+			error: nodeError('read ETIMEDOUT', { code: 'ETIMEDOUT', syscall: 'read' }),
+		},
+		{ label: "an adapter's own deadline", error: new Error('Some provider send timed out') },
+		{ label: 'an unreadable 200', error: new SyntaxError('Unexpected token <') },
+		{ label: 'an abort', error: new DOMException('aborted', 'AbortError') },
+		{
+			label: 'one refused address after another had connected',
+			error: new AggregateError([refusedConnection(), brokenConnection()]),
+		},
+	])('$label leaves acceptance open', ({ error }) => {
+		expect(requestFailureOf(error)).toBe('open');
 	});
 
 	it('AMBIGUOUS_TIMEOUT is not in the retryable set', () => {
@@ -113,7 +148,6 @@ describe('isAmbiguousPostDispatchTimeout', () => {
 const SENTINEL_CASES = [
 	{
 		kind: 'mandrill',
-		refusedCode: EmailErrorCode.SERVER_ERROR,
 		sentinel: MANDRILL_SEND_TIMEOUT_MESSAGE,
 		arm: (error: Error) => {
 			global.fetch = vi.fn().mockRejectedValue(error) as unknown as typeof fetch;
@@ -122,7 +156,6 @@ const SENTINEL_CASES = [
 	},
 	{
 		kind: 'emailit',
-		refusedCode: EmailErrorCode.SERVER_ERROR,
 		sentinel: 'Emailit API call timed out',
 		arm: (error: Error) => {
 			global.fetch = vi.fn().mockRejectedValue(error) as unknown as typeof fetch;
@@ -131,16 +164,16 @@ const SENTINEL_CASES = [
 	},
 	{
 		kind: 'ses',
-		refusedCode: EmailErrorCode.UNKNOWN,
 		sentinel: 'SES send timed out',
 		arm: (error: Error) => {
-			vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(error as never);
+			scriptSesWire(() => {
+				throw error;
+			});
 		},
 		send: () => sesSendProvider.sendEmail(resolveSendTransport('ses'), params),
 	},
 	{
 		kind: 'resend',
-		refusedCode: EmailErrorCode.SERVER_ERROR,
 		sentinel: 'Resend API call timed out',
 		arm: (error: Error) => {
 			resendSendMock.mockRejectedValue(error);
@@ -151,7 +184,7 @@ const SENTINEL_CASES = [
 
 describe.each(SENTINEL_CASES)(
 	'the $kind adapter on a timed-out send',
-	({ sentinel, arm, send, refusedCode }) => {
+	({ sentinel, arm, send }) => {
 		it('reports its own sentinel as AMBIGUOUS_TIMEOUT and leaves the verdict to dispatch', async () => {
 			arm(new Error(sentinel));
 
@@ -179,16 +212,26 @@ describe.each(SENTINEL_CASES)(
 			});
 		});
 
-		it('keeps a pre-dispatch connection refusal out of the ambiguous bucket', async () => {
-			// The adapter's own classifier still decides it (SERVER_ERROR everywhere
-			// but SES, whose classifier has never matched ECONNREFUSED).
-			const refused = new Error('connect ECONNREFUSED 1.2.3.4:443');
-			refused.name = 'TypeError';
-			arm(refused);
+		it('reports a refused connection as proof that nothing was sent', async () => {
+			arm(refusedConnection());
+
+			expect(await send()).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.SERVER_ERROR,
+				notAccepted: true,
+			});
+		});
+
+		it('reports a connection that broke mid-request as open', async () => {
+			arm(brokenConnection());
 
 			const result = await send();
 
-			expect(result).toMatchObject({ success: false, errorCode: refusedCode });
+			expect(result).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
+			});
+			expect(result).not.toHaveProperty('notAccepted');
 		});
 	}
 );
@@ -201,7 +244,9 @@ describe('proof that a relay did not take the message', () => {
 	const awsError = (name: string, message: string, httpStatusCode: number) =>
 		Object.assign(new Error(message), { name, $metadata: { httpStatusCode } });
 	const sesThrows = (error: Error) => {
-		vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(error as never);
+		scriptSesWire(() => {
+			throw error;
+		});
 		return sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
 	};
 	const resendAnswers = (
@@ -252,6 +297,11 @@ describe('proof that a relay did not take the message', () => {
 			retryAfterMs: 2_000,
 		},
 		{
+			label: 'Resend 503',
+			send: () => resendAnswers('service_unavailable', 'API is temporarily unavailable', 503),
+			errorCode: SERVER_ERROR,
+		},
+		{
 			label: 'Resend daily quota',
 			send: () =>
 				resendAnswers('daily_quota_exceeded', 'You have reached your daily email quota.', 429),
@@ -295,64 +345,132 @@ describe('proof that a relay did not take the message', () => {
 			send: () => resendAnswers('application_error', 'Unable to fetch data.', null),
 		},
 		{
+			label: 'Resend 500',
+			send: () => resendAnswers('application_error', 'An unexpected error occurred.', 500),
+		},
+		{
+			label: 'Resend gateway error under a name of its own',
+			send: () => resendAnswers('bad_gateway', 'upstream', 502),
+		},
+		{
+			label: 'Resend still working on the first request',
+			send: () => resendAnswers('concurrent_idempotent_requests', 'in progress', 409),
+		},
+		{
+			label: 'Mandrill fault of its own',
+			send: () =>
+				mandrillAnswers(500, { status: 'error', name: 'GeneralError', message: 'unexpected' }),
+		},
+		{ label: 'Mandrill 200 with no result', send: () => mandrillAnswers(200, []) },
+		{ label: 'Emailit 200 without an id', send: () => emailitAnswers(200) },
+		{ label: 'Emailit still working on the first request', send: () => emailitAnswers(409) },
+		{
 			label: 'Mandrill acceptance without an id',
 			send: () => mandrillAnswers(200, [{ email: 'to@example.com', status: 'queued' }]),
 		},
 		{
 			label: 'gateway 500 page in front of Mandrill',
 			send: () => mandrillAnswers(500, 'too many connections'),
-			errorCode: RATE_LIMIT,
 		},
 		{ label: 'Emailit 500', send: () => emailitAnswers(500) },
 		{ label: 'Emailit 502', send: () => emailitAnswers(502) },
 		{ label: 'Emailit 504', send: () => emailitAnswers(504) },
-	])('$label does not', async ({ send, errorCode = SERVER_ERROR }) => {
+	])('$label leaves it open', async ({ send }) => {
 		const result = await send();
-		expect(result).toMatchObject({ success: false, errorCode });
+		expect(result).toMatchObject({
+			success: false,
+			errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
+		});
 		expect(result).not.toHaveProperty('notAccepted');
+	});
+
+	it('a refusal Mandrill names under its usual 500 is not open', async () => {
+		expect(
+			await mandrillAnswers(500, {
+				status: 'error',
+				name: 'ValidationError',
+				message: 'Validation error: {"raw_message":"Required value"}',
+			})
+		).toMatchObject({ success: false, errorCode: SERVER_ERROR });
+	});
+
+	it('an SES call the SDK could not build is not open', async () => {
+		vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(
+			new Error('Invalid region: us east 1') as never
+		);
+		expect(await sesSendProvider.sendEmail(resolveSendTransport('ses'), params)).toMatchObject({
+			success: false,
+			errorCode: EmailErrorCode.UNKNOWN,
+		});
 	});
 });
 
 /** The real SDK with its own retries; only the wire below it is scripted. */
-describe('proof across the attempts the AWS SDK makes on its own', () => {
-	const throttle = () => ({
+describe('the attempts the AWS SDK makes on its own', () => {
+	const answer = (statusCode: number, code: string, message: string) => () => ({
 		response: {
-			statusCode: 400,
+			statusCode,
 			headers: { 'content-type': 'text/xml' },
 			body: Readable.from([
-				'<ErrorResponse><Error><Type>Sender</Type><Code>Throttling</Code>' +
-					'<Message>Daily message quota exceeded.</Message></Error></ErrorResponse>',
+				`<ErrorResponse><Error><Type>Sender</Type><Code>${code}</Code>` +
+					`<Message>${message}</Message></Error></ErrorResponse>`,
 			]),
 		},
 	});
+	const throttle = answer(400, 'Throttling', 'Daily message quota exceeded.');
+	const fault = answer(500, 'InternalFailure', 'unknown error');
+	const unavailable = (body: string) => () => ({
+		response: { statusCode: 503, headers: {}, body: Readable.from([body]) },
+	});
+	const unreadable = () => ({
+		response: { statusCode: 200, headers: {}, body: Readable.from(['<SendRawEmailRes']) },
+	});
 	const reset = () => {
-		throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+		throw Object.assign(brokenConnection(), { name: 'TimeoutError' });
 	};
+	const refuse = () => {
+		throw Object.assign(refusedConnection(), { name: 'TimeoutError' });
+	};
+	const send = () => sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
 
-	async function sendOver(...answers: Array<() => unknown>) {
-		// The SDK's backoff is a random share of its ceiling, so this makes it none.
-		vi.spyOn(Math, 'random').mockReturnValue(0);
-		const handle = vi.fn(async () => answers[handle.mock.calls.length - 1]!());
-		const realSend = SESClient.prototype.send as (command: never) => Promise<unknown>;
-		vi.spyOn(SESClient.prototype, 'send').mockImplementation(function (
-			this: SESClient,
-			command: never
-		) {
-			this.config.requestHandler = { handle } as never;
-			return realSend.call(this, command) as never;
-		} as never);
-		const result = await sesSendProvider.sendEmail(resolveSendTransport('ses'), params);
-		expect(handle).toHaveBeenCalledTimes(answers.length);
-		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.RATE_LIMIT });
-		return result;
-	}
+	it.each([
+		{ label: 'a throttle', wire: throttle, errorCode: EmailErrorCode.RATE_LIMIT },
+		{ label: 'a refused connection', wire: refuse, errorCode: EmailErrorCode.SERVER_ERROR },
+		{
+			label: 'a 503 page from a load balancer',
+			wire: unavailable('<html><body>try later</body></html>'),
+			errorCode: EmailErrorCode.SERVER_ERROR,
+		},
+		{ label: 'an empty 503', wire: unavailable(''), errorCode: EmailErrorCode.SERVER_ERROR },
+	])('repeat $label and keep the proof', async ({ wire, errorCode }) => {
+		const handle = scriptSesWire(wire);
 
-	it('holds when every attempt was throttled', async () => {
-		expect(await sendOver(throttle, throttle, throttle)).toMatchObject({ notAccepted: true });
+		expect(await send()).toMatchObject({ success: false, errorCode, notAccepted: true });
+		expect(handle).toHaveBeenCalledTimes(3);
 	});
 
-	it('is gone when the connection broke before the throttle', async () => {
-		expect(await sendOver(reset, throttle, throttle)).not.toHaveProperty('notAccepted');
+	it.each([
+		{ label: 'a reset', wire: [reset], requests: 1 },
+		{ label: 'a bare 500', wire: [fault], requests: 1 },
+		{ label: 'an unreadable 200', wire: [unreadable], requests: 1 },
+		{ label: 'a throttle followed by a reset', wire: [throttle, reset], requests: 2 },
+	])('stop at $label, which leaves acceptance open', async ({ wire, requests }) => {
+		const handle = scriptSesWire(...wire);
+
+		const result = await send();
+
+		expect(handle).toHaveBeenCalledTimes(requests);
+		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT });
+		expect(result).not.toHaveProperty('notAccepted');
+	});
+
+	it('send one request for the whole dispatch when its connection broke', async () => {
+		const handle = scriptSesWire(reset);
+
+		const { result } = await sendProviderDispatch(fakeDispatchCtx(), 'ses', params);
+
+		expect(handle).toHaveBeenCalledTimes(1);
+		expect(result).toMatchObject({ success: false, acceptanceUnknown: true });
 	});
 });
 
@@ -416,23 +534,39 @@ describe('Mandrill specifics', () => {
 });
 
 describe('Emailit through the dispatch loop', () => {
-	it('is no longer retried blind: one call, terminal, acceptance unknown', async () => {
-		// Before the shared policy, the Emailit timeout message fell through to
-		// `categorizeError` as a retryable SERVER_ERROR and the loop re-sent it
-		// three more times on a transport the catalog says does not dedup.
-		const fetchSpy = vi.fn().mockRejectedValue(new Error('Emailit API call timed out'));
-		global.fetch = fetchSpy as unknown as typeof fetch;
+	const dispatchOver = async (extras: EmailitExtras | undefined) => {
+		vi.useFakeTimers();
+		try {
+			const fetchSpy = vi.fn(
+				async (_url: string, _init: RequestInit) => new Response('', { status: 502 })
+			);
+			global.fetch = fetchSpy as unknown as typeof fetch;
+			const pending = sendProviderDispatch(fakeDispatchCtx(), 'emailit', params, extras);
+			await vi.runAllTimersAsync();
+			return { fetchSpy, dispatched: await pending };
+		} finally {
+			vi.useRealTimers();
+		}
+	};
 
-		const dispatched = await sendProviderDispatch(fakeDispatchCtx(), 'emailit', params, {
-			idempotencyKey: 'send_1',
-		});
+	it('sends an open outcome once when there is no key to deduplicate on', async () => {
+		const { fetchSpy, dispatched } = await dispatchOver(undefined);
 
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
-		expect(dispatched.attempts).toBe(1);
 		expect(dispatched.result).toMatchObject({
 			success: false,
 			errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 			acceptanceUnknown: true,
 		});
+	});
+
+	it('repeats it under the same key otherwise', async () => {
+		const { fetchSpy, dispatched } = await dispatchOver({ idempotencyKey: 'send_1' });
+
+		expect(fetchSpy).toHaveBeenCalledTimes(4);
+		for (const [, init] of fetchSpy.mock.calls) {
+			expect(init.headers).toMatchObject({ 'Idempotency-Key': 'send_1' });
+		}
+		expect(dispatched.result).toMatchObject({ success: false, acceptanceUnknown: true });
 	});
 });

@@ -39,8 +39,11 @@ export const transport: PluginSendTransportModule<RelayExtras> = {
 			},
 			body: JSON.stringify({ to: params.to, from: params.from, subject: params.subject }),
 		});
-		if (response.status === 429) return { success: false, code: 'rate_limited' };
-		if (!response.ok) return { success: false, code: 'temporary_failure' };
+		// A refusal: Owlat holds the send and tries it again later.
+		if ([429, 503].includes(response.status)) return { success: false, code: 'rate_limited' };
+		// The relay may have taken the message before it broke.
+		if (response.status >= 500) return { success: false, code: 'temporary_failure' };
+		if (!response.ok) return { success: false, code: 'content_rejected' };
 		return { success: true, id: response.headers.get('x-message-id') ?? '' };
 	},
 };

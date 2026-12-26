@@ -29,10 +29,10 @@ import {
 	type SendProviderModule,
 	type SystemMailExtrasInput,
 } from '../types';
-import { clampRetryAfterMs, LOCAL_DEFER_MS } from '../errors';
+import { clampRetryAfterMs, LOCAL_DEFER_MS, neverConnected } from '../errors';
 import { decodeMtaRefusal, filesNotAcceptedYet, mtaConflictOf } from './refusal';
 import { readMtaSendAnswer } from './answer';
-import { custodyAfterRefusal, neverConnected } from './custody';
+import { custodyAfterRefusal } from './custody';
 import { mtaIpPoolFor } from './ipPool';
 import { bytesToBase64 } from '../../bytes';
 import { sendProviderCatalogEntry } from '../catalog';
@@ -248,14 +248,11 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 	 * 'system'` are what make this a fixed-scope `/send/system` post rather than a
 	 * governed campaign send, and `ipPool: 'transactional'` is the pool auth mail
 	 * belongs in — none of them is a routing decision, which is exactly why they
-	 * are the MTA's business and not the caller's. The fact is the caller's
-	 * idempotency key, carried as the MTA's `messageId` because that is the id its
-	 * intake dedups on (`deduplicatesOnIdempotencyKey: true` in the catalog is the
-	 * same statement, read by the retry-disposition rule). Absent ⇒ omitted, and
-	 * the MTA mints a random one.
-	 *
-	 * Lifted verbatim out of `maintenance/systemMail.ts`'s `if (provider === 'mta')` arm, so
-	 * the /send/system body is byte-for-byte what it has always been.
+	 * are the MTA's business and not the caller's. The fact is the
+	 * idempotency key, the caller's or one minted per call. It travels as the
+	 * MTA's `messageId`, because that is the id its intake dedups on
+	 * (`deduplicatesOnIdempotencyKey: true` in the catalog is the same statement,
+	 * read by the retry-disposition rule).
 	 */
 	buildSystemMailExtras(input: SystemMailExtrasInput): MtaExtras {
 		return {

@@ -75,7 +75,7 @@ describe('Emailit transport', () => {
 			.fn()
 			.mockResolvedValue(new Response(JSON.stringify({ id: '' }), { status: 200 })) as typeof fetch;
 		const result = await emailitSendProvider.sendEmail(transport, params);
-		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.UNKNOWN });
+		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT });
 	});
 
 	it('classifies status, honors Retry-After, and never leaks the API key', async () => {

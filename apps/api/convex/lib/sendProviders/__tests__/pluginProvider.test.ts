@@ -53,7 +53,7 @@ describe('bundled plugin send transport boundary', () => {
 
 	it.each([
 		['rate_limited', EmailErrorCode.RATE_LIMIT],
-		['temporary_failure', EmailErrorCode.SERVER_ERROR],
+		['temporary_failure', EmailErrorCode.AMBIGUOUS_TIMEOUT],
 		['ambiguous_timeout', EmailErrorCode.AMBIGUOUS_TIMEOUT],
 		['invalid_recipient', EmailErrorCode.INVALID_RECIPIENT],
 		['invalid_sender', EmailErrorCode.INVALID_SENDER],

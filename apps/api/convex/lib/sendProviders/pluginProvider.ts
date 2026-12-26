@@ -64,7 +64,9 @@ interface HostedSendTransportConfigSpec {
 
 const failureCodeMap = {
 	rate_limited: EmailErrorCode.RATE_LIMIT,
-	temporary_failure: EmailErrorCode.SERVER_ERROR,
+	// Covers any 5xx a module met, a gateway's included, so it does not say
+	// whether the relay took the message.
+	temporary_failure: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 	ambiguous_timeout: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 	invalid_recipient: EmailErrorCode.INVALID_RECIPIENT,
 	invalid_sender: EmailErrorCode.INVALID_SENDER,
@@ -312,8 +314,7 @@ function parsePluginAttempt(input: unknown): EmailSendAttempt {
 		}
 		return {
 			...pluginFailure(failureCodeMap[values['code'] as keyof typeof failureCodeMap]),
-			// `temporary_failure` covers any 5xx a module met, a gateway's included,
-			// so only a throttle proves the relay declined the message.
+			// Only a throttle proves the relay declined the message.
 			...(values['code'] === 'rate_limited' ? { notAccepted: true as const } : {}),
 		};
 	}
