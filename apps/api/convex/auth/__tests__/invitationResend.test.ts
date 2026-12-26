@@ -15,6 +15,9 @@
  *   - rejects non-admin callers
  *   - reads the tenant from the session its admin floor resolved, never a
  *     second session lookup, and ignores another tenant's stamp
+ *
+ * `listMailFailures` tells the admins which pending invitations were never
+ * mailed, from what `recordMailFailure` and `recordNoSender` wrote.
  */
 
 import { convexTest } from 'convex-test';
@@ -25,6 +28,8 @@ import { api, internal } from '../../_generated/api';
 const sessionMocks = vi.hoisted(() => ({
 	// The `adminMutation` floor: the only session resolution `throttleResend` may do.
 	requireAdminContext: vi.fn(),
+	// The `adminQuery` floor.
+	requireOrgPermission: vi.fn(),
 	// A second lookup inside the handler is a regression; make it loud.
 	getBetterAuthSessionWithRole: vi.fn(async () => {
 		throw new Error('throttleResend re-resolved the session its floor already resolved');
@@ -37,21 +42,22 @@ vi.mock('../../lib/sessionOrganization', async () => {
 		...actual,
 		getBetterAuthSessionWithRole: sessionMocks.getBetterAuthSessionWithRole,
 		requireAdminContext: sessionMocks.requireAdminContext,
+		requireOrgPermission: sessionMocks.requireOrgPermission,
 	};
 });
 
 function setAdminSession(userId = 'admin-user', orgId = 'test-org') {
-	sessionMocks.requireAdminContext.mockResolvedValue({
-		userId,
-		role: 'owner',
-		activeOrganizationId: orgId,
-	});
+	const session = { userId, role: 'owner', activeOrganizationId: orgId };
+	sessionMocks.requireAdminContext.mockResolvedValue(session);
+	sessionMocks.requireOrgPermission.mockResolvedValue(session);
 }
 
 function setEditorSession() {
-	sessionMocks.requireAdminContext.mockImplementation(async () => {
+	const refuse = async () => {
 		throw new Error('Only owners and admins can perform this action');
-	});
+	};
+	sessionMocks.requireAdminContext.mockImplementation(refuse);
+	sessionMocks.requireOrgPermission.mockImplementation(refuse);
 }
 
 const allModules = import.meta.glob('../../**/*.*s');
@@ -264,5 +270,73 @@ describe('invitationResend.throttleResend (client pre-check)', () => {
 				invitationId: 'inv-1',
 			})
 		).rejects.toThrow();
+	});
+});
+
+describe('invitationResend — a mail that never left', () => {
+	const throttle = { invitationId: 'inv-1', organizationId: 'test-org' };
+	const failures = (t: ReturnType<typeof convexTest>, invitationIds = ['inv-1', 'inv-2']) =>
+		t.query(api.auth.invitationResend.listMailFailures, { invitationIds });
+
+	it('is listed with its code until the invitation is sent again', async () => {
+		setAdminSession();
+		const t = convexTest(schema, modules);
+		const sentAt = await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+		expect(await failures(t)).toEqual([]);
+
+		await t.mutation(internal.auth.invitationResend.recordMailFailure, {
+			id: 'inv-1',
+			sentAt,
+			errorCode: 'INVALID_RECIPIENT',
+		});
+		expect(await failures(t)).toEqual([{ invitationId: 'inv-1', errorCode: 'INVALID_RECIPIENT' }]);
+
+		await t.run(async (ctx) => {
+			const row = await ctx.db.query('invitationResends').first();
+			await ctx.db.patch(row!._id, { lastSentAt: sentAt - 5 * 60_000 });
+		});
+		await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+		expect(await failures(t)).toEqual([]);
+	});
+
+	it('does not mark an invitation that was sent again since', async () => {
+		setAdminSession();
+		const t = convexTest(schema, modules);
+		const sentAt = await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+		await t.mutation(internal.auth.invitationResend.recordMailFailure, {
+			id: 'inv-1',
+			sentAt: sentAt - 60_000,
+			errorCode: 'INVALID_RECIPIENT',
+		});
+		expect(await failures(t)).toEqual([]);
+	});
+
+	it('is listed for a missing sender, without spending the cooldown', async () => {
+		setAdminSession();
+		const t = convexTest(schema, modules);
+		await t.mutation(internal.auth.invitationResend.recordNoSender, throttle);
+		expect(await failures(t)).toEqual([{ invitationId: 'inv-1', errorCode: 'CONFIGURATION' }]);
+		await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+		expect(await failures(t)).toEqual([]);
+	});
+
+	it('keeps the cooldown of an earlier mail when the sender is missing later', async () => {
+		setAdminSession();
+		const t = convexTest(schema, modules);
+		await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+		await t.mutation(internal.auth.invitationResend.recordNoSender, throttle);
+		expect(await failures(t)).toHaveLength(1);
+		await expect(
+			t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle)
+		).rejects.toThrow(/wait/i);
+	});
+
+	it('is not shown to another organization or to an editor', async () => {
+		const t = convexTest(schema, modules);
+		await t.mutation(internal.auth.invitationResend.recordNoSender, throttle);
+		setAdminSession('admin-user', 'other-org');
+		expect(await failures(t)).toEqual([]);
+		setEditorSession();
+		await expect(failures(t)).rejects.toThrow(/owners and admins/i);
 	});
 });

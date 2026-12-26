@@ -311,6 +311,28 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			expect(Math.max(...requests.map(({ at }) => at))).toBeGreaterThan(NOW + WEEK / 2);
 		});
 
+		const failureOf = (t: ReturnType<typeof newBetterAuthHarness>) =>
+			t.run(
+				async (ctx) => (await ctx.db.query('invitationResends').first())?.mailErrorCode ?? null
+			);
+
+		it('notes a mail that is refused for good at the invitation', async () => {
+			const { t, settle } = await refusedInvitation();
+			// Refused for now: it is tried again, so there is nothing to tell.
+			expect(await failureOf(t)).toBeNull();
+			expectScheduledFailure('maintenance/systemMail:sendLinkEmail');
+			vi.stubEnv('EMAIL_PROVIDER', '');
+			await settle();
+			expect(await failureOf(t)).toBe('CONFIGURATION');
+		});
+
+		it('notes a mail that is given up on after days of tries', async () => {
+			const { t, settle } = await refusedInvitation();
+			expectScheduledFailure('maintenance/systemMail:sendLinkEmail');
+			await settle();
+			expect(await failureOf(t)).toBe('RATE_LIMIT');
+		});
+
 		it('does not send it after the invitation was cancelled', async () => {
 			const { t, id, settle, refusedPosts } = await refusedInvitation();
 			await t.mutation(components.betterAuth.adapter.updateOne, {

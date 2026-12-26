@@ -11710,6 +11710,8 @@
 					"expiresInDaysHours": "Expires in {days}d {hours}h",
 					"expiresInHours": "Expires in {hours}h",
 					"expiresSoon": "Expires soon",
+					"mailFailed": "The email was not sent: {reason}. Share the invite link yourself, or resend the email.",
+					"mailUnconfirmed": "It is not certain that the email went out. Share the invite link yourself, or resend the email.",
 					"resend": "Resend invitation email",
 					"resendShort": "Resend",
 					"revoke": "Revoke invitation",

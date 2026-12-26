@@ -66,6 +66,14 @@ const { data: emailConfigured } = useConvexQuery(
 	() => ({})
 );
 
+// BetterAuth reports a sent invitation even when its mail was refused for good,
+// so the pending list says which ones never left.
+const { data: mailFailures } = useConvexQuery(api.auth.invitationResend.listMailFailures, () =>
+	canManageMembers.value && invitations.value.length > 0
+		? { invitationIds: invitations.value.map((invite) => invite.id) }
+		: 'skip'
+);
+
 // Remove member modal state
 const memberToRemove = ref<OrganizationMember | null>(null);
 const isRemoving = ref(false);
@@ -352,6 +360,7 @@ const handleTransferOwnership = async () => {
 				:invitations="invitations"
 				:can-manage-members="canManageMembers"
 				:resending-id="resendingId"
+				:mail-failures="mailFailures ?? []"
 				@copy-link="copyInviteLink"
 				@resend="handleResend"
 				@revoke="(invite) => (inviteToCancel = invite)"

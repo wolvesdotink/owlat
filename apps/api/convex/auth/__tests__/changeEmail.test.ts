@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { getFunctionName, type FunctionReference } from 'convex/server';
 import type { ActionCtx } from '../../_generated/server';
 import { createAuthOptions } from '../auth';
 import { renderSystemEmail } from '../../lib/systemEmailRender';
@@ -187,7 +188,9 @@ describe('an invitation', () => {
 describe('auth mail sender', () => {
 	function invitationCtx() {
 		const sends: CapturedSend[] = [];
-		const runMutation = vi.fn(async () => undefined);
+		const runMutation = vi.fn(
+			async (_ref: FunctionReference<'mutation', 'internal'>, _args: object) => undefined
+		);
 		const captureCtx = {
 			runAction: vi.fn(async (_ref: unknown, params: CapturedSend) => {
 				sends.push(params);
@@ -241,14 +244,17 @@ describe('auth mail sender', () => {
 
 	it.each(Object.entries(hooks))(
 		'refuses the %s mail when no sender is configured',
-		async (_, run) => {
+		async (kind, run) => {
 			vi.stubEnv('DEFAULT_FROM_DOMAIN', '');
 			vi.stubEnv('DEFAULT_FROM_EMAIL', '');
 			const { ctx: captureCtx, sends, runMutation } = invitationCtx();
 			await expect(run(createAuthOptions(captureCtx))).rejects.toThrow(/DEFAULT_FROM_DOMAIN/);
 			expect(sends).toEqual([]);
-			// The invitation's resend cooldown is not spent on a mail that never left.
-			expect(runMutation).not.toHaveBeenCalled();
+			// An invitation keeps the failure, for the page of its inviter. Its resend
+			// cooldown is not spent on a mail that never left.
+			expect(runMutation.mock.calls.map(([ref]) => getFunctionName(ref))).toEqual(
+				kind === 'invitation' ? ['auth/invitationResend:recordNoSender'] : []
+			);
 		}
 	);
 });
