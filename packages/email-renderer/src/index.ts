@@ -26,6 +26,7 @@ export { emailLinkColor } from './styles';
 export { applyThemeDefaults } from './blocks/_theme';
 export { blockEmphasis, innerHeadingFont } from './blocks/text';
 export { forceColorScheme } from './simulators/colorScheme';
+export { progressLabelColor } from './blocks/progressBar';
 export { socialIconUrl, socialTextColor } from './blocks/social';
 export { spacerPadding } from './blocks/spacer';
 export {

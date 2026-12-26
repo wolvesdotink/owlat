@@ -459,6 +459,7 @@
 				"preheader": "Vorschautext",
 				"preheaderPlaceholder": "Versteckter Vorschautext...",
 				"customCss": "Eigenes CSS",
+				"customCssHint": "Eine Regel für h1, h2 oder h3 gilt nicht für Überschriften mit mehreren Absätzen. Gestalte diese direkt im Block.",
 				"fontUrls": "Schrift-URLs",
 				"addFontUrl": "Schrift-URL hinzufügen",
 				"variables": "Variablenwerte",

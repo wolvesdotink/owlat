@@ -11,6 +11,7 @@ import {
 	type CommonBlockProperties,
 	type ProgressBarBlockContent,
 } from '@owlat/shared';
+import { WHITE, composite, contrastRatio, parseCssColor } from '@owlat/shared/cssColor';
 import type { BlockModule, Placement } from '../_module';
 import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
@@ -20,12 +21,24 @@ import { px } from '../../helpers/padding';
 import { ownBackground } from '../../helpers/table';
 import { roundedCorners } from '../../helpers/clientSupport';
 
+const DEFAULT_BAR_COLOR = '#4CAF50';
+const AA_CONTRAST = 4.5;
+
+/**
+ * The colour of a label inside the bar: white where that is readable, black on
+ * every paler bar. One of the two always reaches the contrast WCAG AA asks for.
+ */
+export const progressLabelColor = (barColor: string | undefined): string => {
+	const bar = parseCssColor(barColor || DEFAULT_BAR_COLOR);
+	return !bar || contrastRatio(WHITE, composite(bar, WHITE)) >= AA_CONTRAST ? '#ffffff' : '#000000';
+};
+
 const renderProgressBarContent = (content: ProgressBarBlockContent, isRtl: boolean): string => {
 	const maxValue = px(content.maxValue, 100);
 	const percentage = Math.min(100, Math.max(0, (px(content.value, 0) / maxValue) * 100)) || 0;
 	const rounded = Math.round(percentage);
 	const height = px(content.height, 0) || 20;
-	const barColor = escapeCss(content.barColor || '#4CAF50');
+	const barColor = escapeCss(content.barColor || DEFAULT_BAR_COLOR);
 	const trackColor = escapeCss(content.trackColor || '#e0e0e0');
 	const borderRadius = px(content.borderRadius, 0);
 
@@ -62,13 +75,17 @@ const renderProgressBarContent = (content: ProgressBarBlockContent, isRtl: boole
 	const ownBar = hasInsideLabel && !darkTextColor && ownBackground(barColor);
 	const barClass = ownBar ? ` class="${ownBar}"` : '';
 
+	const barContent = hasInsideLabel
+		? `<span style="color:${progressLabelColor(content.barColor)};font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>`
+		: filler;
+
 	let barCells: string;
 	if (rounded >= 100) {
-		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:100%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td>`;
+		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:100%">${barContent}</td>`;
 	} else if (rounded <= 0) {
 		barCells = `<td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:100%">${filler}</td>`;
 	} else {
-		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:${rounded}%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td><td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:${100 - rounded}%">${filler}</td>`;
+		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:${rounded}%">${barContent}</td><td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:${100 - rounded}%">${filler}</td>`;
 	}
 
 	const barHtml = `${openLayoutTable(' style="border-collapse:collapse"')}<tr>${barCells}</tr></table>`;

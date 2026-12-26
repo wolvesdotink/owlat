@@ -179,11 +179,7 @@ function walkSurfaces(
 			const stored = sectionContent(node);
 			const content = dark && nestedContainer ? nestedInDark(stored) : stored;
 			const restyled = dark && (root || nestedContainer) && hasDarkColors(content);
-			// A nested columns block draws no background of its own.
-			const surface =
-				node.type === 'columns' && !root
-					? around
-					: surfaceOf(content, around, restyled ? page : undefined, root);
+			const surface = surfaceOf(content, around, restyled ? page : undefined, root);
 			visit(node, surface);
 			for (const [index, children] of childBlockLists(node).entries()) {
 				walk(

@@ -3,6 +3,7 @@ import { renderBlockFragment, renderEmailHtml } from '../../../renderer';
 import { renderPlainText } from '../../../plaintext';
 import { validateBlocks } from '../../../validator';
 import { getColumnWidths } from '@owlat/shared';
+import { DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
 import type { EditorBlock, ColumnsBlockContent, TextBlockContent } from '@owlat/shared';
 
 describe('Enhanced Columns Block', () => {
@@ -515,6 +516,56 @@ describe('Enhanced Columns Block', () => {
 				290 - 14 - 4,
 				290,
 			]);
+		});
+	});
+
+	describe('in a container', () => {
+		const nested = (content: object = {}) =>
+			fragment({
+				id: 'c',
+				type: 'container',
+				content: { paddingLeft: 0, paddingRight: 0, items: [row(2, content)] },
+			} as unknown as EditorBlock);
+		const NO_PADDING = {
+			paddingTop: undefined,
+			paddingRight: undefined,
+			paddingBottom: undefined,
+			paddingLeft: undefined,
+		};
+
+		it('draw their own box, with the columns inside it', () => {
+			const boxed = nested({
+				backgroundColor: '#dbeafe',
+				borderRadius: 8,
+				borderWidth: 2,
+				borderStyle: 'solid',
+				borderColor: '#1e3a8a',
+				paddingTop: 12,
+				paddingRight: 18,
+				paddingBottom: 12,
+				paddingLeft: 18,
+			});
+			expect(boxed).toMatch(
+				/ class="owlat-own-bg" style="background-color:#dbeafe;border:2px solid #1e3a8a;border-radius:8px;[^"]*"><tr><td style="padding:12px 18px 12px 18px"><!--\[if mso\]>/
+			);
+			expect(msoWidths(boxed)).toEqual([280, 280]);
+		});
+
+		it('draw a padding or margin of their own without a background', () => {
+			expect(nested({ paddingTop: 30 })).toContain('<td style="padding:30px 0px 8px 0px"><!--[if');
+			expect(nested({ ...NO_PADDING, marginBottom: 24 })).toContain(
+				'<td style="padding:0px 0px 24px 0px">'
+			);
+		});
+
+		it('add nothing around the row when they set none of it', () => {
+			const plain = nested(NO_PADDING);
+			// The cells of the two texts, and none around the columns.
+			expect(plain.match(/padding:8px 0/g)).toHaveLength(2);
+			const invisible = { borderRadius: 8, backgroundColor: 'transparent' };
+			expect(nested(DEFAULT_BLOCK_PADDING)).toBe(plain);
+			expect(nested({ ...DEFAULT_BLOCK_PADDING, ...invisible })).toBe(plain);
+			expect(msoWidths(plain)).toEqual([300, 300]);
 		});
 	});
 

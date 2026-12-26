@@ -112,8 +112,12 @@ const { local, emitUpdate, addFontUrl, removeFontUrl } = useRenderOptionsDraft()
 				class="ep-settings-textarea"
 				rows="4"
 				placeholder=".custom-class { color: red; }"
+				:aria-describedby="fieldId('css-hint')"
 				@change="emitUpdate()"
 			></textarea>
+			<p :id="fieldId('css-hint')" class="ep-settings-hint">
+				{{ t('builder.preview.renderOptions.customCssHint') }}
+			</p>
 		</div>
 
 		<!-- Font URLs -->
@@ -180,6 +184,13 @@ const { local, emitUpdate, addFontUrl, removeFontUrl } = useRenderOptionsDraft()
 
 .ep-settings-textarea:focus {
 	border-color: var(--ep-brand);
+}
+
+.ep-settings-hint {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--ep-text-secondary);
 }
 
 .ep-settings-list {

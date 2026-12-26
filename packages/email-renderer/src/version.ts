@@ -180,5 +180,9 @@
  *      `<mark>` keep theirs. In light mode every email is unchanged.
  *   44  The text part names the address of a link once when the link's text is
  *      that address and holds an `&`. The HTML is unchanged.
+ *   45  The label inside a progress bar is black where white is hard to read on
+ *      the bar. A columns block in a container draws its own background,
+ *      border, padding and margin. The text part keeps a tag such as `<b>`
+ *      that a link's text spells out. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 44;
+export const EMAIL_RENDERER_VERSION = 45;

@@ -250,18 +250,16 @@ describe('Solid colour under a gradient', () => {
 		expect(colorOf(container(LIGHT_TO_DARK, [card, columns, button]))).toBe('#0c4a6e');
 	});
 
-	it('counts text in nested columns, which do not draw their own background', () => {
-		const columns = {
+	it('counts text in nested columns, unless they draw a background of their own', () => {
+		const columns = (extra: object = {}) => ({
 			id: 'cols',
 			type: 'columns',
-			content: {
-				columnCount: 1,
-				ratio: 'equal',
-				columns: [[text('#111111')]],
-				backgroundColor: '#ffffff',
-			},
-		};
-		expect(colorOf(container(stops('#0c4a6e', '#e0f2fe'), [columns]))).toBe('#e0f2fe');
+			content: { columnCount: 1, ratio: 'equal', columns: [[text('#111111')]], ...extra },
+		});
+		const gradient = stops('#0c4a6e', '#e0f2fe');
+		expect(colorOf(container(gradient, [columns()]))).toBe('#e0f2fe');
+		const card = columns({ backgroundColor: '#ffffff' });
+		expect(colorOf(container(gradient, [card, button]))).toBe('#0c4a6e');
 	});
 
 	it('is the first stop by position without text to compare with', () => {

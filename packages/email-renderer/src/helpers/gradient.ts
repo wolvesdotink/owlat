@@ -64,8 +64,6 @@ export const gradientFallbackColor = (
 
 /** Whether a nested item's text stands on a background the item itself paints. */
 const paintsOwnBackground = ({ type, content }: EditorBlock): boolean => {
-	// Columns draw their shared background at the root only.
-	if (type === 'columns') return false;
 	if (getSectionBackground(content)) return true;
 	return type === 'container' && !!(content.backgroundImage || content.backgroundGradient);
 };

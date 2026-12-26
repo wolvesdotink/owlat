@@ -20,7 +20,7 @@ import {
 } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { toPercentNumber } from '../../helpers/dimensions';
-import { OWN_BACKGROUND_CLASS, getColumnWidths } from '../../helpers/table';
+import { OWN_BACKGROUND_CLASS, getColumnWidths, wrapNestedItem } from '../../helpers/table';
 import {
 	msoColumnsOpen,
 	msoColumnCellOpen,
@@ -31,7 +31,8 @@ import {
 } from '../../outlook';
 import { escapeCss, escapeCssUrl } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
-import { px } from '../../helpers/padding';
+import { hasNestedBox, hasNestedPadding, px } from '../../helpers/padding';
+import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { layoutRow } from './geometry';
 import { rowClassName, sideBySideRule, stackingSize, stackThreshold } from './stacking';
 import {
@@ -62,7 +63,10 @@ export const columnsModule: BlockModule<'columns'> = {
 		return content.columns.every((col) => col.length === 0);
 	},
 
-	html({ content, ctx, walk, width }) {
+	html({ content, ctx, walk, width: outerWidth, placement }) {
+		// Without a box of their own, nested columns stand flush in the container.
+		const boxed = placement !== 'root' && (hasNestedBox(content) || hasNestedPadding(content));
+		const width = boxed ? nestedItemContentWidth(content, outerWidth) : outerWidth;
 		const widths = getColumnWidths(content.columnCount, content.ratio, content.columnWidths);
 		const indices = Array.from({ length: content.columnCount }, (_, i) => i);
 		const stacks = (colIdx: number): boolean =>
@@ -219,7 +223,7 @@ export const columnsModule: BlockModule<'columns'> = {
 		const inner = source
 			.map((colIdx, i) => (i > 0 ? renderGap(source[i - 1]!, colIdx) : '') + renderColumn(colIdx))
 			.join('');
-		return [
+		const columns = [
 			msoColumnsOpen(width, msoRowDirection),
 			notMso(
 				`<div${rowClass} style="${rowDisplay}${rowDirectionCss}${rowAlign}font-size:0;line-height:0;">`
@@ -228,6 +232,7 @@ export const columnsModule: BlockModule<'columns'> = {
 			notMso('</div>'),
 			msoColumnsClose(),
 		].join('');
+		return boxed ? wrapNestedItem(content, columns) : columns;
 	},
 
 	plaintext({ content, walk }) {

@@ -3,7 +3,7 @@
  * convert HTML fragments into the multipart text/plain body.
  */
 
-import { dropHiddenContent, htmlToPlainText } from '@owlat/shared/html';
+import { dropHiddenContent, escapeHtml, htmlToPlainText } from '@owlat/shared/html';
 
 const LIST_TAG = /<(\/?)(ol|ul|li)(?=[\s/>])([^<>]*)>/gi;
 
@@ -49,18 +49,23 @@ const ANCHOR_RE = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*
  * Expand `<a href="X">Y</a>` to `Y (X)` so links survive plaintext output.
  * Bare anchors (no visible text or text equal to href) collapse to just the URL,
  * as do `mailto:`/`tel:` links whose label already IS the address.
+ *
+ * The result is HTML for {@link stripHtml} to decode, so the label goes back
+ * escaped. A `<b>` its text spells out would be dropped as a tag otherwise.
  */
 export const extractLinks = (html: string): string =>
 	html.replace(ANCHOR_RE, (_full, dq?: string, sq?: string, bare?: string, label?: string) => {
 		const url = (dq ?? sq ?? bare ?? '').trim();
 		const cleanLabel = stripHtml(label ?? '');
-		if (!url) return cleanLabel;
+		if (!url) return escapeHtml(cleanLabel);
 		// The label is decoded, so the address it is compared with has to be too.
 		const address = stripHtml(url);
 		if (!cleanLabel || cleanLabel === address) return url;
 		// `mailto:hi@example.com` labelled "hi@example.com" reads as a duplicate.
-		if (address === `mailto:${cleanLabel}` || address === `tel:${cleanLabel}`) return cleanLabel;
-		return `${cleanLabel} (${url})`;
+		if (address === `mailto:${cleanLabel}` || address === `tel:${cleanLabel}`) {
+			return escapeHtml(cleanLabel);
+		}
+		return `${escapeHtml(cleanLabel)} (${url})`;
 	});
 
 /** Underline characters per heading level; `h3` and paragraphs get none. */

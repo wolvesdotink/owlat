@@ -7,16 +7,11 @@
  * the shared default padding of a block does not apply to it.
  */
 
-import { fullSupport, type EditorBlock, type SpacerBlockContent } from '@owlat/shared';
+import { fullSupport, type SpacerBlockContent } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import { checkShape, isNumber } from '../../helpers/validation';
 import { DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
-import {
-	getSectionBackground,
-	getSectionBorder,
-	getSectionMargin,
-	px,
-} from '../../helpers/padding';
+import { hasNestedBox, px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
 import { openLayoutTable } from '../../outlook';
 
@@ -51,12 +46,7 @@ const renderNested = (content: SpacerBlockContent): string => {
 	const inner = padding.some((side) => side > 0)
 		? `${openLayoutTable()}<tr><td style="padding:${toCss(padding)}">${spacer}</td></tr></table>`
 		: spacer;
-	const border = getSectionBorder({ content } as EditorBlock);
-	const hasBox =
-		!!getSectionBackground(content) ||
-		!!getSectionMargin(content) ||
-		(border.width > 0 && border.style !== 'none');
-	return hasBox ? wrapNestedItem({ ...content, ...NO_PADDING }, inner) : inner;
+	return hasNestedBox(content) ? wrapNestedItem({ ...content, ...NO_PADDING }, inner) : inner;
 };
 
 export const spacerModule: BlockModule<'spacer'> = {

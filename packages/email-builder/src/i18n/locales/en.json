@@ -185,6 +185,7 @@
 				"preheader": "Preheader Text",
 				"preheaderPlaceholder": "Hidden preview text...",
 				"customCss": "Custom CSS",
+				"customCssHint": "A rule for h1, h2 or h3 misses heading blocks with several paragraphs. Style those in the block itself.",
 				"fontUrls": "Font URLs",
 				"addFontUrl": "Add Font URL",
 				"variables": "Variable Values",
