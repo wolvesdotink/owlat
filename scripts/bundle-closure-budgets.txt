@@ -361,6 +361,8 @@ deferred 45 components/automations/steps/email/Editor.vue
 deferred 3 components/automations/triggers/contact_updated/Editor.vue
 deferred 3 components/automations/triggers/event_received/Editor.vue
 deferred 3 components/automations/triggers/topic_subscribed/Editor.vue
+deferred 4 components/campaigns/GmailPromotionCard.vue
+deferred 25 components/campaigns/GmailPromotionDialog.vue
 deferred 7 components/campaigns/report/ReportFailureReasons.vue
 deferred 4 components/campaigns/report/ReportFailures.vue
 deferred 9 components/campaigns/report/ReportUndeliveredList.vue

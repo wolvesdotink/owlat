@@ -139,7 +139,9 @@ async function save() {
 		:persistent="isSaving"
 		@update:open="isOpen = $event"
 	>
-		<form id="gmail-promotion-form" class="space-y-5" novalidate @submit.prevent="save">
+		<!-- Not novalidate: a half-typed date reads as empty, and only the browser
+		     can tell the two apart. -->
+		<form id="gmail-promotion-form" class="space-y-5" @submit.prevent="save">
 			<p class="text-sm text-text-secondary">
 				{{ t('components.campaigns.gmailPromotion.intro') }}
 			</p>
@@ -147,7 +149,7 @@ async function save() {
 			<GmailPromotionExample
 				:description="fields.description"
 				:discount-code="fields.discountCode"
-				:image-url="imageError ? undefined : image?.url"
+				:image-url="assetId && !imageError ? image?.url : undefined"
 				:logo-url="logoUrl ?? undefined"
 			/>
 

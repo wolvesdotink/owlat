@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { getFunctionName, type FunctionReference } from 'convex/server';
-import { computed, ref, toValue } from 'vue';
+import { ref, toValue, watchEffect } from 'vue';
 import type { Id } from '@owlat/api/dataModel';
 import GmailPromotionCard from '../GmailPromotionCard.vue';
 import GmailPromotionDialog from '../GmailPromotionDialog.vue';
@@ -49,13 +49,16 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
 	vi.stubGlobal('useConvexQuery', (query: FunctionReference<'query'>, args: () => unknown) => {
-		const isGet = getFunctionName(query).endsWith(':get');
-		return {
-			data: computed(() =>
-				toValue(args) === 'skip' ? undefined : (isGet ? state : picture).value
-			),
-			isLoading: ref(false),
-		};
+		const source = getFunctionName(query).endsWith(':get') ? state : picture;
+		const data = ref<unknown>();
+		// The real query keeps its last value when its args become 'skip'.
+		watchEffect(
+			() => {
+				if (toValue(args) !== 'skip') data.value = source.value;
+			},
+			{ flush: 'sync' }
+		);
+		return { data, isLoading: ref(false) };
 	});
 	vi.stubGlobal('useBackendOperation', () => ({
 		isLoading: ref(false),
@@ -186,6 +189,20 @@ describe('GmailPromotionDialog', () => {
 		expect(saved[0]).toMatchObject({
 			promotion: { image: { mediaAssetId, link: 'https://example.com/sale' } },
 		});
+	});
+
+	it('drops a removed picture from the example', async () => {
+		picture.value = { url: 'https://example.com/a.png', problem: null };
+		const wrapper = mountDialog({
+			timeZone,
+			image: { mediaAssetId, link: 'https://example.com/sale' },
+		});
+		expect(wrapper.find('figure img').exists()).toBe(true);
+		await wrapper
+			.findAll('button')
+			.find((b) => b.text() === 'Remove image')!
+			.trigger('click');
+		expect(wrapper.find('figure img').exists()).toBe(false);
 	});
 
 	it('removes a stored promotion', async () => {

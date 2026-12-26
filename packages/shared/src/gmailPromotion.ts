@@ -1,11 +1,12 @@
 /**
  * The offer a campaign shows on its preview in Gmail's Promotions tab: what the
- * campaign form and the backend both accept. The limits are the ones Google
- * documents, because Gmail drops a value outside them without saying so:
+ * campaign form and the backend both accept. Unless noted, the limits are the ones
+ * Google documents, because Gmail drops a value outside them without saying so:
  * https://developers.google.com/workspace/gmail/promotab/reference
  */
 
 export const GMAIL_OFFER_TEXT_MAX = 45;
+/** Owlat's own cap: the link goes out in every copy of the email. */
 export const GMAIL_PROMOTION_LINK_MAX = 1000;
 /** A single preview image is 1.91:1, and Gmail crops the rest off the sides. */
 export const GMAIL_IMAGE_RATIO = 1.91;
