@@ -10,6 +10,7 @@ import { wordFontWriter } from '../helpers/outlookFonts';
 import { forceColorScheme } from './colorScheme';
 import { filterDeclarations, filterRules } from './css';
 import { gmailParses } from './gmailCss';
+import { clipScrollBoxes, forceIosEngine } from './overflow';
 import { clientProfiles, type ClientProfile } from './profiles';
 import { drawVml, resolveConditionals, wordCellPadding } from './word';
 
@@ -54,6 +55,7 @@ const DATA_URL = /^\s*data:/i;
 /** Rewrites one client's markup, tag by tag, and counts what it leaves out. */
 const createRewriter = (profile: ClientProfile, html: string) => {
 	const writeFonts = profile.word ? wordFontWriter(html) : null;
+	const shownCss = profile.clipsOverflow ? clipScrollBoxes : (css: string) => css;
 	const counts = {
 		removedCssDeclarations: 0,
 		removedElements: 0,
@@ -82,7 +84,7 @@ const createRewriter = (profile: ClientProfile, html: string) => {
 		}
 		const rules = filterRules(css, profile.rules);
 		counts.removedCssDeclarations += rules.removed;
-		return `<style${attributes}>${rules.css}</style>`;
+		return `<style${attributes}>${shownCss(rules.css)}</style>`;
 	};
 
 	/** The attribute's new value with its quotes, or null when it goes. */
@@ -98,7 +100,7 @@ const createRewriter = (profile: ClientProfile, html: string) => {
 				profile.keepInline(tag, property, declared)
 			);
 			counts.removedCssDeclarations += kept.removed;
-			if (!writeFonts) return `${quote}${kept.css}${quote}`;
+			if (!writeFonts) return `${quote}${shownCss(kept.css)}${quote}`;
 			const isCell = tag === 'td' || tag === 'th';
 			return `${quote}${writeFonts(isCell ? wordCellPadding(kept.css) : kept.css)}${quote}`;
 		}
@@ -170,6 +172,7 @@ export const simulateEmailClient = (
 	const rewriter = createRewriter(profile, source);
 	let shown = rewriter.run();
 	if (profile.word) shown = drawVml(shown);
+	shown = forceIosEngine(shown, profile.iosEngine ?? false);
 	if (colorScheme) shown = forceColorScheme(shown, colorScheme);
 	if (colorScheme === 'dark' && profile.outlookDarkMarkers) {
 		shown = shown.replace(/<html\b/i, '<html data-ogsc data-ogsb');

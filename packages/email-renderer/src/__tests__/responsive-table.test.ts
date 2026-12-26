@@ -42,14 +42,30 @@ describe('Responsive Table Reflow', () => {
 		expect(html).toContain('.owlat-table-stack td{');
 	});
 
-	it('scroll mode wraps table in scrollable div', () => {
+	it('scroll mode scrolls on iPhones only', () => {
 		const block = {
 			...tableBlock,
 			content: { ...tableBlock.content, responsiveMode: 'scroll' as const },
 		};
 		const html = renderEmailHtml([block]);
-		expect(html).toContain('owlat-table-scroll');
-		expect(html).toContain('overflow-x');
+		// Some Android apps cut a scroll box off, so none may stand outside the condition.
+		const scrolling = /@supports \(-webkit-touch-callout:none\)\{(?:[^{}]*\{[^{}]*\})*\}/;
+		expect(scrolling.exec(html)?.[0]).toContain('.owlat-table-scroll{');
+		expect(html.replace(scrolling, '')).not.toMatch(/overflow(?:-x)?:(?:auto|scroll)/);
+	});
+
+	it('scroll mode breaks words only where they do not fit on a phone', () => {
+		const box = (headers: string[]) =>
+			/<div class="([^"]*owlat-table-scroll[^"]*)"/.exec(
+				renderBlockFragment({
+					...tableBlock,
+					content: { ...tableBlock.content, headers, rows: [], responsiveMode: 'scroll' as const },
+				})
+			)?.[1];
+		expect(box(['Order number', 'Article', 'Price'])).toBe('owlat-table-scroll');
+		expect(box(['Order number', 'Article', 'Price', 'Quantity', 'Colour', 'Delivery'])).toBe(
+			'owlat-table-scroll owlat-table-fit'
+		);
 	});
 
 	it('hide-columns mode adds hide class to marked columns', () => {

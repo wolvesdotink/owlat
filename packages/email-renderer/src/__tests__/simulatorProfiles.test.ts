@@ -118,7 +118,9 @@ const DIFFERENCES: Partial<Record<TargetClient, Record<string, string>>> = {
 
 type Stats = Record<string, Record<string, Record<string, string>>>;
 const features = new Map(
-	(caniemail.data as Array<{ slug: string; stats: Stats }>).map((entry) => [entry.slug, entry])
+	(
+		caniemail.data as Array<{ slug: string; stats: Stats; notes_by_num: Record<string, string> }>
+	).map((entry) => [entry.slug, entry])
 );
 
 const support = (client: TargetClient, slug: string): string[] =>
@@ -134,6 +136,17 @@ const support = (client: TargetClient, slug: string): string[] =>
 describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I Email', (client) => {
 	it('stands for at least one client of the list', () => {
 		expect(emailClients.some((entry) => entry.simulator === client)).toBe(true);
+	});
+
+	it('cuts off what does not fit where one of its apps cannot scroll to it', () => {
+		const overflow = features.get('css-overflow')!;
+		expect(overflow.notes_by_num['1']).toContain('Cannot scroll through to hidden content');
+		const newest = emailClients
+			.filter((entry) => entry.simulator === client)
+			.flatMap((entry) => entry.canIEmail)
+			.map(([family, platform]) => Object.values(overflow.stats[family]?.[platform] ?? {}).at(-1));
+		const clips = newest.some((support) => support?.split(' ').includes('#1'));
+		expect(clientProfiles[client].clipsOverflow ?? false).toBe(clips);
 	});
 
 	const { keepInline } = clientProfiles[client];

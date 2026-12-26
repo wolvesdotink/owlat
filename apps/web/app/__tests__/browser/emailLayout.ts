@@ -53,6 +53,9 @@ export function overflowingElements(page: Document): string[] {
 		// and an absolutely placed one is not laid out in its parent.
 		if (!parent || rect.width === 0 || displayOf(el) === 'inline') continue;
 		if (getComputedStyle(el).position === 'absolute') continue;
+		// The reader scrolls to what sticks out of a scroll box. In a client that
+		// cannot, the simulation hides it instead.
+		if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowX)) continue;
 		const available = contentBox(parent);
 		if (rect.left < available.left - TOLERANCE_PX || rect.right > available.right + TOLERANCE_PX) {
 			found.push(

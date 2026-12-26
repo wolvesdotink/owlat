@@ -159,5 +159,8 @@
  *      Blocks, as the HTML does. The HTML is unchanged.
  *   38  A numbered list in a text or raw HTML block has its numbers in the text
  *      part. The HTML is unchanged.
+ *   39  A table set to scroll does so in the engine of iPhones, instead of
+ *      widening the email. Other phones that follow media queries break its
+ *      words where they do not fit. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 38;
+export const EMAIL_RENDERER_VERSION = 39;
