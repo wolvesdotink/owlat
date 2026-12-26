@@ -5,7 +5,8 @@
  */
 
 import type { Doc } from '../_generated/dataModel';
-import { pickHtmlTranslation } from './emailJson';
+import { htmlTranslationLanguages, pickHtmlTranslation } from './emailJson';
+import { matchLanguage } from './languageMatch';
 import { logError } from './runtimeLog';
 
 export interface TemplateLanguageContent {
@@ -22,8 +23,20 @@ export interface TemplateLanguageContent {
 }
 
 /**
- * The template's content in `language`, or in its default language when none is
- * given or no translation can be delivered; `null` when it has no HTML yet.
+ * The languages besides its default an email may go out in. A language removed
+ * from the email is not among them even while HTML rendered for it is still
+ * stored. A row without the list restricts nothing.
+ */
+export function translatedLanguages(
+	template: Pick<Doc<'emailTemplates'>, 'supportedLanguages' | 'htmlTranslations'>
+): string[] {
+	return template.supportedLanguages ?? htmlTranslationLanguages(template.htmlTranslations);
+}
+
+/**
+ * The template's content in the language that fits `language` (see
+ * {@link matchLanguage}), or in its default language when none is given or no
+ * translation can be delivered; `null` when it has no HTML yet.
  */
 export function templateContentForLanguage(
 	template: Pick<
@@ -47,16 +60,14 @@ export function templateContentForLanguage(
 		plainTextContent: template.plainTextContent,
 		resolvedLanguage: defaultLanguage,
 	};
-	const requestedLanguage = language ?? defaultLanguage;
-	if (requestedLanguage === defaultLanguage) return defaultContent;
+	const deliveredLanguage =
+		matchLanguage(language ?? defaultLanguage, [
+			defaultLanguage,
+			...translatedLanguages(template),
+		]) ?? defaultLanguage;
+	if (deliveredLanguage === defaultLanguage || !template.htmlTranslations) return defaultContent;
 
-	// A language removed from the template is not delivered even while HTML
-	// rendered for it is still stored; its recipients get the default language.
-	// A row without the list restricts nothing.
-	const supported = template.supportedLanguages?.includes(requestedLanguage) ?? true;
-	if (!supported || !template.htmlTranslations) return defaultContent;
-
-	const translation = pickHtmlTranslation(template.htmlTranslations, requestedLanguage);
+	const translation = pickHtmlTranslation(template.htmlTranslations, deliveredLanguage);
 	if (!translation.ok) {
 		logError(`Failed to read htmlTranslations for template ${template._id}:`, {
 			issue: translation.issue,
@@ -67,6 +78,6 @@ export function templateContentForLanguage(
 	return {
 		htmlContent: translation.value.htmlContent,
 		subject: translation.value.subject,
-		resolvedLanguage: requestedLanguage,
+		resolvedLanguage: deliveredLanguage,
 	};
 }

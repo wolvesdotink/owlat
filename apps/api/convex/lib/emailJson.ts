@@ -81,6 +81,13 @@ export function pickHtmlTranslation(
 	return entry.ok ? entry : { ok: false, issue: entry.issue.replace(/^\$/, '$[*]') };
 }
 
+/** The languages an `htmlTranslations` blob has an entry for; none when it is malformed. */
+export function htmlTranslationLanguages(json: string | undefined): string[] {
+	if (!json) return [];
+	const checked = decodeJsonString(json, guardDecoder(isRecord, '$: expected object'));
+	return checked.ok ? Object.keys(checked.value) : [];
+}
+
 /**
  * Every language's rendered HTML in an `htmlTranslations` blob that decodes.
  * A malformed blob or entry contributes nothing: the send path falls back to
