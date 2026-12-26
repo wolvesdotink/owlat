@@ -23,6 +23,7 @@ export const FULL_JOBS = [
 	'test-web-browser',
 	'test-mta',
 	'docker-build',
+	'docker-build-services',
 	'sdk-java',
 	'desktop-spa',
 ];

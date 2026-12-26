@@ -49,6 +49,7 @@ jobs:
       full: ${{ steps.select.outputs.full }}
       api: ${{ steps.select.outputs.api }}
       images: ${{ steps.select.outputs.images }}
+      services: ${{ steps.select.outputs.services }}
       java: ${{ steps.select.outputs.java }}
       desktopSpa: ${{ steps.select.outputs.desktopSpa }}
     steps:
@@ -305,12 +306,9 @@ jobs:
   # unit tests with no database and no network, and the cost of running it always
   # is far below the cost of the degraded path rotting unnoticed.
   ramp-gate-matrix:
-    name: Ramp gates (${{ matrix.mode }})
+    name: Ramp gates (reference_arm, standalone)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [reference_arm, standalone]
+    timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
@@ -320,13 +318,13 @@ jobs:
 
       - uses: ./.github/actions/setup-bun
 
-      # apps/api/scripts/test-ramp.sh sets the sentinel + mode pair for the leg
-      # it runs, so this job is the only place either variable is set. Every
-      # other job leaves them unset and gets the equipped leg, including the
-      # sharded test-api one, which runs these files too. `bun run test:ramp`
-      # with no argument runs both legs locally.
-      - name: Run the ramp gate suite (${{ matrix.mode }})
-        run: bun run test:ramp ${{ matrix.mode }}
+      # apps/api/scripts/test-ramp.sh sets the sentinel + mode pair for each leg
+      # and runs both, so this job is the only place either variable is set.
+      # Every other job leaves them unset and gets the equipped leg, including
+      # the sharded test-api one, which runs these files too. Both legs share a
+      # runner: each takes seconds, and setting a runner up takes a minute.
+      - name: Run the ramp gate suite in both modes
+        run: bun run test:ramp
 
   lint:
     name: Lint (${{ matrix.leg }})
@@ -432,9 +430,9 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: false
-          # Runtime-smoked images must be loaded into the local Docker daemon;
-          # the remaining matrix entries can stay cache-only Buildx outputs.
-          load: ${{ matrix.runtimeSmoke == true || matrix.cspShellSmoke == true }}
+          # A smoked image must be loaded into the local Docker daemon; the
+          # remaining matrix entries can stay cache-only Buildx outputs.
+          load: ${{ matrix.cspShellSmoke == true }}
           tags: owlat-ci-${{ matrix.name }}:${{ github.sha }}
           # A real version, so the shell smoke can prove the image reports the
           # version it was built with. Ignored (with a warning) by the images
@@ -555,13 +553,6 @@ jobs:
             bun scripts/report-bundle-delta.ts "$report" "$base_dir/report.json" --base-sha "$BASE_SHA"
           fi
 
-      - name: Smoke-test packaged Node runtime
-        if: matrix.runtimeSmoke == true
-        run: |
-          docker run --rm --entrypoint node \
-            "owlat-ci-${{ matrix.name }}:${{ github.sha }}" \
-            --input-type=module -e "await import('./dist/index.js')"
-
       # The shell can answer 200 on every route and still be an app no browser
       # will run: its inline scripts are nonced, and if the CSP header does not
       # carry that nonce the mount dies on the first one. Every published web
@@ -572,6 +563,54 @@ jobs:
         env:
           EXPECTED_VERSION: 0.0.0-ci
         run: bash scripts/check-web-csp-shell.sh "owlat-ci-${{ matrix.name }}:${{ github.sha }}"
+
+  # The images whose cached build takes seconds, on one runner: starting a
+  # runner and Buildx takes longer than building any of them. The slow images
+  # keep a runner each (docker-build above).
+  docker-build-services:
+    name: Docker Build (services)
+    needs: detect
+    if: needs.detect.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Write the bake file
+        env:
+          CI_IMAGES: ${{ needs.detect.outputs.services }}
+          # Main owns reusable caches; PR/tag exports only churn quota.
+          CI_CACHE_WRITE: ${{ github.ref == 'refs/heads/main' }}
+        run: bun scripts/ci/docker-bake.ts > .ci-bake.json
+
+      - name: Build images
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          # The checkout, not the action's default remote Git context.
+          source: .
+          files: .ci-bake.json
+
+      - name: Smoke-test packaged Node runtimes
+        env:
+          CI_IMAGES: ${{ needs.detect.outputs.services }}
+        run: |
+          set -euo pipefail
+          for name in $(jq -r '.[] | select(.runtimeSmoke) | .name' <<<"$CI_IMAGES"); do
+            echo "== $name"
+            docker run --rm --entrypoint node "owlat-ci-$name:$GITHUB_SHA" \
+              --input-type=module -e "await import('./dist/index.js')"
+          done
 
   # E2E (Playwright) runs nightly + on manual dispatch in .github/workflows/e2e.yml
   # — out-of-band so a failure can't block PR merges. It does NOT skip on unset
@@ -654,6 +693,7 @@ jobs:
         lint,
         typecheck,
         docker-build,
+        docker-build-services,
         sdk-java,
         desktop-spa,
       ]

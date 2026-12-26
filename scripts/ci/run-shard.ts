@@ -21,7 +21,8 @@ const result = spawnSync(
 		'vitest',
 		'run',
 		'--coverage',
-		'--maxWorkers=2',
+		// One worker per core of the hosted runner. A shard peaks below 4 of its 16 GB.
+		'--maxWorkers=4',
 		'--reporter=default',
 		'--reporter=blob',
 		`--outputFile.blob=.vitest-reports/${report}`,
