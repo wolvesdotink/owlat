@@ -176,6 +176,20 @@ describe('send preparation commit — re-checks what the action read', () => {
 		expect(state.scheduled).toEqual(['campaigns/send:startCampaignSend']);
 	});
 
+	it('a text body written during the scan is scanned again', async () => {
+		const t = convexTest(schema, modules);
+		const seeded = await seed(t);
+		const contentDigest = await currentDigest(t, seeded);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(seeded.templateId, { plainTextContent: 'Not scanned yet' });
+		});
+
+		const result = await commit(t, seeded, { status: 'sending', contentDigest });
+
+		expect(result.kind).toBe('rescan');
+		expect(await prepared(t, seeded)).toMatchObject(NOTHING_PREPARED);
+	});
+
 	it('a subject override set during the scan is scanned again', async () => {
 		const t = convexTest(schema, modules);
 		const seeded = await seed(t);

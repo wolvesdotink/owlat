@@ -172,6 +172,22 @@ describe('URL reputation checking', () => {
 			);
 		});
 
+		it('looks up the links of the plain-text part with those of the HTML', async () => {
+			const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
+			globalThis.fetch = fetchMock;
+
+			await checkUrlReputation('<a href="https://shop.example/a">x</a>', {
+				apiKey: 'test-key',
+				plainText: 'Or go to https://evil.example. Only 9.99/month, see https://...',
+			});
+
+			const { threatInfo } = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body);
+			expect(threatInfo.threatEntries).toEqual([
+				{ url: 'https://shop.example/a' },
+				{ url: normalizeUrl('https://evil.example') },
+			]);
+		});
+
 		it('caches nothing as clean when the answer cannot be read', async () => {
 			globalThis.fetch = vi
 				.fn()

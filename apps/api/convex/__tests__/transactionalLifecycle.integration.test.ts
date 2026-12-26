@@ -370,6 +370,36 @@ describe('Transactional email lifecycle — translations are scanned', () => {
 	});
 });
 
+describe('Transactional email lifecycle — the text body is scanned', () => {
+	it('refuses to publish when the text body carries blocked content', async () => {
+		const t = convexTest(schema, modules);
+		const emailId = await t.run(async (ctx) =>
+			ctx.db.insert(
+				'transactionalEmails',
+				createTestTransactionalEmail({
+					slug: 'text-blocked',
+					status: 'draft',
+					plainTextContent: 'BLOCKED-MARKER',
+				})
+			)
+		);
+		vi.mocked(mockedScanContent).mockImplementation((subject, _html, message) =>
+			scanByMarker(subject, message?.plainText ?? '')
+		);
+		try {
+			await expect(
+				t.mutation(internal.transactional.lifecycle.transition, {
+					emailId,
+					input: { to: 'published', at: Date.now(), htmlContent: '<p>clean</p>' },
+					userId: 'user_pub',
+				})
+			).rejects.toThrow(/Content blocked/);
+		} finally {
+			vi.mocked(mockedScanContent).mockImplementation(() => scanByMarker('', ''));
+		}
+	});
+});
+
 describe('Transactional email lifecycle — the preview text is scanned', () => {
 	it('rolls back a forced preview text edit whose content is blocked', async () => {
 		const t = convexTest(schema, modules);

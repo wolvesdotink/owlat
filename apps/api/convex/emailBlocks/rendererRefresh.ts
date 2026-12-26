@@ -203,7 +203,7 @@ function assertScansNoWorse(
 ): void {
 	if (before.status === 'draft') return;
 	const scan = (row: Doc<'transactionalEmails'>) =>
-		scanPublishableVariants(row.subject, row.htmlContent ?? '', row.htmlTranslations);
+		scanPublishableVariants({ ...row, htmlContent: row.htmlContent ?? '' });
 	const next = scan(after);
 	if (next.level === 'clean') return;
 	if (

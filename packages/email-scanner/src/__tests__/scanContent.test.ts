@@ -125,6 +125,37 @@ describe('scanContent', () => {
 	});
 });
 
+describe('scanContent with a plain-text part', () => {
+	const flagsOf = (html: string, plainText: string) =>
+		scanContent('June news', html, { plainText }).flags.map(({ type }) => type);
+
+	it('judges wording and links that stand only in the text part', () => {
+		expect(flagsOf('<p>Hello</p>', 'Please confirm your password.')).toEqual([
+			'prohibited_content',
+		]);
+		for (const link of [
+			'https://bit.ly/a',
+			'(HTTPS://BIT.LY/a).',
+			'[offer](https://bit.ly/a)',
+			'https://shop.example/,https://bit.ly/a',
+			'bit.ly/a',
+			'„https://bit.ly“',
+		]) {
+			expect(flagsOf('<p>Hello</p>', `See ${link}`), link).toEqual(['url_shortener']);
+		}
+		expect(flagsOf('<p>Hello</p>', 'Great.Work was done.Top of the class')).toEqual([]);
+		// The last word of the HTML and the first of the text are no phrase.
+		expect(flagsOf('<p>Login improvements. View update</p>', 'Login improvements.')).toEqual([]);
+	});
+
+	it('counts what both parts say once', () => {
+		const html = '<p>Win cash at <a href="https://bit.ly/a?x=1&amp;y=2">our shop</a></p>';
+		expect(flagsOf(html, 'Win cash at our shop (https://bit.ly/a?x=1&y=2)')).toEqual(
+			flagsOf(html, '')
+		);
+	});
+});
+
 describe('hasPhishingSigns', () => {
 	const shop = { from: 'news@shop.example', ownDomain: 'shop.example' };
 	const link = (href: string, shownHost: string | null = null) => ({

@@ -14,6 +14,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { AuditAction } from '../lib/auditLog';
 import { defineLifecycle } from '../lib/lifecycle';
 import { scanContent } from '@owlat/email-scanner';
+import { stripSendRegionMarkers } from '@owlat/shared/sendRegions';
 import { throwInvalidState } from '../_utils/errors';
 import { htmlTranslationEntries } from '../lib/emailJson';
 import type { ContentFlag, ContentScanLevel, ContentScanResult } from '@owlat/email-scanner';
@@ -125,21 +126,33 @@ export const SCAN_LEVEL_RANK: Record<ContentScanLevel, number> = {
 	blocked: 2,
 };
 
+/** What a stored email can send, by the columns the send paths read. */
+export interface PublishableVariants {
+	subject: string;
+	htmlContent: string;
+	/** The default language's text/plain body, written by the author or generated. */
+	plainTextContent?: string;
+	htmlTranslations?: string;
+}
+
 /**
  * The scan verdict for everything a published template can send: the default
- * subject and HTML and every rendered translation. A send picks one variant by
- * language, so the template is only as clean as its worst variant; that
- * variant's result decides. A campaign's subject override replaces the subject
- * of every language, so `subjectOverride` is scanned with each variant's HTML.
+ * subject, HTML and text body and every rendered translation. A send picks one
+ * variant by language, so the template is only as clean as its worst variant;
+ * that variant's result decides. A translation is sent with a text part derived
+ * from its HTML, so only the default language has a text body to scan. Region
+ * markers never reach a reader of the text, so they are taken out first. A
+ * campaign's subject override replaces the subject of every language, so
+ * `subjectOverride` is scanned with each variant's HTML.
  */
 export function scanPublishableVariants(
-	subject: string,
-	htmlContent: string,
-	htmlTranslations: string | undefined,
+	email: PublishableVariants,
 	subjectOverride?: string
 ): ContentScanResult {
-	let worst = scanContent(subjectOverride ?? subject, htmlContent);
-	for (const variant of htmlTranslationEntries(htmlTranslations)) {
+	let worst = scanContent(subjectOverride ?? email.subject, email.htmlContent, {
+		plainText: stripSendRegionMarkers(email.plainTextContent ?? ''),
+	});
+	for (const variant of htmlTranslationEntries(email.htmlTranslations)) {
 		const result = scanContent(subjectOverride ?? variant.subject, variant.htmlContent);
 		if (
 			SCAN_LEVEL_RANK[result.level] > SCAN_LEVEL_RANK[worst.level] ||
@@ -189,11 +202,12 @@ export function reduce(
 
 	// ─── Publish-with-scan reducer ─────────────────────────────────────────
 	if (input.to === 'published') {
-		const scanResult = scanPublishableVariants(
-			email.subject,
-			input.htmlContent,
-			input.htmlTranslations
-		);
+		const scanResult = scanPublishableVariants({
+			subject: email.subject,
+			htmlContent: input.htmlContent,
+			plainTextContent: email.plainTextContent,
+			htmlTranslations: input.htmlTranslations,
+		});
 
 		if (scanResult.level === 'blocked') {
 			// Record scan result first (audit), then throw.

@@ -38,13 +38,13 @@ vi.mock('../lib/sessionOrganization', async () => {
 	};
 });
 
-// The verdict follows a marker in the subject or HTML, so each case says what it scans.
+// The verdict follows a marker in the subject, HTML or text body, so each case says what it scans.
 vi.mock('@owlat/email-scanner', async (importOriginal) => {
 	const original = await importOriginal<typeof EmailScannerModule>();
 	return {
 		...original,
-		scanContent: vi.fn((subject: string, html: string) => {
-			const scanned = `${subject} ${html}`;
+		scanContent: vi.fn((subject: string, html: string, message?: { plainText?: string }) => {
+			const scanned = `${subject} ${html} ${message?.plainText}`;
 			if (scanned.includes('BLOCKED-MARKER')) {
 				return {
 					score: 80,
@@ -158,6 +158,21 @@ describe('editor saves of a template that is going out are scanned', () => {
 			/Content blocked.*active automation/
 		);
 		expect((await rowOf(t, templateId))?.subject).toBe('June news');
+	});
+
+	it('refuses a flagged hand-written text body of a template an active automation sends', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		await seedAutomation(t, templateId, 'active');
+
+		await expect(
+			t.mutation(api.emailTemplates.emails.update, {
+				templateId,
+				plainTextOverride: 'BLOCKED-MARKER',
+				plainTextContent: 'BLOCKED-MARKER',
+			})
+		).rejects.toThrow(/Content blocked.*active automation/);
+		expect((await rowOf(t, templateId))?.plainTextOverride).toBeUndefined();
 	});
 
 	it('refuses a flagged translation save of a template a sending campaign uses', async () => {

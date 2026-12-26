@@ -56,6 +56,50 @@ export function extractUrls(html: string): Array<{ href: string; text: string }>
 }
 
 /**
+ * A web address as a mail client links it in plain text: one with a scheme, one
+ * starting with `www.`, or a host followed by a path. A bare host counts only in
+ * ASCII, with its slash and a top-level domain of letters, so neither a missing
+ * space after a full stop nor a price such as `9.99/month` is an address.
+ * A second scheme inside a run starts the next address, unless it follows `=` or
+ * `/`, where it is part of the first one. The lookbehind lets a run of host
+ * characters start one attempt only, which keeps the scan linear.
+ */
+const TEXT_URL =
+	/(?:https?:\/\/|(?<![\w.-])www\.)(?:(?!(?<![=/])https?:\/\/)[^\s<>"{}|\\^`[\]“”„‘’‚«»‹›…])+|(?<![\w.@-])(?:[a-z0-9-]+\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)\/[^\s<>"{}|\\^`[\]“”„‘’‚«»‹›…]*/gi;
+
+const URL_TRAILER = new Set(".,;:!?'*_)");
+
+/** The distinct web addresses in a plain-text body, in order. */
+export function extractTextUrls(text: string): string[] {
+	const urls = new Set<string>();
+	for (const [run] of text.matchAll(TEXT_URL)) {
+		let end = run.length;
+		while (URL_TRAILER.has(run[end - 1] ?? '')) end--;
+		const address = run.slice(0, end);
+		const url = /^https?:/i.test(address)
+			? address.replace(/^https?/i, (scheme) => scheme.toLowerCase())
+			: `http://${address}`;
+		if (extractDomain(url)?.includes('.')) urls.add(url);
+	}
+	return [...urls];
+}
+
+/**
+ * The links of a plain-text body to judge beside those of its HTML. Every rule
+ * reads only the host of a link without a label, so an address on a host the
+ * HTML already links would count one link twice.
+ */
+export function textUrlsBeyond(
+	text: string,
+	htmlUrls: ReadonlyArray<{ href: string }>
+): Array<{ href: string; text: string }> {
+	const linked = new Set(htmlUrls.map(({ href }) => extractDomain(normalizeHref(href))));
+	return extractTextUrls(text)
+		.filter((href) => !linked.has(extractDomain(normalizeHref(href))))
+		.map((href) => ({ href, text: '' }));
+}
+
+/**
  * Extract domain from URL.
  */
 export function extractDomain(url: string): string | null {
