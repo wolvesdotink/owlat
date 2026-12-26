@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, type Ref } from 'vue';
+import { CircleInfoIcon } from '@coolicons/vue';
 import { blockEmphasis } from '@owlat/email-renderer';
 import { BRAND_FONTS, type BrandFont } from '@owlat/shared/brandKit';
 import type { PropertyField as PropertyFieldType } from '../../schema/types';
@@ -27,6 +28,7 @@ import TextField from './fields/TextField.vue';
 import AltTextField from './fields/AltTextField.vue';
 import ColumnWidthsField from './fields/ColumnWidthsField.vue';
 import HiddenColumnsField from './fields/HiddenColumnsField.vue';
+import ColumnColorField from './fields/ColumnColorField.vue';
 
 // Complex editors
 import RichTextEditor from './RichTextEditor.vue';
@@ -50,6 +52,7 @@ import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { isHeadingBlock } from '../../utils/blocks';
 import { withColumnOrder } from '../../utils/tableColumns';
 import { BLOCK_FONTS_KEY, fontOptions } from '../../utils/fontOptions';
+import { fieldCompatibility } from '../../utils/fieldCompatibility';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
@@ -134,6 +137,11 @@ function updateRepeatMaxItems(raw: string) {
 	if (Number.isFinite(parsed)) updateRepeat({ maxItems: parsed });
 }
 
+/** The column style a `columnStyles.<property>` key names. */
+const columnColorProperty = computed(
+	() => props.field.key.split('.')[1] as InstanceType<typeof ColumnColorField>['$props']['property']
+);
+
 /** Inline layout: label left, control right (toggle, number, slider) */
 const isInlineLayout = computed(() => {
 	return ['toggle', 'number', 'slider'].includes(props.field.type);
@@ -160,6 +168,18 @@ const fontFamilyOptions = computed(() => [
 	})),
 ]);
 
+const compatibility = computed(() =>
+	fieldCompatibility(props.block.type, props.field.key, props.value)
+);
+const compatibilityHint = computed(() => {
+	if (!compatibility.value) return '';
+	const { clients, recommendation, fallbackFont } = compatibility.value;
+	const advice = recommendation
+		? label(recommendation)
+		: t('builder.panel.compatibility.fallbackFont', { font: fallbackFont ?? '' });
+	return t('builder.panel.compatibility.hint', { clients, advice });
+});
+
 // A cleared datetime-local input reads '': new Date('') is Invalid Date and
 // toISOString() throws, so the field could never be emptied.
 function emitDate(raw: string) {
@@ -177,12 +197,12 @@ function emitDate(raw: string) {
 		class="flex flex-col gap-[5px]"
 		:class="{
 			'flex-row items-center justify-between gap-3 min-h-[34px]': isInlineLayout,
-			'flex-wrap gap-y-1': isInlineLayout && field.helpText,
+			'flex-wrap gap-y-1': isInlineLayout && (field.helpText || compatibilityHint),
 		}"
 	>
 		<!-- Label: always shown except for fields that carry their own (toggle, column lists) -->
 		<FieldLabel
-			v-if="!['toggle', 'columnWidths', 'hiddenColumns'].includes(field.type)"
+			v-if="!['toggle', 'columnWidths', 'hiddenColumns', 'columnColor'].includes(field.type)"
 			:class="{ 'shrink-0 min-w-0': isInlineLayout }"
 		>
 			{{ fieldLabel }}
@@ -210,6 +230,15 @@ function emitDate(raw: string) {
 			:content="block.content as TableBlockContent"
 			:label="fieldLabel"
 			@update="(val) => emit('update', val)"
+		/>
+
+		<!-- A colour of each column: renders its own legend -->
+		<ColumnColorField
+			v-else-if="field.type === 'columnColor'"
+			:content="block.content as ColumnsBlockContent"
+			:property="columnColorProperty"
+			:label="fieldLabel"
+			@update="(val) => emit('update-keyed', 'columnStyles', val)"
 		/>
 
 		<!-- Text input -->
@@ -448,6 +477,17 @@ function emitDate(raw: string) {
 		<!-- Help text -->
 		<p v-if="field.helpText" class="basis-full text-2xs leading-[1.4] text-text-tertiary m-0">
 			{{ label(field.helpText) }}
+		</p>
+
+		<!-- What some mail clients show instead of this value -->
+		<p
+			v-if="compatibilityHint"
+			role="status"
+			data-testid="field-compatibility"
+			class="basis-full flex items-start gap-1.5 text-2xs leading-[1.4] text-text-secondary m-0"
+		>
+			<CircleInfoIcon :size="13" class="shrink-0 mt-px text-text-tertiary" aria-hidden="true" />
+			<span>{{ compatibilityHint }}</span>
 		</p>
 	</div>
 </template>

@@ -10405,7 +10405,7 @@
 						"subtitle": "Schriften für Überschriften und Fließtext und die Form, mit der jeder neue Button startet.",
 						"systemDefault": "Systemschrift",
 						"title": "Schrift und Buttons",
-						"webFontHelp": "Webschriften erscheinen in Apple Mail, iOS Mail und Thunderbird. Gmail und Outlook nutzen die E-Mail-sichere Schrift, die danach genannt ist."
+						"webFontHelp": "Webschriften erscheinen in Apple Mail und iOS Mail. Gmail und Outlook nutzen die E-Mail-sichere Schrift, die danach genannt ist."
 					},
 					"unsaved": "Nicht gespeichert"
 				},

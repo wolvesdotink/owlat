@@ -53,6 +53,7 @@ const IDENTICAL_BY_DESIGN = new Set([
 	'builder.canvas.categories.layout',
 	'builder.toolbar.categories.design',
 	'builder.toolbar.link',
+	'builder.panel.compatibility.hint',
 	'builder.subject.name',
 	'builder.subject.variable',
 	'builder.panel.repeat.referenceAfter',

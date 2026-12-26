@@ -1,5 +1,12 @@
 import type { BlockAttributeSchema } from '../types';
-import { backgroundColorField, borderRadiusField, standardSharedGroups } from './_shared';
+import {
+	backgroundColorField,
+	borderGroup,
+	borderRadiusField,
+	darkModeGroup,
+	responsiveGroup,
+	spacingGroup,
+} from './_shared';
 
 export const columnsSchema: BlockAttributeSchema = {
 	type: 'columns',
@@ -75,8 +82,34 @@ export const columnsSchema: BlockAttributeSchema = {
 		},
 		{
 			label: 'Style',
-			fields: [backgroundColorField, borderRadiusField],
+			fields: [
+				backgroundColorField,
+				{
+					key: 'columnStyles.backgroundColor',
+					label: 'Column Backgrounds',
+					type: 'columnColor',
+				},
+				borderRadiusField,
+			],
 		},
-		...standardSharedGroups,
+		spacingGroup,
+		borderGroup,
+		{
+			...darkModeGroup,
+			fields: [
+				...darkModeGroup.fields,
+				{
+					key: 'columnStyles.darkBackgroundColor',
+					label: 'Dark Column Backgrounds',
+					type: 'columnColor',
+				},
+				{
+					key: 'columnStyles.darkTextColor',
+					label: 'Dark Column Text Colors',
+					type: 'columnColor',
+				},
+			],
+		},
+		responsiveGroup,
 	],
 };

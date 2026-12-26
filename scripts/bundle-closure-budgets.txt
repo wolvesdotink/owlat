@@ -135,7 +135,9 @@ route 55 pages/dashboard/campaigns/index.vue
 # as soon as the review step opens.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-route 364 pages/dashboard/campaigns/new.vue
+# The block panel shows what mail clients do with a value beside its field, and
+# colours single columns.
+route 367 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -202,7 +204,9 @@ route 16 pages/dashboard/preferences/writing-voice.vue
 # numbers the lists of the text part.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-route 311 pages/dashboard/send/blocks/[id]/edit.vue
+# The block panel shows what mail clients do with a value beside its field, and
+# colours single columns.
+route 313 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
@@ -219,13 +223,17 @@ route 42 pages/dashboard/send/blocks/index.vue
 # blocks.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-route 343 pages/dashboard/send/emails/[id]/edit.vue
+# The block panel shows what mail clients do with a value beside its field, and
+# colours single columns.
+route 345 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
 # The dark mode select is part of the form.
 # Saving also looks up the web fonts the email's blocks use, so its HTML loads them.
 # The renderer also writes a plain copy of each inline `!important` style.
+# The chunk it shares with the editor also holds the send's code for conditions
+# and repeats, which the editor's preview runs.
 route 160 pages/dashboard/send/emails/[id]/settings.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -253,7 +261,9 @@ route 32 pages/dashboard/send/media.vue
 # the send's code, in the same pass as the email.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-route 338 pages/dashboard/send/transactional/[id]/edit.vue
+# The block panel shows what mail clients do with a value beside its field, and
+# colours single columns.
+route 340 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -289,7 +299,9 @@ deferred 4 ../../../node_modules/@tauri-apps/api/app.js
 deferred 9 ../../../node_modules/@tauri-apps/api/webviewWindow.js
 deferred 127 ../../../node_modules/posthog-js/dist/module.mjs
 # Holds the compatibility notes of every block, which are its content.
-deferred 23 ../../../packages/email-builder/src/preview/components/AnalysisPanel.vue
+# It loads the editor's texts in English and German, which hold the advice the
+# block panel shows beside a field.
+deferred 25 ../../../packages/email-builder/src/preview/components/AnalysisPanel.vue
 deferred 20 ../../../packages/email-builder/src/preview/components/DiffPanel.vue
 # These two carry the builder's copy, which cannot load later.
 deferred 23 ../../../packages/email-builder/src/preview/components/RenderOptionsPanel.vue
@@ -447,7 +459,9 @@ deferred 21 components/transactional/CreateEmailModal.vue
 deferred 19 components/transactional/SenderDialog.vue
 deferred 5 components/transactional/SenderRow.vue
 deferred 14 components/transactional/TemplateSenderCard.vue
-deferred 27 components/transactional/TransactionalVariableExampleDialog.vue
+# It loads the editor's texts in English and German, which hold the advice the
+# block panel shows beside a field.
+deferred 29 components/transactional/TransactionalVariableExampleDialog.vue
 deferred 10 contactsCsv
 deferred 2 en
 deferred 16 layouts/admin.vue
@@ -476,7 +490,9 @@ deferred 3 postboxCheckForMail
 # the send's code, in the same pass as the email.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-deferred 261 src
+# The block panel shows what mail clients do with a value beside its field, and
+# colours single columns.
+deferred 263 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache

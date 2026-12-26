@@ -502,6 +502,14 @@
 			"hiddenColumns": {
 				"column": "Column {index}",
 				"help": "Ticked columns are hidden on phones. One column always stays visible."
+			},
+			"columnColor": {
+				"column": "Column {index}",
+				"field": "{field}, Column {index}"
+			},
+			"compatibility": {
+				"hint": "{clients}: {advice}",
+				"fallbackFont": "{font} is shown instead."
 			}
 		},
 		"paste": {
@@ -817,7 +825,17 @@
 			"companyNameAddressAndSocialLinks": "Company name, address and social links",
 			"savedBlock": "Saved block",
 			"brandLogo": "Brand logo",
-			"brandFooter": "Brand footer"
+			"brandFooter": "Brand footer",
+			"columnBackgrounds": "Column Backgrounds",
+			"darkColumnBackgrounds": "Dark Column Backgrounds",
+			"darkColumnTextColors": "Dark Column Text Colors",
+			"largeNegativeValuesLookDifferent": "Large negative values look different",
+			"theCornersStaySquare": "The corners stay square",
+			"theCornersStaySquareIfTheyMatterThereUseAPictureThatAlreadyHasRoundCorners": "The corners stay square. If they matter there, use a picture that already has round corners.",
+			"dottedAndDashedLinesCanLookDifferentASolidLineIsTheSafest": "Dotted and dashed lines can look different. A solid line is the safest.",
+			"thePictureMayFillTheWholeAreaInstead": "The picture may fill the whole area instead",
+			"thePositionHasNoEffectThePictureFillsTheWholeArea": "The position has no effect, the picture fills the whole area",
+			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "The picture is shown without the overlay. Check that the text is readable on both."
 		}
 	}
 }
