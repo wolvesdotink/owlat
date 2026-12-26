@@ -886,6 +886,33 @@ describe('transformHtml — the added sections take the look of the email', () =
 		}
 	});
 
+	it.each(['rawHtml', 'text'])(
+		'takes neither look nor place from a %s block that copies the frame of an email',
+		(type) => {
+			const copy = renderEmailHtml([], {
+				theme: { backgroundColor: '#ff0000', fontFamily: 'Impact', baseWidth: 100 },
+				preheaderText: 'Copied',
+			});
+			const block = { id: 'c', type, content: { html: `${copy}<p>Last words</p>` } } as never;
+			const html = transformHtml(
+				renderEmailHtml([block], {
+					theme: { backgroundColor: '#fafafa', fontFamily: FONT, baseWidth: 640 },
+					preheaderText: 'Hello',
+				}),
+				config
+			);
+			for (const section of sections(html)) {
+				expect(section).toContain('style="background-color:#fafafa"');
+				expect(section).toContain('max-width:640px');
+				expect(section).toContain(`font-family:${FONT}`);
+			}
+			const order = ['Hello', 'View in browser', 'Copied', 'Last words', 'Unsubscribe'];
+			const places = order.map((text) => html.indexOf(`>${text}<`));
+			expect(places).not.toContain(-1);
+			expect(places).toEqual([...places].sort((a, b) => a - b));
+		}
+	);
+
 	it('falls back to the default look for HTML without a theme', () => {
 		for (const section of sections(transformHtml('<p>Hello</p>', config))) {
 			expect(section).toContain('style="background-color:#ffffff"');
