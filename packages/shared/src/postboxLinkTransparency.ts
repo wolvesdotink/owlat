@@ -121,7 +121,7 @@ function stripTrackingParams(url: string): string {
  * does not look like a URL/domain. Accepts `https://x.com/...`, `www.x.com`,
  * and bare `x.com/path` shapes.
  */
-function textClaimedHost(visibleText: string): string | null {
+export function textClaimedHost(visibleText: string): string | null {
 	const text = visibleText.trim();
 	if (!text || text.length > 2048) return null;
 	// Full URL text: parse it properly.

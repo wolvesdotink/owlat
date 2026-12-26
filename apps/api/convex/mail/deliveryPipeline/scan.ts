@@ -134,7 +134,7 @@ function isTypeRefused({ filename, bytes }: InboundAttachmentPart): boolean {
 		// Where a renamed ISO disk image shows what it is.
 		bytes.byteLength >= 0x8006 ? bytes.subarray(0x8001, 0x8006) : undefined
 	);
-	return filename.includes('.') ? !verdict.allowed : verdict.dangerousType;
+	return filename.includes('.') ? !verdict.allowed : verdict.dangerousType === true;
 }
 
 /**
@@ -147,7 +147,8 @@ export function refusesAttachment(
 	scan: Pick<InboundScanResult, 'leaves' | 'isTruncated'>
 ): boolean | undefined {
 	if (scan.isTruncated) return true;
-	return scan.leaves.length > 0 ? scan.leaves.some(isTypeRefused) : undefined;
+	const leaves = scan.leaves ?? [];
+	return leaves.length > 0 ? leaves.some(isTypeRefused) : undefined;
 }
 
 /**

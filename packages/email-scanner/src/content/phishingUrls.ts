@@ -67,13 +67,6 @@ export function extractDomain(url: string): string | null {
 	}
 }
 
-/** Named, decimal and hexadecimal character references as the reader sees them. */
-export function decodeCharacterReferences(s: string): string {
-	return decodeHtmlEntities(s)
-		.replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
-		.replace(/&#x([0-9a-fA-F]+);/g, (_m, code) => String.fromCharCode(parseInt(code, 16)));
-}
-
 /**
  * Normalize a URL by decoding percent-encoded characters and HTML entities.
  * Prevents bypass via encoded domains like `paypal%2ecom` or `paypal&#46;com`.
@@ -81,7 +74,9 @@ export function decodeCharacterReferences(s: string): string {
 function normalizeHref(href: string): string {
 	// Trim surrounding whitespace so schemes like ` javascript:` (which browsers
 	// tolerate) cannot evade the dangerous-scheme check below.
-	let normalized = decodeCharacterReferences(href.trim());
+	let normalized = decodeHtmlEntities(href.trim())
+		.replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
+		.replace(/&#x([0-9a-fA-F]+);/g, (_m, code) => String.fromCharCode(parseInt(code, 16)));
 	// Decode percent-encoded characters (handles %2e → . etc.)
 	try {
 		normalized = decodeURIComponent(normalized);
@@ -91,15 +86,9 @@ function normalizeHref(href: string): string {
 	return normalized;
 }
 
-/** The domain a link's text shows the reader, or null when it shows none. */
-export function linkTextDomain(text: string): string | null {
-	if (!text.includes('.')) return null;
-	return extractDomain(text.startsWith('http') ? text : `https://${text}`);
-}
-
 /** The domain a link opens, or null when it opens no web page. */
 export function linkTargetDomain(rawHref: string): string | null {
-	const href = normalizeHref(rawHref);
+	const href = normalizeHref(rawHref).replace(/^[/\\]{2}/, 'https://');
 	return /^https?:/i.test(href) ? extractDomain(href) : null;
 }
 
@@ -156,8 +145,8 @@ export function scanExtractedUrls(urls: Array<{ href: string; text: string }>): 
 
 		// Check for anchor text / href mismatch (phishing pattern)
 		if (text) {
-			const textDomain = linkTextDomain(text);
-			if (textDomain && domain !== textDomain) {
+			const textDomain = extractDomain(text.startsWith('http') ? text : `https://${text}`);
+			if (textDomain && domain !== textDomain && text.includes('.')) {
 				flags.push({
 					type: 'url_mismatch',
 					severity: 'high',

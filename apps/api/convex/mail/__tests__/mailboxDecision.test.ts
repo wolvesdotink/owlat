@@ -421,7 +421,7 @@ describe('a sender that never goes to Spam', () => {
 		],
 		[
 			'a link that lies about where it goes',
-			{ htmlBodyInline: '<a href="https://a.evil.example">bank.example</a>' },
+			{ htmlBodyInline: '<a href="https://a.evil.example">example.org</a>' },
 		],
 	])('never lets %s through', (_case, overrides) => {
 		expect(place(spam(overrides), [NEWS, DOMAIN])).toBe('spam');

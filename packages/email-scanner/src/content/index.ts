@@ -14,15 +14,10 @@
 
 import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.js';
 import { contentRules, type ScanInput } from './rule.js';
-import { organizationalDomain } from '@owlat/shared/spfAlignment';
-import {
-	decodeCharacterReferences,
-	extractUrls,
-	linkTargetDomain,
-	linkTextDomain,
-	scanExtractedUrls,
-} from './phishingUrls.js';
-import { decodeHtmlEntities } from './htmlEntities.js';
+import { textClaimedHost } from '@owlat/shared/postboxLinkTransparency';
+import { hasPublicSuffix, organizationalDomain } from '@owlat/shared/spfAlignment';
+import { extractUrls, linkTargetDomain, scanExtractedUrls } from './phishingUrls.js';
+import { decodeHtmlEntities, decodeLinkReferences } from './htmlEntities.js';
 import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 
 // Side-effect imports — each module registers its rule(s) at load time, in
@@ -144,13 +139,13 @@ export function scanContent(
 }
 
 /**
- * The domain a link's text shows the reader, or null. Stricter than the scanner
- * rule, because one such link is enough for {@link hasPhishingSigns}: "Details..."
- * and "3.5" name no site.
+ * The site a link's text shows, by the test behind the reader's own marker, or
+ * null. One such link is enough for {@link hasPhishingSigns}, so the name of a
+ * shared file ("Offer.pdf", "Photos.zip") must not count as a site.
  */
-function shownDomain(text: string): string | null {
-	const domain = linkTextDomain(text)?.replace(/\.+$/, '');
-	return domain && /\.(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(domain) ? domain : null;
+function shownSite(text: string): string | null {
+	const host = textClaimedHost(text);
+	return host && hasPublicSuffix(host) && !/^[^/]+\.zip$/i.test(text) ? host : null;
 }
 
 /**
@@ -180,14 +175,18 @@ export function hasPhishingSigns(
 	const html = capContentScanInput(htmlContent);
 	const own = organizationalDomain(sender.ownDomain ?? '');
 	const links = extractUrls(html).map((link) => {
-		const text = decodeCharacterReferences(link.text).trim();
-		const shown = shownDomain(text);
+		// A full stop after the name is the sentence's.
+		const text = decodeLinkReferences(link.text)
+			.trim()
+			.replace(/(?<!\.)\.+$/, '');
+		const href = decodeLinkReferences(link.href);
+		const shown = shownSite(text);
 		return {
-			href: link.href,
+			href,
 			// Only the site the text names. The rest is wording, in any alphabet.
 			site: shown ? text.replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '') : '',
 			shown: organizationalDomain(shown ?? ''),
-			target: organizationalDomain(linkTargetDomain(link.href) ?? ''),
+			target: organizationalDomain(linkTargetDomain(href) ?? ''),
 		};
 	});
 	const foreign = links.filter((link) => own === '' || link.target !== own);

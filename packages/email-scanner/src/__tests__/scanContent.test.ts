@@ -147,18 +147,30 @@ describe('hasPhishingSigns', () => {
 	});
 
 	it('reports a single link that hides where it goes', () => {
-		for (const text of ['bank.example', 'https://www.bank.example/login', 'bank&#46;example']) {
+		for (const text of [
+			'example.org',
+			'https://www.example.org/login',
+			'HTTPS://EXAMPLE.ORG',
+			'Https://www.example.org/login',
+			'example&#46;org',
+			'example&#46org',
+			'example&#X2e;org',
+			'example&period;org',
+			'exam&shy;ple.org',
+			'example.org.',
+		]) {
 			expect(hasPhishingSigns(link('https://a.evil.example', text), shop)).toBe(true);
+		}
+		for (const href of ['https&colon;//evil.example', '//evil.example', 'HTTPS://evil.example']) {
+			expect(hasPhishingSigns(link(href, 'example.org'), shop)).toBe(true);
 		}
 		expect(hasPhishingSigns(link('https://paypa1.fake.xyz/login', 'Open'), shop)).toBe(true);
 		expect(hasPhishingSigns(link('javascript:alert(1)', 'shop.example'), shop)).toBe(true);
 	});
 
 	it('accepts a link that shows another name of the site it opens', () => {
-		expect(hasPhishingSigns(link('https://www.partner.example/a', 'partner.example'), shop)).toBe(
-			false
-		);
-		for (const text of ['Details...', '3.5']) {
+		expect(hasPhishingSigns(link('https://www.example.org/a', 'example.org'), shop)).toBe(false);
+		for (const text of ['Details...', '3.5', 'Angebot.pdf', 'Vertrag_2026.docx', 'Fotos.zip']) {
 			expect(hasPhishingSigns(link('https://partner.example/a', text), shop)).toBe(false);
 		}
 	});
@@ -175,8 +187,8 @@ describe('hasPhishingSigns', () => {
 		for (const text of ['Читать далее...', 'Подробнее. Читать', 'Περισσότερα...']) {
 			expect(hasPhishingSigns(link('https://shop.example/x', text), shop)).toBe(false);
 		}
-		expect(hasPhishingSigns(link('https://shop.example/x', 'раураl.example'), shop)).toBe(true);
-		expect(hasPhishingSigns(link('https://раураl.example/x', 'Open'), shop)).toBe(true);
+		expect(hasPhishingSigns(link('https://shop.example/x', 'раураl.com'), shop)).toBe(true);
+		expect(hasPhishingSigns(link('https://раураl.com/x', 'Open'), shop)).toBe(true);
 	});
 
 	it('checks a tracked link that names the sender for a phishing target', () => {
