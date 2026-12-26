@@ -5,7 +5,10 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { idnNormalizeAddress } from './idn';
 
 export function buildMessageId(domain: string): string {
-	return `<${Date.now().toString(36)}.${randomBytes(6).toString('hex')}@${domain}>`;
+	return idnNormalizeAddress(
+		`<${Date.now().toString(36)}.${randomBytes(6).toString('hex')}@${domain}>`
+	);
 }

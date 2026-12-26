@@ -40,6 +40,7 @@ import {
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
+import { refuseNonAsciiMailbox } from '../mailboxAddresses';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 
@@ -141,6 +142,9 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 				errorCode: EmailErrorCode.AUTH_FAILED,
 			};
 		}
+
+		const refused = refuseNonAsciiMailbox('Amazon SES', params);
+		if (refused) return refused;
 
 		let raw: Buffer;
 		try {

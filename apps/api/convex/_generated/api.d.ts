@@ -1174,6 +1174,7 @@ import type * as lib_sendProviders_fallbackRelays from "../lib/sendProviders/fal
 import type * as lib_sendProviders_feedbackReadiness from "../lib/sendProviders/feedbackReadiness.js";
 import type * as lib_sendProviders_health from "../lib/sendProviders/health.js";
 import type * as lib_sendProviders_index from "../lib/sendProviders/index.js";
+import type * as lib_sendProviders_mailboxAddresses from "../lib/sendProviders/mailboxAddresses.js";
 import type * as lib_sendProviders_mandrill_client from "../lib/sendProviders/mandrill/client.js";
 import type * as lib_sendProviders_mandrill_errors from "../lib/sendProviders/mandrill/errors.js";
 import type * as lib_sendProviders_mandrill_index from "../lib/sendProviders/mandrill/index.js";
@@ -3436,6 +3437,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/sendProviders/feedbackReadiness": typeof lib_sendProviders_feedbackReadiness;
 	"lib/sendProviders/health": typeof lib_sendProviders_health;
 	"lib/sendProviders/index": typeof lib_sendProviders_index;
+	"lib/sendProviders/mailboxAddresses": typeof lib_sendProviders_mailboxAddresses;
 	"lib/sendProviders/mandrill/client": typeof lib_sendProviders_mandrill_client;
 	"lib/sendProviders/mandrill/errors": typeof lib_sendProviders_mandrill_errors;
 	"lib/sendProviders/mandrill/index": typeof lib_sendProviders_mandrill_index;

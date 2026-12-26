@@ -14,6 +14,7 @@
  */
 
 import os from 'node:os';
+import { idnNormalizeAddress } from '@owlat/mail-message/compose/idn';
 import { isSmtpError, sendMessage, verify as verifySmtp } from '@owlat/smtp-client';
 import type { SmtpConnectOptions } from '@owlat/smtp-client';
 import { ImapFlow } from 'imapflow';
@@ -90,12 +91,16 @@ export async function sendViaExternal(
 			pass: creds.smtpPassword,
 			accessToken: creds.smtpAccessToken,
 		}),
-		envelope: { from: params.from, to: params.recipients, data: params.raw },
+		envelope: {
+			from: idnNormalizeAddress(params.from),
+			to: params.recipients.map(idnNormalizeAddress),
+			data: params.raw,
+		},
 	});
 
 	const rejected = new Set(result.rejected.map((v) => v.recipient.toLowerCase()));
 	const recipients: RecipientResult[] = params.recipients.map((address) =>
-		rejected.has(address.toLowerCase())
+		rejected.has(idnNormalizeAddress(address).toLowerCase())
 			? { address, status: 'bounced', error: 'Rejected by SMTP server' }
 			: { address, status: 'sent' }
 	);
@@ -166,11 +171,11 @@ export function withEnvelopeBcc(raw: Buffer, recipients: string[]): Buffer {
 	for (const line of lines) {
 		const header = /^(?:to|cc|bcc)[ \t]*:(.*)$/i.exec(line);
 		for (const match of header?.[1]?.matchAll(HEADER_ADDRESS) ?? []) {
-			named.add(match[0].toLowerCase());
+			named.add(idnNormalizeAddress(match[0]).toLowerCase());
 		}
 	}
 	const missing: string[] = [];
-	for (const address of recipients) {
+	for (const address of recipients.map(idnNormalizeAddress)) {
 		const key = address.toLowerCase();
 		if (named.has(key)) continue;
 		named.add(key);

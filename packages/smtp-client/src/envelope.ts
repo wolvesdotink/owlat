@@ -21,6 +21,7 @@ import type { SmtpConnection } from './connection';
 import { SmtpError, type SmtpErrorInit, type SmtpPhase } from './errors';
 import { dotStuffMessage } from './dotStuff';
 import { isPositiveCompletion, isPositiveIntermediate, type SmtpReply } from './reply';
+import { envelopeRequiresSmtpUtf8, hasNonAsciiAddress } from './smtpUtf8';
 
 /**
  * The single constructor for a phase-tagged {@link SmtpError} carrying a server
@@ -163,38 +164,6 @@ function prepareEnvelope(
 	return { body, mailParams, rcptParams: options.rcptParams ?? [] };
 }
 
-// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
-const NON_ASCII = /[^\x00-\x7F]/;
-
-/**
- * Does this envelope carry a non-ASCII (RFC 6531 EAI) address — a return path or
- * recipient with ANY non-ASCII byte, whether in the local-part OR the domain? Such
- * an address can only cross the wire over an `SMTPUTF8` transaction, so it is the
- * fail-closed gate: if the server did not advertise SMTPUTF8, {@link sendEnvelope}
- * refuses rather than emitting raw UTF-8 with no keyword (an RFC 6531 violation and
- * a mojibake/misdelivery vector against a non-SMTPUTF8 peer).
- *
- * The check spans the WHOLE address on purpose. A non-ASCII local-part has no ASCII
- * downgrade at all; a non-ASCII (U-label) domain has a lossless punycode downgrade,
- * but this package does NOT perform that downgrade — so a domain still carrying
- * U-labels when it reaches the client genuinely needs SMTPUTF8, and keying only on
- * the local-part would fail OPEN (write the raw UTF-8 domain with no keyword). An
- * already-punycoded domain is pure ASCII (`xn--…`), so it never trips this and keeps
- * sending normally. Read structurally from the envelope bytes — never a message-text
- * sniff.
- */
-export function envelopeRequiresSmtpUtf8(options: EnvelopeOptions): boolean {
-	if (NON_ASCII.test(options.from)) {
-		return true;
-	}
-	for (const recipient of options.to) {
-		if (NON_ASCII.test(recipient)) {
-			return true;
-		}
-	}
-	return false;
-}
-
 function shouldPipeline(mode: PipeliningMode | undefined, advertised: boolean): boolean {
 	if (mode === 'always') {
 		return true;
@@ -241,8 +210,10 @@ export async function sendEnvelope(
 		throw new SmtpError({
 			phase: 'mail',
 			message:
-				'server does not advertise SMTPUTF8 (RFC 6531); refusing to send an internationalized ' +
-				'(non-ASCII) envelope address — there is no safe ASCII form for a UTF-8 mailbox or domain',
+				'server does not advertise SMTPUTF8 (RFC 6531); refusing to send ' +
+				(hasNonAsciiAddress(options)
+					? 'an internationalized (non-ASCII) envelope address — there is no safe ASCII form for a UTF-8 mailbox or domain'
+					: 'a message header that names an internationalized (non-ASCII) address'),
 			secured: conn.secured,
 			clientRefusal: 'smtputf8-unavailable',
 		});

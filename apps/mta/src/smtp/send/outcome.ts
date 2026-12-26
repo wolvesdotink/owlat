@@ -8,6 +8,7 @@
  * `clientRefusal` — never a log-line string.
  */
 
+import { isAscii } from 'node:buffer';
 import type Redis from 'ioredis';
 import { isSmtpError } from '@owlat/smtp-client';
 import type { EmailJobResult } from '../../types.js';
@@ -63,6 +64,8 @@ export function sourceIpIneligible(error: string): EmailJobResult {
 export interface FailureClassificationContext {
 	redis: Redis;
 	recipientDomain: string;
+	/** RCPT TO of the attempt. */
+	recipient: string;
 	/** Outbound source IP, reported as the sending MTA in TLS-RPT. */
 	bindIp: string;
 	/** The recipient's MTA-STS state, which escalates a TLS failure type. */
@@ -113,10 +116,13 @@ export function classifyFailure(
 	const response = err.message;
 
 	// 0. Client-side permanent refusal (no reply code, no TLS cause). Today the
-	//    only case is `smtputf8-unavailable`: the envelope carries a non-ASCII
-	//    (RFC 6531) mailbox but this MX did not advertise SMTPUTF8. There is no
-	//    ASCII downgrade for a UTF-8 local-part, so retrying (this MX or the next)
-	//    can never succeed — a HARD bounce, terminal like a 5xx.
+	//    only case is `smtputf8-unavailable`: the envelope or the message header
+	//    carries a non-ASCII (RFC 6531) mailbox but this MX did not advertise
+	//    SMTPUTF8. There is no ASCII downgrade for a UTF-8 local-part, so retrying
+	//    (this MX or the next) can never succeed — a HARD bounce, terminal like a
+	//    5xx. A recipient whose own address is ASCII is refused only for another
+	//    address in the message: the phase rides along so that dispatch reads a
+	//    refusal of the message and does not suppress them.
 	if (err.clientRefusal === 'smtputf8-unavailable') {
 		return {
 			kind: 'smtp',
@@ -124,6 +130,7 @@ export function classifyFailure(
 				success: false,
 				error: response,
 				bounceType: 'hard',
+				...(isAscii(Buffer.from(ctx.recipient)) ? { smtpPhase: err.phase } : {}),
 			},
 		};
 	}

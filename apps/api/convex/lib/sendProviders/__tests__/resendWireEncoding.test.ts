@@ -340,6 +340,26 @@ describe('Resend wire encoding (real SDK, fetch intercepted)', () => {
 		expect((attachments as Record<string, unknown>[])[0]).not.toHaveProperty('contentType');
 	});
 
+	it('writes internationalized domains in punycode and refuses a non-ASCII mailbox', async () => {
+		const send = (to: string) =>
+			resendSendProvider.sendEmail(resolveSendTransport('resend'), {
+				...params,
+				from: 'Jörg <a@bücher.example>',
+				to,
+				replyTo: 'b@bücher.example',
+			});
+		expect(await send('jörg@example.com')).toMatchObject({
+			success: false,
+			errorCode: 'SMTPUTF8_UNSUPPORTED',
+		});
+		await send('info@müller.example');
+		expect(onlyRequest().body).toMatchObject({
+			from: 'Jörg <a@xn--bcher-kva.example>',
+			to: 'info@xn--mller-kva.example',
+			reply_to: 'b@xn--bcher-kva.example',
+		});
+	});
+
 	it('sends the governed idempotency key as the Idempotency-Key header', async () => {
 		await resendSendProvider.sendEmail(resolveSendTransport('resend'), params, {
 			idempotencyKey: 'send_send-row-1',

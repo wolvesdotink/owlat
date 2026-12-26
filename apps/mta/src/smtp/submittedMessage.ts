@@ -19,7 +19,8 @@ import {
 	quotedPrintableEncode,
 	type MimeNode,
 } from '@owlat/mail-message';
-import { encodeHeaderValue, encodeWords } from '@owlat/mail-message/compose/headers';
+import { encodeHeaderValue, encodeWords, foldMsgIdList } from '@owlat/mail-message/compose/headers';
+import { idnNormalizeAddress } from '@owlat/mail-message/compose/idn';
 import { bodyLeafKind, MAX_MIME_PARTS } from '@owlat/mail-message/parse/body';
 import { decodeCharset } from '@owlat/mail-message/parse/charset';
 import {
@@ -36,6 +37,7 @@ import {
 import { emailDomain } from '@owlat/shared/spfAlignment';
 import { dmarcFromIdentity } from '../inbound/parsedAddress.js';
 import { AUTHORED_HEADER_ERRORS, readAuthoredHeader } from './authoredMessage.js';
+import { encodeParameters } from './submittedParameters.js';
 
 /** The longest line RFC 5322 allows, without its CRLF. */
 const MAX_LINE_OCTETS = 998;
@@ -52,6 +54,11 @@ const MAX_READABLE_BODY_BYTES = 1024 * 1024;
 const WITHHELD_FIELD = /^(?:bcc|resent-bcc|return-path|sender|cfbl-.*|x-owlat-.*)$/;
 
 const ADDRESS_FIELD = /^(?:from|to|cc|reply-to|disposition-notification-to|resent-.*)$/;
+
+const MESSAGE_ID_FIELD = /^(?:(?:resent-)?message-id|in-reply-to|references|content-id)$/;
+
+/** Fields whose parameters may hold a file name. */
+const PARAMETER_FIELD = /^content-(?:type|disposition)$/;
 
 const NON_ASCII = /[\x80-\xff]/;
 const BASE64 = /^\s*base64/i;
@@ -141,13 +148,19 @@ function outgoingField(field: string): { name: string; value: string; line: stri
 	const name = label.toLowerCase();
 	if (WITHHELD_FIELD.test(name)) return [];
 	const value = name === 'from' ? withQuotedName(original) : original;
-	// A parameter of a Content-* field cannot be an encoded word.
-	if (!NON_ASCII.test(value) || name.startsWith('content-')) {
-		return [{ name, value, line: `${label}:${value}` }];
+	if (!NON_ASCII.test(value)) return [{ name, value, line: `${label}:${value}` }];
+	if (MESSAGE_ID_FIELD.test(name)) {
+		// An id has no encoded form: its domain goes out in punycode, and one that is
+		// still not ASCII is left out.
+		const ids = (headerBytesToText(value).match(/<[^<>]*>/g) ?? []).map(idnNormalizeAddress);
+		const kept = foldMsgIdList(ids.join(' '), label.length + 2);
+		return kept ? [{ name, value: kept, line: `${label}: ${kept}` }] : [];
 	}
 	const encoded = ADDRESS_FIELD.test(name)
 		? encodeNames(value)
-		: ` ${encodeHeaderValue(decodeRawHeaderValue(value), label.length + 2)}`;
+		: PARAMETER_FIELD.test(name)
+			? encodeParameters(value)
+			: ` ${encodeHeaderValue(decodeRawHeaderValue(value), label.length + 2)}`;
 	return [{ name, value, line: `${label}:${encoded}` }];
 }
 
@@ -170,16 +183,22 @@ function withQuotedName(value: string): string {
 }
 
 /**
- * An address field with its 8-bit names and comments as encoded words. They are
- * replaced in place, so a list of any length keeps every address. An address
- * itself has no encoded form and stays.
+ * An address field with its 8-bit names and comments as encoded words and its
+ * domains in punycode. They are replaced in place, so a list of any length keeps
+ * every address. The part before the @ has no encoded form and stays: only a
+ * server with SMTPUTF8 is given such a message.
  */
 function encodeNames(value: string): string {
 	return value.replace(
 		/(?:"(?:[^"\\]|\\[^])*(?:"|\\?$)|[^<>(),;:"@])+/g,
 		(phrase: string, offset: number) => {
-			const isAddress = value[offset - 1] === '@' || value[offset + phrase.length] === '@';
-			if (isAddress || !NON_ASCII.test(phrase)) return phrase;
+			if (!NON_ASCII.test(phrase) || value[offset + phrase.length] === '@') return phrase;
+			if (value[offset - 1] === '@') {
+				return phrase.replace(
+					/[^\s]+/,
+					(domain) => domainToASCII(headerBytesToText(domain)) || domain
+				);
+			}
 			const text = phrase.replace(/"((?:[^"\\]|\\[^])*)(?:"|\\?$)/g, (_quoted, inner: string) =>
 				inner.replace(/\\([^])/g, '$1')
 			);

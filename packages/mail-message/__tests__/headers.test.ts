@@ -99,6 +99,22 @@ describe('encodeHeaderValue folding (RFC 2047 §2/§5, RFC 5322 §2.2.3)', () =>
 });
 
 describe('encodeAddressHeader (RFC 5322 §3.4, RFC 2047 §5)', () => {
+	it('quotes an ASCII display name that would otherwise read as several mailboxes', () => {
+		expect(encodeAddressHeader(['Acme, Inc. <a@example.com>'])).toBe(
+			'"Acme, Inc." <a@example.com>'
+		);
+		expect(encodeAddressHeader(['Al "Bud" Ray <a@example.com>'])).toBe(
+			'"Al \\"Bud\\" Ray" <a@example.com>'
+		);
+		expect(encodeAddressHeader(['"Acme, Inc." <a@example.com>'])).toBe(
+			'"Acme, Inc." <a@example.com>'
+		);
+		expect(encodeAddressHeader(['"Acme", "Inc." <a@example.com>'])).toBe(
+			'"\\"Acme\\", \\"Inc.\\"" <a@example.com>'
+		);
+		expect(encodeAddressHeader(['Acme Team <a@example.com>'])).toBe('Acme Team <a@example.com>');
+	});
+
 	it('RFC-2047-encodes a non-ASCII display name and leaves the addr-spec literal', () => {
 		const encoded = encodeAddressHeader(['Müller <m@x.test>']);
 		// Pure-ASCII output (the whole point of 2047 word-encoding).

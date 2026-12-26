@@ -15,6 +15,7 @@
  */
 
 import type Redis from 'ioredis';
+import { idnNormalizeAddress } from '@owlat/mail-message';
 import type { EmailJob, EmailJobResult } from '../types.js';
 import type { MtaConfig } from '../config.js';
 import { resolveEhloForIp } from '../config.js';
@@ -84,7 +85,7 @@ export async function sendToMx(
 		dkimDomain: message.dkimDomain,
 		allowPrivateMxTargets: config.allowPrivateMxTargets === true,
 		verpAddress: message.verpAddress,
-		recipient: job.to,
+		recipient: idnNormalizeAddress(job.to),
 		signedBytes: message.signedBytes,
 		policyContext: tls.policyContext,
 		beforeDataBodyWrite,

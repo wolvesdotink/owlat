@@ -70,6 +70,23 @@ describe('Emailit transport', () => {
 		});
 	});
 
+	it('writes internationalized domains in punycode', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(Response.json({ id: 'em_123' }));
+		global.fetch = fetchMock as unknown as typeof fetch;
+		await emailitSendProvider.sendEmail(transport, {
+			...params,
+			from: 'Jörg <a@bücher.example>',
+			to: 'info@müller.example',
+			replyTo: 'b@bücher.example',
+		});
+		const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toMatchObject({
+			from: 'Jörg <a@xn--bcher-kva.example>',
+			to: 'info@xn--mller-kva.example',
+			reply_to: 'b@xn--bcher-kva.example',
+		});
+	});
+
 	it('rejects an untrackable success', async () => {
 		global.fetch = vi
 			.fn()

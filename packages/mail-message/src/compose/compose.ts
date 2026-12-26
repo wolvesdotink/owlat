@@ -12,6 +12,7 @@
  */
 
 import { encodeAddressHeader, encodeHeaderValue, escapeHeader, foldMsgIdList } from './headers';
+import { addrSpec, idnNormalizeAddress, messageRequiresEai } from './idn';
 import { randomBoundary } from './encoding';
 import { buildMessageId } from './messageId';
 import { assembleBody, type ComposeAttachment, type MimeEntity } from './mime';
@@ -52,8 +53,8 @@ export function buildRfc822(
 	// trailing zone to the canonical `+0000`.
 	headers.push(`Date: ${new Date().toUTCString().replace(/GMT$/, '+0000')}`);
 	// An address with a non-ASCII local part has no ASCII form, so it goes out as
-	// UTF-8 to every recipient. The SMTP client declares SMTPUTF8 for the envelope
-	// only, so a strict server may refuse the copy of a recipient beside it.
+	// UTF-8 to every recipient. The SMTP client sends such a header only to a server
+	// that offers SMTPUTF8, also to a recipient beside it whose address is ASCII.
 	headers.push(`From: ${encodeAddressHeader([idnNormalizeAddress(input.fromAddress)])}`);
 	const to = encodeAddressHeader(input.toAddresses.map(idnNormalizeAddress));
 	const cc = encodeAddressHeader(input.ccAddresses.map(idnNormalizeAddress));
@@ -63,15 +64,12 @@ export function buildRfc822(
 	if (cc) headers.push(`Cc: ${cc}`);
 	// Bcc is visible to the envelope only; it is deliberately never emitted as a header.
 	headers.push(`Subject: ${encodeHeaderValue(input.subject || '(no subject)')}`);
-	if (inReplyToHeaderValue) {
-		headers.push(`In-Reply-To: ${foldMsgIdList(inReplyToHeaderValue, 'In-Reply-To: '.length)}`);
-	}
-	if (referencesHeaderValue) {
-		headers.push(`References: ${foldMsgIdList(referencesHeaderValue, 'References: '.length)}`);
-	}
+	pushThreadingHeaders(headers, inReplyToHeaderValue, referencesHeaderValue);
 	if (input.dispositionNotificationTo) {
 		headers.push(
-			`Disposition-Notification-To: ${encodeAddressHeader([input.dispositionNotificationTo])}`
+			`Disposition-Notification-To: ${encodeAddressHeader([
+				idnNormalizeAddress(input.dispositionNotificationTo),
+			])}`
 		);
 	}
 	headers.push('MIME-Version: 1.0');
@@ -103,6 +101,21 @@ export function buildRfc822(
 		'utf-8'
 	);
 	return { raw, size: raw.length };
+}
+
+/** In-Reply-To and References, each only when it names a message. */
+function pushThreadingHeaders(
+	headers: string[],
+	inReplyTo: string | undefined,
+	references: string | undefined
+): void {
+	for (const [name, value] of [
+		['In-Reply-To', inReplyTo],
+		['References', references],
+	] as const) {
+		const ids = foldMsgIdList(value ?? '', name.length + 2);
+		if (ids) headers.push(`${name}: ${ids}`);
+	}
 }
 
 /**
@@ -208,15 +221,6 @@ function sanitizeHeaderName(name: string): string {
 	return name.replace(/[^\x21-\x39\x3B-\x7E]/g, '');
 }
 
-/** Extract the bare `addr-spec` (`m@x.test`) from an `addr-spec` or `name-addr` string. */
-function addrSpec(addr: string): string {
-	const s = escapeHeader(addr).trim();
-	const lt = s.lastIndexOf('<');
-	const gt = s.lastIndexOf('>');
-	if (lt >= 0 && gt > lt) return s.slice(lt + 1, gt).trim();
-	return s;
-}
-
 /**
  * RFC 5322 §3.3 date-time. `toUTCString()` emits the obsolete `GMT` zone
  * (§4.3 obs-zone); rewrite it to the canonical numeric `+0000`.
@@ -252,68 +256,6 @@ function boundaryAllocator(seed: string | undefined): () => string {
 /** Strip CR/LF outright (envelope addresses feed MAIL FROM / RCPT TO — no space substitution). */
 function stripCrlf(value: string): string {
 	return value.replace(/[\r\n]/g, '');
-}
-
-// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
-const NON_ASCII = /[^\x00-\x7F]/;
-
-/**
- * IDNA ToASCII (U-label → A-label / punycode) using the global WHATWG `URL`
- * class — no `node:url` import, so mail-message keeps its pure import contract
- * (node:crypto + @owlat/mail-canon only, pinned by
- * scripts/check-cross-package-imports.sh). The `URL` constructor runs the same UAX-46 ToASCII the browser does and exposes
- * the A-label form on `.hostname`. It THROWS on an undecodable label where
- * `url.domainToASCII` returns `''`; we map both to the empty string so the
- * caller's undecodable-label fallback semantics are identical (pinned by test).
- */
-function idnToAscii(domain: string): string {
-	try {
-		return new URL(`http://${domain}`).hostname;
-	} catch {
-		return '';
-	}
-}
-
-/**
- * IDN-normalize the DOMAIN of an `addr-spec` / `name-addr` to IDNA A-labels
- * (punycode), preserving the display name and local-part exactly. A non-ASCII
- * domain has a lossless ASCII downgrade (RFC 5890 U-label → A-label), so it never
- * requires SMTPUTF8: `user@例え.test` becomes `user@xn--r8jz45g.test`
- * (envelope domains are IDN-punycoded at composition), which also lets DNS MX
- * resolution find it (RFC 6531 §3.7.1 needs A-labels). A non-ASCII LOCAL-PART is
- * left untouched: no ASCII form exists for it, so it can only ride SMTPUTF8/EAI.
- */
-function idnNormalizeAddress(addr: string): string {
-	const lt = addr.lastIndexOf('<');
-	const gt = addr.lastIndexOf('>');
-	const hasAngle = lt >= 0 && gt > lt;
-	const spec = hasAngle ? addr.slice(lt + 1, gt) : addr;
-	const at = spec.lastIndexOf('@');
-	if (at < 0) return addr;
-	const local = spec.slice(0, at);
-	const domain = spec.slice(at + 1).trim();
-	if (!NON_ASCII.test(domain)) return addr; // already all-ASCII — nothing to normalize
-	const ascii = idnToAscii(domain);
-	if (ascii === '') return addr; // undecodable label — leave as-is (validation rejects it upstream)
-	const newSpec = `${local}@${ascii}`;
-	return hasAngle ? `${addr.slice(0, lt + 1)}${newSpec}${addr.slice(gt)}` : newSpec;
-}
-
-/**
- * Does any addr-spec carry a non-ASCII LOCAL-PART? Such a local-part has no RFC
- * 2047 / punycode fallback the composer can apply itself, so the message MUST ride
- * as SMTPUTF8 / EAI (native UTF-8 headers). Domains are IDN-punycoded before this
- * check (`idnNormalizeAddress`), so a domain-only-IDN address is all-ASCII here and
- * does NOT trip EAI. A message whose only non-ASCII text is a display name or
- * subject does NOT trip this either — those round-trip losslessly through RFC 2047
- * encoded-words, so the encoded-word output is preserved and the golden corpus
- * is unchanged. Callers pass the already-domain-normalized address list.
- */
-function messageRequiresEai(addresses: string[]): boolean {
-	for (const addr of addresses) {
-		if (NON_ASCII.test(addrSpec(addr))) return true;
-	}
-	return false;
 }
 
 /**
@@ -379,9 +321,11 @@ export function composeMessage(input: ComposeMessageInput): ComposedMessage {
 	// inbound message's Message-ID in reply flows (attacker-controlled), so strip
 	// CRLF before serialization — a value like `<x@y>\r\nBcc: leak@evil.test`
 	// would otherwise smuggle a header (nodemailer sanitizes these too).
-	const messageId = escapeHeader(
-		input.messageId ??
-			buildMessageId(input.messageIdDomain ?? addrSpec(from).split('@')[1] ?? 'localhost')
+	const messageId = idnNormalizeAddress(
+		escapeHeader(
+			input.messageId ??
+				buildMessageId(input.messageIdDomain ?? addrSpec(from).split('@')[1] ?? 'localhost')
+		)
 	);
 	const date = input.date ?? new Date();
 	const nextBoundary = boundaryAllocator(input.boundarySeed);
@@ -412,12 +356,7 @@ export function composeMessage(input: ComposeMessageInput): ComposedMessage {
 	// FWS between ids (CRLF + SP before a `<`) against their real prefix so a long
 	// thread's value never crosses the 998-octet hard cap. foldMsgIdList also
 	// CRLF-strips (reply flows derive these from an inbound Message-ID).
-	if (input.inReplyTo) {
-		headers.push(`In-Reply-To: ${foldMsgIdList(input.inReplyTo, 'In-Reply-To: '.length)}`);
-	}
-	if (input.references) {
-		headers.push(`References: ${foldMsgIdList(input.references, 'References: '.length)}`);
-	}
+	pushThreadingHeaders(headers, input.inReplyTo, input.references);
 	headers.push('MIME-Version: 1.0');
 
 	// Arbitrary extra headers, injection-stripped, minus any collision with a

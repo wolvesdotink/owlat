@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { sesSendProvider, _resetSesClientCacheForTests } from '../index';
 import { resolveSendTransport } from '../../transports';
+import { EmailErrorCode } from '../../types';
 
 const SES_TRANSPORT = resolveSendTransport('ses');
 
@@ -115,6 +116,27 @@ describe('SES raw-MIME header injection', () => {
 		for (const line of capturedHeaderBlock().split(/\r\n/)) {
 			expect(line).toMatch(/^([!-9;-~]+:|[ \t])/);
 		}
+	});
+
+	it('refuses an address SES cannot carry instead of sending a UTF-8 header', async () => {
+		const send = (address: { to?: string; replyTo?: string }) =>
+			sesSendProvider.sendEmail(SES_TRANSPORT, {
+				to: 'to@example.com',
+				from: 'from@example.com',
+				subject: 's',
+				html: '<p>x</p>',
+				...address,
+			});
+		for (const address of [{ to: '用户@example.com' }, { replyTo: 'jörg@example.com' }]) {
+			expect(await send(address)).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.SMTPUTF8_UNSUPPORTED,
+			});
+		}
+		expect(sendMock).not.toHaveBeenCalled();
+
+		expect(await send({ to: 'info@müller.example' })).toMatchObject({ success: true });
+		expect(capturedHeaderBlock()).toContain('To: info@xn--mller-kva.example');
 	});
 
 	it('preserves a benign attachment filename intact', async () => {

@@ -6,6 +6,8 @@
  * w.r.t. their inputs — the message composer relies on byte-stable output.
  */
 
+import { NON_ASCII } from './idn';
+
 /**
  * RFC 2047 §2 caps a single encoded-word at 75 octets *including* the
  * `=?UTF-8?B?` … `?=` delimiters, and RFC 5322 §2.2.3 caps a header line at
@@ -102,12 +104,15 @@ function foldTokens(
  * cross the cap. A single token longer than the cap (a pathological msg-id) is
  * emitted as-is — there is no interior FWS to fold on, exactly as for a
  * whitespace-free ASCII subject.
+ *
+ * An id with a non-ASCII character (some senders write one) is left out: it has
+ * no encoded form, and one raw byte would tie the whole reply to SMTPUTF8.
  */
 export function foldMsgIdList(value: string, prefixOctets: number): string {
 	const tokens = escapeHeader(value)
 		.trim()
 		.split(/\s+/)
-		.filter((t) => t.length > 0);
+		.filter((t) => t.length > 0 && !NON_ASCII.test(t));
 	return foldTokens(tokens, ' ', prefixOctets, MAX_HEADER_LINE_OCTETS);
 }
 
@@ -259,16 +264,14 @@ function encodeSingleAddress(addr: string, eai: boolean): string {
 const PHRASE_SPECIALS = /[()<>[\]:;@\\,."]/;
 
 /**
- * Emit a native-UTF-8 (EAI) display-name phrase (RFC 6532 permits UTF-8 in a
- * header phrase). If it already carries surrounding DQUOTEs it is returned as the
- * composer wrote it; if it contains RFC 5322 `specials` it is wrapped in a
- * quoted-string with `"`/`\` backslash-escaped so the recovered structure matches
- * the input; otherwise the bare atom-run is returned verbatim.
+ * Emit a display-name phrase as it is written: ASCII, or native UTF-8 in an EAI
+ * message (RFC 6532). If it already carries surrounding DQUOTEs it is returned as
+ * the composer wrote it; if it contains RFC 5322 `specials` it is wrapped in a
+ * quoted-string with `"`/`\` backslash-escaped, because an unquoted `Acme, Inc.`
+ * reads as two mailboxes; otherwise the bare atom-run is returned verbatim.
  */
-function eaiPhrase(phrase: string): string {
-	if (phrase.length >= 2 && phrase.startsWith('"') && phrase.endsWith('"')) {
-		return phrase;
-	}
+function quotedPhrase(phrase: string): string {
+	if (/^"(?:[^"\\]|\\.)*"$/.test(phrase)) return phrase;
 	if (PHRASE_SPECIALS.test(phrase)) {
 		return `"${phrase.replace(/([\\"])/g, '\\$1')}"`;
 	}
@@ -279,19 +282,11 @@ function encodePhrase(phrase: string, reservedOctets: number, eai: boolean): str
 	if (phrase.length === 0) return '';
 	// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
 	const isAscii = /^[\x00-\x7F]*$/.test(phrase);
-	if (isAscii && phrase.length + reservedOctets <= MAX_HEADER_LINE_OCTETS) {
-		// Short ASCII phrase: keep readable. (Surrounding quotes, if any, are
-		// preserved as the composer wrote them.)
-		return phrase;
-	}
-	if (eai && !isAscii) {
-		// SMTPUTF8 / EAI: keep the non-ASCII phrase as native UTF-8 rather than an
-		// RFC 2047 encoded-word, as long as the rendered address stays under the
-		// 998-octet hard cap. Measure the QUOTED output — eaiPhrase may add 2 DQUOTE
-		// octets plus one backslash per escaped `"`/`\`, so a near-cap phrase with
-		// specials can exceed the cap after quoting; if it would, fall through to the
-		// encoded-word path (which folds on CRLF + SP).
-		const rendered = eaiPhrase(phrase);
+	if (isAscii || eai) {
+		// Keep it readable: ASCII, or native UTF-8 in an SMTPUTF8 message. Measure the
+		// QUOTED output, which may add 2 DQUOTE octets plus one backslash per escaped
+		// `"`/`\`; past the 998-octet hard cap the encoded-word path below folds it.
+		const rendered = quotedPhrase(phrase);
 		if (Buffer.byteLength(rendered, 'utf-8') + reservedOctets <= MAX_HEADER_LINE_OCTETS) {
 			return rendered;
 		}

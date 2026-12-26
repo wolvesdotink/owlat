@@ -148,6 +148,24 @@ describe('sendViaExternal', () => {
 		});
 	});
 
+	it('offers internationalized domains in punycode and answers in the caller’s spelling', async () => {
+		sendMessage.mockResolvedValue(sendResult([], ['x@xn--mller-kva.example']));
+
+		const { recipients } = await sendViaExternal(CREDS, {
+			from: 'me@bücher.example',
+			recipients: ['x@müller.example'],
+			raw: RAW,
+		});
+
+		expect(sendMessage.mock.calls[0]![0].envelope).toMatchObject({
+			from: 'me@xn--bcher-kva.example',
+			to: ['x@xn--mller-kva.example'],
+		});
+		expect(recipients).toEqual([
+			{ address: 'x@müller.example', status: 'bounced', error: 'Rejected by SMTP server' },
+		]);
+	});
+
 	it('marks every recipient sent when none are rejected', async () => {
 		sendMessage.mockResolvedValue(sendResult(['x@example.com', 'y@example.com'], []));
 
@@ -621,6 +639,16 @@ describe('sendViaGraph', () => {
 
 	it('leaves a message whose headers name every recipient untouched', () => {
 		expect(withEnvelopeBcc(MIME, ['bob@example.com'])).toBe(MIME);
+	});
+
+	it('compares and writes internationalized domains in punycode', () => {
+		const raw = Buffer.from('To: a@xn--mller-kva.example\r\n\r\nhi');
+		expect(withEnvelopeBcc(raw, ['a@müller.example'])).toBe(raw);
+		const unicode = Buffer.from('To: a@müller.example\r\n\r\nhi');
+		expect(withEnvelopeBcc(unicode, ['a@müller.example'])).toBe(unicode);
+		expect(withEnvelopeBcc(raw, ['b@müller.example']).toString()).toBe(
+			`Bcc: b@xn--mller-kva.example\r\n${raw.toString()}`
+		);
 	});
 
 	it('keeps a bare-LF message in its own line ending', () => {
