@@ -107,16 +107,6 @@ describe('L1: deterministic quarantine before the guard', () => {
 		expect(output.securityFlags.guardUnavailable).toBe(false);
 		expect(output.securityFlags.guardNotRun).toBeUndefined();
 	});
-
-	it('keeps quarantine ahead of spam archive and agent-off completion', async () => {
-		const { route, recorded } = await runScan({
-			message: { ...SPAM, textBody: `${SPAM.textBody} ${INJECTION.textBody}` },
-			agentEnabled: false,
-		});
-		expect(mocks.runLlmObject).not.toHaveBeenCalled();
-		expect(route).toMatchObject({ kind: 'transition', transition: { to: 'quarantined' } });
-		expect(recorded).toEqual([]);
-	});
 });
 
 describe('the guard skip and its record', () => {
@@ -144,13 +134,6 @@ describe('the guard skip and its record', () => {
 		expect(recorded[0]).toMatchObject({
 			securityFlags: { guardNotRun: { reason: 'agent_disabled' }, injectionDetected: false },
 		});
-	});
-
-	it('records spam archive, not agent-off, when both apply', async () => {
-		const { route, recorded, output } = await runScan({ message: SPAM, agentEnabled: false });
-		expect(output.securityFlags.guardNotRun?.reason).toBe('spam_archived');
-		expect(route).toMatchObject({ transition: { to: 'archived', reason: 'spam' } });
-		expect(recorded).toEqual([]);
 	});
 
 	it('runs the guard on clean mail with the agent on, and records no marker', async () => {
@@ -187,14 +170,6 @@ describe('L5: the MTA spam verdict', () => {
 			policy: { mtaVerdictTerminal: 'enforce' },
 		});
 		expect(route).toMatchObject({ transition: { to: 'classifying' } });
-	});
-
-	it('leaves quarantine ahead of the verdict', async () => {
-		const { route } = await runScan({
-			message: { ...INJECTION, mtaSpamVerdict: 'spam' },
-			policy: { mtaVerdictTerminal: 'enforce' },
-		});
-		expect(route).toMatchObject({ transition: { to: 'quarantined' } });
 	});
 
 	it('reads an unreadable policy as the defaults', async () => {

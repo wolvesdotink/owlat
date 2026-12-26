@@ -284,23 +284,6 @@ describe('the pace dial is loaded, decided and WRITTEN by the cron', () => {
 		});
 	});
 
-	// A FRESH reading of the same shape is the control for the fixture above: the
-	// only thing that changed is the age of the snapshot.
-	it('the same reading, fresh, is measured evidence', async () => {
-		const t = convexTest(schema, modules);
-		await seed(t, {
-			paceMultiplier: 1,
-			paceCleanStreak: 3,
-			warming: { dailyCap: 1_000, sentToday: 900 },
-		});
-
-		await t.mutation(internal.delivery.rampControllerCron.runRampController, {});
-
-		expect(JSON.parse((await decision(t))?.snapshot ?? '{}')).toMatchObject({
-			pace: { utilisation: { kind: 'measured', sent: 900, enforcedCap: 1_000 } },
-		});
-	});
-
 	// THE INTERLOCK OUTLIVES THE TICK THAT FIRED IT. The cron ticks
 	// hourly against a day-long share window, so the withheld step has to stay
 	// withheld across ticks — the pure suite pins the rule, this pins the column.

@@ -117,16 +117,6 @@ describe('sort', () => {
 		table.toggleSort('phone');
 		expect(table.sortBy.value).toBe('email');
 	});
-
-	it('reports aria-sort for the active column only (#1433)', () => {
-		const { table } = setup([member(1)]);
-		expect(table.getAriaSort('email')).toBe('ascending');
-		expect(table.getAriaSort('addedAt')).toBeUndefined();
-		table.toggleSort('addedAt');
-		expect(table.getAriaSort('addedAt')).toBe('descending');
-		expect(table.getAriaSort('email')).toBeUndefined();
-		expect(table.getAriaSort('phone')).toBeUndefined();
-	});
 });
 
 describe('paging', () => {
@@ -151,22 +141,6 @@ describe('paging', () => {
 		const { table } = setup([]);
 		expect(table.showingRange.value).toBeNull();
 		expect(table.totalPages.value).toBe(1);
-	});
-
-	it('goes back to page 1 on a new sort', async () => {
-		const { table } = setup(many);
-		table.goToPage(3);
-		table.toggleSort('addedAt');
-		await nextTick();
-		expect(table.currentPage.value).toBe(1);
-	});
-
-	it('goes back to page 1 on a new search', async () => {
-		vi.useFakeTimers();
-		const { table } = setup(many);
-		table.goToPage(2);
-		await search(table, 'user0');
-		expect(table.currentPage.value).toBe(1);
 	});
 });
 

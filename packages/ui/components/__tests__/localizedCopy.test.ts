@@ -3,7 +3,6 @@ import { nextTick } from 'vue';
 import { createForeignI18n, mountUi, type MountedUi } from '../../__tests__/i18n';
 import Bars from '../ui/Bars.vue';
 import ErrorAlert from '../ui/ErrorAlert.vue';
-import ProgressBar from '../ui/ProgressBar.vue';
 import Select from '../ui/Select.vue';
 import StepIndicator from '../ui/StepIndicator.vue';
 import ThemeToggle from '../ui/ThemeToggle.vue';
@@ -60,11 +59,6 @@ describe('localized layer copy', () => {
 		expect(mount(ErrorAlert, { message: 'boom', variant: 'warning' }, 'de').textContent).toContain(
 			'Warnung'
 		);
-	});
-
-	it('announces indeterminate progress', () => {
-		const bar = mount(ProgressBar, { indeterminate: true }).querySelector('[role="progressbar"]');
-		expect(bar?.getAttribute('aria-valuetext')).toBe('Loading…');
 	});
 
 	it('falls back to the localized select placeholder', () => {

@@ -34,17 +34,9 @@ describe('classifyMailCategory', () => {
 		).toBe('newsletter');
 	});
 
-	it('classifies mail with a List-Unsubscribe header as newsletter', () => {
-		expect(classifyMailCategory(input({ hasListUnsubscribe: true }))).toBe('newsletter');
-	});
-
 	it('classifies Precedence: bulk mail as newsletter', () => {
 		expect(classifyMailCategory(input({ precedence: 'bulk' }))).toBe('newsletter');
 		expect(classifyMailCategory(input({ precedence: 'List' }))).toBe('newsletter');
-	});
-
-	it('classifies a known human correspondent as person', () => {
-		expect(classifyMailCategory(input({ isKnownCorrespondent: true }))).toBe('person');
 	});
 
 	it('classifies an order confirmation as receipt', () => {

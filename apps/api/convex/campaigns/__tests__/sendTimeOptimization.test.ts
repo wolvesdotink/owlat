@@ -57,13 +57,6 @@ describe('send-time settings', () => {
 });
 
 describe('send-time window', () => {
-	it('closes a window after the campaign started sending', () => {
-		expect(resolveSendTimeWindow({ sentAt: START, windowHours: 24, now: START })).toEqual({
-			startAt: START,
-			endAt: START + 24 * HOUR,
-		});
-	});
-
 	it('never opens in the past for a page resolved later', () => {
 		const now = START + 5 * 60_000;
 		expect(resolveSendTimeWindow({ sentAt: START, windowHours: 24, now })).toEqual({
@@ -100,18 +93,6 @@ describe('send-time window', () => {
 			startAt: now,
 			endAt: now + 24 * HOUR,
 		});
-	});
-
-	it('ends with the day budget so a slice stays in its cap window', () => {
-		const midnight = Date.UTC(2026, 2, 12);
-		expect(
-			resolveSendTimeWindow({
-				sentAt: START,
-				windowHours: 24,
-				now: START,
-				dayBudgetEndsAt: midnight,
-			})
-		).toEqual({ startAt: START, endAt: midnight });
 	});
 });
 

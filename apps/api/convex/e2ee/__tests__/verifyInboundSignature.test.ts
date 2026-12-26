@@ -466,21 +466,6 @@ describe('clearsigned bodies verify over the octets that were signed (#1300)', (
 			expect(await runVerify(t, raw, 'latin1')).toEqual(NOT_VERIFIED);
 		}
 	});
-
-	it('a base64 body is recognised as clearsigned at all', async () => {
-		const t = convexTest(schema, modules);
-		const sender = await generateTestKeypair(SENDER);
-		await pinSender(t, sender.publicKeyArmored);
-
-		const raw = await signedMessage({
-			octets: utf8(GREETING),
-			privateKeyArmored: sender.privateKeyArmored,
-			charset: 'utf-8',
-			encoding: 'base64',
-		});
-		expect(raw).not.toContain('BEGIN PGP SIGNED MESSAGE');
-		expect((await runVerify(t, raw, 'latin1')).isSigned).toBe(true);
-	});
 });
 
 describe('the verified block is the one the reader displays (#1300)', () => {

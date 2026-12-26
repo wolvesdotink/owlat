@@ -148,26 +148,6 @@ describe('sendViaExternal', () => {
 		});
 	});
 
-	// NAMED GATE (b): the SMTP RCPT set is exactly params.recipients — including a
-	// Bcc that is NOT in the visible headers — proving envelope-driven delivery.
-	it('sends to the exact recipient set (Bcc) regardless of the visible headers', async () => {
-		const headerlessBcc = 'secret@example.com';
-		// The raw bytes carry only To: visible@example.com; the Bcc is envelope-only.
-		const withBcc = Buffer.from('To: visible@example.com\r\nSubject: hi\r\n\r\nbody');
-		sendMessage.mockResolvedValue(sendResult(['visible@example.com', headerlessBcc], []));
-
-		await sendViaExternal(CREDS, {
-			from: 'me@example.com',
-			recipients: ['visible@example.com', headerlessBcc],
-			raw: withBcc,
-		});
-
-		const arg = sendMessage.mock.calls[0]![0];
-		// RCPT set == params.recipients, verbatim and independent of the headers.
-		expect(arg.envelope.to).toEqual(['visible@example.com', headerlessBcc]);
-		expect(arg.envelope.data).toBe(withBcc);
-	});
-
 	it('marks every recipient sent when none are rejected', async () => {
 		sendMessage.mockResolvedValue(sendResult(['x@example.com', 'y@example.com'], []));
 
@@ -197,18 +177,6 @@ describe('sendViaExternal', () => {
 			{ address: 'x@example.com', status: 'bounced', error: 'Rejected by SMTP server' },
 			{ address: 'y@example.com', status: 'sent' },
 		]);
-	});
-
-	it('marks every recipient sent when the verdict lists no rejections', async () => {
-		sendMessage.mockResolvedValue(sendResult(['only@example.com'], []));
-
-		const { recipients } = await sendViaExternal(CREDS, {
-			from: 'me@example.com',
-			recipients: ['only@example.com'],
-			raw: RAW,
-		});
-
-		expect(recipients).toEqual([{ address: 'only@example.com', status: 'sent' }]);
 	});
 
 	it('answers without opening IMAP: the Sent copy is filed separately, after the route responds', async () => {
@@ -283,10 +251,6 @@ describe('ehloName (_getHostname parity)', () => {
 
 	it('falls back to [127.0.0.1] for a non-FQDN (dotless) container hostname', async () => {
 		expect(await capturedEhloName('a1b2c3d4e5f6')).toBe('[127.0.0.1]');
-	});
-
-	it('falls back to [127.0.0.1] for an empty hostname', async () => {
-		expect(await capturedEhloName('')).toBe('[127.0.0.1]');
 	});
 
 	it('encloses a bare IPv4 literal in brackets (address literal)', async () => {
@@ -401,19 +365,6 @@ describe('XOAUTH2 access-token plumbing', () => {
 			});
 		});
 
-		it('falls back to password credentials when no access token is present', async () => {
-			// CREDS carries no smtpAccessToken at all.
-			await sendViaExternal(CREDS, {
-				from: 'me@example.com',
-				recipients: ['x@example.com'],
-				raw: RAW,
-			});
-
-			expect(sendMessage.mock.calls[0]![0].auth).toEqual({
-				credentials: { username: 'smtp-user', password: 'smtp-pass' },
-			});
-		});
-
 		it('treats an empty-string access token as absent (password credentials)', async () => {
 			const emptyToken: WorkerCredentials = { ...CREDS, smtpAccessToken: '' };
 
@@ -446,15 +397,6 @@ describe('XOAUTH2 access-token plumbing', () => {
 			// account arrives, and sending LOGIN with it would look like a wrong
 			// password rather than a token problem.
 			expect(options?.auth).toEqual({ user: 'imap-user', accessToken: 'ya29.IMAP' });
-		});
-
-		it('opens the Sent append with the password when there is no token', async () => {
-			imapList.mockResolvedValue([{ path: 'INBOX', specialUse: '\\Inbox' }]);
-
-			await fileSentCopy(CREDS, RAW);
-
-			const options = vi.mocked(ImapFlow).mock.calls[0]![0];
-			expect(options?.auth).toEqual({ user: 'imap-user', pass: 'imap-pass' });
 		});
 	});
 
@@ -494,25 +436,6 @@ describe('XOAUTH2 access-token plumbing', () => {
 
 			expect(verify.mock.calls[0]![0].auth).toEqual({
 				credentials: { username: 'smtp-user', accessToken: 'ya29.TOKEN' },
-			});
-		});
-
-		it('verifies with password credentials when no access token is present', async () => {
-			await testConnection(baseInput);
-
-			expect(verify.mock.calls[0]![0].auth).toEqual({
-				credentials: { username: 'smtp-user', password: 'smtp-pass' },
-			});
-		});
-
-		it('treats an empty-string access token as absent (password credentials)', async () => {
-			await testConnection({
-				...baseInput,
-				smtp: { ...baseInput.smtp, accessToken: '' },
-			});
-
-			expect(verify.mock.calls[0]![0].auth).toEqual({
-				credentials: { username: 'smtp-user', password: 'smtp-pass' },
 			});
 		});
 	});

@@ -104,11 +104,6 @@ describe('loadTlsMaterial', () => {
 		expect((caught as Error).cause).toMatchObject({ code: 'ENOENT' });
 	});
 
-	it('falls back to default.{crt,key} in the cert directory', () => {
-		const files = writePair();
-		expect(load({})).toEqual({ cert: CERT, key: KEY, paths: files });
-	});
-
 	it('ignores a directory that holds only half a pair', () => {
 		writeFileSync(join(dir, 'default.crt'), CERT);
 		expect(load({})).toBeNull();

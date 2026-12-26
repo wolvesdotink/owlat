@@ -105,7 +105,7 @@ vi.mock('../../webhooks/convexNotifier.js', () => ({
 import { sendToMx } from '../sender.js';
 import { createDkimRoutes } from '../../routes/dkim.js';
 import * as dkimStore from '../dkimStore.js';
-import { buildVerpAddress, parseVerpAddress } from '../../bounce/verp.js';
+import { parseVerpAddress } from '../../bounce/verp.js';
 import { parseBounce } from '../../bounce/parser.js';
 import { normalizeReturnPathHost } from '@owlat/shared/returnPathHost';
 import type { ParsedMessage } from '@owlat/mail-message';
@@ -279,24 +279,6 @@ describe('per-domain VERP return-path host', () => {
 			expect(await dkimStore.getReturnPathHost(redis, 'acme.com')).toBeNull();
 		});
 
-		it('null on a domain with no override is a harmless no-op (200, still no host)', async () => {
-			const app = createDkimRoutes(redis, createConfig());
-			const res = await authedRegister(app, 'acme.com', { returnPathHost: null });
-			expect(res.status).toBe(200);
-			const json = (await res.json()) as { returnPathHost?: string };
-			expect(json.returnPathHost).toBeUndefined();
-			dkimStore.clearCache();
-			expect(await dkimStore.getReturnPathHost(redis, 'acme.com')).toBeNull();
-		});
-
-		it('a body-less POST (historic call) is treated as "no override", not an error', async () => {
-			const app = createDkimRoutes(redis, createConfig());
-			const res = await authedRegister(app, 'acme.com');
-			expect(res.status).toBe(200);
-			dkimStore.clearCache();
-			expect(await dkimStore.getReturnPathHost(redis, 'acme.com')).toBeNull();
-		});
-
 		it('a malformed JSON body is a 400, not a silent "no override"', async () => {
 			const app = createDkimRoutes(redis, createConfig());
 			const res = await app.request('/acme.com/register', {
@@ -423,25 +405,6 @@ describe('per-domain VERP return-path host', () => {
 	// 3. Legacy registrations unaffected.
 	// ------------------------------------------------------------------
 	describe('legacy registrations', () => {
-		it('a domain registered before the field existed resolves to the global host', async () => {
-			// Simulate a legacy record: a DKIM key with NO returnPathHost field.
-			await dkimStore.setDkimKey(
-				redis,
-				'legacy.com',
-				's1',
-				'-----BEGIN PRIVATE KEY-----\nseed\n-----END PRIVATE KEY-----'
-			);
-			dkimStore.clearCache();
-
-			expect(await dkimStore.getReturnPathHost(redis, 'legacy.com')).toBeNull();
-
-			const from = buildVerpAddress(
-				'send_legacy',
-				(await dkimStore.getReturnPathHost(redis, 'legacy.com')) ?? GLOBAL_RETURN_PATH
-			);
-			expect(from.endsWith(`@${GLOBAL_RETURN_PATH}`)).toBe(true);
-		});
-
 		it('removing a domain clears its return-path host', async () => {
 			await dkimStore.setDkimKey(
 				redis,
@@ -468,15 +431,6 @@ describe('per-domain VERP return-path host', () => {
 			expect(normalizeReturnPathHost('  Mail.Sub.Example.CO.UK ')).toBe('mail.sub.example.co.uk');
 			expect(normalizeReturnPathHost('bounces.example.com.')).toBe('bounces.example.com');
 			expect(normalizeReturnPathHost('a-b.example.io')).toBe('a-b.example.io');
-		});
-
-		it('accepts punycode / IDN TLDs (must not diverge from the shared validator)', () => {
-			// A host that passes the shared DNS-hostname validator (which the Convex side uses)
-			// must not 400 here, so an alphabetic-only TLD rule is wrong.
-			expect(normalizeReturnPathHost('bounce.example.xn--p1ai')).toBe('bounce.example.xn--p1ai');
-			expect(normalizeReturnPathHost('mail.xn--80akhbyknj4f')).toBe('mail.xn--80akhbyknj4f');
-			// Digits are allowed inside a TLD label as long as it is not ALL digits.
-			expect(normalizeReturnPathHost('bounce.example.a1')).toBe('bounce.example.a1');
 		});
 
 		it.each([

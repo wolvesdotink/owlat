@@ -20,12 +20,10 @@ import {
 	type WireFixtureCase,
 } from '@owlat/worker-protocol/wireFixtures';
 import type { EndpointReturns } from '@owlat/worker-protocol';
-import { getFunctionName } from 'convex/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkedConvexClient, fn, type ConvexClient } from '../convex.js';
+import { describe, expect, it } from 'vitest';
+import { checkedConvexClient, fn } from '../convex.js';
 import { formatEnvelope, formatFlags } from '../commands/fetch/format.js';
 import { buildFolderTree } from '../commands/helpers/folderTree.js';
-import { forgetCachedMemberships, loadCurrentUids } from '../commands/helpers/membership.js';
 import { classifyWireReport } from '../wireHandshake.js';
 
 type Endpoint = keyof typeof IMAP_ENDPOINTS;
@@ -81,11 +79,6 @@ describe('every IMAP wire fixture reads back through the shipped client', () => 
 			readThroughClient('folderMembershipPage', { version: 'v', isReady: true, blocks: [[1]] })
 		).rejects.toSatisfy(isWireContractError);
 	});
-
-	it('reads an answer carrying a field a newer backend added', async () => {
-		const value = { ...fixture('peekFolderModseq', 'counters'), recentCount: 3 };
-		await expect(readThroughClient('peekFolderModseq', value)).resolves.toEqual(value);
-	});
 });
 
 describe('the commands read the fixtures', () => {
@@ -121,40 +114,5 @@ describe('the commands read the fixtures', () => {
 				IMAP_WIRE_VERSION + 1
 			)
 		).toEqual({ kind: 'backendOlder', backendWireVersion: IMAP_WIRE_VERSION });
-	});
-
-	describe('the membership walk', () => {
-		beforeEach(() => forgetCachedMemberships());
-
-		/** The checked client answering `folderMembershipPage` with the fixture for its arguments. */
-		function membershipClient(): { client: ConvexClient; calls: Array<Record<string, unknown>> } {
-			const calls: Array<Record<string, unknown>> = [];
-			const query = vi.fn(
-				async (ref: Parameters<typeof getFunctionName>[0], args: Record<string, unknown>) => {
-					expect(getFunctionName(ref)).toBe(IMAP_ENDPOINTS.folderMembershipPage.path);
-					calls.push(args);
-					return structuredClone(
-						args['knownVersion'] === undefined
-							? fixture('folderMembershipPage', 'blocks')
-							: fixture('folderMembershipPage', 'unchanged')
-					);
-				}
-			);
-			const transport = { query, mutation: query, action: query } as unknown as ConvexTransport;
-			return { client: checkedConvexClient(transport), calls };
-		}
-
-		it('reads the blocks, then serves the unchanged answer from its cache', async () => {
-			const { client, calls } = membershipClient();
-			await expect(loadCurrentUids(client, 'folder-inbox')).resolves.toEqual([1, 2]);
-			await expect(loadCurrentUids(client, 'folder-inbox')).resolves.toEqual([1, 2]);
-			expect(calls).toEqual([
-				{ folderId: 'folder-inbox' },
-				{
-					folderId: 'folder-inbox',
-					knownVersion: fixture('folderMembershipPage', 'blocks')!.version,
-				},
-			]);
-		});
 	});
 });

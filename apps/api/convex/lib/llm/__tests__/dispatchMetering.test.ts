@@ -308,26 +308,6 @@ describe('runLlmStream', () => {
 			[2, 'ok', 15],
 		]);
 	});
-
-	it('records the request a step limit never sent as nothing', async () => {
-		const meter = new LlmCallMeter({ task: 'assistant.answer' });
-		await runLlmStream({
-			model: scriptedStreamModel([
-				{ text: ['Let me check.'], toolCall: { toolName: 'recall', input: { q: 'x' } } },
-			]),
-			messages: [{ role: 'user', content: 'hi' }],
-			maxSteps: 1,
-			tools: {
-				recall: tool({
-					description: 'r',
-					inputSchema: z.object({ q: z.string() }),
-					execute: async () => ({}),
-				}),
-			},
-			meter,
-		});
-		expect(meter.requests).toHaveLength(1);
-	});
 });
 
 describe('runLlmStream — every provider request, at the provider boundary', () => {

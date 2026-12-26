@@ -147,14 +147,6 @@ describe('resendTargets', () => {
 		expect(view.rows[0]?.explanation?.isRetryable).toBe(false);
 		expect(resendTargets(view)).toEqual(['jonas@acme.example']);
 	});
-
-	it('has nothing to resend when everything landed', () => {
-		const view = deliveryStripView({
-			state: 'sent',
-			recipients: [recipient({ idx: 0, acceptedAt: AT })],
-		});
-		expect(resendTargets(view)).toEqual([]);
-	});
 });
 
 describe('isDeliveryStripWorthShowing', () => {

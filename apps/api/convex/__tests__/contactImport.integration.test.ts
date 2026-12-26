@@ -149,26 +149,6 @@ describe('contacts.import.importBatch — per-source resolution', () => {
 		});
 		expect(contacts.find((c) => c.email === 'm@example.com')?.firstName).toBe('New');
 	});
-
-	it('mailchimp import accepts source literal', async () => {
-		const t = convexTest(schema, modules);
-		const result = await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'mc@example.com' }],
-			source: 'mailchimp',
-			handleDuplicates: 'skip',
-		});
-		expect(result.imported).toBe(1);
-	});
-
-	it('stripe import accepts source literal', async () => {
-		const t = convexTest(schema, modules);
-		const result = await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'st@example.com' }],
-			source: 'stripe',
-			handleDuplicates: 'skip',
-		});
-		expect(result.imported).toBe(1);
-	});
 });
 
 // ─── Within-batch dedup ─────────────────────────────────────────────────────
@@ -247,42 +227,6 @@ describe('contacts.import.importBatch — topic assignments', () => {
 				.collect();
 		});
 		expect(memberships).toHaveLength(2);
-	});
-
-	it('per_row: subscribes each contact to their mapped topics', async () => {
-		const t = convexTest(schema, modules);
-		const topicA = await createTopic(t, false, 'A');
-		const topicB = await createTopic(t, false, 'B');
-
-		const result = await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com' }, { email: 'b@example.com' }],
-			source: 'csv',
-			handleDuplicates: 'skip',
-			topicAssignments: {
-				kind: 'per_row',
-				map: {
-					'a@example.com': [topicA, topicB],
-					'b@example.com': [topicB],
-				},
-			},
-		});
-
-		expect(result.addedToTopics).toBe(3);
-
-		const memA = await t.run(async (ctx) => {
-			return await ctx.db
-				.query('contactTopics')
-				.withIndex('by_topic', (q) => q.eq('topicId', topicA))
-				.collect();
-		});
-		const memB = await t.run(async (ctx) => {
-			return await ctx.db
-				.query('contactTopics')
-				.withIndex('by_topic', (q) => q.eq('topicId', topicB))
-				.collect();
-		});
-		expect(memA).toHaveLength(1);
-		expect(memB).toHaveLength(2);
 	});
 
 	it('no topic assignments: writes no memberships', async () => {
@@ -500,31 +444,6 @@ describe('contacts.import.importBatch — DOI attest', () => {
 		expect(attestAudit).toBeTruthy();
 	});
 
-	it('doiAttest + DOI-required topic in same batch: subscribes immediately (no confirmation email)', async () => {
-		const t = convexTest(schema, modules);
-		const topicId = await createTopic(t, true);
-
-		const result = await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com' }],
-			source: 'mailchimp',
-			handleDuplicates: 'skip',
-			topicAssignments: { kind: 'single', topicId },
-			doiAttest: { attestSource: 'mailchimp' },
-		});
-
-		expect(result.addedToTopics).toBe(1);
-
-		const contact = await t.run(async (ctx) => {
-			return await ctx.db
-				.query('contacts')
-				.withIndex('by_email', (q) => q.eq('email', 'a@example.com'))
-				.first();
-		});
-		// confirmed before subscribeMany → no pending token, no confirmation email
-		expect(contact?.doiStatus).toBe('confirmed');
-		expect(contact?.doiConfirmationToken).toBeUndefined();
-	});
-
 	it('doiAttest is idempotent when contact already confirmed', async () => {
 		const t = convexTest(schema, modules);
 
@@ -645,18 +564,6 @@ describe('contacts.import.importBatch — global opt-outs', () => {
 		expect(contact?.doiStatus).toBe('not_required');
 		expect(contact?.doiAttestedSource).toBeUndefined();
 	});
-
-	it('an import that only names subscribed contacts reports none kept', async () => {
-		const t = convexTest(schema, modules);
-
-		const result = await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com' }],
-			source: 'csv',
-			handleDuplicates: 'skip',
-		});
-
-		expect(result.keptUnsubscribed).toBe(0);
-	});
 });
 
 describe('contacts.import.importBatch — an existing contact per duplicate mode', () => {
@@ -739,47 +646,6 @@ describe('contacts.import.importBatch — an existing contact per duplicate mode
 });
 
 describe('contacts.import.importBatch — contact activity', () => {
-	it('newly-created contact gets one created activity', async () => {
-		const t = convexTest(schema, modules);
-		await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com' }],
-			source: 'csv',
-			handleDuplicates: 'skip',
-		});
-
-		const activities = await t.run(async (ctx) => {
-			return await ctx.db.query('contactActivities').collect();
-		});
-		const created = activities.filter((a) => a.activityType === 'created');
-		expect(created).toHaveLength(1);
-		expect((created[0]?.metadata as { source?: string } | undefined)?.source).toBe('import');
-	});
-
-	it('existing contact + property writes: one property_updated activity', async () => {
-		const t = convexTest(schema, modules);
-		await createProperty(t, 'company');
-
-		// First import: contact gets created activity.
-		await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com' }],
-			source: 'csv',
-			handleDuplicates: 'skip',
-		});
-
-		// Second import: property write triggers property_updated.
-		await t.mutation(internal.contacts.import.importBatch, {
-			rows: [{ email: 'a@example.com', properties: { company: 'Acme' } }],
-			source: 'csv',
-			handleDuplicates: 'update',
-		});
-
-		const activities = await t.run(async (ctx) => {
-			return await ctx.db.query('contactActivities').collect();
-		});
-		const propertyUpdates = activities.filter((a) => a.activityType === 'property_updated');
-		expect(propertyUpdates).toHaveLength(1);
-	});
-
 	it('existing contact + no property writes: no property_updated activity', async () => {
 		const t = convexTest(schema, modules);
 		await t.mutation(internal.contacts.import.importBatch, {

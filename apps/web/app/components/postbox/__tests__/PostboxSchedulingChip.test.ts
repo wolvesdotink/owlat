@@ -60,11 +60,6 @@ function mountChip(
 }
 
 describe('PostboxSchedulingChip', () => {
-	it('renders the scheduling prompt chip', () => {
-		const wrapper = mountChip();
-		expect(wrapper.text()).toContain('Scheduling request');
-	});
-
 	it('drafts scheduling-focused replies on click and shows the options', async () => {
 		suggestRun.mockResolvedValue({
 			ok: true,

@@ -176,20 +176,6 @@ describe('useEmbeddingSpaces', () => {
 		]);
 	});
 
-	it('shows a moved target on a pending switch inline, no toast', async () => {
-		answers['Start re-embedding'] = {
-			refusal: {
-				category: 'conflict',
-				message: 'The embedding target changed since you confirmed.',
-				data: { reason: 'embedding_target_changed' },
-			},
-		};
-		const spaces = useEmbeddingSpaces();
-		expect(await spaces.startReembed({ targetKey: 'key_b' })).toBe(false);
-		expect(spaces.isTargetChanged.value).toBe(true);
-		expect(showToast).not.toHaveBeenCalled();
-	});
-
 	it('shows the expected-target refusal on the card, no toast, until the next control', async () => {
 		const changed: OperationError = {
 			category: 'conflict',

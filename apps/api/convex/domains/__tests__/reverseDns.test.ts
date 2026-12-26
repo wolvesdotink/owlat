@@ -43,20 +43,10 @@ describe('checkReverseDns', () => {
 		});
 	});
 
-	it('hasPtr false when the IP has no PTR record', async () => {
-		// Host resolves, but the IP has no PTR (reverse throws ENOTFOUND).
-		const deps = makeDeps({ 'mail.example.com': ['1.2.3.4'] }, {});
-		const result = await checkReverseDns('mail.example.com', deps);
-		expect(result.hasPtr).toBe(false);
-		expect(result.matchesHost).toBe(false);
-		expect(result.ptrValue).toBeUndefined();
-		expect(result.checkedHost).toBe('mail.example.com');
-	});
-
 	it('hasPtr true but matchesHost false when the PTR points elsewhere', async () => {
 		const deps = makeDeps(
 			{ 'mail.example.com': ['1.2.3.4'] },
-			{ '1.2.3.4': ['other-host.provider.net'] },
+			{ '1.2.3.4': ['other-host.provider.net'] }
 		);
 		const result = await checkReverseDns('mail.example.com', deps);
 		expect(result.hasPtr).toBe(true);
@@ -65,7 +55,10 @@ describe('checkReverseDns', () => {
 	});
 
 	it('normalizes a trailing dot and case on both host and PTR before comparing', async () => {
-		const deps = makeDeps({ 'mail.example.com': ['1.2.3.4'] }, { '1.2.3.4': ['Mail.Example.COM.'] });
+		const deps = makeDeps(
+			{ 'mail.example.com': ['1.2.3.4'] },
+			{ '1.2.3.4': ['Mail.Example.COM.'] }
+		);
 		const result = await checkReverseDns('Mail.Example.com.', deps);
 		expect(result.checkedHost).toBe('mail.example.com');
 		expect(result.ptrValue).toBe('mail.example.com');

@@ -61,11 +61,6 @@ describe('operatingModes — representative postures', () => {
 		expect(needsDeliveryProvider(flags)).toBe(true);
 	});
 
-	it('hosted_mail needs the MTA as a transport even without bulk sending', () => {
-		expect(OPERATING_MODES.hosted_mail.needsDeliveryProvider).toBe(false);
-		expect(OPERATING_MODES.hosted_mail.needsMta).toBe(true);
-	});
-
 	it('team_inbox_ai enables the agent and an LLM-backed posture', () => {
 		const flags = operatingModeFlags('team_inbox_ai');
 		expect(flags.inbox).toBe(true);

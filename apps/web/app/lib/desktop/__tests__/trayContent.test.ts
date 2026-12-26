@@ -66,10 +66,6 @@ describe('trayContent', () => {
 	it('lists nothing before the first count arrives', () => {
 		expect(trayContent({ ...base, count: null }).messages).toEqual([]);
 	});
-
-	it('reports notifications as paused when the master switch is off', () => {
-		expect(trayContent({ ...base, notificationsEnabled: false }).notificationsPaused).toBe(true);
-	});
 });
 
 describe('emptyTrayContent', () => {

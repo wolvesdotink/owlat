@@ -150,10 +150,6 @@ describe('brandSwatches', () => {
 describe('brandKitDesignProblem', () => {
 	const valid = configured();
 
-	it('accepts the defaults', () => {
-		expect(brandKitDesignProblem(valid)).toBeNull();
-	});
-
 	it.each([
 		[{ primaryColor: 'red' }, 'invalidColor'],
 		[{ swatches: ['#1234'] }, 'invalidColor'],

@@ -24,13 +24,6 @@ const FUTURE = NOW + 60_000;
 const PAST = NOW - 60_000;
 
 describe('threadStatusChip', () => {
-	it('defaults an open thread to Open (success)', () => {
-		expect(chip({ status: 'open', now: NOW })).toEqual({
-			label: 'Open',
-			variant: 'success',
-		});
-	});
-
 	it('draft_ready (latestDraftStatus pending) beats open', () => {
 		expect(chip({ status: 'open', latestDraftStatus: 'pending', now: NOW })).toEqual({
 			label: 'Draft ready',

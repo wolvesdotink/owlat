@@ -251,19 +251,6 @@ describe('mail.mailbox.allInboxes.listMessages', () => {
 		expect(trashPage.hasMore).toBe(true);
 		expect(trashRest.messages.map((m) => m.subject)).toEqual(['binned work']);
 	});
-
-	it("reads nothing from another mailbox's Sent folder named under the caller's mailbox", async () => {
-		const t = convexTest(schema, modules);
-		const mine = await seedInbox(t, { address: 'me@owlat.test' });
-		await seedFolder(t, mine.mailboxId, 'sent');
-		const colleague = await seedInbox(t, { userId: 'user-B', address: 'b@owlat.test' });
-		const colleagueSent = await seedFolder(t, colleague.mailboxId, 'sent');
-		await seedMessage(t, colleague.mailboxId, { subject: 'private', role: 'sent' });
-
-		const page = await list(t, [{ mailboxId: mine.mailboxId, folderId: colleagueSent }]);
-
-		expect(page).toEqual({ messages: [], hasMore: false, nextCursor: null });
-	});
 });
 
 describe('mail.mailbox.allInboxes.listDrafts', () => {

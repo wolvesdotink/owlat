@@ -1399,21 +1399,6 @@ describe('handleEmailJob', () => {
 		);
 	});
 
-	it('budgets every chain of a message together, not each chain separately', async () => {
-		// Each governed /send mints its own root job and its own defer chain for
-		// the same message, so a per-chain cap would multiply by the number of
-		// roots. A second root inherits the exhausted budget.
-		const { checkCap } = await import('../../intelligence/warming.js');
-		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
-		await redis.set(deferBudgetKey('msg-001'), String(MAX_DEFER_SUCCESSORS_PER_MESSAGE));
-
-		await expect(
-			run(createJob({ intakeReceiptId: 'work-attempt-2' }), { id: 'another-root' })
-		).resolves.toBeUndefined();
-
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
 	it('PR-04 (b): warming-capped 5x in a row stays retryable (re-enqueued, never dead-lettered)', async () => {
 		const { checkCap } = await import('../../intelligence/warming.js');
 		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });

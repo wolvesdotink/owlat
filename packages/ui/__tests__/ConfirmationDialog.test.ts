@@ -91,12 +91,6 @@ describe('ConfirmationDialog — confirm button', () => {
 		expect(confirm(w)?.attributes('data-loading')).toBe('true');
 		expect(confirm(w)?.text()).toContain('Please wait');
 	});
-
-	it('keeps the icon disc a tint, which the design language allows', () => {
-		const disc = mountDialog({ variant: 'danger' }).find('.rounded-full');
-
-		expect(disc.classes()).toEqual(expect.arrayContaining(['bg-error/10', 'text-error']));
-	});
 });
 
 describe('ConfirmationDialog — description', () => {

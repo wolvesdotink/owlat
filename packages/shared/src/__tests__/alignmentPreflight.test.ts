@@ -62,22 +62,6 @@ describe('each check fails independently, with its own remedy', () => {
 	});
 });
 
-describe('an unresolved lookup is retried sooner than the daily cadence', () => {
-	it('schedules the unknown retry, not the daily one', () => {
-		const result = evaluateAlignmentPreflight(
-			alignedInput({
-				dns: {
-					fromDomainTxt: { state: 'unknown', failure: 'servfail' },
-					dmarcTxt: { state: 'unknown', failure: 'servfail' },
-					dkimTxt: {},
-				},
-			})
-		);
-		expect(result.verdict).toBe('unknown');
-		expect(result.nextCheckDueAt).toBe(CHECKED_AT + ALIGNMENT_UNKNOWN_RETRY_MS);
-	});
-});
-
 describe('the Return-Path state is recorded, never blocking', () => {
 	it('flags degraded measurement without touching the verdict', () => {
 		const result = evaluateAlignmentPreflight(

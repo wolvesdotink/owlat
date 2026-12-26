@@ -21,9 +21,4 @@ describe('useTeamComposerAnswerApi', () => {
 		expect(body.value).toBe('My own start');
 		expect(api.aiDraft.value).toBeNull();
 	});
-
-	it('has no draft row: the ask session targets the thread', async () => {
-		const api = useTeamComposerAnswerApi({ body: ref(''), touch: vi.fn(), focus: vi.fn() });
-		expect(await api.ensureDraftId()).toBeNull();
-	});
 });

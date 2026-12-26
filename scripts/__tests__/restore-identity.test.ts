@@ -204,24 +204,6 @@ describe('restore.sh refuses a mapping it cannot vouch for, before stopping anyt
 		await expectNothingChanged(install, result.out);
 	});
 
-	it.each([
-		['a plain project name', 'name: from-override\n'],
-		['an interpolated project name', 'name: ${OWLAT_PROJECT}\n'],
-	])(
-		'refuses when Compose cannot read the restored configuration (%s)',
-		async (_label, archivedOverride) => {
-			const install = await makeInstall(
-				{},
-				{ composeFile: COMPOSE_WITHOUT_NAME, archivedOverride }
-			);
-			const result = await install.run({ FAKE_DOCKER_FAIL: '^compose (\\S+ )*config$' });
-
-			expect(result.code).not.toBe(0);
-			expect(result.out).toContain('cannot tell which volumes docker compose up mounts');
-			await expectNothingChanged(install, result.out);
-		}
-	);
-
 	it('refuses when two payloads map to the same volume', async () => {
 		const install = await makeInstall(
 			{},

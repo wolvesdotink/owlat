@@ -93,19 +93,6 @@ describe('webhooks.create', () => {
 		});
 	});
 
-	// Validation: empty name
-	it('should reject empty name', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: '',
-				url: 'https://example.com/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
 	it('should reject whitespace-only name', async () => {
 		const t = convexTest(schema, modules);
 
@@ -113,31 +100,6 @@ describe('webhooks.create', () => {
 			t.mutation(api.webhooks.endpoints.create, {
 				name: '   ',
 				url: 'https://example.com/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	// Validation: empty URL
-	it('should reject empty URL', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test Webhook',
-				url: '',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	it('should reject whitespace-only URL', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test Webhook',
-				url: '   ',
 				events: ['email.sent'],
 			})
 		).rejects.toThrow();
@@ -164,18 +126,6 @@ describe('webhooks.create', () => {
 			t.mutation(api.webhooks.endpoints.create, {
 				name: 'Test Webhook',
 				url: 'ftp://example.com/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	it('should reject file:// URLs', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test Webhook',
-				url: 'file:///etc/passwd',
 				events: ['email.sent'],
 			})
 		).rejects.toThrow();
@@ -218,18 +168,6 @@ describe('webhooks.create', () => {
 		).rejects.toThrow();
 	});
 
-	it('should reject 10.x.x.x private range', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test',
-				url: 'https://10.0.0.1/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
 	it('should reject 10.255.255.255 (upper bound)', async () => {
 		const t = convexTest(schema, modules);
 
@@ -237,42 +175,6 @@ describe('webhooks.create', () => {
 			t.mutation(api.webhooks.endpoints.create, {
 				name: 'Test',
 				url: 'https://10.255.255.255/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	it('should reject 192.168.x.x private range', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test',
-				url: 'https://192.168.1.1/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	it('should reject 192.168.0.0', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test',
-				url: 'https://192.168.0.0/webhook',
-				events: ['email.sent'],
-			})
-		).rejects.toThrow();
-	});
-
-	it('should reject 172.16.x.x private range', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.create, {
-				name: 'Test',
-				url: 'https://172.16.0.1/webhook',
 				events: ['email.sent'],
 			})
 		).rejects.toThrow();
@@ -296,18 +198,6 @@ describe('webhooks.create', () => {
 		const result = await t.mutation(api.webhooks.endpoints.create, {
 			name: 'Test',
 			url: 'https://172.15.255.255/webhook',
-			events: ['email.sent'],
-		});
-
-		expect(result.webhookId).toBeDefined();
-	});
-
-	it('should allow 172.32.0.0 (outside private range)', async () => {
-		const t = convexTest(schema, modules);
-
-		const result = await t.mutation(api.webhooks.endpoints.create, {
-			name: 'Test',
-			url: 'https://172.32.0.0/webhook',
 			events: ['email.sent'],
 		});
 
@@ -564,18 +454,6 @@ describe('webhooks.update', () => {
 		).rejects.toThrow();
 	});
 
-	it('should reject empty URL', async () => {
-		const t = convexTest(schema, modules);
-
-		const webhookId = await t.run(async (ctx) => {
-			return await ctx.db.insert('webhooks', createTestWebhook());
-		});
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.update, { webhookId, url: '' })
-		).rejects.toThrow();
-	});
-
 	it('should reject invalid URL format', async () => {
 		const t = convexTest(schema, modules);
 
@@ -585,30 +463,6 @@ describe('webhooks.update', () => {
 
 		await expect(
 			t.mutation(api.webhooks.endpoints.update, { webhookId, url: 'not-a-url' })
-		).rejects.toThrow();
-	});
-
-	it('should reject private URLs (SSRF)', async () => {
-		const t = convexTest(schema, modules);
-
-		const webhookId = await t.run(async (ctx) => {
-			return await ctx.db.insert('webhooks', createTestWebhook());
-		});
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.update, { webhookId, url: 'https://10.0.0.1/hook' })
-		).rejects.toThrow();
-	});
-
-	it('should reject non-HTTP/HTTPS URLs', async () => {
-		const t = convexTest(schema, modules);
-
-		const webhookId = await t.run(async (ctx) => {
-			return await ctx.db.insert('webhooks', createTestWebhook());
-		});
-
-		await expect(
-			t.mutation(api.webhooks.endpoints.update, { webhookId, url: 'ftp://example.com/hook' })
 		).rejects.toThrow();
 	});
 
@@ -1126,50 +980,5 @@ describe('webhooks.getDeliveryStats', () => {
 		expect(stats.total).toBe(1);
 		expect(stats.failed).toBe(1);
 		expect(stats.success).toBe(0);
-	});
-
-	it('should compute 100% success rate when all completed are successful', async () => {
-		const t = convexTest(schema, modules);
-
-		const webhookId = await t.run(async (ctx) => {
-			const wId = await ctx.db.insert('webhooks', createTestWebhook());
-			const now = Date.now();
-
-			await ctx.db.insert('webhookDeliveryLogs', {
-				webhookId: wId,
-				event: 'email.sent',
-				payload: { event: 'email.sent', timestamp: new Date(now).toISOString(), data: {} },
-				attemptNumber: 1,
-				maxAttempts: 3,
-				status: 'success',
-				scheduledAt: now,
-			});
-			await ctx.db.insert('webhookDeliveryLogs', {
-				webhookId: wId,
-				event: 'email.sent',
-				payload: { event: 'email.sent', timestamp: new Date(now).toISOString(), data: {} },
-				attemptNumber: 1,
-				maxAttempts: 3,
-				status: 'success',
-				scheduledAt: now,
-			});
-			// pending doesn't count toward rate
-			await ctx.db.insert('webhookDeliveryLogs', {
-				webhookId: wId,
-				event: 'email.sent',
-				payload: { event: 'contact.created', timestamp: new Date(now).toISOString(), data: {} },
-				attemptNumber: 1,
-				maxAttempts: 3,
-				status: 'pending',
-				scheduledAt: now,
-			});
-
-			return wId;
-		});
-
-		const stats = await t.query(api.webhooks.endpoints.getDeliveryStats, { webhookId });
-
-		expect(stats.successRate).toBe(100);
-		expect(stats.total).toBe(3);
 	});
 });

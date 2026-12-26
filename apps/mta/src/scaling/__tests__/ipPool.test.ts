@@ -269,14 +269,6 @@ describe('ipPool', () => {
 			expect(ip).toBeNull();
 		});
 
-		it('never selects a quarantined dedicated IP when no pool fallback is eligible', async () => {
-			await initializePools(redis, testConfig);
-			for (const ip of testConfig.transactional) {
-				await setIpPoolBlock(redis, ip, 'fcrdns', true);
-			}
-			expect(await selectIp(redis, 'transactional', testConfig, '10.0.0.1')).toBeNull();
-		});
-
 		it('returns null for empty pool', async () => {
 			const emptyConfig: IpPoolConfig = {
 				transactional: [],

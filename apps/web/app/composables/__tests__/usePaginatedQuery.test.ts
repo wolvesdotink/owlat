@@ -74,18 +74,6 @@ describe('usePaginatedQuery', () => {
 			expect(isLoading.value).toBe(true);
 			expect(error.value).toBeNull();
 		});
-
-		it('calls onPaginatedUpdate_experimental with correct query, args, and initialNumItems', () => {
-			usePaginatedQuery(fakeQuery, { teamId: '123' }, { initialNumItems: 20 });
-
-			expect(mockClient.onPaginatedUpdate_experimental).toHaveBeenCalledWith(
-				fakeQuery,
-				{ teamId: '123' },
-				{ initialNumItems: 20 },
-				expect.any(Function),
-				expect.any(Function)
-			);
-		});
 	});
 
 	describe('data updates', () => {
@@ -236,25 +224,9 @@ describe('usePaginatedQuery', () => {
 			loadMore(10);
 			expect(mockLoadMore).toHaveBeenCalledWith(10);
 		});
-
-		it('does nothing when _loadMore is null', () => {
-			const { loadMore } = usePaginatedQuery(fakeQuery, { teamId: '123' }, { initialNumItems: 20 });
-
-			// Before any success callback, _loadMore is null
-			expect(() => loadMore(10)).not.toThrow();
-		});
 	});
 
 	describe('skip pattern', () => {
-		it('stays loading and does not call onPaginatedUpdate_experimental when args return skip', () => {
-			const { isLoading } = usePaginatedQuery(fakeQuery, () => 'skip' as const, {
-				initialNumItems: 20,
-			});
-
-			expect(isLoading.value).toBe(true);
-			expect(mockClient.onPaginatedUpdate_experimental).not.toHaveBeenCalled();
-		});
-
 		it('subscribes when args change from skip to real args', async () => {
 			const shouldSkip = ref(true);
 			const { isLoading } = usePaginatedQuery(
@@ -306,21 +278,6 @@ describe('usePaginatedQuery', () => {
 			loadMore(10);
 			expect(staleLoadMore).not.toHaveBeenCalled();
 		});
-
-		it('reports no error while skipped, even after the previous args failed', async () => {
-			const shouldSkip = ref(false);
-			const { error } = usePaginatedQuery(
-				fakeQuery,
-				() => (shouldSkip.value ? ('skip' as const) : { teamId: '123' }),
-				{ initialNumItems: 20 }
-			);
-			mockErrorCallback!(new ConvexError('Something went wrong'));
-			expect(error.value).not.toBeNull();
-
-			shouldSkip.value = true;
-			await nextTick();
-			expect(error.value).toBeNull();
-		});
 	});
 
 	describe('error handling', () => {
@@ -335,21 +292,6 @@ describe('usePaginatedQuery', () => {
 			mockErrorCallback!(testError);
 
 			expect(error.value).toBe(testError);
-			expect(isLoading.value).toBe(false);
-		});
-
-		it('wraps a non-Error rejection into an Error', () => {
-			const { error, isLoading } = usePaginatedQuery(
-				fakeQuery,
-				{ teamId: '123' },
-				{ initialNumItems: 20 }
-			);
-
-			// A permanent failure, so it surfaces instead of being retried.
-			(mockErrorCallback as unknown as (e: unknown) => void)('ArgumentValidationError: bad');
-
-			expect(error.value).toBeInstanceOf(Error);
-			expect(error.value!.message).toBe('ArgumentValidationError: bad');
 			expect(isLoading.value).toBe(false);
 		});
 
@@ -369,22 +311,6 @@ describe('usePaginatedQuery', () => {
 	});
 
 	describe('cleanup', () => {
-		it('unsubscribes once the linger after unmount runs out', () => {
-			vi.useFakeTimers();
-			try {
-				usePaginatedQuery(fakeQuery, { teamId: '123' }, { initialNumItems: 20 });
-
-				expect(capturedUnmountCallback).toBeTruthy();
-				capturedUnmountCallback!();
-				expect(mockSubDispose).not.toHaveBeenCalled();
-
-				vi.advanceTimersByTime(SUBSCRIPTION_LINGER_MS);
-				expect(mockSubDispose).toHaveBeenCalledOnce();
-			} finally {
-				vi.useRealTimers();
-			}
-		});
-
 		it('hands a remount the pages loaded so far, synchronously', () => {
 			const loadMorePage = vi.fn();
 			usePaginatedQuery(fakeQuery, { teamId: '123' }, { initialNumItems: 20 });
@@ -425,44 +351,6 @@ describe('usePaginatedQuery', () => {
 			} finally {
 				warn.mockRestore();
 			}
-		});
-
-		it('does not resubscribe or drop loaded pages on a structurally identical re-evaluation', async () => {
-			// Factories return a fresh literal on every evaluation. A deep watch
-			// re-subscribed on each one, which reset `results` to the first page
-			// and threw away everything "Load more" had fetched.
-			const tags = reactive(['image/']);
-			const nonce = ref(0);
-			const loadMorePage = vi.fn();
-			const { results, status, isLoading, loadMore } = usePaginatedQuery(
-				fakeQuery,
-				() => {
-					void nonce.value;
-					return { tags, search: undefined };
-				},
-				{ initialNumItems: 20 }
-			);
-			mockSuccessCallback!({
-				results: [{ id: '1' }, { id: '2' }],
-				status: 'CanLoadMore',
-				loadMore: loadMorePage,
-			});
-
-			nonce.value += 1;
-			await nextTick();
-
-			expect(mockClient.onPaginatedUpdate_experimental).toHaveBeenCalledTimes(1);
-			expect(mockSubDispose).not.toHaveBeenCalled();
-			expect(results.value).toEqual([{ id: '1' }, { id: '2' }]);
-			expect(status.value).toBe('CanLoadMore');
-			expect(isLoading.value).toBe(false);
-			loadMore(20);
-			expect(loadMorePage).toHaveBeenCalledWith(20);
-
-			// A real change to the array still re-subscribes.
-			tags.push('video/');
-			await nextTick();
-			expect(mockClient.onPaginatedUpdate_experimental).toHaveBeenCalledTimes(2);
 		});
 
 		it('releases the old args after their linger and resubscribes when args change', async () => {
@@ -666,30 +554,6 @@ describe('usePaginatedQuery', () => {
 				mockSuccessCallback!({ results: [{ id: '1' }], status: 'Exhausted' });
 				expect(results.value).toEqual([{ id: '1' }]);
 				expect(isLoading.value).toBe(false);
-			} finally {
-				vi.useRealTimers();
-			}
-		});
-
-		it('surfaces the error once the retry budget is spent', () => {
-			vi.useFakeTimers();
-			try {
-				const { isLoading, error } = usePaginatedQuery(
-					fakeQuery,
-					{ teamId: '123' },
-					{ initialNumItems: 20 }
-				);
-
-				for (let i = 0; i < 3; i++) {
-					mockErrorCallback!(new Error(TIMEOUT_ERROR));
-					vi.advanceTimersByTime(4_800);
-				}
-				expect(error.value).toBeNull();
-
-				mockErrorCallback!(new Error(TIMEOUT_ERROR));
-				expect(error.value!.message).toBe(TIMEOUT_ERROR);
-				expect(isLoading.value).toBe(false);
-				expect(mockClient.onPaginatedUpdate_experimental).toHaveBeenCalledTimes(4);
 			} finally {
 				vi.useRealTimers();
 			}

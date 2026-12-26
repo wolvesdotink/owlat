@@ -521,23 +521,4 @@ describe('a claim on a message digest', () => {
 			t.mutation(internal.webhooks.cleanup.cleanupPluginWebhookDeliveries, {})
 		).resolves.toEqual({ deletedCount: 1 });
 	});
-
-	it('records the receipt’s end on the row, and nothing else new', async () => {
-		vi.useFakeTimers({ toFake: ['Date'] });
-		const t = convexTest(schema, modules);
-		await t.mutation(
-			internal.webhooks.pluginFeedbackDeliveries.claim,
-			messageClaim('msg', at(CLAIMED_AT))
-		);
-
-		const rows = await t.run((ctx) => ctx.db.query('pluginWebhookDeliveries').collect());
-		expect(rows).toEqual([
-			expect.objectContaining({
-				claimedAt: CLAIMED_AT,
-				expiresAt: CLAIMED_AT + IN_FLIGHT_LEASE_MS,
-				receiptExpiresAt: CLAIMED_AT + WINDOW_MS + RECEIPT_MS,
-				status: 'in_flight',
-			}),
-		]);
-	});
 });

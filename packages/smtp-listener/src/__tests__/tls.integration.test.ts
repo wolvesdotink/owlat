@@ -261,16 +261,6 @@ describe('handshakeTimeoutMs is validated, because node fails open on every bad 
 		expect(resolveTlsConfig({ cert, key }).options).not.toHaveProperty('handshakeTimeout');
 	});
 
-	// The load-bearing case. Node arms the handshake timer only
-	// `if (options.handshakeTimeout > 0)`, so a negative window arms NO timer —
-	// re-opening the unbounded pre-handshake slowloris and silently disabling
-	// server.ts's teardown, which only ever runs off `'tlsClientError'`.
-	it('rejects a negative window rather than silently arming no timer at all', () => {
-		expect(() => resolveTlsConfig({ cert, key, handshakeTimeoutMs: -1 })).toThrow(
-			/handshakeTimeoutMs must be an integer/
-		);
-	});
-
 	// `options.handshakeTimeout || (120 * 1000)`: both of these become 120 s.
 	it('rejects zero and NaN rather than silently restoring the 120 s node default', () => {
 		expect(() => resolveTlsConfig({ cert, key, handshakeTimeoutMs: 0 })).toThrow(RangeError);

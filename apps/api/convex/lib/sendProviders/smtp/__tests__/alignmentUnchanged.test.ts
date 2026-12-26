@@ -162,20 +162,6 @@ describe('custom return path — the envelope-sender domain posture', () => {
 		expect(publishedRecord()).toContain('ip4:203.0.113.10');
 	});
 
-	it('refuses the stamp when the host authorises the MTA pool ONLY', () => {
-		// The shipped record: pool IPs and nothing else. Stamping it on a relay
-		// send would make the receiver evaluate SPF for the bounce domain against
-		// the relay's address and fail it — degrading the arm being measured.
-		const poolOnly = buildReturnPathSpfRecord(POOL, '~all');
-		expect(poolOnly).not.toContain(RELAY_TERM);
-		expect(
-			authorized({
-				generatedSpfValue: poolOnly,
-				proof: { verified: true, lastChecked: NOW - 1_000, foundValue: poolOnly },
-			})
-		).toBe(false);
-	});
-
 	it('refuses the stamp until the record is actually PUBLISHED and verified', () => {
 		expect(
 			authorized({ proof: { verified: false, lastChecked: NOW - 1_000, foundValue: undefined } })

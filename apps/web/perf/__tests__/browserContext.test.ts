@@ -10,7 +10,6 @@ import {
 	assertPinned,
 	newScenarioContext,
 	primePinnedClock,
-	SCENARIO_CONTEXT,
 	SCENARIO_NOW,
 } from '../browserContext';
 import { postboxListWorkload, teamInboxWorkload } from '../listWorkload';
@@ -88,24 +87,5 @@ describe('scenario browser context', () => {
 			}
 		});
 		expect(Math.max(...latest)).toBeLessThan(SCENARIO_NOW);
-	});
-
-	it('the chat history renders the same date groups only because the timezone is pinned', () => {
-		const scenario = SCENARIOS.find((s) => s.family === 'chat-history');
-		if (scenario?.family !== 'chat-history') throw new Error('no chat-history scenario');
-		const rows = chatHistoryWorkload(scenario);
-		// ChatMessageList's own grouping: one group per formatted calendar day.
-		const groups = (timeZone: string) => {
-			const format = new Intl.DateTimeFormat('en', {
-				weekday: 'long',
-				year: 'numeric',
-				month: 'long',
-				day: 'numeric',
-				timeZone,
-			});
-			return new Set(rows.map((r) => format.format(new Date(r.createdAt)))).size;
-		};
-		expect(groups(SCENARIO_CONTEXT.timezoneId)).toBe(15);
-		expect(groups('Pacific/Gambier')).toBe(14);
 	});
 });

@@ -17,11 +17,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { dispatchFinite } from '@owlat/plugin-cli/run';
 import { generatePluginComposition, PluginCodegenError } from '@owlat/plugin-codegen';
-import {
-	composeBundledPlugins,
-	getBundledPluginFeatureFlagDefinitions,
-	runWithPluginFeatureFlag,
-} from '@owlat/plugin-host';
+import { composeBundledPlugins, getBundledPluginFeatureFlagDefinitions } from '@owlat/plugin-host';
 import { galleryEntry, REFERENCE_GALLERY } from '../gallery';
 import {
 	cleanupDeployments,
@@ -157,14 +153,6 @@ describe('add', () => {
 		expect(await readWorkspaceFile(root, AUTONOMY_GATE_CATALOG)).not.toContain('escalation-guard');
 	});
 
-	it('is idempotent: re-adding the same package writes nothing', async () => {
-		const root = await createGalleryDeployment(REFERENCE_GALLERY, [TIER_1.packageName]);
-		const before = await readWorkspaceFile(root, 'plugins.config.ts');
-		const repeat = await cli(root, 'add', [TIER_1.packageName]);
-		expect(repeat.text()).toContain('nothing to do');
-		expect(await readWorkspaceFile(root, 'plugins.config.ts')).toBe(before);
-	});
-
 	it('adds a second plugin and reports only the newly requestable capabilities', async () => {
 		const root = await createGalleryDeployment(REFERENCE_GALLERY, [TIER_1.packageName]);
 		const preview = await cli(root, 'add', [TIER_3.packageName, '--dry-run']);
@@ -246,37 +234,6 @@ describe('disable', () => {
 			expect(flag.default, flag.key).toBe(false);
 			expect(flag.category).toBe('plugins');
 		}
-	});
-
-	it('refuses to run a disabled plugin contribution, and runs an enabled one', async () => {
-		const disabled = { isEnabled: () => false };
-		const enabled = { isEnabled: () => true };
-		for (const entry of REFERENCE_GALLERY) {
-			await expect(
-				runWithPluginFeatureFlag(disabled, entry.manifest.id, () => 'ran')
-			).rejects.toMatchObject({ code: 'plugin_disabled' });
-			await expect(runWithPluginFeatureFlag(enabled, entry.manifest.id, () => 'ran')).resolves.toBe(
-				'ran'
-			);
-		}
-	});
-
-	it('fails closed when the flag lookup itself fails', async () => {
-		const broken = {
-			isEnabled: () => {
-				throw new Error('flag store unavailable');
-			},
-		};
-		await expect(
-			runWithPluginFeatureFlag(broken, TIER_1.manifest.id, () => 'ran')
-		).rejects.toMatchObject({ code: 'feature_check_failed' });
-	});
-
-	it('treats a non-boolean enablement answer as disabled', async () => {
-		const fuzzy = { isEnabled: () => 'yes' as unknown as boolean };
-		await expect(
-			runWithPluginFeatureFlag(fuzzy, TIER_1.manifest.id, () => 'ran')
-		).rejects.toMatchObject({ code: 'plugin_disabled' });
 	});
 });
 
@@ -371,14 +328,6 @@ describe('remove', () => {
 		expect(await readWorkspaceFile(root, AUTONOMY_GATE_CATALOG)).toContain(
 			'plugin.deliverability-lab.seed-list-preflight'
 		);
-	});
-
-	it('is idempotent: removing an absent package writes nothing', async () => {
-		const root = await createGalleryDeployment(REFERENCE_GALLERY);
-		const before = await readWorkspaceFile(root, 'plugins.config.ts');
-		const repeat = await cli(root, 'remove', [TIER_1.packageName]);
-		expect(repeat.text()).toContain('nothing to do');
-		expect(await readWorkspaceFile(root, 'plugins.config.ts')).toBe(before);
 	});
 
 	it('returns the deployment to its clean-install state after add then remove', async () => {

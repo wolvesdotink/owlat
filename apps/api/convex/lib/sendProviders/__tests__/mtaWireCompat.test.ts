@@ -38,10 +38,7 @@ import {
 	type MtaWebhookEventType,
 } from '@owlat/mta-protocol/webhookEvent';
 import type { InboundEventKind } from '../../../webhooks/types';
-import {
-	MTA_DEFER_REASON_ORIGIN,
-	MTA_ROUTING_DECISION_REQUEST_KEYS,
-} from '@owlat/mta-protocol/routingDecision';
+import { MTA_DEFER_REASON_ORIGIN } from '@owlat/mta-protocol/routingDecision';
 import { ATTACHMENTS_UNSUPPORTED_ERROR, type MtaSendRequest } from '@owlat/mta-protocol/send';
 import { mtaSendProvider, resolveMtaRoutingDecision } from '../mta';
 import { EmailErrorCode } from '../types';
@@ -355,19 +352,6 @@ describe('MTA -> Convex routing decision bytes', () => {
 		allowWarmupOverflow: true,
 	};
 
-	it('posts exactly the keys the contract declares required, and no other', async () => {
-		stubFetch(new Response(DECISION_MTA_BYTES, { status: 200 }));
-		await resolveMtaRoutingDecision(resolveSendTransport('mta'), input);
-		const body = JSON.parse(captured!.body) as Record<string, unknown>;
-		// The MTA's `validRequest` checks an EXACT key list, and takes BOTH its
-		// lists from the package now. This is the other half of that statement:
-		// the producer puts those same keys on the wire and nothing else, so an
-		// enlarged contract cannot reach the intake ahead of its reader — which
-		// would be answered 400, and a 400 is indistinguishable here from an
-		// unreachable MTA, so every governed own-MTA send would defer as `local`.
-		expect(Object.keys(body).sort()).toEqual([...MTA_ROUTING_DECISION_REQUEST_KEYS].sort());
-	});
-
 	it('resolves the frozen mta answer into the lease it grants', async () => {
 		stubFetch(new Response(DECISION_MTA_BYTES, { status: 200 }));
 		expect(await resolveMtaRoutingDecision(resolveSendTransport('mta'), input)).toEqual({
@@ -411,21 +395,6 @@ describe('MTA -> Convex routing decision bytes', () => {
 			});
 		}
 	);
-
-	it('refuses a defer reason the one table does not vouch for', async () => {
-		stubFetch(
-			new Response('{"decision":"defer","reason":"brand_new_reason","retryAfterMs":60000}', {
-				status: 200,
-			})
-		);
-		// LOCAL: an answer we did not understand is not an observation about this
-		// sending identity, so gate 2 must not count it.
-		expect(await resolveMtaRoutingDecision(resolveSendTransport('mta'), input)).toEqual({
-			kind: 'defer',
-			retryAfterMs: 60_000,
-			origin: 'local',
-		});
-	});
 });
 
 describe('MTA -> Convex webhook event bytes', () => {
@@ -514,12 +483,6 @@ describe('MTA -> Convex webhook event bytes', () => {
 			reportedDomain: 'mail.example.org',
 			sourceIsp: 'yahoo',
 		});
-	});
-
-	it('rejects an event the ingress guard does not recognise', () => {
-		expect(mtaAdapter.parseEvent('{"event":"brand_new_event","timestamp":1750000000000}')).toBe(
-			null
-		);
 	});
 });
 

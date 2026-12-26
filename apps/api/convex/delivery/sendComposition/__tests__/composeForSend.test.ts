@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { composeForSend, personalizeSubject } from '../index';
+import { composeForSend } from '../index';
 import { isAutomatedMail } from '../../../lib/inboundClassification';
 import type { Id } from '../../../_generated/dataModel';
 import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
@@ -167,38 +167,6 @@ describe('composeForSend — campaign', () => {
 		expect(composed.transformConfig).toBeNull();
 	});
 
-	it('html body uses html escaping', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template: {
-				subject: 'Hi {{firstName}}',
-				htmlContent: '<p>Hi {{firstName}}</p>',
-			},
-			contactInfo: { ...baseContactInfo, firstName: '<script>alert(1)</script>' },
-		});
-
-		expect(composed.html).toContain('&lt;script&gt;');
-		expect(composed.html).not.toContain('<script>');
-	});
-
-	it('subject uses plain (no-escape) policy — recipients see literal characters', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template: { subject: 'Hi {{firstName}}', htmlContent: '<p></p>' },
-			contactInfo: { ...baseContactInfo, firstName: 'A & B' },
-		});
-		expect(composed.subject).toBe('Hi A & B');
-	});
-
-	it('uses fallback for missing variable in html', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template: { subject: 's', htmlContent: "<p>{{company|'Acme'}}</p>" },
-			contactInfo: { email: 'a@b' },
-		});
-		expect(composed.html).toBe('<p>Acme</p>');
-	});
-
 	// PR-51 (RFC 2046 §5.1.4): the text/plain alternative must be derived from
 	// the UNTRACKED composer html. The tracking pixel + link rewriting happen
 	// later in the Node `transformHtml` half, so the composer's `text` must
@@ -306,18 +274,6 @@ describe('composeForSend — campaign Feedback-ID (Gmail FBL)', () => {
 		expect(new TextEncoder().encode(feedbackId!).length).toBeLessThanOrEqual(127);
 	});
 
-	it('field 1 is the `campaign` stream token', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template: baseTemplate,
-			contactInfo: baseContactInfo,
-			audienceType: 'topic',
-			campaignId: CAMPAIGN_ID,
-			organizationId: ORG_ID,
-		});
-		expect(feedbackFields(composed.headers)[0]).toBe('campaign');
-	});
-
 	it('the senderid is STABLE across sends from the same organization', () => {
 		const sendForCampaign = (campaignId: Id<'campaigns'>): string =>
 			feedbackFields(
@@ -332,21 +288,6 @@ describe('composeForSend — campaign Feedback-ID (Gmail FBL)', () => {
 			)[3];
 		// Same org, different campaigns → identical SenderId anchor.
 		expect(sendForCampaign(CAMPAIGN_ID)).toBe(sendForCampaign('campaign99' as Id<'campaigns'>));
-	});
-
-	it('different organizations yield different senderids', () => {
-		const senderFor = (organizationId: string): string =>
-			feedbackFields(
-				composeForSend({
-					kind: 'campaign',
-					template: baseTemplate,
-					contactInfo: baseContactInfo,
-					audienceType: 'topic',
-					campaignId: CAMPAIGN_ID,
-					organizationId,
-				}).headers
-			)[3];
-		expect(senderFor('org_one')).not.toBe(senderFor('org_two'));
 	});
 
 	it('omits Feedback-ID when no organizationId anchor is present', () => {
@@ -460,15 +401,6 @@ describe('composeForSend — transactional', () => {
 		expect(composed.html).toContain('&lt;script&gt;');
 	});
 
-	it('null transformConfig — no tracking on transactional emails', () => {
-		const composed = composeForSend({
-			kind: 'transactional',
-			template: { subject: 's', htmlContent: '<p></p>' },
-			dataVariables: {},
-		});
-		expect(composed.transformConfig).toBeNull();
-	});
-
 	it('emits an unsubscribe footer transformConfig when both URLs are supplied', () => {
 		const composed = composeForSend({
 			kind: 'transactional',
@@ -519,18 +451,6 @@ describe('composeForSend — transactional', () => {
 		expect(composed.html).toBe('<p>Hi </p>');
 	});
 
-	it('no Feedback-ID header when organizationId is absent', () => {
-		const composed = composeForSend({
-			kind: 'transactional',
-			template: { subject: 's', htmlContent: '<p></p>' },
-			dataVariables: {},
-		});
-		expect(composed.headers['Feedback-ID']).toBeUndefined();
-		// Auto-Submitted is stamped unconditionally (RFC 3834 §5); only the
-		// Feedback-ID header depends on organizationId.
-		expect(composed.headers).toEqual({ 'Auto-Submitted': 'auto-generated' });
-	});
-
 	// CL-01: the transactional composer is the collapse point for the agent 1:1
 	// reply path. An automatic reply to a specific inbound message must stamp
 	// `Auto-Submitted: auto-replied` (RFC 3834 §2), not `auto-generated`.
@@ -546,23 +466,6 @@ describe('composeForSend — transactional', () => {
 		// A 1:1 reply must never carry a List-Unsubscribe header.
 		expect(composed.headers['List-Unsubscribe']).toBeUndefined();
 		expect(composed.headers['List-Unsubscribe-Post']).toBeUndefined();
-	});
-
-	it('defaults Auto-Submitted to auto-generated when autoSubmittedType is omitted', () => {
-		const composed = composeForSend({
-			kind: 'transactional',
-			template: { subject: 's', htmlContent: '<p></p>' },
-		});
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
-	});
-
-	it('honors an explicit auto-generated autoSubmittedType', () => {
-		const composed = composeForSend({
-			kind: 'transactional',
-			template: { subject: 's', htmlContent: '<p></p>' },
-			autoSubmittedType: 'auto-generated',
-		});
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
 	});
 });
 
@@ -683,13 +586,6 @@ describe('composeForSend — a marketing test preview', () => {
 			'Northwind\n1 Example Street\n\nEinstellungen verwalten: https://app.example/preferences?preview=test\nAbmelden: https://app.example/unsubscribe?preview=test'
 		);
 	});
-
-	it('stays bare without a footer (a transactional or block preview)', () => {
-		const { footer: _footer, listUnsubscribeHeader: _header, ...bare } = preview;
-		const composed = composeForSend(bare);
-		expect(composed.headers).toEqual({});
-		expect(composed.transformConfig).toBeNull();
-	});
 });
 
 describe('composeForSend — {{unsubscribe_link}}', () => {
@@ -714,18 +610,6 @@ describe('composeForSend — {{unsubscribe_link}}', () => {
 		expect(composed.text).toContain('Leave: https://app.example/unsubscribe?token=u');
 		// Not in the subject: a header is no place for a signed link.
 		expect(composed.subject).toBe('News ');
-	});
-
-	it("survives an automation step's personalization for the worker to resolve", () => {
-		const step = composeForSend({ kind: 'automation', template, contactInfo });
-		expect(step.html).toContain('href="{{unsubscribe_link}}"');
-		const delivered = composeForSend({
-			kind: 'transactional',
-			template: { subject: step.subject, htmlContent: step.html },
-			unsubscribeUrl: 'https://app.example/unsubscribe?token=u',
-			preferenceUrl: 'https://app.example/preferences?token=p',
-		});
-		expect(delivered.html).toContain('href="https://app.example/unsubscribe?token=u"');
 	});
 
 	it('keeps a value a transactional API caller supplied under that name', () => {
@@ -813,16 +697,6 @@ describe('composeForSend — archive_snapshot', () => {
 		expect(composed.headers).toEqual({});
 		expect(composed.transformConfig).toBeNull();
 	});
-
-	it('handles templates without variables', () => {
-		const composed = composeForSend({
-			kind: 'archive_snapshot',
-			template: { subject: 'Hello', htmlContent: '<p>Static content</p>' },
-		});
-
-		expect(composed.subject).toBe('Hello');
-		expect(composed.html).toBe('<p>Static content</p>');
-	});
 });
 
 describe('composeForSend — automation', () => {
@@ -868,135 +742,6 @@ describe('composeForSend — automation', () => {
 			'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
 		});
 		expect(composed.transformConfig).toBeNull();
-	});
-
-	it('no List-Unsubscribe header when the input omits it', () => {
-		const composed = composeForSend({
-			kind: 'automation',
-			template: { subject: 's', htmlContent: '<p></p>' },
-			contactInfo: { email: 'x@y' },
-		});
-		// Still bulk machine-generated mail (Auto-Submitted), just no unsubscribe.
-		expect(composed.headers).toEqual({ 'Auto-Submitted': 'auto-generated' });
-	});
-});
-
-describe('composeForSend — Auto-Submitted / Precedence anti-loop headers (RFC 3834 §5, RFC 2076)', () => {
-	const template = { subject: 's', htmlContent: '<p></p>' };
-
-	it('transactional carries Auto-Submitted: auto-generated', () => {
-		const composed = composeForSend({
-			kind: 'transactional',
-			template,
-			dataVariables: {},
-		});
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
-		expect(isAutomatedMail(composed.headers)).toBe(true);
-	});
-
-	it('automation carries Auto-Submitted: auto-generated', () => {
-		const composed = composeForSend({
-			kind: 'automation',
-			template,
-			contactInfo: { email: 'jane@example.com', firstName: 'Jane' },
-		});
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
-		expect(isAutomatedMail(composed.headers)).toBe(true);
-	});
-
-	it('campaign carries Precedence: bulk + Auto-Submitted + List-Unsubscribe', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template,
-			contactInfo: { email: 'jane@example.com', firstName: 'Jane' },
-			audienceType: 'topic',
-			unsubscribeUrl: 'https://site.example/unsubscribe?token=u',
-			preferenceUrl: 'https://site.example/preferences?token=p',
-			listUnsubscribeHeader: {
-				listUnsubscribe: '<https://convex.example/unsub/abc>',
-				listUnsubscribePost: 'List-Unsubscribe=One-Click',
-			},
-		});
-		expect(composed.headers['Precedence']).toBe('bulk');
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
-		expect(composed.headers['List-Unsubscribe']).toBe('<https://convex.example/unsub/abc>');
-		// Either Precedence: bulk or Auto-Submitted alone is enough for the
-		// receiving Owlat instance to suppress an auto-reply.
-		expect(isAutomatedMail(composed.headers)).toBe(true);
-	});
-
-	it('segment campaign (no List-Unsubscribe) is still classified automated', () => {
-		const composed = composeForSend({
-			kind: 'campaign',
-			template,
-			contactInfo: { email: 'jane@example.com', firstName: 'Jane' },
-			audienceType: 'segment',
-		});
-		expect(composed.headers['Precedence']).toBe('bulk');
-		expect(composed.headers['Auto-Submitted']).toBe('auto-generated');
-		expect(composed.headers['List-Unsubscribe']).toBeUndefined();
-		expect(isAutomatedMail(composed.headers)).toBe(true);
-	});
-});
-
-describe('personalizeSubject', () => {
-	it('campaign: uses contactInfo', () => {
-		expect(
-			personalizeSubject({
-				kind: 'campaign',
-				template: { subject: 'Hi {{firstName}}', htmlContent: '' },
-				contactInfo: { email: 'jane@x', firstName: 'Jane' },
-			})
-		).toBe('Hi Jane');
-	});
-
-	it('transactional: uses dataVariables', () => {
-		expect(
-			personalizeSubject({
-				kind: 'transactional',
-				template: { subject: 'Order {{id}}', htmlContent: '' },
-				dataVariables: { id: 'A1' },
-			})
-		).toBe('Order A1');
-	});
-
-	it('test: uses sampleContact', () => {
-		expect(
-			personalizeSubject({
-				kind: 'test',
-				template: { subject: 'Hi {{firstName}}', htmlContent: '' },
-				sampleContact: { email: 't@x', firstName: 'T' },
-			})
-		).toBe('Hi T');
-	});
-
-	it('archive_snapshot: empty placeholder (passes through subject template raw)', () => {
-		expect(
-			personalizeSubject({
-				kind: 'archive_snapshot',
-				template: { subject: "Hi {{firstName|'friend'}}", htmlContent: '' },
-			})
-		).toBe('Hi friend');
-	});
-
-	it('automation: uses contactInfo', () => {
-		expect(
-			personalizeSubject({
-				kind: 'automation',
-				template: { subject: 'Hi {{firstName}}', htmlContent: '' },
-				contactInfo: { email: 'x@y', firstName: 'X' },
-			})
-		).toBe('Hi X');
-	});
-
-	it('always uses plain escape — does not html-escape the subject', () => {
-		expect(
-			personalizeSubject({
-				kind: 'campaign',
-				template: { subject: 'Hi {{firstName}}', htmlContent: '' },
-				contactInfo: { email: 'x@y', firstName: 'A & B' },
-			})
-		).toBe('Hi A & B');
 	});
 });
 

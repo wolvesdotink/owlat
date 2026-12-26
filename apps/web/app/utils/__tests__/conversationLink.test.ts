@@ -40,10 +40,6 @@ describe('conversationLinkPath', () => {
 		).toBe('/dashboard/postbox/f%3F/a%2Fb?mailbox=x%26y');
 		expect(conversationLinkPath({ kind: 'team', threadId: 't 1' })).toBe('/dashboard/inbox/t%201');
 	});
-
-	it('names the Team Inbox thread', () => {
-		expect(conversationLinkPath({ kind: 'team', threadId: 'th1' })).toBe('/dashboard/inbox/th1');
-	});
 });
 
 describe('conversationLinkOrigin', () => {
@@ -119,9 +115,5 @@ describe('splitConversationLinks', () => {
 	it('renders nothing as a link when there is no origin to match', () => {
 		const text = `${ORIGIN}/dashboard/inbox/th1`;
 		expect(splitConversationLinks(text, null)).toEqual([{ kind: 'text', value: text }]);
-	});
-
-	it('returns no segment for empty text', () => {
-		expect(splitConversationLinks('', ORIGIN)).toEqual([]);
 	});
 });

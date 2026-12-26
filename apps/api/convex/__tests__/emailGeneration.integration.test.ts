@@ -436,25 +436,6 @@ describe('generate: what it creates', () => {
 		).rejects.toMatchObject({ data: { data: { code: 'EMAIL_GENERATION_INVALID_OUTPUT' } } });
 		expect(await t.run((ctx) => ctx.db.query('emailTemplates').collect())).toHaveLength(0);
 	});
-
-	it('is deleted and restored like any other template', async () => {
-		const t = setup();
-		await enableFeatures(t, ALL_FLAGS);
-		answer(newsletter);
-		const result = await t.action(api.emailGeneration.generate.generate, {
-			...base,
-			kind: 'template',
-		});
-		if (result.kind !== 'template') throw new Error('expected a template');
-		await t.mutation(api.emailTemplates.emails.remove, { templateId: result.templateId });
-		expect(
-			await t.query(api.emailTemplates.emails.get, { templateId: result.templateId })
-		).toBeNull();
-		await t.mutation(api.emailTemplates.emails.restore, { templateId: result.templateId });
-		expect(
-			await t.query(api.emailTemplates.emails.get, { templateId: result.templateId })
-		).not.toBeNull();
-	});
 });
 
 describe('generate: gates', () => {

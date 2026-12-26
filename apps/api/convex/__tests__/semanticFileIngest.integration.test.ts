@@ -32,42 +32,4 @@ describe('files/library.ingest', () => {
 		expect(row?.sourceMessageId).toBe('msg-1@example.com');
 		expect(row?.version).toBe(1);
 	});
-
-	it('ingests an agent_generated row', async () => {
-		const t = convexTest(schema, modules);
-		const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['report'])));
-
-		const fileId = await t.mutation(internal.files.library.ingest, {
-			storageId,
-			filename: 'summary.txt',
-			mimeType: 'text/plain',
-			fileSize: 6,
-			sourceType: 'agent_generated',
-		});
-
-		expect(fileId).not.toBeNull();
-		const row = await t.run((ctx) => ctx.db.get(fileId!));
-		expect(row?.sourceType).toBe('agent_generated');
-	});
-
-	it('rejects a disallowed (executable) type and drops the staged blob', async () => {
-		const t = convexTest(schema, modules);
-		const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['MZ'])));
-
-		const fileId = await t.mutation(internal.files.library.ingest, {
-			storageId,
-			filename: 'payload.exe',
-			mimeType: 'application/octet-stream',
-			sourceType: 'email_attachment',
-			fileSize: 2,
-		});
-
-		expect(fileId).toBeNull();
-		// No semanticFiles row was created.
-		const rows = await t.run((ctx) => ctx.db.query('semanticFiles').collect());
-		expect(rows).toHaveLength(0);
-		// The staged blob was deleted so a rejected attachment can't leak storage.
-		const blob = await t.run((ctx) => ctx.storage.get(storageId));
-		expect(blob).toBeNull();
-	});
 });

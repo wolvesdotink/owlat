@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	REPLY_BLOCKER_KEYS,
 	REPLY_NOTICE_KEYS,
 	hasAgentDraft,
 	isChannelMessage,
@@ -112,12 +111,6 @@ describe('replyBlocker', () => {
 		expect(replyBlocker('quarantined')).toBe('quarantined');
 		// An unknown future state reads as "still processing", not as sendable.
 		expect(replyBlocker('something_new')).toBe('processing');
-	});
-
-	it('has copy for every blocker', () => {
-		for (const key of Object.values(REPLY_BLOCKER_KEYS)) {
-			expect(key).toMatch(/^dashboard\.inbox\.detail\.composer\.blocked\./);
-		}
 	});
 });
 

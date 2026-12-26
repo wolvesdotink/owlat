@@ -28,10 +28,6 @@ function error(data: Record<string, unknown> | undefined): OperationError {
 }
 
 describe('useCapacityRefusal', () => {
-	it('starts with no schedule', () => {
-		expect(useCapacityRefusal().capacitySchedule.value).toBeNull();
-	});
-
 	it('claims an exceeds_sending_capacity failure and holds its schedule', () => {
 		const { capacitySchedule, claimCapacityRefusal } = useCapacityRefusal();
 

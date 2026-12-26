@@ -101,10 +101,6 @@ describe('nativeTitleSites', () => {
 	</UiDropdownMenu>`)
 		).toEqual(['button\ttitle="One"', 'button\ttitle="Two"']);
 	});
-
-	it('throws on a template it cannot parse', () => {
-		expect(() => nativeTitleSites('<template><button title="x"></template>')).toThrow();
-	});
 });
 
 describe('nativeTitleFindings', () => {

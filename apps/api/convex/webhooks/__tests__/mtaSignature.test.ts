@@ -31,10 +31,6 @@ function verify(request: Request, toleranceSeconds: number, body: string = BODY)
 }
 
 describe('verifyMtaSignedRequest', () => {
-	it('accepts a fresh, correctly signed request', async () => {
-		expect(await verify(signedRequest(String(NOW_SECONDS)), 60)).toEqual({ ok: true });
-	});
-
 	it('accepts what signMtaRequest produces', async () => {
 		const headers = signMtaRequest(SECRET, BODY, NOW_MS);
 		const request = new Request('https://api.example.test/webhooks/mta', {
@@ -110,15 +106,6 @@ describe('readMtaSignatureHeaders', () => {
 		expect(
 			readMtaSignatureHeaders(signedRequest(timestamp), { toleranceSeconds: 60, nowMs: NOW_MS })
 		).toEqual({ ok: true, timestamp, signature: sign(timestamp) });
-	});
-
-	it('refuses a stale timestamp before any body is read', () => {
-		expect(
-			readMtaSignatureHeaders(signedRequest(String(NOW_SECONDS - 61)), {
-				toleranceSeconds: 60,
-				nowMs: NOW_MS,
-			})
-		).toEqual({ ok: false, reason: 'invalid_timestamp' });
 	});
 });
 

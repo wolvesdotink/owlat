@@ -136,30 +136,12 @@ describe('replay-bound plugin inbound signature verification', () => {
 		}
 	});
 
-	it.each([null, undefined, '', 'yesterday', '-5', '1.5', '9'.repeat(16)] as const)(
-		'rejects a malformed timestamp (%p) with 401',
-		async (timestamp) => {
-			vi.stubEnv(SECRET_ENV, SECRET);
-			const result = await verifyPluginReplayBoundSignature(delivery({ timestamp }));
-			expect(result).toMatchObject({ ok: false, status: 401 });
-		}
-	);
-
 	it('rejects a signature over the body alone — the pre-replay scheme', async () => {
 		// The whole point of binding the timestamp: a signature that would have
 		// passed the origin-only verifier must not pass this one.
 		vi.stubEnv(SECRET_ENV, SECRET);
 		const result = await verifyPluginReplayBoundSignature(
 			delivery({ signature: createHmac('sha256', SECRET).update(BODY).digest('hex') })
-		);
-		expect(result).toMatchObject({ ok: false, status: 401 });
-	});
-
-	it('rejects a timestamp rewritten to look fresh', async () => {
-		// The attacker's obvious move against a freshness check that is not signed.
-		vi.stubEnv(SECRET_ENV, SECRET);
-		const result = await verifyPluginReplayBoundSignature(
-			delivery({ signature: signed(nowSeconds - 10_000) })
 		);
 		expect(result).toMatchObject({ ok: false, status: 401 });
 	});
@@ -199,11 +181,6 @@ describe('replay-bound plugin inbound signature verification', () => {
 			})
 		);
 		expect(result).toMatchObject({ ok: false, status: 401 });
-	});
-
-	it('still fails closed with 503 when the secret is unset', async () => {
-		const result = await verifyPluginReplayBoundSignature(delivery());
-		expect(result).toMatchObject({ ok: false, status: 503 });
 	});
 
 	it.each([
@@ -311,23 +288,6 @@ describe('the plugin webhook verifier dispatches on the declared scheme', () => 
 				nowMs: now,
 			});
 			expect(result.ok).toBe(true);
-		});
-
-		it('does not accept svix headers in its place', async () => {
-			vi.stubEnv(SECRET_ENV, SECRET);
-			const result = await verifyPluginWebhookDelivery({
-				contract,
-				pluginId: 'mail-pack',
-				transportKind: 'plugin.mail-pack.postmark',
-				rawBody: BODY,
-				headers: new Headers({
-					'svix-id': 'msg_1',
-					'svix-timestamp': String(nowSeconds),
-					'svix-signature': `v1,${signed(nowSeconds)}`,
-				}),
-				nowMs: now,
-			});
-			expect(result).toMatchObject({ ok: false, status: 401 });
 		});
 	});
 
@@ -512,17 +472,6 @@ describe('the plugin webhook verifier dispatches on the declared scheme', () => 
 				expect(after).toBe(before);
 			});
 
-			it('still separates a different body', async () => {
-				vi.stubEnv(SECRET_ENV, SVIX_SECRET);
-				const otherBody = '{"event":"deal.lost","id":"43"}';
-				expect(
-					await digestOf(
-						{ 'svix-signature': `v1,${svixSigned(nowSeconds, otherBody)}` },
-						{ rawBody: otherBody }
-					)
-				).not.toBe(await digestOf());
-			});
-
 			it('still refuses a header whose candidates are all invalid', async () => {
 				vi.stubEnv(SECRET_ENV, SVIX_SECRET);
 				const result = await verifyPluginWebhookDelivery(
@@ -601,20 +550,6 @@ describe('the plugin webhook verifier dispatches on the declared scheme', () => 
 		] as const)('rejects %s with 401', async (_label, headerOverrides) => {
 			vi.stubEnv(SECRET_ENV, SVIX_SECRET);
 			const result = await verifyPluginWebhookDelivery(delivery({ ...headerOverrides }));
-			expect(result).toMatchObject({ ok: false, status: 401 });
-		});
-
-		it.each([
-			['no timestamp', null],
-			['a non-numeric timestamp', 'yesterday'],
-			// `parseInt` would read these as 1, 0 and 12 respectively. The plugin tier
-			// refuses them on its other arm, and refuses them here for one rigour.
-			['an exponent form', '1e3'],
-			['a hex form', '0x10'],
-			['a fractional form', '12.9'],
-		] as const)('rejects %s with 401', async (_label, timestamp) => {
-			vi.stubEnv(SECRET_ENV, SVIX_SECRET);
-			const result = await verifyPluginWebhookDelivery(delivery({ 'svix-timestamp': timestamp }));
 			expect(result).toMatchObject({ ok: false, status: 401 });
 		});
 

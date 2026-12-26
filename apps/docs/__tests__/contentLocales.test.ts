@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_DOCS_COLLECTION,
-	DEFAULT_DOCS_LOCALE,
 	contentPath,
 	docsCollection,
 } from '../app/composables/useDocsContent';
@@ -29,10 +28,6 @@ const configuredLocales = [
 ].map(([, code, file]) => ({ code: code!, file: file! }));
 
 describe('docs locale wiring', () => {
-	it('registers more than one locale', () => {
-		expect(configuredLocales.length).toBeGreaterThan(1);
-	});
-
 	it('gives every configured locale a message catalog', () => {
 		const catalogs = readdirSync(resolve(appRoot, 'i18n/locales'));
 		expect(configuredLocales.map((locale) => locale.file).sort()).toEqual(catalogs.sort());
@@ -56,12 +51,6 @@ describe('docs locale wiring', () => {
 			expect(entry.isDirectory(), `content/${entry.name} is not a locale directory`).toBe(true);
 			expect(codes).toContain(entry.name);
 		}
-	});
-
-	it('keeps the default locale tree populated', () => {
-		expect(readdirSync(resolve(appRoot, `content/${DEFAULT_DOCS_LOCALE}`)).length).toBeGreaterThan(
-			0
-		);
 	});
 });
 

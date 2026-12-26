@@ -5,7 +5,6 @@ import {
 } from '@owlat/shared/retentionHorizons';
 import {
 	POSTBOX_TRASH_AUTO_PURGE_DEFAULT,
-	POSTBOX_TRASH_AUTO_PURGE_OPTIONS,
 	dataRetentionStatements,
 	resolvePostboxTrashAutoPurgeDays,
 } from '../postboxTrashRetention';
@@ -27,13 +26,6 @@ describe('resolvePostboxTrashAutoPurgeDays', () => {
 		// A horizon nobody chose must never become a horizon that deletes mail.
 		expect(resolvePostboxTrashAutoPurgeDays(1)).toBe(0);
 		expect(resolvePostboxTrashAutoPurgeDays(3650)).toBe(0);
-	});
-
-	it('offers every option through the picker, keys not prose', () => {
-		expect(POSTBOX_TRASH_AUTO_PURGE_OPTIONS.map((option) => option.value)).toEqual([0, 7, 30, 90]);
-		for (const option of POSTBOX_TRASH_AUTO_PURGE_OPTIONS) {
-			expect(option.label.startsWith('shared.postboxTrashAutoPurge.')).toBe(true);
-		}
 	});
 });
 

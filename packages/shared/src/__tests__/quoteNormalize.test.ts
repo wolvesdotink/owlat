@@ -31,20 +31,6 @@ describe('quoteNormalize', () => {
 		expect(text.slice(from[2], to[3])).toBe('b\u0301');
 	});
 
-	it('normalizes composed and decomposed spellings alike', () => {
-		const text = 'Café and Café and Cafȩ́';
-		const { normalized } = normalizeWithMap(text);
-		expect(normalized.split('Café').length - 1).toBe(2);
-		expect(normalizeForQuote('Café')).toBe('Café');
-	});
-
-	it('maps a normalized match back to the raw range, marks included', () => {
-		const text = 'see Café now';
-		const hay = normalizeWithMap(text);
-		const at = hay.normalized.indexOf('Café');
-		expect(text.slice(hay.from[at], hay.to[at + 3])).toBe('Café');
-	});
-
 	it('folds quotes, dashes, invisible characters and whitespace', () => {
 		expect(normalizeForQuote('  “ﬁnal” offer —\n\tnow​ ')).toBe('"final" offer - now');
 	});

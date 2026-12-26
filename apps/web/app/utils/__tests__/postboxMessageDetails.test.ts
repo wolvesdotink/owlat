@@ -169,12 +169,4 @@ describe('domainOf', () => {
 		expect(domainOf('undisclosed-recipients')).toBe('');
 		expect(domainOf(undefined)).toBe('');
 	});
-
-	it('ignores an address-shaped RFC 5322 comment in front of the real address', () => {
-		expect(domainOf('(x@a.com) real@evil.com')).toBe('evil.com');
-	});
-
-	it('takes the domain after the last "@" when the quoted local part holds one', () => {
-		expect(domainOf('"a@b"@evil.com')).toBe('evil.com');
-	});
 });

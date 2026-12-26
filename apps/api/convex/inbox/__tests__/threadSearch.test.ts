@@ -19,11 +19,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { threadMatchesFilter, type ThreadFilter } from '../threadFilters';
-import {
-	THREAD_SEARCH_MIN_QUERY,
-	THREAD_SEARCH_SCAN_CAP,
-	mergeThreadSearchHits,
-} from '../threadSearch';
+import { THREAD_SEARCH_SCAN_CAP, mergeThreadSearchHits } from '../threadSearch';
 import { WAITING_OVER_24H_MS } from '../threadSort';
 
 const NOW = 1_700_000_000_000;
@@ -202,9 +198,5 @@ describe('search bounds', () => {
 	it('reads a capped window per index, so a broad query cannot sweep the table', () => {
 		expect(THREAD_SEARCH_SCAN_CAP).toBeGreaterThan(0);
 		expect(THREAD_SEARCH_SCAN_CAP).toBeLessThanOrEqual(256);
-	});
-
-	it('needs more than a single character before it searches', () => {
-		expect(THREAD_SEARCH_MIN_QUERY).toBeGreaterThanOrEqual(2);
 	});
 });

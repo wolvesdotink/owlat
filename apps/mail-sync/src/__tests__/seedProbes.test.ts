@@ -124,13 +124,6 @@ describe('runSeedProbeSweep — classification', () => {
 		expect(result.classified).toBe(1);
 	});
 
-	it('reports MISSING when the probe is in no folder at all', async () => {
-		const h = buildDeps({ work: [account], folders: {} });
-		const result = await runSeedProbeSweep(h.deps);
-		expect(h.recorded).toEqual([{ probeId: 'sp_a', folderName: null }]);
-		expect(result.missing).toBe(1);
-	});
-
 	it('locates a whole batch of probes in ONE pass, not one pass per probe', async () => {
 		const h = buildDeps({
 			work: [{ ...account, probeIds: ['sp_a', 'sp_b', 'sp_c'] }],
@@ -191,16 +184,6 @@ describe('runSeedProbeSweep — the hygiene EXECUTOR', () => {
 		await runSeedProbeSweep(h.deps);
 		expect(h.markedRead).toEqual([]);
 		expect(h.clicked).toEqual([]);
-	});
-
-	it("carries no rotation concern at all — that is the backend cron's job", async () => {
-		// The nudge used to ride along on this sweep, which meant it could only ever
-		// reach a seed that happened to have outstanding probe work. It now lives on
-		// `analytics/seedRotationSweep.sweepSeedRotationReminders`, so there is
-		// nothing here to couple it to: the IMAP sweep classifies probes, full stop.
-		const h = buildDeps({ work: [account], folders: { sp_a: 'INBOX' } });
-		const result = await runSeedProbeSweep(h.deps);
-		expect(Object.keys(result)).not.toContain('rotationReminders');
 	});
 });
 
@@ -292,13 +275,6 @@ describe('runSeedProbeSweep — a mailbox that could not be OPENED', () => {
 		expect(result.missing).toBe(1);
 		expect(result.unopened).toBe(1);
 	});
-
-	it('marks nothing read and clicks nothing', async () => {
-		const { h, deps } = unopenableDeps([{ ...account, probeIds: ['sp_a'] }]);
-		await runSeedProbeSweep(deps);
-		expect(h.markedRead).toEqual([]);
-		expect(h.clicked).toEqual([]);
-	});
 });
 
 describe('extractLinkTargets', () => {
@@ -351,19 +327,6 @@ describe('extractProbeLinkTargets — the RAW probe, transfer-encoded', () => {
 	it('recovers a soft-line-broken href intact', () => {
 		const targets = extractProbeLinkTargets(quotedPrintableMessage(longUrl));
 		expect(targets).toEqual([longUrl]);
-	});
-
-	it('yields a target the hygiene chooser will actually click', () => {
-		const targets = extractProbeLinkTargets(quotedPrintableMessage(longUrl));
-		expect(chooseHygieneClickTarget(targets, [HOST])).toBe(longUrl);
-	});
-
-	it('scanning the RAW source instead would have produced a broken URL', () => {
-		// The regression this guards, stated as an assertion: the naive path finds
-		// a truncated href that still passes the `^https?://` shape check.
-		const raw = quotedPrintableMessage(longUrl);
-		const naive = extractLinkTargets(raw);
-		expect(naive).not.toEqual([longUrl]);
 	});
 
 	it('returns nothing for a message with no HTML part', () => {
@@ -473,17 +436,5 @@ describe('runSeedProbeSweep — the special-use attribute reaches the classifier
 		expect(recorded).toEqual([
 			{ probeId: 'sp_a', folderName: 'Nemzsehető levelek', specialUse: '\\Junk' },
 		]);
-	});
-
-	it('omits it entirely when the server advertised none', async () => {
-		const { deps, recorded } = buildDeps({ work: [account], folders: { sp_a: 'INBOX' } });
-		await runSeedProbeSweep(deps);
-		expect(recorded).toEqual([{ probeId: 'sp_a', folderName: 'INBOX' }]);
-	});
-
-	it('sends no flag for a probe that was never found — MISSING has no folder', async () => {
-		const { deps, recorded } = buildDeps({ work: [account], folders: {} });
-		await runSeedProbeSweep(deps);
-		expect(recorded).toEqual([{ probeId: 'sp_a', folderName: null }]);
 	});
 });

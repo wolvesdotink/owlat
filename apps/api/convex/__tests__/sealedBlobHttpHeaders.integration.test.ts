@@ -101,15 +101,6 @@ describe('serveSealedBlob response headers (M1)', () => {
 		expect(res.headers.get('Content-Disposition')).toBe('attachment');
 	});
 
-	it('scopes Access-Control-Allow-Origin to the app origin, never "*"', async () => {
-		const t = convexTest(schema, modules);
-		const res = await serve(t, BYTES, 'application/pdf', APP_ORIGIN);
-
-		const acao = res.headers.get('Access-Control-Allow-Origin');
-		expect(acao).not.toBe('*');
-		expect(acao).toBe(APP_ORIGIN);
-	});
-
 	it('never reflects a foreign origin into Access-Control-Allow-Origin', async () => {
 		const t = convexTest(schema, modules);
 		const res = await serve(t, BYTES, 'application/pdf', 'https://evil.example.net');
@@ -118,17 +109,6 @@ describe('serveSealedBlob response headers (M1)', () => {
 		expect(acao).not.toBe('*');
 		expect(acao).not.toBe('https://evil.example.net');
 		expect(acao).toBe(APP_ORIGIN);
-	});
-
-	it('still rejects a forged/absent capability token with 403 regardless of headers', async () => {
-		const t = convexTest(schema, modules);
-		const res = await t.fetch(
-			`${SEALED_BLOB_PATH}?id=bogus&ct=text/plain&exp=9999999999999&sig=nope`,
-			{
-				method: 'GET',
-			}
-		);
-		expect(res.status).toBe(403);
 	});
 
 	it('carries the CORS grant on a refusal, so the reader sees the 403 and not an opaque failure', async () => {

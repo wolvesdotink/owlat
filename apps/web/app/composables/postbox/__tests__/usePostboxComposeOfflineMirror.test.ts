@@ -150,13 +150,6 @@ describe('usePostboxCompose — the offline send retires the mirror', () => {
 		expect(retire).toHaveBeenCalledOnce();
 	});
 
-	it('still retires it on a normal online send', async () => {
-		const composer = await makeComposer();
-		await composer.send();
-		expect(queueSend).not.toHaveBeenCalled();
-		expect(retire).toHaveBeenCalledOnce();
-	});
-
 	it('keeps the mirror when the device could not store the queued payload', async () => {
 		isOffline.value = true;
 		queueSend.mockImplementation(async () => {

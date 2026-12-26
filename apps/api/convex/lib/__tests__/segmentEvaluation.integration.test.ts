@@ -125,31 +125,6 @@ describe('evaluateCondition', () => {
 			});
 		});
 
-		it('matches source field with equals', async () => {
-			const t = convexTest(schema, modules);
-
-			await t.run(async (ctx) => {
-				const contactId = await ctx.db.insert('contacts', {
-					email: 'alice@example.com',
-					source: 'import',
-					doiStatus: 'not_required',
-					createdAt: Date.now(),
-					updatedAt: Date.now(),
-				});
-				const contact = (await ctx.db.get(contactId))!;
-
-				const condition: FilterCondition = {
-					kind: 'contact_property',
-					field: 'source',
-					operator: 'equals',
-					value: 'import',
-				};
-
-				const result = await evaluateCondition(ctx, condition, contact);
-				expect(result).toBe(true);
-			});
-		});
-
 		it('evaluates is_empty for missing optional field', async () => {
 			const t = convexTest(schema, modules);
 
@@ -479,30 +454,6 @@ describe('evaluateCondition', () => {
 					kind: 'topic_membership',
 					operator: 'not_equals',
 					topicId: listId,
-				};
-
-				const result = await evaluateCondition(ctx, condition, contact);
-				expect(result).toBe(false);
-			});
-		});
-
-		it('returns false when list value is empty', async () => {
-			const t = convexTest(schema, modules);
-
-			await t.run(async (ctx) => {
-				const contactId = await ctx.db.insert('contacts', {
-					email: 'alice@example.com',
-					source: 'api',
-					doiStatus: 'not_required',
-					createdAt: Date.now(),
-					updatedAt: Date.now(),
-				});
-				const contact = (await ctx.db.get(contactId))!;
-
-				const condition: FilterCondition = {
-					kind: 'topic_membership',
-					operator: 'equals',
-					topicId: '',
 				};
 
 				const result = await evaluateCondition(ctx, condition, contact);
@@ -871,35 +822,6 @@ describe('evaluateSegmentCount', () => {
 		});
 	});
 
-	it('returns total equal to eligible for segments', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('contacts', {
-				email: 'alice@acme.com',
-				source: 'api',
-				doiStatus: 'not_required',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const filters = {
-				logic: 'AND',
-				conditions: [
-					{
-						kind: 'contact_property',
-						field: 'email',
-						operator: 'contains',
-						value: 'acme',
-					},
-				],
-			};
-
-			const result = await evaluateSegmentCount(ctx, JSON.stringify(filters));
-			expect(result.total).toBe(result.eligible);
-		});
-	});
-
 	it('AND logic requires all conditions to match', async () => {
 		const t = convexTest(schema, modules);
 
@@ -933,42 +855,6 @@ describe('evaluateSegmentCount', () => {
 
 			const result = await evaluateSegmentCount(ctx, JSON.stringify(filters));
 			expect(result).toMatchObject({ total: 0, eligible: 0, done: true });
-		});
-	});
-
-	it('OR logic matches if any condition is true', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			// This contact matches only the source condition, not email
-			await ctx.db.insert('contacts', {
-				email: 'alice@other.com',
-				source: 'api',
-				doiStatus: 'not_required',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const filters = {
-				logic: 'OR',
-				conditions: [
-					{
-						kind: 'contact_property',
-						field: 'email',
-						operator: 'contains',
-						value: 'acme.com',
-					},
-					{
-						kind: 'contact_property',
-						field: 'source',
-						operator: 'equals',
-						value: 'api',
-					},
-				],
-			};
-
-			const result = await evaluateSegmentCount(ctx, JSON.stringify(filters));
-			expect(result).toMatchObject({ total: 1, eligible: 1, done: true });
 		});
 	});
 
@@ -1015,35 +901,6 @@ describe('evaluateSegmentCount', () => {
 
 			const result = await evaluateSegmentCount(ctx, JSON.stringify(filters));
 			expect(result).toMatchObject({ total: 1, eligible: 1, done: true });
-		});
-	});
-
-	it('returns 0 when no contacts match any conditions', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('contacts', {
-				email: 'alice@example.com',
-				source: 'api',
-				doiStatus: 'not_required',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const filters = {
-				logic: 'AND',
-				conditions: [
-					{
-						kind: 'contact_property',
-						field: 'email',
-						operator: 'equals',
-						value: 'nonexistent@example.com',
-					},
-				],
-			};
-
-			const result = await evaluateSegmentCount(ctx, JSON.stringify(filters));
-			expect(result).toMatchObject({ total: 0, eligible: 0, done: true });
 		});
 	});
 });

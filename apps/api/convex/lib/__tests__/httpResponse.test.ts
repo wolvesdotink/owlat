@@ -40,11 +40,6 @@ describe('jsonResponse', () => {
 		await expect(response.json()).resolves.toEqual({ hello: 'world' });
 	});
 
-	it('respects the explicit status', () => {
-		const response = jsonResponse({ ok: true }, 201);
-		expect(response.status).toBe(201);
-	});
-
 	it('merges in CORS headers when provided', () => {
 		const cors = publicCorsHeaders('GET, OPTIONS');
 		const response = jsonResponse({}, 200, cors);

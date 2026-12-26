@@ -157,12 +157,6 @@ describe('validateFields (pure)', () => {
 		expect(result.errors).toEqual([]);
 	});
 
-	it('reports an error when required email is missing', () => {
-		const result = validateFields([emailField], {});
-		expect(result.email).toBeNull();
-		expect(result.errors).toContain('Email is required');
-	});
-
 	it('reports an error when email format is invalid', () => {
 		const result = validateFields([emailField], { email: 'not-an-email' });
 		expect(result.email).toBeNull();

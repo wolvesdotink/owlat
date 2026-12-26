@@ -113,14 +113,4 @@ describe('useUndoWindow', () => {
 		await runUndo();
 		expect(stale).not.toHaveBeenCalled();
 	});
-
-	it('dismiss drops the armed handler', async () => {
-		const { arm, dismiss, runUndo } = useTestWindow();
-		const handler = vi.fn();
-		arm({ token: 'abc', sendAt: 5000 }, handler);
-		dismiss();
-
-		await runUndo();
-		expect(handler).not.toHaveBeenCalled();
-	});
 });

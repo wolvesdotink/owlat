@@ -102,11 +102,6 @@ describe('ThreadHeaderActions', () => {
 		expect(texts).not.toContain('Share in chat…');
 	});
 
-	it('links an existing chat channel on wide screens', () => {
-		const wrapper = mountActions({ discussionChannels: [{ _id: 'c1', name: 'billing' }] });
-		expect(wrapper.get('a[href="/dashboard/chat/c1"]').text()).toContain('#billing');
-	});
-
 	it('assigns to me from the compact menu, and unassigns when it is mine', async () => {
 		const wrapper = mountActions();
 		await wrapper

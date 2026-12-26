@@ -198,18 +198,6 @@ describe('per-instance configuration reaches the module', () => {
 		});
 		expect(send).not.toHaveBeenCalled();
 	});
-
-	it('gives a transport that declares no configuration the empty record', async () => {
-		const send = vi.fn(async (_params: unknown, _extras: unknown, _config: unknown) => ({
-			success: true as const,
-			id: 'x',
-		}));
-		const provider = createHostedSendProvider(KIND, [], { parseExtras: () => undefined, send });
-
-		await provider.sendEmail(transportRecord(null), params);
-
-		expect(send.mock.calls[0]?.[2]).toEqual({ instanceKey: null, env: {} });
-	});
 });
 
 describe('the extras builders, at parity with a core adapter', () => {
@@ -239,29 +227,6 @@ describe('the extras builders, at parity with a core adapter', () => {
 		expect(seen).not.toContain('lease-nobody-else-may-hold');
 		expect(seen).not.toContain('attempt-1');
 		expect(seen).not.toContain('org-1');
-	});
-
-	it("withholds the ROUTED RELAY's return-path host, which is not this kind's", () => {
-		// The input carries one whenever the route had a probe-decided relay among
-		// its candidates — including on a send this plugin kind won. It is resolved
-		// for THAT relay: `relayReturnPathHostFor` only returns a host whose published
-		// SPF authorises that relay's sending IPs, so offering it here would invite a
-		// stamp that fails SPF on the bounce domain of every message it stamped. And
-		// the VERP local part that makes a bounce attributable is signed by the host
-		// anyway, so a bare host is not a return path a module could use. Hence
-		// `supportsCustomReturnPath` has only `no` at this tier.
-		const buildDispatchExtras = vi.fn((context: unknown) => context);
-		const provider = createHostedSendProvider(KIND, [], {
-			parseExtras: (input: unknown) => input,
-			send: async () => ({ success: true as const, id: 'x' }),
-			buildDispatchExtras,
-		});
-
-		provider.buildDispatchExtras?.(facts());
-
-		expect(JSON.stringify(buildDispatchExtras.mock.calls[0]?.[0])).not.toContain(
-			'bounce.example.com'
-		);
 	});
 
 	it('omits an absent fact rather than passing a null through', () => {

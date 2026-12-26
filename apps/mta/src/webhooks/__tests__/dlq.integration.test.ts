@@ -60,27 +60,6 @@ describe.runIf(dockerRedisAvailable())('webhook DLQ on standalone Redis', () => 
 		};
 	}
 
-	it('structurally validates an existing row and repairs indexes and attempts atomically', async () => {
-		const payload = event('standalone-repair');
-		const id = await storePending(redis, payload, config, 'standalone-repair:bounced');
-		const raw = JSON.parse((await redis.hget(WEBHOOK_DLQ_ENTRIES_KEY, id))!) as Record<
-			string,
-			unknown
-		>;
-		raw['attempts'] = 4;
-		await redis.hset(WEBHOOK_DLQ_ENTRIES_KEY, id, JSON.stringify(raw));
-		await redis.hset(WEBHOOK_DLQ_ENTRIES_KEY, `attempts:${id}`, '99');
-		await redis.zrem(WEBHOOK_DLQ_CREATED_KEY, id);
-		await redis.zrem(WEBHOOK_DLQ_DUE_KEY, id);
-		await redis.srem(WEBHOOK_DLQ_PROTECTED_KEY, id);
-
-		expect(await storePending(redis, payload, config, 'standalone-repair:bounced')).toBe(id);
-		expect(await redis.hget(WEBHOOK_DLQ_ENTRIES_KEY, `attempts:${id}`)).toBe('4');
-		expect(await redis.zscore(WEBHOOK_DLQ_CREATED_KEY, id)).not.toBeNull();
-		expect(await redis.zscore(WEBHOOK_DLQ_DUE_KEY, id)).not.toBeNull();
-		expect(await redis.sismember(WEBHOOK_DLQ_PROTECTED_KEY, id)).toBe(1);
-	});
-
 	it('preserves claim ownership when the same deterministic row is stored again', async () => {
 		const payload = event('standalone-claim');
 		const id = await storePending(redis, payload, config, 'standalone-claim:bounced');
@@ -165,27 +144,6 @@ describe.runIf(dockerRedisAvailable())('webhook DLQ on standalone Redis', () => 
 		).rejects.toThrow('inconsistent');
 		expect(await redis.hget(WEBHOOK_DLQ_ENTRIES_KEY, id)).toBe('{corrupt');
 		expect(await redis.hget(WEBHOOK_DLQ_ENTRIES_KEY, `claim:${id}`)).toBe('active-owner|1');
-	});
-
-	it('fails closed without deleting a repaired row at protected capacity', async () => {
-		const one = { webhookDlqMaxSize: 1 } as MtaConfig;
-		const hiddenEvent = event('standalone-hidden');
-		const hidden = await storePending(redis, hiddenEvent, one, 'standalone-hidden:bounced');
-		await redis.zrem(WEBHOOK_DLQ_CREATED_KEY, hidden);
-		await redis.srem(WEBHOOK_DLQ_PROTECTED_KEY, hidden);
-		const visible = await storePending(
-			redis,
-			event('standalone-visible'),
-			one,
-			'standalone-visible:bounced'
-		);
-
-		await expect(
-			storePending(redis, hiddenEvent, one, 'standalone-hidden:bounced')
-		).rejects.toThrow('could not retain this row at capacity');
-		expect(await getEntry(redis, hidden)).not.toBeNull();
-		expect(await getEntry(redis, visible)).not.toBeNull();
-		expect(await redis.sismember(WEBHOOK_DLQ_PROTECTED_KEY, hidden)).toBe(1);
 	});
 
 	it('drains an exhausted due prefix one row longer than the sweeper scans per pass', async () => {

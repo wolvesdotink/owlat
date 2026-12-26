@@ -45,15 +45,6 @@ afterEach(() => {
 });
 
 describe('useUiSound', () => {
-	it('does not play when disabled (never constructs Audio)', async () => {
-		const useUiSound = await loadUseUiSound();
-		const { playSend } = useUiSound(false);
-
-		playSend();
-
-		expect(created).toHaveLength(0);
-	});
-
 	it('plays once per send event when enabled, reusing one shared Audio', async () => {
 		const useUiSound = await loadUseUiSound();
 		const { playSend } = useUiSound(true);

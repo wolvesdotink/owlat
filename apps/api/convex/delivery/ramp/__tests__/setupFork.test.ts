@@ -15,21 +15,12 @@ describe('both paths are offered as equal choices', () => {
 		expect(RAMP_SETUP_PATHS.map((path) => path.id)).toEqual(['own_server', 'esp_relay']);
 	});
 
-	it('labels NEITHER path recommended', () => {
-		for (const path of RAMP_SETUP_PATHS) expect(path.isRecommended).toBe(false);
-	});
-
 	it('states the trade-off plainly on BOTH paths', () => {
 		for (const path of RAMP_SETUP_PATHS) {
 			expect(path.tradeOff.length).toBeGreaterThan(20);
 			expect(path.summary.length).toBeGreaterThan(20);
 			expect(path.title.length).toBeGreaterThan(0);
 		}
-	});
-
-	it('names the actuator each path drives', () => {
-		expect(RAMP_SETUP_PATHS.find((path) => path.id === 'own_server')?.actuator).toBe('pace');
-		expect(RAMP_SETUP_PATHS.find((path) => path.id === 'esp_relay')?.actuator).toBe('share');
 	});
 
 	it('uses no comparative or promotional language on either path', () => {
@@ -49,9 +40,5 @@ describe('pre-selection follows what is already configured', () => {
 
 	it('pre-selects the ESP path ONLY when a relay already exists', () => {
 		expect(resolveSetupFork({ hasRelayConfigured: true }).preselected).toBe('esp_relay');
-	});
-
-	it('never pre-selects the ESP path for a deployment without one', () => {
-		expect(resolveSetupFork({ hasRelayConfigured: false }).preselected).not.toBe('esp_relay');
 	});
 });

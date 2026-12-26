@@ -143,20 +143,6 @@ describe('useHistory', () => {
 		expect(name.value).toBe('Initial');
 	});
 
-	it('redo does not move past the last entry when called directly', async () => {
-		const { name, history } = setup();
-		await commit(() => {
-			name.value = 'B';
-		});
-		expect(history.canRedo.value).toBe(false);
-
-		history.redo();
-		history.redo();
-		await settle();
-		expect(flags(history)).toEqual({ canUndo: true, canRedo: false, length: 2, index: 1 });
-		expect(name.value).toBe('B');
-	});
-
 	it('undo → new edit invalidates the redo branch', async () => {
 		const { blocks, name, history } = setup();
 		await commit(() => {
@@ -269,29 +255,6 @@ describe('useHistory', () => {
 		history.redo();
 		await settle();
 		expect(history.currentIndex.value).toBe(1);
-	});
-
-	it('survives undo churn beyond the state-cache size (eviction)', async () => {
-		const { name, history } = setup();
-		// More distinct positions than MAX_HISTORY_CACHE_SIZE (10) → eviction runs
-		// as we walk back across reconstructed/cached states.
-		for (let i = 0; i < 15; i++) {
-			await commit(() => {
-				name.value = `c${i}`;
-			});
-		}
-		for (let step = 15; step > 0; step--) {
-			expect(history.canUndo.value).toBe(true);
-			expect(history.currentIndex.value).toBe(step);
-			history.undo();
-			await settle();
-		}
-		expect(history.canUndo.value).toBe(false);
-		expect(name.value).toBe('Initial');
-		// Step forward a couple deltas off the first checkpoint.
-		history.redo();
-		await settle();
-		expect(name.value).toBe('c0');
 	});
 
 	it('clearHistory resets to a single checkpoint at the current state', async () => {

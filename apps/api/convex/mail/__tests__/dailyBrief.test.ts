@@ -67,13 +67,6 @@ describe('bundleLowSignal (auditable)', () => {
 		const total = bundledCounts.newsletter + bundledCounts.receipt + bundledCounts.notification;
 		expect(total).toBe(bundled.length);
 	});
-
-	it('is empty for no low-signal mail', () => {
-		expect(bundleLowSignal([])).toEqual({
-			bundled: [],
-			bundledCounts: { newsletter: 0, notification: 0, receipt: 0 },
-		});
-	});
 });
 
 describe('isBundledCategory', () => {

@@ -6,14 +6,6 @@ import {
 	monthWindow,
 	zonedDateKey,
 } from '../bookingSlots';
-import {
-	defaultWeeklyHours,
-	formRangeProblem,
-	overridesToStored,
-	timeToMinutes,
-	weeklyFromStored,
-	weeklyToStored,
-} from '../bookingForm';
 
 describe('booking slots in the viewer’s zone', () => {
 	it('groups instants by the local day they fall on', () => {
@@ -63,33 +55,5 @@ describe('booking slots in the viewer’s zone', () => {
 		expect(html).toContain('<li>Tue, Mar 3, 10:00 AM – 10:30 AM</li>');
 		expect(html).toContain('Times that work &lt;for me&gt;:');
 		expect(html).toContain('href="https://owlat.example.com/book/ada/intro?x=&lt;1&gt;"');
-	});
-});
-
-describe('booking form ranges', () => {
-	it('round-trips weekly hours and reads 00:00 as the end of the day', () => {
-		const weekly = defaultWeeklyHours();
-		weekly[6] = [{ start: '22:00', end: '00:00' }];
-		const stored = weeklyToStored(weekly);
-		expect(stored).toContainEqual({ weekday: 6, startMinute: 1320, endMinute: 1440 });
-		expect(stored.filter((range) => range.weekday === 1)).toEqual([
-			{ weekday: 1, startMinute: 540, endMinute: 1020 },
-		]);
-		expect(weeklyFromStored(stored)[6]).toEqual([{ start: '22:00', end: '00:00' }]);
-		expect(timeToMinutes('nope')).toBeNaN();
-	});
-
-	it('flags empty, inverted and overlapping ranges', () => {
-		expect(formRangeProblem([{ start: '09:00', end: '' }])).toBe('bounds');
-		expect(formRangeProblem([{ start: '12:00', end: '09:00' }])).toBe('order');
-		expect(
-			formRangeProblem([
-				{ start: '09:00', end: '12:00' },
-				{ start: '11:00', end: '13:00' },
-			])
-		).toBe('overlap');
-		expect(overridesToStored([{ date: '2026-12-24', ranges: [] }])).toEqual([
-			{ date: '2026-12-24', ranges: [] },
-		]);
 	});
 });

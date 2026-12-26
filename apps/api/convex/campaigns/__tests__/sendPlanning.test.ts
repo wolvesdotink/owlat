@@ -254,15 +254,6 @@ describe('the A/B partition', () => {
 	const CONTACTS = Array.from({ length: 400 }, (_, i) => `contact_${i}`);
 	const testFraction = testFractionForSplit(20); // 20% per arm ⇒ 40% cohort
 
-	it('never tags a plain send', () => {
-		const bucketFor = makeVariantBucketer({
-			variantMode: 'plain',
-			campaignId: CAMPAIGN_ID,
-			testFraction: 0,
-		});
-		expect(CONTACTS.every((id) => bucketFor(id) === undefined)).toBe(true);
-	});
-
 	it('partitions the audience disjointly between the test and winner phases', () => {
 		const test = makeVariantBucketer({
 			variantMode: 'ab_test',

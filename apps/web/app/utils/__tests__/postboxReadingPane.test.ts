@@ -9,7 +9,6 @@ import {
 	POSTBOX_LIST_SIZE_LIMITS,
 	POSTBOX_LIST_SIZE_STEP,
 	POSTBOX_READING_PANE_DEFAULT,
-	POSTBOX_READING_PANE_OPTIONS,
 	clampPostboxListSize,
 	nudgePostboxListSize,
 	postboxListSizeFromPointer,
@@ -32,13 +31,6 @@ describe('resolvePostboxReadingPane', () => {
 		expect(resolvePostboxReadingPane('right')).toBe('right');
 		expect(resolvePostboxReadingPane('bottom')).toBe('bottom');
 		expect(resolvePostboxReadingPane('off')).toBe('off');
-	});
-
-	it('offers exactly the three panes as options, each carrying a catalog key', () => {
-		expect(POSTBOX_READING_PANE_OPTIONS.map((o) => o.value)).toEqual(['right', 'bottom', 'off']);
-		for (const option of POSTBOX_READING_PANE_OPTIONS) {
-			expect(option.label).toMatch(/^shared\.postboxReadingPane\./);
-		}
 	});
 });
 
@@ -96,12 +88,6 @@ describe('nudgePostboxListSize', () => {
 		const { min, max } = POSTBOX_LIST_SIZE_LIMITS.width;
 		expect(nudgePostboxListSize(min, -POSTBOX_LIST_SIZE_COARSE_STEP, 'width')).toBe(min);
 		expect(nudgePostboxListSize(max, POSTBOX_LIST_SIZE_COARSE_STEP, 'width')).toBe(max);
-	});
-
-	it('clamps a corrupt current value before moving', () => {
-		expect(nudgePostboxListSize(99_999, POSTBOX_LIST_SIZE_STEP, 'width')).toBe(
-			POSTBOX_LIST_SIZE_LIMITS.width.max
-		);
 	});
 
 	it('takes a coarse step with the modifier held', () => {

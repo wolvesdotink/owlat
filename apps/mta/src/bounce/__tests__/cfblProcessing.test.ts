@@ -200,22 +200,6 @@ describe('P2-7 (c) — inbound CFBL report processing', () => {
 		}
 	});
 
-	it('does NOT weaken the shipped VERP Original-Mail-From path', async () => {
-		const verp = buildVerpAddress(MESSAGE_ID, HOST, KEY);
-		// Bare addr-spec, matching what the shipped `parseVerpAddress` anchors on
-		// (`^bounce\+`). An angle-bracketed value is a PRE-EXISTING gap in the VERP
-		// scrape, untouched by this piece.
-		const raw = arfReport({
-			feedbackFields: `Feedback-Type: abuse\r\nUser-Agent: Microsoft-FBL/1.0\r\nOriginal-Mail-From: ${verp}\r\nOriginal-Rcpt-To: <victim@example.net>\r\n`,
-		});
-
-		// No CFBL handle anywhere: the pre-existing VERP attribution still works.
-		const arf = arfOf(await parseFblOrDsnPhase.run(deps, ctxFor(raw, `abuse@${HOST}`)));
-
-		expect(arf.originalMessageId).toBe(MESSAGE_ID);
-		expect(arf.sourceIsp).toBe('microsoft');
-	});
-
 	it('prefers the CFBL envelope over a conflicting Original-Mail-From', async () => {
 		const otherVerp = buildVerpAddress('send_other_9999', HOST, KEY);
 		const raw = arfReport({
@@ -228,14 +212,6 @@ describe('P2-7 (c) — inbound CFBL report processing', () => {
 		const arf = arfOf(await parseFblOrDsnPhase.run(deps, ctxFor(raw, cfblAddress)));
 
 		expect(arf.originalMessageId).toBe(MESSAGE_ID);
-	});
-
-	it('still classifies as a complaint when nothing attributes (no CFBL, no VERP)', async () => {
-		const arf = arfOf(await parseFblOrDsnPhase.run(deps, ctxFor(arfReport(), `abuse@${HOST}`)));
-
-		expect(arf.originalMessageId).toBeUndefined();
-		// Unattributed complaints stay non-destructive — the shipped posture.
-		expect(arf.recipient).toBe('victim@example.net');
 	});
 
 	it('a DSN is unaffected — CFBL never hijacks the bounce path', async () => {

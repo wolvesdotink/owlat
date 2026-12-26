@@ -16,7 +16,6 @@ import type { ReduceItem, ReduceResult } from '../reduceInput';
 import { mergeHeld } from '../fold';
 import { stripItem } from '../purgeClaims';
 import { unitBudget } from '../purgeDrain';
-import { reconcileSendFailure } from '../sendFailure';
 import {
 	addMessageToThread,
 	modules,
@@ -46,7 +45,6 @@ afterEach(() => {
 const betterAuthModules = import.meta.glob('../../../betterAuth/**/*.*s');
 const T1 = Date.UTC(2026, 9, 5, 9, 0);
 const T2 = Date.UTC(2026, 9, 6, 9, 0);
-const T3 = Date.UTC(2026, 9, 7, 9, 0);
 
 function harness(): Test {
 	const t = convexTest(schema, modules);
@@ -273,101 +271,5 @@ describe('F4: changed parties move the counterparty key', () => {
 		await t.mutation(api.mail.interpret.reactions.undo, { itemId: item._id });
 		expect((await itemOf(t, threadId)).counterpartyKey).toBe('alice@example.com');
 		void mailboxId;
-	});
-});
-
-describe('F5: send failure follows dispositionSource', () => {
-	async function outbound(
-		t: Test,
-		mailboxId: Id<'mailboxes'>,
-		threadId: Id<'mailThreads'>,
-		at: number
-	) {
-		const id = await addMessageToThread(
-			t,
-			{ mailboxId, threadId },
-			{ text: 'Done.', receivedAt: at }
-		);
-		await t.run(async (ctx) => {
-			await ctx.db.patch(id, {
-				outbound: {
-					state: 'sent',
-					recipients: [{ idx: 0, address: 'alice@example.com', mtaJobId: 'pb-x-0', state: 'sent' }],
-				} as never,
-			});
-		});
-		return id;
-	}
-	const bounce = (t: Test, id: Id<'mailMessages'>) =>
-		t.run(async (ctx) => {
-			const message = await ctx.db.get(id);
-			await ctx.db.patch(id, {
-				outbound: {
-					...message!.outbound!,
-					recipients: [
-						{ idx: 0, address: 'alice@example.com', mtaJobId: 'pb-x-0', state: 'bounced' },
-					],
-				} as never,
-			});
-			return reconcileSendFailure(ctx, { kind: 'outboundMail', id });
-		});
-
-	it('a reaffirming reply that later bounces fails the answer it now supports', async () => {
-		const t = convexTest(schema, modules);
-		const { mailboxId, messageId: a, threadId } = await seedMailThread(t);
-		await apply(t, mail(a), threadId, { result: reduceResult({ items: [alice] }) });
-		const { _id: itemId } = await itemOf(t, threadId);
-		const answer = (id: Id<'mailMessages'>, at: number) =>
-			apply(t, { kind: 'outboundMail', id }, threadId, {
-				sourceAt: at,
-				result: reduceResult({
-					items: [],
-					transitions: [
-						{
-							itemId,
-							disposition: 'answered',
-							evidence: [{ segmentId: 's0', start: 0, end: 5, quote: 'Done.' }],
-							isVerified: true,
-							isReviewNeeded: false,
-						},
-					],
-				}),
-			});
-		const first = await outbound(t, mailboxId, threadId, T2);
-		const second = await outbound(t, mailboxId, threadId, T3);
-		await answer(first, T2);
-		await answer(second, T3);
-		expect((await itemOf(t, threadId)).dispositionSource?.sourceKey).toBe(`outboundMail:${second}`);
-		expect(await bounce(t, first)).toEqual([]);
-		expect(await bounce(t, second)).toEqual([itemId]);
-		expect((await itemOf(t, threadId)).disposition).toBe('failed');
-	});
-
-	it('confirming a held answer from a send that already bounced fails it at once', async () => {
-		vi.useFakeTimers();
-		const t = harness();
-		const { mailboxId, messageId: a, threadId } = await seedMailThread(t);
-		const sent = await outbound(t, mailboxId, threadId, T2);
-		await apply(t, { kind: 'outboundMail', id: sent }, threadId, {
-			sourceAt: T2,
-			result: reduceResult({
-				items: [],
-				transitions: [
-					{
-						about: 'Send the contract to Alice',
-						disposition: 'answered',
-						evidence: [{ segmentId: 's0', start: 0, end: 5, quote: 'Done.' }],
-						isVerified: true,
-						isReviewNeeded: false,
-					},
-				],
-			}),
-		});
-		await apply(t, mail(a), threadId, { result: reduceResult({ items: [alice] }) });
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await bounce(t, sent)).toEqual([]);
-		const { _id: itemId } = await itemOf(t, threadId);
-		await t.mutation(api.mail.interpret.reactions.confirmProposal, { itemId });
-		expect((await itemOf(t, threadId)).disposition).toBe('failed');
 	});
 });

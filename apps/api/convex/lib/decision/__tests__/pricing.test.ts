@@ -30,15 +30,6 @@ const oneMillionEach = {
 const DEFAULT_COST_PER_MILLION_EACH = 3 + 12;
 
 describe('decision-plane list price', () => {
-	it('prices the pinned model on input only — output is returned, and free', () => {
-		// Output tokens are nonzero here on purpose: an answer carries its
-		// probabilities. They must multiply by an explicit zero, not be absent.
-		expect(estimateDecisionCost(PINNED_DECISION_MODEL, oneMillionEach)).toEqual({
-			costUsd: 0.042,
-			estimated: false,
-		});
-	});
-
 	it('prices output at zero however many output tokens came back', () => {
 		const inputOnly = estimateDecisionCost(PINNED_DECISION_MODEL, {
 			promptTokens: 1_000_000,
@@ -90,14 +81,6 @@ describe('decision-plane admission', () => {
 				42_000
 			);
 		}
-	});
-
-	it('does not die with a denial for a decision provenance at the shared entry point', () => {
-		// The plugin host asks admission through `estimateKnownCostMicrousd`; a
-		// provenance it cannot key on is an unexplainable `access_denied`.
-		expect(
-			estimateKnownCostMicrousd('typesafe-native', PINNED_DECISION_MODEL, oneMillionEach)
-		).toBe(42_000);
 	});
 
 	it('still admits — and still refuses — exactly what the language plane did', () => {

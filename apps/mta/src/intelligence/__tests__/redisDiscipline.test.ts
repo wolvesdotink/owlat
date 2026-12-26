@@ -88,12 +88,6 @@ describe('per-provider warming Redis discipline', () => {
 		);
 	});
 
-	it('creates no bulk key at all for transactional traffic', async () => {
-		await recordProviderWarmingSend(redis, ref('gmail'), 'transactional');
-		expect(await redis.exists(warmingBulkDailyKey(ip, utcDate))).toBe(0);
-		expect((await readWarmingCapGateInputs(redis, ref('gmail'))).bulkSentToday).toBe(0);
-	});
-
 	it('refreshes rather than multiplies keys as traffic flows', async () => {
 		for (let index = 0; index < 250; index += 1) {
 			await recordProviderWarmingSend(redis, ref('gmail'), 'campaign');
@@ -259,11 +253,6 @@ describe('per-provider warming Redis discipline', () => {
 			PROVIDER_WARMING_POLICY.retryPressureWindowTtlSeconds
 		);
 		expect((await warmingKeys()).filter((key) => key.includes(':effect:'))).toEqual([]);
-	});
-
-	it('expires the pressure counter so pressure is always a RECENT-history signal', () => {
-		expect(PROVIDER_WARMING_POLICY.retryPressureWindowTtlSeconds).toBeGreaterThan(0);
-		expect(PROVIDER_WARMING_POLICY.retryPressureWindowTtlSeconds).toBeLessThanOrEqual(24 * 60 * 60);
 	});
 });
 

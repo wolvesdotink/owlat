@@ -423,17 +423,6 @@ describe('warming', () => {
 	});
 
 	describe('evaluateDay', () => {
-		it('skips when no sends', async () => {
-			await initializeWarming(redis, ip);
-
-			await evaluateDay(redis, ip, config);
-
-			const state = await getWarmingState(redis, ip);
-			// Should remain unchanged
-			expect(state!.currentDay).toBe(1);
-			expect(state!.dailyCap).toBe(50);
-		});
-
 		it('skips when graduated', async () => {
 			await initializeWarming(redis, ip);
 			await redis.hset(
@@ -537,28 +526,6 @@ describe('warming', () => {
 			const state = await getWarmingState(redis, ip);
 			expect(state!.currentDay).toBe(2);
 			expect(state!.dailyCap).toBe(getWarmingCapForDay(2));
-		});
-
-		it('NORMAL: advances day by 1', async () => {
-			await initializeWarming(redis, ip);
-			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'dailyCap', '200', 'currentDay', '5');
-
-			// 100 sent, 2 bounced = 2% (between 1% and 3%), 0 deferred
-			// This doesn't hit accelerate (bounce >=1%) or decelerate (bounce <=3%)
-			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
-				'sent',
-				'100',
-				'bounced',
-				'2',
-				'deferred',
-				'0'
-			);
-
-			await evaluateDay(redis, ip, config);
-
-			const state = await getWarmingState(redis, ip);
-			expect(state!.currentDay).toBe(6);
 		});
 
 		it('GRADUATION: day>=30, bounce<2% sets phase graduated and cap Infinity', async () => {
@@ -739,45 +706,6 @@ describe('warming', () => {
 			expect(after!.currentDay).toBe(2);
 			expect(after!.dailyCap).toBe(dayTwoCap);
 			expect(after!.lastEvaluatedDate).toBe('2026-03-22');
-		});
-
-		it('24 calls produce the same state as a single call (pure idempotency, even on the accelerate branch)', async () => {
-			await initializeWarming(redis, ip);
-			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'currentDay', '5', 'dailyCap', '200');
-			// 180/200 = 90% usage, clean → accelerate branch.
-			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
-				'sent',
-				'180',
-				'bounced',
-				'0',
-				'deferred',
-				'0'
-			);
-
-			for (let h = 0; h < 24; h++) {
-				await evaluateDay(redis, ip, config);
-			}
-			const after24 = await getWarmingState(redis, ip);
-
-			// Reset to the same starting point and call exactly once.
-			await redis.flushall();
-			await initializeWarming(redis, ip);
-			await redis.hset(`mta:warming:{warming:${ip}}:state`, 'currentDay', '5', 'dailyCap', '200');
-			await redis.hset(
-				'mta:warming:{warming:10.0.0.1}:daily:2026-03-21',
-				'sent',
-				'180',
-				'bounced',
-				'0',
-				'deferred',
-				'0'
-			);
-			await evaluateDay(redis, ip, config);
-			const after1 = await getWarmingState(redis, ip);
-
-			expect(after24!.currentDay).toBe(after1!.currentDay);
-			expect(after24!.dailyCap).toBe(after1!.dailyCap);
 		});
 
 		it('advances again once the UTC date rolls over', async () => {

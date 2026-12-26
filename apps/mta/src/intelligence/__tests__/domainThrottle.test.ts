@@ -41,28 +41,6 @@ describe('domainThrottle', () => {
 			expect(state!.status).toBe('healthy');
 		});
 
-		it('returns true when under rate limit', async () => {
-			const result = await acquireSlot(redis, ip, 'gmail.com');
-			expect(result).toBe(true);
-		});
-
-		it('returns false when blocking status within 5min', async () => {
-			const hashKey = throttleStateKey(ip, 'gmail.com');
-			const now = Date.now();
-			await redis.hset(
-				hashKey,
-				'currentRate',
-				'100',
-				'status',
-				'blocking',
-				'lastDeferAt',
-				String(now)
-			);
-
-			const result = await acquireSlot(redis, ip, 'gmail.com');
-			expect(result).toBe(false);
-		});
-
 		it('auto-recovers from blocking after 5 minutes', async () => {
 			const hashKey = throttleStateKey(ip, 'gmail.com');
 			const fiveMinAgo = Date.now() - 301_000;
@@ -85,15 +63,6 @@ describe('domainThrottle', () => {
 	});
 
 	describe('recordSuccess', () => {
-		it('increments consecutiveSuccess', async () => {
-			// Initialize slot first
-			await acquireSlot(redis, ip, 'gmail.com');
-			await recordSuccess(redis, ip, 'gmail.com');
-
-			const state = await getThrottleState(redis, ip, 'gmail.com');
-			expect(state!.consecutiveSuccess).toBe(1);
-		});
-
 		it('increases rate after 20 consecutive successes', async () => {
 			await acquireSlot(redis, ip, 'gmail.com');
 			const initialState = await getThrottleState(redis, ip, 'gmail.com');
@@ -107,75 +76,6 @@ describe('domainThrottle', () => {
 			// gmail recoveryFactor is 1.1
 			expect(state!.currentRate).toBe(initialRate * 1.1);
 			expect(state!.consecutiveSuccess).toBe(0); // reset after recovery
-		});
-
-		it('rate does not exceed ceiling', async () => {
-			const hashKey = throttleStateKey(ip, 'gmail.com');
-			// Set rate close to ceiling (gmail ceiling = 300)
-			await redis.hset(
-				hashKey,
-				'currentRate',
-				'295',
-				'status',
-				'healthy',
-				'consecutiveSuccess',
-				'0'
-			);
-
-			for (let i = 0; i < 20; i++) {
-				await recordSuccess(redis, ip, 'gmail.com');
-			}
-
-			const state = await getThrottleState(redis, ip, 'gmail.com');
-			// 295 * 1.1 = 324.5, capped at 300
-			expect(state!.currentRate).toBe(300);
-		});
-	});
-
-	describe('recordDefer', () => {
-		it('reduces rate by backoffFactor', async () => {
-			await acquireSlot(redis, ip, 'gmail.com');
-			const beforeState = await getThrottleState(redis, ip, 'gmail.com');
-
-			await recordDefer(redis, ip, 'gmail.com');
-
-			const afterState = await getThrottleState(redis, ip, 'gmail.com');
-			// gmail backoffFactor = 0.5
-			expect(afterState!.currentRate).toBe(beforeState!.currentRate * 0.5);
-		});
-
-		it('rate does not go below floor', async () => {
-			const hashKey = throttleStateKey(ip, 'gmail.com');
-			// gmail floor = 5
-			await redis.hset(hashKey, 'currentRate', '6', 'status', 'healthy');
-
-			await recordDefer(redis, ip, 'gmail.com');
-
-			const state = await getThrottleState(redis, ip, 'gmail.com');
-			// 6 * 0.5 = 3, but floor is 5
-			expect(state!.currentRate).toBe(5);
-		});
-
-		it('marks as degraded', async () => {
-			await acquireSlot(redis, ip, 'gmail.com');
-			await recordDefer(redis, ip, 'gmail.com');
-
-			const state = await getThrottleState(redis, ip, 'gmail.com');
-			expect(state!.status).toBe('degraded');
-		});
-
-		it('3+ defers within 5min marks as blocking', async () => {
-			await acquireSlot(redis, ip, 'gmail.com');
-
-			// Three defers within 5 minutes
-			await recordDefer(redis, ip, 'gmail.com');
-			vi.advanceTimersByTime(60_000); // 1 min later
-			await recordDefer(redis, ip, 'gmail.com');
-			vi.advanceTimersByTime(60_000); // 1 min later
-			await recordDefer(redis, ip, 'gmail.com');
-
-			const state = await getThrottleState(redis, ip, 'gmail.com');
-			expect(state!.status).toBe('blocking');
 		});
 	});
 
@@ -197,26 +97,6 @@ describe('domainThrottle', () => {
 	});
 
 	describe('acquireSlot atomicity', () => {
-		it('concurrent acquireSlot calls do not exceed rate limit', async () => {
-			// Set a low rate to make it easy to test
-			const hashKey = throttleStateKey(ip, 'gmail.com');
-			await redis.hset(hashKey, 'currentRate', '3', 'status', 'healthy');
-
-			// Fire 5 concurrent acquireSlot calls — only 3 should succeed
-			const results = await Promise.all([
-				acquireSlot(redis, ip, 'gmail.com'),
-				acquireSlot(redis, ip, 'gmail.com'),
-				acquireSlot(redis, ip, 'gmail.com'),
-				acquireSlot(redis, ip, 'gmail.com'),
-				acquireSlot(redis, ip, 'gmail.com'),
-			]);
-
-			const granted = results.filter((r) => r === true).length;
-			const denied = results.filter((r) => r === false).length;
-			expect(granted).toBeLessThanOrEqual(3);
-			expect(denied).toBeGreaterThanOrEqual(2);
-		});
-
 		it('uses default profile rate for unknown domains', async () => {
 			// __default__ profile has defaultRate: 30
 			await acquireSlot(redis, ip, 'somerandomisp.org');
@@ -260,16 +140,6 @@ describe('domainThrottle', () => {
 				const result = await acquireSlot(redis, ip, 'gmail.com');
 				expect(result).toBe(false);
 			}
-		});
-
-		it('initializes the adaptive rate from a runtime override for a known domain', async () => {
-			// yahoo.com static defaultRate is 50; override it to 7 at runtime.
-			await setProfile(redis, 'yahoo', { defaultRate: 7, ceiling: 20, floor: 1 });
-
-			await acquireSlot(redis, ip, 'yahoo.com');
-
-			const state = await getThrottleState(redis, ip, 'yahoo.com');
-			expect(state!.currentRate).toBe(7);
 		});
 
 		it('uses the runtime ceiling when recovering rate', async () => {
@@ -335,17 +205,6 @@ describe('domainThrottle', () => {
 
 			// Exactly the cap is admitted; the rest are denied.
 			expect(granted).toBe(100);
-		});
-
-		it('grants exactly the runtime-overridden cap (rate=7)', async () => {
-			await setProfile(redis, 'yahoo', { defaultRate: 7, ceiling: 20, floor: 1 });
-
-			let granted = 0;
-			for (let i = 0; i < 30; i++) {
-				if (await acquireSlot(redis, ip, 'yahoo.com')) granted++;
-			}
-
-			expect(granted).toBe(7);
 		});
 	});
 

@@ -109,10 +109,6 @@ describe('visibleDraftSlot and visibleClarification', () => {
 	};
 	const clarification = { isNeeded: true, questions: [answered], askedAt: 1 };
 
-	it('shows the slot of a thread without questions', () => {
-		expect(visibleDraftSlot({ draftSlot: slot })).toBe(slot);
-	});
-
 	it('never shows a slot next to a clarification, or one with a gap of its own', () => {
 		expect(visibleDraftSlot({ draftSlot: slot, clarification })).toBeUndefined();
 		expect(

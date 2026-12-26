@@ -250,19 +250,6 @@ describe('PostboxThreadList — deleting the open conversation', () => {
 		expect(navigateTo).not.toHaveBeenCalled();
 	});
 
-	it('follows the auto-advance setting: previous, and back to the list', async () => {
-		autoAdvance.value = 'previous';
-		let wrapper = mountList();
-		await rowFor(wrapper, 'msg-2').vm.$emit('trash');
-		expect(navigateTo).toHaveBeenLastCalledWith('/dashboard/postbox/inbox/msg-1', undefined);
-		wrapper.unmount();
-
-		autoAdvance.value = 'back-to-list';
-		wrapper = mountList();
-		await rowFor(wrapper, 'msg-2').vm.$emit('trash');
-		expect(navigateTo).toHaveBeenLastCalledWith('/dashboard/postbox/inbox', undefined);
-	});
-
 	it('goes back to the list when the open row is the last one', async () => {
 		const wrapper = mountList({ activeMessageId: 'msg-4' });
 		await rowFor(wrapper, 'msg-4').vm.$emit('trash');

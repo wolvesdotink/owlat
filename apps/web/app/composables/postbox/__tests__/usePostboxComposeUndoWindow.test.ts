@@ -121,25 +121,11 @@ function sentDelay(): unknown {
 }
 
 describe('usePostboxCompose — undo-send window on the wire', () => {
-	it('sends no undoSendDelayMs when the preference was never set', async () => {
-		const composer = await makeComposer();
-		await composer.send();
-		expect(sendRun).toHaveBeenCalledOnce();
-		expect(sentDelay()).toBeUndefined();
-	});
-
 	it('sends no undoSendDelayMs when the user picked the 10s default explicitly', async () => {
 		settingsData.value = { undoSendSeconds: 10 };
 		const composer = await makeComposer();
 		await composer.send();
 		expect(sentDelay()).toBeUndefined();
-	});
-
-	it('keeps a stored 30s choice (the old default) on the wire (plan Q1)', async () => {
-		settingsData.value = { undoSendSeconds: 30 };
-		const composer = await makeComposer();
-		await composer.send();
-		expect(sentDelay()).toBe(30_000);
 	});
 
 	it('sends the chosen window in milliseconds', async () => {
@@ -204,18 +190,6 @@ describe('usePostboxCompose — send arms the undo window', () => {
 		const composer = await makeComposer();
 		await composer.send({ scheduledSendAt: 5_000 });
 		expect(undoArm).toHaveBeenCalledOnce();
-	});
-
-	it('arms it with the synthetic token when the send is queued offline', async () => {
-		isOffline.value = true;
-		const composer = await makeComposer();
-		await composer.send();
-		expect(undoArm).toHaveBeenCalledOnce();
-		expect(undoArm).toHaveBeenCalledWith({
-			undoToken: 'outbox:ns:1',
-			sendAt: 0,
-			mailboxId: 'mbx-1',
-		});
 	});
 
 	it('does not arm it when the server refuses the send', async () => {

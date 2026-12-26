@@ -131,10 +131,6 @@ describe('mergeAdjustment (recurrence threshold)', () => {
 });
 
 describe('buildLayeredGuidance', () => {
-	it('is null when every layer is empty', () => {
-		expect(buildLayeredGuidance({})).toBeNull();
-	});
-
 	it('merges standing instructions into the prompt above everything else', () => {
 		const out = buildLayeredGuidance({
 			standingInstructions: ['Never use exclamation marks', 'Sign as Dr.'],

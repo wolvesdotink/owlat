@@ -204,12 +204,6 @@ describe('CapacitySchedulePanel', () => {
 			expect(wrapper.find(ACCEPT).text()).toBe('Send over at least 5 days');
 		});
 
-		it('is offered in German too', async () => {
-			const wrapper = await mountRefused({}, 'de');
-			expect(wrapper.find(ACCEPT).text()).toBe('Über etwa 5 Tage senden');
-			expectFullyLocalized(wrapper);
-		});
-
 		it('is not offered for a plan the send gate would refuse again', async () => {
 			const wrapper = await mountRefused({ truncated: true });
 			expect(wrapper.find(ACCEPT).exists()).toBe(false);

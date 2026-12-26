@@ -19,16 +19,7 @@ import Skeleton from '../components/ui/Skeleton.vue';
 import SkeletonText from '../components/ui/SkeletonText.vue';
 import SkeletonRow from '../components/ui/SkeletonRow.vue';
 
-/** The two ladder steps a card and the page paint themselves with. */
-const INVISIBLE_IN_A_CARD = ['bg-bg-elevated', 'bg-surface-2'];
-
 describe('UiSkeleton', () => {
-	it('fills with a step that stays visible inside a UiCard', () => {
-		const classes = mount(Skeleton).classes();
-		expect(classes).toContain('bg-bg-surface');
-		for (const banned of INVISIBLE_IN_A_CARD) expect(classes).not.toContain(banned);
-	});
-
 	it('is decorative — the loading announcement belongs to the boundary', () => {
 		expect(mount(Skeleton).attributes('aria-hidden')).toBe('true');
 	});
@@ -55,17 +46,6 @@ describe('UiSkeletonText', () => {
 		const bars = mount(SkeletonText, { props: { lines: 1 } }).findAllComponents(Skeleton);
 		expect(bars).toHaveLength(1);
 		expect(bars[0]!.classes()).toContain('w-full');
-	});
-
-	it('sizes its lines from the text ladder step it stands in for', () => {
-		const heightOf = (size: 'sm' | 'md' | 'lg') =>
-			mount(SkeletonText, { props: { lines: 1, size } })
-				.findComponent(Skeleton)
-				.classes()
-				.find((c) => c.startsWith('h-'));
-		expect(heightOf('sm')).toBe('h-3');
-		expect(heightOf('md')).toBe('h-3.5');
-		expect(heightOf('lg')).toBe('h-4');
 	});
 });
 

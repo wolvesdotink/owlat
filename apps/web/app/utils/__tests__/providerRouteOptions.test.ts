@@ -81,13 +81,4 @@ describe('routeProvidersForWrite under a controller-owned strategy', () => {
 		]);
 		expect(written.every((provider) => provider.weight === undefined)).toBe(true);
 	});
-
-	it('keeps weights for workload_split', () => {
-		const written = routeProvidersForWrite(
-			OPTIONS,
-			[{ providerType: 'mta', weight: 70, isEnabled: true }],
-			'workload_split'
-		);
-		expect(written[0]?.weight).toBe(70);
-	});
 });

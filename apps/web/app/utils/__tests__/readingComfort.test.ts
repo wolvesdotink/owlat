@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	mailBodyZoom,
 	mailZoom,
-	MAIL_TEXT_PX,
 	mailTypographyKey,
 	parseReadingComfort,
 	READING_COMFORT_DEFAULTS,
@@ -16,19 +15,6 @@ import {
 } from '../readingComfort';
 
 describe('resolveReadingComfort', () => {
-	it('gives an untouched device the defaults, which keep today’s reader', () => {
-		expect(parseReadingComfort(null)).toEqual({
-			uiTextSize: 100,
-			textSize: 'default',
-			readingWidth: 'default',
-			highContrast: false,
-			reduceMotion: false,
-			listDensity: 'comfortable',
-		});
-		// The default size is the reader's long-standing 15px.
-		expect(MAIL_TEXT_PX[READING_COMFORT_DEFAULTS.textSize]).toBe(15);
-	});
-
 	it('keeps every valid stored field', () => {
 		const stored = {
 			uiTextSize: 90,

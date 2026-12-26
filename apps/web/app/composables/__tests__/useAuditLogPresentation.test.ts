@@ -52,18 +52,6 @@ describe('useAuditLogPresentation action catalog parity', () => {
 		expect(extras, `actions not in AUDIT_ACTION_LITERALS: ${extras.join(', ')}`).toEqual([]);
 	});
 
-	it('the catalog covers all backend literals (count parity)', () => {
-		expect(grouped.length).toBe(AUDIT_ACTION_LITERALS.length);
-	});
-
-	it('every grouped action resolves to a non-empty label / icon / colour', () => {
-		for (const action of grouped) {
-			expect(t(getActionLabel(action)), `label for ${action}`).toBeTruthy();
-			expect(getActionIcon(action), `icon for ${action}`).toBeTypeOf('function');
-			expect(getActionColorClass(action), `colour for ${action}`).toBeTruthy();
-		}
-	});
-
 	it('produces no empty optgroups', () => {
 		for (const group of groups) {
 			expect(group.actions.length, `group "${group.label}" is empty`).toBeGreaterThan(0);

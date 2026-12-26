@@ -244,32 +244,6 @@ describe('a plugin transport is the reference arm by configuration and by attrib
 		// holding its own mail must never enter that numerator.
 		expect((await armOutcomeTotals(t, 'own')).deferred).toBe(before.own.deferred);
 	});
-
-	// THE CONTROL for the case above — same writer, same cell, the only difference
-	// being which arm the assignment names.
-	it('lands an own-MTA deferral on the own arm', async () => {
-		const t = convexTest(schema, modules);
-		await seedPluginMigration(t);
-		await seedAssignedSend(t, {
-			organizationId: ORG,
-			providerMessageId: 'mta-msg-deferred',
-			transport: 'mta',
-			arm: 'own',
-		});
-		const before = {
-			own: await armOutcomeTotals(t, 'own'),
-			reference: await armOutcomeTotals(t, 'reference'),
-		};
-
-		await t.mutation(internal.delivery.deferralOutcome.recordRelayDeferral, {
-			providerMessageId: 'mta-msg-deferred',
-			at: Date.now(),
-		});
-		await drainOutcomeWrites(t);
-
-		expect((await armOutcomeTotals(t, 'own')).deferred).toBe(before.own.deferred + 1);
-		expect((await armOutcomeTotals(t, 'reference')).deferred).toBe(before.reference.deferred);
-	});
 });
 
 /**

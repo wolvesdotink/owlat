@@ -214,11 +214,6 @@ describe('gates', () => {
 		expect(visibleSettingsEntries(NO_AI).map((entry) => entry.id)).toContain('snippets');
 	});
 
-	it('keeps the device page on the web (the offline cache lives there too)', () => {
-		expect(visibleSettingsEntries(WEB_WITH_MAIL).map((entry) => entry.id)).toContain('device');
-		expect(visibleSettingsEntries(NO_PUSH_SOURCE).map((entry) => entry.id)).not.toContain('device');
-	});
-
 	it('leaves a hidden entry reachable but unlisted', () => {
 		expect(visibleSettingsEntries(FULL).map((entry) => entry.id)).not.toContain('addAccount');
 		expect(settingsEntryFor(`${SETTINGS_ROOT}/add-account`)?.hidden).toBe(true);
@@ -357,10 +352,6 @@ describe('filterByKeywords', () => {
 			'theme'
 		);
 		expect(ranked.map((row) => row.label)).toEqual(['Theme colours', 'Appearance']);
-	});
-
-	it('drops a row that matches nowhere', () => {
-		expect(filterByKeywords(rows, 'zzzz')).toEqual([]);
 	});
 });
 

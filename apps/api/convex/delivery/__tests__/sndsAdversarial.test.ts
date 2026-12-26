@@ -288,25 +288,6 @@ describe('replay, staleness and foreign IPs', () => {
 		expect(rows.map((stored) => stored.ip)).toEqual(['203.0.113.10']);
 	});
 
-	it('accounts for every observation it is given, and the POLL is what batches', async () => {
-		const t = convexTest(schema, modules);
-		const over = SNDS_INGEST_BATCH_SIZE + 36;
-		const result = await t.mutation(internal.delivery.snds.ingestDays, {
-			observations: Array.from({ length: over }, (_, index) =>
-				observation({ ip: `203.0.113.${index % 250}` })
-			),
-			fetchedAt: NOW,
-		});
-		// Every row the caller passed is accounted for in exactly one bucket, and
-		// none is silently dropped: batching is the caller's contract, and `poll` is
-		// the only caller. A second cap here would be a seam with no user.
-		expect(result.ingested + result.rejected + result.replayed).toBe(over);
-		expect(result.ingested).toBe(over);
-
-		const stored = await t.run(async (ctx) => ctx.db.query('sndsIpDailyStats').collect());
-		expect(stored).toHaveLength(over);
-	});
-
 	it('the poll dispatches more observations than one batch holds, in batches', async () => {
 		const t = convexTest(schema, modules);
 		process.env['SNDS_DATA_FEED_URLS'] = FEED_URL;

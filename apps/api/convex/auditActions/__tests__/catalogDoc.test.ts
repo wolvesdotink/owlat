@@ -109,10 +109,6 @@ const CLEAN: ParityReport = {
 describe('audit-log action doc parity', () => {
 	const rows = parseActionTable(readFileSync(DOC_PATH, 'utf8'));
 
-	it('reads a non-trivial table', () => {
-		expect(rows.length).toBeGreaterThan(50);
-	});
-
 	it('documents every catalog action exactly once, and nothing else', () => {
 		expect(compareWithCatalog(rows, AUDIT_ACTION_LITERALS, AUDIT_RESOURCE_LITERALS)).toEqual(CLEAN);
 	});

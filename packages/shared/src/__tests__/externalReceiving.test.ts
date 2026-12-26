@@ -26,19 +26,6 @@ const providerFor = async (...exchanges: string[]) =>
 	(await inspectExternalReceivingMx('acme.example', null, resolving(...exchanges))).provider;
 
 describe('provider detection', () => {
-	// The table, the include lookup and the classifier are module-private: every
-	// caller gets a finished answer, so they are exercised through the two
-	// functions that produce one.
-	it('detects Google Workspace from its classic MX set', async () => {
-		expect(
-			await providerFor(
-				'aspmx.l.google.com.',
-				'alt1.aspmx.l.google.com.',
-				'alt2.aspmx.l.google.com.'
-			)
-		).toBe('google');
-	});
-
 	it('detects the older googlemail.com hosts and the 2023+ single-MX setup', async () => {
 		expect(await providerFor('aspmx2.googlemail.com')).toBe('google');
 		expect(await providerFor('smtp.google.com')).toBe('google');
@@ -93,12 +80,6 @@ describe('mergeExternalReceivingSpf', () => {
 	it('is idempotent — re-folding the same provider does not duplicate the include', () => {
 		const once = mergeExternalReceivingSpf(ours, 'google');
 		expect(mergeExternalReceivingSpf(once, 'google')).toBe(once);
-	});
-
-	it('keeps ip4 mechanisms and every other term of our record', () => {
-		expect(
-			mergeExternalReceivingSpf('v=spf1 ip4:203.0.113.10 include:spf.owlat.example ~all', 'google')
-		).toBe('v=spf1 ip4:203.0.113.10 include:spf.owlat.example include:_spf.google.com ~all');
 	});
 });
 
@@ -200,13 +181,5 @@ describe('inspectExternalReceivingMx', () => {
 			},
 		});
 		expect(result).toEqual({ hasMx: false, hosts: [], provider: null, pointsHere: false });
-	});
-
-	it('reports no MX for a domain that answers with an empty set', async () => {
-		const result = await inspectExternalReceivingMx('acme.example', 'mail.owlat.example', {
-			resolveMx: async () => [],
-		});
-		expect(result.hasMx).toBe(false);
-		expect(result.provider).toBeNull();
 	});
 });

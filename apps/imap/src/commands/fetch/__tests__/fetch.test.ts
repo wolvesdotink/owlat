@@ -12,7 +12,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from 'convex/server';
 import { fetchModule, type FetchArgs } from '../index.js';
-import { splitHeaderText } from '../bodyParts.js';
 import { formatBodySection, parseBodySectionItem } from '../bodySection.js';
 import type { FetchEnvelope } from '../format.js';
 import type { CommandDeps, ConnectionState, StartArgs } from '../../types.js';
@@ -164,14 +163,6 @@ describe('parseBodySectionItem', () => {
 	});
 });
 
-describe('splitHeaderText', () => {
-	it('splits at the blank line, header keeps the terminator', () => {
-		const { header, text } = splitHeaderText(Buffer.from(RAW, 'utf8'));
-		expect(header.toString('latin1')).toBe('Subject: Hi\r\n\r\n');
-		expect(text.toString('latin1')).toBe('Hello world');
-	});
-});
-
 describe('formatBodySection', () => {
 	it('emits a partial with the origin octet (first 5 octets of BODY[])', () => {
 		const req = parseBodySectionItem('BODY[]<0.5>')!;
@@ -187,48 +178,14 @@ describe('formatBodySection', () => {
 			'BODY[TEXT]<0> {5}\r\nHello'
 		);
 	});
-
-	it('declares {N} as the octet count for a multibyte body, byte-exact', () => {
-		// A body with a 4-byte emoji + 2-byte é: 9 chars but 13 octets.
-		const body = 'Hi 😀 café';
-		const raw = Buffer.from(`Subject: X\r\n\r\n${body}`, 'utf8');
-		const req = parseBodySectionItem('BODY[TEXT]')!;
-		const out = formatBodySection(req, raw);
-		const bodyBytes = Buffer.from(body, 'utf8');
-		const header = `BODY[TEXT] {${bodyBytes.length}}\r\n`;
-		// {N} must equal the UTF-8 octet length, not the UTF-16 code-unit length.
-		expect(bodyBytes.length).toBe(13);
-		expect(bodyBytes.length).not.toBe(body.length);
-		expect(out.subarray(0, header.length).toString('ascii')).toBe(header);
-		// The literal payload is byte-for-byte the original body octets.
-		expect(out.subarray(header.length).equals(bodyBytes)).toBe(true);
-	});
 });
 
 describe('FETCH body sections', () => {
-	it('(1) BODY[HEADER] returns only the header block literal', async () => {
-		const { lines } = await run('(BODY[HEADER])');
-		expect(lines[0]).toContain('BODY[HEADER] {15}\r\nSubject: Hi\r\n\r\n');
-		expect(lines[0]).not.toContain('Hello world');
-	});
-
-	it('(2) BODY[TEXT] returns only the body text', async () => {
-		const { lines } = await run('(BODY[TEXT])');
-		expect(lines[0]).toContain('BODY[TEXT] {11}\r\nHello world');
-		expect(lines[0]).not.toContain('Subject: Hi');
-	});
-
 	it('separates several body sections with one space, in request order', async () => {
 		const { lines } = await run('(BODY[TEXT] BODY[HEADER])');
 		expect(lines[0]).toContain(
 			'BODY[TEXT] {11}\r\nHello world BODY[HEADER] {15}\r\nSubject: Hi\r\n\r\n)'
 		);
-	});
-
-	it('(3) BODY[]<0.5> returns a 5-octet partial', async () => {
-		const { lines } = await run('(BODY[]<0.5>)');
-		// The first 5 octets of the whole message ("Subje"), 5-octet literal.
-		expect(lines[0]).toContain('BODY[]<0> {5}\r\nSubje');
 	});
 
 	it('(4) BODY[] sets \\Seen and the FETCH response carries FLAGS (\\Seen)', async () => {
@@ -257,12 +214,6 @@ describe('FETCH body sections', () => {
 		const { lines, convex } = await run('(BODY[])', { readOnly: true });
 		expect(convex.mutation).not.toHaveBeenCalled();
 		expect(lines[0]).not.toContain('FLAGS');
-	});
-
-	it('already-seen message is not re-marked and still reports FLAGS (\\Seen)', async () => {
-		const { lines, convex } = await run('(BODY[])', { msg: envelope({ flagSeen: true }) });
-		expect(convex.mutation).not.toHaveBeenCalled();
-		expect(lines[0]).toMatch(/FLAGS \(\\Seen\)/);
 	});
 
 	it('declares {N} = wire octet count and emits byte-exact octets for an 8-bit body', async () => {

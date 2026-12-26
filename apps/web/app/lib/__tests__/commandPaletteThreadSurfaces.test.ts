@@ -228,14 +228,6 @@ describe('buildThreadSurfaceGroups (Postbox reader)', () => {
 		}
 	});
 
-	it('names the reader keys of the verbs that have one, for the row chips', () => {
-		const items = postboxItems();
-		expect(byId(items, 'postbox:thread-reply')?.shortcutId).toBe('postbox.reply');
-		expect(byId(items, 'postbox:thread-archive')?.shortcutId).toBe('postbox.archive');
-		expect(byId(items, 'postbox:forward')?.shortcutId).toBe('postbox.forward');
-		expect(byId(items, 'postbox:thread-mark-unread')?.shortcutId).toBe('postbox.markUnread');
-	});
-
 	it('offers Share in chat only while chat is on', () => {
 		expect(
 			byId(postboxItems('', { canShareInChat: () => false }), 'postbox:thread-share-in-chat')

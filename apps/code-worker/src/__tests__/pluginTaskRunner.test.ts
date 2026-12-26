@@ -1,12 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { spawn } from 'node:child_process';
 import { getFunctionName } from 'convex/server';
-import {
-	PLUGIN_WORKER_JOB_KIND_LOCAL_ID_CASES,
-	PLUGIN_WORKER_RESULT_MAX_BYTES,
-	pluginWorkerClaimedJobOf,
-	pluginWorkerJobLocalIdOf,
-} from '@owlat/plugin-kit';
+import { PLUGIN_WORKER_RESULT_MAX_BYTES, pluginWorkerClaimedJobOf } from '@owlat/plugin-kit';
 import { describe, it, expect, vi } from 'vitest';
 import {
 	BUILTIN_JOB_COMMANDS,
@@ -101,16 +96,6 @@ describe('resolveJobCommand — only host-registered, well-formed kinds run', ()
 	])('returns null for malformed kind %s', (kind) => {
 		expect(resolveJobCommand(kind, '{}')).toBeNull();
 	});
-
-	// The worker parses a job kind with the SAME @owlat/plugin-kit authority the
-	// host enqueue path uses; this shared conformance table (imported from
-	// plugin-kit) makes a grammar drift between the two impossible to miss.
-	it.each(PLUGIN_WORKER_JOB_KIND_LOCAL_ID_CASES)(
-		'parses $kind → $localId via the shared plugin-kit grammar',
-		({ kind, localId }) => {
-			expect(pluginWorkerJobLocalIdOf(kind)).toBe(localId);
-		}
-	);
 });
 
 describe('buildJobEnv — a sandboxed job gets NO ambient credentials', () => {

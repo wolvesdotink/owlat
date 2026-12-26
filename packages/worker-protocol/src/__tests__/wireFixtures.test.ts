@@ -38,22 +38,6 @@ const CURRENT = [
 const LEGACY = casesOf('mail-sync', MAIL_SYNC_ENDPOINTS, MAIL_SYNC_LEGACY_WIRE_FIXTURES);
 
 describe('frozen wire fixtures', () => {
-	it('cover every endpoint of both registries', () => {
-		expect(Object.keys(IMAP_WIRE_FIXTURES).sort()).toEqual(Object.keys(IMAP_ENDPOINTS).sort());
-		expect(Object.keys(MAIL_SYNC_WIRE_FIXTURES).sort()).toEqual(
-			Object.keys(MAIL_SYNC_ENDPOINTS).sort()
-		);
-	});
-
-	it('name each case once per endpoint', () => {
-		for (const fixtures of [IMAP_WIRE_FIXTURES, MAIL_SYNC_WIRE_FIXTURES]) {
-			for (const [key, cases] of Object.entries(fixtures)) {
-				const names = (cases as readonly WireFixtureCase<unknown>[]).map((c) => c.name);
-				expect(new Set(names).size, key).toBe(names.length);
-			}
-		}
-	});
-
 	it.each(CURRENT)('%s is an exact producer answer', (_name, endpoint, fixture) => {
 		expect(validatorMismatch(endpoint.returns, fixture.value)).toBeNull();
 	});

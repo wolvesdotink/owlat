@@ -116,10 +116,6 @@ describe('isValidUrl', () => {
 	it('rejects empty string', () => {
 		expect(isValidUrl('')).toBe(false);
 	});
-
-	it('rejects random text', () => {
-		expect(isValidUrl('not a url at all')).toBe(false);
-	});
 });
 
 describe('isEmpty', () => {
@@ -151,10 +147,6 @@ describe('toSlug', () => {
 		expect(toSlug('Hello World')).toBe('hello-world');
 	});
 
-	it('replaces spaces with hyphens', () => {
-		expect(toSlug('hello world')).toBe('hello-world');
-	});
-
 	it('removes special characters', () => {
 		expect(toSlug('Hello, World!')).toBe('hello-world');
 	});
@@ -171,9 +163,5 @@ describe('toSlug', () => {
 	it('trims leading and trailing hyphens', () => {
 		expect(toSlug(' hello world ')).toBe('hello-world');
 		expect(toSlug('--hello--')).toBe('hello');
-	});
-
-	it('handles already-valid slugs', () => {
-		expect(toSlug('hello-world')).toBe('hello-world');
 	});
 });

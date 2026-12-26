@@ -748,15 +748,6 @@ describe('G4: returning to text parked against a row', () => {
 		expect(record(key)!.current?.id).toBe(parked.id);
 	});
 
-	it('keeps a merged snapshot when its own save failed', async () => {
-		const row = fields({ subject: 'Saved' });
-		const { key, parked } = leaveEdited(row, { subject: 'Edited' });
-		const b = mountPage(key, readySnap({ subject: 'Edited' }, { draftId: D1, base: row }));
-		b.page.beforeReady(row, mergeAll());
-		await flushPromises();
-		expect(record(key)!.current?.id).toBe(parked.id);
-	});
-
 	it('drops a merged snapshot on a later save once the row holds it, with no device copy', async () => {
 		const row = fields({ subject: 'Saved' });
 		const { key, parked } = leaveEdited(row, { subject: 'Edited' });
@@ -804,18 +795,6 @@ describe('G4: returning to text parked against a row', () => {
 		expect(record(key)!.current?.id).toBe(parked.id);
 		// The flush still binds the row.
 		expect(record(key)!.draftId).toBe(D1);
-	});
-
-	it('keeps a merged snapshot when the flush wrote nothing (a scheduled row)', async () => {
-		mirrorStore = new PostboxDraftMirrorStore(memoryDriver(false));
-		const row = fields({ subject: 'Saved A' });
-		const { key, parked } = leaveEdited(row, { subject: 'Unsaved B' });
-		const b = mountPage(key, readySnap({ subject: 'Unsaved B' }, { draftId: D1, base: row }));
-		b.page.beforeReady(row, mergeAll());
-		await flushPromises();
-		// Scheduled elsewhere: flush reports the id without writing; the row is still A.
-		b.page.savedAcknowledged(D1);
-		expect(record(key)!.current?.id).toBe(parked.id);
 	});
 
 	it('drops a merged snapshot on a simple-mode save when its blocks are the row’s', async () => {

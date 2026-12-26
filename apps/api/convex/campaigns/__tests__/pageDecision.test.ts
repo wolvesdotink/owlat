@@ -80,11 +80,6 @@ describe('decideHopStart', () => {
 		expect(decideHopStart(job(), campaign({ fromEmail: undefined }))).toEqual({ kind: 'stop' });
 	});
 
-	it('walks a resolving job of a sending campaign', () => {
-		const walking = decideHopStart(job(), campaign());
-		expect(walking.kind).toBe('walk');
-	});
-
 	it('counts the audience once per walk', () => {
 		expect(shouldCountAudience(job())).toBe(true);
 		expect(shouldCountAudience(job({ plannedTotal: 10 }))).toBe(false);

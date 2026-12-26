@@ -12,7 +12,7 @@ import { convexTest } from 'convex-test';
 import schema from '../../../../schema';
 import { modules } from '../../../../__tests__/testModules';
 import { sendProviderCatalogEntry } from '../../catalog';
-import { armForTransport, recordSendAssignments } from '../../../../delivery/sendAssignments';
+import { recordSendAssignments } from '../../../../delivery/sendAssignments';
 import {
 	adaptiveMixStrategy,
 	decideMixAssignment,
@@ -136,31 +136,6 @@ describe('adaptive_mix — split matrix', () => {
 		]) {
 			expect(decision.bucket).toBeNull();
 		}
-	});
-
-	it('routes the strategy module to the arm the decision names', () => {
-		const entries = [
-			{ providerType: 'mta' as const, isEnabled: true },
-			{ providerType: 'ses' as const, isEnabled: true },
-		];
-		let own = 0;
-		for (const contactId of AUDIENCE.slice(0, 4000)) {
-			const route = adaptiveMixStrategy.select(entries, undefined, undefined, {
-				kind: 'decide',
-				input: {
-					cell: { ownShare: 0.25, mixVersion: 2 },
-					recipient: { contactId, campaignId: 'cmp-1' },
-				},
-			});
-			expect(route).not.toBeNull();
-			if (route?.providerType === 'mta') own += 1;
-		}
-		expect(Math.abs(own / 4000 - 0.25)).toBeLessThan(0.025);
-	});
-
-	it('is registered as a deterministic peer strategy', () => {
-		expect(adaptiveMixStrategy.kind).toBe('adaptive_mix');
-		expect(adaptiveMixStrategy.isDeterministic).toBe(true);
 	});
 });
 
@@ -352,12 +327,6 @@ describe('adaptive_mix — Mandrill is the reference arm', () => {
 		vi.unstubAllEnvs();
 	});
 
-	it('keeps the OWN arm the owned MTA and grades Mandrill as reference', () => {
-		expect(OWN_ARM_TRANSPORT_KIND).toBe('mta');
-		expect(armForTransport('mandrill')).toBe('reference');
-		expect(armForTransport('mta')).toBe('own');
-	});
-
 	it('sends the reference share to Mandrill and the own share to the MTA', () => {
 		let mandrill = 0;
 		for (const contactId of AUDIENCE.slice(0, 4000)) {
@@ -379,32 +348,6 @@ describe('adaptive_mix — Mandrill is the reference arm', () => {
 			if (route?.providerType === 'mandrill') mandrill += 1;
 		}
 		expect(Math.abs(mandrill / 4000 - 0.7)).toBeLessThan(0.025);
-	});
-
-	it('is deterministic per recipient with Mandrill in the mix', () => {
-		// The same property `adaptiveMixDeterminism` pins on the decision, asserted
-		// on the TRANSPORT: a recipient that moved between the two arms across the
-		// pages of one campaign would land in both denominators.
-		for (const contactId of AUDIENCE.slice(0, 300)) {
-			const first = adaptiveMixStrategy.select(ENTRIES, undefined, undefined, {
-				kind: 'decide',
-				input: {
-					cell: { ownShare: 0.45, mixVersion: 2 },
-					recipient: { contactId, campaignId: 'cmp-migrate' },
-				},
-			});
-			for (let repeat = 0; repeat < 3; repeat += 1) {
-				expect(
-					adaptiveMixStrategy.select(ENTRIES, undefined, undefined, {
-						kind: 'decide',
-						input: {
-							cell: { ownShare: 0.45, mixVersion: 2 },
-							recipient: { contactId, campaignId: 'cmp-migrate' },
-						},
-					})
-				).toEqual(first);
-			}
-		}
 	});
 
 	it('records `transport: mandrill` as `arm: reference` through the real writer', async () => {

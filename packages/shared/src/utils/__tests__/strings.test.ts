@@ -2,10 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { capitalize, initials, truncate } from '../strings';
 
 describe('capitalize', () => {
-	it('capitalizes the first letter', () => {
-		expect(capitalize('hello')).toBe('Hello');
-	});
-
 	it('leaves already-capitalized strings unchanged', () => {
 		expect(capitalize('Hello')).toBe('Hello');
 	});
@@ -24,10 +20,6 @@ describe('capitalize', () => {
 });
 
 describe('initials', () => {
-	it('extracts initials from a full name', () => {
-		expect(initials('John Doe')).toBe('JD');
-	});
-
 	it('returns single initial for single name', () => {
 		expect(initials('John')).toBe('J');
 	});

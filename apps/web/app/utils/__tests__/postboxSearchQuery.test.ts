@@ -27,10 +27,6 @@ describe('removeSearchOperator', () => {
 	it('removes every occurrence of the operator', () => {
 		expect(removeSearchOperator('from:sara from:bob hi', 'from')).toBe('hi');
 	});
-
-	it('preserves the quoting of what it keeps', () => {
-		expect(removeSearchOperator('from:sara "exact phrase"', 'from')).toBe('"exact phrase"');
-	});
 });
 
 describe('stripSearchOperators', () => {

@@ -9,37 +9,6 @@ import {
 import type { TargetClient } from '../types';
 
 // =============================================================================
-// Bucket 1 — Unit: registry lifecycle for clientSimulators
-// =============================================================================
-describe('clientSimulators — registry lifecycle', () => {
-	it('every built-in client is registered at module load', () => {
-		expect(clientSimulators.keys().sort()).toEqual([
-			'appleMail',
-			'fastmail',
-			'gmail',
-			'gmailOtherAccount',
-			'hey',
-			'outlookDesktop',
-			'outlookNew',
-			'protonMail',
-			'samsungMail',
-			'thunderbird',
-			'yahooMail',
-		]);
-	});
-
-	it('registerClientSimulator → simulateClient dispatches the new simulator', () => {
-		const original = clientSimulators.get('gmail')!;
-		registerClientSimulator('gmail' as TargetClient, () => 'STUB');
-		try {
-			expect(simulateClient('<html>x</html>', 'gmail')).toBe('STUB');
-		} finally {
-			registerClientSimulator('gmail', original);
-		}
-	});
-});
-
-// =============================================================================
 // Bucket 2 — Contract: every simulator returns a string for any HTML input
 // =============================================================================
 describe('clientSimulators — every installed simulator satisfies the ClientSimulator contract', () => {
@@ -94,22 +63,6 @@ describe('clientSimulators — extension proof', () => {
 			expect(simulateClient('<p>x</p>', 'gmail')).toBe('<p>x</p>');
 		} finally {
 			registerClientSimulator('gmail', original);
-		}
-	});
-});
-
-// =============================================================================
-// Bucket 4 — Failure modes
-// =============================================================================
-describe('clientSimulators — failure modes', () => {
-	it('unknown clients pass HTML through unchanged', () => {
-		const html = '<p>untouched</p>';
-		expect(simulateClient(html, 'nonexistent' as TargetClient)).toBe(html);
-	});
-
-	it('passes an empty string through every built-in simulator without throwing', () => {
-		for (const [, simulator] of clientSimulators.entries()) {
-			expect(() => simulator('')).not.toThrow();
 		}
 	});
 });

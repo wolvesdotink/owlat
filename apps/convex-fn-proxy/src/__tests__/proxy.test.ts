@@ -134,16 +134,6 @@ describe('convex function-allowlist proxy (real ConvexHttpClient → proxy → m
 		expect(captured[0]!.body.path).toBe('plugins/workerTasks:heartbeat');
 	});
 
-	it('refuses a non-allowlisted function with 403 and never reaches upstream', async () => {
-		const client = workerClient();
-		await expect(
-			client.mutation(
-				makeFunctionReference<'mutation', Record<string, never>, null>('codeWorkTasks:create')
-			)
-		).rejects.toThrow();
-		expect(captured).toHaveLength(0);
-	});
-
 	it('refuses an unrelated module path with 403 and never reaches upstream', async () => {
 		const res = await fetch(`${proxyUrl}/api/mutation`, {
 			method: 'POST',

@@ -8,34 +8,6 @@ import { diffPropertyValues, useContactDetail } from '../useContactDetail';
 const { t } = createTestI18n().global;
 
 describe('useContactDetail.diffPropertyValues', () => {
-	it('sets a property that gained a value', () => {
-		const result = diffPropertyValues(['p1'], { p1: 'Acme' }, { p1: '' });
-		expect(result.toSet).toEqual([{ propertyId: 'p1', value: 'Acme' }]);
-		expect(result.toRemove).toEqual([]);
-	});
-
-	it('sets a property whose value changed', () => {
-		const result = diffPropertyValues(['p1'], { p1: 'Globex' }, { p1: 'Acme' });
-		expect(result.toSet).toEqual([{ propertyId: 'p1', value: 'Globex' }]);
-		expect(result.toRemove).toEqual([]);
-	});
-
-	it('removes a property that was cleared', () => {
-		const result = diffPropertyValues(['p1'], { p1: '' }, { p1: 'Acme' });
-		expect(result.toSet).toEqual([]);
-		expect(result.toRemove).toEqual(['p1']);
-	});
-
-	it('skips unchanged properties', () => {
-		const result = diffPropertyValues(
-			['p1', 'p2'],
-			{ p1: 'Acme', p2: 'gold' },
-			{ p1: 'Acme', p2: 'gold' }
-		);
-		expect(result.toSet).toEqual([]);
-		expect(result.toRemove).toEqual([]);
-	});
-
 	it('treats whitespace-only edits as empty (no-op when already unset)', () => {
 		const result = diffPropertyValues(['p1'], { p1: '   ' }, { p1: '' });
 		expect(result.toSet).toEqual([]);

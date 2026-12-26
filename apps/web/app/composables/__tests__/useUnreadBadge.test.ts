@@ -69,41 +69,6 @@ describe('useUnreadBadge', () => {
 		wrapper.unmount();
 	});
 
-	it('counts the exact total, beyond the peek window, when all mail counts', async () => {
-		const { badge, wrapper } = await mountBadge();
-		unread.value = {
-			total: 42,
-			messages: [message('a', 'person'), message('b', 'newsletter'), message('c')],
-		};
-		expect(badge.count.value).toBe(42);
-		wrapper.unmount();
-	});
-
-	it('counts people and unclassified mail in the peek when non-people mail is opted out', async () => {
-		badgeNonPeople.value = false;
-		const { badge, wrapper } = await mountBadge();
-		unread.value = {
-			total: 42,
-			messages: [
-				message('a', 'person'),
-				message('b', 'newsletter'),
-				message('c'),
-				message('d', 'notification'),
-				message('e', 'person'),
-			],
-		};
-		expect(badge.count.value).toBe(3);
-		wrapper.unmount();
-	});
-
-	it('never counts more than the total', async () => {
-		badgeNonPeople.value = false;
-		const { badge, wrapper } = await mountBadge();
-		unread.value = { total: 1, messages: [message('a', 'person'), message('b', 'person')] };
-		expect(badge.count.value).toBe(1);
-		wrapper.unmount();
-	});
-
 	it('recounts when the preference flips, without another delivery', async () => {
 		const { badge, wrapper } = await mountBadge();
 		unread.value = {

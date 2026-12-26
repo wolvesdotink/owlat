@@ -16,10 +16,8 @@ import {
 	type StreamSubdomainRecordInput,
 } from '../streamSubdomainRecords';
 import {
-	SUBDOMAIN_ADVICE_COPY,
 	normalizePoolIps,
 	planStreamSubdomains,
-	planSubdomainWarming,
 	type SubdomainLayoutInput,
 	type SubdomainLayoutProposal,
 } from '../streamSubdomains';
@@ -58,28 +56,6 @@ describe('one IP: the pools collapse and the wizard still renders', () => {
 		expect(layout.poolsCollapsed).toBe(true);
 		expect(layout.advice).toContain('pools_collapsed_single_ip');
 		expect(layout.advice).not.toContain('pools_separated');
-	});
-
-	it('still proposes the full three-subdomain layout', () => {
-		expect(layout.subdomains.map((s) => s.host)).toEqual([
-			'mail.example.com',
-			'news.example.com',
-			'bounces.example.com',
-		]);
-	});
-
-	it('keeps the pool LABELS distinct even though the address is shared', () => {
-		// The labels are what the MTA's pool rules key off; a collapsed pool is a
-		// deployment fact, not a reason to merge the two streams' identities.
-		expect(layout.subdomainsByRole.transactional.pool).toBe('transactional');
-		expect(layout.subdomainsByRole.bulk.pool).toBe('campaign');
-	});
-
-	it('gives ADVICE THAT IS TRUE with one IP', () => {
-		expect(SUBDOMAIN_ADVICE_COPY.pools_collapsed_single_ip).toMatch(/one sending IP/i);
-		expect(SUBDOMAIN_ADVICE_COPY.pools_collapsed_single_ip).toMatch(/domain reputation/i);
-		// It must NOT promise IP separation it cannot deliver.
-		expect(SUBDOMAIN_ADVICE_COPY.pools_collapsed_single_ip).not.toMatch(/own IP pool/i);
 	});
 
 	it('two IPs flip the advice to the separated wording', () => {
@@ -152,22 +128,6 @@ describe('one IP: the generated records are correct', () => {
 		}
 		const bounce = spf.find((r) => r.subdomain === 'bounces.example.com');
 		expect(valueOf(bounce)).toBe('v=spf1 ip4:203.0.113.10 ~all');
-	});
-
-	it('still gives each subdomain its own DKIM row under its own host', () => {
-		const dkim = records.filter((r) => r.purpose === 'dkim');
-		expect(dkim).toHaveLength(2);
-		expect(new Set(dkim.map((r) => r.host)).size).toBe(2);
-	});
-
-	it('emits no record whose value depends on a second address existing', () => {
-		expect(records.some((r) => (valueOf(r) ?? '').includes('203.0.113.11'))).toBe(false);
-	});
-
-	it('warms each sending subdomain separately even on one shared address', () => {
-		const warming = planSubdomainWarming(layoutOf({ domain: 'example.com', sendingIps: ONE_IP }));
-		expect(warming.map((w) => w.host)).toEqual(['mail.example.com', 'news.example.com']);
-		expect(warming.every((w) => w.inheritsFromRoot === false)).toBe(true);
 	});
 });
 

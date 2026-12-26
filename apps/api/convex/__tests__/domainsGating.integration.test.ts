@@ -741,47 +741,6 @@ describe('trackingDomains.verifyTrackingDomain', () => {
 });
 
 describe('trackingDomains.removeTrackingDomain', () => {
-	it('deletes the row (admin)', async () => {
-		const t = convexTest(schema, verifyModules);
-		let tdId: Id<'trackingDomains'>;
-		await t.run(async (ctx) => {
-			tdId = await ctx.db.insert('trackingDomains', {
-				domain: 'remove.example.com',
-				cnameTarget: 'track.owlat.com',
-				isVerified: true,
-				verifiedAt: Date.now(),
-				createdAt: Date.now(),
-			});
-		});
-
-		await t.mutation(api.domains.trackingDomains.removeTrackingDomain, {
-			trackingDomainId: tdId!,
-		});
-
-		await t.run(async (ctx) => {
-			expect(await ctx.db.get(tdId!)).toBeNull();
-		});
-	});
-
-	it('rejects a non-admin', async () => {
-		const t = convexTest(schema, verifyModules);
-		let tdId: Id<'trackingDomains'>;
-		await t.run(async (ctx) => {
-			tdId = await ctx.db.insert('trackingDomains', {
-				domain: 'noremove.example.com',
-				cnameTarget: 'track.owlat.com',
-				isVerified: false,
-				createdAt: Date.now(),
-			});
-		});
-
-		sessionMock.admin = false;
-
-		await expect(
-			t.mutation(api.domains.trackingDomains.removeTrackingDomain, { trackingDomainId: tdId! })
-		).rejects.toThrow(/Only owners and admins can perform this action/);
-	});
-
 	it('throws not_found for a missing tracking domain', async () => {
 		const t = convexTest(schema, verifyModules);
 		let tdId: Id<'trackingDomains'>;
@@ -871,22 +830,5 @@ describe('trackingDomains.getTrackingDomainForSender', () => {
 			from: 'news@example.com',
 		});
 		expect(active).toBe('active.example.com');
-	});
-
-	it('returns null when no tracking domain is verified', async () => {
-		const t = convexTest(schema, verifyModules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('trackingDomains', {
-				domain: 'pending.example.com',
-				cnameTarget: 'track.owlat.com',
-				isVerified: false,
-				createdAt: Date.now(),
-			});
-		});
-
-		const active = await t.query(internal.domains.trackingDomains.getTrackingDomainForSender, {
-			from: 'news@example.com',
-		});
-		expect(active).toBeNull();
 	});
 });

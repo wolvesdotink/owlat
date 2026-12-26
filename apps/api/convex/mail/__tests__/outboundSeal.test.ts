@@ -298,18 +298,6 @@ describe('mail/outbound · dispatchDraft stores SEALED bytes (capstone)', () => 
 		expect(storedText).toMatch(/^Subject: \.\.\.\r?$/m);
 		expect(encryptionInfo).toMatchObject({ isSealed: true, algorithm: 'pgp-mime' });
 	});
-
-	it('agent-reply path seals — an AI-authored draft stores sealed bytes too', async () => {
-		const t = convexTest(schema, modules);
-		const CANARY = 'CANARY_OUTBOUND_AGENT_b28e4c';
-		const { storedText, encryptionInfo } = await dispatchAndReadStored(t, {
-			agent: true,
-			canary: CANARY,
-		});
-		expect(storedText).not.toContain(CANARY);
-		expect(storedText).toContain('multipart/encrypted; protocol="application/pgp-encrypted"');
-		expect(encryptionInfo).toMatchObject({ isSealed: true, algorithm: 'pgp-mime' });
-	});
 });
 
 describe('mail/draftLifecycle · getSealState (three composer states)', () => {

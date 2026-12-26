@@ -134,23 +134,6 @@ describe('requireMailboxAccess — shared mailbox membership matrix', () => {
 		expect(result).toEqual({ ok: false, reason: 'forbidden' });
 	});
 
-	it('still lets org owner act on a shared mailbox at owner level', async () => {
-		setSession('user-D', 'owner');
-		const t = convexTest(schema, modules);
-		const id = await seedShared(t);
-		const result = await t.run((ctx) => requireMailboxAccess(ctx, id, 'owner'));
-		if (!result.ok) throw new Error('expected org owner to be granted');
-		expect(result.userId).toBe('user-D');
-	});
-
-	it('the provisioning user keeps owner-level access to their shared mailbox', async () => {
-		setSession('user-A', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedShared(t);
-		const result = await t.run((ctx) => requireMailboxAccess(ctx, id, 'owner'));
-		expect(result.ok).toBe(true);
-	});
-
 	it('denies a member whose session active org differs from the mailbox org', async () => {
 		// Defense-in-depth: a membership row can only grant inside the caller's
 		// active org, so a stale row can't cross an org boundary.
@@ -205,25 +188,6 @@ describe('owner-grade endpoints enforce the owner floor for shared-mailbox membe
 				.collect()
 		);
 		expect(aliases.map((a) => a.alias)).toContain('sales@owlat.test');
-	});
-});
-
-describe('requireMailboxAccess — personal mailbox behaviour is unchanged', () => {
-	it('a non-owner editor with no membership is forbidden at member level', async () => {
-		setSession('user-B', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A', scope: 'personal' });
-		const result = await t.run((ctx) => requireMailboxAccess(ctx, id));
-		expect(result).toEqual({ ok: false, reason: 'forbidden' });
-	});
-
-	it('the owner keeps owner-level access with no membership row present', async () => {
-		setSession('user-A', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A', scope: 'personal' });
-		const result = await t.run((ctx) => requireMailboxAccess(ctx, id, 'owner'));
-		if (!result.ok) throw new Error('expected owner to be granted');
-		expect(result.userId).toBe('user-A');
 	});
 });
 

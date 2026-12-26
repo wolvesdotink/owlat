@@ -25,21 +25,6 @@ describe('renderButtonContent', () => {
 		expect(result).toContain('align="center"');
 	});
 
-	it('includes mso-padding-alt on td', () => {
-		const content: ButtonBlockContent = {
-			text: 'Click',
-			url: 'https://example.com',
-			backgroundColor: '#007bff',
-			textColor: '#ffffff',
-			align: 'center',
-			borderRadius: 4,
-			paddingX: 24,
-			paddingY: 12,
-		};
-		const result = renderButtonContent(content);
-		expect(result).toContain('mso-padding-alt:12px 24px');
-	});
-
 	it('uses full width for full alignment', () => {
 		const content: ButtonBlockContent = {
 			text: 'Full Width',

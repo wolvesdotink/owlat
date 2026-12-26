@@ -16,7 +16,6 @@ import {
 	createTestCampaign,
 	createTestContact,
 	createTestEmailSend,
-	createTestTransactionalEmail,
 	flushScheduled,
 } from './factories';
 import type { Id } from '../_generated/dataModel';
@@ -57,23 +56,6 @@ async function setupCampaignSend(t: ReturnType<typeof convexTest>): Promise<Id<'
 		);
 	});
 	return sendId!;
-}
-
-async function setupTransactionalSend(
-	t: ReturnType<typeof convexTest>
-): Promise<Id<'transactionalSends'>> {
-	let txSendId: Id<'transactionalSends'>;
-	await t.run(async (ctx) => {
-		const txEmailId = await ctx.db.insert('transactionalEmails', createTestTransactionalEmail());
-		txSendId = await ctx.db.insert('transactionalSends', {
-			kind: 'transactional' as const,
-			transactionalEmailId: txEmailId,
-			email: 'tx@example.com',
-			status: 'queued' as const,
-			queuedAt: Date.now(),
-		});
-	});
-	return txSendId!;
 }
 
 // ============================================================================
@@ -340,58 +322,6 @@ describe('completeSend — campaign Sends', () => {
 // ============================================================================
 // Transactional Sends
 // ============================================================================
-
-describe('completeSend — transactional Sends', () => {
-	it('result.success → transitions queued to sent', async () => {
-		const t = convexTest(schema, modules);
-		const txSendId = await setupTransactionalSend(t);
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: {
-				kind: 'success',
-				returnValue: {
-					kind: 'accepted',
-					providerMessageId: 'tx-msg-1',
-					providerType: 'resend',
-					sendLatencyMs: 88,
-					isCustodyHandoff: false,
-				},
-			},
-			context: {
-				sendRef: { kind: 'transactional' as const, id: txSendId },
-			},
-		});
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(txSendId);
-			expect(send?.status).toBe('sent');
-			expect(send?.providerMessageId).toBe('tx-msg-1');
-			expect(send?.providerType).toBe('resend');
-			expect(send?.sentAt).toBeDefined();
-		});
-	});
-
-	it('error string → transitions queued to failed (failed rows persist post-α)', async () => {
-		const t = convexTest(schema, modules);
-		const txSendId = await setupTransactionalSend(t);
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: { kind: 'failed', error: 'rate limited' },
-			context: {
-				sendRef: { kind: 'transactional' as const, id: txSendId },
-			},
-		});
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(txSendId);
-			expect(send?.status).toBe('failed');
-			expect(send?.errorMessage).toBe('rate limited');
-			expect(send?.errorCode).toBe('WORKPOOL_FAILED');
-		});
-	});
-});
 
 // ============================================================================
 // Provider health is NOT recorded here

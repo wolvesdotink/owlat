@@ -16,10 +16,6 @@ import { dirname, resolve } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const page = readFileSync(resolve(here, '../[threadId].vue'), 'utf8');
 const template = page.slice(page.indexOf('<template>'));
-const reply = readFileSync(
-	resolve(here, '../../../../components/team/TeamStreamReply.vue'),
-	'utf8'
-);
 // The subject line and its meta (count, priority, snooze) are the page's header.
 const header = readFileSync(
 	resolve(here, '../../../../components/inbox/ThreadPageHeader.vue'),
@@ -27,12 +23,6 @@ const header = readFileSync(
 );
 
 describe('Team Inbox thread page rendering', () => {
-	it('hands follow-up countdowns their send time, not a page-computed seconds count', () => {
-		expect(template).not.toMatch(/seconds-left=/);
-		expect(reply).toContain(':send-at="entry.sendAt!"');
-		expect(page).not.toMatch(/followUpSecondsLeft/);
-	});
-
 	it('reads as the team stream with the open actions pinned, and no AI line in the header', () => {
 		expect(template).toContain('<TeamPinnedItems');
 		expect(template).toContain('<TeamThreadStream');

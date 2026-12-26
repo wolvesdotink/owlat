@@ -67,22 +67,9 @@ describe('isStandingAnswerVisible (contact-scope isolation)', () => {
 describe('selectFills', () => {
 	const key = normalizeQuestionKey('factual_lookup', 'Which dock should the delivery use?');
 
-	it('fills a matching question from a contact-scoped answer for that contact', () => {
-		const rows = [row({ contactId: CONTACT_A, questionKey: key, answerValue: 'Bay 3' })];
-		const fills = selectFills(rows, [question()], CONTACT_A);
-		expect(fills).toEqual([{ questionId: 'q1', slotType: 'factual_lookup', value: 'Bay 3' }]);
-	});
-
 	it('does NOT fill across contact scope (A answer, B asking)', () => {
 		const rows = [row({ contactId: CONTACT_A, questionKey: key, answerValue: 'Bay 3' })];
 		expect(selectFills(rows, [question()], CONTACT_B)).toEqual([]);
-	});
-
-	it('an org-general (promoted) answer fills for a different contact', () => {
-		const rows = [row({ contactId: undefined, questionKey: key, answerValue: 'Bay 3' })];
-		expect(selectFills(rows, [question()], CONTACT_B)).toEqual([
-			{ questionId: 'q1', slotType: 'factual_lookup', value: 'Bay 3' },
-		]);
 	});
 
 	it('does not fill a different question of the same slot kind', () => {

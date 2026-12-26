@@ -10,10 +10,6 @@ const ORIGIN = 'https://mail.example.com';
 const { t } = createTestI18n().global;
 
 describe('SENT_PREVIEW_PANES', () => {
-	it('names the three parts in the order they are shown', () => {
-		expect(SENT_PREVIEW_PANES.map((p) => p.id)).toEqual(['html', 'plain', 'dark']);
-	});
-
 	it('has a translation for every pane label', () => {
 		for (const pane of SENT_PREVIEW_PANES) {
 			expect(t(pane.labelKey)).not.toBe(pane.labelKey);

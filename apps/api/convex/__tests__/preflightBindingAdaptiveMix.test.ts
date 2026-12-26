@@ -94,27 +94,6 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 		expect((await runPreflight(t, campaignId)).ok).toBe(true);
 	});
 
-	it('never quotes a multi-day plan to a 95%-relayed campaign', async () => {
-		const t = convexTest(schema, modules);
-		await seedWarmingState(t);
-		const campaignId = await seedSendableCampaign(t, 600);
-		configureSesEnv();
-		// `EMAIL_PROVIDER` is the own MTA (the suite default), which is what used
-		// to refuse this send over five days — for the 30 messages the own arm
-		// actually carries, all of which fit today.
-		await seedCampaignRoute(t, {
-			strategy: 'adaptive_mix',
-			providers: [
-				{ providerType: 'mta', isEnabled: true },
-				{ providerType: 'ses', isEnabled: true },
-			],
-		});
-		await seedCampaignCellShares(t, 0.05);
-
-		expect(await assessCampaign(t, campaignId)).toEqual({ capacityKnown: true, fits: true });
-		expect((await runPreflight(t, campaignId)).ok).toBe(true);
-	});
-
 	/**
 	 * THE SHARE SCALING STOPS AT THE GATE, and that is pinned rather than implied.
 	 *

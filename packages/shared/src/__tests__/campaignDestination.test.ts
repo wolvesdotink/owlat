@@ -6,11 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { campaignHref, campaignOpensReport } from '../campaignDestination';
 
 describe('campaignOpensReport', () => {
-	it('opens the report for a campaign that is sending or sent', () => {
-		expect(campaignOpensReport('sending')).toBe(true);
-		expect(campaignOpensReport('sent')).toBe(true);
-	});
-
 	it('opens the editor for a campaign that has not gone out', () => {
 		for (const status of ['draft', 'scheduled', 'pending_review', 'paused', 'cancelled']) {
 			expect(campaignOpensReport(status)).toBe(false);

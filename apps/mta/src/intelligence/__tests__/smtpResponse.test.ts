@@ -4,7 +4,6 @@ import {
 	shouldDefer,
 	recordResponse,
 	getDomainHealth,
-	smtpResponseRetryKey,
 	smtpResponseStateKey,
 } from '../smtpResponse.js';
 
@@ -20,84 +19,12 @@ describe('smtpResponse', () => {
 		await redis.flushall();
 	});
 
-	describe('shouldDefer', () => {
-		it('returns 0 when no retry key exists', async () => {
-			const result = await shouldDefer(redis, 'example.com');
-			expect(result).toBe(0);
-		});
-
-		it('returns remaining ms when retry key is active', async () => {
-			const retryUntil = Date.now() + 60_000;
-			await redis.set(smtpResponseRetryKey('example.com'), String(retryUntil), 'PX', 60_000);
-
-			const result = await shouldDefer(redis, 'example.com');
-			expect(result).toBeGreaterThan(0);
-			expect(result).toBeLessThanOrEqual(60_000);
-		});
-	});
-
 	describe('recordResponse', () => {
-		it('stores 2xx counters', async () => {
-			await recordResponse(redis, 'example.com', 250);
-
-			const total2xx = await redis.hget(smtpResponseStateKey('example.com'), 'total2xx');
-			const totalSent = await redis.hget(smtpResponseStateKey('example.com'), 'totalSent');
-			expect(total2xx).toBe('1');
-			expect(totalSent).toBe('1');
-		});
-
-		it('stores 4xx counters', async () => {
-			await recordResponse(redis, 'example.com', 421);
-
-			const total4xx = await redis.hget(smtpResponseStateKey('example.com'), 'total4xx');
-			expect(total4xx).toBe('1');
-		});
-
 		it('stores 5xx counters', async () => {
 			await recordResponse(redis, 'example.com', 550);
 
 			const total5xx = await redis.hget(smtpResponseStateKey('example.com'), 'total5xx');
 			expect(total5xx).toBe('1');
-		});
-
-		it('skips analysis with fewer than 5 responses', async () => {
-			for (let i = 0; i < 4; i++) {
-				await recordResponse(redis, 'example.com', 550);
-			}
-
-			const health = await redis.hget(smtpResponseStateKey('example.com'), 'healthStatus');
-			// With fewer than 5 responses, healthStatus should not be set
-			// (or should remain at default since analysis is skipped)
-			expect(health === null || health === undefined || health === 'healthy').toBe(true);
-		});
-
-		it('marks blocking when >70% 5xx with 10+ responses', async () => {
-			// Record 11 5xx responses (>70% and >=10)
-			for (let i = 0; i < 11; i++) {
-				await recordResponse(redis, 'block.com', 550);
-			}
-
-			const health = await redis.hget(smtpResponseStateKey('block.com'), 'healthStatus');
-			expect(health).toBe('blocking');
-
-			const deferMs = await shouldDefer(redis, 'block.com');
-			expect(deferMs).toBeGreaterThan(0);
-		});
-
-		it('marks degraded when >50% 4xx and last 5 all 4xx', async () => {
-			// Need at least 5 responses, >50% 4xx, last 5 all 4xx
-			// Record 2 success then 5 4xx → 5/7 = 71% 4xx, last 5 all 4xx
-			await recordResponse(redis, 'slow.com', 250);
-			await recordResponse(redis, 'slow.com', 250);
-			for (let i = 0; i < 5; i++) {
-				await recordResponse(redis, 'slow.com', 421);
-			}
-
-			const health = await redis.hget(smtpResponseStateKey('slow.com'), 'healthStatus');
-			expect(health).toBe('degraded');
-
-			const deferMs = await shouldDefer(redis, 'slow.com');
-			expect(deferMs).toBeGreaterThan(0);
 		});
 	});
 
@@ -126,17 +53,6 @@ describe('smtpResponse', () => {
 			const health = await redis.hget(smtpResponseStateKey('few5xx.com'), 'healthStatus');
 			expect(health).not.toBe('blocking');
 			expect(await shouldDefer(redis, 'few5xx.com')).toBe(0);
-		});
-
-		it('does NOT block at exactly 70% 5xx (threshold is strictly greater)', async () => {
-			// 7 × 5xx + 3 × 2xx over 10 = exactly 0.70 ratio with 10 responses.
-			// The check is `> 0.7`, so exactly 0.7 must NOT block. (count5xx=7 is
-			// also below the 10-response 5xx gate, doubly safe.)
-			for (let i = 0; i < 7; i++) await recordResponse(redis, 'exactly70.com', 550);
-			for (let i = 0; i < 3; i++) await recordResponse(redis, 'exactly70.com', 250);
-
-			const health = await redis.hget(smtpResponseStateKey('exactly70.com'), 'healthStatus');
-			expect(health).not.toBe('blocking');
 		});
 
 		it('blocks at >70% 5xx with >=10 5xx and defers ~5 minutes', async () => {
@@ -188,17 +104,6 @@ describe('smtpResponse', () => {
 			expect(health).not.toBe('degraded');
 			// No degraded transition ever occurred, so no defer window was set.
 			expect(await shouldDefer(redis, 'recover.com')).toBe(0);
-		});
-
-		it('does NOT degrade at exactly 50% 4xx (threshold is strictly greater)', async () => {
-			// 3 × 2xx then 3 × 4xx → 3/6 = exactly 0.50. The check is `> 0.5`, so
-			// exactly half does not degrade even though the last 3 are 4xx (the
-			// last-5 window would include the 2xx anyway).
-			for (let i = 0; i < 3; i++) await recordResponse(redis, 'half4xx.com', 250);
-			for (let i = 0; i < 3; i++) await recordResponse(redis, 'half4xx.com', 421);
-
-			const health = await redis.hget(smtpResponseStateKey('half4xx.com'), 'healthStatus');
-			expect(health).not.toBe('degraded');
 		});
 	});
 

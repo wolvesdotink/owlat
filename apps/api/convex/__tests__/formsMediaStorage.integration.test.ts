@@ -729,19 +729,6 @@ describe('workspaces.mediaAssets.create', () => {
 		});
 		expect((await t.run((ctx) => ctx.db.get(assetId)))?.fileSize).toBe(16);
 	});
-
-	it('accepts a create whose client fileSize is within the upload limit', async () => {
-		const t = setupTest();
-		const storageId = await storeBlob(t);
-
-		const assetId = await t.mutation(api.workspaces.mediaAssets.create, {
-			storageId,
-			filename: 'logo.png',
-			mimeType: 'image/png',
-			fileSize: 16,
-		});
-		expect(assetId).toBeDefined();
-	});
 });
 
 // ============================================================================

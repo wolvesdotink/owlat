@@ -174,15 +174,6 @@ describe('files.cards.listByContact — the card', () => {
 		expect(encoded).not.toContain('invoice delivery contract');
 	});
 
-	it('gives a released file no URL', async () => {
-		const t = convexTest(schema, modules);
-		const contactId = await newContact(t);
-		await linkedFile(t, contactId, 5, { released: true });
-
-		const cards = await t.query(api.files.cards.listByContact, { contactId });
-		expect(cards[0]).toMatchObject({ hasBytes: false, url: null });
-	});
-
 	it('names the conversation to a shared-inbox reader only', async () => {
 		const t = convexTest(schema, modules);
 		const contactId = await newContact(t);

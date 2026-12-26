@@ -116,33 +116,6 @@ describe('queue delay contract', () => {
 		expect(await redis.zrange(DELAYED_KEY, '0', '-1')).toEqual([]);
 	});
 
-	it('cannot run a defer ladder faster than its delays', async () => {
-		let current = await reserveRoot();
-
-		// Each rung commits its successor and completes, exactly as the dispatch
-		// handler does. With the delay honoured the ladder stops after one rung
-		// and waits for the promoter; without it, this loop is the 1000-per-
-		// second runaway that filled Redis.
-		for (let rung = 1; rung <= 5; rung++) {
-			await queue.add({
-				groupId: GROUP,
-				data: { rung },
-				jobId: `rung-${rung}`,
-				delay: 60_000,
-			});
-			const chained = await queue.completeAndReserveNextWithMetadata(
-				current,
-				GROUP,
-				null,
-				completionMeta()
-			);
-			if (!chained) break;
-			current = chained.id;
-		}
-
-		expect(await redis.zrange(DELAYED_KEY, '0', '-1')).toEqual(['rung-1']);
-	});
-
 	/** Leave a `:delayed` member behind with its payload already gone. */
 	async function orphanDelayedMember(jobId: string, dueAt: number) {
 		await queue.add({ groupId: GROUP, data: { rung: 1 }, jobId, delay: 60_000 });
@@ -278,22 +251,5 @@ describe('queue delay contract', () => {
 
 		await queue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'after-restart' });
 		expect(await redis.hget(jobStatusKey('after-restart'), 'id')).toBe('after-restart');
-	});
-
-	it('wedges on NOSCRIPT without the recovery — the failure this guards', async () => {
-		const bare = new RedisMock();
-		const bareServer = withLuaScripting(bare);
-		const bareQueue = new Queue<Payload>({
-			redis: bare as never,
-			namespace: NAMESPACE,
-			maxAttempts: 5,
-		});
-		await bareQueue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'before-restart' });
-
-		bareServer.restart();
-
-		await expect(
-			bareQueue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'after-restart' })
-		).rejects.toThrow('NOSCRIPT');
 	});
 });

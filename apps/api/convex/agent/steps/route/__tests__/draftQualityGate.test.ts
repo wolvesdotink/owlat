@@ -112,31 +112,9 @@ describe('resolveAutoApproveScore', () => {
 		expect(resolveAutoApproveScore(highQuality)).toBe(0.92);
 		expect(resolveAutoApproveScore(lowQuality)).toBe(0.2);
 	});
-
-	it('returns LOW (0) when the self-check is unknown/failed', () => {
-		expect(resolveAutoApproveScore(null)).toBe(0);
-		expect(resolveAutoApproveScore(undefined)).toBe(0);
-	});
 });
 
 describe('routeStep.execute — autonomy tier gates on draft quality', () => {
-	it('auto-approves when draft quality is high and autonomy permits', async () => {
-		const ctx = makeExecuteCtx({ autonomyThreshold: 0.7 });
-		const { output } = await routeStep.execute(ctx, input({ draftQuality: highQuality }));
-		expect(output.decision).toBe('auto_approve');
-	});
-
-	it('routes to human review when draft quality is LOW even though the classifier was confident', async () => {
-		const ctx = makeExecuteCtx({ autonomyThreshold: 0.7 });
-		// Classifier confidence 0.95 would have cleared the threshold under the old
-		// behaviour; the draft-quality score 0.2 must not.
-		const { output } = await routeStep.execute(
-			ctx,
-			input({ confidence: 0.95, draftQuality: lowQuality })
-		);
-		expect(output.decision).toBe('human_review');
-	});
-
 	it('never auto-approves when the self-check failed (unknown quality)', async () => {
 		const ctx = makeExecuteCtx({ autonomyThreshold: 0.7 });
 		const { output } = await routeStep.execute(

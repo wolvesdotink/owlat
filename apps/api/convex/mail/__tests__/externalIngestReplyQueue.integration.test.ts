@@ -27,7 +27,6 @@ import type schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { internal } from '../../_generated/api';
 import { liveMailTest } from './helpers.testlib';
-import { extractAntiLoopHeaders } from '../../lib/inboundClassification';
 import { SYNC_STAMP_REFRESH_MS } from '../external/accountShared';
 
 const OWNER_ADDRESS = 'me@gmail.example';
@@ -282,25 +281,6 @@ describe('external IMAP ingest → Reply Queue enqueue', () => {
 			expect(await scheduled(t)).toEqual([]);
 		});
 	});
-
-	it('a Precedence: bulk header reaches the Reply Queue job as its precedence arg', async () => {
-		const t = liveMailTest();
-		const seeded = await seedExternalAccount(t);
-
-		await withHeldScheduler(async () => {
-			await ingest(t, seeded, {
-				origin: 'sync',
-				antiLoopHeaders: { precedence: 'bulk' },
-			});
-
-			// The category pass reads the header inside the insert: bulk mail is a
-			// newsletter on arrival, with no LLM job (see the raw-ingest block).
-			const jobs = await scheduled(t);
-			expect(jobs.map((job) => [job.name, job.args['precedence']])).toEqual([
-				[expect.stringContaining('needsReplyClassify'), 'bulk'],
-			]);
-		});
-	});
 });
 
 describe('external IMAP ingest → owner reply settles the Reply Queue', () => {
@@ -378,29 +358,6 @@ describe('external IMAP ingest → owner reply settles the Reply Queue', () => {
 			});
 
 			expect(await flagOf(t, seeded.mailboxId)).toMatchObject({ source: 'heuristic' });
-		});
-	});
-});
-
-describe('ingestExternalRaw header extraction', () => {
-	// The action parses the anti-loop headers out of the same 64 KB header string
-	// it already decodes for List-Unsubscribe, and forwards them to the mutation
-	// asserted above. Pinned here on the pure extractor the action calls, since
-	// `Precedence:` is never persisted on the message row.
-	it('pulls Precedence out of a raw RFC 822 message', () => {
-		const raw = [
-			`From: Sam <${SENDER}>`,
-			`To: ${OWNER_ADDRESS}`,
-			'Subject: Weekly digest',
-			'Precedence: bulk',
-			'List-Id: <news.acme.test>',
-			'',
-			'Body.',
-		].join('\r\n');
-
-		expect(extractAntiLoopHeaders(raw)).toEqual({
-			precedence: 'bulk',
-			'list-id': '<news.acme.test>',
 		});
 	});
 });

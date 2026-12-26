@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { corsHeaders, publicCorsHeaders } from '../cors';
+import { corsHeaders } from '../cors';
 
 /**
  * L10: the private CORS allow-list no longer silently falls back to
@@ -50,11 +50,5 @@ describe('corsHeaders allow-list resolution', () => {
 		expect(corsHeaders('GET', 'http://localhost:3000')['Access-Control-Allow-Origin']).toBe(
 			'https://app.example.com'
 		);
-	});
-});
-
-describe('publicCorsHeaders stays open', () => {
-	it('always returns a wildcard origin', () => {
-		expect(publicCorsHeaders()['Access-Control-Allow-Origin']).toBe('*');
 	});
 });

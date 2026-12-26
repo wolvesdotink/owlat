@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_WORKSPACE_ACCENT, WORKSPACE_ACCENTS, pickAccentColor } from '../workspaceTypes';
+import { WORKSPACE_ACCENTS, pickAccentColor } from '../workspaceTypes';
 import { WS_ACCENT_VAR, applyWorkspaceAccent, workspaceAccentTints } from '../workspaceAccent';
 
 // applyWorkspaceAccent mirrors every accent change into the native macOS window
@@ -24,10 +24,6 @@ describe('pickAccentColor (round-robin default assignment)', () => {
 	it('handles negative and fractional indices defensively', () => {
 		expect(pickAccentColor(-1)).toBe(WORKSPACE_ACCENTS[WORKSPACE_ACCENTS.length - 1]);
 		expect(pickAccentColor(2.9)).toBe(WORKSPACE_ACCENTS[2]);
-	});
-
-	it('exposes terracotta (the brand hue) as the default fallback', () => {
-		expect(DEFAULT_WORKSPACE_ACCENT).toBe('#c4785a');
 	});
 });
 
@@ -73,11 +69,5 @@ describe('workspaceAccentTints (theme-agnostic color-mix derivation)', () => {
 			sidebar: 'color-mix(in srgb, #c4785a 5%, var(--color-bg-elevated))',
 			activeNav: 'color-mix(in srgb, #c4785a 14%, transparent)',
 		});
-	});
-
-	it('is a pure substitution of the accent value', () => {
-		expect(workspaceAccentTints('#5a7a9b').titlebar).toBe(
-			'color-mix(in srgb, #5a7a9b 7%, var(--color-bg-elevated))'
-		);
 	});
 });

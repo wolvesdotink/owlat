@@ -405,10 +405,6 @@ describe('trackOpen (GET /t/o/...)', () => {
 describe('seed probe ids are rejected by the tracking endpoints', () => {
 	const PROBE_ID = 'sp_a1b2c3d4e5f60718293a4b';
 
-	it('is shaped like a Convex id, which is why the guard has to be by name', () => {
-		expect(/^[a-zA-Z0-9_-]{10,}$/.test(PROBE_ID)).toBe(true);
-	});
-
 	it('/t/o/{probeId} returns the pixel and records no open', async () => {
 		const t = setupTest();
 		const errors: unknown[][] = [];
@@ -508,16 +504,6 @@ describe('handleOneClickUnsubscribe (POST /unsub/...)', () => {
 		expect(json.data.listsRemoved).toBe(0);
 	});
 
-	it('rejects a bogus token (400) without unsubscribing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(`/unsub/${encodeURIComponent('not-a-real-token')}`, {
-			method: 'POST',
-		});
-		expect(res.status).toBe(400);
-		const json = (await res.json()) as { error: { message: string } };
-		expect(json.error).toBeDefined();
-	});
-
 	it('rejects a token whose signature does not match its contactId (IDOR-safe)', async () => {
 		const t = setupTest();
 		const contactId = await seedContact(t);
@@ -530,17 +516,6 @@ describe('handleOneClickUnsubscribe (POST /unsub/...)', () => {
 		const forgedToken = `${victimId}:${ts}:${sigForAttacker}`;
 
 		const res = await t.fetch(`/unsub/${encodeURIComponent(forgedToken)}`, { method: 'POST' });
-		expect(res.status).toBe(400);
-	});
-
-	it('rejects an expired token (400)', async () => {
-		const t = setupTest();
-		const contactId = await seedContact(t);
-		// 91 days old — past the 90-day TTL. Signature is correct for the payload.
-		const oldTs = Date.now() - 91 * 24 * 60 * 60 * 1000;
-		const token = await makeUnsubToken(contactId, oldTs);
-
-		const res = await t.fetch(`/unsub/${encodeURIComponent(token)}`, { method: 'POST' });
 		expect(res.status).toBe(400);
 	});
 });

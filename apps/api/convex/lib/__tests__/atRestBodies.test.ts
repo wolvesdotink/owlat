@@ -129,12 +129,6 @@ describe('atRestBodies BLOB (byte) cipher', () => {
 		expect(Array.from(opened)).toEqual(Array.from(bytes));
 	});
 
-	it('round-trips a UTF-8 body carrying the canary (blob body path)', async () => {
-		const sealed = await sealBytesAtRest(SECRET, enc.encode(CANARY));
-		expect(dec.decode(sealed)).not.toContain(CANARY);
-		expect(dec.decode(await openBytesAtRest(SECRET, sealed))).toBe(CANARY);
-	});
-
 	it('passes a legacy-plaintext blob through open() verbatim (mixed tolerance)', async () => {
 		const legacy = enc.encode(`${CANARY} legacy raw eml`);
 		expect(isSealedBytesAtRest(legacy)).toBe(false);

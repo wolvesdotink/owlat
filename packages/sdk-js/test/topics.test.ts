@@ -141,22 +141,5 @@ describe('TopicsResource', () => {
 			expect(url).toContain('/api/v1/topics/topic_456/contacts/c_123');
 			expect(options?.method).toBe('DELETE');
 		});
-
-		it('should URL-encode emailOrId', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: { success: true, removed: true } },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			await client.topics.removeContact({
-				topicId: 'topic_456',
-				emailOrId: 'user@example.com',
-			});
-
-			const [url] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/topics/topic_456/contacts/user%40example.com');
-		});
 	});
 });

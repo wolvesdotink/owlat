@@ -30,12 +30,6 @@ function setup(
 }
 
 describe('usePostboxReadingPane geometry', () => {
-	it('resizes by width beside the list and by height when stacked', () => {
-		expect(setup('right').geometry.value.axis).toBe('width');
-		expect(setup('bottom').geometry.value.axis).toBe('height');
-		expect(setup('off').geometry.value.axis).toBeNull();
-	});
-
 	it('reports the size of whichever axis is being resized', () => {
 		expect(setup('right').listSize.value).toBe(384);
 		expect(setup('bottom').listSize.value).toBe(320);

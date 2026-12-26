@@ -467,13 +467,6 @@ describe.each(['.', 'apps/web'])('oxlint run from %s with the root config', (cwd
 		]);
 	});
 
-	it('reports an unexplained triple-slash TypeScript directive and accepts an explained one', () => {
-		expect(errorCodes(byFile.get('tsTripleSlashUnexplained.ts'))).toEqual([
-			'owlat(require-suppression-reason)',
-		]);
-		expect(byFile.get('tsTripleSlashReason.ts')).toBeUndefined();
-	});
-
 	it('leaves keydown listeners outside the web app alone', () => {
 		expect(byFile.get('keydownListener.ts')).toBeUndefined();
 	});

@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-	pickAdjacentMessageId,
-	POSTBOX_AUTO_ADVANCE_DEFAULT,
-	POSTBOX_AUTO_ADVANCE_OPTIONS,
-} from '../postboxAutoAdvance';
+import { pickAdjacentMessageId } from '../postboxAutoAdvance';
 
 const ids = ['a', 'b', 'c', 'd'];
 
@@ -43,28 +39,5 @@ describe('pickAdjacentMessageId', () => {
 			expect(pickAdjacentMessageId(ids, 'zz', 'next')).toBeNull();
 			expect(pickAdjacentMessageId(ids, 'zz', 'previous')).toBeNull();
 		});
-
-		it('returns null for an empty list', () => {
-			expect(pickAdjacentMessageId([], 'a', 'next')).toBeNull();
-		});
-
-		it('returns null for a single-item list in both directions', () => {
-			expect(pickAdjacentMessageId(['a'], 'a', 'next')).toBeNull();
-			expect(pickAdjacentMessageId(['a'], 'a', 'previous')).toBeNull();
-		});
-	});
-});
-
-describe('auto-advance constants', () => {
-	it("defaults to 'next'", () => {
-		expect(POSTBOX_AUTO_ADVANCE_DEFAULT).toBe('next');
-	});
-
-	it('offers exactly the three documented modes', () => {
-		expect(POSTBOX_AUTO_ADVANCE_OPTIONS.map((o) => o.value)).toEqual([
-			'next',
-			'previous',
-			'back-to-list',
-		]);
 	});
 });

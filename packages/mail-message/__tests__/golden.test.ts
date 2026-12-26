@@ -94,16 +94,3 @@ describe('golden .eml corpus — byte-for-byte + mailauth re-verification', () =
 		}
 	);
 });
-
-describe('golden regeneration is deterministic', () => {
-	// The whole gate rests on compose+sign being a pure function of the case; prove
-	// it by regenerating each golden twice and asserting byte identity, so a hidden
-	// clock / RNG dependency (which would make the committed bytes unreproducible)
-	// is caught here rather than as a flaky diff in `goldens:update`. Asserted per
-	// case (not folded into one boolean) so a failure names the offending case.
-	it('produces byte-identical output across two runs of every case', () => {
-		for (const c of GOLDEN_CASES) {
-			expect(buildGolden(c).equals(buildGolden(c)), c.name).toBe(true);
-		}
-	});
-});

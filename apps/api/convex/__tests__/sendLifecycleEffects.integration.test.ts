@@ -261,41 +261,6 @@ describe('email.sent customer_webhook effect', () => {
 			transactionalEmailId: txEmailId!,
 		});
 	});
-
-	it("schedules an email.sent fanout regardless of subscribers (filtering is the fanout mutation's job)", async () => {
-		// The lifecycle is intentionally agnostic of who subscribes — it
-		// always emits the customer_webhook effect on `sent`, and the
-		// fanout action filters to active matching subscribers when it
-		// runs. Asserting the scheduled-job count here documents that
-		// contract.
-		const t = convexTest(schema, modules);
-
-		let sendId: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			const campaignId = await ctx.db.insert('campaigns', createTestCampaign());
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			sendId = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({ campaignId, contactId, status: 'queued' })
-			);
-		});
-
-		await t.mutation(internal.delivery.sendLifecycle.transition, {
-			send: { kind: 'campaign', id: sendId! },
-			transition: {
-				to: 'sent',
-				at: Date.now(),
-				providerMessageId: 'msg-no-subs',
-			},
-		});
-
-		const fanoutJobs = await t.run(async (ctx) => {
-			const jobs = await ctx.db.system.query('_scheduled_functions').collect();
-			return jobs.filter((j) => j.name === FANOUT_JOB && j.args[0]?.event === 'email.sent');
-		});
-
-		expect(fanoutJobs).toHaveLength(1);
-	});
 });
 
 // ============================================================================

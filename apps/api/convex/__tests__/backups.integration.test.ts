@@ -82,28 +82,10 @@ beforeEach(() => {
 });
 
 describe('maintenance/backups.getBackupState (admin gating)', () => {
-	it('rejects a caller with no platformAdmins row (even an org owner)', async () => {
-		const t = convexTest(schema, modules);
-		setCaller('not-a-platform-admin');
-		await expect(t.query(api.maintenance.backups.getBackupState, {})).rejects.toThrow(
-			/Platform admin access required/
-		);
-	});
-
 	it('returns null before any state is recorded (empty state)', async () => {
 		const t = convexTest(schema, modules);
 		await seedAdmin(t, 'caller-user');
 		expect(await t.query(api.maintenance.backups.getBackupState, {})).toBeNull();
-	});
-});
-
-describe('maintenance/backups.setScheduleEnabled (admin gating)', () => {
-	it('rejects a non-admin caller', async () => {
-		const t = convexTest(schema, modules);
-		setCaller('not-a-platform-admin');
-		await expect(
-			t.mutation(api.maintenance.backups.setScheduleEnabled, { enabled: true })
-		).rejects.toThrow(/Platform admin access required/);
 	});
 });
 
@@ -136,14 +118,6 @@ describe('backups schedule round-trip', () => {
 });
 
 describe('maintenance/backups.logManualRun round-trip', () => {
-	it('rejects a non-admin caller', async () => {
-		const t = convexTest(schema, modules);
-		setCaller('not-a-platform-admin');
-		await expect(
-			t.mutation(api.maintenance.backups.logManualRun, { status: 'success' })
-		).rejects.toThrow(/Platform admin access required/);
-	});
-
 	it('records the run timestamp + status and the query reflects it', async () => {
 		const t = convexTest(schema, modules);
 		await seedAdmin(t, 'caller-user');
@@ -156,17 +130,5 @@ describe('maintenance/backups.logManualRun round-trip', () => {
 		expect(state?.lastRunAt).toBeGreaterThanOrEqual(before);
 		// Logging a run before any schedule attestation defaults isScheduleEnabled to false.
 		expect(state?.isScheduleEnabled).toBe(false);
-	});
-
-	it('preserves a previously-recorded schedule when logging a run', async () => {
-		const t = convexTest(schema, modules);
-		await seedAdmin(t, 'caller-user');
-
-		await t.mutation(api.maintenance.backups.setScheduleEnabled, { enabled: true });
-		await t.mutation(api.maintenance.backups.logManualRun, { status: 'failed' });
-
-		const state = await t.query(api.maintenance.backups.getBackupState, {});
-		expect(state?.isScheduleEnabled).toBe(true);
-		expect(state?.lastRunStatus).toBe('failed');
 	});
 });

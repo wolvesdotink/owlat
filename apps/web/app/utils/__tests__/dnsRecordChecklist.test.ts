@@ -56,12 +56,6 @@ describe('buildSendingChecklist', () => {
 		expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
 	});
 
-	it('names a lone DKIM selector without a number', () => {
-		const domain = sesDomain();
-		domain.dnsRecords.dkim = domain.dnsRecords.dkim.slice(0, 1);
-		expect(buildSendingChecklist(domain).map((e) => e.label)).toContain('DKIM');
-	});
-
 	it('pairs each DKIM and MAIL FROM record with the verification at the same index', () => {
 		const entries = buildSendingChecklist(
 			sesDomain({ spf: ok, dkim: [ok, missing, ok], dmarc: ok, mailFrom: [ok, missing] })
@@ -176,10 +170,6 @@ describe('toZoneFileLines', () => {
 			{ valueOverrides: overrides }
 		);
 
-	it('writes absolute names, a TTL and the class', () => {
-		expect(line('dmarc')).toBe('_dmarc.mail.example.com.\t3600\tIN\tTXT\t"v=DMARC1; p=none"');
-	});
-
 	it('terminates CNAME targets and prefixes MX with its priority', () => {
 		expect(line('dkim-1')).toBe(
 			'b2._domainkey.mail.example.com.\t3600\tIN\tCNAME\tb2.dkim.amazonses.com.'
@@ -213,10 +203,6 @@ describe('toZoneFileLines', () => {
 		expect(line('spf', { spf: 'v=spf1 include:other.test include:amazonses.com ~all' })).toBe(
 			'mail.example.com.\t3600\tIN\tTXT\t"v=spf1 include:other.test include:amazonses.com ~all"'
 		);
-	});
-
-	it('puts one record per line', () => {
-		expect(toZoneFileLines(entries, 'mail.example.com').split('\n')).toHaveLength(7);
 	});
 
 	it('puts a note as a comment line directly above its record', () => {

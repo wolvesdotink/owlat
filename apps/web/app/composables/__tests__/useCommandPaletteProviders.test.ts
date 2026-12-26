@@ -213,19 +213,6 @@ describe('verbs', () => {
 		);
 	});
 
-	it('says the mail check failed when mail-sync did not take it', async () => {
-		action = vi.fn(async () => ({ status: 'failed' }));
-		const { actionItems } = await providers();
-
-		byId(actionItems.value, 'verb:check-mail')?.run();
-		await vi.waitFor(() => expect(showToast).toHaveBeenCalled());
-
-		expect(showToast).toHaveBeenCalledWith(
-			"Couldn't check for new mail. Try again in a moment.",
-			'error'
-		);
-	});
-
 	it('offers no mail check without personal mail', async () => {
 		disabledFlags = ['postbox', 'mail.external'];
 		const { actionItems } = await providers();

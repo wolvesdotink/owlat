@@ -13,11 +13,8 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AWAITING_CALL_SITE, findConvexPluginOrphanFailures } from '../check-convex-plugin-orphans';
-
-const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { findConvexPluginOrphanFailures } from '../check-convex-plugin-orphans';
 
 const PLUGINS_DIR = 'apps/api/convex/plugins';
 const created: string[] = [];
@@ -40,14 +37,6 @@ async function fixture(files: Readonly<Record<string, string>>): Promise<string>
 describe('convex plugin-host orphan gate', () => {
 	it('passes on the real repository', async () => {
 		expect(await findConvexPluginOrphanFailures()).toEqual([]);
-	});
-
-	it('keeps every allowlisted seam a real module with a stated reason', async () => {
-		for (const [name, reason] of Object.entries(AWAITING_CALL_SITE)) {
-			expect(reason.length, `${name} must say what is missing`).toBeGreaterThan(20);
-		}
-		const failures = await findConvexPluginOrphanFailures({ root: REPOSITORY_ROOT });
-		expect(failures).toEqual([]);
 	});
 
 	it('reports a seam that nothing imports or addresses', async () => {

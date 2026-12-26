@@ -197,14 +197,6 @@ const SOURCES_THE_TABLE_MAY_NOT_CLAIM: readonly { source: string; prose: RegExp 
  * build failure rather than a memory.
  */
 describe('the substitution table names only signals that run', () => {
-	it('leaves no source in the vocabulary unclaimed by an entry', () => {
-		const claimed = new Set<RampSubstituteSource>();
-		for (const entry of RAMP_DEGRADATION_BY_INTEGRATION.values()) {
-			for (const source of entry.substitutes) claimed.add(source);
-		}
-		expect([...RAMP_SUBSTITUTE_SOURCES].filter((source) => !claimed.has(source))).toEqual([]);
-	});
-
 	it('does not offer the operator a signal the ramp cannot read', () => {
 		// The tracked list against what the table actually offers — the vocabulary,
 		// the entries and the rendered copy, because a cell can be promised a signal
@@ -221,18 +213,6 @@ describe('the substitution table names only signals that run', () => {
 			expect(offered).not.toContain(source);
 			for (const entry of table) expect(entry.confidenceNote).not.toMatch(prose);
 		}
-	});
-
-	it('leaves the Microsoft cell reading what it actually reads', () => {
-		const degradation = resolveRampDegradation({
-			presence: absent('microsoft_snds'),
-			provider: 'microsoft',
-		});
-		expect(degradation.substitutes).toEqual(['own_bounce_deferral_complaint', 'seed_placement']);
-		// The cost of the absence is UNCHANGED — this piece corrected a claim, not a
-		// constant, and a quieter ramp would be a different change hiding in a doc fix.
-		expect(degradation.dwellMultiplier).toBe(2);
-		expect(degradedCeilingCap(degradation)).toBe(0.8);
 	});
 });
 

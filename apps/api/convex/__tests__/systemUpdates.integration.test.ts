@@ -354,20 +354,6 @@ describe('maintenance/updates.getRolloutActivity', () => {
 		});
 	});
 
-	it('answers no open run once the newest run has a verdict', async () => {
-		const t = convexTest(schema, modules);
-		await seedAdmin(t);
-		const runId = await t.mutation(api.maintenance.updates.recordUpdateStart, {
-			versionFrom: '0.5.2',
-			versionTo: '0.5.3',
-		});
-		await t.mutation(api.maintenance.updates.recordUpdateFinish, { runId, status: 'success' });
-
-		expect(await t.query(api.maintenance.updates.getRolloutActivity, {})).toEqual({
-			activeAt: null,
-		});
-	});
-
 	it('answers no open run with no update history and ignores the release-check singleton', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) =>

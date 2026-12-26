@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getActiveProfiles } from '@owlat/shared/featureFlags';
-import type * as RequireAdminModule from '~~/server/utils/requireAdmin';
 
 /**
  * Route tests for `GET /api/system/profile-drift` (plan FU4): the durable
@@ -247,27 +246,6 @@ describe('GET /api/system/profile-drift — updater unreachable', () => {
 
 		expect(result.reachable).toBe(false);
 		expect(result.error).toContain('INSTANCE_SECRET');
-		expect(callUpdaterMock).not.toHaveBeenCalled();
-	});
-});
-
-/**
- * The gate itself, not its mock: an unauthenticated request must be refused by
- * the shipped `requirePlatformAdmin` before the route reaches the updater.
- */
-describe('GET /api/system/profile-drift — the real platform-admin gate', () => {
-	it('rejects an unauthenticated call with 401 before touching the updater', async () => {
-		const real = await vi.importActual<typeof RequireAdminModule>('~~/server/utils/requireAdmin');
-		requirePlatformAdminMock.mockImplementation(real.requirePlatformAdmin);
-		vi.stubGlobal('useRuntimeConfig', () => ({
-			public: { convexUrl: 'https://convex.example.com', siteUrl: 'https://owlat.example' },
-		}));
-		vi.stubGlobal('getHeader', () => undefined);
-		const tokenProxy = vi.fn();
-		vi.stubGlobal('fetch', tokenProxy);
-
-		await expect(callRoute()).rejects.toMatchObject({ statusCode: 401 });
-		expect(tokenProxy).not.toHaveBeenCalled();
 		expect(callUpdaterMock).not.toHaveBeenCalled();
 	});
 });

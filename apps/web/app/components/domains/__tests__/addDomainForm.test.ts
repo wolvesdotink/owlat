@@ -197,22 +197,6 @@ describe('AddDomainForm — paste-a-full-domain round-trip (shared PSL)', () => 
 });
 
 describe('AddDomainForm — submit', () => {
-	it('emits the composed single domain string', async () => {
-		const w = mountForm();
-		await domainInput(w).setValue('example.com');
-		await subInput(w).setValue('mail');
-		await w.get('form').trigger('submit');
-		expect(w.emitted('submit')).toBeTruthy();
-		expect(w.emitted('submit')![0]).toEqual([
-			{
-				domain: 'mail.example.com',
-				returnPathHost: null,
-				receivingMode: 'owlat',
-				externalReceivingProvider: null,
-			},
-		]);
-	});
-
 	it('emits the apex domain when no subdomain is set', async () => {
 		const w = mountForm();
 		await domainInput(w).setValue('example.com');

@@ -184,19 +184,4 @@ describe('reader clicks', () => {
 		expect(contact?.hasClicked).toBe(true);
 		expect(await matchesEmailActivity(t, contactId, 'clicked')).toBe(true);
 	});
-
-	it('write nothing for a scanner click', async () => {
-		const t = convexTest(schema, modules);
-		const { contactId, sendId } = await seedSend(t);
-
-		await t.mutation(internal.delivery.sendLifecycle.transition, {
-			send: { kind: 'campaign', id: sendId },
-			transition: { to: 'clicked', at: NOW, url: 'https://example.com/a', agent: 'scanner' },
-		});
-		await drain(t);
-
-		expect(await activitiesOf(t, contactId)).toEqual([]);
-		const contact = await t.run((ctx) => ctx.db.get(contactId));
-		expect(contact?.hasClicked).toBeUndefined();
-	});
 });

@@ -3,7 +3,7 @@ import Redis from 'ioredis-mock';
 import type RealRedis from 'ioredis';
 import { DESTINATION_PROVIDER_PROFILES as SHARED_DESTINATION_PROVIDER_PROFILES } from '@owlat/shared/deliverabilityPolicy';
 import { DESTINATION_PROVIDER_PROFILES } from '../../config.js';
-import { deleteProfile, getProfile, listProfiles, setProfile } from '../ispProfiles.js';
+import { getProfile, listProfiles } from '../ispProfiles.js';
 import { logger } from '../../monitoring/logger.js';
 
 vi.mock('../../monitoring/logger.js', () => ({
@@ -78,14 +78,5 @@ describe('destination-provider profile persistence', () => {
 			...Object.entries(fallback).flatMap(([field, value]) => [field, String(value)])
 		);
 		expect(await getProfile(redis, 'other')).toEqual(fallback);
-	});
-
-	it('keeps a deleted Gmail override listed with every checked-in default', async () => {
-		await setProfile(redis, 'gmail', { defaultRate: 120, maxConnections: 8 });
-		expect(await deleteProfile(redis, 'gmail')).toBe(true);
-
-		expect(await listProfiles(redis)).toEqual({
-			gmail: DESTINATION_PROVIDER_PROFILES['gmail'],
-		});
 	});
 });

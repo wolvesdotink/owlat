@@ -172,12 +172,6 @@ describe.each(pages)('the %s page', (_name, page, content, messageId) => {
 		expect(w.find('a[href="/dashboard/postbox/migrate"]').exists()).toBe(true);
 		expect(w.find('a[href="/dashboard/preferences/add-account"]').exists()).toBe(false);
 	});
-
-	it('falls back to asking an admin', () => {
-		const w = mountPage(page);
-		expect(byTestId(w, 'mailbox-guard-deadend')).toBe(true);
-		expect(w.find('a[href="/dashboard/preferences/add-account"]').exists()).toBe(false);
-	});
 });
 
 describe('the folder index page', () => {

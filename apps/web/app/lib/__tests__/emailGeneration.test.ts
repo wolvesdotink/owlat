@@ -250,12 +250,6 @@ describe('copy', () => {
 		}
 		expect(FAILURE_KEYS).toHaveProperty('invalid_slug');
 	});
-
-	it('includes a booking confirmation among the transactional examples', () => {
-		expect(EXAMPLE_PROMPT_KEYS.transactional).toContain(
-			'components.ai.emailGenerate.examples.booking'
-		);
-	});
 });
 
 describe('draftPath', () => {

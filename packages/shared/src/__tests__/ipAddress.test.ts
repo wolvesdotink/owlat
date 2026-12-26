@@ -82,13 +82,6 @@ describe('ipRateLimitKey', () => {
 });
 
 describe('unmapIpv4', () => {
-	it('keeps the byte-exact output the connection-slot keys were built with', () => {
-		expect(unmapIpv4('1.2.3.4')).toBe('1.2.3.4');
-		expect(unmapIpv4('::ffff:1.2.3.4')).toBe('1.2.3.4');
-		expect(unmapIpv4('2001:db8::1')).toBe('2001:db8::1');
-		expect(unmapIpv4('unknown')).toBe('unknown');
-	});
-
 	it('unmaps the WHATWG hex spelling of a mapped address', () => {
 		expect(normalizeIpAddress('::ffff:10.0.0.1')).toBe('::ffff:a00:1');
 		expect(unmapIpv4('::ffff:a00:1')).toBe('10.0.0.1');

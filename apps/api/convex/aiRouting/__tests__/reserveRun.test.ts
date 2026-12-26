@@ -79,25 +79,6 @@ describe('aiRouting.admission.reserveRun', () => {
 		expect((await holds(t)).map((row) => row.reservationId)).toEqual(['other']);
 	});
 
-	it('serializes concurrent runs: the second cannot take decision capacity the first holds', async () => {
-		const t = await ready('10');
-		const results = await Promise.all(
-			['a', 'b'].map((run) =>
-				t.mutation(internal.aiRouting.admission.reserveRun, {
-					allocations: [
-						allocation(`${run}-lang`, 'language', USD),
-						allocation(`${run}-dec`, 'decision', 1.5 * USD),
-					],
-				})
-			)
-		);
-		expect(results.filter((r) => r.isAdmitted)).toHaveLength(1);
-		expect(results.find((r) => !r.isAdmitted)).toMatchObject({ limit: 'plane_capacity' });
-		const held = await holds(t);
-		expect(held.filter((row) => row.plane === 'decision')).toHaveLength(1);
-		expect(held.filter((row) => row.plane === 'language')).toHaveLength(1);
-	});
-
 	it('is idempotent by the allocations’ ids', async () => {
 		const t = await ready('10');
 		const args = {

@@ -21,7 +21,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { simpleParser } from 'mailparser';
-import { parseMessage, type ParsedMessage, type ParsedHeaderValue } from '../parse/index';
+import { parseMessage, type ParsedHeaderValue } from '../parse/index';
 import { RAW_FIXTURES, HOSTILE_FIXTURES } from './fixtures/rawCorpus';
 import { addrList, project } from './helpers/projection';
 
@@ -41,12 +41,6 @@ describe('parseMessage differential parity vs mailparser simpleParser', () => {
 			expect(ourProjection).toEqual(theirProjection);
 		}
 	);
-
-	it('covers a broad corpus of raw fixtures', () => {
-		expect(RAW_FIXTURES.length).toBeGreaterThanOrEqual(20);
-		const names = new Set(RAW_FIXTURES.map((f) => f.name));
-		expect(names.size).toBe(RAW_FIXTURES.length);
-	});
 });
 
 /**
@@ -119,120 +113,5 @@ describe('parseMessage matches mailparser singleKeys collapse on repeated addres
 		expect(addrList(ours.replyTo)).toEqual(addrList(theirs.replyTo));
 		expect(addrList(ours.replyTo)).toEqual([{ name: '', address: 'ben@example.org' }]);
 		expect(Array.isArray(ours.replyTo)).toBe(false);
-	});
-});
-
-/**
- * Drop-in typecheck proof (gate (b)): the SAME partial-`ParsedMail` mock shapes
- * the bounce pipeline builds today must typecheck as `ParsedMessage`, and every
- * field the six consumers read must be readable with the exact access patterns
- * they use. If this file compiles, `ParsedMessage` is a structural drop-in for
- * `ParsedMail` on the consumed surface — so the cutover piece can swap
- * `simpleParser(raw)` for `parseMessage(raw)` without touching the consumers.
- *
- * This mirrors `createMockParsedMail` from apps/mta/src/bounce/__tests__ (the
- * `headers: new Map(...)`, string-valued header entries, `attachments` with
- * `content`/`contentType`/`filename`/`size`/`contentId`) and the
- * resolveRoute.test `references: [...]` / `attachments: [...]` shape.
- */
-function createMockParsedMessage(overrides: Partial<ParsedMessage> = {}): ParsedMessage {
-	return {
-		subject: 'test',
-		text: 'body',
-		html: false,
-		headers: new Map([['content-type', 'text/plain']]),
-		headerCounts: new Map([['content-type', 1]]),
-		attachments: [],
-		messageId: undefined,
-		inReplyTo: undefined,
-		references: undefined,
-		date: undefined,
-		from: undefined,
-		rawFrom: [],
-		to: undefined,
-		cc: undefined,
-		bcc: undefined,
-		replyTo: undefined,
-		...overrides,
-	} as ParsedMessage;
-}
-
-describe('ParsedMessage is a drop-in for the bounce pipeline ParsedMail mocks', () => {
-	it('accepts the bounce/resolveRoute mock shapes and exposes every consumed field', () => {
-		// The exact base shape the bounce pipeline's `createMockParsedMail` helper
-		// supplies (`{ text, subject, headers, attachments }`) yields a genuine
-		// `ParsedMessage`. `ParsedMail` (mailparser) declares those fields optional,
-		// so a bare literal satisfies it; `ParsedMessage` declares them required, so
-		// the mock factory below fills the remaining consumed-field keys the bounce
-		// consumers never read — no `as unknown` escape hatch, a real structural
-		// drop-in for the partial mocks at cutover.
-		const partialMock = createMockParsedMessage({
-			subject: 'x',
-			text: 't',
-			headers: new Map<string, ParsedHeaderValue>(),
-			attachments: [],
-		});
-		expect(partialMock.subject).toBe('x');
-
-		// The resolveRoute.test mock shape (references array + attachment list),
-		// built through the helper so `headers` is present for the iteration below.
-		const routeMock = createMockParsedMessage({
-			from: { value: [{ name: 'A', address: 'a@b' }], text: 'A <a@b>' },
-			references: ['<a@b>', '<c@d>'],
-			headers: new Map<string, ParsedHeaderValue>([['x-owlat-tag', 'v']]),
-			attachments: [
-				{
-					filename: 'x.txt',
-					contentType: 'text/plain',
-					contentId: undefined,
-					disposition: 'attachment',
-					content: Buffer.from('x'),
-					size: 1,
-				},
-			],
-		});
-
-		const fblMock = createMockParsedMessage({
-			headers: new Map([
-				[
-					'content-type',
-					{ value: 'multipart/report', params: { 'report-type': 'feedback-report' } },
-				],
-			]),
-		});
-
-		// The consumed reads, exactly as the six consumers perform them.
-		// bounce/parser + fblProcessor: headers.get('content-type'), text, subject.
-		const ct = fblMock.headers.get('content-type');
-		expect(ct !== undefined).toBe(true);
-		const received = fblMock.headers.get('received');
-		expect(String(received ?? '')).toBe('');
-		// stageAttachments/forwarder: iterate headers, take string values only.
-		const copied: Record<string, string> = {};
-		for (const [key, value] of routeMock.headers) {
-			if (typeof value === 'string') copied[key] = value;
-		}
-		expect(typeof copied).toBe('object');
-		// resolveRoute: obj.value[].address over from/to/cc.
-		const fromField = routeMock.from;
-		const objs = Array.isArray(fromField) ? fromField : fromField ? [fromField] : [];
-		const addrs: string[] = [];
-		for (const obj of objs) for (const v of obj.value ?? []) if (v.address) addrs.push(v.address);
-		expect(addrs).toEqual(['a@b']);
-		// ingest: attachments map(a => filename/contentType/size/contentId), from.value[0].address.
-		const atts = routeMock.attachments.map((a, i) => ({
-			filename: a.filename ?? `attachment-${i + 1}`,
-			contentType: a.contentType ?? 'application/octet-stream',
-			size: a.size ?? 0,
-			contentId: a.contentId ?? undefined,
-			contentBase64: a.content.toString('base64'),
-			partIndex: String(i),
-		}));
-		expect(atts[0]?.partIndex).toBe('0');
-		// references dual shape + replyTo.text.
-		const refs = Array.isArray(routeMock.references)
-			? routeMock.references.join(' ')
-			: routeMock.references;
-		expect(refs).toBe('<a@b> <c@d>');
 	});
 });

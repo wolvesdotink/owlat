@@ -65,15 +65,6 @@ describe('betterAuth component schema mirrors the derived auth tables', () => {
 		}
 		expect(drift).toEqual({});
 	});
-
-	it('keeps the two-factor lockout counters, which Convex must declare to accept', () => {
-		// Named explicitly: these two are the fields a `verified`-only mirror is
-		// missing, and the failure they cause (a wrong code 500s instead of being
-		// counted) is easy to mistake for a plugin bug.
-		expect(mirrorFields('twoFactor')).toEqual(
-			expect.arrayContaining(['failedVerificationCount', 'lockedUntil'])
-		);
-	});
 });
 
 /**

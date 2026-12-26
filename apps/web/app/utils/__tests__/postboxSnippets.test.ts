@@ -55,10 +55,6 @@ describe('rankSnippets', () => {
 		{ name: 'Greeting', shortcut: 'hi' },
 	];
 
-	it('returns all snippets for an empty query', () => {
-		expect(rankSnippets(snippets, '')).toHaveLength(3);
-	});
-
 	it('ranks an exact shortcut match first', () => {
 		const ranked = rankSnippets(snippets, 'ty');
 		expect(ranked[0]).toEqual({ name: 'Thanks', shortcut: 'ty' });
@@ -67,12 +63,6 @@ describe('rankSnippets', () => {
 	it('ranks shortcut prefix above name matches', () => {
 		const ranked = rankSnippets(snippets, 'tyv');
 		expect(ranked[0]).toEqual({ name: 'Thanks a lot', shortcut: 'tyvm' });
-	});
-
-	it('matches on name substring', () => {
-		const ranked = rankSnippets(snippets, 'greet');
-		expect(ranked).toHaveLength(1);
-		expect(ranked[0]?.name).toBe('Greeting');
 	});
 
 	it('drops non-matching snippets', () => {

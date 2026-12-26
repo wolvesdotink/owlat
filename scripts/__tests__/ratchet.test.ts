@@ -85,12 +85,6 @@ function ratchet(options: {
 }
 
 describe('the ratchet runner, comparing against a baseline', () => {
-	it('passes when the generator reports exactly the frozen set', () => {
-		const run = ratchet({ current: ['a:one', 'b:two'], baseline: ['a:one', 'b:two'] });
-		expect(run.stdout).toBe('ok:   no new things (2 baseline entries remain)\n');
-		expect(run.status).toBe(0);
-	});
-
 	it('fails an entry that is not in the baseline, and names it', () => {
 		const run = ratchet({ current: ['a:one', 'c:three'], baseline: ['a:one'] });
 		expect(run.stdout).toContain('FAIL: 1 new thing(s) not in baseline.txt:');

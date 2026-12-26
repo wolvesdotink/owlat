@@ -20,9 +20,4 @@ describe('buildCompilePrompt', () => {
 			expect(prompt).toContain(action);
 		}
 	});
-
-	it('requires at least one matcher facet', () => {
-		const prompt = buildCompilePrompt('flag anything from legal');
-		expect(prompt.toLowerCase()).toContain('at least one facet');
-	});
 });

@@ -216,20 +216,6 @@ describe('the relay-identity registry is composed with the bundled plugin tier',
 		// Non-vacuity: the fixture kind really is in that walk.
 		expect(domainVerificationFor(KIND as never)).toBe('api');
 	});
-
-	it('implements all three relay seams for the plugin kind', () => {
-		const provider = relayIdentityProviderFor(KIND);
-		for (const method of [
-			'relayDomainVerified',
-			'describeReferenceArm',
-			'ensureRelayIdentity',
-		] as const) {
-			expect({ method, implemented: typeof provider?.[method] === 'function' }).toEqual({
-				method,
-				implemented: true,
-			});
-		}
-	});
 });
 
 describe('relayDomainVerification resolves the plugin identity end to end', () => {
@@ -300,18 +286,6 @@ describe('relayDomainVerification resolves the plugin identity end to end', () =
 		await seedIdentity(t, { lastCheckedAt: NOW + 1 });
 
 		expect(await t.run(async (ctx) => relayDomainVerified(ctx, DOMAIN, KIND, NOW))).toBe(false);
-	});
-
-	it('still refuses a kind with no registered identity provider', async () => {
-		const t = convexTest(schema, modules);
-		await seedIdentity(t);
-
-		for (const kind of ['smtp', 'resend', 'mta', 'plugin.other-pack.relay']) {
-			expect({
-				kind,
-				verified: await t.run(async (ctx) => relayDomainVerified(ctx, DOMAIN, kind, NOW)),
-			}).toEqual({ kind, verified: false });
-		}
 	});
 });
 

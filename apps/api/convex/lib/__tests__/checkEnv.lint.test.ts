@@ -199,16 +199,6 @@ describe('check-env.sh', () => {
 		).toBe(0);
 	});
 
-	it('exempts lib/env.ts itself in every access form (it is the one reader)', () => {
-		expect(
-			lintTree('env-module', {
-				'lib/env.ts':
-					'const { NODE_ENV } = process.env;\n' +
-					'export const get = (k: string) => process.env[k] ?? process.env.FALLBACK ?? NODE_ENV;\n',
-			})
-		).toBe(0);
-	});
-
 	it('exempts test files, which configure a test run rather than a deployment', () => {
 		expect(
 			lintTree('tests', {

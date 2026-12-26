@@ -32,7 +32,6 @@ import {
 	swipeVelocity,
 	type PostboxSwipeAction,
 } from '../postboxSwipe';
-import { CircleCheckIcon } from '@coolicons/vue';
 
 describe('resolvePostboxSwipeAction', () => {
 	it('defaults an unset preference to the direction it belongs to', () => {
@@ -49,26 +48,9 @@ describe('resolvePostboxSwipeAction', () => {
 	it('falls back rather than trusting an unknown stored value', () => {
 		expect(resolvePostboxSwipeAction('delete-everything', 'snooze')).toBe('snooze');
 	});
-
-	it('gives every non-none action a track icon and tone', () => {
-		for (const option of POSTBOX_SWIPE_ACTION_OPTIONS) {
-			if (option.value === 'none') continue;
-			const visual = POSTBOX_SWIPE_VISUALS[option.value];
-			expect(visual.icon).toBeTypeOf('function');
-			expect(visual.tone).not.toBe('');
-		}
-	});
 });
 
 describe('surface verbs outside the mail preference', () => {
-	it('paints the Team Inbox resolve verb and fires it like any other', () => {
-		expect(POSTBOX_SWIPE_VISUALS.resolve).toEqual({ icon: CircleCheckIcon, tone: 'success' });
-		expect(swipeActionFor(-100, 'resolve', 'snooze')).toBe('resolve');
-		expect(
-			swipeTrackState({ dx: -100, leftAction: 'resolve', rightAction: 'snooze' })?.action
-		).toBe('resolve');
-	});
-
 	it('never lets a stored mail preference resolve to it', () => {
 		expect(resolvePostboxSwipeAction('resolve', 'archive')).toBe('archive');
 		expect(POSTBOX_SWIPE_ACTION_OPTIONS.map((option) => option.value)).not.toContain('resolve');

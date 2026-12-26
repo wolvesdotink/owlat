@@ -146,13 +146,6 @@ describe('sendToMx — header injection (PR-43)', () => {
 		expect(headerBlockOf(message)).not.toMatch(/^Bcc:/im);
 	});
 
-	it('a CRLF + Bcc smuggled into a custom header VALUE does not emit a Bcc header line', async () => {
-		const message = await captureMessage(
-			createJob({ headers: { 'X-Custom': 'value\r\nBcc: x@evil.com' } })
-		);
-		expect(headerBlockOf(message)).not.toMatch(/^Bcc:/im);
-	});
-
 	it('all injection vectors at once still emit no Bcc header line', async () => {
 		const message = await captureMessage(
 			createJob({

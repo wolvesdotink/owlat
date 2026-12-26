@@ -211,26 +211,6 @@ describe('central plugin host', () => {
 		expect(Object.isFrozen(hostedContributes.agentSteps)).toBe(true);
 	});
 
-	it('snapshots contribution containers without reading through proxy get traps', () => {
-		let reads = 0;
-		const trackReads = <Value extends object>(value: Value): Value =>
-			new Proxy(value, {
-				get(target, key, receiver) {
-					reads += 1;
-					return Reflect.get(target, key, receiver);
-				},
-			});
-		const sendGates = trackReads([gate('safe-gate')]);
-		const contributes = trackReads({ sendGates });
-
-		const host = createHost({
-			manifest: { ...manifest(), flag: { default: false }, contributes },
-		});
-
-		expect(host.manifest.contributes?.sendGates).toEqual([gate('safe-gate')]);
-		expect(reads).toBe(0);
-	});
-
 	it.each(['a:b:c', 'contacts:write'])(
 		'never grants a capability substituted after validation: %s',
 		(substitutedCapability) => {

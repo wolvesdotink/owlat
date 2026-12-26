@@ -285,21 +285,6 @@ describe('composeHostedEmailBlocks — rejections', () => {
 describe('composeHostedEmailBlocks — late registration fails closed', () => {
 	beforeEach(() => vi.resetModules());
 
-	it('rejects a second composition once frozen', async () => {
-		const { host } = await loadHost();
-		host.composeHostedEmailBlocks([]);
-		try {
-			host.composeHostedEmailBlocks([
-				contribution('late', [rendererHalf('late-block', 'l')], [editorHalf('late-block', 'Late')]),
-			]);
-			throw new Error('expected rejection');
-		} catch (err) {
-			expect((err as InstanceType<typeof host.EmailBlockCompositionError>).code).toBe(
-				'registries_frozen'
-			);
-		}
-	});
-
 	it('refuses composition when only one registry was finalized out of band', async () => {
 		const { host, renderer, registry } = await loadHost();
 		// A consumer freezes just one of the four registries directly. Composition

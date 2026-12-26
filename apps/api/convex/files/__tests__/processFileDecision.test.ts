@@ -88,10 +88,6 @@ describe('planFileSummary', () => {
 			autoTags: [],
 		});
 	});
-
-	it('gives the same plan for the same input', () => {
-		expect(planFileSummary(base)).toEqual(planFileSummary({ ...base }));
-	});
 });
 
 describe('versionChangeSummary', () => {

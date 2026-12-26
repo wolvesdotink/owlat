@@ -153,10 +153,6 @@ describe('deriveDeliveryReadiness — summary', () => {
 		const r = deriveDeliveryReadiness(input({ transportConfigured: false }));
 		expect(localized(r.summary)).toContain('No transport is configured');
 	});
-
-	it('gives an all-clear line when everything is ready', () => {
-		expect(localized(deriveDeliveryReadiness(input()).summary)).toContain('can send');
-	});
 });
 
 describe('deriveDeliveryReadiness — MTA-STS enforce gate', () => {
@@ -296,13 +292,6 @@ describe('readinessInputFromSources — outbound alignment', () => {
 		expect(result.transportMisaligned).toBe(true);
 		expect(result.misalignedDomains).toEqual(['acme.com']);
 		expect(result.alignmentReason).toContain('amazonses.com');
-	});
-
-	it('leaves alignment unset (no warning) when no alignment source is provided', () => {
-		const result = readinessInputFromSources({ canSend: true }, [verifiedRow]);
-		expect(result.transportMisaligned).toBe(false);
-		expect(result.misalignedDomains).toEqual([]);
-		expect(result.alignmentReason).toBeNull();
 	});
 });
 

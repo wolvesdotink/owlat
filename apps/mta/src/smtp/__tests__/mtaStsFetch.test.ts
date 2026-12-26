@@ -5,7 +5,6 @@ import { gzipSync } from 'node:zlib';
 import {
 	fetchStsPolicyText,
 	stsPolicyHost,
-	STS_FETCH_TIMEOUT,
 	STS_MAX_POLICY_BYTES,
 	type StsResolver,
 } from '../mtaStsFetch.js';
@@ -393,21 +392,6 @@ describe('fetchStsPolicyText', () => {
 			await expect(fetchStsPolicyText(STS_TEST_DOMAIN, server.transport)).rejects.toThrow(
 				new RegExp(`failed: ${status}`)
 			);
-		});
-
-		it.each([404, 503])('throws on a %i', async (status) => {
-			const server = await policyServer((_req, res) => {
-				res.writeHead(status);
-				res.end('nope');
-			});
-
-			await expect(fetchStsPolicyText(STS_TEST_DOMAIN, server.transport)).rejects.toThrow(
-				new RegExp(String(status))
-			);
-		});
-
-		it('defaults to a 10s budget', () => {
-			expect(STS_FETCH_TIMEOUT).toBe(10_000);
 		});
 
 		it('aborts a body that never finishes at the time budget', async () => {

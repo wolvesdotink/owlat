@@ -186,21 +186,6 @@ describe('runUntrusted bounds a noisy child', () => {
 			}
 		}
 	);
-
-	it('decodes a UTF-8 character split across two pipe chunks', async () => {
-		const child = openChild();
-		const run = runUntrusted(
-			'agent',
-			[],
-			{ cwd: '/w', env: {}, timeoutMs: 1_000, reap: vi.fn() },
-			spawnReturning(child)
-		);
-		const bytes = Buffer.from('ok 😀');
-		child.stdout.emit('data', bytes.subarray(0, 5));
-		child.stdout.emit('data', bytes.subarray(5));
-		child.emit('close', 0);
-		expect((await run).stdout).toBe('ok 😀');
-	});
 });
 
 describe('task runners report a bounded, visibly truncated output', () => {

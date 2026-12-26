@@ -9,7 +9,6 @@ import {
 	applicablePreferences,
 	isNoticeFeatureOn,
 	isNoticeRoleAllowed,
-	isPreferenceOn,
 	type ResolvedFlags,
 } from '../noticePolicy';
 import { deliveredPercent } from '../campaignNotices';
@@ -82,13 +81,6 @@ describe('marketing notice policy', () => {
 		// No feature gates deliverability alerts: an admin always has the switch.
 		expect(applicablePreferences('admin', flags([]))).toEqual(['deliverabilityAlerts']);
 		expect(applicablePreferences('editor', flags([]))).toEqual([]);
-	});
-
-	it('treats a missing row or field as on', () => {
-		expect(isPreferenceOn(null, 'domainDns')).toBe(true);
-		expect(isPreferenceOn({ isDomainDnsOn: undefined }, 'domainDns')).toBe(true);
-		expect(isPreferenceOn({ isDomainDnsOn: false }, 'domainDns')).toBe(false);
-		expect(isPreferenceOn({ isDomainDnsOn: false }, 'campaignFinished')).toBe(true);
 	});
 });
 

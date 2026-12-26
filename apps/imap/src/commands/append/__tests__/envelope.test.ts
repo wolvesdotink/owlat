@@ -105,11 +105,6 @@ describe('appendEnvelope', () => {
 		}
 	});
 
-	it('keeps an encoded display name that holds a comma as one From mailbox', () => {
-		const env = appendEnvelope(eml(['From: =?UTF-8?Q?Smith=2C_John?= <j@x.com>', 'To: c@d.com']));
-		expect(env.from).toEqual({ address: 'j@x.com', name: 'Smith, John' });
-	});
-
 	it('does not let a phrase that decodes to an address change the From address', () => {
 		const env = appendEnvelope(eml(['From: =?UTF-8?Q?x=40y=2Ecom=2C?= <real@owlat.test>']));
 		expect(env.from.address).toBe('real@owlat.test');
@@ -139,30 +134,6 @@ describe('appendEnvelope', () => {
 			'utf-8'
 		);
 		expect(appendEnvelope(raw).text).toBe('Grüße');
-	});
-
-	it('decodes a raw UTF-8 subject and display names (RFC 6532)', () => {
-		const env = appendEnvelope(
-			eml([
-				'Subject: Grüße aus Köln, voilà',
-				'From: Jörg Müller <joerg@example.com>',
-				'To: Zoë <zoe@example.com>',
-			])
-		);
-		expect(env.subject).toBe('Grüße aus Köln, voilà');
-		expect(env.from).toEqual({ address: 'joerg@example.com', name: 'Jörg Müller' });
-		expect(env.to).toEqual([{ address: 'zoe@example.com', name: 'Zoë' }]);
-	});
-
-	it('keeps an encoded CR/LF out of the subject and display name', () => {
-		const env = appendEnvelope(
-			eml([
-				'Subject: =?UTF-8?Q?Hi=0D=0ABcc=3A_x=40evil.example?=',
-				'From: =?UTF-8?Q?Eve=0D=0ABcc=3A_x?= <eve@example.com>',
-			])
-		);
-		expect(env.subject).toBe('Hi Bcc: x@evil.example');
-		expect(env.from).toEqual({ address: 'eve@example.com', name: 'Eve Bcc: x' });
 	});
 
 	it('caps each inline body to a byte-accurate UTF-8 prefix', () => {

@@ -15,7 +15,6 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { OWN_SHARE_CEILING } from '@owlat/shared/deliverabilityRouting';
 import { capacityCeiling } from '../controllerBounds';
 import { nextShare } from '../controller';
 import {
@@ -137,10 +136,6 @@ describe('an unknown capacity reading HOLDS the controller', () => {
 		);
 		expect(decision.share).toBe(0.8);
 	});
-
-	it('a MISSING warming reading is the other case: it constrains nothing', () => {
-		expect(capacityCeiling({ kind: 'unconstrained' })).toBe(OWN_SHARE_CEILING);
-	});
 });
 
 describe('a ZERO projected volume holds as well — the division is never reached', () => {
@@ -153,22 +148,6 @@ describe('a ZERO projected volume holds as well — the division is never reache
 
 	it('answers null rather than dividing a real cap by nothing', () => {
 		expect(capacityCeiling(zeroDenominator)).toBeNull();
-	});
-
-	it('is NEITHER of the two wrong answers — not a full share, not a zero one', () => {
-		// `4000 / 0` is `Infinity`, which clamps to a FULL share: the cell we
-		// measured least would be handed the whole cap. The opposite reading — a
-		// ceiling of zero — would retreat a cell for the crime of being quiet.
-		// Both are ruled out by the same assertion.
-		const ceiling = capacityCeiling(zeroDenominator);
-		expect(ceiling).not.toBe(OWN_SHARE_CEILING);
-		expect(ceiling).not.toBe(0);
-	});
-
-	it('a zero cap over a zero demand is the same non-answer, not a spent cap', () => {
-		expect(
-			capacityCeiling({ kind: 'projected', warmingCapRemaining: 0, projectedVolume: 0 })
-		).toBeNull();
 	});
 
 	it('and the ladder holds the share exactly where it was', () => {

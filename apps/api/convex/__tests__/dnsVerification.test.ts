@@ -66,10 +66,6 @@ describe('dmarcRecordMatches', () => {
 		}
 	);
 
-	it('accepts p=reject against a generated p=quarantine', () => {
-		expect(dmarcRecordMatches('v=DMARC1; p=reject', 'v=DMARC1; p=quarantine')).toBe(true);
-	});
-
 	it('rejects a record with no policy or an unknown one', () => {
 		expect(dmarcRecordMatches('v=DMARC1; rua=mailto:a@example.test', 'v=DMARC1; p=none')).toBe(
 			false

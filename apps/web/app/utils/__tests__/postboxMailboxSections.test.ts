@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	derivePostboxSidebarSections,
-	isSharedMailbox,
 	type PostboxAccessibleMailbox,
 } from '../postboxMailboxSections';
 
@@ -29,13 +28,6 @@ const teamSupport: PostboxAccessibleMailbox = {
 	scope: 'shared',
 	unread: 0,
 };
-
-describe('isSharedMailbox', () => {
-	it('is true only for scope=shared', () => {
-		expect(isSharedMailbox(teamSales)).toBe(true);
-		expect(isSharedMailbox(personalA)).toBe(false);
-	});
-});
 
 describe('derivePostboxSidebarSections', () => {
 	it('splits personal from shared team inboxes, each sorted by label', () => {

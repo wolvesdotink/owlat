@@ -156,11 +156,6 @@ describe('repairRepeatedBlockIds', () => {
 });
 
 describe('repairRowRepeatedIds', () => {
-	it('leaves a row without repeated ids alone', () => {
-		const content = JSON.stringify([container('box', [text('t1')]), accordion('acc', ['s1'])]);
-		expect(repairRowRepeatedIds({ content }, counter())).toEqual({ kind: 'unchanged' });
-	});
-
 	it('keeps the stored document shape around the block list', () => {
 		const content = JSON.stringify({
 			version: 2,

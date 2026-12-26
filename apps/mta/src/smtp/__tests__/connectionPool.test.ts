@@ -610,13 +610,4 @@ describe('SmtpConnectionPool — drain on closeAll (PR-73)', () => {
 			vi.useRealTimers();
 		}
 	});
-
-	it('tears down immediately when nothing is in-flight', async () => {
-		const pool = new SmtpConnectionPool({ maxPerHost: 3, idleTimeoutMs: 30000, maxAgeMs: 300000 });
-		const a = await pool.acquire('mx.example.com', '10.0.0.1', { port: 25 });
-		pool.release(a.key);
-
-		await pool.closeAll();
-		expect(pool.size).toBe(0);
-	});
 });

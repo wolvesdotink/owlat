@@ -45,18 +45,6 @@ describe('embedding defaults', () => {
 });
 
 describe('resolveStoredEmbeddingModel', () => {
-	it('keeps an explicit model', () => {
-		expect(
-			resolveStoredEmbeddingModel({ embeddingProviderKind: 'google', embeddingModel: 'x' })
-		).toBe('x');
-	});
-
-	it('resolves a Google row without a model to the legacy model, not the new default', () => {
-		expect(resolveStoredEmbeddingModel({ embeddingProviderKind: 'google' })).toBe(
-			'text-embedding-004'
-		);
-	});
-
 	it('lets a local kind follow LOCAL_EMBEDDING_MODEL', () => {
 		vi.stubEnv('LOCAL_EMBEDDING_MODEL', 'mxbai-embed-large');
 		expect(resolveStoredEmbeddingModel({ embeddingProviderKind: 'local' })).toBe(

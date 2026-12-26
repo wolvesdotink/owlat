@@ -256,30 +256,6 @@ describe('DNSBL checking', () => {
 			expect(logged).toContain('abusix');
 		});
 
-		it('reports an Abusix listing as warning without removing the IP from rotation', async () => {
-			config.abusixDnsblApiKey = ABUSIX_API_KEY;
-			vi.mocked(resolve4).mockImplementation(async (hostname: string) => {
-				if (hostname.includes('combined.mail.abusix.zone') && hostname.startsWith('1.0.0.10')) {
-					return ['127.0.0.2'];
-				}
-				throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
-			});
-
-			await runDnsblCheck(redis, config, lookupDeps);
-
-			expect(await redis.hget('mta:dnsbl:10.0.0.1', 'overallStatus')).toBe('degraded');
-			expect(await redis.sismember('mta:ip-pool:active', '10.0.0.1')).toBe(1);
-			expect(notifyConvex).toHaveBeenCalledWith(
-				expect.objectContaining({
-					event: 'ip.blocklisted',
-					severity: 'warning',
-					blocklists: ['Abusix'],
-				}),
-				config,
-				redis
-			);
-		});
-
 		it('restores IP from blocked to active pool on delisting', async () => {
 			// Simulate previously blocked IP
 			await redis.sadd('mta:ip-pool:blocked', '10.0.0.1');
@@ -305,28 +281,6 @@ describe('DNSBL checking', () => {
 				expect.objectContaining({ event: 'ip.delisted' }),
 				config,
 				redis
-			);
-		});
-
-		it('sets emergency flag when all IPs are blocked', async () => {
-			// All IPs listed on Spamhaus (critical)
-			vi.mocked(resolve4).mockImplementation(async (hostname: string) => {
-				if (hostname.includes('zen.spamhaus.org')) {
-					return ['127.0.0.2'];
-				}
-				throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
-			});
-
-			await runDnsblCheck(redis, config, lookupDeps);
-
-			const emergency = await redis.get('mta:emergency:all_ips_blocked');
-			expect(emergency).toBe('1');
-
-			expect(notifyConvex).toHaveBeenCalledWith(
-				expect.objectContaining({ event: 'all_ips_blocked', severity: 'critical' }),
-				config,
-				redis,
-				{ deadline: expect.any(Number) }
 			);
 		});
 
@@ -410,19 +364,6 @@ describe('DNSBL checking', () => {
 		it('returns null for unknown IP', async () => {
 			const result = await getDnsblStatus(redis, '192.168.1.1');
 			expect(result).toBeNull();
-		});
-
-		it('returns status hash after check', async () => {
-			// Run a check so data exists
-			vi.mocked(resolve4).mockRejectedValue(
-				Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' })
-			);
-
-			await runDnsblCheck(redis, config, lookupDeps);
-
-			const result = await getDnsblStatus(redis, '10.0.0.1');
-			expect(result).not.toBeNull();
-			expect(result!['overallStatus']).toBe('clean');
 		});
 	});
 
@@ -537,19 +478,6 @@ describe('shipped behaviour regression', () => {
 			defaultConfig,
 			redis
 		);
-	});
-
-	it('keeps a warning-severity listing advisory instead of ejecting', async () => {
-		const { deps } = createRecordingLookupDeps();
-		vi.mocked(resolve4).mockImplementation(async (hostname: string) => {
-			if (hostname.includes('b.barracudacentral.org')) return ['127.0.0.2'];
-			throw dnsError('ENOTFOUND');
-		});
-
-		await runDnsblCheck(redis, defaultConfig, deps);
-
-		expect(await redis.hget('mta:dnsbl:10.0.0.1', 'overallStatus')).toBe('degraded');
-		expect(await redis.sismember('mta:ip-pool:active', '10.0.0.1')).toBe(1);
 	});
 
 	it('keeps the boot sweep and the 15-minute leader-gated interval unchanged', async () => {

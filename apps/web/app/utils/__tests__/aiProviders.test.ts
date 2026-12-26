@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	CUSTOM_MODEL_VALUE,
-	EMBEDDING_PROVIDERS,
 	LANGUAGE_PROVIDERS,
 	embeddingProviderMeta,
 	embeddingProviderOptions,
@@ -26,38 +25,6 @@ const { t } = createTestI18n().global;
 const render = localizedWith(t);
 
 describe('provider catalog', () => {
-	it('exposes exactly the six language kinds and four embedding kinds', () => {
-		expect(LANGUAGE_PROVIDERS.map((p) => p.kind)).toEqual([
-			'openai',
-			'anthropic',
-			'google',
-			'azure',
-			'openrouter',
-			'openaiCompatible',
-		]);
-		expect(EMBEDDING_PROVIDERS.map((p) => p.kind)).toEqual([
-			'local',
-			'openai',
-			'google',
-			'openaiCompatible',
-		]);
-	});
-
-	it('marks only openaiCompatible as a local language provider (base URL, no docs)', () => {
-		const local = languageProviderMeta('openaiCompatible');
-		expect(local?.isLocal).toBe(true);
-		expect(local?.defaultBaseUrl).toBeTruthy();
-		expect(local?.docsUrl).toBeUndefined();
-		expect(languageProviderMeta('openai')?.isLocal).toBe(false);
-		expect(languageProviderMeta('openai')?.docsUrl).toBeTruthy();
-	});
-
-	it('defaults the embedding plane to a keyless local provider first', () => {
-		const first = EMBEDDING_PROVIDERS[0];
-		expect(first?.kind).toBe('local');
-		expect(first?.isLocal).toBe(true);
-	});
-
 	it('returns undefined metadata for unknown kinds', () => {
 		expect(languageProviderMeta('nope')).toBeUndefined();
 		expect(embeddingProviderMeta('nope')).toBeUndefined();

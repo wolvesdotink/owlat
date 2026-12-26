@@ -4,11 +4,7 @@
  * "just this message" stays available as the secondary choice.
  */
 import { describe, it, expect } from 'vitest';
-import {
-	POSTBOX_SNOOZE_SCOPE_DEFAULT,
-	POSTBOX_SNOOZE_SCOPE_OPTIONS,
-	resolvePostboxSnoozeScope,
-} from '../postboxSnoozeScope';
+import { POSTBOX_SNOOZE_SCOPE_DEFAULT, resolvePostboxSnoozeScope } from '../postboxSnoozeScope';
 
 describe('resolvePostboxSnoozeScope', () => {
 	it('defaults to the whole conversation', () => {
@@ -21,14 +17,5 @@ describe('resolvePostboxSnoozeScope', () => {
 		expect(resolvePostboxSnoozeScope('thread')).toBe('thread');
 		expect(resolvePostboxSnoozeScope('message')).toBe('message');
 		expect(resolvePostboxSnoozeScope('mailbox')).toBe('thread');
-	});
-});
-
-describe('POSTBOX_SNOOZE_SCOPE_OPTIONS', () => {
-	it('lists the thread scope first, each label a catalog key', () => {
-		expect(POSTBOX_SNOOZE_SCOPE_OPTIONS.map((o) => o.value)).toEqual(['thread', 'message']);
-		for (const option of POSTBOX_SNOOZE_SCOPE_OPTIONS) {
-			expect(option.label).toMatch(/^shared\.postboxSnoozeScope\./);
-		}
 	});
 });

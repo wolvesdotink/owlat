@@ -135,16 +135,6 @@ describe('sharedPkg.snoozePresets — every preset key resolves', () => {
 			);
 		}
 	});
-
-	it('reads as the English the dialog has always shown', () => {
-		const label = (key: string) => rendered('en', `sharedPkg.snoozePresets.label.${key}`);
-		expect(label('later_today')).toBe('Later today');
-		expect(label('this_evening')).toBe('This evening');
-		expect(label('tomorrow_am')).toBe('Tomorrow');
-		expect(label('this_weekend')).toBe('This weekend');
-		expect(label('next_week')).toBe('Next week');
-		expect(label('until_im_back')).toBe("Until I'm back");
-	});
 });
 
 /**

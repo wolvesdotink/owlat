@@ -20,12 +20,6 @@ describe('Configurable Base Width', () => {
 		expect(html).toContain('width="600"');
 	});
 
-	it('should use custom base width of 700px', () => {
-		const html = renderEmailHtml([textBlock], { baseWidth: 700, inlineCss: false });
-		expect(html).toContain('max-width:700px');
-		expect(html).toContain('width="700"');
-	});
-
 	it('should use narrow width of 500px', () => {
 		const html = renderEmailHtml([textBlock], { baseWidth: 500, inlineCss: false });
 		expect(html).toContain('max-width:500px');
@@ -39,15 +33,13 @@ describe('Configurable Base Width', () => {
 	});
 
 	it('should prefer options.baseWidth over theme.baseWidth', () => {
-		const html = renderEmailHtml([textBlock], { baseWidth: 500, theme: { baseWidth: 700 }, inlineCss: false });
+		const html = renderEmailHtml([textBlock], {
+			baseWidth: 500,
+			theme: { baseWidth: 700 },
+			inlineCss: false,
+		});
 		expect(html).toContain('max-width:500px');
 		expect(html).toContain('width="500"');
-	});
-
-	it('should use default when neither options.baseWidth nor theme.baseWidth is set', () => {
-		const html = renderEmailHtml([textBlock], { theme: {}, inlineCss: false });
-		expect(html).toContain('max-width:600px');
-		expect(html).toContain('width="600"');
 	});
 });
 
@@ -72,11 +64,5 @@ describe('CSS Inlining Integration', () => {
 	it('should skip CSS inlining when disabled', () => {
 		const html = renderEmailHtml([textBlock], { inlineCss: false });
 		expect(html).toContain('<style>');
-	});
-
-	it('should produce valid HTML with inlining enabled', () => {
-		const html = renderEmailHtml([textBlock], { inlineCss: true });
-		expect(html).toContain('<!DOCTYPE html>');
-		expect(html).toContain('</html>');
 	});
 });

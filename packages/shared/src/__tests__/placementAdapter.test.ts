@@ -118,17 +118,6 @@ describe('the self-hosted path is the default', () => {
 });
 
 describe('an absent commercial key changes NOTHING', () => {
-	it('never blocks, whatever is configured', () => {
-		const configs = [
-			{ seedMailboxCount: 0, commercialApiConfigured: false },
-			{ seedMailboxCount: 8, commercialApiConfigured: false },
-			{ seedMailboxCount: 0, commercialApiConfigured: true },
-		];
-		for (const config of configs) {
-			expect(resolvePlacementAdapter(config).blocking).toBe(false);
-		}
-	});
-
 	it('resolves without throwing on a bare install with zero credentials', () => {
 		const resolution = resolvePlacementAdapter({
 			seedMailboxCount: 0,

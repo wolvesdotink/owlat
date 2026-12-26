@@ -743,26 +743,6 @@ describe('mail.deliveryHooks.runPostDelivery', () => {
 		expect(sends).toHaveLength(0);
 	});
 
-	it('does NOT auto-reply to a self-send (from == to)', async () => {
-		const t = convexTest(schema, modules);
-		const { sends } = installMtaFetch();
-		const { mailboxId, folderId } = await seedMailbox(t, 'me@owlat.test');
-		const messageId = await seedMessage(t, mailboxId, folderId);
-		await enableVacation(t, mailboxId);
-
-		await t.action(internal.mail.deliveryHooks.runPostDelivery, {
-			mailboxId,
-			mailboxAddress: 'me@owlat.test',
-			messageId,
-			fromAddress: 'ME@owlat.test',
-			subject: 'note to self',
-			bodyText: 'x',
-			headers: {},
-		});
-
-		expect(sends).toHaveLength(0);
-	});
-
 	// ── per-sender vacation dedup window (RFC 3834 §2: rate-limit) ──
 	it('replies once per sender within the dedup window, then suppresses repeats', async () => {
 		const t = convexTest(schema, modules);

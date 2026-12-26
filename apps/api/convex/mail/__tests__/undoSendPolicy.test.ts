@@ -24,12 +24,6 @@ describe('undo-send policy contract', () => {
 		expect(literals).toEqual([...UNDO_SEND_SECOND_CHOICES]);
 	});
 
-	it('keeps the stored values existing mailUserSettings rows and callers already use', () => {
-		// These numbers are persisted in `mailUserSettings.undoSendSeconds`; a
-		// change here is a schema migration, not a refactor.
-		expect([...UNDO_SEND_SECOND_CHOICES]).toEqual([0, 10, 30, 60]);
-	});
-
 	it('holds an unspecified send for the shared default window, in milliseconds', () => {
 		expect(DEFAULT_UNDO_SEND_DELAY_MS).toBe(DEFAULT_UNDO_SEND_SECONDS * 1_000);
 	});

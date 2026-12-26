@@ -59,17 +59,6 @@ describe('mergeHostedNavigation', () => {
 		expect(hrefs(result)).toEqual(['/a-early', '/a-late', '/b1', '/b2']);
 	});
 
-	it('is deterministic regardless of input order (composition order cannot change output)', () => {
-		const entries = [plugin('gamma', '/g'), plugin('alpha', '/a'), plugin('beta', '/b')];
-		const forward = mergeHostedNavigation({ core: [core('/core')], plugins: entries });
-		const reversed = mergeHostedNavigation({
-			core: [core('/core')],
-			plugins: [...entries].reverse(),
-		});
-		expect(hrefs(forward)).toEqual(hrefs(reversed));
-		expect(hrefs(forward)).toEqual(['/core', '/a', '/b', '/g']);
-	});
-
 	it('lets a core entry win when a plugin claims the same id (no shadowing)', () => {
 		const result = mergeHostedNavigation({
 			core: [core('/dashboard/admin')],

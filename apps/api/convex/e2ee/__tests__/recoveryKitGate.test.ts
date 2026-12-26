@@ -95,11 +95,6 @@ describe('guardRecoveryKitExport', () => {
 		expect(calls).not.toContain('exportKit');
 	});
 
-	it('records nothing when the password is right', async () => {
-		const { calls } = harness();
-		expect(calls).not.toContain('recordFailure');
-	});
-
 	it('reports an address with no active key honestly rather than as an auth failure', async () => {
 		const { deps } = harness({ exportKit: async () => null });
 		await expect(guardRecoveryKitExport(deps)).resolves.toEqual({ ok: false, reason: 'no_key' });

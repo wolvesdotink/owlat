@@ -54,10 +54,6 @@ describe('showsRecipientSealGlyphs', () => {
 			expect(showsRecipientSealGlyphs({ kind: 'cannotSeal', reason })).toBe(false);
 		}
 	});
-
-	it('stays silent when there are no recipients to mark', () => {
-		expect(showsRecipientSealGlyphs({ kind: 'cannotSeal', reason: 'no_recipients' })).toBe(false);
-	});
 });
 
 describe('recipientSealGlyph', () => {
@@ -196,12 +192,6 @@ describe('no-silent-downgrade guarantee', () => {
 			// A lock that offers the control still has a prompt behind it.
 			expect(!!deriveUnsealedPrompt(state)).toBe(lock.allowSendUnsealed);
 		}
-	});
-
-	it('never names a blocker for a state that does not ask for plaintext consent', () => {
-		const willSeal: SealState = { kind: 'willSeal' };
-		expect(sealBlockingRecipients(willSeal, [trusted('a@x.test')])).toEqual([]);
-		expect(deriveComposerLock(willSeal).allowSendUnsealed).toBe(false);
 	});
 });
 

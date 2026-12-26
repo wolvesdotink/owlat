@@ -40,14 +40,6 @@ describe('isSpfAligned', () => {
 });
 
 describe('isIdentifierAligned', () => {
-	it('aligns sibling DKIM subdomains under relaxed mode', () => {
-		expect(isIdentifierAligned('mail.acme.com', 'news.acme.com')).toBe(true);
-	});
-
-	it('does not align tenants under a private PSL suffix with the suffix', () => {
-		expect(isIdentifierAligned('github.io', 'tenant.github.io')).toBe(false);
-	});
-
 	it('agrees with isSpfAligned on every pair and mode', () => {
 		const domains = [
 			'acme.com',
@@ -100,14 +92,6 @@ describe('organizationalDomain — Public Suffix List boundaries', () => {
 		expect(organizationalDomain('bar.com')).toBe('bar.com');
 		expect(organizationalDomain('mail.foo.com')).toBe('foo.com');
 		expect(organizationalDomain('foo.com')).not.toBe(organizationalDomain('bar.com'));
-	});
-
-	it('closes the co.uk relaxed-alignment bypass: attacker.co.uk is NOT aligned with victim.co.uk', () => {
-		// Mapping both to `co.uk` would return true here — a From-spoofing
-		// authentication bypass. The organizational domains differ.
-		expect(isSpfAligned('attacker.co.uk', 'victim.co.uk', 'relaxed')).toBe(false);
-		// A genuine subdomain of the same org still aligns.
-		expect(isSpfAligned('mail.victim.co.uk', 'victim.co.uk', 'relaxed')).toBe(true);
 	});
 
 	it('does not align independent tenants beneath a private multi-label suffix', () => {

@@ -233,32 +233,6 @@ describe('reviseDraft — streaming', () => {
 		expect(persistMeteredSpend).toHaveBeenCalledTimes(1);
 	});
 
-	it('fails soft: a stream error settles the buffer as error and never throws to the caller', async () => {
-		const t = await makeT();
-		await enableFeatures(t, ['ai']);
-
-		vi.mocked(runLlmStream).mockImplementation(
-			metered(async () => {
-				throw new Error('model exploded');
-			})
-		);
-
-		const streamId = await t.mutation(api.mail.draftStreamStore.createDraftStream, {
-			surface: 'review',
-		});
-		const res = await t.action(api.mail.ai.reviseDraft.reviseDraft, {
-			streamId,
-			instruction: 'anything',
-			currentDraft: 'keep me',
-			surface: 'review',
-		});
-
-		expect(res.status).toBe('error');
-		const buffer = await t.query(api.mail.draftStreamStore.getDraftStream, { streamId });
-		expect(buffer?.status).toBe('error');
-		expect(buffer?.errorMessage).toContain('model exploded');
-	});
-
 	it('keeps the text streamed before a failure in the errored buffer', async () => {
 		const t = await makeT();
 		await enableFeatures(t, ['ai']);

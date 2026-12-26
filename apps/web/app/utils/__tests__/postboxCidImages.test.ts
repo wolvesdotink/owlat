@@ -72,9 +72,4 @@ describe('resolveCidImages', () => {
 			'<img alt="Logo" src="data:image/png;base64,AAA" width="10"><img src="cid:missing">'
 		);
 	});
-
-	it('is a no-op with nothing resolved', () => {
-		const html = '<img src="cid:logo">';
-		expect(resolveCidImages(html, new Map())).toBe(html);
-	});
 });

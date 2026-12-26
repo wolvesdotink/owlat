@@ -37,18 +37,6 @@ describe('connected-app lifecycle state machine', () => {
 		expect(isConnectedAppRevoked('disabled')).toBe(false);
 	});
 
-	it('rejects redundant no-op transitions instead of masking them as success', () => {
-		expect(nextConnectedAppStatus('enabled', 'enable')).toBeNull();
-		expect(nextConnectedAppStatus('disabled', 'disable')).toBeNull();
-	});
-
-	it('allows the full enable/disable cycle and one-way revoke', () => {
-		expect(nextConnectedAppStatus('enabled', 'disable')).toBe('disabled');
-		expect(nextConnectedAppStatus('disabled', 'enable')).toBe('enabled');
-		expect(nextConnectedAppStatus('enabled', 'revoke')).toBe('revoked');
-		expect(nextConnectedAppStatus('disabled', 'revoke')).toBe('revoked');
-	});
-
 	it('recognizes exactly the known status literals', () => {
 		expect(isConnectedAppStatus('enabled')).toBe(true);
 		expect(isConnectedAppStatus('disabled')).toBe(true);

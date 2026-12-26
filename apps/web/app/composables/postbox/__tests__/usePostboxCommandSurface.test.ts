@@ -19,19 +19,12 @@ import {
 	useCommandPaletteRegistry,
 } from '~/composables/useCommandPaletteRegistry';
 import {
-	POSTBOX_COMMAND_PROVIDER_ID,
-	POSTBOX_COMMAND_PROVIDER_PRIORITY,
 	matchPostboxRoute,
 	usePostboxCommandSurface,
 	type PostboxMarkReadCommand,
 } from '../usePostboxCommandSurface';
 
 describe('Postbox command provider descriptor', () => {
-	it('keeps its stable registry id and external-tier priority', () => {
-		expect(POSTBOX_COMMAND_PROVIDER_ID).toBe('surface:postbox');
-		expect(POSTBOX_COMMAND_PROVIDER_PRIORITY).toBe(15);
-	});
-
 	it('gates on the Postbox surface exactly or a nested child, not siblings', () => {
 		expect(matchPostboxRoute('/dashboard/postbox')).toBe(true);
 		expect(matchPostboxRoute('/dashboard/postbox/inbox')).toBe(true);

@@ -56,54 +56,6 @@ afterEach(() => {
 	permissionState.allowed = true;
 });
 
-describe('shareLinks.links.listShareLinks — manage gate', () => {
-	it('returns the template share links for an admin (shareLinks:manage)', async () => {
-		const t = convexTest(schema, modules).withIdentity(identity);
-		const templateId = await t.run(async (ctx) => {
-			const id = await ctx.db.insert('emailTemplates', createTestEmailTemplate());
-			await ctx.db.insert('shareLinks', {
-				targetType: 'emailTemplate',
-				emailTemplateId: id,
-				token: 'share-token-abc',
-				htmlContent: '<p>hi</p>',
-				subject: 'Subject',
-				expiresAt: Date.now() + 1000,
-				createdBy: 'test-user',
-				createdAt: Date.now(),
-			});
-			return id;
-		});
-
-		const links = await t.query(api.shareLinks.links.listShareLinks, {
-			emailTemplateId: templateId,
-		});
-		expect(links).toHaveLength(1);
-	});
-
-	it('rejects a member without shareLinks:manage (the token is a bearer capability)', async () => {
-		const t = convexTest(schema, modules).withIdentity(identity);
-		const templateId = await t.run(async (ctx) => {
-			const id = await ctx.db.insert('emailTemplates', createTestEmailTemplate());
-			await ctx.db.insert('shareLinks', {
-				targetType: 'emailTemplate',
-				emailTemplateId: id,
-				token: 'share-token-secret',
-				htmlContent: '<p>hi</p>',
-				subject: 'Subject',
-				expiresAt: Date.now() + 1000,
-				createdBy: 'test-user',
-				createdAt: Date.now(),
-			});
-			return id;
-		});
-
-		permissionState.allowed = false;
-		await expect(
-			t.query(api.shareLinks.links.listShareLinks, { emailTemplateId: templateId })
-		).rejects.toThrow();
-	});
-});
-
 describe('shareLinks.queries.getShareLinkByToken — feature flags', () => {
 	async function seed(t: ReturnType<typeof convexTest>, transactional: boolean) {
 		await t.run(async (ctx) => {

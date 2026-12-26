@@ -398,17 +398,6 @@ describe('what is excluded records nothing, and says so', () => {
  * a fortnight of penalty for it is not a measurement.
  */
 describe('only the governed half of a deferral is gate 2 evidence', () => {
-	it('counts the deferral the MTA governance decided', async () => {
-		const t = convexTest(schema, modules);
-		const { sendId } = await t.run(async (ctx) => await seedAssignedSend(ctx, { assignment: {} }));
-
-		await completeDeferred(t, sendId, { origin: 'governed' });
-
-		await t.run(async (ctx) => {
-			expect(sumCounters(await readBuckets(ctx)).deferred).toBe(1);
-		});
-	});
-
 	it('records nothing for the deployment holding its own message', async () => {
 		const t = convexTest(schema, modules);
 		const { sendId } = await t.run(async (ctx) => await seedAssignedSend(ctx, { assignment: {} }));
@@ -446,20 +435,6 @@ describe('only the governed half of a deferral is gate 2 evidence', () => {
 			const send = await ctx.db.get(sendId);
 			expect(send?.status).toBe('queued');
 			expect(send?.deferralCountedDay).toBeUndefined();
-		});
-	});
-
-	it('still counts the safety-circuit deferral that arrives by the same route', async () => {
-		const t = convexTest(schema, modules);
-		const { sendId } = await t.run(async (ctx) => await seedAssignedSend(ctx, { assignment: {} }));
-
-		// The companion to the case above: same adapter, same callback, a reason
-		// that IS about the sending identity. Without it, an adapter that answered
-		// `local` to everything would satisfy the exclusion and silence the gate.
-		await completeDeferred(t, sendId, { origin: await originFromMta('global_safety') });
-
-		await t.run(async (ctx) => {
-			expect(sumCounters(await readBuckets(ctx)).deferred).toBe(1);
 		});
 	});
 

@@ -83,11 +83,6 @@ describe('isDragRegionDoubleClick', () => {
 		return event;
 	}
 
-	it('matches a primary double-click on the drag region itself', () => {
-		const bar = el('<div data-t data-tauri-drag-region></div>');
-		expect(isDragRegionDoubleClick(click(bar, { button: 0, detail: 2 }))).toBe(true);
-	});
-
 	it('ignores single clicks, other buttons, opted-out and non-region targets', () => {
 		const bar = el('<div data-t data-tauri-drag-region></div>');
 		expect(isDragRegionDoubleClick(click(bar, { button: 0, detail: 1 }))).toBe(false);

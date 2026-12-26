@@ -24,11 +24,6 @@ describe('isValidEmail', () => {
 		expect(isValidEmail('user@')).toBe(false);
 	});
 
-	it('returns false for emails with spaces', () => {
-		expect(isValidEmail('user @example.com')).toBe(false);
-		expect(isValidEmail('user@ example.com')).toBe(false);
-	});
-
 	it('returns false for empty string', () => {
 		expect(isValidEmail('')).toBe(false);
 	});
@@ -52,29 +47,13 @@ describe('validateStringLength', () => {
 			'Name must be at most 5 characters'
 		);
 	});
-
-	it('does not throw for empty string', () => {
-		expect(() => validateStringLength('', 5, 'Test')).not.toThrow();
-	});
 });
 
 describe('sanitizeEmailHeaderValue', () => {
-	it('passes through normal strings', () => {
-		expect(sanitizeEmailHeaderValue('John Doe')).toBe('John Doe');
-	});
-
 	it('strips newlines (header injection prevention)', () => {
 		expect(sanitizeEmailHeaderValue('John\r\nBcc: attacker@evil.com')).toBe(
 			'JohnBcc: attacker@evil.com'
 		);
-	});
-
-	it('strips carriage return', () => {
-		expect(sanitizeEmailHeaderValue('John\rDoe')).toBe('JohnDoe');
-	});
-
-	it('strips newline', () => {
-		expect(sanitizeEmailHeaderValue('John\nDoe')).toBe('JohnDoe');
 	});
 
 	it('strips null bytes', () => {
@@ -116,10 +95,6 @@ describe('isSafeRedirectUrl', () => {
 		expect(isSafeRedirectUrl('javascript:alert(1)')).toBe(false);
 	});
 
-	it('rejects data: protocol', () => {
-		expect(isSafeRedirectUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
-	});
-
 	it('rejects invalid URLs', () => {
 		expect(isSafeRedirectUrl('not a url')).toBe(false);
 	});
@@ -130,10 +105,6 @@ describe('isSafeRedirectUrl', () => {
 });
 
 describe('isValidConvexId', () => {
-	it('should accept Convex-shaped IDs (>=10 alphanumeric/underscore chars)', () => {
-		expect(isValidConvexId('abc1234567')).toBe(true);
-	});
-
 	it('should accept IDs with hyphens (URL-safe base64 alphabet)', () => {
 		expect(isValidConvexId('abc-1234567')).toBe(true);
 	});

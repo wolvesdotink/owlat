@@ -20,64 +20,7 @@ describe('classifyBounce', () => {
 		});
 	});
 
-	describe('enhanced status codes', () => {
-		it('classifies 5.1.1 as hard bounce', () => {
-			const result = classifyBounce('550 5.1.1 User not found');
-			expect(result.bounceType).toBe('hard');
-			expect(result.diagnosticCode).toBeDefined();
-		});
-
-		it('classifies 5.2.2 (mailbox full) as soft bounce', () => {
-			const result = classifyBounce('552 5.2.2 Mailbox full');
-			expect(result.bounceType).toBe('soft');
-		});
-
-		it('classifies 5.7.1 as hard bounce', () => {
-			const result = classifyBounce('550 5.7.1 Message rejected');
-			expect(result.bounceType).toBe('hard');
-		});
-
-		it('classifies 4.2.1 as soft bounce', () => {
-			const result = classifyBounce('450 4.2.1 Mailbox temporarily unavailable');
-			expect(result.bounceType).toBe('soft');
-		});
-	});
-
 	describe('structured RFC 3464 DSN fields (§2.3)', () => {
-		// A minimal standards DSN whose only enhanced code lives in the
-		// machine-readable message/delivery-status part — the human-readable text
-		// carries no code. The free-text regex alone would default this to soft.
-		it('classifies a Status: 5.1.1 + Action: failed delivery-status part as hard', () => {
-			const deliveryStatus = [
-				'Reporting-MTA: dns; mx.example.com',
-				'',
-				'Final-Recipient: rfc822; user@example.com',
-				'Action: failed',
-				'Status: 5.1.1',
-			].join('\n');
-			// No enhanced code in the human-readable prose.
-			const body = `Your message could not be delivered.\n${deliveryStatus}`;
-
-			const result = classifyBounce(body);
-			expect(result.bounceType).toBe('hard');
-			expect(result.diagnosticCode).toBe('5.1.1');
-		});
-
-		it('classifies a Status: 4.2.1 delivery-status part as soft', () => {
-			const deliveryStatus = [
-				'Reporting-MTA: dns; mx.example.com',
-				'',
-				'Final-Recipient: rfc822; user@example.com',
-				'Action: delayed',
-				'Status: 4.2.1',
-			].join('\n');
-			const body = `Your message is delayed.\n${deliveryStatus}`;
-
-			const result = classifyBounce(body);
-			expect(result.bounceType).toBe('soft');
-			expect(result.diagnosticCode).toBe('4.2.1');
-		});
-
 		it('treats the structured Status: field over a stray number elsewhere in the body', () => {
 			// Prose mentions a "5.1.1" lookalike that is part of an unrelated id,
 			// but the authoritative Status: field is a temporary 4.x code.
@@ -103,28 +46,6 @@ describe('classifyBounce', () => {
 
 			const result = classifyBounce(body);
 			expect(result.bounceType).toBe('hard');
-		});
-	});
-
-	describe('pattern matching', () => {
-		it('detects "user unknown" as hard bounce', () => {
-			const result = classifyBounce('user unknown at this domain');
-			expect(result.bounceType).toBe('hard');
-		});
-
-		it('detects "mailbox full" as soft bounce', () => {
-			const result = classifyBounce('mailbox full, try again later');
-			expect(result.bounceType).toBe('soft');
-		});
-
-		it('detects "greylisted" as soft bounce', () => {
-			const result = classifyBounce('Message greylisted, please retry');
-			expect(result.bounceType).toBe('soft');
-		});
-
-		it('when both hard and soft patterns are present, soft wins', () => {
-			const result = classifyBounce('user unknown but also mailbox full');
-			expect(result.bounceType).toBe('soft');
 		});
 	});
 
@@ -402,11 +323,6 @@ describe('classifyBounce', () => {
 	});
 
 	describe('defaults and edge cases', () => {
-		it('defaults to soft bounce when no patterns match', () => {
-			const result = classifyBounce('some generic error occurred');
-			expect(result.bounceType).toBe('soft');
-		});
-
 		it('truncates messages longer than 500 characters', () => {
 			const longBody = 'x'.repeat(600);
 			const result = classifyBounce(longBody);

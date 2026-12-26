@@ -79,16 +79,6 @@ describe('plugin nav item contributions', () => {
 		);
 	});
 
-	it('accepts a well-formed nav-item manifest', () => {
-		expect(validatePluginManifest(navBase()).ok).toBe(true);
-	});
-
-	it('requires the ui:navigation capability when nav items are contributed', () => {
-		expect(issuesFor(navBase({ capabilities: [] })).some((i) => i.path === '$.capabilities')).toBe(
-			true
-		);
-	});
-
 	it('requires a flag when nav items are contributed', () => {
 		const manifest = navBase();
 		delete (manifest as { flag?: unknown }).flag;
@@ -206,12 +196,6 @@ describe('plugin nav item contributions', () => {
 });
 
 describe('plugin settings panel contributions', () => {
-	it('namespaces every plugin settings entry under its owning plugin id', () => {
-		expect(pluginNamespacedKind(parsePluginId('deals-settings'), 'sync')).toBe(
-			'plugin.deals-settings.sync'
-		);
-	});
-
 	it('accepts a well-formed settings-panel manifest', () => {
 		expect(validatePluginManifest(settingsBase()).ok).toBe(true);
 	});

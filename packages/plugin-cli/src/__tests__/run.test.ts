@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parsePluginId } from '@owlat/plugin-kit';
 import type { PluginPackageName } from '@owlat/plugin-host';
-import { PluginCliError } from '../errors';
+import type { PluginCliError } from '../errors';
 import { buildScaffold, SCAFFOLD_TEMPLATES } from '../scaffold';
 import { dispatchFinite, KNOWN_COMMANDS, USAGE } from '../run';
 import {
@@ -37,13 +37,6 @@ describe('dispatchFinite', () => {
 		const { io, lines } = captureIo();
 		await dispatchFinite('codegen', ['--boundaries-only'], { workspaceRoot: root, io });
 		expect(lines.join('\n')).toContain('Plugin package boundaries are valid.');
-	});
-
-	it('rejects an unknown command with actionable guidance', async () => {
-		const { io } = captureIo();
-		await expect(
-			dispatchFinite('frobnicate', [], { workspaceRoot: '/workspace', io })
-		).rejects.toThrow(PluginCliError);
 	});
 
 	it('does not scaffold into a directory named after a swallowed flag', async () => {

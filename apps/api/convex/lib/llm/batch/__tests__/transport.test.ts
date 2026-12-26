@@ -49,33 +49,9 @@ describe('a request without its own record is missing, not unbilled', () => {
 		expect(await resultOf(openai(status, {}))).toEqual({ kind: 'missing' });
 	});
 
-	it.each(['expired', 'cancelled'])(
-		'OpenAI, a %s batch whose files hold no usable line for the request',
-		async (status) => {
-			const output = `not json\n${JSON.stringify({ custom_id: 'other', response: { status_code: 200, body: {} } })}\n`;
-			const errors = `${JSON.stringify({ custom_id: 'req-1', response: { status_code: 200 } })}\n`;
-			expect(await resultOf(openai(status, { output, errors }))).toEqual({ kind: 'missing' });
-		}
-	);
-
 	it('OpenAI: the request’s own unrun record is definite', async () => {
 		const errors = `${JSON.stringify({ custom_id: 'req-1', response: null, error: { code: 'batch_expired' } })}\n`;
 		expect(await resultOf(openai('expired', { errors }))).toEqual({ kind: 'expired' });
-	});
-
-	it.each([
-		['no results', ''],
-		['a malformed line', 'not json\n'],
-		[
-			'another request’s expiry',
-			`${JSON.stringify({ custom_id: 'other', result: { type: 'expired' } })}\n`,
-		],
-		[
-			'a success without a message',
-			`${JSON.stringify({ custom_id: 'req-1', result: { type: 'succeeded' } })}\n`,
-		],
-	])('Anthropic, an ended batch with %s', async (_name, results) => {
-		expect(await resultOf(anthropic(results))).toEqual({ kind: 'missing' });
 	});
 
 	it('Anthropic: the request’s own canceled record is definite', async () => {

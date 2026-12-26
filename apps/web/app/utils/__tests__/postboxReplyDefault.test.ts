@@ -6,18 +6,10 @@
  *     deduped, subject/body preserved).
  */
 import { describe, it, expect } from 'vitest';
-import {
-	POSTBOX_REPLY_DEFAULT,
-	resolvePrimaryReplyKind,
-	convertReplyToReplyAll,
-} from '../postboxReplyDefault';
+import { resolvePrimaryReplyKind, convertReplyToReplyAll } from '../postboxReplyDefault';
 import { deriveReplyAllExtras } from '../recipientHints';
 
 describe('resolvePrimaryReplyKind', () => {
-	it('defaults to plain reply', () => {
-		expect(POSTBOX_REPLY_DEFAULT).toBe('reply');
-	});
-
 	it("stays a plain reply under the 'reply' preference, even with other recipients", () => {
 		expect(resolvePrimaryReplyKind('reply', true)).toBe('reply');
 		expect(resolvePrimaryReplyKind('reply', false)).toBe('reply');

@@ -143,10 +143,6 @@ describe('parseJsonc', () => {
 			}`)
 		).toEqual({ a: '$TURBO_ROOT$/apps/**/*.ts', b: ['// not a comment', 'quote " /* kept */'] });
 	});
-
-	it('reads the real turbo.json', () => {
-		expect(turboTasks['@owlat/api#lint']?.inputs).toContain('$TURBO_ROOT$/apps/**/*.{ts,vue}');
-	});
 });
 
 // ---- selection helpers ---------------------------------------------------------

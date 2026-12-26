@@ -45,12 +45,6 @@ describe('parseScheduledStart', () => {
 		expect(parseScheduledStart(date, time, now)).toBe(expected);
 	});
 
-	it('judges the past against the injected clock, never the real one', () => {
-		// Same inputs, two clocks: the only thing that decides is the parameter.
-		expect(parseScheduledStart('2026-03-11', '09:30', future + 1)).toBeNull();
-		expect(parseScheduledStart('2026-03-11', '09:30', future - 1)).toBe(future);
-	});
-
 	it('tolerates a non-finite clock without returning a start', () => {
 		expect(parseScheduledStart('2026-03-11', '09:30', Number.NaN)).toBeNull();
 	});

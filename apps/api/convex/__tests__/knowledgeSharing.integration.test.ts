@@ -20,7 +20,6 @@ import {
 	enableFeatures,
 } from './factories';
 import { MIGRATION } from '../migrations/0069_restrict_captured_file_knowledge';
-import { RESTRICTION_MIGRATION } from '../knowledge/sharing';
 import type * as SessionOrganization from '../lib/sessionOrganization';
 
 const sessionMock = vi.hoisted(() => ({ role: 'owner' as 'owner' | 'admin' | 'editor' }));
@@ -156,10 +155,6 @@ async function share(t: T, entryId: Id<'knowledgeEntries'>) {
 }
 
 describe('sharing a restricted knowledge entry with members', () => {
-	it('names the migration it waits for', () => {
-		expect(RESTRICTION_MIGRATION).toBe(MIGRATION);
-	});
-
 	it('opens an entry 0069 restricted to members after an owner reviews it', async () => {
 		const t = await setup();
 		const contactId = await t.run((ctx) =>

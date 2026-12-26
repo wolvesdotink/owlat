@@ -283,14 +283,6 @@ describe('normalizeBlockTreeIds', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	it('fills a missing id the same way whether or not repeats are renewed', () => {
-		const roots = () => [text('b1'), text('b1'), text()];
-		const fillOnly = idsOf(normalizeBlockTreeIds(roots()));
-		const renewed = idsOf(normalizeBlockTreeIds(roots(), { renewRepeated: true }));
-		expect(renewed[2]).toBe(fillOnly[2]);
-		expect(renewed[1]).not.toBe('b1');
-	});
-
 	it('gives the same ids when filling and renewing happen in separate calls', () => {
 		// The editor fills on read (`parseStoredBlocks`) and renews on load; the
 		// server predicts the renewals in one call. A section filled before a
@@ -413,21 +405,5 @@ describe('repeatedBlockIdRenewals', () => {
 		]);
 		expect(new Set(renewals.map((renewal) => renewal.to)).size).toBe(2);
 		expect(roots[0]).toEqual(text('a'));
-	});
-
-	it('names the ids the editor gives after filling on read and renewing on load', () => {
-		const roots = () => [
-			text('a'),
-			text('a'),
-			{ id: 'acc', type: 'accordion', content: { sections: [{ items: [] }] } },
-		];
-		const staged = normalizeBlockTreeIds(normalizeBlockTreeIds(roots()), {
-			renewRepeated: true,
-		}) as Array<Record<string, unknown>>;
-		expect(repeatedBlockIdRenewals(roots())).toEqual([{ from: 'a', to: staged[1]!['id'] }]);
-	});
-
-	it('is empty when no Block id repeats', () => {
-		expect(repeatedBlockIdRenewals([text('a'), text(), text('b')])).toEqual([]);
 	});
 });

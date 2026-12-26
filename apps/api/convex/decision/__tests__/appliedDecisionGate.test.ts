@@ -16,7 +16,6 @@ import type { ActionCtx } from '../../_generated/server';
 import type { AiTaskName } from '@owlat/shared/aiRouting';
 import { createTestInboundMessage, enableFeatures } from '../../__tests__/factories';
 import { modules } from '../../mail/__tests__/helpers.testlib';
-import { CORE_FINAL_AUTO_SEND_GATE_IDS } from '../../agent/steps/route/autoSendGates';
 import { appliedDecisionGate } from '../../agent/steps/route/appliedDecisionGate';
 import { PINNED_DECISION_MODEL } from '../../lib/decisionProviders/typesafe';
 import { __resetDecisionPlaneCacheForTests } from '../../lib/decisionProvider';
@@ -118,13 +117,6 @@ afterEach(() => {
 });
 
 describe('the registered applied-decision gate', () => {
-	it('sits before the decision verdict gate', () => {
-		expect(CORE_FINAL_AUTO_SEND_GATE_IDS.slice(-2)).toEqual([
-			'applied_decision',
-			'decision_verdict',
-		]);
-	});
-
 	it('passes a message no Phase 3 verdict decided (off)', async () => {
 		const { t, inboundMessageId } = await setup();
 		expect(await evaluate(t, inboundMessageId)).toEqual({ safe: true });

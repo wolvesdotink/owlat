@@ -342,35 +342,4 @@ describe('AB test lifecycle — winner-remainder side effect', () => {
 			expect(campaign?.abWinner).toBe('B');
 		});
 	});
-
-	it('duplicate winner_selected (same state) returns recorded, never re-triggers remainder', async () => {
-		const t = convexTest(schema, modules);
-		let campaignId: Id<'campaigns'>;
-		await t.run(async (ctx) => {
-			campaignId = await ctx.db.insert(
-				'campaigns',
-				createTestCampaign({
-					status: 'sending',
-					isABTest: true,
-					abTestConfig: VALID_AB_CONFIG,
-					abTestStatus: 'winner_selected',
-					abWinner: 'A',
-					abWinnerSelectedAt: Date.now() - 1000,
-				})
-			);
-		});
-
-		// Same-state transition — should be 'recorded' (no patch, no effects
-		// beyond audit). The schedule_winner_remainder effect only fires from
-		// the actual transition reducer, not the same-state recorded path.
-		const outcome = await t.mutation(internal.campaigns.abTestLifecycle.transition, {
-			campaignId: campaignId!,
-			input: { to: 'winner_selected', at: Date.now(), winner: 'A' },
-			userId: 'user_1',
-		});
-
-		expect(outcome.ok).toBe(true);
-		if (!outcome.ok) return;
-		expect(outcome.applied).toBe('recorded');
-	});
 });

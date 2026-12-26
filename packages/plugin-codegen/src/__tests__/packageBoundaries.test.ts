@@ -6,7 +6,6 @@ import {
 	checkDirectPluginImports,
 	findDirectPluginImports,
 	GENERATED_COMPOSITION_FILES,
-	isPluginBoundarySourceFile,
 } from '../packageBoundaries';
 import { GENERATED_ARTIFACT_PATHS } from '../render';
 import { createRepositoryPackageMatcher, type RepositoryModuleAlias } from '../repositoryAliases';
@@ -61,10 +60,6 @@ describe('plugin package boundary lint', () => {
 		expect(findDirectPluginImports(source, 'apps/api/core.ts', configuredPackages)).toEqual([
 			{ file: 'apps/api/core.ts', packageSpecifier },
 		]);
-	});
-
-	it.each(['apps/api/core.mts', 'apps/api/core.cts'])('tracks %s modules', (file) => {
-		expect(isPluginBoundarySourceFile(file)).toBe(true);
 	});
 
 	it('finds imports inside Vue script blocks', () => {

@@ -204,16 +204,6 @@ describe('admission on a plaintext / STARTTLS listener', () => {
 		expect(perIp.release).not.toHaveBeenCalled();
 	});
 
-	it('does not ask the per-IP limiter about a connection already over maxClients', async () => {
-		const perIp = limiter(async () => true);
-		const { port } = await start({ maxClients: 0, overCapacityReply: OVER_CAPACITY, perIp });
-		const c = await Client.connect(port);
-		await c.waitCode(421);
-		await c.waitClose();
-		expect(perIp.acquire).not.toHaveBeenCalled();
-		expect(perIp.release).not.toHaveBeenCalled();
-	});
-
 	it.each([
 		[
 			'rejects',

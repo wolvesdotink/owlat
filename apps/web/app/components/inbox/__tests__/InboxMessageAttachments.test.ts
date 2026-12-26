@@ -209,18 +209,6 @@ describe('InboxMessageAttachments', () => {
 		expect(wrapper.text()).toContain('notes.txt');
 	});
 
-	it('says the retention window passed only when the sweep actually released the bytes', () => {
-		const wrapper = render(message({ rawStorageId: undefined, rawReleasedAt: 1_700_000_000_000 }));
-
-		const line = wrapper.find(GONE);
-		expect(line.exists()).toBe(true);
-		expect(line.text()).toContain('retention window');
-		const button = wrapper.find(DOWNLOAD);
-		expect(button.exists()).toBe(true);
-		expect(button.attributes('aria-disabled')).toBe('true');
-		expect(wrapper.text()).toContain('notes.txt');
-	});
-
 	it('says only that the files were not stored when there is no release stamp', () => {
 		const wrapper = render(message({ rawStorageId: undefined }));
 
@@ -270,14 +258,6 @@ describe('InboxMessageAttachments', () => {
 
 		expect(wrapper.find(GONE).exists()).toBe(false);
 		expect(wrapper.find(DOWNLOAD).attributes('disabled')).toBeUndefined();
-	});
-
-	it('reports the original message size beside the gone line when it is known', () => {
-		const wrapper = render(
-			message({ rawStorageId: undefined, rawReleasedAt: 1, rawSize: 1_258_291 })
-		);
-
-		expect(wrapper.find(GONE).text()).toContain(formatCompactFileSize(1_258_291));
 	});
 
 	it('keeps the gone line and the size as separate sentences, not one glued string', () => {

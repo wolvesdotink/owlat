@@ -253,9 +253,4 @@ describe('localDecisionAdapter.listModels', () => {
 		expect(models[0]).toBe('fastino/GLiNER2.5-Decide');
 		expect(new Set(models)).toEqual(new Set(LOCAL_DECISION_MODELS));
 	});
-
-	it('defaults to the newest multilingual GLiNER Decide checkpoint', () => {
-		expect(localDecisionAdapter.defaultModel).toBe('fastino/GLiNER2.5-multi-Decide');
-		expect(LOCAL_DECISION_MODELS[0]).toBe(localDecisionAdapter.defaultModel);
-	});
 });

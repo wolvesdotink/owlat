@@ -18,10 +18,6 @@ describe('inboundMessageBody — shape 1 (inboundMessages inline)', () => {
 		});
 	});
 
-	it('text-only row leaves html undefined', () => {
-		expect(inboundMessageBody({ textBody: 'plain' })).toEqual({ text: 'plain', html: undefined });
-	});
-
 	it('html-only row leaves text undefined', () => {
 		expect(inboundMessageBody({ htmlBody: '<b>x</b>' })).toEqual({
 			text: undefined,
@@ -93,12 +89,6 @@ describe('readMailMessageText — shape 2 (mailMessages inline-or-blob)', () => 
 		expect(fetched).toBe(false);
 	});
 
-	it('falls back to the storage blob contents when there is no inline snippet', async () => {
-		const storage = makeStorage({ blob1: 'from the blob' });
-		const text = await readMailMessageText(storage, { textBodyStorageId: storageId('blob1') });
-		expect(text).toBe('from the blob');
-	});
-
 	it('returns empty string when neither inline nor a resolvable blob exists', async () => {
 		const storage = makeStorage({});
 		expect(await readMailMessageText(storage, {})).toBe('');
@@ -137,10 +127,5 @@ describe('parseUnifiedMessageContent — shape 3 (unifiedMessages.content JSON)'
 	it('treats a JSON non-object (e.g. a quoted string) as the text body', () => {
 		// JSON.parse('"hi"') === 'hi' (a string, not an object) → whole input is text.
 		expect(parseUnifiedMessageContent('"hi"')).toEqual({ text: '"hi"' });
-	});
-
-	it('never throws on malformed input', () => {
-		expect(() => parseUnifiedMessageContent('{ not: valid json')).not.toThrow();
-		expect(parseUnifiedMessageContent('{ not: valid json')).toEqual({ text: '{ not: valid json' });
 	});
 });

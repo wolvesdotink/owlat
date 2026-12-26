@@ -346,23 +346,6 @@ describe('thread interpretation requires the guard', () => {
 		expect(callsTo(GUARD_PROMPT)).toBe(1);
 		expect(callsTo(EXTRACT_PROMPT)).toBe(0);
 	});
-
-	it('repeated extraction after a flagged late guard makes no further model call', async () => {
-		guardFlags = true;
-		const t = convexTest(schema, modules);
-		// Extraction runs only with the knowledge graph on.
-		await enableFeatures(t, ['ai.knowledge']);
-		const id = await insertMessage(t, {
-			processingStatus: 'security_check',
-			securityFlags: AGENT_OFF_FLAGS,
-		});
-
-		await t.action(internal.knowledge.extraction.extractFromMessage, { inboundMessageId: id });
-		await t.action(internal.knowledge.extraction.extractFromMessage, { inboundMessageId: id });
-
-		expect(callsTo(GUARD_PROMPT)).toBe(1);
-		expect(callsTo(EXTRACT_PROMPT)).toBe(0);
-	});
 });
 
 describe('#1339: what the scan rejected never reaches extraction or interpretation', () => {

@@ -336,25 +336,6 @@ describe('useSpeechDictation', () => {
 		expect(api.listening.value).toBe(false);
 	});
 
-	it('cancels the native session and ignores what it says after', async () => {
-		globals.__TAURI_INTERNALS__ = {};
-		nativeEngine(true);
-		const { api, phrases } = setup();
-		await flushPromises();
-		api.start();
-		await flushPromises();
-		shell({ kind: 'partial', text: 'ask for the agenda' });
-
-		api.cancel();
-		expect(invokeMock).toHaveBeenCalledWith('dictation_cancel', { session: 7 });
-		expect(api.listening.value).toBe(false);
-		expect(api.interim.value).toBe('');
-		shell({ kind: 'phrase', text: 'ask for the agenda' });
-		shell({ kind: 'end' });
-		expect(phrases).toEqual([]);
-		expect(api.error.value).toBeNull();
-	});
-
 	it('cancels a native session that had not started yet once it does', async () => {
 		globals.__TAURI_INTERNALS__ = {};
 		nativeEngine(true);

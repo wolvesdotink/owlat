@@ -64,12 +64,6 @@ describe('useChannelInbox', () => {
 		expect(lastArgsFactory?.()).toEqual({ limit: 25 });
 	});
 
-	it('passes the selected channel server-side when the filter is set', () => {
-		const inbox = useChannelInbox();
-		inbox.channelFilter.value = 'sms';
-		expect(lastArgsFactory?.()).toEqual({ channel: 'sms', limit: 50 });
-	});
-
 	it('drops back to no channel arg when the filter is cleared', () => {
 		const inbox = useChannelInbox();
 		inbox.channelFilter.value = 'whatsapp';

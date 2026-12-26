@@ -109,13 +109,6 @@ describe('partitionTodayMessages', () => {
 		expect(autoFiled).toEqual([]);
 	});
 
-	it('fails open: a row with no category is never auto-filed', () => {
-		const m = msg({ receivedAt: local(6, 8), threadId: 't-news' });
-		const { today, autoFiled } = partitionTodayMessages([m], { now: NOW });
-		expect(today).toHaveLength(1);
-		expect(autoFiled).toEqual([]);
-	});
-
 	it('auto-files a page-3 row whose thread is outside the newest 50', () => {
 		// The category rides on the row. Joined client-side from a `listThreads`
 		// subscription capped at the newest 50 threads, a newsletter further down

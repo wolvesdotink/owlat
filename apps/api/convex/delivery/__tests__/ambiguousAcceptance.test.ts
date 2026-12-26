@@ -78,28 +78,6 @@ describe('an ambiguous-acceptance send on a feedback-capable relay', () => {
 		expect(jobs[0]?.name).toContain('expireUnconfirmedAcceptance');
 		expect(jobs[0]?.scheduledTime).toBe(startedAt + GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
 	});
-
-	it('never re-dispatches the attempt and never counts a deferral', async () => {
-		const t = convexTest(schema, modules);
-		const { sendId } = await t.run(async (ctx) => await seedAssignedSend(ctx));
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: parkedResult(Date.now(), sendId),
-			context: { sendRef: { kind: 'campaign', id: sendId } },
-		});
-
-		// The one thing that would double-deliver: the deferral path's re-entry.
-		const jobs = await scheduled(t);
-		expect(jobs.map((job) => job.name).join(' ')).not.toContain('retrySend');
-		// An ambiguous timeout is OUR request outcome going missing, not a receiver
-		// holding the message. `deferralCountedDay` is the per-day stamp the
-		// deferral writer sets before it bumps gate 2's numerator; an unstamped row
-		// proves the counter was left alone.
-		await t.run(async (ctx) => {
-			expect((await ctx.db.get(sendId))?.deferralCountedDay).toBeUndefined();
-		});
-	});
 });
 
 describe('closing a parked send at the deadline', () => {

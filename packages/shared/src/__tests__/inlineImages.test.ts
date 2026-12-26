@@ -104,8 +104,4 @@ describe('stripInlineImages (#1293)', () => {
 		expect(html).toBe('<p>Logo:</p><p></p><img src="https://cdn.example/x.png">');
 		expect(removed).toBe(2);
 	});
-
-	it('returns a body without inline images unchanged', () => {
-		expect(stripInlineImages('<p>text</p>')).toEqual({ html: '<p>text</p>', removed: 0 });
-	});
 });

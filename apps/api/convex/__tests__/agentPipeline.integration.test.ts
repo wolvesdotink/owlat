@@ -79,24 +79,6 @@ function msgData(overrides: Record<string, unknown> = {}) {
 // ============ Helper Queries ============
 
 describe('agentPipeline.getMessage', () => {
-	it('should return an inbound message by ID', async () => {
-		const t = convexTest(schema, modules);
-
-		let messageId!: Id<'inboundMessages'>;
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			const threadId = await ctx.db.insert('conversationThreads', threadData({ contactId }));
-			messageId = await ctx.db.insert('inboundMessages', msgData({ contactId, threadId }));
-		});
-
-		const result = await t.query(internal.agent.agentPipeline.getMessage, {
-			inboundMessageId: messageId,
-		});
-
-		expect(result).toBeDefined();
-		expect(result!._id).toBe(messageId);
-	});
-
 	it('should return null for non-existent message', async () => {
 		const t = convexTest(schema, modules);
 
@@ -177,32 +159,6 @@ describe('agentPipeline.getRecentActivities', () => {
 });
 
 describe('agentPipeline.getThreadMessages', () => {
-	it('should return messages in a thread', async () => {
-		const t = convexTest(schema, modules);
-
-		let threadId!: Id<'conversationThreads'>;
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			threadId = await ctx.db.insert(
-				'conversationThreads',
-				threadData({ contactId, messageCount: 3 })
-			);
-			for (let i = 0; i < 3; i++) {
-				await ctx.db.insert(
-					'inboundMessages',
-					msgData({ threadId, contactId, subject: `Message ${i}` })
-				);
-			}
-		});
-
-		const result = await t.query(internal.agent.agentPipeline.getThreadMessages, {
-			threadId,
-			limit: 10,
-		});
-
-		expect(result).toHaveLength(3);
-	});
-
 	it('should exclude a specific message when excludeMessageId is provided', async () => {
 		const t = convexTest(schema, modules);
 

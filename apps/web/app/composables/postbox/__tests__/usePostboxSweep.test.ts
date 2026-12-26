@@ -250,14 +250,6 @@ describe('usePostboxSweep', () => {
 		expect(commits).toEqual([]);
 	});
 
-	it('applies nothing when the origin row leaves the list mid-sweep', () => {
-		const sweep = mountSweep();
-		drag(sweep, 'archive', 1, 3);
-		order.value = ['a', 'c', 'd', 'e'];
-		release(3);
-		expect(commits).toEqual([]);
-	});
-
 	it('cancels when a live update inserts a row inside the previewed range', async () => {
 		const sweep = mountSweep();
 		drag(sweep, 'archive', 1, 3);

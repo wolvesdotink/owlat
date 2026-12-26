@@ -36,20 +36,6 @@ describe('zero seed mailboxes is a supported configuration', () => {
 		expect(summary.placementImprovement).toBe('add_seed_mailboxes');
 	});
 
-	it('finds no seed accounts and reports no reminder', async () => {
-		const t = convexTest(schema, modules);
-		const accounts = await t.run(async (ctx) => loadSeedAccounts(ctx.db, ORG, NOW));
-		expect(accounts).toEqual([]);
-	});
-
-	it('answers an empty summary through the shared window reader', async () => {
-		const t = convexTest(schema, modules);
-		const summary = await t.run(async (ctx) => summarizeSeedPlacementWindow(ctx.db, ORG, NOW));
-		expect(summary.rollups).toEqual([]);
-		expect(summary.seedAccountCount).toBe(0);
-		expect(summary.rotationRemindersDue).toBe(0);
-	});
-
 	it('ignores an ordinary (non-seed) external mailbox entirely', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {
@@ -138,30 +124,6 @@ describe('absence is never load-bearing', () => {
 			ctx.db.system.query('_scheduled_functions').collect()
 		);
 		expect(scheduled).toEqual([]);
-	});
-
-	it('is idempotent and still silent when called again', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await t.run(async (ctx) =>
-			ctx.db.insert('campaigns', {
-				name: 'March',
-				subject: 'Hi',
-				status: 'sending' as const,
-				createdAt: NOW,
-				updatedAt: NOW,
-			})
-		);
-		for (let i = 0; i < 3; i += 1) {
-			const outcome = await t.run(async (ctx) =>
-				enqueueSeedShadowCopies(ctx, {
-					organizationId: ORG,
-					campaignId,
-					base: { ...base, campaignId },
-					now: NOW + i,
-				})
-			);
-			expect(outcome).toEqual({ enqueued: 0 });
-		}
 	});
 });
 

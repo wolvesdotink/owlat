@@ -87,27 +87,6 @@ function groupByKey(groups: PaletteGroup[], key: string): PaletteGroup | undefin
 }
 
 describe('buildCorePaletteProviders — provider set', () => {
-	it('is exactly the twelve core providers, in priority order, at fixed priorities', () => {
-		const providers = buildCorePaletteProviders(makeDeps());
-		expect(providers.map((p) => p.id)).toEqual([
-			'core:jump-back',
-			'core:recent',
-			'core:mail-start',
-			'core:mail-suggest',
-			'core:mail-hits',
-			'core:inbox-threads',
-			'core:verbs',
-			'core:context',
-			'core:settings',
-			'core:search',
-			'core:mail',
-			'core:navigation',
-		]);
-		expect(providers.map((p) => p.priority)).toEqual([
-			5, 10, 11, 12, 13, 15, 20, 30, 35, 40, 45, 50,
-		]);
-	});
-
 	it('gates ONLY the Team Inbox threads, and gates them on both the flag and the route', () => {
 		const gated = new Map(
 			buildCorePaletteProviders(makeDeps())

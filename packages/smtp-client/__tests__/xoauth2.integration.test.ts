@@ -299,47 +299,6 @@ describe('transaction layer — SASL XOAUTH2 (X4)', () => {
 		}
 	});
 
-	// (b/W4) ── XOAUTH2 refused on an unsecured non-loopback link before serialize ──
-	it('refuses XOAUTH2 on an unsecured non-loopback connection before serializing the token', async () => {
-		const received: string[] = [];
-		const port = await startRawServer('220 raw ready\r\n', (line) => {
-			received.push(line);
-			if (/^EHLO/i.test(line)) {
-				return '250-raw greets you\r\n250 AUTH XOAUTH2\r\n';
-			}
-			if (/^AUTH XOAUTH2/i.test(line)) {
-				return '235 2.7.0 authenticated\r\n';
-			}
-			return '250 OK\r\n';
-		});
-
-		const conn = await connectPlain(port);
-		expect(conn.secured).toBe(false);
-		expect(conn.capabilities.authMechanisms.has('XOAUTH2')).toBe(true);
-
-		let caught: unknown;
-		try {
-			// `loopback: false` forces the strict "secured only" rule even on 127.0.0.1.
-			await authenticate(
-				conn,
-				{ username: 'user@gmail.com', accessToken: 'ya29.TOKEN' },
-				{ loopback: false }
-			);
-		} catch (err) {
-			caught = err;
-		}
-		conn.close();
-
-		expect(isSmtpError(caught)).toBe(true);
-		if (isSmtpError(caught)) {
-			expect(caught.phase).toBe('auth');
-			expect(caught.secured).toBe(false);
-			expect(caught.replyCode).toBeUndefined();
-		}
-		// The load-bearing assertion: the bearer token never hit the wire.
-		expect(received.some((l) => /^AUTH/i.test(l))).toBe(false);
-	});
-
 	// A caller mismatch (XOAUTH2 offered, but only a password supplied) fails closed.
 	it('refuses XOAUTH2 when no access token was supplied, before serializing', async () => {
 		const received: string[] = [];

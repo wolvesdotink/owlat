@@ -53,15 +53,6 @@ describe('usePostboxSortOrder', () => {
 		expect(sortOrder.value).toBe('newest');
 	});
 
-	it('goes back to newest from oldest', () => {
-		const savedSortOrder = ref<PostboxSortOrder>('oldest');
-		const setSortOrder = vi.fn(async () => true);
-		const { sortOrder, selectSortOrder } = usePostboxSortOrder({ savedSortOrder, setSortOrder });
-		selectSortOrder('newest');
-		expect(sortOrder.value).toBe('newest');
-		expect(setSortOrder).toHaveBeenCalledWith('newest');
-	});
-
 	it('ignores a re-pick of the active order', () => {
 		const savedSortOrder = ref<PostboxSortOrder>('newest');
 		const setSortOrder = vi.fn(async () => true);

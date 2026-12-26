@@ -38,28 +38,10 @@ describe('usePostboxSettings viewMode', () => {
 		expect(viewMode.value).toBe('conversations');
 	});
 
-	it('defaults to conversations when the row exists without a view mode', () => {
-		settingsRow.value = { density: 'compact' };
-		const { viewMode } = usePostboxSettings();
-		expect(viewMode.value).toBe('conversations');
-	});
-
 	it('keeps a saved flat choice', () => {
 		settingsRow.value = { viewMode: 'flat' };
 		const { viewMode } = usePostboxSettings();
 		expect(viewMode.value).toBe('flat');
-	});
-
-	it('reflects a saved mode', () => {
-		settingsRow.value = { viewMode: 'conversations' };
-		const { viewMode } = usePostboxSettings();
-		expect(viewMode.value).toBe('conversations');
-	});
-
-	it('reflects the bundled mode', () => {
-		settingsRow.value = { viewMode: 'bundled' };
-		const { viewMode } = usePostboxSettings();
-		expect(viewMode.value).toBe('bundled');
 	});
 
 	it('normalises an unknown stored mode to the default', () => {

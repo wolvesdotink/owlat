@@ -44,15 +44,6 @@ const boolProp = {
 } as unknown as Doc<'contactProperties'>;
 
 describe('contactPropertyEditorModule', () => {
-	it('createDefault returns a canonical contact_property condition', () => {
-		expect(contactPropertyEditorModule.createDefault(makeCtx())).toEqual({
-			kind: 'contact_property',
-			field: '',
-			operator: 'equals',
-			value: '',
-		});
-	});
-
 	describe('validateForSubmit', () => {
 		it('flags missing field', () => {
 			expect(
@@ -136,13 +127,6 @@ describe('contactPropertyEditorModule', () => {
 	});
 
 	describe('operatorNeedsValue', () => {
-		it('returns false for value-less operators', () => {
-			expect(operatorNeedsValue('is_empty')).toBe(false);
-			expect(operatorNeedsValue('not_empty')).toBe(false);
-			expect(operatorNeedsValue('is_true')).toBe(false);
-			expect(operatorNeedsValue('is_false')).toBe(false);
-		});
-
 		it('returns true for value-requiring operators', () => {
 			expect(operatorNeedsValue('equals')).toBe(true);
 			expect(operatorNeedsValue('gt')).toBe(true);

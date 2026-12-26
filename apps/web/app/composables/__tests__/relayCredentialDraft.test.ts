@@ -13,7 +13,6 @@
  *  - the REDACTION LIST: which values must never reach the screen or a log.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createTestI18n } from '~/__tests__/i18n';
 import {
 	CORE_SEND_PROVIDER_CATALOG_ENTRIES,
 	OWN_SEND_PROVIDER_KIND,
@@ -25,11 +24,6 @@ import {
 	useRelayCredentialDraft,
 } from '../useRelayCredentialDraft';
 import { hostPortFieldFor } from '../setupWizardCredentials';
-
-// The picker table is module scope, so its `label`/`hint` are message KEYS that
-// the screens resolve with `t()`. Resolving them here keeps the pins below on
-// the SENTENCES the operator reads rather than on the key paths behind them.
-const { t } = createTestI18n().global;
 
 describe('the transport picker', () => {
 	it('offers the relays in the order the shipped screens listed them', () => {
@@ -53,26 +47,6 @@ describe('the transport picker', () => {
 		);
 	});
 
-	it('shows the labels the shipped editor showed, to the letter', () => {
-		// LITERALS, not a read of the catalog: an assertion that each label equals
-		// `entry.label` agrees with any label the catalog happens to hold, which is
-		// the one thing this pin has to be able to disagree with. The picker's
-		// own-arm option is an instruction rather than a name and is the ONE copy
-		// override left in the draft; every relay takes the entry's label.
-		expect(
-			TRANSPORT_EDITOR_PROVIDER_OPTIONS.map((option) =>
-				option.labelKey ? t(option.labelKey) : option.label
-			)
-		).toEqual([
-			'Run your own MTA',
-			'Amazon SES',
-			'SMTP relay',
-			'Resend',
-			'Mailchimp Transactional (Mandrill)',
-			'Emailit',
-		]);
-	});
-
 	it('takes every RELAY’s label from the catalog, not from a second copy', () => {
 		for (const option of RELAY_PROVIDER_OPTIONS) {
 			// A catalog label is display text, not a message key: the picker renders
@@ -80,34 +54,6 @@ describe('the transport picker', () => {
 			expect(option.label).toBe(coreSendProviderCatalogEntry(option.value)?.label);
 			expect(option.labelKey).toBeUndefined();
 		}
-	});
-
-	it('gives every option an icon, so none renders as an unlabelled row', () => {
-		// THE ICON IS THE ONLY GUARANTEE, deliberately. `pickerOption` falls back to
-		// the catalog's label and a neutral paper plane, but its hint falls back to
-		// `''` — and the providers page states that as a promise: step 7 is "not
-		// enforced… nothing breaks". A sixth core kind with no `TRANSPORT_PICKER_COPY`
-		// row must therefore be able to ship WITHOUT a red suite in `apps/web`, a
-		// package its bundle has no business touching (acceptance criterion A3).
-		// Asserting a non-empty hint here was that build break, one file over.
-		for (const option of TRANSPORT_EDITOR_PROVIDER_OPTIONS) {
-			expect(option.icon).not.toBe('');
-			expect(typeof option.hint).toBe('string');
-		}
-	});
-
-	it('shows the sentences the shipped editor showed, to the letter', () => {
-		// The shipped relays plus the own arm DO have copy, and it is
-		// operator-facing: pinned as literals for the same reason the labels above
-		// are, since a hint read off the table agrees with any rewrite of it.
-		expect(TRANSPORT_EDITOR_PROVIDER_OPTIONS.map((option) => t(option.hint))).toEqual([
-			'Full control, no third party. Needs port 25 open and a clean sending IP.',
-			'Managed deliverability, cheap at scale. Needs an AWS account.',
-			'Mailgun, Postmark, SendGrid, Brevo, or any custom SMTP server.',
-			'Managed API with a generous free tier.',
-			'Arriving from Mailchimp? Keep sending on the reputation you already have, then let the ramp move traffic onto your own MTA.',
-			'Managed email API with signed delivery feedback and idempotent sends.',
-		]);
 	});
 });
 

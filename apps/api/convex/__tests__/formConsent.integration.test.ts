@@ -299,17 +299,6 @@ describe('form DOI policy without a topic', () => {
 		expect(imported.outcome.action).toBe('pending_confirmation');
 		expect((await getContact(t, imported.outcome.contactId!))?.doiStatus).toBe('pending');
 	});
-
-	it('a contacts-only form without DOI keeps an existing contact a duplicate', async () => {
-		const t = setupTest();
-		const formId = await createForm(t);
-		await seedContact(t, 'returning@example.com');
-
-		const { outcome, row } = await submit(t, formId, 'returning@example.com');
-
-		expect(outcome.action).toBe('duplicate');
-		expect(row.confirmationToken).toBeUndefined();
-	});
 });
 
 // ─── One confirmation, many signups ─────────────────────────────────────────

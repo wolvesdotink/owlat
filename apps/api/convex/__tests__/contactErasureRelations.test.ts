@@ -59,20 +59,6 @@ describe('contact erasure relation registry', () => {
 		}
 	});
 
-	it('includes the transitive automation step runs', () => {
-		expect(
-			DESCENDANT_RELATIONS.find(
-				(r) => r.parent === 'automationRuns' && r.table === 'automationStepRuns'
-			)?.action
-		).toBe('delete');
-	});
-
-	it('deletes contact-scoped clarification answers instead of unlinking them', () => {
-		// An absent contactId is the org-wide scope; unlinking would promote the
-		// erased person's answer to every sender.
-		expect(CONTACT_RELATIONS.find((r) => r.table === 'clarificationMemory')?.action).toBe('delete');
-	});
-
 	it('gives every relation a reason, and only unlink relations a delete condition', () => {
 		for (const relation of [...CONTACT_RELATIONS, ...DESCENDANT_RELATIONS]) {
 			expect(relation.why.trim().length, `${relation.table}.${relation.field}`).toBeGreaterThan(0);

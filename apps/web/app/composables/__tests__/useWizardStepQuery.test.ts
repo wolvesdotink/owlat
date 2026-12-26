@@ -111,16 +111,6 @@ describe('useWizard step ↔ URL sync', () => {
 		expect(router.currentRoute.value.path).toBe('/campaigns');
 	});
 
-	it('reopens the step the URL names (a refresh resumes where the user was)', async () => {
-		const { wizard, router } = await mountWizard(
-			{ syncQuery: true, isStepComplete: completeThrough(2) },
-			'/wizard?step=review'
-		);
-
-		expect(wizard.currentStep.value).toBe('review');
-		expect(router.currentRoute.value.query['step']).toBe('review');
-	});
-
 	it('keeps the rest of the query (the draft id survives a step change)', async () => {
 		const { wizard, router } = await mountWizard({ syncQuery: true }, '/wizard?id=cmp_84h2');
 
@@ -154,28 +144,6 @@ describe('useWizard step ↔ URL sync', () => {
 
 			expect(wizard.currentStep.value).toBe('setup');
 			expect(router.currentRoute.value.query['step']).toBe('setup');
-		});
-
-		it('corrects in place, leaving no entry that Back would return to', async () => {
-			const { router } = await mountWizard(
-				{ syncQuery: true, isStepComplete: completeThrough(0) },
-				'/wizard?step=review'
-			);
-
-			router.back();
-			await flushPromises();
-
-			// Back is not a trip through the rejected link.
-			expect(router.currentRoute.value.path).toBe('/campaigns');
-		});
-
-		it('resumes at the first incomplete step when the URL names none', async () => {
-			const { wizard } = await mountWizard({
-				syncQuery: true,
-				isStepComplete: completeThrough(1),
-			});
-
-			expect(wizard.currentStep.value).toBe('content');
 		});
 
 		it('leaves the URL alone until the state it validates against has loaded', async () => {

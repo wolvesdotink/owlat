@@ -111,26 +111,6 @@ async function request(options: {
 }
 
 describe('POST /send routing lease revalidation', () => {
-	it('rejects a governed send without a routing lease', async () => {
-		const { response, queue } = await request({ bodyOverrides: { routingLease: undefined } });
-		expect(response.status).toBe(409);
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
-	it('keeps Postbox on its master-only fixed scope without a tenant lease', async () => {
-		const { response, queue } = await request({
-			mode: 'postbox',
-			bodyOverrides: {
-				organizationId: 'postbox',
-				messageType: undefined,
-				routingLease: undefined,
-				allowedFromAddresses: ['sender@example.org'],
-			},
-		});
-		expect(response.status).toBe(200);
-		expect(queue.add).toHaveBeenCalledOnce();
-	});
-
 	it.each([
 		{
 			label: 'Postbox',

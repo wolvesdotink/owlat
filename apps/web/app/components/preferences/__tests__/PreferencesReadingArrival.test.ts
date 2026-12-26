@@ -80,18 +80,6 @@ function mountCard() {
 }
 
 describe('PreferencesReading: read on arrival', () => {
-	it('says the provider reads mail on arrival, also mail never opened', () => {
-		const card = mountCard();
-		const text = card.text();
-		expect(text).toContain('Read new mail when it arrives');
-		expect(text).toContain('including mail you never open');
-		// Off defers screen-only work, it is not "nothing is read": replies and categories are still checked.
-		expect(text).toContain('still checks new mail for replies and categories');
-		expect(text).toContain('only prepares the brief of other mail when you open it');
-		expect(card.get('#postbox-read-on-arrival').attributes('data-on')).toBe('true');
-		expectFullyLocalized(card);
-	});
-
 	it('writes the preference', async () => {
 		const card = mountCard();
 		await card.get('#postbox-read-on-arrival').trigger('click');

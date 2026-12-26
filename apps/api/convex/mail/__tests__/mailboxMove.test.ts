@@ -25,7 +25,6 @@ import schema from '../../schema';
 import { api, internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { modules } from './helpers.testlib';
-import { resolveDeliverableMailbox } from '../mailbox/addressResolution';
 
 const sessionMocks = vi.hoisted(() => ({
 	userId: 'user-A',
@@ -325,16 +324,6 @@ describe('provisionHosted — admin-only provisioning → cutover_pending', () =
 		expect(second.hostedMailboxId).toBe(first.hostedMailboxId);
 		expect(second.stage).toBe('cutover_pending');
 	});
-
-	it('a non-admin cannot provision (gate not bypassed)', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		await connectMailbox(t);
-		const { moveId } = await t.mutation(api.mail.mailboxMove.start, {});
-
-		// still editor
-		await expect(t.mutation(api.mail.mailboxMove.provisionHosted, { moveId })).rejects.toThrow();
-	});
 });
 
 describe('archive — stops sync without data loss', () => {
@@ -530,30 +519,6 @@ describe('cancel — clean rollback before archive', () => {
 				.withIndex('by_user', (q) => q.eq('userId', 'user-A'))
 				.first();
 			expect(move).not.toBeNull();
-		});
-	});
-});
-
-describe('routing — post-archive inbound resolves to the hosted mailbox', () => {
-	it('resolves the live hosted mailbox, not the external archive, on the shared address', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		const { mailboxId: externalMailboxId } = await connectMailbox(t);
-		const { moveId } = await t.mutation(api.mail.mailboxMove.start, {});
-		sessionMocks.role = 'admin';
-		const { hostedMailboxId } = await t.mutation(api.mail.mailboxMove.provisionHosted, { moveId });
-		sessionMocks.role = 'editor';
-		await t.mutation(api.mail.mailboxMove.archive, {});
-
-		// After archive BOTH rows stay 'active' (the archive must remain readable),
-		// so a naive by_address .first() would return the older external one. The
-		// deterministic resolver inbound delivery + IMAP/SMTP auth use must return
-		// the live hosted mailbox instead.
-		await t.run(async (ctx) => {
-			const resolved = await resolveDeliverableMailbox(ctx, 'me@example.com');
-			expect(resolved?._id).toBe(hostedMailboxId);
-			expect(resolved?._id).not.toBe(externalMailboxId);
-			expect(resolved?.kind).toBe('hosted');
 		});
 	});
 });

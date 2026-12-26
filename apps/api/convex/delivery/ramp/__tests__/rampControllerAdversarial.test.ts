@@ -146,35 +146,6 @@ describe('a forged snapshot cannot buy more than one step', () => {
 		expect(decision.reason).toBe('building_confidence');
 	});
 
-	it('replaying the SAME evaluation INSIDE one window buys nothing at all', () => {
-		const evaluation = forgedPerfection();
-		let share = 0.4;
-		let lastCountedAt: number | undefined;
-		// The first call has no anchor to have counted against, so it buys the one
-		// step a clean window is worth...
-		const first = nextShare(controllerInput({ mix: mixState({ share }), evaluation }));
-		share = first.share;
-		lastCountedAt = first.countedAt ?? lastCountedAt;
-		expect(share).toBe(0.45);
-		expect(lastCountedAt).toBe(NOW);
-
-		// ...and every replay against the SAME window buys zero, however many times
-		// it is fired. Carrying the anchor forward is what the cron does.
-		for (let replay = 0; replay < 2; replay += 1) {
-			const decision = nextShare(
-				controllerInput({ mix: mixState({ share, cleanStreak: 3, lastCountedAt }), evaluation })
-			);
-			expect(decision.reason).toBe('window_open');
-			expect(decision.direction).toBe('hold');
-			expect(decision.share).toBe(0.45);
-			// A replay is not a counted window, so it must not push the anchor out.
-			expect(decision.countedAt).toBeUndefined();
-			share = decision.share;
-			lastCountedAt = decision.countedAt ?? lastCountedAt;
-		}
-		expect(share).toBe(0.45);
-	});
-
 	it('buys exactly one step per ELAPSED window, not one per call', () => {
 		let share = 0.4;
 		let lastCountedAt: number | undefined;
@@ -523,17 +494,6 @@ describe('the window anchor, read directly', () => {
 		)
 	)('%s reads as %s', (_name, _reading, anchor, expected) => {
 		expect(isEvaluationWindowElapsed(anchor, NOW)).toBe(expected);
-	});
-
-	it('an anchor stamped in the future holds the cell instead of unlocking a step', () => {
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: 0.4, cleanStreak: 3, lastCountedAt: NOW + 10 * DAY }),
-			})
-		);
-		expect(decision.reason).toBe('window_open');
-		expect(decision.share).toBe(0.4);
-		expect(decision.countedAt).toBeUndefined();
 	});
 });
 

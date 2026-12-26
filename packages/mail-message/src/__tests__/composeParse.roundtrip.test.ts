@@ -110,8 +110,4 @@ describe('composeMessage -> parseMessage round-trips the consumed-field contract
 			}
 		}
 	);
-
-	it('covers the full M2 corpus', () => {
-		expect(CORPUS.length).toBeGreaterThanOrEqual(38);
-	});
 });

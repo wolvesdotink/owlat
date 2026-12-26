@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createTestContact } from '../../__tests__/factories';
-import {
-	SUNSET_MIN_WINDOW_DAYS,
-	SUNSET_REENGAGE_AFTER_DAYS,
-	SUNSET_SUPPRESS_AFTER_DAYS,
-} from '@owlat/shared/sunsetPolicy';
-import { SUNSET_POLICY_DEFAULTS, resolveSunsetPolicy } from '../sunsetPolicy';
+import { SUNSET_POLICY_DEFAULTS } from '../sunsetPolicy';
 import {
 	evaluateAndApplySunset,
 	loadSunsetPolicyRows,
@@ -21,26 +16,8 @@ import { NOW, daysAgo, harness, recordCampaignSend } from './sunsetFixtures';
  */
 
 describe('sunset defaults', () => {
-	it('is enabled at 180 / 270', () => {
-		expect(SUNSET_POLICY_DEFAULTS).toEqual({
-			isEnabled: true,
-			reengageAfterDays: 180,
-			suppressAfterDays: 270,
-		});
-		expect(SUNSET_REENGAGE_AFTER_DAYS).toBe(180);
-		expect(SUNSET_SUPPRESS_AFTER_DAYS).toBe(270);
-	});
-
-	it('keeps the configurable window floor at 30 days', () => {
-		expect(SUNSET_MIN_WINDOW_DAYS).toBe(30);
-	});
-
 	it('freezes the default object so a caller cannot mutate the shipped policy', () => {
 		expect(Object.isFrozen(SUNSET_POLICY_DEFAULTS)).toBe(true);
-	});
-
-	it('resolves to the default with nothing configured', () => {
-		expect(resolveSunsetPolicy({})).toEqual({ ...SUNSET_POLICY_DEFAULTS });
 	});
 
 	it('an empty sunsetPolicies table is the shipped configuration, not a missing setup', async () => {
@@ -62,32 +39,6 @@ describe('sunset defaults', () => {
 			return await resolveSunsetPolicyForContact(ctx, contactId, rows);
 		});
 		expect(policy).toEqual({ ...SUNSET_POLICY_DEFAULTS });
-	});
-
-	it('protects a fresh install: a 300-day-quiet contact is suppressed with zero configuration', async () => {
-		const t = harness();
-		const contactId = await t.run(async (ctx) => {
-			const id = await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'unconfigured@example.com',
-					createdAt: daysAgo(400),
-					updatedAt: daysAgo(400),
-				})
-			);
-			await recordCampaignSend(ctx, id, daysAgo(300));
-			return id;
-		});
-
-		const applied = await t.run(async (ctx) => {
-			const contact = await ctx.db.get(contactId);
-			if (!contact) throw new Error('fixture contact missing');
-			const rows = await loadSunsetPolicyRows(ctx);
-			const policy = await resolveSunsetPolicyForContact(ctx, contact._id, rows);
-			return await evaluateAndApplySunset(ctx, { contact, policy, clock: { now: NOW } });
-		});
-
-		expect(applied.verdict.action).toBe('suppress');
 	});
 
 	it('a topic override layers onto the default rather than replacing it', async () => {

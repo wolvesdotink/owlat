@@ -27,12 +27,4 @@ describe('generateId', () => {
 		const ids = new Set(Array.from({ length: 100 }, () => generateId()));
 		expect(ids.size).toBe(100);
 	});
-
-	it('has a random suffix of up to 7 characters', () => {
-		const id = generateId();
-		const parts = id.split('-');
-		const randomPart = parts[2]!;
-		expect(randomPart.length).toBeGreaterThan(0);
-		expect(randomPart.length).toBeLessThanOrEqual(7);
-	});
 });

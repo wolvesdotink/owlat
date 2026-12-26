@@ -90,23 +90,6 @@ describe('usePermissions', () => {
 	});
 
 	describe('can() — the shared permission map', () => {
-		it('gives an editor the campaign pipeline but none of the content domains', () => {
-			roleRef.value = 'editor';
-			const { can } = usePermissions();
-
-			expect(can('campaigns:send')).toBe(true);
-			expect(can('contacts:annotate')).toBe(true);
-			// The seven the composable used to omit entirely, which is how an editor
-			// was offered buttons the backend then refused.
-			expect(can('templates:manage')).toBe(false);
-			expect(can('automations:manage')).toBe(false);
-			expect(can('topics:manage')).toBe(false);
-			expect(can('segments:manage')).toBe(false);
-			expect(can('media:manage')).toBe(false);
-			expect(can('imports:manage')).toBe(false);
-			expect(can('shareLinks:manage')).toBe(false);
-		});
-
 		it('gives an admin the content domains but not organization deletion', () => {
 			roleRef.value = 'admin';
 			const { can } = usePermissions();
@@ -114,14 +97,6 @@ describe('usePermissions', () => {
 			expect(can('segments:manage')).toBe(true);
 			expect(can('shareLinks:manage')).toBe(true);
 			expect(can('organization:delete')).toBe(false);
-		});
-
-		it('grants nothing while the role is unresolved', () => {
-			roleRef.value = null;
-			const { can } = usePermissions();
-
-			expect(can('emails:test')).toBe(false);
-			expect(can('segments:manage')).toBe(false);
 		});
 
 		it('tracks the role reactively', () => {

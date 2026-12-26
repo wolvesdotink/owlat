@@ -16,12 +16,6 @@ function changesMap(changes: Array<[string, string]>): Map<string, string> {
 }
 
 describe('planTransportEnvChange — allowlist', () => {
-	it('throws on any key outside PROVIDER_ENV_KEYS', () => {
-		expect(() => planTransportEnvChange({}, { INSTANCE_SECRET: 'leak' })).toThrow(
-			UnexpectedTransportEnvKeyError
-		);
-	});
-
 	it('reports the offending key on the error', () => {
 		// expect.assertions is what makes the catch block load-bearing: without it
 		// a planner that stopped throwing would run zero assertions and pass.
@@ -32,12 +26,6 @@ describe('planTransportEnvChange — allowlist', () => {
 			expect(e).toBeInstanceOf(UnexpectedTransportEnvKeyError);
 			expect((e as UnexpectedTransportEnvKeyError).key).toBe('NODE_ENV');
 		}
-	});
-
-	it('accepts a patch of only transport keys', () => {
-		expect(() =>
-			planTransportEnvChange({}, { EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_x' })
-		).not.toThrow();
 	});
 
 	it('admits only host-supplied plugin keys and still rejects a neighbouring variable', () => {

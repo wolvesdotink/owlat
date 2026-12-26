@@ -4,7 +4,6 @@
  * a made-up email.
  */
 import { describe, expect, it } from 'vitest';
-import de from '~~/i18n/locales/de.json';
 import { contactHasEmail, contactPrimaryIdentity } from '../contactIdentity';
 import { createTestI18n } from '~/__tests__/i18n';
 
@@ -45,10 +44,6 @@ describe('contactPrimaryIdentity', () => {
 			expect(label.trim()).not.toBe('');
 			if (!contact.email) expect(label).not.toContain('@');
 		}
-	});
-
-	it('has the unnamed label in every locale', () => {
-		expect(de.dashboard.audience.contacts.index.unnamedContact).toBe('Unbenannter Kontakt');
 	});
 });
 

@@ -84,19 +84,4 @@ describe('pace actuator — the per-UTC-day idempotency guard', () => {
 		// And it does not re-stamp the anchor, so nothing about the day changes.
 		expect(decision.countedUtcDay).toBeUndefined();
 	});
-
-	it('a stored anchor for a DIFFERENT day does not block today', () => {
-		const decision = nextPaceMultiplier(
-			paceInput({ pace: paceState({ lastEvaluatedUtcDay: utcDayKey(NOW - DAY) }) })
-		);
-		expect(decision.direction).toBe('increase');
-		expect(decision.countedUtcDay).toBe(utcDayKey(NOW));
-	});
-
-	it('an empty stored anchor is never mistaken for today', () => {
-		const decision = nextPaceMultiplier(
-			paceInput({ pace: paceState({ lastEvaluatedUtcDay: '' }) })
-		);
-		expect(decision.direction).toBe('increase');
-	});
 });

@@ -86,29 +86,6 @@ describe('PostboxSecurityBadge · signature driver', () => {
 		expect(wrapper.find('[data-testid="signature-badge-fingerprint"]').exists()).toBe(false);
 	});
 
-	it('sender key not found: verbatim copy', () => {
-		const wrapper = mountBadge({
-			signature: { isSigned: true, isSignatureValid: false, keySource: 'not_found' },
-		});
-		expect(wrapper.find('[data-testid="signature-badge-summary"]').text()).toBe(
-			'Signed · sender key not found'
-		);
-	});
-
-	it('sender key changed: verbatim copy (pin refusal)', () => {
-		const wrapper = mountBadge({
-			signature: {
-				isSigned: true,
-				isSignatureValid: false,
-				keySource: 'pinned',
-				failure: 'key_changed',
-			},
-		});
-		expect(wrapper.find('[data-testid="signature-badge-summary"]').text()).toBe(
-			'Signed · sender key changed'
-		);
-	});
-
 	it('PRECEDENCE: a sealed record wins — no signature chip renders', () => {
 		const wrapper = mountBadge({
 			sealed: {
@@ -143,19 +120,5 @@ describe('PostboxSecurityBadge · signature driver', () => {
 		expect(wrapper.find('[data-testid="signature-badge"]').exists()).toBe(false);
 		expect(wrapper.text()).toContain('Digitally signed');
 		expect(wrapper.text()).toContain('· not verified');
-	});
-
-	it('clearsigned: the readable cleartext still renders beside the verdict chip', () => {
-		const body =
-			'-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nHello there\n-----BEGIN PGP SIGNATURE-----\nabc\n-----END PGP SIGNATURE-----\n';
-		const wrapper = mountBadge({
-			klass: 'pgp-clearsigned',
-			signature: VERIFIED,
-			textBodyInline: body,
-		});
-		expect(wrapper.find('[data-testid="signature-badge-summary"]').text()).toBe(
-			'Signed · verified'
-		);
-		expect(wrapper.text()).toContain('Hello there');
 	});
 });

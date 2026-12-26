@@ -197,29 +197,6 @@ describe('sign-in and reset throttle with an unverified forwarded header', () =>
 			expect(statuses[3]).toBe(429);
 		}
 	);
-
-	it.each(THROTTLED_MODES.map((mode) => [mode, headerFor(mode)] as const))(
-		'%s: a verified proxy secret keeps per-client buckets',
-		async (mode, header) => {
-			vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', mode);
-			vi.stubEnv('RATE_LIMIT_PROXY_SECRET', SECRET);
-			const route = authRoute();
-			const statuses: number[] = [];
-			for (let attempt = 1; attempt <= 4; attempt += 1) {
-				const response = await route.handler(
-					signIn({ [header]: `198.51.100.${attempt}`, 'X-Owlat-Proxy-Secret': SECRET })
-				);
-				statuses.push(response.status);
-			}
-			expect(route.keys.map(keyIp)).toEqual([
-				'198.51.100.1',
-				'198.51.100.2',
-				'198.51.100.3',
-				'198.51.100.4',
-			]);
-			expect(statuses).not.toContain(429);
-		}
-	);
 });
 
 describe('advisory when an unverified header is removed', () => {

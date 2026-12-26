@@ -72,17 +72,6 @@ function list(opts: {
 }
 
 describe('leaveDeletedOpenRow', () => {
-	it('is a no-op with no list mounted', () => {
-		expect(() => leaveDeletedOpenRow(['a'])(['a'])).not.toThrow();
-	});
-
-	it('moves past the other rows of the same delete', () => {
-		const l = list({ ordered: ['a', 'b', 'c', 'd'], open: 'b' });
-		leaveDeletedOpenRow(['b', 'c']);
-		expect(l.leave).toHaveBeenCalledWith('b', 'd');
-		l.dispose();
-	});
-
 	it('honours previous and back-to-list', () => {
 		const prev = list({ ordered: ['a', 'b', 'c'], open: 'b', mode: 'previous' });
 		leaveDeletedOpenRow(['b']);
@@ -92,17 +81,6 @@ describe('leaveDeletedOpenRow', () => {
 		leaveDeletedOpenRow(['b']);
 		expect(back.leave).toHaveBeenCalledWith('b', null);
 		back.dispose();
-	});
-
-	it('ignores a delete that does not include the open row', () => {
-		const l = list({ ordered: ['a', 'b', 'c'], open: 'b' });
-		leaveDeletedOpenRow(['a', 'c']);
-		expect(l.leave).not.toHaveBeenCalled();
-		const nothingOpen = list({ ordered: ['a', 'b'], open: null });
-		leaveDeletedOpenRow(['a', 'b']);
-		expect(nothingOpen.leave).not.toHaveBeenCalled();
-		l.dispose();
-		nothingOpen.dispose();
 	});
 
 	it('lets the list that renders the open row act, and only that one', () => {

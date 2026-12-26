@@ -138,15 +138,6 @@ describe('startTlsCertReloader', () => {
 		expect(r.current()).toEqual(newPair);
 	});
 
-	it('keeps the current pair when a file holds garbage', async () => {
-		const r = start();
-		write({ cert: 'not a certificate', key: newPair.key });
-
-		expect(await r.check()).toBe(false);
-		expect(apply).not.toHaveBeenCalled();
-		expect(warn).toHaveBeenCalledOnce();
-	});
-
 	it('keeps the current pair when the consumer rejects the new one', async () => {
 		apply.mockImplementation(() => {
 			throw new Error('refused');

@@ -104,39 +104,6 @@ const tab = () => userEvent.tab();
 const shiftTab = () => userEvent.tab({ shift: true });
 
 describe('useModalFocus in a real browser', () => {
-	it('moves focus into the dialog and wraps native Tab at both edges', async () => {
-		const page = mountPage();
-		await userEvent.click(page.el('Open'));
-		expect(page.focused()).toBe('First');
-
-		// Inside the dialog the browser moves focus on its own.
-		await tab();
-		expect(page.focused()).toBe('Open child');
-		await tab();
-		expect(page.focused()).toBe('Last');
-		// At the edges the trap wraps instead of letting focus reach "After"/"Open".
-		await tab();
-		expect(page.focused()).toBe('First');
-		await shiftTab();
-		expect(page.focused()).toBe('Last');
-	});
-
-	it('starts on the requested element', async () => {
-		const page = mountPage({ initial: '[data-name="Last"]' });
-		await userEvent.click(page.el('Open'));
-		expect(page.focused()).toBe('Last');
-	});
-
-	it('keeps focus on a dialog with nothing focusable', async () => {
-		const page = mountPage({ empty: true });
-		await userEvent.click(page.el('Open'));
-		expect(page.focused()).toBe('Parent');
-		await tab();
-		expect(page.focused()).toBe('Parent');
-		await shiftTab();
-		expect(page.focused()).toBe('Parent');
-	});
-
 	it('closes on Escape and gives focus back to the opener', async () => {
 		const page = mountPage();
 		await userEvent.click(page.el('Open'));

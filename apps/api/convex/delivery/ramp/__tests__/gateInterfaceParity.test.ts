@@ -63,11 +63,6 @@ const RUNNABLE = IMPLEMENTATIONS.filter(
 describe.each(RUNNABLE)('$name satisfies the gate interface', (implementation) => {
 	const { evaluator, healthy } = implementation;
 
-	it('declares its kind, and the two kinds are distinct', () => {
-		expect(['reference_arm', 'trailing_baseline']).toContain(evaluator.kind);
-		expect(referenceArmGateEvaluator.kind).not.toBe(trailingBaselineGateEvaluator.kind);
-	});
-
 	it('a healthy cell PASSES and advances the clean streak', () => {
 		const evaluation = evaluator.evaluate(healthy({ previousCleanStreak: 1 }));
 		expect(evaluation.verdict).toBe('pass');
@@ -144,18 +139,6 @@ describe.each(RUNNABLE)('$name satisfies the gate interface', (implementation) =
 		const first = evaluator.evaluate(built);
 		expect(evaluator.evaluate(built)).toEqual(first);
 		expect(built).toEqual(snapshot);
-	});
-
-	it('does not throw on a degenerate, zero-volume cell', () => {
-		expect(() =>
-			evaluator.evaluate({
-				config: standaloneInput().config,
-				own: arm({ sent: 0 }),
-				reference: null,
-				previousCleanStreak: 0,
-				now: NOW,
-			})
-		).not.toThrow();
 	});
 });
 

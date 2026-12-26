@@ -157,24 +157,6 @@ describe('Quote in reply', () => {
 		expect(pill()).toBeNull();
 	});
 
-	it('quotes once with the reply key pressed inside the frame', async () => {
-		const { iframe, quotes } = mountBody();
-		await selectAsk(iframe);
-		await userEvent.keyboard('r');
-		expect(quotes).toEqual(['We were billed twice on the 14th for the same seat count.']);
-	});
-
-	it('lets go of the selection on Escape inside the frame', async () => {
-		const { iframe, pill, quotes } = mountBody();
-		const { doc } = await selectAsk(iframe);
-		await userEvent.keyboard('{Escape}');
-		await nextTick();
-		expect(pill()).toBeNull();
-		expect(doc.getSelection()!.isCollapsed).toBe(true);
-		await userEvent.keyboard('r');
-		expect(quotes).toEqual([]);
-	});
-
 	it('drops the pill when the frame renders a new document, and works on the new one', async () => {
 		const { iframe, pill, quotes, srcdoc } = mountBody();
 		await selectAsk(iframe);

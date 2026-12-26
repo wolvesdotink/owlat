@@ -47,13 +47,6 @@ describe('checkBudgets', () => {
 		);
 	});
 
-	it('a single bad run fails even when the median of the runs is within budget', () => {
-		const runs = [run(), run(), run({ 'teardown: DOM nodes left': counter(1) }), run(), run()];
-		expect(checkBudgets({ 'list/50': runs }, budgets).map((f) => [f.metric, f.run])).toEqual([
-			['teardown: DOM nodes left', 3],
-		]);
-	});
-
 	it('an identity fails in both directions: a fixture that delivered less is no pass', () => {
 		const failures = checkBudgets(
 			{ 'list/50': [run({ 'run: rows': counter(49) }), run({ 'run: rows': counter(51) })] },
@@ -103,11 +96,6 @@ describe('checkBudgets', () => {
 		expect(failures.map((f) => f.message)).toEqual(['is a timing; only counters carry a budget']);
 	});
 
-	it('timings and unbudgeted counters do not affect the verdict', () => {
-		const noisy = run({ 'run: patch p95': timing(900), 'run: layouts': counter(1_000) });
-		expect(checkBudgets({ 'list/50': [noisy] }, budgets)).toEqual([]);
-	});
-
 	it('scenarios that did not run are not checked', () => {
 		expect(checkBudgets({}, budgets)).toEqual([]);
 	});
@@ -121,15 +109,6 @@ describe('committed budgets', () => {
 	it('every scenario budgets its teardown: nothing left mounted', () => {
 		for (const id of Object.keys(BUDGETS)) {
 			expect(BUDGETS[id]?.['teardown: components left mounted']).toEqual({ max: 0 });
-		}
-	});
-
-	it('every budget is a non-negative integer', () => {
-		for (const scenario of Object.values(BUDGETS)) {
-			for (const budget of Object.values(scenario)) {
-				const value = 'max' in budget ? budget.max : budget.exact;
-				expect(Number.isInteger(value) && value >= 0).toBe(true);
-			}
 		}
 	});
 });

@@ -50,11 +50,6 @@ function mountPicker(props: Record<string, unknown> = {}) {
 const inputSel = '[data-testid="ui-input"]';
 
 describe('AiModelPicker', () => {
-	it('hides the free-text input for a curated choice', () => {
-		const wrapper = mountPicker({ choice: 'gpt-4o' });
-		expect(wrapper.find(inputSel).exists()).toBe(false);
-	});
-
 	it('reveals the free-text input only on the custom-model sentinel', async () => {
 		const wrapper = mountPicker({ choice: 'gpt-4o' });
 		expect(wrapper.find(inputSel).exists()).toBe(false);

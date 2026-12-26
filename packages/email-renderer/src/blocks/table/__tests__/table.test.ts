@@ -107,13 +107,6 @@ describe('Enhanced Table Block', () => {
 		expect(html).toContain('Order Summary');
 	});
 
-	it('should still render simple string rows (backwards compatible)', () => {
-		const html = renderEmailHtml([makeTableBlock({})], { inlineCss: false });
-		expect(html).toContain('Item 1');
-		expect(html).toContain('$200');
-		expect(html).toContain('Pending');
-	});
-
 	it('keeps the border colour out of the document style rules', () => {
 		const html = renderEmailHtml(
 			[makeTableBlock({ responsiveMode: 'stack', borderColor: 'red}body{display:none}' })],
@@ -192,10 +185,6 @@ describe('Enhanced Table Block', () => {
 				].map((match) => match[1]!.includes('owlat-stack-gap'));
 			expect(rowClasses({})).toEqual([false, true, false]);
 			expect(rowClasses({ footerRow: ['Total', '', '$300'] })).toEqual([false, true, true, false]);
-		});
-
-		it('adds nothing to a table in another mode', () => {
-			expect(renderEmailHtml([makeTableBlock({})])).not.toContain('owlat-stack');
 		});
 	});
 

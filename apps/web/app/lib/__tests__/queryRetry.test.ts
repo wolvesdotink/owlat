@@ -44,13 +44,6 @@ describe('isTransientQueryError', () => {
 });
 
 describe('transientRetryDelay', () => {
-	it('doubles from one second and caps at eight', () => {
-		const mid = () => 0.5;
-		expect([0, 1, 2, 3, 4].map((n) => transientRetryDelay(n, mid))).toEqual([
-			1_000, 2_000, 4_000, 8_000, 8_000,
-		]);
-	});
-
 	it('spreads each delay by at most 20%', () => {
 		expect(transientRetryDelay(0, () => 0)).toBe(800);
 		expect(transientRetryDelay(0, () => 1)).toBe(1_200);

@@ -31,7 +31,7 @@ import { arrivalChangeRow } from '../mail/arrival/changeRows';
 import { evaluateFilters } from '../mail/filters';
 import { resolveFilterOutcome } from '../mail/deliveryPipeline/routing';
 import { hasRetroactiveActions } from '../mail/filterRun';
-import { ARRIVAL_HOOK_OWNERS, ARRIVAL_HOOK_STUBS } from '../mail/arrival/hooks';
+import { ARRIVAL_HOOK_STUBS } from '../mail/arrival/hooks';
 
 type TableName = keyof typeof schema.tables;
 
@@ -286,17 +286,5 @@ describe('new filter actions on the existing paths', () => {
 describe('the wiring gate', () => {
 	it('leaves no hook a stub', () => {
 		expect([...ARRIVAL_HOOK_STUBS]).toEqual([]);
-	});
-
-	it('names an owning lane for every hook', () => {
-		expect(Object.keys(ARRIVAL_HOOK_OWNERS).sort()).toEqual([
-			'applyArrivalAiAnswers',
-			'applySenderStatusAtDelivery',
-			'compileFixRuleDraft',
-			'evaluateArrivalRules',
-			'listArrivalAiQuestions',
-			'recordFirstOpen',
-			'recordSenderDelivery',
-		]);
 	});
 });

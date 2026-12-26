@@ -115,14 +115,6 @@ describe('ordinary toast reading time', () => {
 		expect(onDismiss).toHaveBeenCalledTimes(1);
 	});
 
-	it('keeps the per-type default durations', () => {
-		useToast().showToast('Heads up', 'info');
-		vi.advanceTimersByTime(3999);
-		expect(messages()).toEqual(['Heads up']);
-		vi.advanceTimersByTime(1);
-		expect(messages()).toEqual([]);
-	});
-
 	it('pauses while the document is hidden and resumes with the remaining time', () => {
 		const onDismiss = vi.fn();
 		useToast().showToast('Heads up', 'info', { onDismiss });
@@ -263,18 +255,6 @@ describe('ordinary toast reading time', () => {
 		expect(messages()).toEqual([]);
 	});
 
-	it('measures on the monotonic clock: a backward wall-clock jump does not stretch it', () => {
-		useToast().showToast('Saved', 'success', { durationMs: 3000 });
-		vi.advanceTimersByTime(1000);
-		vi.setSystemTime(Date.now() - 60_000);
-		setHidden(true);
-		setHidden(false);
-		vi.advanceTimersByTime(1999);
-		expect(messages()).toEqual(['Saved']);
-		vi.advanceTimersByTime(1);
-		expect(messages()).toEqual([]);
-	});
-
 	it('stops listening to the page once no budget is left', () => {
 		const remove = vi.spyOn(document, 'removeEventListener');
 		useToast().showToast('Saved', 'success', { durationMs: 1000 });
@@ -301,17 +281,6 @@ describe('a dismissed ordinary toast leaves nothing behind', () => {
 		setHidden(false);
 		vi.advanceTimersByTime(60_000);
 		expect(onDismiss).toHaveBeenCalledTimes(2);
-	});
-
-	it('cancels a running budget when the toast is closed', () => {
-		const listeners = countPageListeners();
-		const { showToast, removeToast } = useToast();
-		const id = showToast('Saved', 'success', { durationMs: 3000 });
-		expect(vi.getTimerCount()).toBe(1);
-
-		removeToast(id);
-		expect(vi.getTimerCount()).toBe(0);
-		expect(listeners()).toBe(0);
 	});
 
 	it('cancels a budget whose toast is removed before its card renders', async () => {

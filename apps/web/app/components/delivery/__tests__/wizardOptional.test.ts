@@ -11,11 +11,7 @@
  * screen shows a gate at all.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	TRANSPORT_WIZARD_ENTRY,
-	returnPathFinding,
-	skippingWizardImpact,
-} from '~/utils/transportWizard';
+import { returnPathFinding, skippingWizardImpact } from '~/utils/transportWizard';
 import { deriveDeliveryReadiness, type ReadinessInput } from '~/utils/deliveryReadiness';
 import { buttonByText, localized, mountWizard } from '~/__tests__/transportWizardHarness';
 
@@ -44,12 +40,6 @@ describe('connecting a transport is optional', () => {
 		expect(impact.rendersError).toBe(false);
 		expect(impact.rendersWarning).toBe(false);
 		expect(impact.marksSetupIncomplete).toBe(false);
-	});
-
-	it('offers the flow rather than demanding it', () => {
-		expect(TRANSPORT_WIZARD_ENTRY.tone).toBe('offer');
-		expect(TRANSPORT_WIZARD_ENTRY.isOptional).toBe(true);
-		expect(localized(TRANSPORT_WIZARD_ENTRY.dismissLabel)).toBe('Not now');
 	});
 
 	it('renders the collapsed entry point with no warning, error or nag vocabulary', () => {

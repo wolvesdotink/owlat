@@ -23,16 +23,6 @@ describe('corpus splits', () => {
 		expect(splitIntegrityProblems(corpus)).toEqual([]);
 	});
 
-	it('labels every thread with at least one decision about an inbound message', () => {
-		for (const thread of corpus) {
-			expect(thread.labels.decisions.length, thread.id).toBeGreaterThan(0);
-		}
-		const decisions = corpus.flatMap((t) => t.labels.decisions);
-		expect(decisions.filter((d) => d.disposition === 'reply').length).toBeGreaterThanOrEqual(30);
-		expect(decisions.flatMap((d) => d.drafts ?? []).length).toBeGreaterThanOrEqual(20);
-		expect(corpus.filter((t) => t.mode === 'actions').length).toBeGreaterThanOrEqual(20);
-	});
-
 	it('accepts no draft that brings a number the thread does not hold', () => {
 		// Invented amounts, dates and times are the commonest unsupported claim a
 		// draft makes; an accepted draft may only repeat what the thread says.

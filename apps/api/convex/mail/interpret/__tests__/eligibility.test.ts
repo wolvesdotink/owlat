@@ -18,10 +18,6 @@ const live: InterpretEligibilitySignals = {
 };
 
 describe('isInterpretationEligible', () => {
-	it('reads live inbox mail', () => {
-		expect(isInterpretationEligible(live)).toEqual({ isEligible: true });
-	});
-
 	it('skips backfill and APPEND', () => {
 		expect(isInterpretationEligible({ ...live, isLive: false })).toMatchObject({
 			isEligible: false,

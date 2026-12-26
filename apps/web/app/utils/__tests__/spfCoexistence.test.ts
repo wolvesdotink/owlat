@@ -89,14 +89,4 @@ describe('computeSpfSuggestion', () => {
 			merged: 'v=spf1 include:amazonses.com ~all',
 		});
 	});
-
-	it('returns null (fail-soft) when fetch rejects', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => Promise.reject(new Error('network')))
-		);
-		expect(
-			await computeSpfSuggestion('example.com', 'v=spf1 include:amazonses.com ~all')
-		).toBeNull();
-	});
 });

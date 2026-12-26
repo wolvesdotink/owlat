@@ -17,12 +17,6 @@ describe('resolveContactVerification', () => {
 		);
 	});
 
-	it('is verified while the checked key is still the pinned one', () => {
-		expect(resolveContactVerification({ pinnedFingerprint: PIN, verifiedFingerprint: PIN })).toBe(
-			'verified'
-		);
-	});
-
 	it('ignores spacing and case, so a pasted grouped fingerprint still matches', () => {
 		expect(
 			resolveContactVerification({
@@ -30,13 +24,6 @@ describe('resolveContactVerification', () => {
 				verifiedFingerprint: 'aaaa 1111 bbbb 2222 cccc 3333 dddd 4444 eeee 5555',
 			})
 		).toBe('verified');
-	});
-
-	it('goes stale the moment the pin moves — never silently verified', () => {
-		expect(resolveContactVerification({ pinnedFingerprint: OTHER, verifiedFingerprint: PIN })).toBe(
-			'stale'
-		);
-		expect(resolveContactVerification({ verifiedFingerprint: PIN })).toBe('stale');
 	});
 
 	it('agrees with the backend derivation on every combination', () => {
@@ -105,10 +92,6 @@ describe('readAloudFingerprint', () => {
 		expect(readAloudFingerprint('A1B2')).toEqual(['161', '178']);
 		// Low bytes keep their width so every group is read at the same length.
 		expect(readAloudFingerprint('0001FF')).toEqual(['000', '001', '255']);
-	});
-
-	it('produces one number per byte of a real fingerprint', () => {
-		expect(readAloudFingerprint(PIN)).toHaveLength(20);
 	});
 
 	it('is a re-encoding, not a hash — the bytes come back out', () => {

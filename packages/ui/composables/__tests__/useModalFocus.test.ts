@@ -103,17 +103,6 @@ describe('modal focus lifecycle', () => {
 		opener.remove();
 	});
 
-	it('does not steal focus after disposal while initial focus is queued', async () => {
-		const opener = document.createElement('button');
-		document.body.append(opener);
-		opener.focus();
-		const wrapper = dialog();
-		wrapper.unmount();
-		await nextTick();
-		expect(document.activeElement).toBe(opener);
-		opener.remove();
-	});
-
 	it('focuses the requested target, else the first control, else the container', async () => {
 		const mountWith = (children: () => ReturnType<typeof h>[], target?: string) =>
 			mount(

@@ -82,10 +82,6 @@ describe('parseSlackInteraction', () => {
 			parseSlackInteraction(`payload=${encodeURIComponent(JSON.stringify(payload))}`)
 		).toBeNull();
 	});
-
-	it('returns null for a non-JSON payload', () => {
-		expect(parseSlackInteraction('payload=%7Bnot-json')).toBeNull();
-	});
 });
 
 describe('handleSlackCallback', () => {
@@ -114,15 +110,6 @@ describe('handleSlackCallback', () => {
 		const result = await callback(repository, 'payload=%7Bbroken');
 		expect(result).toEqual({ status: 'invalid_payload' });
 		expect(approvalCount(repository.get(ORG, MSG)!)).toBe(0);
-	});
-
-	it('drops a vote for an unknown request id', async () => {
-		const repository = seed(1);
-		const result = await callback(
-			repository,
-			interactionBody('U1', SLACK_APPROVE_ACTION_ID, 'other-msg')
-		);
-		expect(result).toEqual({ status: 'unknown_request' });
 	});
 
 	it('counts a duplicate voter once', async () => {

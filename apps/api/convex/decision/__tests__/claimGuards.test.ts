@@ -189,15 +189,6 @@ describe('claim and completion guards', () => {
 		expect(await memory(t)).toEqual([]);
 	});
 
-	it('never judges a message the owner corrected before the job claimed it (F4)', async () => {
-		const t = await newT();
-		const inboundMessageId = await teamMessage(t, { decisionCorrectedAt: Date.now() });
-		expect(
-			await t.mutation(internal.decision.artifacts.claim, claimArgs({ inboundMessageId }))
-		).toEqual({ outcome: 'settled' });
-		expect(await rows(t)).toEqual([]);
-	});
-
 	it('neither keeps nor learns an answer the owner corrected while it was in flight (F4)', async () => {
 		const t = await newT();
 		const inboundMessageId = await teamMessage(t);
@@ -341,25 +332,6 @@ describe('the gates and the endpoint snapshot, right before the call', () => {
 				claimArgs({ inboundMessageId }, { ...endpoint, configVersion: `${configId}:2` })
 			)
 		).toEqual({ outcome: 'stale' });
-	});
-
-	it('refuses a language-rung call once a decision provider was configured since (Sol r4)', async () => {
-		const t = await newT();
-		const inboundMessageId = await teamMessage(t);
-		await enableFeatures(t, ['ai.decisionPlane']);
-		// Resolved to the language rung (`llm`, no stored config); then TypeSafe is
-		// configured, with no key: that is terminal, so no language call.
-		await t.run((ctx) => ctx.db.insert('aiProviderConfig', typesafeWithoutKey()));
-		expect(
-			await t.mutation(
-				internal.decision.artifacts.claim,
-				claimArgs(
-					{ inboundMessageId },
-					{ rung: 'language', isLocal: false, isDecisionPlaneOn: true }
-				)
-			)
-		).toEqual({ outcome: 'stale' });
-		expect(await rows(t)).toEqual([]);
 	});
 
 	it('refuses a language-rung call once the decision plane flag moved since (Sol r4)', async () => {

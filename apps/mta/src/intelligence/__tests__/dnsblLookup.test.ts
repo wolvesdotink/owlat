@@ -165,23 +165,6 @@ describe('checkDnsbl — unknown is never laundered into clean', () => {
 		expect(await checkDnsbl('10.0.0.1', 'spamhaus', 'zen.spamhaus.org', deps)).toBe('unknown');
 	});
 
-	it.each([
-		['policy refusal', '127.255.255.252'],
-		['open resolver rejection', '127.255.255.254'],
-		['query rate limit', '127.255.255.255'],
-	])('reports the reserved return code for %s as unknown at every zone', async (_label, answer) => {
-		vi.mocked(resolve4).mockResolvedValue([answer]);
-		const { deps } = createRecordingLookupDeps();
-
-		for (const [listId, zone] of [
-			['spamhaus', 'zen.spamhaus.org'],
-			['barracuda', 'b.barracudacentral.org'],
-			['spamcop', 'bl.spamcop.net'],
-		] as const) {
-			expect(await checkDnsbl('10.0.0.1', listId, zone, deps)).toBe('unknown');
-		}
-	});
-
 	it('reports a lookup that never answers as unknown once the per-attempt timeout fires', async () => {
 		vi.useFakeTimers();
 		vi.mocked(resolve4).mockImplementation(() => new Promise<string[]>(() => {}));

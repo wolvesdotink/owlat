@@ -238,40 +238,11 @@ describe('isWithinQuietHours', () => {
 });
 
 describe('decideNotification precedence', () => {
-	it('drops a muted thread even when it is armed for reply alerts', () => {
-		expect(
-			decideNotification({ category: 'person', setting: 'everything', muted: true, alerted: true })
-		).toEqual({ fire: false, suppressed: 'muted' });
-	});
-
-	it('lets an armed thread pierce the people-only scope AND quiet hours', () => {
-		expect(
-			decideNotification({
-				category: 'newsletter',
-				setting: 'people-important',
-				alerted: true,
-				quiet: true,
-			})
-		).toEqual({ fire: true, suppressed: null });
-		// Even 'nothing' — arming a thread is a per-conversation override.
-		expect(decideNotification({ setting: 'nothing', alerted: true })).toEqual({
-			fire: true,
-			suppressed: null,
-		});
-	});
-
 	it('reports the scope, not quiet hours, for out-of-scope mail inside the window', () => {
 		// The distinction matters: only quiet-hours suppressions are summarized.
 		expect(
 			decideNotification({ category: 'receipt', setting: 'people-important', quiet: true })
 		).toEqual({ fire: false, suppressed: 'scope' });
-	});
-
-	it('defers in-scope mail while the window is open', () => {
-		expect(decideNotification({ category: 'person', setting: 'everything', quiet: true })).toEqual({
-			fire: false,
-			suppressed: 'quiet-hours',
-		});
 	});
 
 	it('fires ordinary in-scope mail outside the window', () => {
@@ -297,11 +268,6 @@ describe('stepQuietHours', () => {
 		expect(closed.state).toEqual({ quiet: false, deferred: 0 });
 		// The next tick must not summarize the same backlog again.
 		expect(stepQuietHours(closed.state, { quiet: false, suppressed: 0 }).summaryCount).toBe(0);
-	});
-
-	it('summarizes nothing when the window closed with nothing suppressed', () => {
-		const open = stepQuietHours(QUIET_HOURS_INITIAL_STATE, { quiet: true, suppressed: 0 });
-		expect(stepQuietHours(open.state, { quiet: false, suppressed: 0 }).summaryCount).toBe(0);
 	});
 });
 

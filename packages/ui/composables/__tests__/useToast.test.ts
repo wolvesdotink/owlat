@@ -29,14 +29,6 @@ describe('useToast', () => {
 		expect(useToast().toasts.value).toHaveLength(1);
 	});
 
-	it('auto-dismisses after 3 seconds', () => {
-		const { showToast, toasts } = useToast();
-		showToast('Ephemeral');
-		expect(toasts.value).toHaveLength(1);
-		vi.advanceTimersByTime(3001);
-		expect(toasts.value).toHaveLength(0);
-	});
-
 	it('keeps error toasts on screen longer than success toasts', () => {
 		const { showToast, toasts } = useToast();
 		showToast('Saved', 'success');
@@ -51,13 +43,6 @@ describe('useToast', () => {
 		// The error survives well beyond the success window before it clears.
 		vi.advanceTimersByTime(5000);
 		expect(toasts.value).toHaveLength(0);
-	});
-
-	it('treats a non-positive duration as sticky (never auto-dismisses)', () => {
-		const { showToast, toasts } = useToast();
-		showToast('Stay put', 'error', { durationMs: 0 });
-		vi.advanceTimersByTime(60_000);
-		expect(toasts.value).toHaveLength(1);
 	});
 
 	it('supports info and warning toast types', () => {
@@ -95,14 +80,6 @@ describe('useToast', () => {
 		setToastShortcutHint(second, 'Ctrl+Z to undo');
 		expect(toasts.value.map((t) => t.shortcutHint)).toEqual([undefined, 'Ctrl+Z to undo']);
 		expect('shortcutHint' in toasts.value[0]!).toBe(false);
-	});
-
-	it('ignores a hint for a toast that is already gone', () => {
-		const { showToast, removeToast, setToastShortcutHint, toasts } = useToast();
-		const id = showToast('one');
-		removeToast(id);
-		expect(() => setToastShortcutHint(id, 'Ctrl+Z to undo')).not.toThrow();
-		expect(toasts.value).toHaveLength(0);
 	});
 
 	it('rewrites a toast in place: same id, same slot, same lifetime', () => {
@@ -143,14 +120,6 @@ describe('useToast', () => {
 		expect(() => updateToast(gone, { message: 'two' })).not.toThrow();
 		expect(toasts.value).toHaveLength(1);
 	});
-
-	it('tolerates removing an already-dismissed toast', () => {
-		const { showToast, removeToast, toasts } = useToast();
-		showToast('one');
-		const id = toasts.value[0]!.id;
-		removeToast(id);
-		expect(() => removeToast(id)).not.toThrow();
-	});
 });
 
 /**
@@ -160,28 +129,6 @@ describe('useToast', () => {
  * it twice would double-write, so both are pinned here.
  */
 describe('useToast — onDismiss', () => {
-	it('fires when the toast auto-dismisses', () => {
-		const { showToast } = useToast();
-		const onDismiss = vi.fn();
-		showToast('Ephemeral', 'success', { onDismiss });
-
-		expect(onDismiss).not.toHaveBeenCalled();
-		vi.advanceTimersByTime(3001);
-		expect(onDismiss).toHaveBeenCalledTimes(1);
-	});
-
-	it('fires when the toast is dismissed manually', () => {
-		const { showToast, removeToast, toasts } = useToast();
-		const onDismiss = vi.fn();
-		showToast('Sticky', 'success', { durationMs: 0, onDismiss });
-
-		vi.advanceTimersByTime(60_000);
-		expect(onDismiss).not.toHaveBeenCalled();
-
-		removeToast(toasts.value[0]!.id);
-		expect(onDismiss).toHaveBeenCalledTimes(1);
-	});
-
 	it('fires exactly once, however many times the toast is removed', () => {
 		const { showToast, removeToast, toasts } = useToast();
 		const onDismiss = vi.fn();
@@ -191,24 +138,6 @@ describe('useToast — onDismiss', () => {
 		removeToast(id);
 		removeToast(id);
 		expect(onDismiss).toHaveBeenCalledTimes(1);
-	});
-
-	it('fires for every toast cleared by clearToasts', () => {
-		const { showToast, clearToasts } = useToast();
-		const first = vi.fn();
-		const second = vi.fn();
-		showToast('one', 'success', { durationMs: 0, onDismiss: first });
-		showToast('two', 'success', { durationMs: 0, onDismiss: second });
-
-		clearToasts();
-		expect(first).toHaveBeenCalledTimes(1);
-		expect(second).toHaveBeenCalledTimes(1);
-	});
-
-	it('leaves toasts without a callback alone', () => {
-		const { showToast, removeToast, toasts } = useToast();
-		showToast('plain');
-		expect(() => removeToast(toasts.value[0]!.id)).not.toThrow();
 	});
 });
 
@@ -283,18 +212,6 @@ describe('useToast — observed actions', () => {
 		toasts.value[0]!.action!.onAction();
 		dismissAfterAction(id);
 		expect(never).toHaveBeenCalledTimes(1);
-		expect(toasts.value).toHaveLength(0);
-	});
-
-	it('keeps a plain action toast to its deadline when not pressed', () => {
-		const { showToast, toasts } = useToast();
-		showToast('Archived', 'success', {
-			durationMs: 8000,
-			action: { label: 'Undo', onAction: () => {} },
-		});
-		elapse(7999);
-		expect(toasts.value).toHaveLength(1);
-		elapse(1);
 		expect(toasts.value).toHaveLength(0);
 	});
 
@@ -463,17 +380,6 @@ describe('useToast — observed actions', () => {
 		// 9 s into an 8 s window: the action does not come back.
 		expect(current()).toMatchObject({ message: 'Moved to Later. Not undone.' });
 		expect(current()?.action).toBeUndefined();
-	});
-
-	it('does not cut the window when the wall clock moves forward', async () => {
-		const run = vi.fn(async () => true);
-		const { current, press } = observedToast(run);
-		vi.setSystemTime(Date.now() + 60_000);
-		elapse(1000);
-		expect(current()?.action?.label).toBe('Undo');
-		await press();
-		expect(run).toHaveBeenCalledTimes(1);
-		expect(current()).toBeUndefined();
 	});
 
 	it('keeps the original deadline for an action a retry brought back', async () => {

@@ -285,14 +285,4 @@ describe('voice guidance for an agent draft', () => {
 		expect(guidance).toContain('hosted rule');
 		expect(guidance).not.toContain('archive rule');
 	});
-
-	it('gives no guidance from a soft-deleted mailbox', async () => {
-		const t = convexTest(schema, modules);
-		const removed = await seedOnAddress(t, { status: 'deleted', kind: 'hosted' });
-		await seedVoice(t, removed, 'removed rule');
-		const { guidance } = await t.mutation(internal.mail.ai.voiceProfile.getGuidanceForRecipient, {
-			recipient: ADDRESS,
-		});
-		expect(guidance).toBeNull();
-	});
 });

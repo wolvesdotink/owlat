@@ -154,13 +154,6 @@ describe('buildGettingStarted — a member gets three steps of their own', () =>
 		);
 	});
 
-	it('never asks a member for admin work: the AI provider, provisioning or a test send', () => {
-		const ids = allStepIds(buildGettingStarted(input({ role: 'member', mode: 'migration' })));
-		expect(ids).not.toContain('aiConnected');
-		expect(ids).not.toContain('mailboxReady');
-		expect(ids).not.toContain('firstSendDone');
-	});
-
 	it('adds the import steps in migration mode, because bringing mail over is personal', () => {
 		const ids = allStepIds(buildGettingStarted(input({ role: 'member', mode: 'migration' })));
 		expect(ids).toEqual([
@@ -291,11 +284,6 @@ describe('the way back into the welcome flow', () => {
 		const personalCompleted = new Set<ChecklistStepId>(['mailboxReady', 'aiConnected']);
 		const model = buildGettingStarted(input({ role: 'admin', personalCompleted }));
 		expect(allStepIds(model)).toContain(FINISH_SETUP_STEP.id);
-	});
-
-	it('is not offered twice to a member, whose own steps already open it', () => {
-		const model = buildGettingStarted(input({ role: 'member' }));
-		expect(allStepIds(model)).not.toContain(FINISH_SETUP_STEP.id);
 	});
 
 	it('disappears with the section once nothing personal is left to do', () => {

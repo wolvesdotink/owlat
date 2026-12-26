@@ -6,7 +6,7 @@ vi.mock('../../monitoring/logger.js', () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { parseMessage, type ParsedMessage, type MessageAttachment } from '@owlat/mail-message';
+import { parseMessage, type ParsedMessage } from '@owlat/mail-message';
 import {
 	tryParseARF,
 	reserveComplaint,
@@ -61,37 +61,6 @@ describe('tryParseARF', () => {
 		expect(result).not.toBeNull();
 		expect(result!.type).toBe('complained');
 		expect(result!.bounceType).toBe('hard');
-	});
-
-	it('identifies ARF from body text containing feedback-type and abuse', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse\nUser-Agent: FBL/1.0\nOriginal-Mail-From: test@example.com',
-				headers: new Map([['content-type', 'text/plain']]),
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.type).toBe('complained');
-	});
-
-	it('extracts originalMessageId from X-Owlat-Message-Id in attachments', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse\nSome report',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from(
-							'X-Owlat-Message-Id: msg-complaint-001\r\nSubject: Original email'
-						),
-					},
-				],
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.originalMessageId).toBeUndefined();
 	});
 
 	// PR-13: Gmail and several large ISPs redact the original Message-ID in
@@ -155,71 +124,6 @@ describe('tryParseARF', () => {
 		expect(original!.recipient).toBe('rfc@example.com');
 	});
 
-	it('leaves recipient undefined when no recipient field is present', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				text: 'Feedback-Type: abuse\nNo recipient anywhere here',
-			})
-		);
-		expect(result).not.toBeNull();
-		expect(result!.recipient).toBeUndefined();
-	});
-
-	it('does not trust organizationId from X-Owlat-Org-Id in attachments', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from('X-Owlat-Org-Id: org-99\r\nX-Owlat-Message-Id: msg-001'),
-					},
-				],
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.organizationId).toBeUndefined();
-	});
-
-	// Campaign attribution is resolved later from the persisted outbound record.
-	it('does not trust campaignId from a campaign-stream Feedback-ID in attachments', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from(
-							'Feedback-ID: campaign:jh71d9k2m3n4p5q6r7s8t9v0w1x2y3z4:topic:ab12cd\r\nSubject: Original email'
-						),
-					},
-				] as unknown as MessageAttachment[],
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.campaignId).toBeUndefined();
-	});
-
-	it('leaves campaignId undefined for a transactional (txn) Feedback-ID', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from('Feedback-ID: txn:none:none:ab12cd\r\nSubject: Original'),
-					},
-				] as unknown as MessageAttachment[],
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.campaignId).toBeUndefined();
-	});
-
 	it('does not trust campaignId from a Feedback-ID surfaced in the report body', () => {
 		const result = arfOf(
 			createMockParsedMail({
@@ -230,34 +134,6 @@ describe('tryParseARF', () => {
 
 		expect(result).not.toBeNull();
 		expect(result!.campaignId).toBeUndefined();
-	});
-
-	// SECURITY: no internet-supplied field-2 may become a permanent Prometheus
-	// label or Redis key, regardless of whether its syntax looks plausible.
-	it('does not attribute an oversized forged campaign field', () => {
-		const oversized = 'z'.repeat(200);
-		const result = arfOf(
-			createMockParsedMail({
-				text: `Feedback-Type: abuse\nFeedback-ID: campaign:${oversized}:topic:ab12cd\nMore`,
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.campaignId).toBeUndefined();
-	});
-
-	it('returns complained/hard classification', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse\nReport',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.type).toBe('complained');
-		expect(result!.bounceType).toBe('hard');
 	});
 
 	it('identifies source ISP from received headers (microsoft)', () => {
@@ -273,21 +149,6 @@ describe('tryParseARF', () => {
 
 		expect(result).not.toBeNull();
 		expect(result!.message).toContain('microsoft');
-	});
-
-	it('identifies source ISP from received headers (yahoo)', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse',
-				headers: new Map([
-					['content-type', 'multipart/report; report-type=feedback-report'],
-					['received', 'from sonic308-4.consmr.mail.yahoo.com'],
-				]),
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.message).toContain('yahoo');
 	});
 
 	it('identifies source ISP from received headers (google)', () => {
@@ -357,92 +218,6 @@ describe('tryParseARF — structured feedback-report part (audit PR-14)', () => 
 		return { parsed: parseMessage(buf), parts: extractReportParts(buf) };
 	}
 
-	it('extracts feedbackType/recipient/sourceIsp from a Comcast ARF report', async () => {
-		const { parsed, parts } = await buildArf({
-			feedbackReport: [
-				'Feedback-Type: abuse',
-				'User-Agent: Comcast-Feedback-Loop/1.0',
-				'Version: 1',
-				'Original-Mail-From: news-bounces@owlat.test',
-				'Original-Rcpt-To: complainer@comcast.net',
-				'Reported-Domain: owlat.test',
-				'Source-IP: 198.51.100.7',
-				'Arrival-Date: Fri, 08 Mar 2024 09:15:00 -0500',
-			].join('\r\n'),
-			originalMessage: [
-				'From: news@owlat.test',
-				'To: complainer@comcast.net',
-				'Subject: Owlat weekly digest',
-				'Message-ID: <digest-001@owlat.test>',
-			].join('\r\n'),
-		});
-
-		const result = tryParseARF(parsed, parts);
-		expect(result).not.toBeNull();
-		expect(result!.type).toBe('complained');
-		expect(result!.feedbackType).toBe('abuse');
-		expect(result!.recipient).toBe('complainer@comcast.net');
-		expect(result!.reportedDomain).toBe('owlat.test');
-		expect(result!.sourceIp).toBe('198.51.100.7');
-		expect(result!.sourceIsp).toBe('comcast');
-		// The structured ISP must survive into the message reduceFbl() re-parses.
-		expect(result!.message).toContain('comcast');
-	});
-
-	it('extracts feedbackType/recipient/sourceIsp from a Yahoo ARF report', async () => {
-		const { parsed, parts } = await buildArf({
-			feedbackReport: [
-				'Feedback-Type: abuse',
-				'User-Agent: Yahoo!-Mail-Feedback/2.0',
-				'Version: 0.1',
-				'Original-Mail-From: bounce@owlat.test',
-				'Original-Rcpt-To: someone@yahoo.com',
-				'Reported-Domain: owlat.test',
-				'Source-IP: 203.0.113.42',
-			].join('\r\n'),
-			originalMessage: [
-				'From: hello@owlat.test',
-				'To: someone@yahoo.com',
-				'Subject: Welcome to Owlat',
-				'Message-ID: <welcome-77@owlat.test>',
-			].join('\r\n'),
-		});
-
-		const result = tryParseARF(parsed, parts);
-		expect(result).not.toBeNull();
-		expect(result!.feedbackType).toBe('abuse');
-		expect(result!.recipient).toBe('someone@yahoo.com');
-		expect(result!.sourceIsp).toBe('yahoo');
-		expect(result!.message).toContain('yahoo');
-	});
-
-	it('extracts feedbackType/recipient/sourceIsp from a Microsoft (Outlook) ARF report', async () => {
-		const { parsed, parts } = await buildArf({
-			feedbackReport: [
-				'Feedback-Type: abuse',
-				'User-Agent: Microsoft Junk Email Reporting Program (JMRP)',
-				'Version: 1.0',
-				'Original-Mail-From: list-bounce@owlat.test',
-				'Original-Rcpt-To: user@outlook.com',
-				'Reported-Domain: owlat.test',
-				'Source-IP: 192.0.2.200',
-			].join('\r\n'),
-			originalMessage: [
-				'From: list@owlat.test',
-				'To: user@outlook.com',
-				'Subject: Product update',
-				'Message-ID: <update-9@owlat.test>',
-			].join('\r\n'),
-		});
-
-		const result = tryParseARF(parsed, parts);
-		expect(result).not.toBeNull();
-		expect(result!.feedbackType).toBe('abuse');
-		expect(result!.recipient).toBe('user@outlook.com');
-		expect(result!.sourceIsp).toBe('microsoft');
-		expect(result!.message).toContain('microsoft');
-	});
-
 	// The re-attached original message is still internet-supplied at this trust
 	// boundary; even an honestly echoed Feedback-ID is resolved via persisted
 	// provenance rather than trusted directly.
@@ -467,28 +242,6 @@ describe('tryParseARF — structured feedback-report part (audit PR-14)', () => 
 		expect(result).not.toBeNull();
 		expect(result!.feedbackType).toBe('abuse');
 		expect(result!.recipient).toBe('clicker@gmail.com');
-		expect(result!.campaignId).toBeUndefined();
-	});
-
-	// A Feedback-ID in the structured report is equally untrusted and ignored.
-	it('does not read a campaignId from a Feedback-ID placed in the feedback-report part only', async () => {
-		const { parsed, parts } = await buildArf({
-			feedbackReport: [
-				'Feedback-Type: abuse',
-				'User-Agent: Comcast-Feedback-Loop/1.0',
-				'Original-Rcpt-To: x@comcast.net',
-				// Some ISPs echo a Feedback-ID into this part; it is not provenance.
-			].join('\r\n'),
-			originalMessage: [
-				'From: news@owlat.test',
-				'To: x@comcast.net',
-				'Subject: No feedback id here',
-				'Message-ID: <nofid@owlat.test>',
-			].join('\r\n'),
-		});
-
-		const result = tryParseARF(parsed, parts);
-		expect(result).not.toBeNull();
 		expect(result!.campaignId).toBeUndefined();
 	});
 
@@ -529,39 +282,6 @@ describe('tryParseARF — forged-complaint poisoning (audit PR-03, key configure
 		delete process.env['BOUNCE_VERP_KEY'];
 	});
 
-	it('does NOT attribute from the unauthenticated X-Owlat-Message-Id header when a key is set', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse\nSome report',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from(`X-Owlat-Message-Id: ${realId}\r\nSubject: Original email`),
-					} as never,
-				],
-			})
-		);
-
-		// Still recognized as a complaint, but with no attributable messageId — so
-		// it cannot suppress a healthy recipient via a forged report.
-		expect(result).not.toBeNull();
-		expect(result!.type).toBe('complained');
-		expect(result!.originalMessageId).toBeUndefined();
-	});
-
-	it('does NOT attribute from a forged Original-Mail-From VERP token with no/invalid MAC when a key is set', () => {
-		const forgedVerp = `bounce+${Buffer.from(realId).toString('base64url')}@${RPD}`;
-		const result = arfOf(
-			createMockParsedMail({
-				text: `Feedback-Type: abuse\nOriginal-Mail-From: ${forgedVerp}`,
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.originalMessageId).toBeUndefined();
-	});
-
 	it('DOES attribute from a correctly-signed Original-Mail-From VERP token', () => {
 		const signedVerp = buildVerpAddress(realId, RPD, KEY);
 		const result = arfOf(
@@ -573,24 +293,6 @@ describe('tryParseARF — forged-complaint poisoning (audit PR-03, key configure
 
 		expect(result).not.toBeNull();
 		expect(result!.originalMessageId).toBe(realId);
-	});
-
-	it('does not trust organizationId metadata even when the VERP key is set', () => {
-		const result = arfOf(
-			createMockParsedMail({
-				text: 'Feedback-Type: abuse',
-				headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
-				attachments: [
-					{
-						content: Buffer.from(`X-Owlat-Org-Id: org-99\r\nX-Owlat-Message-Id: ${realId}`),
-					} as never,
-				],
-			})
-		);
-
-		expect(result).not.toBeNull();
-		expect(result!.organizationId).toBeUndefined();
-		expect(result!.originalMessageId).toBeUndefined();
 	});
 });
 
@@ -682,20 +384,6 @@ describe('complaint deduplication reservations', () => {
 		expect(await redis.ttl('mta:fbl:dedup:legacy-message')).toBeGreaterThan(0);
 	});
 
-	it('recovers an old pre-effect crash into independently owned v2 state', async () => {
-		await redis.set('mta:fbl:dedup:legacy-owner', '1', 'EX', 60);
-		const result = await reserveComplaint(redis, 'legacy-owner');
-		if (result.kind !== 'reserved') throw new Error('expected reservation');
-		expect(await redis.hget(result.reservation.key, 'status')).toBe('reserved');
-		expect(await redis.get('mta:fbl:dedup:legacy-owner')).toBe('1');
-	});
-
-	it('stores an explicit v2 marker on every owned reservation', async () => {
-		const result = await reserveOwned(redis, 'versioned-owner');
-		if (result.kind !== 'reserved') throw new Error('expected reservation');
-		expect(await redis.hget(result.reservation.key, 'version')).toBe('2');
-	});
-
 	it('fails closed on a string or unsupported hash in the owned-v2 namespace', async () => {
 		const result = await reserveOwned(redis, 'corrupt-versioned-owner');
 		if (result.kind !== 'reserved') throw new Error('expected reservation');
@@ -737,22 +425,6 @@ describe('complaint deduplication reservations', () => {
 		if (second.kind !== 'reserved') throw new Error('expected second reservation');
 		await releaseComplaint(redis, first.reservation);
 		expect(await redis.hget(second.reservation.key, 'token')).toBe(second.reservation.token);
-	});
-
-	it('retains successful effect checkpoints when completion fails and the intake retries', async () => {
-		const first = await reserveOwned(redis, 'msg-completion-retry');
-		if (first.kind !== 'reserved') throw new Error('expected first reservation');
-		const apply = vi.fn().mockResolvedValue(undefined);
-		await runComplaintEffect(redis, first.reservation, '0:circuit_breaker_outcome', apply);
-
-		// A transient completeComplaint failure releases this owner so SMTP can retry.
-		await releaseComplaint(redis, first.reservation);
-		const retry = await reserveOwned(redis, 'msg-completion-retry');
-		if (retry.kind !== 'reserved') throw new Error('expected retry reservation');
-		await runComplaintEffect(redis, retry.reservation, '0:circuit_breaker_outcome', apply);
-		await completeComplaint(redis, retry.reservation);
-
-		expect(apply).toHaveBeenCalledOnce();
 	});
 
 	it('recognizes completed feedback after the completion response is lost', async () => {

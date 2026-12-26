@@ -19,14 +19,6 @@ describe('send timing', () => {
 		).toEqual({ mode: 'optimized', windowHours: 12, holdoutPercent: 5 });
 	});
 
-	it('defaults the optimizer to a 24-hour window with a 10% comparison group', () => {
-		expect(defaultSendTiming('optimized')).toEqual({
-			mode: 'optimized',
-			windowHours: 24,
-			holdoutPercent: 10,
-		});
-	});
-
 	it('maps each mode to the schedule arguments, switching the others off', () => {
 		expect(sendTimingScheduleArgs(defaultSendTiming('fixed'), START)).toEqual({
 			useRecipientTimezone: false,

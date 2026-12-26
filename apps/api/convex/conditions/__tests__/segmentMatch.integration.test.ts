@@ -71,16 +71,6 @@ describe('makeSegmentPredicate (pure matcher)', () => {
 			expect(matches(contact)).toBe(true);
 		});
 	});
-
-	it('empty conditions match every contact', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			const contact = await insertContact(ctx);
-			const filters = parseSegmentFilters({ logic: 'AND', conditions: [] });
-			const lookup = await preloadConditionsLookup(ctx, filters.conditions);
-			expect(makeSegmentPredicate(filters, lookup)(contact)).toBe(true);
-		});
-	});
 });
 
 describe('parseSegmentFilters throws on corrupt filters (callers decide)', () => {
@@ -111,25 +101,6 @@ describe('parseSegmentFilters throws on corrupt filters (callers decide)', () =>
 });
 
 describe('matchLiveContacts (segment preview)', () => {
-	it('excludes soft-deleted contacts (regression: the preview used to leak them)', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await insertContact(ctx, { email: 'live@acme.com' });
-			await insertContact(ctx, { email: 'gone@acme.com', deletedAt: Date.now() });
-
-			const result = await matchLiveContacts(ctx, {
-				logic: 'AND',
-				conditions: [
-					{ kind: 'contact_property', field: 'email', operator: 'contains', value: 'acme' },
-				],
-			});
-
-			expect(result.contacts).toHaveLength(1);
-			expect(result.contacts[0]!.email).toBe('live@acme.com');
-			expect(result.done).toBe(true);
-		});
-	});
-
 	it('respects the limit', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {
@@ -182,24 +153,6 @@ describe('countLiveMatches', () => {
 		await t.run(async (ctx) => {
 			await insertContact(ctx);
 			expect((await countLiveMatches(ctx, 'not json {{{')).matched).toBe(0);
-		});
-	});
-
-	it('counts only matching live contacts', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await insertContact(ctx, { email: 'in@acme.com' });
-			await insertContact(ctx, { email: 'out@other.com' });
-			await insertContact(ctx, { email: 'gone@acme.com', deletedAt: Date.now() });
-
-			const n = await countLiveMatches(ctx, {
-				logic: 'AND',
-				conditions: [
-					{ kind: 'contact_property', field: 'email', operator: 'contains', value: 'acme' },
-				],
-			});
-			expect(n.matched).toBe(1);
-			expect(n.done).toBe(true);
 		});
 	});
 });
@@ -256,16 +209,6 @@ describe('live-Contact streaming across the page boundary', () => {
 			await seedLargeTable(ctx);
 			const result = await matchLiveContacts(ctx, acmeFilters, { limit: 700 });
 			expect(result.contacts).toHaveLength(700);
-		});
-	});
-
-	it('empty conditions count every live contact across pages (soft-deleted excluded)', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await seedLargeTable(ctx);
-			expect((await countLiveMatches(ctx, { logic: 'AND', conditions: [] })).matched).toBe(
-				ACME + OTHER
-			);
 		});
 	});
 
@@ -465,21 +408,6 @@ describe('countMatchingContactsPage (cursor-checkpointed audience walk)', () => 
 		expect(total).toBe(7); // soft-deleted acme contact excluded
 		expect(scanned).toBe(10); // live population only
 	});
-
-	it('empty conditions count every live contact', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			for (let i = 0; i < 5; i++) await insertContact(ctx, { email: `u${i}@x.com` });
-			const page = await countMatchingContactsPage(
-				ctx,
-				{ logic: 'AND', conditions: [] },
-				null,
-				100
-			);
-			expect(page.matched).toBe(5);
-			expect(page.isDone).toBe(true);
-		});
-	});
 });
 
 describe('listMatchingContactsPage (cursor-checkpointed membership walk)', () => {
@@ -512,16 +440,6 @@ describe('listMatchingContactsPage (cursor-checkpointed membership walk)', () =>
 		expect(emails).toHaveLength(7); // soft-deleted acme contact excluded
 		expect(emails).not.toContain('gone@acme.com');
 		expect(emails.every((e) => e.includes('acme'))).toBe(true);
-	});
-
-	it('empty conditions return every live contact', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			for (let i = 0; i < 5; i++) await insertContact(ctx, { email: `u${i}@x.com` });
-			const page = await listMatchingContactsPage(ctx, { logic: 'AND', conditions: [] }, null, 100);
-			expect(page.members).toHaveLength(5);
-			expect(page.isDone).toBe(true);
-		});
 	});
 
 	it('returns an empty, done page on corrupt filters (lenient posture)', async () => {

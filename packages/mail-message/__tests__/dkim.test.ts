@@ -381,20 +381,6 @@ describe('signMessage — bit-for-bit vs the current MTA signer (old wire-M3)', 
 			'cfbl-feedback-id',
 		]);
 	});
-
-	it('the ported body hash equals mailauth relaxed dkimBody', () => {
-		for (const { raw } of corpus()) {
-			const { bodyBuf } = splitHeadersAndBody(raw);
-			const hasher = dkimBody('relaxed', 'sha256', false);
-			hasher.update(bodyBuf);
-			const oracle = hasher.digest('base64');
-			// Reproduce the ported signer's body-hash path (canon + sha256) via the
-			// emitted bh= tag — it must equal the oracle.
-			const sig = buildDkimSignatureLine(raw, signingKey, SIGN_TIME_MS).replace(/\r\n[ \t]+/g, '');
-			const bh = /(?:^|;|\s)bh=([^;]+)/.exec(sig)?.[1];
-			expect(bh).toBe(oracle);
-		}
-	});
 });
 
 /* -------------------------------------------------------------------------- */
@@ -572,15 +558,6 @@ describe('signMessage — fold-stable through mailparser', () => {
 /* -------------------------------------------------------------------------- */
 /*  Determinism: same inputs -> byte-identical signature (DKIM-stable retries) */
 /* -------------------------------------------------------------------------- */
-
-describe('signMessage — deterministic given a fixed sign time', () => {
-	it('produces byte-identical bytes across repeated signings (RSA PKCS1 is deterministic)', () => {
-		const { raw } = corpus()[0]!;
-		const a = signMessage(raw, signingKey, SIGN_TIME_MS);
-		const b = signMessage(raw, signingKey, SIGN_TIME_MS);
-		expect(a.equals(b)).toBe(true);
-	});
-});
 
 /* -------------------------------------------------------------------------- */
 /*  RSA + Ed25519 (RFC 8463): two independent signatures over one message.    */

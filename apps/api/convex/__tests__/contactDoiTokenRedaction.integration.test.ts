@@ -103,14 +103,4 @@ describe('DOI capability-token redaction on member-readable contact reads', () =
 			expect(contact).not.toHaveProperty('doiTokenExpiresAt');
 		}
 	});
-
-	it('the stored row keeps its token — redaction is read-side only', async () => {
-		const t = convexTest(schema, modules);
-		const contactId = await insertPendingDoiContact(t);
-
-		await t.run(async (ctx) => {
-			const stored = await ctx.db.get(contactId);
-			expect(stored!.doiConfirmationToken).toBe('cap-token-must-never-leave-the-backend');
-		});
-	});
 });

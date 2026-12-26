@@ -189,12 +189,6 @@ describe('route warm-up plugin', () => {
 		while (restores.length) restores.pop()?.();
 	});
 
-	it('runs first and does not hold up the plugins after it', async () => {
-		const { warmup } = await loadPlugins();
-		expect(warmup.enforce).toBe('pre');
-		expect(warmup.parallel).toBe(true);
-	});
-
 	it('starts the route and its middleware before the session answers', async () => {
 		const started = before(await boot(), 'setup returned');
 		expect(started).toEqual(

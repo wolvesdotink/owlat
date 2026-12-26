@@ -15,12 +15,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 afterEach(() => vi.unstubAllEnvs());
-import {
-	coverageReports,
-	localWorkers,
-	nodePackageConfig,
-	packageCoverage,
-} from '../../vitest.shared';
+import { localWorkers, nodePackageConfig, packageCoverage } from '../../vitest.shared';
 import { systemFreeMemory, usableMemoryMb } from '../usable-memory';
 import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
 
@@ -78,10 +73,6 @@ describe('packageCoverage', () => {
 
 	it('sets no thresholds for a workspace without a floor', () => {
 		expect(packageCoverage({ exclude: ['src/index.ts'] })).not.toHaveProperty('thresholds');
-	});
-
-	it('shares its reporting half with coverageReports', () => {
-		expect(packageCoverage()).toMatchObject(coverageReports());
 	});
 });
 

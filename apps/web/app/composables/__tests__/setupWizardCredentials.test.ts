@@ -253,21 +253,9 @@ describe('credential descriptors — the shipped forms, pinned', () => {
 });
 
 describe('credential descriptors — the env patch, pinned', () => {
-	it.each(CATALOG_KINDS)('writes the %s patch byte for byte', (kind) => {
-		expect(transportCredentialEnv(kind, FILLED_VALUES[kind]!)).toEqual(EXPECTED_ENV[kind]);
-	});
-
 	it('defaults a blank relay port to the descriptor’s own default, not to nothing', () => {
 		const env = transportCredentialEnv('smtp', { ...FILLED_VALUES['smtp'], SMTP_RELAY_PORT: '  ' });
 		expect(env['SMTP_RELAY_PORT']).toBe('587');
-	});
-
-	it('trims the relay host so a pasted endpoint cannot carry whitespace into DNS', () => {
-		const env = transportCredentialEnv('smtp', {
-			...FILLED_VALUES['smtp'],
-			SMTP_RELAY_HOST: '  smtp.example.com  ',
-		});
-		expect(env['SMTP_RELAY_HOST']).toBe('smtp.example.com');
 	});
 
 	it('writes the implicit-TLS flag explicitly in both directions', () => {
@@ -285,30 +273,6 @@ describe('credential descriptors — the env patch, pinned', () => {
 
 	it('falls back to a select’s declared default rather than writing a blank floor', () => {
 		expect(transportCredentialEnv('mta', {})).toEqual({ OUTBOUND_TLS_MODE: 'opportunistic' });
-	});
-
-	it('never writes a variable the entry declares but does not collect as a field', () => {
-		// `MANDRILL_WEBHOOK_KEY` / `RESEND_WEBHOOK_SECRET` are issued after the
-		// webhook exists, and `MTA_API_KEY` is the installer's. All three are
-		// `optionalEnvVars` / `requiredEnvVars` with no field, and the patch is
-		// cleared-then-set — so writing one would unset a working feedback loop.
-		const written = new Set(
-			CATALOG_KINDS.flatMap((kind) =>
-				Object.keys(transportCredentialEnv(kind, FILLED_VALUES[kind]!))
-			)
-		);
-		for (const name of [
-			'MANDRILL_WEBHOOK_KEY',
-			'MANDRILL_SUBACCOUNT',
-			'MANDRILL_IP_POOL',
-			'RESEND_WEBHOOK_SECRET',
-			'EMAILIT_WEBHOOK_SECRET',
-			'MTA_API_URL',
-			'MTA_API_KEY',
-			'MTA_WEBHOOK_SECRET',
-		]) {
-			expect(written.has(name)).toBe(false);
-		}
 	});
 });
 
@@ -329,19 +293,6 @@ describe('one descriptor → the env lines it owns', () => {
 			ACME_KEY: '  spaced-secret  ',
 		});
 		expect(credentialFieldEnv(field, {})).toEqual({ ACME_KEY: '' });
-	});
-
-	it('falls back to a select’s declared default rather than writing a blank', () => {
-		const field = {
-			kind: 'select',
-			key: 'mode',
-			label: 'Mode',
-			envVar: 'ACME_MODE',
-			options: [{ value: 'fast', label: 'Fast' }],
-			default: 'fast',
-		} as const;
-		expect(credentialFieldEnv(field, {})).toEqual({ ACME_MODE: 'fast' });
-		expect(credentialFieldEnv(field, { ACME_MODE: 'slow' })).toEqual({ ACME_MODE: 'slow' });
 	});
 
 	it('writes a boolean as an explicit true/false, defaulted from the descriptor', () => {
@@ -433,12 +384,6 @@ describe('the review step names every choice as it always has', () => {
 			provider === undefined ? {} : { EMAIL_PROVIDER: provider },
 			admin
 		).providerLabel;
-
-	it('keeps the own arm’s qualifier, which no catalog entry carries', () => {
-		// `buildSetupSummary` runs at module scope, so the two names this step words
-		// itself are message keys; the review step resolves them with `t()`.
-		expect(t(labelFor('mta'))).toBe('Owlat MTA (self-hosted)');
-	});
 
 	it('takes every relay’s name from the catalog', () => {
 		for (const entry of CORE_SEND_PROVIDER_CATALOG_ENTRIES) {

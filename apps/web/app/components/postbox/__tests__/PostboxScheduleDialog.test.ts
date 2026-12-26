@@ -125,11 +125,6 @@ describe('PostboxScheduleDialog — one known recipient timezone', () => {
 		const row = wrapper.get('[data-testid="postbox-schedule-preset-tomorrowMorning"]');
 		expect(row.text()).toMatch(/yours.*theirs/s);
 	});
-
-	it('does not ask at all while the dialog is closed', () => {
-		const wrapper = mountDialog({ open: false });
-		expect(wrapper.find('[data-testid="postbox-schedule-recipient-zone"]').exists()).toBe(false);
-	});
 });
 
 /**

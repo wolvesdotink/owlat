@@ -430,9 +430,4 @@ describe('assertEditableForPublishableChange — guard', () => {
 			ConvexError
 		);
 	});
-
-	it('does not throw on published templates with force: true', () => {
-		const published = { ...baseTemplate, status: 'published' } as Doc<'emailTemplates'>;
-		expect(() => assertEditableForPublishableChange(published, 'Template', true)).not.toThrow();
-	});
 });

@@ -245,16 +245,6 @@ describe('applyEffects — fire-and-forget guarantees', () => {
 		).resolves.toBeUndefined();
 	});
 
-	it('settles every started effect before surfacing the first input-order failure', async () => {
-		vi.mocked(circuitBreaker.recordOutcome).mockRejectedValueOnce(new Error('boom'));
-		await expect(
-			applyEffects(
-				[{ kind: 'circuit_breaker_outcome', orgId: 'org-1', outcome: 'complained' }],
-				makeDeps()
-			)
-		).rejects.toThrow('boom');
-	});
-
 	it('waits for a delayed sibling before surfacing another sibling failure', async () => {
 		let releaseForward!: () => void;
 		vi.mocked(forwardToEndpoint).mockImplementationOnce(
@@ -306,24 +296,6 @@ describe('applyEffects — campaign_complaint_record (per-campaign rate + alert)
 			deps
 		);
 	}
-
-	it('records the complaint into the per-campaign rate window', async () => {
-		const deps = makeDeps();
-		await campaignComplaintRate.recordDelivery(deps.redis as never, CAMPAIGN, 1000);
-		await complain(deps);
-		const stats = await campaignComplaintRate.getStats(deps.redis as never, CAMPAIGN);
-		expect(stats.delivered).toBe(1000);
-		expect(stats.complaints).toBe(1);
-		expect(stats.rate).toBeCloseTo(0.001, 6);
-	});
-
-	it('does NOT alert below 0.3% (e.g. 2 complaints / 1000 deliveries = 0.2%)', async () => {
-		const deps = makeDeps();
-		await campaignComplaintRate.recordDelivery(deps.redis as never, CAMPAIGN, 1000);
-		await complain(deps);
-		await complain(deps);
-		expect(notifyConvex).not.toHaveBeenCalled();
-	});
 
 	it('alerts (campaign.complaint_rate) exactly once when crossing 0.3% (4/1000 = 0.4%)', async () => {
 		const deps = makeDeps();

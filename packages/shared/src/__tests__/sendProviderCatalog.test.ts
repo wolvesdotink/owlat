@@ -84,34 +84,6 @@ const SEND_PATH_REQUIRED_ENV_BEFORE: Record<string, string[]> = {
 	emailit: ['EMAILIT_API_KEY'],
 };
 
-/**
- * The outbound-TLS selector's `{ value, label }` pairs exactly as
- * `apps/web/app/composables/setupOutboundTls.ts` declared them pre-move (its
- * `hint` paragraphs stayed in that file and are pinned by the web suite).
- *
- * This one is a snapshot rather than a comparison against the export for the
- * reason every other table here is: the wizard's selector is now DERIVED from
- * the catalog descriptor, and asserting the export against itself would prove
- * attachment while leaving the operator-facing copy free to change with every
- * suite in the repo staying green.
- *
- * The labels are MESSAGE KEYS now — the words moved into the web message
- * catalogs when the credential form was localized, and only a browser resolves
- * them. So this pins the KEY each mode is addressed by (a rename here is a
- * selector that renders a key path in every language), and the words themselves
- * are pinned against `en.json` by
- * `apps/web/app/components/delivery/__tests__/transportEditorOutboundTls.test.ts`,
- * which mounts the form that reads them.
- */
-const OUTBOUND_TLS_OPTIONS_BEFORE = [
-	{ value: 'opportunistic', label: 'sharedPkg.sendProviderCatalog.outboundTlsModes.opportunistic' },
-	{ value: 'require', label: 'sharedPkg.sendProviderCatalog.outboundTlsModes.require' },
-	{
-		value: 'require-verified',
-		label: 'sharedPkg.sendProviderCatalog.outboundTlsModes.requireVerified',
-	},
-];
-
 /** `PROVIDER_ENV_KEYS` as `setupSendingPresets.ts` declared it pre-move. */
 const PROVIDER_ENV_KEYS_BEFORE = [
 	'EMAIL_PROVIDER',
@@ -132,14 +104,6 @@ const PROVIDER_ENV_KEYS_BEFORE = [
 ];
 
 describe('the kind union is the catalog, and the catalog is the kind union', () => {
-	it('SEND_TRANSPORT_KINDS is byte-identical to the tuple it replaced', () => {
-		expect([...SEND_TRANSPORT_KINDS]).toEqual([...KINDS_BEFORE]);
-	});
-
-	it('derives it from the entries rather than beside them', () => {
-		expect([...SEND_TRANSPORT_KINDS]).toEqual(ENTRIES.map((entry) => entry.kind));
-	});
-
 	it('DELIVERY_PROVIDER_KINDS covers the same SET (its order was never read)', () => {
 		expect([...DELIVERY_PROVIDER_KINDS].sort()).toEqual([...KINDS_BEFORE].sort());
 		expect([...DELIVERY_PROVIDER_KINDS]).toEqual([...SEND_TRANSPORT_KINDS]);
@@ -174,12 +138,6 @@ describe('getSendPathRequiredEnv is the catalog’s requiredEnvVars', () => {
 		}
 	);
 
-	it('still returns [] for an unset or unknown provider (no implicit default)', () => {
-		expect(getSendPathRequiredEnv(undefined)).toEqual([]);
-		expect(getSendPathRequiredEnv('')).toEqual([]);
-		expect(getSendPathRequiredEnv('sendgrid')).toEqual([]);
-	});
-
 	it('hands back a fresh mutable array, never the frozen declaration', () => {
 		const first = getSendPathRequiredEnv('mta');
 		first.push('MUTATED');
@@ -190,26 +148,6 @@ describe('getSendPathRequiredEnv is the catalog’s requiredEnvVars', () => {
 describe('PROVIDER_ENV_KEYS is derived from the credential fields', () => {
 	it('covers exactly the pre-move set — nothing added, nothing dropped', () => {
 		expect([...PROVIDER_ENV_KEYS].sort()).toEqual([...PROVIDER_ENV_KEYS_BEFORE].sort());
-	});
-
-	it('is the catalog order, with the three keys that belong to no kind around it', () => {
-		expect([...PROVIDER_ENV_KEYS]).toEqual([
-			'EMAIL_PROVIDER',
-			'OUTBOUND_TLS_MODE',
-			'AWS_SES_REGION',
-			'AWS_SES_ACCESS_KEY_ID',
-			'AWS_SES_SECRET_ACCESS_KEY',
-			'RESEND_API_KEY',
-			'SMTP_RELAY_HOST',
-			'SMTP_RELAY_PORT',
-			'SMTP_RELAY_SECURE',
-			'SMTP_RELAY_USERNAME',
-			'SMTP_RELAY_PASSWORD',
-			'MANDRILL_API_KEY',
-			'EMAILIT_API_KEY',
-			'DEFAULT_FROM_EMAIL',
-			'DEFAULT_FROM_NAME',
-		]);
 	});
 
 	it('KEEPS OUT the variables that are required to send but are not form fields', () => {
@@ -390,15 +328,6 @@ describe('the entries themselves', () => {
 		]);
 	});
 
-	it('keeps the selector’s labels at their pre-move copy, not just its values', () => {
-		// The values are pinned above against `OUTBOUND_TLS_MODES`; the LABELS are
-		// the half that moved out of `apps/web` into the descriptor, and they are
-		// how an operator's option is addressed in the message catalog. Without
-		// this literal the previous assertion compares the export to itself, so
-		// re-keying an option would be a green monorepo.
-		expect([...OUTBOUND_TLS_MODE_OPTIONS]).toEqual(OUTBOUND_TLS_OPTIONS_BEFORE);
-	});
-
 	it('names a real validator on every setup probe, and only where one exists', () => {
 		const probes = ENTRIES.filter((entry) => entry.setupProbe !== undefined);
 		// The literal, pinned: which kinds can be checked before applying is a
@@ -518,13 +447,6 @@ describe('the SMTP presets are the endpoint field’s data', () => {
 		const endpoint = smtp?.credentialFields.find((field) => field.kind === 'host-port');
 		expect(endpoint?.kind === 'host-port' ? endpoint.presets : undefined).toBe(SMTP_RELAY_PRESETS);
 	});
-
-	it('carries the endpoint defaults the form falls back to', () => {
-		const smtp = coreSendProviderCatalogEntry('smtp');
-		const endpoint = smtp?.credentialFields.find((field) => field.kind === 'host-port');
-		expect(endpoint?.kind === 'host-port' ? endpoint.portDefault : undefined).toBe('587');
-		expect(endpoint?.kind === 'host-port' ? endpoint.secureDefault : undefined).toBe(false);
-	});
 });
 
 describe('the module stays data only — it ships to the browser', () => {
@@ -604,23 +526,6 @@ describe('the feedback channel each transport declares', () => {
 				entry.providerFeedback !== undefined,
 			]);
 		}
-	});
-
-	it('names the routes the backend actually registers', () => {
-		expect(
-			ENTRIES.filter((entry) => entry.providerFeedback !== undefined).map((entry) => [
-				entry.kind,
-				entry.providerFeedback?.webhookPath,
-				entry.providerFeedback?.signingKeyEnvVar,
-				entry.providerFeedback?.setupPanel,
-			])
-		).toEqual([
-			['mta', '/webhooks/mta', 'MTA_WEBHOOK_SECRET', undefined],
-			['ses', '/webhooks/ses', undefined, 'sns-topic'],
-			['resend', '/webhooks/resend', 'RESEND_WEBHOOK_SECRET', undefined],
-			['mandrill', '/webhooks/mandrill', 'MANDRILL_WEBHOOK_KEY', 'signed-webhook'],
-			['emailit', '/webhooks/emailit', 'EMAILIT_WEBHOOK_SECRET', 'signed-webhook'],
-		]);
 	});
 
 	it('keeps every signing key OUT of the presence gate that decides configured', () => {

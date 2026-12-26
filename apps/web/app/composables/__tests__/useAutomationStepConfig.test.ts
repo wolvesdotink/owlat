@@ -101,16 +101,6 @@ describe('useAutomationStepConfig autosave', () => {
 		expect(saveStatus.value).toBe('saved');
 	});
 
-	it('never runs two saves for the step at once', async () => {
-		const { edit, requestSave } = setup();
-		edit(5);
-		void requestSave();
-		edit(6);
-		void requestSave();
-		void requestSave();
-		expect(calls).toHaveLength(1);
-	});
-
 	it('keeps the inputs and reports the failure when a save fails', async () => {
 		const { edit, requestSave, currentConfig, isCurrentConfigDirty, saveStatus } = setup();
 		edit(5);

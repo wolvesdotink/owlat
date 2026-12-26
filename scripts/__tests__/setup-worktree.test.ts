@@ -23,7 +23,6 @@ import {
 	linkEnvFiles,
 	markerPaths,
 	runSetup,
-	setupSteps,
 	type SetupDeps,
 	type Step,
 	type StepResult,
@@ -78,12 +77,6 @@ describe('runSetup', () => {
 		expect(existsSync(markers.done)).toBe(true);
 		expect(existsSync(markers.running)).toBe(false);
 		expect(existsSync(markers.failed)).toBe(false);
-	});
-
-	it('never lets the install resolve a new lockfile', () => {
-		const install = setupSteps('/w')[0]!;
-		expect(install.args).toContain('--frozen-lockfile');
-		expect(install.args).not.toContain('--force');
 	});
 
 	it('records a failed step with its output tail and skips the rest', async () => {

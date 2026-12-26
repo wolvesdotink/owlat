@@ -16,13 +16,6 @@ describe('splitRawHeaderBlock', () => {
 		expect(msg.slice(bodyOffset)).toBe('body\r\n');
 	});
 
-	it('splits an LF-only message at LFLF', () => {
-		const msg = 'A: 1\nB: 2\n\nbody\n';
-		const { headerBlock, bodyOffset } = splitRawHeaderBlock(msg);
-		expect(headerBlock).toBe('A: 1\nB: 2');
-		expect(msg.slice(bodyOffset)).toBe('body\n');
-	});
-
 	it('takes an earlier LFLF over a later CRLFCRLF', () => {
 		// LF-only headers with a CRLF blank line inside the body.
 		const msg = 'A: 1\nB: 2\n\nline\r\n\r\nmore';

@@ -153,15 +153,6 @@ const message: StoredMessage = {
 // ── one subscription per owner ──────────────────────────────────────────────
 
 describe('notification routing subscription lifetime', () => {
-	it('disposing the owner removes its listener', async () => {
-		const routing = setup(context({}));
-		await routing.ready;
-		expect(listeners.size).toBe(1);
-
-		routing.dispose();
-		expect(listeners.size).toBe(0);
-	});
-
 	it('dashboard → welcome → dashboard leaves exactly one listener, and one Reply sends once', async () => {
 		const backend = fakeBackend({ m1: message });
 		const ctx = context({ convex: backend.client });

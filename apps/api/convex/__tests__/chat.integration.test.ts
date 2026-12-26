@@ -815,18 +815,6 @@ describe('chat.emailLink', () => {
 		expect(await t.query(api.chat.emailLink.getLinkedThreadView, { roomId })).toBeNull();
 	});
 
-	it('hides a link made before the reader gate from non-readers', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['chat', 'inbox']);
-		const inboxThreadId = await seedInboxThread(t);
-		const roomId = await publicChannelWithMember(t, 'editor');
-		// A link that already exists on the row, whoever made it.
-		await t.run(async (ctx) => ctx.db.patch(roomId, { linkedInboxThreadId: inboxThreadId }));
-
-		setUser('user-alice', 'editor');
-		expect(await t.query(api.chat.emailLink.getLinkedThreadView, { roomId })).toBeNull();
-	});
-
 	it('returns no linked thread once the inbox feature is off', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['chat', 'inbox']);

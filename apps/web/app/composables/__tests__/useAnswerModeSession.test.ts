@@ -150,16 +150,6 @@ describe('useAnswerModeSession', () => {
 		expect(seed.value?.prefillCc).toEqual(['finance@example.com']);
 	});
 
-	it('opens nothing when the guard is cancelled', async () => {
-		const guard = vi.fn();
-		const session = effectScope().run(() =>
-			useAnswerModeSession({ message: () => message, draftId: null, kind: 'reply', guard })
-		)!;
-		await settle();
-		expect(guard).toHaveBeenCalledTimes(1);
-		expect(session.seed.value).toBeNull();
-	});
-
 	it('waits for the mailbox addresses, unless reading them failed', async () => {
 		ownData.value = undefined;
 		const { seed } = start({ kind: 'reply' });

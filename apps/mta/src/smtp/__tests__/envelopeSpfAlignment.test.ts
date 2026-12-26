@@ -131,20 +131,6 @@ describe('envelope ↔ SPF alignment', () => {
 		expect(emailDomain(envelopeFrom)).not.toBe(emailDomain(createJob().from));
 	});
 
-	it('is NOT SPF-aligned today with the shared bounce domain (the structural gap)', async () => {
-		await sendToMx(createJob(), createConfig(), redis, '10.0.0.1');
-
-		const envelopeFromDomain = emailDomain(capturedEnvelopeFrom());
-		const fromDomain = emailDomain(createJob().from);
-
-		expect(envelopeFromDomain).toBe('bounces.owlat.com');
-		expect(fromDomain).toBe('acme.com');
-		// SPF authenticates bounces.owlat.com, which does not align with acme.com
-		// under either relaxed or strict mode → SPF cannot satisfy DMARC.
-		expect(isSpfAligned(envelopeFromDomain, fromDomain, 'relaxed')).toBe(false);
-		expect(isSpfAligned(envelopeFromDomain, fromDomain, 'strict')).toBe(false);
-	});
-
 	it('becomes SPF-aligned under a per-customer return-path subdomain (the fix)', async () => {
 		// Operator sets RETURN_PATH_DOMAIN to a subdomain of the sending domain.
 		const config = createConfig({ returnPathDomain: 'bounce.acme.com' });

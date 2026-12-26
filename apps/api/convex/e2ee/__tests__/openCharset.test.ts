@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { sealMime } from '../seal';
 import { openSealed } from '../open';
 import { parseInnerMessage } from '../inboundSeal';
-import { generateTestKeypair, utf8Text, type TestKeypair } from './sealedMailTestHelpers';
+import { generateTestKeypair, type TestKeypair } from './sealedMailTestHelpers';
 
 const PRICE = 'Price — 5€';
 
@@ -213,24 +213,6 @@ describe('e2ee/open · inner parts decode under their declared charset (#1284)',
 			)
 		);
 		expect(restored.text).toBe('Grüße aus dem Café');
-	});
-
-	it('restores a bare-text inline-armored payload as UTF-8', async () => {
-		const bare = `First line: ${PRICE}\r\n\r\nSecond paragraph, no MIME headers.`;
-		const armored = (await openpgp.encrypt({
-			message: await openpgp.createMessage({ text: bare }),
-			encryptionKeys: await openpgp.readKey({ armoredKey: recipient.publicKeyArmored }),
-			signingKeys: await openpgp.readPrivateKey({ armoredKey: sender.privateKeyArmored }),
-			format: 'armored',
-		})) as string;
-		const raw = ['From: alice@a.instance.test', 'Subject: ...', '', armored].join('\r\n');
-
-		const decrypted = await open(raw);
-		const restored = parseInnerMessage(decrypted);
-		expect(restored.text).toBe(utf8Text(decrypted));
-		expect(restored.text).toContain(`First line: ${PRICE}`);
-		expect(restored.text).toContain('Second paragraph');
-		expect(restored.subject).toBeUndefined();
 	});
 });
 

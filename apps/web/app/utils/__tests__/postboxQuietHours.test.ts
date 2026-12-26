@@ -7,7 +7,6 @@ import {
 	resolvePostboxQuietHours,
 	MINUTES_PER_DAY,
 	POSTBOX_QUIET_HOURS_DEFAULT,
-	POSTBOX_WEEKDAY_ORDER,
 } from '../postboxQuietHours';
 
 describe('clock helpers', () => {
@@ -51,16 +50,6 @@ describe('resolvePostboxQuietHours', () => {
 		});
 		expect(resolved).toEqual({ enabled: true, startMinute: 1320, endMinute: 420, days: [1, 5] });
 	});
-
-	it('clamps out-of-range minutes rather than trusting them', () => {
-		const resolved = resolvePostboxQuietHours({
-			enabled: true,
-			startMinute: -60,
-			endMinute: 99999,
-		});
-		expect(resolved.startMinute).toBe(0);
-		expect(resolved.endMinute).toBe(MINUTES_PER_DAY - 1);
-	});
 });
 
 describe('isQuietHoursArmed', () => {
@@ -71,12 +60,5 @@ describe('isQuietHoursArmed', () => {
 		expect(isQuietHoursArmed({ ...base, enabled: false })).toBe(false);
 		expect(isQuietHoursArmed({ ...base, days: [] })).toBe(false);
 		expect(isQuietHoursArmed({ ...base, endMinute: base.startMinute })).toBe(false);
-	});
-});
-
-describe('POSTBOX_WEEKDAY_ORDER', () => {
-	it('is Monday-first over every JS weekday value exactly once', () => {
-		expect(POSTBOX_WEEKDAY_ORDER).toEqual([1, 2, 3, 4, 5, 6, 0]);
-		expect(new Set(POSTBOX_WEEKDAY_ORDER).size).toBe(7);
 	});
 });

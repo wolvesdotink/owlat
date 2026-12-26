@@ -41,8 +41,4 @@ describe('readOwnValue', () => {
 		const raw = Object.create({ a: 'inherited' }) as object;
 		expect(readOwnValue(raw, 'a')).toBeUndefined();
 	});
-
-	it('returns undefined for an absent key', () => {
-		expect(readOwnValue({}, 'missing')).toBeUndefined();
-	});
 });

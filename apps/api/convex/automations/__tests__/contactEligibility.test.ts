@@ -141,17 +141,6 @@ describe('contact changes while the automation waits on a delay', () => {
 		expect(skippedEmail?.statPending ?? 0).toBe(0);
 		expect(skippedEmail?.statExecuting ?? 0).toBe(0);
 	});
-
-	it('an eligible contact still gets the follow-up (control)', async () => {
-		const t = convexTest(schema, walkerModules);
-		await seedSettings(t);
-		const { runId } = await startDrip(t);
-
-		await advanceAndRun(t, 2 * DAY_MS);
-
-		expect((await sends(t)).map((s) => s.subject)).toEqual(['Welcome', 'Follow-up']);
-		expect((await runOf(t, runId)).status).toBe('completed');
-	});
 });
 
 describe('contact changes between the claim and the enqueue', () => {

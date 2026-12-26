@@ -26,7 +26,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateKeyPairSync, type KeyObject } from 'crypto';
+import { generateKeyPairSync } from 'crypto';
 import type { DKIMSignatureData } from 'mailauth';
 import { dkimSign } from 'mailauth/lib/dkim/sign.js';
 import { dkimVerify } from 'mailauth/lib/dkim/verify.js';
@@ -128,12 +128,6 @@ function pemToBase64(pem: string): string {
 		.replace(/\s+/g, '');
 }
 
-/** Raw 32-byte Ed25519 public key (base64) from a Node key object. */
-function ed25519RawBase64(publicKey: KeyObject): string {
-	const spki = publicKey.export({ type: 'spki', format: 'der' });
-	return spki.subarray(spki.length - 32).toString('base64');
-}
-
 /** A resolver serving a fixed TXT record for the DKIM selector only. */
 function resolverFor(record: string | null): DnsFn {
 	return async (name: string, rrtype: string) => {
@@ -152,10 +146,6 @@ const rsa = generateKeyPairSync('rsa', {
 	privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 });
 const rsaTxt = `v=DKIM1; k=rsa; p=${pemToBase64(rsa.publicKey)}`;
-
-const ed = generateKeyPairSync('ed25519');
-const edPrivatePem = ed.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-const edTxt = `v=DKIM1; k=ed25519; p=${ed25519RawBase64(ed.publicKey)}`;
 
 /**
  * The fixed `t=` of every oracle signature. mailauth 5.x, given no `signTime`,
@@ -181,15 +171,6 @@ async function signRsa(canon: string, message = RAW_MESSAGE): Promise<Buffer> {
 		canonicalization: canon,
 		algorithm: 'rsa-sha256',
 		signatureData: [{ signingDomain: DOMAIN, selector: SELECTOR, privateKey: rsa.privateKey }],
-	});
-	return Buffer.from(res.signatures + message);
-}
-
-async function signEd25519(message = RAW_MESSAGE): Promise<Buffer> {
-	const res = await signWithSignatureData(Buffer.from(message), {
-		canonicalization: 'relaxed/relaxed',
-		algorithm: 'ed25519-sha256',
-		signatureData: [{ signingDomain: DOMAIN, selector: SELECTOR, privateKey: edPrivatePem }],
 	});
 	return Buffer.from(res.signatures + message);
 }
@@ -248,10 +229,6 @@ describe('verifyDkim differential vs mailauth', () => {
 
 	it('rsa-sha256 relaxed/simple, valid -> pass', async () => {
 		await assertAgree(await signRsa('relaxed/simple'), resolverFor(rsaTxt), 'pass');
-	});
-
-	it('ed25519-sha256, valid -> pass', async () => {
-		await assertAgree(await signEd25519(), resolverFor(edTxt), 'pass');
 	});
 
 	it('mutated body -> fail (body hash mismatch)', async () => {

@@ -48,10 +48,6 @@ describe('offline app shell wiring', () => {
 		expect(plugin).toContain('isDesktopBuild');
 	});
 
-	it('allows the worker in the CSP instead of relying on a fallback', () => {
-		expect(nuxtConfig).toContain("'worker-src': [\"'self'\"]");
-	});
-
 	it('exposes the kill switch as public runtime config', () => {
 		expect(nuxtConfig).toContain(
 			"offlineShell: process.env['NUXT_PUBLIC_OFFLINE_SHELL'] !== 'false'"

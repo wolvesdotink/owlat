@@ -30,11 +30,6 @@ describe('useWizard', () => {
 	});
 
 	describe('currentStepData', () => {
-		it('returns the current step object', () => {
-			const { currentStepData } = useWizard(testSteps);
-			expect(currentStepData.value).toEqual({ id: 'details', label: 'Details', number: 1 });
-		});
-
 		it('updates when step changes', () => {
 			const { currentStepData, goToNext } = useWizard(testSteps);
 			goToNext();

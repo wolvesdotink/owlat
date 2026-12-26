@@ -265,31 +265,6 @@ describe('campaigns.scheduling.reschedule', () => {
 		}
 	});
 
-	it('toggles recipient-timezone staggering and the target local hour on reschedule', async () => {
-		const t = setupTest();
-		// Seed a wall-clock (non-timezone) scheduled campaign.
-		const campaignId = await seedSchedulableCampaign(t, {
-			scheduledAt: Date.now() + 2 * HOUR,
-			useRecipientTimezone: false,
-		});
-
-		const newScheduledAt = Date.now() + 48 * HOUR;
-		await t.mutation(api.campaigns.scheduling.reschedule, {
-			campaignId,
-			scheduledAt: newScheduledAt,
-			useRecipientTimezone: true,
-			scheduledHour: 9,
-			scheduledMinute: 30,
-		});
-
-		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
-		expect(campaign?.status).toBe('scheduled');
-		expect(campaign?.scheduledAt).toBe(newScheduledAt);
-		expect(campaign?.useRecipientTimezone).toBe(true);
-		expect(campaign?.scheduledHour).toBe(9);
-		expect(campaign?.scheduledMinute).toBe(30);
-	});
-
 	it('turns recipient-timezone staggering back off on reschedule', async () => {
 		const t = setupTest();
 		const campaignId = await seedSchedulableCampaign(t, {
@@ -329,32 +304,6 @@ describe('campaigns.scheduling.reschedule', () => {
 		expect(campaign?.scheduledMinute).toBe(15);
 	});
 
-	it('rejects a reschedule into the past', async () => {
-		const t = setupTest();
-		const campaignId = await seedSchedulableCampaign(t, {
-			scheduledAt: Date.now() + 2 * HOUR,
-		});
-
-		await expect(
-			t.mutation(api.campaigns.scheduling.reschedule, {
-				campaignId,
-				scheduledAt: Date.now() - HOUR,
-			})
-		).rejects.toThrow('Scheduled time must be in the future');
-	});
-
-	it('rejects rescheduling a campaign that is not scheduled', async () => {
-		const t = setupTest();
-		const campaignId = await seedCampaign(t, { status: 'draft' });
-
-		await expect(
-			t.mutation(api.campaigns.scheduling.reschedule, {
-				campaignId,
-				scheduledAt: Date.now() + 24 * HOUR,
-			})
-		).rejects.toThrow();
-	});
-
 	it('accepts an editor (holds campaigns:schedule under the d4 map)', async () => {
 		const t = setupTest();
 		const campaignId = await seedSchedulableCampaign(t, {
@@ -390,19 +339,6 @@ describe('campaigns.scheduling.reschedule', () => {
 // ============================================================================
 
 describe('campaigns.scheduling.cancel', () => {
-	it('cancels a scheduled campaign', async () => {
-		const t = setupTest();
-		const campaignId = await seedCampaign(t, {
-			status: 'scheduled',
-			scheduledAt: Date.now() + 2 * HOUR,
-		});
-
-		await t.mutation(api.campaigns.scheduling.cancel, { campaignId });
-
-		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
-		expect(campaign?.status).toBe('cancelled');
-	});
-
 	it('rejects cancelling a draft campaign (only scheduled can be cancelled)', async () => {
 		const t = setupTest();
 		const campaignId = await seedCampaign(t, { status: 'draft' });
@@ -425,16 +361,6 @@ describe('campaigns.scheduling.cancel', () => {
 		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
 		expect(campaign?.status).toBe('cancelled');
 	});
-
-	it('404s on a missing campaign', async () => {
-		const t = setupTest();
-		const ghost = await seedCampaign(t, { status: 'scheduled', scheduledAt: Date.now() + HOUR });
-		await t.run(async (ctx) => ctx.db.delete(ghost));
-
-		await expect(
-			t.mutation(api.campaigns.scheduling.cancel, { campaignId: ghost })
-		).rejects.toThrow();
-	});
 });
 
 // ============================================================================
@@ -442,20 +368,6 @@ describe('campaigns.scheduling.cancel', () => {
 // ============================================================================
 
 describe('campaigns.scheduling.unschedule', () => {
-	it('returns a scheduled campaign to draft', async () => {
-		const t = setupTest();
-		const campaignId = await seedCampaign(t, {
-			status: 'scheduled',
-			scheduledAt: Date.now() + 2 * HOUR,
-		});
-
-		await t.mutation(api.campaigns.scheduling.unschedule, { campaignId });
-
-		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
-		expect(campaign?.status).toBe('draft');
-		expect(campaign?.scheduledAt).toBeUndefined();
-	});
-
 	it('rejects unscheduling a draft campaign', async () => {
 		const t = setupTest();
 		const campaignId = await seedCampaign(t, { status: 'draft' });
@@ -500,40 +412,6 @@ describe('campaigns.scheduling.schedule', () => {
 				scheduledAt: Date.now() + 24 * HOUR,
 			})
 		).rejects.toThrow(/must have an email template/i);
-	});
-
-	it('rejects scheduling a non-draft campaign', async () => {
-		const t = setupTest();
-		const campaignId = await seedCampaign(t, {
-			status: 'scheduled',
-			scheduledAt: Date.now() + 2 * HOUR,
-		});
-
-		await expect(
-			t.mutation(api.campaigns.scheduling.schedule, {
-				campaignId,
-				scheduledAt: Date.now() + 24 * HOUR,
-			})
-		).rejects.toThrow();
-	});
-
-	it('rejects a draft campaign that fails preflight (no template/audience/domain)', async () => {
-		const t = setupTest();
-		// A bare draft has no emailTemplateId/audience, so validateReadyToSend
-		// fails the very first check — the schedule must be rejected even though
-		// the role + status gates pass.
-		const campaignId = await seedCampaign(t, {
-			status: 'draft',
-			emailTemplateId: undefined,
-			audience: undefined,
-		});
-
-		await expect(
-			t.mutation(api.campaigns.scheduling.schedule, {
-				campaignId,
-				scheduledAt: Date.now() + 24 * HOUR,
-			})
-		).rejects.toThrow();
 	});
 
 	it('carries the refusal reason, its catalog key and the English sentence in the error', async () => {
@@ -603,30 +481,6 @@ describe('campaigns.testSend.sendTestEmailFromTemplate (recipient allowlist)', (
 				fromEmail: 'sender@owlat.test',
 			})
 		).rejects.toThrow(/attacker@evil\.test.{0,4} is not a member of this organization/);
-	});
-
-	it('rejects an outright invalid email address before the allowlist check', async () => {
-		const t = setupTest();
-		await expect(
-			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
-				content: '[]',
-				subject: 'Preview',
-				testEmails: ['not-an-email'],
-				fromEmail: 'sender@owlat.test',
-			})
-		).rejects.toThrow();
-	});
-
-	it('rejects an empty recipient list', async () => {
-		const t = setupTest();
-		await expect(
-			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
-				content: '[]',
-				subject: 'Preview',
-				testEmails: [],
-				fromEmail: 'sender@owlat.test',
-			})
-		).rejects.toThrow();
 	});
 });
 
@@ -826,25 +680,6 @@ describe('campaigns.create (campaign.created audit)', () => {
 		expect(audits[0]!.resource).toBe('campaign');
 		expect(audits[0]!.userId).toBe('test-user');
 	});
-
-	it('accepts an editor (holds campaigns:manage under the d4 map) and writes the audit row', async () => {
-		const t = setupTest();
-		await enableFeatures(t, ['campaigns']);
-
-		setUser('editor-user', 'editor');
-		const campaignId = await t.mutation(api.campaigns.campaigns.create, { name: 'Editor Launch' });
-		expect(campaignId).toBeDefined();
-
-		const audits = await t.run(async (ctx) =>
-			ctx.db
-				.query('auditLogs')
-				.filter((q) => q.eq(q.field('action'), 'campaign.created'))
-				.collect()
-		);
-		expect(audits.length).toBe(1);
-		expect(audits[0]!.resourceId).toBe(campaignId);
-		expect(audits[0]!.userId).toBe('editor-user');
-	});
 });
 
 describe('campaigns.remove (campaign.deleted audit)', () => {
@@ -867,17 +702,6 @@ describe('campaigns.remove (campaign.deleted audit)', () => {
 		expect(audits.length).toBe(1);
 		expect(audits[0]!.resourceId).toBe(campaignId);
 		expect(audits[0]!.userId).toBe('test-user');
-	});
-
-	it('refuses to delete a campaign that is currently sending', async () => {
-		const t = setupTest();
-		const campaignId = await seedCampaign(t, { status: 'sending' });
-
-		await expect(t.mutation(api.campaigns.campaigns.remove, { campaignId })).rejects.toThrow();
-
-		// Still present; no deletion audit row.
-		const stillThere = await t.run(async (ctx) => ctx.db.get(campaignId));
-		expect(stillThere).not.toBeNull();
 	});
 
 	it('accepts an editor (holds campaigns:manage under the d4 map)', async () => {

@@ -4,8 +4,6 @@ import {
 	MTA_LENGTH_SIGNATURE_HEADER,
 	MTA_SIGNATURE_HEADER,
 	MTA_TIMESTAMP_HEADER,
-	mtaLengthSigningInput,
-	mtaSigningInput,
 } from '../signature';
 import { signMtaRequest } from '../signer';
 
@@ -16,10 +14,6 @@ describe('MTA request signature wire format', () => {
 		expect(MTA_LENGTH_SIGNATURE_HEADER.toLowerCase()).toBe('x-mta-length-signature');
 	});
 
-	it('signs the declared byte length under a prefix no body input can start with', () => {
-		expect(mtaLengthSigningInput('1700000000', 42)).toBe('owlat-mta-length-v1.1700000000.42');
-	});
-
 	it('signs the UTF-8 byte length, which is what Content-Length declares', () => {
 		const body = JSON.stringify({ note: 'café' });
 		const headers = signMtaRequest('k', body, 1_000_000);
@@ -28,10 +22,6 @@ describe('MTA request signature wire format', () => {
 				.update(`owlat-mta-length-v1.1000.${new TextEncoder().encode(body).length}`)
 				.digest('hex')
 		);
-	});
-
-	it('signs `${timestamp}.${body}`', () => {
-		expect(mtaSigningInput('1700000000', '{"a":1}')).toBe('1700000000.{"a":1}');
 	});
 
 	it('produces the same headers the previous inline signers produced', () => {

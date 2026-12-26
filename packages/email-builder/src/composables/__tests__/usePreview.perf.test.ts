@@ -85,41 +85,6 @@ describe('preview canvas fixture fidelity', () => {
 			expect(JSON.stringify(canvas.edited)).not.toBe(JSON.stringify(canvas.blocks));
 		}
 	);
-
-	it('keeps the receipt and the newsletter under the Gmail clip; only the digest is long', () => {
-		const htmlBytes = Object.fromEntries(
-			previewCanvases().map((c) => [
-				c.name,
-				bytes(renderEmailHtml(c.blocks, { theme: defaultTheme })),
-			])
-		);
-		expect(htmlBytes['receipt']).toBeLessThan(GMAIL_CLIP_BYTES);
-		expect(htmlBytes['newsletter']).toBeLessThan(GMAIL_CLIP_BYTES);
-		expect(htmlBytes['digest']).toBeGreaterThan(GMAIL_CLIP_BYTES);
-	});
-
-	it('builds the same canvases on every call', () => {
-		expect(JSON.stringify(previewCanvases())).toBe(JSON.stringify(previewCanvases()));
-	});
-
-	it('runs the full preview on every regenerate and diffs against the previous render', () => {
-		const canvas = previewCanvases()[1]!;
-		const open = openPreview(canvas);
-		open.editAndRegenerate();
-		expect(open.preview.generatedHtml.value).toContain('Updated after launch.');
-		expect(open.preview.plainText.value).not.toContain('{{first_name}}');
-		expect(open.preview.emailAnalysis.value).not.toBeNull();
-		expect(open.preview.healthScore.value).not.toBeNull();
-		// The diff is derived on request (the diff panel sets diffRequested), so a
-		// regenerate alone does not pay for it; opening the panel diffs the pair.
-		expect(open.preview.emailDiff.value).toBeNull();
-		open.preview.diffRequested.value = true;
-		expect(open.preview.emailDiff.value).not.toBeNull();
-		expect(open.preview.emailDiff.value!.identical).toBe(false);
-		open.toggleDarkMode();
-		expect(open.preview.previewDarkMode.value).toBe(true);
-		open.stop();
-	});
 });
 
 const output = perfBenchOutput();

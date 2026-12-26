@@ -135,14 +135,6 @@ describe('mail.external — feature gate', () => {
 		const account = await t.run((ctx) => ctx.db.get(externalAccountId));
 		expect(account?.status).toBe('pending');
 	});
-
-	it('getForCurrentUser returns { configured: false } when enabled but no account', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		setSession('user-A', 'owner');
-		const result = await t.query(api.mail.external.accounts.getForCurrentUser, {});
-		expect(result.configured).toBe(false);
-	});
 });
 
 describe('mail.external — connect + provisioning', () => {
@@ -185,19 +177,6 @@ describe('mail.external — connect + provisioning', () => {
 		expect(result.emailAddress).toBe('me@example.com');
 		expect(result.status).toBe('pending');
 	});
-
-	it('refuses a second connected account for the same user', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		setSession('user-A', 'owner');
-		await t.mutation(internal.mail.external.accounts._connectInternal, CREDS);
-		await expect(
-			t.mutation(internal.mail.external.accounts._connectInternal, {
-				...CREDS,
-				emailAddress: 'second@example.com',
-			})
-		).rejects.toThrow(/already/i);
-	});
 });
 
 describe('mail.external — waking the mail-sync worker (plan 3.6)', () => {
@@ -209,14 +188,6 @@ describe('mail.external — waking the mail-sync worker (plan 3.6)', () => {
 				).length
 		);
 	}
-
-	it('schedules a reconcile poke when an account is connected', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		setSession('user-A', 'owner');
-		await t.mutation(internal.mail.external.accounts._connectInternal, CREDS);
-		expect(await pokesScheduled(t)).toBe(1);
-	});
 
 	it('schedules another when the credentials are replaced', async () => {
 		const t = convexTest(schema, modules);

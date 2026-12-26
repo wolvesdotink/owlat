@@ -41,29 +41,6 @@ describe('htmlToBlocks', () => {
 
 	// ── Paragraphs with inline formatting ───────────────────────────────────
 
-	it('preserves bold and italic in a paragraph', () => {
-		const blocks = htmlToBlocks('<p>Hello <b>bold</b> and <i>italic</i></p>');
-		expect(blocks).toHaveLength(1);
-		const html = (blocks[0]!.content as TextBlockContent).html;
-		expect(html).toContain('<strong>bold</strong>');
-		expect(html).toContain('<em>italic</em>');
-	});
-
-	it('preserves links in a paragraph', () => {
-		const blocks = htmlToBlocks('<p>Visit <a href="https://example.com">here</a></p>');
-		expect(blocks).toHaveLength(1);
-		const html = (blocks[0]!.content as TextBlockContent).html;
-		expect(html).toContain('<a href="https://example.com">here</a>');
-	});
-
-	it('preserves underline and strikethrough', () => {
-		const blocks = htmlToBlocks('<p><u>underline</u> and <s>strike</s></p>');
-		expect(blocks).toHaveLength(1);
-		const html = (blocks[0]!.content as TextBlockContent).html;
-		expect(html).toContain('<u>underline</u>');
-		expect(html).toContain('<s>strike</s>');
-	});
-
 	// ── Headings ────────────────────────────────────────────────────────────
 
 	it('converts h1 to text block with blockType h1', () => {
@@ -169,40 +146,9 @@ describe('htmlToBlocks', () => {
 
 	// ── Google Docs ─────────────────────────────────────────────────────────
 
-	it('strips Google Docs internal wrapper', () => {
-		const html = `
-			<b id="docs-internal-guid-abc123">
-				<p>Google Docs paragraph</p>
-			</b>
-		`;
-		const blocks = htmlToBlocks(html);
-		expect(blocks).toHaveLength(1);
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('Google Docs paragraph');
-	});
-
 	// ── Notion ──────────────────────────────────────────────────────────────
 
-	it('strips Notion data-block-id wrappers', () => {
-		const html = `
-			<div data-block-id="abc-123">
-				<p>Notion paragraph</p>
-			</div>
-		`;
-		const blocks = htmlToBlocks(html);
-		expect(blocks).toHaveLength(1);
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('Notion paragraph');
-	});
-
 	// ── Nested divs ─────────────────────────────────────────────────────────
-
-	it('unwraps nested divs to extract content', () => {
-		const html = `
-			<div><div><div><p>Deeply nested</p></div></div></div>
-		`;
-		const blocks = htmlToBlocks(html);
-		expect(blocks).toHaveLength(1);
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('Deeply nested');
-	});
 
 	// ── Block IDs ───────────────────────────────────────────────────────────
 

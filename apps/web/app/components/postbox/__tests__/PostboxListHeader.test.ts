@@ -165,18 +165,6 @@ describe('PostboxListHeader inbox mode switch', () => {
 });
 
 /**
- * At a 1440px window the list pane is ~380px, which the folder title plus the
- * control cluster can still overflow in a long locale — and the title was the
- * flex item that lost, rendering "In…" for Inbox.
- */
-describe('PostboxListHeader overflow', () => {
-	it('wraps rather than squeezing the folder title', () => {
-		const header = mountHeader().find('header');
-		expect(header.classes()).toContain('flex-wrap');
-	});
-});
-
-/**
  * The tri-state select-all: it covers the rows the list has LOADED. The escape
  * hatch past that page now lives in the bulk bar, next to the verbs it feeds.
  */
@@ -212,12 +200,6 @@ describe('PostboxListHeader select-all', () => {
 		await w.vm.$nextTick();
 		expect(selectAllBox(w).attributes('aria-checked')).toBe('mixed');
 	});
-
-	it('no longer renders the whole-folder hatch itself', async () => {
-		const w = mountHeader({ mailboxId: 'mbx', pageIds: ['a', 'b', 'c'] });
-		await selectAllBox(w).trigger('click');
-		expect(w.text()).not.toContain('Select everything in this folder');
-	});
 });
 
 describe('PostboxListHeader folder menu', () => {
@@ -229,10 +211,6 @@ describe('PostboxListHeader folder menu', () => {
 
 		const custom = mountHeader({ folderRole: '', folderId: 'f-news', folderMailboxId: 'mbx1' });
 		expect(custom.get('.folder-actions').attributes('data-folder')).toBe('f-news');
-	});
-
-	it('has no folder menu without a mailbox', () => {
-		expect(mountHeader().find('.folder-actions').exists()).toBe(false);
 	});
 
 	it('offers mark-all-read for a list of several mailboxes, which has no folder menu', () => {

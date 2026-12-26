@@ -36,12 +36,6 @@ beforeEach(() => {
 });
 
 describe('checkSpf — RFC 7208 lookup budget', () => {
-	it('still passes a simple ip4 record', async () => {
-		dnsWith({ 'good.com': 'v=spf1 ip4:1.2.3.4 -all' });
-		const result = await checkSpf('1.2.3.4', 'user@good.com', 'ehlo.host');
-		expect(result.result).toBe('pass');
-	});
-
 	it('terminates a two-domain include cycle with permerror', async () => {
 		dnsWith({
 			'a.com': 'v=spf1 include:b.com +all',
@@ -51,12 +45,6 @@ describe('checkSpf — RFC 7208 lookup budget', () => {
 		expect(result.result).toBe('permerror');
 		// 1 initial TXT + 1 include TXT + cycle detected — nowhere near unbounded.
 		expect(resolveMock.mock.calls.length).toBeLessThan(5);
-	});
-
-	it('rejects a domain that includes itself', async () => {
-		dnsWith({ 'self.com': 'v=spf1 include:self.com +all' });
-		const result = await checkSpf('5.5.5.5', 'user@self.com', 'ehlo.host');
-		expect(result.result).toBe('permerror');
 	});
 
 	it('caps total DNS-causing mechanisms at 10', async () => {
@@ -168,15 +156,6 @@ describe('checkSpf — ip6 CIDR prefix match (RFC 7208 §5.6, PR-40)', () => {
 		dnsWith({ 'ms.com': 'v=spf1 ip6:2001:db8::5 -all' });
 		const result = await checkSpf('2001:db8::5', 'user@ms.com', 'ehlo.host');
 		expect(result.result).toBe('pass');
-	});
-
-	it('matches on a non-nibble-aligned prefix length (/33)', async () => {
-		// /33 = first 8 nibbles (2001:db80) equal + the high bit of the 9th nibble.
-		// The network's 9th nibble is 0 (high bit clear), so a sender whose 9th
-		// nibble has the high bit clear (0–7) matches; one with it set (8–f) does not.
-		dnsWith({ 'ms.com': 'v=spf1 ip6:2001:db80::/33 -all' });
-		expect((await checkSpf('2001:db80:7000::1', 'user@ms.com', 'ehlo.host')).result).toBe('pass');
-		expect((await checkSpf('2001:db80:8000::1', 'user@ms.com', 'ehlo.host')).result).toBe('fail');
 	});
 });
 

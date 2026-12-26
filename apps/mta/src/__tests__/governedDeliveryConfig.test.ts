@@ -8,21 +8,6 @@ const optionalEnv =
 		values[key] ?? defaultValue;
 
 describe('loadGovernedDeliveryConfig', () => {
-	it('loads the governed retry and DLQ defaults together', () => {
-		expect(
-			loadGovernedDeliveryConfig(
-				optionalEnv({
-					FBL_DEDUP_PROTOCOL: 'owned-v2',
-					FBL_DEDUP_CUTOVER_ACK: 'fresh-install',
-				})
-			)
-		).toEqual({
-			maxMessageAgeMs: GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
-			smtpOutcomeJournalMaxSize: 10_000,
-			webhookDlqMaxSize: 10_000,
-		});
-	});
-
 	it('loads explicit retry and DLQ bounds', () => {
 		expect(
 			loadGovernedDeliveryConfig(

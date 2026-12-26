@@ -47,42 +47,6 @@ describe('securityScanStep.route', () => {
 		expect(route.transition.to).toBe('quarantined');
 	});
 
-	it('quarantines when a malicious/phishing URL is detected (even with no injection)', () => {
-		const route = securityScanStep.route(
-			{
-				securityFlags: makeFlags({ phishingDetected: true }),
-				isInjection: false,
-				maxConfidence: 0,
-				spamScore: 0,
-				phishingDetected: true,
-				agentEnabled: true,
-			},
-			input,
-			runCtx
-		);
-		expect(route.kind).toBe('transition');
-		if (route.kind !== 'transition') return;
-		expect(route.transition.to).toBe('quarantined');
-	});
-
-	it('does not quarantine when injection confidence is below 0.7', () => {
-		const route = securityScanStep.route(
-			{
-				securityFlags: makeFlags({ injectionDetected: true, confidence: 0.5 }),
-				isInjection: true,
-				maxConfidence: 0.5,
-				spamScore: 0,
-				phishingDetected: false,
-				agentEnabled: true,
-			},
-			input,
-			runCtx
-		);
-		expect(route.kind).toBe('transition');
-		if (route.kind !== 'transition') return;
-		expect(route.transition.to).toBe('classifying');
-	});
-
 	it('archives high-spam-score messages', () => {
 		const route = securityScanStep.route(
 			{

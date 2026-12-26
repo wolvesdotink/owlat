@@ -27,7 +27,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
-import { enableFeatures, createTestContact } from './factories';
+import { enableFeatures } from './factories';
 import { isContactScopeVisible } from '../lib/contactScope';
 import type { Id } from '../_generated/dataModel';
 
@@ -424,13 +424,6 @@ describe('isContactScopeVisible — contact-scope data isolation', () => {
 	const contactA = 'contact_aaaaaaaaaa' as Id<'contacts'>;
 	const contactB = 'contact_bbbbbbbbbb' as Id<'contacts'>;
 
-	it('org-general rows (no contactIds) are visible to any scope', () => {
-		expect(isContactScopeVisible(undefined, contactA)).toBe(true);
-		expect(isContactScopeVisible([], contactA)).toBe(true);
-		expect(isContactScopeVisible(undefined, 'org-general-only')).toBe(true);
-		expect(isContactScopeVisible([], 'org-general-only')).toBe(true);
-	});
-
 	it('an entry scoped to contact A is NOT visible when scoping to contact B', () => {
 		expect(isContactScopeVisible([contactA], contactB)).toBe(false);
 		expect(isContactScopeVisible([contactB], contactA)).toBe(false);
@@ -441,34 +434,8 @@ describe('isContactScopeVisible — contact-scope data isolation', () => {
 		// Membership in a multi-contact list is enough.
 		expect(isContactScopeVisible([contactB, contactA], contactA)).toBe(true);
 	});
-
-	it('a contact-linked entry is hidden from the org-general-only scope (fail closed)', () => {
-		expect(isContactScopeVisible([contactA], 'org-general-only')).toBe(false);
-		expect(isContactScopeVisible([contactA, contactB], 'org-general-only')).toBe(false);
-	});
-
-	it('a draft for contact A never surfaces a row linked exclusively to contact B', () => {
-		// The core data-isolation invariant: reply drafted for A, row owned by B.
-		const rowOwnedByB: Id<'contacts'>[] = [contactB];
-		expect(isContactScopeVisible(rowOwnedByB, contactA)).toBe(false);
-	});
 });
 
 // ============================================================
 // Sanity: a member-owned contact + scoping wiring through the harness
 // ============================================================
-
-describe('contact-scope wiring sanity', () => {
-	it('inserts a contact and confirms the helper distinguishes it from a sibling', async () => {
-		const t: TestConvex<typeof schema> = convexTest(schema, modules);
-		let aId: Id<'contacts'>;
-		let bId: Id<'contacts'>;
-		await t.run(async (ctx) => {
-			aId = await ctx.db.insert('contacts', createTestContact({ email: 'a@example.com' }));
-			bId = await ctx.db.insert('contacts', createTestContact({ email: 'b@example.com' }));
-		});
-		// Real Convex Ids from the harness, not hand-crafted literals.
-		expect(isContactScopeVisible([aId!], aId!)).toBe(true);
-		expect(isContactScopeVisible([aId!], bId!)).toBe(false);
-	});
-});

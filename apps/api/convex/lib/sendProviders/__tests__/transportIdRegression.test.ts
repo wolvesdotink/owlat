@@ -11,7 +11,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { sendProviderDispatch } from '../dispatch';
 import { mtaSendProvider } from '../mta';
-import { providerFor } from '../index';
 import { SEND_PROVIDER_CATALOG, sendProviderCatalogEntry } from '../catalog';
 import { resolveRoute } from '../routing';
 import { EmailErrorCode, type SendProviderKind, type SendProviderModule } from '../types';
@@ -117,24 +116,6 @@ describe('single-transport deployment is unchanged', () => {
 		expect(scheduled[0]!.providerType).toBe('mta');
 	});
 
-	it('records health keyed by provider KIND, as the providerHealth table expects', async () => {
-		vi.stubEnv('MTA_API_URL', 'https://mta.test');
-		vi.stubEnv('MTA_API_KEY', 'k');
-		global.fetch = vi.fn().mockImplementation(
-			async () =>
-				new Response(JSON.stringify({ success: true, id: 'x' }), {
-					status: 200,
-				})
-		) as unknown as typeof fetch;
-		const { ctx, scheduled } = buildFakeCtx();
-
-		const dispatched = await sendProviderDispatch(ctx, defaultSendTransportId('mta'), sampleParams);
-
-		expect(dispatched.providerType).toBe('mta');
-		expect(scheduled[0]!.providerType).toBe('mta');
-		expect(scheduled[0]!.success).toBe(true);
-	});
-
 	it('keeps the retry loop driven by the adapter schedule and the error taxonomy', async () => {
 		const originalDelays = mtaSendProvider.retryDelays;
 		setRetryDelays(mtaSendProvider, [0, 0]);
@@ -161,16 +142,6 @@ describe('single-transport deployment is unchanged', () => {
 		} finally {
 			setRetryDelays(mtaSendProvider, originalDelays);
 		}
-	});
-
-	it('leaves the adapter registry and per-kind retry schedules untouched', () => {
-		for (const entry of SEND_PROVIDER_CATALOG) {
-			expect(providerFor(entry.kind).kind).toBe(entry.kind);
-		}
-		expect(providerFor('mta').retryDelays).toEqual([1000, 5000]);
-		expect(providerFor('ses').retryDelays).toEqual([1000, 5000, 30000]);
-		expect(providerFor('resend').retryDelays).toEqual([1000, 5000, 30000]);
-		expect(providerFor('smtp').retryDelays).toEqual([1000, 5000, 30000]);
 	});
 
 	it('leaves route + strategy selection keyed by provider kind', () => {

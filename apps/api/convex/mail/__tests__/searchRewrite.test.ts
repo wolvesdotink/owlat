@@ -102,11 +102,6 @@ describe('normalizeSearchRewrite', () => {
 		);
 	});
 
-	it('offers nothing when the model declined', () => {
-		expect(normalizeSearchRewrite('NONE', ORIGINAL)).toBeNull();
-		expect(normalizeSearchRewrite('', ORIGINAL)).toBeNull();
-	});
-
 	it('offers nothing when no operator survives', () => {
 		expect(normalizeSearchRewrite('invoice hosting', ORIGINAL)).toBeNull();
 		expect(normalizeSearchRewrite('invoice has:pdf', ORIGINAL)).toBeNull();

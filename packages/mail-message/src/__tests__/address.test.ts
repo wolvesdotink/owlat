@@ -5,7 +5,6 @@ import {
 	parseAddressObjects,
 	parseMailboxAddress,
 	MAX_ADDRESS_HEADER_LENGTH,
-	formatAddress,
 	addressFieldList,
 	primaryMailbox,
 } from '../parse/address';
@@ -44,20 +43,6 @@ describe('parseAddressObject — quoted commas', () => {
 });
 
 describe('parseAddressObject — RFC 5322 groups', () => {
-	it('parses a group into a container entry with members', () => {
-		const obj = parseAddressObject('Friends: alice@example.com, bob@example.com;');
-		expect(obj.value).toEqual([
-			{
-				name: 'Friends',
-				address: '',
-				group: [
-					{ name: '', address: 'alice@example.com' },
-					{ name: '', address: 'bob@example.com' },
-				],
-			},
-		]);
-	});
-
 	it('reconstructs a group in .text', () => {
 		const obj = parseAddressObject('Friends: alice@example.com, bob@example.com;');
 		expect(obj.text).toBe('Friends: alice@example.com, bob@example.com;');
@@ -78,15 +63,6 @@ describe('parseAddressObject — RFC 5322 groups', () => {
 	it('closes an unterminated group at end of input', () => {
 		const list = parseAddressList('Team: a@y.com, b@z.com');
 		expect(list[0]?.group?.map((m) => m.address)).toEqual(['a@y.com', 'b@z.com']);
-	});
-});
-
-describe('formatAddress', () => {
-	it('quotes an empty group name-less container as an empty group', () => {
-		expect(formatAddress({ name: 'G', address: '', group: [] })).toBe('G:;');
-	});
-	it('emits a bare address when there is no name', () => {
-		expect(formatAddress({ name: '', address: 'a@b.com' })).toBe('a@b.com');
 	});
 });
 

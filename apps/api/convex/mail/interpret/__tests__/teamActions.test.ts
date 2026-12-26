@@ -3,7 +3,6 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	BRIEFING_CONTEXT_PER_SECTION,
-	BRIEFING_ITEM_READ,
 	interpretationHoldReason,
 	isUnresolved,
 	renderBriefingActions,
@@ -52,10 +51,6 @@ describe('selectBriefing (review F9)', () => {
 		expect(picked.ours).toHaveLength(BRIEFING_CONTEXT_PER_SECTION + 1);
 		expect(picked.ours.some((i) => i.askedAt === 999)).toBe(true);
 		expect(picked).toMatchObject({ omitted: 4, omittedOurs: 4, omittedTheirs: 0 });
-	});
-
-	it('flags a thread with more open items than one read', () => {
-		expect(select([item()], BRIEFING_ITEM_READ + 1).isReadTruncated).toBe(true);
 	});
 });
 

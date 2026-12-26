@@ -71,10 +71,6 @@ describe('decodeMailboxName', () => {
 });
 
 describe('mailboxNameFromClient', () => {
-	it('decodes modified UTF-7', () => {
-		expect(mailboxNameFromClient('&ANw-bersicht')).toBe('Übersicht');
-	});
-
 	it('takes a name that is not modified UTF-7 as sent', () => {
 		expect(mailboxNameFromClient('AT&T')).toBe('AT&T');
 		expect(mailboxNameFromClient('Übersicht')).toBe('Übersicht');

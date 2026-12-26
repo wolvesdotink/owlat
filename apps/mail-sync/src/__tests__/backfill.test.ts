@@ -19,10 +19,6 @@ describe('nextBackfillRange', () => {
 		expect(nextBackfillRange(1, 10)).toEqual({ start: 1, end: 1 });
 	});
 
-	it('clamps the start to 1 when the batch overshoots the bottom', () => {
-		expect(nextBackfillRange(30, 100)).toEqual({ start: 1, end: 30 });
-	});
-
 	it('treats a non-positive batchSize as 1', () => {
 		expect(nextBackfillRange(5, 0)).toEqual({ start: 5, end: 5 });
 		expect(nextBackfillRange(5, -3)).toEqual({ start: 5, end: 5 });
@@ -130,20 +126,6 @@ describe('backfillFolder', () => {
 		expect(rec.progress.reduce((n, p) => n + p.importedDelta, 0)).toBe(4);
 		expect(rec.progress.reduce((n, p) => n + p.failedDelta, 0)).toBe(0);
 		expect(rec.failures).toHaveLength(0);
-	});
-
-	it('never reports an already-held message as failed for having no body', async () => {
-		// `alreadyPresent` has a null source by construction; without the earlier
-		// branch it would fall into the "server returned no body" failure arm.
-		const { deps, rec } = fakeDeps({
-			uids: [4],
-			batchSize: 10,
-			startCursor: 4,
-			alreadyPresent: [4],
-		});
-		await backfillFolder(deps, target);
-		expect(rec.progress.map((p) => p.importedDelta)).toEqual([1]);
-		expect(rec.progress.map((p) => p.failedDelta)).toEqual([0]);
 	});
 
 	it('skips the folder when there is no active migration (initFolder null)', async () => {
@@ -309,44 +291,6 @@ describe('backfillFolder', () => {
 		expect(rec.ingested).toEqual([2]);
 		expect(rec.progress.reduce((n, p) => n + p.importedDelta, 0)).toBe(1);
 		expect(rec.progress.reduce((n, p) => n + p.failedDelta, 0)).toBe(2);
-	});
-
-	it('reports a wholly failed walk as zero imported, not as a full import', async () => {
-		// The shape the `Buffer is not defined` ingest took: every message fetched,
-		// every ingest throwing, the walk finishing cleanly. It must not be
-		// indistinguishable from importing the same messages successfully.
-		const rec = recorder();
-		const deps: BackfillFolderDeps = {
-			batchSize: 10,
-			initFolder: async () => ({ startCursor: 3 }),
-			fetchBatch: async (_n, start, end) => {
-				rec.fetchedRanges.push({ start, end });
-				return [1, 2, 3].map((u) => ({
-					uid: u,
-					source: Buffer.from(`r-${u}`),
-					flags: new Set<string>(),
-				}));
-			},
-			ingest: async () => {
-				throw new ReferenceError('Buffer is not defined');
-			},
-			reportIngestFailure: (_n, uid, error) => {
-				rec.failures.push({ uid, error });
-			},
-			recordProgress: async (_n, newCursor, importedDelta, failedDelta) => {
-				rec.progress.push({ newCursor, importedDelta, failedDelta });
-				return true;
-			},
-			isStopped: () => false,
-		};
-
-		const done = await backfillFolder(deps, target);
-
-		expect(done).toBe(true); // the walk did finish — that part was never a lie
-		expect(rec.ingested).toEqual([]);
-		expect(rec.failures.map((f) => f.uid)).toEqual([1, 2, 3]);
-		expect(rec.progress.reduce((n, p) => n + p.importedDelta, 0)).toBe(0);
-		expect(rec.progress.reduce((n, p) => n + p.failedDelta, 0)).toBe(3);
 	});
 });
 

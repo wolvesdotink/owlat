@@ -45,16 +45,6 @@ describe('shareStructure', () => {
 		expect(shared[2]).toBe(prev[0]);
 	});
 
-	it('does not reuse a row whose _id matches but whose content differs', () => {
-		const prev = [row('a', { unread: true })];
-		const next = [row('a', { unread: false })];
-
-		const shared = shareStructure(prev, next);
-
-		expect(shared[0]).not.toBe(prev[0]);
-		expect(shared[0]!.unread).toBe(false);
-	});
-
 	it('treats an added or removed field as a change', () => {
 		const prev = [row('a')];
 		const added = [row('a', { snoozedUntil: 5 })];

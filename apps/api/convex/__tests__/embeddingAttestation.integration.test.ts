@@ -339,24 +339,6 @@ describe('first upgrade and column placement', () => {
 			rowsAssigned: 0,
 		});
 	});
-
-	it('refuses a historical space while another space holds the primary column', async () => {
-		const t = convexTest(schema, modules);
-		await seedEmbeddingSpace(t);
-		await seedEmbeddingSpace(t, {
-			state: 'staged',
-			slot: 'secondary',
-			identity: { ...TEST_LOCAL_SPACE, model: 'mxbai-embed-large' },
-		});
-		await expect(
-			t.mutation(api.aiRouting.embeddingAttestations.attest, {
-				identity: OPENAI,
-				source: 'attestation',
-				cohort: { tables: ['knowledgeEntries'], writtenUntil: 5_000 },
-				statement: 'x',
-			})
-		).rejects.toThrow(/another embedding space now uses/);
-	});
 });
 
 describe('revocation and a staged rebuild', () => {

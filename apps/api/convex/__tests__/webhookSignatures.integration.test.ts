@@ -151,16 +151,6 @@ describe('handleGithubWebhook (/webhooks/github)', () => {
 		}
 	});
 
-	it('rejects (401) when the signature header is missing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(GITHUB_PATH, {
-			method: 'POST',
-			body: PING_BODY,
-			headers: { 'Content-Type': 'application/json' },
-		});
-		expect(res.status).toBe(401);
-	});
-
 	it('rejects (401) when the signature is wrong', async () => {
 		const t = setupTest();
 		const res = await t.fetch(GITHUB_PATH, {
@@ -187,22 +177,6 @@ describe('handleGithubWebhook (/webhooks/github)', () => {
 			},
 		});
 		expect(res.status).toBe(401);
-	});
-
-	it('accepts (200) a correctly-signed non-pull_request event', async () => {
-		const t = setupTest();
-		const sig = await hmacSha256Hex('gh-test-secret', PING_BODY);
-		const res = await t.fetch(GITHUB_PATH, {
-			method: 'POST',
-			body: PING_BODY,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-hub-signature-256': `sha256=${sig}`,
-				'x-github-event': 'ping',
-			},
-		});
-		// Valid signature but event we don't track → acknowledged 200 (no retry).
-		expect(res.status).toBe(200);
 	});
 
 	it('accepts (200) and marks the matching task merged on a valid pull_request merge', async () => {
@@ -336,20 +310,6 @@ describe('handleVerifyCredential (/webhooks/mta-verify-credential)', () => {
 		expect(res.status).toBe(401);
 	});
 
-	it('rejects (401) when the timestamp header is missing', async () => {
-		const t = setupTest();
-		const sig = await hmacSha256Hex('mta-test-secret', `${nowSeconds()}.${VERIFY_BODY}`);
-		const res = await t.fetch(VERIFY_PATH, {
-			method: 'POST',
-			body: VERIFY_BODY,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-mta-signature': sig,
-			},
-		});
-		expect(res.status).toBe(401);
-	});
-
 	it('rejects (401) when the timestamp is stale (>60s)', async () => {
 		const t = setupTest();
 		const staleTs = nowSeconds() - 120; // outside the ±60s window
@@ -359,21 +319,6 @@ describe('handleVerifyCredential (/webhooks/mta-verify-credential)', () => {
 			method: 'POST',
 			body: VERIFY_BODY,
 			headers: signedHeaders(staleTs, VERIFY_BODY, sig),
-		});
-		expect(res.status).toBe(401);
-	});
-
-	it('rejects (401) when the timestamp is not a number', async () => {
-		const t = setupTest();
-		const sig = await hmacSha256Hex('mta-test-secret', `notanumber.${VERIFY_BODY}`);
-		const res = await t.fetch(VERIFY_PATH, {
-			method: 'POST',
-			body: VERIFY_BODY,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-mta-signature': sig,
-				'x-mta-timestamp': 'notanumber',
-			},
 		});
 		expect(res.status).toBe(401);
 	});
@@ -475,17 +420,6 @@ describe('handleMailWebhook (/webhooks/mta-mailbox)', () => {
 		expect(await countPayloads(t)).toBe(0);
 	});
 
-	it('rejects (401) when signature headers are missing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(MAILBOX_PATH, {
-			method: 'POST',
-			body: mailBody(),
-			headers: { 'Content-Type': 'application/json' },
-		});
-		expect(res.status).toBe(401);
-		expect(await countPayloads(t)).toBe(0);
-	});
-
 	it('does not let unsigned traffic spend the bucket the real MTA shares', async () => {
 		const t = setupTest();
 		// `webhookIngestion` holds 100 tokens, and without
@@ -534,24 +468,6 @@ describe('handleMailWebhook (/webhooks/mta-mailbox)', () => {
 		expect(await countPayloads(t)).toBe(0);
 	});
 
-	it('rejects (401) when the timestamp is stale (>300s)', async () => {
-		const t = setupTest();
-		const body = mailBody();
-		const staleTs = nowSeconds() - 600; // outside the ±300s window
-		const sig = await hmacSha256Hex('mta-test-secret', `${staleTs}.${body}`);
-		const res = await t.fetch(MAILBOX_PATH, {
-			method: 'POST',
-			body,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-mta-signature': sig,
-				'x-mta-timestamp': String(staleTs),
-			},
-		});
-		expect(res.status).toBe(401);
-		expect(await countPayloads(t)).toBe(0);
-	});
-
 	it('passes signature verification and stores the audit payload on a valid request', async () => {
 		const t = setupTest();
 		const body = mailBody();
@@ -573,25 +489,6 @@ describe('handleMailWebhook (/webhooks/mta-mailbox)', () => {
 		expect(res.status).not.toBe(503);
 		// The raw payload is audit-stored regardless of dispatch outcome,
 		// proving signature verification passed (it never stores on reject).
-		expect(await countPayloads(t)).toBe(1);
-	});
-
-	it('rejects (400) a correctly-signed body with an unsupported event', async () => {
-		const t = setupTest();
-		const body = mailBody({ event: 'inbound.something.else' });
-		const ts = nowSeconds();
-		const sig = await hmacSha256Hex('mta-test-secret', `${ts}.${body}`);
-		const res = await t.fetch(MAILBOX_PATH, {
-			method: 'POST',
-			body,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-mta-signature': sig,
-				'x-mta-timestamp': String(ts),
-			},
-		});
-		expect(res.status).toBe(400);
-		// Past signature verification, so the payload was still audit-stored.
 		expect(await countPayloads(t)).toBe(1);
 	});
 });

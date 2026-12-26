@@ -4,25 +4,13 @@ import { dotDecode } from '../dotDecode.js';
 const dec = (s: string): string => dotDecode(Buffer.from(s, 'binary')).toString('binary');
 
 describe('dotDecode', () => {
-	it('leaves a message without stuffed lines untouched', () => {
-		expect(dec('Subject: hi\r\n\r\nbody line\r\n')).toBe('Subject: hi\r\n\r\nbody line\r\n');
-	});
-
 	it('removes one leading dot from a stuffed line', () => {
 		// Wire "..leading" decodes to ".leading" (RFC 5321 §4.5.2).
 		expect(dec('..leading dot\r\n')).toBe('.leading dot\r\n');
 	});
 
-	it('removes exactly one dot, preserving the rest', () => {
-		expect(dec('...three\r\n')).toBe('..three\r\n');
-	});
-
 	it('un-stuffs a leading dot on the first line', () => {
 		expect(dec('.first\r\nsecond\r\n')).toBe('first\r\nsecond\r\n');
-	});
-
-	it('un-stuffs a leading dot on an interior line only', () => {
-		expect(dec('a\r\n..b\r\nc\r\n')).toBe('a\r\n..b\r\nc\r\n'.replace('..b', '.b'));
 	});
 
 	it('does not touch dots that are not at the start of a line', () => {

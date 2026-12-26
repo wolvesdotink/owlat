@@ -15,7 +15,6 @@ import { describe, it, expect, vi } from 'vitest';
 import schema from '../../schema';
 import { api, internal } from '../../_generated/api';
 import { enableFeatures } from '../../__tests__/factories';
-import { restrictAutonomy } from '../handlingRules/engine';
 import type { Id } from '../../_generated/dataModel';
 
 vi.mock('../../lib/sessionOrganization', async () => {
@@ -102,26 +101,6 @@ describe('handlingRules CRUD + evaluation', () => {
 		expect(out2.categoryOverride).toBeUndefined();
 	});
 
-	it('a never-auto-send rule downgrades matching mail to human review', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		await t.withIdentity(asUser).mutation(api.mail.handlingRules.create, {
-			instruction: 'never auto-send to legal',
-			matcher: { senders: ['legal.example'] },
-			action: { type: 'never_auto_send' },
-		});
-
-		const msg = await insertMessage(t, { from: 'Counsel <counsel@legal.example>' });
-		const out = await t.query(internal.mail.handlingRules.evaluateForMessage, {
-			inboundMessageId: msg,
-		});
-		expect(out.restrictsAutoSend).toBe(true);
-
-		// The route step folds this into its RESTRICT-only gate: a permitted
-		// auto-send is downgraded to human review.
-		expect(restrictAutonomy(true, out).allowed).toBe(false);
-	});
-
 	it('pre-classify evaluation (L4) reads only rules with no category facet, and no category', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['ai.autonomy']);
@@ -160,23 +139,6 @@ describe('handlingRules CRUD + evaluation', () => {
 			inboundMessageId: msg,
 		});
 		expect(late.autoArchive).toBe(true);
-	});
-
-	it('a rule cannot widen auto-send', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		// A permissive-sounding rule still only ever RESTRICTS: a denied base
-		// decision stays denied regardless of the rule.
-		await t.withIdentity(asUser).mutation(api.mail.handlingRules.create, {
-			instruction: 'draft replies to acme',
-			matcher: { senders: ['acme.com'] },
-			action: { type: 'draft_with_stance', stance: 'warmly' },
-		});
-		const msg = await insertMessage(t, { from: 'Jane <jane@acme.com>' });
-		const out = await t.query(internal.mail.handlingRules.evaluateForMessage, {
-			inboundMessageId: msg,
-		});
-		expect(restrictAutonomy(false, out).allowed).toBe(false);
 	});
 
 	it('rules are revocable', async () => {

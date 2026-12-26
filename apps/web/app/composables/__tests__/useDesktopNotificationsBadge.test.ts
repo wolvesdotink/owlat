@@ -172,20 +172,6 @@ describe('useDesktopNotifications: the dock badge', () => {
 		expect(badgeWrites()).toEqual([4, 0, 6]);
 		wrapper.unmount();
 	});
-
-	it('seeds the backlog silently and notifies only for mail that arrives later', async () => {
-		const wrapper = await mountDashboard();
-		unread.value = { total: 1, messages: [message('old', 'person')] };
-		await flushPromises();
-		expect(native.sendActionableNotification).not.toHaveBeenCalled();
-
-		unread.value = { total: 2, messages: [message('new', 'person'), message('old', 'person')] };
-		await flushPromises();
-		expect(native.sendActionableNotification).toHaveBeenCalledTimes(1);
-		expect(native.sendActionableNotification.mock.calls[0]?.[2]).toBe('new');
-		expect(badgeWrites()).toEqual([1, 2]);
-		wrapper.unmount();
-	});
 });
 
 describe('useDesktopNotifications in the browser', () => {

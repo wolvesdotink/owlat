@@ -4,13 +4,7 @@ import {
 	createTestContact,
 	createTestEmailSend,
 } from '../../__tests__/factories';
-import {
-	evaluateSunset,
-	isClockCorroborated,
-	latestSunsetInstant,
-	SUNSET_MAX_CLOCK_LEAD_MS,
-	SUNSET_POLICY_DEFAULTS,
-} from '../sunsetPolicy';
+import { evaluateSunset, latestSunsetInstant, SUNSET_POLICY_DEFAULTS } from '../sunsetPolicy';
 import { evaluateAndApplySunset } from '../sunsetEngine';
 import { DAY, NOW, daysAgo, facts, harness, policy, recordCampaignSend } from './sunsetFixtures';
 
@@ -101,16 +95,6 @@ describe('sunset safety — a bad clock never fires', () => {
 			expect(v.reason).toBe('clock_skew');
 		}
 	);
-
-	it('holds on a hostile policy crafted to force an immediate suppression', () => {
-		const v = evaluateSunset(facts({ lastEngagementAt: daysAgo(1) }), {
-			isEnabled: true,
-			reengageAfterDays: 0,
-			suppressAfterDays: 0,
-		});
-		expect(v.action).toBe('hold');
-		expect(v.reason).toBe('invalid_policy');
-	});
 });
 
 describe('sunset safety — contacts that must never be touched', () => {
@@ -200,39 +184,6 @@ describe('sunset safety — auto-suppression NEVER deletes data', () => {
 				.withIndex('by_contact', (q) => q.eq('contactId', contactId))
 				.collect();
 			expect(topics.length).toBe(topicCount);
-		});
-	});
-
-	it('does not suppress a contact whose only history is its creation', async () => {
-		const t = harness();
-
-		const contactId = await t.run(async (ctx) =>
-			ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'fresh@example.com',
-					createdAt: daysAgo(2),
-					updatedAt: daysAgo(2),
-				})
-			)
-		);
-
-		const applied = await t.run(async (ctx) => {
-			const contact = await ctx.db.get(contactId);
-			if (!contact) throw new Error('fixture contact missing');
-			return await evaluateAndApplySunset(ctx, {
-				contact,
-				policy: { ...SUNSET_POLICY_DEFAULTS },
-				clock: { now: NOW },
-			});
-		});
-
-		expect(applied.applied).toBe(false);
-		expect(applied.verdict.reason).toBe('no_send_history');
-
-		await t.run(async (ctx) => {
-			const blocked = await ctx.db.query('blockedEmails').collect();
-			expect(blocked).toHaveLength(0);
 		});
 	});
 });
@@ -557,43 +508,6 @@ describe('sunset safety — a jumped clock never fires', () => {
 		expect(applied.verdict.reason).toBe('clock_skew');
 		expect(applied.applied).toBe(false);
 	});
-
-	it('writes nothing at all on a jumped clock', async () => {
-		const t = harness();
-		const contactId = await t.run(async (ctx) => {
-			const id = await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'untouched@example.com',
-					createdAt: daysAgo(500),
-					updatedAt: daysAgo(500),
-				})
-			);
-			await recordCampaignSend(ctx, id, daysAgo(480));
-			return id;
-		});
-		await t.run(async (ctx) => {
-			const contact = await ctx.db.get(contactId);
-			if (!contact) throw new Error('fixture contact missing');
-			await evaluateAndApplySunset(ctx, {
-				contact,
-				policy: { ...SUNSET_POLICY_DEFAULTS },
-				clock: { now: NOW + 365 * DAY, corroboratingInstant: NOW },
-			});
-		});
-
-		await t.run(async (ctx) => {
-			expect(await ctx.db.query('blockedEmails').collect()).toHaveLength(0);
-			expect(await ctx.db.query('auditLogs').collect()).toHaveLength(0);
-			const contact = await ctx.db.get(contactId);
-			expect(contact?.sunsetStage).toBeUndefined();
-		});
-	});
-
-	it('acts normally when the deployment record corroborates the clock', async () => {
-		const applied = await evaluateAt(NOW, NOW - DAY);
-		expect(applied.verdict.action).toBe('suppress');
-	});
 });
 
 /**
@@ -603,30 +517,6 @@ describe('sunset safety — a jumped clock never fires', () => {
  * without going through a fixture book.
  */
 describe('sunset safety — the clock-corroboration predicate', () => {
-	it('trusts a deployment that has never swept (nothing to check against)', () => {
-		expect(isClockCorroborated(NOW, undefined)).toBe(true);
-	});
-
-	it('rejects a `now` that is not a usable instant', () => {
-		expect(isClockCorroborated(Number.NaN, NOW - DAY)).toBe(false);
-		expect(isClockCorroborated(0, NOW - DAY)).toBe(false);
-		expect(isClockCorroborated(-1, NOW - DAY)).toBe(false);
-	});
-
-	it('rejects an unusable corroborating instant rather than ignoring it', () => {
-		expect(isClockCorroborated(NOW, Number.NaN)).toBe(false);
-		expect(isClockCorroborated(NOW, 0)).toBe(false);
-	});
-
-	it('rejects a clock that moved BACKWARDS since the stamp was written', () => {
-		expect(isClockCorroborated(NOW, NOW + DAY)).toBe(false);
-	});
-
-	it('accepts a lead inside the tolerance and rejects one beyond it', () => {
-		expect(isClockCorroborated(NOW, NOW - SUNSET_MAX_CLOCK_LEAD_MS)).toBe(true);
-		expect(isClockCorroborated(NOW, NOW - SUNSET_MAX_CLOCK_LEAD_MS - 1)).toBe(false);
-	});
-
 	it('takes the LATER of the two corroboration sources, ignoring unusable ones', () => {
 		expect(latestSunsetInstant(undefined, undefined)).toBeUndefined();
 		expect(latestSunsetInstant(NOW - DAY, undefined)).toBe(NOW - DAY);

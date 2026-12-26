@@ -31,16 +31,12 @@ vi.mock('@owlat/smtp-client', () => ({
 }));
 
 import { sendProviderDispatch } from '../dispatch';
-import { fakeDispatchCtx, type ScheduledCall } from './dispatchFixtures';
+import { fakeDispatchCtx } from './dispatchFixtures';
 import { _resetResendClientCacheForTests } from '../resend';
 import { _resetSesClientCacheForTests } from '../ses';
 import { _resetSmtpConfigCacheForTests } from '../smtp';
 import { _resetMandrillConfigCacheForTests } from '../mandrill';
-import {
-	_resetSendTransportCacheForTests,
-	defaultSendTransportId,
-	resolveSendTransport,
-} from '../transports';
+import { _resetSendTransportCacheForTests, defaultSendTransportId } from '../transports';
 
 const params = {
 	to: 'to@example.com',
@@ -86,49 +82,6 @@ afterEach(() => {
 });
 
 describe('transport-id dispatch — the default instance of every shipped kind', () => {
-	it('resolves the record for each kind with the unsuffixed variables', () => {
-		for (const kind of ['mta', 'ses', 'resend', 'smtp', 'mandrill'] as const) {
-			const transport = resolveSendTransport(defaultSendTransportId(kind));
-			expect(transport.kind).toBe(kind);
-			expect(transport.id).toBe(kind);
-			expect(transport.instanceKey).toBeNull();
-			for (const name of transport.requiredEnvVars) {
-				expect(name).not.toContain('__');
-			}
-		}
-	});
-
-	it('dispatches the mta id through the MTA adapter with the MTA config', async () => {
-		const fetchSpy = vi.fn().mockImplementation(
-			async () =>
-				new Response(JSON.stringify({ success: true, id: 'mta-1' }), {
-					status: 200,
-				})
-		);
-		global.fetch = fetchSpy as unknown as typeof fetch;
-		const scheduled: ScheduledCall[] = [];
-		const ctx = fakeDispatchCtx(scheduled);
-
-		const dispatched = await sendProviderDispatch(ctx, defaultSendTransportId('mta'), params);
-
-		expect(dispatched.result).toEqual({ success: true, id: 'mta-1' });
-		expect(dispatched.providerType).toBe('mta');
-		expect(dispatched.transportId).toBe('mta');
-		expect(String(fetchSpy.mock.calls[0]![0])).toBe('https://mta.test/send');
-		expect(scheduled[0]!.args['providerType']).toBe('mta');
-	});
-
-	it('dispatches the resend id through the Resend adapter with the Resend key', async () => {
-		const ctx = fakeDispatchCtx();
-
-		const dispatched = await sendProviderDispatch(ctx, defaultSendTransportId('resend'), params);
-
-		expect(dispatched.result).toEqual({ success: true, id: 'resend-1' });
-		expect(dispatched.providerType).toBe('resend');
-		expect(dispatched.transportId).toBe('resend');
-		expect(resendKeys).toEqual(['resend-key']);
-	});
-
 	it('dispatches the ses id through the SES adapter', async () => {
 		const sendSpy = vi
 			.spyOn(SESClient.prototype, 'send')

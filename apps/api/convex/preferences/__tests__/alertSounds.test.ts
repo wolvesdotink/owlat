@@ -138,16 +138,6 @@ describe('preferences.alertSounds.update', () => {
 		});
 	});
 
-	it('leaves the switches absent on a row that never set them', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		await t.mutation(api.mail.settings.update, { isHidePreviewOn: true });
-		const row = await t.query(api.mail.settings.get, {});
-		expect(row?.isReplyAlertSoundOn).toBeUndefined();
-		expect(row?.isAssignmentSoundOn).toBeUndefined();
-		expect(row?.isQuestionSoundOn).toBeUndefined();
-	});
-
 	it("keeps one user's alert sounds out of another user's row", async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['inbox']);

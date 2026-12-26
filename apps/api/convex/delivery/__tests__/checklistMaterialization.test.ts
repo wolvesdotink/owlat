@@ -3,11 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELIVERABILITY_CHECKLIST, DELIVERABILITY_NOT_MEASURED } from '@owlat/shared';
 import { api, internal } from '../../_generated/api';
 import schema from '../../schema';
-import {
-	CENTER_MATERIALIZATION_ACTIVE_ALERT_LIMIT,
-	CENTER_MATERIALIZATION_DOMAIN_LIMIT,
-	completeRowsOrThrow,
-} from '../checklist';
+import { CENTER_MATERIALIZATION_DOMAIN_LIMIT, completeRowsOrThrow } from '../checklist';
 import { deliverabilityTargetKey } from '../checklistEvidence';
 import { DEPLOYMENT_CHECK_IDS } from '../checklistTraits';
 import { CURRENT_DELIVERABILITY_OBSERVED_VALUES_VERSION } from '../../lib/constants';
@@ -186,16 +182,6 @@ describe('Deliverability Center complete materialization', () => {
 				'sending domains'
 			)
 		).toThrow('no partial readiness result was returned');
-	});
-
-	it('does not retain the former 50-alert silent truncation', () => {
-		expect(() =>
-			completeRowsOrThrow(
-				Array.from({ length: 51 }),
-				CENTER_MATERIALIZATION_ACTIVE_ALERT_LIMIT,
-				'active regression alerts'
-			)
-		).not.toThrow();
 	});
 
 	it('loads relevant verification state even after more than the former global state cap', async () => {

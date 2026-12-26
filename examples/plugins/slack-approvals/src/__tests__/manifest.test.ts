@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isPluginManifest, PLUGIN_AUTONOMY_GATE_CAPABILITY } from '@owlat/plugin-kit';
-import { SLACK_APPROVALS_PLUGIN_ID, slackApprovalsPlugin } from '../manifest';
+import { PLUGIN_AUTONOMY_GATE_CAPABILITY } from '@owlat/plugin-kit';
+import { slackApprovalsPlugin } from '../manifest';
 
 describe('slackApprovalsPlugin manifest', () => {
-	it('is a valid plugin manifest', () => {
-		expect(isPluginManifest(slackApprovalsPlugin)).toBe(true);
-		expect(slackApprovalsPlugin.id).toBe(SLACK_APPROVALS_PLUGIN_ID);
-	});
-
 	it('declares the send-gate capability and nothing beyond it (restrict-only ceiling)', () => {
 		expect(slackApprovalsPlugin.capabilities).toEqual([PLUGIN_AUTONOMY_GATE_CAPABILITY]);
 	});

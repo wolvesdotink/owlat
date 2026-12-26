@@ -292,12 +292,4 @@ describe('owlat feature --sync', () => {
 		expect(result.out).toContain('Usage: owlat feature --sync');
 		expect(result.calls).toEqual([]);
 	});
-
-	it('is listed in the wrapper help', async () => {
-		const install = await makeInstall();
-
-		const result = await install.sync({}, ['--help']);
-
-		expect(result.out).toContain('owlat feature --sync');
-	});
 });

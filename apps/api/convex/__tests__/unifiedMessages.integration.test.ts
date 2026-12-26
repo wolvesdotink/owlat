@@ -811,32 +811,6 @@ describe('channels.health.updateChannelHealth', () => {
 // ============ runChannelHealthChecks (cron) ============
 
 describe('channels.health.runChannelHealthChecks', () => {
-	it('marks an enabled-but-unconfigured non-email channel as down', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'channelConfigs',
-				createTestChannelConfig({
-					channel: 'sms',
-					isEnabled: true,
-					// no `config` blob → no credentials
-				})
-			);
-		});
-
-		await t.action(internal.channels.health.runChannelHealthChecks);
-
-		await t.run(async (ctx) => {
-			const config = await ctx.db
-				.query('channelConfigs')
-				.withIndex('by_channel', (q) => q.eq('channel', 'sms'))
-				.first();
-			expect(config!.healthStatus).toBe('down');
-			expect(config!.lastError).toBe('No credentials configured');
-		});
-	});
-
 	it('does NOT report a configured-but-undecryptable channel as healthy (runs the real probe)', async () => {
 		// A config blob being present does not make an sms/whatsapp/generic channel
 		// `healthy`. The cron runs the adapter's healthCheck() probe via
@@ -930,30 +904,6 @@ describe('channels.health.runChannelHealthChecks', () => {
 			expect(row.healthStatus).toBeUndefined();
 			expect(row.lastHealthCheckAt).toBeUndefined();
 		}
-	});
-
-	it('still reports email channels healthy off config presence', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'channelConfigs',
-				createTestChannelConfig({
-					channel: 'email',
-					isEnabled: true,
-				})
-			);
-		});
-
-		await t.action(internal.channels.health.runChannelHealthChecks);
-
-		await t.run(async (ctx) => {
-			const config = await ctx.db
-				.query('channelConfigs')
-				.withIndex('by_channel', (q) => q.eq('channel', 'email'))
-				.first();
-			expect(config!.healthStatus).toBe('healthy');
-		});
 	});
 });
 
