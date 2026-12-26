@@ -16,6 +16,11 @@
  * never proven and no rule reaches it.
  */
 
+import sanitizeHtml from 'sanitize-html';
+import { htmlToPlainText } from '@owlat/shared/html';
+import { judgedLinks } from '@owlat/shared/postboxLinkTransparency';
+import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
+import { splitQuotedHtml } from '@owlat/shared/quotedText';
 import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';
 import { namesTrustableSender } from '@owlat/shared/senderTrust';
 import {
@@ -34,7 +39,6 @@ import {
 	type EvalMessage,
 } from './filtersEval';
 import { isHookFilter } from './filterValidation';
-import { visibleBody } from './visibleBody';
 
 type Filter = Doc<'mailFilters'>;
 
@@ -100,6 +104,22 @@ function envelopeHold(message: TrustEvidence): TrustHold | null {
 }
 
 /**
+ * The words and links of a body as the reader shows them: cut at the quote, then
+ * each part sanitized on its own (`apps/web/app/utils/postboxRenderPipeline.ts`).
+ * Links of any scheme stay in, so that a `javascript:` one is found.
+ */
+function readBody(html: string) {
+	const { fresh, quoted } = splitQuotedHtml(html);
+	const parts = [fresh, quoted].map((part) =>
+		sanitizeHtml(part, { ...POSTBOX_SANITIZE_CONFIG, allowedSchemesAppliedToAttributes: [] })
+	);
+	return {
+		text: parts.map((part) => htmlToPlainText(part)).join('\n'),
+		links: parts.flatMap(judgedLinks),
+	};
+}
+
+/**
  * What keeps a message in Spam against a trust rule, or null when nothing does.
  *
  * `body` is the inline HTML, or the text without one. A body too large to be
@@ -110,7 +130,7 @@ export function trustHold(message: TrustEvidence, body: string | undefined): Tru
 	const hold = envelopeHold(message);
 	if (hold) return hold;
 	const fromDomain = emailDomain(message.fromAddress);
-	const isPhishing = hasPhishingSigns(visibleBody(body ?? ''), {
+	const isPhishing = hasPhishingSigns(readBody(body ?? ''), {
 		from: message.fromAddress,
 		// Everyone at a shared mailbox domain could put a page there.
 		ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,

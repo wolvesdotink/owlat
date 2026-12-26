@@ -23,7 +23,7 @@
  * it. A per-customer return-path subdomain makes SPF align too.
  */
 
-import { getDomain, parse } from 'tldts';
+import { getDomain } from 'tldts';
 import { normalizeDomain } from './utils/normalizeDomain';
 
 export type AlignmentMode = 'strict' | 'relaxed';
@@ -40,12 +40,6 @@ export function organizationalDomain(domain: string): string {
 	const normalized = normalizeDomain(domain);
 	if (!normalized) return '';
 	return getDomain(normalized, { allowPrivateDomains: true }) ?? normalized;
-}
-
-/** Whether the name ends in a suffix where domains are registered: not `offer.pdf`. */
-export function hasPublicSuffix(domain: string): boolean {
-	const { isIcann, isPrivate } = parse(normalizeDomain(domain), { allowPrivateDomains: true });
-	return isIcann === true || isPrivate === true;
 }
 
 /**

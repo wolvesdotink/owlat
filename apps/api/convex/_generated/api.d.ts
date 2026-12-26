@@ -1774,7 +1774,6 @@ import type * as mail_trustedSenders from "../mail/trustedSenders.js";
 import type * as mail_unsubscribe from "../mail/unsubscribe.js";
 import type * as mail_vacation from "../mail/vacation.js";
 import type * as mail_vacationReply from "../mail/vacationReply.js";
-import type * as mail_visibleBody from "../mail/visibleBody.js";
 import type * as mail_webhookHttp from "../mail/webhookHttp.js";
 import type * as maintenance_backups from "../maintenance/backups.js";
 import type * as maintenance_counterBackfill from "../maintenance/counterBackfill.js";
@@ -4032,7 +4031,6 @@ declare const fullApi: ApiFromModules<{
 	"mail/unsubscribe": typeof mail_unsubscribe;
 	"mail/vacation": typeof mail_vacation;
 	"mail/vacationReply": typeof mail_vacationReply;
-	"mail/visibleBody": typeof mail_visibleBody;
 	"mail/webhookHttp": typeof mail_webhookHttp;
 }> & ApiFromModules<{
 	"maintenance/backups": typeof maintenance_backups;
