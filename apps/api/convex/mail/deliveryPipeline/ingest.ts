@@ -15,6 +15,7 @@ import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { extractAntiLoopHeaders } from '../../lib/inboundClassification';
 import { extractListUnsubscribe } from '@owlat/shared/listUnsubscribe';
+import { extractEmail } from '../../lib/emailAddress';
 import { logError } from '../../lib/runtimeLog';
 import type { VirusVerdict } from '../../lib/literalValidators';
 import { getMtaConfig } from '../mtaClient';
@@ -32,6 +33,8 @@ import { buildSnippet } from './insert';
 import { buildSearchBody } from '../searchBody';
 import { longBodyOf } from '../filtersEval';
 import { headerBlockOf } from '../filterHeaders';
+import { hasPhishingContent } from '../senderTrust';
+import { resolveSpamVerdict } from './routing';
 import { scanInboundAttachments } from './scan';
 import { parseDispositionNotification } from '@owlat/mail-message/parse/mdn';
 
@@ -64,6 +67,27 @@ export async function splitBodyForStorage(
 }
 
 /**
+ * The content verdicts on a body the reader shows from a blob, which the
+ * delivery mutation cannot open. Judged here on the whole body; an inline one is
+ * left to the mutation (`mailboxDecision.ts filterDelivery`).
+ */
+function scanLongBody(
+	args: Parameters<typeof resolveSpamVerdict>[0],
+	isStored: { html: boolean; text: boolean }
+): ReturnType<typeof resolveSpamVerdict> & { hasLongBodyPhishing?: boolean } {
+	if (!(args.bodyHtml ? isStored.html : isStored.text)) {
+		return { spamScore: args.spamScore, spamVerdict: args.spamVerdict };
+	}
+	return {
+		...resolveSpamVerdict({ ...args, bodyHtml: args.bodyHtml || undefined }),
+		hasLongBodyPhishing: hasPhishingContent(extractEmail(args.from), {
+			html: args.bodyHtml,
+			text: args.bodyText,
+		}),
+	};
+}
+
+/**
  * Stage an inbound message for the delivery mutation: decode + store the raw
  * `.eml`, parse the header-derived fields, decrypt-on-ingest, verify an inbound
  * PGP signature, split the (possibly restored) bodies for storage, and resolve
@@ -78,9 +102,12 @@ export async function prepareInboundMessage(
 		rawBytesBase64: string;
 		recipientAddress: string;
 		from: string;
+		replyTo?: string;
 		subject: string;
 		textBody?: string;
 		htmlBody?: string;
+		spamScore?: number;
+		spamVerdict?: 'ham' | 'spam' | 'quarantine';
 		virusVerdict?: VirusVerdict;
 	}
 ) {
@@ -235,6 +262,18 @@ export async function prepareInboundMessage(
 		}),
 		snippet,
 		searchBody,
+		...scanLongBody(
+			{
+				subject: effectiveSubject,
+				bodyHtml: effectiveHtml,
+				bodyText: effectiveText,
+				from: args.from,
+				replyTo: args.replyTo,
+				spamScore: args.spamScore,
+				spamVerdict: args.spamVerdict,
+			},
+			{ html: htmlBody.storageId !== undefined, text: textBody.storageId !== undefined }
+		),
 		virusVerdict: scan.verdict,
 		inboundEncryptionInfo,
 		inboundSignatureInfo,

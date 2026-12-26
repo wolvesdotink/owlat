@@ -169,6 +169,11 @@ export const mailMessagesTables = {
 		// not say which, so a reader treats all three as unsafe. Unset means that no
 		// file was checked: a row with attachments and no value is not known to be safe.
 		isAttachmentRefused: v.optional(v.boolean()),
+		// Whether a body stored as a blob shows signs of phishing, or is too long to
+		// tell. Judged at ingest for the "never send to Spam" rules
+		// (`mail/senderTrust.ts`), because a mutation cannot read the blob. Unset for
+		// an inline body, which is judged when it is asked for.
+		hasLongBodyPhishing: v.optional(v.boolean()),
 		// What attachment capture did with this message's files (indexed, names
 		// only, or why they were left out): the same marker the Team Inbox row
 		// carries (`inboundMessages.attachmentIndexing`), written by the hosted

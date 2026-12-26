@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { knowledgeSkipReason, type MailTrustSignals } from '../knowledgeScreen';
+import type { Id } from '../../_generated/dataModel';
+import {
+	knowledgeSkipReason,
+	loadExtractableMail,
+	type MailTrustSignals,
+} from '../knowledgeScreen';
 
 const NORMAL: MailTrustSignals = {
 	fromAddress: 'sam@customer.test',
@@ -69,6 +74,27 @@ describe('knowledgeSkipReason', () => {
 		// A first-time sender alone is not a reason: everyone is new once.
 		expect(
 			knowledgeSkipReason({ ...NORMAL, senderHeuristics: { isFirstTimeSender: true } }, NORMAL_BODY)
+		).toBeNull();
+	});
+});
+
+describe('loadExtractableMail', () => {
+	it('screens an HTML body that is stored as a blob', async () => {
+		const load = (html: string) =>
+			loadExtractableMail(
+				{
+					runQuery: async () => ({
+						...NORMAL,
+						textInline: NORMAL_BODY.text,
+						htmlStorageId: 'html-1' as Id<'_storage'>,
+					}),
+					storage: { get: async () => new Blob([html]) },
+				} as unknown as Parameters<typeof loadExtractableMail>[0],
+				'message-1' as Id<'mailMessages'>
+			);
+		expect(await load('<p>We renew the contract.</p>')).not.toBeNull();
+		expect(
+			await load('<a href="https://paypa1.fake.xyz/login">https://www.example.com/support</a>')
 		).toBeNull();
 	});
 });

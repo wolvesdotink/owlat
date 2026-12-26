@@ -19,7 +19,7 @@ import { scanContent } from '@owlat/email-scanner';
 import type { ActionCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
-import { readMailMessageText } from '../lib/messageBody';
+import { readMailMessageHtml, readMailMessageText } from '../lib/messageBody';
 import { logInfo } from '../lib/runtimeLog';
 import type { SenderHeuristics } from '../lib/validators/senderHeuristics';
 
@@ -83,7 +83,11 @@ export async function loadExtractableMail(
 		textBodyInline: msg.textInline ?? undefined,
 		textBodyStorageId: msg.textStorageId ?? undefined,
 	});
-	const reason = knowledgeSkipReason(msg, { text, html: msg.htmlInline ?? undefined });
+	const html = await readMailMessageHtml(ctx.storage, {
+		htmlBodyInline: msg.htmlInline,
+		htmlBodyStorageId: msg.htmlStorageId,
+	});
+	const reason = knowledgeSkipReason(msg, { text, html });
 	if (reason) {
 		logInfo('[knowledge.mailScreen] skipped: untrusted message', { reason });
 		return null;

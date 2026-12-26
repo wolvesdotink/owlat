@@ -353,6 +353,16 @@ export async function readMailMessageText(
 	return '';
 }
 
+/** {@link readMailMessageText} for the HTML part, for a scan that needs the markup. */
+export async function readMailMessageHtml(
+	storage: BodyBlobStorageReader,
+	row: Pick<MailMessageExportBodyFields, 'htmlBodyInline' | 'htmlBodyStorageId'>
+): Promise<string> {
+	if (row.htmlBodyInline) return openMessageBody(row.htmlBodyInline);
+	if (row.htmlBodyStorageId) return readSealedBlobText(storage, row.htmlBodyStorageId);
+	return '';
+}
+
 // ── Shape 3: unifiedMessages.content JSON ────────────────────────────────────
 
 /** Parsed shape of the `unifiedMessages.content` JSON blob. */

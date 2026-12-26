@@ -38,11 +38,15 @@ export interface ManualPassOutcome {
  * supply a verdict, so personal inboxes get the same keyword / phishing-URL /
  * caps-abuse scoring outbound mail does. An MTA-supplied verdict (when present)
  * always wins — we only fill the gap.
+ *
+ * The delivery mutation scans an inline body. It cannot read one stored as a
+ * blob, so the ingest action scans that and hands over the verdict
+ * (`ingest.ts scanLongBody`).
  */
 export function resolveSpamVerdict(input: {
 	subject: string;
-	bodyHtmlInline?: string;
-	bodyTextInline?: string;
+	bodyHtml?: string;
+	bodyText?: string;
 	from: string;
 	replyTo?: string;
 	spamScore?: number;
@@ -51,7 +55,7 @@ export function resolveSpamVerdict(input: {
 	if (input.spamScore != null || input.spamVerdict != null) {
 		return { spamScore: input.spamScore, spamVerdict: input.spamVerdict };
 	}
-	const scan = scanContent(input.subject, input.bodyHtmlInline ?? input.bodyTextInline ?? '', {
+	const scan = scanContent(input.subject, input.bodyHtml ?? input.bodyText ?? '', {
 		from: input.from,
 		replyTo: input.replyTo,
 	});

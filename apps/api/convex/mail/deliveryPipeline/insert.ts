@@ -192,6 +192,7 @@ export async function insertDeliveredMessage(
 		virusVerdict?: VirusVerdict;
 		/** The file-type gate refused one of the attachments. */
 		isAttachmentRefused?: boolean;
+		hasLongBodyPhishing?: boolean;
 		spfResult?: string;
 		dkimResult?: string;
 		dmarcResult?: string;
@@ -344,6 +345,7 @@ export async function insertDeliveredMessage(
 		spamVerdict: params.spamVerdict,
 		virusVerdict: params.virusVerdict,
 		isAttachmentRefused: params.isAttachmentRefused,
+		hasLongBodyPhishing: params.hasLongBodyPhishing,
 		spfResult: params.spfResult,
 		dkimResult: params.dkimResult,
 		dmarcResult: params.dmarcResult,

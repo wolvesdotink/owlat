@@ -125,6 +125,29 @@ describe('scanContent', () => {
 	});
 });
 
+describe('scanContent with a body over the scan limit', () => {
+	const padding = 'Notes about the garden. '.repeat(50_000);
+	const link = '<a href="https://evil.example/steal">paypal.com</a>';
+	const types = (html: string) => scanContent('Notes', html).flags.map((flag) => flag.type);
+
+	it('reads the end as well as the start', () => {
+		expect(types(link + padding)).toContain('url_mismatch');
+		expect(types(padding + link)).toContain('url_mismatch');
+	});
+
+	it('does not let a comment opened in the start hide the end', () => {
+		const text = '<p>Free money</p>';
+		const hidden = `${padding.slice(0, 400_000)}<!--${padding}-->${text}<!-- -->`;
+		expect(types(hidden)).toContain('spam_keywords');
+	});
+
+	it('calls a body with an unread middle suspicious, in either part', () => {
+		expect(scanContent('Notes', padding.slice(0, 1_000_000)).level).toBe('clean');
+		expect(scanContent('Notes', padding + link + padding).level).toBe('suspicious');
+		expect(scanContent('Notes', '<p>Hi</p>', { plainText: padding }).level).toBe('suspicious');
+	});
+});
+
 describe('scanContent with a plain-text part', () => {
 	const flagsOf = (html: string, plainText: string) =>
 		scanContent('June news', html, { plainText }).flags.map(({ type }) => type);

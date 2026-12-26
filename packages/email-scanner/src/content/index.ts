@@ -18,7 +18,7 @@ import { organizationalDomain } from '@owlat/shared/spfAlignment';
 import { extractUrls, scanExtractedUrls, textUrlsBeyond } from './phishingUrls.js';
 import { isExtensionAllowed } from '../files/filePolicy.js';
 import { decodeHtmlEntities } from './htmlEntities.js';
-import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
+import { contentScanParts, removeSpans, replaceTags } from './htmlScan.js';
 
 // Side-effect imports — each module registers its rule(s) at load time, in
 // first-import order. phishing-urls is loaded by the extractUrls import above,
@@ -88,8 +88,9 @@ export function levelForScore(score: number): ContentScanLevel {
  * cannot silently drop legitimate flags from healthy rules.
  *
  * @param subject - Email subject line
- * @param htmlContent - Email HTML body content; only the first
- *   MAX_CONTENT_SCAN_CHARS code units are scanned
+ * @param htmlContent - Email HTML body content. Over MAX_CONTENT_SCAN_CHARS
+ *   code units only its start and its end are scanned, and a flag that alone
+ *   makes the message `suspicious` says so
  * @param message - What else the message carries: the headers (`from`,
  *   `replyTo`) for the header-aware rules (sender-impersonation), which no-op
  *   without them, and the stored `plainText` part, capped like the HTML. The
@@ -101,20 +102,30 @@ export function scanContent(
 	htmlContent: string,
 	message?: { from?: string; replyTo?: string; plainText?: string }
 ): ContentScanResult {
-	const html = capContentScanInput(htmlContent);
-	const plainText = capContentScanInput(message?.plainText ?? '');
-	const htmlUrls = extractUrls(html);
+	const htmlParts = contentScanParts(htmlContent);
+	const textParts = contentScanParts(message?.plainText ?? '');
+	const plainText = textParts.join('\n');
+	const htmlUrls = htmlParts.flatMap(extractUrls);
 	const input: ScanInput = {
 		subject,
-		html,
-		// No rule's pattern matches a NUL, so no phrase spans the two parts.
-		text: [stripHtml(html), plainText.replace(/\s+/g, ' ').trim()].filter(Boolean).join('\u0000'),
+		html: htmlParts.join('\n'),
+		// No rule's pattern matches a NUL, so no phrase spans two parts.
+		text: [...htmlParts.map(stripHtml), plainText.replace(/\s+/g, ' ').trim()]
+			.filter(Boolean)
+			.join('\u0000'),
 		urls: [...htmlUrls, ...textUrlsBeyond(plainText, htmlUrls)],
 		from: message?.from,
 		replyTo: message?.replyTo,
 	};
 
 	const flags: ContentFlag[] = [];
+	if (htmlParts.length > 1 || textParts.length > 1) {
+		flags.push({
+			type: 'suspicious_pattern',
+			severity: 'high',
+			description: 'The body is too long to scan: only its start and its end were read',
+		});
+	}
 	for (const rule of contentRules.values()) {
 		try {
 			flags.push(...rule.scan(input));
@@ -198,6 +209,7 @@ export function hasPhishingSigns(
 // Pluggability primitives (the public extension surface)
 export { contentRules, registerContentRule, unregisterContentRule } from './rule.js';
 export type { ContentScanRule, ScanInput } from './rule.js';
+export { MAX_CONTENT_SCAN_CHARS } from './htmlScan.js';
 
 // Re-export sub-scanners for individual use
 export { scanSpamKeywords } from './spamKeywords.js';

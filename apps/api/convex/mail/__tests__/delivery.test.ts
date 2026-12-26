@@ -36,8 +36,9 @@ import * as scannerHealth from '../../lib/scannerHealth';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { DatabaseWriter } from '../../_generated/server';
-import type { Id } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModulesWithoutNodeActions';
+import { storedTrustHold, type TrustHold } from '../senderTrust';
 import { readScanRequest } from './scannerStub.testlib';
 
 // The standard EICAR anti-malware test signature (a real virus scanner reports
@@ -629,5 +630,114 @@ describe('deliverToMailbox — inbound content/spam scan for personal mailboxes 
 			expect(msg?.spamVerdict).toBe('ham');
 			expect(msg?.folderId).toBe(inboxId);
 		});
+	});
+});
+
+describe('ingestFromWebhook: the content scan of a body that is stored as a blob', () => {
+	const FILLER = `<p>${'Notes about the garden and the park. '.repeat(30)}</p>`;
+	const filler = (chars: number) => FILLER.repeat(Math.ceil(chars / FILLER.length));
+
+	beforeEach(() => {
+		vi.stubEnv('MTA_INTERNAL_URL', '');
+		vi.stubEnv('MTA_API_URL', '');
+		vi.stubEnv('MTA_API_KEY', '');
+	});
+
+	async function deliver(
+		body: { htmlBody?: string; textBody?: string },
+		trustedSender?: string
+	): Promise<{ message: Doc<'mailMessages'>; role: string | undefined; hold: TrustHold | null }> {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		await t.run(async (ctx) => {
+			const mailboxId = await insertMailbox(ctx);
+			await insertFolder(ctx, mailboxId, 'INBOX', 'inbox');
+			await insertFolder(ctx, mailboxId, 'Spam', 'spam');
+			if (!trustedSender) return;
+			await ctx.db.insert('mailFilters', {
+				mailboxId,
+				name: 'trusted',
+				isEnabled: true,
+				priority: 1,
+				conditions: [{ field: 'from', op: 'equals', value: trustedSender }],
+				actions: [{ type: 'neverSpam' }],
+				stopProcessing: false,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+		});
+		const result = await t.action(internal.mail.delivery.ingestFromWebhook, {
+			deliveryId: 'd-1',
+			rawBytesBase64: Buffer.from('Subject: Notes\r\n\r\nbody').toString('base64'),
+			recipientAddress: 'me@example.com',
+			from: 'news@sender.example',
+			to: ['me@example.com'],
+			cc: [],
+			bcc: [],
+			subject: 'Notes',
+			messageId: '<long-body-1@sender.example>',
+			attachments: [],
+			dmarcResult: 'pass',
+			dkimResult: 'pass',
+			dkimSigningDomain: 'sender.example',
+			...body,
+		});
+		if (!('messageId' in result)) throw new Error('the message was not delivered');
+		return t.run(async (ctx) => {
+			const message = (await ctx.db.get(result.messageId))!;
+			return {
+				message,
+				role: (await ctx.db.get(message.folderId))?.role,
+				hold: await storedTrustHold(ctx.db, message),
+			};
+		});
+	}
+
+	it('sends long HTML with spam behind harmless text to Spam', async () => {
+		const { message, role } = await deliver({ htmlBody: filler(100_000) + SPAM_HTML });
+		expect(message.htmlBodyStorageId).toBeDefined();
+		expect(message.spamVerdict).toBe('spam');
+		expect(role).toBe('spam');
+	});
+
+	it('reads the long HTML and not the short text part beside it', async () => {
+		const { role } = await deliver({
+			htmlBody: filler(100_000) + SPAM_HTML,
+			textBody: 'Notes about the garden.',
+		});
+		expect(role).toBe('spam');
+	});
+
+	it('sends a long plain-text body to Spam', async () => {
+		const text = SPAM_HTML.replace(/<a href="([^"]*)">[^<]*<\/a>/g, ' <a href="$1">claim</a> ');
+		const { message, role } = await deliver({ textBody: 'Harmless words. '.repeat(6000) + text });
+		expect(message.textBodyStorageId).toBeDefined();
+		expect(role).toBe('spam');
+	});
+
+	it('leaves long harmless mail in the Inbox', async () => {
+		const { message, role } = await deliver({ htmlBody: filler(100_000) });
+		expect(message).toMatchObject({ spamScore: 0, spamVerdict: 'ham' });
+		expect(role).toBe('inbox');
+	});
+
+	it('scans the end of a body over the scan limit and scores the unread middle', async () => {
+		const spamLast = await deliver({ htmlBody: filler(1_100_000) + SPAM_HTML });
+		expect(spamLast.role).toBe('spam');
+		const spamMiddle = await deliver({
+			htmlBody: filler(700_000) + SPAM_HTML + filler(700_000),
+		});
+		expect(spamMiddle.message.spamScore).toBeGreaterThanOrEqual(15);
+	});
+
+	it('lets a trust rule lift the verdict only when the long body shows no phishing', async () => {
+		const wording = '<p>Free money! Viagra, cialis, an online casino. Guaranteed returns.</p>';
+		const trusted = 'news@sender.example';
+		const offer = await deliver({ htmlBody: filler(100_000) + wording }, trusted);
+		expect(offer.message.spamScore).toBeGreaterThanOrEqual(40);
+		expect(offer).toMatchObject({ role: 'inbox', hold: null });
+		const disguised = wording + '<a href="https://login.evil.example/">www.example-bank.com</a>';
+		const phishing = await deliver({ htmlBody: filler(100_000) + disguised }, trusted);
+		expect(phishing).toMatchObject({ role: 'spam', hold: 'phishing' });
 	});
 });
