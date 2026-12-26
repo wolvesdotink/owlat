@@ -18,6 +18,7 @@ import {
 	px,
 } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
+import { openLayoutTable } from '../../outlook';
 
 const DEFAULT_SPACER_HEIGHT = 20;
 
@@ -40,7 +41,7 @@ const toCss = (padding: number[]): string => padding.map((side) => `${side}px`).
 
 const renderSpacer = (content: SpacerBlockContent): string => {
 	const height = Math.max(0, px(content.height, DEFAULT_SPACER_HEIGHT));
-	return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" aria-hidden="true"><tr><td height="${Math.round(height)}" style="height:${height}px;mso-height-rule:exactly;line-height:${height}px;mso-line-height-rule:exactly;font-size:1px">&nbsp;</td></tr></table>`;
+	return `${openLayoutTable(' aria-hidden="true"')}<tr><td height="${Math.round(height)}" style="height:${height}px;mso-height-rule:exactly;line-height:${height}px;mso-line-height-rule:exactly;font-size:1px">&nbsp;</td></tr></table>`;
 };
 
 /** A nested spacer has no section around it, so it draws its own box when it has one. */
@@ -48,7 +49,7 @@ const renderNested = (content: SpacerBlockContent): string => {
 	const padding = spacerPadding(content);
 	const spacer = renderSpacer(content);
 	const inner = padding.some((side) => side > 0)
-		? `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${toCss(padding)}">${spacer}</td></tr></table>`
+		? `${openLayoutTable()}<tr><td style="padding:${toCss(padding)}">${spacer}</td></tr></table>`
 		: spacer;
 	const border = getSectionBorder({ content } as EditorBlock);
 	const hasBox =

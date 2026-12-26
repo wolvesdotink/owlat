@@ -8,6 +8,7 @@
 import { fullSupport, type DividerBlockContent } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import { escapeAttr, escapeCss } from '../../sanitize';
+import { openLayoutTable } from '../../outlook';
 import { px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
@@ -24,7 +25,7 @@ const dividerParts = (content: DividerBlockContent) => ({
 
 const renderInner = (content: DividerBlockContent): string => {
 	const { style, align, width, thickness } = dividerParts(content);
-	return `<table width="${width}%" cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}" aria-hidden="true"><tr><td style="border-top:${thickness}px ${style} ${escapeCss(content.color)};font-size:1px;line-height:1px">&nbsp;</td></tr></table>`;
+	return `${openLayoutTable(` align="${align}" aria-hidden="true"`, ` width="${width}%"`)}<tr><td style="border-top:${thickness}px ${style} ${escapeCss(content.color)};font-size:1px;line-height:1px">&nbsp;</td></tr></table>`;
 };
 
 /** Column / container placement wraps the inner table in the nested item cell. */
@@ -32,7 +33,7 @@ const renderInColumn = (content: DividerBlockContent): string => {
 	const { style, align, width, thickness } = dividerParts(content);
 	return wrapNestedItem(
 		content,
-		`<table width="${width}%" cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}"><tr><td style="border-top:${thickness}px ${style} ${escapeCss(content.color)};font-size:1px;line-height:1px">&nbsp;</td></tr></table>`
+		`${openLayoutTable(` align="${align}"`, ` width="${width}%"`)}<tr><td style="border-top:${thickness}px ${style} ${escapeCss(content.color)};font-size:1px;line-height:1px">&nbsp;</td></tr></table>`
 	);
 };
 

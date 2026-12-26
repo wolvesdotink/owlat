@@ -1,30 +1,50 @@
 import { escapeAttr } from './sanitize';
+import { styleAttr } from './helpers/inline-styles';
 import { px } from './helpers/padding';
+
+/**
+ * The opening tag of a table that only lays out its content, as wide as its
+ * parent. Both parameters hold escaped attributes, each with its leading space;
+ * `sizing` takes the place of the full width.
+ */
+export const openLayoutTable = (attributes = '', sizing = ' width="100%"'): string =>
+	`<table${sizing} cellpadding="0" cellspacing="0" border="0" role="presentation"${attributes}>`;
+
+/**
+ * Markup for the clients `condition` names, by default Outlook on Windows alone.
+ * Conditional comments do not nest, so `html` holds none.
+ */
+export const onlyMso = (html: string, condition = 'mso'): string =>
+	`<!--[if ${condition}]>${html}<![endif]-->`;
 
 /**
  * Office document settings XML for Outlook.
  */
 export const getOfficeDocumentSettings = (): string => {
-	return `<!--[if mso]><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->`;
+	return onlyMso(
+		'<xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>'
+	);
 };
 
 /**
  * Outlook fixed-width table wrapper (opening).
  */
 export const msoTableOpen = (width: number): string => {
-	return `<!--[if mso]><table width="${px(width, 0)}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td><![endif]-->`;
+	return onlyMso(`${openLayoutTable('', ` width="${px(width, 0)}"`)}<tr><td>`);
 };
 
 /**
  * Outlook fixed-width table wrapper (closing).
  */
 export const msoTableClose = (): string => {
-	return `<!--[if mso]></td></tr></table><![endif]-->`;
+	return onlyMso('</td></tr></table>');
 };
 
 /**
  * Markup for every client except Outlook on Windows. The `<!-->` keeps the
  * content visible to clients that read the condition as an ordinary comment.
+ * Form controls and images hidden with `display:none` belong in here: Word draws
+ * the controls and ignores that declaration on images.
  */
 export const notMso = (html: string): string => {
 	return `<!--[if !mso]><!-->${html}<!--<![endif]-->`;
@@ -41,7 +61,9 @@ export const centredBox = (
 	margin = 'margin:0 auto;'
 ): string =>
 	[
-		`<!--[if mso]><table width="${px(widthPx, 0)}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`,
+		onlyMso(
+			`<table width="${px(widthPx, 0)}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td>`
+		),
 		notMso(`<div style="max-width:${percent}%;${margin}">`),
 		html,
 		notMso('</div>'),
@@ -68,7 +90,7 @@ const dirAttr = (direction: 'ltr' | 'rtl' | undefined): string =>
  * table's `<tr>` and `<td>` would leave Outlook with broken table markup.
  */
 export const msoColumnsOpen = (totalWidth: number, direction?: 'ltr' | 'rtl'): string => {
-	return `<!--[if mso]><table width="${px(totalWidth, 0)}" cellpadding="0" cellspacing="0" border="0" role="presentation"${dirAttr(direction)}><tr><![endif]-->`;
+	return onlyMso(`${openLayoutTable(dirAttr(direction), ` width="${px(totalWidth, 0)}"`)}<tr>`);
 };
 
 /** `style` holds already escaped declarations. */
@@ -78,21 +100,22 @@ export const msoColumnCellOpen = (
 	style: string = '',
 	direction?: 'ltr' | 'rtl'
 ): string => {
-	const styleAttr = style ? ` style="${style}"` : '';
-	return `<!--[if mso]><td width="${px(widthPx, 0)}" valign="${escapeAttr(valign)}"${dirAttr(direction)}${styleAttr}><![endif]-->`;
+	return onlyMso(
+		`<td width="${px(widthPx, 0)}" valign="${escapeAttr(valign)}"${dirAttr(direction)}${styleAttr([style])}>`
+	);
 };
 
 export const msoColumnCellClose = (): string => {
-	return `<!--[if mso]></td><![endif]-->`;
+	return onlyMso('</td>');
 };
 
 /** An empty cell as wide as the gap between two columns. */
 export const msoColumnGap = (widthPx: number): string => {
-	return `<!--[if mso]><td width="${px(widthPx, 0)}" style="font-size:0;line-height:0">&nbsp;</td><![endif]-->`;
+	return onlyMso(`<td width="${px(widthPx, 0)}" style="font-size:0;line-height:0">&nbsp;</td>`);
 };
 
 export const msoColumnsClose = (): string => {
-	return `<!--[if mso]></tr></table><![endif]-->`;
+	return onlyMso('</tr></table>');
 };
 
 /**
@@ -105,9 +128,12 @@ export const msoVmlBackground = (
 	height: number,
 	bgColor: string = '#ffffff'
 ): string => {
-	return `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${px(width, 0)}px;height:${px(height, 0)}px"><v:fill type="frame" src="${escapeAttr(imageUrl)}" color="${escapeAttr(bgColor)}" /><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->`;
+	return onlyMso(
+		`<v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${px(width, 0)}px;height:${px(height, 0)}px"><v:fill type="frame" src="${escapeAttr(imageUrl)}" color="${escapeAttr(bgColor)}" /><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true">`,
+		'gte mso 9'
+	);
 };
 
 export const msoVmlBackgroundClose = (): string => {
-	return `<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`;
+	return onlyMso('</v:textbox></v:rect>', 'gte mso 9');
 };

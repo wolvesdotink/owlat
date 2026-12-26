@@ -17,9 +17,14 @@ import { walkItemsPlaintext } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
-import { centredBox, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
+import {
+	centredBox,
+	msoVmlBackground,
+	msoVmlBackgroundClose,
+	openLayoutTable,
+} from '../../outlook';
 import { escapeCss, escapeCssUrl } from '../../sanitize';
-import { backgroundImageCss } from '../../helpers/inline-styles';
+import { backgroundImageCss, styleAttr } from '../../helpers/inline-styles';
 import { OWN_BACKGROUND_CLASS, SEPARATE_BORDERS } from '../../helpers/table';
 import { getSectionBackground, px } from '../../helpers/padding';
 import {
@@ -77,7 +82,7 @@ const paddedOnImage = (
 			// count twice.
 			background ? 'transparent' : '#ffffff'
 		),
-		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${paddingCss(content)}">${childHtml}</td></tr></table>`,
+		`${openLayoutTable()}<tr><td style="padding:${paddingCss(content)}">${childHtml}</td></tr></table>`,
 		msoVmlBackgroundClose(),
 	].join('');
 
@@ -147,7 +152,7 @@ const renderNested = (
 		: `<td style="padding:${paddingCss(content)}">${childHtml}</td>`;
 
 	return centredBox(
-		`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${classAttr}${tableStyle ? ` style="${tableStyle}"` : ''}><tr>${cell}</tr></table>`,
+		`${openLayoutTable(`${classAttr}${styleAttr([tableStyle])}`)}<tr>${cell}</tr></table>`,
 		maxWidthPercent,
 		pixelWidth,
 		marginTop > 0 || marginBottom > 0

@@ -15,9 +15,16 @@ import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
 import { gradientFallback, gradientToCssOrEmpty } from '../../helpers/gradient';
-import { msoTableClose, msoVmlBackground, msoVmlBackgroundClose } from '../../outlook';
+import {
+	msoTableClose,
+	msoVmlBackground,
+	msoVmlBackgroundClose,
+	notMso,
+	onlyMso,
+	openLayoutTable,
+} from '../../outlook';
 import { escapeAttr, escapeCssUrl, escapeCss } from '../../sanitize';
-import { backgroundImageCss } from '../../helpers/inline-styles';
+import { backgroundImageCss, styleAttr } from '../../helpers/inline-styles';
 import { px } from '../../helpers/padding';
 import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
 import {
@@ -95,15 +102,15 @@ export const heroModule: BlockModule<'hero'> = {
 		parts.push(
 			content.backgroundImage
 				? msoVmlBackground(content.backgroundImage, width, height, fallback || '#ffffff')
-				: `<!--[if mso]><table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td height="${height}" valign="${escapeAttr(vAlign)}"${fallbackCss && ` style="${fallbackCss}"`}><![endif]-->`
+				: onlyMso(
+						`${openLayoutTable('', ` width="${width}"`)}<tr><td height="${height}" valign="${escapeAttr(vAlign)}"${styleAttr([fallbackCss])}>`
+					)
 		);
-		parts.push(`<!--[if !mso]><!-->`);
 		const bgImageCss = content.backgroundImage
 			? backgroundImageCss(escapeCssUrl(content.backgroundImage), bgPosition, bgSize)
 			: '';
 		const divStyle = [fallbackCss, gradientCss, bgImageCss, heightStyle].filter(Boolean).join('');
-		parts.push(`<div style="${divStyle}">`);
-		parts.push(`<!--<![endif]-->`);
+		parts.push(notMso(`<div style="${divStyle}">`));
 		// The section wrapper marks a hero only for its background colour; the
 		// image, gradient and overlay are painted here.
 		const paintsBackground = !!(content.backgroundImage || gradientCss || overlayColor);
@@ -112,14 +119,17 @@ export const heroModule: BlockModule<'hero'> = {
 				? ` class="${OWN_BACKGROUND_CLASS}"`
 				: '';
 		parts.push(
-			`<table width="100%" height="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${ownBackground}${overlayStyle ? ` style="${overlayStyle}height:100%"` : ' style="height:100%"'}>`
+			openLayoutTable(
+				`${ownBackground} style="${overlayStyle}height:100%"`,
+				' width="100%" height="100%"'
+			)
 		);
 		parts.push(
 			`<tr><td valign="${vAlign}" style="padding:${paddingTop}px ${paddingRight}px ${paddingBottom}px ${paddingLeft}px;vertical-align:${vAlign}${cellHeight}">`
 		);
 		parts.push(childHtml);
 		parts.push(`</td></tr></table>`);
-		parts.push(`<!--[if !mso]><!--></div><!--<![endif]-->`);
+		parts.push(notMso('</div>'));
 		parts.push(content.backgroundImage ? msoVmlBackgroundClose() : msoTableClose());
 		return parts.join('');
 	},

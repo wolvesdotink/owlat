@@ -109,7 +109,7 @@ const stackLabel = (header: string | undefined): string =>
 		? `<span class="owlat-stack-label" style="display:none;mso-hide:all;font-weight:700">${escapeHtml(header)}</span>`
 		: '';
 
-export const renderTableContent = (content: TableBlockContent, ctx?: RenderContext): string => {
+const renderTableContent = (content: TableBlockContent, ctx: RenderContext): string => {
 	const cellPadding = px(content.cellPadding, 8);
 	const textAlign = escapeCss(content.textAlign || 'left');
 	const borderColor = escapeCss(content.borderColor || '#e0e0e0');
@@ -119,10 +119,9 @@ export const renderTableContent = (content: TableBlockContent, ctx?: RenderConte
 	const stripedBg = escapeCss(content.stripeColor || '#fafafa');
 	const columns = content.columns;
 	const responsiveMode = content.responsiveMode || 'default';
-	// Without a context there is no document style to hold the stacking rules.
-	const stacks = responsiveMode === 'stack' && !!ctx;
+	const stacks = responsiveMode === 'stack';
 
-	if (ctx) injectResponsiveCss(responsiveMode, ctx);
+	injectResponsiveCss(responsiveMode, ctx);
 
 	const hidesColumn = (colIdx: number): boolean =>
 		responsiveMode === 'hide-columns' && !!content.hideOnMobileColumns?.includes(colIdx);

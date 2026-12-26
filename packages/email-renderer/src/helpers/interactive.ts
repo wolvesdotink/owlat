@@ -50,7 +50,3 @@ export const addInteractiveRules = (
 	const css = `@media only screen and ${width}(-webkit-min-device-pixel-ratio:0){${rules}}`;
 	if (!ctx.globalRules.includes(css)) ctx.globalRules.push(css);
 };
-
-/** Markup Outlook desktop never sees: it draws form controls and ignores `display:none` on images. */
-export const hideFromOutlook = (html: string): string =>
-	`<!--[if !mso]><!-->${html}<!--<![endif]-->`;
