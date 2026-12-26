@@ -328,6 +328,20 @@ describe('submitForm (POST /forms/{formId})', () => {
 		});
 	});
 
+	it('records when a form was turned off, and keeps that time while it is off', async () => {
+		const t = setupTest();
+		const formId = await seedForm(t, { doubleOptIn: true });
+		const turnedOffAt = async () =>
+			await t.run(async (ctx) => (await ctx.db.get(formId))?.turnedOffAt);
+
+		await t.mutation(api.forms.endpoints.update, { formEndpointId: formId, isActive: false });
+		expect(await turnedOffAt()).toBeTypeOf('number');
+
+		await t.run(async (ctx) => await ctx.db.patch(formId, { turnedOffAt: 2_000 }));
+		await t.mutation(api.forms.endpoints.update, { formEndpointId: formId, isActive: false });
+		expect(await turnedOffAt()).toBe(2_000);
+	});
+
 	it('lists no send time for a confirmation mail that was dropped while it waited', async () => {
 		const t = setupTest();
 		const formId = await seedForm(t, { doubleOptIn: true });

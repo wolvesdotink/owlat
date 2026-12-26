@@ -9,6 +9,8 @@ import { findContactByConfirmationToken, isFormTokenDisabled } from './doiLifecy
 import { DOI_TOKEN_TTL_MS } from './doiLifecycleReducer';
 import { normalizeEmail } from '../lib/inputGuards';
 import { isSuppressed } from '../lib/suppression';
+import { batchGet } from '../_utils/batchLoader';
+import { isOnSince, MAX_SIGNUPS_PER_TOKEN } from '../forms/confirmationQueue';
 import { checkEmailDomainVerification } from '../domains/domains';
 
 /** The instance's default sender name and address, from its settings row. */
@@ -49,8 +51,9 @@ export const getConfirmationDelivery = internalQuery({
 /**
  * Whether a double opt-in mail to `email` that was refused should still be tried
  * again: the contact waits on this token, still has that address and may get mail
- * there, and the form that asked for it was
- * not turned off since, which is how an operator stops a flood of signups.
+ * there, and a form that asked for it is still on. Turning a form off is how an
+ * operator stops a flood of signups, but the forms of one contact's signups share
+ * the token, so one of them being off does not end the mail for the others.
  */
 export const isMailStillWanted = internalQuery({
 	args: { email: v.string(), token: v.string() },
@@ -61,21 +64,41 @@ export const isMailStillWanted = internalQuery({
 		if (normalizeEmail(contact.email) !== normalizeEmail(email)) return false;
 		if (await isSuppressed(ctx, email, { scope: 'transactional' })) return false;
 		if (await isFormTokenDisabled(ctx, token)) return false;
-		const signup = await latestWaitingSignup(ctx, token);
-		if (!signup) return true;
-		return (await ctx.db.get(signup.formEndpointId))?.isActive === true;
+		const signups = await waitingSignups(ctx, token).take(MAX_SIGNUPS_PER_TOKEN);
+		if (signups.length === 0) return true;
+		// The signup that got the token issued was made then, or waits for a mail due
+		// then. Signups carried over from an earlier token had a mail of their own.
+		// Without such a signup the mail is a resend, which is for all of them.
+		const issuedAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
+		const isResend = !signups.some(
+			(signup) => signup.submittedAt === issuedAt || signup.confirmationEmailSentAt === issuedAt
+		);
+		const waiting = signups.filter(
+			(signup) =>
+				isResend || signup.submittedAt >= issuedAt || signup.confirmationEmailSentAt === issuedAt
+		);
+		const forms = await batchGet(
+			ctx,
+			waiting.map((signup) => signup.formEndpointId)
+		);
+		// Only a form turned off after the resend ends a resent mail.
+		return waiting.some((signup) =>
+			isOnSince(
+				forms.get(signup.formEndpointId),
+				isResend ? Math.max(signup.submittedAt, issuedAt) : signup.submittedAt
+			)
+		);
 	},
 });
 
-/** The latest form signup that waits for `token` to be confirmed. */
-async function latestWaitingSignup(ctx: QueryCtx, token: string) {
-	return await ctx.db
+/** The form signups that wait for `token` to be confirmed, latest first. */
+function waitingSignups(ctx: QueryCtx, token: string) {
+	return ctx.db
 		.query('formSubmissions')
 		.withIndex('by_confirmation_token_and_status', (q) =>
 			q.eq('confirmationToken', token).eq('status', 'pending_confirmation')
 		)
-		.order('desc')
-		.first();
+		.order('desc');
 }
 
 /**
@@ -86,7 +109,7 @@ async function latestWaitingSignup(ctx: QueryCtx, token: string) {
 export const getConfirmationLocale = internalQuery({
 	args: { token: v.string() },
 	handler: async (ctx, args): Promise<AppLocale> => {
-		const signup = await latestWaitingSignup(ctx, args.token);
+		const signup = await waitingSignups(ctx, args.token).first();
 		if (signup?.locale) return signup.locale;
 		const contact = await findContactByConfirmationToken(ctx, args.token);
 		return shippedLocaleOf(contact?.language) ?? 'en';

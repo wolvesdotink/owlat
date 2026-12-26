@@ -40,6 +40,9 @@ export const formTables = {
 		// When the form was last turned off with confirmation mail waiting. Mail
 		// queued up to then is never sent, also after the form is back on.
 		confirmationsDroppedAt: v.optional(v.number()),
+		// When the form was last turned off, with or without mail of its own
+		// waiting: its signups may wait for a mail that another form queued.
+		turnedOffAt: v.optional(v.number()),
 		// Timestamps
 		createdAt: v.number(),
 		updatedAt: v.number(),
