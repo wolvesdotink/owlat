@@ -127,7 +127,7 @@ describe('parseBounce', () => {
 		expect(getUnattributedBounceCount()).toBe(countBefore + 2);
 	});
 
-	it('extracts organizationId from X-Owlat-Org-Id', () => {
+	it('takes no organization from the report, which older mail names in X-Owlat-Org-Id', () => {
 		vi.mocked(parseVerpAddress).mockReturnValue('msg-001');
 
 		const result = pb(
@@ -138,7 +138,7 @@ describe('parseBounce', () => {
 		);
 
 		expect(result).not.toBeNull();
-		expect(result!.organizationId).toBe('org-42');
+		expect(result!.organizationId).toBeUndefined();
 	});
 
 	it('delegates classification to classifyBounce', () => {

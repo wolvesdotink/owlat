@@ -9,6 +9,7 @@
  */
 
 import type { Id } from '../../_generated/dataModel';
+import type { FeedbackStreamType } from './feedbackId';
 import type { FooterContent } from './footer';
 import type { TransformConfig } from './transform';
 
@@ -158,10 +159,13 @@ export type TransactionalComposeInput = {
 	footerLanguage?: string;
 	senderAddress?: string;
 	// Gmail FBL granularity — when present the transactional composer emits a
-	// `Feedback-ID` header on the `txn` stream (distinct from the `campaign`
-	// stream) so transactional/automation spam complaints aggregate separately.
+	// `Feedback-ID` header on `feedbackStream`, so its spam complaints aggregate
+	// apart from the `campaign` stream's.
 	// The BetterAuth org id (a string) anchors the stable SenderId.
 	organizationId?: string;
+	// `automation` for an automation step, which shares this composer; `txn`
+	// when omitted.
+	feedbackStream?: Exclude<FeedbackStreamType, 'campaign'>;
 	// Deliverability seed probe id. Present ONLY on a scheduled probe addressed
 	// to an operator-owned seed mailbox (`delivery/seedScheduledProbe.ts`); the
 	// composer stamps it as `X-Owlat-Seed-Probe` so the IMAP poller can find the

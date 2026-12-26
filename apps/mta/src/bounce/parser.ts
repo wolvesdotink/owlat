@@ -46,8 +46,8 @@ function extractDeliveryStatusPart(reportParts: ReportPart[]): string | undefine
  *
  * `reportParts` are the message's recovered non-body MIME parts (the
  * `message/delivery-status` / `message/rfc822` parts mailparser used to surface
- * as `attachments`; see {@link extractReportParts}) — the header-scrape fallbacks
- * and the delivery-status classifier read them.
+ * as `attachments`; see {@link extractReportParts}) — the delivery-status
+ * classifier reads them.
  */
 export function parseBounce(
 	parsed: ParsedMessage,
@@ -60,15 +60,11 @@ export function parseBounce(
 		messageId = parseVerpAddress(envelopeRcptTo);
 	}
 
-	// The X-Owlat-Message-Id header-scrape fallbacks (steps 2 and 3) read an
-	// attacker-controllable plaintext value: genuine DSNs echo our outbound
-	// headers back, but a forged null-sender DSN can simply embed
-	// `X-Owlat-Message-Id: <guessed-id>` in its body/attachment. Attributing
-	// from it would let a forged report suppress a healthy recipient and would
-	// bypass the VERP HMAC entirely. So once signing is configured, the ONLY
-	// trusted attribution source is the verified VERP token (step 1); the
-	// unauthenticated fallbacks are skipped and the bounce is treated as
-	// unattributed below.
+	// Never attribute from an X-Owlat-Message-Id in the report: genuine DSNs echo
+	// our outbound headers back, but a forged null-sender DSN can embed any value.
+	// It would let a forged report suppress a healthy recipient and bypass the
+	// VERP HMAC. The verified VERP token (step 1) is the only trusted source;
+	// without it the bounce is unattributed.
 	if (!messageId) {
 		unattributedBounceCount++;
 
@@ -88,15 +84,8 @@ export function parseBounce(
 		return null;
 	}
 
-	// 2. Extract organization ID if available
-	let organizationId: string | undefined;
-	const fullText = `${parsed.text ?? ''} ${reportParts.map((p) => p.content.toString('utf-8')).join(' ')}`;
-	const orgMatch = fullText.match(/X-Owlat-Org-Id:\s*(.+)/i);
-	if (orgMatch?.[1]) {
-		organizationId = orgMatch[1].trim();
-	}
-
-	// 3. Classify the bounce.
+	// 2. Classify the bounce. The organization is not read from the report:
+	// `attachFeedbackProvenance` takes it from the record of the send.
 	//
 	// The authoritative RFC 3464 per-recipient fields (Status:/Action:/
 	// Diagnostic-Code:) live in the machine-readable message/delivery-status
@@ -116,6 +105,5 @@ export function parseBounce(
 	return {
 		...classification,
 		originalMessageId: messageId,
-		organizationId,
 	};
 }
