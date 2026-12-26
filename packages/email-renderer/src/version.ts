@@ -157,5 +157,7 @@
  *      gives way to the block's dark background. Other emails are unchanged.
  *   37  The text part of a template follows the conditions and repeats of its
  *      Blocks, as the HTML does. The HTML is unchanged.
+ *   38  A numbered list in a text or raw HTML block has its numbers in the text
+ *      part. The HTML is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 37;
+export const EMAIL_RENDERER_VERSION = 38;

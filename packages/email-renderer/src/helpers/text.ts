@@ -3,17 +3,38 @@
  * convert HTML fragments into the multipart text/plain body.
  */
 
-import { htmlToPlainText } from '@owlat/shared/html';
+import { dropHiddenContent, htmlToPlainText } from '@owlat/shared/html';
+
+const LIST_TAG = /<(\/?)(ol|ul|li)(?=[\s/>])([^<>]*)>/gi;
+
+/** Each list item with its marker in place of its tag: a dash, or its number in an `<ol>`. */
+const withListMarkers = (html: string): string => {
+	/** The open lists: the number of the next item, or `null` in a bullet list. */
+	const lists: (number | null)[] = [];
+	return html.replace(LIST_TAG, (tag, slash: string, name: string, attributes: string) => {
+		if (name.toLowerCase() !== 'li') {
+			if (slash) lists.pop();
+			else if (name.toLowerCase() === 'ul') lists.push(null);
+			else lists.push(Number(/\sstart\s*=\s*["']?(\d+)/i.exec(attributes)?.[1] ?? 1));
+			return tag;
+		}
+		if (slash) return tag;
+		const number = lists[lists.length - 1] ?? null;
+		if (number === null) return '  - ';
+		lists[lists.length - 1] = number + 1;
+		return `  ${number}. `;
+	});
+};
 
 /**
  * Text of an HTML fragment for the multipart text/plain body: the shared
  * {@link htmlToPlainText} pass with block breaks kept (it drops script and style,
  * decodes every entity once and stays linear on hostile input). Two plain-text
- * mail conventions sit on top of it: a list item reads as `  - item`, and a
- * line carries no trailing blanks.
+ * mail conventions sit on top of it: a list item reads as `  - item`, or
+ * `  1. item` in a numbered list, and a line carries no trailing blanks.
  */
 export const stripHtml = (html: string): string =>
-	htmlToPlainText(html.replace(/<li>/gi, '  - '), { preserveBreaks: true })
+	htmlToPlainText(withListMarkers(dropHiddenContent(html, '')), { preserveBreaks: true })
 		.replace(/[ \t]+\n/g, '\n')
 		.replace(/\n{3,}/g, '\n\n');
 

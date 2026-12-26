@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { isFileDrag } from '../fileDrag';
 import {
 	createReplyDropQueue,
 	draggedFileCount,
-	isFileDrag,
 	replyDropForMessage,
 	replyDropRecipient,
 } from '../replyFileDrop';

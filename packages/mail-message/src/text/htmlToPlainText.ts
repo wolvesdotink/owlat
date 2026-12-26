@@ -104,10 +104,10 @@ export function decodeHtmlEntities(text: string): string {
  * (browsers close it implicitly at `<body>`, so its content cannot be skipped
  * safely).
  */
-function dropHiddenContent(
+export function dropHiddenContent(
 	html: string,
 	replacement: string,
-	meter: { chars: number } | undefined
+	meter?: { chars: number }
 ): string {
 	const pieces: string[] = [];
 	let kept = 0;

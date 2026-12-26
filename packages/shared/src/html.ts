@@ -41,6 +41,7 @@ export function replyBodyToHtml(text: string): string {
  */
 export {
 	decodeHtmlEntities,
+	dropHiddenContent,
 	htmlToPlainText,
 	type HtmlToPlainTextOptions,
 } from '@owlat/mail-message/text/htmlToPlainText';

@@ -33,6 +33,28 @@ describe('stripHtml (renderer text part)', () => {
 		);
 	});
 
+	it('numbers the items of a numbered list, from its start and apart from a list inside it', () => {
+		expect(
+			stripHtml(
+				'<p>Steps</p><ol><li style="color:#111">One</li><li>Two<ul><li>Dot</li></ul></li><li>Three</li></ol>'
+			)
+				.split('\n')
+				.filter(Boolean)
+		).toEqual(['Steps', '  1. One', '  2. Two  - Dot', '  3. Three']);
+		expect(
+			stripHtml('Then<br><ol start="3"><li>Third</li></ol><ul><li class="a">Dot</li></ul>')
+		).toBe('Then\n  3. Third\n  - Dot');
+	});
+
+	it.each([
+		['<ol data-start="5"><li>One</li><li>Two</li></ol>'],
+		['<ol><li>One<li-icon></li-icon></li><li>Two</li></ol>'],
+		['<ol><li>One</li><!-- </ol><ul> --><li>Two</li></ol>'],
+		['<ol><li>One</li><style></ol></style><li>Two</li></ol>'],
+	])('counts only the list tags a reader sees in %s', (html) => {
+		expect(stripHtml(`Steps<br>${html}`)).toBe('Steps\n  1. One\n  2. Two');
+	});
+
 	it('leaves no trailing blanks and no run of blank lines', () => {
 		expect(stripHtml('<p>One &nbsp;</p>\n\n<p>Two \t</p>')).toBe('One\n\nTwo');
 	});

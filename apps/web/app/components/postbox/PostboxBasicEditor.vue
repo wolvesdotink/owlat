@@ -445,7 +445,8 @@ defineExpose({ focus: focusEditor, insertSnippet, insertText });
 .postbox-basic-editor :deep(blockquote) {
 	border-left: 3px solid var(--color-border-subtle, #ddd);
 	padding-left: 0.75em;
-	color: var(--color-text-secondary, #555);
+	/* Over the grey a quoted mail is sent with, which is too dark in dark mode. */
+	color: var(--color-text-secondary, #555) !important;
 	margin: 0 0 0.6em;
 }
 .postbox-basic-editor :deep(a) {

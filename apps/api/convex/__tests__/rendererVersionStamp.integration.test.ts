@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 37 since the text part follows conditions and repeats', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(37);
+	it('is 38 since numbered lists keep their numbers in the text part', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(38);
 	});
 });
 
