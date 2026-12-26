@@ -22,6 +22,7 @@ import UiInput from '@owlat/ui/components/ui/Input.vue';
 import UiTabs from '@owlat/ui/components/ui/Tabs.vue';
 import { hasPermission, type Permission } from '@owlat/shared/organizationPermissions';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import { useEmailImageCopy } from '~/composables/useEmailImageCopy';
 import type { ComposerMode } from '~/composables/postbox/usePostboxCompose';
 import EmailBuilderViewportGate from '~/components/email/EmailBuilderViewportGate.vue';
 import MediaPickerModal from '~/components/MediaPickerModal.vue';
@@ -54,6 +55,7 @@ beforeEach(() => {
 	}));
 	vi.stubGlobal('useEmailBuilderViewport', () => builderFits);
 	vi.stubGlobal('useToast', () => ({ showToast }));
+	vi.stubGlobal('useEmailImageCopy', useEmailImageCopy);
 	vi.stubGlobal('useBackendOperation', () => ({
 		run: vi.fn(async () => ({ ok: true, result: 'id-1' })),
 	}));

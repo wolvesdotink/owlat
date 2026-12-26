@@ -10,7 +10,17 @@ import { createTestI18n } from '~/__tests__/i18n';
  * (`storage/uploads.ts` `cleanup`), so nothing is left on any draft.
  */
 
+const toEmailImage = vi.hoisted(() => vi.fn());
+vi.mock('~/utils/emailImage', () => ({ toEmailImage }));
+
+const downscaleImageFile = vi.hoisted(() => vi.fn(async (file: File) => file));
+vi.mock('../postboxInlineImage', async (original) => ({
+	...(await original<object>()),
+	downscaleImageFile,
+}));
+
 const i18n = createTestI18n();
+const showToast = vi.fn();
 
 vi.mock('@owlat/api', () => ({
 	api: {
@@ -45,7 +55,9 @@ beforeEach(() => {
 		run: ops[name] ?? vi.fn(async () => ({ ok: false })),
 		isLoading: ref(false),
 	}));
-	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
+	showToast.mockReset();
+	downscaleImageFile.mockClear();
+	vi.stubGlobal('useToast', () => ({ showToast }));
 	vi.stubGlobal('useI18n', () => i18n.global);
 	vi.stubGlobal('usePostboxPendingAttachments', () => ({ take: () => null }));
 	vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined) }));
@@ -132,5 +144,43 @@ describe('usePostboxComposeAttachments: an inline image upload that outlives its
 		expect(addAttachment).toHaveBeenCalledWith(
 			expect.objectContaining({ draftId: 'draft-a', storageId: 'storage_late', isInline: true })
 		);
+	});
+});
+
+describe('usePostboxComposeAttachments: an inline image some mail apps do not show', () => {
+	async function embed(file: File) {
+		globalThis.fetch = vi.fn(
+			async () => new Response(JSON.stringify({ storageId: 'stored' }), { status: 200 })
+		) as unknown as typeof fetch;
+		const { usePostboxComposeAttachments } = await import('../usePostboxComposeAttachments');
+		const { result: composer } = withSetup(() =>
+			usePostboxComposeAttachments({
+				ensureDraft: async () => 'draft-a' as never,
+				draftId: ref('draft-a' as never),
+			})
+		);
+		await composer.addInlineImage(file);
+	}
+	const webp = () => new File(['webp'], 'photo.webp', { type: 'image/webp' });
+
+	it('is attached as the PNG or JPEG made of it', async () => {
+		const file = new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' });
+		toEmailImage.mockResolvedValue({ ok: true, file });
+		await embed(webp());
+		expect(addAttachment).toHaveBeenCalledWith(
+			expect.objectContaining({ filename: 'photo.jpg', contentType: 'image/jpeg', isInline: true })
+		);
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it('is attached as it is, with a warning, when it cannot be converted', async () => {
+		toEmailImage.mockResolvedValue({ ok: false, reason: 'animated' });
+		await embed(webp());
+		expect(addAttachment).toHaveBeenCalledWith(
+			expect.objectContaining({ filename: 'photo.webp', contentType: 'image/webp' })
+		);
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('GIF'), 'warning');
+		// Redrawing it smaller would make it the still picture nobody asked for.
+		expect(downscaleImageFile).not.toHaveBeenCalled();
 	});
 });

@@ -11,6 +11,7 @@ import type { Ref } from 'vue';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import { ATTACHMENT_COMPOSE_LIMITS, MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
+import { unsafeEmailImageFormat } from '@owlat/shared/emailImageFormats';
 import { downscaleImageFile } from './postboxInlineImage';
 import { attachmentMeter } from './postboxAttachmentMeter';
 import { createAttachmentUploads, xhrPutFile } from './postboxAttachmentUploads';
@@ -229,7 +230,25 @@ export function usePostboxComposeAttachments(opts: {
 	}
 
 	/**
-	 * Downscale, upload and attach an image as an INLINE part, returning the
+	 * The image as mail apps can show it: a format some of them do not is redrawn
+	 * as a PNG or JPEG. One that cannot be is embedded as it is, with a warning.
+	 */
+	async function mailSafeImage(file: File): Promise<File> {
+		if (!unsafeEmailImageFormat(file.type)) return file;
+		const { toEmailImage } = await import('~/utils/emailImage');
+		const image = await toEmailImage(file, file.name);
+		if (image.ok) return image.file;
+		showToast(
+			t(`shared.useEmailImageCopy.${image.reason === 'animated' ? 'animated' : 'notConverted'}`, {
+				filename: file.name,
+			}),
+			'warning'
+		);
+		return file;
+	}
+
+	/**
+	 * Convert, downscale, upload and attach an image as an INLINE part, returning the
 	 * `contentId` + an ephemeral preview object-URL the editor inserts as the
 	 * `<img>` src (rewritten to `cid:` at send time). Returns null on any failure
 	 * so the editor simply inserts nothing rather than breaking the compose flow.
@@ -241,7 +260,10 @@ export function usePostboxComposeAttachments(opts: {
 		const id = await opts.ensureDraft();
 		if (!id) return null;
 
-		const scaled = await downscaleImageFile(file);
+		const image = await mailSafeImage(file);
+		// Downscaling redraws a picture, which would turn an animated one into a
+		// still after saying that it stays as it is.
+		const scaled = unsafeEmailImageFormat(image.type) ? image : await downscaleImageFile(image);
 		if (scaled.size > MAX_ATTACHMENT_BYTES) {
 			showToast(
 				t('shared.postbox.usePostboxComposeAttachments.tooLarge', {

@@ -94,10 +94,12 @@ export function useMediaLibrary() {
 		label: () => t('shared.useMediaLibrary.operations.deleteAssets'),
 	});
 
+	const { addEmailCopies } = useEmailImageCopy();
+
 	// Upload files
 	const isUploading = ref(false);
 
-	/** Upload, measure and register one file; throws on any failure. */
+	/** Upload, measure and register one file; throws on any failure. Answers with the new picture. */
 	const uploadOne = async (file: File) => {
 		const upload = await uploadFileToStorage(file, () => generateUploadUrl({}));
 		if (!upload.ok) {
@@ -123,6 +125,16 @@ export function useMediaLibrary() {
 			height: dimensions?.height,
 		});
 		if (!created.ok) throw new Error('Failed to save media asset');
+		return {
+			picture: {
+				mediaAssetId: created.result,
+				storageId,
+				url: '',
+				filename: file.name,
+				mimeType: file.type,
+			},
+			source: file,
+		};
 	};
 
 	const uploadFiles = async (files: File[]) => {
@@ -132,6 +144,10 @@ export function useMediaLibrary() {
 			// slow-save episode open until it is done (see lib/pendingOperations.ts).
 			const results = await Promise.allSettled(
 				files.map((file) => withPendingHold(() => uploadOne(file)))
+			);
+			// Now, so that members who may not add files find pictures ready to use.
+			await withPendingHold(() =>
+				addEmailCopies(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
 			);
 			const failed = results.filter((r) => r.status === 'rejected').length;
 			if (failed > 0) {

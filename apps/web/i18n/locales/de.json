@@ -1515,6 +1515,13 @@
 					"found": "Bilder ohne Alt-Text: {count}",
 					"pass": "Jedes Bild hat einen Alt-Text oder ist als dekorativ markiert."
 				},
+				"imageFormat": {
+					"fix": "Wähle das Bild noch einmal aus der Medienbibliothek, dann wandelt Owlat es um. Oder nimm ein PNG oder JPEG.",
+					"found": "Bilder, die manche Mail-Apps nicht anzeigen: {count}. Empfänger sehen dort ein leeres Feld.",
+					"pass": "Jede Mail-App zeigt die Bildformate in dieser E-Mail an.",
+					"pending": "Bildformate werden geprüft …",
+					"unread": "Bilder, deren Format nicht gelesen werden konnte: {count}."
+				},
 				"imageLoad": {
 					"found": "Bilder, die nicht laden oder sehr groß sind: {count}",
 					"none": "Keine gehosteten Bilder zu prüfen.",
@@ -1546,6 +1553,7 @@
 					"contrastDark": "Kontrast im Dark Mode",
 					"contrastLight": "Kontrast",
 					"imageAlt": "Alt-Text",
+					"imageFormat": "Bildformate",
 					"imageLoad": "Bilder",
 					"imageWidth": "Bildbreite",
 					"linkSyntax": "Link-Adressen",
@@ -1571,6 +1579,8 @@
 					"hashHref": "der Link zeigt auf „#“ und führt nirgendwohin",
 					"httpStatus": "die Website antwortet mit {status}",
 					"imageAtLeast": "über {size} MB, halte Bilder unter {limit} MB",
+					"imageFormat": "{format} wird hier nicht angezeigt: {apps}",
+					"imageFormatMost": "{format} wird in den meisten Mail-Apps nicht angezeigt",
 					"imageLarge": "{size} MB, halte Bilder unter {limit} MB",
 					"invalidMailto": "keine gültige E-Mail-Adresse",
 					"lowContrast": "Kontrast {ratio}:1, nötig sind {required}:1",
@@ -19942,6 +19952,13 @@
 			"saveMediaAssetOperation": "Medien-Asset speichern",
 			"stalePublish": "Diese E-Mail wurde an anderer Stelle geändert, nachdem du sie geöffnet hast, und wurde deshalb nicht veröffentlicht. Prüfe die aktuelle Version und veröffentliche sie dann erneut.",
 			"staleRevision": "Diese E-Mail wurde an anderer Stelle geändert, nachdem du sie geöffnet hast. Deine Änderungen wurden deshalb noch nicht gespeichert."
+		},
+		"useEmailImageCopy": {
+			"animated": "„{filename}“ ist animiert und wurde deshalb nicht umgewandelt. Manche Mail-Apps zeigen das Bild nicht an. Ein GIF zeigen alle.",
+			"getUploadUrlOperation": "Upload-URL abrufen",
+			"notConverted": "„{filename}“ wurde nicht umgewandelt, und manche Mail-Apps zeigen dieses Format nicht an. Nimm sicherheitshalber ein PNG oder JPEG.",
+			"notConvertedMany": "{count} Bilder wurden nicht umgewandelt, und manche Mail-Apps zeigen sie nicht an. Nimm sicherheitshalber PNG oder JPEG.",
+			"saveOperation": "Bild für E-Mails speichern"
 		},
 		"useFormSettings": {
 			"errors": {

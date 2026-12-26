@@ -8,9 +8,11 @@ import { uploadedStorageId } from '~/utils/storageUpload';
 import { SurfacedOperationError } from '~/lib/operationError';
 import { withPendingHold } from '~/lib/pendingOperations';
 import type { BackendOperationResult } from './useBackendOperation';
+import { useEmailImageCopy, type LibraryPicture } from './useEmailImageCopy';
 import {
 	registerUploadedMediaReference,
 	type MediaAssetReferenceDeps,
+	type StoredMediaReference,
 } from '~/utils/mediaAssetReference';
 
 /**
@@ -29,14 +31,17 @@ export interface UploadImageDeps extends MediaAssetReferenceDeps {
 	generateUploadUrl: () => Promise<string | null | undefined>;
 	/** Measure the image client-side for the media-library record. */
 	getImageDimensions: (file: File) => Promise<{ width: number; height: number } | null>;
+	/** The file of the new library picture that goes into the email (useEmailImageCopy.ts). */
+	toEmailPicture: (picture: LibraryPicture, source: Blob) => Promise<StoredMediaReference>;
 }
 
 /**
  * Build the `uploadImage` handler the EmailBuilder injects:
  * `generateUploadUrl` → POST the file → measure dimensions → `workspaces/mediaAssets.create`
- * → `storage/files.getUrl`. Every uploaded image is auto-registered to the media
- * library (the easy-to-miss side effect). The whole pipeline is one save, so it
- * holds any slow-save episode open until the image is registered.
+ * → `storage/files.getUrl` → the copy for emails, where the format needs one.
+ * Every uploaded image is auto-registered to the media library (the easy-to-miss
+ * side effect). The whole pipeline is one save, so it holds any slow-save
+ * episode open until the image is registered.
  */
 export function createUploadImageHandler(
 	deps: UploadImageDeps
@@ -84,7 +89,10 @@ async function uploadImage(deps: UploadImageDeps, file: File): Promise<ImageUplo
 		throw new Error('Failed to get image URL');
 	}
 
-	return registered.reference;
+	return await deps.toEmailPicture(
+		{ ...registered.reference, filename: file.name, mimeType: file.type },
+		file
+	);
 }
 
 /**
@@ -132,6 +140,8 @@ export function provideEmailEditorHandlers(options: { uploadPastedImages?: boole
 		label: () => t('shared.useEmailEditorBridge.saveBlockOperation'),
 	});
 
+	const { toEmailPicture } = useEmailImageCopy();
+
 	// Media-picker plumbing.
 	const showMediaPicker = ref(false);
 	let mediaPickerCallback: ((result: ImageUploadResult) => void) | null = null;
@@ -152,6 +162,7 @@ export function provideEmailEditorHandlers(options: { uploadPastedImages?: boole
 			return created.ok ? created.result : undefined;
 		},
 		getImageDimensions,
+		toEmailPicture,
 	});
 	const saveBlock = createSavedBlockSaveHandler(createEmailBlock);
 

@@ -22,6 +22,7 @@ export type PresendCheckId =
 	| 'linkSyntax'
 	| 'imageAlt'
 	| 'imageLoad'
+	| 'imageFormat'
 	| 'imageWidth'
 	| 'contrastLight'
 	| 'contrastDark'

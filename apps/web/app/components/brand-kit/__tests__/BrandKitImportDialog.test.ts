@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { getFunctionName, type FunctionReference } from 'convex/server';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import type { LibraryPicture } from '~/composables/useEmailImageCopy';
 import ImportDialog from '../ImportDialog.vue';
 
 const importFromWebsite = vi.fn();
@@ -18,6 +19,12 @@ beforeEach(() => {
 	importLogo.mockReset();
 	Object.assign(globalThis, {
 		useI18n: i18nStubs.useI18n,
+		useEmailImageCopy: () => ({
+			toEmailPicture: async ({ mimeType, mediaAssetId }: LibraryPicture) =>
+				mimeType === 'image/svg+xml'
+					? { url: 'https://files.example.com/copy.png', storageId: 'copy', mediaAssetId }
+					: null,
+		}),
 		useBackendOperation: (fn: FunctionReference<'action'>) => {
 			const name = getFunctionName(fn);
 			const run = name.endsWith('importLogo') ? importLogo : importFromWebsite;
@@ -82,7 +89,13 @@ describe('BrandKitImportDialog', () => {
 		importFromWebsite.mockResolvedValue({ ok: true, value: PROPOSAL });
 		importLogo.mockResolvedValue({
 			ok: true,
-			value: { mediaAssetId: 'm9', url: 'https://files.example.com/l.png', storageId: 's9' },
+			value: {
+				mediaAssetId: 'm9',
+				url: 'https://files.example.com/l.svg',
+				storageId: 's9',
+				filename: 'example.com-logo.svg',
+				mimeType: 'image/svg+xml',
+			},
 		});
 		const wrapper = mountDialog();
 		await readSite(wrapper);
@@ -102,7 +115,8 @@ describe('BrandKitImportDialog', () => {
 				swatches: ['#facc15'],
 			},
 			companyName: 'Northwind',
-			logo: { url: 'https://files.example.com/l.png', storageId: 's9', mediaAssetId: 'm9' },
+			// The kit draws the copy every mail app shows.
+			logo: { url: 'https://files.example.com/copy.png', storageId: 'copy', mediaAssetId: 'm9' },
 		});
 	});
 

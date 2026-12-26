@@ -97,7 +97,32 @@ const deleteDetailAsset = async () => {
 
 const { copy: copyToClipboard } = useCopyToClipboard({ notify: false });
 const { showToast } = useToast();
-const copyUrl = async (url: string) => {
+const { toEmailPicture } = useEmailImageCopy();
+// A copied address is pasted into an email's picture fields, so it is the one
+// of the file every mail app shows.
+// Kept, because the open asset does not learn of the copy this makes, and a
+// browser that refuses the clipboard so long after the click allows the next one.
+const emailUrls = new Map<string, string>();
+/** The pictures whose copy is being made. */
+const preparing = ref(new Set<string>());
+const emailUrl = async (asset: MediaAsset): Promise<string> => {
+	const known = emailUrls.get(asset._id);
+	if (known) return known;
+	preparing.value.add(asset._id);
+	try {
+		const { url } = await toEmailPicture({ ...asset, mediaAssetId: asset._id });
+		// The picture's own address means no copy was made; the next click may manage.
+		if (url !== asset.url) emailUrls.set(asset._id, url);
+		return url;
+	} finally {
+		preparing.value.delete(asset._id);
+	}
+};
+const copyUrl = async (asset: MediaAsset) => {
+	if (preparing.value.has(asset._id)) return;
+	const url = await emailUrl(asset);
+	// Closed, or another picture opened: this address is no longer asked for.
+	if (detailAsset.value?._id !== asset._id) return;
 	if (await copyToClipboard(url)) {
 		showToast(t('dashboard.send.media.urlCopied'));
 	} else {
@@ -187,7 +212,12 @@ const copyUrl = async (url: string) => {
 					</template>
 
 					<div class="flex flex-wrap items-center gap-2 pt-2">
-						<UiButton variant="outline" size="sm" @click="copyUrl(detailAsset.url)">
+						<UiButton
+							variant="outline"
+							size="sm"
+							:loading="preparing.has(detailAsset._id)"
+							@click="copyUrl(detailAsset)"
+						>
 							<template #iconLeft>
 								<CopyIcon class="w-3.5 h-3.5" />
 							</template>

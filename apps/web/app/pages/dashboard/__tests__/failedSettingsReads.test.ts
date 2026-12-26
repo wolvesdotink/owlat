@@ -323,6 +323,7 @@ describe('settings forms after a failed read (#1097)', () => {
 			useBackendOperation: () => ({ run: mutation, isLoading: ref(false), error: ref(null) }),
 			useConvexQuery: query,
 			useOrganizationQuery: query,
+			useBrandLogoCopies: vi.fn(),
 			...form.stubs?.(),
 		});
 		form.answered?.();

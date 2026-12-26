@@ -38,6 +38,7 @@ import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/se
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
 import { MAX_LIBRARY_FILE_BYTES, MAX_LIBRARY_FILE_MB } from '@owlat/shared/attachments';
+import { unsafeEmailImageFormat } from '@owlat/shared/emailImageFormats';
 import { isWorkspaceLogoMimeType } from '@owlat/shared/workspaceLogo';
 import { isExtensionAllowed, isMimeTypeAllowed } from '@owlat/email-scanner';
 import { MEDIA_LIBRARY_POLICY, buildSearchableText } from '../lib/mediaLibraryPolicy';
@@ -65,9 +66,12 @@ async function resolveLogo(
 	const asset = await db.get(assetId);
 	// A logo deleted from the media library reads as no logo.
 	if (!asset || isChatAttachment(asset)) return null;
+	// The kit's logo is only ever drawn in emails. The width stays the picture's
+	// own: the copy is larger than it is drawn.
+	const file = asset.emailCopy ?? asset;
 	return {
-		url: asset.url,
-		storageId: asset.storageId,
+		url: file.url,
+		storageId: file.storageId,
 		mediaAssetId: asset._id,
 		...(asset.width ? { width: asset.width } : {}),
 	};
@@ -113,6 +117,39 @@ export async function brandedNewEmailContent(
 export const get = authedQuery({
 	args: {},
 	handler: async (ctx): Promise<BrandKitView> => loadBrandKit(ctx),
+});
+
+/**
+ * The kit's logos that some mail apps do not show and that have no email copy
+ * yet. A logo chosen from the library gets its copy then; one saved without it
+ * gets it when an admin opens the brand kit page, which converts what this names.
+ */
+// all-members: the same pictures `workspaces/mediaAssets.list` shows everyone.
+export const logosWithoutEmailCopy = authedQuery({
+	args: {},
+	handler: async (ctx) => {
+		const kit = (await getInstanceSettings(ctx.db))?.brandKit;
+		const ids = new Set(
+			[kit?.logoMediaAssetId, kit?.logoDarkMediaAssetId].filter((id) => id !== undefined)
+		);
+		const assets = await Promise.all([...ids].map((id) => ctx.db.get(id)));
+		return assets.flatMap((asset) =>
+			!asset ||
+			isChatAttachment(asset) ||
+			asset.emailCopy ||
+			!unsafeEmailImageFormat(asset.mimeType)
+				? []
+				: [
+						{
+							mediaAssetId: asset._id,
+							storageId: asset.storageId,
+							url: asset.url,
+							filename: asset.filename,
+							mimeType: asset.mimeType,
+						},
+					]
+		);
+	},
 });
 
 const PROBLEM_MESSAGES: Record<BrandKitProblem, string> = {

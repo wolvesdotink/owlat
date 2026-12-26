@@ -1,6 +1,6 @@
 /** What the pre-send checks are run on. */
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
-import type { LinkPlan } from './links';
+import type { ImagePlan, LinkPlan } from './links';
 import type { PresendRemote } from './remote';
 import type { ScannedHtml } from './scanHtml';
 
@@ -16,8 +16,7 @@ export interface PresendInput {
 }
 
 /** What the server round trip should be asked, derived from the same scan. */
-export interface PresendScan {
+export interface PresendScan extends ImagePlan {
 	html: ScannedHtml;
 	links: LinkPlan;
-	images: string[];
 }

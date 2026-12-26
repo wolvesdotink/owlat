@@ -1515,6 +1515,13 @@
 					"found": "Images without alt text: {count}",
 					"pass": "Every image has alt text or is marked decorative."
 				},
+				"imageFormat": {
+					"fix": "Pick the picture from the media library again and Owlat converts it, or use a PNG or JPEG.",
+					"found": "Pictures some mail apps do not show: {count}. Recipients there see an empty box.",
+					"pass": "Every mail app shows the picture formats in this email.",
+					"pending": "Checking picture formats…",
+					"unread": "Pictures whose format could not be read: {count}."
+				},
 				"imageLoad": {
 					"found": "Images that fail to load or are very large: {count}",
 					"none": "No hosted images to check.",
@@ -1546,6 +1553,7 @@
 					"contrastDark": "Dark mode contrast",
 					"contrastLight": "Contrast",
 					"imageAlt": "Alt text",
+					"imageFormat": "Picture formats",
 					"imageLoad": "Images",
 					"imageWidth": "Image width",
 					"linkSyntax": "Link addresses",
@@ -1571,6 +1579,8 @@
 					"hashHref": "the link points to “#” and goes nowhere",
 					"httpStatus": "the site answers {status}",
 					"imageAtLeast": "over {size} MB, keep images under {limit} MB",
+					"imageFormat": "{format} does not show in {apps}",
+					"imageFormatMost": "{format} does not show in most mail apps",
 					"imageLarge": "{size} MB, keep images under {limit} MB",
 					"invalidMailto": "not a valid email address",
 					"lowContrast": "contrast {ratio}:1, needs {required}:1",
@@ -19942,6 +19952,13 @@
 			"saveMediaAssetOperation": "Save media asset",
 			"stalePublish": "This email was changed somewhere else after you opened it, so it was not published. Check the latest version, then publish again.",
 			"staleRevision": "This email was changed somewhere else after you opened it, so your edits were not saved yet."
+		},
+		"useEmailImageCopy": {
+			"animated": "“{filename}” is animated, so it was not converted. Some mail apps do not show it. A GIF shows in all of them.",
+			"getUploadUrlOperation": "Get upload URL",
+			"notConverted": "“{filename}” was not converted, and some mail apps do not show this format. Use a PNG or JPEG to be safe.",
+			"notConvertedMany": "{count} pictures were not converted, and some mail apps do not show them. Use PNG or JPEG to be safe.",
+			"saveOperation": "Save picture for emails"
 		},
 		"useFormSettings": {
 			"errors": {

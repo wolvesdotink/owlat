@@ -26,6 +26,7 @@ import {
 	detectDoubleExtension,
 } from '@owlat/email-scanner';
 import { MAX_LIBRARY_FILE_BYTES, MAX_LIBRARY_FILE_MB } from '@owlat/shared/attachments';
+import { unsafeEmailImageFormat } from '@owlat/shared/emailImageFormats';
 
 /** `list`'s arguments. */
 export const listArgs = {
@@ -92,7 +93,10 @@ const MEDIA_SCAN_LIMIT = 20_000;
 export async function mediaLibraryStats(ctx: QueryCtx) {
 	const assets = await ctx.db.query('mediaAssets').take(MEDIA_SCAN_LIMIT);
 	const sharedAssets = assets.filter((asset) => !isChatAttachment(asset));
-	const totalBytes = sharedAssets.reduce((sum, a) => sum + a.fileSize, 0);
+	const totalBytes = sharedAssets.reduce(
+		(sum, a) => sum + a.fileSize + (a.emailCopy?.fileSize ?? 0),
+		0
+	);
 	return {
 		totalCount: sharedAssets.length,
 		totalBytes,
@@ -121,15 +125,20 @@ export const countUsageArgs = { assetId: v.id('mediaAssets') };
  * editor bridge feeds the saved-block editor, so `emailBlocks.content` carries
  * the identical signal and is scanned too. A block written through the public
  * API or typed by hand names the image by its address alone, so the asset's
- * `url` counts as well, and so do the translations of an email. Bounded by `MEDIA_SCAN_LIMIT` for
- * the same reason `getStats` is: the template set is operator-curated, and the
- * cap keeps an outsized library from blowing the per-query read budget.
+ * `url` counts as well, and so do the translations of an email. An email that
+ * shows the picture's email copy names that file's id and address instead.
+ * Bounded by `MEDIA_SCAN_LIMIT` for the same reason `getStats` is: the template
+ * set is operator-curated, and the cap keeps an outsized library from blowing
+ * the per-query read budget.
  */
 export async function countAssetUsage(ctx: QueryCtx, assetId: Id<'mediaAssets'>) {
 	const asset = await ctx.db.get(assetId);
 	if (!asset || isChatAttachment(asset)) return { count: 0 };
+	const needles = [asset, asset.emailCopy].flatMap((file) =>
+		file ? [file.storageId, file.url] : []
+	);
 	const names = (text: string | undefined) =>
-		text !== undefined && (text.includes(asset.storageId) || text.includes(asset.url));
+		text !== undefined && needles.some((needle) => text.includes(needle));
 
 	const [templates, transactional, blocks] = await Promise.all([
 		ctx.db.query('emailTemplates').take(MEDIA_SCAN_LIMIT),
@@ -282,6 +291,82 @@ export const create = authedMutation({
 	handler: async (ctx, args, session) => await createMediaAsset(ctx, args, session),
 });
 
+/** `setEmailCopy`'s arguments. */
+export const setEmailCopyArgs = {
+	assetId: v.id('mediaAssets'),
+	storageId: v.id('_storage'),
+	mimeType: v.union(v.literal('image/png'), v.literal('image/jpeg')),
+	width: v.number(),
+	height: v.number(),
+};
+
+/**
+ * Give a picture some mail apps do not show the PNG or JPEG emails use instead,
+ * converted in the browser and uploaded like any file. A picture that already
+ * has one keeps it: two people may convert the same picture at once, and emails
+ * may show the first copy by the time the second arrives. The second upload then
+ * expires unclaimed. Requires media:manage before it reads or writes.
+ */
+export async function setMediaAssetEmailCopy(
+	ctx: MutationCtx,
+	args: ObjectType<typeof setEmailCopyArgs>,
+	session: MutationSessionContext
+): Promise<{ storageId: Id<'_storage'>; url: string }> {
+	requirePermission(
+		hasPermission(session.role, 'media:manage'),
+		'Only owners and admins can add an email copy'
+	);
+	const asset = await getOrThrow(ctx, args.assetId, 'Media asset');
+	if (isChatAttachment(asset)) throwNotFound('Media asset');
+	if (!unsafeEmailImageFormat(asset.mimeType)) {
+		throwInvalidInput('Every mail app shows this file, so it needs no copy');
+	}
+	if (asset.emailCopy) {
+		return { storageId: asset.emailCopy.storageId, url: asset.emailCopy.url };
+	}
+
+	const fileSize = await storedFileSize(ctx, args.storageId);
+	if (fileSize <= 0 || fileSize > MAX_LIBRARY_FILE_BYTES) {
+		throwInvalidInput(`File exceeds the ${MAX_LIBRARY_FILE_MB} MB upload limit`);
+	}
+	const url = await ctx.storage.getUrl(args.storageId);
+	if (!url) throwInvalidState('Failed to resolve storage URL');
+	await consumeUpload(ctx, args.storageId, session, `mediaAssets:${asset._id}`);
+	await ctx.db.patch(asset._id, {
+		emailCopy: {
+			storageId: args.storageId,
+			url,
+			mimeType: args.mimeType,
+			fileSize,
+			width: args.width,
+			height: args.height,
+		},
+		updatedAt: Date.now(),
+	});
+	await ctx.scheduler.runAfter(0, internal.workspaces.mediaAssetScan.scanEmailCopyBytes, {
+		assetId: asset._id,
+		storageId: args.storageId,
+	});
+	return { storageId: args.storageId, url };
+}
+
+// authz: setMediaAssetEmailCopy requires media:manage before it reads or writes.
+export const setEmailCopy = authedMutation({
+	args: setEmailCopyArgs,
+	handler: async (ctx, args, session) => await setMediaAssetEmailCopy(ctx, args, session),
+});
+
+/** Delete a library row with every file it owns. The caller has checked access. */
+export async function deleteMediaAssetWithFiles(
+	ctx: MutationCtx,
+	asset: Pick<Doc<'mediaAssets'>, '_id' | 'storageId' | 'emailCopy'>
+): Promise<void> {
+	const resourceKey = `mediaAssets:${asset._id}`;
+	await deleteOwnedUpload(ctx, asset.storageId, resourceKey);
+	if (asset.emailCopy) await deleteOwnedUpload(ctx, asset.emailCopy.storageId, resourceKey);
+	await ctx.db.delete(asset._id);
+}
+
 /** `update`'s arguments. */
 export const updateArgs = {
 	assetId: v.id('mediaAssets'),
@@ -344,8 +429,7 @@ export async function bulkDeleteMediaAssets(
 		const asset = await ctx.db.get(assetId);
 		if (!asset) continue;
 		if (isChatAttachment(asset)) throwNotFound('Media asset');
-		await deleteOwnedUpload(ctx, asset.storageId, `mediaAssets:${assetId}`);
-		await ctx.db.delete(assetId);
+		await deleteMediaAssetWithFiles(ctx, asset);
 	}
 }
 
