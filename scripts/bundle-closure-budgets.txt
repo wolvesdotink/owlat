@@ -72,7 +72,8 @@ route 3 pages/dashboard/admin/instance/autonomy.vue
 # The logo picker on this page decides whether a picture needs a copy for emails,
 # so the list of formats and the composable that stores the copy load with it. The
 # drawing itself loads on demand (utils/emailImage.ts).
-route 157 pages/dashboard/admin/instance/brand-kit.vue
+# Its dark mode section, a switch and its help, loads with the form.
+route 159 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -122,7 +123,8 @@ route 55 pages/dashboard/campaigns/index.vue
 # The check before sending names picture formats some mail apps do not show, so the
 # list of formats loads with the page. That check uses the renderer, which brings
 # the list of mail clients and the simulator of each.
-route 356 pages/dashboard/campaigns/new.vue
+# The renderer also carries the light-only setting.
+route 358 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -179,7 +181,8 @@ route 16 pages/dashboard/preferences/writing-voice.vue
 # Its picture picker decides whether a picture needs a copy for emails, so the list
 # of formats and the composable that stores the copy load with the page. The drawing
 # loads on demand (utils/emailImage.ts).
-route 303 pages/dashboard/send/blocks/[id]/edit.vue
+# The renderer also carries the light-only setting.
+route 305 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
@@ -187,11 +190,14 @@ route 42 pages/dashboard/send/blocks/index.vue
 # of formats and the composable that stores the copy load with the page. The drawing
 # loads on demand (utils/emailImage.ts).
 # The renderer brings the list of mail clients and the simulator of each.
-route 335 pages/dashboard/send/emails/[id]/edit.vue
+# The preview, the history and the test email render with the email's light-only
+# choice.
+route 337 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
-route 154 pages/dashboard/send/emails/[id]/settings.vue
+# The dark mode select is part of the form.
+route 156 pages/dashboard/send/emails/[id]/settings.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
@@ -207,7 +213,9 @@ route 30 pages/dashboard/send/media.vue
 # of formats and the composable that stores the copy load with the page. The drawing
 # loads on demand (utils/emailImage.ts).
 # The renderer brings the list of mail clients and the simulator of each.
-route 330 pages/dashboard/send/transactional/[id]/edit.vue
+# The draft and its preview carry the email's light-only choice; the select for it
+# loads on demand.
+route 332 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -339,6 +347,8 @@ deferred 7 ConfirmationDialog
 deferred 19 FileUploadModal
 deferred 4 Input
 deferred 12 KnowledgeEntryForm
+# The dark mode select in the transactional editor, below the canvas.
+deferred 12 LightOnlySelect
 deferred 11 PostboxAllInboxesRail
 deferred 61 PostboxFolderRail
 deferred 18 PostboxMailboxConnectForm
@@ -416,7 +426,8 @@ deferred 3 middleware/platform-admin.ts
 deferred 3 postboxCheckForMail
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
-deferred 254 src
+# The renderer in the builder also carries the light-only setting.
+deferred 256 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache
