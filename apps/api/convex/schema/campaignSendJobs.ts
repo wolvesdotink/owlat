@@ -60,12 +60,12 @@ export const campaignSendJobTables = {
 		cursor: v.string(),
 		// The pass over the audience an ORDERED walk is on (`engagementPasses.ts`);
 		// `cursor` is the position within it. Absent: a plain walk, one pass in index
-		// order. Set by the walk's first committed page and never removed while the
-		// walk runs, because a plain walk goes on from its cursor and would miss
+		// order. Set by the walk's first committed page, or by a later one that finds a
+		// mailbox provider narrowed, and never removed while the walk runs, because a plain walk goes on from its cursor and would miss
 		// everyone an ordered one has only passed over.
 		engagementPass: v.optional(engagementPassValidator),
-		// Set while the last pass is leaving out contacts whose mailbox provider has no
-		// room today, and until the pass that comes back for them next day has none.
+		// Set once the walk leaves out a contact whose mailbox provider has no room that
+		// day, until a last pass ends without leaving anyone out.
 		heldBack: v.optional(heldBackValidator),
 		// The number of the newest hop scheduled for the walk, the only one that may
 		// write (`campaigns/sendWalkChain.ts`). A reset of the row keeps counting, so

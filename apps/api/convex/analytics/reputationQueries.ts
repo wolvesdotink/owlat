@@ -133,17 +133,21 @@ export const getSendingOverview = authedQuery({
 	},
 });
 
-/** The mailbox providers that take less than the others right now, and about how much a day. */
+/**
+ * The mailbox providers that take less than the others right now, and what part of a
+ * day each takes. A part and not a number of emails: the day itself grows during the
+ * warm-up, and the send page shows only what is left of today.
+ */
 function slowProvidersOf(
-	projection: { readonly byDay: readonly number[]; readonly providerShares?: ProviderShares } | null
-): { provider: DestinationProviderKey; perDay: number }[] {
+	projection: { readonly providerShares?: ProviderShares } | null
+): { provider: DestinationProviderKey; percentOfDay: number }[] {
 	const shares = projection?.providerShares;
-	if (!projection || !shares) return [];
-	// Index 0 is only what is left of today.
-	const day = projection.byDay[1] ?? projection.byDay[0] ?? 0;
+	if (!shares) return [];
 	return DESTINATION_PROVIDER_KEYS.flatMap((provider) => {
 		const share = shares[provider];
-		return share === undefined ? [] : [{ provider, perDay: Math.max(1, Math.floor(day * share)) }];
+		if (share === undefined) return [];
+		// Never 0% or 100%: each takes something, and less than all of it.
+		return [{ provider, percentOfDay: Math.min(99, Math.max(1, Math.round(share * 100))) }];
 	});
 }
 

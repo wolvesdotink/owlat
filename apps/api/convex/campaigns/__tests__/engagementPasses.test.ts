@@ -43,6 +43,14 @@ describe('engagementPassFor', () => {
 		);
 	});
 
+	it('gives a plain walk the last pass from where it stands once a provider is narrowed', () => {
+		const size = { kind: 'exact', count: 100 } as const;
+		expect(engagementPassFor({ cursor: 'c1' }, size, 100, true)).toBe('everyone');
+		expect(
+			engagementPassFor({ cursor: 'c1', variantMode: 'ab_test' }, size, 100, true)
+		).toBeUndefined();
+	});
+
 	it('keeps what the walk started with', () => {
 		const size = { kind: 'exact', count: 9_000 } as const;
 		// Already past its first page without a pass: a plain walk to the end.
@@ -154,9 +162,22 @@ describe('takeOrderedPage', () => {
 			expect(take(stay).advance).toMatchObject({ nextCursor: 'c1', heldBack: 'in_pass' });
 		});
 
-		it('needs no note on an earlier pass, which the last one follows', () => {
+		it('notes whom an earlier pass left out without repeating a pass for them', () => {
 			const { advance } = take({ pass: 'low' });
-			expect(advance).toEqual({ nextCursor: 'c2', pageCandidates: 0, engagementPass: 'low' });
+			expect(advance).toEqual({
+				nextCursor: 'c2',
+				pageCandidates: 0,
+				engagementPass: 'low',
+				heldBack: 'earlier',
+			});
+			expect(take({ pass: 'low', limit: 1 }).advance.heldBack).toBe('earlier');
+			// The note stays while the last pass reads on, and does not outlive the walk.
+			const nobody = { recipients: [], heldBack: 'earlier' } as const;
+			expect(take(nobody).advance.heldBack).toBe('earlier');
+			expect(take({ ...nobody, heldBack: 'pass_over' }).advance.heldBack).toBe('earlier');
+			const last = take({ ...nobody, page: { nextCursor: null, pageCandidates: 900 } }).advance;
+			expect(last.nextCursor).toBeNull();
+			expect(last.heldBack).toBeUndefined();
 		});
 	});
 

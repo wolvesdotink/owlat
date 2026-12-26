@@ -61,19 +61,26 @@ const RECENT_CONFIRMATION_MS = 30 * DAY_MS;
 type WalkJob = Pick<Doc<'campaignSendJobs'>, 'engagementPass' | 'cursor' | 'variantMode'>;
 
 /**
- * Whether the last pass has left contacts out because their mailbox provider has
- * no room today (`providerRoom.ts`): so far, or in all of a pass that is over.
+ * Which part of the walk has left contacts out because their mailbox provider had
+ * no room that day (`providerRoom.ts`):
+ *   - `earlier`: only a pass before this one. The walk still comes to them, so this
+ *     is a note for the finish estimate and repeats nothing.
+ *   - `in_pass`: the last pass, so far.
+ *   - `pass_over`: a last pass that has ended. It starts again on the next day.
  */
 export type HeldBack = Infer<typeof heldBackValidator>;
 
 /**
  * The pass this hop reads, or `undefined` for a plain walk.
  *
- * Decided on the walk's first page and kept from then on. A walk is ordered when
+ * Decided on the walk's first page and kept from then on, but for a provider that
+ * is narrowed later (below). A walk is ordered when
  * a day budget applies and the audience is not known to fit in it. A count that
  * stopped early cannot say that it fits, so such an audience is ordered too.
- * One that fits still needs the last pass when a provider is narrowed: a plain
- * walk cannot come back for a contact it left out.
+ *
+ * WHILE A PROVIDER IS NARROWED NO WALK IS PLAIN: a plain walk cannot come back for
+ * a contact it left out. One that has already begun goes on as the last pass from
+ * its cursor. Both read the same index, and everyone before the cursor has a row.
  *
  * An A/B TEST PHASE IS NEVER ORDERED: its cohort is a random sample of the
  * audience, and the winner is chosen from whoever was mailed when the test
@@ -85,12 +92,12 @@ export function engagementPassFor(
 	remainingToday: number | undefined,
 	isAnyProviderNarrowed = false
 ): EngagementPass | undefined {
-	if (job.engagementPass !== undefined || job.cursor !== '') return job.engagementPass;
+	if (job.engagementPass !== undefined) return job.engagementPass;
 	if (job.variantMode === 'ab_test' || remainingToday === undefined) return undefined;
-	if (remaining.kind === 'exact' && remaining.count <= remainingToday) {
-		return isAnyProviderNarrowed ? 'everyone' : undefined;
-	}
-	return 'high';
+	const isPlain =
+		job.cursor !== '' || (remaining.kind === 'exact' && remaining.count <= remainingToday);
+	if (!isPlain) return 'high';
+	return isAnyProviderNarrowed ? 'everyone' : undefined;
 }
 
 /**
@@ -146,9 +153,9 @@ export interface PageAdvance {
  * whose walk has no passes.
  *
  * HELD BACK: with `providers`, a contact whose provider is full today is left on
- * the page. Earlier passes need no note of it, because the last one offers the
- * contact again. The last pass remembers it to its end, and then starts once more
- * on the next day, until it leaves nobody out.
+ * the page. An earlier pass only notes it, because the last one offers the contact
+ * again. The last pass remembers it to its end, and then starts once more on the
+ * next day, until it leaves nobody out.
  */
 export function takeOrderedPage<
 	T extends { readonly engagementScore?: number | undefined },
@@ -179,6 +186,11 @@ export function takeOrderedPage<
 	const { recipients, isHeldBack } = providers
 		? holdBackFull(ordered, providers.room, providers.of)
 		: { recipients: ordered, isHeldBack: false };
+	const note: { heldBack?: HeldBack } = wasHeldBack
+		? { heldBack: 'in_pass' }
+		: isHeldBack || input.heldBack !== undefined
+			? { heldBack: 'earlier' }
+			: {};
 	if (recipients.length > limit) {
 		return {
 			recipients: recipients.slice(0, limit),
@@ -186,20 +198,21 @@ export function takeOrderedPage<
 				nextCursor: input.cursor,
 				pageCandidates: 0,
 				engagementPass: pass,
-				...(wasHeldBack ? { heldBack: 'in_pass' } : {}),
+				...note,
 			},
 		};
 	}
 	const isRepeated = pass === 'everyone' && (wasHeldBack || isHeldBack);
 	const next = page.isAudienceLost ? null : isRepeated ? pass : NEXT_PASS[pass];
 	const isPassOver = page.nextCursor === null && next !== null;
+	const isWalkOver = page.nextCursor === null && next === null;
 	return {
 		recipients,
 		advance: {
 			nextCursor: isPassOver ? '' : page.nextCursor,
 			pageCandidates: pass === 'everyone' ? page.pageCandidates : 0,
 			engagementPass: isPassOver ? next : pass,
-			...(isRepeated ? { heldBack: isPassOver ? 'pass_over' : 'in_pass' } : {}),
+			...(isRepeated ? { heldBack: isPassOver ? 'pass_over' : 'in_pass' } : isWalkOver ? {} : note),
 		},
 	};
 }

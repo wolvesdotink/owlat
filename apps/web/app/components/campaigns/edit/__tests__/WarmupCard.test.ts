@@ -36,20 +36,20 @@ function slowNote(
 }
 
 describe('WarmupCard: slow mailbox providers', () => {
-	it('names each one with what it takes a day, also when the audience fits in today', () => {
+	it('names each one with the part of a day it takes, also when the audience fits in today', () => {
 		const note = slowNote('ramp', [
-			{ provider: 'gmail', perDay: 1_250 },
-			{ provider: 'microsoft', perDay: 1 },
+			{ provider: 'gmail', percentOfDay: 50 },
+			{ provider: 'microsoft', percentOfDay: 5 },
 		]);
 		expect(note.findAll('li').map((item) => item.text())).toEqual([
-			'Gmail: about 1,250 emails a day',
-			'Microsoft: about 1 email a day',
+			'Gmail: about 50% of the usual daily amount',
+			'Microsoft: about 5% of the usual daily amount',
 		]);
 		expect(note.text()).toContain('sending takes longer than estimated');
 	});
 
 	it('says nothing without one, or while the warm-up is halted', () => {
 		expect(slowNote('ramp', []).exists()).toBe(false);
-		expect(slowNote('plateau', [{ provider: 'gmail', perDay: 5 }]).exists()).toBe(false);
+		expect(slowNote('plateau', [{ provider: 'gmail', percentOfDay: 5 }]).exists()).toBe(false);
 	});
 });

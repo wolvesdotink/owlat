@@ -187,6 +187,25 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 		expect((await readJob(t)).phase).toBe('done');
 	});
 
+	it('holds back from a walk that began before the provider was narrowed', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await start(t, 600, 590, []);
+		await patchIp(t, { currentDay: 5, dailyCap: 700 });
+		// Everyone fits in the day, so this is a plain walk. Its first page takes 500.
+		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+		expect(await readSends(t)).toHaveLength(500);
+
+		await patchIp(t, { narrowedProviders: TENTH });
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 70, others: 10 });
+		await nextDay(t, 5);
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 20, others: 0 });
+
+		expect((await readJob(t)).phase).toBe('done');
+		const contacts = (await readSends(t)).map((send) => send.contactId);
+		expect(contacts).toHaveLength(600);
+		expect(new Set(contacts).size).toBe(600);
+	});
+
 	it('says that it takes at least another day while contacts are held back', async () => {
 		const t = convexTest(schema, modules);
 		const campaignId = await start(t, 45, 40, TENTH);
@@ -196,7 +215,20 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 		).toMatchObject({ isMultiDay: true, day: 1, totalDays: 2, isHoldingBack: true });
 	});
 
-	it('names the provider and what it takes a day in the send estimate', async () => {
+	it('says "at least" from the first day on when the audience takes several days anyway', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await start(t, 300, 150, TENTH);
+		const plan = () => t.query(api.campaigns.sendPlanQueries.getCampaignSendPlan, { campaignId });
+
+		await walkDay(t, campaignId);
+		expect(await plan()).toMatchObject({ day: 1, isHoldingBack: true });
+
+		await nextDay(t, 1);
+		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
+		expect(await plan()).toMatchObject({ day: 2, isHoldingBack: true });
+	});
+
+	it('names the provider and what part of a day it takes in the send estimate', async () => {
 		const t = convexTest(schema, modules);
 		await seedWarmingState(t, { totalSentToday: 0 });
 		await patchIp(t, { narrowedProviders: HALF });
@@ -205,7 +237,7 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 		});
 		expect(estimate).toMatchObject({
 			estimatedDays: 1,
-			slowProviders: [{ provider: 'microsoft', perDay: 50 }],
+			slowProviders: [{ provider: 'microsoft', percentOfDay: 50 }],
 		});
 	});
 });

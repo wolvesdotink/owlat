@@ -311,6 +311,6 @@ function progressOf(job: Doc<'campaignSendJobs'>): CampaignSendPlanProgress {
 			isPlannedTotalLowerBound: job.isPlannedTotalLowerBound,
 		},
 		enqueuedCount: job.enqueuedCount,
-		isHoldingBack: job.heldBack !== undefined,
+		heldBack: job.heldBack,
 	});
 }

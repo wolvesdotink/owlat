@@ -7,7 +7,7 @@ import type { CampaignCapacitySchedulePlan } from '~/lib/campaignCapacityRefusal
 import type { SendingReadiness } from '~/lib/sendReadiness';
 import { warmupCapacityToday } from '~/lib/warmupCapacity';
 import { WARMUP_DAYS, warmupDay } from '~/utils/deliveryHub';
-import { formatNumber } from '~/utils/formatters';
+import { formatNumber, formatPercentage } from '~/utils/formatters';
 import { meterFillStyle } from '@owlat/ui/utils/meterFill';
 import { CircleCheckIcon, CircleWarningIcon, ClockIcon, FlameIcon } from '@coolicons/vue';
 
@@ -31,7 +31,7 @@ const props = defineProps<{
 		days: number;
 		isTruncated: boolean;
 		/** Providers that take less than the others; the days leave them out. */
-		slowProviders: ReadonlyArray<{ provider: DestinationProviderKey; perDay: number }>;
+		slowProviders: ReadonlyArray<{ provider: DestinationProviderKey; percentOfDay: number }>;
 	} | null;
 	/** The exact eligible count, or `null` while it is only a lower bound. */
 	audienceSize: number | null;
@@ -226,16 +226,12 @@ const slowProviders = computed(() => props.sendEstimate?.slowProviders ?? []);
 						{{ t('dashboard.campaigns.detail.edit.warmup.slowProviders.title') }}
 					</p>
 					<ul class="text-sm text-text-secondary mt-0.5">
-						<li v-for="{ provider, perDay } in slowProviders" :key="provider">
+						<li v-for="{ provider, percentOfDay } in slowProviders" :key="provider">
 							{{
-								t(
-									'dashboard.campaigns.detail.edit.warmup.slowProviders.perDay',
-									{
-										provider: t(`shared.deliverabilityMeasurement.provider.${provider}`),
-										count: formatNumber(perDay),
-									},
-									perDay
-								)
+								t('dashboard.campaigns.detail.edit.warmup.slowProviders.partOfDay', {
+									provider: t(`shared.deliverabilityMeasurement.provider.${provider}`),
+									percent: formatPercentage(percentOfDay, 0, false),
+								})
 							}}
 						</li>
 					</ul>
