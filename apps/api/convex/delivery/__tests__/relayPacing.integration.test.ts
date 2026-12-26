@@ -10,7 +10,10 @@ import { api, internal } from '../../_generated/api';
 import type { Doc } from '../../_generated/dataModel';
 import schema from '../../schema';
 import { modules } from '../../__tests__/testModules';
-import { resolveSendRouteFromDb } from '../../lib/sendProviders/route';
+import {
+	resolveLastMileRoutePlanFromDb,
+	resolveSendRouteFromDb,
+} from '../../lib/sendProviders/route';
 import { hasPermission } from '../../lib/sessionOrganization';
 
 const readAccountLimits = vi.hoisted(() => vi.fn());
@@ -64,7 +67,17 @@ function setup() {
 				sentByHour: counts,
 			})
 		);
-	return { t, take, limits, sent };
+	/** What the routing query tells the worker about a message on this relay. */
+	const isHeld = async (messageType: 'campaign' | 'transactional', providerType = 'ses') => {
+		const plan = await t.run((ctx) =>
+			resolveLastMileRoutePlanFromDb(ctx, messageType, {
+				to: 'a@example.com',
+				from: 'b@example.com',
+			})
+		);
+		return plan.usedUpRelays?.includes(providerType);
+	};
+	return { t, take, limits, sent, isHeld };
 }
 
 const THIS_HOUR = Math.floor(NOW / HOUR);
@@ -110,24 +123,47 @@ describe('a slot at a relay', () => {
 		const slots = [];
 		for (let i = 0; i < 32; i++) slots.push(await take('transactional'));
 		expect(slots[30]).toEqual({ kind: 'go', waitMs: 30_000 });
-		expect(slots[31]).toMatchObject({ kind: 'hold', reason: 'rate' });
+		expect(slots[31]).toMatchObject({ kind: 'hold' });
+	});
+});
+
+describe('a held send', () => {
+	it('costs a campaign no slot of its own when other mail fills the relay', async () => {
+		const { take, limits } = setup();
+		await limits(entered({ maxPerSecond: 1 }));
+		for (let i = 0; i < 31; i++) await take('transactional');
+		for (let i = 0; i < 10; i++) expect(await take('campaign')).toMatchObject({ kind: 'hold' });
+		vi.setSystemTime(NOW + 32_000);
+		expect(await take('campaign')).toEqual({ kind: 'go', waitMs: 0 });
+	});
+
+	it('does not wait out slots reserved at a rate that no longer applies', async () => {
+		const { t, take, limits } = setup();
+		await limits(entered({ maxPerSecond: 50 }));
+		for (let i = 0; i < 200; i++) await take('campaign');
+		await t.mutation(api.delivery.relayLimitSettings.update, {
+			providerType: 'ses',
+			maxPerSecond: 1,
+			maxPer24Hours: null,
+		});
+		expect(await take('transactional')).toEqual({ kind: 'go', waitMs: 0 });
 	});
 });
 
 describe('the 24 hour quota', () => {
 	it.each([
-		{ count: 899, campaign: 'go' },
-		{ count: 900, campaign: 'hold' },
-	])('at $count of 1,000 answers a campaign with $campaign', async ({ count, campaign }) => {
-		const { take, limits, sent } = setup();
+		{ count: 899, isCampaignHeld: false },
+		{ count: 900, isCampaignHeld: true },
+	])('at $count of 1,000 holds a campaign: $isCampaignHeld', async ({ count, isCampaignHeld }) => {
+		const { limits, sent, isHeld } = setup();
 		await limits(entered({ maxPer24Hours: 1_000 }));
 		await sent([{ hour: THIS_HOUR, count }]);
-		expect(await take('campaign')).toMatchObject({ kind: campaign });
-		expect(await take('transactional')).toEqual({ kind: 'go', waitMs: 0 });
+		expect(await isHeld('campaign')).toBe(isCampaignHeld);
+		expect(await isHeld('transactional')).toBe(false);
 	});
 
 	it('counts what this deployment sent, and forgets it after a day', async () => {
-		const { t, take, limits } = setup();
+		const { t, limits, isHeld } = setup();
 		await limits(entered({ maxPer24Hours: 2 }));
 		const record = () =>
 			t.mutation(internal.lib.sendProviders.health.recordSendResult, {
@@ -137,16 +173,20 @@ describe('the 24 hour quota', () => {
 			});
 		await record();
 		await record();
-		expect(await take('campaign')).toEqual({ kind: 'hold', reason: 'quota' });
+		expect(await isHeld('campaign')).toBe(true);
 		vi.setSystemTime(NOW + 25 * HOUR);
-		expect(await take('campaign')).toEqual({ kind: 'go', waitMs: 0 });
+		expect(await isHeld('campaign')).toBe(false);
 	});
 
-	it('moves campaigns to the next relay of a failover route, and nothing else', async () => {
+	it.each([
+		{ by: 'this deployment', here: 950, elsewhere: 0 },
+		{ by: 'another sender', here: 0, elsewhere: 950 },
+	])('used up by $by moves only campaigns to the next relay', async ({ here, elsewhere }) => {
 		vi.stubEnv('RESEND_API_KEY', 're_test');
 		const { t, limits, sent } = setup();
-		await limits(entered({ maxPer24Hours: 1_000 }));
-		await sent([{ hour: THIS_HOUR, count: 950 }]);
+		await limits({ account: { maxPer24Hours: 1_000, sentElsewhere: elsewhere, readAt: NOW } });
+		// No health row before the first send of this deployment.
+		if (here > 0) await sent([{ hour: THIS_HOUR, count: here }]);
 		const routes = await t.run(async (ctx) => {
 			for (const messageType of ['campaign', 'transactional'] as const) {
 				await ctx.db.insert('providerRoutes', {
@@ -181,21 +221,28 @@ describe('the limits an account reports', () => {
 			maxPer24Hours: 50_000,
 			sentLast24Hours: 44_990,
 		});
-		const { t, take, sent } = setup();
+		const { t, take, sent, isHeld } = setup();
 		await sent([{ hour: THIS_HOUR, count: 90 }]);
 		expect(await take('campaign')).toEqual({ kind: 'go', waitMs: 0 });
 		await take('campaign');
 		await settle(t);
 		expect(readAccountLimits).toHaveBeenCalledTimes(1);
 		expect((await row(t))?.account).toMatchObject({ maxPerSecond: 14, sentElsewhere: 44_900 });
-		expect(await take('campaign')).toMatchObject({ kind: 'go' });
+		expect(await isHeld('campaign')).toBe(false);
 
 		readAccountLimits.mockResolvedValue({ maxPer24Hours: 50_000, sentLast24Hours: 45_000 });
 		vi.setSystemTime(NOW + 11 * MINUTE);
 		await take('campaign');
 		await settle(t);
 		expect(readAccountLimits).toHaveBeenCalledTimes(2);
-		expect(await take('campaign')).toEqual({ kind: 'hold', reason: 'quota' });
+		expect(await isHeld('campaign')).toBe(true);
+
+		// With only held campaigns left, their hold has the account read again.
+		readAccountLimits.mockResolvedValue({ maxPer24Hours: 50_000, sentLast24Hours: 100 });
+		vi.setSystemTime(NOW + 22 * MINUTE);
+		await t.mutation(internal.delivery.relayPacing.refreshAccount, { providerType: 'ses' });
+		await settle(t);
+		expect(await isHeld('campaign')).toBe(false);
 	});
 
 	it('are left out when the provider refuses, and asked for again after an hour', async () => {
@@ -222,14 +269,17 @@ describe('the limits an account reports', () => {
 	});
 
 	it('are lowered by what an operator enters, and stop counting after a day', async () => {
-		const { take, limits } = setup();
+		const { t, take, limits, isHeld } = setup();
 		const account = { maxPerSecond: 100, maxPer24Hours: 10, sentElsewhere: 10, readAt: NOW };
 		await limits({ account, ...entered({ maxPerSecond: 1 }) });
-		expect(await take('campaign')).toEqual({ kind: 'hold', reason: 'quota' });
+		expect(await isHeld('campaign')).toBe(true);
 		await take('transactional');
 		expect(await take('transactional')).toEqual({ kind: 'go', waitMs: 1_000 });
 		vi.setSystemTime(NOW + 25 * HOUR);
-		expect(await take('campaign')).toMatchObject({ kind: 'go' });
+		expect(await isHeld('campaign')).toBe(false);
+		// The card then says that the limits have to be read, not that there are none.
+		const { relays } = await t.query(api.delivery.relayLimitSettings.list, {});
+		expect(relays[0]).toMatchObject({ readAt: null, maxPerSecond: 1, maxPer24Hours: null });
 	});
 });
 
@@ -251,6 +301,8 @@ describe('the limits setting', () => {
 			maxPer24Hours: 50_000,
 			entered: { maxPerSecond: 14, maxPer24Hours: 50_000 },
 		});
+		const [entry] = await t.run((ctx) => ctx.db.query('auditLogs').collect());
+		expect(entry).toMatchObject({ action: 'settings.relay_limits_updated', resourceId: 'ses' });
 		await t.mutation(update, save({ maxPerSecond: null, maxPer24Hours: null }));
 		expect(await relay()).toMatchObject({ maxPerSecond: null, maxPer24Hours: null });
 	});
@@ -259,11 +311,21 @@ describe('the limits setting', () => {
 		{ maxPerSecond: 0, maxPer24Hours: null },
 		{ maxPerSecond: 1.5, maxPer24Hours: null },
 		{ maxPerSecond: null, maxPer24Hours: -1 },
+		{ maxPerSecond: 1_001, maxPer24Hours: null },
+		{ maxPerSecond: null, maxPer24Hours: 100_000_001 },
 	])('refuses $maxPerSecond per second and $maxPer24Hours per day', async (limits) => {
 		const { t } = setup();
 		await expect(t.mutation(api.delivery.relayLimitSettings.update, save(limits))).rejects.toThrow(
 			'whole number'
 		);
+	});
+
+	it('refuses a provider that is not in use', async () => {
+		const { t } = setup();
+		const limits = { maxPerSecond: 1, maxPer24Hours: null };
+		await expect(
+			t.mutation(api.delivery.relayLimitSettings.update, { providerType: 'mandrill', ...limits })
+		).rejects.toThrow('not in use');
 	});
 
 	it('is closed to members who may not change settings', async () => {

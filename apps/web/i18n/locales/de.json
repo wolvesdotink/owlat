@@ -3828,6 +3828,7 @@
 					"manual": "Owlat kann die Grenzen von {provider} nicht auslesen. Trag ein, was dein Tarif erlaubt.",
 					"pending": "Owlat liest diese Grenzen aus deinem Konto bei {provider}, sobald es wieder Mails verschickt.",
 					"read": "Aus deinem Konto bei {provider} gelesen, {time}.",
+					"lowered": "Eine niedrigere Grenze, die hier eingetragen ist, gilt.",
 					"failed": "Owlat konnte die Grenzen nicht aus deinem Konto bei {provider} lesen. Prüfe, ob der Schlüssel sie lesen darf (bei Amazon SES: ses:GetSendQuota), oder trag sie hier ein."
 				},
 				"formHint": "Lass ein Feld leer, wenn es keine Grenze gibt.",

@@ -30,7 +30,7 @@ import {
 	type SendRouteAddressContext,
 } from './routeMixContext';
 import { deliverabilityInput } from './routeDeliverabilityInput';
-import { isCampaignQuotaUsed } from './accountLimits';
+import { relaysWithoutCampaignRoom } from './accountLimits';
 import { routableHealthStatus } from './health';
 import { relayReturnPathHostFor } from '../../delivery/relayReturnPath';
 import { isDkimSignatureRequired } from '../../delivery/dkimSignatureRequirement';
@@ -90,6 +90,8 @@ function probeableCandidateKind(
 export type SendRouteFacts = {
 	routeConfig: Doc<'providerRoutes'> | null;
 	healthStatuses: ProviderHealthStatus[];
+	/** Relays a campaign may not use now: its part of the account's quota is gone. */
+	usedUpRelays: string[];
 	/**
 	 * LOAD-BEARING TOTALITY INVARIANT — do not narrow. This set is
 	 * `readySendProviderKinds`, i.e. TOTAL over the ENABLED entries of
@@ -129,6 +131,7 @@ interface SendRouteResolution {
 	readonly route: ResolvedRoute | null;
 	/** Reusable by a second resolution of the same message (see `PrecomputedRouteInputs`). */
 	readonly mix: MixContext | undefined;
+	readonly usedUpRelays: string[];
 }
 
 async function resolveSendRouteWithInputs(
@@ -165,7 +168,11 @@ async function resolveSendRouteWithInputs(
 		precomputed ? precomputed.mix : mixContextFor(ctx, routeConfig, addressContext, resolvedCell),
 	]);
 
-	return { route: selectRouteFromFacts(facts, messageType, deliverability, mix), mix };
+	return {
+		route: selectRouteFromFacts(facts, messageType, deliverability, mix),
+		mix,
+		usedUpRelays: facts.usedUpRelays,
+	};
 }
 
 /**
@@ -188,22 +195,24 @@ export async function loadSendRouteFacts(
 	// Only campaigns stop short of the quota, so only their route needs to know.
 	const limits = messageType === 'campaign' ? await ctx.db.query('relayLimits').collect() : []; // bounded: at most one row per provider kind
 	const now = Date.now();
-	const hasNoRoom = (h: Doc<'providerHealth'>) =>
-		isCampaignQuotaUsed(
-			limits.find((row) => row.providerType === h.providerType) ?? null,
-			h.sentByHour,
-			now
-		);
-	const healthStatuses: ProviderHealthStatus[] = healthRecords.map((h) => ({
-		providerType: h.providerType,
-		status: hasNoRoom(h) ? 'down' : routableHealthStatus(h, now),
-		successRate: h.successRate,
-	}));
+	const usedUpRelays = relaysWithoutCampaignRoom(limits, healthRecords, now);
+	const healthStatuses: ProviderHealthStatus[] = healthRecords
+		.filter((h) => !usedUpRelays.includes(h.providerType))
+		.map((h) => ({
+			providerType: h.providerType,
+			status: routableHealthStatus(h, now),
+			successRate: h.successRate,
+		}));
+	// Named even without a health row: another sender can use up the account
+	// before this deployment has sent anything through it.
+	for (const providerType of usedUpRelays) {
+		healthStatuses.push({ providerType, status: 'down', successRate: 1 });
+	}
 	// TOTAL over the ENABLED entries of `routeConfig.providers` + the env default
 	// — see the invariant on `SendRouteFacts.readyKinds` before narrowing this.
 	const readyKinds = await readySendProviderKinds(ctx, routeConfig);
 
-	return { routeConfig, healthStatuses, readyKinds };
+	return { routeConfig, healthStatuses, readyKinds, usedUpRelays };
 }
 
 /**
@@ -334,6 +343,8 @@ export async function resolveLastMileRoutePlanFromDb(
 	 * same reason as `relayReturnPathHost`.
 	 */
 	requireDkimSignature: boolean;
+	/** See `SendRouteFacts`. Absent when the message is deferred anyway. */
+	usedUpRelays?: string[];
 }> {
 	const now = addressContext.now ?? Date.now();
 	const requireDkimSignature = await isDkimSignatureRequired(ctx, addressContext.from);
@@ -396,6 +407,7 @@ export async function resolveLastMileRoutePlanFromDb(
 		return {
 			route,
 			baseRoute,
+			usedUpRelays: resolution.usedUpRelays,
 			isMtaGoverned: isHybrid || baseRoute?.providerType === OWN_ARM_TRANSPORT_KIND,
 			relayReturnPathHost,
 			requireDkimSignature,

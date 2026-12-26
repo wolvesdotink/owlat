@@ -654,6 +654,11 @@ describe('dispatchGovernedEmail', () => {
 
 	describe('a relay account with known limits', () => {
 		const TAKE_SLOT = getFunctionName(internal.delivery.relayPacing.takeSlot);
+		const REFRESH = getFunctionName(internal.delivery.relayPacing.refreshAccount);
+		const calls = (name: string) =>
+			runMutation.mock.calls
+				.filter(([ref]) => getFunctionName(ref) === name)
+				.map(([, args]) => args);
 		const slotIs = (slot: () => unknown) =>
 			runMutation.mockImplementation(async (ref) =>
 				getFunctionName(ref) === TAKE_SLOT ? slot() : { token: 'reentry-token', ok: true }
@@ -681,14 +686,18 @@ describe('dispatchGovernedEmail', () => {
 		});
 
 		it.each([
-			{ slot: { kind: 'hold', reason: 'quota' }, hold: 'relay_quota_used', wait: 3_600_000 },
-			{
-				slot: { kind: 'hold', reason: 'rate', retryAfterMs: 90_000 },
-				hold: 'relay_throttled',
-				wait: 90_000,
-			},
-		])('holds the send as $hold without asking the relay', async ({ slot, hold, wait }) => {
-			slotIs(() => slot);
+			{ isRelayQuotaUsed: true, hold: 'relay_quota_used', wait: 3_600_000 },
+			{ isRelayQuotaUsed: undefined, hold: 'relay_throttled', wait: 90_000 },
+		])('holds the send as $hold without asking the relay', async (row) => {
+			const { isRelayQuotaUsed, hold, wait } = row;
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+				isRelayQuotaUsed,
+			});
+			slotIs(() => ({ kind: 'hold', retryAfterMs: 90_000 }));
 			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({
 				kind: 'deferred',
 				hold,
@@ -698,6 +707,19 @@ describe('dispatchGovernedEmail', () => {
 				retryState: { attempt: 1 },
 			});
 			expect(sendProviderDispatch).not.toHaveBeenCalled();
+			// The held campaign still has the account read again, and takes no slot.
+			expect(calls(REFRESH)).toHaveLength(isRelayQuotaUsed ? 1 : 0);
+			expect(calls(TAKE_SLOT)).toHaveLength(isRelayQuotaUsed ? 0 : 1);
+		});
+
+		it.each([
+			{ messageType: 'campaign' as const, stream: 'campaign' },
+			{ messageType: 'transactional' as const, stream: 'transactional' },
+			{ messageType: 'automation' as const, stream: 'transactional' },
+		])('takes a $stream slot for $messageType mail', async ({ messageType, stream }) => {
+			slotIs(() => ({ kind: 'go', waitMs: 0 }));
+			await dispatchGovernedEmail(ctx, { ...baseRequest, messageType });
+			expect(calls(TAKE_SLOT)).toEqual([{ providerType: 'ses', stream }]);
 		});
 
 		it('hands the message over once its slot has come', async () => {
@@ -714,6 +736,7 @@ describe('dispatchGovernedEmail', () => {
 				throw new Error('write conflict');
 			});
 			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({ kind: 'accepted' });
+			expect(calls(TAKE_SLOT)).toHaveLength(1);
 		});
 
 		it('takes no slot for the built-in MTA, which paces itself', async () => {
@@ -724,8 +747,9 @@ describe('dispatchGovernedEmail', () => {
 				organizationId: 'org-1',
 				routingLease: 'lease-1',
 			});
-			slotIs(() => ({ kind: 'hold', reason: 'quota' }));
+			slotIs(() => ({ kind: 'hold', retryAfterMs: 90_000 }));
 			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({ kind: 'accepted' });
+			expect(calls(TAKE_SLOT)).toHaveLength(0);
 		});
 	});
 

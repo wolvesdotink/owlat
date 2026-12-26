@@ -8,7 +8,6 @@
  */
 import { api } from '@owlat/api';
 import type { FunctionReturnType } from 'convex/server';
-import { formatNumber, formatPercentage, formatRelativeTime } from '~/utils/formatters';
 import { GaugeIcon } from '@coolicons/vue';
 
 type Relay = FunctionReturnType<typeof api.delivery.relayLimitSettings.list>['relays'][number];
@@ -17,6 +16,7 @@ type LimitField = keyof Relay['entered'];
 const FIELDS: LimitField[] = ['maxPerSecond', 'maxPer24Hours'];
 
 const { t } = useI18n();
+const { formatNumber, formatPercentage, formatRelativeTime } = useFormat();
 
 const {
 	data: settings,
@@ -78,6 +78,11 @@ function quotaSummary(relay: Relay): string {
 				max: formatNumber(relay.maxPer24Hours),
 			});
 }
+
+/** An entered value below what the account reports: the numbers shown are not the account's. */
+const isLowered = (relay: Relay) =>
+	relay.readAt !== null &&
+	FIELDS.some((field) => relay.entered[field] !== null && relay.entered[field] === relay[field]);
 
 function sourceNote(relay: Relay): string {
 	const provider = relay.label;
@@ -170,6 +175,9 @@ function sourceNote(relay: Relay): string {
 					data-testid="relay-limits-source"
 				>
 					{{ sourceNote(relay) }}
+					<template v-if="isLowered(relay)">
+						{{ t('components.delivery.relayLimitsCard.source.lowered') }}
+					</template>
 				</p>
 
 				<form

@@ -13,11 +13,12 @@ import { throwInvalidInput } from '../_utils/errors';
 import {
 	accountUsage,
 	CAMPAIGN_SHARE,
+	currentAccount,
 	effectiveRelayLimits,
 } from '../lib/sendProviders/accountLimits';
 import { isSendProviderKind, sendProviderCatalogEntry } from '../lib/sendProviders/catalog';
 import { configuredRelayKinds } from './relayConfiguration';
-import { providerHealthRow, relayLimitsRow } from './relayPacing';
+import { providerHealthRow, relayLimitsRow, saveRelayLimits } from './relayPacing';
 
 const BOUNDS = {
 	maxPerSecond: { min: 1, max: 1_000 },
@@ -40,7 +41,7 @@ export const list = adminQuery({
 				providerType,
 				label: entry.label,
 				isReadFromAccount: entry.reportsAccountLimits === true,
-				readAt: row?.account?.readAt ?? null,
+				readAt: currentAccount(row, now)?.readAt ?? null,
 				hasReadFailed: row?.readFailedAt !== undefined,
 				maxPerSecond: maxPerSecond ?? null,
 				maxPer24Hours: maxPer24Hours ?? null,
@@ -69,7 +70,10 @@ export const update = authedMutation({
 			'Only owners and admins can change the sending limits of a delivery provider'
 		);
 		const { providerType } = args;
-		if (!(await configuredRelayKinds(ctx)).includes(providerType)) {
+		if (
+			!isSendProviderKind(providerType) ||
+			!(await configuredRelayKinds(ctx)).includes(providerType)
+		) {
 			throwInvalidInput('This delivery provider is not in use');
 		}
 		for (const field of ['maxPerSecond', 'maxPer24Hours'] as const) {
@@ -85,9 +89,7 @@ export const update = authedMutation({
 			updatedAt: Date.now(),
 			updatedBy: session.userId,
 		};
-		const row = await relayLimitsRow(ctx.db, providerType);
-		if (row) await ctx.db.patch(row._id, { operator });
-		else await ctx.db.insert('relayLimits', { providerType, operator });
+		await saveRelayLimits(ctx, providerType, { operator });
 		await recordAuditLog(ctx, {
 			userId: session.userId,
 			action: 'settings.relay_limits_updated',

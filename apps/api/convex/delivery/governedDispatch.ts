@@ -23,7 +23,6 @@ import {
 	isRetryableErrorCode,
 	LOCAL_DEFER_MS,
 	namesUsedUpQuota,
-	QUOTA_RETRY_AFTER_MS,
 	RETRY_AFTER_MIN_MS,
 } from '../lib/sendProviders/errors';
 import { defaultSendTransportId } from '../lib/sendProviders/transports';
@@ -36,11 +35,11 @@ import {
 } from './workerEnvelope';
 import { heldRetryMs } from './sendRetryPlan';
 import type { DeliveryHold, SendWorkerOutcome } from './workerOutcome';
-import type { RelaySlot } from './relayPacing';
+import { waitForRelaySlot } from './relaySlot';
 import type { Id } from '../_generated/dataModel';
 import { recordSendResponseRefusal } from '../webhooks/providerSuppression';
 import { mintCorrelationId } from '@owlat/shared/correlation';
-import { logEvent, logWarn } from '../lib/runtimeLog';
+import { logEvent } from '../lib/runtimeLog';
 
 /**
  * The durable reference this dispatch is bound to.
@@ -154,30 +153,6 @@ export function governedIdempotencyKey(sendRef: DispatchRef | undefined): string
 	return sendRef
 		? `${sendRef.kind === 'seedProbe' ? 'probe' : 'send'}_${sendRef.id}`
 		: `legacy_${crypto.randomUUID()}`;
-}
-
-/**
- * The relay's answer to a message it would have to refuse, asked beforehand
- * (`relayPacing.ts`). Pacing only saves refusals, so a failure to take a slot
- * (a write conflict under load) sends the message as if the account had no limits.
- */
-async function takeRelaySlot(
-	ctx: ActionCtx,
-	providerType: string,
-	messageType: GovernedMessageType
-): Promise<RelaySlot> {
-	try {
-		return await ctx.runMutation(internal.delivery.relayPacing.takeSlot, {
-			providerType,
-			stream: messageType === 'campaign' ? 'campaign' : 'transactional',
-		});
-	} catch (error) {
-		logWarn('relay slot could not be taken; sending unpaced', {
-			providerType,
-			error: error instanceof Error ? error.message : 'unknown',
-		});
-		return { kind: 'go', waitMs: 0 };
-	}
 }
 
 /**
@@ -351,15 +326,13 @@ export async function dispatchGovernedEmail(
 		retryState: nextRetryState(retryState, { isPolicyHold: true }),
 	});
 	if (!transportTakesCustody) {
-		const slot = await takeRelaySlot(ctx, providerKind, request.messageType);
-		if (slot.kind === 'hold') {
-			return transportHold({
-				hold: slot.reason === 'quota' ? 'relay_quota_used' : 'relay_throttled',
-				retryAfterMs: slot.reason === 'quota' ? QUOTA_RETRY_AFTER_MS : slot.retryAfterMs,
-				providerType: providerKind,
-			});
-		}
-		if (slot.waitMs > 0) await new Promise((resolve) => setTimeout(resolve, slot.waitMs));
+		const wait = await waitForRelaySlot(
+			ctx,
+			providerKind,
+			request.messageType,
+			routing.isRelayQuotaUsed === true
+		);
+		if (wait) return transportHold({ ...wait, providerType: providerKind });
 	}
 	const dispatched = await sendProviderDispatch(
 		ctx,

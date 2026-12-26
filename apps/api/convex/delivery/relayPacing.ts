@@ -15,7 +15,8 @@
 import { v } from 'convex/values';
 import { SECOND, type RateLimitConfig } from '@convex-dev/rate-limiter';
 import { internal } from '../_generated/api';
-import type { DatabaseReader } from '../_generated/server';
+import type { Doc } from '../_generated/dataModel';
+import type { DatabaseReader, MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { rateLimiter } from '../lib/rateLimiter';
 import { messageStreamValidator } from '../lib/validators/relayWait';
@@ -24,7 +25,6 @@ import {
 	CAMPAIGN_SHARE,
 	effectiveRelayLimits,
 	isAccountReadDue,
-	isCampaignQuotaUsed,
 	sentInLast24Hours,
 } from '../lib/sendProviders/accountLimits';
 import { isSendProviderKind, sendProviderCatalogEntry } from '../lib/sendProviders/catalog';
@@ -37,10 +37,7 @@ const MAX_SLOT_WAIT_SECONDS = 30;
 /** Slots per second one bucket document takes without write conflicts. */
 const SLOTS_PER_SHARD = 50;
 
-export type RelaySlot =
-	| { kind: 'go'; waitMs: number }
-	| { kind: 'hold'; reason: 'quota' }
-	| { kind: 'hold'; reason: 'rate'; retryAfterMs: number };
+export type RelaySlot = { kind: 'go'; waitMs: number } | { kind: 'hold'; retryAfterMs: number };
 
 /** A capacity of one spreads the sends evenly: a full bucket would double the first second. */
 function slotConfig(perSecond: number): RateLimitConfig {
@@ -66,51 +63,100 @@ export const providerHealthRow = (db: DatabaseReader, providerType: string) =>
 		.withIndex('by_provider_type', (q) => q.eq('providerType', providerType))
 		.first();
 
-/** May this message go to the relay, and after how long? */
+/**
+ * Store limits of an account. A changed rate starts with empty buckets: the
+ * slots reserved at a faster rate would take minutes to work off at a slower one.
+ */
+export async function saveRelayLimits(
+	ctx: MutationCtx,
+	providerType: string,
+	change: Partial<Doc<'relayLimits'>>
+): Promise<void> {
+	const now = Date.now();
+	const row = await relayLimitsRow(ctx.db, providerType);
+	if (row) await ctx.db.patch(row._id, change);
+	else await ctx.db.insert('relayLimits', { ...change, providerType });
+	const saved = await relayLimitsRow(ctx.db, providerType);
+	if (
+		effectiveRelayLimits(row, now).maxPerSecond === effectiveRelayLimits(saved, now).maxPerSecond
+	) {
+		return;
+	}
+	for (const name of ['relayCampaignSlot', 'relaySlot']) {
+		await rateLimiter.reset(ctx, name, { key: providerType });
+	}
+}
+
+async function readAccountWhenDue(
+	ctx: MutationCtx,
+	providerType: string,
+	row: Doc<'relayLimits'> | null,
+	now: number
+): Promise<void> {
+	if (
+		!isSendProviderKind(providerType) ||
+		!sendProviderCatalogEntry(providerType).reportsAccountLimits ||
+		!isAccountReadDue(row, now)
+	) {
+		return;
+	}
+	// Claimed here, so the sends that follow do not ask as well.
+	if (row) await ctx.db.patch(row._id, { lastReadAt: now });
+	else await ctx.db.insert('relayLimits', { providerType, lastReadAt: now });
+	await ctx.scheduler.runAfter(0, internal.delivery.relayAccountRead.read, { providerType });
+}
+
+/**
+ * For a campaign held for its quota, which takes no slot. With only such mail
+ * waiting, nothing else would notice that the account has room again.
+ */
+export const refreshAccount = internalMutation({
+	args: { providerType: v.string() },
+	handler: async (ctx, { providerType }): Promise<null> => {
+		const row = await relayLimitsRow(ctx.db, providerType);
+		await readAccountWhenDue(ctx, providerType, row, Date.now());
+		return null;
+	},
+});
+
+/**
+ * When may this message go to the relay? The 24 hour quota is not answered here
+ * but by the routing query: every accepted send writes the health row it is
+ * counted on, so reading that row would conflict with the sends paced here.
+ */
 export const takeSlot = internalMutation({
 	args: { providerType: v.string(), stream: messageStreamValidator },
 	handler: async (ctx, { providerType, stream }): Promise<RelaySlot> => {
 		const now = Date.now();
 		const row = await relayLimitsRow(ctx.db, providerType);
-		if (
-			isSendProviderKind(providerType) &&
-			sendProviderCatalogEntry(providerType).reportsAccountLimits &&
-			isAccountReadDue(row, now)
-		) {
-			// Claimed here, so the sends that follow do not ask as well.
-			if (row) await ctx.db.patch(row._id, { lastReadAt: now });
-			else await ctx.db.insert('relayLimits', { providerType, lastReadAt: now });
-			await ctx.scheduler.runAfter(0, internal.delivery.relayAccountRead.read, { providerType });
-		}
-
-		const { maxPerSecond, maxPer24Hours } = effectiveRelayLimits(row, now);
-		if (stream === 'campaign' && maxPer24Hours !== undefined) {
-			const health = await providerHealthRow(ctx.db, providerType);
-			if (isCampaignQuotaUsed(row, health?.sentByHour, now)) {
-				return { kind: 'hold', reason: 'quota' };
-			}
-		}
+		await readAccountWhenDue(ctx, providerType, row, now);
+		const { maxPerSecond } = effectiveRelayLimits(row, now);
 		if (maxPerSecond === undefined) return { kind: 'go', waitMs: 0 };
+
+		const shared = {
+			key: providerType,
+			config: slotConfig(maxPerSecond),
+			reserve: true,
+		};
+		// Asked before a campaign takes a slot of its own, which would be lost if the
+		// shared bucket then refused.
+		const room = await rateLimiter.check(ctx, 'relaySlot', shared);
+		if (!room.ok) return { kind: 'hold', retryAfterMs: room.retryAfter };
 
 		let waitMs = 0;
 		// Campaign mail takes a slot in its own, slower bucket first. That one keeps
 		// the shared bucket from filling up with campaign mail.
-		const buckets =
-			stream === 'campaign'
-				? [
-						{ name: 'relayCampaignSlot', perSecond: maxPerSecond * CAMPAIGN_SHARE },
-						{ name: 'relaySlot', perSecond: maxPerSecond },
-					]
-				: [{ name: 'relaySlot', perSecond: maxPerSecond }];
-		for (const { name, perSecond } of buckets) {
-			const slot = await rateLimiter.limit(ctx, name, {
-				key: providerType,
-				config: slotConfig(perSecond),
-				reserve: true,
+		if (stream === 'campaign') {
+			const slot = await rateLimiter.limit(ctx, 'relayCampaignSlot', {
+				...shared,
+				config: slotConfig(maxPerSecond * CAMPAIGN_SHARE),
 			});
-			if (!slot.ok) return { kind: 'hold', reason: 'rate', retryAfterMs: slot.retryAfter };
-			waitMs = Math.max(waitMs, slot.retryAfter ?? 0);
+			if (!slot.ok) return { kind: 'hold', retryAfterMs: slot.retryAfter };
+			waitMs = slot.retryAfter ?? 0;
 		}
+		const slot = await rateLimiter.limit(ctx, 'relaySlot', shared);
+		if (!slot.ok) return { kind: 'hold', retryAfterMs: slot.retryAfter };
+		waitMs = Math.max(waitMs, slot.retryAfter ?? 0);
 		return { kind: 'go', waitMs: Math.ceil(waitMs) };
 	},
 });
@@ -123,15 +169,13 @@ export const recordAccountRead = internalMutation({
 	},
 	handler: async (ctx, { providerType, reading }): Promise<null> => {
 		const now = Date.now();
-		const row = await relayLimitsRow(ctx.db, providerType);
-		if (!row) return null;
 		if (reading === null) {
-			await ctx.db.patch(row._id, { readFailedAt: now });
+			await saveRelayLimits(ctx, providerType, { readFailedAt: now });
 			return null;
 		}
 		const health = await providerHealthRow(ctx.db, providerType);
 		const { sentLast24Hours, ...limits } = reading;
-		await ctx.db.patch(row._id, {
+		await saveRelayLimits(ctx, providerType, {
 			account: {
 				...limits,
 				sentElsewhere: Math.max(0, sentLast24Hours - sentInLast24Hours(health?.sentByHour, now)),

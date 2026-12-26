@@ -582,6 +582,7 @@ import type * as delivery_relayLimitSettings from "../delivery/relayLimitSetting
 import type * as delivery_relayPacing from "../delivery/relayPacing.js";
 import type * as delivery_relayReturnPath from "../delivery/relayReturnPath.js";
 import type * as delivery_relayReturnPathProbe from "../delivery/relayReturnPathProbe.js";
+import type * as delivery_relaySlot from "../delivery/relaySlot.js";
 import type * as delivery_relayWaits from "../delivery/relayWaits.js";
 import type * as delivery_routingReentry from "../delivery/routingReentry.js";
 import type * as delivery_routingReentryToken from "../delivery/routingReentryToken.js";
@@ -2840,6 +2841,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/relayPacing": typeof delivery_relayPacing;
 	"delivery/relayReturnPath": typeof delivery_relayReturnPath;
 	"delivery/relayReturnPathProbe": typeof delivery_relayReturnPathProbe;
+	"delivery/relaySlot": typeof delivery_relaySlot;
 	"delivery/relayWaits": typeof delivery_relayWaits;
 	"delivery/routingReentry": typeof delivery_routingReentry;
 	"delivery/routingReentryToken": typeof delivery_routingReentryToken;

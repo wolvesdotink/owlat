@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import { useFormat } from '~/composables/useFormat';
 import RelayLimitsCard from '../RelayLimitsCard.vue';
 
 const relay = {
@@ -30,6 +31,7 @@ beforeEach(() => {
 	run.mockReset();
 	run.mockResolvedValue({ ok: true, result: null });
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
+	vi.stubGlobal('useFormat', useFormat);
 	vi.stubGlobal('useOrganizationQuery', () => ({
 		data: ref({ relays, bounds, campaignShare: 0.9 }),
 		error: ref(null),
@@ -69,6 +71,13 @@ describe('RelayLimitsCard', () => {
 		expect(text(card, 'rate')).toBe('Up to 14');
 		expect(text(card, 'quota')).toBe('1,200 of 50,000 used');
 		expect(text(card, 'source')).toContain('Read from your Amazon SES account');
+		expect(text(card, 'source')).not.toContain('entered here');
+	});
+
+	it('says so when an entered limit is below what the account reports', () => {
+		const lowered = { maxPerSecond: 5, entered: { maxPerSecond: 5, maxPer24Hours: null } };
+		relays = [{ ...relay, readAt: Date.now(), ...lowered }];
+		expect(text(mountCard(), 'source')).toContain('A lower limit entered here applies.');
 	});
 
 	it.each([

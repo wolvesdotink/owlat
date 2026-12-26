@@ -59,6 +59,8 @@ interface LastMileRoutingReady {
 	 * `delivery/dkimSignatureRequirement.ts`. Answered by the same routing query.
 	 */
 	requireDkimSignature?: boolean;
+	/** Campaigns have used up their part of this relay's 24 hour quota. */
+	isRelayQuotaUsed?: boolean;
 }
 
 export interface LastMileRoutingDeferred {
@@ -135,9 +137,12 @@ export async function resolveLastMileRouting(
 		...(input.sendId !== undefined ? { sendId: input.sendId } : {}),
 	});
 	const result = await routeFromPlan(ctx, input, plan);
-	return result.kind === 'ready' && plan.requireDkimSignature
-		? { ...result, requireDkimSignature: true }
-		: result;
+	if (result.kind !== 'ready') return result;
+	return {
+		...result,
+		...(plan.requireDkimSignature ? { requireDkimSignature: true } : {}),
+		...(plan.usedUpRelays?.includes(result.providerKind) ? { isRelayQuotaUsed: true } : {}),
+	};
 }
 
 type LastMileRoutePlan = Awaited<ReturnType<typeof resolveLastMileRoutePlanFromDb>>;

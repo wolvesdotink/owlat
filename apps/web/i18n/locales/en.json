@@ -3828,6 +3828,7 @@
 					"manual": "Owlat can't read the limits of {provider}. Enter what your plan allows.",
 					"pending": "Owlat reads these limits from your {provider} account when it next sends mail.",
 					"read": "Read from your {provider} account {time}.",
+					"lowered": "A lower limit entered here applies.",
 					"failed": "Owlat could not read the limits from your {provider} account. Check that its key may read them (for Amazon SES: ses:GetSendQuota), or enter them here."
 				},
 				"formHint": "Leave a field empty for no limit.",

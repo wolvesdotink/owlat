@@ -56,7 +56,8 @@ export function sentInLast24Hours(sentByHour: HourlyCounts, now: number): number
 	return recentHours(sentByHour, now).reduce((sum, { count }) => sum + count, 0);
 }
 
-function currentAccount(row: LimitsRow, now: number) {
+/** What the account reported last, while that still counts. */
+export function currentAccount(row: LimitsRow, now: number) {
 	const account = row?.account;
 	return account && now - account.readAt < ACCOUNT_MAX_AGE_MS ? account : undefined;
 }
@@ -91,6 +92,19 @@ export function isCampaignQuotaUsed(
 		maxPer24Hours !== undefined &&
 		accountUsage(row, sentByHour, now) >= maxPer24Hours * CAMPAIGN_SHARE
 	);
+}
+
+/** The relays whose account has no room for campaigns now. */
+export function relaysWithoutCampaignRoom(
+	limits: readonly Doc<'relayLimits'>[],
+	health: readonly Doc<'providerHealth'>[],
+	now: number
+): string[] {
+	const sentBy = (providerType: string) =>
+		health.find((record) => record.providerType === providerType)?.sentByHour;
+	return limits
+		.filter((row) => isCampaignQuotaUsed(row, sentBy(row.providerType), now))
+		.map((row) => row.providerType);
 }
 
 /** Is it time to ask the provider for the account's limits again? */
