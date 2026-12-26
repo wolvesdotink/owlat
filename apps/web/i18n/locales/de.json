@@ -19698,7 +19698,8 @@
 			"domainInvalid": "Gib eine gültige Domain ein, z. B. example.com",
 			"domainRequired": "Gib deine Domain ein",
 			"returnPathInvalid": "Verwende ein einzelnes Label wie bounce (Buchstaben, Ziffern, Bindestriche)",
-			"subdomainInvalid": "Verwende Buchstaben, Ziffern und Bindestriche (z. B. mail oder post)"
+			"subdomainInvalid": "Verwende Buchstaben, Ziffern und Bindestriche (z. B. mail oder post)",
+			"zoneCheckOperation": "Prüfen, ob eine Domain existiert"
 		},
 		"useAiProviderForm": {
 			"embeddingKeyRequired": "{provider} benötigt einen API-Schlüssel.",
@@ -20440,6 +20441,9 @@
 				"mode": "Ziele",
 				"review": "Prüfen"
 			}
+		},
+		"useSpfCoexistence": {
+			"operation": "Veröffentlichten SPF-Eintrag nachschlagen"
 		},
 		"useThreadDetail": {
 			"approveDraft": "Entwurf freigeben",

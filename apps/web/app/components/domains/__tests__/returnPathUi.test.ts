@@ -40,10 +40,7 @@ function mountForm() {
 
 describe('AddDomainForm — Advanced return-path disclosure', () => {
 	beforeEach(() => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => ({ ok: false, json: async () => ({}) }))
-		);
+		vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn(async () => ({ ok: false })) }));
 	});
 
 	it('hides the return-path section by default', () => {

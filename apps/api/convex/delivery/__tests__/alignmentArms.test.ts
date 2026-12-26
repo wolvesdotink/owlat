@@ -40,6 +40,14 @@ vi.mock('../../lib/sessionOrganization', async () => {
 	};
 });
 
+const resolveTxt = vi.hoisted(() => vi.fn<(name: string) => Promise<string[][]>>());
+vi.mock('node:dns/promises', async () => ({
+	...(await vi.importActual<object>('node:dns/promises')),
+	Resolver: vi.fn(function () {
+		return { resolveTxt };
+	}),
+}));
+
 const NOW = 1_800_000_000_000;
 const POOL_IP = '203.0.113.10';
 
@@ -385,5 +393,53 @@ describe('the wizard read and the sweep build the SAME arms', () => {
 		const target = swept.targets.find((entry) => entry.domain === 'acme.com');
 		expect(target).toBeDefined();
 		expect(wizard).toEqual(target);
+	});
+});
+
+describe('checkAlignmentNow', () => {
+	const published: Record<string, string> = {
+		'acme.com': `v=spf1 ip4:${POOL_IP} include:amazonses.com ~all`,
+		'_dmarc.acme.com': 'v=DMARC1; p=reject',
+		'owlat._domainkey.acme.com': 'v=DKIM1; k=rsa; p=OWNKEY',
+		'ses-token-1._domainkey.acme.com': 'v=DKIM1; k=rsa; p=RELAYKEY',
+	};
+	const noSuchName = () => Promise.reject(Object.assign(new Error(), { code: 'ENOTFOUND' }));
+	const check = (t: TestConvex<typeof schema>, domain: string) =>
+		t.action(api.delivery.alignmentPreflightGather.checkAlignmentNow, { domain });
+
+	afterEach(() => {
+		resolveTxt.mockReset();
+	});
+
+	it('checks both arms of the domain against live DNS and stores nothing', async () => {
+		stubTransportEnv();
+		resolveTxt.mockImplementation(async (name) =>
+			published[name] ? [[published[name]]] : noSuchName()
+		);
+		const t = convexTest(schema, modules);
+		await seedDomain(t, { domain: 'acme.com', sesIdentity: true });
+		await seedRelayRoute(t, 'ses');
+
+		expect((await check(t, 'acme.com'))?.verdict).toBe('aligned');
+		expect(resolveTxt.mock.calls.map(([name]) => name).sort()).toEqual(
+			Object.keys(published).sort()
+		);
+		const stored = await t.run((ctx) => ctx.db.query('deliverabilityAlignmentStates').collect());
+		expect(stored).toEqual([]);
+	});
+
+	it('passes a domain without a second transport', async () => {
+		stubTransportEnv();
+		resolveTxt.mockImplementation(noSuchName);
+		const t = convexTest(schema, modules);
+		await seedDomain(t, { domain: 'acme.com' });
+		expect((await check(t, 'acme.com'))?.verdict).toBe('single_arm');
+	});
+
+	it('looks up nothing for a domain that is not one of ours', async () => {
+		stubTransportEnv();
+		const t = convexTest(schema, modules);
+		expect(await check(t, 'elsewhere.example')).toBeNull();
+		expect(resolveTxt).not.toHaveBeenCalled();
 	});
 });

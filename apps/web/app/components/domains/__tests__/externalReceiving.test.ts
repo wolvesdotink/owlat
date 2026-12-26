@@ -59,11 +59,6 @@ beforeEach(() => {
 	mxVerdict = null;
 	backendCalls.length = 0;
 	toasts.length = 0;
-	// The domain-field blur fires a fail-soft DoH NS lookup; keep tests offline.
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async () => ({ ok: false, json: async () => ({}) }))
-	);
 });
 
 // ---------------------------------------------------------------------------

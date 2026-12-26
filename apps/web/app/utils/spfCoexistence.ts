@@ -1,26 +1,22 @@
 /**
- * SPF coexistence hint (Settings → Domains + the desktop setup wizard).
+ * SPF coexistence hint for the desktop setup wizard.
  *
- * RFC 7208 §3.2 allows exactly ONE `v=spf1` record per host — a second one is a
- * PermError that breaks SPF for every sender at that host. So when a domain
- * already publishes an SPF record (e.g. it already sends through Google
- * Workspace), the SPF value we ask the operator to publish must be *merged*
- * into the existing record rather than added alongside it.
+ * RFC 7208 §3.2 allows exactly ONE `v=spf1` record per host, so an SPF value for
+ * a domain that already publishes one must be *merged* into it rather than added
+ * alongside it.
  *
- * This module resolves the domain's live TXT records over DNS-over-HTTPS (the
- * shared `dohQuery` helper — Convex/browser can't use the Node `dns` module)
- * and, when a foreign SPF record is found, computes the single merged record to
- * suggest. The merge itself is the shared, unit-tested `@owlat/shared/spf`
- * helper so the FE hint and the backend verifier fold mechanisms identically.
+ * The wizard runs before the server it installs exists, so it resolves the live
+ * TXT records itself, over DNS-over-HTTPS. The web build's content security
+ * policy blocks that request, and it would tell a third party which domain is
+ * being set up. Anything with a backend asks `domains.setupLookups` instead.
  *
  * Fail-soft by design: any network / parse error resolves to `null` (publish
- * ours as-is) — a DoH hiccup must never block the DNS panel.
+ * ours as-is), because a DoH hiccup must never block the DNS records.
  */
-import { isSpfRecord, mergeSpfRecords } from '@owlat/shared/spf';
+import { suggestSpfMerge, type SpfCoexistenceSuggestion } from '@owlat/shared/spf';
 import { dohQuery, DNS_TYPE_TXT } from './doh';
 
-/** The existing foreign SPF record and the single merged record to publish. */
-export type SpfCoexistenceSuggestion = { existing: string; merged: string };
+export type { SpfCoexistenceSuggestion };
 
 /**
  * Unwrap a DoH TXT `data` value. Cloudflare returns the TXT payload as one or
@@ -49,34 +45,12 @@ export async function fetchSpfRecords(domain: string): Promise<string[]> {
 }
 
 /**
- * Suggest a single merged SPF record when the domain already publishes a
- * foreign one that our value would collide with. Returns:
- *
- *  - `null` when no SPF record exists (safe to publish ours as-is), or when the
- *    existing record already carries every mechanism of ours and its only `all`,
- *    at its end, is `~all` or `-all` (no change), or on any lookup/parse error
- *    (fail-soft).
- *  - `{ existing, merged }` otherwise — `merged` folds our mechanisms into the
- *    existing record and gives it an ending our own SPF check accepts.
+ * The merged SPF record to suggest for `domain`, or `null` when there is nothing
+ * to merge. A failed lookup reads as "nothing published".
  */
 export async function computeSpfSuggestion(
 	domain: string,
 	ourSpfValue: string
 ): Promise<SpfCoexistenceSuggestion | null> {
-	try {
-		const txtRecords = await fetchSpfRecords(domain);
-		const existing = txtRecords.find((value) => isSpfRecord(value));
-		if (!existing) return null;
-
-		// `mergeSpfRecords` returns the whitespace-normalised existing record when
-		// it changes nothing — so a merge that equals it means the record is
-		// already merged.
-		const normalizedExisting = existing.trim().replace(/\s+/g, ' ');
-		const merged = mergeSpfRecords(existing, ourSpfValue);
-		if (merged === normalizedExisting) return null;
-
-		return { existing: normalizedExisting, merged };
-	} catch {
-		return null;
-	}
+	return suggestSpfMerge(await fetchSpfRecords(domain), ourSpfValue);
 }

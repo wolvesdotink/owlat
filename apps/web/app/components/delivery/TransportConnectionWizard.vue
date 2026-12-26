@@ -19,8 +19,8 @@
  *   4. return path → the recorded capability. Informational, never blocking.
  *
  * The DECISION logic is pure and lives in `~/utils/transportWizard`; the DNS
- * gather is `~/utils/transportAlignmentProbe`. This file is the shell: the step
- * rail, focus management and the live-DNS check.
+ * lookups run in `delivery.alignmentPreflightGather.checkAlignmentNow`. This
+ * file is the shell: the step rail, focus management and the call to that check.
  *
  * Accessibility: one `<h3>` per step, focused on every transition so a screen
  * reader lands on the new step; an `aria-live` position announcement; the step
@@ -28,6 +28,7 @@
  * `role="alert"` region.
  */
 import { computed, nextTick, ref, useId, watch } from 'vue';
+import { api } from '@owlat/api';
 import type { AlignmentArm, ReferenceArmInput } from '@owlat/shared/deliverabilityAlignment';
 import {
 	RETURN_PATH_NO_REFERENCE_NOTE,
@@ -53,7 +54,6 @@ import {
 	type WizardFinding,
 	type WizardStepStatus,
 } from '~/utils/transportWizard';
-import { runAlignmentProbe } from '~/utils/transportAlignmentProbe';
 // Imported rather than left to Nuxt's component auto-import: these two are the
 // step's content, and a mount that silently resolves them to nothing renders a
 // wizard with no step 1 and no findings.
@@ -213,6 +213,17 @@ const alignmentFindingRows = ref<WizardFinding[]>([]);
 const alignmentSummary = ref('');
 const alignmentDegradedReason = ref('');
 
+const { run: checkAlignmentNow } = useBackendOperation(
+	api.delivery.alignmentPreflightGather.checkAlignmentNow,
+	{
+		label: () => t('components.delivery.transportConnectionWizard.checkAlignment'),
+		type: 'action',
+		// The step reports the outcome itself, in its own live region.
+		announce: false,
+		onError: () => true,
+	}
+);
+
 async function checkAlignment() {
 	const arms = props.alignmentArms;
 	if (!arms) return;
@@ -224,7 +235,13 @@ async function checkAlignment() {
 	// them and describe a result that is no longer on screen.
 	alignmentSummary.value = '';
 	try {
-		const result = await runAlignmentProbe(arms.ownArm, arms.reference, Date.now());
+		const checked = await checkAlignmentNow({ domain: arms.domain });
+		const result = checked.ok ? checked.result : null;
+		if (result === null) {
+			alignmentSummary.value = t('components.delivery.transportConnectionWizard.checkFailed');
+			setStatus('alignment', 'unknown');
+			return;
+		}
 		alignmentFindingRows.value = alignmentFindings(result);
 		alignmentDegradedReason.value = result.measurementDegradedReason ?? '';
 		alignmentSummary.value = t(alignmentVerdictSummary(result));

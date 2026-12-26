@@ -23,6 +23,8 @@ ALLOWLIST=(
 	"convex/domains/mtaStsVerify.ts|api.domains.mtaSts.getMtaStsGuidance"
 	"convex/domains/mtaStsVerify.ts|api.domains.mtaSts.getMtaStsPolicy"
 	"convex/mail/mailboxMoveActions.ts|api.mail.mailboxMove.moveStatus"
+	# The transport wizard's alignment step, which a signed-in member runs.
+	"convex/delivery/alignmentPreflightGather.ts|api.delivery.alignmentPreflight.getAlignmentArms"
 	# Mailbox actions a member triggers; the delegated function re-checks
 	# mailbox access on that member's session.
 	"convex/mail/mute.ts|api.mail.messageActions.move"

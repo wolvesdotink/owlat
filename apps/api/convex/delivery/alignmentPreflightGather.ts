@@ -30,15 +30,18 @@ import {
 	evaluateAlignmentPreflight,
 	type AlignmentArm,
 	type AlignmentDnsFacts,
+	type AlignmentPreflightResult,
 	type DnsTxtObservation,
+	type ReferenceArmInput,
 } from '@owlat/shared/deliverabilityAlignment';
 import { normalizeDomain } from '@owlat/shared';
 import { internalAction } from '../_generated/server';
-import { internal } from '../_generated/api';
+import { api, internal } from '../_generated/api';
+import { authedAction } from '../lib/authedFunctions';
 import { logWarn } from '../lib/runtimeLog';
 // Type-only: a `'use node'` module must not pull a query/mutation module into
 // its bundle, and a type import is erased at build time.
-import type { AlignmentSweepResult, AlignmentTarget } from './alignmentPreflight';
+import type { AlignmentSweepResult } from './alignmentPreflight';
 
 /** Per-lookup deadline, and how many times the resolver retries within it. */
 const ALIGNMENT_DNS_TIMEOUT_MS = 5_000;
@@ -136,7 +139,7 @@ function dkimRecordNames(arm: AlignmentArm): string[] {
 
 /** Gather every DNS fact one target needs. Bounded: 2 + one lookup per selector. */
 export async function gatherAlignmentDns(
-	target: AlignmentTarget,
+	target: { ownArm: AlignmentArm; reference: ReferenceArmInput },
 	deps: AlignmentDnsDeps = defaultDeps
 ): Promise<AlignmentDnsFacts> {
 	const fromDomain = normalizeDomain(target.ownArm.fromDomain);
@@ -151,6 +154,25 @@ export async function gatherAlignmentDns(
 	]);
 	return { fromDomainTxt, dmarcTxt, dkimTxt: Object.fromEntries(dkimEntries) };
 }
+
+/**
+ * The transport wizard's alignment step: one domain checked against live DNS
+ * now, with the arms, lookups and evaluator of the sweep. `null` when no
+ * verified domain has an own-MTA identity to compare. Records nothing; the
+ * sweep owns the stored verdict.
+ */
+// authz: any member, the floor of `getAlignmentArms`. Only a sending domain of
+// this organization has arms, so the caller cannot name another DNS name.
+export const checkAlignmentNow = authedAction({
+	args: { domain: v.string() },
+	handler: async (ctx, args): Promise<AlignmentPreflightResult | null> => {
+		const arms = await ctx.runQuery(api.delivery.alignmentPreflight.getAlignmentArms, args);
+		if (arms === null) return null;
+		const { ownArm, reference } = arms;
+		const dns = await gatherAlignmentDns({ ownArm, reference });
+		return evaluateAlignmentPreflight({ ownArm, reference, dns, checkedAt: Date.now() });
+	},
+});
 
 /**
  * Alignment re-verification sweep, run hourly so the shorter UNKNOWN retry

@@ -5,6 +5,7 @@ import {
 	mergeSpfRecords,
 	spfRecordHasExactIpMechanism,
 	spfTrailingAllQualifier,
+	suggestSpfMerge,
 } from '../spf';
 
 describe('isSpfRecord', () => {
@@ -123,6 +124,30 @@ describe('mergeSpfRecords', () => {
 		expect(
 			mergeSpfRecords('v=spf1 INCLUDE:amazonses.com ~all', 'v=spf1 include:amazonses.com ~all')
 		).toBe('v=spf1 INCLUDE:amazonses.com ~all');
+	});
+});
+
+describe('suggestSpfMerge', () => {
+	const OURS = 'v=spf1 include:amazonses.com ~all';
+
+	it('merges into the SPF record among the TXT values', () => {
+		expect(
+			suggestSpfMerge(['site-verification=abc', 'v=spf1  include:_spf.google.com ~all'], OURS)
+		).toEqual({
+			existing: 'v=spf1 include:_spf.google.com ~all',
+			merged: 'v=spf1 include:_spf.google.com include:amazonses.com ~all',
+		});
+	});
+
+	it('has nothing to suggest without an SPF record', () => {
+		expect(suggestSpfMerge([], OURS)).toBeNull();
+		expect(suggestSpfMerge(['site-verification=abc'], OURS)).toBeNull();
+	});
+
+	it('has nothing to suggest when the record already carries ours', () => {
+		expect(
+			suggestSpfMerge(['v=spf1 include:_spf.google.com  include:amazonses.com ~all'], OURS)
+		).toBeNull();
 	});
 });
 

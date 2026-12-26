@@ -9,13 +9,14 @@
  * callback, and gets back every binding the template needs.
  */
 import { useId } from 'vue';
+import { api } from '@owlat/api';
 import { trySplitZone, isDnsLabel } from '@owlat/shared';
+import { isFreemailDomain } from '@owlat/shared/freemailDomains';
 import type {
 	DomainReceivingMode,
 	ExternalReceivingProvider,
 } from '@owlat/shared/externalReceiving';
 import { DEFAULT_EXTERNAL_RECEIVING_PROVIDER } from '~/utils/externalReceivingLabels';
-import { isFreemailDomain, resolveNs } from '~/utils/domainPrecheck';
 import { useFormValidation, rules, type ValidationRule } from '~/composables/useFormValidation';
 
 /** Props accepted by AddDomainForm (all optional; the SFC supplies defaults). */
@@ -244,15 +245,24 @@ export function useAddDomainForm(
 		nsUnresolved.value = false;
 	});
 
-	// Fail-soft NS advisory on the registrable zone (the name that actually
-	// delegates NS). Never blocks; a lookup error stays silent.
+	// Advisory on the registrable zone (the name that actually delegates NS): it
+	// warns only when DNS says there is no such name. DNS may be mid-provisioning,
+	// so it never blocks, and a failed lookup stays silent.
+	const { run: checkZoneExists } = useBackendOperation(api.domains.setupLookups.checkZoneExists, {
+		label: () => t('shared.useAddDomainForm.zoneCheckOperation'),
+		type: 'action',
+		announce: false,
+		onError: () => true,
+	});
 	async function checkNs() {
 		nsUnresolved.value = false;
 		const zone = registrableZone.value;
 		if (!zone || isFreemail.value) return;
-		const resolves = await resolveNs(zone);
+		const result = await checkZoneExists({ domain: zone });
 		// Ignore a stale response if the zone changed while the lookup was in flight.
-		if (registrableZone.value === zone) nsUnresolved.value = resolves === false;
+		if (registrableZone.value === zone) {
+			nsUnresolved.value = result.ok && result.result === false;
+		}
 	}
 
 	function handleDomainBlur() {
