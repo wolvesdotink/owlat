@@ -112,8 +112,9 @@ describe('VERP addresses', () => {
 
 		it('(c) signed token round-trips back to the messageId', () => {
 			const verp = buildVerpAddress(messageId, 'bounces.test', KEY);
-			// Signed form carries a second `+`-delimited segment (the MAC).
-			expect(verp).toMatch(/^bounce\+[A-Za-z0-9_-]+\+[A-Za-z0-9_-]+@bounces\.test$/);
+			expect(verp).toMatch(
+				/^bounce\+s\+send_jh7abcdef0123456789\+[A-Za-z0-9_-]{14}@bounces\.test$/
+			);
 			expect(parseVerpAddress(verp, KEY)).toBe(messageId);
 		});
 	});

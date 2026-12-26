@@ -13,14 +13,20 @@
  * env/clock defaults it always had; Convex passes its key explicitly (direct
  * `process.env` reads are blocked outside `lib/env.ts`).
  *
- * Signed format:  bounce+{base64url(messageId)}+{hmac}@{returnPathDomain}
- *   hmac = base64url( HMAC-SHA256(base64url(id) || ':' || window, key) )[:MAC_LEN]
+ * Two signed forms, both verified by `parseVerpAddress`:
+ *   bounce+{base64url(messageId)}+{hmac}   relay sends (`buildVerpAddress`)
+ *   bounce+s+{messageId}+{hmac}            MTA sends (`buildShortVerpAddress`)
+ *   hmac = base64url( HMAC-SHA256(label || text || ':' || window, key) )[:MAC_LEN]
+ *
+ * The first form is longer than the 64 octets RFC 5321 allows a local part once
+ * the id is a real one. Relay sends keep it because the MTA verifies what Convex
+ * signs, and an MTA that is one release behind reads no other form.
  *
  * This module is PURE: no env reads, no ambient clock. Key and `now` are
  * parameters.
  */
 
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { constantTimeEqual } from './constantTimeEqual';
 import {
 	normalizeReturnPathDomain,
@@ -130,6 +136,64 @@ export function buildVerpAddress(
 	return `${VERP_LOCAL_PART_PREFIX}+${encoded}+${mac}@${returnPathDomain}`;
 }
 
+/** RFC 5321 §4.5.3.1.1. */
+const LOCAL_PART_MAX_OCTETS = 64;
+
+/** Domain separator: a short token never verifies as any other kind of token. */
+const SHORT_FORM_LABEL = 'bounce-id:';
+
+/** Characters a short address has left for the message id. */
+const SHORT_FORM_ID_MAX =
+	LOCAL_PART_MAX_OCTETS - `${VERP_LOCAL_PART_PREFIX}+s++`.length - VERP_MAC_B64URL_LEN;
+
+const SHORT_FORM = new RegExp(
+	`^${VERP_LOCAL_PART_PREFIX}\\+s\\+([A-Za-z0-9_-]{1,${SHORT_FORM_ID_MAX}})\\+([A-Za-z0-9_-]{${VERP_MAC_B64URL_LEN}})@`
+);
+
+/** The message id as a short address carries it: itself, or a digest when it does not fit. */
+function shortFormId(messageId: string): string {
+	if (messageId.length <= SHORT_FORM_ID_MAX && /^[A-Za-z0-9_-]+$/.test(messageId)) return messageId;
+	const digest = createHash('sha256').update(messageId).digest('base64url');
+	return `digest-${digest.slice(0, 22)}`;
+}
+
+/**
+ * Build a VERP return-path address whose local part fits 64 octets for every
+ * message id. Without a key it is the unsigned form of {@link buildVerpAddress}.
+ *
+ * An id that does not fit comes back from `parseVerpAddress` as a digest, which
+ * names no send. The ids whose bounces and complaints we act on, `send_…` and
+ * `probe_…`, must therefore stay within the limit. Forwards and mail submitted
+ * from a mail app are over it, and no report about them has an effect.
+ */
+export function buildShortVerpAddress(
+	messageId: string,
+	returnPathDomain: string,
+	rawKey: string | undefined,
+	now: number
+): string {
+	const key = normalizeVerpKey(rawKey);
+	if (!key) return buildVerpAddress(messageId, returnPathDomain, undefined, now);
+	const id = shortFormId(messageId);
+	const mac = computeSignedTokenMac(SHORT_FORM_LABEL, id, verpWindow(now), key);
+	return `${VERP_LOCAL_PART_PREFIX}+s+${id}+${mac}@${returnPathDomain}`;
+}
+
+/** Whether `mac` signs `text` under `label` in one of the accepted windows. */
+function isInAcceptedWindow(
+	label: string,
+	text: string,
+	mac: string,
+	key: string,
+	now: number
+): boolean {
+	const base = verpWindow(now);
+	for (let i = 0; i <= VERP_WINDOW_TOLERANCE; i++) {
+		if (signedTokenMacsEqual(computeSignedTokenMac(label, text, base - i, key), mac)) return true;
+	}
+	return false;
+}
+
 /**
  * Parse a VERP address back to its message id, or `null` when the address is
  * not a VERP address, is unsigned while a key is configured, was tampered
@@ -142,6 +206,14 @@ export function parseVerpAddress(
 	now: number
 ): string | null {
 	const key = normalizeVerpKey(rawKey);
+
+	const short = SHORT_FORM.exec(address);
+	if (short?.[1] && short[2]) {
+		return key && isInAcceptedWindow(SHORT_FORM_LABEL, short[1], short[2], key, now)
+			? short[1]
+			: null;
+	}
+
 	// Grammar: bounce+<encodedId>[+<mac>]@… — `+` separates id and mac, so the
 	// encodedId capture must be `+`-free; the mac (when present) follows it.
 	const match = address.match(/^bounce\+([A-Za-z0-9_-]+)(?:\+([A-Za-z0-9_-]+))?@/);
@@ -154,15 +226,7 @@ export function parseVerpAddress(
 		// A token with no MAC carries no proof of origin → reject. Any tamper of
 		// the id changes the MAC input, so a tampered id fails here too.
 		if (!presentedMac) return null;
-		const base = verpWindow(now);
-		let verified = false;
-		for (let i = 0; i <= VERP_WINDOW_TOLERANCE; i++) {
-			if (signedTokenMacsEqual(computeVerpMac(encodedId, base - i, key), presentedMac)) {
-				verified = true;
-				break;
-			}
-		}
-		if (!verified) return null;
+		if (!isInAcceptedWindow('', encodedId, presentedMac, key, now)) return null;
 	}
 
 	try {
@@ -194,9 +258,6 @@ const UNSUBSCRIBE_LOCAL_PART_PREFIX = 'unsubscribe+';
 
 /** The message-id prefix of a governed send; the token carries what follows it. */
 const UNSUBSCRIBE_MESSAGE_ID_PREFIX = 'send_';
-
-/** RFC 5321 §4.5.3.1.1. */
-const LOCAL_PART_MAX_OCTETS = 64;
 
 /** ~72 bits; shorter than the bounce MAC so a production send id fits. */
 const UNSUBSCRIBE_MAC_LENGTH = 12;
