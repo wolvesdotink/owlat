@@ -195,7 +195,7 @@ describe('vacation auto-reply — null-return-path bounce suppression (PR-45)', 
 
 		// No MTA /send call: the auto-reply (and any forward) was suppressed.
 		expect(calls).toHaveLength(0);
-		// And no vacation-log row was written (internalRecordReply not reached).
+		// And no vacation-log row was written (claimReply not reached).
 		await t.run(async (ctx: { db: DatabaseWriter }) => {
 			const log = await ctx.db.query('mailVacationLog').collect();
 			expect(log).toHaveLength(0);

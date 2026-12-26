@@ -6,7 +6,9 @@
 import type { FunctionArgs } from 'convex/server';
 import type { TestConvex } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseMessage } from '@owlat/mail-message';
 import type schema from '../../schema';
+import { readSealedBlobBytes } from '../../lib/sealedBlob';
 import { internal } from '../../_generated/api';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MtaSendRequest } from '@owlat/mta-protocol/send';
@@ -331,9 +333,14 @@ describe('a forward that finally fails', () => {
 		answers['one@example.com'] = 400;
 		await t.action(hook, args);
 		expect(await jobs(t).pending()).toEqual([]);
-		expect((await notices(t)).map((notice) => notice.subject)).toEqual([
-			'Nicht weitergeleitet an one@example.com',
-		]);
+		const [notice, ...others] = await notices(t);
+		expect(others).toEqual([]);
+		expect(notice!.subject).toBe('Nicht weitergeleitet an one@example.com');
+		const text = await t.run(async (ctx) => {
+			const bytes = await readSealedBlobBytes(ctx.storage, notice!.rawStorageId);
+			return parseMessage(Buffer.from(bytes!)).text;
+		});
+		expect(text).toContain('Der Mailserver hat sie abgelehnt: the MTA says no');
 	});
 
 	it('leaves one notice a day for each address', async () => {

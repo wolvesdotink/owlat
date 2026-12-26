@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { v, type Infer } from 'convex/values';
 import sanitizeHtml from 'sanitize-html';
+import { isRecord } from '@owlat/shared';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
@@ -151,6 +152,17 @@ function forwardTargets(input: {
 	});
 }
 
+/** What the MTA gave as its reason, for a person to read; the status when it gave none. */
+function refusalSentence(refusal: MtaPostRefusal): string {
+	try {
+		const answer: unknown = JSON.parse(refusal.detail);
+		if (isRecord(answer) && typeof answer['error'] === 'string') return answer['error'];
+	} catch {
+		// Not the MTA's own answer, such as a proxy's page.
+	}
+	return `HTTP ${refusal.status}`;
+}
+
 /**
  * The filter targets that still apply, or null when a held message must not be
  * forwarded any more: its mailbox was suspended or deleted, or the message was
@@ -271,7 +283,7 @@ export async function sendForwards(
 		} else if (plan.kind === 'retry') {
 			failed.push({ target, reason: 'unavailable' });
 		} else {
-			failed.push({ target, reason: 'refused', detail: refusal.detail });
+			failed.push({ target, reason: 'refused', detail: refusalSentence(refusal) });
 		}
 	}
 
