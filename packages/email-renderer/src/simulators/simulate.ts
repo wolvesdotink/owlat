@@ -90,6 +90,10 @@ const createRewriter = (profile: ClientProfile, html: string) => {
 		const quote = /^["']/.exec(quoted)?.[0] ?? '';
 		const value = quote ? quoted.slice(1, -1) : quoted;
 		if (name === 'style') {
+			if (profile.rules.dropsCommented && value.includes('/*')) {
+				counts.strippedAttributes++;
+				return null;
+			}
 			const kept = filterDeclarations(value, (property, declared) =>
 				profile.keepInline(tag, property, declared)
 			);

@@ -84,6 +84,30 @@ const VALUES: Record<string, readonly [string, string]> = {
 	'css-important': ['color', 'red!important'],
 };
 
+/** Rarely used in email. Profiles that are not in `STRICT` keep some of these against the data. */
+const RARE: Record<string, readonly [string, string]> = {
+	'css-backdrop-filter': ['backdrop-filter', 'blur(1px)'],
+	'css-block-inline-size': ['inline-size', '10px'],
+	'css-intrinsic-size': ['width', 'fit-content'],
+	'css-margin-inline-block': ['margin-inline', '4px'],
+	'css-mask-image': ['mask-image', 'none'],
+	'css-orphans': ['orphans', '2'],
+	'css-padding-inline-block': ['padding-block', '4px'],
+	'css-scroll-snap': ['scroll-snap-type', 'x'],
+	'css-text-decoration-color': ['text-decoration-color', 'red'],
+	'css-text-decoration-skip-ink': ['text-decoration-skip-ink', 'none'],
+	'css-text-decoration-thickness': ['text-decoration-thickness', '1px'],
+	'css-text-underline-offset': ['text-underline-offset', '1px'],
+	'css-widows': ['widows', '2'],
+};
+const STRICT: ReadonlySet<TargetClient> = new Set([
+	'gmxWeb',
+	'gmxIos',
+	'gmxAndroid',
+	'orange',
+	'laPoste',
+]);
+
 /** Where a profile leaves the data on purpose. */
 const DIFFERENCES: Partial<Record<TargetClient, Record<string, string>>> = {
 	yahooMail: {
@@ -116,7 +140,9 @@ describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I E
 		...Object.entries(DECLARATIONS).map(
 			([property, value]) => [`css-${property}`, property, value] as const
 		),
-		...Object.entries(VALUES).map(([slug, [property, value]]) => [slug, property, value] as const),
+		...Object.entries({ ...VALUES, ...(STRICT.has(client) ? RARE : {}) }).map(
+			([slug, [property, value]]) => [slug, property, value] as const
+		),
 	].filter(([slug]) => features.has(slug));
 
 	it('drops what no version of it supports and keeps what every one does', () => {

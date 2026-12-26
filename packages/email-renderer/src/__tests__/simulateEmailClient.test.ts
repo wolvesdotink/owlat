@@ -62,6 +62,9 @@ describe('simulateEmailClient — what it reports', () => {
 		expect(shown('<td style="mso-padding-alt:12px 16px;padding:0">x</td>')).toMatch(
 			/;padding:12px 16px">/
 		);
+		expect(shown('<td style="padding:0!important;mso-padding-alt:12px">x</td>')).toContain(
+			'style="mso-padding-alt:12px;padding:12px"'
+		);
 		// Word pads cells only, and other clients don't know the property.
 		expect(shown('<a style="mso-padding-alt:12px">x</a>')).not.toContain(';padding');
 		const cell = '<td style="padding:0;mso-padding-alt:12px 16px">x</td>';
@@ -75,6 +78,11 @@ describe('simulateEmailClient — what it reports', () => {
 				'outlookDesktop'
 			).html;
 		expect(box('fillcolor="#c63d2f"')).toContain('background:#c63d2f');
+		// Office writes a palette index behind a colour.
+		expect(box('fillcolor="#c63d2f [3204]"')).toContain('background:#c63d2f;');
+		expect(box('', '<v:fill src="https://example.com/a.png" color="none" />')).toContain(
+			"background:transparent url('https://example.com/a.png')"
+		);
 		expect(box('fillcolor="rgba(198,61,47,0.5)"')).not.toContain('background:');
 		expect(box('fillcolor="#c63d2f" strokeweight="2px" strokecolor="rgba(0,0,0,0.5)"')).toContain(
 			'border:2px solid transparent'
@@ -82,6 +90,20 @@ describe('simulateEmailClient — what it reports', () => {
 		expect(
 			box('', '<v:fill type="gradient" color="#c63d2f" color2="rgba(0,0,0,0)" angle="0" />')
 		).toContain('background:#c63d2f;');
+	});
+
+	it('drops what Orange drops for how it is written', () => {
+		const shown = (css: string) =>
+			simulateEmailClient(`<head><style>${css}</style></head>`, 'orange').html;
+		expect(shown('.a{display:flex !important;color:red !important}')).toContain(
+			'.a{color:red !important}'
+		);
+		expect(shown('.a{color:red!important;margin:0}')).toContain('.a{margin:0}');
+		// A comment costs the whole rule, or the whole attribute.
+		expect(shown('.a{/* x */color:red}.b{margin:0}')).toContain('<style>.b{margin:0}</style>');
+		expect(simulateEmailClient('<p style="/* x */color:red">x</p>', 'orange').html).toBe(
+			'<p>x</p>'
+		);
 	});
 
 	it('leaves quoted markup characters and entities in attributes alone', () => {

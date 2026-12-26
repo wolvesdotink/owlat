@@ -40,21 +40,32 @@ const attribute = (attributes: string, name: string): string | undefined =>
 const styleValue = (style: string, name: string): string | undefined =>
 	new RegExp(`(?:^|;)\\s*${name}\\s*:([^;]*)`).exec(style)?.[1]?.trim();
 
+const PADDING = /^\s*padding(?:-(?:top|right|bottom|left))?\s*:/i;
+const WORD_PADDING =
+	/^\s*mso-padding-alt\s*:\s*([\d.]+[a-z%]*(?:\s+[\d.]+[a-z%]*){0,3})\s*(?:!|$)/i;
+
 /**
  * A cell's style with the padding Word gives it: `mso-padding-alt` in place of
  * `padding`, wherever the two stand. No browser knows the property.
  */
 export const wordCellPadding = (style: string): string => {
-	const own = splitDeclarations(style).findLast((text) => /^\s*mso-padding-alt\s*:/i.test(text));
-	return own ? `${style};padding:${own.slice(own.indexOf(':') + 1).trim()}` : style;
+	const declarations = splitDeclarations(style);
+	const own = declarations.map((text) => WORD_PADDING.exec(text)?.[1]).findLast(Boolean);
+	if (!own) return style;
+	return [...declarations.filter((text) => !PADDING.test(text)), `padding:${own}`].join(';');
 };
 
-/** The colours a VML attribute can hold. Outlook does not draw `rgba()` and the like. */
-const VML_COLOR = /^\s*(?:#(?:[\da-f]{3}|[\da-f]{6})|[a-z]+|rgb\([\d\s,]+\))\s*$/i;
+/**
+ * The colours Outlook draws from a VML attribute, without the palette index
+ * Office writes behind one (`#c63d2f [3204]`). It draws no `rgba()` and the like.
+ */
+const VML_COLOR = /^\s*(#(?:[\da-f]{3}|[\da-f]{6})|[a-z]+|rgb\([\d\s,]+\))\s*(?:\[\d+\]\s*)?$/i;
+/** CSS words that name no VML colour. */
+const NO_COLOR = /^(?:none|transparent|currentcolor|inherit|initial|unset|revert)$/i;
 
 const colorAttribute = (attributes: string, name: string): string | undefined => {
-	const value = attribute(attributes, name);
-	return value !== undefined && VML_COLOR.test(value) ? value : undefined;
+	const color = VML_COLOR.exec(attribute(attributes, name) ?? '')?.[1];
+	return color !== undefined && !NO_COLOR.test(color) ? color : undefined;
 };
 
 /** The CSS background of a shape and its `v:fill`. */
