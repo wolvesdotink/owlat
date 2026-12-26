@@ -13,6 +13,7 @@ import type { AuthEnv } from '../../__tests__/helpers/honoAuth.js';
 import { withLuaScripting } from '../../__tests__/helpers/luaScriptedRedisMock.js';
 import { handoffDeferredJob } from '../../queue/deferHandoff.js';
 import { buildGroupKey, extractDomain } from '../../queue/groups.js';
+import { QUEUE_KEY_NAMESPACE } from '../../queue/namespace.js';
 import { createEmailQueue } from '../../queue/setup.js';
 import type { EmailJob } from '../../types.js';
 import { createSendHandler } from '../send.js';
@@ -269,12 +270,23 @@ describe('what runs next', () => {
 			await send('transactional', { messageId: `first-${d}`, to });
 			await reserveNext(1);
 			await defer(`first-${d}`, 60_000);
-			// Leaves the domain listed as ready with only the retry in it.
 			await send('transactional', { messageId: `second-${d}`, to });
 			await reserveNext(1);
 			await finish(`second-${d}`, `transactional:t${d}.example`);
 		}
+		// A reserve looks through a bounded number of ready domains, so these must
+		// not be among them.
+		expect(await redis.zcard(`${QUEUE_KEY_NAMESPACE}:ready`)).toBe(0);
 		await queueCampaign(1);
 		expect((await reserveNext(1))[0]).toMatch(/^campaign-/);
+	});
+
+	it('runs mail queued by an MTA without classes past a retry that is not due', async () => {
+		await send('transactional', { messageId: 'deferred' });
+		await reserveNext(1);
+		const old = { messageId: 'old', ipPool: 'transactional', to: 'bob@example.com' } as EmailJob;
+		await queue.add({ groupId: 'transactional:example.com', data: old, orderMs: 3, jobId: 'old' });
+		// The worker takes it in the slot the deferred message leaves.
+		expect(await defer('deferred', 7_200_000)).toBe('old');
 	});
 });

@@ -31,7 +31,8 @@ const LANE_CLASS: Record<QueueLane, MailClass> = {
 /**
  * The lane of a governed message: none when its pool already says its class,
  * else the class by name. A provider route can send either type through either
- * pool, and a group has to hold one class only (see `retryOrderMs`).
+ * pool, and a group has to hold one class only: GroupMQ lists a group under its
+ * first message, and a worker reads the class of a group from its key.
  */
 export function governedLane(
 	messageType: GovernedMessageType,
@@ -80,11 +81,8 @@ export function intakeOrderMs(job: Queued, engagementScore?: number): number {
 }
 
 /**
- * The order of a message that comes back after `delayMs`: by the time it is due,
- * not by the time it was queued. It waits inside its group, and GroupMQ starts
- * nothing from a group whose first job is not due yet, so it must sort behind
- * the mail that can go before then. That holds only among messages of one class,
- * which is why every class has groups of its own.
+ * The order a message gets when it comes back after `delayMs`: by the time it is
+ * due, so it does not overtake the mail of its class that waited meanwhile.
  */
 export function retryOrderMs(job: Queued, delayMs: number): number {
 	return Date.now() + delayMs - CLASS_HEAD_START_MS[mailClassOf(job)];

@@ -44,10 +44,10 @@ export function unexpectedErrorBackoffMs(attempt: number): number {
 export const MAX_STALLED_COUNT = 3;
 
 /**
- * How many groups a reserve looks through for one it can start. GroupMQ's 20
- * is too few once urgent groups sort first: a group stays listed while one of its
- * messages is in delivery or its next one waits for a retry, and enough of those
- * in front would keep a free slot from ever reaching the campaign behind them.
+ * How many groups a reserve looks through for one it can start. A group with
+ * more mail stays listed while one of its messages is in delivery, so the limit
+ * has to exceed the slots of all workers together. GroupMQ's 20 does not: with
+ * urgent groups in front, a free slot would never reach the campaign behind them.
  */
 const RESERVE_SCAN_LIMIT = 500;
 

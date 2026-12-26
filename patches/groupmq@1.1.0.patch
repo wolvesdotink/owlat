@@ -32,7 +32,7 @@ index 8552fe3..7a3c791 100644
  			throw new Error(`Invalid cron pattern: ${pattern}`);
  		}
 diff --git a/dist/lua/cleanup.lua b/dist/lua/cleanup.lua
-index 758c8781044f15526e69c1eb207b4cb5018b4561..868d6c6e72d587847f439432eaa9f75656bafc4b 100644
+index 758c878..868d6c6 100644
 --- a/dist/lua/cleanup.lua
 +++ b/dist/lua/cleanup.lua
 @@ -1,46 +1,18 @@
@@ -100,10 +100,10 @@ index 758c8781044f15526e69c1eb207b4cb5018b4561..868d6c6e72d587847f439432eaa9f756
 +-- also starts the delayed-job scheduler.
 +return 0
 diff --git a/dist/lua/complete-and-reserve-next-with-metadata.lua b/dist/lua/complete-and-reserve-next-with-metadata.lua
-index 8c2c211193f10b60473a086029ef641c303fc895..91b69b39f9b8806b72c9891ca5798a562f7b2ecb 100644
+index 8c2c211..e18e187 100644
 --- a/dist/lua/complete-and-reserve-next-with-metadata.lua
 +++ b/dist/lua/complete-and-reserve-next-with-metadata.lua
-@@ -121,6 +121,21 @@ else
+@@ -121,6 +121,25 @@ else
  end
  
  local gZ = ns .. ":g:" .. gid
@@ -118,6 +118,10 @@ index 8c2c211193f10b60473a086029ef641c303fc895..91b69b39f9b8806b72c9891ca5798a56
 +if delayedHead and #delayedHead > 0 then
 +  local headStatus = redis.call("HGET", ns .. ":job:" .. delayedHead[1], "status")
 +  if headStatus == "delayed" then
++    -- The group may still be listed as ready, at the order of a job that ran
++    -- since. A reserve looks through a bounded number of listed groups, so enough
++    -- of these would hide the ones it could start. The promoter lists it again.
++    redis.call("ZREM", ns .. ":ready", gid)
 +    return nil
 +  end
 +end
@@ -125,11 +129,51 @@ index 8c2c211193f10b60473a086029ef641c303fc895..91b69b39f9b8806b72c9891ca5798a56
  local zpop = redis.call("ZPOPMIN", gZ, 1)
  if not zpop or #zpop == 0 then
    -- Clean up empty group
+diff --git a/dist/lua/complete-with-metadata.lua b/dist/lua/complete-with-metadata.lua
+index dfc50ba..50cd30d 100644
+--- a/dist/lua/complete-with-metadata.lua
++++ b/dist/lua/complete-with-metadata.lua
+@@ -70,7 +70,13 @@ else
+     if nextHead and #nextHead >= 2 then
+       local nextScore = tonumber(nextHead[2])
+       local readyKey = ns .. ":ready"
+-      redis.call("ZADD", readyKey, nextScore, gid)
++      -- Owlat patch: a group with only delayed jobs is not ready; see
++      -- complete-and-reserve-next-with-metadata.lua.
++      if redis.call("HGET", ns .. ":job:" .. nextHead[1], "status") == "delayed" then
++        redis.call("ZREM", readyKey, gid)
++      else
++        redis.call("ZADD", readyKey, nextScore, gid)
++      end
+     end
+   end
+ end
+diff --git a/dist/lua/enqueue.lua b/dist/lua/enqueue.lua
+index d602d93..eb59e55 100644
+--- a/dist/lua/enqueue.lua
++++ b/dist/lua/enqueue.lua
+@@ -115,7 +115,15 @@ local jobStatus = "waiting"
+ 
+ if delayUntil > 0 and delayUntil > now then
+   -- Job is delayed, add to delayed set and group set
+-  redis.call("ZADD", gZ, score, jobId)
++  --
++  -- Owlat patch: behind every job of the group that can run. Every reserve
++  -- script gives up on a group whose head is delayed, so at its own score a
++  -- retry could hold back all other mail of its group until it is due. 4e15 is
++  -- above every real score and leaves the sum an exact double; the due time
++  -- orders the delayed jobs among themselves. The job hash keeps the real score,
++  -- and the promoters put the job back in its place with it. retry.lua does the
++  -- same for a job that backs off.
++  redis.call("ZADD", gZ, 4e15 + (delayUntil - baseEpoch) * 1000, jobId)
+   redis.call("ZADD", delayedKey, delayUntil, jobId)
+   jobStatus = "delayed"
+   redis.call("HSET", jobKey, "status", jobStatus)
 diff --git a/dist/lua/promote-delayed-jobs.lua b/dist/lua/promote-delayed-jobs.lua
-index fcd0058e66054ce198a7523a7b4ece9245b6f122..137b28fce72d8416ebd0ce7b29a355c9663109ac 100644
+index fcd0058..a9e5e5d 100644
 --- a/dist/lua/promote-delayed-jobs.lua
 +++ b/dist/lua/promote-delayed-jobs.lua
-@@ -14,13 +14,26 @@ for i = 1, #readyJobs do
+@@ -14,13 +14,35 @@ for i = 1, #readyJobs do
    local jobId = readyJobs[i]
    local jobKey = ns .. ":job:" .. jobId
    local groupId = redis.call("HGET", jobKey, "groupId")
@@ -158,10 +202,19 @@ index fcd0058e66054ce198a7523a7b4ece9245b6f122..137b28fce72d8416ebd0ce7b29a355c9
 -    redis.call("ZREM", delayedKey, jobId)
 -    
 +
++    -- As in promote-delayed-one.lua: runnable again, and back to its place by
++    -- order.
++    redis.call("HSET", jobKey, "status", "waiting")
++    redis.call("HDEL", jobKey, "runAt")
++    local score = tonumber(redis.call("HGET", jobKey, "score"))
++    if score then
++      redis.call("ZADD", gZ, "XX", score, jobId)
++    end
++
      -- Check if this job is the head of its group (earliest in group)
      local head = redis.call("ZRANGE", gZ, 0, 0)
      if head and #head > 0 and head[1] == jobId then
-@@ -30,8 +43,6 @@ for i = 1, #readyJobs do
+@@ -30,8 +52,6 @@ for i = 1, #readyJobs do
          redis.call("ZADD", readyKey, headScore, groupId)
        end
      end
@@ -170,8 +223,27 @@ index fcd0058e66054ce198a7523a7b4ece9245b6f122..137b28fce72d8416ebd0ce7b29a355c9
    end
  end
  
+diff --git a/dist/lua/promote-delayed-one.lua b/dist/lua/promote-delayed-one.lua
+index d6a35ff..d56bccf 100644
+--- a/dist/lua/promote-delayed-one.lua
++++ b/dist/lua/promote-delayed-one.lua
+@@ -31,6 +31,14 @@ redis.call("HSET", jobKey, "status", "waiting")
+ redis.call("HDEL", jobKey, "runAt")
+ 
+ local gZ = ns .. ":g:" .. groupId
++
++-- Owlat patch: back to its place by order; enqueue.lua put it behind the jobs
++-- that could run before it was due.
++local score = tonumber(redis.call("HGET", jobKey, "score"))
++if score then
++  redis.call("ZADD", gZ, "XX", score, jobId)
++end
++
+ local head = redis.call("ZRANGE", gZ, 0, 0)
+ if head and #head > 0 and head[1] == jobId then
+   local headScore = redis.call("ZSCORE", gZ, jobId)
 diff --git a/dist/lua/record-job-result.lua b/dist/lua/record-job-result.lua
-index ebfbb8d0aa3a5835b90b584c785a5c0ca69a0fe3..fb0b0786af0d9afc89f31577907f162413680f7b 100644
+index ebfbb8d..fb0b078 100644
 --- a/dist/lua/record-job-result.lua
 +++ b/dist/lua/record-job-result.lua
 @@ -91,8 +91,58 @@ elseif status == "failed" then
@@ -236,7 +308,7 @@ index ebfbb8d0aa3a5835b90b584c785a5c0ca69a0fe3..fb0b0786af0d9afc89f31577907f1624
      -- keepFailed == 0: Delete immediately (batch operation)
      redis.call("DEL", jobKey, ns .. ":unique:" .. jobId)
 diff --git a/dist/lua/remove.lua b/dist/lua/remove.lua
-index ce637b12460648d3cf370136df1a8ee036c44f67..a45cb1cd308941c8faa5cec9a723139bb470c637 100644
+index ce637b1..a45cb1c 100644
 --- a/dist/lua/remove.lua
 +++ b/dist/lua/remove.lua
 @@ -12,6 +12,29 @@ if redis.call("EXISTS", jobKey) == 0 then
@@ -270,7 +342,7 @@ index ce637b12460648d3cf370136df1a8ee036c44f67..a45cb1cd308941c8faa5cec9a723139b
  
  -- Remove from delayed and processing structures
 diff --git a/dist/lua/reserve-batch.lua b/dist/lua/reserve-batch.lua
-index 88bb381f18b630463dbc8c66175adf203fb27c31..e92707bcd617f5fa742e7671757427543e45bf39 100644
+index 88bb381..e92707b 100644
 --- a/dist/lua/reserve-batch.lua
 +++ b/dist/lua/reserve-batch.lua
 @@ -14,45 +14,11 @@ end
@@ -325,7 +397,7 @@ index 88bb381f18b630463dbc8c66175adf203fb27c31..e92707bcd617f5fa742e767175742754
  -- Pop up to maxBatch groups from ready set (lowest score first)
  local groups = redis.call("ZRANGE", readyKey, 0, maxBatch - 1, "WITHSCORES")
 diff --git a/dist/lua/reserve.lua b/dist/lua/reserve.lua
-index 5b46e09453437d786abe50d31ff9815ef27969d8..f61f9d94f59c63cdbae99a8cb23f4b3004915a51 100644
+index 5b46e09..f61f9d9 100644
 --- a/dist/lua/reserve.lua
 +++ b/dist/lua/reserve.lua
 @@ -11,56 +11,13 @@ if redis.call("GET", ns .. ":paused") then
@@ -390,3 +462,35 @@ index 5b46e09453437d786abe50d31ff9815ef27969d8..f61f9d94f59c63cdbae99a8cb23f4b30
  if not groups or #groups == 0 then
    return nil
  end
+diff --git a/dist/lua/retry.lua b/dist/lua/retry.lua
+index b2944d7..3139278 100644
+--- a/dist/lua/retry.lua
++++ b/dist/lua/retry.lua
+@@ -22,13 +22,13 @@ end
+ local score = tonumber(redis.call("HGET", jobKey, "score"))
+ local gZ = ns .. ":g:" .. gid
+ 
+--- Re-add job to group
+-redis.call("ZADD", gZ, score, jobId)
+-
+ -- If backoffMs > 0, delay the retry
+ if backoffMs > 0 then
+   local now = tonumber(redis.call("TIME")[1]) * 1000
+   local delayUntil = now + backoffMs
++
++  -- Owlat patch: behind the jobs of the group that can run; see enqueue.lua.
++  redis.call("ZADD", gZ, 4e15 + (delayUntil - 1704067200000) * 1000, jobId)
+   
+   -- Move to delayed set
+   local delayedKey = ns .. ":delayed"
+@@ -36,9 +36,9 @@ if backoffMs > 0 then
+   redis.call("HSET", jobKey, "runAt", tostring(delayUntil), "status", "delayed")
+   
+   -- Don't add to ready yet - will be added when promoted
+-  -- (delayed jobs block their group)
+ else
+   -- No backoff - immediate retry
++  redis.call("ZADD", gZ, score, jobId)
+   redis.call("HSET", jobKey, "status", "waiting")
+   
+   -- Add group to ready queue
