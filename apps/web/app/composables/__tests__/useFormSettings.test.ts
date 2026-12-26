@@ -33,6 +33,7 @@ describe('useFormSettings field editor', () => {
 			data: ref([]),
 			isLoading: ref(false),
 		}));
+		vi.stubGlobal('useOrganizationPaginatedQuery', () => ({ results: ref([]) }));
 		vi.stubGlobal('useTopicsList', () => ({ results: ref([]) }));
 		vi.stubGlobal('useRuntimeConfig', () => ({
 			public: { convexSiteUrl: 'https://x.test', convexUrl: 'https://x.test' },

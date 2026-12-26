@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@owlat/api/dataModel';
+import { formatLanguageLabel, languageOptions } from '~/data/languageOptions';
 import {
 	CheckIcon,
 	CircleCheckIcon,
@@ -16,13 +17,24 @@ defineProps<{
 	form: { _id: Id<'formEndpoints'>; totalSubmissions: number; successfulSubmissions: number };
 	formUrl: string;
 	embedCode: string;
+	/** The languages the workspace writes emails in; a second one shows the picker. */
+	languages: string[];
 	/** Which copy button last succeeded (`url-<id>` / `embed-<id>`), for its check mark. */
 	copiedCode: string | null;
 }>();
 
 const emit = defineEmits<{ copy: [text: string, codeType: string] }>();
 
+/** The language the embed code names, if any. */
+const language = defineModel<string>('language');
+
 const { t } = useI18n();
+const languageSelectId = useId();
+
+function languageName(code: string): string {
+	const option = languageOptions.find((entry) => entry.value === code);
+	return option ? formatLanguageLabel({ ...option, label: t(option.label) }) : code;
+}
 </script>
 
 <template>
@@ -121,6 +133,27 @@ const { t } = useI18n();
 								: t('dashboard.admin.instance.forms.copyCode')
 						}}
 					</UiButton>
+				</div>
+				<div v-if="languages.length > 1" class="mb-3">
+					<label :for="languageSelectId" class="label">
+						{{ t('dashboard.admin.instance.forms.pageLanguage') }}
+					</label>
+					<select
+						:id="languageSelectId"
+						v-model="language"
+						class="input mt-1.5"
+						:aria-describedby="`${languageSelectId}-help`"
+					>
+						<option :value="undefined">
+							{{ t('dashboard.admin.instance.forms.pageLanguageNone') }}
+						</option>
+						<option v-for="code in languages" :key="code" :value="code">
+							{{ languageName(code) }}
+						</option>
+					</select>
+					<p :id="`${languageSelectId}-help`" class="mt-1.5 text-xs text-text-tertiary">
+						{{ t('dashboard.admin.instance.forms.pageLanguageHelp') }}
+					</p>
 				</div>
 				<pre
 					class="bg-bg-deep px-4 py-3 rounded-lg text-sm text-text-secondary font-mono overflow-x-auto whitespace-pre-wrap break-all"

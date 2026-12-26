@@ -10,15 +10,16 @@ import { createBlock } from '../../../utils/blocks';
 import { getSchema } from '../../../schema';
 import PropertyField from '../PropertyField.vue';
 
-function hint(type: BlockType, key: string, value: unknown): string | undefined {
+function mountField(type: BlockType, key: string, value: unknown) {
 	const field = getSchema(type)!
 		.groups.flatMap((group) => group.fields)
 		.find((candidate) => candidate.key === key)!;
 	const block = createBlock(type);
-	const wrapper = mount(PropertyField, {
-		props: { field, value, block, theme: defaultTheme },
-	});
-	const note = wrapper.find('[data-testid="field-compatibility"]');
+	return mount(PropertyField, { props: { field, value, block, theme: defaultTheme } });
+}
+
+function hint(type: BlockType, key: string, value: unknown): string | undefined {
+	const note = mountField(type, key, value).find('[data-testid="field-compatibility"]');
 	return note.exists() ? note.text() : undefined;
 }
 
@@ -28,6 +29,9 @@ describe('the compatibility hint of a field', () => {
 			/^Outlook \(Windows\): The corners stay square/
 		);
 		expect(hint('divider', 'style', 'dashed')).toMatch(/^Outlook \(Windows\): /);
+		expect(hint('text', 'letterSpacing', -1)).toMatch(
+			/^Outlook \(Windows\): Large negative values/
+		);
 		expect(hint('hero', 'backgroundSize', 'contain')).toMatch(
 			/^Gmail \(iOS\), Gmail \(Android\), Outlook \(Windows\): /
 		);
@@ -36,6 +40,8 @@ describe('the compatibility hint of a field', () => {
 	it.each<[BlockType, string, unknown]>([
 		['image', 'borderRadius', undefined],
 		['image', 'borderRadius', 0],
+		['text', 'letterSpacing', 2],
+		['button', 'letterSpacing', 2],
 		['divider', 'style', 'solid'],
 		['hero', 'backgroundSize', 'cover'],
 	])('stays away while %s %s is %s, which every client shows', (type, key, value) => {
@@ -60,4 +66,13 @@ describe('the compatibility hint of a field', () => {
 			expect(hint(type, 'fontFamily', '')).toBeUndefined();
 		}
 	);
+});
+
+describe('the help text of a chosen option', () => {
+	it('says that few mail apps scroll a table, and only while Scroll is chosen', () => {
+		const advice = 'Stack works in more apps.';
+		expect(mountField('table', 'responsiveMode', 'scroll').text()).toContain(advice);
+		expect(mountField('table', 'responsiveMode', 'stack').text()).not.toContain(advice);
+		expect(mountField('table', 'responsiveMode', undefined).text()).not.toContain(advice);
+	});
 });

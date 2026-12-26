@@ -310,6 +310,26 @@ export function useFormSettings() {
 		expandedFormId.value = expandedFormId.value === formId ? null : formId;
 	};
 
+	// The languages the workspace writes emails in, its latest templates' ones. Read
+	// only for an open form, which is where the embed code shows.
+	const { results: templates } = useOrganizationPaginatedQuery(
+		api.emailTemplates.emails.list,
+		() => (expandedFormId.value ? {} : undefined),
+		{ initialNumItems: 100 }
+	);
+	const emailLanguages = computed(() =>
+		[
+			...new Set(
+				templates.value.flatMap(({ defaultLanguage, supportedLanguages }) => [
+					defaultLanguage ?? 'en',
+					...(supportedLanguages ?? []),
+				])
+			),
+		].sort()
+	);
+	/** The language of the page the embed code is for; undefined leaves it unnamed. */
+	const embedLanguage = ref<string>();
+
 	const getFormUrl = (formId: Id<'formEndpoints'>) => {
 		return `${convexUrl.value}/forms/${formId}`;
 	};
@@ -341,8 +361,13 @@ export function useFormSettings() {
 		// `_hp_field` is the name forms/submission.ts checks when the form sets none.
 		const honeypotHtml = `\n  <!-- Honeypot field for spam prevention (keep hidden) -->\n  <input type="text" name="${form.honeypotFieldName || '_hp_field'}" style="display:none" tabindex="-1" autocomplete="off">`;
 
+		// forms/submittedData.ts reads the language of the page from this field.
+		const languageHtml = embedLanguage.value
+			? `\n  <input type="hidden" name="_language" value="${embedLanguage.value}">`
+			: '';
+
 		return `<form action="${formUrl}" method="POST">
-${fieldHtml}${honeypotHtml}
+${fieldHtml}${languageHtml}${honeypotHtml}
   <button type="submit">Subscribe</button>
 </form>`;
 	};
@@ -401,6 +426,8 @@ ${fieldHtml}${honeypotHtml}
 		toggleFormExpansion,
 		getFormUrl,
 		getEmbedCode,
+		emailLanguages,
+		embedLanguage,
 		copyToClipboard,
 
 		// Helpers

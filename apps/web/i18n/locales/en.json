@@ -10614,6 +10614,9 @@
 					"newForm": "New form",
 					"noWorkspaceBody": "Create or select a workspace to manage form endpoints.",
 					"noWorkspaceTitle": "No workspace selected",
+					"pageLanguage": "Language of your page",
+					"pageLanguageHelp": "New contacts from this form keep the language, and get your emails in it when there is a translation. Copy the code once per language of your website.",
+					"pageLanguageNone": "Not named",
 					"pageTitle": "Forms — Owlat",
 					"stats": {
 						"other": "Other",

@@ -58,8 +58,8 @@ export interface PropertyField {
 	step?: number;
 	/** Unit label (e.g. 'px', '%') */
 	unit?: string;
-	/** Options for 'select' fields */
-	options?: { label: string; value: string | number | boolean }[];
+	/** Options for 'select' fields. The help text shows below the field while its option is chosen. */
+	options?: { label: string; value: string | number | boolean; helpText?: string }[];
 	/** Alignment options for 'align' fields (defaults to left/center/right) */
 	alignOptions?: ('left' | 'center' | 'right' | 'justify' | 'full')[];
 	/**

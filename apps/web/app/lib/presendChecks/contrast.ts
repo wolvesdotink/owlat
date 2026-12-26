@@ -1,9 +1,9 @@
 /**
  * Text contrast in the light rendering and in dark mode, Block by Block.
  *
- * Light: a text Block's colour against the surface it sits on (its own fill, an
- * enclosing Block's or column's, else the theme's background), and a button's
- * label against its fill.
+ * Light: each text in its own colour (`blockTexts`) against what lies under it:
+ * a fill the Block paints there, else the surface the Block sits on (its own
+ * fill, an enclosing Block's or column's, else the theme's background).
  *
  * Dark: what the renderer's dark-mode styles leave on that surface
  * (`packages/email-renderer/src/styles.ts`, `wrapSection` and
@@ -26,8 +26,8 @@
  * without a Block.
  *
  * Only `#rgb` / `#rrggbb` colours are measured; anything else (a gradient, an
- * image, a see-through colour) is skipped rather than guessed. In dark mode the
- * Blocks are read with the theme's defaults, which write a named colour as hex.
+ * image, a see-through colour) is skipped rather than guessed. The Blocks are
+ * read with the theme's defaults, which write a named colour as hex.
  */
 import {
 	applyThemeDefaults,
@@ -160,19 +160,19 @@ function sectionContent(node: EditorBlock): Record<string, unknown> {
 
 /**
  * Calls `visit` for every Block with the surface it makes, starting from the page.
- * `resolve` makes of a stored Block the one to measure.
+ * The Blocks are read with the defaults of `theme` in them.
  */
 function walkSurfaces(
 	blocks: readonly EditorBlock[],
 	page: Surface,
-	visit: (node: EditorBlock, surface: Surface) => void,
-	resolve: (node: EditorBlock) => EditorBlock = (node) => node
+	theme: Required<EmailTheme>,
+	visit: (node: EditorBlock, surface: Surface) => void
 ) {
 	const dark = page.forcedText !== undefined;
 	const walk = (nodes: readonly EditorBlock[], around: Surface, placement: Placement) => {
 		const root = placement === 'root';
 		for (const saved of nodes) {
-			const node = resolve(saved);
+			const node = applyThemeDefaults(saved, { theme });
 			// The renderer leaves out a Block of a type that may not stand here.
 			if (!(moduleFor(node.type)?.placements ?? ['root']).includes(placement)) continue;
 			const nestedContainer = !root && node.type === 'container';
@@ -221,14 +221,14 @@ function textItem(
 	return ratio < WCAG_AA_CONTRAST ? [item(`${color} / ${background}`, ratio, node.id)] : [];
 }
 
-/** Text Blocks and buttons whose colour fails AA against their background in the light rendering. */
+/** The pairs that fail AA in the light rendering. */
 export function lightContrastItems(
 	blocks: readonly EditorBlock[],
 	theme: Required<EmailTheme>
 ): PresendItem[] {
 	const items: PresendItem[] = [];
-	walkSurfaces(blocks, { background: solid(theme.backgroundColor) }, (node, surface) => {
-		items.push(...textItem(node, surface, theme));
+	walkSurfaces(blocks, { background: solid(theme.backgroundColor) }, theme, (node, surface) => {
+		items.push(...textItem(node, surface, theme), ...blockItems(node, surface, theme, 'light'));
 		if (node.type !== 'button') return;
 		// The label on the button's own fill (`blockBackgroundColor` is the
 		// section around it).
@@ -241,8 +241,8 @@ export function lightContrastItems(
 	return items;
 }
 
-/** The colours a Block's text has in dark mode, or `null` where one of them is unknown. */
-function darkPair(text: BlockText, surface: Surface): { color: string; background: string } | null {
+/** The colours a Block's text has on `surface`, or `null` where one of them is unknown. */
+function pairOf(text: BlockText, surface: Surface): { color: string; background: string } | null {
 	const fill = fillOf(text.fill);
 	const background = fill === undefined ? surface.background : fill;
 	const forced =
@@ -257,15 +257,16 @@ function darkPair(text: BlockText, surface: Surface): { color: string; backgroun
 	return color && background ? { color, background } : null;
 }
 
-/** One finding for every pair of colours in a Block that fails AA in dark mode. */
+/** One finding for every pair of colours in a Block that fails AA on its surface. */
 function blockItems(
 	node: EditorBlock,
 	surface: Surface,
-	theme: Required<EmailTheme>
+	theme: Required<EmailTheme>,
+	mode: 'light' | 'dark'
 ): PresendItem[] {
 	const items = new Map<string, PresendItem>();
-	for (const text of blockTexts(node, theme)) {
-		const pair = darkPair(text, surface);
+	for (const text of blockTexts(node, theme, mode)) {
+		const pair = pairOf(text, surface);
 		if (!pair) continue;
 		const ratio = getContrastRatio(pair.color, pair.background);
 		const label = `${pair.color} / ${pair.background}`;
@@ -292,13 +293,8 @@ export function darkContrastItems(
 		if (ratio < WCAG_AA_CONTRAST) items.push(item(`${darkLink} / ${darkBg}`, ratio));
 	}
 	const page: Surface = { background: darkBg, forcedText: darkText, forcedLink: darkLink };
-	walkSurfaces(
-		blocks,
-		page,
-		(node, surface) => {
-			items.push(...textItem(node, surface, theme), ...blockItems(node, surface, theme));
-		},
-		(node) => applyThemeDefaults(node, { theme })
-	);
+	walkSurfaces(blocks, page, theme, (node, surface) => {
+		items.push(...textItem(node, surface, theme), ...blockItems(node, surface, theme, 'dark'));
+	});
 	return items;
 }

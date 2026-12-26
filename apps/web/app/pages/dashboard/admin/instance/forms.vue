@@ -44,6 +44,8 @@ const {
 	toggleFormExpansion,
 	getFormUrl,
 	getEmbedCode,
+	emailLanguages,
+	embedLanguage,
 	copyToClipboard,
 	getTopicName,
 	formatDate,
@@ -212,6 +214,8 @@ watch([isAddDirty, isEditDirty], ([add, edit]) => setHasChanges(add || edit), { 
 					<Transition name="expand">
 						<EndpointDetails
 							v-if="expandedFormId === form._id"
+							v-model:language="embedLanguage"
+							:languages="emailLanguages"
 							:form="form"
 							:form-url="getFormUrl(form._id)"
 							:embed-code="getEmbedCode(form)"
