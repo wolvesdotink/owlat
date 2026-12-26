@@ -13,12 +13,16 @@ export type FileOmission = 'malware' | 'program' | 'unscanned' | 'size' | 'count
 
 export type ForwardOmission =
 	| { reason: FileOmission; filename: string }
+	/** Nothing is missing: the text is in this file, because it is too long for the message. */
+	| { reason: 'long'; filename: string }
 	/** The stored text is gone; parts of the MIME tree cannot be read; the files are in ciphertext. */
 	| { reason: 'text' | 'parts' | 'encrypted' };
 
 interface NoteCopy {
 	intro: (mailbox: string) => string;
+	introComplete: (mailbox: string) => string;
 	file: Record<FileOmission, string>;
+	long: (filename: string) => string;
 	text: string;
 	parts: string;
 	encrypted: string;
@@ -29,6 +33,7 @@ const COPY: Record<AppLocale, NoteCopy> = {
 	en: {
 		intro: (mailbox) =>
 			`Owlat forwarded this message from ${mailbox}, but not all of it. The original is in that mailbox.`,
+		introComplete: (mailbox) => `Owlat forwarded this message from ${mailbox}.`,
 		file: {
 			malware: 'malware was found in it',
 			program: 'programs and scripts are not forwarded',
@@ -37,6 +42,8 @@ const COPY: Record<AppLocale, NoteCopy> = {
 			count: 'the message has too many files',
 			unreadable: 'it could not be read',
 		},
+		long: (filename) =>
+			`The text is too long to show here. It is in the attached file ${filename}.`,
 		text: 'The text of the message could not be read.',
 		parts: 'Some parts of the message could not be read.',
 		encrypted:
@@ -46,6 +53,7 @@ const COPY: Record<AppLocale, NoteCopy> = {
 	de: {
 		intro: (mailbox) =>
 			`Owlat hat diese Nachricht aus ${mailbox} weitergeleitet, aber nicht vollständig. Das Original liegt in diesem Postfach.`,
+		introComplete: (mailbox) => `Owlat hat diese Nachricht aus ${mailbox} weitergeleitet.`,
 		file: {
 			malware: 'darin wurde Schadsoftware gefunden',
 			program: 'Programme und Skripte werden nicht weitergeleitet',
@@ -54,6 +62,8 @@ const COPY: Record<AppLocale, NoteCopy> = {
 			count: 'die Nachricht hat zu viele Dateien',
 			unreadable: 'konnte nicht gelesen werden',
 		},
+		long: (filename) =>
+			`Der Text ist zu lang, um ihn hier zu zeigen. Er steht in der angehängten Datei ${filename}.`,
 		text: 'Der Text der Nachricht konnte nicht gelesen werden.',
 		parts: 'Einige Teile der Nachricht konnten nicht gelesen werden.',
 		encrypted:
@@ -81,15 +91,21 @@ export function forwardNote(
 	storedLocale: string | null
 ): { text: string; html: string } {
 	const copy = COPY[systemEmailLocale(storedLocale ?? undefined)];
-	const files = omissions.flatMap((omission) =>
-		'filename' in omission ? [`${shownName(omission.filename)}: ${copy.file[omission.reason]}`] : []
-	);
+	const general: string[] = [];
+	const files: string[] = [];
+	for (const omission of omissions) {
+		if (omission.reason === 'long') general.push(copy.long(omission.filename));
+		else if ('filename' in omission) {
+			files.push(`${shownName(omission.filename)}: ${copy.file[omission.reason]}`);
+		} else general.push(copy[omission.reason]);
+	}
 	const lines = [
-		...omissions.flatMap((omission) => ('filename' in omission ? [] : [copy[omission.reason]])),
+		...general,
 		...files.slice(0, MAX_NAMED_FILES),
 		...(files.length > MAX_NAMED_FILES ? [copy.more(files.length - MAX_NAMED_FILES)] : []),
 	];
-	const intro = copy.intro(mailboxAddress);
+	const isComplete = omissions.every((omission) => omission.reason === 'long');
+	const intro = (isComplete ? copy.introComplete : copy.intro)(mailboxAddress);
 	return {
 		text: [intro, '', ...lines.map((line) => `- ${line}`)].join('\n'),
 		html: `<div style="border:1px solid #cccccc;padding:12px;margin-bottom:16px"><p>${escapeHtml(intro)}</p><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul></div>`,

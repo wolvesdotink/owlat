@@ -19,6 +19,7 @@ import sanitizeHtml from 'sanitize-html';
 import { htmlToPlainText, type ComposeAttachment } from '@owlat/mail-message';
 import { decodeLocated, decodedLength, locateMimeTree } from '@owlat/mail-message/parse/locate';
 import { bodyLeafKind, partFilename, type MimeNode } from '@owlat/mail-message/parse/body';
+import { DEFAULT_CONTENT_MAX_SIZE_KB } from '@owlat/mta-protocol/contentScreening';
 import { MAX_SEND_CONTENT_BYTES } from '@owlat/mta-protocol/send';
 import { escapeHtml } from '@owlat/shared/html';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
@@ -30,7 +31,7 @@ import { mapWithConcurrency } from '../lib/mapWithConcurrency';
 import { logError } from '../lib/runtimeLog';
 import { readSealedBlobBytesStreaming } from '../lib/sealedBlobStream';
 import { forwardNote, type FileOmission, type ForwardOmission } from './forwardNote';
-import { scanAttachmentBytes, type MtaConfig } from './mtaClient';
+import { scanAttachmentBytes, type AttachmentScanVerdict, type MtaConfig } from './mtaClient';
 
 /** The parts of a forward, ready to send. */
 export interface ForwardContent {
@@ -58,6 +59,11 @@ const MAX_UNANSWERED_SCANS = 5;
 
 /** Room for the headers, the note and the MIME framing. */
 const FRAMING_BYTES = 256 * 1024;
+/**
+ * Longest HTML that goes into the message itself, with room for the note. The
+ * MTA accepts a longer one and drops it later, when nobody is told.
+ */
+const MAX_BODY_HTML_BYTES = (DEFAULT_CONTENT_MAX_SIZE_KB - 32) * 1024;
 /** Quoted-printable writes a byte as up to three, plus its line breaks. */
 const TEXT_GROWTH = 3.25;
 /** Base64 in lines of 76 characters. */
@@ -138,12 +144,14 @@ function originalFiles(
 	let isIncomplete = truncated;
 	const visit = (node: MimeNode, parent?: MimeNode): void => {
 		for (const child of node.children) visit(child, node);
+		// Its boundary never comes: what it holds cannot be told apart.
+		if (node.isMultipart && node.children.length === 0) isIncomplete = true;
 		const body = bodies.get(node);
 		if (!body || bodyLeafKind(node)) return;
 		const isEmpty = !raw.subarray(body.start, body.end).some((byte) => byte > 0x20);
 		const { value, type } = node.contentType;
 		if (type === 'multipart') {
-			// A container whose boundary is missing: nothing in it can be told apart.
+			// It names no boundary.
 			if (!isEmpty) isIncomplete = true;
 			return;
 		}
@@ -173,10 +181,11 @@ function originalFiles(
  * The files that may leave. Each is scanned here, because the scan on arrival
  * keeps no verdict per file and stops after a number of them.
  *
- * Where the instance runs a scanner, a file without a verdict does not leave:
- * nobody looks at a forward before it goes. While tries remain, a scanner that
- * does not answer makes the forward wait. Without one (`scan.files` off) files
- * go out unscanned, as in every other send.
+ * Where a scanner runs, a file without a verdict does not leave: nobody looks at
+ * a forward before it goes. While tries remain, a scanner that does not answer
+ * makes the forward wait. Without one, files go out unscanned, as in every other
+ * send. The flag alone does not tell: it is on by default, also on an instance
+ * that never started ClamAV, so the MTA says whether one has answered.
  */
 async function filesAllowedOut(
 	ctx: ActionCtx,
@@ -186,7 +195,9 @@ async function filesAllowedOut(
 	omit: (reason: FileOmission, filename: string) => void
 ): Promise<OriginalFile[]> {
 	const flags = await ctx.runQuery(internal.workspaces.featureFlags.getResolvedFlags, {});
-	const isScannerExpected = flags['scan.files'];
+	const isUnanswered = (verdict: AttachmentScanVerdict | undefined) =>
+		flags['scan.files'] &&
+		(!verdict || (verdict.kind === 'skipped' && verdict.hasScanner !== false));
 	let unanswered = 0;
 	const verdicts = await mapWithConcurrency(
 		files,
@@ -198,17 +209,15 @@ async function filesAllowedOut(
 				: scanAttachmentBytes(mta, file.filename, file.bytes, 'received'),
 		{
 			stopWhen: (verdict) =>
-				isScannerExpected &&
-				verdict.kind === 'skipped' &&
-				++unanswered >= (isLastTry ? MAX_UNANSWERED_SCANS : 1),
+				isUnanswered(verdict) && ++unanswered >= (isLastTry ? MAX_UNANSWERED_SCANS : 1),
 		}
 	);
 	if (unanswered > 0 && !isLastTry) throw new Error('the malware scanner did not answer');
 	return files.filter((file, index) => {
-		const kind = verdicts[index]?.kind ?? 'skipped';
-		if (kind === 'infected') omit('malware', file.filename);
-		else if (kind === 'refused') omit('program', file.filename);
-		else if (kind === 'skipped' && isScannerExpected) omit('unscanned', file.filename);
+		const verdict = verdicts[index];
+		if (verdict?.kind === 'infected') omit('malware', file.filename);
+		else if (verdict?.kind === 'refused') omit('program', file.filename);
+		else if (isUnanswered(verdict)) omit('unscanned', file.filename);
 		else return true;
 		return false;
 	});
@@ -249,12 +258,29 @@ export async function loadForwardContent(
 		const bytes = storageId ? await read(storageId) : null;
 		return bytes ? new TextDecoder().decode(bytes) : undefined;
 	};
-	const text = args.bodyText ?? (await readText(message.textBodyStorageId));
+	let text = args.bodyText ?? (await readText(message.textBodyStorageId));
 	const sourceHtml = args.bodyHtml ?? (await readText(message.htmlBodyStorageId));
 	if (!text && !sourceHtml && (message.textBodyStorageId || message.htmlBodyStorageId)) {
 		omissions.push({ reason: 'text' });
 	}
-	const html = forwardedHtml({ text, html: sourceHtml });
+	let html = forwardedHtml({ text, html: sourceHtml });
+	let longText: OriginalFile | undefined;
+	if (Buffer.byteLength(html) > MAX_BODY_HTML_BYTES) {
+		longText = sourceHtml
+			? {
+					filename: 'message.html',
+					contentType: 'text/html; charset=utf-8',
+					// Opened from disk, it has no header to name its charset.
+					bytes: Buffer.from(`<!doctype html><meta charset="utf-8">${html}`),
+				}
+			: {
+					filename: 'message.txt',
+					contentType: 'text/plain; charset=utf-8',
+					bytes: Buffer.from(text ?? ''),
+				};
+		html = '';
+		text = '';
+	}
 
 	const raw = await read(message.rawStorageId);
 	const original = raw && originalFiles(raw, omit);
@@ -270,11 +296,11 @@ export async function loadForwardContent(
 	const textBytes = Buffer.byteLength(html) + Buffer.byteLength(text ?? html);
 	let room = MAX_SEND_CONTENT_BYTES - FRAMING_BYTES - textBytes * TEXT_GROWTH;
 	const files: ComposeAttachment[] = [];
-	for (const { filename, contentType, contentId, bytes } of allowed) {
+	const add = ({ filename, contentType, contentId, bytes }: OriginalFile): boolean => {
 		const size = encodedFileSize(bytes.byteLength);
 		if (size > room) {
 			omit('size', filename);
-			continue;
+			return false;
 		}
 		room -= size;
 		const isInline =
@@ -286,7 +312,12 @@ export async function loadForwardContent(
 			...(isInline ? { contentId } : {}),
 			data: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
 		});
+		return true;
+	};
+	if (longText && add(longText)) {
+		omissions.push({ reason: 'long', filename: longText.filename });
 	}
+	for (const file of allowed) add(file);
 	const { inboundEncryptionInfo } = message;
 	if (inboundEncryptionInfo?.isDecrypted && files.length > 0) {
 		omissions.push({ reason: 'encrypted' });
@@ -299,7 +330,7 @@ export async function loadForwardContent(
 	const note = forwardNote(omissions, args.mailboxAddress, locale);
 	return {
 		html: `${note.html}${html}`,
-		text: `${note.text}\n\n${text || htmlToPlainText(html)}`,
+		text: [note.text, text || htmlToPlainText(html)].filter(Boolean).join('\n\n'),
 		files,
 		omitted: omissions.length,
 	};

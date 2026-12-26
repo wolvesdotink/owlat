@@ -21,6 +21,8 @@
  *
  * Response:
  *   200: { clean: true }
+ *   200: { clean: true, skipped: true, hasScanner } — nobody scanned it.
+ *        `hasScanner: false` when no scanner has answered here for a month
  *   200: { clean: false, virus: "Eicar-Signature", reason: "Malware detected" }
  *   200: { clean: true, skipped: true, reason: "ClamAV unavailable" }
  *   400: { error: "Missing X-Filename header" }
@@ -104,6 +106,10 @@ function parseContentRequest(value: unknown): MtaContentScreeningRequest | null 
 	return { subject, html, ...(from ? { from } : {}) };
 }
 
+/** Set while ClamAV answers scans, so that a stopped one differs from none at all. */
+const SCANNER_SEEN_KEY = 'mta:scan:clamav-seen';
+const SCANNER_SEEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
 export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 	const app = new Hono();
 
@@ -140,20 +146,22 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 
 		// Step 1: File type validation (fast, pure TS)
 		const fileValidation = validateFileBytes(filename, buffer);
-		const isRefusedType =
+		const refusal =
 			c.req.header('X-File-Policy') === 'received'
-				? programFileReason(filename, buffer) !== null
-				: !fileValidation.allowed;
+				? programFileReason(filename, buffer)
+				: fileValidation.allowed
+					? null
+					: (fileValidation.reason ?? 'File type not accepted');
 
-		if (isRefusedType) {
+		if (refusal !== null) {
 			logger.warn(
-				{ filename, reason: fileValidation.reason, detectedType: fileValidation.detectedType },
+				{ filename, reason: refusal, detectedType: fileValidation.detectedType },
 				'Attachment blocked by file type validation'
 			);
 
 			return c.json({
 				clean: false,
-				reason: fileValidation.reason,
+				reason: refusal,
 				detectedType: fileValidation.detectedType,
 				stage: 'file_type_validation',
 			});
@@ -170,8 +178,16 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 				clean: true,
 				skipped: true,
 				reason: scanResult.error ?? 'ClamAV unavailable',
+				// Not known counts as yes: the caller then waits, and asks again.
+				hasScanner: await redis.exists(SCANNER_SEEN_KEY).then(
+					(count) => count > 0,
+					() => true
+				),
 			});
 		}
+		await redis.set(SCANNER_SEEN_KEY, '1', 'EX', SCANNER_SEEN_TTL_SECONDS).catch((err: unknown) => {
+			logger.warn({ err }, 'Could not record that ClamAV answered');
+		});
 
 		if (!scanResult.clean) {
 			logger.warn({ filename, virus: scanResult.virus }, 'Malware detected in attachment');

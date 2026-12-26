@@ -198,11 +198,33 @@ describe('POST /scan/attachment', () => {
 			['invoice.pdf.exe', 'text'],
 			['script.js', 'text'],
 			['photo.heic', 'MZ\x90\x00executable'],
+			['setup.hta', 'Rar!\x1a\x07\x00'],
+			['tool.jar', 'Rar!\x1a\x07\x00'],
+			['script.js.', 'text'],
+			['script.js%20', 'text'],
+			['script.js%E2%80%8B', 'text'],
 		])('still refuses the program %s', async (name, bytes) => {
 			const res = await post(Buffer.from(bytes, 'latin1'), { 'X-Filename': name, ...received });
 			expect(await res.json()).toMatchObject({ clean: false, stage: 'file_type_validation' });
 			expect(scanMock).not.toHaveBeenCalled();
 		});
+	});
+
+	it('tells whether a scanner ran here lately when a scan is skipped', async () => {
+		await redis.flushall();
+		const skip = { clean: true, skipped: true, error: 'ClamAV unavailable' };
+		scanMock.mockResolvedValue(skip);
+		expect(await (await post(pdfBytes)).json()).toMatchObject({ hasScanner: false });
+		scanMock.mockResolvedValue({ clean: true });
+		await post(pdfBytes);
+		scanMock.mockResolvedValue(skip);
+		expect(await (await post(pdfBytes)).json()).toMatchObject({ skipped: true, hasScanner: true });
+	});
+
+	it('does not claim that there is no scanner when it cannot tell', async () => {
+		scanMock.mockResolvedValue({ clean: true, skipped: true });
+		vi.spyOn(redis, 'exists').mockRejectedValueOnce(new Error('down'));
+		expect(await (await post(pdfBytes)).json()).toMatchObject({ skipped: true, hasScanner: true });
 	});
 
 	it('returns clean for a clean scan', async () => {

@@ -49,15 +49,19 @@ export function validateFileBytes(filename: string, bytes: Buffer): FileValidati
  * merely not on the upload allowlist is fine: that list has no room for what mail
  * carries besides documents, such as an S/MIME or PGP signature.
  */
-export function programFileReason(filename: string, bytes: Buffer): string | null {
+export function programFileReason(sentName: string, bytes: Buffer): string | null {
+	// Windows drops dots and spaces at the end, and nobody sees the others there.
+	// The lookbehind keeps the search linear in a name full of dots.
+	const filename = sentName.replace(/(?<![.\s\p{Cc}\p{Cf}])[.\s\p{Cc}\p{Cf}]+$/u, '');
 	const type = validateFileBytes(filename, bytes);
+	const isProgramName = isExecutableExtension(filename);
 	// An installer shares its first bytes with Outlook messages (.msg), slide
 	// shows (.pps) and Visio drawings (.vsd), so there the name decides.
 	const isOtherOle2 =
-		type.detectedType === 'application/x-msi' &&
-		/\.[a-z0-9]+$/i.test(filename) &&
-		!isExecutableExtension(filename);
-	return type.dangerousType && !isOtherOle2 ? (type.reason ?? 'Dangerous file type') : null;
+		type.detectedType === 'application/x-msi' && /\.[a-z0-9]+$/i.test(filename) && !isProgramName;
+	if (type.dangerousType && !isOtherOle2) return type.reason ?? 'Dangerous file type';
+	// Whatever the first bytes say: a `.jar` runs with another archive before it.
+	return isProgramName ? `Executable file extension: ${filename}` : null;
 }
 
 /** Why a file must not be sent, or null. */

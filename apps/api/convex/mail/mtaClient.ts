@@ -205,6 +205,8 @@ const decodeAttachmentScanResponse = validatorDecoder(
 		 * indistinguishable from a trojan.
 		 */
 		stage: v.optional(v.string()),
+		/** With `skipped`: false when no scanner runs beside the MTA, true when one stopped answering. */
+		hasScanner: v.optional(v.boolean()),
 	})
 );
 
@@ -307,7 +309,12 @@ export type AttachmentScanVerdict =
 	| { kind: 'clean' }
 	| { kind: 'infected'; reason: string }
 	| { kind: 'refused'; reason: string }
-	| { kind: 'skipped'; reason?: string };
+	| {
+			kind: 'skipped';
+			reason?: string;
+			/** False when the MTA has no scanner to wait for; absent when it did not say. */
+			hasScanner?: boolean;
+	  };
 
 /**
  * POST a single attachment's bytes to the MTA `/scan/attachment` endpoint and
@@ -387,7 +394,7 @@ export async function scanAttachmentBytes(
 		}
 		if (result.skipped) {
 			warnScanSkipped(filename, result.reason);
-			return { kind: 'skipped', reason: result.reason };
+			return { kind: 'skipped', reason: result.reason, hasScanner: result.hasScanner };
 		}
 		return { kind: 'clean' };
 	} catch (err) {

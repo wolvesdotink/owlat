@@ -14,6 +14,9 @@ import { isRecord } from '@owlat/shared/utils/guards';
 /** Largest HTML body either end accepts for a screening preview. */
 export const CONTENT_SCREENING_MAX_HTML_BYTES = 2 * 1024 * 1024;
 
+/** The HTML budget of an MTA whose operator set no `CONTENT_MAX_SIZE_KB`. */
+export const DEFAULT_CONTENT_MAX_SIZE_KB = 500;
+
 /** RFC 5322's line limit; a longer subject is not a subject. */
 export const CONTENT_SCREENING_MAX_SUBJECT_CHARS = 998;
 

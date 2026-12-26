@@ -7,6 +7,7 @@ import type { FunctionArgs } from 'convex/server';
 import type { TestConvex } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseMessage, type ParsedMessage } from '@owlat/mail-message';
+import { DEFAULT_CONTENT_MAX_SIZE_KB } from '@owlat/mta-protocol/contentScreening';
 import type { MtaSendContentRequest, MtaSendRequest } from '@owlat/mta-protocol/send';
 import type schema from '../../schema';
 import { internal } from '../../_generated/api';
@@ -344,6 +345,29 @@ describe('the text of a forwarded message', () => {
 		expect(posts[0]!.html).toBe(`<p>${long}end</p>`);
 	});
 
+	it.each([
+		['message.html', html(`<p>${'Grüße. '.repeat(80_000)}end</p>`)],
+		['message.txt', text(`${'Grüße. '.repeat(80_000)}end`)],
+	])('goes as %s when the MTA would refuse it as too large', async (name, entity) => {
+		const picture = part(['Content-Type: image/png', 'Content-ID: <logo@example.com>'], PNG);
+		const message = await forwarded(multipart('related', entity, picture));
+		expect(names(message)).toEqual([name, 'image.png']);
+		expect(message.attachments[0]!.content.toString()).toContain('Grüße. end');
+		expect(message.text).toBe(
+			`Owlat forwarded this message from a@owlat.test.\n\n- The text is too long to show here. It is in the attached file ${name}.`
+		);
+		const limit = DEFAULT_CONTENT_MAX_SIZE_KB * 1024;
+		expect(Buffer.byteLength(posts[0]!.html)).toBeLessThan(limit);
+	});
+
+	it('is mentioned when the parts of the message cannot be told apart', async () => {
+		const t = liveMailTest();
+		const mixed = multipart('mixed', text('Hi'), pdf);
+		await deliver(t, mixed.replace(/boundary="b\d+"/, 'boundary="elsewhere"'));
+		await runNextHook(t);
+		expect(posts[0]!.text).toContain('Some parts of the message could not be read.');
+	});
+
 	it('is named as missing when its stored copy is gone', async () => {
 		const t = liveMailTest();
 		const id = await deliver(t, text('x'.repeat(70_000)));
@@ -408,15 +432,24 @@ describe('a file that cannot go along', () => {
 		expect(await runNextHook(t)).toBeNull();
 	});
 
-	it('is left out and named when the scanner stays down for an hour', async () => {
+	it('is left out and named when the scanner stays down', async () => {
 		const t = liveMailTest();
 		await deliver(t, two);
 		scanAnswer = refusal({ clean: true, skipped: true });
 		while (await runNextHook(t));
-		expect(Date.now() - NOW).toBeLessThan(1.1 * 60 * 60 * 1000);
+		expect(Date.now() - NOW).toBeLessThan(40 * 60 * 1000);
 		expect(posts).toHaveLength(1);
 		expect(names(sent())).toEqual(['contract.pdf']);
 		expect(sent().text).toContain('a&b.zip: it could not be checked for malware');
+	});
+
+	it('goes unscanned at once where no scanner runs, like any other send', async () => {
+		const t = liveMailTest();
+		await deliver(t, two);
+		scanAnswer = () => ({ clean: true, skipped: true, hasScanner: false });
+		await runNextHook(t);
+		expect(names(sent())).toEqual(['contract.pdf', 'a&b.zip']);
+		expect(sent().text).toBe('Hi');
 	});
 
 	it('goes unscanned where file scanning is switched off, like any other send', async () => {
