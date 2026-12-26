@@ -452,7 +452,7 @@ describe('commitCampaignPage — a hop that lost its race writes nothing', () =>
 	function commit(
 		t: Harness,
 		campaignId: Id<'campaigns'>,
-		read: { startedAt: number; cursor: string }
+		read: { startedAt: number; cursor: string; hopNumber?: number }
 	) {
 		return t.mutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 			campaignId,
@@ -481,7 +481,11 @@ describe('commitCampaignPage — a hop that lost its race writes nothing', () =>
 
 		const scheduled = await scheduledBy(t, async () => {
 			expect(
-				await commit(t, campaignId, { startedAt: job.startedAt, cursor: 'elsewhere' })
+				await commit(t, campaignId, {
+					startedAt: job.startedAt,
+					cursor: 'elsewhere',
+					hopNumber: job.hopNumber,
+				})
 			).toEqual({ kind: 'stale', reason: 'Another hop moved the walk during this one' });
 		});
 
@@ -494,7 +498,11 @@ describe('commitCampaignPage — a hop that lost its race writes nothing', () =>
 		const { campaignId } = await seedSending(t, { recipients: 1 });
 		const job = await preparedJob(t, campaignId);
 
-		const result = await commit(t, campaignId, { startedAt: job.startedAt - 1, cursor: '' });
+		const result = await commit(t, campaignId, {
+			startedAt: job.startedAt - 1,
+			cursor: '',
+			hopNumber: job.hopNumber,
+		});
 
 		expect(result.kind).toBe('stale');
 		expect((await readState(t, campaignId)).job).toEqual(job);
@@ -603,6 +611,34 @@ describe('one campaign has one chain of hops', () => {
 		expect(await run(t, retries[0])).toEqual({ done: false, pageEnqueued: 500 });
 	});
 
+	it('a hold of the previous release keeps an ordered walk going', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId } = await startWalk(t);
+		const { _id, startedAt, cursor } = (await readState(t, campaignId)).job!;
+		await t.run(async (ctx) => ctx.db.patch(_id, { hopNumber: undefined, engagementPass: 'high' }));
+
+		const read = { startedAt, cursor };
+		const next = await hopsScheduledBy(t, () =>
+			t.mutation(internal.campaigns.sendHold.holdSendWalk, { campaignId, read })
+		);
+
+		expect(next).toEqual([{ campaignId, hopNumber: 1 }]);
+	});
+
+	it('a retry before the end of a park leaves nothing that hides the walk from the watchdog', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId } = await startWalk(t);
+		const { _id, startedAt, cursor, hopNumber } = (await readState(t, campaignId)).job!;
+		await t.run(async (ctx) => ctx.db.patch(_id, { resumeAt: Date.now() + 86_400_000 }));
+
+		await t.mutation(internal.campaigns.sendJob.retryHopLater, {
+			campaignId,
+			read: { startedAt, cursor, enqueuedCount: 0, hopNumber },
+		});
+
+		expect((await readState(t, campaignId)).job?.resumeAt).toBeUndefined();
+	});
+
 	it('a lost chain is picked up, and the hop it lost changes nothing when it turns up late', async () => {
 		const t = convexTest(schema, modules);
 		const { campaignId, first } = await startWalk(t);
@@ -615,14 +651,32 @@ describe('one campaign has one chain of hops', () => {
 		const [found] = await redrive();
 		// The hop it scheduled gets its time before the watchdog looks again.
 		expect(await redrive()).toEqual([]);
+		const [last] = await hopsScheduledBy(t, () => run(t, found));
 		expect(await run(t, lost)).toEqual({ done: true, pageEnqueued: 0 });
 
-		const [last] = await hopsScheduledBy(t, () => run(t, found));
 		await run(t, last);
 		const { job, sends } = await readState(t, campaignId);
 		expect(job).toMatchObject({ phase: 'done', enqueuedCount: 1020 });
 		expect(new Set(sends.map((send) => send.contactId)).size).toBe(1020);
 		expect(sends).toHaveLength(1020);
+	});
+
+	it('a hop slower than the watchdog still moves the walk, and the re-run beside it stops', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, first } = await startWalk(t);
+		const [slow] = await hopsScheduledBy(t, () => run(t, first));
+		vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+		const [rerun] = await hopsScheduledBy(t, () =>
+			t.mutation(internal.campaigns.sendJob.redriveStuckSendJobs, {})
+		);
+
+		const next = await hopsScheduledBy(t, async () => {
+			expect(await run(t, slow)).toEqual({ done: false, pageEnqueued: 500 });
+			expect(await run(t, rerun)).toEqual({ done: true, pageEnqueued: 0 });
+		});
+
+		expect(next).toHaveLength(1);
+		expect((await readState(t, campaignId)).sends).toHaveLength(1000);
 	});
 });
 

@@ -95,11 +95,8 @@ export const holdSendWalk = internalMutation({
 		}
 		// A pause that landed while the send was being prepared had no job to count for.
 		if (activeSendPause(campaign)) await startUnreachedCount(ctx, campaignId);
-		await ctx.db.patch(job._id, {
-			holdStartedAt: decision.holdStartedAt,
-			resumeAt: decision.resumeAt,
-		});
-		await scheduleNextHop(ctx, job, decision.resumeAt);
+		await ctx.db.patch(job._id, { holdStartedAt: decision.holdStartedAt });
+		await scheduleNextHop(ctx, job, { resumeAt: decision.resumeAt });
 		return 'held';
 	},
 });

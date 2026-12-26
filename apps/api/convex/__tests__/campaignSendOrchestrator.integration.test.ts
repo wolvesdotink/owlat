@@ -2006,7 +2006,12 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			// The hop read its page before the pause and commits it after.
 			const committed = await t.mutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 				campaignId,
-				read: { startedAt: job.startedAt, cursor: job.cursor, enqueuedCount: 0 },
+				read: {
+					startedAt: job.startedAt,
+					cursor: job.cursor,
+					enqueuedCount: 0,
+					hopNumber: job.hopNumber,
+				},
 				buckets: [],
 				page: { nextCursor: null, pageCandidates: 6 },
 				planDay: {
@@ -2017,8 +2022,16 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 					isPlanTruncated: false,
 				},
 			});
-			expect(committed.kind).toBe('stale');
-			expect(await getJob(t, campaignId)).toMatchObject({ phase: 'resolving', cursor: '' });
+			expect(committed).toEqual({
+				kind: 'stale',
+				reason: 'The campaign was paused during the hop',
+			});
+			// One hop follows, and it puts the walk on hold.
+			expect(await getJob(t, campaignId)).toMatchObject({
+				phase: 'resolving',
+				cursor: '',
+				hopNumber: job.hopNumber! + 1,
+			});
 
 			await hop(t, campaignId);
 			await resume(t, campaignId);

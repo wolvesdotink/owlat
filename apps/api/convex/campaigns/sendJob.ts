@@ -39,6 +39,7 @@ import { NO_PROVIDER_RETRY_MS } from './pageDecision';
 import { wasLatestSendPrepared } from './sendPlanning';
 import {
 	isWalkAt,
+	rerunNewestHop,
 	scheduleNextHop,
 	walkPositionValidator,
 	type WalkPosition,
@@ -316,7 +317,7 @@ export const parkSendWalk = internalMutation({
 		const job = await readWalkAt(ctx, campaignId, read);
 		if (!job) return null;
 		await writeSendPlanDay(ctx, campaignId, plan, resumeAt);
-		await scheduleNextHop(ctx, job, resumeAt);
+		await scheduleNextHop(ctx, job, { resumeAt });
 		return null;
 	},
 });
@@ -330,7 +331,7 @@ export const retryHopLater = internalMutation({
 	args: { campaignId: v.id('campaigns'), read: walkPositionValidator },
 	handler: async (ctx, { campaignId, read }): Promise<null> => {
 		const job = await readWalkAt(ctx, campaignId, read);
-		if (job) await scheduleNextHop(ctx, job, Date.now() + NO_PROVIDER_RETRY_MS);
+		if (job) await scheduleNextHop(ctx, job, { retryAt: Date.now() + NO_PROVIDER_RETRY_MS });
 		return null;
 	},
 });
@@ -475,7 +476,7 @@ export const redriveStuckSendJobs = internalMutation({
 		for (const job of stuck) {
 			if (job.resumeAt !== undefined && job.resumeAt > now) continue;
 			redriven += 1;
-			await scheduleNextHop(ctx, job);
+			await rerunNewestHop(ctx, job);
 		}
 
 		return { redriven };

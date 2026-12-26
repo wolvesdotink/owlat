@@ -12,8 +12,11 @@
  *
  * A LOST CHAIN IS PICKED UP AGAIN. The row is stamped with the instant the hop
  * is due, so the watchdog (`sendJob.ts:redriveStuckSendJobs`) leaves a waiting
- * walk alone and finds one whose hop died. The hop it schedules replaces the
- * lost one, also when that one was only slow.
+ * walk alone and finds one whose hop died. It runs that hop again under the same
+ * number (`rerunNewestHop`): when the hop was only slow, whichever of the two
+ * writes first takes the walk on and the other is refused. A new number would
+ * stop a slow hop each time, and a backlog longer than the watchdog's patience
+ * would never let one through.
  *
  * The number decides who walks, never who is mailed. That stays with the send
  * rows and the cursor, written together in the page commit.
@@ -32,7 +35,8 @@ type Job = Doc<'campaignSendJobs'>;
  * and keep its cursor, so the pass and the count belong to it as well.
  *
  * `hopNumber` is absent on a walk no hop has been numbered for yet, and from a
- * hop of the previous release still running during the deploy.
+ * hop of the previous release still running during the deploy. A hold of that
+ * release sends neither the pass nor the count.
  */
 export const walkPositionValidator = v.object({
 	startedAt: v.number(),
@@ -54,26 +58,41 @@ export function isWalkAt(job: Job, read: WalkPosition): boolean {
 	return (
 		job.startedAt === read.startedAt &&
 		job.cursor === read.cursor &&
-		job.engagementPass === read.engagementPass &&
 		job.hopNumber === read.hopNumber &&
-		(read.enqueuedCount === undefined || job.enqueuedCount === read.enqueuedCount)
+		(read.enqueuedCount === undefined ||
+			(job.enqueuedCount === read.enqueuedCount && job.engagementPass === read.engagementPass))
 	);
 }
 
 /**
- * Schedule the walk's next hop, now or at `at`, in place of every earlier one.
- * The caller has checked that the walk is still `resolving`.
+ * Schedule the walk's next hop in place of every earlier one: now, at the end of
+ * a park or hold (`resumeAt`), or for a retry (`retryAt`). Only a park or hold
+ * leaves `resumeAt` on the row, because the watchdog passes over a row that has
+ * one in the future. The caller has checked that the walk is still `resolving`.
  */
 export async function scheduleNextHop(
 	ctx: MutationCtx,
 	job: Pick<Job, '_id' | 'campaignId' | 'hopNumber'>,
-	at?: number
+	{ resumeAt, retryAt }: { resumeAt?: number; retryAt?: number } = {}
 ): Promise<void> {
 	const now = Date.now();
-	const dueAt = Math.max(now, at ?? now);
+	const dueAt = Math.max(now, resumeAt ?? retryAt ?? now);
 	const hopNumber = (job.hopNumber ?? 0) + 1;
-	await ctx.db.patch(job._id, { hopNumber, updatedAt: dueAt });
+	await ctx.db.patch(job._id, { hopNumber, resumeAt, updatedAt: dueAt });
 	await ctx.scheduler.runAt(dueAt, internal.campaigns.send.resolveCampaignPage, {
+		campaignId: job.campaignId,
+		hopNumber,
+	});
+}
+
+/** Run the newest hop again, for the watchdog: it may be lost or only slow. */
+export async function rerunNewestHop(
+	ctx: MutationCtx,
+	job: Pick<Job, '_id' | 'campaignId' | 'hopNumber'>
+): Promise<void> {
+	const hopNumber = job.hopNumber ?? 1;
+	await ctx.db.patch(job._id, { hopNumber, updatedAt: Date.now() });
+	await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, {
 		campaignId: job.campaignId,
 		hopNumber,
 	});

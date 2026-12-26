@@ -134,7 +134,7 @@ export const resume = campaignsMutation({
 			job.holdStartedAt !== undefined &&
 			(await readSendingHold(ctx.db)) === null
 		) {
-			await ctx.db.patch(job._id, { holdStartedAt: undefined, resumeAt: undefined });
+			await ctx.db.patch(job._id, { holdStartedAt: undefined });
 			await scheduleNextHop(ctx, job);
 		}
 		return { isResumed: true };
