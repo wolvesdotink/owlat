@@ -18,8 +18,8 @@ import type { ClientSupport, SupportLevel } from './types';
  *
  * `apple` is too high. Apple's Mail Privacy Protection opens emails nobody has
  * read, and some other apps on Apple devices are counted as Apple too. Left out
- * are the entries for no single client: "Google Android" (0.84) and the retired
- * Windows Live Mail (0.01).
+ * are "Google Android" (0.84), which is no single client, the retired Windows
+ * Live Mail (0.01), and Orange.fr (0.01), which has no entry below.
  */
 export const emailOpenShares = {
 	apple: 75.84,
@@ -137,7 +137,9 @@ const clients = [
 		canIEmail: [['gmail', 'android']],
 	},
 	{
-		// No `support` column: Can I Email tests the app with Google accounts.
+		// No `support` column: Can I Email tests the app with Google accounts. The
+		// compatibility score therefore leaves this client out, though it is the
+		// weakest behind the Gmail share.
 		id: 'gmail-other-account',
 		family: 'gmail',
 		platform: 'android',
@@ -296,8 +298,8 @@ const clients = [
 		simulator: 'thunderbird',
 		support: 'thunderbird',
 		canIEmail: [
-			['thunderbird', 'windows'],
 			['thunderbird', 'macos'],
+			['thunderbird', 'windows'],
 		],
 	},
 	{

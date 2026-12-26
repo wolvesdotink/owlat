@@ -308,7 +308,7 @@
 					"poor": "Schwach"
 				},
 				"compatibility": "Kompatibilität",
-				"compatibilityNote": "Die Kompatibilität ist der Anteil der E-Mail-Öffnungen in Programmen, die deine Blöcke wie gestaltet zeigen ({source}, {month}). Programme mit kleinen Abweichungen zählen zu 70 %.",
+				"compatibilityNote": "Die Kompatibilität ist der Anteil der E-Mail-Öffnungen in Programmen, die deine Blöcke wie gestaltet zeigen ({source}, {month}). Programme mit Abweichungen zählen zu 70 %.",
 				"accessibility": "Barrierefreiheit",
 				"deliverability": "Zustellbarkeit",
 				"recommendations": "Empfehlungen",

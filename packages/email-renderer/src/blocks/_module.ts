@@ -152,8 +152,7 @@ export interface BlockModule<T extends BlockType> {
 	isEmpty?(content: ContentOf<T>): boolean;
 
 	/**
-	 * Compatibility data for scoring, audience-reach math, and builder-UI
-	 * limitation tooltips. Read by the Compatibility walker
+	 * Compatibility data for scoring and builder-UI limitation tooltips. Read by the Compatibility walker
 	 * (`packages/email-renderer/src/compatibility/walker.ts`), which dispatches
 	 * to every registered Block module. Default: no entries — the block is
 	 * treated as fully supported everywhere.

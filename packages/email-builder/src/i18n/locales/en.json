@@ -47,7 +47,7 @@
 					"poor": "Poor"
 				},
 				"compatibility": "Compatibility",
-				"compatibilityNote": "Compatibility is the share of email opens in clients that show your blocks as designed ({source}, {month}). Clients that show them with small differences count 70%.",
+				"compatibilityNote": "Compatibility is the share of email opens in clients that show your blocks as designed ({source}, {month}). Clients that show them with differences count 70%.",
 				"accessibility": "Accessibility",
 				"deliverability": "Deliverability",
 				"outlook": "Outlook",
