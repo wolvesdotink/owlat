@@ -1,5 +1,5 @@
 import { convexTest } from 'convex-test';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import {
@@ -273,6 +273,110 @@ describe('topics.remove', () => {
 		await expect(t.mutation(api.topics.topics.remove, { topicId: topicId! })).rejects.toThrow(
 			/Topic not found/
 		);
+	});
+});
+
+// ============ topics.remove, a topic too large for one transaction ============
+
+describe('topics.remove on a large topic', () => {
+	const PAGE = 1000;
+
+	/** Every transaction may touch one page of memberships and little else. */
+	const pageLimitedHarness = () =>
+		convexTest({
+			schema,
+			modules,
+			transactionLimits: { documentsWritten: PAGE + 10, documentsRead: 2 * PAGE + 50 },
+		});
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function seedLargeTopic(t: ReturnType<typeof pageLimitedHarness>, members: number) {
+		const { topicId, contactId } = await t.run(async (ctx) => ({
+			topicId: await ctx.db.insert('topics', createTestTopic()),
+			contactId: await ctx.db.insert('contacts', createTestContact()),
+		}));
+		// Membership rows are all that counts here, so one contact stands in for all.
+		for (let seeded = 0; seeded < members; seeded += PAGE) {
+			await t.run(async (ctx) => {
+				for (let i = seeded; i < Math.min(members, seeded + PAGE); i++) {
+					await ctx.db.insert('contactTopics', { contactId, topicId, addedAt: i });
+				}
+			});
+		}
+		return topicId;
+	}
+
+	const membershipsLeft = (t: ReturnType<typeof pageLimitedHarness>, topicId: Id<'topics'>) =>
+		t.run(
+			async (ctx) =>
+				(
+					await ctx.db
+						.query('contactTopics')
+						.withIndex('by_topic', (q) => q.eq('topicId', topicId))
+						.take(PAGE + 1)
+				).length
+		);
+
+	it('removes the topic at once and its memberships page by page', async () => {
+		const t = pageLimitedHarness();
+		const topicId = await seedLargeTopic(t, 2 * PAGE + 500);
+
+		await t.mutation(api.topics.topics.remove, { topicId });
+
+		expect(await t.run((ctx) => ctx.db.get(topicId))).toBeNull();
+		expect(await membershipsLeft(t, topicId)).toBe(PAGE + 1);
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await membershipsLeft(t, topicId)).toBe(0);
+		expect(await t.run((ctx) => ctx.db.query('topicDeletionJobs').collect())).toEqual([]);
+	});
+
+	it('takes the sunset override of the topic along at once', async () => {
+		const t = pageLimitedHarness();
+		const topicId = await seedLargeTopic(t, PAGE + 1);
+		const now = Date.now();
+		await t.run(async (ctx) => {
+			await ctx.db.insert('sunsetPolicies', { isEnabled: true, createdAt: now, updatedAt: now });
+			await ctx.db.insert('sunsetPolicies', {
+				topicId,
+				isEnabled: false,
+				createdAt: now,
+				updatedAt: now,
+			});
+		});
+
+		await t.mutation(api.topics.topics.remove, { topicId });
+
+		const policies = await t.run((ctx) => ctx.db.query('sunsetPolicies').collect());
+		expect(policies.map((policy) => policy.topicId)).toEqual([undefined]);
+
+		await expect(
+			t.mutation(api.contacts.sunset.setSunsetPolicy, { topicId, isEnabled: false })
+		).rejects.toThrow(/Topic not found/);
+	});
+
+	it('goes on after a page was lost, and leaves a deletion that is moving alone', async () => {
+		const t = pageLimitedHarness();
+		const topicId = await seedLargeTopic(t, PAGE + 500);
+		await t.mutation(api.topics.topics.remove, { topicId });
+		await t.run(async (ctx) => {
+			for (const scheduled of await ctx.db.system.query('_scheduled_functions').collect()) {
+				await ctx.scheduler.cancel(scheduled._id);
+			}
+		});
+
+		expect(await t.mutation(internal.topics.deletion.resumeStalled, {})).toEqual({ restarted: 0 });
+		vi.setSystemTime(Date.now() + 31 * 60 * 1000);
+		expect(await t.mutation(internal.topics.deletion.resumeStalled, {})).toEqual({ restarted: 1 });
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await membershipsLeft(t, topicId)).toBe(0);
 	});
 });
 

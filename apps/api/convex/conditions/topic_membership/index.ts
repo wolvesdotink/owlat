@@ -1,4 +1,5 @@
 import type { Id } from '../../_generated/dataModel';
+import type { DatabaseReader } from '../../_generated/server';
 import type { ConditionTypeModule, TopicMembershipCondition } from '../types';
 
 interface TopicMembershipLookup {
@@ -19,6 +20,23 @@ export function distinctTopicIds(conditions: readonly TopicMembershipCondition[]
 	const topicIds = new Set<string>();
 	for (const c of conditions) topicIds.add(c.topicId as string);
 	return topicIds;
+}
+
+/**
+ * The topics among `topicIds` that still exist. A deleted topic has no members,
+ * also while its membership rows are still being deleted.
+ */
+async function existingTopicIds(
+	db: DatabaseReader,
+	topicIds: ReadonlySet<string>
+): Promise<Id<'topics'>[]> {
+	const topics = await Promise.all(
+		[...topicIds].map((topicId) => {
+			const id = db.normalizeId('topics', topicId);
+			return id === null ? null : db.get(id);
+		})
+	);
+	return topics.flatMap((topic) => (topic === null ? [] : [topic._id]));
 }
 
 export const topicMembershipConditionModule: ConditionTypeModule<
@@ -49,12 +67,10 @@ export const topicMembershipConditionModule: ConditionTypeModule<
 	async preloadLookup(ctx, conditions) {
 		const lookup: TopicMembershipLookup = { membersByTopic: new Map() };
 
-		const topicIds = distinctTopicIds(conditions);
-
-		for (const topicId of topicIds) {
+		for (const topicId of await existingTopicIds(ctx.db, distinctTopicIds(conditions))) {
 			const memberships = await ctx.db
 				.query('contactTopics')
-				.withIndex('by_topic', (q) => q.eq('topicId', topicId as Id<'topics'>))
+				.withIndex('by_topic', (q) => q.eq('topicId', topicId))
 				.collect();
 			lookup.membersByTopic.set(topicId, new Set(memberships.map((m) => m.contactId as string)));
 		}
@@ -64,7 +80,7 @@ export const topicMembershipConditionModule: ConditionTypeModule<
 	async preloadLookupForContacts(ctx, conditions, contacts) {
 		const lookup: TopicMembershipLookup = { membersByTopic: new Map() };
 
-		const topicIds = distinctTopicIds(conditions);
+		const topicIds = await existingTopicIds(ctx.db, distinctTopicIds(conditions));
 		for (const topicId of topicIds) lookup.membersByTopic.set(topicId, new Set());
 
 		// Point-read each (contact, topic) membership via the by_contact_and_topic
@@ -74,11 +90,11 @@ export const topicMembershipConditionModule: ConditionTypeModule<
 		// point reads are independent, so they are issued together.
 		const memberships = await Promise.all(
 			contacts.flatMap((contact) =>
-				[...topicIds].map((topicId) =>
+				topicIds.map((topicId) =>
 					ctx.db
 						.query('contactTopics')
 						.withIndex('by_contact_and_topic', (q) =>
-							q.eq('contactId', contact._id).eq('topicId', topicId as Id<'topics'>)
+							q.eq('contactId', contact._id).eq('topicId', topicId)
 						)
 						.unique()
 				)
@@ -98,9 +114,9 @@ export const topicMembershipConditionModule: ConditionTypeModule<
 		// One `by_contact_and_topic` point read per (contact × distinct topic).
 		return distinctTopicIds(conditions).size;
 	},
-	lookupReadsPerBatch() {
-		// No set-up: the topic ids are already in the conditions.
-		return 0;
+	lookupReadsPerBatch(conditions) {
+		// One get per distinct topic, to leave out the deleted ones.
+		return distinctTopicIds(conditions).size;
 	},
 	evaluate(condition, contact, lookup) {
 		const members = lookup.membersByTopic.get(condition.topicId as string);

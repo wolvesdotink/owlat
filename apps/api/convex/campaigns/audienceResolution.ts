@@ -241,8 +241,9 @@ export async function resolveRecipientPageImpl(
 		// the lookup's per-page set-up.
 		fixedQueries: 2 + parsedFilters.conditions.length + lookupSetup,
 		fixedDocuments: 1 + parsedFilters.conditions.length + lookupSetup,
-		queriesPerCandidate: lookupsPerContact + 2 + sendRowReads,
-		documentsPerCandidate: 1 + lookupsPerContact + 2 + sendRowReads,
+		// per candidate: contact, lookups, suppression, membership and its topic.
+		queriesPerCandidate: lookupsPerContact + 3 + sendRowReads,
+		documentsPerCandidate: 1 + lookupsPerContact + 3 + sendRowReads,
 	});
 
 	// Stream the live Contacts over the `by_deleted_at` index pinned to

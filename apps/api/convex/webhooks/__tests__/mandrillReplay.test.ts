@@ -353,6 +353,33 @@ describe('a tie inside the event second goes to the event', () => {
 		});
 	});
 
+	it('unsubscribes despite a later membership whose topic was deleted since', async () => {
+		const t = setupTest();
+		const contactId = await contactWith(t, 'gone@example.com', { addedAt: T0 + 1000 });
+		await t.run(async (ctx: { db: DatabaseWriter }) => {
+			for (const topic of await ctx.db.query('topics').collect()) await ctx.db.delete(topic._id);
+		});
+
+		expect(await unsubAt(t, 'gone@example.com')).not.toHaveProperty('skipped');
+		const contact = await t.run(async (ctx: { db: DatabaseWriter }) => await ctx.db.get(contactId));
+		expect(contact?.unsubscribedAt).toBeDefined();
+	});
+
+	it('keeps a later subscription next to a membership left over from a deleted topic', async () => {
+		const t = setupTest();
+		const contactId = await contactWith(t, 'both@example.com', { addedAt: T0 + 1000 });
+		await t.run(async (ctx: { db: DatabaseWriter }) => {
+			const topicId = await ctx.db.insert('topics', createTestTopic());
+			await ctx.db.insert('contactTopics', { contactId, topicId, addedAt: T0 - 60_000 });
+			await ctx.db.delete(topicId);
+		});
+
+		expect(await unsubAt(t, 'both@example.com')).toEqual({
+			success: true,
+			skipped: 'resubscribed_after_event',
+		});
+	});
+
 	it('re-adds after a removal in the same second, and not after one in the next', async () => {
 		const t = setupTest();
 		for (const [email, removedAt] of [

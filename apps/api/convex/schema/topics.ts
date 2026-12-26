@@ -26,7 +26,10 @@ export const topicTables = {
 		updatedAt: v.optional(v.number()),
 	}),
 
-	// Contact Topics - junction table for many-to-many relation
+	// Contact Topics - junction table for many-to-many relation.
+	// A deleted topic's rows go in pages after the topic itself
+	// (`topics/deletion.ts`), so a row counts as a membership only while its
+	// topic exists.
 	// DOI is tracked at the contact level (contacts.doiStatus), not here
 	contactTopics: defineTable({
 		contactId: v.id('contacts'),
@@ -47,4 +50,13 @@ export const topicTables = {
 		.index('by_contact', ['contactId'])
 		.index('by_topic', ['topicId'])
 		.index('by_contact_and_topic', ['contactId', 'topicId']),
+
+	// One per deleted topic whose memberships did not fit in the deleting
+	// transaction. Deleted after the last of them (`topics/deletion.ts`).
+	topicDeletionJobs: defineTable({
+		// The id of a topic that no longer exists.
+		topicId: v.id('topics'),
+		createdAt: v.number(),
+		updatedAt: v.number(),
+	}).index('by_updated_at', ['updatedAt']),
 };

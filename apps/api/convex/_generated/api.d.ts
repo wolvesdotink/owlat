@@ -2109,6 +2109,7 @@ import type * as today_upcoming from "../today/upcoming.js";
 import type * as today_upcomingSources from "../today/upcomingSources.js";
 import type * as topics_apiHttp from "../topics/apiHttp.js";
 import type * as topics_bulk from "../topics/bulk.js";
+import type * as topics_deletion from "../topics/deletion.js";
 import type * as topics_doiHttp from "../topics/doiHttp.js";
 import type * as topics_listing from "../topics/listing.js";
 import type * as topics_membershipShells from "../topics/membershipShells.js";
@@ -4419,6 +4420,7 @@ declare const fullApi: ApiFromModules<{
 }> & ApiFromModules<{
 	"topics/apiHttp": typeof topics_apiHttp;
 	"topics/bulk": typeof topics_bulk;
+	"topics/deletion": typeof topics_deletion;
 	"topics/doiHttp": typeof topics_doiHttp;
 	"topics/listing": typeof topics_listing;
 	"topics/membershipShells": typeof topics_membershipShells;

@@ -249,6 +249,7 @@ export const STEPS: readonly [OrganizationDeletionTable, ...OrganizationDeletion
 	// Independent definitions (no parent/child among themselves)
 	'contactPropertyDeletionJobs', // deletion progress rows point at the properties below
 	'contactProperties',
+	'topicDeletionJobs',
 	'topics',
 	'segments',
 	'apiKeys',

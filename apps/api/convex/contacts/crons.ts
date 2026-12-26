@@ -79,6 +79,14 @@ export function registerContactHygieneCrons(crons: Crons): void {
 		{}
 	);
 
+	// Topic deletion: the same recovery for memberships still to be deleted.
+	crons.interval(
+		'resume stalled topic deletions',
+		{ hours: 1 },
+		internal.topics.deletion.resumeStalled,
+		{}
+	);
+
 	// Integration imports (Mailchimp, Stripe, Mandrill): re-issue the current
 	// page of a running import whose hop was lost, or end the run with a reason
 	// after a few tries, so a stranded run cannot block every later import.

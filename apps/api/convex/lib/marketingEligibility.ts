@@ -46,8 +46,8 @@ export const marketingIneligibilityValidator = v.union(
 	v.literal('contact_deleted'),
 	v.literal('contact_unsubscribed'),
 	// Not a mailable member of the topic the mail is sent for: the membership
-	// was removed, the topic was deleted (which deletes its memberships), or the
-	// membership still waits for double opt-in.
+	// was removed, the topic was deleted, or the membership still waits for double
+	// opt-in.
 	v.literal('topic_unsubscribed')
 );
 
@@ -111,16 +111,21 @@ export function needsMembershipForSegment(
 	return contact.source === 'transactional' && contact.doiStatus !== 'confirmed';
 }
 
-/** Whether the Contact holds any topic membership. One indexed read. */
+/**
+ * Whether the Contact is a member of any topic that still exists. One indexed
+ * read and one get, more only while memberships of deleted topics are left.
+ */
 export async function holdsTopicMembership(
 	ctx: QueryCtx | MutationCtx,
 	contactId: Id<'contacts'>
 ): Promise<boolean> {
-	const membership = await ctx.db
+	const memberships = ctx.db
 		.query('contactTopics')
-		.withIndex('by_contact', (q) => q.eq('contactId', contactId))
-		.first();
-	return membership !== null;
+		.withIndex('by_contact', (q) => q.eq('contactId', contactId));
+	for await (const membership of memberships) {
+		if ((await ctx.db.get(membership.topicId)) !== null) return true;
+	}
+	return false;
 }
 
 /**
@@ -128,9 +133,8 @@ export async function holdsTopicMembership(
  * `'topic_unsubscribed'`, or `null` when it still is. The topic audience
  * (`campaigns/audienceCandidates.ts`) mails a membership row that is not
  * awaiting double opt-in; this is that rule for one Contact. A deleted topic
- * has no memberships left (`topics/topics.ts` `remove`), so it reads as left,
- * as a campaign to it reaches nobody. Two point reads, three when a membership
- * exists.
+ * reads as left, as a campaign to it reaches nobody, also while its memberships
+ * are still being deleted. Two point reads, three when a membership exists.
  */
 export async function topicIneligibility(
 	ctx: QueryCtx | MutationCtx,

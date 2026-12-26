@@ -114,9 +114,8 @@ export function selectRecipient(
 }
 
 /**
- * `selectRecipient` plus the segment-only rule `needsMembershipForSegment`. The
- * membership read is charged to the budget first; when the budget cannot cover
- * it the Contact is left out, so an exhausted count stays a lower bound.
+ * `selectRecipient` plus `needsMembershipForSegment`. A budget that cannot cover
+ * its two reads leaves the Contact out, so a count stays a lower bound.
  */
 export async function selectSegmentRecipient(
 	ctx: QueryCtx,
@@ -126,7 +125,7 @@ export async function selectSegmentRecipient(
 ): Promise<CampaignRecipient | null> {
 	const recipient = selectRecipient(contact, gate);
 	if (recipient === null || !needsMembershipForSegment(contact)) return recipient;
-	if (!spendDocuments(budget, 1)) return null;
+	if (!spendDocuments(budget, 2)) return null;
 	return (await holdsTopicMembership(ctx, contact._id)) ? recipient : null;
 }
 
@@ -342,7 +341,8 @@ export async function* streamAudienceCandidates(
 
 	if (audience.kind === 'topic') {
 		const topic = await ctx.db.get(audience.topicId);
-		const gate = { requiresDoi: topic?.requireDoubleOptIn === true, blockedEmails };
+		if (!topic) return; // deleted; its memberships can outlast it for a while
+		const gate = { requiresDoi: topic.requireDoubleOptIn === true, blockedEmails };
 		for await (const membership of ctx.db
 			.query('contactTopics')
 			.withIndex('by_topic', (q) => q.eq('topicId', audience.topicId))) {

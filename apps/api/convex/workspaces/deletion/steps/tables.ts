@@ -128,6 +128,7 @@ export type OrganizationDeletionTable =
 	| 'contacts'
 	| 'contactPropertyDeletionJobs'
 	| 'contactProperties'
+	| 'topicDeletionJobs'
 	| 'topics'
 	| 'segments'
 	| 'apiKeys'
@@ -358,6 +359,7 @@ export const organizationDeletionTableValidator = v.union(
 	v.literal('contacts'),
 	v.literal('contactPropertyDeletionJobs'),
 	v.literal('contactProperties'),
+	v.literal('topicDeletionJobs'),
 	v.literal('topics'),
 	v.literal('segments'),
 	v.literal('apiKeys'),
