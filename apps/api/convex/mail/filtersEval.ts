@@ -24,9 +24,79 @@ export interface EvalMessage {
 	subject: string;
 	bodyText?: string;
 	bodyHtml?: string;
+	/** `bodyText` and `bodyHtml` are not the whole body: the rest was cut or is in a blob. */
+	isBodyPartial?: boolean;
 	headers?: Record<string, string | undefined>;
 	size: number;
 	hasAttachment: boolean;
+}
+
+/**
+ * What the ingest actions hand the delivery mutations of a body part that is
+ * too long to store inline, since a mutation cannot read the blob it went to.
+ * For the filters only; never stored.
+ */
+export interface LongBody {
+	text?: string;
+	html?: string;
+	/** A part was longer than {@link FILTER_BODY_CHARS}. */
+	isCut: boolean;
+}
+
+/**
+ * How much of a long body part the conditions see. A condition over the whole
+ * mailbox's filters has to finish within one mutation, whatever a sender puts
+ * into the message.
+ */
+export const FILTER_BODY_CHARS = 512 * 1024;
+
+/**
+ * How much of each body part a `matches` pattern runs over: what an inline part
+ * can hold. A pattern's cost can grow with the square of the text, and a
+ * delivery that times out on it loses the message.
+ */
+const PATTERN_PART_CHARS = 64 * 1024;
+
+/** The first `max` characters, without half of a surrogate pair, which Convex refuses. */
+function cutText(text: string, max: number): string {
+	const last = text.charCodeAt(max - 1);
+	const isPairSplit = text.length > max && last >= 0xd800 && last <= 0xdbff;
+	return text.slice(0, isPairSplit ? max - 1 : max);
+}
+
+const isWordAt = (text: string, index: number) => /\w/.test(text.charAt(index));
+
+/** The start of a body part a pattern runs over. A word is not cut, so `\b` holds at the end. */
+function patternPart(text: string): string {
+	let end = PATTERN_PART_CHARS;
+	if (text.length <= end) return text;
+	while (end > 0 && isWordAt(text, end - 1) && isWordAt(text, end)) end -= 1;
+	return text.slice(0, end);
+}
+
+/** The part of a long body the conditions see; undefined when nothing is long. */
+export function longBodyOf(parts: { text?: string; html?: string }): LongBody | undefined {
+	const { text, html } = parts;
+	if (text === undefined && html === undefined) return undefined;
+	return {
+		...(text !== undefined ? { text: cutText(text, FILTER_BODY_CHARS) } : {}),
+		...(html !== undefined ? { html: cutText(html, FILTER_BODY_CHARS) } : {}),
+		isCut: (text?.length ?? 0) > FILTER_BODY_CHARS || (html?.length ?? 0) > FILTER_BODY_CHARS,
+	};
+}
+
+/**
+ * The message with its long body parts in place. They are all it lacked, so a
+ * text part that is still absent does not exist.
+ */
+export function withLongBody(message: EvalMessage, longBody: LongBody | undefined): EvalMessage {
+	if (!longBody) return message;
+	return {
+		...message,
+		bodyText: longBody.text ?? message.bodyText ?? '',
+		bodyHtml: longBody.html ?? message.bodyHtml,
+		isBodyPartial: longBody.isCut,
+	};
 }
 
 export interface EvalResultAction {
@@ -68,6 +138,7 @@ export interface EvalResult {
  */
 class MessageFields {
 	private loweredBody: string | undefined;
+	private loweredPatternBody: string | undefined;
 
 	constructor(readonly message: EvalMessage) {}
 
@@ -77,6 +148,21 @@ class MessageFields {
 			this.loweredBody = ((bodyText ?? '') + ' ' + (bodyHtml ?? '')).toLowerCase();
 		}
 		return this.loweredBody;
+	}
+
+	/** The body a pattern runs over; each part has its own limit, so neither hides the other. */
+	get patternBody(): string {
+		if (this.loweredPatternBody === undefined) {
+			const { bodyText, bodyHtml } = this.message;
+			this.loweredPatternBody =
+				`${patternPart(bodyText ?? '')} ${patternPart(bodyHtml ?? '')}`.toLowerCase();
+		}
+		return this.loweredPatternBody;
+	}
+
+	get isPatternBodyCut(): boolean {
+		const { bodyText, bodyHtml } = this.message;
+		return [bodyText, bodyHtml].some((part) => (part?.length ?? 0) > PATTERN_PART_CHARS);
 	}
 }
 
@@ -113,11 +199,44 @@ function compileRegex(pattern: string): RegExp | null {
 	}
 }
 
+/**
+ * Whether more text can turn a hit of this pattern into a miss: it asks for the
+ * end of the text, for something that is not there, or for the start when the
+ * text part is what was not seen. Escaped characters and character classes are
+ * literal text.
+ */
+function dependsOnTheRest(pattern: string, isStartSeen: boolean): boolean {
+	const syntax = pattern.replace(/\\.|\[(?:\\.|[^\]\\])*\]/g, '');
+	return /\$|\(\?<?!/.test(syntax) || (!isStartSeen && syntax.includes('^'));
+}
+
+/** Whether a condition holds; undefined when the unseen rest of the body decides it. */
+function conditionVerdict(
+	condition: Doc<'mailFilters'>['conditions'][number],
+	fields: MessageFields
+): boolean | undefined {
+	if (condition.field !== 'body') return conditionMatches(condition, fields);
+	const value = condition.value ?? '';
+	const isPattern = condition.op === 'matches';
+	const isMatch = conditionMatches(condition, fields);
+	const isUnseen = fields.message.isBodyPartial === true || (isPattern && fields.isPatternBodyCut);
+	if (!isUnseen || value === '' || (isPattern && !compileRegex(value))) return isMatch;
+	// Only a hit settles it: the text may still follow in the rest.
+	if (condition.op === 'notContains') return isMatch ? undefined : false;
+	if (condition.op === 'contains') return isMatch ? true : undefined;
+	const isStartSeen = fields.message.bodyText !== undefined;
+	if (isPattern) return isMatch && !dependsOnTheRest(value, isStartSeen) ? true : undefined;
+	return undefined;
+}
+
 function conditionMatches(
 	condition: Doc<'mailFilters'>['conditions'][number],
 	fields: MessageFields
 ): boolean {
-	const lhs = fieldValue(fields, condition.field, condition.headerName);
+	const isBodyPattern = condition.field === 'body' && condition.op === 'matches';
+	const lhs = isBodyPattern
+		? fields.patternBody
+		: fieldValue(fields, condition.field, condition.headerName);
 	const value = (condition.value ?? '').toLowerCase();
 	switch (condition.op) {
 		case 'contains':
@@ -150,7 +269,8 @@ function conditionMatches(
 }
 
 /**
- * Does one filter's condition group match?
+ * Does one filter's condition group match? A condition the message's body was
+ * too long to settle counts as no match: a filter acts only on what it saw.
  *
  * The one place `matchType` is interpreted, so the delivery pipeline, the
  * dry-run preview and the run-on-existing-mail sweep can never disagree about
@@ -164,17 +284,42 @@ export function filterConditionsMatch(
 	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
 	message: EvalMessage
 ): boolean {
-	return matchesFields(filter, new MessageFields(message));
+	return filterVerdict(filter, message) === true;
 }
 
-function matchesFields(
+/** {@link filterConditionsMatch} for many filters over one message, whose body is prepared once. */
+export function filterMatcher(
+	message: EvalMessage
+): (filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>) => boolean {
+	const fields = new MessageFields(message);
+	return (filter) => fieldsVerdict(filter, fields) === true;
+}
+
+/**
+ * {@link filterConditionsMatch} for a caller that can say "not known" or go and
+ * read the body: undefined when the part of the body `message` lacks decides.
+ */
+export function filterVerdict(
+	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
+	message: EvalMessage
+): boolean | undefined {
+	return fieldsVerdict(filter, new MessageFields(message));
+}
+
+function fieldsVerdict(
 	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
 	fields: MessageFields
-): boolean {
+): boolean | undefined {
 	if (filter.conditions.length === 0) return false;
-	return filter.matchType === 'any'
-		? filter.conditions.some((c) => conditionMatches(c, fields))
-		: filter.conditions.every((c) => conditionMatches(c, fields));
+	// One condition settles the group: a hit under `any`, a miss under `all`.
+	const settling = filter.matchType === 'any';
+	let isUnknown = false;
+	for (const condition of filter.conditions) {
+		const verdict = conditionVerdict(condition, fields);
+		if (verdict === settling) return settling;
+		if (verdict === undefined) isUnknown = true;
+	}
+	return isUnknown ? undefined : !settling;
 }
 
 /**
@@ -203,7 +348,9 @@ export async function evalMessageFromRow(
 		| 'subject'
 		| 'snippet'
 		| 'textBodyInline'
+		| 'textBodyStorageId'
 		| 'htmlBodyInline'
+		| 'htmlBodyStorageId'
 		| 'rawSize'
 		| 'hasAttachments'
 	>,
@@ -213,15 +360,18 @@ export async function evalMessageFromRow(
 	const body = readsBody
 		? await openStoredInlineBody(db, message)
 		: { text: undefined, html: undefined };
+	const isBodyPartial = Boolean(message.textBodyStorageId ?? message.htmlBodyStorageId);
 	return {
 		from: message.fromAddress,
 		to: message.toAddresses,
 		cc: message.ccAddresses,
 		subject: message.subject,
-		// Falls back to the snippet when the body was blobbed out of the row, so
-		// `body:` still has something true to match rather than nothing at all.
-		bodyText: body.text ?? message.snippet,
+		// The snippet stands in for a body that is gone, never for one in a blob:
+		// it is trimmed, stripped of its markup and cut within a word, so a hit in
+		// it settles nothing about the body itself.
+		bodyText: body.text ?? (isBodyPartial ? undefined : message.snippet),
 		bodyHtml: body.html,
+		isBodyPartial,
 		size: message.rawSize,
 		hasAttachment: message.hasAttachments,
 	};
@@ -240,7 +390,7 @@ export function evaluateFilters(filters: Doc<'mailFilters'>[], message: EvalMess
 	const fields = new MessageFields(message);
 
 	for (const filter of ordered) {
-		if (!matchesFields(filter, fields)) continue;
+		if (fieldsVerdict(filter, fields) !== true) continue;
 
 		matched.push(filter._id);
 		for (const action of filter.actions) {

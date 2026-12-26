@@ -350,3 +350,64 @@ describe('deliverToMailbox: where the message lands', () => {
 		});
 	});
 });
+
+describe('ingestFromWebhook: filters on a body too long for the row', () => {
+	const LONG_TEXT = `${'All the news of the week. '.repeat(4000)}Invoice 4471 is due.`;
+
+	async function ingestLong(
+		op: 'contains' | 'notContains',
+		body: { textBody?: string; htmlBody?: string },
+		scope: 'personal' | 'shared' = 'personal'
+	) {
+		const t = liveMailTest();
+		const { mailboxId, inboxId } = await seedInbox(t, { scope });
+		const projectsId = await seedProjects(t, mailboxId);
+		await t.run((ctx) =>
+			ctx.db.insert('mailFilters', {
+				mailboxId,
+				name: 'invoices',
+				isEnabled: true,
+				priority: 1,
+				conditions: [{ field: 'body', op, value: 'invoice 4471' }],
+				actions: [{ type: 'moveToFolder', folderId: projectsId }],
+				stopProcessing: false,
+				createdAt: 0,
+				updatedAt: 0,
+			})
+		);
+		await t.action(internal.mail.delivery.ingestFromWebhook, {
+			deliveryId: 'd-1',
+			rawBytesBase64: Buffer.from('Subject: Weekly notes\r\n\r\nnews').toString('base64'),
+			recipientAddress: ADDRESS,
+			from: 'news@example.com',
+			to: [ADDRESS],
+			cc: [],
+			bcc: [],
+			subject: 'Weekly notes',
+			messageId: '<weekly-1@example.com>',
+			attachments: [],
+			...body,
+		});
+		const [message] = await messages(t);
+		return { message: message!, inboxId, projectsId };
+	}
+
+	it.each(['personal', 'shared'] as const)('finds text late in it (%s mailbox)', async (scope) => {
+		const { message, projectsId } = await ingestLong('contains', { textBody: LONG_TEXT }, scope);
+		expect(message.textBodyStorageId).toBeDefined();
+		expect(message.folderId).toBe(projectsId);
+	});
+
+	it('finds text in a long HTML part beside a short text part', async () => {
+		const { message, projectsId } = await ingestLong('contains', {
+			textBody: 'See the web version.',
+			htmlBody: `<p>${LONG_TEXT}</p>`,
+		});
+		expect(message.folderId).toBe(projectsId);
+	});
+
+	it('does not file it for lacking text it has', async () => {
+		const { message, inboxId } = await ingestLong('notContains', { textBody: LONG_TEXT });
+		expect(message.folderId).toBe(inboxId);
+	});
+});

@@ -48,7 +48,7 @@ export type DryRunSource =
 	| 'ai_yes'
 	| 'ai_no'
 	| 'ai_unknown'
-	/** No readable model input (security mail, fenced) or no AI available. */
+	/** No readable model input (security mail, fenced), no AI available, or a body too long to test. */
 	| 'not_tested';
 
 export interface DryRunRow {
@@ -178,6 +178,7 @@ export function dryRunRows(
 			subject: m.subject,
 			receivedAt: m.receivedAt,
 		};
+		if (m.isUndecided) return { ...base, isMatch: false, source: 'not_tested' as const };
 		if (!m.isDeterministicMatch) return { ...base, isMatch: false, source: 'no_match' as const };
 		if (!data.aiQuestion) return { ...base, isMatch: true, source: 'rule' as const };
 		const ref = refs.get(m.messageId);

@@ -35,7 +35,7 @@ import { openStoredInlineBody } from '../lib/messageBodyStore';
 import {
 	evalMessageFromRow,
 	evaluateFilters,
-	filterConditionsMatch,
+	filterMatcher,
 	type EvalMessage,
 } from './filtersEval';
 import { isHookFilter } from './filterValidation';
@@ -169,7 +169,8 @@ export function isTrustRule(filter: Filter): boolean {
  * processing" do not matter: the verdict is settled before any filter acts.
  */
 export function matchingTrustRule(filters: Filter[], message: EvalMessage): Filter | undefined {
-	return filters.find((filter) => isTrustRule(filter) && filterConditionsMatch(filter, message));
+	const isMet = filterMatcher(message);
+	return filters.find((filter) => isTrustRule(filter) && isMet(filter));
 }
 
 /**

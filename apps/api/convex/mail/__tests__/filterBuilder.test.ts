@@ -12,7 +12,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import schema from '../../schema';
 import type { Doc, Id } from '../../_generated/dataModel';
-import { api } from '../../_generated/api';
+import { api, internal } from '../../_generated/api';
 import { filterConditionsMatch, type EvalMessage } from '../filters';
 import { observingDb } from '../../__tests__/indexRecorder.testlib';
 import { hasRetroactiveActions, runBatch } from '../filterRun';
@@ -71,6 +71,19 @@ const MESSAGE: EvalMessage = {
 	size: 2048,
 	hasAttachment: true,
 };
+
+/** A message whose text went to a (legacy, unsealed) blob, with a snippet that tells nothing. */
+async function seedLongMessage(
+	t: TestConvex<typeof schema>,
+	mailboxId: Id<'mailboxes'>,
+	text: string
+): Promise<Id<'mailMessages'>> {
+	const id = await seedMessage(t, mailboxId, { subject: 'Long', snippet: 'News' });
+	await t.run(async (ctx) =>
+		ctx.db.patch(id, { textBodyStorageId: await ctx.storage.store(new Blob([text])) })
+	);
+	return id;
+}
 
 const FROM_INES = { field: 'from' as const, op: 'contains' as const, value: 'ines' };
 const SUBJECT_QUOTE = { field: 'subject' as const, op: 'contains' as const, value: 'quote' };
@@ -204,6 +217,22 @@ describe('mail.filters.preview', () => {
 			(await t.query(api.mail.filters.preview, { mailboxId, conditions, matchType: 'any' }))
 				.matchCount
 		).toBe(2);
+	});
+
+	it('leaves out mail whose long body it cannot read', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t);
+		await seedFolder(t, mailboxId);
+		await seedMessage(t, mailboxId, { subject: 'Short', textBodyInline: 'hello' });
+		await seedLongMessage(t, mailboxId, 'the invoice');
+
+		const preview = (op: 'contains' | 'notContains') =>
+			t.query(api.mail.filters.preview, {
+				mailboxId,
+				conditions: [{ field: 'body', op, value: 'invoice' }],
+			});
+		expect(await preview('contains')).toMatchObject({ matchCount: 0, scanned: 1 });
+		expect(await preview('notContains')).toMatchObject({ matchCount: 1, scanned: 1 });
 	});
 
 	it('returns nothing for a mailbox the caller cannot read', async () => {
@@ -519,6 +548,151 @@ describe('mail.filterRun', () => {
 		sessionMocks.userId = 'user-B';
 		sessionMocks.role = 'editor';
 		await expect(t.mutation(api.mail.filterRun.start, { filterId })).rejects.toThrow();
+	});
+});
+
+describe('running a body filter over mail with long bodies', () => {
+	/** The page, the action and the page again, without the eleven-minute fallback. */
+	async function runToEnd(t: TestConvex<typeof schema>, filterId: Id<'mailFilters'>) {
+		vi.useFakeTimers();
+		await t.mutation(api.mail.filterRun.start, { filterId });
+		for (const _step of ['page', 'action', 'page']) {
+			vi.advanceTimersByTime(1);
+			await t.finishInProgressScheduledFunctions();
+		}
+		vi.clearAllTimers();
+	}
+
+	async function setup(op: 'contains' | 'notContains') {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t);
+		await seedFolder(t, mailboxId);
+		const short = await seedMessage(t, mailboxId, { textBodyInline: 'the invoice' });
+		const long = await seedLongMessage(t, mailboxId, 'the invoice');
+		const other = await seedLongMessage(t, mailboxId, 'a poem');
+		const filterId = await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'invoices',
+			conditions: [{ field: 'body', op, value: 'invoice' }],
+			actions: [{ type: 'markFlagged' }],
+		});
+		const flagged = () =>
+			t.run(async (ctx) => {
+				const rows = await ctx.db.query('mailMessages').collect();
+				return rows.filter((m) => m.flagFlagged).map((m) => m._id);
+			});
+		const job = () => t.query(api.mail.filterRun.status, { filterId });
+		return { t, filterId, short, long, other, flagged, job };
+	}
+
+	it.each(['contains', 'notContains'] as const)('reads them for "%s"', async (op) => {
+		const { t, filterId, short, long, other, flagged, job } = await setup(op);
+		await runToEnd(t, filterId);
+		const wanted = op === 'contains' ? [short, long] : [other];
+		expect(await flagged()).toEqual(wanted);
+		expect(await job()).toMatchObject({
+			status: 'completed',
+			scannedCount: 3,
+			matchedCount: wanted.length,
+		});
+	});
+
+	it('does not take a hit in the snippet for one in the body', async () => {
+		const { t, filterId, short, other, flagged } = await setup('contains');
+		await t.run(async (ctx) => {
+			await ctx.db.patch(other, { snippet: 'refund' });
+			await ctx.db.patch(short, { snippet: 'refund' });
+			await ctx.db.patch(filterId, {
+				conditions: [{ field: 'body', op: 'matches', value: '\\brefund\\b' }],
+			});
+		});
+		await runToEnd(t, filterId);
+		expect(await flagged()).toEqual([]);
+	});
+
+	it('goes on past a body that cannot be read', async () => {
+		const { t, filterId, long, other, flagged, job } = await setup('notContains');
+		await t.run(async (ctx) => {
+			await ctx.storage.delete((await ctx.db.get(long))!.textBodyStorageId!);
+		});
+		await runToEnd(t, filterId);
+		expect(await flagged()).toEqual([other]);
+		expect(await job()).toMatchObject({ status: 'completed', matchedCount: 1 });
+	});
+
+	it('reads a message that joined the page after the answers', async () => {
+		const { t, filterId, short, long, other, flagged, job } = await setup('contains');
+		vi.useFakeTimers();
+		await t.mutation(api.mail.filterRun.start, { filterId });
+		const { startedAt } = (await job())!;
+		const [filter] = await t.run((ctx) => ctx.db.query('mailFilters').collect());
+		await t.mutation(internal.mail.filterRun.runBatch, {
+			filterId,
+			longBodies: {
+				startedAt,
+				cursor: null,
+				filterUpdatedAt: filter!.updatedAt,
+				read: [other],
+				matched: [],
+			},
+		});
+		expect(await flagged()).toEqual([]);
+		for (const _step of ['action', 'page']) {
+			vi.advanceTimersByTime(1);
+			await t.finishInProgressScheduledFunctions();
+		}
+		expect(await flagged()).toEqual([short, long]);
+		vi.clearAllTimers();
+	});
+
+	it('finishes the page without them when the action never answers', async () => {
+		vi.useFakeTimers();
+		const { t, filterId, short, long, other, flagged, job } = await setup('contains');
+		await t.mutation(api.mail.filterRun.start, { filterId });
+		await t.mutation(internal.mail.filterRun.runBatch, { filterId });
+		const { startedAt } = (await job())!;
+		const [filter] = await t.run((ctx) => ctx.db.query('mailFilters').collect());
+		const answer = {
+			startedAt,
+			cursor: null,
+			filterUpdatedAt: filter!.updatedAt,
+			read: [long, other],
+			matched: [],
+		};
+		const waiting = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
+		expect(waiting.map((scheduled) => scheduled.args[0])).toContainEqual({
+			filterId,
+			longBodies: answer,
+		});
+		expect(await flagged()).toEqual([]);
+		await t.mutation(internal.mail.filterRun.runBatch, { filterId, longBodies: answer });
+		expect(await flagged()).toEqual([short]);
+		expect(await job()).toMatchObject({ status: 'completed' });
+		vi.clearAllTimers();
+	});
+
+	it('takes no answers of another run or of the filter before an edit', async () => {
+		vi.useFakeTimers();
+		const { t, filterId, long, flagged, job } = await setup('contains');
+		await t.mutation(api.mail.filterRun.start, { filterId });
+		const { startedAt } = (await job())!;
+		const [filter] = await t.run((ctx) => ctx.db.query('mailFilters').collect());
+		const answer = {
+			startedAt,
+			cursor: null,
+			filterUpdatedAt: filter!.updatedAt,
+			read: [long],
+			matched: [long],
+		};
+		for (const stale of [
+			{ ...answer, startedAt: startedAt - 1 },
+			{ ...answer, filterUpdatedAt: filter!.updatedAt - 1 },
+		]) {
+			await t.mutation(internal.mail.filterRun.runBatch, { filterId, longBodies: stale });
+			expect(await flagged()).toEqual([]);
+			expect(await job()).toMatchObject({ status: 'running', scannedCount: 0 });
+		}
+		vi.clearAllTimers();
 	});
 });
 

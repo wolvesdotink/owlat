@@ -4,7 +4,7 @@
  * A filter only ever sees mail that arrives after it: the pile that motivated
  * writing it stays exactly as it was. This walks `mailMessages` by cursor,
  * re-evaluates the filter's conditions per page with the SAME predicate the
- * delivery pipeline uses (`filtersEval.filterConditionsMatch`), and applies its
+ * delivery pipeline uses (`filtersEval.filterVerdict`), and applies its
  * actions — one bounded page per transaction, rescheduling itself, with a job
  * row for progress and cancel. Same shape as `mail/attachmentBackfill.ts`.
  *
@@ -19,10 +19,14 @@
  * put it among trusted mail. "Not spam" is the way out. The exception is a
  * filter that says the sender never goes to Spam: its run brings that sender's
  * mail back, for the messages the same rule would have let through on arrival.
+ *
+ * A body too long for its row is in a blob, which only an action can open. When
+ * such a body decides, the page is put off: `filterRunBodies.readLongBodies`
+ * evaluates those messages and hands the page back with its answers.
  */
 
 import { v } from 'convex/values';
-import type { MutationCtx } from '../_generated/server';
+import { internalQuery, type MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
@@ -30,7 +34,7 @@ import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import { requireMailboxAccess } from './permissions';
 import { getOrThrow, throwForbidden, throwInvalidInput } from '../_utils/errors';
-import { evalMessageFromRow, filterConditionsMatch } from './filtersEval';
+import { evalMessageFromRow, filterVerdict } from './filtersEval';
 import { moveMessagesToFolder, rebuildThreadAggregates } from './messageActions';
 import { isMessageSnoozed } from '../lib/mailSnooze';
 import { cancelJob, readJob, startJob } from './_jobLifecycle';
@@ -287,16 +291,70 @@ async function moveOutOfSpam(
 }
 
 /**
+ * When a page goes on without the bodies it asked for. An action that dies
+ * reports nothing, and Convex ends one after ten minutes.
+ */
+const LONG_BODY_WAIT_MS = 11 * 60_000;
+
+/** What the action says about the messages of ONE page whose long body decides. */
+const longBodyAnswersValidator = v.object({
+	/** The run and the page they belong to: the job's `startedAt` and cursor. */
+	startedAt: v.number(),
+	cursor: v.union(v.string(), v.null()),
+	/** The version of the filter they were evaluated against. */
+	filterUpdatedAt: v.number(),
+	/** The messages they cover. The page can take in another one meanwhile. */
+	read: v.array(v.id('mailMessages')),
+	matched: v.array(v.id('mailMessages')),
+});
+
+/** The filter and the messages {@link runBatch} could not decide on. `authz: internal-only`. */
+export const loadUndecided = internalQuery({
+	args: { filterId: v.id('mailFilters'), messageIds: v.array(v.id('mailMessages')) },
+	handler: async (ctx, args) => {
+		const filter = await ctx.db.get(args.filterId);
+		if (!filter) return null;
+		const messages = [];
+		for (const messageId of args.messageIds) {
+			const message = await ctx.db.get(messageId);
+			if (!message || message.mailboxId !== filter.mailboxId) continue;
+			messages.push({
+				messageId,
+				evalMessage: await evalMessageFromRow(ctx.db, message, filter),
+				textBlobId: message.textBodyStorageId,
+				htmlBlobId: message.htmlBodyStorageId,
+			});
+		}
+		return {
+			conditions: filter.conditions,
+			matchType: filter.matchType,
+			filterUpdatedAt: filter.updatedAt,
+			messages,
+		};
+	},
+});
+
+/**
  * One page of the sweep, then reschedule. The job row is re-read every batch so
  * a `cancel` between pages actually stops it; the filter is re-read too, so
  * deleting or editing the rule mid-walk ends (or updates) the sweep rather than
  * letting a stale copy finish applying a rule that no longer exists.
  */
 export const runBatch = internalMutation({
-	args: { filterId: v.id('mailFilters') },
+	args: {
+		filterId: v.id('mailFilters'),
+		longBodies: v.optional(longBodyAnswersValidator),
+	},
 	handler: async (ctx, args): Promise<void> => {
 		const job = await readJob(ctx, { table: 'mailFilterRunJobs', key: args.filterId });
 		if (!job || job.status !== 'running') return;
+		const pageKey = { startedAt: job.startedAt, cursor: job.cursor ?? null };
+		// Answers for a page the run is already past, or for an earlier run.
+		if (
+			args.longBodies &&
+			(args.longBodies.startedAt !== pageKey.startedAt || args.longBodies.cursor !== pageKey.cursor)
+		)
+			return;
 
 		const now = Date.now();
 		const filter = await ctx.db.get(args.filterId);
@@ -324,16 +382,40 @@ export const runBatch = internalMutation({
 			: [];
 		const matches: Doc<'mailMessages'>[] = [];
 		const rescued: Doc<'mailMessages'>[] = [];
+		const undecided: Id<'mailMessages'>[] = [];
+		// Answers about an earlier version of the filter say nothing about this one.
+		const answers =
+			args.longBodies?.filterUpdatedAt === filter.updatedAt ? args.longBodies : undefined;
+		const read = new Set(answers?.read);
+		const matched = new Set(answers?.matched);
 		for (const message of page) {
 			const isInSpam = message.folderId === spam?._id;
 			if (isInSpam && allFilters.length === 0) continue;
-			if (!filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
-				continue;
+			const verdict = filterVerdict(filter, await evalMessageFromRow(ctx.db, message, filter));
+			if (verdict === undefined) undecided.push(message._id);
+			if (!(verdict ?? matched.has(message._id))) continue;
 			if (isInSpam) {
 				if (!(await isRescued(ctx, filter, allFilters, message))) continue;
 				rescued.push(message);
 			}
 			matches.push(message);
+		}
+		if (undecided.some((messageId) => !read.has(messageId))) {
+			await ctx.scheduler.runAfter(0, internal.mail.filterRunBodies.readLongBodies, {
+				filterId: args.filterId,
+				page: pageKey,
+				messageIds: undecided,
+			});
+			await ctx.scheduler.runAfter(LONG_BODY_WAIT_MS, internal.mail.filterRun.runBatch, {
+				filterId: args.filterId,
+				longBodies: {
+					...pageKey,
+					filterUpdatedAt: filter.updatedAt,
+					read: undecided,
+					matched: [],
+				},
+			});
+			return;
 		}
 		await applyActions(ctx, filter, job.mailboxId, matches);
 		await moveOutOfSpam(ctx, job.mailboxId, rescued);

@@ -152,6 +152,7 @@ export const ingestFromWebhook = internalAction({
 			textBodyStorageId: prepared.text.storageId,
 			htmlBodyInline: prepared.html.inline,
 			htmlBodyStorageId: prepared.html.storageId,
+			longBody: prepared.longBody,
 			snippet: prepared.snippet,
 			searchBody: prepared.searchBody,
 			messageId: args.messageId,
@@ -354,6 +355,7 @@ export const deliverToMailbox = internalMutation({
 			mailboxId: mailbox._id,
 			origin: 'mx',
 			manualPass: routing.filter.manualPass,
+			longBody: args.longBody,
 		});
 		// 11b. Classifier enqueues, follow-up / snooze-until-reply clears and the
 		// owner-reply Reply Queue settle — the tail shared with IMAP sync.

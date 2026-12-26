@@ -1491,6 +1491,7 @@ import type * as mail_external_syncMode from "../mail/external/syncMode.js";
 import type * as mail_filterCompile from "../mail/filterCompile.js";
 import type * as mail_filterCompileStore from "../mail/filterCompileStore.js";
 import type * as mail_filterRun from "../mail/filterRun.js";
+import type * as mail_filterRunBodies from "../mail/filterRunBodies.js";
 import type * as mail_filterValidation from "../mail/filterValidation.js";
 import type * as mail_filters from "../mail/filters.js";
 import type * as mail_filtersEval from "../mail/filtersEval.js";
@@ -3768,6 +3769,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/filterCompile": typeof mail_filterCompile;
 	"mail/filterCompileStore": typeof mail_filterCompileStore;
 	"mail/filterRun": typeof mail_filterRun;
+	"mail/filterRunBodies": typeof mail_filterRunBodies;
 	"mail/filterValidation": typeof mail_filterValidation;
 	"mail/filters": typeof mail_filters;
 	"mail/filtersEval": typeof mail_filtersEval;

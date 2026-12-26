@@ -11,7 +11,7 @@ import { v } from 'convex/values';
 import { internalQuery } from '../../_generated/server';
 import type { Id } from '../../_generated/dataModel';
 import { requireMailboxAccess } from '../permissions';
-import { evalMessageFromRow, filterConditionsMatch } from '../filtersEval';
+import { evalMessageFromRow, filterVerdict } from '../filtersEval';
 import { mailFilterConditionValidator, mailFilterMatchTypeValidator } from '../../schema/mailRules';
 import { MAX_AI_QUESTION_CHARS } from '../filterValidation';
 
@@ -32,6 +32,8 @@ export interface DryRunMessage {
 	subject: string;
 	receivedAt: number;
 	isDeterministicMatch: boolean;
+	/** The long part of the body decides, and a query cannot open its blob. */
+	isUndecided?: boolean;
 }
 
 export interface DryRunData {
@@ -77,17 +79,18 @@ export const loadDryRun = internalQuery({
 		const messages: DryRunMessage[] = [];
 		for (const message of recent) {
 			// An empty deterministic part matches when an AI condition decides (§6.2 rule 3).
-			const isDeterministicMatch =
+			const verdict =
 				rule.conditions.length === 0
 					? aiQuestion !== undefined
-					: filterConditionsMatch(rule, await evalMessageFromRow(ctx.db, message, rule));
+					: filterVerdict(rule, await evalMessageFromRow(ctx.db, message, rule));
 			messages.push({
 				messageId: message._id,
 				fromAddress: message.fromAddress,
 				...(message.fromName ? { fromName: message.fromName } : {}),
 				subject: message.subject,
 				receivedAt: message.receivedAt,
-				isDeterministicMatch,
+				isDeterministicMatch: verdict === true,
+				...(verdict === undefined ? { isUndecided: true } : {}),
 			});
 		}
 		return { messages, ...(aiQuestion ? { aiQuestion } : {}), ownerUserId: mailbox.userId };

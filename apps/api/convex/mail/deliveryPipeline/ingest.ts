@@ -30,6 +30,7 @@ import { storeSealedBlob, type BlobStore } from '../../lib/sealedBlob';
 import { base64ToBytes, bytesToBinaryString, utf8Bytes } from '../../lib/bytes';
 import { buildSnippet } from './insert';
 import { buildSearchBody } from '../searchBody';
+import { longBodyOf } from '../filtersEval';
 import { scanInboundAttachments } from './scan';
 import { parseDispositionNotification } from '@owlat/mail-message/parse/mdn';
 
@@ -226,6 +227,10 @@ export async function prepareInboundMessage(
 		subject: effectiveSubject,
 		text: textBody,
 		html: htmlBody,
+		longBody: longBodyOf({
+			text: textBody.storageId && effectiveText,
+			html: htmlBody.storageId && effectiveHtml,
+		}),
 		snippet,
 		searchBody,
 		virusVerdict: scan.verdict,

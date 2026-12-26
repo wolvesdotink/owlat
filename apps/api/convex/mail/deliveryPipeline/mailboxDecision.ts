@@ -44,6 +44,7 @@ import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { extractEmail } from '../../lib/emailAddress';
 import type { SenderStatusAtDelivery } from '../arrival/hooks';
+import { withLongBody } from '../filtersEval';
 import type { SenderHeuristics } from '../senderHeuristics';
 import { matchingTrustRule, trustHold } from '../senderTrust';
 import type { SettledRouting } from './captureGate';
@@ -84,16 +85,20 @@ export function filterDelivery(
 		spamScore: args.spamScore,
 		spamVerdict: args.spamVerdict,
 	});
-	const message = {
-		from: fromAddress,
-		to: args.to.map(extractEmail),
-		cc: args.cc.map(extractEmail),
-		subject: args.subject,
-		bodyText: args.textBodyInline,
-		bodyHtml: args.htmlBodyInline,
-		size: args.rawSize,
-		hasAttachment: args.attachments.length > 0,
-	};
+	const message = withLongBody(
+		{
+			from: fromAddress,
+			to: args.to.map(extractEmail),
+			cc: args.cc.map(extractEmail),
+			subject: args.subject,
+			bodyText: args.textBodyInline,
+			bodyHtml: args.htmlBodyInline,
+			isBodyPartial: Boolean(args.textBodyStorageId ?? args.htmlBodyStorageId),
+			size: args.rawSize,
+			hasAttachment: args.attachments.length > 0,
+		},
+		args.longBody
+	);
 	const isTrusted =
 		spamVerdict === 'spam' &&
 		matchingTrustRule(filters, message) !== undefined &&

@@ -140,6 +140,25 @@ describe('testRule', () => {
 		expect(ruleTestCalls()).toHaveLength(0);
 	});
 
+	it('shows a message whose long body decides as not tested', async () => {
+		const { t, mailboxId } = await setup(1);
+		await t.run(async (ctx) => {
+			const textBodyStorageId = await ctx.storage.store(new Blob(['a long body']));
+			for (const m of await ctx.db.query('mailMessages').collect()) {
+				if (m.subject === 'Lunch') await ctx.db.patch(m._id, { textBodyStorageId });
+			}
+		});
+		const result = await t.action(api.mail.rules.dryRun.testRule, {
+			mailboxId,
+			draft: { conditions: [{ field: 'body', op: 'contains', value: 'unicorn' }] },
+		});
+		expect(Object.fromEntries(result.rows.map((row) => [row.subject, row.source]))).toEqual({
+			'Invoice 0': 'no_match',
+			Lunch: 'not_tested',
+			'Your verification code': 'no_match',
+		});
+	});
+
 	it('asks the AI condition once for every deterministic match over the newest 50', async () => {
 		const { t, mailboxId } = await setup(DRY_RUN_MESSAGES);
 		const filterId = await seedFilter(t, mailboxId, {

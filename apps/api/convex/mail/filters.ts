@@ -22,7 +22,7 @@ import type { Id } from '../_generated/dataModel';
 import { requireMailboxAccess } from './permissions';
 import { getOrThrow, throwForbidden, throwInvalidInput } from '../_utils/errors';
 import { removeFilterRunJob } from './filterRun';
-import { evalMessageFromRow, filterConditionsMatch } from './filtersEval';
+import { evalMessageFromRow, filterVerdict } from './filtersEval';
 import { validateFilterForSave } from './filterValidation';
 import { openMessageBody } from '../lib/messageBody';
 import {
@@ -281,7 +281,7 @@ interface FilterPreviewMatch {
  *
  * Takes the DRAFT conditions rather than a saved filter id, so the preview runs
  * against what is on screen — the point is to see the rule before committing to
- * it. Runs the exact same `filterConditionsMatch` the delivery pipeline uses;
+ * it. Runs the exact same evaluator the delivery pipeline uses;
  * a preview computed by a second, parallel implementation would be worth less
  * than no preview at all.
  */
@@ -302,17 +302,22 @@ export const preview = publicQuery({
 		if (!owned.ok) return empty;
 		if (args.conditions.length === 0) return empty;
 
-		const scanned = await ctx.db
+		const recent = await ctx.db
 			.query('mailMessages')
 			.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', args.mailboxId))
 			.order('desc')
 			.take(PREVIEW_SCAN_WINDOW);
 
 		const draft = { conditions: args.conditions, matchType: args.matchType };
-		const matching: typeof scanned = [];
-		for (const m of scanned) {
-			if (filterConditionsMatch(draft, await evalMessageFromRow(ctx.db, m, draft)))
-				matching.push(m);
+		const matching: typeof recent = [];
+		let scanned = 0;
+		for (const m of recent) {
+			const verdict = filterVerdict(draft, await evalMessageFromRow(ctx.db, m, draft));
+			// A query cannot open a body blob, so a message whose long body decides
+			// is not counted as looked at either.
+			if (verdict === undefined) continue;
+			scanned += 1;
+			if (verdict) matching.push(m);
 		}
 		const limit = Math.min(Math.max(1, args.limit ?? 20), 100);
 		return {
@@ -322,7 +327,7 @@ export const preview = publicQuery({
 				subject: m.subject,
 				receivedAt: m.receivedAt,
 			})),
-			scanned: scanned.length,
+			scanned,
 			// The honest total inside the window, so the panel can say "12 of the
 			// last 300" instead of implying the preview is the whole answer.
 			matchCount: matching.length,
