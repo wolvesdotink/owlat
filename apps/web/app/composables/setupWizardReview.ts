@@ -55,8 +55,8 @@ export interface ReviewFeatureGroup {
 
 /**
  * Group the active features by pack, in pack order, keeping each flag's
- * position from the input. Flags no pack claims (archive, scanning, DKIM
- * rotation, …) land in a trailing "other" group. Empty groups are dropped.
+ * position from the input. Flags no pack claims (archive, scanning, …) land in
+ * a trailing "other" group. Empty groups are dropped.
  */
 export function groupActiveFeatures(active: readonly FeatureFlagKey[]): ReviewFeatureGroup[] {
 	const packOf = new Map<string, FeaturePackKey>();

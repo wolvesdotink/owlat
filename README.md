@@ -114,7 +114,6 @@ Owlat is built as a set of independent feature areas. Each one can be turned on 
 | File scanning (ClamAV) | `scan.files`           | on      | Antivirus on attachments via ClamAV sidecar                                                   |
 | URL reputation         | `scan.urls`            | off     | Google Safe Browsing checks on outbound links                                                 |
 | Domain verification    | `domains.verification` | on      | Validate SPF, DKIM, DMARC before allowing a domain to send                                    |
-| DKIM auto-rotation     | `domains.dkimRotation` | on      | Flag keys due for rotation; auto-activate an operator-published new key after the DNS overlap |
 | PostHog analytics      | `analytics.posthog`    | off     | Pipe product events to a PostHog instance                                                     |
 
 ### Built-in across every install

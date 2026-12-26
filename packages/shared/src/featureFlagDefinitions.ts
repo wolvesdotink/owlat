@@ -353,12 +353,6 @@ const FEATURE_FLAG_DETAILS: { readonly [Key in CoreFeatureFlagKey]: CoreFeatureF
 		label: 'Domain verification',
 		description: 'Verify SPF, DKIM, and DMARC records before allowing a domain to send.',
 	},
-	'domains.dkimRotation': {
-		category: 'deliverability',
-		label: 'DKIM auto-rotation',
-		description:
-			'Flag DKIM keys due for rotation and auto-activate an operator-initiated new key once its DNS record is published.',
-	},
 
 	'billing.stripe': {
 		category: 'hosted',
