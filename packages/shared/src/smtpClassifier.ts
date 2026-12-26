@@ -16,7 +16,11 @@
  * receiver's wording blames the same party whoever carried the mail.
  */
 
-import { SENDER_LISTED_PATTERNS } from './bounceClassification';
+import {
+	SENDER_LISTED_PATTERNS,
+	SETUP_FAULT_PATTERNS,
+	UNFINISHED_CHECK_PATTERNS,
+} from './bounceClassification';
 import type { DestinationProviderKey } from './deliverabilityRouting';
 import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from './smtpBlockCategories';
 
@@ -291,10 +295,11 @@ export function classifySmtpResponse(
 
 	const asksToRetry = GREYLIST_PATTERNS.test(unwrapped);
 	const namesGreylisting = NAMED_GREYLIST_PATTERN.test(unwrapped);
-	// Policy wording counts here only when the refusal is final: a temporary one
-	// that asks for a retry may be a sender check that has not finished yet.
 	const refusesSender =
-		SENDER_BLOCK_PATTERNS.test(unwrapped) || (permanent && POLICY_REJECT_PATTERNS.test(text));
+		SENDER_BLOCK_PATTERNS.test(unwrapped) ||
+		(permanent
+			? POLICY_REJECT_PATTERNS.test(text)
+			: SETUP_FAULT_PATTERNS.test(unwrapped) && !UNFINISHED_CHECK_PATTERNS.test(unwrapped));
 	if (asksToRetry && !namesGreylisting && refusesSender) {
 		return senderRefusal(
 			CONTENT_REJECT_PATTERNS.test(text) ? 'content_rejected' : 'policy_rejected',

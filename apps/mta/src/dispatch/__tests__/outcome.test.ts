@@ -643,6 +643,12 @@ describe('reduce — a refusal of our sending identity keeps the recipient', () 
 			response: '550 Too many connections from your IP',
 			smtpPhase: 'rcpt',
 		},
+		{
+			name: 'a demand to log in with no enhanced code at RCPT',
+			smtpCode: 550,
+			response: '550 Authentication required',
+			smtpPhase: 'rcpt',
+		},
 	] as const;
 
 	it.each(SENDER_REFUSALS)('$name: terminal, recipient kept', (sample) => {
@@ -952,6 +958,40 @@ describe('reduce — a refusal about one mailbox leaves the provider alone', () 
 		]);
 		expect(effects[3]).toMatchObject({ outcome: 'deferred' });
 		expect(defer).toBeDefined();
+	});
+});
+
+describe('reduce(held)', () => {
+	const outcome = classifyResult({
+		success: false,
+		bounceType: 'held',
+		error: 'Selected outbound IP is no longer eligible',
+	});
+
+	it('waits for another IP and teaches nothing about the receiver', () => {
+		const { effects, defer } = reduce(outcome, makeCtx());
+		expect(effects).toEqual([
+			{
+				kind: 'log_delivery_event',
+				event: expect.objectContaining({
+					status: 'deferred',
+					reason: 'Selected outbound IP is no longer eligible',
+				}),
+			},
+		]);
+		expect(defer).toEqual({
+			delayMs: 60_000,
+			reason: 'Selected outbound IP is no longer eligible',
+		});
+	});
+
+	it('does not wait longer because the receiver deferred the message before', () => {
+		const { defer } = reduce(outcome, makeCtx({ job: makeJob({ remoteDeferrals: 6 }) }));
+		expect(defer?.delayMs).toBe(60_000);
+	});
+
+	it('is not about the recipient when the message expires on it', () => {
+		expect(dispatchOutcomeCause(outcome)).toBe('sender');
 	});
 });
 

@@ -33,11 +33,13 @@ function refusalStage(phase: SmtpPhase | undefined) {
 
 /**
  * The cause of a dispatch outcome: a server refusal is judged by
- * {@link smtpRefusalCause}; everything else (a delivery, a connection failure,
- * an ambiguous drop) is no refusal of the sender. Read both where a refusal ends
+ * {@link smtpRefusalCause}, and a hold of our own is never the recipient's;
+ * everything else (a delivery, a connection failure, an ambiguous drop) is no
+ * refusal of the sender. Read both where a refusal ends
  * the message and where a retried refusal outlives the message's age limit.
  */
 export function dispatchOutcomeCause(outcome: DispatchOutcome): BounceCause {
+	if (outcome.kind === 'held') return 'sender';
 	if (outcome.kind !== 'hard_bounce' && outcome.kind !== 'deferred') return 'recipient';
 	return smtpRefusalCause({
 		stage: refusalStage(outcome.smtpPhase),

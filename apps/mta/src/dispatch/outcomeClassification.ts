@@ -40,6 +40,8 @@ export type DispatchOutcome =
 			smtpPhase?: SmtpPhase;
 	  }
 	| { kind: 'soft_bounce'; error: string }
+	/** Our own wait before the envelope: the receiver said nothing. */
+	| { kind: 'held'; error: string }
 	| { kind: 'ambiguous'; error: string };
 
 export function classifyResult(
@@ -58,6 +60,10 @@ export function classifyResult(
 
 	if (result.bounceType === 'ambiguous') {
 		return { kind: 'ambiguous', error: result.error ?? '' };
+	}
+
+	if (result.bounceType === 'held') {
+		return { kind: 'held', error: result.error ?? '' };
 	}
 
 	if (result.bounceType === 'hard') {

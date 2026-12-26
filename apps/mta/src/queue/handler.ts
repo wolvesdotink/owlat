@@ -297,7 +297,7 @@ async function applyCompletedAttempt(
 				deps,
 				attempt.domain,
 				attempt.destination.providerKey,
-				'remote_4xx',
+				outcome.kind === 'held' ? 'self_throttle' : 'remote_4xx',
 				reduction.defer.delayMs,
 				reduction.defer.reason,
 				dispatchOutcomeCause(outcome),
@@ -447,6 +447,9 @@ function logOutcome(outcome: DispatchOutcome, job: EmailJob, ctx: AttemptCtx): v
 				}),
 				`Deferred (${outcome.classification.category}) — will retry`
 			);
+			return;
+		case 'held':
+			log.info(record({ detail: { error: outcome.error, ip: ctx.ip } }), 'Held for another IP');
 			return;
 		case 'soft_bounce':
 			log.warn(record({ detail: { error: outcome.error } }), 'Soft bounce — connection failure');

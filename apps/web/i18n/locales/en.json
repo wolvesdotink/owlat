@@ -16419,8 +16419,8 @@
 				"summary": "The receiving server refused the message because our sending credentials weren't accepted.",
 				"action": "Ask whoever runs this instance to check the send transport's credentials."
 			},
-			"gmailIpIdentity": {
-				"summary": "Gmail won't take mail from this server's address until its DNS name matches.",
+			"reverseDns": {
+				"summary": "The receiving server doesn't take mail from our server's address because its DNS name is missing or doesn't match.",
 				"action": "Ask whoever runs this instance to set up the reverse-DNS (PTR) record."
 			},
 			"gmailTlsRequired": {

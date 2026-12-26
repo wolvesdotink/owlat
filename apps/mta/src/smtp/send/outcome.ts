@@ -52,12 +52,11 @@ export type AttemptOutcome =
 
 /**
  * The selected source IP lost its eligibility before the envelope was sent. The
- * message waits for another IP. Carries the `connect` phase because the receiver
- * was never told the recipient: a message that expires on this is not the
- * address's failure.
+ * message waits for another IP. The receiver said nothing, so there is no reply
+ * code: neither the provider nor the address is to blame for the wait.
  */
 export function sourceIpIneligible(error: string): EmailJobResult {
-	return { success: false, error, bounceType: 'deferred', smtpCode: 451, smtpPhase: 'connect' };
+	return { success: false, error, bounceType: 'held' };
 }
 
 /** Everything outcome classification needs to attribute and record a failure. */

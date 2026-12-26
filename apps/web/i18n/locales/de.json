@@ -16419,8 +16419,8 @@
 				"summary": "Der Empfangsserver hat die Nachricht abgelehnt, weil unsere Zugangsdaten nicht akzeptiert wurden.",
 				"action": "Bitte die Betreiberin dieser Instanz, die Zugangsdaten des Versandwegs zu prüfen."
 			},
-			"gmailIpIdentity": {
-				"summary": "Gmail nimmt keine Mail von der Adresse dieses Servers an, solange der DNS-Name nicht passt.",
+			"reverseDns": {
+				"summary": "Der Empfangsserver nimmt keine Mail von der Adresse unseres Servers an, weil der DNS-Name fehlt oder nicht passt.",
 				"action": "Bitte die Betreiberin dieser Instanz, den Reverse-DNS-Eintrag (PTR) einzurichten."
 			},
 			"gmailTlsRequired": {

@@ -182,16 +182,18 @@ export interface EmailJobResult {
 	 * reply (AMBIGUOUS_TIMEOUT): the message may already have been accepted,
 	 * so it is TERMINAL but must NOT be treated as a hard bounce — no recipient
 	 * suppression and no bounce-reputation penalties (see `dispatch/outcome.ts`).
+	 * `'held'` is our own wait: the source IP lost its eligibility before the
+	 * envelope, so nothing was asked of the receiver.
 	 */
-	bounceType?: 'hard' | 'soft' | 'deferred' | 'ambiguous';
+	bounceType?: 'hard' | 'soft' | 'deferred' | 'ambiguous' | 'held';
 	/** SMTP response code */
 	smtpCode?: number;
 	/** Enhanced status code (e.g., 5.1.1) */
 	enhancedCode?: string;
 	/**
 	 * The protocol phase the server's reply came in. A synthetic refusal about the
-	 * recipient (no MX, Null MX, no SMTPUTF8) has none; our own source IP losing its
-	 * eligibility carries `connect`. A reply before RCPT TO is about our sending identity, never the recipient.
+	 * recipient (no MX, Null MX, no SMTPUTF8) has none. A reply before RCPT TO is
+	 * about our sending identity, never the recipient.
 	 */
 	smtpPhase?: SmtpPhase;
 }

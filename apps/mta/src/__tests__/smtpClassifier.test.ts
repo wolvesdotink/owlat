@@ -295,6 +295,10 @@ describe('Enhanced SMTP response classifier', () => {
 			['451 4.7.1 Greylisted, not blocked. Please try again later'],
 			['451 4.7.1 mx-antispam.example.net: please try again later'],
 			['451 4.7.1 Temporary DNSBL lookup failure, please try again later'],
+			// The check has not finished, so there is no verdict to wait out.
+			['451 4.7.1 SPF check failed: temporary DNS error, please try again later'],
+			['451 4.7.1 Reverse DNS lookup timed out, please try again later'],
+			['450 4.7.1 Sender address rejected: not yet known here, please try again later'],
 		])('retries early: %s', (response) => {
 			expect(classifySmtpResponse(450, response)).toMatchObject({
 				category: 'greylisted',
@@ -313,6 +317,10 @@ describe('Enhanced SMTP response classifier', () => {
 				'policy_rejected',
 			],
 			['451 192.0.2.1 is on our block list, try again in 5 minutes', 'policy_rejected'],
+			['421 Reverse DNS failure: Try again later', 'policy_rejected'],
+			['450 4.7.1 192.0.2.1 has no PTR\nrecord, please try again later', 'policy_rejected'],
+			['451 4.7.1 SPF check failed for example.com, please try again later', 'policy_rejected'],
+			['421 Reject due to policy restrictions. Try again later', 'policy_rejected'],
 		])('is not fooled by a block that asks for a retry: %s', (response, category) => {
 			expect(classifySmtpResponse(421, response)).toEqual({
 				category,

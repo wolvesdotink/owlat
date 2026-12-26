@@ -70,6 +70,9 @@ export function reduce(outcome: DispatchOutcome, ctx: AttemptCtx): OutcomeReduct
 		case 'soft_bounce':
 			reduction = reduceSoftBounce(outcome, ctx);
 			break;
+		case 'held':
+			reduction = reduceHeld(outcome, ctx);
+			break;
 		case 'ambiguous':
 			reduction = reduceAmbiguous(outcome, ctx);
 			break;
@@ -253,6 +256,26 @@ function reduceDeferred(
 			reason: `SMTP deferral (${outcome.classification.category}): ${outcome.error}`,
 			...(isMessageRefusal(outcome.classification.category) ? { refusalReported: true } : {}),
 		},
+	};
+}
+
+/**
+ * Our own wait for another source IP. It teaches nothing about the receiver, so
+ * the provider throttle, the warm-up and the deferral metrics stay untouched, and
+ * the delay does not grow with the deferrals the receiver asked for.
+ */
+function reduceHeld(
+	outcome: Extract<DispatchOutcome, { kind: 'held' }>,
+	ctx: AttemptCtx
+): OutcomeReduction {
+	return {
+		effects: [
+			{
+				kind: 'log_delivery_event',
+				event: { ...outcomeEventBase(ctx), status: 'deferred', reason: outcome.error },
+			},
+		],
+		defer: { delayMs: 60_000, reason: outcome.error },
 	};
 }
 

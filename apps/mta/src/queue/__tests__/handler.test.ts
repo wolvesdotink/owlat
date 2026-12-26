@@ -1191,6 +1191,22 @@ describe('handleEmailJob', () => {
 		expect(opts.delay).toBeLessThan(7_200_000);
 	});
 
+	it('does not count a lost source IP as a deferral by the receiver', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'held',
+			error: 'Selected outbound IP is no longer eligible',
+		});
+
+		await run(createJob({ remoteDeferrals: 2 }));
+
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		const opts = queue.add.mock.calls[0]![0];
+		expectJitteredDelay(opts.delay as number, 60_000);
+		expect(opts.data.remoteDeferrals).toBe(2);
+	});
+
 	it('re-enqueues a deferred Postbox job back onto the Postbox lane (plan 2.13)', async () => {
 		const { sendToMx } = await import('../../smtp/sender.js');
 
