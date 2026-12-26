@@ -974,14 +974,17 @@ describe('confirmation mail cap per form', () => {
 		}
 	);
 
-	it('drops the shared mail once the other form is turned off as well', async () => {
+	it.each([
+		['is turned off as well', { isActive: false }],
+		['was turned off and on again', { turnedOffAt: NOW }],
+	])('drops the shared mail once the other form %s', async (_, patch) => {
 		const t = setup();
 		const { formId, args } = await oneWaiting(t);
 		const other = await createForm(t, { doubleOptIn: true });
 		await submitMany(t, other, ['late@example.com']);
 		await t.run(async (ctx) => {
 			await ctx.db.delete(formId);
-			await ctx.db.patch(other, { isActive: false });
+			await ctx.db.patch(other, patch);
 		});
 
 		vi.setSystemTime(NOW + MINUTE);
@@ -1014,7 +1017,7 @@ describe('confirmation mail cap per form', () => {
 	it('drops a mail whose form was turned off and on again after its slot came', async () => {
 		const t = setup();
 		const { formId, args } = await oneWaiting(t);
-		await t.run((ctx) => ctx.db.patch(formId, { confirmationsDroppedAt: NOW + MINUTE }));
+		await t.run((ctx) => ctx.db.patch(formId, { turnedOffAt: NOW + MINUTE }));
 
 		vi.setSystemTime(NOW + MINUTE);
 		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({

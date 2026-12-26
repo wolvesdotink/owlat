@@ -416,12 +416,15 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			expect(await takenLater()).toBe(0);
 		});
 
-		/** A signup through a form of its own that waits for the refused mail. */
-		async function waitingSignup(
+		/** When the refused mail's link was issued. */
+		const ISSUED = mail.expiresAt - 7 * 24 * 60 * MINUTE;
+
+		/** A signup through a form of its own, on the refused mail's link. */
+		async function addSignup(
 			ctx: MutationCtx,
 			contactId: Id<'contacts'>,
-			form: { isActive: boolean; confirmationsDroppedAt?: number },
-			mailDueAt = NOW
+			form: { isActive: boolean; turnedOffAt?: number },
+			times = { submittedAt: ISSUED, confirmationEmailSentAt: ISSUED }
 		) {
 			const formEndpointId = await ctx.db.insert('formEndpoints', {
 				name: 'Signup',
@@ -436,40 +439,57 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 				data: {},
 				status: 'pending_confirmation',
 				confirmationToken: 'doi-1',
-				confirmationEmailSentAt: mailDueAt,
-				submittedAt: Math.min(NOW, mailDueAt),
+				...times,
 			});
 		}
 
 		it('does not send it once its form was turned off', async () => {
 			const { t, contactId, takenLater } = await refusedConfirmation();
-			await t.run((ctx) => waitingSignup(ctx, contactId, { isActive: false }));
+			await t.run((ctx) => addSignup(ctx, contactId, { isActive: false }));
 			expect(await takenLater()).toBe(0);
 		});
 
 		it('sends it while another form still waits for the same link', async () => {
 			const { t, contactId, takenLater } = await refusedConfirmation();
 			await t.run(async (ctx) => {
-				await waitingSignup(ctx, contactId, { isActive: true });
-				await waitingSignup(ctx, contactId, { isActive: false });
+				await addSignup(ctx, contactId, { isActive: true });
+				await addSignup(ctx, contactId, { isActive: false });
 			});
 			expect(await takenLater()).toBe(1);
 		});
 
-		it.each([
-			['got its own mail under an earlier link', { isActive: true }, NOW - 7 * 24 * 60 * MINUTE],
-			[
-				'was dropped while its mail waited',
-				{ isActive: true, confirmationsDroppedAt: NOW },
-				NOW + 1,
-			],
-		] as const)('does not send it for another form whose signup %s', async (_, form, dueAt) => {
+		it('does not send it for another form whose signup got its own mail under an earlier link', async () => {
 			const { t, contactId, takenLater } = await refusedConfirmation();
 			await t.run(async (ctx) => {
-				await waitingSignup(ctx, contactId, form, dueAt);
-				await waitingSignup(ctx, contactId, { isActive: false });
+				await addSignup(
+					ctx,
+					contactId,
+					{ isActive: true },
+					{ submittedAt: ISSUED - 1, confirmationEmailSentAt: ISSUED - 1 }
+				);
+				await addSignup(ctx, contactId, { isActive: false });
 			});
 			expect(await takenLater()).toBe(0);
+		});
+
+		it('does not send it once its form was turned off and on again', async () => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			await t.run((ctx) => addSignup(ctx, contactId, { isActive: true, turnedOffAt: ISSUED + 1 }));
+			expect(await takenLater()).toBe(0);
+		});
+
+		it('sends a resent link although the form was off for a while before the resend', async () => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			// The first mail was still waiting when the form was turned off.
+			await t.run((ctx) =>
+				addSignup(
+					ctx,
+					contactId,
+					{ isActive: true, turnedOffAt: ISSUED - 1 },
+					{ submittedAt: ISSUED - 2, confirmationEmailSentAt: ISSUED + MINUTE }
+				)
+			);
+			expect(await takenLater()).toBe(1);
 		});
 	});
 

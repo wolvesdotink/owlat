@@ -10,7 +10,7 @@ import { DOI_TOKEN_TTL_MS } from './doiLifecycleReducer';
 import { normalizeEmail } from '../lib/inputGuards';
 import { isSuppressed } from '../lib/suppression';
 import { batchGet } from '../_utils/batchLoader';
-import { MAX_SIGNUPS_PER_TOKEN, wasConfirmationDropped } from '../forms/confirmationQueue';
+import { isOnSince, MAX_SIGNUPS_PER_TOKEN } from '../forms/confirmationQueue';
 import { checkEmailDomainVerification } from '../domains/domains';
 
 /** The instance's default sender name and address, from its settings row. */
@@ -77,8 +77,13 @@ export const isMailStillWanted = internalQuery({
 			waiting.map((signup) => signup.formEndpointId)
 		);
 		return waiting.some((signup) => {
-			const form = forms.get(signup.formEndpointId);
-			return form?.isActive === true && !wasConfirmationDropped(form, signup);
+			// A signup carried over by a resend waits for a mail asked for later than
+			// the signup, so only a form turned off after the resend ends it.
+			const askedAt =
+				signup.confirmationEmailSentAt === issuedAt
+					? signup.submittedAt
+					: Math.max(signup.submittedAt, issuedAt);
+			return isOnSince(forms.get(signup.formEndpointId), askedAt);
 		});
 	},
 });
