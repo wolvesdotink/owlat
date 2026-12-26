@@ -15,6 +15,7 @@
  * assets/css/answer-mode.css); each instance keeps its own ranges in it.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { hasDraftGaps } from '@owlat/shared/answerMode';
 import { freshDraftGaps } from '~/utils/answerDraft';
 
 const HIGHLIGHT_NAME = 'owlat-draft-gap';
@@ -44,7 +45,7 @@ function paintAll() {
 	registry.set(HIGHLIGHT_NAME, new HighlightCtor(...all));
 }
 
-/** Every placeholder's range in the editor's text, the quoted original left out. */
+/** Every placeholder's range in the editor, the quoted original left out. */
 export function gapRangesIn(editor: HTMLElement): Range[] {
 	const ranges: Range[] = [];
 	const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
@@ -57,6 +58,13 @@ export function gapRangesIn(editor: HTMLElement): Range[] {
 			range.setEnd(node, (match.index ?? 0) + match[0].length);
 			ranges.push(range);
 		}
+	}
+	// A gap in a link's address has no text of its own: the link stands for it.
+	for (const link of editor.querySelectorAll('a[href*="[["]')) {
+		if (link.closest('.gmail_quote') || !hasDraftGaps(link.getAttribute('href') ?? '')) continue;
+		const range = document.createRange();
+		range.selectNodeContents(link);
+		ranges.push(range);
 	}
 	return ranges;
 }

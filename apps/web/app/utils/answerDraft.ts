@@ -16,6 +16,7 @@
 import {
 	aiTextToHtml,
 	findDraftGaps,
+	findLinkGaps,
 	splitAnswerBody,
 	type DraftGap,
 } from '@owlat/shared/answerMode';
@@ -34,12 +35,14 @@ export function replaceAnswerText(bodyHtml: string, text: string): string {
 
 /**
  * The gap placeholders left in what was written (never in the quoted original:
- * a `[[...]]` in the mail being answered belongs to its author).
+ * a `[[...]]` in the mail being answered belongs to its author), those in the
+ * address of a link last.
  */
 export function freshDraftGaps(bodyHtml: string): DraftGap[] {
 	// Runs on every keystroke, and the quoted original can be far larger than the
 	// reply: only the written part is turned into text.
-	return findDraftGaps(draftPlainText(splitQuotedHtml(bodyHtml).fresh));
+	const { fresh } = splitQuotedHtml(bodyHtml);
+	return [...findDraftGaps(draftPlainText(fresh)), ...findLinkGaps(fresh)];
 }
 
 /** The plain text of what was written, for the ask coverage check. */

@@ -546,6 +546,18 @@ describe('InboxThreadComposer and saved replies', () => {
 		expect(send.attributes('disabled')).toBeUndefined();
 	});
 
+	it('does not hold Send for a gap in a link address, which the text leaves out', async () => {
+		savedReplies.value = [
+			{ ...order, bodyHtml: '<p><a href="https://example.com/?order={{order}}">Track it</a></p>' },
+		];
+		const wrapper = mountComposer();
+		await type(wrapper, 'See [[Onboarding]] in the wiki.\n;order');
+		await body(wrapper).trigger('keydown', { key: 'Tab' });
+
+		expect(body(wrapper).element.value).toBe('See [[Onboarding]] in the wiki.\nTrack it');
+		expect(wrapper.get('[data-testid="composer-send"]').attributes('disabled')).toBeUndefined();
+	});
+
 	it('opens the picker with Ctrl+; and inserts the chosen reply at the caret', async () => {
 		savedReplies.value = [order, refund];
 		const wrapper = mountComposer({ recipient: { firstName: 'Ana' } });

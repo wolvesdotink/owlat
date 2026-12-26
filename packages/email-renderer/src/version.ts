@@ -171,6 +171,9 @@
  *      and margin. An author's inline style with `!important` comes after a
  *      copy without it, as custom CSS has since version 35, and after the
  *      styles it outranks. Other emails are unchanged.
+ *   42  A quote and a nested list start and end on lines of their own in the
+ *      text part. In the HTML, the words on both sides of such an edge no
+ *      longer count as one long word. Other emails are unchanged.
  *   43  Dark mode takes over the text colour of any element that sets one, such
  *      as a list item, a bold word, a quote or a `<font>`, unless it paints a
  *      background. Such parts of a link take the link colour, and the words in a

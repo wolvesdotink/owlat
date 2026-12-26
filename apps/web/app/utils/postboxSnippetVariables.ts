@@ -29,7 +29,7 @@
  * text a gap shows comes from the caller.
  */
 
-import { formatDraftGap, hasDraftGaps } from '@owlat/shared/answerMode';
+import { findLinkGaps, formatDraftGap, hasDraftGaps } from '@owlat/shared/answerMode';
 import { escapeHtml, htmlToPlainText } from '@owlat/shared/html';
 import {
 	extractTemplateVariableNames,
@@ -260,5 +260,9 @@ export function resolveSnippetBody(
 		{ html: true }
 	);
 
-	return { html, unresolved, hasGaps: hasDraftGaps(htmlToPlainText(html)) };
+	return {
+		html,
+		unresolved,
+		hasGaps: hasDraftGaps(htmlToPlainText(html)) || findLinkGaps(html).length > 0,
+	};
 }
