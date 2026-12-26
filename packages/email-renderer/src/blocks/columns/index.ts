@@ -42,6 +42,7 @@ import {
 	isArray,
 	isObject,
 } from '../../helpers/validation';
+import { nestedDarkSurface } from '../../nestedDarkSurface';
 import { cssBackgroundImage, roundedCorners } from '../../helpers/clientSupport';
 
 /**
@@ -132,13 +133,16 @@ export const columnsModule: BlockModule<'columns'> = {
 				: '';
 			const box = `${colBg}${colBgImage}${colPadding}${colBorder}${colBorderRadius}`;
 			const ownBackground = (colBg && colStyle?.backgroundColor !== 'transparent') || colBgImage;
-			const boxClass = ownBackground ? OWN_BACKGROUND_CLASS : '';
 
 			const itemWidth = Math.max(1, geometry.width - paddingLeft - paddingRight - 2 * borderWidth);
 			const itemsHtml = (content.columns[colIdx] || [])
 				.map((item) => walk(itemToBlock(item), itemWidth, 'column'))
 				.join('');
 			const rootText = itemsHtml ? ROOT_TEXT : '';
+			const boxClasses = [
+				ownBackground ? OWN_BACKGROUND_CLASS : '',
+				...nestedDarkSurface(colStyle ?? {}, itemsHtml, ctx),
+			].filter(Boolean);
 
 			// Yahoo and others drop `box-sizing`, so an inline-block column holds
 			// only its width. Padding or a border there would add to the width and
@@ -155,8 +159,11 @@ export const columnsModule: BlockModule<'columns'> = {
 				: `display:inline-block;${stacks(colIdx) ? stackingSize(geometry, stackBelow, row.besideGapPercent) : `width:${geometry.widthPercent};max-width:${geometry.width}px;`}${gapMargin}`;
 			const column = `${size}vertical-align:${colVAlign};${columnDirectionCss}${rootText}`;
 			const shells = useTableCell
-				? [div([stackClass, boxClass], column + box)]
-				: [div([stackClass], column), box ? div([boxClass], box) : ''].filter(Boolean);
+				? [div([stackClass, ...boxClasses], column + box)]
+				: [
+						div([stackClass], column),
+						box || boxClasses.length > 0 ? div(boxClasses, box) : '',
+					].filter(Boolean);
 
 			return [
 				msoColumnCellOpen(

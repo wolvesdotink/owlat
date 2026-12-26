@@ -71,7 +71,7 @@ color:#9acd32;
  * Theme colours written into the `<style>` element. Each one must be a plain
  * colour value; anything else gets the default.
  */
-const darkModeColors = (ctx: RenderContext): { bg: string; text: string; link: string } => ({
+export const darkModeColors = (ctx: RenderContext): { bg: string; text: string; link: string } => ({
 	bg: cssColorOr(ctx.theme.darkModeBackgroundColor, '#121212'),
 	text: cssColorOr(ctx.theme.darkModeTextColor, '#e4e4e7'),
 	link: cssColorOr(ctx.theme.darkModeLinkColor, '#93c5fd'),
@@ -96,19 +96,44 @@ color:#d4ff00!important;
 };
 
 /** Elements whose text colour the dark styles take over. */
-const DARK_TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+export const DARK_TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 /**
  * An inline span that paints a background, such as a highlight. Pasted text
  * often carries `background-color:transparent`, which paints nothing.
  */
-const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])';
+export const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])';
 
 /**
  * The colour of text without a colour of its own on a surface that keeps its
  * light-mode background, instead of the forced colour it would inherit.
  */
 const ownTextColor = (ctx: RenderContext): string => cssColorOr(ctx.theme.bodyTextColor, '#333333');
+
+const INK = '--owlat-ink';
+
+/**
+ * The declaration that tells the highlights in a text block of `textColor` which
+ * colour to keep in dark mode, or `''` where they keep the theme's text colour.
+ * The highlight cannot inherit it, because the text around it is recoloured.
+ */
+export const highlightInk = (
+	html: string,
+	textColor: string | undefined,
+	ctx: RenderContext
+): string => {
+	if (ctx.isLightOnly || !/ (?:style="[^"]*background|bgcolor=)/i.test(html)) return '';
+	const color = plainColor(textColor);
+	if (!color || color === normalizeCssColor(ownTextColor(ctx))) return '';
+	ctx.hasHighlightInk = true;
+	return `${INK}:${color}`;
+};
+
+/** `ownTextColor`, or the colour a text block names for its highlights. */
+export const ownTextDeclaration = (ctx: RenderContext): string => {
+	const color = ownTextColor(ctx);
+	return `color:${color}${ctx.hasHighlightInk ? `;color:var(${INK},${color})` : ''}`;
+};
 
 /** Whether the forced dark mode text colour stands out more on `background` than `ownTextColor`. */
 export const forcedTextReadsBetter = (background: Rgba, ctx: RenderContext): boolean => {
@@ -127,10 +152,10 @@ export const forcedTextReadsBetter = (background: Rgba, ctx: RenderContext): boo
  * around it, which that surface keeps.
  */
 const ownTextRules = (ctx: RenderContext): string => {
-	const color = ownTextColor(ctx);
-	return `.owlat-own-bg{color:${color}}
+	const color = ownTextDeclaration(ctx);
+	return `.owlat-own-bg{${color}}
 .owlat-own-dark{color:${darkModeColors(ctx).text}}
-${HIGHLIGHT}:not(.owlat-own-bg *){color:${color}}`;
+${HIGHLIGHT}:not(.owlat-own-bg *){${color}}`;
 };
 
 /**
@@ -169,10 +194,18 @@ ${link}{color:${colors.link}!important}`;
 };
 
 /** A block and its text elements in Outlook.com, listed one by one in CSS 3 selectors. */
-const outlookBlockText = (className: string): string =>
+export const outlookBlockText = (className: string): string =>
 	['', ...DARK_TEXT_TAGS.map((tag) => ` ${tag}`)]
 		.map((element) => `[data-ogsc] .${className}${element}`)
 		.join(',');
+
+/** `value` as a colour every client reads, or `null` for anything else. */
+export const plainColor = (value: string | undefined): string | null =>
+	!value || systemColorHex(value) ? null : normalizeCssColor(value);
+
+/** A colour as part of a class name. */
+export const colorName = (color: string): string =>
+	color.replace(/^#/, '').replace(/[^\da-z]+/g, '_');
 
 /**
  * The class and rules of a block's own dark colour, or `null` for a value that
@@ -188,9 +221,9 @@ export const blockDarkColor = (
 	kind: 'background' | 'text',
 	value: string
 ): { className: string; rules: string } | null => {
-	const color = systemColorHex(value) ? null : normalizeCssColor(value);
+	const color = plainColor(value);
 	if (!color) return null;
-	const name = color.replace(/^#/, '').replace(/[^\da-z]+/g, '_');
+	const name = colorName(color);
 	const dark = (rule: string) => `@media ${PREFERS_DARK_QUERY}{${rule}}`;
 	if (kind === 'background') {
 		const className = `owlat-dark-bg-${name}`;
@@ -396,7 +429,11 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 		if (element.length > room) break;
 		room -= element.length;
 	}
-	const fitting = ctx.darkColorRules.filter((rules) => {
+	// Outer surfaces first, so that an inner one wins where nothing else decides.
+	const nested = Object.values(ctx.nestedDarkRules)
+		.reverse()
+		.flatMap((level) => Array.from(level.values(), (write) => write()));
+	const fitting = [...ctx.darkColorRules, ...nested].filter((rules) => {
 		const size = rules.length + 1;
 		if (size > room) return false;
 		room -= size;

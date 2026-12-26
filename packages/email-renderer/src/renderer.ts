@@ -114,6 +114,8 @@ export const createContext = (options: RenderOptions = {}): RenderContext => {
 		responsiveRules: [],
 		globalRules: [],
 		darkColorRules: [],
+		nestedDarkRules: [],
+		hasHighlightInk: false,
 		linkTransform: options.linkTransform,
 		warnings: [],
 		diffOutlines: options.diffOutlines,

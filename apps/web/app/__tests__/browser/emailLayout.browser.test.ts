@@ -626,6 +626,163 @@ describe('the default colours in dark mode', () => {
 	});
 });
 
+describe('dark colours of nested surfaces', () => {
+	const LIGHT = '#d0e2e2';
+	const PAGE = 'rgb(18, 18, 18)';
+	const BODY_TEXT = 'rgb(55, 65, 81)';
+	const DARK_TEXT = 'rgb(228, 228, 231)';
+	const DARK_LINK = 'rgb(147, 197, 253)';
+	const NAVY = 'rgb(30, 41, 59)';
+	const GOLD = 'rgb(253, 230, 138)';
+	const navy = { darkBackgroundColor: '#1e293b', darkTextColor: '#fde68a' };
+	const paragraph = (html: string, content: object = {}) => inserted('text', { html, ...content });
+	const container = (content: object, ...items: EditorBlock[]) =>
+		inserted('container', { backgroundColor: LIGHT, items, ...content });
+
+	/** Each text with its colour and the colour under it. */
+	const shown = async (
+		blocks: EditorBlock[],
+		client: TargetClient = 'appleMail',
+		options: RenderOptions = {}
+	) => {
+		const page = await showEmail(blocks, client, DESKTOP_WIDTH, options, {
+			colorScheme: options.darkMode ? 'light' : 'dark',
+		});
+		return Object.fromEntries(
+			textContrasts(page).map(({ text: label, color, behind }) => [label, [color, behind]])
+		);
+	};
+
+	it.each<[string, TargetClient, RenderOptions]>([
+		['appleMail', 'appleMail', {}],
+		['samsungMail', 'samsungMail', {}],
+		['fastmail', 'fastmail', {}],
+		['outlookNew', 'outlookNew', {}],
+		['the dark preview', 'appleMail', { darkMode: true }],
+	])('reach a nested container and a column in %s', async (_name, client, options) => {
+		const items = () => [paragraph('text <a href="https://example.com">link</a>')];
+		const expected = { text: [GOLD, NAVY], link: [DARK_LINK, NAVY] };
+		for (const backgroundColor of [undefined, LIGHT]) {
+			for (const mobileStacking of [true, false]) {
+				const row = inserted('columns', {
+					mobileStacking,
+					columns: [items(), []],
+					columnStyles: [{ backgroundColor, ...navy }, {}],
+				});
+				expect(await shown([row], client, options)).toEqual(expected);
+				expect(await shown([container({}, row)], client, options)).toEqual(expected);
+			}
+			for (const outer of [{}, { backgroundColor: undefined }, { darkTextColor: '#ff0000' }]) {
+				const nested = container({ backgroundColor, ...navy }, ...items());
+				expect(await shown([container(outer, nested)], client, options)).toEqual(expected);
+			}
+		}
+	});
+
+	it('leave what paints a surface of its own inside them alone', async () => {
+		const nested = container(
+			navy,
+			paragraph('around'),
+			paragraph('<span style="background-color:#fef08a">highlight</span>'),
+			paragraph('<span style="background-color:#fef08a">red highlight</span>', {
+				textColor: '#b91c1c',
+			}),
+			inserted('button', { text: 'button', backgroundColor: '#ffffff', textColor: '#000000' }),
+			container({}, paragraph('light'), container(navy, paragraph('dark in light'))),
+			container(navy, paragraph('same again')),
+			container(
+				{ backgroundColor: undefined, darkTextColor: '#ff0000' },
+				paragraph('only a text colour <a href="https://example.com">its link</a>')
+			)
+		);
+		expect(await shown([container({}, nested)])).toEqual({
+			around: [GOLD, NAVY],
+			highlight: [BODY_TEXT, 'rgb(254, 240, 138)'],
+			'red highlight': ['rgb(185, 28, 28)', 'rgb(254, 240, 138)'],
+			button: ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
+			light: [BODY_TEXT, 'rgb(208, 226, 226)'],
+			'dark in light': [GOLD, NAVY],
+			'same again': [GOLD, NAVY],
+			'only a text colour': ['rgb(255, 0, 0)', NAVY],
+			'its link': [DARK_LINK, NAVY],
+		});
+	});
+
+	it('work with one of the two set', async () => {
+		const { darkBackgroundColor, darkTextColor } = navy;
+		const outer = container(
+			{},
+			container({ darkBackgroundColor }, paragraph('background')),
+			container({ darkTextColor }, paragraph('text <a href="https://example.com">link</a>')),
+			container({}, paragraph('neither'))
+		);
+		expect(await shown([outer])).toEqual({
+			background: [DARK_TEXT, NAVY],
+			text: [GOLD, 'rgb(208, 226, 226)'],
+			link: ['rgb(37, 99, 235)', 'rgb(208, 226, 226)'],
+			neither: [BODY_TEXT, 'rgb(208, 226, 226)'],
+		});
+	});
+
+	it('take the place of a gradient', async () => {
+		const backgroundGradient = {
+			direction: 'to right',
+			stops: [
+				{ color: '#ffffff', position: 0 },
+				{ color: '#e2e8f0', position: 100 },
+			],
+		};
+		const nested = container({ ...navy, backgroundGradient, cssClass: 'x' }, paragraph('text'));
+		const page = await showEmail([container({}, nested)], 'appleMail', DESKTOP_WIDTH, undefined, {
+			colorScheme: 'dark',
+		});
+		const surface = page.querySelector('.owlat-dark-box')!;
+		expect(getComputedStyle(surface).backgroundImage).toBe('none');
+	});
+
+	it('leave a highlight in the colour of its block', async () => {
+		const blocks = ['#b91c1c', '#374151'].map((textColor) =>
+			paragraph(
+				`plain ${textColor}<span style="background-color:#fef08a">on yellow ${textColor}</span>` +
+					`<p style="background-color:#fef3c7">paragraph ${textColor}</p>`,
+				{ textColor }
+			)
+		);
+		expect(await shown(blocks)).toEqual({
+			'plain #b91c1c': [DARK_TEXT, PAGE],
+			'on yellow #b91c1c': ['rgb(185, 28, 28)', 'rgb(254, 240, 138)'],
+			'paragraph #b91c1c': ['rgb(185, 28, 28)', 'rgb(254, 243, 199)'],
+			'plain #374151': [DARK_TEXT, PAGE],
+			'on yellow #374151': [BODY_TEXT, 'rgb(254, 240, 138)'],
+			'paragraph #374151': [BODY_TEXT, 'rgb(254, 243, 199)'],
+		});
+	});
+
+	it('swap the picture of a social icon', async () => {
+		const [light, dark] = ['/social-icons/badge/github.png', '/social-icons/filled/github.png'];
+		const social = inserted('social', {
+			links: [
+				{
+					platform: 'github',
+					url: 'https://example.com',
+					enabled: true,
+					iconUrl: light,
+					darkIconUrl: dark,
+				},
+			],
+		});
+		const visible = async (colorScheme: 'light' | 'dark', options: RenderOptions = {}) => {
+			const page = await showEmail([social], 'appleMail', DESKTOP_WIDTH, options, { colorScheme });
+			return Array.from(page.images)
+				.filter((image) => getComputedStyle(image).display !== 'none')
+				.map((image) => image.getAttribute('src'));
+		};
+		expect(await visible('light')).toEqual([light]);
+		expect(await visible('dark')).toEqual([dark]);
+		expect(await visible('dark', { isLightOnly: true })).toEqual([light]);
+	});
+});
+
 describe('a light-only email in dark mode', () => {
 	// Left out: clients that recolour every email by themselves.
 	it.each<TargetClient>(['appleMail', 'samsungMail', 'fastmail', 'thunderbird'])(

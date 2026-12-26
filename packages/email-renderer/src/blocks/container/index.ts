@@ -12,6 +12,7 @@
 
 import { fullSupport, type ContainerBlockContent, type EditorBlock } from '@owlat/shared';
 import { DEFAULT_BLOCK_MARGIN, DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
+import type { RenderContext } from '../../types';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { walkItemsPlaintext } from '../_items';
 import { innerWidth } from '../../helpers/contentWidth';
@@ -36,6 +37,7 @@ import {
 	isObject,
 	isOneOf,
 } from '../../helpers/validation';
+import { nestedDarkSurface } from '../../nestedDarkSurface';
 import { darkRulesSupport, roundedCorners, vmlBackgroundImage } from '../../helpers/clientSupport';
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'none'] as const;
@@ -120,7 +122,8 @@ const renderNested = (
 	content: ContainerBlockContent,
 	width: number,
 	background: string,
-	walk: WalkItem
+	walk: WalkItem,
+	ctx: RenderContext
 ): string => {
 	const marginTop = px(content.marginTop, 0);
 	const marginBottom = px(content.marginBottom, 0);
@@ -146,7 +149,11 @@ const renderNested = (
 	const tableStyle = [bgCss, gradientCss, bgImageCss, borderCss, radiusCss]
 		.filter(Boolean)
 		.join('');
-	const classAttr = bgCss || gradientCss || bgImageCss ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
+	const classes = [
+		bgCss || gradientCss || bgImageCss ? OWN_BACKGROUND_CLASS : '',
+		...nestedDarkSurface({ ...content, hasGradient: !!gradientCss && !bgImageCss }, childHtml, ctx),
+	].filter(Boolean);
+	const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
 	const cell = bgImageCss
 		? `<td>${paddedOnImage(content, widthInBorder, background, childHtml)}</td>`
 		: `<td style="padding:${paddingCss(content)}">${childHtml}</td>`;
@@ -185,7 +192,7 @@ export const containerModule: BlockModule<'container'> = {
 		if (placement === 'root') {
 			return renderRoot(content, width, background, walk);
 		}
-		return renderNested(content, width, background, walk);
+		return renderNested(content, width, background, walk, ctx);
 	},
 
 	plaintext({ content, walk }) {

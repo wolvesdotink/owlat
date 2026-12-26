@@ -144,5 +144,9 @@
  *      where it does not fit.
  *   33  A button with a border and a corner radius has a round border in the
  *      clients that follow `border-radius`. Other emails are unchanged.
+ *   34  In dark mode a nested container and a column take their own dark
+ *      background and text colour, and a highlight keeps the text colour of
+ *      its block instead of the email's. A social icon can have a dark mode
+ *      picture. An email that uses none of these is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 33;
+export const EMAIL_RENDERER_VERSION = 34;

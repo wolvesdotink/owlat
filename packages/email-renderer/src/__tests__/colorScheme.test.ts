@@ -76,6 +76,29 @@ describe('a light-only email', () => {
 							darkBackgroundColor: '#7c2d12',
 						},
 					},
+					{
+						id: 'b-nested',
+						type: 'container',
+						content: {
+							darkBackgroundColor: '#14532d',
+							items: [{ id: 'b-line', type: 'divider', content: { color: '#cccccc' } }],
+						},
+					},
+					{
+						id: 'b-social',
+						type: 'social',
+						content: {
+							align: 'center',
+							links: [
+								{
+									platform: 'github',
+									url: 'https://example.com',
+									enabled: true,
+									darkIconUrl: 'https://example.com/icon-dark.png',
+								},
+							],
+						},
+					},
 				],
 			},
 		},
@@ -85,7 +108,8 @@ describe('a light-only email', () => {
 
 	it('says so and carries no dark style of any client', () => {
 		const dark = render({});
-		for (const trace of ['prefers-color-scheme', 'data-ogsc', 'logo-dark.png', '#1e1b4b']) {
+		const traces = ['logo-dark.png', 'icon-dark.png', '#1e1b4b', '#14532d'];
+		for (const trace of ['prefers-color-scheme', 'data-ogsc', ...traces]) {
 			expect(dark).toContain(trace);
 		}
 		const light = render({ isLightOnly: true });
@@ -93,7 +117,7 @@ describe('a light-only email', () => {
 		expect(light).toContain('<meta name="supported-color-schemes" content="light only">');
 		expect(light).toContain('color-scheme:light only');
 		expect(light).not.toMatch(
-			/prefers-color-scheme|data-ogs|light dark|logo-dark\.png|#1e1b4b|#e0e7ff|#7c2d12|--dark-/
+			/prefers-color-scheme|data-ogs|light dark|logo-dark\.png|icon-dark\.png|owlat-dark-box|#1e1b4b|#14532d|#e0e7ff|#7c2d12|--dark-/
 		);
 		expect(light).toContain('logo.png');
 		expect(light).toContain('#eef2ff');

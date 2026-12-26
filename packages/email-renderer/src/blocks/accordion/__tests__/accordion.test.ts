@@ -40,6 +40,8 @@ const createCtx = (overrides?: Partial<RenderContext>): RenderContext => ({
 	responsiveRules: [],
 	globalRules: [],
 	darkColorRules: [],
+	nestedDarkRules: [],
+	hasHighlightInk: false,
 	warnings: [],
 	...overrides,
 });
