@@ -351,6 +351,8 @@ describe('the most engaged contacts of a multi-day send go first', () => {
 				cursor: before.cursor,
 				engagementPass: 'high',
 				enqueuedCount: before.enqueuedCount,
+				// Its own number, so that the count is what refuses it.
+				hopNumber: (await readJob(t))!.hopNumber,
 			},
 			buckets: [],
 			page: { nextCursor: null, pageCandidates: 0 },

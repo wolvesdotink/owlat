@@ -52,10 +52,8 @@ import {
  * `resolving`, the cursor never advances, every remaining recipient is
  * dropped), so the hop reschedules ITSELF after this backoff with the cursor
  * untouched, and the page re-resolves from the checkpoint once a provider is
- * back. It also touches the job's `updatedAt`, so this self-reschedule chain —
- * not the stuck-send watchdog — owns the retry: without the touch the row
- * would go ever staler and the watchdog would stack a redundant hop on every
- * tick; with it, the watchdog re-drives only once this chain has died.
+ * back. The retry is stamped on the row (`sendJob.ts:retryHopLater`), so the
+ * watchdog re-drives the walk only once the retry itself has died.
  *
  * Long enough not to hot-loop while an admin re-configures the provider.
  */
@@ -130,7 +128,7 @@ export function shouldCountCarriedOver(job: Job, now: number): boolean {
 
 type SendPlanSlice = ReturnType<typeof planTodaysSlice>;
 
-/** The day checkpoint `sendJob.recordSendPlanDay` stores. */
+/** The day checkpoint `sendJob.writeSendPlanDay` stores. */
 export type SendPlanDay = SendPlanCheckpoint & { readonly enqueuedToday: number };
 
 /**

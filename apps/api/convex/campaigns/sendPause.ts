@@ -4,7 +4,6 @@
  */
 
 import { v } from 'convex/values';
-import { internal } from '../_generated/api';
 import { recordAuditLog } from '../lib/auditLog';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
@@ -13,6 +12,7 @@ import { throwInvalidState } from '../_utils/errors';
 import { campaignsMutation, campaignsQuery } from './_helpers';
 import { activeSendPause, hasMailToHold, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
+import { scheduleNextHop } from './sendWalkChain';
 import { summarizeCampaignStats } from './statShards';
 import { readUnsentMail, type UnsentMail } from './unsentMail';
 
@@ -126,21 +126,16 @@ export const resume = campaignsMutation({
 			details: { reason: pause.reason, sent: pause.sent, count: pause.count },
 		});
 
-		// A held walk re-checks every few minutes; the person is waiting now. The
-		// re-check already scheduled may overlap this hop, and the page commit lets
-		// only one of the two write. A suspension still holds the walk, and its
-		// deadline counts from when the hold began, so that hold stays as it is.
+		// A held walk re-checks every few minutes; the person is waiting now, so this
+		// hop takes the place of the re-check. A suspension still holds the walk, and
+		// its deadline counts from when the hold began, so that hold stays as it is.
 		if (
 			job?.phase === 'resolving' &&
 			job.holdStartedAt !== undefined &&
 			(await readSendingHold(ctx.db)) === null
 		) {
-			await ctx.db.patch(job._id, {
-				holdStartedAt: undefined,
-				resumeAt: undefined,
-				updatedAt: now,
-			});
-			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await ctx.db.patch(job._id, { holdStartedAt: undefined });
+			await scheduleNextHop(ctx, job);
 		}
 		return { isResumed: true };
 	},

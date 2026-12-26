@@ -15,7 +15,8 @@
  *
  * The commit re-checks the job the hop read: the same walk (`startedAt`, reset
  * by a re-fired send or the winner phase) at the same cursor, still
- * `resolving`, for a campaign still `sending`. A hop that lost that race (a
+ * `resolving`, for a campaign still `sending`, with no newer hop scheduled
+ * (`sendWalkChain.ts`). A hop that lost that race (a
  * watchdog re-drive overlapping a slow hop, a cancelled send, a walk reset
  * under it) writes nothing and schedules nothing; the hop that won owns the
  * walk. A pause that landed meanwhile writes nothing either, and the next hop
@@ -46,6 +47,7 @@ import {
 	writeSendPlanDay,
 } from './sendJob';
 import { isEmptyAudienceComplete } from './sendPlanning';
+import { isWalkAt, scheduleNextHop, walkPositionValidator } from './sendWalkChain';
 import { testFractionForSplit } from './sendVariantSplit';
 
 const LIFECYCLE_USER_ORCHESTRATOR = 'system:orchestrator';
@@ -129,18 +131,8 @@ export type CampaignPageCommit =
 export const commitCampaignPage = internalMutation({
 	args: {
 		campaignId: v.id('campaigns'),
-		/**
-		 * The job the hop read its page at. An ordered walk can commit a page and
-		 * keep its cursor, so the pass and the count are compared as well.
-		 * `enqueuedCount` is optional: a hop of the previous release still running
-		 * during the deploy does not send it. Required after release N+1.
-		 */
-		read: v.object({
-			startedAt: v.number(),
-			cursor: v.string(),
-			engagementPass: v.optional(engagementPassValidator),
-			enqueuedCount: v.optional(v.number()),
-		}),
+		/** Where the hop read its page. */
+		read: walkPositionValidator,
 		buckets: v.array(pageBucketValidator),
 		// Optional: a hop of the previous release still running during the deploy
 		// does not send it. Required after release N+1.
@@ -162,19 +154,14 @@ export const commitCampaignPage = internalMutation({
 		if (start.kind === 'stop') {
 			return { kind: 'stale', reason: 'The walk stopped during the hop' };
 		}
-		if (
-			start.job.startedAt !== read.startedAt ||
-			start.job.cursor !== read.cursor ||
-			start.job.engagementPass !== read.engagementPass ||
-			(read.enqueuedCount !== undefined && start.job.enqueuedCount !== read.enqueuedCount)
-		) {
+		if (!isWalkAt(start.job, read)) {
 			return { kind: 'stale', reason: 'Another hop moved the walk during this one' };
 		}
 
 		// A pause that landed during the hop keeps this page back too. The next hop
 		// puts the walk on hold at the cursor it stands at.
 		if (activeSendPause(start.campaign)) {
-			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await scheduleNextHop(ctx, start.job);
 			return { kind: 'stale', reason: 'The campaign was paused during the hop' };
 		}
 
@@ -209,7 +196,7 @@ export const commitCampaignPage = internalMutation({
 		}
 
 		if (!end.isLastPage) {
-			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await scheduleNextHop(ctx, start.job);
 			return { kind: 'committed', done: false, pageEnqueued };
 		}
 
@@ -379,7 +366,7 @@ export const commitWinnerRemainder = internalMutation({
 		if (!audience) return { kind: 'skipped', reason: 'Campaign has no audience' };
 
 		const { splitPercentage } = campaign.abTestConfig;
-		await openSendJob(ctx, {
+		const jobId = await openSendJob(ctx, {
 			campaignId,
 			audience,
 			variantMode: 'ab_winner',
@@ -388,7 +375,7 @@ export const commitWinnerRemainder = internalMutation({
 			winningVariant: campaign.abWinner,
 			now: Date.now(),
 		});
-		await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+		await scheduleNextHop(ctx, (await ctx.db.get(jobId))!);
 		return { kind: 'scheduled' };
 	},
 });
