@@ -234,19 +234,27 @@ export const dispatchDraft = internalAction({
 });
 
 /**
- * Send a message again whose upload the MTA did not take. The Sent row and its
- * stored `.eml` are the whole state: only recipients still `queued` go out, and
- * the MTA drops a post it already accepted.
+ * Send a message again that the MTA did not take for every recipient. The Sent
+ * row and its stored `.eml` are the whole state: only the named recipients that
+ * are still `queued` go out, and the MTA drops a post it already accepted.
  */
 export const retryMtaDispatch = internalAction({
-	args: { mailMessageId: v.id('mailMessages'), attempt: v.number() },
+	args: {
+		mailMessageId: v.id('mailMessages'),
+		attempt: v.number(),
+		/** Absent on a job scheduled before an update: then every recipient waits. */
+		recipientIdxs: v.optional(v.array(v.number())),
+	},
 	handler: async (ctx, args): Promise<void> => {
 		const message: Doc<'mailMessages'> | null = await ctx.runQuery(
 			internal.mail.outboundQueries.getMessage,
 			{ messageId: args.mailMessageId }
 		);
 		const all = message?.outbound?.recipients ?? [];
-		const recipients = all.filter((recipient) => recipient.state === 'queued');
+		const recipients = all.filter(
+			(recipient) =>
+				recipient.state === 'queued' && (args.recipientIdxs?.includes(recipient.idx) ?? true)
+		);
 		if (!message) {
 			logError(`[Outbound] ${args.mailMessageId} was deleted before the MTA took it; not sent`);
 			return;
@@ -281,6 +289,7 @@ export const retryMtaDispatch = internalAction({
 			recipients,
 			recipientCount: all.length,
 			raw: Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength),
+			isSealed: message.encryptionInfo?.isSealed === true,
 			allowedFromAddresses,
 			requireDkimSignature,
 			mta: getMtaConfig(),
