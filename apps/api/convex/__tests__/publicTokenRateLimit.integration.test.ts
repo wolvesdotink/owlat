@@ -1,6 +1,6 @@
 import { convexTest } from 'convex-test';
 import rateLimiterTest from '@convex-dev/rate-limiter/test';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
 import { rateLimiter } from '../lib/rateLimiter';
@@ -72,7 +72,17 @@ async function status(t: T, path: string, init?: RequestInit): Promise<number> {
 	return (await t.fetch(path, init)).status;
 }
 
+// The limiter reads Date.now(): a token's window starts at a random offset into
+// its minute and the failure budgets refill while requests run, so on a moving
+// clock a spent bucket can have room again before the test asks. Only Date is
+// frozen; convex-test needs real timers.
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+});
+
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
 

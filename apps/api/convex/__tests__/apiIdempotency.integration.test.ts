@@ -538,6 +538,8 @@ describe('transactional send volume caps', () => {
 	});
 
 	it('charges the API key once per accepted send and refuses once its day is spent', async () => {
+		// The day ends at UTC midnight, which a moving clock can pass mid-test.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const t = setupTest();
 		const slug = await seedSendable(t);
 		const keyId = await t.run(async (ctx) => (await ctx.db.query('apiKeys').first())!._id);

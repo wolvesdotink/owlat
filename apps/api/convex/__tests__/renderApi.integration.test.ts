@@ -323,6 +323,7 @@ beforeEach(() => {
 	vi.mocked(transactionalEmailPool.enqueueAction).mockClear();
 });
 afterEach(() => {
+	vi.useRealTimers();
 	process.env = { ...SAVED_ENV };
 });
 
@@ -703,6 +704,8 @@ describe('POST /api/v1/transactional/dry-run', () => {
 	});
 
 	it('reports a spent daily cap with its retry time and charges nothing', async () => {
+		// The day ends at UTC midnight, which a moving clock can pass mid-test.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const t = setupTest();
 		await seedSendable(t);
 		const { key, keyId } = await seedKey(t, ALL);
