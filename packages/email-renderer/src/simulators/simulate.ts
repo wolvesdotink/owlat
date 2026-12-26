@@ -11,14 +11,14 @@ import { forceColorScheme } from './colorScheme';
 import { filterDeclarations, filterRules } from './css';
 import { gmailParses } from './gmailCss';
 import { clientProfiles, type ClientProfile } from './profiles';
-import { drawVml, resolveConditionals } from './word';
+import { drawVml, resolveConditionals, wordCellPadding } from './word';
 
 /**
  * Why a client ignores a whole `<style>` element: it holds CSS the client
  * cannot parse, it crosses the client's size limit (or follows one that does),
- * or the client reads none for this kind of account.
+ * or the client reads none at all.
  */
-export type DroppedStyleReason = 'syntax' | 'limit' | 'account';
+export type DroppedStyleReason = 'syntax' | 'limit' | 'none';
 
 export interface ClientSimulation {
 	html: string;
@@ -71,7 +71,7 @@ const createRewriter = (profile: ClientProfile, html: string) => {
 
 	const styleElement = (element: string, attributes: string, css: string): string => {
 		if (profile.styles === 'none') {
-			dropped.add('account');
+			dropped.add('none');
 			return '';
 		}
 		if (profile.styles === 'gmail') {
@@ -90,11 +90,17 @@ const createRewriter = (profile: ClientProfile, html: string) => {
 		const quote = /^["']/.exec(quoted)?.[0] ?? '';
 		const value = quote ? quoted.slice(1, -1) : quoted;
 		if (name === 'style') {
+			if (profile.rules.dropsCommented && value.includes('/*')) {
+				counts.strippedAttributes++;
+				return null;
+			}
 			const kept = filterDeclarations(value, (property, declared) =>
 				profile.keepInline(tag, property, declared)
 			);
 			counts.removedCssDeclarations += kept.removed;
-			return `${quote}${writeFonts ? writeFonts(kept.css) : kept.css}${quote}`;
+			if (!writeFonts) return `${quote}${kept.css}${quote}`;
+			const isCell = tag === 'td' || tag === 'th';
+			return `${quote}${writeFonts(isCell ? wordCellPadding(kept.css) : kept.css)}${quote}`;
 		}
 		if (name === 'srcset' && !profile.srcset) {
 			counts.strippedAttributes++;

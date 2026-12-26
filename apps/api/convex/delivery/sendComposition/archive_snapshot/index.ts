@@ -11,15 +11,13 @@
  * is `{ email: '', firstName: '', lastName: '' }`, so `{{firstName}}`
  * renders as empty and `{{firstName|'friend'}}` renders as `'friend'`.
  *
- * The subject is *not* personalized (matches today's site, which passes
- * `archiveSubject` through raw).
+ * The subject is *not* personalized here: it is stored raw, and
+ * `campaigns/archiveQueries.ts` fills it with the same placeholder
+ * (`personalizeSubject`) whenever the archive is read.
  */
 
 import { personalize } from '../personalization';
-import type {
-	ArchiveSnapshotComposeInput,
-	ComposerOutput,
-} from '../types';
+import type { ArchiveSnapshotComposeInput, ComposerOutput } from '../types';
 
 const ARCHIVE_PLACEHOLDER = {
 	email: '',
@@ -27,9 +25,7 @@ const ARCHIVE_PLACEHOLDER = {
 	lastName: '',
 };
 
-export function composeArchiveSnapshot(
-	input: ArchiveSnapshotComposeInput,
-): ComposerOutput {
+export function composeArchiveSnapshot(input: ArchiveSnapshotComposeInput): ComposerOutput {
 	const html = personalize(input.template.htmlContent, ARCHIVE_PLACEHOLDER, {
 		escape: 'html',
 	});

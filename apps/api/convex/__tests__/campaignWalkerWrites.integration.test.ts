@@ -724,7 +724,7 @@ describe('View in browser — each reader opens the version they were sent', () 
 		});
 		for (const email of ['w0@example.com', 'w2@example.com']) {
 			expect(await open(t, links.get(email)!)).toMatchObject({
-				subject: 'Hello {{firstName}}',
+				subject: 'Hello ',
 				html: '<p>Body for </p>',
 				language: 'en',
 			});

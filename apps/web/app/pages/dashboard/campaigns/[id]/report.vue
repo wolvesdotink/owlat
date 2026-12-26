@@ -43,6 +43,11 @@ const { run: declareWinner } = useBackendOperation(api.campaigns.abTest.declareA
 
 const { pause: pauseCampaign, resume: resumeCampaign, isPausing, isResuming } = useCampaignPause();
 
+const { run: setArchiveEnabled, isLoading: isSavingArchive } = useBackendOperation(
+	api.campaigns.campaigns.setArchiveEnabled,
+	{ label: () => t('dashboard.campaigns.detail.report.archive.saveOperation') }
+);
+
 const { showToast: showNotification } = useToast();
 
 // Handle duplicate
@@ -341,7 +346,13 @@ const currentSnapshot = computed(() => ({
 				</div>
 
 				<!-- Archive Link -->
-				<CampaignReportArchiveLink v-if="archiveUrl" :archive-url="archiveUrl" />
+				<CampaignReportArchiveLink
+					v-if="archiveUrl"
+					:archive-url="archiveUrl"
+					:enabled="campaign.archiveEnabled !== false"
+					:is-saving="isSavingArchive"
+					@update:enabled="(archiveEnabled) => setArchiveEnabled({ campaignId, archiveEnabled })"
+				/>
 
 				<!-- A/B Test fold-in -->
 				<div v-if="campaign.isABTest && abTestStats" class="mb-8">

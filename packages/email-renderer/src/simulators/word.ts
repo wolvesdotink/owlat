@@ -3,6 +3,8 @@
  * Word, and the VML shapes Owlat draws in it as HTML of the same size and look.
  */
 
+import { splitDeclarations } from './css';
+
 /** Settings for Word, such as the pixel density. */
 const OFFICE_XML = /<xml>[\s\S]*?<\/xml>/g;
 
@@ -38,16 +40,47 @@ const attribute = (attributes: string, name: string): string | undefined =>
 const styleValue = (style: string, name: string): string | undefined =>
 	new RegExp(`(?:^|;)\\s*${name}\\s*:([^;]*)`).exec(style)?.[1]?.trim();
 
+const PADDING = /^\s*padding(?:-(?:top|right|bottom|left))?\s*:/i;
+const WORD_PADDING =
+	/^\s*mso-padding-alt\s*:\s*([\d.]+[a-z%]*(?:\s+[\d.]+[a-z%]*){0,3})\s*(?:!|$)/i;
+
+/**
+ * A cell's style with the padding Word gives it: `mso-padding-alt` in place of
+ * `padding`, wherever the two stand. No browser knows the property.
+ */
+export const wordCellPadding = (style: string): string => {
+	const declarations = splitDeclarations(style);
+	const own = declarations.flatMap((text) => WORD_PADDING.exec(text)?.[1] ?? []).pop();
+	if (!own) return style;
+	return [...declarations.filter((text) => !PADDING.test(text)), `padding:${own}`].join(';');
+};
+
+/**
+ * The colours Outlook draws from a VML attribute, without the palette index
+ * Office writes behind one (`#c63d2f [3204]`). It draws no `rgba()` and the like.
+ */
+const VML_COLOR = /^\s*(#(?:[\da-f]{3}|[\da-f]{6})|[a-z]+|rgb\([\d\s,]+\))\s*(?:\[\d+\]\s*)?$/i;
+/** CSS words that name no VML colour. */
+const NO_COLOR = /^(?:none|transparent|currentcolor|inherit|initial|unset|revert)$/i;
+
+const colorAttribute = (attributes: string, name: string): string | undefined => {
+	const color = VML_COLOR.exec(attribute(attributes, name) ?? '')?.[1];
+	return color !== undefined && !NO_COLOR.test(color) ? color : undefined;
+};
+
 /** The CSS background of a shape and its `v:fill`. */
 const background = (shape: string, fill: string): string => {
-	const color = attribute(fill, 'color') ?? attribute(shape, 'fillcolor');
+	const color = colorAttribute(
+		attribute(fill, 'color') === undefined ? shape : fill,
+		attribute(fill, 'color') === undefined ? 'fillcolor' : 'color'
+	);
 	const image = attribute(fill, 'src');
-	const second = attribute(fill, 'color2');
+	const second = colorAttribute(fill, 'color2');
 	if (attribute(shape, 'filled') === 'false') return '';
 	if (image) {
 		return `background:${color ?? 'transparent'} url('${image.replace(/&#39;|'/g, '%27')}') center/cover no-repeat;`;
 	}
-	if (second) {
+	if (second && color) {
 		// VML counts its angle counterclockwise, CSS clockwise.
 		const angle = (360 - Number(attribute(fill, 'angle') ?? 0)) % 360;
 		return `background:linear-gradient(${angle}deg,${color},${second});`;
@@ -106,7 +139,9 @@ export const drawVml = (html: string): string => {
 					size,
 					middle ? 'text-align:center;vertical-align:middle;' : 'vertical-align:top;',
 					radius > 0 ? `border-radius:${Math.round(radius)}px;` : '',
-					stroke ? `border:${stroke} solid ${attribute(shape, 'strokecolor') ?? '#000'};` : '',
+					stroke
+						? `border:${stroke} solid ${attribute(shape, 'strokecolor') === undefined ? '#000' : (colorAttribute(shape, 'strokecolor') ?? 'transparent')};`
+						: '',
 					paint,
 				].join('')
 			);

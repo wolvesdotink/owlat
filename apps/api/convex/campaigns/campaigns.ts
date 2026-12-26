@@ -13,7 +13,7 @@ import { validateStringLength, STRING_LIMITS, sanitizeEmailHeaderValue } from '.
 import { trackEvent } from '../lib/posthogHelpers';
 import { recordAuditLog } from '../lib/auditLog';
 import { recordListingCounter } from '../lib/listingCounters';
-import { getOrThrow, throwForbidden } from '../_utils/errors';
+import { getOrThrow, throwForbidden, throwInvalidState } from '../_utils/errors';
 import { campaignStatusValidator } from '../lib/convexValidators';
 import { audienceValidator } from './audience';
 import {
@@ -137,6 +137,35 @@ export const updateBasics = campaignsMutation({
 
 		await ctx.db.patch(args.campaignId, updates);
 		return args.campaignId;
+	},
+});
+
+/**
+ * Take a sent campaign's public archive down, or put it back. Only a campaign
+ * that was sent with an archive has one to switch: `archiveToken` is the link
+ * its readers got. The draft's own choice is `updateBasics`.
+ */
+export const setArchiveEnabled = campaignsMutation({
+	args: { campaignId: v.id('campaigns'), archiveEnabled: v.boolean() },
+	handler: async (ctx, { campaignId, archiveEnabled }, session): Promise<null> => {
+		requirePermission(
+			hasPermission(session.role, 'campaigns:manage'),
+			'You do not have permission to change the campaign archive'
+		);
+		const campaign = await getLiveOrThrow(ctx, campaignId, 'Campaign');
+		if (!campaign.archiveToken) {
+			throwInvalidState('This campaign was not sent with a public archive');
+		}
+		// Not `updatedAt`: on a sent campaign the report reads it as the end of the send.
+		await ctx.db.patch(campaignId, { archiveEnabled });
+		await recordAuditLog(ctx, {
+			userId: session.userId,
+			action: 'campaign.updated',
+			resource: 'campaign',
+			resourceId: campaignId,
+			details: { archiveEnabled },
+		});
+		return null;
 	},
 });
 

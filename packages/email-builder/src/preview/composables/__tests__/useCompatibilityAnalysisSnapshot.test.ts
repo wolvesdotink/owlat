@@ -43,6 +43,32 @@ describe('what the analysis reports about an email as rendered', () => {
 	});
 });
 
+describe('clients Can I Email knows less about', () => {
+	const analyze = async (clientId: string, html: string) => {
+		const { useCompatibilityAnalysis } = await import('../useCompatibilityAnalysis');
+		const client = emailClients.find((c) => c.id === clientId)!;
+		return (await useCompatibilityAnalysis().analyzeHtml(html, { clients: [client] }))!;
+	};
+
+	it('says that GMX and WEB.DE on the web and La Poste drop style blocks', async () => {
+		const html = '<style>.a{color:red}</style><p class="a">Hello</p>';
+		for (const id of ['gmx-webmail', 'web-de-webmail', 'laposte-webmail']) {
+			expect((await analyze(id, html)).issues.map((issue) => issue.feature)).toEqual([
+				'html-style',
+			]);
+		}
+		expect((await analyze('gmx-ios', html)).issues).toEqual([]);
+	});
+
+	it('names the used features nobody has tested, instead of passing them', async () => {
+		const html = '<p style="transition:none;text-align:center">Hello</p>';
+		const report = await analyze('gmx-ios', html);
+		expect(report.issues).toEqual([]);
+		expect(report.untestedFeatures).toEqual(['transition']);
+		expect((await analyze('apple-mail-ios', html)).untestedFeatures).toEqual([]);
+	});
+});
+
 describe('useCompatibilityAnalysis with the bundled Can I Email snapshot', () => {
 	it('reports snapshot-backed findings for Outlook (Windows) with the network refused', async () => {
 		const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));

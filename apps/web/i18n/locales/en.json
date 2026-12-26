@@ -12635,6 +12635,8 @@
 				"report": {
 					"archive": {
 						"copyLink": "Copy link",
+						"off": "Off. The \"View in browser\" links in the sent emails no longer open.",
+						"saveOperation": "Change public archive",
 						"title": "Public archive"
 					},
 					"backToCampaigns": "Back to campaigns",

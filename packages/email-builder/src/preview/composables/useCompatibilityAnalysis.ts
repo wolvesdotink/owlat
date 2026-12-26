@@ -114,6 +114,13 @@ const problematicPatterns: Array<{
 		feature: 'css-position',
 	},
 	{
+		pattern: /<style/i,
+		message: 'This client ignores style blocks',
+		messageKey: 'builder.analysis.compatibility.issues.styleBlocks',
+		severity: 'warning',
+		feature: 'html-style',
+	},
+	{
 		pattern: /@media\s*\(/i,
 		message: 'This client ignores media queries and shows the desktop layout',
 		messageKey: 'builder.analysis.compatibility.issues.mediaQueries',
@@ -333,6 +340,11 @@ export function useCompatibilityAnalysis(): {
 
 			const foundIssues: CompatibilityIssue[] = [];
 			const hasCanIEmailData = features.value.length > 0;
+			const untested = new Set<string>();
+			const noteUntested = (feature: CanIEmailFeature): void => {
+				const codes = clients.map((client) => getClientSupport(feature, client));
+				if (codes.some((code) => code === null || code === 'u')) untested.add(feature.title);
+			};
 
 			if (!hasCanIEmailData) {
 				const loadError = canIEmailError.value?.message;
@@ -358,6 +370,7 @@ export function useCompatibilityAnalysis(): {
 					if (feature && hasCanIEmailData) {
 						const featureData = getFeatureBySlug(feature);
 						if (featureData) {
+							noteUntested(featureData);
 							const unsupported = getUnsupportedClients(featureData, clients);
 							if (unsupported.length === 0) continue;
 							affectedClients.push(...unsupported.map((c) => c.name));
@@ -381,6 +394,7 @@ export function useCompatibilityAnalysis(): {
 				if (featureSlug && hasCanIEmailData) {
 					const feature = getFeatureBySlug(featureSlug);
 					if (feature) {
+						noteUntested(feature);
 						const unsupported = getUnsupportedClients(feature, clients);
 						if (unsupported.length > 0) {
 							// Avoid duplicate issues
@@ -408,6 +422,7 @@ export function useCompatibilityAnalysis(): {
 				if (featureSlug && hasCanIEmailData) {
 					const feature = getFeatureBySlug(featureSlug);
 					if (feature) {
+						noteUntested(feature);
 						const unsupported = getUnsupportedClients(feature, clients);
 						if (unsupported.length > 0) {
 							// Avoid duplicate issues
@@ -434,6 +449,7 @@ export function useCompatibilityAnalysis(): {
 					return severityOrder[a.severity] - severityOrder[b.severity];
 				}),
 				testedClients: clients.map((c) => c.name),
+				untestedFeatures: [...untested],
 				timestamp: new Date(),
 			};
 

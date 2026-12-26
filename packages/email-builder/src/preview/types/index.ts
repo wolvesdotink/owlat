@@ -31,6 +31,8 @@ export interface CompatibilityIssue {
 export interface CompatibilityReport {
 	issues: CompatibilityIssue[];
 	testedClients: string[];
+	/** Titles of used features Can I Email has not tested in one of the clients. */
+	untestedFeatures: string[];
 	timestamp: Date;
 }
 
