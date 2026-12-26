@@ -117,6 +117,13 @@ describe('campaign mail at a mail server that is warming up', () => {
 		expect(await reportedHold({ ips: [used, paced] })).toMatchObject({ reason: 'pace' });
 	});
 
+	it('is not named from the counts of the day before', async () => {
+		const midnight = Date.UTC(2026, 10, 13);
+		vi.setSystemTime(midnight + MINUTE);
+		const used = address({ sentToday: 800, bulkSentToday: 800 });
+		expect(await reportedHold({ ips: [used], syncedAt: midnight - MINUTE })).toBeNull();
+	});
+
 	it.each([
 		['the address has room now', { ips: [address({ bulkSentToday: 300 })] }],
 		[
@@ -127,7 +134,7 @@ describe('campaign mail at a mail server that is warming up', () => {
 			'another address is warmed up',
 			{ ips: [address(), address({ ip: '192.0.2.11', phase: 'graduated' })] },
 		],
-		['the counts are of the day before', { syncedAt: NOON - 13 * 60 * MINUTE }],
+		['the mail server has not reported for a while', { syncedAt: NOON - 31 * MINUTE }],
 		['no mail is at the mail server', { send: { providerMessageId: undefined } }],
 		['its mail has left', { send: { status: 'sent' as const } }],
 		['the campaign is over', { campaign: { status: 'sent' as const } }],

@@ -19,10 +19,16 @@ import { warmingCampaignIps, type WarmingIp } from './warmingCapacity';
  */
 export type WarmupWait = 'pace' | 'day_used';
 
+/**
+ * Six missed syncs. A mail server that has stopped reporting may be down, and then
+ * its mail does not go out by itself.
+ */
+const REPORT_MAX_AGE_MS = 30 * 60 * 1000;
+
 /** What campaign mail at the mail server waits for, or `null` when it is not the warm-up. */
 export async function readWarmupWait(db: DatabaseReader, now: number): Promise<WarmupWait | null> {
 	const state = await db.query('warmingState').first();
-	if (!state) return null;
+	if (!state || now - state.syncedAt > REPORT_MAX_AGE_MS) return null;
 	const ips = warmingCampaignIps(state, now);
 	// The counts restart at midnight, so a row of an earlier day says nothing about today.
 	const dayStart = utcDayStart(now);
