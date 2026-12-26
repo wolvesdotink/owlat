@@ -76,7 +76,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 
 	const scan = computed(() => {
 		const current = source();
-		return current ? scanForPresend(current.html, current.promotionLink) : null;
+		return current ? scanForPresend(current.html, current.promotionLink, current.blocks) : null;
 	});
 
 	async function run(): Promise<void> {

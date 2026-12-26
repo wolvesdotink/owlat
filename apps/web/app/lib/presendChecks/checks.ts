@@ -7,6 +7,7 @@
  * refusal the send already makes today (`sending`), shown here so the list
  * says everything in one place.
  */
+import type { EditorBlock } from '@owlat/shared';
 import type { LocalizedText } from '~/utils/localizedText';
 import { findBlockIdContaining } from './blockLocator';
 import { darkContrastItems, lightContrastItems } from './contrast';
@@ -19,15 +20,22 @@ import { scanHtml } from './scanHtml';
 import { estimateDeliveredBytes, sizeVerdict, transactionalBytes } from './size';
 import { SUBJECT_MAX_CHARS, type PresendCheck, type PresendItem } from './types';
 
-export function scanForPresend(html: string, promotionLink?: string): PresendScan {
+export function scanForPresend(
+	html: string,
+	promotionLink?: string,
+	blocks: readonly EditorBlock[] = []
+): PresendScan {
 	const scanned = scanHtml(html);
+	const itemAliases = blocks.flatMap(({ content }) =>
+		content.repeat ? [content.repeat.itemAlias] : []
+	);
 	return {
 		html: scanned,
 		// First, so that the cap on probed links never drops it.
-		links: planLinks([
-			...(promotionLink ? [{ href: promotionLink, text: '' }] : []),
-			...scanned.links,
-		]),
+		links: planLinks(
+			[...(promotionLink ? [{ href: promotionLink, text: '' }] : []), ...scanned.links],
+			itemAliases
+		),
 		...(promotionLink ? { promotionLink } : {}),
 		...planImages([
 			...scanned.images.map((image) => image.src),
