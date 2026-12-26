@@ -275,6 +275,7 @@
 				"checking": "Kompatibilität mit {client} wird geprüft…",
 				"failed": "Die Kompatibilität mit {client} konnte nicht geprüft werden. Aktualisiere die Vorschau, um es erneut zu versuchen.",
 				"findings": "Ergebnisse für {client}",
+				"untested": "Can I Email hat diese Funktionen in {client} nicht getestet, sie können also anders aussehen: {features}",
 				"errors": "{count} Fehler | {count} Fehler",
 				"warnings": "{count} Warnung | {count} Warnungen",
 				"notes": "{count} Hinweis | {count} Hinweise",
@@ -284,6 +285,7 @@
 					"flexbox": "Flexbox wird von Outlook (Windows) und einigen älteren E-Mail-Programmen nicht unterstützt",
 					"grid": "CSS Grid wird von den meisten E-Mail-Programmen nicht unterstützt",
 					"positioning": "Absolute/feste Positionierung wird von E-Mail-Programmen kaum unterstützt",
+					"styleBlocks": "Dieses E-Mail-Programm ignoriert Style-Blöcke",
 					"mediaQueries": "Dieses E-Mail-Programm ignoriert Media Queries und zeigt das Desktop-Layout",
 					"backgroundImage": "Dieses E-Mail-Programm zeigt keine CSS-Hintergrundbilder",
 					"video": "Video-Elemente werden von den meisten E-Mail-Programmen nicht unterstützt",
@@ -411,7 +413,7 @@
 				"dropped": {
 					"syntax": "{client} ignoriert das eigene CSS, weil es Syntax enthält, die dieses Programm nicht lesen kann. Schon eine solche Regel genügt, damit alles wegfällt.",
 					"limit": "{client} ignoriert das eigene CSS, weil die Style-Blöcke der E-Mail zusammen mehr als {limit} Zeichen haben.",
-					"account": "Die Gmail-App ignoriert Style-Blöcke bei Konten anderer Anbieter. Mobiles Layout, Dunkelmodus, Umschalter und eigenes CSS fehlen."
+					"none": "{client} ignoriert Style-Blöcke. Mobiles Layout, Dunkelmodus, Umschalter und eigenes CSS fehlen."
 				},
 				"adjustments": "Entfernt: {declarations} und {elements}; entfernt: {attributes}; blockiert: {images}.",
 				"declarations": "{count} Stilangabe | {count} Stilangaben",
