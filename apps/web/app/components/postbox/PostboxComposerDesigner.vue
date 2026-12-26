@@ -19,6 +19,7 @@ import { provideEmailEditorHandlers } from '~/composables/emailEditorHandlers';
 import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
 import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import type { createDesignSync } from '~/utils/postboxDesignSync';
+import { loadPostboxRenderer } from '~/composables/postbox/usePostboxChunkWarmup';
 
 // Imported dynamically although this component is lazy too: a static import here
 // makes the bundler merge the builder with modules that small dialogs share, and
@@ -27,14 +28,7 @@ const LazyEmailBuilder = defineAsyncComponent(() =>
 	import('@owlat/email-builder').then((m) => m.EmailBuilder)
 );
 
-const props = defineProps<{
-	inlineImageSources: InlineImageSources;
-	/**
-	 * From the composer, which loads the renderer it needs anyway. Imported here, in
-	 * a chunk of its own, it would split the renderer's chunk for every page.
-	 */
-	createSync: typeof createDesignSync;
-}>();
+const props = defineProps<{ inlineImageSources: InlineImageSources }>();
 const emit = defineEmits<{ (e: 'return-to-writing'): void }>();
 
 const blocks = defineModel<EditorBlock[]>('blocks', { required: true });
@@ -85,8 +79,10 @@ function settle() {
 	if (settled.bodyHtml !== bodyHtml.value) bodyHtml.value = settled.bodyHtml;
 }
 watch([blocks, bodyHtml, edits], settle);
-onMounted(() => {
-	sync.value = props.createSync();
+onMounted(async () => {
+	// Not a static import: the renderer would become part of this chunk's closure.
+	const { createDesignSync } = await loadPostboxRenderer();
+	sync.value = createDesignSync();
 	settle();
 });
 </script>

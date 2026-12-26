@@ -41,7 +41,7 @@ route 15 pages/book/[user]/[type].vue
 route 8 pages/book/[user]/index.vue
 route 18 pages/book/manage.vue
 route 8 pages/cancel-deletion.vue
-route 298 pages/compose.vue
+route 264 pages/compose.vue
 route 9 pages/confirm.vue
 route 15 pages/dashboard/admin/backups.vue
 route 19 pages/dashboard/admin/delivery/activity.vue
@@ -95,9 +95,9 @@ route 154 pages/dashboard/admin/team/saved-replies.vue
 route 25 pages/dashboard/admin/team/senders.vue
 route 23 pages/dashboard/answer.vue
 route 74 pages/dashboard/answer/index.vue
-route 455 pages/dashboard/answer/m/[messageId].vue
+route 424 pages/dashboard/answer/m/[messageId].vue
 # The reader and the composer parse the colours of mail with the shared parser.
-route 347 pages/dashboard/answer/t/[threadId].vue
+route 324 pages/dashboard/answer/t/[threadId].vue
 route 43 pages/dashboard/assistant/index.vue
 route 66 pages/dashboard/audience/contacts/[id].vue
 route 67 pages/dashboard/audience/contacts/index.vue
@@ -124,7 +124,7 @@ route 354 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
-route 300 pages/dashboard/compose.vue
+route 266 pages/dashboard/compose.vue
 route 36 pages/dashboard/files/[id].vue
 route 30 pages/dashboard/files/index.vue
 route 169 pages/dashboard/inbox/[threadId].vue
@@ -399,6 +399,9 @@ deferred 5 lib/desktop/desktopAuthClient.ts
 deferred 15 lib/desktop/desktopBoot.client.ts
 deferred 4 lib/localPerfTraceInstall.client.ts
 deferred 12 lib/navIconFills.ts
+# The email renderer with its sanitizer: the composer's preview and designer load it
+# on demand, so the pages with a composer do not.
+deferred 135 lib/postboxRenderer.ts
 deferred 9 lib/postboxVcardTransfer.ts
 deferred 3 middleware/admin.ts
 deferred 8 middleware/auth.ts
