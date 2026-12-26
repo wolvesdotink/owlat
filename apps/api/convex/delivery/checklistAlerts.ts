@@ -3,7 +3,6 @@
 import { createHash } from 'node:crypto';
 import { v } from 'convex/values';
 import type { DeliverabilityAlertAdminRecipient } from '@owlat/shared';
-import { escapeHtml } from '@owlat/shared/html';
 import { internal } from '../_generated/api';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { getOptional } from '../lib/env';
@@ -15,6 +14,7 @@ import {
 	type SystemMailRetryDisposition,
 } from '../lib/systemMailOutcome';
 
+import { inlineText, paragraphsEmail, type SystemEmailContent } from '../lib/systemEmails';
 import { alertEmailCopy } from './alertEmailCopy';
 import { loadDeliverabilityAlertAdminRecipients } from './checklistAlertAudience';
 
@@ -45,7 +45,7 @@ type RegressionEmailPayload = {
 	to: string;
 	from: string;
 	subject: string;
-	html: string;
+	content: SystemEmailContent;
 	idempotencyKey: string;
 };
 
@@ -94,11 +94,16 @@ export async function loadRecipientLocales(
 export function regressionEmail(
 	message: string,
 	locale: string | undefined
-): { subject: string; html: string } {
+): { subject: string; content: SystemEmailContent } {
 	const copy = alertEmailCopy(locale);
 	return {
 		subject: copy.regressionSubject,
-		html: `<p>${copy.regressionIntro}</p><p>${escapeHtml(message)}</p><p>${copy.regressionOpen}</p><p>${copy.otherChannels}</p>`,
+		content: paragraphsEmail(copy.regressionSubject, locale, [
+			copy.regressionIntro,
+			inlineText(message),
+			copy.regressionOpen,
+			copy.otherChannels,
+		]),
 	};
 }
 

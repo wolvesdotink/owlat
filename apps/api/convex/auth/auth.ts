@@ -23,10 +23,12 @@ import type { ActionCtx } from '../_generated/server';
 import authConfig from '../auth.config';
 import { isDevDeployment } from '../devShortcuts/_guard';
 import {
-	generateInvitationEmailHtml,
-	generateInboxInviteEmailHtml,
-	generatePasswordResetEmailHtml,
-	generateChangeEmailVerificationHtml,
+	changeLoginEmailEmail,
+	inboxInviteEmail,
+	invitationEmail,
+	passwordResetEmail,
+	singleLine,
+	type SystemEmailContent,
 } from '../lib/systemEmails';
 import { limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
@@ -61,8 +63,12 @@ export const createAuthOptions = (
 	// module), which routes to whatever delivery provider is set up (MTA / Resend
 	// / SES) — so auth mail no longer hard-requires the built-in MTA. Closes over
 	// the action ctx so the four hooks below stay unchanged.
-	const sendViaMta = (params: { to: string; from: string; subject: string; html: string }) =>
-		ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
+	const sendViaMta = (params: {
+		to: string;
+		from: string;
+		subject: string;
+		content: SystemEmailContent;
+	}) => ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
 	const isHeldBack = async (kind: AuthMailKind, recipient: string): Promise<boolean> =>
 		!isRecipientLimitCharged &&
 		(await ctx.runMutation(internal.auth.authMailLimit.isHeldBack, { kind, recipient }));
@@ -135,13 +141,11 @@ export const createAuthOptions = (
 				if (await isHeldBack('passwordReset', user.email)) return;
 				const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
 
-				const html = generatePasswordResetEmailHtml(user.name || user.email, resetUrl);
-
 				await sendViaMta({
 					to: user.email,
 					from,
 					subject: 'Reset your password — Owlat',
-					html,
+					content: passwordResetEmail(user.name || user.email, resetUrl),
 				});
 			},
 		},
@@ -182,14 +186,12 @@ export const createAuthOptions = (
 					const from = `Owlat <${requireSystemSenderAddress()}>`;
 
 					if (await isHeldBack('emailChangeApproval', user.email)) return;
-					const html = generateChangeEmailVerificationHtml(user.name || user.email, newEmail, url);
-
 					await sendViaMta({
 						// Sent to the CURRENT address on file, not the new one.
 						to: user.email,
 						from,
 						subject: 'Confirm your new email — Owlat',
-						html,
+						content: changeLoginEmailEmail(user.name || user.email, newEmail, url),
 					});
 				},
 			},
@@ -222,13 +224,13 @@ export const createAuthOptions = (
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
 				const kind = isEmailChangeToken(token) ? 'emailChangeVerification' : 'verification';
 				if (await isHeldBack(kind, user.email)) return;
-				const { subject, html } = verificationEmailFor({ user, url, token });
+				const { subject, content } = verificationEmailFor({ user, url, token });
 
 				await sendViaMta({
 					to: user.email,
 					from,
 					subject,
-					html,
+					content,
 				});
 			},
 		},
@@ -396,15 +398,15 @@ export const createAuthOptions = (
 					);
 
 					const inviterDisplayName = inviter.user.name || inviter.user.email;
-					const html = inboxContext
-						? generateInboxInviteEmailHtml(
+					const content = inboxContext
+						? inboxInviteEmail(
 								org.name,
 								inviterDisplayName,
 								inviter.user.email,
 								inboxContext.inboxAddress,
 								acceptUrl
 							)
-						: generateInvitationEmailHtml(
+						: invitationEmail(
 								org.name,
 								inviterDisplayName,
 								inviter.user.email,
@@ -416,9 +418,9 @@ export const createAuthOptions = (
 						to: email,
 						from,
 						subject: inboxContext
-							? `${inviterDisplayName} invited you to ${inboxContext.inboxAddress}`
-							: `You're invited to join ${org.name} on Owlat`,
-						html,
+							? `${singleLine(inviterDisplayName)} invited you to ${inboxContext.inboxAddress}`
+							: `You're invited to join ${singleLine(org.name)} on Owlat`,
+						content,
 					});
 				},
 			}),

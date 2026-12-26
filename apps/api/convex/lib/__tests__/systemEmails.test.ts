@@ -1,158 +1,161 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as emailRenderer from '@owlat/email-renderer';
+import { renderSystemEmail } from '../systemEmailRender';
 import {
-	renderSystemEmail,
-	generateInvitationEmailHtml,
-	generatePasswordResetEmailHtml,
-	generateChangeEmailVerificationHtml,
-	generateNewEmailVerificationHtml,
-	generateDeletionEmailHtml,
-	generateConfirmationEmailHtml,
+	accountVerificationEmail,
+	changeLoginEmailEmail,
+	deletionEmail,
+	inboxInviteEmail,
+	inlineLink,
+	invitationEmail,
+	newLoginEmailVerificationEmail,
+	paragraphsEmail,
+	passwordResetEmail,
+	singleLine,
+	subscriptionConfirmationEmail,
+	type SystemEmailContent,
 } from '../systemEmails';
 
-describe('renderSystemEmail', () => {
-	it('wraps the body in the shared dark-theme chrome with title + footer', () => {
-		const html = renderSystemEmail({ title: 'T', body: '              <p>hi</p>', footer: 'F' });
-		expect(html).toContain('<title>T</title>');
-		expect(html).toContain('background-color: #12110e'); // body bg
-		expect(html).toContain('background-color: #1a1816'); // card bg
-		expect(html).toContain('              <p>hi</p>');
-		expect(html).toContain('                F\n');
+vi.mock('@owlat/email-renderer', async (importOriginal) => {
+	const actual = await importOriginal<typeof emailRenderer>();
+	return { ...actual, renderEmailHtml: vi.fn(actual.renderEmailHtml) };
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.mocked(emailRenderer.renderEmailHtml).mockReset();
+});
+
+const URL = 'https://owlat.example/verify?token=t1&callbackURL=%2Fdashboard';
+
+/** Every mail with a link, built with names that try to break out of it. */
+function linkMails(name: string): Record<string, SystemEmailContent> {
+	return {
+		invitation: invitationEmail(name, name, name, URL, 'admin'),
+		inboxInvite: inboxInviteEmail(name, name, name, name, URL),
+		passwordReset: passwordResetEmail(name, URL),
+		accountVerification: accountVerificationEmail(name, name, URL),
+		changeLoginEmail: changeLoginEmailEmail(name, name, URL),
+		newLoginEmail: newLoginEmailVerificationEmail(name, name, URL),
+		deletion: deletionEmail(name, 'Sonntag, 15. Juni 2025', URL, 'de'),
+		subscription: subscriptionConfirmationEmail(name, URL, name),
+	};
+}
+
+const count = (haystack: string, needle: string): number => haystack.split(needle).length - 1;
+
+describe('every mail with a link', () => {
+	it('carries it on the button, and written out below for clients that block buttons', () => {
+		const escaped = URL.replace('&', '&amp;');
+		for (const [name, content] of Object.entries(linkMails('Ada'))) {
+			const { html, text } = renderSystemEmail(content);
+			expect(count(html, `href="${escaped}"`), name).toBe(2);
+			expect(html, name).toContain(`>${escaped}</a>`);
+			// The button and the written-out link, neither followed by a second copy.
+			expect(count(text, URL), name).toBe(2);
+			expect(text, name).toContain(`\n\n${URL}\n\n`);
+			expect(text, name).not.toContain('&amp;');
+		}
 	});
 
-	it('defaults the footer to "Sent by Owlat"', () => {
-		expect(renderSystemEmail({ title: 'T', body: 'x' })).toContain('Sent by Owlat');
+	it('keeps the button padded and the card at its width in Outlook on Windows', () => {
+		const { html } = renderSystemEmail(passwordResetEmail('Ada', URL));
+		expect(html).toContain('mso-padding-alt:14px 32px');
+		expect(html).toContain('<!--[if mso]><table width="540"');
+	});
+
+	it('is not changed by line breaks or markup in a name', () => {
+		const hostile =
+			'Ada\r\n\r\n<img src=x onerror=alert(1)>\u202e"><a href="https://evil.example">';
+		for (const [name, content] of Object.entries(linkMails(hostile))) {
+			const { html, text } = renderSystemEmail(content);
+			expect(html, name).not.toMatch(/<img|<a href="https:\/\/evil/);
+			expect(html, name).toContain('&lt;img src=x');
+			expect(content.title, name).not.toMatch(/[\r\n\u202e]/);
+			// One line, so the name cannot pose as a paragraph of the mail.
+			expect(text, name).toContain('Ada <img src=x onerror=alert(1)>"><a href=');
+			expect(text, name).not.toContain('\u202e');
+			// The mail's own links are the only ones.
+			expect(count(html, '<a '), name).toBe(2);
+		}
+	});
+
+	it('leaves a placeholder in a name alone', () => {
+		const { html, text } = renderSystemEmail(passwordResetEmail('{{firstName}}', URL));
+		expect(html).toContain('Hi {{firstName}}');
+		expect(text).toContain('Hi {{firstName}}');
 	});
 });
 
-describe('system email generators', () => {
-	it('invitation escapes interpolated values and sets the title', () => {
-		const html = generateInvitationEmailHtml(
-			'Acme & Co',
-			"O'Brien",
-			'o@acme.com',
-			'https://x/a',
-			'admin'
-		);
-		expect(html).toContain("<title>You're invited to join Acme &amp; Co</title>");
-		expect(html).toContain('O&#39;Brien');
-		expect(html).toContain('Accept Invitation');
-		expect(html).toContain('as an <strong style="color: #c4785a;">Admin</strong>');
-	});
-
-	it('invitation maps the BetterAuth "member" wire role to the "Editor" app label', () => {
-		const html = generateInvitationEmailHtml('Acme', 'Sam', 's@acme.com', 'https://x/a', 'member');
-		expect(html).toContain('as an <strong style="color: #c4785a;">Editor</strong>');
-		expect(html).not.toContain('Member');
-	});
-
-	it('password reset escapes the name', () => {
-		const html = generatePasswordResetEmailHtml('Jo <test>', 'https://x/r');
-		expect(html).toContain('Hi Jo &lt;test&gt;');
-		expect(html).toContain('Reset Password');
-	});
-
-	it('change-email (step 1, current address) escapes the name + new address and sets the approve CTA', () => {
-		const html = generateChangeEmailVerificationHtml('Jo <test>', 'new&addr@x.com', 'https://x/v');
-		expect(html).toContain('<title>Confirm your new email</title>');
-		expect(html).toContain('Hi Jo &lt;test&gt;');
-		expect(html).toContain('new&amp;addr@x.com');
-		expect(html).toContain('Approve email change');
-		expect(html).toContain('https://x/v');
-	});
-
-	it('new-email verification (step 2, new address) escapes the name + new address and sets the verify CTA', () => {
-		const html = generateNewEmailVerificationHtml('Jo <test>', 'new&addr@x.com', 'https://x/v2');
-		expect(html).toContain('<title>Verify your new login email</title>');
-		expect(html).toContain('Hi Jo &lt;test&gt;');
-		expect(html).toContain('new&amp;addr@x.com');
-		expect(html).toContain('Verify new email');
-		expect(html).toContain('https://x/v2');
-	});
-
-	it('deletion uses the automated-email footer + cancel CTA', () => {
-		const html = generateDeletionEmailHtml('u@x.com', 'Monday', 'https://x/c');
-		expect(html).toContain('This is an automated email from Owlat');
-		expect(html).toContain('Cancel Account Deletion');
-		expect(html).toContain('Account Deletion Scheduled');
-	});
-
-	// The shared ctaWithFallback() helper (private) renders the CTA button AND
-	// the verbatim "Or copy and paste this link…" fallback. Assert both halves —
-	// the button label/href and the fallback paragraph with the bare URL — land
-	// in a generated email so the extraction can't silently drop the fallback.
-	it('renders the CTA button and the copy/paste link fallback for the same URL', () => {
-		const html = generatePasswordResetEmailHtml('Jo', 'https://x/reset?t=42');
-		// Button: the styled <a> carrying the label.
-		expect(html).toContain(
-			'<a href="https://x/reset?t=42" style="display: inline-block; padding: 14px 32px;'
-		);
-		expect(html).toContain('Reset Password');
-		// Fallback: the verbatim instruction + the bare URL rendered as a link.
-		expect(html).toContain('Or copy and paste this link into your browser:');
-		expect(html).toContain(
-			'<a href="https://x/reset?t=42" style="color: #c4785a; text-decoration: underline;">'
-		);
-		// The URL appears twice (button href + fallback href + fallback text).
-		expect(html.split('https://x/reset?t=42').length - 1).toBe(3);
-	});
-
-	it('confirmation footers on behalf of the (escaped) team name', () => {
-		const html = generateConfirmationEmailHtml('Anne & Bob', 'https://x/c', 'Team <b>');
-		expect(html).toContain('Sent by Owlat on behalf of Team &lt;b&gt;');
-		expect(html).toContain('Hi Anne &amp; Bob,');
-		expect(html).toContain('Confirm subscription');
-	});
-
-	// Regression-lock (audit "User-supplied display fields must be HTML-escaped",
-	// the historically-flagged firstName -> DOI-email injection): firstName and
-	// teamName are untrusted (firstName originates from a public form submit,
-	// only .trim()'d) and MUST be HTML-escaped before they reach the DOI email
-	// body/greeting/footer. OWASP XSS / HTML injection; RFC 5322 §2.2.
-	it('DOI confirmation neutralizes a hostile firstName (no live <script>/onerror tag)', () => {
-		const html = generateConfirmationEmailHtml(
-			'<img src=x onerror=alert(1)>"><script>bad</script>',
-			'https://app.test/confirm?token=abc',
-			'Acme & <b>Co</b>'
-		);
-
-		// The injected markup is present only in escaped form.
-		expect(html).toContain('&lt;img');
-		expect(html).toContain('&lt;script&gt;bad&lt;/script&gt;');
-
-		// No live <script> tag survives anywhere in the document chrome, and no
-		// live <img ...> opener carries the onerror handler. (The literal substring
-		// "onerror=" survives, but only INSIDE the escaped "&lt;img ... &gt;"
-		// sequence — it is inert text, not an attribute on a live element.)
-		expect(html).not.toContain('<script>bad');
-		expect(html).not.toContain('<img');
-		// Defensive: the only "onerror=" occurrence is the escaped one; assert the
-		// greeting line carries the escaped form so the policy can't silently flip.
-		expect(html).toContain(
-			'Hi &lt;img src=x onerror=alert(1)&gt;&quot;&gt;&lt;script&gt;bad&lt;/script&gt;,'
-		);
-
-		// teamName is escaped everywhere it appears (subtitle + footer).
-		expect(html).toContain('Acme &amp; &lt;b&gt;Co&lt;/b&gt;');
-		expect(html).not.toContain('Acme & <b>Co</b>');
-	});
-
-	// Byte-length regression guard: a change to the shared shell shows up here.
-	it('output is byte-length-stable for fixed inputs', () => {
+describe('when the renderer fails', () => {
+	it('sends every sentence and link without the layout', () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.mocked(emailRenderer.renderEmailHtml).mockImplementation(() => {
+			throw new Error('renderer down');
+		});
+		for (const [name, content] of Object.entries(linkMails('Ada <b>'))) {
+			const { html, text } = renderSystemEmail(content);
+			expect(html, name).toContain(`href="${URL.replace('&', '&amp;')}"`);
+			expect(html, name).toContain(`<html lang="${content.lang}"`);
+			expect(html, name).toContain('Ada &lt;b&gt;');
+			expect(html, name).not.toContain('<b>');
+			expect(text, name).toContain(URL);
+			expect(text, name).toContain('Ada <b>');
+		}
 		expect(
-			generateInvitationEmailHtml(
-				'Acme & Co',
-				"O'Brien",
-				'o@acme.com',
-				'https://x/accept?t=1',
-				'admin'
-			)
-		).toHaveLength(3327);
-		expect(generatePasswordResetEmailHtml('Jo <test>', 'https://x/reset?t=2')).toHaveLength(2997);
-		expect(
-			generateDeletionEmailHtml('u@x.com', 'Monday, June 1, 2026', 'https://x/cancel?t=3')
-		).toHaveLength(4743);
-		expect(
-			generateConfirmationEmailHtml('Anne & Bob', 'https://x/confirm?t=4', 'Team <b>')
-		).toHaveLength(3185);
+			renderSystemEmail(paragraphsEmail('T', undefined, [inlineLink(URL, 'Pick another time')]))
+				.text
+		).toBe(`Pick another time (${URL})`);
+	});
+});
+
+describe('the mails', () => {
+	it('title the document in the language of the text', () => {
+		const { html } = renderSystemEmail(
+			invitationEmail('Acme & Co', "O'Brien", 'o@acme.example', URL, 'admin')
+		);
+		expect(html).toContain('<title>You&#39;re invited to join Acme &amp; Co</title>');
+		expect(html).toMatch(/<html [^>]*lang="en"/);
+	});
+
+	it('name the "member" wire role by its app label', () => {
+		const text = (role: string) =>
+			renderSystemEmail(invitationEmail('Acme', 'Sam', 's@acme.example', URL, role)).text;
+		expect(text('member')).toContain('has invited you to join Acme as an Editor.');
+		expect(text('admin')).toContain('has invited you to join Acme as an Admin.');
+	});
+
+	it('sign a subscription confirmation on behalf of the team', () => {
+		const { text } = renderSystemEmail(subscriptionConfirmationEmail('Anne', URL, 'Team & Co'));
+		expect(text).toContain('Hi Anne,');
+		expect(text).toContain('Sent by Owlat on behalf of Team & Co');
+	});
+
+	it('list what a deletion removes in the text part', () => {
+		const { html, text } = renderSystemEmail(deletionEmail('u@x.example', 'Monday', URL));
+		expect(html).toContain('<li>API keys and webhooks</li>');
+		expect(text).toContain('- Analytics and reports\n- API keys and webhooks\n');
+		expect(text).toContain('This is an automated email from Owlat');
+	});
+
+	it('carry the paragraphs of an alert, and no footer it never had', () => {
+		const { html, text } = renderSystemEmail(paragraphsEmail('Alarm', 'de', ['Eins', 'Zwei']));
+		expect(text).toBe('Eins\n\nZwei');
+		expect(html).toMatch(/<html [^>]*lang="de"/);
+		expect(html).not.toContain('Sent by Owlat');
+	});
+
+	it('write a labelled link with its URL in the text part', () => {
+		const { text } = renderSystemEmail(
+			paragraphsEmail('T', undefined, [inlineLink(URL, 'Pick another time')])
+		);
+		expect(text).toBe(`Pick another time (${URL})`);
+	});
+});
+
+describe('singleLine', () => {
+	it('joins lines, and keeps emoji and joiners', () => {
+		expect(singleLine(' Ada\u2028\tand\r\nBob ')).toBe('Ada and Bob');
+		expect(singleLine('\u{1f469}\u200d\u{1f4bb} Ada')).toBe('\u{1f469}\u200d\u{1f4bb} Ada');
 	});
 });

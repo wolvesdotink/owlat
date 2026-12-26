@@ -14,10 +14,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { APP_LOCALE_BCP47, APP_LOCALES } from '@owlat/shared/appLocales';
-import { generateDeletionEmailHtml } from '../lib/systemEmails';
+import { renderSystemEmail } from '../lib/systemEmailRender';
+import { deletionEmail } from '../lib/systemEmails';
 import { deletionEmailCopy, systemEmailBcp47, systemEmailLocale } from '../lib/systemEmailCopy';
 
 const SCHEDULED = 'Sunday, June 15, 2025';
+const deletionHtml = (...args: Parameters<typeof deletionEmail>): string =>
+	renderSystemEmail(deletionEmail(...args)).html;
 const CANCEL_URL = 'https://owlat.test/cancel-deletion?token=abc';
 
 describe('systemEmailLocale', () => {
@@ -76,16 +79,16 @@ describe('systemEmailBcp47', () => {
 	});
 });
 
-describe('generateDeletionEmailHtml', () => {
+describe('deletionEmail', () => {
 	it('renders English when no locale is given', () => {
-		const html = generateDeletionEmailHtml('ada@example.com', SCHEDULED, CANCEL_URL);
+		const html = deletionHtml('ada@example.com', SCHEDULED, CANCEL_URL);
 		expect(html).toContain('Account Deletion Scheduled');
 		expect(html).toContain('Cancel Account Deletion');
-		expect(html).toContain('<html lang="en">');
+		expect(html).toMatch(/<html [^>]*lang="en"/);
 	});
 
 	it('renders German end to end for a German account', () => {
-		const html = generateDeletionEmailHtml('ada@example.com', SCHEDULED, CANCEL_URL, 'de');
+		const html = deletionHtml('ada@example.com', SCHEDULED, CANCEL_URL, 'de');
 		expect(html).toContain('Kontolöschung geplant');
 		// Including the CTA and the copy-the-link fallback that the shared button
 		// helper renders: they come from the locale, not English constants.
@@ -95,24 +98,19 @@ describe('generateDeletionEmailHtml', () => {
 	});
 
 	it('marks the document language, so a screen reader pronounces it', () => {
-		const html = generateDeletionEmailHtml('a@b.test', SCHEDULED, CANCEL_URL, 'de');
-		expect(html).toContain('<html lang="de">');
-		// A webmail drops the html element and keeps the content.
-		expect(html).toContain('<table role="presentation" lang="de"');
+		expect(deletionHtml('a@b.test', SCHEDULED, CANCEL_URL, 'de')).toMatch(/<html [^>]*lang="de"/);
 	});
 
 	it('still escapes the recipient address it interpolates', () => {
 		// The address reaches this template from a user-controlled profile field.
-		const html = generateDeletionEmailHtml('ada+<script>@example.com', SCHEDULED, CANCEL_URL, 'de');
+		const html = deletionHtml('ada+<script>@example.com', SCHEDULED, CANCEL_URL, 'de');
 		expect(html).not.toContain('<script>');
 		expect(html).toContain('&lt;script&gt;');
 	});
 
 	it('carries the cancel link in both languages', () => {
 		for (const locale of ['en', 'de'] as const) {
-			expect(generateDeletionEmailHtml('a@b.test', SCHEDULED, CANCEL_URL, locale)).toContain(
-				CANCEL_URL
-			);
+			expect(deletionHtml('a@b.test', SCHEDULED, CANCEL_URL, locale)).toContain(CANCEL_URL);
 		}
 	});
 });

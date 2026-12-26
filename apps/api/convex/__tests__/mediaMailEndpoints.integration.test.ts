@@ -263,7 +263,7 @@ describe('system mail actions', () => {
 		).toEqual({ success: true });
 		expect(sent).toHaveLength(1);
 		expect(sent[0]).toMatchObject({ to: 'leaving@example.com' });
-		expect((sent[0] as { html: string }).html).toContain('cancel-deletion?token=cancel%20token');
+		expect(JSON.stringify(sent[0])).toContain('cancel-deletion?token=cancel%20token');
 	});
 
 	it('sendConfirmationEmail sends the DOI mail from the default sender', async () => {

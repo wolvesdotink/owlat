@@ -13,13 +13,13 @@
 
 import { createHash } from 'node:crypto';
 import { v, type Infer } from 'convex/values';
-import { escapeHtml } from '@owlat/shared/html';
 import { components, internal } from '../_generated/api';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { alertEmailCopy } from '../delivery/alertEmailCopy';
 import { loadDeliverabilityAlertAdminRecipients } from '../delivery/checklistAlertAudience';
 import { loadRecipientLocales, regressionEmailRetryDelay } from '../delivery/checklistAlerts';
 import { getSingletonOrganizationId } from '../lib/sessionOrganization';
+import { inlineText, paragraphsEmail, type SystemEmailContent } from '../lib/systemEmails';
 import { systemSenderAddress } from '../lib/systemSender';
 
 const noticeValidator = v.object({
@@ -54,12 +54,16 @@ async function loadAudience(
 function noticeEmail(
 	notice: SendingLimitNotice,
 	locale: string | undefined
-): { subject: string; html: string } {
+): { subject: string; content: SystemEmailContent } {
 	const copy = alertEmailCopy(locale);
-	const addressHtml = escapeHtml(notice.address);
+	const subject = copy.sendLimitSubject(notice.address);
 	return {
-		subject: copy.sendLimitSubject(notice.address),
-		html: `<p>${copy.sendLimitIntro(addressHtml, notice.limit, notice.window)}</p><p>${copy.sendLimitUntil(new Date(notice.retryAt))}</p><p>${copy.sendLimitAdvice}</p>`,
+		subject,
+		content: paragraphsEmail(subject, locale, [
+			copy.sendLimitIntro(inlineText(notice.address), notice.limit, notice.window),
+			copy.sendLimitUntil(new Date(notice.retryAt)),
+			copy.sendLimitAdvice,
+		]),
 	};
 }
 

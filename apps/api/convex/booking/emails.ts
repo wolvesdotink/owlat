@@ -31,13 +31,19 @@ import { internal } from '../_generated/api';
 import { internalAction } from '../_generated/server';
 import { escapeHtml } from '@owlat/shared/html';
 import { buildEventICalendar } from '@owlat/shared/ical';
-import { APP_LOCALE_BCP47 } from '@owlat/shared/appLocales';
+import { APP_LOCALE_BCP47, type AppLocale } from '@owlat/shared/appLocales';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import { attemptSystemEmail } from '../maintenance/systemMail';
 import { systemSenderAddress } from '../lib/systemSender';
 import { sanitizeEmailHeaderValue } from '../lib/inputGuards';
 import { logWarn } from '../lib/runtimeLog';
-import { renderSystemEmail } from '../lib/systemEmails';
+import {
+	inlineLink,
+	inlineText,
+	singleLine,
+	type SystemEmailContent,
+	type SystemEmailSection,
+} from '../lib/systemEmails';
 import { systemEmailLocale } from '../lib/systemEmailCopy';
 import { BOOKING_EMAIL_COPY, type BookingEmailCopy, type BookingMailKind } from './emailCopy';
 import { bookingManageUrl } from './model';
@@ -78,19 +84,10 @@ function formatWhen(start: number, end: number, locale: string, timeZone: string
 	return `${day}, ${time.format(start)} – ${time.format(end)}`;
 }
 
-function row(label: string, valueHtml: string): string {
-	return `              <p style="margin: 0 0 4px 0; font-size: 12px; color: #6b635a; text-transform: uppercase; letter-spacing: 0.04em;">${escapeHtml(label)}</p>
-              <p style="margin: 0 0 16px 0; font-size: 15px; color: #f5f2ef;">${valueHtml}</p>`;
-}
-
-function link(url: string, label: string): string {
-	return `<a href="${escapeHtml(url)}" style="color: #c4785a; text-decoration: underline;">${escapeHtml(label)}</a>`;
-}
-
-/** The mail body for one reader. Every interpolated value is escaped here. */
-export function renderBookingEmail(opts: {
+/** The mail for one reader. */
+export function bookingEmailContent(opts: {
 	copy: BookingEmailCopy;
-	lang: string;
+	lang: AppLocale;
 	heading: string;
 	intro: string;
 	when: string;
@@ -101,32 +98,41 @@ export function renderBookingEmail(opts: {
 	note?: string;
 	manageUrl?: string;
 	isCancelled: boolean;
-}): string {
-	const { copy } = opts;
-	const details = [
-		row(copy.when, escapeHtml(opts.when)),
-		opts.location ? row(copy.where, escapeHtml(opts.location)) : '',
-		opts.videoUrl && !opts.isCancelled
-			? row(copy.videoLink, link(opts.videoUrl, opts.videoUrl))
-			: '',
-		opts.guestLine ? row(copy.guest, escapeHtml(opts.guestLine)) : '',
-		opts.note ? row(copy.guestNote, escapeHtml(opts.note).replace(/\n/g, '<br>')) : '',
-	].join('\n');
-	const manage =
-		opts.manageUrl && !opts.isCancelled
-			? `              <p style="margin: 8px 0 0 0; font-size: 14px;">${link(opts.manageUrl, copy.reschedule)} · ${link(opts.manageUrl, copy.cancel)}</p>`
-			: '';
-	const body = `              <h1 style="margin: 0 0 8px 0; font-size: 22px; font-weight: 600; color: #f5f2ef;">${escapeHtml(opts.heading)}</h1>
-              <p style="margin: 0 0 24px 0; color: #a09890; font-size: 14px;">${escapeHtml(opts.intro)}</p>
-${details}
-              <p style="margin: 0 0 8px 0; font-size: 12px; color: #6b635a;">${escapeHtml(copy.timeZoneNote(opts.timeZone))}${opts.isCancelled ? '' : ` ${escapeHtml(copy.calendarHint)}`}</p>
-${manage}`;
-	return renderSystemEmail({
-		title: escapeHtml(opts.heading),
-		body,
-		footer: escapeHtml(copy.footer),
-		lang: opts.lang,
+}): SystemEmailContent {
+	const { copy, isCancelled } = opts;
+	const heading = singleLine(opts.heading);
+	const sections: SystemEmailSection[] = [
+		{ kind: 'heading', text: heading },
+		{ kind: 'subheading', text: singleLine(opts.intro) },
+		{ kind: 'detail', label: copy.when, html: inlineText(opts.when) },
+	];
+	if (opts.location) {
+		sections.push({ kind: 'detail', label: copy.where, html: inlineText(opts.location) });
+	}
+	if (opts.videoUrl && !isCancelled) {
+		sections.push({ kind: 'detail', label: copy.videoLink, html: inlineLink(opts.videoUrl) });
+	}
+	if (opts.guestLine) {
+		sections.push({ kind: 'detail', label: copy.guest, html: inlineText(opts.guestLine) });
+	}
+	if (opts.note) {
+		// The one value with line breaks of its own: a guest's message.
+		const lines = opts.note.split(/\r\n|\r|\n/).map(inlineText);
+		sections.push({ kind: 'detail', label: copy.guestNote, html: lines.join('<br>') });
+	}
+	sections.push({
+		kind: 'note',
+		html: escapeHtml(
+			copy.timeZoneNote(opts.timeZone) + (isCancelled ? '' : ` ${copy.calendarHint}`)
+		),
 	});
+	if (opts.manageUrl && !isCancelled) {
+		sections.push({
+			kind: 'text',
+			html: `${inlineLink(opts.manageUrl, copy.reschedule)} · ${inlineLink(opts.manageUrl, copy.cancel)}`,
+		});
+	}
+	return { title: heading, lang: opts.lang, sections, footer: copy.footer };
 }
 
 export const send = internalAction({
@@ -183,7 +189,7 @@ export const send = internalAction({
 		const guestLocale = systemEmailLocale(booking.guestLocale?.split('-')[0]);
 		const guestCopy = BOOKING_EMAIL_COPY[guestLocale];
 		const guestZone = booking.guestTimeZone ?? host.timeZone;
-		const guestHtml = renderBookingEmail({
+		const guestContent = bookingEmailContent({
 			copy: guestCopy,
 			lang: guestLocale,
 			heading: guestCopy.guestHeading[kind],
@@ -199,7 +205,7 @@ export const send = internalAction({
 		// The host, in their profile language and their page's zone.
 		const hostLocale = systemEmailLocale(host.locale);
 		const hostCopy = BOOKING_EMAIL_COPY[hostLocale];
-		const hostHtml = renderBookingEmail({
+		const hostContent = bookingEmailContent({
 			copy: hostCopy,
 			lang: hostLocale,
 			heading: hostCopy.hostHeading[kind],
@@ -217,14 +223,14 @@ export const send = internalAction({
 			{
 				to: booking.guestEmail,
 				subject: guestCopy.guestSubject[kind](booking.title, host.name),
-				html: guestHtml,
+				content: guestContent,
 				replyTo: host.email,
 				reader: 'guest',
 			},
 			{
 				to: host.email,
 				subject: hostCopy.hostSubject[kind](booking.title, booking.guestName),
-				html: hostHtml,
+				content: hostContent,
 				replyTo: booking.guestEmail,
 				reader: 'host',
 			},
@@ -235,7 +241,7 @@ export const send = internalAction({
 				from,
 				// Title and names are free text: one header line, whatever they hold.
 				subject: sanitizeEmailHeaderValue(mail.subject),
-				html: mail.html,
+				content: mail.content,
 				replyTo: mail.replyTo,
 				attachments,
 				idempotencyKey: `booking-${booking._id}-${booking.icalSequence}-${kind}-${mail.reader}`,

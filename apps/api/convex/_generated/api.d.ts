@@ -1208,6 +1208,7 @@ import type * as lib_statShards from "../lib/statShards.js";
 import type * as lib_storageBlobs from "../lib/storageBlobs.js";
 import type * as lib_suppression from "../lib/suppression.js";
 import type * as lib_systemEmailCopy from "../lib/systemEmailCopy.js";
+import type * as lib_systemEmailRender from "../lib/systemEmailRender.js";
 import type * as lib_systemEmails from "../lib/systemEmails.js";
 import type * as lib_systemMailOutcome from "../lib/systemMailOutcome.js";
 import type * as lib_systemSender from "../lib/systemSender.js";
@@ -3450,6 +3451,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/storageBlobs": typeof lib_storageBlobs;
 	"lib/suppression": typeof lib_suppression;
 	"lib/systemEmailCopy": typeof lib_systemEmailCopy;
+	"lib/systemEmailRender": typeof lib_systemEmailRender;
 	"lib/systemEmails": typeof lib_systemEmails;
 	"lib/systemMailOutcome": typeof lib_systemMailOutcome;
 	"lib/systemSender": typeof lib_systemSender;

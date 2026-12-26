@@ -1,142 +1,131 @@
+import { v, type Infer } from 'convex/values';
 import { escapeHtml } from '@owlat/shared/html';
-import type { AppLocale } from '@owlat/shared/appLocales';
-import { deletionEmailCopy, type DeletionEmailCopy } from './systemEmailCopy';
+import { appLocaleValidator, type AppLocale } from './appLocales';
+import { deletionEmailCopy, systemEmailLocale } from './systemEmailCopy';
 
 /**
- * Shared HTML shell + generators for Owlat's system / auth emails (invitation,
- * password reset, account-deletion confirmation, double-opt-in confirmation).
+ * What Owlat's own mails say: sign-in, invitations, double opt-in, bookings and
+ * alerts. A mail is a list of sections, not HTML. The Node action that sends it
+ * renders them (`systemEmailRender.ts`), so this module stays free of the
+ * renderer: BetterAuth's hooks import it into the default runtime.
  *
- * They previously hand-rolled the identical dark-theme chrome (palette, card
- * table, CTA button, footer) four times. `renderSystemEmail` is the one shell;
- * each generator supplies only its title, body content and footer line. Callers
- * are responsible for escaping any untrusted values they interpolate into the
- * body/title (the generators below do, via escapeHtml).
+ * A field named `html` holds inline markup. Whoever fills it escapes the values
+ * people typed, with `inlineText` or `strong`. Every other field is plain text,
+ * which the renderer escapes.
  */
-export function renderSystemEmail(opts: {
-	title: string;
-	body: string;
-	footer?: string;
-	/** The document language, so a screen reader pronounces the mail correctly. */
-	lang?: string;
-}): string {
-	const footer = opts.footer ?? 'Sent by Owlat';
-	// Also on the outermost table: webmails drop the html element.
-	const lang = opts.lang ?? 'en';
-	return `
-<!DOCTYPE html>
-<html lang="${lang}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${opts.title}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #12110e; color: #f5f2ef;">
-  <table role="presentation" lang="${lang}" style="width: 100%; border-collapse: collapse;">
-    <tr>
-      <td style="padding: 40px 20px;">
-        <table role="presentation" style="max-width: 500px; margin: 0 auto; background-color: #1a1816; border-radius: 16px; border: 1px solid #252220;">
-          <tr>
-            <td style="padding: 40px;">
-${opts.body}
-            </td>
-          </tr>
-        </table>
 
-        <!-- Email footer -->
-        <table role="presentation" style="max-width: 500px; margin: 24px auto 0 auto;">
-          <tr>
-            <td style="text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #6b635a;">
-                ${footer}
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`;
+const sectionValidator = v.union(
+	v.object({ kind: v.literal('heading'), text: v.string() }),
+	/** The small line under the heading. */
+	v.object({ kind: v.literal('subheading'), text: v.string() }),
+	v.object({ kind: v.literal('text'), html: v.string() }),
+	/** A heading in a red box, for something that cannot be undone. */
+	v.object({ kind: v.literal('warning'), heading: v.string(), html: v.string() }),
+	v.object({ kind: v.literal('list'), items: v.array(v.string()) }),
+	/** A button, and under it the same link written out for clients that block buttons. */
+	v.object({ kind: v.literal('action'), label: v.string(), url: v.string(), hint: v.string() }),
+	v.object({ kind: v.literal('detail'), label: v.string(), html: v.string() }),
+	v.object({ kind: v.literal('divider') }),
+	/** Small print. */
+	v.object({ kind: v.literal('note'), html: v.string() })
+);
+
+export const systemEmailContentValidator = v.object({
+	title: v.string(),
+	/** The language of the text; it also sets the direction. */
+	lang: appLocaleValidator,
+	sections: v.array(sectionValidator),
+	/** The line under the card, as plain text. */
+	footer: v.optional(v.string()),
+});
+
+export type SystemEmailSection = Infer<typeof sectionValidator>;
+export type SystemEmailContent = Infer<typeof systemEmailContentValidator>;
+
+/** Colours the sections' own markup uses; `systemEmailRender.ts` holds the rest. */
+const EMPHASIS_COLOR = '#f5f2ef';
+export const ACCENT_COLOR = '#c4785a';
+
+const DEFAULT_FOOTER = 'Sent by Owlat';
+const LINK_HINT = 'Or copy and paste this link into your browser:';
+
+/**
+ * A value a person typed, on one line. A line break would start a new line in
+ * the text part or the subject, and a direction override would reorder the text
+ * after it.
+ */
+export function singleLine(value: string): string {
+	return value
+		.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+		.replace(/[\s\p{Cc}]+/gu, ' ')
+		.trim();
+}
+
+/** A value a person typed, for a section's `html`. */
+export function inlineText(value: string): string {
+	return escapeHtml(singleLine(value));
+}
+
+function strong(value: string, color = EMPHASIS_COLOR): string {
+	return `<strong style="color: ${color};">${inlineText(value)}</strong>`;
+}
+
+/** A link in a section's `html`. */
+export function inlineLink(url: string, label = url): string {
+	return `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`;
 }
 
 /**
- * The dark-theme CTA button followed by the verbatim "Or copy and paste this
- * link…" fallback, used by every system-email generator below. They differ only
- * by the link URL and the button label, so this collapses the six identical
- * copies into one. `url` is assumed already trusted (the generators pass
- * server-built URLs, never user input); `label` is static button text.
+ * A mail of nothing but paragraphs, titled with its subject: the alerts and the
+ * delivery tests. The paragraphs are HTML-safe text in the language `locale`
+ * names, a stored `userProfiles.locale` or nothing for English.
  */
-function ctaWithFallback(
-	url: string,
-	label: string,
-	fallbackLine = 'Or copy and paste this link into your browser:'
-): string {
-	return `              <!-- CTA Button -->
-              <table role="presentation" style="width: 100%;">
-                <tr>
-                  <td style="text-align: center; padding: 0 0 32px 0;">
-                    <a href="${url}" style="display: inline-block; padding: 14px 32px; background-color: #c4785a; color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none; border-radius: 10px;">
-                      ${label}
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Link fallback -->
-              <p style="margin: 0 0 8px 0; font-size: 13px; color: #6b635a;">
-                ${fallbackLine}
-              </p>
-              <p style="margin: 0 0 32px 0; font-size: 13px; word-break: break-all;">
-                <a href="${url}" style="color: #c4785a; text-decoration: underline;">
-                  ${url}
-                </a>
-              </p>`;
+export function paragraphsEmail(
+	title: string,
+	locale: string | undefined,
+	paragraphs: string[]
+): SystemEmailContent {
+	return {
+		title,
+		lang: systemEmailLocale(locale),
+		sections: paragraphs.map((html) => ({ kind: 'text', html })),
+	};
 }
 
 /** Invitation to join an organization. */
-export function generateInvitationEmailHtml(
+export function invitationEmail(
 	organizationName: string,
 	inviterName: string,
 	inviterEmail: string,
 	acceptUrl: string,
 	role: string
-): string {
+): SystemEmailContent {
 	// BetterAuth's wire role is 'member', but every product surface calls that
 	// role 'Editor' — map to the app label so the email matches what the team page
 	// (and the accept screen) show. Other roles use their capitalized wire name.
 	const roleLabel = role === 'member' ? 'Editor' : role.charAt(0).toUpperCase() + role.slice(1);
 	const article = /^[aeiou]/i.test(roleLabel) ? 'an' : 'a';
-	const safeOrgName = escapeHtml(organizationName);
-	const safeInviterName = escapeHtml(inviterName);
-	const safeInviterEmail = escapeHtml(inviterEmail);
-	const safeRoleLabel = escapeHtml(roleLabel);
+	const orgName = singleLine(organizationName);
 
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                You're invited!
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Join ${safeOrgName} on Owlat
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                <strong style="color: #f5f2ef;">${safeInviterName}</strong> (${safeInviterEmail}) has invited you to join <strong style="color: #f5f2ef;">${safeOrgName}</strong> as ${article} <strong style="color: #c4785a;">${safeRoleLabel}</strong>.
-              </p>
-
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                Click the button below to accept the invitation and get started.
-              </p>
-
-${ctaWithFallback(acceptUrl, 'Accept Invitation')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
-              </p>`;
-
-	return renderSystemEmail({ title: `You're invited to join ${safeOrgName}`, body });
+	return {
+		title: `You're invited to join ${orgName}`,
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: "You're invited!" },
+			{ kind: 'subheading', text: `Join ${orgName} on Owlat` },
+			{
+				kind: 'text',
+				html: `${strong(inviterName)} (${inlineText(inviterEmail)}) has invited you to join ${strong(orgName)} as ${article} ${strong(roleLabel, ACCENT_COLOR)}.`,
+			},
+			{ kind: 'text', html: 'Click the button below to accept the invitation and get started.' },
+			{ kind: 'action', label: 'Accept Invitation', url: acceptUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
 /**
@@ -145,143 +134,119 @@ ${ctaWithFallback(acceptUrl, 'Accept Invitation')}
  * (see `mail/pendingMailbox.ts`) — it names the inbox so the person knows what
  * they're joining, and the membership is waiting for them the moment they accept.
  */
-export function generateInboxInviteEmailHtml(
+export function inboxInviteEmail(
 	organizationName: string,
 	inviterName: string,
 	inviterEmail: string,
 	inboxAddress: string,
 	acceptUrl: string
-): string {
-	const safeOrgName = escapeHtml(organizationName);
-	const safeInviterName = escapeHtml(inviterName);
-	const safeInviterEmail = escapeHtml(inviterEmail);
-	const safeInbox = escapeHtml(inboxAddress);
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                You're invited to a team inbox
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Join ${safeOrgName} on Owlat
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                <strong style="color: #f5f2ef;">${safeInviterName}</strong> (${safeInviterEmail}) invited you to the shared inbox <strong style="color: #c4785a;">${safeInbox}</strong> in <strong style="color: #f5f2ef;">${safeOrgName}</strong>.
-              </p>
-
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                Accept below to create your account. The inbox will be ready and waiting in your sidebar.
-              </p>
-
-${ctaWithFallback(acceptUrl, 'Accept & join the inbox')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
-              </p>`;
-
-	return renderSystemEmail({ title: `You're invited to ${safeInbox} on Owlat`, body });
+): SystemEmailContent {
+	return {
+		title: `You're invited to ${singleLine(inboxAddress)} on Owlat`,
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: "You're invited to a team inbox" },
+			{ kind: 'subheading', text: `Join ${singleLine(organizationName)} on Owlat` },
+			{
+				kind: 'text',
+				html: `${strong(inviterName)} (${inlineText(inviterEmail)}) invited you to the shared inbox ${strong(inboxAddress, ACCENT_COLOR)} in ${strong(organizationName)}.`,
+			},
+			{
+				kind: 'text',
+				html: 'Accept below to create your account. The inbox will be ready and waiting in your sidebar.',
+			},
+			{ kind: 'action', label: 'Accept & join the inbox', url: acceptUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
 /** Password reset. */
-export function generatePasswordResetEmailHtml(userName: string, resetUrl: string): string {
-	const safeName = escapeHtml(userName);
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                Reset your password
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Hi ${safeName}
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                We received a request to reset the password for your account. Click the button below to choose a new password.
-              </p>
-
-${ctaWithFallback(resetUrl, 'Reset Password')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                This link will expire in 1 hour. If you didn't request this, you can safely ignore this email.
-              </p>`;
-
-	return renderSystemEmail({ title: 'Reset your password', body });
+export function passwordResetEmail(userName: string, resetUrl: string): SystemEmailContent {
+	return {
+		title: 'Reset your password',
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: 'Reset your password' },
+			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
+			{
+				kind: 'text',
+				html: 'We received a request to reset the password for your account. Click the button below to choose a new password.',
+			},
+			{ kind: 'action', label: 'Reset Password', url: resetUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "This link will expire in 1 hour. If you didn't request this, you can safely ignore this email.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
 /** Address confirmation for a new account. BetterAuth sends it at sign-up and
  * whenever the person asks for the link again; invitation acceptance waits for
  * it, so the copy names that next step. */
-export function generateAccountVerificationHtml(
+export function accountVerificationEmail(
 	userName: string,
 	email: string,
 	verifyUrl: string
-): string {
-	const safeName = escapeHtml(userName);
-	const safeEmail = escapeHtml(email);
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                Confirm your email address
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Hi ${safeName}
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                Click the button below to confirm <strong style="color: #f5f2ef;">${safeEmail}</strong> and finish setting up your Owlat account. If you were invited to a team, you join it right after.
-              </p>
-
-${ctaWithFallback(verifyUrl, 'Confirm email address')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                This link expires in 1 hour. If you didn't create an account, you can safely ignore this email.
-              </p>`;
-
-	return renderSystemEmail({ title: 'Confirm your email address', body });
+): SystemEmailContent {
+	return {
+		title: 'Confirm your email address',
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: 'Confirm your email address' },
+			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
+			{
+				kind: 'text',
+				html: `Click the button below to confirm ${strong(email)} and finish setting up your Owlat account. If you were invited to a team, you join it right after.`,
+			},
+			{ kind: 'action', label: 'Confirm email address', url: verifyUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "This link expires in 1 hour. If you didn't create an account, you can safely ignore this email.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
 /** Change-of-login-email confirmation, step 1. Sent to the CURRENT address so
  * only the account owner can approve moving the login email to a new address.
  * Following the link does NOT yet change the email — it triggers a second
- * verification email to the NEW address (see generateNewEmailVerificationHtml),
+ * verification email to the NEW address (see newLoginEmailVerificationEmail),
  * and only following THAT link commits the change. */
-export function generateChangeEmailVerificationHtml(
+export function changeLoginEmailEmail(
 	userName: string,
 	newEmail: string,
 	verifyUrl: string
-): string {
-	const safeName = escapeHtml(userName);
-	const safeNewEmail = escapeHtml(newEmail);
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                Confirm your new email
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Hi ${safeName}
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                We received a request to change the email you use to sign in to <strong style="color: #f5f2ef;">${safeNewEmail}</strong>. Click the button below to approve the change.
-              </p>
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                We'll then send a final confirmation link to ${safeNewEmail}. Your login email stays the same until that link is followed.
-              </p>
-
-${ctaWithFallback(verifyUrl, 'Approve email change')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                If you didn't request this change, you can safely ignore this email and your login email will not change.
-              </p>`;
-
-	return renderSystemEmail({ title: 'Confirm your new email', body });
+): SystemEmailContent {
+	return {
+		title: 'Confirm your new email',
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: 'Confirm your new email' },
+			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
+			{
+				kind: 'text',
+				html: `We received a request to change the email you use to sign in to ${strong(newEmail)}. Click the button below to approve the change.`,
+			},
+			{
+				kind: 'text',
+				html: `We'll then send a final confirmation link to ${inlineText(newEmail)}. Your login email stays the same until that link is followed.`,
+			},
+			{ kind: 'action', label: 'Approve email change', url: verifyUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "If you didn't request this change, you can safely ignore this email and your login email will not change.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
 /** Change-of-login-email verification, final step. Sent to the NEW address.
@@ -290,141 +255,93 @@ ${ctaWithFallback(verifyUrl, 'Approve email change')}
  * second hop (after the current-address approval), and for unverified accounts
  * it is the only hop. Following the link is what actually commits the new login
  * email and marks it verified. */
-export function generateNewEmailVerificationHtml(
+export function newLoginEmailVerificationEmail(
 	userName: string,
 	newEmail: string,
 	verifyUrl: string
-): string {
-	const safeName = escapeHtml(userName);
-	const safeNewEmail = escapeHtml(newEmail);
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                Verify your new login email
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                Hi ${safeName}
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                You're almost done. Click the button below to confirm <strong style="color: #f5f2ef;">${safeNewEmail}</strong> and start using it to sign in to Owlat.
-              </p>
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                Your login email only changes once you follow this link.
-              </p>
-
-${ctaWithFallback(verifyUrl, 'Verify new email')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                If you didn't request this change, you can safely ignore this email and your login email will not change.
-              </p>`;
-
-	return renderSystemEmail({ title: 'Verify your new login email', body });
+): SystemEmailContent {
+	return {
+		title: 'Verify your new login email',
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: 'Verify your new login email' },
+			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
+			{
+				kind: 'text',
+				html: `You're almost done. Click the button below to confirm ${strong(newEmail)} and start using it to sign in to Owlat.`,
+			},
+			{ kind: 'text', html: 'Your login email only changes once you follow this link.' },
+			{ kind: 'action', label: 'Verify new email', url: verifyUrl, hint: LINK_HINT },
+			{
+				kind: 'note',
+				html: "If you didn't request this change, you can safely ignore this email and your login email will not change.",
+			},
+		],
+		footer: DEFAULT_FOOTER,
+	};
 }
 
-/** Account-deletion confirmation (carries the cancel link). */
 /**
- * Account-deletion confirmation, in the recipient's own language.
+ * Account-deletion confirmation, in the recipient's own language, with the
+ * cancel link.
  *
- * The one system email whose copy is translated (`lib/systemEmailCopy.ts`).
- * It earned that first because it is the one this product sends about something
- * irreversible: a person who set the interface to German and then received an
- * English warning about their account being erased in 30 days is being asked to
- * act on a sentence they may not read.
+ * The first of these mails whose copy is translated (`lib/systemEmailCopy.ts`),
+ * because it is the one this product sends about something irreversible: a
+ * person who set the interface to German and then received an English warning
+ * about their account being erased in 30 days is being asked to act on a
+ * sentence they may not read.
  */
-export function generateDeletionEmailHtml(
+export function deletionEmail(
 	email: string,
 	scheduledDate: string,
 	cancelUrl: string,
 	locale: AppLocale = 'en'
-): string {
-	const copy: DeletionEmailCopy = deletionEmailCopy(locale);
-	const items = copy.deletedItems.map((item) => `                <li>${item}</li>`).join('\n');
-
-	const body = `              <!-- Header with warning -->
-              <div style="margin: 0 0 24px 0; padding: 16px; background-color: #1e1514; border-radius: 12px; border: 1px solid #c46b5a;">
-                <h1 style="margin: 0 0 8px 0; font-size: 20px; font-weight: 600; color: #c46b5a;">
-                  \u26a0\ufe0f ${copy.heading}
-                </h1>
-                <p style="margin: 0; color: #c46b5a; font-size: 14px;">
-                  ${copy.scheduledFor(scheduledDate)}
-                </p>
-              </div>
-
-              <!-- Message -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; color: #f5f2ef;">
-                ${copy.greeting}
-              </p>
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                ${copy.received(escapeHtml(email))}
-              </p>
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                ${copy.graceNote}
-              </p>
-
-              <!-- What will be deleted -->
-              <ul style="margin: 0 0 24px 0; padding-left: 24px; color: #a09890; font-size: 14px; line-height: 1.8;">
-${items}
-              </ul>
-
-              <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                ${copy.changedYourMind}
-              </p>
-
-${ctaWithFallback(cancelUrl, copy.cta, copy.linkFallback)}
-
-              <!-- Footer note -->
-              <div style="padding-top: 24px; border-top: 1px solid #252220;">
-                <p style="margin: 0 0 8px 0; font-size: 13px; color: #6b635a;">
-                  ${copy.noActionNeeded}
-                </p>
-                <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                  ${copy.irreversible}
-                </p>
-              </div>`;
-
-	return renderSystemEmail({ title: copy.title, body, footer: copy.footer, lang: locale });
+): SystemEmailContent {
+	const copy = deletionEmailCopy(locale);
+	return {
+		title: copy.title,
+		lang: locale,
+		sections: [
+			{
+				kind: 'warning',
+				heading: `\u26a0\ufe0f ${copy.heading}`,
+				html: copy.scheduledFor(inlineText(scheduledDate)),
+			},
+			{ kind: 'text', html: copy.greeting },
+			{ kind: 'text', html: copy.received(inlineText(email)) },
+			{ kind: 'text', html: copy.graceNote },
+			{ kind: 'list', items: [...copy.deletedItems] },
+			{ kind: 'text', html: copy.changedYourMind },
+			{ kind: 'action', label: copy.cta, url: cancelUrl, hint: copy.linkFallback },
+			{ kind: 'divider' },
+			{ kind: 'note', html: copy.noActionNeeded },
+			{ kind: 'note', html: copy.irreversible },
+		],
+		footer: copy.footer,
+	};
 }
 
 /** Double-opt-in subscription confirmation. */
-export function generateConfirmationEmailHtml(
+export function subscriptionConfirmationEmail(
 	firstName: string | undefined,
 	confirmationUrl: string,
 	teamName: string
-): string {
-	const safeTeamName = escapeHtml(teamName);
-	const greeting = firstName ? `Hi ${escapeHtml(firstName)},` : 'Hi,';
-
-	const body = `              <!-- Header -->
-              <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #f5f2ef;">
-                Confirm your subscription
-              </h1>
-              <p style="margin: 0 0 32px 0; color: #a09890; font-size: 14px;">
-                ${safeTeamName}
-              </p>
-
-              <!-- Greeting -->
-              <p style="margin: 0 0 16px 0; font-size: 16px; color: #f5f2ef;">
-                ${greeting}
-              </p>
-
-              <!-- Message -->
-              <p style="margin: 0 0 32px 0; font-size: 16px; line-height: 1.6; color: #a09890;">
-                Thank you for signing up! Please confirm your email address by clicking the button below to complete your subscription.
-              </p>
-
-${ctaWithFallback(confirmationUrl, 'Confirm subscription')}
-
-              <!-- Footer note -->
-              <p style="margin: 0; font-size: 13px; color: #6b635a;">
-                If you didn't request this email, you can safely ignore it.
-              </p>`;
-
-	return renderSystemEmail({
+): SystemEmailContent {
+	const team = singleLine(teamName);
+	return {
 		title: 'Confirm your subscription',
-		body,
-		footer: `Sent by Owlat on behalf of ${safeTeamName}`,
-	});
+		lang: 'en',
+		sections: [
+			{ kind: 'heading', text: 'Confirm your subscription' },
+			{ kind: 'subheading', text: team },
+			{ kind: 'text', html: firstName ? `Hi ${inlineText(firstName)},` : 'Hi,' },
+			{
+				kind: 'text',
+				html: 'Thank you for signing up! Please confirm your email address by clicking the button below to complete your subscription.',
+			},
+			{ kind: 'action', label: 'Confirm subscription', url: confirmationUrl, hint: LINK_HINT },
+			{ kind: 'note', html: "If you didn't request this email, you can safely ignore it." },
+		],
+		footer: `Sent by Owlat on behalf of ${team}`,
+	};
 }
