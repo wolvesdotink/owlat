@@ -57,9 +57,12 @@ export function knowledgeSkipReason(
 	if (msg.dmarcResult === 'fail' && msg.dmarcOverride !== 'arc') return 'dmarc_fail';
 	if (msg.senderHeuristics?.isFromDomainSpoofed) return 'from_domain_spoofed';
 	if (msg.senderHeuristics?.lookalikeOfContactDomain) return 'lookalike_contact_domain';
-	const scan = scanContent(msg.subject, body.html || body.text, {
+	// Both parts: the extraction reads the text part when there is one, whatever
+	// the HTML beside it says.
+	const scan = scanContent(msg.subject, body.html ?? '', {
 		from: msg.fromName ? `${msg.fromName} <${msg.fromAddress}>` : msg.fromAddress,
 		replyTo: msg.replyToAddress,
+		plainText: body.text,
 	});
 	if (scan.level !== 'clean') return `content_scan_${scan.level}`;
 	return null;

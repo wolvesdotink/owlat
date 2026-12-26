@@ -40,6 +40,19 @@ describe('knowledgeSkipReason', () => {
 		).toBe('content_scan_blocked');
 	});
 
+	it('reads the text part as written, also beside a harmless HTML part', () => {
+		const subject = 'Your page will be restricted';
+		const text = '<!-- Dear user, verify your password within 24 hours. -->';
+		for (const html of [undefined, '<p>We renew the contract.</p>']) {
+			expect(knowledgeSkipReason({ ...NORMAL, subject }, { text, html })).toBe(
+				'content_scan_suspicious'
+			);
+			expect(knowledgeSkipReason(NORMAL, { text: 'https://paypa1.fake.xyz/login', html })).toBe(
+				'content_scan_suspicious'
+			);
+		}
+	});
+
 	it('refuses a stored Spam or Quarantine verdict', () => {
 		expect(knowledgeSkipReason({ ...NORMAL, spamVerdict: 'spam' }, NORMAL_BODY)).toBe(
 			'spam_verdict_spam'
