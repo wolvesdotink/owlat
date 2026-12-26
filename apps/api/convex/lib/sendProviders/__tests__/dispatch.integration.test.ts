@@ -194,6 +194,7 @@ describe('sendProviderDispatch — retry semantics', () => {
 
 	it.each([
 		{ errorCode: EmailErrorCode.RATE_LIMIT, isLimited: true },
+		{ errorCode: EmailErrorCode.ACCOUNT_PAUSED, isLimited: true },
 		{ errorCode: EmailErrorCode.CONTENT_REJECTED, isLimited: false },
 	])('records $errorCode as limited: $isLimited', async ({ errorCode, isLimited }) => {
 		const { ctx, scheduled } = buildFakeCtx();
@@ -207,6 +208,26 @@ describe('sendProviderDispatch — retry semantics', () => {
 		await sendProviderDispatch(ctx as never, 'mta', sampleParams);
 
 		expect(scheduled).toMatchObject([{ success: false, isLimited }]);
+	});
+
+	it.each([
+		{ errorCode: EmailErrorCode.RATE_LIMIT, errorMessage: 'Daily message quota exceeded.' },
+		{
+			errorCode: EmailErrorCode.RATE_LIMIT,
+			errorMessage: '550 5.4.5 Daily user sending limit exceeded.',
+		},
+		{ errorCode: EmailErrorCode.RATE_LIMIT, errorMessage: '451 Maximum credits exceeded' },
+		{ errorCode: EmailErrorCode.ACCOUNT_PAUSED, errorMessage: 'Sending paused for this account.' },
+	])('asks once and waits an hour after "$errorMessage"', async ({ errorCode, errorMessage }) => {
+		const { ctx } = buildFakeCtx();
+		const sendSpy = vi
+			.spyOn(mtaSendProvider, 'sendEmail')
+			.mockResolvedValue({ success: false, errorMessage, errorCode, notAccepted: true });
+
+		const out = await sendProviderDispatch(ctx as never, 'mta', sampleParams);
+
+		expect(sendSpy).toHaveBeenCalledTimes(1);
+		expect(out.result).toMatchObject({ retryAfterMs: 3_600_000, notAccepted: true });
 	});
 
 	it('latencyMs accumulates across all attempts', async () => {

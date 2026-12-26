@@ -443,14 +443,16 @@ export async function dispatchGovernedEmail(
 		// `local`, never `governed`: the operator's relay account or mail server ran
 		// into its own limit. No receiver judged this identity, so gate 2 must not
 		// count it.
-		const [throttled, unavailable] = transportTakesCustody
-			? (['mta_busy', 'mta_unreachable'] as const)
-			: ([
-					namesUsedUpQuota(dispatched.result.errorMessage) ? 'relay_quota_used' : 'relay_throttled',
-					'relay_unavailable',
-				] as const);
+		const { errorCode, errorMessage } = dispatched.result;
+		const isLimit = errorCode === EmailErrorCode.RATE_LIMIT;
+		const relayHold = () => {
+			if (errorCode === EmailErrorCode.ACCOUNT_PAUSED) return 'relay_account_paused';
+			if (!isLimit) return 'relay_unavailable';
+			return namesUsedUpQuota(errorMessage) ? 'relay_quota_used' : 'relay_throttled';
+		};
+		const mtaHold = isLimit ? 'mta_busy' : 'mta_unreachable';
 		return transportHold({
-			hold: dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT ? throttled : unavailable,
+			hold: transportTakesCustody ? mtaHold : relayHold(),
 			retryAfterMs: dispatched.result.retryAfterMs,
 			...(transportTakesCustody ? {} : { providerType: dispatched.providerType }),
 		});

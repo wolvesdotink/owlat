@@ -2,11 +2,13 @@ import { v, type Infer } from 'convex/values';
 
 /**
  * What mail waits for at a relay: its quota is used up, it takes mail more
- * slowly than we send it, or it answers with a temporary error or not at all.
+ * slowly than we send it, it paused sending for the account, or it answers with
+ * a temporary error or not at all.
  */
 export const relayWaitReasonValidator = v.union(
 	v.literal('quota'),
 	v.literal('rate'),
+	v.literal('paused'),
 	v.literal('unavailable')
 );
 export type RelayWaitReason = Infer<typeof relayWaitReasonValidator>;

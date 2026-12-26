@@ -15,11 +15,11 @@
  *      provider's Retry-After is honoured. The loop never waits longer in total
  *      than the sum of `retryDelays`: a Retry-After that does not fit in what is
  *      left of that budget returns the failure (with its `retryAfterMs`) at once.
- *      A used-up quota with no Retry-After is given a long one, so it returns at
- *      once too. The governed boundary holds and re-sends a failure that carries
- *      `notAccepted`; the loop drops that proof when an earlier attempt of the
- *      same call lacked it, and keeps `acceptanceUnknown` once an attempt
- *      reported it.
+ *      A used-up quota or a paused account with no Retry-After is given a long
+ *      one, so it returns at once too. The governed boundary holds and re-sends a
+ *      failure that carries `notAccepted`; the loop drops that proof when an
+ *      earlier attempt of the same call lacked it, and keeps `acceptanceUnknown`
+ *      once an attempt reported it.
  *   2. The ambiguous-timeout policy, decided here from the catalog rather than
  *      in each adapter. Adapters only report `AMBIGUOUS_TIMEOUT` ("the request
  *      may have been accepted"). It is retried only when the kind deduplicates
@@ -53,7 +53,7 @@ import { getBundledPluginManifest } from '../../plugins/authorization';
 import { providerFor } from './index';
 import { resolveSendTransport, type SendTransportId, type SendTransportRecord } from './transports';
 import { acceptanceSemanticsFor, deduplicatesOnIdempotencyKeyFor } from './catalog';
-import { namesUsedUpQuota, QUOTA_RETRY_AFTER_MS } from './errors';
+import { isAccountLimitCode, namesUsedUpQuota, QUOTA_RETRY_AFTER_MS } from './errors';
 import {
 	EmailErrorCode,
 	isRetryableErrorCode,
@@ -201,11 +201,12 @@ function carriesIdempotencyKey(extras: unknown): boolean {
 
 type FailedAttempt = Extract<DispatchResult['result'], { success: false }>;
 
-/** Give a used-up quota the wait it needs when the provider did not name one. */
+/** Give a used-up quota or a paused account the wait it needs when the provider did not name one. */
 function withQuotaWait(result: FailedAttempt): FailedAttempt {
-	return result.errorCode === EmailErrorCode.RATE_LIMIT &&
-		result.retryAfterMs === undefined &&
-		namesUsedUpQuota(result.errorMessage)
+	const lastsForHours =
+		result.errorCode === EmailErrorCode.ACCOUNT_PAUSED ||
+		(result.errorCode === EmailErrorCode.RATE_LIMIT && namesUsedUpQuota(result.errorMessage));
+	return lastsForHours && result.retryAfterMs === undefined
 		? { ...result, retryAfterMs: QUOTA_RETRY_AFTER_MS }
 		: result;
 }
@@ -274,7 +275,7 @@ async function terminalResult(
 	await ctx.scheduler.runAfter(0, internal.lib.sendProviders.health.recordSendResult, {
 		providerType: transport.kind,
 		success: result.success,
-		isLimited: !result.success && result.errorCode === EmailErrorCode.RATE_LIMIT,
+		isLimited: !result.success && isAccountLimitCode(result.errorCode),
 		latencyMs,
 	});
 	if (pluginId) {

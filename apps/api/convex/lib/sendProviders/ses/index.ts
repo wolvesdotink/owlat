@@ -35,6 +35,7 @@ import {
 import {
 	isDefiniteHttpRefusal,
 	isOpenServerError,
+	namesPausedAccount,
 	neverConnected,
 	requestFailureOf,
 	unansweredAttempt,
@@ -256,13 +257,18 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 
 		const lower = message.toLowerCase();
 
+		// Ahead of `MessageRejected`, the name under which SES reports a pause that
+		// AWS put on the account. The exception is a pause its owner turned on, for
+		// the account or for the configuration set.
+		if (lower.includes('sendingpausedexception') || namesPausedAccount(message)) {
+			return EmailErrorCode.ACCOUNT_PAUSED;
+		}
 		if (
 			lower.includes('throttling') ||
 			lower.includes('throttl') ||
 			lower.includes('toomanyrequests') ||
 			lower.includes('too many requests') ||
-			lower.includes('rate exceeded') ||
-			lower.includes('sendingpausedexception')
+			lower.includes('rate exceeded')
 		) {
 			return EmailErrorCode.RATE_LIMIT;
 		}

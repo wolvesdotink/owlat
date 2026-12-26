@@ -285,6 +285,12 @@ describe('proof that a relay did not take the message', () => {
 			errorCode: RATE_LIMIT,
 		},
 		{
+			label: 'SES paused account',
+			send: () =>
+				sesThrows(awsError('AccountSendingPausedException', 'Email sending is disabled.', 400)),
+			errorCode: EmailErrorCode.ACCOUNT_PAUSED,
+		},
+		{
 			label: 'SES 503',
 			send: () => sesThrows(awsError('ServiceUnavailable', 'try again', 503)),
 			errorCode: SERVER_ERROR,

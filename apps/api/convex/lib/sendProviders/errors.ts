@@ -6,6 +6,11 @@ import type { ProviderSuppression } from '../../webhooks/types';
 export enum EmailErrorCode {
 	/** Rate limit exceeded — retryable */
 	RATE_LIMIT = 'RATE_LIMIT',
+	/**
+	 * The provider paused or suspended the account's sending. Retryable, because
+	 * nothing is wrong with the message, but only a person can end it.
+	 */
+	ACCOUNT_PAUSED = 'ACCOUNT_PAUSED',
 	/** Temporary server error — retryable */
 	SERVER_ERROR = 'SERVER_ERROR',
 	/** Invalid recipient — not retryable */
@@ -120,7 +125,7 @@ export function httpStatusToErrorCode(status: number): EmailErrorCode | undefine
  */
 export function isDefiniteHttpRefusal(code: EmailErrorCode, status: number | undefined): boolean {
 	if (status === undefined || status < 400) return false;
-	if (code === EmailErrorCode.RATE_LIMIT) return status <= 500 || status === 503;
+	if (isAccountLimitCode(code)) return status <= 500 || status === 503;
 	return code === EmailErrorCode.SERVER_ERROR && status === 503;
 }
 
@@ -134,11 +139,19 @@ export function isOpenServerError(code: EmailErrorCode, status: number | undefin
 }
 
 /**
- * Retry predicate over the typed error code. The dispatch helper retries
- * on `RATE_LIMIT` and `SERVER_ERROR`; everything else is terminal.
+ * Does the code say that the account may not send right now, while the provider
+ * itself works? Such an answer is no failure of the provider.
+ */
+export function isAccountLimitCode(code: EmailErrorCode): boolean {
+	return code === EmailErrorCode.RATE_LIMIT || code === EmailErrorCode.ACCOUNT_PAUSED;
+}
+
+/**
+ * Retry predicate over the typed error code. The dispatch helper retries on
+ * the account limits and on `SERVER_ERROR`; everything else is terminal.
  */
 export function isRetryableErrorCode(code: EmailErrorCode): boolean {
-	return code === EmailErrorCode.RATE_LIMIT || code === EmailErrorCode.SERVER_ERROR;
+	return isAccountLimitCode(code) || code === EmailErrorCode.SERVER_ERROR;
 }
 
 /** Lower bound on any provider- or MTA-supplied retry delay. */
@@ -152,8 +165,9 @@ export const RETRY_AFTER_MAX_MS = 3_600_000;
  */
 export const LOCAL_DEFER_MS = 60_000;
 /**
- * The wait after a used-up sending quota when the provider names none. Quotas
- * free up over hours, so a shorter wait only spends workers on refusals.
+ * The wait after a used-up sending quota or a paused account when the provider
+ * names none. Both last for hours, so a shorter wait only spends workers on
+ * refusals.
  */
 export const QUOTA_RETRY_AFTER_MS = RETRY_AFTER_MAX_MS;
 
@@ -162,7 +176,17 @@ export const QUOTA_RETRY_AFTER_MS = RETRY_AFTER_MAX_MS;
  * rate? Providers share one code for both, and only the words tell them apart.
  */
 export function namesUsedUpQuota(errorMessage: string): boolean {
-	return /quota/i.test(errorMessage);
+	return /quota|\bcredits exceeded\b|\bdaily\b.*\blimit\b/i.test(errorMessage);
+}
+
+/**
+ * Does a refusal say that sending is paused for the account? Amazon SES answers
+ * so under the code of a refused message, by API (`MessageRejected`) and by SMTP
+ * (554). It has to name the sending: an account that is merely "suspended" can
+ * be the recipient's.
+ */
+export function namesPausedAccount(errorMessage: string): boolean {
+	return /\bsending (?:is )?(?:paused|suspended) for (?:this|your) account\b/i.test(errorMessage);
 }
 
 /**

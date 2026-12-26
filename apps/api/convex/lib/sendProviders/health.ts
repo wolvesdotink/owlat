@@ -11,8 +11,8 @@
  *   - degraded: success rate >= 50% but < 90%
  *   - down: success rate < 50% or >= 5 consecutive failures
  *
- * A rate limit or a used-up quota is neither a success nor a failure: the
- * provider works, the account may not send more right now. It is counted apart,
+ * A rate limit, a used-up quota or a paused account is neither a success nor a
+ * failure: the provider works, the account may not send right now. It is counted apart,
  * and only `priority_failover` and `workload_split` act on it
  * (`routableHealthStatus`).
  */
@@ -74,7 +74,7 @@ export const recordSendResult = internalMutation({
 	args: {
 		providerType: v.string(),
 		success: v.boolean(),
-		/** The provider declined for its rate limit or quota. Absent on a call scheduled by an older release. */
+		/** The provider declined for a limit or a pause of the account. Absent on a call scheduled by an older release. */
 		isLimited: v.optional(v.boolean()),
 		latencyMs: v.number(),
 	},

@@ -42,6 +42,7 @@ import {
 	type SendProviderModule,
 	type SmtpExtras,
 } from '../types';
+import { namesPausedAccount } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import type { SendTransportRecord } from '../transports';
@@ -147,9 +148,24 @@ function mentionsRateLimit(lowerMessage: string): boolean {
 		lowerMessage.includes('throttl') ||
 		// The relay account's own allowance. "Quota" alone would also match a
 		// recipient's full mailbox.
-		/\b(sending|message) (rate|quota|limit)\b/.test(lowerMessage)
+		/\b(sending|message) (rate|quota|limit)\b/.test(lowerMessage) ||
+		// The same, in the words of SendGrid, Exchange Online and Google.
+		/\b(credits|connections limit|smtp relay limit) exceeded\b/.test(lowerMessage)
 	);
 }
+
+/**
+ * Quota refusals that a relay gives under a permanent code although the quota
+ * frees up by itself: Google (550 5.4.5 and 5.7.1), Exchange Online (5.1.90,
+ * 5.2.2, 5.7.232 to 5.7.236) and SendPulse (554 5.9.3). The whole phrase has to
+ * match. The codes alone also stand for a full mailbox or a policy refusal, and
+ * a permanent refusal that is read as a wait keeps a dead message for days.
+ */
+const PERMANENT_CODE_QUOTA_REFUSALS: readonly RegExp[] = [
+	/\b(sending|submission|smtp relay) (quota|limit) exceeded\b/,
+	/\breached your daily limit for message recipients\b/,
+	/\bexceeded its daily limit for sending email\b/,
+];
 
 /** Per-send knobs of the relay adapter's INTERNAL entry point. */
 interface RelaySendOptions {
@@ -284,7 +300,7 @@ async function sendViaRelay(
 				success: false,
 				errorMessage,
 				errorCode,
-				// A retryable code here is either the relay's own 4xx or an end before
+				// A retryable code here is either the relay's own refusal or an end before
 				// DATA; everything open lands on AMBIGUOUS_TIMEOUT instead. A TLS setup
 				// failure is left out: waiting does not fix a certificate, so it fails
 				// at once under its own message.
@@ -429,14 +445,17 @@ function categorizeSmtpError(message: string, smtpReplyCode?: number): EmailErro
 /**
  * Map a raw SMTP reply code (RFC 5321 §4.2) to the typed error taxonomy.
  * 4xx are transient (retryable); 5xx are permanent, further split by the
- * specific enhanced reason. Returns `undefined` for codes with no definitive
- * classification so the caller falls back to message parsing.
+ * specific enhanced reason, unless the text names a limit of the relay account.
+ * Returns `undefined` for codes with no definitive classification so the caller
+ * falls back to message parsing.
  */
 export function smtpReplyCodeToErrorCode(
 	code: number,
 	message: string
 ): EmailErrorCode | undefined {
 	const lower = message.toLowerCase();
+
+	if (code >= 400 && namesPausedAccount(message)) return EmailErrorCode.ACCOUNT_PAUSED;
 
 	// 4xx — transient. 421/450/451/452 mean "try again later"; classify as a
 	// retryable server error, unless the text names a rate limit.
@@ -448,6 +467,9 @@ export function smtpReplyCodeToErrorCode(
 	}
 
 	if (code >= 500 && code < 600) {
+		if (PERMANENT_CODE_QUOTA_REFUSALS.some((refusal) => refusal.test(lower))) {
+			return EmailErrorCode.RATE_LIMIT;
+		}
 		// 530/534/535/538 — authentication required / failed.
 		if (code === 530 || code === 534 || code === 535 || code === 538) {
 			return EmailErrorCode.AUTH_FAILED;

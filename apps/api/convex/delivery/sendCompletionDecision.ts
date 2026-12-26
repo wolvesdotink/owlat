@@ -186,6 +186,11 @@ const EXHAUSTED_HOLD_FAILURE = {
 			"The delivery provider's sending quota stayed used up until the delivery deadline passed",
 		code: 'RELAY_RATE_LIMITED',
 	},
+	relay_account_paused: {
+		message:
+			'The delivery provider kept sending paused for the account until the delivery deadline passed',
+		code: 'RELAY_ACCOUNT_PAUSED',
+	},
 	relay_unavailable: {
 		message:
 			'The delivery provider stayed temporarily unavailable until the delivery deadline passed',
@@ -431,6 +436,7 @@ export function planCompletionOutcome(input: {
 const RELAY_WAIT_REASON: Partial<Record<DeliveryHold, RelayWaitReason>> = {
 	relay_quota_used: 'quota',
 	relay_throttled: 'rate',
+	relay_account_paused: 'paused',
 	relay_unavailable: 'unavailable',
 };
 

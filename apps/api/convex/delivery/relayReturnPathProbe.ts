@@ -108,6 +108,7 @@ const PRE_WIRE_ERROR_CODES: ReadonlySet<EmailErrorCode> = new Set([
 	EmailErrorCode.AUTH_FAILED,
 	EmailErrorCode.SERVER_ERROR,
 	EmailErrorCode.RATE_LIMIT,
+	EmailErrorCode.ACCOUNT_PAUSED,
 	EmailErrorCode.AMBIGUOUS_TIMEOUT,
 ]);
 
