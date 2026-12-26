@@ -24,6 +24,7 @@ export function usePostboxTriageSuggestion(messageId: Ref<Id<'mailMessages'> | n
 	// The mailbox the suggestion and the rule it created belong to.
 	const mailboxId = computed(() => data.value?.mailboxId ?? null);
 
+	const { showToast } = useToast();
 	const acceptOp = useBackendOperation(api.mail.triageTally.acceptSuggestion, {
 		label: () => t('shared.postbox.usePostboxTriageSuggestion.createRule'),
 	});
@@ -40,7 +41,7 @@ export function usePostboxTriageSuggestion(messageId: Ref<Id<'mailMessages'> | n
 		if (!mailboxId || !offer) return;
 		const copy = postboxTriageVerbCopy(offer.verb);
 		if (!copy) return;
-		await acceptOp.run({
+		const outcome = await acceptOp.run({
 			mailboxId,
 			senderAddress: senderAddress.value,
 			verb: offer.verb as PostboxTriageVerb,
@@ -49,6 +50,9 @@ export function usePostboxTriageSuggestion(messageId: Ref<Id<'mailMessages'> | n
 			// German account is exactly what the i18n boundary exists to prevent.
 			name: t(copy.ruleNameKey, { sender: senderAddress.value }),
 		});
+		if (outcome.ok && outcome.result?.isTrustRemoved) {
+			showToast(t('components.postbox.neverSpam.trustRemoved'), 'info');
+		}
 	}
 
 	async function dismiss() {

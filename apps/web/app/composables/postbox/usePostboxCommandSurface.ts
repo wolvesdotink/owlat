@@ -22,6 +22,8 @@ import {
 	PrinterIcon,
 	ReplyAllIcon,
 	SearchIcon,
+	ShieldCheckIcon,
+	ShieldUserIcon,
 	ShieldWarningIcon,
 	TagIcon,
 	TrashIcon,
@@ -125,6 +127,34 @@ export function usePostboxCommandSurface(
 		);
 	}
 
+	/** In Spam the way out takes the place of a second report. */
+	function spamItems(): PaletteItem[] {
+		if (view?.folderRole.value !== 'spam') {
+			return [
+				{
+					id: 'postbox:report-spam',
+					label: t('shared.postbox.usePostboxCommandSurface.items.reportSpam'),
+					icon: ShieldWarningIcon,
+					run: () => dispatchReaderAction('reportSpam'),
+				},
+			];
+		}
+		return [
+			{
+				id: 'postbox:not-spam',
+				label: t('shared.postbox.usePostboxCommandSurface.items.notSpam'),
+				icon: ShieldCheckIcon,
+				run: () => dispatchReaderAction('notSpam'),
+			},
+			{
+				id: 'postbox:never-spam',
+				label: t('shared.postbox.usePostboxCommandSurface.items.neverSpam'),
+				icon: ShieldUserIcon,
+				run: () => dispatchReaderAction('neverSpam'),
+			},
+		];
+	}
+
 	function buildSurfaceGroups(query: string): PaletteGroup[] {
 		const groups: PaletteGroup[] = [
 			{
@@ -155,12 +185,7 @@ export function usePostboxCommandSurface(
 						icon: ForwardIcon,
 						run: () => dispatchReaderAction('forward'),
 					},
-					{
-						id: 'postbox:report-spam',
-						label: t('shared.postbox.usePostboxCommandSurface.items.reportSpam'),
-						icon: ShieldWarningIcon,
-						run: () => dispatchReaderAction('reportSpam'),
-					},
+					...spamItems(),
 					{
 						id: 'postbox:block-sender',
 						label: t('shared.postbox.usePostboxCommandSurface.items.blockSender'),

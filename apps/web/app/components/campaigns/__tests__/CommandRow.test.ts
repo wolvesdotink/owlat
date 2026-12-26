@@ -16,6 +16,7 @@ import en from '~~/i18n/locales/en.json';
 
 const SCHEDULED_AT = Date.UTC(2026, 10, 2, 9, 0);
 const isAdmin = ref(true);
+const canSendCampaigns = ref(true);
 const NOW = SCHEDULED_AT + 60 * 60 * 1000;
 
 beforeEach(() => {
@@ -26,9 +27,10 @@ beforeEach(() => {
 		formatDate,
 		formatDateTime,
 		formatCompactRelativeTime,
-		usePermissions: () => ({ isAdmin }),
+		usePermissions: () => ({ isAdmin, canSendCampaigns }),
 	});
 	isAdmin.value = true;
+	canSendCampaigns.value = true;
 });
 
 afterEach(() => {
@@ -67,6 +69,8 @@ function mountRow(value: DecoratedRow) {
 			plugins: [createTestI18n()],
 			stubs: {
 				UiContextMenu: {
+					name: 'UiContextMenu',
+					props: ['items'],
 					template: '<div><slot :onContextmenu="() => {}" :onKeydown="() => {}" /></div>',
 				},
 				UiTooltip: { template: '<div><slot /></div>' },
@@ -75,8 +79,11 @@ function mountRow(value: DecoratedRow) {
 					emits: ['click'],
 					template: '<button :data-to="to" @click="$emit(\'click\')"><slot /></button>',
 				},
-				UiDropdownMenu: true,
-				UiDropdownMenuItem: true,
+				UiDropdownMenu: { template: '<div><slot /></div>' },
+				UiDropdownMenuItem: {
+					emits: ['click'],
+					template: '<button @click="$emit(\'click\')"><slot /></button>',
+				},
 				UiDropdownDivider: true,
 				UiSparkline: true,
 			},
@@ -120,11 +127,60 @@ describe('a campaign that paused itself', () => {
 			reasonChip: { label: 'shared.campaignAttention.send_paused.chip', dot: 'bg-warning' },
 			actionLabel: 'shared.campaignAttention.send_paused.action',
 		});
-		expect(wrapper.text()).toContain('Paused itself');
+		expect(wrapper.text()).toContain('Paused');
 		expect(wrapper.find('[data-testid="campaign-row-meta"]').text()).toBe(
 			'8 spam complaints on 1,600 messages'
 		);
 		expect(wrapper.find('.animate-spin').exists()).toBe(false);
+	});
+});
+
+describe('pausing and resuming from the list', () => {
+	const pausedFor = (reason: 'manual' | 'complaints') => ({
+		reason,
+		pausedAt: SCHEDULED_AT,
+		sent: 1600,
+		count: reason === 'manual' ? 0 : 8,
+	});
+	const mountSending = (sendPause?: ReturnType<typeof pausedFor>) =>
+		mountRow({
+			...row({ status: 'sending', scheduledAt: undefined, sendPause }),
+			reason: sendPause ? 'send_paused' : null,
+		});
+	const menuIds = (wrapper: ReturnType<typeof mountRow>) =>
+		(
+			wrapper.getComponent({ name: 'UiContextMenu' }).props('items') as {
+				id: string;
+				run: () => void;
+			}[]
+		).map((item) => item.id);
+
+	it('offers Pause in both menus of a sending campaign', async () => {
+		const wrapper = mountSending();
+		expect(menuIds(wrapper)).toEqual(['open', 'pause', 'duplicate']);
+		await wrapper.get('[data-testid="campaign-row-pause"]').trigger('click');
+		expect(wrapper.emitted('pause')).toHaveLength(1);
+	});
+
+	it('offers Resume once a person paused it, and says since when', async () => {
+		const wrapper = mountSending(pausedFor('manual'));
+		expect(menuIds(wrapper)).toEqual(['open', 'resume', 'duplicate']);
+		expect(wrapper.get('[data-testid="campaign-row-meta"]').text()).toBe(
+			`Paused on ${formatDateTime(SCHEDULED_AT)}`
+		);
+		await wrapper.get('[data-testid="campaign-row-resume"]').trigger('click');
+		expect(wrapper.emitted('resume')).toEqual([[SCHEDULED_AT]]);
+	});
+
+	it('leaves the resume of a campaign that paused itself to its report', () => {
+		expect(menuIds(mountSending(pausedFor('complaints')))).toEqual(['open', 'duplicate']);
+	});
+
+	it('offers neither to someone who may not send, nor for a campaign that is not sending', () => {
+		expect(menuIds(mountRow(row({})))).not.toContain('pause');
+		canSendCampaigns.value = false;
+		expect(menuIds(mountSending())).toEqual(['open', 'duplicate']);
+		expect(menuIds(mountSending(pausedFor('manual')))).toEqual(['open', 'duplicate']);
 	});
 });
 

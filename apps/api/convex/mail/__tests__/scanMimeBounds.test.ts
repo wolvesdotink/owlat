@@ -11,7 +11,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MAX_MIME_PARTS } from '@owlat/mail-message';
-import { scanInboundAttachments } from '../deliveryPipeline/scan';
+import { refusesAttachment, scanInboundAttachments } from '../deliveryPipeline/scan';
 import * as scannerHealth from '../../lib/scannerHealth';
 import { readScanRequest } from './scannerStub.testlib';
 
@@ -116,7 +116,9 @@ describe('scanInboundAttachments past the MIME walker bounds', () => {
 
 	it('marks an unwalked remainder as skipped with no scanner and a clean upstream verdict', async () => {
 		const raw = flatMessage([...fillers(MAX_MIME_PARTS), attachment('late.bin')]);
-		expect((await scanInboundAttachments(null, raw)).verdict).toBe('skipped');
+		const scan = await scanInboundAttachments(null, raw);
+		expect(scan.verdict).toBe('skipped');
+		expect(refusesAttachment(scan)).toBe(true);
 		expect((await scanInboundAttachments(null, raw, 'clean')).verdict).toBe('skipped');
 		expect((await scanInboundAttachments(null, raw, 'infected')).verdict).toBe('infected');
 	});
@@ -130,5 +132,31 @@ describe('scanInboundAttachments past the MIME walker bounds', () => {
 		expect(scan.uncleared).toEqual({ capped: 0, unscanned: 0, refusedType: 0 });
 		const deep = await scanInboundAttachments(MTA, nestedMessage(100, 'deep.txt'));
 		expect(deep.verdict).toBe('clean');
+	});
+});
+
+describe('refusesAttachment', () => {
+	const of = async (parts: string[][]) =>
+		refusesAttachment(await scanInboundAttachments(null, flatMessage(parts)));
+
+	it('answers without a scanner to ask', async () => {
+		expect(await of([attachment('notes.txt'), attachment('smime.p7s')])).toBe(false);
+		expect(await of([attachment('notes.txt'), attachment('setup.exe')])).toBe(true);
+		expect(await of([attachment('report.docm')])).toBe(true);
+	});
+
+	it('judges a part without an extension by its bytes', async () => {
+		const nameless = (bytes: string) => [
+			'Content-Type: image/png',
+			'Content-Disposition: attachment',
+			'',
+			bytes,
+		];
+		expect(await of([nameless('\x89PNG\r\n\x1a\n')])).toBe(false);
+		expect(await of([nameless('MZ\x90\x00\x03')])).toBe(true);
+	});
+
+	it('leaves a message without files unanswered', async () => {
+		expect(await of([filler(1)])).toBeUndefined();
 	});
 });

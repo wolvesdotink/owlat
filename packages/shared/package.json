@@ -38,6 +38,10 @@
 			"types": "./src/answerMode.ts",
 			"import": "./src/answerMode.ts"
 		},
+		"./gmailPromotion": {
+			"types": "./src/gmailPromotion.ts",
+			"import": "./src/gmailPromotion.ts"
+		},
 		"./campaignDestination": {
 			"types": "./src/campaignDestination.ts",
 			"import": "./src/campaignDestination.ts"
@@ -513,6 +517,10 @@
 		"./mailSegments": {
 			"types": "./src/mailSegments.ts",
 			"import": "./src/mailSegments.ts"
+		},
+		"./senderTrust": {
+			"types": "./src/senderTrust.ts",
+			"import": "./src/senderTrust.ts"
 		},
 		"./spfAlignment": {
 			"types": "./src/spfAlignment.ts",

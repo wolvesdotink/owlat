@@ -13,7 +13,7 @@ import { useAttrs, type InputHTMLAttributes } from 'vue';
  */
 defineOptions({ inheritAttrs: false });
 
-type InputType = 'text' | 'email' | 'password' | 'number' | 'date';
+type InputType = 'text' | 'email' | 'password' | 'number' | 'date' | 'datetime-local';
 type InputSize = 'sm' | 'md';
 
 interface Props {

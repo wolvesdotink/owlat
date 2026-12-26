@@ -798,6 +798,52 @@ describe('composeForSend — the document title', () => {
 	});
 });
 
+describe('composeForSend — a Gmail promotion', () => {
+	const htmlContent = renderEmailHtml(
+		[
+			{
+				id: 't',
+				type: 'text',
+				content: { html: 'Hi {{firstName}}', blockType: 'paragraph' },
+			} as never,
+		],
+		{}
+	);
+	const template = { subject: 'Sale', htmlContent };
+	const contactInfo = { email: 'x@example.com', firstName: '"Jo"' };
+	const gmailPromotionMarkup =
+		'<script type="application/ld+json">[{"description":"$& 20% off"}]</script>';
+
+	it.each(['campaign', 'test'] as const)(
+		'ends the head of a %s and leaves the rest of it byte-identical',
+		(kind) => {
+			const input = { kind, template, contactInfo, sampleContact: contactInfo } as const;
+			const plain = composeForSend(input);
+			const promoted = composeForSend({ ...input, gmailPromotionMarkup });
+			expect(promoted.html).toContain(`${gmailPromotionMarkup}</head>`);
+			expect(promoted.html.split(gmailPromotionMarkup).join('')).toBe(plain.html);
+			expect(promoted.text).toBe(plain.text);
+			expect(promoted.text).not.toContain('20% off');
+		}
+	);
+
+	it('survives the tracking pass as written, its link unwrapped', () => {
+		const markup =
+			'<script type="application/ld+json">[{"url":"https://example.com/sale?a=1&b=2"}]</script>';
+		const composed = composeForSend({
+			kind: 'campaign',
+			template,
+			contactInfo,
+			gmailPromotionMarkup: markup,
+		});
+		const sent = transformHtml(composed.html, {
+			trackedLinkBase: { siteUrl: 'https://track.example', emailSendId: 'send1' },
+			viewInBrowserUrl: 'https://site.example/archive?token=a',
+		});
+		expect(sent).toContain(markup);
+	});
+});
+
 describe('composeForSend — archive_snapshot', () => {
 	it('subject passed through raw, html personalized against empty placeholder', () => {
 		const composed = composeForSend({

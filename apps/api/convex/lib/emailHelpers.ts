@@ -80,6 +80,15 @@ function zoneOffsetMs(instant: number, timeZone: string): number {
 	return asUtc - instant;
 }
 
+/** `instant` as `timeZone`'s wall clock with its offset: `2028-09-23T18:44:37-07:00`. */
+export function toOffsetDateTime(instant: number, timeZone: string): string {
+	const wholeSecond = Math.floor(instant / 1000) * 1000;
+	const offset = zoneOffsetMs(wholeSecond, timeZone);
+	const minutes = Math.round(Math.abs(offset) / 60_000);
+	const two = (value: number) => String(value).padStart(2, '0');
+	return `${new Date(wholeSecond + offset).toISOString().slice(0, 19)}${offset < 0 ? '-' : '+'}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
 /** The UTC instant at which `timeZone`'s wall clock reads y-mo-d hh:mm:00. */
 function wallClockToUtc(
 	timeZone: string,

@@ -11,6 +11,7 @@ import { abVariantValidator } from '../lib/literalValidators';
 import { hasClicked, hasOpened, hasReachedDelivered } from '../delivery/sendEngagement';
 import { getLiveOrThrow } from '../lib/softDelete';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
+import { activeSendPause, hasQueuedMail } from './pauseGuard';
 import { readSendJob } from './sendJob';
 
 /**
@@ -200,10 +201,13 @@ export const disableABTest = campaignsMutation({
 /**
  * Whether the test group is still being mailed: over several days, or on hold.
  * A winner picked now would restart the walk for the rest of the audience, and
- * the part of the test group it had not reached would never be mailed.
+ * the part of the test group it had not reached would never be mailed. Test
+ * mail that a pause keeps in the queue has nobody's answer yet, so picking a
+ * winner waits for it too.
  */
-async function isTestGroupUnfinished(ctx: QueryCtx, campaignId: Id<'campaigns'>): Promise<boolean> {
-	return (await readSendJob(ctx, campaignId))?.phase === 'resolving';
+async function isTestGroupUnfinished(ctx: QueryCtx, campaign: Doc<'campaigns'>): Promise<boolean> {
+	if ((await readSendJob(ctx, campaign._id))?.phase === 'resolving') return true;
+	return activeSendPause(campaign) !== null && (await hasQueuedMail(ctx, campaign._id));
 }
 
 // Mutation to declare A/B test winner (for manual selection or auto-triggered).
@@ -228,7 +232,7 @@ export const declareABTestWinner = campaignsMutation({
 			throwInvalidState('A/B test is not in testing phase');
 		}
 
-		if (await isTestGroupUnfinished(ctx, args.campaignId)) {
+		if (await isTestGroupUnfinished(ctx, campaign)) {
 			throwInvalidState(
 				'The test group has not been mailed completely yet. Pick a winner once it has.'
 			);
@@ -262,7 +266,7 @@ export const getAbTestWinnerInputs = internalQuery({
 
 		return {
 			abTestStatus: campaign.abTestStatus ?? null,
-			isTestGroupUnfinished: await isTestGroupUnfinished(ctx, args.campaignId),
+			isTestGroupUnfinished: await isTestGroupUnfinished(ctx, campaign),
 			winnerCriteria: campaign.abTestConfig?.winnerCriteria ?? 'manual',
 			variantA,
 			variantB,

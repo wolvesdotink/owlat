@@ -119,6 +119,9 @@ export function planBucket(args: PlanBucketArgs): PageBucket {
 			listId: args.listId,
 			...(args.resolvedLanguage !== undefined ? { footerLanguage: args.resolvedLanguage } : {}),
 			...(args.senderAddress !== undefined ? { senderAddress: args.senderAddress } : {}),
+			...(args.gmailPromotionMarkup !== undefined
+				? { gmailPromotionMarkup: args.gmailPromotionMarkup }
+				: {}),
 			// Keys the deliverability seed-probe set: the two A/B arms are
 			// different messages and each gets its own placement reading.
 			abVariant: args.abVariant,

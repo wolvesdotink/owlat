@@ -127,7 +127,10 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 		(POSTAL_ADDRESS_BLOCK_RE.test(shown) &&
 			printsEveryLine(htmlToPlainText(shown, { preserveBreaks: true }), lines)) ||
 		printsUnmarkedFooterBlock(shown, config?.senderAddress);
-	const html = withSubjectTitle(composed.html, personalizeSubject(input));
+	const html = withHeadMarkup(
+		withSubjectTitle(composed.html, personalizeSubject(input)),
+		input.kind === 'campaign' || input.kind === 'test' ? input.gmailPromotionMarkup : undefined
+	);
 	if (!config || !htmlPrintsAddress) return { ...composed, html, text };
 	const { senderAddress: _printedByTheBody, ...transformConfig } = config;
 	return { ...composed, html, transformConfig, text };
@@ -147,6 +150,16 @@ function withSubjectTitle(html: string, subject: string): string {
 	if (start === -1 || start > html.indexOf('</head>')) return html;
 	const end = start + EMPTY_TITLE.length;
 	return `${html.slice(0, start)}<title>${escapeHtml(subject)}</title>${html.slice(end)}`;
+}
+
+/**
+ * The html with `markup` at the end of its head. Added to the finished html
+ * and not to the stored body: merge values are escaped for HTML, not for the
+ * JSON in there, and the text part is already taken from the html without it.
+ */
+function withHeadMarkup(html: string, markup: string | undefined): string {
+	const end = markup ? html.indexOf('</head>') : -1;
+	return end === -1 ? html : `${html.slice(0, end)}${markup}${html.slice(end)}`;
 }
 
 /**

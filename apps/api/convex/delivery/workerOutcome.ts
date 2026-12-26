@@ -65,8 +65,8 @@ const acceptedArm = v.object({
  *     already waiting in its queue.
  *   - `sending_suspended` — the worker's own gate held a marketing envelope
  *     before dispatch because the deployment's sending is suspended.
- *   - `campaign_paused` — the same gate held it because its campaign paused
- *     itself (`campaigns/pauseGuard.ts`).
+ *   - `campaign_paused` — the same gate held it because its campaign is paused
+ *     (`campaigns/pauseGuard.ts`).
  *   - `relay_throttled` — the relay declined the message for its rate limit or
  *     sending quota.
  *   - `relay_unavailable` — the relay declined it with a temporary error, or

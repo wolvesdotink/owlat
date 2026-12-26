@@ -20,6 +20,7 @@ import type { AttachmentIndexing } from '~/utils/attachmentIndexing';
 export type PostboxReaderMessage = {
 	_id: string;
 	mailboxId: string;
+	folderId?: string;
 	threadId?: string;
 	fromAddress: string;
 	fromName?: string;

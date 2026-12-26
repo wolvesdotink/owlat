@@ -283,6 +283,39 @@ describe('worker — marketing dispatch gate', () => {
 			expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/send'))).toHaveLength(1);
 		});
 
+		it('a person paused goes out neither during the pause nor, to a contact who unsubscribed meanwhile, after it', async () => {
+			const t = convexTest(schema, modules);
+			const seed = await seedQueuedCampaignSend(t, ({ segmentId }) => ({
+				kind: 'segment',
+				segmentId,
+			}));
+			await t.run((ctx) =>
+				ctx.db.patch(seed.campaignId, {
+					sendPause: {
+						reason: 'manual',
+						pausedAt: Date.now(),
+						sent: 1000,
+						count: 0,
+						pausedBy: 'test-user',
+					},
+				})
+			);
+			const fetchSpy = vi.fn();
+			global.fetch = fetchSpy as unknown as typeof fetch;
+			const dispatch = () =>
+				t.action(internal.delivery.worker.sendSingleEmail, {
+					envelopeInput: campaignEnvelope(seed),
+				});
+			expect(await dispatch()).toMatchObject({ kind: 'deferred', hold: 'campaign_paused' });
+
+			await t.run(async (ctx) => {
+				await ctx.db.patch(seed.contactId, { unsubscribedAt: Date.now() });
+				await ctx.db.patch(seed.campaignId, { sendPause: undefined });
+			});
+			expect(await dispatch()).toMatchObject({ kind: 'suppressed' });
+			expect(fetchSpy).not.toHaveBeenCalled();
+		});
+
 		it('to a topic is recorded as a non-delivery with code RECIPIENT_LEFT_TOPIC', async () => {
 			const t = convexTest(schema, modules);
 			const seed = await seedQueuedCampaignSend(t, ({ topicId }) => ({ kind: 'topic', topicId }));

@@ -72,6 +72,18 @@ function decodeBasicEntities(value: string): string {
 }
 
 /**
+ * A link target as a browser reads it: line breaks and tabs do not count, blanks
+ * and control characters before it neither, and any number of `/` or `\` after
+ * `https:` opens a host like `//`.
+ */
+function browserHref(href: string): string {
+	return href
+		.replace(/[\t\n\r]/g, '')
+		.replace(/^[\p{Cc}\s]+/u, '')
+		.replace(/^(https?:)[/\\]*/i, '$1//');
+}
+
+/**
  * Lowercased host of an http(s) URL string, or null when not parseable. The
  * URL parser writes an internationalized host as punycode, so both sides of a
  * comparison read a lookalike the same way.
@@ -166,10 +178,24 @@ export function linkDestination(
 	href: string,
 	visibleText: string
 ): { host: string | null; shownHost: string | null } {
-	const host = hostOf(href.trim());
+	const host = hostOf(browserHref(href));
 	const claimed = textClaimedHost(visibleText);
 	const shownHost = claimed && (!host || claimed !== normalizeHost(host)) ? claimed : null;
 	return { host, shownHost };
+}
+
+/**
+ * The links the marker below judges, with its verdict on each. `href` is the
+ * target as a browser reads it. For sanitized HTML, like the marker itself.
+ */
+export function judgedLinks(
+	sanitizedHtml: string
+): Array<{ href: string; host: string | null; shownHost: string | null }> {
+	return Array.from(sanitizedHtml.matchAll(ANCHOR_RE), ([, attrs = '', inner = '']) => {
+		const attr = parseAttrs(attrs).find((a) => a.name.toLowerCase() === 'href');
+		const href = browserHref(attr?.value ?? '');
+		return { href, ...linkDestination(href, visibleTextOf(inner)) };
+	});
 }
 
 /** Muted inline marker exposing the real destination host of a deceptive link. */
@@ -197,7 +223,7 @@ export function applyLinkTransparency(sanitizedHtml: string): string {
 				const hrefAttr = parsed.find((a) => a.name.toLowerCase() === 'href');
 				if (!hrefAttr || hrefAttr.value === null) return match;
 				const href = hrefAttr.value;
-				const host = hostOf(href);
+				const host = hostOf(browserHref(href));
 				// mailto:/tel:/relative links: nothing to disclose.
 				if (!host) return match;
 

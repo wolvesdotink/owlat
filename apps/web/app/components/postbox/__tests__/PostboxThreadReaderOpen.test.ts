@@ -123,6 +123,8 @@ const marker = (name: string) =>
 const CHROME = [
 	'LazyChatLinkEmailDialog',
 	'LazyPostboxShareImageDialog',
+	'LazyPostboxNeverSpamDialog',
+	'LazyPostboxSpamBar',
 	'UiAvatar',
 	'UiButton',
 	'PostboxThreadCiteNote',

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { ref } from 'vue';
 import de from '~~/i18n/locales/de.json';
 import ReportHeader from '../ReportHeader.vue';
 import ReportClickedList from '../ReportClickedList.vue';
@@ -13,6 +14,7 @@ import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 Object.assign(globalThis, {
 	...i18nStubs,
 	formatDateTime: () => 'Jun 1, 2026',
+	usePermissions: () => ({ canSendCampaigns: ref(true) }),
 });
 
 function i18nFor(locale: 'en' | 'de') {

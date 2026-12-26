@@ -233,6 +233,8 @@ export interface HopSendContext {
 	readonly listId?: string;
 	/** The brand kit's company name and postal address, for the footer. */
 	readonly senderAddress?: string;
+	/** The campaign's Gmail promotion, for the head of every language and variant. */
+	readonly gmailPromotionMarkup?: string;
 	readonly useTimezone: boolean;
 	readonly scheduledHour?: number;
 	readonly scheduledMinute?: number;
@@ -252,6 +254,7 @@ export function hopSendContext(input: {
 	readonly topic: { readonly _id: string; readonly name: string } | null;
 	readonly defaultTimezone: string | undefined;
 	readonly senderAddress?: string | undefined;
+	readonly gmailPromotionMarkup?: string | undefined;
 }): HopSendContext {
 	const { campaign, siteUrl } = input;
 	// The sending domain is the host of the From address. A segment campaign has
@@ -282,6 +285,9 @@ export function hopSendContext(input: {
 		organizationId: input.organizationId,
 		listId,
 		...(input.senderAddress !== undefined ? { senderAddress: input.senderAddress } : {}),
+		...(input.gmailPromotionMarkup !== undefined
+			? { gmailPromotionMarkup: input.gmailPromotionMarkup }
+			: {}),
 		useTimezone: input.settings.isTimezoneAware,
 		scheduledHour: campaign.scheduledHour,
 		scheduledMinute: campaign.scheduledMinute,

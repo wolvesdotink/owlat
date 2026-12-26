@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import { readerContextProvide } from './readerContextFixture';
 import PostboxReaderMessageActions from '../PostboxReaderMessageActions.vue';
 
 const flags = { chat: true };
@@ -21,10 +22,11 @@ beforeEach(() => {
 	});
 });
 
-function mountActions() {
+function mountActions(provide: Record<symbol, unknown> = {}) {
 	return mount(PostboxReaderMessageActions, {
 		props: { messageId: 'm1', starred: false, showReplyAll: false },
 		global: {
+			provide,
 			plugins: [createTestI18n()],
 			stubs: {
 				UiButton: { template: '<button type="button"><slot /></button>' },
@@ -58,6 +60,33 @@ describe('PostboxReaderMessageActions link verbs', () => {
 		const wrapper = mountActions();
 		expect(item(wrapper, 'Copy link')).toBeDefined();
 		expect(item(wrapper, 'Share in chat…')).toBeUndefined();
+	});
+});
+
+describe('PostboxReaderMessageActions on a message in Spam', () => {
+	const mountIn = (isInSpam: boolean) => {
+		const spam = {
+			isInSpam: () => isInSpam,
+			notSpamMessage: vi.fn(),
+			neverSpamSenderOf: vi.fn(),
+		};
+		return { spam, wrapper: mountActions(readerContextProvide({ spam })) };
+	};
+
+	it('offers the two ways out in place of a second report', async () => {
+		const { spam, wrapper } = mountIn(true);
+		expect(item(wrapper, 'Report spam')).toBeUndefined();
+		await item(wrapper, 'Not spam')!.trigger('click');
+		await item(wrapper, 'Never send to Spam…')!.trigger('click');
+		expect(spam.notSpamMessage).toHaveBeenCalledWith('m1');
+		expect(spam.neverSpamSenderOf).toHaveBeenCalledWith('m1');
+		expect(close).toHaveBeenCalledTimes(2);
+	});
+
+	it('offers only the report anywhere else', () => {
+		const { wrapper } = mountIn(false);
+		expect(item(wrapper, 'Report spam')).toBeDefined();
+		expect(item(wrapper, 'Not spam')).toBeUndefined();
 	});
 });
 

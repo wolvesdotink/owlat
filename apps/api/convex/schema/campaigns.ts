@@ -10,7 +10,9 @@ import {
 	campaignShardedStatFields,
 	campaignStartHoldValidator,
 	campaignStartRefusalValidator,
+	campaignUnreachedCountValidator,
 	engagementPassValidator,
+	gmailPromotionValidator,
 } from '../lib/validators/campaigns';
 import { sendTrackingFields } from '../lib/validators/send';
 import {
@@ -143,6 +145,9 @@ const campaignSendJobs = defineTable({
 	// unreadable. Nobody can say who was left, so the report shows this instead of
 	// failed recipients.
 	audienceLostAt: v.optional(v.number()),
+	// Who a pause is keeping waiting without a send row. Set while the campaign is
+	// paused, removed by the resume.
+	unreached: v.optional(campaignUnreachedCountValidator),
 	startedAt: v.number(),
 	updatedAt: v.number(),
 })
@@ -293,6 +298,8 @@ export const campaignTables = {
 		archiveToken: v.optional(v.string()),
 		archiveHtmlContent: v.optional(v.string()),
 		archiveSubject: v.optional(v.string()),
+		// The offer shown on the preview in Gmail's Promotions tab. Absent = off.
+		gmailPromotion: v.optional(gmailPromotionValidator),
 		// Content scanning: reason if content was blocked by scanner
 		contentBlockReason: v.optional(v.string()),
 		// Why the last scheduled start did not happen (the campaign went back to
@@ -300,7 +307,8 @@ export const campaignTables = {
 		startRefusal: v.optional(campaignStartRefusalValidator),
 		// A scheduled start the start gate is waiting on, past its time.
 		startHold: v.optional(campaignStartHoldValidator),
-		// The campaign paused itself while sending; read through `activeSendPause`.
+		// The campaign paused itself, or a person paused it, while sending; read
+		// through `activeSendPause`.
 		sendPause: v.optional(campaignSendPauseValidator),
 		sendResume: v.optional(campaignSendResumeValidator),
 		// Denormalized search field: "name subject" for full-text search

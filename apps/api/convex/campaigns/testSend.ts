@@ -16,6 +16,7 @@ import { getOptional } from '../lib/env';
 import { formatFromAddress } from '../lib/emailProviders/domainVerification';
 import { senderNotAllowedMessage } from './senders';
 import { assertRepeatsFit, sampleRequestData } from './testSendContent';
+import { loadPromotionMarkup } from './gmailPromotion';
 import { assertCampaignsEnabledInAction } from './_helpers';
 import { isValidEmail } from '../lib/inputGuards';
 import {
@@ -175,6 +176,7 @@ export const sendTestEmail = authedAction({
 			},
 			sampleContact: testContact,
 			...(await marketingPreview(ctx, langContent.resolvedLanguage)),
+			gmailPromotionMarkup: await loadPromotionMarkup(ctx, campaign),
 		});
 
 		// Add test email indicator with language info

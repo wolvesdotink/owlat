@@ -57,6 +57,7 @@ function actionText(action: FilterAction): string {
 	if (action.type === 'archiveAfter' && action.hours) {
 		return t('postbox.rules.chips.archiveAfter', { hours: action.hours });
 	}
+	if (action.type === 'neverSpam') return t('components.postbox.neverSpam.name');
 	return t(ACTION_KEY + action.type);
 }
 

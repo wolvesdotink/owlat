@@ -10,6 +10,7 @@
  * here.
  */
 import { usePostboxOriginalEml } from '~/composables/postbox/usePostboxOriginalEml';
+import { usePostboxReaderSpamVerbs } from '~/composables/postbox/usePostboxReaderContext';
 import { useSenderZoom } from '~/composables/useSenderZoom';
 import { postboxSenderKey } from '~/utils/postboxImageAllowlist';
 import { senderZoomAtLimit, type SenderZoomAction } from '~/utils/senderZoom';
@@ -26,6 +27,8 @@ import {
 	PrinterIcon,
 	ReplyAllIcon,
 	ReplyIcon,
+	ShieldCheckIcon,
+	ShieldUserIcon,
 	ShieldWarningIcon,
 	StarIcon,
 	ZoomInIcon,
@@ -83,6 +86,10 @@ const zoomControls: ReadonlyArray<{
 	{ action: 'zoomReset', icon: null, key: 'zoomReset' },
 	{ action: 'zoomIn', icon: PlusIcon, key: 'zoomIn' },
 ];
+
+// A message in Spam is offered the way out in place of a second report.
+const spam = usePostboxReaderSpamVerbs();
+const isInSpam = computed(() => spam?.isInSpam({ _id: props.messageId }) ?? false);
 
 const MENU_ITEM_CLASS =
 	'w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-bg-surface disabled:opacity-60';
@@ -239,7 +246,34 @@ function rowHidesSecondaryActions(): boolean {
 					<ImageIcon class="w-4 h-4 text-text-tertiary" />
 					{{ t('components.postbox.postboxShareImage.menuItem') }}
 				</button>
+				<template v-if="isInSpam">
+					<button
+						type="button"
+						role="menuitem"
+						:class="MENU_ITEM_CLASS"
+						@click="
+							spam?.notSpamMessage(messageId);
+							close();
+						"
+					>
+						<ShieldCheckIcon class="w-4 h-4 text-text-tertiary" />
+						{{ t('components.postbox.postboxThreadReader.notSpamOperation') }}
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						:class="MENU_ITEM_CLASS"
+						@click="
+							spam?.neverSpamSenderOf(messageId);
+							close();
+						"
+					>
+						<ShieldUserIcon class="w-4 h-4 text-text-tertiary" />
+						{{ t('components.postbox.neverSpam.action') }}
+					</button>
+				</template>
 				<button
+					v-else
 					type="button"
 					role="menuitem"
 					:class="MENU_ITEM_CLASS"
