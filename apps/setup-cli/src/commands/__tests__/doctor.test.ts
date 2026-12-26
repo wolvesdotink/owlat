@@ -285,6 +285,36 @@ describe('doctor — evaluateMtaHealth', () => {
 		expect(findings.every((finding) => finding.ok)).toBe(true);
 	});
 
+	const withIntake = (waiting: number, full: string[]) => ({
+		...healthy,
+		queue: {
+			status: 'ok',
+			waiting,
+			intake: Object.fromEntries(
+				['personal', 'transactional', 'bulk'].map((mailClass) => [
+					mailClass,
+					{ waiting: 0, limit: 0, isFull: full.includes(mailClass) },
+				])
+			),
+		},
+	});
+
+	it('says nothing about a queue with room, or from an MTA that does not report it', () => {
+		expect(evaluateMtaHealth(withIntake(7_999, []))).toHaveLength(8);
+		expect(evaluateMtaHealth({ ...healthy, queue: { status: 'ok', waiting: 9 } })).toHaveLength(8);
+	});
+
+	it.each([
+		[10_000, ['personal', 'transactional', 'bulk'], 'mta.queue_full', 'password resets included'],
+		[9_000, ['transactional', 'bulk'], 'mta.queue_full', 'transactional and campaign mail'],
+		[8_000, ['bulk'], 'mta.bulk_queue_full', 'other mail is still accepted'],
+	] as const)('says which mail a queue of %i refuses', (waiting, full, check, message) => {
+		const failed = evaluateMtaHealth(withIntake(waiting, [...full])).filter(({ ok }) => !ok);
+		expect(failed.map((finding) => finding.check)).toEqual([check]);
+		expect(text(failed[0])).toContain(`${waiting} messages wait`);
+		expect(text(failed[0])).toContain(message);
+	});
+
 	it('names a delay set holding jobs with no message left to send', () => {
 		const findings = evaluateMtaHealth({
 			...healthy,

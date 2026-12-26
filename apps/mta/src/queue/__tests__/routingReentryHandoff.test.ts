@@ -77,7 +77,13 @@ describe('routing re-entry handoff receipts', () => {
 
 	it('lets the stored files go, since the next attempt brings its own', async () => {
 		await redis.flushall();
-		const contentId = await putContent(redis, Buffer.from('[]'), ['work-attempt-1'], 60_000);
+		const contentId = await putContent(
+			redis,
+			Buffer.from('[]'),
+			['work-attempt-1'],
+			60_000,
+			'personal'
+		);
 		const withFiles = {
 			...job,
 			intakeReceiptId: 'work-attempt-1',

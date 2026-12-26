@@ -12,8 +12,8 @@
  * unknown address. Charging later also means a stranger's guesses add no rows.
  *
  * A stranger can use up the owner's allowance. That must not lock the owner
- * out, so a slot comes back (30 minutes) sooner than a link expires (one hour,
- * BetterAuth's default for both link kinds) and a new link does not cancel the
+ * out, so a slot comes back (30 minutes) sooner than a link expires
+ * ({@link AUTH_LINK_LIFETIME_MS}) and a new link does not cancel the
  * earlier ones: whenever a reset or verification mail is held back, the one before it still works.
  * Each kind has its own allowance for the same reason. Keep the refill period
  * of `authMailPerRecipient` below the link lifetime.
@@ -29,6 +29,9 @@ import { internalMutation } from '../lib/writeFence';
 import { rateLimiter } from '../lib/rateLimiter';
 import { logWarn } from '../lib/runtimeLog';
 import { throwRateLimited } from '../_utils/errors';
+
+/** How long a reset, verification or email-change link works. The mails name this time. */
+export const AUTH_LINK_LIFETIME_MS = 60 * 60_000;
 
 const authMailKind = v.union(
 	v.literal('passwordReset'),

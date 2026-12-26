@@ -109,6 +109,21 @@ const brokenMta = {
 	},
 };
 
+/** A healthy MTA whose queue refuses the classes in `full`. */
+const mtaWithFullQueue = (waiting: number, full: string[]) => ({
+	...healthyMta,
+	queue: {
+		status: 'ok',
+		waiting,
+		intake: Object.fromEntries(
+			['personal', 'transactional', 'bulk'].map((mailClass) => [
+				mailClass,
+				{ waiting: 0, limit: 0, isFull: full.includes(mailClass) },
+			])
+		),
+	},
+});
+
 const unusableAudit = {
 	audits: [
 		{
@@ -201,6 +216,26 @@ const FIXTURES: Record<string, Fixture> = {
 				},
 			],
 		}),
+	},
+	fullQueue: {
+		env: ['EMAIL_PROVIDER=mta', 'MTA_API_URL=http://mta:3100', `MTA_API_KEY=${MTA_KEY}`].join('\n'),
+		flags: JSON.stringify({ campaigns: true }),
+		override: true,
+		compose: '',
+		fetch: (url) =>
+			Response.json(
+				url.endsWith('/ip-audit')
+					? { audits: [] }
+					: mtaWithFullQueue(10_000, ['personal', 'transactional', 'bulk'])
+			),
+	},
+	fullCampaignShare: {
+		env: ['EMAIL_PROVIDER=mta', 'MTA_API_URL=http://mta:3100', `MTA_API_KEY=${MTA_KEY}`].join('\n'),
+		flags: JSON.stringify({ campaigns: true }),
+		override: true,
+		compose: '',
+		fetch: (url) =>
+			Response.json(url.endsWith('/ip-audit') ? { audits: [] } : mtaWithFullQueue(8_000, ['bulk'])),
 	},
 	unreachable: {
 		env: [

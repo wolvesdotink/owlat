@@ -55,6 +55,8 @@ export const DOCTOR_CHECK_IDS = [
 	'compose.docker',
 	'version.source',
 	'version.record',
+	'mta.queue_full',
+	'mta.bulk_queue_full',
 ] as const;
 
 export type DoctorCheckId = (typeof DOCTOR_CHECK_IDS)[number];
@@ -78,6 +80,7 @@ export type DoctorRemediation =
 	| 'check_ip_reputation'
 	| 'fix_reverse_dns'
 	| 'report_queue_leak'
+	| 'drain_mail_queue'
 	| 'configure_sending_ips'
 	| 'unblock_outbound_smtp'
 	| 'replace_or_delist_ip'
@@ -109,6 +112,13 @@ const CHECK_META: Record<
 	'mta.identity': { component: 'mta', remediation: 'fix_reverse_dns' },
 	'mta.egress_address': { component: 'mta', remediation: 'configure_sending_ips' },
 	'mta.queue_leak': { component: 'mta', remediation: 'report_queue_leak' },
+	'mta.queue_full': { component: 'mta', remediation: 'drain_mail_queue' },
+	// A large campaign fills its own share in normal operation.
+	'mta.bulk_queue_full': {
+		component: 'mta',
+		remediation: 'drain_mail_queue',
+		severity: 'warning',
+	},
 	'mta.sending_ips': { component: 'mta', remediation: 'configure_sending_ips' },
 	'mta.tcp25': { component: 'mta', remediation: 'unblock_outbound_smtp' },
 	'mta.ip_audit': { component: 'mta', remediation: 'replace_or_delist_ip' },

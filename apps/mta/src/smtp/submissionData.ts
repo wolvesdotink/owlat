@@ -194,7 +194,8 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 							redis,
 							submitted.bytes,
 							pending.map((intake) => intake.messageId),
-							UPLOAD_HOLD_MS
+							UPLOAD_HOLD_MS,
+							mailClassOf(queued)
 						)
 					: undefined;
 

@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
+import { expectScheduledFailure } from './helpers/scheduledFailures';
 import { paragraphsEmail, passwordResetEmail } from '../lib/systemEmails';
 
 /**
@@ -69,7 +70,7 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 		// Both parts, rendered here from the one content.
 		expect(body.html).toContain('href="https://owlat.example/auth/reset-password?token=t1"');
 		expect(body.text).toContain('https://owlat.example/auth/reset-password?token=t1');
-		expect(body.text).toContain('This link will expire in 1 hour.');
+		expect(body.text).toContain('This link expires 1 hour after it was requested.');
 		// dkimDomain defaults to the from-address domain (DMARC alignment).
 		expect(body.dkimDomain).toBe('mail.example.com');
 		// A random messageId is generated when none is supplied.
@@ -145,5 +146,115 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 				content: paragraphsEmail('s', undefined, ['x']),
 			})
 		).rejects.toThrow(/No system email transport configured/);
+	});
+});
+
+/**
+ * A mail that carries an expiring link waits for a full mail server instead of
+ * being lost, and nobody gets a link that no longer works.
+ */
+describe('sendLinkEmail — a refused mail is sent later', () => {
+	const MINUTE = 60_000;
+	const NOW = Date.UTC(2026, 0, 5, 9);
+	const mail = {
+		to: 'ada@example.com',
+		from: 'Owlat <noreply@mail.example.com>',
+		subject: 'Reset your password',
+		content: passwordResetEmail('Ada', 'https://owlat.example/auth/reset-password?token=t1', 'en'),
+		idempotencyKey: 'reset-1',
+		expiresAt: NOW + 60 * MINUTE,
+	};
+	const accepted = () =>
+		new Response(JSON.stringify({ success: true, id: 'reset-1' }), {
+			status: 200,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	const refused = () => new Response(JSON.stringify({ error: 'Queue is full' }), { status: 429 });
+
+	/** The intake: each request's time and message id, answered by `answer`. */
+	let requests: { at: number; messageId: string }[];
+	let answer: () => Response;
+
+	beforeEach(() => {
+		vi.useFakeTimers({ now: NOW });
+		vi.setTimerTickMode('nextTimerAsync');
+		vi.stubEnv('EMAIL_PROVIDER', 'mta');
+		vi.stubEnv('MTA_API_URL', 'https://mta.test/');
+		vi.stubEnv('MTA_API_KEY', 'test-key');
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		requests = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init: RequestInit) => {
+				requests.push({
+					at: Date.now(),
+					messageId: JSON.parse(init.body as string).messageId as string,
+				});
+				return answer();
+			})
+		);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	/** The runs of the action that are still to come. */
+	const pendingRuns = (t: ReturnType<typeof convexTest>) =>
+		t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect()).filter(
+				(job) => job.name.includes('sendLinkEmail') && job.state.kind === 'pending'
+			)
+		);
+
+	it('sends the same mail once the mail server takes mail again', async () => {
+		const t = convexTest(schema, modules);
+		answer = () => (Date.now() < NOW + 5 * MINUTE ? refused() : accepted());
+
+		await t.action(internal.maintenance.systemMail.sendLinkEmail, mail);
+		expect(await pendingRuns(t)).toHaveLength(1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const taken = requests.filter(({ at }) => at >= NOW + 5 * MINUTE);
+		expect(taken).toHaveLength(1);
+		expect(new Set(requests.map(({ messageId }) => messageId))).toEqual(new Set(['reset-1']));
+		expect(await pendingRuns(t)).toEqual([]);
+	});
+
+	it('gives up while the link still works, not after it', async () => {
+		const t = convexTest(schema, modules);
+		expectScheduledFailure('maintenance/systemMail:sendLinkEmail');
+		answer = refused;
+
+		await t.action(internal.maintenance.systemMail.sendLinkEmail, mail);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const last = Math.max(...requests.map(({ at }) => at));
+		expect(last).toBeGreaterThan(NOW + 30 * MINUTE);
+		expect(last).toBeLessThanOrEqual(mail.expiresAt - 9 * MINUTE);
+		expect(await pendingRuns(t)).toEqual([]);
+	});
+
+	it('sends nothing when a later run starts too late for its link', async () => {
+		const t = convexTest(schema, modules);
+		answer = accepted;
+		await t.action(internal.maintenance.systemMail.sendLinkEmail, {
+			...mail,
+			expiresAt: NOW + 5 * MINUTE,
+			attempt: 3,
+		});
+		expect(requests).toEqual([]);
+	});
+
+	it('does not repeat a mail that was refused for good', async () => {
+		const t = convexTest(schema, modules);
+		answer = () => new Response('Invalid recipient address', { status: 400 });
+		await expect(t.action(internal.maintenance.systemMail.sendLinkEmail, mail)).rejects.toThrow(
+			/System email send failed via mta/
+		);
+		expect(await pendingRuns(t)).toEqual([]);
 	});
 });

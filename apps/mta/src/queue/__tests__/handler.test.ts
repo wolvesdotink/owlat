@@ -1793,7 +1793,7 @@ describe('handleEmailJob', () => {
 
 	describe('a message kept in the content store', () => {
 		const stored = () =>
-			putContent(redis, Buffer.from('message'), ['work-attempt-1'], UPLOAD_HOLD_MS);
+			putContent(redis, Buffer.from('message'), ['work-attempt-1'], UPLOAD_HOLD_MS, 'personal');
 		const hasContent = async () => (await redis.keys('mta:{content}:data:*')).length > 0;
 
 		it('is dropped from the store once delivered', async () => {

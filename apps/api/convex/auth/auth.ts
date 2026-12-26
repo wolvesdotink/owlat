@@ -31,7 +31,7 @@ import {
 	type SystemEmailContent,
 } from '../lib/systemEmails';
 import { linkEmailCopy } from '../lib/linkEmailCopy';
-import { limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
+import { AUTH_LINK_LIFETIME_MS, limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
 import { accountMailLocale } from './mailLocale';
@@ -73,6 +73,16 @@ export const createAuthOptions = (
 		subject: string;
 		content: SystemEmailContent;
 	}) => ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
+	// For a link that was made just now. A mail refused at the moment goes out
+	// later, except an admin's resend: the admin is told that it failed.
+	const sendLinkMail = (params: Parameters<typeof sendViaMta>[0]) =>
+		isRecipientLimitCharged
+			? sendViaMta(params)
+			: ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, {
+					...params,
+					idempotencyKey: crypto.randomUUID(),
+					expiresAt: Date.now() + AUTH_LINK_LIFETIME_MS,
+				});
 	const isHeldBack = async (kind: AuthMailKind, recipient: string): Promise<boolean> =>
 		!isRecipientLimitCharged &&
 		(await ctx.runMutation(internal.auth.authMailLimit.isHeldBack, { kind, recipient }));
@@ -133,6 +143,7 @@ export const createAuthOptions = (
 			// sign in — BetterAuth sends a verification link instead. Guarded so
 			// existing installs default to the prior behavior.
 			requireEmailVerification,
+			resetPasswordTokenExpiresIn: AUTH_LINK_LIFETIME_MS / 1000,
 			sendResetPassword: async (
 				{ user, token }: { user: { id: string; name?: string; email: string }; token: string },
 				request?: Request
@@ -143,7 +154,7 @@ export const createAuthOptions = (
 				const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
 				const locale = await accountMailLocale(ctx, user.id, request);
 
-				await sendViaMta({
+				await sendLinkMail({
 					to: user.email,
 					from,
 					subject: linkEmailCopy(locale).passwordReset.subject,
@@ -192,7 +203,7 @@ export const createAuthOptions = (
 
 					if (await isHeldBack('emailChangeApproval', user.email)) return;
 					const locale = await accountMailLocale(ctx, user.id, request);
-					await sendViaMta({
+					await sendLinkMail({
 						// Sent to the CURRENT address on file, not the new one.
 						to: user.email,
 						from,
@@ -206,6 +217,7 @@ export const createAuthOptions = (
 			// New invitees must prove inbox ownership before joining, even when
 			// legacy members can still sign in without a verified-email flag.
 			sendOnSignUp: true,
+			expiresIn: AUTH_LINK_LIFETIME_MS / 1000,
 			// No autoSignInAfterVerification: the link would then mint a session
 			// from inbox access alone, skipping the password and any TOTP factor.
 			// The invitation page re-reads the session past the cookie cache to
@@ -236,7 +248,7 @@ export const createAuthOptions = (
 				const locale = await accountMailLocale(ctx, user.id, request);
 				const { subject, content } = verificationEmailFor({ user, url, token, locale });
 
-				await sendViaMta({
+				await sendLinkMail({
 					to: user.email,
 					from,
 					subject,

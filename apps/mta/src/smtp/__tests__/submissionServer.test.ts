@@ -38,7 +38,7 @@ import { promoteIntakeReceipt } from '../../routes/sendReceipt.js';
 import { watchSlotScripts } from '../../__tests__/helpers/connectionSlotScripts.js';
 import { socketClosed } from '../../__tests__/helpers/socketClosed.js';
 import { prepareSignedMessage } from '../send/compose.js';
-import { CONTENT_STORE_MAX_BYTES, releaseJobContent } from '../../queue/contentStore.js';
+import { CONTENT_STORE_LIMITS, releaseJobContent } from '../../queue/contentStore.js';
 import { parseMessage } from '@owlat/mail-message';
 import { generateKeyPairSync } from 'node:crypto';
 import { dkimSignaturePhase } from '../../dispatch/phases/dkimSignature.js';
@@ -1102,7 +1102,7 @@ describe('what the recipients of a submitted message get', () => {
 	});
 
 	it('is deferred with a reason while the message store is full', async () => {
-		await new Redis().set('mta:{content}:total', String(CONTENT_STORE_MAX_BYTES));
+		await new Redis().set('mta:{content}:total', String(CONTENT_STORE_LIMITS.transactional));
 		const { reply, queue } = await dataCall(message, auth, { recipients });
 		expect(reply).toMatchObject({ code: 452, enhanced: '4.3.1' });
 		expect(queue.add).not.toHaveBeenCalled();
