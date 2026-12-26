@@ -4,6 +4,7 @@
  */
 
 import { v } from 'convex/values';
+import { campaignHref } from '@owlat/shared/campaignDestination';
 import type { QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery } from '../_generated/server';
@@ -151,7 +152,7 @@ export async function runGlobalSearch(
 			type: 'contact' as const,
 			title: fullName || email,
 			subtitle: email,
-			url: `/dashboard/contacts/${contact._id}`,
+			url: `/dashboard/audience/contacts/${contact._id}`,
 		};
 	});
 
@@ -176,7 +177,7 @@ export async function runGlobalSearch(
 		type: 'campaign' as const,
 		title: campaign.name,
 		subtitle: campaign.subject ?? campaign.status,
-		url: `/dashboard/campaigns/${campaign._id}`,
+		url: campaignHref(campaign),
 	}));
 
 	return {

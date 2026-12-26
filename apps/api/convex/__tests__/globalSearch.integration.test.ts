@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
+import { CAMPAIGN_STATUSES } from '../lib/convexValidators';
 import {
 	createTestContact,
 	createTestEmailTemplate,
@@ -96,7 +97,7 @@ describe('search/global.search', () => {
 			type: 'contact',
 			title: 'Alice Smith',
 			subtitle: 'alice@example.com',
-			url: `/dashboard/contacts/${ids.contactId}`,
+			url: `/dashboard/audience/contacts/${ids.contactId}`,
 		});
 
 		// Emails = templates + transactional, merged.
@@ -122,7 +123,7 @@ describe('search/global.search', () => {
 			type: 'campaign',
 			title: 'June Blast',
 			subtitle: 'Newsletter',
-			url: `/dashboard/campaigns/${ids.campaignId}`,
+			url: `/dashboard/campaigns/${ids.campaignId}/edit`,
 		});
 	});
 
@@ -142,6 +143,41 @@ describe('search/global.search', () => {
 
 		const res = await t.query(api.search.global.search, { query: TOKEN });
 		expect(res.contacts[0]!.title).toBe('noname@example.com');
+	});
+
+	it('opens the report of a campaign that is sending or sent and the editor of any other', async () => {
+		const t = convexTest(schema, modules);
+		await t.run(async (ctx) => {
+			for (const status of CAMPAIGN_STATUSES) {
+				await ctx.db.insert(
+					'campaigns',
+					createTestCampaign({ searchableText: TOKEN, name: status, status })
+				);
+			}
+			// A campaign that paused itself is still sending; its report has the Resume.
+			await ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					searchableText: TOKEN,
+					name: 'paused',
+					status: 'sending',
+					sendPause: { reason: 'complaints', pausedAt: 1_000, sent: 500, count: 3 },
+				})
+			);
+		});
+
+		const res = await t.query(api.search.global.search, { query: TOKEN, limit: 25 });
+
+		const pages = res.campaigns.map((hit) => [hit.title, hit.url.split('/').pop()]);
+		expect(Object.fromEntries(pages)).toEqual({
+			draft: 'edit',
+			scheduled: 'edit',
+			pending_review: 'edit',
+			cancelled: 'edit',
+			sending: 'report',
+			sent: 'report',
+			paused: 'report',
+		});
 	});
 
 	it('falls back to status as the campaign subtitle when no subject', async () => {

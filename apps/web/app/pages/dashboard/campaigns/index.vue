@@ -6,7 +6,7 @@ import { useListPage } from '~/composables/useListPage';
 import { useMarketingDeleteUndo } from '~/composables/useMarketingDeleteUndo';
 import type { CampaignStatus } from '~/composables/useCampaignStatusBadge';
 import type { CampaignRowFields, DecoratedRow } from '~/utils/campaignCommandRow';
-import { campaignHref, campaignOpensReport } from '~/utils/campaignDestination';
+import { campaignHref, campaignOpensReport } from '@owlat/shared/campaignDestination';
 import { CircleCheckIcon, PaperPlaneIcon, PlusIcon } from '@coolicons/vue';
 
 const { t } = useI18n();

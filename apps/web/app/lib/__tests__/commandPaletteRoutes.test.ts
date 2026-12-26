@@ -9,7 +9,7 @@
  * and anything the sidebar already lists keeps its own wording.
  */
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -19,6 +19,7 @@ import {
 	type FeatureFlagKey,
 	type FeatureFlagState,
 } from '@owlat/shared/featureFlags';
+import type { Doc, Id } from '@owlat/api/dataModel';
 import type { NavigationEnvironment } from '../dashboardNavigationCore';
 import { routePaletteTargets } from '../commandPaletteRoutes';
 import { ADMIN_AREAS, adminEntryFor, type AdminEnvironment } from '../adminSettingsRegistry';
@@ -28,6 +29,7 @@ import { quickCreateEntriesFor } from '../quickCreate';
 import { ROUTE_FEATURE_RULES, blockedFeature } from '../routeFeatureGates';
 import { settingsControlTargets } from '../settingsRegistry';
 import { createTestI18n } from '~/__tests__/i18n';
+import { runGlobalSearch } from '../../../../api/convex/search/global';
 import { ShieldCheckIcon, UsersIcon } from '@coolicons/vue';
 
 const { t } = createTestI18n().global;
@@ -55,6 +57,28 @@ function hrefs(
 	admin: AdminEnvironment = ADMIN
 ): string[] {
 	return routePaletteTargets(environment, new Set(known), admin).map((target) => target.href);
+}
+
+const PAGES = join(dirname(fileURLToPath(import.meta.url)), '../../pages');
+
+/** One pattern per page file, by Nuxt's naming: `[id]` is a segment, `[[id]]` an optional one. */
+const PAGE_PATTERNS = readdirSync(PAGES, { recursive: true, encoding: 'utf8' })
+	.filter((file) => file.endsWith('.vue'))
+	.map((file) => {
+		const segments = file.replace(/\.vue$/, '').split('/');
+		if (segments.at(-1) === 'index') segments.pop();
+		const pattern = segments
+			.map((segment) => {
+				if (/^\[\[.+\]\]$/.test(segment)) return '(?:/[^/]+)?';
+				return `/${segment.replace(/\[[^\]]+\]/g, '[^/]+')}`;
+			})
+			.join('');
+		return new RegExp(`^${pattern}/?$`);
+	});
+
+function hasPage(href: string): boolean {
+	const { pathname } = new URL(href, 'https://owlat.example.com');
+	return PAGE_PATTERNS.some((pattern) => pattern.test(pathname));
 }
 
 describe('routePaletteTargets', () => {
@@ -202,10 +226,9 @@ describe('routePaletteTargets', () => {
  * another row already goes, so the palette never offers it.
  */
 describe('palette targets and redirect-only pages', () => {
-	const pages = join(dirname(fileURLToPath(import.meta.url)), '../../pages');
 	function pageSource(href: string): string | null {
 		for (const candidate of [`${href}.vue`, `${href}/index.vue`]) {
-			const file = join(pages, candidate);
+			const file = join(PAGES, candidate);
 			if (existsSync(file)) return readFileSync(file, 'utf8');
 		}
 		return null;
@@ -299,6 +322,15 @@ describe('palette targets and switched-off features', () => {
 		expect(bounced).toEqual([]);
 	});
 
+	it('has a page for every destination', () => {
+		const { nav, admin } = environments(every(true), 'owner');
+		const offered = [
+			...paletteHrefs(nav, admin),
+			...paletteHrefs({ ...nav, isDesktop: true }, admin),
+		];
+		expect(offered.filter((href) => !hasPage(href))).toEqual([]);
+	});
+
 	it.each([
 		['/dashboard/chat', ['chat']],
 		['/dashboard/assistant', ['ai.assistant']],
@@ -313,5 +345,56 @@ describe('palette targets and switched-off features', () => {
 		const off = (flag: FeatureFlagKey) => !(flags as readonly FeatureFlagKey[]).includes(flag);
 		expect(hrefs(env({ role: 'owner' }))).toContain(href);
 		expect(hrefs(env({ role: 'owner', isFeatureEnabled: off }))).not.toContain(href);
+	});
+});
+
+/**
+ * The backend writes the links of the global search results, so nothing on the
+ * web side fails when one names a page that does not exist. This runs the real
+ * search over one row of every kind it returns, a campaign in every status and
+ * mail in a system and in a custom folder, against the page files.
+ */
+describe('global search results', () => {
+	const CAMPAIGN_STATUSES: readonly Doc<'campaigns'>['status'][] = [
+		'draft',
+		'scheduled',
+		'pending_review',
+		'sending',
+		'sent',
+		'cancelled',
+	];
+	const tables: Record<string, object[]> = {
+		contacts: [{ _id: 'contact1', email: 'ada@example.com' }],
+		emailTemplates: [{ _id: 'template1', name: 'Welcome', subject: 'Hello' }],
+		transactionalEmails: [{ _id: 'transactional1', name: 'Receipt', slug: 'receipt' }],
+		campaigns: CAMPAIGN_STATUSES.map((status) => ({ _id: status, name: status, status })),
+		mailMessages: ['folderInbox', 'folderCustom'].map((folderId, index) => ({
+			_id: `message${index}`,
+			folderId,
+			mailboxId: 'mailbox1',
+			subject: 'Hello',
+			snippet: 'Hello',
+			fromAddress: 'ada@example.com',
+			receivedAt: index,
+		})),
+	};
+	const folders: Record<string, object> = {
+		folderInbox: { _id: 'folderInbox', role: 'inbox' },
+		folderCustom: { _id: 'folderCustom' },
+	};
+	const ctx = {
+		db: {
+			query: (table: string) => ({
+				withSearchIndex: () => ({ take: async () => tables[table] }),
+			}),
+			get: async (id: string) => folders[id] ?? null,
+		},
+	} as unknown as Parameters<typeof runGlobalSearch>[0];
+
+	it('link to pages that exist', async () => {
+		const found = await runGlobalSearch(ctx, 'hello', 25, ['mailbox1' as Id<'mailboxes'>]);
+		const urls = Object.values(found).flatMap((results) => results.map((result) => result.url));
+		expect(urls).toHaveLength(Object.values(tables).flat().length);
+		expect(urls.filter((url) => !hasPage(url))).toEqual([]);
 	});
 });

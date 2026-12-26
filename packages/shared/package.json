@@ -38,6 +38,10 @@
 			"types": "./src/answerMode.ts",
 			"import": "./src/answerMode.ts"
 		},
+		"./campaignDestination": {
+			"types": "./src/campaignDestination.ts",
+			"import": "./src/campaignDestination.ts"
+		},
 		"./threadBrief": {
 			"types": "./src/threadBrief.ts",
 			"import": "./src/threadBrief.ts"
