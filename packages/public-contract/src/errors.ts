@@ -36,6 +36,7 @@ export const ERROR_REASON_STATUS: Record<ApiErrorReason, number> = {
 	default_language_change: 422,
 	content_blocked: 422,
 	html_render_pending: 422,
+	template_in_use: 422,
 	invalid_operation: 400,
 	block_not_found: 400,
 	linked_block: 400,

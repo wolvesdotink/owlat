@@ -78,6 +78,8 @@ export type WriteRefusalReason = (typeof WRITE_REFUSAL_REASONS)[number];
  *   email; `error.data.scanScore` is the scan's score.
  * - `html_render_pending`: a saved block the email uses changed and its HTML is
  *   still being rendered; try again shortly.
+ * - `template_in_use`: a scheduled or sending campaign uses the template, so
+ *   it cannot be deleted; `error.data.campaignId` names the campaign.
  * - `invalid_operation`: a block edit cannot be carried out as asked, for
  *   example a move into the block itself; `error.data.operation` is its place
  *   in the request's `operations`, counted from 0.
@@ -100,6 +102,7 @@ export const TEMPLATE_WRITE_REFUSAL_REASONS = [
 	'default_language_change',
 	'content_blocked',
 	'html_render_pending',
+	'template_in_use',
 	'invalid_operation',
 	'block_not_found',
 	'linked_block',

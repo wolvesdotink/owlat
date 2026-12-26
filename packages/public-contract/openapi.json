@@ -7342,7 +7342,7 @@
 			"delete": {
 				"operationId": "deleteTemplate",
 				"tags": ["Templates"],
-				"summary": "Move a template to Recently deleted, where it can be restored in the app for 30 days. A template that is published or in use also needs the templates:publish scope.",
+				"summary": "Move a template to Recently deleted, where it can be restored in the app for 30 days. A template that a scheduled or sending campaign uses is refused. A template that is published or in use also needs the templates:publish scope.",
 				"security": [
 					{
 						"apiKey": ["templates:write"]
@@ -7511,7 +7511,7 @@
 															"properties": {
 																"reason": {
 																	"type": "string",
-																	"enum": ["workspace_deletion_in_progress"],
+																	"enum": ["template_in_use", "workspace_deletion_in_progress"],
 																	"description": "Why the request was refused. New reasons can be added; treat an unknown one by its HTTP status."
 																}
 															}

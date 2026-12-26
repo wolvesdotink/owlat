@@ -142,7 +142,12 @@ public class TemplatesResource extends BaseResource {
                 new TypeReference<ApiResponse<PreviewLink>>() {}).getData();
     }
 
-    /** Move a template to Recently deleted, where it can be restored in the app for 30 days. */
+    /**
+     * Move a template to Recently deleted, where it can be restored in the app for 30 days.
+     *
+     * @throws com.owlat.sdk.exception.InvalidStateException if a scheduled or sending
+     *         campaign uses it (reason {@code template_in_use})
+     */
     public DeletedResource delete(String id) {
         return httpClient.delete(templatePath(id),
                 new TypeReference<ApiResponse<DeletedResource>>() {}).getData();
