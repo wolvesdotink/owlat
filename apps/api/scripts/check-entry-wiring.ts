@@ -31,15 +31,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UNREACHED_ENTRIES } from './entryWiringUnreached';
 import { PREVIOUS_RELEASE_ENTRIES } from './entryWiringPreviousRelease';
-import {
-	boundNames,
-	createChecker,
-	IMPORT_DECLARATION,
-	isTestFile,
-	productionModules,
-	resolveRelative,
-	sourceMap,
-} from './lib/sourceGraph';
+import { filesBy, indexReferences, type References } from './lib/entryReferences';
+import { createChecker, isTestFile, productionModules, sourceMap } from './lib/sourceGraph';
 
 const convexRoot = join(import.meta.dirname, '..', 'convex');
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -286,43 +279,6 @@ const CONVEX_ENTRIES: ConvexEntry[] = [...CONVEX_SOURCES.keys()]
 
 // ─── Reachability ───────────────────────────────────────────────────────────
 
-const ANY_IMPORT = /^import\s+[\s\S]*?\s*from\s*'[^']+';/gm;
-// `internal.a.b.name` / `api.a.b.name`, with a `typeof` in front refused: that
-// is the type-borrowing shape, and the entry it names may have no caller.
-const GENERATED_REFERENCE =
-	/(?<!typeof\s+)\b(?:internal|api)\.([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+)/g;
-// `'mail/imap/fetch:fetchEnvelopes'` — the ConvexHttpClient string path.
-const WORKER_REFERENCE = /'([\w/.-]+):([A-Za-z_$][\w$]*)'/g;
-
-/** Everything one module names, indexed once so the walk is a set lookup per entry. */
-interface References {
-	/** Dotted generated paths and every dotted prefix of them (`a.b.c` names `a/b.ts#c` too). */
-	readonly generated: ReadonlySet<string>;
-	readonly workers: ReadonlySet<string>;
-	readonly imports: readonly {
-		readonly targets: readonly string[];
-		readonly names: readonly string[];
-	}[];
-	/** The source with its import statements cut, so a binding never counts as its own use. */
-	readonly body: string;
-}
-
-function indexReferences(file: string, source: string): References {
-	const generated = new Set<string>();
-	for (const match of source.matchAll(GENERATED_REFERENCE)) {
-		const parts = (match[1] ?? '').split('.');
-		for (let depth = 2; depth <= parts.length; depth += 1)
-			generated.add(parts.slice(0, depth).join('.'));
-	}
-	const workers = new Set<string>();
-	for (const match of source.matchAll(WORKER_REFERENCE)) workers.add(`${match[1]}:${match[2]}`);
-	const imports = [...source.matchAll(IMPORT_DECLARATION)].map((match) => ({
-		targets: resolveRelative(file, match[2] ?? ''),
-		names: boundNames(match[1] ?? ''),
-	}));
-	return { generated, workers, imports, body: source.replace(ANY_IMPORT, '') };
-}
-
 const CONVEX_REFERENCES = new Map(
 	[...CONVEX_SOURCES].map(([file, source]) => [file, indexReferences(file, source)])
 );
@@ -335,6 +291,24 @@ const generatedPath = (entry: ConvexEntry): string =>
 const workerPath = (entry: ConvexEntry): string =>
 	`${entry.module.replace(/\.ts$/, '')}:${entry.name}`;
 
+// A generated path has dots and no colon, a worker path has the colon, so one
+// index holds both.
+const addressedNames = ({ generated, workers }: References) => [...generated, ...workers];
+const CONVEX_ADDRESSERS = filesBy(CONVEX_REFERENCES, addressedNames);
+const CLIENT_ADDRESSERS = filesBy(CLIENT_REFERENCES, addressedNames);
+const CONVEX_IMPORTERS = filesBy(CONVEX_REFERENCES, ({ imports }) =>
+	imports.flatMap(({ targets, names }) =>
+		targets.flatMap((target) => names.map((name) => `${target}#${name}`))
+	)
+);
+
+function addressersOf(
+	index: ReadonlyMap<string, ReadonlySet<string>>,
+	entry: ConvexEntry
+): string[] {
+	return [...(index.get(generatedPath(entry)) ?? []), ...(index.get(workerPath(entry)) ?? [])];
+}
+
 function addresses(references: References, entry: ConvexEntry): boolean {
 	return (
 		references.generated.has(generatedPath(entry)) || references.workers.has(workerPath(entry))
@@ -343,25 +317,18 @@ function addresses(references: References, entry: ConvexEntry): boolean {
 
 // A value import wires an entry up only if the importer USES the name as a
 // value; `typeof x` is `import type` one syntax over and is refused.
-function importsAndUses(references: References, entry: ConvexEntry): boolean {
-	const imported = references.imports.some(
-		({ targets, names }) => targets.includes(entry.module) && names.includes(entry.name)
-	);
-	return (
-		imported && new RegExp(`(?<!typeof\\s+)(?<![\\w$.])${entry.name}\\b`).test(references.body)
+function importersUsing(entry: ConvexEntry): string[] {
+	const use = new RegExp(`(?<!typeof\\s+)(?<![\\w$.])${entry.name}\\b`);
+	return [...(CONVEX_IMPORTERS.get(label(entry)) ?? [])].filter((file) =>
+		use.test(CONVEX_REFERENCES.get(file)?.body ?? '')
 	);
 }
 
 function callersOf(entry: ConvexEntry): string[] {
-	const callers: string[] = [];
-	for (const [file, references] of CONVEX_REFERENCES) {
-		if (file === entry.module) continue;
-		if (addresses(references, entry) || importsAndUses(references, entry)) callers.push(file);
-	}
-	for (const [file, references] of CLIENT_REFERENCES) {
-		if (addresses(references, entry)) callers.push(`client:${file}`);
-	}
-	return callers.sort();
+	const callers = new Set([...addressersOf(CONVEX_ADDRESSERS, entry), ...importersUsing(entry)]);
+	callers.delete(entry.module);
+	for (const file of addressersOf(CLIENT_ADDRESSERS, entry)) callers.add(`client:${file}`);
+	return [...callers].sort();
 }
 
 const label = (entry: ConvexEntry): string => `${entry.module}#${entry.name}`;

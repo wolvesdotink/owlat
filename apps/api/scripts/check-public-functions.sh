@@ -53,14 +53,14 @@ single_line=$(grep -rnE "$PATTERN" convex --include="*.ts" 2>/dev/null | filter 
 # token is exactly the bare `query` / `mutation` / `action` builder. The leading
 # `^[[:space:]]*` anchor is what excludes `authedQuery(` / `internalAction(` —
 # those don't *start* with the bare name.
-multi_line=$(find convex -name "*.ts" -type f 2>/dev/null | filter | while IFS= read -r f; do
-	awk '
+# One awk reads every file; the last line of one file says nothing about the next.
+multi_line=$(find convex -name "*.ts" -type f 2>/dev/null | filter | tr '\n' '\0' | xargs -0 -r awk '
+		FNR == 1 { prev_eq = 0 }
 		prev_eq && $0 ~ /^[[:space:]]*(query|mutation|action)[[:space:]]*\(/ {
 			printf "%s:%d:%s\n", FILENAME, FNR, $0
 		}
 		{ prev_eq = ($0 ~ /=[[:space:]]*$/) }
-	' "$f"
-done)
+	')
 
 violations=$(printf '%s\n%s\n' "$single_line" "$multi_line" | grep . || true)
 
