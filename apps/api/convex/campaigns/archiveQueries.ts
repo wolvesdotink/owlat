@@ -2,12 +2,13 @@ import { v } from 'convex/values';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import type { ErasureBudget } from '../contacts/erasure/budget';
-import { composeForSend } from '../delivery/sendComposition';
+import { composeForSend, personalizeSubject } from '../delivery/sendComposition';
 import { internalMutation } from '../lib/writeFence';
 import { resolveStoredFeatureFlags } from '../lib/featureFlags';
 import type { FeatureFlagState } from '@owlat/shared/featureFlags';
 import { isLive } from '../lib/softDelete';
 import { findPreparedSendJob } from './sendJob';
+import { isArchivePublic } from './sendPlanning';
 
 /** The query parameter of a "View in browser" link that names the version sent. */
 export const ARCHIVE_VERSION_PARAM = 'v';
@@ -18,12 +19,14 @@ export const ARCHIVE_VERSION_PARAM = 'v';
  * mailed before links carried one) and a version this campaign never sent both
  * open the campaign's copy.
  *
- * Only returns data for live (not deleted) sent campaigns with archiveEnabled: true, and only
- * while the `campaigns` feature is on. A version that was sent also opens while
- * the campaign is still sending: an A/B test or a multi-day send can stay there
- * for days after its first readers got their mail. `campaigns.archive` is not
- * checked here: send.ts reads it as the default for campaigns that leave
- * archiveEnabled unset, and a campaign's own setting overrides it.
+ * Only returns data for live (not deleted) sent campaigns that archive (see
+ * `isArchivePublic`), and only while the `campaigns` feature is on. A version
+ * that was sent also opens while the campaign is still sending: an A/B test or
+ * a multi-day send can stay there for days after its first readers got their
+ * mail.
+ *
+ * The stored subjects are the template's, merge tags included, so they are
+ * filled here with the placeholder contact the stored bodies were composed for.
  */
 export const getCampaignByArchiveToken = internalQuery({
 	args: { archiveToken: v.string(), version: v.optional(v.string()) },
@@ -36,8 +39,7 @@ export const getCampaignByArchiveToken = internalQuery({
 		// A deleted campaign's public archive goes with it (and comes back on restore).
 		if (!isLive(campaign)) return null;
 		if (campaign.status !== 'sent' && campaign.status !== 'sending') return null;
-		if (!campaign.archiveEnabled) return null;
-		if (!campaign.archiveHtmlContent) return null;
+		if (!isArchivePublic(campaign) || !campaign.archiveHtmlContent) return null;
 		const { version } = args;
 		const copy = version ? await findArchiveCopy(ctx, campaign._id, version) : null;
 		if (!copy && campaign.status !== 'sent') return null;
@@ -47,9 +49,14 @@ export const getCampaignByArchiveToken = internalQuery({
 		const flags = resolveStoredFeatureFlags((orgSettings?.featureFlags ?? {}) as FeatureFlagState);
 		if (!flags.campaigns) return null;
 
+		const htmlContent = copy?.htmlContent ?? campaign.archiveHtmlContent;
+		const subject = copy?.subject ?? campaign.archiveSubject ?? campaign.subject ?? campaign.name;
 		return {
-			html: copy?.htmlContent ?? campaign.archiveHtmlContent,
-			subject: copy?.subject ?? campaign.archiveSubject ?? campaign.subject ?? campaign.name,
+			html: htmlContent,
+			subject: personalizeSubject({
+				kind: 'archive_snapshot',
+				template: { subject, htmlContent },
+			}),
 			...(copy?.language !== undefined ? { language: copy.language } : {}),
 			sentAt: campaign.sentAt,
 			organizationName: orgSettings?.defaultFromName ?? 'Unknown',

@@ -12628,6 +12628,8 @@
 				"report": {
 					"archive": {
 						"copyLink": "Link kopieren",
+						"off": "Aus. Die „Im Browser ansehen“-Links in den versendeten E-Mails öffnen sich nicht mehr.",
+						"saveOperation": "Öffentliches Archiv ändern",
 						"title": "Öffentliches Archiv"
 					},
 					"backToCampaigns": "Zurück zu den Kampagnen",

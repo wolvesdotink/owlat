@@ -718,7 +718,12 @@ describe('GET /archive/:token (archiveHttp)', () => {
 	});
 
 	/** A version of `token`'s campaign that went out, next to the campaign's own copy. */
-	async function seedSentVersion(t: TestConvex<typeof schema>, token: string, version: string) {
+	async function seedSentVersion(
+		t: TestConvex<typeof schema>,
+		token: string,
+		version: string,
+		subject = 'Betreff'
+	) {
 		await t.run(async (ctx) => {
 			const campaign = await ctx.db
 				.query('campaigns')
@@ -728,7 +733,7 @@ describe('GET /archive/:token (archiveHttp)', () => {
 				campaignId: campaign!._id,
 				version,
 				language: 'de',
-				subject: 'Betreff',
+				subject,
 				htmlContent: '<p>Deutsch</p>',
 				createdAt: Date.now(),
 			});
@@ -784,6 +789,39 @@ describe('GET /archive/:token (archiveHttp)', () => {
 
 		const res = await t.fetch(`/archive/${token}`, { method: 'GET' });
 		expect(res.status).toBe(404);
+	});
+
+	it('opens a campaign archived under the instance default, whatever the default is now', async () => {
+		const t = setupTest();
+		const { token } = await seedArchivedCampaign(t, { archiveEnabled: undefined });
+		await seedSentVersion(t, token, 'sent-here');
+		// The default was on when it was sent, or it would have no archive copy.
+		await t.run(async (ctx) => {
+			await ctx.db.insert('instanceSettings', {
+				featureFlags: { campaigns: true, 'campaigns.archive': false },
+				createdAt: Date.now(),
+			});
+		});
+
+		expect(await archiveData(t, `/archive/${token}`)).toMatchObject({ html: ARCHIVE_HTML });
+		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toMatchObject({
+			html: '<p>Deutsch</p>',
+		});
+	});
+
+	it('fills merge tags in every stored subject for no one in particular', async () => {
+		const t = setupTest();
+		const { token } = await seedArchivedCampaign(t, {
+			archiveSubject: "Hi {{firstName|'there'}}, {{company|'Owlat'}} news{{lastName}}",
+		});
+		await seedSentVersion(t, token, 'sent-here', "Hallo {{firstName|'du'}} {{email}}");
+
+		expect(await archiveData(t, `/archive/${token}`)).toMatchObject({
+			subject: 'Hi there, Owlat news',
+		});
+		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toMatchObject({
+			subject: 'Hallo du ',
+		});
 	});
 
 	it('404s while the campaigns feature is off', async () => {

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// The campaign report's public archive link, with Copy link.
+// The campaign report's public archive link, with Copy link and the switch that
+// takes the page down for everyone, the links in the sent emails included.
 import { CheckIcon, CopyIcon, GlobeIcon } from '@coolicons/vue';
 
-const props = defineProps<{ archiveUrl: string }>();
+const props = defineProps<{ archiveUrl: string; isSaving?: boolean }>();
+const isEnabled = defineModel<boolean>('enabled', { required: true });
 
 const { t } = useI18n();
 
@@ -24,21 +26,34 @@ const copyArchiveLink = async () => {
 					<p class="text-sm font-medium text-text-primary">
 						{{ t('dashboard.campaigns.detail.report.archive.title') }}
 					</p>
-					<p class="text-xs text-text-tertiary truncate sm:max-w-md">{{ archiveUrl }}</p>
+					<p v-if="isEnabled" class="text-xs text-text-tertiary truncate sm:max-w-md">
+						{{ archiveUrl }}
+					</p>
+					<p v-else class="text-xs text-text-tertiary">
+						{{ t('dashboard.campaigns.detail.report.archive.off') }}
+					</p>
 				</div>
 			</div>
-			<UiButton
-				variant="secondary"
-				class="text-sm gap-1.5 self-start sm:self-auto shrink-0"
-				@click="copyArchiveLink"
-			>
-				<component :is="archiveCopied ? CheckIcon : CopyIcon" class="w-3.5 h-3.5" />
-				{{
-					archiveCopied
-						? t('common.copied')
-						: t('dashboard.campaigns.detail.report.archive.copyLink')
-				}}
-			</UiButton>
+			<div class="flex items-center gap-3 self-start sm:self-auto shrink-0">
+				<UiButton
+					v-if="isEnabled"
+					variant="secondary"
+					class="text-sm gap-1.5"
+					@click="copyArchiveLink"
+				>
+					<component :is="archiveCopied ? CheckIcon : CopyIcon" class="w-3.5 h-3.5" />
+					{{
+						archiveCopied
+							? t('common.copied')
+							: t('dashboard.campaigns.detail.report.archive.copyLink')
+					}}
+				</UiButton>
+				<UiSwitch
+					v-model="isEnabled"
+					:disabled="isSaving"
+					:label="t('dashboard.campaigns.detail.report.archive.title')"
+				/>
+			</div>
 		</div>
 	</div>
 </template>

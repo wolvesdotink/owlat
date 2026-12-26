@@ -252,6 +252,49 @@ describe('campaign status transitions (data validation)', () => {
 
 // ============ getWithRelations ============
 
+describe('campaigns.setArchiveEnabled', () => {
+	it("takes a sent campaign's archive down and puts it back, on record", async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) =>
+			ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					status: 'sent',
+					archiveToken: 'sent-token',
+					archiveHtmlContent: '<p>Sent</p>',
+				})
+			)
+		);
+		const open = () =>
+			t.query(internal.campaigns.archiveQueries.getCampaignByArchiveToken, {
+				archiveToken: 'sent-token',
+			});
+		const { setArchiveEnabled } = api.campaigns.campaigns;
+
+		expect(await open()).not.toBeNull();
+		await t.mutation(setArchiveEnabled, { campaignId, archiveEnabled: false });
+		expect(await open()).toBeNull();
+		await t.mutation(setArchiveEnabled, { campaignId, archiveEnabled: true });
+		expect(await open()).not.toBeNull();
+
+		const audits = await t.run(async (ctx) => ctx.db.query('auditLogs').collect());
+		expect(audits.map((row) => [row.action, row.details])).toEqual([
+			['campaign.updated', { archiveEnabled: false }],
+			['campaign.updated', { archiveEnabled: true }],
+		]);
+	});
+
+	it('refuses a campaign that was sent without an archive', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) =>
+			ctx.db.insert('campaigns', createTestCampaign({ status: 'sent' }))
+		);
+		await expect(
+			t.mutation(api.campaigns.campaigns.setArchiveEnabled, { campaignId, archiveEnabled: true })
+		).rejects.toThrow(/not sent with a public archive/);
+	});
+});
+
 describe('campaigns.getWithRelations', () => {
 	it('sends the email once: not its archived copy, plain text or translations', async () => {
 		const t = convexTest(schema, modules);

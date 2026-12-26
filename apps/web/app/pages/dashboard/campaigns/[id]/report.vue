@@ -45,6 +45,11 @@ const { run: resumeCampaign, isLoading: isResuming } = useBackendOperation(
 	{ label: () => t('dashboard.campaigns.detail.report.resumeOperation') }
 );
 
+const { run: setArchiveEnabled, isLoading: isSavingArchive } = useBackendOperation(
+	api.campaigns.campaigns.setArchiveEnabled,
+	{ label: () => t('dashboard.campaigns.detail.report.archive.saveOperation') }
+);
+
 const { showToast: showNotification } = useToast();
 
 // A campaign that paused itself goes on; the live query clears the notice.
@@ -336,7 +341,13 @@ const currentSnapshot = computed(() => ({
 				</div>
 
 				<!-- Archive Link -->
-				<CampaignReportArchiveLink v-if="archiveUrl" :archive-url="archiveUrl" />
+				<CampaignReportArchiveLink
+					v-if="archiveUrl"
+					:archive-url="archiveUrl"
+					:enabled="campaign.archiveEnabled !== false"
+					:is-saving="isSavingArchive"
+					@update:enabled="(archiveEnabled) => setArchiveEnabled({ campaignId, archiveEnabled })"
+				/>
 
 				<!-- A/B Test fold-in -->
 				<div v-if="campaign.isABTest && abTestStats" class="mb-8">
