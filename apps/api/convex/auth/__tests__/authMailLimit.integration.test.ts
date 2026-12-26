@@ -15,7 +15,7 @@ import { createAuth, createAuthOptions } from '../auth';
  * instance, as the route does.
  */
 
-type SentEmail = { to: string; subject: string; html: string };
+type SentEmail = { to: string; subject: string };
 
 const sent = vi.hoisted(() => [] as SentEmail[]);
 
@@ -112,7 +112,7 @@ const requestVerification = (h: ReturnType<typeof harness>, email: string) =>
 	h.post('/send-verification-email', { email });
 
 const resetToken = (mail: SentEmail) =>
-	decodeURIComponent(/reset-password\?token=([^"&]+)/.exec(mail.html)![1]!);
+	decodeURIComponent(/reset-password\?token=([^"&]+)/.exec(JSON.stringify(mail))![1]!);
 
 describe('auth mail per recipient', () => {
 	it('holds the fourth reset mail back, whatever the spelling of the address', async () => {

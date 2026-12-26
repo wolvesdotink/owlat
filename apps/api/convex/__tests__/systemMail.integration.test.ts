@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
+import { paragraphsEmail, passwordResetEmail } from '../lib/systemEmails';
 
 /**
  * `sendSystemEmail` is the single transport for every system / auth / DOI mail
@@ -47,7 +48,7 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 			to: 'user@example.com',
 			from: 'Owlat <noreply@mail.example.com>',
 			subject: 'Reset your password',
-			html: '<p>Reset link</p>',
+			content: passwordResetEmail('Ada', 'https://owlat.example/auth/reset-password?token=t1'),
 		});
 
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -61,6 +62,10 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 		expect(body.to).toBe('user@example.com');
 		expect(body.from).toBe('Owlat <noreply@mail.example.com>');
 		expect(body.subject).toBe('Reset your password');
+		// Both parts, rendered here from the one content.
+		expect(body.html).toContain('href="https://owlat.example/auth/reset-password?token=t1"');
+		expect(body.text).toContain('https://owlat.example/auth/reset-password?token=t1');
+		expect(body.text).toContain('This link will expire in 1 hour.');
 		// dkimDomain defaults to the from-address domain (DMARC alignment).
 		expect(body.dkimDomain).toBe('mail.example.com');
 		// A random messageId is generated when none is supplied.
@@ -90,7 +95,7 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 			to: 'admin@example.com',
 			from: 'Owlat <noreply@mail.example.com>',
 			subject: 'Deliverability regression',
-			html: '<p>Review the incident.</p>',
+			content: paragraphsEmail('Deliverability regression', undefined, ['Review the incident.']),
 			idempotencyKey: 'stable-alert-id',
 		});
 
@@ -119,7 +124,7 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 				to: 'bad',
 				from: 'noreply@mail.example.com',
 				subject: 's',
-				html: '<p>x</p>',
+				content: paragraphsEmail('s', undefined, ['x']),
 			})
 		).rejects.toThrow(/System email send failed via mta/);
 	});
@@ -133,7 +138,7 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 				to: 'user@example.com',
 				from: 'noreply@mail.example.com',
 				subject: 's',
-				html: '<p>x</p>',
+				content: paragraphsEmail('s', undefined, ['x']),
 			})
 		).rejects.toThrow(/No system email transport configured/);
 	});

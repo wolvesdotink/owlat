@@ -17,6 +17,7 @@ import { internalQuery } from '../_generated/server';
 import { adminQuery, authedAction } from '../lib/authedFunctions';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { requireOrgPermission } from '../lib/sessionOrganization';
+import { paragraphsEmail } from '../lib/systemEmails';
 import { systemSenderAddress } from '../lib/systemSender';
 import { internalMutation } from '../lib/writeFence';
 import { isPreferenceOn } from '../marketing/noticePolicy';
@@ -78,8 +79,11 @@ export interface TestAlertResult {
 	webhook: WebhookResult;
 }
 
-const TEST_EMAIL_HTML =
-	'<p>This is a test deliverability alert from Owlat. No check regressed.</p><p>A real alert also shows in the app, goes out as a push notification to admins who have push turned on, and reaches any webhook subscribed to deliverability alerts.</p>';
+const TEST_EMAIL_SUBJECT = 'Owlat test deliverability alert';
+const TEST_EMAIL = paragraphsEmail(TEST_EMAIL_SUBJECT, undefined, [
+	'This is a test deliverability alert from Owlat. No check regressed.',
+	'A real alert also shows in the app, goes out as a push notification to admins who have push turned on, and reaches any webhook subscribed to deliverability alerts.',
+]);
 
 // authz: admin-gated — `prepare` requires `organization:manage` before any
 // channel is touched.
@@ -96,8 +100,8 @@ export const sendTestAlert = authedAction({
 			const outcome = await ctx.runAction(internal.maintenance.systemMail.trySendSystemEmail, {
 				to: caller.email,
 				from: `Owlat <${from}>`,
-				subject: 'Owlat test deliverability alert',
-				html: TEST_EMAIL_HTML,
+				subject: TEST_EMAIL_SUBJECT,
+				content: TEST_EMAIL,
 			});
 			email =
 				outcome.status === 'accepted'

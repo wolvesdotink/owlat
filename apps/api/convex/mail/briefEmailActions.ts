@@ -205,7 +205,8 @@ async function renderAndDeliver(
 		blocks,
 		buildRenderOptions(
 			{ variableType: 'personalization', language: locale, previewText: undefined },
-			organizationRenderSettings(undefined)
+			organizationRenderSettings(undefined),
+			{ title: subject }
 		)
 	);
 	const bodyText = renderPlainText(blocks);

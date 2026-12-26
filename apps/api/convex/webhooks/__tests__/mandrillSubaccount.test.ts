@@ -38,6 +38,7 @@ import {
 import { deadlineSweepCutoff } from '../../delivery/stuckSendSweep';
 import { recordSendResponseRefusal } from '../providerSuppression';
 import { ownMandrillSubaccounts } from '../../lib/sendProviders/mandrill/subaccounts';
+import { paragraphsEmail } from '../../lib/systemEmails';
 
 const WEBHOOK_KEY = 'mandrill-test-webhook-key';
 const SITE_URL = 'https://owlat.example.convex.site';
@@ -640,7 +641,7 @@ describe('a reject Mandrill made in a system mail response', () => {
 				to,
 				from: 'sender@example.com',
 				subject: 'Confirm your subscription',
-				html: '<p>Confirm</p>',
+				content: paragraphsEmail('Confirm your subscription', undefined, ['Confirm']),
 			});
 		} finally {
 			global.fetch = realFetch;

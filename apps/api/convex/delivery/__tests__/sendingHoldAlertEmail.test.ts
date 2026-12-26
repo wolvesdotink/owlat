@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailErrorCode } from '../../lib/sendProviders';
+import { renderSystemEmail } from '../../lib/systemEmailRender';
 import type { SystemMailAttemptOutcome } from '../../lib/systemMailOutcome';
 import {
 	deliverSendingHoldEmailHandler,
@@ -18,6 +19,9 @@ const RAISED: SendingHoldAlert = {
 	at: 1000,
 	emailMayNotArrive: false,
 };
+
+const holdHtml = (...args: Parameters<typeof sendingHoldEmail>): string =>
+	renderSystemEmail(sendingHoldEmail(...args).content).html;
 
 function failed(retryDisposition: 'safe_to_retry' | 'terminal'): SystemMailAttemptOutcome {
 	return {
@@ -70,13 +74,11 @@ describe('sending hold alert email', () => {
 	afterEach(() => vi.unstubAllEnvs());
 
 	it('says held marketing mail can be dropped after 4 days of waiting', () => {
-		expect(sendingHoldEmail(RAISED).html).toContain(
-			'Mail that waits 4 days or more can be dropped.'
-		);
+		expect(holdHtml(RAISED)).toContain('Mail that waits 4 days or more can be dropped.');
 	});
 
 	it('escapes the stored reason', () => {
-		expect(sendingHoldEmail(RAISED).html).toContain('Reason: Auto-suspended: &lt;bounce&gt; rate');
+		expect(holdHtml(RAISED)).toContain('Reason: Auto-suspended: &lt;bounce&gt; rate');
 	});
 
 	it('retries a failure the transport calls safe, for that recipient alone', async () => {
@@ -152,21 +154,21 @@ describe('sending hold alert email', () => {
 			vi.mocked(test.deps.sendEmail).mock.calls.map(([, payload]) => [payload.to, payload])
 		);
 		expect(byRecipient['admin@example.com']!.subject).toBe('Owlat: Versand ausgesetzt');
-		expect(byRecipient['admin@example.com']!.html).toContain(
+		expect(renderSystemEmail(byRecipient['admin@example.com']!.content).html).toContain(
 			'Der Versand auf deiner Owlat-Instanz ist ausgesetzt.'
 		);
-		expect(byRecipient['admin@example.com']!.html).toContain(
+		expect(renderSystemEmail(byRecipient['admin@example.com']!.content).html).toContain(
 			'Der Versand startet nicht von selbst wieder. Ein Plattform-Admin hebt die Sperre in der Betreiberkonsole auf.'
 		);
 		// The recorded reason is quoted as stored.
-		expect(byRecipient['admin@example.com']!.html).toContain(
+		expect(renderSystemEmail(byRecipient['admin@example.com']!.content).html).toContain(
 			'Grund: Auto-suspended: &lt;bounce&gt; rate'
 		);
 		expect(byRecipient['owner@example.com']!.subject).toBe('Owlat: sending is suspended');
 	});
 
 	it('words the automatic lift in German with German numbers', () => {
-		const { html } = sendingHoldEmail(
+		const html = holdHtml(
 			{
 				...RAISED,
 				lift: JSON.stringify({
@@ -195,7 +197,7 @@ describe('sending hold alert email', () => {
 			previousHoldStatus: 'suspended',
 		};
 		expect(sendingHoldEmail(banned)).toMatchObject({ subject: 'Owlat: sending is now banned' });
-		expect(sendingHoldEmail(banned).html).toContain(
+		expect(holdHtml(banned)).toContain(
 			'Sending on your Owlat instance was suspended and is now banned.'
 		);
 		expect(sendingHoldEmail(banned, 'de').subject).toBe('Owlat: Versand jetzt gesperrt');

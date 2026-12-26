@@ -1,10 +1,10 @@
 /**
  * Block module: text.
  *
- * Rich-text content (paragraph or heading) rendered as either a semantic
- * `<h1>`/`<h2>`/`<h3>` at root placement, or as fused inline styles on a
- * column-cell `<td>` at column/container placement. Link transforms apply to
- * every `<a href>` in the html field.
+ * Rich-text content. A heading is a semantic `<h1>`/`<h2>`/`<h3>` at every
+ * placement. A paragraph is a `<div>` at root placement, and fused inline
+ * styles on the item's `<td>` at column/container placement. Link transforms
+ * apply to every `<a href>` in the html field.
  */
 
 import { fullSupport, type EmailTheme, type TextBlockContent } from '@owlat/shared';
@@ -110,35 +110,71 @@ export const innerHeadingFont = (
 	theme: EmailTheme
 ): string | undefined => (content.fontFamily ? undefined : headingFont(theme));
 
-/**
- * Writes `font` on every heading tag of sanitized `html`. It goes in front of the
- * tag's own styles, so a font the author gave the heading wins.
- */
+/** `tag` with `style` in front of its own styles, so what the author set wins. */
+const withDefaultStyle = (tag: string, style: string): string =>
+	/ style="/.test(tag)
+		? tag.replace(' style="', () => ` style="${style};`)
+		: `${tag.slice(0, -1)} style="${style}">`;
+
+/** Writes `font` on every heading tag of sanitized `html`. */
 const withHeadingFont = (html: string, font: string | undefined): string =>
 	font
-		? html.replace(/<h[1-6]\b(?:[^>"]|"[^"]*")*>/gi, (tag) => {
-				const style = `font-family:${escapeCss(font)}`;
-				return / style="/.test(tag)
-					? tag.replace(' style="', () => ` style="${style};`)
-					: `${tag.slice(0, -1)} style="${style}">`;
-			})
+		? html.replace(/<h[1-6]\b(?:[^>"]|"[^"]*")*>/gi, (tag) =>
+				withDefaultStyle(tag, `font-family:${escapeCss(font)}`)
+			)
 		: html;
+
+/**
+ * Writes the margins browsers give paragraphs and lists on those tags of
+ * sanitized `html`, for clients with a stylesheet of their own. The canvas
+ * editor shows the text with the browser's margins, so the values must stay
+ * those. In `em`, they follow a phone font size.
+ *
+ * A list names no left or right margin: Outlook on Windows draws the bullets in
+ * that margin, and cuts them off at 0.
+ */
+const withTextMargins = (html: string): string => {
+	let listDepth = 0;
+	return html.replace(
+		/<(\/?)(p|ul|ol)\b(?:[^>"]|"[^"]*")*>/gi,
+		(tag, slash: string, name: string) => {
+			const isList = name.toLowerCase() !== 'p';
+			if (slash) {
+				if (isList) listDepth--;
+				return tag;
+			}
+			const isNested = isList && listDepth++ > 0;
+			if (/ style="(?:[^"]*;)?\s*margin\s*:/i.test(tag)) return tag;
+			const margin = isNested ? '0' : '1em';
+			return withDefaultStyle(
+				tag,
+				isList ? `margin-top:${margin};margin-bottom:${margin}` : `margin:${margin} 0`
+			);
+		}
+	);
+};
 
 const isHeading = (
 	content: TextBlockContent
 ): content is TextBlockContent & { blockType: 'h1' | 'h2' | 'h3' } =>
 	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
 
-const renderRoot = (content: TextBlockContent, isRtl: boolean): string => {
-	const styles = baseStyles(content, true, isRtl);
+/** The text in an element of its own. */
+const renderElement = (content: TextBlockContent, alignAllValues: boolean): string => {
+	const styles = baseStyles(content, true, alignAllValues);
 	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
 	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
 };
 
 const renderInColumn = (content: TextBlockContent): string => {
+	// A heading tag in the text would end the one around it, and with it the
+	// block's styles. Such a text has its own headings, so the cell carries the
+	// styles, and the bold the tag would bring.
+	if (isHeading(content) && !/<h[1-6]\b/i.test(content.html)) {
+		return wrapNestedItem(content, renderElement(content, true));
+	}
 	const styles = baseStyles(content, false, true);
-	// A nested heading is a table cell, without the bold a heading tag brings.
 	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
 	return wrapNestedItem(content, content.html, {
 		cellStyle: styles.join(';'),
@@ -188,7 +224,9 @@ export const textModule: BlockModule<'text'> = {
 		// the in-app non-sandboxed editor canvas. Run it through the same
 		// allowlist sanitiser as the rawHtml block so event-handler attributes
 		// (onerror=…) and <script>/<iframe> are stripped at the render boundary.
-		const html = sanitizeRawHtml(content.html || '');
+		const sanitizedHtml = sanitizeRawHtml(content.html || '');
+		// Custom CSS that sets margins keeps the say, which an inline style would take.
+		const html = /\bmargin/i.test(ctx.customCss) ? sanitizedHtml : withTextMargins(sanitizedHtml);
 		const sanitized = {
 			...content,
 			html: withHeadingFont(html, innerHeadingFont(content, ctx.theme)),
@@ -197,7 +235,7 @@ export const textModule: BlockModule<'text'> = {
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
 		return placement === 'root'
-			? renderRoot(transformed, ctx.direction === 'rtl')
+			? renderElement(transformed, ctx.direction === 'rtl')
 			: renderInColumn(transformed);
 	},
 

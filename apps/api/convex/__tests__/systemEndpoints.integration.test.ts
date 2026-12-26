@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
+import { paragraphsEmail } from '../lib/systemEmails';
 
 const session = vi.hoisted(() => ({
 	role: 'owner' as 'owner' | 'admin' | 'editor',
@@ -106,7 +107,7 @@ describe('system mail actions', () => {
 		to: 'user@example.com',
 		from: 'Owlat <noreply@owlat.example>',
 		subject: 'Reset your password',
-		html: '<p>Reset link</p>',
+		content: paragraphsEmail('Reset your password', undefined, ['Reset link']),
 	};
 
 	it('trySendSystemEmail reports a configuration failure with no transport', async () => {

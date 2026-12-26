@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 29 since the dark colours of a block no longer need CSS variables', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(29);
+	it('is 30 since nested headings are headings and text blocks carry their margins', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(30);
 	});
 });
 

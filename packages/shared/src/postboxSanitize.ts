@@ -131,7 +131,10 @@ export const POSTBOX_SANITIZE_CONFIG: IOptions = {
 	// Defense-in-depth: kill `<base>` and `<meta>` (incl. refresh) even
 	// though they're already absent from allowedTags — keeps intent
 	// explicit for future maintainers reading this config.
-	nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript'],
+	//
+	// A dropped tag still leaves its text behind unless it is listed here. A
+	// mail's `<title>` is its subject, which would open the body as a stray line.
+	nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'title'],
 	// Don't escape entities inside text — sanitize-html's default behaviour
 	// of replacing `&` with `&amp;` would corrupt URL-encoded characters
 	// in legitimate <a href> values.

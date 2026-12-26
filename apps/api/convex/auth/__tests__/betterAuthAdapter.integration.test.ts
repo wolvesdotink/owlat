@@ -27,7 +27,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-type SentEmail = { to: string; subject: string; html: string };
+type SentEmail = { to: string; subject: string };
 
 function harness() {
 	vi.stubEnv('OWLAT_DEV_MODE', 'true');
@@ -145,7 +145,9 @@ describe('Better Auth 1.7 over the Convex adapter', () => {
 
 		await auth.api.requestPasswordReset({ body: { email: 'ada@owlat.example' } });
 		const resetMail = sent.find((mail) => mail.subject.startsWith('Reset your password'));
-		const token = decodeURIComponent(/token=([^"&]+)/.exec(resetMail!.html)![1]!);
+		const token = decodeURIComponent(
+			/reset-password\?token=([^"&]+)/.exec(JSON.stringify(resetMail))![1]!
+		);
 		expect(await rows(t, 'verification')).toHaveLength(1);
 
 		await auth.api.resetPassword({ body: { token, newPassword: 'a-brand-new-password' } });
