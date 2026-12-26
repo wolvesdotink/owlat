@@ -38,7 +38,7 @@ export const markLinks = (html: string): string => {
 		(tag, closing: string | undefined, rawName: string | undefined, attributes: string) => {
 			if (!rawName) return tag;
 			const name = rawName.toLowerCase();
-			const around = surfaces.at(-1);
+			const around = surfaces[surfaces.length - 1];
 			const isKept = around?.keeps ?? false;
 			const keeps = closing ? null : keepsLinkColor(name, attributes);
 			if (keeps !== null && keeps !== isKept) {
