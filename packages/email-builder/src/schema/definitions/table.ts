@@ -70,7 +70,12 @@ export const tableSchema: BlockAttributeSchema = {
 					options: [
 						{ label: 'Default', value: 'default' },
 						{ label: 'Stack', value: 'stack' },
-						{ label: 'Scroll', value: 'scroll' },
+						{
+							label: 'Scroll',
+							value: 'scroll',
+							helpText:
+								'Only some mail apps on iPhones can scroll a table. The others squeeze it to fit the screen. Stack works in more apps.',
+						},
 						{ label: 'Hide Columns', value: 'hide-columns' },
 					],
 				},

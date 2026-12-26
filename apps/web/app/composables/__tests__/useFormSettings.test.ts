@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
+import type { Id } from '@owlat/api/dataModel';
 import { createTestI18n } from '~/__tests__/i18n';
 import { useFormSettings } from '../useFormSettings';
 
@@ -33,6 +34,7 @@ describe('useFormSettings field editor', () => {
 			data: ref([]),
 			isLoading: ref(false),
 		}));
+		vi.stubGlobal('useOrganizationPaginatedQuery', () => ({ results: ref([]) }));
 		vi.stubGlobal('useTopicsList', () => ({ results: ref([]) }));
 		vi.stubGlobal('useRuntimeConfig', () => ({
 			public: { convexSiteUrl: 'https://x.test', convexUrl: 'https://x.test' },
@@ -63,6 +65,17 @@ describe('useFormSettings field editor', () => {
 				inlineError: ref(null),
 			})
 		);
+	});
+
+	it('names no page language once the picker no longer offers it', () => {
+		const templates = ref([{ defaultLanguage: 'en', supportedLanguages: ['de'] }]);
+		vi.stubGlobal('useOrganizationPaginatedQuery', () => ({ results: templates }));
+		const s = useFormSettings();
+		const form = { _id: 'form1' as Id<'formEndpoints'>, name: 'Newsletter', fields: [] };
+		s.embedLanguage.value = 'de';
+		expect(s.getEmbedCode(form)).toContain('name="_language" value="de"');
+		templates.value = [{ defaultLanguage: 'de', supportedLanguages: [] }];
+		expect(s.getEmbedCode(form)).not.toContain('_language');
 	});
 
 	it('starts a new form with double opt-in on, and sends the choice to create()', async () => {

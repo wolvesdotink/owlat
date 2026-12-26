@@ -829,7 +829,8 @@
 			"dottedAndDashedLinesCanLookDifferentASolidLineIsTheSafest": "Dotted and dashed lines can look different. A solid line is the safest.",
 			"thePictureMayFillTheWholeAreaInstead": "The picture may fill the whole area instead",
 			"thePositionHasNoEffectThePictureFillsTheWholeArea": "The position has no effect, the picture fills the whole area",
-			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "The picture is shown without the overlay. Check that the text is readable on both."
+			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "The picture is shown without the overlay. Check that the text is readable on both.",
+			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Only some mail apps on iPhones can scroll a table. The others squeeze it to fit the screen. Stack works in more apps."
 		}
 	}
 }

@@ -97,7 +97,10 @@ function fieldCopy(field: PropertyField): string[] {
 		field.label,
 		...(field.placeholder ? [field.placeholder] : []),
 		...(field.helpText ? [field.helpText] : []),
-		...(field.options ?? []).map((option) => option.label),
+		...(field.options ?? []).flatMap(({ label, helpText }) => [
+			label,
+			...(helpText ? [helpText] : []),
+		]),
 		...(field.itemSchema ?? []).flatMap(fieldCopy),
 	];
 }

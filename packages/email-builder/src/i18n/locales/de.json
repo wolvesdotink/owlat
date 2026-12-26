@@ -272,7 +272,8 @@
 			"dottedAndDashedLinesCanLookDifferentASolidLineIsTheSafest": "Gepunktete und gestrichelte Linien können anders aussehen. Eine durchgezogene Linie ist am sichersten.",
 			"thePictureMayFillTheWholeAreaInstead": "Das Bild füllt dort möglicherweise die ganze Fläche",
 			"thePositionHasNoEffectThePictureFillsTheWholeArea": "Die Position wirkt nicht, das Bild füllt die ganze Fläche",
-			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "Das Bild erscheint ohne die Überlagerung. Prüfe, ob der Text auf beiden lesbar ist."
+			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "Das Bild erscheint ohne die Überlagerung. Prüfe, ob der Text auf beiden lesbar ist.",
+			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Nur manche Mail-Apps auf iPhones können eine Tabelle scrollen. Die anderen quetschen sie auf die Bildschirmbreite. „Stapeln“ funktioniert in mehr Apps."
 		},
 		"analysis": {
 			"title": "Analyse",

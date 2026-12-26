@@ -154,6 +154,9 @@ const fieldPlaceholder = computed(() =>
 const fieldOptions = computed(() =>
 	(props.field.options ?? []).map((option) => ({ ...option, label: label(option.label) }))
 );
+const optionHelp = computed(
+	() => props.field.options?.find((option) => option.value === props.value)?.helpText
+);
 const operatorOptions = computed(() =>
 	conditionOperatorOptions.map((option) => ({ ...option, label: label(option.label) }))
 );
@@ -448,6 +451,13 @@ const compatibilityHint = computed(() => {
 		<!-- Help text -->
 		<p v-if="field.helpText" class="basis-full text-2xs leading-[1.4] text-text-tertiary m-0">
 			{{ label(field.helpText) }}
+		</p>
+		<p
+			v-if="optionHelp"
+			role="status"
+			class="basis-full text-2xs leading-[1.4] text-text-secondary m-0"
+		>
+			{{ label(optionHelp) }}
 		</p>
 
 		<!-- What some mail clients show instead of this value -->

@@ -28,6 +28,9 @@ const FORMS = [
 	},
 ];
 
+/** The rows of the template list, which name the languages of the workspace. */
+const templates = ref<Array<{ defaultLanguage?: string; supportedLanguages?: string[] }>>([]);
+
 const ops: Record<string, ReturnType<typeof vi.fn>> = {};
 const copy = vi.fn(async () => true);
 
@@ -41,11 +44,13 @@ const ModalStub = defineComponent({
 beforeEach(() => {
 	for (const key of Object.keys(ops)) delete ops[key];
 	copy.mockClear();
+	templates.value = [{ defaultLanguage: 'en', supportedLanguages: ['en'] }];
 	installNuxtStubs({
 		...i18nStubs,
 		useFormSettings,
 		formatDate,
 		useOrganizationQuery: () => queryResult(FORMS),
+		useOrganizationPaginatedQuery: () => ({ results: templates }),
 		useTopicsList: () => ({
 			results: ref([{ _id: 'topic_product', name: 'Product updates' }]),
 			isLoading: ref(false),
@@ -116,6 +121,28 @@ describe('forms admin page', () => {
 		expect(copy).toHaveBeenLastCalledWith(
 			expect.stringContaining('name="website"'),
 			'embed-form_news'
+		);
+		wrapper.unmount();
+	});
+
+	it('names the language of the page in the embed code of a workspace with several', async () => {
+		const wrapper = mountPage();
+		await wrapper.get('.cursor-pointer').trigger('click');
+		expect(wrapper.find('select').exists()).toBe(false);
+
+		templates.value = [{}, { defaultLanguage: 'de', supportedLanguages: ['de', 'fr'] }];
+		await flushPromises();
+		const select = wrapper.get('select');
+		expect(select.findAll('option').map((option) => option.text())).toEqual([
+			'Not named',
+			'German (Deutsch)',
+			'English',
+			'French (Français)',
+		]);
+		expect(wrapper.get('pre').text()).not.toContain('_language');
+		await select.setValue('de');
+		expect(wrapper.get('pre').text()).toContain(
+			'<input type="hidden" name="_language" value="de">'
 		);
 		wrapper.unmount();
 	});

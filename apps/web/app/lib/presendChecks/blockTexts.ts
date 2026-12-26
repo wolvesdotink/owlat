@@ -1,13 +1,14 @@
 /**
- * The texts a Block writes in colours of its own fields, for the dark-mode
- * contrast check. Pictures' alt text, bullets, separators and arrows are left
+ * The texts a Block writes in colours of its own fields, for the contrast
+ * checks. A text Block and a button on a fill of its own are measured in
+ * `contrast.ts`. Pictures' alt text, bullets, separators and arrows are left
  * out, and so is text whose colour only the author's HTML names.
  */
 import { progressLabelColor, socialTextColor } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
 
 export interface BlockText {
-	/** Its colour where dark mode leaves it alone. */
+	/** Its colour in the mode asked for, where dark mode leaves it alone. */
 	ink: string | undefined;
 	/** What the Block paints right under it; nothing or `transparent` for the Block's surface. */
 	fill?: string;
@@ -21,6 +22,9 @@ export interface BlockText {
 /** What the renderer writes where neither Block nor theme names a colour. */
 const DEFAULT_INK = '#333333';
 
+/** What a mail client writes where the email names no colour. */
+const CLIENT_INK = '#000000';
+
 /**
  * A stored list, or none. A Block whose condition does not hold is never
  * rendered, so nothing before this check has rejected incomplete content in it.
@@ -33,7 +37,8 @@ const isFilled = (text: unknown): boolean => String(text ?? '').trim() !== '';
 /** The texts of a Block that has the theme's defaults in it. */
 export function blockTexts(
 	{ type, content }: EditorBlock,
-	theme: Required<EmailTheme>
+	theme: Required<EmailTheme>,
+	mode: 'light' | 'dark'
 ): BlockText[] {
 	const bodyInk = theme.bodyTextColor || DEFAULT_INK;
 	switch (type) {
@@ -91,6 +96,8 @@ export function blockTexts(
 				fill: content.headerBackgroundColor || '#f5f5f5',
 				kind: 'text' as const,
 			};
+			// Only the dark styles give a cell a colour of its own.
+			const cellInk = mode === 'dark' ? bodyInk : CLIENT_INK;
 			const cells = listOf(content.cells).map((row) => listOf(row ?? undefined));
 			const plain = listOf(content.rows).map((row) =>
 				listOf(row ?? undefined).map((cell) => ({ content: cell, backgroundColor: undefined }))
@@ -100,7 +107,7 @@ export function blockTexts(
 					content.striped && index % 2 === 1 ? content.stripeColor || '#fafafa' : undefined;
 				return row
 					.filter((cell) => isFilled(cell?.content))
-					.map((cell) => ({ ink: bodyInk, fill: cell?.backgroundColor || stripe, kind: 'text' }));
+					.map((cell) => ({ ink: cellInk, fill: cell?.backgroundColor || stripe, kind: 'text' }));
 			});
 			return [
 				...(isFilled(content.captionText) ? [{ ink: '#666666', kind: 'text' as const }] : []),

@@ -62,6 +62,8 @@ export function fieldCompatibility(
 ): FieldCompatibility | undefined {
 	if (!value) return undefined;
 	if (key === 'fontFamily') return webFontCompatibility(String(value));
+	// Only tighter spacing looks different; every client follows wider spacing.
+	if (key === 'letterSpacing' && Number(value) > 0) return undefined;
 	const entry = getPropertyCompatibility(type, key).find((candidate) => !candidate.owlatHandled);
 	const columns = entry ? notFull(entry) : [];
 	if (!entry || columns.length === 0) return undefined;

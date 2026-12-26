@@ -10614,6 +10614,9 @@
 					"newForm": "Neues Formular",
 					"noWorkspaceBody": "Erstelle oder wähle einen Workspace, um Formular-Endpunkte zu verwalten.",
 					"noWorkspaceTitle": "Kein Workspace ausgewählt",
+					"pageLanguage": "Sprache deiner Seite",
+					"pageLanguageHelp": "Neue Kontakte aus diesem Formular behalten die Sprache und bekommen deine E-Mails darin, wenn es eine Übersetzung gibt. Kopiere den Code einmal pro Sprache deiner Website.",
+					"pageLanguageNone": "Nicht genannt",
 					"pageTitle": "Formulare — Owlat",
 					"stats": {
 						"other": "Sonstige",

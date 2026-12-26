@@ -1,14 +1,15 @@
 /**
- * The dark-mode contrast check reads the Blocks and never lays the email out.
- * Here its findings are held against the colours a mail client that follows the
- * dark styles paints, so it neither misses a text nor reports a readable one.
+ * The contrast checks read the Blocks and never lay the email out. Here their
+ * findings are held against the colours a mail client paints, in light mode and
+ * as one that follows the dark styles, so they neither miss a text nor report a
+ * readable one.
  */
 import { describe, expect, it } from 'vitest';
 import { moduleFor } from '@owlat/email-renderer';
 import type { BlockType, EditorBlock, EmailTheme } from '@owlat/shared';
 import { parseCssColor, toCss } from '@owlat/shared/cssColor';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
-import { darkContrastItems } from '~/lib/presendChecks/contrast';
+import { darkContrastItems, lightContrastItems } from '~/lib/presendChecks/contrast';
 import { WCAG_AA_CONTRAST } from '~/lib/presendChecks/types';
 import { showEmail, textContrasts } from './emailLayout';
 
@@ -103,9 +104,15 @@ const onSurface = (type: BlockType, { backgroundColor, ...dark }: Content): Cont
 /** Skips bullets, separators and arrows, which the check leaves out. */
 const isWords = (text: string): boolean => /[a-z0-9]{2}/i.test(text);
 
-/** Every pair of colours a reader in dark mode cannot read, as the check names them. */
-const unreadable = async (blocks: EditorBlock[], theme?: EmailTheme): Promise<string[]> => {
-	const page = await showEmail(blocks, 'appleMail', 700, { theme }, { colorScheme: 'dark' });
+type Mode = 'light' | 'dark';
+
+/** Every pair of colours a reader cannot read, as the check names them. */
+const unreadable = async (
+	mode: Mode,
+	blocks: EditorBlock[],
+	theme?: EmailTheme
+): Promise<string[]> => {
+	const page = await showEmail(blocks, 'appleMail', 700, { theme }, { colorScheme: mode });
 	const hex = (color: string) => toCss(parseCssColor(color)!);
 	const pairs = textContrasts(page)
 		.filter(({ text, ratio }) => isWords(text) && ratio < WCAG_AA_CONTRAST)
@@ -113,14 +120,16 @@ const unreadable = async (blocks: EditorBlock[], theme?: EmailTheme): Promise<st
 	return [...new Set(pairs)].sort();
 };
 
-const found = (blocks: EditorBlock[], theme?: EmailTheme): unknown[] =>
-	darkContrastItems(blocks, { ...DEFAULT_EMAIL_THEME, ...theme })
+const CHECKS = { light: lightContrastItems, dark: darkContrastItems };
+
+const found = (mode: Mode, blocks: EditorBlock[], theme?: EmailTheme): unknown[] =>
+	CHECKS[mode](blocks, { ...DEFAULT_EMAIL_THEME, ...theme })
 		.map(({ label }) => label)
 		// Two blocks can share a pair, which `unreadable` names once.
 		.filter((label, index, all) => all.indexOf(label) === index)
 		.sort();
 
-describe('the dark-mode contrast check agrees with what a dark client shows', () => {
+describe.each<Mode>(['light', 'dark'])('the contrast check agrees with a %s client', (mode) => {
 	it.each(Object.entries(BLOCKS))('for a %s', async (_name, content) => {
 		for (const [surface, colors] of Object.entries(SURFACES)) {
 			// Some blocks have no colour of their own to vary.
@@ -128,7 +137,7 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 				const [type, own] = content(ink);
 				const at = `${ink} on ${surface}`;
 				const root = [block(type, { ...own, ...onSurface(type, colors) })];
-				expect(found(root), at).toEqual(await unreadable(root));
+				expect(found(mode, root), at).toEqual(await unreadable(mode, root));
 			}
 		}
 	});
@@ -162,7 +171,7 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 				};
 				for (const [tree, root] of Object.entries(trees)) {
 					const at = `${ink} on ${surface} in ${tree}`;
-					expect(found([root]), at).toEqual(await unreadable([root]));
+					expect(found(mode, [root]), at).toEqual(await unreadable(mode, [root]));
 				}
 			}
 		}
@@ -179,7 +188,7 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 					block('container', { items: [inner] }),
 					block('container', { backgroundColor: PALE, items: [inner] }),
 				]) {
-					expect(found([root]), surface).toEqual(await unreadable([root]));
+					expect(found(mode, [root]), surface).toEqual(await unreadable(mode, [root]));
 				}
 			}
 		}
@@ -195,7 +204,7 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 				block('list', { textColor: '#808080' }),
 				block('table', {}),
 			];
-			expect(found(blocks, theme), surface).toEqual(await unreadable(blocks, theme));
+			expect(found(mode, blocks, theme), surface).toEqual(await unreadable(mode, blocks, theme));
 		}
 	});
 });
