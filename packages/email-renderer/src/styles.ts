@@ -1,4 +1,6 @@
 import type { EmailTheme } from '@owlat/shared';
+import { normalizeCssColor, systemColorHex } from '@owlat/shared/cssColor';
+import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import type { RenderContext } from './types';
 import { notMso } from './outlook';
 import { cssColorOr, sanitizeCss } from './sanitize';
@@ -122,6 +124,13 @@ ${HIGHLIGHT}:not(.owlat-own-bg *){color:${color}}`;
  */
 const OWN_COLOR_EXCLUSIONS = `:not(.owlat-own-bg):not(.owlat-own-bg *):not(${HIGHLIGHT}):not(${HIGHLIGHT} *)`;
 
+const exclude = (exclusions: string, legacyWebKit: boolean): string =>
+	legacyWebKit ? exclusions : `:where(${exclusions})`;
+
+/** Any of the text elements, outside the surfaces that keep their colours. */
+const darkTextTag = (legacyWebKit: boolean): string =>
+	`:${legacyWebKit ? '-webkit-any' : 'is'}(${DARK_TEXT_TAGS.join(',')})${exclude(OWN_COLOR_EXCLUSIONS, legacyWebKit)}`;
+
 /**
  * The forced text colour, a block's own `darkTextColor`, and the link colour.
  * `.owlat-dark-text <tag>` outranks the forced `<tag>` rule by its class, so
@@ -135,13 +144,48 @@ const darkTextRules = (
 	colors: { text: string; link: string },
 	{ legacyWebKit = false }: { legacyWebKit?: boolean } = {}
 ): string => {
-	const exclude = (exclusions: string) => (legacyWebKit ? exclusions : `:where(${exclusions})`);
-	const anyTag = `:${legacyWebKit ? '-webkit-any' : 'is'}(${DARK_TEXT_TAGS.join(',')})`;
-	const textTag = `${anyTag}${exclude(OWN_COLOR_EXCLUSIONS)}`;
-	const link = `a${exclude(`:not(.owlat-button)${OWN_COLOR_EXCLUSIONS}`)}`;
+	const textTag = darkTextTag(legacyWebKit);
+	const link = `a${exclude(`:not(.owlat-button)${OWN_COLOR_EXCLUSIONS}`, legacyWebKit)}`;
 	return `${textTag}{color:${colors.text}!important}
 .owlat-dark-text,.owlat-dark-text ${textTag}{color:var(--dark-text)!important}
 ${link}{color:${colors.link}!important}`;
+};
+
+/** A block and its text elements in Outlook.com, listed one by one in CSS 3 selectors. */
+const outlookBlockText = (className: string): string =>
+	['', ...DARK_TEXT_TAGS.map((tag) => ` ${tag}`)]
+		.map((element) => `[data-ogsc] .${className}${element}`)
+		.join(',');
+
+/**
+ * The class and rules of a block's own dark colour, or `null` for a value that
+ * is not a colour. Outlook.com, the Outlook apps, Orange and Fastmail follow
+ * the dark styles but drop CSS variables, so the colour is written out, in a
+ * class named after it that all blocks of that colour share. The class comes on
+ * top of `owlat-dark-bg` or `owlat-dark-text`, and its rules have the
+ * specificity of theirs. The variable still carries what is no colour yet, such
+ * as a placeholder filled in at send time, and serves the engines without
+ * `:where()`, which all know variables.
+ */
+export const blockDarkColor = (
+	kind: 'background' | 'text',
+	value: string
+): { className: string; rules: string } | null => {
+	const color = systemColorHex(value) ? null : normalizeCssColor(value);
+	if (!color) return null;
+	const name = color.replace(/^#/, '').replace(/[^\da-z]+/g, '_');
+	const dark = (rule: string) => `@media ${PREFERS_DARK_QUERY}{${rule}}`;
+	if (kind === 'background') {
+		const className = `owlat-dark-bg-${name}`;
+		const rule = `.${className}{background-color:${color}!important}`;
+		return { className, rules: `${dark(rule)}\n[data-ogsc] ${rule}` };
+	}
+	const className = `owlat-dark-text-${name}`;
+	const declaration = `{color:${color}!important}`;
+	return {
+		className,
+		rules: `${dark(`.${className},.${className} ${darkTextTag(false)}${declaration}`)}\n${outlookBlockText(className)}${declaration}`,
+	};
 };
 
 /**
@@ -163,10 +207,6 @@ ${link}{color:${colors.link}!important}`;
  */
 export const getDarkModeMediaQuery = (ctx: RenderContext): string => {
 	const { bg, text, link } = darkModeColors(ctx);
-	const ogscBlockText = [
-		'[data-ogsc] .owlat-dark-text',
-		...DARK_TEXT_TAGS.map((tag) => `[data-ogsc] .owlat-dark-text ${tag}`),
-	].join(',');
 	return `
 @media ${PREFERS_DARK_QUERY}{
 body,.body-bg,.owlat-wrap{background-color:${bg}!important}
@@ -183,7 +223,7 @@ img{opacity:0.9}
 [data-ogsc] body,[data-ogsc] .body-bg,[data-ogsb] body,[data-ogsb] .body-bg{background-color:${bg}!important}
 [data-ogsc] .owlat-dark-bg{background-color:var(--dark-bg)!important}
 [data-ogsc] p,[data-ogsc] span,[data-ogsc] div,[data-ogsc] td{color:${text}!important}
-${ogscBlockText}{color:var(--dark-text)!important}
+${outlookBlockText('owlat-dark-text')}{color:var(--dark-text)!important}
 [data-ogsc] a:not(.owlat-button){color:${link}!important}
 [data-ogsc] .owlat-light-img{display:none!important}
 [data-ogsc] .owlat-dark-img{display:block!important}
@@ -283,6 +323,9 @@ const customStyleBlocks = (customCss: string): string => {
  * 3. The author's `customCss`, which nothing here checks. Being last, it still
  *    overrides our rules, and a mistake in it costs only itself. Its web fonts
  *    follow in an element of their own.
+ *
+ * A block's dark colours fill what is left of Gmail's limit and no more, so
+ * they never cost the author's CSS its place. The rest stay with their variable.
  */
 export const buildStyleBlocks = (ctx: RenderContext): string => {
 	const link = getLinkStyles(ctx);
@@ -296,14 +339,27 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 		...ctx.globalRules.filter(gmailAccepts),
 		getMediaQueries(ctx, ctx.responsiveRules.filter(gmailAccepts)),
 	];
-	const enhancements = [
+	const enhancements = (darkColorRules: readonly string[]) => [
 		...rejected([link, ...ctx.globalRules]),
 		rejectedResponsive.length > 0
 			? `${mobileQuery(ctx)}{\n${rejectedResponsive.join('\n')}\n}`
 			: '',
 		getDarkModeStyles(ctx),
 		getDarkModeMediaQuery(ctx),
+		...darkColorRules,
 		getAnimationStyles(),
 	];
-	return [base, enhancements].map(styleElement).join('') + customStyleBlocks(ctx.customCss);
+	const custom = customStyleBlocks(ctx.customCss);
+	const own = (darkColorRules: readonly string[]) =>
+		[base, enhancements(darkColorRules)].map(styleElement).join('');
+	let room = GMAIL_CSS_LIMIT_CHARS - own([]).length;
+	// Author CSS that is over the limit by itself has no place to lose.
+	if (custom.length <= room) room -= custom.length;
+	const fitting = ctx.darkColorRules.filter((rules) => {
+		const size = rules.length + 1;
+		if (size > room) return false;
+		room -= size;
+		return true;
+	});
+	return own(fitting) + custom;
 };

@@ -140,6 +140,51 @@ describe('the style elements of an email', () => {
 	});
 });
 
+describe('the dark colours of single blocks', () => {
+	const dark = (id: string, colors: Record<string, string>): EditorBlock =>
+		({ ...text, id, content: { ...text.content, ...colors } }) as EditorBlock;
+	const manyColors = Array.from({ length: 40 }, (_, i) =>
+		dark(`b${i}`, { darkTextColor: `#ff00${(i + 16).toString(16)}` })
+	);
+
+	it('has one set of rules per colour, however it is written', () => {
+		const [, second] = headStyles([
+			dark('a', { darkBackgroundColor: 'navy', darkTextColor: '#FFE98A' }),
+			dark('b', { darkBackgroundColor: '#000080', darkTextColor: 'rgb(255 233 138)' }),
+			dark('c', { darkTextColor: '#fffc' }),
+		]) as [string, string];
+		expect(second.match(/\{background-color:#000080!important\}/g)).toHaveLength(2);
+		expect(second.match(/\{color:#ffe98a!important\}/g)).toHaveLength(2);
+		expect(second).toContain('.owlat-dark-text-rgba_255_255_255_0_8_,');
+	});
+
+	it.each([
+		'{{color}}',
+		'canvas',
+		'rgb(1,2',
+		'red}a{color:red',
+		'</style><b>',
+		'oklch(70% 0.1 200)',
+	])('writes no rules for %s', (value) => {
+		const colors = { darkBackgroundColor: value, darkTextColor: value };
+		expect(headStyles([dark('a', colors)])).toEqual(headStyles([text]));
+	});
+
+	it('never pushes author CSS out of the space Gmail reads', () => {
+		const customCss = `.a{color:red}/*${'x'.repeat(6_000)}*/`;
+		const styles = headStyles(manyColors, { customCss });
+		expect(styles.join('').length).toBeLessThanOrEqual(GMAIL_CSS_LIMIT_CHARS);
+		expect(styles.at(-1)).toBe(customCss);
+		expect(styles[1]).toContain('{color:#ff0010!important}');
+		expect(styles[1]).not.toContain('{color:#ff0037!important}');
+	});
+
+	it('are written out when author CSS alone is over the limit', () => {
+		const customCss = `/*${'x'.repeat(GMAIL_CSS_LIMIT_CHARS)}*/`;
+		expect(headStyles(manyColors, { customCss })[1]).toContain('{color:#ff0010!important}');
+	});
+});
+
 describe('the outermost layout table', () => {
 	const outerTable = (options?: RenderOptions) =>
 		/<center>(<table[^>]*>)/.exec(renderEmailHtml([text], options))![1]!;

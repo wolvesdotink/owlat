@@ -84,4 +84,31 @@ describe('simulateEmailClient — colour scheme', () => {
 			'<html data-ogsc'
 		);
 	});
+
+	const TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+	it.each<[TargetClient, string]>([
+		['outlookNew', '[data-ogsc] '],
+		['fastmail', ''],
+	])('%s shows a block’s own dark colours without CSS variables', (client, scope) => {
+		const [block] = blocks as [EditorBlock];
+		const own = { darkBackgroundColor: '#1E1E1E', darkTextColor: '#FFE98A' };
+		const email = renderEmailHtml([
+			{ ...block, content: { ...block.content, ...own } } as EditorBlock,
+		]);
+		const shown = simulateEmailClient(email, client, { colorScheme: 'dark' }).html;
+		expect(shown).not.toContain('var(');
+
+		const classes = / class="(owlat-dark-bg [^"]*)"/.exec(shown)![1]!.split(' ');
+		/** The selectors on the block's own classes that set `declaration`. */
+		const setting = (declaration: string): string =>
+			[...shown.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+				.filter(([, , declarations]) => declarations === `${declaration}!important`)
+				.map(([, selectors]) => selectors!.trim())
+				.filter((selectors) => classes.some((name) => selectors.startsWith(`${scope}.${name}`)))
+				.join(',');
+		expect(setting('background-color:#1e1e1e')).not.toBe('');
+		const text = setting('color:#ffe98a');
+		for (const tag of TEXT_TAGS) expect(text).toMatch(new RegExp(`[ (,]${tag}[,)]|[ ]${tag}$`));
+	});
 });
