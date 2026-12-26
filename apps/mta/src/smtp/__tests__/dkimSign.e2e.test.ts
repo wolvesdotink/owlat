@@ -428,8 +428,8 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 	// RFC 6376 §5.4 / §8.15: a header that is absent when signing and not listed
 	// in h= can be added to a replayed copy without breaking the signature. Each
 	// header a replay could use to change who a reply goes to, how the message
-	// threads, or where an unsubscribe lands is oversigned; the headers relays
-	// and mailing lists add in transit are not. One key for the whole block.
+	// threads, or where the unsubscribe it carries lands is oversigned; the headers
+	// relays and mailing lists add in transit are not. One key for the whole block.
 	describe('a replayed copy with an added header', () => {
 		let signed: string;
 		let resolver: (name: string, rrtype: string) => Promise<string[][]>;
@@ -444,6 +444,10 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 				date: new Date('2026-06-21T12:00:00Z'),
 				messageId: '<replay@example.com>',
 				text: 'legitimate body\n',
+				headers: {
+					'List-Unsubscribe': '<https://example.com/unsub/abc>',
+					'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+				},
 			});
 		});
 
