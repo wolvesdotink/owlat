@@ -156,7 +156,8 @@ export const setArchiveEnabled = campaignsMutation({
 		if (!campaign.archiveToken) {
 			throwInvalidState('This campaign was not sent with a public archive');
 		}
-		await ctx.db.patch(campaignId, { archiveEnabled, updatedAt: Date.now() });
+		// Not `updatedAt`: on a sent campaign the report reads it as the end of the send.
+		await ctx.db.patch(campaignId, { archiveEnabled });
 		await recordAuditLog(ctx, {
 			userId: session.userId,
 			action: 'campaign.updated',

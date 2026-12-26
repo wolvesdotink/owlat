@@ -260,6 +260,7 @@ describe('campaigns.setArchiveEnabled', () => {
 				'campaigns',
 				createTestCampaign({
 					status: 'sent',
+					updatedAt: 1_000,
 					archiveToken: 'sent-token',
 					archiveHtmlContent: '<p>Sent</p>',
 				})
@@ -277,6 +278,8 @@ describe('campaigns.setArchiveEnabled', () => {
 		await t.mutation(setArchiveEnabled, { campaignId, archiveEnabled: true });
 		expect(await open()).not.toBeNull();
 
+		// The report reads `updatedAt` of a sent campaign as the end of its send.
+		expect((await t.run(async (ctx) => ctx.db.get(campaignId)))?.updatedAt).toBe(1_000);
 		const audits = await t.run(async (ctx) => ctx.db.query('auditLogs').collect());
 		expect(audits.map((row) => [row.action, row.details])).toEqual([
 			['campaign.updated', { archiveEnabled: false }],
