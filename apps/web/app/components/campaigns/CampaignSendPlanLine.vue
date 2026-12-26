@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Sending over 4 days · day 1 of 4 · 5 000 of 20 000".
+ * "Sending over about 4 days · day 1 of about 4 · 5 000 of 20 000".
  *
  * A warming deployment with no relay to overflow to sends a large campaign over
  * several days. That is a NORMAL, VISIBLE state — not an error and not a
@@ -17,6 +17,7 @@
 import type { FunctionReturnType } from 'convex/server';
 // TYPE-ONLY: the component needs the query's return shape, never the client.
 import type { api } from '@owlat/api';
+import { sendPlanLength } from '~/lib/campaignSendPlan';
 
 /**
  * The payload's shape comes from the query that produces it — one declaration,
@@ -33,25 +34,20 @@ const { t, locale } = useI18n();
 /** The neighbouring recipient count's idiom, so the two lines format alike. */
 const formatCount = (value: number) => value.toLocaleString(locale.value);
 
-/**
- * "over N days", or "over more than N days" when the plan is longer than we are
- * willing to enumerate. A truncated plan is never quoted as a finish date.
- */
 const headline = computed(() => {
 	const progress = props.progress;
 	if (!progress) return null;
-	return progress.isTruncated
-		? t('components.campaigns.campaignSendPlanLine.headlineTruncated', {
-				days: progress.totalDays,
-			})
-		: t('components.campaigns.campaignSendPlanLine.headline', { days: progress.totalDays });
+	const length = sendPlanLength(progress);
+	return t(`components.campaigns.campaignSendPlanLine.headline.${length}`, {
+		days: progress.totalDays,
+	});
 });
 
 const detail = computed(() => {
 	const progress = props.progress;
 	if (!progress) return null;
 	const parts = [
-		t('components.campaigns.campaignSendPlanLine.dayOf', {
+		t(`components.campaigns.campaignSendPlanLine.dayOf.${sendPlanLength(progress)}`, {
 			day: progress.day,
 			totalDays: progress.totalDays,
 		}),

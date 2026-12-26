@@ -1415,20 +1415,29 @@
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "at least {total}",
-				"dayOf": "day {day} of {totalDays}",
+				"dayOf": {
+					"about": "day {day} of about {totalDays}",
+					"atLeast": "day {day} of at least {totalDays}",
+					"moreThan": "day {day} of more than {totalDays}"
+				},
 				"enqueuedOfTotal": "{enqueued} of {total}",
 				"enqueuedSent": "{enqueued} sent",
-				"headline": "Sending over {days} days",
-				"headlineTruncated": "Sending over more than {days} days"
+				"headline": {
+					"about": "Sending over about {days} days",
+					"atLeast": "Sending over at least {days} days",
+					"moreThan": "Sending over more than {days} days"
+				}
 			},
 			"capacitySchedulePanel": {
 				"changeSendOptions": "Change send options",
-				"escape": "To start it now, reduce the audience. To keep the whole audience, schedule the campaign for a later date — it is judged against the larger capacity you will have then.",
-				"intro": "Your sending capacity is still warming up, so this audience is paced across several days rather than sent in one go.",
+				"escape": "You can also reduce the audience, or schedule the campaign for a later date, when your capacity is larger.",
+				"intro": "Your sending capacity is still warming up, so this audience can't all be reached in one go.",
 				"moreDays": "+{n} more day | +{n} more days",
 				"recipients": "{count} recipients",
-				"truncated": "Only the first {covered} recipients could be scheduled at your current capacity. Reduce the audience, or send it in stages.",
-				"underCounted": "This audience is larger than we counted exactly, so the schedule above is a floor — the real send may take longer."
+				"truncated": "Only the first {covered} recipients could be scheduled at your current capacity, so this campaign can't be sent to everyone yet.",
+				"underCounted": "This audience is larger than we could count exactly, so sending may take longer than shown here.",
+				"preview": "When you send or schedule the campaign, you can choose to spread it over these days.",
+				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can't cancel it."
 			},
 			"changedSinceLastSend": {
 				"changed": "Changed since the last send ({time})",
@@ -1454,7 +1463,12 @@
 					"variantsEven": "Variants are running even",
 					"sentAt": "Sent {at}",
 					"pausedComplaints": "{count} spam complaints on {sent} messages",
-					"pausedRefusals": "{count} of {sent} messages refused by the address"
+					"pausedRefusals": "{count} of {sent} messages refused by the address",
+					"sendingDay": {
+						"about": "Day {day} of about {totalDays}",
+						"atLeast": "Day {day} of at least {totalDays}",
+						"moreThan": "Day {day} of more than {totalDays}"
+					}
 				},
 				"moreActions": "More actions",
 				"openCampaign": "Open {name}",
@@ -16336,17 +16350,27 @@
 		"campaignCapacityRefusal": {
 			"finish": {
 				"earliest": "Everyone is reached by {day} at the earliest.",
-				"exact": "Everyone is reached by {day}."
+				"exact": "Everyone should be reached by {day}."
 			},
 			"headline": {
 				"atLeast": {
-					"one": "Sending over at least {days} day",
-					"other": "Sending over at least {days} days"
+					"one": "This send takes at least {days} day",
+					"other": "This send takes at least {days} days"
 				},
-				"moreThan": "Sending over more than {days} days",
+				"moreThan": "This send takes more than {days} days",
 				"over": {
-					"one": "Sending over {days} day",
-					"other": "Sending over {days} days"
+					"one": "This send takes about {days} day",
+					"other": "This send takes about {days} days"
+				}
+			},
+			"accept": {
+				"atLeast": {
+					"one": "Send over at least {days} day",
+					"other": "Send over at least {days} days"
+				},
+				"over": {
+					"one": "Send over about {days} day",
+					"other": "Send over about {days} days"
 				}
 			}
 		},

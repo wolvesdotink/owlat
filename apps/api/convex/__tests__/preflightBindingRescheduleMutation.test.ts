@@ -114,6 +114,20 @@ describe('campaigns.scheduling.reschedule runs the schedule pre-flight', () => {
 		expect(campaign?.scheduledAt).toBe(FITTING_START);
 	});
 
+	it('pulls the same campaign forward when the operator sends it over days', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await seedScheduledCampaign(t, LARGE_AUDIENCE);
+
+		await t.mutation(api.campaigns.scheduling.reschedule, {
+			campaignId,
+			scheduledAt: TIGHT_START,
+			sendOverDays: true,
+		});
+
+		const campaign = await t.run(async (ctx) => await ctx.db.get(campaignId));
+		expect(campaign?.scheduledAt).toBe(TIGHT_START);
+	});
+
 	it('refuses a reschedule after the sender was removed from the allow-list', async () => {
 		const t = convexTest(schema, modules);
 		const campaignId = await seedScheduledCampaign(t);

@@ -11,6 +11,7 @@ vi.mock('../../../monitoring/logger.js', () => ({
 }));
 
 import { warmingCapPhase } from '../warmingCap.js';
+import * as domainThrottle from '../../../intelligence/domainThrottle.js';
 import * as warming from '../../../intelligence/warming.js';
 import type { CtxWithIp, PhaseDeps } from '../../types.js';
 import {
@@ -29,10 +30,12 @@ import { INTRADAY_PACING_POLICY } from '../../../intelligence/warmingPacing.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import type { EmailJob, IpPoolType } from '../../../types.js';
 import type { MtaConfig } from '../../../config.js';
+import { initializePools, selectIpWithLease, setIpPoolBlock } from '../../../scaling/ipPool.js';
 import { makeCtxWithIp, makeDestination } from '../../../__tests__/helpers/dispatchCtx.js';
 import { createOwlatJob } from '../../../__tests__/helpers/fixtures.js';
 
 const IP = '10.0.0.7';
+const OTHER_IP = '10.0.0.8';
 const UTC_DATE = '2026-07-27';
 
 function makeCtx(
@@ -44,10 +47,12 @@ function makeCtx(
 		destination: makeDestination({ providerKey: options.providerKey ?? 'other' }),
 		pool,
 		ip: IP,
+		eligibilityGeneration,
 	});
 }
 
 let deps: PhaseDeps;
+let eligibilityGeneration: number;
 let redis: RealRedis;
 
 beforeEach(async () => {
@@ -57,8 +62,27 @@ beforeEach(async () => {
 	vi.setSystemTime(new Date(`${UTC_DATE}T00:10:00.000Z`));
 	redis = new Redis() as unknown as RealRedis;
 	await redis.flushall();
-	deps = { redis, config: {} as MtaConfig };
+	await usePool([IP]);
 });
+
+/** One pool for both kinds of mail, with every IP eligible. */
+async function usePool(ips: string[]): Promise<void> {
+	const ipPools = { transactional: ips, campaign: ips };
+	for (const ip of ips) await redis.hset(`mta:fcrdns:${ip}`, 'verdict', 'pass', 'checkedAt', '1');
+	await initializePools(redis, ipPools);
+	eligibilityGeneration = (await selectIpWithLease(redis, 'campaign', ipPools, IP))!
+		.eligibilityGeneration;
+	deps = { redis, config: { ipPools } as MtaConfig };
+}
+
+/** Governed mail as routing hands it over: a lease on `IP`, and a way back. */
+function makeGovernedCtx(options: Parameters<typeof makeCtx>[0] = {}): CtxWithIp {
+	const ctx = makeCtx(options);
+	ctx.job.routingReentryToken = 'reentry-token';
+	return ctx;
+}
+
+const SPENT = { allowed: false, sentToday: 50, dailyCap: 50 };
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -195,6 +219,86 @@ describe('warmingCapPhase', () => {
 		hmget.mockRestore();
 	});
 
+	it('holds a governed attempt until the next cap window when the daily cap is spent', async () => {
+		vi.mocked(warming.checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
+		const ctx = makeGovernedCtx({ pool: 'campaign' });
+
+		const out = await warmingCapPhase.run(deps, ctx);
+
+		expect(out).toMatchObject({ kind: 'defer', delayMs: capDeferDelayMs(Date.now()) });
+	});
+
+	it('hands a governed attempt back to routing when its reservation is gone', async () => {
+		vi.mocked(warming.ensureWarmingReservation).mockResolvedValueOnce({ allowed: false });
+		const ctx = makeGovernedCtx({ pool: 'campaign' });
+		ctx.job.routingLease = {
+			token: 'lease-1',
+			destinationProvider: 'other',
+			probe: false,
+			ip: ctx.ip,
+			warmingReservation: {
+				ip: ctx.ip,
+				messageId: ctx.job.messageId,
+				utcDate: UTC_DATE,
+				expiresAt: Date.now() - 1,
+			},
+		};
+
+		expect((await warmingCapPhase.run(deps, ctx)).kind).toBe('routing_reentry');
+	});
+
+	it('hands a governed attempt back to routing when its IP was blocked while it waited', async () => {
+		vi.mocked(warming.checkCap).mockResolvedValue(SPENT);
+		await setIpPoolBlock(redis, IP, 'dnsbl', true);
+
+		const out = await warmingCapPhase.run(deps, makeGovernedCtx({ pool: 'campaign' }));
+
+		expect(out.kind).toBe('routing_reentry');
+	});
+
+	describe('with a second IP in the pool', () => {
+		beforeEach(async () => {
+			await usePool([IP, OTHER_IP]);
+			vi.mocked(warming.checkCap).mockImplementation(async (_redis, ip) =>
+				ip === IP ? SPENT : { allowed: true, sentToday: 0, dailyCap: Infinity }
+			);
+		});
+
+		it('sends at once from the one that has room', async () => {
+			const out = await warmingCapPhase.run(deps, makeGovernedCtx());
+
+			expect(out).toMatchObject({ kind: 'continue', ctx: { ip: OTHER_IP } });
+		});
+
+		it('waits for a throttle slot on that IP instead of the next cap window', async () => {
+			vi.spyOn(domainThrottle, 'acquireSlot').mockResolvedValueOnce(false);
+
+			const out = await warmingCapPhase.run(deps, makeGovernedCtx());
+
+			expect(out).toMatchObject({ kind: 'defer', delayMs: 5_000 });
+			expect(domainThrottle.acquireSlot).toHaveBeenCalledWith(
+				redis,
+				OTHER_IP,
+				'example.com',
+				'other'
+			);
+		});
+
+		it('waits when no IP has room, the other is blocked, or the sender has its own IP', async () => {
+			const heldUntilNextWindow = { kind: 'defer', delayMs: capDeferDelayMs(Date.now()) };
+			expect(
+				await warmingCapPhase.run(deps, { ...makeGovernedCtx(), dedicatedIp: IP })
+			).toMatchObject(heldUntilNextWindow);
+
+			await setIpPoolBlock(redis, OTHER_IP, 'dnsbl', true);
+			expect(await warmingCapPhase.run(deps, makeGovernedCtx())).toMatchObject(heldUntilNextWindow);
+
+			await setIpPoolBlock(redis, OTHER_IP, 'dnsbl', false);
+			vi.mocked(warming.checkCap).mockResolvedValue(SPENT);
+			expect(await warmingCapPhase.run(deps, makeGovernedCtx())).toMatchObject(heldUntilNextWindow);
+		});
+	});
+
 	describe('gate 2 — the per-(IP x mailbox provider) cap', () => {
 		beforeEach(async () => {
 			await redis.hset(warmingProviderStateKey(IP, 'microsoft'), {
@@ -227,13 +331,10 @@ describe('warmingCapPhase', () => {
 			expect(out.kind).toBe('continue');
 		});
 
-		it('routes a governed attempt back to routing instead of deferring it', async () => {
-			const ctx = makeCtx({ providerKey: 'microsoft' });
-			ctx.job.routingReentryToken = 'reentry-token';
+		it('holds a governed attempt here, where the wait spends none of its routing attempts', async () => {
+			const out = await warmingCapPhase.run(deps, makeGovernedCtx({ providerKey: 'microsoft' }));
 
-			const out = await warmingCapPhase.run(deps, ctx);
-
-			expect(out.kind).toBe('routing_reentry');
+			expect(out).toMatchObject({ kind: 'defer', delayMs: capDeferDelayMs(Date.now()) });
 		});
 	});
 
@@ -253,6 +354,21 @@ describe('warmingCapPhase', () => {
 			expect(out.delayMs).toBeGreaterThanOrEqual(INTRADAY_PACING_POLICY.minimumPacingRetryDelayMs);
 			expect(out.delayMs).toBeLessThanOrEqual(INTRADAY_PACING_POLICY.maximumPacingRetryDelayMs);
 			expect(out.reason).toContain('Intraday pacing');
+		});
+
+		it('holds a governed burst ahead of the curve for the pacing delay', async () => {
+			vi.mocked(warming.checkCap).mockResolvedValue({
+				allowed: true,
+				sentToday: 100,
+				dailyCap: 200,
+			});
+			await redis.set(warmingBulkDailyKey(IP, UTC_DATE), '100');
+			const out = await warmingCapPhase.run(deps, makeGovernedCtx({ pool: 'campaign' }));
+
+			expect(out).toMatchObject({
+				kind: 'defer',
+				reason: expect.stringContaining('Intraday pacing'),
+			});
 		});
 
 		it('does NOT stretch a small campaign on an IP that already sent transactional volume', async () => {

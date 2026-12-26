@@ -65,8 +65,8 @@ describe('CampaignSendPlanLine — when it renders at all', () => {
 
 	it('is present from the FIRST hop, before anything has been enqueued', () => {
 		const text = render(progress({ enqueued: 0 })).text();
-		expect(text).toContain('Sending over 4 days');
-		expect(text).toContain('day 1 of 4');
+		expect(text).toContain('Sending over about 4 days');
+		expect(text).toContain('day 1 of about 4');
 	});
 });
 
@@ -93,6 +93,9 @@ describe('CampaignSendPlanLine — it says the quiet part', () => {
 	it('renders a BOUNDED audience count as the floor it is', () => {
 		const text = render(progress({ total: 1_500, isTotalLowerBound: true })).text();
 		expect(text).toContain(`of at least ${n(1_500)}`);
+		// The length was planned from that floor, so it is one as well.
+		expect(text).toContain('Sending over at least 4 days');
+		expect(text).toContain('day 1 of at least 4');
 	});
 
 	it('quotes no denominator at all when there is none', () => {

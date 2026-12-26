@@ -14,9 +14,12 @@
  */
 
 import { v } from 'convex/values';
-import { internalQuery } from '../_generated/server';
+import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import type { Doc, Id } from '../_generated/dataModel';
+import { internalQuery, type QueryCtx } from '../_generated/server';
 import { campaignsQuery } from './_helpers';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
+import type { WarmingCapacityProjection } from '../delivery/warmingCapacity';
 import { audienceValidator } from './audience';
 import { countAudience } from './audienceCandidates';
 import { totalPlannableCapacity } from './capacityPlan';
@@ -31,6 +34,16 @@ import { getLive } from '../lib/softDelete';
  * loud rather than rounding into a promise.
  */
 const PLAN_AUDIENCE_DOCUMENT_BUDGET = 3_000;
+
+/**
+ * Waiting sends one hop may read to size what earlier days left behind. More
+ * than this are waiting only on a deployment whose cap is far larger, where the
+ * count then takes less off the day's slice than it could.
+ */
+const CARRIED_OVER_READ_LIMIT = 4_000;
+
+/** Walks in flight the campaign list reads its day-of-N from. */
+const LISTED_PLAN_LIMIT = 50;
 
 interface SendPlanCapacity {
 	readonly capacityByDay: number[];
@@ -55,6 +68,8 @@ interface SendPlanCapacity {
 	 * walk, exactly as this module's own doc claims.
 	 */
 	readonly isPlannedTotalCounted: boolean;
+	/** Waiting mail that takes part of today's slice (`countCarriedOverFor`). */
+	readonly carriedOver?: number;
 }
 
 export const getSendPlanCapacity = internalQuery({
@@ -62,9 +77,13 @@ export const getSendPlanCapacity = internalQuery({
 		audience: audienceValidator,
 		/** Skip the audience count once the walk already has a denominator. */
 		countAudienceSize: v.boolean(),
+		/** The campaign whose waiting mail to count, on the first hop of a new day. */
+		countCarriedOverFor: v.optional(v.id('campaigns')),
+		/** The hop's clock, so the capacity is of the day the hop plans. */
+		now: v.optional(v.number()),
 	},
 	handler: async (ctx, args): Promise<SendPlanCapacity> => {
-		const now = Date.now();
+		const now = args.now ?? Date.now();
 		// THE PACED PROJECTION, from the ONE place that derives it
 		// (`delivery/pacedWarmingCapacity.ts`). The binding pre-flight and the
 		// operator-facing send estimate read the SAME function, so none of the three
@@ -99,17 +118,32 @@ export const getSendPlanCapacity = internalQuery({
 		// NO PROJECTION IS NOT A ZERO PROJECTION. An empty array is the planner's
 		// "unknown capacity" reading and imposes no budget at all.
 		const projection = await loadPacedWarmingCapacity(ctx, { now });
-		const capacityByDay = projection === null ? [] : projection.byDay;
+		// Every walk in flight fills its slice at the same midnight, so each one takes
+		// its share of the day: a whole day's cap each would queue mail faster than
+		// it can go out, until the oldest reaches its delivery deadline.
+		const walks = projection === null ? 1 : await countActiveWalks(ctx);
+		const capacityByDay = (projection?.byDay ?? []).map((cap) => Math.ceil(cap / walks));
+		const carried =
+			projection === null || args.countCarriedOverFor === undefined
+				? {}
+				: {
+						carriedOver: await countWaitingSends(ctx, args.countCarriedOverFor, {
+							projection,
+							walks,
+							now,
+						}),
+					};
 		if (projection === null || !args.countAudienceSize) {
 			return {
 				capacityByDay,
+				...carried,
 				plannedTotal: null,
 				isPlannedTotalLowerBound: false,
 				isPlannedTotalCounted: false,
 			};
 		}
 		const counted = await countAudience(ctx, args.audience, {
-			ceiling: totalPlannableCapacity(capacityByDay) + 1,
+			ceiling: totalPlannableCapacity(projection.byDay) + 1,
 			documentBudget: PLAN_AUDIENCE_DOCUMENT_BUDGET,
 		});
 		// `suppression_truncated` is an OVER-count: it bounds the audience in
@@ -123,6 +157,7 @@ export const getSendPlanCapacity = internalQuery({
 		if (counted.completeness === 'suppression_truncated') {
 			return {
 				capacityByDay,
+				...carried,
 				plannedTotal: null,
 				isPlannedTotalLowerBound: false,
 				isPlannedTotalCounted: true,
@@ -130,12 +165,60 @@ export const getSendPlanCapacity = internalQuery({
 		}
 		return {
 			capacityByDay,
+			...carried,
 			plannedTotal: counted.eligible,
 			isPlannedTotalLowerBound: counted.completeness !== 'exact',
 			isPlannedTotalCounted: true,
 		};
 	},
 });
+
+/** Campaigns whose audience is still being queued; one that is held takes no share. */
+async function countActiveWalks(ctx: QueryCtx): Promise<number> {
+	const jobs = await ctx.db
+		.query('campaignSendJobs')
+		.withIndex('by_phase_updatedAt', (q) => q.eq('phase', 'resolving'))
+		.order('desc')
+		.take(LISTED_PLAN_LIMIT);
+	const campaigns = await Promise.all(
+		jobs.filter((job) => job.holdStartedAt === undefined).map((job) => ctx.db.get(job.campaignId))
+	);
+	// A cancelled campaign leaves its job behind as it was.
+	return Math.max(1, campaigns.filter((campaign) => campaign?.status === 'sending').length);
+}
+
+/**
+ * Mail that already has a claim on this walk's part of today: its own sends that
+ * no transport has reported on yet, or its share of every campaign's, whichever
+ * is more. A send past its delivery deadline can no longer go out, so a row that
+ * lost its completion takes no capacity.
+ */
+async function countWaitingSends(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>,
+	today: {
+		readonly projection: WarmingCapacityProjection;
+		readonly walks: number;
+		readonly now: number;
+	}
+): Promise<number> {
+	const limit = Math.min(CARRIED_OVER_READ_LIMIT, today.projection.byDay[0] ?? 0);
+	const [own, all] = await Promise.all([
+		ctx.db
+			.query('emailSends')
+			.withIndex('by_campaign_and_status', (q) =>
+				q.eq('campaignId', campaignId).eq('status', 'queued')
+			)
+			.take(limit),
+		ctx.db
+			.query('emailSends')
+			.withIndex('by_status_first_attempt', (q) =>
+				q.eq('status', 'queued').gt('firstAttemptAt', today.now - GOVERNED_MTA_MAX_MESSAGE_AGE_MS)
+			)
+			.take(limit),
+	]);
+	return Math.max(own.length, Math.ceil(all.length / today.walks));
+}
 
 /**
  * THE PROGRESS LINE — "Sending over 4 days · day 1 of 4 · 5 000 of 20 000".
@@ -159,17 +242,45 @@ export const getCampaignSendPlan = campaignsQuery({
 			.withIndex('by_campaign', (q) => q.eq('campaignId', args.campaignId))
 			.first();
 		if (!job || job.phase !== 'resolving') return null;
-		return campaignSendPlanProgress({
-			plan: {
-				planDayKey: job.planDayKey,
-				enqueuedToday: job.enqueuedToday,
-				planDayIndex: job.planDayIndex,
-				planTotalDays: job.planTotalDays,
-				isPlanTruncated: job.isPlanTruncated,
-				plannedTotal: job.plannedTotal,
-				isPlannedTotalLowerBound: job.isPlannedTotalLowerBound,
-			},
-			enqueuedCount: job.enqueuedCount,
-		});
+		return progressOf(job);
 	},
 });
+
+/**
+ * The same progress for every multi-day send in flight, for the campaign list.
+ * Newest first, so walks parked for the next cap window (their `updatedAt` is
+ * the resume instant) are inside the limit before same-day ones.
+ */
+// all-members: the campaign list shows these beside the statuses every member sees.
+export const listCampaignSendPlans = campaignsQuery({
+	args: {},
+	handler: async (ctx) => {
+		const jobs = await ctx.db
+			.query('campaignSendJobs')
+			.withIndex('by_phase_updatedAt', (q) => q.eq('phase', 'resolving'))
+			.order('desc')
+			.take(LISTED_PLAN_LIMIT);
+		const plans: Array<CampaignSendPlanProgress & { campaignId: Id<'campaigns'> }> = [];
+		for (const job of jobs) {
+			const progress = progressOf(job);
+			if (!progress.isMultiDay || !(await getLive(ctx, job.campaignId))) continue;
+			plans.push({ campaignId: job.campaignId, ...progress });
+		}
+		return plans;
+	},
+});
+
+function progressOf(job: Doc<'campaignSendJobs'>): CampaignSendPlanProgress {
+	return campaignSendPlanProgress({
+		plan: {
+			planDayKey: job.planDayKey,
+			enqueuedToday: job.enqueuedToday,
+			planDayIndex: job.planDayIndex,
+			planTotalDays: job.planTotalDays,
+			isPlanTruncated: job.isPlanTruncated,
+			plannedTotal: job.plannedTotal,
+			isPlannedTotalLowerBound: job.isPlannedTotalLowerBound,
+		},
+		enqueuedCount: job.enqueuedCount,
+	});
+}

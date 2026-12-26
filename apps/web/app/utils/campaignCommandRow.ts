@@ -5,6 +5,7 @@
  */
 import type { api } from '@owlat/api';
 import type { FunctionReturnType } from 'convex/server';
+import type { SendPlanDays } from '~/lib/campaignSendPlan';
 import type { CampaignAttentionReason } from '~/utils/campaignAttention';
 import type { IconComponent } from '@coolicons/vue';
 
@@ -51,4 +52,6 @@ export interface DecoratedRow {
 	variantB: number | null;
 	/** Variant open-rate mini-trend for A/B sends; empty ⇒ sparkline hidden. */
 	spark: number[];
+	/** Where a send that runs over several days stands; null for any other row. */
+	sendPlan: SendPlanDays | null;
 }

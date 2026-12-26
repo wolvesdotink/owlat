@@ -1322,7 +1322,10 @@ describe('Campaign send walker — stuck-walk watchdog (redriveStuckSendJobs)', 
 describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 	const DAY_MS = 24 * 60 * 60 * 1000;
 
-	/** One active, day-1 campaign IP with `dailyCap` sends left today. */
+	/**
+	 * One active, day-1 campaign IP with `dailyCap` sends left today. Mail queued
+	 * before it has gone out: what still waits would come off today's slice.
+	 */
 	async function seedCapacity(t: TestConvex<typeof schema>, dailyCap: number) {
 		await t.run(async (ctx) => {
 			const existing = await ctx.db.query('warmingState').first();
@@ -1348,6 +1351,11 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			};
 			if (existing) await ctx.db.patch(existing._id, row);
 			else await ctx.db.insert('warmingState', row);
+			for (const send of await ctx.db.query('emailSends').collect()) {
+				if (send.status === 'queued') {
+					await ctx.db.patch(send._id, { status: 'sent', sentAt: Date.now() });
+				}
+			}
 		});
 	}
 
@@ -1536,12 +1544,13 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 
 	it('handles a capacity change mid-plan: the plan re-shortens and the walk finishes', async () => {
 		const t = convexTest(schema, modules);
-		const data = await setupWalker(t, 6);
+		// Two on day one, 100 on day two, the rest on day three.
+		const data = await setupWalker(t, 110);
 		await seedCapacity(t, 2);
 		await t.action(internal.campaigns.send.startCampaignSend, { campaignId: data.campaignId });
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
 		const longPlan = (await getJob(t, data.campaignId))?.planTotalDays ?? 0;
-		expect(longPlan).toBeGreaterThan(1);
+		expect(longPlan).toBe(3);
 
 		// An IP joins the pool the next day: the remainder now fits in one day.
 		vi.setSystemTime(new Date(Date.now() + DAY_MS));
@@ -1550,8 +1559,8 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 
 		const job = await getJob(t, data.campaignId);
 		expect(job?.phase).toBe('done');
-		expect(job?.planTotalDays).toBeLessThan(longPlan);
-		expect(await countSends(t, data.campaignId)).toBe(6);
+		expect(job?.planTotalDays).toBe(2);
+		expect(await countSends(t, data.campaignId)).toBe(110);
 	});
 
 	it('with NO warming state at all the walk is exactly the shipped single-day one', async () => {
@@ -1732,11 +1741,12 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			return await t.run(async (ctx) => {
 				const sends = await ctx.db
 					.query('emailSends')
-					.withIndex('by_campaign_and_status', (q) =>
-						q.eq('campaignId', campaignId).eq('status', 'queued')
-					)
+					.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
 					.collect();
-				return sends.map((send) => String(send.contactId));
+				// `complain` adds its own rows, which are not the walk's.
+				return sends
+					.filter((send) => send.status !== 'complained')
+					.map((send) => String(send.contactId));
 			});
 		}
 

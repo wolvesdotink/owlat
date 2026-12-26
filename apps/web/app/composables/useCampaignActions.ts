@@ -106,6 +106,9 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 		label: () => t('shared.useCampaignActions.operations.disableABTest'),
 	});
 
+	// Which action a refusal answers, so accepting its plan repeats that one.
+	let lastAttempt: 'send' | 'schedule' = 'send';
+
 	// State
 	const isSaving = ref(false);
 	const saveError = ref('');
@@ -202,8 +205,9 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 	// scheduled campaign anybody can call back (CampaignsUndoSendToast, mounted
 	// on the report this lands on). The server contract is untouched — the same
 	// `schedule` mutation, the same pre-flight, the same cancel path.
-	const executeSendNow = async () => {
+	const executeSendNow = async (sendOverDays: boolean) => {
 		if (!campaignId.value) return;
+		lastAttempt = 'send';
 
 		isSaving.value = true;
 		saveError.value = '';
@@ -228,6 +232,7 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 					// Staggering by recipient timezone is a scheduling choice; an
 					// immediate send is not one, whatever the form's toggle says.
 					useRecipientTimezone: false,
+					...(sendOverDays ? { sendOverDays } : {}),
 				});
 				if (!scheduled.ok) return false;
 
@@ -249,22 +254,27 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 		}
 	};
 
-	const handleSendNow = async () => {
+	const submitSendNow = async (sendOverDays: boolean) => {
 		if (!validateForm() || !campaignId.value) return;
-		await executeSendNow();
+		await executeSendNow(sendOverDays);
 	};
+	const handleSendNow = () => submitSendNow(false);
 
 	// Schedule
 	// `startsAt` is passed in rather than read off `scheduledStartAt` so the
 	// persisted instant is the one `handleSchedule` validated against a LIVE
 	// clock at click time.
-	const executeSchedule = async (startsAt: number) => {
+	const executeSchedule = async (startsAt: number, sendOverDays: boolean) => {
 		if (!campaignId.value) return;
+		lastAttempt = 'schedule';
 
 		// Only the wall-clock hour/minute is read off this Date; the persisted
 		// instant is `startsAt` itself.
 		const scheduledDateTime = new Date(startsAt);
-		const timingArgs = sendTimingScheduleArgs(sendTiming.value, scheduledDateTime);
+		const startArgs = {
+			...sendTimingScheduleArgs(sendTiming.value, scheduledDateTime),
+			...(sendOverDays ? { sendOverDays } : {}),
+		};
 
 		isSaving.value = true;
 		saveError.value = '';
@@ -278,7 +288,7 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 					const result = await scheduleCampaign({
 						campaignId: campaignId.value,
 						scheduledAt: scheduledDateTime.getTime(),
-						...timingArgs,
+						...startArgs,
 					});
 					return result.ok;
 				}
@@ -287,7 +297,7 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 					const result = await rescheduleCampaign({
 						campaignId: campaignId.value,
 						scheduledAt: scheduledDateTime.getTime(),
-						...timingArgs,
+						...startArgs,
 					});
 					return result.ok;
 				}
@@ -314,7 +324,7 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 		}
 	};
 
-	const handleSchedule = async () => {
+	const submitSchedule = async (sendOverDays: boolean) => {
 		if (!validateForm() || !campaignId.value) return;
 
 		if (!scheduledDate.value || !scheduledTime.value) {
@@ -331,8 +341,17 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 			return;
 		}
 
-		await executeSchedule(startsAt);
+		await executeSchedule(startsAt, sendOverDays);
 	};
+	const handleSchedule = () => submitSchedule(false);
+
+	/**
+	 * Take the multi-day plan a capacity refusal offered: the refused action
+	 * again, with the operator's agreement to spread it over several days. The
+	 * agreement holds for this one attempt and is not stored.
+	 */
+	const acceptCapacityPlan = () =>
+		lastAttempt === 'send' ? submitSendNow(true) : submitSchedule(true);
 
 	// Unschedule
 	const handleUnschedule = async () => {
@@ -392,6 +411,7 @@ export function useCampaignActions(options: CampaignActionsOptions) {
 		handleBack,
 		capacitySchedule,
 		dismissCapacitySchedule,
+		acceptCapacityPlan,
 		sendRefusal,
 	};
 }

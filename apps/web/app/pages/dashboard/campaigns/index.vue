@@ -137,6 +137,12 @@ const {
 	refetch: refetchAttention,
 } = useOrganizationQuery(api.campaigns.organization.listAttentionCandidates);
 
+// Asked only while a listed campaign is sending, the one state that shows it.
+const { data: sendPlans } = useOrganizationQuery(
+	api.campaigns.sendPlanQueries.listCampaignSendPlans,
+	() => (rows.value?.some((campaign) => campaign.status === 'sending') ? {} : undefined)
+);
+
 const canLoadMore = computed(() => paginationStatus.value === 'CanLoadMore');
 const isLoadingMore = computed(() => paginationStatus.value === 'LoadingMore');
 // "All campaigns loaded" closes a list someone paged through; when everything
@@ -155,6 +161,7 @@ function handleLoadMore() {
 const { attentionRows, attentionCount, browseRows } = useCampaignCommandRows({
 	rows: () => rows.value,
 	attentionCandidates: () => attentionCandidates.value,
+	sendPlans: () => sendPlans.value,
 	search: () => debouncedSearch.value,
 });
 

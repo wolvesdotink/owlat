@@ -1415,20 +1415,29 @@
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",
-				"dayOf": "Tag {day} von {totalDays}",
+				"dayOf": {
+					"about": "Tag {day} von etwa {totalDays}",
+					"atLeast": "Tag {day} von mindestens {totalDays}",
+					"moreThan": "Tag {day} von mehr als {totalDays}"
+				},
 				"enqueuedOfTotal": "{enqueued} von {total}",
 				"enqueuedSent": "{enqueued} gesendet",
-				"headline": "Versand über {days} Tage",
-				"headlineTruncated": "Versand über mehr als {days} Tage"
+				"headline": {
+					"about": "Versand über etwa {days} Tage",
+					"atLeast": "Versand über mindestens {days} Tage",
+					"moreThan": "Versand über mehr als {days} Tage"
+				}
 			},
 			"capacitySchedulePanel": {
 				"changeSendOptions": "Versandoptionen ändern",
-				"escape": "Um jetzt zu starten, verkleinere die Zielgruppe. Um die gesamte Zielgruppe zu behalten, plane die Kampagne für ein späteres Datum — sie wird dann an der größeren Kapazität gemessen, die du bis dahin hast.",
-				"intro": "Deine Versandkapazität wärmt sich noch auf, daher wird diese Zielgruppe über mehrere Tage verteilt statt auf einmal angeschrieben.",
+				"escape": "Du kannst auch die Zielgruppe verkleinern oder die Kampagne für ein späteres Datum planen, wenn deine Kapazität größer ist.",
+				"intro": "Deine Versandkapazität wärmt sich noch auf, daher kann diese Zielgruppe nicht auf einmal erreicht werden.",
 				"moreDays": "+{n} weiterer Tag | +{n} weitere Tage",
 				"recipients": "{count} Empfänger",
-				"truncated": "Nur die ersten {covered} Empfänger konnten mit deiner aktuellen Kapazität eingeplant werden. Verkleinere die Zielgruppe oder versende in Etappen.",
-				"underCounted": "Diese Zielgruppe ist größer, als wir sie genau gezählt haben, daher ist der Plan oben eine Untergrenze — der tatsächliche Versand kann länger dauern."
+				"truncated": "Nur die ersten {covered} Empfänger konnten mit deiner aktuellen Kapazität eingeplant werden, daher kann diese Kampagne noch nicht an alle gesendet werden.",
+				"underCounted": "Diese Zielgruppe ist größer, als wir genau zählen konnten, daher kann der Versand länger dauern als hier gezeigt.",
+				"preview": "Wenn du die Kampagne sendest oder planst, kannst du sie über diese Tage verteilen.",
+				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn nicht mehr abbrechen."
 			},
 			"changedSinceLastSend": {
 				"changed": "Geändert seit dem letzten Versand ({time})",
@@ -1454,7 +1463,12 @@
 					"variantsEven": "Die Varianten liegen gleichauf",
 					"sentAt": "Gesendet {at}",
 					"pausedComplaints": "{count} Spam-Beschwerden bei {sent} Nachrichten",
-					"pausedRefusals": "{count} von {sent} Nachrichten von der Adresse abgelehnt"
+					"pausedRefusals": "{count} von {sent} Nachrichten von der Adresse abgelehnt",
+					"sendingDay": {
+						"about": "Tag {day} von etwa {totalDays}",
+						"atLeast": "Tag {day} von mindestens {totalDays}",
+						"moreThan": "Tag {day} von mehr als {totalDays}"
+					}
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -16336,17 +16350,27 @@
 		"campaignCapacityRefusal": {
 			"finish": {
 				"earliest": "Alle sind frühestens bis {day} erreicht.",
-				"exact": "Alle sind bis {day} erreicht."
+				"exact": "Alle sollten bis {day} erreicht sein."
 			},
 			"headline": {
 				"atLeast": {
-					"one": "Versand über mindestens {days} Tag",
-					"other": "Versand über mindestens {days} Tage"
+					"one": "Dieser Versand dauert mindestens {days} Tag",
+					"other": "Dieser Versand dauert mindestens {days} Tage"
 				},
-				"moreThan": "Versand über mehr als {days} Tage",
+				"moreThan": "Dieser Versand dauert mehr als {days} Tage",
 				"over": {
-					"one": "Versand über {days} Tag",
-					"other": "Versand über {days} Tage"
+					"one": "Dieser Versand dauert etwa {days} Tag",
+					"other": "Dieser Versand dauert etwa {days} Tage"
+				}
+			},
+			"accept": {
+				"atLeast": {
+					"one": "Über mindestens {days} Tag senden",
+					"other": "Über mindestens {days} Tage senden"
+				},
+				"over": {
+					"one": "Über etwa {days} Tag senden",
+					"other": "Über etwa {days} Tage senden"
 				}
 			}
 		},

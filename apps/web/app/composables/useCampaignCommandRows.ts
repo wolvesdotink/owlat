@@ -8,6 +8,7 @@
  * `components/campaigns/CommandRow.vue` renders).
  */
 import { CAMPAIGN_ATTENTION_DISPLAY, classifyCampaignAttention } from '~/utils/campaignAttention';
+import type { SendPlanDays } from '~/lib/campaignSendPlan';
 import type { CampaignRowFields, DecoratedRow } from '~/utils/campaignCommandRow';
 import { useCampaignStatusBadge } from '~/composables/useCampaignStatusBadge';
 
@@ -21,6 +22,8 @@ export interface CampaignCommandRowSources {
 	rows: () => readonly CampaignRowFields[] | undefined;
 	/** The bounded org-wide scan of campaigns that MIGHT need attention. */
 	attentionCandidates: () => readonly CampaignRowFields[] | undefined;
+	/** The sends in flight that run over several days. */
+	sendPlans: () => readonly (SendPlanDays & { campaignId: string })[] | undefined;
 	/** The debounced, trimmed search query. */
 	search: () => string;
 }
@@ -32,6 +35,10 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 		if (!denom || denom <= 0) return null;
 		return ((numer ?? 0) / denom) * 100;
 	}
+
+	const planByCampaign = computed(
+		() => new Map((sources.sendPlans() ?? []).map((plan) => [plan.campaignId, plan]))
+	);
 
 	function decorate(campaign: CampaignRowFields): DecoratedRow {
 		const attention = classifyCampaignAttention({
@@ -67,6 +74,7 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 			variantA,
 			variantB,
 			spark,
+			sendPlan: planByCampaign.value.get(campaign._id) ?? null,
 		};
 	}
 

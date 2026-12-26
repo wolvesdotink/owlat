@@ -93,6 +93,7 @@ const {
 	handleBack,
 	capacitySchedule,
 	dismissCapacitySchedule,
+	acceptCapacityPlan,
 	sendRefusal,
 
 	// Helpers
@@ -411,10 +412,11 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 						:warming="warmingOverview.warming"
 						:readiness="sendingReadiness"
 						:capacity-plan="shownCapacityPlan"
-						:capacity-dismissible="Boolean(capacitySchedule)"
+						:capacity-refused="Boolean(capacitySchedule)"
 						:send-estimate="sendEstimate"
 						:audience-size="exactAudienceSize"
 						@dismiss-capacity="dismissCapacitySchedule"
+						@accept-capacity="acceptCapacityPlan"
 					/>
 
 					<!-- Sending readiness, immediately above the send/schedule buttons: the

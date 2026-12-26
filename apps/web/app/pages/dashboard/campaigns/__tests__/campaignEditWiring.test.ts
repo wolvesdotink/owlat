@@ -9,8 +9,8 @@
  * the page wrote and called.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises } from '@vue/test-utils';
-import { defineComponent, h, ref, type Ref } from 'vue';
+import { flushPromises, type VueWrapper } from '@vue/test-utils';
+import { defineComponent, h, nextTick, ref, type Ref } from 'vue';
 import { getFunctionName, type FunctionReference } from 'convex/server';
 import CampaignEditPage from '../[id]/edit.vue';
 import { installNuxtStubs, mountDashboardPage, queryResult } from '~/__tests__/a11y';
@@ -77,6 +77,7 @@ function makeForm(campaign: Record<string, unknown> | null) {
 		handleBack: vi.fn(),
 		capacitySchedule: ref(null),
 		dismissCapacitySchedule: vi.fn(),
+		acceptCapacityPlan: vi.fn(() => Promise.resolve()),
 		sendRefusal: ref<CampaignRefusal | null>(null),
 		formatDate: (date: string, time: string) => `on ${date} at ${time}`,
 		getMinScheduleDate: () => '2026-03-10',
@@ -365,7 +366,42 @@ describe('campaign editor wiring', () => {
 			{ _id: 'campaign_1', name: 'Spring launch', status: 'draft' },
 			{ capacitySchedule: ref(plan) as Form['capacitySchedule'] }
 		);
-		expect(wrapper.find('campaigns-capacity-schedule-panel-stub').attributes('role')).toBe('alert');
+		const panel = wrapper.findComponent('campaigns-capacity-schedule-panel-stub');
+		expect(panel.attributes('role')).toBe('alert');
+
+		(panel as VueWrapper).vm.$emit('accept');
+		expect(form.acceptCapacityPlan).toHaveBeenCalledTimes(1);
+
+		// A different audience is a different question: the plan is not there to accept.
+		form.audience.value = { kind: 'topic', topicId: 'topic_1' };
+		await nextTick();
+		expect(form.capacitySchedule.value).not.toBeNull();
+		form.audience.value = { kind: 'topic', topicId: 'topic_2' };
+		await nextTick();
+		expect(form.capacitySchedule.value).toBeNull();
+	});
+
+	it('offers the plan and shows the warm-up when campaign mail borrows an IP that is still warming', () => {
+		// The phase covers the campaign IPs only, so it reads `graduated` while the
+		// borrowed transactional IP still holds the campaign to a daily cap.
+		warming = { phase: 'graduated', ips: [{ currentDay: 3 }], totalDailyCap: 0, totalSentToday: 0 };
+		readiness = { capped: true, today: 200, growsTo: 700, growsAt: null };
+		const wrapper = mountPage(
+			{ _id: 'campaign_1', name: 'Spring launch', status: 'draft' },
+			{
+				capacitySchedule: ref({
+					days: 3,
+					slices: [200, 200, 200],
+					finishesAt: Date.UTC(2026, 2, 13),
+					covered: 600,
+					truncated: false,
+					audienceUnderCounted: false,
+				}) as Form['capacitySchedule'],
+			}
+		);
+
+		expect(wrapper.findComponent('campaigns-capacity-schedule-panel-stub').exists()).toBe(true);
+		expect(wrapper.find('[data-testid="warmup-remaining-today"]').text()).toBe('200 emails');
 	});
 
 	it('quotes no remaining figure the send gate does not stand behind', () => {

@@ -5,7 +5,9 @@
  *   - the panel is informational, not the error treatment
  *   - a truncated enumeration never renders a finish date
  *   - an under-counted audience is presented as a floor
- *   - the escape that actually works today (schedule it later) is named
+ *   - a refused send can be accepted as it stands, and the other ways out (a
+ *     smaller audience, a later start) are named
+ *   - a truncated plan is never offered, because the send gate refuses it
  *   - every date is rendered in UTC, off the plan's own anchor: `finishesAt` is
  *     the EXCLUSIVE end of the last sliced day, and the slices are anchored on
  *     the SEND START rather than on `now`, so neither the viewer's timezone nor
@@ -71,7 +73,7 @@ function mountPanel(
 describe('CapacitySchedulePanel', () => {
 	it('renders the schedule as an offer, not an error', () => {
 		const wrapper = mountPanel();
-		expect(flat(wrapper.text())).toContain('Sending over 5 days');
+		expect(flat(wrapper.text())).toContain('This send takes about 5 days');
 		// Informational palette, never the error one — the whole point of the panel.
 		const html = wrapper.html();
 		expect(html).not.toContain('text-error');
@@ -108,7 +110,7 @@ describe('CapacitySchedulePanel', () => {
 	it('closes the half-open finish interval once, at the render boundary', () => {
 		// `finishesAt` is Jan 10 00:00 UTC — the midnight that STARTS the day AFTER
 		// the last sending day. Quoting it verbatim would promise Jan 10.
-		expect(flat(mountPanel().text())).toContain('Everyone is reached by Friday, January 9');
+		expect(flat(mountPanel().text())).toContain('Everyone should be reached by Friday, January 9');
 	});
 
 	it('labels "Today" off the SEND START, not off now', () => {
@@ -126,33 +128,33 @@ describe('CapacitySchedulePanel', () => {
 		expect(flat(items[5]?.text() ?? '')).toContain('+3 more days');
 	});
 
-	it('names the escape that works today — schedule it for later', () => {
+	it('names the other way to reach everyone: a later start', () => {
 		expect(flat(mountPanel().text())).toContain('schedule the campaign for a later date');
 	});
 
 	it('never quotes a finish date for a truncated enumeration', () => {
 		const wrapper = mountPanel({ truncated: true });
-		expect(flat(wrapper.text())).toContain('Sending over more than 5 days');
-		expect(flat(wrapper.text())).not.toContain('Everyone is reached by');
+		expect(flat(wrapper.text())).toContain('This send takes more than 5 days');
+		expect(flat(wrapper.text())).not.toContain('reached by');
 		expect(flat(wrapper.text())).toContain('600');
 	});
 
 	it('presents an under-counted audience as a floor', () => {
 		const wrapper = mountPanel({ audienceUnderCounted: true });
-		expect(flat(wrapper.text())).toContain('Sending over at least 5 days');
-		expect(flat(wrapper.text())).toContain('the schedule above is a floor');
+		expect(flat(wrapper.text())).toContain('This send takes at least 5 days');
+		expect(flat(wrapper.text())).toContain('sending may take longer than shown here');
 	});
 
 	/**
-	 * And the finish sentence says the same thing the headline does. "Sending over
-	 * at least 5 days" beside a flat "Everyone is reached by Friday, January 9"
+	 * And the finish sentence says the same thing the headline does. "This send
+	 * takes at least 5 days" beside a flat "Everyone is reached by Friday, January 9"
 	 * gives the operator back the date the headline just withheld — one sentence
 	 * hedged, the next one promising.
 	 */
 	it('qualifies the finish date when the plan is a floor', () => {
 		const text = flat(mountPanel({ audienceUnderCounted: true }).text());
 		expect(text).toContain('Everyone is reached by Friday, January 9 at the earliest.');
-		expect(text).not.toContain('Everyone is reached by Friday, January 9.');
+		expect(text).not.toContain('Everyone should be reached by');
 	});
 
 	it('offers a dismiss affordance only when the caller can act on it', () => {
@@ -161,5 +163,52 @@ describe('CapacitySchedulePanel', () => {
 		expect(wrapper.find('button').exists()).toBe(true);
 		void wrapper.find('button').trigger('click');
 		expect(wrapper.emitted('dismiss')).toHaveLength(1);
+	});
+
+	describe('accepting the plan', () => {
+		const ACCEPT = '[data-testid="capacity-schedule-accept"]';
+		const mountRefused = (
+			plan: Partial<CampaignCapacitySchedulePlan> = {},
+			locale: 'en' | 'de' = 'en'
+		) => {
+			const wrapper = mountPanel(plan, true, NOW_ON_DAY_ZERO, locale);
+			return wrapper.setProps({ acceptable: true }).then(() => wrapper);
+		};
+
+		it('offers a refused send as one button that names the days', async () => {
+			const wrapper = await mountRefused();
+			const accept = wrapper.find(ACCEPT);
+			expect(accept.text()).toBe('Send over about 5 days');
+			// What cannot be taken back is said before the click.
+			expect(flat(wrapper.text())).toContain("Once sending has started, you can't cancel it.");
+
+			await accept.trigger('click');
+
+			expect(wrapper.emitted('accept')).toHaveLength(1);
+			expect(wrapper.emitted('dismiss')).toBeUndefined();
+			expectFullyLocalized(wrapper);
+		});
+
+		it('names a floor as a floor', async () => {
+			const wrapper = await mountRefused({ audienceUnderCounted: true });
+			expect(wrapper.find(ACCEPT).text()).toBe('Send over at least 5 days');
+		});
+
+		it('is offered in German too', async () => {
+			const wrapper = await mountRefused({}, 'de');
+			expect(wrapper.find(ACCEPT).text()).toBe('Über etwa 5 Tage senden');
+			expectFullyLocalized(wrapper);
+		});
+
+		it('is not offered for a plan the send gate would refuse again', async () => {
+			const wrapper = await mountRefused({ truncated: true });
+			expect(wrapper.find(ACCEPT).exists()).toBe(false);
+		});
+
+		it('is only announced, not offered, in the preview before a send', () => {
+			const wrapper = mountPanel();
+			expect(wrapper.find(ACCEPT).exists()).toBe(false);
+			expect(flat(wrapper.text())).toContain('you can choose to spread it over these days');
+		});
 	});
 });
