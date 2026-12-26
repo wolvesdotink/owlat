@@ -67,6 +67,13 @@ describe('freshDraftGaps / freshDraftText', () => {
 		expect(freshDraftGaps(body).map((g) => g.label)).toEqual(['the PO number']);
 	});
 
+	it('counts a gap in the address of a link after those in the text', () => {
+		const link = '<a href="https://example.com/?po=[[the PO]]">Your order</a>';
+		expect(
+			freshDraftGaps(`<p>${link} [[date]]</p>${QUOTE.replace('Could', link)}`).map((g) => g.label)
+		).toEqual(['date', 'the PO']);
+	});
+
 	it('never turns the quoted original into text', () => {
 		// `draftTextParts` builds the text of both halves.
 		const bothHalves = vi.spyOn(draftText, 'draftTextParts');

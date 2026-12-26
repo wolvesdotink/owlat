@@ -2,10 +2,31 @@ import { describe, expect, it } from 'vitest';
 import {
 	aiTextToHtml,
 	findDraftGaps,
+	findLinkGaps,
 	formatDraftGap,
 	hasDraftGaps,
 	isUntouchedAiAnswer,
 } from '../answerMode';
+
+describe('findLinkGaps', () => {
+	const labels = (html: string) => findLinkGaps(html).map((gap) => gap.label);
+
+	it('finds the gaps in link addresses, decoded, and leaves the text to findDraftGaps', () => {
+		expect(
+			labels(
+				'<p>[[name]] <a class="x" href="https://example.com/?a=[[A &amp; B]]&amp;b=[[C]]">[[text]]</a> ' +
+					"<a href='https://example.com/[[D]]'>x</a></p>"
+			)
+		).toEqual(['A & B', 'C', 'D']);
+	});
+
+	it('finds none in other attributes, plain links or empty brackets', () => {
+		expect(
+			labels('<a title="[[a]]" data-href="[[b]]" href="https://example.com/[[ ]]">x</a>')
+		).toEqual([]);
+		expect(labels('<img src="[[c]]" alt="">')).toEqual([]);
+	});
+});
 
 describe('draft gaps', () => {
 	it('finds each placeholder with its offsets and label', () => {

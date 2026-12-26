@@ -7,7 +7,7 @@
  * gap placeholders a "draft with gaps" leaves behind.
  */
 
-import { escapeHtmlWithBreaks, htmlToPlainText } from './html';
+import { decodeHtmlEntities, escapeHtmlWithBreaks, htmlToPlainText } from './html';
 
 /**
  * The error a "Draft with AI" stream ends with when the draft would need a fact
@@ -74,6 +74,16 @@ export function findDraftGaps(text: string): DraftGap[] {
 /** Whether `text` still holds a gap placeholder. */
 export function hasDraftGaps(text: string): boolean {
 	return findDraftGaps(text).length > 0;
+}
+
+const LINK_TARGET = /<a\b[^<>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+
+/** Every gap placeholder in the addresses of the links in `html`, in order. The text does not show them. */
+export function findLinkGaps(html: string): DraftGap[] {
+	if (!html.includes('[[')) return [];
+	return [...html.matchAll(LINK_TARGET)].flatMap((link) =>
+		findDraftGaps(decodeHtmlEntities(link[1] ?? link[2] ?? ''))
+	);
 }
 
 /** The placeholder for a missing fact, as the drafter writes it. */

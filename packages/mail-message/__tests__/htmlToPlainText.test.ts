@@ -99,6 +99,27 @@ describe('htmlToPlainText — preserveBreaks', () => {
 		],
 		['entities decoded after tags', '<p>1 &lt; 2 &amp;&amp; 3&nbsp;&gt; 2</p>', '1 < 2 && 3 > 2'],
 		['horizontal whitespace is kept', '<p>a  b</p>', 'a  b'],
+		['a quote is on lines of its own', 'a<blockquote class="q">b</blockquote>c', 'a\nb\nc'],
+		[
+			'a quote in paragraphs adds no line',
+			'<p>a</p><blockquote><p>b</p></blockquote>c',
+			'a\n\nb\n\nc',
+		],
+		[
+			'a nested list starts on a new line and leaves no blank one',
+			'<ul><li>a<ul><li>b</li><li>c</li></ul></li><li>d</li></ul>e',
+			'a\nb\nc\nd\ne',
+		],
+		[
+			'text after a nested list starts on a new line',
+			'<li>a<ol><li>b</li></ol>c</li>d',
+			'a\nb\nc\nd',
+		],
+		[
+			'nested quotes break once',
+			'a<blockquote><blockquote>b</blockquote></blockquote>c',
+			'a\nb\nc',
+		],
 	])('%s', (_name, html, expected) => {
 		expect(pb(html)).toBe(expected);
 	});

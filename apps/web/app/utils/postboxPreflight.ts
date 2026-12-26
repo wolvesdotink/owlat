@@ -21,7 +21,7 @@
  *     at the render boundary, never here.
  */
 
-import { findDraftGaps } from '@owlat/shared/answerMode';
+import { findDraftGaps, findLinkGaps } from '@owlat/shared/answerMode';
 import { clipForDisplay, draftPlainText, draftTextParts } from '~/utils/postboxDraftText';
 
 export type PreflightCheckId =
@@ -132,7 +132,7 @@ export function preflightDraft(input: PreflightInput): PreflightFinding[] {
 
 	// An AI draft's `[[...]]` gap (Answer mode): the one finding that also
 	// holds Send back, so it says why first.
-	const gaps = findDraftGaps(body.fresh);
+	const gaps = [...findDraftGaps(body.fresh), ...findLinkGaps(body.freshHtml)];
 	if (gaps.length > 0) {
 		findings.push({
 			id: 'draftGap',
