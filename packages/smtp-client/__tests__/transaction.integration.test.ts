@@ -727,6 +727,11 @@ describe('transaction layer — verify() and AUTH LOGIN', () => {
 	it.each([
 		['the token of AUTH PLAIN', (line: string) => `501 bad command: ${line}\r\n`],
 		['the token in capitals', (line: string) => `501 BAD COMMAND: ${line.toUpperCase()}\r\n`],
+		[
+			'the token over two lines',
+			(line: string) => `501-bad command: ${line.slice(0, 20)}\r\n501 ${line.slice(20)}\r\n`,
+		],
+		['the beginning of the token', (line: string) => `501 bad command: ${line.slice(0, 30)}\r\n`],
 		['the bare password', () => '535 5.7.8 wrong password l0ginpass\r\n'],
 	])('leaves out a reply that repeats %s', async (_what, answer) => {
 		const caught = await refusedLogin('AUTH PLAIN', answer);

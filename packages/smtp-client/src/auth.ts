@@ -324,18 +324,24 @@ function parseXoauth2Status(challenge: string): number | undefined {
 	return undefined;
 }
 
+/** How much of a secret in a reply is enough to leave the reply out. */
+const ECHO_PREFIX_LENGTH = 16;
+
 /**
  * The message of a refused login. It quotes the reply, because the text is often
  * the only thing that tells a used-up quota from a fault of the server. Some
- * servers repeat the command they refuse, and this message ends up in logs and
- * on screen, so a reply that holds one of the `secrets` is left out as a whole.
+ * servers repeat the command they refuse, wrapped or cut off, and this message
+ * ends up in logs and on screen, so a reply that holds one of the `secrets` or
+ * its beginning is left out as a whole.
  */
 function loginRefusalMessage(what: string, reply: SmtpReply, secrets: readonly string[]): string {
 	const message = `${what} with ${reply.code}`;
-	const text = reply.text.toLowerCase();
-	const quotable =
-		text !== '' && !secrets.some((secret) => secret !== '' && text.includes(secret.toLowerCase()));
-	return quotable ? `${message}: ${reply.text}` : message;
+	const compact = (value: string) => value.replace(/\s+/g, '').toLowerCase();
+	const text = compact(reply.text);
+	const repeatsSecret = secrets
+		.map((secret) => compact(secret).slice(0, ECHO_PREFIX_LENGTH))
+		.some((start) => start !== '' && text.includes(start));
+	return text === '' || repeatsSecret ? message : `${message}: ${reply.text}`;
 }
 
 function assertContinuation(reply: SmtpReply, secured: boolean, secrets: readonly string[]): void {
