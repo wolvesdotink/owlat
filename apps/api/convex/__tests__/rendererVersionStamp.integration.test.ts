@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 39 since tables scroll on iPhones and fit other phones', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(39);
+	it('is 40 since headings hold no other blocks', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(40);
 	});
 });
 
