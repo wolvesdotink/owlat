@@ -73,6 +73,32 @@ export function isSpfAligned(
 }
 
 /**
+ * Did SPF fail hard (`-all`) with nothing else proving the `From:` domain?
+ *
+ * An SPF fail says nothing by itself: forwarding causes one on genuine mail. A
+ * DMARC pass outweighs it. Where DMARC gave no verdict (no record, or a failed
+ * lookup), an aligned DKIM pass does the same. A DMARC fail stays a fail whatever
+ * its policy: `p=none` asks for no action on DMARC, it does not withdraw `-all`.
+ *
+ * The MTA decides with this what to refuse, and Convex what to file under Spam,
+ * so the two cannot disagree about the same message.
+ */
+export function isUnprovenSpfFail(verdicts: {
+	readonly spfResult?: string;
+	readonly dkimResult?: string;
+	readonly dkimSigningDomain?: string;
+	readonly dmarcResult?: string;
+	readonly fromDomain: string;
+}): boolean {
+	if (verdicts.spfResult !== 'fail' || verdicts.dmarcResult === 'pass') return false;
+	if (verdicts.dmarcResult === 'fail' || verdicts.dmarcResult === 'permerror') return true;
+	return !(
+		verdicts.dkimResult === 'pass' &&
+		isIdentifierAligned(verdicts.dkimSigningDomain ?? '', verdicts.fromDomain)
+	);
+}
+
+/**
  * Extract the domain part of an email address (after the last `@`), lowercased.
  * Handles VERP / plus-addressed local parts (`bounce+abc@host` → `host`).
  */

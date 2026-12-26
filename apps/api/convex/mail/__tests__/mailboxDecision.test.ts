@@ -102,6 +102,58 @@ describe('routeDelivery and targetFolderRole', () => {
 		}
 	});
 
+	it.each<[string, Partial<MailboxDeliveryArgs>, boolean]>([
+		['a DMARC pass', { dmarcResult: 'pass' }, false],
+		[
+			'an aligned DKIM pass without a DMARC record',
+			{ dmarcResult: 'none', dkimResult: 'pass', dkimSigningDomain: 'mail.example.com' },
+			false,
+		],
+		[
+			"another domain's DKIM pass",
+			{ dmarcResult: 'none', dkimResult: 'pass', dkimSigningDomain: 'other.example' },
+			true,
+		],
+		['no DKIM and no DMARC record', { dmarcResult: 'none', dkimResult: 'none' }, true],
+		['a DMARC fail with a policy of none', { dmarcResult: 'fail', dmarcPolicy: 'none' }, true],
+	])('files an SPF hard fail beside %s', (_case, overrides, isQuarantined) => {
+		expect(route({ spfResult: 'fail', ...overrides }).isQuarantined).toBe(isQuarantined);
+	});
+
+	it.each([
+		{ dmarcResult: 'none' },
+		{ dmarcResult: 'fail', dmarcPolicy: 'none' },
+		{ dmarcResult: 'fail', dmarcPolicy: 'reject' },
+	])('lets only a trusted forwarder rescue an SPF hard fail: %o', (verdicts) => {
+		const arc = {
+			arcCv: 'pass',
+			arcSealerDomain: 'lists.example.org',
+			arcAttestsOriginalPass: true,
+		};
+		const message = args({ spfResult: 'fail', ...verdicts, ...arc });
+		const settle = (trusted: string[]) =>
+			routeDelivery(message, filterDelivery(message, []), trusted);
+		expect(settle(['lists.example.org'])).toMatchObject({
+			isQuarantined: false,
+			dmarcOverride: 'arc',
+			arcSealer: 'lists.example.org',
+		});
+		expect(settle([])).toMatchObject({ isQuarantined: true, dmarcOverride: undefined });
+	});
+
+	it('lets no forwarder rescue a From nobody can identify', () => {
+		const message = args({
+			spfResult: 'fail',
+			dmarcResult: 'permerror',
+			arcCv: 'pass',
+			arcSealerDomain: 'lists.example.org',
+			arcAttestsOriginalPass: true,
+		});
+		expect(
+			routeDelivery(message, filterDelivery(message, []), ['lists.example.org'])
+		).toMatchObject({ isQuarantined: true, dmarcOverride: undefined });
+	});
+
 	it('trashes a deleted message and lets sender status file the rest', () => {
 		const trashed = route({}, [filter([{ type: 'delete' }])]);
 		expect(trashed).toMatchObject({ isQuarantined: false, isMovedByFilter: true });

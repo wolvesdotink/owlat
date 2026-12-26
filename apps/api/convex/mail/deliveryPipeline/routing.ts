@@ -10,7 +10,9 @@
  */
 
 import { DEFAULT_TRUSTED_ARC_FORWARDERS, shouldArcOverrideDmarc } from '@owlat/shared/arcTrust';
+import { emailDomain, isUnprovenSpfFail } from '@owlat/shared/spfAlignment';
 import { scanContent } from '@owlat/email-scanner';
+import { extractEmail } from '../../lib/emailAddress';
 import { evaluateFilters } from '../filters';
 import { isHookFilter } from '../filterValidation';
 import type { Doc, Id } from '../../_generated/dataModel';
@@ -160,20 +162,28 @@ export type DmarcOverride = 'arc';
  * allow-list (unset ⇒ the seeded defaults); an explicit `[]` disables the
  * override. The predicate is shared with the MTA so the two sides never fork on
  * what "trusted rescue" means. The override only APPLIES to an actual DMARC
- * fail — that is the only verdict there is anything to rescue. A message that
+ * fail or an SPF hard fail that nothing outweighs — the only verdicts there is
+ * anything to rescue. A message that
  * passed DMARC on its own (or where DMARC was not evaluated) keeps its own
  * verdict, so a direct-pass forward is never mislabelled "verified via
  * forwarder".
  *
  * A DMARC fail (RFC 7489) routes to Spam only when the From-domain owner
  * published an enforcing policy (`quarantine`/`reject`). A `p=none` fail is
- * monitor-only — record the verdict but do not move the message. A permanent
+ * monitor-only — record the verdict but do not move the message. An SPF hard fail
+ * that neither DMARC nor an aligned DKIM signature outweighs routes to Spam under
+ * any policy. The MTA refuses such mail itself, except when an ARC chain attests
+ * the original: whether that sealer is trusted is known only here. A permanent
  * DMARC evaluation error is independently fail-closed: malformed/ambiguous From
  * identifiers have no trustworthy domain from which to obtain a policy and must
  * not land in Inbox merely because policy lookup is impossible.
  */
 export function resolveDmarcRouting(
 	auth: {
+		from: string;
+		spfResult?: string;
+		dkimResult?: string;
+		dkimSigningDomain?: string;
 		dmarcResult?: string;
 		dmarcPolicy?: string;
 		arcCv?: string;
@@ -183,8 +193,13 @@ export function resolveDmarcRouting(
 	trustedForwarders: string[] | undefined
 ): { dmarcOverride?: DmarcOverride; arcSealer?: string; isDmarcQuarantine: boolean } {
 	const forwarders = trustedForwarders ?? DEFAULT_TRUSTED_ARC_FORWARDERS;
+	const isSpfFail = isUnprovenSpfFail({
+		...auth,
+		fromDomain: emailDomain(extractEmail(auth.from)),
+	});
 	const isArcRescued =
-		auth.dmarcResult === 'fail' &&
+		auth.dmarcResult !== 'permerror' &&
+		(auth.dmarcResult === 'fail' || isSpfFail) &&
 		shouldArcOverrideDmarc(
 			{
 				arcCv: auth.arcCv,
@@ -199,7 +214,8 @@ export function resolveDmarcRouting(
 		isDmarcQuarantine:
 			auth.dmarcResult === 'permerror' ||
 			(!isArcRescued &&
-				auth.dmarcResult === 'fail' &&
-				(auth.dmarcPolicy === 'quarantine' || auth.dmarcPolicy === 'reject')),
+				(isSpfFail ||
+					(auth.dmarcResult === 'fail' &&
+						(auth.dmarcPolicy === 'quarantine' || auth.dmarcPolicy === 'reject')))),
 	};
 }

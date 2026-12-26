@@ -18,8 +18,8 @@
  *
  * Who decides the folder, strongest first:
  *   1. A `discard` filter: the message is dropped, spam or not.
- *   2. Quarantine (spam verdict, infected attachment, enforced DMARC fail that
- *      no trusted forwarder's ARC seal rescues): Spam, and nothing below runs.
+ *   2. Quarantine (spam verdict, infected attachment, enforced DMARC fail or
+ *      unproven SPF hard fail that no trusted forwarder's ARC seal rescues): Spam, and nothing below runs.
  *      Filter conditions read headers the sender wrote, so a match proves
  *      nothing about who sent the message and must not vouch for it.
  *   3. The mailbox's manual filters in priority order: a folder of their own,
@@ -93,7 +93,7 @@ export function filterDelivery(
 export interface MailboxRouting extends FilteredDelivery {
 	dmarcOverride?: DmarcOverride;
 	arcSealer?: string;
-	/** Spam or quarantine verdict, infected attachment or an enforced DMARC fail. */
+	/** Spam or quarantine verdict, infected attachment, enforced DMARC or unproven SPF fail. */
 	isQuarantined: boolean;
 	/** A filter or the quarantine already decided the folder. */
 	isMovedByFilter: boolean;
