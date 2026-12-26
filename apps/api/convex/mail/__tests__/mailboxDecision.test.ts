@@ -427,6 +427,13 @@ describe('a sender that never goes to Spam', () => {
 			'a link that lies about where it goes',
 			{ htmlBodyInline: '<a href="https://a.evil.example">example.org</a>' },
 		],
+		[
+			'a plain text that asks for payment data behind a lone "<"',
+			{
+				htmlBodyInline: undefined,
+				textBodyInline: 'Hi <b confirm your password. Provide your credit card number.',
+			},
+		],
 	])('never lets %s through', (_case, overrides) => {
 		expect(place(spam(overrides), [NEWS, DOMAIN])).toBe('spam');
 	});

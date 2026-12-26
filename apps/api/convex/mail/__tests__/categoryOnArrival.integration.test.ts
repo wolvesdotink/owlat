@@ -558,6 +558,18 @@ describe('a late spam verdict on a sender that never goes to Spam', () => {
 		expect(await mixed.folders()).toEqual([mixed.inboxId, mixed.spamId]);
 	});
 
+	it.each<[string, Partial<Doc<'mailMessages'>>]>([
+		['a forged message', { dmarcResult: 'fail' }],
+		['a dangerous attachment', { isAttachmentRefused: true }],
+		['another sender', { fromAddress: 'someone@other.example' }],
+	])('takes %s to Spam when a trusted message is the newest one', async (_case, patch) => {
+		const t = liveMailTest();
+		const mixed = await seedThread(t, [patch, {}]);
+		await mixed.judge('llm');
+		expect(await mixed.folders()).toEqual([mixed.spamId, mixed.inboxId]);
+		expect(await mixed.label()).toBe('other');
+	});
+
 	it("does not overrule the owner's own label", async () => {
 		const t = liveMailTest();
 		const own = await seedThread(t, [{}]);

@@ -73,13 +73,14 @@ function decodeBasicEntities(value: string): string {
 
 /**
  * A link target as a browser reads it: line breaks and tabs do not count, blanks
- * and control characters around it neither, and `\\` opens a host like `//`.
+ * and control characters before it neither, and any number of `/` or `\` after
+ * `https:` opens a host like `//`.
  */
 function browserHref(href: string): string {
 	return href
 		.replace(/[\t\n\r]/g, '')
 		.replace(/^[\p{Cc}\s]+/u, '')
-		.replace(/^(https?:)[/\\]{2,}/i, '$1//');
+		.replace(/^(https?:)[/\\]*/i, '$1//');
 }
 
 /**

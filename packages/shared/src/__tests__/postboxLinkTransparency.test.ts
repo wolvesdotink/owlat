@@ -50,6 +50,9 @@ describe('applyLinkTransparency — text-vs-href mismatch marker', () => {
 		'\u0001https://phish.example',
 		'ht\ntps://phish.example',
 		'https:\\\\phish.example',
+		'https:/phish.example',
+		'http:\\phish.example',
+		'http:phish.example',
 		'https://paypal.com%2F@phish.example/',
 	])('reads the target %j the way a browser does', (href) => {
 		const html = `<a href="${href}">paypal.com</a>`;

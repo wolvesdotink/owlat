@@ -17,7 +17,7 @@
  */
 
 import sanitizeHtml from 'sanitize-html';
-import { htmlToPlainText } from '@owlat/shared/html';
+import { escapeHtmlWithBreaks, htmlToPlainText } from '@owlat/shared/html';
 import { judgedLinks } from '@owlat/shared/postboxLinkTransparency';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import { splitQuotedHtml } from '@owlat/shared/quotedText';
@@ -122,19 +122,25 @@ function readBody(html: string) {
 /**
  * What keeps a message in Spam against a trust rule, or null when nothing does.
  *
- * `body` is the inline HTML, or the text without one. A body too large to be
+ * The reader shows the text part only without an HTML part. A body too large to be
  * stored inline is not scanned at delivery either, so no phishing verdict
  * exists for it and there is nothing here to win over the rule.
  */
-export function trustHold(message: TrustEvidence, body: string | undefined): TrustHold | null {
+export function trustHold(
+	message: TrustEvidence,
+	body: { html?: string; text?: string }
+): TrustHold | null {
 	const hold = envelopeHold(message);
 	if (hold) return hold;
 	const fromDomain = emailDomain(message.fromAddress);
-	const isPhishing = hasPhishingSigns(readBody(body ?? ''), {
-		from: message.fromAddress,
-		// Everyone at a shared mailbox domain could put a page there.
-		ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
-	});
+	const isPhishing = hasPhishingSigns(
+		readBody(body.html || escapeHtmlWithBreaks(body.text ?? '')),
+		{
+			from: message.fromAddress,
+			// Everyone at a shared mailbox domain could put a page there.
+			ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
+		}
+	);
 	return isPhishing ? 'phishing' : null;
 }
 
@@ -145,8 +151,7 @@ export async function storedTrustHold(
 ): Promise<TrustHold | null> {
 	const hold = envelopeHold(message);
 	if (hold) return hold;
-	const body = await openStoredInlineBody(db, message);
-	return trustHold(message, body.html || body.text);
+	return trustHold(message, await openStoredInlineBody(db, message));
 }
 
 /** An enabled filter that keeps the sender it names out of Spam. */

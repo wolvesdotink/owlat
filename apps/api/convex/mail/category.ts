@@ -337,16 +337,16 @@ export async function writeCategory(
 	// the projection follows, and a run waiting on it to choose its depth runs now.
 	await noteRecordCategory(ctx, thread._id, { label, source });
 	await wakeCategoryDepthWaits(ctx, thread._id);
-	if (label === 'spam' && previous !== 'spam') {
+	if (verdict === 'spam' && previous !== 'spam') {
 		await moveThreadBetweenRoles(ctx, thread, 'inbox', 'spam', kept?.messageIds);
 	}
 }
 
 /**
  * What the mailbox's "never goes to Spam" rules protect in a thread the
- * classifier calls spam. When that covers the message the verdict is about, the
- * verdict falls; otherwise the thread is spam and only the protected messages
- * stay where they are.
+ * classifier calls spam. Only the protected messages stay where they are, so a
+ * forged one cannot hide behind them. The thread loses the label when they
+ * cover the message the verdict is about.
  */
 async function keptFromSpam(
 	ctx: MutationCtx,

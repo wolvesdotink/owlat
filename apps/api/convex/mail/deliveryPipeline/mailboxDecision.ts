@@ -96,8 +96,10 @@ export function filterDelivery(
 	const isTrusted =
 		spamVerdict === 'spam' &&
 		matchingTrustRule(filters, message) !== undefined &&
-		trustHold({ ...args, fromAddress, spamVerdict }, args.htmlBodyInline ?? args.textBodyInline) ===
-			null;
+		trustHold(
+			{ ...args, fromAddress, spamVerdict },
+			{ html: args.htmlBodyInline, text: args.textBodyInline }
+		) === null;
 	return {
 		fromAddress,
 		spamScore,
