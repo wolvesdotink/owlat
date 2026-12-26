@@ -96,6 +96,15 @@ describe('size (Gmail clipping)', () => {
 			estimateDeliveredBytes(bare) - bare.bytes + 130
 		);
 	});
+
+	it('counts the tracking of a link drawn again for Outlook', () => {
+		const shape = (href: string) =>
+			scanForPresend(
+				doc(`<!--[if mso]><v:rect alt="a" href="${href}" arcsize="8%"></v:rect><![endif]-->`)
+			).html;
+		const added = (href: string) => estimateDeliveredBytes(shape(href)) - shape(href).bytes;
+		expect(added('https://example.com/a')).toBeGreaterThan(added('mailto:a@example.com') + 130);
+	});
 });
 
 describe('links', () => {

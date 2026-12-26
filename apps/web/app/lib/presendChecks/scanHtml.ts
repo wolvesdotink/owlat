@@ -23,6 +23,8 @@ export interface ScannedHtml {
 	/** UTF-8 bytes of the HTML as stored. */
 	bytes: number;
 	links: ScannedLink[];
+	/** Addresses of links drawn a second time for Outlook on Windows, as written. */
+	outlookLinks: string[];
 	images: ScannedImage[];
 	/** Addresses of background pictures, from inline styles and `background` attributes. */
 	backgrounds: string[];
@@ -45,6 +47,9 @@ function srcsetAddresses(srcset: string): string[] {
 		.map((part) => part.replace(SRCSET_SIZE, '').replace(/^,|,$/g, ''))
 		.filter(Boolean);
 }
+
+/** A linked VML shape. It sits in a conditional comment, so no element stands for it. */
+const OUTLOOK_LINK = /<v:\w+\s[^>]*?\bhref="([^"]*)"/g;
 
 const collapse = (value: string) => value.replace(/\s+/g, ' ').trim();
 
@@ -84,6 +89,7 @@ export function scanHtml(html: string): ScannedHtml {
 	return {
 		bytes,
 		links,
+		outlookLinks: [...html.matchAll(OUTLOOK_LINK)].map((match) => match[1]!),
 		images,
 		backgrounds: backgrounds.filter(Boolean),
 		srcsets,
