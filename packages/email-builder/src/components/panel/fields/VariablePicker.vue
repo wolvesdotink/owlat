@@ -50,6 +50,11 @@ function pick(value: string) {
 	isTyping.value = value === OTHER;
 	if (value !== OTHER) emit('pick', value);
 }
+
+function typeName(name: string) {
+	isTyping.value = true;
+	emit('pick', name.trim() || undefined);
+}
 </script>
 
 <template>
@@ -67,7 +72,7 @@ function pick(value: string) {
 			:label="t('builder.condition.variableName')"
 			:value="value ?? ''"
 			:placeholder="t('builder.condition.variableName')"
-			@update="(name) => emit('pick', name.trim() || undefined)"
+			@update="typeName"
 		/>
 	</div>
 </template>

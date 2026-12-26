@@ -101,6 +101,15 @@ describe('the condition of a Block', () => {
 		expect(field.findComponent(TextField).exists()).toBe(true);
 	});
 
+	it('keeps the text field open while a stored name is edited', async () => {
+		const { field } = panel({ variable: 'firstNam', operator: 'exists' }, { allowsOther: true });
+		for (const name of ['firstName', 'firstName2', '', 'orderNumber']) {
+			field.getComponent(TextField).vm.$emit('update', name);
+			await nextTick();
+			expect(field.getComponent(TextField).props('value')).toBe(name);
+		}
+	});
+
 	it('goes back to the list when a typed name is removed', async () => {
 		const { field, select } = panel(undefined, { allowsOther: true });
 		const options = select(0).props('options') as { value: string }[];
