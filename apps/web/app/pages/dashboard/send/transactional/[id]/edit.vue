@@ -5,9 +5,11 @@ import {
 	useFocusMode,
 	parseStoredBlocks,
 } from '@owlat/email-builder';
+import { plainClone } from '@owlat/email-builder/plain-clone';
 import { api } from '@owlat/api';
 import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
 import type { StoredAttachment } from '~/components/AttachmentPanel.vue';
+import type { PresendSource } from '~/composables/usePresendChecks';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
 import { CircleWarningIcon, ShieldWarningIcon } from '@coolicons/vue';
 
@@ -250,6 +252,31 @@ const handleTogglePublish = async () => {
 	}
 };
 
+// "Check email": the pre-send checks on the canvas as it is now, saved or not.
+const presendSnapshot = shallowRef<PresendSource | null>(null);
+
+function checkEmail() {
+	const snapshot = plainClone(blocks.value);
+	presendSnapshot.value = {
+		transactional: { showUnsubscribe: showUnsubscribe.value },
+		html: renderBlocksToHtml(snapshot, {
+			variableType: 'data',
+			organization: renderSettings.value,
+			language: email.value?.defaultLanguage,
+			previewText: previewText.value,
+			isLightOnly: isLightOnly.value ?? undefined,
+		}),
+		blocks: snapshot,
+		subject: subject.value,
+		fromEmail: testSender.value?.email,
+	};
+}
+
+function showPresendBlock(blockId: string) {
+	presendSnapshot.value = null;
+	builderRef.value?.selectBlock?.(blockId);
+}
+
 // Back handler
 const handleBack = () => {
 	router.push('/dashboard/send/transactional');
@@ -365,6 +392,7 @@ const handleTranslations = () => {
 							:is-publishing="isPublishing"
 							:has-changes="hasChanges"
 							@toggle-publish="handleTogglePublish"
+							@check="checkEmail"
 							@translations="handleTranslations"
 						/>
 					</template>
@@ -436,6 +464,14 @@ const handleTranslations = () => {
 			@keep="keepMyVersion"
 			@load="loadLatestVersion"
 			@close="dismissConflict"
+		/>
+
+		<LazyTransactionalCheckDialog
+			v-if="presendSnapshot"
+			:source="presendSnapshot"
+			@recheck="checkEmail"
+			@show-block="showPresendBlock"
+			@close="presendSnapshot = null"
 		/>
 
 		<!-- Send Test Email Modal -->

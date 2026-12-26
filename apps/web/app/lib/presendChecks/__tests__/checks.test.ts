@@ -924,6 +924,28 @@ describe('subject, unsubscribe and postal address', () => {
 	});
 });
 
+describe('a transactional email', () => {
+	const checkIds = (checks: PresendCheck[]) => checks.map((check) => check.id);
+	const html = doc('<p>Your order shipped.</p>');
+
+	it('is not asked for an unsubscribe link or a postal address', () => {
+		const campaign = checkIds(run(html));
+		expect(campaign).toEqual(expect.arrayContaining(['unsubscribe', 'postalAddress']));
+		expect(checkIds(run(html, { transactional: { showUnsubscribe: false } }))).toEqual(
+			campaign.filter((id) => id !== 'unsubscribe' && id !== 'postalAddress')
+		);
+	});
+
+	it('is measured with what its send adds: nothing, or the footer it opted into', () => {
+		// Between Gmail's limit without the footer and the limit with it.
+		const long = doc(`<p>${'x'.repeat(102 * 1024 - 500)}</p>`);
+		const without = find(run(long, { transactional: { showUnsubscribe: false } }), 'size');
+		expect(words(without.summary)).toContain('close to Gmail');
+		const footer = find(run(long, { transactional: { showUnsubscribe: true } }), 'size');
+		expect(words(footer.summary)).toContain('unsubscribe footer included');
+	});
+});
+
 describe('sending and the summary', () => {
 	it('shows the refusal the send already makes as the one blocking item', () => {
 		const blocked = find(run(doc(ADDRESS), { blockedReason: 'Domain not verified' }), 'sending');

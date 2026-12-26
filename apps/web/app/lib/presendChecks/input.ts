@@ -8,6 +8,11 @@ export interface PresendInput {
 	blocks: EditorBlock[];
 	subject: string;
 	theme: Required<EmailTheme>;
+	/**
+	 * Set for a transactional email. It needs no unsubscribe link or postal
+	 * address, and its send adds the footer alone, when `showUnsubscribe` says so.
+	 */
+	transactional?: { showUnsubscribe: boolean };
 	/** The brand kit's postal address, which the send path adds to the footer. */
 	senderAddress?: string;
 	/** Review step only: why the send is refused today, `null` when it is not. */

@@ -20,12 +20,14 @@ import { countAssetUsage, deleteMediaAssetWithFiles } from '../workspaces/mediaA
 import { API_KEY_ACTOR, isoTime as iso, spendWriteToken, type RateLimited } from './templateWrites';
 
 function toAsset(row: Doc<'mediaAssets'>): MediaAsset {
+	// The address goes into image blocks, so it is the file an email shows.
+	const file = row.emailCopy ?? row;
 	return {
 		id: row._id,
 		filename: row.filename,
-		contentType: row.mimeType,
-		size: row.fileSize,
-		url: row.url,
+		contentType: file.mimeType,
+		size: file.fileSize,
+		url: file.url,
 		alt: row.alt || null,
 		createdAt: iso(row.createdAt),
 	};

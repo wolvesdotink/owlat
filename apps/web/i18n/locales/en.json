@@ -14772,6 +14772,7 @@
 				"detail": {
 					"edit": {
 						"backToEmails": "Back to emails",
+						"checkEmail": "Check email",
 						"loadError": "Couldn't load this email",
 						"loading": "Loading email...",
 						"manageTranslations": "Manage translations",

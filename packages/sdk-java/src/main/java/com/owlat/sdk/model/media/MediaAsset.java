@@ -49,7 +49,10 @@ public class MediaAsset {
         return size;
     }
 
-    /** The public address an image block's {@code src} takes. */
+    /**
+     * The public address an image block's {@code src} takes. For an image that not every mail app
+     * shows, such as WebP, this is the PNG or JPEG copy made for emails, once the app has made one.
+     */
     public String getUrl() {
         return url;
     }
