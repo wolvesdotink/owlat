@@ -50,6 +50,7 @@ import {
 	SIGNED_TOKEN_FUTURE_WINDOWS,
 	SIGNED_TOKEN_WINDOW_MS,
 } from '../signedToken.js';
+import { buildVerpAddress as buildRelayVerpAddress } from '@owlat/shared/verp';
 import { buildVerpAddress, parseVerpAddress } from '../verp.js';
 
 const KEY = 'cfbl-signature-test-key';
@@ -164,15 +165,20 @@ describe('P2-7 (b) — CFBL signature', () => {
 
 	describe('cross-protocol replay — the MAC is domain-separated from VERP', () => {
 		it('a captured VERP bounce token cannot be replayed as a CFBL token', () => {
-			const verp = buildVerpAddress('send_abc123', HOST, KEY, NOW);
-			const asCfbl = verp.replace(/^bounce\+/, 'fbl+');
-			expect(parseCfblAddress(asCfbl, KEY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
+			// Both carry exactly the text they signed, so only the MAC label tells them apart.
+			for (const asCfbl of [
+				buildVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+s+', 'fbl+'),
+				buildRelayVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+', 'fbl+'),
+			]) {
+				expect(parseCfblAddress(asCfbl, KEY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
+			}
 		});
 
 		it('a captured CFBL token cannot be replayed as a VERP bounce token', () => {
 			const cfbl = buildCfblAddress('send_abc123', HOST, KEY, NOW)!;
-			const asVerp = cfbl.replace(/^fbl\+/, 'bounce+');
-			expect(parseVerpAddress(asVerp, KEY, NOW)).toBeNull();
+			for (const prefix of ['bounce+', 'bounce+s+']) {
+				expect(parseVerpAddress(cfbl.replace('fbl+', prefix), KEY, NOW)).toBeNull();
+			}
 		});
 	});
 

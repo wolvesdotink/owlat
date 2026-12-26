@@ -21,6 +21,7 @@ vi.mock('../../monitoring/logger.js', () => ({
 }));
 
 import type { ParsedMessage } from '@owlat/mail-message';
+import { buildVerpAddress as buildRelayVerpAddress } from '@owlat/shared/verp';
 import { parseBounce } from '../parser.js';
 import { buildVerpAddress } from '../verp.js';
 
@@ -38,6 +39,17 @@ function createMockParsedMail(overrides: Record<string, unknown> = {}): ParsedMe
 }
 
 describe('VERP round-trip — bounce attribution (PR-01)', () => {
+	it.each([
+		['of a relay send, or stamped by an older MTA', buildRelayVerpAddress],
+		['the MTA stamps', buildVerpAddress],
+	])('reads the send off an address %s', (_kind, build) => {
+		process.env['BOUNCE_VERP_KEY'] = VERP_KEY;
+		const id = 'send_k17abcdefghjkmnpqrstvwxyz0123456';
+		const dsn = createMockParsedMail({ text: 'Action: failed\nStatus: 5.1.1' });
+		const address = build(id, 'bounces.test', VERP_KEY, Date.now());
+		expect(parseBounce(dsn, [], address)?.originalMessageId).toBe(id);
+	});
+
 	it('decodes the stored providerMessageId back out of a DSN addressed to its VERP envelope', () => {
 		process.env['BOUNCE_VERP_KEY'] = VERP_KEY;
 		// Exactly what the worker stores on the Send row after the /send fix:

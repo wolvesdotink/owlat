@@ -100,12 +100,12 @@ describe('extractReportParts recovers disposition-less report parts', () => {
 		const result = parseBounce(
 			parsed,
 			parts,
-			buildVerpAddress('owlat-msg-123@owlat.test', 'bounces.test', VERP_KEY)
+			buildVerpAddress('owlat-msg-123', 'bounces.test', VERP_KEY)
 		);
 		expect(result).not.toBeNull();
 		expect(result?.type).toBe('bounced');
 		expect(result?.bounceType).toBe('hard');
-		expect(result?.originalMessageId).toBe('owlat-msg-123@owlat.test');
+		expect(result?.originalMessageId).toBe('owlat-msg-123');
 	});
 });
 
@@ -154,9 +154,9 @@ describe('a text/plain attachment stays a recoverable report part (finding #4)',
 		const result = parseBounce(
 			parsed,
 			parts,
-			buildVerpAddress('owlat-msg-456@owlat.test', 'bounces.test', VERP_KEY)
+			buildVerpAddress('owlat-msg-456', 'bounces.test', VERP_KEY)
 		);
-		expect(result?.originalMessageId).toBe('owlat-msg-456@owlat.test');
+		expect(result?.originalMessageId).toBe('owlat-msg-456');
 		expect(result?.bounceType).toBe('hard');
 	});
 });

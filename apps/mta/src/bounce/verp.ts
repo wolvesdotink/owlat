@@ -2,9 +2,9 @@
  * VERP (Variable Envelope Return-Path) encoding/decoding with a signed token.
  *
  * Encodes the message ID into the return-path address so bounce DSNs can be
- * correlated back to the original send without external state. The encoded id
- * is additionally authenticated with a truncated HMAC (BATV-style signature,
- * draft-levine-smtp-batv) so a forged DSN cannot poison the suppression list.
+ * correlated back to the original send. The encoded id is authenticated with a
+ * truncated HMAC (BATV-style signature, draft-levine-smtp-batv) so a forged DSN
+ * cannot poison the suppression list.
  *
  * Threat model (RFC 5321: anyone may submit a DSN to a null-sender envelope;
  * `onMailFrom` skips SPF for the empty return-path that real DSNs use): without
@@ -19,9 +19,9 @@
  * data of its own and the transport comparison is biased toward whichever side
  * reports fewer bounces). This module is the MTA-side wrapper: it keeps the
  * env-resolved key and the ambient clock the existing MTA call sites rely on.
- * Behaviour is unchanged.
  *
- * Signed format:  bounce+{base64url(messageId)}+{hmac}@bounces.owlat.com
+ * Signed format:  bounce+s+{messageId}+{hmac}@bounces.owlat.com
+ * Relay sends:    bounce+{base64url(messageId)}+{hmac}@bounces.owlat.com
  *
  * The legacy/unsigned format (`bounce+{base64url(id)}@`) remains available only
  * to isolated compatibility tests that deliberately omit a key. Production
@@ -30,7 +30,7 @@
  */
 
 import {
-	buildVerpAddress as buildVerpAddressWithKey,
+	buildShortVerpAddress,
 	normalizeVerpKey,
 	parseVerpAddress as parseVerpAddressWithKey,
 } from '@owlat/shared/verp';
@@ -86,7 +86,7 @@ export function buildVerpAddress(
 	key?: string,
 	now: number = Date.now()
 ): string {
-	return buildVerpAddressWithKey(messageId, returnPathDomain, resolveVerpKey(key), now);
+	return buildShortVerpAddress(messageId, returnPathDomain, resolveVerpKey(key), now);
 }
 
 /**
@@ -96,6 +96,9 @@ export function buildVerpAddress(
  * key is configured — if the token is unsigned, the id was tampered with, or
  * the MAC does not verify within the accepted window range. A null result means
  * the DSN is unattributable and MUST NOT be used to suppress a recipient.
+ *
+ * An id the address cannot hold comes back as a digest, which
+ * `resolveVerpDigest` (`feedbackProvenance.ts`) turns into the message id.
  *
  * @param address the SMTP envelope recipient the DSN was addressed to
  * @param key     optional signing key (defaults to BOUNCE_VERP_KEY)

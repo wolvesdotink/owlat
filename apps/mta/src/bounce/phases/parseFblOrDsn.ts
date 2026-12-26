@@ -15,6 +15,7 @@
 import { tryParseARF, reserveComplaint, generateDedupKey } from '../fblProcessor.js';
 import { parseBounce } from '../parser.js';
 import { extractReportParts } from '../reportParts.js';
+import { resolveVerpDigest } from '../feedbackProvenance.js';
 import { tryParseForwardedComplaint } from '../forwardedComplaint.js';
 import { isComplaintMailbox, systemMailboxHosts } from '../../inbound/systemMailboxes.js';
 import { logger } from '../../monitoring/logger.js';
@@ -42,12 +43,14 @@ export const parseFblOrDsnPhase: Phase<BasePhaseCtx, BasePhaseCtx> = {
 		// A plain forward of one of our messages is a complaint too, but only when
 		// it was sent to a complaint mailbox (`fbl+…@`, `abuse@`, `postmaster@`):
 		// anywhere else a forwarded newsletter is just mail.
-		const complaint =
+		const parsedComplaint =
 			tryParseARF(parsed, reportParts, { rcptTo }) ??
 			(isComplaintMailbox(rcptTo, systemMailboxHosts(deps.config))
 				? tryParseForwardedComplaint(parsed, reportParts)
 				: null);
-		if (complaint) {
+		if (parsedComplaint) {
+			// Before the dedup key, which is built from the message id.
+			const complaint = await resolveVerpDigest(deps.redis, parsedComplaint);
 			const dedupKey = generateDedupKey(parsed, complaint.originalMessageId);
 			const dedup = await reserveComplaint(deps.redis, dedupKey);
 			if (dedup.kind === 'completed') {
@@ -68,7 +71,8 @@ export const parseFblOrDsnPhase: Phase<BasePhaseCtx, BasePhaseCtx> = {
 		}
 
 		// 2. Try DSN bounce.
-		const bounceResult = parseBounce(parsed, reportParts, rcptTo);
+		const parsedBounce = parseBounce(parsed, reportParts, rcptTo);
+		const bounceResult = parsedBounce && (await resolveVerpDigest(deps.redis, parsedBounce));
 		if (bounceResult && bounceResult.originalMessageId) {
 			return {
 				kind: 'bounceTo',

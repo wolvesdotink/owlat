@@ -3,13 +3,16 @@ import {
 	VERP_KEY_MIN_BYTES,
 	VERP_WINDOW_MS,
 	UNSUBSCRIBE_TOKEN_MAX_AGE_MS,
+	buildShortVerpAddress,
 	buildUnsubscribeAddress,
 	buildVerpAddress,
 	isUnsubscribeAddress,
 	isUsableVerpKey,
+	isVerpDigest,
 	normalizeReturnPathDomain,
 	normalizeVerpKey,
 	parseVerpAddress,
+	verpDigestOf,
 	verifyUnsubscribeAddress,
 } from '../verp';
 
@@ -29,6 +32,9 @@ const KEY = 'k'.repeat(VERP_KEY_MIN_BYTES);
 const DOMAIN = 'bounces.example.com';
 const NOW = Date.UTC(2026, 6, 27, 12, 0, 0);
 const ID = 'send-42@mail.example.com';
+/** A campaign send's return path as `buildVerpAddress` signs it at NOW. */
+const LONG_FORM_FIXTURE =
+	'bounce+c2VuZF9rMTdhYmNkZWZnaGprbW5wcXJzdHZ3eHl6MDEyMzQ1Ng+occKbQoMVFo6-N@bounces.example.com';
 
 describe('token grammar', () => {
 	it('is bounce+<base64url(id)>+<mac>@<domain>', () => {
@@ -88,6 +94,86 @@ describe('forgery resistance', () => {
 	it('rejects an address that is not a VERP address at all', () => {
 		expect(parseVerpAddress('postmaster@example.com', KEY, NOW)).toBeNull();
 		expect(parseVerpAddress('', KEY, NOW)).toBeNull();
+	});
+});
+
+describe('short form', () => {
+	const DOCUMENT_ID = 'k17abcdefghjkmnpqrstvwxyz0123456';
+	/** The message ids the backend mints, by what it sends. */
+	const IDS = {
+		'campaign or transactional send': `send_${DOCUMENT_ID}`,
+		'seed placement copy': `probe_${DOCUMENT_ID}`,
+		'personal mail': `pb-${DOCUMENT_ID}-0`,
+		'vacation reply': `pb-vac-${DOCUMENT_ID}-r`,
+		forward: `pb-fwd-${DOCUMENT_ID}-t0123456789abcdef`,
+		'submission with a credential': `smtp-${'0123456789abcdef'.repeat(4)}`,
+		'submission from a mailbox': `pb-smtp-${DOCUMENT_ID}-${'0123456789abcdef'.repeat(4)}`,
+		'id with other characters': ID,
+	};
+	const local = (address: string) => address.slice(0, address.lastIndexOf('@'));
+
+	it.each(Object.entries(IDS))('fits 64 octets and verifies: %s', (_kind, id) => {
+		const address = buildShortVerpAddress(id, DOMAIN, KEY, NOW);
+		expect(local(address).length).toBeLessThanOrEqual(64);
+		expect(local(address)).toMatch(/^bounce\+s\+[A-Za-z0-9_-]+\+[A-Za-z0-9_-]{14}$/);
+		expect(parseVerpAddress(address, KEY, NOW)).toBe(verpDigestOf(id) ?? id);
+	});
+
+	// They are found without the lookup a digest needs.
+	it.each([IDS['campaign or transactional send'], IDS['seed placement copy']])(
+		'gives back the id of a send whose reports count: %s',
+		(id) => {
+			expect(parseVerpAddress(buildShortVerpAddress(id, DOMAIN, KEY, NOW), KEY, NOW)).toBe(id);
+		}
+	);
+
+	it('carries the id itself up to 40 characters and a digest above', () => {
+		const longest = 'a'.repeat(40);
+		const parse = (id: string) =>
+			parseVerpAddress(buildShortVerpAddress(id, DOMAIN, KEY, NOW), KEY, NOW);
+		expect(local(buildShortVerpAddress(longest, DOMAIN, KEY, NOW))).toHaveLength(64);
+		expect(parse(longest)).toBe(longest);
+		expect(isVerpDigest(longest)).toBe(false);
+		expect(isVerpDigest(parse(`${longest}a`) ?? '')).toBe(true);
+		expect(parse(`${longest}a`)).not.toBe(parse(`${longest}b`));
+	});
+
+	it('holds the same seven days', () => {
+		const address = buildShortVerpAddress(IDS['personal mail'], DOMAIN, KEY, NOW);
+		const last = NOW + VERP_WINDOW_TOLERANCE * VERP_WINDOW_MS;
+		expect(parseVerpAddress(address, KEY, last)).toBe(IDS['personal mail']);
+		expect(parseVerpAddress(address, KEY, last + VERP_WINDOW_MS)).toBeNull();
+	});
+
+	it('rejects a changed id, another key, a missing or cut MAC, and a verifier without a key', () => {
+		const address = buildShortVerpAddress(IDS['personal mail'], DOMAIN, KEY, NOW);
+		const [name, form, id, mac] = local(address).split('+') as [string, string, string, string];
+		const forged = [
+			[name, form, `${id}1`, mac],
+			[name, form, id],
+			[name, form, id, mac.slice(0, 13)],
+			[name, form, id, `${mac}A`],
+			[name, form, 'a'.repeat(41), mac],
+		].map((parts) => `${parts.join('+')}@${DOMAIN}`);
+		for (const candidate of forged) expect(parseVerpAddress(candidate, KEY, NOW)).toBeNull();
+		expect(parseVerpAddress(address, `${KEY}x`, NOW)).toBeNull();
+		expect(parseVerpAddress(address, undefined, NOW)).toBeNull();
+	});
+
+	it('never verifies the MAC of one form as the other', () => {
+		const id = 'a'.repeat(22);
+		const short = buildShortVerpAddress(id, DOMAIN, KEY, NOW);
+		const long = buildVerpAddress(id, DOMAIN, KEY, NOW);
+		// The same signed text under the other form's grammar.
+		expect(parseVerpAddress(short.replace('+s+', '+'), KEY, NOW)).toBeNull();
+		expect(parseVerpAddress(long.replace('bounce+', 'bounce+s+'), KEY, NOW)).toBeNull();
+	});
+
+	it('still verifies an address stamped in the long form', () => {
+		// A literal, so a change to the long form's MAC input cannot pass unseen.
+		expect(parseVerpAddress(LONG_FORM_FIXTURE, KEY, NOW)).toBe(
+			IDS['campaign or transactional send']
+		);
 	});
 });
 
@@ -195,9 +281,12 @@ describe('unsubscribe address', () => {
 		});
 	});
 
-	it('never verifies a bounce MAC as an unsubscribe MAC', () => {
-		const bounce = buildVerpAddress(SEND_ID, DOMAIN, KEY, NOW);
-		const mac = bounce.split('@')[0]!.split('+')[2]!.slice(0, 12);
+	it.each([
+		['long', buildVerpAddress],
+		['short', buildShortVerpAddress],
+	])('never verifies a %s bounce MAC as an unsubscribe MAC', (_form, build) => {
+		const bounce = build(SEND_ID, DOMAIN, KEY, NOW);
+		const mac = bounce.split('@')[0]!.split('+').at(-1)!.slice(0, 12);
 		const window = Math.floor(NOW / VERP_WINDOW_MS).toString(36);
 		expect(
 			verifyUnsubscribeAddress(`unsubscribe+${SEND_ID}+${window}+${mac}@${DOMAIN}`, KEY, NOW)

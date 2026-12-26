@@ -146,6 +146,10 @@
 			"types": "./src/setupConfigTypes.ts",
 			"import": "./src/setupConfigTypes.ts"
 		},
+		"./forwardMessageId": {
+			"types": "./src/forwardMessageId.ts",
+			"import": "./src/forwardMessageId.ts"
+		},
 		"./verp": {
 			"types": "./src/verp.ts",
 			"import": "./src/verp.ts"
