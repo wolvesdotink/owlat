@@ -21386,10 +21386,6 @@
 					"label": "Chat"
 				},
 				"domains": {
-					"dkimRotation": {
-						"description": "Flag DKIM keys due for rotation and auto-activate an operator-initiated new key once its DNS record is published.",
-						"label": "DKIM auto-rotation"
-					},
 					"verification": {
 						"description": "Verify SPF, DKIM, and DMARC records before allowing a domain to send.",
 						"label": "Domain verification"

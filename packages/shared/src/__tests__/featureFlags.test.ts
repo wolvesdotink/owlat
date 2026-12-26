@@ -32,7 +32,15 @@ describe('featureFlags — defaults', () => {
 		expect(flags.inbox).toBe(false);
 		expect(flags.ai).toBe(false);
 		expect(flags['scan.content']).toBe(true);
-		expect(flags['domains.dkimRotation']).toBe(true);
+	});
+
+	it.each([true, false])('drops a stored %s whose flag is not in the registry', (value) => {
+		const stored = { campaigns: false, 'domains.unknown': value } as FeatureFlagState;
+		expect(resolveFlags(stored)).toEqual(resolveFlags({ campaigns: false }));
+		expect(resolveFlags(stored)).not.toHaveProperty(['domains.unknown']);
+		expect(applyToggle(stored, 'chat', true, FEATURE_FLAGS).next).not.toHaveProperty([
+			'domains.unknown',
+		]);
 	});
 
 	it('excludes hosted-only flags from the self-host default set', () => {
