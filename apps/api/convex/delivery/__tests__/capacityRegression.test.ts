@@ -136,6 +136,16 @@ describe('the shipped warming projection itself is untouched', () => {
 		expect(projection?.byDay.slice(0, 5)).toEqual([1500, 1500, 1500, 1500, 3000]);
 	});
 
+	it('projects the cap a slowed-down IP holds until its schedule day catches up', async () => {
+		const t = convexTest(schema, modules);
+		await seedWarming(t, { dailyCap: 5250, sentToday: 0 });
+		const projection = await t.run(
+			async (ctx) => await loadWarmingCapacity(ctx, { now: CAPACITY_NOW })
+		);
+		// Schedule day 8 for today; the schedule passes 5,250 on day 14.
+		expect(projection?.byDay.slice(0, 7)).toEqual([5250, 5250, 5250, 5250, 5250, 5250, 7500]);
+	});
+
 	it('still answers UNKNOWN — not zero — for a stale sync', async () => {
 		const t = convexTest(schema, modules);
 		await seedWarming(t, { syncedAgoMs: DAY_MS + 60_000 });
