@@ -2170,6 +2170,7 @@ import type * as webhooks_channelsHttp from "../webhooks/channelsHttp.js";
 import type * as webhooks_cleanup from "../webhooks/cleanup.js";
 import type * as webhooks_complaintDispatch from "../webhooks/complaintDispatch.js";
 import type * as webhooks_cronRegistration from "../webhooks/cronRegistration.js";
+import type * as webhooks_deletion from "../webhooks/deletion.js";
 import type * as webhooks_delivery from "../webhooks/delivery.js";
 import type * as webhooks_deliveryAttempts from "../webhooks/deliveryAttempts.js";
 import type * as webhooks_deliveryQueries from "../webhooks/deliveryQueries.js";
@@ -4483,6 +4484,7 @@ declare const fullApi: ApiFromModules<{
 	"webhooks/cleanup": typeof webhooks_cleanup;
 	"webhooks/complaintDispatch": typeof webhooks_complaintDispatch;
 	"webhooks/cronRegistration": typeof webhooks_cronRegistration;
+	"webhooks/deletion": typeof webhooks_deletion;
 	"webhooks/delivery": typeof webhooks_delivery;
 	"webhooks/deliveryAttempts": typeof webhooks_deliveryAttempts;
 	"webhooks/deliveryQueries": typeof webhooks_deliveryQueries;

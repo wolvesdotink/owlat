@@ -1,7 +1,7 @@
 import { convexTest } from 'convex-test';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../schema';
-import { api } from '../_generated/api';
+import { api, internal } from '../_generated/api';
 import { createTestWebhook, flushScheduled, enableFeatures } from './factories';
 import type { Id } from '../_generated/dataModel';
 
@@ -678,6 +678,134 @@ describe('webhooks.remove', () => {
 		});
 
 		await expect(t.mutation(api.webhooks.endpoints.remove, { webhookId })).rejects.toThrow();
+	});
+});
+
+// ============ webhooks.remove, more delivery logs than one transaction takes ============
+
+describe('webhooks.remove with a long delivery history', () => {
+	const PAGE = 500;
+	const MIB = 1024 * 1024;
+
+	/** Every transaction may touch one page of logs and little else; the bytes are Convex's own limit. */
+	const pageLimitedHarness = () =>
+		convexTest({
+			schema,
+			modules,
+			transactionLimits: {
+				documentsWritten: PAGE + 10,
+				documentsRead: 2 * PAGE + 50,
+				bytesRead: 16 * MIB,
+			},
+		});
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** A webhook with this many finished deliveries, the rows inserted in chunks. */
+	async function seedWebhook(
+		t: ReturnType<typeof pageLimitedHarness>,
+		logs: number,
+		{ chunk = PAGE, note = '' } = {}
+	) {
+		const webhookId = await t.run((ctx) => ctx.db.insert('webhooks', createTestWebhook()));
+		for (let seeded = 0; seeded < logs; seeded += chunk) {
+			await t.run(async (ctx) => {
+				for (let i = seeded; i < Math.min(logs, seeded + chunk); i++) {
+					await ctx.db.insert('webhookDeliveryLogs', {
+						webhookId,
+						event: 'test',
+						payload: { event: 'test', timestamp: '2026-01-01T00:00:00.000Z', data: { note } },
+						attemptNumber: 1,
+						maxAttempts: 3,
+						status: 'success',
+						scheduledAt: i,
+					});
+				}
+			});
+		}
+		return webhookId;
+	}
+
+	const newestLog = (t: ReturnType<typeof pageLimitedHarness>, webhookId: Id<'webhooks'>) =>
+		t.run((ctx) =>
+			ctx.db
+				.query('webhookDeliveryLogs')
+				.withIndex('by_webhook', (q) => q.eq('webhookId', webhookId))
+				.order('desc')
+				.first()
+		);
+
+	it('removes the webhook at once and its logs page by page', async () => {
+		const t = pageLimitedHarness();
+		const kept = await seedWebhook(t, 1);
+		const webhookId = await seedWebhook(t, 2 * PAGE + 100);
+
+		await t.mutation(api.webhooks.endpoints.remove, { webhookId });
+
+		expect(await t.run((ctx) => ctx.db.get(webhookId))).toBeNull();
+		const left = await newestLog(t, webhookId);
+		expect(left).not.toBeNull();
+		// A log on its way out is as gone for the reader as the webhook.
+		expect(await t.query(api.webhooks.endpoints.getDeliveryLog, { logId: left!._id })).toBeNull();
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await newestLog(t, webhookId)).toBeNull();
+		expect(await t.run((ctx) => ctx.db.query('webhookDeletionJobs').collect())).toEqual([]);
+		expect(await newestLog(t, kept)).not.toBeNull();
+	});
+
+	it('ends a page early when its logs are large', async () => {
+		const t = pageLimitedHarness();
+		const webhookId = await seedWebhook(t, 24, { chunk: 8, note: 'x'.repeat(MIB / 2) });
+
+		await t.mutation(api.webhooks.endpoints.remove, { webhookId });
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await newestLog(t, webhookId)).toBeNull();
+	});
+
+	it('does not send a delivery that was waiting when the webhook was deleted', async () => {
+		const t = pageLimitedHarness();
+		await enableFeatures(t, ['webhooks']);
+		const webhookId = await seedWebhook(t, PAGE);
+		const { logId } = await t.mutation(api.webhooks.endpoints.sendTestWebhook, { webhookId });
+
+		await t.mutation(api.webhooks.endpoints.remove, { webhookId });
+
+		expect(
+			await t.mutation(internal.webhooks.deliveryQueries.claimDeliveryAttempt, {
+				logId,
+				attemptNumber: 1,
+				attemptSeq: 1,
+			})
+		).toEqual({ kind: 'skip', reason: 'Webhook not found' });
+	});
+
+	it('goes on after a page was lost, and leaves a deletion that is moving alone', async () => {
+		const t = pageLimitedHarness();
+		const webhookId = await seedWebhook(t, PAGE + 100);
+		await t.mutation(api.webhooks.endpoints.remove, { webhookId });
+		await t.run(async (ctx) => {
+			for (const scheduled of await ctx.db.system.query('_scheduled_functions').collect()) {
+				await ctx.scheduler.cancel(scheduled._id);
+			}
+		});
+
+		expect(await t.mutation(internal.webhooks.deletion.resumeStalled, {})).toEqual({
+			restarted: 0,
+		});
+		vi.setSystemTime(Date.now() + 31 * 60 * 1000);
+		expect(await t.mutation(internal.webhooks.deletion.resumeStalled, {})).toEqual({
+			restarted: 1,
+		});
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await newestLog(t, webhookId)).toBeNull();
 	});
 });
 

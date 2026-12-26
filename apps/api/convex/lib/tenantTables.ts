@@ -85,6 +85,7 @@ export const TENANT_TABLES = [
 	// Sending-hold alert outcomes point at the webhook deliveries below.
 	'sendingHoldAlerts',
 	'mtaCampaignAlertReceipts',
+	'webhookDeletionJobs',
 	'webhookDeliveryLogs',
 	'webhookPayloads',
 	// Bounces and complaints that matched no Send, kept for counting and

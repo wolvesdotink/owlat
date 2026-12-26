@@ -106,6 +106,7 @@ export type OrganizationDeletionTable =
 	| 'mailboxUsage'
 	| 'mailboxes'
 	| 'sendingHoldAlerts'
+	| 'webhookDeletionJobs'
 	| 'webhookDeliveryLogs'
 	| 'mtaCampaignAlertReceipts'
 	| 'webhooks'
@@ -337,6 +338,7 @@ export const organizationDeletionTableValidator = v.union(
 	v.literal('mailboxUsage'),
 	v.literal('mailboxes'),
 	v.literal('sendingHoldAlerts'),
+	v.literal('webhookDeletionJobs'),
 	v.literal('webhookDeliveryLogs'),
 	v.literal('mtaCampaignAlertReceipts'),
 	v.literal('webhooks'),

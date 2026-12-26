@@ -135,6 +135,7 @@ export const ORGANIZATION_DELETION_STEPS = {
 	googlePostmasterCompliance: makeSweepStep('googlePostmasterCompliance'),
 	unsubscribeLatencyBuckets: makeSweepStep('unsubscribeLatencyBuckets'),
 	sendingHoldAlerts: makeSweepStep('sendingHoldAlerts'),
+	webhookDeletionJobs: makeSweepStep('webhookDeletionJobs'),
 	webhookDeliveryLogs: makeSweepStep('webhookDeliveryLogs'),
 	mtaCampaignAlertReceipts: makeSweepStep('mtaCampaignAlertReceipts'),
 	webhooks: makeSweepStep('webhooks'),
