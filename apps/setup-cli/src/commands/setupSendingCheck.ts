@@ -1,18 +1,20 @@
 /**
- * The terminal wizard's check before the sending-provider question: can this
- * server send mail itself?
+ * Can this server send mail itself?
  *
- * Runs only in the interactive wizard, right before the choice it informs. A
+ * The interactive wizard asks right before the sending-provider question. A
  * failed or impossible check changes the advice and the preselected row, never
- * what the operator may choose. The web wizard asks the same question through
+ * what the operator may choose. An install without prompts already carries the
+ * choice, so it is told what stands in the way before the stack is started; the
+ * desktop app shows that in its timeline. The web wizard asks the same question through
  * `apps/web/server/api/setup/sending-check.post.ts`.
  */
 
 import { log } from '@clack/prompts';
 import pc from 'picocolors';
 import { runSendingPreflight, type SendingPreflight } from '@owlat/shared/sendingPreflight';
+import { isOwnSendProviderKind } from '@owlat/shared/sendProviderCatalog';
 import type { EnvMap } from '../lib/env';
-import { progressSpinner } from '../lib/progress';
+import { progressSpinner, SetupStep, type Reporter } from '../lib/progress';
 
 const SENDING_FROM_A_VPS_GUIDE = 'https://docs.owlat.app/guide/sending-from-a-vps';
 
@@ -80,6 +82,10 @@ export function sendingCheckLines(result: SendingPreflight): string[] {
 	];
 }
 
+function configuredSendingIps(env: EnvMap): string[] {
+	return `${env['IP_POOLS_TRANSACTIONAL'] ?? ''},${env['IP_POOLS_CAMPAIGN'] ?? ''}`.split(',');
+}
+
 /** Run the check, show the result, and return it for the picker. */
 export async function checkSendingBeforeChoice(
 	existingEnv: EnvMap,
@@ -90,8 +96,7 @@ export async function checkSendingBeforeChoice(
 	);
 	const spinner = progressSpinner();
 	spinner.start('Checking port 25, reverse DNS and blocklists (up to 12 seconds)');
-	const pools = `${existingEnv['IP_POOLS_TRANSACTIONAL'] ?? ''},${existingEnv['IP_POOLS_CAMPAIGN'] ?? ''}`;
-	const result = await run(pools.split(','));
+	const result = await run(configuredSendingIps(existingEnv));
 	spinner.stop(
 		result.recommendation === 'relay'
 			? pc.yellow('Sending directly from this server would not work well yet')
@@ -102,4 +107,32 @@ export async function checkSendingBeforeChoice(
 	const show = result.recommendation === 'relay' ? log.warn : log.message;
 	show(sendingCheckLines(result).join('\n'));
 	return result.recommendation;
+}
+
+/**
+ * The same check for an install without prompts that chose the own mail server.
+ * It never stops the install: port 25 and blocklists are fixed with the
+ * provider, and the MTA's identity gate decides about reverse DNS.
+ */
+export async function reportSendingCheck(
+	env: EnvMap,
+	reporter: Reporter,
+	run: (configuredIps: readonly string[]) => Promise<SendingPreflight> = runSendingPreflight
+): Promise<void> {
+	if (!isOwnSendProviderKind(env['EMAIL_PROVIDER'])) return;
+	reporter.step(SetupStep.Preflight, 'Checking whether this server can send mail');
+	const { problems, recommendation } = await run(configuredSendingIps(env));
+	for (const problem of problems) {
+		const line = `${problem.message} ${problem.nextAction}`;
+		log.warn(line);
+		reporter.log(line, 'stderr');
+	}
+	if (problems.length > 0) {
+		const line = `To send through a relay instead, see ${SENDING_FROM_A_VPS_GUIDE}`;
+		log.message(line);
+		reporter.log(line, 'stderr');
+		reporter.warn(problems.map((problem) => problem.message).join(' '));
+	} else {
+		reporter.ok(recommendation === 'direct' ? 'This server can send mail itself' : undefined);
+	}
 }

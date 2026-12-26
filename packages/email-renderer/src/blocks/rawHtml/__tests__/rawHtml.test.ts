@@ -76,3 +76,36 @@ describe('text: strikethrough', () => {
 		expect(renderEmailHtml([text])).toContain('Now <s>20</s> <strike>30</strike> 10');
 	});
 });
+
+describe('rawHtml: `!important` in the author’s styles', () => {
+	const styleIn = (client: 'gmxWeb' | 'appleMail', style: string) =>
+		/<p style="([^"]*)"/.exec(
+			renderEmailHtml([raw(`<p style="margin:0;${style}">a</p>`)], { targetClient: client })
+		)?.[1];
+
+	it('has a copy without it for GMX and WEB.DE, which drop such declarations', () => {
+		expect(styleIn('gmxWeb', 'color:#b91c1c!important')).toBe('margin:0;color:#b91c1c');
+		expect(styleIn('gmxWeb', 'background-color:rgba(0,0,0,0.5) !important')).toBe(
+			'margin:0;background-color:#808080'
+		);
+	});
+
+	it('outranks a later declaration there too', () => {
+		expect(styleIn('gmxWeb', 'color:#b91c1c!important;color:#1d4ed8')).toBe(
+			'margin:0;color:#1d4ed8;color:#b91c1c'
+		);
+	});
+
+	it('stays for the clients that follow it', () => {
+		expect(styleIn('appleMail', 'color:#b91c1c!important')).toBe(
+			'margin:0;color:#b91c1c;color:#b91c1c !important'
+		);
+	});
+
+	it('counts for the text colours dark mode keeps on the element', () => {
+		const html = renderEmailHtml([
+			raw('<div style="background:#111827!important;background:#ffffff">a</div>'),
+		]);
+		expect(html).toContain('class="owlat-own-bg owlat-own-dark"');
+	});
+});

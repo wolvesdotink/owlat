@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 40 since headings hold no other blocks', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(40);
+	it('is 41 since nested social blocks draw their box and inline `!important` has a plain copy', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(41);
 	});
 });
 

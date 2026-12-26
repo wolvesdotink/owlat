@@ -4,6 +4,7 @@ import type { RenderContext } from '../types';
 import { sanitizeRawHtml } from '../sanitize';
 import { splitDeclarations } from '../simulators/css';
 import { forcedTextReadsBetter } from '../styles';
+import { copyImportantStyles } from './important';
 import { OWN_BACKGROUND_CLASS, OWN_DARK_BACKGROUND_CLASS } from './table';
 
 /**
@@ -63,6 +64,9 @@ const markSurfaces = (html: string, ctx: RenderContext): string =>
 			: `${tag.slice(0, -1)} class="${className}">`;
 	});
 
+/** HTML an author wrote or pasted, held to the allowlist and with styles every client reads. */
+export const authorMarkup = (html: string): string => copyImportantStyles(sanitizeRawHtml(html));
+
 /**
  * `html` without table rows and cells that stand outside a table. A parser
  * would end the email's own cell at them, and with it the block. Their text
@@ -92,7 +96,7 @@ export const renderAuthorHtml = (
 	content: TextBlockContent | RawHtmlBlockContent,
 	ctx: RenderContext
 ): string => {
-	const html = dropLooseCells(sanitizeRawHtml(content.html || ''));
+	const html = dropLooseCells(authorMarkup(content.html || ''));
 	const { darkTextColor } = content as CommonBlockProperties;
 	const hasDarkText = !!darkTextColor || /prefers-color-scheme/i.test(ctx.customCss);
 	return hasDarkText ? html : markSurfaces(html, ctx);

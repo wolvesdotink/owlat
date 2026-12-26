@@ -14,13 +14,14 @@
  *
  * Who sees what: the MX hosts of `PORT25_PROBE_DOMAINS` see a connection with
  * EHLO and QUIT and no message, and the resolver and the blocklists see the
- * address that is looked up. No "what is my IP" service is asked. Behind NAT
+ * address that is looked up. Where the resolver is systemd's, a public one sees
+ * it too (`resolvePtrRecord`). No "what is my IP" service is asked. Behind NAT
  * the address is the one the receivers name in their EHLO reply, so it stays
  * unknown there while port 25 is closed.
  */
 
 import { createSocket } from 'node:dgram';
-import { resolve4, resolve6, resolveMx, resolvePtr } from 'node:dns/promises';
+import { getServers, resolve4, resolve6, resolveMx, resolvePtr, Resolver } from 'node:dns/promises';
 import { DNSBL_LISTS, readDnsblAnswer, type DnsblListDefinition } from './dnsbl';
 import {
 	ehloExchange,
@@ -122,20 +123,30 @@ export function detectDefaultRouteAddress(family: IpAddressFamily): Promise<stri
 	});
 }
 
+/** systemd-resolved, the default resolver on Ubuntu. */
+const SYSTEMD_RESOLVER = '127.0.0.53';
+const PUBLIC_RESOLVERS = ['1.1.1.1', '9.9.9.9'];
+
 /**
- * The PTR record itself. `dns.reverse` answers from /etc/hosts first, where a
- * server often lists its own address under a short name.
+ * The PTR record the rest of the internet sees. `dns.reverse` answers from
+ * /etc/hosts first, where a server often lists its own address. systemd-resolved
+ * does the same for a plain PTR query, so there a public resolver is asked.
  */
-function resolveReverse(ip: string): Promise<string[]> {
+export async function resolvePtrRecord(ip: string): Promise<string[]> {
 	const zone = ip.includes(':') ? 'ip6.arpa' : 'in-addr.arpa';
-	return resolvePtr(`${reverseIpAddressForDns(ip)}.${zone}`);
+	const name = `${reverseIpAddressForDns(ip)}.${zone}`;
+	if (!getServers().includes(SYSTEMD_RESOLVER)) return resolvePtr(name);
+	// Both servers fit in the deadline around the lookup.
+	const resolver = new Resolver({ timeout: 1_500, tries: 1 });
+	resolver.setServers(PUBLIC_RESOLVERS);
+	return resolver.resolvePtr(name);
 }
 
 const defaultDeps: SendingPreflightDeps = {
 	resolveMx,
 	resolve4,
 	resolve6,
-	reverse: resolveReverse,
+	reverse: resolvePtrRecord,
 	sourceAddress: detectDefaultRouteAddress,
 	exchange: ehloExchange,
 };

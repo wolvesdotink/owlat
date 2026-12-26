@@ -16,7 +16,7 @@
  * "ready" means.
  */
 
-import { reverse, resolve4, resolve6 } from 'node:dns/promises';
+import { resolve4, resolve6 } from 'node:dns/promises';
 import { isCancel, log, select } from '@clack/prompts';
 import {
 	fcrdnsReasonMessage,
@@ -29,6 +29,7 @@ import {
 import { normalizeDomain } from '@owlat/shared';
 import { parseIpAddress } from '@owlat/shared/ipAddress';
 import { parseCanonicalEhloHostnames } from '@owlat/shared/outboundIdentity';
+import { resolvePtrRecord } from '@owlat/shared/sendingPreflight';
 import type { EnvMap } from './env';
 
 /** One sending address and the name it will announce in EHLO. */
@@ -57,7 +58,7 @@ function commaList(value: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-const DEFAULT_DNS_DEPS: FcrdnsDnsDeps = { reverse, resolve4, resolve6 };
+const DEFAULT_DNS_DEPS: FcrdnsDnsDeps = { reverse: resolvePtrRecord, resolve4, resolve6 };
 
 /**
  * The (ip, EHLO) pairs a `.env` would have the MTA send from — the same union of

@@ -7,7 +7,12 @@ const clack = vi.hoisted(() => ({
 }));
 vi.mock('@clack/prompts', () => clack);
 
-import { checkSendingBeforeChoice, sendingCheckLines } from '../setupSendingCheck';
+import { createReporter, parseProgressLine } from '../../lib/progress';
+import {
+	checkSendingBeforeChoice,
+	reportSendingCheck,
+	sendingCheckLines,
+} from '../setupSendingCheck';
 
 const READY: SendingPreflight = {
 	address: '192.0.2.10',
@@ -84,5 +89,48 @@ describe('checkSendingBeforeChoice', () => {
 			expect.stringMatching(/Gmail, Outlook and Yahoo.*without sending mail.*blocklists/)
 		);
 		expect(clack.log.warn).toHaveBeenCalledWith(expect.stringContaining('port 25: blocked'));
+	});
+});
+
+describe('reportSendingCheck', () => {
+	const env = { EMAIL_PROVIDER: 'mta', IP_POOLS_TRANSACTIONAL: '192.0.2.10' };
+
+	async function eventsOf(result: SendingPreflight, forEnv: Record<string, string> = env) {
+		const run = vi.fn(async () => result);
+		const lines: string[] = [];
+		const reporter = createReporter({ json: true, write: (line) => lines.push(line) });
+		await reportSendingCheck(forEnv, reporter, run);
+		return { run, events: lines.map((line) => parseProgressLine(line)) };
+	}
+
+	it('marks the step with a warning and logs what to change', async () => {
+		const { run, events } = await eventsOf(BLOCKED);
+		expect(run).toHaveBeenCalledWith(['192.0.2.10', '']);
+		expect(events.at(-1)).toMatchObject({
+			event: 'step',
+			id: 'preflight',
+			status: 'ok',
+			warn: true,
+			detail: expect.stringContaining('Outbound port 25 is blocked'),
+		});
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				event: 'log',
+				stream: 'stderr',
+				line: expect.stringContaining('Ask your provider to open outbound TCP/25'),
+			})
+		);
+	});
+
+	it('closes the step without a warning when nothing speaks against sending', async () => {
+		const { events } = await eventsOf(READY);
+		expect(events.at(-1)).toMatchObject({ id: 'preflight', status: 'ok' });
+		expect(events.at(-1)).not.toHaveProperty('warn');
+	});
+
+	it('checks nothing for an install that sends through a relay', async () => {
+		const { run, events } = await eventsOf(BLOCKED, { EMAIL_PROVIDER: 'smtp' });
+		expect(run).not.toHaveBeenCalled();
+		expect(events).toEqual([]);
 	});
 });

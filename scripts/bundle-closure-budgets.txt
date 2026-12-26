@@ -74,7 +74,8 @@ route 3 pages/dashboard/admin/instance/autonomy.vue
 # drawing itself loads on demand (utils/emailImage.ts).
 # Its dark mode section, a switch and its help, loads with the form.
 # The renderer behind its preview also numbers the lists of the text part.
-route 161 pages/dashboard/admin/instance/brand-kit.vue
+# The renderer also writes a plain copy of each inline `!important` style.
+route 163 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -130,6 +131,8 @@ route 55 pages/dashboard/campaigns/index.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
+# The check before sending measures the dark colours of every kind of block. It runs
+# as soon as the review step opens.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
@@ -216,6 +219,8 @@ route 42 pages/dashboard/send/blocks/index.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
+# "Check email" measures the dark colours of every kind of block on the page's own
+# blocks.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
@@ -226,6 +231,7 @@ route 345 pages/dashboard/send/emails/[id]/edit.vue
 # client simulators behind `targetClient`.
 # The dark mode select is part of the form.
 # Saving also looks up the web fonts the email's blocks use, so its HTML loads them.
+# The renderer also writes a plain copy of each inline `!important` style.
 # The chunk it shares with the editor also holds the send's code for conditions
 # and repeats, which the editor's preview runs.
 route 160 pages/dashboard/send/emails/[id]/settings.vue
