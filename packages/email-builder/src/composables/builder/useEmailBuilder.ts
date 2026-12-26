@@ -308,7 +308,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	function selectBlock(blockId: string): boolean {
 		const location = locateBlock(canvasBlocks.value, blockId);
 		if (!location) return false;
-		if (preview.previewMode.value !== 'edit') preview.previewMode.value = 'edit';
+		if (preview.previewMode.value !== 'edit') preview.togglePreviewMode();
 		if (location.parent) selection.selectNestedItem(location.root.id, blockId);
 		else handleSelectBlock(blockId);
 		nextTick(() => {
