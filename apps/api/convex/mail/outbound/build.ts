@@ -11,6 +11,7 @@
  */
 
 import type { ActionCtx } from '../../_generated/server';
+import type { MailBlockedAttachment } from '../../lib/validators/mailContent';
 import { internal } from '../../_generated/api';
 import { logError } from '../../lib/runtimeLog';
 import { renderOutgoingBodies, threadingHeaders } from './derive';
@@ -36,34 +37,25 @@ interface DraftAttachmentBuffer {
 }
 
 /**
- * One attachment the `/scan/attachment` gate would not let out, and WHY.
- *
- * Both reasons abort the dispatch, and the draft returns to `draft` with
- * `scan_blocked` either way — but the message says which gate answered, because
- * "we found malware in this" and "we do not send this file type" send the
- * sender to different places. Named for the outcome rather than for malware:
- * the type gate refuses perfectly clean files.
- *
- * Postbox dispatch was previously the only outbound path that bypassed
- * the scanner entirely. This wires it in to match emailWorker.ts.
+ * A file that keeps the message from being sent. It aborts the dispatch, and the
+ * draft goes back to its author with `blocked` on it. The message is for the
+ * log, so it holds no file name and no text of the scanner, which can name it.
  */
 export class BlockedAttachmentError extends Error {
 	constructor(
-		public readonly filename: string,
-		public readonly reason: string,
-		public readonly kind: 'infected' | 'refused'
+		message: string,
+		public readonly blocked: MailBlockedAttachment
 	) {
-		super(
-			kind === 'infected'
-				? `Attachment "${filename}" blocked by malware scan: ${reason}`
-				: `Attachment "${filename}" blocked by file-type policy: ${reason}`
-		);
+		super(message);
 		this.name = 'BlockedAttachmentError';
 	}
 }
 
 function missingSavedReplyFile(filename: string): BlockedAttachmentError {
-	return new BlockedAttachmentError(filename, 'removed from its saved reply', 'refused');
+	return new BlockedAttachmentError('Attachment removed from its saved reply', {
+		reason: 'missing',
+		filename,
+	});
 }
 
 async function scanAttachment(filename: string, data: Buffer): Promise<void> {
@@ -72,8 +64,11 @@ async function scanAttachment(filename: string, data: Buffer): Promise<void> {
 	// warnScanSkipped). This path's POLICY: a confirmed-infected verdict and a
 	// file-type refusal both throw so dispatch aborts; everything else proceeds.
 	const verdict = await scanAttachmentBytes(getMtaConfig(), filename, data);
-	if (verdict.kind === 'infected' || verdict.kind === 'refused') {
-		throw new BlockedAttachmentError(filename, verdict.reason, verdict.kind);
+	if (verdict.kind === 'infected') {
+		throw new BlockedAttachmentError('Malware in an attachment', { reason: 'malware', filename });
+	}
+	if (verdict.kind === 'refused') {
+		throw new BlockedAttachmentError('Attachment type not accepted', { reason: 'type', filename });
 	}
 }
 
@@ -101,7 +96,7 @@ export async function bufferDraftAttachments(
 	);
 	if (pending.length === 0) return { inlinedHtml, attachments: [] };
 	if (pending.length > ATTACHMENT_COMPOSE_LIMITS.maxCount) {
-		throw new BlockedAttachmentError('message', 'Too many attachments', 'refused');
+		throw new BlockedAttachmentError('Too many attachments', { reason: 'count' });
 	}
 	// Old drafts can contain forged size fields. Inspect native metadata before
 	// loading any bytes, including referenced inline images and repeated ids.
@@ -113,11 +108,10 @@ export async function bufferDraftAttachments(
 		if (size === null) continue;
 		totalBytes += size;
 		if (size > MAX_ATTACHMENT_BYTES || totalBytes > ATTACHMENT_COMPOSE_LIMITS.maxTotalBytes) {
-			throw new BlockedAttachmentError(
-				pending[index]!.filename,
-				'Attachment size limit exceeded',
-				'refused'
-			);
+			throw new BlockedAttachmentError('Attachment size limit exceeded', {
+				reason: 'size',
+				filename: pending[index]!.filename,
+			});
 		}
 	}
 

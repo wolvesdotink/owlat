@@ -5,6 +5,7 @@ import {
 	mailAttachmentShareScanValidator,
 	mailAttachmentShareScopeValidator,
 	mailApprovedSendValidator,
+	mailBlockedAttachmentValidator,
 	mailDraftAttachmentValidator,
 	mailDraftExpectedAttachmentValidator,
 	mailboxSendLimitHitValidator,
@@ -166,6 +167,9 @@ export const mailCompositionTables = {
 		// Set when the mailbox's sending limit put this draft back instead of
 		// sending it. Cleared by the next send and by every other revert.
 		sendLimitHit: v.optional(mailboxSendLimitHitValidator),
+		// Set when a file put this draft back instead of sending it. Cleared like
+		// `sendLimitHit`, and when a file is removed.
+		blockedAttachment: v.optional(mailBlockedAttachmentValidator),
 
 		// Idempotency key for offline-outbox replays: the queued outbox
 		// item's client-generated id, threaded through `drafts.create` so a

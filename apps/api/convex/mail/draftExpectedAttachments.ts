@@ -174,10 +174,11 @@ function settled(
 export function withoutAttachment(
 	draft: Pick<Doc<'mailDrafts'>, 'attachments' | 'expectedAttachments'>,
 	storageId: Id<'_storage'>
-): Pick<Doc<'mailDrafts'>, 'attachments' | 'expectedAttachments'> {
+): Pick<Doc<'mailDrafts'>, 'attachments' | 'expectedAttachments' | 'blockedAttachment'> {
 	const entries = draft.expectedAttachments;
 	return {
 		attachments: draft.attachments.filter((a) => a.storageId !== storageId),
+		blockedAttachment: undefined,
 		...(entries?.some((e) => e.storageId === storageId)
 			? {
 					expectedAttachments: entries.map((e) =>

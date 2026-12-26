@@ -234,3 +234,18 @@ export const mailboxSendLimitHitValidator = v.object({
 	retryAt: v.optional(v.number()),
 });
 export type MailboxSendLimitHit = Infer<typeof mailboxSendLimitHitValidator>;
+
+// Why a draft's files kept it from being sent (mail/outbound/build.ts). No
+// `filename` when it is about all of them.
+export const mailBlockedAttachmentValidator = v.object({
+	reason: v.union(
+		v.literal('malware'),
+		v.literal('type'),
+		v.literal('size'),
+		v.literal('count'),
+		// Borrowed from a saved reply that no longer has it.
+		v.literal('missing')
+	),
+	filename: v.optional(v.string()),
+});
+export type MailBlockedAttachment = Infer<typeof mailBlockedAttachmentValidator>;

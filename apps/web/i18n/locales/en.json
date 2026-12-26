@@ -5486,6 +5486,13 @@
 				"sendLimit": "Not sent: sending limit reached",
 				"sendLimitUntil": "Not sent: sending limit reached. Send again from {when}"
 			},
+			"blockedAttachment": {
+				"count": "Not sent: this email has too many attachments. Remove some to send it.",
+				"malware": "Not sent: {filename} was blocked by the malware scan. Remove it to send this email.",
+				"missing": "Not sent: {filename} is no longer in its saved reply. Remove it to send this email.",
+				"size": "Not sent: the attachments are too large with {filename}. Remove it to send this email.",
+				"type": "Not sent: {filename} is a file type that cannot be sent. Remove it to send this email."
+			},
 			"sendLimit": {
 				"over": "This email was not sent because the mailbox had reached its sending limit. You can send it now.",
 				"tooMany": {

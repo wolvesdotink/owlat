@@ -44,7 +44,9 @@ const hop = vi.hoisted(() => ({
 	blocked: false,
 }));
 vi.mock('../mail/outbound/build', () => {
-	class BlockedAttachmentError extends Error {}
+	class BlockedAttachmentError extends Error {
+		blocked = { reason: 'malware', filename: 'offer.pdf' };
+	}
 	return {
 		BlockedAttachmentError,
 		bufferDraftAttachments: vi.fn(async () => {
@@ -293,6 +295,24 @@ describe('scheduledSends.sendNow', () => {
 				.collect()
 		);
 		expect(reverts).toEqual([]);
+	});
+
+	it('goes back to Drafts and names the file that must not be sent', async () => {
+		const t = convexTest();
+		const { draftId, scheduledToken } = await scheduledDraft(t);
+		vi.setSystemTime(LATER);
+		hop.blocked = true;
+		await (await holdDispatch(t, draftId, scheduledToken)).release();
+
+		const blockedAttachment = { reason: 'malware', filename: 'offer.pdf' };
+		expect(await row(t, draftId)).toMatchObject({ state: 'draft', blockedAttachment });
+		const { mailboxId } = (await row(t, draftId))!;
+		const [listed] = await t.query(api.mail.drafts.listForMailbox, { mailboxId });
+		expect(listed).toMatchObject({ blockedAttachment });
+
+		const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['x'])));
+		await t.mutation(api.mail.drafts.removeAttachment, { draftId, storageId });
+		expect((await row(t, draftId))?.blockedAttachment).toBeUndefined();
 	});
 
 	it('keeps the draft in Drafts on Cancel, where Send now does nothing', async () => {

@@ -89,10 +89,16 @@ export const dispatchDraft = internalAction({
 		} catch (err) {
 			if (err instanceof BlockedAttachmentError) {
 				logError(`[Outbound] Aborting draft ${args.draftId}: ${err.message}`);
+				const { blocked } = err;
 				await ctx.runMutation(internal.mail.draftLifecycle.transition, {
 					draftId: args.draftId,
 					expectedUndoToken: args.undoToken,
-					input: { to: 'draft', at: Date.now(), reason: 'scan_blocked' },
+					input: {
+						to: 'draft',
+						at: Date.now(),
+						reason: 'scan_blocked',
+						blockedAttachment: blocked,
+					},
 				});
 				return;
 			}

@@ -26,7 +26,7 @@ import type { EditorBlock } from '@owlat/email-builder';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import type { ComposerMode } from './usePostboxCompose';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
-import type { SendLimitHit } from './usePostboxComposeSendRefusals';
+import type { BlockedAttachment, SendLimitHit } from './usePostboxComposeSendRefusals';
 import { mirrorFieldsOfRow, type MirrorFields } from '~/utils/postboxDraftMirror';
 import type { ComposeTouched } from './usePostboxComposeTouched';
 
@@ -73,6 +73,8 @@ interface ComposeHydrationTargets {
 	isGapGuarded: Ref<boolean>;
 	/** The sending limit that put this draft back instead of sending it. */
 	sendLimitHit: Ref<SendLimitHit | null>;
+	/** The file that put it back. */
+	blockedAttachment: Ref<BlockedAttachment | null>;
 }
 
 /**
@@ -126,6 +128,7 @@ type DraftRow = {
 	lastEditedAt?: number;
 	isGapGuarded?: boolean;
 	sendLimitHit?: SendLimitHit;
+	blockedAttachment?: BlockedAttachment;
 	attachments?: Array<{
 		storageId: string;
 		filename: string;
@@ -225,6 +228,7 @@ export function usePostboxComposeHydration(
 			}
 			const row = d as DraftRow;
 			if (row.sendLimitHit) fields.sendLimitHit.value = row.sendLimitHit;
+			fields.blockedAttachment.value = row.blockedAttachment ?? null;
 			const rowFields = mirrorFieldsOfRow(row);
 			latestRow.value = {
 				status: 'loaded',
