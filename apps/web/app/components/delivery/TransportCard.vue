@@ -179,7 +179,8 @@ const infrastructureChecks = computed(() => {
 				</div>
 			</div>
 
-			<!-- The header above says what is refused; this says what becomes of it. -->
+			<!-- Shown whatever the page header names: a cause such as a held IP comes first
+			     there, and the queue it fills would not be mentioned anywhere else. -->
 			<div
 				v-if="summary.fullQueue"
 				data-testid="full-queue"
@@ -194,6 +195,9 @@ const infrastructureChecks = computed(() => {
 								limit: formatNumber(summary.fullQueue.limit),
 							})
 						}}
+					</p>
+					<p v-if="summary.fullQueue.refuses === 'all'" class="text-text-secondary">
+						{{ t('components.delivery.transportCard.fullQueue.allRefused') }}
 					</p>
 					<p class="text-text-secondary">
 						{{ t('components.delivery.transportCard.fullQueue.body') }}

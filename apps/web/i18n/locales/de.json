@@ -3704,7 +3704,8 @@
 				"eyebrow": "Versandtransport",
 				"fullQueue": {
 					"action": "Zustellbarkeit öffnen",
-					"body": "Aus der Warteschlange geht nichts verloren. Owlat versucht es mit abgelehnten E-Mails von selbst wieder: bei Kampagnen- und Transaktionsmails bis zu vier Tage, bei persönlichen E-Mails etwa eine Stunde. Starte keine neuen Kampagnen, bis die Zahl sinkt. Sinkt sie nicht, prüf, ob Versand-IPs zurückgehalten werden oder das Warm-up langsam ist.",
+					"allRefused": "Auch persönliche E-Mails werden abgelehnt, Owlat versucht es damit etwa eine Stunde lang wieder. E-Mails zum Zurücksetzen von Passwörtern und Bestätigungsmails werden nicht noch einmal gesendet und müssen neu angefordert werden.",
+					"body": "Nachrichten in der Warteschlange behalten ihren Platz, die Zustellung wird bis zu vier Tage lang versucht. Mit abgelehnten Kampagnen- und Transaktionsmails versucht Owlat es von selbst wieder, ebenfalls bis zu vier Tage lang. Starte keine neuen Kampagnen, bis die Zahl sinkt. Sinkt sie nicht, prüf, ob Versand-IPs zurückgehalten werden oder das Warm-up langsam ist.",
 					"title": "Warteschlange voll: {waiting} Nachrichten warten, die Grenze liegt bei {limit}"
 				},
 				"lastChecked": "Geprüft {when}",

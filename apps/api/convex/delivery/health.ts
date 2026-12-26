@@ -130,15 +130,12 @@ export function mtaInfrastructureState(
 	return snapshot.status;
 }
 
-/**
- * The full queue of a healthy MTA. Any other state is what to fix first: it is
- * why the queue does not drain, or the report is too old to go by.
- */
+/** The queue the MTA reported full, unless the report is too old to go by. */
 export function currentFullQueue(
 	snapshot: MtaHealthSnapshot | undefined | null,
 	now: number
 ): MtaFullQueue | null {
-	return mtaInfrastructureState(snapshot, now) === 'healthy' ? (snapshot?.fullQueue ?? null) : null;
+	return mtaInfrastructureState(snapshot, now) === 'stale' ? null : (snapshot?.fullQueue ?? null);
 }
 
 export interface DeliveryHealthRollup {
@@ -260,8 +257,7 @@ function fullQueueHealth(queue: MtaFullQueue | null | undefined): DeliveryHealth
 
 function mtaHealth(
 	status: DeliveryHealthInputs['mtaInfrastructure'],
-	heldSigningDomains: readonly string[] = [],
-	fullQueue?: MtaFullQueue | null
+	heldSigningDomains: readonly string[] = []
 ): DeliveryHealthRollup {
 	switch (status) {
 		case 'signing_held':
@@ -280,8 +276,6 @@ function mtaHealth(
 			return verdict('warn', 'mta_stale');
 		case 'unchecked':
 			return verdict('warn', 'mta_unchecked');
-		case 'healthy':
-			return fullQueueHealth(fullQueue);
 		default:
 			return HEALTHY;
 	}
@@ -322,20 +316,22 @@ function reputationHealth(risk: ReputationRisk | null): DeliveryHealthRollup {
  * no DB, no ctx — the null-vs-populated and tie-break decisions are unit
  * testable. Ties at the same severity resolve in a fixed, most-actionable
  * order: abuse status → provider → bounce feedback → infrastructure → sending IPs → domains →
- * default sender → warm-up → reputation (so a red provider dot names the provider, not a
+ * default sender → warm-up → full queue → reputation (so a red provider dot names the provider, not a
  * coincidentally-red reputation). A suspension leads because no other fix
- * sends anything until it is lifted.
+ * sends anything until it is lifted. A full queue comes after everything that
+ * can keep it from draining.
  */
 export function rollUpDeliveryHealth(inputs: DeliveryHealthInputs): DeliveryHealthRollup {
 	const candidates: DeliveryHealthRollup[] = [
 		abuseStatusHealth(inputs.abuseStatus, inputs.stopScope),
 		providerHealth(inputs.canSend, inputs.streamsWithoutTransport ?? []),
 		feedbackHealth(inputs.streamsWithoutFeedback ?? []),
-		mtaHealth(inputs.mtaInfrastructure, inputs.heldSigningDomains, inputs.fullQueue),
+		mtaHealth(inputs.mtaInfrastructure, inputs.heldSigningDomains),
 		sendingIpHealth(inputs.sendingIps),
 		domainHealth(inputs.domainStatuses),
 		senderHealth(inputs.transactionalSender),
 		warmupHealth(inputs.isWarmupHalted === true),
+		fullQueueHealth(inputs.fullQueue),
 		reputationHealth(inputs.reputationRisk),
 	];
 
@@ -395,7 +391,7 @@ export async function loadDeliveryHealth(ctx: QueryCtx): Promise<DeliveryHealthR
 		domainStatuses: domains.map((d) => d.status),
 		canSend,
 		mtaInfrastructure,
-		fullQueue: currentFullQueue(snapshot, now),
+		fullQueue: usesMta ? currentFullQueue(snapshot, now) : null,
 		...streams,
 		...(mtaInfrastructure === 'signing_held'
 			? { heldSigningDomains: snapshot?.dkimSigningHeld?.map((held) => held.domain) ?? [] }

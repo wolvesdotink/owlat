@@ -3704,7 +3704,8 @@
 				"eyebrow": "Sending transport",
 				"fullQueue": {
 					"action": "Open deliverability",
-					"body": "Nothing in the queue is lost. Owlat tries refused mail again by itself: campaign and transactional mail for up to four days, personal mail for about an hour. Hold off on new campaigns until the number falls. If it does not fall, check for held sending IPs or a slow warm-up.",
+					"allRefused": "Personal mail is refused as well and tried again for about an hour. Password resets and confirmation emails are not sent again, so people have to request them again.",
+					"body": "Messages in the queue keep their place and are tried for up to four days. Refused campaign and transactional mail is tried again by itself, also for up to four days. Hold off on new campaigns until the number falls. If it does not fall, check for held sending IPs or a slow warm-up.",
 					"title": "Queue full: {waiting} messages are waiting, the limit is {limit}"
 				},
 				"lastChecked": "Checked {when}",

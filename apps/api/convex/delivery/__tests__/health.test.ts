@@ -162,12 +162,24 @@ describe('rollUpDeliveryHealth', () => {
 		expect(rollUpDeliveryHealth({ ...HEALTHY, sendingIps: 'ready' }).level).toBe('ok');
 	});
 
-	it('names what keeps the queue from draining before the full queue', () => {
-		const fullQueue = { refuses: 'all', waiting: 10_001, bulkWaiting: 0, limit: 10_000 } as const;
-		for (const mtaInfrastructure of ['degraded', 'signing_held', 'unreachable'] as const) {
-			const { reasonCode } = rollUpDeliveryHealth({ ...HEALTHY, mtaInfrastructure, fullQueue });
-			expect(reasonCode).not.toBe('mta_queue_full');
-		}
+	it.each<{
+		cause: Partial<DeliveryHealthInputs>;
+		refuses?: 'bulk';
+		reasonCode: DeliveryHealthReason;
+	}>([
+		{ cause: { mtaInfrastructure: 'degraded' }, reasonCode: 'mta_degraded' },
+		{ cause: { mtaInfrastructure: 'signing_held' }, reasonCode: 'mta_signing_held_unnamed' },
+		{ cause: { sendingIps: 'all_held' }, reasonCode: 'ips_all_held' },
+		{ cause: { sendingIps: 'some_held' }, refuses: 'bulk', reasonCode: 'ips_some_held' },
+		{ cause: { isWarmupHalted: true }, refuses: 'bulk', reasonCode: 'warmup_halted' },
+	])('names $reasonCode before the queue it fills', ({ cause, refuses, reasonCode }) => {
+		const inputs: DeliveryHealthInputs = {
+			...HEALTHY,
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: refuses ?? 'all', waiting: 10_001, bulkWaiting: 0, limit: 10_000 },
+			...cause,
+		};
+		expect(rollUpDeliveryHealth(inputs).reasonCode).toBe(reasonCode);
 	});
 
 	// --- worst-of across dimensions ---

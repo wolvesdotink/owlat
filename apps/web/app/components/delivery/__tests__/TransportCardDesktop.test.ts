@@ -78,6 +78,11 @@ describe('the hub transport card', () => {
 		expect(notice.text()).toContain('8,412');
 		expect(notice.text()).toContain('8,000');
 		expect(notice.find('a').attributes('href')).toBe('/dashboard/admin/delivery/deliverability');
+		const { allRefused } = en.components.delivery.transportCard.fullQueue;
+		expect(notice.text()).not.toContain(allRefused);
+
+		summary = { ...summary, fullQueue: { ...fullQueue, refuses: 'all' } };
+		expect(mountCard().find('[data-testid="full-queue"]').text()).toContain(allRefused);
 	});
 
 	it('on desktop, says where sending is set up and opens it in the browser', async () => {

@@ -208,7 +208,7 @@ export const DELIVERY_HEALTH_EXPLANATIONS = {
 	},
 	mta_queue_full: {
 		sentence:
-			"The built-in mail server's queue is full with {waiting} messages, {campaigns} of them from campaigns and automations, so it takes no new mail at all and Owlat tries again by itself, personal mail for about an hour only, and an admin checks the sending IPs and the warm-up on the deliverability page.",
+			"The built-in mail server's queue is full with {waiting} messages, {campaigns} of them from campaigns and automations, so it takes no new mail at all: personal mail is tried again for about an hour and campaign and transactional mail for up to four days, but password resets and confirmation emails are not sent again and have to be requested again, and an admin checks the sending IPs and the warm-up on the deliverability page.",
 		fix: DELIVERABILITY,
 	},
 	ips_all_held: {

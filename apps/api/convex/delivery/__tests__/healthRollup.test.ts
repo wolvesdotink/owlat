@@ -195,7 +195,15 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 		await t.run(async (ctx) => {
 			await ctx.db.insert('instanceSettings', {
 				mtaHealth: { status: 'ok', fullQueue, observedAt: now },
+				defaultFromEmail: 'hello@mail.example.com',
 				createdAt: now,
+			});
+			await ctx.db.insert('domains', {
+				domain: 'mail.example.com',
+				status: 'verified',
+				dnsRecords: {},
+				createdAt: now,
+				updatedAt: now,
 			});
 		});
 		expect(await t.query(api.delivery.health.getDeliveryHealth, {})).toEqual({
@@ -206,6 +214,16 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 		const summary = await t.query(api.delivery.status.getTransportSummary, {});
 		expect(summary.fullQueue).toEqual(fullQueue);
 
+		// The MTA is also degraded for reasons that do not slow outbound mail.
+		await t.run(async (ctx) => {
+			const settings = await ctx.db.query('instanceSettings').first();
+			await ctx.db.patch(settings!._id, {
+				mtaHealth: { ...settings!.mtaHealth!, status: 'degraded' },
+			});
+		});
+		const degraded = await t.query(api.delivery.status.getTransportSummary, {});
+		expect(degraded.fullQueue).toEqual(fullQueue);
+
 		await t.run(async (ctx) => {
 			const settings = await ctx.db.query('instanceSettings').first();
 			const observedAt = now - MTA_HEALTH_MAX_AGE_MS - 1;
@@ -214,7 +232,7 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 			});
 		});
 		const { reasonCode } = await t.query(api.delivery.health.getDeliveryHealth, {});
-		expect(reasonCode).not.toBe('mta_queue_full_transactional');
+		expect(reasonCode).toBe('mta_stale');
 		expect((await t.query(api.delivery.status.getTransportSummary, {})).fullQueue).toBeNull();
 	});
 
