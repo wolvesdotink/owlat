@@ -41,6 +41,8 @@ import { buildThreadTranscript, CATEGORY } from './ai/transcript';
 import { withStoredInlineBodies } from '../lib/messageBodyStore';
 import { requireMailboxAccess } from './permissions';
 import { moveMessagesToFolder } from './messageActions';
+import { removeAddressTrust } from './senderRules';
+import { messagesKeptFromSpam } from './senderTrust';
 import { noteSenderKind } from './senders/profiles';
 import { mailCategoryLabelValidator, mailCategorySourceValidator } from '../lib/literalValidators';
 import { invalidateSenderMemoryForCorrection } from '../decision/senderMemory';
@@ -310,17 +312,21 @@ export const applyCategory = internalMutation({
 /**
  * Stamp a thread's category. Spam goes to the Spam folder the moment the
  * classifier says so; the thread keeps its label, so "Not spam"
- * (recategorize) can bring it back. A settled label wakes the thread's
- * interpretation runs waiting for it (interpret/categoryDefer.ts).
+ * (recategorize) can bring it back. Mail from a sender the mailbox never sends
+ * to Spam is left alone, unless the owner chose the label. A settled label wakes
+ * the thread's interpretation runs waiting for it (interpret/categoryDefer.ts).
  */
 export async function writeCategory(
 	ctx: MutationCtx,
 	thread: Doc<'mailThreads'>,
-	label: MailCategory,
+	verdict: MailCategory,
 	source: MailCategorySource
 ): Promise<void> {
 	const previous = thread.category?.label;
 	const now = Date.now();
+	const isJudgedSpam = verdict === 'spam' && source !== 'user';
+	const kept = isJudgedSpam ? await keptFromSpam(ctx, thread) : null;
+	const label = kept?.isLatestKept ? 'other' : verdict;
 	await ctx.db.patch(thread._id, {
 		category: { label, source, classifiedAt: now },
 		updatedAt: now,
@@ -331,9 +337,25 @@ export async function writeCategory(
 	// the projection follows, and a run waiting on it to choose its depth runs now.
 	await noteRecordCategory(ctx, thread._id, { label, source });
 	await wakeCategoryDepthWaits(ctx, thread._id);
-	if (label === 'spam' && previous !== 'spam') {
-		await moveThreadBetweenRoles(ctx, thread, 'inbox', 'spam');
+	if (verdict === 'spam' && previous !== 'spam') {
+		await moveThreadBetweenRoles(ctx, thread, 'inbox', 'spam', kept?.messageIds);
 	}
+}
+
+/**
+ * What the mailbox's "never goes to Spam" rules protect in a thread the
+ * classifier calls spam. Only the protected messages stay where they are, so a
+ * forged one cannot hide behind them. The thread loses the label when they
+ * cover the message the verdict is about.
+ */
+async function keptFromSpam(
+	ctx: MutationCtx,
+	thread: Doc<'mailThreads'>
+): Promise<{ messageIds: ReadonlySet<Id<'mailMessages'>>; isLatestKept: boolean } | null> {
+	const view = await threadInboundView(ctx, thread);
+	if (!view) return null;
+	const messageIds = await messagesKeptFromSpam(ctx.db, thread.mailboxId, view.ordered);
+	return { messageIds, isLatestKept: messageIds.has(view.latestInbound._id) };
 }
 
 /**
@@ -346,7 +368,8 @@ async function moveThreadBetweenRoles(
 	ctx: MutationCtx,
 	thread: Doc<'mailThreads'>,
 	fromRole: 'inbox' | 'spam',
-	toRole: 'inbox' | 'spam'
+	toRole: 'inbox' | 'spam',
+	exceptIds?: ReadonlySet<Id<'mailMessages'>>
 ): Promise<void> {
 	const source = await ctx.db
 		.query('mailFolders')
@@ -363,7 +386,9 @@ async function moveThreadBetweenRoles(
 		.query('mailMessages')
 		.withIndex('by_thread', (q) => q.eq('threadId', thread._id))
 		.collect(); // bounded: one thread's messages
-	const messageIds = messages.filter((m) => m.folderId === source._id).map((m) => m._id);
+	const messageIds = messages
+		.filter((m) => m.folderId === source._id && !exceptIds?.has(m._id))
+		.map((m) => m._id);
 	if (messageIds.length === 0) return;
 	await moveMessagesToFolder(ctx, { messageIds, targetFolderId: target._id });
 }
@@ -380,7 +405,7 @@ export const recategorize = postboxMutation({
 		threadId: v.id('mailThreads'),
 		label: mailCategoryLabelValidator,
 	},
-	handler: async (ctx, args) => {
+	handler: async (ctx, args): Promise<{ isTrustRemoved: boolean }> => {
 		const thread = await getOrThrow(ctx, args.threadId, 'Thread');
 		const owned = await requireMailboxAccess(ctx, thread.mailboxId);
 		if (!owned.ok) throwForbidden('Thread not accessible');
@@ -391,6 +416,7 @@ export const recategorize = postboxMutation({
 		// any thread the user last replied to (draftLifecycle advances it to
 		// `draft.fromAddress` on send), so future inbound mail would never match.
 		const now = Date.now();
+		let isTrustRemoved = false;
 		const latestInbound = await latestInboundMessage(ctx, thread);
 		if (latestInbound) {
 			const senderEmail = latestInbound.fromAddress.toLowerCase();
@@ -410,6 +436,8 @@ export const recategorize = postboxMutation({
 					updatedAt: now,
 				});
 			}
+			isTrustRemoved =
+				args.label === 'spam' && (await removeAddressTrust(ctx, thread.mailboxId, senderEmail));
 			// An owner correction invalidates what decision artifacts and
 			// sender memory hold about this sender's mail here (advisory data).
 			await invalidateSenderMemoryForCorrection(
@@ -448,6 +476,7 @@ export const recategorize = postboxMutation({
 		} else if (args.label !== 'spam' && previous === 'spam') {
 			await moveThreadBetweenRoles(ctx, thread, 'spam', 'inbox');
 		}
+		return { isTrustRemoved };
 	},
 });
 

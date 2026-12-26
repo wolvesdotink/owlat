@@ -11,6 +11,7 @@
  * side by side never see each other's context.
  */
 import { inject, provide, toValue, type InjectionKey, type MaybeRefOrGetter } from 'vue';
+import type { PostboxReaderSpamVerbs } from './usePostboxReaderSpam';
 import type { PostboxMessageFind } from './usePostboxThreadFind';
 
 /** Where one card's chrome renders; null renders it in the card itself. */
@@ -60,6 +61,8 @@ export interface PostboxReaderContext {
 	chromeOf(messageId: string): PostboxReaderCardChrome;
 	/** Quoting a selected passage in a reply; null where the host offers none. */
 	readonly quoteReply: PostboxReaderQuoteReply | null;
+	/** Taking a message out of Spam; null where the host offers none. */
+	readonly spam: PostboxReaderSpamVerbs | null;
 	/** What find in conversation marks in this card's body; null for nothing. */
 	findOf(messageId: string): PostboxMessageFind | null;
 	/** How many find matches this card holds (shown on its collapsed row). */
@@ -68,7 +71,7 @@ export interface PostboxReaderContext {
 
 type ContextValues = Omit<
 	PostboxReaderContext,
-	'chromeOf' | 'quoteReply' | 'findOf' | 'findCountOf'
+	'chromeOf' | 'quoteReply' | 'spam' | 'findOf' | 'findCountOf'
 >;
 
 export type PostboxReaderContextSource = {
@@ -78,6 +81,8 @@ export type PostboxReaderContextSource = {
 	chromeOf?: (messageId: string) => PostboxReaderCardChrome;
 	/** Omitted: no "Quote in reply" in this reader. */
 	quoteReply?: PostboxReaderQuoteReply;
+	/** Omitted: no "Not spam" on this reader's cards. */
+	spam?: PostboxReaderSpamVerbs;
 	/** Omitted: the host has no find, and no card marks anything. */
 	find?: {
 		findOf: (messageId: string) => PostboxMessageFind | null;
@@ -125,6 +130,7 @@ function readThrough(source: PostboxReaderContextSource): PostboxReaderContext {
 		},
 		chromeOf: chromeOf ? (messageId) => chromeOf(messageId) : () => IN_PLACE,
 		quoteReply: source.quoteReply ?? null,
+		spam: source.spam ?? null,
 		findOf: (messageId) => find?.findOf(messageId) ?? null,
 		findCountOf: (messageId) => find?.matchCountOf(messageId) ?? 0,
 	};
@@ -154,4 +160,9 @@ export function usePostboxReaderContext(): PostboxReaderContext {
  */
 export function usePostboxReaderQuoteReply(): PostboxReaderQuoteReply | null {
 	return inject(POSTBOX_READER_CTX, null)?.quoteReply ?? null;
+}
+
+/** The reader's verbs for a message in Spam, or null where the host offers none. */
+export function usePostboxReaderSpamVerbs(): PostboxReaderSpamVerbs | null {
+	return inject(POSTBOX_READER_CTX, null)?.spam ?? null;
 }

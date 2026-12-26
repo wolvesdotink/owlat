@@ -112,6 +112,7 @@ export const create = postboxMutation({
 		// arrival actions belong to plain-language rules (`filterCompile.confirm`).
 		await validateFilterForSave(ctx, args.mailboxId, {
 			conditions: args.conditions,
+			matchType: args.matchType,
 			actions,
 			stopProcessing: args.stopProcessing ?? false,
 		});
@@ -181,6 +182,7 @@ export const update = postboxMutation({
 				origin: filter.origin,
 				aiCondition: question !== undefined ? { question } : filter.aiCondition,
 				conditions: args.conditions ?? filter.conditions,
+				matchType: args.matchType ?? filter.matchType,
 				actions: actions ?? filter.actions,
 				stopProcessing: args.stopProcessing ?? filter.stopProcessing,
 			});

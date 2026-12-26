@@ -247,6 +247,7 @@ function mountPage(page: Component) {
 					template: '<div />',
 				},
 				PostboxFilterRunControl: true,
+				PostboxNeverSpamSenders: true,
 				UiQueryBoundary: { template: '<div><slot /></div>' },
 				UiSwitch: true,
 				UiSkeleton: true,

@@ -93,7 +93,8 @@ export function scanPhishingUrls(html: string): ContentFlag[] {
 	return scanExtractedUrls(extractUrls(html));
 }
 
-function scanExtractedUrls(urls: Array<{ href: string; text: string }>): ContentFlag[] {
+/** {@link scanPhishingUrls} over links that are already extracted. */
+export function scanExtractedUrls(urls: Array<{ href: string; text: string }>): ContentFlag[] {
 	const flags: ContentFlag[] = [];
 	for (const { href: rawHref, text } of urls) {
 		// Normalize href to prevent bypass via encoded characters

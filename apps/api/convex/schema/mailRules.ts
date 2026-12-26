@@ -39,6 +39,8 @@ export const mailFilterConditionValidator = v.object({
 		v.literal('contains'),
 		v.literal('notContains'),
 		v.literal('equals'),
+		// `from` only: the address is at exactly this domain, no subdomain.
+		v.literal('domainIs'),
 		v.literal('matches'),
 		v.literal('greaterThan'),
 		v.literal('lessThan'),
@@ -63,6 +65,8 @@ export const mailFilterActionValidator = v.object({
 		// so a section is a reading arrangement, never a hiding place.
 		v.literal('pinToSection'),
 		v.literal('discard'),
+		// Keep the named sender's proven mail out of Spam (mail/senderTrust.ts).
+		v.literal('neverSpam'),
 		// Read on arrival: sendToDigest, placeInUpdates,
 		// placeInNeedsMe, archiveAfter, notify. Placement-only or delayed;
 		// never applied by the manual delivery pass or a retroactive run.
