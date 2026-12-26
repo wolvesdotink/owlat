@@ -88,6 +88,24 @@ async function writeAfterProvisioning(
 	}
 }
 
+/**
+ * Have the backend create the key that signs its sign-in tokens, before the
+ * operator is sent to the login page: a browser's parallel first token requests
+ * would each create one (see `ensureTokenSigningKey` in the backend's
+ * `auth/seedAdminHttp.ts`). The seed call cannot do it here, because Better Auth
+ * refuses to start without `SITE_URL`, which only the runtime env push delivers.
+ * Reading the public keys creates one when there is none. Best-effort: without
+ * it the first token request still creates a key.
+ */
+async function ensureTokenSigningKey(convexSiteUrl: string): Promise<void> {
+	try {
+		const res = await fetch(`${convexSiteUrl}/api/auth/convex/jwks`);
+		if (!res.ok) throw new Error(`status ${res.status}`);
+	} catch (err) {
+		console.error('[setup/apply] signing key not created (the first sign-in creates it)', err);
+	}
+}
+
 export default defineEventHandler(
 	async (
 		event
@@ -333,6 +351,7 @@ export default defineEventHandler(
 				message: `Could not push runtime settings (email provider, credentials) into the Convex backend: ${(e as Error).message}`,
 			};
 		}
+		await ensureTokenSigningKey(convexSiteUrl);
 
 		// 3. Provisioning succeeded — persist config and drop setup mode so a restart
 		//    removes the setup-mode middleware.

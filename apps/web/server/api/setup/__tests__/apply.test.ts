@@ -90,6 +90,7 @@ beforeEach(() => {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async () => ({
+			ok: true,
 			status: fetchStatus,
 			json: async () => ({}),
 		}))
@@ -139,6 +140,41 @@ describe('POST /api/setup/apply — relay password at rest', () => {
 		expect(pushMock.mock.invocationCallOrder[0]!).toBeLessThan(
 			writeMock.mock.invocationCallOrder[0]!
 		);
+	});
+});
+
+describe('POST /api/setup/apply — the key that signs sign-in tokens', () => {
+	const JWKS_URL = 'http://convex:3211/api/auth/convex/jwks';
+
+	it.each([201, 409])(
+		'asks the backend for it once the runtime env is there (seed answered %i)',
+		async (status) => {
+			fetchStatus = status;
+
+			expect((await callRoute()).ok).toBe(true);
+
+			const calls = vi.mocked(fetch).mock;
+			const asked = calls.calls.findIndex(([url]) => url === JWKS_URL);
+			expect(asked).toBeGreaterThan(-1);
+			expect(calls.invocationCallOrder[asked]!).toBeGreaterThan(
+				pushMock.mock.invocationCallOrder[0]!
+			);
+		}
+	);
+
+	it.each([
+		['is unreachable', () => Promise.reject(new Error('fetch failed'))],
+		['answers an error', () => Promise.resolve(new Response(null, { status: 500 }))],
+	])('finishes the setup when that request %s', async (_case, answerJwks) => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.mocked(fetch).mockImplementation(async (url) =>
+			url === JWKS_URL ? answerJwks() : new Response('{}', { status: 201 })
+		);
+
+		expect((await callRoute()).ok).toBe(true);
+
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining('signing key'), expect.anything());
+		logged.mockRestore();
 	});
 });
 
@@ -295,7 +331,7 @@ describe('POST /api/setup/apply — a file write fails after provisioning', () =
 		expect(result.message).toMatch(/retrying is safe/);
 		expect(result.redirectTo).toBeUndefined();
 		// Provisioning ran before the write that failed.
-		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(fetch).toHaveBeenCalledWith('http://convex:3211/seed/admin', expect.anything());
 		expect(pushMock).toHaveBeenCalledTimes(1);
 		expect(console.error).toHaveBeenCalled();
 	});
