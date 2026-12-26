@@ -9,6 +9,7 @@ import {
 	type ComplaintDedupReservation,
 } from './fblProcessor.js';
 import { attachFeedbackProvenance } from './feedbackProvenance.js';
+import { failedForwardOf, isForwardReported, markForwardReported } from './forwardFailure.js';
 import { reduce } from './outcome.js';
 import { logAttempt } from './serverHelpers.js';
 import { TransientFeedbackProcessingError } from './transientFeedbackError.js';
@@ -23,6 +24,8 @@ export async function processBounceAttempt(
 	try {
 		const attributedAttempt = await attachFeedbackProvenance(deps.redis, attempt);
 		logAttempt(attributedAttempt, ctx.parsed);
+		const forward = failedForwardOf(attributedAttempt);
+		if (forward && (await isForwardReported(deps.redis, forward))) return;
 		await applyEffects(
 			reduce(attributedAttempt, ctx).effects,
 			deps,
@@ -33,6 +36,7 @@ export async function processBounceAttempt(
 					}
 				: undefined
 		);
+		if (forward) await markForwardReported(deps.redis, forward);
 		if (reservation) await completeComplaint(deps.redis, reservation);
 	} catch (error) {
 		if (reservation && error instanceof TransientFeedbackProcessingError) {

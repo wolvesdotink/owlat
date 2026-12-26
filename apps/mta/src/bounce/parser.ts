@@ -41,6 +41,13 @@ function extractDeliveryStatusPart(reportParts: ReportPart[]): string | undefine
 	return parts.length > 0 ? parts.join('\n') : undefined;
 }
 
+/** What a delivery-status part says when the receiving side has given up. */
+function finalFailureOf(deliveryStatus = ''): { status?: string } | undefined {
+	if (!/^Action:[ \t]*failed\b/im.test(deliveryStatus)) return undefined;
+	const status = /^Status:[ \t]*([245]\.\d{1,3}\.\d{1,3})\b/im.exec(deliveryStatus)?.[1];
+	return status ? { status } : {};
+}
+
 /**
  * Parse a bounce DSN message and extract classification details.
  *
@@ -102,8 +109,10 @@ export function parseBounce(
 		typeof contentType === 'string' ? contentType : String(contentType ?? '')
 	);
 
+	const finalFailure = finalFailureOf(deliveryStatus);
 	return {
 		...classification,
+		...(finalFailure ? { finalFailure } : {}),
 		originalMessageId: messageId,
 	};
 }

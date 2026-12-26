@@ -35,6 +35,7 @@ const VERP_ACCEPTED_MS = 7 * VERP_WINDOW_MS;
 
 function config(): MtaConfig {
 	return {
+		returnPathDomain: 'owlat.test',
 		inboundDkimEnabled: false,
 		inboundDmarcEnabled: false,
 		inboundArcEnabled: false,
@@ -169,7 +170,7 @@ describe('a late report about a message that is not a governed send', () => {
 	const DOMAIN = 'bounces.owlat.test';
 	let redis: InstanceType<typeof Redis>;
 
-	function bounceMessage(): Buffer {
+	function bounceMessage(action = 'failed', status = '5.1.1'): Buffer {
 		return Buffer.from(
 			[
 				'From: MAILER-DAEMON@mx.example.net',
@@ -183,9 +184,31 @@ describe('a late report about a message that is not a governed send', () => {
 				'Reporting-MTA: dns; mx.example.net',
 				'',
 				`Final-Recipient: rfc822; ${RECIPIENT}`,
-				'Action: failed',
-				'Status: 5.1.1',
+				`Action: ${action}`,
+				`Status: ${status}`,
 				'--dsn--',
+				'',
+			].join('\r\n')
+		);
+	}
+
+	/** One of our messages, forwarded as an attachment to a complaint mailbox. */
+	function forwardedOriginal(returnPath: string): Buffer {
+		return Buffer.from(
+			[
+				`From: ${RECIPIENT}`,
+				'Subject: Fwd: spam',
+				'MIME-Version: 1.0',
+				'Content-Type: multipart/mixed; boundary="fwd"',
+				'',
+				'--fwd',
+				'Content-Type: message/rfc822',
+				'',
+				`Return-Path: <${returnPath}>`,
+				'Subject: Hello',
+				'',
+				'Hello',
+				'--fwd--',
 				'',
 			].join('\r\n')
 		);
@@ -230,9 +253,42 @@ describe('a late report about a message that is not a governed send', () => {
 		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
 
 		expect(events()).toEqual([
-			expect.objectContaining({ event: 'bounced', messageId: FORWARD_ID, bounceType: 'hard' }),
+			{
+				event: 'bounced',
+				messageId: FORWARD_ID,
+				bounceType: 'hard',
+				message: '5.1.1',
+				timestamp: expect.any(Number),
+			},
 		]);
-		expect(events()[0]).not.toHaveProperty('deliveryDomain');
+	});
+
+	it('reports a forward the receiving server gave up on as failed, whatever its status', async () => {
+		await beforeSmtp(FORWARD_ID);
+		await receive(bounceMessage('failed', '4.4.7'), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
+
+		expect(events()).toEqual([expect.objectContaining({ bounceType: 'hard', message: '4.4.7' })]);
+	});
+
+	it('reports a forward once, after it failed for good', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+		const outOfOffice = Buffer.from(
+			`From: ${RECIPIENT}\r\nSubject: Out of office\r\nAuto-Submitted: auto-replied\r\n\r\nBack on 5.5.26.\r\n`
+		);
+
+		for (const report of [bounceMessage('delayed', '4.4.1'), outOfOffice]) {
+			expect(await receive(report, returnPath)).toBeUndefined();
+		}
+		expect(events()).toEqual([]);
+
+		mocks.queueConvexWebhook.mockRejectedValueOnce(new Error('outbox unavailable'));
+		expect(await receive(bounceMessage(), returnPath)).toMatchObject({ code: 451 });
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(bounceMessage('failed', '5.7.1'), returnPath)).toBeUndefined();
+		// The refused try and the one that was kept.
+		expect(events()).toHaveLength(2);
 	});
 
 	it('reports the bounce of a forward that left with the long form', async () => {
@@ -245,18 +301,26 @@ describe('a late report about a message that is not a governed send', () => {
 		]);
 	});
 
-	it('finds the send behind a digest for a bounce and for a complaint', async () => {
-		const longId = `probe_${HASH}`;
-		await beforeSmtp(longId, 'production');
-		const returnPath = buildVerpAddress(longId, DOMAIN, VERP_KEY);
+	it.each([
+		['a bounce', 'bounced', bounceMessage, undefined],
+		['a complaint', 'complained', arfMessage, 'fbl@owlat.test'],
+		['a forward to abuse@', 'complained', forwardedOriginal, 'abuse@owlat.test'],
+	] as const)('finds the send behind a digest for %s', async (_kind, event, report, rcptTo) => {
+		const messageId = `probe_${HASH}`;
+		await beforeSmtp(messageId, 'production');
+		const returnPath = buildVerpAddress(messageId, DOMAIN, VERP_KEY);
 
-		await receive(bounceMessage(), returnPath);
-		await receive(arfMessage(returnPath), 'fbl@owlat.test');
+		await receive(report(returnPath as never), rcptTo ?? returnPath);
 
-		expect(events()).toEqual([
-			expect.objectContaining({ event: 'bounced', messageId: longId }),
-			expect.objectContaining({ event: 'complained', messageId: longId }),
-		]);
+		expect(events()).toEqual([expect.objectContaining({ event, messageId })]);
+	});
+
+	it('gives an id that looks like a digest a digest of its own', async () => {
+		const messageId = 'digest-0123456789abcdefghijkl';
+		await beforeSmtp(messageId, 'production');
+		await receive(bounceMessage(), buildVerpAddress(messageId, DOMAIN, VERP_KEY));
+
+		expect(events()).toEqual([expect.objectContaining({ event: 'bounced', messageId })]);
 	});
 
 	it.each([
@@ -277,6 +341,8 @@ describe('a late report about a message that is not a governed send', () => {
 	it('counts the bounce as unattributed when nothing is stored for the digest', async () => {
 		const counted = async () => (await unattributedBouncesTotal.get()).values[0]?.value ?? 0;
 		const before = await counted();
+		// The complainer is known from another send, which must not count for this one.
+		await beforeSmtp(`send_${DOCUMENT_ID}`, 'production');
 		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
 
 		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
@@ -287,8 +353,9 @@ describe('a late report about a message that is not a governed send', () => {
 	});
 
 	it('asks for a retry while the id behind the digest cannot be read', async () => {
-		await beforeSmtp(FORWARD_ID);
-		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+		const messageId = `probe_${HASH}`;
+		await beforeSmtp(messageId, 'production');
+		const returnPath = buildVerpAddress(messageId, DOMAIN, VERP_KEY);
 		const unreadable = new Proxy(redis, {
 			get(target, property, receiver) {
 				if (property === 'get') return async () => Promise.reject(new Error('Redis unavailable'));
@@ -303,9 +370,14 @@ describe('a late report about a message that is not a governed send', () => {
 		});
 		expect(events()).toEqual([]);
 
-		// The same report goes through once Redis answers again.
+		// The same reports go through once Redis answers again, the complaint once.
 		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
-		expect(events()).toEqual([expect.objectContaining({ messageId: FORWARD_ID })]);
+		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test')).toBeUndefined();
+		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test')).toBeUndefined();
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', messageId }),
+			expect.objectContaining({ event: 'complained', messageId }),
+		]);
 	});
 
 	it('keeps the id behind the digest longer than the address verifies', async () => {

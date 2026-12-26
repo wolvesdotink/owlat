@@ -413,6 +413,11 @@ export interface BounceClassification {
 	bounceCause?: BounceCause;
 	message: string;
 	diagnosticCode?: string;
+	/**
+	 * Set when the machine-readable part of an RFC 3464 report says `Action:
+	 * failed`: the receiving side has given up. `status` is that part's code.
+	 */
+	finalFailure?: { status?: string };
 	originalMessageId?: string;
 	organizationId?: string;
 	/** Server-persisted production/test attribution for delayed feedback. */

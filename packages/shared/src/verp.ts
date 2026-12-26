@@ -150,27 +150,28 @@ const SHORT_FORM = new RegExp(
 	`^${VERP_LOCAL_PART_PREFIX}\\+s\\+([A-Za-z0-9_-]{1,${SHORT_FORM_ID_MAX}})\\+([A-Za-z0-9_-]{${VERP_MAC_B64URL_LEN}})@`
 );
 
-/**
- * The digest a short address carries in place of `messageId`, or `null` when it
- * carries the id itself. The sender stores the id under the digest before the
- * message leaves; nothing else can turn it back.
- */
-export function verpDigestOf(messageId: string): string | null {
-	if (messageId.length <= SHORT_FORM_ID_MAX && /^[A-Za-z0-9_-]+$/.test(messageId)) return null;
-	const digest = createHash('sha256').update(messageId).digest('base64url');
-	return `digest-${digest.slice(0, 22)}`;
-}
-
 /** Whether `parseVerpAddress` returned a digest, which names no message by itself. */
 export function isVerpDigest(parsed: string): boolean {
 	return /^digest-[A-Za-z0-9_-]{22}$/.test(parsed);
 }
 
 /**
+ * The digest a short address carries in place of `messageId`, or `null` when it
+ * carries the id itself. The sender stores the id under the digest before the
+ * message leaves; nothing else can turn it back.
+ */
+export function verpDigestOf(messageId: string): string | null {
+	const fits = messageId.length <= SHORT_FORM_ID_MAX && /^[A-Za-z0-9_-]+$/.test(messageId);
+	if (fits && !isVerpDigest(messageId)) return null;
+	const digest = createHash('sha256').update(messageId).digest('base64url');
+	return `digest-${digest.slice(0, 22)}`;
+}
+
+/**
  * Build a VERP return-path address whose local part fits 64 octets for every
  * message id. Without a key it is the unsigned form of {@link buildVerpAddress}.
  *
- * An id that does not fit, such as a forward's, comes back from
+ * An id that does not fit or holds other characters comes back from
  * `parseVerpAddress` as its {@link verpDigestOf}. The caller has to look up the
  * id before it acts on the report: the digest is not a message id.
  */

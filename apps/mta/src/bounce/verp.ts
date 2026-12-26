@@ -97,7 +97,7 @@ export function buildVerpAddress(
  * the MAC does not verify within the accepted window range. A null result means
  * the DSN is unattributable and MUST NOT be used to suppress a recipient.
  *
- * An id too long for the address comes back as a digest, which
+ * An id the address cannot hold comes back as a digest, which
  * `resolveVerpDigest` (`feedbackProvenance.ts`) turns into the message id.
  *
  * @param address the SMTP envelope recipient the DSN was addressed to
