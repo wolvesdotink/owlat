@@ -17,6 +17,7 @@ import type { BasePhaseCtx, BounceAttempt } from './types.js';
 import { addressText, firstAddress } from '../inbound/parsedAddress.js';
 import type { InboundRoute } from '../inbound/router.js';
 import { systemMailboxOfRoute, type SystemMailbox } from '../inbound/systemMailboxes.js';
+import { forwardedMessageIdOf } from '@owlat/shared/forwardMessageId';
 import { normalizeReturnPathHost } from '@owlat/shared/returnPathHost';
 
 /**
@@ -71,6 +72,14 @@ function applyFeedbackProvenancePolicy(
 	// Unknown provenance never suppresses or trains anything; it is only counted,
 	// so a feedback loop that delivers complaints we cannot attribute is visible.
 	if (feedback.feedbackProvenance === 'unknown') {
+		// A forward has no provenance record, because it is not a governed send.
+		// The API answers its bounce with a notice in the mailbox that forwarded.
+		if (
+			attempt.kind === 'dsn_attributed' &&
+			forwardedMessageIdOf(attempt.bounce.originalMessageId ?? '')
+		) {
+			return reduction;
+		}
 		return attempt.kind === 'fbl'
 			? {
 					effects: [

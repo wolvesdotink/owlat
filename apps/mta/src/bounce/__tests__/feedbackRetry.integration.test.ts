@@ -20,12 +20,18 @@ import type { EmailJob } from '../../types.js';
 import { buildOnData } from '../server.js';
 import { recordFeedbackProvenance } from '../feedbackProvenance.js';
 import { buildVerpAddress } from '../verp.js';
-import { buildUnsubscribeAddress } from '@owlat/shared/verp';
-import { unsubscribeMailTotal } from '../../monitoring/collector.js';
+import {
+	buildUnsubscribeAddress,
+	buildVerpAddress as buildLongVerpAddress,
+	VERP_WINDOW_MS,
+} from '@owlat/shared/verp';
+import { unattributedBouncesTotal, unsubscribeMailTotal } from '../../monitoring/collector.js';
 
 const VERP_KEY = 'feedback-retry-verp-key-012345678901';
 const MESSAGE_ID = 'feedback-retry-message';
 const RECIPIENT = 'complainer@example.net';
+/** How long a signed return path verifies: the day it was made and six more. */
+const VERP_ACCEPTED_MS = 7 * VERP_WINDOW_MS;
 
 function config(): MtaConfig {
 	return {
@@ -153,6 +159,164 @@ describe('feedback durability through the real bounce pipeline', () => {
 			await handler(arfMessage(forgedUnsignedReturnPath), session(forgedUnsignedReturnPath))
 		).toBeUndefined();
 		expect(mocks.queueConvexWebhook).not.toHaveBeenCalled();
+	});
+});
+
+describe('a late report about a message that is not a governed send', () => {
+	const DOCUMENT_ID = 'k17abcdefghjkmnpqrstvwxyz0123456';
+	const FORWARD_ID = `pb-fwd-${DOCUMENT_ID}-t0123456789abcdef`;
+	const HASH = '0123456789abcdef'.repeat(4);
+	const DOMAIN = 'bounces.owlat.test';
+	let redis: InstanceType<typeof Redis>;
+
+	function bounceMessage(): Buffer {
+		return Buffer.from(
+			[
+				'From: MAILER-DAEMON@mx.example.net',
+				'Subject: Delivery Status Notification (Failure)',
+				'MIME-Version: 1.0',
+				'Content-Type: multipart/report; report-type=delivery-status; boundary="dsn"',
+				'',
+				'--dsn',
+				'Content-Type: message/delivery-status',
+				'',
+				'Reporting-MTA: dns; mx.example.net',
+				'',
+				`Final-Recipient: rfc822; ${RECIPIENT}`,
+				'Action: failed',
+				'Status: 5.1.1',
+				'--dsn--',
+				'',
+			].join('\r\n')
+		);
+	}
+
+	/** What the worker stores before it hands the message to the receiving server. */
+	const beforeSmtp = (messageId: string, deliveryDomain?: 'production') =>
+		recordFeedbackProvenance(
+			redis as unknown as RealRedis,
+			{
+				messageId,
+				to: RECIPIENT,
+				organizationId: 'org-feedback',
+				...(deliveryDomain ? { deliveryDomain } : {}),
+				headers: {},
+			} as EmailJob
+		);
+
+	const receive = (report: Buffer, rcptTo: string, client: unknown = redis) =>
+		buildOnData(config(), client as RealRedis, {} as never)(report, session(rcptTo));
+
+	const events = () => mocks.queueConvexWebhook.mock.calls.map(([event]) => event as unknown);
+
+	beforeEach(async () => {
+		process.env['BOUNCE_VERP_KEY'] = VERP_KEY;
+		redis = new Redis();
+		await redis.flushall();
+		vi.clearAllMocks();
+		mocks.queueConvexWebhook.mockResolvedValue('outbox-late');
+	});
+
+	afterEach(async () => {
+		delete process.env['BOUNCE_VERP_KEY'];
+		await redis.quit();
+	});
+
+	it('reports the bounce of a forward under the full id it was posted with', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+		expect(returnPath.split('@')[0]!.length).toBeLessThanOrEqual(64);
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', messageId: FORWARD_ID, bounceType: 'hard' }),
+		]);
+		expect(events()[0]).not.toHaveProperty('deliveryDomain');
+	});
+
+	it('reports the bounce of a forward that left with the long form', async () => {
+		const returnPath = buildLongVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY, Date.now());
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', messageId: FORWARD_ID }),
+		]);
+	});
+
+	it('finds the send behind a digest for a bounce and for a complaint', async () => {
+		const longId = `probe_${HASH}`;
+		await beforeSmtp(longId, 'production');
+		const returnPath = buildVerpAddress(longId, DOMAIN, VERP_KEY);
+
+		await receive(bounceMessage(), returnPath);
+		await receive(arfMessage(returnPath), 'fbl@owlat.test');
+
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', messageId: longId }),
+			expect.objectContaining({ event: 'complained', messageId: longId }),
+		]);
+	});
+
+	it.each([
+		['personal mail', `pb-${DOCUMENT_ID}-0`],
+		['a vacation reply', `pb-vac-${DOCUMENT_ID}-r`],
+		['a submission from a mailbox', `pb-smtp-${DOCUMENT_ID}-${HASH}`],
+		['a submission with a credential', `smtp-${HASH}`],
+		['a return-path probe', 'rp-probe.0b8f7c1e-2222-4333-8444-555566667777'],
+	])('reports nothing about %s', async (_kind, messageId) => {
+		await beforeSmtp(messageId);
+		const returnPath = buildVerpAddress(messageId, DOMAIN, VERP_KEY);
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test')).toBeUndefined();
+		expect(events()).toEqual([]);
+	});
+
+	it('counts the bounce as unattributed when nothing is stored for the digest', async () => {
+		const counted = async () => (await unattributedBouncesTotal.get()).values[0]?.value ?? 0;
+		const before = await counted();
+		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test')).toBeUndefined();
+
+		expect(events()).toEqual([]);
+		expect(await counted()).toBe(before + 1);
+	});
+
+	it('asks for a retry while the id behind the digest cannot be read', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+		const unreadable = new Proxy(redis, {
+			get(target, property, receiver) {
+				if (property === 'get') return async () => Promise.reject(new Error('Redis unavailable'));
+				const value = Reflect.get(target, property, receiver) as unknown;
+				return typeof value === 'function' ? value.bind(target) : value;
+			},
+		});
+
+		expect(await receive(bounceMessage(), returnPath, unreadable)).toMatchObject({ code: 451 });
+		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test', unreadable)).toMatchObject({
+			code: 451,
+		});
+		expect(events()).toEqual([]);
+
+		// The same report goes through once Redis answers again.
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(events()).toEqual([expect.objectContaining({ messageId: FORWARD_ID })]);
+	});
+
+	it('keeps the id behind the digest longer than the address verifies', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const [key] = await redis.keys('mta:{feedback}:verp:*');
+		expect(await redis.ttl(key!)).toBeGreaterThan((VERP_ACCEPTED_MS + VERP_WINDOW_MS) / 1000);
+	});
+
+	it('stores nothing extra for an id the address holds itself', async () => {
+		await beforeSmtp(`pb-${DOCUMENT_ID}-0`);
+		expect(await redis.keys('*')).toEqual([]);
 	});
 });
 

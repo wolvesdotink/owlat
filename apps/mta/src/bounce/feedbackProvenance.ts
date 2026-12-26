@@ -20,6 +20,7 @@ import type Redis from 'ioredis';
 import type { DeliveryDomain } from '@owlat/shared';
 import { isCorrelationId } from '@owlat/shared/correlation';
 import { isRecord } from '@owlat/shared/utils/guards';
+import { isVerpDigest, verpDigestOf } from '@owlat/shared/verp';
 import type { BounceAttempt } from './types.js';
 import type { EmailJob } from '../types.js';
 import { parseCampaignFromFeedbackId } from '../intelligence/campaignComplaintRate.js';
@@ -44,6 +45,10 @@ function messageKey(messageId: string): string {
 	return `mta:{feedback}:message:${messageId}`;
 }
 
+function verpDigestKey(digest: string): string {
+	return `mta:{feedback}:verp:${digest}`;
+}
+
 function recipientKey(recipient: string): string {
 	const digest = createHash('sha256').update(recipient.trim().toLowerCase()).digest('hex');
 	return `mta:{feedback}:recipient:${digest}`;
@@ -56,7 +61,14 @@ function campaignIdOf(job: EmailJob): string | undefined {
 	return key && job.headers ? parseCampaignFromFeedbackId(job.headers[key]) : undefined;
 }
 
+/**
+ * Store what a late report about `job` needs, before the message leaves: the id
+ * behind a digest in its return path for every message, and the provenance for
+ * a governed send.
+ */
 export async function recordFeedbackProvenance(redis: Redis, job: EmailJob): Promise<void> {
+	const digest = verpDigestOf(job.messageId);
+	if (digest) await redis.setex(verpDigestKey(digest), FEEDBACK_TTL_SECONDS, job.messageId);
 	if (!job.deliveryDomain) return;
 	const campaignId = campaignIdOf(job);
 	const record: FeedbackProvenance = {
@@ -79,6 +91,28 @@ export async function recordFeedbackProvenance(redis: Redis, job: EmailJob): Pro
 	const results = await pipeline.exec();
 	if (!results || results.some(([error]) => error !== null)) {
 		throw new Error('Delayed-feedback provenance pipeline did not commit completely');
+	}
+}
+
+/**
+ * `report` with the message id behind the digest of its verified return path. A
+ * digest nothing is stored for leaves the report unattributed: passed on, it
+ * would look like the id of a send.
+ */
+export async function resolveVerpDigest<T extends { originalMessageId?: string }>(
+	redis: Redis,
+	report: T
+): Promise<T> {
+	const digest = report.originalMessageId;
+	if (!digest || !isVerpDigest(digest)) return report;
+	try {
+		const messageId = await redis.get(verpDigestKey(digest));
+		return { ...report, originalMessageId: messageId ?? undefined };
+	} catch (error) {
+		throw new TransientFeedbackProcessingError(
+			'The message behind a signed return path is unavailable',
+			error
+		);
 	}
 }
 

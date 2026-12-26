@@ -150,21 +150,29 @@ const SHORT_FORM = new RegExp(
 	`^${VERP_LOCAL_PART_PREFIX}\\+s\\+([A-Za-z0-9_-]{1,${SHORT_FORM_ID_MAX}})\\+([A-Za-z0-9_-]{${VERP_MAC_B64URL_LEN}})@`
 );
 
-/** The message id as a short address carries it: itself, or a digest when it does not fit. */
-function shortFormId(messageId: string): string {
-	if (messageId.length <= SHORT_FORM_ID_MAX && /^[A-Za-z0-9_-]+$/.test(messageId)) return messageId;
+/**
+ * The digest a short address carries in place of `messageId`, or `null` when it
+ * carries the id itself. The sender stores the id under the digest before the
+ * message leaves; nothing else can turn it back.
+ */
+export function verpDigestOf(messageId: string): string | null {
+	if (messageId.length <= SHORT_FORM_ID_MAX && /^[A-Za-z0-9_-]+$/.test(messageId)) return null;
 	const digest = createHash('sha256').update(messageId).digest('base64url');
 	return `digest-${digest.slice(0, 22)}`;
+}
+
+/** Whether `parseVerpAddress` returned a digest, which names no message by itself. */
+export function isVerpDigest(parsed: string): boolean {
+	return /^digest-[A-Za-z0-9_-]{22}$/.test(parsed);
 }
 
 /**
  * Build a VERP return-path address whose local part fits 64 octets for every
  * message id. Without a key it is the unsigned form of {@link buildVerpAddress}.
  *
- * An id that does not fit comes back from `parseVerpAddress` as a digest, which
- * names no send. The ids whose bounces and complaints we act on, `send_…` and
- * `probe_…`, must therefore stay within the limit. Forwards and mail submitted
- * from a mail app are over it, and no report about them has an effect.
+ * An id that does not fit, such as a forward's, comes back from
+ * `parseVerpAddress` as its {@link verpDigestOf}. The caller has to look up the
+ * id before it acts on the report: the digest is not a message id.
  */
 export function buildShortVerpAddress(
 	messageId: string,
@@ -174,7 +182,7 @@ export function buildShortVerpAddress(
 ): string {
 	const key = normalizeVerpKey(rawKey);
 	if (!key) return buildVerpAddress(messageId, returnPathDomain, undefined, now);
-	const id = shortFormId(messageId);
+	const id = verpDigestOf(messageId) ?? messageId;
 	const mac = computeSignedTokenMac(SHORT_FORM_LABEL, id, verpWindow(now), key);
 	return `${VERP_LOCAL_PART_PREFIX}+s+${id}+${mac}@${returnPathDomain}`;
 }
@@ -198,7 +206,8 @@ function isInAcceptedWindow(
  * Parse a VERP address back to its message id, or `null` when the address is
  * not a VERP address, is unsigned while a key is configured, was tampered
  * with, or its MAC falls outside the accepted window range. `null` means the
- * report is unattributable and MUST NOT suppress a recipient.
+ * report is unattributable and MUST NOT suppress a recipient. An address that
+ * carries a digest gives the digest ({@link isVerpDigest}).
  */
 export function parseVerpAddress(
 	address: string,

@@ -8,9 +8,11 @@ import {
 	buildVerpAddress,
 	isUnsubscribeAddress,
 	isUsableVerpKey,
+	isVerpDigest,
 	normalizeReturnPathDomain,
 	normalizeVerpKey,
 	parseVerpAddress,
+	verpDigestOf,
 	verifyUnsubscribeAddress,
 } from '../verp';
 
@@ -114,10 +116,10 @@ describe('short form', () => {
 		const address = buildShortVerpAddress(id, DOMAIN, KEY, NOW);
 		expect(local(address).length).toBeLessThanOrEqual(64);
 		expect(local(address)).toMatch(/^bounce\+s\+[A-Za-z0-9_-]+\+[A-Za-z0-9_-]{14}$/);
-		expect(parseVerpAddress(address, KEY, NOW)).not.toBeNull();
+		expect(parseVerpAddress(address, KEY, NOW)).toBe(verpDigestOf(id) ?? id);
 	});
 
-	// A digest names no send, so these must keep coming back as themselves.
+	// They are found without the lookup a digest needs.
 	it.each([IDS['campaign or transactional send'], IDS['seed placement copy']])(
 		'gives back the id of a send whose reports count: %s',
 		(id) => {
@@ -131,7 +133,8 @@ describe('short form', () => {
 			parseVerpAddress(buildShortVerpAddress(id, DOMAIN, KEY, NOW), KEY, NOW);
 		expect(local(buildShortVerpAddress(longest, DOMAIN, KEY, NOW))).toHaveLength(64);
 		expect(parse(longest)).toBe(longest);
-		expect(parse(`${longest}a`)).toMatch(/^digest-[A-Za-z0-9_-]{22}$/);
+		expect(isVerpDigest(longest)).toBe(false);
+		expect(isVerpDigest(parse(`${longest}a`) ?? '')).toBe(true);
 		expect(parse(`${longest}a`)).not.toBe(parse(`${longest}b`));
 	});
 

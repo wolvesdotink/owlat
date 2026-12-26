@@ -3,10 +3,10 @@
 /** Tells a mailbox that a forward the MTA had taken did not arrive. */
 
 import { v } from 'convex/values';
+import { forwardedMessageIdOf } from '@owlat/shared/forwardMessageId';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import { internalAction } from '../_generated/server';
 import { internal } from '../_generated/api';
-import { forwardedMessageIdOf } from '../delivery/messageIdRouting';
 import { logEvent } from '../lib/runtimeLog';
 import { forwardMessageId } from './forwardDelivery';
 import { fileForwardFailure } from './forwardFailureFiling';

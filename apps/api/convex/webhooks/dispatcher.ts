@@ -18,15 +18,12 @@
  * registered here by name: `email.complained` lives in `./complaintDispatch`.
  */
 
+import { forwardedMessageIdOf } from '@owlat/shared/forwardMessageId';
 import { internal } from '../_generated/api';
 import type { ActionCtx } from '../_generated/server';
 import { receiveInboundMail } from '../inbox/receiveInbound';
 import { isAllowedSnsHost } from './adapters/ses';
-import {
-	forwardedMessageIdOf,
-	isPostboxMessageId,
-	isReturnPathProbeMessageId,
-} from '../delivery/messageIdRouting';
+import { isPostboxMessageId, isReturnPathProbeMessageId } from '../delivery/messageIdRouting';
 import type { TransitionOutcome } from '../delivery/sendLifecycle';
 import { withTimeout } from '../lib/inputGuards';
 import { logError, logWarn } from '../lib/runtimeLog';
