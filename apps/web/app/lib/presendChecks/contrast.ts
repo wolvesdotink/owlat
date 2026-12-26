@@ -104,9 +104,9 @@ function walkSurfaces(
 			const surface =
 				node.type === 'columns' && !root ? around : surfaceOf(content, around, restyled);
 			visit(node, surface);
-			childBlockLists(node).forEach((children, index) =>
-				walk(children, childSurface(node, index, surface, restyled), false)
-			);
+			for (const [index, children] of childBlockLists(node).entries()) {
+				walk(children, childSurface(node, index, surface, restyled), false);
+			}
 		}
 	};
 	walk(blocks, page, true);
