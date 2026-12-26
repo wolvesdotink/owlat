@@ -238,6 +238,18 @@ function linkMailRetry(remainingMs: number): RetryPolicy {
 /** A link with less time left than this is not sent or delivered: the reader could hardly use it. */
 const LINK_MIN_REMAINING_MS = 10 * 60_000;
 
+export const linkMailArgs = {
+	...systemMailArgs,
+	idempotencyKey: v.string(),
+	expiresAt: v.number(),
+	/** The invitation the mail is for: no later try once it is settled or was sent again. */
+	invitation: v.optional(v.object({ id: v.string(), sentAt: v.number() })),
+	/** The double opt-in token the mail carries: no later try once nobody waits for it. */
+	confirmationToken: v.optional(v.string()),
+	/** Runs before this one; the caller leaves it out. */
+	attempt: v.optional(v.number()),
+};
+
 /**
  * Send a mail whose link expires, and keep trying while the transport refuses it
  * and the link has time left. The person who asked is told to check their inbox
@@ -248,17 +260,9 @@ const LINK_MIN_REMAINING_MS = 10 * 60_000;
  * recipient's allowance before the call, which therefore also covers every retry.
  */
 export const sendLinkEmail = internalAction({
-	args: {
-		...systemMailArgs,
-		idempotencyKey: v.string(),
-		expiresAt: v.number(),
-		/** The invitation the mail is for: no later try once it is settled or was sent again. */
-		invitation: v.optional(v.object({ id: v.string(), sentAt: v.number() })),
-		/** Runs before this one; the caller leaves it out. */
-		attempt: v.optional(v.number()),
-	},
+	args: linkMailArgs,
 	handler: async (ctx, args): Promise<null> => {
-		const { expiresAt, invitation, attempt = 0, ...mail } = args;
+		const { expiresAt, invitation, confirmationToken, attempt = 0, ...mail } = args;
 		const latestStart = expiresAt - LINK_MIN_REMAINING_MS;
 		if (attempt > 0 && Date.now() > latestStart) {
 			logWarn(
@@ -270,6 +274,16 @@ export const sendLinkEmail = internalAction({
 			attempt > 0 &&
 			invitation &&
 			!(await ctx.runQuery(internal.auth.invitationResend.isMailStillWanted, invitation))
+		) {
+			return null;
+		}
+		if (
+			attempt > 0 &&
+			confirmationToken !== undefined &&
+			!(await ctx.runQuery(internal.contacts.confirmationEmailQueries.isMailStillWanted, {
+				email: mail.to,
+				token: confirmationToken,
+			}))
 		) {
 			return null;
 		}

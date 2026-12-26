@@ -162,7 +162,7 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 
 	it('for social labels in a container', async () => {
 		for (const [surface, colors] of Object.entries(SURFACES)) {
-			// A nested social block has no background, but its label colour follows the field.
+			// The label colour follows the background the block draws under it.
 			for (const own of [{}, { backgroundColor: '#808080' }, { backgroundColor: NAVY }]) {
 				const labels = block('social', { ...BLOCKS['social labels']!('')[1], ...own });
 				const inner = block('container', { ...colors, items: [labels] });

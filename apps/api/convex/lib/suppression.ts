@@ -17,16 +17,18 @@
  * blocklist through `delivery/marketingDispatchGate.ts` immediately before
  * dispatching a campaign, automation or transactional envelope, to catch an
  * address blocked between resolution/intake and the worker running. It calls
- * `isSuppressed` with the scope the envelope was admitted under.
+ * `isSuppressed` with the scope the envelope was admitted under. The double opt-in
+ * confirmation (`contacts/confirmationEmail.ts`) gates on the transactional scope.
  *
  * AND SEVERAL SEND PATHS DO NOT GATE AT ALL, which is worth knowing before
- * trusting this list to be exhaustive: system mail (`maintenance/systemMail.ts` — auth mail,
- * double-opt-in confirmations, operator test sends), Postbox personal outbound
+ * trusting this list to be exhaustive: the other system mail (`maintenance/systemMail.ts` —
+ * account mail, alerts and test sends to members), Postbox personal outbound
  * (`mail/outbound/dispatch.ts`, `mail/deliveryHooks.ts`), member-only test
  * previews (`delivery/enqueueTestSend.ts`, which says so) and the scheduled seed
  * probe (`delivery/seedScheduledProbe.ts`). For those, the MTA's own Redis
  * suppression list is the only thing standing between a suppressed address and
- * a message.
+ * a message. For account mail that is on purpose: a complaint about a campaign
+ * must not withhold the password reset of a real account.
  *
  * This module owns that shared lookup + normalization:
  *   - `isSuppressed` — the point read for a single address (the per-send gate).
