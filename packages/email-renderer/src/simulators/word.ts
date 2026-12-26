@@ -50,7 +50,7 @@ const WORD_PADDING =
  */
 export const wordCellPadding = (style: string): string => {
 	const declarations = splitDeclarations(style);
-	const own = declarations.map((text) => WORD_PADDING.exec(text)?.[1]).findLast(Boolean);
+	const own = declarations.flatMap((text) => WORD_PADDING.exec(text)?.[1] ?? []).pop();
 	if (!own) return style;
 	return [...declarations.filter((text) => !PADDING.test(text)), `padding:${own}`].join(';');
 };
