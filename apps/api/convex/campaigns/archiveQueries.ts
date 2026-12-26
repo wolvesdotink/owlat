@@ -20,10 +20,10 @@ export const ARCHIVE_VERSION_PARAM = 'v';
  * open the campaign's copy.
  *
  * Only returns data for live (not deleted) sent campaigns that archive (see
- * `isArchivePublic`), and only while the `campaigns` feature is on. A version
- * that was sent also opens while the campaign is still sending: an A/B test or
- * a multi-day send can stay there for days after its first readers got their
- * mail.
+ * `isArchivePublic`), and only while the `campaigns` feature is on. Both open
+ * while the campaign is still sending too: an A/B test or a multi-day send can
+ * stay there for days after its first readers got their mail and its author got
+ * the report's link.
  *
  * The stored subjects are the template's, merge tags included, so they are
  * filled here with the placeholder contact the stored bodies were composed for.
@@ -42,7 +42,6 @@ export const getCampaignByArchiveToken = internalQuery({
 		if (!isArchivePublic(campaign) || !campaign.archiveHtmlContent) return null;
 		const { version } = args;
 		const copy = version ? await findArchiveCopy(ctx, campaign._id, version) : null;
-		if (!copy && campaign.status !== 'sent') return null;
 
 		// Get instance display name
 		const orgSettings = await ctx.db.query('instanceSettings').first();

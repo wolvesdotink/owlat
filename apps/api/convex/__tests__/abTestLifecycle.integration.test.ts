@@ -269,6 +269,28 @@ describe('AB test lifecycle — illegal edges', () => {
 });
 
 describe('AB test lifecycle — outcome shapes', () => {
+	it('pending → pending stores an edited setup', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) =>
+			ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					isABTest: true,
+					abTestStatus: 'pending',
+					abTestConfig: VALID_AB_CONFIG,
+				})
+			)
+		);
+		const config = { ...VALID_AB_CONFIG, variantBSubject: 'Edited', splitPercentage: 40 };
+		await t.mutation(internal.campaigns.abTestLifecycle.transition, {
+			campaignId,
+			input: { to: 'pending', at: Date.now(), config },
+			userId: 'user_x',
+		});
+		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
+		expect(campaign).toMatchObject({ abTestStatus: 'pending', abTestConfig: config });
+	});
+
 	it('duplicate (same state) returns applied: recorded with audit row', async () => {
 		const t = convexTest(schema, modules);
 		let campaignId: Id<'campaigns'>;

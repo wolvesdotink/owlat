@@ -233,7 +233,22 @@ export const updateContent = campaignsMutation({
 	},
 });
 
-// Mutation to duplicate a campaign
+/**
+ * The audience without the segment filters a send froze (`sendQueries.ts:
+ * freezeAudience`): a copy goes to who is in the segment when it is sent.
+ */
+function unfrozenAudience(audience: Doc<'campaigns'>['audience']): Doc<'campaigns'>['audience'] {
+	return audience?.kind === 'segment'
+		? { kind: 'segment', segmentId: audience.segmentId }
+		: audience;
+}
+
+/**
+ * Duplicate a campaign: everything its author set up for the mail itself goes
+ * with the copy. When it goes out does not (`scheduledAt`, the recipient's time
+ * zone or best hour, sending over several days): those are answers to one
+ * schedule, chosen again when the copy is scheduled.
+ */
 export const duplicate = campaignsMutation({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args, session) => {
@@ -258,8 +273,13 @@ export const duplicate = campaignsMutation({
 			fromEmail: campaign.fromEmail,
 			replyTo: campaign.replyTo,
 			subject: campaign.subject,
-			audience: campaign.audience,
+			audience: unfrozenAudience(campaign.audience),
 			gmailPromotion: campaign.gmailPromotion,
+			archiveEnabled: campaign.archiveEnabled,
+			// The test as it was set up, without its result.
+			...(campaign.isABTest && campaign.abTestConfig
+				? { isABTest: true, abTestConfig: campaign.abTestConfig, abTestStatus: 'pending' as const }
+				: {}),
 			searchableText,
 			createdAt: now,
 			updatedAt: now,

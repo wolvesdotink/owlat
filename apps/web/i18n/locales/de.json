@@ -12779,6 +12779,7 @@
 					"backToCampaigns": "Zurück zu den Kampagnen",
 					"bouncedEmpty": "Keine Sendung war unzustellbar",
 					"cancelledLine": "Vor dem Versand abgebrochen",
+					"notSentYet": "Noch nicht versendet",
 					"clickedEmpty": "Bisher hat kein Kontakt Links in dieser E-Mail geklickt",
 					"comparison": {
 						"clickRate": "Klickrate",

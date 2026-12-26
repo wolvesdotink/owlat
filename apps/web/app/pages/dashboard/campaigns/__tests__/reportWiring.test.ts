@@ -294,6 +294,16 @@ describe('campaign report wiring', () => {
 		expect(wrapper.text()).not.toContain('Public archive');
 	});
 
+	it('shows the archive link once the send has started, not on a draft with an earlier one', () => {
+		const link = (status: string) =>
+			mountReport({ ...SENT, status, archiveToken: 'token_1' })
+				.text()
+				.includes('Public archive');
+		expect(link('sending')).toBe(true);
+		expect(link('draft')).toBe(false);
+		expect(link('scheduled')).toBe(false);
+	});
+
 	it('charts the first 48 hours of opens, or says there are none yet', () => {
 		expect(mountReport(SENT).text()).toContain('No opens recorded yet');
 
