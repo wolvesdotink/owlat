@@ -14,6 +14,9 @@
  * because a rule mentioned it is not a feature. `moveToFolder`, `addLabel`,
  * `markRead`, `markFlagged` and `pinToSection` all run, and each is undoable by
  * hand.
+ *
+ * Mail in Spam is left alone, as at delivery: a matching rule is no reason to
+ * put it among trusted mail. "Not spam" is the way out.
  */
 
 import { v } from 'convex/values';
@@ -264,8 +267,13 @@ export const runBatch = internalMutation({
 			.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', job.mailboxId))
 			.paginate({ cursor: job.cursor ?? null, numItems: FILTER_RUN_BATCH });
 
+		const spam = await ctx.db
+			.query('mailFolders')
+			.withIndex('by_mailbox_and_role', (q) => q.eq('mailboxId', job.mailboxId).eq('role', 'spam'))
+			.first();
 		const matches: Doc<'mailMessages'>[] = [];
 		for (const message of page) {
+			if (message.folderId === spam?._id) continue;
 			if (filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
 				matches.push(message);
 		}

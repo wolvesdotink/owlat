@@ -30,8 +30,11 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function seedInbox(t: Harness, overrides: { quotaBytes?: number } = {}) {
-	const mailboxId = await seedMailbox(t, { address: ADDRESS });
+async function seedInbox(
+	t: Harness,
+	overrides: { quotaBytes?: number; scope?: 'personal' | 'shared' } = {}
+) {
+	const mailboxId = await seedMailbox(t, { address: ADDRESS, scope: overrides.scope });
 	if (overrides.quotaBytes !== undefined) {
 		await t.run((ctx) => ctx.db.patch(mailboxId, { quotaBytes: overrides.quotaBytes }));
 	}
@@ -78,6 +81,22 @@ async function addFilter(
 		})
 	);
 }
+
+const seedProjects = (t: Harness, mailboxId: Id<'mailboxes'>) =>
+	t.run((ctx) =>
+		ctx.db.insert('mailFolders', {
+			mailboxId,
+			name: 'Projects',
+			uidNext: 1,
+			uidValidity: 1,
+			highestModseq: 1,
+			totalCount: 0,
+			unseenCount: 0,
+			subscribed: true,
+			createdAt: 0,
+			updatedAt: 0,
+		})
+	);
 
 const messages = (t: Harness) => t.run((ctx) => ctx.db.query('mailMessages').collect());
 const hookJobs = (t: Harness) =>
@@ -158,20 +177,7 @@ describe('deliverToMailbox: where the message lands', () => {
 	it("applies a filter's folder, flags, labels and forward target", async () => {
 		const t = liveMailTest();
 		const { mailboxId } = await seedInbox(t);
-		const projectsId = await t.run((ctx) =>
-			ctx.db.insert('mailFolders', {
-				mailboxId,
-				name: 'Projects',
-				uidNext: 1,
-				uidValidity: 1,
-				highestModseq: 1,
-				totalCount: 0,
-				unseenCount: 0,
-				subscribed: true,
-				createdAt: 0,
-				updatedAt: 0,
-			})
-		);
+		const projectsId = await seedProjects(t, mailboxId);
 		const labelId = await t.run((ctx) =>
 			ctx.db.insert('mailLabels', { mailboxId, name: 'News', createdAt: 0 })
 		);
@@ -224,7 +230,7 @@ describe('deliverToMailbox: where the message lands', () => {
 		expect(result).toMatchObject({ folderRole: 'trash' });
 	});
 
-	it('quarantines an infected message into spam, past any filter folder', async () => {
+	it('quarantines an infected message into spam', async () => {
 		const t = liveMailTest();
 		const { mailboxId } = await seedInbox(t);
 		const spamId = await seedFolder(t, mailboxId, 'spam');
@@ -240,6 +246,63 @@ describe('deliverToMailbox: where the message lands', () => {
 			folderRole: 'spam',
 			spamVerdict: 'ham',
 		});
+	});
+
+	it.each([
+		['a spam verdict', 'personal', { spamVerdict: 'spam' }],
+		['a spam verdict', 'shared', { spamVerdict: 'spam' }],
+		['a quarantine verdict', 'personal', { spamVerdict: 'quarantine' }],
+		['an infected attachment', 'personal', { spamVerdict: 'ham', virusVerdict: 'infected' }],
+		[
+			'an enforced DMARC fail',
+			'personal',
+			{ spamVerdict: 'ham', dmarcResult: 'fail', dmarcPolicy: 'quarantine' },
+		],
+	] as const)(
+		'files mail with %s into spam in a %s mailbox, whatever its filters say',
+		async (_, scope, verdict) => {
+			const t = liveMailTest();
+			const { mailboxId } = await seedInbox(t, { scope });
+			const spamId = await seedFolder(t, mailboxId, 'spam');
+			const projectsId = await seedProjects(t, mailboxId);
+			const labelId = await t.run((ctx) =>
+				ctx.db.insert('mailLabels', { mailboxId, name: 'News', createdAt: 0 })
+			);
+			await addFilter(t, mailboxId, [
+				{ type: 'moveToFolder', folderId: projectsId },
+				{ type: 'markRead' },
+				{ type: 'markFlagged' },
+				{ type: 'addLabel', labelId },
+				{ type: 'pinToSection', sectionName: 'News' },
+				{ type: 'forward', forwardTo: 'archive@owlat.example' },
+			]);
+
+			const result = await deliver(t, verdict);
+
+			expect(result).toMatchObject({ folderRole: 'spam' });
+			const [row] = await messages(t);
+			expect(row).toMatchObject({
+				folderId: spamId,
+				flagSeen: false,
+				flagFlagged: false,
+				labelIds: [],
+			});
+			expect(row?.pinnedSection).toBeUndefined();
+			expect(await hookJobs(t)).toHaveLength(0);
+			// No record may claim that the filter filed the message.
+			const records = await t.run((ctx) => ctx.db.query('mailArrivalRecords').collect());
+			expect(records.filter((record) => record.exclusiveWinners)).toEqual([]);
+		}
+	);
+
+	it('still drops spam that a filter discards', async () => {
+		const t = liveMailTest();
+		const { mailboxId } = await seedInbox(t);
+		await seedFolder(t, mailboxId, 'spam');
+		await addFilter(t, mailboxId, [{ type: 'discard' }]);
+
+		expect(await deliver(t, { spamVerdict: 'spam' })).toEqual({ skipped: true });
+		expect(await messages(t)).toHaveLength(0);
 	});
 
 	it('records the parts the ingest action stored and hands the hook the raw headers', async () => {
