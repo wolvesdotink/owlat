@@ -93,10 +93,11 @@ export const renderMenuContent = (
 	addInteractiveRules(ctx, HAMBURGER_RULES, ctx.breakpoint);
 
 	const toggleId = `owlat-menu-${escapeAttr(blockId)}`;
+	// The dark styles recolour a span, but no label.
 	const toggle = hideFromOutlook(
 		`<input type="checkbox" class="owlat-menu-gate" style="display:none" checked />` +
 			`<input type="checkbox" id="${toggleId}" class="owlat-menu-toggle" style="display:none" />` +
-			`<label for="${toggleId}" class="owlat-menu-icon" style="display:none;text-align:${align};font-size:24px;line-height:1;color:${textColor}">&#9776;</label>`
+			`<label for="${toggleId}" class="owlat-menu-icon" style="display:none;text-align:${align};font-size:24px;line-height:1;color:${textColor}"><span>&#9776;</span></label>`
 	);
 
 	return `${toggle}<div class="owlat-menu-nav">${menu}</div>`;

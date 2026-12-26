@@ -32,6 +32,11 @@ describe('renderSendSection', () => {
 		}
 	);
 
+	it('gives its links the dark link colour in Outlook.com', () => {
+		const html = renderSendSection(layout, style, () => '<a href="https://example.com">x</a>');
+		expect(html).toContain('<a href="https://example.com" class="owlat-link">x</a>');
+	});
+
 	it('is as wide as the email in Outlook on Windows', () => {
 		const html = `<body>${section('#ffffff')}</body>`;
 		const boxes = measureOutlookLayout(html, 1200);

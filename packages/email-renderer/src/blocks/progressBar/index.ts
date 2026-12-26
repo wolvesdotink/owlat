@@ -12,6 +12,7 @@ import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
 import { escapeCss } from '../../sanitize';
 import { px } from '../../helpers/padding';
+import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
 import { roundedCorners } from '../../helpers/clientSupport';
 
 export const renderProgressBarContent = (
@@ -55,14 +56,15 @@ export const renderProgressBarContent = (
 
 	const hasInsideLabel = showLabel && labelPosition === 'inside' && percentage > 15;
 	const filler = '&#8203;';
+	const barClass = hasInsideLabel ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
 
 	let barCells: string;
 	if (rounded >= 100) {
-		barCells = `<td${heightAttr} style="${cellBase}${barRadius}background-color:${barColor};width:100%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td>`;
+		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:100%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td>`;
 	} else if (rounded <= 0) {
 		barCells = `<td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:100%">${filler}</td>`;
 	} else {
-		barCells = `<td${heightAttr} style="${cellBase}${barRadius}background-color:${barColor};width:${rounded}%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td><td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:${100 - rounded}%">${filler}</td>`;
+		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:${rounded}%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td><td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:${100 - rounded}%">${filler}</td>`;
 	}
 
 	const barHtml = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse"><tr>${barCells}</tr></table>`;

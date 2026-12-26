@@ -122,10 +122,14 @@ describe('renderSocialContent', () => {
 	});
 
 	it('gives the alt text a size and colour, so blocked images still name the network', () => {
-		const img = /<img[^>]*alt="Facebook"[^>]*>/.exec(renderSocialContent(makeContent()))![0];
+		const [icon, img] = /<a[^>]*>(<img[^>]*alt="Facebook"[^>]*>)/.exec(
+			renderSocialContent(makeContent())
+		) as unknown as [string, string];
 		expect(img).toContain('width="32" height="32"');
 		expect(img).toMatch(/;font-size:1\dpx;/);
-		expect(img).toContain(';color:#333333');
+		// The dark styles recolour a link, not an image.
+		expect(img).not.toContain('color:');
+		expect(icon).toContain('style="color:#333333;');
 	});
 
 	it.each(['horizontal', 'vertical'] as const)(

@@ -237,7 +237,7 @@ describe('theme colours in the document style block', () => {
 		});
 		expect(html).toContain('background-color:#0a0a0a!important');
 		expect(html).toContain('{color:#f0f0f0!important}');
-		expect(html).toContain('a:not(.owlat-button){color:rgba(117,178,240,0.9)!important}');
+		expect(html).toContain('.owlat-link{color:rgba(117,178,240,0.9)!important}');
 		expect(html).toContain('a{color:#663399}');
 	});
 });

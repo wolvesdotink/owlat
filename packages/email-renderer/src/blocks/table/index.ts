@@ -136,8 +136,9 @@ export const renderTableContent = (content: TableBlockContent, ctx?: RenderConte
 	const headerStyle = (colIdx: number) =>
 		`${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};background-color:${headerBg};color:${headerColor};font-family:inherit;font-weight:700`;
 
+	// The dark styles recolour a span, but no caption.
 	const captionHtml = content.captionText
-		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666">${escapeHtml(content.captionText)}</caption>`
+		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666"><span>${escapeHtml(content.captionText)}</span></caption>`
 		: '';
 
 	let colgroupHtml = '';

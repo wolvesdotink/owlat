@@ -132,5 +132,11 @@
  *      lists in a text block carry the margins browsers give them, unless the
  *      author or the custom CSS sets margins. Headings take the dark text
  *      colour in Outlook.com, as the text around them does.
+ *   31  In dark mode an accordion, the label inside a progress bar and coloured
+ *      elements inside text and raw HTML keep the text colours of their own
+ *      background, and an accordion takes its block's dark background. The
+ *      table caption, the menu icon and the alt text of social icons follow
+ *      the dark colours. Links do too in Outlook.com, which needs a class on
+ *      each of them.
  */
-export const EMAIL_RENDERER_VERSION = 30;
+export const EMAIL_RENDERER_VERSION = 31;

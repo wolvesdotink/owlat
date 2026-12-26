@@ -13,9 +13,21 @@
  * container. Use no remote images: the frame would wait for them.
  */
 import { describe, expect, it } from 'vitest';
-import { clientSimulators, type RenderOptions, type TargetClient } from '@owlat/email-renderer';
-import type { EditorBlock } from '@owlat/shared';
-import { arrangement, overflowingElements, showEmail, unusedWidth } from './emailLayout';
+import {
+	clientSimulators,
+	moduleFor,
+	type RenderOptions,
+	type TargetClient,
+} from '@owlat/email-renderer';
+import type { BlockType, EditorBlock } from '@owlat/shared';
+import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
+import {
+	arrangement,
+	overflowingElements,
+	showEmail,
+	textContrasts,
+	unusedWidth,
+} from './emailLayout';
 
 interface LayoutCase {
 	blocks: EditorBlock[];
@@ -362,6 +374,118 @@ describe('the spacing of a text block', () => {
 			if (block.textContent === 'H') block.style.marginTop = '4px';
 		}
 		expect(tops(page)).toEqual(sent);
+	});
+});
+
+/** A block as the editor inserts it, with `content` on top. */
+const inserted = (type: BlockType, content: object = {}): EditorBlock =>
+	block(type, { ...moduleFor(type)!.createDefault!(DEFAULT_EMAIL_THEME), ...content });
+
+const richText = () =>
+	inserted('text', {
+		html:
+			'Plain <a href="https://example.com">link</a> <strong>bold</strong>' +
+			'<p style="background-color:#fef3c7">coloured <b>paragraph</b></p>',
+	});
+const picture = { src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', alt: 'Picture' };
+const items = () => [richText(), inserted('button'), inserted('image', picture)];
+
+/** Every block type in its default colours, with text in each place that holds some. */
+const DEFAULT_BLOCKS: Record<BlockType, () => EditorBlock[]> = {
+	text: () => [
+		richText(),
+		inserted('text', { html: 'Heading', blockType: 'h1' }),
+		inserted('text', { html: 'On a light block', backgroundColor: '#f1f5f9' }),
+	],
+	image: () => [inserted('image', picture)],
+	button: () => [inserted('button'), inserted('button', { blockBackgroundColor: '#f1f5f9' })],
+	divider: () => [inserted('divider')],
+	spacer: () => [inserted('spacer')],
+	columns: () => [
+		inserted('columns', { columns: [items(), items()] }),
+		inserted('columns', {
+			columns: [items(), items()],
+			columnStyles: [{ backgroundColor: '#f1f5f9' }, {}],
+		}),
+	],
+	container: () => [
+		inserted('container', { items: items() }),
+		inserted('container', { items: items(), backgroundColor: '#f1f5f9' }),
+	],
+	hero: () => [inserted('hero', { items: items() })],
+	social: () =>
+		[false, true].map((showLabels) =>
+			inserted('social', {
+				showLabels,
+				links: [{ platform: 'facebook', url: 'https://example.com', enabled: true }],
+			})
+		),
+	rawHtml: () => [
+		inserted('rawHtml', {
+			html:
+				'<p>Plain <a href="https://example.com">link</a></p><table bgcolor="#ffffff"><tr>' +
+				'<td>on white<p>paragraph</p></td><td style="background:#fef3c7">on yellow</td>' +
+				'<td style="background-color:#1e3a8a;color:#ffffff">on blue</td></tr></table>' +
+				'<a href="https://example.com" style="background:#1e3a8a;color:#ffffff">Order</a>',
+		}),
+	],
+	table: () => [
+		inserted('table', { captionText: 'Caption', footerRow: ['Total', '', '3'] }),
+		inserted('table', { responsiveMode: 'stack' }),
+	],
+	list: () => [inserted('list'), inserted('list', { listType: 'numbered' })],
+	menu: () => [inserted('menu'), inserted('menu', { hamburgerOnMobile: true })],
+	video: () => [inserted('video', { videoUrl: 'https://example.com' })],
+	carousel: () => [inserted('carousel', { images: [picture, picture], thumbnailWidth: 60 })],
+	accordion: () => [
+		inserted('accordion', { sections: [{ id: 's1', title: 'Question', items: items() }] }),
+		inserted('accordion', {
+			sections: [{ id: 's2', title: 'Question', items: items() }],
+			darkBackgroundColor: '#1e293b',
+		}),
+	],
+	progressBar: () => [
+		inserted('progressBar'),
+		inserted('progressBar', { labelPosition: 'inside' }),
+	],
+};
+
+/** Text contrast WCAG asks for at small sizes. */
+const MIN_CONTRAST = 4.5;
+
+describe('the default colours in dark mode', () => {
+	// The clients whose dark mode follows the email's own rules. Outlook.com
+	// recolours light backgrounds itself, which the simulation leaves out.
+	it.each<[string, TargetClient, RenderOptions]>([
+		['appleMail', 'appleMail', {}],
+		['samsungMail', 'samsungMail', {}],
+		['fastmail', 'fastmail', {}],
+		['the dark preview', 'appleMail', { darkMode: true }],
+	])('keep every text readable in %s', async (_name, client, options) => {
+		for (const [type, defaults] of Object.entries(DEFAULT_BLOCKS)) {
+			const blocks = defaults();
+			const contrasts = async (colorScheme: 'light' | 'dark', shown?: RenderOptions) =>
+				textContrasts(await showEmail(blocks, client, DESKTOP_WIDTH, shown, { colorScheme }));
+			const light = await contrasts('light');
+			const dark = await contrasts(options.darkMode ? 'light' : 'dark', options);
+			const unreadable = dark.filter(
+				// The author's own pair of colours may be weaker than that already.
+				({ ratio }, i) => ratio < Math.min(MIN_CONTRAST, light[i]!.ratio)
+			);
+			expect(unreadable, type).toEqual([]);
+		}
+	});
+
+	it('recolour links but no button label in Outlook.com', async () => {
+		const blocks = [
+			inserted('text', { html: '<a href="https://example.com">link</a>' }),
+			inserted('menu'),
+			inserted('button'),
+		];
+		const page = await showEmail(blocks, 'outlookNew', DESKTOP_WIDTH, {}, { colorScheme: 'dark' });
+		const colors = Array.from(page.querySelectorAll('a'), (link) => getComputedStyle(link).color);
+		const linkColor = 'rgb(147, 197, 253)';
+		expect(colors).toEqual([...Array(4).fill(linkColor), 'rgb(255, 255, 255)']);
 	});
 });
 
