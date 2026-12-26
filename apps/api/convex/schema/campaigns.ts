@@ -77,6 +77,10 @@ const campaignSendJobs = defineTable({
 	// walk runs, because a plain walk goes on from its cursor and would miss
 	// everyone an ordered one has only passed over.
 	engagementPass: v.optional(engagementPassValidator),
+	// The number of the newest hop scheduled for the walk, the only one that may
+	// write (`campaigns/sendWalkChain.ts`). A reset of the row keeps counting, so
+	// a hop of the walk before it never matches. Absent until the first hop.
+	hopNumber: v.optional(v.number()),
 	// Frozen Audience snapshot — captured once, never re-read from the campaign.
 	audience: audienceValidator,
 	// Running total of emailSends rows enqueued across committed pages.

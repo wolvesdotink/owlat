@@ -42,6 +42,7 @@ import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
 import { loadPromotionMarkup } from './gmailPromotion';
 import { readHopPage } from './hopPage';
 import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
+import { walkPosition } from './sendWalkChain';
 
 // Internal action invoked by the per-minute scheduler tick to start sending
 // any due scheduled campaigns. Delegates to the orchestrator for each due
@@ -275,6 +276,9 @@ export const startCampaignSend = internalAction({
 export const resolveCampaignPage = internalAction({
 	args: {
 		campaignId: v.id('campaigns'),
+		// See `sendWalkChain.ts`. Optional: a hop the previous release scheduled has no
+		// number, and walks as the newest one. Required after release N+1.
+		hopNumber: v.optional(v.number()),
 	},
 	handler: async (ctx, args): Promise<{ done: boolean; pageEnqueued: number }> => {
 		const { campaignId } = args;
@@ -284,6 +288,10 @@ export const resolveCampaignPage = internalAction({
 		);
 		if (start.kind === 'stop') return { done: true, pageEnqueued: 0 };
 		const { job, campaign } = start;
+		if (args.hopNumber !== undefined && args.hopNumber !== job.hopNumber) {
+			return { done: true, pageEnqueued: 0 };
+		}
+		const read = walkPosition(job);
 
 		// A SUSPENSION OR THE CAMPAIGN'S OWN PAUSE HOLDS THE WALK at its cursor (see `decideWalkHold`);
 		// the hold mutation re-checks and schedules the re-check hop.
@@ -295,7 +303,7 @@ export const resolveCampaignPage = internalAction({
 		if (walkHold.kind !== 'walk') {
 			await ctx.runMutation(internal.campaigns.sendHold.holdSendWalk, {
 				campaignId,
-				read: { startedAt: job.startedAt, cursor: job.cursor },
+				read,
 			});
 			return { done: walkHold.kind === 'expire', pageEnqueued: 0 };
 		}
@@ -316,21 +324,12 @@ export const resolveCampaignPage = internalAction({
 			now,
 		});
 		if (hop.kind === 'park') {
-			// `recordSendPlanDay` owns the `updatedAt` touch, so there is no
-			// separate `touchSendJob` here.
-			const parked = await ctx.runMutation(internal.campaigns.sendJob.recordSendPlanDay, {
+			await ctx.runMutation(internal.campaigns.sendJob.parkSendWalk, {
 				campaignId,
+				read,
 				plan: hop.planDay,
 				resumeAt: hop.resumeAt,
 			});
-			// IDEMPOTENT RESUME. The row was already parked for exactly this window,
-			// so a hop is already pending and a second one would apply this page's
-			// counters twice.
-			if (!parked.isResumeAlreadyScheduled) {
-				await ctx.scheduler.runAt(hop.resumeAt, internal.campaigns.send.resolveCampaignPage, {
-					campaignId,
-				});
-			}
 			return { done: false, pageEnqueued: 0 };
 		}
 
@@ -361,12 +360,7 @@ export const resolveCampaignPage = internalAction({
 			logWarn(
 				`Campaign send hop deferred for ${campaignId}: ${deferralCode ?? 'no delivery provider configured'}; retrying in ${NO_PROVIDER_RETRY_MS}ms`
 			);
-			await ctx.runMutation(internal.campaigns.sendJob.touchSendJob, { campaignId });
-			await ctx.scheduler.runAfter(
-				NO_PROVIDER_RETRY_MS,
-				internal.campaigns.send.resolveCampaignPage,
-				{ campaignId }
-			);
+			await ctx.runMutation(internal.campaigns.sendJob.retryHopLater, { campaignId, read });
 			return { done: false, pageEnqueued: 0 };
 		}
 
@@ -436,12 +430,7 @@ export const resolveCampaignPage = internalAction({
 		// COMMIT. The page, its enqueue, the checkpoint and the next hop, or nothing.
 		const committed = await ctx.runMutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 			campaignId,
-			read: {
-				startedAt: job.startedAt,
-				cursor: job.cursor,
-				engagementPass: job.engagementPass,
-				enqueuedCount: job.enqueuedCount,
-			},
+			read,
 			...planPageBuckets({
 				context,
 				contentBuckets,

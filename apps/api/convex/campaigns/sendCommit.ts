@@ -48,6 +48,7 @@ import {
 	type CampaignVersion,
 } from './sendPlanning';
 import { resolveAbFanout, testFractionForSplit } from './sendVariantSplit';
+import { scheduleNextHop } from './sendWalkChain';
 
 const LIFECYCLE_USER_SCHEDULER_TICK = 'system:scheduler_tick';
 const LIFECYCLE_USER_CONTENT_SCAN = 'system:content_scan';
@@ -260,7 +261,7 @@ export const commitPreparation = internalMutation({
 				userId: LIFECYCLE_USER_ORCHESTRATOR,
 			});
 		}
-		await openSendJob(ctx, {
+		const jobId = await openSendJob(ctx, {
 			campaignId,
 			audience,
 			now,
@@ -272,7 +273,7 @@ export const commitPreparation = internalMutation({
 					}
 				: { variantMode: 'plain' as const }),
 		});
-		await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+		await scheduleNextHop(ctx, (await ctx.db.get(jobId))!);
 		return { kind: 'committed', outcome: 'prepared' };
 	},
 });

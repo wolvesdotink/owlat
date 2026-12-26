@@ -14,7 +14,6 @@
 
 import { v } from 'convex/values';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
-import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
@@ -27,6 +26,7 @@ import { decideHopStart, decideWalkHold } from './pageDecision';
 import { readRelayWaits, type RelayWait } from '../delivery/relayWaits';
 import { activeSendPause, hasQueuedMail, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
+import { isWalkAt, scheduleNextHop, walkPositionValidator } from './sendWalkChain';
 import { summarizeCampaignStats } from './statShards';
 import {
 	cancelledRest,
@@ -64,26 +64,24 @@ type WalkHoldOutcome = 'held' | 'expired' | 'resumed' | 'stale';
  * Authoritative: the hop decided from reads that may have moved, so this
  * re-reads the job and the status. A lift that landed meanwhile schedules the
  * next hop now. The hold writes `resumeAt`, so the stuck-walk watchdog leaves
- * the row alone, and only the hop that owns the pending re-check schedules the
- * next one: a second chain (a re-drive overlapping it) finds a re-check already
- * pending and stops, so a long hold cannot multiply its hops.
+ * the row alone. Of two hops that overlap only the first schedules a re-check:
+ * the second finds a newer hop on the row and stops (`sendWalkChain.ts`).
  */
 export const holdSendWalk = internalMutation({
 	args: {
 		campaignId: v.id('campaigns'),
-		/** The job the hop read. */
-		read: v.object({ startedAt: v.number(), cursor: v.string() }),
+		read: walkPositionValidator,
 	},
 	handler: async (ctx, { campaignId, read }): Promise<WalkHoldOutcome> => {
 		const start = decideHopStart(await readSendJob(ctx, campaignId), await ctx.db.get(campaignId));
 		if (start.kind === 'stop') return 'stale';
 		const { job, campaign } = start;
-		if (job.startedAt !== read.startedAt || job.cursor !== read.cursor) return 'stale';
+		if (!isWalkAt(job, read)) return 'stale';
 
 		const now = Date.now();
 		const decision = decideWalkHold({ job, hold: await readWalkHold(ctx, campaign), now });
 		if (decision.kind === 'walk') {
-			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+			await scheduleNextHop(ctx, job);
 			return 'resumed';
 		}
 		if (decision.kind === 'expire') {
@@ -97,16 +95,11 @@ export const holdSendWalk = internalMutation({
 		}
 		// A pause that landed while the send was being prepared had no job to count for.
 		if (activeSendPause(campaign)) await startUnreachedCount(ctx, campaignId);
-		if (job.resumeAt !== undefined && job.resumeAt > now) return 'held';
 		await ctx.db.patch(job._id, {
 			holdStartedAt: decision.holdStartedAt,
 			resumeAt: decision.resumeAt,
-			// Out of the watchdog's stale range until the re-check, as a park is.
-			updatedAt: decision.resumeAt,
 		});
-		await ctx.scheduler.runAt(decision.resumeAt, internal.campaigns.send.resolveCampaignPage, {
-			campaignId,
-		});
+		await scheduleNextHop(ctx, job, decision.resumeAt);
 		return 'held';
 	},
 });

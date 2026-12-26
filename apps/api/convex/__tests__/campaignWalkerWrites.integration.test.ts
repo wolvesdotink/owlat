@@ -535,6 +535,97 @@ describe('commitCampaignPage — a hop that lost its race writes nothing', () =>
 	});
 });
 
+describe('one campaign has one chain of hops', () => {
+	/** The hops a step scheduled, with the arguments the scheduler calls them with. */
+	const hopsScheduledBy = async (t: Harness, step: () => Promise<unknown>) =>
+		(await scheduledBy(t, step)).filter((job) => job.name === HOP).map((job) => job.args);
+
+	const run = (t: Harness, args: Record<string, unknown> | undefined) =>
+		t.action(internal.campaigns.send.resolveCampaignPage, args as never);
+
+	async function startWalk(t: Harness, recipients = 1020) {
+		const { campaignId } = await seedSending(t, { recipients });
+		const [first] = await hopsScheduledBy(t, () =>
+			t.action(internal.campaigns.send.startCampaignSend, { campaignId })
+		);
+		return { campaignId, first };
+	}
+
+	it('two overlapping holds whose suspension was lifted meanwhile leave one hop to go on', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId } = await startWalk(t);
+		const { hopNumber, startedAt, cursor } = (await readState(t, campaignId)).job!;
+		const read = { startedAt, cursor, enqueuedCount: 0, hopNumber };
+
+		const next = await hopsScheduledBy(t, async () => {
+			await t.mutation(internal.campaigns.sendHold.holdSendWalk, { campaignId, read });
+			await t.mutation(internal.campaigns.sendHold.holdSendWalk, { campaignId, read });
+		});
+
+		expect(next).toHaveLength(1);
+		expect(await run(t, next[0])).toEqual({ done: false, pageEnqueued: 500 });
+	});
+
+	it('a resume takes over from the re-check that is still waiting', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, first } = await startWalk(t);
+		await t.run(async (ctx) => {
+			const settings = (await ctx.db.query('instanceSettings').first())!;
+			await ctx.db.patch(settings._id, { featureFlags: { campaigns: true } });
+		});
+		await t.mutation(api.campaigns.sendPause.pause, { campaignId });
+		const [recheck] = await hopsScheduledBy(t, () => run(t, first));
+		const [resumed] = await hopsScheduledBy(t, () =>
+			t.mutation(api.campaigns.sendPause.resume, { campaignId })
+		);
+
+		const [second] = await hopsScheduledBy(t, () => run(t, resumed));
+		expect(await hopsScheduledBy(t, () => run(t, recheck))).toEqual([]);
+		expect((await readState(t, campaignId)).sends).toHaveLength(500);
+
+		await run(t, second);
+		expect((await readState(t, campaignId)).sends).toHaveLength(1000);
+	});
+
+	it('retries without a provider do not add up', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, first } = await startWalk(t);
+		const provider = process.env['EMAIL_PROVIDER'];
+		vi.stubEnv('EMAIL_PROVIDER', undefined);
+		// A hop of the previous release has no number and overlaps the first one.
+		const retries = await hopsScheduledBy(t, async () => {
+			await hop(t, campaignId);
+			await run(t, first);
+		});
+		vi.stubEnv('EMAIL_PROVIDER', provider);
+
+		expect(retries).toHaveLength(1);
+		expect(await run(t, retries[0])).toEqual({ done: false, pageEnqueued: 500 });
+	});
+
+	it('a lost chain is picked up, and the hop it lost changes nothing when it turns up late', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, first } = await startWalk(t);
+		const [lost] = await hopsScheduledBy(t, () => run(t, first));
+		const redrive = () =>
+			hopsScheduledBy(t, () => t.mutation(internal.campaigns.sendJob.redriveStuckSendJobs, {}));
+		expect(await redrive()).toEqual([]);
+
+		vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+		const [found] = await redrive();
+		// The hop it scheduled gets its time before the watchdog looks again.
+		expect(await redrive()).toEqual([]);
+		expect(await run(t, lost)).toEqual({ done: true, pageEnqueued: 0 });
+
+		const [last] = await hopsScheduledBy(t, () => run(t, found));
+		await run(t, last);
+		const { job, sends } = await readState(t, campaignId);
+		expect(job).toMatchObject({ phase: 'done', enqueuedCount: 1020 });
+		expect(new Set(sends.map((send) => send.contactId)).size).toBe(1020);
+		expect(sends).toHaveLength(1020);
+	});
+});
+
 describe('sendCampaignWinnerToRemainder — what the winner phase writes', () => {
 	it('freezes the segment, resets the job to an ab_winner walk and schedules one hop', async () => {
 		const t = convexTest(schema, modules);
@@ -583,7 +674,7 @@ describe('sendCampaignWinnerToRemainder — what the winner phase writes', () =>
 
 		expect(result).toEqual({ scheduled: true });
 		expect(scheduled.map((job) => job.name)).toEqual([HOP]);
-		expect(scheduled[0]!.args).toEqual({ campaignId });
+		expect(scheduled[0]!.args).toEqual({ campaignId, hopNumber: 1 });
 		const state = await readState(t, campaignId);
 		expect(state.campaign?.audience).toMatchObject({ kind: 'segment' });
 		expect(

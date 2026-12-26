@@ -32,11 +32,17 @@ import { v, type Infer } from 'convex/values';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalMutation, readActiveWorkspaceDeletion } from '../lib/writeFence';
-import { internal } from '../_generated/api';
 import { audienceValidator, type StoredAudience } from './audience';
 import { abVariantValidator } from '../lib/literalValidators';
 import type { PageAdvance } from './engagementPasses';
+import { NO_PROVIDER_RETRY_MS } from './pageDecision';
 import { wasLatestSendPrepared } from './sendPlanning';
+import {
+	isWalkAt,
+	scheduleNextHop,
+	walkPositionValidator,
+	type WalkPosition,
+} from './sendWalkChain';
 
 const variantModeValidator = v.union(
 	v.literal('plain'),
@@ -274,24 +280,15 @@ export async function advanceJob(
  * either writing a cursor that did not move or leaving the day's counter
  * behind.
  *
- * Unlike `touchSendJob` it does NOT skip a `done` walk: the LAST hop of a plan
+ * It does NOT skip a `done` walk: the LAST hop of a plan
  * is the one that finishes it, and refusing to record its day would leave the
  * operator-facing progress line permanently one page short of the truth. The
  * `updatedAt` bump it carries is safe on a finished walk: the stuck-walk
  * watchdog matches on `phase === 'resolving'`, so a `done` row is not something
  * a fresh timestamp can drag back into the re-drive queue.
  *
- * IT ALSO OWNS THE `updatedAt` TOUCH for the hop that calls it, which is why the
- * exhausted-day path does not call `touchSendJob` as well: two mutations
- * patching the same field on the same row, two lines apart, is one write too
- * many on a path that already runs a query, a mutation and a scheduler call.
- *
- * AND IT OWNS THE PARK. `resumeAt` is what makes a deliberately parked walk —
- * one waiting up to ~24h for the next cap window — invisible to the stuck-walk
- * watchdog, which would otherwise re-drive it every five minutes and schedule a
- * duplicate resume hop each time. The returned `isResumeAlreadyScheduled` makes
- * the scheduling idempotent as well, so at most one hop is ever pending even if
- * the row is re-driven by something else.
+ * `resumeAt` parks the walk: it waits up to ~24h for the next cap window, and
+ * the row must not read as stranded meanwhile.
  */
 export const sendPlanStateValidator = v.object({
 	planDayKey: v.string(),
@@ -307,6 +304,48 @@ export const sendPlanStateValidator = v.object({
 	isPlannedTotalCountAttempted: v.optional(v.boolean()),
 });
 
+/** Today's share is spent: record the day and wait for the next cap window. */
+export const parkSendWalk = internalMutation({
+	args: {
+		campaignId: v.id('campaigns'),
+		read: walkPositionValidator,
+		plan: sendPlanStateValidator,
+		resumeAt: v.number(),
+	},
+	handler: async (ctx, { campaignId, read, plan, resumeAt }): Promise<null> => {
+		const job = await readWalkAt(ctx, campaignId, read);
+		if (!job) return null;
+		await writeSendPlanDay(ctx, campaignId, plan, resumeAt);
+		await scheduleNextHop(ctx, job, resumeAt);
+		return null;
+	},
+});
+
+/**
+ * No provider can take campaign mail now: try the same page again later. The
+ * retry is stamped on the row like a park, so it owns the walk and not the
+ * watchdog, until the retry itself has died.
+ */
+export const retryHopLater = internalMutation({
+	args: { campaignId: v.id('campaigns'), read: walkPositionValidator },
+	handler: async (ctx, { campaignId, read }): Promise<null> => {
+		const job = await readWalkAt(ctx, campaignId, read);
+		if (job) await scheduleNextHop(ctx, job, Date.now() + NO_PROVIDER_RETRY_MS);
+		return null;
+	},
+});
+
+/** The job, if the walk still stands where the hop read it. */
+async function readWalkAt(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>,
+	read: WalkPosition
+): Promise<Doc<'campaignSendJobs'> | null> {
+	const job = await readSendJob(ctx, campaignId);
+	return job?.phase === 'resolving' && isWalkAt(job, read) ? job : null;
+}
+
+/** For a hop of the previous release still running during the deploy. Remove after release N+1. */
 export const recordSendPlanDay = internalMutation({
 	args: {
 		campaignId: v.id('campaigns'),
@@ -321,7 +360,7 @@ export const recordSendPlanDay = internalMutation({
 		await writeSendPlanDay(ctx, args.campaignId, args.plan, args.resumeAt),
 });
 
-/** `recordSendPlanDay` inside the caller's transaction (the walker's page commit). */
+/** The day's plan, inside the caller's transaction (a page commit or a park). */
 export async function writeSendPlanDay(
 	ctx: MutationCtx,
 	campaignId: Id<'campaigns'>,
@@ -370,17 +409,7 @@ export async function writeSendPlanDay(
 	return { isResumeAlreadyScheduled };
 }
 
-/**
- * Bump `updatedAt` on a send job WITHOUT advancing the cursor. Called by a hop
- * that intentionally defers itself with its own backoff reschedule (the
- * fail-closed no-provider path) rather than making forward progress: touching
- * `updatedAt` marks the row as "a live self-reschedule chain still owns this
- * walk" so the `redriveStuckSendJobs` watchdog does NOT pile a second re-drive
- * on top of the chain on every tick. The watchdog only re-drives once the row
- * goes stale again — i.e. once that self-reschedule chain has actually died.
- * No-ops if the row is gone or no longer `resolving` (a completed/cancelled
- * walk must not be dragged back to a live timestamp).
- */
+/** For a hop of the previous release still running during the deploy. Remove after release N+1. */
 export const touchSendJob = internalMutation({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args): Promise<void> => {
@@ -415,14 +444,10 @@ const STUCK_SEND_JOB_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes without progre
  *
  * A DELIBERATELY PARKED WALK IS NOT A STUCK ONE. The multi-day send plan parks a
  * walk whose day budget is spent until the next cap window — up to ~24h, far
- * past this threshold — with its own resume hop already scheduled. Re-driving it
- * would not just be pointless: each re-drive would park it again and schedule
- * ANOTHER hop at the same instant, so a day of parking would accumulate a
- * scheduler storm of duplicate hops that all fire together at the UTC boundary
- * and apply the same page's counters over and over.
+ * past this threshold — with its own resume hop already scheduled.
  *
  * TWO THINGS KEEP A PARKED ROW OUT OF THE WAY, and the order matters. The park
- * stamps `updatedAt` AT THE RESUME INSTANT (`recordSendPlanDay`), so the row
+ * stamps `updatedAt` AT THE RESUME INSTANT (`scheduleNextHop`), so the row
  * leaves the `updatedAt < cutoff` range entirely rather than sitting in it for a
  * day — which is what stops a crowd of parked walks filling this page and
  * starving a genuinely stranded one of its re-drive. The `resumeAt` test below
@@ -450,9 +475,7 @@ export const redriveStuckSendJobs = internalMutation({
 		for (const job of stuck) {
 			if (job.resumeAt !== undefined && job.resumeAt > now) continue;
 			redriven += 1;
-			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, {
-				campaignId: job.campaignId,
-			});
+			await scheduleNextHop(ctx, job);
 		}
 
 		return { redriven };

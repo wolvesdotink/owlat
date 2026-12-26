@@ -308,6 +308,7 @@ import type * as campaigns_sendQueries from "../campaigns/sendQueries.js";
 import type * as campaigns_sendTimeOptimization from "../campaigns/sendTimeOptimization.js";
 import type * as campaigns_sendTimeQueries from "../campaigns/sendTimeQueries.js";
 import type * as campaigns_sendVariantSplit from "../campaigns/sendVariantSplit.js";
+import type * as campaigns_sendWalkChain from "../campaigns/sendWalkChain.js";
 import type * as campaigns_senders from "../campaigns/senders.js";
 import type * as campaigns_sendingReadiness from "../campaigns/sendingReadiness.js";
 import type * as campaigns_startGate from "../campaigns/startGate.js";
@@ -2565,6 +2566,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/sendTimeOptimization": typeof campaigns_sendTimeOptimization;
 	"campaigns/sendTimeQueries": typeof campaigns_sendTimeQueries;
 	"campaigns/sendVariantSplit": typeof campaigns_sendVariantSplit;
+	"campaigns/sendWalkChain": typeof campaigns_sendWalkChain;
 	"campaigns/senders": typeof campaigns_senders;
 	"campaigns/sendingReadiness": typeof campaigns_sendingReadiness;
 	"campaigns/startGate": typeof campaigns_startGate;

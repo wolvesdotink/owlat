@@ -18,6 +18,9 @@ export const PREVIOUS_RELEASE_ENTRIES: Readonly<Record<string, string>> = {
 	'campaigns/sendQueries.ts#incrementDailySendCountInternal':
 		'old campaign send-walker hops mid-page',
 	'campaigns/sendJob.ts#advanceSendJob': 'old campaign send-walker hops mid-page',
+	// A walk parks and retries in one commit each (`parkSendWalk`, `retryHopLater`).
+	'campaigns/sendJob.ts#recordSendPlanDay': 'old campaign send-walker hops mid-page',
+	'campaigns/sendJob.ts#touchSendJob': 'old campaign send-walker hops mid-page',
 	// The A/B winner phase now commits once (campaigns/walkerCommit.ts).
 	'campaigns/sendQueries.ts#freezeCampaignAudience': 'old A/B winner phases mid-run',
 	// The test sends now commit once (campaigns/testSendCommit.ts).
