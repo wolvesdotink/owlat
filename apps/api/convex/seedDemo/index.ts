@@ -14,8 +14,9 @@
  * BetterAuth component rows, which cannot carry the tag — it dedupes by email
  * instead and is only wiped by the full `POST /dev/reset`.
  *
- * Automation runs and the stat shards of campaigns and automations carry no
- * tag either; a reset removes them with the seeded row they belong to.
+ * Automation runs, campaign browser copies and the stat shards of campaigns and
+ * automations carry no tag either; a reset removes them with the seeded row
+ * they belong to.
  */
 
 import { v } from 'convex/values';
@@ -26,7 +27,7 @@ import type { Id } from '../_generated/dataModel';
 import { deleteAutomationRun } from '../automations/runDeletion';
 import {
 	applyLoaders,
-	deleteCampaignStatShards,
+	deleteSeededCampaignChildren,
 	isRemovableSeedRow,
 	SEEDED_TABLES,
 	type SeedSummary,
@@ -51,7 +52,7 @@ export const runSeedDemo = internalMutation({
 				for (const row of rows) {
 					if (isRemovableSeedRow(row)) {
 						if (table === 'campaigns') {
-							await deleteCampaignStatShards(ctx, row._id as Id<'campaigns'>);
+							await deleteSeededCampaignChildren(ctx, row._id as Id<'campaigns'>);
 						}
 						await ctx.db.delete(row._id);
 						await recordTableRowCounters(ctx, table, row, null);
