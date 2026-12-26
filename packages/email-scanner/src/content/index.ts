@@ -107,8 +107,8 @@ export function scanContent(
 	const input: ScanInput = {
 		subject,
 		html,
-		// The line break keeps a phrase from matching across the two parts.
-		text: `${stripHtml(html)}\n${plainText.replace(/\s+/g, ' ')}`.trim(),
+		// No rule's pattern matches a NUL, so no phrase spans the two parts.
+		text: [stripHtml(html), plainText.replace(/\s+/g, ' ').trim()].filter(Boolean).join('\u0000'),
 		urls: [...htmlUrls, ...textUrlsBeyond(plainText, htmlUrls)],
 		from: message?.from,
 		replyTo: message?.replyTo,

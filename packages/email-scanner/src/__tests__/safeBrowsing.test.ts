@@ -178,7 +178,7 @@ describe('URL reputation checking', () => {
 
 			await checkUrlReputation('<a href="https://shop.example/a">x</a>', {
 				apiKey: 'test-key',
-				plainText: 'Or go to https://evil.example.',
+				plainText: 'Or go to https://evil.example. Only 9.99/month, see https://...',
 			});
 
 			const { threatInfo } = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body);

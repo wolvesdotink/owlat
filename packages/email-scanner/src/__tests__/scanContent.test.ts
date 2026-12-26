@@ -139,10 +139,13 @@ describe('scanContent with a plain-text part', () => {
 			'[offer](https://bit.ly/a)',
 			'https://shop.example/,https://bit.ly/a',
 			'bit.ly/a',
+			'„https://bit.ly“',
 		]) {
 			expect(flagsOf('<p>Hello</p>', `See ${link}`), link).toEqual(['url_shortener']);
 		}
 		expect(flagsOf('<p>Hello</p>', 'Great.Work was done.Top of the class')).toEqual([]);
+		// The last word of the HTML and the first of the text are no phrase.
+		expect(flagsOf('<p>Login improvements. View update</p>', 'Login improvements.')).toEqual([]);
 	});
 
 	it('counts what both parts say once', () => {

@@ -58,13 +58,14 @@ export function extractUrls(html: string): Array<{ href: string; text: string }>
 /**
  * A web address as a mail client links it in plain text: one with a scheme, one
  * starting with `www.`, or a host followed by a path. A bare host counts only in
- * ASCII and with its slash, so a missing space after a full stop is no address.
+ * ASCII, with its slash and a top-level domain of letters, so neither a missing
+ * space after a full stop nor a price such as `9.99/month` is an address.
  * A second scheme inside a run starts the next address, unless it follows `=` or
  * `/`, where it is part of the first one. The lookbehind lets a run of host
  * characters start one attempt only, which keeps the scan linear.
  */
 const TEXT_URL =
-	/(?:https?:\/\/|(?<![\w.-])www\.)(?:(?!(?<![=/])https?:\/\/)[^\s<>"{}|\\^`[\]])+|(?<![\w.@-])[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^\s<>"{}|\\^`[\]]*/gi;
+	/(?:https?:\/\/|(?<![\w.-])www\.)(?:(?!(?<![=/])https?:\/\/)[^\s<>"{}|\\^`[\]“”„‘’‚«»‹›…])+|(?<![\w.@-])(?:[a-z0-9-]+\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)\/[^\s<>"{}|\\^`[\]“”„‘’‚«»‹›…]*/gi;
 
 const URL_TRAILER = new Set(".,;:!?'*_)");
 
@@ -75,11 +76,10 @@ export function extractTextUrls(text: string): string[] {
 		let end = run.length;
 		while (URL_TRAILER.has(run[end - 1] ?? '')) end--;
 		const address = run.slice(0, end);
-		urls.add(
-			/^https?:/i.test(address)
-				? address.replace(/^https?/i, (scheme) => scheme.toLowerCase())
-				: `http://${address}`
-		);
+		const url = /^https?:/i.test(address)
+			? address.replace(/^https?/i, (scheme) => scheme.toLowerCase())
+			: `http://${address}`;
+		if (extractDomain(url)?.includes('.')) urls.add(url);
 	}
 	return [...urls];
 }
@@ -95,10 +95,7 @@ export function textUrlsBeyond(
 ): Array<{ href: string; text: string }> {
 	const linked = new Set(htmlUrls.map(({ href }) => extractDomain(normalizeHref(href))));
 	return extractTextUrls(text)
-		.filter((href) => {
-			const domain = extractDomain(normalizeHref(href));
-			return domain !== null && !linked.has(domain);
-		})
+		.filter((href) => !linked.has(extractDomain(normalizeHref(href))))
 		.map((href) => ({ href, text: '' }));
 }
 
