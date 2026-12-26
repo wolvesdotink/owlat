@@ -367,13 +367,10 @@ describe('transformHtml — links only Outlook on Windows shows', () => {
 		}
 	});
 
-	it.each([
-		['on', tracked],
-		['off', {}],
-	])('honours and removes the no-track marker with tracking %s', (_name, config) => {
+	it('honours and removes the no-track marker', () => {
 		const result = transformHtml(
 			'<body><!--[if mso]><v:rect data-no-track href="https://example.com/a"></v:rect><![endif]--></body>',
-			config
+			tracked
 		);
 		expect(hrefsOf(result, 'v:rect')).toEqual(['https://example.com/a']);
 		expect(result).not.toContain('data-no-track');

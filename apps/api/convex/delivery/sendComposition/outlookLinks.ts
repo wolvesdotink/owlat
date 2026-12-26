@@ -16,7 +16,7 @@ import { elementsOf, nodesOf, type CommentNode, type ParentNode } from './htmlTr
 /** The comments holding markup for Outlook, the only ones some client renders. */
 export function conditionalComments(root: ParentNode): CommentNode[] {
 	return nodesOf(root).filter(
-		(node): node is CommentNode => node.nodeName === '#comment' && /^\[if\b/i.test(node.data)
+		(node): node is CommentNode => 'data' in node && /^\[if\b/i.test(node.data)
 	);
 }
 

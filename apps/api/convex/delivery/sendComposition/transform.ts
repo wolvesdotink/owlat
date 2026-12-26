@@ -235,8 +235,10 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	for (const href of hrefs) href.value = track(href.value);
 	// A link drawn a second time for Outlook gets the same address, so its clicks
 	// count towards the same link.
-	for (const comment of conditionalComments(document)) {
-		comment.data = retargetOutlookLinks(comment.data, track);
+	if (config.trackedLinkBase) {
+		for (const comment of conditionalComments(document)) {
+			comment.data = retargetOutlookLinks(comment.data, track);
+		}
 	}
 
 	// The marker only steers this pass; it is stripped whether or not the
