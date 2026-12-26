@@ -108,16 +108,15 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	// A composed message goes out in the default theme and loads no fonts, so
 	// neither the field, the canvas nor the preview shows it a web font. Joined to
 	// a string: the theme must stay the same object while the fonts do.
-	const hasWebFonts = !isCompose.value;
 	provide(
 		BLOCK_FONTS_KEY,
-		ref(hasWebFonts ? BRAND_FONTS : BRAND_FONTS.filter((font) => !font.webFontUrl))
+		computed(() => (isCompose.value ? BRAND_FONTS.filter((font) => !font.webFontUrl) : BRAND_FONTS))
 	);
 	const fontUrls = computed(() => {
 		void blocksVersion.value;
-		return hasWebFonts
-			? emailFontUrls(toRaw(canvasBlocks.value), props.config?.theme).join('\n')
-			: '';
+		return isCompose.value
+			? ''
+			: emailFontUrls(toRaw(canvasBlocks.value), props.config?.theme).join('\n');
 	});
 
 	const theme = computed<Required<EmailTheme>>(() => ({

@@ -14,7 +14,10 @@ export function emailFontUrls(
 ): string[] {
 	const stacks: string[] = [];
 	const pending = [...blocks];
-	for (let block = pending.pop(); block; block = pending.pop()) {
+	while (pending.length > 0) {
+		const block = pending.pop();
+		// Stored data is not trusted: a list can hold entries that are no Blocks.
+		if (!block) continue;
 		const stack = (block.content as { fontFamily?: unknown } | undefined)?.fontFamily;
 		if (typeof stack === 'string') stacks.push(stack);
 		for (const list of childBlockLists(block)) pending.push(...list);

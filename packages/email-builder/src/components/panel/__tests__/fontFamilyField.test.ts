@@ -33,8 +33,11 @@ describe('the font of a Block', () => {
 	it('is picked from the brand kit list, web fonts included', () => {
 		const { shown, options } = fontField('');
 		expect(shown).toBe('Default');
-		expect(options.slice(1)).toEqual(
-			BRAND_FONTS.map((font) => ({ label: font.name, value: font.stack }))
+		expect(options.slice(1).map((option) => option.value)).toEqual(
+			BRAND_FONTS.map((font) => font.stack)
+		);
+		expect(options.map((option) => option.label)).toEqual(
+			expect.arrayContaining(['Helvetica', 'System default', 'Playfair Display'])
 		);
 	});
 

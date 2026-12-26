@@ -24,6 +24,11 @@ describe('emailFontUrls', () => {
 		expect(emailFontUrls(blocks, { fontUrls: [url(INTER)] })).toEqual([url(INTER), url(LORA)]);
 	});
 
+	it('passes over entries of a stored list that are no Blocks', () => {
+		const blocks = [text('a', LORA), null] as unknown as Parameters<typeof emailFontUrls>[0];
+		expect(emailFontUrls(blocks, undefined)).toEqual([url(LORA)]);
+	});
+
 	it('loads nothing for email-safe, unknown or missing fonts', () => {
 		const blocks = [text('a', 'Arial, sans-serif'), text('b', "'Comic Neue', cursive"), text('c')];
 		expect(emailFontUrls(blocks, undefined)).toEqual([]);

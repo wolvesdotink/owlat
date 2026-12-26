@@ -5,7 +5,7 @@
  * not on the list (written before the brand kit, or through the API) stays
  * selectable so opening the page does not change it.
  */
-import { BRAND_FONTS, brandFontByStack, type BrandFont } from '@owlat/shared/brandKit';
+import { BRAND_FONTS, brandFontByStack, fontName, type BrandFont } from '@owlat/shared/brandKit';
 import SettingsResetToDefault from '~/components/settings/ResetToDefault.vue';
 
 defineProps<{
@@ -26,7 +26,7 @@ const isUnlisted = computed(() => !brandFontByStack(stack.value));
 const fontLabel = (font: BrandFont) =>
 	font.id === 'systemDefault'
 		? t('dashboard.admin.instance.brandKit.typography.systemDefault')
-		: font.name;
+		: fontName(font.stack);
 </script>
 
 <template>

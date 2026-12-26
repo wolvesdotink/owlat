@@ -124,8 +124,6 @@ const PROPER_PHRASES = [
 	'Yahoo Mail',
 	'Apple Mail',
 	'WhatsApp Business',
-	'Times New Roman',
-	'Courier New',
 ];
 
 /** Keys whose values are example data or names, not UI copy. */
