@@ -46,6 +46,7 @@ import {
 } from '../types';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
+import { refuseNonAsciiMailbox } from '../mailboxAddresses';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 import { isDefiniteHttpRefusal, isOpenServerError, unansweredAttempt } from '../errors';
@@ -226,6 +227,15 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 			const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 			return { success: false, errorMessage, errorCode: EmailErrorCode.AUTH_FAILED };
 		}
+
+		// Mandrill passes such a sender or reply address on without checking that the
+		// receiving server takes it, so the message can get lost. The recipient's own
+		// address is left out: a server that has such a mailbox also accepts it.
+		const refused = refuseNonAsciiMailbox('Mandrill', {
+			from: params.from,
+			replyTo: params.replyTo,
+		});
+		if (refused) return refused;
 
 		// Compose OUTSIDE the wire timeout: composition is pure and local, so a
 		// failure here is terminal and unambiguous — nothing reached Mandrill.

@@ -344,7 +344,7 @@ export interface PluginSendAttachment {
 	readonly contentType?: string;
 }
 
-/** Host-normalized message passed to one trusted bundled transport attempt. */
+/** Host-normalized message for one transport attempt: address names quoted, domains in punycode. */
 export interface PluginSendTransportParams {
 	readonly to: string;
 	readonly from: string;
