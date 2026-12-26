@@ -33,7 +33,7 @@ import { internalMutation } from '../lib/writeFence';
 import type { Id, TableNames } from '../_generated/dataModel';
 import {
 	applyLoaders,
-	deleteCampaignStatShards,
+	deleteSeededCampaignChildren,
 	isRemovableSeedRow,
 	pageSeedTaggedIds,
 	SAMPLE_DATA_MODULES,
@@ -138,7 +138,7 @@ async function deleteSeededRow(
 	}
 
 	if (table === 'campaigns') {
-		await deleteCampaignStatShards(ctx, id as Id<'campaigns'>);
+		await deleteSeededCampaignChildren(ctx, id as Id<'campaigns'>);
 	}
 
 	if (table === 'topics') {

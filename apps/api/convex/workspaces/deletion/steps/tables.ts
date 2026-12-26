@@ -207,6 +207,7 @@ export type OrganizationDeletionTable =
 	| 'automationStatShards'
 	| 'automationHealthDays'
 	| 'campaignSendJobs'
+	| 'campaignArchiveCopies'
 	| 'audienceCountJobs'
 	| 'campaignStatShards'
 	| 'sendTimeHistogramShards'
@@ -436,6 +437,7 @@ export const organizationDeletionTableValidator = v.union(
 	v.literal('automationStatShards'),
 	v.literal('automationHealthDays'),
 	v.literal('campaignSendJobs'),
+	v.literal('campaignArchiveCopies'),
 	v.literal('audienceCountJobs'),
 	v.literal('campaignStatShards'),
 	v.literal('sendTimeHistogramShards'),

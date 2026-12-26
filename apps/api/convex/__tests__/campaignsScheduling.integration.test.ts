@@ -717,6 +717,67 @@ describe('GET /archive/:token (archiveHttp)', () => {
 		expect(res.status).toBe(404);
 	});
 
+	/** A version of `token`'s campaign that went out, next to the campaign's own copy. */
+	async function seedSentVersion(t: TestConvex<typeof schema>, token: string, version: string) {
+		await t.run(async (ctx) => {
+			const campaign = await ctx.db
+				.query('campaigns')
+				.withIndex('by_archive_token', (q) => q.eq('archiveToken', token))
+				.first();
+			await ctx.db.insert('campaignArchiveCopies', {
+				campaignId: campaign!._id,
+				version,
+				language: 'de',
+				subject: 'Betreff',
+				htmlContent: '<p>Deutsch</p>',
+				createdAt: Date.now(),
+			});
+		});
+	}
+	const archiveData = async (t: TestConvex<typeof schema>, path: string) => {
+		const res = await t.fetch(path, { method: 'GET' });
+		return ((await res.json()) as { data?: Record<string, unknown> }).data;
+	};
+
+	it("falls back to the campaign's copy for a version it never sent, another campaign's included", async () => {
+		const t = setupTest();
+		const { token } = await seedArchivedCampaign(t);
+		const { token: otherToken } = await seedArchivedCampaign(t);
+		await seedSentVersion(t, token, 'sent-here');
+
+		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toMatchObject({
+			html: '<p>Deutsch</p>',
+			subject: 'Betreff',
+			language: 'de',
+		});
+		for (const path of [
+			`/archive/${token}`,
+			`/archive/${token}?v=de`,
+			`/archive/${otherToken}?v=sent-here`,
+		]) {
+			const data = await archiveData(t, path);
+			expect(data).toMatchObject({ html: ARCHIVE_HTML, subject: 'Archived subject' });
+			expect(data).not.toHaveProperty('language');
+		}
+	});
+
+	it('opens only a sent version while the campaign is sending, and none once it is off', async () => {
+		const t = setupTest();
+		const { token } = await seedArchivedCampaign(t, { status: 'sending' });
+		await seedSentVersion(t, token, 'sent-here');
+
+		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toBeDefined();
+		expect(await archiveData(t, `/archive/${token}?v=other`)).toBeUndefined();
+		expect(await archiveData(t, `/archive/${token}`)).toBeUndefined();
+
+		await t.run(async (ctx) => {
+			for (const campaign of await ctx.db.query('campaigns').collect()) {
+				await ctx.db.patch(campaign._id, { archiveEnabled: false });
+			}
+		});
+		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toBeUndefined();
+	});
+
 	it('404s when archive is disabled even though the campaign is sent', async () => {
 		const t = setupTest();
 		const { token } = await seedArchivedCampaign(t, { archiveEnabled: false });

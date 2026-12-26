@@ -15,9 +15,16 @@ definePageMeta({
 interface ArchiveData {
 	html: string;
 	subject: string;
+	/** The language the email is in; absent for a campaign's default copy. */
+	language?: string;
 	sentAt: number;
 	organizationName: string;
 }
+
+// Which of the campaign's versions (language, A/B variant) this reader got.
+// Not a credential, so it stays in the address, where a reload finds it.
+const { v } = useRoute().query;
+const version = typeof v === 'string' ? { v } : undefined;
 
 // `archive_not_found` (a bad token, or archiving switched off) is the one
 // reason the endpoint sends; anything else is a failed load.
@@ -26,16 +33,26 @@ const {
 	data: archiveData,
 	errorKey,
 } = useRecipientTokenFlow({
-	verify: (token) => fetchPublicToken<ArchiveData>('archive', token),
+	verify: (token) => fetchPublicToken<ArchiveData>('archive', token, undefined, version),
 	missingTokenKey: 'recipient.archive.errors.missingToken',
 	reasons: { archive_not_found: 'recipient.archive.errors.unavailable' },
 	fallbackKey: 'recipient.archive.errors.loadFailed',
 });
 
-// Format sent date in the active UI locale, not a pinned en-US.
+/** The email's language, when it is a tag `Intl` takes: templates accept any code. */
+const language = computed(() => {
+	try {
+		return Intl.getCanonicalLocales(archiveData.value?.language)[0];
+	} catch {
+		return undefined;
+	}
+});
+
+// The sent date sits next to the subject and reads in the email's language,
+// else in the active UI locale.
 const formattedDate = computed(() => {
 	if (!archiveData.value?.sentAt) return '';
-	return new Intl.DateTimeFormat(locale.value, {
+	return new Intl.DateTimeFormat(language.value ?? locale.value, {
 		month: 'long',
 		day: 'numeric',
 		year: 'numeric',
@@ -81,6 +98,7 @@ useSeoMeta({
 			v-else-if="archiveData"
 			:subject="archiveData.subject"
 			:html="archiveData.html"
+			:lang="language"
 			:frame-title="t('recipient.archive.frameTitle')"
 		>
 			<template #meta>

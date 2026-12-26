@@ -273,6 +273,17 @@ describe('sample data — status and removal', () => {
 		};
 		expect(status.present['contacts']).toBe(15);
 		expect(status.total).toBeGreaterThan(15);
+		// A sample campaign the operator sent has browser copies of its own.
+		await t.run(async (ctx) => {
+			const campaign = await ctx.db.query('campaigns').first();
+			await ctx.db.insert('campaignArchiveCopies', {
+				campaignId: campaign!._id,
+				version: 'sent',
+				subject: 'Hello',
+				htmlContent: '<p>Hello</p>',
+				createdAt: Date.now(),
+			});
+		});
 
 		const removeRes = await post(t, '/sample-data/remove', SECRET);
 		expect(removeRes.status).toBe(200);
@@ -286,6 +297,7 @@ describe('sample data — status and removal', () => {
 			campaigns: await ctx.db.query('campaigns').collect(),
 			sends: await ctx.db.query('emailSends').collect(),
 			campaignStatShards: await ctx.db.query('campaignStatShards').collect(),
+			campaignArchiveCopies: await ctx.db.query('campaignArchiveCopies').collect(),
 			domains: await ctx.db.query('domains').collect(),
 			automations: await ctx.db.query('automations').collect(),
 		}));

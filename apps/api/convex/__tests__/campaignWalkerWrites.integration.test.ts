@@ -9,6 +9,7 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
@@ -57,6 +58,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.clearAllTimers();
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 });
 
 type Harness = TestConvex<typeof schema>;
@@ -651,5 +653,150 @@ describe('sendCampaignWinnerToRemainder — what the winner phase writes', () =>
 		expect(result).toMatchObject({ scheduled: false, skipped: true });
 		expect(scheduled).toEqual([]);
 		expect((await readState(t, campaignId)).job).toBeNull();
+	});
+});
+
+describe('View in browser — each reader opens the version they were sent', () => {
+	const GERMAN = { subject: 'Hallo', htmlContent: '<p>Deutscher Text</p>' };
+
+	async function seedArchiving(campaign: Record<string, unknown> = {}, recipients = 3) {
+		vi.stubEnv('SITE_URL', 'https://owlat.example');
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const seeded = await seedSending(t, {
+			recipients,
+			campaign: { archiveEnabled: true, ...campaign },
+		});
+		await t.run(async (ctx) => {
+			await ctx.db.patch(seeded.templateId, {
+				supportedLanguages: ['en', 'de'],
+				htmlTranslations: JSON.stringify({ de: GERMAN }),
+			});
+			// Every second reader prefers German; `w2` has no translation to get.
+			for (const contact of await ctx.db.query('contacts').collect()) {
+				const index = Number(/^w(\d+)@/.exec(contact.email ?? '')?.[1]);
+				await ctx.db.patch(contact._id, {
+					language: index === 2 ? 'fr' : index % 2 === 1 ? 'de' : 'en',
+				});
+			}
+		});
+		return { t, ...seeded };
+	}
+
+	/** The link each recipient of these enqueue jobs gets, by email address. */
+	function linksOf(jobs: readonly Pending[]): Map<string, URL> {
+		return new Map(
+			jobs
+				.filter((job) => job.name === ENQUEUE)
+				.flatMap((job) =>
+					(job.args['emails'] as Array<{ email: string }>).map(
+						({ email }) => [email, new URL(job.args['viewInBrowserUrl'] as string)] as const
+					)
+				)
+		);
+	}
+
+	/** What the archive page loads for a link: the token is the path, the rest the query. */
+	async function open(t: Harness, link: URL) {
+		const query = new URLSearchParams(link.searchParams);
+		const token = query.get('token');
+		query.delete('token');
+		const response = await t.fetch(`/archive/${token}?${query}`, { method: 'GET' });
+		const body = (await response.json()) as {
+			data?: { html: string; subject: string; language?: string };
+		};
+		return { status: response.status, ...body.data };
+	}
+
+	const complete = (t: Harness, campaignId: Id<'campaigns'>) =>
+		t.run(async (ctx) => ctx.db.patch(campaignId, { status: 'sent' }));
+
+	it('shows a translated reader their translation, and everyone else the default', async () => {
+		const { t, campaignId } = await seedArchiving();
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		const links = linksOf(await scheduledBy(t, () => hop(t, campaignId)));
+		await complete(t, campaignId);
+
+		expect(await open(t, links.get('w1@example.com')!)).toMatchObject({
+			subject: 'Hallo',
+			html: '<p>Deutscher Text</p>',
+			language: 'de',
+		});
+		for (const email of ['w0@example.com', 'w2@example.com']) {
+			expect(await open(t, links.get(email)!)).toMatchObject({
+				subject: 'Hello {{firstName}}',
+				html: '<p>Body for </p>',
+				language: 'en',
+			});
+		}
+	});
+
+	it('shows A/B readers their own variant, during the test and after the winner went out', async () => {
+		const { t, campaignId, templateId } = await seedArchiving(
+			{ isABTest: true, abTestStatus: 'testing' },
+			24
+		);
+		await t.run(async (ctx) => {
+			const variantB = await ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({
+					status: 'published',
+					subject: 'B',
+					htmlContent: '<p>B body</p>',
+					defaultLanguage: 'en',
+					supportedLanguages: ['en', 'de'],
+					htmlTranslations: JSON.stringify({
+						de: { subject: 'B auf Deutsch', htmlContent: '<p>B Text</p>' },
+					}),
+				})
+			);
+			await ctx.db.patch(campaignId, {
+				abTestConfig: {
+					testType: 'content',
+					splitPercentage: 25,
+					variantBTemplateId: variantB,
+					winnerCriteria: 'manual',
+				},
+			});
+		});
+		const htmlFor = {
+			A: ['<p>Body for </p>', GERMAN.htmlContent],
+			B: ['<p>B body</p>', '<p>B Text</p>'],
+		};
+		const expectOwnVersion = async (links: Map<string, URL>) => {
+			const seen = new Set<string>();
+			// One request per address: the endpoint limits requests per campaign token.
+			const opened = new Map<string, string | undefined>();
+			const { sends } = await readState(t, campaignId);
+			for (const [email, link] of links) {
+				const variant = sends.find((send) => send.contactEmail === email)!.abVariant!;
+				const index = Number(/^w(\d+)@/.exec(email)![1]);
+				const isGerman = index !== 2 && index % 2 === 1;
+				if (!opened.has(link.href)) opened.set(link.href, (await open(t, link)).html);
+				expect(opened.get(link.href)).toBe(htmlFor[variant][isGerman ? 1 : 0]);
+				seen.add(`${variant}${isGerman}`);
+			}
+			return seen;
+		};
+
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		const testLinks = linksOf(await scheduledBy(t, () => hop(t, campaignId)));
+		// The campaign stays `sending` until the winner went out, and the test
+		// cohort already has its mail.
+		expect((await readState(t, campaignId)).campaign?.status).toBe('sending');
+		expect((await expectOwnVersion(testLinks)).size).toBe(4);
+
+		await t.run(async (ctx) => {
+			await ctx.db.patch(campaignId, { abTestStatus: 'winner_selected', abWinner: 'B' });
+			// The winner goes out later, here after an edit of the test's other version.
+			await ctx.db.patch(templateId, { htmlContent: '<p>Edited since</p>' });
+		});
+		await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
+		const winnerLinks = linksOf(await scheduledBy(t, () => hop(t, campaignId)));
+		expect(testLinks.size + winnerLinks.size).toBe(24);
+		await complete(t, campaignId);
+
+		expect(await expectOwnVersion(winnerLinks)).toEqual(new Set(['Bfalse', 'Btrue']));
+		expect((await expectOwnVersion(testLinks)).size).toBe(4);
 	});
 });
