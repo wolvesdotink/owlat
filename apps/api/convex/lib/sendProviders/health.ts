@@ -10,10 +10,17 @@
  *   - healthy: success rate >= 90%
  *   - degraded: success rate >= 50% but < 90%
  *   - down: success rate < 50% or >= 5 consecutive failures
+ *
+ * A rate limit or a used-up quota is neither a success nor a failure: the
+ * provider works, the account may not send more right now. It is counted apart,
+ * and only `priority_failover` and `workload_split` act on it
+ * (`routableHealthStatus`).
  */
 
 import { v } from 'convex/values';
+import type { Doc } from '../../_generated/dataModel';
 import { internalMutation } from '../writeFence';
+import { QUOTA_RETRY_AFTER_MS } from './errors';
 
 type HealthStatus = 'healthy' | 'degraded' | 'down';
 
@@ -42,6 +49,22 @@ function calculateStatus(successRate: number, consecutiveFailures: number): Heal
 }
 
 /**
+ * The status routing reads: `down` while a provider has answered with nothing
+ * but limits, so a failover route moves on to one that has room. Once the last
+ * limit is as old as the wait for a used-up quota, the provider is asked again.
+ */
+export function routableHealthStatus(
+	record: Pick<Doc<'providerHealth'>, 'status' | 'limitedInARow' | 'lastLimitedAt'>,
+	now: number
+): HealthStatus {
+	const isAtItsLimit =
+		(record.limitedInARow ?? 0) >= HEALTH_THRESHOLDS.MAX_CONSECUTIVE_FAILURES &&
+		record.lastLimitedAt !== undefined &&
+		now - record.lastLimitedAt < QUOTA_RETRY_AFTER_MS;
+	return isAtItsLimit ? 'down' : record.status;
+}
+
+/**
  * Record the result of a send attempt for a provider.
  * Updates rolling success/failure counts, latency, and health status.
  * The **Send dispatch (helper)** is the only writer.
@@ -50,6 +73,8 @@ export const recordSendResult = internalMutation({
 	args: {
 		providerType: v.string(),
 		success: v.boolean(),
+		/** The provider declined for its rate limit or quota. Absent on a call scheduled by an older release. */
+		isLimited: v.optional(v.boolean()),
 		latencyMs: v.number(),
 	},
 	handler: async (ctx, args) => {
@@ -60,6 +85,29 @@ export const recordSendResult = internalMutation({
 			.query('providerHealth')
 			.withIndex('by_provider_type', (q) => q.eq('providerType', args.providerType))
 			.first();
+
+		if (args.isLimited && !args.success) {
+			const limited = {
+				limitedInARow: (record?.limitedInARow ?? 0) + 1,
+				lastLimitedAt: now,
+				lastCheckedAt: now,
+			};
+			if (record) {
+				await ctx.db.patch(record._id, limited);
+				return;
+			}
+			await ctx.db.insert('providerHealth', {
+				providerType: args.providerType,
+				status: 'healthy',
+				recentSuccesses: 0,
+				recentFailures: 0,
+				successRate: 1,
+				avgLatencyMs: args.latencyMs,
+				consecutiveFailures: 0,
+				...limited,
+			});
+			return;
+		}
 
 		if (!record) {
 			const id = await ctx.db.insert('providerHealth', {
@@ -101,6 +149,7 @@ export const recordSendResult = internalMutation({
 			lastErrorAt: args.success ? record.lastErrorAt : now,
 			consecutiveFailures,
 			status,
+			...(args.success ? { limitedInARow: undefined, lastLimitedAt: undefined } : {}),
 		});
 	},
 });

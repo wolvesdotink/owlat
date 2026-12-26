@@ -24,7 +24,8 @@ import { loadProfileSummary } from '../lib/userProfiles';
 import { readSendingHold, type SendingHold } from '../workspaces/abuseGate';
 import { campaignsQuery } from './_helpers';
 import { decideHopStart, decideWalkHold } from './pageDecision';
-import { activeSendPause, startUnreachedCount } from './pauseGuard';
+import { readRelayWaits, type RelayWait } from '../delivery/relayWaits';
+import { activeSendPause, hasQueuedMail, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
 import { summarizeCampaignStats } from './statShards';
 import {
@@ -124,12 +125,16 @@ export const holdSendWalk = internalMutation({
  *   - `stopped`: the hold outlasted the delivery deadline and the walk ended;
  *     recipients it had not reached were not mailed. Or (`audience`) the topic
  *     or segment it is sent to was lost, with the same result.
+ *   - `waiting`: nobody holds the campaign, but some of its mail waits for a
+ *     relay that is at its limit or not answering, and goes out by itself
+ *     (`readCampaignRelayWait`).
  */
 export type CampaignSendHold =
 	| { kind: 'held'; status: SendingHold['status']; since?: number; holdDays: number }
 	| (Omit<SendPause, 'pausedBy'> & { kind: 'paused'; holdDays: number })
 	| { kind: 'cancelled'; cancelledAt: number; notSent: { count: number; isComplete: boolean } }
-	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
+	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number }
+	| (RelayWait & { kind: 'waiting' });
 
 /** How long a hold lasts before held mail is given up, in whole days, for the copy. */
 const HOLD_DAYS = Math.round(GOVERNED_MTA_MAX_MESSAGE_AGE_MS / DAY_MS);
@@ -177,6 +182,25 @@ export function campaignSendHold(input: {
 		status: input.hold.status,
 		...(job?.holdStartedAt !== undefined ? { since: job.holdStartedAt } : {}),
 		holdDays: HOLD_DAYS,
+	};
+}
+
+/**
+ * The relay a sending campaign's queued mail waits for, or `null`. The wait is
+ * recorded for all campaign mail together, so it is this campaign's only while
+ * it has mail no transport has taken, and never older than the campaign.
+ */
+export async function readCampaignRelayWait(
+	ctx: QueryCtx,
+	campaign: Doc<'campaigns'>
+): Promise<Extract<CampaignSendHold, { kind: 'waiting' }> | null> {
+	if (campaign.status !== 'sending') return null;
+	const [wait] = await readRelayWaits(ctx.db, 'campaign', Date.now());
+	if (!wait || !(await hasQueuedMail(ctx, campaign._id))) return null;
+	return {
+		kind: 'waiting',
+		...wait,
+		since: Math.max(wait.since, campaign.sentAt ?? wait.since),
 	};
 }
 
@@ -254,7 +278,8 @@ export const getCampaignSendHold = campaignsQuery({
 				...(await loadCancelDetail(ctx, campaign, hold.notSent, cancelledBy)),
 			};
 		}
-		if (hold?.kind !== 'paused') return hold;
+		if (hold === null) return await readCampaignRelayWait(ctx, campaign);
+		if (hold.kind !== 'paused') return hold;
 		const pausedBy = campaign.sendPause?.pausedBy;
 		return {
 			...hold,

@@ -41,6 +41,7 @@ import { outboundTransportFacts } from '../lib/outboundAlignment';
 import { loadTransactionalSender } from '../transactional/senderResolution';
 import type { Doc } from '../_generated/dataModel';
 import { currentFullQueue, mtaInfrastructureState } from './health';
+import { readRelayWaits } from './relayWaits';
 import { missingFeedbackVariablesFor } from '../lib/sendProviders/feedbackReadiness';
 import { providerFeedbackFor } from '../providers/feedback';
 import {
@@ -215,6 +216,7 @@ async function streamTransport(
  * `streams` answers the same questions per message type (transactional and
  * campaign can be routed differently), `mailServer` classifies the built-in
  * MTA's health whenever any route carries mail through it, and
+ * `relayWaits` names the relays that mail of each stream waits for.
  * `transactionalSender` is the From address a template that names no sender
  * goes out from, which members can already read from the settings row.
  */
@@ -293,6 +295,10 @@ export const getTransportSummary = authedQuery({
 			// classifies it, so the readiness panel and the header chip agree.
 			mailServer: usesOwnMtaAnywhere ? mtaInfrastructureState(mtaHealth, now) : null,
 			fullQueue: usesOwnMtaAnywhere ? currentFullQueue(mtaHealth, now) : null,
+			relayWaits: {
+				campaign: await readRelayWaits(ctx.db, 'campaign', now),
+				transactional: await readRelayWaits(ctx.db, 'transactional', now),
+			},
 			alignment: {
 				kind: facts.kind,
 				returnPathDomain: facts.returnPathDomain,

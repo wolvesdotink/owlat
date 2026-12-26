@@ -602,10 +602,19 @@ describe('dispatchGovernedEmail', () => {
 			});
 
 		it.each([
-			{ errorCode: 'RATE_LIMIT', hold: 'relay_throttled' },
-			{ errorCode: 'SERVER_ERROR', hold: 'relay_unavailable' },
-		])('holds the send on a proven $errorCode', async ({ errorCode, hold }) => {
-			relayAnswers({ errorCode, notAccepted: true });
+			{
+				errorCode: 'RATE_LIMIT',
+				errorMessage: '454 Throttling failure: Maximum sending rate exceeded.',
+				hold: 'relay_throttled',
+			},
+			{
+				errorCode: 'RATE_LIMIT',
+				errorMessage: '454 Throttling failure: Daily message quota exceeded.',
+				hold: 'relay_quota_used',
+			},
+			{ errorCode: 'SERVER_ERROR', errorMessage: 'declined', hold: 'relay_unavailable' },
+		])('holds the send as $hold on "$errorMessage"', async ({ errorCode, errorMessage, hold }) => {
+			relayAnswers({ errorCode, errorMessage, notAccepted: true });
 
 			expect(await dispatchAfter(0)).toMatchObject({
 				kind: 'deferred',
@@ -613,6 +622,7 @@ describe('dispatchGovernedEmail', () => {
 				// The relay account's own limit: gate 2 must not count it.
 				deferralOrigin: 'local',
 				hold,
+				providerType: 'ses',
 				// The last routing attempt is kept, so only the deadline ends the wait.
 				retryState: { attempt: 8, idempotencyKey: 'send_send-row-1' },
 			});

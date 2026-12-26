@@ -215,6 +215,7 @@ describe('planCompletionOutcome', () => {
 		{ hold: 'mta_unreachable' as const, errorCode: 'MTA_UNREACHABLE' },
 		{ hold: 'mta_busy' as const, errorCode: 'MTA_BUSY' },
 		{ hold: 'relay_throttled' as const, errorCode: 'RELAY_RATE_LIMITED' },
+		{ hold: 'relay_quota_used' as const, errorCode: 'RELAY_RATE_LIMITED' },
 		{ hold: 'relay_unavailable' as const, errorCode: 'RELAY_UNAVAILABLE' },
 	])('fails a $hold wait that outlived the deadline as $errorCode', ({ hold, errorCode }) => {
 		const outcome = { ...deferred('local', retryState(EXPIRED, 2)), ...(hold ? { hold } : {}) };

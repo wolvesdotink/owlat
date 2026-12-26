@@ -192,6 +192,23 @@ describe('sendProviderDispatch — retry semantics', () => {
 		expect(scheduled[0]).toMatchObject({ success: false });
 	});
 
+	it.each([
+		{ errorCode: EmailErrorCode.RATE_LIMIT, isLimited: true },
+		{ errorCode: EmailErrorCode.CONTENT_REJECTED, isLimited: false },
+	])('records $errorCode as limited: $isLimited', async ({ errorCode, isLimited }) => {
+		const { ctx, scheduled } = buildFakeCtx();
+		vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValue({
+			success: false,
+			errorMessage: 'Daily message quota exceeded.',
+			errorCode,
+			notAccepted: true,
+		});
+
+		await sendProviderDispatch(ctx as never, 'mta', sampleParams);
+
+		expect(scheduled).toMatchObject([{ success: false, isLimited }]);
+	});
+
 	it('latencyMs accumulates across all attempts', async () => {
 		const { ctx, scheduled } = buildFakeCtx();
 		vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValue({

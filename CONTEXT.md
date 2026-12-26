@@ -3294,8 +3294,9 @@ _all_ reads and writes of `providerHealth`. Renamed from the
 pre-deepening `lib/emailProviders/healthTracker.ts` (moved alongside
 its consumers; same exports, same shape). Three entry points:
 
-- `recordSendResult({ providerType, success, latencyMs })` — internal
-  mutation. The **Send dispatch (helper)** is the only writer.
+- `recordSendResult({ providerType, success, isLimited, latencyMs })` — internal
+  mutation. The **Send dispatch (helper)** is the only writer. A limit (a rate
+  limit or a used-up quota) is neither a success nor a failure.
 - `getProviderHealth({ providerType })` — internal query for one
   provider's snapshot.
 - `getAllProviderHealth({})` — internal query consumed by

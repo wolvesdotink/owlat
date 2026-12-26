@@ -67,8 +67,9 @@ const acceptedArm = v.object({
  *     before dispatch because the deployment's sending is suspended.
  *   - `campaign_paused` — the same gate held it because its campaign is paused
  *     (`campaigns/pauseGuard.ts`).
- *   - `relay_throttled` — the relay declined the message for its rate limit or
- *     sending quota.
+ *   - `relay_throttled` — the relay declined the message for its rate limit.
+ *   - `relay_quota_used` — the relay declined it because the account's sending
+ *     quota is used up.
  *   - `relay_unavailable` — the relay declined it with a temporary error, or
  *     could not be reached before the message was handed over.
  *
@@ -82,6 +83,7 @@ export const deliveryHoldValidator = v.union(
 	v.literal('sending_suspended'),
 	v.literal('campaign_paused'),
 	v.literal('relay_throttled'),
+	v.literal('relay_quota_used'),
 	v.literal('relay_unavailable')
 );
 export type DeliveryHold = Infer<typeof deliveryHoldValidator>;
@@ -107,6 +109,8 @@ const deferredArm = v.object({
 	retryState: retryStateValidator,
 	/** Absent for ordinary routing churn, which the attempt cap bounds. */
 	hold: v.optional(deliveryHoldValidator),
+	/** The provider a `relay_*` hold waits for; absent for every other deferral. */
+	providerType: v.optional(v.string()),
 });
 
 /**

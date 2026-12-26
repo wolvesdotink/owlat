@@ -53,7 +53,7 @@ import { getBundledPluginManifest } from '../../plugins/authorization';
 import { providerFor } from './index';
 import { resolveSendTransport, type SendTransportId, type SendTransportRecord } from './transports';
 import { acceptanceSemanticsFor, deduplicatesOnIdempotencyKeyFor } from './catalog';
-import { QUOTA_RETRY_AFTER_MS } from './errors';
+import { namesUsedUpQuota, QUOTA_RETRY_AFTER_MS } from './errors';
 import {
 	EmailErrorCode,
 	isRetryableErrorCode,
@@ -205,7 +205,7 @@ type FailedAttempt = Extract<DispatchResult['result'], { success: false }>;
 function withQuotaWait(result: FailedAttempt): FailedAttempt {
 	return result.errorCode === EmailErrorCode.RATE_LIMIT &&
 		result.retryAfterMs === undefined &&
-		/quota/i.test(result.errorMessage)
+		namesUsedUpQuota(result.errorMessage)
 		? { ...result, retryAfterMs: QUOTA_RETRY_AFTER_MS }
 		: result;
 }
@@ -274,6 +274,7 @@ async function terminalResult(
 	await ctx.scheduler.runAfter(0, internal.lib.sendProviders.health.recordSendResult, {
 		providerType: transport.kind,
 		success: result.success,
+		isLimited: !result.success && result.errorCode === EmailErrorCode.RATE_LIMIT,
 		latencyMs,
 	});
 	if (pluginId) {

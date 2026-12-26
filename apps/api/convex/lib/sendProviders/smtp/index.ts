@@ -144,7 +144,10 @@ function mentionsRateLimit(lowerMessage: string): boolean {
 		lowerMessage.includes('rate limit') ||
 		lowerMessage.includes('rate-limit') ||
 		lowerMessage.includes('too many') ||
-		lowerMessage.includes('throttl')
+		lowerMessage.includes('throttl') ||
+		// The relay account's own allowance. "Quota" alone would also match a
+		// recipient's full mailbox.
+		/\b(sending|message) (rate|quota|limit)\b/.test(lowerMessage)
 	);
 }
 

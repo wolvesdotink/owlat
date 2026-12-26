@@ -158,6 +158,14 @@ export const LOCAL_DEFER_MS = 60_000;
 export const QUOTA_RETRY_AFTER_MS = RETRY_AFTER_MAX_MS;
 
 /**
+ * Does the text of a `RATE_LIMIT` refusal name a used-up quota rather than a
+ * rate? Providers share one code for both, and only the words tell them apart.
+ */
+export function namesUsedUpQuota(errorMessage: string): boolean {
+	return /quota/i.test(errorMessage);
+}
+
+/**
  * Bound a retry delay to `[RETRY_AFTER_MIN_MS, RETRY_AFTER_MAX_MS]`. The one
  * clamp every site that turns a remote answer into a schedule goes through.
  * An absent or non-finite value takes `fallbackMs`, which is clamped as well.

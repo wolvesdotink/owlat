@@ -90,9 +90,16 @@ describe('send failure classes', () => {
 		expect(failureClassOfSend({ status: 'failed', errorCode: 'AUTH_FAILED' })).toBe('credentials');
 	});
 
+	it('tells a used-up sending limit apart from a provider error', () => {
+		expect(failureClassOfCode('RELAY_RATE_LIMITED')).toBe('providerLimit');
+		expect(failureClassOfCode('RATE_LIMIT')).toBe('providerLimit');
+		expect(failureClassOfCode('RELAY_UNAVAILABLE')).toBe('providerUnavailable');
+		expect(failureFixLink('providerLimit')).toBeNull();
+	});
+
 	it('folds codes with the same class into one line, largest first', () => {
 		const groups = groupFailureReasons([
-			{ errorCode: 'RATE_LIMIT', count: 2, exampleMessage: null },
+			{ errorCode: 'RELAY_UNAVAILABLE', count: 2, exampleMessage: null },
 			{ errorCode: 'AUTH_FAILED', count: 3, exampleMessage: '535 Bad credentials' },
 			{ errorCode: 'SERVER_ERROR', count: 4, exampleMessage: '503 Try later' },
 		]);
