@@ -58,8 +58,9 @@ cd "$(dirname "$0")/.." || exit 2
 
 root="${1:-convex}"
 
-# awk walks each file (NR resets per file via find -exec ... {} \;) and tracks
-# the span of a log call: it opens on a `logX(` / `console.x(` line and closes on
+# One awk walks every file, dropping its state at each file's first line (a
+# process per file would cost more than the scan), and tracks the span of a log
+# call: it opens on a `logX(` / `console.x(` line and closes on
 # the line whose text ends the argument list. `span` caps a run-on at 20 lines so
 # an unclosed call can never bleed a `to:` key from unrelated code below it.
 # `block_optout` lets the justification sit in the comment block directly above
@@ -70,7 +71,7 @@ violations=$(
 		-not -path '*/__tests__/*' \
 		! -name '*.test.ts' \
 		-exec awk '
-			BEGIN { in_call = 0; span = 0; optout = 0; block_optout = 0 }
+			FNR == 1 { in_call = 0; span = 0; optout = 0; block_optout = 0 }
 			{
 				is_comment = ($0 ~ /^[[:space:]]*\/\//)
 				is_just    = ($0 ~ /\/\/[[:space:]]*log-pii-safe:/)
@@ -95,7 +96,7 @@ violations=$(
 				if (is_close || span >= 20) in_call = 0
 			}
 			(!is_comment && !is_open) { block_optout = 0 }
-		' {} \; 2>/dev/null | sort
+		' {} + 2>/dev/null | sort
 )
 
 if [ -n "$violations" ]; then
