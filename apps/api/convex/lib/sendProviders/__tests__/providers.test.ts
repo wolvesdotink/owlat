@@ -299,10 +299,15 @@ describe('sesSendProvider', () => {
 				EmailErrorCode.RATE_LIMIT
 			);
 		});
-		it('maps SES AccountSendingPausedException to RATE_LIMIT', () => {
-			expect(sesSendProvider.categorizeError('AccountSendingPausedException')).toBe(
-				EmailErrorCode.RATE_LIMIT
-			);
+		it.each([
+			// The operator, or an alarm of theirs, turned sending off.
+			'AccountSendingPausedException: Email sending is disabled for your entire Amazon SES account.',
+			'ConfigurationSetSendingPausedException: Email sending is disabled for the configuration set.',
+			// AWS paused the account.
+			'MessageRejected: Sending paused for this account. For more information, please check the inbox of the email address associated with your AWS account.',
+			'MessageRejected: Sending suspended for this account.',
+		])('reads "%s" as a paused account', (message) => {
+			expect(sesSendProvider.categorizeError(message)).toBe(EmailErrorCode.ACCOUNT_PAUSED);
 		});
 		it('maps SES ServiceUnavailable / InternalFailure to SERVER_ERROR', () => {
 			expect(sesSendProvider.categorizeError('ServiceUnavailable: try again')).toBe(

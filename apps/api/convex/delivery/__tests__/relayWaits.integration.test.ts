@@ -115,6 +115,7 @@ describe('mail held for a relay', () => {
 		{ waitsFor: 'relay_quota_used' as const, reason: 'quota' },
 		{ waitsFor: 'relay_throttled' as const, reason: 'rate' },
 		{ waitsFor: 'relay_unavailable' as const, reason: 'unavailable' },
+		{ waitsFor: 'relay_account_paused' as const, reason: 'paused' },
 	])('names what a $waitsFor Send waits for, and since when', async ({ waitsFor, reason }) => {
 		const { t, campaignId, sendId } = await setup();
 		await hold(t, { kind: 'campaign', id: sendId }, waitsFor);

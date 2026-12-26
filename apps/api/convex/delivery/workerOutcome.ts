@@ -70,6 +70,7 @@ const acceptedArm = v.object({
  *   - `relay_throttled` — the relay declined the message for its rate limit.
  *   - `relay_quota_used` — the relay declined it because the account's sending
  *     quota is used up.
+ *   - `relay_account_paused` — the relay paused sending for the account.
  *   - `relay_unavailable` — the relay declined it with a temporary error, or
  *     could not be reached before the message was handed over.
  *
@@ -84,6 +85,7 @@ export const deliveryHoldValidator = v.union(
 	v.literal('campaign_paused'),
 	v.literal('relay_throttled'),
 	v.literal('relay_quota_used'),
+	v.literal('relay_account_paused'),
 	v.literal('relay_unavailable')
 );
 export type DeliveryHold = Infer<typeof deliveryHoldValidator>;

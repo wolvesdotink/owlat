@@ -25,7 +25,7 @@ export const sendProviderStateTables = {
 		lastCheckedAt: v.number(),
 		lastErrorAt: v.optional(v.number()),
 		consecutiveFailures: v.number(),
-		// Rate-limit and quota answers since the last accepted message. No
+		// Rate-limit, quota and paused-account answers since the last accepted message. No
 		// failures: they never move `status` (`lib/sendProviders/health.ts`).
 		limitedInARow: v.optional(v.number()),
 		lastLimitedAt: v.optional(v.number()),

@@ -253,6 +253,7 @@ describe('EmailErrorCode + isRetryableErrorCode', () => {
 	// added without a decision in both places is the drift this list catches.
 	it('ships exactly these codes, each named on the wire by its own key', () => {
 		expect(Object.values(EmailErrorCode).sort()).toEqual([
+			'ACCOUNT_PAUSED',
 			'AMBIGUOUS_TIMEOUT',
 			'AUTH_FAILED',
 			'CONTENT_REJECTED',
@@ -271,6 +272,7 @@ describe('EmailErrorCode + isRetryableErrorCode', () => {
 
 	it('classifies retryable codes correctly', () => {
 		expect(isRetryableErrorCode(EmailErrorCode.RATE_LIMIT)).toBe(true);
+		expect(isRetryableErrorCode(EmailErrorCode.ACCOUNT_PAUSED)).toBe(true);
 		expect(isRetryableErrorCode(EmailErrorCode.SERVER_ERROR)).toBe(true);
 		expect(isRetryableErrorCode(EmailErrorCode.INVALID_RECIPIENT)).toBe(false);
 		expect(isRetryableErrorCode(EmailErrorCode.INVALID_SENDER)).toBe(false);

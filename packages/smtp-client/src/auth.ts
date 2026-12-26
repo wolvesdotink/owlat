@@ -176,7 +176,7 @@ async function authPlain(
 	// response so a single round-trip completes the exchange.
 	const token = base64(`\0${credentials.username}\0${credentials.password}`);
 	const reply = await conn.command(serializeAuth('PLAIN', token), 'auth');
-	assertAuthAccepted(reply, conn.secured);
+	assertAuthAccepted(reply, conn.secured, [token, credentials.password]);
 }
 
 async function authLogin(
@@ -186,18 +186,17 @@ async function authLogin(
 	// SASL LOGIN: server challenges for the username, then the password, each as a
 	// base64 continuation. We do not depend on the challenge text (servers vary);
 	// a 334 means "send the next field".
+	const password = base64(credentials.password);
+	const secrets = [password, credentials.password];
 	const start = await conn.command(serializeAuth('LOGIN'), 'auth');
-	assertContinuation(start, conn.secured);
+	assertContinuation(start, conn.secured, secrets);
 	const userReply = await conn.command(
 		serializeAuthContinuation(base64(credentials.username)),
 		'auth'
 	);
-	assertContinuation(userReply, conn.secured);
-	const passReply = await conn.command(
-		serializeAuthContinuation(base64(credentials.password)),
-		'auth'
-	);
-	assertAuthAccepted(passReply, conn.secured);
+	assertContinuation(userReply, conn.secured, secrets);
+	const passReply = await conn.command(serializeAuthContinuation(password), 'auth');
+	assertAuthAccepted(passReply, conn.secured, secrets);
 }
 
 /**
@@ -229,6 +228,7 @@ async function authXoauth2(conn: SmtpConnection, credentials: SmtpOAuthCredentia
 	const initialResponse = base64(
 		`user=${credentials.username}\x01auth=Bearer ${credentials.accessToken}\x01\x01`
 	);
+	const secrets = [initialResponse, credentials.accessToken];
 	const reply = await conn.command(serializeAuth('XOAUTH2', initialResponse), 'auth');
 	if (reply.code === 235) {
 		return;
@@ -240,7 +240,7 @@ async function authXoauth2(conn: SmtpConnection, credentials: SmtpOAuthCredentia
 		const final = await conn.command(serializeAuthContinuation(''), 'auth');
 		throw new SmtpError({
 			phase: 'auth',
-			message: `XOAUTH2 rejected (${authCause}) with ${final.code}`,
+			message: loginRefusalMessage(`XOAUTH2 rejected (${authCause})`, final, secrets),
 			replyCode: final.code,
 			...(final.enhancedCode !== undefined ? { enhancedCode: final.enhancedCode } : {}),
 			secured: conn.secured,
@@ -254,7 +254,7 @@ async function authXoauth2(conn: SmtpConnection, credentials: SmtpOAuthCredentia
 	// classification govern — exactly as PLAIN/LOGIN do via `assertAuthAccepted`.
 	throw new SmtpError({
 		phase: 'auth',
-		message: `XOAUTH2 rejected with ${reply.code}`,
+		message: loginRefusalMessage('XOAUTH2 rejected', reply, secrets),
 		replyCode: reply.code,
 		...(reply.enhancedCode !== undefined ? { enhancedCode: reply.enhancedCode } : {}),
 		secured: conn.secured,
@@ -324,18 +324,40 @@ function parseXoauth2Status(challenge: string): number | undefined {
 	return undefined;
 }
 
-function assertContinuation(reply: SmtpReply, secured: boolean): void {
+/** How much of a secret in a reply is enough to leave the reply out. */
+const ECHO_PREFIX_LENGTH = 16;
+
+/**
+ * The message of a refused login. It quotes the reply, because the text is often
+ * the only thing that tells a used-up quota from a fault of the server. Some
+ * servers repeat the command they refuse, wrapped or cut off, and this message
+ * ends up in logs and on screen, so a reply that holds one of the `secrets` or
+ * its beginning is left out as a whole.
+ */
+function loginRefusalMessage(what: string, reply: SmtpReply, secrets: readonly string[]): string {
+	const message = `${what} with ${reply.code}`;
+	const compact = (value: string) => value.replace(/\s+/g, '').toLowerCase();
+	const text = compact(reply.text);
+	const repeatsSecret = secrets
+		.map((secret) => compact(secret).slice(0, ECHO_PREFIX_LENGTH))
+		.some((start) => start !== '' && text.includes(start));
+	return text === '' || repeatsSecret ? message : `${message}: ${reply.text}`;
+}
+
+function assertContinuation(reply: SmtpReply, secured: boolean, secrets: readonly string[]): void {
 	if (isPositiveIntermediate(reply.code)) {
 		return;
 	}
-	throw errorFromReply('auth', `AUTH rejected with ${reply.code}`, secured, reply);
+	const message = loginRefusalMessage('AUTH rejected', reply, secrets);
+	throw errorFromReply('auth', message, secured, reply);
 }
 
-function assertAuthAccepted(reply: SmtpReply, secured: boolean): void {
+function assertAuthAccepted(reply: SmtpReply, secured: boolean, secrets: readonly string[]): void {
 	// 235 is the only success (RFC 4954). Anything else — 535 bad creds, a stray
 	// 334, a 5xx — is an auth failure.
 	if (reply.code === 235) {
 		return;
 	}
-	throw errorFromReply('auth', `AUTH rejected with ${reply.code}`, secured, reply);
+	const message = loginRefusalMessage('AUTH rejected', reply, secrets);
+	throw errorFromReply('auth', message, secured, reply);
 }

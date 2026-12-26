@@ -94,6 +94,7 @@ describe('send failure classes', () => {
 		expect(failureClassOfCode('RELAY_RATE_LIMITED')).toBe('providerLimit');
 		expect(failureClassOfCode('RATE_LIMIT')).toBe('providerLimit');
 		expect(failureClassOfCode('RELAY_UNAVAILABLE')).toBe('providerUnavailable');
+		expect(failureClassOfCode('RELAY_ACCOUNT_PAUSED')).toBe('providerPaused');
 		expect(failureFixLink('providerLimit')).toBeNull();
 	});
 

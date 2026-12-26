@@ -612,6 +612,16 @@ describe('dispatchGovernedEmail', () => {
 				errorMessage: '454 Throttling failure: Daily message quota exceeded.',
 				hold: 'relay_quota_used',
 			},
+			{
+				errorCode: 'RATE_LIMIT',
+				errorMessage: '550 5.4.5 Daily user sending limit exceeded.',
+				hold: 'relay_quota_used',
+			},
+			{
+				errorCode: 'ACCOUNT_PAUSED',
+				errorMessage: 'Sending paused for this account.',
+				hold: 'relay_account_paused',
+			},
 			{ errorCode: 'SERVER_ERROR', errorMessage: 'declined', hold: 'relay_unavailable' },
 		])('holds the send as $hold on "$errorMessage"', async ({ errorCode, errorMessage, hold }) => {
 			relayAnswers({ errorCode, errorMessage, notAccepted: true });

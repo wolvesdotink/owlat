@@ -17,8 +17,46 @@ describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)
 		[454, 'Daily message quota exceeded', EmailErrorCode.RATE_LIMIT],
 		[454, 'Maximum sending rate exceeded.', EmailErrorCode.RATE_LIMIT],
 		[451, '4.7.0 Daily sending quota exceeded', EmailErrorCode.RATE_LIMIT],
+		// Limits the relay answers with at login or later, without the word "sending".
+		[451, 'Authentication failed: Maximum credits exceeded', EmailErrorCode.RATE_LIMIT],
+		[454, '4.7.0 Too many login attempts, please try again later.', EmailErrorCode.RATE_LIMIT],
+		[432, '4.3.2 Concurrent connections limit exceeded.', EmailErrorCode.RATE_LIMIT],
+		[450, '4.2.1 Peak SMTP relay limit exceeded for customer.', EmailErrorCode.RATE_LIMIT],
+		// The relay's own fault, which is what this reply code means at login.
+		[454, '4.7.0 Temporary authentication failure', EmailErrorCode.SERVER_ERROR],
 		// A full mailbox is about one recipient, not about the relay account.
 		[452, '4.2.2 Mailbox quota exceeded', EmailErrorCode.SERVER_ERROR],
+		// The account's own quota under a permanent code. It frees up by itself.
+		[550, '5.4.5 Daily user sending limit exceeded.', EmailErrorCode.RATE_LIMIT],
+		[550, '5.4.5 Daily user sending quota exceeded.', EmailErrorCode.RATE_LIMIT],
+		[550, '5.4.5 Daily SMTP relay limit exceeded for user.', EmailErrorCode.RATE_LIMIT],
+		[
+			550,
+			'5.7.1 Daily SMTP relay sending limit exceeded for this customer.',
+			EmailErrorCode.RATE_LIMIT,
+		],
+		[554, '5.9.3 Sending quota exceeded.', EmailErrorCode.RATE_LIMIT],
+		[554, '5.2.2 Submission quota exceeded', EmailErrorCode.RATE_LIMIT],
+		[
+			550,
+			"5.1.90 Your message can't be sent because you've reached your daily limit for message recipients",
+			EmailErrorCode.RATE_LIMIT,
+		],
+		[
+			550,
+			"5.7.233 Your message can't be sent because your tenant exceeded its daily limit for sending email to external recipients",
+			EmailErrorCode.RATE_LIMIT,
+		],
+		// Permanent refusals that name a limit or a quota of something else.
+		[552, '5.2.2 Mailbox quota exceeded', EmailErrorCode.CONTENT_REJECTED],
+		[550, '5.2.2 The recipient is over quota', EmailErrorCode.INVALID_RECIPIENT],
+		[552, '5.3.4 Message size limit exceeded', EmailErrorCode.CONTENT_REJECTED],
+		[550, '5.5.3 Too many recipients', EmailErrorCode.INVALID_RECIPIENT],
+		[550, '5.4.5 Undeliverable', EmailErrorCode.INVALID_RECIPIENT],
+		// A paused account, under the code of a refused message.
+		[554, 'Message rejected: Sending paused for this account.', EmailErrorCode.ACCOUNT_PAUSED],
+		[554, 'Message rejected: Email address is not verified.', EmailErrorCode.CONTENT_REJECTED],
+		[550, '5.2.1 This account is suspended', EmailErrorCode.INVALID_RECIPIENT],
 		// 5xx — permanent.
 		[530, '5.7.0 Authentication required', EmailErrorCode.AUTH_FAILED],
 		[535, '5.7.8 Authentication credentials invalid', EmailErrorCode.AUTH_FAILED],
