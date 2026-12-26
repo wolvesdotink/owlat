@@ -382,6 +382,24 @@ describe('postboxOutboundLifecycle.transition — recorded + aggregate', () => {
 		}
 	});
 
+	it('bounced → bounced returns recorded and leaves the message as it was', async () => {
+		const t = convexTest(schema, modules);
+		const id = await seedMessage(t, [{ address: 'a@x.com', state: 'sent' }], 'sent');
+		const report = (at: number) =>
+			t.mutation(internal.mail.postboxOutboundLifecycle.transition, {
+				mailMessageId: id,
+				recipientIdx: 0,
+				input: { to: 'bounced', at, bounceMessage: '550 5.1.1 unknown user' },
+			});
+
+		expect(await report(1000)).toMatchObject({ ok: true, applied: 'transitioned' });
+		const once = await t.run((ctx) => ctx.db.get(id));
+		expect(once?.outbound?.state).toBe('bounced');
+
+		expect(await report(2000)).toMatchObject({ ok: true, applied: 'recorded' });
+		expect(await t.run((ctx) => ctx.db.get(id))).toEqual(once);
+	});
+
 	it('mixed outcomes produce partial aggregate', async () => {
 		const t = convexTest(schema, modules);
 		const id = await seedMessage(t, [
