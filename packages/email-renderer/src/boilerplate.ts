@@ -91,8 +91,8 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext): string =>
 		ctx.darkMode ? (ctx.theme.darkModeBackgroundColor ?? '#121212') : ctx.theme.backgroundColor
 	);
 	const lang = getLanguageAttribute(ctx);
-	// Both on the content's wrapper as well as on `<html>`: a webmail that shows
-	// the message inside its own page drops the `<html>` element.
+	// Both go on the content's wrapper as well as on `<html>`: a webmail that
+	// shows the message inside its own page drops the `<html>` element.
 	const dir = ctx.direction !== 'ltr' ? ` dir="${escapeAttr(ctx.direction)}"` : '';
 	const titleTag = ctx.title ? `<title>${escapeHtml(ctx.title)}</title>` : '<title></title>';
 	const fontImports = getFontImports(ctx.fontUrls);
