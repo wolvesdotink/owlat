@@ -167,7 +167,7 @@ describe('P2-7 (e) — CFBL header privacy', () => {
 		expect(headers).not.toContain(RECIPIENT);
 		expect(headers).not.toContain('alice.example');
 		expect(headers).not.toContain('remote.test');
-		// …nor base64url'd, which is the encoding the token itself uses.
+		// …nor base64url'd, which would hide it from the checks above.
 		expect(headers).not.toContain(Buffer.from(RECIPIENT).toString('base64url'));
 		expect(headers).not.toContain(Buffer.from('alice.example').toString('base64url'));
 	});
@@ -197,7 +197,7 @@ describe('P2-7 (e) — CFBL header privacy', () => {
 		expect(headers).not.toContain(Buffer.from(ORGANIZATION_ID).toString('base64url'));
 	});
 
-	it('the decoded token is EXACTLY the opaque message id and nothing more', () => {
+	it('the token is EXACTLY the opaque message id, its MAC and nothing more', () => {
 		const built = buildCfblHeaders({
 			messageId: 'send_abc123',
 			cfblHost: 'bounce.acme.com',
@@ -205,10 +205,8 @@ describe('P2-7 (e) — CFBL header privacy', () => {
 			key: SIGNING_KEY,
 			dkimSigned: true,
 		});
-		const token = built.headers['CFBL-Feedback-ID']!;
-		const encodedId = token.split('+')[0]!;
 
-		expect(Buffer.from(encodedId, 'base64url').toString('utf-8')).toBe('send_abc123');
+		expect(built.headers['CFBL-Feedback-ID']).toMatch(/^s\+send_abc123\+[A-Za-z0-9_-]{14}$/);
 	});
 
 	it('two recipients of the SAME campaign cannot be correlated through the header', async () => {
