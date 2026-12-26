@@ -270,6 +270,55 @@ describe('a late report about a message that is not a governed send', () => {
 		expect(events()).toEqual([expect.objectContaining({ bounceType: 'hard', message: '4.4.7' })]);
 	});
 
+	it('takes the status of the recipient that failed', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const others = [
+			`Final-Recipient: rfc822; first@example.net\r\nAction: relayed\r\nStatus: 2.0.0`,
+			`Final-Recipient: rfc822; second@example.net\r\nAction: delayed\r\nStatus: 4.4.1`,
+		];
+		const report = bounceMessage()
+			.toString()
+			.replace('Final-Recipient:', `${others.join('\r\n\r\n')}\r\n\r\nFinal-Recipient:`);
+		await receive(Buffer.from(report), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
+
+		expect(events()).toEqual([expect.objectContaining({ message: '5.1.1' })]);
+	});
+
+	it('takes the status of the part that says the delivery failed', async () => {
+		await beforeSmtp(FORWARD_ID);
+		const report = bounceMessage('delayed', '4.4.1')
+			.toString()
+			.replace(
+				'--dsn--',
+				[
+					'--dsn',
+					'Content-Type: message/delivery-status',
+					'',
+					'Final-Recipient: rfc822; second@example.net',
+					'Action: failed',
+					'Status: 5.1.1',
+					'--dsn--',
+				].join('\r\n')
+			);
+		await receive(Buffer.from(report), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
+
+		expect(events()).toEqual([expect.objectContaining({ message: '5.1.1' })]);
+	});
+
+	it('leaves a governed send with such an id to its delivery record', async () => {
+		await beforeSmtp(FORWARD_ID, 'production');
+		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);
+		await receive(bounceMessage(), returnPath);
+
+		expect(events()).toEqual([
+			expect.objectContaining({
+				messageId: FORWARD_ID,
+				deliveryDomain: 'production',
+				organizationId: 'org-feedback',
+			}),
+		]);
+	});
+
 	it('reports a forward once, after it failed for good', async () => {
 		await beforeSmtp(FORWARD_ID);
 		const returnPath = buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY);

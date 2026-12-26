@@ -23,7 +23,9 @@ interface FailedForward {
 /** The forward a verified report says has finally failed, or null. */
 export function failedForwardOf(attempt: BounceAttempt): FailedForward | null {
 	if (attempt.kind !== 'dsn_attributed') return null;
-	const { originalMessageId: messageId, finalFailure } = attempt.bounce;
+	const { originalMessageId: messageId, finalFailure, feedbackProvenance } = attempt.bounce;
+	// A governed send has a provenance record, whatever its id looks like.
+	if (feedbackProvenance !== 'unknown') return null;
 	if (!messageId || !finalFailure || !forwardedMessageIdOf(messageId)) return null;
 	return { messageId, ...finalFailure };
 }

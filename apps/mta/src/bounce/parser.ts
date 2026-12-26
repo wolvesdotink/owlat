@@ -38,13 +38,20 @@ function extractDeliveryStatusPart(reportParts: ReportPart[]): string | undefine
 			parts.push(part.content.toString('utf-8'));
 		}
 	}
-	return parts.length > 0 ? parts.join('\n') : undefined;
+	// A blank line, as between the recipients within one part.
+	return parts.length > 0 ? parts.join('\n\n') : undefined;
 }
 
-/** What a delivery-status part says when the receiving side has given up. */
+/**
+ * What a delivery-status part says when the receiving side has given up. Blank
+ * lines separate its recipients, and only the failed one's status counts.
+ */
 function finalFailureOf(deliveryStatus = ''): { status?: string } | undefined {
-	if (!/^Action:[ \t]*failed\b/im.test(deliveryStatus)) return undefined;
-	const status = /^Status:[ \t]*([245]\.\d{1,3}\.\d{1,3})\b/im.exec(deliveryStatus)?.[1];
+	const failed = deliveryStatus
+		.split(/\r?\n[ \t]*\r?\n/)
+		.find((recipient) => /^Action:[ \t]*failed\b/im.test(recipient));
+	if (failed === undefined) return undefined;
+	const status = /^Status:[ \t]*([45]\.\d{1,3}\.\d{1,3})\b/im.exec(failed)?.[1];
 	return status ? { status } : {};
 }
 
