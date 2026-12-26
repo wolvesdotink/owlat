@@ -170,11 +170,18 @@ const createBooking = publicTokenEndpoint(
 		if (typeof fields['website'] === 'string' && fields['website'].trim() !== '') {
 			return {
 				ok: true,
-				data: { booking: { title: '', startAt: start, endAt: start, hostName: '' } },
+				data: {
+					booking: { title: '', startAt: start, endAt: start, hostName: '' },
+					isGuestMailDelayed: false,
+				},
 			};
 		}
 		const result = await ctx.runMutation<
-			| { ok: true; booking: { title: string; startAt: number; endAt: number; hostName: string } }
+			| {
+					ok: true;
+					booking: { title: string; startAt: number; endAt: number; hostName: string };
+					isGuestMailDelayed: boolean;
+			  }
 			| { ok: false; reason: string }
 		>(internal.booking.public.reserve, {
 			slug: token,
@@ -187,7 +194,9 @@ const createBooking = publicTokenEndpoint(
 			guestLocale: stringField(fields, 'locale', 16),
 			manageToken: randomToken(40, 'bk_'),
 		});
-		return result.ok ? { ok: true, data: { booking: result.booking } } : refusal(result.reason);
+		if (!result.ok) return refusal(result.reason);
+		const { booking, isGuestMailDelayed } = result;
+		return { ok: true, data: { booking, isGuestMailDelayed } };
 	}
 );
 
@@ -257,15 +266,16 @@ const rescheduleManagedBooking = publicTokenEndpoint(
 		];
 		if (typeof start !== 'number' || !Number.isFinite(start)) return refusal('invalid_guest');
 		const result = await ctx.runMutation<
-			{ ok: true; startAt: number; endAt: number } | { ok: false; reason: string }
+			| { ok: true; startAt: number; endAt: number; isGuestMailDelayed: boolean }
+			| { ok: false; reason: string }
 		>(internal.booking.public.rescheduleByToken, {
-			manageTokenHash,
+			manageToken: token,
 			start,
 			nextManageToken: randomToken(40, 'bk_'),
 		});
-		return result.ok
-			? { ok: true, data: { startAt: result.startAt, endAt: result.endAt } }
-			: refusal(result.reason);
+		if (!result.ok) return refusal(result.reason);
+		const { startAt, endAt, isGuestMailDelayed } = result;
+		return { ok: true, data: { startAt, endAt, isGuestMailDelayed } };
 	}
 );
 

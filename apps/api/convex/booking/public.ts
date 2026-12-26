@@ -21,10 +21,10 @@ import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { loadLiveUserProfile } from '../lib/userProfiles';
-import { rateLimiter } from '../lib/rateLimiter';
 import { isValidEmail, normalizeEmail, sanitizeEmailHeaderValue } from '../lib/inputGuards';
 import { BOOKING_LIMITS } from '@owlat/shared/booking';
 import { randomToken } from '../lib/randomToken';
+import { queueInvites, takeGuestMailSlot } from './inviteQueue';
 import { hashManageToken, hostDisplayName, isKnownTimeZone, loadBusy, rulesOf } from './model';
 import { bookableWindow, computeSlots, isSlotOpen } from './slots';
 import { recordBooked } from '../mail/interpret/threadEvents';
@@ -146,7 +146,12 @@ const guestArgs = {
 };
 
 type ReserveOutcome =
-	| { ok: true; booking: { title: string; startAt: number; endAt: number; hostName: string } }
+	| {
+			ok: true;
+			booking: { title: string; startAt: number; endAt: number; hostName: string };
+			/** The guest's mail waits for the host's mail limit. */
+			isGuestMailDelayed: boolean;
+	  }
 	| { ok: false; reason: string };
 
 function cleanGuest(args: {
@@ -178,7 +183,7 @@ function cleanGuest(args: {
  * Book `start` on a host's meeting type for a guest. Re-checks the slot
  * against the host's rules and bookings in this transaction, caps the guest's
  * open bookings with this host and the host's bookings per hour, then stores
- * the booking and schedules the invites. Only the digest of the guest's
+ * the booking and queues the invites. Only the digest of the guest's
  * manage token is stored; the token itself rides to the mail action, which
  * puts it in the guest's links.
  */
@@ -230,10 +235,8 @@ export const reserve = internalMutation({
 			return { ok: false, reason: 'slot_taken' };
 		}
 
-		const hostLimit = await rateLimiter.limit(ctx, 'bookingPerHost', {
-			key: page.profile.userId,
-		});
-		if (!hostLimit.ok) return { ok: false, reason: 'rate_limited' };
+		const guestMailAt = await takeGuestMailSlot(ctx, page.profile.userId, args.start, now);
+		if (guestMailAt === null) return { ok: false, reason: 'rate_limited' };
 
 		const bookingId = await ctx.db.insert('bookings', {
 			userId: page.profile.userId,
@@ -253,12 +256,12 @@ export const reserve = internalMutation({
 			createdAt: now,
 			updatedAt: now,
 		});
-		await ctx.scheduler.runAfter(0, internal.booking.emails.send, {
-			bookingId,
-			kind: 'confirmed',
-			sequence: 0,
-			manageToken: args.manageToken,
-		});
+		await queueInvites(
+			ctx,
+			{ bookingId, kind: 'confirmed', sequence: 0, manageToken: args.manageToken },
+			guestMailAt,
+			now
+		);
 		// The thread brief of the conversation the booking answers, if any.
 		await recordBooked(ctx, bookingId, {
 			userId: page.profile.userId,
@@ -274,6 +277,7 @@ export const reserve = internalMutation({
 				endAt: args.start + type.durationMinutes * 60_000,
 				hostName: hostDisplayName(page.profile, page.user),
 			},
+			isGuestMailDelayed: guestMailAt > now,
 		};
 	},
 });
@@ -379,19 +383,23 @@ export const cancelByToken = internalMutation({
  * The guest moves the booking to `start`. Same checks as `reserve`, with the
  * booking's own slot counted as free. The row keeps its iCalendar UID with a
  * higher sequence, so calendars move the event, and the manage token is
- * replaced: the newest mail holds the only working link.
+ * replaced: the newest mail holds the only working link. While that mail has to
+ * wait, the guest has no other link, so the token stays and the mail repeats it.
  */
 export const rescheduleByToken = internalMutation({
 	args: {
-		manageTokenHash: v.string(),
+		manageToken: v.string(),
 		start: v.number(),
 		nextManageToken: v.string(),
 	},
 	handler: async (
 		ctx,
 		args
-	): Promise<{ ok: true; startAt: number; endAt: number } | { ok: false; reason: string }> => {
-		const managed = await loadManaged(ctx, args.manageTokenHash);
+	): Promise<
+		| { ok: true; startAt: number; endAt: number; isGuestMailDelayed: boolean }
+		| { ok: false; reason: string }
+	> => {
+		const managed = await loadManaged(ctx, await hashManageToken(args.manageToken));
 		if (!managed) return { ok: false, reason: 'not_found' };
 		const { booking, profile } = managed;
 		const now = Date.now();
@@ -418,24 +426,26 @@ export const rescheduleByToken = internalMutation({
 		) {
 			return { ok: false, reason: 'slot_taken' };
 		}
-		const hostLimit = await rateLimiter.limit(ctx, 'bookingPerHost', { key: booking.userId });
-		if (!hostLimit.ok) return { ok: false, reason: 'rate_limited' };
+		const guestMailAt = await takeGuestMailSlot(ctx, booking.userId, args.start, now);
+		if (guestMailAt === null) return { ok: false, reason: 'rate_limited' };
+		const isGuestMailDelayed = guestMailAt > now;
+		const manageToken = isGuestMailDelayed ? args.manageToken : args.nextManageToken;
 
 		const sequence = booking.icalSequence + 1;
 		await ctx.db.patch(booking._id, {
 			startAt: args.start,
 			endAt: args.start + durationMs,
 			icalSequence: sequence,
-			manageTokenHash: await hashManageToken(args.nextManageToken),
+			manageTokenHash: await hashManageToken(manageToken),
 			updatedAt: now,
 		});
-		await ctx.scheduler.runAfter(0, internal.booking.emails.send, {
-			bookingId: booking._id,
-			kind: 'rescheduled',
-			sequence,
-			manageToken: args.nextManageToken,
-		});
-		return { ok: true, startAt: args.start, endAt: args.start + durationMs };
+		await queueInvites(
+			ctx,
+			{ bookingId: booking._id, kind: 'rescheduled', sequence, manageToken },
+			guestMailAt,
+			now
+		);
+		return { ok: true, startAt: args.start, endAt: args.start + durationMs, isGuestMailDelayed };
 	},
 });
 
@@ -453,6 +463,7 @@ export const loadForEmail = internalQuery({
 		if (!user) return null;
 		return {
 			booking,
+			isPageLive: profile !== null && (await isFeatureEnabled(ctx, 'calendar.booking')),
 			host: {
 				name: profile ? hostDisplayName(profile, user) : (user.name ?? user.email),
 				email: user.email,

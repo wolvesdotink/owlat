@@ -50,6 +50,14 @@ export interface BookedMeeting {
 	hostName: string;
 }
 
+/** Whether the guest's email waits for the host's hourly mail limit. */
+interface GuestMail {
+	isGuestMailDelayed: boolean;
+}
+
+export type BookResult = { booking: BookedMeeting } & GuestMail;
+export type RescheduleResult = { startAt: number; endAt: number } & GuestMail;
+
 export interface ManagedBooking {
 	booking: {
 		title: string;
@@ -125,7 +133,7 @@ export function fetchMeetingPage(
 }
 
 export function bookMeeting(slug: string, details: GuestDetails) {
-	return bookingRequest<{ booking: BookedMeeting }>('book', slug, { body: details });
+	return bookingRequest<BookResult>('book', slug, { body: details });
 }
 
 export function fetchManagedBooking(token: string, window: { from?: number; until?: number } = {}) {
@@ -137,7 +145,7 @@ export function cancelManagedBooking(token: string) {
 }
 
 export function rescheduleManagedBooking(token: string, start: number) {
-	return bookingRequest<{ startAt: number; endAt: number }>('reschedule', token, {
+	return bookingRequest<RescheduleResult>('reschedule', token, {
 		body: { start },
 	});
 }

@@ -13,7 +13,9 @@
  *   - date overrides already over are dropped on save, so they never fill the
  *     override cap;
  *   - an invite mail overtaken by a later change (a cancel, a move) sends
- *     nothing, so a late confirmation cannot bring a cancelled event back.
+ *     nothing, so a late confirmation cannot bring a cancelled event back;
+ *   - a page past its hourly mail limit still takes bookings: the guest's mail
+ *     waits for a free slot, up to a cap, and the host's goes out at once.
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
@@ -23,7 +25,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import { enableFeatures } from './factories';
-import { hashManageToken } from '../booking/model';
 import type * as SessionOrganization from '../lib/sessionOrganization';
 import type * as SystemMail from '../maintenance/systemMail';
 import type * as Slots from '../booking/slots';
@@ -394,6 +395,174 @@ describe('date overrides', () => {
 	});
 });
 
+/** Every queued invite mail, oldest first: when it is due and its arguments. */
+async function queuedJobs(t: TestConvex<typeof schema>) {
+	const jobs = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
+	return jobs
+		.filter((job) => job.name.includes('booking/emails'))
+		.map((job) => ({
+			dueAt: job.scheduledTime,
+			args: job.args[0] as FunctionArgs<typeof internal.booking.emails.send>,
+		}));
+}
+const queuedMail = async (t: TestConvex<typeof schema>) =>
+	(await queuedJobs(t)).map((job) => job.args);
+
+describe('a page past its hourly mail limit', () => {
+	const MINUTE = 60_000;
+
+	// Hold the queued mails, and the clock: the bucket refills with time.
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** Take every mail slot that is free now or, with `reserve`, every later one too. */
+	async function useUpLimit(t: TestConvex<typeof schema>, reserve = false) {
+		await t.run(async (ctx) => {
+			for (let taken = 0; taken < 200; taken++) {
+				const { ok } = await rateLimiter.limit(ctx, 'bookingPerHost', { key: 'host-A', reserve });
+				if (!ok) return;
+			}
+			throw new Error('The limit has no end');
+		});
+	}
+
+	it('keeps the booking, mails the host now and the guest in the next free slot', async () => {
+		const t = await setup();
+		await useUpLimit(t);
+		const now = Date.now();
+		expect(await reserve(t, tenOClockInDays(2))).toMatchObject({
+			ok: true,
+			isGuestMailDelayed: true,
+		});
+		expect(await reserve(t, tenOClockInDays(3), 'next@example.com')).toMatchObject({
+			ok: true,
+			isGuestMailDelayed: true,
+		});
+		const jobs = await queuedJobs(t);
+		// Thirty an hour: one slot every two minutes.
+		expect(jobs.map((job) => [job.args.reader, job.dueAt - now])).toEqual([
+			['host', 0],
+			['guest', 2 * MINUTE],
+			['host', 0],
+			['guest', 4 * MINUTE],
+		]);
+
+		await t.action(internal.booking.emails.send, jobs[0]!.args);
+		expect(sentMail.map((mail) => mail.to)).toEqual(['host-A@example.com']);
+		await t.action(internal.booking.emails.send, jobs[1]!.args);
+		expect(sentMail.map((mail) => mail.to)).toEqual(['host-A@example.com', 'guest@example.com']);
+	});
+
+	it('refuses a booking once the waiting mail would take three hours', async () => {
+		const t = await setup();
+		await useUpLimit(t, true);
+		expect(await reserve(t, tenOClockInDays(2))).toEqual({ ok: false, reason: 'rate_limited' });
+		expect(await t.run((ctx) => ctx.db.query('bookings').collect())).toEqual([]);
+
+		vi.setSystemTime(Date.now() + 2 * MINUTE);
+		const now = Date.now();
+		expect(await reserve(t, tenOClockInDays(2))).toMatchObject({ ok: true });
+		const jobs = await queuedJobs(t);
+		expect(jobs[1]!.dueAt - now).toBe(3 * HOUR);
+	});
+
+	it('does not hold a mail back past the last hour before the meeting', async () => {
+		vi.setSystemTime(tenOClockInDays(1) - 30 * MINUTE);
+		const t = await setup();
+		await useUpLimit(t, true);
+		vi.setSystemTime(Date.now() + 10 * MINUTE);
+		const ten = tenOClockInDays(0);
+		// In 20 minutes, and in 80: the slots that are free are almost three hours away.
+		expect(await reserve(t, ten)).toMatchObject({ ok: true, isGuestMailDelayed: false });
+		expect(await reserve(t, ten + HOUR, 'next@example.com')).toMatchObject({
+			ok: true,
+			isGuestMailDelayed: true,
+		});
+		const jobs = await queuedJobs(t);
+		expect(jobs.map((job) => [job.args.reader, job.dueAt - Date.now()])).toEqual([
+			[undefined, 0],
+			['host', 0],
+			['guest', 20 * MINUTE],
+		]);
+	});
+
+	it('sends no waiting confirmation for a meeting the host cancelled', async () => {
+		const t = await setup();
+		await useUpLimit(t);
+		await reserve(t, tenOClockInDays(2));
+		const [booking] = await t.query(api.booking.hostBookings.listUpcoming, {});
+		await t.mutation(api.booking.hostBookings.cancel, { bookingId: booking!._id });
+		const [, waiting, cancelled] = await queuedJobs(t);
+		expect(cancelled!.dueAt).toBe(Date.now());
+
+		await t.action(internal.booking.emails.send, cancelled!.args);
+		expect(sentMail.map((mail) => mail.to)).toEqual(['guest@example.com', 'host-A@example.com']);
+		await t.action(internal.booking.emails.send, waiting!.args);
+		expect(sentMail).toHaveLength(2);
+	});
+
+	it('keeps the guest’s link working while the mail about a move waits', async () => {
+		const t = await setup();
+		const token = `bk_${'d'.repeat(40)}`;
+		await t.mutation(internal.booking.public.reserve, {
+			slug: 'ada',
+			typeSlug: 'intro',
+			start: tenOClockInDays(2),
+			guestName: 'Grace',
+			guestEmail: 'grace@example.com',
+			manageToken: token,
+		});
+		await useUpLimit(t);
+		const moved = await t.fetch(`/booking/reschedule/${token}`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ start: tenOClockInDays(3) }),
+		});
+		expect(await moved.json()).toMatchObject({
+			ok: true,
+			data: { startAt: tenOClockInDays(3), isGuestMailDelayed: true },
+		});
+
+		expect((await t.fetch(`/booking/manage/${token}`)).status).toBe(200);
+		const [, , waiting] = await queuedMail(t);
+		expect(waiting).toMatchObject({ kind: 'rescheduled', reader: 'guest', manageToken: token });
+	});
+
+	it('drops the waiting mail when the booking page is turned off', async () => {
+		const t = await setup();
+		await useUpLimit(t);
+		await reserve(t, tenOClockInDays(2));
+		const [, waiting] = await queuedMail(t);
+		await t.run(async (ctx) => {
+			const row = await ctx.db.query('instanceSettings').first();
+			await ctx.db.patch(row!._id, { featureFlags: { 'calendar.booking': false } });
+			const flags = await ctx.db.query('featureFlagSettings').first();
+			if (flags) await ctx.db.patch(flags._id, { featureFlags: { 'calendar.booking': false } });
+		});
+		await t.action(internal.booking.emails.send, waiting!);
+		expect(sentMail).toEqual([]);
+	});
+
+	it('tells the visitor through the public route', async () => {
+		const t = await setup();
+		const book = async (days: number, email: string) => {
+			const response = await t.fetch('/booking/book/ada', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ type: 'intro', start: tenOClockInDays(days), name: 'Grace', email }),
+			});
+			return (await response.json()) as { data?: { isGuestMailDelayed?: boolean } };
+		};
+		expect((await book(2, 'a@example.com')).data?.isGuestMailDelayed).toBe(false);
+		await useUpLimit(t);
+		expect((await book(3, 'b@example.com')).data?.isGuestMailDelayed).toBe(true);
+	});
+});
+
 describe('invite mail order', () => {
 	// Hold the queued mails so each test runs them itself, in the order it picks.
 	beforeEach(() => {
@@ -403,13 +572,6 @@ describe('invite mail order', () => {
 		vi.useRealTimers();
 	});
 
-	/** The arguments of every queued invite mail, oldest first. */
-	async function queuedMail(t: TestConvex<typeof schema>) {
-		const jobs = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
-		return jobs
-			.filter((job) => job.name.includes('booking/emails'))
-			.map((job) => job.args[0] as FunctionArgs<typeof internal.booking.emails.send>);
-	}
 	const methods = () => sentMail.map((mail) => /^METHOD:(\w+)/m.exec(mail.ics)?.[1]);
 
 	it('drops a confirmation the host cancelled before it went out', async () => {
@@ -440,7 +602,7 @@ describe('invite mail order', () => {
 			manageToken: token,
 		});
 		await t.mutation(internal.booking.public.rescheduleByToken, {
-			manageTokenHash: await hashManageToken(token),
+			manageToken: token,
 			start: tenOClockInDays(3),
 			nextManageToken: `bk_${'c'.repeat(40)}`,
 		});

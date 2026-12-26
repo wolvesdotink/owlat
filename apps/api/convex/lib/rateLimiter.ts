@@ -252,7 +252,10 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	// open times, a guest's manage link) are cheap. A booking sends two emails,
 	// so it is held to a few per IP and page, and per HOST as well: a
 	// rotating-IP flood can fill one person's calendar or mail a stranger list
-	// only that fast.
+	// only that fast. Past the host's burst a booking still stands and the
+	// guest's mail waits for its slot (booking/inviteQueue.ts). `maxReserved` is how
+	// many may wait: three hours of mail, and the most a flood can book on top
+	// of the burst.
 	bookingPage: {
 		kind: 'token bucket',
 		rate: 60,
@@ -270,6 +273,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		rate: 30,
 		period: HOUR,
 		capacity: 20,
+		maxReserved: 90,
 	},
 
 	// "Check for mail" (mail/external/checkForMail.ts), per user. A sync cycle
