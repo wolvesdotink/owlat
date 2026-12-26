@@ -22,7 +22,7 @@ import {
 	CAMPAIGN_REFUSAL_POLICY,
 } from '@owlat/shared/deliverabilityPolicy';
 import { internal } from '../_generated/api';
-import type { MutationCtx } from '../_generated/server';
+import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { recordAuditLog } from '../lib/auditLog';
 import type { CampaignPauseReason } from '../lib/validators/campaigns';
@@ -79,6 +79,17 @@ export function decideCampaignPause(
 	return null;
 }
 
+/** Whether a queued send of the campaign has been taken by no transport yet. */
+export async function hasQueuedMail(ctx: QueryCtx, campaignId: Id<'campaigns'>): Promise<boolean> {
+	const waiting = await ctx.db
+		.query('emailSends')
+		.withIndex('by_campaign_and_status_and_provider', (q) =>
+			q.eq('campaignId', campaignId).eq('status', 'queued').eq('providerMessageId', undefined)
+		)
+		.first();
+	return waiting !== null;
+}
+
 /**
  * Whether a pause would hold anything: a send that is still being prepared,
  * recipients the walk has not reached, the rest of an A/B test's audience, or
@@ -89,20 +100,16 @@ export async function hasMailToHold(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>
 ): Promise<boolean> {
+	const job = await readSendJob(ctx, campaign._id);
+	// Picking the winner only schedules its walk: until that opens, the job is
+	// still the test's.
 	const isRemainderWaiting =
 		campaign.isABTest &&
-		campaign.abTestStatus !== 'winner_selected' &&
+		(campaign.abTestStatus !== 'winner_selected' || job?.variantMode === 'ab_test') &&
 		testFractionForSplit(campaign.abTestConfig?.splitPercentage ?? 0) < 1;
 	if (isRemainderWaiting) return true;
-	const job = await readSendJob(ctx, campaign._id);
 	if (!isSendPrepared(campaign, job) || job?.phase === 'resolving') return true;
-	const waiting = await ctx.db
-		.query('emailSends')
-		.withIndex('by_campaign_and_status_and_provider', (q) =>
-			q.eq('campaignId', campaign._id).eq('status', 'queued').eq('providerMessageId', undefined)
-		)
-		.first();
-	return waiting !== null;
+	return await hasQueuedMail(ctx, campaign._id);
 }
 
 /**

@@ -137,7 +137,7 @@ describe('CampaignSendHoldNotice', () => {
 		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
 
 		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
-		expect(wrapper.emitted('resume')).toHaveLength(1);
+		expect(wrapper.emitted('resume')).toEqual([[SINCE]]);
 
 		expect(render({ ...paused, reason: 'address_refusals', count: 160 }).text()).toContain(
 			'160 of 1,600 messages (10.00%) were refused'

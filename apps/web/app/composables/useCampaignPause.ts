@@ -29,10 +29,13 @@ export function useCampaignPause() {
 		else showToast(t(`${prefix}.nothingLeft`), 'info');
 	}
 
-	async function resume(campaignId: Id<'campaigns'>): Promise<void> {
+	/** `pausedAt` is the pause on screen: one that replaced it is not resumed unseen. */
+	async function resume(campaignId: Id<'campaigns'>, pausedAt: number): Promise<void> {
 		if (isResuming.value) return;
-		const resumed = await runResume({ campaignId });
-		if (resumed.ok) showToast(t(`${prefix}.resumed`));
+		const resumed = await runResume({ campaignId, pausedAt });
+		if (!resumed.ok) return;
+		if (resumed.result.isResumed) showToast(t(`${prefix}.resumed`));
+		else showToast(t(`${prefix}.pausedAgain`), 'warning');
 	}
 
 	return { pause, resume, isPausing, isResuming };

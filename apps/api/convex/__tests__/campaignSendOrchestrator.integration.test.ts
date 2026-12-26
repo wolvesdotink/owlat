@@ -1929,6 +1929,14 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			return (await getJob(t, campaignId))?.unreached;
 		}
 
+		/** The mail server takes every mail written so far. */
+		const handOverQueuedMail = (t: TestConvex<typeof schema>) =>
+			t.run(async (ctx) => {
+				for (const send of await ctx.db.query('emailSends').collect()) {
+					await ctx.db.patch(send._id, { providerMessageId: `send_${send._id}` });
+				}
+			});
+
 		const auditActions = (t: TestConvex<typeof schema>) =>
 			t.run(async (ctx) =>
 				(await ctx.db.query('auditLogs').collect())
@@ -2042,11 +2050,7 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			const t = convexTest(schema, modules);
 			const { campaignId } = await start(t, 100);
 			await hop(t, campaignId);
-			await t.run(async (ctx) => {
-				for (const send of await ctx.db.query('emailSends').collect()) {
-					await ctx.db.patch(send._id, { providerMessageId: `send_${send._id}` });
-				}
-			});
+			await handOverQueuedMail(t);
 			expect(await t.query(api.campaigns.sendPause.getUnsentMail, { campaignId })).toMatchObject({
 				atMailServer: 6,
 				queued: 0,
@@ -2093,13 +2097,23 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				sent: 1000,
 				count: 5,
 			});
-			await resume(t, campaignId);
+			// A click on the page that still shows the person's own pause.
+			expect(
+				await t.mutation(api.campaigns.sendPause.resume, {
+					campaignId,
+					pausedAt: Date.now() - 1,
+				})
+			).toEqual({ isResumed: false });
+			expect(await pauseOf()).toMatchObject({ reason: 'complaints' });
+			expect(
+				await t.mutation(api.campaigns.sendPause.resume, { campaignId, pausedAt: Date.now() })
+			).toEqual({ isResumed: true });
 			await t.mutation(internal.campaigns.lifecycle.reconcileSendingCampaigns, {});
 			expect(await pauseOf()).toBeUndefined();
 		});
 
-		it('keeps the rest of an A/B audience waiting when the winner is picked during the pause', async () => {
-			const t = convexTest(schema, modules);
+		/** An A/B test whose test group is written and whose rest waits for a winner. */
+		async function startABTest(t: TestConvex<typeof schema>) {
 			const { campaignId, contactIds } = await setupWalker(t, 6);
 			await t.run((ctx) =>
 				ctx.db.patch(campaignId, {
@@ -2119,13 +2133,38 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			await hop(t, campaignId);
 			const testGroup = await countSends(t, campaignId);
 			expect(testGroup).toBeLessThan(contactIds.length);
+			return { campaignId, contactIds, testGroup };
+		}
+
+		it('pauses between picking an A/B winner and the start of its walk', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId, contactIds, testGroup } = await startABTest(t);
+			await handOverQueuedMail(t);
+			await t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId });
+			expect(await pause(t, campaignId)).toEqual({ isPaused: true });
+			await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
+			await hop(t, campaignId);
+			expect(await countSends(t, campaignId)).toBe(testGroup);
+			await resume(t, campaignId);
+			await hop(t, campaignId);
+			expect(await countSends(t, campaignId)).toBe(contactIds.length);
+		});
+
+		it('keeps the rest of an A/B audience waiting when the winner is picked during the pause', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId, contactIds, testGroup } = await startABTest(t);
 
 			await pause(t, campaignId);
 			expect(await finishCount(t, campaignId)).toMatchObject({
 				count: contactIds.length - testGroup,
 				isComplete: true,
 			});
-			await t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId });
+			// Test mail the pause holds in the queue has no answers to judge yet.
+			const pickWinner = () =>
+				t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId });
+			expect(await pickWinner()).toEqual({ skipped: true });
+			await handOverQueuedMail(t);
+			expect(await pickWinner()).toMatchObject({ skipped: false });
 			await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
 			await hop(t, campaignId);
 			expect(await countSends(t, campaignId)).toBe(testGroup);

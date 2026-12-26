@@ -1403,7 +1403,7 @@
 				"heldSince": "Angehalten seit {date}",
 				"heldSuspended": "Der Versand ist für diesen Workspace ausgesetzt, deshalb ist diese Kampagne angehalten. Nachrichten, die noch nicht raus sind, gehen raus, sobald der Versand wieder freigegeben ist. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
 				"pausedComplaints": "Diese Kampagne hat sich nach {count} Spam-Beschwerden bei {sent} Nachrichten ({rate}) pausiert. Google und Yahoo verlangen weniger als 0,3 %. Prüfe, ob diese Personen die Mail wirklich wollten, bevor du weitermachst.",
-				"pausedNext": "Nachrichten, die noch nicht raus sind, warten auf dich. Was der Mailserver schon übernommen hat, geht noch raus und kann noch einige Minuten lang ankommen. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
+				"pausedNext": "Nachrichten, die noch nicht raus sind, warten auf dich. Was der Mailserver schon übernommen hat, geht noch raus, meist innerhalb weniger Minuten, aber später, wenn dein Server noch in der Aufwärmphase ist oder ein Empfängerserver es warten lässt. Setze die Kampagne innerhalb von {days} Tagen fort: Was danach noch wartet, wird womöglich nicht mehr verschickt.",
 				"pausedRefusals": "Diese Kampagne hat sich pausiert, weil {count} von {sent} Nachrichten ({rate}) abgelehnt wurden: Die Adresse gibt es nicht oder sie nimmt keine Mails an. Meist liegt das an einer alten oder importierten Liste. Räum sie auf, bevor du weitermachst.",
 				"pausedSince": "Pausiert seit {date}",
 				"stopped": "Versand am {date} beendet: Der Versand blieb {days} Tage lang ausgesetzt, deshalb haben Empfänger, die diese Kampagne noch nicht erreicht hatte, keine Mail bekommen.",
@@ -1445,7 +1445,7 @@
 				"underCounted": "Diese Zielgruppe ist größer, als wir genau zählen konnten, daher kann der Versand länger dauern als hier gezeigt.",
 				"order": "Deine aktivsten Kontakte bekommen die E-Mail zuerst.",
 				"preview": "Wenn du die Kampagne sendest oder planst, kannst du sie über diese Tage verteilen.",
-				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn nicht mehr abbrechen."
+				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn pausieren, aber nicht mehr abbrechen."
 			},
 			"changedSinceLastSend": {
 				"changed": "Geändert seit dem letzten Versand ({time})",
@@ -16453,6 +16453,7 @@
 			"resume": "Versand fortsetzen",
 			"paused": "Kampagne pausiert",
 			"resumed": "Kampagne wird fortgesetzt",
+			"pausedAgain": "Nicht fortgesetzt: Die Kampagne hat sich gerade selbst pausiert. Sieh dir zuerst ihren Bericht an",
 			"nothingLeft": "Alle Mails sind schon raus, es gibt nichts mehr zu pausieren",
 			"pauseOperation": "Kampagne pausieren",
 			"resumeOperation": "Kampagne fortsetzen"

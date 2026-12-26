@@ -29,7 +29,8 @@ const props = defineProps<{
 	isResuming?: boolean;
 }>();
 
-const emit = defineEmits<{ resume: [] }>();
+/** `resume` carries the start of the pause the notice shows. */
+const emit = defineEmits<{ resume: [pausedAt: number] }>();
 
 const { t } = useI18n();
 const { isAdmin, canSendCampaigns } = usePermissions();
@@ -112,7 +113,7 @@ const copy = computed(() => {
 	};
 });
 
-const isPaused = computed(() => props.hold?.kind === 'paused');
+const pausedAt = computed(() => (props.hold?.kind === 'paused' ? props.hold.pausedAt : null));
 /** Whether the workspace's account status is the cause, which the delivery hub shows. */
 const isSuspension = computed(
 	() =>
@@ -141,14 +142,14 @@ const isSuspension = computed(
 			</p>
 			<p v-if="copy.next" class="text-text-secondary">{{ copy.next }}</p>
 			<p v-if="copy.since" class="text-text-tertiary">{{ copy.since }}</p>
-			<template v-if="isPaused">
+			<template v-if="pausedAt !== null">
 				<UiButton
 					v-if="canSendCampaigns"
 					size="sm"
 					class="mt-2"
 					:loading="isResuming"
 					data-testid="campaign-resume"
-					@click="emit('resume')"
+					@click="emit('resume', pausedAt)"
 				>
 					{{ t('shared.campaignPause.resume') }}
 				</UiButton>

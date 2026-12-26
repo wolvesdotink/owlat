@@ -290,7 +290,7 @@ const currentSnapshot = computed(() => ({
 					:hold="sendHold"
 					:unsent-mail="unsentMail"
 					:is-resuming="isResuming"
-					@resume="resumeCampaign(campaignId)"
+					@resume="resumeCampaign(campaignId, $event)"
 				/>
 
 				<!-- The story first: one sentence, then the funnel it comes from. -->

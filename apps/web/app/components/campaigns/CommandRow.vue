@@ -30,7 +30,8 @@ const emit = defineEmits<{
 	abResults: [];
 	duplicate: [];
 	pause: [];
-	resume: [];
+	/** The start of the pause the row shows. */
+	resume: [pausedAt: number];
 	delete: [];
 }>();
 
@@ -73,7 +74,7 @@ const sendControl = computed(() => {
 		id: 'resume',
 		label: t('shared.campaignPause.resume'),
 		icon: PlayIcon,
-		run: () => emit('resume'),
+		run: () => emit('resume', sendPause.pausedAt),
 	};
 });
 

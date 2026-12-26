@@ -236,6 +236,7 @@ describe('campaign report while the send is still pending', () => {
 
 	it('shows a paused campaign with its counts and resumes it', async () => {
 		const sendPause = { reason: 'manual', pausedAt: SENT_AT, sent: 6, count: 0 };
+		results = { 'campaigns/sendPause:resume': { isResumed: true } };
 		const wrapper = mountReport(
 			{ ...SENDING, sendPause },
 			{
@@ -259,8 +260,16 @@ describe('campaign report while the send is still pending', () => {
 		expect(wrapper.text()).toContain('6 sent, 12 waiting.');
 		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
 		await flushPromises();
-		expect(calls).toEqual([['campaigns/sendPause:resume', { campaignId: CAMPAIGN_ID }]]);
+		expect(calls).toEqual([
+			['campaigns/sendPause:resume', { campaignId: CAMPAIGN_ID, pausedAt: SENT_AT }],
+		]);
 		expect(toasts).toEqual(['Campaign resumed']);
+
+		// It paused itself between the page and the click.
+		results = { 'campaigns/sendPause:resume': { isResumed: false } };
+		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
+		await flushPromises();
+		expect(toasts[1]).toContain('Not resumed');
 	});
 
 	it('keeps the finished report exactly as it was', () => {

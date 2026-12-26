@@ -1403,7 +1403,7 @@
 				"heldSince": "On hold since {date}",
 				"heldSuspended": "Sending is suspended for this workspace, so this campaign is on hold. Messages that have not left yet go out once sending is restored. Anything still waiting after {days} days is not sent.",
 				"pausedComplaints": "This campaign paused itself after {count} spam complaints on {sent} messages ({rate}). Google and Yahoo ask senders to stay below 0.3%. Check that these people asked for this mail before you go on.",
-				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out and may arrive for a few more minutes. Anything still waiting after {days} days is not sent.",
+				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out, usually within a few minutes, but later if your server is warming up or a recipient's server makes them wait. Resume within {days} days: after that, messages still waiting may not be sent.",
 				"pausedRefusals": "This campaign paused itself because {count} of {sent} messages ({rate}) were refused: the address does not exist or takes no mail. An old or imported list is the usual cause. Clean it up before you go on.",
 				"pausedSince": "Paused since {date}",
 				"stopped": "Sending stopped on {date}: sending stayed suspended for {days} days, so recipients this campaign had not reached yet were not mailed.",
@@ -1445,7 +1445,7 @@
 				"underCounted": "This audience is larger than we could count exactly, so sending may take longer than shown here.",
 				"order": "Your most engaged contacts get the email first.",
 				"preview": "When you send or schedule the campaign, you can choose to spread it over these days.",
-				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can't cancel it."
+				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can pause it but not cancel it."
 			},
 			"changedSinceLastSend": {
 				"changed": "Changed since the last send ({time})",
@@ -16453,6 +16453,7 @@
 			"resume": "Resume sending",
 			"paused": "Campaign paused",
 			"resumed": "Campaign resumed",
+			"pausedAgain": "Not resumed: the campaign has just paused itself. Check its report first",
 			"nothingLeft": "Every mail has already left, so there is nothing to pause",
 			"pauseOperation": "Pause campaign",
 			"resumeOperation": "Resume campaign"

@@ -368,7 +368,7 @@ async function handleDuplicate(id: Id<'campaigns'>) {
 					@ab-results="openCampaign(row.campaign)"
 					@duplicate="handleDuplicate(row.campaign._id)"
 					@pause="pauseCampaign(row.campaign._id)"
-					@resume="resumeCampaign(row.campaign._id)"
+					@resume="resumeCampaign(row.campaign._id, $event)"
 					@delete="list.openDelete(row.campaign)"
 				/>
 			</ul>

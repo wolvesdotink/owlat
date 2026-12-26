@@ -169,7 +169,7 @@ describe('pausing and resuming from the list', () => {
 			`Paused on ${formatDateTime(SCHEDULED_AT)}`
 		);
 		await wrapper.get('[data-testid="campaign-row-resume"]').trigger('click');
-		expect(wrapper.emitted('resume')).toHaveLength(1);
+		expect(wrapper.emitted('resume')).toEqual([[SCHEDULED_AT]]);
 	});
 
 	it('leaves the resume of a campaign that paused itself to its report', () => {

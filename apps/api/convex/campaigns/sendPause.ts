@@ -74,10 +74,18 @@ export const pause = campaignsMutation({
  * After a pause on its own numbers, the counters of this moment become the mark
  * the campaign is judged from (`decideCampaignPause`): the person has seen them.
  * After a person's pause the old mark stays, because nobody has.
+ *
+ * `pausedAt` names the pause the person was looking at. Complaints can turn a
+ * person's pause into the campaign's own between the page and the click, and
+ * whoever ends that one has to have seen its numbers: `isResumed: false`.
  */
 export const resume = campaignsMutation({
-	args: { campaignId: v.id('campaigns') },
-	handler: async (ctx, { campaignId }, session): Promise<null> => {
+	args: {
+		campaignId: v.id('campaigns'),
+		// Optional: a page loaded before this argument existed does not send it.
+		pausedAt: v.optional(v.number()),
+	},
+	handler: async (ctx, { campaignId, pausedAt }, session): Promise<{ isResumed: boolean }> => {
 		requirePermission(
 			hasPermission(session.role, 'campaigns:send'),
 			'You do not have permission to resume campaigns'
@@ -85,6 +93,7 @@ export const resume = campaignsMutation({
 		const campaign = await getLiveOrThrow(ctx, campaignId, 'Campaign');
 		const pause = activeSendPause(campaign);
 		if (!pause) throwInvalidState('Only a paused campaign can be resumed');
+		if (pausedAt !== undefined && pausedAt !== pause.pausedAt) return { isResumed: false };
 
 		const job = await readSendJob(ctx, campaignId);
 		if (job?.holdExpiredAt !== undefined) {
@@ -128,7 +137,7 @@ export const resume = campaignsMutation({
 			});
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
 		}
-		return null;
+		return { isResumed: true };
 	},
 });
 
