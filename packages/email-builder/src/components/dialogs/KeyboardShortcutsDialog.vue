@@ -42,7 +42,6 @@ const sections = computed(() =>
 
 <template>
 	<UiModal
-		color-scheme="light"
 		:open="show"
 		:title="t('builder.shortcuts.title')"
 		size="lg"

@@ -184,7 +184,7 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 </script>
 
 <template>
-	<div class="light flex flex-col h-full bg-bg-base">
+	<div class="flex flex-col h-full bg-bg-base">
 		<!-- Header -->
 		<div
 			class="shrink-0 overflow-hidden transition-[max-height,opacity] duration-(--motion-moderate) ease-spring max-h-20"
@@ -224,17 +224,21 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 			</EditorHeader>
 		</div>
 
-		<!-- Focus mode overlay -->
-		<FocusModeOverlay
-			v-if="isFocusMode"
-			:is-focus-mode="isFocusMode"
-			:show-hint="showFocusHint"
-			:is-saving="isSaving ?? false"
-			@exit="exitFocusMode"
-		/>
+		<!-- Focus mode overlay. Its controls are translucent, so they take the
+		     theme of what they float over: the light canvas or the themed preview. -->
+		<div v-if="isFocusMode" class="contents" :class="{ light: previewMode === 'edit' }">
+			<FocusModeOverlay
+				:is-focus-mode="isFocusMode"
+				:show-hint="showFocusHint"
+				:is-saving="isSaving ?? false"
+				@exit="exitFocusMode"
+			/>
+		</div>
 
-		<!-- Main editor area: single column document canvas -->
-		<div v-if="previewMode === 'edit'" class="flex-1 overflow-hidden flex">
+		<!-- Main editor area: single column document canvas. Emails are authored on
+		     light paper, so `light` pins the canvas in both app themes. It stays off
+		     the root: the header and the preview around it follow the app theme. -->
+		<div v-if="previewMode === 'edit'" class="light flex-1 overflow-hidden flex">
 			<DocumentCanvas
 				ref="documentCanvasRef"
 				:blocks="canvasBlocks"
@@ -403,7 +407,6 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 
 		<!-- Apply brand kit: restyles the whole email, so it asks first -->
 		<UiConfirmationDialog
-			color-scheme="light"
 			:open="showApplyBrandConfirm"
 			:title="t('builder.brand.applyTitle')"
 			:description="applyBrandDescription"
