@@ -21,6 +21,7 @@
 import { isRecord } from '@owlat/shared/utils/guards';
 import { withTimeout } from '../../inputGuards';
 import { redactSecret } from '../../redactSecret';
+import { requestFailureOf, type RequestFailure } from '../errors';
 
 /**
  * Constant, not configurable: the EU region is served from this same host, and
@@ -34,9 +35,12 @@ export const MANDRILL_API_BASE = 'https://mandrillapp.com/api/1.0';
  *
  * `classifyText` is what the error taxonomy reads and is discarded afterwards;
  * `surfaced` is the only part that may reach `emailSends.errorMessage`, a log
- * sink or an operator's screen.
+ * sink or an operator's screen. `isNamedRefusal` is set when Mandrill itself
+ * named why it refused the call. It answers every API error with a 500, so the
+ * status does not tell; `GeneralError` is its catch-all for a fault of its own.
  */
 interface MandrillApiError {
+	readonly isNamedRefusal: boolean;
 	readonly surfaced: string;
 	readonly classifyText: string;
 }
@@ -67,12 +71,17 @@ function readMandrillApiError(
 		const message = typeof parsed['message'] === 'string' ? parsed['message'] : '';
 		if (name || message) {
 			return {
+				isNamedRefusal: name !== '' && name !== 'GeneralError',
 				surfaced: name ? `${name}: ${message}` : message,
 				classifyText: `${name}: ${message}`,
 			};
 		}
 	}
-	return { surfaced: `${fallbackLabel} (HTTP ${status})`, classifyText: body };
+	return {
+		isNamedRefusal: false,
+		surfaced: `${fallbackLabel} (HTTP ${status})`,
+		classifyText: body,
+	};
 }
 
 /** What one Mandrill call answered. A failed request is thrown, not returned. */
@@ -87,12 +96,24 @@ type MandrillPostResult =
 			readonly error: MandrillApiError;
 	  };
 
+/** A Mandrill call that ended without an answer we could read. */
+export class MandrillRequestError extends Error {
+	constructor(
+		message: string,
+		name: string,
+		readonly failure: RequestFailure
+	) {
+		super(message);
+		this.name = name;
+	}
+}
+
 interface PostMandrillOptions {
 	/** Upper bound on waiting for the response headers. */
 	readonly timeoutMs: number;
 	/**
-	 * The message the timeout rejects with. Callers match it (as the sentinel of
-	 * `isAmbiguousPostDispatchTimeout`), so it survives the rethrow unchanged.
+	 * The message the timeout rejects with. It is shown to operators, so it
+	 * survives the rethrow unchanged.
 	 */
 	readonly timeoutMessage: string;
 	/** Surfaced as `${failureLabel} (HTTP ${status})` for a body that is not a Mandrill error. */
@@ -108,10 +129,10 @@ interface PostMandrillOptions {
  * after that would fail.
  *
  * Anything thrown (network failure, the timeout, a JSON parse error quoting an
- * echoed body) is rethrown as a fresh `Error` whose message has the key
- * redacted and whose `name` is kept, so a caller still recognises a
- * `TimeoutError`/`AbortError` or the timeout sentinel. The original error is
- * not attached as `cause`: its own fields may quote the request.
+ * echoed body) is rethrown as a {@link MandrillRequestError} whose message has
+ * the key redacted and whose `name` is kept. The original error is not attached
+ * as `cause`, because its own fields may quote the request, so what it proves
+ * about the request is read here and carried as `failure`.
  */
 export async function postMandrill<Body extends { readonly key: string }>(
 	path: `/${string}`,
@@ -139,6 +160,7 @@ export async function postMandrill<Body extends { readonly key: string }>(
 				status: response.status,
 				retryAfter: response.headers.get('Retry-After'),
 				error: {
+					...error,
 					surfaced: redactSecret(error.surfaced, body.key),
 					classifyText: redactSecret(error.classifyText, body.key),
 				},
@@ -148,9 +170,11 @@ export async function postMandrill<Body extends { readonly key: string }>(
 		return { ok: true, payload: (await response.json()) as unknown };
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
-		const redacted = new Error(redactSecret(error.message, body.key));
-		redacted.name = error.name;
-		throw redacted;
+		throw new MandrillRequestError(
+			redactSecret(error.message, body.key),
+			error.name,
+			requestFailureOf(error)
+		);
 	} finally {
 		// Promise.race cannot cancel its losing branch. Abort so a timed-out
 		// request does not continue in the background.

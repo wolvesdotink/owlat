@@ -337,7 +337,7 @@ describe('per-recipient response parsing', () => {
 
 	it('an accepted status with no _id fails instead of returning an untrackable success', async () => {
 		// A success we cannot join a webhook event to would strand the Send row in
-		// `sent` forever. A classified, retryable failure is the honest answer.
+		// `sent` forever, and Mandrill holds the message, so it is not retryable either.
 		global.fetch = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify([{ email: 'to@example.com', status: 'sent' }]), {
 				status: 200,
@@ -347,10 +347,10 @@ describe('per-recipient response parsing', () => {
 		const result = await mandrillSendProvider.sendEmail(transport(), params);
 
 		expect(result.success).toBe(false);
-		if (!result.success) expect(result.errorCode).toBe(EmailErrorCode.SERVER_ERROR);
+		if (!result.success) expect(result.errorCode).toBe(EmailErrorCode.AMBIGUOUS_TIMEOUT);
 	});
 
-	it('an empty array is a SERVER_ERROR, not a silent success', async () => {
+	it('an empty array leaves acceptance open, not a silent success', async () => {
 		global.fetch = vi
 			.fn()
 			.mockResolvedValue(new Response('[]', { status: 200 })) as unknown as typeof fetch;
@@ -358,7 +358,7 @@ describe('per-recipient response parsing', () => {
 		const result = await mandrillSendProvider.sendEmail(transport(), params);
 
 		expect(result.success).toBe(false);
-		if (!result.success) expect(result.errorCode).toBe(EmailErrorCode.SERVER_ERROR);
+		if (!result.success) expect(result.errorCode).toBe(EmailErrorCode.AMBIGUOUS_TIMEOUT);
 	});
 });
 

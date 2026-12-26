@@ -13,8 +13,14 @@ import {
 	type EmailSendAttempt,
 	type EmailSendParams,
 	type SendProviderModule,
+	type SystemMailExtrasInput,
 } from '../types';
-import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
+import {
+	isDefiniteHttpRefusal,
+	isOpenServerError,
+	requestFailureOf,
+	unansweredAttempt,
+} from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
@@ -56,10 +62,10 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 		return { idempotencyKey: input.idempotencyKey };
 	},
 
-	// No buildSystemMailExtras: the catalog declares
-	// `deduplicatesOnIdempotencyKey: false` (vendor dedup unproven), and the
-	// declaration-wiring parity test refuses a key the disposition cannot
-	// trust. Restore the builder together with the flag once proven.
+	/** The same key on the system/auth mail path; the catalog's dedup claim rests on it. */
+	buildSystemMailExtras(input: SystemMailExtrasInput): EmailitExtras | undefined {
+		return input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined;
+	},
 
 	async sendEmail(
 		transport: SendTransportRecord,
@@ -120,10 +126,12 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 				const body = await response.text().catch(() => '');
 				const retryAfterMs = parseRetryAfterDeltaMs(response.headers.get('Retry-After'));
 				const errorCode = this.categorizeError(body, response.status);
+				// A 409 means the first request under this key is still running.
+				const isOpen = response.status === 409 || isOpenServerError(errorCode, response.status);
 				return {
 					success: false,
 					errorMessage: safeErrorMessage(body, response.status, apiKey),
-					errorCode,
+					errorCode: isOpen ? EmailErrorCode.AMBIGUOUS_TIMEOUT : errorCode,
 					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
 					...(isDefiniteHttpRefusal(errorCode, response.status)
 						? { notAccepted: true as const }
@@ -137,26 +145,14 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 				: {
 						success: false,
 						errorMessage: 'Emailit returned no message id',
-						errorCode: EmailErrorCode.UNKNOWN,
+						errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 					};
 		} catch (error) {
 			const message = redactSecret(
 				error instanceof Error ? error.message : 'Unknown error',
 				apiKey
 			);
-			const name = error instanceof Error ? error.name : undefined;
-			// A timeout after the request left may sit on top of an accepted
-			// message. Report the fact; `sendProviderDispatch` reads the catalog
-			// (no proven dedup, `unknown-on-timeout`) and returns it terminal with
-			// `acceptanceUnknown` instead of re-sending it blind.
-			if (isAmbiguousPostDispatchTimeout(name, message, EMAILIT_TIMEOUT_MESSAGE)) {
-				return {
-					success: false,
-					errorMessage: message,
-					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-				};
-			}
-			return { success: false, errorMessage: message, errorCode: this.categorizeError(message) };
+			return unansweredAttempt(requestFailureOf(error), message, this.categorizeError(message));
 		} finally {
 			abort.abort();
 		}

@@ -26,7 +26,9 @@
  *      on an idempotency key AND the extras carry one. Otherwise it is terminal,
  *      and a kind declaring `acceptanceSemantics: 'unknown-on-timeout'` gets
  *      `acceptanceUnknown: true`, which lets the governed boundary park the Send
- *      on provider feedback instead of failing it.
+ *      on provider feedback instead of failing it. Once one attempt was
+ *      ambiguous, any later failure of the same call ends that way too: a 429
+ *      answers for the repeat, not for the first request.
  *   3. Health recording — writes to `providerHealth` via the
  *      **Send provider health (module)**'s `recordSendResult` mutation after
  *      every terminal outcome (success or exhausted retries). Closes the
@@ -123,6 +125,9 @@ export async function sendProviderDispatch(
 	// 502 leaves open whether the first request was accepted.
 	let isEveryAttemptRefused = true;
 	let isAcceptanceOpen = false;
+	let isAmbiguous = false;
+	const settle = (result: DispatchResult['result']) =>
+		isAmbiguous && !result.success ? settleAmbiguousTimeout(kind, result) : result;
 	const mayRetryAmbiguousTimeout =
 		deduplicatesOnIdempotencyKeyFor(kind) && carriesIdempotencyKey(extras);
 
@@ -133,11 +138,12 @@ export async function sendProviderDispatch(
 				{ pluginId, providerKind: kind, priorAttempts: attempts }
 			);
 			if (!authorized) {
-				return await terminalResult(ctx, transport, startTime, attempts, {
+				const denied = settle({
 					success: false,
 					errorCode: EmailErrorCode.AUTH_FAILED,
 					errorMessage: 'Bundled send transport access denied',
 				});
+				return await terminalResult(ctx, transport, startTime, attempts, denied);
 			}
 		}
 		attempts++;
@@ -149,6 +155,8 @@ export async function sendProviderDispatch(
 		}
 		isEveryAttemptRefused &&= attempted.notAccepted === true;
 		isAcceptanceOpen ||= attempted.acceptanceUnknown === true;
+		const ambiguous = attempted.errorCode === EmailErrorCode.AMBIGUOUS_TIMEOUT;
+		isAmbiguous ||= ambiguous;
 		const result = withQuotaWait({
 			...attempted,
 			...(isEveryAttemptRefused ? {} : { notAccepted: undefined }),
@@ -156,9 +164,8 @@ export async function sendProviderDispatch(
 		});
 
 		const isLastAttempt = attempt === module.retryDelays.length;
-		const ambiguous = result.errorCode === EmailErrorCode.AMBIGUOUS_TIMEOUT;
 		const retryable = ambiguous ? mayRetryAmbiguousTimeout : isRetryableErrorCode(result.errorCode);
-		const settled = ambiguous ? settleAmbiguousTimeout(kind, result) : result;
+		const settled = settle(result);
 
 		if (!retryable || isLastAttempt) {
 			return await terminalResult(ctx, transport, startTime, attempts, settled, pluginId);
@@ -205,7 +212,7 @@ function withQuotaWait(result: FailedAttempt): FailedAttempt {
 }
 
 /**
- * The terminal form of an ambiguous timeout. A kind that declares
+ * The terminal form of a call that had an ambiguous attempt. A kind that declares
  * `'unknown-on-timeout'` is marked `acceptanceUnknown`, so the governed
  * boundary parks the Send on provider feedback (or throws, for a kind with no
  * feedback channel) instead of recording a definite failure.
@@ -215,7 +222,7 @@ function settleAmbiguousTimeout(
 	result: FailedAttempt
 ): DispatchResult['result'] {
 	return acceptanceSemanticsFor(kind) === 'unknown-on-timeout'
-		? { ...result, acceptanceUnknown: true }
+		? { ...result, errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT, acceptanceUnknown: true }
 		: result;
 }
 

@@ -29,10 +29,10 @@ import {
 	type SendProviderModule,
 	type SystemMailExtrasInput,
 } from '../types';
-import { clampRetryAfterMs, LOCAL_DEFER_MS } from '../errors';
+import { clampRetryAfterMs, LOCAL_DEFER_MS, neverConnected } from '../errors';
 import { decodeMtaRefusal, filesNotAcceptedYet, mtaConflictOf } from './refusal';
 import { readMtaSendAnswer } from './answer';
-import { custodyAfterRefusal, neverConnected } from './custody';
+import { custodyAfterRefusal } from './custody';
 import { mtaIpPoolFor } from './ipPool';
 import { bytesToBase64 } from '../../bytes';
 import { sendProviderCatalogEntry } from '../catalog';

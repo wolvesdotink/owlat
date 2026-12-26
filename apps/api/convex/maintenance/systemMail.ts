@@ -152,7 +152,12 @@ export async function attemptSystemEmail(
 						}
 					: {}),
 			},
-			buildSystemMailExtrasFor(provider, { idempotencyKey: args.idempotencyKey })
+			// One key for every attempt of this call, also when the caller has none:
+			// the retry loop repeats an open outcome only under a key. The caller
+			// never sees a minted one, so `failedAttempt` judges its own key.
+			buildSystemMailExtrasFor(provider, {
+				idempotencyKey: args.idempotencyKey ?? crypto.randomUUID(),
+			})
 		);
 		if (!dispatched.result.success) {
 			// Auth, double opt-in and test mail refused off the provider's reject

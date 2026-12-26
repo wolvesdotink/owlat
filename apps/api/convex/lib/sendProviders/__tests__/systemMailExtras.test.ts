@@ -79,14 +79,17 @@ describe('buildSystemMailExtrasFor — the declaration and the wiring are one pr
 		});
 	});
 
-	it('gives Resend the dedup header only when there is a key to dedup on', () => {
-		expect(buildSystemMailExtrasFor('resend', { idempotencyKey: KEY })).toEqual({
-			idempotencyKey: KEY,
-		});
-		expect(buildSystemMailExtrasFor('resend', {})).toEqual({});
-	});
+	it.each(['resend', 'emailit'] as const)(
+		'gives %s the dedup header only when there is a key to dedup on',
+		(kind) => {
+			expect(buildSystemMailExtrasFor(kind, { idempotencyKey: KEY })).toEqual({
+				idempotencyKey: KEY,
+			});
+			expect(buildSystemMailExtrasFor(kind, {})).toEqual({});
+		}
+	);
 
-	it.each(['ses', 'smtp', 'mandrill', 'emailit'] as const)(
+	it.each(['ses', 'smtp', 'mandrill'] as const)(
 		'gives %s the empty extras this path has always sent it',
 		(kind) => {
 			expect(buildSystemMailExtrasFor(kind, { idempotencyKey: KEY })).toEqual({});

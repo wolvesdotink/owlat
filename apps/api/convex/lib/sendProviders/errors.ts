@@ -1,5 +1,6 @@
 /** Typed outcomes and retry policy shared by send-provider adapters. */
 
+import { isRecord } from '@owlat/shared/utils/guards';
 import type { ProviderSuppression } from '../../webhooks/types';
 
 export enum EmailErrorCode {
@@ -16,14 +17,17 @@ export enum EmailErrorCode {
 	/** Content rejected (spam, etc.) — not retryable */
 	CONTENT_REJECTED = 'CONTENT_REJECTED',
 	/**
-	 * The send request timed out AFTER it was put on the wire, so it is
-	 * ambiguous whether the provider already accepted (and delivered) it.
-	 * Adapters only REPORT this fact (see {@link isAmbiguousPostDispatchTimeout});
-	 * `sendProviderDispatch` decides what it means from the catalog. It retries
-	 * only a kind that deduplicates on an idempotency key AND only when the
-	 * extras carry one; otherwise the result is terminal, and a kind declaring
-	 * `acceptanceSemantics: 'unknown-on-timeout'` gets `acceptanceUnknown: true`
-	 * stamped on it so the governed boundary can park the Send.
+	 * It is open whether the provider already accepted (and delivered) the
+	 * message: the request timed out or its connection broke after it left, or
+	 * the answer does not settle it (a bare 500, a 502, a 200 we cannot read).
+	 * Relay adapters only REPORT this fact (see {@link requestFailureOf} and
+	 * {@link isOpenServerError}) and never report such an outcome under a
+	 * retryable code. `sendProviderDispatch` decides what it means from the
+	 * catalog. It retries only a kind that deduplicates on an idempotency key AND
+	 * only when the extras carry one; otherwise the result is terminal, and a kind
+	 * declaring `acceptanceSemantics: 'unknown-on-timeout'` gets
+	 * `acceptanceUnknown: true` stamped on it so the governed boundary can park
+	 * the Send.
 	 */
 	AMBIGUOUS_TIMEOUT = 'AMBIGUOUS_TIMEOUT',
 	/**
@@ -121,6 +125,15 @@ export function isDefiniteHttpRefusal(code: EmailErrorCode, status: number | und
 }
 
 /**
+ * Does this 5xx answer leave open whether the provider took the message? The
+ * counterpart of {@link isDefiniteHttpRefusal}: every 5xx that is not proof of
+ * a refusal is doubt.
+ */
+export function isOpenServerError(code: EmailErrorCode, status: number | undefined): boolean {
+	return status !== undefined && status >= 500 && !isDefiniteHttpRefusal(code, status);
+}
+
+/**
  * Retry predicate over the typed error code. The dispatch helper retries
  * on `RATE_LIMIT` and `SERVER_ERROR`; everything else is terminal.
  */
@@ -164,29 +177,94 @@ export function parseRetryAfterDeltaMs(headerValue: string | null): number | und
 	return clampRetryAfterMs(Math.round(seconds * 1_000), RETRY_AFTER_MAX_MS);
 }
 
-/**
- * Was this send failure an ambiguous post-dispatch timeout, i.e. did the
- * request possibly reach the provider before we stopped waiting for the answer?
- *
- * Covers the adapter's own `withTimeout` `sentinel` message plus the runtime's
- * native timeout/abort signals. A definite refusal that never reached
- * acceptance (`ECONNREFUSED`, an explicit 5xx body) is not ambiguous and must
- * stay the retryable `SERVER_ERROR`: broadening this predicate would turn safe
- * retries into dropped mail.
- */
-export function isAmbiguousPostDispatchTimeout(
-	name: string | undefined,
-	message: string,
-	sentinel: string
-): boolean {
-	if (message === sentinel) return true;
-	const lowerName = (name ?? '').toLowerCase();
-	if (lowerName === 'timeouterror' || lowerName === 'aborterror') return true;
-	const lower = message.toLowerCase();
+/** Codes of a request that failed before a connection existed. */
+const NEVER_CONNECTED_CODES: ReadonlySet<unknown> = new Set([
+	'ECONNREFUSED',
+	'ENOTFOUND',
+	'EAI_AGAIN',
+	'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+/** The system calls that run before a connection exists, so their failure proves there was none. */
+const CONNECTING_SYSCALLS: ReadonlySet<unknown> = new Set(['connect', 'getaddrinfo']);
+
+/** Node's text for a TLS handshake the peer cut off. Its code is ECONNRESET, like a reset mid-request. */
+const TLS_SETUP_CUT_OFF =
+	'Client network socket disconnected before secure TLS connection was established';
+
+/** Certificate refusals. The TLS handshake ends on our side, before any of the request is written. */
+const UNTRUSTED_CERTIFICATE_CODES: ReadonlySet<unknown> = new Set([
+	'CERT_HAS_EXPIRED',
+	'CERT_NOT_YET_VALID',
+	'CERT_UNTRUSTED',
+	'DEPTH_ZERO_SELF_SIGNED_CERT',
+	'ERR_TLS_CERT_ALTNAME_INVALID',
+	'SELF_SIGNED_CERT_IN_CHAIN',
+	'UNABLE_TO_GET_ISSUER_CERT',
+	'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+	'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+]);
+
+/** `fetch` wraps the network error as `cause`; the Node HTTP client throws it bare. */
+function networkErrorOf(error: unknown): Record<string, unknown> | undefined {
+	const cause = isRecord(error) ? error['cause'] : undefined;
+	if (isRecord(cause)) return cause;
+	return isRecord(error) ? error : undefined;
+}
+
+/** Did this request fail before a usable connection existed, so that nothing of it left this host? */
+export function neverConnected(error: unknown): boolean {
+	const failure = networkErrorOf(error);
+	if (failure === undefined) return false;
+	// One entry per address that was tried.
+	const tried = failure['errors'];
+	if (Array.isArray(tried) && tried.length > 0) return tried.every(neverConnected);
 	return (
-		lower.includes('timed out') ||
-		lower.includes('timeout') ||
-		lower.includes('etimedout') ||
-		lower.includes('socket hang up')
+		NEVER_CONNECTED_CODES.has(failure['code']) ||
+		CONNECTING_SYSCALLS.has(failure['syscall']) ||
+		failure['message'] === TLS_SETUP_CUT_OFF
 	);
+}
+
+/**
+ * What a request that ended without an answer proves about the message.
+ *
+ *  - `never_connected`: nothing left this host, so it may be sent again.
+ *  - `not_sendable`: nothing left this host either, and waiting does not help: an
+ *    untrusted certificate, or a request `fetch` could not build (it throws a
+ *    `TypeError` that names no cause; its network failures always name one).
+ *  - `open`: everything else. The provider may hold the message.
+ */
+export type RequestFailure = 'never_connected' | 'not_sendable' | 'open';
+
+export function requestFailureOf(error: unknown): RequestFailure {
+	if (neverConnected(error)) return 'never_connected';
+	const isUnbuildable = error instanceof TypeError && error.cause === undefined;
+	return isUnbuildable || UNTRUSTED_CERTIFICATE_CODES.has(networkErrorOf(error)?.['code'])
+		? 'not_sendable'
+		: 'open';
+}
+
+/**
+ * The attempt an adapter reports for a request that ended without an answer.
+ * `notSendableCode` is the adapter's own reading of the `not_sendable` error.
+ */
+export function unansweredAttempt(
+	failure: RequestFailure,
+	errorMessage: string,
+	notSendableCode: EmailErrorCode
+): EmailSendAttempt {
+	switch (failure) {
+		case 'never_connected':
+			return {
+				success: false,
+				errorMessage,
+				errorCode: EmailErrorCode.SERVER_ERROR,
+				notAccepted: true,
+			};
+		case 'not_sendable':
+			return { success: false, errorMessage, errorCode: notSendableCode };
+		case 'open':
+			return { success: false, errorMessage, errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT };
+	}
 }

@@ -299,12 +299,11 @@ export const CORE_SEND_PROVIDER_CATALOG = [
 		domainVerification: 'none',
 		acceptanceSemantics: 'unknown-on-timeout',
 		messageIdSource: 'provider',
-		// Fail-closed until the vendor documents Idempotency-Key dedup: `true`
-		// would let `sendProviderDispatch` and `systemMailRetryDisposition`
-		// retry an ambiguous timeout, double-delivering a password reset if
-		// Emailit does not in fact dedup. The adapter still threads the header,
-		// so flipping this to `true` once proven is a one-line change.
-		deduplicatesOnIdempotencyKey: false,
+		// Emailit keeps the answer to a successful send under its `Idempotency-Key`
+		// for 24 hours and gives it back instead of sending again
+		// (https://emailit.com/docs/api-reference/idempotency/). A failed request
+		// releases the key.
+		deduplicatesOnIdempotencyKey: true,
 		tagsFeedbackProvenance: false,
 		setupProbe: { validator: 'validateEmailitKey', label: 'Test API key' },
 	},

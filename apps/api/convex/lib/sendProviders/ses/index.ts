@@ -31,19 +31,19 @@ import {
 	type SendProviderModule,
 	type SesExtras,
 } from '../types';
-import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
+import {
+	isDefiniteHttpRefusal,
+	isOpenServerError,
+	neverConnected,
+	requestFailureOf,
+	unansweredAttempt,
+} from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 
-/**
- * Upper bound on a single SES send call. Once the request is on the wire, a
- * timeout is AMBIGUOUS: AWS may already have accepted (and delivered) it, but
- * the response was lost. The adapter only reports that as `AMBIGUOUS_TIMEOUT`;
- * `sendProviderDispatch` reads the catalog (no dedup, `unknown-on-timeout`) and
- * returns it terminal with `acceptanceUnknown`. See `sendEmail`.
- */
+/** Upper bound on a single SES send call. Once it passes, acceptance is open. */
 const SES_SEND_TIMEOUT_MS = 30_000;
 const SES_SEND_TIMEOUT_MESSAGE = 'SES send timed out';
 
@@ -61,19 +61,41 @@ function getSesClient(transport: SendTransportRecord): SESClient {
 		region: transportEnvRequired(transport, 'AWS_SES_REGION'),
 		accessKeyId: transportEnvRequired(transport, 'AWS_SES_ACCESS_KEY_ID'),
 		secretAccessKey: transportEnvRequired(transport, 'AWS_SES_SECRET_ACCESS_KEY'),
+		// A kept-alive socket that AWS has closed while idle breaks the next send
+		// with a reset, which looks the same as one after the message was taken and
+		// so could not be sent again. A new connection per send rules that out.
+		requestHandler: { httpsAgent: { keepAlive: false } },
 	});
 	cachedClients.set(transport.id, client);
 	return client;
 }
 
+const statusOf = (error: Error): number | undefined =>
+	(error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+
+const codeOf = (error: Error): EmailErrorCode =>
+	sesSendProvider.categorizeError(`${error.name}: ${error.message}`);
+
 /** Did AWS answer, and provably decline? An SDK error without an answer has no status. */
-function isDefiniteAwsRefusal(error: unknown): boolean {
-	if (!(error instanceof Error)) return false;
-	const { $metadata } = error as { $metadata?: { httpStatusCode?: number } };
-	return isDefiniteHttpRefusal(
-		sesSendProvider.categorizeError(`${error.name}: ${error.message}`),
-		$metadata?.httpStatusCode
-	);
+function isDefiniteAwsRefusal(error: Error): boolean {
+	return isDefiniteHttpRefusal(codeOf(error), statusOf(error));
+}
+
+/** Does this failed request leave open whether SES took the message? */
+function isOpenAwsFailure(error: Error): boolean {
+	const status = statusOf(error);
+	if (status === undefined) return requestFailureOf(error) === 'open';
+	// Under 400 AWS accepted the call and only its answer was unreadable.
+	return status < 400 || isOpenServerError(codeOf(error), status);
+}
+
+/**
+ * Carries an open outcome past the SDK's retry middleware, which would send the
+ * message again. The SDK retries on an error's name, code, status and `cause`,
+ * so this error has none of the original's.
+ */
+class OpenSesOutcomeError extends Error {
+	override readonly name = 'OpenSesOutcomeError';
 }
 
 export const sesSendProvider: SendProviderModule<'ses'> = {
@@ -122,10 +144,6 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 			return { success: false, errorMessage, errorCode: this.categorizeError(errorMessage) };
 		}
 
-		// The SDK retries inside one `send` and reports only its last error, so a
-		// throttle can hide an earlier attempt whose outcome is open. Each attempt
-		// is therefore judged on the wire, below the SDK's retry middleware.
-		let isEveryAttemptRefused = true;
 		try {
 			// Tag every send with the Configuration Set (when configured) so SES
 			// event-publishing attributes the resulting bounce/complaint/delivery
@@ -135,19 +153,24 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 				RawMessage: { Data: new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength) },
 				...(configurationSetName ? { ConfigurationSetName: configurationSetName } : {}),
 			});
+			// The SDK retries inside one `send`, also after a reset or a bare 500.
+			// Each attempt is judged below its retry middleware, so it repeats only
+			// what SES provably did not take.
 			command.middlewareStack.add(
 				(next) => async (args) => {
 					try {
 						return await next(args);
 					} catch (error) {
-						isEveryAttemptRefused &&= isDefiniteAwsRefusal(error);
+						if (error instanceof Error && isOpenAwsFailure(error)) {
+							throw new OpenSesOutcomeError(error.message);
+						}
 						throw error;
 					}
 				},
-				{ step: 'finalizeRequest', priority: 'low', name: 'owlatRefusalProof' }
+				{ step: 'finalizeRequest', priority: 'low', name: 'owlatOpenOutcome' }
 			);
 			// Bound the send so a stuck socket becomes a deterministic timeout the
-			// catch below reports as AMBIGUOUS_TIMEOUT (SES cannot dedup a retry).
+			// catch below reports as open (SES cannot dedup a retry).
 			const response = await withTimeout(
 				client.send(command),
 				SES_SEND_TIMEOUT_MS,
@@ -159,32 +182,30 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 				return {
 					success: false,
 					errorMessage: 'No message ID returned from SES',
-					errorCode: EmailErrorCode.SERVER_ERROR,
+					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 				};
 			}
 
 			return { success: true, id: messageId };
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-			const errorName = error instanceof Error ? error.name : undefined;
-			// A post-dispatch timeout is AMBIGUOUS: SES may already have accepted
-			// and delivered the message, but the response was lost. Report the fact;
+			const errorCode = error instanceof Error ? codeOf(error) : EmailErrorCode.UNKNOWN;
+			// Everything up to the last attempt was provably not taken, so the last
+			// error speaks for the whole call. An open one is only reported:
 			// `sendProviderDispatch` decides from the catalog that it is terminal and
-			// stamps `acceptanceUnknown`. Explicit AWS 5xx responses
-			// (ServiceUnavailable / InternalFailure) still map to the retryable
-			// SERVER_ERROR via `categorizeError` because AWS did not accept those.
-			if (isAmbiguousPostDispatchTimeout(errorName, errorMessage, SES_SEND_TIMEOUT_MESSAGE)) {
-				return {
-					success: false,
-					errorMessage,
-					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-				};
+			// stamps `acceptanceUnknown`.
+			if (error instanceof OpenSesOutcomeError || errorMessage === SES_SEND_TIMEOUT_MESSAGE) {
+				return unansweredAttempt('open', errorMessage, errorCode);
 			}
+			if (neverConnected(error)) {
+				return unansweredAttempt('never_connected', errorMessage, errorCode);
+			}
+			// An answer, or a call the SDK could not build (a malformed region).
 			return {
 				success: false,
 				errorMessage,
-				errorCode: this.categorizeError(`${errorName ?? ''}: ${errorMessage}`),
-				...(isEveryAttemptRefused && isDefiniteAwsRefusal(error)
+				errorCode,
+				...(error instanceof Error && isDefiniteAwsRefusal(error)
 					? { notAccepted: true as const }
 					: {}),
 			};

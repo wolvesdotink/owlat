@@ -211,28 +211,31 @@ describe('Retry-After in the dispatch loop', () => {
 		expect(out.result).toMatchObject({ notAccepted: true, retryAfterMs: 3_600_000 });
 	});
 
-	it('drops the proof of a refusal when an earlier attempt may have been accepted', async () => {
-		vi.spyOn(providerFor('ses'), 'sendEmail')
-			.mockResolvedValueOnce({
-				success: false,
-				errorMessage: 'Bad gateway',
-				errorCode: EmailErrorCode.SERVER_ERROR,
-			})
-			.mockResolvedValue({
-				success: false,
-				errorMessage: 'Maximum sending rate exceeded.',
-				errorCode: EmailErrorCode.RATE_LIMIT,
-				notAccepted: true,
+	it.each([
+		{ label: 'a throttle', errorCode: EmailErrorCode.RATE_LIMIT, notAccepted: true as const },
+		{ label: 'a rejection', errorCode: EmailErrorCode.INVALID_SENDER },
+	])(
+		'keeps acceptance open when $label answers the repeat of an ambiguous attempt',
+		async (refusal) => {
+			vi.spyOn(providerFor('resend'), 'sendEmail')
+				.mockResolvedValueOnce(AMBIGUOUS)
+				.mockResolvedValue({ success: false, errorMessage: refusal.label, ...refusal });
+
+			const pending = sendProviderDispatch(fakeDispatchCtx(), 'resend', params, {
+				idempotencyKey: 'send_1',
 			});
+			await vi.runAllTimersAsync();
+			const { result } = await pending;
 
-		const pending = sendProviderDispatch(fakeDispatchCtx(), 'ses', params);
-		await vi.runAllTimersAsync();
-		const { result } = await pending;
-
-		expect(result).toMatchObject({ success: false, errorCode: EmailErrorCode.RATE_LIMIT });
-		if (result.success) throw new Error('expected a failure');
-		expect(result.notAccepted).toBeUndefined();
-	});
+			expect(result).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
+				acceptanceUnknown: true,
+			});
+			if (result.success) throw new Error('expected a failure');
+			expect(result.notAccepted).toBeUndefined();
+		}
+	);
 
 	it('keeps acceptance open when a later MTA attempt is refused', async () => {
 		vi.stubEnv('MTA_API_URL', 'https://mta.test');
