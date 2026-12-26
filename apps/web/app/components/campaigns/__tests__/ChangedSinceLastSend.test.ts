@@ -10,10 +10,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import ChangedSinceLastSend from '../ChangedSinceLastSend.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
-vi.mock('@owlat/email-builder', () => ({
-	parseSnapshotBlocks: (content: string) => JSON.parse(content),
-}));
-
 const latest = ref<unknown>(undefined);
 const queries: Array<{ args: Record<string, unknown> }> = [];
 let answer: (args: Record<string, unknown>) => Promise<unknown>;
