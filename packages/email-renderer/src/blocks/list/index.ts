@@ -13,6 +13,7 @@ import type { BlockModule, Placement } from '../_module';
 import { escapeHtml, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { checkShape, isArray, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
+import { longWordStyles } from '../../helpers/text';
 
 const LIST_TYPES = ['bullet', 'numbered', 'check', 'icon'] as const;
 
@@ -41,7 +42,7 @@ const getBulletContent = (
 	}
 };
 
-const renderList = (content: ListBlockContent, isRtl: boolean): string => {
+const renderList = (content: ListBlockContent, isRtl: boolean, width: number): string => {
 	const items = content.items;
 	if (!items || items.length === 0) return '';
 
@@ -63,7 +64,10 @@ const renderList = (content: ListBlockContent, isRtl: boolean): string => {
 			const paddingBottom = i < items.length - 1 ? itemSpacing : 0;
 			// The gap between bullet and text, on the side the text starts.
 			const bulletPadding = isRtl ? `0 0 ${paddingBottom}px 8px` : `0 8px ${paddingBottom}px 0`;
-			return `<tr><td style="vertical-align:top;padding:${bulletPadding};width:24px;font-size:${bulletSize}px;color:${bulletColor};line-height:1.5;font-family:inherit">${bulletContent}</td><td style="vertical-align:top;padding:0 0 ${paddingBottom}px 0;font-size:${fontSize}px;color:${textColor};line-height:1.5;font-family:inherit">${escapeHtml(item)}</td></tr>`;
+			const breaks = longWordStyles(String(item), fontSize, width)
+				.map((style) => `;${style}`)
+				.join('');
+			return `<tr><td style="vertical-align:top;padding:${bulletPadding};width:24px;font-size:${bulletSize}px;color:${bulletColor};line-height:1.5;font-family:inherit">${bulletContent}</td><td style="vertical-align:top;padding:0 0 ${paddingBottom}px 0;font-size:${fontSize}px;color:${textColor};line-height:1.5;font-family:inherit${breaks}">${escapeHtml(item)}</td></tr>`;
 		})
 		.join('');
 
@@ -79,8 +83,8 @@ export const listModule: BlockModule<'list'> = {
 		return !content.items || content.items.length === 0;
 	},
 
-	html({ content, ctx }) {
-		return renderList(content, ctx.direction === 'rtl');
+	html({ content, ctx, width }) {
+		return renderList(content, ctx.direction === 'rtl', width);
 	},
 
 	plaintext({ content }) {

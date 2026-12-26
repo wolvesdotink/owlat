@@ -276,3 +276,18 @@ describe('textModule.html (nested heading)', () => {
 		expect(paragraph).not.toContain('font-weight');
 	});
 });
+
+describe('textModule.html — long addresses', () => {
+	const breaks = 'word-break:break-word;word-wrap:anywhere';
+	const url = 'https://example.com/a/long/address';
+	const html = (content: Partial<TextBlockContent>, placement: 'root' | 'column') =>
+		textModule.html(
+			args({ html: url, blockType: 'paragraph', ...content } as TextBlockContent, placement)
+		);
+
+	it.each(['root', 'column'] as const)('break where they do not fit, at %s', (placement) => {
+		expect(html({}, placement)).toContain(breaks);
+		expect(html({ blockType: 'h2' }, placement)).toMatch(new RegExp(`<h2[^>]*${breaks}`));
+		expect(html({ html: `<a href="${url}">Open</a>` }, placement)).not.toContain('word-');
+	});
+});
