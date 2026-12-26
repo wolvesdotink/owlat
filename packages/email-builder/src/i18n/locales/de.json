@@ -1,6 +1,7 @@
 {
 	"builder": {
 		"meta": {
+			"systemDefault": "Systemschrift",
 			"addAParagraphOfText": "Absatz mit Text hinzufügen",
 			"content": "Inhalt",
 			"textContent": "Textinhalt",

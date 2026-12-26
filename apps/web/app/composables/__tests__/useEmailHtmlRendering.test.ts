@@ -19,4 +19,13 @@ describe('useEmailHtmlRendering renderContentToHtml', () => {
 	it('renders the { blocks } envelope a saved block is stored in', () => {
 		expect(render(JSON.stringify({ blocks: [textBlock] }))).toContain('Saved block body');
 	});
+
+	it('loads the web font a single block uses', () => {
+		const block = {
+			...textBlock,
+			content: { ...textBlock.content, fontFamily: "'Lora', Georgia, serif" },
+		};
+		expect(render(JSON.stringify([textBlock]))).not.toContain('fonts.googleapis.com');
+		expect(render(JSON.stringify([block]))).toContain('fonts.googleapis.com/css2?family=Lora');
+	});
 });

@@ -1,4 +1,6 @@
-import { ref, computed, watch, provide, onMounted, nextTick } from 'vue';
+import { ref, computed, watch, provide, onMounted, nextTick, toRaw } from 'vue';
+import { BRAND_FONTS } from '@owlat/shared/brandKit';
+import { emailFontUrls } from '@owlat/shared/emailFonts';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
 import type {
 	EditorBlock,
@@ -12,6 +14,7 @@ import type {
 	CreatedVariable,
 } from '../../types';
 import { locateBlock } from '../../utils/blockTree';
+import { BLOCK_FONTS_KEY } from '../../utils/fontOptions';
 import { defaultTheme } from '../../defaults';
 import { useEmailBuilderHandlers } from '../useEmailBuilderHandlers';
 import { useFocusMode } from '../useFocusMode';
@@ -99,6 +102,24 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	// ---------------------------------------------------------------------------
 	// Configuration
 	// ---------------------------------------------------------------------------
+	// The body of a message in a composer (see EmailBuilderMode).
+	const isCompose = computed(() => props.config?.mode === 'compose');
+
+	// A composed message goes out in the default theme and loads no fonts, so
+	// neither the field, the canvas nor the preview shows it a web font. Joined to
+	// a string: the theme must stay the same object while the fonts do.
+	const hasWebFonts = !isCompose.value;
+	provide(
+		BLOCK_FONTS_KEY,
+		ref(hasWebFonts ? BRAND_FONTS : BRAND_FONTS.filter((font) => !font.webFontUrl))
+	);
+	const fontUrls = computed(() => {
+		void blocksVersion.value;
+		return hasWebFonts
+			? emailFontUrls(toRaw(canvasBlocks.value), props.config?.theme).join('\n')
+			: '';
+	});
+
 	const theme = computed<Required<EmailTheme>>(() => ({
 		...defaultTheme,
 		...props.config?.theme,
@@ -108,6 +129,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 			props.config?.theme?.headingFontFamily ??
 			props.config?.theme?.fontFamily ??
 			defaultTheme.headingFontFamily,
+		fontUrls: fontUrls.value ? fontUrls.value.split('\n') : [],
 	}));
 
 	const variableType = computed<VariableType>(
@@ -138,9 +160,6 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		() => props.config?.showMandatoryUnsubscribeFooter ?? false
 	);
 	const hideSubject = computed(() => props.config?.hideSubject ?? true);
-	// The body of a message in a composer (see EmailBuilderMode).
-	const isCompose = computed(() => props.config?.mode === 'compose');
-
 	// Host-config allowlist for the insertable block palette. Threaded to the
 	// floating sidebar, the block-picker popover, and the slash menu so a
 	// constrained editor (e.g. transactional) can't insert blocks it disallows.

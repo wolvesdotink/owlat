@@ -96,6 +96,35 @@ describe('light-only emails', () => {
 	});
 });
 
+describe('web fonts', () => {
+	it('load for a block that names one, in every language', () => {
+		const content = JSON.stringify([
+			{
+				id: 'b1',
+				type: 'text',
+				content: {
+					html: '<p>Hello</p>',
+					blockType: 'paragraph',
+					fontFamily: "'Lora', Georgia, serif",
+				},
+			},
+		]);
+		const { html, htmlTranslations } = renderPublishableEmail(
+			{
+				content,
+				subject: 'Hello',
+				defaultLanguage: 'en',
+				supportedLanguages: ['en', 'de'],
+				translations: JSON.stringify({ de: { subject: 'Hallo', blocks: {} } }),
+			},
+			'personalization',
+			undefined
+		);
+		expect(html).toContain('fonts.googleapis.com/css2?family=Lora');
+		expect(htmlTranslations).toContain('fonts.googleapis.com/css2?family=Lora');
+	});
+});
+
 describe('email template saves', () => {
 	it('stores the server render of the sanitized blocks, not the client HTML', async () => {
 		const t = convexTest(schema, modules);

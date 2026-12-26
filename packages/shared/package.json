@@ -362,6 +362,10 @@
 			"types": "./src/brandKit.ts",
 			"import": "./src/brandKit.ts"
 		},
+		"./emailFonts": {
+			"types": "./src/emailFonts.ts",
+			"import": "./src/emailFonts.ts"
+		},
 		"./brandKitBlocks": {
 			"types": "./src/brandKitBlocks.ts",
 			"import": "./src/brandKitBlocks.ts"

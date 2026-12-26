@@ -8,6 +8,7 @@ import {
 	type OrganizationRenderSettings,
 	type RenderOptionExtras,
 } from '@owlat/email-renderer';
+import { emailFontUrls } from '@owlat/shared/emailFonts';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 
@@ -42,7 +43,13 @@ export type EmailIdentifier =
 export function useEmailHtmlRendering() {
 	const renderBlocksToHtml = (blocks: EditorBlock[], options: RenderOptions): string => {
 		const { organization, diffOutlines, ...email } = options;
-		return renderEmailHtml(blocks, buildRenderOptions(email, organization, { diffOutlines }));
+		return renderEmailHtml(
+			blocks,
+			buildRenderOptions(email, organization, {
+				diffOutlines,
+				fontUrls: emailFontUrls(blocks, organization.theme),
+			})
+		);
 	};
 
 	/**

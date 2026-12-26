@@ -555,6 +555,7 @@
 			"create": "Create variable"
 		},
 		"meta": {
+			"systemDefault": "System default",
 			"addAParagraphOfText": "Add a paragraph of text",
 			"content": "Content",
 			"textContent": "Text Content",

@@ -16,7 +16,9 @@ import {
 	type RenderOptionExtras,
 } from '@owlat/email-renderer';
 import type { EmailTheme } from '@owlat/shared';
+import type { BlockTreeNode } from '@owlat/shared/blockTree';
 import { brandKitEmailTheme, resolveBrandKitDesign } from '@owlat/shared/brandKit';
+import { emailFontUrls } from '@owlat/shared/emailFonts';
 import type { QueryCtx } from '../_generated/server';
 import { throwInvalidInput } from '../_utils/errors';
 import { parseContentBlocks } from '../emailBlocks/consumers';
@@ -79,12 +81,14 @@ export function organizationRenderSettings(
  * template's are decided by the render.
  */
 export function storedRenderOptions(
+	blocks: readonly BlockTreeNode[],
 	email: EmailRenderSource,
 	theme: EmailTheme | undefined,
-	extras: Omit<RenderOptionExtras, 'sendTimeBlockLogic'> = {}
+	extras: Omit<RenderOptionExtras, 'sendTimeBlockLogic' | 'fontUrls'> = {}
 ) {
 	return buildRenderOptions(email, organizationRenderSettings(theme), {
 		...extras,
+		fontUrls: emailFontUrls(blocks, theme),
 		sendTimeBlockLogic: email.variableType === 'data',
 	});
 }
@@ -123,6 +127,7 @@ export function renderPublishableEmail(
 ): RenderedPublishableEmail {
 	const blocks = parseContentBlocks(row.content);
 	const options = storedRenderOptions(
+		blocks as BlockTreeNode[],
 		{
 			variableType,
 			language: row.defaultLanguage,
@@ -158,6 +163,7 @@ export function renderPublishableEmail(
 					htmlContent: renderEmailHtml(
 						translatedBlocks as unknown as Parameters<typeof renderEmailHtml>[0],
 						storedRenderOptions(
+							blocks as BlockTreeNode[],
 							{
 								variableType,
 								language: lang,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, ref, type Ref } from 'vue';
 import { blockEmphasis } from '@owlat/email-renderer';
+import { BRAND_FONTS, type BrandFont } from '@owlat/shared/brandKit';
 import type { PropertyField as PropertyFieldType } from '../../schema/types';
 import type {
 	BlockCondition,
@@ -48,6 +49,7 @@ import { normalizeRepeat, DEFAULT_ITEM_ALIAS } from '../../utils/blockRepeat';
 import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { isHeadingBlock } from '../../utils/blocks';
 import { withColumnOrder } from '../../utils/tableColumns';
+import { BLOCK_FONTS_KEY, fontOptions } from '../../utils/fontOptions';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
@@ -149,16 +151,13 @@ const operatorOptions = computed(() =>
 	conditionOperatorOptions.map((option) => ({ ...option, label: label(option.label) }))
 );
 
+const fonts = inject<Ref<readonly BrandFont[]>>(BLOCK_FONTS_KEY, ref(BRAND_FONTS));
 const fontFamilyOptions = computed(() => [
 	{ label: t('builder.panel.fontDefault'), value: '' },
-	{ label: 'Arial', value: 'Arial, sans-serif' },
-	{ label: 'Helvetica', value: 'Helvetica, Arial, sans-serif' },
-	{ label: 'Georgia', value: 'Georgia, serif' },
-	{ label: 'Times New Roman', value: "'Times New Roman', Times, serif" },
-	{ label: 'Courier New', value: "'Courier New', Courier, monospace" },
-	{ label: 'Verdana', value: 'Verdana, Geneva, sans-serif' },
-	{ label: 'Trebuchet MS', value: "'Trebuchet MS', sans-serif" },
-	{ label: 'Tahoma', value: 'Tahoma, Geneva, sans-serif' },
+	...fontOptions(fonts.value, stringValue.value).map((option) => ({
+		...option,
+		label: label(option.label),
+	})),
 ]);
 
 // A cleared datetime-local input reads '': new Date('') is Invalid Date and

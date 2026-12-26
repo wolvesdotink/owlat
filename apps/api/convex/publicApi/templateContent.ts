@@ -92,7 +92,7 @@ export function checkContent(
 		try {
 			const html = renderEmailHtml(
 				stored as Parameters<typeof renderEmailHtml>[0],
-				storedRenderOptions(email, theme, {
+				storedRenderOptions(stored, email, theme, {
 					onWarning: (warning) => {
 						if (warning.startsWith(VALIDATION_WARNING_PREFIX)) return;
 						warnings.push({

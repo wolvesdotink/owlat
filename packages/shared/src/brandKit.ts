@@ -30,10 +30,12 @@ export const BRAND_BUTTON_PADDING_X_RANGE = { min: 4, max: 64 } as const;
 export const BRAND_BUTTON_PADDING_Y_RANGE = { min: 4, max: 32 } as const;
 export const BRAND_BASE_WIDTH_RANGE = { min: 400, max: 800 } as const;
 
-/** A font an admin can pick. `webFontUrl` is set for fonts loaded from Google Fonts. */
+/** A font for the brand kit or a single Block. `webFontUrl` is set for fonts loaded from Google Fonts. */
 export interface BrandFont {
-	/** Stable id; also the i18n key suffix for the label. */
+	/** Stable id. */
 	id: string;
+	/** The font's name. Proper nouns, except `systemDefault`, which a list translates. */
+	name: string;
 	/** The CSS font stack written into the email, ending in an email-safe fallback. */
 	stack: string;
 	webFontUrl?: string;
@@ -43,7 +45,7 @@ const googleFont = (family: string) =>
 	`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@400;700&display=swap`;
 
 /**
- * The fonts on offer. The email-safe stacks render the same everywhere; the web
+ * The fonts on offer, in the brand kit and on every Block. The email-safe stacks render the same everywhere; the web
  * fonts load in clients that fetch remote fonts (Apple Mail, iOS, Thunderbird,
  * Samsung Mail) and fall back to the safe font named after them elsewhere
  * (Gmail, Outlook). The first eight stacks are the ones the email theme page
@@ -51,35 +53,59 @@ const googleFont = (family: string) =>
  * match an option.
  */
 export const BRAND_FONTS: readonly BrandFont[] = [
-	{ id: 'arial', stack: 'Arial, sans-serif' },
-	{ id: 'helvetica', stack: "'Helvetica Neue', Helvetica, sans-serif" },
-	{ id: 'georgia', stack: 'Georgia, serif' },
-	{ id: 'timesNewRoman', stack: "'Times New Roman', serif" },
-	{ id: 'verdana', stack: 'Verdana, sans-serif' },
-	{ id: 'trebuchetMs', stack: "'Trebuchet MS', sans-serif" },
-	{ id: 'courierNew', stack: "'Courier New', monospace" },
-	{ id: 'systemDefault', stack: 'system-ui, sans-serif' },
-	{ id: 'inter', stack: "'Inter', Arial, sans-serif", webFontUrl: googleFont('Inter') },
-	{ id: 'roboto', stack: "'Roboto', Arial, sans-serif", webFontUrl: googleFont('Roboto') },
-	{ id: 'openSans', stack: "'Open Sans', Arial, sans-serif", webFontUrl: googleFont('Open Sans') },
-	{ id: 'lato', stack: "'Lato', Arial, sans-serif", webFontUrl: googleFont('Lato') },
+	{ id: 'arial', name: 'Arial', stack: 'Arial, sans-serif' },
+	{ id: 'helvetica', name: 'Helvetica', stack: "'Helvetica Neue', Helvetica, sans-serif" },
+	{ id: 'georgia', name: 'Georgia', stack: 'Georgia, serif' },
+	{ id: 'timesNewRoman', name: 'Times New Roman', stack: "'Times New Roman', serif" },
+	{ id: 'verdana', name: 'Verdana', stack: 'Verdana, sans-serif' },
+	{ id: 'trebuchetMs', name: 'Trebuchet MS', stack: "'Trebuchet MS', sans-serif" },
+	{ id: 'courierNew', name: 'Courier New', stack: "'Courier New', monospace" },
+	{ id: 'systemDefault', name: 'System default', stack: 'system-ui, sans-serif' },
+	{ id: 'tahoma', name: 'Tahoma', stack: 'Tahoma, Geneva, sans-serif' },
+	{
+		id: 'inter',
+		name: 'Inter',
+		stack: "'Inter', Arial, sans-serif",
+		webFontUrl: googleFont('Inter'),
+	},
+	{
+		id: 'roboto',
+		name: 'Roboto',
+		stack: "'Roboto', Arial, sans-serif",
+		webFontUrl: googleFont('Roboto'),
+	},
+	{
+		id: 'openSans',
+		name: 'Open Sans',
+		stack: "'Open Sans', Arial, sans-serif",
+		webFontUrl: googleFont('Open Sans'),
+	},
+	{ id: 'lato', name: 'Lato', stack: "'Lato', Arial, sans-serif", webFontUrl: googleFont('Lato') },
 	{
 		id: 'montserrat',
+		name: 'Montserrat',
 		stack: "'Montserrat', Arial, sans-serif",
 		webFontUrl: googleFont('Montserrat'),
 	},
-	{ id: 'poppins', stack: "'Poppins', Arial, sans-serif", webFontUrl: googleFont('Poppins') },
+	{
+		id: 'poppins',
+		name: 'Poppins',
+		stack: "'Poppins', Arial, sans-serif",
+		webFontUrl: googleFont('Poppins'),
+	},
 	{
 		id: 'merriweather',
+		name: 'Merriweather',
 		stack: "'Merriweather', Georgia, serif",
 		webFontUrl: googleFont('Merriweather'),
 	},
 	{
 		id: 'playfairDisplay',
+		name: 'Playfair Display',
 		stack: "'Playfair Display', Georgia, serif",
 		webFontUrl: googleFont('Playfair Display'),
 	},
-	{ id: 'lora', stack: "'Lora', Georgia, serif", webFontUrl: googleFont('Lora') },
+	{ id: 'lora', name: 'Lora', stack: "'Lora', Georgia, serif", webFontUrl: googleFont('Lora') },
 ];
 
 export function brandFontByStack(stack: string): BrandFont | undefined {
