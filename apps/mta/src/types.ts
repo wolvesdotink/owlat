@@ -182,8 +182,8 @@ export interface EmailJobResult {
 	 * reply (AMBIGUOUS_TIMEOUT): the message may already have been accepted,
 	 * so it is TERMINAL but must NOT be treated as a hard bounce — no recipient
 	 * suppression and no bounce-reputation penalties (see `dispatch/outcome.ts`).
-	 * `'held'` is our own wait: the source IP lost its eligibility before the
-	 * envelope, so nothing was asked of the receiver.
+	 * `'held'` is our own wait, with no envelope sent: the source IP lost its
+	 * eligibility, or an MX host was behind our own connection limit.
 	 */
 	bounceType?: 'hard' | 'soft' | 'deferred' | 'ambiguous' | 'held';
 	/** SMTP response code */

@@ -32,8 +32,8 @@ export { PoolOverCapError, type PoolConfig } from './poolLimits.js';
 export { smtpPoolConnections, smtpPoolReused } from './poolMetrics.js';
 
 /**
- * `PoolOverCapError` is treated like a transient connection failure: try the
- * next MX, then defer when every destination scope is full.
+ * On a `PoolOverCapError` the sender tries the next MX, then holds the message
+ * when no host took it.
  */
 export class SmtpConnectionPool {
 	private pool = new Map<string, PoolEntry>();

@@ -131,6 +131,8 @@ export async function sendToMx(
 	// host points at non-public space, or an implicit MX that does not resolve,
 	// ends as the permanent failure it is rather than retrying to expiry.
 	const unroutable = new Map<string, UnroutableReason>();
+	// Remember a host we did not ask because our own connection limit was reached.
+	let isOverCap = false;
 	const attemptSend = async (...args: Parameters<typeof attemptSendOnce>) => {
 		const outcome: AttemptOutcome = await attemptSendOnce(...args);
 		const cleartextRetry = args[5] === true;
@@ -142,6 +144,7 @@ export async function sendToMx(
 			hostRefusal = outcome.result;
 		}
 		if (outcome.kind === 'unroutable') unroutable.set(args[1], outcome.reason);
+		if (outcome.kind === 'over-cap') isOverCap = true;
 		return outcome;
 	};
 
@@ -208,7 +211,10 @@ export async function sendToMx(
 			const probeFinished = terminalResult(probe);
 			if (probeFinished) return probeFinished;
 			// Over the connection cap, the normal attempt would be refused a slot too.
-			if (probe.kind === 'over-cap') continue;
+			if (probe.kind === 'over-cap') {
+				isOverCap = true;
+				continue;
+			}
 			// A validation-failure (tlsa policy) has already been recorded inside
 			// the attempt. Deliver anyway at the normal floor — report-only never
 			// blocks mail on a DANE outcome.
@@ -300,7 +306,18 @@ export async function sendToMx(
 	// way — a TLS-required handshake failure, then a DANE TLSA lookup that could
 	// not be completed, else a plain connection-level failure. All soft/deferred:
 	// a TLS-required or DANE floor never falls back to cleartext (RFC 7672 §2.1).
-	if (hostRefusal) return hostRefusal;
+	// A host behind our own connection limit was never asked, so the domain has
+	// not refused the message and the wait is ours. Only a host that asked us to
+	// come back later goes first, because its wait grows with every deferral.
+	const refusal = hostRefusal as EmailJobResult | null;
+	if (isOverCap && refusal?.bounceType !== 'deferred') {
+		return {
+			success: false,
+			error: `Our connection limit for ${recipientDomain} is reached; the message waits for a free connection`,
+			bounceType: 'held',
+		};
+	}
+	if (refusal) return refusal;
 	const unroutableResult = buildUnroutableResult(
 		recipientDomain,
 		mxHosts,

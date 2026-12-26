@@ -43,6 +43,7 @@ const {
 } = harness;
 
 import { sendToMx } from '../sender.js';
+import { PoolOverCapError } from '../connectionPool.js';
 import type { MtaConfig } from '../../config.js';
 import { X509Certificate } from 'node:crypto';
 import type { PeerCertificate, TLSSocket } from 'node:tls';
@@ -336,6 +337,17 @@ describe('sendToMx DANE', () => {
 			expect(policy.policy['policy-string']).toContain(`3 1 1 ${MISMATCH_TLSA.data}`);
 			const details = policy['failure-details']!;
 			expect(details.find((d) => d['result-type'] === 'validation-failure')).toBeDefined();
+		});
+
+		it('report + our own connection limit on every MX => the message is held', async () => {
+			vi.mocked(lookupTlsaRecords).mockResolvedValue({
+				status: 'records',
+				records: [MISMATCH_TLSA],
+			});
+			acquireMock.mockRejectedValue(new PoolOverCapError('mx'));
+			const result = await sendToMx(createJob(), daneConfig('report'), redis, '10.0.0.1');
+			expect(result.bounceType).toBe('held');
+			expect(connectMock).not.toHaveBeenCalled();
 		});
 
 		describe('the addresses a DANE session dials', () => {
