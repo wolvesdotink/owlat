@@ -74,7 +74,8 @@ route 3 pages/dashboard/admin/instance/autonomy.vue
 # drawing itself loads on demand (utils/emailImage.ts).
 # Its dark mode section, a switch and its help, loads with the form.
 # The renderer behind its preview also numbers the lists of the text part.
-route 161 pages/dashboard/admin/instance/brand-kit.vue
+# The renderer also writes a plain copy of each inline `!important` style.
+route 163 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -220,7 +221,8 @@ route 343 pages/dashboard/send/emails/[id]/edit.vue
 # client simulators behind `targetClient`.
 # The dark mode select is part of the form.
 # Saving also looks up the web fonts the email's blocks use, so its HTML loads them.
-route 158 pages/dashboard/send/emails/[id]/settings.vue
+# The renderer also writes a plain copy of each inline `!important` style.
+route 160 pages/dashboard/send/emails/[id]/settings.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
