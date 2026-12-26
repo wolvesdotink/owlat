@@ -70,14 +70,22 @@ describe('gmailPromotionIssue', () => {
 			{ problem: 'endsBeforeStart', field: 'endsAt' },
 		],
 		['an image without a link', OFFER, true, { problem: 'linkMissing', field: 'imageLink' }],
-		...['http://example.com', 'example.com', 'javascript:alert(1)', 'https://a:b@example.com'].map(
-			(imageLink): [string, GmailPromotionFields, boolean, object] => [
-				`the link ${imageLink}`,
-				{ imageLink },
-				true,
-				{ problem: 'invalidLink', field: 'imageLink' },
-			]
-		),
+		...[
+			'http://example.com',
+			'example.com',
+			'javascript:alert(1)',
+			'https://a:b@example.com',
+			'https:example.com',
+			'https:/example.com',
+			' https://example.com',
+			'https://example.com/a sale',
+			'https://example.com/a\nsale',
+		].map((imageLink): [string, GmailPromotionFields, boolean, object] => [
+			`the link ${imageLink}`,
+			{ imageLink },
+			true,
+			{ problem: 'invalidLink', field: 'imageLink' },
+		]),
 		[
 			'a link over 1000 characters',
 			{ imageLink: `https://example.com/${'x'.repeat(1000)}` },

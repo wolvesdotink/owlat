@@ -466,6 +466,11 @@ describe('campaigns.gmailPromotion', () => {
 		await expect(save(s, { ...OFFER, timeZone: 'Mars/Olympus' })).rejects.toThrow(/time zone/);
 		const image = { mediaAssetId: s.mediaAssetId, link: 'https://example.com' };
 		await expect(save(s, { ...OFFER, image })).rejects.toThrow(/1\.91/);
+		for (const link of ['https:example.com', 'https://example.com/a sale']) {
+			await expect(save(s, { ...OFFER, image: { ...image, link } })).rejects.toThrow(
+				/full https:\/\/ address/
+			);
+		}
 		await s.t.run(async (ctx) => ctx.db.delete(s.mediaAssetId));
 		await expect(save(s, { ...OFFER, image })).rejects.toThrow(/not in the media library/);
 		expect(await stored(s)).toBeNull();

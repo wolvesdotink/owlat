@@ -46,11 +46,16 @@ export interface GmailPromotionIssue {
 	field?: GmailPromotionField;
 }
 
-/** An absolute https address without a user name or password in it. */
+/**
+ * An absolute https address without a user name or password in it. The parser
+ * alone is not enough: it repairs `https:example.com` and drops spaces, and the
+ * markup carries the address as written.
+ */
 function isPlainHttpsUrl(value: string): boolean {
+	if (!/^https:\/\/\S+$/i.test(value)) return false;
 	try {
 		const url = new URL(value);
-		return url.protocol === 'https:' && !url.username && !url.password;
+		return !url.username && !url.password;
 	} catch {
 		return false;
 	}
