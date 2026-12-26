@@ -206,6 +206,44 @@ describe('queue delay contract', () => {
 			expect((await queue.reserve())?.id).toBe('waiting');
 		});
 
+		// An idle worker reserves in batches, which takes the group off the ready list
+		// for as long as the job runs.
+		it.each([
+			{ end: 'fails and backs off', free: () => queue.retry('first', 60_000) },
+			{ end: 'stalled too often', free: () => queue.checkStalledJobs(Date.now() + 300_000, 0, 1) },
+		])('runs the rest of the group of a batch-reserved job that $end', async ({ free }) => {
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'first' });
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting' });
+			expect((await queue.reserveBatch(8)).map((job) => job.id)).toEqual(['first']);
+			await free();
+			expect((await queue.reserve())?.id).toBe('waiting');
+		});
+
+		it('comes back ahead of the job that was queued right after it', async () => {
+			// Of one order, and numbered where 14 digits of the score cannot tell them
+			// apart: that is what Lua prints by default.
+			await redis.set(`groupmq:${NAMESPACE}:seq:0`, '159');
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'first', orderMs: 3 });
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'second', orderMs: 3 });
+			expect((await queue.reserve())?.id).toBe('first');
+			await queue.retry('first', 60_000);
+			await redis.zadd(DELAYED_KEY, String(Date.now() - 1_000), 'first');
+			await queue.promoteDelayedJobsBounded();
+			expect((await queue.reserve())?.id).toBe('first');
+		});
+
+		it.each(Object.keys(PROMOTERS) as (keyof typeof PROMOTERS)[])(
+			'lists its group through %s, whichever job of it runs first',
+			async (promoter) => {
+				await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting', orderMs: 1 });
+				await queue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'delayed', delay: 60_000 });
+				await redis.del(READY_KEY);
+				await redis.zadd(DELAYED_KEY, String(Date.now() - 1_000), 'delayed');
+				await PROMOTERS[promoter]();
+				expect((await queue.reserve())?.id).toBe('waiting');
+			}
+		);
+
 		it.each(Object.keys(PROMOTERS) as (keyof typeof PROMOTERS)[])(
 			'gives it its place by order once it is due, through %s',
 			async (promoter) => {
