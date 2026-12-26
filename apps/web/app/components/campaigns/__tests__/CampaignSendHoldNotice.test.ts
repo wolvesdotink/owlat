@@ -3,13 +3,16 @@
  * hold ended the send. It renders nothing for a campaign sending normally, says
  * the mail waits rather than fails, and sends an admin to the delivery hub where
  * the account status lives while a member is told to ask one. A campaign that
- * paused itself shows its numbers and is resumed from here.
+ * paused itself shows its numbers, one a person paused shows who and when, and
+ * both say how many got the mail and how many wait, and are resumed from here.
+ * Cancelling the rest starts here too, and then the notice keeps the result.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import { ref } from 'vue';
 
 import CampaignSendHoldNotice from '../CampaignSendHoldNotice.vue';
+import de from '~~/i18n/locales/de.json';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { formatDateTime } from '~/utils/formatters';
 
@@ -31,19 +34,48 @@ type Hold =
 	| { kind: 'held'; status: 'suspended' | 'banned'; since?: number; holdDays: number }
 	| {
 			kind: 'paused';
-			reason: 'complaints' | 'address_refusals';
+			reason: 'complaints' | 'address_refusals' | 'manual';
 			pausedAt: number;
 			sent: number;
 			count: number;
 			holdDays: number;
+			pausedByName?: string | null;
+			unreached?: { count: number; isComplete: boolean };
 	  }
-	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
+	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number }
+	| {
+			kind: 'cancelled';
+			cancelledAt: number;
+			cancelledByName?: string | null;
+			sent?: number;
+			audienceSize?: number;
+			atMailServer?: number;
+			isAtMailServerFloor?: boolean;
+			notSent: { count: number; isComplete: boolean };
+	  };
 
-function render(hold: Hold | null | undefined) {
+const MAIL = {
+	sent: 1600,
+	atMailServer: 0,
+	isAtMailServerFloor: false,
+	queued: 40,
+	isQueuedFloor: false,
+};
+
+function render(
+	hold: Hold | null | undefined,
+	unsentMail?: typeof MAIL,
+	locale: 'en' | 'de' = 'en'
+) {
+	const i18n = createTestI18n();
+	if (locale === 'de') {
+		i18n.global.setLocaleMessage('de', de);
+		i18n.global.locale.value = 'de';
+	}
 	return mount(CampaignSendHoldNotice, {
-		props: { hold },
+		props: { hold, unsentMail },
 		global: {
-			plugins: [createTestI18n()],
+			plugins: [i18n],
 			stubs: {
 				NuxtLink: RouterLinkStub,
 				UiButton: { template: '<button><slot /></button>' },
@@ -116,17 +148,108 @@ describe('CampaignSendHoldNotice', () => {
 		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
 
 		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
-		expect(wrapper.emitted('resume')).toHaveLength(1);
+		expect(wrapper.emitted('resume')).toEqual([[SINCE]]);
 
 		expect(render({ ...paused, reason: 'address_refusals', count: 160 }).text()).toContain(
 			'160 of 1,600 messages (10.00%) were refused'
 		);
 	});
 
-	it('offers no resume to someone who may not send campaigns', () => {
+	it('says who paused a campaign and when, and nothing about its numbers', () => {
+		const manual: Hold = { ...paused, reason: 'manual', count: 0, pausedByName: 'Ada Lovelace' };
+		const text = render(manual).text();
+		expect(text).toContain('Sending paused');
+		expect(text).toContain(`Paused by Ada Lovelace on ${formatDateTime(SINCE)}`);
+		expect(text).not.toContain('paused itself');
+		expect(text).not.toContain('complaints');
+		expect(render({ ...manual, pausedByName: null }).text()).toContain(
+			`Paused since ${formatDateTime(SINCE)}`
+		);
+	});
+
+	it('counts who got the mail, who waits, and what is already at the mail server', () => {
+		const counts = (
+			unreached: { count: number; isComplete: boolean } | undefined,
+			mail: Partial<typeof MAIL> = {},
+			locale: 'en' | 'de' = 'en'
+		) =>
+			render({ ...paused, unreached }, { ...MAIL, ...mail }, locale)
+				.get('[data-testid="campaign-pause-counts"]')
+				.text();
+		const all = { count: 2960, isComplete: true };
+
+		expect(counts(all)).toBe('1,600 sent, 3,000 waiting.');
+		expect(counts(all, { atMailServer: 1 })).toBe(
+			'1,600 sent, 3,000 waiting. 1 more is already at the mail server.'
+		);
+		expect(counts(all, { atMailServer: 2 }, 'de')).toContain(
+			'2 weitere liegen schon beim Mailserver.'
+		);
+		// A count that is still running, or was cut off, is a lower bound.
+		expect(counts({ count: 60, isComplete: false })).toBe('1,600 sent, at least 100 waiting.');
+		expect(counts(all, { isQueuedFloor: true })).toContain('at least 3,000 waiting');
+		expect(counts(undefined, { queued: 0 })).toBe('1,600 sent. Counting how many are waiting.');
+		expect(render(paused).find('[data-testid="campaign-pause-counts"]').exists()).toBe(false);
+	});
+
+	it('hands the number of waiting people to the cancel, once there is one', async () => {
+		const cancelButton = (unreached: { count: number; isComplete: boolean }, queued: number) => {
+			const wrapper = render({ ...paused, unreached }, { ...MAIL, queued });
+			return { wrapper, button: wrapper.get('[data-testid="campaign-cancel-rest"]') };
+		};
+		// Nobody counted yet, or nobody left.
+		for (const isComplete of [false, true]) {
+			const { button } = cancelButton({ count: 0, isComplete }, 0);
+			expect(button.attributes()).toHaveProperty('disabled');
+		}
+
+		const counted = cancelButton({ count: 2960, isComplete: true }, 40);
+		await counted.button.trigger('click');
+		expect(counted.wrapper.emitted('cancelRest')).toEqual([[{ count: 3000, isFloor: false }]]);
+
+		const counting = cancelButton({ count: 60, isComplete: false }, 40);
+		await counting.button.trigger('click');
+		expect(counting.wrapper.emitted('cancelRest')).toEqual([[{ count: 100, isFloor: true }]]);
+	});
+
+	it('says for good how many of a cancelled campaign got the mail, and who cancelled it', () => {
+		const cancelled: Hold = {
+			kind: 'cancelled',
+			cancelledAt: SINCE,
+			cancelledByName: 'Ada Lovelace',
+			sent: 1600,
+			audienceSize: 4600,
+			notSent: { count: 3000, isComplete: true },
+		};
+		const wrapper = render(cancelled);
+		expect(wrapper.text()).toContain('Sent to 1,600 of 4,600 people. 3,000 people did not get it.');
+		expect(wrapper.text()).toContain(`Cancelled by Ada Lovelace on ${formatDateTime(SINCE)}`);
+		expect(wrapper.find('button').exists()).toBe(false);
+
+		// No total while the people are still being counted: it would be too small.
+		const counting = render({ ...cancelled, notSent: { count: 40, isComplete: false } });
+		expect(counting.text()).toContain('Sent to 1,600 people. At least 40 did not get it.');
+		expect(counting.text()).not.toContain('4,600');
+		expect(render({ ...cancelled, notSent: { count: 0, isComplete: false } }).text()).toContain(
+			'Sent to 1,600 people. Counting how many did not get it.'
+		);
+		// The mail server has more than is read, so there is no total either.
+		const inTransit = render({
+			...cancelled,
+			audienceSize: undefined,
+			atMailServer: 2000,
+			isAtMailServerFloor: true,
+		});
+		expect(inTransit.text()).toContain(
+			'Sent to 1,600 people. 3,000 people did not get it. At least 2,000 more are already at the mail server and still go out.'
+		);
+	});
+
+	it('offers no resume and no cancel to someone who may not send campaigns', () => {
 		canSendCampaigns = false;
 		const wrapper = render(paused);
 		expect(wrapper.find('[data-testid="campaign-resume"]').exists()).toBe(false);
+		expect(wrapper.find('[data-testid="campaign-cancel-rest"]').exists()).toBe(false);
 		expect(wrapper.text()).toContain('Someone who can send campaigns can resume it');
 	});
 

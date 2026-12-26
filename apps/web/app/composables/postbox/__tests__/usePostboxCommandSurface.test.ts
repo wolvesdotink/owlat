@@ -121,11 +121,17 @@ describe('Postbox command provider — whole-folder verbs', () => {
 		{ _id: 'f-news', role: null, unseenCount: 0, totalCount: 2 },
 	];
 
+	const isFolderVerb = ({ id }: PaletteItem) =>
+		id === 'postbox:mark-all-read' ||
+		id === 'postbox:empty-folder' ||
+		id.startsWith('postbox:mark-read:');
+
 	function verbsOn(
 		folderRole: string,
 		folderId?: string,
 		mayEmpty = true,
-		markReadCommands?: () => PostboxMarkReadCommand[]
+		markReadCommands?: () => PostboxMarkReadCommand[],
+		isWanted = isFolderVerb
 	): PaletteItem[] {
 		installNuxtStubs({
 			...i18nStubs,
@@ -166,13 +172,25 @@ describe('Postbox command provider — whole-folder verbs', () => {
 			{ query: '', mode: 'commands' }
 		)
 			.flatMap((group) => group.items)
-			.filter(
-				(item) =>
-					item.id === 'postbox:mark-all-read' ||
-					item.id === 'postbox:empty-folder' ||
-					item.id.startsWith('postbox:mark-read:')
-			);
+			.filter(isWanted);
 	}
+
+	it('offers the way out of Spam there, and the report anywhere else', () => {
+		const spamVerbs = (folderRole: string) =>
+			verbsOn(folderRole, undefined, true, undefined, (item) => /spam/i.test(item.label));
+		expect(spamVerbs('inbox').map((item) => item.id)).toEqual(['postbox:report-spam']);
+		wrapper!.unmount();
+		const listener = vi.fn();
+		window.addEventListener('owlat:postbox-reader-action', listener);
+		const items = spamVerbs('spam');
+		expect(items.map((item) => item.id)).toEqual(['postbox:not-spam', 'postbox:never-spam']);
+		for (const item of items) item.run();
+		window.removeEventListener('owlat:postbox-reader-action', listener);
+		expect(listener.mock.calls.map(([event]) => event.detail.action)).toEqual([
+			'notSpam',
+			'neverSpam',
+		]);
+	});
 
 	it('offers "Mark all as read" for the folder on screen while it has unread mail', () => {
 		const items = verbsOn('inbox');

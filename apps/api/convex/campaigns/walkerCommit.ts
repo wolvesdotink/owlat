@@ -18,7 +18,8 @@
  * `resolving`, for a campaign still `sending`. A hop that lost that race (a
  * watchdog re-drive overlapping a slow hop, a cancelled send, a walk reset
  * under it) writes nothing and schedules nothing; the hop that won owns the
- * walk.
+ * walk. A pause that landed meanwhile writes nothing either, and the next hop
+ * holds the walk.
  */
 
 import { v, type Infer } from 'convex/values';
@@ -35,6 +36,7 @@ import { engagementPassValidator } from '../lib/validators/campaigns';
 import { keepArchiveCopy } from './archiveQueries';
 import { transitionCampaign } from './lifecycle';
 import { decideHopStart, decidePageEnd } from './pageDecision';
+import { activeSendPause } from './pauseGuard';
 import { bumpDailySendCount, freezeAudience } from './sendQueries';
 import {
 	advanceJob,
@@ -167,6 +169,13 @@ export const commitCampaignPage = internalMutation({
 			(read.enqueuedCount !== undefined && start.job.enqueuedCount !== read.enqueuedCount)
 		) {
 			return { kind: 'stale', reason: 'Another hop moved the walk during this one' };
+		}
+
+		// A pause that landed during the hop keeps this page back too. The next hop
+		// puts the walk on hold at the cursor it stands at.
+		if (activeSendPause(start.campaign)) {
+			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
+			return { kind: 'stale', reason: 'The campaign was paused during the hop' };
 		}
 
 		let pageEnqueued = 0;
@@ -357,6 +366,7 @@ export const commitWinnerRemainder = internalMutation({
 	handler: async (ctx, { campaignId }): Promise<WinnerRemainderCommit> => {
 		const campaign = await ctx.db.get(campaignId);
 		if (!campaign) return { kind: 'skipped', reason: 'Campaign not found' };
+		if (campaign.sendCancel) return { kind: 'skipped', reason: 'The rest was cancelled' };
 		if (!campaign.isABTest || !campaign.abWinner) {
 			return { kind: 'skipped', reason: 'Campaign is not an A/B test or winner not declared' };
 		}

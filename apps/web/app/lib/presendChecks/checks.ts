@@ -264,7 +264,11 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 		imageAltCheck(input, scan),
 		imageWidthCheck(input, scan),
 		contrastCheck('contrastLight', lightContrastItems(input.blocks, input.theme)),
-		contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme)),
+		// The HTML decides, not the brand kit: a stored email keeps the setting it
+		// was rendered with until it is saved again.
+		...(scan.html.isLightOnly
+			? []
+			: [contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme))]),
 		screeningCheck(input, scan),
 		subjectCheck(input),
 		unsubscribeCheck(),

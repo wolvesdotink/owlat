@@ -3,6 +3,7 @@ import {
 	legalEdgesFor,
 	reduceSent,
 	reduceFailed,
+	reduceCancelled,
 	reduceBounced,
 	reduceClicked,
 	reduceComplained,
@@ -110,9 +111,16 @@ describe('durable test Send effect isolation', () => {
 });
 
 describe('legalEdgesFor', () => {
-	it('queued may only advance to sent/failed', () => {
+	it('queued may only advance to sent/failed/cancelled', () => {
 		const edges = legalEdgesFor(campaignSend({ status: 'queued' }));
-		expect([...edges].sort()).toEqual(['failed', 'sent']);
+		expect([...edges].sort()).toEqual(['cancelled', 'failed', 'sent']);
+	});
+
+	it('a cancelled send counts as cancelled only, and nothing follows it', () => {
+		const result = reduceCancelled(campaignSend(), { to: 'cancelled', at: 5 });
+		expect(result.patch).toEqual({ status: 'cancelled', cancelledAt: 5 });
+		expect(result.effects).toEqual([{ kind: 'campaign_stats_cancelled', campaignId: CAMPAIGN_ID }]);
+		expect(legalEdgesFor(campaignSend({ status: 'cancelled' })).size).toBe(0);
 	});
 
 	it('a HARD-bounced row is terminal (no legal outgoing edges)', () => {

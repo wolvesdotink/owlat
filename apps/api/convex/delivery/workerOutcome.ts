@@ -65,8 +65,8 @@ const acceptedArm = v.object({
  *     already waiting in its queue.
  *   - `sending_suspended` — the worker's own gate held a marketing envelope
  *     before dispatch because the deployment's sending is suspended.
- *   - `campaign_paused` — the same gate held it because its campaign paused
- *     itself (`campaigns/pauseGuard.ts`).
+ *   - `campaign_paused` — the same gate held it because its campaign is paused
+ *     (`campaigns/pauseGuard.ts`).
  *   - `relay_throttled` — the relay declined the message for its rate limit or
  *     sending quota.
  *   - `relay_unavailable` — the relay declined it with a temporary error, or
@@ -169,8 +169,15 @@ const suppressedArm = v.object({
 	// Absent for a blocklist hit (the arm's original meaning). Set when the
 	// CONTACT may no longer receive marketing — see lib/marketingEligibility.ts —
 	// or, `automation_paused`, when the automation that queued the mail has not
-	// stayed active since (delivery/marketingDispatchGate.ts).
-	reason: v.optional(v.union(marketingIneligibilityValidator, v.literal('automation_paused'))),
+	// stayed active since (delivery/marketingDispatchGate.ts). `campaign_cancelled`
+	// is a person's cancel of the rest of the campaign, which is no failure.
+	reason: v.optional(
+		v.union(
+			marketingIneligibilityValidator,
+			v.literal('automation_paused'),
+			v.literal('campaign_cancelled')
+		)
+	),
 });
 
 export const sendWorkerOutcomeValidator = v.union(

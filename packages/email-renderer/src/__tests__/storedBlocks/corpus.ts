@@ -129,6 +129,7 @@ export function renderStoredFixture(fixture: StoredBlockFixture): RenderedFixtur
 			{
 				language: 'en',
 				assetBaseUrl: undefined,
+				isLightOnly: false,
 				onBlockParseError: (err) => {
 					throw err;
 				},

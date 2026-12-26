@@ -32,6 +32,8 @@ export interface ScannedHtml {
 	srcsets: string[];
 	/** The text a reader sees, whitespace collapsed. */
 	text: string;
+	/** Rendered without dark styles (the light-only setting of the email or the brand kit). */
+	isLightOnly: boolean;
 }
 
 /** `background: … url(…)` and `background-image: url(…)`, quoted or not. */
@@ -94,6 +96,7 @@ export function scanHtml(html: string): ScannedHtml {
 		backgrounds: backgrounds.filter(Boolean),
 		srcsets,
 		text: collapse(doc.body?.textContent ?? ''),
+		isLightOnly: doc.querySelector('meta[name="color-scheme"][content="light only"]') !== null,
 	};
 }
 

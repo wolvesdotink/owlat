@@ -16,6 +16,7 @@ import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
  */
 
 const renderOptions: SharedRenderOptions = {
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: { theme: undefined, assetBaseUrl: undefined },
 };
@@ -39,6 +40,7 @@ const payload = (
 	defaultLanguage: 'en',
 	supportedLanguages: ['en', 'de'],
 	translations: JSON.stringify({ de: DE }),
+	isLightOnly: null,
 	...overrides,
 });
 
@@ -82,6 +84,19 @@ describe('emailSettingsSave', () => {
 		expect(result).toEqual({ status: 'saved' });
 		expect(update).toHaveBeenCalledWith(expect.objectContaining(payload()));
 		expect(setDefaultLanguage).not.toHaveBeenCalled();
+	});
+
+	it('stores the light-only choice with the HTML rendered from it', async () => {
+		const { update, run } = save({
+			updatePayload: payload({ isLightOnly: true }),
+			renderOptions: { ...renderOptions, isLightOnly: true },
+		});
+
+		await run();
+
+		const [write] = update.mock.calls[0]!;
+		expect(write).toMatchObject({ isLightOnly: true });
+		expect(htmlTranslationsOf(write)['de']!.htmlContent).toContain('content="light only"');
 	});
 
 	it('persists pending edits BEFORE swapping on a default-language change', async () => {

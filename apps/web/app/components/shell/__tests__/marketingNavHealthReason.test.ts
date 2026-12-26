@@ -1,10 +1,12 @@
 /**
  * The marketing sidebar's delivery line prints the health roll-up's reason, and
  * its tooltip carries it in full. The backend names the reason by code, so a
- * German reader gets the German sentence, not the backend's English.
+ * German reader gets the German sentence, not the backend's English. And the
+ * dot of a campaign whose rest was cancelled.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { getFunctionName } from 'convex/server';
 import { ref } from 'vue';
 import { i18nStubs } from '~/__tests__/i18n';
 import {
@@ -85,5 +87,22 @@ describe('Marketing sidebar delivery line', () => {
 		const line = wrapper.find('a[href="/dashboard/admin/delivery"]');
 		expect(line.text()).not.toBe('');
 		expect(line.text()).not.toContain('a_newer_reason');
+	});
+});
+
+describe('Marketing sidebar campaign rows', () => {
+	it('asks for no decision, and shows no send running, once the rest was cancelled', () => {
+		const campaign = { name: 'Launch', updatedAt: 1, isABTest: true, abTestStatus: 'testing' };
+		const page = [
+			{ ...campaign, _id: 'open', status: 'sending' },
+			{ ...campaign, _id: 'cancelled', status: 'sending', sendCancel: { cancelledAt: 1 } },
+		];
+		Object.assign(globalThis, {
+			useConvexQuery: (query: never) => ({
+				data: ref(getFunctionName(query) === 'campaigns/campaigns:list' ? { page } : undefined),
+			}),
+		});
+		const rows = mountNav().findAll('shell-thread-row-stub');
+		expect(rows.map((row) => row.attributes('status'))).toEqual(['needs_review', undefined]);
 	});
 });

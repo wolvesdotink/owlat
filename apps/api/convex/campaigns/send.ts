@@ -36,6 +36,7 @@ import { levelForScore } from '@owlat/email-scanner';
 import { scannedContentDigest, scannedSubject } from './sendCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
+import { loadPromotionMarkup } from './gmailPromotion';
 import { readHopPage } from './hopPage';
 import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
 
@@ -213,7 +214,8 @@ export const startCampaignSend = internalAction({
 				contentDigest: await scannedContentDigest(
 					subject,
 					template.htmlContent,
-					template.htmlTranslations
+					template.htmlTranslations,
+					campaign.gmailPromotion
 				),
 			},
 			verdict: commitVerdict,
@@ -385,6 +387,7 @@ export const resolveCampaignPage = internalAction({
 					: undefined) ?? undefined,
 			senderAddress:
 				(await ctx.runQuery(internal.campaigns.sendQueries.getSenderAddress, {})) ?? undefined,
+			gmailPromotionMarkup: await loadPromotionMarkup(ctx, campaign),
 		});
 		const plannedSendTimes = planSendTimes({
 			campaignId,

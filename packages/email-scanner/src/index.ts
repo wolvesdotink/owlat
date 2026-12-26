@@ -55,6 +55,7 @@ export type {
 // ============ CONTENT SCANNING ============
 export {
 	scanContent,
+	hasPhishingSigns,
 	levelForScore,
 	scanSpamKeywords,
 	scanPhishingUrls,

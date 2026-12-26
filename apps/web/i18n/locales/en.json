@@ -1403,16 +1403,41 @@
 				"heldSince": "On hold since {date}",
 				"heldSuspended": "Sending is suspended for this workspace, so this campaign is on hold. Messages that have not left yet go out once sending is restored. Anything still waiting after {days} days is not sent.",
 				"pausedComplaints": "This campaign paused itself after {count} spam complaints on {sent} messages ({rate}). Google and Yahoo ask senders to stay below 0.3%. Check that these people asked for this mail before you go on.",
-				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out. Anything still waiting after {days} days is not sent.",
+				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out, usually within a few minutes, but later if your server is warming up or a recipient's server makes them wait. Resume within {days} days: after that, messages still waiting may not be sent.",
 				"pausedRefusals": "This campaign paused itself because {count} of {sent} messages ({rate}) were refused: the address does not exist or takes no mail. An old or imported list is the usual cause. Clean it up before you go on.",
 				"pausedSince": "Paused since {date}",
-				"resume": "Resume sending",
 				"stopped": "Sending stopped on {date}: sending stayed suspended for {days} days, so recipients this campaign had not reached yet were not mailed.",
 				"stoppedAudience": "Sending stopped on {date}: the topic or segment this campaign is sent to was deleted or has a filter that no longer works, so recipients it had not reached yet were not mailed.",
 				"stoppedPaused": "Sending stopped on {date}: the campaign stayed paused for {days} days, so recipients it had not reached yet were not mailed.",
 				"title": "Sending on hold",
 				"titlePaused": "Campaign paused itself",
-				"titleStopped": "Sending stopped"
+				"titleStopped": "Sending stopped",
+				"titleManualPause": "Sending paused",
+				"pausedBy": "Paused by {name} on {date}",
+				"pausedCounts": "{sent} sent, {waiting} waiting.",
+				"pausedCountsAtLeast": "{sent} sent, at least {waiting} waiting.",
+				"pausedCounting": "{sent} sent. Counting how many are waiting.",
+				"pausedInTransit": "{count} more is already at the mail server. | {count} more are already at the mail server.",
+				"pausedInTransitAtLeast": "At least {count} more are already at the mail server.",
+				"titleCancelled": "The rest was cancelled",
+				"cancelledCounts": "Sent to {sent} of {total} people. {count} person did not get it. | Sent to {sent} of {total} people. {count} people did not get it.",
+				"cancelledCounting": "Sent to {sent} people. Counting how many did not get it.",
+				"cancelledBy": "Cancelled by {name} on {date}",
+				"cancelledOn": "Cancelled on {date}",
+				"cancelRest": {
+					"action": "Cancel the rest",
+					"title": "Cancel the rest of this campaign?",
+					"body": "{count} person who is waiting for this mail will not get it. You cannot undo this or resume the campaign afterwards. | {count} people who are waiting for this mail will not get it. You cannot undo this or resume the campaign afterwards.",
+					"bodyAtLeast": "At least {count} people who are waiting for this mail will not get it. The exact number is still being counted. You cannot undo this or resume the campaign afterwards.",
+					"keep": "Keep it paused",
+					"operation": "Cancel the rest of a campaign",
+					"done": "The rest of the campaign is cancelled",
+					"notPaused": "Not cancelled: the campaign was resumed, or nobody is waiting any more"
+				},
+				"cancelledCountsAtLeast": "Sent to {sent} people. At least {count} did not get it. The rest is still being counted.",
+				"cancelledCountsOnly": "Sent to {sent} people. {count} person did not get it. | Sent to {sent} people. {count} people did not get it.",
+				"cancelledInTransit": "{count} more is already at the mail server and still goes out. | {count} more are already at the mail server and still go out.",
+				"cancelledInTransitAtLeast": "At least {count} more are already at the mail server and still go out."
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "at least {total}",
@@ -1439,7 +1464,7 @@
 				"underCounted": "This audience is larger than we could count exactly, so sending may take longer than shown here.",
 				"order": "Your most engaged contacts get the email first.",
 				"preview": "When you send or schedule the campaign, you can choose to spread it over these days.",
-				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can't cancel it."
+				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can pause it but not cancel it."
 			},
 			"changedSinceLastSend": {
 				"changed": "Changed since the last send ({time})",
@@ -1470,7 +1495,9 @@
 						"about": "Day {day} of about {totalDays}",
 						"atLeast": "Day {day} of at least {totalDays}",
 						"moreThan": "Day {day} of more than {totalDays}"
-					}
+					},
+					"pausedManual": "Since {at}",
+					"restCancelled": "On {at}"
 				},
 				"moreActions": "More actions",
 				"openCampaign": "Open {name}",
@@ -1496,6 +1523,53 @@
 					"sent": "Sent",
 					"unsubscribed": "Unsubscribed"
 				}
+			},
+			"gmailPromotion": {
+				"add": "Add a Gmail promotion",
+				"chooseImage": "Choose an image",
+				"code": "Code {code}",
+				"description": "Discount",
+				"descriptionHelp": "Up to 45 characters. Google only documents English phrases such as \"20% off\" or \"Free shipping\".",
+				"descriptionPlaceholder": "20% off",
+				"discountCode": "Discount code",
+				"discountCodeHelp": "4 to 20 letters and digits. Everyone gets the same code.",
+				"edit": "Edit the Gmail promotion",
+				"ends": "Ends {date}",
+				"endsAt": "Offer ends (optional)",
+				"endsBeforeSend": "The offer ends before the campaign goes out, so Gmail will not show it.",
+				"example": "Example. Gmail draws it in its own way.",
+				"image": "Image",
+				"imageHelp": "PNG or JPEG, about 1.91 times as wide as it is high, such as 1200 x 628.",
+				"imageUnusable": "Gmail cannot show the image of this promotion. Choose another one.",
+				"intro": "Shows your offer next to the email in the Promotions tab. Gmail decides on its own whether to do that, and it has to know you as a sender. Everywhere else your email looks as usual.",
+				"link": "Page the image opens",
+				"linkHelp": "This link is not tracked, so clicks on it are missing from your report. Gmail may open the email instead.",
+				"logo": "The logo comes from your brand kit.",
+				"noLogo": "Your brand kit has no logo that Gmail can load, so none is sent.",
+				"off": "Off. Shows a discount, a code or an image in Gmail's Promotions tab.",
+				"problems": {
+					"descriptionTooLong": "Use at most 45 characters.",
+					"empty": "Add a discount, a code or an image.",
+					"endsBeforeStart": "The offer must end after it starts.",
+					"imageFormat": "Gmail needs a PNG or JPEG here.",
+					"imageGone": "This image is no longer in the media library.",
+					"imageNotHttps": "Gmail only loads images from an https:// address, and this one has none.",
+					"imageRatio": "Gmail would cut this image off. It must be about 1.91 times as wide as it is high.",
+					"imageUnknownSize": "The size of this image is unknown. Upload it again.",
+					"invalidCode": "Use 4 to 20 letters from A to Z and digits.",
+					"invalidDate": "Enter a valid date.",
+					"invalidLink": "Enter a full address that starts with https://.",
+					"linkMissing": "Add the page the image opens.",
+					"linkTooLong": "Use an address with at most 1000 characters.",
+					"mergeVariable": "Everyone gets the same offer, so it cannot contain variables."
+				},
+				"remove": "Remove promotion",
+				"removeImage": "Remove image",
+				"replaceImage": "Replace image",
+				"startsAt": "Offer starts (optional)",
+				"timeZone": "In your time zone, {zone}.",
+				"title": "Gmail promotion",
+				"withImage": "With image"
 			},
 			"presendChecks": {
 				"acknowledged": "You've reviewed these warnings.",
@@ -2950,7 +3024,8 @@
 					"failed": "Failed",
 					"opened": "Opened",
 					"queued": "Queued",
-					"sent": "Sent"
+					"sent": "Sent",
+					"cancelled": "Cancelled"
 				},
 				"notReached": "Not yet reached",
 				"opensTotal": "{count} opens total",
@@ -3023,7 +3098,8 @@
 					"delivered": "Delivered",
 					"opened": "Opened",
 					"queued": "Queued",
-					"sent": "Sent"
+					"sent": "Sent",
+					"cancelled": "Cancelled"
 				}
 			}
 		},
@@ -4457,7 +4533,8 @@
 					"plainText": "the plain-text version",
 					"previewText": "the preview text",
 					"subject": "the subject",
-					"unsubscribe": "the unsubscribe setting"
+					"unsubscribe": "the unsubscribe setting",
+					"isLightOnly": "the dark mode setting"
 				},
 				"inHistory": "Your version is also saved in version history.",
 				"restore": "Put mine back",
@@ -4499,6 +4576,15 @@
 				"subjectPlaceholder": "Enter email subject line",
 				"subtitle": "The subject line and preview text for your default language",
 				"title": "Subject & preview text"
+			},
+			"lightOnlySelect": {
+				"label": "Dark mode",
+				"brandKit": "Same as the brand kit",
+				"brandKitLight": "Same as the brand kit (light only)",
+				"brandKitDark": "Same as the brand kit (with dark styles)",
+				"light": "Light only",
+				"dark": "With dark styles",
+				"help": "“Light only” sends this email without dark styles and asks email apps to keep its colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows."
 			},
 			"templateCompareModal": {
 				"blockTypes": {
@@ -4543,7 +4629,8 @@
 				"linksNone": "No links changed.",
 				"meta": {
 					"previewText": "Preview text",
-					"subject": "Subject"
+					"subject": "Subject",
+					"isLightOnly": "Dark mode"
 				},
 				"parts": {
 					"copy": "Copy",
@@ -5525,6 +5612,48 @@
 			"postboxEmojiPicker": {
 				"listLabel": "Emoji"
 			},
+			"neverSpam": {
+				"action": "Never send to Spam…",
+				"name": "Never send to Spam",
+				"title": "Never send this sender to Spam",
+				"question": "Do you want this mail? Take it out of Spam, or keep this sender out for good.",
+				"blocked": "This sender is blocked, so their mail goes to Spam.",
+				"blockWins": "Mail from {sender} never goes to Spam, but this sender is also blocked. The block wins.",
+				"trustedHeld": "Mail from {sender} never goes to Spam, but only when it is proven and safe.",
+				"trustedEarlier": "Mail from {sender} no longer goes to Spam. This message was already here.",
+				"connected": "This mailbox is synced from your provider, which decides what is spam. To keep this sender out of Spam for good, mark them as safe there.",
+				"ownersOnly": "Only an owner of this mailbox can keep a sender out of Spam.",
+				"noAddress": "This message has no complete sender address, so no rule can name its sender.",
+				"sharedDomain": "Anyone can get an address at this domain, so the rule covers only this one.",
+				"scope": {
+					"address": "Only this address",
+					"domain": "Every address at this domain"
+				},
+				"blockGoes": "This sender is blocked. Saving removes that block.",
+				"blockStays": "This sender is blocked, and that block stays. It wins over this rule until you remove it in your filters.",
+				"onlyProven": "This covers only mail proven to come from the sender. Forged or harmful mail still goes to Spam.",
+				"needsSender": "Add a From condition: “equals” with one full address, or “domain is” with a domain that is not shared by everyone, like gmail.com.",
+				"hold": {
+					"malware": "This message stays in Spam because it contains malware.",
+					"unproven": "This message stays in Spam because nothing proves that it came from this sender. The address may be forged.",
+					"attachment": "This message stays in Spam because of an attachment that could be dangerous.",
+					"quarantined": "This message stays in Spam because the checks on arrival quarantined it.",
+					"phishing": "This message stays in Spam because it shows signs of phishing, like links that hide where they lead."
+				},
+				"saved": "Mail from {sender} never goes to Spam from now on.",
+				"savedUnblocked": "Mail from {sender} never goes to Spam from now on. The block of this sender was removed.",
+				"savedBlocked": "The rule for {sender} is saved, but a block still sends this mail to Spam. Remove it in your filters.",
+				"trustRemoved": "The rule that kept this sender out of Spam was removed. To bring it back, add it again.",
+				"list": {
+					"heading": "Senders that never go to Spam",
+					"empty": "No senders yet. Open a message in Spam and choose Never send to Spam.",
+					"wholeDomain": "Whole domain",
+					"blocked": {
+						"address": "Also blocked, the block wins",
+						"domain": "Blocked addresses still go to Spam"
+					}
+				}
+			},
 			"postboxFilterRuleBuilder": {
 				"actionNeverRuns": "This action never runs in a synced mailbox. Run on existing mail skips Forward to, Move to trash and Discard.",
 				"connectedNotice": "This mailbox is synced from your provider, so this filter does not run on new mail. It applies only when you use Run on existing mail, which skips Forward to, Move to trash and Discard.",
@@ -5564,6 +5693,7 @@
 				"noConditions": "No conditions yet — at least one is required.",
 				"ops": {
 					"contains": "contains",
+					"domainIs": "domain is",
 					"equals": "equals",
 					"isTrue": "is true",
 					"matches": "matches regex",
@@ -10132,6 +10262,12 @@
 						"textHelp": "Headings and body text.",
 						"title": "Colors"
 					},
+					"darkMode": {
+						"title": "Dark mode",
+						"isLightOnly": "Send emails light only",
+						"help": "Emails then go out without dark styles and ask email apps to keep their colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows.",
+						"scope": "Each email can choose for itself in its settings. An email you already saved picks up a change here the next time you save or publish it."
+					},
 					"errors": {
 						"addressTooLong": "The address is too long.",
 						"buttonOutOfRange": "The button radius or padding is out of range.",
@@ -12686,7 +12822,8 @@
 						"draft": "Draft",
 						"scheduled": "Scheduled",
 						"sending": "Sending",
-						"paused": "Paused"
+						"paused": "Paused",
+						"restCancelled": "Rest cancelled"
 					},
 					"tabs": {
 						"bounced": "Bounced ({count})",
@@ -12704,11 +12841,9 @@
 					},
 					"toasts": {
 						"duplicated": "Campaign duplicated successfully",
-						"winnerDeclared": "Variant {variant} declared as winner!",
-						"resumed": "Campaign resumed"
+						"winnerDeclared": "Variant {variant} declared as winner!"
 					},
 					"viewSendDetails": "View send details",
-					"resumeOperation": "Resume campaign",
 					"startedOn": "Started {date}"
 				},
 				"sends": {
@@ -16441,9 +16576,19 @@
 				"action": "Review"
 			},
 			"send_paused": {
-				"chip": "Paused itself",
+				"chip": "Paused",
 				"action": "Review"
 			}
+		},
+		"campaignPause": {
+			"pause": "Pause sending",
+			"resume": "Resume sending",
+			"paused": "Campaign paused",
+			"resumed": "Campaign resumed",
+			"pausedAgain": "Not resumed: the campaign has just paused itself. Check its report first",
+			"nothingLeft": "Nothing is waiting to be sent, so there is nothing to pause",
+			"pauseOperation": "Pause campaign",
+			"resumeOperation": "Resume campaign"
 		},
 		"campaignCapacityRefusal": {
 			"finish": {
@@ -18026,6 +18171,8 @@
 					"forward": "Forward",
 					"labelAs": "Label as…",
 					"move": "Move conversation…",
+					"neverSpam": "Never send sender to Spam…",
+					"notSpam": "Not spam",
 					"print": "Print conversation",
 					"replyAll": "Reply all",
 					"reportSpam": "Report spam",
@@ -18613,7 +18760,7 @@
 				"addressUnsupported": "The mail server used for this send cannot handle addresses with characters outside plain ASCII, such as ü, in the sender or the recipient.",
 				"automationPaused": "Not sent because its automation was paused before the message went out. Resuming the automation does not send it.",
 				"blocklisted": "Skipped because the address is on the blocklist. Owlat does this on its own, so there is nothing to do.",
-				"campaignPaused": "Not sent because the campaign had paused itself and nobody resumed it before the delivery deadline.",
+				"campaignPaused": "Not sent because the campaign was paused and nobody resumed it before the delivery deadline.",
 				"contactDeleted": "Skipped because the contact was deleted before the message went out.",
 				"content": "The provider refused the content of the message, for example as spam. Change the content before you send it again.",
 				"credentials": "The delivery provider refused Owlat's sending credentials or account, so nothing went out through it. Check the settings of the delivery transport.",
@@ -19022,6 +19169,10 @@
 				"brandColors": {
 					"title": "Brand colors",
 					"keywords": "brand colours, colors, colours, primary color, link color, palette, theme color"
+				},
+				"brandDarkMode": {
+					"title": "Dark mode of emails",
+					"keywords": "dark mode, light only email, light mode, color scheme, dark styles, brand kit"
 				},
 				"transactionalSendLimits": {
 					"keywords": "send limit, rate limit, 429, too many requests, recipient limit, daily limit, transactional limit, throttle, cap",

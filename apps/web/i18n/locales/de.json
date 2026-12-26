@@ -1403,16 +1403,41 @@
 				"heldSince": "Angehalten seit {date}",
 				"heldSuspended": "Der Versand ist für diesen Workspace ausgesetzt, deshalb ist diese Kampagne angehalten. Nachrichten, die noch nicht raus sind, gehen raus, sobald der Versand wieder freigegeben ist. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
 				"pausedComplaints": "Diese Kampagne hat sich nach {count} Spam-Beschwerden bei {sent} Nachrichten ({rate}) pausiert. Google und Yahoo verlangen weniger als 0,3 %. Prüfe, ob diese Personen die Mail wirklich wollten, bevor du weitermachst.",
-				"pausedNext": "Nachrichten, die noch nicht raus sind, warten auf dich. Was der Mailserver schon übernommen hat, geht noch raus. Was nach {days} Tagen noch wartet, wird nicht verschickt.",
+				"pausedNext": "Nachrichten, die noch nicht raus sind, warten auf dich. Was der Mailserver schon übernommen hat, geht noch raus, meist innerhalb weniger Minuten, aber später, wenn dein Server noch in der Aufwärmphase ist oder ein Empfängerserver es warten lässt. Setze die Kampagne innerhalb von {days} Tagen fort: Was danach noch wartet, wird womöglich nicht mehr verschickt.",
 				"pausedRefusals": "Diese Kampagne hat sich pausiert, weil {count} von {sent} Nachrichten ({rate}) abgelehnt wurden: Die Adresse gibt es nicht oder sie nimmt keine Mails an. Meist liegt das an einer alten oder importierten Liste. Räum sie auf, bevor du weitermachst.",
 				"pausedSince": "Pausiert seit {date}",
-				"resume": "Versand fortsetzen",
 				"stopped": "Versand am {date} beendet: Der Versand blieb {days} Tage lang ausgesetzt, deshalb haben Empfänger, die diese Kampagne noch nicht erreicht hatte, keine Mail bekommen.",
 				"stoppedAudience": "Versand am {date} beendet: Das Thema oder Segment dieser Kampagne wurde gelöscht oder hat einen Filter, der nicht mehr funktioniert. Deshalb haben Empfänger, die sie noch nicht erreicht hatte, keine Mail bekommen.",
 				"stoppedPaused": "Versand am {date} beendet: Die Kampagne blieb {days} Tage lang pausiert, deshalb haben Empfänger, die sie noch nicht erreicht hatte, keine Mail bekommen.",
 				"title": "Versand angehalten",
 				"titlePaused": "Kampagne hat sich pausiert",
-				"titleStopped": "Versand beendet"
+				"titleStopped": "Versand beendet",
+				"titleManualPause": "Versand pausiert",
+				"pausedBy": "Pausiert von {name} am {date}",
+				"pausedCounts": "{sent} gesendet, {waiting} warten noch.",
+				"pausedCountsAtLeast": "{sent} gesendet, mindestens {waiting} warten noch.",
+				"pausedCounting": "{sent} gesendet. Es wird gezählt, wie viele noch warten.",
+				"pausedInTransit": "{count} weitere liegt schon beim Mailserver. | {count} weitere liegen schon beim Mailserver.",
+				"pausedInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver.",
+				"titleCancelled": "Der Rest wurde abgebrochen",
+				"cancelledCounts": "An {sent} von {total} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} von {total} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
+				"cancelledCounting": "An {sent} Personen gesendet. Es wird noch gezählt, wie viele die Mail nicht bekommen haben.",
+				"cancelledBy": "Abgebrochen von {name} am {date}",
+				"cancelledOn": "Abgebrochen am {date}",
+				"cancelRest": {
+					"action": "Rest abbrechen",
+					"title": "Den Rest dieser Kampagne abbrechen?",
+					"body": "{count} Person, die auf diese Mail wartet, bekommt sie nicht. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen. | {count} Personen, die auf diese Mail warten, bekommen sie nicht. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen.",
+					"bodyAtLeast": "Mindestens {count} Personen, die auf diese Mail warten, bekommen sie nicht. Die genaue Zahl wird noch ermittelt. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen.",
+					"keep": "Pausiert lassen",
+					"operation": "Rest einer Kampagne abbrechen",
+					"done": "Der Rest der Kampagne ist abgebrochen",
+					"notPaused": "Nicht abgebrochen: Die Kampagne wurde fortgesetzt, oder es wartet niemand mehr"
+				},
+				"cancelledCountsAtLeast": "An {sent} Personen gesendet. Mindestens {count} haben die Mail nicht bekommen. Der Rest wird noch gezählt.",
+				"cancelledCountsOnly": "An {sent} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
+				"cancelledInTransit": "{count} weitere liegt schon beim Mailserver und geht noch raus. | {count} weitere liegen schon beim Mailserver und gehen noch raus.",
+				"cancelledInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver und gehen noch raus."
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",
@@ -1439,7 +1464,7 @@
 				"underCounted": "Diese Zielgruppe ist größer, als wir genau zählen konnten, daher kann der Versand länger dauern als hier gezeigt.",
 				"order": "Deine aktivsten Kontakte bekommen die E-Mail zuerst.",
 				"preview": "Wenn du die Kampagne sendest oder planst, kannst du sie über diese Tage verteilen.",
-				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn nicht mehr abbrechen."
+				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn pausieren, aber nicht mehr abbrechen."
 			},
 			"changedSinceLastSend": {
 				"changed": "Geändert seit dem letzten Versand ({time})",
@@ -1470,7 +1495,9 @@
 						"about": "Tag {day} von etwa {totalDays}",
 						"atLeast": "Tag {day} von mindestens {totalDays}",
 						"moreThan": "Tag {day} von mehr als {totalDays}"
-					}
+					},
+					"pausedManual": "Seit {at}",
+					"restCancelled": "Am {at}"
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -1496,6 +1523,53 @@
 					"sent": "Gesendet",
 					"unsubscribed": "Abgemeldet"
 				}
+			},
+			"gmailPromotion": {
+				"add": "Gmail-Angebot hinzufügen",
+				"chooseImage": "Bild auswählen",
+				"code": "Code {code}",
+				"description": "Rabatt",
+				"descriptionHelp": "Höchstens 45 Zeichen. Google beschreibt nur englische Angaben wie \"20% off\" oder \"Free shipping\".",
+				"descriptionPlaceholder": "20% off",
+				"discountCode": "Rabattcode",
+				"discountCodeHelp": "4 bis 20 Buchstaben und Ziffern. Alle bekommen denselben Code.",
+				"edit": "Gmail-Angebot bearbeiten",
+				"ends": "Endet am {date}",
+				"endsAt": "Angebot endet (optional)",
+				"endsBeforeSend": "Das Angebot endet, bevor die Kampagne rausgeht. Gmail zeigt es dann nicht.",
+				"example": "Beispiel. Gmail stellt es auf seine eigene Art dar.",
+				"image": "Bild",
+				"imageHelp": "PNG oder JPEG, etwa 1,91-mal so breit wie hoch, zum Beispiel 1200 x 628.",
+				"imageUnusable": "Gmail kann das Bild dieses Angebots nicht anzeigen. Wähle ein anderes.",
+				"intro": "Zeigt dein Angebot in Gmail neben der E-Mail, im Tab \"Werbung\". Gmail entscheidet selbst, ob es das tut, und muss dich als Absender kennen. Überall sonst sieht deine E-Mail aus wie immer.",
+				"link": "Seite, die das Bild öffnet",
+				"linkHelp": "Dieser Link wird nicht getrackt, Klicks darauf fehlen also in deinem Bericht. Gmail öffnet vielleicht stattdessen die E-Mail.",
+				"logo": "Das Logo kommt aus deinem Markenkit.",
+				"noLogo": "Dein Markenkit hat kein Logo, das Gmail laden kann. Es wird keins mitgeschickt.",
+				"off": "Aus. Zeigt einen Rabatt, einen Code oder ein Bild im Gmail-Tab \"Werbung\".",
+				"problems": {
+					"descriptionTooLong": "Nimm höchstens 45 Zeichen.",
+					"empty": "Gib einen Rabatt, einen Code oder ein Bild an.",
+					"endsBeforeStart": "Das Angebot muss nach dem Beginn enden.",
+					"imageFormat": "Gmail braucht hier ein PNG oder JPEG.",
+					"imageGone": "Dieses Bild ist nicht mehr in der Medienbibliothek.",
+					"imageNotHttps": "Gmail lädt Bilder nur von einer https://-Adresse, und dieses hat keine.",
+					"imageRatio": "Gmail würde dieses Bild beschneiden. Es muss etwa 1,91-mal so breit wie hoch sein.",
+					"imageUnknownSize": "Die Größe dieses Bildes ist nicht bekannt. Lade es noch einmal hoch.",
+					"invalidCode": "Nimm 4 bis 20 Buchstaben von A bis Z und Ziffern.",
+					"invalidDate": "Gib ein gültiges Datum ein.",
+					"invalidLink": "Gib eine vollständige Adresse ein, die mit https:// beginnt.",
+					"linkMissing": "Gib die Seite an, die das Bild öffnet.",
+					"linkTooLong": "Nimm eine Adresse mit höchstens 1000 Zeichen.",
+					"mergeVariable": "Alle bekommen dasselbe Angebot, Variablen gehen hier deshalb nicht."
+				},
+				"remove": "Angebot entfernen",
+				"removeImage": "Bild entfernen",
+				"replaceImage": "Bild ersetzen",
+				"startsAt": "Angebot beginnt (optional)",
+				"timeZone": "In deiner Zeitzone, {zone}.",
+				"title": "Gmail-Angebot",
+				"withImage": "Mit Bild"
 			},
 			"presendChecks": {
 				"acknowledged": "Du hast diese Warnungen geprüft.",
@@ -2950,7 +3024,8 @@
 					"failed": "Fehlgeschlagen",
 					"opened": "Geöffnet",
 					"queued": "In Warteschlange",
-					"sent": "Gesendet"
+					"sent": "Gesendet",
+					"cancelled": "Abgebrochen"
 				},
 				"notReached": "Noch nicht erreicht",
 				"opensTotal": "{count} Öffnungen insgesamt",
@@ -3023,7 +3098,8 @@
 					"delivered": "Zugestellt",
 					"opened": "Geöffnet",
 					"queued": "In Warteschlange",
-					"sent": "Gesendet"
+					"sent": "Gesendet",
+					"cancelled": "Abgebrochen"
 				}
 			}
 		},
@@ -4457,7 +4533,8 @@
 					"plainText": "der Nur-Text-Version",
 					"previewText": "dem Vorschautext",
 					"subject": "dem Betreff",
-					"unsubscribe": "der Abmelde-Einstellung"
+					"unsubscribe": "der Abmelde-Einstellung",
+					"isLightOnly": "der Dunkelmodus-Einstellung"
 				},
 				"inHistory": "Deine Version ist auch im Versionsverlauf gespeichert.",
 				"restore": "Meine zurückholen",
@@ -4499,6 +4576,15 @@
 				"subjectPlaceholder": "Betreffzeile der E-Mail eingeben",
 				"subtitle": "Betreffzeile und Vorschautext für deine Standardsprache",
 				"title": "Betreff & Vorschautext"
+			},
+			"lightOnlySelect": {
+				"label": "Dunkelmodus",
+				"brandKit": "Wie im Markenkit",
+				"brandKitLight": "Wie im Markenkit (nur hell)",
+				"brandKitDark": "Wie im Markenkit (mit dunklen Farben)",
+				"light": "Nur hell",
+				"dark": "Mit dunklen Farben",
+				"help": "„Nur hell“ verschickt diese E-Mail ohne dunkle Farben und bittet E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows."
 			},
 			"templateCompareModal": {
 				"blockTypes": {
@@ -4543,7 +4629,8 @@
 				"linksNone": "Keine Links geändert.",
 				"meta": {
 					"previewText": "Vorschautext",
-					"subject": "Betreff"
+					"subject": "Betreff",
+					"isLightOnly": "Dunkelmodus"
 				},
 				"parts": {
 					"copy": "Text",
@@ -5525,6 +5612,48 @@
 			"postboxEmojiPicker": {
 				"listLabel": "Emoji"
 			},
+			"neverSpam": {
+				"action": "Nie in den Spam…",
+				"name": "Nie in den Spam",
+				"title": "Diesen Absender nie in den Spam legen",
+				"question": "Möchtest du diese Mail haben? Hol sie aus dem Spam, oder halte den Absender dauerhaft heraus.",
+				"blocked": "Dieser Absender ist blockiert, deshalb landet seine Mail im Spam.",
+				"blockWins": "Mail von {sender} landet nie im Spam, aber dieser Absender ist auch blockiert. Die Blockierung gewinnt.",
+				"trustedHeld": "Mail von {sender} landet nie im Spam, aber nur, wenn sie nachweislich echt und sicher ist.",
+				"trustedEarlier": "Mail von {sender} landet nicht mehr im Spam. Diese Nachricht lag schon hier.",
+				"connected": "Dieses Postfach wird von deinem Anbieter synchronisiert, und der entscheidet, was Spam ist. Markiere den Absender dort als sicher, um ihn dauerhaft aus dem Spam herauszuhalten.",
+				"ownersOnly": "Nur die Owner dieses Postfachs können einen Absender aus dem Spam heraushalten.",
+				"noAddress": "Diese Nachricht hat keine vollständige Absenderadresse, deshalb kann keine Regel den Absender benennen.",
+				"sharedDomain": "Bei dieser Domain kann sich jeder eine Adresse holen, deshalb gilt die Regel nur für diese eine.",
+				"scope": {
+					"address": "Nur diese Adresse",
+					"domain": "Alle Adressen dieser Domain"
+				},
+				"blockGoes": "Dieser Absender ist blockiert. Beim Speichern wird die Blockierung entfernt.",
+				"blockStays": "Dieser Absender ist blockiert, und die Blockierung bleibt. Sie gewinnt gegen diese Regel, bis du sie in deinen Filtern entfernst.",
+				"onlyProven": "Das gilt nur für Mail, die nachweislich vom Absender kommt. Gefälschte oder schädliche Mail landet weiter im Spam.",
+				"needsSender": "Füge eine Von-Bedingung hinzu: „ist gleich“ mit einer vollständigen Adresse oder „Domain ist“ mit einer Domain, die sich nicht alle teilen wie gmail.com.",
+				"hold": {
+					"malware": "Diese Nachricht bleibt im Spam, weil sie Schadsoftware enthält.",
+					"unproven": "Diese Nachricht bleibt im Spam, weil nichts beweist, dass sie von diesem Absender kommt. Die Adresse kann gefälscht sein.",
+					"attachment": "Diese Nachricht bleibt im Spam, weil ein Anhang gefährlich sein könnte.",
+					"quarantined": "Diese Nachricht bleibt im Spam, weil sie bei der Prüfung am Eingang unter Quarantäne gestellt wurde.",
+					"phishing": "Diese Nachricht bleibt im Spam, weil sie Anzeichen von Phishing zeigt, etwa Links, die ihr Ziel verbergen."
+				},
+				"saved": "Mail von {sender} landet ab jetzt nie im Spam.",
+				"savedUnblocked": "Mail von {sender} landet ab jetzt nie im Spam. Die Blockierung dieses Absenders wurde entfernt.",
+				"savedBlocked": "Die Regel für {sender} ist gespeichert, aber eine Blockierung schickt diese Mail weiter in den Spam. Entferne sie in deinen Filtern.",
+				"trustRemoved": "Die Regel, die diesen Absender aus dem Spam herausgehalten hat, wurde entfernt. Wenn du sie wieder willst, lege sie neu an.",
+				"list": {
+					"heading": "Absender, die nie im Spam landen",
+					"empty": "Noch keine Absender. Öffne eine Nachricht im Spam und wähle „Nie in den Spam“.",
+					"wholeDomain": "Ganze Domain",
+					"blocked": {
+						"address": "Auch blockiert, die Blockierung gewinnt",
+						"domain": "Blockierte Adressen landen weiter im Spam"
+					}
+				}
+			},
 			"postboxFilterRuleBuilder": {
 				"actionNeverRuns": "Diese Aktion läuft in einem synchronisierten Postfach nie. „Auf vorhandene E-Mails anwenden“ überspringt „Weiterleiten an…“, „In den Papierkorb verschieben“ und „Verwerfen“.",
 				"connectedNotice": "Dieses Postfach wird von deinem Anbieter synchronisiert, deshalb läuft dieser Filter nicht bei neuer Mail. Er greift nur, wenn du „Auf vorhandene E-Mails anwenden“ nutzt, und das überspringt „Weiterleiten an…“, „In den Papierkorb verschieben“ und „Verwerfen“.",
@@ -5564,6 +5693,7 @@
 				"noConditions": "Noch keine Bedingungen – mindestens eine ist erforderlich.",
 				"ops": {
 					"contains": "enthält",
+					"domainIs": "Domain ist",
 					"equals": "ist gleich",
 					"isTrue": "ist wahr",
 					"matches": "entspricht Regex",
@@ -10132,6 +10262,12 @@
 						"textHelp": "Überschriften und Fließtext.",
 						"title": "Farben"
 					},
+					"darkMode": {
+						"title": "Dunkelmodus",
+						"isLightOnly": "E-Mails nur hell verschicken",
+						"help": "E-Mails gehen dann ohne dunkle Farben raus und bitten E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows.",
+						"scope": "Jede E-Mail kann in ihren Einstellungen etwas anderes festlegen. Eine schon gespeicherte E-Mail übernimmt eine Änderung hier, wenn du sie das nächste Mal speicherst oder veröffentlichst."
+					},
 					"errors": {
 						"addressTooLong": "Die Anschrift ist zu lang.",
 						"buttonOutOfRange": "Eckenradius oder Innenabstand des Buttons liegt außerhalb des Bereichs.",
@@ -12686,7 +12822,8 @@
 						"draft": "Entwurf",
 						"scheduled": "Geplant",
 						"sending": "Wird gesendet",
-						"paused": "Pausiert"
+						"paused": "Pausiert",
+						"restCancelled": "Rest abgebrochen"
 					},
 					"tabs": {
 						"bounced": "Unzustellbar ({count})",
@@ -12704,11 +12841,9 @@
 					},
 					"toasts": {
 						"duplicated": "Kampagne erfolgreich dupliziert",
-						"winnerDeclared": "Variante {variant} wurde als Gewinner festgelegt!",
-						"resumed": "Kampagne wird fortgesetzt"
+						"winnerDeclared": "Variante {variant} wurde als Gewinner festgelegt!"
 					},
 					"viewSendDetails": "Versanddetails ansehen",
-					"resumeOperation": "Kampagne fortsetzen",
 					"startedOn": "Gestartet am {date}"
 				},
 				"sends": {
@@ -16441,9 +16576,19 @@
 				"action": "Prüfen"
 			},
 			"send_paused": {
-				"chip": "Hat sich pausiert",
+				"chip": "Pausiert",
 				"action": "Prüfen"
 			}
+		},
+		"campaignPause": {
+			"pause": "Versand pausieren",
+			"resume": "Versand fortsetzen",
+			"paused": "Kampagne pausiert",
+			"resumed": "Kampagne wird fortgesetzt",
+			"pausedAgain": "Nicht fortgesetzt: Die Kampagne hat sich gerade selbst pausiert. Sieh dir zuerst ihren Bericht an",
+			"nothingLeft": "Es wartet nichts mehr auf den Versand, es gibt nichts zu pausieren",
+			"pauseOperation": "Kampagne pausieren",
+			"resumeOperation": "Kampagne fortsetzen"
 		},
 		"campaignCapacityRefusal": {
 			"finish": {
@@ -18026,6 +18171,8 @@
 					"forward": "Weiterleiten",
 					"labelAs": "Label vergeben…",
 					"move": "Konversation verschieben…",
+					"neverSpam": "Absender nie in den Spam…",
+					"notSpam": "Kein Spam",
 					"print": "Konversation drucken",
 					"replyAll": "Allen antworten",
 					"reportSpam": "Als Spam melden",
@@ -18613,7 +18760,7 @@
 				"addressUnsupported": "Der Mailserver, über den gesendet wurde, kann keine Adressen mit Zeichen außerhalb von einfachem ASCII verarbeiten, etwa ü, weder beim Absender noch beim Empfänger.",
 				"automationPaused": "Nicht verschickt, weil die Automation pausiert wurde, bevor die Nachricht rausging. Wenn du die Automation fortsetzt, wird sie nicht nachgeholt.",
 				"blocklisted": "Übersprungen, weil die Adresse auf der Unterdrückungsliste steht. Das macht Owlat von selbst, du musst nichts tun.",
-				"campaignPaused": "Nicht verschickt, weil sich die Kampagne pausiert hatte und niemand sie vor Ablauf der Zustellfrist fortgesetzt hat.",
+				"campaignPaused": "Nicht verschickt, weil die Kampagne pausiert war und niemand sie vor Ablauf der Zustellfrist fortgesetzt hat.",
 				"contactDeleted": "Übersprungen, weil der Kontakt gelöscht wurde, bevor die Nachricht rausging.",
 				"content": "Der Anbieter hat den Inhalt der Nachricht abgelehnt, zum Beispiel als Spam. Ändere den Inhalt, bevor du sie noch einmal sendest.",
 				"credentials": "Der Zustellanbieter hat die Zugangsdaten oder das Konto von Owlat abgelehnt, deshalb ging nichts über ihn raus. Prüfe die Einstellungen des Versandwegs.",
@@ -19022,6 +19169,10 @@
 				"brandColors": {
 					"title": "Markenfarben",
 					"keywords": "Farben, Markenfarbe, Primärfarbe, Linkfarbe, Palette, brand colors"
+				},
+				"brandDarkMode": {
+					"title": "Dunkelmodus von E-Mails",
+					"keywords": "Dunkelmodus, dark mode, nur hell, heller Modus, Farbschema, dunkle Farben, light only"
 				},
 				"transactionalSendLimits": {
 					"keywords": "versandlimit, ratenbegrenzung, 429, too many requests, empfängerlimit, tageslimit, transaktionslimit, drosselung, send limit, rate limit",

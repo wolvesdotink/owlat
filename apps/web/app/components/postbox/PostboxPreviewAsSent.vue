@@ -23,7 +23,6 @@
 import type { ComposerMode } from '~/composables/postbox/usePostboxCompose';
 import type { EditorBlock } from '@owlat/email-builder';
 import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
-import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import {
 	loadPostboxRenderer,
 	usePostboxChunkWarmup,
@@ -61,6 +60,7 @@ const paneModel = computed({
 	},
 });
 
+const { emailTheme, renderSettings } = useEmailTheme();
 const renderer = shallowRef<Awaited<ReturnType<typeof loadPostboxRenderer>> | null>(null);
 const hasLoadFailed = ref(false);
 async function loadRenderer() {
@@ -92,7 +92,10 @@ const preview = computed(() => {
 			bodyBlocks: props.composerMode === 'full' ? JSON.stringify(props.bodyBlocks) : undefined,
 			subject: props.subject,
 		},
-		currentConversationLinkOrigin() ?? undefined,
+		{
+			assetBaseUrl: renderSettings.value.assetBaseUrl,
+			isLightOnly: emailTheme.value.isLightOnly === true,
+		},
 		(contentId) => urls?.get(contentId)
 	);
 });

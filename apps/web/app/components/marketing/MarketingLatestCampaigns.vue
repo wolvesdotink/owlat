@@ -115,6 +115,9 @@ const qualityIcon: Record<-1 | 0 | 1, IconComponent> = {
 					<span v-if="card.campaign.isPaused" class="text-warning">
 						{{ t('dashboard.campaigns.detail.report.status.paused') }}
 					</span>
+					<span v-else-if="card.campaign.isRestCancelled && card.campaign.isSending">
+						{{ t('dashboard.campaigns.detail.report.status.restCancelled') }}
+					</span>
 					<template v-else-if="card.campaign.isSending">
 						<span class="inline-flex items-center gap-1 text-info">
 							<SpinnerIcon class="w-3 h-3" aria-hidden="true" />
@@ -128,6 +131,9 @@ const qualityIcon: Record<-1 | 0 | 1, IconComponent> = {
 						</span>
 					</template>
 					<template v-else>
+						<template v-if="card.campaign.isRestCancelled"
+							>{{ t('dashboard.campaigns.detail.report.status.restCancelled') }} ·
+						</template>
 						{{
 							t('components.marketing.latest.sentLine', {
 								date: formatShortDate(card.campaign.sentAt),

@@ -5,6 +5,7 @@ import type { SenderPickerHandle } from '~/utils/campaignSenderPicker';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
 import { useCampaignSendCapacity } from '~/composables/campaigns/useCampaignSendCapacity';
 import { useCampaignSendBlocker } from '~/composables/campaigns/useCampaignSendBlocker';
+import CampaignArchiveCard from '~/components/campaigns/edit/ArchiveCard.vue';
 import CampaignContentCard from '~/components/campaigns/edit/ContentCard.vue';
 import CampaignDetailsCard from '~/components/campaigns/edit/DetailsCard.vue';
 import CampaignEditActions from '~/components/campaigns/edit/EditActions.vue';
@@ -21,6 +22,10 @@ const { t, locale } = useI18n();
 // the page's Suspense would otherwise hold the whole page until it arrives.
 const CampaignsTestEmailModal = defineAsyncComponent({
 	loader: () => import('~/components/campaigns/TestEmailModal.vue'),
+	suspensible: false,
+});
+const GmailPromotionCard = defineAsyncComponent({
+	loader: () => import('~/components/campaigns/GmailPromotionCard.vue'),
 	suspensible: false,
 });
 
@@ -352,25 +357,13 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 						:selected-template-id="selectedTemplateId"
 					/>
 
-					<!-- Archive Settings Card -->
-					<div class="card p-6">
-						<div class="flex items-center justify-between gap-4">
-							<div class="min-w-0">
-								<h3 class="text-base font-medium text-text-primary">
-									{{ t('dashboard.campaigns.detail.edit.archive.title') }}
-								</h3>
-								<p class="text-sm text-text-secondary mt-1">
-									{{ t('dashboard.campaigns.detail.edit.archive.description') }}
-								</p>
-							</div>
-							<UiSwitch
-								v-model="archiveEnabled"
-								class="shrink-0"
-								:disabled="isScheduled"
-								:label="t('dashboard.campaigns.detail.edit.archive.switchLabel')"
-							/>
-						</div>
-					</div>
+					<CampaignArchiveCard v-model="archiveEnabled" :disabled="isScheduled" />
+
+					<GmailPromotionCard
+						:campaign-id="campaignId"
+						:start-at="scheduledStartAt"
+						:disabled="isScheduled"
+					/>
 
 					<CampaignScheduleCard
 						v-model:scheduled-date="scheduledDate"

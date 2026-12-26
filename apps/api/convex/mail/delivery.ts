@@ -49,7 +49,7 @@ import {
 	scheduleStagedCapture,
 	stagedCaptureArgs,
 } from './deliveryPipeline/deferredCapture';
-import { mailboxIndexableParts } from './deliveryPipeline/scan';
+import { mailboxIndexableParts, refusesAttachment } from './deliveryPipeline/scan';
 import {
 	dropStagedBlobs,
 	findDuplicateInMailbox,
@@ -162,6 +162,7 @@ export const ingestFromWebhook = internalAction({
 			spamScore: args.spamScore,
 			spamVerdict: args.spamVerdict,
 			virusVerdict: prepared.virusVerdict,
+			isAttachmentRefused: refusesAttachment(prepared.scan),
 			spfResult: args.spfResult,
 			dkimResult: args.dkimResult,
 			dmarcResult: args.dmarcResult,

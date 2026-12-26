@@ -4,13 +4,13 @@
  * action should say.
  *
  * The campaign command center opens on "Needs attention" so the operator sees
- * only campaigns that are actually waiting on them — a send that paused itself, an undecided A/B test, a
+ * only campaigns that are actually waiting on them — a paused send, an undecided A/B test, a
  * stopped/failed send, something held for review, a scheduled start that was
  * refused, or a send that goes out today. Everything else is browsing (All / Drafts / Scheduled / Sent).
  *
  * Precedence (highest first) — a campaign lands in exactly one bucket so the
  * row shows at most one attention chip + at most one inline action:
- *   1. Send paused     — it paused itself; held mail is dropped after four days.
+ *   1. Send paused     — by itself or by a person; held mail is dropped after four days.
  *   2. A/B decision   — the test has run and no winner is picked yet.
  *   3. Needs review    — held in review, or its content was blocked.
  *   4. Didn't start    — a draft again because its scheduled start was refused.
@@ -48,8 +48,9 @@ export interface CampaignAttentionInput {
 	contentBlockReason?: string | null;
 	/** Why the last scheduled start did not happen (the start gate's stored refusal). */
 	startRefusal?: object | null;
-	/** The campaign paused itself on its own complaints or refused addresses. */
+	/** The campaign paused itself, or a person paused it. */
 	sendPause?: object | null;
+	sendCancel?: object | null;
 	/** Injectable clock for deterministic tests. Defaults to `Date.now()`. */
 	now?: number;
 }
@@ -139,7 +140,7 @@ function endOfLocalDay(now: number): number {
 export function classifyCampaignAttention(input: CampaignAttentionInput): CampaignAttention {
 	const now = input.now ?? Date.now();
 
-	// 1. A campaign that paused itself. Before the A/B decision: a winner picked
+	// 1. A paused campaign. Before the A/B decision: a winner picked
 	//    now would not go out until the campaign is resumed.
 	if (input.status === 'sending' && input.sendPause != null) {
 		return needing('send_paused');
@@ -151,6 +152,7 @@ export function classifyCampaignAttention(input: CampaignAttentionInput): Campai
 		input.isABTest === true &&
 		input.abTestStatus === 'testing' &&
 		input.abWinner == null &&
+		input.sendCancel == null &&
 		input.status !== 'draft'
 	) {
 		return needing('ab_decision');

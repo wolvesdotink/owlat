@@ -229,11 +229,19 @@ const PROBES: Record<string, Probe> = {
 		read: ({ t, campaignId }) => t.query(api.campaigns.campaigns.getWithRelations, { campaignId }),
 		shownWhileLive: true,
 	},
+	'campaigns/gmailPromotion.ts:get': {
+		read: ({ t, campaignId }) => t.query(api.campaigns.gmailPromotion.get, { campaignId }),
+		shownWhileLive: true,
+	},
 	'campaigns/sendHold.ts:getCampaignSendHold': {
 		read: ({ t, campaignId }) =>
 			t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId }),
 		// Sending is allowed, so a live campaign answers null too.
 		shownWhileLive: false,
+	},
+	'campaigns/sendPause.ts:getUnsentMail': {
+		read: ({ t, campaignId }) => t.query(api.campaigns.sendPause.getUnsentMail, { campaignId }),
+		shownWhileLive: true,
 	},
 	'campaigns/sendPlanQueries.ts:getCampaignSendPlan': {
 		read: ({ t, campaignId }) =>

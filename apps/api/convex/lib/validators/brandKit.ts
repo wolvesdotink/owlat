@@ -36,6 +36,8 @@ export const brandKitValidator = v.object({
 	buttonRadius: v.optional(v.number()),
 	buttonPaddingX: v.optional(v.number()),
 	buttonPaddingY: v.optional(v.number()),
+	// Emails go out without dark-mode styles unless an email says otherwise.
+	isLightOnly: v.optional(v.boolean()),
 	// Logo files, from the media library. A deleted asset reads as no logo.
 	logoMediaAssetId: v.optional(v.id('mediaAssets')),
 	logoDarkMediaAssetId: v.optional(v.id('mediaAssets')),

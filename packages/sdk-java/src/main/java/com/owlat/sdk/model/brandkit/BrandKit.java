@@ -29,6 +29,32 @@ public class BrandKit {
     private final List<BrandKitSocialLink> footerSocialLinks;
     private final BrandKitLogo logo;
     private final BrandKitLogo logoDark;
+    private final boolean isLightOnly;
+
+    /** A kit without the light-only setting, as releases before it answered. */
+    public BrandKit(
+            boolean configured,
+            String primaryColor,
+            String secondaryColor,
+            String textColor,
+            String backgroundColor,
+            String linkColor,
+            List<String> swatches,
+            String headingFontFamily,
+            String bodyFontFamily,
+            double buttonRadius,
+            double buttonPaddingX,
+            double buttonPaddingY,
+            double baseWidth,
+            String footerCompanyName,
+            String footerAddress,
+            List<BrandKitSocialLink> footerSocialLinks,
+            BrandKitLogo logo,
+            BrandKitLogo logoDark) {
+        this(configured, primaryColor, secondaryColor, textColor, backgroundColor, linkColor, swatches,
+                headingFontFamily, bodyFontFamily, buttonRadius, buttonPaddingX, buttonPaddingY, baseWidth,
+                footerCompanyName, footerAddress, footerSocialLinks, logo, logoDark, false);
+    }
 
     @JsonCreator
     public BrandKit(
@@ -49,7 +75,8 @@ public class BrandKit {
             @JsonProperty("footerAddress") String footerAddress,
             @JsonProperty("footerSocialLinks") List<BrandKitSocialLink> footerSocialLinks,
             @JsonProperty("logo") BrandKitLogo logo,
-            @JsonProperty("logoDark") BrandKitLogo logoDark) {
+            @JsonProperty("logoDark") BrandKitLogo logoDark,
+            @JsonProperty("isLightOnly") boolean isLightOnly) {
         this.configured = configured;
         this.primaryColor = primaryColor;
         this.secondaryColor = secondaryColor;
@@ -68,6 +95,7 @@ public class BrandKit {
         this.footerSocialLinks = footerSocialLinks;
         this.logo = logo;
         this.logoDark = logoDark;
+        this.isLightOnly = isLightOnly;
     }
 
     /** False until the kit is saved once, in the dashboard or through the API. */
@@ -134,6 +162,12 @@ public class BrandKit {
     /** Email content width in pixels. */
     public double getBaseWidth() {
         return baseWidth;
+    }
+
+    /** Whether emails go out without dark-mode styles, unless an email chooses otherwise. */
+    @JsonProperty("isLightOnly")
+    public boolean isLightOnly() {
+        return isLightOnly;
     }
 
     /** The company name above the postal address in the footer. */

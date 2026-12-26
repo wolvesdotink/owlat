@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	filtersOnNewMail,
 	isFilterActionAvailable,
+	neverSpamSenderOf,
 	type FilterActionType,
 } from '../usePostboxFilters';
 
@@ -47,6 +48,7 @@ describe('which filter actions can take effect, per mailbox', () => {
 		'forward',
 		'delete',
 		'discard',
+		'neverSpam',
 	];
 
 	it('offers every action on a hosted mailbox', () => {
@@ -67,6 +69,35 @@ describe('which filter actions can take effect, per mailbox', () => {
 				'markFlagged',
 				'pinToSection',
 			]);
+		}
+	});
+});
+
+describe('neverSpamSenderOf', () => {
+	const rule = {
+		isEnabled: true,
+		conditions: [{ field: 'from', op: 'equals', value: 'news@shop.example' }],
+		actions: [{ type: 'neverSpam' }],
+	};
+
+	it('names the sender of a filter that does nothing but keep them out of Spam', () => {
+		expect(neverSpamSenderOf(rule)).toEqual({ scope: 'address', value: 'news@shop.example' });
+		expect(
+			neverSpamSenderOf({
+				...rule,
+				conditions: [{ field: 'from', op: 'domainIs', value: 'shop.example' }],
+			})
+		).toEqual({ scope: 'domain', value: 'shop.example' });
+	});
+
+	it('leaves a filter that is off or does more to the filter list', () => {
+		for (const other of [
+			{ ...rule, isEnabled: false },
+			{ ...rule, actions: [...rule.actions, { type: 'markRead' }] },
+			{ ...rule, actions: [{ type: 'markRead' }] },
+			{ ...rule, conditions: [...rule.conditions, ...rule.conditions] },
+		]) {
+			expect(neverSpamSenderOf(other)).toBeNull();
 		}
 	});
 });

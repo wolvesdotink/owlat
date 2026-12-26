@@ -43,14 +43,29 @@ export const campaignSchema = z.strictObject({
 			reason: z.enum(CAMPAIGN_PAUSE_REASONS),
 			pausedAt: isoTimestamp,
 			sent: z.number().int().meta({
-				description: 'Mail sent when it paused, since the start or since it was last resumed.',
+				description:
+					'Mail sent when it paused. For a pause on its own numbers, counted since it was last resumed.',
 			}),
-			count: z.number().int().meta({ description: 'Complaints or refused addresses among it.' }),
+			count: z.number().int().meta({
+				description: 'Complaints or refused addresses among it; 0 when a person paused it.',
+			}),
 		})
 		.nullable()
 		.meta({
 			description:
-				'Set while a sending campaign has paused itself, because too many recipients reported it as spam or too many addresses were refused. A person resumes it in the app.',
+				'Set while a sending campaign is paused: by itself, because too many recipients reported it as spam or too many addresses were refused, or by a person (`manual`). A person resumes it in the app.',
+		}),
+	restCancelled: z
+		.strictObject({
+			cancelledAt: isoTimestamp,
+			notSent: z.number().int().nullable().meta({
+				description: 'How many recipients did not get the mail, or null while they are counted.',
+			}),
+		})
+		.nullable()
+		.meta({
+			description:
+				'Set when a person cancelled the rest of the campaign while it was being sent. The status is `sending` until the last mail is settled, then `sent`. A campaign cancelled before it started has the status `cancelled` instead.',
 		}),
 	templateId: z.string().nullable(),
 	subject: z

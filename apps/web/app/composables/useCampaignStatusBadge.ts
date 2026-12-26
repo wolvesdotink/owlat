@@ -52,8 +52,16 @@ const STATUS_BADGES: Record<CampaignStatus, CampaignStatusBadge> = {
 	},
 };
 
+/** Such a campaign ends as `sent`, but a plain "Sent" would say that everyone got it. */
+const REST_CANCELLED_BADGE: CampaignStatusBadge = {
+	color: 'bg-text-tertiary/10 text-text-secondary',
+	icon: CircleCloseIcon,
+	label: 'dashboard.campaigns.detail.report.status.restCancelled',
+};
+
 export function useCampaignStatusBadge() {
-	const getStatusBadge = (status: CampaignStatus): CampaignStatusBadge => STATUS_BADGES[status];
+	const getStatusBadge = (status: CampaignStatus, sendCancel?: object): CampaignStatusBadge =>
+		sendCancel ? REST_CANCELLED_BADGE : STATUS_BADGES[status];
 
 	return { getStatusBadge };
 }

@@ -161,6 +161,7 @@ export async function openSendJob(
 		holdStartedAt: undefined,
 		holdExpiredAt: undefined,
 		audienceLostAt: undefined,
+		unreached: undefined,
 		updatedAt: now,
 	};
 	const existing = await ctx.db

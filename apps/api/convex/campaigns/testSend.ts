@@ -16,6 +16,7 @@ import { getOptional } from '../lib/env';
 import { formatFromAddress } from '../lib/emailProviders/domainVerification';
 import { senderNotAllowedMessage } from './senders';
 import { assertRepeatsFit, sampleRequestData } from './testSendContent';
+import { loadPromotionMarkup } from './gmailPromotion';
 import { assertCampaignsEnabledInAction } from './_helpers';
 import { isValidEmail } from '../lib/inputGuards';
 import {
@@ -175,6 +176,7 @@ export const sendTestEmail = authedAction({
 			},
 			sampleContact: testContact,
 			...(await marketingPreview(ctx, langContent.resolvedLanguage)),
+			gmailPromotionMarkup: await loadPromotionMarkup(ctx, campaign),
 		});
 
 		// Add test email indicator with language info
@@ -220,6 +222,8 @@ export const sendTestEmailFromTemplate = authedAction({
 		subject: v.string(),
 		// Omitted, the stored preview text of the email.
 		previewText: v.optional(v.string()),
+		// Omitted, the stored light-only choice of the email; null follows the brand kit.
+		isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 		// The author's own text/plain body; omitted or empty, the generated one.
 		plainTextOverride: v.optional(v.string()),
 		testEmails: v.array(v.string()),
@@ -275,6 +279,7 @@ export const sendTestEmailFromTemplate = authedAction({
 			content: args.content,
 			subject: args.subject,
 			previewText: args.previewText,
+			isLightOnly: args.isLightOnly,
 			plainTextOverride: args.plainTextOverride,
 		});
 		const template = {

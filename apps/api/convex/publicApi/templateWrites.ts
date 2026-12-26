@@ -172,7 +172,12 @@ export async function editStoredBlocks(
 
 	const check = checkContent(
 		edit.blocks,
-		{ variableType, language: row.defaultLanguage, previewText: row.previewText },
+		{
+			variableType,
+			language: row.defaultLanguage,
+			previewText: row.previewText,
+			isLightOnly: row.isLightOnly,
+		},
 		await loadEmailTheme(ctx)
 	);
 	const refusal =

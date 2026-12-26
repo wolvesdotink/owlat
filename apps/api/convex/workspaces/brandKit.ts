@@ -220,6 +220,7 @@ export async function writeBrandKit(
 		buttonRadius: normalized.buttonRadius,
 		buttonPaddingX: normalized.buttonPaddingX,
 		buttonPaddingY: normalized.buttonPaddingY,
+		isLightOnly: normalized.isLightOnly,
 		footerCompanyName: normalized.footerCompanyName,
 		footerAddress: normalized.footerAddress,
 		footerSocialLinks: normalized.footerSocialLinks,
@@ -259,6 +260,8 @@ export const update = authedMutation({
 		buttonPaddingX: v.number(),
 		buttonPaddingY: v.number(),
 		baseWidth: v.number(),
+		// Left out by a page of the previous release, which keeps the stored value.
+		isLightOnly: v.optional(v.boolean()),
 		footerCompanyName: v.string(),
 		footerAddress: v.string(),
 		footerSocialLinks: v.array(v.object({ platform: socialPlatformValidator, url: v.string() })),
@@ -270,7 +273,8 @@ export const update = authedMutation({
 			hasPermission(session.role, 'settings:manage'),
 			'Only owners and admins can change the brand kit'
 		);
-		await writeBrandKit(ctx, args, session.userId);
+		const isLightOnly = args.isLightOnly ?? (await loadBrandKit(ctx)).design.isLightOnly;
+		await writeBrandKit(ctx, { ...args, isLightOnly }, session.userId);
 		return null;
 	},
 });

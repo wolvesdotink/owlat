@@ -626,6 +626,29 @@ describe('the default colours in dark mode', () => {
 	});
 });
 
+describe('a light-only email in dark mode', () => {
+	// Left out: clients that recolour every email by themselves.
+	it.each<TargetClient>(['appleMail', 'samsungMail', 'fastmail', 'thunderbird'])(
+		'shows its light colours in %s',
+		async (client) => {
+			for (const [type, defaults] of Object.entries(DEFAULT_BLOCKS)) {
+				const blocks = defaults();
+				const shown = async (colorScheme: 'light' | 'dark') => {
+					const page = await showEmail(
+						blocks,
+						client,
+						DESKTOP_WIDTH,
+						{ isLightOnly: true },
+						{ colorScheme }
+					);
+					return { page: getComputedStyle(page.body).backgroundColor, texts: textContrasts(page) };
+				};
+				expect(await shown('dark'), type).toEqual(await shown('light'));
+			}
+		}
+	);
+});
+
 describe.each(Object.entries(CASES))('%s', (_name, layout) => {
 	const { blocks, options, desktop, phone = desktop, fills, fillsByImportant } = layout;
 	const { noQueries = phone, noCalc = noQueries, noCalcNarrow = noCalc } = layout;

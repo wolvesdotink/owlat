@@ -77,8 +77,10 @@ function campaignStatus(c: {
 	contentBlockReason?: string;
 	/** A scheduled start that did not happen; the campaign is a draft again. */
 	startRefusal?: unknown;
-	/** The campaign paused itself while sending. */
+	/** The campaign paused itself, or a person paused it, while sending. */
 	sendPause?: unknown;
+	/** A person cancelled what it had not sent; nothing is left to decide. */
+	sendCancel?: unknown;
 	isABTest?: boolean;
 	abTestStatus?: string;
 	abWinner?: string;
@@ -87,8 +89,9 @@ function campaignStatus(c: {
 		return 'needs_review';
 	if (c.startRefusal && c.status === 'draft') return 'needs_review';
 	if (c.sendPause && c.status === 'sending') return 'needs_review';
-	if (c.isABTest && c.abTestStatus === 'testing' && !c.abWinner) return 'needs_review';
-	if (c.status === 'sending') return 'running';
+	if (c.isABTest && c.abTestStatus === 'testing' && !c.abWinner && !c.sendCancel)
+		return 'needs_review';
+	if (c.status === 'sending') return c.sendCancel ? null : 'running';
 	if (c.status === 'scheduled') return 'scheduled';
 	if (c.status === 'sent' && c.sentAt && nowRef.value - c.sentAt < RESULTS_WINDOW_MS)
 		return 'results_in';

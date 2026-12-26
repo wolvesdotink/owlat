@@ -1,8 +1,8 @@
 /**
- * Campaign pause guard (module): a campaign that is still sending pauses itself
- * once its own complaints or refused addresses pass a line. A bad campaign
- * disappears in the organization's 30-day numbers when enough other mail goes
- * out, so it is judged on its own mail.
+ * Campaign pause guard (module): what a pause is, and how a campaign that is
+ * still sending pauses itself once its own complaints or refused addresses pass
+ * a line. A bad campaign disappears in the organization's 30-day numbers when
+ * enough other mail goes out, so it is judged on its own mail.
  *
  * What counts is what counts for a suspension: complaints, and permanent
  * refusals of the address, not of our IP or domain. The lines are in
@@ -14,19 +14,21 @@
  * It holds what is still in Owlat's queue. Mail the MTA or a relay has already
  * taken still goes out.
  *
- * Not a Convex function module; the resume is `sendPause.ts`.
+ * Not a Convex function module; a person pauses and resumes in `sendPause.ts`.
  */
 
 import {
 	CAMPAIGN_COMPLAINT_POLICY,
 	CAMPAIGN_REFUSAL_POLICY,
 } from '@owlat/shared/deliverabilityPolicy';
-import type { MutationCtx } from '../_generated/server';
+import { internal } from '../_generated/api';
+import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { recordAuditLog } from '../lib/auditLog';
 import type { CampaignPauseReason } from '../lib/validators/campaigns';
 import { scheduleMarketingNotice } from '../marketing/noticeEvents';
 import { readSendJob } from './sendJob';
+import { isSendPrepared } from './sendPlanning';
 import { testFractionForSplit } from './sendVariantSplit';
 import { bumpCampaignStats } from './statShards';
 
@@ -56,7 +58,7 @@ export interface CampaignPauseStats {
 export function decideCampaignPause(
 	stats: CampaignPauseStats,
 	resume: SendResume | undefined
-): { reason: CampaignPauseReason; sent: number; count: number } | null {
+): { reason: Exclude<CampaignPauseReason, 'manual'>; sent: number; count: number } | null {
 	const sent = stats.statsSent - (resume?.sent ?? 0);
 	const complained = stats.statsComplained - (resume?.complained ?? 0);
 	const refused = stats.statsAddressRefused - (resume?.refused ?? 0);
@@ -77,35 +79,54 @@ export function decideCampaignPause(
 	return null;
 }
 
-/**
- * Whether a pause would hold anything: recipients the walk has not reached, the
- * rest of an A/B test's audience, or queued mail no transport has taken. Without
- * any of them the campaign is only waiting for answers, and calling it paused
- * would be untrue.
- */
-async function hasMailToHold(ctx: MutationCtx, campaign: Doc<'campaigns'>): Promise<boolean> {
-	const isRemainderWaiting =
-		campaign.isABTest &&
-		campaign.abTestStatus !== 'winner_selected' &&
-		testFractionForSplit(campaign.abTestConfig?.splitPercentage ?? 0) < 1;
-	if (isRemainderWaiting) return true;
-	if ((await readSendJob(ctx, campaign._id))?.phase === 'resolving') return true;
+/** Whether a queued send of the campaign has been taken by no transport yet. */
+export async function hasQueuedMail(ctx: QueryCtx, campaignId: Id<'campaigns'>): Promise<boolean> {
 	const waiting = await ctx.db
 		.query('emailSends')
 		.withIndex('by_campaign_and_status_and_provider', (q) =>
-			q.eq('campaignId', campaign._id).eq('status', 'queued').eq('providerMessageId', undefined)
+			q.eq('campaignId', campaignId).eq('status', 'queued').eq('providerMessageId', undefined)
 		)
 		.first();
 	return waiting !== null;
 }
 
-/** Pause a sending campaign whose summed counters crossed a line, and say so. */
+/**
+ * Whether a pause would hold anything: a send that is still being prepared,
+ * recipients the walk has not reached, the rest of an A/B test's audience, or
+ * queued mail no transport has taken. Without any of them the campaign is only
+ * waiting for answers, and calling it paused would be untrue. The same goes for
+ * a send that a hold ended for good: nothing could resume it.
+ */
+export async function hasMailToHold(
+	ctx: MutationCtx,
+	campaign: Doc<'campaigns'>
+): Promise<boolean> {
+	if (campaign.sendCancel) return false;
+	const job = await readSendJob(ctx, campaign._id);
+	if (job?.holdExpiredAt !== undefined) return false;
+	// Picking the winner only schedules its walk: until that opens, the job is
+	// still the test's.
+	const isRemainderWaiting =
+		campaign.isABTest &&
+		(campaign.abTestStatus !== 'winner_selected' || job?.variantMode === 'ab_test') &&
+		testFractionForSplit(campaign.abTestConfig?.splitPercentage ?? 0) < 1;
+	if (isRemainderWaiting) return true;
+	if (!isSendPrepared(campaign, job) || job?.phase === 'resolving') return true;
+	return await hasQueuedMail(ctx, campaign._id);
+}
+
+/**
+ * Pause a sending campaign whose summed counters crossed a line, and say so. It
+ * takes over a person's pause: complaints arrive for hours after the mail, and
+ * whoever resumes has to see that the line was crossed meanwhile.
+ */
 export async function pauseCampaignOverLine(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>,
 	stats: CampaignPauseStats
 ): Promise<void> {
-	if (campaign.status !== 'sending' || campaign.sendPause) return;
+	if (campaign.status !== 'sending') return;
+	if (campaign.sendPause && campaign.sendPause.reason !== 'manual') return;
 	const crossed = decideCampaignPause(stats, campaign.sendResume);
 	if (!crossed || !(await hasMailToHold(ctx, campaign))) return;
 
@@ -114,6 +135,7 @@ export async function pauseCampaignOverLine(
 		sendPause: { ...crossed, pausedAt },
 		updatedAt: pausedAt,
 	});
+	await startUnreachedCount(ctx, campaign._id);
 	await recordAuditLog(ctx, {
 		userId: PAUSE_GUARD_USER,
 		action: 'campaign.send_paused',
@@ -149,4 +171,36 @@ export async function recordPauseFeedback(
 	const resume = campaign?.status === 'sending' ? campaign.sendResume : undefined;
 	if (!resume || sentAt === undefined || sentAt > resume.resumedAt) return;
 	await ctx.db.patch(campaignId, { sendResume: { ...resume, [kind]: resume[kind] + 1 } });
+}
+
+/**
+ * Start counting whom a pause keeps waiting (`unreachedCount.ts`), unless this
+ * pause already does. A walk that is over has a row for every recipient; an A/B
+ * test's walk leaves the rest of the audience to the winner's, so once it is over
+ * the count is of that rest alone. Which of these it is has to be read now: a
+ * cancel ends the walk while the count runs.
+ */
+export async function startUnreachedCount(
+	ctx: MutationCtx,
+	campaignId: Id<'campaigns'>
+): Promise<void> {
+	const job = await readSendJob(ctx, campaignId);
+	if (!job || job.unreached) return;
+	const isWalkOver = job.phase === 'done';
+	const isRemainderOnly =
+		job.variantMode === 'ab_winner' || (job.variantMode === 'ab_test' && isWalkOver);
+	const startedAt = Date.now();
+	await ctx.db.patch(job._id, {
+		unreached: {
+			startedAt,
+			cursor: '',
+			count: 0,
+			isComplete: isWalkOver && job.variantMode !== 'ab_test',
+			...(isRemainderOnly ? { isRemainderOnly } : {}),
+		},
+	});
+	await ctx.scheduler.runAfter(0, internal.campaigns.unreachedCount.countPage, {
+		campaignId,
+		startedAt,
+	});
 }

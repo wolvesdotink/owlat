@@ -53,6 +53,8 @@ export interface BrandKit {
 	buttonPaddingY: number;
 	/** Email content width in pixels. */
 	baseWidth: number;
+	/** Whether emails go out without dark-mode styles. An email can choose otherwise. */
+	isLightOnly: boolean;
 	/** The company name above the postal address in the footer. */
 	footerCompanyName: string;
 	/** The postal address in the footer, one line per line. */
@@ -81,6 +83,7 @@ export interface BrandKitInput {
 	buttonPaddingX?: number;
 	buttonPaddingY?: number;
 	baseWidth?: number;
+	isLightOnly?: boolean;
 	footerCompanyName?: string;
 	footerAddress?: string;
 	footerSocialLinks?: BrandKitSocialLink[];

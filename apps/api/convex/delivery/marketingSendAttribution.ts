@@ -68,6 +68,9 @@ function latestByDispatch<T extends Doc<'emailSends'> | Doc<'transactionalSends'
 	);
 }
 
+/** The statuses of a send no transport has taken, or none of them delivered. */
+const UNSENT_STATUSES: ReadonlySet<string> = new Set(['queued', 'failed', 'cancelled']);
+
 /**
  * Whether a transport has actually been handed this send.
  *
@@ -77,14 +80,14 @@ function latestByDispatch<T extends Doc<'emailSends'> | Doc<'transactionalSends'
  * transaction — up to a day later on the timezone path. Attributing an
  * unsubscribe to one would stamp an undispatched row, record nothing (it has no
  * assignment yet), and — because the stamp is the uniqueness gate — permanently
- * hide the delivered send that actually produced the signal. `failed` never
- * reached a receiver either.
+ * hide the delivered send that actually produced the signal. `failed` and
+ * `cancelled` never reached a receiver either.
  *
  * Both witnesses are checked because the `sent` transition writes them together
  * (`reduceSent`); either one alone is enough to say a transport has it.
  */
 function reachedATransport(send: Doc<'emailSends'> | Doc<'transactionalSends'>): boolean {
-	return send.sentAt !== undefined || (send.status !== 'queued' && send.status !== 'failed');
+	return send.sentAt !== undefined || !UNSENT_STATUSES.has(send.status);
 }
 
 /** The last-dispatched campaign send this contact received. */

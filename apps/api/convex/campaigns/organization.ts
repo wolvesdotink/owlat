@@ -66,6 +66,7 @@ type AttentionCandidate = Pick<
 	| 'startHold'
 	| 'startRefusal'
 	| 'sendPause'
+	| 'sendCancel'
 	| 'updatedAt'
 	| 'statsSent'
 	| 'statsDelivered'
@@ -90,6 +91,7 @@ function projectCandidate(c: Doc<'campaigns'>): AttentionCandidate {
 		startHold: c.startHold,
 		startRefusal: c.startRefusal,
 		sendPause: c.sendPause,
+		sendCancel: c.sendCancel,
 		updatedAt: c.updatedAt,
 		statsSent: c.statsSent,
 		statsDelivered: c.statsDelivered,

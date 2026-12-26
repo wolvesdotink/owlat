@@ -186,6 +186,33 @@ describe('sendTestEmail', () => {
 		});
 	});
 
+	it('carries the Gmail promotion a recipient gets', async () => {
+		const { t, campaignId } = await setup();
+		await t.run(async (ctx) => {
+			const campaign = (await ctx.db.get(campaignId))!;
+			await ctx.db.patch(campaign.emailTemplateId!, {
+				htmlContent: '<html><head></head><body>Hi</body></html>',
+			});
+			await ctx.db.patch(campaignId, {
+				gmailPromotion: { description: '20% off', timeZone: 'UTC' },
+			});
+		});
+		const { transactionalEmailPool } = await import('../delivery/workpool');
+		const enqueueAction = vi.mocked(transactionalEmailPool.enqueueAction);
+		enqueueAction.mockClear();
+
+		await t.action(api.campaigns.testSend.sendTestEmail, {
+			campaignId,
+			testEmail: 'ann@example.com',
+		});
+
+		expect(enqueueAction.mock.calls[0]?.[2]).toMatchObject({
+			envelopeInput: {
+				template: { htmlContent: expect.stringMatching(/"description":"20% off".*<\/head>/) },
+			},
+		});
+	});
+
 	it('shows what recipients get: the footer with the postal address and the one-click pair, acting on nobody', async () => {
 		vi.stubEnv('SITE_URL', 'https://app.example.com');
 		vi.stubEnv('CONVEX_SITE_URL', 'https://convex.example.com');
@@ -352,6 +379,7 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 					content: JSON.stringify([textBlock('b1', '<p>Saved text</p>')]),
 					previewText: 'Preview for {{firstName}}',
 					defaultLanguage: 'ar',
+					isLightOnly: true,
 				})
 			);
 		});
@@ -380,6 +408,7 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		expect(sent.plainTextContent).toBe(personalized(saved.plainTextContent!));
 		expect(sent.htmlContent).toContain('Hi Sam');
 		expect(sent.htmlContent).toContain('dir="rtl"');
+		expect(sent.htmlContent).toContain('content="light only"');
 		expect(sent.htmlContent).not.toContain('onerror');
 	});
 

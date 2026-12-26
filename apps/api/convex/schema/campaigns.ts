@@ -3,14 +3,17 @@ import { v } from 'convex/values';
 import { softDeleteFields } from '../lib/validators/softDelete';
 import { abTestConfigValidator, campaignStatusValidator } from '../lib/convexValidators';
 import { audienceValidator } from '../campaigns/audience';
-import { sendStatusValidator, abVariantValidator } from '../lib/literalValidators';
+import { campaignSendStatusValidator, abVariantValidator } from '../lib/literalValidators';
 import {
+	campaignSendCancelValidator,
 	campaignSendPauseValidator,
 	campaignSendResumeValidator,
 	campaignShardedStatFields,
 	campaignStartHoldValidator,
 	campaignStartRefusalValidator,
+	campaignUnreachedCountValidator,
 	engagementPassValidator,
+	gmailPromotionValidator,
 } from '../lib/validators/campaigns';
 import { sendTrackingFields } from '../lib/validators/send';
 import {
@@ -143,6 +146,9 @@ const campaignSendJobs = defineTable({
 	// unreadable. Nobody can say who was left, so the report shows this instead of
 	// failed recipients.
 	audienceLostAt: v.optional(v.number()),
+	// Who a pause is keeping waiting without a send row. Set while the campaign is
+	// paused, removed by the resume.
+	unreached: v.optional(campaignUnreachedCountValidator),
 	startedAt: v.number(),
 	updatedAt: v.number(),
 })
@@ -293,6 +299,8 @@ export const campaignTables = {
 		archiveToken: v.optional(v.string()),
 		archiveHtmlContent: v.optional(v.string()),
 		archiveSubject: v.optional(v.string()),
+		// The offer shown on the preview in Gmail's Promotions tab. Absent = off.
+		gmailPromotion: v.optional(gmailPromotionValidator),
 		// Content scanning: reason if content was blocked by scanner
 		contentBlockReason: v.optional(v.string()),
 		// Why the last scheduled start did not happen (the campaign went back to
@@ -300,9 +308,11 @@ export const campaignTables = {
 		startRefusal: v.optional(campaignStartRefusalValidator),
 		// A scheduled start the start gate is waiting on, past its time.
 		startHold: v.optional(campaignStartHoldValidator),
-		// The campaign paused itself while sending; read through `activeSendPause`.
+		// The campaign paused itself, or a person paused it, while sending; read
+		// through `activeSendPause`.
 		sendPause: v.optional(campaignSendPauseValidator),
 		sendResume: v.optional(campaignSendResumeValidator),
+		sendCancel: v.optional(campaignSendCancelValidator),
 		// Denormalized search field: "name subject" for full-text search
 		searchableText: v.optional(v.string()),
 		// Aggregated stats freshness (stats* fields are updated only by the Send
@@ -365,10 +375,11 @@ export const campaignTables = {
 		contactEmail: v.string(),
 		contactFirstName: v.optional(v.string()),
 		contactLastName: v.optional(v.string()),
-		// Current status of this email send. `failed` is a terminal state set
-		// when the workpool reports the action errored — distinct from `bounced`
-		// (provider accepted then receiver rejected). See CONTEXT.md "Send status".
-		status: sendStatusValidator,
+		// `failed` ends a send whose action errored; `bounced` means a provider
+		// accepted it and the receiver refused. See CONTEXT.md "Send status".
+		status: campaignSendStatusValidator,
+		// When the send was withdrawn with the rest of its campaign.
+		cancelledAt: v.optional(v.number()),
 		// Email provider message ID for tracking
 		providerMessageId: v.optional(v.string()),
 		// Highest accepted MTA pre-network routing handoff enqueued for this Send.

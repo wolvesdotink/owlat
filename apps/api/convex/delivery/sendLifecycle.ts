@@ -9,6 +9,7 @@ import {
 	reduceComplained,
 	reduceDelivered,
 	reduceFailed,
+	reduceCancelled,
 	reduceOpened,
 	reduceSent,
 	type EmailSendDoc,
@@ -107,6 +108,7 @@ const transitionInputValidator = v.union(
 		errorMessage: v.string(),
 		errorCode: v.string(),
 	}),
+	v.object({ to: v.literal('cancelled'), at: v.number() }),
 	v.object({ to: v.literal('delivered'), at: v.number() }),
 	v.object({ to: v.literal('opened'), at: v.number(), agent: v.optional(openAgentValidator) }),
 	v.object({
@@ -131,10 +133,14 @@ async function dispatch(
 	ctx: MutationCtx,
 	ref: SendRef,
 	input: TransitionInput,
-	options: { allowQueuedMtaTerminal?: boolean } = {}
+	options: { allowQueuedMtaTerminal?: boolean; isCompletionCheckedByCaller?: boolean } = {}
 ): Promise<TransitionOutcome> {
 	const send = await loadSend(ctx, ref);
 	if (!send) return { ok: false, reason: 'send_not_found' };
+
+	if (input.to === 'cancelled' && ref.kind !== 'campaign') {
+		return { ok: false, reason: 'invalid_for_kind' };
+	}
 
 	const from = send.status as SendStatus;
 	// `lifecycleFor` applies the soft-bounce exception: a soft-bounced row is
@@ -214,6 +220,9 @@ async function dispatch(
 		}
 		case 'failed':
 			result = reduceFailed(send, input, ref);
+			break;
+		case 'cancelled':
+			result = reduceCancelled(send as EmailSendDoc, input);
 			break;
 		case 'delivered': {
 			result = reduceDelivered(send, input);
@@ -313,7 +322,7 @@ async function dispatch(
 
 		// Reconcile at the authoritative lifecycle edge, including terminal MTA
 		// webhooks that arrive after the workpool's intake callback returned.
-		if (ref.kind === 'campaign' && from === 'queued') {
+		if (ref.kind === 'campaign' && from === 'queued' && !options.isCompletionCheckedByCaller) {
 			await ctx.runMutation(internal.campaigns.lifecycle.reconcileCampaignCompletion, {
 				campaignId: (send as EmailSendDoc).campaignId,
 			});
@@ -331,14 +340,17 @@ async function dispatch(
 
 /**
  * `transition` for a commit that is already inside a mutation (the tracking
- * endpoints spend their rate-limit token and record the event in one).
+ * endpoints spend their rate-limit token and record the event in one). A batch
+ * over one campaign's sends passes `isCompletionCheckedByCaller` and checks once
+ * at its end: the check reads the whole campaign row, archived HTML included.
  */
 export async function applySendTransition(
 	ctx: MutationCtx,
 	ref: SendRef,
-	input: TransitionInput
+	input: TransitionInput,
+	options: { isCompletionCheckedByCaller?: boolean } = {}
 ): Promise<TransitionOutcome> {
-	return await dispatch(ctx, ref, input);
+	return await dispatch(ctx, ref, input, options);
 }
 
 // ─── Public mutations ───────────────────────────────────────────────────────

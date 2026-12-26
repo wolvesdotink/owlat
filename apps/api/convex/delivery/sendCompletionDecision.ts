@@ -38,6 +38,8 @@ export type CompletionStep =
 	| { readonly kind: 'none' }
 	/** Terminalize the Send through the lifecycle. */
 	| { readonly kind: 'fail'; readonly errorMessage: string; readonly errorCode: string }
+	/** Withdraw the Send: its campaign was cancelled. */
+	| { readonly kind: 'cancel' }
 	/** Terminalize the MTA Send that holds this provider message id. */
 	| {
 			readonly kind: 'failByProviderMessageId';
@@ -126,7 +128,7 @@ const SUPPRESSED_SEND_FAILURE = {
 		code: 'AUTOMATION_PAUSED',
 	},
 } as const satisfies Record<
-	'blocklist' | MarketingDispatchRefusalReason,
+	'blocklist' | Exclude<MarketingDispatchRefusalReason, 'campaign_cancelled'>,
 	{ message: string; code: string }
 >;
 
@@ -400,6 +402,7 @@ export function planCompletionOutcome(input: {
 		// reflect that this was a deliberate honor-suppression skip (not a
 		// provider failure).
 		case 'suppressed': {
+			if (outcome.reason === 'campaign_cancelled') return plan({ kind: 'cancel' });
 			const refusal = SUPPRESSED_SEND_FAILURE[outcome.reason ?? 'blocklist'];
 			return plan(fail(refusal.message, refusal.code));
 		}

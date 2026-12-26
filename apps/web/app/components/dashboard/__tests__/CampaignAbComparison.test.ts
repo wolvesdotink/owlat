@@ -36,9 +36,9 @@ const variant = (openRate: number, clickRate: number) => ({
 	clickRate,
 });
 
-function mountBlock(stats: AbStats, isSelectingWinner = false) {
+function mountBlock(stats: AbStats, isSelectingWinner = false, isRestCancelled = false) {
 	return mount(CampaignAbComparison, {
-		props: { stats, isSelectingWinner },
+		props: { stats, isSelectingWinner, isRestCancelled },
 		global: { plugins: [createTestI18n()], stubs },
 	});
 }
@@ -64,15 +64,20 @@ describe('CampaignAbComparison', () => {
 	});
 
 	it('shows a Pick winner action only for an undecided manual test', () => {
-		const wrapper = mountBlock({
+		const stats: AbStats = {
 			status: 'testing',
 			winner: undefined,
 			winnerSelectedAt: undefined,
 			config: { testType: 'content', winnerCriteria: 'manual' },
 			variantA: variant(40, 8),
 			variantB: variant(45, 9),
-		});
+		};
+		const wrapper = mountBlock(stats);
 		expect(wrapper.findAll(pickSel)).toHaveLength(2);
+		// Nobody is left to get a winner.
+		const cancelled = mountBlock(stats, false, true);
+		expect(cancelled.findAll(pickSel)).toHaveLength(0);
+		expect(cancelled.text()).not.toContain('Testing in progress');
 	});
 
 	it('emits select-winner with the chosen variant', async () => {

@@ -11,6 +11,8 @@ import { v, type Infer } from 'convex/values';
  * `statsUnsubscribed` is deliberately not here: it is low frequency, off the
  * hot path, and stays a direct counter on the campaign row.
  *
+ * - `statsCancelled`: sends that were still in the queue when a person cancelled
+ *   the rest of the campaign (`campaigns/sendCancel.ts`). In no other counter.
  * - `statsAutomatedOpened`: sends whose pixel was fetched by an automated
  *   client. The fetch never counts into `statsOpened`; a later reader open of
  *   the same send still does, so the two can overlap. Shown next to the opens.
@@ -31,6 +33,7 @@ import { v, type Infer } from 'convex/values';
 export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsSent',
 	'statsFailed',
+	'statsCancelled',
 	'statsDelivered',
 	'statsOpened',
 	'statsAutomatedOpened',
@@ -101,26 +104,70 @@ export const campaignStartHoldValidator = v.object({
 	givesUpAt: v.number(),
 });
 
-/** What a campaign paused itself on. */
+/** Why a campaign is paused: what it paused itself on, or `manual` for a person's pause. */
 export const campaignPauseReasonValidator = v.union(
 	v.literal('complaints'),
-	v.literal('address_refusals')
+	v.literal('address_refusals'),
+	v.literal('manual')
 );
 export type CampaignPauseReason = Infer<typeof campaignPauseReasonValidator>;
 
 /**
  * A sending campaign that paused itself (`campaigns/pauseGuard.ts`), with the
- * numbers it did so on. The campaign stays `sending`; its mail waits until a
- * person resumes it or the hold runs out. It stays on a campaign whose hold ran
- * out, so a walk that ended there can name its cause (`campaignSendHold`).
+ * numbers it did so on, or that a person paused (`campaigns/sendPause.ts`). The
+ * campaign stays `sending`; its mail waits until a person resumes it or the hold
+ * runs out. It stays on a campaign whose hold ran out, so a walk that ended there can name its cause (`campaignSendHold`).
  */
 export const campaignSendPauseValidator = v.object({
 	reason: campaignPauseReasonValidator,
 	pausedAt: v.number(),
-	/** Mail sent when the line was crossed, since the start or the last resume. */
+	/**
+	 * Mail sent when the line was crossed, since the start or the last resume; for
+	 * a person's pause, all mail sent until then.
+	 */
 	sent: v.number(),
-	/** Complaints or refused addresses among it. */
+	/** Complaints or refused addresses among it; 0 for a person's pause. */
 	count: v.number(),
+	/** The person who paused it. Absent when it paused itself. */
+	pausedBy: v.optional(v.string()),
+});
+
+/**
+ * How many recipients a paused campaign has no send for yet, counted a page at
+ * a time (`campaigns/unreachedCount.ts`). Until `isComplete`, `count` is a floor.
+ */
+export const campaignUnreachedCountValidator = v.object({
+	/** Tells the steps of this count from those of an earlier pause. */
+	startedAt: v.number(),
+	cursor: v.string(),
+	count: v.number(),
+	isComplete: v.boolean(),
+	/**
+	 * The audience minus the A/B test's group, because the test group's own walk is
+	 * over. Absent: everyone the campaign has no send for.
+	 */
+	isRemainderOnly: v.optional(v.literal(true)),
+	/**
+	 * Queued mail no transport has taken, counted after the audience. The page
+	 * reads up to a limit of it by itself, which a large campaign passes.
+	 */
+	queued: v.optional(v.object({ cursor: v.string(), count: v.number(), isComplete: v.boolean() })),
+});
+
+/**
+ * A person cancelled the rest of a sending campaign (`campaigns/sendCancel.ts`).
+ * Final: the campaign ends as `sent` and keeps this, so it can say that it did
+ * not go to everyone.
+ */
+export const campaignSendCancelValidator = v.object({
+	cancelledAt: v.number(),
+	cancelledBy: v.string(),
+	/**
+	 * Recipients that never got a send. Absent until they are counted
+	 * (`campaigns/unreachedCount.ts`). Mail that was already queued is counted in
+	 * `statsCancelled`.
+	 */
+	unreached: v.optional(v.number()),
 });
 
 /**
@@ -142,3 +189,20 @@ export const engagementPassValidator = v.union(
 	v.literal('low'),
 	v.literal('everyone')
 );
+
+/**
+ * The offer a campaign shows on its preview in Gmail's Promotions tab
+ * (`campaigns/gmailPromotion.ts`). The picture is kept as the library file and
+ * looked up when the campaign goes out.
+ */
+export const gmailPromotionValidator = v.object({
+	description: v.optional(v.string()),
+	discountCode: v.optional(v.string()),
+	startsAt: v.optional(v.number()),
+	endsAt: v.optional(v.number()),
+	/** IANA zone the dates were entered in: Gmail gets them with its offset. */
+	timeZone: v.string(),
+	image: v.optional(v.object({ mediaAssetId: v.id('mediaAssets'), link: v.string() })),
+});
+
+export type GmailPromotion = Infer<typeof gmailPromotionValidator>;

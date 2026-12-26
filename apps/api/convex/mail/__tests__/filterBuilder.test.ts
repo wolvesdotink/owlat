@@ -11,7 +11,7 @@
 import { convexTest, type TestConvex } from 'convex-test';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import schema from '../../schema';
-import type { Id } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import { api } from '../../_generated/api';
 import { filterConditionsMatch, type EvalMessage } from '../filters';
 import { observingDb } from '../../__tests__/indexRecorder.testlib';
@@ -519,5 +519,68 @@ describe('mail.filterRun', () => {
 		sessionMocks.userId = 'user-B';
 		sessionMocks.role = 'editor';
 		await expect(t.mutation(api.mail.filterRun.start, { filterId })).rejects.toThrow();
+	});
+});
+
+describe('running a never-spam filter over existing mail', () => {
+	const PROVEN = {
+		spamVerdict: 'spam' as const,
+		dmarcResult: 'pass',
+		dkimResult: 'pass',
+		dkimSigningDomain: 'shop.example',
+	};
+
+	async function seedSpam(t: TestConvex<typeof schema>) {
+		const mailboxId = await seedMailbox(t);
+		const inboxId = await seedFolder(t, mailboxId);
+		const spamId = await seedFolder(t, mailboxId, 'spam');
+		const add = async (patch: Partial<Doc<'mailMessages'>>, fromAddress = 'news@shop.example') => {
+			const id = await seedMessage(t, mailboxId, { subject: 'Offer', fromAddress, role: 'spam' });
+			await t.run((ctx) => ctx.db.patch(id, { ...PROVEN, ...patch }));
+			return id;
+		};
+		const run = async () => {
+			const filterId = await t.mutation(api.mail.filters.create, {
+				mailboxId,
+				name: 'shop',
+				conditions: [{ field: 'from', op: 'domainIs', value: 'shop.example' }],
+				actions: [{ type: 'neverSpam' }],
+			});
+			await t.mutation(api.mail.filterRun.start, { filterId });
+			await drainScheduler(t);
+		};
+		const read = (id: Id<'mailMessages'>) => t.run(async (ctx) => (await ctx.db.get(id))!);
+		return { mailboxId, inboxId, spamId, add, run, read };
+	}
+
+	it('brings back what it would have let through, and nothing else', async () => {
+		const t = convexTest(schema, modules);
+		const { inboxId, spamId, add, run, read } = await seedSpam(t);
+		const wanted = await add({});
+		const held = [
+			await add({ dmarcResult: 'fail' }),
+			await add({ dkimSigningDomain: 'evil.example' }),
+			await add({ virusVerdict: 'infected' }),
+			await add({ spamVerdict: 'quarantine' }),
+			await add({ isAttachmentRefused: true }),
+			await add({}, 'news@notshop.example'),
+		];
+		await run();
+		expect(await read(wanted)).toMatchObject({ folderId: inboxId, spamVerdict: 'ham' });
+		for (const id of held) expect((await read(id)).folderId).toBe(spamId);
+	});
+
+	it('leaves the mail of a blocked address in Spam', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId, spamId, add, run, read } = await seedSpam(t);
+		const blocked = await add({});
+		await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'block',
+			conditions: [{ field: 'from', op: 'contains', value: 'news@shop.example' }],
+			actions: [{ type: 'moveToFolder', folderId: spamId }],
+		});
+		await run();
+		expect((await read(blocked)).folderId).toBe(spamId);
 	});
 });

@@ -45,6 +45,7 @@ let pending: Deferred[];
 let navigateTo: ReturnType<typeof vi.fn>;
 let currentRoute: { value: { path: string } };
 let registerMoveBack: ReturnType<typeof vi.fn>;
+const showToast = vi.fn();
 
 function op(label: string, index = 0) {
 	const found = ops[label]?.[index];
@@ -55,6 +56,7 @@ function op(label: string, index = 0) {
 beforeEach(() => {
 	ops = {};
 	pending = [];
+	showToast.mockClear();
 	currentRoute = ref({ path: '/dashboard/postbox/inbox/m2' });
 	navigateTo = vi.fn((path: string) => {
 		currentRoute.value = { path };
@@ -66,7 +68,13 @@ beforeEach(() => {
 	vi.stubGlobal('navigateTo', navigateTo);
 	vi.stubGlobal('usePostboxBulkActions', () => ({ toggle: vi.fn() }));
 	vi.stubGlobal('usePostboxLabels', () => ({ labels: ref([]), setOnMessage: vi.fn() }));
-	vi.stubGlobal('usePostboxFolders', () => ({ folders: ref([]) }));
+	vi.stubGlobal('usePostboxFolders', () => ({
+		folders: ref([
+			{ _id: 'inbox', role: 'inbox' },
+			{ _id: 'spam', role: 'spam' },
+		]),
+	}));
+	vi.stubGlobal('useToast', () => ({ showToast }));
 	vi.stubGlobal('usePostboxTriageUndo', () => ({ registerMoveBack }));
 	vi.stubGlobal('usePostboxSenderShortcuts', () => ({ runSenderShortcut: vi.fn() }));
 	vi.stubGlobal(
@@ -98,12 +106,15 @@ type HostOptions = {
 	thread?: { _id: string; mutedAt?: number; pinnedAt?: number } | null;
 	/** The list's query the reader keeps (`?placement=`). */
 	query?: string;
+	/** The folder the messages are in. */
+	folderId?: string;
 };
 
 /** The open message m2 in a list m1, m2, m3 — plus that list's optimistic hide. */
 async function setup(options: HostOptions = {}) {
 	const { usePostboxReaderActions } = await import('../usePostboxReaderActions');
-	const items = ref([{ _id: 'm1' }, { _id: 'm2' }, { _id: 'm3' }]);
+	const folderId = options.folderId ?? 'inbox';
+	const items = ref(['m1', 'm2', 'm3'].map((_id) => ({ _id, folderId })));
 	const emitted: Array<string | null> = [];
 	const scope: EffectScope = effectScope();
 	const result = scope.run(() => {
@@ -463,5 +474,55 @@ describe('usePostboxReaderActions — a filtered list keeps its filter (read on 
 		expect(navigateTo).toHaveBeenCalledWith('/dashboard/postbox/inbox?placement=digest', {
 			replace: true,
 		});
+	});
+});
+
+describe('usePostboxReaderActions — taking mail out of Spam', () => {
+	const notSpam = () => op('components.postbox.postboxThreadReader.notSpamOperation');
+
+	it('advances from the open message, and undo puts it back in Spam', async () => {
+		const { actions, list } = await setup({ folderRole: 'spam', folderId: 'spam' });
+		actions.runReaderAction('notSpam');
+		expect(notSpam().run).toHaveBeenCalledWith({ messageIds: ['m2'] });
+		expect(navigateTo).toHaveBeenCalledWith('/dashboard/postbox/spam/m3');
+		expect(visibleIds(list)).toEqual(['m1', 'm3']);
+
+		pending[0]!.resolve({ ok: true, result: MOVED } as never);
+		await flush();
+		const undo = registerMoveBack.mock.calls[0]![0] as { kind: string; before: () => unknown };
+		expect(undo.kind).toBe('moved');
+		void undo.before();
+		expect(op('components.postbox.postboxThreadReader.reportSpam').run).toHaveBeenCalledWith({
+			messageIds: ['m2'],
+		});
+	});
+
+	it('keeps the reader open for an older message of the conversation', async () => {
+		const { actions } = await setup({ folderRole: 'spam', folderId: 'spam' });
+		actions.spam.notSpamMessage('m1');
+		expect(notSpam().run).toHaveBeenCalledWith({ messageIds: ['m1'] });
+		expect(navigateTo).not.toHaveBeenCalled();
+	});
+
+	it('does nothing for a message that is not in Spam', async () => {
+		const { actions } = await setup();
+		actions.runReaderAction('notSpam');
+		expect(notSpam().run).not.toHaveBeenCalled();
+	});
+
+	it('opens the dialog about the open message for "never send to Spam"', async () => {
+		const { actions } = await setup({ folderId: 'spam' });
+		actions.runReaderAction('neverSpam');
+		expect(actions.spam.neverSpamMessageId.value).toBe('m2');
+	});
+
+	it('says when a block removed the rule that kept the sender out of Spam', async () => {
+		const { actions } = await setup();
+		for (const isTrustRemoved of [false, true]) {
+			actions.runReaderAction('blockSender');
+			pending.at(-1)!.resolve({ ok: true, result: { isTrustRemoved } } as never);
+			await flush();
+			expect(showToast).toHaveBeenCalledTimes(isTrustRemoved ? 1 : 0);
+		}
 	});
 });

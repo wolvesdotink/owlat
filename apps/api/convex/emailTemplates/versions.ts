@@ -107,12 +107,15 @@ export async function captureTemplateVersion(
 			? await autosaveVersionToReplace(ctx, template._id, userId, now)
 			: null;
 	const continuesBurst = replaced !== null;
-	// The fingerprint leaves out the preview text, but a send record must hold
-	// what went out, so a send whose preview text differs is a new snapshot.
-	const sameSendPreview =
-		trigger !== 'send' || (previous?.previewText ?? '') === (template.previewText ?? '');
+	// The fingerprint leaves out the preview text and the light-only choice, but
+	// a send record must hold what went out, so a send that differs in either is a
+	// new snapshot.
+	const sameSendSettings =
+		trigger !== 'send' ||
+		((previous?.previewText ?? '') === (template.previewText ?? '') &&
+			previous?.isLightOnly === template.isLightOnly);
 	if (
-		sameSendPreview &&
+		sameSendSettings &&
 		!shouldCaptureVersion(previous, { contentHash: fingerprint.contentHash, trigger })
 	) {
 		// A repeated send of unchanged content keeps one row, but the review's
@@ -131,6 +134,7 @@ export async function captureTemplateVersion(
 		name: template.name,
 		subject: template.subject,
 		previewText: template.previewText,
+		isLightOnly: template.isLightOnly,
 		contentBlockVersion: template.contentBlockVersion,
 		contentBytes: fingerprint.contentBytes,
 		contentHash: fingerprint.contentHash,
@@ -247,7 +251,7 @@ export const get = authedQuery({
  * since the last send": the body the template's most recent campaign send
  * started with (captured in that send's preparation commit, whichever campaign
  * it was), when that send started, and whether the template still holds the
- * same body, subject and preview text.
+ * same body, subject, preview text and light-only choice.
  *
  * Null when the history holds no send: the template was never sent, or that
  * snapshot was evicted by the retention cap. The caller says so instead of
@@ -282,7 +286,8 @@ export const latestSend = authedQuery({
 			unchanged:
 				version.content === template.content &&
 				version.subject === template.subject &&
-				(version.previewText ?? '') === (template.previewText ?? ''),
+				(version.previewText ?? '') === (template.previewText ?? '') &&
+				version.isLightOnly === template.isLightOnly,
 		};
 	},
 });

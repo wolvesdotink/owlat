@@ -67,6 +67,22 @@ describe('usePreview', () => {
 		expect(preview.generatedHtml.value).toContain('My Custom Title');
 	});
 
+	it('shows a light-only email the same with the dark preview on', () => {
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Hello')]),
+			theme: computed(() => ({ ...defaultTheme, isLightOnly: true })),
+			variableType: computed(() => 'personalization' as const),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+		});
+		preview.togglePreviewMode();
+		const light = preview.generatedHtml.value;
+		expect(light).not.toContain('prefers-color-scheme');
+
+		preview.previewDarkMode.value = true;
+		preview.regenerateHtml();
+		expect(preview.generatedHtml.value).toBe(light);
+	});
+
 	it('re-renders the open preview when blocks would change via regenerate()', () => {
 		const { canvasBlocks, preview } = setup();
 		preview.togglePreviewMode();

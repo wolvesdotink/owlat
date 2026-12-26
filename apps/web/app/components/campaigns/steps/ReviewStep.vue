@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
 import { api } from '@owlat/api';
 import { isValidEmail } from '@owlat/shared';
 import { needsSendConfirmation, SEND_UNDO_WINDOW_MS } from '~/lib/campaignSend';
 import type { ReviewCampaignData, ReviewSchedule } from '~/lib/campaignCompose';
 import { readStoredBlocks } from '~/lib/presendChecks/blockLocator';
 import type { SendBlocker } from '~/lib/campaignRefusal';
+import { parseScheduledStart } from '~/lib/campaignSchedule';
 import { useCampaignSendBlocker } from '~/composables/campaigns/useCampaignSendBlocker';
 import { useLocalized } from '~/composables/useLocalized';
 import { sendTimingFromCampaign, sendTimingScheduleArgs, type SendTiming } from '~/lib/sendTiming';
@@ -37,6 +39,12 @@ const emit = defineEmits<{
 	editEmail: [schedule: ReviewSchedule | null, blockId?: string];
 }>();
 
+// Loads after the step, whose route is close to its bundle budget.
+const GmailPromotionCard = defineAsyncComponent({
+	loader: () => import('~/components/campaigns/GmailPromotionCard.vue'),
+	suspensible: false,
+});
+
 const router = useRouter();
 const { showToast } = useToast();
 const { t, locale } = useI18n();
@@ -52,6 +60,13 @@ const timing = ref<SendTiming>(
 		useRecipientTimezone: props.initialSchedule?.recipientTimezone,
 		sendTimeOptimization: props.initialSchedule?.optimization,
 	})
+);
+
+/** The planned start, or null for a send right away. */
+const plannedStart = computed(() =>
+	sendOption.value === 'later'
+		? parseScheduledStart(scheduledDate.value, scheduledTime.value, Date.now())
+		: null
 );
 
 const handleEditEmail = (blockId?: string) => {
@@ -348,6 +363,8 @@ const handleAcceptPlan = async () => {
 			@acknowledge="reviewedWarnings = presendSummary.signature"
 			@show-block="handleEditEmail"
 		/>
+
+		<GmailPromotionCard :campaign-id="data.campaignId" :start-at="plannedStart" />
 
 		<!--
 			Test Email Section — ABOVE the send controls, because sending a test is

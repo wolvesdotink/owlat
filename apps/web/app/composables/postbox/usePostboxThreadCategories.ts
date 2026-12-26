@@ -79,11 +79,15 @@ export function usePostboxThreadCategories(args: {
 		collapsed.value = { ...collapsed.value, [key]: !collapsed.value[key] };
 	}
 
+	const { showToast } = useToast();
 	const recategorizeOp = useBackendOperation(api.mail.category.recategorize, {
 		label: () => t('shared.postbox.usePostboxThreadCategories.recategorizeThread'),
 	});
 	async function recategorize(threadId: Id<'mailThreads'>, label: MailCategory) {
-		await recategorizeOp.run({ threadId, label });
+		const outcome = await recategorizeOp.run({ threadId, label });
+		if (outcome.ok && outcome.result?.isTrustRemoved) {
+			showToast(t('components.postbox.neverSpam.trustRemoved'), 'info');
+		}
 	}
 
 	return {

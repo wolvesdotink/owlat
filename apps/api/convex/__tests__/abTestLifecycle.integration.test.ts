@@ -90,6 +90,31 @@ describe('AB test lifecycle — happy path transitions', () => {
 		});
 	});
 
+	it('names no winner once the rest of the campaign was cancelled', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run((ctx) =>
+			ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					status: 'sending',
+					isABTest: true,
+					abTestConfig: VALID_AB_CONFIG,
+					abTestStatus: 'testing',
+					sendCancel: { cancelledAt: Date.now(), cancelledBy: 'user_1' },
+				})
+			)
+		);
+		const outcome = await t.mutation(internal.campaigns.abTestLifecycle.transition, {
+			campaignId,
+			input: { to: 'winner_selected', at: Date.now(), winner: 'B' },
+			userId: 'system:auto_winner',
+		});
+		expect(outcome.ok).toBe(false);
+		const campaign = await t.run((ctx) => ctx.db.get(campaignId));
+		expect(campaign).toMatchObject({ abTestStatus: 'testing' });
+		expect(campaign?.abWinner).toBeUndefined();
+	});
+
 	it('testing → winner_selected writes abWinner, abWinnerSelectedAt, audit', async () => {
 		const t = convexTest(schema, modules);
 		let campaignId: Id<'campaigns'>;

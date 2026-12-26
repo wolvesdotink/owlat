@@ -18,6 +18,8 @@ export const INTENTIONALLY_IDENTICAL_KEYS: readonly string[] = [
 	'components.autonomy.autonomyRuleEditor.categories.support',
 	'components.booking.profile.slug',
 	'components.campaigns.commandRow.abBadge',
+	'components.campaigns.gmailPromotion.code',
+	'components.campaigns.gmailPromotion.descriptionPlaceholder',
 	'components.campaigns.presendChecks.names.links',
 	'components.campaigns.steps.setupStep.optional',
 	'components.channels.channelConfigCard.channels.chat.label',

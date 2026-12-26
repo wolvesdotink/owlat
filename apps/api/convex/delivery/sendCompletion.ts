@@ -122,6 +122,12 @@ export const applyCompletion = internalMutation({
 			case 'fail':
 				await failSend(ctx, sendRef, now, step.errorMessage, step.errorCode);
 				return;
+			case 'cancel':
+				await ctx.runMutation(internal.delivery.sendLifecycle.transition, {
+					send: sendRef,
+					transition: { to: 'cancelled', at: now },
+				});
+				return;
 			case 'failByProviderMessageId':
 				await ctx.runMutation(internal.delivery.sendLifecycle.transitionMtaByProviderMessageId, {
 					isCompletionCall: true,

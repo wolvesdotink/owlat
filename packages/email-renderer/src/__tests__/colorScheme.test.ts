@@ -32,3 +32,86 @@ describe('forceColorScheme', () => {
 		);
 	});
 });
+
+describe('a light-only email', () => {
+	const colored = [
+		{
+			id: 'b-text',
+			type: 'text',
+			content: {
+				html: '<p>Hello <a href="https://example.com">there</a> <mark>now</mark></p>',
+				blockType: 'paragraph',
+				fontSize: 14,
+				textColor: '#374151',
+				backgroundColor: '#eef2ff',
+				darkBackgroundColor: '#1e1b4b',
+				darkTextColor: '#e0e7ff',
+			},
+		},
+		{
+			id: 'b-image',
+			type: 'image',
+			content: {
+				src: 'https://example.com/logo.png',
+				darkSrc: 'https://example.com/logo-dark.png',
+				alt: 'Example',
+				width: 50,
+				align: 'center',
+			},
+		},
+		{
+			id: 'b-container',
+			type: 'container',
+			content: {
+				backgroundColor: '#ffffff',
+				items: [
+					{
+						id: 'b-button',
+						type: 'button',
+						content: {
+							text: 'Open',
+							url: 'https://example.com',
+							backgroundColor: '#c4785a',
+							textColor: '#ffffff',
+							darkBackgroundColor: '#7c2d12',
+						},
+					},
+				],
+			},
+		},
+	] as unknown as Parameters<typeof renderEmailHtml>[0];
+	const render = (options: Parameters<typeof renderEmailHtml>[1]) =>
+		renderEmailHtml(colored, options);
+
+	it('says so and carries no dark style of any client', () => {
+		const dark = render({});
+		for (const trace of ['prefers-color-scheme', 'data-ogsc', 'logo-dark.png', '#1e1b4b']) {
+			expect(dark).toContain(trace);
+		}
+		const light = render({ isLightOnly: true });
+		expect(light).toContain('<meta name="color-scheme" content="light only">');
+		expect(light).toContain('<meta name="supported-color-schemes" content="light only">');
+		expect(light).toContain('color-scheme:light only');
+		expect(light).not.toMatch(
+			/prefers-color-scheme|data-ogs|light dark|logo-dark\.png|#1e1b4b|#e0e7ff|#7c2d12|--dark-/
+		);
+		expect(light).toContain('logo.png');
+		expect(light).toContain('#eef2ff');
+		expect(forceColorScheme(light, 'dark')).toBe(light);
+	});
+
+	it('follows the theme unless the email chooses for itself', () => {
+		const theme = {
+			primaryColor: '#c4785a',
+			fontFamily: 'Arial, sans-serif',
+			backgroundColor: '#ffffff',
+		};
+		const lightTheme = { ...theme, isLightOnly: true };
+		expect(render({ theme: lightTheme })).toBe(render({ theme, isLightOnly: true }));
+		expect(render({ theme: lightTheme, isLightOnly: false })).toBe(render({ theme }));
+	});
+
+	it('stays light in a dark preview', () => {
+		expect(render({ isLightOnly: true, darkMode: true })).toBe(render({ isLightOnly: true }));
+	});
+});

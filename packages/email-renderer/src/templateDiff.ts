@@ -34,6 +34,8 @@ export interface TemplateDiffSide<N extends BlockTreeNode = BlockTreeNode> {
 	blocks: readonly N[];
 	subject?: string;
 	previewText?: string;
+	/** The email's light-only choice; `null` when it follows the brand kit. */
+	isLightOnly?: boolean | null;
 }
 
 export interface BlockChange {
@@ -51,11 +53,9 @@ export interface BlockChange {
 /** A copy or link change inside one Block. `field` is the content path, indices dropped. */
 export type FieldChange = SequenceStep & { blockId: string; blockType: string; field: string };
 
-export interface MetaChange {
-	field: 'subject' | 'previewText';
-	before: string;
-	after: string;
-}
+export type MetaChange =
+	| { field: 'subject' | 'previewText'; before: string; after: string }
+	| { field: 'isLightOnly'; before: boolean | null; after: boolean | null };
 
 export interface TemplateDiff<N extends BlockTreeNode = BlockTreeNode> {
 	/** Nothing the comparison reads differs. */
@@ -246,6 +246,13 @@ export function diffTemplateVersions<N extends BlockTreeNode>(
 		if (was !== undefined && now !== undefined && was !== now) {
 			meta.push({ field, before: was, after: now });
 		}
+	}
+	if (
+		before.isLightOnly !== undefined &&
+		after.isLightOnly !== undefined &&
+		before.isLightOnly !== after.isLightOnly
+	) {
+		meta.push({ field: 'isLightOnly', before: before.isLightOnly, after: after.isLightOnly });
 	}
 
 	return {

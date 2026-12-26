@@ -85,6 +85,10 @@ const designShape = {
 		'Button padding top and bottom.'
 	),
 	baseWidth: pixels('baseWidth', BRAND_BASE_WIDTH_RANGE, 'Email content width.'),
+	isLightOnly: z.boolean({ error: 'isLightOnly must be a boolean' }).meta({
+		description:
+			'Whether emails go out without dark-mode styles, telling mail apps to show them light. A template or transactional email can choose otherwise with its own isLightOnly. Some apps darken mail all the same.',
+	}),
 	footerCompanyName: string('footerCompanyName').meta({
 		description: 'The company name above the postal address in the footer.',
 		maxLength: MAX_BRAND_COMPANY_NAME_LENGTH,

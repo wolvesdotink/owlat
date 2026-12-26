@@ -113,6 +113,8 @@ export type CampaignComposeInput = {
 	// render only when the footer does. See `footer.ts`.
 	footerLanguage?: string;
 	senderAddress?: string;
+	// The campaign's Gmail promotion, added to the head of the finished html.
+	gmailPromotionMarkup?: string;
 	listUnsubscribeHeader?: {
 		listUnsubscribe: string;
 		listUnsubscribePost: string;
@@ -183,6 +185,8 @@ export type TestComposeInput = {
 	// `delivery/testPreviewLinks.ts`). Omitted for a transactional or block
 	// preview, which goes out without either.
 	footer?: FooterContent;
+	/** As on the campaign variant: a test shows what recipients get. */
+	gmailPromotionMarkup?: string;
 	listUnsubscribeHeader?: {
 		listUnsubscribe: string;
 		listUnsubscribePost: string;

@@ -11,10 +11,12 @@ import {
 	type ContentFlag,
 	type UrlReputationCache,
 } from '@owlat/email-scanner';
+import { escapeHtml } from '@owlat/shared/html';
 import type { ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import { getOptional } from '../lib/env';
+import type { GmailPromotion } from '../lib/validators/campaigns';
 import { composeForSend } from '../delivery/sendComposition';
 import type { ArchiveSnapshot } from './archiveQueries';
 import { combineContentScan, type ContentScanVerdict } from './sendPlanning';
@@ -83,21 +85,33 @@ export async function composeArchiveSnapshot(
 }
 
 /**
+ * A Gmail promotion as text and a link, the way a reader sees it. In the mail
+ * it is a script element, which the scanner skips. It goes ahead of the body,
+ * because a scan of a very long email stops before its end.
+ */
+function promotionScanHtml({ description, discountCode, image }: GmailPromotion): string {
+	const text = [description, discountCode].filter(Boolean).join(' ');
+	return `<p>${escapeHtml(text)}</p>${image ? `<a href="${escapeHtml(image.link)}"></a>` : ''}`;
+}
+
+/**
  * The content verdict for what a campaign sends: the scanner's score plus the
  * URL reputation flags. The walker sends each recipient the translation for
  * their language (`sendQueries.getEmailTemplateForLanguage`), so every stored
  * translation is scanned, and its links checked, with the default; the
- * campaign's subject override replaces the subject of each.
+ * campaign's subject override replaces the subject of each. Its Gmail promotion
+ * is scanned with the default: Gmail shows it beside every version.
  */
 export async function scanCampaignContent(
 	ctx: ActionCtx,
-	campaign: Pick<Doc<'campaigns'>, 'subject'>,
+	campaign: Pick<Doc<'campaigns'>, 'subject' | 'gmailPromotion'>,
 	template: Pick<Doc<'emailTemplates'>, 'subject' | 'htmlTranslations'>,
 	htmlContent: string
 ): Promise<ContentScanVerdict> {
+	const promotion = campaign.gmailPromotion ? promotionScanHtml(campaign.gmailPromotion) : '';
 	const base = scanPublishableVariants(
 		template.subject,
-		htmlContent,
+		promotion + htmlContent,
 		template.htmlTranslations,
 		campaign.subject
 	);
@@ -107,7 +121,7 @@ export async function scanCampaignContent(
 	if (safeBrowsingApiKey) {
 		try {
 			const sentHtml = [
-				htmlContent,
+				promotion + htmlContent,
 				...htmlTranslationEntries(template.htmlTranslations).map((entry) => entry.htmlContent),
 			].join('\n');
 			const urlResults = await checkUrlReputation(sentHtml, {

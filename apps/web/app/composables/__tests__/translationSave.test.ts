@@ -18,6 +18,7 @@ import { itemTextKey } from '@owlat/api/translationMerge';
  */
 
 const renderOptions: SharedRenderOptions = {
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: { theme: undefined, assetBaseUrl: undefined },
 };

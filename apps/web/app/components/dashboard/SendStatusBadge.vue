@@ -38,6 +38,7 @@ const STATUS_CONFIG: Record<string, { icon: IconComponent; variant: SendStatusVa
 	clicked: { icon: CursorClickIcon, variant: 'warning' },
 	bounced: { icon: CircleCloseIcon, variant: 'error' },
 	complained: { icon: TriangleWarningIcon, variant: 'error' },
+	cancelled: { icon: CircleCloseIcon, variant: 'neutral' },
 };
 
 const config = computed(
@@ -56,6 +57,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
 	clicked: 'components.dashboard.sendStatusBadge.status.clicked',
 	bounced: 'components.dashboard.sendStatusBadge.status.bounced',
 	complained: 'components.dashboard.sendStatusBadge.status.complained',
+	cancelled: 'components.dashboard.sendStatusBadge.status.cancelled',
 };
 
 const label = computed(() => {

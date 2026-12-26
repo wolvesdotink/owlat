@@ -73,7 +73,8 @@ export type WalkingCampaign = Campaign & {
 /**
  * Does this hop walk? A stale or cancelled walk (another hop finished it, or
  * the row is gone) stops; so does a campaign that left `sending` between hops,
- * whose job is left as it is (the next send wipes it). A campaign without a
+ * whose job is left as it is (the next send wipes it). So does one whose rest a
+ * person cancelled while it is still `sending`. A campaign without a
  * template or From never enqueues, although the pre-flight validated both.
  */
 export function decideHopStart(
@@ -83,7 +84,7 @@ export function decideHopStart(
 	| { readonly kind: 'stop' }
 	| { readonly kind: 'walk'; readonly job: Job; readonly campaign: WalkingCampaign } {
 	if (!job || job.phase !== 'resolving') return { kind: 'stop' };
-	if (!campaign || campaign.status !== 'sending') return { kind: 'stop' };
+	if (!campaign || campaign.status !== 'sending' || campaign.sendCancel) return { kind: 'stop' };
 	if (!campaign.emailTemplateId || !campaign.fromEmail) return { kind: 'stop' };
 	return { kind: 'walk', job, campaign: campaign as WalkingCampaign };
 }
@@ -233,6 +234,8 @@ export interface HopSendContext {
 	readonly listId?: string;
 	/** The brand kit's company name and postal address, for the footer. */
 	readonly senderAddress?: string;
+	/** The campaign's Gmail promotion, for the head of every language and variant. */
+	readonly gmailPromotionMarkup?: string;
 	readonly useTimezone: boolean;
 	readonly scheduledHour?: number;
 	readonly scheduledMinute?: number;
@@ -252,6 +255,7 @@ export function hopSendContext(input: {
 	readonly topic: { readonly _id: string; readonly name: string } | null;
 	readonly defaultTimezone: string | undefined;
 	readonly senderAddress?: string | undefined;
+	readonly gmailPromotionMarkup?: string | undefined;
 }): HopSendContext {
 	const { campaign, siteUrl } = input;
 	// The sending domain is the host of the From address. A segment campaign has
@@ -282,6 +286,9 @@ export function hopSendContext(input: {
 		organizationId: input.organizationId,
 		listId,
 		...(input.senderAddress !== undefined ? { senderAddress: input.senderAddress } : {}),
+		...(input.gmailPromotionMarkup !== undefined
+			? { gmailPromotionMarkup: input.gmailPromotionMarkup }
+			: {}),
 		useTimezone: input.settings.isTimezoneAware,
 		scheduledHour: campaign.scheduledHour,
 		scheduledMinute: campaign.scheduledMinute,

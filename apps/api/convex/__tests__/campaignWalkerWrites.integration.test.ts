@@ -214,6 +214,7 @@ describe('resolveCampaignPage — what one page hop writes', () => {
 			htmlContent: '<p>Body for {{firstName}}</p>',
 			audienceType: 'topic',
 		});
+		expect(enqueue).not.toHaveProperty('gmailPromotionMarkup');
 		const emails = enqueue['emails'] as Array<{ emailSendId: string; email: string }>;
 		expect(emails.map((email) => email.email).sort()).toEqual([
 			'w0@example.com',
@@ -731,6 +732,29 @@ describe('View in browser — each reader opens the version they were sent', () 
 		}
 	});
 
+	it('keeps the Gmail promotion out of the copies, and sends it in every language', async () => {
+		const { t, campaignId } = await seedArchiving({
+			gmailPromotion: { description: '20% off', discountCode: 'INBOX20', timeZone: 'UTC' },
+		});
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		const jobs = await scheduledBy(t, () => hop(t, campaignId));
+
+		const enqueued = jobs.filter((job) => job.name === ENQUEUE).map((job) => job.args);
+		expect(new Set(enqueued.map((args) => args['footerLanguage']))).toEqual(new Set(['de', 'en']));
+		for (const args of enqueued) {
+			expect(args['gmailPromotionMarkup']).toContain('"discountCode":"INBOX20"');
+			expect(args['htmlContent']).not.toContain('INBOX20');
+		}
+		const { copies, campaign } = await t.run(async (ctx) => ({
+			copies: await ctx.db.query('campaignArchiveCopies').collect(),
+			campaign: await ctx.db.get(campaignId),
+		}));
+		expect(copies).toHaveLength(2);
+		for (const html of [campaign!.archiveHtmlContent, ...copies.map((copy) => copy.htmlContent)]) {
+			expect(html).not.toContain('INBOX20');
+		}
+	});
+
 	it('shows A/B readers their own variant, during the test and after the winner went out', async () => {
 		const { t, campaignId, templateId } = await seedArchiving(
 			{ isABTest: true, abTestStatus: 'testing' },
@@ -779,8 +803,17 @@ describe('View in browser — each reader opens the version they were sent', () 
 			return seen;
 		};
 
+		await t.run(async (ctx) =>
+			ctx.db.patch(campaignId, { gmailPromotion: { description: '20% off', timeZone: 'UTC' } })
+		);
+		const expectPromoted = (jobs: readonly Pending[]) => {
+			for (const job of jobs.filter(({ name }) => name === ENQUEUE)) {
+				expect(job.args['gmailPromotionMarkup']).toContain('20% off');
+			}
+			return jobs;
+		};
 		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
-		const testLinks = linksOf(await scheduledBy(t, () => hop(t, campaignId)));
+		const testLinks = linksOf(expectPromoted(await scheduledBy(t, () => hop(t, campaignId))));
 		// The campaign stays `sending` until the winner went out, and the test
 		// cohort already has its mail.
 		expect((await readState(t, campaignId)).campaign?.status).toBe('sending');
@@ -792,7 +825,7 @@ describe('View in browser — each reader opens the version they were sent', () 
 			await ctx.db.patch(templateId, { htmlContent: '<p>Edited since</p>' });
 		});
 		await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
-		const winnerLinks = linksOf(await scheduledBy(t, () => hop(t, campaignId)));
+		const winnerLinks = linksOf(expectPromoted(await scheduledBy(t, () => hop(t, campaignId))));
 		expect(testLinks.size + winnerLinks.size).toBe(24);
 		await complete(t, campaignId);
 

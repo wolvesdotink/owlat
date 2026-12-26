@@ -8,7 +8,12 @@
  * Pure, and free of `'use node'`, so the review can run it in a query.
  */
 
-import { renderDraftBodies, type DraftBodies, type DraftBodySource } from '@owlat/email-renderer';
+import {
+	renderDraftBodies,
+	type DraftBodies,
+	type DraftBodySource,
+	type RenderDraftBodiesOptions,
+} from '@owlat/email-renderer';
 import { getOptional } from '../../lib/env';
 
 /** In-Reply-To and References for a reply to `original`; none without one. */
@@ -26,11 +31,12 @@ export function threadingHeaders(
 /**
  * The HTML and text bodies a draft goes out with: its blocks in full
  * mode, its HTML otherwise, and its own text/plain override when it has one.
- * The social block's icons load from the web app's public origin.
+ * The social block's icons load from the web app's public origin, and `isLightOnly`
+ * is the brand kit's setting, which a design follows.
  */
 export function renderOutgoingBodies(
 	draft: DraftBodySource,
-	onBlockParseError?: (err: unknown) => void
+	options: Pick<RenderDraftBodiesOptions, 'isLightOnly' | 'onBlockParseError'>
 ): DraftBodies {
-	return renderDraftBodies(draft, { assetBaseUrl: getOptional('SITE_URL'), onBlockParseError });
+	return renderDraftBodies(draft, { assetBaseUrl: getOptional('SITE_URL'), ...options });
 }
