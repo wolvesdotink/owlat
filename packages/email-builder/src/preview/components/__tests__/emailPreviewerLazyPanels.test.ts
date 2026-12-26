@@ -7,8 +7,8 @@ import { diffEmails } from '@owlat/email-renderer';
 import EmailPreviewer from '../EmailPreviewer.vue';
 
 /**
- * The analysis, render-options and diff panels and the client list load with their first render,
- * not with the previewer (plan item OW-060). The bundler keeps a module out of
+ * The analysis, render-options and diff panels and the client list load with
+ * their first render, not with the previewer. The bundler keeps a module out of
  * its importer's chunk only while every import of it is dynamic, so the module
  * graph is the oracle here; the panels must still open, work and keep focus.
  */
