@@ -109,7 +109,7 @@
 			"customIcon": "Eigenes Icon",
 			"optionalCustomIconURL": "Optionale URL für ein eigenes Icon",
 			"darkModeIcon": "Icon im Dunkelmodus",
-			"optionalIconURLForDarkMode": "Optionale Icon-URL für den Dunkelmodus",
+			"optionalDarkIconURL": "Optionale dunkle Icon-URL",
 			"iconSize": "Icon-Größe",
 			"iconSpacing": "Icon-Abstand",
 			"iconColor": "Icon-Farbe",
