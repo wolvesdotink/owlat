@@ -32,6 +32,7 @@ import {
 } from './warmingKeys.js';
 import {
 	effectiveProviderCap,
+	PROVIDER_WARMING_POLICY,
 	nextProviderCapMultiplier,
 	normalizeCapMultiplier,
 	sanitizeCount,
@@ -280,6 +281,36 @@ export async function readProviderVolumePressure(
 	} catch (err) {
 		logger.debug({ err, ip, provider }, 'Warming pressure read failed');
 		return 0;
+	}
+}
+
+/** A mailbox provider that takes less than the per-IP cap from one IP. */
+export interface NarrowedProvider {
+	readonly provider: DestinationProviderKey;
+	readonly capMultiplier: number;
+}
+
+/**
+ * The providers one IP is narrowed for, for the reputation snapshot. A campaign
+ * plans its days with this. A failed read reports none, which plans as if the
+ * per-IP cap were the only one.
+ */
+export async function readNarrowedProviders(redis: Redis, ip: string): Promise<NarrowedProvider[]> {
+	try {
+		const multipliers = await Promise.all(
+			DESTINATION_PROVIDER_KEYS.map((provider) =>
+				redis.hget(warmingProviderStateKey(ip, provider), 'capMultiplier')
+			)
+		);
+		return DESTINATION_PROVIDER_KEYS.flatMap((provider, index) => {
+			const capMultiplier = normalizeCapMultiplier(multipliers[index]);
+			return capMultiplier < PROVIDER_WARMING_POLICY.defaultCapMultiplier
+				? [{ provider, capMultiplier }]
+				: [];
+		});
+	} catch (err) {
+		logger.debug({ err, ip }, 'Narrowed provider read failed');
+		return [];
 	}
 }
 

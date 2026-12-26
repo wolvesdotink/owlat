@@ -40,6 +40,26 @@ describe('IP readiness DNSBL detail', () => {
 		expect(future).not.toHaveProperty('dnsblUnknownReason');
 	});
 
+	it('keeps the narrowed providers it can read, and the snapshot in any case', () => {
+		const normalize = (narrowedProviders: unknown) =>
+			normalizeIpReputationPayload({
+				date: '2026-07-21',
+				ips: [{ ...baseIp, narrowedProviders }],
+			})?.ips[0];
+		const microsoft = { provider: 'microsoft', capMultiplier: 0.5 };
+		expect(
+			normalize([
+				microsoft,
+				{ provider: 'some-future-provider', capMultiplier: 0.5 },
+				{ provider: 'gmail', capMultiplier: 0 },
+				{ provider: 'yahoo', capMultiplier: 1 },
+				null,
+			])
+		).toMatchObject({ narrowedProviders: [microsoft] });
+		expect(normalize('all')).toBeDefined();
+		expect(normalize([])).not.toHaveProperty('narrowedProviders');
+	});
+
 	it('rejects unknown provider names instead of generating an unsafe docs link', () => {
 		expect(
 			normalizeIpReputationPayload({

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Doc, Id } from '../../_generated/dataModel';
+import { shouldCountAudience } from '../planDay';
 import { utcDayKey } from '../../lib/clock';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import { SENDING_HOLD_RECHECK_MS } from '../../workspaces/abuseGate';
@@ -19,7 +20,6 @@ import {
 	hopSendSettings,
 	needsSendTimePlanning,
 	planSendTimes,
-	shouldCountAudience,
 	type WalkingCampaign,
 } from '../pageDecision';
 

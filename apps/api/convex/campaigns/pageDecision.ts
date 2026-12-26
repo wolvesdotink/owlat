@@ -16,12 +16,13 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { SendTimeHistogram } from '../analytics/sendTimeProfile';
 import { getListIdHeader } from '../delivery/sendComposition/listId';
-import { nextUtcDayStart, utcDayKey } from '../lib/clock';
+import { nextUtcDayStart } from '../lib/clock';
 import { governedDeliveryDeadlineAt } from '@owlat/shared';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import type { CampaignRecipient } from './audienceCandidates';
 import { engagementPassFor, type EngagementPass, type PageAdvance } from './engagementPasses';
 import { planTodaysSlice, remainingRecipients } from './multiDaySendPlan';
+import { capacityOfDay, providersOfDay, type PlanCapacity } from './planDay';
 import {
 	buildPlanCheckpoint,
 	buildSendPlanState,
@@ -31,7 +32,6 @@ import {
 	pageSizeForSlice,
 	resolveParkInstant,
 	resolveVariantBSource,
-	type SendPlanCapacity,
 	type SendPlanCheckpoint,
 	type SendVariantMode,
 } from './sendPlanning';
@@ -109,61 +109,7 @@ export function decideWalkHold(input: {
 	return { kind: 'hold', holdStartedAt, resumeAt: input.now + SENDING_HOLD_RECHECK_MS };
 }
 
-/**
- * Count the audience on this hop? ONCE PER WALK: `plannedTotal === undefined`
- * alone would re-run the count on every hop of a walk whose count came back
- * counted-but-unusable, because that verdict writes no total by design.
- */
-export function shouldCountAudience(job: Job): boolean {
-	return job.plannedTotal === undefined && job.isPlannedTotalCountAttempted !== true;
-}
-
-/**
- * Is this the walk's first hop of a day? It counts the mail that is already
- * waiting to go out; the day's counter starts from that and carries it on.
- */
-export function startsPlanDay(job: Job, now: number): boolean {
-	return job.planDayKey !== utcDayKey(now);
-}
-
-/**
- * Today's part of the capacity, as `planTodaysSlice` meters it: what the day had
- * room for when it began.
- *
- * What is left of a relay's day falls with every accepted message, this walk's
- * own included. Taking the day's counter off that as well would charge each
- * message twice, so the day keeps the number it started with. What the relay
- * still takes now bounds it, for the other mail that uses the account. That bound
- * is the relay's whole remainder and not this walk's share of it: the share also
- * shrinks when another campaign has merely sent more of its own part.
- *
- * The number only ever falls. When a limit drops during the day, the mail that
- * waits is not in the relay's count yet, so a start that stayed high would let
- * every hop queue one more remainder.
- */
-function capacityOfDay(
-	job: Job,
-	capacity: PlanCapacity,
-	now: number
-): { readonly byDay: readonly number[]; readonly planDayCapacity: number | undefined } {
-	const [left, ...later] = capacity.capacityByDay;
-	const { relayRoomToday } = capacity;
-	if (left === undefined || relayRoomToday === undefined) {
-		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
-	}
-	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
-	const fullDay = later[0] ?? left;
-	const today = Math.min(
-		job.planDayCapacity ?? fullDay,
-		fullDay,
-		relayRoomToday + (job.enqueuedToday ?? 0)
-	);
-	return { byDay: [today, ...later], planDayCapacity: today };
-}
-
 type SendPlanSlice = ReturnType<typeof planTodaysSlice>;
-
-type PlanCapacity = SendPlanCapacity & { readonly capacityByDay: readonly number[] };
 
 /** The day checkpoint `sendJob.writeSendPlanDay` stores. */
 export type SendPlanDay = SendPlanCheckpoint & { readonly enqueuedToday: number };
@@ -197,6 +143,7 @@ export function decideHopPlan(input: {
 			readonly pageSize: number | undefined;
 			/** The pass an ordered walk reads; `undefined` is a plain walk. */
 			readonly engagementPass: EngagementPass | undefined;
+			readonly providers: ReturnType<typeof providersOfDay>;
 			readonly slice: SendPlanSlice;
 			readonly planCheckpoint: SendPlanCheckpoint;
 	  } {
@@ -211,9 +158,11 @@ export function decideHopPlan(input: {
 		...(capacity.carriedOver === undefined ? {} : { carriedOver: capacity.carriedOver }),
 		now,
 	});
+	const providers = providersOfDay(job, capacity, slice.capacityToday, now);
 	const planCheckpoint = {
 		...buildPlanCheckpoint(state, slice, isPlannedTotalCounted(job, capacity)),
 		...(planDayCapacity === undefined ? {} : { planDayCapacity }),
+		...(providers === undefined ? {} : { enqueuedTodayByProvider: providers.mail }),
 	};
 	const resumeAt = resolveParkInstant(slice, now);
 	if (resumeAt !== undefined) {
@@ -226,7 +175,13 @@ export function decideHopPlan(input: {
 	return {
 		kind: 'page',
 		pageSize: pageSizeForSlice(slice, input.fullPageSize),
-		engagementPass: engagementPassFor(job, remaining, slice.remainingToday),
+		engagementPass: engagementPassFor(
+			job,
+			remaining,
+			slice.remainingToday,
+			providers !== undefined
+		),
+		providers,
 		slice,
 		planCheckpoint,
 	};

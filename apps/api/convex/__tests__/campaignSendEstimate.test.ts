@@ -83,6 +83,7 @@ describe('getCampaignSendEstimate — terminal branches', () => {
 			remainingToday: 0,
 			estimatedDays: 1,
 			isTruncated: false,
+			slowProviders: [],
 			isFullyWarmed: false,
 		});
 	});

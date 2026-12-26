@@ -69,6 +69,7 @@ export async function loadPacedWarmingCapacity(
 	if (multiplier >= PACE_INITIAL_MULTIPLIER) return projection;
 	const [remainingToday] = applyPaceToCapacityByDay([projection.remainingToday], multiplier);
 	return {
+		...projection,
 		byDay: applyPaceToCapacityByDay(projection.byDay, multiplier),
 		// Both halves of the projection are dialed by the SAME multiplier: they are
 		// two questions about one population, and dialing one alone is how "fits

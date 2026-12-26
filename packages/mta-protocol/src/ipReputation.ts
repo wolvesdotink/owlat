@@ -10,6 +10,10 @@
 import { isRecord } from '@owlat/shared/utils/guards';
 import { getWarmingDisplayCapForDay, GRADUATED_DISPLAY_CAP } from '@owlat/shared/warming';
 import {
+	isDestinationProviderKey,
+	type DestinationProviderKey,
+} from '@owlat/shared/deliverabilityRouting';
+import {
 	isFcrdnsFailureReason,
 	isFcrdnsVerdict,
 	type FcrdnsFailureReason,
@@ -39,6 +43,12 @@ export interface MtaIpReputationPools {
 	campaign: string[];
 }
 
+/** A mailbox provider and the part of an address's daily cap it takes. */
+export interface NarrowedProvider {
+	provider: DestinationProviderKey;
+	capMultiplier: number;
+}
+
 export interface MtaIpReputationPayload {
 	date: string;
 	/**
@@ -54,6 +64,12 @@ export interface MtaIpReputationPayload {
 		deferred: number;
 		warmingPhase: string;
 		warmingDay: number;
+		/**
+		 * The mailbox providers that take only part of the address's daily cap.
+		 * Deliberately NOT part of the row guard: an entry this build cannot read
+		 * is dropped, never allowed to reject the whole snapshot.
+		 */
+		narrowedProviders?: NarrowedProvider[];
 		pool: string;
 		active: boolean;
 		blockReasons?: IpReadinessBlockReason[];
@@ -195,6 +211,20 @@ function isIpReputationRow(value: unknown): value is MtaIpReputationRow {
 	);
 }
 
+function readNarrowedProviders(value: unknown): NarrowedProvider[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((entry: unknown) => {
+		if (!isRecord(entry)) return [];
+		const { provider, capMultiplier } = entry;
+		return isDestinationProviderKey(provider) &&
+			typeof capMultiplier === 'number' &&
+			capMultiplier > 0 &&
+			capMultiplier < 1
+			? [{ provider, capMultiplier }]
+			: [];
+	});
+}
+
 /** Normalize rolling-upgrade MTA payloads into the optional Convex DTO shape. */
 export function normalizeIpReputationPayload(value: unknown) {
 	if (
@@ -229,6 +259,7 @@ export function normalizeIpReputationPayload(value: unknown) {
 		}
 		const bounceRate = ip.sent > 0 ? ip.bounced / ip.sent : 0;
 		const deferralRate = ip.sent > 0 ? ip.deferred / ip.sent : 0;
+		const narrowedProviders = readNarrowedProviders(ip.narrowedProviders);
 		return {
 			ip: ip.ip,
 			phase: ip.warmingPhase || 'unknown',
@@ -239,6 +270,7 @@ export function normalizeIpReputationPayload(value: unknown) {
 			deferralRate: Math.round(deferralRate * 10000) / 10000,
 			pool: ip.pool,
 			active: ip.active && !hasUnknownReason,
+			...(narrowedProviders.length > 0 ? { narrowedProviders } : {}),
 			...(Array.isArray(ip.blockReasons) ? { blockReasons } : {}),
 			...(typeof ip.dnsbl === 'string' ? { dnsbl: ip.dnsbl } : {}),
 			...(Array.isArray(ip.dnsblListings) ? { dnsblListings: ip.dnsblListings } : {}),

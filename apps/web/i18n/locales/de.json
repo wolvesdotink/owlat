@@ -12767,6 +12767,11 @@
 						"progress": "Warmup-Fortschritt",
 						"remainingCapacity": "Heute verbleibende Kapazität",
 						"remainingToday": "{remaining} E-Mail | {remaining} E-Mails",
+						"slowProviders": {
+							"detail": "Wenn du dort mehr Kontakte hast, bekommen die übrigen die E-Mail an den folgenden Tagen, und der Versand dauert länger als geschätzt.",
+							"perDay": "{provider}: ca. {count} E-Mail pro Tag | {provider}: ca. {count} E-Mails pro Tag",
+							"title": "Einige Postfach-Anbieter nehmen gerade weniger E-Mails an"
+						},
 						"subtitle": "Deine Sendekapazität basierend auf dem Aufwärmen der IP-Reputation",
 						"title": "IP-Warmup-Status"
 					}

@@ -10,6 +10,10 @@ import type Redis from 'ioredis';
 import type { MtaConfig } from '../config.js';
 import { getIpMetrics, getIspMetrics } from '../monitoring/collector.js';
 import { getWarmingState } from '../intelligence/warming.js';
+import {
+	readNarrowedProviders,
+	type NarrowedProvider,
+} from '../intelligence/warmingProviderStore.js';
 import { getState as getCircuitBreakerState } from '../intelligence/circuitBreaker.js';
 import { getPoolStatus } from '../scaling/ipPool.js';
 import { masterKeyAuth } from '../auth/masterKeyAuth.js';
@@ -162,6 +166,20 @@ export function dnsblUnknownReason(
 	return unmeasured && isDnsblUnknownReason(reason) ? { dnsblUnknownReason: reason } : {};
 }
 
+/**
+ * The mailbox providers a warming address is narrowed for. Spread like
+ * `dnsblUnknownReason`: an address that is not narrowed carries no field.
+ */
+async function narrowedProviders(
+	redis: Redis,
+	ip: string,
+	warmingState: Awaited<ReturnType<typeof getWarmingState>>
+): Promise<{ narrowedProviders?: NarrowedProvider[] }> {
+	if (!warmingState || warmingState.phase === 'graduated') return {};
+	const narrowed = await readNarrowedProviders(redis, ip);
+	return narrowed.length > 0 ? { narrowedProviders: narrowed } : {};
+}
+
 export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono {
 	const app = new Hono();
 
@@ -268,6 +286,7 @@ export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono 
 						totalSent > 0 ? Math.round(((metrics['bounced'] ?? 0) / totalSent) * 10000) / 100 : 0,
 					warmingPhase: warmingState?.phase ?? 'unknown',
 					warmingDay: warmingState?.currentDay ?? 0,
+					...(await narrowedProviders(redis, ip, warmingState)),
 					pool: ipPoolEntry?.pool ?? 'unknown',
 					active: ipPoolEntry?.active ?? false,
 					blockReasons: ipPoolEntry?.blockReasons ?? [],

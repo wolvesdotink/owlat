@@ -15,14 +15,18 @@
 
 import { v } from 'convex/values';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { campaignsQuery } from './_helpers';
 import { audienceValidator } from './audience';
 import { countAudience } from './audienceCandidates';
 import { totalPlannableCapacity } from './capacityPlan';
+import { domainOf } from './providerRoom';
 import { loadCampaignDayCapacity } from './dayCapacity';
 import { campaignSendPlanProgress, type CampaignSendPlanProgress } from './sendPlanProgress';
+import type { ProviderShares } from '../delivery/providerShares';
+import { resolveDestinationProvider } from '../lib/sendProviders/destinationProvider';
 import { getLive } from '../lib/softDelete';
 import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 
@@ -45,6 +49,8 @@ interface SendPlanCapacity {
 	readonly capacityByDay: number[];
 	/** What relays still take today, for all walks together. Set when they limit the day. */
 	readonly relayRoomToday?: number;
+	/** The mailbox providers that take only part of the day. Absent for none. */
+	readonly providerShares?: ProviderShares;
 	/** Walks in flight that `capacityByDay` is shared between. */
 	readonly walks: number;
 	/**
@@ -122,6 +128,7 @@ export const getSendPlanCapacity = internalQuery({
 			capacityByDay,
 			walks,
 			...(projection?.limitedBy === 'relay' ? { relayRoomToday: projection.remainingToday } : {}),
+			...(projection?.providerShares ? { providerShares: projection.providerShares } : {}),
 		};
 		// The count stops at what can be planned at all. With no room on any day it
 		// would stop at once, and the walk would keep that number for good.
@@ -183,6 +190,13 @@ export const listCampaignRelays = internalQuery({
 	handler: async (ctx, { now }): Promise<string[]> => (await loadCampaignRelays(ctx, now)) ?? [],
 });
 
+export interface WaitingPage {
+	readonly count: number;
+	readonly nextCursor: string | null;
+	/** Empty unless the caller asked for it. */
+	readonly domains: ReadonlyArray<{ readonly domain: string; readonly count: number }>;
+}
+
 /**
  * One page of waiting mail, of a campaign or of all of them. Of all of them only
  * mail that can still go out: a send past its delivery deadline cannot, so a row
@@ -194,11 +208,10 @@ export const countWaitingPage = internalQuery({
 		cursor: v.union(v.string(), v.null()),
 		limit: v.number(),
 		now: v.number(),
+		/** Also count per recipient domain. */
+		isByDomain: v.optional(v.boolean()),
 	},
-	handler: async (
-		ctx,
-		{ campaignId, cursor, limit, now }
-	): Promise<{ count: number; nextCursor: string | null }> => {
+	handler: async (ctx, { campaignId, cursor, limit, now, isByDomain }): Promise<WaitingPage> => {
 		const sends = ctx.db.query('emailSends');
 		const waiting =
 			campaignId === undefined
@@ -212,8 +225,28 @@ export const countWaitingPage = internalQuery({
 			cursor,
 			numItems: Math.min(WAITING_PAGE_SIZE, limit),
 		});
-		return { count: page.page.length, nextCursor: page.isDone ? null : page.continueCursor };
+		const domains = new Map<string, number>();
+		if (isByDomain) {
+			for (const { contactEmail } of page.page) {
+				const domain = domainOf(contactEmail);
+				domains.set(domain, (domains.get(domain) ?? 0) + 1);
+			}
+		}
+		return {
+			count: page.page.length,
+			nextCursor: page.isDone ? null : page.continueCursor,
+			domains: [...domains].map(([domain, count]) => ({ domain, count })),
+		};
 	},
+});
+
+/** The mailbox provider of each domain, one point read each. In the order asked. */
+export const classifyDomains = internalQuery({
+	args: { organizationId: v.string(), domains: v.array(v.string()), now: v.number() },
+	handler: async (ctx, { organizationId, domains, now }): Promise<DestinationProviderKey[]> =>
+		await Promise.all(
+			domains.map((domain) => resolveDestinationProvider(ctx, organizationId, domain, now))
+		),
 });
 
 /**
@@ -278,5 +311,6 @@ function progressOf(job: Doc<'campaignSendJobs'>): CampaignSendPlanProgress {
 			isPlannedTotalLowerBound: job.isPlannedTotalLowerBound,
 		},
 		enqueuedCount: job.enqueuedCount,
+		isHoldingBack: job.heldBack !== undefined,
 	});
 }

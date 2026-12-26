@@ -1,4 +1,8 @@
 import { v } from 'convex/values';
+import {
+	DESTINATION_PROVIDER_KEYS,
+	type DestinationProviderKey,
+} from '@owlat/shared/deliverabilityRouting';
 import type { DatabaseReader } from '../_generated/server';
 import { authedQuery } from '../lib/authedFunctions';
 import { getDailySendVolume } from '../lib/sendingLimits';
@@ -14,6 +18,7 @@ import { summarizeDomainSpamRateGroups, type SpamRateSummary } from './spamRate'
 import { readSuspensionLift } from './reputationEvidence';
 import { sendingStopScope } from '../workspaces/abuseGate';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
+import type { ProviderShares } from '../delivery/providerShares';
 import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 import { microsoftHeldIps, readSndsIpStandings } from '../delivery/sndsStanding';
 import { buildCapacitySchedule } from '../campaigns/capacityPlan';
@@ -128,6 +133,20 @@ export const getSendingOverview = authedQuery({
 	},
 });
 
+/** The mailbox providers that take less than the others right now, and about how much a day. */
+function slowProvidersOf(
+	projection: { readonly byDay: readonly number[]; readonly providerShares?: ProviderShares } | null
+): { provider: DestinationProviderKey; perDay: number }[] {
+	const shares = projection?.providerShares;
+	if (!projection || !shares) return [];
+	// Index 0 is only what is left of today.
+	const day = projection.byDay[1] ?? projection.byDay[0] ?? 0;
+	return DESTINATION_PROVIDER_KEYS.flatMap((provider) => {
+		const share = shares[provider];
+		return share === undefined ? [] : [{ provider, perDay: Math.max(1, Math.floor(day * share)) }];
+	});
+}
+
 /**
  * Estimate how long a campaign will take to send based on IP warming state.
  * Structured fields only: the campaign editor words the estimate itself, in
@@ -148,6 +167,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday: 0,
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders: [],
 				isFullyWarmed: false,
 			};
 		}
@@ -163,6 +183,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday: Math.max(0, totalDailyCap - totalSentToday),
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders: [],
 				isFullyWarmed: warmingState.phase === 'graduated',
 			};
 		}
@@ -200,6 +221,10 @@ export const getCampaignSendEstimate = authedQuery({
 		const remainingToday =
 			projection?.remainingToday ?? Math.max(0, totalDailyCap - totalSentToday);
 
+		// Whom the audience is made of is not counted here, so the days do not include
+		// these: the campaign editor says that they can take longer.
+		const slowProviders = slowProvidersOf(projection);
+
 		// Check if all IPs are graduated
 		const isFullyWarmed = warmingState.phase === 'graduated';
 
@@ -209,6 +234,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday,
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders,
 				isFullyWarmed: true,
 			};
 		}
@@ -221,6 +247,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday,
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders,
 				isFullyWarmed: false,
 			};
 		}
@@ -231,6 +258,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday,
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders,
 				isFullyWarmed: false,
 			};
 		}
@@ -253,6 +281,7 @@ export const getCampaignSendEstimate = authedQuery({
 				remainingToday,
 				estimatedDays: 1,
 				isTruncated: false,
+				slowProviders,
 				isFullyWarmed: false,
 			};
 		}
@@ -264,6 +293,7 @@ export const getCampaignSendEstimate = authedQuery({
 			// The walk stopped at MAX_PLAN_DAYS with recipients left, so
 			// `estimatedDays` is a floor, not a finish.
 			isTruncated: plan.truncated,
+			slowProviders,
 			isFullyWarmed: false,
 		};
 	},

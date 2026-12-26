@@ -1,6 +1,7 @@
 import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import { returnPathTables } from './returnPath';
+import { destinationProviderValidator } from '../lib/validators/deliverability';
 import {
 	contentScanFlagValidator,
 	deliverabilityStatusValidator,
@@ -59,6 +60,10 @@ export const warmingIpFields = {
 	deferralRate: v.number(),
 	pool: v.string(),
 	active: v.boolean(),
+	// The mailbox providers that take only part of `dailyCap`. Absent for none.
+	narrowedProviders: v.optional(
+		v.array(v.object({ provider: destinationProviderValidator, capMultiplier: v.number() }))
+	),
 	...ipReadinessFieldValidators,
 };
 

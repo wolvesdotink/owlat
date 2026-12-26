@@ -44,7 +44,22 @@ describe('campaignSendPlanProgress', () => {
 			total: 20_000,
 			isTotalLowerBound: false,
 			isTruncated: false,
+			isHoldingBack: false,
 		});
+	});
+
+	it('needs at least one more day while contacts are held back', () => {
+		const days = (planDayIndex: number, planTotalDays: number) => {
+			const { day, totalDays, isMultiDay } = campaignSendPlanProgress({
+				plan: plan({ planDayIndex, planTotalDays }),
+				enqueuedCount: 10,
+				isHoldingBack: true,
+			});
+			return { day, totalDays, isMultiDay };
+		};
+		expect(days(0, 1)).toEqual({ day: 1, totalDays: 2, isMultiDay: true });
+		expect(days(3, 4)).toEqual({ day: 4, totalDays: 5, isMultiDay: true });
+		expect(days(0, 6)).toEqual({ day: 1, totalDays: 6, isMultiDay: true });
 	});
 
 	it('advances the day without ever exceeding the plan length', () => {

@@ -53,6 +53,7 @@ export function useCampaignSendCapacity(
 		return {
 			days: sendEstimateRaw.value.estimatedDays,
 			isTruncated: sendEstimateRaw.value.isTruncated,
+			slowProviders: sendEstimateRaw.value.slowProviders,
 		};
 	});
 
