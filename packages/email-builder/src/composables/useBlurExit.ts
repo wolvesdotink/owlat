@@ -9,69 +9,83 @@ const EXIT_DELAY_MS = 150;
  * A press outside takes the focus right away, but it may be the start of a drag
  * that ends in this text. The moment is therefore counted from the end of the
  * press or drag, and a drop into the text brings the focus back before that.
+ *
+ * Closing is what saves the text, so anything that may have ended the press or
+ * drag counts as its end: browsers differ in which of these events they send.
  */
 export function useBlurExit(exit: () => void) {
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let isPressed = false;
-	let isDragging = false;
+	let drag: Event | null = null;
 	/** The focus left while a press or drag was under way. */
 	let isExitDue = false;
 
-	function onBlur() {
-		if (isPressed || isDragging) isExitDue = true;
-		else timer = setTimeout(exit, EXIT_DELAY_MS);
-	}
-
-	function onFocus() {
-		isExitDue = false;
-		if (timer) clearTimeout(timer);
-		timer = null;
-	}
-
-	function settle() {
-		if (isPressed || isDragging || !isExitDue) return;
+	function startTimer() {
 		isExitDue = false;
 		timer = setTimeout(exit, EXIT_DELAY_MS);
 	}
 
-	function onPress() {
-		isPressed = true;
-		// A drag whose source left the page ends without `dragend`.
-		isDragging = false;
+	function stopTimer() {
+		if (timer) clearTimeout(timer);
+		timer = null;
 	}
 
-	// The browser cancels the pointer once a drag has started.
+	function onBlur() {
+		if (isPressed || drag) isExitDue = true;
+		else startTimer();
+	}
+
+	function onFocus() {
+		isExitDue = false;
+		stopTimer();
+	}
+
+	function onPress(event: PointerEvent) {
+		// Another button opens a menu, which can swallow the release.
+		if (!event.isPrimary || event.button !== 0) return;
+		isPressed = true;
+		drag = null;
+	}
+
 	function onRelease() {
 		isPressed = false;
-		settle();
+		drag = null;
+		if (isExitDue) startTimer();
 	}
 
-	function onDragstart() {
-		isDragging = true;
+	// A drag cancels the pointer and ends with `dragend`. One that its target
+	// prevented never began.
+	function onCancel() {
+		if (!drag || drag.defaultPrevented) onRelease();
 	}
 
-	function onDragend() {
-		isDragging = false;
-		settle();
+	function onDragstart(event: DragEvent) {
+		drag = event;
+		if (!timer) return;
+		stopTimer();
+		isExitDue = true;
 	}
 
-	const listeners = {
-		pointerdown: onPress,
-		pointerup: onRelease,
-		pointercancel: onRelease,
-		dragstart: onDragstart,
-		dragend: onDragend,
-	};
-
-	// Captured, so a page part that stops these events is seen too.
+	// Captured, so a page part that stops these events is seen too. The window's
+	// own blur is not: a captured one would report every element's.
 	onMounted(() => {
-		for (const [type, listener] of Object.entries(listeners))
-			document.addEventListener(type, listener, true);
+		document.addEventListener('pointerdown', onPress, true);
+		document.addEventListener('pointerup', onRelease, true);
+		document.addEventListener('pointercancel', onCancel, true);
+		document.addEventListener('contextmenu', onRelease, true);
+		document.addEventListener('dragstart', onDragstart, true);
+		document.addEventListener('dragend', onRelease, true);
+		window.addEventListener('blur', onRelease);
 	});
 	onUnmounted(() => {
-		for (const [type, listener] of Object.entries(listeners))
-			document.removeEventListener(type, listener, true);
-		if (timer) clearTimeout(timer);
+		document.removeEventListener('pointerdown', onPress, true);
+		document.removeEventListener('pointerup', onRelease, true);
+		document.removeEventListener('pointercancel', onCancel, true);
+		document.removeEventListener('contextmenu', onRelease, true);
+		document.removeEventListener('dragstart', onDragstart, true);
+		document.removeEventListener('dragend', onRelease, true);
+		window.removeEventListener('blur', onRelease);
+		stopTimer();
 	});
 
 	return { onBlur, onFocus };
