@@ -8,7 +8,7 @@
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { WELCOMED_STORAGE_PREFIX } from '../../app/lib/welcomedCache';
 import type { AppLocale } from '@owlat/shared/appLocales';
-import { LOCALE_COOKIE } from '../../i18n/areaRuntime';
+import { LOCALE_COOKIE } from '@owlat/shared/appLocales';
 import type { CaptureManifest } from './manifest';
 import type { CaptureStep, Credentials, PlannedShot } from './options';
 import {

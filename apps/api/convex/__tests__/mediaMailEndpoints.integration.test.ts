@@ -7,6 +7,7 @@
  * is replaced by a stub that records what it was asked to send.
  */
 
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
@@ -15,6 +16,7 @@ import type { Id } from '../_generated/dataModel';
 import { internalAction } from '../_generated/server';
 import * as runtimeLog from '../lib/runtimeLog';
 import { systemMailArgs } from '../maintenance/systemMail';
+import { resolveContact } from '../contacts/resolution';
 import { createTestInstanceSettings, createTestDomain } from './factories';
 import { recordUploadedBlob } from './uploadFixtures.testlib';
 
@@ -308,5 +310,135 @@ describe('system mail actions', () => {
 			defaultFromName: 'Owlat News',
 			defaultFromEmail: 'news@owlat.example',
 		});
+	});
+});
+
+describe('the language of a double opt-in mail', () => {
+	type Mail = { subject: string; content: { lang: string; sections: Array<{ url?: string }> } };
+
+	async function setup(contact?: { language: string }) {
+		vi.stubEnv('SITE_URL', 'https://owlat.example');
+		vi.stubEnv('OWLAT_DEV_MODE', 'true');
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const formId = await t.run(async (ctx) => {
+			await ctx.db.insert(
+				'domains',
+				createTestDomain({ domain: 'owlat.example', status: 'verified', lastVerifiedAt: NOW })
+			);
+			await ctx.db.insert(
+				'instanceSettings',
+				createTestInstanceSettings({
+					defaultFromName: 'Owlat News',
+					defaultFromEmail: 'news@owlat.example',
+				})
+			);
+			if (contact) {
+				const { contactId } = await resolveContact(ctx, {
+					channel: 'email',
+					identifier: 'reader@example.com',
+					source: 'api',
+					mode: 'upsert',
+				});
+				await ctx.db.patch(contactId, contact);
+			}
+			return await ctx.db.insert('formEndpoints', {
+				name: 'Signup',
+				fields: [{ key: 'email', label: 'Email', type: 'email', required: true }],
+				isActive: true,
+				doubleOptIn: true,
+				createdAt: NOW,
+				updatedAt: NOW,
+			});
+		});
+		return { t, formId };
+	}
+
+	async function signUp(
+		{ t, formId }: Awaited<ReturnType<typeof setup>>,
+		fields: Record<string, unknown> = {},
+		acceptLanguage?: string
+	) {
+		const response = await t.fetch(`/forms/${formId}`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				...(acceptLanguage ? { 'Accept-Language': acceptLanguage } : {}),
+			},
+			body: JSON.stringify({ email: 'reader@example.com', ...fields }),
+		});
+		expect(response.status).toBe(200);
+	}
+
+	/** Run the newest scheduled confirmation mail and return what it sent. */
+	async function sendNewest(t: T): Promise<Mail> {
+		const jobs = await t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect()).filter((job) =>
+				job.name.includes('sendConfirmationEmail')
+			)
+		);
+		await t.action(
+			internal.contacts.confirmationEmail.sendConfirmationEmail,
+			jobs[jobs.length - 1]!.args[0] as never
+		);
+		return sent[sent.length - 1] as Mail;
+	}
+
+	const confirmUrl = (mail: Mail) =>
+		new URL(mail.content.sections.find((section) => section.url)!.url!);
+
+	it.each([
+		['the page the form is on', { _language: 'de' }, 'en-US,en;q=0.9', undefined, 'de'],
+		['a regional tag of that page', { _language: 'de-AT' }, undefined, undefined, 'de'],
+		['the page over the contact', { _language: 'en' }, undefined, 'de', 'en'],
+		['the contact over the browser', {}, 'en-US,en;q=0.9', 'de', 'de'],
+		['the browser', {}, 'fr;q=0.4, de-DE;q=0.8, en;q=0.5', undefined, 'de'],
+		['English when nothing is known', {}, undefined, undefined, 'en'],
+		['English for a language that is not shipped', { _language: 'fr' }, 'fr', 'fr', 'en'],
+		['English for a malformed value', { _language: '<b>' }, ';;q=x,,', '', 'en'],
+	] as const)('follows %s', async (_, fields, browser, language, expected) => {
+		const h = await setup(language === undefined ? undefined : { language });
+		await signUp(h, fields, browser);
+		const mail = await sendNewest(h.t);
+
+		expect(mail.content.lang).toBe(expected);
+		expect(mail.subject).toBe(
+			expected === 'de'
+				? 'Bestätige deine Anmeldung bei Owlat News'
+				: 'Confirm your subscription to Owlat News'
+		);
+		// The page behind the link opens in the language of the mail.
+		expect(confirmUrl(mail).searchParams.get('lang')).toBe(expected);
+	});
+
+	it('keeps the language of the signup when an admin sends the mail again', async () => {
+		const h = await setup();
+		await signUp(h, { _language: 'de' });
+		const contact = await h.t.run((ctx) => ctx.db.query('contacts').first());
+		await h.t.mutation(internal.contacts.doiLifecycle.refreshPendingToken, {
+			contactId: contact!._id,
+			at: Date.now(),
+			token: 'resent-token',
+			ttlMs: 1000,
+			siteUrl: 'https://owlat.example',
+		});
+
+		const mail = await sendNewest(h.t);
+		expect(confirmUrl(mail).searchParams.get('token')).toBe('resent-token');
+		expect(mail.content.lang).toBe('de');
+	});
+
+	it("follows the contact's language when no form was involved", async () => {
+		const h = await setup({ language: 'de' });
+		await h.t.run(async (ctx) => {
+			const contact = await ctx.db.query('contacts').first();
+			await ctx.db.patch(contact!._id, { doiStatus: 'pending', doiConfirmationToken: 'api-token' });
+		});
+		await h.t.action(internal.contacts.confirmationEmail.sendConfirmationEmail, {
+			email: 'reader@example.com',
+			confirmationToken: 'api-token',
+			siteUrl: 'https://owlat.example',
+		});
+		expect((sent[sent.length - 1] as Mail).content.lang).toBe('de');
 	});
 });

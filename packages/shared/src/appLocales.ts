@@ -20,13 +20,44 @@ export function isAppLocale(value: unknown): value is AppLocale {
 	return typeof value === 'string' && APP_LOCALE_SET.has(value);
 }
 
+/** The cookie the web app keeps the chosen interface language in. */
+export const LOCALE_COOKIE = 'owlat-locale';
+
 /**
- * The interface language a requested tag reads as: its base subtag when this
- * product ships it (`de-DE` and `DE_at` read as `de`), else English.
+ * The shipped language a tag from outside reads as: its base subtag (`de-DE`
+ * and `DE_at` read as `de`), or nothing when this product does not ship it.
  */
-export function appLocaleOf(tag: string): AppLocale {
+export function shippedLocaleOf(tag: unknown): AppLocale | undefined {
+	if (typeof tag !== 'string') return undefined;
 	const base = tag.trim().toLowerCase().split(/[-_]/)[0];
-	return isAppLocale(base) ? base : 'en';
+	return isAppLocale(base) ? base : undefined;
+}
+
+/** The interface language a requested tag reads as, else English. */
+export function appLocaleOf(tag: string): AppLocale {
+	return shippedLocaleOf(tag) ?? 'en';
+}
+
+/**
+ * The shipped language an `Accept-Language` header prefers, or nothing when it
+ * names none. The header comes from outside, so a part that does not parse is
+ * skipped.
+ */
+export function acceptedLocaleOf(header: string | null | undefined): AppLocale | undefined {
+	let accepted: AppLocale | undefined;
+	let highest = 0;
+	for (const entry of (header ?? '').split(',')) {
+		const [tag, ...params] = entry.split(';');
+		const locale = shippedLocaleOf(tag);
+		if (!locale) continue;
+		const quality = params.map((param) => param.trim()).find((param) => param.startsWith('q='));
+		const weight = quality === undefined ? 1 : Number(quality.slice(2));
+		if (weight > highest) {
+			accepted = locale;
+			highest = weight;
+		}
+	}
+	return accepted;
 }
 
 /**

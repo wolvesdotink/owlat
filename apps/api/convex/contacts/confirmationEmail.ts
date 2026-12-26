@@ -6,6 +6,7 @@ import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { requireSystemSenderAddress } from '../lib/systemSender';
 import { formatFromAddress } from '../lib/emailProviders/domainVerification';
+import { linkEmailCopy } from '../lib/linkEmailCopy';
 import { singleLine, subscriptionConfirmationEmail } from '../lib/systemEmails';
 import { logWarn } from '../lib/runtimeLog';
 
@@ -49,8 +50,12 @@ export async function sendDoiConfirmation(
 		return { success: false };
 	}
 
-	// Build confirmation URL
-	const confirmationUrl = `${args.siteUrl}/confirm?token=${encodeURIComponent(args.confirmationToken)}`;
+	const locale = await ctx.runQuery(
+		internal.contacts.confirmationEmailQueries.getConfirmationLocale,
+		{ token: args.confirmationToken }
+	);
+	// `lang` opens the page in the language of the mail (middleware/link-locale.ts).
+	const confirmationUrl = `${args.siteUrl}/confirm?token=${encodeURIComponent(args.confirmationToken)}&lang=${locale}`;
 
 	// Send through the configured system transport (Send system email module).
 	// Routes to whatever delivery provider is configured (MTA / Resend / SES),
@@ -58,8 +63,8 @@ export async function sendDoiConfirmation(
 	await ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, {
 		to: args.email,
 		from: formatFromAddress(fromEmail, fromName),
-		subject: `Confirm your subscription to ${singleLine(teamName)}`,
-		content: subscriptionConfirmationEmail(args.firstName, confirmationUrl, teamName),
+		subject: linkEmailCopy(locale).subscription.subject(singleLine(teamName)),
+		content: subscriptionConfirmationEmail(args.firstName, confirmationUrl, teamName, locale),
 	});
 
 	return { success: true };

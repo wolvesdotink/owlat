@@ -7,23 +7,14 @@
  * behind it. So the sentences a system email is made of live in this module,
  * beside the generators that use them.
  *
- * The recipient's language comes from `userProfiles.locale`, written by the
- * language picker. ABSENT MEANS ENGLISH — which is what every account got
- * before that field existed, so nobody's mail changes language until they
- * touch the picker.
+ * An account's language is `userProfiles.locale`, written by the language
+ * picker; ABSENT MEANS ENGLISH. The mails that ask someone to follow a link go
+ * to people without a saved language too, so their senders look further, at the
+ * request or the signup (`auth/mailLocale.ts`, `contacts/confirmationEmailQueries.ts`).
  *
- * The account-deletion mail and the daily-brief digest are translated, and so
- * are the deliverability alert emails, whose copy sits beside their senders in
- * `delivery/alertEmailCopy.ts`. The six
- * generators in `systemEmails.ts` still ship English because no recipient
- * locale reaches them when the mail is sent. The invitation hooks know only the
- * invitee's address, which may not belong to an account yet (and the inviter's
- * language is the wrong one). BetterAuth's reset and verification hooks hand
- * over the user, but nothing looks up that user's `userProfiles.locale`, so a
- * user who picked German still gets English. The double-opt-in mail goes to a
- * contact, which has no interface language. Translating them needs a locale on
- * the invitation record, a profile-locale lookup in the BetterAuth hooks, and an
- * organization default for contacts; the copy tables then extend this module.
+ * This module holds the account-deletion mail and the daily-brief digest. The
+ * other mails keep their sentences in `lib/linkEmailCopy.ts`,
+ * `booking/emailCopy.ts`, `delivery/alertEmailCopy.ts` and beside their senders.
  */
 
 import { APP_LOCALE_BCP47, isAppLocale, type AppLocale } from '@owlat/shared/appLocales';

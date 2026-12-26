@@ -11,6 +11,7 @@ useHead({ title: () => t('recipient.confirm.pageTitle') });
 // Public confirmation page - no auth middleware needed
 definePageMeta({
 	layout: false, // No dashboard layout, standalone page
+	middleware: 'link-locale', // In the language of the mail the link came in
 });
 
 const convex = useConvex();
@@ -115,9 +116,7 @@ async function handleConfirm() {
 				scope="global"
 				class="mb-6 break-words text-text-secondary"
 			>
-				<template #organization
-					><strong>{{ submission?.organizationName }}</strong></template
-				>
+				<template #organization><strong>{{ submission?.organizationName }}</strong></template>
 			</I18nT>
 			<I18nT
 				keypath="recipient.confirm.successNote"
@@ -125,9 +124,7 @@ async function handleConfirm() {
 				scope="global"
 				class="text-sm break-words text-text-tertiary"
 			>
-				<template #email
-					><strong>{{ submission?.email }}</strong></template
-				>
+				<template #email><strong>{{ submission?.email }}</strong></template>
 			</I18nT>
 		</RecipientStateCard>
 
@@ -143,9 +140,7 @@ async function handleConfirm() {
 				scope="global"
 				class="break-words text-text-secondary"
 			>
-				<template #organization
-					><strong>{{ submission.organizationName }}</strong></template
-				>
+				<template #organization><strong>{{ submission.organizationName }}</strong></template>
 			</I18nT>
 			<I18nT
 				keypath="recipient.confirm.alreadyStateNote"
@@ -153,9 +148,7 @@ async function handleConfirm() {
 				scope="global"
 				class="mt-4 text-sm break-words text-text-tertiary"
 			>
-				<template #email
-					><strong>{{ submission.email }}</strong></template
-				>
+				<template #email><strong>{{ submission.email }}</strong></template>
 			</I18nT>
 		</RecipientStateCard>
 
@@ -170,12 +163,8 @@ async function handleConfirm() {
 				scope="global"
 				class="mb-6 break-words text-text-secondary"
 			>
-				<template #organization
-					><strong>{{ submission.organizationName }}</strong></template
-				>
-				<template #email
-					><strong>{{ submission.email }}</strong></template
-				>
+				<template #organization><strong>{{ submission.organizationName }}</strong></template>
+				<template #email><strong>{{ submission.email }}</strong></template>
 			</I18nT>
 
 			<!-- h-12: the only action on the page, sized past the 44px touch target. -->

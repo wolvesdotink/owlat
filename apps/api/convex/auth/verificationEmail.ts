@@ -1,3 +1,5 @@
+import type { AppLocale } from '@owlat/shared/appLocales';
+import { linkEmailCopy } from '../lib/linkEmailCopy';
 import {
 	accountVerificationEmail,
 	newLoginEmailVerificationEmail,
@@ -19,17 +21,20 @@ export function verificationEmailFor(params: {
 	user: { name?: string; email: string };
 	url: string;
 	token: string;
+	locale: AppLocale;
 }): { subject: string; content: SystemEmailContent } {
+	const { url, locale } = params;
+	const copy = linkEmailCopy(locale);
 	const displayName = params.user.name || params.user.email;
 	if (isEmailChangeToken(params.token)) {
 		return {
-			subject: 'Verify your new login email — Owlat',
-			content: newLoginEmailVerificationEmail(displayName, params.user.email, params.url),
+			subject: copy.newLoginEmail.subject,
+			content: newLoginEmailVerificationEmail(displayName, params.user.email, url, locale),
 		};
 	}
 	return {
-		subject: 'Confirm your email address — Owlat',
-		content: accountVerificationEmail(displayName, params.user.email, params.url),
+		subject: copy.accountVerification.subject,
+		content: accountVerificationEmail(displayName, params.user.email, url, locale),
 	};
 }
 

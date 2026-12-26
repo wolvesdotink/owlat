@@ -30,9 +30,11 @@ import {
 	singleLine,
 	type SystemEmailContent,
 } from '../lib/systemEmails';
+import { linkEmailCopy } from '../lib/linkEmailCopy';
 import { limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
+import { accountMailLocale } from './mailLocale';
 import { resolveTrustedOrigins } from './trustedOrigins';
 import { assertRegistrationAllowed } from './registrationGate';
 import { isEmailChangeToken, verificationEmailFor } from './verificationEmail';
@@ -129,23 +131,21 @@ export const createAuthOptions = (
 			// sign in — BetterAuth sends a verification link instead. Guarded so
 			// existing installs default to the prior behavior.
 			requireEmailVerification,
-			sendResetPassword: async ({
-				user,
-				token,
-			}: {
-				user: { name?: string; email: string };
-				token: string;
-			}) => {
+			sendResetPassword: async (
+				{ user, token }: { user: { id: string; name?: string; email: string }; token: string },
+				request?: Request
+			) => {
 				const siteUrl = getOptional('SITE_URL') || 'http://localhost:3000';
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
 				if (await isHeldBack('passwordReset', user.email)) return;
 				const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+				const locale = await accountMailLocale(ctx, user.id, request);
 
 				await sendViaMta({
 					to: user.email,
 					from,
-					subject: 'Reset your password — Owlat',
-					content: passwordResetEmail(user.name || user.email, resetUrl),
+					subject: linkEmailCopy(locale).passwordReset.subject,
+					content: passwordResetEmail(user.name || user.email, resetUrl, locale),
 				});
 			},
 		},
@@ -174,24 +174,28 @@ export const createAuthOptions = (
 			changeEmail: {
 				enabled: true,
 				updateEmailWithoutVerification: false,
-				sendChangeEmailConfirmation: async ({
-					user,
-					newEmail,
-					url,
-				}: {
-					user: { name?: string; email: string };
-					newEmail: string;
-					url: string;
-				}) => {
+				sendChangeEmailConfirmation: async (
+					{
+						user,
+						newEmail,
+						url,
+					}: {
+						user: { id: string; name?: string; email: string };
+						newEmail: string;
+						url: string;
+					},
+					request?: Request
+				) => {
 					const from = `Owlat <${requireSystemSenderAddress()}>`;
 
 					if (await isHeldBack('emailChangeApproval', user.email)) return;
+					const locale = await accountMailLocale(ctx, user.id, request);
 					await sendViaMta({
 						// Sent to the CURRENT address on file, not the new one.
 						to: user.email,
 						from,
-						subject: 'Confirm your new email — Owlat',
-						content: changeLoginEmailEmail(user.name || user.email, newEmail, url),
+						subject: linkEmailCopy(locale).changeLoginEmail.subject,
+						content: changeLoginEmailEmail(user.name || user.email, newEmail, url, locale),
 					});
 				},
 			},
@@ -212,19 +216,23 @@ export const createAuthOptions = (
 			// following it is what commits the new login email. Without this hook
 			// BetterAuth dead-ends after the current-address approval and the
 			// login email can never change. `verificationEmailFor` picks the copy.
-			sendVerificationEmail: async ({
-				user,
-				url,
-				token,
-			}: {
-				user: { name?: string; email: string };
-				url: string;
-				token: string;
-			}) => {
+			sendVerificationEmail: async (
+				{
+					user,
+					url,
+					token,
+				}: {
+					user: { id: string; name?: string; email: string };
+					url: string;
+					token: string;
+				},
+				request?: Request
+			) => {
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
 				const kind = isEmailChangeToken(token) ? 'emailChangeVerification' : 'verification';
 				if (await isHeldBack(kind, user.email)) return;
-				const { subject, content } = verificationEmailFor({ user, url, token });
+				const locale = await accountMailLocale(ctx, user.id, request);
+				const { subject, content } = verificationEmailFor({ user, url, token, locale });
 
 				await sendViaMta({
 					to: user.email,
@@ -370,7 +378,10 @@ export const createAuthOptions = (
 				// Invitation expiration: 7 days (in seconds)
 				invitationExpiresIn: 60 * 60 * 24 * 7,
 				// Email invitation handler - sends invitation emails via own MTA
-				sendInvitationEmail: async ({ email, organization: org, inviter, invitation }) => {
+				sendInvitationEmail: async (
+					{ email, organization: org, inviter, invitation },
+					request?: Request
+				) => {
 					// Resolved first, so an install with no sender fails without
 					// spending the invitation's resend cooldown on a mail that never left.
 					const from = `Owlat <${requireSystemSenderAddress()}>`;
@@ -397,6 +408,11 @@ export const createAuthOptions = (
 						{ organizationId: org.id, email }
 					);
 
+					// The invited person usually has no account yet and the organization
+					// stores no language, so the mail is in the language of the person
+					// who writes to them.
+					const locale = await accountMailLocale(ctx, inviter.user.id, request);
+					const copy = linkEmailCopy(locale);
 					const inviterDisplayName = inviter.user.name || inviter.user.email;
 					const content = inboxContext
 						? inboxInviteEmail(
@@ -404,22 +420,24 @@ export const createAuthOptions = (
 								inviterDisplayName,
 								inviter.user.email,
 								inboxContext.inboxAddress,
-								acceptUrl
+								acceptUrl,
+								locale
 							)
 						: invitationEmail(
 								org.name,
 								inviterDisplayName,
 								inviter.user.email,
 								acceptUrl,
-								invitation.role
+								invitation.role,
+								locale
 							);
 
 					await sendViaMta({
 						to: email,
 						from,
 						subject: inboxContext
-							? `${singleLine(inviterDisplayName)} invited you to ${inboxContext.inboxAddress}`
-							: `You're invited to join ${singleLine(org.name)} on Owlat`,
+							? copy.inboxInvite.subject(singleLine(inviterDisplayName), inboxContext.inboxAddress)
+							: copy.invitation.subject(singleLine(org.name)),
 						content,
 					});
 				},

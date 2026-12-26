@@ -115,10 +115,9 @@ export async function ensureUserProfile(
  *
  * The `owlat-locale` cookie is still what decides the render, and it is still
  * written first — this is the copy that survives the cookie: a new device before
- * its first visit, and every system EMAIL, which the backend composes with no
- * request (and therefore no cookie) behind it. Someone who set the product to
- * German and then got their account-deletion confirmation in English was
- * reading a mail this field now fixes.
+ * its first visit, and every system EMAIL. Most of those are composed with no
+ * request (and therefore no cookie) behind them, and an account mail that has
+ * one (`auth/mailLocale.ts`) still takes this language over the request's.
  *
  * Auth: the authenticated-identity floor, and the row is looked up BY the
  * caller's own subject rather than by an id from the arguments — so there is no
@@ -146,9 +145,10 @@ export const setLocale = authedIdentityMutation({
 const LOCALES_OF_LIMIT = 100;
 
 /**
- * The interface language each account chose, for system mail a scheduled
- * action composes per recipient. An account with no profile, or one that
- * never touched the language picker, is left out, which reads as English.
+ * The interface language each account chose, for system mail. An account with
+ * no profile, or one that never touched the language picker, is left out, and
+ * the caller decides what that means: English, or the language of the request
+ * behind the mail (`auth/mailLocale.ts`).
  */
 export const localesOf = internalQuery({
 	args: { authUserIds: v.array(v.string()) },

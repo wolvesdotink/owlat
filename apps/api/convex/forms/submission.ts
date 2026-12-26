@@ -25,6 +25,7 @@
  */
 
 import { v } from 'convex/values';
+import type { AppLocale } from '@owlat/shared/appLocales';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
@@ -33,7 +34,7 @@ import { createContact } from '../contacts/creation';
 import { requiresFreshConfirmation, type SubscribeOutcome } from '../topics/subscriptionContract';
 import { requestConfirmation } from '../topics/subscriptionOps';
 import { isValidEmail, normalizeEmail, STRING_LIMITS } from '../lib/inputGuards';
-import { jsonPrimitiveRecord } from '../lib/convexValidators';
+import { appLocaleValidator, jsonPrimitiveRecord } from '../lib/convexValidators';
 import { getOptional } from '../lib/env';
 import { logWarn } from '../lib/runtimeLog';
 import { isFeatureEnabled } from '../lib/featureFlags';
@@ -43,6 +44,7 @@ import {
 	waitingConfirmationDueAt,
 } from './confirmationQueue';
 import { finalizeSubmissions } from './pendingConfirmations';
+import { extractContactFields, signupLocale } from './submittedData';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -192,6 +194,8 @@ async function insertSubmission(
 		confirmationToken?: string;
 		/** Set while the mail with that token waits for the form's mail cap. */
 		confirmationDueAt?: number;
+		/** The language of that mail, when one is known. */
+		locale?: AppLocale;
 	}
 ): Promise<Id<'formSubmissions'>> {
 	const now = Date.now();
@@ -205,6 +209,7 @@ async function insertSubmission(
 		errorMessage: args.errorMessage,
 		confirmationToken: args.confirmationToken,
 		confirmationEmailSentAt: args.confirmationToken ? (args.confirmationDueAt ?? now) : undefined,
+		locale: args.confirmationToken ? args.locale : undefined,
 		submittedAt: now,
 	});
 
@@ -218,20 +223,6 @@ async function insertSubmission(
 	return submissionId;
 }
 
-// ─── Contact-field extraction ──────────────────────────────────────────────
-
-function extractContactFields(submissionData: Record<string, string>): {
-	firstName?: string;
-	lastName?: string;
-} {
-	const firstName = (submissionData['firstName'] || submissionData['first_name'] || '').trim();
-	const lastName = (submissionData['lastName'] || submissionData['last_name'] || '').trim();
-	const fields: { firstName?: string; lastName?: string } = {};
-	if (firstName) fields.firstName = firstName;
-	if (lastName) fields.lastName = lastName;
-	return fields;
-}
-
 // ─── Entry points ──────────────────────────────────────────────────────────
 
 const submitArgsValidator = {
@@ -239,6 +230,8 @@ const submitArgsValidator = {
 	submissionData: jsonPrimitiveRecord,
 	ipAddress: v.optional(v.string()),
 	userAgent: v.optional(v.string()),
+	/** The shipped language the visitor's browser prefers. */
+	browserLocale: v.optional(appLocaleValidator),
 };
 
 /**
@@ -393,6 +386,7 @@ export const submit = internalMutation({
 		const confirmationToken =
 			subscribeResult?.action === 'pending_doi' ? subscribeResult.doiToken : contactsOnlyToken;
 
+		const contact = await ctx.db.get(contactId);
 		const submissionId = await insertSubmission(ctx, {
 			form,
 			status: action,
@@ -401,7 +395,8 @@ export const submit = internalMutation({
 			userAgent: args.userAgent,
 			contactId,
 			confirmationToken,
-			confirmationDueAt: waitingConfirmationDueAt(await ctx.db.get(contactId), Date.now()),
+			confirmationDueAt: waitingConfirmationDueAt(contact, Date.now()),
+			locale: signupLocale(data, contact, args.browserLocale),
 		});
 
 		return {

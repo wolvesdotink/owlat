@@ -187,12 +187,12 @@ describe('auth mail per recipient', () => {
 		const claims = btoa(JSON.stringify({ email: 'ada@owlat.example', updateTo: 'x' }));
 		for (let i = 0; i < 5; i += 1) {
 			await options.user.changeEmail.sendChangeEmailConfirmation({
-				user: { email: 'ada@owlat.example' },
+				user: { id: 'user-1', email: 'ada@owlat.example' },
 				newEmail: 'new@owlat.example',
 				url: 'https://owlat.example/verify-email?token=t',
 			});
 			await options.emailVerification.sendVerificationEmail({
-				user: { email: 'new@owlat.example' },
+				user: { id: 'user-1', email: 'new@owlat.example' },
 				url: 'https://owlat.example/verify-email?token=t',
 				token: `header.${claims}.signature`,
 			});
@@ -206,6 +206,56 @@ describe('auth mail per recipient', () => {
 		await h.createAccount('new@owlat.example');
 		await requestVerification(h, 'new@owlat.example');
 		expect(sent).toHaveLength(7);
+	});
+});
+
+describe('the language of auth mail', () => {
+	const GERMAN_BROWSER = { 'accept-language': 'de-DE,de;q=0.9,en;q=0.8' };
+
+	it("follows the account's saved language, whatever the request says", async () => {
+		const h = harness();
+		const authUserId = await h.createAccount('ada@owlat.example');
+		await h.t.run((ctx) =>
+			ctx.db.insert('userProfiles', {
+				authUserId,
+				email: 'ada@owlat.example',
+				locale: 'de',
+				createdAt: 0,
+				updatedAt: 0,
+			})
+		);
+
+		await requestReset(h, 'ada@owlat.example', { 'accept-language': 'en-US' });
+		await requestVerification(h, 'ada@owlat.example');
+		expect(sent.map((mail) => mail.subject)).toEqual([
+			'Passwort zurücksetzen — Owlat',
+			'Bestätige deine E-Mail-Adresse — Owlat',
+		]);
+	});
+
+	it('follows the page or the browser for an account that never picked one', async () => {
+		const h = harness();
+		await h.createAccount('ada@owlat.example');
+
+		await requestReset(h, 'ada@owlat.example', GERMAN_BROWSER);
+		await requestReset(h, 'ada@owlat.example', { ...GERMAN_BROWSER, cookie: 'owlat-locale=en' });
+		await requestReset(h, 'ada@owlat.example');
+		expect(sent.map((mail) => mail.subject)).toEqual([
+			'Passwort zurücksetzen — Owlat',
+			'Reset your password — Owlat',
+			'Reset your password — Owlat',
+		]);
+	});
+
+	it('asks a new account to confirm its address in the language it signed up in', async () => {
+		const h = harness();
+		const signUp = await h.post(
+			'/sign-up/email',
+			{ email: 'ada@owlat.example', password: 'correct-horse-battery', name: 'Ada' },
+			GERMAN_BROWSER
+		);
+		expect(signUp.status).toBe(200);
+		expect(sent.map((mail) => mail.subject)).toEqual(['Bestätige deine E-Mail-Adresse — Owlat']);
 	});
 });
 

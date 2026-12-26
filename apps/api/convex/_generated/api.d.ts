@@ -193,6 +193,7 @@ import type * as auth_erasure_threadBriefRelations from "../auth/erasure/threadB
 import type * as auth_erasure_walker from "../auth/erasure/walker.js";
 import type * as auth_invitationResend from "../auth/invitationResend.js";
 import type * as auth_ipAddress from "../auth/ipAddress.js";
+import type * as auth_mailLocale from "../auth/mailLocale.js";
 import type * as auth_memberErasure from "../auth/memberErasure.js";
 import type * as auth_memberInstanceRows from "../auth/memberInstanceRows.js";
 import type * as auth_membership from "../auth/membership.js";
@@ -818,6 +819,7 @@ import type * as forms_confirmationQueue from "../forms/confirmationQueue.js";
 import type * as forms_endpoints from "../forms/endpoints.js";
 import type * as forms_pendingConfirmations from "../forms/pendingConfirmations.js";
 import type * as forms_submission from "../forms/submission.js";
+import type * as forms_submittedData from "../forms/submittedData.js";
 import type * as http from "../http.js";
 import type * as inbox_access from "../inbox/access.js";
 import type * as inbox_answeredThread from "../inbox/answeredThread.js";
@@ -1047,6 +1049,7 @@ import type * as lib_knowledgeDedup from "../lib/knowledgeDedup.js";
 import type * as lib_knowledgeEdges from "../lib/knowledgeEdges.js";
 import type * as lib_knowledgePrecedence from "../lib/knowledgePrecedence.js";
 import type * as lib_lifecycle from "../lib/lifecycle.js";
+import type * as lib_linkEmailCopy from "../lib/linkEmailCopy.js";
 import type * as lib_listing from "../lib/listing.js";
 import type * as lib_listingCounters from "../lib/listingCounters.js";
 import type * as lib_literalUnion from "../lib/literalUnion.js";
@@ -2418,6 +2421,7 @@ declare const fullApi: ApiFromModules<{
 	"auth/erasure/walker": typeof auth_erasure_walker;
 	"auth/invitationResend": typeof auth_invitationResend;
 	"auth/ipAddress": typeof auth_ipAddress;
+	"auth/mailLocale": typeof auth_mailLocale;
 	"auth/memberErasure": typeof auth_memberErasure;
 	"auth/memberInstanceRows": typeof auth_memberInstanceRows;
 	"auth/membership": typeof auth_membership;
@@ -3064,6 +3068,7 @@ declare const fullApi: ApiFromModules<{
 	"forms/endpoints": typeof forms_endpoints;
 	"forms/pendingConfirmations": typeof forms_pendingConfirmations;
 	"forms/submission": typeof forms_submission;
+	"forms/submittedData": typeof forms_submittedData;
 }> & ApiFromModules<{
 	"inbox/access": typeof inbox_access;
 	"inbox/answeredThread": typeof inbox_answeredThread;
@@ -3296,6 +3301,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/knowledgeEdges": typeof lib_knowledgeEdges;
 	"lib/knowledgePrecedence": typeof lib_knowledgePrecedence;
 	"lib/lifecycle": typeof lib_lifecycle;
+	"lib/linkEmailCopy": typeof lib_linkEmailCopy;
 	"lib/listing": typeof lib_listing;
 	"lib/listingCounters": typeof lib_listingCounters;
 	"lib/literalUnion": typeof lib_literalUnion;

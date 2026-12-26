@@ -14,6 +14,7 @@ describe('verificationEmailFor', () => {
 			user: { name: 'New Colleague', email: 'new@owlat.example' },
 			url: 'https://owlat.example/api/auth/verify-email?token=t',
 			token: token({ email: 'new@owlat.example' }),
+			locale: 'en',
 		});
 		expect(mail.subject).toBe('Confirm your email address — Owlat');
 		expect(renderSystemEmail(mail.content).html).toContain('Confirm email address');
@@ -29,6 +30,7 @@ describe('verificationEmailFor', () => {
 				updateTo: 'next@owlat.example',
 				requestType: 'change-email-verification',
 			}),
+			locale: 'en',
 		});
 		expect(mail.subject).toBe('Verify your new login email — Owlat');
 		expect(renderSystemEmail(mail.content).html).toContain('Verify new email');
@@ -39,6 +41,7 @@ describe('verificationEmailFor', () => {
 			user: { email: 'new@owlat.example' },
 			url: 'https://owlat.example/api/auth/verify-email?token=t',
 			token: 'not-a-jwt',
+			locale: 'en',
 		});
 		expect(mail.subject).toBe('Confirm your email address — Owlat');
 	});

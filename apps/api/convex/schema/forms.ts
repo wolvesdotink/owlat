@@ -1,6 +1,10 @@
 import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
-import { formFieldValidator, jsonPrimitiveRecord } from '../lib/convexValidators';
+import {
+	appLocaleValidator,
+	formFieldValidator,
+	jsonPrimitiveRecord,
+} from '../lib/convexValidators';
 
 /**
  * Form tables — embeddable signup-form endpoints + submission audit log.
@@ -68,6 +72,9 @@ export const formTables = {
 		// When the confirmation email was sent, or is due while it waits for the
 		// form's mail cap
 		confirmationEmailSentAt: v.optional(v.number()),
+		// The language its confirmation mail is written in, also when it is sent
+		// again (contacts/confirmationEmailQueries.ts)
+		locale: v.optional(appLocaleValidator),
 		// When the user confirmed their subscription
 		confirmedAt: v.optional(v.number()),
 		// Timestamp
