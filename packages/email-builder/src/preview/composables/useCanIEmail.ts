@@ -31,7 +31,7 @@ export function useCanIEmail(): {
 	getFeatureSupport: (
 		feature: CanIEmailFeature,
 		family: string,
-		platform: string | string[]
+		platform: string
 	) => SupportCode | null;
 	searchFeatures: (query: string) => CanIEmailFeature[];
 } {
@@ -85,20 +85,12 @@ export function useCanIEmail(): {
 	function getFeatureSupport(
 		feature: CanIEmailFeature,
 		family: string,
-		platform: string | string[]
+		platform: string
 	): SupportCode | null {
 		const familyStats = feature.stats[family];
 		if (!familyStats) return null;
 
-		const platformCandidates = Array.isArray(platform) ? platform : [platform];
-		let platformStats: Record<string, SupportCode | string> | null = null;
-		for (const platformCandidate of platformCandidates) {
-			const candidateStats = familyStats[platformCandidate];
-			if (candidateStats) {
-				platformStats = candidateStats;
-				break;
-			}
-		}
+		const platformStats = familyStats[platform];
 		if (!platformStats) return null;
 
 		return latestSupport(platformStats);

@@ -46,9 +46,4 @@ describe('applyClientSimulation', () => {
 			'account',
 		]);
 	});
-
-	it('returns the email as it is for a family it has no simulator for', () => {
-		const unknown = { ...client('hey-webmail'), id: 'aol', family: 'aol' as const };
-		expect(applyClientSimulation(html, unknown).html).toBe(html);
-	});
 });

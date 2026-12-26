@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { computed, ref, toRaw } from 'vue';
+import { emailClients } from '../../data/clients';
 
 /**
  * The data load is replaced by per-call controlled promises so the first
@@ -27,8 +28,8 @@ describe('useCompatibilityAnalysis — latest only', () => {
 		loads.length = 0;
 		const { analyzeHtml, report, isAnalyzing } = useCompatibilityAnalysis();
 
-		const slow = analyzeHtml('<div style="display: flex"></div>');
-		const fast = analyzeHtml('<div style="display: grid"></div>');
+		const slow = analyzeHtml('<div style="display: flex"></div>', { clients: emailClients });
+		const fast = analyzeHtml('<div style="display: grid"></div>', { clients: emailClients });
 		const [resolveSlow, resolveFast] = loads;
 
 		resolveFast!();
@@ -49,8 +50,8 @@ describe('useCompatibilityAnalysis — latest only', () => {
 		loads.length = 0;
 		const { analyzeHtml, report, isAnalyzing } = useCompatibilityAnalysis();
 
-		const older = analyzeHtml('<div style="display: flex"></div>');
-		const newer = analyzeHtml('<div style="display: grid"></div>');
+		const older = analyzeHtml('<div style="display: flex"></div>', { clients: emailClients });
+		const newer = analyzeHtml('<div style="display: grid"></div>', { clients: emailClients });
 		const [resolveOlder, resolveNewer] = loads;
 
 		resolveOlder!();

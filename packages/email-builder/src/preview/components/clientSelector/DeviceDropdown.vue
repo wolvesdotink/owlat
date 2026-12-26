@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { CheckIcon, MobileIcon, MonitorIcon, TabletIcon } from '@coolicons/vue';
 import type { DevicePreset } from '../../types';
-import { devicePresets } from '../../data/clients';
+import { devicePresets } from '../../data/devices';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();

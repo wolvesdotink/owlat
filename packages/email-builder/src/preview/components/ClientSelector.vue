@@ -4,8 +4,8 @@ import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { ChevronDownIcon, GlobeIcon } from '@coolicons/vue';
 import type { EmailClient, DevicePreset } from '../types';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
-import ClientDropdown from './clientSelector/ClientDropdown.vue';
 import DeviceDropdown from './clientSelector/DeviceDropdown.vue';
+import { ClientDropdown } from './lazyPanels';
 import { getIcon } from './clientSelector/clientIcon';
 
 const { t, label } = useBuilderI18n();

@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { emailClients } from '@owlat/shared';
+import { emailOpenShares } from '@owlat/shared';
 import {
 	getBlockCompatibility,
 	getPropertyCompatibility,
-	getAudienceReach,
 	scoreBlockCompatibility,
 } from '../compatibility';
 // Side-effect import: ensures all built-in Block modules are registered before
@@ -26,56 +25,6 @@ describe('Compatibility Data Improvements', () => {
 		});
 	});
 
-	describe('Email Client Info', () => {
-		it('all clients have metadata', () => {
-			const clientKeys = Object.keys(emailClients);
-			expect(clientKeys.length).toBe(12);
-			for (const key of clientKeys) {
-				const info = emailClients[key as keyof typeof emailClients];
-				expect(info.name).toBeTruthy();
-				expect(info.renderEngine).toBeTruthy();
-				expect(info.marketSharePercent).toBeGreaterThan(0);
-			}
-		});
-
-		it('outlookDesktop uses word engine', () => {
-			expect(emailClients.outlookDesktop.renderEngine).toBe('word');
-		});
-
-		it('outlookNew uses blink engine', () => {
-			expect(emailClients.outlookNew.renderEngine).toBe('blink');
-		});
-	});
-
-	describe('Audience Reach', () => {
-		it('full support returns 100%', () => {
-			const fullCompat = getBlockCompatibility('text').find(
-				(f) => f.feature === 'text-align: justify'
-			);
-			expect(fullCompat).toBeDefined();
-			const reach = getAudienceReach(fullCompat!.support);
-			expect(reach).toBe(100);
-		});
-
-		it('partial support returns less than 100%', () => {
-			const webFonts = getBlockCompatibility('text').find((f) => f.feature === 'Web fonts');
-			expect(webFonts).toBeDefined();
-			const reach = getAudienceReach(webFonts!.support);
-			expect(reach).toBeLessThan(100);
-			expect(reach).toBeGreaterThan(0);
-		});
-
-		it('accepts custom weights', () => {
-			const webFonts = getBlockCompatibility('text').find((f) => f.feature === 'Web fonts');
-			const reachDefault = getAudienceReach(webFonts!.support);
-			const reachCustom = getAudienceReach(webFonts!.support, {
-				appleMail: 90, // Pretend Apple Mail is 90% of audience
-			});
-			// Custom weights should change the result
-			expect(reachCustom).not.toBe(reachDefault);
-		});
-	});
-
 	describe('Block Compatibility Score', () => {
 		it('returns score for basic text block', () => {
 			const result = scoreBlockCompatibility('text', { fontSize: 16, textColor: '#333' });
@@ -87,6 +36,15 @@ describe('Compatibility Data Improvements', () => {
 			const basic = scoreBlockCompatibility('text', { fontSize: 16 });
 			const withFont = scoreBlockCompatibility('text', { fontFamily: 'Roboto' });
 			expect(withFont.score).toBeLessThanOrEqual(basic.score);
+		});
+
+		it('counts each published share of opens once, by the weakest client it covers', () => {
+			// Web fonts load in both Apple Mail apps and nowhere else.
+			const { score, fullSupportClients } = scoreBlockCompatibility('text', { fontSize: 16 });
+			expect([...fullSupportClients].sort()).toEqual(['appleMail', 'iosMail']);
+			const { apple, ...others } = emailOpenShares;
+			const rest = Object.values(others).reduce((sum, share) => sum + share, 0);
+			expect(score).toBe(Math.round(((apple + rest * 0.7) / (apple + rest)) * 100));
 		});
 
 		it('returns full and partial support clients', () => {

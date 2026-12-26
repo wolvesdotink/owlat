@@ -7,7 +7,6 @@ import type {
 	SupportCode,
 } from '../types';
 import { useCanIEmail } from './useCanIEmail';
-import { emailClients, canIEmailFamilyMap, getCanIEmailPlatformCandidates } from '../data/clients';
 
 /**
  * CSS properties and their caniemail feature slugs
@@ -191,8 +190,7 @@ const withoutOwnFallbacks = (html: string): string =>
 		);
 
 interface AnalysisOptions {
-	clients?: EmailClient[];
-	checkAllClients?: boolean;
+	clients: EmailClient[];
 }
 
 /**
@@ -203,11 +201,10 @@ export function useCompatibilityAnalysis(): {
 	report: Ref<CompatibilityReport | null>;
 	error: Ref<Error | null>;
 	issues: ComputedRef<CompatibilityIssue[]>;
-	score: ComputedRef<number>;
-	analyzeHtml: (html: string, options?: AnalysisOptions) => Promise<CompatibilityReport | null>;
+	analyzeHtml: (html: string, options: AnalysisOptions) => Promise<CompatibilityReport | null>;
 	cancelAnalysis: () => void;
 	getClientSupport: (feature: CanIEmailFeature, client: EmailClient) => SupportCode | null;
-	getUnsupportedClients: (feature: CanIEmailFeature, clients?: EmailClient[]) => EmailClient[];
+	getUnsupportedClients: (feature: CanIEmailFeature, clients: EmailClient[]) => EmailClient[];
 } {
 	const {
 		fetchData,
@@ -226,17 +223,13 @@ export function useCompatibilityAnalysis(): {
 	let generation = 0;
 
 	const issues = computed(() => report.value?.issues ?? []);
-	const score = computed(() => report.value?.score ?? 100);
 
 	/**
 	 * Get support level for a feature on a specific client
 	 */
 	function getClientSupport(feature: CanIEmailFeature, client: EmailClient): SupportCode | null {
-		const canIEmailFamilies = canIEmailFamilyMap[client.family] ?? [client.family];
-		const canIEmailPlatforms = getCanIEmailPlatformCandidates(client.id, client.platform);
-
-		for (const family of canIEmailFamilies) {
-			const support = getFeatureSupport(feature, family, canIEmailPlatforms);
+		for (const [family, platform] of client.canIEmail) {
+			const support = getFeatureSupport(feature, family, platform);
 			if (support !== null) {
 				return support;
 			}
@@ -249,10 +242,7 @@ export function useCompatibilityAnalysis(): {
 	 * Get list of clients that don't support a feature. Partial support is left
 	 * out: nearly every property is partial somewhere, for values Owlat never writes.
 	 */
-	function getUnsupportedClients(
-		feature: CanIEmailFeature,
-		clients: EmailClient[] = emailClients
-	): EmailClient[] {
+	function getUnsupportedClients(feature: CanIEmailFeature, clients: EmailClient[]): EmailClient[] {
 		return clients.filter((client) => {
 			const support = getClientSupport(feature, client);
 			return support === 'n';
@@ -329,7 +319,7 @@ export function useCompatibilityAnalysis(): {
 	 */
 	async function analyzeHtml(
 		emailHtml: string,
-		options: AnalysisOptions = {}
+		{ clients }: AnalysisOptions
 	): Promise<CompatibilityReport | null> {
 		const current = ++generation;
 		const html = withoutOwnFallbacks(emailHtml);
@@ -341,7 +331,6 @@ export function useCompatibilityAnalysis(): {
 			await fetchData();
 			if (current !== generation) return null;
 
-			const clientsToCheck = options.clients ?? emailClients;
 			const foundIssues: CompatibilityIssue[] = [];
 			const hasCanIEmailData = features.value.length > 0;
 
@@ -369,7 +358,7 @@ export function useCompatibilityAnalysis(): {
 					if (feature && hasCanIEmailData) {
 						const featureData = getFeatureBySlug(feature);
 						if (featureData) {
-							const unsupported = getUnsupportedClients(featureData, clientsToCheck);
+							const unsupported = getUnsupportedClients(featureData, clients);
 							if (unsupported.length === 0) continue;
 							affectedClients.push(...unsupported.map((c) => c.name));
 						}
@@ -392,7 +381,7 @@ export function useCompatibilityAnalysis(): {
 				if (featureSlug && hasCanIEmailData) {
 					const feature = getFeatureBySlug(featureSlug);
 					if (feature) {
-						const unsupported = getUnsupportedClients(feature, clientsToCheck);
+						const unsupported = getUnsupportedClients(feature, clients);
 						if (unsupported.length > 0) {
 							// Avoid duplicate issues
 							const existingIssue = foundIssues.find((i) => i.feature === featureSlug);
@@ -419,7 +408,7 @@ export function useCompatibilityAnalysis(): {
 				if (featureSlug && hasCanIEmailData) {
 					const feature = getFeatureBySlug(featureSlug);
 					if (feature) {
-						const unsupported = getUnsupportedClients(feature, clientsToCheck);
+						const unsupported = getUnsupportedClients(feature, clients);
 						if (unsupported.length > 0) {
 							// Avoid duplicate issues
 							const existingIssue = foundIssues.find((i) => i.feature === featureSlug);
@@ -439,23 +428,12 @@ export function useCompatibilityAnalysis(): {
 				}
 			}
 
-			// Calculate compatibility score
-			const errorCount = foundIssues.filter((i) => i.severity === 'error').length;
-			const warningCount = foundIssues.filter((i) => i.severity === 'warning').length;
-			const infoCount = foundIssues.filter((i) => i.severity === 'info').length;
-
-			const calculatedScore = Math.max(
-				0,
-				100 - errorCount * 20 - warningCount * 10 - infoCount * 2
-			);
-
 			const newReport: CompatibilityReport = {
-				score: calculatedScore,
 				issues: foundIssues.sort((a, b) => {
 					const severityOrder = { error: 0, warning: 1, info: 2 };
 					return severityOrder[a.severity] - severityOrder[b.severity];
 				}),
-				testedClients: clientsToCheck.map((c) => c.name),
+				testedClients: clients.map((c) => c.name),
 				timestamp: new Date(),
 			};
 
@@ -474,7 +452,6 @@ export function useCompatibilityAnalysis(): {
 		report,
 		error,
 		issues,
-		score,
 		analyzeHtml,
 		cancelAnalysis,
 		getClientSupport,

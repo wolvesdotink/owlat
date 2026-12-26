@@ -12,7 +12,7 @@ import type {
 	PreviewEmailDiff,
 	PreviewRenderOptions,
 } from '../types';
-import { devicePresets } from '../data/clients';
+import { devicePresets } from '../data/devices';
 import { useClientPreview } from '../composables/useClientPreview';
 import { usePlainTextOverride } from '../composables/usePlainTextOverride';
 import { formatHtml } from '../formatHtml';
