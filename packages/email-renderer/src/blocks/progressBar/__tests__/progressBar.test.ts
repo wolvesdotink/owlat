@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderEmailHtml } from '../../../renderer';
+import { contrastRatio, parseCssColor } from '@owlat/shared/cssColor';
 import type { EditorBlock, ProgressBarBlockContent } from '@owlat/shared';
 
 describe('ProgressBar Block', () => {
@@ -56,5 +57,25 @@ describe('ProgressBar Block', () => {
 			inlineCss: false,
 		});
 		expect(html).toContain('width:25%');
+	});
+
+	it.each([
+		['#fde68a', '#000000'],
+		['#4CAF50', '#000000'],
+		['#ff0000', '#000000'],
+		['hsl(48, 97%, 77%)', '#000000'],
+		['#1e3a8a', '#ffffff'],
+		['indigo', '#ffffff'],
+		['#c0392b', '#ffffff'],
+	])('writes the label inside a %s bar in %s, which is readable on it', (barColor, ink) => {
+		for (const value of [75, 100]) {
+			const html = renderEmailHtml(
+				[makeProgressBlock({ value, barColor, showLabel: true, labelPosition: 'inside' })],
+				{ inlineCss: false }
+			);
+			expect(html).toContain(`<span style="color:${ink};`);
+		}
+		const [label, bar] = [parseCssColor(ink)!, parseCssColor(barColor)!];
+		expect(contrastRatio(label, bar)).toBeGreaterThanOrEqual(4.5);
 	});
 });

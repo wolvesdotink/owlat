@@ -181,6 +181,8 @@ const CASES: Record<string, (() => EditorBlock)[]> = {
 		() => block('container', { ...BOX, items: inside(), maxWidth: 60 }),
 		() => block('container', { ...BOX, items: inside(), backgroundImage: IMAGE }),
 		() => block('container', { items: inside(), backgroundGradient: GRADIENT }),
+		() =>
+			block('container', { items: [block('columns', { ...BOX, columns: [inside(), inside()] })] }),
 	],
 	hero: [
 		() => block('hero', { items: inside() }),

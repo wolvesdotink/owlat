@@ -95,6 +95,20 @@ export const getNestedItemPadding = (content: EditorBlock['content']): string =>
 	return `${top}px ${right}px ${bottom}px ${left}px`;
 };
 
+/** Whether a nested item sets a padding of its own, which the editor's defaults are not. */
+export const hasNestedPadding = (content: EditorBlock['content']): boolean =>
+	getNestedItemPadding(content) !== NESTED_ITEM_PADDING;
+
+/** Whether `wrapNestedItem` has a background, border or margin to draw for an item. */
+export const hasNestedBox = (content: EditorBlock['content']): boolean => {
+	const border = getSectionBorder({ content } as EditorBlock);
+	return (
+		!!getSectionBackground(content) ||
+		!!getSectionMargin(content) ||
+		(border.width > 0 && border.style !== 'none')
+	);
+};
+
 /**
  * Default section background — `content.backgroundColor`, with the
  * `'transparent'` sentinel coerced to empty so the table style isn't emitted.

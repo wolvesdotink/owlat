@@ -735,8 +735,8 @@ describe('contrast', () => {
 				columnStyles: [white],
 				columns: [[child('inColumn')]],
 			}),
-			// Columns inside a container paint no shared background, so this text
-			// sits on the container's.
+			// Columns inside a container paint their own background, and their
+			// dark-mode background does nothing.
 			block('c3', 'container', {
 				darkBackgroundColor: '#ffffff',
 				items: [
@@ -744,8 +744,15 @@ describe('contrast', () => {
 						columnCount: 1,
 						ratio: 'equal',
 						mobileStacking: true,
-						backgroundColor: '#1e3a8a',
+						...white,
+						darkBackgroundColor: '#1e3a8a',
 						columns: [[child('inInnerColumn')]],
+					}),
+					block('plainCols', 'columns', {
+						columnCount: 1,
+						ratio: 'equal',
+						mobileStacking: true,
+						columns: [[child('inPlainColumn')]],
 					}),
 				],
 			}),
@@ -790,7 +797,7 @@ describe('contrast', () => {
 				`${keepsColor(paragraph) ? pale : forced} / #ffffff`,
 			])
 		);
-		expect(Object.keys(expected)).toHaveLength(14);
+		expect(Object.keys(expected)).toHaveLength(15);
 		expect(measured).toEqual(expected);
 	});
 

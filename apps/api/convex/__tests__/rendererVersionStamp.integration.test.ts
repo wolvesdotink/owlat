@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 44 since the text part names a link with an ampersand once', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(44);
+	it('is 45 since columns in a container draw a background of their own', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(45);
 	});
 });
 

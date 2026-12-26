@@ -77,6 +77,10 @@ const BLOCKS: Record<string, (ink: string) => [BlockType, Content]> = {
 	'progress label': (ink) => ['progressBar', { labelColor: ink }],
 	'progress bar without a label': () => ['progressBar', { labelPosition: 'inside', value: 10 }],
 	'progress label inside': () => ['progressBar', { labelPosition: 'inside', barColor: '#4CAF50' }],
+	'progress label inside a dark bar': () => [
+		'progressBar',
+		{ labelPosition: 'inside', barColor: NAVY },
+	],
 };
 
 const SURFACES: Record<string, Content> = {
@@ -146,6 +150,10 @@ describe('the dark-mode contrast check agrees with what a dark client shows', ()
 						columnCount: 1,
 						columns: [[nested()]],
 						columnStyles: [colors],
+					}),
+					'columns in a container': block('container', {
+						backgroundColor: '#808080',
+						items: [block('columns', { ...colors, columnCount: 1, columns: [[nested()]] })],
 					}),
 					accordion: block('accordion', {
 						...colors,

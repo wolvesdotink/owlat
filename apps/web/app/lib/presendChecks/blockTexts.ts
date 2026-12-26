@@ -3,7 +3,7 @@
  * contrast check. Pictures' alt text, bullets, separators and arrows are left
  * out, and so is text whose colour only the author's HTML names.
  */
-import { socialTextColor } from '@owlat/email-renderer';
+import { progressLabelColor, socialTextColor } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
 
 export interface BlockText {
@@ -79,7 +79,7 @@ export function blockTexts(
 			if (position !== 'inside' || !(share > 0.15)) return [];
 			return [
 				{
-					ink: '#ffffff',
+					ink: progressLabelColor(content.barColor),
 					fill: content.barColor || '#4CAF50',
 					kind: content.darkTextColor ? 'forced' : 'text',
 				},
