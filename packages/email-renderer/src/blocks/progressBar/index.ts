@@ -15,14 +15,12 @@ import type { BlockModule, Placement } from '../_module';
 import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
 import { escapeCss } from '../../sanitize';
+import { openLayoutTable } from '../../outlook';
 import { px } from '../../helpers/padding';
 import { ownBackground } from '../../helpers/table';
 import { roundedCorners } from '../../helpers/clientSupport';
 
-export const renderProgressBarContent = (
-	content: ProgressBarBlockContent,
-	isRtl = false
-): string => {
+const renderProgressBarContent = (content: ProgressBarBlockContent, isRtl: boolean): string => {
 	const maxValue = px(content.maxValue, 100);
 	const percentage = Math.min(100, Math.max(0, (px(content.value, 0) / maxValue) * 100)) || 0;
 	const rounded = Math.round(percentage);
@@ -73,12 +71,12 @@ export const renderProgressBarContent = (
 		barCells = `<td${heightAttr}${barClass} style="${cellBase}${barRadius}background-color:${barColor};width:${rounded}%">${hasInsideLabel ? `<span style="color:#ffffff;font-size:${Math.min(labelFontSize, height - 4)}px;line-height:${height}px;padding:0 8px;font-family:inherit">${labelText}</span>` : filler}</td><td${heightAttr} style="${cellBase}${trackRadius}background-color:${trackColor};width:${100 - rounded}%">${filler}</td>`;
 	}
 
-	const barHtml = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse"><tr>${barCells}</tr></table>`;
+	const barHtml = `${openLayoutTable(' style="border-collapse:collapse"')}<tr>${barCells}</tr></table>`;
 
 	if (showLabel && labelPosition === 'right') {
 		const labelSide = isRtl ? 'padding:0 8px 0 0' : 'padding:0 0 0 8px';
 		const labelAlign = isRtl ? 'left' : 'right';
-		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:0;vertical-align:middle">${barHtml}</td><td style="width:50px;${labelSide};vertical-align:middle;text-align:${labelAlign};font-size:${labelFontSize}px;color:${labelColor};font-family:inherit;white-space:nowrap">${labelText}</td></tr></table>`;
+		return `${openLayoutTable()}<tr><td style="padding:0;vertical-align:middle">${barHtml}</td><td style="width:50px;${labelSide};vertical-align:middle;text-align:${labelAlign};font-size:${labelFontSize}px;color:${labelColor};font-family:inherit;white-space:nowrap">${labelText}</td></tr></table>`;
 	}
 
 	return barHtml;

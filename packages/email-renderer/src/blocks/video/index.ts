@@ -16,7 +16,7 @@ import { parseCssColor, toCss } from '@owlat/shared/cssColor';
 import type { BlockModule, Placement } from '../_module';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { cssColorOr, escapeAttr, sanitizeUrl } from '../../sanitize';
-import { hideFromOutlook } from '../../helpers/interactive';
+import { notMso, onlyMso, openLayoutTable } from '../../outlook';
 import { px } from '../../helpers/padding';
 import { SEPARATE_BORDERS } from '../../helpers/table';
 import { transformUrl } from '../../helpers/linkTransform';
@@ -68,19 +68,20 @@ export const renderVideoContent = (content: VideoBlockContent, availableWidth: n
 
 	const left = Math.round((width - playSize) / 2);
 	const top = Math.round((height - playSize) / 2);
-	const vml =
-		`<!--[if mso]><v:group xmlns:v="urn:schemas-microsoft-com:vml" coordorigin="0,0" coordsize="${width},${height}" href="${href}" alt="${alt}" style="width:${width}px;height:${height}px">` +
-		`<v:rect fill="t" stroked="f" style="position:absolute;width:${width}px;height:${height}px"><v:fill type="frame" aspect="atleast" src="${escapeAttr(thumbnailUrl)}" color="${PLACEHOLDER_COLOR}" /></v:rect>` +
-		`<v:oval fill="t" stroked="f" style="position:absolute;left:${left}px;top:${top}px;width:${playSize}px;height:${playSize}px">${vmlFill(playColor)}</v:oval>` +
-		`<v:shape coordsize="100,100" path="m0,0l100,50,0,100xe" fillcolor="${TRIANGLE_COLOR}" stroked="f" style="position:absolute;left:${left + Math.round((playSize - triangleWidth) / 2) + triangleShift}px;top:${top + Math.round((playSize - triangleHeight) / 2)}px;width:${triangleWidth}px;height:${triangleHeight}px" />` +
-		`</v:group><![endif]-->`;
+	const vml = onlyMso(
+		`<v:group xmlns:v="urn:schemas-microsoft-com:vml" coordorigin="0,0" coordsize="${width},${height}" href="${href}" alt="${alt}" style="width:${width}px;height:${height}px">` +
+			`<v:rect fill="t" stroked="f" style="position:absolute;width:${width}px;height:${height}px"><v:fill type="frame" aspect="atleast" src="${escapeAttr(thumbnailUrl)}" color="${PLACEHOLDER_COLOR}" /></v:rect>` +
+			`<v:oval fill="t" stroked="f" style="position:absolute;left:${left}px;top:${top}px;width:${playSize}px;height:${playSize}px">${vmlFill(playColor)}</v:oval>` +
+			`<v:shape coordsize="100,100" path="m0,0l100,50,0,100xe" fillcolor="${TRIANGLE_COLOR}" stroked="f" style="position:absolute;left:${left + Math.round((playSize - triangleWidth) / 2) + triangleShift}px;top:${top + Math.round((playSize - triangleHeight) / 2)}px;width:${triangleWidth}px;height:${triangleHeight}px" />` +
+			`</v:group>`
+	);
 
 	// The space around the button is a share of the width, so the 16:9 box
 	// shrinks with the screen without a media query.
 	const space = Math.max(0, Math.round(((height - playSize) / 2 / width) * 10000) / 100);
 	const triangle = `<span style="display:inline-block;width:0;height:0;margin-left:${2 * triangleShift}px;vertical-align:middle;border-style:solid;border-width:${triangleHeight / 2}px 0 ${triangleHeight / 2}px ${triangleWidth}px;border-color:transparent transparent transparent ${TRIANGLE_COLOR}"></span>`;
 	const button = `<div style="width:${playSize}px;height:${playSize}px;margin:0 auto;border-radius:50%;background-color:${playColor};font-size:0px;line-height:${playSize}px;text-align:center">${triangle}</div>`;
-	const link = hideFromOutlook(
+	const link = notMso(
 		`<a href="${href}" target="_blank" title="${alt}" aria-label="${alt}" style="display:block;text-decoration:none"><div style="padding:${space}% 0">${button}</div></a>`
 	);
 
@@ -88,7 +89,7 @@ export const renderVideoContent = (content: VideoBlockContent, availableWidth: n
 		? `background-image:url(${cssUrl(thumbnailUrl)});background-position:center;background-size:cover;background-repeat:no-repeat;`
 		: '';
 	const rounded = radius ? `border-radius:${radius}px;` : '';
-	return `<table width="${width}" cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}" style="width:100%;max-width:${width}px;${SEPARATE_BORDERS}"><tr><td style="padding:0;background-color:${PLACEHOLDER_COLOR};${image}${rounded}">${vml}${link}</td></tr></table>`;
+	return `${openLayoutTable(` align="${align}" style="width:100%;max-width:${width}px;${SEPARATE_BORDERS}"`, ` width="${width}"`)}<tr><td style="padding:0;background-color:${PLACEHOLDER_COLOR};${image}${rounded}">${vml}${link}</td></tr></table>`;
 };
 
 export const videoModule: BlockModule<'video'> = {

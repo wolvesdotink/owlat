@@ -14,6 +14,8 @@ import { wrapNestedItem } from '../../helpers/table';
 import { longWordStyles } from '../../helpers/text';
 import { getSectionBackground, px as toPx } from '../../helpers/padding';
 import { DEFAULT_BUTTON_FONT_SIZE, outlookButtonShell } from './outlook';
+import { styleAttr } from '../../helpers/inline-styles';
+import { notMso, openLayoutTable } from '../../outlook';
 import { escapeAttr, escapeCss, escapeHtml, sanitizeUrl } from '../../sanitize';
 import { transformUrl } from '../../helpers/linkTransform';
 import {
@@ -124,13 +126,9 @@ export const renderButtonContent = (
 		...longWordStyles(String(content.text ?? ''), fontSize, availableWidth - 2 * paddingX)
 	);
 
-	const linkStyleStr = linkStyles.filter(Boolean).join(';');
 	// `owlat-button` keeps the label out of the dark-mode link colour, since
 	// the label sits on the button's own fill.
 	const target = escapeAttr(content.target || '_blank');
-
-	const notMsoStart = '<!--[if !mso]><!-->';
-	const notMsoEnd = '<!--<![endif]-->';
 
 	const tableWidth =
 		content.align === 'full'
@@ -145,7 +143,15 @@ export const renderButtonContent = (
 		availableWidth,
 		fontFamily: themeFont,
 	});
-	return `${outlook.open}${notMsoStart}<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${tableAlign}"${tableWidth}><tr><td style="${tdStyles.join(';')}">${notMsoEnd}<a href="${safeUrl}" target="${target}"${relAttr} class="owlat-button" style="${linkStyleStr}">${escapeHtml(content.text)}</a>${notMsoStart}</td></tr></table>${notMsoEnd}${outlook.close}`;
+	const table = openLayoutTable(` align="${tableAlign}"${tableWidth}`, '');
+	const link = `<a href="${safeUrl}" target="${target}"${relAttr} class="owlat-button"${styleAttr(linkStyles)}>${escapeHtml(content.text)}</a>`;
+	return [
+		outlook.open,
+		notMso(`${table}<tr><td${styleAttr(tdStyles)}>`),
+		link,
+		notMso('</td></tr></table>'),
+		outlook.close,
+	].join('');
 };
 
 export const buttonModule: BlockModule<'button'> = {

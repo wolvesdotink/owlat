@@ -1,6 +1,6 @@
 import { isBrandHexColor } from '@owlat/shared/brandKit';
 import { markLinks } from './helpers/linkTransform';
-import { msoTableClose, msoTableOpen } from './outlook';
+import { msoTableClose, msoTableOpen, openLayoutTable } from './outlook';
 import { escapeCss } from './sanitize';
 import { getContrastRatio, hexToRgb } from './validators/registry';
 
@@ -52,6 +52,5 @@ export const renderSendSection = (
 	const { fontSize, padding, ruleAbove } = style;
 	const spacing = ruleAbove ? ` style="padding-top:${ruleAbove.spacing}px"` : '';
 	const rule = ruleAbove ? `border-top:1px solid ${toneOn(background, 0.12)};` : '';
-	const table = 'cellpadding="0" cellspacing="0" border="0" role="presentation"';
-	return `<table width="100%" ${table} class="body-bg" style="background-color:${background}"><tr><td align="center"${spacing}>${msoTableOpen(layout.width)}<div style="max-width:${layout.width}px;margin:0 auto"><table width="100%" ${table}><tr><td align="center" style="${rule}padding:${padding};text-align:center;font-family:${escapeCss(layout.fontFamily)};font-size:${fontSize}px;line-height:1.5;color:${color}">${markLinks(content(color))}</td></tr></table></div>${msoTableClose()}</td></tr></table>`;
+	return `${openLayoutTable(` class="body-bg" style="background-color:${background}"`)}<tr><td align="center"${spacing}>${msoTableOpen(layout.width)}<div style="max-width:${layout.width}px;margin:0 auto">${openLayoutTable()}<tr><td align="center" style="${rule}padding:${padding};text-align:center;font-family:${escapeCss(layout.fontFamily)};font-size:${fontSize}px;line-height:1.5;color:${color}">${markLinks(content(color))}</td></tr></table></div>${msoTableClose()}</td></tr></table>`;
 };

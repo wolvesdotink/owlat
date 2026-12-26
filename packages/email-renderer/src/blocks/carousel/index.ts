@@ -16,9 +16,9 @@ import {
 	addInteractiveRules,
 	checkedToggleDifferences,
 	checkedToggleSupport,
-	hideFromOutlook,
 } from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
+import { notMso } from '../../outlook';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
 import { roundedCorners } from '../../helpers/clientSupport';
 
@@ -96,8 +96,8 @@ const renderCarouselContent = (
 					.join('')
 			: '';
 
-	const controls = hideFromOutlook(nav(dots) + (thumbs ? nav(thumbs) : ''));
-	return `${hideFromOutlook(radios)}<div>${firstSlide}${hideFromOutlook(otherSlides.join(''))}</div>${controls}`;
+	const controls = notMso(nav(dots) + (thumbs ? nav(thumbs) : ''));
+	return `${notMso(radios)}<div>${firstSlide}${notMso(otherSlides.join(''))}</div>${controls}`;
 };
 
 export const carouselModule: BlockModule<'carousel'> = {

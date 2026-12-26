@@ -16,12 +16,11 @@
 import type { ButtonBlockContent, GradientBackground } from '@owlat/shared';
 import { parseCssColor } from '@owlat/shared/cssColor';
 import { px as toPx } from '../../helpers/padding';
+import { onlyMso, openLayoutTable } from '../../outlook';
 import { escapeAttr, escapeCss } from '../../sanitize';
 
 /** Font size of a button that sets none, at every placement. */
 export const DEFAULT_BUTTON_FONT_SIZE = 16;
-
-const TABLE_ATTRS = 'cellpadding="0" cellspacing="0" border="0" role="presentation"';
 
 /** Opening and closing markup, each complete with its conditional comment. */
 export interface OutlookShell {
@@ -146,7 +145,7 @@ export const outlookButtonShell = (
 	// An aligned table floats in Word; a cell's `align` positions the button
 	// without taking it out of the flow.
 	const align = content.align === 'full' ? 'center' : escapeAttr(content.align);
-	const alignOpen = `<table width="100%" ${TABLE_ATTRS}><tr><td align="${align}">`;
+	const alignOpen = `${openLayoutTable()}<tr><td align="${align}">`;
 	const alignClose = '</td></tr></table>';
 
 	const needsShape = radius > 0 || gradient !== undefined;
@@ -171,8 +170,10 @@ export const outlookButtonShell = (
 				? 'filled="false"'
 				: `fillcolor="${escapeAttr(content.backgroundColor)}"`;
 		return {
-			open: `<!--[if mso]>${alignOpen}<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="width:${shapeWidth}px;height:${shapeHeight}px;v-text-anchor:middle" arcsize="${arcsize}%" ${fill}${stroke}>${gradient ? vmlGradientFill(gradient) : ''}<w:anchorlock/><v:textbox inset="0,0,0,0"><center style="${textStyle}"><![endif]-->`,
-			close: `<!--[if mso]></center></v:textbox></v:roundrect>${alignClose}<![endif]-->`,
+			open: onlyMso(
+				`${alignOpen}<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="width:${shapeWidth}px;height:${shapeHeight}px;v-text-anchor:middle" arcsize="${arcsize}%" ${fill}${stroke}>${gradient ? vmlGradientFill(gradient) : ''}<w:anchorlock/><v:textbox inset="0,0,0,0"><center style="${textStyle}">`
+			),
+			close: onlyMso(`</center></v:textbox></v:roundrect>${alignClose}`),
 		};
 	}
 
@@ -187,7 +188,9 @@ export const outlookButtonShell = (
 			? `;border:${border}px ${escapeCss(content.buttonBorderStyle || 'solid')} ${escapeCss(borderColor)}`
 			: '';
 	return {
-		open: `<!--[if mso]>${alignOpen}<table${widthAttr} ${TABLE_ATTRS}><tr><td align="center" valign="middle"${bgcolor} style="background-color:${escapeCss(content.backgroundColor)};padding:${paddingY}px ${paddingX}px;mso-padding-alt:${paddingY}px ${paddingX}px;${textStyle}${borderStyle}"><![endif]-->`,
-		close: `<!--[if mso]></td></tr></table>${alignClose}<![endif]-->`,
+		open: onlyMso(
+			`${alignOpen}${openLayoutTable('', widthAttr)}<tr><td align="center" valign="middle"${bgcolor} style="background-color:${escapeCss(content.backgroundColor)};padding:${paddingY}px ${paddingX}px;mso-padding-alt:${paddingY}px ${paddingX}px;${textStyle}${borderStyle}">`
+		),
+		close: onlyMso(`</td></tr></table>${alignClose}`),
 	};
 };

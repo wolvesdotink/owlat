@@ -1,5 +1,11 @@
 import { escapeCss } from '../sanitize';
 
+/** The style attribute of the declarations that are set, or `''` when none is. They are already escaped. */
+export const styleAttr = (declarations: readonly string[]): string => {
+	const style = declarations.filter(Boolean).join(';');
+	return style && ` style="${style}"`;
+};
+
 /**
  * Build the `background-image` + position/size + `background-repeat:no-repeat`
  * CSS shorthand emitted by blocks that paint a background image (hero,

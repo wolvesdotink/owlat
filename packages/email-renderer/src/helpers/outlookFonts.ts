@@ -14,6 +14,7 @@
  */
 
 import { decodeHtmlEntities } from '@owlat/shared/html';
+import { onlyMso } from '../outlook';
 import { splitDeclarations } from '../simulators/css';
 
 /** Fonts that come with Windows or Office, by Word's name for their family. */
@@ -172,7 +173,7 @@ export const outlookFontRules = (html: string, css = ''): string => {
 		);
 	}
 	if (rules.size === 0) return '';
-	return `<!--[if mso]><style>${[...rules.values()].join('')}</style><![endif]-->`;
+	return onlyMso(`<style>${[...rules.values()].join('')}</style>`);
 };
 
 /** What Word shows for a web font no rule names a substitute for. */

@@ -13,6 +13,7 @@ import type { BlockModule, Placement } from '../_module';
 import { escapeHtml, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { checkShape, isArray, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
+import { openLayoutTable } from '../../outlook';
 import { longWordStyles } from '../../helpers/text';
 
 const LIST_TYPES = ['bullet', 'numbered', 'check', 'icon'] as const;
@@ -71,7 +72,7 @@ const renderList = (content: ListBlockContent, isRtl: boolean, width: number): s
 		})
 		.join('');
 
-	return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation">${rows}</table>`;
+	return `${openLayoutTable()}${rows}</table>`;
 };
 
 export const listModule: BlockModule<'list'> = {

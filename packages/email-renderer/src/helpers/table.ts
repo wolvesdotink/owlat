@@ -11,7 +11,8 @@ import {
 } from './padding';
 import { getLayoutPadding, sectionWidth } from './contentWidth';
 import { gradientFallback, gradientToCss } from './gradient';
-import { centredBox, omitFromOutlook } from '../outlook';
+import { centredBox, omitFromOutlook, openLayoutTable } from '../outlook';
+import { styleAttr } from './inline-styles';
 import { MOBILE_ONLY_OPEN } from '../preheader';
 import { escapeAttr, escapeCss } from '../sanitize';
 import { blockDarkColor, darkFlatBackground } from '../styles';
@@ -187,7 +188,6 @@ export const wrapSection = (
 	const backgroundImage = layout?.backgroundImage ?? '';
 	if (backgroundImage) tableStyles.push(backgroundImage);
 
-	const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
 	// A block with a dark background or text colour is restyled in dark mode,
 	// so only a block with neither keeps its own colours.
 	const paintsBackground = !!(bgColor || backgroundImage || gradientCss);
@@ -217,25 +217,24 @@ export const wrapSection = (
 		const outerStyles = `${darkModeVars}${[...backgroundStyles, backgroundImage]
 			.filter(Boolean)
 			.join(';')}`;
-		const outerBg = outerStyles ? ` style="${outerStyles}"` : '';
 		// Inside a margin cell the content is narrower than the base width, so
 		// a fixed-width inner table would overflow the margin. Elsewhere the
 		// attribute is for Outlook on Windows, and the style lets the table
 		// shrink with the window in clients that drop the head CSS.
 		const innerSize = margin
-			? `width="${maxWidthPercent}%"`
-			: `width="${boxWidth}" style="width:${maxWidthPercent}%;max-width:${boxWidth}px"`;
+			? ` width="${maxWidthPercent}%"`
+			: ` width="${boxWidth}" style="width:${maxWidthPercent}%;max-width:${boxWidth}px"`;
 		// The class fills the window on a phone, which a narrower box must not.
 		const innerClass = maxWidthPercent < 100 ? '' : ' class="owlat-full-width-inner"';
-		section = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${outerBg}${classAttr}${dataAttrs}><tr><td align="center"><table ${innerSize} cellpadding="0" cellspacing="0" border="0" role="presentation"${innerClass}><tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table></td></tr></table>`;
+		section = `${openLayoutTable(`${styleAttr([outerStyles])}${classAttr}${dataAttrs}`)}<tr><td align="center">${openLayoutTable(innerClass, innerSize)}<tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table></td></tr></table>`;
 	} else {
-		section = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${tableStyleAttr}${classAttr}${dataAttrs}><tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table>`;
+		section = `${openLayoutTable(`${styleAttr(tableStyles)}${classAttr}${dataAttrs}`)}<tr><td style="padding:${padding};font-family:${fontFamily}">${innerHtml}</td></tr></table>`;
 		if (maxWidthPercent < 100) section = centredBox(section, maxWidthPercent, boxWidth);
 	}
 
 	if (!margin) return section;
 	const marginClassAttr = visibility.length > 0 ? ` class="${visibility.join(' ')}"` : '';
-	return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${marginClassAttr}><tr><td style="padding:${margin}">${section}</td></tr></table>`;
+	return `${openLayoutTable(marginClassAttr)}<tr><td style="padding:${margin}">${section}</td></tr></table>`;
 };
 
 /** What a nested item's module adds to the shell `wrapNestedItem` draws. */
@@ -288,14 +287,13 @@ export const wrapNestedItem = (
 		tableStyles.push(`border-radius:${borderRadius}px`);
 		tableStyles.push(SEPARATE_BORDERS);
 	}
-	const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
 	const classAttr = bgColor ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
 	const cellStyle = shell.cellStyle
 		? `padding:${getNestedItemPadding(content)};${shell.cellStyle}`
 		: `padding:${getNestedItemPadding(content)}`;
-	const item = `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"${classAttr}${tableStyleAttr}><tr><td${shell.cellAttrs ?? ''} style="${cellStyle}">${innerHtml}</td></tr></table>`;
+	const item = `${openLayoutTable(`${classAttr}${styleAttr(tableStyles)}`)}<tr><td${shell.cellAttrs ?? ''} style="${cellStyle}">${innerHtml}</td></tr></table>`;
 
 	const margin = getSectionMargin(content);
 	if (!margin) return item;
-	return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:${margin}">${item}</td></tr></table>`;
+	return `${openLayoutTable()}<tr><td style="padding:${margin}">${item}</td></tr></table>`;
 };

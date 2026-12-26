@@ -16,6 +16,7 @@ import { renderAuthorHtml } from '../../helpers/authorHtml';
 import { escapeCss } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
+import { styleAttr } from '../../helpers/inline-styles';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { wrapNestedItem } from '../../helpers/table';
 import { mobileRules, roundedCorners } from '../../helpers/clientSupport';
@@ -125,7 +126,7 @@ const renderElement = (content: TextBlockContent, width: number, alignAll: boole
 	const styles = baseStyles(content, width, true, alignAll);
 	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
-	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
+	return `<${tag}${textAttributes(content)}${styleAttr(styles)}>${content.html}</${tag}>`;
 };
 
 const renderInColumn = (content: TextBlockContent, width: number): string => {

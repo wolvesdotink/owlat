@@ -32,6 +32,7 @@ import { cssColorOr, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { isBrandHexColor, readableTextColor } from '@owlat/shared/brandKit';
 import { transformUrl } from '../../helpers/linkTransform';
 import { px } from '../../helpers/padding';
+import { onlyMso, openLayoutTable } from '../../outlook';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { checkShape, isString, isNumber, isArray, isOneOf } from '../../helpers/validation';
 
@@ -92,7 +93,8 @@ export const socialTextColor = (
 const altFontSize = (name: string, iconSize: number): number =>
 	Math.min(14, Math.max(10, Math.floor(iconSize / (name.length * LETTER_WIDTH))));
 
-const TABLE_ATTRS = 'cellpadding="0" cellspacing="0" border="0" role="presentation"';
+/** The markup of the table rows that take the place of the inline blocks in Word and Internet Explorer. */
+const onlyOutlookRows = (html: string): string => onlyMso(html, 'mso | IE');
 
 /**
  * The inner social-icon HTML. Exported because XSS regression tests and the
@@ -141,7 +143,7 @@ export const renderSocialContent = (
 		const cells = `<td width="${iconSize}" valign="middle" style="vertical-align:middle;width:${iconSize}px">${icon}</td><td valign="middle" style="vertical-align:middle;padding-${labelSide}:${LABEL_GAP}px;font-size:${LABEL_FONT_SIZE}px;line-height:20px;white-space:nowrap;text-align:${labelSide};font-family:${fontFamily};color:${color}">${label}</td>`;
 		return {
 			cells,
-			html: `<table ${TABLE_ATTRS}><tr>${cells}</tr></table>`,
+			html: `${openLayoutTable('', '')}<tr>${cells}</tr></table>`,
 			width: iconSize + LABEL_GAP + Math.ceil(name.length * LABEL_FONT_SIZE * LETTER_WIDTH),
 		};
 	});
@@ -152,7 +154,7 @@ export const renderSocialContent = (
 				return `<tr><td style="padding:${halfSpacing}px 0;text-align:${align}">${html}</td></tr>`;
 			})
 			.join('');
-		return `<table ${TABLE_ATTRS} align="${align}">${rows}</table>`;
+		return `${openLayoutTable(` align="${align}"`, '')}${rows}</table>`;
 	}
 
 	// Every other client wraps the inline blocks; Outlook gets its rows here.
@@ -167,7 +169,7 @@ export const renderSocialContent = (
 		}
 		used += itemWidth;
 		rows[rows.length - 1]!.push(
-			`<!--[if mso | IE]><td style="vertical-align:top;padding:0 ${halfSpacing}px"><![endif]--><div style="display:inline-block;vertical-align:top;text-align:center;padding:0 ${halfSpacing}px">${html}</div><!--[if mso | IE]></td><![endif]-->`
+			`${onlyOutlookRows(`<td style="vertical-align:top;padding:0 ${halfSpacing}px">`)}<div style="display:inline-block;vertical-align:top;text-align:center;padding:0 ${halfSpacing}px">${html}</div>${onlyOutlookRows('</td>')}`
 		);
 	}
 
@@ -179,13 +181,15 @@ export const renderSocialContent = (
 				: 'text-align:center';
 	const [open, between, close] =
 		rows.length === 1
-			? [`<table ${TABLE_ATTRS} align="${align}"><tr>`, '', '</tr></table>']
+			? [`${openLayoutTable(` align="${align}"`, '')}<tr>`, '', '</tr></table>']
 			: [
-					`<table width="100%" ${TABLE_ATTRS}><tr><td align="${align}"><table ${TABLE_ATTRS}><tr>`,
-					`<!--[if mso | IE]></tr></table></td></tr><tr><td align="${align}"><table ${TABLE_ATTRS}><tr><![endif]-->`,
+					`${openLayoutTable()}<tr><td align="${align}">${openLayoutTable('', '')}<tr>`,
+					onlyOutlookRows(
+						`</tr></table></td></tr><tr><td align="${align}">${openLayoutTable('', '')}<tr>`
+					),
 					'</tr></table></td></tr></table>',
 				];
-	return `<div style="${alignStyle};font-size:0;word-spacing:normal"><!--[if mso | IE]>${open}<![endif]-->${rows.map((row) => row.join('')).join(between)}<!--[if mso | IE]>${close}<![endif]--></div>`;
+	return `<div style="${alignStyle};font-size:0;word-spacing:normal">${onlyOutlookRows(open)}${rows.map((row) => row.join('')).join(between)}${onlyOutlookRows(close)}</div>`;
 };
 
 export const socialModule: BlockModule<'social'> = {
@@ -215,7 +219,7 @@ export const socialModule: BlockModule<'social'> = {
 		if (placement === 'container' && inner) {
 			// Wrap in a padding cell so nested icons get vertical rhythm between
 			// sibling container items (the container concatenates children raw).
-			return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td style="padding:8px 0">${inner}</td></tr></table>`;
+			return `${openLayoutTable()}<tr><td style="padding:8px 0">${inner}</td></tr></table>`;
 		}
 		return inner;
 	},

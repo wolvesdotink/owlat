@@ -19,9 +19,9 @@ import {
 	addInteractiveRules,
 	checkedToggleDifferences,
 	checkedToggleSupport,
-	hideFromOutlook,
 } from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
+import { notMso, openLayoutTable } from '../../outlook';
 import { checkShape, isString, isArray, isObject, isOneOf } from '../../helpers/validation';
 
 const MENU_ALIGNS = ['left', 'center', 'right'] as const;
@@ -84,7 +84,7 @@ export const renderMenuContent = (
 		})
 		.join('');
 
-	const menu = `<table cellpadding="0" cellspacing="0" border="0" role="presentation" align="${align}"><tr>${cells}</tr></table>`;
+	const menu = `${openLayoutTable(` align="${align}"`, '')}<tr>${cells}</tr></table>`;
 
 	if (!content.hamburgerOnMobile) {
 		return menu;
@@ -94,7 +94,7 @@ export const renderMenuContent = (
 
 	const toggleId = `owlat-menu-${escapeAttr(blockId)}`;
 	// The dark styles recolour a span, but no label.
-	const toggle = hideFromOutlook(
+	const toggle = notMso(
 		`<input type="checkbox" class="owlat-menu-gate" style="display:none" checked />` +
 			`<input type="checkbox" id="${toggleId}" class="owlat-menu-toggle" style="display:none" />` +
 			`<label for="${toggleId}" class="owlat-menu-icon" style="display:none;text-align:${align};font-size:24px;line-height:1;color:${textColor}"><span>&#9776;</span></label>`

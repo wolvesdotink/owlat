@@ -13,8 +13,9 @@ import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { toPixelWidth } from '../../helpers/dimensions';
 import { escapeAttr, sanitizeUrl } from '../../sanitize';
 import { px } from '../../helpers/padding';
+import { styleAttr } from '../../helpers/inline-styles';
 import { wrapNestedItem } from '../../helpers/table';
-import { notMso } from '../../outlook';
+import { notMso, openLayoutTable } from '../../outlook';
 import { transformUrl } from '../../helpers/linkTransform';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { darkRulesSupport, mobileRules, roundedCorners } from '../../helpers/clientSupport';
@@ -59,14 +60,14 @@ const renderImgElement = (
 	if (safeDarkSrc) {
 		const lightClasses = [mobileClass, 'owlat-light-img'].filter(Boolean).join(' ');
 		const darkClasses = [mobileClass, 'owlat-dark-img'].filter(Boolean).join(' ');
-		const lightImg = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${lightClasses}"${srcsetAttr}${sizesAttr} style="${imgStyles.join(';')}" />`;
+		const lightImg = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${lightClasses}"${srcsetAttr}${sizesAttr}${styleAttr(imgStyles)} />`;
 		// No `srcset`: it lists sizes of the light picture, and a client that reads
 		// it prefers it to `src`.
-		const darkImg = `<img src="${safeDarkSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${darkClasses}" style="${[...imgStyles, 'display:none'].join(';')}" />`;
+		const darkImg = `<img src="${safeDarkSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0" class="${darkClasses}"${styleAttr([...imgStyles, 'display:none'])} />`;
 		// Outlook on Windows ignores `display:none` on an image and would draw both.
 		imageHtml = lightImg + notMso(darkImg);
 	} else {
-		imageHtml = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0"${mobileClass ? ` class="${mobileClass}"` : ''}${srcsetAttr}${sizesAttr} style="${imgStyles.join(';')}" />`;
+		imageHtml = `<img src="${safeSrc}" alt="${safeAlt}"${roleAttr}${titleAttr} width="${widthPx}" border="0"${mobileClass ? ` class="${mobileClass}"` : ''}${srcsetAttr}${sizesAttr}${styleAttr(imgStyles)} />`;
 	}
 
 	const linkAriaLabel = !isDecorative && content.alt ? ` aria-label="${safeAlt}"` : '';
@@ -94,7 +95,7 @@ const renderAlignedImage = (content: ImageBlockContent, availableWidth: number):
 		: content.fluidOnMobile
 			? ' class="owlat-col-table"'
 			: '';
-	return `<table${tableWidth} cellpadding="0" cellspacing="0" border="0" role="presentation" align="${tableAlign}"><tr><td>${renderImgElement(content, widthPx, fillsParent)}</td></tr></table>`;
+	return `${openLayoutTable(` align="${tableAlign}"`, tableWidth)}<tr><td>${renderImgElement(content, widthPx, fillsParent)}</td></tr></table>`;
 };
 
 export const imageModule: BlockModule<'image'> = {

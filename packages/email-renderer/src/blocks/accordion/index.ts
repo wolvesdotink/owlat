@@ -16,11 +16,11 @@ import {
 	addInteractiveRules,
 	checkedToggleDifferences,
 	checkedToggleSupport,
-	hideFromOutlook,
 } from '../../helpers/interactive';
 import { innerWidth } from '../../helpers/contentWidth';
 import { coveringCellClass, ownBackground } from '../../helpers/table';
 import { px } from '../../helpers/padding';
+import { notMso, openLayoutTable } from '../../outlook';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
 
 /** Pixels around a section's items. */
@@ -86,7 +86,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 					.filter(Boolean)
 					.join('');
 
-				const input = hideFromOutlook(
+				const input = notMso(
 					`<input type="${inputType}" name="${inputName}" id="owlat-acc-${sectionId}" class="owlat-acc-toggle" style="display:none"${checkedAttr} />`
 				);
 				// Outlook desktop pads table cells only, so the header cell carries
@@ -94,14 +94,14 @@ export const accordionModule: BlockModule<'accordion'> = {
 				return (
 					`<div style="border-bottom:1px solid ${sectionBorder}">` +
 					input +
-					`<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td${headerClass} style="background-color:${headerBg};padding:0;mso-padding-alt:12px 16px">` +
+					`${openLayoutTable()}<tr><td${headerClass} style="background-color:${headerBg};padding:0;mso-padding-alt:12px 16px">` +
 					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily}">` +
-					hideFromOutlook(
+					notMso(
 						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:${arrowSide};color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
 					) +
 					// The dark styles recolour a span, but no label.
 					`<span>${escapeHtml(section.title)}</span></label></td></tr></table>` +
-					`<table class="owlat-acc-content" width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td${contentClass} style="background-color:${contentBg};padding:${CONTENT_PADDING}px">` +
+					`${openLayoutTable('', ' class="owlat-acc-content" width="100%"')}<tr><td${contentClass} style="background-color:${contentBg};padding:${CONTENT_PADDING}px">` +
 					childHtml +
 					`</td></tr></table></div>`
 				);
@@ -109,13 +109,13 @@ export const accordionModule: BlockModule<'accordion'> = {
 			.join('');
 
 		addInteractiveRules(ctx, TOGGLE_RULES);
-		const gate = hideFromOutlook(
+		const gate = notMso(
 			`<input type="checkbox" class="owlat-acc-gate" style="display:none" checked />`
 		);
 
 		const radiusCss = borderRadius > 0 ? `border-radius:${borderRadius}px;overflow:hidden;` : '';
 
-		return `<table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td>${gate}<div style="border:${FRAME_BORDER}px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
+		return `${openLayoutTable()}<tr><td>${gate}<div style="border:${FRAME_BORDER}px solid ${sectionBorder};${radiusCss}">${sections}</div></td></tr></table>`;
 	},
 
 	plaintext({ content, walk }) {
