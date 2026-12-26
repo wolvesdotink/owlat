@@ -60,16 +60,22 @@ export const underlineHeading = (text: string, level: string): string => {
 
 /**
  * Text no client breaks by itself. They all do after a hyphen, unless a digit
- * follows, at a soft hyphen, and anywhere in Thai, Khmer or East Asian text.
+ * follows, at a soft hyphen, a dash or an ellipsis, and anywhere in Thai, Khmer
+ * or East Asian text.
  */
-const UNBROKEN = /(?:[^\s\-\u00ad\u200b\u0e00-\u109f\u1780-\u17ff\u2e80-\uffff]|-(?=\d)){20,}/g;
+const UNBROKEN =
+	/(?:[^\s\-\u00ad\u0e00-\u109f\u1780-\u17ff\u200b\u2010\u2012-\u2014\u2026\u2e80-\uffff]|-(?=\d))+/g;
 
 /** Tells an address, a file name or a token from a word. */
 const HAS_SIGN_OR_DIGIT = /\w\P{L}+\w/u;
 
+/** A narrower word fits on a phone, also in a column of two that takes room from the other. */
+const PHONE_WORD_WIDTH = 240;
+
 /**
  * The styles that let a long address or word in `text` break where it does not
- * fit, or none when `text` holds neither.
+ * fit in `width` pixels or on a phone, or none when `text` holds neither. A
+ * character counts as half the font size wide.
  *
  * Only for such text, because a table may then make a column narrower than the
  * longest word in it. A column that does not stack grows to hold its words on a
@@ -80,9 +86,11 @@ const HAS_SIGN_OR_DIGIT = /\w\P{L}+\w/u;
  * `anywhere`. Gmail and Yahoo do not know the newer name `overflow-wrap`.
  * Outlook on Windows breaks no word for any of them, so the column grows there.
  */
-export const longWordStyles = (text: string, fontSize: number): string[] =>
+export const longWordStyles = (text: string, fontSize: number, width: number): string[] =>
 	(text.replace(/\{\{[^{}]*\}\}/g, '').match(UNBROKEN) ?? []).some(
-		(run) => HAS_SIGN_OR_DIGIT.test(run) || run.length * fontSize >= 480
+		(run) =>
+			(run.length * fontSize) / 2 > Math.min(width, PHONE_WORD_WIDTH) ||
+			(run.length >= 20 && HAS_SIGN_OR_DIGIT.test(run))
 	)
 		? ['word-break:break-word', 'word-wrap:anywhere']
 		: [];

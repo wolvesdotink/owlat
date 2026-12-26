@@ -138,6 +138,23 @@ const CASES: Record<string, LayoutCase> = {
 			block('list', { listType: 'numbered', items: ['Short', LONG_ADDRESS] }),
 		],
 	},
+	'long words in narrow columns and large headings': {
+		blocks: [
+			text('kontakt@example.com', { blockType: 'h1', fontSize: 32 }),
+			columns('A B C D', {
+				columns: [
+					[text('A'), text('Datenschutzbestimmungen')],
+					[text('B'), button({ align: 'center', text: 'Nutzungsbedingungen' })],
+					[text('C')],
+					[text('D')],
+				],
+			}),
+		],
+		desktop: 'A B C D',
+		phone: 'A / B / C / D',
+		noCalc: 'A B / C D',
+		noCalcNarrow: 'A B C / D',
+	},
 	// On a phone the word fits only because its column takes room from the other,
 	// so it must not look breakable.
 	'a long word in a column that does not stack': {

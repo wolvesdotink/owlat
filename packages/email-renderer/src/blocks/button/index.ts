@@ -120,7 +120,9 @@ export const renderButtonContent = (
 	if (letterSpacing) linkStyles.push(`letter-spacing:${letterSpacing}px`);
 	if (content.textTransform && content.textTransform !== 'none')
 		linkStyles.push(`text-transform:${escapeCss(content.textTransform)}`);
-	linkStyles.push(...longWordStyles(String(content.text ?? ''), fontSize));
+	linkStyles.push(
+		...longWordStyles(String(content.text ?? ''), fontSize, availableWidth - 2 * paddingX)
+	);
 
 	const linkStyleStr = linkStyles.filter(Boolean).join(';');
 	// `owlat-button` keeps the label out of the dark-mode link colour, since

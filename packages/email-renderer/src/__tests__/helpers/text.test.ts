@@ -39,10 +39,11 @@ describe('stripHtml (renderer text part)', () => {
 });
 
 describe('longWordStyles', () => {
-	const breaks = (text: string, fontSize = 16) => longWordStyles(text, fontSize).length > 0;
+	const breaks = (text: string, fontSize = 16, width = 552) =>
+		longWordStyles(text, fontSize, width).length > 0;
 
 	it('lets a long address or token break', () => {
-		expect(longWordStyles('Open https://example.com/reset now', 16)).toEqual([
+		expect(longWordStyles('Open https://example.com/reset now', 16, 552)).toEqual([
 			'word-break:break-word',
 			'word-wrap:anywhere',
 		]);
@@ -51,9 +52,11 @@ describe('longWordStyles', () => {
 		expect(breaks('order-20261226-123456789012')).toBe(true);
 	});
 
-	it('lets a word break only when it is too wide for half a phone', () => {
+	it('lets a word break only when it is too wide for its column or most of a phone', () => {
 		expect(breaks('„Datenschutzbestimmungen“, bitte.')).toBe(false);
-		expect(breaks('Datenschutzbestimmungen', 32)).toBe(true);
+		expect(breaks('Datenschutzbestimmungen', 16, 138)).toBe(true);
+		expect(breaks('kontakt@example.com')).toBe(false);
+		expect(breaks('kontakt@example.com', 32)).toBe(true);
 		expect(breaks('Donaudampfschifffahrtsgesellschaft')).toBe(true);
 	});
 
@@ -61,6 +64,8 @@ describe('longWordStyles', () => {
 		expect(breaks('')).toBe(false);
 		expect(breaks('a short text of many words that is long in total')).toBe(false);
 		expect(breaks('Rindfleischetikettierungs-Überwachungsaufgaben')).toBe(false);
+		expect(breaks('needs consideration—understanding, consideration–understanding')).toBe(false);
+		expect(breaks('consideration…understanding')).toBe(false);
 		expect(breaks('私達は毎日新しいメールを送信して顧客に最新情報を届けています。')).toBe(false);
 	});
 

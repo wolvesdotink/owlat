@@ -16,6 +16,7 @@ import { renderAuthorHtml } from '../../helpers/authorHtml';
 import { escapeCss } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
+import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { wrapNestedItem } from '../../helpers/table';
 import { mobileRules, roundedCorners } from '../../helpers/clientSupport';
 import { withHeadingFont, withTextMargins } from './tagStyles';
@@ -47,6 +48,7 @@ const VAGUE_LINK_PATTERNS: ReadonlySet<string> = new Set([
 /** Build the inline style list shared by both placements. */
 const baseStyles = (
 	content: TextBlockContent,
+	width: number,
 	includeMsoRule: boolean,
 	alignAllValues: boolean
 ): string[] => {
@@ -75,7 +77,7 @@ const baseStyles = (
 		styles.push(`text-transform:${escapeCss(content.textTransform)}`);
 	if (content.textDecoration && content.textDecoration !== 'none')
 		styles.push(`text-decoration:${escapeCss(content.textDecoration)}`);
-	return styles.concat(longWordStyles(stripHtml(content.html), fontSize));
+	return styles.concat(longWordStyles(stripHtml(content.html), fontSize, width));
 };
 
 /** The marker the send-time footer reads to skip its own copy of the address. */
@@ -119,21 +121,21 @@ const isHeading = (
 	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
 
 /** The text in an element of its own. */
-const renderElement = (content: TextBlockContent, alignAllValues: boolean): string => {
-	const styles = baseStyles(content, true, alignAllValues);
+const renderElement = (content: TextBlockContent, width: number, alignAll: boolean): string => {
+	const styles = baseStyles(content, width, true, alignAll);
 	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
 	return `<${tag}${textAttributes(content)} style="${styles.join(';')}">${content.html}</${tag}>`;
 };
 
-const renderInColumn = (content: TextBlockContent): string => {
+const renderInColumn = (content: TextBlockContent, width: number): string => {
 	// A heading tag in the text would end the one around it, and with it the
 	// block's styles. Such a text has its own headings, so the cell carries the
 	// styles, and the bold the tag would bring.
 	if (isHeading(content) && !/<h[1-6]\b/i.test(content.html)) {
-		return wrapNestedItem(content, renderElement(content, true));
+		return wrapNestedItem(content, renderElement(content, width, true));
 	}
-	const styles = baseStyles(content, false, true);
+	const styles = baseStyles(content, width, false, true);
 	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
 	return wrapNestedItem(content, content.html, {
 		cellStyle: styles.join(';'),
@@ -177,7 +179,7 @@ export const textModule: BlockModule<'text'> = {
 		return rule && !ctx.responsiveRules.includes(rule) ? [rule] : [];
 	},
 
-	html({ block, content, ctx, placement }) {
+	html({ block, content, ctx, placement, width }) {
 		const sanitizedHtml = renderAuthorHtml(content, ctx);
 		// Custom CSS that sets margins keeps the say, which an inline style would take.
 		const html = /\bmargin/i.test(ctx.customCss) ? sanitizedHtml : withTextMargins(sanitizedHtml);
@@ -189,8 +191,8 @@ export const textModule: BlockModule<'text'> = {
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
 		return placement === 'root'
-			? renderElement(transformed, ctx.direction === 'rtl')
-			: renderInColumn(transformed);
+			? renderElement(transformed, width, ctx.direction === 'rtl')
+			: renderInColumn(transformed, nestedItemContentWidth(content, width));
 	},
 
 	plaintext({ content }) {
