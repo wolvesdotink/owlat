@@ -11,8 +11,7 @@
 import { v } from 'convex/values';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { pickHtmlTranslation } from '../lib/emailJson';
-import { matchLanguage } from '../lib/languageMatch';
-import { translatedLanguages } from '../lib/templateLanguageContent';
+import { matchLanguage, translatedLanguages } from '../lib/templateLanguageContent';
 import { ownValue, repeatVariablesIn } from '@owlat/shared/sendRegions';
 import {
 	personalizedBodyExceeds,
