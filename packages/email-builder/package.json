@@ -25,6 +25,10 @@
 			"types": "./src/composables/useFocusMode.ts",
 			"import": "./src/composables/useFocusMode.ts"
 		},
+		"./handlers": {
+			"types": "./src/composables/useEmailBuilderHandlers.ts",
+			"import": "./src/composables/useEmailBuilderHandlers.ts"
+		},
 		"./stored-blocks": {
 			"types": "./src/utils/storedBlocks.ts",
 			"import": "./src/utils/storedBlocks.ts"

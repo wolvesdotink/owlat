@@ -280,8 +280,8 @@ describe('usePostboxCompose — early edits merge over the loaded row (#896)', (
 		expect(composer.bodyBlocks.value).toEqual(BLOCKS);
 		const saved = lastUpdate();
 		expect(saved).toMatchObject({ bodyHtml: '<p>Live body, edited</p>', composerMode: 'simple' });
-		// A simple-mode save leaves the stored blocks alone.
-		expect(saved['bodyBlocks']).toBeUndefined();
+		// A simple-mode save carries the stored design along unchanged.
+		expect(saved['bodyBlocks']).toBe(JSON.stringify(BLOCKS));
 	});
 
 	it('keeps touched block content and composer mode', async () => {

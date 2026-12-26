@@ -14,7 +14,7 @@
  * The mirror's restore offer compares its stored snapshot with the fields the
  * server row hydrated, so a serialisation that differed between autosave and
  * the mirror would make every draft look changed. Keeping the rule here (most
- * of all: `bodyBlocks` only in 'full' mode) is what keeps them equal.
+ * of all: when `bodyBlocks` is part of it) is what keeps them equal.
  *
  * Module scope: no Vue and no composable imports. The sources are anything
  * with a `.value`, which the composer's refs are.
@@ -33,7 +33,7 @@ export interface DraftFields {
 	bccAddresses: string[];
 	subject: string;
 	bodyHtml: string;
-	/** Serialized EditorBlock[]; only ever present in 'full' composer mode. */
+	/** Serialized EditorBlock[]; absent in 'simple' mode when there is no design. */
 	bodyBlocks?: string;
 	composerMode: DraftComposerMode;
 }
@@ -62,10 +62,14 @@ export function composeDraftFields(sources: DraftFieldSources): DraftFields {
 		bccAddresses: [...sources.bccAddresses.value],
 		subject: sources.subject.value,
 		bodyHtml: sources.bodyHtml.value,
-		// Only in 'full' mode: keeps simple-mode drafts small and unambiguous on
-		// the wire, and a simple-mode snapshot never carries blocks the server
-		// row does not have.
-		bodyBlocks: composerMode === 'full' ? JSON.stringify(sources.bodyBlocks.value) : undefined,
+		// In 'simple' mode only a design that is there: it stays one switch away,
+		// and its last edits may not have been saved before the switch. An empty
+		// list is left out, so plain writing never clears the row's blocks. Which
+		// body goes out is `composerMode`'s to say.
+		bodyBlocks:
+			composerMode === 'full' || sources.bodyBlocks.value.length > 0
+				? JSON.stringify(sources.bodyBlocks.value)
+				: undefined,
 		composerMode,
 	};
 }

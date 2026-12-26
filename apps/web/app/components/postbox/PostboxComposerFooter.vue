@@ -363,7 +363,10 @@ function onPickFiles(event: Event) {
 									:persistent-toolbar="persistentToolbar"
 									:switch-disabled="bodyPending"
 									@toggle-toolbar="emit('toggle-toolbar')"
-									@switch-mode="emit('switch-mode', $event)"
+									@switch-mode="
+										emit('switch-mode', $event);
+										close();
+									"
 								/>
 							</div>
 						</template>

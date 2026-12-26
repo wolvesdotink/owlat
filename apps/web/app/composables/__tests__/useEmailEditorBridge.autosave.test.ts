@@ -7,9 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // tab's unsent work on Discard. Convex is a fake client with controllable
 // query results; fake timers throughout.
 
-vi.mock('@owlat/email-builder', () => ({
-	provideEmailBuilderHandlers: vi.fn(),
-}));
+vi.mock('@owlat/email-builder', () => ({}));
 vi.mock('@owlat/api', () => ({
 	api: {
 		storage: { files: { generateUploadUrl: 'storage.files.generateUploadUrl' } },
@@ -98,6 +96,7 @@ beforeEach(() => {
 	vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en'), te: () => true }));
 	vi.stubGlobal('useToast', () => ({ showToast }));
 	vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn() }));
+	vi.stubGlobal('usePermissions', () => ({ can: () => true }));
 	// The real guard: a draft's leave decisions go through it.
 	vi.stubGlobal('useUnsavedChanges', useUnsavedChanges);
 	routeLeave.mockClear();

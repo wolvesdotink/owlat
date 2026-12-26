@@ -11,8 +11,10 @@ import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
 
-defineProps<{
+const props = defineProps<{
 	show: boolean;
+	/** The editor has a focus mode to toggle. */
+	hasFocusMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -26,7 +28,11 @@ const isApplePlatform = useApplePlatform();
 const sections = computed(() =>
 	EDITOR_SHORTCUT_GROUPS.map((group) => ({
 		group,
-		shortcuts: EDITOR_SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => ({
+		shortcuts: EDITOR_SHORTCUTS.filter(
+			(shortcut) =>
+				shortcut.group === group &&
+				(props.hasFocusMode || shortcut.description !== 'Toggle focus mode')
+		).map((shortcut) => ({
 			...shortcut,
 			keys: formatShortcutKeys(shortcut.keys, isApplePlatform.value).map((key) => label(key)),
 		})),

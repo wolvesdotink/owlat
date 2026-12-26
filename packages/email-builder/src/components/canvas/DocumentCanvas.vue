@@ -44,6 +44,10 @@ const props = defineProps<{
 	variables?: Variable[];
 	/** Restrict the insertable palette to this allowlist (EmailBuilderConfig.blockTypes). Undefined = all. */
 	blockTypes?: BlockType[];
+	/** The canvas takes pasted images; otherwise they are left to the host. */
+	acceptsImagePaste?: boolean;
+	/** Leave out the background colour picker. */
+	hideBackgroundPicker?: boolean;
 	/** Other people on root blocks, keyed by block id (co-editing). */
 	remoteMarks?: Record<string, RemoteMark>;
 }>();
@@ -180,7 +184,7 @@ function handleCanvasClick(event: MouseEvent) {
 
 function handlePaste(event: ClipboardEvent) {
 	routeCanvasPaste(event, {
-		image: (file) => emit('paste-image', file),
+		image: props.acceptsImagePaste ? (file) => emit('paste-image', file) : undefined,
 		html: (html) => emit('paste-rich-content', html),
 	});
 }
@@ -290,6 +294,7 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 				:style="{ backgroundColor: backgroundColor || '#ffffff' }"
 			>
 				<CanvasBackgroundPicker
+					v-if="!hideBackgroundPicker"
 					:color="backgroundColor"
 					@update="emit('update:backgroundColor', $event)"
 				/>

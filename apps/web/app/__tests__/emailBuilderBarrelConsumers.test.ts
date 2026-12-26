@@ -38,6 +38,8 @@ const NON_EDITOR_CONSUMERS = [
 	'components/translation/Manager.vue',
 	'composables/translationSave.ts',
 	'composables/emailSettingsRender.ts',
+	// The composer's designer provides these, and loads the builder on its own.
+	'composables/emailEditorHandlers.ts',
 	// The renderer behind the settings page and translation saves.
 	'composables/useEmailHtmlRendering.ts',
 ];
@@ -80,6 +82,7 @@ describe('non-editor pages stay off the email builder barrel', () => {
 describe.each([
 	['./stored-blocks', 'src/utils/storedBlocks.ts'],
 	['./plain-clone', 'src/utils/plainClone.ts'],
+	['./handlers', 'src/composables/useEmailBuilderHandlers.ts'],
 ])('the %s subpath is a leaf', (subpath, entry) => {
 	const manifest = JSON.parse(readFileSync(resolve(builderPackage, 'package.json'), 'utf8')) as {
 		exports: Record<string, { import: string }>;

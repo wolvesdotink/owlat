@@ -197,6 +197,33 @@ describe('EmailBuilder inline editing of nested text Blocks', () => {
 		expect(htmlOf(lastDraft(w), 'deep')).toBe('<p>First</p>');
 	});
 
+	it('undo with the editor open steps over the typed text and closes the editor', async () => {
+		const w = await mountBuilder(nestedDocument());
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const commit = async () => {
+			await nextTick();
+			await nextTick();
+			vi.advanceTimersByTime(HISTORY_DEBOUNCE_MS);
+			await nextTick();
+			await flushPromises();
+		};
+		await itemEl(w, 'deep').trigger('click');
+		await commit();
+		await itemEl(w, 'deep').trigger('dblclick');
+		await commit();
+		const editor = inlineEditorIn(w, 'deep');
+		typeInto(editor.element as HTMLElement, '<p>Typed</p>');
+
+		w.findComponent({ name: 'EditorHeader' }).vm.$emit('undo');
+		await commit();
+		expect(inlineEditorIn(w, 'deep').exists()).toBe(false);
+		expect(htmlOf(lastDraft(w), 'deep')).toBe('<p>Deep</p>');
+
+		w.findComponent({ name: 'EditorHeader' }).vm.$emit('redo');
+		await commit();
+		expect(htmlOf(lastDraft(w), 'deep')).toBe('<p>Typed</p>');
+	});
+
 	it.each([
 		['a Container', 'inBox', ['inBox', '*', 'boxAfter']],
 		['a Columns column', 'inColumn', ['inColumn', '*']],

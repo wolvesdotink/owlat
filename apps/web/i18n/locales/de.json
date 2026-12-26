@@ -5190,6 +5190,7 @@
 			"dropAnyFile": "Datei per Drag-and-drop ablegen oder",
 			"dropImage": "Bild per Drag-and-drop ablegen oder",
 			"empty": "Noch keine Medien hochgeladen. Wechsle zum Tab „Hochladen“.",
+			"emptyReadOnly": "Hier ist noch nichts. Inhaber und Admins können die Medienbibliothek füllen.",
 			"emptySearch": "Keine Medien gefunden.",
 			"getUploadUrlOperation": "Upload-URL abrufen",
 			"loadMore": "Mehr laden",
@@ -5300,7 +5301,6 @@
 			"postboxComposer": {
 				"bodyLoading": "Nachrichtentext wird geladen",
 				"bodyPlaceholder": "Schreibe deine Nachricht…",
-				"composerName": "Postbox-Entwurf {timestamp}",
 				"dropHint": "Zum Anhängen ablegen · in den Text ziehen zum Einbetten",
 				"newMessage": "Neue Nachricht",
 				"savedAt": "Gespeichert {time}",
@@ -5327,6 +5327,9 @@
 				"share": "{filename} stattdessen als Link teilen",
 				"shareTitle": "Stattdessen als Link teilen",
 				"sizeOf": "{used} von {budget}"
+			},
+			"postboxComposerDesigner": {
+				"uploadNote": "Bilder, die du hier hinzufügst, liegen in der Medienbibliothek. Dort sehen sie alle in deiner Organisation."
 			},
 			"postboxComposerEnvelope": {
 				"alsoInclude": "{names} ebenfalls einbeziehen",

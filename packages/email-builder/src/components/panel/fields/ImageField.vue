@@ -13,6 +13,7 @@ const props = defineProps<{ value: string }>();
 
 const handlers = useEmailBuilderHandlers();
 const hasMediaLibrary = computed(() => !!handlers.pickFromMediaLibrary);
+const canUpload = computed(() => !!handlers.uploadImage);
 
 const emit = defineEmits<{
 	(e: 'update', value: string): void;
@@ -50,7 +51,7 @@ const uploadLabel = computed(() =>
 
 async function handleFileSelect(event: Event) {
 	const file = (event.target as HTMLInputElement).files?.[0];
-	if (!file) return;
+	if (!file || !handlers.uploadImage) return;
 	isUploading.value = true;
 	uploadError.value = '';
 	try {
@@ -95,7 +96,7 @@ async function handleFileSelect(event: Event) {
 					<ImageIcon :size="14" />
 				</button>
 			</UiTooltip>
-			<UiTooltip v-else :text="uploadLabel">
+			<UiTooltip v-else-if="canUpload" :text="uploadLabel">
 				<button
 					class="flex items-center gap-1 py-2 px-2.5 text-xs font-medium border border-border-strong rounded-lg bg-bg-surface text-text-secondary cursor-pointer whitespace-nowrap pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center transition-[color,background-color,opacity] duration-(--motion-moderate) hover:not-disabled:bg-bg-overlay hover:not-disabled:text-text-primary disabled:opacity-60 disabled:cursor-not-allowed"
 					type="button"

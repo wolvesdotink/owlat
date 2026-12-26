@@ -133,6 +133,8 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		() => props.config?.showMandatoryUnsubscribeFooter ?? false
 	);
 	const hideSubject = computed(() => props.config?.hideSubject ?? true);
+	// The body of a message in a composer (see EmailBuilderMode).
+	const isCompose = computed(() => props.config?.mode === 'compose');
 
 	// Host-config allowlist for the insertable block palette. Threaded to the
 	// floating sidebar, the block-picker popover, and the slash menu so a
@@ -144,6 +146,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	// Composables
 	// ---------------------------------------------------------------------------
 	const handlers = useEmailBuilderHandlers();
+	const acceptsImagePaste = computed(() => Boolean(handlers.uploadImage));
 
 	// Linked blocks
 	const linkedBlocks = useLinkedBlocks({ canvasBlocks, onTreeMutated: bumpBlocks });
@@ -180,8 +183,9 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		onTreeMutated: bumpBlocks,
 	});
 
-	// History
-	const history = useHistory(canvasBlocks, formName, formSubject, {
+	// History. A composer's subject is a field of the message, not of the design:
+	// recorded here, the design's Undo would take back a subject typed above it.
+	const history = useHistory(canvasBlocks, formName, isCompose.value ? ref('') : formSubject, {
 		blocksVersion,
 	});
 
@@ -201,7 +205,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 
 	// Focus mode
 	const { isFocusMode, toggleFocusMode, exitFocusMode, setupKeyboardShortcut } = useFocusMode();
-	setupKeyboardShortcut();
+	if (!isCompose.value) setupKeyboardShortcut();
 
 	// Focus mode hint (auto-dismiss after 2.5s)
 	const showFocusHint = ref(false);
@@ -241,6 +245,19 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		onDeleteBlock: blockCommands.handleDeleteInlineEditedBlock,
 	});
 	const { inlineEditBlockId, inlineEditorRef, exitInlineEdit } = inlineEdit;
+
+	// Undo and redo close an open inline editor first, its text recorded as part
+	// of the edit they step over: left open, it would write that text back over
+	// the restored state when it loses the focus.
+	function stepHistory(step: () => void) {
+		if (!inlineEditBlockId.value) return step();
+		inlineEdit.syncInlineEdit();
+		inlineEditBlockId.value = null;
+		inlineEditorRef.value = null;
+		void nextTick(step);
+	}
+	const undo = () => stepHistory(history.undo);
+	const redo = () => stepHistory(history.redo);
 
 	/**
 	 * Select the Block `blockId` (a root or a nested item) and scroll it into
@@ -302,8 +319,8 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		isInlineEditing: inlineEdit.isInlineEditing,
 		activeBlock,
 		exitInlineEdit,
-		undo: history.undo,
-		redo: history.redo,
+		undo,
+		redo,
 		moveBlock: blockCommands.handleMoveBlock,
 		deleteActiveBlock: blockCommands.handleDeleteActiveBlock,
 		duplicateActiveBlock: blockCommands.handleDuplicateActiveBlock,
@@ -369,11 +386,15 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		openVariableDialog,
 		handleVariableCreate,
 		hideSubject,
+		isCompose,
+		acceptsImagePaste,
 		allowedBlockTypes,
 		...selection,
 		selectedBlockId,
 		...detach,
 		...history,
+		undo,
+		redo,
 		...brandKit,
 		isFocusMode,
 		toggleFocusMode,

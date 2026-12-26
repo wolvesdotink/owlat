@@ -133,6 +133,25 @@ describe('useInlineTextEdit.exitInlineEdit — no change, no commit', () => {
 	});
 });
 
+describe('useInlineTextEdit.syncInlineEdit', () => {
+	it('writes the sanitized text and keeps the editor open', () => {
+		const activeBlock = computed<EditorBlock | null>(() => textBlock('b1', '<p>Loaded</p>'));
+		const onUpdate = vi.fn();
+		const edit = useInlineTextEdit({ activeBlock, onUpdate });
+		edit.syncInlineEdit();
+		expect(onUpdate).not.toHaveBeenCalled();
+
+		edit.enterInlineEdit('b1');
+		const el = document.createElement('div');
+		el.innerHTML = '<p>Typed</p><script>alert(1)</script>';
+		edit.inlineEditorRef.value = { el };
+		edit.syncInlineEdit();
+
+		expect(onUpdate.mock.calls).toEqual([['b1', 'html', '<p>Typed</p>']]);
+		expect(edit.isInlineEditing.value).toBe(true);
+	});
+});
+
 describe('useInlineTextEdit.openLinkDialog — editing a link', () => {
 	it('offers the href as written, so a variable link reopens unchanged', () => {
 		const block = textBlock('b1', '<p>x</p>');

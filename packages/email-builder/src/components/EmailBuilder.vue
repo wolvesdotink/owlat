@@ -59,6 +59,8 @@ const {
 	openVariableDialog,
 	handleVariableCreate,
 	hideSubject,
+	isCompose,
+	acceptsImagePaste,
 	allowedBlockTypes,
 	selectedBlockId,
 	selectedNestedItemId,
@@ -104,6 +106,7 @@ const {
 	linkDialogInitialUrl,
 	linkDialogIsEditing,
 	exitInlineEdit,
+	syncInlineEdit,
 	handleInlineFormat,
 	handleLinkApply,
 	handleLinkRemove,
@@ -157,13 +160,15 @@ const {
 // hold yet (the inline editor commits when it closes), so replacing the canvas
 // now would leave that text to be committed on top of whatever replaced it.
 // `commitInlineEdit` closes that editor, so a host about to save (or leave)
-// can have the text in the blocks first.
+// can have the text in the blocks first; `syncInlineEdit` does the same with
+// the editor left open.
 defineExpose({
 	loadState,
 	applyRemoteOps,
 	isInlineEditing,
 	selectBlock,
 	commitInlineEdit: exitInlineEdit,
+	syncInlineEdit,
 });
 
 // Canvas ref for sidebar positioning
@@ -235,6 +240,8 @@ const canvasInnerElement = computed(
 				:inline-edit-block-id="inlineEditBlockId"
 				:variables="variables"
 				:block-types="allowedBlockTypes"
+				:accepts-image-paste="acceptsImagePaste"
+				:hide-background-picker="isCompose"
 				:remote-marks="remoteMarks"
 				@update:blocks="canvasBlocks = $event"
 				@select="selectRoot"
@@ -253,7 +260,7 @@ const canvasInnerElement = computed(
 				@update:background-color="emailBackgroundColor = $event"
 			>
 				<!-- Subject fields slot -->
-				<template #subject-fields>
+				<template v-if="!isCompose" #subject-fields>
 					<SubjectFields
 						:name="formName"
 						:subject="formSubject"
@@ -332,6 +339,7 @@ const canvasInnerElement = computed(
 				:email-diff="previewEmailDiff"
 				:diff-available="previewHtmlChanged"
 				:render-options="panelRenderOptions"
+				:show-send-test="!isCompose"
 				@update:render-options="renderOptions = $event"
 				@update:dark-mode="handlePreviewDarkMode"
 				@update:diff-requested="previewDiffRequested = $event"
@@ -382,7 +390,11 @@ const canvasInnerElement = computed(
 		/>
 
 		<!-- Keyboard shortcuts help sheet -->
-		<KeyboardShortcutsDialog :show="showShortcutsDialog" @close="showShortcutsDialog = false" />
+		<KeyboardShortcutsDialog
+			:show="showShortcutsDialog"
+			:has-focus-mode="!isCompose"
+			@close="showShortcutsDialog = false"
+		/>
 
 		<!-- Apply brand kit: restyles the whole email, so it asks first -->
 		<UiConfirmationDialog

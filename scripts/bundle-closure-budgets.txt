@@ -354,6 +354,7 @@ deferred 7 components/operator/AdminsTab.vue
 deferred 6 components/operator/ReviewTab.vue
 deferred 162 components/postbox/PostboxAllInboxesLayout.vue
 deferred 7 components/postbox/PostboxArrivalUndoHost.vue
+deferred 24 components/postbox/PostboxComposerDesigner.vue
 deferred 11 components/postbox/PostboxContactsCardDavPanel.vue
 deferred 16 components/postbox/PostboxShareImageDialog.vue
 deferred 362 components/postbox/PostboxThreadReader.vue

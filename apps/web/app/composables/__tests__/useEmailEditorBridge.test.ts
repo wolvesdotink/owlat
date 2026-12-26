@@ -4,9 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // pulls in .vue SFCs) and @owlat/api. Stub both so the module imports cleanly
 // without a Vue/SFC plugin; the api stub carries only the references the bridge
 // hands to (stubbed) useBackendOperation.
-vi.mock('@owlat/email-builder', () => ({
-	provideEmailBuilderHandlers: vi.fn(),
-}));
+vi.mock('@owlat/email-builder', () => ({}));
 vi.mock('@owlat/api', () => ({
 	api: {
 		storage: { files: { generateUploadUrl: 'storage.files.generateUploadUrl' } },
@@ -208,6 +206,7 @@ describe('useEmailEditorBridge save', () => {
 		}));
 		vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 		vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn() }));
+		vi.stubGlobal('usePermissions', () => ({ can: () => true }));
 		vi.stubGlobal('useUnsavedChanges', () => ({
 			showDialog: ref(false),
 			confirmDiscard: vi.fn(),

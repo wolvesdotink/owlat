@@ -62,6 +62,7 @@ beforeEach(() => {
 	}));
 	vi.stubGlobal('uploadFileToStorage', uploadFileToStorage);
 	vi.stubGlobal('requireConvex', () => ({ query: getStorageUrl }));
+	vi.stubGlobal('usePermissions', () => ({ can: () => true }));
 	vi.stubGlobal('formatCompactFileSize', (bytes: number) => `${bytes} B`);
 });
 

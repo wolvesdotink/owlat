@@ -213,6 +213,7 @@ const { handleDiscard, snapshot } = usePostboxComposerHandoff({
 	draftId: activeDraftId,
 	toAddresses,
 	bodyHtml,
+	bodyBlocks,
 	attachmentCount: () => attachments.value.length,
 	discard,
 	emitDiscarded: () => emit('discarded'),
@@ -387,6 +388,7 @@ function onKeydown(event: KeyboardEvent) {
 				:snippets="savedReplies.editorSnippets.value"
 				:snippet-insert="savedReplies.snippetInsert.value"
 				:bind-editor="bindEditor"
+				@return-to-writing="switchMode('simple')"
 			/>
 		</div>
 		<PostboxComposerAttachments
