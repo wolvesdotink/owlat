@@ -48,6 +48,10 @@
 			"types": "./src/sanitize.ts",
 			"import": "./src/sanitize.ts"
 		},
+		"./personal-html": {
+			"types": "./src/personalHtml.ts",
+			"import": "./src/personalHtml.ts"
+		},
 		"./version": {
 			"types": "./src/version.ts",
 			"import": "./src/version.ts"

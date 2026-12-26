@@ -2,6 +2,8 @@
  * The allowlist `sanitizeRawHtml` and `sanitizeEditorHtml` (`sanitize.ts`) run
  * with: what raw HTML and text blocks may put into a sent email. An XSS
  * boundary: every addition needs an attack case in `sanitizeRawHtml.test.ts`.
+ *
+ * The policies of mail a person writes derive from it (`personalHtml.ts`).
  */
 
 import { keepListStart } from '@owlat/shared/html';
@@ -14,13 +16,13 @@ const VALUE_CHARS = String.raw`[#\w\s.,%/+-]`;
  * characters `ok` followed by `lab(`, and every such name doubles the ways a
  * refused value is retried.
  */
-const NAME_START = String.raw`(?<![\w-])`;
+export const NAME_START = String.raw`(?<![\w-])`;
 /** A colour function. Its arguments hold no parentheses, so nothing can nest in it. */
 const COLOR_FUNCTION = String.raw`${NAME_START}(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|var)\(${VALUE_CHARS}*\)`;
-const COLORS = `(?:${VALUE_CHARS}|${COLOR_FUNCTION})`;
-const GRADIENT = String.raw`${NAME_START}(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
+export const COLORS = `(?:${VALUE_CHARS}|${COLOR_FUNCTION})`;
+export const GRADIENT = String.raw`${NAME_START}(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
 /** An image with an absolute http(s) URL, which is what `<img src>` may load too. */
-const IMAGE_URL = String.raw`${NAME_START}url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
+export const IMAGE_URL = String.raw`${NAME_START}url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
 
 // A parenthesis only passes as part of a function named above, and `\`, `:` and
 // `*` only inside an image URL or not at all. That keeps out `expression()`,
@@ -48,7 +50,7 @@ const CELL_ATTRIBUTES = [
 	'nowrap',
 ] as const;
 
-export const RAW_HTML_SANITIZE_CONFIG: IOptions = {
+export const RAW_HTML_SANITIZE_CONFIG = {
 	allowedTags: [
 		'h1',
 		'h2',
@@ -226,4 +228,4 @@ export const RAW_HTML_SANITIZE_CONFIG: IOptions = {
 		},
 	},
 	nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript'],
-};
+} satisfies IOptions;

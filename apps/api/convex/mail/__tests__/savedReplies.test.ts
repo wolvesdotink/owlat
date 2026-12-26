@@ -8,6 +8,7 @@ import { convexTest } from 'convex-test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
+import { sanitizeRawHtml } from '@owlat/email-renderer/sanitize';
 import type { FeatureFlagKey } from '@owlat/shared/featureFlags';
 import { api } from '../../_generated/api';
 import { enableFeatures } from '../../__tests__/factories';
@@ -177,6 +178,26 @@ describe('personal saved replies', () => {
 			bodyHtml: '<p>x</p><img src="cid:logo@other" srcset="blob:https://app.owlat.example/1 1x">',
 		});
 		expect((await t.query(api.mail.savedReplies.listMine, {}))[0]?.bodyHtml).toBe('<p>x</p>');
+	});
+
+	it('keep a quote as the composer showed it, and nothing the mail would go out without', async () => {
+		const t = await harness();
+		const quote =
+			'<blockquote style="border-left:1px solid #ccc;padding-left:1ex"><s>Mon</s> Tue</blockquote>' +
+			'<pre style="white-space:pre-wrap">a\nb</pre>';
+		await t.mutation(api.mail.savedReplies.create, {
+			scope: 'personal',
+			name: 'Quote',
+			shortcut: '',
+			bodyHtml:
+				`${quote}<p style="margin-top:-8px">x</p>` +
+				'<img src="data:image/png;base64,iVBORw0KGgo=" alt="logo">' +
+				'<picture><source srcset="cid:logo@other"></picture>',
+		});
+
+		const [row] = await t.query(api.mail.savedReplies.listMine, {});
+		expect(row?.bodyHtml).toBe(`${quote}<p>x</p><picture></picture>`);
+		expect(sanitizeRawHtml(row!.bodyHtml)).toBe(row!.bodyHtml);
 	});
 
 	it('refuses an empty name and an over-long shortcut', async () => {

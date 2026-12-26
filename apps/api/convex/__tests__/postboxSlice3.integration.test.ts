@@ -2,6 +2,7 @@
  * Slice 3 coverage: setIdentity mutation + shared auth rate-limit table.
  */
 
+import { sanitizeRawHtml } from '@owlat/email-renderer/sanitize';
 import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
@@ -312,5 +313,23 @@ describe('mailSignatures sanitization on save', () => {
 			expect(sig?.html).toMatch(/<strong>/);
 			expect(sig?.html).toMatch(/<a[^>]*href="https:\/\/alice\.example\.com"/);
 		});
+	});
+
+	it('keeps the styling a mail is sent with, and drops what the mail would lose', async () => {
+		const t = convexTest(schema, modules);
+		await enableFeatures(t, ['mail.external']);
+		const mailboxId = await seedMailbox(t, 'alice@example.com');
+		const kept =
+			'<div dir="rtl" style="border-left:3px solid #0a7d4b"><font color="#0a7d4b">Alice</font></div>';
+
+		const sigId = await t.mutation(api.mail.signatures.create, {
+			mailboxId,
+			name: 'Default',
+			html: `${kept}<p style="margin-top:-12px" id="nav">x</p><img src="data:image/png;base64,iVBORw0KGgo=">`,
+		});
+
+		const sig = await t.run(async (ctx) => ctx.db.get(sigId));
+		expect(sig?.html).toBe(`${kept}<p>x</p><img />`);
+		expect(sanitizeRawHtml(sig!.html)).toBe(sig!.html);
 	});
 });
