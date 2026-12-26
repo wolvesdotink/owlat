@@ -405,7 +405,7 @@ export const recategorize = postboxMutation({
 		threadId: v.id('mailThreads'),
 		label: mailCategoryLabelValidator,
 	},
-	handler: async (ctx, args) => {
+	handler: async (ctx, args): Promise<{ isTrustRemoved: boolean }> => {
 		const thread = await getOrThrow(ctx, args.threadId, 'Thread');
 		const owned = await requireMailboxAccess(ctx, thread.mailboxId);
 		if (!owned.ok) throwForbidden('Thread not accessible');
@@ -416,6 +416,7 @@ export const recategorize = postboxMutation({
 		// any thread the user last replied to (draftLifecycle advances it to
 		// `draft.fromAddress` on send), so future inbound mail would never match.
 		const now = Date.now();
+		let isTrustRemoved = false;
 		const latestInbound = await latestInboundMessage(ctx, thread);
 		if (latestInbound) {
 			const senderEmail = latestInbound.fromAddress.toLowerCase();
@@ -435,7 +436,8 @@ export const recategorize = postboxMutation({
 					updatedAt: now,
 				});
 			}
-			if (args.label === 'spam') await removeAddressTrust(ctx, thread.mailboxId, senderEmail);
+			isTrustRemoved =
+				args.label === 'spam' && (await removeAddressTrust(ctx, thread.mailboxId, senderEmail));
 			// An owner correction invalidates what decision artifacts and
 			// sender memory hold about this sender's mail here (advisory data).
 			await invalidateSenderMemoryForCorrection(
@@ -474,6 +476,7 @@ export const recategorize = postboxMutation({
 		} else if (args.label !== 'spam' && previous === 'spam') {
 			await moveThreadBetweenRoles(ctx, thread, 'spam', 'inbox');
 		}
+		return { isTrustRemoved };
 	},
 });
 

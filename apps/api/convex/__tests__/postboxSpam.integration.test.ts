@@ -214,13 +214,17 @@ describe('never send a sender to Spam', () => {
 		expect(await view()).toEqual({
 			address: 'news@shop.example',
 			domain: 'shop.example',
-			canTrust: true,
-			isConnected: false,
+			refusal: null,
 			trustedAs: null,
 			isBlocked: false,
+			staysBlocked: { address: false, domain: false },
 			hold: null,
 		});
-		expect(await add('address')).toEqual({ sender: 'news@shop.example', isBlockRemoved: false });
+		expect(await add('address')).toEqual({
+			sender: 'news@shop.example',
+			isBlockRemoved: false,
+			isStillBlocked: false,
+		});
 		await add('address');
 		expect(await filters()).toMatchObject([
 			{
@@ -241,7 +245,7 @@ describe('never send a sender to Spam', () => {
 			fromAddress: 'someone@gmail.com',
 			dkimSigningDomain: 'gmail.com',
 		});
-		expect(await shared.view()).toMatchObject({ domain: null, canTrust: true });
+		expect(await shared.view()).toMatchObject({ domain: null, refusal: null });
 		await expect(shared.add('domain')).rejects.toThrow();
 		await shared.add('address');
 		expect(await shared.view()).toMatchObject({ trustedAs: 'someone@gmail.com' });
@@ -252,6 +256,10 @@ describe('never send a sender to Spam', () => {
 		[{ dmarcResult: undefined, dkimResult: undefined }, 'unproven'],
 		[{ virusVerdict: 'infected' }, 'malware'],
 		[{ isAttachmentRefused: true }, 'attachment'],
+		[
+			{ attachments: [{ filename: 'a.pdf', contentType: 'x', size: 1, partIndex: '2' }] },
+			'attachment',
+		],
 		[{ spamVerdict: 'quarantine' }, 'quarantined'],
 		[{ htmlBodyInline: '<a href="https://paypa1.fake.xyz/login">Open</a>' }, 'phishing'],
 	])('tells the reader why the message stays: %o', async (patch, hold) => {
@@ -262,13 +270,38 @@ describe('never send a sender to Spam', () => {
 	it('keeps only the last of a block and a trust rule for one address', async () => {
 		const { t, messageId, add, filters, view } = await setup();
 		await t.mutation(api.mail.messageActions.blockSender, { messageId });
-		expect(await view()).toMatchObject({ isBlocked: true });
-		expect(await add('address')).toMatchObject({ isBlockRemoved: true });
+		expect(await view()).toMatchObject({
+			isBlocked: true,
+			staysBlocked: { address: false, domain: true },
+		});
+		expect(await add('address')).toMatchObject({ isBlockRemoved: true, isStillBlocked: false });
 		expect(await filters()).toMatchObject([{ actions: [{ type: 'neverSpam' }] }]);
 		expect(await t.mutation(api.mail.messageActions.blockSender, { messageId })).toEqual({
 			isTrustRemoved: true,
 		});
 		expect(await filters()).toMatchObject([{ actions: [{ type: 'moveToFolder' }] }]);
+	});
+
+	it("says that the owner's own filter still files the sender to Spam", async () => {
+		const { t, mailboxId, spamId, add, filters, view } = await setup();
+		await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'Shops',
+			conditions: [{ field: 'from', op: 'contains', value: 'shop' }],
+			actions: [{ type: 'moveToFolder', folderId: spamId }],
+		});
+		expect(await view()).toMatchObject({
+			isBlocked: true,
+			staysBlocked: { address: true, domain: true },
+		});
+		expect(await add('address')).toMatchObject({ isBlockRemoved: false, isStillBlocked: true });
+		expect(await filters()).toHaveLength(2);
+	});
+
+	it('names no sender without a complete address', async () => {
+		const { add, view } = await setup({ fromAddress: 'mailer-daemon' });
+		expect(await view()).toMatchObject({ refusal: 'address' });
+		await expect(add('address')).rejects.toThrow();
 	});
 
 	it('leaves a trusted domain in place when one of its addresses is blocked', async () => {
@@ -286,7 +319,9 @@ describe('never send a sender to Spam', () => {
 		const threadId = (await t.run((ctx) => ctx.db.get(messageId)))!.threadId;
 		await t.run((ctx) => ctx.db.patch(threadId, { latestFromAddress: PROVEN.fromAddress }));
 		await add('address');
-		await t.mutation(api.mail.category.recategorize, { threadId, label: 'spam' });
+		expect(await t.mutation(api.mail.category.recategorize, { threadId, label: 'spam' })).toEqual({
+			isTrustRemoved: true,
+		});
 		expect(await filters()).toHaveLength(0);
 		expect(await view()).toMatchObject({ isBlocked: true });
 		expect(await add('address')).toMatchObject({ isBlockRemoved: true });
@@ -296,7 +331,7 @@ describe('never send a sender to Spam', () => {
 	it('is refused where the provider decides about spam', async () => {
 		const { t, mailboxId, add, view } = await setup();
 		await t.run((ctx) => ctx.db.patch(mailboxId, { kind: 'external' }));
-		expect(await view()).toMatchObject({ isConnected: true, canTrust: false });
+		expect(await view()).toMatchObject({ refusal: 'connected' });
 		await expect(add('address')).rejects.toThrow(/synced from its provider/);
 	});
 
@@ -313,7 +348,7 @@ describe('never send a sender to Spam', () => {
 			});
 		});
 		sessionMocks.role = 'editor';
-		expect(await view()).toMatchObject({ canTrust: false });
+		expect(await view()).toMatchObject({ refusal: 'owner' });
 		await expect(add('address')).rejects.toThrow();
 		expect(await filters()).toHaveLength(0);
 		await t.mutation(api.mail.messageActions.blockSender, { messageId });

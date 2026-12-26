@@ -123,7 +123,11 @@ export function neverSpamSenderOf(filter: {
 	if (!filter.isEnabled || filter.conditions.length !== 1 || !condition?.value) return null;
 	if (filter.actions.length !== 1 || filter.actions[0]?.type !== 'neverSpam') return null;
 	if (condition.op !== 'equals' && condition.op !== 'domainIs') return null;
-	return { scope: condition.op === 'equals' ? 'address' : 'domain', value: condition.value };
+	return {
+		scope: condition.op === 'equals' ? 'address' : 'domain',
+		// The spelling the server compares, so a pasted space does not hide a block.
+		value: condition.value.trim().toLowerCase(),
+	};
 }
 
 export interface FilterAction {

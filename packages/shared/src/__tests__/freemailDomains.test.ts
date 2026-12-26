@@ -9,14 +9,30 @@ describe('isFreemailDomain', () => {
 			'posteo.de',
 			'gmx.at',
 			'yahoo.fr',
+			'yahoo.co.uk',
+			'yahoo.com.br',
 			'hotmail.fr',
+			'aol.co.uk',
+			'yandex.by',
+			'live.it',
+			'live.com.au',
+			'protonmail.ch',
 		]) {
 			expect(isFreemailDomain(domain)).toBe(true);
 		}
 	});
 
 	it('leaves organisational domains alone', () => {
-		for (const domain of ['acme-bank.com', 'mail.google.dev', 'gmailer.com', 'com', '']) {
+		for (const domain of [
+			'acme-bank.com',
+			'mail.google.dev',
+			'gmailer.com',
+			'outlook.acme.com',
+			'yahoo.acme.com',
+			'live.acme.com',
+			'com',
+			'',
+		]) {
 			expect(isFreemailDomain(domain)).toBe(false);
 		}
 	});

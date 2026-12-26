@@ -125,7 +125,8 @@ function conditionMatches(
 		case 'notContains':
 			return typeof lhs === 'string' && (value.length === 0 || !lhs.includes(value));
 		case 'equals':
-			return typeof lhs === 'string' && lhs === value;
+			// An address never starts or ends with a space, but a pasted one does.
+			return typeof lhs === 'string' && lhs === (condition.field === 'from' ? value.trim() : value);
 		case 'domainIs': {
 			const domain = senderDomainOf(condition.value);
 			return (

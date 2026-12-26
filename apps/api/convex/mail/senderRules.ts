@@ -117,6 +117,19 @@ export async function spamOverrideOf(
 	return override?.label === 'spam' ? override : null;
 }
 
+/** The blocks that go when this sender is kept out of Spam: those about exactly them. */
+export function blocksReplacedByTrust(
+	filters: Filter[],
+	sender: RuleSender,
+	spamFolderId: Id<'mailFolders'> | undefined
+): Filter[] {
+	return filters.filter((filter) => {
+		const [action] = filter.actions;
+		const isFiledToSpam = action?.type === 'moveToFolder' && action.folderId === spamFolderId;
+		return filter.actions.length === 1 && isFiledToSpam && isAboutSender(filter, sender);
+	});
+}
+
 /**
  * Keep a sender out of Spam: one filter with the `neverSpam` action. A block of
  * the same sender goes, and so does the category that files them as spam.
@@ -124,18 +137,11 @@ export async function spamOverrideOf(
 export async function upsertSenderTrust(
 	ctx: MutationCtx,
 	mailboxId: Id<'mailboxes'>,
-	sender: RuleSender
+	sender: RuleSender,
+	spamFolderId: Id<'mailFolders'> | undefined
 ): Promise<{ isBlockRemoved: boolean }> {
 	const filters = await mailboxFilters(ctx, mailboxId);
-	const spam = await ctx.db
-		.query('mailFolders')
-		.withIndex('by_mailbox_and_role', (q) => q.eq('mailboxId', mailboxId).eq('role', 'spam'))
-		.first();
-	const blocks = filters.filter((filter) => {
-		const [action] = filter.actions;
-		const isFiledToSpam = action?.type === 'moveToFolder' && action.folderId === spam?._id;
-		return filter.actions.length === 1 && isFiledToSpam && isAboutSender(filter, sender);
-	});
+	const blocks = blocksReplacedByTrust(filters, sender, spamFolderId);
 	let isBlockRemoved = await deleteFilters(ctx, blocks);
 	if (sender.scope === 'address') {
 		const override = await spamOverrideOf(ctx.db, mailboxId, sender.value);

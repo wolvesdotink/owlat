@@ -244,12 +244,13 @@ describe('mail.triageTally suggestion lifecycle', () => {
 			actions: [{ type: 'neverSpam' }],
 		});
 
-		const { filterId } = await t.mutation(api.mail.triageTally.acceptSuggestion, {
+		const { filterId, isTrustRemoved } = await t.mutation(api.mail.triageTally.acceptSuggestion, {
 			mailboxId,
 			senderAddress: 'news@x.example',
 			verb: 'spam',
 			name: 'Always spam news@x.example',
 		});
+		expect(isTrustRemoved).toBe(true);
 		const filters = await t.query(api.mail.filters.list, { mailboxId });
 		expect(filters.map((f) => f._id)).toEqual([filterId]);
 	});

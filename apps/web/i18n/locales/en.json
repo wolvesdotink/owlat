@@ -5536,15 +5536,14 @@
 				"trustedEarlier": "Mail from {sender} no longer goes to Spam. This message was already here.",
 				"connected": "This mailbox is synced from your provider, which decides what is spam. To keep this sender out of Spam for good, mark them as safe there.",
 				"ownersOnly": "Only an owner of this mailbox can keep a sender out of Spam.",
+				"noAddress": "This message has no complete sender address, so no rule can name its sender.",
 				"sharedDomain": "Anyone can get an address at this domain, so the rule covers only this one.",
 				"scope": {
 					"address": "Only this address",
 					"domain": "Every address at this domain"
 				},
-				"unblock": {
-					"address": "You blocked this address. Saving removes that block.",
-					"domain": "This sender is blocked. A block of a single address stays, and it wins over this rule."
-				},
+				"blockGoes": "This sender is blocked. Saving removes that block.",
+				"blockStays": "This sender is blocked, and that block stays. It wins over this rule until you remove it in your filters.",
 				"onlyProven": "This covers only mail proven to come from the sender. Forged or harmful mail still goes to Spam.",
 				"needsSender": "Add a From condition: “equals” with one full address, or “domain is” with a domain that is not shared by everyone, like gmail.com.",
 				"hold": {
@@ -5556,7 +5555,8 @@
 				},
 				"saved": "Mail from {sender} never goes to Spam from now on.",
 				"savedUnblocked": "Mail from {sender} never goes to Spam from now on. The block of this sender was removed.",
-				"trustRemoved": "Sender blocked. Your rule that kept them out of Spam was removed.",
+				"savedBlocked": "The rule for {sender} is saved, but a block still sends this mail to Spam. Remove it in your filters.",
+				"trustRemoved": "The rule that kept this sender out of Spam was removed. To bring it back, add it again.",
 				"list": {
 					"heading": "Senders that never go to Spam",
 					"empty": "No senders yet. Open a message in Spam and choose Never send to Spam.",

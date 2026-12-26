@@ -17,12 +17,40 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	'gmail.com',
 	'googlemail.com',
 	// Microsoft
-	'live.com',
-	'live.co.uk',
-	'live.de',
-	'live.fr',
-	'live.nl',
+	...[
+		'com',
+		'at',
+		'be',
+		'ca',
+		'cl',
+		'cn',
+		'co.kr',
+		'co.uk',
+		'co.za',
+		'com.ar',
+		'com.au',
+		'com.mx',
+		'com.my',
+		'com.ph',
+		'com.pt',
+		'com.sg',
+		'de',
+		'dk',
+		'fi',
+		'fr',
+		'hk',
+		'ie',
+		'in',
+		'it',
+		'jp',
+		'nl',
+		'no',
+		'ru',
+		'se',
+	].map((suffix) => `live.${suffix}`),
 	'msn.com',
+	'passport.com',
+	'windowslive.com',
 	// Apple
 	'icloud.com',
 	'me.com',
@@ -31,11 +59,11 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	// Yahoo / AOL
 	'ymail.com',
 	'rocketmail.com',
-	'aol.com',
-	'aol.de',
+	'aim.com',
 	// Proton
 	'proton.me',
 	'protonmail.com',
+	'protonmail.ch',
 	'pm.me',
 	// German freemail
 	'web.de',
@@ -47,6 +75,8 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	'arcor.de',
 	'tutanota.com',
 	'tutanota.de',
+	'tutamail.com',
+	'keemail.me',
 	'tuta.com',
 	'tuta.io',
 	// Other European providers
@@ -58,7 +88,15 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	'sfr.fr',
 	'libero.it',
 	'virgilio.it',
+	'tiscali.it',
+	'alice.it',
+	'tin.it',
 	'btinternet.com',
+	'talktalk.net',
+	'telenet.be',
+	'skynet.be',
+	'ziggo.nl',
+	'hetnet.nl',
 	'seznam.cz',
 	'wp.pl',
 	'o2.pl',
@@ -68,6 +106,9 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	// Other public mailboxes
 	'mail.com',
 	'zoho.com',
+	'zoho.eu',
+	'zohomail.com',
+	'zohomail.eu',
 	'fastmail.com',
 	'fastmail.fm',
 	'hey.com',
@@ -75,28 +116,46 @@ const FREEMAIL_DOMAINS: ReadonlySet<string> = new Set([
 	'comcast.net',
 	'verizon.net',
 	'sbcglobal.net',
-	'yandex.com',
-	'yandex.ru',
+	'att.net',
+	'bellsouth.net',
+	'charter.net',
+	'cox.net',
+	'earthlink.net',
+	'shaw.ca',
+	'rogers.com',
+	'bigpond.com',
+	'ya.ru',
 	'mail.ru',
 	'bk.ru',
 	'list.ru',
 	'inbox.ru',
+	'internet.ru',
+	'rambler.ru',
+	'inbox.lv',
 	'qq.com',
 	'foxmail.com',
 	'naver.com',
+	'hanmail.net',
+	'daum.net',
+	'rediffmail.com',
 	'uol.com.br',
+	'bol.com.br',
+	'terra.com.br',
 	'163.com',
 	'126.com',
+	'yeah.net',
+	'sina.com',
+	'sohu.com',
 	// Anyone can open a group here and have it send
 	'googlegroups.com',
 ]);
 
 /**
- * First-label brands with many country-code TLDs, matched regardless of the
- * TLD so `gmx.de`, `gmx.net`, `yahoo.co.uk`, `yahoo.fr`, … are all covered
- * without enumerating every variant.
+ * Brands that hand out mailboxes under many country-code TLDs, so `gmx.net`,
+ * `yahoo.co.uk`, `yandex.com.tr`, … need no entry each. Only the brand right
+ * below a TLD, `co.<tld>` or `com.<tld>` counts: `outlook.acme.com` is Acme's.
  */
-const FREEMAIL_BRAND_LABELS: ReadonlySet<string> = new Set(['gmx', 'yahoo', 'hotmail', 'outlook']);
+const FREEMAIL_BRAND = /^(?:aol|gmx|hotmail|outlook|yahoo|yandex)\.(?:com?\.)?[a-z]{2,}$/;
 
 /** Trim, lowercase and drop a trailing dot. */
 function normalizeDomain(domain: string): string {
@@ -108,6 +167,5 @@ export function isFreemailDomain(domain: string): boolean {
 	const normalized = normalizeDomain(domain);
 	if (!normalized || !normalized.includes('.')) return false;
 	if (FREEMAIL_DOMAINS.has(normalized)) return true;
-	const firstLabel = normalized.split('.')[0];
-	return firstLabel !== undefined && FREEMAIL_BRAND_LABELS.has(firstLabel);
+	return FREEMAIL_BRAND.test(normalized);
 }

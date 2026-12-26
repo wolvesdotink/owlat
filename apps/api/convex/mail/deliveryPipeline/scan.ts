@@ -7,6 +7,7 @@
  * `mail/delivery.ts`.
  */
 
+import { DEFAULT_FILE_POLICY, mergePolicy, validateFile } from '@owlat/email-scanner';
 import { ATTACHMENT_COMPOSE_LIMITS } from '@owlat/shared/attachments';
 import { scanAttachmentBytes } from '../mtaClient';
 import { mapWithConcurrency } from '../../lib/mapWithConcurrency';
@@ -111,7 +112,43 @@ export type InboundScanResult = {
 	 * leaf came back a fail-open skip. See {@link mailboxIndexableParts}.
 	 */
 	scannerAnswered: boolean;
+	/** The MIME walk stopped at its bounds, so the message carries more than `leaves`. */
+	isTruncated?: true;
 };
+
+/** Received mail also carries signatures, which nothing runs. */
+const RECEIVED_FILE_POLICY = mergePolicy({
+	allowedExtensions: [...DEFAULT_FILE_POLICY.allowedExtensions, '.p7s', '.asc', '.sig'],
+});
+
+/**
+ * The file-type gate, by name and first bytes. Only the bytes count for a name
+ * without an extension: that is what a nameless part (an embedded logo) gets.
+ */
+function isTypeRefused({ filename, bytes }: InboundAttachmentPart): boolean {
+	const verdict = validateFile(
+		filename,
+		bytes.subarray(0, 32),
+		RECEIVED_FILE_POLICY,
+		bytes.byteLength,
+		// Where a renamed ISO disk image shows what it is.
+		bytes.byteLength >= 0x8006 ? bytes.subarray(0x8001, 0x8006) : undefined
+	);
+	return filename.includes('.') ? !verdict.allowed : verdict.dangerousType;
+}
+
+/**
+ * Whether the file-type gate refuses a file of this message, or undefined when
+ * the walk found no file to check. Asked here and not read off the scan: the
+ * endpoint judges only what it is sent, so without an MTA, past the scan budget
+ * or on a timeout nobody has looked at the type.
+ */
+export function refusesAttachment(
+	scan: Pick<InboundScanResult, 'leaves' | 'isTruncated'>
+): boolean | undefined {
+	if (scan.isTruncated) return true;
+	return scan.leaves.length > 0 ? scan.leaves.some(isTypeRefused) : undefined;
+}
 
 /**
  * Scan an inbound message's attachments for malware before delivery.
@@ -161,6 +198,7 @@ export async function scanInboundAttachments(
 	// scan"), for a message whose remainder was never opened.
 	return {
 		...scan,
+		isTruncated: true,
 		verdict: 'skipped',
 		uncleared: { ...scan.uncleared, unscanned: scan.uncleared.unscanned + 1 },
 	};

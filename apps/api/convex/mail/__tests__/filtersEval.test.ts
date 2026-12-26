@@ -38,6 +38,17 @@ describe('evaluateFilters', () => {
 	});
 });
 
+it('ignores the space around a pasted sender address', () => {
+	const message = { to: [], cc: [], subject: '', size: 1, hasAttachment: false };
+	const filter = { conditions: [{ field: 'from', op: 'equals', value: ' Ines@example.com ' }] };
+	expect(filterConditionsMatch(filter as never, { ...message, from: 'ines@example.com' })).toBe(
+		true
+	);
+	expect(filterConditionsMatch(filter as never, { ...message, from: 'x.ines@example.com' })).toBe(
+		false
+	);
+});
+
 describe('a condition on the sender domain', () => {
 	const matches = (from: string, value: string, field: 'from' | 'to' = 'from') =>
 		filterConditionsMatch(

@@ -32,20 +32,38 @@ const scope = ref<'address' | 'domain'>('address');
 
 /** Why the rule cannot be written here, for a viewer who came in through the palette. */
 const refusal = computed(() => {
-	if (!view.value || view.value.canTrust) return null;
-	return view.value.isConnected
-		? t('components.postbox.neverSpam.connected')
-		: t('components.postbox.neverSpam.ownersOnly');
+	switch (view.value?.refusal) {
+		case 'connected':
+			return t('components.postbox.neverSpam.connected');
+		case 'owner':
+			return t('components.postbox.neverSpam.ownersOnly');
+		case 'address':
+			return t('components.postbox.neverSpam.noAddress');
+		default:
+			return null;
+	}
+});
+
+/** What happens to a block of this sender: it goes, or another filter keeps them in Spam. */
+const blockNote = computed(() => {
+	if (!view.value?.isBlocked) return null;
+	return view.value.staysBlocked[scope.value]
+		? t('components.postbox.neverSpam.blockStays')
+		: t('components.postbox.neverSpam.blockGoes');
 });
 
 async function confirm() {
 	const isFree = view.value?.hold === null;
 	const outcome = await run({ messageId: messageId.value, scope: scope.value });
 	if (!outcome.ok || !outcome.result) return;
-	const { sender, isBlockRemoved } = outcome.result;
-	showToast(
-		t(`components.postbox.neverSpam.${isBlockRemoved ? 'savedUnblocked' : 'saved'}`, { sender })
-	);
+	const { sender, isBlockRemoved, isStillBlocked } = outcome.result;
+	if (isStillBlocked) {
+		showToast(t('components.postbox.neverSpam.savedBlocked', { sender }), 'warning');
+	} else {
+		showToast(
+			t(`components.postbox.neverSpam.${isBlockRemoved ? 'savedUnblocked' : 'saved'}`, { sender })
+		);
+	}
 	emit('close');
 	if (isFree && props.spam.isInSpam({ _id: props.messageId })) {
 		props.spam.notSpamMessage(props.messageId);
@@ -83,9 +101,7 @@ async function confirm() {
 			</div>
 			<div class="space-y-2 text-sm text-text-secondary">
 				<p>{{ t('components.postbox.neverSpam.onlyProven') }}</p>
-				<p v-if="view.isBlocked" data-testid="never-spam-block">
-					{{ t(`components.postbox.neverSpam.unblock.${scope}`) }}
-				</p>
+				<p v-if="blockNote" data-testid="never-spam-block">{{ blockNote }}</p>
 				<p v-if="view.hold" class="text-warning" data-testid="never-spam-hold">
 					{{ t(`components.postbox.neverSpam.hold.${view.hold}`) }}
 				</p>

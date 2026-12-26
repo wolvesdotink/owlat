@@ -5536,15 +5536,14 @@
 				"trustedEarlier": "Mail von {sender} landet nicht mehr im Spam. Diese Nachricht lag schon hier.",
 				"connected": "Dieses Postfach wird von deinem Anbieter synchronisiert, und der entscheidet, was Spam ist. Markiere den Absender dort als sicher, um ihn dauerhaft aus dem Spam herauszuhalten.",
 				"ownersOnly": "Nur die Owner dieses Postfachs können einen Absender aus dem Spam heraushalten.",
+				"noAddress": "Diese Nachricht hat keine vollständige Absenderadresse, deshalb kann keine Regel den Absender benennen.",
 				"sharedDomain": "Bei dieser Domain kann sich jeder eine Adresse holen, deshalb gilt die Regel nur für diese eine.",
 				"scope": {
 					"address": "Nur diese Adresse",
 					"domain": "Alle Adressen dieser Domain"
 				},
-				"unblock": {
-					"address": "Du hast diese Adresse blockiert. Beim Speichern wird die Blockierung entfernt.",
-					"domain": "Dieser Absender ist blockiert. Die Blockierung einer einzelnen Adresse bleibt und gewinnt gegen diese Regel."
-				},
+				"blockGoes": "Dieser Absender ist blockiert. Beim Speichern wird die Blockierung entfernt.",
+				"blockStays": "Dieser Absender ist blockiert, und die Blockierung bleibt. Sie gewinnt gegen diese Regel, bis du sie in deinen Filtern entfernst.",
 				"onlyProven": "Das gilt nur für Mail, die nachweislich vom Absender kommt. Gefälschte oder schädliche Mail landet weiter im Spam.",
 				"needsSender": "Füge eine Von-Bedingung hinzu: „ist gleich“ mit einer vollständigen Adresse oder „Domain ist“ mit einer Domain, die sich nicht alle teilen wie gmail.com.",
 				"hold": {
@@ -5556,7 +5555,8 @@
 				},
 				"saved": "Mail von {sender} landet ab jetzt nie im Spam.",
 				"savedUnblocked": "Mail von {sender} landet ab jetzt nie im Spam. Die Blockierung dieses Absenders wurde entfernt.",
-				"trustRemoved": "Absender blockiert. Deine Regel, die ihn aus dem Spam herausgehalten hat, wurde entfernt.",
+				"savedBlocked": "Die Regel für {sender} ist gespeichert, aber eine Blockierung schickt diese Mail weiter in den Spam. Entferne sie in deinen Filtern.",
+				"trustRemoved": "Die Regel, die diesen Absender aus dem Spam herausgehalten hat, wurde entfernt. Wenn du sie wieder willst, lege sie neu an.",
 				"list": {
 					"heading": "Absender, die nie im Spam landen",
 					"empty": "Noch keine Absender. Öffne eine Nachricht im Spam und wähle „Nie in den Spam“.",

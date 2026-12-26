@@ -146,13 +146,37 @@ describe('hasPhishingSigns', () => {
 		).toBe(false);
 	});
 
-	it('reports links that hide where they go', () => {
-		const disguised =
-			link('https://a.evil.example', 'bank.example') +
-			link('https://b.evil.example', 'post.example');
-		expect(hasPhishingSigns(disguised, shop)).toBe(true);
+	it('reports a single link that hides where it goes', () => {
+		for (const text of ['bank.example', 'https://www.bank.example/login', 'bank&#46;example']) {
+			expect(hasPhishingSigns(link('https://a.evil.example', text), shop)).toBe(true);
+		}
 		expect(hasPhishingSigns(link('https://paypa1.fake.xyz/login', 'Open'), shop)).toBe(true);
 		expect(hasPhishingSigns(link('javascript:alert(1)', 'shop.example'), shop)).toBe(true);
+	});
+
+	it('accepts a link that shows another name of the site it opens', () => {
+		expect(hasPhishingSigns(link('https://www.partner.example/a', 'partner.example'), shop)).toBe(
+			false
+		);
+		for (const text of ['Details...', '3.5']) {
+			expect(hasPhishingSigns(link('https://partner.example/a', text), shop)).toBe(false);
+		}
+	});
+
+	it('reports a request for a password only with a link that leaves the site', () => {
+		const request = '<p>Please verify your password.</p>';
+		expect(hasPhishingSigns(request + link('https://evil.example/a', 'Sign in'), shop)).toBe(true);
+		expect(hasPhishingSigns(request + link('https://my.shop.example/a', 'Sign in'), shop)).toBe(
+			false
+		);
+	});
+
+	it('reads another alphabet as wording, and look-alike letters in a domain as a disguise', () => {
+		for (const text of ['Читать далее...', 'Подробнее. Читать', 'Περισσότερα...']) {
+			expect(hasPhishingSigns(link('https://shop.example/x', text), shop)).toBe(false);
+		}
+		expect(hasPhishingSigns(link('https://shop.example/x', 'раураl.example'), shop)).toBe(true);
+		expect(hasPhishingSigns(link('https://раураl.example/x', 'Open'), shop)).toBe(true);
 	});
 
 	it('checks a tracked link that names the sender for a phishing target', () => {
@@ -162,8 +186,7 @@ describe('hasPhishingSigns', () => {
 	});
 
 	it('gives a sender at a shared mailbox domain no site of its own', () => {
-		const html =
-			link('https://a.evil.example', 'gmail.com') + link('https://b.evil.example', 'gmail.com');
+		const html = link('https://a.evil.example', 'gmail.com');
 		expect(hasPhishingSigns(html, { from: 'someone@gmail.com' })).toBe(true);
 	});
 });

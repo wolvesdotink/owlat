@@ -16,6 +16,7 @@ import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.
 import { contentRules, type ScanInput } from './rule.js';
 import { organizationalDomain } from '@owlat/shared/spfAlignment';
 import {
+	decodeCharacterReferences,
 	extractUrls,
 	linkTargetDomain,
 	linkTextDomain,
@@ -143,15 +144,29 @@ export function scanContent(
 }
 
 /**
+ * The domain a link's text shows the reader, or null. Stricter than the scanner
+ * rule, because one such link is enough for {@link hasPhishingSigns}: "Details..."
+ * and "3.5" name no site.
+ */
+function shownDomain(text: string): string | null {
+	const domain = linkTextDomain(text)?.replace(/\.+$/, '');
+	return domain && /\.(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(domain) ? domain : null;
+}
+
+/**
  * Whether the content tries to pass for someone else, for a caller that is
  * ready to overlook ordinary spam wording from a sender it can identify.
  *
- * One sign that has no innocent reading is enough: a link to a known phishing
- * pattern or a dangerous scheme, look-alike letters in a link or in the sender
- * domain. The signs honest mail shows too (a link whose text names another site,
- * a request to confirm a password) count together, against the same threshold
- * that marks content as spam. An internationalised sender domain is no sign by
- * itself.
+ * Any one of these is enough:
+ * - a link to a known phishing pattern or a dangerous scheme;
+ * - look-alike letters in the domain a link opens or shows, or in the sender
+ *   domain;
+ * - a link that shows one organisation's domain and opens another's;
+ * - a request for a password or payment data next to a link that leaves the
+ *   sender's site, or two such requests.
+ *
+ * Letters of another alphabet in a link's wording, or in an internationalised
+ * sender domain, are no sign by themselves.
  *
  * `ownDomain` is the domain the message is proven to come from. A link that
  * opens that organisation's site is not a disguise, and neither is a link that
@@ -164,25 +179,33 @@ export function hasPhishingSigns(
 ): boolean {
 	const html = capContentScanInput(htmlContent);
 	const own = organizationalDomain(sender.ownDomain ?? '');
-	const isOwn = (domain: string | null) =>
-		own !== '' && domain !== null && organizationalDomain(domain) === own;
-	const links = extractUrls(html);
-	const foreign = links
-		.filter((link) => !isOwn(linkTargetDomain(link.href)))
-		.map((link) => (isOwn(linkTextDomain(link.text)) ? { ...link, text: '' } : link));
-	const linkFlags = scanExtractedUrls(foreign);
+	const links = extractUrls(html).map((link) => {
+		const text = decodeCharacterReferences(link.text).trim();
+		const shown = shownDomain(text);
+		return {
+			href: link.href,
+			// Only the site the text names. The rest is wording, in any alphabet.
+			site: shown ? text.replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '') : '',
+			shown: organizationalDomain(shown ?? ''),
+			target: organizationalDomain(linkTargetDomain(link.href) ?? ''),
+		};
+	});
+	const foreign = links.filter((link) => own === '' || link.target !== own);
 	const isDisguised =
-		scanHomoglyphs(links).length > 0 ||
-		linkFlags.some((flag) => flag.type === 'phishing_url') ||
+		scanHomoglyphs(links.map((link) => ({ href: link.href, text: link.site }))).length > 0 ||
+		scanExtractedUrls(foreign.map((link) => ({ href: link.href, text: '' }))).some(
+			(flag) => flag.type === 'phishing_url'
+		) ||
+		foreign.some(
+			(link) =>
+				link.shown !== '' && link.target !== '' && link.shown !== link.target && link.shown !== own
+		) ||
 		scanSenderImpersonation(sender.from).some(
 			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
 		);
 	if (isDisguised) return true;
-	const weak = [
-		...linkFlags.filter((flag) => flag.type === 'url_mismatch'),
-		...scanProhibitedContent(stripHtml(html)),
-	];
-	return levelForScore(calculateScore(weak)) === 'blocked';
+	const requests = scanProhibitedContent(stripHtml(html)).length;
+	return requests > 1 || (requests > 0 && foreign.some((link) => link.target !== ''));
 }
 
 // Pluggability primitives (the public extension surface)

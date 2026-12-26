@@ -8,6 +8,8 @@ import { mount } from '@vue/test-utils';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import type { MailFilterCondition } from '~/composables/postbox/usePostboxFilters';
+import { usePostboxThreadCategories } from '~/composables/postbox/usePostboxThreadCategories';
+import { usePostboxTriageSuggestion } from '~/composables/postbox/usePostboxTriageSuggestion';
 import { readerContextProvide } from './readerContextFixture';
 import PostboxNeverSpamDialog from '../PostboxNeverSpamDialog.vue';
 import PostboxNeverSpamSenders from '../PostboxNeverSpamSenders.vue';
@@ -21,10 +23,10 @@ vi.mock('@owlat/api', () => {
 const VIEW = {
 	address: 'news@shop.example',
 	domain: 'shop.example' as string | null,
-	canTrust: true,
-	isConnected: false,
+	refusal: null as string | null,
 	trustedAs: null as string | null,
 	isBlocked: false,
+	staysBlocked: { address: false, domain: false },
 	hold: null as string | null,
 };
 const view = ref<typeof VIEW>();
@@ -102,7 +104,7 @@ describe('PostboxSpamBar', () => {
 	});
 
 	it('sends a connected mailbox to its provider and offers no rule', () => {
-		const wrapper = bar({ isConnected: true, canTrust: false });
+		const wrapper = bar({ refusal: 'connected' });
 		expect(wrapper.text()).toContain('your provider, which decides what is spam');
 		expect(wrapper.findAll('button')).toHaveLength(1);
 	});
@@ -166,10 +168,60 @@ describe('PostboxNeverSpamDialog', () => {
 		expect(spam.notSpamMessage).not.toHaveBeenCalled();
 	});
 
-	it('explains itself to a member who may not write the rule', () => {
-		const wrapper = dialog({ canTrust: false });
-		expect(wrapper.text()).toContain('Only an owner');
+	it('does not promise to remove a block that stays', async () => {
+		run.mockResolvedValue({
+			ok: true,
+			result: { sender: 'news@shop.example', isBlockRemoved: true, isStillBlocked: true },
+		});
+		const wrapper = dialog({ isBlocked: true, staysBlocked: { address: false, domain: true } });
+		expect(wrapper.get('[data-testid="never-spam-block"]').text()).toContain('removes that block');
+		await wrapper
+			.findAll('button')
+			.find((b) => b.text() === 'shop.example')!
+			.trigger('click');
+		expect(wrapper.get('[data-testid="never-spam-block"]').text()).toContain('that block stays');
+		await wrapper.get('form').trigger('submit');
+		await nextTick();
+		expect(showToast.mock.calls[0]![0]).toContain('a block still sends this mail to Spam');
+	});
+
+	it.each([
+		['owner', 'Only an owner'],
+		['connected', 'synced from your provider'],
+		['address', 'no complete sender address'],
+	])('explains why no rule can be written: %s', (refusal, reason) => {
+		const wrapper = dialog({ refusal });
+		expect(wrapper.text()).toContain(reason);
 		expect(wrapper.find('form').exists()).toBe(false);
+	});
+});
+
+describe('marking a sender as spam elsewhere', () => {
+	it.each([true, false])('says when that removed their rule: %s', async (isTrustRemoved) => {
+		run.mockResolvedValue({ ok: true, result: { isTrustRemoved } });
+		installNuxtStubs({
+			useI18n: () => ({ t: (key: string) => key }),
+			useToast: () => ({ showToast }),
+			useBackendOperation: () => ({ run, isLoading: ref(false) }),
+			useConvexQuery: () => ({
+				data: ref({
+					mailboxId: 'mb',
+					senderAddress: 'news@shop.example',
+					suggestion: { verb: 'spam' },
+				}),
+			}),
+			useState: (_key: string, init: () => unknown) => ref(init()),
+			useGrowableLimit: () => ({ limit: ref(50) }),
+			usePostboxThreadGroups: () => ({ threads: ref([]) }),
+		});
+		await usePostboxTriageSuggestion(ref('m1' as never)).accept();
+		await usePostboxThreadCategories({
+			mailboxId: ref(null),
+			folderRole: ref('inbox'),
+			enabled: ref(false),
+		}).recategorize('t1' as never, 'spam');
+		expect(run).toHaveBeenCalledTimes(2);
+		expect(showToast).toHaveBeenCalledTimes(isTrustRemoved ? 2 : 0);
 	});
 });
 
@@ -193,7 +245,7 @@ describe('PostboxNeverSpamSenders', () => {
 
 	it('lists each sender with a way to remove it, and marks one that is also blocked', async () => {
 		const wrapper = list([
-			never('f1', from('equals', 'news@shop.example')),
+			never('f1', from('equals', ' News@shop.example ')),
 			never('f2', from('domainIs', 'other.example')),
 			{
 				_id: 'f3' as never,

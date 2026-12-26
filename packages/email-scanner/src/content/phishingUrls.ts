@@ -67,6 +67,13 @@ export function extractDomain(url: string): string | null {
 	}
 }
 
+/** Named, decimal and hexadecimal character references as the reader sees them. */
+export function decodeCharacterReferences(s: string): string {
+	return decodeHtmlEntities(s)
+		.replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
+		.replace(/&#x([0-9a-fA-F]+);/g, (_m, code) => String.fromCharCode(parseInt(code, 16)));
+}
+
 /**
  * Normalize a URL by decoding percent-encoded characters and HTML entities.
  * Prevents bypass via encoded domains like `paypal%2ecom` or `paypal&#46;com`.
@@ -74,9 +81,7 @@ export function extractDomain(url: string): string | null {
 function normalizeHref(href: string): string {
 	// Trim surrounding whitespace so schemes like ` javascript:` (which browsers
 	// tolerate) cannot evade the dangerous-scheme check below.
-	let normalized = decodeHtmlEntities(href.trim())
-		.replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
-		.replace(/&#x([0-9a-fA-F]+);/g, (_m, code) => String.fromCharCode(parseInt(code, 16)));
+	let normalized = decodeCharacterReferences(href.trim());
 	// Decode percent-encoded characters (handles %2e → . etc.)
 	try {
 		normalized = decodeURIComponent(normalized);

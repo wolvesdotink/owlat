@@ -35,13 +35,14 @@ const lines = computed(() => {
 				]
 			: [t('components.postbox.neverSpam.trustedEarlier', { sender })];
 	}
-	if (v.isConnected) return [t('components.postbox.neverSpam.connected')];
+	if (v.refusal === 'connected') return [t('components.postbox.neverSpam.connected')];
 	return [t('components.postbox.neverSpam.question')];
 });
 
-const canTrust = computed(
-	() => view.value?.canTrust === true && (!view.value.trustedAs || view.value.isBlocked)
-);
+const canTrust = computed(() => {
+	const v = view.value;
+	return !!v && v.refusal === null && (!v.trustedAs || v.isBlocked);
+});
 </script>
 
 <template>

@@ -166,7 +166,8 @@ export const mailMessagesTables = {
 		virusVerdict: v.optional(virusVerdictValidator),
 		// The file-type gate refused an attachment: a program, a file whose content
 		// is not what its name says, or a type outside its allowlist. The gate does
-		// not say which, so a reader treats all three as unsafe. Only `true` is stored.
+		// not say which, so a reader treats all three as unsafe. Unset means that no
+		// file was checked: a row with attachments and no value is not known to be safe.
 		isAttachmentRefused: v.optional(v.boolean()),
 		// What attachment capture did with this message's files (indexed, names
 		// only, or why they were left out): the same marker the Team Inbox row

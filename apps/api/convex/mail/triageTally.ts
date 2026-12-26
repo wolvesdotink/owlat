@@ -291,7 +291,7 @@ export const acceptSuggestion = postboxMutation({
 		/** Filter name, localized by the caller (the reader knows the language). */
 		name: v.string(),
 	},
-	handler: async (ctx, args): Promise<{ filterId: Id<'mailFilters'> }> => {
+	handler: async (ctx, args): Promise<{ filterId: Id<'mailFilters'>; isTrustRemoved: boolean }> => {
 		// Creating a filter changes how a mailbox routes mail for everyone who
 		// uses it — the same owner-grade bar `mail/filters.ts::create` sets.
 		const owned = await requireMailboxAccess(ctx, args.mailboxId, 'owner');
@@ -312,7 +312,9 @@ export const acceptSuggestion = postboxMutation({
 		if (!row) throwInvalidInput('That suggestion is no longer on offer');
 
 		// The rule files this sender to Spam, so one that keeps them out goes.
-		if (args.verb === 'spam') await removeAddressTrust(ctx, args.mailboxId, sender);
+		// Undo does not bring it back, so the answer says that it went.
+		const isTrustRemoved =
+			args.verb === 'spam' && (await removeAddressTrust(ctx, args.mailboxId, sender));
 		const now = Date.now();
 		const filterId = await ctx.db.insert('mailFilters', {
 			mailboxId: args.mailboxId,
@@ -329,7 +331,7 @@ export const acceptSuggestion = postboxMutation({
 			updatedAt: now,
 		});
 		await ctx.db.patch(row._id, { actedFilterId: filterId, updatedAt: now });
-		return { filterId };
+		return { filterId, isTrustRemoved };
 	},
 });
 

@@ -402,6 +402,10 @@ describe('a sender that never goes to Spam', () => {
 		['a quarantine verdict', { spamVerdict: 'quarantine' }],
 		['a refused attachment', { isAttachmentRefused: true }],
 		[
+			'an attachment nobody checked',
+			{ attachments: [{ filename: 'a.pdf', contentType: 'x', size: 1, partIndex: '2' }] },
+		],
+		[
 			'a program as attachment',
 			{ attachments: [{ filename: 'setup.exe', contentType: 'x', size: 1, partIndex: '2' }] },
 		],
@@ -416,14 +420,19 @@ describe('a sender that never goes to Spam', () => {
 			{ htmlBodyInline: '<a href="https://paypa1.fake.xyz/login">Open</a>' },
 		],
 		[
-			'two links that lie about where they go',
-			{
-				htmlBodyInline:
-					'<a href="https://a.evil.example">bank.example</a> <a href="https://b.evil.example">post.example</a>',
-			},
+			'a link that lies about where it goes',
+			{ htmlBodyInline: '<a href="https://a.evil.example">bank.example</a>' },
 		],
 	])('never lets %s through', (_case, overrides) => {
 		expect(place(spam(overrides), [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it('lets a checked attachment through, with or without a malware scanner', () => {
+		const attachments = [{ filename: 'a.pdf', contentType: 'x', size: 1, partIndex: '2' }];
+		for (const virusVerdict of ['skipped', undefined] as const) {
+			const message = spam({ attachments, virusVerdict, isAttachmentRefused: false });
+			expect(place(message, [NEWS])).toBe('inbox');
+		}
 	});
 
 	it('loses to a block of the same sender, in any order', () => {

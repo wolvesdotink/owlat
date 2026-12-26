@@ -83,15 +83,18 @@ function isDangerousAttachment(filename: string): boolean {
 	return isExecutableExtension(name) || detectDoubleExtension(name).detected;
 }
 
+/** Whether an attachment may be harmful, or nobody has checked the files at all. */
+function hasUnsafeAttachment(message: TrustEvidence): boolean {
+	if (message.isAttachmentRefused) return true;
+	if (message.attachments.some(({ filename }) => isDangerousAttachment(filename))) return true;
+	const isChecked = message.isAttachmentRefused === false || message.virusVerdict === 'clean';
+	return message.attachments.length > 0 && !isChecked;
+}
+
 function envelopeHold(message: TrustEvidence): TrustHold | null {
 	if (message.virusVerdict === 'infected') return 'malware';
 	if (!isSenderProven(message)) return 'unproven';
-	if (
-		message.isAttachmentRefused ||
-		message.attachments.some((attachment) => isDangerousAttachment(attachment.filename))
-	) {
-		return 'attachment';
-	}
+	if (hasUnsafeAttachment(message)) return 'attachment';
 	return message.spamVerdict === 'quarantine' ? 'quarantined' : null;
 }
 

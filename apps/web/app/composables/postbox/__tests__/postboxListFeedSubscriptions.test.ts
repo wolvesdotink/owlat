@@ -96,6 +96,7 @@ beforeEach(() => {
 	vi.stubGlobal('usePostboxViewMarkRead', () => ({}));
 	vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
 	vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn() }));
+	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 	vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()));
 	vi.stubGlobal('useCommandPalette', () => ({ open: vi.fn() }));
 	vi.stubGlobal('useRoute', () => route);
