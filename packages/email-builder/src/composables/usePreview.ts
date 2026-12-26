@@ -424,6 +424,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		} else {
 			previewMode.value = 'edit';
 			diffRequested.value = false;
+			showsEveryBlock.value = false;
 		}
 	};
 

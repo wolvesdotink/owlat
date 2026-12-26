@@ -167,6 +167,12 @@ describe('usePreview', () => {
 		renderOptions.value = { variableValues: { firstName: 'Kim' } };
 		await nextTick();
 		expect(preview.generatedHtml.value).toContain('Welcome back, Kim');
+
+		// The next preview starts with what is sent again.
+		preview.showsEveryBlock.value = true;
+		preview.togglePreviewMode();
+		preview.togglePreviewMode();
+		expect(preview.generatedHtml.value).not.toContain('Tell us your name');
 	});
 
 	it("shows the branch a condition's example selects and a repeat's example rows", async () => {

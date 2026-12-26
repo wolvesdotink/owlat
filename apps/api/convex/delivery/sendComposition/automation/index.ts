@@ -13,7 +13,12 @@
  * slots both `List-Unsubscribe` and `List-Unsubscribe-Post` into the headers.
  */
 
-import { automationVariables, personalize, personalizeBody } from '../personalization';
+import {
+	automationVariables,
+	contactConditionValues,
+	personalize,
+	personalizeBody,
+} from '../personalization';
 import type { AutomationComposeInput, ComposerOutput } from '../types';
 
 export function composeAutomation(input: AutomationComposeInput): ComposerOutput {
@@ -24,7 +29,7 @@ export function composeAutomation(input: AutomationComposeInput): ComposerOutput
 		input.template.htmlContent,
 		automationVariables(input.contactInfo),
 		{ escape: 'html' },
-		input.contactInfo
+		contactConditionValues(input.contactInfo)
 	);
 
 	// RFC 3834 §5: automation-step mail is machine-generated, so stamp

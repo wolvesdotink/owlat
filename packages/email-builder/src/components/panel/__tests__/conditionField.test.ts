@@ -3,7 +3,7 @@
 // "Show Only If": what can be picked, what the panel says about someone the
 // email has no value for, and the way back.
 import { mount } from '@vue/test-utils';
-import { computed } from 'vue';
+import { computed, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { defaultTheme } from '../../../defaults';
 import { createBlock } from '../../../utils/blocks';
@@ -55,6 +55,17 @@ describe('the condition of a Block', () => {
 		select(1).vm.$emit('update', 'notExists');
 		await field.vm.$nextTick();
 		expect(field.text()).toContain('If First name is missing or empty, this block is shown.');
+	});
+
+	it('asks what to compare with before it says who sees the block', async () => {
+		const { field, select } = panel({ variable: 'firstName', operator: 'exists' });
+		select(1).vm.$emit('update', 'equals');
+		await nextTick();
+		expect(field.text()).toContain('Fill in what to compare with');
+		expect(field.text()).not.toContain('missing or empty');
+		field.getComponent(TextField).vm.$emit('update', 'Ada');
+		await nextTick();
+		expect(field.text()).toContain('If First name is missing or empty, this block is left out.');
 	});
 
 	it('is removed as a whole', async () => {

@@ -140,6 +140,10 @@ export type TransactionalComposeInput = {
 	kind: 'transactional';
 	template: SendTemplate;
 	dataVariables?: Record<string, unknown>;
+	// The template is an email composed before (an automation step, a reply, a
+	// test send), with a contact's values in it. Its regions are resolved, so
+	// anything that still looks like a region marker came from such a value.
+	isComposed?: boolean;
 	attachmentRefs?: AttachmentRef[];
 	// RFC 3834 Auto-Submitted classification. The transactional composer is the
 	// collapse point for several 1:1 producers (system/DOI mail, automation

@@ -1,6 +1,7 @@
 import { escapeHtml } from '@owlat/shared/html';
 import { matchTemplateVariables } from '@owlat/shared/templateVariables';
 import {
+	CONTACT_CONDITION_VARIABLES,
 	hasSendRegions,
 	repeatItemTokens,
 	resolveSendRegions,
@@ -194,6 +195,16 @@ export function personalizeBody(
 	const body = resolveSendRegions(content, regionVariables, regionFill(variables, options));
 	return options.escape === 'html' ? body : body.trim();
 }
+
+/**
+ * What a condition in a campaign or an automation can ask about. The contact
+ * info of some sends holds more, such as the contact's id, and a condition on
+ * that would come out differently in a test or the archive.
+ */
+export const contactConditionValues = (
+	contactInfo: Record<string, unknown>
+): Record<string, unknown> =>
+	Object.fromEntries(CONTACT_CONDITION_VARIABLES.map((name) => [name, contactInfo[name]]));
 
 /**
  * Whether `personalizeBody` would write more than `maxLength` characters. The

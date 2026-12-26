@@ -15,7 +15,12 @@
 
 import { SEED_PROBE_HEADER } from '@owlat/shared/seedPlacement';
 import { buildFeedbackId } from '../feedbackId';
-import { personalize, personalizeBody, withUnsubscribeLink } from '../personalization';
+import {
+	contactConditionValues,
+	personalize,
+	personalizeBody,
+	withUnsubscribeLink,
+} from '../personalization';
 import { getTrackingPixelUrl } from '../trackingUrl';
 import type { TransformConfig } from '../transform';
 import type { CampaignComposeInput, ComposerOutput } from '../types';
@@ -26,7 +31,7 @@ export function composeCampaign(input: CampaignComposeInput): ComposerOutput {
 		input.template.htmlContent,
 		withUnsubscribeLink(input.contactInfo, input.unsubscribeUrl),
 		{ escape: 'html' },
-		input.contactInfo
+		contactConditionValues(input.contactInfo)
 	);
 
 	// Campaign mail is bulk, machine-generated marketing. RFC 2076 / Gmail &

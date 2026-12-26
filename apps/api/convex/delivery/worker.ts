@@ -251,6 +251,7 @@ export function buildComposeInput(envelopeInput: WorkerEnvelopeInput): ComposeIn
 			kind: 'transactional',
 			template: envelopeInput.template,
 			dataVariables: envelopeInput.dataVariables,
+			isComposed: envelopeInput.isComposed,
 			attachmentRefs: envelopeInput.attachmentRefs,
 			autoSubmittedType: envelopeInput.autoSubmittedType,
 			unsubscribeUrl: footer?.unsubscribeUrl,

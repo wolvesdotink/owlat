@@ -995,6 +995,27 @@ describe('blocks with a condition', () => {
 		expect(conditions([ada, when('d', 'firstName', 'notEquals', 'Ada')]).status).toBe('pass');
 		expect(conditions([ada, when('e', 'firstName', 'notEquals', 'Bob')]).status).toBe('warning');
 	});
+
+	it('are not said to empty an email that always shows something', () => {
+		const canBeEmpty = (...blocks: EditorBlock[]) =>
+			words(conditions(blocks).summary).includes('without content');
+		const notAda = when('a', 'firstName', 'notEquals', 'Ada');
+		expect(canBeEmpty(notAda)).toBe(true);
+		expect(canBeEmpty(notAda, when('b', 'firstName', 'notEquals', 'Bob'))).toBe(false);
+		expect(canBeEmpty(notAda, when('b', 'firstName', 'exists'))).toBe(false);
+		expect(canBeEmpty(notAda, when('b', 'lastName', 'notEquals', 'Bob'))).toBe(true);
+		// Every contact a campaign reaches has an address, and none has a company.
+		expect(canBeEmpty(when('a', 'email', 'exists'))).toBe(false);
+		expect(canBeEmpty(when('a', 'company', 'notExists'))).toBe(false);
+		expect(canBeEmpty(when('a', 'company', 'exists'))).toBe(true);
+	});
+
+	it('are flagged while there is nothing to compare with', () => {
+		const blocks = [text('a', 'A'), when('b', 'firstName', 'equals')];
+		const check = conditions(blocks, { transactional: { showUnsubscribe: false } });
+		expect(check).toMatchObject({ status: 'warning', items: [{ blockId: 'b' }] });
+		expect(words(check.items[0]!.reason)).toContain('nothing to compare with');
+	});
 });
 
 describe('sending and the summary', () => {

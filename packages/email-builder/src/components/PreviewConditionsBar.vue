@@ -24,7 +24,7 @@ const { t } = useBuilderI18n();
 		</span>
 		<button
 			type="button"
-			class="p-0 bg-transparent border-none text-caption font-medium text-brand cursor-pointer hover:underline"
+			class="p-0 bg-transparent border-none text-caption font-medium text-brand cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
 			@click="emit('update:shows-every-block', !showsEveryBlock)"
 		>
 			{{

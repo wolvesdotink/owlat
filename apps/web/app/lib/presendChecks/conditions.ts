@@ -1,26 +1,40 @@
 /** What the email shows only to some: values nobody has, and an email that can be empty. */
 import type { BlockCondition } from '@owlat/shared';
-import { CONTACT_CONDITION_VARIABLES } from '@owlat/shared/sendRegions';
+import { CONTACT_CONDITION_VARIABLES, evaluateBlockCondition } from '@owlat/shared/sendRegions';
 import type { PresendInput } from './input';
 import type { PresendCheck, PresendItem } from './types';
 
 const KEY = 'components.campaigns.presendChecks';
 
-const OPPOSITES: Partial<Record<BlockCondition['operator'], BlockCondition['operator']>> = {
-	exists: 'notExists',
-	equals: 'notEquals',
-};
+/** Text no condition compares with. */
+const SOMETHING_ELSE = '\u0000';
 
-/** Whether two of the conditions are each other's opposite, so one of them always holds. */
-const coversEveryone = (conditions: readonly BlockCondition[]): boolean =>
-	conditions.some((one) =>
-		conditions.some(
-			(other) =>
-				OPPOSITES[one.operator] === other.operator &&
-				one.variable === other.variable &&
-				(one.operator === 'exists' || one.value === other.value)
-		)
-	);
+/** Values that tell the conditions on `variable` apart; `undefined` for a missing one. */
+function possibleValues(
+	variable: string,
+	conditions: readonly BlockCondition[],
+	isCampaign: boolean
+): (string | undefined)[] {
+	if (isCampaign && !CONTACT_CONDITION_VARIABLES.includes(variable)) return [undefined];
+	const filledIn = [SOMETHING_ELSE, ...conditions.flatMap(({ value }) => value || [])];
+	// A campaign only reaches contacts with an address.
+	return isCampaign && variable === 'email' ? filledIn : [undefined, '', ...filledIn];
+}
+
+/** Whether somebody meets none of the conditions: each variable has a value that fails all of its own. */
+const canMeetNone = (conditions: readonly BlockCondition[], isCampaign: boolean): boolean =>
+	[...new Set(conditions.map(({ variable }) => variable))].every((variable) => {
+		const own = conditions.filter((condition) => condition.variable === variable);
+		return possibleValues(variable, own, isCampaign).some((value) =>
+			own.every((condition) => !evaluateBlockCondition(condition, { [variable]: value }))
+		);
+	});
+
+const COMPARES: ReadonlySet<BlockCondition['operator']> = new Set([
+	'equals',
+	'notEquals',
+	'contains',
+]);
 
 /** `null` for an email that shows every Block to everyone. */
 export function conditionsCheck({ blocks, transactional }: PresendInput): PresendCheck | null {
@@ -31,18 +45,21 @@ export function conditionsCheck({ blocks, transactional }: PresendInput): Presen
 
 	// A transactional email gets its values from each request, which may send more
 	// than the email declares.
-	const items: PresendItem[] = transactional
-		? []
-		: conditional
-				.filter(({ condition }) => !CONTACT_CONDITION_VARIABLES.includes(condition.variable))
-				.map(({ id, condition }) => ({
-					label: condition.variable,
-					reason: `${KEY}.reasons.conditionUnknown`,
-					blockId: id,
-				}));
+	const reasonFor = ({ variable, operator, value }: BlockCondition): string | null => {
+		if (!transactional && !CONTACT_CONDITION_VARIABLES.includes(variable))
+			return `${KEY}.reasons.conditionUnknown`;
+		return COMPARES.has(operator) && !value ? `${KEY}.reasons.conditionUnfinished` : null;
+	};
+	const items: PresendItem[] = conditional.flatMap(({ id, condition }) => {
+		const reason = reasonFor(condition);
+		return reason ? [{ label: condition.variable, reason, blockId: id }] : [];
+	});
 	const canBeEmpty =
 		conditional.length === blocks.length &&
-		!coversEveryone(conditional.map(({ condition }) => condition));
+		canMeetNone(
+			conditional.map(({ condition }) => condition),
+			!transactional
+		);
 	return {
 		id: 'conditions',
 		category: 'content',

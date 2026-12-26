@@ -70,6 +70,8 @@ const variableName = computed(() => known.value?.label ?? condition.value?.varia
 const isUnknown = computed(() => !!condition.value && !known.value && !context?.value.allowsOther);
 const outcome = computed(() => {
 	if (!condition.value?.variable) return '';
+	// Without a value to compare with, a missing and an empty one differ.
+	if (needsValue.value && !condition.value.value) return t('builder.condition.unfinished');
 	return t(
 		showsWithoutValue(condition.value)
 			? 'builder.condition.missingShows'
@@ -175,7 +177,7 @@ function remove() {
 			</p>
 			<button
 				type="button"
-				class="self-start p-0 bg-transparent border-none text-caption font-medium text-brand cursor-pointer hover:underline"
+				class="self-start p-0 bg-transparent border-none text-caption font-medium text-brand cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
 				@click="remove"
 			>
 				{{ t('builder.condition.remove') }}

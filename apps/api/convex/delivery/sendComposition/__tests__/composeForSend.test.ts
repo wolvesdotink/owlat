@@ -6,6 +6,7 @@ import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import { DEFAULT_BRAND_KIT_DESIGN, senderPostalAddress } from '@owlat/shared/brandKit';
 import { brandFooterBlocks } from '@owlat/shared/brandKitBlocks';
 import { transformHtml } from '../transform';
+import { CONDITION_REGION_END, conditionRegionStart } from '@owlat/shared/sendRegions';
 
 const CONTACT_ID = 'contact1' as Id<'contacts'>;
 const SEND_ID = 'send1' as Id<'emailSends'>;
@@ -647,6 +648,55 @@ describe('composeForSend — a conditional block of a marketing email', () => {
 			}
 		}
 	);
+
+	it('a condition asks only about what every marketing send knows', () => {
+		const asksForId = [
+			{
+				id: 'id',
+				type: 'text',
+				content: {
+					html: '<p>Has an id</p>',
+					condition: { variable: 'contactId', operator: 'exists' },
+				},
+			},
+			blocks[3],
+		] as typeof blocks;
+		const composed = composeForSend({
+			kind: 'campaign',
+			template: {
+				subject: 'News',
+				htmlContent: renderEmailHtml(asksForId, options),
+				plainTextContent: renderPlainText(asksForId, options),
+			},
+			contactInfo: { ...named, contactId: CONTACT_ID },
+		});
+		expect(composed.html).not.toContain('Has an id');
+		expect(composed.text).not.toContain('Has an id');
+	});
+
+	it('a name shaped like a marker cannot hide a part of the email', () => {
+		const first = composeForSend({
+			kind: 'automation',
+			template: {
+				subject: 'News',
+				htmlContent: '<p>Hi {{firstName}}</p><p>Read this</p><p>{{lastName}}</p>',
+				plainTextContent: 'Hi {{firstName}}\n\nRead this\n\n{{lastName}}',
+			},
+			contactInfo: {
+				email: 'x@example.com',
+				firstName: conditionRegionStart({ variable: 'nobody', operator: 'exists' }),
+				lastName: CONDITION_REGION_END,
+			},
+		});
+		// The worker composes the step's email a second time, as it does a test.
+		const second = composeForSend({
+			kind: 'transactional',
+			isComposed: true,
+			template: { subject: first.subject, htmlContent: first.html, plainTextContent: first.text },
+		});
+		expect(second.html).toContain('Read this');
+		expect(second.text).toContain('Read this');
+	});
 });
 
 describe('composeForSend — {{unsubscribe_link}}', () => {

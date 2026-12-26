@@ -847,6 +847,7 @@
 			"value": "Compare with",
 			"booleanValue": "true or false",
 			"caseCounts": "Upper and lower case count.",
+			"unfinished": "Fill in what to compare with, so the condition can work.",
 			"missingHides": "If {variable} is missing or empty, this block is left out.",
 			"missingShows": "If {variable} is missing or empty, this block is shown.",
 			"unknown": "This email does not know \"{variable}\", so it counts as missing for everyone.",

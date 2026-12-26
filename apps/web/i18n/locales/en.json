@@ -1587,7 +1587,7 @@
 				"acknowledged": "You've reviewed these warnings.",
 				"conditions": {
 					"canBeEmpty": "Every block has a condition. Someone who meets none of them gets an email without content.",
-					"found": "Conditions on values this email does not have: {count}",
+					"found": "Conditions to look at: {count}",
 					"pass": "{count} block is shown only to some. The other checks cover it too. | {count} blocks are shown only to some. The other checks cover them too."
 				},
 				"contrastDark": {
@@ -1644,6 +1644,7 @@
 				},
 				"markReviewed": "Mark as reviewed",
 				"names": {
+					"conditions": "Conditions",
 					"contrastDark": "Dark mode contrast",
 					"contrastLight": "Contrast",
 					"imageAlt": "Alt text",
@@ -1669,6 +1670,7 @@
 				"reasons": {
 					"blockedUrl": "matches the blocked pattern “{pattern}”",
 					"brokenMergeTag": "a merge tag isn't closed or isn't valid",
+					"conditionUnfinished": "This condition has nothing to compare with yet.",
 					"conditionUnknown": "Campaigns and automations only know the email address, first name and last name. For everyone this value counts as missing.",
 					"emptyHref": "the link has no address",
 					"hashHref": "the link points to “#” and goes nowhere",

@@ -1587,7 +1587,7 @@
 				"acknowledged": "Du hast diese Warnungen geprüft.",
 				"conditions": {
 					"canBeEmpty": "Jeder Block hat eine Bedingung. Wer keine davon erfüllt, bekommt eine E-Mail ohne Inhalt.",
-					"found": "Bedingungen mit Werten, die diese E-Mail nicht hat: {count}",
+					"found": "Bedingungen, die du prüfen solltest: {count}",
 					"pass": "{count} Block ist nur für manche zu sehen. Die anderen Prüfungen schließen ihn ein. | {count} Blöcke sind nur für manche zu sehen. Die anderen Prüfungen schließen sie ein."
 				},
 				"contrastDark": {
@@ -1644,6 +1644,7 @@
 				},
 				"markReviewed": "Als geprüft markieren",
 				"names": {
+					"conditions": "Bedingungen",
 					"contrastDark": "Kontrast im Dark Mode",
 					"contrastLight": "Kontrast",
 					"imageAlt": "Alt-Text",
@@ -1669,6 +1670,7 @@
 				"reasons": {
 					"blockedUrl": "passt auf das gesperrte Muster „{pattern}“",
 					"brokenMergeTag": "ein Platzhalter ist nicht geschlossen oder ungültig",
+					"conditionUnfinished": "Diese Bedingung hat noch nichts, womit sie vergleicht.",
 					"conditionUnknown": "Kampagnen und Automationen kennen nur E-Mail-Adresse, Vorname und Nachname. Dieser Wert fehlt deshalb bei allen.",
 					"emptyHref": "der Link hat keine Adresse",
 					"hashHref": "der Link zeigt auf „#“ und führt nirgendwohin",

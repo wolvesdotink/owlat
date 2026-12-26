@@ -847,6 +847,7 @@
 			"value": "Vergleichen mit",
 			"booleanValue": "true oder false",
 			"caseCounts": "Groß- und Kleinschreibung zählt.",
+			"unfinished": "Trag ein, womit verglichen wird. Erst dann kann die Bedingung wirken.",
 			"missingHides": "Fehlt {variable} oder ist leer, fällt dieser Block weg.",
 			"missingShows": "Fehlt {variable} oder ist leer, wird dieser Block gezeigt.",
 			"unknown": "Diese E-Mail kennt „{variable}“ nicht, der Wert fehlt also bei allen.",
