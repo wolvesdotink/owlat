@@ -183,7 +183,9 @@ function referenceSign(raw: Buffer, key: DkimSigningKey, signTimeMs: number): st
 		hKeys.push(inst.casedKey ?? name);
 		canonChunks.push(tools.formatRelaxedLine(inst.line, '\r\n'));
 	}
+	const hasUnsubscribe = byName.has('list-unsubscribe') || byName.has('list-unsubscribe-post');
 	for (const name of OVERSIGNED_HEADERS) {
+		if (name.startsWith('list-unsubscribe') && !hasUnsubscribe) continue;
 		const inst = takeNext(name);
 		hKeys.push(name);
 		if (inst) canonChunks.push(tools.formatRelaxedLine(inst.line, '\r\n'));
@@ -351,9 +353,10 @@ describe('signMessage — bit-for-bit vs the current MTA signer (old wire-M3)', 
 		// (from, …, subject, …, to, …) emitting only the present ones, then appends
 		// one OVERSIGNED slot for every header a replay could add. So its h= is,
 		// lowercased, a hand-verifiable literal — pinned here independently of the
-		// reconstruction. Oversigned slots are emitted unconditionally, so a header
-		// the message does not carry (Reply-To, the CFBL pair, …) still appears in
-		// h= and an instance added later breaks the signature.
+		// reconstruction. A header the message does not carry (Reply-To, the CFBL
+		// pair, …) still gets its slot, so an instance added later breaks the
+		// signature. The unsubscribe pair is the exception: a message without it has
+		// no slot for it.
 		const raw = corpus().find((c) => c.name === 'raw empty body')!.raw;
 		const sig = buildDkimSignatureLine(raw, signingKey, SIGN_TIME_MS).replace(/\r\n[ \t]+/g, ' ');
 		const hList = /(?:^|;|\s)h=([^;]+)/
@@ -374,8 +377,6 @@ describe('signMessage — bit-for-bit vs the current MTA signer (old wire-M3)', 
 			'references',
 			'to',
 			'cc',
-			'list-unsubscribe',
-			'list-unsubscribe-post',
 			'cfbl-address',
 			'cfbl-feedback-id',
 		]);
@@ -461,6 +462,36 @@ describe('signMessage — three-way agreement (verifies under mailauth AND our v
 
 		const ours = await verifyDkim(injected, { resolver });
 		expect(ours.result).not.toBe('pass');
+	});
+
+	describe('List-Unsubscribe and List-Unsubscribe-Post', () => {
+		const LINK = 'List-Unsubscribe: <https://example.com/unsub/abc>\r\n';
+		const ONE_CLICK = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n';
+		const OTHER_LINK = 'List-Unsubscribe: <https://list.example.net/leave>\r\n';
+		const verdictsWithAdded = async (own: string, added: string) => {
+			const raw = `From: a@example.com\r\nTo: r@elsewhere.test\r\nSubject: S\r\n${own}\r\nbody\r\n`;
+			const signed = signMessage(Buffer.from(raw, 'utf8'), signingKey, SIGN_TIME_MS);
+			const sent = Buffer.concat([Buffer.from(added, 'utf8'), signed]);
+			const oracle = (await dkimVerify(sent.toString('binary'), {
+				resolver,
+			})) as unknown as MailauthVerifyResult;
+			return [oracle.results[0]!.status.result, (await verifyDkim(sent, { resolver })).result];
+		};
+
+		it('may be added by a mailing list to a message that has neither', async () => {
+			expect(await verdictsWithAdded('', OTHER_LINK)).toEqual(['pass', 'pass']);
+			expect(await verdictsWithAdded('', OTHER_LINK + ONE_CLICK)).toEqual(['pass', 'pass']);
+		});
+
+		it.each([
+			['a second link beside the pair', LINK + ONE_CLICK, OTHER_LINK],
+			['a second one-click field beside the pair', LINK + ONE_CLICK, ONE_CLICK],
+			['a second link beside a link alone', LINK, OTHER_LINK],
+			['a one-click field beside a link alone', LINK, ONE_CLICK],
+		])('rejects %s', async (_case, own, added) => {
+			expect(await verdictsWithAdded(own, '')).toEqual(['pass', 'pass']);
+			expect(await verdictsWithAdded(own, added)).not.toContain('pass');
+		});
 	});
 
 	describe.each([

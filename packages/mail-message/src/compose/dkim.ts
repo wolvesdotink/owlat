@@ -93,8 +93,8 @@ export { SIGNED_HEADERS } from './signedHeaders';
  * change the message's meaning is here: who it is from and who answers it
  * (From, Sender, Reply-To), who it went to (To, Cc), what it says and when
  * (Subject, Date), which message and conversation it is (Message-ID,
- * In-Reply-To, References), and where its unsubscribe lands (the RFC 8058
- * pair). BOTH CFBL fields join them because RFC 9477 defines no tiebreak
+ * In-Reply-To, References), and where the unsubscribe it carries lands (the
+ * RFC 8058 pair, see {@link UNSUBSCRIBE_HEADERS}). BOTH CFBL fields join them because RFC 9477 defines no tiebreak
  * between duplicate CFBL fields: oversigning turns an added second instance into
  * a signature failure instead of an ambiguity a report generator resolves in the
  * attacker's favour. The argument applies equally to `cfbl-feedback-id`, which
@@ -125,6 +125,20 @@ const OVERSIGNED_HEADERS: readonly string[] = [
 	'cfbl-address',
 	'cfbl-feedback-id',
 ];
+
+/**
+ * Oversigned only when the message carries at least one of the two. RFC 8058 §4
+ * needs both covered, and with both slots a replay can add neither a second link
+ * nor a one-click field to a message that offers only a plain link.
+ *
+ * A message without them gets no slot, because mailing lists add
+ * List-Unsubscribe to every post. With a slot, a personal message posted to a
+ * list that changes nothing else would fail our signature, and with it DMARC.
+ * The cost is that a replayed copy of such a message can carry a foreign
+ * unsubscribe link. Our signature does not vouch for that link, though a replayer
+ * can cover it with a signature of their own. The signed content stays ours.
+ */
+const UNSUBSCRIBE_HEADERS: readonly string[] = ['list-unsubscribe', 'list-unsubscribe-post'];
 
 /**
  * RFC 6376 §3.5 tag ordering for a `DKIM-Signature`. Mirrors `mailauth`'s
@@ -308,7 +322,9 @@ export function buildDkimSignatureLine(
 	// Then the oversign slots: list the name again. If a further instance exists
 	// it is canonicalized; otherwise the slot is a "null" header (nothing
 	// appended), the RFC 6376 §5.4 oversign that breaks any LATER-added instance.
+	const carriesUnsubscribe = UNSUBSCRIBE_HEADERS.some((name) => byName.has(name));
 	for (const name of OVERSIGNED_HEADERS) {
+		if (!carriesUnsubscribe && UNSUBSCRIBE_HEADERS.includes(name)) continue;
 		const inst = takeNext(name);
 		hKeys.push(name);
 		if (inst) canonChunks.push(canonHeaderLine(inst));
