@@ -723,6 +723,58 @@ describe('the default colours in dark mode', () => {
 	});
 });
 
+describe('colours an author gave parts of a text in dark mode', () => {
+	const link = 'rgb(147, 197, 253)';
+	const dark = '#1f2937';
+	const html =
+		`<ul style="color:${dark}"><li style="color:${dark}">list item</li></ul>` +
+		`<blockquote style="color:${dark}">quote</blockquote>` +
+		`<p><strong style="color:${dark}">bold</strong> <em style="color:${dark}">italic</em> ` +
+		`<font color="${dark}">font tag</font> <a href="https://example.com"><b>link</b></a></p>` +
+		'<p><strong style="background-color:#fef08a;color:#422006">highlight</strong></p>';
+	const surfaces: Record<string, (text: EditorBlock) => EditorBlock> = {
+		'a text block': (text) => text,
+		'a raw HTML block': () => inserted('rawHtml', { html }),
+		'a block with a dark text colour': ({ content }) =>
+			inserted('text', { ...content, darkTextColor: '#fde68a' }),
+		'a container with dark colours': (text) =>
+			inserted('container', { items: [text], darkBackgroundColor: '#1e293b' }),
+	};
+
+	it.each<[string, TargetClient, RenderOptions]>([
+		['appleMail', 'appleMail', {}],
+		['samsungMail', 'samsungMail', {}],
+		['fastmail', 'fastmail', {}],
+		['the dark preview', 'appleMail', { darkMode: true }],
+	])('give way to the dark text colour in %s', async (_name, client, options) => {
+		for (const [name, surface] of Object.entries(surfaces)) {
+			const page = await showEmail(
+				[surface(inserted('text', { html }))],
+				client,
+				DESKTOP_WIDTH,
+				options,
+				{ colorScheme: options.darkMode ? 'light' : 'dark' }
+			);
+			const texts = textContrasts(page);
+			expect(texts).toHaveLength(7);
+			expect(
+				texts.filter(({ ratio }) => ratio < MIN_CONTRAST),
+				name
+			).toEqual([]);
+			expect(texts.find(({ text }) => text === 'link')?.color, name).toBe(link);
+			expect(texts.find(({ text }) => text === 'highlight')?.color, name).toBe('rgb(66, 32, 6)');
+		}
+	});
+
+	it('stay as they are in light mode', async () => {
+		const page = await showEmail([inserted('text', { html })], 'appleMail', DESKTOP_WIDTH);
+		const colors = new Map(textContrasts(page).map(({ text, color }) => [text, color]));
+		for (const text of ['list item', 'quote', 'bold', 'italic', 'font tag']) {
+			expect(colors.get(text), text).toBe('rgb(31, 41, 55)');
+		}
+	});
+});
+
 describe('dark colours of nested surfaces', () => {
 	const LIGHT = '#d0e2e2';
 	const PAGE = 'rgb(18, 18, 18)';

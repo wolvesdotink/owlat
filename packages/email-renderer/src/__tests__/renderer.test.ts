@@ -819,6 +819,11 @@ describe('dark mode overrides', () => {
 		selectors: string[];
 		declarations: string;
 	}
+	/** What the lists of dark text tags hold besides tags: an element with a colour of its own. */
+	const OWN_INK =
+		'[style*="color"]:not(a):not(mark):not([style*="background"]:not([style*="transparent"])),font[color]';
+	const withoutOwnInk = (prelude: string) =>
+		prelude.replace(`,:where(${OWN_INK}))`, ')').replace(`,${OWN_INK})`, ')');
 	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */
 	const expandTagList = (selector: string): string[] => {
 		const list = /:(?:is|-webkit-any)\(([a-z0-9,]+)\)/.exec(selector);
@@ -843,7 +848,9 @@ describe('dark mode overrides', () => {
 				const end = css.indexOf('}', i);
 				rules.push({
 					at: [...at],
-					selectors: head.split(/,(?![^(]*\))/).flatMap((s) => expandTagList(s.trim())),
+					selectors: withoutOwnInk(head)
+						.split(/,(?![^(]*\))/)
+						.flatMap((s) => expandTagList(s.trim())),
 					declarations: css.slice(i + 1, end).trim(),
 				});
 				i = end;
@@ -948,6 +955,10 @@ describe('dark mode overrides', () => {
 			expect(selector).toContain(':not(.owlat-own-bg):not(.owlat-own-bg *)');
 			expect(selector).toContain(`:not(${highlight}):not(${highlight} *)`);
 		}
+		// So does an element with a colour of its own, whatever its tag.
+		const own = `,:where(${OWN_INK})):where(:not(.owlat-own-bg)`;
+		expect(html.split(own)).toHaveLength(3);
+		expect(html.split(`,${OWN_INK}):not(.owlat-own-bg)`)).toHaveLength(3);
 		// Text without a colour of its own on such a surface gets the body text
 		// colour instead of inheriting the forced light colour. A highlight on
 		// such a surface is left out, so it inherits the colour of the text

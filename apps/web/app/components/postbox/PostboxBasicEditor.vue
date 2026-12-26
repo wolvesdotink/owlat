@@ -469,6 +469,32 @@ defineExpose({ focus: focusEditor, insertSnippet, insertText });
 	border-radius: 3px;
 	padding: 0.1em 0.3em;
 }
+/*
+ * In dark mode, a quoted mail or signature that brings colours of its own lies on
+ * light paper, as it goes out: its colours were chosen for a light page. A class
+ * or attribute would be sent with the HTML. So would a `background-color`, which
+ * Chrome copies onto text joined with the line above, so the paper is a gradient.
+ * The values are the light theme's.
+ */
+.dark
+	.postbox-basic-editor
+	> :deep(
+		:is(
+			[style*='color']:not(blockquote),
+			[style*='background'],
+			[bgcolor],
+			:has([style*='color']:not(blockquote), [style*='background'], [bgcolor])
+		)
+	) {
+	--color-text-primary: #171717;
+	--color-text-secondary: #525252;
+	--color-brand: #b86b4d;
+	--color-border-subtle: #f0f0f0;
+	--color-bg-surface: #f4f4f4;
+	color: var(--color-text-primary);
+	background-image: linear-gradient(#fcfcfc, #fcfcfc);
+	box-shadow: 0 0 0 0.375rem #fcfcfc;
+}
 .postbox-ghost-text {
 	font-size: var(--text-sm);
 	line-height: 1.55;

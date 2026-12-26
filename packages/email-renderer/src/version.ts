@@ -171,5 +171,8 @@
  *      and margin. An author's inline style with `!important` comes after a
  *      copy without it, as custom CSS has since version 35, and after the
  *      styles it outranks. Other emails are unchanged.
+ *   42  Dark mode takes over the text colour of any element that sets one, such
+ *      as a list item, a bold word, a quote or a `<font>`, unless it paints a
+ *      background. In light mode every email is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 41;
+export const EMAIL_RENDERER_VERSION = 42;

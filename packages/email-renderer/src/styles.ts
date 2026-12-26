@@ -95,7 +95,7 @@ color:#d4ff00!important;
 `;
 };
 
-/** Elements whose text colour the dark styles take over. */
+/** Elements whose text colour the dark styles take over, whether they set one or not. */
 export const DARK_TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 /**
@@ -109,6 +109,23 @@ export const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])'
  * light-mode background, instead of the forced colour it would inherit.
  */
 const ownTextColor = (ctx: RenderContext): string => cssColorOr(ctx.theme.bodyTextColor, '#333333');
+
+/**
+ * Any element with a text colour of its own, such as a list item or a bold word.
+ * A link takes the link colour, and an element that paints a background, as
+ * `<mark>` does by itself, keeps its pair of colours.
+ */
+const OWN_INK =
+	'[style*="color"]:not(a):not(mark):not([style*="background"]:not([style*="transparent"])),font[color]';
+
+/**
+ * The elements the dark styles recolour, as one selector with the specificity of
+ * a bare tag. `legacyWebKit` leaves out `:where()`, which it cannot parse.
+ */
+export const darkTextElements = (legacyWebKit = false): string =>
+	legacyWebKit
+		? `:-webkit-any(${DARK_TEXT_TAGS.join(',')},${OWN_INK})`
+		: `:is(${DARK_TEXT_TAGS.join(',')},:where(${OWN_INK}))`;
 
 const INK = '--owlat-ink';
 
@@ -171,7 +188,7 @@ const exclude = (exclusions: string, legacyWebKit: boolean): string =>
 
 /** Any of the text elements, outside the surfaces that keep their colours. */
 const darkTextTag = (legacyWebKit: boolean): string =>
-	`:${legacyWebKit ? '-webkit-any' : 'is'}(${DARK_TEXT_TAGS.join(',')})${exclude(OWN_COLOR_EXCLUSIONS, legacyWebKit)}`;
+	`${darkTextElements(legacyWebKit)}${exclude(OWN_COLOR_EXCLUSIONS, legacyWebKit)}`;
 
 /**
  * The forced text colour, a block's own `darkTextColor`, and the link colour.
