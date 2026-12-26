@@ -2,9 +2,10 @@
  * The decisions of an account export page (`auth/accountExport.ts`,
  * `exportUserDataPage`) and of staging its content (`stageArtifact` in
  * `auth/accountExportArtifacts.ts`): how many rows a page holds, what a row
- * exposes inline and what goes into its staged artifact, and whether a staged
- * blob is leased, registered or minted again. Pure: the action and the
- * mutation load and write; these functions take what they read.
+ * exposes inline and what goes into its staged artifact, whether a staged blob
+ * is leased, registered or minted again, and how far the manifest
+ * (`getPersonalExportCounts` in `auth/accountExportQueries.ts`) counts. Pure:
+ * the callers load and write; these functions take what they read.
  */
 
 const ACCOUNT_EXPORT_PAGE_SIZE = 100;
@@ -27,6 +28,14 @@ export function isContentResource(resource: string): boolean {
 
 export function exportPageSize(resource: string): number {
 	return isContentResource(resource) ? ACCOUNT_EXPORT_CONTENT_PAGE_SIZE : ACCOUNT_EXPORT_PAGE_SIZE;
+}
+
+/** How far the export manifest counts a resource's rows. */
+export const EXPORT_COUNT_CAP = 2_000;
+
+/** The manifest's count for `rowsRead` rows, read up to one past the cap. */
+export function cappedCount(rowsRead: number): { count: number; isCapped: boolean } {
+	return { count: Math.min(rowsRead, EXPORT_COUNT_CAP), isCapped: rowsRead > EXPORT_COUNT_CAP };
 }
 
 /** The artifact scope of one row: its content is addressed within it. */

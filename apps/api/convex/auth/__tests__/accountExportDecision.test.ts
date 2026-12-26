@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	artifactScope,
+	cappedCount,
+	EXPORT_COUNT_CAP,
 	exportPageSize,
 	isContentResource,
 	mailMessageExportRow,
@@ -109,5 +111,15 @@ describe('stagingStep', () => {
 		['restages when the found artifact is gone', null, 's1', false, 'restage'],
 	] as const)('%s', (_label, existing, storageId, isFreshBlob, step) => {
 		expect(stagingStep(existing, { storageId, isFreshBlob })).toBe(step);
+	});
+});
+
+describe('cappedCount', () => {
+	it.each([
+		[EXPORT_COUNT_CAP - 1, { count: EXPORT_COUNT_CAP - 1, isCapped: false }],
+		[EXPORT_COUNT_CAP, { count: EXPORT_COUNT_CAP, isCapped: false }],
+		[EXPORT_COUNT_CAP + 1, { count: EXPORT_COUNT_CAP, isCapped: true }],
+	])('counts %i rows', (rowsRead, expected) => {
+		expect(cappedCount(rowsRead)).toEqual(expected);
 	});
 });
