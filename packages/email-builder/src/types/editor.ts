@@ -41,10 +41,12 @@ export interface EmailBuilderConfig {
 	 */
 	assetBaseUrl: string | undefined;
 	/**
-	 * Show a required, non-editable unsubscribe footer in the builder and preview output.
-	 * Use this for marketing emails where unsubscribe links are mandatory.
+	 * Show the unsubscribe footer in the preview. Set it for emails the send adds
+	 * the footer to: every marketing email, and a transactional one that opted in.
 	 */
 	showMandatoryUnsubscribeFooter?: boolean;
+	/** The company name and postal address that footer shows (`senderPostalAddress`). */
+	senderAddress?: string;
 	/** Hide the subject field (default: true). Set to false to show subject field in editor header. */
 	hideSubject?: boolean;
 	/**

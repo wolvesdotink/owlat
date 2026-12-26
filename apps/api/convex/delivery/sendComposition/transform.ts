@@ -2,12 +2,16 @@
 
 import { createHmac } from 'node:crypto';
 import { openingTextPreheader } from '@owlat/email-renderer/preheader';
-import { renderSendSection, type SendSectionLayout } from '@owlat/email-renderer/send-section';
+import { viewInBrowserHtml } from '@owlat/email-renderer/send-footer';
+import {
+	renderFooterSection,
+	renderSendSection,
+	type SendSectionLayout,
+} from '@owlat/email-renderer/send-section';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { escapeHtml } from '@owlat/shared/html';
 import { parse, parseFragment, serialize } from 'parse5';
 import { getOptional } from '../../lib/env';
-import { footerHtml, viewInBrowserHtml } from './footer';
 import { elementsOf, type Element, type ParentNode } from './htmlTree';
 import { conditionalComments, retargetOutlookLinks } from './outlookLinks';
 import { isOwnSubscriptionLink } from './ownLinks';
@@ -142,7 +146,7 @@ function linkTracker(base: TransformConfig['trackedLinkBase']): (href: string) =
 		}
 
 		// An unsubscribe or preference link the author wrote into the body
-		// (or `{{unsubscribe_link}}`) opts out like the footer's: see footer.ts.
+		// (or `{{unsubscribe_link}}`) opts out like the footer's: see `sendFooter.ts`.
 		if (isOwnSubscriptionLink(href, ownOrigins)) return href;
 
 		// `/t/c/{id}/{encodedUrl}/{sig}`: the signature binds the target to
@@ -214,14 +218,15 @@ export function transformHtml(html: string, config: TransformConfig): string {
 		insertHtml(target, end, preheader + viewInBrowser);
 	}
 
-	// 1. Inject the unsubscribe footer (see `footer.ts`).
+	// 1. Inject the unsubscribe footer (see `sendFooter.ts`).
 	if (unsubscribeUrl && preferenceUrl) {
 		const { senderAddress } = config;
-		const footer = renderSendSection(
-			layout,
-			{ fontSize: 12, padding: '16px 24px', ruleAbove: { spacing: 32 } },
-			(color) => footerHtml({ unsubscribeUrl, preferenceUrl, language, senderAddress }, color)
-		);
+		const footer = renderFooterSection(layout, {
+			unsubscribeUrl,
+			preferenceUrl,
+			language,
+			senderAddress,
+		});
 		insertHtml(target, target.childNodes.length, footer);
 	}
 

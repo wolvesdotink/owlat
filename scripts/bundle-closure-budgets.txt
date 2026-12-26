@@ -127,7 +127,9 @@ route 55 pages/dashboard/campaigns/index.vue
 # the list of mail clients and the simulator of each.
 # The renderer also carries the light-only setting.
 # The renderer also carries the dark colours of nested containers and columns.
-route 360 pages/dashboard/campaigns/new.vue
+# The preview draws the footer the send adds and encodes the values in links with
+# the send's code, in the same pass as the email.
+route 362 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -201,7 +203,9 @@ route 42 pages/dashboard/send/blocks/index.vue
 # The preview, the history and the test email render with the email's light-only
 # choice.
 # The renderer also carries the dark colours of nested containers and columns.
-route 339 pages/dashboard/send/emails/[id]/edit.vue
+# The preview draws the footer the send adds and encodes the values in links with
+# the send's code, in the same pass as the email.
+route 341 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
@@ -227,7 +231,9 @@ route 30 pages/dashboard/send/media.vue
 # The draft and its preview carry the email's light-only choice; the select for it
 # loads on demand.
 # The renderer also carries the dark colours of nested containers and columns.
-route 334 pages/dashboard/send/transactional/[id]/edit.vue
+# The preview draws the footer the send adds and encodes the values in links with
+# the send's code, in the same pass as the email.
+route 336 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -444,7 +450,9 @@ deferred 3 postboxCheckForMail
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
 # The renderer in the builder also carries the light-only setting.
-deferred 256 src
+# The preview draws the footer the send adds and encodes the values in links with
+# the send's code, in the same pass as the email.
+deferred 258 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache

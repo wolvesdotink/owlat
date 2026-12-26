@@ -81,9 +81,9 @@ describe('fillPreviewVariables', () => {
 		);
 	});
 
-	it('HTML-escapes substituted values when escape is set', () => {
+	it('HTML-escapes the values in rendered HTML', () => {
 		expect(
-			fillPreviewVariables('{{first_name}}', { values: { first_name: '<b>x</b>' }, escape: true })
+			fillPreviewVariables('{{first_name}}', { values: { first_name: '<b>x</b>' }, output: 'html' })
 		).toBe('&lt;b&gt;x&lt;/b&gt;');
 	});
 
@@ -98,20 +98,33 @@ describe('fillPreviewVariables', () => {
 				align: 'center',
 			},
 		});
-		const filled = fillPreviewVariables(html, { escape: true });
+		const filled = fillPreviewVariables(html, { output: 'html' });
 		expect(filled).toContain('src="https://example.com/a.png?x=1&amp;y=2"');
 		expect(
 			fillPreviewVariables(html, {
 				values: { photo: 'https://cdn.example.com/b.png' },
-				escape: true,
+				output: 'html',
 			})
 		).toContain('src="https://cdn.example.com/b.png"');
 	});
 
-	it('does not escape when escape is off (plain text)', () => {
+	it('does not escape the values of a line', () => {
 		expect(fillPreviewVariables('{{first_name}}', { values: { first_name: 'a & b' } })).toBe(
 			'a & b'
 		);
+	});
+
+	it('percent-encodes a value inside a link of a body, as the send does', () => {
+		const values = { company: 'A & B' };
+		const link = '<a href="https://example.com/?c={{company}}&amp;x=1">{{company}}</a>';
+		expect(fillPreviewVariables(link, { values, output: 'html' })).toBe(
+			'<a href="https://example.com/?c=A%20%26%20B&amp;x=1">A &amp; B</a>'
+		);
+		const text = 'For {{company}}: https://example.com/?c={{company}}';
+		expect(fillPreviewVariables(text, { values, output: 'text' })).toBe(
+			'For A & B: https://example.com/?c=A%20%26%20B'
+		);
+		expect(fillPreviewVariables(text, { values })).toBe('For A & B: https://example.com/?c=A & B');
 	});
 
 	it('leaves repeat-alias and index tokens alone', () => {

@@ -1,5 +1,8 @@
 /**
- * Send composition (module) — the unsubscribe footer.
+ * The content of the unsubscribe footer and of the view-in-browser link: what a
+ * send adds to a finished email, and the editor's preview shows. It imports
+ * nothing of the renderer but the preheader, so the send path can build the text
+ * part without loading it. `sendSection.ts` lays the HTML out.
  *
  * Every marketing message carries it (campaigns of any audience, automation
  * email steps), and transactional mail carries it when its template opts in.
@@ -14,7 +17,7 @@
  * holds one (CAN-SPAM asks for a valid postal address in commercial mail).
  *
  * The link labels, and the view-in-browser link's, follow the language the
- * body was rendered in, through the table below: this renders inside Convex,
+ * body was rendered in, through the table below: a send renders inside Convex,
  * where the web app's i18n catalogs are not available. The table is keyed by
  * the primary language subtag, so one entry serves every region (`pt` reads
  * right in Portugal and Brazil, `de` in Austria). A language the table lacks
@@ -26,7 +29,9 @@
  * or `email.clicked` webhooks.
  */
 
-import { escapeHtml } from '@owlat/shared/html';
+import { brandFooterTextHtml, POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
+import { escapeHtml, htmlToPlainText } from '@owlat/shared/html';
+import { withoutMobileOnlyHtml } from './preheader';
 
 export interface FooterUrls {
 	unsubscribeUrl: string;
@@ -103,7 +108,7 @@ function footerCopy(language: string | undefined): FooterCopy {
 	return { language: known, ...FOOTER_COPY[known] };
 }
 
-export function addressLines(senderAddress: string | undefined): string[] {
+function addressLines(senderAddress: string | undefined): string[] {
 	return (senderAddress ?? '')
 		.split(/\r?\n/)
 		.map((line) => line.trim())
@@ -129,7 +134,7 @@ export function viewInBrowserHtml(
 	return linkHtml(url, copy.viewInBrowser, copy.language, color);
 }
 
-/** The footer's content, for the section `transform.ts` lays out. */
+/** The footer's content, for the section `renderFooterSection` lays out. */
 export function footerHtml(
 	{ unsubscribeUrl, preferenceUrl, language, senderAddress }: FooterContent,
 	color: string
@@ -155,4 +160,77 @@ export function footerText({
 	const lines = addressLines(senderAddress);
 	const links = `${copy.managePreferences}: ${preferenceUrl}\n${copy.unsubscribe}: ${unsubscribeUrl}`;
 	return lines.length > 0 ? `${lines.join('\n')}\n\n${links}` : links;
+}
+
+/**
+ * A rendered element carrying the postal-address marker. Anchored on a tag so
+ * the attribute name written as text in the body does not count. Authors cannot
+ * set the attribute themselves: the text and raw-HTML sanitizers drop it, so
+ * only the renderer's brand kit footer block emits it.
+ */
+const POSTAL_ADDRESS_BLOCK_RE = new RegExp(
+	`<[a-z][^>]*\\s${POSTAL_ADDRESS_BLOCK_ATTRIBUTE}(?=[\\s=/>])`,
+	'i'
+);
+
+/**
+ * Whether the body holds a brand kit footer block saved before the block
+ * carried the marker: an element whose whole content is the html the builder
+ * inserts for this sender's name and address, byte for byte. The sender
+ * address is `name\naddress` or the address alone, so both shapes are tried.
+ * A block whose address was edited, or that shows an older address, does not
+ * match, and the footer prints the address as before.
+ */
+function printsUnmarkedFooterBlock(html: string, senderAddress: string | undefined): boolean {
+	if (!senderAddress) return false;
+	const newline = senderAddress.indexOf('\n');
+	const shapes = [brandFooterTextHtml('', senderAddress)];
+	if (newline > 0) {
+		shapes.push(
+			brandFooterTextHtml(senderAddress.slice(0, newline), senderAddress.slice(newline + 1))
+		);
+	}
+	const body = renderedSpelling(html);
+	return shapes.some((shape) => body.includes(`>${renderedSpelling(shape)}</`));
+}
+
+/**
+ * The renderer's sanitizer re-serializes a text block: `<br>` comes out as
+ * `<br />`, and the quotes the builder escaped come out as plain characters
+ * (only `&`, `<` and `>` stay escaped in text). Both sides are brought to that
+ * spelling before they are compared; nothing else is normalized.
+ */
+function renderedSpelling(html: string): string {
+	return html
+		.replace(/<br\s*\/?>/gi, '<br>')
+		.replace(/&#39;|&#x27;|&apos;/gi, "'")
+		.replace(/&quot;|&#34;/gi, '"');
+}
+
+/**
+ * Whether a body already prints every line of the sender's address, so the
+ * footer can keep only its two links. The html part counts only with the brand
+ * kit footer block's marker AND the lines still in it: an author who edited the
+ * address out of the block keeps the flag, not the address. Exact lines, not a
+ * guess at what looks like an address. Seed shadow copies go through here too
+ * and stay identical to the mail they mirror.
+ */
+export function textPrintsAddress(body: string, senderAddress: string | undefined): boolean {
+	const lines = addressLines(senderAddress);
+	// Runs of spaces, tabs and no-break spaces count as one space.
+	const spaced = (text: string) => text.replace(/[^\S\n]+/g, ' ');
+	const text = spaced(body);
+	return lines.length > 0 && lines.every((line) => text.includes(spaced(line)));
+}
+
+/** {@link textPrintsAddress} for the html part. */
+export function htmlPrintsAddress(html: string, senderAddress: string | undefined): boolean {
+	// Compared on the rendered text, so bold or a link inside an address line
+	// still counts as printing it. One only phones show does not count.
+	const shown = withoutMobileOnlyHtml(html);
+	return (
+		(POSTAL_ADDRESS_BLOCK_RE.test(shown) &&
+			textPrintsAddress(htmlToPlainText(shown, { preserveBreaks: true }), senderAddress)) ||
+		printsUnmarkedFooterBlock(shown, senderAddress)
+	);
 }

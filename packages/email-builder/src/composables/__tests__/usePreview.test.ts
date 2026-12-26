@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ref, computed, nextTick } from 'vue';
 import { usePreview, type PreviewRenderOptions } from '../usePreview';
 import { defaultTheme } from '../../defaults';
+import { renderFooterSection } from '@owlat/email-renderer/send-section';
 import type { EditorBlock, VariableType } from '../../types';
 
 /**
@@ -225,6 +226,57 @@ describe('usePreview', () => {
 		await nextTick();
 		expect(preview.generatedHtml.value).toContain('>Override</div>');
 		expect(preview.generatedHtml.value).not.toContain('your receipt');
+	});
+
+	it('shows the footer the send adds, in the language of the email', () => {
+		const senderAddress = ref<string | undefined>('Northwind\n1 Example Street');
+		const renderOptions = ref<Partial<PreviewRenderOptions>>({});
+		const canvasBlocks = ref<EditorBlock[]>([textBlock('a', 'Body')]);
+		const preview = usePreview({
+			canvasBlocks,
+			theme: computed(() => ({ ...defaultTheme, backgroundColor: 'navy', baseWidth: 640 })),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => true),
+			renderOptions,
+			senderAddress,
+			language: ref('de-AT'),
+		});
+		const html = preview.generateEmailHtml();
+		const footer = renderFooterSection(
+			{ width: 640, fontFamily: defaultTheme.fontFamily, backgroundColor: '#000080' },
+			{
+				unsubscribeUrl: '#',
+				preferenceUrl: '#',
+				language: 'de',
+				senderAddress: 'Northwind\n1 Example Street',
+			}
+		);
+		expect(footer).toContain('Northwind<br>1 Example Street');
+		expect(footer).toContain('Einstellungen verwalten');
+		expect(html).toContain(`${footer}</body>`);
+
+		// A cleared width field in the render options sends an empty string.
+		renderOptions.value = { baseWidth: '' as unknown as number };
+		expect(preview.generateEmailHtml()).toContain(`${footer}</body>`);
+
+		// A brand kit footer block prints the address, so the footer leaves it out.
+		const block = textBlock('b', '<strong>Northwind</strong><br>1 Example Street');
+		Object.assign(block.content, { postalAddress: true });
+		canvasBlocks.value = [block];
+		expect(preview.generateEmailHtml().match(/1 Example Street/g)).toHaveLength(1);
+	});
+
+	it('puts the footer on the dark page in the dark preview', () => {
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Body')]),
+			theme: computed(() => ({ ...defaultTheme, darkModeBackgroundColor: '#101010' })),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => true),
+		});
+		// The footer carries the class, and the dark styles recolour it with the page.
+		const html = preview.generateEmailHtml(true);
+		expect(html.slice(html.indexOf('</center>'))).toContain(' class="body-bg" ');
+		expect(html).toContain('body,.body-bg{background-color:#101010!important}');
 	});
 
 	it("loads the renderer's own icons from the web app's origin, as the sent email does", () => {

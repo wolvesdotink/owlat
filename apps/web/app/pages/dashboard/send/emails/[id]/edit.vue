@@ -51,7 +51,7 @@ const commitTemplate = useEditorSaveOperation(api.emailTemplates.emails.update, 
 const isDraft = computed(() => template.value?.status === 'draft');
 
 // Organization email theme (incl. baseWidth) from the shared source.
-const { emailTheme, renderSettings, brand } = useEmailTheme();
+const { emailTheme, renderSettings, brand, senderAddress } = useEmailTheme();
 
 // Personalization variables: built-in contact fields plus custom properties.
 const variables = usePersonalizationVariables();
@@ -340,9 +340,11 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							assetBaseUrl: renderSettings.assetBaseUrl,
 							brand,
 							showMandatoryUnsubscribeFooter: true,
+							senderAddress,
 							showSettings: true,
 						}"
 						:language="template?.defaultLanguage"
+						:preview-text="template?.previewText"
 						:is-saving="isSaving"
 						:plain-text-override="plainTextOverride"
 						:allow-plain-text-override="true"

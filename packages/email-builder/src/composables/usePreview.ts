@@ -18,7 +18,10 @@ import {
 	suggestOptimizations,
 	validateBlocks,
 	diffEmails,
+	plainColor,
 } from '@owlat/email-renderer';
+import { htmlPrintsAddress } from '@owlat/email-renderer/send-footer';
+import { renderFooterSection } from '@owlat/email-renderer/send-section';
 import type {
 	RenderOptions,
 	TargetClient,
@@ -52,6 +55,8 @@ export interface UsePreviewOptions {
 	theme: ComputedRef<Required<EmailTheme>>;
 	variableType: ComputedRef<VariableType>;
 	showMandatoryUnsubscribeFooter: ComputedRef<boolean>;
+	/** The company name and postal address the footer shows; see `EmailBuilderConfig`. */
+	senderAddress?: Ref<string | undefined> | ComputedRef<string | undefined>;
 	renderOptions?: Ref<Partial<PreviewRenderOptions>>;
 	/** Available variables (for default preview values via their labels) */
 	variables?: Ref<Variable[]> | ComputedRef<Variable[]>;
@@ -128,6 +133,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		theme,
 		variableType,
 		showMandatoryUnsubscribeFooter,
+		senderAddress,
 		renderOptions,
 		variables,
 		previewText,
@@ -154,23 +160,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// Block validation for the current content, shared with health scoring.
 	// `undefined` when validation threw, so health scoring runs its own pass.
 	let contentValidationIssues: ValidationIssue[] | undefined;
-
-	const appendMandatoryUnsubscribeFooter = (html: string): string => {
-		if (!showMandatoryUnsubscribeFooter.value) return html;
-		if (html.includes('data-owlat-required-unsubscribe-footer="true"')) return html;
-
-		const footerHtml = `
-<div data-owlat-required-unsubscribe-footer="true" style="margin-top:32px;padding-top:16px;border-top:1px solid #e5e7eb;text-align:center;font-size:12px;line-height:1.6;color:#6b7280;">
-  <p style="margin:0;">You are receiving this email because you subscribed to our newsletter.</p>
-  <p style="margin:6px 0 0;"><a href="#" style="color:#6b7280;text-decoration:underline;">Unsubscribe</a></p>
-</div>`;
-
-		if (/<\/body>/i.test(html)) {
-			return html.replace(/<\/body>/i, `${footerHtml}</body>`);
-		}
-
-		return `${html}${footerHtml}`;
-	};
 
 	// What the preview fills tokens and decides conditions and repeats with: each
 	// variable's own preview value (a transactional email's example), and over
@@ -207,14 +196,35 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// {{var}} tokens in its output (send-time personalization is a separate
 	// per-recipient backend pass), so the preview fills them here: user-set
 	// Variable Values first, then inline fallbacks, then generated defaults.
-	const fillVariables = (content: string, escape: boolean): string => {
+	const fillVariables = (content: string, output: 'html' | 'text'): string => {
 		const labels: Record<string, string> = {};
 		for (const v of variables?.value ?? []) labels[v.key] = v.label;
 		return fillPreviewVariables(content, {
 			values: previewValues.value,
 			labels,
-			escape,
+			output,
 		});
+	};
+
+	/** The footer the send adds below the finished email, laid out as it does there. */
+	const withFooter = (html: string, opts: RenderOptions): string => {
+		if (!showMandatoryUnsubscribeFooter.value) return html;
+		const address = senderAddress?.value;
+		const footer = renderFooterSection(
+			{
+				width: opts.baseWidth || theme.value.baseWidth,
+				fontFamily: theme.value.fontFamily,
+				backgroundColor: plainColor(theme.value.backgroundColor) ?? '',
+			},
+			{
+				unsubscribeUrl: '#',
+				preferenceUrl: '#',
+				language: opts.lang ?? undefined,
+				senderAddress: htmlPrintsAddress(html, address) ? undefined : address,
+			}
+		);
+		const end = html.lastIndexOf('</body>');
+		return html.slice(0, end) + footer + html.slice(end);
 	};
 
 	// Generate HTML from blocks (synchronous)
@@ -225,7 +235,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 
 		const html = renderEmailHtml(canvasBlocks.value, opts);
 		renderWarnings.value = warnings;
-		return appendMandatoryUnsubscribeFooter(fillVariables(html, true));
+		return withFooter(fillVariables(html, 'html'), opts);
 	};
 
 	// Generate plain text from blocks. Variables are filled for the preview, but
@@ -250,7 +260,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		const raw = renderRawPlainText();
 		return options?.fillVariables === false
 			? renderPlainTextSource(raw)
-			: fillVariables(raw, false);
+			: fillVariables(raw, 'text');
 	};
 
 	// Validate the Blocks once per content change. Health scoring validates
@@ -351,7 +361,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const regenerate = () => {
 		const rawPlainText = renderRawPlainText();
 		plainTextSource.value = renderPlainTextSource(rawPlainText);
-		plainText.value = fillVariables(rawPlainText, false);
+		plainText.value = fillVariables(rawPlainText, 'text');
 		validateContent();
 		renderedDark = previewDarkMode.value;
 		renderHtml();

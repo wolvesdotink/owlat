@@ -25,7 +25,7 @@ const emailId = useRouteId<'transactionalEmails'>();
 const { hasActiveOrganization } = useOrganizationContext();
 const { renderBlocksToHtml, buildHtmlTranslationsForEmail } = useEmailHtmlRendering();
 const { isFocusMode } = useFocusMode();
-const { emailTheme, renderSettings, brand } = useEmailTheme();
+const { emailTheme, renderSettings, brand, senderAddress } = useEmailTheme();
 const builderFits = useEmailBuilderViewport();
 
 // Fetch transactional email data
@@ -332,6 +332,8 @@ const handleTranslations = () => {
 						theme: emailThemeWithChoice(emailTheme, isLightOnly),
 						assetBaseUrl: renderSettings.assetBaseUrl,
 						brand,
+						showMandatoryUnsubscribeFooter: showUnsubscribe,
+						senderAddress,
 					}"
 					:language="email?.defaultLanguage"
 					:is-saving="isSaving"

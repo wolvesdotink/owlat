@@ -3,7 +3,7 @@ import { htmlToPlainText } from '@owlat/shared/html';
 import { getContrastRatio, renderEmailHtml } from '@owlat/email-renderer';
 import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
 import { transformHtml, type TransformConfig } from '../transform';
-import { footerText } from '../footer';
+import { footerText } from '@owlat/email-renderer/send-footer';
 import { personalize } from '../personalization';
 import { decodeTrackedTarget } from '../trackingUrl';
 

@@ -69,6 +69,23 @@ describe('resolveSnippetBody', () => {
 		expect(html).toBe('Ines Weber|Northwind Studio|Ada Lovelace|ada@owlat.test|27.08.2026');
 	});
 
+	it('percent-encodes a value inside a link, and only there', () => {
+		const { html } = resolveSnippetBody(
+			'<p>{{who}}: <a href="https://example.com/?c={{who}}&amp;ref={{ticket}}">open</a> or <a href="{{link}}">this</a></p>',
+			{
+				declared: [
+					{ token: 'who', source: 'recipientCompany' },
+					{ token: 'link', source: 'prompt' },
+				],
+				context: { recipientCompany: 'A & B' },
+				answers: { link: 'https://example.com/a?b=1&c=2' },
+			}
+		);
+		expect(html).toBe(
+			'<p>A &amp; B: <a href="https://example.com/?c=A%20%26%20B&amp;ref=[[ticket]]">open</a> or <a href="https://example.com/a?b=1&amp;c=2">this</a></p>'
+		);
+	});
+
 	it('takes a prompt answer over anything the context could offer', () => {
 		const declared: SnippetVariable[] = [{ token: 'ticket', source: 'prompt', label: 'Ticket' }];
 		const { html, unresolved } = resolveSnippetBody('<p>Ref {{ticket}}</p>', {
@@ -190,6 +207,13 @@ describe('documented variables', () => {
 	it('keeps an inline fallback on a dotted name', () => {
 		expect(resolveSnippetBody("Hi {{contact.firstName|'there'}}", { context: {} }).html).toBe(
 			'Hi there'
+		);
+	});
+
+	it('reads a fallback as the HTML the reply is saved as', () => {
+		const body = `<p><a href="https://example.com/?c={{co|'A &amp; B'}}">{{co|'A &amp; B'}}</a></p>`;
+		expect(resolveSnippetBody(body, { context: {} }).html).toBe(
+			'<p><a href="https://example.com/?c=A%20%26%20B">A &amp; B</a></p>'
 		);
 	});
 

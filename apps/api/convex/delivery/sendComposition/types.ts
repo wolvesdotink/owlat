@@ -10,7 +10,7 @@
 
 import type { Id } from '../../_generated/dataModel';
 import type { FeedbackStreamType } from './feedbackId';
-import type { FooterContent } from './footer';
+import type { FooterContent } from '@owlat/email-renderer/send-footer';
 import type { TransformConfig } from './transform';
 
 export type SendCompositionKind =
@@ -110,7 +110,7 @@ export type CampaignComposeInput = {
 	unsubscribeUrl?: string;
 	preferenceUrl?: string;
 	// The footer's language (the body's) and the sender's postal address; both
-	// render only when the footer does. See `footer.ts`.
+	// render only when the footer does. See `sendFooter.ts`.
 	footerLanguage?: string;
 	senderAddress?: string;
 	// The campaign's Gmail promotion, added to the head of the finished html.
@@ -157,7 +157,7 @@ export type TransactionalComposeInput = {
 	unsubscribeUrl?: string;
 	preferenceUrl?: string;
 	// The footer's language (the body's) and the sender's postal address; both
-	// render only when the footer does. See `footer.ts`.
+	// render only when the footer does. See `sendFooter.ts`.
 	footerLanguage?: string;
 	senderAddress?: string;
 	// Gmail FBL granularity — when present the transactional composer emits a

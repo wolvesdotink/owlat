@@ -2,6 +2,7 @@ import { isBrandHexColor } from '@owlat/shared/brandKit';
 import { markLinks } from './helpers/linkTransform';
 import { msoTableClose, msoTableOpen, openLayoutTable } from './outlook';
 import { escapeCss } from './sanitize';
+import { footerHtml, type FooterContent } from './sendFooter';
 import { getContrastRatio, hexToRgb } from './validators/registry';
 
 /** What a section added to a rendered email takes from that email. */
@@ -54,3 +55,11 @@ export const renderSendSection = (
 	const rule = ruleAbove ? `border-top:1px solid ${toneOn(background, 0.12)};` : '';
 	return `${openLayoutTable(` class="body-bg" style="background-color:${background}"`)}<tr><td align="center"${spacing}>${msoTableOpen(layout.width)}<div style="max-width:${layout.width}px;margin:0 auto">${openLayoutTable()}<tr><td align="center" style="${rule}padding:${padding};text-align:center;font-family:${escapeCss(layout.fontFamily)};font-size:${fontSize}px;line-height:1.5;color:${color}">${markLinks(content(color))}</td></tr></table></div>${msoTableClose()}</td></tr></table>`;
 };
+
+/** The unsubscribe footer as it ends up below the email. */
+export const renderFooterSection = (layout: SendSectionLayout, content: FooterContent): string =>
+	renderSendSection(
+		layout,
+		{ fontSize: 12, padding: '16px 24px', ruleAbove: { spacing: 32 } },
+		(color) => footerHtml(content, color)
+	);

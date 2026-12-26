@@ -8,7 +8,7 @@ import {
 	type RepeatItemScope,
 	type SendRegionFill,
 } from '@owlat/shared/sendRegions';
-import { urlValueEncoder } from './urlVariables';
+import { urlValueEncoder } from '@owlat/shared/urlVariables';
 
 /**
  * Send composition (module) — personalization leaf.
@@ -85,7 +85,7 @@ export function variablesWithoutFallback(
  * trigger the fallback path (or `''` if no fallback declared).
  *
  * In a body, a value or fallback that fills part of a URL is percent-encoded
- * for its place first (see `urlVariables.ts`).
+ * for its place first (see `@owlat/shared/urlVariables`).
  */
 export function personalize(
 	content: string,

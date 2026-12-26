@@ -232,7 +232,7 @@ function unsubscribeCheck(): PresendCheck {
 const BRAND_KIT_ROUTE = '/dashboard/admin/instance/brand-kit';
 
 // The send path puts the brand kit's postal address into the footer of every
-// campaign (`delivery/sendComposition/footer.ts`). Without one, an address the
+// campaign (`@owlat/email-renderer/send-footer`). Without one, an address the
 // author wrote into the email also satisfies the rule.
 function postalAddressCheck(input: PresendInput, scan: PresendScan): PresendCheck {
 	const base = { id: 'postalAddress', category: 'compliance' } as const;
