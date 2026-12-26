@@ -10,7 +10,7 @@ import {
 	MEMBER_RELATIONS,
 	tablesErasureDeletesFrom,
 } from '../auth/erasure/relations';
-import { THREAD_BRIEF_TABLES } from '../schema/threadBrief';
+import { THREAD_BRIEF_TABLES } from '../lib/tableGroups';
 
 /**
  * Schema coverage gate for the member erasure relation registry

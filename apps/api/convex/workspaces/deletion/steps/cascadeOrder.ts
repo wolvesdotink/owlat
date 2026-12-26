@@ -5,11 +5,13 @@
  */
 
 import type { OrganizationDeletionTable } from './_common';
-import { THREAD_BRIEF_TABLES } from '../../../schema/threadBrief';
-import { MARKETING_NOTIFICATION_TABLES } from '../../../schema/marketingNotifications';
-import { MAIL_ARRIVAL_TABLES } from '../../../schema/mailArrival';
+import {
+	THREAD_BRIEF_TABLES,
+	MARKETING_NOTIFICATION_TABLES,
+	MAIL_ARRIVAL_TABLES,
+	MCP_TABLES,
+} from '../../../lib/tableGroups';
 import { AUTOMATION_TABLES } from '../../../schema/automations';
-import { MCP_TABLES } from '../../../schema/mcp';
 
 /**
  * Ordered cascade: children before parents, storage-bearing tables

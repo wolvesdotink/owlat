@@ -18,7 +18,8 @@
  * Isolate-safe.
  */
 
-import { emailDomain, normalizeEmail } from '@owlat/shared';
+import { emailDomain } from '@owlat/shared/spfAlignment';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
 import { isFeatureEnabled } from '../../lib/featureFlags';

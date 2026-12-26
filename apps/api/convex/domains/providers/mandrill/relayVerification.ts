@@ -14,7 +14,7 @@
  * Same split, and the same reasoning, as `../ses/relayVerification.ts`.
  */
 
-import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared';
+import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 import { isFreshRelayProof, loadRelayIdentityForDomain } from '../relayIdentityProof';
 import { MANDRILL_DKIM_SELECTOR, MANDRILL_SPF_MECHANISM } from './records';
 import type { ReferenceAlignmentArm } from '@owlat/shared/deliverabilityAlignment';

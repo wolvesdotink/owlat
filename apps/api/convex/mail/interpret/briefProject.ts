@@ -32,7 +32,7 @@ import type {
 	ParticipantView,
 	ThreadBriefView,
 } from './briefShape';
-import { CLOSED_ITEM_LOOKBACK_MS } from './schema';
+import { CLOSED_ITEM_LOOKBACK_MS } from './bounds';
 
 /** An item as the projection needs it: the view minus the derived fields. */
 export type OpenedItem = Omit<BriefItemView, 'stateKey' | 'primaryReaction' | 'isNew'>;

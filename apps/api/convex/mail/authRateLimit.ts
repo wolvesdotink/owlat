@@ -15,7 +15,7 @@
 import { v } from 'convex/values';
 import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { ipRateLimitKey } from '@owlat/shared/ipAddress';
 import {
 	MAIL_AUTH_FAILURE_WINDOW_MS,

@@ -25,7 +25,7 @@
 import type { InboundParser } from '../pipeline';
 import type { InboundEvent } from '../types';
 import { isMtaWebhookEvent, type ValidatedMtaWebhookEvent } from '@owlat/mta-protocol/webhookEvent';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import { logEvent } from '../../lib/runtimeLog';
 import { MTA_EVENT_PARSERS } from './mtaEventParsers';
 

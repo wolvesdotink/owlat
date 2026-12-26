@@ -27,7 +27,7 @@ import { internal } from '../_generated/api';
 import { adminMutation } from '../lib/authedFunctions';
 import { assertFeatureEnabled } from '../lib/featureFlags';
 import { sealedPrivateKeyValidator } from '../lib/validators/e2ee';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 
 const MAX_KEY_ROWS_PER_ADDRESS = 128;
 const MAX_VAULT_ROWS = 10_000;

@@ -24,7 +24,7 @@ import {
 	digestTlsReport,
 	TLS_RPT_MAX_COMPRESSED_BYTES,
 	TLS_RPT_MAX_DECOMPRESSED_BYTES,
-} from '@owlat/shared';
+} from '@owlat/shared/tlsReport';
 
 /**
  * Decode one forwarded TLS-RPT attachment and (if valid) ingest its digest.

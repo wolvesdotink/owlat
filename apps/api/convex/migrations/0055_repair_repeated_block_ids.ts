@@ -38,7 +38,7 @@
  */
 
 import { v } from 'convex/values';
-import { generateId } from '@owlat/shared';
+import { generateId } from '@owlat/shared/utils/id';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
 import { logInfo, logWarn } from '../lib/runtimeLog';

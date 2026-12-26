@@ -12,7 +12,7 @@ import { v } from 'convex/values';
 import { internalQuery, type QueryCtx } from '../../_generated/server';
 import { internalMutation } from '../../lib/writeFence';
 import type { Doc, Id } from '../../_generated/dataModel';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { isPersonalMailbox, requireMailboxAccess } from '../permissions';
 import { assertStateIs } from '../draftLifecycle/reducers';

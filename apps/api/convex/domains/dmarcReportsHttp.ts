@@ -28,7 +28,7 @@ import { getClientIp } from '../lib/publicRateLimit';
 import { errorResponse, jsonResponse, methodNotAllowed } from '../lib/httpResponse';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { forwardedReportBody, type ForwardedAttachment } from './forwardedReportBody';
-import { readStreamBytes, StreamByteLimitExceeded } from '@owlat/shared';
+import { readStreamBytes, StreamByteLimitExceeded } from '@owlat/shared/cappedStream';
 import { DMARC_REPORT_MAX_XML_BYTES } from '@owlat/shared/dmarcReport';
 
 // One base64 attachment of at most the plain-XML ceiling, plus the forwarded

@@ -13,7 +13,7 @@ import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
 import { requireMailboxAccess } from './permissions';
 import { throwForbidden, throwInvalidInput } from '../_utils/errors';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { findLiveContactByEmail } from '../lib/contactHelpers';
 import { contactFrecencyScore, isScreenedOut, senderSignalFromContact } from './ai/priorityScore';
 import { resolveScreenerEnabled } from './ai/needsReplyScoring';

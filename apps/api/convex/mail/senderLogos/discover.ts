@@ -17,7 +17,7 @@
  */
 
 import { promises as dns } from 'dns';
-import { readStreamPrefix } from '@owlat/shared';
+import { readStreamPrefix } from '@owlat/shared/cappedStream';
 import { organizationalDomain } from '@owlat/shared/dnsZone';
 import { fetchGuarded } from '../../lib/ssrfGuard';
 import { extractWebsiteSignals } from '../../workspaces/brandKitWebsite';

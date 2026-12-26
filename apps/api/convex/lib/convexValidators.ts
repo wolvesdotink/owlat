@@ -1,6 +1,7 @@
 import { v, type Infer } from 'convex/values';
 import { literalUnion } from './literalUnion';
-import { DELIVERABILITY_CHECKLIST_STATUSES, GOVERNED_MESSAGE_TYPES } from '@owlat/shared';
+import { DELIVERABILITY_CHECKLIST_STATUSES } from '@owlat/shared/deliverabilityChecklist';
+import { GOVERNED_MESSAGE_TYPES } from '@owlat/shared/routingDispatch';
 import {
 	DOMAIN_RECEIVING_MODES,
 	EXTERNAL_RECEIVING_PROVIDER_IDS,

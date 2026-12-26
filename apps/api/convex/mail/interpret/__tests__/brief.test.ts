@@ -12,7 +12,7 @@ import { selectPromptItems } from '../load';
 import { threadRefToFields } from '../../../lib/validators/threadRef';
 import { gapOf } from '../briefRead';
 import { sinceLastSeenOf } from '../briefReadActivity';
-import { MAX_PROMPT_ITEMS } from '../schema';
+import { MAX_PROMPT_ITEMS } from '../bounds';
 import { captureInterpretSource } from '../sources';
 import { openBriefTop } from '../briefTop';
 import { appendActivity } from '../activity';

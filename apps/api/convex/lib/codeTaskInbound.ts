@@ -4,7 +4,7 @@
  * Lives apart from `codeWorkTasks.ts` (which keeps the `createFromInbound`
  * entry point) so the worker protocol there stays readable.
  */
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { MutationCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { openInboundMessageBody } from './messageBodyInbound';

@@ -22,7 +22,7 @@
  * nothing else from the renderer, and the shared column-width rules.
  */
 
-import { isValidColumnWidths } from '@owlat/shared';
+import { isValidColumnWidths } from '@owlat/shared/utils/columnWidths';
 import { sanitizeEditorHtml } from '@owlat/email-renderer/sanitize';
 
 type JsonObject = Record<string, unknown>;

@@ -28,7 +28,7 @@ import { assertFeatureEnabled, isFeatureEnabled } from '../lib/featureFlags';
 import { pick } from '../lib/validators/fields';
 import { sealedPrivateKeyValidator } from '../lib/validators/e2ee';
 import { keyVaultFields } from '../schema/e2ee';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 
 const SIGNED_MANIFEST_VERSION = 1;
 const MAX_KEY_ROWS_PER_ADDRESS = 128;

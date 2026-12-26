@@ -14,7 +14,7 @@
 
 import type { BuiltDecisionState } from '../../lib/decision/evidence';
 import { stateContentHash } from '../../lib/decision/evidence';
-import { INTERPRET_TEXT_LIMITS, MAX_QUOTES_PER_CLAIM } from './schema';
+import { INTERPRET_TEXT_LIMITS, MAX_QUOTES_PER_CLAIM } from './bounds';
 import type { VerifyClaim, VerifyVerdict } from './pipeline';
 
 /** A claim statement's length: an item's or fact's two clamped assertions and framing. */

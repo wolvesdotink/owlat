@@ -14,7 +14,7 @@
  */
 
 import type { SegmentedMessage } from '@owlat/shared/mailSegments';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { AppLocale } from '@owlat/shared/appLocales';
 import { factKeyString, type InterpretMode } from '@owlat/shared/threadBrief';
 import { isConsequential } from '@owlat/shared/threadBriefRules';

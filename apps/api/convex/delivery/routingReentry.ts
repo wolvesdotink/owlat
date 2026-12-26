@@ -3,7 +3,7 @@ import {
 	admitGovernedRetry,
 	governedDeliveryDeadlineAt,
 	ROUTING_REENTRY_TOKEN_TTL_MS,
-} from '@owlat/shared';
+} from '@owlat/shared/routingReentry';
 import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';

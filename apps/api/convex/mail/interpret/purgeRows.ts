@@ -9,7 +9,7 @@
 
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
-import type { ThreadBriefTable } from '../../schema/threadBrief';
+import type { ThreadBriefTable } from '../../lib/tableGroups';
 import { threadRefFromFields, threadRefKey, type ThreadRef } from '../../lib/validators/threadRef';
 import { loadBriefRow } from './briefRow';
 import { briefCompleteness, isRepairMarked, shiftPendingRepairs } from './purgeRepairs';

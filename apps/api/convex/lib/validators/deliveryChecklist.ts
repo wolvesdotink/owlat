@@ -2,8 +2,8 @@ import { literalUnion } from '../literalUnion';
 import {
 	DELIVERABILITY_ALERT_RECIPIENT_STATUSES,
 	DELIVERABILITY_ALERT_RECIPIENT_UNAVAILABLE_REASONS,
-	DELIVERABILITY_CHECKLIST,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityAlerts';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 
 export const deliverabilityCheckIdSchemaValidator = literalUnion(
 	DELIVERABILITY_CHECKLIST.map((item) => item.id)

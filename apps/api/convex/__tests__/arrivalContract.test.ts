@@ -6,6 +6,7 @@
  * a stub (the final wiring gate).
  */
 
+import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
 import { convexTest } from 'convex-test';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Infer } from 'convex/values';
@@ -26,7 +27,7 @@ import type {
 	placementValidator,
 	senderStatusValidator,
 } from '../lib/validators/arrival';
-import { MAIL_ARRIVAL_TABLES, mailArrivalTables } from '../schema/mailArrival';
+import { mailArrivalTables } from '../schema/mailArrival';
 import { arrivalChangeRow } from '../mail/arrival/changeRows';
 import { evaluateFilters } from '../mail/filters';
 import { resolveFilterOutcome } from '../mail/deliveryPipeline/routing';

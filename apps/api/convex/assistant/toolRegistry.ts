@@ -30,7 +30,7 @@
 import type { LlmRootContext } from '../lib/llm/requestMeter';
 import type { Tool, ToolExecuteFunction } from 'ai';
 import type { ActionCtx } from '../_generated/server';
-import { isPlainObject } from '@owlat/shared';
+import { isPlainObject } from '@owlat/shared/utils/guards';
 import type { FeatureFlagKey } from '@owlat/shared/featureFlags';
 import { scrubForInjection } from './prompt';
 

@@ -34,7 +34,7 @@ import {
 	verifyMtaStsPublication,
 } from '@owlat/shared/mtaStsPolicy';
 import type { MtaStsVerification } from '@owlat/shared/mtaStsPolicy';
-import { isValidDomain } from '@owlat/shared';
+import { isValidDomain } from '@owlat/shared/utils/validation';
 import {
 	readCappedBytes,
 	CappedReadOverflow,

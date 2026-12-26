@@ -5,7 +5,9 @@
  * The gate walks the value-import closure of `convex/schema.ts` and
  * `convex/schema/*.ts` and fails when it reaches `_generated/api`,
  * `_generated/server` or `lib/sessionOrganization`, and it keeps
- * `lib/validators/` a leaf and the betterAuth component inside its folder.
+ * `lib/validators/` a leaf, the betterAuth component inside its folder, the
+ * `@owlat/shared` index out of the backend and table definitions out of the
+ * write fence.
  * These cases run the REAL script with the REAL `lib/sourceGraph.ts` against
  * throwaway trees, and once against the repository itself.
  */
@@ -176,7 +178,7 @@ describe('check-schema-imports.ts', () => {
 			'lib/validators/widgets.ts': [
 				"import { v } from 'convex/values';",
 				"import { z } from 'zod';",
-				"import { WIDGETS } from '@owlat/shared';",
+				"import { WIDGETS } from '@owlat/shared/widgets';",
 				"export const statusValidator = v.union(v.literal('on'));",
 				'export const schemas = [z, WIDGETS];',
 				'',
@@ -184,7 +186,7 @@ describe('check-schema-imports.ts', () => {
 		});
 		expect(result.status).toBe(1);
 		expect(result.output).toContain('lib/validators/widgets.ts -> zod');
-		expect(result.output).not.toContain('-> @owlat/shared');
+		expect(result.output).not.toContain('-> @owlat/shared/widgets');
 	});
 
 	it('fails on an unresolvable relative import rather than skipping it', () => {
@@ -218,5 +220,44 @@ describe('check-schema-imports.ts', () => {
 		expect(result.status).toBe(1);
 		expect(result.output).toContain('betterAuth/adapter.ts -> auth/auth.ts');
 		expect(result.output).toContain('betterAuth/schema.ts -> better-auth/plugins');
+	});
+
+	it('fails on a value from the @owlat/shared index, in an import or a re-export', () => {
+		const result = gate({
+			'schema.ts': 'export default {};\n',
+			'widgets/queries.ts': "import { isRecord, type Widget } from '@owlat/shared';\n",
+			'widgets/names.ts': "export { WIDGETS } from '@owlat/shared';\n",
+		});
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('widgets/queries.ts');
+		expect(result.output).toContain('widgets/names.ts');
+	});
+
+	it('allows types from the @owlat/shared index and values from its subpaths', () => {
+		const result = gate({
+			'schema.ts': 'export default {};\n',
+			'widgets/queries.ts': [
+				"import type { Widget } from '@owlat/shared';",
+				"import { type Gadget } from '@owlat/shared';",
+				"import { isRecord } from '@owlat/shared/utils/guards';",
+				'',
+			].join('\n'),
+		});
+		expect(result.output).toContain('check-schema-imports: OK');
+		expect(result.status).toBe(0);
+	});
+
+	it('fails when the write fence loads a table definition', () => {
+		const result = gate({
+			'schema/widgets.ts': widgetSchema("import { statusValidator } from '../lib/validators/w';"),
+			'lib/validators/w.ts':
+				"import { v } from 'convex/values';\nexport const statusValidator = v.literal('on');\n",
+			'lib/writeFence.ts': "import { TABLES } from '../workspaces/tables';\n",
+			'workspaces/tables.ts': "export { widgetTables as TABLES } from '../schema/widgets';\n",
+		});
+		expect(result.status).toBe(1);
+		expect(result.output).toContain(
+			'lib/writeFence.ts -> workspaces/tables.ts -> schema/widgets.ts'
+		);
 	});
 });

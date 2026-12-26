@@ -16,7 +16,8 @@
 import { moduleFor, validateBlocks } from '@owlat/email-renderer';
 import { escapeHtml } from '@owlat/shared/html';
 import { DEFAULT_BLOCK_MARGIN, DEFAULT_BLOCK_PADDING } from '@owlat/shared/emailDefaults';
-import { toSlug, type BlockType, type EditorBlock } from '@owlat/shared';
+import { toSlug } from '@owlat/shared/utils/validation';
+import type { BlockType, EditorBlock } from '@owlat/shared';
 import type { BrandKitDesign } from '@owlat/shared/brandKit';
 import {
 	applyBrandKit,

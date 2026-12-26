@@ -27,8 +27,9 @@ export const ruleDraftPreviewValidator = v.object({
 
 /**
  * Read on arrival, lane rules: async rule compiles, delayed
- * actions and the digest. Part of `MAIL_ARRIVAL_TABLES`
- * (schema/mailArrival.ts), which spreads this in.
+ * actions and the digest. Spread into `mailArrivalTables`
+ * (schema/mailArrival.ts); the names are in `MAIL_ARRIVAL_TABLES`
+ * (lib/tableGroups.ts).
  */
 export const mailArrivalRulesTables = {
 	// Async compile results of plain-language and Fix rules; the UI subscribes.

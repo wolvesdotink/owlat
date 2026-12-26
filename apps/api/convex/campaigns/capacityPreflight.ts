@@ -14,7 +14,7 @@
  */
 
 import { v } from 'convex/values';
-import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared/routingReentry';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { campaignsQuery } from './_helpers';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';

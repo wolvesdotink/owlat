@@ -1,4 +1,4 @@
-import { readStreamBytes, StreamByteLimitExceeded } from '@owlat/shared';
+import { readStreamBytes, StreamByteLimitExceeded } from '@owlat/shared/cappedStream';
 
 /** Byte limits for HTTP actions must be enforced while reading, before parsing. */
 export class BodyTooLargeError extends Error {

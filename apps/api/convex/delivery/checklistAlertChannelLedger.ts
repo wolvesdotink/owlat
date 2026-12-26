@@ -21,7 +21,8 @@ import { internal } from '../_generated/api';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { webhookOutcome, type WebhookOutcome } from './checklistAlertWebhooks';
 import { checklistTraits } from './checklistTraits';
-import { DELIVERABILITY_CHECKLIST, type DeliverabilityCheckId } from '@owlat/shared';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
+import type { DeliverabilityCheckId } from '@owlat/shared/deliverabilityChecklist';
 
 type AlertId = Id<'deliverabilityRegressionAlerts'>;
 /** Either kind of alert record whose channels are counted. */

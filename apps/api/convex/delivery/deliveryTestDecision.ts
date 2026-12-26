@@ -9,7 +9,7 @@
  * depends on nothing but them.
  */
 
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { isValidEmail } from '../lib/inputGuards';
 import { paragraphsEmail, type SystemEmailContent } from '../lib/systemEmails';
 

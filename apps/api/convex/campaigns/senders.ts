@@ -27,7 +27,9 @@ import {
 } from '../lib/sessionOrganization';
 import { checkEmailDomainVerification, memoizedEmailDomainVerification } from '../domains/domains';
 import { isValidEmail } from '../lib/inputGuards';
-import { checkFromAlignment, emailDomain, normalizeEmail } from '@owlat/shared';
+import { checkFromAlignment } from '@owlat/shared/transportAlignment';
+import { emailDomain } from '@owlat/shared/spfAlignment';
+import { normalizeEmail } from '@owlat/shared/address';
 import { outboundTransportFacts } from '../lib/outboundAlignment';
 import { getOrThrow, throwInvalidInput, throwAlreadyExists } from '../_utils/errors';
 

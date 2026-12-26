@@ -11,7 +11,7 @@
  * domain, once.
  */
 
-import { DELIVERABILITY_NOT_MEASURED } from '@owlat/shared';
+import { DELIVERABILITY_NOT_MEASURED } from '@owlat/shared/deliverabilityChecklist';
 import {
 	DOMAIN_BLOCKLISTS,
 	isDnsblUnknownReason,

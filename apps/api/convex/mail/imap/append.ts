@@ -16,7 +16,7 @@ import { internalMutation } from '../../lib/writeFence';
 import { internal } from '../../_generated/api';
 import { resolveAllowedFromAddressesForCtx } from '../identities';
 import { normalizeSubject } from '../../lib/emailAddress';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { insertMessageBody } from '../../lib/messageBodyStore';
 import { isImapSystemFlag } from './flags';
 import { mergeThreadParticipants, rebuildThreadAggregates } from '../threadAggregates';

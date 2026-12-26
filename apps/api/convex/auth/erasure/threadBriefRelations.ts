@@ -14,7 +14,7 @@
  */
 
 import type { TableNames } from '../../_generated/dataModel';
-import { THREAD_BRIEF_TABLES } from '../../schema/threadBrief';
+import { THREAD_BRIEF_TABLES } from '../../lib/tableGroups';
 import type {
 	DescendantRelation,
 	MemberErasureAction,

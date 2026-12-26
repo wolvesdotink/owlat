@@ -56,7 +56,7 @@ import {
 } from '../../lib/llm/admissionPort';
 import type { AdmissionPriority } from '../../lib/validators/aiRouting';
 import { reserveHolds } from '../../analytics/admissionPorts';
-import { INTERPRET_TEXT_LIMITS, MAX_QUOTES_PER_CLAIM } from './schema';
+import { INTERPRET_TEXT_LIMITS, MAX_QUOTES_PER_CLAIM } from './bounds';
 import { CLAIM_STATEMENT_CHARS } from './claimCheck';
 import { CLAIM_CHECK_QUESTIONS } from '../../lib/decision/catalog';
 import {

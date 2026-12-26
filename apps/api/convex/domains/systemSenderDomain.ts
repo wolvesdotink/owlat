@@ -26,7 +26,7 @@
  * changed ({@link registerDefaultSenderDomain}).
  */
 
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import { internal } from '../_generated/api';
 import { internalQuery, type MutationCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';

@@ -26,7 +26,8 @@
 
 import { ConvexError, v } from 'convex/values';
 import { NoObjectGeneratedError } from 'ai';
-import { generateId, isValidSlug } from '@owlat/shared';
+import { generateId } from '@owlat/shared/utils/id';
+import { isValidSlug } from '@owlat/shared/utils/validation';
 import { AI_BUDGET_ERROR_CODE } from '@owlat/shared/aiRouting';
 import { internal } from '../_generated/api';
 import type { ActionCtx } from '../_generated/server';

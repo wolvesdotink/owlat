@@ -14,7 +14,7 @@ import { modules, seedFolder, seedMailbox, seedMessage } from '../../__tests__/h
 import { purgeMessageRow, purgeThreadBriefsOf, type PurgedMessages } from '../../messagePurge';
 import { rebuildThreadAggregates } from '../../threadAggregates';
 import { scheduleScopeInvalidation, startScopeChange } from '../../interpret/scopeChange';
-import { MAIL_ARRIVAL_TABLES } from '../../../schema/mailArrival';
+import { MAIL_ARRIVAL_TABLES } from '../../../lib/tableGroups';
 import { arrivalChangeRow } from '../changeRows';
 import { drivePurgeJob } from '../../interpret/purgeRun';
 import { unitBudget, type DrainBudget } from '../../interpret/purgeDrain';

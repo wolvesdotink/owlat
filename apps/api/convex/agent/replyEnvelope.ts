@@ -9,7 +9,7 @@
  * action and the mutation runtime can import it.
  */
 
-import { parseAddress } from '@owlat/shared';
+import { parseAddress } from '@owlat/shared/address';
 
 /**
  * Build the RFC 5322 threading headers for a reply. `In-Reply-To` points at

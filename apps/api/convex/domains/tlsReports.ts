@@ -29,7 +29,7 @@ import {
 	TLS_RPT_MAX_POLICY_DOMAIN_LENGTH,
 	TLS_RPT_MAX_REPORT_ID_LENGTH,
 	TLS_RPT_MAX_SESSION_COUNT,
-} from '@owlat/shared';
+} from '@owlat/shared/tlsReport';
 import { utcDayKey } from '../lib/clock';
 import { DAY_MS } from '../lib/constants';
 

@@ -1,10 +1,12 @@
 import type { TableNames } from '../_generated/dataModel';
-import { THREAD_BRIEF_TABLES } from '../schema/threadBrief';
-import { AI_ROUTING_TABLES } from '../schema/aiRouting';
-import { MAIL_ARRIVAL_TABLES } from '../schema/mailArrival';
-import { MARKETING_NOTIFICATION_TABLES } from '../schema/marketingNotifications';
+import {
+	THREAD_BRIEF_TABLES,
+	AI_ROUTING_TABLES,
+	MAIL_ARRIVAL_TABLES,
+	MARKETING_NOTIFICATION_TABLES,
+	MCP_TABLES,
+} from './tableGroups';
 import { AUTOMATION_TABLES } from '../schema/automations';
-import { MCP_TABLES } from '../schema/mcp';
 import type { NON_TENANT_TABLES } from './nonTenantTables';
 
 /**

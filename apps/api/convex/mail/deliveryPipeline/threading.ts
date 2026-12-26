@@ -26,7 +26,7 @@
 
 import type { MutationCtx } from '../../_generated/server';
 import type { Doc, Id } from '../../_generated/dataModel';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { hasReplyPrefix } from '../../lib/emailAddress';
 import { mailboxOwnAddresses } from '../identities';
 

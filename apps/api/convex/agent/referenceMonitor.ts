@@ -27,7 +27,7 @@
  * classifier — keep every check deterministic and cheap.
  */
 
-import { normalizeEmail, parseAddress } from '@owlat/shared';
+import { normalizeEmail, parseAddress } from '@owlat/shared/address';
 import { stripRemoteImages } from '@owlat/shared/postboxTrackers';
 import { detectSecretLeak } from '../lib/secretLeakScan';
 

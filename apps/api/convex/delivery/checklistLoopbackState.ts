@@ -1,10 +1,10 @@
 import { v } from 'convex/values';
 import { OWN_SENDING_DOMAIN_PROVIDER_KIND } from '../domains/providers';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 import {
-	DELIVERABILITY_CHECKLIST,
 	isDeliverabilityEvidenceFresh,
 	type DeliverabilityCheckId,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityChecklist';
 import { parseIpAddress } from '@owlat/shared/ipAddress';
 import { isDnsLabel } from '@owlat/shared/dnsZone';
 import { isFqdn } from '@owlat/shared/fcrdns';

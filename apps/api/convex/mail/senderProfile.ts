@@ -23,7 +23,7 @@
  */
 
 import { v } from 'convex/values';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { publicQuery } from '../lib/authedFunctions';
 import { requireMailboxAccess } from './permissions';
 import type { QueryCtx } from '../_generated/server';

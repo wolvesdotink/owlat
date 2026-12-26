@@ -18,7 +18,7 @@
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import type { ActivityType } from '@owlat/shared/threadBrief';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { ThreadRef } from '../../lib/validators/threadRef';
 import { appendActivity } from './activity';
 import { isInterpretationFenced, isWithdrawnItem } from './staleFence';

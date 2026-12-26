@@ -1,7 +1,7 @@
 'use node';
 
 import { v } from 'convex/values';
-import { DELIVERABILITY_CHECKLIST } from '@owlat/shared';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 import { internal } from '../_generated/api';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { authedAction } from '../lib/authedFunctions';

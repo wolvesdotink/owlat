@@ -28,7 +28,7 @@
  */
 
 import { v } from 'convex/values';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { internalMutation } from '../lib/writeFence';

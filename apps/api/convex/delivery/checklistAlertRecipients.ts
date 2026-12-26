@@ -1,7 +1,7 @@
 import {
 	DELIVERABILITY_ALERT_RECIPIENT_LIMIT,
 	type DeliverabilityAlertRecipientState,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityAlerts';
 
 export const DELIVERABILITY_ALERT_RECIPIENT_COMPACTION_TARGET = 120;
 export const DELIVERABILITY_ALERT_RECIPIENT_ROW_LIMIT =

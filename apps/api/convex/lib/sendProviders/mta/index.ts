@@ -8,7 +8,8 @@
  * code derived from the HTTP response.
  */
 
-import { extractDomainOrNull, ROUTING_LEASE_TOKEN_MAX_LENGTH } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
+import { ROUTING_LEASE_TOKEN_MAX_LENGTH } from '@owlat/shared/routingDispatch';
 import { correlationHeader } from '@owlat/shared/correlation';
 import {
 	MTA_RELAY_ALLOWED_REASON,

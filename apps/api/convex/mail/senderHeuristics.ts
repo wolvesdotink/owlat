@@ -27,7 +27,7 @@ import {
 	registrableDomain,
 	scanSenderImpersonation,
 } from '@owlat/email-scanner';
-import { boundedEditDistance, LOOKALIKE_MAX_EDITS } from '@owlat/shared';
+import { boundedEditDistance, LOOKALIKE_MAX_EDITS } from '@owlat/shared/editDistance';
 import { readContactDomains } from '../contacts/domainDirectory';
 import type { MutationCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';

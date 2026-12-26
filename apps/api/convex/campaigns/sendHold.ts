@@ -13,7 +13,7 @@
  */
 
 import { v } from 'convex/values';
-import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared/routingReentry';
 import type { Doc } from '../_generated/dataModel';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';

@@ -50,25 +50,6 @@ export const extractedEntryValidator = v.object({
 	tags: v.optional(v.array(v.string())),
 });
 
-export const AI_ROUTING_TABLES = [
-	'decisionArtifacts',
-	'senderMemory',
-	'llmBatchItems',
-	'llmReservations',
-	'llmSpendPeriods',
-	'llmSpendAggregateState',
-	'shadowQuotaEntries',
-	'shadowQuotaDays',
-	'knowledgeExtractionProgress',
-	'aiRoutingPolicy',
-	'embeddingReembedJobs',
-	'embeddingAttestations',
-	'embeddingCoverage',
-	'embeddingSpaces',
-] as const;
-
-export type AiRoutingTable = (typeof AI_ROUTING_TABLES)[number];
-
 /** The routing policy's columns, exported for the admin mutation's arguments. */
 export const aiRoutingPolicyFields = {
 	...routingSwitchFields,

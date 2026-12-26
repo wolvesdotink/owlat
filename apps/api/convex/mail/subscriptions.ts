@@ -25,7 +25,7 @@
  */
 
 import { v } from 'convex/values';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { ListUnsubscribeTarget } from '@owlat/shared/listUnsubscribe';
 import { api, internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';

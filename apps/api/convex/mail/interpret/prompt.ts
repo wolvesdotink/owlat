@@ -35,11 +35,13 @@ import {
 	MAX_ITEM_OPTIONS,
 	MAX_LATEST_LINES,
 	MAX_QUOTES_PER_CLAIM,
-	type InterpretInput,
-	type InterpretInputFact,
-	type InterpretInputItem,
-	type InterpretInputParticipant,
-	type InterpretInputSegment,
+} from './bounds';
+import type {
+	InterpretInput,
+	InterpretInputFact,
+	InterpretInputItem,
+	InterpretInputParticipant,
+	InterpretInputSegment,
 } from './schema';
 
 /** Characters of one segment the prompt carries; the rest is cut and coverage says so. */

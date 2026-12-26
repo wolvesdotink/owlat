@@ -1,5 +1,6 @@
 import { throwInvalidInput } from '../_utils/errors';
-import { isValidEmail as sharedIsValidEmail, normalizeEmail } from '@owlat/shared';
+import { isValidEmail as sharedIsValidEmail } from '@owlat/shared/utils/validation';
+import { normalizeEmail } from '@owlat/shared/address';
 
 /**
  * `decodeURIComponent` that returns `null` instead of throwing on malformed

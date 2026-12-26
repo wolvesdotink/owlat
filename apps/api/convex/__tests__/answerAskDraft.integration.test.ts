@@ -25,7 +25,7 @@ import { deleteAskSessionsOfOwner } from '../mail/ai/composeDraftStore';
 import { runLlmObject, runLlmStream, runLlmText, runLlmTextWithTools } from '../lib/llm/dispatch';
 import { assembleInboundBriefing } from '../agent/steps/context_retrieval';
 import { NOT_READY_OPTION } from '../inbox/clarificationAnswers';
-import { INTERPRET_EXTRACTOR_VERSION } from '../mail/interpret/schema';
+import { INTERPRET_EXTRACTOR_VERSION } from '../mail/interpret/bounds';
 import { CUSTOMER, ORG, seedCustomer, seedFile, seedRequest } from './helpers/answerAsk';
 
 import type * as SessionOrganizationModule from '../lib/sessionOrganization';

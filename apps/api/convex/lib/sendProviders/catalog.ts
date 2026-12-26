@@ -7,16 +7,18 @@ import {
 } from '@owlat/plugin-kit';
 import {
 	CORE_SEND_PROVIDER_CATALOG_ENTRIES,
+	isCoreSendProviderKind,
+} from '@owlat/shared/sendProviderCatalog';
+import {
 	acceptanceSemanticsOf,
-	credentialFieldEnvVars,
 	deduplicatesOnIdempotencyKeyOf,
 	domainVerificationOf,
 	hasProviderFeedbackOf,
-	isCoreSendProviderKind,
 	messageIdSourceOf,
 	supportsCustomReturnPathOf,
 	tagsFeedbackProvenanceOf,
-} from '@owlat/shared';
+} from '@owlat/shared/sendProviderCapabilities';
+import { credentialFieldEnvVars } from '@owlat/shared/sendProviderCredentialFields';
 import { BUNDLED_PLUGIN_SEND_TRANSPORT_CATALOG } from '../../plugins/sendTransportCatalog.generated';
 import { assertPluginTransportEnvVarNamespace } from './pluginEnvNamespace';
 import type {

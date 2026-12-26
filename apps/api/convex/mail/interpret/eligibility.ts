@@ -26,7 +26,7 @@
 import type { Infer } from 'convex/values';
 import type { Doc } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { InterpretationSkipReason } from '@owlat/shared/threadBrief';
 import type { interpretEligibilitySignalsValidator } from '../../lib/validators/threadBrief';
 import {

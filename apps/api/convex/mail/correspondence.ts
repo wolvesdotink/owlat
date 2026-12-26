@@ -14,7 +14,7 @@
  * Isolate-safe; not a Convex function.
  */
 
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { voidColdPitchVerdictsOfSender } from './arrival/coldPitch';

@@ -25,7 +25,7 @@
  * handle is better than a confident wrong one.
  */
 
-import { OWN_SEND_PROVIDER_KIND } from '@owlat/shared';
+import { OWN_SEND_PROVIDER_KIND } from '@owlat/shared/sendProviderCatalog';
 import type { ProviderEntry, SendRouteStrategyModule } from '../types';
 import { decideMixAssignment } from './mix';
 import type { MixArm } from './mix';

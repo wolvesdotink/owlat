@@ -33,7 +33,8 @@ import {
 	type BrandLogoAsset,
 	type BrandLogos,
 } from '@owlat/shared/brandKitBlocks';
-import { generateId, type EditorBlock } from '@owlat/shared';
+import { generateId } from '@owlat/shared/utils/id';
+import type { EditorBlock } from '@owlat/shared';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';

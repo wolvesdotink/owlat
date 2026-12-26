@@ -24,7 +24,7 @@
  */
 
 import { v } from 'convex/values';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { OWN_SENDING_DOMAIN_PROVIDER_KIND } from '../domains/providers';
 

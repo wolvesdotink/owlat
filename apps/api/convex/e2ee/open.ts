@@ -29,7 +29,7 @@ import * as openpgp from 'openpgp';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { extractArmoredCiphertext } from '@owlat/shared/secureMessage';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import {
 	inboundMessageArgs,
 	inboundReceiveResultValidator,

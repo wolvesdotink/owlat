@@ -34,7 +34,7 @@ import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { adminMutation, authedMutation, authedQuery } from '../lib/authedFunctions';
 import { assertFeatureEnabled } from '../lib/featureFlags';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { throwForbidden } from '../_utils/errors';
 import { fingerprintsEqual, normalizeFingerprint, reacceptObservedKey } from './pinning';
 import { loadRow, samePin, writeDiscoveredKey, writeMiss } from './recipientKeyTransitions';

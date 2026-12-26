@@ -15,7 +15,7 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import { SYNC_STAMP_REFRESH_MS, takeLiveSeedAccounts } from '../mail/external/accountShared';
 import { stopExternalAccountSync } from '../mail/external/accountTeardown';
-import { MAIL_ARRIVAL_TABLES } from '../schema/mailArrival';
+import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
 import { seedArrivalRows } from '../mail/arrival/__tests__/arrival.testlib';
 
 const sessionMocks = vi.hoisted(() => ({

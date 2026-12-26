@@ -29,7 +29,7 @@ import { internalMutation } from '../lib/writeFence';
 import { authedQuery } from '../lib/authedFunctions';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { getBetterAuthSession } from '../lib/sessionOrganization';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { resolveAllowedFromAddressesForCtx } from '../mail/identities';
 
 /**

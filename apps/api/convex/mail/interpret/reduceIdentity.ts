@@ -28,7 +28,7 @@ import { rowMatchesThreadRef, type ThreadRef } from '../../lib/validators/thread
 import { claimKeysOf, factLineage, itemLineage, type MemState } from './fold';
 import { factToMem, itemToMem } from './reduceState';
 import type { ReduceResult } from './reduceInput';
-import { MAX_INTERPRET_TRANSITIONS } from './schema';
+import { MAX_INTERPRET_TRANSITIONS } from './bounds';
 import { isWithdrawnItem } from './staleFence';
 
 /** Convex's array limit is 8192; the record stays below it. */

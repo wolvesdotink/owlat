@@ -45,7 +45,7 @@ import type {
 import { interpretationSourceKey } from '../../lib/validators/threadBrief';
 import { openMessageBody } from '../../lib/messageBody';
 import { utcDayKey } from '../../lib/clock';
-import { INTERPRET_EXTRACTOR_VERSION } from './schema';
+import { INTERPRET_EXTRACTOR_VERSION } from './bounds';
 import { loadBriefRow } from './briefRow';
 import { isPurgeActive } from './purgeActive';
 import { threadItemsWithStatus } from './itemReads';

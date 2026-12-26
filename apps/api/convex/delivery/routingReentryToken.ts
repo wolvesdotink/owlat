@@ -15,7 +15,7 @@
  * never leak into domain logic.
  */
 
-import { ROUTING_REENTRY_TOKEN_MAX_LENGTH } from '@owlat/shared';
+import { ROUTING_REENTRY_TOKEN_MAX_LENGTH } from '@owlat/shared/routingReentry';
 import { canonicalJson } from '@owlat/shared/canonicalJson';
 import { getOptional } from '../lib/env';
 import { base64UrlToBytes, bytesToBase64Url } from '../lib/bytes';

@@ -12,7 +12,7 @@ import {
 	type PluginAutonomyGateModule,
 } from '@owlat/plugin-kit';
 import { applyPluginUntrustedTextPolicy, applyRestrictOnlyGateResult } from '@owlat/plugin-host';
-import { isPlainObject } from '@owlat/shared';
+import { isPlainObject } from '@owlat/shared/utils/guards';
 import { internal } from '../../../_generated/api';
 import type { Doc, Id } from '../../../_generated/dataModel';
 import type { ActionCtx } from '../../../_generated/server';

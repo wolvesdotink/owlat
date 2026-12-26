@@ -12,7 +12,7 @@
 
 import { v } from 'convex/values';
 import { Resolver } from 'node:dns/promises';
-import { normalizeDomain } from '@owlat/shared';
+import { normalizeDomain } from '@owlat/shared/utils/normalizeDomain';
 import { internal } from '../_generated/api';
 import { authedAction } from '../lib/authedFunctions';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';

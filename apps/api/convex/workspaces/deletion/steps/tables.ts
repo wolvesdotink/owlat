@@ -6,14 +6,18 @@
 
 import { v } from 'convex/values';
 import { literalUnion } from '../../../lib/literalUnion';
-import { BRIEF_WIPE_TABLES, type BriefWipeTable } from '../../../schema/threadPurgeJobs';
-import { AI_ROUTING_TABLES, type AiRoutingTable } from '../../../schema/aiRouting';
-import { MAIL_ARRIVAL_TABLES, type MailArrivalTable } from '../../../schema/mailArrival';
-import { MCP_TABLES, type McpTable } from '../../../schema/mcp';
 import {
+	BRIEF_WIPE_TABLES,
+	type BriefWipeTable,
+	AI_ROUTING_TABLES,
+	type AiRoutingTable,
+	MAIL_ARRIVAL_TABLES,
+	type MailArrivalTable,
+	MCP_TABLES,
+	type McpTable,
 	MARKETING_NOTIFICATION_TABLES,
 	type MarketingNotificationTable,
-} from '../../../schema/marketingNotifications';
+} from '../../../lib/tableGroups';
 
 /**
  * Typed literal union of every table the wipe walks. The walker's `runStep`

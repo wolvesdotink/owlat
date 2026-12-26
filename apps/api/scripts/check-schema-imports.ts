@@ -5,7 +5,7 @@
  * import at runtime is loaded with them, so a validator that lives next to a
  * mutation drags that module, and `_generated/api` or the BetterAuth session
  * read behind it, into the schema's graph. That is an import cycle waiting to
- * happen. Three rules, walked over VALUE imports only (`import type` and
+ * happen. Five rules, walked over VALUE imports only (`import type` and
  * `export type` are erased and never followed):
  *
  *   1. The transitive closure of the schema never reaches `_generated/api`,
@@ -19,6 +19,13 @@
  *      `convex/*` and `@convex-dev/better-auth`. Every session check calls it,
  *      and a cold call evaluates its whole graph within one second of user
  *      time. Better Auth itself is several times the rest of that graph.
+ *   4. No module takes a value from the `@owlat/shared` index. Convex splits the
+ *      bundle by file, so one name from the index loads every shared module the
+ *      backend uses anywhere (the public suffix list among them), on every cold
+ *      start and once per module in a push, which the server cuts off after 4
+ *      seconds. `import type` is erased and stays free.
+ *   5. `lib/writeFence.ts` loads no table definition. It sits behind every
+ *      mutation builder, so what it loads is loaded by most of the backend.
  *
  * The rules live in `convex/CONVENTIONS.md` ("Validators").
  *
@@ -177,6 +184,32 @@ expectEmpty(
 	[...outsideComponent.map(([, chain]) => chain.join(' -> ')), ...componentPackages],
 	`${AUTH_COMPONENT_ADAPTER} loads more than its own folder, convex/* and ` +
 		'@convex-dev/better-auth. Every session check pays for that on a cold start:'
+);
+
+// Rule 4: shared names come from their own subpath.
+const SHARED_INDEX = '@owlat/shared';
+expectEmpty(
+	productionModules(convexRoot)
+		.map(rel)
+		.filter((file) =>
+			valueImportSpecifiers(stripComments(readFileSync(join(convexRoot, file), 'utf8'))).includes(
+				SHARED_INDEX
+			)
+		),
+	`value import from the '${SHARED_INDEX}' index. Import from the subpath that defines the ` +
+		`name ('${SHARED_INDEX}/address'), adding it to packages/shared/package.json if it is missing:`
+);
+
+// Rule 5: the write fence stays clear of the table definitions.
+const WRITE_FENCE = 'lib/writeFence.ts';
+const fenceClosure = existsSync(join(convexRoot, WRITE_FENCE))
+	? closure([WRITE_FENCE])
+	: new Map<string, string[]>();
+expectEmpty(
+	[...fenceClosure]
+		.filter(([module]) => module === 'schema.ts' || module.startsWith('schema/'))
+		.map(([, chain]) => chain.join(' -> ')),
+	`${WRITE_FENCE} loads table definitions. Keep table names in lib/tableGroups.ts:`
 );
 
 report(

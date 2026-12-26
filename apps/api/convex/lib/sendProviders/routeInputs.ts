@@ -16,7 +16,7 @@ import type { MutationCtx, QueryCtx } from '../../_generated/server';
 import { isSendProviderReady, providerKindConfigured } from './capability';
 import { isSendProviderKind, type SendProviderKind } from './types';
 import { getOptional } from '../env';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import {
 	isActionableDeliverabilitySignalSource,
 	isRouteStateFallbackActive,

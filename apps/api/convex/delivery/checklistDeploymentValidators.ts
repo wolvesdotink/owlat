@@ -1,11 +1,9 @@
 'use node';
 
 import { ADAPTIVE_WARMING_POLICY } from '@owlat/shared/warming';
-import {
-	SES_RELAY_PROOF_MAX_AGE_MS,
-	serializeDeliverabilityObservation,
-	type DeliverabilityCheckId,
-} from '@owlat/shared';
+import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
+import { serializeDeliverabilityObservation } from '@owlat/shared/deliverabilityDiagnostics';
+import type { DeliverabilityCheckId } from '@owlat/shared/deliverabilityChecklist';
 import {
 	isFallbackRelayEligible,
 	routeCarriesEnabledRelay,

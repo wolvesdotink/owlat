@@ -5,6 +5,7 @@
  * seven tables validates against the schema.
  */
 
+import { THREAD_BRIEF_TABLES } from '../../lib/tableGroups';
 import { convexTest } from 'convex-test';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +15,7 @@ import {
 	RESPONSE_STANCES,
 } from '@owlat/shared/threadBrief';
 import schema from '../../schema';
-import { THREAD_BRIEF_TABLES, threadBriefTables } from '../threadBrief';
+import { threadBriefTables } from '../threadBrief';
 import type { Id } from '../../_generated/dataModel';
 import {
 	modules,

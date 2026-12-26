@@ -1,5 +1,5 @@
 import { v } from 'convex/values';
-import { DELIVERABILITY_ALERT_RECIPIENT_LIMIT } from '@owlat/shared';
+import { DELIVERABILITY_ALERT_RECIPIENT_LIMIT } from '@owlat/shared/deliverabilityAlerts';
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery, type MutationCtx } from '../_generated/server';
