@@ -144,7 +144,12 @@ beforeEach(() => {
 	vi.stubGlobal('addRouteMiddleware', vi.fn());
 });
 
-afterEach(() => {
+afterEach(async () => {
+	// The page ends with the test. Its session storage holds a change back for a
+	// moment before it writes it to the keychain, which outlives the module
+	// reset: the write would land in the next test's keychain.
+	const { getActiveKeychainStorage } = await import('~/lib/desktop/keychainStorage');
+	getActiveKeychainStorage()?.retire();
 	delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
 });
 
