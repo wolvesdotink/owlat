@@ -458,6 +458,21 @@ describe.each([
 	});
 });
 
+it('keeps the canvas text open while a drag into it takes longer than the wait after a blur', async () => {
+	const { editor, save } = await ROUTES['canvas shortcut']('<p>one three</p>');
+	const source = outside({ 'text/plain': 'two' });
+	// The press took the focus from the text. Let that wait run out before the drop.
+	source.addEventListener('dragstart', () => {
+		vi.runOnlyPendingTimers();
+		vi.useRealTimers();
+	});
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	onTestFinished(() => void vi.useRealTimers());
+	await userEvent.dragAndDrop(source, editor, { targetPosition: pointAt(editor, [0, 4]) });
+	expect(document.activeElement).toBe(editor);
+	expect(await save()).toBe('<p>one two three</p>');
+});
+
 describe('a picture attached to the message', () => {
 	const shown = 'https://example.com/shown.png';
 	const mount = async (html: string) => {
