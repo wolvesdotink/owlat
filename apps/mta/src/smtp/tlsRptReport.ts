@@ -75,7 +75,7 @@ export interface TlsRptQueue {
 		jobId?: string;
 		orderMs?: number;
 	}): Promise<{ id: string }>;
-	getJob(jobId: string): Promise<unknown | null>;
+	getJob(jobId: string): Promise<unknown>;
 }
 
 // ─── Report Generation ──────────────────────────────────────────────

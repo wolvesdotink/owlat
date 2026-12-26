@@ -8,6 +8,7 @@ import {
 	parseIntakeReceipt,
 	reserveNewIntakeReceipt,
 } from '../routes/sendReceipt.js';
+import { isJobNotFound } from './jobNotFound.js';
 
 export interface ReconciledIntakeOptions {
 	groupId: string;
@@ -24,7 +25,8 @@ export interface ReconciledIntakeQueue {
 		orderMs?: number;
 		delay?: number;
 	}): Promise<unknown>;
-	getJob(jobId: string): Promise<unknown | null>;
+	/** Rejects for a job the queue does not hold. */
+	getJob(jobId: string): Promise<unknown>;
 }
 
 async function markAccepted(
@@ -62,8 +64,12 @@ async function isCommitted(
 		throw new Error('Intake receipt identity is bound to another message');
 	}
 	if (receipt.state === 'accepted') return true;
-	const queued = await queue.getJob(intakeReceiptId);
-	if (!queued) return false;
+	try {
+		await queue.getJob(intakeReceiptId);
+	} catch (error) {
+		if (isJobNotFound(error, intakeReceiptId)) return false;
+		throw error;
+	}
 	await markAccepted(redis, intakeReceiptId, messageId);
 	return true;
 }
@@ -89,6 +95,13 @@ export async function enqueueReconciledIntake(
 		}
 		const receipt = parseIntakeReceipt(await redis.get(intakeReceiptKey(intakeReceiptId)));
 		if (receipt?.state !== 'reserved' || receipt.messageId !== messageId) throw error;
+		// The worker refuses a job without its receipt, so a job queued now needs the
+		// whole horizon and not what an old reservation has left.
+		const isRenewed = await redis.pexpire(
+			intakeReceiptKey(intakeReceiptId),
+			GOVERNED_MTA_MAX_MESSAGE_AGE_MS
+		);
+		if (isRenewed !== 1) throw error;
 	}
 
 	try {
