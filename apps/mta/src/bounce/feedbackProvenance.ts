@@ -24,6 +24,7 @@ import { isVerpDigest, verpDigestOf } from '@owlat/shared/verp';
 import type { BounceAttempt } from './types.js';
 import type { EmailJob } from '../types.js';
 import { parseCampaignFromFeedbackId } from '../intelligence/campaignComplaintRate.js';
+import { recordSubmittedRecipient } from './lateFailure.js';
 import { TransientFeedbackProcessingError } from './transientFeedbackError.js';
 import { FEEDBACK_RECORD_RETENTION_SECONDS } from './signedToken.js';
 
@@ -63,13 +64,13 @@ function campaignIdOf(job: EmailJob): string | undefined {
 
 /**
  * Store what a late report about `job` needs, before the message leaves: the id
- * behind a digest in its return path for every message, and the provenance for
- * a governed send.
+ * behind a digest in its return path for every message, the provenance for a
+ * governed send, and the recipient of mail from a mail app.
  */
 export async function recordFeedbackProvenance(redis: Redis, job: EmailJob): Promise<void> {
 	const digest = verpDigestOf(job.messageId);
 	if (digest) await redis.setex(verpDigestKey(digest), FEEDBACK_TTL_SECONDS, job.messageId);
-	if (!job.deliveryDomain) return;
+	if (!job.deliveryDomain) return await recordSubmittedRecipient(redis, job);
 	const campaignId = campaignIdOf(job);
 	const record: FeedbackProvenance = {
 		messageId: job.messageId,

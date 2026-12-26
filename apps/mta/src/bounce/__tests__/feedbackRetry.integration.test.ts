@@ -167,6 +167,8 @@ describe('a late report about a message that is not a governed send', () => {
 	const DOCUMENT_ID = 'k17abcdefghjkmnpqrstvwxyz0123456';
 	const FORWARD_ID = `pb-fwd-${DOCUMENT_ID}-t0123456789abcdef`;
 	const HASH = '0123456789abcdef'.repeat(4);
+	/** The composer's Message-ID, which the API signs for a send through a relay. */
+	const RELAY_ID = '<0b8f7c1e-2222-4333-8444-555566667777@example.com>';
 	const DOMAIN = 'bounces.owlat.test';
 	let redis: InstanceType<typeof Redis>;
 
@@ -263,11 +265,26 @@ describe('a late report about a message that is not a governed send', () => {
 		]);
 	});
 
-	it('reports a forward the receiving server gave up on as failed, whatever its status', async () => {
-		await beforeSmtp(FORWARD_ID);
-		await receive(bounceMessage('failed', '4.4.7'), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
+	it.each([
+		['5.1.1', { bounceType: 'hard' }],
+		// The server gave up, but the address can work again: it must not be suppressed.
+		['4.4.7', { bounceType: 'soft' }],
+		['5.2.2', { bounceType: 'soft' }],
+		// Our identity was refused, not the address.
+		['5.7.26', { bounceType: 'hard', bounceCause: 'sender' }],
+	])('says what a final %s means for the address', async (status, expected) => {
+		const returnPath = buildLongVerpAddress(RELAY_ID, DOMAIN, VERP_KEY, Date.now());
+		await receive(bounceMessage('failed', status), returnPath);
 
-		expect(events()).toEqual([expect.objectContaining({ bounceType: 'hard', message: '4.4.7' })]);
+		expect(events()).toEqual([
+			{
+				event: 'bounced',
+				messageId: RELAY_ID,
+				...expected,
+				message: status,
+				timestamp: expect.any(Number),
+			},
+		]);
 	});
 
 	it('takes the status of the recipient that failed', async () => {
@@ -281,7 +298,7 @@ describe('a late report about a message that is not a governed send', () => {
 			.replace('Final-Recipient:', `${others.join('\r\n\r\n')}\r\n\r\nFinal-Recipient:`);
 		await receive(Buffer.from(report), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
 
-		expect(events()).toEqual([expect.objectContaining({ message: '5.1.1' })]);
+		expect(events()).toEqual([expect.objectContaining({ bounceType: 'hard', message: '5.1.1' })]);
 	});
 
 	it('takes the status of the part that says the delivery failed', async () => {
@@ -302,7 +319,52 @@ describe('a late report about a message that is not a governed send', () => {
 			);
 		await receive(Buffer.from(report), buildVerpAddress(FORWARD_ID, DOMAIN, VERP_KEY));
 
-		expect(events()).toEqual([expect.objectContaining({ message: '5.1.1' })]);
+		expect(events()).toEqual([expect.objectContaining({ bounceType: 'hard', message: '5.1.1' })]);
+	});
+
+	it('judges the recipient that failed, not the words or recipients around it', async () => {
+		const returnPath = buildLongVerpAddress(RELAY_ID, DOMAIN, VERP_KEY, Date.now());
+		const report = bounceMessage('failed', '4.4.7')
+			.toString()
+			.replace('(Failure)', 'about your spam complaint')
+			.replace(
+				'Final-Recipient:',
+				'Final-Recipient: rfc822; first@example.net\r\nAction: relayed\r\nStatus: 5.1.1\r\n\r\nFinal-Recipient:'
+			);
+		await receive(Buffer.from(report), returnPath);
+
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', bounceType: 'soft', message: '4.4.7' }),
+		]);
+	});
+
+	it('blames the sender for a refusal that mentions a spam complaint', async () => {
+		const returnPath = buildLongVerpAddress(RELAY_ID, DOMAIN, VERP_KEY, Date.now());
+		const report = bounceMessage('failed', '5.7.1')
+			.toString()
+			.replace(
+				'Status: 5.7.1',
+				'Status: 5.7.1\r\nDiagnostic-Code: smtp; 550 5.7.1 Blocked after a spam complaint'
+			);
+		await receive(Buffer.from(report), returnPath);
+
+		expect(events()).toEqual([
+			expect.objectContaining({ event: 'bounced', bounceCause: 'sender', message: '5.7.1' }),
+		]);
+	});
+
+	it('reports one failure when its reports arrive together', async () => {
+		const returnPath = buildLongVerpAddress(RELAY_ID, DOMAIN, VERP_KEY, Date.now());
+		const reports = [bounceMessage(), bounceMessage('failed', '4.4.7')];
+		const answers = await Promise.all(reports.map((report) => receive(report, returnPath)));
+
+		expect(events()).toHaveLength(1);
+		// The other server is asked to try again, and its report is dropped then.
+		expect(answers.filter((answer) => answer !== undefined)).toEqual([
+			expect.objectContaining({ code: 451 }),
+		]);
+		for (const report of reports) expect(await receive(report, returnPath)).toBeUndefined();
+		expect(events()).toHaveLength(1);
 	});
 
 	it('leaves a governed send with such an id to its delivery record', async () => {
@@ -375,16 +437,50 @@ describe('a late report about a message that is not a governed send', () => {
 	it.each([
 		['personal mail', `pb-${DOCUMENT_ID}-0`],
 		['a vacation reply', `pb-vac-${DOCUMENT_ID}-r`],
-		['a submission from a mailbox', `pb-smtp-${DOCUMENT_ID}-${HASH}`],
 		['a submission with a credential', `smtp-${HASH}`],
-		['a return-path probe', 'rp-probe.0b8f7c1e-2222-4333-8444-555566667777'],
-	])('reports nothing about %s', async (_kind, messageId) => {
+	])('reports the bounce of %s once, and no complaint', async (_kind, messageId) => {
 		await beforeSmtp(messageId);
 		const returnPath = buildVerpAddress(messageId, DOMAIN, VERP_KEY);
 
-		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(bounceMessage('delayed', '4.4.1'), returnPath)).toBeUndefined();
 		expect(await receive(arfMessage(returnPath), 'fbl@owlat.test')).toBeUndefined();
 		expect(events()).toEqual([]);
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(events()).toEqual([
+			{
+				event: 'bounced',
+				messageId,
+				bounceType: 'hard',
+				message: '5.1.1',
+				timestamp: expect.any(Number),
+			},
+		]);
+	});
+
+	it('names the recipient of mail from a mail app, whom only the MTA knows', async () => {
+		const messageId = `pb-smtp-${DOCUMENT_ID}-${HASH}`;
+		await beforeSmtp(messageId);
+		const report = bounceMessage().toString().replaceAll(RECIPIENT, 'someone-else@example.org');
+		await receive(Buffer.from(report), buildVerpAddress(messageId, DOMAIN, VERP_KEY));
+
+		expect(events()).toEqual([expect.objectContaining({ messageId, recipient: RECIPIENT })]);
+	});
+
+	it.each([
+		['a send', RELAY_ID],
+		['a return-path probe', 'rp-probe.0b8f7c1e-2222-4333-8444-555566667777'],
+	])('reports the bounce of %s that left through a relay', async (_kind, messageId) => {
+		// The API signed the address, so nothing about the message is stored here.
+		const returnPath = buildLongVerpAddress(messageId, DOMAIN, VERP_KEY, Date.now());
+		const forged = returnPath.replace(/.{14}@/, 'AAAAAAAAAAAAAA@');
+
+		expect(await receive(bounceMessage(), forged)).toBeUndefined();
+		expect(events()).toEqual([]);
+
+		expect(await receive(bounceMessage(), returnPath)).toBeUndefined();
+		expect(events()).toEqual([expect.objectContaining({ event: 'bounced', messageId })]);
 	});
 
 	it('counts the bounce as unattributed when nothing is stored for the digest', async () => {

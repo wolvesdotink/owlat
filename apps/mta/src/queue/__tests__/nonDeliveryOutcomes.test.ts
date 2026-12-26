@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Redis from 'ioredis-mock';
 import type { ReservedJob } from 'groupmq';
 import type IORedis from 'ioredis';
+import { submittedMessageIdPrefix } from '@owlat/shared/submittedMessageId';
 import { createTestConfig } from '../../__tests__/helpers/fixtures.js';
 import type { EmailJob } from '../../types.js';
 import {
@@ -9,6 +10,7 @@ import {
 	WEBHOOK_DLQ_CREATED_KEY,
 	WEBHOOK_DLQ_PROTECTED_KEY,
 } from '../../webhooks/dlq.js';
+import { submissionRecipientJobId } from '../../smtp/submissionIdentity.js';
 import { emitExpiredBounce, handleDrop } from '../nonDeliveryOutcomes.js';
 
 vi.mock('../../monitoring/logger.js', () => ({
@@ -89,6 +91,22 @@ describe('emitExpiredBounce', () => {
 			message: `Message expired after ${config.maxMessageAgeMs}ms without delivery`,
 			timestamp: FIRST_ENQUEUED_AT + config.maxMessageAgeMs,
 		});
+	});
+
+	it('names the recipient of mail from a mail app', async () => {
+		const deps = { redis: redis as unknown as IORedis, config: createTestConfig() };
+		const job = retainedJob();
+		job.data.messageId = submissionRecipientJobId(
+			submittedMessageIdPrefix('k17abcdefghjkmnpqrstvwxyz0123456'),
+			'fingerprint',
+			job.data.to
+		);
+
+		await emitExpiredBounce(job, deps, 'example.com', 'other', 1, 'deferred');
+
+		const [id] = await redis.smembers(WEBHOOK_DLQ_PROTECTED_KEY);
+		const entry = await getEntry(redis as unknown as IORedis, id!);
+		expect(entry?.event).toMatchObject({ event: 'bounced', recipient: 'user@example.com' });
 	});
 
 	it('reports no negative age for a message that was queued after its deadline', async () => {

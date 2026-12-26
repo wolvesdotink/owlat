@@ -271,6 +271,8 @@ export type InboundEvent =
 			/** `sender`: the receiver refused our identity; the address is not blocklisted. */
 			bounceCause?: BounceCause;
 			bounceMessage?: string;
+			/** Only for mail from a mail app, of which no row here knows it. */
+			recipient?: string;
 			providerType?: string;
 			deliveryDomain?: DeliveryDomain;
 			outsideSendingScope?: OutsideSendingScope;

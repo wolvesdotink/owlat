@@ -114,7 +114,9 @@ export interface MtaWebhookEventFields<P extends MtaWebhookPayloads = MtaWebhook
 	 * Complained/bounced recipient address. Carried on `complained` events
 	 * extracted from an ARF feedback-report part (RFC 5965 §3.2) when no
 	 * original Message-ID is recoverable, so Convex can suppress the
-	 * complainer by email instead of dropping the complaint.
+	 * complainer by email instead of dropping the complaint. On `bounced` and
+	 * `failed` events only for mail submitted from a mail app, whose recipient
+	 * Convex has no record of.
 	 */
 	recipient?: string;
 	organizationId?: string;

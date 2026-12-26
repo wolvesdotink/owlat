@@ -2191,7 +2191,7 @@ import type * as webhooks_events_registry from "../webhooks/events/registry.js";
 import type * as webhooks_events_sendIdentity from "../webhooks/events/sendIdentity.js";
 import type * as webhooks_events_test_index from "../webhooks/events/test/index.js";
 import type * as webhooks_events_topicUnsubscribed_index from "../webhooks/events/topicUnsubscribed/index.js";
-import type * as webhooks_forwardFailureDispatch from "../webhooks/forwardFailureDispatch.js";
+import type * as webhooks_failureNoticeDispatch from "../webhooks/failureNoticeDispatch.js";
 import type * as webhooks_githubHttp from "../webhooks/githubHttp.js";
 import type * as webhooks_inboundEventClaims from "../webhooks/inboundEventClaims.js";
 import type * as webhooks_inboundHttp from "../webhooks/inboundHttp.js";
@@ -4503,7 +4503,7 @@ declare const fullApi: ApiFromModules<{
 	"webhooks/events/sendIdentity": typeof webhooks_events_sendIdentity;
 	"webhooks/events/test/index": typeof webhooks_events_test_index;
 	"webhooks/events/topicUnsubscribed/index": typeof webhooks_events_topicUnsubscribed_index;
-	"webhooks/forwardFailureDispatch": typeof webhooks_forwardFailureDispatch;
+	"webhooks/failureNoticeDispatch": typeof webhooks_failureNoticeDispatch;
 	"webhooks/githubHttp": typeof webhooks_githubHttp;
 	"webhooks/inboundEventClaims": typeof webhooks_inboundEventClaims;
 	"webhooks/inboundHttp": typeof webhooks_inboundHttp;

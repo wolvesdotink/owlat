@@ -4,6 +4,10 @@
  * team inbox the whole team does: each of them may be waiting for that mail to
  * be handled elsewhere. The sender of the message is never told.
  *
+ * Mail submitted from a mail app gets the same notice. Nothing else could tell
+ * its sender: the app hears only that Owlat took the message, and Owlat stores
+ * no copy of its own to show the failure on.
+ *
  * It is filed straight into the inbox, like the daily brief
  * (`briefEmail.ts`), and not sent: the usual reason is an MTA that takes no
  * mail, which an email about it would need too. Filing also skips the
@@ -34,25 +38,36 @@ export type ForwardFailureReason =
 	| 'uncertain'
 	| 'suppressed';
 
-export interface ForwardFailure {
+/** A failed message from a mail app, of which only the recipient is known here. */
+export interface SubmissionFailure {
 	target: string;
 	reason: ForwardFailureReason;
 	/** What the MTA or the receiving server answered. */
 	detail?: string;
+}
+
+export interface ForwardFailure extends SubmissionFailure {
 	fromAddress: string;
 	subject: string;
 	/** When the message was first forwarded, right after it arrived. */
 	since: number;
 }
 
-interface FailureCopy {
+interface Heading {
 	subject: (target: string) => string;
 	intro: (target: string) => string;
+}
+
+interface KindCopy extends Heading {
 	/** Subject and intro when the message may have arrived. */
-	uncertain: { subject: (target: string) => string; intro: (target: string) => string };
+	uncertain: Heading;
+	advice: string;
+}
+
+interface FailureCopy extends KindCopy {
 	message: (failure: { subject: string; from: string; at: string }) => string;
 	reason: Record<ForwardFailureReason, (detail: string) => string>;
-	advice: string;
+	submission: KindCopy;
 }
 
 const COPY: Record<AppLocale, FailureCopy> = {
@@ -77,6 +92,16 @@ const COPY: Record<AppLocale, FailureCopy> = {
 		},
 		advice:
 			'The message is still in this mailbox and you can forward it yourself. Other messages may be missing at this address too: you get this notice at most once a day for each address.',
+		submission: {
+			subject: (target) => `Not delivered to ${target}`,
+			intro: (target) => `A message sent from a mail app to ${target} did not arrive.`,
+			uncertain: {
+				subject: (target) => `Perhaps not delivered to ${target}`,
+				intro: (target) => `A message sent from a mail app to ${target} may not have arrived.`,
+			},
+			advice:
+				'Look for the message in the Sent folder of the mail app if you want to send it again. Other messages to this address may be missing too: you get this notice at most once a day for each address.',
+		},
 	},
 	de: {
 		subject: (target) => `Nicht weitergeleitet an ${target}`,
@@ -100,30 +125,48 @@ const COPY: Record<AppLocale, FailureCopy> = {
 		},
 		advice:
 			'Die Nachricht liegt weiter in diesem Postfach, und du kannst sie selbst weiterleiten. An dieser Adresse können auch andere Nachrichten fehlen: Du bekommst diesen Hinweis pro Adresse höchstens einmal am Tag.',
+		submission: {
+			subject: (target) => `Nicht zugestellt an ${target}`,
+			intro: (target) =>
+				`Eine Nachricht, die aus einer Mail-App an ${target} ging, ist nicht angekommen.`,
+			uncertain: {
+				subject: (target) => `Vielleicht nicht zugestellt an ${target}`,
+				intro: (target) =>
+					`Eine Nachricht, die aus einer Mail-App an ${target} ging, ist vielleicht nicht angekommen.`,
+			},
+			advice:
+				'Wenn du sie noch einmal senden möchtest, such sie im Ordner „Gesendet“ der Mail-App. An diese Adresse können auch andere Nachrichten fehlen: Du bekommst diesen Hinweis pro Adresse höchstens einmal am Tag.',
+		},
 	},
 };
 
 /** Subject, text and HTML of the notice, in the language of the mailbox owner. */
 export function forwardFailureNotice(
-	failure: ForwardFailure,
+	failure: ForwardFailure | SubmissionFailure,
 	storedLocale: string | null
 ): { subject: string; bodyText: string; bodyHtml: string } {
 	const locale = systemEmailLocale(storedLocale ?? undefined);
 	const copy = COPY[locale];
-	const heading = failure.reason === 'uncertain' ? copy.uncertain : copy;
+	const isForward = 'subject' in failure;
+	const kind = isForward ? copy : copy.submission;
+	const heading = failure.reason === 'uncertain' ? kind.uncertain : kind;
 	const lines = [
 		heading.intro(failure.target),
-		copy.message({
-			subject: failure.subject,
-			from: failure.fromAddress,
-			at: new Date(failure.since).toLocaleString(systemEmailBcp47(locale), {
-				dateStyle: 'long',
-				timeStyle: 'short',
-				timeZone: 'UTC',
-			}),
-		}),
+		...(isForward
+			? [
+					copy.message({
+						subject: failure.subject,
+						from: failure.fromAddress,
+						at: new Date(failure.since).toLocaleString(systemEmailBcp47(locale), {
+							dateStyle: 'long',
+							timeStyle: 'short',
+							timeZone: 'UTC',
+						}),
+					}),
+				]
+			: []),
 		copy.reason[failure.reason](failure.detail || '–'),
-		copy.advice,
+		kind.advice,
 	];
 	return {
 		subject: heading.subject(failure.target),
@@ -192,6 +235,19 @@ export const loadForwarded = internalQuery({
 	},
 });
 
+/** The mailbox a mail app sent from, or null when it is gone. */
+export const loadSubmitter = internalQuery({
+	args: { mailboxId: v.string() },
+	handler: async (
+		ctx,
+		args
+	): Promise<{ mailboxId: Id<'mailboxes'>; mailboxAddress: string } | null> => {
+		const mailboxId = ctx.db.normalizeId('mailboxes', args.mailboxId);
+		const mailbox = mailboxId && (await ctx.db.get(mailboxId));
+		return mailbox ? { mailboxId: mailbox._id, mailboxAddress: mailbox.address } : null;
+	},
+});
+
 /**
  * File a rendered notice into the mailbox's inbox, at most once a day for each
  * address: a day without a mail server fails every forward of the mailbox.
@@ -200,6 +256,7 @@ export const loadForwarded = internalQuery({
 export const file = internalMutation({
 	args: {
 		mailboxId: v.id('mailboxes'),
+		/** What the daily limit counts by: the address, and the kind of message. */
 		target: v.string(),
 		rawStorageId: v.id('_storage'),
 		rawSize: v.number(),

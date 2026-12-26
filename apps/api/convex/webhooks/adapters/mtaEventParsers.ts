@@ -137,6 +137,7 @@ export const MTA_EVENT_PARSERS = {
 			bounceType: payload.bounceType === 'hard' ? 'hard' : 'soft',
 			...(payload.bounceCause ? { bounceCause: payload.bounceCause } : {}),
 			...(payload.message ? { bounceMessage: payload.message } : {}),
+			...(payload.recipient ? { recipient: payload.recipient } : {}),
 			...(payload.deliveryDomain ? { deliveryDomain: payload.deliveryDomain } : {}),
 			providerType: 'mta',
 		};
@@ -159,6 +160,7 @@ export const MTA_EVENT_PARSERS = {
 			at: payload.timestamp ?? Date.now(),
 			errorMessage: payload.message ?? 'Delivery failed (ambiguous post-DATA drop)',
 			errorCode,
+			...(payload.recipient ? { recipient: payload.recipient } : {}),
 			...(payload.deliveryDomain ? { deliveryDomain: payload.deliveryDomain } : {}),
 			providerType: 'mta',
 		};

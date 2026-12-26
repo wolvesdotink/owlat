@@ -270,6 +270,29 @@ describe('reduce(delivered)', () => {
 	});
 });
 
+describe('the recipient of a refused message', () => {
+	it.each([
+		['only the MTA knows it for mail from a mail app', `pb-smtp-k17abc-${'0a'.repeat(32)}`, true],
+		['Convex has it for personal mail', 'pb-k17abc-0', false],
+	])('%s', (_why, messageId, isNamed) => {
+		const refused: DispatchOutcome = {
+			kind: 'hard_bounce',
+			smtpCode: 550,
+			error: 'User unknown',
+			enhancedCode: '5.1.1',
+			classification: classifySmtpResponse(550, 'User unknown', '5.1.1'),
+		};
+		const job = makeJob({ messageId });
+		const { effects } = reduce(refused, makeCtx({ job }));
+		const naming = effects.flatMap((effect) =>
+			effect.kind === 'notify_convex' && effect.event.recipient !== undefined
+				? [[effect.event.event, effect.event.recipient]]
+				: []
+		);
+		expect(naming).toEqual(isNamed ? [['bounced', job.to]] : []);
+	});
+});
+
 describe('reduce(hard_bounce)', () => {
 	const outcome: DispatchOutcome = {
 		kind: 'hard_bounce',

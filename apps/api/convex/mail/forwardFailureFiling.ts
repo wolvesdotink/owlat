@@ -7,12 +7,16 @@ import type { ActionCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { storeSealedBlob } from '../lib/sealedBlob';
-import { forwardFailureNotice, type ForwardFailure } from './forwardFailure';
+import {
+	forwardFailureNotice,
+	type ForwardFailure,
+	type SubmissionFailure,
+} from './forwardFailure';
 
 /** At most once a day for each address. Rejects when the notice could not be filed. */
 export async function fileForwardFailure(
 	ctx: ActionCtx,
-	failure: ForwardFailure & {
+	failure: (ForwardFailure | SubmissionFailure) & {
 		mailboxId: Id<'mailboxes'>;
 		mailboxAddress: string;
 	}
@@ -33,7 +37,7 @@ export async function fileForwardFailure(
 	// checkpoint: one failed forward's notice stands on its own.
 	const isFiled = await ctx.runMutation(internal.mail.forwardFailure.file, {
 		mailboxId,
-		target,
+		target: 'subject' in failure ? target : `mail-app:${target}`,
 		rawStorageId,
 		rawSize: raw.length,
 		rfc822MessageId,

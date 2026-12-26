@@ -9,12 +9,7 @@ import {
 	type ComplaintDedupReservation,
 } from './fblProcessor.js';
 import { attachFeedbackProvenance } from './feedbackProvenance.js';
-import {
-	failedForwardOf,
-	forwardFailed,
-	isForwardReported,
-	markForwardReported,
-} from './forwardFailure.js';
+import { lateFailureEffects, lateFailureOf, reserveLateFailure } from './lateFailure.js';
 import { reduce } from './outcome.js';
 import { logAttempt } from './serverHelpers.js';
 import { TransientFeedbackProcessingError } from './transientFeedbackError.js';
@@ -25,24 +20,30 @@ export async function processBounceAttempt(
 	attempt: BounceAttempt,
 	ctx: BasePhaseCtx
 ): Promise<void> {
-	const reservation = attempt.kind === 'fbl' ? attempt.dedupReservation : undefined;
+	let reservation = attempt.kind === 'fbl' ? attempt.dedupReservation : undefined;
 	try {
 		const attributedAttempt = await attachFeedbackProvenance(deps.redis, attempt);
 		logAttempt(attributedAttempt, ctx.parsed);
-		const forward = failedForwardOf(attributedAttempt);
-		if (forward && (await isForwardReported(deps.redis, forward))) return;
+		const lateFailure = lateFailureOf(attributedAttempt);
+		if (lateFailure) {
+			const dedup = await reserveLateFailure(deps.redis, lateFailure);
+			if (dedup.kind === 'completed') return;
+			reservation = dedup.reservation;
+		}
+		const held = reservation;
 		await applyEffects(
-			forward ? [forwardFailed(forward)] : reduce(attributedAttempt, ctx).effects,
+			lateFailure
+				? await lateFailureEffects(deps.redis, lateFailure)
+				: reduce(attributedAttempt, ctx).effects,
 			deps,
-			reservation
+			held
 				? {
 						runSecondary: (effectIdentity, apply) =>
-							runComplaintEffect(deps.redis, reservation, effectIdentity, apply),
+							runComplaintEffect(deps.redis, held, effectIdentity, apply),
 					}
 				: undefined
 		);
-		if (forward) await markForwardReported(deps.redis, forward);
-		if (reservation) await completeComplaint(deps.redis, reservation);
+		if (held) await completeComplaint(deps.redis, held);
 	} catch (error) {
 		if (reservation && error instanceof TransientFeedbackProcessingError) {
 			await releaseReservation(deps, reservation);
@@ -65,6 +66,6 @@ async function releaseReservation(
 	reservation: ComplaintDedupReservation
 ): Promise<void> {
 	await releaseComplaint(deps.redis, reservation).catch((error) =>
-		logger.error({ err: error }, 'Failed to release FBL deduplication reservation')
+		logger.error({ err: error }, 'Failed to release feedback deduplication reservation')
 	);
 }

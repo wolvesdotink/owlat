@@ -8,6 +8,7 @@ import type { SmtpHandlerResult } from '@owlat/smtp-listener';
 import { parseMessage } from '@owlat/mail-message';
 import { escapeHtml } from '@owlat/shared/html';
 import { emailDomain } from '@owlat/shared/spfAlignment';
+import { submittedMessageIdPrefix } from '@owlat/shared/submittedMessageId';
 import type { EmailJob } from '../types.js';
 import { buildGroupKey, extractDomain } from '../queue/groups.js';
 import { isIntakeFull } from '../queue/intakeLimit.js';
@@ -168,7 +169,9 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 
 			// Postbox-prefixed messageId so the bounce/sent webhook can look the
 			// row back up — same convention as the webmail dispatch path.
-			const prefix = authData.postbox ? `pb-smtp-${authData.postbox.mailboxId}` : 'smtp';
+			const prefix = authData.postbox
+				? submittedMessageIdPrefix(authData.postbox.mailboxId)
+				: 'smtp';
 			const intakes: { to: string; messageId: string; isCommitted: boolean }[] = [];
 			for (const to of recipients) {
 				const messageId = submissionRecipientJobId(prefix, identity.fingerprint, to);

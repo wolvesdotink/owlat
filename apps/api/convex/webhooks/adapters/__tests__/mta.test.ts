@@ -275,6 +275,19 @@ describe('mtaAdapter.parseEvent', () => {
 		expect(event?.kind).not.toBe('email.bounced');
 	});
 
+	it.each(['bounced', 'failed'])('keeps the recipient a %s event names', (event) => {
+		const payload = {
+			event,
+			messageId: `pb-smtp-k17abc-${'0a'.repeat(32)}`,
+			recipient: 'pia@example.net',
+			timestamp: 1700000000000,
+		};
+		expect(mtaAdapter.parseEvent(JSON.stringify(payload))).toMatchObject({
+			kind: `email.${event}`,
+			recipient: 'pia@example.net',
+		});
+	});
+
 	it('parses a mailed unsubscribe into the message it names', () => {
 		const event = mtaAdapter.parseEvent(
 			JSON.stringify({

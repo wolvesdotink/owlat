@@ -68,8 +68,8 @@ function applyFeedbackProvenancePolicy(
 	// Direct reducer tests and legacy callers predate persisted provenance. The
 	// live SMTP path always sets an explicit value via attachFeedbackProvenance.
 	if (!feedback.feedbackProvenance) return reduction;
-	// Unknown provenance never suppresses or trains anything; it is only counted,
-	// so a feedback loop that delivers complaints we cannot attribute is visible.
+	// Unknown provenance never suppresses or trains anything here. A complaint is
+	// counted to make its feedback loop visible; `lateFailure.ts` takes final bounces.
 	if (feedback.feedbackProvenance === 'unknown') {
 		return attempt.kind === 'fbl'
 			? {

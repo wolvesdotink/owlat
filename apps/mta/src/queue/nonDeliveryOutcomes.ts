@@ -22,6 +22,7 @@ import type { DispatchEffect } from '../dispatch/effects.js';
 import { applyEffects } from '../dispatch/effects.js';
 import type { PipelineResult } from '../dispatch/pipeline.js';
 import type { BasePhaseCtx } from '../dispatch/types.js';
+import { submittedRecipient } from '../bounce/lateFailure.js';
 import { logger } from '../monitoring/logger.js';
 import { messageExpiresAt } from './deferPolicy.js';
 import { releaseJobContent } from './contentStore.js';
@@ -78,6 +79,7 @@ export async function emitExpiredBounce(
 			event: {
 				event: 'bounced',
 				messageId: data.messageId,
+				...submittedRecipient(data),
 				organizationId: data.organizationId,
 				deliveryDomain: data.deliveryDomain,
 				...(data.correlationId ? { correlationId: data.correlationId } : {}),
@@ -148,6 +150,7 @@ export async function emitRunawayDeferBounce(
 			event: {
 				event: 'bounced',
 				messageId: data.messageId,
+				...submittedRecipient(data),
 				organizationId: data.organizationId,
 				deliveryDomain: data.deliveryDomain,
 				...(data.correlationId ? { correlationId: data.correlationId } : {}),
@@ -231,6 +234,7 @@ export async function handleDrop(
 		event: {
 			event: 'failed',
 			messageId: job.messageId,
+			...submittedRecipient(job),
 			organizationId: job.organizationId,
 			deliveryDomain: job.deliveryDomain,
 			...(job.correlationId ? { correlationId: job.correlationId } : {}),
@@ -280,6 +284,7 @@ export async function emitContentMissing(
 				event: {
 					event: 'failed',
 					messageId: data.messageId,
+					...submittedRecipient(data),
 					organizationId: data.organizationId,
 					deliveryDomain: data.deliveryDomain,
 					...(data.correlationId ? { correlationId: data.correlationId } : {}),
