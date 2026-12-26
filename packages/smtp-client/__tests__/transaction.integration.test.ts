@@ -23,7 +23,7 @@ import type { AddressInfo } from 'node:net';
 
 import { SmtpConnection } from '../src/connection';
 import { authenticate, sendEnvelope, sendMessage, verify } from '../src/transaction';
-import { isSmtpError, isSmtpAbortError } from '../src/errors';
+import { isSmtpError, isSmtpAbortError, type SmtpError } from '../src/errors';
 import { VALID_CERT, VALID_KEY } from './certFixtures';
 
 interface RunningServer {
@@ -709,6 +709,62 @@ describe('transaction layer — verify() and AUTH LOGIN', () => {
 		if (isSmtpError(caught)) {
 			expect(caught.phase).toBe('auth');
 			expect(caught.replyCode).toBe(504);
+			expect(caught.message).toBe('AUTH rejected with 504: unrecognized authentication type');
 		}
 	});
+
+	it('quotes the reply of a refused AUTH PLAIN, over all its lines', async () => {
+		const caught = await refusedLogin(
+			'AUTH PLAIN',
+			() => '451-Authentication failed:\r\n451 Maximum credits exceeded\r\n'
+		);
+		expect(caught.replyCode).toBe(451);
+		expect(caught.message).toBe(
+			'AUTH rejected with 451: Authentication failed:\nMaximum credits exceeded'
+		);
+	});
+
+	it.each([
+		['the token of AUTH PLAIN', (line: string) => `501 bad command: ${line}\r\n`],
+		['the token in capitals', (line: string) => `501 BAD COMMAND: ${line.toUpperCase()}\r\n`],
+		['the bare password', () => '535 5.7.8 wrong password l0ginpass\r\n'],
+	])('leaves out a reply that repeats %s', async (_what, answer) => {
+		const caught = await refusedLogin('AUTH PLAIN', answer);
+		expect(caught.phase).toBe('auth');
+		expect(caught.message).toBe(`AUTH rejected with ${caught.replyCode}`);
+	});
+
+	it('leaves out a reply that repeats the password line of AUTH LOGIN', async () => {
+		const caught = await refusedLogin('AUTH LOGIN', (line) =>
+			line === 'AUTH LOGIN' || line === Buffer.from('loginuser').toString('base64')
+				? '334 go on\r\n'
+				: `535 not accepted: ${line}\r\n`
+		);
+		expect(caught.message).toBe('AUTH rejected with 535');
+	});
 });
+
+/** The error of a password login that the peer answers with `answer`. */
+async function refusedLogin(
+	mechanism: 'AUTH PLAIN' | 'AUTH LOGIN',
+	answer: (line: string) => string
+): Promise<SmtpError> {
+	const port = await startRawServer('220 raw ready\r\n', (line) =>
+		/^EHLO/i.test(line) ? `250-raw greets you\r\n250 ${mechanism}\r\n` : answer(line)
+	);
+	const conn = await SmtpConnection.connect({
+		host: '127.0.0.1',
+		port,
+		ehloName: 'client.test',
+		tlsMode: 'none',
+	});
+	try {
+		await authenticate(conn, { username: 'loginuser', password: 'l0ginpass' });
+	} catch (err) {
+		if (isSmtpError(err)) return err;
+		throw err;
+	} finally {
+		conn.close();
+	}
+	throw new Error('the login was accepted');
+}

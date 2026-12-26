@@ -280,7 +280,10 @@ async function sendViaRelay(
 
 		return sent({ success: true, id: composed.messageId });
 	} catch (error) {
-		const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+		// A relay may wrap its reply in the middle of a phrase, and the client joins
+		// the lines with newlines.
+		const errorMessage =
+			error instanceof Error ? error.message.replace(/\s+/g, ' ') : 'Unknown error';
 
 		// A structured SmtpError carries the protocol phase + reply code — the
 		// only inputs the retry-vs-terminal decision is allowed to read.

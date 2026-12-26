@@ -185,6 +185,7 @@ describe('transaction layer — SASL XOAUTH2 (X4)', () => {
 			// A transient failure carries no terminal-account discriminant; replyCode-based
 			// classification governs retryability, exactly as PLAIN/LOGIN do.
 			expect(caught.authCause).toBeUndefined();
+			expect(caught.message).toBe('XOAUTH2 rejected with 454: temporary authentication failure');
 		}
 	});
 
@@ -226,6 +227,7 @@ describe('transaction layer — SASL XOAUTH2 (X4)', () => {
 			// The distinguishing discriminant: a refresh may fix this. Classifiers act
 			// on `.authCause`, never on the log string (W7).
 			expect(caught.authCause).toBe('token-expired');
+			expect(caught.message).toBe('XOAUTH2 rejected (token-expired) with 535: bad token');
 		}
 		// The mandatory empty continuation reached the wire, so the socket was left in
 		// a defined state rather than desynced.
@@ -297,6 +299,20 @@ describe('transaction layer — SASL XOAUTH2 (X4)', () => {
 		if (isSmtpError(caught)) {
 			expect(caught.authCause).toBe('credentials-rejected');
 		}
+	});
+
+	it.each([
+		['the initial response', (line: string) => `501 bad command: ${line}\r\n`],
+		['the bare token', () => '535 5.7.8 unknown token ya29.TOKEN\r\n'],
+	])('leaves out a reply that repeats %s', async (_what, answer) => {
+		const port = await startRawServer('220 raw ready\r\n', (line) =>
+			/^EHLO/i.test(line) ? '250-raw greets you\r\n250 AUTH XOAUTH2\r\n' : answer(line)
+		);
+		const conn = await connectPlain(port);
+		await expect(
+			authenticate(conn, { username: 'user@example.com', accessToken: 'ya29.TOKEN' })
+		).rejects.toThrow(/^XOAUTH2 rejected with 5\d\d$/);
+		conn.close();
 	});
 
 	// A caller mismatch (XOAUTH2 offered, but only a password supplied) fails closed.

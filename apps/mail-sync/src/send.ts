@@ -124,7 +124,7 @@ const GRAPH_SEND_TIMEOUT_MS = 60_000;
 /**
  * Exchange Online's answer to SMTP AUTH on a mailbox or tenant that turned it
  * off: `535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is
- * disabled for the Tenant`. The client keeps the enhanced code, not the text.
+ * disabled for the Tenant`. The enhanced code decides, not the text.
  * Exchange also uses 5.7.139 for a few other sign-in refusals; for each of them
  * Graph is still the path that can work, and a Graph refusal is what is
  * reported then.
