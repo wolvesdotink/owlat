@@ -21,21 +21,21 @@ vi.mock('../../scaling/degradation.js', async () => {
 	const actual = await vi.importActual('../../scaling/degradation.js');
 	return {
 		...actual,
-		checkSystemHealth: vi
-			.fn()
-			.mockResolvedValue({ redisHealthy: true, backpressure: false, allIpsBlocked: false }),
+		checkSystemHealth: vi.fn().mockResolvedValue({ redisHealthy: true, allIpsBlocked: false }),
 	};
 });
 
 const { createSendHandler } = await import('../send.js');
 
 interface FakeQueue {
+	getWaitingCount: () => Promise<number>;
 	add: ReturnType<typeof vi.fn>;
 }
 
 function fakeQueue(): FakeQueue {
 	return {
 		add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }),
+		getWaitingCount: async () => 0,
 	};
 }
 

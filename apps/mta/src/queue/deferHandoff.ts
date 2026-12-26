@@ -4,6 +4,7 @@ import type Redis from 'ioredis';
 import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import { isRecord } from '@owlat/shared/utils/guards';
 import type { EmailJob } from '../types.js';
+import { retryOrderMs } from './mailClass.js';
 
 interface DeferredHandoffReceipt {
 	state: 'reserved' | 'accepted';
@@ -176,6 +177,7 @@ async function enqueueExactSuccessor(
 	await queue.add({
 		groupId: receipt.groupId,
 		data: { ...job, deferChainId: chainId, deferHandoffId: receipt.successorJobId },
+		orderMs: retryOrderMs(job, receipt.delay),
 		delay: receipt.delay,
 		jobId: receipt.successorJobId,
 	});
@@ -223,6 +225,7 @@ async function resumePreChainHandoff(
 		await queue.add({
 			groupId: receipt.groupId,
 			data: { ...job, deferHandoffId: receipt.successorJobId },
+			orderMs: retryOrderMs(job, receipt.delay),
 			delay: receipt.delay,
 			jobId: receipt.successorJobId,
 		});

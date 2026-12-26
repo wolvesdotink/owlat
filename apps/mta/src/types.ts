@@ -72,9 +72,10 @@ export interface EmailJob {
 	ipPool: IpPoolType;
 	/**
 	 * Queue lane, set by the MTA from the authenticated intake (never read from
-	 * the request body). `postbox` gives person-to-person mail its own GroupMQ
-	 * group per domain; absent means the shared `{ipPool}:{domain}` group. It is
-	 * carried on the job so a defer re-enqueue lands back on the same lane.
+	 * the request body). `postbox` and `system` give that mail its own GroupMQ
+	 * group per domain; `transactional` and `bulk` mark governed mail on the other
+	 * type's pool; absent means the shared `{ipPool}:{domain}` group. It is carried
+	 * on the job so a defer re-enqueue lands back on the same lane.
 	 */
 	queueLane?: QueueLane;
 	/** Organization ID for circuit breaker and webhook correlation */
@@ -152,8 +153,11 @@ export interface EmailJob {
 
 export type IpPoolType = 'transactional' | 'campaign';
 
-/** Dedicated GroupMQ lane; see `buildGroupKey` in `queue/groups.ts`. */
-export type QueueLane = 'postbox';
+/**
+ * Dedicated GroupMQ lane; see `buildGroupKey` in `queue/groups.ts`. The lane, or
+ * the pool without one, also says how urgent the mail is (`queue/mailClass.ts`).
+ */
+export type QueueLane = 'postbox' | 'system' | 'transactional' | 'bulk';
 
 /** A single MIME attachment carried on an {@link EmailJob}. */
 export interface EmailAttachment {

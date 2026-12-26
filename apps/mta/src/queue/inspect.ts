@@ -1,9 +1,9 @@
 /**
- * THE TWO QUEUE READS GROUPMQ HAS NO API FOR.
+ * THE QUEUE READS GROUPMQ HAS NO API FOR.
  *
  * `routes/queue.ts` goes through the `Queue` object for everything it can,
  * because a route layer that restates the queue's internal schema drifts from
- * it silently. These two reads cannot: GroupMQ offers no way to ask them, and
+ * it silently. These reads cannot: GroupMQ offers no way to ask them, and
  * the answers it gives instead are wrong in a way an operator cannot see.
  *
  *  - WAITING JOBS FOR ONE RECIPIENT DOMAIN. `getJobsByStatus(['waiting'])`
@@ -20,11 +20,15 @@
  *    stuck past its release time, the one delay worth looking at, reports "no
  *    delay set". The delay ZSET's score IS the due time and stays readable.
  *
- * Both are keyed off `QUEUE_KEY_NAMESPACE`, the single owner of the prefix, for
+ *  - WHAT FILLS THE QUEUE. GroupMQ counts the waiting jobs, not whose they are.
+ *    The group key says the class of its mail.
+ *
+ * All are keyed off `QUEUE_KEY_NAMESPACE`, the single owner of the prefix, for
  * the same reason `delayedOrphans` is.
  */
 
 import type Redis from 'ioredis';
+import { mailClassOfGroup, type MailClass } from './mailClass.js';
 import { QUEUE_KEY_NAMESPACE } from './namespace.js';
 
 /** What a domain-scoped waiting scan found. */
@@ -113,4 +117,18 @@ export async function readDelayedRunAt(redis: Redis, jobId: string): Promise<num
 	if (score === null) return null;
 	const runAt = Number(score);
 	return Number.isFinite(runAt) ? runAt : null;
+}
+
+/** Waiting jobs per class of mail, retries included. One `ZCARD` per group. */
+export async function countWaitingByClass(redis: Redis): Promise<Record<MailClass, number>> {
+	const counts: Record<MailClass, number> = { personal: 0, transactional: 0, bulk: 0 };
+	const groupIds = await redis.smembers(`${QUEUE_KEY_NAMESPACE}:groups`);
+	if (groupIds.length === 0) return counts;
+	const pipeline = redis.pipeline();
+	for (const groupId of groupIds) pipeline.zcard(`${QUEUE_KEY_NAMESPACE}:g:${groupId}`);
+	const rows = (await pipeline.exec()) ?? [];
+	for (const [i, groupId] of groupIds.entries()) {
+		counts[mailClassOfGroup(groupId)] += Number(rows[i]?.[1] ?? 0);
+	}
+	return counts;
 }

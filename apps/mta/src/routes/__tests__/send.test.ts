@@ -40,9 +40,7 @@ vi.mock('../../scaling/degradation.js', async () => {
 	const actual = await vi.importActual('../../scaling/degradation.js');
 	return {
 		...actual,
-		checkSystemHealth: vi
-			.fn()
-			.mockResolvedValue({ redisHealthy: true, backpressure: false, allIpsBlocked: false }),
+		checkSystemHealth: vi.fn().mockResolvedValue({ redisHealthy: true, allIpsBlocked: false }),
 	};
 });
 vi.mock('../routingDecision.js', () => ({
@@ -72,6 +70,7 @@ afterEach(() => vi.useRealTimers());
 interface FakeQueue {
 	add: ReturnType<typeof vi.fn>;
 	getJob: ReturnType<typeof vi.fn>;
+	getWaitingCount?: () => Promise<number>;
 }
 
 function fakeQueue(): FakeQueue {
@@ -86,6 +85,7 @@ function fakeQueue(): FakeQueue {
 			if (!jobs.has(id)) throw new Error(`Job ${id} not found`);
 			return jobs.get(id);
 		}),
+		getWaitingCount: async () => 0,
 	};
 }
 
@@ -168,26 +168,12 @@ describe('POST /send — health gate', () => {
 	it('returns 503 when Redis is unhealthy and does not enqueue', async () => {
 		mockedHealth.mockResolvedValueOnce({
 			redisHealthy: false,
-			backpressure: false,
 			allIpsBlocked: false,
 		});
 		const queue = fakeQueue();
 		const res = await post(buildApp(queue, fakeRedis()), validBody());
 
 		expect(res.status).toBe(503);
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
-	it('returns 429 under backpressure and does not enqueue', async () => {
-		mockedHealth.mockResolvedValueOnce({
-			redisHealthy: true,
-			backpressure: true,
-			allIpsBlocked: false,
-		});
-		const queue = fakeQueue();
-		const res = await post(buildApp(queue, fakeRedis()), validBody());
-
-		expect(res.status).toBe(429);
 		expect(queue.add).not.toHaveBeenCalled();
 	});
 });
@@ -768,7 +754,12 @@ describe('POST /send — job construction and routing', () => {
 		const queue = fakeQueue();
 		const res = await post(
 			buildApp(queue, fakeRedis()),
-			validBody({ to: 'bob@acme.com', ipPool: 'campaign', engagementScore: 90 })
+			validBody({
+				to: 'bob@acme.com',
+				messageType: 'campaign',
+				ipPool: 'campaign',
+				engagementScore: 90,
+			})
 		);
 
 		expect(res.status).toBe(200);
@@ -1023,10 +1014,13 @@ describe('POST /send — engagement score is validated, never cast', () => {
 		return { score: arg.data['engagementScore'], orderMs: arg.orderMs };
 	}
 
+	const campaign = (overrides: Record<string, unknown>) =>
+		validBody({ messageType: 'campaign', ipPool: 'campaign', ...overrides });
+
 	it('bands a genuine score and carries it onto the job', async () => {
 		// Through `priorityToOrderMs`, not the band constant: the two are equal only
 		// because that encoding currently returns the priority verbatim above LOW.
-		expect(await enqueue(validBody({ engagementScore: 90 }))).toEqual({
+		expect(await enqueue(campaign({ engagementScore: 90 }))).toEqual({
 			score: 90,
 			orderMs: priorityToOrderMs(PRIORITY_BANDS.HIGH),
 		});
@@ -1034,7 +1028,7 @@ describe('POST /send — engagement score is validated, never cast', () => {
 	});
 
 	it('logs the drop so a producer that regresses to a cast is findable', async () => {
-		await enqueue(validBody({ engagementScore: '90' }));
+		await enqueue(campaign({ engagementScore: '90' }));
 
 		// Rendered, so the quotes that identify the regression survive the log line.
 		expect(warn).toHaveBeenCalledWith(
@@ -1044,23 +1038,23 @@ describe('POST /send — engagement score is validated, never cast', () => {
 	});
 
 	it('bounds the rendering of an oversized score rather than logging it whole', async () => {
-		await enqueue(validBody({ engagementScore: { note: 'x'.repeat(4096) } }));
+		await enqueue(campaign({ engagementScore: { note: 'x'.repeat(4096) } }));
 
 		const logged = warn.mock.calls[0]?.[0] as { engagementScore?: string };
 		expect(logged.engagementScore?.length).toBeLessThanOrEqual(64);
 	});
 
 	it.each([
-		['a numeric string', validBody({ engagementScore: '90' })],
-		['a boolean', validBody({ engagementScore: true })],
-		['an object', validBody({ engagementScore: { valueOf: 90 } })],
-		['above the producer range', validBody({ engagementScore: 150 })],
-		['below the producer range', validBody({ engagementScore: -5 })],
+		['a numeric string', campaign({ engagementScore: '90' })],
+		['a boolean', campaign({ engagementScore: true })],
+		['an object', campaign({ engagementScore: { valueOf: 90 } })],
+		['above the producer range', campaign({ engagementScore: 150 })],
+		['below the producer range', campaign({ engagementScore: -5 })],
 		// JSON has no NaN/Infinity literal, but an overflowing exponent parses to
 		// Infinity — which compares `>=` against every cut.
 		[
 			'an overflowing exponent',
-			validBody({ engagementScore: 0 }).replace('"engagementScore":0', '"engagementScore":1e999'),
+			campaign({ engagementScore: 0 }).replace('"engagementScore":0', '"engagementScore":1e999'),
 		],
 	])('drops %s and bands DEFAULT', async (_label, body) => {
 		expect(await enqueue(body)).toEqual({

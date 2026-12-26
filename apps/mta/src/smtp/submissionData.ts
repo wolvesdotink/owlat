@@ -10,7 +10,8 @@ import { escapeHtml } from '@owlat/shared/html';
 import { emailDomain } from '@owlat/shared/spfAlignment';
 import type { EmailJob } from '../types.js';
 import { buildGroupKey, extractDomain } from '../queue/groups.js';
-import { mapToPriority, priorityToOrderMs } from '../intelligence/engagementPriority.js';
+import { isIntakeFull } from '../queue/intakeLimit.js';
+import { intakeOrderMs, mailClassOf } from '../queue/mailClass.js';
 import { logger } from '../monitoring/logger.js';
 import { enqueueReconciledIntake, isIntakeCommitted } from '../queue/intakeEnqueue.js';
 import {
@@ -30,6 +31,12 @@ import {
 	putContent,
 	UPLOAD_HOLD_MS,
 } from '../queue/contentStore.js';
+
+const TOO_MUCH_WAITING: SmtpHandlerResult = {
+	code: 452,
+	enhanced: '4.3.1',
+	text: 'Too much mail is waiting, try again later',
+};
 
 function submissionRecipients(session: SubmissionSession): string[] {
 	const seen = new Set<string>();
@@ -167,6 +174,16 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 				intakes.push({ to, messageId, isCommitted });
 			}
 			const pending = intakes.filter((intake) => !intake.isCommitted);
+			// The class the same mail has on the HTTP intake: a mailbox is personal, a
+			// credential's mail counts as transactional.
+			const queued = {
+				ipPool: 'transactional' as const,
+				...(authData.postbox ? { queueLane: 'postbox' as const } : {}),
+			};
+			if (pending.length > 0 && (await isIntakeFull(queue, mailClassOf(queued)))) {
+				logger.warn({ pending: pending.length }, 'SMTP submission deferred — queue full');
+				return TOO_MUCH_WAITING;
+			}
 			// Not for a recipient an earlier try committed: that job may be delivered
 			// already, and then nobody would release a new hold.
 			const contentId =
@@ -196,8 +213,7 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 					subject: parsed.subject ?? '(no subject)',
 					html: submitted.html || `<pre>${escapeHtml(submitted.text ?? '')}</pre>`,
 					text: submitted.text,
-					ipPool: 'transactional',
-					...(authData.postbox ? { queueLane: 'postbox' as const } : {}),
+					...queued,
 					organizationId: authData.organizationId,
 					dkimDomain: fromDomain,
 					// From is the bound mailbox (checked above), so the requirement the
@@ -208,12 +224,10 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 
 				const domain = extractDomain(to);
 				const groupId = buildGroupKey(job.ipPool, domain, job.queueLane);
-				const priority = mapToPriority(undefined);
-
 				await enqueueReconciledIntake(queue, redis, {
 					groupId,
 					data: job,
-					orderMs: priorityToOrderMs(priority),
+					orderMs: intakeOrderMs(job),
 				});
 			}
 
@@ -230,7 +244,7 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 		} catch (err) {
 			if (err instanceof ContentStoreFullError) {
 				logger.error({ bytes: received.length }, 'SMTP submission deferred — message store full');
-				return { code: 452, enhanced: '4.3.1', text: 'Too much mail is waiting, try again later' };
+				return TOO_MUCH_WAITING;
 			}
 			logger.error({ err }, 'SMTP submission processing error');
 			return { code: 451, enhanced: '4.3.0', text: 'Processing failed' };

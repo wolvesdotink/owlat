@@ -13,6 +13,7 @@ import { MAX_SEND_CONTENT_BYTES, type MtaSendContentAccepted } from '@owlat/mta-
 import type { AuthContext } from '../server.js';
 import type { EmailJob } from '../types.js';
 import { checkSystemHealth } from '../scaling/degradation.js';
+import { isIntakeFull } from '../queue/intakeLimit.js';
 import { logger } from '../monitoring/logger.js';
 import { readJsonBody } from '../lib/jsonBody.js';
 import { validatorDecoder } from '@owlat/worker-protocol/decodeJson';
@@ -31,6 +32,7 @@ import {
 	readAuthoredHeader,
 } from '../smtp/authoredMessage.js';
 import { SEND_BODY_MAX_BYTES, sendContentBodyValidator } from './sendBody.js';
+import { isAcceptedIntake } from './sendReceipt.js';
 
 const MESSAGE_ID_RE = /^[\x21-\x7e]{1,200}$/;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -38,9 +40,8 @@ const TOO_LARGE = `The message is too large: the limit is ${MAX_SEND_CONTENT_BYT
 
 export function createSendContentHandler(queue: Queue<EmailJob>, redis: Redis) {
 	return async (c: Context) => {
-		const health = await checkSystemHealth(redis, queue);
+		const health = await checkSystemHealth(redis);
 		if (!health.redisHealthy) return c.json({ error: 'Service temporarily unavailable' }, 503);
-		if (health.backpressure) return c.json({ error: 'Queue backpressure — try again later' }, 429);
 		if (!(c.get('auth') as AuthContext).isMasterKey) {
 			return c.json({ error: 'Content intake requires the master credential' }, 403);
 		}
@@ -53,6 +54,16 @@ export function createSendContentHandler(queue: Queue<EmailJob>, redis: Redis) {
 		const { messageIds, mimeBase64 } = read.value;
 		if (messageIds.length === 0 || !messageIds.every((id) => MESSAGE_ID_RE.test(id))) {
 			return c.json({ error: 'messageIds must name the posts that use this content' }, 400);
+		}
+		// A message with an accepted recipient still needs its upload: without it the
+		// producer cannot repeat the post that tells it so.
+		if (await isIntakeFull(queue, 'personal')) {
+			const repeats = await Promise.all(
+				messageIds.map((id) => isAcceptedIntake(queue, redis, id, id))
+			);
+			if (!repeats.includes(true)) {
+				return c.json({ error: 'Queue backpressure — try again later' }, 429);
+			}
 		}
 		if (mimeBase64.length % 4 !== 0 || !BASE64_RE.test(mimeBase64)) {
 			return c.json({ error: 'mimeBase64 must be valid base64' }, 400);

@@ -100,7 +100,7 @@ export function createApp(
 	// SMTP and reads Redis on every call, so as a Docker probe it would time out
 	// (and mark a running MTA unhealthy) whenever one of those is slow.
 	app.get('/livez', (c) => c.json({ status: 'ok' }));
-	app.get('/health', createHealthHandler(redis, config, queue, currentSmtpTlsCert));
+	app.get('/health', createHealthHandler(redis, config, currentSmtpTlsCert));
 	app.get('/metrics', createMetricsHandler(queue));
 
 	// Credential management (master-key protected internally)

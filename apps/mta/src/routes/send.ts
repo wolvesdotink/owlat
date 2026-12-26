@@ -18,7 +18,8 @@ import {
 	ROUTING_REENTRY_TOKEN_MAX_LENGTH,
 } from '@owlat/shared';
 import { buildGroupKey, extractDomain } from '../queue/groups.js';
-import { mapToPriority, priorityToOrderMs } from '../intelligence/engagementPriority.js';
+import { isIntakeFull } from '../queue/intakeLimit.js';
+import { governedLane, intakeOrderMs, mailClassOf } from '../queue/mailClass.js';
 import { checkSystemHealth } from '../scaling/degradation.js';
 import { jobLogger } from '../monitoring/logger.js';
 import { CORRELATION_HEADER, readCorrelationId } from '@owlat/shared/correlation';
@@ -27,6 +28,7 @@ import {
 	INTAKE_RESERVATION_LEASE_MS,
 	hasAcceptedIntakeReceipt,
 	intakeReceiptKey,
+	isAcceptedIntake,
 	parseIntakeReceipt,
 } from './sendReceipt.js';
 
@@ -77,12 +79,9 @@ export function createSendHandler(
 ) {
 	return async (c: Context) => {
 		// Check system health
-		const health = await checkSystemHealth(redis, queue);
+		const health = await checkSystemHealth(redis);
 		if (!health.redisHealthy) {
 			return refuse(c, { error: 'Service temporarily unavailable' }, 503);
-		}
-		if (health.backpressure) {
-			return refuse(c, { error: 'Queue backpressure — try again later' }, 429);
 		}
 
 		// Every field is type-checked here; the intake's policy follows below.
@@ -238,6 +237,28 @@ export function createSendHandler(
 			return refuse(c, { error: 'Missing required field: dkimDomain' }, 400);
 		}
 
+		// Provider/VERP identity is stable, but each bounded routing attempt must
+		// create real work. Deduplicate only the lease-bound attempt identity.
+		const queueIdentity = mode === 'governed' ? body.workAttemptId! : body.messageId;
+		const answerRepeat = async () => {
+			if (!(await isAcceptedIntake(queue, redis, queueIdentity, body.messageId))) return null;
+			log.info({ jobId: queueIdentity }, 'Duplicate work attempt — skipping');
+			return accepted(c, { success: true, id: body.messageId, deduplicated: true });
+		};
+		// Before every check that can change between two posts of one message (a full
+		// queue, a lease that ran out, content that is gone once the job delivered): a
+		// producer that lost the first answer would take a refusal for a failed send.
+		const repeat = await answerRepeat();
+		if (repeat) return repeat;
+
+		// Person-to-person and system mail run on lanes of their own, so they do not
+		// queue behind tenant bursts to the same domain. Derived from the master-key-only
+		// routes and the governed message type, never from a lane the caller sends.
+		const queueLane = mode === 'governed' ? governedLane(body.messageType!, body.ipPool) : mode;
+		if (await isIntakeFull(queue, mailClassOf({ ipPool: body.ipPool, queueLane }))) {
+			return refuse(c, { error: 'Queue backpressure — try again later' }, 429);
+		}
+
 		let routingLease: EmailJob['routingLease'];
 		if (mode === 'governed' && body.routingLease) {
 			// Every rejection here is a 409 the caller turns into a deferral, and the
@@ -315,24 +336,15 @@ export function createSendHandler(
 			if (body.sealedMimeBase64 !== undefined) {
 				return refuse(c, { error: 'contentId and sealedMimeBase64 are exclusive' }, 400);
 			}
-			// A repeat of an accepted post is answered from its receipt below: its
-			// content is gone once the job delivered.
-			if (
-				!(await hasAcceptedIntakeReceipt(redis, intakeReceiptKey(body.messageId), body.messageId))
-			) {
-				const claim = await claimAuthoredContent(
-					redis,
-					body.contentId,
-					body.messageId,
-					parsedFrom.address
-				);
-				if (!claim.ok) return refuse(c, { error: claim.error }, claim.status);
-			}
+			const claim = await claimAuthoredContent(
+				redis,
+				body.contentId,
+				body.messageId,
+				parsedFrom.address
+			);
+			if (!claim.ok) return refuse(c, { error: claim.error }, claim.status);
 		}
 
-		// Provider/VERP identity is stable, but each bounded routing attempt must
-		// create real work. Deduplicate only the lease-bound attempt identity.
-		const queueIdentity = mode === 'governed' ? body.workAttemptId! : body.messageId;
 		const dedupKey = intakeReceiptKey(queueIdentity);
 		const reservationNow = Date.now();
 		const reservedReceipt = JSON.stringify({
@@ -354,21 +366,10 @@ export function createSendHandler(
 		);
 		let ownsReservation = wasNew === 'OK';
 		if (!ownsReservation) {
+			const racedRepeat = await answerRepeat();
+			if (racedRepeat) return racedRepeat;
 			const rawExisting = await redis.get(dedupKey);
 			const existing = parseIntakeReceipt(rawExisting);
-			if (existing?.state === 'accepted' && existing.messageId === body.messageId) {
-				log.info({ jobId: queueIdentity }, 'Duplicate work attempt — skipping');
-				return accepted(c, { success: true, id: body.messageId, deduplicated: true });
-			}
-			const queued = await queue.getJob(queueIdentity).catch(() => null); // rejects for an unknown id
-			if (queued && (!existing || existing.messageId === body.messageId)) {
-				await redis.set(dedupKey, acceptedReceipt, 'PX', GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
-			}
-			const receipt = parseIntakeReceipt(await redis.get(dedupKey));
-			if (receipt?.state === 'accepted' && receipt.messageId === body.messageId) {
-				log.info({ jobId: queueIdentity }, 'Duplicate work attempt — skipping');
-				return accepted(c, { success: true, id: body.messageId, deduplicated: true });
-			}
 			const stale =
 				!existing ||
 				(existing.state === 'reserved' &&
@@ -423,10 +424,7 @@ export function createSendHandler(
 			replyTo: body.replyTo,
 			headers: body.headers,
 			ipPool: body.ipPool,
-			// Person-to-person mail gets its own per-domain group so it does not
-			// queue behind system/API bursts to the same domain. Derived from the
-			// master-key-only route, not from anything the caller sends.
-			...(mode === 'postbox' ? { queueLane: 'postbox' as const } : {}),
+			...(queueLane ? { queueLane } : {}),
 			organizationId: body.organizationId,
 			deliveryDomain: mode === 'governed' ? body.deliveryDomain : undefined,
 			...(mode === 'governed' && body.listUnsubscribeMailto === true
@@ -446,10 +444,8 @@ export function createSendHandler(
 				: {}),
 		};
 
-		// Calculate group key and priority
 		const domain = extractDomain(body.to);
 		const groupId = buildGroupKey(body.ipPool, domain, job.queueLane);
-		const priority = mapToPriority(engagementScore);
 
 		try {
 			if (files && mode === 'governed') {
@@ -460,14 +456,14 @@ export function createSendHandler(
 			const result = await queue.add({
 				groupId,
 				data: job,
-				orderMs: priorityToOrderMs(priority),
+				orderMs: intakeOrderMs(job, engagementScore),
 				jobId: queueIdentity,
 			});
 			// This write is the durable receipt boundary. If the HTTP response is
 			// lost, Convex can prove acceptance without starting a fresh route.
 			await redis.set(dedupKey, acceptedReceipt, 'PX', GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
 
-			log.debug({ groupId, priority, jobId: result.id }, 'Email queued');
+			log.debug({ groupId, jobId: result.id }, 'Email queued');
 
 			return accepted(c, { success: true, id: body.messageId, workAttemptId: result.id });
 		} catch (err) {

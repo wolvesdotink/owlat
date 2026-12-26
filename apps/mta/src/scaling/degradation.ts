@@ -6,8 +6,6 @@
  */
 
 import type Redis from 'ioredis';
-import type { Queue } from 'groupmq';
-import type { EmailJob } from '../types.js';
 import { isRedisHealthy } from '../redis.js';
 import { logger } from '../monitoring/logger.js';
 import { createHash } from 'crypto';
@@ -18,7 +16,6 @@ import {
 	type DurableEffectIdentity,
 } from '../lib/effectCheckpoint.js';
 
-const BACKPRESSURE_QUEUE_THRESHOLD = 10_000;
 /** 30 s after the first failure, doubling per failure, capped at 10 min. */
 const DOMAIN_FAILURE_BACKOFF = {
 	baseMs: 30_000,
@@ -52,62 +49,18 @@ function domainFailureReceiptKey(domain: string, identity: DurableEffectIdentity
 
 export interface DegradationState {
 	redisHealthy: boolean;
-	backpressure: boolean;
 	allIpsBlocked: boolean;
 }
 
-/** How old a queue depth may be when it decides on backpressure. */
-const QUEUE_DEPTH_MAX_AGE_MS = 1_000;
-
-interface QueueDepthRead {
-	readAt: number;
-	depth: Promise<number>;
-}
-const queueDepthReads = new WeakMap<object, QueueDepthRead>();
-
 /**
- * The queue's waiting depth, read from Redis at most once per
- * {@link QUEUE_DEPTH_MAX_AGE_MS}. GroupMQ counts one set per recipient domain in
- * a script that blocks Redis, so counting for every /send makes a campaign's
- * intake slower the more domains are already waiting. The threshold is a soft
- * limit: a second of intake past it does no harm. A failed read is not kept.
+ * What stops every message at the intake, whatever its class. How full the
+ * queue is depends on the class: see `isIntakeFull` in `queue/intakeLimit.ts`.
  */
-function recentQueueDepth(queue: Pick<Queue<EmailJob>, 'getWaitingCount'>): Promise<number> {
-	const now = performance.now();
-	const last = queueDepthReads.get(queue);
-	if (last && now - last.readAt < QUEUE_DEPTH_MAX_AGE_MS) return last.depth;
-	const read: QueueDepthRead = { readAt: now, depth: queue.getWaitingCount() };
-	queueDepthReads.set(queue, read);
-	read.depth.catch(() => {
-		if (queueDepthReads.get(queue) === read) queueDepthReads.delete(queue);
-	});
-	return read.depth;
-}
-
-/**
- * Check overall system health for the /send endpoint
- * Returns the degradation state which determines if new work can be accepted
- */
-export async function checkSystemHealth(
-	redis: Redis,
-	queue: Pick<Queue<EmailJob>, 'getWaitingCount'>
-): Promise<DegradationState> {
+export async function checkSystemHealth(redis: Redis): Promise<DegradationState> {
 	const redisOk = await isRedisHealthy();
-	let backpressure = false;
 	let allIpsBlocked = false;
 
 	if (redisOk) {
-		// GroupMQ's waiting structures are the queue source of truth. Delayed jobs
-		// are a subset while healthy, so adding them would double-count retries.
-		try {
-			const depth = await recentQueueDepth(queue);
-			if (depth > BACKPRESSURE_QUEUE_THRESHOLD) {
-				backpressure = true;
-			}
-		} catch {
-			// Non-critical
-		}
-
 		// Check if all IPs are blocked
 		try {
 			allIpsBlocked = (await redis.get('mta:emergency:all_ips_blocked')) === '1';
@@ -116,11 +69,7 @@ export async function checkSystemHealth(
 		}
 	}
 
-	return {
-		redisHealthy: redisOk,
-		backpressure,
-		allIpsBlocked,
-	};
+	return { redisHealthy: redisOk, allIpsBlocked };
 }
 
 /**

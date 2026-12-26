@@ -21,11 +21,7 @@ import { createSendHandler } from '../send.js';
 import { createSendContentHandler } from '../sendContent.js';
 
 vi.mock('../../scaling/degradation.js', () => ({
-	checkSystemHealth: vi.fn(async () => ({
-		redisHealthy: true,
-		backpressure: false,
-		allIpsBlocked: false,
-	})),
+	checkSystemHealth: vi.fn(async () => ({ redisHealthy: true, allIpsBlocked: false })),
 }));
 
 let redis: Redis;
@@ -41,7 +37,11 @@ beforeEach(async () => {
 	await redis.flushall();
 	add = vi.fn(async () => ({ id: 'job-1' }));
 	isMasterKey = true;
-	const queue = { add, getJob: vi.fn(async () => null) } as unknown as Queue<EmailJob>;
+	const queue = {
+		add,
+		getJob: vi.fn(async () => null),
+		getWaitingCount: async () => 0,
+	} as unknown as Queue<EmailJob>;
 	app = new Hono<AuthEnv>();
 	app.use('/send/*', async (c, next) => {
 		c.set('auth', { isMasterKey });
