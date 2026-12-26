@@ -18,6 +18,8 @@
  */
 
 import { v } from 'convex/values';
+import { components } from '../_generated/api';
+import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { adminMutation } from '../lib/authedFunctions';
 import { throwRateLimited } from '../_utils/errors';
@@ -37,7 +39,8 @@ function cooldownRemaining(lastSentAt: number, now: number): number {
  * THE enforcement choke point. Called from the `sendInvitationEmail` hook for
  * every invitation email (initial + resend, from any client). Throws
  * `rateLimited` when the same invitation was sent less than `RESEND_COOLDOWN_MS`
- * ago; otherwise stamps the send time so the next send is measured from now.
+ * ago; otherwise stamps the send time so the next send is measured from now, and
+ * returns it.
  *
  * Internal-only: the BetterAuth hook hands us a real, existing invitation, so
  * there is no unvalidated-id path here.
@@ -47,7 +50,7 @@ export const enforceResendThrottle = internalMutation({
 		invitationId: v.string(),
 		organizationId: v.string(),
 	},
-	handler: async (ctx, args) => {
+	handler: async (ctx, args): Promise<number> => {
 		const now = Date.now();
 		const existing = await ctx.db
 			.query('invitationResends')
@@ -70,6 +73,28 @@ export const enforceResendThrottle = internalMutation({
 				lastSentAt: now,
 			});
 		}
+		return now;
+	},
+});
+
+/**
+ * Whether an invitation mail that was refused at `sentAt` should still be tried
+ * again: the invitation is open, and nobody has sent it anew since, which mails
+ * the same link.
+ */
+export const isMailStillWanted = internalQuery({
+	args: { id: v.string(), sentAt: v.number() },
+	handler: async (ctx, { id, sentAt }): Promise<boolean> => {
+		const row = await ctx.db
+			.query('invitationResends')
+			.withIndex('by_invitation', (q) => q.eq('invitationId', id))
+			.first();
+		if (row?.lastSentAt !== sentAt) return false;
+		const invitation = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
+			model: 'invitation',
+			where: [{ field: '_id', value: id }],
+		})) as { status?: string } | null;
+		return invitation?.status === 'pending';
 	},
 });
 

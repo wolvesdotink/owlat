@@ -1290,6 +1290,47 @@ describe('handleEmailJob', () => {
 		expect(queue.add.mock.calls[0]![0].delay as number).toBeLessThanOrEqual(remainingMs);
 	});
 
+	it("pulls a deferral back to the message's own delivery deadline", async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		vi.mocked(sendToMx).mockResolvedValue({
+			success: false,
+			bounceType: 'deferred',
+			smtpCode: 450,
+			error: '450 4.7.1 Greylisted, try again in 55 minutes',
+		});
+		const remainingMs = 10 * 60_000;
+		const deliverBy = Date.now() + remainingMs;
+
+		await run(createJob({ deliverBy }));
+
+		const [{ delay, data }] = queue.add.mock.calls[0]! as [{ delay: number; data: EmailJob }];
+		expect(delay).toBeLessThanOrEqual(remainingMs);
+		expect(data.deliverBy).toBe(deliverBy);
+	});
+
+	it('does not deliver a message whose deadline passed while it waited', async () => {
+		const { sendToMx } = await import('../../smtp/sender.js');
+		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+		const firstEnqueuedAt = Date.now() - 60 * 60_000;
+		const deliverBy = firstEnqueuedAt + 50 * 60_000;
+
+		await run(createJob({ firstEnqueuedAt, deliverBy }));
+
+		expect(sendToMx).not.toHaveBeenCalled();
+		expect(queue.add).not.toHaveBeenCalled();
+		expect(notifyConvex).toHaveBeenCalledWith(
+			expect.objectContaining({
+				event: 'bounced',
+				bounceType: 'soft',
+				bounceCause: 'sender',
+				message: 'Message expired after 3000000ms without delivery',
+				timestamp: deliverBy,
+			}),
+			config,
+			redis
+		);
+	});
+
 	it('PR-04 (a): soft bounce re-enqueues at ~60000ms', async () => {
 		const { sendToMx } = await import('../../smtp/sender.js');
 

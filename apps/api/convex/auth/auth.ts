@@ -72,12 +72,13 @@ export const createAuthOptions = (
 		from: string;
 		subject: string;
 		content: SystemEmailContent;
+		linkExpiresAt?: number;
 	}) => ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
 	// For a link that was made just now. A mail refused at the moment goes out
 	// later, except an admin's resend: the admin is told that it failed.
-	const sendLinkMail = (params: Parameters<typeof sendViaMta>[0]) =>
+	const sendLinkMail = (params: Omit<Parameters<typeof sendViaMta>[0], 'linkExpiresAt'>) =>
 		isRecipientLimitCharged
-			? sendViaMta(params)
+			? sendViaMta({ ...params, linkExpiresAt: Date.now() + AUTH_LINK_LIFETIME_MS })
 			: ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, {
 					...params,
 					idempotencyKey: crypto.randomUUID(),
@@ -404,10 +405,10 @@ export const createAuthOptions = (
 					// raw `invite-member` API call with resend:true — routes through
 					// this hook, so the throttle can't be bypassed. Throws (and thus
 					// skips the send) when inside the cooldown; stamps otherwise.
-					await ctx.runMutation(internal.auth.invitationResend.enforceResendThrottle, {
-						invitationId: invitation.id,
-						organizationId: org.id,
-					});
+					const sentAt = await ctx.runMutation(
+						internal.auth.invitationResend.enforceResendThrottle,
+						{ invitationId: invitation.id, organizationId: org.id }
+					);
 
 					const siteUrl = getOptional('SITE_URL') || 'http://localhost:3000';
 
@@ -446,13 +447,18 @@ export const createAuthOptions = (
 								locale
 							);
 
-					await sendViaMta({
+					// BetterAuth drops an error of this hook, so the inviter would not hear
+					// of a refused mail either: it goes out later, like the ones above.
+					await ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, {
 						to: email,
 						from,
 						subject: inboxContext
 							? copy.inboxInvite.subject(singleLine(inviterDisplayName), inboxContext.inboxAddress)
 							: copy.invitation.subject(singleLine(org.name)),
 						content,
+						idempotencyKey: crypto.randomUUID(),
+						expiresAt: new Date(invitation.expiresAt).getTime(),
+						invitation: { id: invitation.id, sentAt },
 					});
 				},
 			}),

@@ -260,6 +260,7 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 			organizationId: 'system',
 			intakePath: 'system',
 			...(input.idempotencyKey ? { messageId: input.idempotencyKey } : {}),
+			...(input.deliverBy !== undefined ? { deliverBy: input.deliverBy } : {}),
 		};
 	},
 
@@ -311,6 +312,7 @@ export const mtaSendProvider: SendProviderModule<'mta'> = {
 			organizationId: extras?.organizationId,
 			messageType: extras?.messageType,
 			deliveryDomain: extras?.deliveryDomain,
+			deliverBy: extras?.deliverBy,
 			routingLease: extras?.routingLease,
 			allowWarmupOverflow: extras?.allowWarmupOverflow,
 			...(params.attachments?.length

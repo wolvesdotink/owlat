@@ -119,6 +119,12 @@ export interface MtaSendRequest {
 	 * ignores the field, so the header stays HTTPS-only.
 	 */
 	listUnsubscribeMailto?: boolean;
+	/**
+	 * Epoch ms. The MTA gives up on the message then, sooner than its own age
+	 * limit would, because what it says no longer holds (a link that expires). An
+	 * MTA without the feature ignores the field and keeps to its age limit.
+	 */
+	deliverBy?: number;
 	/** Opaque lease token returned by POST /send/decision. */
 	routingLease?: string;
 	allowWarmupOverflow?: boolean;

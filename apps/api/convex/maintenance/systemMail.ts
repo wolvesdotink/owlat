@@ -78,6 +78,8 @@ type SystemMailArgs = {
 	idempotencyKey?: string;
 	replyTo?: string;
 	attachments?: { filename: string; contentType: string; contentBase64: string }[];
+	/** When the mail's link stops working. The mail server gives up shortly before. */
+	linkExpiresAt?: number;
 };
 
 function failedAttempt(
@@ -162,6 +164,9 @@ export async function attemptSystemEmail(
 			// never sees a minted one, so `failedAttempt` judges its own key.
 			buildSystemMailExtrasFor(provider, {
 				idempotencyKey: args.idempotencyKey ?? crypto.randomUUID(),
+				...(args.linkExpiresAt === undefined
+					? {}
+					: { deliverBy: args.linkExpiresAt - LINK_MIN_REMAINING_MS }),
 			})
 		);
 		if (!dispatched.result.success) {
@@ -203,7 +208,7 @@ export const trySendSystemEmail = internalAction({
 });
 
 export const sendSystemEmail = internalAction({
-	args: systemMailArgs,
+	args: { ...systemMailArgs, linkExpiresAt: v.optional(v.number()) },
 	handler: sendSystemEmailOrThrow,
 });
 
@@ -222,9 +227,15 @@ function systemMailError(outcome: Extract<SystemMailAttemptOutcome, { status: 'f
 	);
 }
 
-const LINK_MAIL_RETRY: RetryPolicy = { baseMs: 60_000, factor: 2, capMs: 10 * 60_000 };
+/**
+ * The waits double up to a sixth of the time left, and at least ten minutes. A
+ * link that works for days would otherwise be tried every ten minutes for days.
+ */
+function linkMailRetry(remainingMs: number): RetryPolicy {
+	return { baseMs: 60_000, factor: 2, capMs: Math.max(10 * 60_000, remainingMs / 6) };
+}
 
-/** A link with less time left than this is not sent: the reader could hardly use it. */
+/** A link with less time left than this is not sent or delivered: the reader could hardly use it. */
 const LINK_MIN_REMAINING_MS = 10 * 60_000;
 
 /**
@@ -241,11 +252,13 @@ export const sendLinkEmail = internalAction({
 		...systemMailArgs,
 		idempotencyKey: v.string(),
 		expiresAt: v.number(),
+		/** The invitation the mail is for: no later try once it is settled or was sent again. */
+		invitation: v.optional(v.object({ id: v.string(), sentAt: v.number() })),
 		/** Runs before this one; the caller leaves it out. */
 		attempt: v.optional(v.number()),
 	},
 	handler: async (ctx, args): Promise<null> => {
-		const { expiresAt, attempt = 0, ...mail } = args;
+		const { expiresAt, invitation, attempt = 0, ...mail } = args;
 		const latestStart = expiresAt - LINK_MIN_REMAINING_MS;
 		if (attempt > 0 && Date.now() > latestStart) {
 			logWarn(
@@ -253,10 +266,17 @@ export const sendLinkEmail = internalAction({
 			);
 			return null;
 		}
-		const outcome = await attemptSystemEmail(ctx, mail);
+		if (
+			attempt > 0 &&
+			invitation &&
+			!(await ctx.runQuery(internal.auth.invitationResend.isMailStillWanted, invitation))
+		) {
+			return null;
+		}
+		const outcome = await attemptSystemEmail(ctx, { ...mail, linkExpiresAt: expiresAt });
 		if (outcome.status === 'accepted') return null;
 
-		const delayMs = nextDelay(LINK_MAIL_RETRY, attempt);
+		const delayMs = Math.round(nextDelay(linkMailRetry(latestStart - Date.now()), attempt));
 		if (outcome.retryDisposition === 'terminal' || Date.now() + delayMs > latestStart) {
 			throw systemMailError(outcome);
 		}
@@ -265,7 +285,7 @@ export const sendLinkEmail = internalAction({
 			attempt: attempt + 1,
 		});
 		logWarn(
-			`[SystemMail] a mail to ${redactEmailAddress(mail.to)} was refused (${outcome.errorCode}); next try in ${delayMs / 60_000} min`
+			`[SystemMail] a mail to ${redactEmailAddress(mail.to)} was refused (${outcome.errorCode}); next try in ${Math.round(delayMs / 60_000)} min`
 		);
 		return null;
 	},

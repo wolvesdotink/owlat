@@ -90,6 +90,18 @@ describe('emitExpiredBounce', () => {
 			timestamp: FIRST_ENQUEUED_AT + config.maxMessageAgeMs,
 		});
 	});
+
+	it('reports no negative age for a message that was queued after its deadline', async () => {
+		const deps = { redis: redis as unknown as IORedis, config: createTestConfig() };
+		const job = retainedJob();
+		job.data.deliverBy = FIRST_ENQUEUED_AT - 500;
+
+		await emitExpiredBounce(job, deps, 'example.com', 'other', 1, 'deadline');
+
+		const [id] = await redis.smembers(WEBHOOK_DLQ_PROTECTED_KEY);
+		const entry = await getEntry(redis as unknown as IORedis, id!);
+		expect(entry?.event).toMatchObject({ message: 'Message expired after 0ms without delivery' });
+	});
 });
 
 describe('handleDrop — a message withdrawn after a marketing opt-out', () => {

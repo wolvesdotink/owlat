@@ -113,6 +113,11 @@ export interface EmailJob {
 	 */
 	firstEnqueuedAt?: number;
 	/**
+	 * Epoch ms after which the message must not be delivered any more, whatever
+	 * its age. Absent means only the age limit applies.
+	 */
+	deliverBy?: number;
+	/**
 	 * How many times a receiver has deferred this message (a retryable 4xx or
 	 * every MX host failing), carried across defer re-enqueues. Self-throttle
 	 * defers never reached the receiver and do not count. The retry delay

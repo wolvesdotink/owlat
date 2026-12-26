@@ -1035,6 +1035,12 @@ describe('POST /send — attachments', () => {
 		expect(arg.data['attachments']).toEqual([invite]);
 	});
 
+	it('carries the delivery deadline of a system message onto the job', async () => {
+		const deliverBy = Date.now() + 50 * 60_000;
+		const { queue } = await send('system', { ...systemOverrides, deliverBy });
+		expect(queue.add.mock.calls[0]![0]).toMatchObject({ data: { deliverBy } });
+	});
+
 	it('leaves a job without attachments unchanged', async () => {
 		const { res, queue } = await send('system', systemOverrides);
 		expect(res.status).toBe(200);
