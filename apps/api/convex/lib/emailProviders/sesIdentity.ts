@@ -14,6 +14,7 @@ import {
 	GetIdentityVerificationAttributesCommand,
 	GetIdentityDkimAttributesCommand,
 	DeleteIdentityCommand,
+	type SESClientConfig,
 } from '@aws-sdk/client-ses';
 
 /**
@@ -35,14 +36,19 @@ export function resolveSesClient(): SESClient {
  * adapter uses this so a named `ses` transport instance can supply its own
  * credentials instead of the deployment-wide ones; identity management, which
  * is deployment-scoped, keeps going through `resolveSesClient` above.
+ *
+ * `requestHandler` is the SDK's own option, for a caller that needs other
+ * connection settings than its default.
  */
 export function buildSesClient(config: {
 	region: string;
 	accessKeyId: string;
 	secretAccessKey: string;
+	requestHandler?: SESClientConfig['requestHandler'];
 }): SESClient {
 	return new SESClient({
 		region: config.region,
+		...(config.requestHandler ? { requestHandler: config.requestHandler } : {}),
 		credentials: {
 			accessKeyId: config.accessKeyId,
 			secretAccessKey: config.secretAccessKey,

@@ -103,7 +103,11 @@ export { SIGNED_HEADERS } from './signedHeaders';
  *
  * Headers that relays and mailing lists add in transit (Received, Return-Path,
  * ARC-*, Authentication-Results, X-*) are never listed, or a forwarded copy
- * would fail. (M3AAWG oversigning.)
+ * would fail. Feedback-ID, List-Id and Auto-Submitted are signed when present
+ * but not oversigned for the same reason: a mailing list adds its own List-Id
+ * and a forwarding mail service its own Feedback-ID, above ours or to a message
+ * that had none. The message then still verifies, and the signature covers only
+ * our own copy. (M3AAWG oversigning.)
  */
 const OVERSIGNED_HEADERS: readonly string[] = [
 	'from',

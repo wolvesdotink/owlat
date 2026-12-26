@@ -31,9 +31,8 @@ import {
  * on the provider module (folding this file's `provider === 'mta'` arm and
  * `provider === 'resend'` ternary into the same contract the governed boundary
  * uses). The MTA's adapter still supplies ipPool 'transactional' plus the system
- * intake scope and still defaults dkimDomain to the from-domain and mints a
- * random messageId, so the /send/system body is byte-for-byte what it was and the
- * default self-host is unchanged.
+ * intake scope and still defaults dkimDomain to the from-domain, and its messageId
+ * is the caller's key or one minted per call.
  *
  * Fail-closed: if no provider is configured the action throws — a deployment
  * that uses email-based auth must configure a transport. RFC 3834 §5: these are
@@ -152,7 +151,12 @@ export async function attemptSystemEmail(
 						}
 					: {}),
 			},
-			buildSystemMailExtrasFor(provider, { idempotencyKey: args.idempotencyKey })
+			// One key for every attempt of this call, also when the caller has none:
+			// the retry loop repeats an open outcome only under a key. The caller
+			// never sees a minted one, so `failedAttempt` judges its own key.
+			buildSystemMailExtrasFor(provider, {
+				idempotencyKey: args.idempotencyKey ?? crypto.randomUUID(),
+			})
 		);
 		if (!dispatched.result.success) {
 			// Auth, double opt-in and test mail refused off the provider's reject

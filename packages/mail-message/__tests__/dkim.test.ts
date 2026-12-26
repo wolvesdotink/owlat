@@ -110,6 +110,9 @@ const SIGNED_HEADERS = [
 	'list-unsubscribe-post',
 	'cfbl-address',
 	'cfbl-feedback-id',
+	'feedback-id',
+	'list-id',
+	'auto-submitted',
 ];
 const OVERSIGNED_HEADERS = [
 	'from',
@@ -458,6 +461,42 @@ describe('signMessage — three-way agreement (verifies under mailauth AND our v
 
 		const ours = await verifyDkim(injected, { resolver });
 		expect(ours.result).not.toBe('pass');
+	});
+
+	describe.each([
+		['Feedback-ID', 'campaign:camp1:topic:ab12cd', 'other:none:none:zz99yy'],
+		['List-Id', '<topic-1.example.com>', '<list.example.net>'],
+		['Auto-Submitted', 'auto-generated', 'auto-replied'],
+	])('%s', (name, value, other) => {
+		const message = (header: string) =>
+			Buffer.from(
+				`From: a@example.com\r\nTo: r@elsewhere.test\r\nSubject: S\r\n${header}\r\nbody\r\n`,
+				'utf8'
+			);
+		const bothVerdicts = async (signed: Buffer) => {
+			const oracle = (await dkimVerify(signed.toString('binary'), {
+				resolver,
+			})) as unknown as MailauthVerifyResult;
+			const ours = await verifyDkim(signed, { resolver });
+			return [oracle.results[0]!.status.result, ours.result];
+		};
+
+		it('is signed when present, so a changed value breaks the signature', async () => {
+			const signed = signMessage(message(`${name}: ${value}\r\n`), signingKey, SIGN_TIME_MS);
+			expect(await bothVerdicts(signed)).toEqual(['pass', 'pass']);
+
+			const changed = Buffer.from(signed.toString('binary').replace(value, other), 'binary');
+			const verdicts = await bothVerdicts(changed);
+			expect(verdicts).not.toContain('pass');
+		});
+
+		it('may be added by a relay or mailing list without breaking the signature', async () => {
+			for (const header of ['', `${name}: ${value}\r\n`]) {
+				const signed = signMessage(message(header), signingKey, SIGN_TIME_MS);
+				const relayed = Buffer.concat([Buffer.from(`${name}: ${other}\r\n`, 'utf8'), signed]);
+				expect(await bothVerdicts(relayed)).toEqual(['pass', 'pass']);
+			}
+		});
 	});
 });
 

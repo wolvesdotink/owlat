@@ -129,7 +129,7 @@ describe('hosted send transport dispatch', () => {
 	it('reports one prior attempt when authorization is denied before a retry', async () => {
 		mocks.send.mockReset().mockResolvedValueOnce({
 			success: false,
-			code: 'temporary_failure',
+			code: 'rate_limited',
 		});
 		const { ctx, scheduled } = fakeContext([true, false]);
 
@@ -145,26 +145,30 @@ describe('hosted send transport dispatch', () => {
 		expect(scheduled).toHaveLength(1);
 	});
 
-	it('rechecks authorization before retry and never retries an ambiguous timeout', async () => {
-		mocks.send
-			.mockResolvedValueOnce({ success: false, code: 'temporary_failure' })
-			.mockResolvedValueOnce({ success: true, id: 'retry-success' });
-		const retry = fakeContext();
-		const retryResult = await sendProviderDispatch(retry.ctx as never, kind, params);
-		expect(retry.ctx.runMutation).toHaveBeenCalledTimes(2);
-		expect(retryResult.attempts).toBe(2);
+	it.each(['ambiguous_timeout', 'temporary_failure'])(
+		'rechecks authorization before retry and never retries %s',
+		async (code) => {
+			mocks.send
+				.mockReset()
+				.mockResolvedValueOnce({ success: false, code: 'rate_limited' })
+				.mockResolvedValueOnce({ success: true, id: 'retry-success' });
+			const retry = fakeContext();
+			const retryResult = await sendProviderDispatch(retry.ctx as never, kind, params);
+			expect(retry.ctx.runMutation).toHaveBeenCalledTimes(2);
+			expect(retryResult.attempts).toBe(2);
 
-		mocks.send.mockReset().mockResolvedValueOnce({
-			success: false,
-			code: 'ambiguous_timeout',
-		});
-		const ambiguous = fakeContext();
-		const ambiguousResult = await sendProviderDispatch(ambiguous.ctx as never, kind, params);
-		expect(ambiguous.ctx.runMutation).toHaveBeenCalledOnce();
-		expect(mocks.send).toHaveBeenCalledOnce();
-		expect(ambiguousResult.result).toMatchObject({
-			success: false,
-			errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-		});
-	});
+			mocks.send.mockReset().mockResolvedValueOnce({
+				success: false,
+				code,
+			});
+			const ambiguous = fakeContext();
+			const ambiguousResult = await sendProviderDispatch(ambiguous.ctx as never, kind, params);
+			expect(ambiguous.ctx.runMutation).toHaveBeenCalledOnce();
+			expect(mocks.send).toHaveBeenCalledOnce();
+			expect(ambiguousResult.result).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
+			});
+		}
+	);
 });

@@ -330,7 +330,7 @@ describe('a send actually goes out through the emitted send module', () => {
 	 * THE RETRY SEMANTICS THE TEMPLATE SHIPS. This is the part of a provider
 	 * integration that is the same for every vendor and the part an author is most
 	 * likely to get wrong, so the emitted mapping is pinned at the GOVERNED
-	 * boundary: a 429 and a 408 must come back retryable and a 400 must not. The
+	 * boundary: a 429 and a 408 must come back retryable, a 500 and a 400 must not. The
 	 * ATTEMPT COUNT is what makes it an assertion about the host's behaviour rather
 	 * than about a returned string — a code the loop does not treat as retryable
 	 * spends one attempt whatever it is called.
@@ -341,7 +341,10 @@ describe('a send actually goes out through the emitted send module', () => {
 		[429, EmailErrorCode.RATE_LIMIT, (entry['retryDelays'] as readonly number[]).length + 1],
 		// The other retryable 4xx, and the one a hand-written mapping usually files
 		// as terminal: a request that timed out may well succeed on the retry.
-		[408, EmailErrorCode.SERVER_ERROR, (entry['retryDelays'] as readonly number[]).length + 1],
+		[408, EmailErrorCode.RATE_LIMIT, (entry['retryDelays'] as readonly number[]).length + 1],
+		// The provider may have taken the message before it broke, and this kind has
+		// no key to deduplicate a repeat on.
+		[500, EmailErrorCode.AMBIGUOUS_TIMEOUT, 1],
 		// A rejection is terminal: retrying it would burn the budget on a send that
 		// can never succeed.
 		[400, EmailErrorCode.CONTENT_REJECTED, 1],

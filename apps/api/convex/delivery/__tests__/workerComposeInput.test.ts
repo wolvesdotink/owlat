@@ -225,6 +225,27 @@ describe('worker.buildComposeInput — the visible footer on marketing mail', ()
 		expect(composeForSend(buildComposeInput(anonymous)).transformConfig).toBeNull();
 	});
 
+	it('an automation email step has its own Feedback-ID stream, next to transactional mail', () => {
+		const envelope = { ...automationEnvelope, organizationId: 'org-1' };
+		const streamAndSender = (input: Parameters<typeof buildComposeInput>[0]) => {
+			const value = composeForSend(buildComposeInput(input)).headers['Feedback-ID']!;
+			const [stream, , , sender, ...rest] = value.split(':');
+			expect(rest).toEqual([]);
+			return { stream, sender };
+		};
+
+		const automation = streamAndSender(envelope);
+		expect(automation.stream).toBe('automation');
+
+		const reply = streamAndSender({
+			...envelope,
+			messageType: 'transactional',
+			emailPurpose: 'transactional',
+			listUnsubscribe: undefined,
+		});
+		expect(reply).toEqual({ stream: 'txn', sender: automation.sender });
+	});
+
 	it('an automation seed probe renders the footer against its own probe token', () => {
 		const { contactId: _contact, siteUrl: _site, ...probeBase } = automationEnvelope;
 		const composed = composeForSend(

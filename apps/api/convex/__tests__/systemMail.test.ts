@@ -4,6 +4,8 @@ import { attemptSystemEmail } from '../maintenance/systemMail';
 import { EmailErrorCode } from '../lib/sendProviders';
 
 afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
 });
 
@@ -32,4 +34,44 @@ describe('system mail attempt outcomes', () => {
 			retryDisposition: 'safe_to_retry',
 		});
 	});
+
+	it.each([
+		{ provider: 'mta', keyOf: (init: RequestInit) => JSON.parse(init.body as string).messageId },
+		{
+			provider: 'emailit',
+			keyOf: (init: RequestInit) => new Headers(init.headers).get('Idempotency-Key'),
+		},
+	])(
+		'$provider: repeats an open outcome under one key when the caller has none',
+		async ({ provider, keyOf }) => {
+			vi.useFakeTimers();
+			vi.stubEnv('EMAIL_PROVIDER', provider);
+			vi.stubEnv('MTA_API_URL', 'https://mta.test');
+			vi.stubEnv('MTA_API_KEY', 'test-key');
+			vi.stubEnv('EMAILIT_API_KEY', 'test-key');
+			const fetchMock = vi
+				.fn(async (_url: string, _init: RequestInit) => new Response('', { status: 502 }))
+				.mockResolvedValueOnce(new Response('', { status: 502 }));
+			vi.stubGlobal('fetch', fetchMock);
+			const ctx = {
+				runQuery: vi.fn(async () => true),
+				scheduler: { runAfter: vi.fn(async () => undefined) },
+			} as unknown as ActionCtx;
+
+			const pending = attemptSystemEmail(ctx, {
+				to: 'admin@example.test',
+				from: 'Owlat <noreply@example.test>',
+				subject: 'Reset your password',
+				html: '<p>Reset</p>',
+			});
+			await vi.runAllTimersAsync();
+			const outcome = await pending;
+
+			const keys = fetchMock.mock.calls.map(([, init]) => keyOf(init));
+			expect(keys.length).toBeGreaterThan(1);
+			expect(keys[0]).toBeTruthy();
+			expect(new Set(keys).size).toBe(1);
+			expect(outcome.status).toBe('failed');
+		}
+	);
 });

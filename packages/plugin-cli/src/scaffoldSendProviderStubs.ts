@@ -124,9 +124,15 @@ describe('${names.id} send', () => {
 			success: false,
 			code: 'rate_limited',
 		});
-		// The other retryable 4xx: a timed-out request is transient, and reading it
-		// as terminal drops a message a retry would have delivered.
-		stubFetch({ ok: false, status: 408 });
+		// A 503 is a refusal too, and reading it as terminal drops a message a
+		// retry would have delivered.
+		stubFetch({ ok: false, status: 503 });
+		expect(await transport.send(message, {}, config)).toEqual({
+			success: false,
+			code: 'rate_limited',
+		});
+		// A bare 500 is not: the provider may have taken the message before it broke.
+		stubFetch({ ok: false, status: 500 });
 		expect(await transport.send(message, {}, config)).toEqual({
 			success: false,
 			code: 'temporary_failure',

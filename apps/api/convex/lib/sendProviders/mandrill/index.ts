@@ -48,8 +48,8 @@ import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import { transportEnvOptional, transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
-import { isAmbiguousPostDispatchTimeout, isDefiniteHttpRefusal } from '../errors';
-import { postMandrill } from './client';
+import { isDefiniteHttpRefusal, isOpenServerError, unansweredAttempt } from '../errors';
+import { MandrillRequestError, postMandrill } from './client';
 import { mandrillRejectCode, mandrillRejectSuppression } from '../../../webhooks/adapters/mandrill';
 import {
 	categorizeMandrillError,
@@ -149,7 +149,7 @@ function readRecipientResult(payload: unknown): EmailSendAttempt {
 		return {
 			success: false,
 			errorMessage: 'Mandrill returned no per-recipient result',
-			errorCode: EmailErrorCode.SERVER_ERROR,
+			errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 		};
 	}
 
@@ -160,12 +160,12 @@ function readRecipientResult(payload: unknown): EmailSendAttempt {
 		const id = typeof entry._id === 'string' ? entry._id : '';
 		if (!id) {
 			// Accepted with no id means no webhook event can ever be joined back to
-			// this Send, so the lifecycle would strand. Better a classified failure
-			// the dispatch loop can retry than a success we cannot track.
+			// this Send, so it is not reported as a success. Mandrill holds the
+			// message, so it must not be sent again either.
 			return {
 				success: false,
 				errorMessage: 'No message ID returned from Mandrill',
-				errorCode: EmailErrorCode.SERVER_ERROR,
+				errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
 			};
 		}
 		return { success: true, id };
@@ -276,17 +276,17 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 			if (!result.ok) {
 				const retryAfterMs = parseRetryAfterMs(result.retryAfter);
 				const errorCode = this.categorizeError(result.error.classifyText, result.status);
+				// Judged on the surfaced text, which quotes only Mandrill's own error
+				// fields: a gateway's 500 page saying "too many" is no answer.
+				const answeredCode = this.categorizeError(result.error.surfaced, result.status);
+				const isOpen =
+					!result.error.isNamedRefusal && isOpenServerError(answeredCode, result.status);
 				return {
 					success: false,
 					errorMessage: result.error.surfaced,
-					errorCode,
+					errorCode: isOpen ? EmailErrorCode.AMBIGUOUS_TIMEOUT : errorCode,
 					...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
-					// Judged on the surfaced text, which quotes only Mandrill's own error
-					// fields: a gateway's 500 page saying "too many" is no answer.
-					...(isDefiniteHttpRefusal(
-						this.categorizeError(result.error.surfaced, result.status),
-						result.status
-					)
+					...(isDefiniteHttpRefusal(answeredCode, result.status)
 						? { notAccepted: true as const }
 						: {}),
 				};
@@ -297,14 +297,12 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 			// Already redacted by `postMandrill`, including a JSON parse failure on
 			// a body that echoed our request.
 			const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-			const errorName = error instanceof Error ? error.name : undefined;
 
-			// NEVER blind-retry a timeout. Mandrill has no idempotency surface,
-			// so a lost response may sit on top of an accepted (and delivered)
-			// message. Report `AMBIGUOUS_TIMEOUT`; `sendProviderDispatch` reads the
-			// catalog, returns it terminal and adds `acceptanceUnknown`, which tells
-			// the governed boundary the outcome is undecided rather than a definite
-			// failure.
+			// NEVER blind-retry a lost response. Mandrill has no idempotency surface,
+			// so it may sit on top of an accepted (and delivered) message. Report
+			// `AMBIGUOUS_TIMEOUT`; `sendProviderDispatch` reads the catalog, returns
+			// it terminal and adds `acceptanceUnknown`, which tells the governed
+			// boundary the outcome is undecided rather than a definite failure.
 			//
 			// WHAT UNDECIDED COSTS, stated here because this is where it is created:
 			// the response we lost is the one that carried the `_id`, and `_id` is
@@ -315,19 +313,11 @@ export const mandrillSendProvider: SendProviderModule<'mandrill'> = {
 			// later evidence — and `delivery/sendCompletion.ts` ages it out at the
 			// delivery deadline as `PROVIDER_ACCEPTANCE_UNCONFIRMED` rather than
 			// claiming a delivery failure it cannot know about.
-			if (isAmbiguousPostDispatchTimeout(errorName, errorMessage, MANDRILL_SEND_TIMEOUT_MESSAGE)) {
-				return {
-					success: false,
-					errorMessage,
-					errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-				};
-			}
-
-			return {
-				success: false,
+			return unansweredAttempt(
+				error instanceof MandrillRequestError ? error.failure : 'open',
 				errorMessage,
-				errorCode: this.categorizeError(`${errorName ?? ''}: ${errorMessage}`),
-			};
+				this.categorizeError(errorMessage)
+			);
 		}
 	},
 

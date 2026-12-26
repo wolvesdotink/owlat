@@ -60,13 +60,15 @@ export interface Extras {
 function failureFor(status: number): PluginSendAttempt {
 	if (status === 401 || status === 403) return { success: false, code: 'authentication_failed' };
 	if (status === 422) return { success: false, code: 'invalid_recipient' };
-	if (status === 429) return { success: false, code: 'rate_limited' };
-	// Transient by definition, and both are 4xx: a request that timed out and one
-	// refused for arriving too early are the retryable half of the client range.
-	if (status === 408 || status === 425) return { success: false, code: 'temporary_failure' };
+	// \`rate_limited\` says the provider did NOT take the message, so the host sends
+	// it again later. All four are refusals: too many requests, unavailable, a
+	// request the provider stopped waiting for, and one that arrived too early.
+	if ([429, 503, 408, 425].includes(status)) return { success: false, code: 'rate_limited' };
+	// Any other 5xx leaves open whether the provider took the message first. The
+	// host does not repeat it, because that could deliver it twice.
 	if (status >= 500) return { success: false, code: 'temporary_failure' };
-	// TODO: any other status your provider uses for a TRANSIENT condition belongs
-	// above this line. What falls through here is terminal — the host will not try
+	// TODO: any other status your provider uses to say "not now" belongs with the
+	// refusals above. What falls through here is terminal — the host will not try
 	// it again.
 	return { success: false, code: 'content_rejected' };
 }

@@ -6,6 +6,7 @@ import { resendSendProvider, _resetResendClientCacheForTests } from '../resend';
 import { EmailErrorCode, isRetryableErrorCode } from '../types';
 import { sendProviderDispatch } from '../dispatch';
 import { resolveSendTransport } from '../transports';
+import { scriptSesWire } from './dispatchFixtures';
 
 // Adapters are dispatched BY TRANSPORT: each resolves its own config from the
 // record it is handed. These are the deployment-default instances, i.e. the
@@ -454,8 +455,6 @@ describe('sesSendProvider', () => {
 	// re-send and deliver a SECOND copy.
 	// ────────────────────────────────────────────────────────────────────────
 	describe('post-dispatch timeout is terminal (no double-delivery)', () => {
-		let sendSpy: ReturnType<typeof vi.spyOn>;
-
 		beforeEach(() => {
 			vi.stubEnv('AWS_SES_REGION', 'us-east-1');
 			vi.stubEnv('AWS_SES_ACCESS_KEY_ID', 'AKIATEST');
@@ -464,7 +463,7 @@ describe('sesSendProvider', () => {
 		});
 
 		afterEach(() => {
-			sendSpy.mockRestore();
+			vi.restoreAllMocks();
 			vi.unstubAllEnvs();
 			_resetSesClientCacheForTests();
 		});
@@ -472,7 +471,9 @@ describe('sesSendProvider', () => {
 		it('classifies an SDK TimeoutError as the non-retryable AMBIGUOUS_TIMEOUT code', async () => {
 			const timeout = new Error('socket timed out');
 			timeout.name = 'TimeoutError';
-			sendSpy = vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(timeout as never);
+			scriptSesWire(() => {
+				throw timeout;
+			});
 
 			const result = await sesSendProvider.sendEmail(SES_TRANSPORT, {
 				to: 'to@example.com',
@@ -492,7 +493,9 @@ describe('sesSendProvider', () => {
 		it('sendProviderDispatch does NOT re-send after a timeout (exactly one SES send call)', async () => {
 			const timeout = new Error('socket timed out');
 			timeout.name = 'TimeoutError';
-			sendSpy = vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(timeout as never);
+			const handle = scriptSesWire(() => {
+				throw timeout;
+			});
 
 			const ctx = { scheduler: { runAfter: vi.fn().mockResolvedValue(undefined) } };
 			const dispatched = await sendProviderDispatch(
@@ -503,7 +506,7 @@ describe('sesSendProvider', () => {
 			);
 
 			// A SECOND SES SendEmail would double-deliver. There must be exactly one.
-			expect(sendSpy).toHaveBeenCalledTimes(1);
+			expect(handle).toHaveBeenCalledTimes(1);
 			expect(dispatched.attempts).toBe(1);
 			expect(dispatched.result.success).toBe(false);
 			if (!dispatched.result.success) {
@@ -515,14 +518,12 @@ describe('sesSendProvider', () => {
 		});
 
 		it('an explicit AWS ServiceUnavailable (not accepted) stays the retryable SERVER_ERROR', async () => {
-			// Regression guard: only ambiguous timeouts become terminal. A real AWS
-			// 5xx means the request was NOT accepted, so it stays retryable (the
-			// dispatch loop will re-send) — we must not over-broaden the terminal
-			// classification. Asserted at the adapter level to avoid the real
-			// retry-backoff delays the dispatch loop would incur.
+			// Only an open outcome is terminal. A 503 says the request was NOT
+			// accepted, so the dispatch loop may send it again. Asserted at the
+			// adapter level to avoid the backoff delays of that loop.
 			const err = new Error('ServiceUnavailable: try again later');
 			err.name = 'ServiceUnavailable';
-			sendSpy = vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(err as never);
+			vi.spyOn(SESClient.prototype, 'send').mockRejectedValue(err as never);
 
 			const result = await sesSendProvider.sendEmail(SES_TRANSPORT, {
 				to: 'to@example.com',

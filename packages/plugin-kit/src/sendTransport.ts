@@ -359,9 +359,9 @@ export interface PluginSendTransportParams {
 /**
  * Typed terminal/retry semantics. Plugins never control host error text.
  *
- * `rate_limited` states that the provider did NOT take the message: the host
- * holds such a send and hands it over again for up to four days. A module that
- * cannot tell returns `ambiguous_timeout` or `temporary_failure`.
+ * `rate_limited` says the provider did NOT take the message (429, 503): the host sends it again
+ * for up to four days. `ambiguous_timeout` and `temporary_failure` leave that open (a bare 500):
+ * the host repeats them only if the transport declares `deduplicatesOnIdempotencyKey`.
  */
 export const PLUGIN_SEND_FAILURE_CODES = [
 	'rate_limited',
@@ -448,7 +448,7 @@ export interface PluginSendDispatchContext {
 /**
  * The same question for SYSTEM/AUTH mail (password resets, invitations, double
  * opt-in), which has no durable Send row and therefore none of the governance
- * facts above — just the caller's idempotency key, and only when it had one.
+ * facts above, just an idempotency key: the caller's, or one minted per call.
  */
 export interface PluginSendSystemMailContext {
 	readonly idempotencyKey?: string;
