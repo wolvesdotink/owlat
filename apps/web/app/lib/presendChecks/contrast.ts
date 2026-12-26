@@ -1,17 +1,23 @@
 /**
  * Text contrast in the light rendering and in dark mode, Block by Block.
  *
- * Light: a text Block's colour against the nearest solid background (its own,
- * an enclosing container's, else the theme's), and a button's label against
- * its fill.
+ * Light: a text Block's colour against the surface it sits on (its own fill, an
+ * enclosing Block's or column's, else the theme's background), and a button's
+ * label against its fill.
  *
- * Dark: the renderer's dark-mode stylesheet (`packages/email-renderer/src/
- * styles.ts`, the same rules the builder's dark preview applies) recolours all
- * text to the theme's dark-mode text colour and links to its dark-mode link
- * colour, and swaps a Block's background only when the Block sets a dark-mode
- * background. So the pairs that can fail are the theme's own (text and links
- * on the dark background) and a text Block sitting on a light fill with no
- * dark-mode background: light text on a light box.
+ * Dark: what the renderer's dark-mode styles leave on that surface
+ * (`packages/email-renderer/src/styles.ts`, `wrapSection` and
+ * `coveringCellClass` in `helpers/table.ts`):
+ *
+ * - A surface that paints a fill of its own keeps it, and all text on it keeps
+ *   its light-mode colour.
+ * - A root Block with a dark-mode background or text colour is restyled instead:
+ *   text on it takes the Block's dark-mode text colour, else the theme's. On a
+ *   nested Block those two fields do nothing.
+ * - Everything else is the theme's text on the theme's dark background.
+ *
+ * The theme's own pairs (text and links on the dark background) are checked once,
+ * without a Block.
  *
  * Only `#rgb` / `#rrggbb` colours are measured; anything else (a gradient, an
  * image, a named colour) is skipped rather than guessed.
@@ -27,12 +33,81 @@ const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const solid = (value: unknown): string | null =>
 	typeof value === 'string' && HEX.test(value.trim()) ? value.trim().toLowerCase() : null;
 
-/** The background a Block paints, `undefined` when it paints none, `null` when it cannot be measured. */
-function ownBackground(content: Record<string, unknown>): string | null | undefined {
-	if (content['backgroundGradient'] || content['backgroundImage']) return null;
-	const raw = content['backgroundColor'];
-	if (raw === undefined || raw === '' || raw === 'transparent') return undefined;
-	return solid(raw);
+/**
+ * A fill as the renderer paints it: `undefined` for none, `null` when it cannot be
+ * measured. `cover` is what lies on the colour: a gradient, an image, an overlay.
+ */
+function fillOf(color: unknown, cover?: unknown): string | null | undefined {
+	if (cover) return null;
+	return !color || color === 'transparent' ? undefined : solid(color);
+}
+
+/** What text sits on, and the colour it takes there. */
+interface Surface {
+	/** `null` when it cannot be measured. */
+	background: string | null;
+	/** The colour dark mode gives the text here; `undefined` where text keeps its own. */
+	forcedText?: string | null;
+}
+
+/** `surface` with a fill painted over it. Text on such a fill keeps its own colour. */
+const painted = (surface: Surface, fill: string | null | undefined): Surface =>
+	fill === undefined ? surface : { background: fill };
+
+/** The surface `node` makes of the one around it. */
+function surfaceOf(content: Record<string, unknown>, around: Surface, restyled: boolean): Surface {
+	const cover =
+		content['backgroundGradient'] || content['backgroundImage'] || content['overlayColor'];
+	const fill = fillOf(content['backgroundColor'], cover);
+	if (!restyled) return painted(around, fill);
+	const { darkBackgroundColor, darkTextColor } = content;
+	const background = cover
+		? null
+		: darkBackgroundColor
+			? solid(darkBackgroundColor)
+			: fill === undefined
+				? around.background
+				: fill;
+	return { background, forcedText: darkTextColor ? solid(darkTextColor) : around.forcedText };
+}
+
+/** The surface under child list `index` of `node`: a column or an accordion section paints its own. */
+function childSurface(node: EditorBlock, index: number, own: Surface, restyled: boolean): Surface {
+	if (node.type === 'columns') {
+		const column = node.content.columnStyles?.[index];
+		return painted(own, fillOf(column?.backgroundColor, column?.backgroundImage));
+	}
+	if (node.type === 'accordion') {
+		const fill = fillOf(node.content.contentBackgroundColor || '#ffffff');
+		if (!restyled) return painted(own, fill);
+		// The section takes the Block's dark-mode background; a dark-mode text
+		// colour alone goes on the section's own fill.
+		const { darkBackgroundColor } = node.content as { darkBackgroundColor?: string };
+		return darkBackgroundColor || fill === undefined ? own : { ...own, background: fill };
+	}
+	return own;
+}
+
+/** Calls `visit` for every Block with the surface it makes, starting from the page. */
+function walkSurfaces(
+	blocks: readonly EditorBlock[],
+	page: Surface,
+	visit: (node: EditorBlock, surface: Surface) => void
+) {
+	const dark = page.forcedText !== undefined;
+	const walk = (nodes: readonly EditorBlock[], around: Surface, root: boolean) => {
+		for (const node of nodes) {
+			const content = node.content as unknown as Record<string, unknown>;
+			const restyled =
+				dark && root && !!(content['darkBackgroundColor'] || content['darkTextColor']);
+			const surface = surfaceOf(content, around, restyled);
+			visit(node, surface);
+			childBlockLists(node).forEach((children, index) =>
+				walk(children, childSurface(node, index, surface, restyled), false)
+			);
+		}
+	};
+	walk(blocks, page, true);
 }
 
 /** A ratio rounded down to one decimal, so 4.47 never reads as "4.5". */
@@ -49,43 +124,43 @@ function item(label: string, ratio: number, blockId?: string): PresendItem {
 	};
 }
 
-/** Text Blocks whose colour fails AA against their background in the light rendering. */
+/** The finding for a text Block that fails AA on its surface. */
+function textItem(
+	node: EditorBlock,
+	{ background, forcedText }: Surface,
+	theme: Required<EmailTheme>
+): PresendItem[] {
+	if (node.type !== 'text' || !background) return [];
+	const color =
+		forcedText === undefined
+			? (solid(node.content.textColor) ?? solid(theme.bodyTextColor))
+			: forcedText;
+	if (!color) return [];
+	const ratio = getContrastRatio(color, background);
+	return ratio < WCAG_AA_CONTRAST ? [item(`${color} / ${background}`, ratio, node.id)] : [];
+}
+
+/** Text Blocks and buttons whose colour fails AA against their background in the light rendering. */
 export function lightContrastItems(
 	blocks: readonly EditorBlock[],
 	theme: Required<EmailTheme>
 ): PresendItem[] {
 	const items: PresendItem[] = [];
-	const visit = (nodes: readonly EditorBlock[], background: string | null) => {
-		for (const node of nodes) {
-			const content = node.content as unknown as Record<string, unknown>;
-			if (node.type === 'button') {
-				// The label on the button's own fill (`blockBackgroundColor` is the
-				// section around it).
-				const fill = content['backgroundGradient'] ? null : solid(content['backgroundColor']);
-				const label = solid(content['textColor']);
-				if (fill && label) {
-					const ratio = getContrastRatio(label, fill);
-					if (ratio < WCAG_AA_CONTRAST) items.push(item(`${label} / ${fill}`, ratio, node.id));
-				}
-				continue;
-			}
-			const own = ownBackground(content);
-			const bg = own === undefined ? background : own;
-			if (node.type === 'text' && bg) {
-				const color = solid(content['textColor']) ?? solid(theme.bodyTextColor);
-				if (color) {
-					const ratio = getContrastRatio(color, bg);
-					if (ratio < WCAG_AA_CONTRAST) items.push(item(`${color} / ${bg}`, ratio, node.id));
-				}
-			}
-			visit(childBlockLists(node).flat(), bg);
-		}
-	};
-	visit(blocks, solid(theme.backgroundColor));
+	walkSurfaces(blocks, { background: solid(theme.backgroundColor) }, (node, surface) => {
+		items.push(...textItem(node, surface, theme));
+		if (node.type !== 'button') return;
+		// The label on the button's own fill (`blockBackgroundColor` is the
+		// section around it).
+		const fill = node.content.backgroundGradient ? null : solid(node.content.backgroundColor);
+		const label = solid(node.content.textColor);
+		if (!fill || !label) return;
+		const ratio = getContrastRatio(label, fill);
+		if (ratio < WCAG_AA_CONTRAST) items.push(item(`${label} / ${fill}`, ratio, node.id));
+	});
 	return items;
 }
 
-/** The dark-mode pairs that fail AA: the theme's own, then text Blocks on light fills. */
+/** The dark-mode pairs that fail AA: the theme's own, then text Blocks on their surfaces. */
 export function darkContrastItems(
 	blocks: readonly EditorBlock[],
 	theme: Required<EmailTheme>
@@ -102,22 +177,8 @@ export function darkContrastItems(
 		const ratio = getContrastRatio(darkLink, darkBg);
 		if (ratio < WCAG_AA_CONTRAST) items.push(item(`${darkLink} / ${darkBg}`, ratio));
 	}
-	if (!darkText) return items;
-
-	const visit = (nodes: readonly EditorBlock[], background: string | null) => {
-		for (const node of nodes) {
-			const content = node.content as unknown as Record<string, unknown>;
-			const own = ownBackground(content);
-			// A dark-mode background replaces the fill; without one the light fill
-			// stays (only the page background is swapped).
-			const bg = solid(content['darkBackgroundColor']) ?? (own === undefined ? background : own);
-			if (node.type === 'text' && bg) {
-				const ratio = getContrastRatio(darkText, bg);
-				if (ratio < WCAG_AA_CONTRAST) items.push(item(`${darkText} / ${bg}`, ratio, node.id));
-			}
-			visit(childBlockLists(node).flat(), bg);
-		}
-	};
-	visit(blocks, darkBg);
+	walkSurfaces(blocks, { background: darkBg, forcedText: darkText }, (node, surface) => {
+		items.push(...textItem(node, surface, theme));
+	});
 	return items;
 }

@@ -247,140 +247,144 @@ const handleTranslations = () => {
 
 <template>
 	<div
+		class="flex flex-col"
 		:class="
 			isFocusMode
 				? 'h-[calc(100dvh-var(--titlebar-h,0px))]'
 				: 'h-[calc(100dvh-var(--titlebar-h,0px)-64px)]'
 		"
 	>
-		<UiQueryBoundary
-			:loading="emailLoading || isConnecting"
-			:error="emailError"
-			:error-title="t('dashboard.send.transactional.detail.edit.loadError')"
-			@retry="refetchEmail"
-		>
-			<template #loading>
-				<div class="h-full flex items-center justify-center bg-bg-deep">
-					<div class="flex flex-col items-center gap-3">
-						<UiSpinner />
-						<p class="text-text-secondary text-sm">
-							{{ t('dashboard.send.transactional.detail.edit.loading') }}
-						</p>
-					</div>
-				</div>
-			</template>
-
-			<!-- Not Found State -->
-			<div v-if="!email" class="h-full flex items-center justify-center bg-bg-deep">
-				<div class="text-center">
-					<CircleWarningIcon
-						class="w-12 h-12 text-error mx-auto mb-4"
-						:stroke-width="1.5"
-						aria-hidden="true"
-					/>
-					<h2 class="text-lg font-medium text-text-primary mb-2">
-						{{ t('dashboard.send.transactional.detail.edit.notFound.title') }}
-					</h2>
-					<p class="text-text-secondary mb-6">
-						{{ t('dashboard.send.transactional.detail.edit.notFound.description') }}
-					</p>
-					<UiButton @click="handleBack">{{
-						t('dashboard.send.transactional.detail.edit.backToEmails')
-					}}</UiButton>
-				</div>
-			</div>
-
-			<!-- Too narrow for the canvas — an honest gate beats a broken editor. -->
-			<EmailBuilderViewportGate v-else-if="!builderFits">
-				<template #action>
-					<UiButton variant="secondary" @click="handleBack">
-						{{ t('dashboard.send.transactional.detail.edit.backToEmails') }}
-					</UiButton>
-				</template>
-			</EmailBuilderViewportGate>
-
-			<!-- Email Builder + Attachments -->
-			<EmailBuilder
-				v-else
-				ref="builderRef"
-				v-model:blocks="blocks"
-				v-model:subject="subject"
-				v-model:name="name"
-				:variables="variables"
-				:config="{
-					variableType: 'data',
-					blockTypes: ['text', 'image', 'button', 'divider', 'spacer', 'columns'],
-					hideSubject: false,
-					// The theme the server renders this email with, and the brand kit.
-					theme: emailTheme,
-					assetBaseUrl: renderSettings.assetBaseUrl,
-					brand,
-				}"
-				:language="email?.defaultLanguage"
-				:is-saving="isSaving"
-				:plain-text-override="plainTextOverride"
-				:allow-plain-text-override="true"
-				:preview-text="previewText"
-				:remote-marks="coediting?.remoteMarks.value"
-				@update:plain-text-override="plainTextOverride = $event"
-				@update:preview-text="previewText = $event"
-				@collab-focus="onCollabFocus"
-				@save="requestSave"
-				@back="handleBack"
-				@send-test="handleSendTest"
-				@create-variable="handleCreateVariable"
+		<TransactionalSizeWarning v-if="email" :email="email" />
+		<div class="min-h-0 flex-1">
+			<UiQueryBoundary
+				:loading="emailLoading || isConnecting"
+				:error="emailError"
+				:error-title="t('dashboard.send.transactional.detail.edit.loadError')"
+				@retry="refetchEmail"
 			>
-				<template #toolbar-actions>
-					<EmailEditorPresence
-						v-if="coediting"
-						:people="coediting.people.value"
-						:is-offline="coediting.isOffline.value"
-					/>
-					<TransactionalEditorToolbarActions
-						:email-id="emailId"
-						:is-published="isPublished"
-						:is-pending-review="isPendingReview"
-						:is-publishing="isPublishing"
-						:has-changes="hasChanges"
-						@toggle-publish="handleTogglePublish"
-						@translations="handleTranslations"
-					/>
-				</template>
-				<template #after-canvas>
-					<!-- Awaiting-review banner — the content scanner flagged this email, so
-				     it is NOT sendable until an admin approves it. Shown instead of
-				     letting the author believe a successful publish made it live. -->
-					<div
-						v-if="isPendingReview"
-						class="mt-3 p-4 bg-warning/10 border border-warning/20 rounded-lg flex items-start gap-3"
-					>
-						<ShieldWarningIcon class="w-5 h-5 text-warning shrink-0 mt-0.5" />
-						<div>
-							<p class="text-sm font-medium text-text-primary">
-								{{ t('dashboard.send.transactional.detail.edit.reviewBanner.title') }}
-							</p>
-							<p class="text-sm text-text-secondary mt-1">
-								{{ t('dashboard.send.transactional.detail.edit.reviewBanner.body') }}
+				<template #loading>
+					<div class="h-full flex items-center justify-center bg-bg-deep">
+						<div class="flex flex-col items-center gap-3">
+							<UiSpinner />
+							<p class="text-text-secondary text-sm">
+								{{ t('dashboard.send.transactional.detail.edit.loading') }}
 							</p>
 						</div>
 					</div>
-					<LazyTransactionalTemplateSenderCard class="mt-3" :email-id="emailId" />
-					<div class="mt-3 rounded-lg shadow-surface-1 bg-bg-elevated px-10 py-5">
-						<AttachmentPanel
-							:attachments="attachments"
-							@update:attachments="attachments = $event"
-						/>
-					</div>
-					<TransactionalSendOptions
-						v-model:show-unsubscribe="showUnsubscribe"
-						:email-id="emailId"
-						:variables="dataVariables"
-						:optional-variables="email?.optionalDataVariables ?? []"
-						:is-recipient-cap-exempt="email?.isRecipientCapExempt === true"
-					/>
 				</template>
-			</EmailBuilder>
-		</UiQueryBoundary>
+
+				<!-- Not Found State -->
+				<div v-if="!email" class="h-full flex items-center justify-center bg-bg-deep">
+					<div class="text-center">
+						<CircleWarningIcon
+							class="w-12 h-12 text-error mx-auto mb-4"
+							:stroke-width="1.5"
+							aria-hidden="true"
+						/>
+						<h2 class="text-lg font-medium text-text-primary mb-2">
+							{{ t('dashboard.send.transactional.detail.edit.notFound.title') }}
+						</h2>
+						<p class="text-text-secondary mb-6">
+							{{ t('dashboard.send.transactional.detail.edit.notFound.description') }}
+						</p>
+						<UiButton @click="handleBack">{{
+							t('dashboard.send.transactional.detail.edit.backToEmails')
+						}}</UiButton>
+					</div>
+				</div>
+
+				<!-- Too narrow for the canvas — an honest gate beats a broken editor. -->
+				<EmailBuilderViewportGate v-else-if="!builderFits">
+					<template #action>
+						<UiButton variant="secondary" @click="handleBack">
+							{{ t('dashboard.send.transactional.detail.edit.backToEmails') }}
+						</UiButton>
+					</template>
+				</EmailBuilderViewportGate>
+
+				<!-- Email Builder + Attachments -->
+				<EmailBuilder
+					v-else
+					ref="builderRef"
+					v-model:blocks="blocks"
+					v-model:subject="subject"
+					v-model:name="name"
+					:variables="variables"
+					:config="{
+						variableType: 'data',
+						blockTypes: ['text', 'image', 'button', 'divider', 'spacer', 'columns'],
+						hideSubject: false,
+						// The theme the server renders this email with, and the brand kit.
+						theme: emailTheme,
+						assetBaseUrl: renderSettings.assetBaseUrl,
+						brand,
+					}"
+					:language="email?.defaultLanguage"
+					:is-saving="isSaving"
+					:plain-text-override="plainTextOverride"
+					:allow-plain-text-override="true"
+					:preview-text="previewText"
+					:remote-marks="coediting?.remoteMarks.value"
+					@update:plain-text-override="plainTextOverride = $event"
+					@update:preview-text="previewText = $event"
+					@collab-focus="onCollabFocus"
+					@save="requestSave"
+					@back="handleBack"
+					@send-test="handleSendTest"
+					@create-variable="handleCreateVariable"
+				>
+					<template #toolbar-actions>
+						<EmailEditorPresence
+							v-if="coediting"
+							:people="coediting.people.value"
+							:is-offline="coediting.isOffline.value"
+						/>
+						<TransactionalEditorToolbarActions
+							:email-id="emailId"
+							:is-published="isPublished"
+							:is-pending-review="isPendingReview"
+							:is-publishing="isPublishing"
+							:has-changes="hasChanges"
+							@toggle-publish="handleTogglePublish"
+							@translations="handleTranslations"
+						/>
+					</template>
+					<template #after-canvas>
+						<!-- Awaiting-review banner — the content scanner flagged this email, so
+				     it is NOT sendable until an admin approves it. Shown instead of
+				     letting the author believe a successful publish made it live. -->
+						<div
+							v-if="isPendingReview"
+							class="mt-3 p-4 bg-warning/10 border border-warning/20 rounded-lg flex items-start gap-3"
+						>
+							<ShieldWarningIcon class="w-5 h-5 text-warning shrink-0 mt-0.5" />
+							<div>
+								<p class="text-sm font-medium text-text-primary">
+									{{ t('dashboard.send.transactional.detail.edit.reviewBanner.title') }}
+								</p>
+								<p class="text-sm text-text-secondary mt-1">
+									{{ t('dashboard.send.transactional.detail.edit.reviewBanner.body') }}
+								</p>
+							</div>
+						</div>
+						<LazyTransactionalTemplateSenderCard class="mt-3" :email-id="emailId" />
+						<div class="mt-3 rounded-lg shadow-surface-1 bg-bg-elevated px-10 py-5">
+							<AttachmentPanel
+								:attachments="attachments"
+								@update:attachments="attachments = $event"
+							/>
+						</div>
+						<TransactionalSendOptions
+							v-model:show-unsubscribe="showUnsubscribe"
+							:email-id="emailId"
+							:variables="dataVariables"
+							:optional-variables="email?.optionalDataVariables ?? []"
+							:is-recipient-cap-exempt="email?.isRecipientCapExempt === true"
+						/>
+					</template>
+				</EmailBuilder>
+			</UiQueryBoundary>
+		</div>
 
 		<!-- Media Picker Modal -->
 		<MediaPickerModal

@@ -15,14 +15,9 @@ import { imageAltCheck, imageFormatCheck, imageLoadCheck, imageWidthCheck } from
 import type { PresendInput, PresendScan } from './input';
 import { hasPostalAddress } from './postalAddress';
 import { PRESEND_KEY as KEY, isProblem, probeReason, remoteUnavailable, verdict } from './remote';
-import { scanHtml, type ScannedHtml } from './scanHtml';
-import {
-	GMAIL_CLIP_BYTES,
-	GMAIL_CLIP_WARNING_BYTES,
-	SUBJECT_MAX_CHARS,
-	type PresendCheck,
-	type PresendItem,
-} from './types';
+import { scanHtml } from './scanHtml';
+import { estimateDeliveredBytes, sizeVerdict } from './size';
+import { SUBJECT_MAX_CHARS, type PresendCheck, type PresendItem } from './types';
 
 export function scanForPresend(html: string): PresendScan {
 	const scanned = scanHtml(html);
@@ -36,30 +31,6 @@ export function scanForPresend(html: string): PresendScan {
 		]),
 	};
 }
-
-// What the send path adds to the stored HTML (`delivery/sendComposition/
-// transform.ts`): the footer and the view-in-browser line with their signed
-// URLs, the tracking pixel, and every web link rewritten to a signed tracking
-// redirect that carries the target base64url-encoded. Estimated from the markup
-// that transform writes, rounded up.
-const FOOTER_BYTES = 1700;
-// The line and, for an email without a preheader, the hidden preview text and
-// filler that go ahead of it.
-const VIEW_IN_BROWSER_BYTES = 2200;
-const PIXEL_BYTES = 250;
-const TRACKED_LINK_OVERHEAD_BYTES = 130;
-
-/** The stored HTML's size plus what the send path adds to every copy. */
-export function estimateDeliveredBytes(scanned: ScannedHtml): number {
-	let bytes = scanned.bytes + VIEW_IN_BROWSER_BYTES + PIXEL_BYTES + FOOTER_BYTES;
-	for (const { href } of scanned.links) {
-		if (!/^https?:\/\//i.test(href.trim())) continue;
-		bytes += TRACKED_LINK_OVERHEAD_BYTES + Math.ceil(href.length / 3);
-	}
-	return bytes;
-}
-
-const kb = (bytes: number) => Math.round(bytes / 1024);
 
 function sendingCheck(input: PresendInput): PresendCheck | null {
 	if (input.blockedReason === undefined) return null;
@@ -80,20 +51,11 @@ function sendingCheck(input: PresendInput): PresendCheck | null {
 			};
 }
 
-function sizeCheck(input: PresendInput, scan: PresendScan): PresendCheck {
-	const bytes = estimateDeliveredBytes(scan.html);
-	const params = { size: kb(bytes), limit: kb(GMAIL_CLIP_BYTES) };
-	const summary: LocalizedText =
-		bytes > GMAIL_CLIP_BYTES
-			? { key: `${KEY}.size.clipped`, params }
-			: bytes >= GMAIL_CLIP_WARNING_BYTES
-				? { key: `${KEY}.size.near`, params }
-				: { key: `${KEY}.size.pass`, params };
+function sizeCheck(scan: PresendScan): PresendCheck {
 	return {
 		id: 'size',
 		category: 'size',
-		status: bytes >= GMAIL_CLIP_WARNING_BYTES ? 'warning' : 'pass',
-		summary,
+		...sizeVerdict(estimateDeliveredBytes(scan.html)),
 		items: [],
 	};
 }
@@ -294,7 +256,7 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 	const sending = sendingCheck(input);
 	return [
 		...(sending ? [sending] : []),
-		sizeCheck(input, scan),
+		sizeCheck(scan),
 		linksCheck(input, scan),
 		linkSyntaxCheck(input, scan),
 		imageLoadCheck(input, scan),

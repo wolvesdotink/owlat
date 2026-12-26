@@ -1620,6 +1620,7 @@
 				"showMe": "Show me",
 				"size": {
 					"clipped": "About {size} KB as delivered. Gmail clips messages above {limit} KB and hides the rest behind “View entire message”, unsubscribe footer included.",
+					"clippedNoFooter": "About {size} KB as delivered. Gmail clips messages above {limit} KB and hides the rest behind “View entire message”.",
 					"near": "About {size} KB as delivered, close to Gmail's {limit} KB limit. Above it, Gmail hides the rest behind “View entire message”.",
 					"pass": "About {size} KB as delivered, under Gmail's {limit} KB clipping limit."
 				},

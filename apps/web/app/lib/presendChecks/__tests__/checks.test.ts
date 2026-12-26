@@ -8,14 +8,10 @@ import { renderEmailHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { createTestI18n, localizedWith } from '~/__tests__/i18n';
-import {
-	buildPresendChecks,
-	estimateDeliveredBytes,
-	scanForPresend,
-	summarizePresend,
-} from '../checks';
+import { buildPresendChecks, scanForPresend, summarizePresend } from '../checks';
 import type { PresendInput } from '../input';
 import type { PresendRemote, PresendRemoteResult } from '../remote';
+import { estimateDeliveredBytes } from '../size';
 import type { PresendCheck, PresendCheckId } from '../types';
 
 const i18n = createTestI18n();
@@ -400,17 +396,164 @@ describe('contrast', () => {
 		expect(words(light.items[0]!.reason)).toBe('contrast 1.3:1, needs 4.5:1');
 	});
 
-	it('catches light text on a light fill without a dark-mode background', () => {
+	it('measures text in a coloured column or accordion section against that colour', () => {
 		const blocks = [
-			block('c1', 'container', { backgroundColor: '#ffffff', items: [text('t1', '<p>a</p>')] }),
-			block('c2', 'container', {
-				backgroundColor: '#ffffff',
-				darkBackgroundColor: '#1f1f1f',
-				items: [text('t2', '<p>b</p>')],
+			block('cols', 'columns', {
+				columnCount: 2,
+				ratio: 'equal',
+				mobileStacking: true,
+				columnStyles: [{ backgroundColor: '#1e3a8a' }, {}],
+				columns: [
+					[text('navy', '<p>a</p>', { textColor: '#ffffff' })],
+					[text('page', '<p>b</p>', { textColor: '#ffffff' })],
+				],
+			}),
+			block('acc', 'accordion', {
+				contentBackgroundColor: '#222222',
+				sections: [
+					{ id: 's1', title: 'Q', items: [text('answer', '<p>c</p>', { textColor: '#ffffff' })] },
+				],
+			}),
+			block('hero', 'hero', {
+				overlayColor: 'rgba(0,0,0,0.8)',
+				items: [text('overlay', '<p>d</p>', { textColor: '#ffffff' })],
 			}),
 		];
-		const dark = find(run(doc(ADDRESS), { blocks }), 'contrastDark');
-		expect(dark.items.map((item) => item.blockId)).toEqual(['t1']);
+		const light = find(run(doc(ADDRESS), { blocks }), 'contrastLight');
+		expect(light.items.map((item) => item.blockId)).toEqual(['page']);
+	});
+
+	/** The blocks flagged in dark mode, with the colour pair of each. */
+	const darkFindings = (blocks: EditorBlock[]) =>
+		find(run(doc(ADDRESS), { blocks }), 'contrastDark').items.map((item) => [
+			item.blockId,
+			item.label,
+		]);
+
+	it('passes text on a light fill in dark mode, where it keeps its dark colour', () => {
+		expect(
+			darkFindings([
+				text('root', '<p>a</p>', { backgroundColor: '#ffffff' }),
+				block('c1', 'container', { backgroundColor: '#ffffff', items: [text('t1', '<p>b</p>')] }),
+				block('c2', 'container', {
+					items: [text('nested', '<p>c</p>', { backgroundColor: '#fff3c4' })],
+				}),
+				block('cols', 'columns', {
+					columnCount: 1,
+					columnStyles: [{ backgroundColor: '#ffffff' }],
+					columns: [[text('col', '<p>d</p>')]],
+				}),
+				block('acc', 'accordion', {
+					sections: [{ id: 's1', title: 'Q', items: [text('answer', '<p>e</p>')] }],
+				}),
+			])
+		).toEqual([]);
+	});
+
+	it('flags text a light fill leaves pale in dark mode too', () => {
+		expect(
+			darkFindings([
+				block('c1', 'container', {
+					backgroundColor: '#ffffff',
+					items: [text('t1', '<p>pale</p>', { textColor: '#dddddd' })],
+				}),
+			])
+		).toEqual([['t1', '#dddddd / #ffffff']]);
+	});
+
+	it("measures a block's own dark-mode colours, which replace the ones it has", () => {
+		expect(
+			darkFindings([
+				text('darkFill', '<p>a</p>', {
+					backgroundColor: '#ffffff',
+					darkBackgroundColor: '#1f1f1f',
+				}),
+				text('lightFill', '<p>b</p>', { darkBackgroundColor: '#fafafa' }),
+				// A dark text colour alone keeps the light fill under it.
+				text('textOnly', '<p>c</p>', { backgroundColor: '#ffffff', darkTextColor: '#eeeeee' }),
+				text('onPage', '<p>d</p>', { darkTextColor: '#222222' }),
+				block('c1', 'container', {
+					darkBackgroundColor: '#ffffff',
+					darkTextColor: '#111111',
+					items: [text('inherits', '<p>e</p>')],
+				}),
+				block('acc', 'accordion', {
+					darkTextColor: '#eeeeee',
+					sections: [{ id: 's1', title: 'Q', items: [text('answer', '<p>f</p>')] }],
+				}),
+			])
+		).toEqual([
+			['lightFill', '#e4e4e7 / #fafafa'],
+			['textOnly', '#eeeeee / #ffffff'],
+			['onPage', '#222222 / #121212'],
+			['answer', '#eeeeee / #ffffff'],
+		]);
+	});
+
+	it('ignores dark-mode colours on a nested block, as the renderer does', () => {
+		expect(
+			darkFindings([
+				block('c1', 'container', {
+					items: [
+						text('t1', '<p>a</p>', {
+							backgroundColor: '#ffffff',
+							darkBackgroundColor: '#ffffff',
+							darkTextColor: '#ffffff',
+						}),
+					],
+				}),
+			])
+		).toEqual([]);
+	});
+
+	it('agrees with the renderer on which text keeps its colour in dark mode', () => {
+		// The renderer marks a surface whose text keeps its colour; there the
+		// check measures the block's own colour, elsewhere the forced one. The
+		// colours below fail on every surface, so each finding names its colour.
+		const pale = '#dddddd';
+		const forced = '#e0e0e0';
+		const white = { backgroundColor: '#ffffff' };
+		const child = (id: string, extra: Record<string, unknown> = {}) =>
+			text(id, `<p>${id}</p>`, { textColor: pale, ...extra });
+		const blocks = [
+			child('plain', { darkBackgroundColor: '#ffffff' }),
+			child('filled', white),
+			child('restyled', { ...white, darkTextColor: forced }),
+			block('c1', 'container', { ...white, items: [child('inFilled')] }),
+			block('c2', 'container', {
+				darkBackgroundColor: '#ffffff',
+				items: [child('inRestyled'), child('filledInRestyled', white)],
+			}),
+			block('cols', 'columns', {
+				columnCount: 1,
+				ratio: 'equal',
+				mobileStacking: true,
+				columnStyles: [white],
+				columns: [[child('inColumn')]],
+			}),
+			block('acc', 'accordion', {
+				sections: [{ id: 's1', title: 'Q', items: [child('inSection')] }],
+			}),
+			block('accDark', 'accordion', {
+				darkTextColor: forced,
+				sections: [{ id: 's2', title: 'Q', items: [child('inRestyledSection')] }],
+			}),
+		];
+		const theme = { ...DEFAULT_EMAIL_THEME, darkModeTextColor: forced };
+		const rendered = new DOMParser().parseFromString(
+			renderEmailHtml(blocks, { theme }),
+			'text/html'
+		);
+		const dark = find(run(doc(ADDRESS), { blocks, theme }), 'contrastDark');
+		const measured = Object.fromEntries(dark.items.map((item) => [item.blockId, item.label]));
+		const expected = Object.fromEntries(
+			[...rendered.querySelectorAll('p')].map((paragraph) => [
+				paragraph.textContent,
+				`${paragraph.closest('.owlat-own-bg') ? pale : forced} / #ffffff`,
+			])
+		);
+		expect(Object.keys(expected)).toHaveLength(9);
+		expect(measured).toEqual(expected);
 	});
 
 	it("checks the theme's own dark-mode colours", () => {

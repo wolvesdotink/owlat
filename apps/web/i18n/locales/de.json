@@ -1620,6 +1620,7 @@
 				"showMe": "Anzeigen",
 				"size": {
 					"clipped": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus, samt Abmelde-Fußzeile.",
+					"clippedNoFooter": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus.",
 					"near": "Rund {size} KB beim Empfang, knapp unter Gmails Grenze von {limit} KB. Darüber blendet Gmail den Rest hinter „Gesamte Nachricht anzeigen“ aus.",
 					"pass": "Rund {size} KB beim Empfang, unter Gmails Grenze von {limit} KB."
 				},
