@@ -9,8 +9,8 @@ import type { CampaignRecipient } from './audienceCandidates';
 import { resolveNextSendTime, isValidTimeZone } from '../lib/emailHelpers';
 import { personalizeSubject } from '../delivery/sendComposition';
 import type { PlannedSendTime } from './sendTimeOptimization';
-import type { HopSendContext } from './pageDecision';
-import type { PageBucket } from './walkerCommit';
+import type { HopSendContext, LanguageContent } from './pageDecision';
+import type { PageBucket, UnsendableRecipient } from './walkerCommit';
 
 // ─── Per-variant bucket plan ───────────────────────────────────────────
 
@@ -125,4 +125,51 @@ export function planBucket(args: PlanBucketArgs): PageBucket {
 		},
 		groups: [...groups.values()],
 	};
+}
+
+/** One bucket of a page with its resolved content; `null` when there is none to send. */
+export interface ContentBucket {
+	variant: 'A' | 'B' | undefined;
+	recipients: ReadonlyArray<CampaignRecipient>;
+	content: LanguageContent | null;
+}
+
+/**
+ * Every bucket of a page as the page commit takes it. The cursor moves past the
+ * page, so the recipients of a bucket without content are returned as
+ * unsendable: the commit records them as failed, or nothing ever would.
+ */
+export function planPageBuckets(args: {
+	context: HopSendContext;
+	contentBuckets: ReadonlyArray<ContentBucket>;
+	plannedSendTimes?: ReadonlyMap<string, PlannedSendTime>;
+	now: number;
+}): { buckets: PageBucket[]; unsendable: UnsendableRecipient[] } {
+	const buckets: PageBucket[] = [];
+	const unsendable: UnsendableRecipient[] = [];
+	for (const { variant, recipients, content } of args.contentBuckets) {
+		if (content) {
+			buckets.push(
+				planBucket({
+					...args.context,
+					...content,
+					recipients,
+					abVariant: variant,
+					plannedSendTimes: args.plannedSendTimes,
+					now: args.now,
+				})
+			);
+			continue;
+		}
+		for (const recipient of recipients) {
+			unsendable.push({
+				contactId: recipient._id,
+				contactEmail: recipient.email,
+				contactFirstName: recipient.firstName,
+				contactLastName: recipient.lastName,
+				abVariant: variant,
+			});
+		}
+	}
+	return { buckets, unsendable };
 }
