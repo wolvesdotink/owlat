@@ -3,7 +3,8 @@
 // and either the multi-day capacity plan or the send-time estimate. A halted
 // warm-up reads as halted, not as progress.
 import type { CampaignCapacitySchedulePlan } from '~/lib/campaignCapacityRefusal';
-import { warmupCapacityToday, type SendingReadiness } from '~/lib/sendReadiness';
+import type { SendingReadiness } from '~/lib/sendReadiness';
+import { warmupCapacityToday } from '~/lib/warmupCapacity';
 import { WARMUP_DAYS, warmupDay } from '~/utils/deliveryHub';
 import { formatNumber } from '~/utils/formatters';
 import { meterFillStyle } from '@owlat/ui/utils/meterFill';

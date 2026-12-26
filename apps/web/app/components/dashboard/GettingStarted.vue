@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components';
 import { api } from '@owlat/api';
-import { warmupCapacityToday } from '~/lib/sendReadiness';
+import { warmupCapacityToday } from '~/lib/warmupCapacity';
 import { buildGettingStarted, type InstanceFlagId } from '~/utils/gettingStarted';
 import {
 	completedChecklistSteps,
