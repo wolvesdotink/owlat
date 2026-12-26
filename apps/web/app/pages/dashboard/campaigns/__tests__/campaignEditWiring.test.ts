@@ -404,9 +404,13 @@ describe('campaign editor wiring', () => {
 		expect(wrapper.find('[data-testid="warmup-remaining-today"]').text()).toBe('200 emails');
 	});
 
-	it('quotes no remaining figure the send gate does not stand behind', () => {
+	it.each([
+		{ capped: false, reason: 'not_own_mta' },
+		// What a delivery provider allows is not warm-up capacity.
+		{ capped: true, today: 900, growsTo: null, growsAt: null, relayPerDay: 900 },
+	] as const)('quotes no remaining figure the warm-up does not stand behind', (answer) => {
 		warming = { phase: 'warming', ips: [{ currentDay: 3 }], totalDailyCap: 500, totalSentToday: 0 };
-		readiness = { capped: false, reason: 'not_own_mta' };
+		readiness = answer;
 		const wrapper = mountPage({ _id: 'campaign_1', name: 'Spring launch', status: 'draft' });
 		expect(wrapper.find('[data-testid="warmup-remaining-today"]').exists()).toBe(false);
 	});

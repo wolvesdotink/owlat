@@ -18831,6 +18831,11 @@
 				"detailGrowsOnDate": "Your audience of {audience} is larger, so the rest is paced over the following days. Your capacity grows to about {count} on {date}.",
 				"detailGrowsTomorrow": "Your audience of {audience} is larger, so the rest is paced over the following days. Your capacity grows to about {count} tomorrow."
 			},
+			"relay": {
+				"noRoom": "Other mail uses all that your delivery provider allows. This campaign goes out as soon as there is room.",
+				"paced": "Your audience of {audience} is larger. It goes out over about {days} days, so that it stays within the limits of your delivery provider. Other mail on the same account can make it take longer.",
+				"perDay": "The limits of your delivery provider allow about {count} campaign emails a day."
+			},
 			"spent": {
 				"detail": "Capacity returns as your warm-up schedule advances — schedule the campaign and it goes out then.",
 				"headline": "Today's sending capacity is used up"
@@ -18838,6 +18843,7 @@
 			"uncapped": {
 				"headline": "No warm-up limit applies to this send",
 				"notOwnMta": "Campaigns go out through your configured sending provider, which is not subject to IP warm-up caps.",
+				"relayLimitsUnknown": "Campaigns go out through your delivery provider, and Owlat doesn't know its daily limit. If there is one, enter it under Settings → Email delivery → Delivery provider, so that a large campaign is spread over several days. Emails the provider still refuses after 4 days are not sent.",
 				"warmupOverflowAbsorbs": "Volume over your own daily IP cap goes out through your verified relay, so the whole audience can send in one go."
 			}
 		},

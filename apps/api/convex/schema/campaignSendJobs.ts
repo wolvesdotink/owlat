@@ -90,6 +90,9 @@ export const campaignSendJobTables = {
 		// on every hop, so a capacity change mid-plan simply re-lengthens the plan.
 		planDayKey: v.optional(v.string()),
 		enqueuedToday: v.optional(v.number()),
+		// What `planDayKey` had room for when the walk began it. Only for a day that
+		// is limited by a relay's account, whose remainder is counted live.
+		planDayCapacity: v.optional(v.number()),
 		planDayIndex: v.optional(v.number()),
 		planTotalDays: v.optional(v.number()),
 		// Whether that length COVERS the audience, recomputed with it on every hop.

@@ -119,14 +119,40 @@ export function shouldCountAudience(job: Job): boolean {
 }
 
 /**
- * Count the mail that is already waiting to go out on this hop? Only the walk's
- * first hop of a day does: the day's counter starts from it and carries it on.
+ * Is this the walk's first hop of a day? It counts the mail that is already
+ * waiting to go out; the day's counter starts from that and carries it on.
  */
-export function shouldCountCarriedOver(job: Job, now: number): boolean {
+export function startsPlanDay(job: Job, now: number): boolean {
 	return job.planDayKey !== utcDayKey(now);
 }
 
+/**
+ * Today's part of the capacity, as `planTodaysSlice` meters it: what the day had
+ * room for when it began.
+ *
+ * What is left of a relay's day falls with every accepted message, this walk's
+ * own included. Taking the day's counter off that as well would charge each
+ * message twice, so the day keeps the number it started with. What the relay
+ * still takes now bounds it, for the other mail that uses the account.
+ */
+function capacityOfDay(
+	job: Job,
+	capacity: PlanCapacity,
+	now: number
+): { readonly byDay: readonly number[]; readonly planDayCapacity: number | undefined } {
+	const [left, ...later] = capacity.capacityByDay;
+	if (left === undefined || capacity.limitedBy !== 'relay') {
+		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
+	}
+	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
+	const atStart = job.planDayCapacity ?? left;
+	const today = Math.min(atStart, left + (job.enqueuedToday ?? 0));
+	return { byDay: [today, ...later], planDayCapacity: atStart };
+}
+
 type SendPlanSlice = ReturnType<typeof planTodaysSlice>;
+
+type PlanCapacity = SendPlanCapacity & { readonly capacityByDay: readonly number[] };
 
 /** The day checkpoint `sendJob.writeSendPlanDay` stores. */
 export type SendPlanDay = SendPlanCheckpoint & { readonly enqueuedToday: number };
@@ -145,7 +171,7 @@ export type SendPlanDay = SendPlanCheckpoint & { readonly enqueuedToday: number 
  */
 export function decideHopPlan(input: {
 	readonly job: Job;
-	readonly capacity: SendPlanCapacity & { readonly capacityByDay: readonly number[] };
+	readonly capacity: PlanCapacity;
 	readonly fullPageSize: number;
 	readonly now: number;
 }):
@@ -166,14 +192,18 @@ export function decideHopPlan(input: {
 	const { job, capacity, now } = input;
 	const state = buildSendPlanState(job, capacity);
 	const remaining = remainingRecipients(state, job.enqueuedCount);
+	const { byDay, planDayCapacity } = capacityOfDay(job, capacity, now);
 	const slice = planTodaysSlice({
 		state,
 		remaining,
-		capacityByDay: capacity.capacityByDay,
+		capacityByDay: byDay,
 		...(capacity.carriedOver === undefined ? {} : { carriedOver: capacity.carriedOver }),
 		now,
 	});
-	const planCheckpoint = buildPlanCheckpoint(state, slice, isPlannedTotalCounted(job, capacity));
+	const planCheckpoint = {
+		...buildPlanCheckpoint(state, slice, isPlannedTotalCounted(job, capacity)),
+		...(planDayCapacity === undefined ? {} : { planDayCapacity }),
+	};
 	const resumeAt = resolveParkInstant(slice, now);
 	if (resumeAt !== undefined) {
 		return {

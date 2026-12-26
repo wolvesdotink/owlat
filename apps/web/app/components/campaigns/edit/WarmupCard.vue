@@ -41,12 +41,14 @@ const isHalted = computed(() => props.warming.phase === 'plateau');
 // The phase covers the campaign IPs only. Without one, campaign mail borrows
 // transactional IPs, which can still be warming while the phase says graduated.
 const isGraduated = computed(
-	() =>
-		props.warming.phase === 'graduated' && !props.capacityPlan && props.readiness?.capped !== true
+	() => props.warming.phase === 'graduated' && !props.capacityPlan && remainingToday.value === null
 );
 const day = computed(() => warmupDay(props.warming.ips ?? []));
+// Limits of a delivery provider are not warm-up capacity: the readiness note has them.
 const remainingToday = computed(() =>
-	props.readiness?.capped === true ? props.readiness.today : null
+	props.readiness?.capped === true && props.readiness.relayPerDay === undefined
+		? props.readiness.today
+		: null
 );
 </script>
 
@@ -195,6 +197,15 @@ const remainingToday = computed(() =>
 								audienceSize
 							)
 						}}
+					</p>
+					<!-- An A/B test mails a random group first, and a cut-off estimate
+					     cannot say when everyone is reached. -->
+					<p
+						v-if="!isAbTest && !sendEstimate.isTruncated"
+						class="text-sm text-text-secondary mt-0.5"
+						data-testid="warmup-estimate-order"
+					>
+						{{ t('components.campaigns.capacitySchedulePanel.order') }}
 					</p>
 				</div>
 			</div>

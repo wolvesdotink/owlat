@@ -24,12 +24,14 @@ import { v } from 'convex/values';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { authedQuery } from '../lib/authedFunctions';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
-import type { WarmingCapacityProjection } from '../delivery/warmingCapacity';
+import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
+import type { SendProviderKind } from '../lib/sendProviders/types';
 import { campaignWarmingCapBinds } from '../lib/sendProviders/warmingCapGate';
 import { DAY_MS } from '../lib/constants';
 import { utcDayStart } from '../lib/clock';
 import { logWarn } from '../lib/runtimeLog';
 import type { CapacityUnknownReason } from './capacityPreflight';
+import { loadRelayCapacity, type CampaignDayCapacity } from './dayCapacity';
 
 type Ctx = MutationCtx | QueryCtx;
 
@@ -54,7 +56,14 @@ type SendingReadinessUncappedReason = Extract<
  * rendering "about 0 contacts today" for a deployment that has no cap at all.
  */
 export type SendingReadiness =
-	| { capped: false; reason: SendingReadinessUncappedReason | 'measurement_failed' }
+	| {
+			capped: false;
+			reason:
+				| SendingReadinessUncappedReason
+				| 'measurement_failed'
+				/** A relay carries campaigns, and nobody knows what its account allows. */
+				| 'relay_limits_unknown';
+	  }
 	| {
 			capped: true;
 			/** Campaign volume still sendable today, at the pace the walker meters. */
@@ -69,6 +78,8 @@ export type SendingReadiness =
 			growsTo: number | null;
 			/** UTC start of the day `growsTo` applies to. Set iff `growsTo` is. */
 			growsAt: number | null;
+			/** What a whole day carries. Set when relays limit campaigns and no warm-up does. */
+			relayPerDay?: number;
 	  };
 
 /** Non-negative finite integer, or 0 for anything hostile (NaN, -1, Infinity). */
@@ -89,7 +100,7 @@ function sanitizeCount(value: number): number {
  * is actually left today, which is exactly the comparison below.
  */
 export function summarizeProjectedCapacity(
-	projection: WarmingCapacityProjection,
+	projection: Pick<CampaignDayCapacity, 'byDay' | 'remainingToday'>,
 	now: number
 ): Extract<SendingReadiness, { capped: true }> {
 	const today = sanitizeCount(projection.remainingToday);
@@ -103,6 +114,20 @@ export function summarizeProjectedCapacity(
 	return { capped: true, today, growsTo: null, growsAt: null };
 }
 
+/** The same question for campaigns that go through relays alone: their accounts' limits. */
+async function relayReadiness(
+	ctx: Ctx,
+	relays: readonly SendProviderKind[],
+	now: number
+): Promise<SendingReadiness> {
+	const capacity = await loadRelayCapacity(ctx, relays, now);
+	if (capacity === null) return { capped: false, reason: 'relay_limits_unknown' };
+	return {
+		...summarizeProjectedCapacity(capacity, now),
+		relayPerDay: sanitizeCount(capacity.byDay[1] ?? 0),
+	};
+}
+
 async function measureSendingReadiness(
 	ctx: Ctx,
 	fromEmail: string | undefined,
@@ -113,7 +138,12 @@ async function measureSendingReadiness(
 	// to a verified relay, or a campaign route that never touches the own MTA,
 	// means there is no cap to quote and saying otherwise would invent a limit.
 	const verdict = await campaignWarmingCapBinds(ctx, { fromEmail, now });
-	if (!verdict.binds) return { capped: false, reason: verdict.why };
+	if (!verdict.binds) {
+		const relays = verdict.why === 'not_own_mta' ? await loadCampaignRelays(ctx, now) : null;
+		return relays === null
+			? { capped: false, reason: verdict.why }
+			: await relayReadiness(ctx, relays, now);
+	}
 
 	const projection = await loadPacedWarmingCapacity(ctx, { now });
 	if (projection === null) return { capped: false, reason: 'no_projection' };

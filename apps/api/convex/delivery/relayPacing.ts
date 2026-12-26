@@ -87,22 +87,39 @@ export async function saveRelayLimits(
 	}
 }
 
+/** Is the account due to be read? The caller then reads it: nobody else will for a while. */
+async function claimDueRead(
+	ctx: MutationCtx,
+	providerType: string,
+	row: Doc<'relayLimits'> | null,
+	now: number
+): Promise<boolean> {
+	if (
+		!isSendProviderKind(providerType) ||
+		!sendProviderCatalogEntry(providerType).reportsAccountLimits ||
+		!isAccountReadDue(row, now)
+	) {
+		return false;
+	}
+	if (row) await ctx.db.patch(row._id, { lastReadAt: now });
+	else await ctx.db.insert('relayLimits', { providerType, lastReadAt: now });
+	return true;
+}
+
+/** For a caller that waits for the reading: a campaign, before it plans its day. */
+export const claimAccountRead = internalMutation({
+	args: { providerType: v.string() },
+	handler: async (ctx, { providerType }): Promise<boolean> =>
+		await claimDueRead(ctx, providerType, await relayLimitsRow(ctx.db, providerType), Date.now()),
+});
+
 async function readAccountWhenDue(
 	ctx: MutationCtx,
 	providerType: string,
 	row: Doc<'relayLimits'> | null,
 	now: number
 ): Promise<void> {
-	if (
-		!isSendProviderKind(providerType) ||
-		!sendProviderCatalogEntry(providerType).reportsAccountLimits ||
-		!isAccountReadDue(row, now)
-	) {
-		return;
-	}
-	// Claimed here, so the sends that follow do not ask as well.
-	if (row) await ctx.db.patch(row._id, { lastReadAt: now });
-	else await ctx.db.insert('relayLimits', { providerType, lastReadAt: now });
+	if (!(await claimDueRead(ctx, providerType, row, now))) return;
 	await ctx.scheduler.runAfter(0, internal.delivery.relayAccountRead.read, { providerType });
 }
 

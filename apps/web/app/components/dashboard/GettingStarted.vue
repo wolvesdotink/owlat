@@ -135,7 +135,9 @@ const { data: sendingReadiness } = useOrganizationQuery(
 	() => (isInstanceViewer.value ? {} : undefined)
 );
 const sendCapacityToday = computed(() =>
-	sendingReadiness.value?.capped === true ? sendingReadiness.value.today : null
+	sendingReadiness.value?.capped === true && sendingReadiness.value.relayPerDay === undefined
+		? sendingReadiness.value.today
+		: null
 );
 
 const mode = computed<OnboardingMode>(() =>

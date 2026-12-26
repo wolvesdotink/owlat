@@ -27,7 +27,14 @@ import type { LocalizedText } from '~/utils/localizedText';
 /** The readiness answer, in the shape `getSendingReadiness` returns it. */
 export type SendingReadiness =
 	| { capped: false; reason: string }
-	| { capped: true; today: number; growsTo: number | null; growsAt: number | null };
+	| {
+			capped: true;
+			today: number;
+			growsTo: number | null;
+			growsAt: number | null;
+			/** What a whole day carries, when the limits of a delivery provider apply. */
+			relayPerDay?: number;
+	  };
 
 /**
  * How the note should read.
@@ -53,15 +60,17 @@ export interface SendReadinessNote {
 }
 
 /**
- * The two reasons a missing cap is REASSURANCE rather than ignorance: overflow
- * to a verified relay absorbs the tail, or campaigns do not dispatch through the
- * warm-up-capped own MTA at all. Every other reason (`dispatch_unknown`,
+ * The reasons a missing cap is worth a line: overflow to a verified relay
+ * absorbs the tail, campaigns do not dispatch through the warm-up-capped own MTA
+ * at all, or they go through a delivery provider whose limits nobody entered,
+ * which the operator can change. Every other reason (`dispatch_unknown`,
  * `no_projection`, `measurement_failed`) means we could not measure, and the
  * honest render for that is nothing at all.
  */
 const UNCAPPED_DETAIL: Readonly<Record<string, string>> = {
 	warmup_overflow_absorbs: 'shared.sendReadiness.uncapped.warmupOverflowAbsorbs',
 	not_own_mta: 'shared.sendReadiness.uncapped.notOwnMta',
+	relay_limits_unknown: 'shared.sendReadiness.uncapped.relayLimitsUnknown',
 };
 
 /**
@@ -98,6 +107,24 @@ function growthMessage(value: Growth | null): ReadinessMessage | null {
 }
 
 /**
+ * The line without an audience. A provider's limits do not grow from day to day
+ * like a warm-up, so there it says what every day carries.
+ */
+function capacityMessage(
+	readiness: Extract<SendingReadiness, { capped: true }>,
+	projected: Growth | null,
+	locale?: string
+): ReadinessMessage | null {
+	const { relayPerDay } = readiness;
+	if (relayPerDay === undefined) return growthMessage(projected);
+	if (relayPerDay === 0) return 'shared.sendReadiness.relay.noRoom';
+	return {
+		key: 'shared.sendReadiness.relay.perDay',
+		params: { count: relayPerDay.toLocaleString(locale) },
+	};
+}
+
+/**
  * The readiness note to render, or `null` when there is nothing honest to say.
  *
  * `audienceSize` is the eligible recipient count when the surface knows it (the
@@ -119,12 +146,13 @@ export function sendReadinessNote(
 	}
 
 	const projected = growth(readiness, options.now, options.locale);
+	const capacityLine = capacityMessage(readiness, projected, options.locale);
 
 	if (readiness.today <= 0) {
 		return {
 			tone: 'waiting',
 			headline: 'shared.sendReadiness.spent.headline',
-			detail: growthMessage(projected) ?? 'shared.sendReadiness.spent.detail',
+			detail: capacityLine ?? 'shared.sendReadiness.spent.detail',
 		};
 	}
 
@@ -144,7 +172,7 @@ export function sendReadinessNote(
 	const audienceSize = size > 0 ? size : null;
 	// No audience yet (or a surface that never has one): the capacity figure and
 	// the growth are the whole, honest answer.
-	if (audienceSize === null) return { tone: 'ready', headline, detail: growthMessage(projected) };
+	if (audienceSize === null) return { tone: 'ready', headline, detail: capacityLine };
 
 	const audience = audienceSize.toLocaleString(options.locale);
 	if (audienceSize <= readiness.today) {
@@ -152,6 +180,18 @@ export function sendReadinessNote(
 			tone: 'ready',
 			headline,
 			detail: { key: 'shared.sendReadiness.audienceFits', params: { audience } },
+		};
+	}
+	const { relayPerDay } = readiness;
+	if (relayPerDay !== undefined && relayPerDay > 0) {
+		const days = 1 + Math.ceil((audienceSize - readiness.today) / relayPerDay);
+		return {
+			tone: 'paced',
+			headline,
+			detail: {
+				key: 'shared.sendReadiness.relay.paced',
+				params: { audience, days: days.toLocaleString(options.locale) },
+			},
 		};
 	}
 	return {
