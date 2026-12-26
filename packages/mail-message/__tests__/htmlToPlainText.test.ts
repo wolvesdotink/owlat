@@ -120,6 +120,12 @@ describe('htmlToPlainText — preserveBreaks', () => {
 			'a<blockquote><blockquote>b</blockquote></blockquote>c',
 			'a\nb\nc',
 		],
+		[
+			'a non-breaking space beside a quote leaves no line of its own',
+			'<p>a</p>&nbsp;<blockquote>b</blockquote>&#160;<p>c</p>',
+			'a\n\nb\n c',
+		],
+		['a NUL is a replacement character, not a break', 'a\0b\n\0\nc', 'a\ufffdb\n\ufffd\nc'],
 	])('%s', (_name, html, expected) => {
 		expect(pb(html)).toBe(expected);
 	});

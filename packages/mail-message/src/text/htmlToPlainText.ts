@@ -43,7 +43,7 @@ export interface HtmlToPlainTextOptions {
 	meter?: { chars: number };
 }
 
-/** Marks a block edge while tags are removed. HTML text holds no NUL. */
+/** Marks a block edge while tags are removed. A NUL in the input is replaced first, as browsers do. */
 const BLOCK_EDGE = '\0';
 
 /** Opening of a comment or of an element whose content is never visible text. */
@@ -178,11 +178,12 @@ export function htmlToPlainText(html: string, options: HtmlToPlainTextOptions = 
 	if (!html) return '';
 	if (options.preserveBreaks) {
 		const text = dropHiddenContent(html, '', options.meter)
+			.replaceAll('\0', '\ufffd')
 			.replace(LINE_BREAK_TAG, '\n')
 			.replace(PARAGRAPH_END_TAG, '\n\n')
 			.replace(NESTED_BLOCK_TAG, BLOCK_EDGE)
 			.replace(TAG, '');
-		return decodeHtmlEntities(breakAtBlockEdges(text))
+		return breakAtBlockEdges(decodeHtmlEntities(text))
 			.replace(/\n{3,}/g, '\n\n')
 			.trim();
 	}

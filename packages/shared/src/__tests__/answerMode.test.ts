@@ -26,6 +26,27 @@ describe('findLinkGaps', () => {
 		).toEqual([]);
 		expect(labels('<img src="[[c]]" alt="">')).toEqual([]);
 	});
+
+	it.each([
+		['an address quoted in another attribute', `<a title="see href='x'" href="/[[a]]">x</a>`],
+		['a ">" in another attribute', '<a title="a > b" href="/[[a]]">x</a>'],
+		['entities for the brackets', '<a href="/&#91;&#91;a&#93;&#x5d;">x</a>'],
+		['no quotes', '<a href=/[[a]]>x</a>'],
+		['no space before it', '<a title="x"href="/[[a]]">x</a>'],
+		['a line break and capitals', '<A\nHREF = "/[[a]]">x</A>'],
+	])('reads the address the browser reads: %s', (_name, html) => {
+		expect(labels(html)).toEqual(['a']);
+	});
+
+	it.each([
+		['the title', `<a title="see href='[[a]]'" href="/">x</a>`],
+		['a comment', '<!-- <a href="/[[a]]">x</a> --><p>x</p>'],
+		['a style', '<style>/* <a href="/[[a]]"> */</style>'],
+		['a second address, which browsers ignore', '<a href="/" href="/[[a]]">x</a>'],
+		['another tag', '<abbr href="/[[a]]">x</abbr>'],
+	])('skips brackets that are no link address: %s', (_name, html) => {
+		expect(labels(html)).toEqual([]);
+	});
 });
 
 describe('draft gaps', () => {
