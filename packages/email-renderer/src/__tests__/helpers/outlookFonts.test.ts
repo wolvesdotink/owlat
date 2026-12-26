@@ -68,10 +68,11 @@ describe('the font Outlook on Windows shows', () => {
 		['the theme', text(), { theme: { fontFamily: LORA } }],
 		['a text block', text({ fontFamily: LORA })],
 		['a heading', text({ blockType: 'h1', fontFamily: LORA })],
+		['the heading font', text({ blockType: 'h2' }), { theme: { headingFontFamily: LORA } }],
 		[
-			'the heading font',
-			text({ blockType: 'h2' }),
-			{ theme: { headingFontFamily: LORA, headingDefaults: { h2: {} } } },
+			'the heading font of a heading inside a text block',
+			text({ html: '<h2>Hello</h2>' }),
+			{ theme: { headingFontFamily: LORA } },
 		],
 		[
 			'an inline span',

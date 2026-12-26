@@ -7,7 +7,7 @@
  * every `<a href>` in the html field.
  */
 
-import { fullSupport, type TextBlockContent } from '@owlat/shared';
+import { fullSupport, type EmailTheme, type TextBlockContent } from '@owlat/shared';
 import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
@@ -97,7 +97,36 @@ const textAttributes = (content: TextBlockContent): string => {
 	return `${postalAddressAttribute(content)}${mobile ? ` class="${mobile.className}"` : ''}`;
 };
 
-const isHeading = (content: TextBlockContent): boolean =>
+/**
+ * The theme's font for headings, or `undefined` when headings inherit the body
+ * font, which the section around them names.
+ */
+const headingFont = (theme: EmailTheme): string | undefined =>
+	theme.headingFontFamily !== theme.fontFamily ? theme.headingFontFamily : undefined;
+
+/** The font of the heading tags inside a text block's `html`, unless they inherit the block's. */
+export const innerHeadingFont = (
+	content: Pick<TextBlockContent, 'fontFamily'>,
+	theme: EmailTheme
+): string | undefined => (content.fontFamily ? undefined : headingFont(theme));
+
+/**
+ * Writes `font` on every heading tag of sanitized `html`. It goes in front of the
+ * tag's own styles, so a font the author gave the heading wins.
+ */
+const withHeadingFont = (html: string, font: string | undefined): string =>
+	font
+		? html.replace(/<h[1-6]\b(?:[^>"]|"[^"]*")*>/gi, (tag) => {
+				const style = `font-family:${escapeCss(font)}`;
+				return / style="/.test(tag)
+					? tag.replace(' style="', () => ` style="${style};`)
+					: `${tag.slice(0, -1)} style="${style}">`;
+			})
+		: html;
+
+const isHeading = (
+	content: TextBlockContent
+): content is TextBlockContent & { blockType: 'h1' | 'h2' | 'h3' } =>
 	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
 
 const renderRoot = (content: TextBlockContent, isRtl: boolean): string => {
@@ -126,9 +155,8 @@ export const textModule: BlockModule<'text'> = {
 		// `theme.headingFontFamily`. Paragraphs draw from `theme.bodyFontSize`
 		// and `theme.bodyTextColor`. Block-level fields always win — we never
 		// overwrite an explicit value.
-		const level = content.blockType;
-		if (level !== 'paragraph' && theme.headingDefaults?.[level]) {
-			const d = theme.headingDefaults[level]!;
+		if (isHeading(content)) {
+			const d = theme.headingDefaults?.[content.blockType] ?? {};
 			return {
 				...content,
 				fontSize: content.fontSize ?? d.fontSize ?? content.fontSize,
@@ -136,10 +164,10 @@ export const textModule: BlockModule<'text'> = {
 				textColor: content.textColor || d.textColor || content.textColor,
 				lineHeight: content.lineHeight ?? d.lineHeight,
 				letterSpacing: content.letterSpacing ?? d.letterSpacing,
-				fontFamily: content.fontFamily || theme.headingFontFamily || content.fontFamily,
+				fontFamily: content.fontFamily || headingFont(theme) || content.fontFamily,
 			};
 		}
-		if (level === 'paragraph') {
+		if (content.blockType === 'paragraph') {
 			return {
 				...content,
 				fontSize: content.fontSize ?? theme.bodyFontSize ?? content.fontSize,
@@ -160,7 +188,11 @@ export const textModule: BlockModule<'text'> = {
 		// the in-app non-sandboxed editor canvas. Run it through the same
 		// allowlist sanitiser as the rawHtml block so event-handler attributes
 		// (onerror=…) and <script>/<iframe> are stripped at the render boundary.
-		const sanitized = { ...content, html: sanitizeRawHtml(content.html || '') };
+		const html = sanitizeRawHtml(content.html || '');
+		const sanitized = {
+			...content,
+			html: withHeadingFont(html, innerHeadingFont(content, ctx.theme)),
+		};
 		const transformed = ctx.linkTransform
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;

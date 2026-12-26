@@ -257,18 +257,20 @@ const COMMENT_OR_FONT_FACE = /\/\*[\s\S]*?(?:\*\/|$)|@font-face\s*\{[^{}]*\}/gi;
  * own that Outlook on Windows does not see. For a font declared that way it
  * skips the font stack, and the author's rule names no `mso-font-alt`.
  *
- * A space takes the place of each rule: without it, the text on both sides could
- * join to a `</style>`, which `sanitizeCss` has already looked for.
+ * Both parts are sanitized after the split, which joins the text on both sides of
+ * a rule. A space takes the rule's place, so two selectors stay apart.
  */
 const customStyleBlocks = (customCss: string): string => {
 	const fontFaces: string[] = [];
-	const rules = sanitizeCss(customCss).replace(COMMENT_OR_FONT_FACE, (match) => {
+	const rules = customCss.replace(COMMENT_OR_FONT_FACE, (match) => {
 		if (match.startsWith('/*')) return match;
 		fontFaces.push(match);
 		return ' ';
 	});
-	if (fontFaces.length === 0) return styleElement([rules]);
-	return styleElement([rules.trim()]) + notMso(styleElement(fontFaces));
+	if (fontFaces.length === 0) return styleElement([sanitizeCss(rules)]);
+	return (
+		styleElement([sanitizeCss(rules).trim()]) + notMso(styleElement(fontFaces.map(sanitizeCss)))
+	);
 };
 
 /**

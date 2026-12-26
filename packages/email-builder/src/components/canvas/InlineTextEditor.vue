@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue';
-import { emailLinkColor, sanitizeEditorHtml, type BlockFrame } from '@owlat/email-renderer';
+import {
+	emailLinkColor,
+	innerHeadingFont,
+	sanitizeEditorHtml,
+	type BlockFrame,
+} from '@owlat/email-renderer';
 import type {
 	EditorBlock,
 	EmailTheme,
@@ -305,7 +310,11 @@ defineExpose({
 				ref="editorEl"
 				class="outline-none cursor-text min-h-[1lh]"
 				data-inline-text
-				:style="{ '--eb-link-color': emailLinkColor(theme) }"
+				:style="{
+					'--eb-link-color': emailLinkColor(theme),
+					'--eb-heading-font':
+						innerHeadingFont(block.content as TextBlockContent, theme) ?? 'inherit',
+				}"
 				contenteditable="true"
 				role="textbox"
 				aria-multiline="true"
@@ -360,6 +369,7 @@ defineExpose({
 [data-inline-text] :is(h1, h2, h3, h4, h5, h6) {
 	margin: 0;
 	padding: 0;
+	font-family: var(--eb-heading-font);
 }
 [data-inline-text] a {
 	color: var(--eb-link-color);

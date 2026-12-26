@@ -106,6 +106,38 @@ export const isHttpsUrl = (url: string): boolean => {
 	}
 };
 
+/** A whole CSS name, with any escapes it is spelled with. */
+const CSS_NAME = /(?:[\w-]|\\(?:[\da-f]{1,6}(?:\r\n|\s)?|[^\da-f\n]))+/gi;
+
+/** What a CSS name reads as: `\69 mport` is `import`. */
+const cssNameText = (name: string): string =>
+	name
+		.replace(
+			/\\(?:([\da-f]{1,6})(?:\r\n|\s)?|([\s\S]))/gi,
+			(_escape, hex?: string, char?: string) =>
+				hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : char!
+		)
+		.toLowerCase();
+
+const BLOCKED_CSS_NAMES: ReadonlySet<string> = new Set(['expression', 'behavior', '-moz-binding']);
+const URL_NAMES: ReadonlySet<string> = new Set(['url', 'javascript', 'data', 'vbscript']);
+
+/**
+ * Renames what `sanitizeCss` blocks, and writes the names its URL rule looks for
+ * in plain letters. A whole name changes into another whole name, so unlike a
+ * removal this cannot join the text around it into something blocked.
+ */
+const renameBlockedNames = (css: string): string =>
+	css.replace(CSS_NAME, (name, offset: number) => {
+		const text = cssNameText(name);
+		const before = css[offset - 1] ?? '';
+		if (text === 'import') return before === '@' ? 'removed' : name;
+		if (URL_NAMES.has(text)) return name.includes('\\') ? text : name;
+		if (!BLOCKED_CSS_NAMES.has(text) || /[.#]/.test(before)) return name;
+		// A comment counts as the `:` or `(` that may follow it.
+		return /^\s*(?:[:(]|\/\*)/.test(css.slice(offset + name.length)) ? 'removed' : name;
+	});
+
 /**
  * Sanitize custom CSS to prevent injection attacks.
  * Strips:
@@ -117,6 +149,9 @@ export const isHttpsUrl = (url: string): boolean => {
  * - url() with non-https external domains (data exfiltration)
  *
  * Preserves @inline and @head-only annotations.
+ *
+ * The removals keep the output tidy; the text around one can join to what was
+ * just removed. What holds are the two steps after them, which only replace.
  */
 export const sanitizeCss = (css: string): string => {
 	let result = css;
@@ -125,7 +160,7 @@ export const sanitizeCss = (css: string): string => {
 	result = result.replace(/<\/?style[^>]*>/gi, '');
 
 	// Strip @import rules
-	result = result.replace(/@import\s+[^;]+;?/gi, '');
+	result = result.replace(/@import(?![\w-])[^;]+;?/gi, '');
 
 	// Strip expression() (IE JS execution)
 	result = result.replace(/expression\s*\([^)]*\)/gi, '');
@@ -134,7 +169,9 @@ export const sanitizeCss = (css: string): string => {
 	result = result.replace(/-moz-binding\s*:[^;]+;?/gi, '');
 
 	// Strip behavior: (IE HTC)
-	result = result.replace(/behavior\s*:[^;]+;?/gi, '');
+	result = result.replace(/(?<![\w.#-])behavior\s*:[^;]+;?/gi, '');
+
+	result = renameBlockedNames(result);
 
 	// Strip url() with dangerous protocols (javascript:, data:, vbscript:)
 	result = result.replace(
@@ -142,7 +179,12 @@ export const sanitizeCss = (css: string): string => {
 		'url($1about:'
 	);
 
-	return result;
+	// Only `</style` closes the element. Written as an escape, a string still shows
+	// its `<`; before anything else `<` may compare widths in a media query.
+	return result.replace(
+		/(\\[^<])|\\?<(?=\/|style)/gi,
+		(_match, escape?: string) => escape ?? '\\3c '
+	);
 };
 
 /**

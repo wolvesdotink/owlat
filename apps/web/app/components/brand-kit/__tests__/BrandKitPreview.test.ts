@@ -57,6 +57,7 @@ describe('BrandKitPreview', () => {
 		expect(html).toContain('1 Example Street');
 		// The web font is linked, and the note about clients without web fonts shows.
 		expect(html).toContain('fonts.googleapis.com/css2?family=Playfair+Display');
+		expect(html).toMatch(/<h1 [^>]*font-family:&#39;Playfair Display&#39;/);
 	});
 
 	it('follows the form', async () => {
