@@ -11,6 +11,8 @@ import { v, type Infer } from 'convex/values';
  * `statsUnsubscribed` is deliberately not here: it is low frequency, off the
  * hot path, and stays a direct counter on the campaign row.
  *
+ * - `statsCancelled`: sends that were still in the queue when a person cancelled
+ *   the rest of the campaign (`campaigns/sendCancel.ts`). In no other counter.
  * - `statsAutomatedOpened`: sends whose pixel was fetched by an automated
  *   client. The fetch never counts into `statsOpened`; a later reader open of
  *   the same send still does, so the two can overlap. Shown next to the opens.
@@ -31,6 +33,7 @@ import { v, type Infer } from 'convex/values';
 export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsSent',
 	'statsFailed',
+	'statsCancelled',
 	'statsDelivered',
 	'statsOpened',
 	'statsAutomatedOpened',
@@ -139,6 +142,32 @@ export const campaignUnreachedCountValidator = v.object({
 	cursor: v.string(),
 	count: v.number(),
 	isComplete: v.boolean(),
+	/**
+	 * The audience minus the A/B test's group, because the test group's own walk is
+	 * over. Absent: everyone the campaign has no send for.
+	 */
+	isRemainderOnly: v.optional(v.literal(true)),
+	/**
+	 * Queued mail no transport has taken, counted after the audience. The page
+	 * reads up to a limit of it by itself, which a large campaign passes.
+	 */
+	queued: v.optional(v.object({ cursor: v.string(), count: v.number(), isComplete: v.boolean() })),
+});
+
+/**
+ * A person cancelled the rest of a sending campaign (`campaigns/sendCancel.ts`).
+ * Final: the campaign ends as `sent` and keeps this, so it can say that it did
+ * not go to everyone.
+ */
+export const campaignSendCancelValidator = v.object({
+	cancelledAt: v.number(),
+	cancelledBy: v.string(),
+	/**
+	 * Recipients that never got a send. Absent until they are counted
+	 * (`campaigns/unreachedCount.ts`). Mail that was already queued is counted in
+	 * `statsCancelled`.
+	 */
+	unreached: v.optional(v.number()),
 });
 
 /**

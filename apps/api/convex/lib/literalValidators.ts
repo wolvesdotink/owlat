@@ -264,6 +264,15 @@ export const sendStatusValidator = v.union(
 );
 
 /**
+ * The status of a campaign send: also `cancelled`, for mail that was still in
+ * the queue when a person cancelled the rest of its campaign.
+ */
+export const campaignSendStatusValidator = v.union(
+	...sendStatusValidator.members,
+	v.literal('cancelled')
+);
+
+/**
  * Which surface owns an `aiDraftStreams` buffer: a draft revision from the
  * composer or the review pane, streamed suggested replies (`suggest`), or an
  * Answer mode "Draft with AI" draft (`answer`, mail/ai/composeDraft.ts).

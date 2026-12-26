@@ -14,9 +14,7 @@ import { campaignsMutation, campaignsQuery } from './_helpers';
 import { activeSendPause, hasMailToHold, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
 import { summarizeCampaignStats } from './statShards';
-
-/** Queued sends read to say how many wait; more than this are shown as "at least". */
-const UNSENT_READ_LIMIT = 2_000;
+import { readUnsentMail, type UnsentMail } from './unsentMail';
 
 /**
  * Hold a sending campaign's remaining mail until a person resumes it. The
@@ -36,8 +34,8 @@ export const pause = campaignsMutation({
 			'You do not have permission to pause campaigns'
 		);
 		const campaign = await getLiveOrThrow(ctx, campaignId, 'Campaign');
-		// The last mail can leave between the click and this call.
-		if (campaign.status === 'sent') return { isPaused: false };
+		// The last mail can leave, or the rest be cancelled, between the click and this call.
+		if (campaign.status === 'sent' || campaign.sendCancel) return { isPaused: false };
 		if (campaign.status !== 'sending') {
 			throwInvalidState('Only a campaign that is sending can be paused');
 		}
@@ -148,42 +146,9 @@ export const resume = campaignsMutation({
 	},
 });
 
-/** What of a campaign has left, and what has not. */
-export interface UnsentMail {
-	/** Mail a receiving server or a relay has taken. */
-	readonly sent: number;
-	/** Mail Owlat's mail server has taken and not delivered yet: a pause does not reach it. */
-	readonly atMailServer: number;
-	readonly isAtMailServerFloor: boolean;
-	/** Mail with a send row that no mail server has. */
-	readonly queued: number;
-	readonly isQueuedFloor: boolean;
-}
-
 // all-members: counts of the campaign's own sends, as on the report they stand on.
 export const getUnsentMail = campaignsQuery({
 	args: { campaignId: v.id('campaigns') },
-	handler: async (ctx, { campaignId }): Promise<UnsentMail | null> => {
-		if (!(await getLive(ctx, campaignId))) return null;
-		const { statsSent } = await summarizeCampaignStats(ctx.db, campaignId);
-		const queued = await ctx.db
-			.query('emailSends')
-			.withIndex('by_campaign_and_status_and_provider', (q) =>
-				q.eq('campaignId', campaignId).eq('status', 'queued').eq('providerMessageId', undefined)
-			)
-			.take(UNSENT_READ_LIMIT + 1);
-		const atMailServer = await ctx.db
-			.query('emailSends')
-			.withIndex('by_campaign_and_status_and_provider', (q) =>
-				q.eq('campaignId', campaignId).eq('status', 'queued').gt('providerMessageId', undefined)
-			)
-			.take(UNSENT_READ_LIMIT + 1);
-		return {
-			sent: statsSent,
-			atMailServer: Math.min(atMailServer.length, UNSENT_READ_LIMIT),
-			isAtMailServerFloor: atMailServer.length > UNSENT_READ_LIMIT,
-			queued: Math.min(queued.length, UNSENT_READ_LIMIT),
-			isQueuedFloor: queued.length > UNSENT_READ_LIMIT,
-		};
-	},
+	handler: async (ctx, { campaignId }): Promise<UnsentMail | null> =>
+		(await getLive(ctx, campaignId)) ? await readUnsentMail(ctx, campaignId) : null,
 });

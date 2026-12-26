@@ -237,7 +237,8 @@ export function reduce(
 			},
 			delayMs: 0,
 		});
-	} else if (input.to === 'sent') {
+	} else if (input.to === 'sent' && !campaign.sendCancel) {
+		// Whoever cancelled the rest knows that the send is over.
 		effects.push({
 			kind: 'notify_marketing',
 			event: { kind: 'campaign_finished', campaignId: campaign._id },
@@ -401,6 +402,7 @@ function buildPatch(
 				// `campaign_stats_*` effects then bump them per recipient.
 				statsSent: 0,
 				statsFailed: 0,
+				statsCancelled: 0,
 				statsDelivered: 0,
 				statsOpened: 0,
 				statsAutomatedOpened: 0,

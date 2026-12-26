@@ -166,10 +166,22 @@ describe('pausing and resuming from the list', () => {
 		const wrapper = mountSending(pausedFor('manual'));
 		expect(menuIds(wrapper)).toEqual(['open', 'resume', 'duplicate']);
 		expect(wrapper.get('[data-testid="campaign-row-meta"]').text()).toBe(
-			`Paused on ${formatDateTime(SCHEDULED_AT)}`
+			`Since ${formatDateTime(SCHEDULED_AT)}`
 		);
 		await wrapper.get('[data-testid="campaign-row-resume"]').trigger('click');
 		expect(wrapper.emitted('resume')).toEqual([[SCHEDULED_AT]]);
+	});
+
+	it('says that the rest was cancelled, and offers no control over the send', () => {
+		const sendCancel = { cancelledAt: SCHEDULED_AT, cancelledBy: 'user_1' };
+		const wrapper = mountRow(
+			row({ status: 'sending', scheduledAt: undefined, sendPause: pausedFor('manual'), sendCancel })
+		);
+		expect(menuIds(wrapper)).toEqual(['open', 'duplicate']);
+		expect(wrapper.find('.animate-spin').exists()).toBe(false);
+		expect(wrapper.get('[data-testid="campaign-row-meta"]').text()).toBe(
+			`On ${formatDateTime(SCHEDULED_AT)}`
+		);
 	});
 
 	it('leaves the resume of a campaign that paused itself to its report', () => {

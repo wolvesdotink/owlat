@@ -2240,6 +2240,205 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			expect(new Set(await mailedAddresses(t, campaignId)).size).toBe(contactIds.length);
 			expect(await countSends(t, campaignId)).toBe(contactIds.length);
 		});
+
+		describe('and whose rest a person cancels', () => {
+			const cancelRest = (t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>) =>
+				t.mutation(api.campaigns.sendCancel.cancelRest, { campaignId });
+			const withdrawQueue = (t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>) =>
+				t.mutation(internal.campaigns.cancelledSends.withdrawQueuedSends, { campaignId });
+			const campaignOf = (t: TestConvex<typeof schema>, campaignId: Id<'campaigns'>) =>
+				t.run(async (ctx) => (await ctx.db.get(campaignId))!);
+			const statuses = (t: TestConvex<typeof schema>) =>
+				t.run(async (ctx) =>
+					(await ctx.db.query('emailSends').collect()).map((send) => send.status).sort()
+				);
+
+			it('mails nobody further, and ends as sent to some of its audience', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId } = await start(t);
+				await hop(t, campaignId);
+				await nextDay(t);
+				await hop(t, campaignId);
+				// Two are out, two are queued, two have no send yet.
+				await t.run((ctx) => bumpCampaignStats(ctx, campaignId, { statsSent: 2 }));
+				expect(await cancelRest(t, campaignId)).toEqual({ isCancelled: false });
+				await pause(t, campaignId);
+				await finishCount(t, campaignId);
+				expect((await finishCount(t, campaignId))?.queued).toMatchObject({
+					count: 2,
+					isComplete: true,
+				});
+
+				expect(await cancelRest(t, campaignId)).toEqual({ isCancelled: true });
+				// Clicked twice, or by two people.
+				expect(await cancelRest(t, campaignId)).toEqual({ isCancelled: true });
+				const report = () => t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId });
+				const cancelled = {
+					kind: 'cancelled',
+					cancelledAt: Date.now(),
+					cancelledByName: null,
+					sent: 2,
+					audienceSize: 6,
+					atMailServer: 0,
+					isAtMailServerFloor: false,
+					notSent: { count: 4, isComplete: true },
+				};
+				expect(await report()).toEqual(cancelled);
+
+				await withdrawQueue(t, campaignId);
+				await hop(t, campaignId);
+				expect(await statuses(t)).toEqual(['cancelled', 'cancelled', 'sent', 'sent']);
+				// The row carries the final count at once: the API reads it from there.
+				expect(await campaignOf(t, campaignId)).toMatchObject({
+					status: 'sent',
+					statsCancelled: 2,
+				});
+				expect(await report()).toEqual(cancelled);
+
+				// Nobody failed, and the report counts only who was mailed.
+				expect(await t.query(api.delivery.sends.getStatsByCampaign, { campaignId })).toMatchObject({
+					total: 2,
+					failed: 0,
+					bounced: 0,
+				});
+				expect(
+					(await t.query(api.delivery.sendFailures.getFailureSummary, { campaignId })).failed.total
+				).toBe(0);
+				await expect(resume(t, campaignId)).rejects.toThrow(/paused/);
+				expect(await pause(t, campaignId)).toEqual({ isPaused: false });
+				expect(await auditActions(t)).toEqual([
+					['campaign.send_paused', 'test-user'],
+					['campaign.send_cancelled', 'test-user'],
+				]);
+			});
+
+			it('withdraws a long queue in batches', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId, contactIds } = await start(t);
+				await pause(t, campaignId);
+				await t.run(async (ctx) => {
+					for (let i = 0; i < 250; i += 1) {
+						const send = { campaignId, contactId: contactIds[0]!, status: 'queued' as const };
+						await ctx.db.insert('emailSends', {
+							...createTestEmailSend(send),
+							providerMessageId: undefined,
+						});
+					}
+				});
+				const queuedCount = async () =>
+					(await statuses(t)).filter((status) => status === 'queued').length;
+				// A relay may have the first 210, so the first step finds nothing it may withdraw.
+				await t.run(async (ctx) => {
+					for (const send of (await ctx.db.query('emailSends').collect()).slice(0, 210)) {
+						await ctx.db.patch(send._id, { firstAttemptAt: Date.now() });
+					}
+				});
+				await cancelRest(t, campaignId);
+				await withdrawQueue(t, campaignId);
+				expect(await queuedCount()).toBe(250);
+
+				const next = await t.run(async (ctx) =>
+					(await ctx.db.system.query('_scheduled_functions').collect())
+						.filter((job) => job.name.includes('withdrawQueuedSends'))
+						.map((job) => job.args[0] as { campaignId: Id<'campaigns'>; cursor?: string })
+						.find((args) => args.cursor !== undefined)
+				);
+				await t.mutation(internal.campaigns.cancelledSends.withdrawQueuedSends, next!);
+				expect(await queuedCount()).toBe(210);
+				expect((await campaignOf(t, campaignId)).status).toBe('sending');
+			});
+
+			it('has nobody to cancel once the mail server has every mail, or the pause ran out', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId } = await start(t, 100);
+				await hop(t, campaignId);
+				await pause(t, campaignId);
+				await handOverQueuedMail(t);
+				expect(await cancelRest(t, campaignId)).toEqual({ isCancelled: false });
+
+				const other = convexTest(schema, modules);
+				const expired = await start(other);
+				await pause(other, expired.campaignId);
+				const job = (await getJob(other, expired.campaignId))!;
+				await other.run((ctx) =>
+					ctx.db.patch(job._id, { phase: 'done', holdExpiredAt: Date.now() })
+				);
+				expect(await cancelRest(other, expired.campaignId)).toEqual({ isCancelled: false });
+				expect((await campaignOf(other, expired.campaignId)).sendCancel).toBeUndefined();
+			});
+
+			it('leaves mail that a mail server or a relay may have to its own end', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId } = await start(t, 100);
+				await hop(t, campaignId);
+				const [atServer, attempted] = await t.run(async (ctx) => {
+					const sends = await ctx.db.query('emailSends').collect();
+					await ctx.db.patch(sends[0]!._id, { providerMessageId: 'accepted' });
+					await ctx.db.patch(sends[1]!._id, { firstAttemptAt: Date.now() });
+					return sends.map((send) => send._id);
+				});
+				await pause(t, campaignId);
+				await cancelRest(t, campaignId);
+				await finishCount(t, campaignId);
+				const notSent = async () =>
+					(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })) as unknown;
+				// The tried one may still arrive, so nobody can say yet that it did not.
+				const counted = { atMailServer: 1, notSent: { count: 4, isComplete: false } };
+				expect(await notSent()).toMatchObject(counted);
+				expect(await notSent()).not.toHaveProperty('audienceSize');
+				await withdrawQueue(t, campaignId);
+				expect((await campaignOf(t, campaignId)).status).toBe('sending');
+				expect(await notSent()).toMatchObject(counted);
+				const settle = (id: Id<'emailSends'>) =>
+					t.mutation(internal.delivery.sendLifecycle.transition, {
+						send: { kind: 'campaign', id },
+						transition: { to: 'sent', at: Date.now(), providerMessageId: `m_${id}` },
+					});
+				await settle(atServer!);
+				await settle(attempted!);
+				expect((await campaignOf(t, campaignId)).status).toBe('sent');
+				expect(await statuses(t)).toEqual([...Array(4).fill('cancelled'), 'sent', 'sent']);
+				expect(await notSent()).toMatchObject({
+					atMailServer: 0,
+					notSent: { count: 4, isComplete: true },
+				});
+			});
+
+			it('sends no winner of an A/B test, and still counts whom the test never reached', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId, contactIds, testGroup } = await startABTest(t);
+				await pause(t, campaignId);
+				await cancelRest(t, campaignId);
+				await withdrawQueue(t, campaignId);
+				expect((await campaignOf(t, campaignId)).status).toBe('sent');
+				// The count was still running when the campaign ended.
+				await finishCount(t, campaignId);
+				expect(
+					await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })
+				).toMatchObject({ sent: 0, notSent: { count: contactIds.length, isComplete: true } });
+
+				expect(await t.action(internal.campaigns.abTest.autoDeclareWinner, { campaignId })).toEqual(
+					{
+						skipped: true,
+					}
+				);
+				await expect(
+					t.mutation(api.campaigns.abTest.declareABTestWinner, { campaignId, winner: 'A' })
+				).rejects.toThrow(/cancelled/);
+				await t.run((ctx) => ctx.db.patch(campaignId, { abWinner: 'A' }));
+				await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
+				await hop(t, campaignId);
+				expect(await countSends(t, campaignId)).toBe(testGroup);
+			});
+
+			it('is refused while the send is still being prepared', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId } = await setupWalker(t, 6);
+				await enableFeatures(t, ['campaigns']);
+				await pause(t, campaignId);
+				await expect(cancelRest(t, campaignId)).rejects.toThrow(/prepared/);
+			});
+		});
 	});
 });
 

@@ -129,6 +129,7 @@ export type {
 	CampaignAudience,
 	CampaignPause,
 	CampaignPauseReason,
+	CampaignRestCancelled,
 	CampaignStatus,
 	CreateCampaignRequest,
 	ListCampaignsParams,

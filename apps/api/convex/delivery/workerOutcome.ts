@@ -169,8 +169,15 @@ const suppressedArm = v.object({
 	// Absent for a blocklist hit (the arm's original meaning). Set when the
 	// CONTACT may no longer receive marketing — see lib/marketingEligibility.ts —
 	// or, `automation_paused`, when the automation that queued the mail has not
-	// stayed active since (delivery/marketingDispatchGate.ts).
-	reason: v.optional(v.union(marketingIneligibilityValidator, v.literal('automation_paused'))),
+	// stayed active since (delivery/marketingDispatchGate.ts). `campaign_cancelled`
+	// is a person's cancel of the rest of the campaign, which is no failure.
+	reason: v.optional(
+		v.union(
+			marketingIneligibilityValidator,
+			v.literal('automation_paused'),
+			v.literal('campaign_cancelled')
+		)
+	),
 });
 
 export const sendWorkerOutcomeValidator = v.union(

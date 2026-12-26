@@ -298,6 +298,11 @@ async function dispatch(
 	if (verdict.kind === 'refused') {
 		return refuse(verdict);
 	}
+	// The rest can be cancelled after the caller looked. Then nobody is left to get
+	// a winner, and the report must not name one.
+	if (input.to === 'winner_selected' && campaign.sendCancel) {
+		return { ok: false, reason: 'illegal_edge', from, to: input.to };
+	}
 
 	const result = reduce(campaign, input, userId);
 

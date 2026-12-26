@@ -237,6 +237,8 @@ const LIFECYCLE_USER_SEND_COMPLETION = 'system:send_completion';
  * Complete a campaign if (and only if) it is genuinely done sending. Shared by
  * the per-send callback and the safety-net cron. Guards, in order:
  *   - must currently be 'sending' (idempotent — re-runs after 'sent' no-op);
+ *   - a campaign whose rest was cancelled waits only for its last guard: no
+ *     walk, winner or first send is to come;
  *   - an A/B test must have sent its winner phase (`winner_selected`) — the
  *     test phase enqueues a second wave later, so completing on the first wave
  *     would flip the campaign to 'sent' prematurely;
@@ -251,6 +253,33 @@ const LIFECYCLE_USER_SEND_COMPLETION = 'system:send_completion';
  */
 async function tryCompleteCampaign(ctx: MutationCtx, campaign: Doc<'campaigns'>): Promise<boolean> {
 	if (campaign.status !== 'sending') return false;
+	if (!campaign.sendCancel && !(await hasWalkedWholeAudience(ctx, campaign))) return false;
+
+	const stillQueued = await ctx.db
+		.query('emailSends')
+		.withIndex('by_campaign_and_status', (q) =>
+			q.eq('campaignId', campaign._id).eq('status', 'queued')
+		)
+		.first();
+	if (stillQueued) return false;
+	// As `sent` it says for good how many people it did not reach, which readers of
+	// the row take from the cached counter.
+	if (campaign.sendCancel) await rollupCampaignStatsRow(ctx, campaign);
+
+	const outcome = await dispatch(
+		ctx,
+		campaign,
+		{ to: 'sent', at: Date.now() },
+		LIFECYCLE_USER_SEND_COMPLETION
+	);
+	return outcome.ok === true;
+}
+
+/** Whether every recipient of a sending campaign has a send row by now. */
+async function hasWalkedWholeAudience(
+	ctx: MutationCtx,
+	campaign: Doc<'campaigns'>
+): Promise<boolean> {
 	if (campaign.isABTest && campaign.abTestStatus !== 'winner_selected') return false;
 
 	// Checkpointed-walker guard: a `'resolving'` job means the non-A/B send is
@@ -267,23 +296,7 @@ async function tryCompleteCampaign(ctx: MutationCtx, campaign: Doc<'campaigns'>)
 		.query('emailSends')
 		.withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
 		.first();
-	if (!anySend) return false;
-
-	const stillQueued = await ctx.db
-		.query('emailSends')
-		.withIndex('by_campaign_and_status', (q) =>
-			q.eq('campaignId', campaign._id).eq('status', 'queued')
-		)
-		.first();
-	if (stillQueued) return false;
-
-	const outcome = await dispatch(
-		ctx,
-		campaign,
-		{ to: 'sent', at: Date.now() },
-		LIFECYCLE_USER_SEND_COMPLETION
-	);
-	return outcome.ok === true;
+	return anySend !== null;
 }
 
 /**

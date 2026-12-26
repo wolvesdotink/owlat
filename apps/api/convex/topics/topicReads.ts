@@ -96,6 +96,8 @@ export async function loadContactInTopicDetails(
 	);
 	const validEmailHistory = sends
 		.flatMap((send) => {
+			// Withdrawn with the rest of its campaign: never sent to them.
+			if (send.status === 'cancelled') return [];
 			const campaign = campaigns.get(send.campaignId);
 			// A campaign in Recently deleted reads as missing.
 			if (!campaign || campaign.deletedAt !== undefined) return [];

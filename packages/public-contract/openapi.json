@@ -10864,6 +10864,7 @@
 											"name": "Spring launch",
 											"status": "draft",
 											"pause": null,
+											"restCancelled": null,
 											"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 											"subject": "Spring is here",
 											"fromName": "Example Shop",
@@ -11092,6 +11093,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11346,6 +11348,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11589,6 +11592,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -15046,6 +15050,36 @@
 						],
 						"description": "Set while a sending campaign is paused: by itself, because too many recipients reported it as spam or too many addresses were refused, or by a person (`manual`). A person resumes it in the app."
 					},
+					"restCancelled": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"cancelledAt": {
+										"type": "string",
+										"description": "ISO 8601 timestamp."
+									},
+									"notSent": {
+										"anyOf": [
+											{
+												"type": "integer"
+											},
+											{
+												"type": "null"
+											}
+										],
+										"description": "How many recipients did not get the mail, or null while they are counted."
+									}
+								},
+								"required": ["cancelledAt", "notSent"],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set when a person cancelled the rest of the campaign while it was being sent. The status is `sending` until the last mail is settled, then `sent`. A campaign cancelled before it started has the status `cancelled` instead."
+					},
 					"templateId": {
 						"type": ["string", "null"]
 					},
@@ -15137,6 +15171,7 @@
 					"name",
 					"status",
 					"pause",
+					"restCancelled",
 					"templateId",
 					"subject",
 					"fromName",
