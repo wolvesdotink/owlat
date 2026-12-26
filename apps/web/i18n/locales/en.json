@@ -4199,7 +4199,7 @@
 				"count": "{verified} of {total} found"
 			},
 			"dnsRecordPanel": {
-				"coexistenceWarning": "This domain already publishes an SPF record for another mail provider. Only one {record} record is allowed per host (RFC 7208 §3.2) — a second one breaks SPF for all your mail. Publish the merged record below instead of the value above. SPF allows at most 10 DNS lookups — double-check the merged record stays within that limit.",
+				"coexistenceWarning": "This domain already publishes an SPF record. Only one {record} record is allowed per host (RFC 7208 §3.2) — a second one breaks SPF for all your mail. Publish the merged record below instead of the value above. SPF allows at most 10 DNS lookups — double-check the merged record stays within that limit.",
 				"copyFoundValue": "Copy found value",
 				"copyFullName": "Copy full name",
 				"copyHost": "Copy host",

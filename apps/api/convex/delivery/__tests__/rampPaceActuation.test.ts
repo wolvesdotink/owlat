@@ -30,7 +30,7 @@ import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { Doc } from '../../_generated/dataModel';
 import { utcDayStart } from '../../lib/clock';
-import { DAY_MS } from '../../lib/constants';
+import { DAY_MS, HOUR_MS } from '../../lib/constants';
 import { RAMP_AIMD } from '../ramp/controllerConfig';
 import { PACE_AIMD } from '../ramp/paceConfig';
 import {
@@ -605,13 +605,33 @@ describe('the slowest cell paces the campaign pool', () => {
 	});
 
 	it.each([
-		{ name: 'a recent breach of its own', daysAgo: 29, reason: undefined, pace: 0.25 },
-		{ name: 'an open breaker', daysAgo: undefined, reason: 'breaker', pace: 0.25 },
-		{ name: 'not an old breach', daysAgo: 31, reason: undefined, pace: 1 },
-		{ name: 'not a listing', daysAgo: undefined, reason: 'dnsbl', pace: 1 },
-	] as const)('a small cell does for $name', async ({ daysAgo, reason, pace }) => {
+		{
+			name: 'a recent breach of its own',
+			daysAgo: 29,
+			hoursLeft: undefined,
+			reason: undefined,
+			pace: 0.25,
+		},
+		{
+			name: 'an open breaker',
+			daysAgo: undefined,
+			hoursLeft: undefined,
+			reason: 'breaker',
+			pace: 0.25,
+		},
+		{ name: 'not an old breach', daysAgo: 31, hoursLeft: undefined, reason: undefined, pace: 1 },
+		{ name: 'a current listing', daysAgo: undefined, hoursLeft: 1, reason: 'dnsbl', pace: 0.25 },
+		{
+			name: 'not a listing that is over',
+			daysAgo: undefined,
+			hoursLeft: -1,
+			reason: 'dnsbl',
+			pace: 1,
+		},
+	] as const)('a small cell does for $name', async ({ daysAgo, hoursLeft, reason, pace }) => {
 		const slowed = {
 			paceFreezeReason: reason,
+			paceFrozenUntil: hoursLeft === undefined ? undefined : Date.now() + hoursLeft * HOUR_MS,
 			paceFreezeStartedAt: daysAgo === undefined ? undefined : Date.now() - daysAgo * DAY_MS,
 		};
 		const t = convexTest(schema, modules);

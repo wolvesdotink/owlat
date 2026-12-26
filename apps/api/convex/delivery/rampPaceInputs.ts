@@ -139,8 +139,8 @@ export async function loadPaceUtilisation(
  * own provider store — so it neither can nor should lift this pool-wide number.
  *
  * A CELL TOO SMALL TO RECOVER DOES NOT PACE THE POOL, unless the incident is its
- * own. A blocklist listing slows every managed cell, and a cell only climbs back
- * on evidence from its own mail. One the own server sends next to nothing to
+ * own or still running. A blocklist listing slows every managed cell, and a cell
+ * only climbs back on evidence from its own mail. One the own server sends next to nothing to
  * would hold the pool at the slowed rate for as long as the pool warms up. When
  * no cell counts, nothing tells them apart and the slowest one does.
  */
@@ -185,7 +185,7 @@ export async function loadCampaignPaceMultiplier(
 	const isCounted = await Promise.all(
 		cells.map(
 			async (cell, index) =>
-				hasOwnPaceIncident(rows[index] ?? null, args.now) ||
+				hasLivePaceIncident(rows[index] ?? null, args.now) ||
 				(await hasOwnArmSends(ctx.db, {
 					organizationId: args.organizationId,
 					cell: deliverabilityCellKey(cell),
@@ -199,19 +199,25 @@ export async function loadCampaignPaceMultiplier(
 }
 
 /**
- * Whether the cell's own mail is what slowed it: a recent gate breach or an open
- * breaker. The volume cannot tell. A receiver that defers everything leaves
+ * Whether what slowed the cell must hold the pool whatever its volume: a recent
+ * gate breach or an open breaker of its own, or a blocklist listing. The volume cannot tell. A receiver that defers everything leaves
  * hardly any mail counted as sent, and the block-message gate halts on a few
  * dozen responses.
  *
+ * A listing concerns the IP, so it slows the pool even when only small cells are
+ * enrolled in the ramp and a busy cell outside it has no dial to slow. Its freeze
+ * is renewed while the listing lasts. Once that freeze is over, only the volume
+ * decides, because a small cell would keep the slowed rate.
+ *
  * Only a gate breach stamps `paceFreezeStartedAt`. A blocklist freeze leaves it
- * alone, and an expired freeze keeps no reason.
+ * alone, and an expired freeze keeps no reason after the next evaluation.
  */
-function hasOwnPaceIncident(row: Doc<'deliverabilityRouteStates'> | null, now: number): boolean {
+function hasLivePaceIncident(row: Doc<'deliverabilityRouteStates'> | null, now: number): boolean {
 	if (row === null) return false;
 	const breachedAt = row.paceFreezeStartedAt;
 	return (
 		row.paceFreezeReason === 'breaker' ||
+		(row.paceFreezeReason === 'dnsbl' && (row.paceFrozenUntil ?? 0) > now) ||
 		(breachedAt !== undefined && breachedAt >= now - POOL_EVIDENCE_MS)
 	);
 }
