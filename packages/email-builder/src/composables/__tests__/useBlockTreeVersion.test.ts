@@ -176,16 +176,17 @@ describe('every editing operation raises the version', () => {
 		handleDuplicateNestedItem: () => mgmt.handleDuplicateNestedItem('box', 'i-1'),
 	});
 
-	// The operations are the members that return nothing; the rest are lookups.
-	type LinkedOperation = {
-		[K in keyof UseLinkedBlocksReturn]: UseLinkedBlocksReturn[K] extends (
-			...args: never[]
-		) => infer Result
-			? [Result] extends [void]
-				? K
-				: never
-			: never;
-	}[keyof UseLinkedBlocksReturn];
+	// Lookups are named here, so a new member counts as an operation until it is
+	// known to change nothing.
+	type LinkedLookup =
+		| 'index'
+		| 'isLinkedBlock'
+		| 'getLinkedGroup'
+		| 'getLinkedGroupByBlockId'
+		| 'getLinkedBlockGroups'
+		| 'isFirstInGroup'
+		| 'isLastInGroup';
+	type LinkedOperation = Exclude<keyof UseLinkedBlocksReturn, LinkedLookup>;
 	const linkedEdits = (linked: UseLinkedBlocksReturn): Edits<LinkedOperation> => ({
 		detachLinkedGroup: () => linked.detachLinkedGroup('g'),
 		detachBlock: () => linked.detachBlock('linked'),
