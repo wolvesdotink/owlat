@@ -284,6 +284,9 @@ interface FilterPreviewMatch {
  * it. Runs the exact same evaluator the delivery pipeline uses;
  * a preview computed by a second, parallel implementation would be worth less
  * than no preview at all.
+ *
+ * Mail in Spam is left out, because filters do nothing to it. A draft that keeps
+ * its sender out of Spam is the exception (`isSpamIncluded`): it is about that mail.
  */
 // public: soft-auth — returns empty for anonymous; mailbox access is still enforced in-handler
 export const preview = publicQuery({
@@ -291,6 +294,7 @@ export const preview = publicQuery({
 		mailboxId: v.id('mailboxes'),
 		conditions: v.array(mailFilterConditionValidator),
 		matchType: v.optional(mailFilterMatchTypeValidator),
+		isSpamIncluded: v.optional(v.boolean()),
 		limit: v.optional(v.number()),
 	},
 	handler: async (
@@ -308,10 +312,20 @@ export const preview = publicQuery({
 			.order('desc')
 			.take(PREVIEW_SCAN_WINDOW);
 
+		const spam = args.isSpamIncluded
+			? null
+			: await ctx.db
+					.query('mailFolders')
+					.withIndex('by_mailbox_and_role', (q) =>
+						q.eq('mailboxId', args.mailboxId).eq('role', 'spam')
+					)
+					.first();
+
 		const draft = { conditions: args.conditions, matchType: args.matchType };
 		const matching: typeof recent = [];
 		let scanned = 0;
 		for (const m of recent) {
+			if (m.folderId === spam?._id) continue;
 			const verdict = filterVerdict(draft, await evalMessageFromRow(ctx.db, m, draft));
 			// A query cannot open a body blob, so a message whose long body decides
 			// is not counted as looked at either.

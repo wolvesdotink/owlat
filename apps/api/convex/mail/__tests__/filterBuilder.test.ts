@@ -219,6 +219,26 @@ describe('mail.filters.preview', () => {
 		).toBe(2);
 	});
 
+	it('looks at mail in Spam only for a filter that brings it back', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t);
+		await seedFolder(t, mailboxId);
+		await seedFolder(t, mailboxId, 'spam');
+		await seedMessage(t, mailboxId, { subject: 'Invoice 4471' });
+		await seedMessage(t, mailboxId, { subject: 'Invoice scam', role: 'spam' });
+
+		const args = {
+			mailboxId,
+			conditions: [{ field: 'subject' as const, op: 'contains' as const, value: 'invoice' }],
+		};
+		const preview = await t.query(api.mail.filters.preview, args);
+		expect(preview).toMatchObject({ matchCount: 1, scanned: 1 });
+		expect(preview.matches.map((m) => m.subject)).toEqual(['Invoice 4471']);
+		expect(
+			await t.query(api.mail.filters.preview, { ...args, isSpamIncluded: true })
+		).toMatchObject({ matchCount: 2, scanned: 2 });
+	});
+
 	it('leaves out mail whose long body it cannot read', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t);

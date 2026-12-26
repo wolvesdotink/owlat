@@ -36,8 +36,8 @@
  * Plain-language and AI rules, categories, forwarding and the vacation reply
  * come after the insert. The rules pass and the category check skip mail
  * delivered to Spam, and the mutation does not schedule the hook behind the
- * other two for quarantined mail. A late AI answer can still label or flag mail
- * that went to Spam after delivery, but never moves it out.
+ * other two for quarantined mail. A late AI answer does nothing to mail that
+ * went to Spam after delivery.
  */
 
 import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';

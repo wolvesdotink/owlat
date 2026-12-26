@@ -133,6 +133,18 @@ describe('the preview of matching mail', () => {
 		expect(operandsRead()).toEqual(['shop', 'shopping']);
 	});
 
+	it('counts mail in Spam only once the filter keeps its sender out of it', async () => {
+		const wrapper = await openPreview();
+		expect(previewReads.at(-1)).not.toHaveProperty('isSpamIncluded');
+		const action = wrapper.get('select[aria-label="Action 1"]');
+		await action.setValue('markRead');
+		await vi.advanceTimersByTimeAsync(300);
+		expect(operandsRead()).toEqual(['shop']);
+		await action.setValue('neverSpam');
+		await vi.advanceTimersByTimeAsync(300);
+		expect(previewReads.at(-1)).toMatchObject({ isSpamIncluded: true });
+	});
+
 	it('stops at once when closed, also with a read waiting', async () => {
 		const wrapper = await openPreview();
 		const operand = wrapper
