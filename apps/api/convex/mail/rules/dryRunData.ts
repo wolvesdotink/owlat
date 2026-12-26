@@ -32,7 +32,7 @@ export interface DryRunMessage {
 	subject: string;
 	receivedAt: number;
 	isDeterministicMatch: boolean;
-	/** The long part of the body decides, and a query cannot open its blob. */
+	/** A header or the long part of the body decides, and a query cannot open their blobs. */
 	isUndecided?: boolean;
 }
 

@@ -4,6 +4,7 @@ import {
 	extractTemplateVariableNames,
 	replaceTemplateVariables,
 } from '@owlat/shared/templateVariables';
+import { repeatItemTokens, type RepeatItemScope } from '@owlat/shared/sendRegions';
 import { urlValueEncoder } from '@owlat/shared/urlVariables';
 
 /**
@@ -72,6 +73,26 @@ export interface FillPreviewVariablesOptions {
 	 * such as the subject, takes the values as they are.
 	 */
 	output?: 'html' | 'text' | 'line';
+	/** The repeat's entry, when the content is one repetition of a repeated Block. */
+	item?: RepeatItemScope;
+}
+
+/**
+ * The entry's tokens (`{{item.name}}`) written as ordinary ones, with the text
+ * each stands for. They then go through the one pass over the content's tokens,
+ * which `urlValueEncoder` needs, and an entry's value is not read for tokens.
+ */
+function withPlainItemTokens(content: string, item: RepeatItemScope, html: boolean) {
+	const texts = new Map<string, string>();
+	let out = '';
+	let last = 0;
+	for (const token of repeatItemTokens(content, item, { html })) {
+		const name = `__repeat_item_${texts.size}`;
+		texts.set(name, token.text);
+		out += `${content.slice(last, token.start)}{{${name}}}`;
+		last = token.end;
+	}
+	return { content: out + content.slice(last), texts };
 }
 
 /**
@@ -83,14 +104,18 @@ export interface FillPreviewVariablesOptions {
  * Send-time substitution is a separate, per-recipient pass on the backend
  * (`delivery/sendComposition/personalization.ts`) — this mirrors its token
  * regex, HTML-escape policy and encoding inside links but intentionally never produces an empty
- * string for a missing variable, so previews stay readable.
+ * string for a missing variable, so previews stay readable. A field that a
+ * repeat's entry lacks is empty, as in the send: the example list is complete.
  */
 export function fillPreviewVariables(
-	content: string,
+	source: string,
 	options: FillPreviewVariablesOptions = {}
 ): string {
 	const { values = {}, labels = {}, output = 'line' } = options;
 	const html = output === 'html';
+	const { content, texts } = options.item
+		? withPlainItemTokens(source, options.item, html)
+		: { content: source, texts: undefined };
 	const encode = output === 'line' ? null : urlValueEncoder(content, { html });
 
 	return replaceTemplateVariables(
@@ -99,11 +124,12 @@ export function fillPreviewVariables(
 			// Never null: a preview that leaves raw tokens standing is unreadable,
 			// which is the whole difference between this and the send-time pass.
 			const value = String(
-				values[key] ||
-					(fallback ??
-						SAMPLE_VALUES[key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()] ??
-						labels[key] ??
-						humanizeVariableKey(key))
+				texts?.get(key) ??
+					(values[key] ||
+						(fallback ??
+							SAMPLE_VALUES[key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()] ??
+							labels[key] ??
+							humanizeVariableKey(key)))
 			);
 			return encode ? encode(value, token) : value;
 		},

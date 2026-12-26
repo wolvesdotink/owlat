@@ -10,7 +10,7 @@ import type * as EmailScannerModule from '@owlat/email-scanner';
 import { createTestCampaign, enableFeatures } from '../../__tests__/factories';
 import type { Id } from '../../_generated/dataModel';
 import { renderPublishableEmail } from '../../lib/publishableEmailRender';
-import { checkContent } from '../templateContent';
+import { checkContent, MAX_STORED_EMAIL_BYTES } from '../templateContent';
 import { refusal, request, seedKey, setupTest, success, text, type T } from './helpers.testlib';
 
 vi.mock('@owlat/email-scanner', async (importOriginal) => {
@@ -128,6 +128,39 @@ describe('marketing templates', () => {
 		expect((await put(TEMPLATE)).isLightOnly).toBe(true);
 		expect((await put({ ...TEMPLATE, isLightOnly: null })).isLightOnly).toBeNull();
 		expect((await stored()).htmlContent).toContain('prefers-color-scheme');
+	});
+
+	it('checks a write that leaves the light-only choice out with the stored one', async () => {
+		const t = setupTest();
+		const { key } = await seedKey(t, DRAFT_ONLY);
+		// Every language stores its own HTML, so the dark styles of all of them
+		// together decide whether the email fits.
+		const languages = Array.from({ length: 100 }, (_, i) => `en-X${100 + i}`);
+		const htmlBytes = (blocks: unknown[], isLightOnly: boolean) =>
+			checkContent(
+				blocks,
+				{ variableType: 'data', language: 'en', previewText: undefined, isLightOnly },
+				undefined
+			).htmlBytes;
+		const intro = (length: number) => [text('intro', `<p>${'a'.repeat(length)}</p>`)];
+		const [light, dark] = [htmlBytes(intro(1), true), htmlBytes(intro(1), false)];
+		const perLanguage = MAX_STORED_EMAIL_BYTES / (languages.length + 1);
+		const body = {
+			name: 'Receipt',
+			blocks: intro(Math.floor(perLanguage - (light + dark) / 2)),
+			translations: Object.fromEntries(languages.map((language) => [language, {}])),
+		};
+
+		const template = await createTemplate(t, key, { ...body, isLightOnly: true });
+		const path = `/api/v1/templates/${template.id}`;
+		expect((await request(t, key, 'PUT', path, body)).status).toBe(200);
+		expect((await request(t, key, 'PUT', path, { ...body, isLightOnly: null })).status).toBe(400);
+
+		const slugPath = '/api/v1/transactional-emails/receipt';
+		const email = { ...body, dataVariablesSchema: {} };
+		const created = await request(t, key, 'PUT', slugPath, { ...email, isLightOnly: true });
+		expect(created.status).toBe(200);
+		expect((await request(t, key, 'PUT', slugPath, email)).status).toBe(200);
 	});
 
 	it('refuses a write built on an older revision', async () => {

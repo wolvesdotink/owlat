@@ -48,7 +48,7 @@ export type DryRunSource =
 	| 'ai_yes'
 	| 'ai_no'
 	| 'ai_unknown'
-	/** No readable model input (security mail, fenced), no AI available, or a body too long to test. */
+	/** No readable model input (security mail, fenced), no AI available, or a header or long body decides. */
 	| 'not_tested';
 
 export interface DryRunRow {

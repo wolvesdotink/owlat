@@ -5739,6 +5739,7 @@
 				"hidePreview": "Hide preview",
 				"previewRunning": "Checking recent mail…",
 				"previewSummary": "Matches {count} of the last {scanned} messages.",
+				"previewUndecided": "Not checked: {count}. This preview cannot read headers or very long emails.",
 				"previewNeedsValue": "Fill in a condition value to preview what this rule would catch.",
 				"sectionNamePlaceholder": "Section name (e.g. Deploys)",
 				"a11y": {
@@ -18831,6 +18832,11 @@
 				"detailGrowsOnDate": "Your audience of {audience} is larger, so the rest is paced over the following days. Your capacity grows to about {count} on {date}.",
 				"detailGrowsTomorrow": "Your audience of {audience} is larger, so the rest is paced over the following days. Your capacity grows to about {count} tomorrow."
 			},
+			"relay": {
+				"noRoom": "Other mail uses all that your delivery provider allows. This campaign goes out as soon as there is room.",
+				"paced": "Your audience of {audience} is larger. It goes out over about {days} days, so that it stays within the limits of your delivery provider. Other mail on the same account can make it take longer.",
+				"perDay": "The limits of your delivery provider allow about {count} campaign emails a day."
+			},
 			"spent": {
 				"detail": "Capacity returns as your warm-up schedule advances — schedule the campaign and it goes out then.",
 				"headline": "Today's sending capacity is used up"
@@ -18838,6 +18844,7 @@
 			"uncapped": {
 				"headline": "No warm-up limit applies to this send",
 				"notOwnMta": "Campaigns go out through your configured sending provider, which is not subject to IP warm-up caps.",
+				"relayLimitsUnknown": "Campaigns go out through your delivery provider, and Owlat doesn't know its daily limit. If there is one, enter it under Settings → Email delivery → Delivery provider, so that a large campaign is spread over several days. Emails the provider still refuses after 4 days are not sent.",
 				"warmupOverflowAbsorbs": "Volume over your own daily IP cap goes out through your verified relay, so the whole audience can send in one go."
 			}
 		},
@@ -20719,6 +20726,7 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"alternatives": "combines alternatives (OR) in a way one Owlat rule can't hold",
 				"neverSpamCriteria": "never goes to Spam only for some of a sender's mail, by size, mailing list or a word it must not contain, which Owlat can't check the same way",
 				"neverSpamSender": "never goes to Spam, which needs one full sender address or one domain that is not shared by everyone, like gmail.com",
 				"noActions": "does nothing Owlat can do",

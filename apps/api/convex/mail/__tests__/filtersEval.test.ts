@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Doc } from '../../_generated/dataModel';
+import { FILTER_HEADER_BYTES, headerBlockOf } from '../filterHeaders';
 import {
 	evaluateFilters,
 	FILTER_BODY_CHARS,
@@ -160,5 +161,80 @@ describe('a body the evaluator sees only in part', () => {
 		const longHtml = longBodyOf({ html: '<p>News</p>'.padEnd(70 * 1024, '.') });
 		const htmlOnly = withLongBody({ ...message, bodyText: undefined }, longHtml);
 		expect(filterVerdict(start, htmlOnly)).toBe(true);
+	});
+});
+
+describe('a condition on a header', () => {
+	const RAW = [
+		'Received: from mx1.example.com',
+		'Received: from mx2.example.com',
+		'X-Campaign: Spring',
+		' sale',
+		'X-Team: =?utf-8?Q?Caf=C3=A9_crew?=',
+		'Subject: X-Hidden: no header',
+		'',
+		'X-Body: not a header',
+	].join('\r\n');
+	const message: EvalMessage = {
+		from: 'ines@example.com',
+		to: [],
+		cc: [],
+		subject: 'News',
+		size: 1,
+		hasAttachment: false,
+	};
+	type Condition = Doc<'mailFilters'>['conditions'][number];
+	const verdict = (
+		headerName: string | undefined,
+		op: Condition['op'],
+		value: string,
+		raw: string | undefined = RAW
+	) =>
+		filterVerdict(
+			{ conditions: [{ field: 'header', headerName, op, value }] },
+			{ ...message, headerBlock: headerBlockOf(raw) }
+		);
+
+	it.each<[string, string | undefined, Condition['op'], string, boolean]>([
+		['a folded value', 'x-campaign', 'contains', 'spring sale', true],
+		['the name as typed with a colon', ' X-Campaign: ', 'equals', 'Spring sale', true],
+		['an encoded value', 'X-Team', 'equals', 'café crew', true],
+		['any of a repeated header', 'Received', 'equals', 'from mx2.example.com', true],
+		['a ban on one of them', 'Received', 'notContains', 'mx2', false],
+		['a ban on none of them', 'Received', 'notContains', 'mx3', true],
+		['a pattern', 'X-Campaign', 'matches', '^spring', true],
+		['a missing header', 'X-Hidden', 'contains', 'no', false],
+		['a ban on a missing header', 'X-Hidden', 'notContains', 'no', true],
+		['a line of the body', 'X-Body', 'contains', 'not', false],
+		['a ban without a header name', undefined, 'notContains', 'no', false],
+	])('settles %s', (_case, headerName, op, value, expected) => {
+		expect(verdict(headerName, op, value)).toBe(expected);
+	});
+
+	it.each(['contains', 'notContains', 'equals', 'matches'] as const)(
+		'cannot tell "%s" without the headers, and does not match',
+		(op) => {
+			const filter = {
+				conditions: [{ field: 'header' as const, headerName: 'X-Campaign', op, value: 'spring' }],
+			};
+			expect(filterVerdict(filter, message)).toBeUndefined();
+			expect(filterConditionsMatch(filter, message)).toBe(false);
+		}
+	);
+
+	it('lets only a hit settle headers it saw in part', () => {
+		const filler = `X-Filler: ${'x'.repeat(990)}\r\n`.repeat(70);
+		const long = `X-Campaign: Spring\r\n${filler}X-Late: yes\r\n\r\nbody`;
+		expect(headerBlockOf(long).text.length).toBeLessThanOrEqual(FILTER_HEADER_BYTES);
+		expect(verdict('X-Campaign', 'contains', 'spring', long)).toBe(true);
+		expect(verdict('X-Campaign', 'notContains', 'spring', long)).toBe(false);
+		expect(verdict('X-Late', 'contains', 'yes', long)).toBeUndefined();
+		expect(verdict('X-Late', 'notContains', 'yes', long)).toBeUndefined();
+		expect(verdict('X-Late', 'equals', '', long)).toBeUndefined();
+	});
+
+	it('leaves out a field that goes on past the cut', () => {
+		const head = `X-First: a\r\nX-Cut: ${'x'.repeat(FILTER_HEADER_BYTES)}`;
+		expect(headerBlockOf(`${head}\r\n\r\n`)).toEqual({ text: 'X-First: a\r', isCut: true });
 	});
 });

@@ -138,6 +138,7 @@ export const ingestFromWebhook = internalAction({
 			rawStorageId: prepared.rawStorageId,
 			rawSize: prepared.rawSize,
 			antiLoopHeaders: prepared.antiLoopHeaders,
+			headerBlock: prepared.headerBlock,
 			unsubscribe: prepared.unsubscribe,
 			readReceipt: prepared.readReceipt,
 			recipientAddress: args.recipientAddress,

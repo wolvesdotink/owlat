@@ -52,11 +52,11 @@ describe('Emailit transport', () => {
 		});
 		expect(JSON.parse(init.body as string)).toEqual({
 			from: params.from,
-			to: params.to,
+			to: [params.to],
 			subject: params.subject,
 			html: params.html,
 			text: params.text,
-			reply_to: params.replyTo,
+			reply_to: [params.replyTo],
 			headers: params.headers,
 			attachments: [
 				{
@@ -82,8 +82,25 @@ describe('Emailit transport', () => {
 		const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
 		expect(JSON.parse(init.body as string)).toMatchObject({
 			from: 'Jörg <a@xn--bcher-kva.example>',
-			to: 'info@xn--mller-kva.example',
-			reply_to: 'b@xn--bcher-kva.example',
+			to: ['info@xn--mller-kva.example'],
+			reply_to: ['b@xn--bcher-kva.example'],
+		});
+	});
+
+	it('quotes a display name that would otherwise read as two addresses', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(Response.json({ id: 'em_123' }));
+		global.fetch = fetchMock as unknown as typeof fetch;
+		await emailitSendProvider.sendEmail(transport, {
+			...params,
+			from: 'Müller, Jörg <sender@example.com>',
+			to: 'Doe, Jane <jane@example.com>',
+			replyTo: 'The "Acme" Team <reply@example.com>',
+		});
+		const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toMatchObject({
+			from: '"Müller, Jörg" <sender@example.com>',
+			to: ['"Doe, Jane" <jane@example.com>'],
+			reply_to: ['"The \\"Acme\\" Team" <reply@example.com>'],
 		});
 	});
 

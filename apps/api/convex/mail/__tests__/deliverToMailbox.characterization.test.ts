@@ -411,3 +411,48 @@ describe('ingestFromWebhook: filters on a body too long for the row', () => {
 		expect(message.folderId).toBe(inboxId);
 	});
 });
+
+describe('ingestFromWebhook: filters on a header', () => {
+	async function ingest(op: 'contains' | 'notContains', headers: string) {
+		const t = liveMailTest();
+		const { mailboxId, inboxId } = await seedInbox(t);
+		const projectsId = await seedProjects(t, mailboxId);
+		await t.run((ctx) =>
+			ctx.db.insert('mailFilters', {
+				mailboxId,
+				name: 'tickets',
+				isEnabled: true,
+				priority: 1,
+				conditions: [{ field: 'header', headerName: 'X-Ticket', op, value: 'open' }],
+				actions: [{ type: 'moveToFolder', folderId: projectsId }],
+				stopProcessing: false,
+				createdAt: 0,
+				updatedAt: 0,
+			})
+		);
+		await t.action(internal.mail.delivery.ingestFromWebhook, {
+			deliveryId: 'd-1',
+			rawBytesBase64: Buffer.from(`${headers}\r\n\r\nnews`).toString('base64'),
+			recipientAddress: ADDRESS,
+			from: 'desk@example.com',
+			to: [ADDRESS],
+			cc: [],
+			bcc: [],
+			subject: 'A ticket',
+			textBody: 'news',
+			messageId: '<ticket-1@example.com>',
+			attachments: [],
+		});
+		const [message] = await messages(t);
+		return message!.folderId === projectsId ? 'filed' : message!.folderId === inboxId && 'inbox';
+	}
+
+	it.each([
+		['contains', 'X-Ticket: Open', 'filed'],
+		['contains', 'Subject: A ticket', 'inbox'],
+		['notContains', 'X-Ticket: Open', 'inbox'],
+		['notContains', 'Subject: A ticket', 'filed'],
+	] as const)('"%s" with "%s" ends in %s', async (op, headers, place) => {
+		expect(await ingest(op, headers)).toBe(place);
+	});
+});

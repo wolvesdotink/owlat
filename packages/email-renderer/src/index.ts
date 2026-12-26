@@ -34,6 +34,7 @@ export {
 	resolvePlainText,
 	hasPlainTextOverride,
 } from './plaintext';
+export { resolveBlockLogic } from './blockLogic';
 export { renderDraftBodies } from './draftBodies';
 export type { DraftBodies, DraftBodySource, RenderDraftBodiesOptions } from './draftBodies';
 export { validateBlocks, ValidationError } from './validator';

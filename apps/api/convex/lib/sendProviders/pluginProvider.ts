@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { EmailErrorCode } from './types';
 import { readExactDataObject as readExactHostedDataObject } from '../../plugins/hostedModuleSnapshot';
+import { relayAddresses } from './mailboxAddresses';
 import { resolvePluginTransportConfig } from './pluginTransportConfig';
 import type { SendTransportRecord } from './transports';
 
@@ -262,13 +263,14 @@ export function parseHostedSendTransportModule(input: unknown): PluginSendTransp
 }
 
 function toPluginParams(params: EmailSendParams): PluginSendTransportParams {
+	const { from, to, replyTo } = relayAddresses(params);
 	return Object.freeze({
-		to: params.to,
-		from: params.from,
+		to,
+		from,
 		subject: params.subject,
 		html: params.html,
 		...(params.text === undefined ? {} : { text: params.text }),
-		...(params.replyTo === undefined ? {} : { replyTo: params.replyTo }),
+		...(replyTo === undefined ? {} : { replyTo }),
 		...(params.headers === undefined ? {} : { headers: Object.freeze({ ...params.headers }) }),
 		...(params.attachments === undefined
 			? {}

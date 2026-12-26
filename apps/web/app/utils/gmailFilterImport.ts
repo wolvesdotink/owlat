@@ -24,6 +24,11 @@
  * line that contains the text. One rule for both would label or archive less
  * mail than the Gmail filter did.
  *
+ * ALTERNATIVES (`a OR b`, `{a b}`) BECOME CONDITIONS OF THEIR OWN. An Owlat rule
+ * joins its conditions with one "all" or "any", so alternatives come across as
+ * an "any" rule when the filter asks for nothing else, and as one condition each
+ * when the filter excludes them. Every other mix is reported.
+ *
  * WHAT DOES NOT TRANSLATE IS REPORTED, NOT DROPPED. Gmail has vocabulary Owlat
  * has no equivalent for (its size operators, auto-forwarding). A filter that
  * ends up with no condition or no action Owlat can honour is returned in
@@ -52,6 +57,8 @@ export interface ImportedFilterAction {
 export interface ImportedFilter {
 	name: string;
 	conditions: ImportedFilterCondition[];
+	/** Absent means every condition has to hold. */
+	matchType?: 'any';
 	actions: ImportedFilterAction[];
 }
 
@@ -160,16 +167,45 @@ function describe(found: Map<string, string>): string {
 	return (parts.join(', ') || 'Gmail filter').slice(0, 120);
 }
 
-function conditionsOf(found: Map<string, string>): ImportedFilterCondition[] {
+/** One alternative: a quoted phrase, or a word that is no search operator of its own. */
+const ALTERNATIVE = String.raw`(?:"[^"]+"|(?!-|OR(?:\s|$)|\w+:)[^\s"(){}]+)`;
+const OR_LIST = new RegExp(String.raw`^${ALTERNATIVE}(?:\s+OR\s+${ALTERNATIVE})+$`);
+const BRACE_LIST = new RegExp(String.raw`^\{\s*${ALTERNATIVE}(?:\s+${ALTERNATIVE})*\s*\}$`);
+
+/**
+ * The texts a criterion accepts any one of: the value itself, or its
+ * alternatives. Null when it has alternatives in a form that is not a plain list.
+ */
+function alternativesOf(value: string): string[] | null {
+	if (!/[{}]|(?:^|[\s)])OR(?:[\s(]|$)/.test(value)) return [value];
+	const list = value.replace(/^\(([^()]*)\)$/, '$1').trim();
+	if (!OR_LIST.test(list) && !BRACE_LIST.test(list)) return null;
+	return (list.replace(/^\{|\}$/g, '').match(/"[^"]+"|[^\s"]+/g) ?? [])
+		.filter((term) => term !== 'OR')
+		.map((term) => term.replace(/^"|"$/g, ''));
+}
+
+/** The conditions of a Gmail filter, or null when one rule cannot hold its alternatives. */
+function conditionsOf(
+	found: Map<string, string>
+): Pick<ImportedFilter, 'conditions' | 'matchType'> | null {
 	const conditions: ImportedFilterCondition[] = [];
+	let isAny = false;
 	for (const [property, field, op] of CRITERIA) {
 		const value = found.get(property)?.trim();
-		if (value) conditions.push({ field, op, value });
+		if (!value) continue;
+		const texts = alternativesOf(value);
+		if (!texts) return null;
+		// Excluding "a OR b" excludes both, which "all" already says.
+		if (texts.length > 1 && op === 'contains') isAny = true;
+		if (isAny && conditions.length > 0) return null;
+		conditions.push(...texts.map((text) => ({ field, op, value: text })));
 	}
 	if (isTrue(found.get('hasAttachment'))) {
+		if (isAny) return null;
 		conditions.push({ field: 'hasAttachment', op: 'isTrue' });
 	}
-	return conditions;
+	return { conditions, ...(isAny ? { matchType: 'any' as const } : {}) };
 }
 
 function actionsOf(found: Map<string, string>): ImportedFilterAction[] {
@@ -240,7 +276,15 @@ export function parseGmailFiltersXml(xml: string): GmailFilterImportPlan {
 	for (const [entry] of xml.matchAll(ENTRY_PATTERN)) {
 		const found = properties(entry);
 		if (found.size === 0) continue;
-		const conditions = conditionsOf(found);
+		const criteria = conditionsOf(found);
+		if (!criteria) {
+			untranslated.push({
+				description: describe(found),
+				reasonKey: 'shared.gmailFilterImport.reason.alternatives',
+			});
+			continue;
+		}
+		const { conditions } = criteria;
 		const actions = actionsOf(found);
 		const isNeverSpam = conditions.length > 0 && isTrue(found.get('shouldNeverSpam'));
 		if (isNeverSpam) {
@@ -256,7 +300,7 @@ export function parseGmailFiltersXml(xml: string): GmailFilterImportPlan {
 			});
 			continue;
 		}
-		filters.push({ name: describe(found), conditions, actions });
+		filters.push({ name: describe(found), ...criteria, actions });
 	}
 
 	return { filters, untranslated };

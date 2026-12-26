@@ -133,6 +133,38 @@ describe('sendReadinessNote — the capped answer', () => {
 	});
 });
 
+describe('sendReadinessNote — the limits of a delivery provider', () => {
+	const relay = (today: number, relayPerDay: number) => capped({ today, relayPerDay });
+
+	it('says how many days a larger audience takes, and that it can take longer', () => {
+		const note = sendReadinessNote(relay(400, 900), { audienceSize: 2_300, now: NOW });
+		expect(note?.tone).toBe('paced');
+		// 400 today, then 900, 900 and the last 100.
+		expect(text(note?.detail)).toContain('over about 4 days');
+		expect(text(note?.detail)).toContain('can make it take longer');
+	});
+
+	it('names what a day carries when there is no audience to compare', () => {
+		expect(text(sendReadinessNote(relay(400, 900), { now: NOW })?.detail)).toContain(
+			'about 900 campaign emails a day'
+		);
+		expect(text(sendReadinessNote(relay(0, 900), { now: NOW })?.detail)).toContain(
+			'about 900 campaign emails a day'
+		);
+	});
+
+	it('names no day count while other mail uses up the account', () => {
+		const note = sendReadinessNote(relay(0, 0), { audienceSize: 2_300, now: NOW });
+		expect(note?.tone).toBe('waiting');
+		expect(text(note?.detail)).toContain('as soon as there is room');
+	});
+
+	it('says where to enter limits nobody knows', () => {
+		const note = sendReadinessNote({ capped: false, reason: 'relay_limits_unknown' }, { now: NOW });
+		expect(text(note?.detail)).toContain('Settings → Email delivery → Delivery provider');
+	});
+});
+
 describe('sendReadinessNote — a spent day', () => {
 	it('says the day is used up instead of quoting "about 0 contacts"', () => {
 		const note = sendReadinessNote(capped({ today: 0 }), { audienceSize: 2000, now: NOW });

@@ -300,8 +300,13 @@ export const preview = publicQuery({
 	handler: async (
 		ctx,
 		args
-	): Promise<{ matches: FilterPreviewMatch[]; scanned: number; matchCount: number }> => {
-		const empty = { matches: [], scanned: 0, matchCount: 0 };
+	): Promise<{
+		matches: FilterPreviewMatch[];
+		scanned: number;
+		matchCount: number;
+		undecidedCount: number;
+	}> => {
+		const empty = { matches: [], scanned: 0, matchCount: 0, undecidedCount: 0 };
 		const owned = await requireMailboxAccess(ctx, args.mailboxId);
 		if (!owned.ok) return empty;
 		if (args.conditions.length === 0) return empty;
@@ -324,12 +329,16 @@ export const preview = publicQuery({
 		const draft = { conditions: args.conditions, matchType: args.matchType };
 		const matching: typeof recent = [];
 		let scanned = 0;
+		let undecidedCount = 0;
 		for (const m of recent) {
 			if (m.folderId === spam?._id) continue;
 			const verdict = filterVerdict(draft, await evalMessageFromRow(ctx.db, m, draft));
-			// A query cannot open a body blob, so a message whose long body decides
-			// is not counted as looked at either.
-			if (verdict === undefined) continue;
+			// A query cannot open a blob, so a message whose headers or long body
+			// decide is not counted as looked at.
+			if (verdict === undefined) {
+				undecidedCount += 1;
+				continue;
+			}
 			scanned += 1;
 			if (verdict) matching.push(m);
 		}
@@ -345,6 +354,8 @@ export const preview = publicQuery({
 			// The honest total inside the window, so the panel can say "12 of the
 			// last 300" instead of implying the preview is the whole answer.
 			matchCount: matching.length,
+			/** Messages the preview cannot answer for: a header or a long body decides. */
+			undecidedCount,
 		};
 	},
 });

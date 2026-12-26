@@ -23,6 +23,8 @@ const props = defineProps<{
 	plainText?: string;
 	/** Generated body without preview variable substitution — seeds a new override. */
 	plainTextSource?: string;
+	/** The footer the send adds below the text body. */
+	plainTextFooter?: string;
 	plainTextOverride?: string;
 	allowPlainTextOverride?: boolean;
 	renderWarnings?: string[];
@@ -65,6 +67,7 @@ const emit = defineEmits<{
 			:preheader="props.preheader"
 			:plain-text="props.plainText"
 			:plain-text-source="props.plainTextSource"
+			:plain-text-footer="props.plainTextFooter"
 			:plain-text-override="props.plainTextOverride"
 			:allow-plain-text-override="props.allowPlainTextOverride"
 			:render-warnings="props.renderWarnings"

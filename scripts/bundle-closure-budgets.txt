@@ -132,6 +132,8 @@ route 55 pages/dashboard/campaigns/index.vue
 # the send's code, in the same pass as the email.
 # The check before sending measures the dark colours of every kind of block. It runs
 # as soon as the review step opens.
+# The preview shows the "View in browser" line and decides conditions and repeats
+# with the send's code.
 route 364 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
@@ -197,7 +199,9 @@ route 16 pages/dashboard/preferences/writing-voice.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview encodes the values in links with the send's code, and the renderer
 # numbers the lists of the text part.
-route 309 pages/dashboard/send/blocks/[id]/edit.vue
+# The preview shows the "View in browser" line and decides conditions and repeats
+# with the send's code.
+route 311 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
@@ -212,6 +216,8 @@ route 42 pages/dashboard/send/blocks/index.vue
 # the send's code, in the same pass as the email.
 # "Check email" measures the dark colours of every kind of block on the page's own
 # blocks.
+# The preview shows the "View in browser" line and decides conditions and repeats
+# with the send's code.
 route 343 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -223,7 +229,9 @@ route 158 pages/dashboard/send/emails/[id]/settings.vue
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
 # The renderer also carries the dark colours of nested containers and columns.
-route 160 pages/dashboard/send/emails/[id]/translations.vue
+# The chunk it shares with the editor also holds the send's code for conditions
+# and repeats, which the editor's preview runs.
+route 162 pages/dashboard/send/emails/[id]/translations.vue
 route 51 pages/dashboard/send/index.vue
 route 3 pages/dashboard/send/marketing/index.vue
 # Its drop zone tells a dragged file from dragged text.
@@ -241,13 +249,17 @@ route 32 pages/dashboard/send/media.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
-route 336 pages/dashboard/send/transactional/[id]/edit.vue
+# The preview shows the "View in browser" line and decides conditions and repeats
+# with the send's code.
+route 338 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
 # The renderer also carries the dark colours of nested containers and columns.
-route 160 pages/dashboard/send/transactional/[id]/translations.vue
+# The chunk it shares with the editor also holds the send's code for conditions
+# and repeats, which the editor's preview runs.
+route 162 pages/dashboard/send/transactional/[id]/translations.vue
 route 49 pages/dashboard/send/transactional/index.vue
 route 22 pages/dashboard/visualizations.vue
 route 9 pages/desktop/connect.vue
@@ -460,7 +472,9 @@ deferred 3 postboxCheckForMail
 # The renderer in the builder also carries the light-only setting.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
-deferred 258 src
+# The preview shows the "View in browser" line and decides conditions and repeats
+# with the send's code.
+deferred 261 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache

@@ -51,6 +51,8 @@ const props = withDefaults(
 		 * into the stored body instead of being frozen at a preview value.
 		 */
 		plainTextSource?: string;
+		/** The footer the send adds below the text body; empty when it adds none. */
+		plainTextFooter?: string;
 		/** The author's manual text/plain body; empty string when none is stored. */
 		plainTextOverride?: string;
 		/** Whether the host persists a manual plain-text override. */
@@ -92,6 +94,7 @@ const props = withDefaults(
 		showSendTest: false,
 		plainText: '',
 		plainTextSource: undefined,
+		plainTextFooter: '',
 		plainTextOverride: '',
 		allowPlainTextOverride: false,
 		renderWarnings: () => [],
@@ -290,14 +293,23 @@ function handleClickOutside(event: MouseEvent) {
 						{{ t('builder.preview.plainText.useGenerated') }}
 					</button>
 				</div>
-				<textarea
-					v-if="allowPlainTextOverride && isEditingPlainText"
-					:value="plainTextDraft"
-					class="ep-code-block ep-plaintext-block ep-plaintext-editor"
-					spellcheck="false"
-					:aria-label="t('builder.preview.plainText.body')"
-					@input="updatePlainTextOverride(($event.target as HTMLTextAreaElement).value)"
-				></textarea>
+				<template v-if="allowPlainTextOverride && isEditingPlainText">
+					<textarea
+						:value="plainTextDraft"
+						class="ep-code-block ep-plaintext-block ep-plaintext-editor"
+						spellcheck="false"
+						:aria-label="t('builder.preview.plainText.body')"
+						@input="updatePlainTextOverride(($event.target as HTMLTextAreaElement).value)"
+					></textarea>
+					<template v-if="plainTextFooter">
+						<p class="ep-plaintext-status ep-plaintext-footer-label">
+							{{ t('builder.preview.plainText.footer') }}
+						</p>
+						<pre class="ep-code-block ep-plaintext-block" data-testid="plain-text-footer">{{
+							plainTextFooter
+						}}</pre>
+					</template>
+				</template>
 				<pre v-else class="ep-code-block ep-plaintext-block">{{
 					displayPlainText || t('builder.preview.plainText.none')
 				}}</pre>
@@ -405,6 +417,10 @@ function handleClickOutside(event: MouseEvent) {
 .ep-plaintext-status {
 	font-size: 12px;
 	color: var(--ep-text-secondary);
+}
+
+.ep-plaintext-footer-label {
+	margin: 12px 0 8px;
 }
 
 .ep-plaintext-action {

@@ -39,6 +39,17 @@ describe('bundled plugin send transport boundary', () => {
 		expect(send).toHaveBeenCalledWith(params, { token: 'opaque' }, { instanceKey: null, env: {} });
 	});
 
+	it('hands the module a quoted display name and a punycode domain', async () => {
+		const send = vi.fn(async () => ({ success: true as const, id: 'provider-id' }));
+		const provider = createHostedSendProvider(kind, [], { parseExtras: () => ({}), send });
+		await provider.sendEmail(transport, { ...params, from: 'Acme, Inc. <a@bücher.example>' });
+		expect(send).toHaveBeenCalledWith(
+			{ ...params, from: '"Acme, Inc." <a@xn--bcher-kva.example>' },
+			{},
+			{ instanceKey: null, env: {} }
+		);
+	});
+
 	it('takes only a throttle as proof that the relay kept no copy', async () => {
 		const attempt = async (code: string) =>
 			await createHostedSendProvider(kind, [], {

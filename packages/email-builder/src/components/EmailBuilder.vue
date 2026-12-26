@@ -134,6 +134,7 @@ const {
 	isGeneratingHtml,
 	previewPlainText,
 	previewPlainTextSource,
+	previewPlainTextFooter,
 	previewRenderWarnings,
 	previewEmailAnalysis,
 	previewHealthScore,
@@ -335,6 +336,7 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 				:dark-mode="previewDarkMode"
 				:plain-text="previewPlainText"
 				:plain-text-source="previewPlainTextSource"
+				:plain-text-footer="previewPlainTextFooter"
 				:plain-text-override="props.plainTextOverride ?? ''"
 				:allow-plain-text-override="props.allowPlainTextOverride ?? false"
 				:render-warnings="previewRenderWarnings"

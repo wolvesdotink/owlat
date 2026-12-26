@@ -64,6 +64,23 @@ const markSurfaces = (html: string, ctx: RenderContext): string =>
 	});
 
 /**
+ * `html` without table rows and cells that stand outside a table. A parser
+ * would end the email's own cell at them, and with it the block. Their text
+ * stays, set apart by a space.
+ */
+const dropLooseCells = (html: string): string => {
+	let depth = 0;
+	return html.replace(
+		/<(\/?)(table|thead|tbody|tfoot|tr|td|th)\b(?:[^>"]|"[^"]*")*>/gi,
+		(tag, slash: string, name: string) => {
+			if (name.toLowerCase() !== 'table') return depth > 0 ? tag : ' ';
+			depth += slash ? -1 : 1;
+			return tag;
+		}
+	);
+};
+
+/**
  * The HTML an author wrote in a block, as the email carries it. It is emitted
  * into outbound email and into the editor canvas, which is not sandboxed, so it
  * goes through the allowlist sanitizer here, at the render boundary.
@@ -75,7 +92,7 @@ export const renderAuthorHtml = (
 	content: TextBlockContent | RawHtmlBlockContent,
 	ctx: RenderContext
 ): string => {
-	const html = sanitizeRawHtml(content.html || '');
+	const html = dropLooseCells(sanitizeRawHtml(content.html || ''));
 	const { darkTextColor } = content as CommonBlockProperties;
 	const hasDarkText = !!darkTextColor || /prefers-color-scheme/i.test(ctx.customCss);
 	return hasDarkText ? html : markSurfaces(html, ctx);

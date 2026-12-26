@@ -7,6 +7,7 @@
  */
 
 import { NON_ASCII } from './idn';
+import { quotedPhrase } from './phrase';
 
 /**
  * RFC 2047 §2 caps a single encoded-word at 75 octets *including* the
@@ -258,24 +259,6 @@ function encodeSingleAddress(addr: string, eai: boolean): string {
 	// UTF-8 (there is no RFC 2047 encoding for an addr-spec — encoding it would
 	// make it unroutable), exactly as the non-EAI path already leaves it literal.
 	return trimmed;
-}
-
-/** RFC 5322 `specials` that force a display-name `phrase` into a quoted-string. */
-const PHRASE_SPECIALS = /[()<>[\]:;@\\,."]/;
-
-/**
- * Emit a display-name phrase as it is written: ASCII, or native UTF-8 in an EAI
- * message (RFC 6532). If it already carries surrounding DQUOTEs it is returned as
- * the composer wrote it; if it contains RFC 5322 `specials` it is wrapped in a
- * quoted-string with `"`/`\` backslash-escaped, because an unquoted `Acme, Inc.`
- * reads as two mailboxes; otherwise the bare atom-run is returned verbatim.
- */
-function quotedPhrase(phrase: string): string {
-	if (/^"(?:[^"\\]|\\.)*"$/.test(phrase)) return phrase;
-	if (PHRASE_SPECIALS.test(phrase)) {
-		return `"${phrase.replace(/([\\"])/g, '\\$1')}"`;
-	}
-	return phrase;
 }
 
 function encodePhrase(phrase: string, reservedOctets: number, eai: boolean): string {

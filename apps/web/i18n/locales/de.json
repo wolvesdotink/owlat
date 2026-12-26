@@ -5739,6 +5739,7 @@
 				"hidePreview": "Vorschau ausblenden",
 				"previewRunning": "Aktuelle E-Mails werden geprüft …",
 				"previewSummary": "Trifft auf {count} der letzten {scanned} Nachrichten zu.",
+				"previewUndecided": "Nicht geprüft: {count}. Diese Vorschau kann keine Header und keine sehr langen E-Mails lesen.",
 				"previewNeedsValue": "Gib einen Bedingungswert ein, um zu sehen, was diese Regel erfassen würde.",
 				"sectionNamePlaceholder": "Bereichsname (z. B. Deploys)",
 				"a11y": {
@@ -18831,6 +18832,11 @@
 				"detailGrowsOnDate": "Deine Zielgruppe von {audience} ist größer, daher wird der Rest auf die folgenden Tage verteilt. Deine Kapazität wächst am {date} auf etwa {count}.",
 				"detailGrowsTomorrow": "Deine Zielgruppe von {audience} ist größer, daher wird der Rest auf die folgenden Tage verteilt. Deine Kapazität wächst morgen auf etwa {count}."
 			},
+			"relay": {
+				"noRoom": "Andere Mails brauchen alles auf, was dein Zustellungsanbieter erlaubt. Die Kampagne geht raus, sobald wieder Platz ist.",
+				"paced": "Deine Zielgruppe von {audience} ist größer. Sie bekommt die E-Mail verteilt über etwa {days} Tage, damit die Grenzen deines Zustellungsanbieters eingehalten werden. Andere Mails über dasselbe Konto können das verlängern.",
+				"perDay": "Die Grenzen deines Zustellungsanbieters erlauben etwa {count} Kampagnen-Mails am Tag."
+			},
 			"spent": {
 				"detail": "Die Kapazität kehrt zurück, während dein Warm-up-Plan fortschreitet — plane die Kampagne, dann wird sie zu diesem Zeitpunkt versendet.",
 				"headline": "Die heutige Versandkapazität ist aufgebraucht"
@@ -18838,6 +18844,7 @@
 			"uncapped": {
 				"headline": "Für diesen Versand gilt kein Warm-up-Limit",
 				"notOwnMta": "Kampagnen werden über deinen konfigurierten Versandanbieter versendet, für den keine IP-Warm-up-Limits gelten.",
+				"relayLimitsUnknown": "Kampagnen gehen über deinen Zustellungsanbieter raus, und Owlat kennt dessen Tagesgrenze nicht. Falls es eine gibt, trag sie unter Einstellungen → E-Mail-Zustellung → Zustellungsanbieter ein, dann wird eine große Kampagne auf mehrere Tage verteilt. E-Mails, die der Anbieter nach 4 Tagen noch ablehnt, werden nicht verschickt.",
 				"warmupOverflowAbsorbs": "Volumen über deinem eigenen täglichen IP-Limit wird über dein verifiziertes Relay versendet, sodass die gesamte Zielgruppe auf einmal versendet werden kann."
 			}
 		},
@@ -20719,6 +20726,7 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"alternatives": "verbindet Alternativen (OR) so, wie es eine einzelne Regel in Owlat nicht kann",
 				"neverSpamCriteria": "soll nur bei einem Teil der Mails eines Absenders nie im Spam landen (nach Größe, Mailingliste oder ausgeschlossenem Wort); das kann Owlat nicht genauso prüfen",
 				"neverSpamSender": "soll nie im Spam landen; dafür braucht es genau eine vollständige Absenderadresse oder eine Domain, die sich nicht alle teilen wie gmail.com",
 				"noActions": "tut nichts, was Owlat ausführen kann",

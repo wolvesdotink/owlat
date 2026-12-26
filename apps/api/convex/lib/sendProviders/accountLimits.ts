@@ -51,6 +51,13 @@ export function countAcceptedSend(
 	];
 }
 
+/** Messages this deployment sent since `start`, the beginning of a clock hour. */
+export function sentSince(sentByHour: HourlyCounts, start: number): number {
+	return (sentByHour ?? [])
+		.filter(({ hour }) => hour >= hourOf(start))
+		.reduce((sum, { count }) => sum + count, 0);
+}
+
 /** Messages this deployment sent in the last 24 hours, at most an hour too many. */
 export function sentInLast24Hours(sentByHour: HourlyCounts, now: number): number {
 	return recentHours(sentByHour, now).reduce((sum, { count }) => sum + count, 0);
@@ -74,6 +81,15 @@ export function effectiveRelayLimits(row: LimitsRow, now: number): RelayLimits {
 		maxPerSecond: lower(account?.maxPerSecond, row?.operator?.maxPerSecond),
 		maxPer24Hours: lower(account?.maxPer24Hours, row?.operator?.maxPer24Hours),
 	};
+}
+
+/**
+ * The limits to plan the coming days with. They count however old the reading
+ * is: an account that has been quiet for a day is read again only once mail goes
+ * out, and by then a campaign planned without its limits is queued in full.
+ */
+export function knownRelayLimits(row: LimitsRow): RelayLimits {
+	return effectiveRelayLimits(row, row?.account?.readAt ?? 0);
 }
 
 /** What the account has sent in the last 24 hours, other senders on it included. */
