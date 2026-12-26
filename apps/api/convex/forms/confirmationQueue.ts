@@ -15,7 +15,8 @@
  * `formEndpoints.confirmationsDelayedUntil` holds the slot of the last mail
  * that had to wait. It is what the Forms page shows, and how a full queue is
  * recognised. Turning the form off drops the waiting mail for good
- * (`dropWaitingConfirmations`): that is how an operator stops a flood.
+ * (`dropWaitingConfirmations`): that is how an operator stops a flood. A mail
+ * that a signup through another form waits for as well still goes out.
  */
 
 import { v } from 'convex/values';
@@ -27,6 +28,7 @@ import { setTokenIssueTime } from '../contacts/doiLifecycle';
 import { DOI_TOKEN_TTL_MS } from '../contacts/doiLifecycleReducer';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { rateLimiter } from '../lib/rateLimiter';
+import { batchGet } from '../_utils/batchLoader';
 
 /**
  * The longest a confirmation mail may wait. Much later than this, a visitor no
@@ -89,7 +91,7 @@ export const sendOrDelay = internalMutation({
  * mailed the new one itself).
  *
  * If the form was turned off or deleted meanwhile, the mail is dropped and its
- * token lapses.
+ * token lapses, unless a signup through another form waits for the same mail.
  */
 export const sendDelayed = internalMutation({
 	args: {
@@ -105,11 +107,11 @@ export const sendDelayed = internalMutation({
 		if (contact.doiConfirmationToken !== args.token) return { sent: false };
 
 		const form = await ctx.db.get(args.formEndpointId);
-		const dropped =
-			!form?.isActive ||
-			(form.confirmationsDroppedAt ?? 0) >= args.queuedAt ||
-			!(await isFeatureEnabled(ctx, 'forms'));
-		if (dropped) {
+		const dropped = !form?.isActive || (form.confirmationsDroppedAt ?? 0) >= args.queuedAt;
+		const wanted =
+			(await isFeatureEnabled(ctx, 'forms')) &&
+			(!dropped || (await isWaitingMailWanted(ctx, contact)));
+		if (!wanted) {
 			await lapseToken(ctx, contact);
 			return { sent: false };
 		}
@@ -123,6 +125,37 @@ export const sendDelayed = internalMutation({
 		return { sent: true };
 	},
 });
+
+/** Signups read per token. A contact rarely has more than a few on one. */
+export const MAX_SIGNUPS_PER_TOKEN = 200;
+
+/**
+ * Whether a signup through a form that is still on waits for the mail that
+ * carries the contact's token. Every signup made while that mail waits shares
+ * the token and gets no mail of its own, so the form that queued the mail does
+ * not decide alone.
+ */
+async function isWaitingMailWanted(ctx: MutationCtx, contact: Doc<'contacts'>): Promise<boolean> {
+	const dueAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
+	// Rows carried over from an earlier token keep that token's send time, so the
+	// due time picks out the signups that wait for this mail.
+	const signups = await ctx.db
+		.query('formSubmissions')
+		.withIndex('by_confirmation_token_and_status', (q) =>
+			q.eq('confirmationToken', contact.doiConfirmationToken).eq('status', 'pending_confirmation')
+		)
+		.order('desc')
+		.filter((q) => q.gte(q.field('confirmationEmailSentAt'), dueAt))
+		.take(MAX_SIGNUPS_PER_TOKEN);
+	const forms = await batchGet(
+		ctx,
+		signups.map((signup) => signup.formEndpointId)
+	);
+	return signups.some((signup) => {
+		const form = forms.get(signup.formEndpointId);
+		return form?.isActive === true && !wasConfirmationDropped(form, signup);
+	});
+}
 
 /** Make the contact's token expire now. */
 async function lapseToken(ctx: MutationCtx, contact: Doc<'contacts'>): Promise<void> {
@@ -150,18 +183,7 @@ export async function lapseDroppedToken(ctx: MutationCtx, contactId: Id<'contact
 	const contact = await ctx.db.get(contactId);
 	const dueAt = waitingConfirmationDueAt(contact, Date.now());
 	if (!contact || dueAt === undefined) return;
-	// Rows carried over from an earlier token keep that token's send time, so the
-	// due time picks out the signup whose mail is waiting.
-	const waiting = await ctx.db
-		.query('formSubmissions')
-		.withIndex('by_confirmation_token_and_status', (q) =>
-			q.eq('confirmationToken', contact.doiConfirmationToken).eq('status', 'pending_confirmation')
-		)
-		.filter((q) => q.eq(q.field('confirmationEmailSentAt'), dueAt))
-		.first();
-	if (!waiting) return;
-	const form = await ctx.db.get(waiting.formEndpointId);
-	if (!form?.isActive || wasConfirmationDropped(form, waiting)) await lapseToken(ctx, contact);
+	if (!(await isWaitingMailWanted(ctx, contact))) await lapseToken(ctx, contact);
 }
 
 /**

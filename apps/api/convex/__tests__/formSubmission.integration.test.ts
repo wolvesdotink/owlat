@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import schema from '../schema';
 import { internal } from '../_generated/api';
+import type { MutationCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { classifyAction, validateFields } from '../forms/submission';
 import { resolveContact, type ResolveSignal } from '../contacts/resolution';
@@ -947,6 +948,96 @@ describe('confirmation mail cap per form', () => {
 		const contact = await t.run((ctx) => ctx.db.get(contactId));
 		expect(contact?.doiStatus).toBe('pending');
 		expect(contact?.doiTokenExpiresAt).toBeLessThan(NOW + MINUTE);
+	});
+
+	it.each([
+		['turned off', (ctx, formId) => ctx.db.patch(formId, { isActive: false })],
+		['deleted', (ctx, formId) => ctx.db.delete(formId)],
+	] as Array<[string, (ctx: MutationCtx, formId: Id<'formEndpoints'>) => Promise<void>]>)(
+		'still sends the mail another form waits for when its own form was %s',
+		async (_, end) => {
+			const t = setup();
+			const { formId, args, contactId } = await oneWaiting(t);
+			const other = await createForm(t, { doubleOptIn: true });
+			const [shared] = await submitMany(t, other, ['late@example.com']);
+			if (!shared?.ok) throw new Error('refused');
+			// The second signup shares the waiting link instead of mailing its own.
+			expect((await getSubmission(t, shared.submissionId))?.confirmationToken).toBe(args.token);
+			await t.run((ctx) => end(ctx, formId));
+
+			vi.setSystemTime(NOW + MINUTE);
+			expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+				sent: true,
+			});
+			const contact = await t.run((ctx) => ctx.db.get(contactId));
+			expect(contact?.doiTokenExpiresAt).toBeGreaterThan(NOW + MINUTE);
+		}
+	);
+
+	it('drops the shared mail once the other form is turned off as well', async () => {
+		const t = setup();
+		const { formId, args } = await oneWaiting(t);
+		const other = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, other, ['late@example.com']);
+		await t.run(async (ctx) => {
+			await ctx.db.delete(formId);
+			await ctx.db.patch(other, { isActive: false });
+		});
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+	});
+
+	it('does not count a signup whose own, earlier mail already went out', async () => {
+		const t = setup();
+		const other = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, other, ['late@example.com']);
+		const early = await getContactByEmail(t, 'late@example.com');
+		if (!early) throw new Error('no contact');
+		// Its link expired, so the next signup carries it to a new one.
+		await t.run((ctx) => ctx.db.patch(early._id, { doiTokenExpiresAt: NOW }));
+		vi.setSystemTime(NOW + 1_000);
+		const { formId, args } = await oneWaiting(t);
+		await t.run((ctx) => ctx.db.patch(formId, { isActive: false }));
+
+		vi.setSystemTime(NOW + MINUTE + 1_000);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+	});
+
+	it('mails a new link on the next signup when the waiting form and its signups are gone', async () => {
+		const t = setup();
+		const { formId, args, contactId } = await oneWaiting(t);
+		await t.run(async (ctx) => {
+			const rows = await ctx.db
+				.query('formSubmissions')
+				.withIndex('by_form_endpoint', (q) => q.eq('formEndpointId', formId))
+				.collect();
+			for (const row of rows) await ctx.db.delete(row._id);
+			await ctx.db.delete(formId);
+		});
+
+		const other = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, other, ['late@example.com']);
+		const token = (await t.run((ctx) => ctx.db.get(contactId)))?.doiConfirmationToken;
+		expect(token).not.toBe(args.token);
+		const [mail] = (await jobs(t, 'sendConfirmationEmail')).slice(-1);
+		expect(mail?.args[0]).toMatchObject({ confirmationToken: token });
+	});
+
+	it('shares the waiting link while any signup on it is still wanted', async () => {
+		const t = setup();
+		const { formId, args, contactId } = await oneWaiting(t);
+		const other = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, other, ['late@example.com']);
+		await t.run((ctx) => ctx.db.patch(formId, { isActive: false }));
+
+		await submitMany(t, other, ['late@example.com']);
+		const contact = await t.run((ctx) => ctx.db.get(contactId));
+		expect(contact?.doiConfirmationToken).toBe(args.token);
 	});
 
 	it('shows a repeat signup the send time of the mail it waits for', async () => {

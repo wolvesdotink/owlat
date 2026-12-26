@@ -9,6 +9,8 @@ import { findContactByConfirmationToken, isFormTokenDisabled } from './doiLifecy
 import { DOI_TOKEN_TTL_MS } from './doiLifecycleReducer';
 import { normalizeEmail } from '../lib/inputGuards';
 import { isSuppressed } from '../lib/suppression';
+import { batchGet } from '../_utils/batchLoader';
+import { MAX_SIGNUPS_PER_TOKEN } from '../forms/confirmationQueue';
 import { checkEmailDomainVerification } from '../domains/domains';
 
 /** The instance's default sender name and address, from its settings row. */
@@ -49,8 +51,9 @@ export const getConfirmationDelivery = internalQuery({
 /**
  * Whether a double opt-in mail to `email` that was refused should still be tried
  * again: the contact waits on this token, still has that address and may get mail
- * there, and the form that asked for it was
- * not turned off since, which is how an operator stops a flood of signups.
+ * there, and a form that asked for it is still on. Turning a form off is how an
+ * operator stops a flood of signups, but the forms of one contact's signups share
+ * the token, so one of them being off does not end the mail for the others.
  */
 export const isMailStillWanted = internalQuery({
 	args: { email: v.string(), token: v.string() },
@@ -61,21 +64,24 @@ export const isMailStillWanted = internalQuery({
 		if (normalizeEmail(contact.email) !== normalizeEmail(email)) return false;
 		if (await isSuppressed(ctx, email, { scope: 'transactional' })) return false;
 		if (await isFormTokenDisabled(ctx, token)) return false;
-		const signup = await latestWaitingSignup(ctx, token);
-		if (!signup) return true;
-		return (await ctx.db.get(signup.formEndpointId))?.isActive === true;
+		const signups = await waitingSignups(ctx, token).take(MAX_SIGNUPS_PER_TOKEN);
+		if (signups.length === 0) return true;
+		const forms = await batchGet(
+			ctx,
+			signups.map((signup) => signup.formEndpointId)
+		);
+		return signups.some((signup) => forms.get(signup.formEndpointId)?.isActive === true);
 	},
 });
 
-/** The latest form signup that waits for `token` to be confirmed. */
-async function latestWaitingSignup(ctx: QueryCtx, token: string) {
-	return await ctx.db
+/** The form signups that wait for `token` to be confirmed, latest first. */
+function waitingSignups(ctx: QueryCtx, token: string) {
+	return ctx.db
 		.query('formSubmissions')
 		.withIndex('by_confirmation_token_and_status', (q) =>
 			q.eq('confirmationToken', token).eq('status', 'pending_confirmation')
 		)
-		.order('desc')
-		.first();
+		.order('desc');
 }
 
 /**
@@ -86,7 +92,7 @@ async function latestWaitingSignup(ctx: QueryCtx, token: string) {
 export const getConfirmationLocale = internalQuery({
 	args: { token: v.string() },
 	handler: async (ctx, args): Promise<AppLocale> => {
-		const signup = await latestWaitingSignup(ctx, args.token);
+		const signup = await waitingSignups(ctx, args.token).first();
 		if (signup?.locale) return signup.locale;
 		const contact = await findContactByConfirmationToken(ctx, args.token);
 		return shippedLocaleOf(contact?.language) ?? 'en';

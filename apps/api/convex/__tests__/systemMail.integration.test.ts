@@ -2,6 +2,8 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { components, internal } from '../_generated/api';
+import type { MutationCtx } from '../_generated/server';
+import type { Id } from '../_generated/dataModel';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
 import { createTestBlockedEmail, createTestContact } from './factories';
 import { newBetterAuthHarness } from './testModules';
@@ -414,26 +416,42 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			expect(await takenLater()).toBe(0);
 		});
 
+		/** A signup through a form of its own that waits for the refused mail. */
+		async function waitingSignup(
+			ctx: MutationCtx,
+			contactId: Id<'contacts'>,
+			form: { isActive: boolean }
+		) {
+			const formEndpointId = await ctx.db.insert('formEndpoints', {
+				name: 'Signup',
+				fields: [{ key: 'email', label: 'Email', type: 'email', required: true }],
+				isActive: form.isActive,
+				createdAt: NOW,
+				updatedAt: NOW,
+			});
+			await ctx.db.insert('formSubmissions', {
+				formEndpointId,
+				contactId,
+				data: {},
+				status: 'pending_confirmation',
+				confirmationToken: 'doi-1',
+				submittedAt: NOW,
+			});
+		}
+
 		it('does not send it once its form was turned off', async () => {
 			const { t, contactId, takenLater } = await refusedConfirmation();
-			await t.run(async (ctx) => {
-				const formEndpointId = await ctx.db.insert('formEndpoints', {
-					name: 'Signup',
-					fields: [{ key: 'email', label: 'Email', type: 'email', required: true }],
-					isActive: false,
-					createdAt: NOW,
-					updatedAt: NOW,
-				});
-				await ctx.db.insert('formSubmissions', {
-					formEndpointId,
-					contactId,
-					data: {},
-					status: 'pending_confirmation',
-					confirmationToken: 'doi-1',
-					submittedAt: NOW,
-				});
-			});
+			await t.run((ctx) => waitingSignup(ctx, contactId, { isActive: false }));
 			expect(await takenLater()).toBe(0);
+		});
+
+		it('sends it while another form still waits for the same link', async () => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			await t.run(async (ctx) => {
+				await waitingSignup(ctx, contactId, { isActive: true });
+				await waitingSignup(ctx, contactId, { isActive: false });
+			});
+			expect(await takenLater()).toBe(1);
 		});
 	});
 
