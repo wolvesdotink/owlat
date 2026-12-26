@@ -206,9 +206,10 @@
 			"generating": "Generating preview...",
 			"conditions": {
 				"leftOut": "{count} block is left out, because the preview's values don't meet its condition. | {count} blocks are left out, because the preview's values don't meet their conditions.",
-				"all": "Every block is shown, whatever its condition says.",
+				"all": "Every block is shown, whatever its condition or list says.",
 				"showAll": "Show every block",
-				"showSent": "Show what is sent"
+				"showSent": "Show what is sent",
+				"withoutEntries": "{count} block is left out, because its list has no entries in this preview. | {count} blocks are left out, because their lists have no entries in this preview."
 			}
 		},
 		"shortcuts": {
@@ -371,16 +372,6 @@
 		},
 		"panel": {
 			"fontDefault": "Default",
-			"repeat": {
-				"arrayVariable": "Array variable",
-				"variable": "Repeat over variable",
-				"variablePlaceholder": "e.g. products",
-				"itemAlias": "Item alias",
-				"referenceBefore": "Reference each item with",
-				"referenceAfter": ".",
-				"maxItems": "Max items",
-				"unlimited": "Unlimited"
-			},
 			"nested": {
 				"columnChild": "Col {column}: {block}",
 				"sections": "Sections",
@@ -542,7 +533,7 @@
 				"date": "Date",
 				"array": "List"
 			},
-			"arrayHint": "A list of entries for a repeated block. Choose it under the block's Repeat setting, and use {example} inside the block.",
+			"arrayHint": "A list of entries for a repeated block. Pick it under Repeat For Each in the block's More settings, and use {example} inside the block.",
 			"example": "Example value",
 			"exampleNone": "No example",
 			"exampleHint": "Sample data for the preview and test sends, never a real customer's data. Real sends don't use it.",
@@ -830,7 +821,8 @@
 			"isFilledIn": "Is filled in",
 			"isEmpty": "Is empty",
 			"isExactly": "Is exactly",
-			"isNot": "Is not"
+			"isNot": "Is not",
+			"repeatForEach": "Repeat For Each"
 		},
 		"condition": {
 			"exists": "Only if {variable} is filled in",
@@ -854,6 +846,24 @@
 			"noVariables": "This email has no values a condition can ask about. Create a variable first.",
 			"ignoredHere": "A condition does not work here. It only works on blocks that sit directly in an email or a saved block.",
 			"remove": "Always show this block"
+		},
+		"repeat": {
+			"alias": "Name of an entry",
+			"badge": "Once per entry of {list}",
+			"badgeLeftOut": "Left out: this email has no lists",
+			"every": "All of them",
+			"ignoredHere": "A repeat does not work here. It only works on blocks that sit directly in an email or a saved block.",
+			"leftOutHere": "Campaigns and automations have no lists, so this block is always left out.",
+			"list": "List",
+			"maxItems": "Entries at most",
+			"never": "Not repeated",
+			"noLists": "This email has no list to repeat a block for. Create a variable of the type List first.",
+			"otherList": "Another list...",
+			"outcome": "The block goes out once for each entry of {list}. If the list is empty, the block is left out.",
+			"remove": "Show this block once",
+			"savedBlock": "Campaigns and automations have no lists, so they always leave the block out.",
+			"tokens": "Write this in the block where a value of the entry belongs:",
+			"unknown": "This email has no list \"{list}\". Create a variable with that name, or pick another list."
 		}
 	}
 }

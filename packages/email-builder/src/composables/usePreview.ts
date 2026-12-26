@@ -12,7 +12,8 @@ import { fillPreviewVariables } from '../utils/variables';
 import {
 	countLeftOut,
 	previewConditionValues,
-	withoutConditions,
+	withEveryBlock,
+	type LeftOutBlocks,
 } from '../utils/previewConditions';
 import {
 	buildRenderOptions as buildEmailRenderOptions,
@@ -101,9 +102,9 @@ export interface UsePreviewReturn {
 	plainTextFooter: ComputedRef<string>;
 	/** The values the preview fills variables with, examples included. */
 	previewValues: ComputedRef<Record<string, string>>;
-	/** Blocks whose condition the preview's values fail. */
-	leftOutBlocks: Ref<number>;
-	/** Show the Blocks with a condition whatever the values say. */
+	/** Blocks the preview's values leave out. */
+	leftOutBlocks: Ref<LeftOutBlocks>;
+	/** Show every Block whatever the values say. */
 	showsEveryBlock: Ref<boolean>;
 	renderWarnings: Ref<string[]>;
 	emailAnalysis: Ref<EmailAnalysis | null>;
@@ -164,7 +165,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const isGeneratingHtml = ref(false);
 	const plainText = ref('');
 	const plainTextSource = ref('');
-	const leftOutBlocks = ref(0);
+	const leftOutBlocks = ref<LeftOutBlocks>({ byCondition: 0, byList: 0 });
 	const showsEveryBlock = ref(false);
 	const renderWarnings = ref<string[]>([]);
 	const emailAnalysis = ref<EmailAnalysis | null>(null);
@@ -194,7 +195,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	}));
 
 	const previewBlocks = (): EditorBlock[] =>
-		showsEveryBlock.value ? withoutConditions(canvasBlocks.value) : canvasBlocks.value;
+		showsEveryBlock.value ? withEveryBlock(canvasBlocks.value, regionValues()) : canvasBlocks.value;
 
 	/** The email's render options, with what the render options panel sets over them. */
 	const buildRenderOptions = (darkMode = false): RenderOptions => {

@@ -274,7 +274,8 @@
 			"isFilledIn": "Ist ausgefüllt",
 			"isEmpty": "Ist leer",
 			"isExactly": "Ist genau",
-			"isNot": "Ist nicht"
+			"isNot": "Ist nicht",
+			"repeatForEach": "Für jeden Eintrag wiederholen"
 		},
 		"analysis": {
 			"title": "Analyse",
@@ -482,9 +483,10 @@
 			"generating": "Vorschau wird erzeugt...",
 			"conditions": {
 				"leftOut": "{count} Block fehlt, weil die Werte der Vorschau seine Bedingung nicht erfüllen. | {count} Blöcke fehlen, weil die Werte der Vorschau ihre Bedingungen nicht erfüllen.",
-				"all": "Alle Blöcke sind zu sehen, egal was ihre Bedingung sagt.",
+				"all": "Alle Blöcke sind zu sehen, egal was ihre Bedingung oder Liste sagt.",
 				"showAll": "Alle Blöcke zeigen",
-				"showSent": "Zeigen, was versendet wird"
+				"showSent": "Zeigen, was versendet wird",
+				"withoutEntries": "{count} Block fehlt, weil seine Liste in dieser Vorschau keine Einträge hat. | {count} Blöcke fehlen, weil ihre Listen in dieser Vorschau keine Einträge haben."
 			}
 		},
 		"shortcuts": {
@@ -647,16 +649,6 @@
 		},
 		"panel": {
 			"fontDefault": "Standard",
-			"repeat": {
-				"arrayVariable": "Listenvariable",
-				"variable": "Für jedes Element dieser Variable wiederholen",
-				"variablePlaceholder": "z. B. products",
-				"itemAlias": "Alias für das Element",
-				"referenceBefore": "Verweise auf jedes Element mit",
-				"maxItems": "Höchstens Elemente",
-				"unlimited": "Unbegrenzt",
-				"referenceAfter": "."
-			},
 			"nested": {
 				"columnChild": "Sp. {column}: {block}",
 				"sections": "Abschnitte",
@@ -818,7 +810,7 @@
 				"date": "Datum",
 				"array": "Liste"
 			},
-			"arrayHint": "Eine Liste von Einträgen für einen wiederholten Block. Wähl sie unter „Wiederholen“ des Blocks und nutze darin {example}.",
+			"arrayHint": "Eine Liste von Einträgen für einen wiederholten Block. Wähle sie unter „Für jeden Eintrag wiederholen“ in den Einstellungen des Blocks unter „Mehr“ und nutze {example} im Block.",
 			"example": "Beispielwert",
 			"exampleNone": "Kein Beispiel",
 			"exampleHint": "Beispieldaten für die Vorschau und Testmails, nie echte Kundendaten. Echte Sendungen nutzen sie nicht.",
@@ -854,6 +846,24 @@
 			"noVariables": "Diese E-Mail hat keine Werte, die eine Bedingung abfragen kann. Lege zuerst eine Variable an.",
 			"ignoredHere": "Eine Bedingung wirkt hier nicht, sondern nur bei Blöcken, die direkt in einer E-Mail oder einem gespeicherten Block liegen.",
 			"remove": "Diesen Block immer zeigen"
+		},
+		"repeat": {
+			"alias": "Name für einen Eintrag",
+			"badge": "Einmal pro Eintrag von {list}",
+			"badgeLeftOut": "Fällt weg: Diese E-Mail hat keine Listen",
+			"every": "Alle",
+			"ignoredHere": "Eine Wiederholung wirkt hier nicht, sondern nur bei Blöcken, die direkt in einer E-Mail oder einem gespeicherten Block liegen.",
+			"leftOutHere": "Kampagnen und Automationen haben keine Listen, deshalb fällt dieser Block immer weg.",
+			"list": "Liste",
+			"maxItems": "Höchstens so viele Einträge",
+			"never": "Nicht wiederholen",
+			"noLists": "Diese E-Mail hat keine Liste, für die sich ein Block wiederholen lässt. Lege zuerst eine Variable vom Typ Liste an.",
+			"otherList": "Andere Liste...",
+			"outcome": "Der Block geht einmal für jeden Eintrag von {list} raus. Ist die Liste leer, fällt der Block weg.",
+			"remove": "Diesen Block einmal zeigen",
+			"savedBlock": "Kampagnen und Automationen haben keine Listen, dort fällt der Block immer weg.",
+			"tokens": "Schreib das im Block dorthin, wo ein Wert des Eintrags stehen soll:",
+			"unknown": "Diese E-Mail hat keine Liste „{list}“. Lege eine Variable mit diesem Namen an oder wähle eine andere Liste."
 		}
 	}
 }

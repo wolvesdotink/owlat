@@ -1,12 +1,26 @@
 <script setup lang="ts">
 /** Says above the preview that Blocks are missing, and why, and shows them. */
 import { FilterIcon } from '@coolicons/vue';
+import { computed } from 'vue';
 import { useBuilderI18n } from '../i18n/useBuilderI18n';
+import type { LeftOutBlocks } from '../utils/previewConditions';
 
-defineProps<{ leftOut: number; showsEveryBlock: boolean }>();
+const props = defineProps<LeftOutBlocks & { showsEveryBlock: boolean }>();
 const emit = defineEmits<{ (e: 'update:shows-every-block', value: boolean): void }>();
 
 const { t } = useBuilderI18n();
+
+const message = computed(() => {
+	if (props.showsEveryBlock) return t('builder.preview.conditions.all');
+	const reasons = [
+		{ key: 'builder.preview.conditions.leftOut', count: props.byCondition },
+		{ key: 'builder.preview.conditions.withoutEntries', count: props.byList },
+	];
+	return reasons
+		.filter(({ count }) => count > 0)
+		.map(({ key, count }) => t(key, { count }))
+		.join(' ');
+});
 </script>
 
 <template>
@@ -16,11 +30,7 @@ const { t } = useBuilderI18n();
 	>
 		<span class="flex items-center gap-1.5" role="status">
 			<FilterIcon :size="13" class="shrink-0 text-text-tertiary" aria-hidden="true" />
-			{{
-				showsEveryBlock
-					? t('builder.preview.conditions.all')
-					: t('builder.preview.conditions.leftOut', { count: leftOut })
-			}}
+			{{ message }}
 		</span>
 		<button
 			type="button"

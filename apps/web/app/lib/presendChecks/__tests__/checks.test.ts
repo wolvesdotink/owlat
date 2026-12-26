@@ -975,7 +975,7 @@ describe('blocks with a condition', () => {
 		);
 		const check = conditions([text('a', 'A'), when('b', 'firstName', 'exists')]);
 		expect(check.status).toBe('pass');
-		expect(words(check.summary)).toContain('1 block is shown only to some');
+		expect(words(check.summary)).toContain('1 block has a condition');
 	});
 
 	it('are flagged when a campaign does not have the value', () => {
@@ -1008,6 +1008,40 @@ describe('blocks with a condition', () => {
 		expect(canBeEmpty(when('a', 'email', 'exists'))).toBe(false);
 		expect(canBeEmpty(when('a', 'company', 'notExists'))).toBe(false);
 		expect(canBeEmpty(when('a', 'company', 'exists'))).toBe(true);
+	});
+
+	const lines = (id: string, html: string, itemAlias = 'item') =>
+		text(id, html, { repeat: { variable: 'lines', itemAlias } });
+	const transactional = { transactional: { showUnsubscribe: false } };
+
+	it('a repeat needs a list, which no campaign has', () => {
+		const blocks = [text('a', 'A'), lines('b', '{{$index}} {{item.name}}')];
+		expect(conditions(blocks, transactional).status).toBe('pass');
+		const check = conditions(blocks);
+		expect(check).toMatchObject({ status: 'warning', items: [{ label: 'lines', blockId: 'b' }] });
+		expect(words(check.items[0]!.reason)).toContain('have no lists');
+	});
+
+	it('a repeat alone can leave the email empty', () => {
+		const named = when('a', 'name', 'exists');
+		const summary = (...blocks: EditorBlock[]) => words(conditions(blocks, transactional).summary);
+		expect(summary(lines('b', '{{item.name}}'))).toContain('without content');
+		expect(summary(lines('b', 'x'), named)).toContain('without content');
+		expect(summary(lines('b', 'x'), named, when('c', 'name', 'notExists'))).not.toContain(
+			'without content'
+		);
+	});
+
+	it('names the entry tokens that no repeat fills', () => {
+		const tokens = (block: EditorBlock) =>
+			conditions([text('a', 'A'), block], transactional).items.map(({ label }) => label);
+		expect(tokens(text('b', '{{item.name}} {{item.name}} {{$index}}'))).toEqual([
+			'{{item.name}}',
+			'{{$index}}',
+		]);
+		expect(tokens(lines('b', '{{item.name}} {{line.name}} {{$index}}', 'line'))).toEqual([
+			'{{item.name}}',
+		]);
 	});
 
 	it('are flagged while there is nothing to compare with', () => {
