@@ -161,7 +161,7 @@ async function findArchiveCopy(ctx: QueryCtx, campaignId: Id<'campaigns'>, versi
 async function versionOf(parts: readonly string[]): Promise<string> {
 	const bytes = new TextEncoder().encode(parts.join('\u0000'));
 	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-	return [...digest.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+	return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
