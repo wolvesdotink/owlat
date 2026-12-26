@@ -14,6 +14,7 @@
  * forwarded mail stay in `bodyHtml`, and the body shows them below the builder; see
  * `utils/postboxDesignSync`, which also takes over the text that was there first.
  */
+import { api } from '@owlat/api';
 import type { EditorBlock, EmailBuilder, EmailBuilderConfig } from '@owlat/email-builder';
 import { provideEmailEditorHandlers } from '~/composables/emailEditorHandlers';
 import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
@@ -45,12 +46,14 @@ const { showMediaPicker, onMediaPickerSelect } = provideEmailEditorHandlers({
 			: undefined,
 });
 
-const { emailTheme } = useEmailTheme();
+// Read from the kit itself: `useEmailTheme` would load the kit's projection into
+// the composer's chunk.
+const { data: brandKit } = useOrganizationQuery(api.workspaces.brandKit.get);
 const config = computed<EmailBuilderConfig>(() => ({
 	mode: 'compose',
 	assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
 	// The one brand kit value a design is sent with; the rest is the default theme.
-	theme: { isLightOnly: emailTheme.value.isLightOnly === true },
+	theme: { isLightOnly: brandKit.value?.design.isLightOnly === true },
 }));
 
 const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);

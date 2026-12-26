@@ -58,7 +58,7 @@ function mountOptions(
 		global: {
 			plugins: [createTestI18n()],
 			stubs: {
-				EmailLightOnlySelect: true,
+				LazyEmailLightOnlySelect: true,
 				LazyTransactionalVariableExampleDialog: {
 					props: ['variable'],
 					template: '<div data-testid="example-dialog">{{ variable.key }}</div>',

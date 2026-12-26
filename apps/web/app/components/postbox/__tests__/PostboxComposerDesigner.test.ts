@@ -23,19 +23,19 @@ vi.mock('~/composables/postbox/usePostboxChunkWarmup', () => ({
 	loadPostboxRenderer: async () => ({ createDesignSync: () => (state: unknown) => state }),
 }));
 
-const emailTheme = ref<{ isLightOnly?: boolean; primaryColor?: string }>({});
+const brandKit = ref<{ design: { isLightOnly: boolean; primaryColor: string } } | null>(null);
 
 beforeEach(() => {
 	builder.configs = [];
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
 	vi.stubGlobal('defineAsyncComponent', defineAsyncComponent);
 	vi.stubGlobal('useEmailBuilderViewport', () => ref(true));
-	vi.stubGlobal('useEmailTheme', () => ({ emailTheme }));
+	vi.stubGlobal('useOrganizationQuery', () => ({ data: brandKit }));
 });
 
 describe('PostboxComposerDesigner', () => {
 	it("follows the brand kit's light-only setting and nothing else of it", async () => {
-		emailTheme.value = { primaryColor: '#ff0000' };
+		brandKit.value = { design: { primaryColor: '#ff0000', isLightOnly: false } };
 		mount(PostboxComposerDesigner, {
 			props: {
 				inlineImageSources: { urls: new Map() } as never,
@@ -50,7 +50,7 @@ describe('PostboxComposerDesigner', () => {
 		});
 		await vi.waitFor(() => expect(builder.configs.at(-1)?.theme).toEqual({ isLightOnly: false }));
 
-		emailTheme.value = { primaryColor: '#ff0000', isLightOnly: true };
+		brandKit.value = { design: { primaryColor: '#ff0000', isLightOnly: true } };
 		await flushPromises();
 		expect(builder.configs.at(-1)?.theme).toEqual({ isLightOnly: true });
 	});

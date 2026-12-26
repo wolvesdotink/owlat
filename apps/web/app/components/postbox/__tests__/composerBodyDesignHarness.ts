@@ -45,7 +45,7 @@ export function stubDesignHost() {
 		can: (permission: Permission) => hasPermission(role.value, permission),
 	}));
 	vi.stubGlobal('useEmailBuilderViewport', () => builderFits);
-	vi.stubGlobal('useEmailTheme', () => ({ emailTheme: ref({}) }));
+	vi.stubGlobal('useOrganizationQuery', () => ({ data: ref(null) }));
 	vi.stubGlobal('useToast', () => ({ showToast }));
 	vi.stubGlobal('useEmailImageCopy', useEmailImageCopy);
 	vi.stubGlobal('useBackendOperation', () => ({
