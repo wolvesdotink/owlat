@@ -8,7 +8,7 @@
 	"scripts": {
 		"dev": "tauri dev --features dev-provisioning",
 		"build": "tauri build",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit",
 		"lint": "oxlint --config ../../oxlintrc.json src scripts",
 		"test": "vitest run",
 		"test:watch": "vitest",

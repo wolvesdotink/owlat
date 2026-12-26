@@ -201,6 +201,12 @@ files the change never touched. Bare `npx oxfmt` / `bunx oxfmt` ignore
 `oxfmtrc.json` or fetch a different version. `bun run ci:lint` does not typecheck, so run
 `bun run typecheck` (or `bun run ci:typecheck`) as well.
 
+Two TypeScript versions are installed. The plain typechecks run TypeScript 7
+(`typescript-native`), which is several times faster. TypeScript 6 stays the
+`typescript` package, for `vue-tsc`, the gate scripts and the package builds,
+which need a compiler API that 7 does not have. The web typecheck reads the
+backend's sources through version 6, so backend code has to pass both.
+
 For a quick pre-push pass over just your change, run:
 
 ```bash

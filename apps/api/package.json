@@ -51,7 +51,7 @@
 		"lint:write-fence": "bun scripts/check-write-fence.ts",
 		"lint:action-commits": "bash scripts/check-action-commits.sh",
 		"lint:handler-size": "bash scripts/check-handler-size.sh",
-		"typecheck": "tsc --noEmit -p convex/tsconfig.json",
+		"typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit -p convex/tsconfig.json",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
