@@ -16,8 +16,15 @@ describe('normalizeRepeat', () => {
 		expect(normalizeRepeat(undefined, { itemAlias: '   ' }).itemAlias).toBe(DEFAULT_ITEM_ALIAS);
 	});
 
-	it('leaves out braces, which would end the token', () => {
-		expect(normalizeRepeat(undefined, { itemAlias: '{{line}}' }).itemAlias).toBe('line');
+	it('leaves out what would end the token or be escaped in it', () => {
+		expect(normalizeRepeat(undefined, { itemAlias: '{{order.line}}' }).itemAlias).toBe('orderline');
+		expect(normalizeRepeat(undefined, { itemAlias: `a&b|'"<c>` }).itemAlias).toBe('abc');
+		expect(normalizeRepeat(undefined, { itemAlias: 'größe_2' }).itemAlias).toBe('größe_2');
+	});
+
+	it('keeps a stored alias as it is, because the Block holds tokens with it', () => {
+		const stored = { variable: 'lines', itemAlias: 'order.line' };
+		expect(normalizeRepeat(stored, { maxItems: 3 }).itemAlias).toBe('order.line');
 	});
 
 	it('keeps a positive integer maxItems and floors fractional input', () => {

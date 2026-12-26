@@ -1042,6 +1042,16 @@ describe('blocks with a condition', () => {
 		expect(tokens(lines('b', '{{item.name}} {{line.name}} {{$index}}', 'line'))).toEqual([
 			'{{item.name}}',
 		]);
+		expect(tokens(lines('b', '{{order.line.name}} {{order.name}}', 'order.line'))).toEqual([
+			'{{order.name}}',
+		]);
+	});
+
+	it('take a fallback with a dot for what it is', () => {
+		const fallback = text('b', "{{firstName|'Dr. Smith'}} {{url|'https://example.com/a.png'}}");
+		expect(run(html, { blocks: [text('a', 'A'), fallback] }).map(({ id }) => id)).not.toContain(
+			'conditions'
+		);
 	});
 
 	it('are flagged while there is nothing to compare with', () => {

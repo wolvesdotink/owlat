@@ -3,7 +3,7 @@
  * "Show Only If" of a Block: the variable it asks about, how, and what happens
  * to someone the email has no value for.
  */
-import { computed, inject } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { BlockCondition, EditorBlock } from '../../../types';
 import {
 	CONDITION_CONTEXT_KEY,
@@ -65,10 +65,12 @@ function update(patch: Partial<BlockCondition>) {
 /** A condition without a name would hide the Block from everyone. */
 function pickVariable(variable: string | undefined) {
 	if (variable) update({ variable });
-	else remove();
+	else emit('update', undefined);
 }
 
+const removals = ref(0);
 function remove() {
+	removals.value++;
 	emit('update', undefined);
 }
 </script>
@@ -85,7 +87,7 @@ function remove() {
 
 		<template v-else>
 			<VariablePicker
-				:block-id="block.id"
+				:key="`${block.id} ${removals}`"
 				:label="t('builder.condition.variable')"
 				:value="condition?.variable"
 				:variables="context?.variables ?? []"

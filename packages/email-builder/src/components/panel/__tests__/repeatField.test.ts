@@ -67,6 +67,19 @@ describe('the repeat of a Block', () => {
 		]);
 	});
 
+	it('lets the name of an entry be cleared and typed anew', async () => {
+		const { field, last } = panel({ variable: 'lines', itemAlias: 'line' });
+		const input = field.get<HTMLInputElement>('input[type="text"]');
+		await input.setValue('');
+		await nextTick();
+		expect(input.element.value).toBe('');
+		await input.setValue('row');
+		expect(last()).toEqual({ variable: 'lines', itemAlias: 'row' });
+		await input.setValue('');
+		await input.trigger('focusout');
+		expect(input.element.value).toBe('item');
+	});
+
 	it('limits the entries and takes the limit back', async () => {
 		const { field, last } = panel({ variable: 'lines', itemAlias: 'item' });
 		await field.get('input[type="number"]').setValue('3');
@@ -91,6 +104,8 @@ describe('the repeat of a Block', () => {
 		await nextTick();
 		expect(last()).toEqual({ variable: 'products', itemAlias: 'item' });
 		expect(field.text()).toContain('they always leave the block out');
+		await field.get('button.text-brand').trigger('click');
+		expect(field.findComponent(TextField).exists()).toBe(false);
 	});
 
 	it('says what is missing: a list, the picked list, or a send that has one', () => {

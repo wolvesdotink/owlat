@@ -3,7 +3,7 @@
  * "Repeat For Each" of a Block: the list it goes through, how the Block names an
  * entry, and what an empty list means.
  */
-import { computed, inject } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { MAX_REPEAT_ITEMS } from '@owlat/shared/sendRegions';
 import type { BlockRepeat, EditorBlock } from '../../../types';
 import {
@@ -57,7 +57,14 @@ function update(patch: Partial<BlockRepeat>) {
 
 function pickList(variable: string | undefined) {
 	if (variable) update({ variable });
-	else remove();
+	else emit('update', undefined);
+}
+
+/** What the name field holds while it is edited: an empty one stands for the default. */
+const aliasDraft = ref<string>();
+function updateAlias(itemAlias: string) {
+	aliasDraft.value = itemAlias;
+	update({ itemAlias });
 }
 
 function updateMaxItems(raw: string) {
@@ -65,7 +72,9 @@ function updateMaxItems(raw: string) {
 	update({ maxItems: Number.isFinite(parsed) ? parsed : undefined });
 }
 
+const removals = ref(0);
 function remove() {
+	removals.value++;
 	emit('update', undefined);
 }
 </script>
@@ -76,7 +85,7 @@ function remove() {
 
 		<VariablePicker
 			v-else
-			:block-id="block.id"
+			:key="`${block.id} ${removals}`"
 			:label="t('builder.repeat.list')"
 			:value="repeat?.variable"
 			:variables="context?.lists ?? []"
@@ -108,13 +117,13 @@ function remove() {
 						>
 					</div>
 				</div>
-				<div class="flex flex-col gap-[5px]">
+				<div class="flex flex-col gap-[5px]" @focusout="aliasDraft = undefined">
 					<FieldLabel>{{ t('builder.repeat.alias') }}</FieldLabel>
 					<TextField
 						:label="t('builder.repeat.alias')"
-						:value="repeat.itemAlias"
+						:value="aliasDraft ?? repeat.itemAlias"
 						:placeholder="DEFAULT_ITEM_ALIAS"
-						@update="(itemAlias) => update({ itemAlias })"
+						@update="updateAlias"
 					/>
 				</div>
 				<div class="flex flex-col gap-[5px]">

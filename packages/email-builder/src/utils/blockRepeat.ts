@@ -21,8 +21,9 @@ export function normalizeRepeat(
 	patch: Partial<BlockRepeat>
 ): BlockRepeat {
 	const merged = { ...current, ...patch };
-	// A brace in the name would end the token it is written in.
-	const alias = merged.itemAlias?.replace(/[{}]/g, '').trim();
+	// A typed name keeps what neither ends its token nor is escaped in it. A stored
+	// one stays, because the Block holds tokens with it.
+	const alias = (patch.itemAlias?.replace(/[^\p{L}\p{N}_-]/gu, '') ?? merged.itemAlias)?.trim();
 	const next: BlockRepeat = {
 		variable: merged.variable ?? '',
 		itemAlias: alias && alias.length > 0 ? alias : DEFAULT_ITEM_ALIAS,

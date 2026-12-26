@@ -366,6 +366,20 @@ describe('composeForSend — transactional', () => {
 				},
 			},
 			{
+				// Outlook draws a button of a known width and text as a shape.
+				id: 'shape',
+				type: 'button',
+				content: {
+					text: 'Track',
+					url: 'https://example.com/shape/{{line.id}}',
+					backgroundColor: '#000000',
+					textColor: '#ffffff',
+					borderRadius: 8,
+					buttonWidth: '200px',
+					repeat,
+				},
+			},
+			{
 				id: 'raw',
 				type: 'rawHtml',
 				content: { html: '<table><tr><td>Item {{line.name}}</td></tr></table>', repeat },
@@ -387,8 +401,8 @@ describe('composeForSend — transactional', () => {
 		]);
 
 		const added = (html: string, part: string | RegExp) => count(html, part) - count(none, part);
-		expect(added(one, /<!--\[if [^\]]*mso/)).toBeGreaterThan(0);
 		for (const part of [/<!--\[if [^\]]*mso/, '<![endif]', '<v:roundrect', '<table', '</table>']) {
+			expect(added(one, part)).toBeGreaterThan(0);
 			expect(added(two, part)).toBe(2 * added(one, part));
 		}
 		expect(count(two, /<!--\[if/)).toBe(count(two, '<![endif]'));

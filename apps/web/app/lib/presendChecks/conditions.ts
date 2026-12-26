@@ -49,14 +49,17 @@ const conditionReason = (
 	return COMPARES.has(operator) && !value ? 'conditionUnfinished' : null;
 };
 
-/** `{{item.name}}` and `{{$index}}`, which only the repeat of their own Block fills. */
-const ENTRY_TOKEN = /\{\{(?:([^{}."\\]+)\.[^{}"\\]+|\$index)\}\}/g;
+/**
+ * `{{item.name}}` and `{{$index}}`, which only the repeat of their own Block
+ * fills. Without `|` and `'`: `{{photo|'https://…'}}` is a variable.
+ */
+const ENTRY_TOKEN = /\{\{(?:[^{}|'"\\.]+\.[^{}|'"\\]+|\$index)\}\}/g;
 
 const strayEntryTokens = (content: EditorBlock['content']): string[] => {
 	const alias = content.repeat?.itemAlias;
 	const tokens = [...JSON.stringify(content).matchAll(ENTRY_TOKEN)]
-		.filter(([, name]) => !alias || (name !== undefined && name !== alias))
-		.map(([token]) => token);
+		.map(([token]) => token)
+		.filter((token) => !alias || !(token === '{{$index}}' || token.startsWith(`{{${alias}.`)));
 	return [...new Set(tokens)];
 };
 
