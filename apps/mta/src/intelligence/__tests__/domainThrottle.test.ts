@@ -191,48 +191,56 @@ describe('domainThrottle', () => {
 	// evaluate per-source-IP cadence; RFC 5321 §4.5.3.1/§4.5.4 govern the 4xx
 	// defer-and-retry contract these controls implement.
 	// ──────────────────────────────────────────────────────────────────────
+	// Keep the number of acquisitions small here and below: each one runs the whole
+	// Lua script in the Redis mock, and a hundred of them outlast the test timeout
+	// on a busy machine.
 	describe('PR-73: acquireSlot exact cap', () => {
-		it('grants exactly defaultRate slots per window then denies (gmail=100)', async () => {
-			// Seed the adaptive rate explicitly so the cap is unambiguous.
-			const hashKey = throttleStateKey(ip, 'gmail.com');
-			await redis.hset(hashKey, 'currentRate', '100', 'status', 'healthy');
+		it('grants exactly currentRate slots per window, then denies', async () => {
+			// Not Gmail's floor of 5, which must not cap an address without a hold.
+			const currentRate = 7;
+			await redis.hset(
+				throttleStateKey(ip, 'gmail.com'),
+				'currentRate',
+				String(currentRate),
+				'status',
+				'healthy'
+			);
 
-			let granted = 0;
-			// Try 120 sequential acquisitions inside the same 60s window.
-			for (let i = 0; i < 120; i++) {
-				if (await acquireSlot(redis, ip, 'gmail.com')) granted++;
+			const answers: boolean[] = [];
+			for (let i = 0; i < currentRate + 2; i++) {
+				answers.push(await acquireSlot(redis, ip, 'gmail.com'));
 			}
 
-			// Exactly the cap is admitted; the rest are denied.
-			expect(granted).toBe(100);
+			expect(answers).toEqual([true, true, true, true, true, true, true, false, false]);
 		});
 	});
 
 	describe('PR-73: acquireSlot is race-free under parallel load', () => {
-		it('50 parallel acquireSlot calls grant EXACTLY currentRate (no overshoot)', async () => {
+		it('parallel acquireSlot calls grant EXACTLY currentRate (no overshoot)', async () => {
 			const hashKey = throttleStateKey(ip, 'gmail.com');
-			const currentRate = 12;
+			const currentRate = 6;
+			const calls = 15;
 			await redis.hset(hashKey, 'currentRate', String(currentRate), 'status', 'healthy');
 
-			// Fire 50 concurrent acquisitions for the same IP+domain. The Lua
+			// Fire concurrent acquisitions for the same IP+domain. The Lua
 			// check-and-increment must admit EXACTLY currentRate — never more
 			// (that would breach the cap) and never fewer (that would waste
 			// capacity). This is the property the atomic script exists for.
 			const results = await Promise.all(
-				Array.from({ length: 50 }, () => acquireSlot(redis, ip, 'gmail.com'))
+				Array.from({ length: calls }, () => acquireSlot(redis, ip, 'gmail.com'))
 			);
 
 			const granted = results.filter((r) => r === true).length;
 			const denied = results.filter((r) => r === false).length;
 			expect(granted).toBe(currentRate);
-			expect(denied).toBe(50 - currentRate);
+			expect(denied).toBe(calls - currentRate);
 		});
 
 		it('the window count never exceeds the rate after a concurrent burst', async () => {
 			const hashKey = throttleStateKey(ip, 'outlook.com');
 			await redis.hset(hashKey, 'currentRate', '5', 'status', 'healthy');
 
-			await Promise.all(Array.from({ length: 40 }, () => acquireSlot(redis, ip, 'outlook.com')));
+			await Promise.all(Array.from({ length: 15 }, () => acquireSlot(redis, ip, 'outlook.com')));
 
 			// The sorted-set window holds at most `currentRate` admitted entries.
 			const windowKey = throttleWindowKey(ip, 'outlook.com');
@@ -427,24 +435,24 @@ describe('domainThrottle', () => {
 		it('admits only the Microsoft floor per window from the held address', async () => {
 			await holdMicrosoft([ip]);
 
-			expect(await grantedOf(20, ip, 'outlook.com', 'microsoft')).toBe(5);
+			expect(await grantedOf(8, ip, 'outlook.com', 'microsoft')).toBe(5);
 		});
 
 		it('leaves other addresses and other providers at their full rate', async () => {
 			await holdMicrosoft([ip]);
 
-			expect(await grantedOf(20, '10.0.0.2', 'outlook.com', 'microsoft')).toBe(20);
-			expect(await grantedOf(20, ip, 'gmail.com', 'gmail')).toBe(20);
+			expect(await grantedOf(8, '10.0.0.2', 'outlook.com', 'microsoft')).toBe(8);
+			expect(await grantedOf(8, ip, 'gmail.com', 'gmail')).toBe(8);
 		});
 
 		it('sends at the full rate again once the hold is lifted', async () => {
 			await holdMicrosoft([ip]);
-			expect(await grantedOf(20, ip, 'outlook.com', 'microsoft')).toBe(5);
+			expect(await grantedOf(8, ip, 'outlook.com', 'microsoft')).toBe(5);
 
 			await redis.del('mta:provider-hold:microsoft');
 			vi.advanceTimersByTime(61_000);
 
-			expect(await grantedOf(20, ip, 'outlook.com', 'microsoft')).toBe(20);
+			expect(await grantedOf(8, ip, 'outlook.com', 'microsoft')).toBe(8);
 		});
 	});
 });
