@@ -1011,6 +1011,37 @@ describe('warming', () => {
 			});
 		});
 
+		it('lowers the cap once for one slow-down, then holds it until the schedule catches up', async () => {
+			await startWarming({ currentDay: '14', dailyCap: '7500' });
+			await runDay(1, { sent: 95, bounced: 5 });
+			const capByDay: number[] = [];
+			for (let day = 2; day <= 10; day += 1) {
+				await runDay(day, { sent: 100 });
+				capByDay.push((await getWarmingState(redis, ip))!.dailyCap);
+			}
+			// 30% off 7,500 on schedule day 7; the schedule publishes 7,500 again on day 14.
+			expect(capByDay).toEqual([5250, 5250, 5250, 5250, 5250, 5250, 5250, 7500, 7500]);
+		});
+
+		it('never lowers the cap on the fully used clean day after a slow-down', async () => {
+			await startWarming({ currentDay: '14', dailyCap: '7500' });
+			await runDay(1, { sent: 95, bounced: 5 });
+			await runDay(2, { sent: 4200 });
+			await runDay(3, { sent: 4200 });
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 10, dailyCap: 5250 });
+			await runDay(4, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 15, dailyCap: 7500 });
+		});
+
+		it('lowers the cap again when the day after a slow-down is bad too', async () => {
+			await startWarming({ currentDay: '14', dailyCap: '7500' });
+			await runDay(1, { sent: 95, bounced: 5 });
+			await runDay(2, { sent: 95, bounced: 5 });
+			await runDay(3, { sent: 100 });
+			await runDay(4, {});
+			expect(await getWarmingState(redis, ip)).toMatchObject({ currentDay: 4, dailyCap: 3674 });
+		});
+
 		it('steps an overrun schedule day back from the graduation day, not from the overrun', async () => {
 			await startWarming({ phase: 'plateau', currentDay: '78', dailyCap: '30000' });
 			await runDay(1, { sent: 50, bounced: 50 });

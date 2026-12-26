@@ -37,6 +37,10 @@ export type WarmingScheduleAdjustment = 'halted' | 'decelerated' | 'held' | 'adv
  * Apply exactly one schedule adjustment: step back (and halt, past the critical
  * thresholds), hold, accelerate, or the normal one-day advance.
  *
+ * An ordinary slow-down lowers the cap once, by `capMultiplier`. The day it steps
+ * back to only decides how long that cap is held: until the schedule publishes a
+ * higher one.
+ *
  * A halt also freezes the schedule: `plateau` keeps sending at the lowered cap,
  * and only `cleanDaysToResume` days below the step-back thresholds let it grow
  * again.
@@ -89,9 +93,9 @@ export async function applyWarmingScheduleAdjustment(
 			Math.floor(enforcedCap * deceleration.capMultiplier)
 		);
 		const phase = isCritical ? 'plateau' : state.phase;
-		// A frozen cap must be the one its schedule day publishes. Convex derives the
-		// cap from the day alone, and the advance that ends the halt continues from
-		// the day, so a higher cap here would drop on a clean day.
+		// A halt cuts deeper than an ordinary slow-down: down to what the halved
+		// schedule day publishes. `advancedCap` holds whatever is stored here, so an
+		// ordinary slow-down keeps its 30% cut instead of falling to that day's cap.
 		const newCap =
 			phase === 'plateau' ? Math.min(reducedCap, getWarmingCapForDay(newDay)) : reducedCap;
 
@@ -171,10 +175,7 @@ export async function applyWarmingScheduleAdjustment(
 			),
 			ADAPTIVE_WARMING_POLICY.graduation.minimumScheduleDay + 1
 		);
-		const scheduledCap = getWarmingCapForDay(newDay);
-		// Infinity is the graduated state, not merely the day-30 checkpoint.
-		// Keep the last finite cap until the health gate below actually passes.
-		const newCap = Number.isFinite(scheduledCap) ? scheduledCap : enforcedCap;
+		const newCap = advancedCap(newDay, enforcedCap);
 
 		await redis.hset(
 			hashKey,
@@ -192,9 +193,7 @@ export async function applyWarmingScheduleAdjustment(
 	} else {
 		// NORMAL: advance by 1 day
 		const newDay = state.currentDay + 1;
-		const scheduledCap = getWarmingCapForDay(newDay);
-		// A day-30 schedule position is still capped until graduation passes.
-		const newCap = Number.isFinite(scheduledCap) ? scheduledCap : enforcedCap;
+		const newCap = advancedCap(newDay, enforcedCap);
 
 		await redis.hset(
 			hashKey,
@@ -209,6 +208,18 @@ export async function applyWarmingScheduleAdjustment(
 		);
 	}
 	return 'advanced';
+}
+
+/**
+ * The cap of an advanced schedule day. Never below the enforced one: after a
+ * slow-down the schedule day lies behind the cap, and a clean day must not lower
+ * it a second time. The day-30 position publishes Infinity, which is the
+ * graduated state, so the enforced cap also stays there until the health gate
+ * passes.
+ */
+function advancedCap(day: number, enforcedCap: number): number {
+	const scheduledCap = getWarmingCapForDay(day);
+	return Number.isFinite(scheduledCap) ? Math.max(scheduledCap, enforcedCap) : enforcedCap;
 }
 
 /**

@@ -1352,8 +1352,8 @@ The **sending-capacity** gate is appended LAST, so every shipped check
 keeps its first-failure surface. `convex/campaigns/capacityPreflight.ts`
 sizes the audience under a document budget and compares it against the
 warming projection from `convex/delivery/warmingCapacity.ts` (the
-published base schedule walked one schedule day per calendar day, summed
-over the active campaign IPs). The pure predicate is
+published base schedule walked one schedule day per calendar day, never
+below the cap the MTA enforces now, summed over the active campaign IPs). The pure predicate is
 `convex/campaigns/capacityPlan.ts:planCampaignCapacity`. A campaign that
 provably cannot finish before the MTA expires its queued tail is refused
 with `reason: 'exceeds_sending_capacity'` and a structured multi-day
