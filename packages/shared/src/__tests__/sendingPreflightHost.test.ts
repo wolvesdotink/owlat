@@ -12,7 +12,10 @@ const HOST = 'mail.example.com';
 
 const host = vi.hoisted(() => ({
 	source: { udp4: '0.0.0.0', udp6: '::' } as Record<string, string>,
+	servers: [] as string[],
 	resolvePtr: vi.fn(),
+	publicPtr: vi.fn(),
+	publicServers: vi.fn(),
 }));
 
 vi.mock('node:dgram', () => ({
@@ -33,6 +36,11 @@ vi.mock('node:dns/promises', () => {
 		resolve4: async (name: string) => (name === HOST ? [IP] : missing()),
 		resolve6: missing,
 		resolvePtr: host.resolvePtr,
+		getServers: () => host.servers,
+		Resolver: class {
+			setServers = host.publicServers;
+			resolvePtr = host.publicPtr;
+		},
 		// What the system resolver makes of `192.0.2.10 mail.example.com mail`
 		// in /etc/hosts.
 		reverse: async () => ['mail'],
@@ -41,7 +49,9 @@ vi.mock('node:dns/promises', () => {
 
 beforeEach(() => {
 	host.source = { udp4: '0.0.0.0', udp6: '::' };
+	host.servers = ['192.0.2.53'];
 	host.resolvePtr.mockReset().mockResolvedValue([HOST]);
+	host.publicPtr.mockReset().mockResolvedValue([HOST]);
 });
 
 describe('detectDefaultRouteAddress', () => {
@@ -62,5 +72,15 @@ describe('the default reverse lookup', () => {
 		const report = await runSendingPreflight();
 		expect(host.resolvePtr).toHaveBeenCalledWith('10.2.0.192.in-addr.arpa');
 		expect(report).toMatchObject({ reverseDns: 'ok', ptrNames: [HOST] });
+	});
+
+	it('asks a public resolver where systemd-resolved would answer from the hosts file', async () => {
+		host.source['udp4'] = IP;
+		host.servers = ['127.0.0.53'];
+		host.publicPtr.mockRejectedValue(Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }));
+		const report = await runSendingPreflight();
+		expect(host.publicServers).toHaveBeenCalledWith(['1.1.1.1', '9.9.9.9']);
+		expect(host.publicPtr).toHaveBeenCalledWith('10.2.0.192.in-addr.arpa');
+		expect(report).toMatchObject({ reverseDns: 'failed', ptrNames: [] });
 	});
 });

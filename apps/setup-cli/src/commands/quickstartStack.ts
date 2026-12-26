@@ -17,6 +17,7 @@ import {
 	detectOutboundIpv4,
 } from '../lib/outboundIp';
 import { announceReverseDns, plannedOutboundIdentities } from '../lib/reverseDns';
+import { reportSendingCheck } from './setupSendingCheck';
 
 /**
  * Decide the `OWLAT_VERSION` value to pin into `.env` for compose interpolation
@@ -110,6 +111,8 @@ export async function defaultSendingPools(
 		interactive,
 		emit: (line, stream) => reporter.log(line, stream),
 	});
+	// The interactive wizard has asked this before the provider was chosen.
+	if (!interactive) await reportSendingCheck(envForPools, reporter);
 }
 
 /**

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import type * as DnsPromises from 'node:dns/promises';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	checkReverseDns,
 	isPubliclyRoutable,
@@ -6,6 +7,17 @@ import {
 	reverseDnsInstructions,
 } from '../reverseDns.js';
 import type { FcrdnsDnsDeps } from '@owlat/shared/fcrdns';
+
+// An address that has no PTR record, on a server whose /etc/hosts names it.
+vi.mock('node:dns/promises', async (importOriginal) => ({
+	...(await importOriginal<typeof DnsPromises>()),
+	getServers: () => ['192.0.2.53'],
+	reverse: async () => ['mail.example.com'],
+	resolvePtr: async () => {
+		throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+	},
+	resolve4: async () => ['203.0.113.10'],
+}));
 
 /** A resolver fixture: PTR names per IP, forward addresses per hostname. */
 function dns(ptr: Record<string, string[]>, forward: Record<string, string[]>): FcrdnsDnsDeps {
@@ -94,6 +106,11 @@ describe('checkReverseDns', () => {
 		const [finding] = await checkReverseDns([identity], {}, dns({}, {}));
 		expect(finding).toMatchObject({ ready: false, ptrNames: [] });
 		expect(finding?.problem).toContain('No PTR record');
+	});
+
+	it('is not fooled by an /etc/hosts entry for the address', async () => {
+		const [finding] = await checkReverseDns([identity]);
+		expect(finding).toMatchObject({ ready: false, ptrNames: [] });
 	});
 
 	it('does not ask for a PTR on a non-public address', async () => {
