@@ -331,6 +331,14 @@ describe('briefEmailTheme', () => {
 		expect(contrast(linkColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
 	});
 
+	it('takes the default for a system colour, which mail apps read differently', () => {
+		expect(briefEmailTheme({ backgroundColor: 'windowtext' }).backgroundColor).toBe('#ffffff');
+		expect(briefEmailTheme({ bodyTextColor: 'windowtext', linkColor: 'linktext' })).toMatchObject({
+			bodyTextColor: '#374151',
+			linkColor: '#2563eb',
+		});
+	});
+
 	it('finds a readable text colour for every shade of grey', () => {
 		for (let shade = 0; shade < 256; shade += 1) {
 			const backgroundColor = `#${shade.toString(16).padStart(2, '0').repeat(3)}`;
