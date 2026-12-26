@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BASE_WARMING_SCHEDULE } from '@owlat/shared/warming';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
+import { hashFraction } from '../campaigns/sendVariantSplit';
+import { createTestContact } from './factories';
 import {
 	DAY_MS,
 	MIDNIGHT,
@@ -119,6 +121,63 @@ async function deliverAllBut(
 		}
 	});
 }
+
+/** Contacts of the audience, by their position in the index the walk follows. */
+async function patchContacts(
+	t: TestRunner,
+	patch: (position: number) => Partial<Doc<'contacts'>> | undefined
+): Promise<void> {
+	await t.run(async (ctx) => {
+		const contacts = await ctx.db.query('contacts').collect();
+		for (const [position, contact] of contacts.entries()) {
+			const fields = patch(position);
+			if (fields) await ctx.db.patch(contact._id, fields);
+		}
+	});
+}
+
+/** Index positions of everyone queued so far, one entry per send row. */
+async function queuedPositions(t: TestRunner): Promise<number[]> {
+	return await t.run(async (ctx) =>
+		(await ctx.db.query('emailSends').collect())
+			.map((send) => Number(/^person-(\d+)@/.exec(send.contactEmail)?.[1]))
+			.sort((a, b) => a - b)
+	);
+}
+
+/** Hop until the day is spent (the walk parks) or the walk is over. */
+async function walkDay(t: TestRunner, campaignId: Id<'campaigns'>): Promise<void> {
+	for (;;) {
+		await hop(t, campaignId);
+		const job = (await readJob(t))!;
+		if (job.phase === 'done' || job.resumeAt !== undefined) return;
+	}
+}
+
+const readJob = (t: TestRunner) => t.run((ctx) => ctx.db.query('campaignSendJobs').first());
+
+/** The day's plan line of a job, as a page commit takes it. */
+function planDayOf(job: Doc<'campaignSendJobs'>) {
+	return {
+		planDayKey: job.planDayKey!,
+		planDayIndex: job.planDayIndex!,
+		planTotalDays: job.planTotalDays!,
+		isPlanTruncated: job.isPlanTruncated!,
+	};
+}
+
+async function nextDay(
+	t: TestRunner,
+	campaignId: Id<'campaigns'>,
+	dayIndex: number
+): Promise<void> {
+	await deliverAllBut(t, campaignId, 0);
+	await syncBeforeMidnight(t, dayIndex);
+	vi.setSystemTime(MIDNIGHT + dayIndex * DAY_MS);
+}
+
+const range = (from: number, to: number) =>
+	Array.from({ length: to - from }, (_, offset) => from + offset);
 
 describe('a campaign sent over several days', () => {
 	it('sends a slice in every cap window and keeps counting from the first day', async () => {
@@ -247,5 +306,157 @@ describe('a campaign sent over several days', () => {
 
 		await t.run((ctx) => ctx.db.patch(campaignId, { deletedAt: Date.now() }));
 		expect(await list()).toEqual([]);
+	});
+});
+
+describe('the most engaged contacts of a multi-day send go first', () => {
+	it('mails the engaged end of the audience on the first days, and everyone exactly once', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		// The index order is the wrong way round: the best contacts are its last.
+		await patchContacts(t, (position) => ({
+			engagementScore: position >= 650 ? 90 : position >= 550 ? 60 : position >= 350 ? 30 : 0,
+		}));
+
+		await walkDay(t, campaignId);
+		expect(await queuedPositions(t)).toEqual(range(650, 700));
+		await nextDay(t, campaignId, 1);
+		await walkDay(t, campaignId);
+		expect(await queuedPositions(t)).toEqual(range(550, 700));
+		await nextDay(t, campaignId, 2);
+		await walkDay(t, campaignId);
+		expect(await queuedPositions(t)).toEqual(range(350, 700));
+
+		for (const dayIndex of [3, 4]) {
+			await nextDay(t, campaignId, dayIndex);
+			await walkDay(t, campaignId);
+		}
+		expect(await queuedPositions(t)).toEqual(range(0, AUDIENCE));
+	});
+
+	it('mails everyone once while scores move, contacts join and leave, and a page is committed late', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		await patchContacts(t, (position) => ({ engagementScore: position < 60 ? 90 : 0 }));
+
+		// Sixty are highly engaged and fifty fit today, so the walk stays on its page.
+		const before = (await readJob(t))!;
+		await hop(t, campaignId);
+		expect(await readJob(t)).toMatchObject({ cursor: before.cursor, engagementPass: 'high' });
+		// A second hop that read the same page finds its commit refused.
+		const late = await t.mutation(internal.campaigns.walkerCommit.commitCampaignPage, {
+			campaignId,
+			read: {
+				startedAt: before.startedAt,
+				cursor: before.cursor,
+				engagementPass: 'high',
+				enqueuedCount: before.enqueuedCount,
+			},
+			buckets: [],
+			page: { nextCursor: null, pageCandidates: 0 },
+			planDay: { ...planDayOf((await readJob(t))!), enqueuedToday: 0 },
+		});
+		expect(late.kind).toBe('stale');
+		expect(await readJob(t)).toMatchObject({ phase: 'resolving', enqueuedToday: 50 });
+
+		// Every score turns around: the mailed ones stay high, the unread end of the
+		// index rises above the pass, the ten still waiting on the page fall below it.
+		const mailed = new Set(await queuedPositions(t));
+		const waiting = new Set(range(0, 60).filter((position) => !mailed.has(position)));
+		await patchContacts(t, (position) =>
+			mailed.has(position)
+				? undefined
+				: position === 699
+					? { unsubscribedAt: Date.now() }
+					: { engagementScore: position >= 600 ? 95 : 5 }
+		);
+		const joined = await t.run(async (ctx) => {
+			const topicId = (await ctx.db.query('topics').first())!._id;
+			const contactId = await ctx.db.insert(
+				'contacts',
+				createTestContact({ email: 'person-700@subscriber.example.com', doiStatus: 'confirmed' })
+			);
+			await ctx.db.insert('contactTopics', { contactId, topicId, addedAt: Date.now() });
+			return contactId;
+		});
+
+		for (const dayIndex of [1, 2, 3, 4, 5]) {
+			await nextDay(t, campaignId, dayIndex);
+			await walkDay(t, campaignId);
+			// The risen ones follow on day two.
+			if (dayIndex === 1) {
+				const positions = await queuedPositions(t);
+				expect(positions).toEqual(expect.arrayContaining(range(600, 699)));
+				expect(positions.filter((position) => waiting.has(position)).length).toBeLessThan(10);
+			}
+		}
+
+		expect((await readJob(t))?.phase).toBe('done');
+		expect(await queuedPositions(t)).toEqual([...range(0, 699), 700]);
+		const rows = await t.run((ctx) => ctx.db.query('emailSends').collect());
+		expect(rows.filter((row) => row.contactId === joined)).toHaveLength(1);
+	});
+
+	it('puts a new subscriber who just confirmed ahead of the cold end of the list', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		// Nobody has a score. The last contacts confirmed today; the import before
+		// them vouched for consent given elsewhere.
+		await patchContacts(t, (position) =>
+			position >= 680
+				? { doiStatus: 'confirmed', doiConfirmedAt: MIDNIGHT }
+				: position >= 600
+					? { doiStatus: 'confirmed', doiConfirmedAt: MIDNIGHT, doiAttestedSource: 'mailchimp' }
+					: undefined
+		);
+
+		await walkDay(t, campaignId);
+
+		expect(await queuedPositions(t)).toEqual([...range(0, 30), ...range(680, 700)]);
+	});
+
+	it('ends visibly when the audience is lost before the last pass', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		await patchContacts(t, (position) => ({ engagementScore: position < 60 ? 90 : 0 }));
+		await hop(t, campaignId);
+		await t.run(async (ctx) => await ctx.db.delete((await ctx.db.query('topics').first())!._id));
+		await nextDay(t, campaignId, 1);
+
+		await hop(t, campaignId);
+
+		expect(await readJob(t)).toMatchObject({
+			phase: 'done',
+			engagementPass: 'high',
+			enqueuedCount: 50,
+			audienceLostAt: Date.now(),
+		});
+	});
+
+	it('gives the A/B winner to the rest of the audience, and to nobody of the test group', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		const testFraction = 0.4;
+		// Nobody of the test group has a row here, so only the hash keeps them out.
+		await t.run(async (ctx) => {
+			const job = (await ctx.db.query('campaignSendJobs').first())!;
+			await ctx.db.patch(job._id, { variantMode: 'ab_winner', testFraction, winningVariant: 'A' });
+		});
+		await patchContacts(t, (position) => ({ engagementScore: position >= 350 ? 90 : 0 }));
+		const remainder = await t.run(async (ctx) =>
+			(await ctx.db.query('contacts').collect()).flatMap((contact, position) =>
+				hashFraction(campaignId, contact._id) >= testFraction ? [position] : []
+			)
+		);
+
+		await walkDay(t, campaignId);
+		expect((await queuedPositions(t)).every((position) => position >= 350)).toBe(true);
+		for (const dayIndex of [1, 2, 3, 4]) {
+			await nextDay(t, campaignId, dayIndex);
+			await walkDay(t, campaignId);
+		}
+
+		expect((await readJob(t))?.phase).toBe('done');
+		expect(await queuedPositions(t)).toEqual(remainder);
 	});
 });

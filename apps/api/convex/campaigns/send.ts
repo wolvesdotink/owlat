@@ -36,6 +36,7 @@ import { levelForScore } from '@owlat/email-scanner';
 import { scannedContentDigest, scannedSubject } from './sendCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
+import { readHopPage } from './hopPage';
 import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
 
 // Internal action invoked by the per-minute scheduler tick to start sending
@@ -255,6 +256,9 @@ export const startCampaignSend = internalAction({
 // does per-page send work, so it re-derives the lighter send context (route,
 // tracking domain, timezone) but never re-scans or re-archives.
 //
+// A send over several days walks the audience in engagement passes
+// (`engagementPasses.ts`): the same hops, each reading its pass's page.
+//
 // What the hop decides between its reads and writes (stop, park, the page,
 // the send context, each bucket's content, the page end) is in
 // `pageDecision.ts`, pure; this action loads and plans, the commit writes.
@@ -320,21 +324,27 @@ export const resolveCampaignPage = internalAction({
 			return { done: false, pageEnqueued: 0 };
 		}
 
-		// ONE bounded page at the job cursor, narrowed to what is left of
-		// today's slice.
-		const page = await ctx.runQuery(internal.campaigns.audienceResolution.resolveRecipientPage, {
-			audience: job.audience,
-			cursor: job.cursor,
-			...(hop.pageSize === undefined ? {} : { numItems: hop.pageSize }),
-		});
 		const settings = hopSendSettings(job, campaign);
+		// Each recipient's variant bucket, from the job's variant mode and the
+		// deterministic per-contact hash.
+		const bucketFor = makeVariantBucketer({
+			variantMode: settings.variantMode,
+			campaignId,
+			testFraction: job.testFraction ?? 0,
+			winningVariant: job.winningVariant,
+		});
+		const { recipients, advance, isAudienceLost } = await readHopPage(ctx, {
+			job,
+			hop,
+			isInPhase: (contactId) => bucketFor(contactId) !== null,
+		});
 
 		// A temporary routing hold (an open safety circuit, an unverified relay)
 		// comes back as a deferral code rather than a throw, so it takes the
 		// same keep-the-cursor retry as a missing provider.
 		const { route: resolvedRoute, deferralCode } = await ctx.runQuery(
 			internal.lib.sendProviders.route.resolveSendRouteOrHold,
-			{ messageType: 'campaign', to: page.recipients[0]?.email, from: settings.from }
+			{ messageType: 'campaign', to: recipients[0]?.email, from: settings.from }
 		);
 		if (!resolvedRoute) {
 			// Fail closed and retry this same hop later; see `NO_PROVIDER_RETRY_MS`.
@@ -381,29 +391,20 @@ export const resolveCampaignPage = internalAction({
 			campaign,
 			variantMode: settings.variantMode,
 			slice: hop.slice,
-			recipients: page.recipients,
-			planning: needsSendTimePlanning(campaign, settings.variantMode, page.recipients.length)
+			recipients,
+			planning: needsSendTimePlanning(campaign, settings.variantMode, recipients.length)
 				? await ctx.runQuery(internal.campaigns.sendTimeQueries.getPlanningContext, {})
 				: null,
 			now: Date.now(),
 		});
 
-		// Each recipient's variant bucket, from the job's variant mode and the
-		// deterministic per-contact hash.
-		const bucketFor = makeVariantBucketer({
-			variantMode: settings.variantMode,
-			campaignId,
-			testFraction: job.testFraction ?? 0,
-			winningVariant: job.winningVariant,
-		});
-
 		const contentBuckets: ContentBucket[] = [];
-		if (page.recipients.length > 0) {
+		if (recipients.length > 0) {
 			const template = await ctx.runQuery(internal.campaigns.sendQueries.getEmailTemplate, {
 				templateId: campaign.emailTemplateId,
 			});
 			const defaultLanguage = template?.defaultLanguage ?? 'en';
-			for (const bucket of bucketPageRecipients(page.recipients, bucketFor, defaultLanguage)) {
+			for (const bucket of bucketPageRecipients(recipients, bucketFor, defaultLanguage)) {
 				if (bucket.recipients.length === 0) continue;
 				const content = bucketContent(
 					bucket.variant,
@@ -424,7 +425,12 @@ export const resolveCampaignPage = internalAction({
 		// COMMIT. The page, its enqueue, the checkpoint and the next hop, or nothing.
 		const committed = await ctx.runMutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 			campaignId,
-			read: { startedAt: job.startedAt, cursor: job.cursor },
+			read: {
+				startedAt: job.startedAt,
+				cursor: job.cursor,
+				engagementPass: job.engagementPass,
+				enqueuedCount: job.enqueuedCount,
+			},
 			...planPageBuckets({
 				context,
 				contentBuckets,
@@ -432,11 +438,7 @@ export const resolveCampaignPage = internalAction({
 				plannedSendTimes,
 				now: Date.now(),
 			}),
-			page: {
-				nextCursor: page.nextCursor,
-				pageCandidates: page.pageCandidates,
-				isAudienceLost: page.isAudienceLost,
-			},
+			page: { ...advance, isAudienceLost },
 			planDay: { ...hop.planCheckpoint, enqueuedToday: hop.slice.enqueuedToday },
 		});
 		if (committed.kind !== 'committed') return { done: true, pageEnqueued: 0 };

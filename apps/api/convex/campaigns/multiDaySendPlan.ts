@@ -337,6 +337,9 @@ interface EngagementOrdered {
  * read as a positive signal) and it is what the recipient wants (the people who
  * asked for this mail get it first).
  *
+ * It orders ONE PAGE. Across the audience the order comes from the passes of
+ * `engagementPasses.ts`, which take a page's best contacts through this.
+ *
  * STABLE, and missing scores sort LAST rather than first: an unscored contact is
  * not evidence of engagement, and a sort that promoted them would fill day one
  * with exactly the recipients we know least about. `Array.prototype.sort` is

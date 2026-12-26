@@ -134,3 +134,11 @@ export const campaignSendResumeValidator = v.object({
 	complained: v.number(),
 	refused: v.number(),
 });
+
+/** The pass an ordered send walk is on (`campaigns/engagementPasses.ts`). */
+export const engagementPassValidator = v.union(
+	v.literal('high'),
+	v.literal('medium'),
+	v.literal('low'),
+	v.literal('everyone')
+);
