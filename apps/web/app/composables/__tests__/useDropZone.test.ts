@@ -28,7 +28,7 @@ function dragEvent(files: File[] = []): DragEvent & { preventDefault: ReturnType
 	} as unknown as FileList;
 	return {
 		preventDefault: vi.fn(),
-		dataTransfer: { files: fileList },
+		dataTransfer: { files: fileList, types: ['Files'] },
 	} as unknown as DragEvent & { preventDefault: ReturnType<typeof vi.fn> };
 }
 
@@ -78,6 +78,45 @@ describe('useDropZone', () => {
 		const ev = { preventDefault: vi.fn(), dataTransfer: null } as unknown as DragEvent;
 		expect(() => handleDrop(ev)).not.toThrow();
 		expect(onFiles).not.toHaveBeenCalled();
+	});
+
+	it('leaves text dragged into a field inside the zone to the browser', () => {
+		const { isDragOver, handleDragOver, handleDrop } = useDropZone(() => {});
+		const drag = (target: Node) => ({
+			target,
+			preventDefault: vi.fn(),
+			dataTransfer: { files: [], types: ['text/plain', 'text/html'] },
+		});
+		const field = document.createElement('div');
+		field.setAttribute('contenteditable', 'true');
+		field.innerHTML = '<p>text</p>';
+		const paragraph = field.querySelector('p')!;
+		// Firefox and Safari report the text itself as the target.
+		for (const target of [paragraph, paragraph.firstChild!]) {
+			const text = drag(target);
+			handleDragOver(text as unknown as DragEvent);
+			handleDrop(text as unknown as DragEvent);
+			expect(text.preventDefault).not.toHaveBeenCalled();
+		}
+
+		// A file goes to the zone, over a field too.
+		const onFiles = vi.fn();
+		const files = [new File(['a'], 'a.png')];
+		const file = { ...drag(paragraph), dataTransfer: { files, types: ['Files'] } };
+		useDropZone(onFiles).handleDrop(file as unknown as DragEvent);
+		expect(file.preventDefault).toHaveBeenCalledOnce();
+		expect(onFiles).toHaveBeenCalledWith(files);
+
+		// Anywhere else the browser could open a dropped link instead of the page.
+		const checkbox = document.createElement('input');
+		checkbox.type = 'checkbox';
+		for (const target of [document.createElement('div'), checkbox]) {
+			const elsewhere = drag(target);
+			handleDragOver(elsewhere as unknown as DragEvent);
+			handleDrop(elsewhere as unknown as DragEvent);
+			expect(elsewhere.preventDefault).toHaveBeenCalledTimes(2);
+		}
+		expect(isDragOver.value).toBe(false);
 	});
 
 	describe('enabled gate', () => {

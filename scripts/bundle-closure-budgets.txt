@@ -73,7 +73,8 @@ route 3 pages/dashboard/admin/instance/autonomy.vue
 # so the list of formats and the composable that stores the copy load with it. The
 # drawing itself loads on demand (utils/emailImage.ts).
 # Its dark mode section, a switch and its help, loads with the form.
-route 159 pages/dashboard/admin/instance/brand-kit.vue
+# The renderer behind its preview also numbers the lists of the text part.
+route 161 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -192,7 +193,9 @@ route 16 pages/dashboard/preferences/writing-voice.vue
 # loads on demand (utils/emailImage.ts).
 # The renderer also carries the light-only setting.
 # The renderer also carries the dark colours of nested containers and columns.
-route 307 pages/dashboard/send/blocks/[id]/edit.vue
+# The preview encodes the values in links with the send's code, and the renderer
+# numbers the lists of the text part.
+route 309 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
@@ -219,7 +222,8 @@ route 158 pages/dashboard/send/emails/[id]/settings.vue
 route 160 pages/dashboard/send/emails/[id]/translations.vue
 route 51 pages/dashboard/send/index.vue
 route 3 pages/dashboard/send/marketing/index.vue
-route 30 pages/dashboard/send/media.vue
+# Its drop zone tells a dragged file from dragged text.
+route 32 pages/dashboard/send/media.vue
 # The editor renders the email to save it: the renderer writes every colour in a
 # form each mail client reads, and the colour fields parse what is typed.
 # The editor cleans pasted text, and has to do it while the paste event runs: a

@@ -1,6 +1,7 @@
 import { getCurrentInstance, onMounted, onUnmounted, ref } from 'vue';
 import type { Ref } from 'vue';
 import { useDesktopContext } from '~/composables/useDesktopContext';
+import { isFileDrag } from '~/utils/fileDrag';
 
 /**
  * Options for {@link useDropZone}.
@@ -56,12 +57,24 @@ export interface UseDropZoneReturn {
 }
 
 /**
+ * Text or a link dragged into a text field inside the zone. The browser inserts
+ * it, which it only does while nobody cancels the event. Firefox and Safari
+ * report the text under the pointer as the target, not its element.
+ */
+function movesText({ dataTransfer, target }: DragEvent): boolean {
+	if (isFileDrag(dataTransfer) || !(target instanceof Node)) return false;
+	const element = target instanceof Element ? target : target.parentElement;
+	return !!element?.closest('[contenteditable="true"], input:read-write, textarea:read-write');
+}
+
+/**
  * Shared HTML5 drag-and-drop file zone. Replaces the inline
  * `isDragOver`/`handleDragOver`/`handleDragLeave`/`handleDrop` trio that was
  * re-implemented in every upload surface (CSV import, blocklist import, file
  * upload, attachments, media picker, composer, media library). Each handler
  * preventDefaults the event so the browser doesn't navigate to the dropped
  * file, and `onFiles` receives the dropped `File[]` (empty drops are ignored).
+ * Text dragged into a field inside the zone is left to the browser.
  *
  * @param onFiles Callback invoked with the dropped files.
  * @param options Optional `enabled` gate (see {@link UseDropZoneOptions}).
@@ -74,8 +87,9 @@ export function useDropZone(
 	const isEnabled = () => options.enabled?.() ?? true;
 
 	const handleDragOver = (event: DragEvent) => {
+		if (movesText(event)) return;
 		event.preventDefault();
-		if (!isEnabled()) return;
+		if (!isEnabled() || !isFileDrag(event.dataTransfer)) return;
 		isDragOver.value = true;
 	};
 
@@ -84,6 +98,7 @@ export function useDropZone(
 	};
 
 	const handleDrop = (event: DragEvent) => {
+		if (movesText(event)) return;
 		event.preventDefault();
 		isDragOver.value = false;
 		if (!isEnabled()) return;

@@ -52,10 +52,11 @@ watch(
 		<p class="px-4 pt-2 pb-1 text-xs text-text-tertiary">
 			{{ note }}
 		</p>
-		<!-- A link here must not leave the composer. -->
+		<!-- On light paper in dark mode too, as it goes out: a quoted mail brings
+		     colours chosen for a light page. A link here must not leave the composer. -->
 		<div
 			ref="content"
-			class="min-h-0 overflow-y-auto px-4 pb-3 text-sm text-text-secondary"
+			class="light min-h-0 overflow-y-auto bg-bg-elevated px-4 py-3 text-sm text-text-secondary"
 			tabindex="0"
 			role="group"
 			:aria-label="t('components.postbox.postboxComposerDesigner.tailLabel')"

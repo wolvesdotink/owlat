@@ -18,10 +18,10 @@ import { isNavigationFailure } from 'vue-router';
 import { useAnswerModeNav } from '~/composables/useAnswerMode';
 import { osFileDropClaimed } from '~/composables/useDropZone';
 import { useDesktopContext } from '~/composables/useDesktopContext';
+import { isFileDrag } from '~/utils/fileDrag';
 import {
 	createReplyDropQueue,
 	draggedFileCount,
-	isFileDrag,
 	type ReplyDropRef,
 	type ReplyDropTarget,
 } from '~/utils/replyFileDrop';
