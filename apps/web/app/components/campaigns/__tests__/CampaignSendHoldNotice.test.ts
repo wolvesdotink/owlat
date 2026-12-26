@@ -195,9 +195,11 @@ describe('CampaignSendHoldNotice', () => {
 			const wrapper = render({ ...paused, unreached }, { ...MAIL, queued });
 			return { wrapper, button: wrapper.get('[data-testid="campaign-cancel-rest"]') };
 		};
-		expect(cancelButton({ count: 0, isComplete: false }, 0).button.attributes()).toHaveProperty(
-			'disabled'
-		);
+		// Nobody counted yet, or nobody left.
+		for (const isComplete of [false, true]) {
+			const { button } = cancelButton({ count: 0, isComplete }, 0);
+			expect(button.attributes()).toHaveProperty('disabled');
+		}
 
 		const counted = cancelButton({ count: 2960, isComplete: true }, 40);
 		await counted.button.trigger('click');
@@ -226,6 +228,17 @@ describe('CampaignSendHoldNotice', () => {
 		const counting = render({ ...cancelled, notSent: { count: 40, isComplete: false } });
 		expect(counting.text()).toContain('Sent to 1,600 people. At least 40 did not get it.');
 		expect(counting.text()).not.toContain('4,600');
+		expect(render({ ...cancelled, notSent: { count: 0, isComplete: false } }).text()).toContain(
+			'Sent to 1,600 people. Counting how many did not get it.'
+		);
+		// The mail server has more than is read, so there is no total either.
+		const inTransit = render(
+			{ ...cancelled, audienceSize: undefined },
+			{ ...MAIL, atMailServer: 2000, isAtMailServerFloor: true }
+		);
+		expect(inTransit.text()).toContain(
+			'Sent to 1,600 people. 3,000 people did not get it. At least 2,000 more are already at the mail server and still go out.'
+		);
 	});
 
 	it('offers no resume and no cancel to someone who may not send campaigns', () => {

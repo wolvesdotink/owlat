@@ -17,7 +17,7 @@ import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getLiveOrThrow } from '../lib/softDelete';
 import { throwInvalidState } from '../_utils/errors';
 import { campaignsMutation } from './_helpers';
-import { activeSendPause, startUnreachedCount } from './pauseGuard';
+import { activeSendPause, hasMailToHold, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
 import { isSendPrepared } from './sendPlanning';
 import { summarizeCampaignStats } from './statShards';
@@ -29,8 +29,8 @@ import { summarizeCampaignStats } from './statShards';
  * gets (`marketingDispatchGate.ts`). Queued mail nobody has tried to send is
  * withdrawn in batches (`cancelledSends.ts`).
  *
- * `isCancelled: false`: someone resumed it, or its last mail left, between the
- * page and the click.
+ * `isCancelled: false`: someone resumed it, its last mail left, or its pause ran
+ * out, between the page and the click. Nobody is left to cancel then.
  */
 export const cancelRest = campaignsMutation({
 	args: { campaignId: v.id('campaigns') },
@@ -42,7 +42,7 @@ export const cancelRest = campaignsMutation({
 		const campaign = await getLiveOrThrow(ctx, campaignId, 'Campaign');
 		if (campaign.sendCancel) return { isCancelled: true };
 		const pause = activeSendPause(campaign);
-		if (!pause) return { isCancelled: false };
+		if (!pause || !(await hasMailToHold(ctx, campaign))) return { isCancelled: false };
 		if (!isSendPrepared(campaign, await readSendJob(ctx, campaignId))) {
 			throwInvalidState('The campaign is still being prepared. Cancel it in a moment.');
 		}

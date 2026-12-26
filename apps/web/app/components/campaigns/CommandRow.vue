@@ -250,7 +250,7 @@ const hasMetrics = computed(() => props.row.openRate != null || props.row.clickR
 								:is="row.statusBadge.icon"
 								:class="[
 									'w-3 h-3',
-									row.campaign.status === 'sending'
+									row.campaign.status === 'sending' && !row.campaign.sendCancel
 										? 'animate-spin motion-reduce:animate-none'
 										: '',
 								]"

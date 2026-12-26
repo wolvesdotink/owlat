@@ -178,8 +178,9 @@ describe('pausing and resuming from the list', () => {
 			row({ status: 'sending', scheduledAt: undefined, sendPause: pausedFor('manual'), sendCancel })
 		);
 		expect(menuIds(wrapper)).toEqual(['open', 'duplicate']);
+		expect(wrapper.find('.animate-spin').exists()).toBe(false);
 		expect(wrapper.get('[data-testid="campaign-row-meta"]').text()).toBe(
-			`Rest cancelled on ${formatDateTime(SCHEDULED_AT)}`
+			`On ${formatDateTime(SCHEDULED_AT)}`
 		);
 	});
 

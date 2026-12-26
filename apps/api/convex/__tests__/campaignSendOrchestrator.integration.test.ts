@@ -2323,12 +2323,46 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 						});
 					}
 				});
+				const queuedCount = async () =>
+					(await statuses(t)).filter((status) => status === 'queued').length;
+				// A relay may have the first 210, so the first step finds nothing it may withdraw.
+				await t.run(async (ctx) => {
+					for (const send of (await ctx.db.query('emailSends').collect()).slice(0, 210)) {
+						await ctx.db.patch(send._id, { firstAttemptAt: Date.now() });
+					}
+				});
 				await cancelRest(t, campaignId);
 				await withdrawQueue(t, campaignId);
-				expect((await statuses(t)).filter((status) => status === 'queued')).toHaveLength(50);
+				expect(await queuedCount()).toBe(250);
+
+				const next = await t.run(async (ctx) =>
+					(await ctx.db.system.query('_scheduled_functions').collect())
+						.filter((job) => job.name.includes('withdrawQueuedSends'))
+						.map((job) => job.args[0] as { campaignId: Id<'campaigns'>; cursor?: string })
+						.find((args) => args.cursor !== undefined)
+				);
+				await t.mutation(internal.campaigns.cancelledSends.withdrawQueuedSends, next!);
+				expect(await queuedCount()).toBe(210);
 				expect((await campaignOf(t, campaignId)).status).toBe('sending');
-				await withdrawQueue(t, campaignId);
-				expect((await campaignOf(t, campaignId)).status).toBe('sent');
+			});
+
+			it('has nobody to cancel once the mail server has every mail, or the pause ran out', async () => {
+				const t = convexTest(schema, modules);
+				const { campaignId } = await start(t, 100);
+				await hop(t, campaignId);
+				await pause(t, campaignId);
+				await handOverQueuedMail(t);
+				expect(await cancelRest(t, campaignId)).toEqual({ isCancelled: false });
+
+				const other = convexTest(schema, modules);
+				const expired = await start(other);
+				await pause(other, expired.campaignId);
+				const job = (await getJob(other, expired.campaignId))!;
+				await other.run((ctx) =>
+					ctx.db.patch(job._id, { phase: 'done', holdExpiredAt: Date.now() })
+				);
+				expect(await cancelRest(other, expired.campaignId)).toEqual({ isCancelled: false });
+				expect((await campaignOf(other, expired.campaignId)).sendCancel).toBeUndefined();
 			});
 
 			it('leaves mail that a mail server or a relay may have to its own end', async () => {
@@ -2346,7 +2380,8 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				await finishCount(t, campaignId);
 				const notSent = async () =>
 					(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })) as unknown;
-				const counted = { audienceSize: 6, notSent: { count: 5, isComplete: true } };
+				// The tried one may still arrive, so nobody can say yet that it did not.
+				const counted = { audienceSize: 5, notSent: { count: 4, isComplete: false } };
 				expect(await notSent()).toMatchObject(counted);
 				await withdrawQueue(t, campaignId);
 				expect((await campaignOf(t, campaignId)).status).toBe('sending');
@@ -2360,6 +2395,7 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				await settle(attempted!);
 				expect((await campaignOf(t, campaignId)).status).toBe('sent');
 				expect(await statuses(t)).toEqual([...Array(4).fill('cancelled'), 'sent', 'sent']);
+				expect(await notSent()).toMatchObject({ notSent: { count: 4, isComplete: true } });
 			});
 
 			it('sends no winner of an A/B test, and still counts whom the test never reached', async () => {

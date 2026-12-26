@@ -28,6 +28,17 @@ export async function readUnsentMail(
 	campaignId: Id<'campaigns'>
 ): Promise<UnsentMail> {
 	const { statsSent } = await summarizeCampaignStats(ctx.db, campaignId);
+	return {
+		sent: statsSent,
+		...(await readMailAtServer(ctx, campaignId)),
+		...(await readQueuedCount(ctx, campaignId)),
+	};
+}
+
+export async function readMailAtServer(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>
+): Promise<Pick<UnsentMail, 'atMailServer' | 'isAtMailServerFloor'>> {
 	const atMailServer = await ctx.db
 		.query('emailSends')
 		.withIndex('by_campaign_and_status_and_provider', (q) =>
@@ -35,10 +46,8 @@ export async function readUnsentMail(
 		)
 		.take(UNSENT_READ_LIMIT + 1);
 	return {
-		sent: statsSent,
 		atMailServer: Math.min(atMailServer.length, UNSENT_READ_LIMIT),
 		isAtMailServerFloor: atMailServer.length > UNSENT_READ_LIMIT,
-		...(await readQueuedCount(ctx, campaignId)),
 	};
 }
 
@@ -47,7 +56,7 @@ async function readQueuedCount(
 	campaignId: Id<'campaigns'>
 ): Promise<Pick<UnsentMail, 'queued' | 'isQueuedFloor'>> {
 	const queued = await readShortQueue(ctx, campaignId);
-	if (queued !== null) return { queued, isQueuedFloor: false };
+	if (queued !== null) return { queued: queued.length, isQueuedFloor: false };
 	const counted = (await readSendJob(ctx, campaignId))?.unreached?.queued;
 	return {
 		queued: Math.max(UNSENT_READ_LIMIT, counted?.count ?? 0),
@@ -55,44 +64,54 @@ async function readQueuedCount(
 	};
 }
 
-/** How many sends no mail server has, or `null` when they are too many to read. */
-export async function readShortQueue(
+/** The queued sends no mail server has, or `null` when they are too many to read. */
+async function readShortQueue(
 	ctx: QueryCtx,
 	campaignId: Id<'campaigns'>
-): Promise<number | null> {
+): Promise<Doc<'emailSends'>[] | null> {
 	const queued = await ctx.db
 		.query('emailSends')
 		.withIndex('by_campaign_and_status_and_provider', (q) =>
 			q.eq('campaignId', campaignId).eq('status', 'queued').eq('providerMessageId', undefined)
 		)
 		.take(UNSENT_READ_LIMIT + 1);
-	return queued.length <= UNSENT_READ_LIMIT ? queued.length : null;
+	return queued.length <= UNSENT_READ_LIMIT ? queued : null;
+}
+
+/** What a cancelled campaign's queue still holds, as far as it is certain not to leave. */
+export interface CancelledQueue {
+	readonly count: number;
+	/** Too long to read, or with mail a relay may have taken without answering. */
+	readonly isFloor: boolean;
+}
+
+export async function readCancelledQueue(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>
+): Promise<CancelledQueue> {
+	const queued = await readShortQueue(ctx, campaignId);
+	if (queued === null) return { count: 0, isFloor: true };
+	const untried = queued.filter((send) => send.firstAttemptAt === undefined).length;
+	return { count: untried, isFloor: untried < queued.length };
 }
 
 /**
  * The people a cancelled campaign did not reach, or `null` when nobody cancelled
- * it. A floor until its audience and its queue are counted.
- *
- * The queue is withdrawn in batches. `queueLeft` is what is still in it, for a
- * caller that read it (`readShortQueue`). Without it, what the pause counted in
- * the queue stands in for the part still to come, so the number does not climb
- * from nothing after the person was shown it.
+ * it. A floor until its audience is counted and its queue is settled: a person
+ * whose mail may still arrive is not among them. Without `queue` the queue
+ * counts as unsettled until the campaign is `sent`.
  */
 export function cancelledRest(
 	campaign: Pick<Doc<'campaigns'>, 'status' | 'sendCancel' | 'statsCancelled'>,
 	unreached: Doc<'campaignSendJobs'>['unreached'],
-	queueLeft: number | null = null
+	queue: CancelledQueue = { count: 0, isFloor: true }
 ): { count: number; isComplete: boolean } | null {
 	const { sendCancel } = campaign;
 	if (!sendCancel) return null;
-	const withdrawn = campaign.statsCancelled ?? 0;
-	const left = campaign.status === 'sent' ? 0 : queueLeft;
-	const counted = unreached?.queued;
+	const left = campaign.status === 'sent' ? { count: 0, isFloor: false } : queue;
 	return {
 		count:
-			(sendCancel.unreached ?? unreached?.count ?? 0) +
-			(left === null ? Math.max(withdrawn, counted?.count ?? 0) : withdrawn + left),
-		isComplete:
-			sendCancel.unreached !== undefined && (left !== null || counted?.isComplete === true),
+			(sendCancel.unreached ?? unreached?.count ?? 0) + (campaign.statsCancelled ?? 0) + left.count,
+		isComplete: sendCancel.unreached !== undefined && !left.isFloor,
 	};
 }

@@ -1421,7 +1421,7 @@
 				"pausedInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver.",
 				"titleCancelled": "Der Rest wurde abgebrochen",
 				"cancelledCounts": "An {sent} von {total} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} von {total} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
-				"cancelledCounting": "An {sent} Personen gesendet. Mindestens {count} haben die Mail nicht bekommen. Der Rest wird noch gezählt.",
+				"cancelledCounting": "An {sent} Personen gesendet. Es wird noch gezählt, wie viele die Mail nicht bekommen haben.",
 				"cancelledBy": "Abgebrochen von {name} am {date}",
 				"cancelledOn": "Abgebrochen am {date}",
 				"cancelRest": {
@@ -1432,8 +1432,12 @@
 					"keep": "Pausiert lassen",
 					"operation": "Rest einer Kampagne abbrechen",
 					"done": "Der Rest der Kampagne ist abgebrochen",
-					"notPaused": "Nicht abgebrochen: Die Kampagne ist nicht mehr pausiert"
-				}
+					"notPaused": "Nicht abgebrochen: Die Kampagne wurde fortgesetzt, oder es wartet niemand mehr"
+				},
+				"cancelledCountsAtLeast": "An {sent} Personen gesendet. Mindestens {count} haben die Mail nicht bekommen. Der Rest wird noch gezählt.",
+				"cancelledCountsOnly": "An {sent} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
+				"cancelledInTransit": "{count} weitere liegt schon beim Mailserver und geht noch raus. | {count} weitere liegen schon beim Mailserver und gehen noch raus.",
+				"cancelledInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver und gehen noch raus."
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",
@@ -1493,7 +1497,7 @@
 						"moreThan": "Tag {day} von mehr als {totalDays}"
 					},
 					"pausedManual": "Seit {at}",
-					"restCancelled": "Rest abgebrochen am {at}"
+					"restCancelled": "Am {at}"
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -3047,7 +3051,8 @@
 					"delivered": "Zugestellt",
 					"opened": "Geöffnet",
 					"queued": "In Warteschlange",
-					"sent": "Gesendet"
+					"sent": "Gesendet",
+					"cancelled": "Abgebrochen"
 				}
 			}
 		},

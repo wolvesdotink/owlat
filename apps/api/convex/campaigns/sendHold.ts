@@ -27,7 +27,12 @@ import { decideHopStart, decideWalkHold } from './pageDecision';
 import { activeSendPause, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
 import { summarizeCampaignStats } from './statShards';
-import { cancelledRest, readShortQueue, readUnsentMail } from './unsentMail';
+import {
+	cancelledRest,
+	readCancelledQueue,
+	readMailAtServer,
+	type CancelledQueue,
+} from './unsentMail';
 
 type SendPause = NonNullable<Doc<'campaigns'>['sendPause']>;
 type WalkHold = SendingHold | SendPause;
@@ -140,10 +145,10 @@ export function campaignSendHold(input: {
 	> | null;
 	readonly hold: SendingHold | null;
 	/** See `cancelledRest`; only a cancelled campaign needs it. */
-	readonly queueLeft?: number | null;
+	readonly queue?: CancelledQueue;
 }): CampaignSendHold | null {
 	const { campaign, job } = input;
-	const notSent = cancelledRest(campaign, job?.unreached, input.queueLeft);
+	const notSent = cancelledRest(campaign, job?.unreached, input.queue);
 	if (campaign.sendCancel && notSent) {
 		return { kind: 'cancelled', cancelledAt: campaign.sendCancel.cancelledAt, notSent };
 	}
@@ -187,7 +192,10 @@ interface PauseDetail {
 interface CancelDetail {
 	cancelledByName?: string | null;
 	sent?: number;
-	/** Everyone it was for: sent, failed, still with a mail server, or never reached. */
+	/**
+	 * Everyone it was for: sent, failed, still with a mail server, or never reached.
+	 * Absent while the mail server has more than is read.
+	 */
 	audienceSize?: number;
 }
 
@@ -197,11 +205,14 @@ async function loadCancelDetail(
 	notSent: number,
 	cancelledBy: string
 ): Promise<CancelDetail> {
-	const { sent, atMailServer } = await readUnsentMail(ctx, campaign._id);
+	const { atMailServer, isAtMailServerFloor } = await readMailAtServer(ctx, campaign._id);
+	const sent = campaign.statsSent ?? 0;
 	return {
 		cancelledByName: await loadPersonName(ctx, cancelledBy),
 		sent,
-		audienceSize: sent + (campaign.statsFailed ?? 0) + atMailServer + notSent,
+		...(isAtMailServerFloor
+			? {}
+			: { audienceSize: sent + (campaign.statsFailed ?? 0) + atMailServer + notSent }),
 	};
 }
 
@@ -228,7 +239,7 @@ export const getCampaignSendHold = campaignsQuery({
 			campaign,
 			job,
 			hold: await readSendingHold(ctx.db),
-			queueLeft: stored.sendCancel ? await readShortQueue(ctx, args.campaignId) : null,
+			...(stored.sendCancel ? { queue: await readCancelledQueue(ctx, args.campaignId) } : {}),
 		});
 		if (hold?.kind === 'cancelled' && campaign.sendCancel) {
 			const { cancelledBy } = campaign.sendCancel;

@@ -68,7 +68,7 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 			needsAttention: attention.needsAttention,
 			reason: attention.reason,
 			reasonChip: display ? { label: display.chipLabel, dot: display.dot } : null,
-			statusBadge: getStatusBadge(campaign.status),
+			statusBadge: getStatusBadge(campaign.status, campaign.sendCancel),
 			actionLabel: attention.actionLabel,
 			openRate,
 			clickRate,

@@ -82,20 +82,27 @@ function pausedCounts(): string | null {
 	);
 }
 
-function cancelledCounts({ sent = 0, audienceSize = 0, notSent }: CancelledHold): string {
-	const count = formatNumber(notSent.count);
-	if (!notSent.isComplete) {
-		return withMailInTransit(t(`${prefix}.cancelledCounting`, { sent: formatNumber(sent), count }));
+function cancelledCounts({ sent = 0, audienceSize, notSent }: CancelledHold): string {
+	const { count, isComplete } = notSent;
+	const numbers = { sent: formatNumber(sent), count: formatNumber(count) };
+	const inTransit = `${prefix}.cancelledInTransit`;
+	if (!isComplete) {
+		const key = count === 0 ? 'cancelledCounting' : 'cancelledCountsAtLeast';
+		return withMailInTransit(t(`${prefix}.${key}`, numbers), inTransit);
 	}
-	const numbers = { sent: formatNumber(sent), total: formatNumber(audienceSize), count };
-	return withMailInTransit(t(`${prefix}.cancelledCounts`, numbers, notSent.count));
+	const counts =
+		audienceSize === undefined
+			? t(`${prefix}.cancelledCountsOnly`, numbers, count)
+			: t(`${prefix}.cancelledCounts`, { ...numbers, total: formatNumber(audienceSize) }, count);
+	return withMailInTransit(counts, inTransit);
 }
 
-function withMailInTransit(counts: string): string {
+/** `key`: the sentence about mail a mail server has; with `AtLeast` appended, its floor. */
+function withMailInTransit(counts: string, key = `${prefix}.pausedInTransit`): string {
 	const mail = props.unsentMail;
 	if (!mail || mail.atMailServer === 0) return counts;
 	const atMailServer = t(
-		mail.isAtMailServerFloor ? `${prefix}.pausedInTransitAtLeast` : `${prefix}.pausedInTransit`,
+		mail.isAtMailServerFloor ? `${key}AtLeast` : key,
 		{ count: formatNumber(mail.atMailServer) },
 		mail.atMailServer
 	);
@@ -152,9 +159,7 @@ const copy = computed(() => {
 
 const isCancelled = computed(() => props.hold?.kind === 'cancelled');
 /** Cancelling names a number, so it waits until there is one. */
-const canCancel = computed(
-	() => waiting.value !== null && (waiting.value.count > 0 || !waiting.value.isFloor)
-);
+const canCancel = computed(() => waiting.value !== null && waiting.value.count > 0);
 const pausedAt = computed(() => (props.hold?.kind === 'paused' ? props.hold.pausedAt : null));
 /** Whether the workspace's account status is the cause, which the delivery hub shows. */
 const isSuspension = computed(

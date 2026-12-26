@@ -314,13 +314,13 @@ export const autoDeclareWinner = internalAction({
 		const metric = data.winnerCriteria === 'click_rate' ? 'clickRate' : 'openRate';
 		const winner: 'A' | 'B' = data.variantB[metric] > data.variantA[metric] ? 'B' : 'A';
 
-		await ctx.runMutation(internal.campaigns.abTestLifecycle.transition, {
+		const outcome = await ctx.runMutation(internal.campaigns.abTestLifecycle.transition, {
 			campaignId: args.campaignId,
 			input: { to: 'winner_selected', at: Date.now(), winner },
 			userId: 'system:auto_winner',
 		});
 
-		return { skipped: false, winner };
+		return outcome.ok ? { skipped: false, winner } : { skipped: true };
 	},
 });
 

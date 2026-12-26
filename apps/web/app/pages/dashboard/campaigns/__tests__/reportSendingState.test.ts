@@ -320,7 +320,7 @@ describe('campaign report while the send is still pending', () => {
 		await cancelRest();
 		expect(toasts).toEqual([
 			'The rest of the campaign is cancelled',
-			'Not cancelled: the campaign is no longer paused',
+			'Not cancelled: the campaign was resumed, or nobody is waiting any more',
 		]);
 	});
 

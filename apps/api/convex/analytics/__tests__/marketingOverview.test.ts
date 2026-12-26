@@ -181,6 +181,17 @@ describe('analytics.marketingOverview.get', () => {
 		const paused = await t.query(api.analytics.marketingOverview.get, {});
 		expect(paused.latest.map((c) => c.isPaused)).toEqual([true, undefined, undefined]);
 
+		// It is still `sending` while a mail server has mail, but there is no progress.
+		await t.run((ctx) =>
+			ctx.db.patch(overview.latest[0]!.id, {
+				sendPause: undefined,
+				sendCancel: { cancelledAt: Date.now(), cancelledBy: 'user_1' },
+			})
+		);
+		const [cancelled] = (await t.query(api.analytics.marketingOverview.get, {})).latest;
+		expect(cancelled).toMatchObject({ isSending: true, isRestCancelled: true });
+		expect(cancelled).not.toHaveProperty('progress');
+
 		// Comparison list: finished sends only, oldest first.
 		expect(overview.recent.campaigns.map((c) => c.name)).toEqual(['Old', 'Middle', 'Newest sent']);
 		expect(overview.recent.campaigns[2]!.openRate).toBeCloseTo(0.5, 6);
