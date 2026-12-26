@@ -13,7 +13,13 @@ import type { EmailBuilderMode } from '../../types';
 
 async function mountBuilder(mode: EmailBuilderMode) {
 	const wrapper = mount(EmailBuilder, {
-		props: { blocks: [], subject: 'Subject', name: 'Name', variables: [], config: { mode } },
+		props: {
+			blocks: [],
+			subject: 'Subject',
+			name: 'Name',
+			variables: [],
+			config: { mode, assetBaseUrl: undefined },
+		},
 		global: {
 			provide: { [EmailBuilderHandlersKey as symbol]: {} },
 			stubs: { PreviewPanel: true, FloatingBlockSidebar: true, KeyboardShortcutsDialog: true },
