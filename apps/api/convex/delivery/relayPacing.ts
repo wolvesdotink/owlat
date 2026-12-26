@@ -138,15 +138,13 @@ export const takeSlot = internalMutation({
 			config: slotConfig(maxPerSecond),
 			reserve: true,
 		};
-		// Asked before a campaign takes a slot of its own, which would be lost if the
-		// shared bucket then refused.
-		const room = await rateLimiter.check(ctx, 'relaySlot', shared);
-		if (!room.ok) return { kind: 'hold', retryAfterMs: room.retryAfter };
-
 		let waitMs = 0;
 		// Campaign mail takes a slot in its own, slower bucket first. That one keeps
 		// the shared bucket from filling up with campaign mail.
 		if (stream === 'campaign') {
+			// Asked first: the campaign slot would be lost if the shared bucket refused.
+			const room = await rateLimiter.check(ctx, 'relaySlot', shared);
+			if (!room.ok) return { kind: 'hold', retryAfterMs: room.retryAfter };
 			const slot = await rateLimiter.limit(ctx, 'relayCampaignSlot', {
 				...shared,
 				config: slotConfig(maxPerSecond * CAMPAIGN_SHARE),
