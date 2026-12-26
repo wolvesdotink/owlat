@@ -7,6 +7,7 @@ import {
 	exampleAsPreviewText,
 	type DataVariableExampleValue,
 } from '@owlat/shared/dataVariableExamples';
+import TestEmailLanguageSelect from './TestEmailLanguageSelect.vue';
 import { stableRowKey } from '~/utils/stableRowKey';
 import {
 	CircleCheckIcon,
@@ -37,6 +38,9 @@ interface Props {
 	/** The author's own text/plain body ('' sends the generated one). */
 	plainTextOverride?: string;
 	templateId?: Id<'emailTemplates'> | null;
+	/** The languages the email has, its default included; a second one shows the picker. */
+	languages?: string[];
+	defaultLanguage?: string;
 	variables?: Array<{ key: string; label?: string }>;
 	/** Values set in the editor's preview, by variable: what the form starts from. */
 	variableValues?: Record<string, string>;
@@ -59,6 +63,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
 	// Without this, Vue turns an omitted boolean prop into `false`, a choice.
 	isLightOnly: undefined,
+	languages: () => [],
+	defaultLanguage: 'en',
 	variables: () => [],
 	variableValues: () => ({}),
 	dataVariableSchema: () => [],
@@ -84,6 +90,8 @@ const sampleData = ref<Record<string, string>>({
 	email: '',
 });
 const dataVariableValues = ref<Record<string, string>>({});
+/** The translation to test; undefined is the default version. */
+const language = ref<string | undefined>(undefined);
 
 // Sending state
 const isSending = ref(false);
@@ -187,6 +195,7 @@ const handleSend = async () => {
 			previewText: props.previewText,
 			isLightOnly: props.isLightOnly,
 			plainTextOverride: props.plainTextOverride,
+			language: language.value,
 			testEmails: validEmails,
 			fromEmail: fromEmail.value,
 			fromName: fromName.value || undefined,
@@ -234,6 +243,7 @@ watch(
 	(isOpen) => {
 		if (isOpen) {
 			testEmails.value = [{ address: '' }];
+			language.value = undefined;
 			const { firstName, lastName, email, ...vars } = props.variableValues;
 			sampleData.value = {
 				firstName: firstName || 'Test',
@@ -363,6 +373,13 @@ watch(
 					{{ t('components.sendTestEmailModal.addAnother') }}
 				</button>
 			</div>
+
+			<TestEmailLanguageSelect
+				v-model="language"
+				:languages="languages"
+				:default-language="defaultLanguage"
+				:disabled="isSending"
+			/>
 
 			<!-- Sample data for personalization -->
 			<div

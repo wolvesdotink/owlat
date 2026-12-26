@@ -129,4 +129,48 @@ describe('SendTestEmailModal', () => {
 			}),
 		]);
 	});
+
+	describe('language', () => {
+		async function openWith(props: { languages?: string[]; defaultLanguage?: string }) {
+			const wrapper = mount(SendTestEmailModal, {
+				props: { open: false, blocks: [], subject: 'Hello', ...props },
+				global: { plugins: [createTestI18n()], stubs },
+			});
+			await wrapper.setProps({ open: true });
+			await wrapper.get('input[type="email"]').setValue('dev@owlat.app');
+			const send = async () => {
+				const button = wrapper.findAll('button').find((b) => b.text().includes('Queue test'));
+				await button!.trigger('click');
+				return (action.mock.lastCall as unknown as [string, Record<string, unknown>])[1];
+			};
+			return { wrapper, send };
+		}
+
+		it('sends the translation that was picked, and starts at the default again', async () => {
+			const { wrapper, send } = await openWith({
+				languages: ['de', 'en', 'fr'],
+				defaultLanguage: 'de',
+			});
+			const select = wrapper.get('select');
+			expect(select.findAll('option').map((o) => o.text())).toEqual([
+				'Default (German (Deutsch))',
+				'English',
+				'French (Français)',
+			]);
+			expect((await send())['language']).toBeUndefined();
+
+			await select.setValue('fr');
+			expect((await send())['language']).toBe('fr');
+
+			await wrapper.setProps({ open: false });
+			await wrapper.setProps({ open: true });
+			expect(wrapper.get('select').element.selectedIndex).toBe(0);
+		});
+
+		it.each([[undefined], [[]], [['en']]])('is not asked with languages %j', async (languages) => {
+			const { wrapper, send } = await openWith({ languages, defaultLanguage: 'en' });
+			expect(wrapper.find('select').exists()).toBe(false);
+			expect((await send())['language']).toBeUndefined();
+		});
+	});
 });

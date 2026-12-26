@@ -346,7 +346,7 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 				:email-diff="previewEmailDiff"
 				:diff-available="previewHtmlChanged"
 				:render-options="panelRenderOptions"
-				:show-send-test="!isCompose"
+				:show-send-test="!isCompose && props.config?.showSendTest !== false"
 				@update:render-options="renderOptions = $event"
 				@update:dark-mode="handlePreviewDarkMode"
 				@update:diff-requested="previewDiffRequested = $event"

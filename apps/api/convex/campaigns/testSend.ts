@@ -226,6 +226,8 @@ export const sendTestEmailFromTemplate = authedAction({
 		isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 		// The author's own text/plain body; omitted or empty, the generated one.
 		plainTextOverride: v.optional(v.string()),
+		// Omitted, the email's default language.
+		language: v.optional(v.string()),
 		testEmails: v.array(v.string()),
 		fromEmail: v.string(),
 		fromName: v.optional(v.string()),
@@ -281,6 +283,7 @@ export const sendTestEmailFromTemplate = authedAction({
 			previewText: args.previewText,
 			isLightOnly: args.isLightOnly,
 			plainTextOverride: args.plainTextOverride,
+			language: args.language,
 		});
 		const template = {
 			subject: content.subject,
@@ -305,7 +308,8 @@ export const sendTestEmailFromTemplate = authedAction({
 				...(content.isMarketing ? await marketingPreview(ctx, content.language) : {}),
 			});
 		}
-		const personalizedSubject = `[TEST] ${composed.subject}`;
+		const langSuffix = content.isTranslation ? ` (${content.language?.toUpperCase()})` : '';
+		const personalizedSubject = `[TEST${langSuffix}] ${composed.subject}`;
 
 		// COMMIT. One queued test Send per recipient, behind the sender,
 		// rate-limit and member-inbox gates (a non-member recipient refuses the

@@ -12,6 +12,8 @@ import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjec
 import { CircleWarningIcon, ShieldWarningIcon } from '@coolicons/vue';
 
 const { t } = useI18n();
+// The server takes a test of the canvas from the people who may save it.
+const { can } = usePermissions();
 
 useHead({ title: () => t('dashboard.send.transactional.detail.edit.pageTitle') });
 
@@ -334,6 +336,7 @@ const handleTranslations = () => {
 						brand,
 						showMandatoryUnsubscribeFooter: showUnsubscribe,
 						senderAddress,
+						showSendTest: can('templates:manage'),
 					}"
 					:language="email?.defaultLanguage"
 					:is-saving="isSaving"
@@ -447,6 +450,8 @@ const handleTranslations = () => {
 			:subject="subject"
 			:variables="variables"
 			:data-variable-schema="dataVariables"
+			:languages="email?.supportedLanguages"
+			:default-language="email?.defaultLanguage"
 			:sender="testSender"
 			:transactional-email-id="emailId"
 		/>

@@ -569,6 +569,26 @@ describe('keep my version merges field by field', () => {
 	});
 });
 
+describe('the test send of the editor pages', () => {
+	const sources = ['emails', 'transactional', 'blocks'].map((kind) => {
+		const path = join(dirname(fileURLToPath(import.meta.url)), '../../pages/dashboard/send');
+		return [kind, readFileSync(join(path, kind, '[id]', 'edit.vue'), 'utf8')] as const;
+	});
+
+	it.each(sources)('%s: is offered to those the server takes one from', (_kind, source) => {
+		expect(source).toContain("showSendTest: can('templates:manage')");
+	});
+
+	it.each(sources.filter(([kind]) => kind !== 'blocks'))(
+		'%s: can be sent in each language of the email',
+		(_kind, source) => {
+			const dialog = /<LazySendTestEmailModal\b[^>]*>/s.exec(source)?.[0] ?? '';
+			expect(dialog).toMatch(/:languages="\w+\?\.supportedLanguages"/);
+			expect(dialog).toMatch(/:default-language="\w+\?\.defaultLanguage"/);
+		}
+	);
+});
+
 describe('the email editor pages', () => {
 	// The pages are too heavy to mount here; pin the wiring the tests above
 	// exercise. `@save="save"` (a rejecting handler) is what swapped the editor

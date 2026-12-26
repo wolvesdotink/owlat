@@ -15,6 +15,8 @@ import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjec
 import { ArrowLeftIcon, CircleWarningIcon, ListChecklistIcon, TranslateIcon } from '@coolicons/vue';
 
 const { t } = useI18n();
+// The server takes a test of the canvas from the people who may save it.
+const { can } = usePermissions();
 
 useHead({ title: () => t('dashboard.send.emails.detail.edit.pageTitle') });
 
@@ -344,6 +346,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							senderAddress,
 							showViewInBrowser: isEnabled('campaigns.archive'),
 							showSettings: true,
+							showSendTest: can('templates:manage'),
 						}"
 						:language="template?.defaultLanguage"
 						:preview-text="template?.previewText"
@@ -479,6 +482,8 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 			:variable-values="testVariableValues"
 			:subject="subject"
 			:template-id="templateId"
+			:languages="template?.supportedLanguages"
+			:default-language="template?.defaultLanguage"
 			:variables="variables"
 		/>
 	</div>
