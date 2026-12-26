@@ -29,11 +29,14 @@ export type SendStatus =
 	| 'opened'
 	| 'clicked'
 	| 'bounced'
-	| 'complained';
+	| 'complained'
+	| 'cancelled';
 
 export type TransitionInput =
 	| { to: 'sent'; at: number; providerMessageId: string; providerType?: string }
 	| { to: 'failed'; at: number; errorMessage: string; errorCode: string }
+	// Campaign sends only: withdrawn before any transport had it.
+	| { to: 'cancelled'; at: number }
 	| { to: 'delivered'; at: number }
 	// `agent` is the coarse client class of a pixel fetch (see
 	// `delivery/automatedOpens.ts`); absent for provider-reported opens.

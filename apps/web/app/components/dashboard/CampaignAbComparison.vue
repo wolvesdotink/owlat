@@ -19,6 +19,8 @@ type AbStats = NonNullable<FunctionReturnType<typeof api.campaigns.abTest.getABT
 const props = defineProps<{
 	stats: AbStats;
 	isSelectingWinner: boolean;
+	/** Nobody is left to get the winner, so there is none to pick. */
+	isRestCancelled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -55,6 +57,7 @@ const showManualPicker = computed(
 	() =>
 		props.stats.config?.winnerCriteria === 'manual' &&
 		!props.stats.winner &&
+		!props.isRestCancelled &&
 		props.stats.status === 'testing'
 );
 
@@ -121,7 +124,7 @@ const variants = computed(() => [
 				{{ t('components.dashboard.campaignAbComparison.winnerChip', { variant: stats.winner }) }}
 			</span>
 			<span
-				v-else-if="stats.status === 'testing'"
+				v-else-if="stats.status === 'testing' && !isRestCancelled"
 				class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-warning/10 text-warning"
 				data-testid="ab-testing-chip"
 			>

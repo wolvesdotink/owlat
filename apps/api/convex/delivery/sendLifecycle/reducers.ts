@@ -75,7 +75,7 @@ export { reduceBounced, reduceComplained } from './feedbackReducers';
 // lifecycle core (`lib/lifecycle.ts`); the reducers below stay here.
 
 const SEND_EDGE_SPEC: LifecycleEdgeSpec<SendStatus> = {
-	queued: ['sent', 'failed'],
+	queued: ['sent', 'failed', 'cancelled'],
 	sent: ['failed', 'delivered', 'opened', 'clicked', 'bounced', 'complained'],
 	failed: [],
 	delivered: ['opened', 'clicked', 'bounced', 'complained'],
@@ -83,6 +83,7 @@ const SEND_EDGE_SPEC: LifecycleEdgeSpec<SendStatus> = {
 	clicked: ['bounced', 'complained'],
 	bounced: [],
 	complained: [],
+	cancelled: [],
 };
 
 export const SEND_LIFECYCLE = defineLifecycle<SendStatus>(SEND_EDGE_SPEC, {
@@ -294,6 +295,27 @@ export function reduceFailed(
 		applied: 'transitioned',
 		from,
 		to: 'failed',
+	};
+}
+
+/**
+ * Mail withdrawn because a person cancelled the rest of its campaign. Nobody
+ * failed: no failure is counted, and no `email.failed` goes out.
+ */
+export function reduceCancelled(
+	send: EmailSendDoc,
+	args: Extract<TransitionInput, { to: 'cancelled' }>
+): ReducerResult {
+	const from = send.status;
+	if (from === 'cancelled') {
+		return { patch: {}, effects: [], applied: 'duplicate', from, to: 'cancelled' };
+	}
+	return {
+		patch: { status: 'cancelled', cancelledAt: args.at },
+		effects: [{ kind: 'campaign_stats_cancelled', campaignId: send.campaignId }],
+		applied: 'transitioned',
+		from,
+		to: 'cancelled',
 	};
 }
 

@@ -107,6 +107,10 @@ export const enqueueCampaignEmails = internalMutation({
 		...campaignEnqueueEnvelopeFields,
 	},
 	handler: async (ctx, args) => {
+		// The chunk can be due hours after its rows were written. Once the rest of
+		// the campaign is cancelled, its rows are withdrawn (`campaigns/cancelledSends.ts`).
+		if ((await ctx.db.get(args.campaignId))?.sendCancel) return;
+
 		// The experiment record: one assignment row per recipient,
 		// written BEFORE any dispatch and inside THIS transaction, so the record
 		// and the sends commit or roll back together. Never throws: an

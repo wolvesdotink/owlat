@@ -31,7 +31,8 @@ function computeAbVariantStats(sends: ReadonlyArray<Doc<'emailSends'>>): {
 	openRate: number;
 	clickRate: number;
 } {
-	const sent = sends.length;
+	// The mail of a cancelled rest was never sent.
+	const sent = sends.filter((s) => s.status !== 'cancelled').length;
 	let delivered = 0;
 	let opened = 0;
 	let clicked = 0;
@@ -231,6 +232,9 @@ export const declareABTestWinner = campaignsMutation({
 		if (campaign.abTestStatus !== 'testing') {
 			throwInvalidState('A/B test is not in testing phase');
 		}
+		if (campaign.sendCancel) {
+			throwInvalidState('The rest of the campaign was cancelled, so there is no winner to send');
+		}
 
 		if (await isTestGroupUnfinished(ctx, campaign)) {
 			throwInvalidState(
@@ -259,6 +263,8 @@ export const getAbTestWinnerInputs = internalQuery({
 	handler: async (ctx, args) => {
 		const campaign = await ctx.db.get(args.campaignId);
 		if (!campaign || !campaign.isABTest) return null;
+		// Nobody is left to get the winner once the rest was cancelled.
+		if (campaign.sendCancel) return null;
 
 		// Shared bounded load + reduce (same index, limit, and stat math as
 		// getABTestStats) so the winner decision can't drift from the report.
@@ -308,13 +314,13 @@ export const autoDeclareWinner = internalAction({
 		const metric = data.winnerCriteria === 'click_rate' ? 'clickRate' : 'openRate';
 		const winner: 'A' | 'B' = data.variantB[metric] > data.variantA[metric] ? 'B' : 'A';
 
-		await ctx.runMutation(internal.campaigns.abTestLifecycle.transition, {
+		const outcome = await ctx.runMutation(internal.campaigns.abTestLifecycle.transition, {
 			campaignId: args.campaignId,
 			input: { to: 'winner_selected', at: Date.now(), winner },
 			userId: 'system:auto_winner',
 		});
 
-		return { skipped: false, winner };
+		return outcome.ok ? { skipped: false, winner } : { skipped: true };
 	},
 });
 

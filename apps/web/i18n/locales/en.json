@@ -1418,7 +1418,26 @@
 				"pausedCountsAtLeast": "{sent} sent, at least {waiting} waiting.",
 				"pausedCounting": "{sent} sent. Counting how many are waiting.",
 				"pausedInTransit": "{count} more is already at the mail server. | {count} more are already at the mail server.",
-				"pausedInTransitAtLeast": "At least {count} more are already at the mail server."
+				"pausedInTransitAtLeast": "At least {count} more are already at the mail server.",
+				"titleCancelled": "The rest was cancelled",
+				"cancelledCounts": "Sent to {sent} of {total} people. {count} person did not get it. | Sent to {sent} of {total} people. {count} people did not get it.",
+				"cancelledCounting": "Sent to {sent} people. Counting how many did not get it.",
+				"cancelledBy": "Cancelled by {name} on {date}",
+				"cancelledOn": "Cancelled on {date}",
+				"cancelRest": {
+					"action": "Cancel the rest",
+					"title": "Cancel the rest of this campaign?",
+					"body": "{count} person who is waiting for this mail will not get it. You cannot undo this or resume the campaign afterwards. | {count} people who are waiting for this mail will not get it. You cannot undo this or resume the campaign afterwards.",
+					"bodyAtLeast": "At least {count} people who are waiting for this mail will not get it. The exact number is still being counted. You cannot undo this or resume the campaign afterwards.",
+					"keep": "Keep it paused",
+					"operation": "Cancel the rest of a campaign",
+					"done": "The rest of the campaign is cancelled",
+					"notPaused": "Not cancelled: the campaign was resumed, or nobody is waiting any more"
+				},
+				"cancelledCountsAtLeast": "Sent to {sent} people. At least {count} did not get it. The rest is still being counted.",
+				"cancelledCountsOnly": "Sent to {sent} people. {count} person did not get it. | Sent to {sent} people. {count} people did not get it.",
+				"cancelledInTransit": "{count} more is already at the mail server and still goes out. | {count} more are already at the mail server and still go out.",
+				"cancelledInTransitAtLeast": "At least {count} more are already at the mail server and still go out."
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "at least {total}",
@@ -1477,7 +1496,8 @@
 						"atLeast": "Day {day} of at least {totalDays}",
 						"moreThan": "Day {day} of more than {totalDays}"
 					},
-					"pausedManual": "Paused on {at}"
+					"pausedManual": "Since {at}",
+					"restCancelled": "On {at}"
 				},
 				"moreActions": "More actions",
 				"openCampaign": "Open {name}",
@@ -3004,7 +3024,8 @@
 					"failed": "Failed",
 					"opened": "Opened",
 					"queued": "Queued",
-					"sent": "Sent"
+					"sent": "Sent",
+					"cancelled": "Cancelled"
 				},
 				"notReached": "Not yet reached",
 				"opensTotal": "{count} opens total",
@@ -3077,7 +3098,8 @@
 					"delivered": "Delivered",
 					"opened": "Opened",
 					"queued": "Queued",
-					"sent": "Sent"
+					"sent": "Sent",
+					"cancelled": "Cancelled"
 				}
 			}
 		},
@@ -12783,7 +12805,8 @@
 						"draft": "Draft",
 						"scheduled": "Scheduled",
 						"sending": "Sending",
-						"paused": "Paused"
+						"paused": "Paused",
+						"restCancelled": "Rest cancelled"
 					},
 					"tabs": {
 						"bounced": "Bounced ({count})",

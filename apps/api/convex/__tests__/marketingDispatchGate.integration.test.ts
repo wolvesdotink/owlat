@@ -28,6 +28,7 @@ import {
 	createTestTopic,
 } from './factories';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
+import { summarizeCampaignStats } from '../campaigns/statShards';
 
 const modules = import.meta.glob('../**/*.*s');
 
@@ -314,6 +315,76 @@ describe('worker — marketing dispatch gate', () => {
 			});
 			expect(await dispatch()).toMatchObject({ kind: 'suppressed' });
 			expect(fetchSpy).not.toHaveBeenCalled();
+		});
+
+		it('whose rest a person cancelled is withdrawn, not failed, even to a blocked address', async () => {
+			const t = convexTest(schema, modules);
+			const seed = await seedQueuedCampaignSend(t, ({ segmentId }) => ({
+				kind: 'segment',
+				segmentId,
+			}));
+			await t.run(async (ctx) => {
+				await ctx.db.patch(seed.contactId, { unsubscribedAt: Date.now() });
+				await ctx.db.patch(seed.campaignId, {
+					sendCancel: { cancelledAt: Date.now(), cancelledBy: 'test-user' },
+				});
+			});
+			const returnValue = await t.action(internal.delivery.worker.sendSingleEmail, {
+				envelopeInput: campaignEnvelope(seed),
+			});
+			expect(returnValue).toEqual({ kind: 'suppressed', reason: 'campaign_cancelled' });
+			const complete = () =>
+				t.mutation(internal.delivery.sendCompletion.completeSend, {
+					workId: 'test-work-id' as never,
+					result: { kind: 'success', returnValue },
+					context: { sendRef: { kind: 'campaign' as const, id: seed.emailSendId } },
+				});
+			await complete();
+			await complete();
+
+			const { send, counted } = await t.run(async (ctx) => ({
+				send: await ctx.db.get(seed.emailSendId),
+				counted: await summarizeCampaignStats(ctx.db, seed.campaignId),
+			}));
+			expect(send).toMatchObject({ status: 'cancelled', cancelledAt: expect.any(Number) });
+			expect(counted).toMatchObject({ statsCancelled: 1, statsFailed: 0 });
+		});
+
+		it('of a cancelled campaign that the mail server may have waits for its events', async () => {
+			const t = convexTest(schema, modules);
+			const seed = await seedQueuedCampaignSend(t, ({ segmentId }) => ({
+				kind: 'segment',
+				segmentId,
+			}));
+			await t.run((ctx) =>
+				ctx.db.patch(seed.campaignId, {
+					sendCancel: { cancelledAt: Date.now(), cancelledBy: 'test-user' },
+				})
+			);
+			const retryState = {
+				attempt: 1,
+				startedAt: Date.now(),
+				idempotencyKey: 'key-1',
+				acceptanceReconciliation: true,
+			};
+			const returnValue = await t.action(internal.delivery.worker.sendSingleEmail, {
+				envelopeInput: campaignEnvelope(seed),
+				retryState,
+			});
+			expect(returnValue).toMatchObject({ kind: 'awaitingFeedback', retryState });
+			await t.mutation(internal.delivery.sendCompletion.completeSend, {
+				workId: 'test-work-id' as never,
+				result: { kind: 'success', returnValue },
+				context: { sendRef: { kind: 'campaign' as const, id: seed.emailSendId } },
+			});
+			const send = () => t.run((ctx) => ctx.db.get(seed.emailSendId));
+			expect((await send())?.status).toBe('queued');
+			// The answer that was lost: the mail server did deliver it.
+			await t.mutation(internal.delivery.sendLifecycle.transition, {
+				send: { kind: 'campaign', id: seed.emailSendId },
+				transition: { to: 'sent', at: Date.now(), providerMessageId: 'key-1' },
+			});
+			expect((await send())?.status).toBe('sent');
 		});
 
 		it('to a topic is recorded as a non-delivery with code RECIPIENT_LEFT_TOPIC', async () => {

@@ -19,6 +19,7 @@ import {
 } from '../_utils/errors';
 import { insertDraftCampaign } from '../campaigns/campaigns';
 import { activeSendPause } from '../campaigns/pauseGuard';
+import { cancelledRest } from '../campaigns/unsentMail';
 import { softDeleteCampaign } from '../campaigns/deletion';
 import {
 	isCampaignSenderAllowed,
@@ -43,6 +44,7 @@ function audienceOf(audience: Doc<'campaigns'>['audience']): Campaign['audience'
 
 function toCampaign(row: Doc<'campaigns'>): Campaign {
 	const pause = activeSendPause(row);
+	const rest = cancelledRest(row, undefined);
 	return {
 		id: row._id,
 		name: row.name,
@@ -53,6 +55,12 @@ function toCampaign(row: Doc<'campaigns'>): Campaign {
 			sent: pause.sent,
 			count: pause.count,
 		},
+		restCancelled: row.sendCancel
+			? {
+					cancelledAt: iso(row.sendCancel.cancelledAt),
+					notSent: rest?.isComplete ? rest.count : null,
+				}
+			: null,
 		templateId: row.emailTemplateId ?? null,
 		// The app stores a cleared text field as an empty string.
 		subject: row.subject || null,
