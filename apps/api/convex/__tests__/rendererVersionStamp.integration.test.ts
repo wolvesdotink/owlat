@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 35 since inline styles with !important have a copy without it', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(35);
+	it('is 36 since long words break in tables, menus and accordions', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(36);
 	});
 });
 

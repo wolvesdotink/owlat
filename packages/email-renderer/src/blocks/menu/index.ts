@@ -21,6 +21,7 @@ import {
 	checkedToggleSupport,
 } from '../../helpers/interactive';
 import { px } from '../../helpers/padding';
+import { longWordStyles } from '../../helpers/text';
 import { notMso, openLayoutTable } from '../../outlook';
 import { checkShape, isString, isArray, isObject, isOneOf } from '../../helpers/validation';
 
@@ -45,7 +46,8 @@ const HAMBURGER_RULES =
 export const renderMenuContent = (
 	content: MenuBlockContent,
 	ctx: RenderContext,
-	blockId: string
+	blockId: string,
+	width: number
 ): string => {
 	if (!content.items || content.items.length === 0) return '';
 
@@ -77,8 +79,9 @@ export const renderMenuContent = (
 			}
 			const paddingStyle = `padding:0 ${halfSpacing}px`;
 			const safeUrl = escapeAttr(sanitizeUrl(item.url));
+			const breaks = longWordStyles(String(item.label), fontSize, width).join(';');
 			parts.push(
-				`<td style="${paddingStyle}"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">${escapeHtml(item.label)}</a></td>`
+				`<td style="${paddingStyle}"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}${breaks}">${escapeHtml(item.label)}</a></td>`
 			);
 			return parts.join('');
 		})
@@ -119,7 +122,7 @@ export const menuModule: BlockModule<'menu'> = {
 		}
 	},
 
-	html({ block, content, ctx }) {
+	html({ block, content, ctx, width }) {
 		const transformed = ctx.linkTransform
 			? {
 					...content,
@@ -129,7 +132,7 @@ export const menuModule: BlockModule<'menu'> = {
 					})),
 				}
 			: content;
-		return renderMenuContent(transformed, ctx, block.id);
+		return renderMenuContent(transformed, ctx, block.id, width);
 	},
 
 	plaintext({ content }) {

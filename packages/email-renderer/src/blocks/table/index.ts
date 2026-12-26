@@ -18,7 +18,7 @@ import {
 import type { BlockModule, Placement } from '../_module';
 import type { RenderContext } from '../../types';
 import { escapeHtml, escapeAttr, escapeCss } from '../../sanitize';
-import { stripHtml } from '../../helpers/text';
+import { longWordStyles, stripHtml } from '../../helpers/text';
 import { px } from '../../helpers/padding';
 import { ownBackground } from '../../helpers/table';
 import {
@@ -32,6 +32,9 @@ import {
 import { mobileRules } from '../../helpers/clientSupport';
 
 const TABLE_ALIGNS = ['left', 'center', 'right'] as const;
+
+/** Cells set no font size, so they have the one every client starts from. */
+const CELL_FONT_SIZE = 16;
 
 /** The table's own class in stack mode, which scopes every stacking rule to it. */
 const STACK_CLASS = 'owlat-table-stack';
@@ -109,7 +112,11 @@ const stackLabel = (header: string | undefined): string =>
 		? `<span class="owlat-stack-label" style="display:none;mso-hide:all;font-weight:700">${escapeHtml(header)}</span>`
 		: '';
 
-const renderTableContent = (content: TableBlockContent, ctx: RenderContext): string => {
+const renderTableContent = (
+	content: TableBlockContent,
+	ctx: RenderContext,
+	width: number
+): string => {
 	const cellPadding = px(content.cellPadding, 8);
 	const textAlign = escapeCss(content.textAlign || 'left');
 	const borderColor = escapeCss(content.borderColor || '#e0e0e0');
@@ -127,13 +134,19 @@ const renderTableContent = (content: TableBlockContent, ctx: RenderContext): str
 		responsiveMode === 'hide-columns' && !!content.hideOnMobileColumns?.includes(colIdx);
 	const hideClass = (colIdx: number) => hidesColumn(colIdx) && 'owlat-hide-col';
 	const alignOf = (colIdx: number) => escapeCss(columns?.[colIdx]?.textAlign) || textAlign;
+	// Measured against the whole table, because a column takes room from the
+	// others for a word before it has to break it.
+	const breaks = (text: string, fontSize = CELL_FONT_SIZE): string =>
+		longWordStyles(String(text), fontSize, width)
+			.map((style) => `;${style}`)
+			.join('');
 	const headerClasses = ownBackground(headerBg);
 	const headerStyle = (colIdx: number) =>
 		`${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};background-color:${headerBg};color:${headerColor};font-family:inherit;font-weight:700`;
 
 	// The dark styles recolour a span, but no caption.
 	const captionHtml = content.captionText
-		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666"><span>${escapeHtml(content.captionText)}</span></caption>`
+		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666${breaks(content.captionText, 14)}"><span>${escapeHtml(content.captionText)}</span></caption>`
 		: '';
 
 	let colgroupHtml = '';
@@ -151,7 +164,7 @@ const renderTableContent = (content: TableBlockContent, ctx: RenderContext): str
 	const headerCells = content.headers
 		.map(
 			(h, colIdx) =>
-				`<th scope="col"${classAttr([hideClass(colIdx), headerClasses])} style="${headerStyle(colIdx)}">${escapeHtml(h)}</th>`
+				`<th scope="col"${classAttr([hideClass(colIdx), headerClasses])} style="${headerStyle(colIdx)}${breaks(h)}">${escapeHtml(h)}</th>`
 		)
 		.join('');
 	// nosemgrep -- headerCells already escapeHtml()'s each header's text; the rest is computed style markup. This module IS the HTML renderer.
@@ -203,7 +216,7 @@ const renderTableContent = (content: TableBlockContent, ctx: RenderContext): str
 			]);
 			// A merged cell belongs to several columns, so no single name fits it.
 			const label = stacks && spanned === 1 ? stackLabel(content.headers[column]) : '';
-			return `<td${colSpan}${rowSpan}${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${align};${bg}${fw}font-family:inherit">${label}${escapeHtml(cell.content)}</td>`;
+			return `<td${colSpan}${rowSpan}${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${align};${bg}${fw}font-family:inherit${breaks(cell.content)}">${label}${escapeHtml(cell.content)}</td>`;
 		});
 	} else {
 		bodyHtml = renderBody(content.rows, (cell, _rowIdx, colIdx, striped) => {
@@ -213,7 +226,7 @@ const renderTableContent = (content: TableBlockContent, ctx: RenderContext): str
 				stripeClass(striped),
 			]);
 			const label = stacks ? stackLabel(content.headers[colIdx]) : '';
-			return `<td${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};${stripeStyle(striped)}font-family:inherit">${label}${escapeHtml(cell)}</td>`;
+			return `<td${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};${stripeStyle(striped)}font-family:inherit${breaks(cell)}">${label}${escapeHtml(cell)}</td>`;
 		});
 	}
 
@@ -231,7 +244,7 @@ const renderTableContent = (content: TableBlockContent, ctx: RenderContext): str
 				]);
 				// The first cell names the footer row ("Total"), not a value of its column.
 				const label = stacks && colIdx > 0 ? stackLabel(content.headers[colIdx]) : '';
-				return `<td${classes} style="${headerStyle(colIdx)}">${label}${escapeHtml(cell)}</td>`;
+				return `<td${classes} style="${headerStyle(colIdx)}${breaks(cell)}">${label}${escapeHtml(cell)}</td>`;
 			})
 			.join('');
 		footerHtml = `<tfoot><tr>${footerCells}</tr></tfoot>`;
@@ -251,8 +264,8 @@ export const tableModule: BlockModule<'table'> = {
 	type: 'table',
 	placements: ['root'] as readonly Placement[],
 
-	html({ content, ctx }) {
-		return renderTableContent(content, ctx);
+	html({ content, ctx, width }) {
+		return renderTableContent(content, ctx, width);
 	},
 
 	plaintext({ content }) {

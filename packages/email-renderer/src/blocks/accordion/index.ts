@@ -20,6 +20,7 @@ import {
 import { innerWidth } from '../../helpers/contentWidth';
 import { coveringCellClass, ownBackground } from '../../helpers/table';
 import { px } from '../../helpers/padding';
+import { longWordStyles } from '../../helpers/text';
 import { notMso, openLayoutTable } from '../../outlook';
 import { checkShape, isString, isArray, isObject } from '../../helpers/validation';
 
@@ -81,6 +82,11 @@ export const accordionModule: BlockModule<'accordion'> = {
 				const inputName = content.allowMultiple ? `owlat-acc-${sectionId}` : radioGroupName;
 				const checkedAttr = isInitiallyExpanded ? ' checked' : '';
 
+				// The header has the same border and padding as the items.
+				const breaks = longWordStyles(String(section.title), headerFontSize, itemWidth)
+					.map((style) => `;${style}`)
+					.join('');
+
 				const childHtml = section.items
 					.map((item) => walk(itemToBlock(item), itemWidth, 'container'))
 					.filter(Boolean)
@@ -95,7 +101,7 @@ export const accordionModule: BlockModule<'accordion'> = {
 					`<div style="border-bottom:1px solid ${sectionBorder}">` +
 					input +
 					`${openLayoutTable()}<tr><td${headerClass} style="background-color:${headerBg};padding:0;mso-padding-alt:12px 16px">` +
-					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily}">` +
+					`<label for="owlat-acc-${sectionId}" style="display:block;padding:12px 16px;color:${headerColor};font-size:${headerFontSize}px;font-family:${headerFontFamily}${breaks}">` +
 					notMso(
 						`<span class="owlat-acc-icon" aria-hidden="true" style="display:none;float:${arrowSide};color:${iconColor};font-size:20px;line-height:${headerFontSize}px">&#9660;</span>`
 					) +
