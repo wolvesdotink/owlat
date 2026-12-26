@@ -10,7 +10,6 @@
  * adding a registry entry is a compile error.
  */
 
-import { brandFooterTextHtml, POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import { escapeHtml, htmlToPlainText } from '@owlat/shared/html';
 import {
 	preheaderTextHtml,
@@ -18,13 +17,17 @@ import {
 	withoutMobileOnlyHtml,
 	withVisiblePreview,
 } from '@owlat/email-renderer/preheader';
+import {
+	footerText,
+	htmlPrintsAddress,
+	textPrintsAddress,
+} from '@owlat/email-renderer/send-footer';
 
 import { composeArchiveSnapshot } from './archive_snapshot';
 import { composeAutomation } from './automation';
 import { composeCampaign } from './campaign';
 import { composeTest } from './test';
 import { composeTransactional } from './transactional';
-import { addressLines, footerText } from './footer';
 import {
 	automationVariables,
 	personalize,
@@ -108,7 +111,6 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 			: personalize(stored, bodyVariablesFor(input), { escape: 'plain' })
 		: htmlTextPart(composed.html);
 	const config = composed.transformConfig;
-	const lines = addressLines(config?.senderAddress);
 	const text =
 		config?.unsubscribeUrl && config.preferenceUrl
 			? `${body.trimEnd()}\n\n${footerText({
@@ -117,21 +119,17 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 					language: config.footerLanguage,
 					// Decided on the text part itself: an author-written text body may
 					// leave out the address the html block prints.
-					senderAddress: printsEveryLine(body, lines) ? undefined : config.senderAddress,
+					senderAddress: textPrintsAddress(body, config.senderAddress)
+						? undefined
+						: config.senderAddress,
 				})}`
 			: body;
-	// Compared on the rendered text, so bold or a link inside an address line
-	// still counts as printing it. One only phones show does not count.
-	const shown = withoutMobileOnlyHtml(composed.html);
-	const htmlPrintsAddress =
-		(POSTAL_ADDRESS_BLOCK_RE.test(shown) &&
-			printsEveryLine(htmlToPlainText(shown, { preserveBreaks: true }), lines)) ||
-		printsUnmarkedFooterBlock(shown, config?.senderAddress);
 	const html = withHeadMarkup(
 		withSubjectTitle(composed.html, personalizeSubject(input)),
 		input.kind === 'campaign' || input.kind === 'test' ? input.gmailPromotionMarkup : undefined
 	);
-	if (!config || !htmlPrintsAddress) return { ...composed, html, text };
+	if (!config || !htmlPrintsAddress(composed.html, config.senderAddress))
+		return { ...composed, html, text };
 	const { senderAddress: _printedByTheBody, ...transformConfig } = config;
 	return { ...composed, html, transformConfig, text };
 }
@@ -188,66 +186,6 @@ function htmlTextPart(html: string): string {
 		toText(body) ||
 		htmlToPlainText(preheaderTextHtml(html) ?? '')
 	);
-}
-
-/**
- * A rendered element carrying the postal-address marker. Anchored on a tag so
- * the attribute name written as text in the body does not count. Authors cannot
- * set the attribute themselves: the text and raw-HTML sanitizers drop it, so
- * only the renderer's brand kit footer block emits it.
- */
-const POSTAL_ADDRESS_BLOCK_RE = new RegExp(
-	`<[a-z][^>]*\\s${POSTAL_ADDRESS_BLOCK_ATTRIBUTE}(?=[\\s=/>])`,
-	'i'
-);
-
-/**
- * Whether the body holds a brand kit footer block saved before the block
- * carried the marker: an element whose whole content is the html the builder
- * inserts for this sender's name and address, byte for byte. The sender
- * address is `name\naddress` or the address alone, so both shapes are tried.
- * A block whose address was edited, or that shows an older address, does not
- * match, and the footer prints the address as before.
- */
-function printsUnmarkedFooterBlock(html: string, senderAddress: string | undefined): boolean {
-	if (!senderAddress) return false;
-	const newline = senderAddress.indexOf('\n');
-	const shapes = [brandFooterTextHtml('', senderAddress)];
-	if (newline > 0) {
-		shapes.push(
-			brandFooterTextHtml(senderAddress.slice(0, newline), senderAddress.slice(newline + 1))
-		);
-	}
-	const body = renderedSpelling(html);
-	return shapes.some((shape) => body.includes(`>${renderedSpelling(shape)}</`));
-}
-
-/**
- * The renderer's sanitizer re-serializes a text block: `<br>` comes out as
- * `<br />`, and the quotes the builder escaped come out as plain characters
- * (only `&`, `<` and `>` stay escaped in text). Both sides are brought to that
- * spelling before they are compared; nothing else is normalized.
- */
-function renderedSpelling(html: string): string {
-	return html
-		.replace(/<br\s*\/?>/gi, '<br>')
-		.replace(/&#39;|&#x27;|&apos;/gi, "'")
-		.replace(/&quot;|&#34;/gi, '"');
-}
-
-/**
- * Whether a body already prints every line of the sender's address, so the
- * footer can keep only its two links. The html part counts only with the brand
- * kit footer block's marker AND the lines still in it: an author who edited the
- * address out of the block keeps the flag, not the address. Exact lines, not a
- * guess at what looks like an address. Seed shadow copies go through here too
- * and stay identical to the mail they mirror.
- */
-function printsEveryLine(body: string, lines: readonly string[]): boolean {
-	// Runs of spaces, tabs and no-break spaces count as one space.
-	const spaced = (text: string) => text.replace(/[^\S\n]+/g, ' ');
-	const text = spaced(body);
-	return lines.length > 0 && lines.every((line) => text.includes(spaced(line)));
 }
 
 /** The personalization variables this send kind substitutes into its subject. */

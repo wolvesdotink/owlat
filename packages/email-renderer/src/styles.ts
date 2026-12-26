@@ -83,7 +83,7 @@ export const getDarkModeStyles = (ctx: RenderContext): string => {
 	// The preview shows what a client following `prefers-color-scheme: dark`
 	// shows, and runs in a browser that parses `:where()`.
 	return `
-body{background-color:${bg}!important}
+body,.body-bg{background-color:${bg}!important}
 .owlat-dark-bg{background-color:var(--dark-bg)!important}
 ${darkTextRules({ text, link })}
 ${ownTextRules(ctx)}

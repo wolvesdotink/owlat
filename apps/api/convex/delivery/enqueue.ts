@@ -81,7 +81,7 @@ export const campaignEnqueueEnvelopeFields = {
 	listId: v.optional(v.string()),
 	// The footer's labels follow the language the body was resolved to, and
 	// it shows the sender's postal address from the brand kit
-	// (`sendComposition/footer.ts`).
+	// (`@owlat/email-renderer/send-footer`).
 	footerLanguage: v.optional(v.string()),
 	senderAddress: v.optional(v.string()),
 	// The campaign's Gmail promotion as markup for the document head.

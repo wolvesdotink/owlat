@@ -12,6 +12,8 @@ interface UseBuilderPreviewOptions {
 	theme: ComputedRef<Required<EmailTheme>>;
 	variableType: ComputedRef<VariableType>;
 	showMandatoryUnsubscribeFooter: ComputedRef<boolean>;
+	/** The company name and postal address the footer shows. */
+	senderAddress: ComputedRef<string | undefined>;
 	variables: ComputedRef<Variable[]>;
 	/** The email's own preview text, rendered as the preheader. */
 	previewText: ComputedRef<string | undefined>;
@@ -32,6 +34,7 @@ export function useBuilderPreview({
 	theme,
 	variableType,
 	showMandatoryUnsubscribeFooter,
+	senderAddress,
 	variables,
 	previewText,
 	language,
@@ -50,6 +53,7 @@ export function useBuilderPreview({
 		theme,
 		variableType,
 		showMandatoryUnsubscribeFooter,
+		senderAddress,
 		renderOptions,
 		variables,
 		previewText,
@@ -91,10 +95,20 @@ export function useBuilderPreview({
 	watch(blocksVersion, () => {
 		if (previewMode.value !== 'edit') regenerate();
 	});
-	// A co-editor can change these while this preview is open.
-	watch([previewText, language, () => theme.value.isLightOnly], () => {
-		if (previewMode.value !== 'edit') regenerateHtml();
-	});
+	// A co-editor can change these while this preview is open, and the brand kit
+	// with the address can load after it opened.
+	watch(
+		[
+			previewText,
+			language,
+			() => theme.value.isLightOnly,
+			showMandatoryUnsubscribeFooter,
+			senderAddress,
+		],
+		() => {
+			if (previewMode.value !== 'edit') regenerateHtml();
+		}
+	);
 
 	// Dark-mode toggle from the previewer re-renders the HTML against the new mode;
 	// plain text and Block validation do not depend on it.

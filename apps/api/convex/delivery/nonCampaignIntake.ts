@@ -210,7 +210,7 @@ export const intake = internalMutation({
 		// marketing step that gets the header pair gets the footer too.
 		siteUrl: v.optional(v.string()),
 		// The footer's language and the sender's postal address, for an
-		// automation step's footer (`sendComposition/footer.ts`).
+		// automation step's footer (`@owlat/email-renderer/send-footer`).
 		footerLanguage: v.optional(v.string()),
 		senderAddress: v.optional(v.string()),
 		// Idempotency key for automation email steps: the step run producing the

@@ -111,11 +111,12 @@ export function extractTemplateVariableNames(value: string | undefined | null): 
  * know this one", without having to invent a placeholder syntax of its own.
  *
  * `fallback` is the token's inline default when it declared one, as text
- * (entity-decoded under `html: true`).
+ * (entity-decoded under `html: true`). `token` is its place in the content.
  */
 export type TemplateVariableResolver = (
 	name: string,
-	fallback: string | undefined
+	fallback: string | undefined,
+	token: Pick<TemplateVariableToken, 'start' | 'end'>
 ) => string | null | undefined;
 
 /**
@@ -134,8 +135,9 @@ export function replaceTemplateVariables(
 	const escape = options.escape ?? ((value: string) => value);
 	return content.replace(
 		templateVariablePattern(options),
-		(match, name: string, fallback?: string) => {
-			const resolved = resolve(name, fallbackText(fallback, options));
+		(match, name: string, fallback: string | undefined, start: number) => {
+			const token = { start, end: start + match.length };
+			const resolved = resolve(name, fallbackText(fallback, options), token);
 			return resolved === null || resolved === undefined ? match : escape(resolved);
 		}
 	);

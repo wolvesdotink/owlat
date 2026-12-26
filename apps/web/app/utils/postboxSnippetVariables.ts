@@ -35,6 +35,7 @@ import {
 	extractTemplateVariableNames,
 	replaceTemplateVariables,
 } from '@owlat/shared/templateVariables';
+import { urlValueEncoder } from '@owlat/shared/urlVariables';
 
 /** Where a reply variable gets its value from. */
 export type SnippetVariableSource =
@@ -217,7 +218,8 @@ export interface ResolvedSnippet {
  *
  * Order per token: an answer the sender just typed → the context value for its
  * source → the token's own inline fallback → a gap. Values are HTML-escaped: a
- * recipient's name is untrusted data being spliced into the draft's markup.
+ * recipient's name is untrusted data being spliced into the draft's markup. A
+ * value inside a link is percent-encoded for its place first.
  */
 export function resolveSnippetBody(
 	bodyHtml: string,
@@ -230,26 +232,33 @@ export function resolveSnippetBody(
 	// How each token is written in the body, for the text of its gap.
 	const writtenAs = new Map<string, string>();
 
-	const html = replaceTemplateVariables(tightenTokens(bodyHtml, writtenAs), (token, fallback) => {
-		const answer = answers[token];
-		if (answer && answer.trim()) return escapeHtml(answer.trim());
-		const source = sourceFor(token, declared);
-		const value = source && source !== 'prompt' ? context[source] : null;
-		if (value && value.trim()) return escapeHtml(value.trim());
-		if (fallback && fallback.trim()) return escapeHtml(fallback);
-		const written = writtenAs.get(token) ?? token;
-		if (!unresolved.includes(written)) unresolved.push(written);
-		// The first label that still makes a gap: one of only brackets would
-		// format to an empty `[[]]`, which holds nothing and would go out as is.
-		const labels = [
-			declared.find((v) => v.token === token)?.label,
-			options.gapLabel?.(written, source),
-		];
-		const gap =
-			labels.map((label) => label && formatDraftGap(label)).find((g) => g && hasDraftGaps(g)) ??
-			formatDraftGap(written);
-		return escapeHtml(gap);
-	});
+	const body = tightenTokens(bodyHtml, writtenAs);
+	const encode = urlValueEncoder(body, { html: true });
+	const html = replaceTemplateVariables(
+		body,
+		(token, fallback, place) => {
+			const fill = (value: string) => escapeHtml(encode(value, place));
+			const answer = answers[token];
+			if (answer && answer.trim()) return fill(answer.trim());
+			const source = sourceFor(token, declared);
+			const value = source && source !== 'prompt' ? context[source] : null;
+			if (value && value.trim()) return fill(value.trim());
+			if (fallback && fallback.trim()) return fill(fallback);
+			const written = writtenAs.get(token) ?? token;
+			if (!unresolved.includes(written)) unresolved.push(written);
+			// The first label that still makes a gap: one of only brackets would
+			// format to an empty `[[]]`, which holds nothing and would go out as is.
+			const labels = [
+				declared.find((v) => v.token === token)?.label,
+				options.gapLabel?.(written, source),
+			];
+			const gap =
+				labels.map((label) => label && formatDraftGap(label)).find((g) => g && hasDraftGaps(g)) ??
+				formatDraftGap(written);
+			return escapeHtml(gap);
+		},
+		{ html: true }
+	);
 
 	return { html, unresolved, hasGaps: hasDraftGaps(htmlToPlainText(html)) };
 }

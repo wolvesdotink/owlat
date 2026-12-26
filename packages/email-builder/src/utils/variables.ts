@@ -4,6 +4,7 @@ import {
 	extractTemplateVariableNames,
 	replaceTemplateVariables,
 } from '@owlat/shared/templateVariables';
+import { urlValueEncoder } from '@owlat/shared/urlVariables';
 
 /**
  * Variable detection utilities for template variables (e.g., {{variableName}}).
@@ -65,10 +66,12 @@ export interface FillPreviewVariablesOptions {
 	/** Display labels per variable key, used as a default before humanizing */
 	labels?: Record<string, string>;
 	/**
-	 * The content is rendered HTML: escape substituted values and find tokens
-	 * inside escaped attributes (use for HTML output, not plain text)
+	 * What the content is, as in the send's escape policy. `html` escapes the
+	 * values and finds tokens inside escaped attributes. `html` and `text` are
+	 * bodies, whose links get their values percent-encoded. A `line` (default),
+	 * such as the subject, takes the values as they are.
 	 */
-	escape?: boolean;
+	output?: 'html' | 'text' | 'line';
 }
 
 /**
@@ -79,31 +82,33 @@ export interface FillPreviewVariablesOptions {
  *
  * Send-time substitution is a separate, per-recipient pass on the backend
  * (`delivery/sendComposition/personalization.ts`) — this mirrors its token
- * regex and HTML-escape policy but intentionally never produces an empty
+ * regex, HTML-escape policy and encoding inside links but intentionally never produces an empty
  * string for a missing variable, so previews stay readable.
  */
 export function fillPreviewVariables(
 	content: string,
 	options: FillPreviewVariablesOptions = {}
 ): string {
-	const { values = {}, labels = {}, escape = false } = options;
+	const { values = {}, labels = {}, output = 'line' } = options;
+	const html = output === 'html';
+	const encode = output === 'line' ? null : urlValueEncoder(content, { html });
 
 	return replaceTemplateVariables(
 		content,
-		(key, fallback) => {
-			const provided = values[key];
-			if (provided !== undefined && provided !== null && provided !== '') return String(provided);
-			if (fallback !== undefined) return fallback;
+		(key, fallback, token) => {
 			// Never null: a preview that leaves raw tokens standing is unreadable,
 			// which is the whole difference between this and the send-time pass.
-			return (
-				SAMPLE_VALUES[key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()] ??
-				labels[key] ??
-				humanizeVariableKey(key)
+			const value = String(
+				values[key] ||
+					(fallback ??
+						SAMPLE_VALUES[key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()] ??
+						labels[key] ??
+						humanizeVariableKey(key))
 			);
+			return encode ? encode(value, token) : value;
 		},
 		// Escaped output is rendered HTML, read with the HTML form of the grammar
 		// so a token inside an escaped attribute resolves too.
-		{ escape: escape ? escapeHtml : undefined, html: escape }
+		{ escape: html ? escapeHtml : undefined, html }
 	);
 }

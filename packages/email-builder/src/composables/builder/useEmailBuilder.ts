@@ -53,8 +53,8 @@ export interface EmailBuilderProps {
 	/** Whether this host persists a plain-text override. */
 	allowPlainTextOverride?: boolean;
 	/**
-	 * The inbox preview line. Pass it and handle `update:previewText` to edit it
-	 * under the subject; the preview and the test send render it as the
+	 * The inbox preview line. Where the subject is shown, it is edited under it
+	 * through `update:previewText`; the preview and the test send render it as the
 	 * hidden preheader.
 	 */
 	previewText?: string;
@@ -379,6 +379,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		theme,
 		variableType,
 		showMandatoryUnsubscribeFooter,
+		senderAddress: computed(() => props.config?.senderAddress),
 		variables: computed(() => props.variables),
 		previewText: computed(() => props.previewText),
 		language: computed(() => props.language),

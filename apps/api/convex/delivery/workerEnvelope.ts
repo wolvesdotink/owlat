@@ -43,7 +43,7 @@ export const envelopeInputValidator = v.union(
 		listId: v.optional(v.string()),
 		engagementScore: v.optional(v.number()),
 		// The footer's language (the body's) and the sender's postal address
-		// (`sendComposition/footer.ts`). Not recipient data: a seed shadow copy
+		// (`@owlat/email-renderer/send-footer`). Not recipient data: a seed shadow copy
 		// keeps both.
 		footerLanguage: v.optional(v.string()),
 		senderAddress: v.optional(v.string()),

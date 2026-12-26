@@ -86,6 +86,10 @@
 			"types": "./src/templateVariables.ts",
 			"import": "./src/templateVariables.ts"
 		},
+		"./urlVariables": {
+			"types": "./src/urlVariables.ts",
+			"import": "./src/urlVariables.ts"
+		},
 		"./registry": {
 			"types": "./src/registry/index.ts",
 			"import": "./src/registry/index.ts"

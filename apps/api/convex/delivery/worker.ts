@@ -11,7 +11,7 @@ import {
 } from './unsubscribe';
 import { getPreferenceUrl } from './preferences';
 import { transformHtml } from './sendComposition/transform';
-import type { FooterUrls } from './sendComposition/footer';
+import type { FooterUrls } from '@owlat/email-renderer/send-footer';
 import { composeForSend, type CampaignComposeInput, type ComposeInput } from './sendComposition';
 import { resolveAttachments } from './attachmentFetch';
 import { assertMarketingOneClickHeaders, type EmailPurpose } from './marketingCompliance';

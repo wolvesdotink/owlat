@@ -28,6 +28,10 @@
 			"types": "./src/preheader.ts",
 			"import": "./src/preheader.ts"
 		},
+		"./send-footer": {
+			"types": "./src/sendFooter.ts",
+			"import": "./src/sendFooter.ts"
+		},
 		"./send-section": {
 			"types": "./src/sendSection.ts",
 			"import": "./src/sendSection.ts"

@@ -1,14 +1,15 @@
 import { decodeHtmlEntities } from '@owlat/mail-message/text/htmlToPlainText';
 
 /**
- * Send composition (module) — variables inside URLs.
+ * Template variables inside URLs, for the send, the editor preview and saved
+ * replies.
  *
  * A value that fills part of a URL is percent-encoded for its place, so `&`,
  * `#` or `+` in it cannot end or change it. A value that is the whole URL, or
  * its start up to the end of the host, is used as supplied: it brings its own
  * structure.
  *
- * Runs in V8 (no Node-only APIs).
+ * Pure: it runs in Convex, Node and the browser.
  */
 
 interface Span {
@@ -91,11 +92,11 @@ const DEFERRED_URL = 'https://deferred.invalid/?';
  * Encodes the values of one template's tokens, called once per token in order
  * of appearance with the token's place in `content`. A token outside a URL
  * gets its value back. `deferred` is the one value that is itself a token for
- * a later pass; it is always kept.
+ * a later pass; it is always kept. A token that stays in the text is left out.
  */
 export function urlValueEncoder(
 	content: string,
-	options: { html: boolean; deferred: string }
+	options: { html: boolean; deferred?: string }
 ): (value: string, token: Span) => string {
 	const spans = options.html ? urlsInHtml(content) : [{ start: 0, end: content.length }];
 	let next = 0;

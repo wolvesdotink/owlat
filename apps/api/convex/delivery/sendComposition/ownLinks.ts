@@ -2,7 +2,7 @@
  * Send composition (module) — this instance's own subscription links.
  *
  * Link wrapping leaves these alone wherever they appear in the body, for the
- * reasons the footer's anchors opt out (see `footer.ts`): an opt-out must keep
+ * reasons the footer's anchors opt out (see `sendFooter.ts`): an opt-out must keep
  * working when the tracking host is down, is not engagement, and its contact
  * token must not be stored in click records or sent in `email.clicked`
  * webhooks.

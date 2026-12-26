@@ -11,7 +11,7 @@
  * nothing in a preview can be replayed against a contact.
  */
 
-import type { FooterUrls } from './sendComposition/footer';
+import type { FooterUrls } from '@owlat/email-renderer/send-footer';
 
 /**
  * The one-click path of a preview. `testPreviewHttp.ts` registers the same
