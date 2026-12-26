@@ -36,6 +36,7 @@ import {
 	openWizard,
 	runAlignmentCheck,
 	stubLiveDns,
+	useBackendOperationStub,
 	type WizardProps,
 } from '~/__tests__/transportWizardHarness';
 
@@ -327,6 +328,9 @@ describe('transport wizard — mounted flow', () => {
 		// Not pinned at "running": the button is live again, the step says so, and
 		// a second attempt runs the check through to a verdict.
 		expect(wrapper.text()).toContain('The check could not run');
+		const options = useBackendOperationStub.mock.lastCall![1];
+		expect(options).toMatchObject({ type: 'action', announce: false });
+		expect(options.onError?.({} as never)).toBe(true);
 		expect(buttonByText(wrapper, 'Check alignment').attributes('disabled')).toBeUndefined();
 		await buttonByText(wrapper, 'Check alignment').trigger('click');
 		await flushPromises();

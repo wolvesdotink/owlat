@@ -12,6 +12,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { trySplitZone } from '@owlat/shared';
 
 import AddDomainForm from '../AddDomainForm.vue';
+import type { BackendOperationOptions } from '~/composables/useBackendOperation';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
 /** The backend's answer to "does this zone exist?", asked when the domain field is left. */
@@ -21,10 +22,14 @@ const checkZoneExists = vi.fn(
 	})
 );
 
+const useBackendOperation = vi.fn((_operation: unknown, _options: BackendOperationOptions) => ({
+	run: checkZoneExists,
+}));
+
 // The form renders its copy through vue-i18n; both are Nuxt auto-imports.
 Object.assign(globalThis, {
 	useI18n: i18nStubs.useI18n,
-	useBackendOperation: () => ({ run: checkZoneExists }),
+	useBackendOperation,
 });
 
 const stubs = {
@@ -264,6 +269,9 @@ describe('AddDomainForm — NS advisory', () => {
 		await domainInput(w).trigger('blur');
 		await flushPromises();
 		expect(w.find('[data-testid="ns-warning"]').exists()).toBe(false);
+		const options = useBackendOperation.mock.lastCall![1];
+		expect(options).toMatchObject({ type: 'action', announce: false });
+		expect(options.onError?.({} as never)).toBe(true);
 	});
 });
 

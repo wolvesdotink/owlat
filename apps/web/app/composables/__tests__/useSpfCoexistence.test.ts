@@ -7,11 +7,15 @@ import { effectScope, nextTick, ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import type { Id } from '@owlat/api/dataModel';
 import type { SpfCoexistenceSuggestion } from '@owlat/shared/spf';
+import type { BackendOperationOptions } from '../useBackendOperation';
 import { useSpfCoexistence } from '../useSpfCoexistence';
 
 type Outcome = { ok: true; result: SpfCoexistenceSuggestion | null } | { ok: false };
 const suggestMergedSpf = vi.fn<(args: { domainId: string }) => Promise<Outcome>>();
-vi.stubGlobal('useBackendOperation', () => ({ run: suggestMergedSpf }));
+const useBackendOperation = vi.fn((_operation: unknown, _options: BackendOperationOptions) => ({
+	run: suggestMergedSpf,
+}));
+vi.stubGlobal('useBackendOperation', useBackendOperation);
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
 
 const HINT = { existing: 'v=spf1 -all', merged: 'v=spf1 ip4:192.0.2.10 -all' };
@@ -85,10 +89,13 @@ describe('useSpfCoexistence', () => {
 		expect(page.spfCoexistence.value).toBeNull();
 	});
 
-	it('shows no hint when the lookup failed', async () => {
+	it('shows no hint and no error when the lookup failed', async () => {
 		suggestMergedSpf.mockResolvedValue({ ok: false });
 		const page = setup('one');
 		await flushPromises();
 		expect(page.spfCoexistence.value).toBeNull();
+		const options = useBackendOperation.mock.lastCall![1];
+		expect(options).toMatchObject({ type: 'action', announce: false });
+		expect(options.onError?.({} as never)).toBe(true);
 	});
 });

@@ -23,6 +23,7 @@ import {
 	type ReferenceAlignmentArm,
 	type ReferenceArmInput,
 } from '@owlat/shared/deliverabilityAlignment';
+import type { BackendOperationOptions } from '~/composables/useBackendOperation';
 import type { ReturnPathCapabilityValue } from '~/utils/transportWizard';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { resolveLocalized, type LocalizedText } from '~/utils/localizedText';
@@ -105,7 +106,10 @@ export const runAlignmentCheck = vi.fn(async (args: { domain: string }) => {
 		result: evaluateFixture(liveDns, mountedArms.ownArm, mountedArms.reference),
 	};
 });
-Object.assign(globalThis, { useBackendOperation: () => ({ run: runAlignmentCheck }) });
+export const useBackendOperationStub = vi.fn(
+	(_operation: unknown, _options: BackendOperationOptions) => ({ run: runAlignmentCheck })
+);
+Object.assign(globalThis, { useBackendOperation: useBackendOperationStub });
 
 /** Turn a field label into the id the stubbed input/label pair share. */
 function fieldId(label: string): string {
