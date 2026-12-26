@@ -8,7 +8,7 @@
  * image references this list keeps.
  *
  * What a person sends has its own allowlist, the one the mail leaves through:
- * `@owlat/email-renderer/sanitize`.
+ * `@owlat/email-renderer/personal-html`.
  *
  * Consumers import sanitize-html separately (and call it directly). This module
  * is just the config object.

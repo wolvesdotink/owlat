@@ -8,7 +8,7 @@
 
 import { v } from 'convex/values';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
-import { sanitizePersonalHtml } from '@owlat/email-renderer/sanitize';
+import { sanitizePersonalHtml } from '@owlat/email-renderer/personal-html';
 import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
 import { requireMailboxAccess } from './permissions';

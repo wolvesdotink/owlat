@@ -18,7 +18,7 @@ import sanitizeHtml from 'sanitize-html';
 import {
 	PERSONAL_HTML_SANITIZE_CONFIG,
 	sanitizePersonalHtml,
-} from '@owlat/email-renderer/sanitize';
+} from '@owlat/email-renderer/personal-html';
 
 /** Run user-authored Postbox HTML through the allowlist it is sent with. */
 export function sanitizePostboxHtml(html: string): string {

@@ -3,9 +3,7 @@
  * with: what raw HTML and text blocks may put into a sent email. An XSS
  * boundary: every addition needs an attack case in `sanitizeRawHtml.test.ts`.
  *
- * The other policies here derive from it and say only where they differ. Every
- * mail a person writes leaves through `sanitizeRawHtml`, so a policy of its own
- * for what is saved or shown before that would show what nobody receives.
+ * The policies of mail a person writes derive from it (`personalHtml.ts`).
  */
 
 import { keepListStart } from '@owlat/shared/html';
@@ -18,26 +16,19 @@ const VALUE_CHARS = String.raw`[#\w\s.,%/+-]`;
  * characters `ok` followed by `lab(`, and every such name doubles the ways a
  * refused value is retried.
  */
-const NAME_START = String.raw`(?<![\w-])`;
+export const NAME_START = String.raw`(?<![\w-])`;
 /** A colour function. Its arguments hold no parentheses, so nothing can nest in it. */
 const COLOR_FUNCTION = String.raw`${NAME_START}(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|var)\(${VALUE_CHARS}*\)`;
-const COLORS = `(?:${VALUE_CHARS}|${COLOR_FUNCTION})`;
-const GRADIENT = String.raw`${NAME_START}(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
+export const COLORS = `(?:${VALUE_CHARS}|${COLOR_FUNCTION})`;
+export const GRADIENT = String.raw`${NAME_START}(?:repeating-)?(?:linear|radial|conic)-gradient\(${COLORS}*\)`;
 /** An image with an absolute http(s) URL, which is what `<img src>` may load too. */
-const IMAGE_URL = String.raw`${NAME_START}url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
-/** An image that is a part of the same message. */
-const PART_URL = String.raw`${NAME_START}url\(\s*(?:'cid:[^\s'"()\\]+'|"cid:[^\s'"()\\]+"|cid:[^\s'"()\\]+)\s*\)`;
+export const IMAGE_URL = String.raw`${NAME_START}url\(\s*(?:'https?:\/\/[^\s'"()\\]+'|"https?:\/\/[^\s'"()\\]+"|https?:\/\/[^\s'"()\\]+)\s*\)`;
 
 // A parenthesis only passes as part of a function named above, and `\`, `:` and
 // `*` only inside an image URL or not at all. That keeps out `expression()`,
 // other URL schemes, and names spelled with CSS escapes or comments.
 const COLOR_VALUE = new RegExp(`^${COLORS}+$`, 'i');
 const IMAGE_VALUE = new RegExp(`^(?:${COLORS}|${GRADIENT}|${IMAGE_URL})+$`, 'i');
-
-const IMAGE_OR_PART_VALUE = new RegExp(
-	`^(?:${COLORS}|${GRADIENT}|${IMAGE_URL}|${PART_URL})+$`,
-	'i'
-);
 
 const LENGTH_VALUE = /^[\d.\-a-z%]+$/i;
 const LENGTHS_VALUE = /^[\d.\s\-a-z%]+$/i;
@@ -237,39 +228,4 @@ export const RAW_HTML_SANITIZE_CONFIG = {
 		},
 	},
 	nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript'],
-} satisfies IOptions;
-
-/**
- * Personal mail before it is sent: signatures, saved replies, and what the
- * composer shows. The app shows it in its own page, unlike the sent mail, so it
- * takes no `id`: one could stand in for an element of the app. A `<title>` is
- * the subject of a mail that was pasted or received, never part of its text.
- */
-export const PERSONAL_HTML_SANITIZE_CONFIG = {
-	...RAW_HTML_SANITIZE_CONFIG,
-	allowedAttributes: {
-		...RAW_HTML_SANITIZE_CONFIG.allowedAttributes,
-		'*': RAW_HTML_SANITIZE_CONFIG.allowedAttributes['*'].filter((name) => name !== 'id'),
-	},
-	nonTextTags: [...RAW_HTML_SANITIZE_CONFIG.nonTextTags, 'title'],
-} satisfies IOptions;
-
-/**
- * Received mail that is forwarded automatically. It is built and sent without
- * the renderer, together with its original pictures, so a picture may also be a
- * `data:` URL or a part of the message, in `<img>` and behind the text.
- */
-export const FORWARDED_HTML_SANITIZE_CONFIG = {
-	...PERSONAL_HTML_SANITIZE_CONFIG,
-	allowedSchemesByTag: {
-		...PERSONAL_HTML_SANITIZE_CONFIG.allowedSchemesByTag,
-		img: ['http', 'https', 'cid', 'data'],
-	},
-	allowedStyles: {
-		'*': {
-			...PERSONAL_HTML_SANITIZE_CONFIG.allowedStyles['*'],
-			background: [IMAGE_OR_PART_VALUE],
-			'background-image': [IMAGE_OR_PART_VALUE],
-		},
-	},
 } satisfies IOptions;

@@ -20,7 +20,7 @@ import { decodeLocated, decodedLength, locateMimeTree } from '@owlat/mail-messag
 import { bodyLeafKind, partFilename, type MimeNode } from '@owlat/mail-message/parse/body';
 import { DEFAULT_CONTENT_MAX_SIZE_KB } from '@owlat/mta-protocol/contentScreening';
 import { MAX_SEND_CONTENT_BYTES } from '@owlat/mta-protocol/send';
-import { sanitizeForwardedHtml } from '@owlat/email-renderer/sanitize';
+import { sanitizeForwardedHtml } from '@owlat/email-renderer/personal-html';
 import { escapeHtml } from '@owlat/shared/html';
 import type { ActionCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';

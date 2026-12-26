@@ -191,11 +191,12 @@ describe('personal saved replies', () => {
 			shortcut: '',
 			bodyHtml:
 				`${quote}<p style="margin-top:-8px">x</p>` +
-				'<img src="data:image/png;base64,iVBORw0KGgo=" alt="logo">',
+				'<img src="data:image/png;base64,iVBORw0KGgo=" alt="logo">' +
+				'<picture><source srcset="cid:logo@other"></picture>',
 		});
 
 		const [row] = await t.query(api.mail.savedReplies.listMine, {});
-		expect(row?.bodyHtml).toBe(`${quote}<p>x</p>`);
+		expect(row?.bodyHtml).toBe(`${quote}<p>x</p><picture></picture>`);
 		expect(sanitizeRawHtml(row!.bodyHtml)).toBe(row!.bodyHtml);
 	});
 

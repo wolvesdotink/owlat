@@ -24,7 +24,7 @@
  */
 
 import sanitizeHtml from 'sanitize-html';
-import { PERSONAL_HTML_SANITIZE_CONFIG } from '@owlat/email-renderer/sanitize';
+import { PERSONAL_HTML_SANITIZE_CONFIG } from '@owlat/email-renderer/personal-html';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { hasPermission, type MutationSessionContext } from '../lib/sessionOrganization';
@@ -63,7 +63,7 @@ const MAX_VARIABLES = 20;
  * `data-inline-cid`, which the allowlist drops along with the session's `blob:`
  * preview; a `cid:` source names a part of another message. Kept, an image left
  * with no source would be inserted into later drafts and go out empty. So an
- * `<img>` goes when neither a src nor a srcset is left to show it from.
+ * `<img>` or `<source>` goes when neither a src nor a srcset is left to show.
  */
 const SAVED_REPLY_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 	...PERSONAL_HTML_SANITIZE_CONFIG,
@@ -73,7 +73,9 @@ const SAVED_REPLY_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 		source: ['http', 'https'],
 	},
 	exclusiveFilter: (frame) =>
-		frame.tag === 'img' && !frame.attribs['src']?.trim() && !frame.attribs['srcset']?.trim(),
+		(frame.tag === 'img' || frame.tag === 'source') &&
+		!frame.attribs['src']?.trim() &&
+		!frame.attribs['srcset']?.trim(),
 };
 
 export function sanitizeSavedReplyBody(html: string): string {

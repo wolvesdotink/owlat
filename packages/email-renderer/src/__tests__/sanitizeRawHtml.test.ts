@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizeForwardedHtml, sanitizePersonalHtml, sanitizeRawHtml } from '../sanitize';
+import { sanitizeForwardedHtml, sanitizePersonalHtml } from '../personalHtml';
+import { sanitizeRawHtml } from '../sanitize';
 
 /**
  * XSS corpus for the raw-HTML sanitizer.
@@ -418,6 +419,12 @@ describe.each([
 
 	it('gives nothing an id, and leaves the subject of a whole document out', () => {
 		expect(sanitize('<title>Subject</title><p id="app">x</p>')).toBe('<p>x</p>');
+	});
+
+	it('gives a linked page no hold on the window it was opened from', () => {
+		expect(sanitize('<a href="https://example.com/" target="_blank" rel="opener">x</a>')).toBe(
+			'<a href="https://example.com/">x</a>'
+		);
 	});
 });
 
