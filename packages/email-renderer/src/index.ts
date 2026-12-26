@@ -23,6 +23,7 @@ export type {
 export { analyzeEmail, suggestOptimizations } from './analyzer';
 export { getEmailHealthScore } from './emailHealthScore';
 export { emailLinkColor } from './styles';
+export { applyThemeDefaults } from './blocks/_theme';
 export { blockEmphasis, innerHeadingFont } from './blocks/text';
 export { forceColorScheme } from './simulators/colorScheme';
 export { socialIconUrl, socialTextColor } from './blocks/social';

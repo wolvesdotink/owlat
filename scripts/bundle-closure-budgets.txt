@@ -130,6 +130,8 @@ route 55 pages/dashboard/campaigns/index.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
+# The check before sending measures the dark colours of every kind of block. It runs
+# as soon as the review step opens.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
 route 364 pages/dashboard/campaigns/new.vue
@@ -212,6 +214,8 @@ route 42 pages/dashboard/send/blocks/index.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The preview draws the footer the send adds and encodes the values in links with
 # the send's code, in the same pass as the email.
+# "Check email" measures the dark colours of every kind of block on the page's own
+# blocks.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
 route 343 pages/dashboard/send/emails/[id]/edit.vue

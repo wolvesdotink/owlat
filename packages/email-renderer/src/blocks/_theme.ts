@@ -36,7 +36,10 @@ const withoutDarkFields = (content: Record<string, unknown>): Record<string, unk
  * Adding a new theme key to a block type is a single-module change; the
  * Walker stays type-agnostic.
  */
-export const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): EditorBlock => {
+export const applyThemeDefaults = (
+	block: EditorBlock,
+	ctx: Pick<RenderContext, 'theme'> & Partial<Pick<RenderContext, 'isLightOnly'>>
+): EditorBlock => {
 	const theme = ctx.theme;
 	let content: Record<string, unknown> = block.content as unknown as Record<string, unknown>;
 
