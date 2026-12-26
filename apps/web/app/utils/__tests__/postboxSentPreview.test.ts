@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-	SENT_PREVIEW_PANES,
-	buildSentPreview,
-	isEmptyPlainText,
-	sentPreviewSrcdoc,
-} from '../postboxSentPreview';
+import { SENT_PREVIEW_PANES, isEmptyPlainText, sentPreviewSrcdoc } from '../postboxSentPreview';
+import { buildSentPreview } from '../postboxSentPreviewRender';
 import { renderDraftBodies } from '@owlat/email-renderer';
 import { createTestI18n } from '~/__tests__/i18n';
 

@@ -56,13 +56,16 @@ export function readPublicTokenBody<T>(
  * `fetch` `${convexSiteUrl}/<path>/<token>`, the token URL-encoded.
  *
  * @param path  the route without slashes around it, e.g. `'unsub/verify'`
+ * @param query the endpoint's other parameters
  */
 export async function fetchPublicToken<T>(
 	path: string,
 	token: string,
-	init?: RequestInit
+	init?: RequestInit,
+	query: Record<string, string> = {}
 ): Promise<PublicTokenResult<T>> {
-	const url = `${useRuntimeConfig().public.convexSiteUrl}/${path}/${encodeURIComponent(token)}`;
+	const search = new URLSearchParams(query).toString();
+	const url = `${useRuntimeConfig().public.convexSiteUrl}/${path}/${encodeURIComponent(token)}${search && `?${search}`}`;
 	let response: Response;
 	try {
 		response = await fetch(url, init);

@@ -132,6 +132,30 @@ export function isDnsblListId(value: string): value is DnsblListId {
 }
 
 /**
+ * Read the A answers one IP zone gave. A clean address has none: its lookup
+ * fails with NXDOMAIN, which the caller reads. `unknown` is the absence of
+ * evidence, never health.
+ *
+ * 127.255.255.x is the reserved return-code block: resolver policy refusal,
+ * open-resolver rejection and query-rate limiting. Spamhaus documents it and
+ * the other public feeds follow the same convention, so it is read the same
+ * way for every zone and is neither listing nor delisting evidence.
+ */
+export function readDnsblAnswer(
+	answers: readonly string[]
+): { status: 'listed' } | { status: 'unknown'; reason: DnsblUnknownReason } {
+	if (answers.some((answer) => answer.startsWith('127.255.255.'))) {
+		return {
+			status: 'unknown',
+			reason: answers.includes('127.255.255.255') ? 'rate_limited' : 'resolver_refused',
+		};
+	}
+	return answers.some((answer) => answer.startsWith('127.'))
+		? { status: 'listed' }
+		: { status: 'unknown', reason: 'unusable_answer' };
+}
+
+/**
  * Domain blocklists: the From domain, the return-path host and the tracking
  * domain appear in every message, and a listing on one of these junks mail
  * whatever the sending IP's reputation.

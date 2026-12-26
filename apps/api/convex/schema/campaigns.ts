@@ -413,6 +413,24 @@ export const campaignTables = {
 	// resolves the whole audience.
 	campaignSendJobs,
 
+	// The browser copies behind "View in browser": one row per version of the mail
+	// a campaign really sent, written by the page commit that first sent it
+	// (campaigns/archiveQueries.ts). Languages and A/B variants each have their
+	// own row, because all of them together do not fit in the campaign document.
+	// The campaign's own `archiveHtmlContent` stays the copy a link without a
+	// known version opens. Deleted with the campaign (campaigns/deletion.ts).
+	campaignArchiveCopies: defineTable({
+		campaignId: v.id('campaigns'),
+		// The opaque version in the reader's link, a digest of what was sent.
+		version: v.string(),
+		// SNAPSHOT — what went out, composed for no one in particular: a copy is
+		// shared by every reader of its version and carries no contact data.
+		language: v.optional(v.string()),
+		subject: v.string(),
+		htmlContent: v.string(),
+		createdAt: v.number(),
+	}).index('by_campaign_and_version', ['campaignId', 'version']),
+
 	// Resumable exact audience counts for the campaign wizard (see above).
 	audienceCountJobs,
 

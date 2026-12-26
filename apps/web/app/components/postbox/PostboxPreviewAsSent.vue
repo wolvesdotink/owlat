@@ -13,6 +13,10 @@
  * block-built message it is routinely mangled. Showing it beside the HTML is
  * the only way a sender finds that out before the recipient does.
  *
+ * The renderer is fetched while the composer is idle, not with the page. A
+ * dialog opened before it has arrived holds a spinner in the frame's size, and
+ * one whose fetch failed says so and offers to try again.
+ *
  * Read-only: nothing here edits or sends. The panes render inside a sandboxed,
  * CSP-locked iframe, exactly like the reader's message body.
  */
@@ -21,8 +25,11 @@ import type { EditorBlock } from '@owlat/email-builder';
 import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
 import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
 import {
+	loadPostboxRenderer,
+	usePostboxChunkWarmup,
+} from '~/composables/postbox/usePostboxChunkWarmup';
+import {
 	SENT_PREVIEW_PANES,
-	buildSentPreview,
 	isEmptyPlainText,
 	sentPreviewSrcdoc,
 	type SentPreviewPaneId,
@@ -54,12 +61,31 @@ const paneModel = computed({
 	},
 });
 
+const renderer = shallowRef<Awaited<ReturnType<typeof loadPostboxRenderer>> | null>(null);
+const hasLoadFailed = ref(false);
+async function loadRenderer() {
+	hasLoadFailed.value = false;
+	try {
+		renderer.value = await loadPostboxRenderer();
+	} catch {
+		hasLoadFailed.value = true;
+	}
+}
+onMounted(() => usePostboxChunkWarmup({ loaders: [loadRenderer] }).warm());
+watch(
+	() => props.open,
+	(open) => {
+		if (open && !renderer.value) void loadRenderer();
+	},
+	{ immediate: true }
+);
+
 // Derived only while the dialog is open: rendering a whole email document on
 // every keystroke of a composer nobody is previewing would be pure waste.
 const preview = computed(() => {
-	if (!props.open) return null;
+	if (!props.open || !renderer.value) return null;
 	const urls = props.inlineImageSources?.urls;
-	return buildSentPreview(
+	return renderer.value.buildSentPreview(
 		{
 			composerMode: props.composerMode,
 			bodyHtml: props.bodyHtml,
@@ -109,8 +135,27 @@ const plainIsEmpty = computed(() => isEmptyPlainText(plainText.value));
 				{{ t(`components.postbox.postboxPreviewAsSent.captions.${activePane}`) }}
 			</p>
 
+			<div
+				v-if="!renderer"
+				class="flex h-[60vh] flex-col items-center justify-center gap-4 text-center"
+			>
+				<div
+					v-if="hasLoadFailed"
+					class="flex flex-col items-center gap-4"
+					role="alert"
+					data-testid="preview-load-failed"
+				>
+					<p class="max-w-sm text-sm text-text-secondary">
+						{{ t('components.postbox.postboxPreviewAsSent.loadFailed') }}
+					</p>
+					<UiButton data-testid="preview-retry" @click="loadRenderer">
+						{{ t('common.tryAgain') }}
+					</UiButton>
+				</div>
+				<UiSpinner v-else :label="t('common.loading')" />
+			</div>
 			<pre
-				v-if="activePane === 'plain'"
+				v-else-if="activePane === 'plain'"
 				class="max-h-[60vh] overflow-auto rounded border border-border-subtle bg-bg-surface p-3 text-xs whitespace-pre-wrap font-mono text-text-primary"
 				data-testid="preview-plain-text"
 				>{{

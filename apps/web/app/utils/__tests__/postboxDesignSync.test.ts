@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBlock, defaultTheme } from '@owlat/email-builder';
 import { splitAnswerBody } from '@owlat/shared/answerMode';
-import { unmarkDesignText } from '../postboxDesignBody';
-import { createDesignSync, TEXT_LOOK } from '../postboxDesignSync';
+import { TEXT_LOOK, unmarkDesignText } from '../postboxDesignBody';
+import { createDesignSync } from '../postboxDesignSync';
 
 describe('the look of a text block made from written text', () => {
 	it("is the builder's own default, so the design treats both alike", () => {

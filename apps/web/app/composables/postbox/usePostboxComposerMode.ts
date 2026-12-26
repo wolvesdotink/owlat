@@ -11,8 +11,7 @@
 import type { Ref } from 'vue';
 import type { EditorBlock } from '@owlat/email-builder';
 import { splitAnswerBody } from '@owlat/shared/answerMode';
-import { isDesignText, unmarkDesignText } from '~/utils/postboxDesignBody';
-import { isPlainDesign } from '~/utils/postboxDesignSync';
+import { isDesignText, isPlainDesign, unmarkDesignText } from '~/utils/postboxDesignBody';
 import type { ComposerMode } from './usePostboxCompose';
 
 export function usePostboxComposerMode(opts: {

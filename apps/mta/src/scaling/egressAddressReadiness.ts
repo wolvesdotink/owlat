@@ -7,7 +7,7 @@
  * and every PTR, SPF and blocklist verdict the MTA holds is then about an
  * address that is not sending. The receivers themselves are the only witness:
  * this sweep EHLOs the same independent MX hosts the port-25 probe uses and
- * reads the client address each one names in its greeting (smtp/ehloProbe.ts).
+ * reads the client address each one names in its greeting (`@owlat/shared/ehloProbe`).
  *
  * Verdicts are deliberately asymmetric. A consistent observation of another
  * address blocks the IP, because every message sent from it would be judged on
@@ -19,19 +19,19 @@
 
 import { resolve4, resolve6, resolveMx } from 'node:dns/promises';
 import type Redis from 'ioredis';
+import { ehloExchange, parseEhloClientAddress, type EhloExchange } from '@owlat/shared/ehloProbe';
 import { ipAddressFamily, normalizeIpAddress } from '@owlat/shared/ipAddress';
+import { PORT25_PROBE_DOMAINS } from '@owlat/shared/port25';
 import type { MtaConfig } from '../config.js';
 import { resolveEhloForIp } from '../ehloConfig.js';
 import { logger } from '../monitoring/logger.js';
 import { pool } from '../smtp/connectionPool.js';
-import { ehloExchange, parseEhloClientAddress, type EhloExchange } from '../smtp/ehloProbe.js';
 import { isGlobalAddress, resolveSourceAddress } from '../smtp/sourceAddress.js';
 import {
 	applyIpPoolObservation,
 	nextIpPoolObservationGeneration,
 	type IpPoolObservationDecision,
 } from './ipPool.js';
-import { PORT25_PROBE_DOMAINS } from './port25Probe.js';
 
 const EGRESS_ADDRESS_PREFIX = 'mta:egress-address:';
 const SMTP_PORT = 25;

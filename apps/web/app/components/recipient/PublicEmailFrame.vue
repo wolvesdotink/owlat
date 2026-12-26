@@ -5,11 +5,13 @@
  * a sandboxed frame sized to its content, and the small Owlat credit.
  *
  * The sandbox policy for these public pages is decided here and nowhere else.
- * The `#meta` slot is the line under the subject (sender, date, expiry).
+ * The `#meta` slot is the line under the subject (sender, date, expiry). `lang`
+ * is the language of both when it is known: the page around them stays in the
+ * visitor's own.
  */
 import RecipientFooter from './RecipientFooter.vue';
 
-defineProps<{ subject: string; html: string; frameTitle: string }>();
+defineProps<{ subject: string; html: string; frameTitle: string; lang?: string }>();
 
 /** Fallback height before the email's own height is known. */
 const MIN_HEIGHT = 600;
@@ -23,7 +25,10 @@ function fitToContent(event: Event): void {
 
 <template>
 	<div>
-		<header class="border-b border-border-subtle bg-bg-elevated pt-[env(safe-area-inset-top)]">
+		<header
+			:lang="lang"
+			class="border-b border-border-subtle bg-bg-elevated pt-[env(safe-area-inset-top)]"
+		>
 			<div class="mx-auto max-w-3xl px-5 py-4">
 				<h1 class="text-lg font-medium tracking-[-0.02em] break-words text-text-primary">
 					{{ subject }}

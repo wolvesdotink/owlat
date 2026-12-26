@@ -111,6 +111,22 @@ describe('pickSendingProvider — the picker', () => {
 		]);
 	});
 
+	it('starts on a relay when this server should not send, with every row still there', async () => {
+		driver.answers = { [PICK]: 'mta' };
+		await expect(pickSendingProvider('relay')).resolves.toEqual({ EMAIL_PROVIDER: 'mta' });
+		expect(callFor(PICK).initialValue).toBe('ses');
+		expect(callFor(PICK).options?.map((option) => option.value)).toContain('mta');
+	});
+
+	it.each(['direct', 'unknown'] as const)(
+		'keeps its first row for the advice "%s"',
+		async (advice) => {
+			driver.answers = { [PICK]: 'mta' };
+			await pickSendingProvider(advice);
+			expect(callFor(PICK)).not.toHaveProperty('initialValue');
+		}
+	);
+
 	it('returns null when the picker itself is cancelled', async () => {
 		driver.cancelAt = PICK;
 		await expect(pickSendingProvider()).resolves.toBeNull();

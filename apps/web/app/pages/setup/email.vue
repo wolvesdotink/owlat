@@ -4,6 +4,7 @@ import { emailStepIsValid } from '~/composables/setupWizardValidation';
 import { useSetupEmailStepForm } from '~/composables/useSetupEmailStepForm';
 import { OUTBOUND_TLS_MODE_OPTIONS } from '~/composables/setupOutboundTls';
 import { setupChoiceClass } from '~/utils/setupChoiceCard';
+import SetupSendingCheck from '~/components/setup/SendingCheck.vue';
 import TransportCredentialFields from '~/components/delivery/TransportCredentialFields.vue';
 import { ArrowLeftIcon, ArrowRightIcon, CircleInfoIcon, FeatherIcon } from '@coolicons/vue';
 
@@ -138,6 +139,8 @@ async function next() {
 				</p>
 			</header>
 
+			<SetupSendingCheck v-model:token="setupToken" class="mb-6" :ips="transactionalIps" />
+
 			<UiCard padding="lg">
 				<!-- A real <form> so Enter in any credential field advances the step, the
 				     same affordance the Admin step already has. -->
@@ -261,17 +264,6 @@ async function next() {
 						<p v-if="showErrors && errors.mtaIdentity" class="text-sm text-error">
 							{{ errorText(errors.mtaIdentity) }}
 						</p>
-					</div>
-
-					<div v-if="canValidateLive" class="mt-5">
-						<UiInput
-							v-model="setupToken"
-							type="password"
-							:label="t('setup.email.setupTokenLabel')"
-							placeholder="stk_…"
-							autocomplete="off"
-							:help-text="t('setup.email.setupTokenHelp')"
-						/>
 					</div>
 
 					<div class="mt-6 border-t border-border-subtle pt-6">

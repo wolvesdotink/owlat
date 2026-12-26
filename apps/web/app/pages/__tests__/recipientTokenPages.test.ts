@@ -312,6 +312,49 @@ describe('archive', () => {
 		expect(frame.attributes('sandbox')).toBe('allow-same-origin');
 		expect(frame.attributes('title')).toBe('Archived email');
 	});
+
+	it('asks for the version its link names and shows it in its own language', async () => {
+		vi.stubGlobal('useRoute', () => ({
+			path: '/archive',
+			query: { token: 'tok', v: 'a1b2' },
+			hash: '',
+		}));
+		answers['GET /archive/tok?v=a1b2'] = {
+			status: 200,
+			body: {
+				ok: true,
+				data: {
+					html: '<p>Hallo</p>',
+					subject: 'Neues im Januar',
+					language: 'de',
+					sentAt: Date.UTC(2026, 0, 14, 12),
+					organizationName: 'Analytical Engines',
+				},
+			},
+		};
+		const w = await mountPage(ArchivePage);
+		expect(w.find('header').attributes('lang')).toBe('de');
+		expect(w.find('header').text()).toContain('Neues im Januar');
+		expect(w.find('header').text()).toContain('14. Januar 2026');
+	});
+
+	it('still shows an email whose language is not a valid tag', async () => {
+		answers['GET /archive/'] = {
+			status: 200,
+			body: {
+				ok: true,
+				data: {
+					html: '<p>Hello</p>',
+					subject: 'January news',
+					language: 'not a tag',
+					sentAt: Date.UTC(2026, 0, 14, 12),
+					organizationName: 'Analytical Engines',
+				},
+			},
+		};
+		const w = await mountPage(ArchivePage);
+		expect(w.find('header').text()).toContain('January 14, 2026');
+	});
 });
 
 describe('share', () => {

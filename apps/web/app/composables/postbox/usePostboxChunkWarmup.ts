@@ -13,8 +13,9 @@
  *
  * Only modules that sit behind a real async boundary belong here: a module the
  * page already imports statically is in its chunk, and importing it again
- * fetches nothing. A test pins every default loader to a lazy mount
- * (`<Lazy…>`) in the app, so the list cannot drift back to no-ops.
+ * fetches nothing. A test pins every default component loader to a lazy mount
+ * (`<Lazy…>`) in the app, so the list cannot drift back to no-ops. For the
+ * renderer the page budgets do that (scripts/bundle-closure-budgets.txt).
  *
  * Deliberately excluded: the Designer-mode `@owlat/email-builder` chunk, which
  * stays lazy (it is large and rarely used) — see PostboxComposerBody.vue.
@@ -22,6 +23,9 @@
  * The loaders and the idle scheduler are injectable so the trigger logic can be
  * unit-tested without touching Vite's real dynamic imports or the DOM.
  */
+
+// The type only: the module brings the email renderer with it.
+import type * as PostboxRendererModule from '~/lib/postboxRenderer';
 
 /** A single chunk loader — typically a `() => import('~/components/...')`. */
 export type ChunkLoader = () => Promise<unknown>;
@@ -61,15 +65,33 @@ export function warmPostboxThreadReader(): Promise<void> {
 	return readerChunk;
 }
 
+type PostboxRenderer = typeof PostboxRendererModule;
+let postboxRenderer: Promise<PostboxRenderer> | null = null;
+
+/**
+ * Load what the composer does with the email renderer. "Preview as sent" and the
+ * designer ask for it; the composer and the inbox fetch it ahead when idle, so
+ * the preview opens drawn, and opens without a connection too. A failed load
+ * rejects and is forgotten, so the next call tries again.
+ */
+export function loadPostboxRenderer(): Promise<PostboxRenderer> {
+	postboxRenderer ??= import('~/lib/postboxRenderer').catch((error: unknown) => {
+		postboxRenderer = null;
+		throw error;
+	});
+	return postboxRenderer;
+}
+
 /**
  * Default chunks to warm: the command palette (the Postbox `/` search opens
  * it, mounted lazily by the dashboard shell), the compose page Compose
- * navigates to, and the thread reader the next open mounts. NOT the
- * EmailBuilder.
+ * navigates to with its renderer, and the thread reader the next open mounts.
+ * NOT the EmailBuilder.
  */
 const DEFAULT_LOADERS: ChunkLoader[] = [
 	() => import('~/components/AppCommandPalette.vue'),
 	() => import('~/pages/dashboard/compose.vue'),
+	loadPostboxRenderer,
 	warmPostboxThreadReader,
 ];
 

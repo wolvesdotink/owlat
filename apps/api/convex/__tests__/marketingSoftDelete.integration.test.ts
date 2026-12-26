@@ -664,6 +664,47 @@ describe('the purge resumes what outruns one transaction', () => {
 		});
 	});
 
+	it('a campaign takes its browser copies with it, over several passes when they are large', async () => {
+		const t = await freshT();
+		const [campaignId, keptId] = await t.run(async (ctx) => {
+			const ids = [
+				await ctx.db.insert(
+					'campaigns',
+					createTestCampaign({ deletedAt: 1_000, deletedBy: 'user-alice' }) as never
+				),
+				await ctx.db.insert('campaigns', createTestCampaign({}) as never),
+			];
+			for (const id of ids) {
+				for (let i = 0; i < 6; i++) {
+					await ctx.db.insert('campaignArchiveCopies', {
+						campaignId: id,
+						version: `v${i}`,
+						subject: 'Hello',
+						htmlContent: 'x'.repeat(900 * 1024),
+						createdAt: 1_000,
+					});
+				}
+			}
+			return ids as [Id<'campaigns'>, Id<'campaigns'>];
+		});
+
+		expect(await purgeAt(t, expired(1_000))).toEqual(
+			expect.objectContaining({ campaigns: 0, hasMore: true })
+		);
+		await expect(t.mutation(api.campaigns.campaigns.restore, { campaignId })).rejects.toThrow(
+			/can no longer be restored/
+		);
+		expect(
+			(await t.query(api.campaigns.deletion.listDeleted, { paginationOpts: PAGE })).page
+		).toEqual([]);
+
+		expect(await purgeAt(t, expired(1_000))).toEqual(
+			expect.objectContaining({ campaigns: 1, hasMore: false })
+		);
+		const left = await t.run(async (ctx) => ctx.db.query('campaignArchiveCopies').collect());
+		expect(left.map((copy) => copy.campaignId)).toEqual(Array(6).fill(keptId));
+	});
+
 	it('large version histories drain over several passes within the byte budget', async () => {
 		const t = await freshT();
 		const body = 'x'.repeat(900 * 1024);

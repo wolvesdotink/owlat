@@ -8,8 +8,8 @@
  * the send path and a restore never fires a send that was due while it was
  * deleted. Restore clears the stamp and puts the row back in its bucket.
  *
- * The purge removes the campaign row only, which is what a delete did before
- * Recently deleted existed. Children keep their policy: Sends and their tracking
+ * The purge removes the campaign row and its browser copies, which nothing can
+ * open without it. The other children keep their policy: Sends and their tracking
  * events are delivery history (suppression, reputation and contact activity read
  * them), and the content-scan, share-link and audit rows name the campaign by
  * id without needing it.
@@ -23,6 +23,7 @@ import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { campaignsQuery } from './_helpers';
+import { deleteArchiveCopies } from './archiveQueries';
 import { assertTransitioned } from './lifecycle';
 import { recordAuditLog } from '../lib/auditLog';
 import { recordListingCounter } from '../lib/listingCounters';
@@ -108,8 +109,10 @@ export async function restoreCampaign(
 
 /**
  * Permanently remove up to `limit` campaigns deleted before `cutoff`, oldest
- * first, within the purge transaction's shared `budget`. `hasMore` tells the
- * purge to come back for the rest.
+ * first, each with its browser copies, within the purge transaction's shared
+ * `budget`. A campaign whose copies outrun the budget keeps its row, marked so
+ * it can no longer be restored, and the next pass resumes it. `hasMore` tells
+ * the purge to come back for the rest.
  */
 export async function purgeExpiredCampaigns(
 	ctx: MutationCtx,
@@ -128,6 +131,13 @@ export async function purgeExpiredCampaigns(
 				)
 				.first(),
 		async (campaign) => {
+			budget.chargeRead(campaign);
+			if (!(await deleteArchiveCopies(ctx, campaign._id, budget))) {
+				if (campaign.purgeStartedAt === undefined) {
+					await ctx.db.patch(campaign._id, { purgeStartedAt: Date.now() });
+				}
+				return false;
+			}
 			budget.charge(campaign);
 			await ctx.db.delete(campaign._id);
 			await recordAuditLog(ctx, {
@@ -160,13 +170,16 @@ export const listDeleted = campaignsQuery({
 			.paginate(args.paginationOpts);
 		return {
 			...result,
-			page: result.page.map((campaign) => ({
-				_id: campaign._id,
-				name: campaign.name,
-				status: campaign.status,
-				deletedAt: campaign.deletedAt ?? 0,
-				purgeAt: purgeAt(campaign.deletedAt ?? 0),
-			})),
+			// One the purge has started on is already partly gone.
+			page: result.page
+				.filter((campaign) => campaign.purgeStartedAt === undefined)
+				.map((campaign) => ({
+					_id: campaign._id,
+					name: campaign.name,
+					status: campaign.status,
+					deletedAt: campaign.deletedAt ?? 0,
+					purgeAt: purgeAt(campaign.deletedAt ?? 0),
+				})),
 		};
 	},
 });
