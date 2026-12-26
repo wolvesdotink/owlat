@@ -154,12 +154,28 @@ describe('mail held for a relay', () => {
 		]);
 	});
 
-	it('still names the quota when the account also answers with its rate limit', async () => {
+	it.each(['relay_throttled', 'relay_unavailable'] as const)(
+		'still names the quota when a Send is held for less time as %s',
+		async (shorter) => {
+			const { t, sendId } = await setup();
+			const send = { kind: 'campaign', id: sendId } as const;
+			await hold(t, send, 'relay_quota_used');
+			await hold(t, send, shorter, { retryAfterMs: MINUTE });
+			expect((await summaryWaits(t)).campaign).toMatchObject([
+				{ reason: 'quota', expiresAt: NOW + HOUR + 5 * MINUTE },
+			]);
+		}
+	);
+
+	it('names the rate once the quota is free again and the backlog goes out slowly', async () => {
 		const { t, sendId } = await setup();
 		const send = { kind: 'campaign', id: sendId } as const;
 		await hold(t, send, 'relay_quota_used');
-		await hold(t, send, 'relay_throttled', { retryAfterMs: MINUTE });
-		expect((await summaryWaits(t)).campaign).toMatchObject([{ reason: 'quota' }]);
+		vi.setSystemTime(NOW + HOUR + MINUTE);
+		await hold(t, send, 'relay_throttled', { retryAfterMs: 10 * MINUTE });
+		expect((await summaryWaits(t)).campaign).toMatchObject([
+			{ reason: 'rate', since: NOW, expiresAt: NOW + HOUR + 16 * MINUTE },
+		]);
 	});
 
 	it('writes one row however many Sends are held', async () => {

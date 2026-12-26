@@ -103,7 +103,7 @@ describe('CampaignSendHoldNotice', () => {
 		['quota', 'en', 'the sending quota at Amazon SES is used up', 'Waiting since'],
 		['rate', 'en', 'Amazon SES takes it more slowly', 'Waiting since'],
 		['unavailable', 'en', 'Amazon SES is not taking mail right now', 'Waiting since'],
-		['quota', 'de', 'Das Sendekontingent bei Amazon SES ist aufgebraucht', 'Wartet seit'],
+		['quota', 'de', 'Das Sendekontingent bei Amazon SES ist aufgebraucht', 'Warten seit'],
 	] as const)('says what mail waits for at the relay (%s, %s)', (reason, locale, title, since) => {
 		const hold = { kind: 'waiting', provider: 'Amazon SES', reason, since: SINCE } as const;
 		const wrapper = render({ ...hold, expiresAt: Date.now() + 60_000 }, undefined, locale);

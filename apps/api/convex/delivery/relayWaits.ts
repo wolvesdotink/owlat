@@ -53,15 +53,14 @@ export async function recordRelayWait(
 		return;
 	}
 	const isUnbroken = now < waitExpiresAt(row);
-	// The same account answers with both limits while its quota is used up, and
-	// the quota is what the mail really waits for.
-	const reason =
-		isUnbroken && row.reason === 'quota' && wait.reason === 'rate' ? 'quota' : wait.reason;
-	if (isUnbroken && reason === row.reason && retryAt < row.retryAt + MIN_ADVANCE_MS) return;
+	// The row names what the mail waits for longest: a used-up quota outlasts the
+	// rate limits and outages the same account answers with in between, and gives
+	// way to them once its own retry is due.
+	if (isUnbroken && retryAt < row.retryAt + MIN_ADVANCE_MS) return;
 	await ctx.db.patch(row._id, {
-		reason,
+		reason: wait.reason,
 		since: isUnbroken ? row.since : now,
-		retryAt: isUnbroken ? Math.max(row.retryAt, retryAt) : retryAt,
+		retryAt,
 	});
 }
 

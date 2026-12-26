@@ -18581,10 +18581,10 @@
 			"body": {
 				"quota": "Das ist eine Grenze deines Kontos bei {provider}, kein Ausfall. Owlat versucht es weiter und verschickt die Mails, sobald {provider} wieder welche annimmt. Was nach vier Tagen noch wartet, wird nicht verschickt. Passiert das öfter, beantrage bei {provider} ein höheres Kontingent.",
 				"rate": "Dein Konto bei {provider} begrenzt, wie schnell es Mails annimmt. Der Rest geht von selbst raus, nur etwas später. Was nach vier Tagen noch wartet, wird nicht verschickt. Passiert das öfter, beantrage bei {provider} eine höhere Rate.",
-				"unavailable": "{provider} hat mit einem vorübergehenden Fehler geantwortet oder war nicht erreichbar. Owlat versucht es weiter und verschickt die Mails, sobald wieder eine Antwort kommt. Was nach vier Tagen noch wartet, wird nicht verschickt. Hält das an, prüf die Statusseite von {provider} und deine Transporteinstellungen."
+				"unavailable": "{provider} hat mit einem vorübergehenden Fehler geantwortet oder war nicht erreichbar. Owlat versucht es weiter und verschickt die Mails, sobald wieder eine Antwort kommt. Was nach vier Tagen noch wartet, wird nicht verschickt. Hält das an, prüfe die Statusseite von {provider} und deine Transporteinstellungen."
 			},
 			"since": {
-				"any": "Wartet seit {date}",
+				"any": "Warten seit {date}",
 				"campaign": "Kampagnen: warten seit {date}",
 				"transactional": "Transaktions- und Automationsmails: warten seit {date}"
 			}
