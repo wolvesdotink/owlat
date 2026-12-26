@@ -1004,7 +1004,7 @@ describe('sendLifecycle.transition — complained', () => {
 		['complaint', { to: 'complained' as const }],
 		['hard bounce', { to: 'bounced' as const, bounceType: 'hard' as const }],
 		['soft bounce', { to: 'bounced' as const, bounceType: 'soft' as const }],
-	])('a %s reported twice leaves what one report leaves', async (_name, outcome) => {
+	])('a %s reported twice leaves what one report leaves', async (name, outcome) => {
 		vi.useFakeTimers();
 		try {
 			const t = convexTest(schema, modules);
@@ -1039,12 +1039,16 @@ describe('sendLifecycle.transition — complained', () => {
 					scans: await ctx.db.query('contentScanResults').collect(),
 					blocked: await ctx.db.query('blockedEmails').collect(),
 					activities: await ctx.db.query('contactActivities').collect(),
+					daily: await ctx.db.query('sendDailyStats').collect(),
 					scheduled: await ctx.db.system.query('_scheduled_functions').collect(),
 				}));
 
 			expect(await report(1000)).toMatchObject({ ok: true, applied: 'transitioned' });
 			const once = await state();
 			expect(once.activities).toHaveLength(1);
+			// One soft bounce blocks nobody, and only a complaint flags the content.
+			expect(once.blocked).toHaveLength(name === 'soft bounce' ? 0 : 1);
+			expect(once.scans[0]?.flags).toHaveLength(name === 'complaint' ? 1 : 0);
 			// The customer's webhook goes out through the scheduler.
 			expect(once.scheduled.map((job) => job.name).join()).toContain('webhooks');
 
