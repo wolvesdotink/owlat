@@ -34,8 +34,8 @@ export {
 	type EnvelopeOptions,
 	type SendResult,
 	sendEnvelope,
-	envelopeRequiresSmtpUtf8,
 } from './envelope';
+export { envelopeRequiresSmtpUtf8 } from './smtpUtf8';
 
 export {
 	authenticate,

@@ -50,6 +50,10 @@
 			"types": "./src/compose/headers.ts",
 			"import": "./src/compose/headers.ts"
 		},
+		"./compose/idn": {
+			"types": "./src/compose/idn.ts",
+			"import": "./src/compose/idn.ts"
+		},
 		"./compose/encoding": {
 			"types": "./src/compose/encoding.ts",
 			"import": "./src/compose/encoding.ts"

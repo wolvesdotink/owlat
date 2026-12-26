@@ -3,7 +3,7 @@
  * their own MIME get the same from the composer.
  */
 
-import { idnNormalizeAddress, messageRequiresEai } from '@owlat/mail-message/compose/headers';
+import { idnNormalizeAddress, messageRequiresEai } from '@owlat/mail-message/compose/idn';
 import { EmailErrorCode, type EmailSendAttempt } from './errors';
 import type { EmailSendParams } from './types';
 

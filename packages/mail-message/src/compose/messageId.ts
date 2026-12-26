@@ -5,7 +5,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { idnNormalizeAddress } from './headers';
+import { idnNormalizeAddress } from './idn';
 
 export function buildMessageId(domain: string): string {
 	return idnNormalizeAddress(

@@ -11,15 +11,8 @@
  * Convex adapter (`apps/api/convex/mail/rfc822.ts`) and `outbound.ts`.
  */
 
-import {
-	addrSpec,
-	encodeAddressHeader,
-	encodeHeaderValue,
-	escapeHeader,
-	foldMsgIdList,
-	idnNormalizeAddress,
-	messageRequiresEai,
-} from './headers';
+import { encodeAddressHeader, encodeHeaderValue, escapeHeader, foldMsgIdList } from './headers';
+import { addrSpec, idnNormalizeAddress, messageRequiresEai } from './idn';
 import { randomBoundary } from './encoding';
 import { buildMessageId } from './messageId';
 import { assembleBody, type ComposeAttachment, type MimeEntity } from './mime';

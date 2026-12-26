@@ -14,7 +14,7 @@
  */
 
 import os from 'node:os';
-import { idnNormalizeAddress } from '@owlat/mail-message/compose/headers';
+import { idnNormalizeAddress } from '@owlat/mail-message/compose/idn';
 import { isSmtpError, sendMessage, verify as verifySmtp } from '@owlat/smtp-client';
 import type { SmtpConnectOptions } from '@owlat/smtp-client';
 import { ImapFlow } from 'imapflow';

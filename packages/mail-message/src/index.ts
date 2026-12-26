@@ -76,9 +76,9 @@ export {
 	escapeHeader,
 	encodeHeaderValue,
 	encodeAddressHeader,
-	idnNormalizeAddress,
 	safeAttachmentFilename,
 } from './compose/headers';
+export { idnNormalizeAddress } from './compose/idn';
 export { randomBoundary, quotedPrintableEncode, encodeTextBody } from './compose/encoding';
 export { buildMessageId } from './compose/messageId';
 export {
