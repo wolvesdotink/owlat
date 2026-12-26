@@ -67,7 +67,7 @@ describe('IP readiness DNSBL detail', () => {
 				ips: [{ ...baseIp, bulkSent }],
 			})?.ips[0];
 		expect(normalize(12)).toMatchObject({ bulkSentToday: 12 });
-		for (const unreadable of [undefined, -1, Number.NaN, '12']) {
+		for (const unreadable of [undefined, -1, Number.NaN, Infinity, '12']) {
 			expect(normalize(unreadable)).toBeDefined();
 			expect(normalize(unreadable)).not.toHaveProperty('bulkSentToday');
 		}

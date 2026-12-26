@@ -276,7 +276,9 @@ export function normalizeIpReputationPayload(value: unknown) {
 			pool: ip.pool,
 			active: ip.active && !hasUnknownReason,
 			...(narrowedProviders.length > 0 ? { narrowedProviders } : {}),
-			...(typeof ip.bulkSent === 'number' && ip.bulkSent > 0 ? { bulkSentToday: ip.bulkSent } : {}),
+			...(typeof ip.bulkSent === 'number' && Number.isFinite(ip.bulkSent) && ip.bulkSent > 0
+				? { bulkSentToday: ip.bulkSent }
+				: {}),
 			...(Array.isArray(ip.blockReasons) ? { blockReasons } : {}),
 			...(typeof ip.dnsbl === 'string' ? { dnsbl: ip.dnsbl } : {}),
 			...(Array.isArray(ip.dnsblListings) ? { dnsblListings: ip.dnsblListings } : {}),

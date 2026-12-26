@@ -225,10 +225,10 @@ describe('a campaign sent over several days', () => {
 		await t.run(async (ctx) => {
 			const row = (await ctx.db.query('warmingState').first())!;
 			await ctx.db.patch(row._id, {
-				ips: [{ ...row.ips[0]!, currentDay: 14, dailyCap: 5_000, sentToday: 0 }],
+				ips: [{ ...row.ips[0]!, currentDay: 14, dailyCap: 6_250, sentToday: 0 }],
 			});
 			const contact = (await ctx.db.query('contacts').first())!;
-			for (let i = 0; i < 3_800; i += 1) {
+			for (let i = 0; i < 4_800; i += 1) {
 				await ctx.db.insert('emailSends', {
 					campaignId,
 					contactId: contact._id,
