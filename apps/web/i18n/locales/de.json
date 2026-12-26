@@ -6815,6 +6815,7 @@
 				},
 				"emptyPlain": "Die Nur-Text-Alternative ist leer. Wer text/plain angezeigt bekommt, sähe nichts.",
 				"hint": "Gerendert vom selben Baustein wie der Versand — genau das verlässt also das Haus.",
+				"loadFailed": "Die Vorschau konnte nicht geladen werden. Prüf deine Verbindung und versuch es noch mal. Klappt es weiterhin nicht, lade die Seite neu.",
 				"panes": {
 					"dark": "Dunkelmodus",
 					"html": "HTML",

@@ -6815,6 +6815,7 @@
 				},
 				"emptyPlain": "The plain-text alternative is empty. Recipients whose client shows text/plain would see nothing.",
 				"hint": "Rendered by the same builder the send path uses, so this is what actually leaves the building.",
+				"loadFailed": "Couldn't load the preview. Check your connection and try again. If it keeps failing, reload the page.",
 				"panes": {
 					"dark": "Dark mode",
 					"html": "HTML",

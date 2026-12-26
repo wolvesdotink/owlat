@@ -4,7 +4,7 @@
  * builder in Designer mode, and a skeleton while a reopened draft's body loads.
  *
  * The designer loads when it is first opened: it brings the whole email builder
- * with it.
+ * and renderer with it.
  */
 import type { EditorBlock } from '@owlat/email-builder';
 import type { ComposerMode, ComposerSeed } from '~/composables/postbox/usePostboxCompose';
@@ -15,11 +15,19 @@ import type {
 	SnippetInsertOptions,
 } from '~/composables/postbox/usePostboxSnippetPicker';
 import { splitAnswerBody } from '@owlat/shared/answerMode';
-import { createDesignSync } from '~/utils/postboxDesignSync';
+import { loadPostboxRenderer } from '~/composables/postbox/usePostboxChunkWarmup';
 import PostboxComposerDesignTail from './PostboxComposerDesignTail.vue';
 import UiSkeletonText from '@owlat/ui/components/ui/SkeletonText.vue';
 
-const PostboxComposerDesigner = defineAsyncComponent(() => import('./PostboxComposerDesigner.vue'));
+// The designer asks for the renderer once it is there; loading both here fetches
+// them side by side.
+const PostboxComposerDesigner = defineAsyncComponent(async () => {
+	const [designer] = await Promise.all([
+		import('./PostboxComposerDesigner.vue'),
+		loadPostboxRenderer(),
+	]);
+	return designer;
+});
 
 const props = defineProps<{
 	mailboxId: ComposerSeed['mailboxId'];
@@ -93,7 +101,6 @@ function bindEditorRef(editor: unknown) {
 				v-model:body-html="bodyHtml"
 				v-model:subject="subject"
 				:inline-image-sources="inlineImageSources"
-				:create-sync="createDesignSync"
 				@return-to-writing="emit('return-to-writing')"
 			/>
 		</div>
