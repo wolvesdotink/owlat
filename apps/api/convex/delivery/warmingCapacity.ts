@@ -14,9 +14,9 @@
  *    or an effectively unbounded (graduated) pool all answer `null` —
  *    "capacity unknown" — and every caller maps that onto "allow the send".
  *  - STATE THE BOUND HONESTLY. The projection is the PUBLISHED BASE
- *    SCHEDULE walked at ONE schedule day per calendar day, summed over the
- *    IPs campaign mail leaves from (`campaignIps`). That is not an upper bound
- *    in general, and this file
+ *    SCHEDULE walked at ONE schedule day per calendar day, never below the cap
+ *    the MTA enforces now, summed over the IPs campaign mail leaves from
+ *    (`campaignIps`). That is not an upper bound in general, and this file
  *    does not claim one. The error runs in BOTH directions, and each direction
  *    is deliberate:
  *
@@ -150,14 +150,16 @@ function campaignIps(warmingState: Doc<'warmingState'>): {
  * a row from an earlier day says nothing about today's count: read as today's,
  * a cap spent yesterday would leave a multi-day send no capacity at the very
  * instant it resumes, on every day. Its `dailyCap` is that earlier day's as
- * well, so the cap comes from the schedule day the IP reaches today.
+ * well, so today's whole cap is projected from it (`projectedCap`).
  */
 function sumRemainingToday(campaignIps: readonly WarmingIp[], daysSinceSync: number): number {
 	let remainingToday = 0;
 	for (const ip of campaignIps) {
 		const syncedCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
 		if (daysSinceSync > 0) {
-			remainingToday += capAfterSync(ip, syncedCap, daysSinceSync);
+			const cap = projectedCap(ip, daysSinceSync);
+			// Only the MTA's health check lifts the cap of an IP that reaches day 30.
+			remainingToday += Number.isFinite(cap) ? cap : syncedCap;
 			continue;
 		}
 		const sentToday = Number.isFinite(ip.sentToday) ? ip.sentToday : 0;
@@ -167,12 +169,13 @@ function sumRemainingToday(campaignIps: readonly WarmingIp[], daysSinceSync: num
 }
 
 /**
- * The whole cap of a day the row was not synced on. An IP that reaches day 30
- * keeps the synced cap, because only the MTA's health check lifts it there.
+ * The whole cap of a day the row was not synced on, `Infinity` from schedule day
+ * 30. After a slow-down the synced cap lies above the one its schedule day
+ * publishes, and the MTA holds it until the schedule catches up.
  */
-function capAfterSync(ip: WarmingIp, syncedCap: number, daysSinceSync: number): number {
-	const cap = getWarmingCapForDay(projectedScheduleDay(ip, daysSinceSync));
-	return Number.isFinite(cap) ? cap : syncedCap;
+function projectedCap(ip: WarmingIp, daysAhead: number): number {
+	const syncedCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
+	return Math.max(syncedCap, getWarmingCapForDay(projectedScheduleDay(ip, daysAhead)));
 }
 
 /**
@@ -276,7 +279,7 @@ export async function loadWarmingCapacity(
 		let projected = 0;
 		let unbounded = false;
 		for (const ip of sendingIps) {
-			const cap = getWarmingCapForDay(projectedScheduleDay(ip, daysSinceSync + day));
+			const cap = projectedCap(ip, daysSinceSync + day);
 			if (!Number.isFinite(cap)) {
 				unbounded = true;
 				break;
