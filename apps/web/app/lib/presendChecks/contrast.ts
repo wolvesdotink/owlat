@@ -158,9 +158,6 @@ function sectionContent(node: EditorBlock): Record<string, unknown> {
 		: content;
 }
 
-/** Block types whose section background the renderer draws at the root only. */
-const ROOT_BACKGROUND = new Set(['columns', 'social']);
-
 /**
  * Calls `visit` for every Block with the surface it makes, starting from the page.
  * `resolve` makes of a stored Block the one to measure.
@@ -182,8 +179,9 @@ function walkSurfaces(
 			const stored = sectionContent(node);
 			const content = dark && nestedContainer ? nestedInDark(stored) : stored;
 			const restyled = dark && (root || nestedContainer) && hasDarkColors(content);
+			// A nested columns block draws no background of its own.
 			const surface =
-				ROOT_BACKGROUND.has(node.type) && !root
+				node.type === 'columns' && !root
 					? around
 					: surfaceOf(content, around, restyled ? page : undefined, root);
 			visit(node, surface);
