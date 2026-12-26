@@ -1,11 +1,12 @@
 /**
  * The email as a mail client shows it, near enough to design against. It works
  * on the rendered HTML as text, so the renderer and the builder's preview share
- * it. What it cannot show: a client's own fonts, spacing and dark-mode colours.
+ * it. What it cannot show: a client's own default fonts, spacing and dark-mode colours.
  */
 
 import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import type { TargetClient } from '../types';
+import { wordFontWriter } from '../helpers/outlookFonts';
 import { forceColorScheme } from './colorScheme';
 import { filterDeclarations, filterRules } from './css';
 import { gmailParses } from './gmailCss';
@@ -51,7 +52,8 @@ const REMOTE_URL = /^\s*(?:https?:)?\/\//i;
 const DATA_URL = /^\s*data:/i;
 
 /** Rewrites one client's markup, tag by tag, and counts what it leaves out. */
-const createRewriter = (profile: ClientProfile) => {
+const createRewriter = (profile: ClientProfile, html: string) => {
+	const writeFonts = profile.word ? wordFontWriter(html) : null;
 	const counts = {
 		removedCssDeclarations: 0,
 		removedElements: 0,
@@ -92,7 +94,7 @@ const createRewriter = (profile: ClientProfile) => {
 				profile.keepInline(tag, property, declared)
 			);
 			counts.removedCssDeclarations += kept.removed;
-			return `${quote}${kept.css}${quote}`;
+			return `${quote}${writeFonts ? writeFonts(kept.css) : kept.css}${quote}`;
 		}
 		if (name === 'srcset' && !profile.srcset) {
 			counts.strippedAttributes++;
@@ -133,7 +135,7 @@ const createRewriter = (profile: ClientProfile) => {
 	};
 
 	return {
-		run: (html: string): string =>
+		run: (): string =>
 			html.replace(
 				MARKUP,
 				(
@@ -158,8 +160,9 @@ export const simulateEmailClient = (
 	{ colorScheme }: ClientSimulationOptions = {}
 ): ClientSimulation => {
 	const profile = clientProfiles[client];
-	const rewriter = createRewriter(profile);
-	let shown = rewriter.run(profile.word ? resolveConditionals(html) : html);
+	const source = profile.word ? resolveConditionals(html) : html;
+	const rewriter = createRewriter(profile, source);
+	let shown = rewriter.run();
 	if (profile.word) shown = drawVml(shown);
 	if (colorScheme) shown = forceColorScheme(shown, colorScheme);
 	if (colorScheme === 'dark' && profile.outlookDarkMarkers) {

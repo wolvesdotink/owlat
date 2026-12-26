@@ -1,5 +1,6 @@
 import type { EmailTheme } from '@owlat/shared';
 import type { RenderContext } from './types';
+import { notMso } from './outlook';
 import { cssColorOr, sanitizeCss } from './sanitize';
 import { PREFERS_DARK_QUERY } from './simulators/colorScheme';
 import { gmailParses } from './simulators/gmailCss';
@@ -249,6 +250,27 @@ const styleElement = (parts: readonly string[]): string => {
 	return css ? `<style>${css}</style>` : '';
 };
 
+const COMMENT_OR_FONT_FACE = /\/\*[\s\S]*?(?:\*\/|$)|@font-face\s*\{[^{}]*\}/gi;
+
+/**
+ * The author's `customCss`, with its `@font-face` rules in an element of their
+ * own that Outlook on Windows does not see. For a font declared that way it
+ * skips the font stack, and the author's rule names no `mso-font-alt`.
+ *
+ * A space takes the place of each rule: without it, the text on both sides could
+ * join to a `</style>`, which `sanitizeCss` has already looked for.
+ */
+const customStyleBlocks = (customCss: string): string => {
+	const fontFaces: string[] = [];
+	const rules = sanitizeCss(customCss).replace(COMMENT_OR_FONT_FACE, (match) => {
+		if (match.startsWith('/*')) return match;
+		fontFaces.push(match);
+		return ' ';
+	});
+	if (fontFaces.length === 0) return styleElement([rules]);
+	return styleElement([rules.trim()]) + notMso(styleElement(fontFaces));
+};
+
 /**
  * The document's `<style>` elements. Gmail discards an element with syntax it
  * cannot parse, and the one that crosses its size limit together with every
@@ -257,7 +279,8 @@ const styleElement = (parts: readonly string[]): string => {
  * 1. Base, link, collected and responsive rules, in syntax Gmail parses.
  * 2. Dark mode, animations and any theme or block rule Gmail would reject.
  * 3. The author's `customCss`, which nothing here checks. Being last, it still
- *    overrides our rules, and a mistake in it costs only itself.
+ *    overrides our rules, and a mistake in it costs only itself. Its web fonts
+ *    follow in an element of their own.
  */
 export const buildStyleBlocks = (ctx: RenderContext): string => {
 	const link = getLinkStyles(ctx);
@@ -280,5 +303,5 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 		getDarkModeMediaQuery(ctx),
 		getAnimationStyles(),
 	];
-	return [base, enhancements, [sanitizeCss(ctx.customCss)]].map(styleElement).join('');
+	return [base, enhancements].map(styleElement).join('') + customStyleBlocks(ctx.customCss);
 };

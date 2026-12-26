@@ -40,6 +40,7 @@ export function replyBodyToHtml(text: string): string {
  * re-exported here so API and web code have one import path for HTML helpers.
  */
 export {
+	decodeHtmlEntities,
 	htmlToPlainText,
 	type HtmlToPlainTextOptions,
 } from '@owlat/mail-message/text/htmlToPlainText';
