@@ -423,6 +423,15 @@ describe('contrast', () => {
 		expect(light.items.map((item) => item.blockId)).toEqual(['page']);
 	});
 
+	it('skips a text colour it cannot measure', () => {
+		const blocks = [
+			text('t1', '<p>a</p>', { textColor: 'rgb(255,255,255)', backgroundColor: '#000000' }),
+		];
+		const checks = run(doc(ADDRESS), { blocks });
+		expect(find(checks, 'contrastLight').items).toEqual([]);
+		expect(find(checks, 'contrastDark').items).toEqual([]);
+	});
+
 	/** The blocks flagged in dark mode, with the colour pair of each. */
 	const darkFindings = (blocks: EditorBlock[]) =>
 		find(run(doc(ADDRESS), { blocks }), 'contrastDark').items.map((item) => [
@@ -531,6 +540,20 @@ describe('contrast', () => {
 				columnStyles: [white],
 				columns: [[child('inColumn')]],
 			}),
+			// Columns inside a container paint no shared background, so this text
+			// sits on the container's.
+			block('c3', 'container', {
+				darkBackgroundColor: '#ffffff',
+				items: [
+					block('innerCols', 'columns', {
+						columnCount: 1,
+						ratio: 'equal',
+						mobileStacking: true,
+						backgroundColor: '#1e3a8a',
+						columns: [[child('inInnerColumn')]],
+					}),
+				],
+			}),
 			block('acc', 'accordion', {
 				sections: [{ id: 's1', title: 'Q', items: [child('inSection')] }],
 			}),
@@ -552,7 +575,7 @@ describe('contrast', () => {
 				`${paragraph.closest('.owlat-own-bg') ? pale : forced} / #ffffff`,
 			])
 		);
-		expect(Object.keys(expected)).toHaveLength(9);
+		expect(Object.keys(expected)).toHaveLength(10);
 		expect(measured).toEqual(expected);
 	});
 

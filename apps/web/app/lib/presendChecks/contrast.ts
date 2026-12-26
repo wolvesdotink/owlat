@@ -100,7 +100,9 @@ function walkSurfaces(
 			const content = node.content as unknown as Record<string, unknown>;
 			const restyled =
 				dark && root && !!(content['darkBackgroundColor'] || content['darkTextColor']);
-			const surface = surfaceOf(content, around, restyled);
+			// Columns draw their shared background at the root only.
+			const surface =
+				node.type === 'columns' && !root ? around : surfaceOf(content, around, restyled);
 			visit(node, surface);
 			childBlockLists(node).forEach((children, index) =>
 				walk(children, childSurface(node, index, surface, restyled), false)
@@ -132,9 +134,7 @@ function textItem(
 ): PresendItem[] {
 	if (node.type !== 'text' || !background) return [];
 	const color =
-		forcedText === undefined
-			? (solid(node.content.textColor) ?? solid(theme.bodyTextColor))
-			: forcedText;
+		forcedText === undefined ? solid(node.content.textColor || theme.bodyTextColor) : forcedText;
 	if (!color) return [];
 	const ratio = getContrastRatio(color, background);
 	return ratio < WCAG_AA_CONTRAST ? [item(`${color} / ${background}`, ratio, node.id)] : [];
