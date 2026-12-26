@@ -31,13 +31,14 @@ export function sanitizePostboxHtml(html: string): string {
  * hydration). On top it keeps only the marks the composer itself makes, which
  * the send resolves or drops: the `data-inline-cid` marker of a pasted inline
  * image, the `blob:` preview an older draft saved it with (the editor fills in a
- * working src after the write), and the `data-postbox-signature` marker the
- * signature picker swaps.
+ * working src after the write), the `target` / `rel` pair the link command sets,
+ * and the `data-postbox-signature` marker the signature picker swaps.
  */
 const POSTBOX_COMPOSER_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 	...PERSONAL_HTML_SANITIZE_CONFIG,
 	allowedAttributes: {
 		...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes,
+		a: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.a, 'target', 'rel'],
 		img: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.img, 'data-inline-cid'],
 		div: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.div, 'data-postbox-signature'],
 	},
