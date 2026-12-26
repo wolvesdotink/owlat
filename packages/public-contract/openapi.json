@@ -15958,7 +15958,7 @@
 					},
 					"compatibility": {
 						"type": "integer",
-						"description": "0 to 100, higher is better: how well the top-level blocks are supported across the mail clients the renderer knows, averaged per block."
+						"description": "0 to 100, higher is better: the share of email opens in mail clients that show a top-level block as designed, averaged per block. Clients that show it with differences count 70%."
 					},
 					"accessibility": {
 						"type": "integer",

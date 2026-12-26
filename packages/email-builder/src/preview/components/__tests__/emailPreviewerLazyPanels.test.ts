@@ -7,13 +7,18 @@ import { diffEmails } from '@owlat/email-renderer';
 import EmailPreviewer from '../EmailPreviewer.vue';
 
 /**
- * The analysis, render-options and diff panels load with their first render,
- * not with the previewer (plan item OW-060). The bundler keeps a module out of
+ * The analysis, render-options and diff panels and the client list load with
+ * their first render, not with the previewer. The bundler keeps a module out of
  * its importer's chunk only while every import of it is dynamic, so the module
  * graph is the oracle here; the panels must still open, work and keep focus.
  */
 const SRC = join(__dirname, '../../..');
-const PANELS = ['AnalysisPanel', 'RenderOptionsPanel', 'DiffPanel'];
+const PANELS = [
+	'AnalysisPanel',
+	'RenderOptionsPanel',
+	'DiffPanel',
+	'clientSelector/ClientDropdown',
+];
 
 const sourceFiles = (dir: string): string[] =>
 	readdirSync(dir).flatMap((name) => {
@@ -46,7 +51,7 @@ describe('EmailPreviewer — lazily loaded panels', () => {
 		const offenders = sourceFiles(SRC).flatMap((file) => {
 			const text = readFileSync(file, 'utf8');
 			return PANELS.filter((panel) =>
-				new RegExp(`(?:from|import)\\s*['"][^'"]*/${panel}\\.vue['"]`).test(text)
+				new RegExp(`(?:from|import)\\s*['"][^'"]*/${panel.split('/').at(-1)}\\.vue['"]`).test(text)
 			).map((panel) => `${relative(SRC, file)} → ${panel}`);
 		});
 		expect(offenders).toEqual([]);

@@ -65,10 +65,6 @@ describe('useCanIEmail.getFeatureSupport', () => {
 		expect(getFeatureSupport(flexbox, 'outlook', 'macos')).toBe('y');
 	});
 
-	it('falls back through an array of platform candidates', () => {
-		expect(getFeatureSupport(flexbox, 'gmail', ['nope', 'desktop-webmail'])).toBe('y');
-	});
-
 	it('returns null for an unknown family or platform', () => {
 		expect(getFeatureSupport(flexbox, 'unknown-family', 'x')).toBeNull();
 		expect(getFeatureSupport(flexbox, 'gmail', 'unknown-platform')).toBeNull();

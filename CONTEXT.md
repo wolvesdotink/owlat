@@ -93,9 +93,9 @@ that owns the entry — it is not stored on each entry.
 
 **Compatibility walker**:
 The cross-cutting consumer that gathers Feature compatibility and Property
-compatibility from every registered Block module to drive scoring, audience
-reach, and the builder's limitation summaries. Mirrors the HTML/plaintext
-walker pattern: thin dispatcher, per-module data ownership.
+compatibility from every registered Block module to drive scoring and the
+builder's limitation summaries. Mirrors the HTML/plaintext walker pattern: thin
+dispatcher, per-module data ownership.
 
 ## Contacts
 

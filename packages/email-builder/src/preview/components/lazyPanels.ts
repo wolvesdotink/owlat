@@ -13,9 +13,10 @@ import PanelLoading from './PanelLoading.vue';
 
 // The analysis, render-options and diff panels are secondary to the preview:
 // settings and diff open on demand, analysis only once there is something to
-// report. Each loads with its first render instead of with the previewer's
-// chunk. Nothing else may import these modules statically, or the bundler
-// folds them back into that chunk.
+// report. The client picker opens on demand too, and brings its grouping of the
+// mail clients with it. Each loads with its first render instead of with the
+// previewer's chunk. Nothing else may import these modules statically, or the
+// bundler folds them back into that chunk.
 
 /**
  * Set by "Try again" on the panel instance whose button was pressed: the
@@ -40,12 +41,13 @@ const retryFocusKey: InjectionKey<RetryFocusIntent> = Symbol('lazyPanelRetryFocu
  */
 export function lazyPanel<T extends Component>(
 	loader: () => Promise<{ default: T }>,
-	placement: 'top' | 'bottom' = 'top'
+	placement: 'top' | 'bottom' | 'dropdown' = 'top'
 ): T {
 	const attempt = () =>
 		defineAsyncComponent({
 			loader: () => loader().catch(() => Failed as unknown as { default: T }),
-			loadingComponent: { render: () => h(PanelLoading, { placement }) },
+			// The panel's own props and listeners have nowhere to go.
+			loadingComponent: { inheritAttrs: false, render: () => h(PanelLoading, { placement }) },
 			// A host's <Suspense> would otherwise hold the panel without a loading state.
 			suspensible: false,
 		});
@@ -89,3 +91,7 @@ export function lazyPanel<T extends Component>(
 export const AnalysisPanel = lazyPanel(() => import('./AnalysisPanel.vue'), 'bottom');
 export const RenderOptionsPanel = lazyPanel(() => import('./RenderOptionsPanel.vue'));
 export const DiffPanel = lazyPanel(() => import('./DiffPanel.vue'));
+export const ClientDropdown = lazyPanel(
+	() => import('./clientSelector/ClientDropdown.vue'),
+	'dropdown'
+);

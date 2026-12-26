@@ -1,43 +1,14 @@
+import type { EmailClientColumn } from './clients';
+
 export type SupportLevel = 'full' | 'partial' | 'none' | 'buggy';
-
-/**
- * Rendering engine used by an email client.
- * Understanding the engine explains WHY features aren't supported.
- */
-export type RenderEngine = 'webkit' | 'blink' | 'gecko' | 'word' | 'proprietary';
-
-/**
- * Email client metadata with rendering engine and market share.
- */
-export interface EmailClientInfo {
-	name: string;
-	renderEngine: RenderEngine;
-	/** Approximate global market share percentage (updated periodically) */
-	marketSharePercent: number;
-}
 
 /**
  * Degradation impact classification for unsupported features.
  */
 export type DegradationImpact = 'visual' | 'functional' | 'hidden';
 
-export interface ClientSupport {
-	gmail: SupportLevel;
-	gmailApp: SupportLevel;
-	/** Outlook Desktop (Classic) — uses Word rendering engine */
-	outlookDesktop: SupportLevel;
-	/** Outlook on the web — a browser client, like the new Outlook */
-	outlook365: SupportLevel;
-	/** New Outlook for Windows — uses Edge/WebView2 (modern CSS) */
-	outlookNew: SupportLevel;
-	outlookMac: SupportLevel;
-	appleMail: SupportLevel;
-	iosMail: SupportLevel;
-	yahooMail: SupportLevel;
-	samsungMail: SupportLevel;
-	thunderbird: SupportLevel;
-	protonMail: SupportLevel;
-}
+/** How well each column of the client list (`./clients.ts`) supports something. */
+export type ClientSupport = Record<EmailClientColumn, SupportLevel>;
 
 /**
  * Actionable fix suggestion that the builder UI can act on.

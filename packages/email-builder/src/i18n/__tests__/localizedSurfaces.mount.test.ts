@@ -210,7 +210,6 @@ describe('canvas accessible names', () => {
 
 describe('previewer analysis', () => {
 	const report: CompatibilityReport = {
-		score: 60,
 		testedClients: ['Outlook (Windows)'],
 		timestamp: new Date(0),
 		issues: [
@@ -250,7 +249,7 @@ describe('previewer analysis', () => {
 			selectedClientName: 'Outlook (Windows)',
 			isAnalyzing: false,
 		});
-		expect(w.text()).toContain('kompatibel');
+		expect(w.text()).toContain('Ergebnisse für Outlook (Windows)');
 		expect(w.text()).toContain('2 Fehler');
 		expect(w.text()).toContain('1 Warnung');
 		expect(w.text()).toContain('CSS Grid wird von den meisten E-Mail-Programmen nicht unterstützt');

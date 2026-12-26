@@ -1,49 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import caniemail from '@owlat/shared/caniemailData';
+import { emailClients } from '@owlat/shared';
 import { latestSupport } from '@owlat/shared/caniemailSupport';
 import { clientProfiles } from '../simulators/profiles';
 import type { TargetClient } from '../types';
-
-/** The Can I Email columns each profile stands for. */
-const COLUMNS: Record<TargetClient, ReadonlyArray<readonly [string, string]>> = {
-	appleMail: [
-		['apple-mail', 'macos'],
-		['apple-mail', 'ios'],
-	],
-	gmail: [
-		['gmail', 'desktop-webmail'],
-		['gmail', 'ios'],
-		['gmail', 'android'],
-	],
-	gmailOtherAccount: [
-		['gmail', 'ios'],
-		['gmail', 'android'],
-	],
-	outlookDesktop: [['outlook', 'windows']],
-	outlookNew: [
-		['outlook', 'outlook-com'],
-		['outlook', 'macos'],
-		['outlook', 'ios'],
-		['outlook', 'android'],
-	],
-	yahooMail: [
-		['yahoo', 'desktop-webmail'],
-		['yahoo', 'ios'],
-		['yahoo', 'android'],
-	],
-	samsungMail: [['samsung-email', 'android']],
-	thunderbird: [
-		['thunderbird', 'macos'],
-		['thunderbird', 'windows'],
-	],
-	protonMail: [
-		['protonmail', 'desktop-webmail'],
-		['protonmail', 'ios'],
-		['protonmail', 'android'],
-	],
-	hey: [['hey', 'desktop-webmail']],
-	fastmail: [['fastmail', 'desktop-webmail']],
-};
 
 /** Properties with a value on which a preview differs, tried on a table cell. */
 const DECLARATIONS: Record<string, string> = {
@@ -132,13 +92,20 @@ const features = new Map(
 );
 
 const support = (client: TargetClient, slug: string): string[] =>
-	COLUMNS[client].flatMap(([family, platform]) => {
-		const versions = features.get(slug)!.stats[family]?.[platform];
-		const code = versions && latestSupport(versions);
-		return code && code !== 'u' ? [code] : [];
+	emailClients
+		.filter((entry) => entry.simulator === client)
+		.flatMap((entry) => entry.canIEmail)
+		.flatMap(([family, platform]) => {
+			const versions = features.get(slug)!.stats[family]?.[platform];
+			const code = versions && latestSupport(versions);
+			return code && code !== 'u' ? [code] : [];
+		});
+
+describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I Email', (client) => {
+	it('stands for at least one client of the list', () => {
+		expect(emailClients.some((entry) => entry.simulator === client)).toBe(true);
 	});
 
-describe.each(Object.keys(COLUMNS) as TargetClient[])('%s follows Can I Email', (client) => {
 	const { keepInline } = clientProfiles[client];
 	const cases: Array<readonly [string, string, string]> = [
 		...Object.entries(DECLARATIONS).map(

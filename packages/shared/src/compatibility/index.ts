@@ -1,16 +1,12 @@
 /**
- * Compatibility surface in `@owlat/shared`. Shared owns the *types*, the static
- * *client metadata* baseline and the email-client registry it seeds. Per-block
- * Feature compatibility and Property compatibility live in Block modules inside
- * `@owlat/email-renderer`; scoring and builder-UI helpers live next to them.
+ * Compatibility surface in `@owlat/shared`: the list of mail clients and the
+ * types of the per-block compatibility data. That data lives in the Block
+ * modules of `@owlat/email-renderer`, next to the scoring.
  */
 
-// Types
 export type {
 	SupportLevel,
-	RenderEngine,
 	DegradationImpact,
-	EmailClientInfo,
 	ClientSupport,
 	CompatibilityFix,
 	FeatureCompatibility,
@@ -18,8 +14,20 @@ export type {
 	BlockCompatibilityScore,
 } from './types';
 
-// Client metadata
-export { emailClients, fullSupport } from './clients';
-
-// Client registry and the tolerant support lookup.
-export { emailClientRegistry, lookupClientSupport } from './registry';
+export {
+	emailClients,
+	emailClientFamilies,
+	emailClientColumns,
+	emailClientColumnName,
+	emailOpenShareColumns,
+	fullSupport,
+} from './clients';
+export { emailOpenShares, emailOpenSharesSource } from './openShares';
+export type { EmailOpenShare } from './openShares';
+export type {
+	EmailClientColumn,
+	EmailClientFamily,
+	EmailClientInfo,
+	EmailClientSimulator,
+	EmailPlatform,
+} from './clients';

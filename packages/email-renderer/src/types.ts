@@ -1,25 +1,12 @@
-import type { EditorBlock, EmailTheme, VariableType } from '@owlat/shared';
+import type { EditorBlock, EmailClientSimulator, EmailTheme, VariableType } from '@owlat/shared';
 import type { Placement } from './blocks/_module';
 
 /**
  * Target email client for render preview simulation.
  * Degrades the output to approximate how a specific client would render the email.
+ * The names come from the client list in `@owlat/shared/compatibility`.
  */
-export type TargetClient =
-	| 'appleMail'
-	| 'gmail'
-	/** The Gmail app with an account of another provider, which reads no `<style>`. */
-	| 'gmailOtherAccount'
-	/** Outlook on Windows, which lays the email out with Word. */
-	| 'outlookDesktop'
-	/** Outlook.com, the new Outlook and the mobile apps. */
-	| 'outlookNew'
-	| 'yahooMail'
-	| 'samsungMail'
-	| 'thunderbird'
-	| 'protonMail'
-	| 'hey'
-	| 'fastmail';
+export type TargetClient = EmailClientSimulator;
 
 /**
  * Validation strictness level.

@@ -650,6 +650,10 @@
 			"types": "./src/aiRouting.ts",
 			"import": "./src/aiRouting.ts"
 		},
+		"./compatibility": {
+			"types": "./src/compatibility/index.ts",
+			"import": "./src/compatibility/index.ts"
+		},
 		"./caniemailSupport": {
 			"types": "./src/caniemailSupport.ts",
 			"import": "./src/caniemailSupport.ts"

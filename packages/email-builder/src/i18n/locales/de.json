@@ -274,7 +274,7 @@
 				"selectClient": "Wähle oben ein E-Mail-Programm, um die Kompatibilität zu prüfen.",
 				"checking": "Kompatibilität mit {client} wird geprüft…",
 				"failed": "Die Kompatibilität mit {client} konnte nicht geprüft werden. Aktualisiere die Vorschau, um es erneut zu versuchen.",
-				"compatible": "kompatibel",
+				"findings": "Ergebnisse für {client}",
 				"errors": "{count} Fehler | {count} Fehler",
 				"warnings": "{count} Warnung | {count} Warnungen",
 				"notes": "{count} Hinweis | {count} Hinweise",
@@ -308,6 +308,7 @@
 					"poor": "Schwach"
 				},
 				"compatibility": "Kompatibilität",
+				"compatibilityNote": "Die Kompatibilität ist der Anteil der E-Mail-Öffnungen in Programmen, die deine Blöcke wie gestaltet zeigen ({source}, {month}). Programme mit Abweichungen zählen zu 70 %.",
 				"accessibility": "Barrierefreiheit",
 				"deliverability": "Zustellbarkeit",
 				"recommendations": "Empfehlungen",
@@ -357,6 +358,7 @@
 				"all": "Alle E-Mail-Programme",
 				"title": "E-Mail-Programm",
 				"clear": "Zurücksetzen",
+				"openShare": "Anteil der E-Mail-Öffnungen ({source}, {month}). Der Wert von Apple ist zu hoch, weil dessen Datenschutzfunktion auch ungelesene E-Mails öffnet.",
 				"popular": "Beliebt"
 			},
 			"devices": {

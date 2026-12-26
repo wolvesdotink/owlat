@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { toRaw } from 'vue';
 import { useCompatibilityAnalysis } from '../useCompatibilityAnalysis';
+import { emailClients } from '../../data/clients';
 import type { CanIEmailData, CanIEmailFeature } from '../../types';
 
 // The bundled snapshot is replaced so each test controls what loads and when.
@@ -18,21 +19,17 @@ describe('useCompatibilityAnalysis', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('analyzeHtml returns a scored report and surfaces the no-data warning', async () => {
-		const { analyzeHtml, report, issues, score } = useCompatibilityAnalysis();
+	it('analyzeHtml returns a report and surfaces the no-data warning', async () => {
+		const { analyzeHtml, report, issues } = useCompatibilityAnalysis();
 		const html = `<div style="position: absolute; box-shadow: 0 0 5px #000; animation: a 1s;">
 			<video src="x.mp4"></video><form action="/x"><input name="q"></form></div>`;
-		const result = await analyzeHtml(html);
+		const result = await analyzeHtml(html, { clients: emailClients });
 
 		expect(result).not.toBeNull();
-		expect(typeof result!.score).toBe('number');
-		expect(result!.score).toBeGreaterThanOrEqual(0);
-		expect(result!.score).toBeLessThanOrEqual(100);
 		expect(Array.isArray(result!.issues)).toBe(true);
 		// the reactive refs are populated from the same report
 		expect(report.value).toEqual(result);
 		expect(issues.value).toEqual(result!.issues);
-		expect(score.value).toBe(result!.score);
 		// heuristic-only marker present when caniemail data can't be loaded
 		expect(result!.issues.some((i) => i.feature === 'caniemail-data')).toBe(true);
 	});
@@ -86,8 +83,8 @@ describe('useCompatibilityAnalysis — overlapping analyses during the first dat
 		const { analyzeHtml, report, isAnalyzing } = await freshAnalysis();
 		const reports: unknown[] = [];
 
-		const first = analyzeHtml('<div style="display: flex"></div>');
-		const second = analyzeHtml('<div style="display: grid"></div>');
+		const first = analyzeHtml('<div style="display: flex"></div>', { clients: emailClients });
+		const second = analyzeHtml('<div style="display: grid"></div>', { clients: emailClients });
 		await Promise.resolve();
 		expect(loadSnapshot).toHaveBeenCalledTimes(1);
 		// Nothing publishes before the shared load resolves.
@@ -110,7 +107,7 @@ describe('useCompatibilityAnalysis — overlapping analyses during the first dat
 	it('cancelAnalysis drops the analysis in flight', async () => {
 		const { analyzeHtml, cancelAnalysis, report, isAnalyzing } = await freshAnalysis();
 
-		const pending = analyzeHtml('<div style="display: grid"></div>');
+		const pending = analyzeHtml('<div style="display: grid"></div>', { clients: emailClients });
 		expect(isAnalyzing.value).toBe(true);
 		cancelAnalysis();
 		expect(isAnalyzing.value).toBe(false);
@@ -144,12 +141,14 @@ describe('useCompatibilityAnalysis — a failing analysis', () => {
 	it('resolves null and records the error, which the next analysis clears', async () => {
 		const { analyzeHtml, report, error, isAnalyzing } = await freshAnalysis();
 
-		expect(await analyzeHtml('<div style="display: grid"></div>')).toBeNull();
+		expect(
+			await analyzeHtml('<div style="display: grid"></div>', { clients: emailClients })
+		).toBeNull();
 		expect(error.value).toBeInstanceOf(Error);
 		expect(report.value).toBeNull();
 		expect(isAnalyzing.value).toBe(false);
 
-		const next = analyzeHtml('<p>plain</p>');
+		const next = analyzeHtml('<p>plain</p>', { clients: emailClients });
 		expect(error.value).toBeNull();
 		expect(await next).not.toBeNull();
 		expect(error.value).toBeNull();

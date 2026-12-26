@@ -239,15 +239,23 @@ export {
 export type { ValidationIssue } from './validation';
 export {
 	emailClients,
+	emailClientFamilies,
+	emailClientColumns,
+	emailClientColumnName,
+	emailOpenShares,
+	emailOpenShareColumns,
+	emailOpenSharesSource,
 	fullSupport,
-	emailClientRegistry,
-	lookupClientSupport,
 } from './compatibility/index';
 export type {
 	SupportLevel,
-	RenderEngine,
 	DegradationImpact,
+	EmailClientColumn,
+	EmailClientFamily,
 	EmailClientInfo,
+	EmailClientSimulator,
+	EmailOpenShare,
+	EmailPlatform,
 	ClientSupport,
 	CompatibilityFix,
 	FeatureCompatibility,

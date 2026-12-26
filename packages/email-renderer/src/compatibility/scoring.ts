@@ -1,8 +1,6 @@
 /**
  * Compatibility scoring — runs against the per-block data the walker collects
- * from registered Block modules. Moved from `@owlat/shared` so it can read
- * directly from the renderer's module registry; the shared package keeps the
- * client metadata but no longer owns per-block data.
+ * from registered Block modules and the client list in `@owlat/shared`.
  */
 
 import type {
@@ -12,7 +10,7 @@ import type {
 	PropertyCompatibility,
 	BlockCompatibilityScore,
 } from '@owlat/shared';
-import { emailClientRegistry, emailClients, fullSupport, lookupClientSupport } from '@owlat/shared';
+import { emailClientColumnName, emailClientColumns, emailOpenShareColumns } from '@owlat/shared';
 import { featuresFor, propertiesFor } from './walker';
 
 /** Feature compatibility for a block type, as its Block module declares it. */
@@ -29,43 +27,16 @@ export const getPropertyCompatibility = (
 };
 
 /**
- * Approximate audience reach for a feature's support shape. Custom weights win
- * over the registered client metadata.
- */
-export const getAudienceReach = (
-	support: ClientSupport,
-	customWeights?: Partial<Record<keyof ClientSupport, number>>
-): number => {
-	const clients = Object.keys(support) as (keyof ClientSupport)[];
-	let totalReach = 0;
-	let totalWeight = 0;
-
-	for (const client of clients) {
-		const weight =
-			customWeights?.[client] ?? emailClientRegistry.get(client)?.marketSharePercent ?? 0;
-		totalWeight += weight;
-
-		const level = lookupClientSupport(support, client);
-		if (level === 'full') {
-			totalReach += weight;
-		} else if (level === 'partial' || level === 'buggy') {
-			totalReach += weight * 0.5;
-		}
-	}
-
-	return totalWeight > 0 ? Math.round((totalReach / totalWeight) * 100) : 0;
-};
-
-/**
  * Score a block's configuration against every client. Examines both block-level
  * features and the property-level entries for properties actually present in
- * `properties`.
+ * `properties`. The score is the share of email opens (`emailOpenShares`) in
+ * clients that show the block as designed; one that shows it with a difference
+ * counts 70%, one where something stops working or disappears counts nothing.
  */
 export const scoreBlockCompatibility = (
 	blockType: BlockType,
 	properties: Record<string, unknown>
 ): BlockCompatibilityScore => {
-	const allClients = Object.keys(fullSupport) as (keyof ClientSupport)[];
 	const fullSupportClients: (keyof ClientSupport)[] = [];
 	const partialSupportClients: (keyof ClientSupport)[] = [];
 	const criticalIssues: string[] = [];
@@ -75,7 +46,7 @@ export const scoreBlockCompatibility = (
 		(p) => properties[p.property] !== undefined
 	);
 
-	for (const client of allClients) {
+	for (const client of emailClientColumns) {
 		let hasCritical = false;
 		let hasPartial = false;
 
@@ -85,7 +56,7 @@ export const scoreBlockCompatibility = (
 				if (feat.degradationImpact === 'functional' || feat.degradationImpact === 'hidden') {
 					hasCritical = true;
 					criticalIssues.push(
-						`${emailClients[client]?.name ?? client}: ${feat.feature} — ${feat.fallback}`
+						`${emailClientColumnName(client)}: ${feat.feature} — ${feat.fallback}`
 					);
 				} else {
 					hasPartial = true;
@@ -100,7 +71,7 @@ export const scoreBlockCompatibility = (
 			if (level === 'none' && prop.severity === 'critical') {
 				hasCritical = true;
 				criticalIssues.push(
-					`${emailClients[client]?.name ?? client}: ${prop.property} — ${prop.recommendation}`
+					`${emailClientColumnName(client)}: ${prop.property} — ${prop.recommendation}`
 				);
 			} else if (level !== 'full') {
 				hasPartial = true;
@@ -114,20 +85,25 @@ export const scoreBlockCompatibility = (
 		}
 	}
 
+	// A share that covers several clients counts as the weakest of them shows the
+	// block, because its source does not say how the opens split between them.
 	let score = 0;
-	let totalWeight = 0;
-	for (const client of allClients) {
-		const weight = emailClients[client]?.marketSharePercent ?? 0;
-		totalWeight += weight;
-		if (fullSupportClients.includes(client)) {
-			score += weight;
-		} else if (partialSupportClients.includes(client)) {
-			score += weight * 0.7;
+	let totalShare = 0;
+	for (const { percent, columns } of emailOpenShareColumns) {
+		totalShare += percent;
+		if (columns.every((client) => fullSupportClients.includes(client))) {
+			score += percent;
+		} else if (
+			columns.every(
+				(client) => fullSupportClients.includes(client) || partialSupportClients.includes(client)
+			)
+		) {
+			score += percent * 0.7;
 		}
 	}
 
 	return {
-		score: totalWeight > 0 ? Math.round((score / totalWeight) * 100) : 0,
+		score: Math.round((score / totalShare) * 100),
 		fullSupportClients,
 		partialSupportClients,
 		criticalIssues: [...new Set(criticalIssues)],
