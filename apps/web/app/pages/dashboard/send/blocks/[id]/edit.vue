@@ -9,6 +9,8 @@ import {
 import { api } from '@owlat/api';
 import { CircleWarningIcon } from '@coolicons/vue';
 const { t } = useI18n();
+// The server takes a test of the canvas from the people who may save it.
+const { can } = usePermissions();
 
 useHead({ title: () => t('dashboard.send.blocks.detail.edit.pageTitle') });
 
@@ -63,6 +65,7 @@ const builderConfig = computed<EmailBuilderConfig>(() => ({
 	mode: 'block',
 	// Host binds @settings and renders a Block Settings modal
 	showSettings: true,
+	showSendTest: can('templates:manage'),
 }));
 
 // Email editor bridge — owns the handler set, the load→dirty→save loop, and the

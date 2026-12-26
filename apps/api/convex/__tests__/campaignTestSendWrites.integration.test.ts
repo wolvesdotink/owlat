@@ -436,6 +436,104 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		expect(sent.htmlContent).toContain('lang="de"');
 	});
 
+	describe('in a language the email is translated into', () => {
+		const translated = {
+			content: JSON.stringify([textBlock('b1', '<p>Saved text</p>')]),
+			defaultLanguage: 'en',
+			supportedLanguages: ['en', 'de', 'fr'],
+			translations: JSON.stringify({
+				de: {
+					subject: 'Hallo {{firstName}}',
+					previewText: 'Vorschau',
+					blocks: { b1: { html: '<p>Guten Tag {{firstName}}</p>' } },
+				},
+			}),
+		};
+		const draft = {
+			...from,
+			content: JSON.stringify([
+				textBlock('b1', '<p>Hello {{firstName}}</p>'),
+				textBlock('b2', '<p>Not saved yet</p>'),
+			]),
+			subject: 'Hello',
+			plainTextOverride: 'Written by hand, in English',
+			sampleData: { firstName: 'Sam' },
+		};
+
+		it('lays the translation over the unsaved blocks, with its subject and no English text', async () => {
+			vi.stubEnv('SITE_URL', 'https://app.example.com');
+			const { t } = await setup();
+			const templateId = await t.run((ctx) =>
+				ctx.db.insert(
+					'emailTemplates',
+					createTestEmailTemplate({ type: 'marketing', ...translated })
+				)
+			);
+
+			const sent = await queuedTemplate(() =>
+				t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+					...draft,
+					templateId,
+					language: 'de',
+				})
+			);
+
+			expect((await written(t)).sends[0]?.subject).toBe('[TEST (DE)] Hallo Sam');
+			for (const body of [sent.htmlContent, sent.plainTextContent]) {
+				expect(body).toContain('Guten Tag Sam');
+				expect(body).toContain('Not saved yet');
+				expect(body).not.toContain('Hello');
+				expect(body).not.toContain('Written by hand');
+			}
+			expect(sent.htmlContent).toContain('Vorschau');
+			expect(sent.htmlContent).toContain('lang="de"');
+			expect(sent.htmlContent).toContain('Abmelden');
+		});
+
+		it('does the same for a transactional email', async () => {
+			const { t } = await setup();
+			const transactionalEmailId = await t.run((ctx) =>
+				ctx.db.insert(
+					'transactionalEmails',
+					createTestTransactionalEmail({
+						status: 'draft',
+						fromEmail: 'news@example.com',
+						...translated,
+					})
+				)
+			);
+			const sent = await queuedTemplate(() =>
+				t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+					...draft,
+					transactionalEmailId,
+					language: 'de',
+				})
+			);
+			expect(sent.htmlContent).toContain('Guten Tag Sam');
+			expect((await written(t)).sends[0]?.subject).toBe('[TEST (DE)] Hallo Sam');
+		});
+
+		it.each(['en', 'fr', 'es'])(
+			'sends the default version for %s, as a send without that translation does',
+			async (language) => {
+				const { t } = await setup();
+				const templateId = await t.run((ctx) =>
+					ctx.db.insert('emailTemplates', createTestEmailTemplate(translated))
+				);
+				const sent = await queuedTemplate(() =>
+					t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+						...draft,
+						templateId,
+						language,
+					})
+				);
+				expect(sent.htmlContent).toContain('Hello Sam');
+				expect(sent.plainTextContent).toContain('Written by hand');
+				expect((await written(t)).sends[0]?.subject).toBe('[TEST] Hello');
+			}
+		);
+	});
+
 	it('resolves a transactional email against the sample data, lists included', async () => {
 		const { t } = await setup();
 		const transactionalEmailId = await t.run((ctx) =>

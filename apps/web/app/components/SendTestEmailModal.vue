@@ -7,6 +7,7 @@ import {
 	exampleAsPreviewText,
 	type DataVariableExampleValue,
 } from '@owlat/shared/dataVariableExamples';
+import { formatLanguageLabel, languageOptions } from '~/data/languageOptions';
 import { stableRowKey } from '~/utils/stableRowKey';
 import {
 	CircleCheckIcon,
@@ -37,6 +38,9 @@ interface Props {
 	/** The author's own text/plain body ('' sends the generated one). */
 	plainTextOverride?: string;
 	templateId?: Id<'emailTemplates'> | null;
+	/** The languages the email has, its default included; a second one shows the picker. */
+	languages?: string[];
+	defaultLanguage?: string;
 	variables?: Array<{ key: string; label?: string }>;
 	/** Values set in the editor's preview, by variable: what the form starts from. */
 	variableValues?: Record<string, string>;
@@ -59,6 +63,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
 	// Without this, Vue turns an omitted boolean prop into `false`, a choice.
 	isLightOnly: undefined,
+	languages: () => [],
+	defaultLanguage: 'en',
 	variables: () => [],
 	variableValues: () => ({}),
 	dataVariableSchema: () => [],
@@ -84,6 +90,15 @@ const sampleData = ref<Record<string, string>>({
 	email: '',
 });
 const dataVariableValues = ref<Record<string, string>>({});
+/** The translation to test; undefined is the default version. */
+const language = ref<string | undefined>(undefined);
+const translatedLanguages = computed(() =>
+	props.languages.filter((code) => code !== props.defaultLanguage)
+);
+const languageName = (code: string) => {
+	const option = languageOptions.find((entry) => entry.value === code);
+	return option ? formatLanguageLabel({ ...option, label: t(option.label) }) : code;
+};
 
 // Sending state
 const isSending = ref(false);
@@ -130,6 +145,7 @@ const canSend = computed(() => {
 const headingId = useId();
 const subtitleId = useId();
 const sendToId = useId();
+const languageId = useId();
 const sampleDataId = useId();
 const dataVariablesId = useId();
 const errorIdFor = (index: number) => `${sendToId}-error-${index}`;
@@ -187,6 +203,7 @@ const handleSend = async () => {
 			previewText: props.previewText,
 			isLightOnly: props.isLightOnly,
 			plainTextOverride: props.plainTextOverride,
+			language: language.value,
 			testEmails: validEmails,
 			fromEmail: fromEmail.value,
 			fromName: fromName.value || undefined,
@@ -234,6 +251,7 @@ watch(
 	(isOpen) => {
 		if (isOpen) {
 			testEmails.value = [{ address: '' }];
+			language.value = undefined;
 			const { firstName, lastName, email, ...vars } = props.variableValues;
 			sampleData.value = {
 				firstName: firstName || 'Test',
@@ -362,6 +380,24 @@ watch(
 					<PlusIcon class="w-4 h-4" />
 					{{ t('components.sendTestEmailModal.addAnother') }}
 				</button>
+			</div>
+
+			<div v-if="translatedLanguages.length > 0">
+				<label :for="languageId" class="label">
+					{{ t('components.campaigns.testEmailModal.languageLabel') }}
+				</label>
+				<select :id="languageId" v-model="language" class="input mt-1.5" :disabled="isSending">
+					<option :value="undefined">
+						{{
+							t('components.campaigns.testEmailModal.languageDefault', {
+								language: languageName(defaultLanguage),
+							})
+						}}
+					</option>
+					<option v-for="code in translatedLanguages" :key="code" :value="code">
+						{{ languageName(code) }}
+					</option>
+				</select>
 			</div>
 
 			<!-- Sample data for personalization -->

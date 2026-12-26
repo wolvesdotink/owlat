@@ -13,9 +13,11 @@ import { dataVariableExampleError } from '@owlat/shared/dataVariableExamples';
 import { ownValue } from '@owlat/shared/sendRegions';
 import { internalQuery } from '../_generated/server';
 import { getOrThrow, throwInvalidInput } from '../_utils/errors';
+import { pickHtmlTranslation } from '../lib/emailJson';
 import { assertFeatureEnabled } from '../lib/featureFlags';
 import { storedContentFields } from '../lib/publishableEmail';
 import { loadEmailTheme, renderForWrite } from '../lib/publishableEmailRender';
+import { carryRenewedBlockOverlays } from '../lib/repeatedBlockIds';
 import { requireOrgPermission } from '../lib/sessionOrganization';
 import { getLiveOrThrow } from '../lib/softDelete';
 import { oversizedRepeatVariables } from '../transactional/dispatchContent';
@@ -26,6 +28,8 @@ export interface EditorTestContent {
 	plainTextContent?: string;
 	/** The language the body is written in; undefined for a saved block. */
 	language: string | undefined;
+	/** Whether that is a translation rather than the default version. */
+	isTranslation: boolean;
 	/** Campaigns and automations send it, so its test carries their footer. */
 	isMarketing: boolean;
 	/** A transactional email's declared variables, by type. */
@@ -46,6 +50,8 @@ export const renderEditorTest = internalQuery({
 		// Omitted, the stored choice of the email; null follows the brand kit.
 		isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 		plainTextOverride: v.optional(v.string()),
+		// Omitted, or without a translation of the email: its default language.
+		language: v.optional(v.string()),
 	},
 	handler: async (ctx, args): Promise<EditorTestContent> => {
 		await requireOrgPermission(
@@ -63,26 +69,48 @@ export const renderEditorTest = internalQuery({
 				: null;
 		const row = transactional ?? template;
 
-		const { content, subject, previewText } = storedContentFields(args);
+		const { content = args.content, subject, previewText } = storedContentFields(args);
 		const plainTextOverride = args.plainTextOverride?.trim() ? args.plainTextOverride : undefined;
 		const rendered = renderForWrite(
 			{
-				content: content ?? args.content,
+				content,
 				subject: subject ?? args.subject,
 				previewText: previewText ?? row?.previewText,
 				isLightOnly:
 					args.isLightOnly !== undefined ? (args.isLightOnly ?? undefined) : row?.isLightOnly,
 				defaultLanguage: row?.defaultLanguage,
 				plainTextOverride,
+				// Only the language asked for, laid over the canvas as a save lays it.
+				translations: row
+					? (carryRenewedBlockOverlays(row.content, content, row.translations) ?? row.translations)
+					: undefined,
+				supportedLanguages: row?.supportedLanguages?.filter((lang) => lang === args.language),
 			},
 			transactional ? 'data' : 'personalization',
 			await loadEmailTheme(ctx)
 		);
+		const picked =
+			args.language && rendered.htmlTranslations
+				? pickHtmlTranslation(rendered.htmlTranslations, args.language)
+				: undefined;
+		const translation = picked?.ok ? picked.value : undefined;
 		return {
-			subject: subject ?? args.subject,
-			htmlContent: rendered.html,
-			plainTextContent: plainTextOverride ?? rendered.plainTextContent,
-			language: row?.defaultLanguage,
+			// A translation carries no text body of its own: the send derives it from
+			// the HTML, and the default language's text would mix two languages.
+			...(translation
+				? {
+						subject: translation.subject,
+						htmlContent: translation.htmlContent,
+						language: args.language,
+						isTranslation: true,
+					}
+				: {
+						subject: subject ?? args.subject,
+						htmlContent: rendered.html,
+						plainTextContent: plainTextOverride ?? rendered.plainTextContent,
+						language: row?.defaultLanguage,
+						isTranslation: false,
+					}),
 			isMarketing: template?.type === 'marketing',
 			dataVariablesSchema: transactional?.dataVariablesSchema ?? {},
 		};

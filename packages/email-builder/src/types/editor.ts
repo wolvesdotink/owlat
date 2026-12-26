@@ -67,6 +67,11 @@ export interface EmailBuilderConfig {
 	 * otherwise the button is a dead control.
 	 */
 	showSettings?: boolean;
+	/**
+	 * Offer the test send in the preview (default: true). Turn it off for a person
+	 * the host would refuse one.
+	 */
+	showSendTest?: boolean;
 	/** The brand kit. Without it the editor offers no brand swatches, Blocks or restyle. */
 	brand?: EmailBuilderBrand;
 }

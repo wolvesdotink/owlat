@@ -11,14 +11,14 @@ import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandle
 import { HISTORY_DEBOUNCE_MS } from '../../constants';
 import type { EmailBuilderMode } from '../../types';
 
-async function mountBuilder(mode: EmailBuilderMode) {
+async function mountBuilder(mode: EmailBuilderMode, options: { showSendTest?: boolean } = {}) {
 	const wrapper = mount(EmailBuilder, {
 		props: {
 			blocks: [],
 			subject: 'Subject',
 			name: 'Name',
 			variables: [],
-			config: { mode, assetBaseUrl: undefined },
+			config: { mode, assetBaseUrl: undefined, ...options },
 		},
 		global: {
 			provide: { [EmailBuilderHandlersKey as symbol]: {} },
@@ -64,5 +64,13 @@ it.each([
 	vi.advanceTimersByTime(HISTORY_DEBOUNCE_MS);
 	await nextTick();
 	expect(wrapper.findComponent({ name: 'EditorHeader' }).props('canUndo')).toBe(undoable);
+	wrapper.unmount();
+});
+
+it('leaves the test send out for a host that says the person may not send one', async () => {
+	const wrapper = await mountBuilder('email', { showSendTest: false });
+	wrapper.findComponent({ name: 'EditorHeader' }).vm.$emit('toggle-preview');
+	await flushPromises();
+	expect(wrapper.findComponent({ name: 'PreviewPanel' }).props('showSendTest')).toBe(false);
 	wrapper.unmount();
 });
