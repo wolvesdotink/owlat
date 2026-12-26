@@ -352,26 +352,18 @@ describe('emailSends.getStatsByCampaign', () => {
 
 		expect(stats.total).toBe(8);
 		expect(stats.queued).toBe(1);
-		expect(stats.sent).toBe(1);
 		// "ever delivered": the delivered + opened + clicked rows all carry a
 		// delivered/opened/clicked timestamp (counting by current status alone
 		// dropped recipients who progressed past delivered).
 		expect(stats.delivered).toBe(3);
-		// "ever opened": the opened row + the clicked row (clicked implies open)
-		expect(stats.opened).toBe(2);
-		expect(stats.clicked).toBe(1);
 		expect(stats.bounced).toBe(2);
 		expect(stats.complained).toBe(1);
 		expect(stats.hardBounced).toBe(1);
 		expect(stats.softBounced).toBe(1);
 		// uniqueOpens: opened send + clicked send (both have openedAt)
 		expect(stats.uniqueOpens).toBe(2);
-		// totalOpens: 3 (from opened) + 1 (from clicked) = 4
-		expect(stats.totalOpens).toBe(4);
 		// uniqueClicks: clicked send has clickedAt
 		expect(stats.uniqueClicks).toBe(1);
-		// totalClicks: 2 clicked links
-		expect(stats.totalClicks).toBe(2);
 	});
 
 	it('should classify legacy errorCode bounces when bounceType is absent', async () => {
@@ -418,16 +410,11 @@ describe('emailSends.getStatsByCampaign', () => {
 
 		expect(stats.total).toBe(0);
 		expect(stats.queued).toBe(0);
-		expect(stats.sent).toBe(0);
 		expect(stats.delivered).toBe(0);
-		expect(stats.opened).toBe(0);
-		expect(stats.clicked).toBe(0);
 		expect(stats.bounced).toBe(0);
 		expect(stats.complained).toBe(0);
 		expect(stats.uniqueOpens).toBe(0);
 		expect(stats.uniqueClicks).toBe(0);
-		expect(stats.totalOpens).toBe(0);
-		expect(stats.totalClicks).toBe(0);
 		expect(stats.hardBounced).toBe(0);
 		expect(stats.softBounced).toBe(0);
 	});
@@ -535,9 +522,9 @@ describe('campaign report delivered rule', () => {
 		expect(stats.delivered).toBe(3);
 		expect(linkStats.totalDelivered).toBe(stats.delivered);
 		expect(linkStats.totalUniqueClicks).toBe(1);
-		expect(stats.opened).toBe(2);
-		expect(opened.total).toBe(stats.opened);
-		expect(clicked.total).toBe(stats.clicked);
+		expect(stats.uniqueOpens).toBe(2);
+		expect(opened.total).toBe(stats.uniqueOpens);
+		expect(clicked.total).toBe(stats.uniqueClicks);
 	});
 });
 
@@ -615,6 +602,7 @@ describe('campaign report failed and bounced sends', () => {
 
 		expect(summary.failed).toEqual({
 			total: 3,
+			sampleSize: null,
 			reasons: [
 				{
 					errorCode: 'AUTH_FAILED',

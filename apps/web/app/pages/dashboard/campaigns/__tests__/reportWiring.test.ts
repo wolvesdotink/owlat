@@ -71,6 +71,7 @@ const bounced = (i: number) => ({
 const FAILURES = {
 	failed: {
 		total: 25,
+		sampleSize: null,
 		reasons: [
 			{
 				errorCode: 'AUTH_FAILED',
@@ -82,12 +83,13 @@ const FAILURES = {
 	},
 	bounced: {
 		total: 25,
+		sampleSize: null,
 		reasons: [{ bounceType: 'hard', count: 25, exampleMessage: '550 5.1.1 No such user' }],
 	},
 };
 const NO_FAILURES = {
-	failed: { total: 0, reasons: [] },
-	bounced: { total: 0, reasons: [] },
+	failed: { total: 0, sampleSize: null, reasons: [] },
+	bounced: { total: 0, sampleSize: null, reasons: [] },
 };
 
 let failureSummary: typeof FAILURES | typeof NO_FAILURES;
@@ -107,6 +109,8 @@ const STATS = {
 	automatedClicks: 0,
 };
 let timeline: { timestamp: number; count: number }[];
+/** Set when the opens and clicks are counted from the first recipients only. */
+let sampleSize: number | null;
 let duplicateRuns: unknown[];
 let archiveRuns: unknown[];
 let copied: string[];
@@ -156,6 +160,9 @@ function mountReport(campaign: Record<string, unknown>) {
 			const name = getFunctionName(reference);
 			if (name === 'campaigns/campaigns:getWithRelations') return queryResult(campaign);
 			if (name === 'delivery/sends:getOpensTimeline') return queryResult(timeline);
+			if (name === 'delivery/sends:getLinkClickStats') {
+				return queryResult({ links: [], totalDelivered: 0, sampleSize });
+			}
 			if (name === 'delivery/sendFailures:getFailureSummary') return queryResult(failureSummary);
 			if (name === 'delivery/sends:getStatsByCampaign') return queryResult(stats);
 			if (name === 'delivery/sendFailures:getUndeliveredContacts') {
@@ -242,6 +249,7 @@ beforeEach(() => {
 	failedTotal.value = 25;
 	stats = undefined;
 	timeline = [];
+	sampleSize = null;
 	duplicateRuns = [];
 	archiveRuns = [];
 	copied = [];
@@ -298,6 +306,17 @@ describe('campaign report wiring', () => {
 			.findAll('[data-testid="trend"] li')
 			.map((li) => li.text());
 		expect(points).toEqual(['0h:40', '2h:12']);
+	});
+
+	it('says so where a figure covers only the first recipients', () => {
+		const campaign = { ...SENT, emailTemplate: { htmlContent: '<p>Hello</p>' } };
+		const notice = 'Based on the first 10,000 recipients';
+		expect(mountReport(campaign).text()).not.toContain(notice);
+
+		sampleSize = 10_000;
+		stats = { ...STATS, opensTimelineSampleSize: sampleSize };
+		// The opens over time and the link clicks.
+		expect(mountReport(campaign).text().split(notice)).toHaveLength(3);
 	});
 
 	it('pages through the contacts who opened', async () => {

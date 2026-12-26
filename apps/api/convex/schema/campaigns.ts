@@ -59,14 +59,11 @@ const campaignSendJobs = defineTable({
 	// A/B phases unchanged.
 	phase: v.union(v.literal('resolving'), v.literal('done')),
 	// How each page is classified into emailSends rows (see table comment).
-	// Optional for forward-compat with rows written before this field existed;
-	// absent ⇒ treated as `plain`.
+	// Absent on a row written before the field existed, which reads as `plain`.
 	variantMode: v.optional(
 		v.union(v.literal('plain'), v.literal('ab_test'), v.literal('ab_winner'))
 	),
 	// Fraction of the audience that forms the A/B test cohort (`2 × split / 100`).
-	// Set for the `ab_test` / `ab_winner` modes; the cohort/remainder partition
-	// is `h < testFraction` vs `h >= testFraction`.
 	testFraction: v.optional(v.number()),
 	// Per-variant split percentage (10–50) — kept for diagnostics / clarity.
 	splitPercentage: v.optional(v.number()),
@@ -84,6 +81,8 @@ const campaignSendJobs = defineTable({
 	audience: audienceValidator,
 	// Running total of emailSends rows enqueued across committed pages.
 	enqueuedCount: v.number(),
+	// What was already enqueued when the `ab_winner` phase reset the row.
+	testEnqueuedCount: v.optional(v.number()),
 	// Running total of raw candidates examined (the count denominator).
 	totalCandidates: v.number(),
 	// THE MULTI-DAY SEND PLAN. A warming deployment
@@ -399,6 +398,9 @@ export const campaignTables = {
 		seedTag: v.optional(v.string()),
 	})
 		.index('by_campaign', ['campaignId'])
+		// The report's opened and clicked lists, newest first, at any campaign size.
+		.index('by_campaign_and_opened_at', ['campaignId', 'openedAt'])
+		.index('by_campaign_and_clicked_at', ['campaignId', 'clickedAt'])
 		.index('by_contact', ['contactId'])
 		.index('by_campaign_and_contact', ['campaignId', 'contactId'])
 		.index('by_campaign_and_status', ['campaignId', 'status'])
@@ -450,9 +452,7 @@ export const campaignTables = {
 	// single campaigns row, so a blast's per-recipient counter writes spread across
 	// SHARD_COUNT rows instead of contending on one document (Convex OCC hotspot —
 	// the send-lifecycle transition no longer retries on the campaign counter).
-	// A rollup cron sums shards into campaigns.stats* (the read interface) — see
-	// campaigns/statShards.ts. statsUnsubscribed is NOT sharded (low frequency, off
-	// the hot path) and stays a direct counter on the campaign row.
+	// A rollup cron sums shards into campaigns.stats* (see campaigns/statShards.ts).
 	campaignStatShards: defineTable({
 		campaignId: v.id('campaigns'),
 		shardKey: v.number(),

@@ -1,6 +1,7 @@
 import { defineLifecycle, type LifecycleEdgeSpec, type LifecycleGraph } from '../../lib/lifecycle';
 import { automatedOpenReason } from '../automatedOpens';
 import { automatedClickReason } from '../automatedClicks';
+import { abVariantOf } from './abVariantStats';
 import { transportOutcomeEffect, type Effect } from './effects';
 import { readerEngagementActivity } from './engagementActivity';
 import { reduceAutomatedClick, reduceAutomatedOpen } from './automatedEngagement';
@@ -150,6 +151,7 @@ export function reduceSent(
 		effects.push({
 			kind: 'campaign_stats_sent',
 			campaignId: (send as EmailSendDoc).campaignId,
+			...abVariantOf(send, ref),
 		});
 	}
 
@@ -379,6 +381,7 @@ export function reduceOpened(
 			campaignId: (send as EmailSendDoc).campaignId,
 			at: args.at,
 			...sendTimeGroupOf(send, ref, args.at),
+			...abVariantOf(send, ref),
 		});
 		effects.push(...sendTimeEngagementEffects(send, ref, 'open', args.at, args.agent));
 	}
@@ -455,6 +458,7 @@ export function reduceClicked(
 			campaignId: (send as EmailSendDoc).campaignId,
 			at: args.at,
 			...sendTimeGroupOf(send, ref, args.at),
+			...abVariantOf(send, ref),
 		});
 		effects.push(...sendTimeEngagementEffects(send, ref, 'click', args.at));
 	}

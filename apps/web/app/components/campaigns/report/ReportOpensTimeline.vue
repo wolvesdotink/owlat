@@ -6,6 +6,8 @@ import { EyeIcon } from '@coolicons/vue';
 
 const props = defineProps<{
 	opensTimeline: ReadonlyArray<{ timestamp: number; count: number }> | null | undefined;
+	/** How many of the first recipients the curve covers; empty when it covers everyone. */
+	sampleSize?: number | null;
 }>();
 
 const { t } = useI18n();
@@ -28,10 +30,23 @@ const timelineData = computed<{ label: string; value: number }[]>(() => {
 
 <template>
 	<div class="card p-4 sm:p-6 mb-8">
-		<div class="flex items-baseline justify-between mb-6">
-			<h3 class="text-base font-medium text-text-primary">
-				{{ t('dashboard.campaigns.detail.report.timeline.title') }}
-			</h3>
+		<div class="flex items-baseline justify-between gap-3 mb-6">
+			<div>
+				<h3 class="text-base font-medium text-text-primary">
+					{{ t('dashboard.campaigns.detail.report.timeline.title') }}
+				</h3>
+				<p
+					v-if="sampleSize"
+					class="text-sm text-text-secondary"
+					data-testid="opens-timeline-sample"
+				>
+					{{
+						t('dashboard.campaigns.detail.report.sample', {
+							count: formatNumber(sampleSize),
+						})
+					}}
+				</p>
+			</div>
 			<span class="text-xs text-text-tertiary">{{
 				t('dashboard.campaigns.detail.report.timeline.window')
 			}}</span>

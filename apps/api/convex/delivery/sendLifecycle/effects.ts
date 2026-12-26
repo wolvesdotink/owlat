@@ -20,6 +20,7 @@ import type { TransportOutcomeEvent } from '../../analytics/transportOutcomes';
 import type { MailStream } from '../../analytics/reputationEnforcement';
 import type { SendRef } from './types';
 import type { SendTimeGroup } from '../../lib/validators/sendTime';
+import { abVariantStatDelta } from './abVariantStats';
 import { sendTimeStatDelta, type SendTimeEngagementEffect } from './sendTimeEffects';
 
 // ─── Effects (a discriminated list returned by reducers) ────────────────────
@@ -75,6 +76,8 @@ export type Effect =
 	| {
 			kind: 'campaign_stats_sent';
 			campaignId: Id<'campaigns'>;
+			// The A/B variant, which gets its own counters too.
+			abVariant?: 'A' | 'B';
 	  }
 	| {
 			kind: 'campaign_stats_failed';
@@ -90,6 +93,7 @@ export type Effect =
 			at: number;
 			// The send-time optimization arm, which gets its own counter too.
 			sendTimeGroup?: SendTimeGroup;
+			abVariant?: 'A' | 'B';
 	  }
 	| {
 			kind: 'campaign_stats_opened';
@@ -97,6 +101,7 @@ export type Effect =
 			at: number;
 			// The send-time optimization arm, which gets its own counter too.
 			sendTimeGroup?: SendTimeGroup;
+			abVariant?: 'A' | 'B';
 	  }
 	| {
 			kind: 'campaign_stats_automated_opened';
@@ -112,6 +117,7 @@ export type Effect =
 			at: number;
 			// The send-time optimization arm, which gets its own counter too.
 			sendTimeGroup?: SendTimeGroup;
+			abVariant?: 'A' | 'B';
 	  }
 	| {
 			kind: 'content_scan_complaint';
@@ -300,7 +306,10 @@ export async function applyEffects(
 				break;
 			}
 			case 'campaign_stats_sent': {
-				await bumpCampaignStats(ctx, effect.campaignId, { statsSent: 1 });
+				await bumpCampaignStats(ctx, effect.campaignId, {
+					statsSent: 1,
+					...abVariantStatDelta(effect.abVariant, 'sent'),
+				});
 				break;
 			}
 			case 'campaign_stats_failed': {
@@ -315,6 +324,7 @@ export async function applyEffects(
 				await bumpCampaignStats(ctx, effect.campaignId, {
 					statsDelivered: 1,
 					...sendTimeStatDelta(effect.sendTimeGroup, 'delivered'),
+					...abVariantStatDelta(effect.abVariant, 'delivered'),
 				});
 				break;
 			}
@@ -322,6 +332,7 @@ export async function applyEffects(
 				await bumpCampaignStats(ctx, effect.campaignId, {
 					statsOpened: 1,
 					...sendTimeStatDelta(effect.sendTimeGroup, 'opened'),
+					...abVariantStatDelta(effect.abVariant, 'opened'),
 				});
 				break;
 			}
@@ -337,6 +348,7 @@ export async function applyEffects(
 				await bumpCampaignStats(ctx, effect.campaignId, {
 					statsClicked: 1,
 					...sendTimeStatDelta(effect.sendTimeGroup, 'clicked'),
+					...abVariantStatDelta(effect.abVariant, 'clicked'),
 				});
 				break;
 			}

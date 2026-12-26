@@ -126,6 +126,17 @@ export interface SendJobStart {
 }
 
 /**
+ * What was enqueued before a winner walk starts, which `countRecipients` adds to
+ * it: the test group, and the rows of an earlier winner walk, which a restarted
+ * one skips. Undefined when the row does not know the test group.
+ */
+function enqueuedBefore(job: Doc<'campaignSendJobs'> | null): number | undefined {
+	if (job?.variantMode === 'ab_test') return job.enqueuedCount;
+	if (job?.variantMode !== 'ab_winner' || job.testEnqueuedCount === undefined) return undefined;
+	return job.testEnqueuedCount + job.enqueuedCount;
+}
+
+/**
  * `createSendJob` inside the caller's transaction: the send preparation commit
  * opens the job in the same mutation that moves the campaign to `sending`.
  */
@@ -134,6 +145,7 @@ export async function openSendJob(
 	args: SendJobStart
 ): Promise<Id<'campaignSendJobs'>> {
 	const { now } = args;
+	const existing = await readSendJob(ctx, args.campaignId);
 	const fields = {
 		phase: 'resolving' as const,
 		variantMode: args.variantMode ?? ('plain' as const),
@@ -144,6 +156,7 @@ export async function openSendJob(
 		engagementPass: undefined,
 		audience: args.audience,
 		enqueuedCount: 0,
+		testEnqueuedCount: args.variantMode === 'ab_winner' ? enqueuedBefore(existing) : undefined,
 		totalCandidates: 0,
 		// A RESET WIPES THE MULTI-DAY PLAN TOO. The row is reused for the second
 		// A/B phase and for a re-fired send, and a plan carried over from the
@@ -164,10 +177,6 @@ export async function openSendJob(
 		unreached: undefined,
 		updatedAt: now,
 	};
-	const existing = await ctx.db
-		.query('campaignSendJobs')
-		.withIndex('by_campaign', (q) => q.eq('campaignId', args.campaignId))
-		.first();
 	if (existing) {
 		await ctx.db.patch(existing._id, { ...fields, startedAt: now });
 		return existing._id;

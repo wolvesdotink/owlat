@@ -2787,6 +2787,7 @@
 				"pickPrompt": "Pick the winning variant to send to the rest of the audience.",
 				"pickVariant": "Pick variant {variant}",
 				"points": "+{points} pts",
+				"sampleCount": "the first {count} sent",
 				"sentCount": "{count} sent",
 				"testType": {
 					"content": "Email content",
@@ -12776,6 +12777,7 @@
 						"notSent": "{count} could not be sent | {count} could not be sent",
 						"bounced": "{count} bounced | {count} bounced",
 						"showWho": "Show who",
+						"sample": "Reasons of the newest {count}",
 						"sendCount": "{count} send | {count} sends"
 					},
 					"heatmap": {
@@ -12797,6 +12799,7 @@
 						"range": "{from}-{to} of {total}"
 					},
 					"recipients": "{count} recipient | {count} recipients",
+					"sample": "Based on the first {count} recipients",
 					"scheduledFor": "Sends {date}",
 					"sentAt": "Sent {date}",
 					"sentBadge": "Sent",

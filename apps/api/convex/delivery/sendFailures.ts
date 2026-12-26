@@ -2,8 +2,9 @@ import { v } from 'convex/values';
 import type { QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { authedQuery } from '../lib/authedFunctions';
+import { summarizeCampaignStats } from '../campaigns/statShards';
 import { getLiveOrThrow } from '../lib/softDelete';
-import { CAMPAIGN_REPORT_SEND_SCAN_LIMIT } from './sends';
+import { CAMPAIGN_REPORT_SEND_SCAN_LIMIT } from './campaignReportReads';
 
 /**
  * The campaign report's sends that did not arrive: the ones that `failed`
@@ -18,19 +19,38 @@ type UndeliveredStatus = 'failed' | 'bounced';
 /** The most rows one page of the Failed or Bounced list returns. */
 export const UNDELIVERED_PAGE_LIMIT = 50;
 
+interface UndeliveredSends {
+	readonly sends: Doc<'emailSends'>[];
+	readonly total: number;
+	/** How many of the newest sends `sends` covers; `null` when it covers all of them. */
+	readonly sampleSize: number | null;
+}
+
 // bounded: one status of one campaign, at most CAMPAIGN_REPORT_SEND_SCAN_LIMIT
-// rows, the same cap the other report queries read under. An erased send
-// (contact erasure) is left out: its send page reads as not found.
+// rows, the same cap the other report queries read under; past it the total is
+// the campaign's counter. An erased send (contact erasure) is left out: its send
+// page reads as not found.
 async function readCampaignSendsByStatus(
 	ctx: QueryCtx,
 	campaignId: Id<'campaigns'>,
 	status: UndeliveredStatus
-): Promise<Doc<'emailSends'>[]> {
-	const sends = await ctx.db
+): Promise<UndeliveredSends> {
+	const newest = await ctx.db
 		.query('emailSends')
 		.withIndex('by_campaign_and_status', (q) => q.eq('campaignId', campaignId).eq('status', status))
-		.take(CAMPAIGN_REPORT_SEND_SCAN_LIMIT);
-	return sends.filter((send) => send.deletedAt === undefined);
+		.order('desc')
+		.take(CAMPAIGN_REPORT_SEND_SCAN_LIMIT + 1);
+	const isAll = newest.length <= CAMPAIGN_REPORT_SEND_SCAN_LIMIT;
+	const sends = newest
+		.slice(0, CAMPAIGN_REPORT_SEND_SCAN_LIMIT)
+		.filter((send) => send.deletedAt === undefined);
+	if (isAll) return { sends, total: sends.length, sampleSize: null };
+	const { statsFailed, statsBounced } = await summarizeCampaignStats(ctx.db, campaignId);
+	return {
+		sends,
+		total: Math.max(newest.length, status === 'failed' ? statsFailed : statsBounced),
+		sampleSize: CAMPAIGN_REPORT_SEND_SCAN_LIMIT,
+	};
 }
 
 /**
@@ -75,16 +95,18 @@ export const getFailureSummary = authedQuery({
 		const bounced = await readCampaignSendsByStatus(ctx, args.campaignId, 'bounced');
 		return {
 			failed: {
-				total: failed.length,
-				reasons: groupBy(failed, (send) => send.errorCode ?? null).map((group) => ({
+				total: failed.total,
+				sampleSize: failed.sampleSize,
+				reasons: groupBy(failed.sends, (send) => send.errorCode ?? null).map((group) => ({
 					errorCode: group.key,
 					count: group.count,
 					exampleMessage: group.exampleMessage,
 				})),
 			},
 			bounced: {
-				total: bounced.length,
-				reasons: groupBy(bounced, bounceClassOf).map((group) => ({
+				total: bounced.total,
+				sampleSize: bounced.sampleSize,
+				reasons: groupBy(bounced.sends, bounceClassOf).map((group) => ({
 					bounceType: group.key,
 					count: group.count,
 					exampleMessage: group.exampleMessage,
@@ -108,7 +130,7 @@ export const getUndeliveredContacts = authedQuery({
 	},
 	handler: async (ctx, args) => {
 		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
-		const sends = await readCampaignSendsByStatus(ctx, args.campaignId, args.status);
+		const { sends, total } = await readCampaignSendsByStatus(ctx, args.campaignId, args.status);
 
 		const at = (send: Doc<'emailSends'>) =>
 			(args.status === 'failed' ? send.failedAt : send.bouncedAt) ?? send.queuedAt;
@@ -116,7 +138,6 @@ export const getUndeliveredContacts = authedQuery({
 
 		const offset = Math.max(0, Math.floor(args.offset ?? 0));
 		const limit = Math.min(Math.max(1, Math.floor(args.limit ?? 10)), UNDELIVERED_PAGE_LIMIT);
-		const total = sends.length;
 
 		return {
 			sends: sends.slice(offset, offset + limit).map((send) => ({
@@ -132,7 +153,7 @@ export const getUndeliveredContacts = authedQuery({
 				},
 			})),
 			total,
-			hasMore: offset + limit < total,
+			hasMore: offset + limit < sends.length,
 		};
 	},
 });

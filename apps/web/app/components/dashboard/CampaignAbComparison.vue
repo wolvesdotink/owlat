@@ -166,9 +166,12 @@ const variants = computed(() => [
 					</div>
 					<span class="text-sm text-text-tertiary tabular-nums">
 						{{
-							t('components.dashboard.campaignAbComparison.sentCount', {
-								count: variant.stats.sent.toLocaleString(locale),
-							})
+							t(
+								`components.dashboard.campaignAbComparison.${variant.stats.sampleSize ? 'sampleCount' : 'sentCount'}`,
+								{
+									count: variant.stats.sent.toLocaleString(locale),
+								}
+							)
 						}}
 					</span>
 				</div>

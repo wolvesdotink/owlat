@@ -10,6 +10,8 @@ import { formatNumber } from '~/utils/formatters';
 
 const props = defineProps<{
 	reasons: Parameters<typeof groupFailureReasons>[0];
+	/** Set when there are more sends than the reasons were counted from. */
+	sampleSize?: number | null;
 }>();
 
 const { t } = useI18n();
@@ -19,6 +21,11 @@ const groups = computed(() => groupFailureReasons(props.reasons));
 
 <template>
 	<ul class="divide-y divide-border-subtle border-t border-border-subtle">
+		<li v-if="sampleSize" class="px-3 py-2 text-xs text-text-tertiary" data-testid="reasons-sample">
+			{{
+				t('dashboard.campaigns.detail.report.failures.sample', { count: formatNumber(sampleSize) })
+			}}
+		</li>
 		<li
 			v-for="reason in groups"
 			:key="reason.failureClass"

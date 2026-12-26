@@ -37,6 +37,7 @@ const rows = computed(() => {
 		total: number;
 		headline: string;
 		reasons: Summary['failed']['reasons'] | Summary['bounced']['reasons'];
+		sampleSize: number | null;
 	}[] = [
 		{
 			kind: 'failed',
@@ -47,6 +48,7 @@ const rows = computed(() => {
 				summary.failed.total
 			),
 			reasons: summary.failed.reasons,
+			sampleSize: summary.failed.sampleSize,
 		},
 		{
 			kind: 'bounced',
@@ -57,6 +59,7 @@ const rows = computed(() => {
 				summary.bounced.total
 			),
 			reasons: summary.bounced.reasons,
+			sampleSize: summary.bounced.sampleSize,
 		},
 	];
 	return entries.filter((entry) => entry.total > 0);
@@ -107,6 +110,7 @@ const expanded = ref<Record<UndeliveredKind, boolean>>({ failed: false, bounced:
 				v-if="expanded[row.kind]"
 				:id="`report-failures-${row.kind}`"
 				:reasons="row.reasons"
+				:sample-size="row.sampleSize"
 			/>
 		</div>
 	</section>
