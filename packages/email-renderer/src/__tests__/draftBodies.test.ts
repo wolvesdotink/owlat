@@ -40,6 +40,12 @@ describe('renderDraftBodies', () => {
 		expect(bodies.text).toBe('See the attached invoice.');
 	});
 
+	it('keeps pasted `!important` styles in GMX and WEB.DE, which drop such declarations', () => {
+		const bodyHtml = '<p style="color:#b91c1c !important">Hi</p>';
+		const { html } = renderDraftBodies({ ...simpleDraft, bodyHtml });
+		expect(html).toContain('<p style="color:#b91c1c;color:#b91c1c !important">Hi</p>');
+	});
+
 	it('renders the dark variant from the same source', () => {
 		const light = renderDraftBodies(simpleDraft);
 		const dark = renderDraftBodies(simpleDraft, { darkMode: true });

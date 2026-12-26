@@ -167,5 +167,9 @@
  *      heading role. The block's styles therefore reach a heading tag inside
  *      it. Table rows and cells outside a table are dropped, their text stays.
  *      Other emails are unchanged.
+ *   41  A social block in a container draws its own background, border, padding
+ *      and margin. An author's inline style with `!important` comes after a
+ *      copy without it, as custom CSS has since version 35, and after the
+ *      styles it outranks. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 40;
+export const EMAIL_RENDERER_VERSION = 41;
