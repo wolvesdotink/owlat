@@ -57,6 +57,8 @@ export type DnsRecord = {
 	matchingType?: number;
 	/** DKIM only: the optional second key (Ed25519), which decides nothing. */
 	optional?: boolean;
+	/** DKIM only: a rotation's new key, which signs nothing until its record is published. */
+	rotationPending?: boolean;
 };
 
 export type DnsRecordPanelRecord = {

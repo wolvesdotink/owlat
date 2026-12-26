@@ -60,6 +60,8 @@ export type ChecklistEntry = {
 	 * (Ed25519). Shown with its own state, never counted as outstanding.
 	 */
 	optional: boolean;
+	/** The DKIM record of a key rotation that has not switched to it yet. */
+	rotationPending: boolean;
 };
 
 const statusOf = (verification: ChecklistVerification | undefined): ChecklistStatus =>
@@ -71,10 +73,21 @@ const entry = (
 	group: ChecklistGroup,
 	record: DnsRecordPanelRecord | null,
 	verification: ChecklistVerification | undefined,
-	optional = false
+	{ optional = false, rotationPending = false } = {}
 ): ChecklistEntry[] =>
 	record
-		? [{ id, label, group, record, verification, status: statusOf(verification), optional }]
+		? [
+				{
+					id,
+					label,
+					group,
+					record,
+					verification,
+					status: statusOf(verification),
+					optional,
+					rotationPending,
+				},
+			]
 		: [];
 
 /**
@@ -109,7 +122,10 @@ export function buildSendingChecklist(domain: {
 				'authentication',
 				normalizeDnsRecord(record, 'CNAME'),
 				results?.dkim?.[i],
-				record.optional === true
+				{
+					optional: record.optional === true,
+					rotationPending: record.rotationPending === true,
+				}
 			)
 		),
 		...entry(
@@ -129,6 +145,11 @@ export function buildSendingChecklist(domain: {
 			)
 		),
 	];
+}
+
+/** The new DKIM key whose record the operator still has to publish, if any. */
+export function waitingDkimKey(entries: readonly ChecklistEntry[]): ChecklistEntry | undefined {
+	return entries.find((e) => e.rotationPending && e.status !== 'verified');
 }
 
 export type ChecklistSummary = {

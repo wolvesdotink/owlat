@@ -9,6 +9,7 @@ import {
 	hasDnsRecords,
 	type DmarcPolicy,
 } from '~/utils/domainStatus';
+import { buildSendingChecklist, waitingDkimKey } from '~/utils/dnsRecordChecklist';
 import { EXTERNAL_RECEIVING_PROVIDER_KEYS } from '~/utils/externalReceivingLabels';
 // Explicit import (rather than the Nuxt auto-import) so the section resolves in
 // the row's own component tests, which stub only the leaf panels.
@@ -96,6 +97,12 @@ const isExternalReceiving = computed(() => props.domain.receivingMode === 'exter
 // anything and without having to remember what they chose.
 const receivingProviderLabel = computed(() =>
 	t(EXTERNAL_RECEIVING_PROVIDER_KEYS[props.domain.externalReceivingProvider ?? 'other'])
+);
+
+// Named on the collapsed row: the domain stays verified while the key waits, so
+// nothing else asks the operator to open it.
+const hasWaitingDkimKey = computed(
+	() => waitingDkimKey(buildSendingChecklist(props.domain)) !== undefined
 );
 
 const disclosureRef = ref<HTMLButtonElement | null>(null);
@@ -218,6 +225,13 @@ const registrationSettled = computed(
 								})
 							}}
 						</span>
+					</p>
+					<p
+						v-if="hasWaitingDkimKey"
+						class="text-sm text-warning mt-0.5"
+						data-testid="dkim-rotation-hint"
+					>
+						{{ t('components.domains.dkimRotation.hint') }}
 					</p>
 				</div>
 			</div>

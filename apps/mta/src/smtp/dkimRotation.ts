@@ -156,12 +156,12 @@ export async function initiateRotation(
 	// rotation overlap window never exposes the about-to-be-active PEM — the same
 	// at-rest guarantee active keys get in dkimStore. activatePendingKey unseals
 	// on read, so the promoted key is byte-identical to what was generated here.
+	// No expiry: the rotation waits for its DNS record however long that takes.
 	const pendingKeyRedis = `mta:dkim:pending:${domain}`;
 	await redis.hset(pendingKeyRedis, {
 		selector: newSelector,
 		privateKey: getMtaSecretBox().seal(privateKey),
 	});
-	await redis.expire(pendingKeyRedis, 30 * 86400); // 30 day expiry
 
 	// Update rotation state
 	const activateAfter = Date.now() + overlapHours * 60 * 60 * 1000;
@@ -223,6 +223,16 @@ export async function activatePendingKey(
 		return { activated: false };
 	}
 
+	const pendingKeyRedis = `mta:dkim:pending:${domain}`;
+	const pendingData = await redis.hgetall(pendingKeyRedis);
+	if (!pendingData['selector'] || !pendingData['privateKey']) {
+		// Publishing the record would not help: there is no key left to sign with.
+		// Withdrawing it also makes room for a new rotation.
+		logger.error({ domain }, 'Pending DKIM key is gone from Redis, cancelling its rotation');
+		await cancelRotation(redis, domain, notify);
+		return { activated: false };
+	}
+
 	// Verify the new key's DNS record is actually published before switching to
 	// it — activating a key whose public record isn't live would break DKIM for
 	// all outbound mail. `force` (a manual operator override) skips the check.
@@ -240,14 +250,6 @@ export async function activatePendingKey(
 			);
 			return { activated: false };
 		}
-	}
-
-	// Load the pending key
-	const pendingKeyRedis = `mta:dkim:pending:${domain}`;
-	const pendingData = await redis.hgetall(pendingKeyRedis);
-	if (!pendingData['selector'] || !pendingData['privateKey']) {
-		logger.error({ domain }, 'Pending key data not found in Redis');
-		return { activated: false };
 	}
 
 	// Unseal the pending private key (sealed on write in initiateRotation),

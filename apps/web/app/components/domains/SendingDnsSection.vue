@@ -22,6 +22,7 @@ import { trySplitZone } from '@owlat/shared';
 import {
 	buildSendingChecklist,
 	summarizeChecklist,
+	waitingDkimKey,
 	type ChecklistEntry,
 } from '~/utils/dnsRecordChecklist';
 import type { SpfCoexistenceSuggestion } from '~/utils/spfCoexistence';
@@ -71,10 +72,14 @@ const hasDmarc = computed(() => checklist.value.some((entry) => entry.id === 'dm
 // The backend says which domains can carry the optional second DKIM key.
 const offersEd25519 = computed(() => props.domain.canCarryEd25519Key === true);
 const hasEd25519 = computed(() => checklist.value.some((entry) => entry.optional));
-const labelOf = (entry: ChecklistEntry) =>
-	entry.optional
-		? t('components.domains.dkimEd25519.rowLabel', { label: entry.label })
-		: entry.label;
+const waitingKey = computed(() => waitingDkimKey(checklist.value));
+const labelOf = (entry: ChecklistEntry) => {
+	if (entry.optional) return t('components.domains.dkimEd25519.rowLabel', { label: entry.label });
+	if (entry.rotationPending) {
+		return t('components.domains.dkimRotation.rowLabel', { label: entry.label });
+	}
+	return entry.label;
+};
 
 const anchorFor = (entry: ChecklistEntry) => `dns-${props.domain._id}-${entry.id}`;
 
@@ -202,6 +207,19 @@ function onPolicyDialogOpen(open: boolean) {
 		:value-overrides="valueOverrides"
 		:notes="zoneNotes"
 	/>
+
+	<p
+		v-if="waitingKey"
+		class="mb-4 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-text-primary"
+		data-testid="dkim-rotation-notice"
+	>
+		{{
+			t('components.domains.dkimRotation.notice', {
+				domain: domain.domain,
+				label: labelOf(waitingKey),
+			})
+		}}
+	</p>
 
 	<div class="space-y-6">
 		<!-- Sender authentication: who may send as this domain (SPF, DKIM) and
