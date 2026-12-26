@@ -1,6 +1,7 @@
 import {
 	DESTINATION_PROVIDER_KEYS,
 	type DeliverabilityCell,
+	type DestinationProviderKey,
 } from '@owlat/shared/deliverabilityRouting';
 import type { Doc } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
@@ -11,6 +12,7 @@ import {
 } from '../analytics/transportOutcomeSummary';
 import { evaluateEngagementGate } from './ramp/engagementGate';
 import type { RampGateResult } from './ramp/gateTypes';
+import { trailingBaselineSince } from './otherCellHistory';
 import type { DashboardWindow } from './deliverabilityDashboardView';
 
 /** Route-state rows for one provider — one per stream plus the legacy row. */
@@ -68,11 +70,13 @@ export async function readRouteStatesByProvider(
  * `dashboardWindow` makes true by construction.
  */
 export function trailingBaselineFor(
+	provider: DestinationProviderKey,
 	ownBuckets: readonly TransportOutcomeBucket[],
-	window: DashboardWindow
+	window: DashboardWindow,
+	otherHistoryStart: number
 ): TransportOutcomeSummary {
 	return summarizeTransportOutcomeBuckets(ownBuckets, {
-		since: window.baselineSinceDay,
+		since: trailingBaselineSince(provider, window.baselineSinceDay, otherHistoryStart),
 		until: window.baselineUntilDay,
 	});
 }

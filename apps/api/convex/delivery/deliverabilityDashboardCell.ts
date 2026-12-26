@@ -90,6 +90,8 @@ export function dashboardSpans(now: number): DashboardSpans {
 export interface DashboardGridFacts {
 	readonly now: number;
 	readonly spans: DashboardSpans;
+	/** From `loadOtherHistoryStart`, as the controller reads it. */
+	readonly otherHistoryStart: number;
 	readonly isRelayConfigured: boolean;
 	/** Every route state row of the org, by destination provider. */
 	readonly routeStates: ReadonlyMap<string, readonly Doc<'deliverabilityRouteStates'>[]>;
@@ -129,7 +131,12 @@ export function assembleDashboardCell(
 	// reported pair would reach verdicts the cron never reached.
 	const decisionOwn = summarizeTransportOutcomeBuckets(ownBuckets, spans.decisionWindow);
 	const reportedOwn = summarizeTransportOutcomeBuckets(ownBuckets, spans.reportedWindow);
-	const ownTrailingBaseline = trailingBaselineFor(ownBuckets, spans.window);
+	const ownTrailingBaseline = trailingBaselineFor(
+		cell.destinationProvider,
+		ownBuckets,
+		spans.window,
+		grid.otherHistoryStart
+	);
 	// THE ONE PREDICATE (`hasReferenceArmOutcomes`) OVER THE SUMMARY IT GRADES —
 	// the arm is ABSENT, not empty, when nothing was sent through it, and "when"
 	// has to mean the same days on both sides. Asked over this screen's seven days

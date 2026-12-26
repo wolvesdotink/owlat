@@ -68,7 +68,10 @@ export function evaluateMtaIdentityHealth(value: unknown): MtaHealthFinding[] {
 		const overridden = identity['overridden'] === true;
 		const ready = identity['verdict'] === 'pass' || identity['verdict'] === 'warn' || overridden;
 		if (ready) {
-			const warning = identity['verdict'] === 'warn' ? ' (generic PTR — reputationally poor)' : '';
+			const warning =
+				identity['verdict'] === 'warn'
+					? ' (generic PTR: GMX and WEB.DE will probably refuse mail sent directly from this IP)'
+					: '';
 			const bypass = overridden ? ' (lab override enabled)' : '';
 			findings.push({
 				check: 'mta.identity',

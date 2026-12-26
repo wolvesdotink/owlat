@@ -50,6 +50,7 @@ import {
 } from '~/components/delivery/__tests__/measurementFixtures';
 import { gateExplanation } from '~/utils/deliverabilityGateCopy';
 import {
+	cellLabel,
 	improvementCopy,
 	measurementSubhead,
 	standaloneNote,
@@ -69,6 +70,22 @@ const localized = localizedWith(t);
 const explain = (gate: DeliverabilityDashboardGate): string => localized(gateExplanation(gate));
 const noteFor = (input: Parameters<typeof standaloneNote>[0]): string =>
 	localized(standaloneNote(input));
+
+describe('cellLabel', () => {
+	it.each([
+		['gmx', 'Campaign → GMX / WEB.DE'],
+		['tonline', 'Campaign → T-Online'],
+	] as const)('names the %s cell', (destinationProvider, name) => {
+		expect(localized(cellLabel({ stream: 'campaign', destinationProvider }))).toBe(name);
+	});
+
+	it('names a provider this build does not know by its key', () => {
+		const destinationProvider = 'proton' as Parameters<typeof cellLabel>[0]['destinationProvider'];
+		expect(localized(cellLabel({ stream: 'transactional', destinationProvider }))).toBe(
+			'Transactional → proton'
+		);
+	});
+});
 
 /**
  * THE SECOND ARM IS NAMED, NOT KEYED. `referenceTransportId` arrives as the

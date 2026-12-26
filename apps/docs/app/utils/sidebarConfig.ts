@@ -142,6 +142,7 @@ export const sidebarConfig: SidebarGroup[] = [
 		items: [
 			{ label: 'Deliverability', to: '/guide/deliverability' },
 			{ label: 'Sending from a VPS', to: '/guide/sending-from-a-vps' },
+			{ label: 'GMX, WEB.DE & T-Online', to: '/guide/gmx-web-de-t-online' },
 			{ label: 'Security & Scanning', to: '/guide/security-scanning' },
 			{
 				label: 'API Keys & Webhooks',

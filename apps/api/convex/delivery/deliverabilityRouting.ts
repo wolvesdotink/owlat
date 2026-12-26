@@ -21,7 +21,8 @@ export const DELIVERABILITY_SIGNAL_MAX_AGE_MS = 10 * 60 * 1000;
 const DELIVERABILITY_MIN_HEALTHY_MS = 15 * 60 * 1000;
 const DELIVERABILITY_FALLBACK_COOLDOWN_MS = 30 * 60 * 1000;
 const STATE_RETENTION_MS = 24 * 60 * 60 * 1000;
-const DOMAIN_CLASSIFICATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+/** How long a learned domain row overrides the static address-domain list. */
+export const DOMAIN_CLASSIFICATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * How stale a CONFIRMING observation has to be before it is worth a write.
  *

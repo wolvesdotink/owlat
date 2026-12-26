@@ -76,7 +76,7 @@ export interface DestinationProviderProfile {
  *
  * `other` is deliberately absent, and the reason is PINNING THE STATUS QUO, not
  * inertness — `mta:isp-profile:other` is a live, hot row. It is what
- * `getProfile` reads for every destination whose MX set is not one of the four
+ * `getProfile` reads for every destination whose MX set is not one of the
  * named operators (`smtp/sender.ts` passes `destination.providerKey`, which is
  * `other` for the majority of B2B destinations), and it is operator-writable:
  * `PUT /isp-profiles/other` passes `isDestinationProviderKey` and HSETs it.
@@ -157,6 +157,31 @@ const CHECKED_IN_DESTINATION_PROVIDER_PROFILES = Object.freeze<
 		recoveryFactor: 1.1,
 		tlsMode: 'opportunistic',
 		maxConnections: 3,
+		maxDeliveriesPerConnection: 100,
+	}),
+	// GMX publishes no numeric limit, but may throttle bulk mail even from a
+	// warmed-up address. One budget covers GMX, WEB.DE and mail.com, so it starts
+	// at the generic rate and climbs back slowly after a refusal.
+	gmx: Object.freeze({
+		defaultRate: 30,
+		ceiling: 100,
+		floor: 2,
+		backoffFactor: 0.4,
+		recoveryFactor: 1.05,
+		tlsMode: 'opportunistic',
+		maxConnections: 3,
+		maxDeliveriesPerConnection: 100,
+	}),
+	// Telekom asks senders to keep parallel connections per server to a minimum
+	// and to reuse them, and answers too many with a 421.
+	tonline: Object.freeze({
+		defaultRate: 20,
+		ceiling: 60,
+		floor: 2,
+		backoffFactor: 0.4,
+		recoveryFactor: 1.05,
+		tlsMode: 'opportunistic',
+		maxConnections: 2,
 		maxDeliveriesPerConnection: 100,
 	}),
 	__default__: Object.freeze({

@@ -69,6 +69,23 @@ describe('outboundIpPresentation', () => {
 		expect(worded(input)).toMatchObject({ tone, label });
 	});
 
+	it('says who refuses a generic PTR, whom that spares, and where to change it', () => {
+		const status = worded({
+			active: true,
+			fcrdns: {
+				verdict: 'warn',
+				isGenericPtr: true,
+				isOverridden: false,
+				ptrNames: ['static.10.113.0.203.clients.your-server.de'],
+			},
+		});
+		// Still a warning: the IP keeps sending to everyone else.
+		expect(status).toMatchObject({ tone: 'warning', label: 'Needs attention' });
+		expect(status.detail).toContain('GMX and WEB.DE will probably refuse mail');
+		expect(status.detail).toContain('through a relay is not affected');
+		expect(status.remediation).toContain('Edit reverse DNS');
+	});
+
 	it('names an egress-address hold even when the identity passed', () => {
 		expect(
 			worded({

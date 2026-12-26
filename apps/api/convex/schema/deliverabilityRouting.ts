@@ -201,7 +201,7 @@ export const deliverabilityRoutingTables = {
 	// A controller that silently retreats will be experienced as a bug, so the
 	// audit row is not a log line: it is the record that makes a share change
 	// explainable after the fact. One row per cell per tick — an hourly cron over
-	// at most 15 cells, retention-bounded like every other derived delivery table.
+	// a few dozen cells, retention-bounded like every other derived delivery table.
 	mixDecisions: defineTable({
 		organizationId: v.string(),
 		// `${stream}:${destinationProvider}`, the shared canonical cell key. The
@@ -288,8 +288,8 @@ export const deliverabilityRoutingTables = {
 		// a caller to reach for.
 		.index('by_org_cell_time', ['organizationId', 'cell', 'at'])
 		// THE LAST DECISION PER CELL, in ONE bounded page. The Cells and Controls
-		// screens want fifteen cells' most recent rows; scanning `by_org_cell_time`
-		// once per cell reads fifteen pages to build one grid.
+		// screens want every cell's most recent row; scanning `by_org_cell_time`
+		// once per cell reads one page per cell to build one grid.
 		.index('by_org_time', ['organizationId', 'at'])
 		// THE ADMIN NOTIFICATION FEED. `noticeAt` is set only on rows
 		// carrying an `adminNotice`, so this index holds exactly the retreats and a

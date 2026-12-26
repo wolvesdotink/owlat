@@ -77,6 +77,10 @@ describe('presentMarketingNotice', () => {
 		expect(render({ kind: 'delivery_hold', name: 'microsoft' }).body).toBe(
 			'Owlat is holding back mail to Microsoft, or rerouting it through your relay, after a spike in bounces or complaints'
 		);
+		expect(render({ kind: 'delivery_hold', name: 'gmx' }).body).toContain(
+			'mail to GMX and WEB.DE,'
+		);
+		expect(render({ kind: 'delivery_hold', name: 'tonline' }).body).toContain('mail to T-Online,');
 		expect(render({ kind: 'delivery_hold', name: 'unknown' }).body).toContain('other providers');
 		expect(render({ kind: 'automation_stalled', name: 'Welcome', count: 1 }).body).toBe(
 			'Welcome: 1 stalled contact'

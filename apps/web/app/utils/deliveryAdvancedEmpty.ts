@@ -4,7 +4,7 @@
  * The four screens (Controls, Cells, Measurement, Independence) describe a ramp:
  * a relay and your own server sharing traffic, cell by cell. On an instance
  * where that has not started they used to render their full furniture over no
- * data — a table header with no rows, fifteen quiet cards — with nothing saying
+ * data — a table header with no rows, a page of quiet cards — with nothing saying
  * what fills them or where to start. These predicates decide when a screen
  * shows one explanatory empty state instead; the copy lives with the screens.
  *
@@ -16,7 +16,7 @@ import type { IndependenceDayPoint } from '@owlat/shared/deliverabilityIndepende
 export const DELIVERY_MIGRATE_ROUTE = '/dashboard/admin/delivery/migrate';
 
 /**
- * The ramp has not taken over any cell. The grid is fifteen rows of "not
+ * The ramp has not taken over any cell. Every row of the grid is "not
  * managed" then, which answers none of its four questions.
  */
 export function isRampInactive(cells: readonly { isRampManaged: boolean }[]): boolean {

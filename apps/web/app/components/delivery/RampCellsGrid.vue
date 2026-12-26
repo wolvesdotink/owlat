@@ -9,9 +9,9 @@
  * precedence ladder on this side could disagree with the one that moved the
  * share.
  *
- * A TABLE, NOT A GRID OF CARDS. This is tabular data: fifteen rows with the same
- * four columns, sorted, compared across. Rendering it as cards would cost the
- * row/column semantics a screen-reader user navigates it by, for no gain.
+ * A TABLE, NOT A GRID OF CARDS. This is tabular data: one row per cell with the
+ * same four columns, sorted, compared across. Rendering it as cards would cost
+ * the row/column semantics a screen-reader user navigates it by, for no gain.
  *
  * NOTHING UNMEASURED IS ALARMING. A cell the ramp has not taken over and a cell
  * holding for evidence are both NEUTRAL — a working deployment spends most of

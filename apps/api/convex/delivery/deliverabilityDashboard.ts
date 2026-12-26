@@ -83,6 +83,7 @@ import { readCellArmBuckets } from '../analytics/transportOutcomes';
 import { hasSeedAccounts } from '../analytics/seedAccounts';
 import { summarizeSeedPlacementSweeps } from '../analytics/seedPlacement';
 import { readCellArmCategoryBuckets } from '../analytics/smtpResponseCategories';
+import { loadOtherHistoryStart } from './otherCellHistory';
 import { relayConfiguration } from './relayConfiguration';
 import { loadRampDeploymentPresence } from './rampIntegrationPresence';
 import { readRouteStatesByProvider } from './deliverabilityDashboardHelpers';
@@ -180,6 +181,7 @@ export const getDeliverabilityDashboard = authedQuery({
 		const grid: DashboardGridFacts = {
 			now,
 			spans,
+			otherHistoryStart: await loadOtherHistoryStart(ctx),
 			isRelayConfigured,
 			routeStates: await readRouteStatesByProvider(ctx, organizationId),
 			// THE DEPLOYMENT HALF OF THE SUBSTITUTION MAP, read ONCE for the whole grid

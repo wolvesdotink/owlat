@@ -130,6 +130,34 @@ export async function readCellArmBuckets(
 }
 
 /**
+ * Whether the own server sent a cell at least `minimum` mails since a day.
+ *
+ * Reads the oldest rows first and stops at the minimum. A busy cell is answered
+ * from days that no longer change, so a mutation that asks does not conflict
+ * with the outcomes being counted right now.
+ */
+export async function hasOwnArmSends(
+	db: DatabaseReader,
+	input: Pick<CellArmWindowQuery, 'organizationId' | 'cell' | 'since'> & { minimum: number }
+): Promise<boolean> {
+	const { lower } = cellArmPeriodRange(input);
+	let sent = 0;
+	for await (const row of db
+		.query('transportOutcomes')
+		.withIndex('by_org_cell_arm_period_shard', (q) =>
+			q
+				.eq('organizationId', input.organizationId)
+				.eq('cell', input.cell)
+				.eq('arm', 'own')
+				.gte('periodStart', lower)
+		)) {
+		sent += safeOutcomeCount(row.sent);
+		if (sent >= input.minimum) return true;
+	}
+	return false;
+}
+
+/**
  * THE summarizer. Reader-typed (`DatabaseReader`), so a query shell, a mutation
  * and the controller cron all derive the identical number from the identical
  * code — the shard split and the derive-on-read rule stay invisible and

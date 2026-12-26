@@ -40,6 +40,16 @@ export const DESTINATION_DOMAIN_CORPUS: readonly DestinationDomainCase[] = [
 	{ domain: 'icloud.com', provider: 'apple', note: 'consumer iCloud' },
 	{ domain: 'me.com', provider: 'apple', note: 'legacy MobileMe' },
 	{ domain: 'mac.com', provider: 'apple', note: 'legacy .Mac' },
+	{ domain: 'gmx.de', provider: 'gmx', note: 'consumer GMX' },
+	{ domain: 'gmx.net', provider: 'gmx', note: 'consumer GMX' },
+	{ domain: 'gmx.at', provider: 'gmx', note: 'GMX Austria' },
+	{ domain: 'gmx.ch', provider: 'gmx', note: 'GMX Switzerland' },
+	{ domain: 'gmx.com', provider: 'gmx', note: 'international GMX' },
+	{ domain: 'gmx.eu', provider: 'gmx', note: 'GMX alias domain' },
+	{ domain: 'web.de', provider: 'gmx', note: 'WEB.DE is on the GMX platform' },
+	{ domain: 'mail.com', provider: 'gmx', note: 'mail.com is on the GMX platform' },
+	{ domain: 't-online.de', provider: 'tonline', note: 'consumer T-Online' },
+	{ domain: 'magenta.de', provider: 'tonline', note: 'T-Online alias domain' },
 
 	// ── normalization: the same mailbox provider, spelled differently ─────────
 	{ domain: 'GMAIL.COM', provider: 'gmail', note: 'uppercase envelope domain' },
@@ -54,6 +64,7 @@ export const DESTINATION_DOMAIN_CORPUS: readonly DestinationDomainCase[] = [
 		note: 'unknown operator in fully-qualified trailing-dot form: one operator, one key',
 	},
 	{ domain: 'protonmail.com', provider: 'other', note: 'mailbox provider outside the taxonomy' },
+	{ domain: 'telekom.de', provider: 'other', note: 'Telekom staff mail, not T-Online' },
 	{ domain: 'comcast.net', provider: 'other', note: 'FBL operator outside the taxonomy' },
 	{ domain: 'mail.ru', provider: 'other', note: 'FBL operator outside the taxonomy' },
 	{
@@ -88,13 +99,15 @@ export const DESTINATION_DOMAIN_CORPUS: readonly DestinationDomainCase[] = [
  * Keyed by the CELL, not by the domain, so an entry whose address domain is
  * deliberately not its brand (`mail.google.com` is `other`) gets the unknown
  * operator's MX and stays `other` end to end. Total over the taxonomy, so a
- * sixth provider fails the build here too.
+ * new provider fails the build here too.
  */
 export const PROVIDER_MX_EXCHANGES = {
 	gmail: 'gmail-smtp-in.l.google.com',
 	microsoft: 'owlat-test.mail.protection.outlook.com',
 	yahoo: 'mta5.am0.yahoodns.net',
 	apple: 'mx01.mail.icloud.com',
+	gmx: 'mx00.emig.gmx.net',
+	tonline: 'mx00.t-online.de',
 	other: 'mx.unknown-operator.example',
 } as const satisfies Record<DestinationProviderKey, string>;
 

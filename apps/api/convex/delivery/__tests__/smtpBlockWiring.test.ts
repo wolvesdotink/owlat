@@ -100,6 +100,7 @@ async function controllerDeferralGate(t: Harness): Promise<RampGateResult> {
 			capacity: async () => await loadRampCapacityContext(ctx, { organizationId: ORG, now }),
 			seeds: async () => await summarizeSeedPlacementSweeps(ctx.db, ORG, now),
 			presence,
+			otherHistoryStart: -Infinity,
 			isKillSwitchEngaged: false,
 			isSendingPermitted: true,
 			presets: presets.presets,

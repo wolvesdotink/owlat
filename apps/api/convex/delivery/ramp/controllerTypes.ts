@@ -193,9 +193,9 @@ export interface RampHardStopSignals {
  * WHAT THE PROJECTION ACTUALLY SUPPLIES, and how it answers the two hazards a
  * stand-in would not. The shipped warming sync reports headroom for the CAMPAIGN
  * POOL as a whole, not per (IP x mailbox provider), so a ceiling that divided
- * the pool's headroom by ONE cell's volume would hand the same numerator to all
- * fifteen cells and the sum of what they were allowed would exceed the cap
- * fifteenfold. The bound that actually holds comes straight out of the
+ * the pool's headroom by ONE cell's volume would hand the same numerator to
+ * every cell and the sum of what they were allowed would exceed the cap
+ * many times over. The bound that actually holds comes straight out of the
  * constraint it has to satisfy — with a share `s_c` and a projected demand `V_c`
  * per cell, own-arm volume is `sum(s_c * V_c)`, so `s_c <= headroom / sum(V_c)`
  * for every cell is what keeps the total inside the cap. The denominator is

@@ -2451,16 +2451,22 @@
     "campaign:microsoft",
     "campaign:yahoo",
     "campaign:apple",
+    "campaign:gmx",
+    "campaign:tonline",
     "campaign:other",
     "transactional:gmail",
     "transactional:microsoft",
     "transactional:yahoo",
     "transactional:apple",
+    "transactional:gmx",
+    "transactional:tonline",
     "transactional:other",
     "automation:gmail",
     "automation:microsoft",
     "automation:yahoo",
     "automation:apple",
+    "automation:gmx",
+    "automation:tonline",
     "automation:other"
   ]
 }

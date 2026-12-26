@@ -40,8 +40,8 @@ import type { MixCellState } from './sendProviders/strategies';
 /**
  * Row cap for a whole-organization scan.
  *
- * AN ASSERTION, NOT A PAGE. The cell space is streams x providers (15 today)
- * plus the handful of stream-less snapshot rows — ~21 against 128 — so no
+ * AN ASSERTION, NOT A PAGE. The cell space is streams x providers (21 today)
+ * plus the handful of stream-less snapshot rows — ~29 against 128 — so no
  * organization reaches this and neither scanning loader below pages past it.
  * That matters because truncation would be SILENT and would fail in the
  * REFUSING direction: a dropped cell defaults to
@@ -151,7 +151,7 @@ export const EMPTY_ROUTE_STATE_CELL: RouteStateCellRows = Object.freeze({
  * Every cell of ONE stream — BOTH rows each — from a single indexed scan.
  *
  * `loadRouteStateCell` answers for one destination provider and costs two
- * reads; a caller that has to judge a WHOLE stream would pay ten. The campaign
+ * reads; a caller that has to judge a WHOLE stream would pay that per provider. The campaign
  * warming-cap gate is exactly that caller: it judges an audience, not a
  * recipient, so it has no single cell to look up.
  *

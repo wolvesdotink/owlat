@@ -19,10 +19,14 @@
 
 import {
 	allDeliverabilityCells,
+	deliverabilityCellKey,
 	type DeliverabilityStream,
 } from '@owlat/shared/deliverabilityRouting';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { hasOwnArmSends } from '../analytics/transportOutcomes';
+import { DAY_MS } from '../lib/constants';
+import { RAMP_GATE_SAMPLE_FLOORS } from './ramp/gateConfig';
 import { effectiveDailyCap } from './ramp/paceCeiling';
 import { PACE_INITIAL_MULTIPLIER } from './ramp/paceConfig';
 import type { PaceState, PaceUtilisationReading } from './ramp/paceTypes';
@@ -46,6 +50,18 @@ type Ctx = MutationCtx | QueryCtx;
  * the ramp instead of steering it.
  */
 const WARMING_STATE_MAX_AGE_MS = 30 * 60 * 1000;
+
+/** How far back a cell's own mail and its own breach count for the pool. */
+const POOL_EVIDENCE_MS = 30 * DAY_MS;
+
+/**
+ * A cell that got fewer mails than this from the own server in that time never
+ * had the sample a clean window needs, so it could not have earned a step up.
+ */
+const RECOVERABLE_CELL_SENDS = Math.min(
+	RAMP_GATE_SAMPLE_FLOORS.hardBounce,
+	RAMP_GATE_SAMPLE_FLOORS.deferral
+);
 
 /**
  * The STORED pace state of a cell, read out VERBATIM.
@@ -121,18 +137,24 @@ export async function loadPaceUtilisation(
  * of that ceiling. The dial's increase range buys per-(IP x mailboxProvider)
  * headroom BELOW the IP's published cap, which is enforced inside the MTA's
  * own provider store — so it neither can nor should lift this pool-wide number.
+ *
+ * A CELL TOO SMALL TO RECOVER DOES NOT PACE THE POOL, unless the incident is its
+ * own. A blocklist listing slows every managed cell, and a cell only climbs back
+ * on evidence from its own mail. One the own server sends next to nothing to
+ * would hold the pool at the slowed rate for as long as the pool warms up. When
+ * no cell counts, nothing tells them apart and the slowest one does.
  */
 export async function loadCampaignPaceMultiplier(
 	ctx: Ctx,
-	args: { organizationId: string; stream: DeliverabilityStream }
+	args: { organizationId: string; stream: DeliverabilityStream; now: number }
 ): Promise<number> {
 	const cells = allDeliverabilityCells().filter((cell) => cell.stream === args.stream);
 	// THE PER-STREAM ROW ONLY, off `by_org_provider_stream` DIRECTLY. The general
 	// `loadRouteStateCell` also loads the stream-less row, which the pace dial
-	// never carries and this function never reads — five wasted document reads on
-	// a path a walker hop takes every time it asks for its day budget. The reads
-	// are independent, so they go out together rather than one round trip at a
-	// time.
+	// never carries and this function never reads — one wasted document read per
+	// provider on a path a walker hop takes every time it asks for its day budget.
+	// The reads are independent, so they go out together rather than one round
+	// trip at a time.
 	const rows = await Promise.all(
 		cells.map((cell) =>
 			ctx.db
@@ -147,15 +169,51 @@ export async function loadCampaignPaceMultiplier(
 		)
 	);
 
-	let smallest = PACE_INITIAL_MULTIPLIER;
-	for (const row of rows) {
+	const paces = rows.map((row) => {
 		const stored = row?.paceMultiplier;
 		// An absent dial is the published schedule, unmodified; an unreadable one
 		// is not a reason to slow a deployment down.
-		if (stored === undefined || !Number.isFinite(stored) || stored <= 0) continue;
-		smallest = Math.min(smallest, stored);
-	}
-	return smallest;
+		if (stored === undefined || !Number.isFinite(stored) || stored <= 0) {
+			return PACE_INITIAL_MULTIPLIER;
+		}
+		return Math.min(PACE_INITIAL_MULTIPLIER, stored);
+	});
+	const slowest = Math.min(PACE_INITIAL_MULTIPLIER, ...paces);
+	// The usual reading, and it needs no look at who sent what.
+	if (slowest === PACE_INITIAL_MULTIPLIER) return slowest;
+
+	const isCounted = await Promise.all(
+		cells.map(
+			async (cell, index) =>
+				hasOwnPaceIncident(rows[index] ?? null, args.now) ||
+				(await hasOwnArmSends(ctx.db, {
+					organizationId: args.organizationId,
+					cell: deliverabilityCellKey(cell),
+					since: args.now - POOL_EVIDENCE_MS,
+					minimum: RECOVERABLE_CELL_SENDS,
+				}))
+		)
+	);
+	if (!isCounted.includes(true)) return slowest;
+	return Math.min(PACE_INITIAL_MULTIPLIER, ...paces.filter((_, index) => isCounted[index]));
+}
+
+/**
+ * Whether the cell's own mail is what slowed it: a recent gate breach or an open
+ * breaker. The volume cannot tell. A receiver that defers everything leaves
+ * hardly any mail counted as sent, and the block-message gate halts on a few
+ * dozen responses.
+ *
+ * Only a gate breach stamps `paceFreezeStartedAt`. A blocklist freeze leaves it
+ * alone, and an expired freeze keeps no reason.
+ */
+function hasOwnPaceIncident(row: Doc<'deliverabilityRouteStates'> | null, now: number): boolean {
+	if (row === null) return false;
+	const breachedAt = row.paceFreezeStartedAt;
+	return (
+		row.paceFreezeReason === 'breaker' ||
+		(breachedAt !== undefined && breachedAt >= now - POOL_EVIDENCE_MS)
+	);
 }
 
 /**

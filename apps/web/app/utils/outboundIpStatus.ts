@@ -191,7 +191,9 @@ export function outboundIpPresentation(ip: OutboundIpIdentityInput): OutboundIpP
 								lookupRemediationKey(ip.dnsblUnknownReason)
 							: hasBlocklistConcern
 								? 'shared.outboundIpStatus.remediation.blocklist'
-								: null;
+								: identity?.isGenericPtr
+									? `shared.outboundIpStatus.remediation.${reverseDnsGuidance(identity.ptrNames).provider}`
+									: null;
 	const consequence = !dnsblUnavailable
 		? null
 		: ip.blockReasons?.includes('dnsbl') === true

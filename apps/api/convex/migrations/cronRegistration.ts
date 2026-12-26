@@ -46,4 +46,13 @@ export function registerMigrationCrons(crons: Crons): void {
 		internal.migrations['0077_backfill_template_name_sort_key'].ensure,
 		{}
 	);
+
+	// GMX and T-Online ramp cells: copy the position of the cell they counted
+	// in, so an update does not move their mail onto the own server at once.
+	crons.interval(
+		'ensure german provider ramp cells',
+		{ minutes: 10 },
+		internal.migrations['0078_seed_german_provider_cells'].ensure,
+		{}
+	);
 }

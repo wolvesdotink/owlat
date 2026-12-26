@@ -8,7 +8,7 @@
  * than as a pass.
  *
  * PROMOTION IS A RARE, DELIBERATE ACT, which is what makes the deferral read
- * below affordable: it walks every cell (fifteen bounded index reads) because
+ * below affordable: it walks every cell (one bounded index read each) because
  * the standalone route asks for "deferral rate under threshold in EVERY
  * cell, not just this one", and a cheaper approximation would answer a different
  * question.
@@ -291,15 +291,15 @@ async function worstCellDeferralRate(
 	ctx: RampReadCtx,
 	args: { organizationId: string; now: number }
 ): Promise<number | null> {
-	// FIFTEEN INDEPENDENT SHARDED READS, issued together. Each one is itself
+	// ONE INDEPENDENT SHARDED READ PER CELL, issued together. Each one is itself
 	// several shard reads, so serializing them made one promotion serialize
 	// several hundred round-trips. Both spans are derived from the rows they
 	// return, so the read has to cover the wider one.
 	//
-	// THE NUMBER, because "bounded" stopped being the useful word here: 15 cells
-	// (3 streams × 5 destination providers) × up to 30 day-buckets
+	// THE NUMBER, because "bounded" stopped being the useful word here: 21 cells
+	// (3 streams × 7 destination providers) × up to 30 day-buckets
 	// (`DEFERRAL_TELEMETRY_SPAN_MS`) × `CELL_ARM_BUCKET_SHARD_COUNT` = 8 shards
-	// ≈ 3,600 documents in ONE mutation, against ~120 when this read was a 24h
+	// ≈ 5,000 documents in ONE mutation, against ~170 when this read was a 24h
 	// summary. That is comfortably inside Convex's per-transaction read limit and
 	// `promoteCellPhase` runs for one cell at a time, so it is headroom rather
 	// than a defect — but widening either span, or the shard count, multiplies
@@ -358,7 +358,7 @@ export async function loadRampPromotionEvidence(
 	// a promotion, a downward phase reset), so a row that arrived at a rung any
 	// other way — seeded, hand-patched, or written before this column existed —
 	// carries none. For a provider with no external route
-	// (yahoo, apple, other) the standalone route is the ONLY one, dwell is one of
+	// (every one but gmail and microsoft) the standalone route is the ONLY one, dwell is one of
 	// its four conditions, and `null` reports `unknown` for ever: the cell could
 	// never be promoted again, by anyone, with no operator remedy.
 	//

@@ -28,6 +28,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as SessionOrganization from '../../lib/sessionOrganization';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
+import type { Doc } from '../../_generated/dataModel';
+import { utcDayStart } from '../../lib/clock';
+import { DAY_MS } from '../../lib/constants';
 import { RAMP_AIMD } from '../ramp/controllerConfig';
 import { PACE_AIMD } from '../ramp/paceConfig';
 import {
@@ -39,6 +42,7 @@ import {
 	type SeedRampCellOptions,
 } from './rampCronFixtures';
 import { loadCellInput } from '../rampControllerInputs';
+import { loadCampaignPaceMultiplier } from '../rampPaceInputs';
 import { loadRampDeploymentPresence } from '../rampIntegrationPresence';
 import { loadRampPresets } from '../rampPresets';
 import { loadRampCapacityContext } from '../rampCapacityInputs';
@@ -85,6 +89,7 @@ async function selectedActuator(t: Harness): Promise<'share' | 'pace'> {
 			capacity: async () => await loadRampCapacityContext(ctx, { organizationId: ORG, now }),
 			seeds: async () => await summarizeSeedPlacementSweeps(ctx.db, ORG, now),
 			presence,
+			otherHistoryStart: -Infinity,
 			isKillSwitchEngaged: false,
 			isSendingPermitted: true,
 			// READ THE WAY THE CRON READS THEM (P3-6). The operator's per-stream
@@ -565,5 +570,103 @@ describe('the operator pause reaches both dials on the composed path (P3-6)', ()
 		const audited = await decision(t);
 		expect(audited?.paceDirection).toBe('hold');
 		expect(audited?.paceReason).toBe('operator_pause');
+	});
+});
+
+describe('the slowest cell paces the campaign pool', () => {
+	/** Gmail on the published schedule, T-Online still slowed by an old listing. */
+	async function poolPace(
+		t: Harness,
+		sent: { gmail: number; tonline: number },
+		slowed: Partial<Doc<'deliverabilityRouteStates'>> = {}
+	) {
+		await seed(t, { paceMultiplier: 1 });
+		await t.run(async (ctx) => {
+			const gmail = await ctx.db
+				.query('deliverabilityRouteStates')
+				.withIndex('by_org_provider_stream', (q) =>
+					q.eq('organizationId', ORG).eq('destinationProvider', 'gmail').eq('stream', 'campaign')
+				)
+				.first();
+			if (gmail === null) throw new Error('the fixture seeds the gmail cell');
+			const { _id, _creationTime, ...row } = gmail;
+			await ctx.db.insert('deliverabilityRouteStates', {
+				...row,
+				destinationProvider: 'tonline',
+				paceMultiplier: 0.25,
+				...slowed,
+			});
+		});
+		for (const destinationProvider of ['gmail', 'tonline'] as const) {
+			if (sent[destinationProvider] === 0) continue;
+			await seedArmOutcomes(t, {
+				organizationId: ORG,
+				arm: 'own',
+				destinationProvider,
+				sent: sent[destinationProvider],
+				dayOffset: 3,
+			});
+		}
+		return await t.run((ctx) =>
+			loadCampaignPaceMultiplier(ctx, { organizationId: ORG, stream: 'campaign', now: Date.now() })
+		);
+	}
+
+	it.each([
+		{ name: 'a cell that sent nothing does not', sent: { gmail: 5_000, tonline: 0 }, pace: 1 },
+		{ name: 'nor one below every sample floor', sent: { gmail: 5_000, tonline: 199 }, pace: 1 },
+		{ name: 'one that can be judged does', sent: { gmail: 5_000, tonline: 200 }, pace: 0.25 },
+		{ name: 'and it does when no cell can be', sent: { gmail: 10, tonline: 0 }, pace: 0.25 },
+	])('$name', async ({ sent, pace }) => {
+		expect(await poolPace(convexTest(schema, modules), sent)).toBe(pace);
+	});
+
+	it.each([
+		{ name: 'a recent breach of its own', daysAgo: 29, reason: undefined, pace: 0.25 },
+		{ name: 'an open breaker', daysAgo: undefined, reason: 'breaker', pace: 0.25 },
+		{ name: 'not an old breach', daysAgo: 31, reason: undefined, pace: 1 },
+		{ name: 'not a listing', daysAgo: undefined, reason: 'dnsbl', pace: 1 },
+	] as const)('a small cell does for $name', async ({ daysAgo, reason, pace }) => {
+		const slowed = {
+			paceFreezeReason: reason,
+			paceFreezeStartedAt: daysAgo === undefined ? undefined : Date.now() - daysAgo * DAY_MS,
+		};
+		const t = convexTest(schema, modules);
+		expect(await poolPace(t, { gmail: 5_000, tonline: 50 }, slowed)).toBe(pace);
+	});
+
+	it('a receiver that refuses nearly everything slows the pool on the tick that sees it', async () => {
+		const t = convexTest(schema, modules);
+		await seed(t, { paceMultiplier: 1 });
+		await seedArmOutcomes(t, { organizationId: ORG, arm: 'own', sent: 50 });
+		await seedArmOutcomes(t, {
+			organizationId: ORG,
+			arm: 'own',
+			destinationProvider: 'yahoo',
+			sent: 5_000,
+		});
+		await t.run((ctx) =>
+			ctx.db.insert('smtpResponseCategories', {
+				organizationId: ORG,
+				cell: 'campaign:gmail',
+				arm: 'own',
+				periodStart: utcDayStart(Date.now()),
+				shardKey: 0,
+				observed: 60,
+				byCategory: { policy_rejected: 60 },
+				lastRecordedAt: Date.now(),
+			})
+		);
+		await t.mutation(internal.delivery.rampControllerCron.runRampController, {});
+		expect((await readManagedCell(t))?.paceMultiplier).toBe(0.25);
+		expect(
+			await t.run((ctx) =>
+				loadCampaignPaceMultiplier(ctx, {
+					organizationId: ORG,
+					stream: 'campaign',
+					now: Date.now(),
+				})
+			)
+		).toBe(0.25);
 	});
 });

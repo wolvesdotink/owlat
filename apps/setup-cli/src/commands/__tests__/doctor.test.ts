@@ -158,6 +158,22 @@ describe('doctor — evaluateMtaHealth', () => {
 		expect(text(egress[0])).toContain('arrive from 192.0.2.99');
 	});
 
+	it('passes a generic PTR but says who will refuse it', () => {
+		const findings = evaluateMtaHealth({
+			...healthy,
+			ips: healthy.ips.map((item) => ({
+				...item,
+				fcrdns: { ...item.fcrdns, verdict: 'warn' },
+			})),
+		});
+		const identity = findings.filter((finding) => finding.check === 'mta.identity');
+		expect(identity).toHaveLength(healthy.ips.length);
+		for (const finding of identity) {
+			expect(finding.ok).toBe(true);
+			expect(text(finding)).toContain('GMX and WEB.DE will probably refuse');
+		}
+	});
+
 	it('fails the exact source IP whose TCP/25 connection is blocked', () => {
 		const findings = evaluateMtaHealth({
 			...healthy,

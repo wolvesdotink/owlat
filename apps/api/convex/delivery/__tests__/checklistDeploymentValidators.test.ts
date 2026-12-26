@@ -177,6 +177,28 @@ describe('deployment checklist validator freshness', () => {
 		vi.useRealTimers();
 	});
 
+	it('warns that GMX and WEB.DE refuse a generic PTR, without failing the check', async () => {
+		const snapshot = context(Date.now());
+		snapshot.warming!.ips[0]!.fcrdns = {
+			ehlo: 'static.host.example.test',
+			ptrNames: ['static.host.example.test'],
+			isPtrPresent: true,
+			isPtrFqdn: true,
+			isForwardConfirmed: true,
+			isEhloMatched: true,
+			verdict: 'warn',
+			isGenericPtr: true,
+			checkedAt: Date.now(),
+			isOverridden: false,
+		};
+		await expect(
+			observeDeploymentCheck('deployment.ptr_nongeneric', snapshot, false)
+		).resolves.toMatchObject({
+			status: 'warn',
+			diagnostic: expect.stringContaining('GMX and WEB.DE will probably refuse'),
+		});
+	});
+
 	it('reports a fresh listed DNSBL result as a reputation finding, not stale telemetry', async () => {
 		const listed = context(Date.now());
 		listed.warming!.ips[0]!.dnsbl = 'critical';

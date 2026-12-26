@@ -359,7 +359,7 @@ describe('consumer: config/ispProfiles.ts — the PINNED DIVERGENCE', () => {
 		// read falls through to `__default__`. That is ABSENCE, and the reason the
 		// exclusion is behaviour-preserving; it is NOT inertness. `smtp/sender.ts`
 		// passes `destination.providerKey`, which is `other` for every destination
-		// whose MX set is not one of the four named operators, and
+		// whose MX set is not one of the named operators, and
 		// `PUT /isp-profiles/other` writes exactly this row. Pinning both halves
 		// keeps the comment on `CheckedInProfileKey` honest.
 		expect(await getProfile(redis, 'other')).toEqual(DESTINATION_PROVIDER_PROFILES['__default__']);
