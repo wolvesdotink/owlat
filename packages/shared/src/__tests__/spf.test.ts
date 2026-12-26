@@ -110,6 +110,12 @@ describe('mergeSpfRecords', () => {
 		).toBe('v=spf1 include:_spf.example.net include:amazonses.com -all');
 	});
 
+	it('names our include once when redirect= already pointed at it', () => {
+		expect(
+			mergeSpfRecords('v=spf1 redirect=amazonses.com', 'v=spf1 include:amazonses.com ~all')
+		).toBe('v=spf1 include:amazonses.com -all');
+	});
+
 	it('keeps a redirect= that an all already overrides out of the policy', () => {
 		expect(
 			mergeSpfRecords('v=spf1 mx ~all redirect=_spf.example.net', 'v=spf1 include:amazonses.com')

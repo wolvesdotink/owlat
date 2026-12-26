@@ -76,13 +76,14 @@ const REDIRECT_RE = /^redirect=/i;
 /**
  * Fold `ours` into `existing`, producing the single `v=spf1` record to publish.
  * The result passes `spfRecordMatches`, the check the operator's record is held
- * to, and is never weaker than `existing`:
+ * to, and its ending is never weaker than `existing`'s:
  *
  *   - every mechanism of `ours` that receivers would not already evaluate
  *     (case-insensitive) goes in BEFORE the `all`, where evaluation stops
  *     (RFC 7208 §4.6.2);
  *   - `existing`'s first `~all` or `-all` stays as it is. A `?all`, `+all` or
- *     bare `all` is dropped, and a record left without an ending gets `~all`;
+ *     bare `all` is dropped, and a record left without an ending gets `~all`.
+ *     Terms written after a dropped `all` count again;
  *   - a `redirect=` is ignored next to an `all` (RFC 7208 §6.1), so one that
  *     decided the ending becomes an `include:` of the same domain. An include
  *     carries over who may send but not the target's ending, which this function
@@ -111,8 +112,13 @@ export function mergeSpfRecords(existing: string, ours: string): string {
 		...parseSpfMechanisms(ours),
 	];
 	const present = new Set(kept.map((token) => token.toLowerCase()));
-	const additions = wanted.filter((mechanism) => !present.has(mechanism.toLowerCase()));
-	const added = new Set(additions.map((mechanism) => mechanism.toLowerCase()));
+	const added = new Set<string>();
+	const additions = wanted.filter((mechanism) => {
+		const key = mechanism.toLowerCase();
+		if (present.has(key) || added.has(key)) return false;
+		added.add(key);
+		return true;
+	});
 	const ending = tokens[allIndex] ?? (redirect ? '-all' : '~all');
 	return [
 		...kept,
