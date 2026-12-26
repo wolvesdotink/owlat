@@ -110,22 +110,30 @@ export const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])'
  */
 const ownTextColor = (ctx: RenderContext): string => cssColorOr(ctx.theme.bodyTextColor, '#333333');
 
-/**
- * Any element with a text colour of its own, such as a list item or a bold word.
- * A link takes the link colour, and an element that paints a background, as
- * `<mark>` does by itself, keeps its pair of colours.
- */
-const OWN_INK =
-	'[style*="color"]:not(a):not(mark):not([style*="background"]:not([style*="transparent"])),font[color]';
+/** Leaves out an element that paints a background, which keeps its pair of colours. */
+const UNPAINTED = ':not([style*="background"]:not([style*="transparent"]))';
+
+/** Elements with a text colour of their own outside links: a list item, a bold word, a quote. */
+const OWN_INK = `[style*="color"]:not(a):not(a *)${UNPAINTED},font[color]:not(a *)`;
+
+/** Parts of a link with a text colour of their own. */
+const OWN_LINK_INK = `[style*="color"]${UNPAINTED},font[color]`;
 
 /**
- * The elements the dark styles recolour, as one selector with the specificity of
- * a bare tag. `legacyWebKit` leaves out `:where()`, which it cannot parse.
+ * The elements the dark styles give the text colour, as one selector with the
+ * specificity of a bare tag. `legacyWebKit` leaves out `:where()`, which it
+ * cannot parse.
  */
 export const darkTextElements = (legacyWebKit = false): string =>
 	legacyWebKit
 		? `:-webkit-any(${DARK_TEXT_TAGS.join(',')},${OWN_INK})`
 		: `:is(${DARK_TEXT_TAGS.join(',')},:where(${OWN_INK}))`;
+
+/**
+ * Links and their coloured parts, with the specificity of a bare tag. Button
+ * anchors (`.owlat-button`) keep their label colour on their own fill.
+ */
+export const DARK_LINK_ELEMENTS = `:is(a:where(:not(.owlat-button)),:where(a:not(.owlat-button) :is(${OWN_LINK_INK})))`;
 
 const INK = '--owlat-ink';
 
@@ -194,7 +202,6 @@ const darkTextTag = (legacyWebKit: boolean): string =>
  * The forced text colour, a block's own `darkTextColor`, and the link colour.
  * `.owlat-dark-text <tag>` outranks the forced `<tag>` rule by its class, so
  * the block's colour reaches the elements that carry the inline text colour.
- * Button anchors (`.owlat-button`) keep their label colour on their own fill.
  * The tags are listed once per rule, because the exclusions are long and every
  * email carries them. `legacyWebKit` picks the syntax; see
  * `getDarkModeMediaQuery`.
@@ -204,7 +211,11 @@ const darkTextRules = (
 	{ legacyWebKit = false }: { legacyWebKit?: boolean } = {}
 ): string => {
 	const textTag = darkTextTag(legacyWebKit);
-	const link = `a${exclude(`:not(.owlat-button)${OWN_COLOR_EXCLUSIONS}`, legacyWebKit)}`;
+	const exclusions = exclude(OWN_COLOR_EXCLUSIONS, legacyWebKit);
+	const anchor = 'a:not(.owlat-button)';
+	const link = legacyWebKit
+		? `${anchor}${exclusions},${anchor} :-webkit-any(${OWN_LINK_INK})${exclusions}`
+		: `${DARK_LINK_ELEMENTS}${exclusions}`;
 	return `${textTag}{color:${colors.text}!important}
 .owlat-dark-text,.owlat-dark-text ${textTag}{color:var(--dark-text)!important}
 ${link}{color:${colors.link}!important}`;

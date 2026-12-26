@@ -819,11 +819,15 @@ describe('dark mode overrides', () => {
 		selectors: string[];
 		declarations: string;
 	}
-	/** What the lists of dark text tags hold besides tags: an element with a colour of its own. */
-	const OWN_INK =
-		'[style*="color"]:not(a):not(mark):not([style*="background"]:not([style*="transparent"])),font[color]';
+	/**
+	 * The dark selectors without the elements that have a colour of their own.
+	 * `emailLayout.browser.test.ts` checks those in Chrome.
+	 */
 	const withoutOwnInk = (prelude: string) =>
-		prelude.replace(`,:where(${OWN_INK}))`, ')').replace(`,${OWN_INK})`, ')');
+		prelude
+			.replace(/,(?::where\()?\[style.*?font\[color\]:not\(a \*\)\)?\)/, ')')
+			.replace(/^:is\((a:where.*?),:where\(a.*?font\[color\]\)\)\)/, '$1')
+			.replace(/,a\S* :-webkit-any\(\[style.*$/, '');
 	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */
 	const expandTagList = (selector: string): string[] => {
 		const list = /:(?:is|-webkit-any)\(([a-z0-9,]+)\)/.exec(selector);
@@ -955,10 +959,6 @@ describe('dark mode overrides', () => {
 			expect(selector).toContain(':not(.owlat-own-bg):not(.owlat-own-bg *)');
 			expect(selector).toContain(`:not(${highlight}):not(${highlight} *)`);
 		}
-		// So does an element with a colour of its own, whatever its tag.
-		const own = `,:where(${OWN_INK})):where(:not(.owlat-own-bg)`;
-		expect(html.split(own)).toHaveLength(3);
-		expect(html.split(`,${OWN_INK}):not(.owlat-own-bg)`)).toHaveLength(3);
 		// Text without a colour of its own on such a surface gets the body text
 		// colour instead of inheriting the forced light colour. A highlight on
 		// such a surface is left out, so it inherits the colour of the text
@@ -1017,7 +1017,7 @@ describe('dark mode overrides', () => {
 		expect(html).toMatch(/<a [^>]*class="owlat-button" style="[^"]*color:#ffffff/);
 		expect(selectorsSetting(html, 'color:#93c5fd!important')).toEqual([
 			expect.stringMatching(
-				/^a:where\(:not\(\.owlat-button\):not\(\.owlat-own-bg\):not\(\.owlat-own-bg \*\)/
+				/^a:where\(:not\(\.owlat-button\)\):where\(:not\(\.owlat-own-bg\):not\(\.owlat-own-bg \*\)/
 			),
 		]);
 	});

@@ -724,14 +724,27 @@ describe('the default colours in dark mode', () => {
 });
 
 describe('colours an author gave parts of a text in dark mode', () => {
-	const link = 'rgb(147, 197, 253)';
+	const ink = 'rgb(31, 41, 55)';
 	const dark = '#1f2937';
-	const html =
-		`<ul style="color:${dark}"><li style="color:${dark}">list item</li></ul>` +
-		`<blockquote style="color:${dark}">quote</blockquote>` +
-		`<p><strong style="color:${dark}">bold</strong> <em style="color:${dark}">italic</em> ` +
-		`<font color="${dark}">font tag</font> <a href="https://example.com"><b>link</b></a></p>` +
-		'<p><strong style="background-color:#fef08a;color:#422006">highlight</strong></p>';
+	const plain = `<ul style="color:${dark}"><li style="color:${dark}">list item</li></ul>
+		<blockquote style="color:${dark}">quote</blockquote>
+		<p><strong style="color:${dark}">bold</strong> <font color="${dark}">font tag</font></p>`;
+	const fontHighlight = `<p><font color="${dark}" style="background-color:#fef08a">own</font></p>`;
+	const links = [
+		'<b>part</b>',
+		`<strong style="color:${dark}">part</strong>`,
+		`<font color="${dark}">part</font>`,
+		'<b style="background-color:transparent">part</b>',
+	].map((part) => `<p><a href="https://example.com">${part}</a></p>`);
+	const highlight = 'background-color:#fef08a;color:#1f2937';
+	const highlights = [
+		`<strong style="${highlight}">marked</strong>`,
+		`<strong style="${highlight}"><em style="color:${dark}">marked</em></strong>`,
+		`<mark><strong style="color:${dark}">marked</strong></mark>`,
+		`<mark><font color="${dark}">marked</font></mark>`,
+		`<a href="https://example.com"><mark><b style="color:${dark}">marked</b></mark></a>`,
+	].map((part) => `<p>${part}</p>`);
+	const html = [plain, ...links, ...highlights, fontHighlight].join('');
 	const surfaces: Record<string, (text: EditorBlock) => EditorBlock> = {
 		'a text block': (text) => text,
 		'a raw HTML block': () => inserted('rawHtml', { html }),
@@ -746,7 +759,7 @@ describe('colours an author gave parts of a text in dark mode', () => {
 		['samsungMail', 'samsungMail', {}],
 		['fastmail', 'fastmail', {}],
 		['the dark preview', 'appleMail', { darkMode: true }],
-	])('give way to the dark text colour in %s', async (_name, client, options) => {
+	])('give way to the dark colours in %s', async (_name, client, options) => {
 		for (const [name, surface] of Object.entries(surfaces)) {
 			const page = await showEmail(
 				[surface(inserted('text', { html }))],
@@ -756,22 +769,19 @@ describe('colours an author gave parts of a text in dark mode', () => {
 				{ colorScheme: options.darkMode ? 'light' : 'dark' }
 			);
 			const texts = textContrasts(page);
-			expect(texts).toHaveLength(7);
-			expect(
-				texts.filter(({ ratio }) => ratio < MIN_CONTRAST),
-				name
-			).toEqual([]);
-			expect(texts.find(({ text }) => text === 'link')?.color, name).toBe(link);
-			expect(texts.find(({ text }) => text === 'highlight')?.color, name).toBe('rgb(66, 32, 6)');
+			const unreadable = texts.filter(({ ratio }) => ratio < MIN_CONTRAST);
+			expect(unreadable, name).toEqual([]);
+			const colors = (part: string) =>
+				texts.filter(({ text }) => text === part).map(({ color }) => color);
+			expect(colors('part'), name).toEqual(links.map(() => 'rgb(147, 197, 253)'));
+			expect(colors('marked'), name).toEqual(highlights.map(() => ink));
 		}
 	});
 
 	it('stay as they are in light mode', async () => {
-		const page = await showEmail([inserted('text', { html })], 'appleMail', DESKTOP_WIDTH);
-		const colors = new Map(textContrasts(page).map(({ text, color }) => [text, color]));
-		for (const text of ['list item', 'quote', 'bold', 'italic', 'font tag']) {
-			expect(colors.get(text), text).toBe('rgb(31, 41, 55)');
-		}
+		const page = await showEmail([inserted('text', { html: plain })], 'appleMail', DESKTOP_WIDTH);
+		const colors = textContrasts(page).map(({ text, color }) => [text, color]);
+		expect(colors).toEqual(['list item', 'quote', 'bold', 'font tag'].map((text) => [text, ink]));
 	});
 });
 
