@@ -26,12 +26,12 @@ import {
 	makeVariantBucketer,
 	pageSizeForSlice,
 	resolveParkInstant,
-	type SendPlanCapacity,
 	type SendPlanJobRow,
 	wasLatestSendPrepared,
 } from '../sendPlanning';
 import { planTodaysSlice, type SendPlanState } from '../multiDaySendPlan';
 import { testFractionForSplit } from '../sendVariantSplit';
+import type { SendPlanCapacity } from '../planDay';
 import { nextUtcDayStart, utcDayKey } from '../../lib/clock';
 
 const NOW = 1_800_000_000_000;

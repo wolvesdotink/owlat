@@ -15,6 +15,7 @@
  * PURE: every input is a parameter.
  */
 
+import type { HeldBack } from './engagementPasses';
 import type { SendPlanState } from './multiDaySendPlan';
 
 export interface CampaignSendPlanProgress {
@@ -36,6 +37,11 @@ export interface CampaignSendPlanProgress {
 	 * last day: the copy says "more than N days" and quotes no finish.
 	 */
 	readonly isTruncated: boolean;
+	/**
+	 * A mailbox provider had no room for some contacts. How many days they need is
+	 * not known: the copy says "at least N days".
+	 */
+	readonly isHoldingBack: boolean;
 }
 
 /** Non-negative finite integer, or 0 for anything hostile. */
@@ -47,10 +53,19 @@ function sanitizeCount(value: number | undefined): number {
 export function campaignSendPlanProgress(input: {
 	readonly plan: SendPlanState;
 	readonly enqueuedCount: number | undefined;
+	readonly heldBack?: HeldBack | undefined;
 }): CampaignSendPlanProgress {
 	const { plan } = input;
-	const totalDays = Math.max(1, sanitizeCount(plan.planTotalDays));
-	const day = Math.min(totalDays, Math.max(1, sanitizeCount(plan.planDayIndex) + 1));
+	const currentDay = Math.max(1, sanitizeCount(plan.planDayIndex) + 1);
+	// Whom the last pass leaves out waits for tomorrow. After an earlier pass, or on
+	// the day the walk comes back for them, today may still be the last day.
+	const isTomorrowNeeded = input.heldBack === 'in_pass' || input.heldBack === 'pass_over';
+	const totalDays = Math.max(
+		1,
+		sanitizeCount(plan.planTotalDays),
+		isTomorrowNeeded ? currentDay + 1 : 0
+	);
+	const day = Math.min(totalDays, currentDay);
 	const total = sanitizeCount(plan.plannedTotal);
 	return {
 		isMultiDay: totalDays > 1,
@@ -66,5 +81,6 @@ export function campaignSendPlanProgress(input: {
 		// `planTotalDays >= MAX_PLAN_DAYS` would have this line promise more mail
 		// after the last recipient has gone out.
 		isTruncated: plan.isPlanTruncated === true,
+		isHoldingBack: input.heldBack !== undefined,
 	};
 }

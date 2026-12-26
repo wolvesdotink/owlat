@@ -1,5 +1,7 @@
 import type { ContentFlag, ContentScanLevel } from '@owlat/email-scanner';
 import type { Doc } from '../_generated/dataModel';
+import type { SendPlanCapacity } from './planDay';
+import type { ProviderMail } from './providerRoom';
 import { hashFraction, variantForHash } from './sendVariantSplit';
 import { orderByEngagement, type planTodaysSlice, type SendPlanState } from './multiDaySendPlan';
 import { nextUtcDayStart } from '../lib/clock';
@@ -186,17 +188,6 @@ export interface SendPlanJobRow {
 	readonly isPlannedTotalCountAttempted?: boolean;
 }
 
-/** What `sendPlanQueries.getSendPlanCapacity` answers with. */
-export interface SendPlanCapacity {
-	readonly plannedTotal: number | null;
-	readonly isPlannedTotalLowerBound?: boolean;
-	readonly isPlannedTotalCounted: boolean;
-	/** What relays still take today, counted live (`pageDecision.ts:capacityOfDay`). */
-	readonly relayRoomToday?: number;
-	/** The campaign's mail still waiting from earlier days, when it was counted. */
-	readonly carriedOver?: number;
-}
-
 /**
  * The plan state this hop reasons with.
  *
@@ -241,6 +232,7 @@ export interface SendPlanCheckpoint {
 	isPlannedTotalLowerBound?: boolean;
 	isPlannedTotalCountAttempted?: boolean;
 	planDayCapacity?: number;
+	enqueuedTodayByProvider?: ProviderMail;
 }
 
 export function buildPlanCheckpoint(

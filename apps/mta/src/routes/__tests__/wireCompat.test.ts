@@ -645,6 +645,24 @@ describe('ip-reputation snapshot', () => {
 		expect(await response.text()).toBe(IP_REPUTATION_SNAPSHOT_BYTES);
 	});
 
+	it('carries the providers an address is narrowed for, up to the stored row', async () => {
+		const multipliers: Record<string, string> = { gmail: '1', microsoft: '0.25' };
+		const redis = {
+			hget: (key: string) =>
+				Promise.resolve(multipliers[key.split(':provider:')[1]!.split(':')[0]!]),
+		} as unknown as Redis;
+		const config = {
+			ipPools: { transactional: [], campaign: ['192.0.2.10'] },
+		} as unknown as MtaConfig;
+		const app = new Hono();
+		app.route('/ip-reputation', createIpReputationRoutes(redis, config));
+
+		const payload: unknown = await (await app.request('/ip-reputation')).json();
+		expect(normalizeIpReputationPayload(payload)?.ips[0]?.narrowedProviders).toEqual([
+			{ provider: 'microsoft', capMultiplier: 0.25 },
+		]);
+	});
+
 	it('serves a snapshot the consumer’s normalizer accepts', async () => {
 		const redis = {} as unknown as Redis;
 		const config = {

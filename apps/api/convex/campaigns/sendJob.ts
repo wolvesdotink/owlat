@@ -161,6 +161,7 @@ export async function openSendJob(
 		winningVariant: args.winningVariant,
 		cursor: '',
 		engagementPass: undefined,
+		heldBack: undefined,
 		audience: args.audience,
 		enqueuedCount: 0,
 		testEnqueuedCount: args.variantMode === 'ab_winner' ? enqueuedBefore(existing) : undefined,
@@ -172,6 +173,7 @@ export async function openSendJob(
 		planDayKey: undefined,
 		enqueuedToday: undefined,
 		planDayCapacity: undefined,
+		enqueuedTodayByProvider: undefined,
 		planDayIndex: undefined,
 		planTotalDays: undefined,
 		isPlanTruncated: undefined,
@@ -261,6 +263,7 @@ export async function advanceJob(
 	await ctx.db.patch(job._id, {
 		cursor: page.nextCursor ?? job.cursor,
 		...(page.engagementPass === undefined ? {} : { engagementPass: page.engagementPass }),
+		heldBack: page.heldBack,
 		enqueuedCount,
 		totalCandidates,
 		phase,
@@ -305,6 +308,7 @@ export const sendPlanStateValidator = v.object({
 	isPlannedTotalLowerBound: v.optional(v.boolean()),
 	isPlannedTotalCountAttempted: v.optional(v.boolean()),
 	planDayCapacity: v.optional(v.number()),
+	enqueuedTodayByProvider: v.optional(v.record(v.string(), v.number())),
 });
 
 /** Today's share is spent: record the day and wait for the next cap window. */
@@ -391,6 +395,7 @@ export async function writeSendPlanDay(
 		planDayKey: plan.planDayKey,
 		enqueuedToday: plan.enqueuedToday,
 		planDayCapacity: plan.planDayCapacity,
+		enqueuedTodayByProvider: plan.enqueuedTodayByProvider,
 		planDayIndex: plan.planDayIndex,
 		planTotalDays: plan.planTotalDays,
 		isPlanTruncated: plan.isPlanTruncated,

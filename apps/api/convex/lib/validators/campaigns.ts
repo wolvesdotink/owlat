@@ -202,6 +202,13 @@ export const engagementPassValidator = v.union(
 	v.literal('everyone')
 );
 
+/** Contacts the walk left out (`campaigns/engagementPasses.ts:HeldBack`). */
+export const heldBackValidator = v.union(
+	v.literal('earlier'),
+	v.literal('in_pass'),
+	v.literal('pass_over')
+);
+
 /**
  * The offer a campaign shows on its preview in Gmail's Promotions tab
  * (`campaigns/gmailPromotion.ts`). The picture is kept as the library file and

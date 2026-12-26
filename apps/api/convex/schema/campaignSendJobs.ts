@@ -5,6 +5,7 @@ import { abVariantValidator } from '../lib/literalValidators';
 import {
 	campaignUnreachedCountValidator,
 	engagementPassValidator,
+	heldBackValidator,
 } from '../lib/validators/campaigns';
 
 /**
@@ -59,10 +60,13 @@ export const campaignSendJobTables = {
 		cursor: v.string(),
 		// The pass over the audience an ORDERED walk is on (`engagementPasses.ts`);
 		// `cursor` is the position within it. Absent: a plain walk, one pass in index
-		// order. Set by the walk's first committed page and never removed while the
-		// walk runs, because a plain walk goes on from its cursor and would miss
+		// order. Set by the walk's first committed page, or by a later one that finds a
+		// mailbox provider narrowed, and never removed while the walk runs, because a plain walk goes on from its cursor and would miss
 		// everyone an ordered one has only passed over.
 		engagementPass: v.optional(engagementPassValidator),
+		// Set once the walk leaves out a contact whose mailbox provider has no room that
+		// day, until a last pass ends without leaving anyone out.
+		heldBack: v.optional(heldBackValidator),
 		// The number of the newest hop scheduled for the walk, the only one that may
 		// write (`campaigns/sendWalkChain.ts`). A reset of the row keeps counting, so
 		// a hop of the walk before it never matches. Absent until the first hop.
@@ -93,6 +97,9 @@ export const campaignSendJobTables = {
 		// What `planDayKey` had room for when the walk began it. Only for a day that
 		// is limited by a relay's account, whose remainder is counted live.
 		planDayCapacity: v.optional(v.number()),
+		// The part of `enqueuedToday` that goes to each mailbox provider. Only kept
+		// while the MTA is narrowed for one (`campaigns/providerRoom.ts`).
+		enqueuedTodayByProvider: v.optional(v.record(v.string(), v.number())),
 		planDayIndex: v.optional(v.number()),
 		planTotalDays: v.optional(v.number()),
 		// Whether that length COVERS the audience, recomputed with it on every hop.

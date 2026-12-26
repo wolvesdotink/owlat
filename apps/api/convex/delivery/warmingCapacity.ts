@@ -55,6 +55,7 @@ import { ADAPTIVE_WARMING_POLICY, getWarmingCapForDay } from '@owlat/shared/warm
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 import { DAY_MS } from '../lib/constants';
+import { narrowedProviderShares, type ProviderShares } from './providerShares';
 
 type Ctx = MutationCtx | QueryCtx;
 
@@ -109,6 +110,8 @@ export interface WarmingCapacityOptions {
 export interface WarmingCapacityProjection {
 	remainingToday: number;
 	byDay: number[];
+	/** The mailbox providers that take only part of each day. Absent for none. */
+	providerShares?: ProviderShares;
 }
 
 /**
@@ -296,5 +299,6 @@ export async function loadWarmingCapacity(
 		byDay.push(projected);
 	}
 	if (byDay.length === 0) return null;
-	return { remainingToday, byDay };
+	const providerShares = narrowedProviderShares(sendingIps);
+	return { remainingToday, byDay, ...(providerShares ? { providerShares } : {}) };
 }

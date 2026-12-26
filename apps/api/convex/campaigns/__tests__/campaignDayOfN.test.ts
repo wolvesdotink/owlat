@@ -12,6 +12,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { HeldBack } from '../engagementPasses';
 import { campaignSendPlanProgress } from '../sendPlanProgress';
 import { MAX_PLAN_DAYS } from '../capacityPlan';
 import { planTodaysSlice, type SendPlanState } from '../multiDaySendPlan';
@@ -44,7 +45,24 @@ describe('campaignSendPlanProgress', () => {
 			total: 20_000,
 			isTotalLowerBound: false,
 			isTruncated: false,
+			isHoldingBack: false,
 		});
+	});
+
+	it('needs at least one more day once the last pass holds contacts back', () => {
+		const days = (planDayIndex: number, planTotalDays: number, heldBack: HeldBack = 'in_pass') => {
+			const { day, totalDays, isMultiDay } = campaignSendPlanProgress({
+				plan: plan({ planDayIndex, planTotalDays }),
+				enqueuedCount: 10,
+				heldBack,
+			});
+			return { day, totalDays, isMultiDay };
+		};
+		expect(days(0, 1)).toEqual({ day: 1, totalDays: 2, isMultiDay: true });
+		expect(days(3, 4)).toEqual({ day: 4, totalDays: 5, isMultiDay: true });
+		expect(days(0, 6)).toEqual({ day: 1, totalDays: 6, isMultiDay: true });
+		expect(days(1, 2, 'pass_over').totalDays).toBe(3);
+		expect(days(1, 2, 'earlier').totalDays).toBe(2);
 	});
 
 	it('advances the day without ever exceeding the plan length', () => {

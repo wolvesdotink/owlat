@@ -3,6 +3,7 @@
  * `campaignSendOverDays.integration.test.ts` follows whole sends through it.
  */
 import { describe, expect, it } from 'vitest';
+import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import { DAY_MS } from '../../lib/constants';
 import {
 	engagementPassFor,
@@ -32,6 +33,22 @@ describe('engagementPassFor', () => {
 		const size = { kind: 'exact', count: 9_000 } as const;
 		expect(engagementPassFor({ ...fresh, variantMode: 'ab_test' }, size, 100)).toBeUndefined();
 		expect(engagementPassFor({ ...fresh, variantMode: 'ab_winner' }, size, 100)).toBe('high');
+	});
+
+	it('gives a send that fits in today the last pass while a provider is narrowed', () => {
+		const fits = { kind: 'exact', count: 100 } as const;
+		expect(engagementPassFor(fresh, fits, 100, true)).toBe('everyone');
+		expect(engagementPassFor({ ...fresh, variantMode: 'ab_test' }, fits, 100, true)).toBe(
+			undefined
+		);
+	});
+
+	it('gives a plain walk the last pass from where it stands once a provider is narrowed', () => {
+		const size = { kind: 'exact', count: 100 } as const;
+		expect(engagementPassFor({ cursor: 'c1' }, size, 100, true)).toBe('everyone');
+		expect(
+			engagementPassFor({ cursor: 'c1', variantMode: 'ab_test' }, size, 100, true)
+		).toBeUndefined();
 	});
 
 	it('keeps what the walk started with', () => {
@@ -98,14 +115,85 @@ describe('takeOrderedPage', () => {
 		]);
 	});
 
-	it('ends the walk on any pass when the audience is lost', () => {
-		const { advance } = takeOrderedPage({
-			pass: 'high',
-			cursor: 'c1',
-			recipients: [],
-			page: { nextCursor: null, pageCandidates: 0, isAudienceLost: true },
-			limit: 3,
+	describe('while a provider has room for one', () => {
+		const contact = (provider: DestinationProviderKey, engagementScore: number) => ({
+			provider,
+			engagementScore,
 		});
-		expect(advance.nextCursor).toBeNull();
+		const offered = [contact('gmail', 50), contact('microsoft', 40), contact('microsoft', 90)];
+		const take = (input: Partial<Parameters<typeof takeOrderedPage<(typeof offered)[0]>>[0]>) =>
+			takeOrderedPage({
+				pass: 'everyone',
+				cursor: 'c1',
+				recipients: offered,
+				page,
+				limit: 3,
+				providers: { room: new Map([['microsoft', 1]]), of: (recipient) => recipient.provider },
+				...input,
+			});
+
+		it('takes the best contact there, leaves the page and remembers the other', () => {
+			expect(take({})).toEqual({
+				recipients: [contact('microsoft', 90), contact('gmail', 50)],
+				advance: {
+					nextCursor: 'c2',
+					pageCandidates: 900,
+					engagementPass: 'everyone',
+					heldBack: 'in_pass',
+				},
+			});
+		});
+
+		it('repeats the last pass until it leaves nobody out', () => {
+			const end = { nextCursor: null, pageCandidates: 900 };
+			const nobody = { page: end, recipients: [] };
+			const over = { nextCursor: '', engagementPass: 'everyone', heldBack: 'pass_over' };
+			expect(take({ page: end }).advance).toMatchObject(over);
+			// Left out on an earlier page of the pass.
+			expect(take({ ...nobody, heldBack: 'in_pass' }).advance).toMatchObject(over);
+			// Left out by the pass before this one, which has come back for them.
+			const last = take({ ...nobody, heldBack: 'pass_over' }).advance;
+			expect(last.nextCursor).toBeNull();
+			expect(last.heldBack).toBeUndefined();
+		});
+
+		it('remembers whom the pass left out while it stays on a page', () => {
+			const stay = { limit: 1, heldBack: 'in_pass' } as const;
+			expect(take(stay).advance).toMatchObject({ nextCursor: 'c1', heldBack: 'in_pass' });
+		});
+
+		it('notes whom an earlier pass left out without repeating a pass for them', () => {
+			const { advance } = take({ pass: 'low' });
+			expect(advance).toEqual({
+				nextCursor: 'c2',
+				pageCandidates: 0,
+				engagementPass: 'low',
+				heldBack: 'earlier',
+			});
+			expect(take({ pass: 'low', limit: 1 }).advance.heldBack).toBe('earlier');
+			// The note stays while the last pass reads on, and does not outlive the walk.
+			const nobody = { recipients: [], heldBack: 'earlier' } as const;
+			expect(take(nobody).advance.heldBack).toBe('earlier');
+			expect(take({ ...nobody, heldBack: 'pass_over' }).advance.heldBack).toBe('earlier');
+			const last = take({ ...nobody, page: { nextCursor: null, pageCandidates: 900 } }).advance;
+			expect(last.nextCursor).toBeNull();
+			expect(last.heldBack).toBeUndefined();
+		});
 	});
+
+	it.each(['high', 'everyone'] as const)(
+		'ends the walk on the %s pass when the audience is lost',
+		(pass) => {
+			const { advance } = takeOrderedPage({
+				pass,
+				cursor: 'c1',
+				recipients: [],
+				page: { nextCursor: null, pageCandidates: 0, isAudienceLost: true },
+				limit: 3,
+				heldBack: 'in_pass',
+			});
+			expect(advance.nextCursor).toBeNull();
+			expect(advance.heldBack).toBeUndefined();
+		}
+	);
 });

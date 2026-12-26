@@ -15,6 +15,7 @@
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
+import type { ProviderShares } from '../delivery/providerShares';
 import { providerHealthRow, relayLimitsRow } from '../delivery/relayPacing';
 import { nextUtcDayStart, utcDayStart } from '../lib/clock';
 import { DAY_MS } from '../lib/constants';
@@ -34,6 +35,8 @@ export interface CampaignDayCapacity {
 	/** Index 0 is what is left of today; the last day's rate goes on after the end. */
 	readonly byDay: readonly number[];
 	readonly remainingToday: number;
+	/** The mailbox providers the own MTA is narrowed for (`delivery/providerShares.ts`). */
+	readonly providerShares?: ProviderShares;
 }
 
 type RelayRows = {

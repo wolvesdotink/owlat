@@ -31,6 +31,7 @@ interface Progress {
 	total: number;
 	isTotalLowerBound: boolean;
 	isTruncated: boolean;
+	isHoldingBack?: boolean;
 }
 
 function progress(overrides: Partial<Progress> = {}): Progress {
@@ -52,6 +53,10 @@ function render(value: Progress | null | undefined) {
 		global: { plugins: [createTestI18n()] },
 	});
 }
+
+it('promises no finish while contacts wait for their mailbox provider', () => {
+	expect(render(progress({ totalDays: 2, isHoldingBack: true })).text()).toContain('at least 2');
+});
 
 describe('CampaignSendPlanLine — when it renders at all', () => {
 	it('renders nothing when there is no walk in flight', () => {

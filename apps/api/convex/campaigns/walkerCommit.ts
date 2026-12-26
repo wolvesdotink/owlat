@@ -33,7 +33,8 @@ import { campaignEnqueueEnvelopeFields, type CampaignEnqueueEmail } from '../del
 import { insertCampaignSends } from '../delivery/sends';
 import { applySendTransition } from '../delivery/sendLifecycle';
 import { abVariantValidator } from '../lib/literalValidators';
-import { engagementPassValidator } from '../lib/validators/campaigns';
+import { DAY_MS } from '../lib/constants';
+import { engagementPassValidator, heldBackValidator } from '../lib/validators/campaigns';
 import { keepArchiveCopy } from './archiveQueries';
 import { transitionCampaign } from './lifecycle';
 import { decideHopStart, decidePageEnd } from './pageDecision';
@@ -143,6 +144,7 @@ export const commitCampaignPage = internalMutation({
 			nextCursor: v.union(v.string(), v.null()),
 			pageCandidates: v.number(),
 			engagementPass: v.optional(engagementPassValidator),
+			heldBack: v.optional(heldBackValidator),
 			isAudienceLost: v.optional(v.literal(true)),
 		}),
 		/** Today's plan line as it stood before this page. */
@@ -196,7 +198,14 @@ export const commitCampaignPage = internalMutation({
 		}
 
 		if (!end.isLastPage) {
-			await scheduleNextHop(ctx, start.job);
+			// The last pass left contacts out, and starts again when their provider has
+			// room: on the day after the one this hop planned.
+			const isPassRepeated = page.heldBack === 'pass_over';
+			await scheduleNextHop(
+				ctx,
+				start.job,
+				isPassRepeated ? { resumeAt: Date.parse(args.planDay.planDayKey) + DAY_MS } : {}
+			);
 			return { kind: 'committed', done: false, pageEnqueued };
 		}
 

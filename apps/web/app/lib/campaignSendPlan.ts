@@ -7,6 +7,8 @@ export interface SendPlanDays {
 	isTotalLowerBound: boolean;
 	/** The plan leaves recipients unscheduled past its last day. */
 	isTruncated: boolean;
+	/** Contacts wait until their mailbox provider takes more mail. */
+	isHoldingBack?: boolean;
 }
 
 /**
@@ -17,5 +19,5 @@ export interface SendPlanDays {
  */
 export function sendPlanLength(plan: SendPlanDays): 'about' | 'atLeast' | 'moreThan' {
 	if (plan.isTruncated) return 'moreThan';
-	return plan.isTotalLowerBound ? 'atLeast' : 'about';
+	return plan.isTotalLowerBound || plan.isHoldingBack ? 'atLeast' : 'about';
 }

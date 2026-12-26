@@ -336,7 +336,7 @@ export const resolveCampaignPage = internalAction({
 			testFraction: job.testFraction ?? 0,
 			winningVariant: job.winningVariant,
 		});
-		const { recipients, advance, isAudienceLost } = await readHopPage(ctx, {
+		const { recipients, advance, isAudienceLost, providerMail } = await readHopPage(ctx, {
 			job,
 			hop,
 			isInPhase: (contactId) => bucketFor(contactId) !== null,
@@ -433,7 +433,11 @@ export const resolveCampaignPage = internalAction({
 				now: Date.now(),
 			}),
 			page: { ...advance, isAudienceLost },
-			planDay: { ...hop.planCheckpoint, enqueuedToday: hop.slice.enqueuedToday },
+			planDay: {
+				...hop.planCheckpoint,
+				enqueuedToday: hop.slice.enqueuedToday,
+				...(providerMail ? { enqueuedTodayByProvider: providerMail } : {}),
+			},
 		});
 		if (committed.kind !== 'committed') return { done: true, pageEnqueued: 0 };
 		return { done: committed.done, pageEnqueued: committed.pageEnqueued };
