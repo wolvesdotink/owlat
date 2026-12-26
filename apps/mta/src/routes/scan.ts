@@ -21,10 +21,9 @@
  *
  * Response:
  *   200: { clean: true }
- *   200: { clean: true, skipped: true, hasScanner } — nobody scanned it.
- *        `hasScanner: false` when no scanner has answered here for a month
  *   200: { clean: false, virus: "Eicar-Signature", reason: "Malware detected" }
- *   200: { clean: true, skipped: true, reason: "ClamAV unavailable" }
+ *   200: { clean: true, skipped: true, reason: "ClamAV unavailable", hasScanner }
+ *        (`hasScanner: false` when none has answered here for a month)
  *   400: { error: "Missing X-Filename header" }
  *   401: { error: "Unauthorized" }
  *   413: { error: "Attachment too large" }
@@ -106,7 +105,10 @@ function parseContentRequest(value: unknown): MtaContentScreeningRequest | null 
 	return { subject, html, ...(from ? { from } : {}) };
 }
 
-/** Set while ClamAV answers scans, so that a stopped one differs from none at all. */
+/**
+ * Set while ClamAV answers scans, so that a stopped one differs from none at all.
+ * One that still loads its first signatures counts as none until it answers.
+ */
 const SCANNER_SEEN_KEY = 'mta:scan:clamav-seen';
 const SCANNER_SEEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 

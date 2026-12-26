@@ -197,6 +197,15 @@ describe('scanAttachmentBytes', () => {
 		expect(calls[0]?.filename).toBe('a.pdf\r\nX-Injected: 1');
 	});
 
+	it.each(['.js.', '.js. \u200b', `.js${' '.repeat(2_000)}`])(
+		'keeps the extension of a long name that ends in %j',
+		async (ending) => {
+			const { calls } = mockScan({ clean: true });
+			await scanAttachmentBytes(MTA, `${'請'.repeat(120)}${ending}`, DATA);
+			expect(calls[0]?.filename).toMatch(/^請+\.js[.\s\u200b]*$/);
+		}
+	);
+
 	it('bounds a filename the sender made too long for an HTTP header', async () => {
 		// `mailMime` surfaces a decoded filename unbounded. Unbounded
 		// percent-encoding put ~13 KB in one header value, and the MTA's own

@@ -277,10 +277,13 @@ function encodeWithinBudget(value: string, budget: number): string {
  * because the extension is the half the file-type allowlist judges — an
  * `invoice.pdf.exe` under a 17,000-character stem still arrives as an `.exe`.
  * Truncation can never turn one extension into another: the split is on the
- * LAST dot, and only what precedes it is cut.
+ * LAST dot with a name after it, and what precedes it is cut.
  */
 function encodeFilenameHeader(filename: string): string {
-	const dot = filename.lastIndexOf('.');
+	// The extension stands before any dots, spaces and invisible characters at the
+	// end, which the MTA ignores too (`programFileReason`).
+	const name = filename.replace(/(?<![.\s\p{Cc}\p{Cf}])[.\s\p{Cc}\p{Cf}]+$/u, '');
+	const dot = name.lastIndexOf('.');
 	const extension =
 		dot > 0 ? encodeWithinBudget(filename.slice(dot), MAX_EXTENSION_HEADER_CHARS) : '';
 	const stem = dot > 0 ? filename.slice(0, dot) : filename;
