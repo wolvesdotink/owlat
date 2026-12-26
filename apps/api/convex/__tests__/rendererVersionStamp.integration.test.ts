@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 42 since dark mode recolours any element with a text colour of its own', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(42);
+	it('is 43 since dark mode recolours any element with a text colour of its own', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(43);
 	});
 });
 
