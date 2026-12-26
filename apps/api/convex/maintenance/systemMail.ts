@@ -254,6 +254,7 @@ export const linkMailArgs = {
  * Send a mail whose link expires, and keep trying while the transport refuses it
  * and the link has time left. The person who asked is told to check their inbox
  * and hears of no error, so a mail given up on is one they wait for in vain.
+ * Only an invitation keeps the failure, for the admins who see it as pending.
  *
  * All runs carry the caller's one key and only a failure that is safe to repeat
  * is repeated, so one call delivers at most one mail. The caller charges the
@@ -292,6 +293,12 @@ export const sendLinkEmail = internalAction({
 
 		const delayMs = Math.round(nextDelay(linkMailRetry(latestStart - Date.now()), attempt));
 		if (outcome.retryDisposition === 'terminal' || Date.now() + delayMs > latestStart) {
+			if (invitation) {
+				await ctx.runMutation(internal.auth.invitationResend.recordMailFailure, {
+					...invitation,
+					errorCode: outcome.errorCode,
+				});
+			}
 			throw systemMailError(outcome);
 		}
 		await ctx.scheduler.runAfter(delayMs, internal.maintenance.systemMail.sendLinkEmail, {

@@ -2,17 +2,27 @@
 import type { OrganizationInvitation } from '~/composables/useOrganization';
 import { useLocalized } from '~/composables/useLocalized';
 import { roleDefinition } from '~/utils/teamRoles';
-import { ClockIcon, CloseIcon, LinkIcon, MailIcon, PaperPlaneIcon } from '@coolicons/vue';
+import { failureClassOfCode, failureLabelKey } from '~/lib/sendFailureReasons';
+import {
+	CircleWarningIcon,
+	ClockIcon,
+	CloseIcon,
+	LinkIcon,
+	MailIcon,
+	PaperPlaneIcon,
+} from '@coolicons/vue';
 
 /**
  * Pending invites with their expiry and the copy-link, resend and revoke
  * actions. Presentational: the page owns the writes and the resend flag.
  */
-defineProps<{
+const props = defineProps<{
 	invitations: OrganizationInvitation[];
 	canManageMembers: boolean;
 	/** The invite whose email is being re-sent, if any. */
 	resendingId: string | null;
+	/** The invites whose email was given up on, with the code of the failure. */
+	mailFailures: readonly { invitationId: string; errorCode: string }[];
 }>();
 
 const emit = defineEmits<{
@@ -23,6 +33,19 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const localized = useLocalized();
+
+/** Why the invite's email did not go out; `null` while nothing is known to be wrong. */
+function mailFailureText(invite: OrganizationInvitation): string | null {
+	const failure = props.mailFailures.find(({ invitationId }) => invitationId === invite.id);
+	if (!failure) return null;
+	const failureClass = failureClassOfCode(failure.errorCode);
+	if (failureClass === 'unconfirmed') return t('dashboard.admin.team.invites.mailUnconfirmed');
+	const reasonKey =
+		failure.errorCode === 'NO_SYSTEM_SENDER'
+			? 'dashboard.admin.team.invites.noSystemSender'
+			: failureLabelKey(failureClass);
+	return t('dashboard.admin.team.invites.mailFailed', { reason: t(reasonKey) });
+}
 
 const isInviteExpired = (invite: OrganizationInvitation) =>
 	new Date(invite.expiresAt).getTime() < Date.now();
@@ -107,6 +130,14 @@ const formatExpiryTime = (expiresAt: Date) => {
 							<ClockIcon class="w-3 h-3" />
 							<span>{{ formatExpiryTime(invite.expiresAt) }}</span>
 						</div>
+						<p
+							v-if="mailFailureText(invite)"
+							class="mt-1 flex items-start gap-2 text-sm text-warning"
+							data-testid="invite-mail-failure"
+						>
+							<CircleWarningIcon class="mt-1 h-3 w-3 shrink-0" />
+							<span>{{ mailFailureText(invite) }}</span>
+						</p>
 					</div>
 				</div>
 

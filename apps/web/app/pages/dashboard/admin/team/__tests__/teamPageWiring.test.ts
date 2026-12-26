@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, ref, type Ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
+import { getFunctionName, type FunctionReference } from 'convex/server';
 import { installNuxtStubs, mountDashboardPage, queryResult } from '~/__tests__/a11y';
 import { i18nStubs } from '~/__tests__/i18n';
 import type { OrganizationInvitation, OrganizationMember } from '~/composables/useOrganization';
@@ -48,6 +49,7 @@ const org = {
 	fetchMembers: vi.fn(async () => undefined),
 };
 const ops: Record<string, ReturnType<typeof vi.fn>> = {};
+let mailFailures: { invitationId: string; errorCode: string }[] = [];
 const showToast = vi.fn();
 const copyLinkText = vi.fn();
 
@@ -65,6 +67,7 @@ beforeEach(() => {
 	for (const key of Object.keys(ops)) delete ops[key];
 	showToast.mockClear();
 	copyLinkText.mockClear();
+	mailFailures = [];
 	installNuxtStubs({
 		...i18nStubs,
 		useToast: () => ({ showToast }),
@@ -103,7 +106,10 @@ beforeEach(() => {
 			buildAcceptUrl: (id: string) => `https://owlat.example/accept/${id}`,
 			copyLinkText,
 		}),
-		useConvexQuery: () => queryResult(true),
+		useConvexQuery: (fn: FunctionReference<'query'>) =>
+			queryResult(
+				getFunctionName(fn) === 'auth/invitationResend:listMailFailures' ? mailFailures : true
+			),
 		useBackendOperation: (_fn: unknown, options: { label: () => string }) => {
 			const label = options.label();
 			const run = vi.fn(async () => ({
@@ -238,6 +244,28 @@ describe('team page', () => {
 		await flushPromises();
 		expect(org.cancelInvite).toHaveBeenCalledWith('inv_open', 'jo@owlat.example');
 		expect(showToast).toHaveBeenLastCalledWith('Invitation cancelled');
+		wrapper.unmount();
+	});
+
+	it.each([
+		[
+			'CONFIGURATION',
+			'The email was not sent: No delivery transport. Share the invite link yourself, or resend the email.',
+		],
+		[
+			'NO_SYSTEM_SENDER',
+			'The email was not sent: No sender address for system emails. Share the invite link yourself, or resend the email.',
+		],
+		[
+			'AMBIGUOUS_TIMEOUT',
+			'It is not certain that the email went out. Share the invite link yourself, or resend the email.',
+		],
+	])('says at the pending invite what became of its email: %s', (errorCode, note) => {
+		mailFailures = [{ invitationId: 'inv_open', errorCode }];
+		const wrapper = mountPage();
+		expect(
+			wrapper.findAll('[data-testid="invite-mail-failure"]').map((line) => line.text())
+		).toEqual([note]);
 		wrapper.unmount();
 	});
 

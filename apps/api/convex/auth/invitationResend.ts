@@ -21,7 +21,7 @@ import { v } from 'convex/values';
 import { components } from '../_generated/api';
 import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
-import { adminMutation } from '../lib/authedFunctions';
+import { adminMutation, adminQuery } from '../lib/authedFunctions';
 import { throwRateLimited } from '../_utils/errors';
 
 // A single invitation may trigger at most one send email (initial or resend) per
@@ -65,7 +65,7 @@ export const enforceResendThrottle = internalMutation({
 					retryAfter
 				);
 			}
-			await ctx.db.patch(existing._id, { lastSentAt: now });
+			await ctx.db.patch(existing._id, { lastSentAt: now, mailErrorCode: undefined });
 		} else {
 			await ctx.db.insert('invitationResends', {
 				invitationId: args.invitationId,
@@ -95,6 +95,72 @@ export const isMailStillWanted = internalQuery({
 			where: [{ field: '_id', value: id }],
 		})) as { status?: string } | null;
 		return invitation?.status === 'pending';
+	},
+});
+
+/**
+ * Note at the invitation that the mail sent at `sentAt` was given up on. A mail
+ * sent anew since then has its own outcome, so the older one is not noted.
+ */
+export const recordMailFailure = internalMutation({
+	args: { id: v.string(), sentAt: v.number(), errorCode: v.string() },
+	handler: async (ctx, { id, sentAt, errorCode }): Promise<void> => {
+		const row = await ctx.db
+			.query('invitationResends')
+			.withIndex('by_invitation', (q) => q.eq('invitationId', id))
+			.first();
+		if (row?.lastSentAt === sentAt) await ctx.db.patch(row._id, { mailErrorCode: errorCode });
+	},
+});
+
+/** Kept apart from `CONFIGURATION`, a missing transport: it is fixed in another place. */
+const NO_SYSTEM_SENDER = 'NO_SYSTEM_SENDER';
+
+/**
+ * Note that an invitation could not be mailed because the install has no sender.
+ * No mail left, so the resend cooldown is neither started nor reset.
+ */
+export const recordNoSender = internalMutation({
+	args: { invitationId: v.string(), organizationId: v.string() },
+	handler: async (ctx, { invitationId, organizationId }): Promise<void> => {
+		const row = await ctx.db
+			.query('invitationResends')
+			.withIndex('by_invitation', (q) => q.eq('invitationId', invitationId))
+			.first();
+		if (row) await ctx.db.patch(row._id, { mailErrorCode: NO_SYSTEM_SENDER });
+		else {
+			await ctx.db.insert('invitationResends', {
+				invitationId,
+				organizationId,
+				lastSentAt: 0,
+				mailErrorCode: NO_SYSTEM_SENDER,
+			});
+		}
+	},
+});
+
+/** More invitations than one organization has open at a time (BetterAuth stops at 100). */
+const MAX_LISTED_INVITATIONS = 200;
+
+/** Which of these invitations were given up on by mail, and the code of the failure. */
+// authz: admin — adminQuery gates the read on `organization:manage`; a row of
+// another organization is left out.
+export const listMailFailures = adminQuery({
+	args: { invitationIds: v.array(v.string()) },
+	handler: async (ctx, { invitationIds }, session) => {
+		const rows = await Promise.all(
+			invitationIds.slice(0, MAX_LISTED_INVITATIONS).map((id) =>
+				ctx.db
+					.query('invitationResends')
+					.withIndex('by_invitation', (q) => q.eq('invitationId', id))
+					.first()
+			)
+		);
+		return rows.flatMap((row) =>
+			row?.mailErrorCode !== undefined && row.organizationId === session.activeOrganizationId
+				? [{ invitationId: row.invitationId, errorCode: row.mailErrorCode }]
+				: []
+		);
 	},
 });
 

@@ -38,7 +38,11 @@ import { accountMailLocale } from './mailLocale';
 import { resolveTrustedOrigins } from './trustedOrigins';
 import { assertRegistrationAllowed } from './registrationGate';
 import { isEmailChangeToken, verificationEmailFor } from './verificationEmail';
-import { requireSystemSenderAddress } from '../lib/systemSender';
+import {
+	SystemSenderNotConfiguredError,
+	requireSystemSenderAddress,
+	systemSenderAddress,
+} from '../lib/systemSender';
 
 // Custom access control to use 'editor' instead of 'member'
 // This matches the legacy team role system
@@ -399,7 +403,16 @@ export const createAuthOptions = (
 				) => {
 					// Resolved first, so an install with no sender fails without
 					// spending the invitation's resend cooldown on a mail that never left.
-					const from = `Owlat <${requireSystemSenderAddress()}>`;
+					// BetterAuth drops the error, so it is noted at the invitation.
+					const sender = systemSenderAddress();
+					if (!sender) {
+						await ctx.runMutation(internal.auth.invitationResend.recordNoSender, {
+							invitationId: invitation.id,
+							organizationId: org.id,
+						});
+						throw new SystemSenderNotConfiguredError();
+					}
+					const from = `Owlat <${sender}>`;
 					// Single enforcement choke point for the 1/min-per-invite floor.
 					// Every send path — first invite, cooperating-client resend, and a
 					// raw `invite-member` API call with resend:true — routes through
