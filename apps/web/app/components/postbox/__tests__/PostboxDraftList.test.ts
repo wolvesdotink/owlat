@@ -124,6 +124,17 @@ describe('PostboxDraftList', () => {
 		expect(lines[1]!.text()).toBe('Not sent: sending limit reached');
 	});
 
+	it('names the file that kept a draft from being sent', () => {
+		drafts.value = [
+			draft({ _id: 'virus', blockedAttachment: { reason: 'malware', filename: 'offer.pdf' } }),
+			draft({ _id: 'plain' }),
+		];
+		const lines = mountList().findAll('[data-testid="draft-blocked-attachment"]');
+		expect(lines.map((line) => line.text())).toEqual([
+			'Not sent: offer.pdf was blocked by the malware scan. Remove it to send this email.',
+		]);
+	});
+
 	it('shows a failed read with a retry instead of an empty folder', async () => {
 		drafts.value = undefined;
 		queryError.value = new Error('Server Error');

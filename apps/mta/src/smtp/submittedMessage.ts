@@ -17,11 +17,10 @@ import {
 	parseAddressObject,
 	partFilename,
 	quotedPrintableEncode,
-	walkLeaves,
 	type MimeNode,
 } from '@owlat/mail-message';
 import { encodeHeaderValue, encodeWords } from '@owlat/mail-message/compose/headers';
-import { bodyLeafKind } from '@owlat/mail-message/parse/body';
+import { bodyLeafKind, MAX_MIME_PARTS } from '@owlat/mail-message/parse/body';
 import { decodeCharset } from '@owlat/mail-message/parse/charset';
 import {
 	decodeHeaderValue,
@@ -56,13 +55,21 @@ const ADDRESS_FIELD = /^(?:from|to|cc|reply-to|disposition-notification-to|resen
 
 const NON_ASCII = /[\x80-\xff]/;
 const BASE64 = /^\s*base64/i;
+const QUOTED_PRINTABLE = /^\s*quoted-printable/i;
 const NOT_BASE64 = /[^A-Za-z0-9+/=]+/g;
 const CTE_FIELD = /^content-transfer-encoding[ \t]*:.*\r\n(?:[ \t].*\r\n)*/gim;
 const MEDIA_TYPE = /^content-type[ \t]*:\s*[^\s;]+/im;
 
+/** Messages attached to one another, the submitted one not counted. Each level is read again. */
+const MAX_MESSAGE_DEPTH = 10;
+
+const TOO_MANY_PARTS = 'The message has too many parts';
+
 export interface SubmittedPart {
 	filename: string;
 	bytes: Buffer;
+	/** Why neither it nor what follows can be checked. */
+	error?: string;
 }
 
 export type SubmittedMessage =
@@ -94,7 +101,7 @@ export function normalizeSubmission(message: Buffer): Buffer {
  */
 export function prepareSubmittedMessage(raw: Buffer, id: string): SubmittedMessage {
 	const tree = locateMimeTree(raw);
-	if (tree.truncated) return { ok: false, error: 'The message has too many parts' };
+	if (tree.truncated) return { ok: false, error: TOO_MANY_PARTS };
 
 	const binary = withSevenBitParts(raw, tree).toString('latin1');
 	const headerEnd = binary.search(/\r\n(?:\r\n|$)/);
@@ -266,7 +273,7 @@ function encodeBody(
 		const base64 = bytes.toString('latin1').replace(NOT_BASE64, '');
 		return { cte: 'base64', encoded: base64Lines(base64) };
 	}
-	if (/^\s*quoted-printable/i.test(encoding)) {
+	if (QUOTED_PRINTABLE.test(encoding)) {
 		return { cte: 'quoted-printable', encoded: shortQuotedPrintable(bytes) };
 	}
 	const isUtf8Text = isUtf8(bytes);
@@ -331,11 +338,14 @@ function base64Lines(base64: string): string {
  * stray characters and padding in the middle: a strict decoder would find
  * nothing in a damaged part that still opens for the recipient.
  */
-function decodePart(raw: Buffer, tree: LocatedTree, leaf: MimeNode): Buffer {
+function decodePart(raw: Buffer, tree: LocatedTree, leaf: MimeNode, isMessage = false): Buffer {
 	const body = tree.bodies.get(leaf);
 	if (!body) return Buffer.alloc(0);
 	const encoding = leaf.headers.last('content-transfer-encoding');
 	if (BASE64.test(encoding ?? '')) return decodeBase64(raw.subarray(body.start, body.end));
+	// A message stays as it is, without a copy of it for each level it is attached at.
+	if (isMessage && !QUOTED_PRINTABLE.test(encoding ?? ''))
+		return raw.subarray(body.start, body.end);
 	return Buffer.from(decodeLocated(raw, body, encoding, decodedLength(raw, body, encoding)).buffer);
 }
 
@@ -399,13 +409,56 @@ function decodeText(bytes: Buffer, charset: string | undefined): string {
 	return decodeCharset(bytes, charset || (isUtf8(bytes) ? 'utf-8' : undefined));
 }
 
-/** Every part that is not a text or HTML body, decoded one at a time. */
-function* submittedFiles(raw: Buffer, tree: LocatedTree): Iterable<SubmittedPart> {
-	const leaves: MimeNode[] = [];
-	walkLeaves(tree.root, (leaf) => {
-		if (bodyLeafKind(leaf) === null) leaves.push(leaf);
-	});
-	for (const leaf of leaves) {
-		yield { filename: partFilename(leaf), bytes: decodePart(raw, tree, leaf) };
+/**
+ * Every part that is not a text or HTML body, decoded one at a time, also those
+ * in attached messages. The limits hold for all messages together: a message in
+ * a message costs a read of the same bytes again.
+ */
+function* submittedFiles(submitted: Buffer, submittedTree: LocatedTree): Iterable<SubmittedPart> {
+	const messages = [{ raw: submitted, tree: submittedTree, depth: 0 }];
+	let parts = 0;
+	for (let message = messages.pop(); message; message = messages.pop()) {
+		const { raw, tree, depth } = message;
+		for (const { leaf, isMessage } of leavesOf(raw, tree)) {
+			parts++;
+			if (!isMessage && bodyLeafKind(leaf) !== null) continue;
+			const file = { filename: partFilename(leaf), bytes: decodePart(raw, tree, leaf, isMessage) };
+			if (parts > MAX_MIME_PARTS) return yield { ...file, error: TOO_MANY_PARTS };
+			yield file;
+			if (!isMessage) continue;
+			if (depth === MAX_MESSAGE_DEPTH) {
+				return yield { ...file, error: 'The attached messages are nested too deeply' };
+			}
+			const start = file.bytes.findIndex((byte) => byte !== 0x0d && byte !== 0x0a);
+			const attached = start > 0 ? file.bytes.subarray(start) : file.bytes;
+			const attachedTree = locateMimeTree(attached);
+			if (attachedTree.truncated) return yield { ...file, error: TOO_MANY_PARTS };
+			messages.push({ raw: attached, tree: attachedTree, depth: depth + 1 });
+		}
 	}
+}
+
+/**
+ * The leaves of a message, and which of them are attached messages: by their
+ * type, or in a digest because they name none (RFC 2046 section 5.1.5). A digest
+ * part that starts with a blank line is one too, but there the parser has read
+ * the header of the message as that of the part, so the leaf is what it holds.
+ */
+function leavesOf(raw: Buffer, tree: LocatedTree): { leaf: MimeNode; isMessage: boolean }[] {
+	const leaves: { leaf: MimeNode; isMessage: boolean }[] = [];
+	const visit = (node: MimeNode, isInDigest: boolean) => {
+		const { value } = node.contentType;
+		if (node.children.length > 0) {
+			for (const child of node.children) visit(child, value === 'multipart/digest');
+			return;
+		}
+		const isTyped = /^\s*[^\s;]/.test(node.headers.last('content-type') ?? '');
+		const isMessage =
+			value === 'message/rfc822' ||
+			value === 'message/global' ||
+			(isInDigest && !isTyped && !bareBody(raw, tree, node));
+		leaves.push({ leaf: node, isMessage });
+	};
+	visit(tree.root, false);
+	return leaves;
 }

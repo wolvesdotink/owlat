@@ -121,6 +121,18 @@ function openDraft(draft: {
 							: t('components.postbox.postboxDraftList.sendLimit')
 					}}
 				</p>
+				<p
+					v-else-if="d.blockedAttachment"
+					class="flex items-center gap-1 mt-1 text-xs text-error"
+					data-testid="draft-blocked-attachment"
+				>
+					<TriangleWarningIcon class="w-3 h-3 flex-shrink-0" />
+					<span class="min-w-0 break-words">{{
+						t(`components.postbox.blockedAttachment.${d.blockedAttachment.reason}`, {
+							filename: d.blockedAttachment.filename,
+						})
+					}}</span>
+				</p>
 				<p class="flex items-center gap-2 min-w-0 text-sm text-text-secondary mt-0.5">
 					<InboxChip
 						v-if="isMerged && inboxById.get(d.mailboxId)"

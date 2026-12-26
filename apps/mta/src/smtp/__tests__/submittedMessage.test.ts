@@ -253,4 +253,69 @@ describe('prepareSubmittedMessage', () => {
 		const files = prepared.ok ? [...prepared.files()] : [];
 		expect(files.map((file) => file.bytes.toString())).toEqual(['MZabcd']);
 	});
+
+	describe('files in attached messages', () => {
+		const EXE =
+			'Content-Type: application/x; name=run.exe\r\nContent-Transfer-Encoding: base64\r\n\r\nTVo=';
+		const inner = `Subject: inner\r\nContent-Type: multipart/mixed; boundary=i\r\n\r\n--i\r\n${EXE}\r\n--i--`;
+		const wrap = (type: string, part: string) =>
+			`${HEAD}Content-Type: multipart/${type}; boundary=o\r\n\r\n--o\r\n${part}\r\n--o--\r\n`;
+		const checked = (message: string) => {
+			const prepared = prepare(message);
+			if (!prepared.ok) throw new Error(prepared.error);
+			return [...prepared.files()].map((file) => file.error ?? file.filename);
+		};
+		const base64 = (text: string) => Buffer.from(text).toString('base64');
+
+		it.each([
+			['of a digest, without a type', wrap('digest', `Content-Description: x\r\n\r\n${inner}`)],
+			['of a digest, without a header', wrap('digest', `\r\n${inner}`)],
+			['of a digest, with an empty type', wrap('digest', `Content-Type: ;x=y\r\n\r\n${inner}`)],
+			['declared', wrap('mixed', `Content-Type: message/rfc822\r\n\r\n${inner}`)],
+			[
+				'declared, for UTF-8 headers',
+				wrap('mixed', `Content-Type: message/global\r\n\r\n${inner}`),
+			],
+			[
+				'in base64',
+				wrap(
+					'mixed',
+					`Content-Type: message/rfc822\r\nContent-Transfer-Encoding: base64\r\n\r\n${base64(`\r\n${inner}`)}`
+				),
+			],
+			[
+				'in another one',
+				wrap(
+					'digest',
+					`Content-Description: x\r\n\r\nContent-Type: message/rfc822\r\n\r\n${inner}`
+				),
+			],
+			['that is the whole message', `${HEAD}Content-Type: message/rfc822\r\n\r\n${inner}`],
+		])('are checked: a message %s', (_label, message) => {
+			expect(checked(message)).toContain('run.exe');
+		});
+
+		it('are not made up for a digest of plain texts', () => {
+			expect(checked(wrap('digest', '\r\nSubject: inner\r\n\r\nhi'))).toEqual([]);
+		});
+
+		it('are refused when the parts of all messages together are too many', () => {
+			const digest = (part: string) =>
+				`Content-Type: multipart/digest; boundary=x\r\n\r\n${`--x\r\n${part}\r\n`.repeat(300)}--x--`;
+			const attached = `Content-Type: message/rfc822\r\n\r\n${digest('Content-Type: a/b\r\n\r\nx')}`;
+			const files = checked(wrap('mixed', Array(4).fill(attached).join('\r\n--o\r\n')));
+			expect(files.at(-1)).toMatch(/too many/);
+			expect(files.length).toBeLessThan(1010);
+		});
+
+		it('are refused when the messages are nested too deeply', () => {
+			let message = 'Subject: x\r\n\r\nhi';
+			for (let depth = 0; depth < 30; depth++) {
+				message = `Content-Type: message/rfc822\r\n\r\n${message}`;
+			}
+			const files = checked(HEAD + message);
+			expect(files.at(-1)).toMatch(/too deep/);
+			expect(files.length).toBeLessThan(30);
+		});
+	});
 });

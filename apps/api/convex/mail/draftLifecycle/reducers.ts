@@ -90,6 +90,7 @@ export function reducePendingSend(
 			scheduledSendAt: sendAt,
 			undoToken,
 			sendLimitHit: undefined,
+			blockedAttachment: undefined,
 			lastEditedAt: args.at,
 		},
 		effects: [
@@ -127,6 +128,7 @@ export function reduceScheduled(
 			scheduledSendAt: args.scheduledSendAt,
 			undoToken,
 			sendLimitHit: undefined,
+			blockedAttachment: undefined,
 			lastEditedAt: args.at,
 		},
 		effects: [
@@ -173,6 +175,7 @@ export function reduceDraftRevert(
 			approvedSend: undefined,
 			doneOnSendAt: undefined,
 			sendLimitHit: args.sendLimitHit,
+			blockedAttachment: args.blockedAttachment,
 			lastEditedAt: args.at,
 		},
 		effects: [

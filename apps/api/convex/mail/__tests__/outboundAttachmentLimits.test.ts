@@ -3,6 +3,7 @@ import type { ActionCtx } from '../../_generated/server';
 import type { DraftRow } from '../rfc822';
 import { ATTACHMENT_COMPOSE_LIMITS, MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import { bufferDraftAttachments } from '../outbound/build';
+import { scanAttachmentBytes } from '../mtaClient';
 
 vi.mock('../mtaClient', () => ({
 	getMtaConfig: vi.fn(),
@@ -71,6 +72,20 @@ describe('legacy outbound attachment metadata preflight', () => {
 			'removed from its saved reply'
 		);
 	});
+	it.each([
+		['infected', 'malware'],
+		['refused', 'type'],
+	] as const)(
+		'names the file of an %s verdict for the author, not in the log',
+		async (kind, reason) => {
+			vi.mocked(scanAttachmentBytes).mockResolvedValueOnce({ kind, reason: 'bad: 0.txt' });
+			const f = fixture([5], { inline: true });
+			await expect(bufferDraftAttachments(f.ctx, f.draft)).rejects.toMatchObject({
+				message: expect.not.stringContaining('0.txt'),
+				blocked: { reason, filename: '0.txt' },
+			});
+		}
+	);
 	it('prunes unused inline images before counting them', async () => {
 		const f = fixture(Array(ATTACHMENT_COMPOSE_LIMITS.maxCount + 1).fill(1), {
 			unusedInline: true,

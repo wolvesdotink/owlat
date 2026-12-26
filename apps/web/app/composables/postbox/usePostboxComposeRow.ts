@@ -22,7 +22,7 @@ import {
 import type { ComposerMode, ComposerSeed } from './usePostboxCompose';
 import type { RestoredWrite } from './usePostboxComposeMirrorTypes';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
-import type { SendLimitHit } from './usePostboxComposeSendRefusals';
+import type { BlockedAttachment, SendLimitHit } from './usePostboxComposeSendRefusals';
 import {
 	usePostboxComposeHydration,
 	type InitialHydrationState,
@@ -50,6 +50,7 @@ interface RowFields {
 	lastSavedAt: Ref<number | null>;
 	isGapGuarded: Ref<boolean>;
 	sendLimitHit: Ref<SendLimitHit | null>;
+	blockedAttachment: Ref<BlockedAttachment | null>;
 }
 
 /** What the compose page parks when it is left with text the server may not hold. */

@@ -3,7 +3,9 @@
  * them to the standard error toast: an AI placeholder that is still open, and
  * the mailbox's sending limit. The limit is a notice that stays, because it says
  * when sending works again. A draft the limit put back after the undo window
- * carries the same facts on its row, so reopening it shows the same notice.
+ * carries the same facts on its row, so reopening it shows the same notice. A
+ * file that must not be sent is found after the undo window only, so it is known
+ * from the row alone.
  */
 
 import type { Ref } from 'vue';
@@ -16,6 +18,10 @@ export type SendLimitHit = NonNullable<
 	NonNullable<FunctionReturnType<typeof api.mail.drafts.get>>['sendLimitHit']
 >;
 
+export type BlockedAttachment = NonNullable<
+	NonNullable<FunctionReturnType<typeof api.mail.drafts.get>>['blockedAttachment']
+>;
+
 export function usePostboxComposeSendRefusals(o: {
 	bodyHtml: Readonly<Ref<string>>;
 	/** To, Cc and Bcc. */
@@ -24,6 +30,7 @@ export function usePostboxComposeSendRefusals(o: {
 	const { t } = useI18n();
 	const { showToast } = useToast();
 	const sendLimitHit = ref<SendLimitHit | null>(null);
+	const blockedAttachment = ref<BlockedAttachment | null>(null);
 
 	/** `onError` of the send: true when the refusal is on screen already. */
 	function claim(op: OperationError): boolean {
@@ -48,5 +55,5 @@ export function usePostboxComposeSendRefusals(o: {
 		return new Set(addresses).size > hit.limit ? hit : null;
 	});
 
-	return { claim, sendLimitHit, sendLimitNotice };
+	return { claim, sendLimitHit, sendLimitNotice, blockedAttachment };
 }

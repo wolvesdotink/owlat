@@ -409,6 +409,7 @@ describe('usePostboxCompose: a reopened draft never shows an inline body image a
 					attachments: attachments as never,
 					lastSavedAt: field(null),
 					isGapGuarded: field(false),
+					blockedAttachment: field(null),
 				},
 				{
 					state: ref('loading'),

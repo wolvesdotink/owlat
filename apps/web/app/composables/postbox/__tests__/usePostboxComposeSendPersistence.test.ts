@@ -489,3 +489,17 @@ describe('usePostboxCompose — the sending limit of the mailbox', () => {
 		expect(composer.sendLimitNotice.value).toBeNull();
 	});
 });
+
+describe('usePostboxCompose — a file that must not be sent', () => {
+	it('is named on the reopened draft until the draft says it is gone', async () => {
+		const blockedAttachment = { reason: 'type', filename: 'run.exe' };
+		const query = queryResult<unknown>({ ...SAVED_ROW, blockedAttachment });
+		draftQuery = query;
+		const composer = await reopenDraft();
+		expect(composer.blockedAttachment.value).toEqual(blockedAttachment);
+
+		query.data.value = SAVED_ROW;
+		await nextTick();
+		expect(composer.blockedAttachment.value).toBeNull();
+	});
+});

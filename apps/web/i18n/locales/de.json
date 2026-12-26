@@ -5487,6 +5487,13 @@
 				"sendLimit": "Nicht gesendet: Versandlimit erreicht",
 				"sendLimitUntil": "Nicht gesendet: Versandlimit erreicht. Wieder möglich ab {when}"
 			},
+			"blockedAttachment": {
+				"count": "Nicht gesendet: Diese E-Mail hat zu viele Anhänge. Entferne einige, um sie zu senden.",
+				"malware": "Nicht gesendet: {filename} wurde vom Virenscanner blockiert. Entferne die Datei, um diese E-Mail zu senden.",
+				"missing": "Nicht gesendet: {filename} ist nicht mehr in der gespeicherten Antwort. Entferne die Datei, um diese E-Mail zu senden.",
+				"size": "Nicht gesendet: Mit {filename} sind die Anhänge zu groß. Entferne die Datei, um diese E-Mail zu senden.",
+				"type": "Nicht gesendet: {filename} ist ein Dateityp, der nicht gesendet werden kann. Entferne die Datei, um diese E-Mail zu senden."
+			},
 			"sendLimit": {
 				"over": "Diese E-Mail wurde nicht gesendet, weil das Postfach sein Versandlimit erreicht hatte. Du kannst sie jetzt senden.",
 				"tooMany": {

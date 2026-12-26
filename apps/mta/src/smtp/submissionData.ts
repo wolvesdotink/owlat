@@ -130,13 +130,15 @@ export function buildOnData(deps: SubmissionDeps & { checkFile: FileCheck }) {
 			}
 
 			for (const file of submitted.files()) {
-				const refusal = await checkFile(file.filename, file.bytes);
+				const refusal = file.error ?? (await checkFile(file.filename, file.bytes));
 				if (refusal) {
-					logger.warn({ refusal }, 'SMTP submission rejected — attachment refused');
+					logger.warn('SMTP submission rejected — attachment refused');
+					const name = file.filename && ` "${file.filename.slice(0, 100)}"`;
+					const text = `Attachment${name} refused: ${refusal}`;
 					return {
 						code: 554,
 						enhanced: '5.7.1',
-						text: `Attachment refused: ${refusal.replace(/[^\x20-\x7e]/g, '?').slice(0, 300)}`,
+						text: text.replace(/[^\x20-\x7e]/g, '?').slice(0, 300),
 					};
 				}
 			}

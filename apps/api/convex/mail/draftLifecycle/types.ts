@@ -13,8 +13,10 @@ import { DEFAULT_UNDO_SEND_SECONDS } from '@owlat/shared/undoSendPolicy';
 import { v } from 'convex/values';
 import {
 	mailboxSendLimitHitValidator,
+	mailBlockedAttachmentValidator,
 	mailMessageAttachmentValidator,
 	type MailboxSendLimitHit,
+	type MailBlockedAttachment,
 } from '../../lib/validators/mailContent';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { mailEncryptionInfoValidator, type OutboundEncryptionInfo } from '../sealPolicy';
@@ -62,7 +64,13 @@ export interface SentInputContext {
 export type TransitionInput =
 	| { to: 'pending_send'; at: number; undoSendDelayMs?: number }
 	| { to: 'scheduled'; at: number; scheduledSendAt: number }
-	| { to: 'draft'; at: number; reason: RevertReason; sendLimitHit?: MailboxSendLimitHit }
+	| {
+			to: 'draft';
+			at: number;
+			reason: RevertReason;
+			sendLimitHit?: MailboxSendLimitHit;
+			blockedAttachment?: MailBlockedAttachment;
+	  }
 	| { to: 'sent'; at: number; context: SentInputContext };
 
 export type TransitionOutcome =
@@ -134,6 +142,7 @@ export const transitionInputValidator = v.union(
 			v.literal('mailbox_limit')
 		),
 		sendLimitHit: v.optional(mailboxSendLimitHitValidator),
+		blockedAttachment: v.optional(mailBlockedAttachmentValidator),
 	}),
 	v.object({
 		to: v.literal('sent'),

@@ -1095,7 +1095,7 @@ describe('what the recipients of a submitted message get', () => {
 		const { reply, queue, receiptRedis } = await dataCall(message, auth, { recipients });
 		expect(checkFile).toHaveBeenCalledWith('offer.pdf', Buffer.from('%PDF-1.4'));
 		expect(reply).toMatchObject({ code: 554, enhanced: '5.7.1' });
-		expect(reply?.text).toBe('Attachment refused: Malware detected: ?nsafe');
+		expect(reply?.text).toBe('Attachment "offer.pdf" refused: Malware detected: ?nsafe');
 		expect(queue.add).not.toHaveBeenCalled();
 		expect(await contentKeys(receiptRedis as unknown as RealRedis)).toEqual([]);
 	});
