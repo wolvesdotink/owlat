@@ -223,8 +223,8 @@ export interface RenderContext {
 	globalRules: string[];
 	/** The rules of each distinct dark colour set on a block (`blockDarkColor` in `styles.ts`). */
 	darkColorRules: string[];
-	/** The rules of nested dark surfaces, by how deep they nest others (`nestedDarkSurface`). */
-	nestedDarkRules: string[][];
+	/** Writes the rules of nested dark surfaces: by how deep they nest others, then by class. */
+	nestedDarkRules: Map<string, () => string>[];
 	/** Whether a text block names its colour for the highlights in it (`highlightInk`). */
 	hasHighlightInk: boolean;
 	/** Link URL transform function for UTM/tracking rewriting */

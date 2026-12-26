@@ -536,6 +536,14 @@ describe('contrast', () => {
 			nested('readable', { darkBackgroundColor: '#1f1f1f' }),
 			nested('pale', { darkBackgroundColor: '#fafafa' }),
 			nested('textOnly', { darkTextColor: '#dddddd' }),
+			nested('named', { darkBackgroundColor: 'white' }),
+			nested('overGradient', {
+				backgroundGradient: { direction: 'to right', stops: [] },
+				darkBackgroundColor: '#fafafa',
+			}),
+			// The renderer leaves out what is no colour yet.
+			nested('placeholder', { darkBackgroundColor: '{{dark}}' }),
+			nested('placeholderFill', { darkBackgroundColor: '{{dark}}', darkTextColor: '#dddddd' }),
 			block('cols', 'columns', {
 				columnCount: 3,
 				columnStyles,
@@ -545,6 +553,9 @@ describe('contrast', () => {
 		expect(darkFindings([block('c1', 'container', { ...white, items })])).toEqual([
 			['pale', '#e4e4e7 / #fafafa'],
 			['textOnly', '#dddddd / #ffffff'],
+			['named', '#e4e4e7 / #ffffff'],
+			['overGradient', '#e4e4e7 / #fafafa'],
+			['placeholderFill', '#dddddd / #ffffff'],
 			['column1', '#eeeeee / #ffffff'],
 		]);
 	});

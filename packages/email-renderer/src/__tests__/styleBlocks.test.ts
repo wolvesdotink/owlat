@@ -217,6 +217,28 @@ describe('the dark colours of nested surfaces', () => {
 		);
 	});
 
+	it('share it also with a highlight in one of them, and with the text colour of the theme', () => {
+		const highlighted = {
+			...text,
+			content: {
+				...text.content,
+				textColor: '#b91c1c',
+				html: '<span style="background-color:#fef08a">new</span>',
+			},
+		} as EditorBlock;
+		const rules = (...items: EditorBlock[]) =>
+			headStyles([container({}, ...items.map((item) => container(colors, item)))])[1];
+		expect(rules(text, highlighted)).toBe(rules(highlighted, text));
+
+		const { darkBackgroundColor } = colors;
+		const white = container({ darkBackgroundColor, darkTextColor: '#ffffff' }, text);
+		const inherited = container({ darkBackgroundColor }, text);
+		const theme = { darkModeTextColor: '#FFFFFF' };
+		expect(headStyles([container({}, inherited, white)], { theme })).toEqual(
+			headStyles([container({}, white)], { theme })
+		);
+	});
+
 	it('are left out for a value that is no colour', () => {
 		const value = 'red}a{color:red';
 		const invalid = container({ darkBackgroundColor: value, darkTextColor: value }, text);
@@ -248,6 +270,8 @@ describe('the colour of a highlight', () => {
 		expect(colored('#b91c1c', highlight)).toContain('--owlat-ink:#b91c1c');
 		expect(colored('#333333', highlight)).not.toContain('--owlat-ink');
 		expect(colored('#b91c1c', 'new')).not.toContain('--owlat-ink');
+		const cell = '<table><tr><td bgcolor="#fef08a">new</td></tr></table>';
+		expect(colored('#b91c1c', cell)).toContain('--owlat-ink:#b91c1c');
 	});
 });
 

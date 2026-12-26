@@ -23,7 +23,7 @@
  * Only `#rgb` / `#rrggbb` colours are measured; anything else (a gradient, an
  * image, a named colour) is skipped rather than guessed.
  */
-import { getContrastRatio } from '@owlat/email-renderer';
+import { getContrastRatio, plainColor } from '@owlat/email-renderer';
 import { childBlockLists } from '@owlat/shared/blockTree';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
 import type { PresendItem } from './types';
@@ -59,6 +59,22 @@ const hasDarkColors = (content: Record<string, unknown>): boolean =>
 	!!(content['darkBackgroundColor'] || content['darkTextColor']);
 
 /**
+ * What dark mode makes of a nested container or a column: only plain colours
+ * count there, and a dark background takes the place of a gradient.
+ */
+function nestedInDark(content: Record<string, unknown>): Record<string, unknown> {
+	const plain = (value: unknown) =>
+		typeof value === 'string' ? (plainColor(value) ?? undefined) : undefined;
+	const darkBackgroundColor = plain(content['darkBackgroundColor']);
+	return {
+		...content,
+		darkBackgroundColor,
+		darkTextColor: plain(content['darkTextColor']),
+		backgroundGradient: darkBackgroundColor ? undefined : content['backgroundGradient'],
+	};
+}
+
+/**
  * The surface a Block or column makes of the one around it. `themeText` is the
  * theme's dark-mode text colour for one dark mode restyles, else `undefined`.
  */
@@ -91,7 +107,8 @@ function childSurface(
 	pageText: Surface['forcedText']
 ): Surface {
 	if (node.type === 'columns') {
-		const column = { ...node.content.columnStyles?.[index] };
+		const style = { ...node.content.columnStyles?.[index] };
+		const column = pageText === undefined ? style : nestedInDark(style);
 		return surfaceOf(column, own, hasDarkColors(column) ? pageText : undefined);
 	}
 	if (node.type === 'accordion') {
@@ -111,13 +128,13 @@ function walkSurfaces(
 	page: Surface,
 	visit: (node: EditorBlock, surface: Surface) => void
 ) {
+	const dark = page.forcedText !== undefined;
 	const walk = (nodes: readonly EditorBlock[], around: Surface, root: boolean) => {
 		for (const node of nodes) {
-			const content = node.content as unknown as Record<string, unknown>;
-			const restyled =
-				page.forcedText !== undefined &&
-				(root || node.type === 'container') &&
-				hasDarkColors(content);
+			const nestedContainer = !root && node.type === 'container';
+			const stored = node.content as unknown as Record<string, unknown>;
+			const content = dark && nestedContainer ? nestedInDark(stored) : stored;
+			const restyled = dark && (root || nestedContainer) && hasDarkColors(content);
 			// Columns draw their shared background at the root only.
 			const surface =
 				node.type === 'columns' && !root

@@ -42,7 +42,7 @@ export const nestedDarkSurface = (
 	const ownText = plainColor(surface.darkTextColor);
 	if (ctx.isLightOnly || (!background && !ownText)) return [];
 	const { text: themeText, link } = darkModeColors(ctx);
-	const text = ownText ?? themeText;
+	const text = ownText ?? plainColor(themeText) ?? themeText;
 	const inner = Array.from(childHtml.matchAll(/owlat-dark-box-(\d{1,2})-/g), (m) => Number(m[1]));
 	const level = Math.max(0, ...inner) + 1;
 	const flat = background && surface.hasGradient ? '-flat' : '';
@@ -60,18 +60,20 @@ export const nestedDarkSurface = (
 	const paint = background
 		? `{background-color:${background}!important${flat ? ';background-image:none!important' : ''}}`
 		: '';
-	const rules = [
-		paint && `:is(${box})${paint}`,
-		`:is(${box}),${box} :is(${DARK_TEXT_TAGS.join(',')}):where(${outsideInner}${outsideHighlight}){color:${text}!important}`,
-		background &&
-			`${box} a:where(:not(.owlat-button)${outsideFills}${outsideHighlight}){color:${link}!important}`,
-		`:where(${box}) ${HIGHLIGHT}:where(${outsideInner}){${ownTextDeclaration(ctx)}}`,
-	]
-		.filter(Boolean)
-		.join('\n');
+	// Written last: a block after this one can still name a colour for its highlights.
+	const rules = () =>
+		[
+			paint && `:is(${box})${paint}`,
+			`:is(${box}),${box} :is(${DARK_TEXT_TAGS.join(',')}):where(${outsideInner}${outsideHighlight}){color:${text}!important}`,
+			background &&
+				`${box} a:where(:not(.owlat-button)${outsideFills}${outsideHighlight}){color:${link}!important}`,
+			`:where(${box}) ${HIGHLIGHT}:where(${outsideInner}){${ownTextDeclaration(ctx)}}`,
+		]
+			.filter(Boolean)
+			.join('\n');
 	const outlook = `${paint && `[data-ogsc] .${className}${paint}\n`}${outlookBlockText(className)}{color:${text}!important}`;
-	const all = `${ctx.darkMode ? rules : `@media ${PREFERS_DARK_QUERY}{\n${rules}\n}`}\n${outlook}`;
-	const sameLevel = (ctx.nestedDarkRules[level] ??= []);
-	if (!sameLevel.includes(all)) sameLevel.push(all);
+	const all = () =>
+		`${ctx.darkMode ? rules() : `@media ${PREFERS_DARK_QUERY}{\n${rules()}\n}`}\n${outlook}`;
+	(ctx.nestedDarkRules[level] ??= new Map()).set(className, all);
 	return [marker, className];
 };

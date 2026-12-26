@@ -122,7 +122,7 @@ export const highlightInk = (
 	textColor: string | undefined,
 	ctx: RenderContext
 ): string => {
-	if (ctx.isLightOnly || !/style="[^"]*background/i.test(html)) return '';
+	if (ctx.isLightOnly || !/ (?:style="[^"]*background|bgcolor=)/i.test(html)) return '';
 	const color = plainColor(textColor);
 	if (!color || color === normalizeCssColor(ownTextColor(ctx))) return '';
 	ctx.hasHighlightInk = true;
@@ -430,7 +430,9 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 		room -= element.length;
 	}
 	// Outer surfaces first, so that an inner one wins where nothing else decides.
-	const nested = Object.values(ctx.nestedDarkRules).reverse().flat();
+	const nested = Object.values(ctx.nestedDarkRules)
+		.reverse()
+		.flatMap((level) => Array.from(level.values(), (write) => write()));
 	const fitting = [...ctx.darkColorRules, ...nested].filter((rules) => {
 		const size = rules.length + 1;
 		if (size > room) return false;
