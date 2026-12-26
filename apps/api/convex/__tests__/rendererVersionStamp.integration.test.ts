@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 26 since columns stack without media queries', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(26);
+	it('is 27 since web fonts have a substitute in Outlook on Windows', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(27);
 	});
 });
 

@@ -4,7 +4,7 @@ import { simulateEmailClient } from '../simulators/simulate';
 import { getContrastRatio } from '../validators';
 import { measureOutlookLayout, overflowingBoxes } from './outlookLayout';
 
-const layout = { width: 600, fontFamily: `Lato, "Helvetica Neue"`, backgroundColor: '#ffffff' };
+const layout = { width: 600, fontFamily: `Verdana, "Helvetica Neue"`, backgroundColor: '#ffffff' };
 const style = { fontSize: 12, padding: '16px 24px', ruleAbove: { spacing: 32 } };
 
 /** The section on `backgroundColor`, with its text colour as the content. */
@@ -46,7 +46,7 @@ describe('renderSendSection', () => {
 			const { html } = simulateEmailClient(section('#101820'), client);
 			expect(html).toContain('padding:16px 24px');
 			expect(html).toContain('padding-top:32px');
-			expect(html).toContain('font-family:Lato, &quot;Helvetica Neue&quot;');
+			expect(html).toContain('font-family:Verdana, &quot;Helvetica Neue&quot;');
 			expect(html).toContain(`color:${textColor(html)}`);
 			expect(html).toContain('background-color:#101820');
 		}

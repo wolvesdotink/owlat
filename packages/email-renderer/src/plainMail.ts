@@ -1,6 +1,7 @@
 import type { CommonBlockProperties, EditorBlock, TextBlockContent } from '@owlat/shared';
 import { getLanguageAttribute } from './boilerplate';
 import { writeEmailColors } from './helpers/emailColors';
+import { outlookFontRules } from './helpers/outlookFonts';
 import { createContext } from './renderer';
 import { escapeCss } from './sanitize';
 import type { RenderOptions } from './types';
@@ -42,7 +43,8 @@ const INVERTED = 'filter:invert(1) hue-rotate(180deg)';
 const DARK_PREVIEW_STYLES = `<style>html{background-color:#ededed;${INVERTED}}img{${INVERTED}}</style>`;
 
 /**
- * The document around a plain mail: full width, a font, and no head CSS.
+ * The document around a plain mail: full width, a font, and no head CSS
+ * except what gives Outlook on Windows a substitute for a web font.
  *
  * It declares no dark mode support. A client in dark mode then adapts the mail
  * itself or shows it light; declaring it would leave dark text a person pasted
@@ -55,5 +57,6 @@ export const renderPlainMail = (content: string, options: RenderOptions): string
 	const ctx = createContext(options);
 	const dark = ctx.darkMode ? DARK_PREVIEW_STYLES : '';
 	const font = escapeCss(ctx.theme.fontFamily);
-	return `<!DOCTYPE html><html${getLanguageAttribute(ctx)}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">${dark}</head><body><div dir="auto" style="font-family:${font};font-size:16px;line-height:1.5">${writeEmailColors(content)}</div></body></html>`;
+	const body = `<div dir="auto" style="font-family:${font};font-size:16px;line-height:1.5">${writeEmailColors(content)}</div>`;
+	return `<!DOCTYPE html><html${getLanguageAttribute(ctx)}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">${outlookFontRules(body)}${dark}</head><body>${body}</body></html>`;
 };

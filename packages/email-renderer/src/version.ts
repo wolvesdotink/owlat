@@ -116,5 +116,9 @@
  *      without media queries. Without `calc()` too, they wrap at the width
  *      they have in the full email. The gap between them is a margin in
  *      percent of the row.
+ *   27  Outlook on Windows gets a substitute for every web font, the first
+ *      system font after it in its stack, and no longer sees the links and
+ *      `@font-face` rules that load web fonts. An email in system fonts is
+ *      unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 26;
+export const EMAIL_RENDERER_VERSION = 27;
