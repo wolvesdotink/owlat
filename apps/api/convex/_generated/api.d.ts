@@ -1977,6 +1977,7 @@ import type * as schema_auth from "../schema/auth.js";
 import type * as schema_automations from "../schema/automations.js";
 import type * as schema_autonomy from "../schema/autonomy.js";
 import type * as schema_booking from "../schema/booking.js";
+import type * as schema_campaignSendJobs from "../schema/campaignSendJobs.js";
 import type * as schema_campaigns from "../schema/campaigns.js";
 import type * as schema_chat from "../schema/chat.js";
 import type * as schema_codeWork from "../schema/codeWork.js";
@@ -4267,6 +4268,7 @@ declare const fullApi: ApiFromModules<{
 	"schema/automations": typeof schema_automations;
 	"schema/autonomy": typeof schema_autonomy;
 	"schema/booking": typeof schema_booking;
+	"schema/campaignSendJobs": typeof schema_campaignSendJobs;
 	"schema/campaigns": typeof schema_campaigns;
 	"schema/chat": typeof schema_chat;
 	"schema/codeWork": typeof schema_codeWork;

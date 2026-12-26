@@ -6,7 +6,7 @@
  * stays in its `'use node'` file and reaches into these non-node mutations to
  * read and patch the `campaignSendJobs` row.
  *
- * One row per campaign send walk (`schema/campaigns.ts`). ALL send modes —
+ * One row per campaign send walk (`schema/campaignSendJobs.ts`). ALL send modes —
  * plain, A/B test cohort, and A/B winner remainder — flow through it:
  *   - PREP (`campaigns/send.ts:startCampaignSend`) opens it through
  *     `openSendJob` inside its one commit (`campaigns/sendCommit.ts`), with
