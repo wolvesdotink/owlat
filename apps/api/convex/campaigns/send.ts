@@ -215,7 +215,8 @@ export const startCampaignSend = internalAction({
 					subject,
 					template.htmlContent,
 					template.htmlTranslations,
-					campaign.gmailPromotion
+					campaign.gmailPromotion,
+					template.plainTextContent
 				),
 			},
 			verdict: commitVerdict,

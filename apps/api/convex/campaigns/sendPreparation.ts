@@ -98,21 +98,19 @@ function promotionScanHtml({ description, discountCode, image }: GmailPromotion)
  * The content verdict for what a campaign sends: the scanner's score plus the
  * URL reputation flags. The walker sends each recipient the translation for
  * their language (`sendQueries.getEmailTemplateForLanguage`), so every stored
- * translation is scanned, and its links checked, with the default; the
- * campaign's subject override replaces the subject of each. Its Gmail promotion
- * is scanned with the default: Gmail shows it beside every version.
+ * translation is scanned, and its links checked, with the default and its text
+ * body; the campaign's subject override replaces the subject of each. Its Gmail
+ * promotion is scanned with the default: Gmail shows it beside every version.
  */
 export async function scanCampaignContent(
 	ctx: ActionCtx,
 	campaign: Pick<Doc<'campaigns'>, 'subject' | 'gmailPromotion'>,
-	template: Pick<Doc<'emailTemplates'>, 'subject' | 'htmlTranslations'>,
+	template: Pick<Doc<'emailTemplates'>, 'subject' | 'plainTextContent' | 'htmlTranslations'>,
 	htmlContent: string
 ): Promise<ContentScanVerdict> {
 	const promotion = campaign.gmailPromotion ? promotionScanHtml(campaign.gmailPromotion) : '';
 	const base = scanPublishableVariants(
-		template.subject,
-		promotion + htmlContent,
-		template.htmlTranslations,
+		{ ...template, htmlContent: promotion + htmlContent },
 		campaign.subject
 	);
 
@@ -127,6 +125,7 @@ export async function scanCampaignContent(
 			const urlResults = await checkUrlReputation(sentHtml, {
 				apiKey: safeBrowsingApiKey,
 				cache: makeUrlReputationCache(ctx),
+				plainText: template.plainTextContent,
 			});
 			urlFlags = urlReputationToFlags(urlResults);
 		} catch {

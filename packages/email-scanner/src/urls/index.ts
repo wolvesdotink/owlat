@@ -8,7 +8,7 @@
 import type { ContentFlag, UrlReputationResult, UrlReputationCache } from '../types.js';
 import { checkSafeBrowsing, hashUrl, normalizeUrl } from './safeBrowsing.js';
 import { createCachedVerdict } from './cache.js';
-import { extractUrls } from '../content/phishingUrls.js';
+import { extractTextUrls, extractUrls } from '../content/phishingUrls.js';
 import { capContentScanInput } from '../content/htmlScan.js';
 
 export interface UrlReputationOptions {
@@ -16,6 +16,8 @@ export interface UrlReputationOptions {
 	apiKey: string;
 	/** Cache implementation */
 	cache?: UrlReputationCache;
+	/** The message's plain-text part, whose links are checked with the HTML's */
+	plainText?: string;
 }
 
 /**
@@ -31,9 +33,10 @@ export async function checkUrlReputation(
 ): Promise<UrlReputationResult[]> {
 	// Extract all URLs from HTML
 	const links = extractUrls(capContentScanInput(htmlContent));
-	const urls = links
-		.map((l) => l.href)
-		.filter((href) => href.startsWith('http://') || href.startsWith('https://'));
+	const textLinks = extractTextUrls(capContentScanInput(options.plainText ?? ''));
+	const urls = [...links.map((l) => l.href), ...textLinks].filter(
+		(href) => href.startsWith('http://') || href.startsWith('https://')
+	);
 
 	if (urls.length === 0) return [];
 

@@ -21,10 +21,10 @@
  * The commit re-checks what the action read, because the scan can take long
  * enough for the campaign to move: the fire-time guards, the status the action
  * saw, the pre-flight, whether this send was already prepared by another hop,
- * and that the scanned subject and HTML are still the ones on the campaign. A
- * moved campaign is skipped. Changed content is never sent on a stale
- * verdict: the commit writes nothing and schedules a fresh start, which scans
- * the new content.
+ * and that the scanned subject, HTML and text body are still the ones on the
+ * campaign. A moved campaign is skipped. Changed content is never sent on a
+ * stale verdict: the commit writes nothing and schedules a fresh start, which
+ * scans the new content.
  */
 
 import { v } from 'convex/values';
@@ -56,25 +56,29 @@ export function scannedSubject(
 }
 
 /**
- * SHA-256 over the scanned subject, HTML, translations and Gmail promotion. The
- * action sends it with its verdict and the commit recomputes it from the rows it
- * reads, so a template, translation, subject or promotion edited during the scan
- * is caught without shipping the HTML twice.
+ * SHA-256 over the scanned subject, HTML, translations, Gmail promotion and
+ * text body. The action sends it with its verdict and the commit recomputes it
+ * from the rows it reads, so any of them edited during the scan is caught
+ * without shipping the HTML twice.
  */
 export async function scannedContentDigest(
 	subject: string,
 	htmlContent: string,
 	htmlTranslations?: string,
-	gmailPromotion?: GmailPromotion
+	gmailPromotion?: GmailPromotion,
+	plainTextContent?: string
 ): Promise<string> {
 	// NUL separator so ('a', 'bc') and ('ab', 'c') cannot digest alike. A
-	// template without translations digests as subject and HTML alone, so a
-	// scan started by the previous release still commits.
+	// column the email leaves empty adds nothing.
 	const translated = htmlTranslations ? `\u0000${htmlTranslations}` : '';
 	const promoted = gmailPromotion
 		? `\u0000${[gmailPromotion.description, gmailPromotion.discountCode, gmailPromotion.image?.link].join('\u0000')}`
 		: '';
-	const bytes = new TextEncoder().encode(`${subject}\u0000${htmlContent}${translated}${promoted}`);
+	// Labelled, so the same characters in another column digest differently.
+	const text = plainTextContent ? `\u0000text\u0000${plainTextContent}` : '';
+	const bytes = new TextEncoder().encode(
+		`${subject}\u0000${htmlContent}${translated}${promoted}${text}`
+	);
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -155,7 +159,8 @@ export const commitPreparation = internalMutation({
 				scannedSubject(campaign, template),
 				htmlContent,
 				template.htmlTranslations,
-				campaign.gmailPromotion
+				campaign.gmailPromotion,
+				template.plainTextContent
 			)) !== read.contentDigest
 		) {
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.startCampaignSend, { campaignId });

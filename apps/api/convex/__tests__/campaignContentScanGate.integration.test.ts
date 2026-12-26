@@ -282,4 +282,28 @@ describe('Campaign send orchestrator — pre-send content scan gate', () => {
 		expect(campaign?.status).toBe('draft');
 		expect(campaign?.contentBlockReason).toMatch(/Prohibited content/);
 	});
+
+	it('scans the text body that goes out beside clean HTML', async () => {
+		const { scanContent } =
+			await vi.importActual<typeof EmailScannerModule>('@owlat/email-scanner');
+		(mockedScanContent as Mock).mockImplementation(scanContent);
+		const t = convexTest(schema, modules);
+		const { campaignId } = await setupSendableCampaign(t);
+		await t.run(async (ctx) => {
+			const campaign = await ctx.db.get(campaignId);
+			await ctx.db.patch(campaign!.emailTemplateId!, {
+				plainTextContent: 'Please confirm your password: https://paypa1.example/login',
+			});
+		});
+
+		try {
+			await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		} finally {
+			(mockedScanContent as Mock).mockReset();
+		}
+
+		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
+		expect(campaign?.status).toBe('draft');
+		expect(campaign?.contentBlockReason).toMatch(/paypa1\.example/);
+	});
 });

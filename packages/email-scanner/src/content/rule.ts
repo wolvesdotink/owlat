@@ -22,9 +22,12 @@ export interface ScanInput {
 	subject: string;
 	/** Raw HTML body. */
 	html: string;
-	/** HTML body with tags stripped and entities decoded — for keyword scanning. */
+	/**
+	 * HTML body with tags stripped and entities decoded, then the plain-text part
+	 * when there is one, for keyword scanning.
+	 */
 	text: string;
-	/** URLs extracted from the HTML once, reused by URL-aware rules. */
+	/** URLs of the HTML and the plain-text part, extracted once for the URL-aware rules. */
 	urls: Array<{ href: string; text: string }>;
 	/**
 	 * Raw `From:` header value (address or "Name <address>"). Optional — the

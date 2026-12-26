@@ -175,7 +175,7 @@ export async function scanPublishedEdit(
 ): Promise<void> {
 	const email = await ctx.db.get(emailId);
 	if (!email || email.status === 'draft' || !email.htmlContent) return;
-	const scan = scanPublishableVariants(email.subject, email.htmlContent, email.htmlTranslations);
+	const scan = scanPublishableVariants({ ...email, htmlContent: email.htmlContent });
 	if (scan.level === 'clean') return;
 	await dispatch(
 		ctx,

@@ -15,7 +15,7 @@
 import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.js';
 import { contentRules, type ScanInput } from './rule.js';
 import { organizationalDomain } from '@owlat/shared/spfAlignment';
-import { extractUrls, scanExtractedUrls } from './phishingUrls.js';
+import { extractUrls, scanExtractedUrls, textUrlsBeyond } from './phishingUrls.js';
 import { isExtensionAllowed } from '../files/filePolicy.js';
 import { decodeHtmlEntities } from './htmlEntities.js';
 import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
@@ -90,26 +90,28 @@ export function levelForScore(score: number): ContentScanLevel {
  * @param subject - Email subject line
  * @param htmlContent - Email HTML body content; only the first
  *   MAX_CONTENT_SCAN_CHARS code units are scanned
- * @param headers - Optional message headers (`from`, `replyTo`) for the
- *   header-aware rules (sender-impersonation). Omitted by legacy callers, in
- *   which case those rules no-op.
+ * @param message - What else the message carries: the headers (`from`,
+ *   `replyTo`) for the header-aware rules (sender-impersonation), which no-op
+ *   without them, and the stored `plainText` part, capped like the HTML. The
+ *   two parts are one message, so wording or a link in both counts once.
  * @returns ContentScanResult with score, flags, and level
  */
 export function scanContent(
 	subject: string,
 	htmlContent: string,
-	headers?: { from?: string; replyTo?: string }
+	message?: { from?: string; replyTo?: string; plainText?: string }
 ): ContentScanResult {
 	const html = capContentScanInput(htmlContent);
-	const text = stripHtml(html);
-	const urls = extractUrls(html);
+	const plainText = capContentScanInput(message?.plainText ?? '');
+	const htmlUrls = extractUrls(html);
 	const input: ScanInput = {
 		subject,
 		html,
-		text,
-		urls,
-		from: headers?.from,
-		replyTo: headers?.replyTo,
+		// The line break keeps a phrase from matching across the two parts.
+		text: `${stripHtml(html)}\n${plainText.replace(/\s+/g, ' ')}`.trim(),
+		urls: [...htmlUrls, ...textUrlsBeyond(plainText, htmlUrls)],
+		from: message?.from,
+		replyTo: message?.replyTo,
 	};
 
 	const flags: ContentFlag[] = [];

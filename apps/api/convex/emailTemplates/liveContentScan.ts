@@ -62,39 +62,21 @@ async function scanForSendingCampaigns(
 			q.eq('deletedAt', undefined).eq('status', 'sending')
 		)
 		.take(SENDING_CAMPAIGN_SCAN);
+	const content = { ...template, htmlContent };
 	let worst: ContentScanResult | null = null;
 	for (const campaign of sending) {
 		const asMain = campaign.emailTemplateId === template._id;
 		const variantB = resolveVariantBSource(campaign);
 		const asVariantB = variantB.templateId === template._id;
 		if (asMain) {
-			worst = worse(
-				worst,
-				scanPublishableVariants(
-					template.subject,
-					htmlContent,
-					template.htmlTranslations,
-					campaign.subject
-				)
-			);
+			worst = worse(worst, scanPublishableVariants(content, campaign.subject));
 			// A subject test sends the same HTML under variant B's subject.
 			if (variantB.subject !== undefined) {
-				worst = worse(
-					worst,
-					scanPublishableVariants(
-						template.subject,
-						htmlContent,
-						template.htmlTranslations,
-						variantB.subject
-					)
-				);
+				worst = worse(worst, scanPublishableVariants(content, variantB.subject));
 			}
 		}
 		if (asVariantB) {
-			worst = worse(
-				worst,
-				scanPublishableVariants(template.subject, htmlContent, template.htmlTranslations)
-			);
+			worst = worse(worst, scanPublishableVariants(content));
 		}
 	}
 	return worst;
@@ -116,14 +98,12 @@ function emailStepSubjectOverride(step: Doc<'automationSteps'>): string | undefi
 
 /**
  * What an automation email step sends: the step's subject (the template's
- * unless the step overrides it) with the HTML of the contact's language. The
- * override replaces the subject of every language.
+ * unless the step overrides it) with the HTML and text body of the contact's
+ * language. The override replaces the subject of every language.
  */
 function scanEmailStep(step: Doc<'automationSteps'>, template: Doc<'emailTemplates'>) {
 	return scanPublishableVariants(
-		template.subject,
-		template.htmlContent ?? '',
-		template.htmlTranslations,
+		{ ...template, htmlContent: template.htmlContent ?? '' },
 		emailStepSubjectOverride(step)
 	);
 }
@@ -192,11 +172,7 @@ export async function scanLiveTemplateWrite(
 			? 'The template keeps its previous HTML; review its content, then save the template again.'
 			: 'The template was not saved; edit the flagged content and save again.';
 	if (write === 'rerender') {
-		const own = scanPublishableVariants(
-			template.subject,
-			template.htmlContent,
-			template.htmlTranslations
-		);
+		const own = scanPublishableVariants({ ...template, htmlContent: template.htmlContent });
 		if (own.level === 'blocked') {
 			throwInvalidState(
 				`Content blocked by our content scanner (score: ${own.score}/100). Issues: ${issuesOf(own)}. ` +
