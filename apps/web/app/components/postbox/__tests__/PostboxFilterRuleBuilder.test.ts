@@ -145,3 +145,32 @@ describe('the preview of matching mail', () => {
 		expect(operandsRead()).toEqual(['shop']);
 	});
 });
+
+describe('the never-spam action', () => {
+	it('is left out on a connected mailbox', () => {
+		expect(actionChoices(mountBuilder(HOSTED, [{ type: 'addLabel' }]), 0)).toContain('neverSpam');
+		expect(actionChoices(mountBuilder(CONNECTED, [{ type: 'addLabel' }]), 0)).not.toContain(
+			'neverSpam'
+		);
+	});
+
+	it('asks for one exact sender until the filter names one', async () => {
+		const wrapper = mountBuilder(HOSTED, [{ type: 'neverSpam' }]);
+		const hint = () => wrapper.get('[data-testid="never-spam-hint"]').text();
+		expect(hint()).toContain('Add a From condition');
+		await wrapper.get('select[aria-label="Condition 1: comparison"]').setValue('domainIs');
+		await wrapper.get('input[aria-label="Condition 1: value"]').setValue('gmail.com');
+		expect(hint()).toContain('Add a From condition');
+		await wrapper.get('input[aria-label="Condition 1: value"]').setValue('shop.example');
+		expect(hint()).toContain('proven to come from the sender');
+	});
+
+	it('compares only the sender by domain', async () => {
+		const wrapper = mountBuilder(HOSTED, [{ type: 'neverSpam' }]);
+		const comparison = wrapper.get('select[aria-label="Condition 1: comparison"]');
+		await comparison.setValue('domainIs');
+		await wrapper.get('select[aria-label="Condition 1: field"]').setValue('to');
+		expect(comparison.findAll('option').map((o) => o.element.value)).not.toContain('domainIs');
+		expect((comparison.element as HTMLSelectElement).value).toBe('contains');
+	});
+});

@@ -5525,6 +5525,48 @@
 			"postboxEmojiPicker": {
 				"listLabel": "Emoji"
 			},
+			"neverSpam": {
+				"action": "Never send to Spam…",
+				"name": "Never send to Spam",
+				"title": "Never send this sender to Spam",
+				"question": "Do you want this mail? Take it out of Spam, or keep this sender out for good.",
+				"blocked": "This sender is blocked, so their mail goes to Spam.",
+				"blockWins": "Mail from {sender} never goes to Spam, but this sender is also blocked. The block wins.",
+				"trustedHeld": "Mail from {sender} never goes to Spam, but only when it is proven and safe.",
+				"trustedEarlier": "Mail from {sender} no longer goes to Spam. This message was already here.",
+				"connected": "This mailbox is synced from your provider, which decides what is spam. To keep this sender out of Spam for good, mark them as safe there.",
+				"ownersOnly": "Only an owner of this mailbox can keep a sender out of Spam.",
+				"sharedDomain": "Anyone can get an address at this domain, so the rule covers only this one.",
+				"scope": {
+					"address": "Only this address",
+					"domain": "Every address at this domain"
+				},
+				"unblock": {
+					"address": "You blocked this address. Saving removes that block.",
+					"domain": "This sender is blocked. A block of a single address stays, and it wins over this rule."
+				},
+				"onlyProven": "This covers only mail proven to come from the sender. Forged or harmful mail still goes to Spam.",
+				"needsSender": "Add a From condition: “equals” with one full address, or “domain is” with a domain that is not shared by everyone, like gmail.com.",
+				"hold": {
+					"malware": "This message stays in Spam because it contains malware.",
+					"unproven": "This message stays in Spam because nothing proves that it came from this sender. The address may be forged.",
+					"attachment": "This message stays in Spam because of an attachment that could be dangerous.",
+					"quarantined": "This message stays in Spam because the checks on arrival quarantined it.",
+					"phishing": "This message stays in Spam because it shows signs of phishing, like links that hide where they lead."
+				},
+				"saved": "Mail from {sender} never goes to Spam from now on.",
+				"savedUnblocked": "Mail from {sender} never goes to Spam from now on. The block of this sender was removed.",
+				"trustRemoved": "Sender blocked. Your rule that kept them out of Spam was removed.",
+				"list": {
+					"heading": "Senders that never go to Spam",
+					"empty": "No senders yet. Open a message in Spam and choose Never send to Spam.",
+					"wholeDomain": "Whole domain",
+					"blocked": {
+						"address": "Also blocked, the block wins",
+						"domain": "Blocked addresses still go to Spam"
+					}
+				}
+			},
 			"postboxFilterRuleBuilder": {
 				"actionNeverRuns": "This action never runs in a synced mailbox. Run on existing mail skips Forward to, Move to trash and Discard.",
 				"connectedNotice": "This mailbox is synced from your provider, so this filter does not run on new mail. It applies only when you use Run on existing mail, which skips Forward to, Move to trash and Discard.",
@@ -5564,6 +5606,7 @@
 				"noConditions": "No conditions yet — at least one is required.",
 				"ops": {
 					"contains": "contains",
+					"domainIs": "domain is",
 					"equals": "equals",
 					"isTrue": "is true",
 					"matches": "matches regex",
@@ -18026,6 +18069,8 @@
 					"forward": "Forward",
 					"labelAs": "Label as…",
 					"move": "Move conversation…",
+					"neverSpam": "Never send sender to Spam…",
+					"notSpam": "Not spam",
 					"print": "Print conversation",
 					"replyAll": "Reply all",
 					"reportSpam": "Report spam",

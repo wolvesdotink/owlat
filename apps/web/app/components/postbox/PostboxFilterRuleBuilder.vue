@@ -12,6 +12,7 @@
 
 import type { Id } from '@owlat/api/dataModel';
 import { ARRIVAL_FILTER_ACTION_TYPES, type ArrivalFilterActionType } from '@owlat/shared/arrival';
+import { namesTrustableSender } from '@owlat/shared/senderTrust';
 import { formatCompactRelativeTime } from '~/utils/formatters';
 import { postboxFolderLabel } from '~/composables/postbox/usePostboxFolderName';
 import {
@@ -133,6 +134,11 @@ function opsForField(field: string) {
 	if (field === 'hasAttachment')
 		return [
 			{ value: 'isTrue', label: t('components.postbox.postboxFilterRuleBuilder.ops.isTrue') },
+		];
+	if (field === 'from')
+		return [
+			...STRING_OPS.value,
+			{ value: 'domainIs', label: t('components.postbox.postboxFilterRuleBuilder.ops.domainIs') },
 		];
 	return STRING_OPS.value;
 }
@@ -349,6 +355,9 @@ function removeAction(idx: number) {
 						<option v-if="offersAction('discard', action.type)" value="discard">
 							{{ t('components.postbox.postboxFilterRuleBuilder.actions.discard') }}
 						</option>
+						<option v-if="offersAction('neverSpam', action.type)" value="neverSpam">
+							{{ t('components.postbox.neverSpam.name') }}
+						</option>
 						<option v-if="isArrivalActionType(action.type)" :value="action.type">
 							{{ arrivalActionLabels[action.type] }}
 						</option>
@@ -402,6 +411,20 @@ function removeAction(idx: number) {
 					>
 						<CloseIcon class="w-4 h-4" />
 					</button>
+					<p
+						v-if="action.type === 'neverSpam'"
+						class="basis-full text-xs"
+						:class="namesTrustableSender(local) ? 'text-text-tertiary' : 'text-warning'"
+						data-testid="never-spam-hint"
+					>
+						{{
+							t(
+								namesTrustableSender(local)
+									? 'components.postbox.neverSpam.onlyProven'
+									: 'components.postbox.neverSpam.needsSender'
+							)
+						}}
+					</p>
 					<p
 						v-if="isActionInert(action.type)"
 						class="basis-full text-xs text-text-tertiary"

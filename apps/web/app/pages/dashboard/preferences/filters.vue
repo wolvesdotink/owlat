@@ -13,6 +13,7 @@ import type { Id } from '@owlat/api/dataModel';
 import {
 	filtersOnNewMail,
 	hasRetroactiveActions,
+	neverSpamSenderOf,
 	type FilterMatchType,
 	type MailFilterCondition,
 	type FilterAction,
@@ -90,11 +91,12 @@ watch(
 );
 
 // Plain-language and AI rules live in their own section above (read on
-// arrival) and run after the manual filters; this list is the rest.
-const manualFilters = computed(() => filters.value.filter((f) => !isPlainLanguageRule(f)));
-const ruleIds = computed(() =>
-	filters.value.filter((f) => isPlainLanguageRule(f)).map((f) => f._id)
-);
+// arrival) and run after the manual filters; senders kept out of Spam have a
+// list of their own below, and their order changes nothing. This is the rest.
+const isListedElsewhere = (f: (typeof filters.value)[number]) =>
+	isPlainLanguageRule(f) || neverSpamSenderOf(f) !== null;
+const manualFilters = computed(() => filters.value.filter((f) => !isListedElsewhere(f)));
+const otherIds = computed(() => filters.value.filter(isListedElsewhere).map((f) => f._id));
 // Which kinds of rule run on this mailbox's new mail, and the copy that follows.
 const onNewMail = computed(() => filtersOnNewMail(currentMailbox.value ?? {}));
 const listCopy = computed(() =>
@@ -229,28 +231,11 @@ async function save() {
 	if (payload.conditions.length === 0 || payload.actions.length === 0) return;
 	saving.value = true;
 	try {
-		if (payload.id) {
-			const result = await update(payload.id, {
-				name: payload.name,
-				conditions: payload.conditions,
-				actions: payload.actions,
-				matchType: payload.matchType,
-				stopProcessing: payload.stopProcessing,
-			});
-			// A refused save keeps the editor and the rule in it, as for create.
-			if (!result.ok) return;
-		} else {
-			const result = await create({
-				name: payload.name,
-				conditions: payload.conditions,
-				actions: payload.actions,
-				matchType: payload.matchType,
-				stopProcessing: payload.stopProcessing,
-			});
-			// A refused create keeps the editor and the rule in it; the
-			// operation has already said why.
-			if (!result.ok) return;
-		}
+		const { id, ...filter } = payload;
+		const result = id ? await update(id, filter) : await create(filter);
+		// A refused save keeps the editor and the rule in it; the operation has
+		// already said why.
+		if (!result.ok) return;
 		editor.value = null;
 	} finally {
 		saving.value = false;
@@ -266,7 +251,7 @@ async function moveFilter(filterId: Id<'mailFilters'>, delta: -1 | 1) {
 	const ids = manualFilters.value.map((f) => f._id);
 	const next = moveSibling(ids, filterId, delta);
 	if (next.every((id, i) => id === ids[i])) return;
-	await reorder([...(next as Id<'mailFilters'>[]), ...ruleIds.value]);
+	await reorder([...(next as Id<'mailFilters'>[]), ...otherIds.value]);
 }
 
 async function dropOn(targetId: Id<'mailFilters'>) {
@@ -276,7 +261,7 @@ async function dropOn(targetId: Id<'mailFilters'>) {
 	const ids = manualFilters.value.map((f) => f._id).filter((id) => id !== sourceId);
 	const at = ids.indexOf(targetId);
 	ids.splice(at === -1 ? ids.length : at, 0, sourceId);
-	await reorder([...ids, ...ruleIds.value]);
+	await reorder([...ids, ...otherIds.value]);
 }
 
 const filterToRemove = ref<Id<'mailFilters'> | null>(null);
@@ -472,6 +457,13 @@ async function confirmRemove() {
 				</li>
 			</ul>
 		</section>
+
+		<PostboxNeverSpamSenders
+			v-if="mailboxId && onNewMail.editorFilters && !isLoading && !listError"
+			:mailbox-id="mailboxId"
+			:filters="filters"
+			@remove="(id: Id<'mailFilters'>) => (filterToRemove = id)"
+		/>
 
 		<UiQueryBoundary
 			v-if="!mailboxId && mailboxesError"

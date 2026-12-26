@@ -23,6 +23,8 @@ export type FilterOp =
 	| 'contains'
 	| 'notContains'
 	| 'equals'
+	/** The sender's whole domain; `from` only. */
+	| 'domainIs'
 	| 'matches'
 	| 'greaterThan'
 	| 'lessThan'
@@ -38,6 +40,8 @@ export type FilterActionType =
 	/** Split inbox (idea 24): file into a named inbox SECTION, moving nothing. */
 	| 'pinToSection'
 	| 'discard'
+	/** Keeps a proven sender out of Spam; hosted mailboxes only. */
+	| 'neverSpam'
 	/** Read on arrival: placement-only or delayed; the rules UI writes them. */
 	| ArrivalFilterActionType;
 
@@ -64,6 +68,7 @@ const RETROACTIVE_ACTION_TYPES: ReadonlySet<FilterActionType> = new Set<FilterAc
 	'markRead',
 	'markFlagged',
 	'pinToSection',
+	'neverSpam',
 ]);
 
 export function hasRetroactiveActions(actions: readonly FilterAction[]): boolean {
@@ -99,7 +104,26 @@ export function filtersOnNewMail(mailbox: FilterMailbox): {
  * actions that run applies are worth offering there.
  */
 export function isFilterActionAvailable(type: FilterActionType, mailbox: FilterMailbox): boolean {
-	return filtersOnNewMail(mailbox).editorFilters || RETROACTIVE_ACTION_TYPES.has(type);
+	if (filtersOnNewMail(mailbox).editorFilters) return true;
+	// Synced mail carries no sender checks, so nothing there proves a sender.
+	return type !== 'neverSpam' && RETROACTIVE_ACTION_TYPES.has(type);
+}
+
+/**
+ * The sender an enabled filter keeps out of Spam, when that is all it does:
+ * "Never send to Spam" in the reader writes this shape. Null for any other
+ * filter, which stays in the filter list.
+ */
+export function neverSpamSenderOf(filter: {
+	isEnabled: boolean;
+	conditions: ReadonlyArray<{ field: string; op: string; value?: string }>;
+	actions: ReadonlyArray<{ type: string }>;
+}): { scope: 'address' | 'domain'; value: string } | null {
+	const [condition] = filter.conditions;
+	if (!filter.isEnabled || filter.conditions.length !== 1 || !condition?.value) return null;
+	if (filter.actions.length !== 1 || filter.actions[0]?.type !== 'neverSpam') return null;
+	if (condition.op !== 'equals' && condition.op !== 'domainIs') return null;
+	return { scope: condition.op === 'equals' ? 'address' : 'domain', value: condition.value };
 }
 
 export interface FilterAction {
