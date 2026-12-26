@@ -45,7 +45,7 @@ import {
 	GOVERNED_MESSAGE_TYPES,
 	type GovernedIpPool,
 	type GovernedMessageType,
-} from '@owlat/shared';
+} from '@owlat/shared/routingDispatch';
 
 /** The stream axis of a ramp cell — the shipped governed message types. */
 export type SendingStream = GovernedMessageType;

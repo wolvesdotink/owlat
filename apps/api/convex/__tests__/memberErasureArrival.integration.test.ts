@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAIL_ARRIVAL_TABLES } from '../schema/mailArrival';
+import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
 import { seedArrivalRows } from '../mail/arrival/__tests__/arrival.testlib';
 import {
 	drainScheduled,

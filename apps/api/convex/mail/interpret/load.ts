@@ -23,7 +23,7 @@ import { v } from 'convex/values';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
 import { internalQuery } from '../../_generated/server';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { APP_LOCALES, isAppLocale, type AppLocale } from '@owlat/shared/appLocales';
 import type { InterpretMode } from '@owlat/shared/threadBrief';
 import {
@@ -38,14 +38,8 @@ import { mailboxOwnAddresses } from '../identities';
 import { loadBriefRow, resolveThreadMode } from './briefRow';
 import { settleCategory, type InterpretEligibilitySignals } from './eligibility';
 import { loadInterpretSource, teamReplyContext } from './sources';
-import {
-	CLOSED_ITEM_LOOKBACK_MS,
-	MAX_PROMPT_FACTS,
-	MAX_PROMPT_ITEMS,
-	type InterpretInputFact,
-	type InterpretInputItem,
-	type InterpretInputParticipant,
-} from './schema';
+import { CLOSED_ITEM_LOOKBACK_MS, MAX_PROMPT_FACTS, MAX_PROMPT_ITEMS } from './bounds';
+import type { InterpretInputFact, InterpretInputItem, InterpretInputParticipant } from './schema';
 import { reduceResultValidator, type ReduceResult } from './reduceInput';
 import { decodeJsonString } from '../../lib/jsonText';
 import { readProviderAuthFailure } from '../../lib/providerAuthFailure';

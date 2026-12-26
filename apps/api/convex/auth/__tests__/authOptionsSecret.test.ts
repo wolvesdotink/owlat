@@ -4,11 +4,11 @@ import type { ActionCtx } from '../../_generated/server';
 import { createAuthOptions } from '../auth';
 
 /**
- * `http.ts` registers the auth routes at import time, and that builds the auth
- * options with an empty ctx. Convex evaluates the module while it analyses a
- * push, so an EAGER `getRequired('BETTER_AUTH_SECRET')` inside
- * createAuthOptions fails every push to a deployment that has not set the
- * secret yet with "Missing required environment variable: BETTER_AUTH_SECRET".
+ * Setup pushes the functions before it sets the secret, and code that only
+ * inspects the auth options (schema derivation, a route registration that reads
+ * the paths) runs without a request. An EAGER
+ * `getRequired('BETTER_AUTH_SECRET')` inside createAuthOptions fails all of that
+ * with "Missing required environment variable: BETTER_AUTH_SECRET".
  *
  * The secret is therefore exposed as a lazy getter: building the options (and
  * deriving the schema) must work without the env var, while actually READING

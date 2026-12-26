@@ -5,11 +5,6 @@ import {
 	interpretationSourceValidator,
 	interpretModeValidator,
 } from '../lib/validators/threadBrief';
-import { THREAD_BRIEF_TABLES } from './threadBrief';
-
-/** The thread brief tables plus their purge jobs: what the organization wipe sweeps of them. */
-export const BRIEF_WIPE_TABLES = [...THREAD_BRIEF_TABLES, 'threadPurgeJobs'] as const;
-export type BriefWipeTable = (typeof BRIEF_WIPE_TABLES)[number];
 
 /** What a thread brief purge job does (mail/interpret/purgeDrain.ts). */
 export const purgeJobKindValidator = v.union(

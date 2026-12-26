@@ -23,7 +23,7 @@
  */
 
 import { v, type Infer } from 'convex/values';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { internalQuery, type MutationCtx } from '../../_generated/server';
 import { internalMutation } from '../../lib/writeFence';
 import { postboxMutation } from '../_helpers';

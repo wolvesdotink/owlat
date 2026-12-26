@@ -14,7 +14,7 @@ import { internal } from '../../_generated/api';
 import { admissionRefusalOf } from '../../lib/llm/admissionPort';
 import { logWarn } from '../../lib/runtimeLog';
 import type { InterpretMode } from '@owlat/shared/threadBrief';
-import { INTERPRET_EXTRACTOR_VERSION } from './schema';
+import { INTERPRET_EXTRACTOR_VERSION } from './bounds';
 import { renderSegments } from './prompt';
 import { extractOutput, prepareExtraction } from './extractOutput';
 import { admitInterpretRun, type InterpretRunHold } from './runHold';

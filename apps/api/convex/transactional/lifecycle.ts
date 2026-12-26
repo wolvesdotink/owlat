@@ -30,7 +30,7 @@
  */
 
 import { v } from 'convex/values';
-import { isValidSlug } from '@owlat/shared';
+import { isValidSlug } from '@owlat/shared/utils/validation';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import type { Doc, Id } from '../_generated/dataModel';

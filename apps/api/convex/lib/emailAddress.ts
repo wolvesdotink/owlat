@@ -11,7 +11,7 @@
  * while delegating to the shared parser.
  */
 
-import { normalizeEmail, parseAddress } from '@owlat/shared';
+import { normalizeEmail, parseAddress } from '@owlat/shared/address';
 
 // One leading reply/forward marker: the English `Re:` / `Fwd:` / `Fw:` plus the
 // common localized forms (German AW/WG, Scandinavian SV, Finnish VS, Dutch

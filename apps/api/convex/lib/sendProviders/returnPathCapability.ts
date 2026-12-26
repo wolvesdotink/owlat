@@ -31,7 +31,10 @@
  * Pure module: no db, no clock, no env. Every input is a parameter.
  */
 
-import { hasProviderFeedbackOf, supportsCustomReturnPathOf } from '@owlat/shared';
+import {
+	hasProviderFeedbackOf,
+	supportsCustomReturnPathOf,
+} from '@owlat/shared/sendProviderCapabilities';
 import {
 	sendProviderCatalogEntry,
 	type DeclaredCustomReturnPathSupport,

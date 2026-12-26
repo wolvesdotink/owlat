@@ -7,7 +7,7 @@
  * Isolate-safe; not a Convex function.
  */
 
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 

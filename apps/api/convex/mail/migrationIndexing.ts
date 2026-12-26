@@ -37,7 +37,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { resolveContact } from '../contacts/resolution';
 import { addIndexProgress, finalizeIndexing } from './migrationIndexingCommit';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { logError } from '../lib/runtimeLog';
 import { loadExtractableMail } from './knowledgeScreen';
 import { anchorActionDeadline, boundedRoot } from '../lib/llm/actionDeadline';

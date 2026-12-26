@@ -21,7 +21,7 @@ import {
 	throwAlreadyExists,
 } from '../_utils/errors';
 import { isFeatureEnabled } from '../lib/featureFlags';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 
 // public: soft-auth — returns empty for anonymous; mailbox access is still enforced in-handler
 export const list = publicQuery({

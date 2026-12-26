@@ -1,5 +1,5 @@
 import type { JsonValue } from '@owlat/plugin-kit';
-import { isPlainObject } from '@owlat/shared';
+import { isPlainObject } from '@owlat/shared/utils/guards';
 import { CURRENT_PLUGIN_STORAGE_VALUE_JSON_VERSION } from '../lib/constants';
 
 export const PLUGIN_STORAGE_LIMITS = Object.freeze({

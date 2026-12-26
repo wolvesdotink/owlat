@@ -6,7 +6,7 @@ import { isValidConvexId, isSafeRedirectUrl } from '../lib/inputGuards';
 import { getOptional } from '../lib/env';
 import { logError } from '../lib/runtimeLog';
 import { isSeedProbeId } from '@owlat/shared/seedPlacement';
-import { isValidDomain } from '@owlat/shared';
+import { isValidDomain } from '@owlat/shared/utils/validation';
 import { constantTimeEqual, hmacSignature } from '../webhooks/security';
 import { decodeTrackedTarget, trackedLinkSigningInput } from './sendComposition/trackingUrl';
 import { classifyOpenRequest } from './automatedOpens';

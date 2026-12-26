@@ -23,7 +23,7 @@
  * (`__tests__/pinning.test.ts`).
  */
 
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 
 /**
  * A key-rotation statement, AS PUBLISHED ON THE WIRE: the OLD key attests, under

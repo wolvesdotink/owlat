@@ -34,7 +34,7 @@
  * deliver-without-the-raw branch to take when it trips.
  */
 
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { logError, logWarn } from '../lib/runtimeLog';

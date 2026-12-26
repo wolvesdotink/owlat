@@ -14,7 +14,7 @@
 import { v } from 'convex/values';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import { isFeatureEnabled } from '../lib/featureFlags';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { sealPolicyValidator, type RecipientKeyState, type SealInputs } from './sealPolicy';
 import { isKeyVerified } from '../e2ee/pinning';
 

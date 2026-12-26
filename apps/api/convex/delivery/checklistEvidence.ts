@@ -1,13 +1,15 @@
 import { v } from 'convex/values';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 import {
-	DELIVERABILITY_CHECKLIST,
 	DELIVERABILITY_DIAGNOSTIC_LENGTH,
 	DELIVERABILITY_OBSERVED_VALUE_LENGTH,
 	DELIVERABILITY_OBSERVED_VALUE_LIMIT,
 	sanitizeDeliverabilityText,
-	type DeliverabilityCheckId,
-	type DeliverabilityChecklistStatus,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityDiagnostics';
+import type {
+	DeliverabilityCheckId,
+	DeliverabilityChecklistStatus,
+} from '@owlat/shared/deliverabilityChecklist';
 import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';

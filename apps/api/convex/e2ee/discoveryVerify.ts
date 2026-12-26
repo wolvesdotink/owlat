@@ -17,7 +17,7 @@
 
 import * as openpgp from 'openpgp';
 import { v } from 'convex/values';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { isRecord } from '@owlat/shared/utils/guards';
 import { validatorDecoder } from '@owlat/worker-protocol/decodeJson';
 import {

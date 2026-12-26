@@ -7,7 +7,7 @@
  * happens to quote a code cannot pass for one.
  */
 
-import { ROUTING_LEASE_UNREADABLE_CODE } from '@owlat/shared';
+import { ROUTING_LEASE_UNREADABLE_CODE } from '@owlat/shared/routingDispatch';
 import { ATTACHMENTS_UNSUPPORTED_ERROR, isMtaSendErrorCode } from '@owlat/mta-protocol/send';
 
 /** A refusal code as the MTA spells them: upper-case words joined by `_`. */

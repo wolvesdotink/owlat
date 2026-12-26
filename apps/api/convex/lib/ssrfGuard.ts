@@ -20,7 +20,7 @@ import { promises as dns, lookup as dnsLookup } from 'dns';
 import { isIP } from 'net';
 import type { LookupAddress, LookupAllOptions } from 'dns';
 import { Agent, type Dispatcher } from 'undici';
-import { readStreamPrefix } from '@owlat/shared';
+import { readStreamPrefix } from '@owlat/shared/cappedStream';
 
 // The literal-IP classification lives in the runtime-agnostic lib/ipBlocklist so
 // the v8-runtime webhook-host check can share it. Re-exported for existing

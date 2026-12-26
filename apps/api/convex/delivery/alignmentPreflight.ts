@@ -31,7 +31,7 @@ import {
 	type AlignmentArm,
 	type ReferenceArmInput,
 } from '@owlat/shared/deliverabilityAlignment';
-import { normalizeDomain } from '@owlat/shared';
+import { normalizeDomain } from '@owlat/shared/utils/normalizeDomain';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';

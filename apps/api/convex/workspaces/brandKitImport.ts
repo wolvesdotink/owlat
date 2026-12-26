@@ -16,7 +16,7 @@
  */
 
 import { v } from 'convex/values';
-import { readStreamPrefix } from '@owlat/shared';
+import { readStreamPrefix } from '@owlat/shared/cappedStream';
 import {
 	MAX_WORKSPACE_LOGO_BYTES,
 	isWorkspaceLogoMimeType,

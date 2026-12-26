@@ -3,7 +3,7 @@
  * unclear) and the other side's address for cross-thread items. Pure.
  */
 
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { ReduceItem } from './reduceInput';
 
 /** How an item proposal's responsible party reads as a responsibility. */

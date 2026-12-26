@@ -1,7 +1,7 @@
 /**
  * Shared constants for the Convex backend.
  */
-import { DELIVERABILITY_OBSERVATION_SCHEMA_VERSION } from '@owlat/shared';
+import { DELIVERABILITY_OBSERVATION_SCHEMA_VERSION } from '@owlat/shared/deliverabilityDiagnostics';
 
 // The HTTPS one-click token and the MTA's mailto unsubscribe address share it.
 export { UNSUBSCRIBE_TOKEN_MAX_AGE_MS } from '@owlat/shared/verpNormalize';

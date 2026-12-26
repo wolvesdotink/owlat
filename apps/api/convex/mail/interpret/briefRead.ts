@@ -9,7 +9,7 @@
 
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { AppLocale } from '@owlat/shared/appLocales';
 import type { ThreadRef } from '../../lib/validators/threadRef';
 import type { InterpretationSource } from '../../lib/validators/threadBrief';

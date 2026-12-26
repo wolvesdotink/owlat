@@ -17,7 +17,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { SendTimeHistogram } from '../analytics/sendTimeProfile';
 import { getListIdHeader } from '../delivery/sendComposition/listId';
 import { nextUtcDayStart } from '../lib/clock';
-import { governedDeliveryDeadlineAt } from '@owlat/shared';
+import { governedDeliveryDeadlineAt } from '@owlat/shared/routingReentry';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import type { CampaignRecipient } from './audienceCandidates';
 import { engagementPassFor, type EngagementPass, type PageAdvance } from './engagementPasses';

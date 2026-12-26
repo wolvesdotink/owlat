@@ -2,9 +2,9 @@
 
 import {
 	DELIVERABILITY_NOT_MEASURED,
-	verifyMtaStsPublication,
 	type DeliverabilityCheckId,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityChecklist';
+import { verifyMtaStsPublication } from '@owlat/shared/mtaStsPolicy';
 import type { ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { runDnsLookups } from '../domains/dnsVerification';

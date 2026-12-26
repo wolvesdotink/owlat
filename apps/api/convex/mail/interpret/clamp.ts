@@ -4,12 +4,12 @@
  * grounding needs them. Pure.
  */
 
-import {
-	INTERPRET_TEXT_LIMITS,
-	type InterpretFactProposal,
-	type InterpretItemProposal,
-	type InterpretOutput,
-	type InterpretParticipantProposal,
+import { INTERPRET_TEXT_LIMITS } from './bounds';
+import type {
+	InterpretFactProposal,
+	InterpretItemProposal,
+	InterpretOutput,
+	InterpretParticipantProposal,
 } from './schema';
 
 /** Strip control characters, collapse whitespace, cut at a word. */

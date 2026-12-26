@@ -15,7 +15,7 @@
 import { hasIpv4FallbackForIpv6, ipv6HexNibbles, parseIpAddress } from '@owlat/shared/ipAddress';
 import { isFqdn } from '@owlat/shared/fcrdns';
 import { evaluateIpv6SpfRecords, type Ipv6SpfFailureReason } from '@owlat/shared/ipReadiness';
-import { normalizeDomain } from '@owlat/shared';
+import { normalizeDomain } from '@owlat/shared/utils/normalizeDomain';
 
 export type Ipv6SetupRefusal =
 	| 'invalid-address'

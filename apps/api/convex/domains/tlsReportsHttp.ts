@@ -36,11 +36,8 @@ import { getClientIp } from '../lib/publicRateLimit';
 import { errorResponse, jsonResponse, methodNotAllowed } from '../lib/httpResponse';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { forwardedReportBody, type ForwardedAttachment } from './forwardedReportBody';
-import {
-	readStreamBytes,
-	StreamByteLimitExceeded,
-	TLS_RPT_MAX_DECOMPRESSED_BYTES,
-} from '@owlat/shared';
+import { readStreamBytes, StreamByteLimitExceeded } from '@owlat/shared/cappedStream';
+import { TLS_RPT_MAX_DECOMPRESSED_BYTES } from '@owlat/shared/tlsReport';
 
 // The webhook JSON wraps one base64 attachment. Allow the full plain-JSON
 // report ceiling plus bounded envelope metadata, and stop reading immediately

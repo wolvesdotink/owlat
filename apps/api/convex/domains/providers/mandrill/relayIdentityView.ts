@@ -21,7 +21,7 @@
  * shape.
  */
 
-import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared';
+import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 import type { Doc } from '../../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../../_generated/server';
 import { loadRelayIdentityForDomain } from '../relayIdentityProof';

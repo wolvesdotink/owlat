@@ -3,10 +3,9 @@
 import {
 	admitGovernedRetry,
 	nextGovernedAttempt,
-	type DeliveryDomain,
-	type GovernedMessageType,
 	type GovernedRetryBudgetOptions,
-} from '@owlat/shared';
+} from '@owlat/shared/routingReentry';
+import type { DeliveryDomain, GovernedMessageType } from '@owlat/shared/routingDispatch';
 import { internal } from '../_generated/api';
 import type { ActionCtx } from '../_generated/server';
 import {

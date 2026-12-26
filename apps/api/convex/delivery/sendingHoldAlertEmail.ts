@@ -21,10 +21,8 @@
 
 import { createHash } from 'node:crypto';
 import { v } from 'convex/values';
-import {
-	GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
-	type DeliverabilityAlertAdminRecipient,
-} from '@owlat/shared';
+import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared/routingReentry';
+import type { DeliverabilityAlertAdminRecipient } from '@owlat/shared/deliverabilityAlerts';
 import type { SendingHoldLift } from '@owlat/public-contract';
 import { sendingHoldLiftSchema } from '@owlat/public-contract/schemas';
 import { internal } from '../_generated/api';

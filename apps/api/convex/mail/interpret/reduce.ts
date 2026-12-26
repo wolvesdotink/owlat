@@ -36,7 +36,7 @@ import type { BriefCompleteness, InterpretationStatus } from '@owlat/shared/thre
 import { interpretationSourceKey } from '../../lib/validators/threadBrief';
 import { rowMatchesThreadRef, threadRefToFields } from '../../lib/validators/threadRef';
 import { sealBodyAtWrite } from '../../lib/messageBody';
-import { INTERPRET_PAYLOAD_VERSION } from './schema';
+import { INTERPRET_PAYLOAD_VERSION } from './bounds';
 import { ensureBriefRow, resolveThreadMode } from './briefRow';
 import { exactWordingFieldsOf, RETIRED_EXACT_WORDING } from './exactWording';
 import { appendActivity } from './activity';

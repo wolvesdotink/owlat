@@ -1,4 +1,4 @@
-import { governedDeliveryDeadlineAt } from '@owlat/shared';
+import { governedDeliveryDeadlineAt } from '@owlat/shared/routingReentry';
 import type { Infer } from 'convex/values';
 import type { envelopeInputValidator, retryStateValidator } from './workerEnvelope';
 import { deferralExhaustedBy, governedRetryDelayMs } from './sendRetryPlan';

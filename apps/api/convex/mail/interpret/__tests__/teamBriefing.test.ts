@@ -12,7 +12,7 @@ import { internal } from '../../../_generated/api';
 import type { Id } from '../../../_generated/dataModel';
 import { sealBodyAtWrite } from '../../../lib/messageBody';
 import { BRIEFING_ITEM_READ } from '../teamActions';
-import { INTERPRET_EXTRACTOR_VERSION } from '../schema';
+import { INTERPRET_EXTRACTOR_VERSION } from '../bounds';
 import { modules, seedTeamThread, type Test } from './interpret.testlib';
 
 const AT = Date.UTC(2026, 9, 7, 9, 0);

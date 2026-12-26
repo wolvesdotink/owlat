@@ -30,7 +30,7 @@
  */
 
 import { v } from 'convex/values';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { isIdentifierAligned } from '@owlat/shared/spfAlignment';
 import type { Doc, Id } from '../_generated/dataModel';

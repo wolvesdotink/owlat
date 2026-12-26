@@ -26,7 +26,7 @@ import { adminMutation, adminQuery, authedMutation, authedQuery } from '../lib/a
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getOrThrow, throwForbidden, throwInvalidState } from '../_utils/errors';
 import { listOpenRequests, resolveOpenRequest, upsertOpenRequest } from '../lib/adminRequests';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { markOnboardingStep } from '../auth/userOnboarding';
 import {
 	createProvisionedMailbox,

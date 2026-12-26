@@ -681,6 +681,74 @@
 		"./caniemailData": {
 			"types": "./src/caniemailData.d.ts",
 			"import": "./src/generated/caniemail-data.json"
+		},
+		"./accountExport": {
+			"types": "./src/accountExport.ts",
+			"import": "./src/accountExport.ts"
+		},
+		"./address": {
+			"types": "./src/address.ts",
+			"import": "./src/address.ts"
+		},
+		"./deliverabilityAlerts": {
+			"types": "./src/deliverabilityAlerts.ts",
+			"import": "./src/deliverabilityAlerts.ts"
+		},
+		"./deliverabilityChecklist": {
+			"types": "./src/deliverabilityChecklist.ts",
+			"import": "./src/deliverabilityChecklist.ts"
+		},
+		"./deliverabilityChecklistCatalog": {
+			"types": "./src/deliverabilityChecklistCatalog.ts",
+			"import": "./src/deliverabilityChecklistCatalog.ts"
+		},
+		"./deliverabilityDiagnostics": {
+			"types": "./src/deliverabilityDiagnostics.ts",
+			"import": "./src/deliverabilityDiagnostics.ts"
+		},
+		"./deliveryProof": {
+			"types": "./src/deliveryProof.ts",
+			"import": "./src/deliveryProof.ts"
+		},
+		"./editDistance": {
+			"types": "./src/editDistance.ts",
+			"import": "./src/editDistance.ts"
+		},
+		"./routingReentry": {
+			"types": "./src/routingReentry.ts",
+			"import": "./src/routingReentry.ts"
+		},
+		"./sendProviderCapabilities": {
+			"types": "./src/sendProviderCapabilities.ts",
+			"import": "./src/sendProviderCapabilities.ts"
+		},
+		"./sendProviderCredentialFields": {
+			"types": "./src/sendProviderCredentialFields.ts",
+			"import": "./src/sendProviderCredentialFields.ts"
+		},
+		"./tlsReport": {
+			"types": "./src/tlsReport.ts",
+			"import": "./src/tlsReport.ts"
+		},
+		"./transportAlignment": {
+			"types": "./src/transportAlignment.ts",
+			"import": "./src/transportAlignment.ts"
+		},
+		"./utils/columnWidths": {
+			"types": "./src/utils/columnWidths.ts",
+			"import": "./src/utils/columnWidths.ts"
+		},
+		"./utils/id": {
+			"types": "./src/utils/id.ts",
+			"import": "./src/utils/id.ts"
+		},
+		"./utils/normalizeDomain": {
+			"types": "./src/utils/normalizeDomain.ts",
+			"import": "./src/utils/normalizeDomain.ts"
+		},
+		"./utils/validation": {
+			"types": "./src/utils/validation.ts",
+			"import": "./src/utils/validation.ts"
 		}
 	},
 	"scripts": {

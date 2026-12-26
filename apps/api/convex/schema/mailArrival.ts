@@ -23,24 +23,6 @@ import {
 import { mailArrivalRulesTables } from './mailArrivalRules';
 
 /**
- * Read on arrival: the arrival tables, children before parents.
- * The order the organization wipe deletes them in, and the list the tenant
- * registry, the wipe union and the coverage tests spread.
- */
-export const MAIL_ARRIVAL_TABLES = [
-	'mailDraftOfferUsage',
-	'mailArrivalOperationChanges',
-	'mailDelayedActions',
-	'mailDigests',
-	'mailRuleDrafts',
-	'mailArrivalRecords',
-	'mailSenderProfiles',
-	'mailArrivalOperations',
-] as const;
-
-export type MailArrivalTable = (typeof MAIL_ARRIVAL_TABLES)[number];
-
-/**
  * Read on arrival: what happened to each live inbound message of a personal
  * Postbox mailbox, per-sender standing and counters, and the undo log.
  *

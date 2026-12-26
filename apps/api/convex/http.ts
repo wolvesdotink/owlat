@@ -485,9 +485,11 @@ http.route({
 // (lib/clientIp.ts).
 const createRouteAuth = (ctx: Parameters<typeof createAuth>[0]) =>
 	withVerifiedClientIp(createAuth(ctx));
-authComponent.registerRoutes(
+// Lazy: `registerRoutes` builds a whole Better Auth instance to read its paths,
+// and this module is loaded for every HTTP request and once per deploy.
+authComponent.registerRoutesLazy(
 	http,
-	createRouteAuth as Parameters<typeof authComponent.registerRoutes>[1],
+	createRouteAuth as Parameters<typeof authComponent.registerRoutesLazy>[1],
 	{
 		cors: true,
 	}

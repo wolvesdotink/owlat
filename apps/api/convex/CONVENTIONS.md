@@ -876,6 +876,14 @@ still import leaf catalogs such as `auditActions/catalog`. The same script
 keeps `betterAuth/adapter.ts` from loading anything outside `betterAuth/`,
 because every session check evaluates that module on a cold start.
 
+It also guards what every module costs to load. The server evaluates a module
+with everything it imports, on a cold start and once per module during a deploy,
+where one module that takes longer than 4 seconds fails the whole deploy. Two
+imports are therefore refused: a value from the `@owlat/shared` index (take it
+from its subpath, `@owlat/shared/address`; `import type` from the index is fine),
+and a table definition reached from `lib/writeFence.ts` (table names live in
+`lib/tableGroups.ts`).
+
 When a function's arguments are most of a table's row, do not retype the
 fields. Export the table's field record from its schema file and pass it to
 `defineTable`, then derive the arguments from it with the helpers in

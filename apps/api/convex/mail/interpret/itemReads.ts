@@ -9,7 +9,7 @@ import type { IndexRange } from 'convex/server';
 import type { Doc } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
 import type { ThreadRef } from '../../lib/validators/threadRef';
-import { CLOSED_ITEM_LOOKBACK_MS } from './schema';
+import { CLOSED_ITEM_LOOKBACK_MS } from './bounds';
 
 type ReadCtx = Pick<QueryCtx, 'db'>;
 

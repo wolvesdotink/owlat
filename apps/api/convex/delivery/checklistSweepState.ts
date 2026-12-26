@@ -1,6 +1,9 @@
 import { v } from 'convex/values';
 import { paginationOptsValidator } from 'convex/server';
-import { HOURLY_DELIVERABILITY_CHECK_IDS, type DeliverabilityCheckId } from '@owlat/shared';
+import {
+	HOURLY_DELIVERABILITY_CHECK_IDS,
+	type DeliverabilityCheckId,
+} from '@owlat/shared/deliverabilityChecklist';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { internalMutation } from '../lib/writeFence';

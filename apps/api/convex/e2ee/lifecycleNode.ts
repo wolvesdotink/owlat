@@ -27,7 +27,7 @@ import * as openpgp from 'openpgp';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { authedAction } from '../lib/authedFunctions';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { armoredToBinaryBase64, splitAddress, wkdHashForAddress } from './wkd';
 import { openPrivateKey, reSealPrivateKey, sealPrivateKey } from './sealing';
 import { rotationStatementText } from './pinning';

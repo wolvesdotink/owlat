@@ -4,6 +4,7 @@
  * they query by, and the pure key helpers spell their keys one way.
  */
 
+import { AI_ROUTING_TABLES } from '../lib/tableGroups';
 import { convexTest } from 'convex-test';
 import { describe, expect, it } from 'vitest';
 import schema from '../schema';
@@ -22,7 +23,7 @@ import {
 	usdToMicrousd,
 } from '../lib/aiRouting/spendPeriods';
 import { utcMonthKey, utcMonthStart } from '../lib/clock';
-import { AI_ROUTING_TABLES, aiRoutingTables } from '../schema/aiRouting';
+import { aiRoutingTables } from '../schema/aiRouting';
 import { embeddingSpaceTables } from '../schema/embeddingSpaces';
 
 type TableName = keyof typeof schema.tables;

@@ -48,7 +48,7 @@ import {
 	MAX_INTERPRET_ITEMS,
 	MAX_INTERPRET_TRANSITIONS,
 	MAX_QUOTES_PER_CLAIM,
-} from './schema';
+} from './bounds';
 import type { InterpretRunHold } from './runHold';
 
 export const VERIFY_BATCH_SIZE = 3;

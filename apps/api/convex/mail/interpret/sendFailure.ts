@@ -23,7 +23,7 @@
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { internalMutation } from '../../lib/writeFence';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { isLegalDispositionEdge } from '@owlat/shared/threadBriefRules';
 import {
 	interpretationSourceKey,

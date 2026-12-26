@@ -13,7 +13,7 @@ import type {
 	interpretEligibilitySignalsValidator,
 } from '../../lib/validators/threadBrief';
 import { internal } from '../../_generated/api';
-import { INTERPRET_EXTRACTOR_VERSION } from './schema';
+import { INTERPRET_EXTRACTOR_VERSION } from './bounds';
 import type { InterpretArgs, RunRecord } from './runShape';
 import type { ApplyOutcome } from './reduce';
 import type { Depth } from '@owlat/shared/arrival';

@@ -8,7 +8,7 @@
  * at the source.
  */
 
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import type { Infer } from 'convex/values';
 import { internal } from '../_generated/api';
 import { internalAction } from '../_generated/server';

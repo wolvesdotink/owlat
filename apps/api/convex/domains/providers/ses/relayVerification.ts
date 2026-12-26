@@ -15,7 +15,7 @@
  */
 
 import type { MutationCtx, QueryCtx } from '../../../_generated/server';
-import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared';
+import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 
 /**
  * True iff `domainName` carries a fresh, complete SES verification proof:

@@ -17,7 +17,7 @@ import { appendActivity } from '../activity';
 import { recordItemChange } from '../counters';
 import { loadPromptItemCandidates } from '../load';
 import { FOLD_MAX_ITEMS, loadFoldState } from '../reduceState';
-import { MAX_PROMPT_ITEMS } from '../schema';
+import { MAX_PROMPT_ITEMS } from '../bounds';
 import { sourceVersionOf } from '../sourceVersion';
 import { captureTeamReplySnapshot } from '../sources';
 import type { ReduceResult } from '../reduceInput';

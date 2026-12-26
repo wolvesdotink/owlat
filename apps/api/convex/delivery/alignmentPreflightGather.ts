@@ -34,7 +34,7 @@ import {
 	type DnsTxtObservation,
 	type ReferenceArmInput,
 } from '@owlat/shared/deliverabilityAlignment';
-import { normalizeDomain } from '@owlat/shared';
+import { normalizeDomain } from '@owlat/shared/utils/normalizeDomain';
 import { internalAction } from '../_generated/server';
 import { api, internal } from '../_generated/api';
 import { authedAction } from '../lib/authedFunctions';

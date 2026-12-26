@@ -1,4 +1,7 @@
-import { DELIVERABILITY_NEXT_ACTIONS, type DeliverabilityCheckId } from '@owlat/shared';
+import {
+	DELIVERABILITY_NEXT_ACTIONS,
+	type DeliverabilityCheckId,
+} from '@owlat/shared/deliverabilityChecklist';
 import {
 	DELIVERABILITY_DNS_GUIDANCE,
 	DELIVERABILITY_VPS_IPV6_GUIDANCE,

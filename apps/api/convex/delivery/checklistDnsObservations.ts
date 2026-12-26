@@ -1,7 +1,5 @@
-import {
-	serializeDeliverabilityObservation,
-	type DeliverabilityChecklistStatus,
-} from '@owlat/shared';
+import { serializeDeliverabilityObservation } from '@owlat/shared/deliverabilityDiagnostics';
+import type { DeliverabilityChecklistStatus } from '@owlat/shared/deliverabilityChecklist';
 import { absoluteDnsRecordName, type ChecklistDnsRecord } from './checklistRecords';
 import { pendingDnsStatus } from './checklistValidatorTypes';
 

@@ -29,7 +29,7 @@
  * copy of the rule drifting from the first.
  */
 
-import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared';
+import { MANDRILL_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 import { authedQuery } from '../lib/authedFunctions';
 import {
 	getSingletonOrganizationId,

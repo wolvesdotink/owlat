@@ -1,4 +1,4 @@
-import { admitGovernedRetry, type GovernedDeadlineVerdict } from '@owlat/shared';
+import { admitGovernedRetry, type GovernedDeadlineVerdict } from '@owlat/shared/routingReentry';
 import { clampRetryAfterMs, LOCAL_DEFER_MS, RETRY_AFTER_MIN_MS } from '../lib/sendProviders/errors';
 import type { SendWorkerOutcome } from './workerOutcome';
 

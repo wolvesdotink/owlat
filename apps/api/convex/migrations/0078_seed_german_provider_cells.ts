@@ -33,7 +33,7 @@ import {
 	deliverabilityCellKey,
 	type DestinationProviderKey,
 } from '@owlat/shared/deliverabilityRouting';
-import { extractOperationError } from '@owlat/shared';
+import { extractOperationError } from '@owlat/shared/operationError';
 import { internalMutation } from '../lib/writeFence';
 import { logInfo } from '../lib/runtimeLog';
 import { beginMigrationRun, readMigrationRun, recordMigrationPage } from '../lib/migrationLedger';

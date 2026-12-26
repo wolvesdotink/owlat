@@ -16,7 +16,7 @@
 
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import { resolveDestinationProvider } from './destinationProvider';
 import {
 	loadRouteStateCell,

@@ -12,7 +12,7 @@
  */
 
 import { getInboundChannelAdapter } from './inboundRegistry';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import type {
 	MtaWebhookEventType,
 	ValidatedMtaWebhookEvent,

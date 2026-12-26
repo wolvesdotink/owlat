@@ -1,6 +1,6 @@
 import { v, type ObjectType } from 'convex/values';
 import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive_mix';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import {
 	DESTINATION_PROVIDER_KEYS,
 	isActionableDeliverabilitySignalSource,

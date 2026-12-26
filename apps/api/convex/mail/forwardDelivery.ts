@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { v, type Infer } from 'convex/values';
 import { composeMessage, htmlToPlainText } from '@owlat/mail-message';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import type { ActionCtx } from '../_generated/server';

@@ -15,7 +15,7 @@
  * after it read the email.
  */
 
-import { isValidSlug } from '@owlat/shared';
+import { isValidSlug } from '@owlat/shared/utils/validation';
 import { dataVariableExamplesFault } from '@owlat/shared/dataVariableExamples';
 import type {
 	TransactionalEmail,

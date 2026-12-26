@@ -1,6 +1,6 @@
 import { type Infer, v } from 'convex/values';
 import { vOnCompleteArgs } from '@convex-dev/workpool';
-import { governedDeliveryDeadlineAt } from '@owlat/shared';
+import { governedDeliveryDeadlineAt } from '@owlat/shared/routingReentry';
 import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';

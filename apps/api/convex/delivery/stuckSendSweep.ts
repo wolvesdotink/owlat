@@ -1,5 +1,8 @@
 import { type Infer, v } from 'convex/values';
-import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS, governedDeliveryDeadlineAt } from '@owlat/shared';
+import {
+	GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
+	governedDeliveryDeadlineAt,
+} from '@owlat/shared/routingReentry';
 import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';

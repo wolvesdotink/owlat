@@ -7,7 +7,7 @@
  * names.
  */
 
-import { isValidSlug } from '@owlat/shared';
+import { isValidSlug } from '@owlat/shared/utils/validation';
 import {
 	dataVariableExamplesFault,
 	examplesForSchema,

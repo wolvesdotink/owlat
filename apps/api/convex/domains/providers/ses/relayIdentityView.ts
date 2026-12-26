@@ -22,7 +22,7 @@
  * derivation inside a query.
  */
 
-import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared';
+import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 import type { Doc } from '../../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../../_generated/server';
 import type { DnsRecord } from '../../domains';

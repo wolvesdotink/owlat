@@ -7,6 +7,7 @@
 import { zodSchema } from 'ai';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { MAX_INTERPRET_FACTS, MAX_INTERPRET_ITEMS, MAX_LATEST_LINES } from '../bounds';
 import {
 	actionsModelSchema,
 	actionsOutputSchema,
@@ -15,9 +16,6 @@ import {
 	interpretInputSchema,
 	interpretOutputSchema,
 	interpretOutputSchemaFor,
-	MAX_INTERPRET_FACTS,
-	MAX_INTERPRET_ITEMS,
-	MAX_LATEST_LINES,
 	type InterpretItemProposal,
 } from '../schema';
 

@@ -15,7 +15,7 @@ import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
 import { authedQuery, authedMutation } from '../lib/authedFunctions';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
-import { isValidDomain } from '@owlat/shared';
+import { isValidDomain } from '@owlat/shared/utils/validation';
 import { getOrThrow, throwAlreadyExists, throwInvalidInput } from '../_utils/errors';
 import { getOptional } from '../lib/env';
 import { recordAuditLog } from '../lib/auditLog';

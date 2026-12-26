@@ -14,7 +14,7 @@
  */
 
 import type { MutationCtx } from '../_generated/server';
-import { extractDomainOrNull } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
 import type {
 	DeliverabilityStream,
 	DestinationProviderKey,

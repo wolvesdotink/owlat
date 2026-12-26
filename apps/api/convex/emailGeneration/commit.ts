@@ -19,7 +19,8 @@
  */
 
 import { v, type Infer, type ObjectType } from 'convex/values';
-import { generateId, type EditorBlock } from '@owlat/shared';
+import { generateId } from '@owlat/shared/utils/id';
+import type { EditorBlock } from '@owlat/shared';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { getStoredFlags, resolveStoredFeatureFlags } from '../lib/featureFlags';

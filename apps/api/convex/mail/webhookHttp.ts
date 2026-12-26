@@ -21,7 +21,7 @@
  */
 
 import { v } from 'convex/values';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import { decodeJsonValue } from '@owlat/worker-protocol/decodeJson';
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';

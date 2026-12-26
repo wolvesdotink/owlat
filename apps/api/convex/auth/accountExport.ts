@@ -8,7 +8,7 @@ import {
 	serializeAccountExportPage,
 	type AccountExportManifest,
 	type SerializedAccountExportPage,
-} from '@owlat/shared';
+} from '@owlat/shared/accountExport';
 import { components, internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { ActionCtx } from '../_generated/server';

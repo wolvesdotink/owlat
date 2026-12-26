@@ -11,7 +11,7 @@
 import {
 	DELIVERABILITY_ALERT_RECIPIENT_LIMIT,
 	type DeliverabilityAlertAdminRecipient,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityAlerts';
 import { components } from '../_generated/api';
 import type { ActionCtx, QueryCtx } from '../_generated/server';
 

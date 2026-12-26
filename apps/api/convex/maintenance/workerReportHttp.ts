@@ -15,7 +15,7 @@ import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { logError } from '../lib/runtimeLog';
 import { getOptional } from '../lib/env';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import {
 	MTA_REQUEST_TOLERANCE_SECONDS,
 	readMtaSignatureHeaders,

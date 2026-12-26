@@ -12,7 +12,7 @@
 
 import { v } from 'convex/values';
 import { Resolver } from 'node:dns/promises';
-import { trySplitZone } from '@owlat/shared';
+import { trySplitZone } from '@owlat/shared/dnsZone';
 import { suggestSpfMerge, type SpfCoexistenceSuggestion } from '@owlat/shared/spf';
 import { internal } from '../_generated/api';
 import { authedAction } from '../lib/authedFunctions';

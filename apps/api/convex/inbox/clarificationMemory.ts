@@ -34,7 +34,7 @@ import { internalMutation } from '../lib/writeFence';
 import { adminQuery, authedMutation } from '../lib/authedFunctions';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { findContactByIdentifier } from '../contacts/resolution';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internalQuery, type MutationCtx, type QueryCtx } from '../_generated/server';
 import { normalizeQuestionKey, matchStandingAnswers } from './clarificationMemoryMatch';

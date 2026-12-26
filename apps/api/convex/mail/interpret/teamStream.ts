@@ -18,7 +18,7 @@
 import { v } from 'convex/values';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { publicQuery } from '../../lib/authedFunctions';
 import { isFeatureEnabled } from '../../lib/featureFlags';
 import { getBetterAuthSessionWithRole } from '../../lib/sessionOrganization';

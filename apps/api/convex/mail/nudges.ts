@@ -43,7 +43,7 @@
 
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { DAY_MS } from '../lib/constants';
 import { extractEmail } from '../lib/emailAddress';
 import { isThreadMuted } from '../lib/mailMute';

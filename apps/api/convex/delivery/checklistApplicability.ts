@@ -8,12 +8,12 @@
  * against, and can neither raise nor keep open a regression alert.
  */
 
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 import {
-	DELIVERABILITY_CHECKLIST,
 	deliverabilityCheckUnusedReason,
 	type DeliverabilityCheckId,
 	type DeliverabilitySendPaths,
-} from '@owlat/shared';
+} from '@owlat/shared/deliverabilityChecklist';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { messageTypeTransportKinds } from '../lib/sendProviders/capability';

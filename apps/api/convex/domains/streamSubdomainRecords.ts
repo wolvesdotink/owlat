@@ -48,7 +48,7 @@
  */
 
 import { zoneRelativeHost, type DnsName } from '@owlat/shared/dnsZone';
-import { GOVERNED_MESSAGE_TYPES } from '@owlat/shared';
+import { GOVERNED_MESSAGE_TYPES } from '@owlat/shared/routingDispatch';
 import { buildDmarcRecordValue, type DmarcPolicy } from './dmarc';
 import {
 	DEFAULT_SPF_QUALIFIER,

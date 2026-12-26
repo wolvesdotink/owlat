@@ -27,7 +27,8 @@ import type {
 	verificationResultValidator,
 	verificationResultsValidator,
 } from '../lib/convexValidators';
-import { emailDomain, extractDomainOrNull } from '@owlat/shared';
+import { emailDomain } from '@owlat/shared/spfAlignment';
+import { extractDomainOrNull } from '@owlat/shared/address';
 
 // Types derived from validators for DNS records
 export type DnsRecord = Infer<typeof dnsRecordValidator>;

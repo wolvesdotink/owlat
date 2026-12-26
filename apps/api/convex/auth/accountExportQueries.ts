@@ -1,7 +1,10 @@
 import { paginationOptsValidator } from 'convex/server';
 import { v } from 'convex/values';
 import { literalUnion } from '../lib/literalUnion';
-import { ACCOUNT_EXPORT_ORGANIZATION_RESOURCES, serializeAccountExportPage } from '@owlat/shared';
+import {
+	ACCOUNT_EXPORT_ORGANIZATION_RESOURCES,
+	serializeAccountExportPage,
+} from '@owlat/shared/accountExport';
 import { components } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import { internalQuery } from '../_generated/server';
@@ -15,6 +18,7 @@ import { throwNotFound } from '../_utils/errors';
 import { batchGet } from '../_utils/batchLoader';
 import { withStoredInlineBodies } from '../lib/messageBodyStore';
 import { isChatAttachment } from '../chat/attachmentAccess';
+import { cappedCount, EXPORT_COUNT_CAP } from './accountExportDecision';
 
 const organizationExportTableValidator = literalUnion(ACCOUNT_EXPORT_ORGANIZATION_RESOURCES);
 async function hasOrganizationExportAccess(
@@ -372,16 +376,8 @@ export const listDeliverabilityAlertRecipientStates = internalQuery({
  * counts are bounded by {@link EXPORT_COUNT_CAP}: past it the manifest says
  * "more than N" instead of pretending to a number it did not finish counting.
  */
-const EXPORT_COUNT_CAP = 2_000;
-
-async function boundedCount<T>(query: {
-	take: (n: number) => Promise<T[]>;
-}): Promise<{ count: number; isCapped: boolean }> {
-	const rows = await query.take(EXPORT_COUNT_CAP + 1);
-	return {
-		count: Math.min(rows.length, EXPORT_COUNT_CAP),
-		isCapped: rows.length > EXPORT_COUNT_CAP,
-	};
+async function boundedCount(query: { take: (n: number) => Promise<unknown[]> }) {
+	return cappedCount((await query.take(EXPORT_COUNT_CAP + 1)).length);
 }
 
 export const getPersonalExportCounts = internalQuery({

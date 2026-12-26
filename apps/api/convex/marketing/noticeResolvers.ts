@@ -11,7 +11,7 @@
  * Not a Convex function module.
  */
 
-import { DELIVERABILITY_CHECKLIST } from '@owlat/shared';
+import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistCatalog';
 import { DESTINATION_PROVIDER_KEYS } from '@owlat/shared/deliverabilityRouting';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';

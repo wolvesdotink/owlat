@@ -12,7 +12,7 @@
  */
 
 import { v } from 'convex/values';
-import { isValidDomain } from '@owlat/shared';
+import { isValidDomain } from '@owlat/shared/utils/validation';
 import { validatorDecoder } from '@owlat/worker-protocol/decodeJson';
 import { internal } from '../_generated/api';
 import { internalAction } from '../_generated/server';

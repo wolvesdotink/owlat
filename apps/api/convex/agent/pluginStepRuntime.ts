@@ -1,7 +1,7 @@
 import { truncateCodePoints } from '@owlat/shared/unicode';
 import type { PluginAgentStepInput } from '@owlat/plugin-kit';
 import { isSafeAgentLifecycleEdge, type AgentStepPlacement } from '@owlat/plugin-host';
-import { isPlainObject } from '@owlat/shared';
+import { isPlainObject } from '@owlat/shared/utils/guards';
 import type { Doc } from '../_generated/dataModel';
 import { encodePluginStorageValue } from '../plugins/storageJson';
 import { openInboundMessageBody } from '../lib/messageBodyInbound';

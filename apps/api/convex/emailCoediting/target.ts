@@ -11,7 +11,7 @@
  * `update` mutations.
  */
 
-import { generateId } from '@owlat/shared';
+import { generateId } from '@owlat/shared/utils/id';
 import type { CoeditDocument } from '@owlat/shared/coeditOps';
 import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';

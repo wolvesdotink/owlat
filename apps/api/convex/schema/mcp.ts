@@ -81,7 +81,3 @@ export const mcpTables = {
 		.index('by_decided_at', ['decidedAt'])
 		.index('by_user', ['userId']),
 };
-
-/** Wiped with the workspace and with the member: actions, then activity, then the clients. */
-export const MCP_TABLES = ['mcpPendingActions', 'mcpClientActivity', 'mcpClients'] as const;
-export type McpTable = (typeof MCP_TABLES)[number];

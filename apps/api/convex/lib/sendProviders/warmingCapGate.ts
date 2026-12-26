@@ -42,7 +42,8 @@ import { relayDomainVerified } from './relayDomainVerification';
 import type { ResolvedRoute } from './routing';
 import { OWN_ARM_TRANSPORT_KIND } from './strategies/adaptive_mix';
 import { isSendProviderKind, type SendProviderKind } from './types';
-import { extractDomainOrNull, extractOperationError } from '@owlat/shared';
+import { extractDomainOrNull } from '@owlat/shared/address';
+import { extractOperationError } from '@owlat/shared/operationError';
 import {
 	DESTINATION_PROVIDER_KEYS,
 	OWN_SHARE_CEILING,

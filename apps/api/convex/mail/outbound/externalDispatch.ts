@@ -9,7 +9,7 @@
 
 import { v } from 'convex/values';
 import { validatorDecoder } from '@owlat/worker-protocol/decodeJson';
-import { isRecord } from '@owlat/shared';
+import { isRecord } from '@owlat/shared/utils/guards';
 import type { ActionCtx } from '../../_generated/server';
 import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';

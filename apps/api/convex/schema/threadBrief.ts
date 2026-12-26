@@ -59,27 +59,6 @@ import {
 } from '../lib/validators/responsePlan';
 
 /**
- * The thread brief tables, children before parents: note reactions, the
- * correction log, plans, viewer state and activity before the items and facts
- * they point at, interpretations, their source snapshots and the brief row
- * last. The order the organization wipe deletes them in.
- */
-export const THREAD_BRIEF_TABLES = [
-	'noteReactions',
-	'threadItemCorrections',
-	'draftResponsePlans',
-	'threadViewerState',
-	'threadActivity',
-	'threadFacts',
-	'threadItems',
-	'messageInterpretations',
-	'interpretSources',
-	'threadBriefs',
-] as const;
-
-export type ThreadBriefTable = (typeof THREAD_BRIEF_TABLES)[number];
-
-/**
  * Thread brief: per-message interpretation folded into
  * per-thread items, facts and activity by a deterministic reducer
  * (`mail/interpret/reduce.ts`).
@@ -114,7 +93,7 @@ export const threadBriefTables = {
 		sourceKey: v.string(),
 		// Hash of the scoped, segmented content that was read.
 		contentRevision: v.string(),
-		// mail/interpret/schema.ts INTERPRET_EXTRACTOR_VERSION.
+		// mail/interpret/bounds.ts INTERPRET_EXTRACTOR_VERSION.
 		extractorVersion: v.number(),
 		mode: interpretModeValidator,
 		status: interpretationStatusValidator,
@@ -125,7 +104,7 @@ export const threadBriefTables = {
 		coverage: v.optional(interpretCoverageValidator),
 		// The validated model proposals plus `latest`, as JSON. Sealed.
 		payload: v.optional(v.string()),
-		// Shape version of `payload` (mail/interpret/schema.ts INTERPRET_PAYLOAD_VERSION).
+		// Shape version of `payload` (mail/interpret/bounds.ts INTERPRET_PAYLOAD_VERSION).
 		payloadVersion: v.optional(v.number()),
 		// Short machine reason for `failed` / `partial` (never mail text).
 		errorCode: v.optional(v.string()),

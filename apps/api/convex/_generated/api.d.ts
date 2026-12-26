@@ -1245,6 +1245,7 @@ import type * as lib_systemEmailRender from "../lib/systemEmailRender.js";
 import type * as lib_systemEmails from "../lib/systemEmails.js";
 import type * as lib_systemMailOutcome from "../lib/systemMailOutcome.js";
 import type * as lib_systemSender from "../lib/systemSender.js";
+import type * as lib_tableGroups from "../lib/tableGroups.js";
 import type * as lib_templateLanguageContent from "../lib/templateLanguageContent.js";
 import type * as lib_tenantTables from "../lib/tenantTables.js";
 import type * as lib_textPreview from "../lib/textPreview.js";
@@ -1555,6 +1556,7 @@ import type * as mail_interpret_arrivalHold from "../mail/interpret/arrivalHold.
 import type * as mail_interpret_arrivalRun from "../mail/interpret/arrivalRun.js";
 import type * as mail_interpret_backfill from "../mail/interpret/backfill.js";
 import type * as mail_interpret_backfillSources from "../mail/interpret/backfillSources.js";
+import type * as mail_interpret_bounds from "../mail/interpret/bounds.js";
 import type * as mail_interpret_brief from "../mail/interpret/brief.js";
 import type * as mail_interpret_briefOpen from "../mail/interpret/briefOpen.js";
 import type * as mail_interpret_briefProject from "../mail/interpret/briefProject.js";
@@ -3533,6 +3535,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/systemEmails": typeof lib_systemEmails;
 	"lib/systemMailOutcome": typeof lib_systemMailOutcome;
 	"lib/systemSender": typeof lib_systemSender;
+	"lib/tableGroups": typeof lib_tableGroups;
 	"lib/templateLanguageContent": typeof lib_templateLanguageContent;
 	"lib/tenantTables": typeof lib_tenantTables;
 	"lib/textPreview": typeof lib_textPreview;
@@ -3844,6 +3847,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/interpret/arrivalRun": typeof mail_interpret_arrivalRun;
 	"mail/interpret/backfill": typeof mail_interpret_backfill;
 	"mail/interpret/backfillSources": typeof mail_interpret_backfillSources;
+	"mail/interpret/bounds": typeof mail_interpret_bounds;
 	"mail/interpret/brief": typeof mail_interpret_brief;
 	"mail/interpret/briefOpen": typeof mail_interpret_briefOpen;
 	"mail/interpret/briefProject": typeof mail_interpret_briefProject;

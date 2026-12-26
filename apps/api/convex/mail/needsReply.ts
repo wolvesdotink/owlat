@@ -52,7 +52,7 @@ import { mailboxScope } from './mailbox/shared';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { type NeedsReplyHeaders } from './needsReplyHeuristic';
 import { mailboxOwnAddresses } from './identities';
-import { normalizeEmail } from '@owlat/shared';
+import { normalizeEmail } from '@owlat/shared/address';
 import { needsReplyResultFields } from '../schema/mailThreads';
 import type { needsReplyClarificationValidator } from '../lib/validators/clarification';
 import { isFencedThread, withoutModelClarification } from './interpret/staleFence';
