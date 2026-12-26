@@ -9,7 +9,8 @@ import {
 	createTestContact,
 	createTestEmailTemplate,
 } from './factories';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
+import type { GmailPromotion } from '../lib/validators/campaigns';
 
 vi.mock('../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../lib/sessionOrganization');
@@ -321,5 +322,172 @@ describe('campaigns.getWithRelations', () => {
 
 		expect(campaign?.emailTemplate?.htmlContent).toBe('<p>shown</p>');
 		expect(JSON.stringify(campaign)).not.toContain('unshown');
+	});
+});
+
+// ============ Gmail promotion ============
+
+describe('campaigns.gmailPromotion', () => {
+	const START = Date.UTC(2027, 2, 1, 8);
+	const END = Date.UTC(2027, 2, 8, 22);
+	const OFFER = { description: '20% off', discountCode: 'SAVE20', timeZone: 'Europe/Berlin' };
+
+	async function setup(image: Partial<Doc<'mediaAssets'>> = {}) {
+		const t = convexTest(schema, modules);
+		const ids = await t.run(async (ctx) => {
+			const storageId = await ctx.storage.store(new Blob(['x']));
+			const asset = {
+				storageId,
+				filename: 'sale.png',
+				mimeType: 'image/png',
+				fileSize: 1,
+				url: 'https://files.example.com/sale',
+				width: 1200,
+				height: 628,
+				uploadedBy: 'test-user',
+				createdAt: 1,
+				updatedAt: 1,
+			};
+			return {
+				campaignId: await ctx.db.insert('campaigns', createTestCampaign({ status: 'draft' })),
+				mediaAssetId: await ctx.db.insert('mediaAssets', { ...asset, ...image }),
+				logoId: await ctx.db.insert('mediaAssets', {
+					...asset,
+					url: 'https://files.example.com/logo',
+					height: 1200,
+				}),
+			};
+		});
+		return { t, ...ids };
+	}
+	type Setup = Awaited<ReturnType<typeof setup>>;
+
+	const save = ({ t, campaignId }: Setup, promotion: GmailPromotion | null) =>
+		t.mutation(api.campaigns.gmailPromotion.update, { campaignId, promotion });
+	const stored = ({ t, campaignId }: Setup) =>
+		t.run(async (ctx) => (await ctx.db.get(campaignId))?.gmailPromotion ?? null);
+	/** What the head markup says, or null without one. */
+	const annotations = async ({ t, campaignId }: Setup) => {
+		const markup = await t.query(internal.campaigns.gmailPromotion.getMarkup, { campaignId });
+		return markup && JSON.parse(markup.replace(/^<script[^>]*>|<\/script>$/g, ''));
+	};
+
+	it('stores the trimmed fields and writes them as Google documents', async () => {
+		const s = await setup();
+		await s.t.run(async (ctx) => {
+			await ctx.db.insert('instanceSettings', {
+				createdAt: 1,
+				brandKit: { logoMediaAssetId: s.logoId },
+			});
+		});
+		await save(s, {
+			...OFFER,
+			description: '  20%  off ',
+			startsAt: START,
+			endsAt: END,
+			image: { mediaAssetId: s.mediaAssetId, link: ' https://example.com/sale ' },
+		});
+		expect(await stored(s)).toEqual({
+			...OFFER,
+			startsAt: START,
+			endsAt: END,
+			image: { mediaAssetId: s.mediaAssetId, link: 'https://example.com/sale' },
+		});
+		const context = { '@context': 'http://schema.org/' };
+		expect(await annotations(s)).toEqual([
+			{ ...context, '@type': 'Organization', logo: 'https://files.example.com/logo' },
+			{
+				...context,
+				'@type': 'DiscountOffer',
+				description: '20% off',
+				discountCode: 'SAVE20',
+				availabilityStarts: '2027-03-01T09:00:00+01:00',
+				availabilityEnds: '2027-03-08T23:00:00+01:00',
+			},
+			{
+				...context,
+				'@type': 'PromotionCard',
+				image: 'https://files.example.com/sale',
+				url: 'https://example.com/sale',
+			},
+		]);
+	});
+
+	it('uses the email copy of a picture some mail apps do not show', async () => {
+		const s = await setup({ mimeType: 'image/webp' });
+		const promotion = {
+			timeZone: 'UTC',
+			image: { mediaAssetId: s.mediaAssetId, link: 'https://example.com' },
+		};
+		await expect(save(s, promotion)).rejects.toThrow(/PNG or JPEG/);
+		await s.t.run(async (ctx) => {
+			const { storageId } = (await ctx.db.get(s.mediaAssetId))!;
+			await ctx.db.patch(s.mediaAssetId, {
+				emailCopy: {
+					storageId,
+					url: 'https://files.example.com/copy',
+					mimeType: 'image/png',
+					fileSize: 1,
+					width: 600,
+					height: 314,
+				},
+			});
+		});
+		await save(s, promotion);
+		expect(await annotations(s)).toMatchObject([{ image: 'https://files.example.com/copy' }]);
+	});
+
+	it('is gone from the row and the mail once cleared', async () => {
+		const s = await setup();
+		await save(s, OFFER);
+		await save(s, null);
+		expect(await stored(s)).toBeNull();
+		expect(await annotations(s)).toBeNull();
+	});
+
+	it('goes with a duplicate', async () => {
+		const s = await setup();
+		await save(s, OFFER);
+		const copyId = await s.t.mutation(api.campaigns.campaigns.duplicate, {
+			campaignId: s.campaignId,
+		});
+		expect(await stored({ ...s, campaignId: copyId })).toEqual(OFFER);
+	});
+
+	it('refuses what Gmail would ignore, and says what is wrong', async () => {
+		const s = await setup({ height: 675 });
+		await expect(save(s, { timeZone: 'UTC' })).rejects.toThrow(/Add a discount/);
+		await expect(save(s, { ...OFFER, description: '{{offer}} off' })).rejects.toThrow(
+			/cannot contain \{\{variables\}\}/
+		);
+		await expect(save(s, { ...OFFER, startsAt: END, endsAt: START })).rejects.toThrow(
+			/must end after it starts/
+		);
+		await expect(save(s, { ...OFFER, timeZone: 'Mars/Olympus' })).rejects.toThrow(/time zone/);
+		const image = { mediaAssetId: s.mediaAssetId, link: 'https://example.com' };
+		await expect(save(s, { ...OFFER, image })).rejects.toThrow(/1\.91/);
+		await s.t.run(async (ctx) => ctx.db.delete(s.mediaAssetId));
+		await expect(save(s, { ...OFFER, image })).rejects.toThrow(/not in the media library/);
+		expect(await stored(s)).toBeNull();
+	});
+
+	it('leaves out a picture deleted later and keeps the offer', async () => {
+		const s = await setup();
+		const image = { mediaAssetId: s.mediaAssetId, link: 'https://example.com' };
+		await save(s, { ...OFFER, image });
+		await s.t.run(async (ctx) => ctx.db.delete(s.mediaAssetId));
+		expect((await annotations(s)).map((entry: { '@type': string }) => entry['@type'])).toEqual([
+			'DiscountOffer',
+		]);
+		await s.t.run(async (ctx) =>
+			ctx.db.patch(s.campaignId, { gmailPromotion: { timeZone: 'UTC', image } })
+		);
+		expect(await annotations(s)).toBeNull();
+	});
+
+	it('cannot change once the campaign is scheduled', async () => {
+		const s = await setup();
+		await s.t.run(async (ctx) => ctx.db.patch(s.campaignId, { status: 'scheduled' }));
+		await expect(save(s, OFFER)).rejects.toThrow(/not in draft/);
 	});
 });

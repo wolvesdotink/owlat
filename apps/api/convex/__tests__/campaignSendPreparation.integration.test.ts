@@ -180,6 +180,43 @@ describe('startCampaignSend preparation — a clean verdict', () => {
 	});
 });
 
+describe('startCampaignSend preparation — a Gmail promotion', () => {
+	it('is scanned as the text and the link readers see', async () => {
+		const t = convexTest(schema, modules);
+		const seeded = await seed(t);
+		await t.run(async (ctx) => {
+			const storageId = await ctx.storage.store(new Blob(['x']));
+			const mediaAssetId = await ctx.db.insert('mediaAssets', {
+				storageId,
+				filename: 'sale.png',
+				mimeType: 'image/png',
+				fileSize: 1,
+				url: 'https://files.example.com/sale',
+				uploadedBy: 'test-user',
+				createdAt: 1,
+				updatedAt: 1,
+			});
+			await ctx.db.patch(seeded.campaignId, {
+				gmailPromotion: {
+					description: '<20% off>',
+					discountCode: 'SAVE20',
+					timeZone: 'UTC',
+					image: { mediaAssetId, link: 'https://example.com/?a=1&b=2' },
+				},
+			});
+		});
+		(mockedScanContent as Mock).mockClear();
+
+		const result = await start(t, seeded.campaignId);
+
+		expect(result.skipped ?? false).toBe(false);
+		expect((mockedScanContent as Mock).mock.calls[0]?.[1]).toBe(
+			'<p>&lt;20% off&gt; SAVE20</p><a href="https://example.com/?a=1&amp;b=2"></a><p>Body for {{firstName}}</p>'
+		);
+		expect((await prepared(t, seeded)).jobs).toHaveLength(1);
+	});
+});
+
 describe('startCampaignSend preparation — a non-clean verdict', () => {
 	it('blocked, from sending: draft with the reason, a scan row, and nothing prepared', async () => {
 		(mockedScanContent as Mock).mockReturnValueOnce(BLOCKED_VERDICT);

@@ -23,6 +23,10 @@ const CampaignsTestEmailModal = defineAsyncComponent({
 	loader: () => import('~/components/campaigns/TestEmailModal.vue'),
 	suspensible: false,
 });
+const GmailPromotionCard = defineAsyncComponent({
+	loader: () => import('~/components/campaigns/GmailPromotionCard.vue'),
+	suspensible: false,
+});
 
 useHead({ title: () => t('dashboard.campaigns.detail.edit.pageTitle') });
 
@@ -371,6 +375,12 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 							/>
 						</div>
 					</div>
+
+					<GmailPromotionCard
+						:campaign-id="campaignId"
+						:start-at="scheduledStartAt"
+						:disabled="isScheduled"
+					/>
 
 					<CampaignScheduleCard
 						v-model:scheduled-date="scheduledDate"

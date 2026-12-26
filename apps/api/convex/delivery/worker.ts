@@ -312,6 +312,7 @@ export function buildComposeInput(envelopeInput: WorkerEnvelopeInput): ComposeIn
 		preferenceUrl: footer?.preferenceUrl,
 		footerLanguage: envelopeInput.footerLanguage,
 		senderAddress: envelopeInput.senderAddress,
+		gmailPromotionMarkup: envelopeInput.gmailPromotionMarkup,
 		listUnsubscribeHeader,
 		// RFC 2919 List-Id — the orchestrator pre-builds it from the topic +
 		// sending domain (`getListIdHeader`) and threads it through the envelope.

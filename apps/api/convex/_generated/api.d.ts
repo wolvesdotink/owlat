@@ -276,6 +276,7 @@ import type * as campaigns_capacityPlan from "../campaigns/capacityPlan.js";
 import type * as campaigns_capacityPreflight from "../campaigns/capacityPreflight.js";
 import type * as campaigns_deletion from "../campaigns/deletion.js";
 import type * as campaigns_engagementPasses from "../campaigns/engagementPasses.js";
+import type * as campaigns_gmailPromotion from "../campaigns/gmailPromotion.js";
 import type * as campaigns_guards from "../campaigns/guards.js";
 import type * as campaigns_hopPage from "../campaigns/hopPage.js";
 import type * as campaigns_inUse from "../campaigns/inUse.js";
@@ -2510,6 +2511,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/capacityPreflight": typeof campaigns_capacityPreflight;
 	"campaigns/deletion": typeof campaigns_deletion;
 	"campaigns/engagementPasses": typeof campaigns_engagementPasses;
+	"campaigns/gmailPromotion": typeof campaigns_gmailPromotion;
 	"campaigns/guards": typeof campaigns_guards;
 	"campaigns/hopPage": typeof campaigns_hopPage;
 	"campaigns/inUse": typeof campaigns_inUse;

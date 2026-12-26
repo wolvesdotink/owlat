@@ -142,3 +142,20 @@ export const engagementPassValidator = v.union(
 	v.literal('low'),
 	v.literal('everyone')
 );
+
+/**
+ * The offer a campaign shows on its preview in Gmail's Promotions tab
+ * (`campaigns/gmailPromotion.ts`). The picture is kept as the library file and
+ * looked up when the campaign goes out.
+ */
+export const gmailPromotionValidator = v.object({
+	description: v.optional(v.string()),
+	discountCode: v.optional(v.string()),
+	startsAt: v.optional(v.number()),
+	endsAt: v.optional(v.number()),
+	/** IANA zone the dates were entered in: Gmail gets them with its offset. */
+	timeZone: v.string(),
+	image: v.optional(v.object({ mediaAssetId: v.id('mediaAssets'), link: v.string() })),
+});
+
+export type GmailPromotion = Infer<typeof gmailPromotionValidator>;

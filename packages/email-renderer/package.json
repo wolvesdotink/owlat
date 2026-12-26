@@ -36,6 +36,10 @@
 			"types": "./src/simulators/simulate.ts",
 			"import": "./src/simulators/simulate.ts"
 		},
+		"./gmail-annotations": {
+			"types": "./src/gmailAnnotations.ts",
+			"import": "./src/gmailAnnotations.ts"
+		},
 		"./sanitize": {
 			"types": "./src/sanitize.ts",
 			"import": "./src/sanitize.ts"

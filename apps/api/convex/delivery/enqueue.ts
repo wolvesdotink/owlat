@@ -84,6 +84,8 @@ export const campaignEnqueueEnvelopeFields = {
 	// (`sendComposition/footer.ts`).
 	footerLanguage: v.optional(v.string()),
 	senderAddress: v.optional(v.string()),
+	// The campaign's Gmail promotion as markup for the document head.
+	gmailPromotionMarkup: v.optional(v.string()),
 	// A/B arm this page belongs to. Only used to key the seed-probe set: the
 	// two arms are different messages and each deserves its own reading.
 	abVariant: v.optional(abVariantValidator),
@@ -185,6 +187,9 @@ export const enqueueCampaignEmails = internalMutation({
 				listId: args.listId,
 				...(args.footerLanguage !== undefined ? { footerLanguage: args.footerLanguage } : {}),
 				...(args.senderAddress !== undefined ? { senderAddress: args.senderAddress } : {}),
+				...(args.gmailPromotionMarkup !== undefined
+					? { gmailPromotionMarkup: args.gmailPromotionMarkup }
+					: {}),
 				...(engagementScore !== undefined ? { engagementScore } : {}),
 			};
 			probeBaseEnvelope ??= envelopeInput;
