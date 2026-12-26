@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 34 since nested surfaces take their dark colours', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(34);
+	it('is 35 since inline styles with !important have a copy without it', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(35);
 	});
 });
 

@@ -41,6 +41,24 @@ const SKIP_INLINE_PROPS = new Set([
 	'transition',
 ]);
 
+const IMPORTANT = /\s*!\s*important\s*$/i;
+
+/**
+ * Declarations in the order a style attribute needs them. GMX, WEB.DE and
+ * Orange drop a declaration with `!important`, and Outlook on Windows ignores
+ * one in a style attribute, so each comes after a copy without it. They go
+ * last, where the copies win over the declarations `!important` outranks.
+ */
+const withPlainCopies = (declarations: Declaration[]): Declaration[] => [
+	...declarations.filter(({ text }) => !IMPORTANT.test(text)),
+	...declarations
+		.filter(({ text }) => IMPORTANT.test(text))
+		.flatMap(({ text, prop }) => [
+			{ text: text.replace(IMPORTANT, ''), prop },
+			{ text, prop },
+		]),
+];
+
 /**
  * Annotation comments an author can put before a rule:
  * - `/* @inline *\/` before a rule: force-inline that rule even if it has complex selectors
@@ -271,13 +289,15 @@ export const inlineCss = (html: string): string => {
 		const key = [tagName.toLowerCase(), ...classNames].join(' ');
 		const known = declarationsByElement.get(key);
 		if (known) return known;
-		const declarations = rules
-			.filter((rule) => rule.declarations && matchesSelector(tagName, classNames, rule.selector))
-			.flatMap((rule) => rule.declarations.split(';'))
-			// The declarations go into a double-quoted `style` attribute.
-			.map((declaration) => declaration.replace(/"/g, '&quot;'))
-			.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
-			.filter((declaration) => declaration.prop);
+		const declarations = withPlainCopies(
+			rules
+				.filter((rule) => rule.declarations && matchesSelector(tagName, classNames, rule.selector))
+				.flatMap((rule) => rule.declarations.split(';'))
+				// The declarations go into a double-quoted `style` attribute.
+				.map((declaration) => declaration.replace(/"/g, '&quot;'))
+				.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
+				.filter((declaration) => declaration.prop)
+		);
 		declarationsByElement.set(key, declarations);
 		return declarations;
 	};

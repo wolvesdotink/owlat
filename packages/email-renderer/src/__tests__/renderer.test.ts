@@ -440,7 +440,7 @@ describe('container block', () => {
 		// The reset in the style block is `!important`; only an inline
 		// `!important` outranks it.
 		expect(renderEmailHtml([rounded(16)])).toContain(
-			'border:1px solid #cccccc;border-radius:16px;border-collapse:separate!important;'
+			'border:1px solid #cccccc;border-radius:16px;border-collapse:separate;border-collapse:separate!important;'
 		);
 		expect(renderEmailHtml([rounded(0)])).not.toContain('border-collapse:separate');
 	});
@@ -465,7 +465,7 @@ describe('section border radius', () => {
 
 	it('keeps separate borders on a rounded section table', () => {
 		expect(renderEmailHtml([bordered(16)])).toContain(
-			'border:1px solid #cccccc;border-radius:16px;border-collapse:separate!important'
+			'border:1px solid #cccccc;border-radius:16px;border-collapse:separate;border-collapse:separate!important'
 		);
 	});
 
@@ -703,7 +703,7 @@ describe('nested item spacing and background', () => {
 			)
 		);
 		expect(html).toContain(
-			'style="background-color:#bfdbfe;border:1px solid #1d4ed8;border-radius:6px;border-collapse:separate!important"><tr><td style="padding:4px 12px 4px 12px;font-size:16px'
+			'style="background-color:#bfdbfe;border:1px solid #1d4ed8;border-radius:6px;border-collapse:separate;border-collapse:separate!important"><tr><td style="padding:4px 12px 4px 12px;font-size:16px'
 		);
 	});
 

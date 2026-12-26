@@ -79,6 +79,17 @@ describe('CSS Inliner', () => {
 		]);
 	});
 
+	it('writes a copy without `!important` for clients that drop such declarations', () => {
+		const styleOf = (css: string, attributes = ''): string | undefined =>
+			/<p[^>]* style="([^"]*)"/.exec(inlineCss(`<style>${css}</style><p${attributes}>a</p>`))?.[1];
+		expect(styleOf('p{color:red !important}')).toBe('color:red;color:red !important');
+		// Where it outranks a later rule, so does its copy.
+		expect(styleOf('p{color:red!important;margin:0}.a{color:blue}', ' class="a"')).toBe(
+			'margin:0;color:blue;color:red;color:red!important'
+		);
+		expect(styleOf('p{color:red!important}', ' style="color:blue"')).toBe('color:blue');
+	});
+
 	it('should handle html with no style tag', () => {
 		const html = '<div class="foo">Hello</div>';
 		const result = inlineCss(html);

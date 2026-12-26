@@ -133,9 +133,10 @@ export const getBlockDataAttrs = (block: Pick<EditorBlock, 'id'>): string => {
 /**
  * A collapsed table border ignores `border-radius`, so a table that carries a
  * radius opts out of the `border-collapse:collapse!important` reset in
- * `styles.ts`. Only an inline `!important` outranks that rule.
+ * `styles.ts`. Only an inline `!important` outranks that rule. The first copy
+ * is for clients that drop declarations with `!important`.
  */
-export const SEPARATE_BORDERS = 'border-collapse:separate!important';
+export const SEPARATE_BORDERS = 'border-collapse:separate;border-collapse:separate!important';
 
 /**
  * Wraps block content in a section table with padding, background, and border.
