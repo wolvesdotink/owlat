@@ -171,7 +171,7 @@ export function withEnvelopeBcc(raw: Buffer, recipients: string[]): Buffer {
 	for (const line of lines) {
 		const header = /^(?:to|cc|bcc)[ \t]*:(.*)$/i.exec(line);
 		for (const match of header?.[1]?.matchAll(HEADER_ADDRESS) ?? []) {
-			named.add(match[0].toLowerCase());
+			named.add(idnNormalizeAddress(match[0]).toLowerCase());
 		}
 	}
 	const missing: string[] = [];

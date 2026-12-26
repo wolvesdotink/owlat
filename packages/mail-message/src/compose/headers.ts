@@ -340,9 +340,7 @@ const PHRASE_SPECIALS = /[()<>[\]:;@\\,."]/;
  * reads as two mailboxes; otherwise the bare atom-run is returned verbatim.
  */
 function quotedPhrase(phrase: string): string {
-	if (phrase.length >= 2 && phrase.startsWith('"') && phrase.endsWith('"')) {
-		return phrase;
-	}
+	if (/^"(?:[^"\\]|\\.)*"$/.test(phrase)) return phrase;
 	if (PHRASE_SPECIALS.test(phrase)) {
 		return `"${phrase.replace(/([\\"])/g, '\\$1')}"`;
 	}

@@ -198,9 +198,12 @@ function hasNonAsciiAddress(options: EnvelopeOptions): boolean {
 
 /** Whether the message header, up to its first blank line, holds a non-ASCII byte. */
 function hasNonAsciiHeader(data: Buffer | string): boolean {
-	const end = data.indexOf('\r\n\r\n');
-	if (typeof data === 'string') return NON_ASCII.test(end === -1 ? data : data.slice(0, end));
-	return !isAscii(end === -1 ? data : data.subarray(0, end));
+	// The body writer accepts bare LF line ends, so the blank line may be one too.
+	const ends = [data.indexOf('\r\n\r\n'), data.indexOf('\n\n')].filter((at) => at !== -1);
+	const end = ends.length === 0 ? data.length : Math.min(...ends);
+	return typeof data === 'string'
+		? NON_ASCII.test(data.slice(0, end))
+		: !isAscii(data.subarray(0, end));
 }
 
 function shouldPipeline(mode: PipeliningMode | undefined, advertised: boolean): boolean {

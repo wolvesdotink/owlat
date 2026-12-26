@@ -19,7 +19,12 @@ import {
 	quotedPrintableEncode,
 	type MimeNode,
 } from '@owlat/mail-message';
-import { encodeHeaderValue, encodeWords } from '@owlat/mail-message/compose/headers';
+import {
+	encodeHeaderValue,
+	encodeWords,
+	foldMsgIdList,
+	idnNormalizeAddress,
+} from '@owlat/mail-message/compose/headers';
 import { bodyLeafKind, MAX_MIME_PARTS } from '@owlat/mail-message/parse/body';
 import { decodeCharset } from '@owlat/mail-message/parse/charset';
 import {
@@ -52,6 +57,8 @@ const MAX_READABLE_BODY_BYTES = 1024 * 1024;
 const WITHHELD_FIELD = /^(?:bcc|resent-bcc|return-path|sender|cfbl-.*|x-owlat-.*)$/;
 
 const ADDRESS_FIELD = /^(?:from|to|cc|reply-to|disposition-notification-to|resent-.*)$/;
+
+const MESSAGE_ID_FIELD = /^(?:(?:resent-)?message-id|in-reply-to|references|content-id)$/;
 
 /** Fields whose parameters may hold a file name. */
 const PARAMETER_FIELD = /^content-(?:type|disposition)$/;
@@ -145,6 +152,13 @@ function outgoingField(field: string): { name: string; value: string; line: stri
 	if (WITHHELD_FIELD.test(name)) return [];
 	const value = name === 'from' ? withQuotedName(original) : original;
 	if (!NON_ASCII.test(value)) return [{ name, value, line: `${label}:${value}` }];
+	if (MESSAGE_ID_FIELD.test(name)) {
+		// An id has no encoded form: its domain goes out in punycode, and one that is
+		// still not ASCII is left out.
+		const ids = (headerBytesToText(value).match(/<[^<>]*>/g) ?? []).map(idnNormalizeAddress);
+		const kept = foldMsgIdList(ids.join(' '), label.length + 2);
+		return kept ? [{ name, value: kept, line: `${label}: ${kept}` }] : [];
+	}
 	const encoded = ADDRESS_FIELD.test(name)
 		? encodeNames(value)
 		: PARAMETER_FIELD.test(name)
@@ -181,7 +195,14 @@ function encodeParameters(value: string): string {
 			/([^\s;="*]+)=("(?:[^"\\]|\\[^])*"|[^\s;"]+)/g,
 			(parameter: string, attribute: string, quoted: string) => {
 				if (!NON_ASCII.test(quoted)) return parameter;
-				const text = quoted.replace(/^"|"$/g, '').replace(/\\([^])/g, '$1');
+				// The client wrote the RFC 2231 form as well, which readers prefer.
+				if (value.toLowerCase().includes(`${attribute.toLowerCase()}*`)) {
+					return parameter.replace(/[\x80-\xff]+/g, '_');
+				}
+				const text = quoted
+					.replace(/^"|"$/g, '')
+					.replace(/\r\n(?=[ \t])/g, '')
+					.replace(/\\([^])/g, '$1');
 				return `${attribute}*=UTF-8''${percentEncode(Buffer.from(headerBytesToText(text)))}`;
 			}
 		)

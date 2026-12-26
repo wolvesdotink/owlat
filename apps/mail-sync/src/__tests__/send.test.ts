@@ -721,6 +721,8 @@ describe('sendViaGraph', () => {
 	it('compares and writes internationalized domains in punycode', () => {
 		const raw = Buffer.from('To: a@xn--mller-kva.example\r\n\r\nhi');
 		expect(withEnvelopeBcc(raw, ['a@müller.example'])).toBe(raw);
+		const unicode = Buffer.from('To: a@müller.example\r\n\r\nhi');
+		expect(withEnvelopeBcc(unicode, ['a@müller.example'])).toBe(unicode);
 		expect(withEnvelopeBcc(raw, ['b@müller.example']).toString()).toBe(
 			`Bcc: b@xn--mller-kva.example\r\n${raw.toString()}`
 		);

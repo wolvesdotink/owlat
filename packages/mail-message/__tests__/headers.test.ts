@@ -113,6 +113,9 @@ describe('encodeAddressHeader (RFC 5322 §3.4, RFC 2047 §5)', () => {
 		expect(encodeAddressHeader(['"Acme, Inc." <a@example.com>'])).toBe(
 			'"Acme, Inc." <a@example.com>'
 		);
+		expect(encodeAddressHeader(['"Acme", "Inc." <a@example.com>'])).toBe(
+			'"\\"Acme\\", \\"Inc.\\"" <a@example.com>'
+		);
 		expect(encodeAddressHeader(['Acme Team <a@example.com>'])).toBe('Acme Team <a@example.com>');
 	});
 

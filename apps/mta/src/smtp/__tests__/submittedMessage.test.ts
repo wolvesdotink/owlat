@@ -148,6 +148,31 @@ describe('prepareSubmittedMessage', () => {
 		expect(out).toContain("filename*=UTF-8''%C3%9Cbersicht.pdf");
 	});
 
+	it('never writes a message id as an encoded word', () => {
+		const fieldsOf = (fields: string) =>
+			sent(`From: a@example.com\r\nTo: b@example.org\r\nDate: x\r\n${fields}\r\n`);
+		const kept = fieldsOf(
+			'Message-ID: <1@müller.example>\r\nReferences: <ü@example.com>\r\n <2@müller.example>\r\n' +
+				'In-Reply-To: <ü@example.com>\r\nContent-ID: <3@müller.example>\r\n'
+		);
+		expect(kept).toContain('\r\nMessage-ID: <1@xn--mller-kva.example>\r\n');
+		expect(kept).toContain('\r\nReferences: <2@xn--mller-kva.example>\r\n');
+		expect(kept).toContain('\r\nContent-ID: <3@xn--mller-kva.example>\r\n');
+		expect(kept).not.toContain('In-Reply-To');
+		expect(fieldsOf('Message-ID: <ü@example.com>\r\n')).toContain('Message-ID: <abc@example.com>');
+	});
+
+	it('writes a folded file name once', () => {
+		const disposition = (parameters: string) =>
+			sent(`${HEAD}Content-Disposition: attachment; ${parameters}\r\n\r\nx`);
+		expect(disposition('filename="Jörgs\r\n Akte.pdf"')).toContain(
+			"filename*=UTF-8''J%C3%B6rgs%20Akte.pdf\r\n"
+		);
+		expect(disposition(`filename="Ü.pdf"; filename*=UTF-8''%C3%9C.pdf`)).toContain(
+			`filename="_.pdf"; filename*=UTF-8''%C3%9C.pdf\r\n`
+		);
+	});
+
 	it('keeps every address of a long list with 8-bit names', () => {
 		const names = Array.from({ length: 2000 }, (_, i) => `"Jörg \\"${i}\\"" Ä <r${i}@example.org>`);
 		const out = sent(`${HEAD}Cc: ${names.join(',\r\n ')}, plain@example.org\r\n\r\n`);

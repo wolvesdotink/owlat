@@ -302,6 +302,13 @@ describe('fail-closed when SMTPUTF8 is NOT advertised', () => {
 			to: ['rcpt@example.net'],
 			data: `${MESSAGE} Grüße`,
 		});
+		expect(
+			envelopeRequiresSmtpUtf8({
+				from: 'a@example.com',
+				to: [],
+				data: 'Subject: s\n\nGrüße\r\n\r\n',
+			})
+		).toBe(false);
 		conn.close();
 		expect(result.response.code).toBe(250);
 		expect(received(peer.chunks)).not.toContain('SMTPUTF8');
