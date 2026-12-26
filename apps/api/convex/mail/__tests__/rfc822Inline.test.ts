@@ -1,5 +1,5 @@
 /**
- * buildRfc822 inline-image (multipart/related) coverage.
+ * composeDraft inline-image (multipart/related) coverage.
  *
  * The Postbox Simple composer embeds pasted/dropped images in the body as
  * `cid:` references and uploads their bytes as INLINE draft attachments
@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildRfc822, type DraftRow } from '../rfc822';
+import { composeDraft, type DraftRow } from '../rfc822';
 
 function makeDraft(overrides: Partial<DraftRow> = {}): DraftRow {
 	return {
@@ -31,9 +31,14 @@ function makeDraft(overrides: Partial<DraftRow> = {}): DraftRow {
 
 const PNG = Buffer.from('\x89PNG\r\n\x1a\n_fake_png_bytes_', 'latin1');
 
-describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
+/** The media type of every part in document order, multiparts included. */
+function mediaTypes(eml: string): string[] {
+	return [...eml.matchAll(/^Content-Type: ([^;\r]+(?:; type="[^"]+")?)/gm)].map((m) => m[1]!);
+}
+
+describe('composeDraft inline images (multipart/related, RFC 2387)', () => {
 	it('emits a multipart/related with the inline part carrying a matching Content-ID', () => {
-		const { raw } = buildRfc822(
+		const raw = composeDraft(
 			makeDraft(),
 			[
 				{
@@ -44,13 +49,19 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 					data: PNG,
 				},
 			],
-			'<id@owlat.test>',
-			undefined,
-			undefined
+			{ messageId: '<id@owlat.test>' }
 		);
 		const eml = raw.toString('utf-8');
 
-		expect(eml).toContain('Content-Type: multipart/related; type="multipart/alternative"');
+		// A client that shows the text part must not be offered the image with it, so
+		// the related part holds the HTML and its images only.
+		expect(mediaTypes(eml)).toEqual([
+			'multipart/alternative',
+			'text/plain',
+			'multipart/related; type="text/html"',
+			'text/html',
+			'image/png',
+		]);
 		expect(eml).toContain('Content-ID: <pic-1>');
 		expect(eml).toContain('Content-Disposition: inline; filename="pic.png"');
 		// The body still references the image by cid.
@@ -62,7 +73,7 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 	});
 
 	it('nests the related body inside multipart/mixed when a file attachment is also present', () => {
-		const { raw } = buildRfc822(
+		const raw = composeDraft(
 			makeDraft(),
 			[
 				{
@@ -79,30 +90,30 @@ describe('buildRfc822 inline images (multipart/related, RFC 2387)', () => {
 					data: Buffer.from('%PDF-1.4'),
 				},
 			],
-			'<id@owlat.test>',
-			undefined,
-			undefined
+			{ messageId: '<id@owlat.test>' }
 		);
 		const eml = raw.toString('utf-8');
 
-		expect(eml).toContain('Content-Type: multipart/mixed');
-		expect(eml).toContain('Content-Type: multipart/related');
 		// The related (with the inline image) comes before the attached file part.
-		expect(eml.indexOf('multipart/related')).toBeLessThan(
-			eml.indexOf('Content-Disposition: attachment')
-		);
+		expect(mediaTypes(eml)).toEqual([
+			'multipart/mixed',
+			'multipart/alternative',
+			'text/plain',
+			'multipart/related; type="text/html"',
+			'text/html',
+			'image/png',
+			'application/pdf',
+		]);
 		expect(eml).toContain('Content-Disposition: inline; filename="pic.png"');
 		expect(eml).toContain('Content-Disposition: attachment; filename="report.pdf"');
 		expect(eml).toContain('Content-ID: <pic-1>');
 	});
 
 	it('treats an inline part with no Content-ID as an ordinary attachment (no related wrapper)', () => {
-		const { raw } = buildRfc822(
+		const raw = composeDraft(
 			makeDraft({ bodyHtml: '<p>hi</p>', bodyText: 'hi' }),
 			[{ filename: 'x.png', contentType: 'image/png', isInline: true, data: PNG }],
-			'<id@owlat.test>',
-			undefined,
-			undefined
+			{ messageId: '<id@owlat.test>' }
 		);
 		const eml = raw.toString('utf-8');
 		expect(eml).not.toContain('multipart/related');

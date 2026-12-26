@@ -277,7 +277,7 @@ describe('assertStateIs', () => {
 
 describe('dedupedRecipients', () => {
 	it('keeps Bcc in the transport recipient set even though it is hidden from headers (audit PR-52)', () => {
-		// buildRfc822 suppresses Bcc from the header block (RFC 5322 §3.6.3),
+		// composeDraft names no Bcc recipient in the header block (RFC 5322 §3.6.3),
 		// but the envelope recipient set — which drives both the stored
 		// mailMessages.outbound.recipients[] and the MTA fan-out — must still
 		// deliver to the Bcc address.

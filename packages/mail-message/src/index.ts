@@ -82,9 +82,7 @@ export { idnNormalizeAddress } from './compose/idn';
 export { randomBoundary, quotedPrintableEncode, encodeTextBody } from './compose/encoding';
 export { buildMessageId } from './compose/messageId';
 export {
-	buildRfc822,
 	composeMessage,
-	type ComposeInput,
 	type ComposeAttachment,
 	type ComposeMessageInput,
 	type ComposedMessage,

@@ -1,35 +1,19 @@
 'use node';
 
 /**
- * Convex adapter over the pure `@owlat/mail-message` composer.
+ * Convex adapter over the pure `@owlat/mail-message` composer: maps the send
+ * path's `DraftRow` onto `composeMessage`.
  *
- * The RFC 5322 / RFC 2045 construction now lives in the workspace package
- * `@owlat/mail-message` (pure, zero runtime deps beyond `node:crypto`). This
- * module keeps the Convex-facing surface unchanged: it maps the send path's
- * `DraftRow` onto the package's neutral `ComposeInput` and re-exports the pure
- * helpers, so no Convex call site changes when the composer moves.
- *
- * The orchestration that calls these — scanning, storage, lifecycle, transport
+ * The orchestration that calls it — scanning, storage, lifecycle, transport
  * — lives in `outbound.ts`.
  */
 
-import { buildRfc822 as buildRfc822Message, type ComposeInput } from '@owlat/mail-message';
+import { composeMessage, type ComposeAttachment } from '@owlat/mail-message';
 import type { Id } from '../_generated/dataModel';
 import type { MailApprovedSend } from '../lib/validators/mailContent';
 
-export {
-	escapeHeader,
-	encodeHeaderValue,
-	encodeAddressHeader,
-	safeAttachmentFilename,
-	randomBoundary,
-	quotedPrintableEncode,
-	encodeTextBody,
-	buildMessageId,
-} from '@owlat/mail-message';
-
 /**
- * The subset of a draft row the RFC822 builder reads. `outbound.ts` fetches
+ * The subset of a draft row the send path reads. `outbound.ts` fetches
  * the full row via the lifecycle query and passes it straight through.
  */
 export interface DraftRow {
@@ -68,38 +52,27 @@ export interface DraftRow {
 	scheduledSendAt?: number;
 }
 
-/** Map the Convex `DraftRow` onto the neutral `ComposeInput` the package reads. */
-function toComposeInput(draft: DraftRow): ComposeInput {
-	return {
-		fromAddress: draft.fromAddress,
-		toAddresses: draft.toAddresses,
-		ccAddresses: draft.ccAddresses,
-		bccAddresses: draft.bccAddresses,
-		subject: draft.subject,
-		bodyHtml: draft.bodyHtml,
-		bodyText: draft.bodyText,
-		...(draft.isReadReceiptRequested ? { dispositionNotificationTo: draft.fromAddress } : {}),
-	};
-}
-
-export function buildRfc822(
+/** The draft as an RFC 5322 message, before any sealing. */
+export function composeDraft(
 	draft: DraftRow,
-	attachmentBuffers: Array<{
-		filename: string;
-		contentType: string;
-		isInline: boolean;
-		data: Buffer;
-		contentId?: string;
-	}>,
-	rfc822MessageId: string,
-	inReplyToHeaderValue: string | undefined,
-	referencesHeaderValue: string | undefined
-): { raw: Buffer; size: number } {
-	return buildRfc822Message(
-		toComposeInput(draft),
-		attachmentBuffers,
-		rfc822MessageId,
-		inReplyToHeaderValue,
-		referencesHeaderValue
-	);
+	attachments: ComposeAttachment[],
+	headers: { messageId: string; inReplyTo?: string; references?: string }
+): Buffer {
+	return composeMessage({
+		from: draft.fromAddress,
+		to: draft.toAddresses,
+		// The composed message names no Bcc recipient: the transport takes them
+		// from the draft.
+		cc: draft.ccAddresses,
+		subject: draft.subject || '(no subject)',
+		html: draft.bodyHtml,
+		text: draft.bodyText,
+		attachments,
+		...headers,
+		...(draft.isReadReceiptRequested ? { dispositionNotificationTo: draft.fromAddress } : {}),
+		// A recipient whose address needs UTF-8 must not turn the subject and the
+		// names into UTF-8 as well: a client that cannot read raw UTF-8 headers
+		// still shows encoded words.
+		eai: false,
+	}).raw;
 }

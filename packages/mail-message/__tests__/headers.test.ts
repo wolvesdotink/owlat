@@ -3,7 +3,7 @@
  * builder (`apps/api/convex/mail/__tests__/rfc822.test.ts`, audit item PR-50)
  * when the helpers moved into `@owlat/mail-message`. Assertions are unchanged;
  * the two former DraftRow integration cases now build via the package's neutral
- * `ComposeInput` instead of the Convex row.
+ * `ComposeMessageInput` instead of the Convex row.
  *
  * PR-50 — Headers/MIME nits in the postbox .eml builder:
  *   (1) encodeHeaderValue emitted a SINGLE `=?UTF-8?B?…?=` encoded-word for a
@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildRfc822, encodeHeaderValue, encodeAddressHeader } from '../src/index';
+import { composeMessage, encodeHeaderValue, encodeAddressHeader } from '../src/index';
 import { makeInput } from './helpers';
 
 /** First-line-up-to-blank-line header block of the raw .eml. */
@@ -73,13 +73,7 @@ describe('encodeHeaderValue folding (RFC 2047 §2/§5, RFC 5322 §2.2.3)', () =>
 
 	it('wraps an over-long non-ASCII subject so the rendered Subject line stays under 998 octets', () => {
 		const subject = 'ü'.repeat(200);
-		const { raw } = buildRfc822(
-			makeInput({ subject }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
+		const { raw } = composeMessage(makeInput({ subject }));
 		const eml = raw.toString('utf-8');
 		// Every CRLF-delimited physical line — including the folded Subject
 		// continuation lines — is within the RFC 5322 §2.1.1 998-octet limit.
@@ -137,13 +131,7 @@ describe('encodeAddressHeader (RFC 5322 §3.4, RFC 2047 §5)', () => {
 	});
 
 	it('produces a pure-ASCII From header for a non-ASCII display name in a built message', () => {
-		const { raw } = buildRfc822(
-			makeInput({ fromAddress: 'Müller <m@x.test>' }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
+		const { raw } = composeMessage(makeInput({ from: 'Müller <m@x.test>' }));
 		const headers = headerBlock(raw);
 		const fromLine = headers.split('\r\n').find((l) => l.startsWith('From: '))!;
 		// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
