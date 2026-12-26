@@ -172,7 +172,12 @@ describe('the digest group', () => {
 			overflowLabel: 'exact' as const,
 		};
 		const html = (locale: 'en' | 'de') =>
-			digestBlocks({ digest, copy: dailyBriefEmailCopy(locale), baseUrl: 'https://owlat.example' })
+			digestBlocks({
+				digest,
+				copy: dailyBriefEmailCopy(locale),
+				baseUrl: 'https://owlat.example',
+				textColor: '#374151',
+			})
 				.map((block) => (block.content as { html: string }).html)
 				.join('\n');
 		expect(html('en')).toContain('<strong>Cold outreach</strong>');

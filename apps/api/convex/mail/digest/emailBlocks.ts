@@ -19,11 +19,11 @@ import type { DigestEmail } from './view';
 
 type Copy = ReturnType<typeof dailyBriefEmailCopy>;
 
-function paragraph(id: string, html: string, color = '#1a1a1a', fontSize = 15): EditorBlock {
+function paragraph(id: string, html: string, textColor: string, fontSize: number): EditorBlock {
 	return {
 		id,
 		type: 'text',
-		content: { html, blockType: 'paragraph', fontSize, textColor: color },
+		content: { html, blockType: 'paragraph', fontSize, textColor },
 	};
 }
 
@@ -32,14 +32,15 @@ export function digestBlocks(input: {
 	digest: DigestEmail;
 	copy: Copy;
 	baseUrl: string;
+	textColor: string;
 }): EditorBlock[] {
-	const { digest, copy, baseUrl } = input;
+	const { digest, copy, baseUrl, textColor } = input;
 	if (digest.groups.length === 0) return [];
 	const blocks: EditorBlock[] = [
 		paragraph(
 			'digest-heading',
 			`<strong style="font-size:17px">${escapeHtml(copy.digestHeading)}</strong>`,
-			'#1a1a1a',
+			textColor,
 			17
 		),
 	];
@@ -57,13 +58,13 @@ export function digestBlocks(input: {
 				digest.overflowLabel === 'at_least'
 					? copy.digestAtLeastMore(group.more)
 					: copy.digestMore(group.more);
-			lines.push(`<span style="color:#666">${escapeHtml(more)}</span>`);
+			lines.push(`<span>${escapeHtml(more)}</span>`);
 		}
 		blocks.push(
 			paragraph(
 				`digest-${group.kind}`,
 				`<strong>${escapeHtml(copy.digestGroups[group.kind])}</strong><br>${lines.join('<br>')}`,
-				'#1a1a1a',
+				textColor,
 				14
 			)
 		);

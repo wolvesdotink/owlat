@@ -121,6 +121,7 @@ describe('a brief that carries only the Senders line', () => {
 			},
 			copy,
 			baseUrl: 'https://owlat.example',
+			textColor: '#374151',
 		});
 		const html = (block!.content as { html: string }).html;
 		expect(html).toContain('3 senders you rarely read are waiting for a decision.');
