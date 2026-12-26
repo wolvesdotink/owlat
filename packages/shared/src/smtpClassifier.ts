@@ -16,7 +16,11 @@
  * receiver's wording blames the same party whoever carried the mail.
  */
 
-import { SENDER_LISTED_PATTERNS, UNFINISHED_CHECK_PATTERNS } from './bounceClassification';
+import {
+	SENDER_LISTED_PATTERNS,
+	SETUP_FAULT_PATTERNS,
+	UNFINISHED_CHECK_PATTERNS,
+} from './bounceClassification';
 import type { DestinationProviderKey } from './deliverabilityRouting';
 import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from './smtpBlockCategories';
 
@@ -198,12 +202,6 @@ const SENDER_BLOCK_PATTERNS = new RegExp(
 	String.raw`${SENDER_LISTED_PATTERNS.source}|unsolicited|\breputation\b`,
 	'i'
 );
-
-// What a temporary reply can say about our setup that a short wait does not
-// change. The rest of the policy wording is left out here: "sender rejected, try
-// again later" is also how a receiver greylists.
-const SETUP_FAULT_PATTERNS =
-	/\breverse dns\b|\brdns\b|\bno ptr\b|\bptr (?:resource )?record|\b(?:spf|dkim|dmarc) (?:(?:check|validation|verification|authentication) )?fail|\breject(?:ed)? due to policy (?:restrictions|violations)/;
 
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =

@@ -24,6 +24,14 @@ export const SOFT_BOUNCE_PATTERNS =
 export const SENDER_LISTED_PATTERNS =
 	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|\bbanned send(?:er|ing ip)\b/i;
 
+/**
+ * What a temporary reply can say about our setup that a short wait does not
+ * change. The rest of the policy wording is left out here: "sender rejected, try
+ * again later" is also how a receiver greylists.
+ */
+export const SETUP_FAULT_PATTERNS =
+	/\breverse dns\b|\brdns\b|\bno ptr\b|\bptr (?:resource )?record|\b(?:spf|dkim|dmarc) (?:(?:check|validation|verification|authentication) )?fail|\breject(?:ed)? due to policy (?:restrictions|violations)/i;
+
 /** A temporary reply whose receiver could not finish its check, so it is no verdict yet. */
 export const UNFINISHED_CHECK_PATTERNS =
 	/\btemporary\b|\btemperror\b|\btime(?:d\s+)?out\b|\blookup\b/i;
