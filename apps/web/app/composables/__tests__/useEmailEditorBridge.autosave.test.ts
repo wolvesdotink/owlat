@@ -7,9 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // tab's unsent work on Discard. Convex is a fake client with controllable
 // query results; fake timers throughout.
 
-vi.mock('@owlat/email-builder', () => ({
-	provideEmailBuilderHandlers: vi.fn(),
-}));
+vi.mock('@owlat/email-builder', () => ({}));
 vi.mock('@owlat/api', () => ({
 	api: {
 		storage: { files: { generateUploadUrl: 'storage.files.generateUploadUrl' } },

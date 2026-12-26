@@ -6,9 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // applyRemoteOps, and Save writes the session. Convex is replaced by a fake
 // client and controllable query results.
 
-vi.mock('@owlat/email-builder', () => ({
-	provideEmailBuilderHandlers: vi.fn(),
-}));
+vi.mock('@owlat/email-builder', () => ({}));
 vi.mock('@owlat/api', () => ({
 	api: {
 		storage: { files: { generateUploadUrl: 'storage.files.generateUploadUrl' } },

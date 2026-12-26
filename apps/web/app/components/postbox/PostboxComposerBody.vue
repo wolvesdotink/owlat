@@ -3,8 +3,8 @@
  * The mailbox composer's body: the basic editor in Simple mode, the full email
  * builder in Designer mode, and a skeleton while a reopened draft's body loads.
  *
- * The designer is a chunk of its own, loaded when it is first opened: it
- * brings the whole email builder with it.
+ * The designer loads when it is first opened: it brings the whole email builder
+ * with it.
  */
 import type { EditorBlock } from '@owlat/email-builder';
 import type { ComposerMode, ComposerSeed } from '~/composables/postbox/usePostboxCompose';

@@ -2,8 +2,7 @@
 /**
  * The mailbox composer's Designer mode: the email builder with what it needs
  * from its host. A component of its own because the handlers reach the builder
- * through provide/inject, so an ancestor has to provide them, and because
- * whatever imports them pulls in the whole builder.
+ * through provide/inject, so an ancestor has to provide them.
  *
  * Personal mail differs from an email editor page in two ways. An image pasted
  * on the canvas is attached to the message, like any file pasted into the
@@ -11,9 +10,16 @@
  * text is written to the blocks as it is typed, so autosave, Send and leaving
  * never miss what is still in an open text editor.
  */
-import { EmailBuilder, type EditorBlock, type EmailBuilderConfig } from '@owlat/email-builder';
+import type { EditorBlock, EmailBuilder, EmailBuilderConfig } from '@owlat/email-builder';
 import { provideEmailEditorHandlers } from '~/composables/emailEditorHandlers';
 import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
+
+// Imported dynamically although this component is lazy too: a static import here
+// makes the bundler merge the builder with modules that small dialogs share, and
+// each of those dialogs then loads the merged chunk.
+const LazyEmailBuilder = defineAsyncComponent(() =>
+	import('@owlat/email-builder').then((m) => m.EmailBuilder)
+);
 
 const emit = defineEmits<{ (e: 'return-to-writing'): void }>();
 
@@ -56,7 +62,7 @@ watch(blocks, (next) => {
 		</template>
 	</EmailBuilderViewportGate>
 	<div v-else class="h-full" @input="builder?.syncInlineEdit()">
-		<EmailBuilder
+		<LazyEmailBuilder
 			:key="builderKey"
 			ref="builder"
 			:blocks="blocks"

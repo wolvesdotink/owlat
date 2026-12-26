@@ -1,10 +1,7 @@
 import { ref } from 'vue';
-import {
-	provideEmailBuilderHandlers,
-	type EditorBlock,
-	type ImageUploadResult,
-	type SavedBlock,
-} from '@owlat/email-builder';
+import type { EditorBlock, ImageUploadResult, SavedBlock } from '@owlat/email-builder';
+// The leaf, not the barrel: the composer's designer loads the builder on its own.
+import { provideEmailBuilderHandlers } from '@owlat/email-builder/handlers';
 import { api } from '@owlat/api';
 import { getImageDimensions } from '~/utils/getImageDimensions';
 import { uploadedStorageId } from '~/utils/storageUpload';
