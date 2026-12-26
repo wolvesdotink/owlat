@@ -1,10 +1,11 @@
 import { v } from 'convex/values';
 import { decodeJson } from '@owlat/worker-protocol/decodeJson';
-import { httpAction } from '../_generated/server';
+import { httpAction, type ActionCtx } from '../_generated/server';
 import { components, internal } from '../_generated/api';
 import { requireInstanceSecret } from '../lib/instanceSecret';
 import { logError } from '../lib/runtimeLog';
 import { errorResponse, jsonResponse } from '../lib/httpResponse';
+import { createAuth } from './auth';
 import {
 	ALREADY_SEEDED,
 	USERS_EXIST,
@@ -83,6 +84,7 @@ export const seedAdmin = httpAction(async (ctx, request) => {
 	);
 	if (alreadySeeded) return answer(ALREADY_SEEDED);
 
+	await ensureTokenSigningKey(ctx);
 	try {
 		const result = await ctx.runMutation(internal.auth.seedAdminCommit.commitAdminSeed, plan.seed);
 		return answer(adminSeedAnswer(result));
@@ -93,6 +95,26 @@ export const seedAdmin = httpAction(async (ctx, request) => {
 		return errorResponse('internal', 'Internal error');
 	}
 });
+
+/**
+ * Create the key that signs the Convex tokens, before anyone can sign in.
+ *
+ * BetterAuth otherwise creates it on the first token request, in a check and a
+ * write that are not atomic. A browser sends several token requests at once
+ * when it signs in, so each could create a key of its own. Convex keeps the
+ * public keys it has read in memory: a token signed with a key added after that
+ * is refused, and restarting the backend is what clears it.
+ *
+ * Reading the public keys creates one when there is none. Best-effort: without
+ * it the first token request still creates a key.
+ */
+async function ensureTokenSigningKey(ctx: ActionCtx): Promise<void> {
+	try {
+		await createAuth(ctx).api.getConvexJwks();
+	} catch (error) {
+		logError('[seedAdmin] signing key not created (the first sign-in creates it):', error);
+	}
+}
 
 function answer(seedAnswer: AdminSeedAnswer): Response {
 	if (seedAnswer.kind === 'created') {

@@ -55,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllEnvs();
+	vi.restoreAllMocks();
 });
 
 describe('POST /seed/admin writes', () => {
@@ -109,6 +110,25 @@ describe('POST /seed/admin writes', () => {
 				role: 'superadmin',
 			}),
 		]);
+	});
+
+	it('creates the one key sign-in tokens are signed with', async () => {
+		const t = harness();
+
+		expect((await seed(t, ADMIN)).status).toBe(201);
+
+		expect(await authRows(t, 'jwks')).toEqual([expect.objectContaining({ alg: 'RS256' })]);
+	});
+
+	it('still seeds when the signing key cannot be created', async () => {
+		vi.stubEnv('BETTER_AUTH_SECRET', '');
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const t = harness();
+
+		expect((await seed(t, ADMIN)).status).toBe(201);
+
+		expect(logged).toHaveBeenCalled();
+		expect(await authRows(t, 'user')).toHaveLength(1);
 	});
 
 	it('persists the wizard flags and the migration answer', async () => {
