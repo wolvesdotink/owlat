@@ -54,6 +54,10 @@
 			"types": "./src/compose/idn.ts",
 			"import": "./src/compose/idn.ts"
 		},
+		"./compose/phrase": {
+			"types": "./src/compose/phrase.ts",
+			"import": "./src/compose/phrase.ts"
+		},
 		"./compose/encoding": {
 			"types": "./src/compose/encoding.ts",
 			"import": "./src/compose/encoding.ts"

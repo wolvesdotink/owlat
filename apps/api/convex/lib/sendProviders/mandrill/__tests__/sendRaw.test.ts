@@ -115,6 +115,29 @@ describe('send-raw request shape', () => {
 	});
 });
 
+describe('addresses with non-ASCII characters before the @', () => {
+	it.each([{ from: 'Jörg <jörg@acme.com>' }, { replyTo: 'jörg@acme.com' }])(
+		'refuses %o without calling Mandrill',
+		async (address) => {
+			const result = await mandrillSendProvider.sendEmail(transport(), { ...params, ...address });
+			expect(result).toMatchObject({
+				success: false,
+				errorCode: EmailErrorCode.SMTPUTF8_UNSUPPORTED,
+			});
+			expect(global.fetch).not.toHaveBeenCalled();
+		}
+	);
+
+	it('still sends to such a recipient', async () => {
+		const result = await mandrillSendProvider.sendEmail(transport(), {
+			...params,
+			to: 'jörg@example.com',
+		});
+		expect(result).toEqual({ success: true, id: 'mandrill-msg-1' });
+		expect(lastBody()['to']).toEqual(['jörg@example.com']);
+	});
+});
+
 describe('MIME passthrough — the composed message reaches Mandrill intact', () => {
 	it('carries our headers, both body parts and the envelope the composer built', async () => {
 		await mandrillSendProvider.sendEmail(transport(), {

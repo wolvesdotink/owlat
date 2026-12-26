@@ -360,6 +360,20 @@ describe('Resend wire encoding (real SDK, fetch intercepted)', () => {
 		});
 	});
 
+	it('quotes a display name that would otherwise read as two addresses', async () => {
+		await resendSendProvider.sendEmail(resolveSendTransport('resend'), {
+			...params,
+			from: 'Acme, Inc. <a@owlat.example>',
+			to: 'Doe, Jane <jane@example.com>',
+			replyTo: '"Doe, Jane" <reply@owlat.example>',
+		});
+		expect(onlyRequest().body).toMatchObject({
+			from: '"Acme, Inc." <a@owlat.example>',
+			to: '"Doe, Jane" <jane@example.com>',
+			reply_to: '"Doe, Jane" <reply@owlat.example>',
+		});
+	});
+
 	it('sends the governed idempotency key as the Idempotency-Key header', async () => {
 		await resendSendProvider.sendEmail(resolveSendTransport('resend'), params, {
 			idempotencyKey: 'send_send-row-1',

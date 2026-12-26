@@ -27,7 +27,7 @@ import {
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { bytesToBase64 } from '../../bytes';
-import { refuseNonAsciiMailbox, withAsciiDomains } from '../mailboxAddresses';
+import { refuseNonAsciiMailbox, relayAddresses } from '../mailboxAddresses';
 import { transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 const RESEND_TIMEOUT_MS = 30_000;
@@ -89,7 +89,7 @@ export const resendSendProvider: SendProviderModule<'resend'> = {
 
 		const refused = refuseNonAsciiMailbox('Resend', params);
 		if (refused) return refused;
-		const { from, to, replyTo } = withAsciiDomains(params);
+		const { from, to, replyTo } = relayAddresses(params);
 
 		try {
 			const result = await withTimeout(
