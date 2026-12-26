@@ -534,6 +534,30 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		);
 	});
 
+	it('takes English for the default of an email that names none', async () => {
+		const { t } = await setup();
+		const templateId = await t.run((ctx) =>
+			ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({
+					defaultLanguage: undefined,
+					supportedLanguages: ['en'],
+					translations: JSON.stringify({ en: { subject: 'Stale', blocks: {} } }),
+				})
+			)
+		);
+		await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				templateId,
+				content: JSON.stringify([textBlock('b1', '<p>Hello</p>')]),
+				subject: 'Current',
+				language: 'en',
+			})
+		);
+		expect((await written(t)).sends[0]?.subject).toBe('[TEST] Current');
+	});
+
 	it('resolves a transactional email against the sample data, lists included', async () => {
 		const { t } = await setup();
 		const transactionalEmailId = await t.run((ctx) =>

@@ -7,7 +7,7 @@ import {
 	exampleAsPreviewText,
 	type DataVariableExampleValue,
 } from '@owlat/shared/dataVariableExamples';
-import { formatLanguageLabel, languageOptions } from '~/data/languageOptions';
+import TestEmailLanguageSelect from './TestEmailLanguageSelect.vue';
 import { stableRowKey } from '~/utils/stableRowKey';
 import {
 	CircleCheckIcon,
@@ -92,13 +92,6 @@ const sampleData = ref<Record<string, string>>({
 const dataVariableValues = ref<Record<string, string>>({});
 /** The translation to test; undefined is the default version. */
 const language = ref<string | undefined>(undefined);
-const translatedLanguages = computed(() =>
-	props.languages.filter((code) => code !== props.defaultLanguage)
-);
-const languageName = (code: string) => {
-	const option = languageOptions.find((entry) => entry.value === code);
-	return option ? formatLanguageLabel({ ...option, label: t(option.label) }) : code;
-};
 
 // Sending state
 const isSending = ref(false);
@@ -145,7 +138,6 @@ const canSend = computed(() => {
 const headingId = useId();
 const subtitleId = useId();
 const sendToId = useId();
-const languageId = useId();
 const sampleDataId = useId();
 const dataVariablesId = useId();
 const errorIdFor = (index: number) => `${sendToId}-error-${index}`;
@@ -382,23 +374,12 @@ watch(
 				</button>
 			</div>
 
-			<div v-if="translatedLanguages.length > 0">
-				<label :for="languageId" class="label">
-					{{ t('components.campaigns.testEmailModal.languageLabel') }}
-				</label>
-				<select :id="languageId" v-model="language" class="input mt-1.5" :disabled="isSending">
-					<option :value="undefined">
-						{{
-							t('components.campaigns.testEmailModal.languageDefault', {
-								language: languageName(defaultLanguage),
-							})
-						}}
-					</option>
-					<option v-for="code in translatedLanguages" :key="code" :value="code">
-						{{ languageName(code) }}
-					</option>
-				</select>
-			</div>
+			<TestEmailLanguageSelect
+				v-model="language"
+				:languages="languages"
+				:default-language="defaultLanguage"
+				:disabled="isSending"
+			/>
 
 			<!-- Sample data for personalization -->
 			<div

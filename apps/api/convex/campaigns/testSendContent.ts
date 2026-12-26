@@ -71,6 +71,7 @@ export const renderEditorTest = internalQuery({
 
 		const { content = args.content, subject, previewText } = storedContentFields(args);
 		const plainTextOverride = args.plainTextOverride?.trim() ? args.plainTextOverride : undefined;
+		const language = args.language === (row?.defaultLanguage ?? 'en') ? undefined : args.language;
 		const rendered = renderForWrite(
 			{
 				content,
@@ -84,14 +85,14 @@ export const renderEditorTest = internalQuery({
 				translations: row
 					? (carryRenewedBlockOverlays(row.content, content, row.translations) ?? row.translations)
 					: undefined,
-				supportedLanguages: row?.supportedLanguages?.filter((lang) => lang === args.language),
+				supportedLanguages: row?.supportedLanguages?.filter((lang) => lang === language),
 			},
 			transactional ? 'data' : 'personalization',
 			await loadEmailTheme(ctx)
 		);
 		const picked =
-			args.language && rendered.htmlTranslations
-				? pickHtmlTranslation(rendered.htmlTranslations, args.language)
+			language && rendered.htmlTranslations
+				? pickHtmlTranslation(rendered.htmlTranslations, language)
 				: undefined;
 		const translation = picked?.ok ? picked.value : undefined;
 		return {
@@ -101,7 +102,7 @@ export const renderEditorTest = internalQuery({
 				? {
 						subject: translation.subject,
 						htmlContent: translation.htmlContent,
-						language: args.language,
+						language,
 						isTranslation: true,
 					}
 				: {
