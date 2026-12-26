@@ -59,6 +59,15 @@ describe('RenderOptionsPanel', () => {
 		expect(lastOptions(w)).toMatchObject({ lang: 'de', direction: 'ltr' });
 	});
 
+	it('says what the options change, and names test emails only where there are any', async () => {
+		const w = mountPanel();
+		const note = w.find('.ep-settings-note');
+		expect(note.text()).toContain('The email you send does not use them.');
+		expect(note.text()).not.toContain('Test emails');
+		await w.setProps({ hasTestEmails: true });
+		expect(note.text()).toContain('Test emails use the variable values.');
+	});
+
 	it('opens Advanced on demand and sends its fields and font URLs', async () => {
 		const w = mountPanel({ fontUrls: ['https://fonts.example.com/a.css'] });
 		expect(w.find('.ep-settings-select').exists()).toBe(false);

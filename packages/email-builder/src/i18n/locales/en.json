@@ -191,6 +191,8 @@
 				"variableValue": "Value",
 				"addVariable": "Add Variable",
 				"close": "Close render options",
+				"scope": "These options change this preview and the HTML you copy or download from it. The email you send does not use them.",
+				"scopeTest": "Test emails use the variable values.",
 				"fontUrl": "Font URL {index}",
 				"removeFontUrl": "Remove font URL {index}",
 				"variableNameOf": "Variable {index} name",
