@@ -62,7 +62,10 @@ function textBlock(id: string, html: string): EditorBlock {
 	};
 }
 
-function setup(blocks: EditorBlock[] = [textBlock('a', 'Hi {{firstName}}, welcome')]) {
+function setup(
+	blocks: EditorBlock[] = [textBlock('a', 'Hi {{firstName}}, welcome')],
+	variableType: VariableType = 'personalization'
+) {
 	const canvasBlocks = ref<EditorBlock[]>(blocks);
 	const renderOptions = ref<Partial<PreviewRenderOptions>>({
 		variableValues: { firstName: 'Jane' },
@@ -70,7 +73,7 @@ function setup(blocks: EditorBlock[] = [textBlock('a', 'Hi {{firstName}}, welcom
 	const preview = usePreview({
 		canvasBlocks,
 		theme: computed(() => defaultTheme),
-		variableType: computed<VariableType>(() => 'personalization'),
+		variableType: computed<VariableType>(() => variableType),
 		showMandatoryUnsubscribeFooter: computed(() => true),
 		renderOptions,
 	});
@@ -98,6 +101,22 @@ describe('usePreview — work per generation', () => {
 		expect(preview.plainText.value).toBe('Hi Jane, welcome');
 		expect(preview.plainTextSource.value).toBe('Hi {{firstName}}, welcome');
 	});
+
+	it.each([
+		['personalization', 'Always'],
+		['data', 'Always\n\nHi {{firstName}}'],
+	] as const)(
+		'starts a manual text (%s) without what a preview value decided',
+		(variableType, source) => {
+			const greeting = textBlock('b', 'Hi {{firstName}}');
+			greeting.content.condition = { variable: 'firstName', operator: 'exists' };
+			const { preview } = setup([textBlock('a', 'Always'), greeting], variableType);
+			preview.togglePreviewMode();
+
+			expect(preview.plainText.value).toBe('Always\n\nHi Jane');
+			expect(preview.plainTextSource.value).toBe(source);
+		}
+	);
 
 	it('hands its own analysis and validation to health scoring', () => {
 		const { preview } = setup();

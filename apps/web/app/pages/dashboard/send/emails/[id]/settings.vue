@@ -190,7 +190,6 @@ const handleSave = async (): Promise<boolean> => {
 			},
 			base: {
 				content: row.content,
-				plainTextOverride: row.plainTextOverride,
 				translations: row.translations,
 				revision: row.contentRevision ?? 0,
 			},
@@ -231,7 +230,15 @@ const handleSave = async (): Promise<boolean> => {
 				// plain patch, not another (now no-op) swap attempt.
 				persistedDefaultLanguage.value = form.defaultLanguage;
 				markClean();
-				showToast(t('dashboard.send.emails.detail.settings.toasts.defaultLanguageUpdated'));
+				// A hand-written text version stays with the language it is in, so the
+				// new default goes out with another one: say where the author's went.
+				showToast(
+					row.plainTextOverride?.trim()
+						? t('dashboard.send.emails.detail.settings.toasts.defaultLanguageUpdatedTextKept', {
+								language: getLanguageNativeLabel(row.defaultLanguage || 'en'),
+							})
+						: t('dashboard.send.emails.detail.settings.toasts.defaultLanguageUpdated')
+				);
 				return true;
 			case 'saved':
 				if (form.type !== persistedType.value) {

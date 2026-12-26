@@ -205,6 +205,24 @@ describe('renderPlainText — document shape', () => {
 		expect(renderPlainText(blocks, { sendTimeBlockLogic: true })).toBe('Desktop\n\nInside');
 	});
 
+	it('follows the conditions and repeats of the blocks, as the HTML does', () => {
+		const member = text('For members');
+		member.content.condition = { variable: 'plan', operator: 'exists' };
+		const order = text('{{$index}}: {{item.name}}');
+		order.content.repeat = { variable: 'orders', itemAlias: 'item' };
+		const blocks = [text('Hello'), member, order];
+
+		// Without values, as a template is saved.
+		expect(renderPlainText(blocks)).toBe('Hello');
+		const variableValues = {
+			plan: 'pro',
+			orders: JSON.stringify([{ name: 'Tea' }, { name: 'Cups' }]),
+		};
+		expect(renderPlainText(blocks, { variableValues })).toBe(
+			'Hello\n\nFor members\n\n0: Tea\n\n1: Cups'
+		);
+	});
+
 	it('returns an empty string for an empty document', () => {
 		expect(renderPlainText([])).toBe('');
 	});

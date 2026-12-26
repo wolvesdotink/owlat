@@ -91,7 +91,7 @@ const props = withDefaults(
 		autoAnalyze: true,
 		showSendTest: false,
 		plainText: '',
-		plainTextSource: '',
+		plainTextSource: undefined,
 		plainTextOverride: '',
 		allowPlainTextOverride: false,
 		renderWarnings: () => [],

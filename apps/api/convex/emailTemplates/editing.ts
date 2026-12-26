@@ -16,7 +16,7 @@ import { assertContentRevision } from '../lib/contentRevision';
 import {
 	assertEditableForPublishableChange,
 	buildEditablePatch,
-	publishedHtml,
+	publishedRender,
 	type EditableEmailArgs,
 } from '../lib/publishableEmail';
 import { loadEmailTheme } from '../lib/publishableEmailRender';
@@ -95,10 +95,14 @@ export async function publishTemplate(
 	expectedContentRevision?: number
 ): Promise<void> {
 	assertContentRevision(template, expectedContentRevision, 'publish');
-	const html = publishedHtml(template, {
+	const { html, plainTextContent } = publishedRender(template, {
 		variableType: 'personalization',
 		theme: await loadEmailTheme(ctx),
 	});
+	// The transition leaves the HTML of a published row as it is, and so its text.
+	if (plainTextContent !== undefined && template.status !== 'published') {
+		await ctx.db.patch(template._id, { plainTextContent });
+	}
 
 	const outcome = await ctx.runMutation(internal.emailTemplates.lifecycle.transition, {
 		templateId: template._id,

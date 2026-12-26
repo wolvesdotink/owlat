@@ -102,7 +102,7 @@ export const publish = authedMutation({
 	args: {
 		templateId: v.id('emailTemplates'),
 		// Ignored: publish uses the row's own HTML, or renders a never-rendered
-		// row from its blocks (see `publishedHtml`). Still accepted so older
+		// row from its blocks (see `publishedRender`). Still accepted so older
 		// clients, which send the row's HTML back, keep working.
 		htmlContent: v.optional(v.string()),
 		// Ignored, like htmlContent.

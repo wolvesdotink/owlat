@@ -64,6 +64,10 @@ export interface TranslatableEntity {
 	defaultLanguage?: string;
 	supportedLanguages?: string[];
 	contentRevision?: number;
+	/** The author's own text/plain body, in the default language. */
+	plainTextOverride?: string;
+	/** The same for languages that are not the default. Templates only. */
+	parkedPlainText?: Record<string, string>;
 }
 
 /** Describes which translatable fields an entity carries. */
@@ -266,6 +270,8 @@ export interface TranslationPatch {
 	defaultLanguage?: string;
 	translations?: string;
 	supportedLanguages?: string[];
+	plainTextOverride?: string;
+	parkedPlainText?: Record<string, string>;
 	contentRevision: number;
 	updatedAt: number;
 }
@@ -290,7 +296,49 @@ export function removeTranslationPatch(
 	row: TranslatableEntity,
 	language: string
 ): TranslationPatch {
-	return { ...removeLanguage(row, language), ...revisionStamp(row) };
+	const removed = removeLanguage(row, language);
+	return { ...removed, ...parkedTextPatch(row, removed.translations), ...revisionStamp(row) };
+}
+
+/** An empty record is stored as no column at all. */
+const parkedOrNone = (texts: [string, string][]): Record<string, string> | undefined =>
+	texts.length > 0 ? Object.fromEntries(texts) : undefined;
+
+/**
+ * The hand-written texts to keep once `translations` is stored: a language
+ * whose overlay is gone takes its text along, or adding it again later would
+ * bring back a text for wording that no longer exists.
+ */
+export function parkedTextPatch(
+	row: Pick<TranslatableEntity, 'parkedPlainText'>,
+	translations: string
+): Pick<TranslationPatch, 'parkedPlainText'> {
+	if (!row.parkedPlainText) return {};
+	const overlays = parseTranslations(translations);
+	const texts = Object.entries(row.parkedPlainText);
+	const kept = texts.filter(([language]) => overlays[language]);
+	return kept.length === texts.length ? {} : { parkedPlainText: parkedOrNone(kept) };
+}
+
+/**
+ * A hand-written text belongs to the language it was written in: the outgoing
+ * default's is kept aside and the promoted language's own, if there is one,
+ * takes effect. Without one the text is generated from the new body.
+ */
+function swapPlainTextPatch(
+	row: TranslatableEntity,
+	outgoing: string,
+	promoted: string
+): Pick<TranslationPatch, 'plainTextOverride' | 'parkedPlainText'> {
+	const own = row.plainTextOverride?.trim() ? row.plainTextOverride : undefined;
+	if (own === undefined && !row.parkedPlainText) return {};
+	const { [promoted]: restored, ...others } = row.parkedPlainText ?? {};
+	return {
+		plainTextOverride: restored,
+		parkedPlainText: parkedOrNone(
+			Object.entries(own === undefined ? others : { ...others, [outgoing]: own })
+		),
+	};
 }
 
 export interface TranslationUpdate {
@@ -361,7 +409,8 @@ export function updateTranslationPatch(
  * the new language's translatable text merged in. The outgoing default becomes
  * a translation overlay (its translatable text extracted from the current main
  * content), so re-selecting it later round-trips, and both languages stay
- * supported. Throws not_found when the language has no overlay.
+ * supported. A hand-written text/plain body stays with its language. Throws
+ * not_found when the language has no overlay.
  */
 export function setDefaultLanguagePatch(
 	row: TranslatableEntity,
@@ -425,6 +474,7 @@ export function setDefaultLanguagePatch(
 		defaultLanguage: language,
 		translations: serializeTranslations(updatedTranslations),
 		...(missing.length > 0 && { supportedLanguages: [...supportedLanguages, ...missing] }),
+		...swapPlainTextPatch(row, currentDefault, language),
 		...revisionStamp(row),
 	};
 }

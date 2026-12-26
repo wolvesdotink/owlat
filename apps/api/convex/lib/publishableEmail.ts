@@ -22,7 +22,7 @@ import { throwInvalidState } from '../_utils/errors';
 import { applyUsageCountDelta } from '../emailBlocks/module';
 import { CURRENT_CONTENT_BLOCK_VERSION, CURRENT_RENDERER_VERSION } from './constants';
 import { nextContentRevision } from './contentRevision';
-import { parseTranslations } from './emailTranslations';
+import { parkedTextPatch, parseTranslations } from './emailTranslations';
 import { carryRenewedBlockOverlays } from './repeatedBlockIds';
 import { buildSearchableText } from './queryHelpers';
 import { sanitizeStoredBlocksJson, sanitizeTranslationsJson } from './emailContentSanitize';
@@ -75,19 +75,10 @@ export function assertEditableForPublishableChange(
  *
  * `rendererVersion` is this server's renderer, which produced all of the HTML
  * returned (see lib/rendererVersion.ts).
- */
-export function publishedHtml(
-	row: Pick<PublishableEmailRow, 'htmlRenderState'> & RenderablePublishableEmail,
-	render: { variableType: PublishableEmailVariableType; theme: EmailTheme | undefined }
-): { htmlContent: string; htmlTranslations?: string; rendererVersion: number } {
-	return publishedRender(row, render).html;
-}
-
-/**
- * `publishedHtml` and the text/plain body rendered with it, absent when the
- * author wrote their own. A transactional email stores both: its text carries
- * the same condition and repeat regions as its HTML, and a text body rendered
- * by an older server would not.
+ *
+ * The text/plain body is absent when the author wrote their own. A publish
+ * stores it with the HTML: the refresh after a renderer change skips a row
+ * stamped with this version, so a text from an older server would stay.
  */
 export function publishedRender(
 	row: Pick<PublishableEmailRow, 'htmlRenderState'> & RenderablePublishableEmail,
@@ -229,6 +220,7 @@ export interface EditableEmailPatch {
 	rendererVersion?: number;
 	linkedBlockIds?: string[];
 	searchableText?: string;
+	parkedPlainText?: Record<string, string>;
 	htmlRenderState?: { stale: boolean };
 	contentRevision: number;
 	updatedAt: number;
@@ -340,6 +332,10 @@ export async function buildEditablePatch(
 		if (carried !== null) patch.translations = carried;
 	}
 
+	if (patch.translations !== undefined && 'parkedPlainText' in row) {
+		Object.assign(patch, parkedTextPatch(row, patch.translations));
+	}
+
 	// The HTML is rendered here from the blocks being stored, never taken from
 	// the client: `htmlContent` / `htmlTranslations` in `args` only say that the
 	// caller expects the HTML to follow this write. A write that changes what
@@ -409,6 +405,7 @@ type TranslationRenderInputs = Partial<
 		| 'translations'
 		| 'supportedLanguages'
 		| 'defaultLanguage'
+		| 'plainTextOverride'
 	>
 >;
 
@@ -435,6 +432,8 @@ export async function withRenderedTranslations<P extends TranslationRenderInputs
 			| 'htmlRenderState'
 		>
 > {
+	const plainTextOverride =
+		'plainTextOverride' in patch ? patch.plainTextOverride : row.plainTextOverride;
 	const rendered = renderForWrite(
 		{
 			content: patch.content ?? row.content,
@@ -446,7 +445,7 @@ export async function withRenderedTranslations<P extends TranslationRenderInputs
 			translations: patch.translations ?? row.translations,
 			supportedLanguages: patch.supportedLanguages ?? row.supportedLanguages,
 			defaultLanguage: patch.defaultLanguage ?? row.defaultLanguage,
-			plainTextOverride: row.plainTextOverride,
+			plainTextOverride,
 		},
 		variableType,
 		await loadEmailTheme(ctx)
@@ -456,9 +455,11 @@ export async function withRenderedTranslations<P extends TranslationRenderInputs
 		htmlContent: rendered.html,
 		htmlTranslations: rendered.htmlTranslations,
 		rendererVersion: CURRENT_RENDERER_VERSION,
-		...(rendered.plainTextContent !== undefined && {
-			plainTextContent: rendered.plainTextContent,
-		}),
+		// A render yields no text while an override is in effect; one this patch
+		// brings back is the text to send.
+		...(rendered.plainTextContent !== undefined
+			? { plainTextContent: rendered.plainTextContent }
+			: patch.plainTextOverride !== undefined && { plainTextContent: patch.plainTextOverride }),
 		// The HTML matches the content again (see buildEditablePatch).
 		...(row.htmlRenderState && { htmlRenderState: { stale: false } }),
 	};

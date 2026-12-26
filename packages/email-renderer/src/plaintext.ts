@@ -7,6 +7,7 @@ import {
 	stripSendRegionMarkers,
 } from '@owlat/shared/sendRegions';
 import type { RenderOptions } from './types';
+import { resolveBlockLogic } from './blockLogic';
 import { moduleFor } from './blocks/_registry';
 // Side-effect: ensure built-in modules are registered when plaintext rendering
 // runs even if `blocks/index.ts` was never imported by the caller.
@@ -49,11 +50,22 @@ const normalize = (text: string): string =>
 /**
  * Render an array of EditorBlocks to plain text.
  * Useful for multipart email (text/plain) which improves deliverability.
+ * Conditions and repeats are decided from `variableValues`, or left to the
+ * send, exactly as `renderEmailHtml` does with the same options.
  */
 export const renderPlainText = (blocks: EditorBlock[], options?: RenderOptions): string =>
-	options?.sendTimeBlockLogic ? renderPlainTextForSend(blocks) : renderPlainTextBody(blocks);
+	options?.sendTimeBlockLogic
+		? renderPlainTextForSend(blocks)
+		: // The HTML render reports the warnings.
+			renderPlainTextOfEveryBlock(
+				resolveBlockLogic(blocks, options?.variableValues ?? {}, () => {})
+			);
 
-const renderPlainTextBody = (blocks: EditorBlock[]): string =>
+/**
+ * The text of every Block, whatever its condition, a repeated Block once: what
+ * an author goes on writing from, not what a recipient gets.
+ */
+export const renderPlainTextOfEveryBlock = (blocks: EditorBlock[]): string =>
 	normalize(
 		blocks
 			.map((block) => renderBlockPlainText(block))
@@ -75,7 +87,7 @@ const renderPlainTextForSend = (blocks: EditorBlock[]): string => {
 		return { condition: c.condition, repeat: c.repeat };
 	};
 	if (!blocks.some((block) => logic(block).condition || logic(block).repeat)) {
-		return stripSendRegionMarkers(renderPlainTextBody(blocks));
+		return stripSendRegionMarkers(renderPlainTextOfEveryBlock(blocks));
 	}
 	let body = '';
 	for (const block of blocks) {

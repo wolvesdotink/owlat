@@ -12,6 +12,7 @@ import {
 	buildRenderOptions as buildEmailRenderOptions,
 	renderEmailHtml,
 	renderPlainText,
+	renderPlainTextOfEveryBlock,
 	analyzeEmail,
 	getEmailHealthScore,
 	suggestOptimizations,
@@ -77,7 +78,10 @@ export interface UsePreviewReturn {
 	sentHtml: Ref<string>;
 	isGeneratingHtml: Ref<boolean>;
 	plainText: Ref<string>;
-	/** The generated plain text WITHOUT preview variable substitution. */
+	/**
+	 * The plain text an author's own version starts from: WITHOUT preview
+	 * variable substitution, and with no block decided by a preview value.
+	 */
 	plainTextSource: Ref<string>;
 	/** The values the preview fills variables with, examples included. */
 	previewValues: ComputedRef<Record<string, string>>;
@@ -227,13 +231,26 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// Generate plain text from blocks. Variables are filled for the preview, but
 	// a caller seeding a manual override wants the raw `{{token}}` body — the
 	// stored override is personalized per recipient at send time, so freezing a
-	// preview value into it would ship the same name to everyone.
+	// preview value into it would ship the same name to everyone. The same goes
+	// for blocks a preview value shows or hides: a template's seed holds what its
+	// save decides, without values; a transactional email decides per send, so
+	// its seed holds every block.
+	const renderPlainTextSource = (raw: string): string => {
+		const decided = canvasBlocks.value.some(({ content }) => content.condition || content.repeat);
+		if (!decided) return raw;
+		return variableType.value === 'data'
+			? renderPlainTextOfEveryBlock(canvasBlocks.value)
+			: renderPlainText(canvasBlocks.value);
+	};
+
 	const renderRawPlainText = (): string =>
 		renderPlainText(canvasBlocks.value, buildRenderOptions());
 
 	const generatePlainText = (options?: { fillVariables?: boolean }): string => {
 		const raw = renderRawPlainText();
-		return options?.fillVariables === false ? raw : fillVariables(raw, false);
+		return options?.fillVariables === false
+			? renderPlainTextSource(raw)
+			: fillVariables(raw, false);
 	};
 
 	// Validate the Blocks once per content change. Health scoring validates
@@ -333,7 +350,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// is rendered once and the substituted copy derived from it.
 	const regenerate = () => {
 		const rawPlainText = renderRawPlainText();
-		plainTextSource.value = rawPlainText;
+		plainTextSource.value = renderPlainTextSource(rawPlainText);
 		plainText.value = fillVariables(rawPlainText, false);
 		validateContent();
 		renderedDark = previewDarkMode.value;

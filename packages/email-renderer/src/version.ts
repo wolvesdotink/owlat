@@ -155,5 +155,7 @@
  *   36  A long address or word in a table, menu label or accordion title breaks
  *      where it does not fit. In dark mode the gradient of a block of any width
  *      gives way to the block's dark background. Other emails are unchanged.
+ *   37  The text part of a template follows the conditions and repeats of its
+ *      Blocks, as the HTML does. The HTML is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 36;
+export const EMAIL_RENDERER_VERSION = 37;
