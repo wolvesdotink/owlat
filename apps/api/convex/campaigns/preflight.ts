@@ -211,7 +211,11 @@ export async function validateReadyToSend(
 	if (variantB !== undefined) {
 		const variantBId = ctx.db.normalizeId('emailTemplates', variantB);
 		if (!variantBId || !(await getLive(ctx, variantBId))) {
-			return refuse('no_template', 'deleted', "The A/B test's variant B template was deleted");
+			return refuse(
+				'no_template',
+				'variantBDeleted',
+				"The A/B test's variant B template was deleted"
+			);
 		}
 	}
 

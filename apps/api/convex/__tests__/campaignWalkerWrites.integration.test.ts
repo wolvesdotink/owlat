@@ -296,15 +296,20 @@ describe('resolveCampaignPage — what one page hop writes', () => {
 		const walked = await readState(t, campaignId);
 		expect(walked.sends).toHaveLength(520);
 		expect(scheduled.filter((job) => job.name === ENQUEUE)).toEqual([]);
-		const failing = scheduled.filter((job) => job.name === FAIL);
-		expect(failing.map((job) => (job.args['emailSendIds'] as unknown[]).length)).toEqual([20]);
+		const [failing, ...others] = scheduled.filter((job) => job.name === FAIL);
+		expect(others).toEqual([]);
+		expect(failing?.args['emailSendIds']).toHaveLength(20);
 		expect(walked.job).toMatchObject({ phase: 'done', enqueuedCount: 520, enqueuedToday: 500 });
 		// Nothing was handed to delivery, so today's budget and count stay as they were.
 		expect(walked.daily).toBe(500);
 
-		for (const job of failing) {
-			await t.mutation(internal.campaigns.walkerCommit.failUnsendableSends, job.args as never);
-		}
+		// Ten rows a batch: the first one hands the rest to a second.
+		const fail = (job: Pending | undefined) => () =>
+			t.mutation(internal.campaigns.walkerCommit.failUnsendableSends, job?.args as never);
+		const next = (await scheduledBy(t, fail(failing))).filter((job) => job.name === FAIL);
+		expect(next.map((job) => (job.args['emailSendIds'] as unknown[]).length)).toEqual([10]);
+		const last = (await scheduledBy(t, fail(next[0]))).filter((job) => job.name === FAIL);
+		expect(last).toEqual([]);
 		const failed = (await readState(t, campaignId)).sends.filter(
 			(send) => send.status === 'failed'
 		);

@@ -20678,7 +20678,8 @@
 			"notFound": "This campaign no longer exists.",
 			"scheduledInPast": "That time has already passed. Pick a time in the future.",
 			"senderNotAllowed": "\"{email}\" is not an approved campaign sender. Add it to the campaign senders, or allow custom senders.",
-			"templateDeleted": "The email this campaign sends was deleted. Restore it, or choose another one."
+			"templateDeleted": "The email this campaign sends was deleted. Restore it, or choose another one.",
+			"variantBTemplateDeleted": "The email for variant B of the A/B test was deleted. Restore it, or choose another one for variant B."
 		},
 		"deliveryHealth": {
 			"reasons": {

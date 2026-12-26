@@ -20678,7 +20678,8 @@
 			"notFound": "Diese Kampagne gibt es nicht mehr.",
 			"scheduledInPast": "Dieser Zeitpunkt ist schon vorbei. Wähle einen Zeitpunkt in der Zukunft.",
 			"senderNotAllowed": "\"{email}\" ist kein freigegebener Kampagnenabsender. Füge die Adresse zu den Kampagnenabsendern hinzu oder erlaube eigene Absender.",
-			"templateDeleted": "Die E-Mail, die diese Kampagne sendet, wurde gelöscht. Stelle sie wieder her oder wähle eine andere."
+			"templateDeleted": "Die E-Mail, die diese Kampagne sendet, wurde gelöscht. Stelle sie wieder her oder wähle eine andere.",
+			"variantBTemplateDeleted": "Die E-Mail für Variante B des A/B-Tests wurde gelöscht. Stelle sie wieder her oder wähle eine andere für Variante B."
 		},
 		"deliveryHealth": {
 			"reasons": {

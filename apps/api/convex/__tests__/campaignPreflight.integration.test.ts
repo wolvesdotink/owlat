@@ -134,7 +134,7 @@ describe('validateReadyToSend pre-flight', () => {
 		expect(result).toMatchObject({
 			ok: false,
 			reason: 'no_template',
-			messageKey: PREFLIGHT_MESSAGE_KEYS.no_template.deleted,
+			messageKey: PREFLIGHT_MESSAGE_KEYS.no_template.variantBDeleted,
 		});
 	});
 

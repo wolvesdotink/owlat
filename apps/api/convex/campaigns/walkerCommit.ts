@@ -8,9 +8,10 @@
  * in a single transaction: the page's `emailSends` rows, the enqueue chunks
  * for exactly the rows it inserted, the failure of the rows there is no content
  * for, the daily send count, the cursor advance, the day's plan line, and
- * either the next hop or, on an empty audience, the campaign's completion. A hop that dies before its commit leaves the page
- * unwritten and the cursor where it was, so the re-driven hop sends it whole;
- * one that dies after it left nothing half done.
+ * either the next hop or, on an empty audience, the campaign's completion. A
+ * hop that dies before its commit leaves the page unwritten and the cursor
+ * where it was, so the re-driven hop sends it whole; one that dies after it
+ * left nothing half done.
  *
  * The commit re-checks the job the hop read: the same walk (`startedAt`, reset
  * by a re-fired send or the winner phase) at the same cursor, still
@@ -56,6 +57,13 @@ const LIFECYCLE_USER_ORCHESTRATOR = 'system:orchestrator';
  * a single-zone audience.
  */
 const CAMPAIGN_ENQUEUE_CHUNK_SIZE = 50;
+
+/**
+ * Sends failed in ONE `failUnsendableSends` mutation. Each failure re-reads the
+ * whole campaign row, archived HTML included, for its completion check, so a
+ * larger batch can pass Convex's per-transaction read limit.
+ */
+const FAIL_UNSENDABLE_BATCH_SIZE = 10;
 
 const pageRecipientValidator = v.object({
 	contactId: v.id('contacts'),
@@ -221,9 +229,8 @@ async function enqueueBucket(
 
 /**
  * Insert the rows of recipients there is no content for and schedule their
- * failure in chunks: failing a send also writes stats, webhooks and the
- * completion check, too much for a whole page beside its inserts. Returns the
- * rows inserted.
+ * failure: failing a send also writes stats, webhooks and the completion check,
+ * too much for a whole page beside its inserts. Returns the rows inserted.
  */
 async function failUnsendable(
 	ctx: MutationCtx,
@@ -234,20 +241,23 @@ async function failUnsendable(
 		ctx,
 		recipients.map((recipient) => ({ campaignId, ...recipient }))
 	);
-	const emailSendIds = created.map((row) => row.emailSendId);
-	for (let i = 0; i < emailSendIds.length; i += CAMPAIGN_ENQUEUE_CHUNK_SIZE) {
+	if (created.length > 0) {
 		await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
-			emailSendIds: emailSendIds.slice(i, i + CAMPAIGN_ENQUEUE_CHUNK_SIZE),
+			emailSendIds: created.map((row) => row.emailSendId),
 		});
 	}
 	return created.length;
 }
 
-/** Fail sends whose template had nothing to send when their page was walked. */
+/**
+ * Fail sends whose template had nothing to send when their page was walked. One
+ * batch schedules the next, because parallel batches would conflict on the
+ * campaign's stat shards.
+ */
 export const failUnsendableSends = internalMutation({
 	args: { emailSendIds: v.array(v.id('emailSends')) },
 	handler: async (ctx, { emailSendIds }): Promise<null> => {
-		for (const id of emailSendIds) {
+		for (const id of emailSendIds.slice(0, FAIL_UNSENDABLE_BATCH_SIZE)) {
 			await applySendTransition(
 				ctx,
 				{ kind: 'campaign', id },
@@ -258,6 +268,12 @@ export const failUnsendableSends = internalMutation({
 					errorMessage: 'The email template was deleted or had no content when this send was due.',
 				}
 			);
+		}
+		const rest = emailSendIds.slice(FAIL_UNSENDABLE_BATCH_SIZE);
+		if (rest.length > 0) {
+			await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
+				emailSendIds: rest,
+			});
 		}
 		return null;
 	},
