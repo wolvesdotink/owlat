@@ -114,6 +114,14 @@ describe('usePostboxComposerAnswerApi', () => {
 		expect(state.bodyHtml.value).toBe(`<p>my notes and more</p>${QUOTE}`);
 	});
 
+	it('leaves the text alone when a draft is taken back that never went in', () => {
+		const { answerApi, state } = setup();
+		state.composerMode.value = 'full';
+		answerApi.streamAiDraft('AI');
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
+	});
+
 	it('puts text of a design back as plain writing once the design was left', async () => {
 		const { answerApi, state } = setup(
 			`<div data-postbox-design="true"><p>my notes</p></div>${QUOTE}`

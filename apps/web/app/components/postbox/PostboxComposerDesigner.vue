@@ -56,9 +56,13 @@ const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);
 // be overwritten by the next edit. Those start the builder over.
 const emitted = new WeakSet<EditorBlock[]>();
 const builderKey = ref(0);
+// The builder emits the same array for every edit after its first, which the
+// model does not count as a change.
+const edits = ref(0);
 function onBuilderEdit(next: EditorBlock[]) {
 	emitted.add(toRaw(next));
 	blocks.value = next;
+	edits.value++;
 }
 watch(blocks, (next) => {
 	if (!emitted.has(toRaw(next))) builderKey.value++;
@@ -74,7 +78,7 @@ function settle() {
 	if (settled.blocks !== blocks.value) blocks.value = settled.blocks;
 	if (settled.bodyHtml !== bodyHtml.value) bodyHtml.value = settled.bodyHtml;
 }
-watch([blocks, bodyHtml], settle);
+watch([blocks, bodyHtml, edits], settle);
 void import('~/utils/postboxDesignSync').then((module) => {
 	sync.value = module.createDesignSync();
 	settle();

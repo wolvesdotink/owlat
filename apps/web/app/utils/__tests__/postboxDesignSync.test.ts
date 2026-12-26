@@ -104,4 +104,27 @@ describe('text the design did not write', () => {
 		};
 		expect(words(sync(copy))).toEqual(['<p>Theirs</p>']);
 	});
+
+	it('puts a saved design back whose AI draft came before it had loaded', () => {
+		const design = saved(text('t1', '<p>Hi</p>'), text('t2', '<p>Bye</p>'));
+		const sync = createDesignSync();
+		const ai = sync({ ...design, bodyHtml: '<p>AI text</p>' });
+		expect(words(sync({ ...ai, bodyHtml: design.bodyHtml }))).toEqual(['<p>Hi</p>', '<p>Bye</p>']);
+	});
+
+	it('puts a design back as it was, whatever was edited in place since', () => {
+		const container = createBlock('container', defaultTheme);
+		const layout = {
+			...container,
+			content: { ...container.content, items: [text('n1', '<p>Nested</p>')] },
+		} as typeof container;
+		const sync = createDesignSync();
+		const design = sync({ blocks: [text('t1', '<p>Hi</p>'), layout], bodyHtml: '' });
+		const ai = sync({ ...design, bodyHtml: '<p>AI text</p>' });
+		// The builder changes nested lists in place.
+		(layout.content as { items: unknown[] }).items.splice(0, 1);
+		const back = sync({ ...ai, bodyHtml: design.bodyHtml });
+		expect(JSON.stringify(back.blocks)).toContain('Nested');
+		expect(back.bodyHtml).toBe(design.bodyHtml);
+	});
 });

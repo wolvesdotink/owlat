@@ -19,6 +19,7 @@
 // Types only: the designer loads the builder on its own, and imports this module.
 import type { EditorBlock, TextBlockContent } from '@owlat/email-builder';
 import { toRaw } from 'vue';
+import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import { renderPlainText, sanitizeEditorHtml } from '@owlat/email-renderer';
 import { aiTextToHtml, splitAnswerBody } from '@owlat/shared/answerMode';
 import { resolveInlineImageSrcs } from '@owlat/shared/inlineImages';
@@ -146,6 +147,10 @@ export function isPlainDesign(blocks: readonly EditorBlock[]): boolean {
 	);
 }
 
+function copyOf(blocks: readonly EditorBlock[]): EditorBlock[] {
+	return parseStoredBlocks(JSON.stringify(blocks));
+}
+
 export interface DesignBody {
 	blocks: EditorBlock[];
 	bodyHtml: string;
@@ -162,7 +167,8 @@ export function createDesignSync(): (current: DesignBody) => DesignBody {
 	let ownBlocks: EditorBlock[] = [];
 	/**
 	 * The designs that text from outside replaced, by their written part. Putting
-	 * that text back (Discard on an AI draft) brings the whole design back.
+	 * that text back (Discard on an AI draft) brings the whole design back. Copies,
+	 * because the builder changes the blocks it holds in place.
 	 */
 	const replaced = new Map<string, EditorBlock[]>();
 
@@ -175,8 +181,12 @@ export function createDesignSync(): (current: DesignBody) => DesignBody {
 			return hasContent(added) ? [...blocks, textBlock(added)] : blocks;
 		}
 		const earlier = isCopy ? undefined : replaced.get(fresh);
-		if (own !== null) replaced.set(own, ownBlocks);
-		if (earlier) return earlier;
+		if (own !== null) replaced.set(own, copyOf(ownBlocks));
+		else if (blocks.length > 0) replaced.set(designText(blocks), copyOf(blocks));
+		if (earlier) {
+			replaced.delete(fresh);
+			return earlier;
+		}
 
 		const held = blocks.find((block) => block.id === WRITTEN_BLOCK_ID);
 		const text = unmarkDesignText(fresh);

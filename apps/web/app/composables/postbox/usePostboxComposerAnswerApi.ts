@@ -136,11 +136,15 @@ export function usePostboxComposerAnswerApi(opts: {
 			}
 		},
 		discardAiDraft() {
-			const { tail } = splitAnswerBody(opts.bodyHtml.value);
-			const before = writtenBefore ?? '';
-			// The design it was written in may have been left since.
-			const written = opts.composerMode.value === 'full' ? before : unmarkDesignText(before);
-			opts.bodyHtml.value = `${written}${tail}`;
+			// Null: nothing went in. A draft streamed beside an open design is held
+			// back until it is settled, and can be taken back before that.
+			if (writtenBefore !== null) {
+				const { tail } = splitAnswerBody(opts.bodyHtml.value);
+				// The design it was written in may have been left since.
+				const isDesign = opts.composerMode.value === 'full';
+				const written = isDesign ? writtenBefore : unmarkDesignText(writtenBefore);
+				opts.bodyHtml.value = `${written}${tail}`;
+			}
 			writtenBefore = null;
 			aiDraft.value = null;
 			setAiWrittenText(opts.bodyHtml, null);
