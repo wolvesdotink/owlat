@@ -267,7 +267,8 @@ export const ORGANIZATION_DELETION_STEPS = {
 	automationStatShards: makeSweepStep('automationStatShards'),
 	automationHealthDays: makeSweepStep('automationHealthDays'),
 	campaignSendJobs: makeSweepStep('campaignSendJobs'),
-	campaignArchiveCopies: makeSweepStep('campaignArchiveCopies'),
+	// Each row is a whole email body, up to the document limit.
+	campaignArchiveCopies: makeSweepStep('campaignArchiveCopies', 10),
 	audienceCountJobs: makeSweepStep('audienceCountJobs'),
 	campaignStatShards: makeSweepStep('campaignStatShards'),
 	sendTimeHistogramShards: makeSweepStep('sendTimeHistogramShards'),

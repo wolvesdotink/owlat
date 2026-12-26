@@ -118,9 +118,8 @@ interface SentVersion {
  * The version is a digest of the content, not a language or variant name: a
  * link tells its reader nothing about the other versions, and a template
  * edited between two pages, or before an A/B winner goes out, gets a copy of
- * its own. A page reads at most one stored copy per bucket; they come from the
- * campaign's one or two templates, each a single document, so together they
- * stay a few megabytes at most.
+ * its own. A page reads at most one stored copy per bucket, about the size of
+ * the HTML the bucket already carries.
  */
 export async function keepArchiveCopy(
 	ctx: MutationCtx,
@@ -145,9 +144,8 @@ export async function keepArchiveCopy(
 			createdAt: Date.now(),
 		});
 	}
-	const link = new URL(sent.viewInBrowserUrl);
-	link.searchParams.set(ARCHIVE_VERSION_PARAM, version);
-	return link.toString();
+	// Appended as text: a malformed SITE_URL must not stop the page's commit.
+	return `${sent.viewInBrowserUrl}&${ARCHIVE_VERSION_PARAM}=${version}`;
 }
 
 async function findArchiveCopy(ctx: QueryCtx, campaignId: Id<'campaigns'>, version: string) {
