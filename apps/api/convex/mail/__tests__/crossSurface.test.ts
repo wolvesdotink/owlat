@@ -73,6 +73,11 @@ describe('messageIdCandidates', () => {
 		expect(messageIdCandidates('   ')).toEqual([]);
 		expect(messageIdCandidates('<>')).toEqual([]);
 	});
+
+	it('reads a long run of brackets once', () => {
+		const raw = `<x${'>'.repeat(400_000)}y`;
+		expect(messageIdCandidates(raw)[0]).toBe(raw.slice(1));
+	});
 });
 
 async function seedBothSides(t: TestConvex<typeof schema>): Promise<{

@@ -121,7 +121,7 @@ const DE: LanguagePatterns = [
 /** A forward, by its subject prefix or by the separator the client inserted. */
 const FORWARD_SUBJECT = /^\s*(?:fwd?|wg)\s*:/i;
 const FORWARD_MARKER =
-	/(?:-{2,}\s*(?:forwarded message|weitergeleitete nachricht)\s*-{2,}|begin forwarded message|anfang der weitergeleiteten nachricht)/i;
+	/(?:(?<!-)-{2,}\s*(?:forwarded message|weitergeleitete nachricht)\s*-{2,}|begin forwarded message|anfang der weitergeleiteten nachricht)/i;
 /** A word every {@link FORWARD_MARKER} contains. */
 const FORWARD_WORD = /forwarded|weitergeleitete/i;
 

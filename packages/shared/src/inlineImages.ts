@@ -30,8 +30,19 @@ export interface InlineCidRewriteResult {
 }
 
 const IMG_TAG_RE = /<img\b[^>]*>/gi;
-const DATA_CID_RE = /\s*data-inline-cid\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i;
-const SRC_RE = /\s*src\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i;
+/**
+ * `html` with each image tag replaced. After the last `>` no tag ends, and
+ * looking for an end from each `<img` there would cost the square of their number.
+ */
+function replaceImages(html: string, replacer: (tag: string) => string): string {
+	const end = html.lastIndexOf('>') + 1;
+	return html.slice(0, end).replace(IMG_TAG_RE, replacer) + html.slice(end);
+}
+
+// Only from the start of a run of blanks: an image's `alt` text can hold a long
+// one, and trying from each blank in it would cost its square.
+const DATA_CID_RE = /(?<!\s)\s*data-inline-cid\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const SRC_RE = /(?<!\s)\s*src\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i;
 
 function extractCid(tag: string): string | undefined {
 	const m = tag.match(DATA_CID_RE);
@@ -62,7 +73,7 @@ function attributeValue(url: string): string {
 
 export function rewriteInlineImageCids(html: string): InlineCidRewriteResult {
 	const referenced = new Set<string>();
-	const rewritten = html.replace(IMG_TAG_RE, (tag) => {
+	const rewritten = replaceImages(html, (tag) => {
 		const cid = extractCid(tag);
 		if (!cid) return tag;
 		referenced.add(cid);
@@ -81,7 +92,7 @@ export function resolveInlineImageSrcs(
 	html: string,
 	resolve: (contentId: string) => string | undefined
 ): string {
-	return html.replace(IMG_TAG_RE, (tag) => {
+	return replaceImages(html, (tag) => {
 		const cid = extractCid(tag);
 		if (!cid) return tag;
 		const url = resolve(cid);
@@ -95,7 +106,7 @@ export function resolveInlineImageSrcs(
  */
 export function stripInlineImages(html: string): { html: string; removed: number } {
 	let removed = 0;
-	const stripped = html.replace(IMG_TAG_RE, (tag) => {
+	const stripped = replaceImages(html, (tag) => {
 		if (!extractCid(tag)) return tag;
 		removed += 1;
 		return '';

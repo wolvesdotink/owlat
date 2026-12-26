@@ -46,6 +46,70 @@ export {
 	type HtmlToPlainTextOptions,
 } from '@owlat/mail-message/text/htmlToPlainText';
 
+/** One `<a href>` element: its place in the markup, its address and its content. */
+export interface AnchorSpan {
+	start: number;
+	end: number;
+	href: string;
+	/** The markup between the tags. */
+	label: string;
+}
+
+/**
+ * Every link of an HTML fragment, in order: an `<a` tag, the first `href` in it
+ * (double-quoted, single-quoted or bare) and everything up to the next `</a>`.
+ * The same links as
+ * `/<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/gi`,
+ * which rereads the rest of the text from every `<a` and every `href` it cannot
+ * finish. Each search here starts where the last one ended, so the cost follows
+ * the length whatever the markup looks like.
+ */
+export function findAnchors(html: string): AnchorSpan[] {
+	const anchors: AnchorSpan[] = [];
+	const open = /<a\b/gi;
+	const attribute = /href\s*=\s*(["']|(?=[^\s"'>]))/gi;
+	const bareEnd = /[\s"'>]/g;
+	const close = /<\/a>/gi;
+	// A tag that ends after this has no `</a>` behind it.
+	const lastTagEnd = html.lastIndexOf(
+		'>',
+		Math.max(html.lastIndexOf('</a>'), html.lastIndexOf('</A>'))
+	);
+	let href = attribute.exec(html);
+
+	for (let tag = open.exec(html); tag; tag = open.exec(html)) {
+		const tagEnd = html.indexOf('>', tag.index);
+		if (tagEnd < 0 || tagEnd > lastTagEnd) break;
+		// No `<a` inside this tag can match where this one does not.
+		open.lastIndex = tagEnd + 1;
+		if (href && href.index < tag.index) {
+			attribute.lastIndex = tag.index;
+			href = attribute.exec(html);
+		}
+		for (; href && href.index < tagEnd; href = attribute.exec(html)) {
+			const from = attribute.lastIndex;
+			const quote = href[1];
+			// At the latest the next value's opening quote ends this search, so no
+			// two searches for the same quote read the same text.
+			bareEnd.lastIndex = from;
+			const valueEnd = quote ? html.indexOf(quote, from) : bareEnd.exec(html)!.index;
+			if (valueEnd < 0 || valueEnd > lastTagEnd) continue;
+			const labelStart = html.indexOf('>', valueEnd) + 1;
+			close.lastIndex = labelStart;
+			const labelEnd = close.exec(html)!.index;
+			const end = (open.lastIndex = close.lastIndex);
+			anchors.push({
+				start: tag.index,
+				end,
+				href: html.slice(from, valueEnd),
+				label: html.slice(labelStart, labelEnd),
+			});
+			break;
+		}
+	}
+	return anchors;
+}
+
 /**
  * The `transformTags` rule for `<ol>` that every HTML allowlist shares: an
  * interrupted list may count on from a plain positive number. sanitize-html

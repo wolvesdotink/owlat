@@ -92,6 +92,11 @@ describe('e2ee/open · openSealed', () => {
 		expect(restored.text).toContain(CANARY);
 	});
 
+	it('reads a long run of blanks in a header name of the sealed message once', () => {
+		const inner = `Content-Type: text/plain\r\nX${' '.repeat(400_000)}y: z\r\nSubject \t: Hi\r\n\r\nBody`;
+		expect(parseInnerMessage(new TextEncoder().encode(inner)).subject).toBe('Hi');
+	});
+
 	it('opens without a sender key as UNVERIFIED (no pin ⇒ no signature claim)', async () => {
 		const recipient = await generateTestKeypair('bob@b.instance.test');
 		const sender = await generateTestKeypair('alice@a.instance.test');

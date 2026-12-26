@@ -84,7 +84,7 @@ export function isSenderProven(message: TrustEvidence): boolean {
 /** A file that runs when opened, whatever its name pretends to be. */
 function isDangerousAttachment(filename: string): boolean {
 	// Windows drops trailing dots and spaces, so "a.exe. " still runs.
-	const name = filename.replace(/[.\s]+$/, '');
+	const name = filename.replace(/(?<![.\s])[.\s]+$/, '');
 	return isExecutableExtension(name) || detectDoubleExtension(name).detected;
 }
 

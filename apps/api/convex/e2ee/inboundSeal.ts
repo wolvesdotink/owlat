@@ -177,7 +177,7 @@ function rawHeaderValue(headerBlock: string, name: string): string | undefined {
 		if (
 			field.raw
 				.slice(0, colon)
-				.replace(/[ \t]+$/, '')
+				.replace(/(?<![ \t])[ \t]+$/, '')
 				.toLowerCase() !== name
 		)
 			continue;

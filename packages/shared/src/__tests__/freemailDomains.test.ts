@@ -32,6 +32,7 @@ describe('isFreemailDomain', () => {
 			'live.acme.com',
 			'com',
 			'',
+			`gmail.com${'.'.repeat(400_000)}x`,
 		]) {
 			expect(isFreemailDomain(domain)).toBe(false);
 		}

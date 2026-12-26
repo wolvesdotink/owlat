@@ -117,7 +117,7 @@ export async function attemptSend(
 		// Gmail: "250 2.0.0 OK 1234567890 abc123.google.com"
 		// Outlook: "250 2.6.0 <msgid@outlook.com> [Hostname=...]"
 		const responseText = `${result.response.code} ${result.response.text}`.trim();
-		const remoteIdMatch = result.response.text.match(/<([^>]+)>/);
+		const remoteIdMatch = result.response.text.match(/<([^<>]+)>/);
 		const remoteMessageId = remoteIdMatch?.[1];
 
 		return {
