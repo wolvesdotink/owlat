@@ -460,3 +460,16 @@ export const textModule: BlockModule<'text'> = {
 		}
 	},
 };
+
+/** The weight and underline a text block gives all of its text. */
+export const blockEmphasis = (
+	content: TextBlockContent,
+	theme: EmailTheme
+): { fontWeight: string; textDecoration: string } => {
+	const themed = textModule.applyTheme?.(content, theme) ?? content;
+	const fontWeight = px(themed.fontWeight, 0);
+	return {
+		fontWeight: fontWeight ? String(fontWeight) : isHeading(themed) ? 'bold' : 'normal',
+		textDecoration: themed.textDecoration ?? 'none',
+	};
+};

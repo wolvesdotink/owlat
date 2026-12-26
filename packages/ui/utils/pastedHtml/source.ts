@@ -20,6 +20,8 @@ export interface Context {
 	listLevel: number;
 	isOrdered: boolean;
 	list: unknown;
+	/** The number of the next item of the `<ol>` this is in. */
+	numbering: { next: number };
 	keepsSpaces: boolean;
 	isSymbolFont: boolean;
 	isBlock: boolean;
@@ -39,6 +41,7 @@ export const ROOT: Context = {
 	listLevel: 0,
 	isOrdered: false,
 	list: undefined,
+	numbering: { next: 1 },
 	keepsSpaces: false,
 	isSymbolFont: false,
 	isBlock: false,
@@ -90,6 +93,9 @@ export const EMOJI_ALT =
 export const VARIABLE = /^\{\{[^{}]+\}\}$/;
 /** `1.`, `a)`, `(iv)`, `2.1.`, `2.1`: a number, where a bullet is any other glyph. */
 export const NUMBER_MARKER = /^(?:\(?(?:\d+|[a-z]{1,4})(?:\.\d+)*[.)]|\d+(?:\.\d+)+)$/i;
+/** The number a typed marker counts with: 3 for `3.` and for `2.3)`, none for a letter. */
+export const markerNumber = (marker: string) =>
+	Number(/(\d{1,9})[.)]?$/.exec(marker)?.[1]) || undefined;
 /**
  * A bullet or number typed in front of the text, with the wide gap Word puts
  * after it. A word is no number: "Yes.  We agree" starts a sentence.

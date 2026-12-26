@@ -44,3 +44,13 @@ export {
 	htmlToPlainText,
 	type HtmlToPlainTextOptions,
 } from '@owlat/mail-message/text/htmlToPlainText';
+
+/**
+ * The `transformTags` rule for `<ol>` that every HTML allowlist shares: an
+ * interrupted list may count on from a plain positive number. sanitize-html
+ * itself can only compare an attribute with a fixed list of values.
+ */
+export function keepListStart(tagName: string, attribs: Record<string, string>) {
+	const { start, ...rest } = attribs;
+	return { tagName, attribs: start && /^[1-9]\d{0,8}$/.test(start) ? attribs : rest };
+}

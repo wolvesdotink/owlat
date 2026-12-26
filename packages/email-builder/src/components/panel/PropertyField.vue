@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { blockEmphasis } from '@owlat/email-renderer';
 import type { PropertyField as PropertyFieldType } from '../../schema/types';
 import type {
 	BlockCondition,
@@ -10,6 +11,7 @@ import type {
 	ColumnsBlockContent,
 	TableBlockContent,
 	GradientBackground,
+	TextBlockContent,
 } from '../../types';
 
 // Field sub-components
@@ -247,6 +249,7 @@ function emitDate(raw: string) {
 			:value="stringValue"
 			:variables="variables"
 			:inline-only="isHeadingBlock(block)"
+			:emphasis="blockEmphasis(block.content as TextBlockContent, theme)"
 			@update="(val) => emit('update', val)"
 		/>
 

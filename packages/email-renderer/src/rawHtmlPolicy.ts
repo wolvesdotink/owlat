@@ -4,6 +4,7 @@
  * boundary: every addition needs an attack case in `sanitizeRawHtml.test.ts`.
  */
 
+import { keepListStart } from '@owlat/shared/html';
 import type { IOptions } from 'sanitize-html';
 
 /** Characters a style value is written with outside a function call. */
@@ -98,6 +99,7 @@ export const RAW_HTML_SANITIZE_CONFIG: IOptions = {
 		'source',
 	],
 	disallowedTagsMode: 'discard',
+	transformTags: { ol: keepListStart },
 	allowedAttributes: {
 		a: ['href', 'title', 'name', 'target', 'rel'],
 		font: ['color', 'face', 'size'],
@@ -110,6 +112,7 @@ export const RAW_HTML_SANITIZE_CONFIG: IOptions = {
 		h5: ['align'],
 		h6: ['align'],
 		hr: ['align', 'width', 'size', 'color', 'noshade'],
+		ol: ['start'],
 		img: [
 			'src',
 			'srcset',

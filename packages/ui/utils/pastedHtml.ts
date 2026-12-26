@@ -40,6 +40,7 @@ import {
 	dataRows,
 	isHidden,
 	isWebUrl,
+	markerNumber,
 	marksOf,
 	openTags,
 	readImage,
@@ -140,7 +141,11 @@ class Reader {
 		const style = readStyle(el);
 		if (isHidden(style)) return;
 		if (style['mso-list'] === 'ignore') {
-			if (outer.item) outer.item.ordered = NUMBER_MARKER.test((el.textContent ?? '').trim());
+			const marker = (el.textContent ?? '').trim();
+			if (outer.item) {
+				outer.item.ordered = NUMBER_MARKER.test(marker);
+				outer.item.number = markerNumber(marker);
+			}
 			return;
 		}
 		if (tag === 'br') return this.addBreak(outer);
@@ -165,14 +170,17 @@ class Reader {
 		if (tag === 'ul' || tag === 'ol') {
 			ctx.listLevel = outer.listLevel + 1;
 			ctx.isOrdered = tag === 'ol';
+			const start = el.getAttribute('start') ?? '';
+			ctx.numbering = { next: /^[1-9]\d{0,8}$/.test(start) ? Number(start) : 1 };
 			// Word for the web writes one list per item, and counts on with `start`.
-			ctx.list = Number(el.getAttribute('start') ?? 1) > 1 ? undefined : el;
+			ctx.list = ctx.numbering.next > 1 ? undefined : el;
 		} else if (tag === 'li') {
 			const level = el.getAttribute('data-aria-level') ?? el.getAttribute('aria-level');
 			ctx.item = {
 				level: Number(level) || Math.max(outer.listLevel, 1),
 				ordered: outer.isOrdered,
 				list: outer.list,
+				number: outer.numbering.next++,
 			};
 		} else if (!ctx.item && !HEADINGS[tag]) {
 			ctx.item = this.wordItem(el, style);
@@ -211,6 +219,7 @@ class Reader {
 			return {
 				level: Math.max(1, Math.round(toPx(style['margin-left']) / 48)),
 				ordered: NUMBER_MARKER.test(marker),
+				number: markerNumber(marker),
 				marker,
 			};
 		}
@@ -300,8 +309,9 @@ class Reader {
 export function normalizePastedHtml(html: string, target: PasteTarget): NormalizedPaste {
 	const { body } = new DOMParser().parseFromString(html, 'text/html');
 	const reader = new Reader(target);
-	reader.read(body, ROOT);
-	reader.flush(ROOT);
+	const root = { ...ROOT, numbering: { next: 1 } };
+	reader.read(body, root);
+	reader.flush(root);
 	const { lines, droppedImages } = reader;
 	const only = lines.length === 1 && lines[0]!.kind === 'p' ? lines[0]! : null;
 	if (only && target !== 'blocks') {

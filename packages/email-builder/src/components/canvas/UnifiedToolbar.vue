@@ -16,6 +16,7 @@ import type { BlockAttributeSchema, PropertyGroup as PropertyGroupType } from '.
 import { getToolbarFields } from '../../schema/toolbar';
 import { useToolbarPosition } from '../../composables/useToolbarPosition';
 import { getByPath } from '../../utils/propertyPath';
+import type { TextFormat } from '../../utils/textCommands';
 import PropertyGroup from '../panel/PropertyGroup.vue';
 import NestedItemsEditor from '../panel/NestedItemsEditor.vue';
 import ToolbarField from './ToolbarField.vue';
@@ -103,7 +104,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update', blockId: string, key: string, value: unknown): void;
-	(e: 'format', command: string, value?: string): void;
+	(e: 'format', command: TextFormat | 'createLink'): void;
 	(e: 'delete'): void;
 	(e: 'duplicate'): void;
 	(e: 'detach'): void;

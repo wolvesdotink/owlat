@@ -76,6 +76,36 @@ describe('normalizePastedHtml', () => {
 		);
 	});
 
+	it('counts on in a list that text interrupts', () => {
+		const html = '<ol><li>a</li></ol><p>x</p><ol start="2"><li>b</li><li>c</li></ol>';
+		expect(text(html)).toBe(html);
+		expect(text('<ol start="-4"><li>a</li></ol>')).toBe('<ol><li>a</li></ol>');
+	});
+
+	it('counts on after a picture splits an item list into blocks', () => {
+		expect(
+			normalizePastedHtml(
+				'<ol><li>a<img src="https://example.com/a.png"></li><li>b</li></ol>',
+				'blocks'
+			).html
+		).toBe(
+			'<ol><li>a</li></ol><img src="https://example.com/a.png" alt=""><ol start="2"><li>b</li></ol>'
+		);
+	});
+
+	it('counts on where a Word list does', () => {
+		const word = (marker: string, html: string) =>
+			`<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp;</span></span>${html}</p>`;
+		expect(
+			text(`${word('1.', 'a')}${word('2.', 'b')}<p>x</p>${word('3.', 'c')}${word('4.', 'd')}`)
+		).toBe('<ol><li>a</li><li>b</li></ol><p>x</p><ol start="3"><li>c</li><li>d</li></ol>');
+		const mail = (marker: string, html: string) =>
+			`<p class="MsoListParagraph" style="margin-left:36pt;text-indent:-18pt">${marker}&nbsp;&nbsp; ${html}</p>`;
+		expect(text(mail('(12)', 'l') + mail('(13)', 'm'))).toBe(
+			'<ol start="12"><li>l</li><li>m</li></ol>'
+		);
+	});
+
 	it('keeps an empty numbered item, so the ones after it keep their number', () => {
 		expect(text('<ol><li>a</li><li></li><li>c</li></ol>')).toBe(
 			'<ol><li>a</li><li></li><li>c</li></ol>'

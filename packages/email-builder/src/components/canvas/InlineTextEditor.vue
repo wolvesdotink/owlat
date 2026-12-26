@@ -24,9 +24,8 @@ import {
 	useVariableTrigger,
 } from '../../composables/useVariableTrigger';
 import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
-import { useRichText } from '@owlat/ui/composables/useRichText';
 import { useTextClipboard } from '../../composables/useTextClipboard';
-import { lockChips } from '../../utils/textClipboard';
+import { formatOfKey, settleInserted, toggleTextFormat } from '../../utils/textCommands';
 import SlashCommandMenu, { orderSlashCommands, SLASH_MENU_ID } from './SlashCommandMenu.vue';
 import VariablePickerMenu from './VariablePickerMenu.vue';
 import RenderedText from './RenderedText.vue';
@@ -54,10 +53,6 @@ const handlers = inject(EmailBuilderHandlersKey, null);
 const wrapperEl = shallowRef<HTMLElement | null>(null);
 let blurTimeout: ReturnType<typeof setTimeout> | null = null;
 
-// Shared format primitives (Cmd+B/I/U). Slash commands, variable picker,
-// link-dialog emission, and strikethrough remain local — they're specific
-// to the campaign-builder context.
-const richText = useRichText({ editorRef: editorEl });
 const clipboard = useTextClipboard({
 	editorEl,
 	inlineOnly: () => isHeadingBlock(props.block),
@@ -98,7 +93,9 @@ const variablePicker = useVariableTrigger({
 
 function handleInput() {
 	if (!editorEl.value) return;
-	lockChips(editorEl.value);
+	settleInserted(editorEl.value);
+	// Text was formatted, not typed.
+	if (!window.getSelection()?.isCollapsed) return;
 
 	// Variable triggers take precedence, but only while the slash menu is closed.
 	if (!slashCommands.isOpen.value && variablePicker.detect()) return;
@@ -232,34 +229,12 @@ function handleKeydown(event: KeyboardEvent) {
 	}
 
 	// --- Formatting keyboard shortcuts ---
-	if (metaOrCtrl && !event.shiftKey) {
-		if (event.key === 'b') {
-			event.preventDefault();
-			richText.toggleBold();
-			return;
-		}
-		if (event.key === 'i') {
-			event.preventDefault();
-			richText.toggleItalic();
-			return;
-		}
-		if (event.key === 'u') {
-			event.preventDefault();
-			richText.toggleUnderline();
-			return;
-		}
-		if (event.key === 'k') {
-			event.preventDefault();
-			emit('open-link-dialog');
-			return;
-		}
-	}
-	if (metaOrCtrl && event.shiftKey) {
-		if (event.key === 's' || event.key === 'S') {
-			event.preventDefault();
-			document.execCommand('strikeThrough');
-			return;
-		}
+	const format = formatOfKey(event);
+	if (format && editorEl.value) {
+		event.preventDefault();
+		if (format === 'link') emit('open-link-dialog');
+		else toggleTextFormat(editorEl.value, format);
+		return;
 	}
 
 	// --- Enter at end of text → create new block ---
@@ -352,6 +327,9 @@ defineExpose({
 				@copy="clipboard.onCopy"
 				@cut="clipboard.onCopy"
 				@paste="clipboard.onPaste"
+				@dragstart="clipboard.onDragstart"
+				@dragend="clipboard.onDragend"
+				@beforeinput="clipboard.onBeforeinput"
 			/>
 		</RenderedText>
 		<SlashCommandMenu

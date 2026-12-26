@@ -134,6 +134,21 @@ describe('useInlineTextEdit.exitInlineEdit — no change, no commit', () => {
 		expect(edit.isInlineEditing.value).toBe(false);
 	});
 
+	it('leaves bold and italic stored under the older tags alone until the text changes', () => {
+		const old = '<p><b>Bold</b>, <i>italic</i> and <br />so on</p>';
+		const untouched = setup(old, old);
+		untouched.edit.exitInlineEdit();
+		expect(untouched.onUpdate).not.toHaveBeenCalled();
+
+		const typed = setup(old, old.replace('so on', 'more'));
+		typed.edit.exitInlineEdit();
+		expect(typed.onUpdate).toHaveBeenCalledWith(
+			'b1',
+			'html',
+			'<p><strong>Bold</strong>, <em>italic</em> and <br />more</p>'
+		);
+	});
+
 	it('commits typed text', () => {
 		const { edit, onUpdate } = setup('<p>Loaded</p>', '<p>Loaded and typed</p>');
 		edit.exitInlineEdit();

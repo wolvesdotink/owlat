@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import UiTooltip from '@owlat/ui/components/ui/Tooltip.vue';
 import { computed, inject, ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
-import { useRichText } from '@owlat/ui/composables/useRichText';
+import { useUiI18n } from '@owlat/ui/composables/useUiI18n';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import type { Variable } from '../../types';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { useTextClipboard } from '../../composables/useTextClipboard';
-import { showHostImages, writtenHostImages } from '../../utils/hostImages';
-import { lockChips } from '../../utils/textClipboard';
+import { showHostImages } from '../../utils/hostImages';
+import {
+	formatOfKey,
+	linkAtSelection,
+	settleInserted,
+	setTextLink,
+	storedTextHtml,
+	toggleTextFormat,
+	withScheme,
+	type TextFormat,
+} from '../../utils/textCommands';
 import { insertVariableChip, useVariableTrigger } from '../../composables/useVariableTrigger';
 import {
 	BoldIcon,
@@ -21,11 +30,17 @@ import VariablePickerMenu from '../canvas/VariablePickerMenu.vue';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
+const { t: uiText } = useUiI18n();
 
 const props = defineProps<{
 	value: string;
 	/** One line of text with marks, such as a heading: a paste adds no paragraphs or lists. */
 	inlineOnly?: boolean;
+	/**
+	 * What the block gives all of its text. The formatting commands switch
+	 * against the style they find, so it is the same here as on the canvas.
+	 */
+	emphasis?: { fontWeight: string; textDecoration: string };
 	variables?: Variable[];
 }>();
 
@@ -39,9 +54,6 @@ const isSourceMode = ref(false);
 const sourceValue = ref('');
 const showVariableMenu = ref(false);
 
-// Formatting (toolbar and Cmd/Ctrl+B/I/U/K) shares the Range-based helpers the
-// canvas inline editor uses; Cmd/Ctrl+K and the Link button prompt for the URL.
-const richText = useRichText({ editorRef, onChange: emitHtml });
 const clipboard = useTextClipboard({ editorEl: editorRef, inlineOnly: () => props.inlineOnly });
 
 // Inline variable picker, triggered by "{{" or "@".
@@ -58,7 +70,6 @@ const shortcutTitle = (key: string, letter: string) => `${t(key)} (${modKey.valu
 const handlers = inject(EmailBuilderHandlersKey, null);
 const shownHtml = (stored: string) =>
 	showHostImages(sanitizeEditorHtml(stored), handlers?.imageUrl);
-const storedHtml = (shown: string) => sanitizeEditorHtml(writtenHostImages(shown));
 
 // Sync content from prop to editor. Stored HTML is sanitized before it enters
 // the live contenteditable, on mount and on every prop change.
@@ -78,7 +89,7 @@ watch(
 	(newVal) => {
 		if (newVal === lastEmitted) return;
 		lastEmitted = null;
-		if (editorRef.value && storedHtml(editorRef.value.innerHTML) !== sanitizeEditorHtml(newVal)) {
+		if (editorRef.value && storedTextHtml(editorRef.value.innerHTML) !== storedTextHtml(newVal)) {
 			editorRef.value.innerHTML = shownHtml(newVal);
 		}
 		if (isSourceMode.value) {
@@ -87,30 +98,46 @@ watch(
 	}
 );
 
-function emitSanitized(html: string) {
-	lastEmitted = storedHtml(html);
-	emit('update', lastEmitted);
+function emitValue(html: string) {
+	lastEmitted = html;
+	emit('update', html);
 }
 
 function emitHtml() {
 	if (!editorRef.value) return;
-	emitSanitized(editorRef.value.innerHTML);
+	emitValue(storedTextHtml(editorRef.value.innerHTML));
 }
 
 function handleInput() {
-	if (editorRef.value) lockChips(editorRef.value);
+	if (editorRef.value) settleInserted(editorRef.value);
 	emitHtml();
-	nextTick(() => variablePicker.detect());
+	// After formatting, the text stays selected.
+	if (window.getSelection()?.isCollapsed) nextTick(() => variablePicker.detect());
 }
 
 function handleKeydown(event: KeyboardEvent) {
 	if (variablePicker.handleKeydown(event)) return;
-	richText.handleFormatKeydown(event);
+	const format = formatOfKey(event);
+	if (!format) return;
+	event.preventDefault();
+	applyFormat(format);
 }
 
-async function applyFormat(format: () => void | Promise<void>) {
-	await format();
-	editorRef.value?.focus();
+/** Runs on the selected text. The browser's `input` event then emits it. */
+function applyFormat(format: TextFormat | 'link') {
+	const root = editorRef.value;
+	if (!root) return;
+	if (format === 'link') promptForLink(root);
+	else toggleTextFormat(root, format);
+	root.focus();
+}
+
+function promptForLink(root: HTMLElement) {
+	if (!root.contains(window.getSelection()?.anchorNode ?? null)) return;
+	const current = linkAtSelection(root)?.getAttribute('href');
+	const url = window.prompt(uiText('ui.richText.linkPrompt'), current ?? 'https://')?.trim();
+	if (url === undefined || url === current) return;
+	setTextLink(root, url ? withScheme(url) : null);
 }
 
 function insertVariable(variable: Variable) {
@@ -123,7 +150,7 @@ function insertVariable(variable: Variable) {
 function toggleSourceMode() {
 	const leavingSource = isSourceMode.value;
 	if (leavingSource) {
-		emitSanitized(sourceValue.value);
+		emitValue(sanitizeEditorHtml(sourceValue.value));
 	} else {
 		sourceValue.value = props.value;
 	}
@@ -190,7 +217,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', onDocumentPointerd
 
 function handleSourceInput(event: Event) {
 	sourceValue.value = (event.target as HTMLTextAreaElement).value;
-	emitSanitized(sourceValue.value);
+	emitValue(sanitizeEditorHtml(sourceValue.value));
 }
 </script>
 
@@ -210,7 +237,7 @@ function handleSourceInput(event: Event) {
 					type="button"
 					class="flex items-center justify-center w-[26px] h-[26px] border-none rounded bg-none text-text-secondary cursor-pointer transition-[background-color,color] duration-(--motion-fast) hover:bg-bg-surface-hover hover:text-text-primary"
 					:aria-label="t('builder.toolbar.bold')"
-					@click="applyFormat(richText.toggleBold)"
+					@click="applyFormat('bold')"
 				>
 					<BoldIcon :size="14" />
 				</button>
@@ -220,7 +247,7 @@ function handleSourceInput(event: Event) {
 					type="button"
 					class="flex items-center justify-center w-[26px] h-[26px] border-none rounded bg-none text-text-secondary cursor-pointer transition-[background-color,color] duration-(--motion-fast) hover:bg-bg-surface-hover hover:text-text-primary"
 					:aria-label="t('builder.toolbar.italic')"
-					@click="applyFormat(richText.toggleItalic)"
+					@click="applyFormat('italic')"
 				>
 					<ItalicIcon :size="14" />
 				</button>
@@ -230,7 +257,7 @@ function handleSourceInput(event: Event) {
 					type="button"
 					class="flex items-center justify-center w-[26px] h-[26px] border-none rounded bg-none text-text-secondary cursor-pointer transition-[background-color,color] duration-(--motion-fast) hover:bg-bg-surface-hover hover:text-text-primary"
 					:aria-label="t('builder.toolbar.underline')"
-					@click="applyFormat(richText.toggleUnderline)"
+					@click="applyFormat('underline')"
 				>
 					<UnderlineIcon :size="14" />
 				</button>
@@ -240,7 +267,7 @@ function handleSourceInput(event: Event) {
 					type="button"
 					class="flex items-center justify-center w-[26px] h-[26px] border-none rounded bg-none text-text-secondary cursor-pointer transition-[background-color,color] duration-(--motion-fast) hover:bg-bg-surface-hover hover:text-text-primary"
 					:aria-label="t('builder.toolbar.link')"
-					@click="applyFormat(richText.setLink)"
+					@click="applyFormat('link')"
 				>
 					<LinkIcon :size="14" />
 				</button>
@@ -296,22 +323,27 @@ function handleSourceInput(event: Event) {
 			</UiTooltip>
 		</div>
 
-		<!-- Visual editor -->
-		<div
-			v-if="!isSourceMode"
-			ref="editorRef"
-			class="min-h-20 max-h-[200px] overflow-y-auto p-2 text-caption leading-[1.5] text-text-primary outline-none"
-			contenteditable="true"
-			role="textbox"
-			aria-multiline="true"
-			:aria-label="t('builder.richText.content')"
-			@input="handleInput"
-			@keydown="handleKeydown"
-			@copy="clipboard.onCopy"
-			@cut="clipboard.onCopy"
-			@paste="clipboard.onPaste"
-			@blur="variablePicker.close"
-		/>
+		<!-- Visual editor, inside the block's own style as on the canvas -->
+		<div v-if="!isSourceMode" :style="emphasis">
+			<div
+				ref="editorRef"
+				class="min-h-20 max-h-[200px] overflow-y-auto p-2 text-caption leading-[1.5] text-text-primary outline-none"
+				data-panel-text
+				contenteditable="true"
+				role="textbox"
+				aria-multiline="true"
+				:aria-label="t('builder.richText.content')"
+				@input="handleInput"
+				@keydown="handleKeydown"
+				@copy="clipboard.onCopy"
+				@cut="clipboard.onCopy"
+				@paste="clipboard.onPaste"
+				@dragstart="clipboard.onDragstart"
+				@dragend="clipboard.onDragend"
+				@beforeinput="clipboard.onBeforeinput"
+				@blur="variablePicker.close"
+			/>
+		</div>
 
 		<!-- Source editor -->
 		<textarea

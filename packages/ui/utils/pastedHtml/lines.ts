@@ -27,6 +27,8 @@ export interface ListItem {
 	ordered: boolean;
 	/** The source list. A new one restarts the numbering; none continues it. */
 	list?: unknown;
+	/** Its number, where the source says. Counts when the item opens a list. */
+	number?: number;
 	/** The typed bullet or number still in front of the text. */
 	marker?: string;
 }
@@ -146,7 +148,8 @@ export function writeBlocks(lines: readonly Line[], target: PasteTarget): string
 			closeList();
 		}
 		lists.push({ ...item, current: item });
-		out.push(item.ordered ? '<ol><li>' : '<ul><li>');
+		const start = item.number && item.number > 1 ? ` start="${item.number}"` : '';
+		out.push(item.ordered ? `<ol${start}><li>` : '<ul><li>');
 	};
 
 	for (const line of lines) {

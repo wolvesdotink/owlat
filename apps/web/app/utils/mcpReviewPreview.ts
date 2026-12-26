@@ -35,6 +35,7 @@ const PREVIEW_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 		a: ['title', 'name', 'data-owlat-link'],
 	},
 	transformTags: {
+		...POSTBOX_SANITIZE_CONFIG.transformTags,
 		a: (tagName, attribs) => ({
 			tagName,
 			attribs: 'href' in attribs ? { ...attribs, 'data-owlat-link': '' } : attribs,

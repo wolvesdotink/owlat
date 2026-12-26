@@ -352,6 +352,13 @@ describe('sanitizeRawHtml — attacks on the email layout markup', () => {
 		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe('<p>x</p>');
 	});
 
+	it.each(['0', '-1', '1e3', '9999999999', '1" onclick="alert(1)', 'javascript:alert(1)'])(
+		'drops the list start %s',
+		(start) => {
+			expect(sanitizeRawHtml(`<ol start='${start}'><li>x</li></ol>`)).toBe('<ol><li>x</li></ol>');
+		}
+	);
+
 	it('keeps style breakouts inside the attribute', () => {
 		const out = sanitizeRawHtml(
 			`<p style='background:url("https://example.com/a.png");font-family:"x><img src=x onerror=alert(1)>"'>x</p>`

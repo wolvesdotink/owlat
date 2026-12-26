@@ -232,6 +232,7 @@ const EDITOR_HTML_SANITIZE_CONFIG: IOptions = {
 	// name, and a bare `contenteditable` means "true", so the value is checked
 	// here instead: only a chip's `"false"` survives.
 	transformTags: {
+		...RAW_HTML_SANITIZE_CONFIG.transformTags,
 		span: (tagName, attribs) => ({
 			tagName,
 			attribs: Object.fromEntries(
