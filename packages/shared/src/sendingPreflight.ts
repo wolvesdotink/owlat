@@ -20,7 +20,7 @@
  */
 
 import { createSocket } from 'node:dgram';
-import { resolve4, resolve6, resolveMx, reverse } from 'node:dns/promises';
+import { resolve4, resolve6, resolveMx, resolvePtr } from 'node:dns/promises';
 import { DNSBL_LISTS, readDnsblAnswer, type DnsblListDefinition } from './dnsbl';
 import {
 	ehloExchange,
@@ -111,7 +111,10 @@ export function detectDefaultRouteAddress(family: IpAddressFamily): Promise<stri
 		socket.on('error', () => done(undefined));
 		socket.connect(9, family === 'ipv4' ? '192.0.2.1' : '2001:db8::1', () => {
 			try {
-				done(socket.address().address);
+				// Without a route the socket stays on the wildcard address. The
+				// callback runs all the same, and Bun hands it no error.
+				const { address } = socket.address();
+				done(address === '0.0.0.0' || address === '::' ? undefined : address);
 			} catch {
 				done(undefined);
 			}
@@ -119,11 +122,20 @@ export function detectDefaultRouteAddress(family: IpAddressFamily): Promise<stri
 	});
 }
 
+/**
+ * The PTR record itself. `dns.reverse` answers from /etc/hosts first, where a
+ * server often lists its own address under a short name.
+ */
+function resolveReverse(ip: string): Promise<string[]> {
+	const zone = ip.includes(':') ? 'ip6.arpa' : 'in-addr.arpa';
+	return resolvePtr(`${reverseIpAddressForDns(ip)}.${zone}`);
+}
+
 const defaultDeps: SendingPreflightDeps = {
 	resolveMx,
 	resolve4,
 	resolve6,
-	reverse,
+	reverse: resolveReverse,
 	sourceAddress: detectDefaultRouteAddress,
 	exchange: ehloExchange,
 };
