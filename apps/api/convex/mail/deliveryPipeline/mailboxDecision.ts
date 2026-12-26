@@ -94,6 +94,7 @@ export function filterDelivery(
 			bodyText: args.textBodyInline,
 			bodyHtml: args.htmlBodyInline,
 			isBodyPartial: Boolean(args.textBodyStorageId ?? args.htmlBodyStorageId),
+			headerBlock: args.headerBlock,
 			size: args.rawSize,
 			hasAttachment: args.attachments.length > 0,
 		},

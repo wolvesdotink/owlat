@@ -159,6 +159,18 @@ describe('testRule', () => {
 		});
 	});
 
+	it('shows a message as not tested when a header decides', async () => {
+		const { t, mailboxId } = await setup(1);
+		const result = await t.action(api.mail.rules.dryRun.testRule, {
+			mailboxId,
+			draft: {
+				conditions: [{ field: 'header', headerName: 'List-Id', op: 'notContains', value: 'x' }],
+			},
+		});
+		expect(new Set(result.rows.map((row) => row.source))).toEqual(new Set(['not_tested']));
+		expect(result.matchCount).toBe(0);
+	});
+
 	it('asks the AI condition once for every deterministic match over the newest 50', async () => {
 		const { t, mailboxId } = await setup(DRY_RUN_MESSAGES);
 		const filterId = await seedFilter(t, mailboxId, {

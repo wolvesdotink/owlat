@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue';
 import { mount } from '@vue/test-utils';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import PostboxFilterPreviewResult from '../PostboxFilterPreviewResult.vue';
 import PostboxFilterRuleBuilder from '../PostboxFilterRuleBuilder.vue';
 import type { FilterAction } from '~/composables/postbox/usePostboxFilters';
 
@@ -50,6 +51,7 @@ function mountBuilder(mailbox: Record<string, unknown>, actions: FilterAction[])
 		},
 		global: {
 			plugins: [createTestI18n()],
+			components: { PostboxFilterPreviewResult },
 			stubs: { UiCheckbox: true, UiQueryBoundary: true },
 		},
 	});

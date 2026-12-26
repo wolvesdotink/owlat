@@ -5739,6 +5739,7 @@
 				"hidePreview": "Vorschau ausblenden",
 				"previewRunning": "Aktuelle E-Mails werden geprüft …",
 				"previewSummary": "Trifft auf {count} der letzten {scanned} Nachrichten zu.",
+				"previewUndecided": "Nicht geprüft: {count}. Diese Vorschau kann keine Header und keine sehr langen E-Mails lesen.",
 				"previewNeedsValue": "Gib einen Bedingungswert ein, um zu sehen, was diese Regel erfassen würde.",
 				"sectionNamePlaceholder": "Bereichsname (z. B. Deploys)",
 				"a11y": {
@@ -20725,6 +20726,7 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"alternatives": "verbindet Alternativen (OR) so, wie es eine einzelne Regel in Owlat nicht kann",
 				"neverSpamCriteria": "soll nur bei einem Teil der Mails eines Absenders nie im Spam landen (nach Größe, Mailingliste oder ausgeschlossenem Wort); das kann Owlat nicht genauso prüfen",
 				"neverSpamSender": "soll nie im Spam landen; dafür braucht es genau eine vollständige Absenderadresse oder eine Domain, die sich nicht alle teilen wie gmail.com",
 				"noActions": "tut nichts, was Owlat ausführen kann",

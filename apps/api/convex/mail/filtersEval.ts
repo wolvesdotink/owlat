@@ -16,6 +16,9 @@ import type { ArrivalFilterActionType } from '@owlat/shared/arrival';
 import { senderDomainOf } from '@owlat/shared/senderTrust';
 import { emailDomain } from '@owlat/shared/spfAlignment';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
+import { HeaderFields, headerNameOf, type HeaderBlock } from './filterHeaders';
+
+type Condition = Doc<'mailFilters'>['conditions'][number];
 
 export interface EvalMessage {
 	from: string;
@@ -26,7 +29,8 @@ export interface EvalMessage {
 	bodyHtml?: string;
 	/** `bodyText` and `bodyHtml` are not the whole body: the rest was cut or is in a blob. */
 	isBodyPartial?: boolean;
-	headers?: Record<string, string | undefined>;
+	/** Absent when the caller cannot read the headers: a condition on one is then not settled. */
+	headerBlock?: HeaderBlock;
 	size: number;
 	hasAttachment: boolean;
 }
@@ -139,6 +143,7 @@ export interface EvalResult {
 class MessageFields {
 	private loweredBody: string | undefined;
 	private loweredPatternBody: string | undefined;
+	private headerFields: HeaderFields | undefined;
 
 	constructor(readonly message: EvalMessage) {}
 
@@ -164,9 +169,15 @@ class MessageFields {
 		const { bodyText, bodyHtml } = this.message;
 		return [bodyText, bodyHtml].some((part) => (part?.length ?? 0) > PATTERN_PART_CHARS);
 	}
+
+	get headers(): HeaderFields | undefined {
+		const { headerBlock } = this.message;
+		if (headerBlock) this.headerFields ??= new HeaderFields(headerBlock);
+		return this.headerFields;
+	}
 }
 
-function fieldValue(fields: MessageFields, field: string, headerName?: string): unknown {
+function fieldValue(fields: MessageFields, field: string): unknown {
 	const { message } = fields;
 	switch (field) {
 		case 'from':
@@ -179,9 +190,6 @@ function fieldValue(fields: MessageFields, field: string, headerName?: string): 
 			return (message.subject ?? '').toLowerCase();
 		case 'body':
 			return fields.body;
-		case 'header':
-			if (!headerName) return '';
-			return (message.headers?.[headerName.toLowerCase()] ?? '').toLowerCase();
 		case 'size':
 			return message.size;
 		case 'hasAttachment':
@@ -210,11 +218,28 @@ function dependsOnTheRest(pattern: string, isStartSeen: boolean): boolean {
 	return /\$|\(\?<?!/.test(syntax) || (!isStartSeen && syntax.includes('^'));
 }
 
-/** Whether a condition holds; undefined when the unseen rest of the body decides it. */
-function conditionVerdict(
-	condition: Doc<'mailFilters'>['conditions'][number],
-	fields: MessageFields
-): boolean | undefined {
+/**
+ * Whether a condition on a named header holds; undefined when the headers, or
+ * the rest of them, were not seen. A repeated header is met by any of its
+ * values, and a missing one reads as empty.
+ */
+function headerVerdict(condition: Condition, headers: HeaderFields | undefined) {
+	const name = headerNameOf(condition.headerName);
+	if (!name) return false;
+	if (!headers) return undefined;
+	const values = headers.values(name).map((value) => value.toLowerCase());
+	if (condition.op === 'notContains') {
+		if (!values.every((value) => valueMatches(condition, value))) return false;
+		return headers.isCut ? undefined : true;
+	}
+	if (values.some((value) => valueMatches(condition, value))) return true;
+	if (headers.isCut) return undefined;
+	return values.length === 0 && valueMatches(condition, '');
+}
+
+/** Whether a condition holds; undefined when a part of the message that was not seen decides it. */
+function conditionVerdict(condition: Condition, fields: MessageFields): boolean | undefined {
+	if (condition.field === 'header') return headerVerdict(condition, fields.headers);
 	if (condition.field !== 'body') return conditionMatches(condition, fields);
 	const value = condition.value ?? '';
 	const isPattern = condition.op === 'matches';
@@ -229,14 +254,15 @@ function conditionVerdict(
 	return undefined;
 }
 
-function conditionMatches(
-	condition: Doc<'mailFilters'>['conditions'][number],
-	fields: MessageFields
-): boolean {
+function conditionMatches(condition: Condition, fields: MessageFields): boolean {
 	const isBodyPattern = condition.field === 'body' && condition.op === 'matches';
-	const lhs = isBodyPattern
-		? fields.patternBody
-		: fieldValue(fields, condition.field, condition.headerName);
+	return valueMatches(
+		condition,
+		isBodyPattern ? fields.patternBody : fieldValue(fields, condition.field)
+	);
+}
+
+function valueMatches(condition: Condition, lhs: unknown): boolean {
 	const value = (condition.value ?? '').toLowerCase();
 	switch (condition.op) {
 		case 'contains':
@@ -249,7 +275,10 @@ function conditionMatches(
 		case 'domainIs': {
 			const domain = senderDomainOf(condition.value);
 			return (
-				condition.field === 'from' && domain !== '' && emailDomain(fields.message.from) === domain
+				condition.field === 'from' &&
+				domain !== '' &&
+				typeof lhs === 'string' &&
+				emailDomain(lhs) === domain
 			);
 		}
 		case 'matches': {
@@ -269,8 +298,9 @@ function conditionMatches(
 }
 
 /**
- * Does one filter's condition group match? A condition the message's body was
- * too long to settle counts as no match: a filter acts only on what it saw.
+ * Does one filter's condition group match? A condition on a header or a part of
+ * the body that was not seen counts as no match: a filter acts only on what it
+ * saw.
  *
  * The one place `matchType` is interpreted, so the delivery pipeline, the
  * dry-run preview and the run-on-existing-mail sweep can never disagree about
@@ -297,7 +327,8 @@ export function filterMatcher(
 
 /**
  * {@link filterConditionsMatch} for a caller that can say "not known" or go and
- * read the body: undefined when the part of the body `message` lacks decides.
+ * read the rest: undefined when a header or a part of the body `message` lacks
+ * decides.
  */
 export function filterVerdict(
 	filter: Pick<Doc<'mailFilters'>, 'conditions' | 'matchType'>,
@@ -330,9 +361,8 @@ function fieldsVerdict(
  * row goes through `openStoredInlineBody` rather than being read directly (it
  * also finds the body in `mailMessageBodies`, where plan 3.2 moved it).
  *
- * The stored row has no raw headers (they live inside the .eml blob), so
- * `header:` conditions see an empty map and simply do not match — which is the
- * honest answer for a retroactive run, not a silent claim that they did.
+ * The stored row has no raw headers (they live inside the .eml blob), so a
+ * `header:` condition is not settled until an action has read them.
  *
  * Pass `filter` so a rule with no `body:` condition skips the body read: the
  * body sits in its own table (plan 3.2) and the dry-run preview walks 300 rows.

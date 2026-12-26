@@ -26,6 +26,7 @@ import { requireMailboxAccess } from './permissions';
 import { resolveLabelPath } from './labelsTree';
 import { validateFilterForSave } from './filterValidation';
 import { runsDeliveryRules } from './hostedDeliveryRules';
+import { mailFilterMatchTypeValidator } from '../schema/mailRules';
 
 /** Filters accepted in one import. Gmail's own limit is well under this. */
 const MAX_IMPORTED_FILTERS = 100;
@@ -77,6 +78,8 @@ export const importGmailFilters = postboxMutation({
 			v.object({
 				name: v.string(),
 				conditions: v.array(importedConditionValidator),
+				// Gmail ANDs its criteria. `any` holds the alternatives of a lone one.
+				matchType: v.optional(mailFilterMatchTypeValidator),
 				actions: v.array(importedActionValidator),
 			})
 		),
@@ -160,6 +163,7 @@ export const importGmailFilters = postboxMutation({
 			// The same boundary check as `filters.create` (an import is manual).
 			await validateFilterForSave(ctx, args.mailboxId, {
 				conditions: incoming.conditions,
+				matchType: incoming.matchType,
 				actions,
 				stopProcessing: false,
 			});
@@ -170,7 +174,7 @@ export const importGmailFilters = postboxMutation({
 				priority,
 				conditions: incoming.conditions,
 				actions,
-				// Gmail ANDs its criteria, which is `all` — the absent default.
+				...(incoming.matchType === 'any' ? { matchType: incoming.matchType } : {}),
 				stopProcessing: false,
 				createdAt: now,
 				updatedAt: now,

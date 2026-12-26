@@ -134,6 +134,17 @@ describe('importGmailFilters', () => {
 		expect(await filtersIn(t, mailboxId)).toHaveLength(1);
 	});
 
+	it('stores the "any" of a rule with alternatives, and nothing for the others', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailboxWithFolders(t);
+		await t.mutation(api.mail.filtersImport.importGmailFilters, {
+			mailboxId,
+			filters: [{ ...STRIPE_FILTER, name: 'either', matchType: 'any' }, STRIPE_FILTER],
+		});
+		const filters = await t.query(api.mail.filters.list, { mailboxId });
+		expect(filters.map((filter) => filter.matchType)).toEqual(['any', undefined]);
+	});
+
 	it('drops an action whose folder is missing, not the whole filter', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t);

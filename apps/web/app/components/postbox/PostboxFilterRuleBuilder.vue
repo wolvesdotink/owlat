@@ -13,7 +13,6 @@
 import type { Id } from '@owlat/api/dataModel';
 import { ARRIVAL_FILTER_ACTION_TYPES, type ArrivalFilterActionType } from '@owlat/shared/arrival';
 import { namesTrustableSender } from '@owlat/shared/senderTrust';
-import { formatCompactRelativeTime } from '~/utils/formatters';
 import { postboxFolderLabel } from '~/composables/postbox/usePostboxFolderName';
 import {
 	filtersOnNewMail,
@@ -468,27 +467,7 @@ function removeAction(idx: number) {
 					<SpinnerIcon class="w-3.5 h-3.5" />
 					{{ t('components.postbox.postboxFilterRuleBuilder.previewRunning') }}
 				</div>
-				<template v-else-if="preview">
-					<p class="text-xs text-text-secondary">
-						{{
-							t('components.postbox.postboxFilterRuleBuilder.previewSummary', {
-								count: preview.matchCount,
-								scanned: preview.scanned,
-							})
-						}}
-					</p>
-					<ul v-if="preview.matches.length > 0" class="mt-1.5 space-y-1">
-						<li
-							v-for="match in preview.matches"
-							:key="match.messageId"
-							class="text-xs text-text-tertiary flex items-baseline gap-2 min-w-0"
-						>
-							<span class="truncate flex-1">{{ match.subject }}</span>
-							<span class="truncate max-w-[10rem]">{{ match.fromAddress }}</span>
-							<span class="flex-shrink-0">{{ formatCompactRelativeTime(match.receivedAt) }}</span>
-						</li>
-					</ul>
-				</template>
+				<PostboxFilterPreviewResult v-else-if="preview" :preview="preview" />
 				<p v-else-if="previewSkipped" class="text-xs text-text-tertiary">
 					{{ t('components.postbox.postboxFilterRuleBuilder.previewNeedsValue') }}
 				</p>

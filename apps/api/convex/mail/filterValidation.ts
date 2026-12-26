@@ -15,10 +15,10 @@
  *     the arrival hook (`mail/arrival/rulesPass.ts`) and are restrict-only:
  *     nothing they do is irreversible, so nothing can run before or after a
  *     pending AI answer that a person could not undo. They may not use
- *     `header` conditions (the evaluator never sees headers), may not move to
- *     Trash, Spam, Sent or Drafts, and an AI-conditioned one may not stop
- *     processing (its late answer must not change what any other filter
- *     does).
+ *     `header` conditions (the hook reads the stored row, which has no
+ *     headers), may not move to Trash, Spam, Sent or Drafts, and an
+ *     AI-conditioned one may not stop processing (its late answer must not
+ *     change what any other filter does).
  *
  * `neverSpam` lifts a spam verdict, so only a person may write it, in a manual
  * filter, and only for a sender the filter names exactly. A hook filter never

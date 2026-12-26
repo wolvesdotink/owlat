@@ -255,6 +255,21 @@ describe('mail.filters.preview', () => {
 		expect(await preview('notContains')).toMatchObject({ matchCount: 1, scanned: 1 });
 	});
 
+	it.each(['contains', 'notContains'] as const)(
+		'says it cannot check a header, for "%s"',
+		async (op) => {
+			const t = convexTest(schema, modules);
+			const mailboxId = await seedMailbox(t);
+			await seedFolder(t, mailboxId);
+			await seedMessage(t, mailboxId, { subject: 'News' });
+			const preview = await t.query(api.mail.filters.preview, {
+				mailboxId,
+				conditions: [{ field: 'header', headerName: 'List-Id', op, value: 'news' }],
+			});
+			expect(preview).toMatchObject({ matchCount: 0, scanned: 0, undecidedCount: 1 });
+		}
+	);
+
 	it('returns nothing for a mailbox the caller cannot read', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t, { userId: 'user-A' });
@@ -264,7 +279,7 @@ describe('mail.filters.preview', () => {
 			mailboxId,
 			conditions: [FROM_INES],
 		});
-		expect(res).toEqual({ matches: [], scanned: 0, matchCount: 0 });
+		expect(res).toEqual({ matches: [], scanned: 0, matchCount: 0, undecidedCount: 0 });
 	});
 });
 
@@ -571,18 +586,52 @@ describe('mail.filterRun', () => {
 	});
 });
 
-describe('running a body filter over mail with long bodies', () => {
-	/** The page, the action and the page again, without the eleven-minute fallback. */
-	async function runToEnd(t: TestConvex<typeof schema>, filterId: Id<'mailFilters'>) {
-		vi.useFakeTimers();
-		await t.mutation(api.mail.filterRun.start, { filterId });
-		for (const _step of ['page', 'action', 'page']) {
-			vi.advanceTimersByTime(1);
-			await t.finishInProgressScheduledFunctions();
-		}
-		vi.clearAllTimers();
+/** The page, the action and the page again, without the eleven-minute fallback. */
+async function runToEnd(t: TestConvex<typeof schema>, filterId: Id<'mailFilters'>) {
+	vi.useFakeTimers();
+	await t.mutation(api.mail.filterRun.start, { filterId });
+	for (const _step of ['page', 'action', 'page']) {
+		vi.advanceTimersByTime(1);
+		await t.finishInProgressScheduledFunctions();
 	}
+	vi.clearAllTimers();
+}
 
+describe('running a header filter over existing mail', () => {
+	it.each(['contains', 'notContains'] as const)('reads the headers for "%s"', async (op) => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t);
+		await seedFolder(t, mailboxId);
+		const seed = async (raw: string) => {
+			const id = await seedMessage(t, mailboxId, {});
+			await t.run(async (ctx) =>
+				ctx.db.patch(id, { rawStorageId: await ctx.storage.store(new Blob([raw])) })
+			);
+			return id;
+		};
+		const news = await seed('List-Id: <news.example.com>\r\n\r\nhello');
+		const other = await seed('Subject: Hi\r\n\r\nList-Id: news');
+		const unreadable = await seed('List-Id: <news.example.com>\r\n\r\n');
+		await t.run(async (ctx) => ctx.storage.delete((await ctx.db.get(unreadable))!.rawStorageId));
+		const filterId = await t.mutation(api.mail.filters.create, {
+			mailboxId,
+			name: 'news',
+			conditions: [{ field: 'header', headerName: 'List-Id', op, value: 'news' }],
+			actions: [{ type: 'markFlagged' }],
+		});
+		await runToEnd(t, filterId);
+		const flagged = await t.run(async (ctx) =>
+			(await ctx.db.query('mailMessages').collect()).filter((m) => m.flagFlagged).map((m) => m._id)
+		);
+		expect(flagged).toEqual([op === 'contains' ? news : other]);
+		expect(await t.query(api.mail.filterRun.status, { filterId })).toMatchObject({
+			status: 'completed',
+			scannedCount: 3,
+		});
+	});
+});
+
+describe('running a body filter over mail with long bodies', () => {
 	async function setup(op: 'contains' | 'notContains') {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t);
