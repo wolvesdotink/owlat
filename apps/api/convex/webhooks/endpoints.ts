@@ -7,6 +7,7 @@ import { randomToken } from '../lib/randomToken';
 import { recordAuditLog } from '../lib/auditLog';
 import { subscribableWebhookEventValidator } from './events';
 import { test as testEventModule } from './events/test';
+import { startWebhookDeletion } from './deletion';
 import { enqueueWebhookDelivery } from './deliveryAttempts';
 import { assertValidWebhookUrl } from './urlPolicy';
 import type { Doc } from '../_generated/dataModel';
@@ -273,8 +274,8 @@ export const toggle = authedMutation({
 });
 
 /**
- * Delete a webhook permanently
- * Also deletes all associated delivery logs
+ * Delete a webhook permanently, with all of its delivery logs. A long history
+ * goes in the background (`deletion.ts`).
  */
 export const remove = authedMutation({
 	args: {
@@ -287,17 +288,7 @@ export const remove = authedMutation({
 		);
 		const webhook = await getOrThrow(ctx, args.webhookId, 'Webhook');
 
-		// Delete all delivery logs for this webhook
-		const deliveryLogs = await ctx.db
-			.query('webhookDeliveryLogs')
-			.withIndex('by_webhook', (q) => q.eq('webhookId', args.webhookId))
-			.collect();
-
-		for (const log of deliveryLogs) {
-			await ctx.db.delete(log._id);
-		}
-
-		await ctx.db.delete(args.webhookId);
+		await startWebhookDeletion(ctx, args.webhookId);
 
 		await recordAuditLog(ctx, {
 			userId: session.userId,
@@ -389,7 +380,8 @@ export const getDeliveryLog = authedQuery({
 			'Only owners and admins can manage webhooks'
 		);
 		const log = await ctx.db.get(args.logId);
-		if (!log) return null;
+		// Logs of a deleted webhook can remain for a moment (`deletion.ts`).
+		if (!log || !(await ctx.db.get(log.webhookId))) return null;
 		return log;
 	},
 });

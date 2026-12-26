@@ -22,6 +22,14 @@ export function registerWebhookCrons(crons: Crons): void {
 		internal.webhooks.deliveryReconciler.reconcileOverdueDeliveries,
 		{}
 	);
+
+	// Webhook deletion: continue one whose chain of log pages was lost.
+	crons.interval(
+		'resume stalled webhook deletions',
+		{ hours: 1 },
+		internal.webhooks.deletion.resumeStalled,
+		{}
+	);
 	crons.interval(
 		'cleanup MTA campaign alert receipts',
 		{ hours: 24 },

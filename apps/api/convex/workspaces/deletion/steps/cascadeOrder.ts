@@ -189,6 +189,7 @@ export const STEPS: readonly [OrganizationDeletionTable, ...OrganizationDeletion
 
 	// Webhook / form children before parents
 	'sendingHoldAlerts',
+	'webhookDeletionJobs',
 	'webhookDeliveryLogs',
 	'mtaCampaignAlertReceipts',
 	'webhookPayloads',
