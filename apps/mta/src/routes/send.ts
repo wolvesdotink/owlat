@@ -31,7 +31,6 @@ import {
 	isAcceptedIntake,
 	parseIntakeReceipt,
 } from './sendReceipt.js';
-
 import { readEngagementScore } from './sendEngagementScore.js';
 import {
 	STORE_FULL_REFUSAL,
@@ -434,6 +433,7 @@ export function createSendHandler(
 			engagementScore,
 			dkimDomain: body.dkimDomain,
 			...(body.requireDkimSignature === true ? { requireDkimSignature: true } : {}),
+			...(body.deliverBy !== undefined ? { deliverBy: body.deliverBy } : {}),
 			firstEnqueuedAt: mode === 'governed' ? body.routingReentry!.retryState.startedAt : Date.now(),
 			...(routingLease ? { routingLease } : {}),
 			...(mode === 'governed' && body.routingReentryToken

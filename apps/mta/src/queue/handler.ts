@@ -47,7 +47,13 @@ import {
 	promoteDeferredHandoff,
 	resumeDeferredHandoff,
 } from './deferHandoff.js';
-import { boundedDeferDelayMs, messageAgeMs, withJitter, type DeferKind } from './deferPolicy.js';
+import {
+	boundedDeferDelayMs,
+	messageAgeMs,
+	messageExpiresAt,
+	withJitter,
+	type DeferKind,
+} from './deferPolicy.js';
 import {
 	runSmtpSecondaryEffect,
 	markSmtpEffectsApplied,
@@ -126,6 +132,22 @@ export async function handleEmailJob(
 	log.debug({ to: data.to, domain, pool: data.ipPool }, 'Processing email job');
 
 	void fireAndForget(recordWorkerHeartbeat(redis, config.serverId), logger, 'worker_heartbeat');
+
+	// Checked before every attempt, not only on a deferral: a message can also
+	// pass its deadline while it waits its turn. The age limit alone still allows
+	// the attempt that is due.
+	if (data.deliverBy !== undefined && Date.now() >= data.deliverBy) {
+		await emitExpiredBounce(
+			job,
+			deps,
+			domain,
+			providerKey,
+			messageAgeMs(job, Date.now()),
+			'Its delivery deadline passed while it waited',
+			'sender'
+		);
+		return;
+	}
 
 	const baseCtx: BasePhaseCtx = {
 		job: data,
@@ -321,13 +343,13 @@ async function applyCompletedAttempt(
 /**
  * Disposition for a deferred attempt.
  *
- * If the message is still within the max-age window, re-enqueue it onto the
+ * If the message has not expired (`messageExpiresAt`), re-enqueue it onto the
  * same group with the *computed* (jittered) delay — this honours the
  * per-category retry delay (greylist/rate-limit/breaker/warming) that
  * GroupMQ's static backoff would otherwise discard, and crucially does NOT
  * consume a delivery attempt.
  *
- * Past the max age, give up: emit a terminal expired-bounce (delivery log +
+ * Past that, give up: emit a terminal expired-bounce (delivery log +
  * Convex notification) and let the job complete so it leaves the queue. The
  * bounce carries `bounceCause`, the cause of the deferral that hit the limit, so
  * a receiver still refusing our sending identity, or a hold of our own, leaves
@@ -349,8 +371,9 @@ async function disposeDefer(
 	const data = job.data;
 	const now = Date.now();
 	const ageMs = messageAgeMs(job, now);
+	const expiresAt = messageExpiresAt(job, deps.config.maxMessageAgeMs);
 
-	if (ageMs >= deps.config.maxMessageAgeMs) {
+	if (now >= expiresAt) {
 		await emitExpiredBounce(job, deps, domain, providerKey, ageMs, reason, bounceCause);
 		return;
 	}
@@ -367,7 +390,7 @@ async function disposeDefer(
 	// Bound AFTER jitter: jitter can add 15%, which is exactly the margin that
 	// would otherwise push a deadline-hugging rung past the receipt's TTL.
 	const requestedDelay = withJitter(delayMs);
-	const delay = boundedDeferDelayMs(requestedDelay, deps.config.maxMessageAgeMs - ageMs);
+	const delay = boundedDeferDelayMs(requestedDelay, expiresAt - now);
 	const requeued: EmailJob = {
 		...data,
 		firstEnqueuedAt: data.firstEnqueuedAt ?? job.timestamp,

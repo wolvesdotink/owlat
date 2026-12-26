@@ -1,8 +1,9 @@
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
-import { internal } from '../_generated/api';
+import { components, internal } from '../_generated/api';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
+import { newBetterAuthHarness } from './testModules';
 import { paragraphsEmail, passwordResetEmail } from '../lib/systemEmails';
 
 /**
@@ -172,7 +173,7 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 	const refused = () => new Response(JSON.stringify({ error: 'Queue is full' }), { status: 429 });
 
 	/** The intake: each request's time and message id, answered by `answer`. */
-	let requests: { at: number; messageId: string }[];
+	let requests: { at: number; messageId: string; deliverBy: number }[];
 	let answer: () => Response;
 
 	beforeEach(() => {
@@ -186,10 +187,11 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (_url: string, init: RequestInit) => {
-				requests.push({
-					at: Date.now(),
-					messageId: JSON.parse(init.body as string).messageId as string,
-				});
+				const { messageId, deliverBy } = JSON.parse(init.body as string) as {
+					messageId: string;
+					deliverBy: number;
+				};
+				requests.push({ at: Date.now(), messageId, deliverBy });
 				return answer();
 			})
 		);
@@ -247,6 +249,89 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			attempt: 3,
 		});
 		expect(requests).toEqual([]);
+	});
+
+	it('tells the mail server to drop the mail before its link expires', async () => {
+		const t = convexTest(schema, modules);
+		answer = accepted;
+		await t.action(internal.maintenance.systemMail.sendLinkEmail, mail);
+		// The admin's resend, which reports a refusal instead of trying again.
+		const { idempotencyKey: _key, expiresAt: linkExpiresAt, ...resend } = mail;
+		await t.action(internal.maintenance.systemMail.sendSystemEmail, { ...resend, linkExpiresAt });
+		expect(requests.map(({ deliverBy }) => deliverBy)).toEqual(Array(2).fill(NOW + 50 * MINUTE));
+	});
+
+	describe('for an invitation', () => {
+		const WEEK = 7 * 24 * 60 * MINUTE;
+
+		/** An invitation whose first mail is refused. */
+		async function refusedInvitation() {
+			const t = newBetterAuthHarness();
+			const { _id: id } = (await t.mutation(components.betterAuth.adapter.create, {
+				input: {
+					model: 'invitation',
+					data: {
+						organizationId: 'org-1',
+						email: 'ada@example.com',
+						role: 'editor',
+						status: 'pending',
+						expiresAt: NOW + WEEK,
+						inviterId: 'user-1',
+					},
+				},
+			} as never)) as { _id: string };
+			const throttle = { invitationId: id, organizationId: 'org-1' };
+			const stamp = () =>
+				t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
+			const sentAt = await stamp();
+			answer = refused;
+			await t.action(internal.maintenance.systemMail.sendLinkEmail, {
+				...mail,
+				expiresAt: NOW + WEEK,
+				invitation: { id, sentAt },
+			});
+			const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+			return { t, id, stamp, settle, refusedPosts: requests.length };
+		}
+
+		it('sends it once the mail server takes mail again', async () => {
+			const { settle, refusedPosts } = await refusedInvitation();
+			answer = accepted;
+			await settle();
+			expect(requests).toHaveLength(refusedPosts + 1);
+		});
+
+		it('waits longer between tries than for a link of one hour', async () => {
+			const { settle } = await refusedInvitation();
+			expectScheduledFailure('maintenance/systemMail:sendLinkEmail');
+			await settle();
+			const runs = new Set(requests.map(({ at }) => Math.floor(at / (5 * MINUTE))));
+			expect(runs.size).toBeLessThan(60);
+			expect(Math.max(...requests.map(({ at }) => at))).toBeGreaterThan(NOW + WEEK / 2);
+		});
+
+		it('does not send it after the invitation was cancelled', async () => {
+			const { t, id, settle, refusedPosts } = await refusedInvitation();
+			await t.mutation(components.betterAuth.adapter.updateOne, {
+				input: {
+					model: 'invitation',
+					where: [{ field: '_id', value: id }],
+					update: { status: 'canceled' },
+				},
+			} as never);
+			answer = accepted;
+			await settle();
+			expect(requests).toHaveLength(refusedPosts);
+		});
+
+		it('leaves it to the newer mail when the invitation was sent again', async () => {
+			const { stamp, settle, refusedPosts } = await refusedInvitation();
+			vi.setSystemTime(Date.now() + 61_000);
+			await stamp();
+			answer = accepted;
+			await settle();
+			expect(requests).toHaveLength(refusedPosts);
+		});
 	});
 
 	it('does not repeat a mail that was refused for good', async () => {

@@ -157,6 +157,8 @@ export interface MtaExtras {
 	deliveryDomain?: DeliveryDomain;
 	intakePath?: 'system';
 	routingLease?: string;
+	/** Epoch ms after which the MTA drops the message instead of delivering it. */
+	deliverBy?: number;
 	/** Decision input bound into the authenticated routing lease. */
 	allowWarmupOverflow?: boolean;
 	/** Sent as the `x-owlat-correlation` header, never in the body; log-only. */

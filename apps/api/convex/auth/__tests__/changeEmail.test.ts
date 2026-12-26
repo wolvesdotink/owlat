@@ -122,7 +122,9 @@ describe('change-login-email wiring', () => {
 	});
 });
 
-describe('the language of an invitation', () => {
+const INVITATION_EXPIRES_AT = new Date('2026-10-08T12:00:00Z');
+
+describe('an invitation', () => {
 	async function invite(options: { saved?: string; inbox?: boolean; request?: Request }) {
 		const { ctx: captureCtx, sends } = ctxWithCapture();
 		Object.assign(captureCtx, {
@@ -142,14 +144,22 @@ describe('the language of an invitation', () => {
 				email: 'invitee@example.com',
 				organization: { id: 'org-1', name: 'Acme' },
 				inviter: { user: { id: 'inviter-1', name: 'Sam', email: 'sam@example.com' } },
-				invitation: { id: 'inv-1', role: 'editor' },
+				invitation: { id: 'inv-1', role: 'editor', expiresAt: INVITATION_EXPIRES_AT },
 			},
 			options.request
 		);
 		return sends[0]!;
 	}
 
-	it('is the one the inviter saved', async () => {
+	it('is tried again as long as the invitation is open', async () => {
+		expect(await invite({})).toMatchObject({
+			idempotencyKey: expect.any(String),
+			expiresAt: INVITATION_EXPIRES_AT.getTime(),
+			invitation: { id: 'inv-1' },
+		});
+	});
+
+	it('is in the language the inviter saved', async () => {
 		const german = await invite({ saved: 'de' });
 		expect(german.subject).toBe('Du bist zu Acme auf Owlat eingeladen');
 		expect(german.content.lang).toBe('de');
@@ -158,7 +168,7 @@ describe('the language of an invitation', () => {
 		expect(inbox.content.lang).toBe('de');
 	});
 
-	it('else the one the inviter works in, else English', async () => {
+	it('else in the one the inviter works in, else in English', async () => {
 		const request = new Request('https://app.example.com/', {
 			headers: { cookie: 'a=b; owlat-locale=de' },
 		});
@@ -218,7 +228,7 @@ describe('auth mail sender', () => {
 				email: 'invitee@example.com',
 				organization: { id: 'org-1', name: 'Acme' },
 				inviter: { user: { id: 'user-1', name: 'Owner', email: 'owner@example.com' } },
-				invitation: { id: 'inv-1', role: 'editor' },
+				invitation: { id: 'inv-1', role: 'editor', expiresAt: INVITATION_EXPIRES_AT },
 			});
 		},
 	};

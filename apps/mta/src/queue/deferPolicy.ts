@@ -54,3 +54,9 @@ export function messageAgeMs(job: ReservedJob<EmailJob>, now: number): number {
 	const firstEnqueuedAt = job.data.firstEnqueuedAt ?? job.timestamp;
 	return now - firstEnqueuedAt;
 }
+
+/** When the MTA gives up on a message: at its age limit, or at its `deliverBy` if that is sooner. */
+export function messageExpiresAt(job: ReservedJob<EmailJob>, maxMessageAgeMs: number): number {
+	const { firstEnqueuedAt = job.timestamp, deliverBy = Infinity } = job.data;
+	return Math.min(firstEnqueuedAt + maxMessageAgeMs, deliverBy);
+}

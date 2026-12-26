@@ -34,6 +34,11 @@
  */
 export interface SystemMailExtrasInput {
 	readonly idempotencyKey?: string | undefined;
+	/**
+	 * Epoch ms after which the mail is no use to its reader (its link expired).
+	 * Only a transport that queues on its own and takes a deadline can honour it.
+	 */
+	readonly deliverBy?: number | undefined;
 }
 
 /**

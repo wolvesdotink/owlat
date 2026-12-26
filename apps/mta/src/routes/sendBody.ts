@@ -72,6 +72,7 @@ export const sendBodyValidator = v.object({
 	dkimDomain: v.string(),
 	requireDkimSignature: v.optional(v.boolean()),
 	allowedFromAddresses: v.optional(v.array(v.string())),
+	deliverBy: v.optional(v.number()),
 	routingLease: optionalString,
 	allowWarmupOverflow: v.optional(v.boolean()),
 });

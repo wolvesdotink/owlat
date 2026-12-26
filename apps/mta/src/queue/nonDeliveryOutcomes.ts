@@ -23,13 +23,14 @@ import { applyEffects } from '../dispatch/effects.js';
 import type { PipelineResult } from '../dispatch/pipeline.js';
 import type { BasePhaseCtx } from '../dispatch/types.js';
 import { logger } from '../monitoring/logger.js';
+import { messageExpiresAt } from './deferPolicy.js';
 import { releaseJobContent } from './contentStore.js';
 import { releaseRoutingReservations } from './routingReservations.js';
 
 type DropResult = Extract<PipelineResult<BasePhaseCtx>, { kind: 'drop' }>;
 
 /**
- * Emit the terminal expired-bounce once the max message age is exceeded.
+ * Emit the terminal expired-bounce once the message has expired.
  * Recorded as a soft bounce (the message kept being transiently deferred) so
  * downstream bounce handling treats it as a give-up rather than a permanent
  * address failure. `bounceCause` is the cause of the deferral that hit the age
@@ -48,10 +49,12 @@ export async function emitExpiredBounce(
 	const data = job.data;
 	// Anchor the terminal notification to the job's own expiry deadline rather
 	// than the observing run's wall clock, so every replay rebuilds it exactly.
-	const expiredAt = (data.firstEnqueuedAt ?? job.timestamp) + deps.config.maxMessageAgeMs;
+	const expiredAt = messageExpiresAt(job, deps.config.maxMessageAgeMs);
+	// A message can reach the queue just after its own deadline.
+	const lifetimeMs = Math.max(0, expiredAt - (data.firstEnqueuedAt ?? job.timestamp));
 	logger.warn(
 		{ messageId: data.messageId, to: data.to, domain, ageMs, reason },
-		'Message exceeded max age — giving up with expired-bounce'
+		'Message expired — giving up with expired-bounce'
 	);
 
 	const effects: DispatchEffect[] = [
@@ -80,7 +83,7 @@ export async function emitExpiredBounce(
 				...(data.correlationId ? { correlationId: data.correlationId } : {}),
 				bounceType: 'soft',
 				...(bounceCause === 'sender' ? { bounceCause: 'sender' as const } : {}),
-				message: `Message expired after ${deps.config.maxMessageAgeMs}ms without delivery`,
+				message: `Message expired after ${lifetimeMs}ms without delivery`,
 				timestamp: expiredAt,
 			},
 		},
