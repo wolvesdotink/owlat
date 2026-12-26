@@ -193,6 +193,13 @@ describe('preflightDraft', () => {
 		});
 	});
 
+	it('names a gap that is only in the address of a link', () => {
+		const bodyHtml = '<p><a href="https://example.com/?po=[[the PO]]">Your order</a></p>';
+		expect(preflightDraft({ subject: 'Re: x', bodyHtml })).toMatchObject([
+			{ id: 'draftGap', params: { label: 'the PO', count: '1' } },
+		]);
+	});
+
 	it('ignores gap brackets inside the quoted original', () => {
 		const bodyHtml =
 			'<p>Done.</p><div class="gmail_quote"><blockquote>[[their template]]</blockquote></div>';

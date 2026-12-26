@@ -12,7 +12,12 @@
  * Pure (no ctx, no 'use node').
  */
 
-import { findDraftGaps, formatDraftGap, hasDraftGaps } from '@owlat/shared/answerMode';
+import {
+	findDraftGaps,
+	findLinkGaps,
+	formatDraftGap,
+	hasDraftGaps,
+} from '@owlat/shared/answerMode';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { splitQuotedHtml, splitQuotedText } from '@owlat/shared/quotedText';
 
@@ -103,17 +108,17 @@ export interface DraftBody {
  * and the composer neither highlights nor counts it. The split is the shared
  * quote-aware one (`@owlat/shared/quotedText`) the composer's gap count uses
  * (web `freshDraftGaps`). The HTML decides when there is HTML, since the plain
- * text is derived from it and may not mark the quote.
+ * text is derived from it and may not mark the quote. A link can hold a
+ * placeholder that its text does not show, and that counts too.
  *
  * The send guard (`mail/ai/composeDraftStore.assertNoAnswerGaps`) refuses on
  * it, and the Team inbox stores it with an agent draft
  * (`inbox/stepOutputs.recordDraftOutput`) as `isDraftGapGuarded`.
  */
 export function authoredDraftHasGaps({ html, text }: DraftBody): boolean {
-	const authored = html?.trim()
-		? htmlToPlainText(splitQuotedHtml(html).fresh)
-		: splitQuotedText(text ?? '').fresh;
-	return hasDraftGaps(authored);
+	if (!html?.trim()) return hasDraftGaps(splitQuotedText(text ?? '').fresh);
+	const { fresh } = splitQuotedHtml(html);
+	return hasDraftGaps(htmlToPlainText(fresh)) || findLinkGaps(fresh).length > 0;
 }
 
 /**

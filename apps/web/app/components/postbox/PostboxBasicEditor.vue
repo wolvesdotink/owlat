@@ -483,3 +483,5 @@ defineExpose({ focus: focusEditor, insertSnippet, insertText });
 	}
 }
 </style>
+
+<style scoped src="./postboxEditorPaper.css"></style>

@@ -33,6 +33,19 @@ describe('gapRangesIn', () => {
 	});
 });
 
+describe('gapRangesIn, for a gap in the address of a link', () => {
+	it('marks the text of the link, and no link in the quote', () => {
+		const link = (text: string) => `<a href="https://example.com/?po=[[the PO]]">${text}</a>`;
+		const root = editorWith(
+			`<p>See ${link('your order')} or <a href="https://example.com">our site</a>.</p>` +
+				`<div class="gmail_quote">${link('theirs')}</div>`
+		);
+		const editor = root.querySelector<HTMLElement>('[contenteditable]')!;
+		expect(gapRangesIn(editor).map((r) => r.toString())).toEqual(['your order']);
+		root.remove();
+	});
+});
+
 describe('gapAtCaret', () => {
 	it('returns the placeholder around a caret, edges included', () => {
 		const text = document.createTextNode('Send [[the PO]] today');

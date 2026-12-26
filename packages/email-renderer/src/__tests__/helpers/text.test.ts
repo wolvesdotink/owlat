@@ -38,9 +38,7 @@ describe('stripHtml (renderer text part)', () => {
 			stripHtml(
 				'<p>Steps</p><ol><li style="color:#111">One</li><li>Two<ul><li>Dot</li></ul></li><li>Three</li></ol>'
 			)
-				.split('\n')
-				.filter(Boolean)
-		).toEqual(['Steps', '  1. One', '  2. Two  - Dot', '  3. Three']);
+		).toBe('Steps\n\n  1. One\n  2. Two\n  - Dot\n  3. Three');
 		expect(
 			stripHtml('Then<br><ol start="3"><li>Third</li></ol><ul><li class="a">Dot</li></ul>')
 		).toBe('Then\n  3. Third\n  - Dot');

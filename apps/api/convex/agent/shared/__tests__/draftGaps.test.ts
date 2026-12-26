@@ -90,6 +90,14 @@ describe('authoredDraftHasGaps', () => {
 		expect(authoredDraftHasGaps({})).toBe(false);
 	});
 
+	it('counts a gap that is only in the address of a link, not in the quoted original', () => {
+		const link = '<a href="https://example.com/track?order=[[order number]]">Track it</a>';
+		expect(authoredDraftHasGaps({ html: `<p>${link}</p>`, text: 'Track it' })).toBe(true);
+		expect(authoredDraftHasGaps({ html: `<p>Thanks.</p><blockquote>${link}</blockquote>` })).toBe(
+			false
+		);
+	});
+
 	it('reads the HTML when there is HTML', () => {
 		expect(authoredDraftHasGaps({ html: '<p>Ships on [[date]].</p>', text: 'Ships soon.' })).toBe(
 			true
