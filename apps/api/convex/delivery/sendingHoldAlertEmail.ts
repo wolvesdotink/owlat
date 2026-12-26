@@ -25,7 +25,6 @@ import {
 	GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
 	type DeliverabilityAlertAdminRecipient,
 } from '@owlat/shared';
-import { escapeHtml } from '@owlat/shared/html';
 import type { SendingHoldLift } from '@owlat/public-contract';
 import { sendingHoldLiftSchema } from '@owlat/public-contract/schemas';
 import { internal } from '../_generated/api';
@@ -33,6 +32,7 @@ import { internalAction, type ActionCtx } from '../_generated/server';
 import { getOptional } from '../lib/env';
 import { EmailErrorCode } from '../lib/sendProviders';
 import { getSingletonOrganizationId } from '../lib/sessionOrganization';
+import { inlineText, paragraphsEmail, type SystemEmailContent } from '../lib/systemEmails';
 import { systemSenderAddress } from '../lib/systemSender';
 import {
 	systemMailRetryDisposition,
@@ -47,7 +47,7 @@ type MailPayload = {
 	to: string;
 	from: string;
 	subject: string;
-	html: string;
+	content: SystemEmailContent;
 	idempotencyKey: string;
 };
 
@@ -85,25 +85,36 @@ function parseLift(text: string): SendingHoldLift {
 export function sendingHoldEmail(
 	alert: SendingHoldAlert,
 	locale?: string
-): { subject: string; html: string } {
+): { subject: string; content: SystemEmailContent } {
 	const copy = alertEmailCopy(locale);
-	const reason = escapeHtml(alert.reason);
+	const reason = inlineText(alert.reason);
 	if (alert.kind === 'raised') {
 		const opening = alert.previousHoldStatus
 			? copy.holdChangedLine(alert.previousHoldStatus, alert)
 			: copy.holdIntro(alert, HELD_MAIL_DAYS);
+		const subject = alert.previousHoldStatus
+			? copy.holdChangedSubject(alert.previousHoldStatus, alert)
+			: copy.holdSubject(alert);
 		return {
-			subject: alert.previousHoldStatus
-				? copy.holdChangedSubject(alert.previousHoldStatus, alert)
-				: copy.holdSubject(alert),
-			html: `<p>${opening}</p><p>${copy.reasonLine(reason)}</p><p>${escapeHtml(copy.nextAction(parseLift(alert.lift)))}</p><p>${copy.holdOpen}</p><p>${copy.otherChannels}</p>`,
+			subject,
+			content: paragraphsEmail(subject, locale, [
+				opening,
+				copy.reasonLine(reason),
+				inlineText(copy.nextAction(parseLift(alert.lift))),
+				copy.holdOpen,
+				copy.otherChannels,
+			]),
 		};
 	}
 	const how =
 		alert.resolution === 'automatic' ? copy.resumedAutomatic(reason) : copy.resumedManual(reason);
 	return {
 		subject: copy.resumedSubject,
-		html: `<p>${how}</p><p>${copy.resumedContinue}</p><p>${copy.otherChannels}</p>`,
+		content: paragraphsEmail(copy.resumedSubject, locale, [
+			how,
+			copy.resumedContinue,
+			copy.otherChannels,
+		]),
 	};
 }
 

@@ -47,9 +47,17 @@ describe('nextDeliveryTestStep — the order of the steps', () => {
 				to: 'admin@example.com',
 				from: 'Owlat Ops <ops@owlat.example>',
 				subject: 'Owlat delivery test',
-				html:
-					'<p>This is a test email from your Owlat instance.</p>' +
-					'<p>If you received it, your delivery provider (<strong>mta</strong>) is working.</p>',
+				content: {
+					title: 'Owlat delivery test',
+					lang: 'en',
+					sections: [
+						{ kind: 'text', html: 'This is a test email from your Owlat instance.' },
+						{
+							kind: 'text',
+							html: 'If you received it, your delivery provider (<strong>mta</strong>) is working.',
+						},
+					],
+				},
 			},
 		});
 		expect(nextDeliveryTestStep(accepted)).toEqual({ kind: 'record' });

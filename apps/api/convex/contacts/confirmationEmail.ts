@@ -6,7 +6,7 @@ import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { requireSystemSenderAddress } from '../lib/systemSender';
 import { formatFromAddress } from '../lib/emailProviders/domainVerification';
-import { generateConfirmationEmailHtml } from '../lib/systemEmails';
+import { singleLine, subscriptionConfirmationEmail } from '../lib/systemEmails';
 import { logWarn } from '../lib/runtimeLog';
 
 /** `sendConfirmationEmail`'s arguments. */
@@ -52,17 +52,14 @@ export async function sendDoiConfirmation(
 	// Build confirmation URL
 	const confirmationUrl = `${args.siteUrl}/confirm?token=${encodeURIComponent(args.confirmationToken)}`;
 
-	// Generate email HTML
-	const html = generateConfirmationEmailHtml(args.firstName, confirmationUrl, teamName);
-
 	// Send through the configured system transport (Send system email module).
 	// Routes to whatever delivery provider is configured (MTA / Resend / SES),
 	// so it does not need the built-in MTA to be running.
 	await ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, {
 		to: args.email,
 		from: formatFromAddress(fromEmail, fromName),
-		subject: `Confirm your subscription to ${teamName}`,
-		html,
+		subject: `Confirm your subscription to ${singleLine(teamName)}`,
+		content: subscriptionConfirmationEmail(args.firstName, confirmationUrl, teamName),
 	});
 
 	return { success: true };

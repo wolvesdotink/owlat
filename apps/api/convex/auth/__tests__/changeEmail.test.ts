@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { ActionCtx } from '../../_generated/server';
 import { createAuthOptions } from '../auth';
+import { renderSystemEmail } from '../../lib/systemEmailRender';
+import type { SystemEmailContent } from '../../lib/systemEmails';
 
 /**
  * Wiring contract for the change-login-email flow.
@@ -27,7 +29,7 @@ import { createAuthOptions } from '../auth';
  */
 const ctx = {} as ActionCtx;
 
-type CapturedSend = { to: string; from: string; subject: string; html: string };
+type CapturedSend = { to: string; from: string; subject: string; content: SystemEmailContent };
 
 // Auth emails now route through `ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, …)`
 // (the Send system email module), so capture the action args rather than a raw
@@ -80,9 +82,11 @@ describe('change-login-email wiring', () => {
 		// Approval goes to the address already on file, not the claimed one.
 		expect(send.to).toBe('current@example.com');
 		expect(send.subject).toContain('Confirm your new email');
-		expect(send.html).toContain('https://app.example.com/verify-email?token=hop1');
+		expect(renderSystemEmail(send.content).html).toContain(
+			'https://app.example.com/verify-email?token=hop1'
+		);
 		// References the new address being claimed.
-		expect(send.html).toContain('new@example.com');
+		expect(renderSystemEmail(send.content).html).toContain('new@example.com');
 	});
 
 	it('hop 2 (sendVerificationEmail) emails the NEW address — BetterAuth passes user.email as the claimed one', async () => {
@@ -109,8 +113,10 @@ describe('change-login-email wiring', () => {
 		// being claimed, proving ownership.
 		expect(send.to).toBe('new@example.com');
 		expect(send.subject).toContain('Verify your new login email');
-		expect(send.html).toContain('https://app.example.com/verify-email?token=hop2');
-		expect(send.html).toContain('new@example.com');
+		expect(renderSystemEmail(send.content).html).toContain(
+			'https://app.example.com/verify-email?token=hop2'
+		);
+		expect(renderSystemEmail(send.content).html).toContain('new@example.com');
 	});
 });
 
