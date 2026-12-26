@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components';
 import { api } from '@owlat/api';
+import { warmupCapacityToday } from '~/lib/warmupCapacity';
 import { buildGettingStarted, type InstanceFlagId } from '~/utils/gettingStarted';
 import {
 	completedChecklistSteps,
@@ -134,9 +135,7 @@ const { data: sendingReadiness } = useOrganizationQuery(
 	api.campaigns.sendingReadiness.getSendingReadiness,
 	() => (isInstanceViewer.value ? {} : undefined)
 );
-const sendCapacityToday = computed(() =>
-	sendingReadiness.value?.capped === true ? sendingReadiness.value.today : null
-);
+const sendCapacityToday = computed(() => warmupCapacityToday(sendingReadiness.value));
 
 const mode = computed<OnboardingMode>(() =>
 	settings.value?.isMigrationMode ? 'migration' : 'fresh'

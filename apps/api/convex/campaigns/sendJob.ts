@@ -171,6 +171,7 @@ export async function openSendJob(
 		// worse, could report it as "day 3 of 4" before it had enqueued anybody.
 		planDayKey: undefined,
 		enqueuedToday: undefined,
+		planDayCapacity: undefined,
 		planDayIndex: undefined,
 		planTotalDays: undefined,
 		isPlanTruncated: undefined,
@@ -303,6 +304,7 @@ export const sendPlanStateValidator = v.object({
 	plannedTotal: v.optional(v.number()),
 	isPlannedTotalLowerBound: v.optional(v.boolean()),
 	isPlannedTotalCountAttempted: v.optional(v.boolean()),
+	planDayCapacity: v.optional(v.number()),
 });
 
 /** Today's share is spent: record the day and wait for the next cap window. */
@@ -388,6 +390,7 @@ export async function writeSendPlanDay(
 	await ctx.db.patch(job._id, {
 		planDayKey: plan.planDayKey,
 		enqueuedToday: plan.enqueuedToday,
+		planDayCapacity: plan.planDayCapacity,
 		planDayIndex: plan.planDayIndex,
 		planTotalDays: plan.planTotalDays,
 		isPlanTruncated: plan.isPlanTruncated,

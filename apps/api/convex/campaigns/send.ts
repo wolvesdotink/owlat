@@ -28,8 +28,6 @@ import {
 	hopSendSettings,
 	needsSendTimePlanning,
 	planSendTimes,
-	shouldCountAudience,
-	shouldCountCarriedOver,
 } from './pageDecision';
 // Campaign send orchestrator (module) — the single live action that takes a
 // campaign from `draft|scheduled|sending` through content scan, archive,
@@ -40,6 +38,7 @@ import { campaignContentDigest, scannedSubject } from './sendCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
 import { loadPromotionMarkup } from './gmailPromotion';
+import { loadHopCapacity } from './hopCapacity';
 import { readHopPage } from './hopPage';
 import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
 import { walkPosition } from './sendWalkChain';
@@ -314,12 +313,7 @@ export const resolveCampaignPage = internalAction({
 		const now = Date.now();
 		const hop = decideHopPlan({
 			job,
-			capacity: await ctx.runQuery(internal.campaigns.sendPlanQueries.getSendPlanCapacity, {
-				audience: job.audience,
-				now,
-				countAudienceSize: shouldCountAudience(job),
-				...(shouldCountCarriedOver(job, now) ? { countCarriedOverFor: campaignId } : {}),
-			}),
+			capacity: await loadHopCapacity(ctx, { job, now }),
 			fullPageSize: SEND_PAGE_SIZE,
 			now,
 		});

@@ -14,6 +14,7 @@ import { summarizeDomainSpamRateGroups, type SpamRateSummary } from './spamRate'
 import { readSuspensionLift } from './reputationEvidence';
 import { sendingStopScope } from '../workspaces/abuseGate';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
+import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 import { microsoftHeldIps, readSndsIpStandings } from '../delivery/sndsStanding';
 import { buildCapacitySchedule } from '../campaigns/capacityPlan';
 
@@ -152,6 +153,19 @@ export const getCampaignSendEstimate = authedQuery({
 		}
 
 		const { totalDailyCap, totalSentToday } = warmingState;
+
+		// The warm-up sets no pace for campaigns that go through relays alone. The
+		// readiness line says how long the relays' accounts take
+		// (`campaigns/sendingReadiness.ts`).
+		if ((await loadCampaignRelays(ctx, Date.now())) !== null) {
+			return {
+				totalDailyCap,
+				remainingToday: Math.max(0, totalDailyCap - totalSentToday),
+				estimatedDays: 1,
+				isTruncated: false,
+				isFullyWarmed: warmingState.phase === 'graduated',
+			};
+		}
 
 		// Project forward off the SAME published warming schedule — and the SAME IP
 		// population — the binding pre-flight gate uses (campaigns/capacityPlan.ts,

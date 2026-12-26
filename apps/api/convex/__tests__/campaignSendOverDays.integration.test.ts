@@ -219,6 +219,29 @@ describe('a campaign sent over several days', () => {
 		expect((await hop(t, campaignId)).pageEnqueued).toBe(60);
 	});
 
+	it('counts all of the mail that is still waiting, however much it is', async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await startAcceptedSend(t);
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('warmingState').first())!;
+			await ctx.db.patch(row._id, {
+				ips: [{ ...row.ips[0]!, currentDay: 14, dailyCap: 5_000, sentToday: 0 }],
+			});
+			const contact = (await ctx.db.query('contacts').first())!;
+			for (let i = 0; i < 4_800; i += 1) {
+				await ctx.db.insert('emailSends', {
+					campaignId,
+					contactId: contact._id,
+					contactEmail: 'waiting@example.com',
+					status: 'queued',
+					queuedAt: Date.now(),
+				});
+			}
+		});
+
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(200);
+	});
+
 	it('shares the cap with another campaign sending over the same days', async () => {
 		const t = convexTest(schema, modules);
 		const first = await startAcceptedSend(t);

@@ -4,6 +4,7 @@
 // warm-up reads as halted, not as progress.
 import type { CampaignCapacitySchedulePlan } from '~/lib/campaignCapacityRefusal';
 import type { SendingReadiness } from '~/lib/sendReadiness';
+import { warmupCapacityToday } from '~/lib/warmupCapacity';
 import { WARMUP_DAYS, warmupDay } from '~/utils/deliveryHub';
 import { formatNumber } from '~/utils/formatters';
 import { meterFillStyle } from '@owlat/ui/utils/meterFill';
@@ -41,13 +42,10 @@ const isHalted = computed(() => props.warming.phase === 'plateau');
 // The phase covers the campaign IPs only. Without one, campaign mail borrows
 // transactional IPs, which can still be warming while the phase says graduated.
 const isGraduated = computed(
-	() =>
-		props.warming.phase === 'graduated' && !props.capacityPlan && props.readiness?.capped !== true
+	() => props.warming.phase === 'graduated' && !props.capacityPlan && remainingToday.value === null
 );
 const day = computed(() => warmupDay(props.warming.ips ?? []));
-const remainingToday = computed(() =>
-	props.readiness?.capped === true ? props.readiness.today : null
-);
+const remainingToday = computed(() => warmupCapacityToday(props.readiness));
 </script>
 
 <template>
@@ -195,6 +193,15 @@ const remainingToday = computed(() =>
 								audienceSize
 							)
 						}}
+					</p>
+					<!-- An A/B test mails a random group first, and a cut-off estimate
+					     cannot say when everyone is reached. -->
+					<p
+						v-if="!isAbTest && !sendEstimate.isTruncated"
+						class="text-sm text-text-secondary mt-0.5"
+						data-testid="warmup-estimate-order"
+					>
+						{{ t('components.campaigns.capacitySchedulePanel.order') }}
 					</p>
 				</div>
 			</div>
