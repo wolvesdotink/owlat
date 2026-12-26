@@ -232,6 +232,7 @@ function handleClickOutside(event: MouseEvent) {
 		<RenderOptionsPanel
 			v-if="settingsPanelOpen"
 			:options="renderOptions ?? {}"
+			:has-test-emails="showSendTest"
 			@update:options="handleRenderOptionsUpdate"
 			@close="settingsPanelOpen = false"
 		/>

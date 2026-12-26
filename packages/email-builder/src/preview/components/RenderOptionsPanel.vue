@@ -14,6 +14,8 @@ const fieldId = (name: string) => `ep-render-${name}-${uid}`;
 
 const props = defineProps<{
 	options: Partial<PreviewRenderOptions>;
+	/** The host sends test emails, which use the variable values. */
+	hasTestEmails?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -43,6 +45,13 @@ const { local, emitUpdate } = provideRenderOptionsDraft(
 		</div>
 
 		<div class="ep-settings-body">
+			<p class="ep-settings-note">
+				{{ t('builder.preview.renderOptions.scope') }}
+				<template v-if="hasTestEmails">
+					{{ t('builder.preview.renderOptions.scopeTest') }}
+				</template>
+			</p>
+
 			<!-- Basic Settings -->
 			<div class="ep-settings-group">
 				<!-- Base Width -->
@@ -201,6 +210,13 @@ const { local, emitUpdate } = provideRenderOptionsDraft(
 	padding: 12px 16px;
 	max-height: 400px;
 	overflow-y: auto;
+}
+
+.ep-settings-note {
+	margin: 0 0 12px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--ep-text-secondary);
 }
 
 .ep-settings-group {

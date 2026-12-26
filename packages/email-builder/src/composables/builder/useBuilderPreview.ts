@@ -59,16 +59,15 @@ export function useBuilderPreview({
 	const { previewMode, previewDarkMode, regenerate, regenerateHtml } = preview;
 
 	// What the render options panel shows. It sends its whole set on every change,
-	// so it has to start from the email's own language and direction.
-	const panelRenderOptions = computed<Partial<PreviewRenderOptions>>(() =>
-		language.value === undefined
-			? renderOptions.value
-			: {
-					lang: language.value,
-					direction: languageDirection(language.value),
-					...renderOptions.value,
-				}
-	);
+	// so it has to start from the theme's width and the email's own language and
+	// direction.
+	const panelRenderOptions = computed<Partial<PreviewRenderOptions>>(() => ({
+		baseWidth: theme.value.baseWidth,
+		...(language.value === undefined
+			? {}
+			: { lang: language.value, direction: languageDirection(language.value) }),
+		...renderOptions.value,
+	}));
 
 	// The preview fills the subject's tokens the way it fills the body's, so the
 	// inbox line reads "Alex invited you" instead of "{{inviterName}} invited you".

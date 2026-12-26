@@ -454,6 +454,8 @@
 				"variableValue": "Wert",
 				"addVariable": "Variable hinzufügen",
 				"close": "Renderoptionen schließen",
+				"scope": "Diese Optionen ändern diese Vorschau und das HTML, das du daraus kopierst oder herunterlädst. Die E-Mail, die du sendest, nutzt sie nicht.",
+				"scopeTest": "Test-E-Mails nutzen die Variablenwerte.",
 				"fontUrl": "Schrift-URL {index}",
 				"removeFontUrl": "Schrift-URL {index} entfernen",
 				"variableNameOf": "Name von Variable {index}",
