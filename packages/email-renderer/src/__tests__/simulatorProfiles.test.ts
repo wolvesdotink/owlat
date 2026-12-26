@@ -77,6 +77,11 @@ const VALUES: Record<string, readonly [string, string]> = {
 	'css-radial-gradient': ['background', 'radial-gradient(red,blue)'],
 	'css-conic-gradient': ['background', 'conic-gradient(red,blue)'],
 	'css-variables': ['color', 'var(--x)'],
+	'css-unit-calc': ['width', 'calc(100% - 4px)'],
+	'css-unit-rem': ['font-size', '2rem'],
+	'css-rgba': ['color', 'rgba(0,0,0,0.5)'],
+	'css-display-flex': ['display', 'flex'],
+	'css-important': ['color', 'red!important'],
 };
 
 /** Where a profile leaves the data on purpose. */
@@ -126,14 +131,27 @@ describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I E
 		);
 	});
 
+	// Can I Email tests single rules apart from `<style>` itself, so their results
+	// can be older than the one that says a client reads none.
+	const ignoresStyles = clientProfiles[client].styles === 'none';
+
+	it('reads style blocks only where Can I Email found some that work', () => {
+		if (support(client, 'html-style').every((code) => code === 'n')) {
+			expect(ignoresStyles).toBe(true);
+		} else if (client !== 'gmailOtherAccount') {
+			expect(ignoresStyles).toBe(false);
+		}
+	});
+
 	it.each([
 		['css-at-media', '(max-width:480px)'],
 		['css-at-media-prefers-color-scheme', '(prefers-color-scheme:dark)'],
 		['css-at-media-device-pixel-ratio', '(-webkit-min-device-pixel-ratio:0)'],
 	])('%s', (slug, query) => {
+		if (ignoresStyles) return;
 		const codes = support(client, slug);
 		const profile = clientProfiles[client];
-		const followed = profile.styles !== 'none' && profile.rules.media(query) !== '';
+		const followed = profile.rules.media(query) !== '';
 		if (codes.every((code) => code === 'n')) expect(followed).toBe(false);
 		if (codes.every((code) => code === 'y')) expect(followed).toBe(true);
 	});
@@ -143,9 +161,10 @@ describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I E
 		['css-pseudo-class-not', 'p:not(.a)'],
 		['css-selector-class', '.a'],
 	])('%s', (slug, selector) => {
+		if (ignoresStyles) return;
 		const codes = support(client, slug);
 		const profile = clientProfiles[client];
-		const followed = profile.styles !== 'none' && profile.rules.keepSelector(selector);
+		const followed = profile.rules.keepSelector(selector);
 		if (codes.every((code) => code === 'n')) expect(followed).toBe(false);
 		if (codes.every((code) => code === 'y')) expect(followed).toBe(true);
 	});

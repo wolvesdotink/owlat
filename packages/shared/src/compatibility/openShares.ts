@@ -10,9 +10,8 @@
  *
  * `apple` is too high. Apple's Mail Privacy Protection opens emails nobody has
  * read, and some other apps on Apple devices are counted as Apple too. Left out
- * are "Google Android" (0.84), which is no single client, the retired Windows
- * Live Mail (0.01), and Orange.fr (0.01), which has no entry in
- * `clients.ts`.
+ * are "Google Android" (0.84), which is no single client, and the retired
+ * Windows Live Mail (0.01).
  */
 export const emailOpenShares = {
 	apple: 75.84,
@@ -23,6 +22,7 @@ export const emailOpenShares = {
 	/** Outlook on the web. */
 	outlookCom: 0.31,
 	thunderbird: 0.13,
+	orange: 0.01,
 	samsung: 0.01,
 } as const;
 

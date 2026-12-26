@@ -14,13 +14,14 @@ const blocks = [
 ] as EditorBlock[];
 
 describe('simulateEmailClient — what it reports', () => {
-	it.each(Object.keys(clientProfiles).filter((client) => client !== 'gmailOtherAccount'))(
-		'%s: reports no dropped styles for an email without custom CSS',
-		(client) => {
-			const result = simulateEmailClient(renderEmailHtml(blocks), client as TargetClient);
-			expect(result.droppedStyles).toEqual([]);
-		}
-	);
+	it.each(
+		Object.keys(clientProfiles).filter(
+			(client) => clientProfiles[client as TargetClient].styles !== 'none'
+		)
+	)('%s: reports no dropped styles for an email without custom CSS', (client) => {
+		const result = simulateEmailClient(renderEmailHtml(blocks), client as TargetClient);
+		expect(result.droppedStyles).toEqual([]);
+	});
 
 	it('says why Gmail dropped the custom CSS', () => {
 		const dropped = (customCss: string) =>
@@ -32,7 +33,7 @@ describe('simulateEmailClient — what it reports', () => {
 
 	it('says that the Gmail app reads no styles for another provider’s account', () => {
 		const result = simulateEmailClient(renderEmailHtml(blocks), 'gmailOtherAccount');
-		expect(result.droppedStyles).toEqual(['account']);
+		expect(result.droppedStyles).toEqual(['none']);
 	});
 
 	it('counts declarations, elements and images', () => {
@@ -54,6 +55,33 @@ describe('simulateEmailClient — what it reports', () => {
 		expect(simulateEmailClient(html, 'thunderbird').html).toBe('<img alt="Logo">');
 		expect(simulateEmailClient(html, 'yahooMail').html).toBe(html);
 		expect(simulateEmailClient(html, 'protonMail').html).toBe(html);
+	});
+
+	it('pads a cell in Outlook on Windows by mso-padding-alt, whatever the order', () => {
+		const shown = (html: string) => simulateEmailClient(html, 'outlookDesktop').html;
+		expect(shown('<td style="mso-padding-alt:12px 16px;padding:0">x</td>')).toMatch(
+			/;padding:12px 16px">/
+		);
+		// Word pads cells only, and other clients don't know the property.
+		expect(shown('<a style="mso-padding-alt:12px">x</a>')).not.toContain(';padding');
+		const cell = '<td style="padding:0;mso-padding-alt:12px 16px">x</td>';
+		expect(simulateEmailClient(cell, 'appleMail').html).toBe(cell);
+	});
+
+	it('draws no VML colour Outlook does not read', () => {
+		const box = (attributes: string, fill = '') =>
+			simulateEmailClient(
+				`<!--[if mso]><v:rect style="width:90px;height:30px" ${attributes}>${fill}</v:rect><![endif]-->`,
+				'outlookDesktop'
+			).html;
+		expect(box('fillcolor="#c63d2f"')).toContain('background:#c63d2f');
+		expect(box('fillcolor="rgba(198,61,47,0.5)"')).not.toContain('background:');
+		expect(box('fillcolor="#c63d2f" strokeweight="2px" strokecolor="rgba(0,0,0,0.5)"')).toContain(
+			'border:2px solid transparent'
+		);
+		expect(
+			box('', '<v:fill type="gradient" color="#c63d2f" color2="rgba(0,0,0,0)" angle="0" />')
+		).toContain('background:#c63d2f;');
 	});
 
 	it('leaves quoted markup characters and entities in attributes alone', () => {
