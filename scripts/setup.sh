@@ -1140,6 +1140,9 @@ configure_selfhost_mta() {
 
   owl_say "Let's configure the mail engine for your self-hosted flock."
 
+  doctor_smtp_egress
+  echo ""
+
   # Auto-generate keys
   local mta_key mta_webhook_secret mta_secret bounce_verp_key
   mta_key=$(generate_secret)
@@ -2045,6 +2048,21 @@ sys.exit(0 if isinstance(keys, dict) and all(ok(e) for e in keys.values()) else 
   fi
 }
 
+# Also run by the self-host wizard, which always sends through the built-in MTA.
+doctor_smtp_egress() {
+  if command -v nc >/dev/null 2>&1; then
+    if timeout 8 nc -zv aspmx.l.google.com 25 >/dev/null 2>&1; then
+      doctor_check pass "Outbound SMTP (port 25)" "can reach aspmx.l.google.com:25"
+    else
+      doctor_check fail "Outbound SMTP (port 25) blocked" \
+        "cannot reach aspmx.l.google.com:25" \
+        "most cloud providers block port 25 by default — contact support or request unblock"
+    fi
+  else
+    doctor_check warn "Cannot test SMTP egress" "'nc' not installed" "apt install netcat-openbsd"
+  fi
+}
+
 doctor() {
   section "Owlat Environment Doctor"
 
@@ -2081,17 +2099,7 @@ doctor() {
 
   echo ""
   echo -e "  ${BOLD}SMTP egress${RESET}"
-  if command -v nc >/dev/null 2>&1; then
-    if timeout 8 nc -zv aspmx.l.google.com 25 >/dev/null 2>&1; then
-      doctor_check pass "Outbound SMTP (port 25)" "can reach aspmx.l.google.com:25"
-    else
-      doctor_check fail "Outbound SMTP (port 25) blocked" \
-        "cannot reach aspmx.l.google.com:25" \
-        "most cloud providers block port 25 by default — contact support or request unblock"
-    fi
-  else
-    doctor_check warn "Cannot test SMTP egress" "'nc' not installed" "apt install netcat-openbsd"
-  fi
+  doctor_smtp_egress
 
   echo ""
   echo -e "  ${BOLD}Configuration${RESET}"
