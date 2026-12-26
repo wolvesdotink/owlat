@@ -25,7 +25,7 @@
  */
 
 import { v } from 'convex/values';
-import { shippedLocaleOf, type AppLocale } from '@owlat/shared/appLocales';
+import type { AppLocale } from '@owlat/shared/appLocales';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
@@ -44,6 +44,7 @@ import {
 	waitingConfirmationDueAt,
 } from './confirmationQueue';
 import { finalizeSubmissions } from './pendingConfirmations';
+import { extractContactFields, signupLocale } from './submittedData';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -222,27 +223,6 @@ async function insertSubmission(
 	return submissionId;
 }
 
-// ─── Contact-field extraction ──────────────────────────────────────────────
-
-function extractContactFields(submissionData: Record<string, string>): {
-	firstName?: string;
-	lastName?: string;
-} {
-	const firstName = (submissionData['firstName'] || submissionData['first_name'] || '').trim();
-	const lastName = (submissionData['lastName'] || submissionData['last_name'] || '').trim();
-	const fields: { firstName?: string; lastName?: string } = {};
-	if (firstName) fields.firstName = firstName;
-	if (lastName) fields.lastName = lastName;
-	return fields;
-}
-
-/**
- * The hidden field a page names its language in. Like the honeypot it is not a
- * configured field; the underscore keeps it apart from one named `language`,
- * which a visitor fills in.
- */
-const PAGE_LANGUAGE_FIELD = '_language';
-
 // ─── Entry points ──────────────────────────────────────────────────────────
 
 const submitArgsValidator = {
@@ -416,10 +396,7 @@ export const submit = internalMutation({
 			contactId,
 			confirmationToken,
 			confirmationDueAt: waitingConfirmationDueAt(contact, Date.now()),
-			locale:
-				shippedLocaleOf(data[PAGE_LANGUAGE_FIELD]) ??
-				shippedLocaleOf(contact?.language) ??
-				args.browserLocale,
+			locale: signupLocale(data, contact, args.browserLocale),
 		});
 
 		return {

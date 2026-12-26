@@ -815,6 +815,7 @@ import type * as forms_confirmationQueue from "../forms/confirmationQueue.js";
 import type * as forms_endpoints from "../forms/endpoints.js";
 import type * as forms_pendingConfirmations from "../forms/pendingConfirmations.js";
 import type * as forms_submission from "../forms/submission.js";
+import type * as forms_submittedData from "../forms/submittedData.js";
 import type * as http from "../http.js";
 import type * as inbox_access from "../inbox/access.js";
 import type * as inbox_answeredThread from "../inbox/answeredThread.js";
@@ -3059,6 +3060,7 @@ declare const fullApi: ApiFromModules<{
 	"forms/endpoints": typeof forms_endpoints;
 	"forms/pendingConfirmations": typeof forms_pendingConfirmations;
 	"forms/submission": typeof forms_submission;
+	"forms/submittedData": typeof forms_submittedData;
 }> & ApiFromModules<{
 	"inbox/access": typeof inbox_access;
 	"inbox/answeredThread": typeof inbox_answeredThread;
