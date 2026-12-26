@@ -16,8 +16,8 @@ import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.
 import { contentRules, type ScanInput } from './rule.js';
 import { textClaimedHost } from '@owlat/shared/postboxLinkTransparency';
 import { hasPublicSuffix, organizationalDomain } from '@owlat/shared/spfAlignment';
-import { extractUrls, linkTargetDomain, scanExtractedUrls } from './phishingUrls.js';
-import { decodeHtmlEntities, decodeLinkReferences } from './htmlEntities.js';
+import { extractUrls, scanExtractedUrls } from './phishingUrls.js';
+import { decodeHtmlEntities } from './htmlEntities.js';
 import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 
 // Side-effect imports — each module registers its rule(s) at load time, in
@@ -149,6 +149,25 @@ function shownSite(text: string): string | null {
 }
 
 /**
+ * The host a link opens, by the URL parser a browser uses, and the same host as
+ * it is written, for look-alike letters that the parser turns into punycode.
+ * Null for a link that opens no web page.
+ */
+function linkHost(rawHref: string): { host: string; written: string } | null {
+	// The parser drops these wherever they stand.
+	const href = rawHref.replace(/[\t\n\r]/g, '').trim();
+	try {
+		const url = new URL(/^[/\\]{2}/.test(href) ? `https:${href}` : href);
+		if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+		const authority = href.replace(/^(?:https?:)?[/\\]*/i, '').split(/[/\\?#]/)[0] ?? '';
+		const written = authority.slice(authority.lastIndexOf('@') + 1);
+		return { host: url.hostname.toLowerCase(), written: decodeURIComponent(written) };
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Whether the content tries to pass for someone else, for a caller that is
  * ready to overlook ordinary spam wording from a sender it can identify.
  *
@@ -163,35 +182,42 @@ function shownSite(text: string): string | null {
  * Letters of another alphabet in a link's wording, or in an internationalised
  * sender domain, are no sign by themselves.
  *
+ * `links` are the links of the whole body, found by an HTML parser and with
+ * their character references decoded. This package has no parser, and a link a
+ * browser shows but a pattern over the markup misses would go unchecked.
+ *
  * `ownDomain` is the domain the message is proven to come from. A link that
  * opens that organisation's site is not a disguise, and neither is a link that
  * names it and goes through a click tracker first; where such a link goes is
  * still checked.
  */
 export function hasPhishingSigns(
-	htmlContent: string,
+	content: { html: string; links: ReadonlyArray<{ href: string; text: string }> },
 	sender: { from?: string; ownDomain?: string }
 ): boolean {
-	const html = capContentScanInput(htmlContent);
 	const own = organizationalDomain(sender.ownDomain ?? '');
-	const links = extractUrls(html).map((link) => {
-		// A full stop after the name is the sentence's.
-		const text = decodeLinkReferences(link.text)
+	const links = content.links.map((link) => {
+		// Invisible characters must not split a name that looks whole to the reader,
+		// and a full stop after the name is the sentence's.
+		const text = link.text
+			.replace(/\p{Cf}/gu, '')
 			.trim()
 			.replace(/(?<!\.)\.+$/, '');
-		const href = decodeLinkReferences(link.href);
 		const shown = shownSite(text);
+		const target = linkHost(link.href);
 		return {
-			href,
+			// Only the host, since the rules below read a URL more loosely than a browser.
+			href: target ? `https://${target.host}/` : link.href.trim(),
+			written: `https://${target?.written ?? ''}/`,
 			// Only the site the text names. The rest is wording, in any alphabet.
 			site: shown ? text.replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '') : '',
 			shown: organizationalDomain(shown ?? ''),
-			target: organizationalDomain(linkTargetDomain(href) ?? ''),
+			target: organizationalDomain(target?.host ?? ''),
 		};
 	});
 	const foreign = links.filter((link) => own === '' || link.target !== own);
 	const isDisguised =
-		scanHomoglyphs(links.map((link) => ({ href: link.href, text: link.site }))).length > 0 ||
+		scanHomoglyphs(links.map((link) => ({ href: link.written, text: link.site }))).length > 0 ||
 		scanExtractedUrls(foreign.map((link) => ({ href: link.href, text: '' }))).some(
 			(flag) => flag.type === 'phishing_url'
 		) ||
@@ -203,7 +229,7 @@ export function hasPhishingSigns(
 			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
 		);
 	if (isDisguised) return true;
-	const requests = scanProhibitedContent(stripHtml(html)).length;
+	const requests = scanProhibitedContent(stripHtml(capContentScanInput(content.html))).length;
 	return requests > 1 || (requests > 0 && foreign.some((link) => link.target !== ''));
 }
 

@@ -4,6 +4,9 @@
  * `deliverToMailbox.characterization.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
+import sanitizeHtml from 'sanitize-html';
+import { applyLinkTransparency } from '@owlat/shared/postboxLinkTransparency';
+import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MailboxDeliveryArgs } from '../deliveryPipeline/ingestFields';
 import {
@@ -425,6 +428,26 @@ describe('a sender that never goes to Spam', () => {
 		],
 	])('never lets %s through', (_case, overrides) => {
 		expect(place(spam(overrides), [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it.each([
+		'<a href="https://evil.example">example.org</a>',
+		'<a href="https://evil.example">example.org</a >',
+		'<a href="https://evil.example">example.org',
+		'<a href="https://example.com"><a href="https://evil.example">example.org</a>',
+		'<!-- <a href="https://example.com"> --><a href="https://evil.example">example.org</a>',
+		'<a href="https://evil.example"><img alt="a>b">example.org</a>',
+		'<a href="https://example.org%2F@evil.example/">example.org</a>',
+		'<a href="https://example.com%2F@evil.example/">example.org</a>',
+		'<a href="https&colon;//evil.example">example&period;org</a>',
+		...['&ensp;example.org', '&nbspexample.org', 'example&#46org', 'example&#x000002e;org'].map(
+			(text) => `<a href="https://evil.example">${text}</a>`
+		),
+	])('holds every link that the reader marks as misleading: %s', (html) => {
+		expect(applyLinkTransparency(sanitizeHtml(html, POSTBOX_SANITIZE_CONFIG))).toContain(
+			'→ evil.example'
+		);
+		expect(place(spam({ htmlBodyInline: html }), [NEWS, DOMAIN])).toBe('spam');
 	});
 
 	it('lets a checked attachment through, with or without a malware scanner', () => {

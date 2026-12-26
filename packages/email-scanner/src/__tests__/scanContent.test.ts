@@ -127,78 +127,80 @@ describe('scanContent', () => {
 
 describe('hasPhishingSigns', () => {
 	const shop = { from: 'news@shop.example', ownDomain: 'shop.example' };
-	const link = (href: string, text: string) => `<a href="${href}">${text}</a>`;
+	const link = (href: string, text: string) => ({ href, text });
+	const signs = (links: Array<{ href: string; text: string }>, sender = shop, html = '') =>
+		hasPhishingSigns({ html, links }, sender);
 
 	it('overlooks spam wording and ordinary newsletter links', () => {
-		expect(
-			hasPhishingSigns(
-				`<p>ACT NOW! Congratulations, you won. Free money!!!</p>${link('https://shop.example/sale', 'Shop')}`,
-				shop
-			)
-		).toBe(false);
+		const wording = '<p>ACT NOW! Congratulations, you won. Free money!!!</p>';
+		expect(signs([link('https://shop.example/sale', 'Shop')], shop, wording)).toBe(false);
 		// A link that names the sender's own site and goes through a click tracker.
 		expect(
-			hasPhishingSigns(
-				link('https://click.tracker.example/1', 'shop.example') +
-					link('https://click.tracker.example/2', 'www.shop.example/sale'),
-				shop
-			)
+			signs([
+				link('https://click.tracker.example/1', 'shop.example'),
+				link('https://click.tracker.example/2', 'www.shop.example/sale'),
+			])
 		).toBe(false);
 	});
 
-	it('reports a single link that hides where it goes', () => {
-		for (const text of [
-			'example.org',
-			'https://www.example.org/login',
-			'HTTPS://EXAMPLE.ORG',
-			'Https://www.example.org/login',
-			'example&#46;org',
-			'example&#46org',
-			'example&#X2e;org',
-			'example&period;org',
-			'exam&shy;ple.org',
-			'example.org.',
+	it.each([
+		'example.org',
+		'https://www.example.org/login',
+		'HTTPS://EXAMPLE.ORG',
+		'exam\u00ADple.org',
+		'example.org.',
+	])('reports a single link that shows %s and goes elsewhere', (text) => {
+		expect(signs([link('https://a.evil.example', text)])).toBe(true);
+	});
+
+	it.each([
+		'//evil.example',
+		'HTTPS://evil.example',
+		'ht\ntps://evil.example',
+		'https://example.org%2F@evil.example/',
+		'https://shop.example%23@evil.example/',
+		'https://shop.example@evil.example/',
+		'https:\\\\evil.example',
+	])('reads where %j goes the way a browser does', (href) => {
+		expect(signs([link(href, 'example.org')])).toBe(true);
+		expect(signs([link(href, 'Sign in')], shop, 'Please confirm your password')).toBe(true);
+	});
+
+	it('reports a phishing address and a dangerous scheme', () => {
+		for (const href of [
+			'https://paypa1.fake.xyz/login',
+			'https://shop.example%2F@paypa1.fake.xyz/',
+			'javascript:alert(1)',
 		]) {
-			expect(hasPhishingSigns(link('https://a.evil.example', text), shop)).toBe(true);
+			// Naming the sender does not help: only where the link goes counts.
+			expect(signs([link(href, 'shop.example')])).toBe(true);
 		}
-		for (const href of ['https&colon;//evil.example', '//evil.example', 'HTTPS://evil.example']) {
-			expect(hasPhishingSigns(link(href, 'example.org'), shop)).toBe(true);
-		}
-		expect(hasPhishingSigns(link('https://paypa1.fake.xyz/login', 'Open'), shop)).toBe(true);
-		expect(hasPhishingSigns(link('javascript:alert(1)', 'shop.example'), shop)).toBe(true);
 	});
 
 	it('accepts a link that shows another name of the site it opens', () => {
-		expect(hasPhishingSigns(link('https://www.example.org/a', 'example.org'), shop)).toBe(false);
+		expect(signs([link('https://www.example.org/a', 'example.org')])).toBe(false);
 		for (const text of ['Details...', '3.5', 'Angebot.pdf', 'Vertrag_2026.docx', 'Fotos.zip']) {
-			expect(hasPhishingSigns(link('https://partner.example/a', text), shop)).toBe(false);
+			expect(signs([link('https://partner.example/a', text)])).toBe(false);
 		}
 	});
 
 	it('reports a request for a password only with a link that leaves the site', () => {
 		const request = '<p>Please verify your password.</p>';
-		expect(hasPhishingSigns(request + link('https://evil.example/a', 'Sign in'), shop)).toBe(true);
-		expect(hasPhishingSigns(request + link('https://my.shop.example/a', 'Sign in'), shop)).toBe(
-			false
-		);
+		expect(signs([link('https://evil.example/a', 'Sign in')], shop, request)).toBe(true);
+		expect(signs([link('https://my.shop.example/a', 'Sign in')], shop, request)).toBe(false);
 	});
 
 	it('reads another alphabet as wording, and look-alike letters in a domain as a disguise', () => {
 		for (const text of ['Читать далее...', 'Подробнее. Читать', 'Περισσότερα...']) {
-			expect(hasPhishingSigns(link('https://shop.example/x', text), shop)).toBe(false);
+			expect(signs([link('https://shop.example/x', text)])).toBe(false);
 		}
-		expect(hasPhishingSigns(link('https://shop.example/x', 'раураl.com'), shop)).toBe(true);
-		expect(hasPhishingSigns(link('https://раураl.com/x', 'Open'), shop)).toBe(true);
-	});
-
-	it('checks a tracked link that names the sender for a phishing target', () => {
-		expect(hasPhishingSigns(link('https://paypa1.fake.xyz/login', 'shop.example'), shop)).toBe(
-			true
-		);
+		expect(signs([link('https://shop.example/x', 'раураl.com')])).toBe(true);
+		expect(signs([link('https://раураl.com/x', 'Open')])).toBe(true);
+		expect(signs([link('https://%D1%80ay.com/x', 'Open')])).toBe(true);
 	});
 
 	it('gives a sender at a shared mailbox domain no site of its own', () => {
-		const html = link('https://a.evil.example', 'gmail.com');
-		expect(hasPhishingSigns(html, { from: 'someone@gmail.com' })).toBe(true);
+		const sender = { from: 'someone@gmail.com', ownDomain: '' };
+		expect(signs([link('https://a.evil.example', 'gmail.com')], sender)).toBe(true);
 	});
 });

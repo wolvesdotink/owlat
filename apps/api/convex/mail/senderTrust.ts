@@ -26,6 +26,7 @@ import {
 import { isFreemailDomain } from '@owlat/shared/freemailDomains';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { DatabaseReader } from '../_generated/server';
+import { htmlLinks } from '../lib/htmlLinks';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
 import {
 	evalMessageFromRow,
@@ -109,11 +110,15 @@ export function trustHold(message: TrustEvidence, body: string | undefined): Tru
 	const hold = envelopeHold(message);
 	if (hold) return hold;
 	const fromDomain = emailDomain(message.fromAddress);
-	const isPhishing = hasPhishingSigns(body ?? '', {
-		from: message.fromAddress,
-		// Everyone at a shared mailbox domain could put a page there.
-		ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
-	});
+	const html = body ?? '';
+	const isPhishing = hasPhishingSigns(
+		{ html, links: htmlLinks(html) },
+		{
+			from: message.fromAddress,
+			// Everyone at a shared mailbox domain could put a page there.
+			ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
+		}
+	);
 	return isPhishing ? 'phishing' : null;
 }
 

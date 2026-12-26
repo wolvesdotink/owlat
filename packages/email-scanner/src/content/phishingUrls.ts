@@ -86,12 +86,6 @@ function normalizeHref(href: string): string {
 	return normalized;
 }
 
-/** The domain a link opens, or null when it opens no web page. */
-export function linkTargetDomain(rawHref: string): string | null {
-	const href = normalizeHref(rawHref).replace(/^[/\\]{2}/, 'https://');
-	return /^https?:/i.test(href) ? extractDomain(href) : null;
-}
-
 /**
  * Scan URLs for phishing patterns, URL shorteners, and anchor mismatches.
  */
