@@ -59,6 +59,12 @@ export function useBlurExit(exit: () => void) {
 		if (!drag || drag.defaultPrevented) onRelease();
 	}
 
+	// A release over a frame, or a drag whose source left the page, reports no
+	// end here. The next move does, and no pointer moves during a drag.
+	function onMove(event: PointerEvent) {
+		if ((isPressed || drag) && !(event.buttons & 1)) onRelease();
+	}
+
 	function onDragstart(event: DragEvent) {
 		drag = event;
 		if (!timer) return;
@@ -70,6 +76,7 @@ export function useBlurExit(exit: () => void) {
 	// own blur is not: a captured one would report every element's.
 	onMounted(() => {
 		document.addEventListener('pointerdown', onPress, true);
+		document.addEventListener('pointermove', onMove, true);
 		document.addEventListener('pointerup', onRelease, true);
 		document.addEventListener('pointercancel', onCancel, true);
 		document.addEventListener('contextmenu', onRelease, true);
@@ -79,6 +86,7 @@ export function useBlurExit(exit: () => void) {
 	});
 	onUnmounted(() => {
 		document.removeEventListener('pointerdown', onPress, true);
+		document.removeEventListener('pointermove', onMove, true);
 		document.removeEventListener('pointerup', onRelease, true);
 		document.removeEventListener('pointercancel', onCancel, true);
 		document.removeEventListener('contextmenu', onRelease, true);

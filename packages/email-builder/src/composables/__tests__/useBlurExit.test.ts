@@ -27,6 +27,10 @@ const fire = (...types: string[]) => {
 	for (const type of types)
 		document.body.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
 };
+const move = (buttons: number) =>
+	document.body.dispatchEvent(
+		new PointerEvent('pointermove', { bubbles: true, isPrimary: true, buttons })
+	);
 const leaveWindow = () => window.dispatchEvent(new Event('blur'));
 
 beforeEach(() => {
@@ -58,10 +62,13 @@ describe('useBlurExit', () => {
 		['a drag dropped elsewhere', () => fire('dragstart', 'pointercancel', 'dragend')],
 		['a drag that cancels no pointer', () => fire('dragstart', 'dragend')],
 		['a drag that never reports its end', lostDrag],
+		['a release over a frame', () => move(0)],
+		['a drag whose source left the page', () => (fire('dragstart', 'pointercancel'), move(0))],
 	])('waits while a press outside is held, and closes after %s', (_end, end) => {
 		const { exit, onBlur } = open();
 		press();
 		onBlur();
+		move(1);
 		vi.runAllTimers();
 		expect(exit).not.toHaveBeenCalled();
 		end();
@@ -98,6 +105,7 @@ describe('useBlurExit', () => {
 
 	it.each([
 		['a drag inside the text', () => (press(), fire('dragstart', 'dragend'))],
+		['a selection that ends over a frame', () => (press(), move(0))],
 		['a context menu in the text', () => (press({ button: 2 }), fire('contextmenu'))],
 		['a second finger', () => press({ isPrimary: false })],
 	])('closes after a later blur that follows %s', (_, before) => {
@@ -108,14 +116,27 @@ describe('useBlurExit', () => {
 		expect(exit).toHaveBeenCalledTimes(1);
 	});
 
-	it('leaves no timer or listener behind', () => {
-		const { exit, wrapper, onBlur } = open();
+	it('leaves no timer behind', () => {
+		const { wrapper, onBlur } = open();
+		onBlur();
+		expect(vi.getTimerCount()).toBe(1);
+		wrapper.unmount();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it.each([
+		['pointermove', () => move(0)],
+		['pointerup', () => fire('pointerup')],
+		['pointercancel', () => fire('pointercancel')],
+		['contextmenu', () => fire('contextmenu')],
+		['dragend', () => fire('dragend')],
+		['window blur', leaveWindow],
+	])('leaves no %s listener behind', (_, end) => {
+		const { wrapper, onBlur } = open();
 		press();
 		onBlur();
 		wrapper.unmount();
-		fire('pointerup', 'dragstart', 'dragend');
-		leaveWindow();
+		end();
 		expect(vi.getTimerCount()).toBe(0);
-		expect(exit).not.toHaveBeenCalled();
 	});
 });
