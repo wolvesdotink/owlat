@@ -155,7 +155,7 @@ export function useBuilderInsertCommands({
 
 	// Paste rich content handler: convert HTML to blocks and insert
 	function handlePasteRichContent(html: string) {
-		const { blocks, droppedImages } = htmlToBlocks(html, theme.value);
+		const { blocks, droppedImages } = htmlToBlocks(html, theme.value, handlers.imageUrl);
 		reportDroppedImages(droppedImages);
 		if (blocks.length === 0) return;
 

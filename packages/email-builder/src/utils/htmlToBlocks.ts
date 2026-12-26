@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { normalizePastedHtml } from '@owlat/ui/utils/pastedHtml';
 import { createBlock } from './blocks';
+import { pastedHostImages, type ImageUrl } from './hostImages';
 import { editorHtmlOf } from './textClipboard';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 
@@ -20,15 +21,22 @@ const HEADING_FONT_SIZE = { h1: 32, h2: 24, h3: 20 } as const;
  */
 export function htmlToBlocks(
 	html: string,
-	theme?: EmailTheme
+	theme?: EmailTheme,
+	imageUrl?: ImageUrl
 ): { blocks: EditorBlock[]; droppedImages: number } {
 	if (typeof DOMParser === 'undefined') return { blocks: [], droppedImages: 0 };
 
 	const own = editorHtmlOf(html);
-	if (own !== null) return { blocks: [textBlock(own, 'paragraph', theme)], droppedImages: 0 };
+	if (own !== null) {
+		const text = pastedHostImages(own, html, imageUrl);
+		return { blocks: [textBlock(text, 'paragraph', theme)], droppedImages: 0 };
+	}
 
 	const pasted = normalizePastedHtml(html, 'blocks');
-	const { body } = new DOMParser().parseFromString(pasted.html, 'text/html');
+	const { body } = new DOMParser().parseFromString(
+		pastedHostImages(pasted.html, html, imageUrl),
+		'text/html'
+	);
 	return {
 		blocks: Array.from(body.children, (el) => toBlock(el, theme)),
 		droppedImages: pasted.droppedImages,
