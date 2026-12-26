@@ -46,21 +46,3 @@ export function priorityToOrderMs(priority: number): number {
 	if (priority <= PRIORITY_BANDS.LOW) return priority;
 	return Date.now();
 }
-
-/**
- * Get a human-readable label for a priority level
- */
-export function priorityLabel(priority: number): string {
-	switch (priority) {
-		case 1:
-			return 'high-engagement';
-		case 2:
-			return 'medium-engagement';
-		case 3:
-			return 'low-engagement';
-		case 4:
-			return 'cold';
-		default:
-			return 'unknown';
-	}
-}
