@@ -32,6 +32,19 @@ export const templateTables = {
 		width: v.optional(v.number()),
 		height: v.optional(v.number()),
 		url: v.string(),
+		// The PNG or JPEG of a picture some mail apps do not show (SVG, WebP),
+		// which emails use in place of the file. On this row and not one of its
+		// own, so it shares the picture's name, access and deletion.
+		emailCopy: v.optional(
+			v.object({
+				storageId: v.id('_storage'),
+				url: v.string(),
+				mimeType: v.string(),
+				fileSize: v.number(),
+				width: v.number(),
+				height: v.number(),
+			})
+		),
 		alt: v.optional(v.string()),
 		tags: v.optional(v.array(v.string())),
 		uploadedBy: v.string(),

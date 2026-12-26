@@ -15,8 +15,8 @@ import { isChatAttachment } from '../chat/attachmentAccess';
 import { buildSearchableText } from '../lib/mediaLibraryPolicy';
 import { paginateClientCursor } from '../lib/pagination';
 import { getSingletonOrganizationId } from '../lib/sessionOrganization';
-import { deleteOwnedUpload, storedFileSize } from '../storage/uploads';
-import { countAssetUsage } from '../workspaces/mediaAssets';
+import { storedFileSize } from '../storage/uploads';
+import { countAssetUsage, deleteMediaAssetWithFiles } from '../workspaces/mediaAssets';
 import { API_KEY_ACTOR, isoTime as iso, spendWriteToken, type RateLimited } from './templateWrites';
 
 function toAsset(row: Doc<'mediaAssets'>): MediaAsset {
@@ -116,8 +116,7 @@ export const deleteForApi = internalMutation({
 				{ reason: 'media_in_use', count }
 			);
 		}
-		await deleteOwnedUpload(ctx, asset.storageId, `mediaAssets:${asset._id}`);
-		await ctx.db.delete(asset._id);
+		await deleteMediaAssetWithFiles(ctx, asset);
 		return { ok: true, id: asset._id };
 	},
 });

@@ -196,6 +196,21 @@ describe('accountManagement.exportUserData — secret redaction', () => {
 			const validAssetId = await insertAsset(validStorageId, 'valid.bin');
 			const missingAssetId = await insertAsset(missingStorageId, 'missing.bin');
 			const corruptAssetId = await insertAsset(corruptStorageId, 'corrupt.bin');
+			const copyStorageId = await storeSealedBlob(
+				ctx.storage,
+				new TextEncoder().encode('email copy bytes'),
+				'image/png'
+			);
+			await ctx.db.patch(validAssetId, {
+				emailCopy: {
+					storageId: copyStorageId,
+					url: 'https://capability.invalid/copy',
+					mimeType: 'image/png',
+					fileSize: 16,
+					width: 1600,
+					height: 400,
+				},
+			});
 
 			await ctx.db.insert('emailTemplates', {
 				name: 'Account export template',
@@ -217,6 +232,15 @@ describe('accountManagement.exportUserData — secret redaction', () => {
 						content: {
 							src: 'https://capability.invalid/personal-mail',
 							storageId: personalMailStorageId,
+							mediaAssetId: validAssetId,
+						},
+					},
+					{
+						id: 'email-copy-image',
+						type: 'image',
+						content: {
+							src: 'https://capability.invalid/copy',
+							storageId: copyStorageId,
 							mediaAssetId: validAssetId,
 						},
 					},
@@ -295,6 +319,15 @@ describe('accountManagement.exportUserData — secret redaction', () => {
 								contentBase64: '',
 								contentEncoding: 'base64',
 								availability: 'missing',
+							},
+						},
+					},
+					{
+						content: {
+							storedContent: {
+								contentBase64: btoa('email copy bytes'),
+								contentEncoding: 'base64',
+								availability: 'available',
 							},
 						},
 					},

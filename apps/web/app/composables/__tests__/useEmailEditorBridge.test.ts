@@ -38,6 +38,7 @@ describe('createUploadImageHandler', () => {
 		getUrl: ReturnType<typeof vi.fn>;
 		createMediaAsset: ReturnType<typeof vi.fn>;
 		getImageDimensions: ReturnType<typeof vi.fn>;
+		toEmailPicture: ReturnType<typeof vi.fn>;
 	};
 	let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -51,6 +52,11 @@ describe('createUploadImageHandler', () => {
 			getUrl: vi.fn().mockResolvedValue('https://cdn.example/image.png'),
 			createMediaAsset: vi.fn().mockResolvedValue('asset_1'),
 			getImageDimensions: vi.fn().mockResolvedValue({ width: 800, height: 600 }),
+			toEmailPicture: vi.fn(async ({ url, storageId, mediaAssetId }) => ({
+				url,
+				storageId,
+				mediaAssetId,
+			})),
 		};
 	});
 
@@ -84,6 +90,28 @@ describe('createUploadImageHandler', () => {
 		expect(order(deps.generateUploadUrl)).toBeLessThan(order(fetchMock));
 		expect(order(fetchMock)).toBeLessThan(order(deps.createMediaAsset));
 		expect(order(deps.createMediaAsset)).toBeLessThan(order(deps.getUrl));
+	});
+
+	it('answers with the file emails use, made from the bytes just uploaded', async () => {
+		const copy = {
+			url: 'https://cdn.example/copy.png',
+			storageId: 'st_2',
+			mediaAssetId: 'asset_1',
+		};
+		deps.toEmailPicture.mockResolvedValue(copy);
+		const file = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+
+		expect(await createUploadImageHandler(deps)(file)).toEqual(copy);
+		expect(deps.toEmailPicture).toHaveBeenCalledWith(
+			{
+				url: 'https://cdn.example/image.png',
+				storageId: 'st_1',
+				mediaAssetId: 'asset_1',
+				filename: 'logo.svg',
+				mimeType: 'image/svg+xml',
+			},
+			file
+		);
 	});
 
 	it('auto-registers the upload to the media library with measured dimensions', async () => {

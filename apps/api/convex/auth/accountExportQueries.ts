@@ -173,8 +173,10 @@ export const listAuthorizedTemplateMedia = internalQuery({
 		const assets: Array<{ mediaAssetId: string; storageId: string }> = [];
 		for (const assetId of assetIds) {
 			const asset = byId.get(assetId);
-			if (asset && !isChatAttachment(asset))
-				assets.push({ mediaAssetId: asset._id, storageId: asset.storageId });
+			if (!asset || isChatAttachment(asset)) continue;
+			assets.push({ mediaAssetId: asset._id, storageId: asset.storageId });
+			if (asset.emailCopy)
+				assets.push({ mediaAssetId: asset._id, storageId: asset.emailCopy.storageId });
 		}
 		return assets;
 	},

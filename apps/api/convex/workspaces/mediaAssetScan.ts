@@ -6,6 +6,7 @@
 import { internalAction, type ActionCtx, type MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
+import type { Doc, Id } from '../_generated/dataModel';
 import { v, type ObjectType } from 'convex/values';
 import { deleteOwnedUpload } from '../storage/uploads';
 import { logError } from '../lib/runtimeLog';
@@ -44,21 +45,9 @@ export async function scanStoredAssetBytes(
 	ctx: ActionCtx,
 	args: ObjectType<typeof scanAssetBytesArgs>
 ): Promise<void> {
-	let firstBytes: Uint8Array;
-	let isoProbe: Uint8Array | undefined;
-	let actualSize: number;
-	try {
-		const blob = await ctx.storage.get(args.storageId);
-		if (!blob) return; // already deleted
-		actualSize = blob.size;
-		firstBytes = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
-		// Probe the ISO 9660 descriptor at offset 0x8001 to catch renamed ISOs.
-		if (blob.size >= 0x8006) {
-			isoProbe = new Uint8Array(await blob.slice(0x8001, 0x8006).arrayBuffer());
-		}
-	} catch {
-		return; // fail open — never delete on a read error
-	}
+	const bytes = await readSignatureBytes(ctx, args.storageId);
+	if (!bytes) return;
+	const { firstBytes, isoProbe, actualSize } = bytes;
 
 	if (isDangerousFileType(firstBytes, isoProbe)) {
 		const detected = detectFileType(firstBytes, isoProbe);
@@ -82,6 +71,86 @@ export const scanAssetBytes = internalAction({
 	args: scanAssetBytesArgs,
 	handler: async (ctx, args) => await scanStoredAssetBytes(ctx, args),
 });
+
+/** The bytes that name a stored file's type, and its size; `null` when it is gone or unreadable. */
+async function readSignatureBytes(
+	ctx: ActionCtx,
+	storageId: Id<'_storage'>
+): Promise<{ firstBytes: Uint8Array; isoProbe?: Uint8Array; actualSize: number } | null> {
+	try {
+		const blob = await ctx.storage.get(storageId);
+		if (!blob) return null; // already deleted
+		const firstBytes = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+		// Probe the ISO 9660 descriptor at offset 0x8001 to catch renamed ISOs.
+		if (blob.size < 0x8006) return { firstBytes, actualSize: blob.size };
+		const isoProbe = new Uint8Array(await blob.slice(0x8001, 0x8006).arrayBuffer());
+		return { firstBytes, isoProbe, actualSize: blob.size };
+	} catch {
+		return null; // fail open — never delete on a read error
+	}
+}
+
+/**
+ * The same look at a picture's email copy (`mediaAssets.emailCopy`), which has
+ * to be the PNG or JPEG it says it is. A copy that is anything else goes, and
+ * the picture stays.
+ */
+export const scanEmailCopyBytes = internalAction({
+	args: scanAssetBytesArgs,
+	handler: async (ctx, args) => {
+		const bytes = await readSignatureBytes(ctx, args.storageId);
+		if (!bytes) return;
+		await ctx.runMutation(internal.workspaces.mediaAssetScan.checkEmailCopy, {
+			...args,
+			detectedType: detectFileType(bytes.firstBytes, bytes.isoProbe)?.mime ?? null,
+		});
+	},
+});
+
+/** `checkEmailCopy`'s arguments. */
+export const checkEmailCopyArgs = {
+	assetId: v.id('mediaAssets'),
+	storageId: v.id('_storage'),
+	/** What the first bytes are, or `null` when they are nothing known. */
+	detectedType: v.union(v.string(), v.null()),
+};
+
+/** Take the asset's email copy away unless its bytes are of the declared type. */
+export async function checkStoredEmailCopy(
+	ctx: MutationCtx,
+	args: ObjectType<typeof checkEmailCopyArgs>
+): Promise<void> {
+	const asset = await ctx.db.get(args.assetId);
+	if (asset?.emailCopy?.storageId !== args.storageId) return;
+	if (args.detectedType === asset.emailCopy.mimeType) return;
+	await ctx.db.patch(asset._id, { emailCopy: undefined, updatedAt: Date.now() });
+	await deleteOwnedUpload(ctx, args.storageId, `mediaAssets:${asset._id}`);
+	logError(
+		`[mediaAssets] dropped the email copy of asset ${asset._id}: declared ${asset.emailCopy.mimeType}, found ${args.detectedType ?? 'an unknown type'}`
+	);
+}
+
+export const checkEmailCopy = internalMutation({
+	args: checkEmailCopyArgs,
+	handler: async (ctx, args) => await checkStoredEmailCopy(ctx, args),
+});
+
+/** Delete a refused asset's row, its file and its email copy. */
+async function removeWithFiles(
+	ctx: MutationCtx,
+	args: { assetId: Id<'mediaAssets'>; storageId: Id<'_storage'> },
+	asset: Doc<'mediaAssets'> | null
+): Promise<void> {
+	if (asset) await ctx.db.delete(args.assetId);
+	const copy = asset?.emailCopy?.storageId;
+	for (const storageId of copy ? [args.storageId, copy] : [args.storageId]) {
+		try {
+			await deleteOwnedUpload(ctx, storageId, `mediaAssets:${args.assetId}`);
+		} catch {
+			// Blob may already be gone — best effort.
+		}
+	}
+}
 
 /** `reconcileAssetSize`'s arguments. */
 export const reconcileAssetSizeArgs = {
@@ -108,12 +177,7 @@ export async function reconcileStoredAssetSize(
 	const claimed = asset.fileSize;
 	const grossUnderReport = args.actualSize > claimed * FILE_SIZE_MISMATCH_QUARANTINE_FACTOR;
 	if (grossUnderReport) {
-		await ctx.db.delete(args.assetId);
-		try {
-			await deleteOwnedUpload(ctx, args.storageId, `mediaAssets:${args.assetId}`);
-		} catch {
-			// Blob may already be gone — best effort.
-		}
+		await removeWithFiles(ctx, args, asset);
 		logError(
 			`[mediaAssets] quarantined asset ${args.assetId} — fileSize under-reported: claimed ${claimed}, actual ${args.actualSize}`
 		);
@@ -138,18 +202,12 @@ export const quarantineAssetArgs = {
 	reason: v.string(),
 };
 
-/** Delete a quarantined media asset record + its stored blob. */
+/** Delete a quarantined media asset record + its stored blob and email copy. */
 export async function quarantineStoredAsset(
 	ctx: MutationCtx,
 	args: ObjectType<typeof quarantineAssetArgs>
 ): Promise<void> {
-	const asset = await ctx.db.get(args.assetId);
-	if (asset) await ctx.db.delete(args.assetId);
-	try {
-		await deleteOwnedUpload(ctx, args.storageId, `mediaAssets:${args.assetId}`);
-	} catch {
-		// Blob may already be gone — best effort.
-	}
+	await removeWithFiles(ctx, args, await ctx.db.get(args.assetId));
 	logError(`[mediaAssets] quarantined asset ${args.assetId} — ${args.reason}`);
 }
 

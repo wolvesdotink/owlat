@@ -25,6 +25,8 @@ export interface ProbeResult {
 	httpStatus?: number;
 	bytes?: number;
 	bytesAtLeast?: boolean;
+	/** Images only: the type the server sent, without parameters. */
+	contentType?: string;
 }
 
 /** Mirrors `presendChecksActions.run`'s answer. */

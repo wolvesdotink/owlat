@@ -1,8 +1,11 @@
 /**
  * The image checks: images that do not load or are very heavy (from the
- * server's probes), images without alt text, images without a width.
+ * server's probes), images in a format some mail apps do not show, images
+ * without alt text, images without a width.
  */
 import { validateBlocks } from '@owlat/email-renderer';
+import { emailImageTypeFromUrl, unsafeEmailImageFormat } from '@owlat/shared/emailImageFormats';
+import type { LocalizedText } from '~/utils/localizedText';
 import { findBlockIdContaining } from './blockLocator';
 import type { PresendInput, PresendScan } from './input';
 import { PRESEND_KEY as KEY, isProblem, probeReason, remoteUnavailable, verdict } from './remote';
@@ -56,6 +59,65 @@ export function imageLoadCheck(input: PresendInput, scan: PresendScan): PresendC
 			items.length > 0
 				? { key: `${KEY}.imageLoad.found`, params: { count: items.length } }
 				: { key: `${KEY}.imageLoad.pass`, params: { count: input.remote.result.images.length } },
+		items,
+	};
+}
+
+/** Why a picture of this content type is flagged, or `null` when every mail app shows it. */
+export function imageFormatReason(contentType: string): LocalizedText | null {
+	const format = unsafeEmailImageFormat(contentType);
+	if (!format) return null;
+	return format.missingIn.length > 0
+		? {
+				key: `${KEY}.reasons.imageFormat`,
+				params: { format: format.name, apps: format.missingIn.join(', ') },
+			}
+		: { key: `${KEY}.reasons.imageFormatMost`, params: { format: format.name } };
+}
+
+/**
+ * What the server sends decides, since a media library address has no file
+ * extension and a server may send another format than the name says. The
+ * extension stands in for an image the probe could not read.
+ */
+export function imageFormatCheck(input: PresendInput, scan: PresendScan): PresendCheck {
+	const base = { id: 'imageFormat', category: 'images' } as const;
+	const unavailable =
+		scan.images.length > 0 ? remoteUnavailable(base.id, base.category, input.remote) : null;
+	if (unavailable?.status === 'pending') return unavailable;
+
+	const sent = new Map(
+		input.remote.status === 'done'
+			? input.remote.result.images.map((image) => [image.url, image.contentType])
+			: []
+	);
+	let unread = 0;
+	const items = [...scan.images, ...scan.imagesNotProbed].flatMap((url): PresendItem[] => {
+		const answered = sent.get(url);
+		const type = answered?.startsWith('image/') ? answered : emailImageTypeFromUrl(url);
+		if (!type) unread += 1;
+		const reason = type && imageFormatReason(type);
+		return reason
+			? [{ label: fileName(url), reason, blockId: findBlockIdContaining(input.blocks, url) }]
+			: [];
+	});
+	if (items.length === 0 && unavailable) return unavailable;
+	if (items.length === 0 && unread > 0) {
+		return {
+			...base,
+			status: 'skipped',
+			summary: { key: `${KEY}.imageFormat.unread`, params: { count: unread } },
+			items,
+		};
+	}
+	return {
+		...base,
+		status: verdict('pass', items),
+		summary:
+			items.length > 0
+				? { key: `${KEY}.imageFormat.found`, params: { count: items.length } }
+				: `${KEY}.imageFormat.pass`,
+		...(items.length > 0 ? { note: `${KEY}.imageFormat.fix` } : {}),
 		items,
 	};
 }

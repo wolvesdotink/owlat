@@ -25,6 +25,7 @@ function render(): VueWrapper {
 		...i18nStubs,
 		formatCompactFileSize,
 		useCopyToClipboard: () => ({ copy: vi.fn() }),
+		useEmailImageCopy: () => ({ toEmailPicture: vi.fn() }),
 		useDropZone: () => ({
 			isDragOver: ref(false),
 			handleDragOver: vi.fn(),

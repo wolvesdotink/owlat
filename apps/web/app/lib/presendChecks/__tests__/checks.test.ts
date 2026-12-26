@@ -219,6 +219,102 @@ describe('images', () => {
 			'x.png: the site answers 404',
 		]);
 	});
+
+	const probe = (url: string, contentType?: string) => ({
+		url,
+		status: 'ok' as const,
+		httpStatus: 200,
+		bytes: 9,
+		contentType,
+	});
+	const reasons = (check: PresendCheck) =>
+		check.items.map((item) => `${item.blockId}, ${words(item.label)}: ${words(item.reason)}`);
+
+	it('names pictures some mail apps do not show, by what the server sends', () => {
+		// A media library address carries no file extension.
+		const library = 'https://api.example.com/api/storage/4f1c';
+		const blocks = [image('i1', library), image('i2', 'https://cdn.example/a.webp')];
+		const check = find(
+			run(
+				doc(
+					`<img src="${library}" alt="" width="600"><img src="https://cdn.example/a.webp" alt="" width="600">`
+				),
+				{
+					blocks,
+					remote: done({
+						images: [
+							probe(library, 'image/svg+xml'),
+							// A server may send another format than the name says.
+							probe('https://cdn.example/a.webp', 'image/jpeg'),
+						],
+					}),
+				}
+			),
+			'imageFormat'
+		);
+		expect(check.status).toBe('warning');
+		expect(reasons(check)).toEqual([
+			'i1, 4f1c: SVG does not show in Outlook 2016 (Windows), Mail.ru',
+		]);
+	});
+
+	it('finds them in background pictures and dark-mode pictures too', () => {
+		const hero = 'https://cdn.example/hero.webp';
+		const dark = 'https://cdn.example/dark.svg';
+		const blocks = [
+			block('h1', 'hero', { backgroundImage: hero, items: [] }),
+			block('i1', 'image', {
+				src: 'https://cdn.example/a.png',
+				darkSrc: dark,
+				alt: '',
+				width: 600,
+			}),
+		];
+		const html = doc(
+			`<div style="background-image:url('${hero}');background-size:cover"></div><img src="https://cdn.example/a.png" alt=""><img src="${dark}" alt="">`
+		);
+		const check = find(
+			run(html, { blocks, remote: done({ images: [probe(hero), probe(dark)] }) }),
+			'imageFormat'
+		);
+		expect(check.items.map((item) => item.blockId)).toEqual(['i1', 'h1']);
+		expect(scanForPresend(html).images).toContain(hero);
+	});
+
+	it('says it plainly for a format most mail apps do not show', () => {
+		const src = 'https://cdn.example/photo.heic';
+		const check = find(run(doc(`<img src="${src}" alt="" width="600">`)), 'imageFormat');
+		expect(words(check.items[0]!.reason)).toBe('HEIC does not show in most mail apps');
+	});
+
+	it('does not call a format fine that nobody could read', () => {
+		const stored = 'https://files.example/api/storage/4f1c';
+		const html = doc(
+			`<img src="${stored}" alt="" width="600"><img src="https://cdn.example/a.png" alt="" width="600">`
+		);
+		const check = find(
+			run(html, { remote: done({ images: [{ url: stored, status: 'skipped' }] }) }),
+			'imageFormat'
+		);
+		expect(check.status).toBe('skipped');
+		expect(words(check.summary)).toBe('Pictures whose format could not be read: 1.');
+	});
+
+	it('looks at pictures the server is not asked about, too', () => {
+		const named = doc('<img src="https://cdn.example/{{city}}.webp" alt="" width="600">');
+		expect(find(run(named), 'imageFormat').status).toBe('warning');
+		const unnamed = doc('<img src="https://cdn.example/{{city}}" alt="" width="600">');
+		expect(find(run(unnamed), 'imageFormat').status).toBe('skipped');
+	});
+
+	it('passes PNG, JPEG and GIF, waits for the server, and still reads names without it', () => {
+		const png = doc('<img src="https://cdn.example/a.png" alt="" width="600">');
+		expect(find(run(png), 'imageFormat').status).toBe('pass');
+		expect(find(run(png, { remote: { status: 'pending' } }), 'imageFormat').status).toBe('pending');
+		expect(find(run(png, { remote: { status: 'failed' } }), 'imageFormat').status).toBe('skipped');
+		const svg = doc('<img src="https://cdn.example/a.svg" alt="" width="600">');
+		expect(find(run(svg, { remote: { status: 'failed' } }), 'imageFormat').status).toBe('warning');
+	});
 });
 
 describe('contrast', () => {

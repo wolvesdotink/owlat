@@ -24,9 +24,14 @@ export interface ScannedHtml {
 	bytes: number;
 	links: ScannedLink[];
 	images: ScannedImage[];
+	/** Addresses of background pictures, from inline styles and `background` attributes. */
+	backgrounds: string[];
 	/** The text a reader sees, whitespace collapsed. */
 	text: string;
 }
+
+/** `background: … url(…)` and `background-image: url(…)`, quoted or not. */
+const BACKGROUND_URL = /background(?:-image)?\s*:[^;]*?url\(\s*(['"]?)(.*?)\1\s*\)/gi;
 
 const collapse = (value: string) => value.replace(/\s+/g, ' ').trim();
 
@@ -50,7 +55,22 @@ export function scanHtml(html: string): ScannedHtml {
 		};
 	});
 
-	return { bytes, links, images, text: collapse(doc.body?.textContent ?? '') };
+	const backgrounds = [...doc.querySelectorAll('[background], [style*="url(" i]')].flatMap(
+		(element) => [
+			element.getAttribute('background') ?? '',
+			...[...(element.getAttribute('style') ?? '').matchAll(BACKGROUND_URL)].map(
+				(match) => match[2]!
+			),
+		]
+	);
+
+	return {
+		bytes,
+		links,
+		images,
+		backgrounds: backgrounds.filter(Boolean),
+		text: collapse(doc.body?.textContent ?? ''),
+	};
 }
 
 /** Merge-tag syntax the send path fills (`delivery/sendComposition/personalization.ts`). */

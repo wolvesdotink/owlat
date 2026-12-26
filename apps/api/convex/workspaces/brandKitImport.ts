@@ -183,7 +183,15 @@ export const importLogo = authedAction({
 	handler: async (
 		ctx,
 		args
-	): Promise<Outcome<{ mediaAssetId: Id<'mediaAssets'>; url: string; storageId: string }>> => {
+	): Promise<
+		Outcome<{
+			mediaAssetId: Id<'mediaAssets'>;
+			url: string;
+			storageId: string;
+			filename: string;
+			mimeType: string;
+		}>
+	> => {
 		const who = await admit(ctx);
 		if (!who) return { ok: false, error: 'rate_limited' };
 		const url = normalizeSiteUrl(args.url);
@@ -206,16 +214,17 @@ export const importLogo = authedAction({
 			return { ok: false, error: 'not_image' };
 		}
 
+		const filename = filenameFor(fetched.value.url, mimeType);
 		const storageId = await ctx.storage.store(new Blob([prefix.bytes], { type: mimeType }));
 		try {
 			const asset = await ctx.runMutation(internal.workspaces.brandKit.registerFetchedImage, {
 				storageId,
-				filename: filenameFor(fetched.value.url, mimeType),
+				filename,
 				mimeType,
 				userId: who.userId,
 				organizationId: who.activeOrganizationId,
 			});
-			return { ok: true, value: { ...asset, storageId } };
+			return { ok: true, value: { ...asset, storageId, filename, mimeType } };
 		} catch (error) {
 			// Nothing references the blob yet; do not leave it behind.
 			await ctx.storage.delete(storageId);

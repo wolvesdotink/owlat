@@ -7,8 +7,8 @@
  * through the SSRF-safe path: the destination is validated against the
  * private/internal blocklist up front and again at connect time
  * (`lib/ssrfGuard`), and a redirect is followed by hand, one validated hop at a
- * time, instead of by `fetch`. Only the status (and an image's size) leaves this
- * module; no response body is ever read beyond what measuring an image takes.
+ * time, instead of by `fetch`. Only the status (and an image's size and type) leaves
+ * this module; no response body is ever read beyond what measuring an image takes.
  *
  * Links get a HEAD and, when HEAD is refused or fails, a GET whose body is
  * dropped unread: plenty of servers answer HEAD with 404 or 405 for pages that
@@ -54,6 +54,8 @@ export interface ImageProbe extends LinkProbe {
 	bytes?: number;
 	/** The body ran past the measuring cap, so `bytes` is a lower bound. */
 	bytesAtLeast?: boolean;
+	/** What the server says a working image is, without parameters. */
+	contentType?: string;
 }
 
 const REQUEST_TIMEOUT_MS = 6_000;
@@ -222,7 +224,13 @@ async function probeImage(url: string, stop: AbortSignal): Promise<ImageProbe> {
 		response = get;
 	}
 	const status = statusOf(response.status);
-	const answered = { url, status, httpStatus: response.status };
+	const contentType = response.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+	const answered = {
+		url,
+		status,
+		httpStatus: response.status,
+		...(status === 'ok' && contentType ? { contentType } : {}),
+	};
 	const declared = status === 'ok' ? declaredLength(response) : undefined;
 	if (status !== 'ok' || declared !== undefined) {
 		await response.body?.cancel().catch(() => undefined);

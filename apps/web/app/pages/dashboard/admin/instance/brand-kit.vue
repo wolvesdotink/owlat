@@ -37,6 +37,8 @@ const {
 	refetch: refetchBrandKit,
 } = useOrganizationQuery(api.workspaces.brandKit.get);
 
+useBrandLogoCopies();
+
 type BrandKitFields = Omit<BrandKitDesign, 'isConfigured'>;
 type BrandKitForm = BrandKitFields & {
 	logo: BrandLogoAsset | null;
