@@ -141,22 +141,32 @@ export function scanContent(
 /**
  * The site a link's text shows, by the test behind the reader's own marker, or
  * null. One such link is enough for {@link hasPhishingSigns}, so the name of a
- * shared file ("Offer.pdf", "Photos.zip") must not count as a site.
+ * shared file ("Offer.pdf", "Photos.zip") must not count as a site. An address
+ * written out with its scheme is no file name.
  */
 function shownSite(text: string): string | null {
-	// The URL parser keeps a quote mark after the name as part of the host.
-	const host = textClaimedHost(text)?.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/)?.[0];
-	return host && hasPublicSuffix(host) && !/^[^/]+\.zip$/i.test(text) ? host : null;
+	// The URL parser keeps a comma or quote mark after the name as part of the host.
+	const host = textClaimedHost(text)?.replace(/[^a-z0-9]+$/, '');
+	if (!host) return null;
+	if (/^https?:/i.test(text)) return host;
+	const isFileName = host.endsWith('.zip') && !/[/?#:]/.test(text);
+	return hasPublicSuffix(host) && !isFileName ? host : null;
 }
+
+/** A link address without what the URL parser drops: blanks and control characters. */
+function cleanHref(href: string): string {
+	return href.replace(/[\t\n\r]/g, '').replace(/^[\p{Cc}\s]+|[\p{Cc}\s]+$/gu, '');
+}
+
+/** Schemes that carry their own page or program instead of opening a site. */
+const DANGEROUS_SCHEME = /^(?:javascript|vbscript|data):/i;
 
 /**
  * The host a link opens, by the URL parser a browser uses, and the same host as
  * it is written, for look-alike letters that the parser turns into punycode.
  * Null for a link that opens no web page.
  */
-function linkHost(rawHref: string): { host: string; written: string } | null {
-	// The parser drops these wherever they stand.
-	const href = rawHref.replace(/[\t\n\r]/g, '').trim();
+function linkHost(href: string): { host: string; written: string } | null {
 	try {
 		const url = new URL(/^[/\\]{2}/.test(href) ? `https:${href}` : href);
 		if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
@@ -205,10 +215,12 @@ export function hasPhishingSigns(
 			.trim()
 			.replace(/(?<!\.)\.+$/, '');
 		const shown = shownSite(text);
-		const target = linkHost(link.href);
+		const href = cleanHref(link.href);
+		const target = linkHost(href);
 		return {
+			isDangerous: DANGEROUS_SCHEME.test(href),
 			// Only the host, since the rules below read a URL more loosely than a browser.
-			href: target ? `https://${target.host}/` : link.href.trim(),
+			href: `https://${target?.host ?? ''}/`,
 			written: `https://${target?.written ?? ''}/`,
 			// Only the site the text names. The rest is wording, in any alphabet.
 			site: shown ? text.replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '') : '',
@@ -218,6 +230,7 @@ export function hasPhishingSigns(
 	});
 	const foreign = links.filter((link) => own === '' || link.target !== own);
 	const isDisguised =
+		links.some((link) => link.isDangerous) ||
 		scanHomoglyphs(links.map((link) => ({ href: link.written, text: link.site }))).length > 0 ||
 		scanExtractedUrls(foreign.map((link) => ({ href: link.href, text: '' }))).some(
 			(flag) => flag.type === 'phishing_url'

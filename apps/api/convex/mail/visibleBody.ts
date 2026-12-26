@@ -14,6 +14,7 @@ import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import { splitQuotedHtml } from '@owlat/shared/quotedText';
 
 export interface VisibleBody {
+	/** Every word, once as a browser may join it across tags and once with tags as spaces. */
 	text: string;
 	links: Array<{ href: string; text: string }>;
 }
@@ -26,8 +27,11 @@ const LINKS_CONFIG: sanitizeHtml.IOptions = {
 	allowedSchemesAppliedToAttributes: [],
 };
 
-/** Tags that do not break a word: `exam<b>ple</b>.org` reads as one name. */
-const INLINE_TAGS = new Set(['a', 'b', 'code', 'em', 'i', 'mark', 'small', 'span', 'strong', 'u']);
+/**
+ * Tags that always break a line. Any other can sit inside a word without a trace,
+ * a `<div>` too when it is styled inline, so only these separate words here.
+ */
+const BREAK_TAGS = new Set(['br', 'hr']);
 
 /** The sanitizer writes `<` and `>` as references, so a token ends at its first `>`. */
 const TAG_RE = /<(\/?)([a-z][a-z0-9]*)([^>]*)>/g;
@@ -63,7 +67,7 @@ class PlainText {
 
 function readPart(html: string, links: VisibleBody['links']): string {
 	const flat = sanitizeHtml(html, LINKS_CONFIG);
-	// A browser runs words together across an inline tag, the reader's marker
+	// A browser can run words together across a tag, the reader's marker
 	// (`applyLinkTransparency`) puts a space there. A site shown either way counts.
 	const joined = new PlainText();
 	const spaced = new PlainText();
@@ -88,18 +92,22 @@ function readPart(html: string, links: VisibleBody['links']): string {
 			if (link) add(link, joined.since(link.joined));
 			unmarked = open.length;
 		}
+		if (name === 'area') {
+			// The reader drops this tag, so it must not separate words.
+			add({ href: attribute(attrs, 'href') }, attribute(attrs, 'alt') ?? '');
+			continue;
+		}
 		spaced.add(' ');
-		if (!INLINE_TAGS.has(name)) joined.add(' ');
+		if (BREAK_TAGS.has(name)) joined.add(' ');
 		if (name === 'a' && !slash) {
 			const href = attribute(attrs, 'href');
 			open.push({ href, joined: joined.value.length, spaced: spaced.value.length });
-		} else if (name === 'area') {
-			const href = attribute(attrs, 'href');
-			if (href !== undefined) links.push({ href, text: attribute(attrs, 'alt') ?? '' });
 		}
 	}
-	joined.add(unescape(flat.slice(at)));
-	return joined.value;
+	const rest = unescape(flat.slice(at));
+	joined.add(rest);
+	spaced.add(rest);
+	return `${joined.value}\n${spaced.value}`;
 }
 
 export function visibleBody(html: string): VisibleBody {

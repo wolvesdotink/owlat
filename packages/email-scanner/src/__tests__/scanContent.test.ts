@@ -150,6 +150,8 @@ describe('hasPhishingSigns', () => {
 		'exam\u00ADple.org',
 		'example.org.',
 		'https://example.org"',
+		'example.org#.zip',
+		'https://my_shop.example',
 	])('reports a single link that shows %s and goes elsewhere', (text) => {
 		expect(signs([link('https://a.evil.example', text)])).toBe(true);
 	});
@@ -171,7 +173,9 @@ describe('hasPhishingSigns', () => {
 		for (const href of [
 			'https://paypa1.fake.xyz/login',
 			'https://shop.example%2F@paypa1.fake.xyz/',
-			'javascript:alert(1)',
+			'JAVASCRIPT:alert(1)',
+			'java\tscript:alert(1)',
+			'\u0001data:text/html,hi',
 		]) {
 			// Naming the sender does not help: only where the link goes counts.
 			expect(signs([link(href, 'shop.example')])).toBe(true);
@@ -198,6 +202,7 @@ describe('hasPhishingSigns', () => {
 		expect(signs([link('https://shop.example/x', 'раураl.com')])).toBe(true);
 		expect(signs([link('https://раураl.com/x', 'Open')])).toBe(true);
 		expect(signs([link('https://%D1%80ay.com/x', 'Open')])).toBe(true);
+		expect(signs([link('\u0001https://раураl.com', 'Open')])).toBe(true);
 	});
 
 	it('gives a sender at a shared mailbox domain no site of its own', () => {

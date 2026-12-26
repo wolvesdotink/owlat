@@ -443,6 +443,7 @@ describe('a sender that never goes to Spam', () => {
 		'<a href="https&colon;//evil.example">example&period;org</a>',
 		'<a href="https://evil.example"><table><tr><td><a>example.org</a></td></tr></table></a>',
 		'<a href="https://evil.example"><table><tr><td>example.org<a></a>!</td></tr></table></a>',
+		'<a href="https://evil.example">example<area>.org</a>',
 		'<p>Hi</p><!-- <blockquote><a href="https://evil.example">example.org</a></blockquote> -->',
 		'<p>Hi</p><textarea><blockquote><a href="https://evil.example">example.org</a></blockquote>',
 		...['&ensp;example.org', '&nbspexample.org', 'example&#46org', 'example&#x000002e;org'].map(
@@ -457,9 +458,11 @@ describe('a sender that never goes to Spam', () => {
 
 	it.each([
 		'<a href="https://evil.example">exam<b>ple</b>.org</a>',
+		'<a href="https://evil.example">exam<div style="display:inline">ple.org</div></a>',
 		'<a href="https://evil.example"><table><tr><td><a></a>example.org</td></tr></table></a>',
 		'<map><area href="https://evil.example" alt="example.org"></map>',
-		'<a href="https://evil.example">Sign in</a> Please confirm your pass<b>word</b>',
+		'<a href="https://evil.example">Sign in</a> Please confirm your pass<sub>word</sub>',
+		'<a href="https://evil.example">Sign in</a><p>Please confirm your</p><p>password</p>',
 	])('holds a disguise that the marker does not show: %s', (html) => {
 		expect(place(spam({ htmlBodyInline: html }), [NEWS, DOMAIN])).toBe('spam');
 	});
