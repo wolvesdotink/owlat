@@ -51,9 +51,11 @@ const PURGE_CHUNK = 200;
 
 /**
  * Drafts deleted per purge step. A draft holds its whole body, so bytes count
- * too, and twice: a delete reads the row again.
+ * too, and twice: a delete reads the row again. The number stays low because
+ * the byte limit does not see the ask sessions deleted with each draft, which
+ * quote mail as well.
  */
-const DRAFT_PAGE = { numItems: 100, maximumBytesRead: 4 * 1024 * 1024 } as const;
+const DRAFT_PAGE = { numItems: 16, maximumBytesRead: 4 * 1024 * 1024 } as const;
 
 /**
  * WHO ended the connection. The three answers differ in what else has to happen,
