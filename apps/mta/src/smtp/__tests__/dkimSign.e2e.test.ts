@@ -282,8 +282,9 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 			expect((await dkimVerify(signed, { resolver })).results[0]!.status.result).toBe('pass');
 		});
 
-		it('still verifies after the headers relays add in transit', async () => {
+		it('still verifies after the headers relays and mailing lists add in transit', async () => {
 			const relayed =
+				'Sender: list-bounces@example.net\r\n' +
 				'Received: from relay.example.net by mx.elsewhere.test; Mon, 22 Jun 2026 12:00:00 +0000\r\n' +
 				'Return-Path: <bounce@example.com>\r\n' +
 				'Authentication-Results: mx.elsewhere.test; dkim=pass\r\n' +
