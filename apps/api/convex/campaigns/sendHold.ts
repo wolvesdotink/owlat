@@ -108,19 +108,23 @@ export const holdSendWalk = internalMutation({
  *     person to resume it. A suspension in force at the same time is shown
  *     first, because a resume would not send anything then.
  *   - `stopped`: the hold outlasted the delivery deadline and the walk ended;
- *     recipients it had not reached were not mailed.
+ *     recipients it had not reached were not mailed. Or (`audience`) the topic
+ *     or segment it is sent to was lost, with the same result.
  */
 export type CampaignSendHold =
 	| { kind: 'held'; status: SendingHold['status']; since?: number; holdDays: number }
 	| (NonNullable<Doc<'campaigns'>['sendPause']> & { kind: 'paused'; holdDays: number })
-	| { kind: 'stopped'; cause: 'suspended' | 'paused'; at: number; holdDays: number };
+	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
 
 /** How long a hold lasts before held mail is given up, in whole days, for the copy. */
 const HOLD_DAYS = Math.round(GOVERNED_MTA_MAX_MESSAGE_AGE_MS / DAY_MS);
 
 export function campaignSendHold(input: {
 	readonly campaign: Pick<Doc<'campaigns'>, 'status' | 'sendPause'>;
-	readonly job: Pick<Doc<'campaignSendJobs'>, 'holdStartedAt' | 'holdExpiredAt'> | null;
+	readonly job: Pick<
+		Doc<'campaignSendJobs'>,
+		'holdStartedAt' | 'holdExpiredAt' | 'audienceLostAt'
+	> | null;
 	readonly hold: SendingHold | null;
 }): CampaignSendHold | null {
 	const { campaign, job } = input;
@@ -132,10 +136,15 @@ export function campaignSendHold(input: {
 			holdDays: HOLD_DAYS,
 		};
 	}
-	if (campaign.status !== 'sending') return null;
+	// Behind a hold in force: that one can be lifted, and queued mail waits on it.
+	const lost: CampaignSendHold | null =
+		job?.audienceLostAt === undefined
+			? null
+			: { kind: 'stopped', cause: 'audience', at: job.audienceLostAt, holdDays: HOLD_DAYS };
+	if (campaign.status !== 'sending') return lost;
 	if (input.hold === null) {
 		const pause = activeSendPause(campaign);
-		return pause && { kind: 'paused', ...pause, holdDays: HOLD_DAYS };
+		return pause ? { kind: 'paused', ...pause, holdDays: HOLD_DAYS } : lost;
 	}
 	return {
 		kind: 'held',

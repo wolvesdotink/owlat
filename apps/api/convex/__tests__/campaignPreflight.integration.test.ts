@@ -7,6 +7,7 @@ import {
 	createTestCampaignSender,
 	createTestDomain,
 	createTestEmailTemplate,
+	createTestSegment,
 } from './factories';
 import type { Id } from '../_generated/dataModel';
 import { requireOrgMember } from '../lib/sessionOrganization';
@@ -161,6 +162,57 @@ describe('validateReadyToSend pre-flight', () => {
 		if (result.ok) return;
 		expect(result.reason).toBe('no_audience');
 		expect(result.messageKey).toBe(PREFLIGHT_MESSAGE_KEYS.no_audience.default);
+	});
+
+	it.each([
+		['topicDeleted', 'the topic was deleted'],
+		['segmentDeleted', 'the segment was deleted'],
+		['segmentBroken', 'a segment filter names a deleted topic'],
+		['segmentBroken', 'a segment filter names a deleted contact field'],
+		['segmentBroken', 'a segment filter cannot be read'],
+	] as const)('no_audience (%s) — %s', async (variant, situation) => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		const topicId = await seedTopic(t);
+		const campaignId = await t.run(async (ctx) => {
+			const field = { kind: 'contact_property', operator: 'equals', value: 'x' } as const;
+			const segmentId = await ctx.db.insert(
+				'segments',
+				createTestSegment({
+					filters: {
+						logic: 'AND',
+						conditions: [
+							situation === 'a segment filter names a deleted topic'
+								? { kind: 'topic_membership', topicId, operator: 'not_equals' }
+								: situation === 'a segment filter cannot be read'
+									? { kind: 'topic_membership', topicId: '', operator: 'equals' }
+									: { ...field, field: 'plan' },
+						],
+					},
+				})
+			);
+			await ctx.db.delete(topicId);
+			if (variant === 'segmentDeleted') await ctx.db.delete(segmentId);
+			return await ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					status: 'draft',
+					emailTemplateId: templateId,
+					audience:
+						variant === 'topicDeleted'
+							? { kind: 'topic', topicId }
+							: { kind: 'segment', segmentId },
+				})
+			);
+		});
+
+		expect(
+			await t.query(internal.campaigns.preflight.validateReadyToSendQuery, { campaignId })
+		).toMatchObject({
+			ok: false,
+			reason: 'no_audience',
+			messageKey: PREFLIGHT_MESSAGE_KEYS.no_audience[variant],
+		});
 	});
 
 	it('no_from_email — campaign has no fromEmail', async () => {

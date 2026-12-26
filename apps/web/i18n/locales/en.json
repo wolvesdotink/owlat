@@ -1408,6 +1408,7 @@
 				"pausedSince": "Paused since {date}",
 				"resume": "Resume sending",
 				"stopped": "Sending stopped on {date}: sending stayed suspended for {days} days, so recipients this campaign had not reached yet were not mailed.",
+				"stoppedAudience": "Sending stopped on {date}: the topic or segment this campaign is sent to was deleted or has a filter that no longer works, so recipients it had not reached yet were not mailed.",
 				"stoppedPaused": "Sending stopped on {date}: the campaign stayed paused for {days} days, so recipients it had not reached yet were not mailed.",
 				"title": "Sending on hold",
 				"titlePaused": "Campaign paused itself",
@@ -18534,6 +18535,7 @@
 				"providerUnavailable": "Provider error",
 				"recipientRefused": "Address refused",
 				"sender": "Sender refused",
+				"senderDomainRemoved": "Sending domain missing",
 				"sendingSuspended": "Sending suspended",
 				"softBounce": "Soft bounce",
 				"templateUnavailable": "Email missing",
@@ -18559,6 +18561,7 @@
 				"providerUnavailable": "Owlat ran into an error while sending through the delivery provider.",
 				"recipientRefused": "The provider refused to send to this address. The error details say why.",
 				"sender": "The provider refused the sender address or its domain. The domain has to be verified before it can send.",
+				"senderDomainRemoved": "Not sent because the domain this campaign sends from had been removed when the message was due.",
 				"sendingSuspended": "Sending was suspended for this workspace until the delivery deadline passed.",
 				"softBounce": "The receiving server turned the message away for now, for example because the mailbox is full. When the address itself keeps bouncing like this, Owlat pauses it on its own.",
 				"templateUnavailable": "Not sent because the email this campaign sends had been deleted or had no content when the message was due.",
@@ -20649,6 +20652,24 @@
 			"expired": "The action expired before you approved it.",
 			"changed": "This changed after you opened it. Check the updated details, then approve again."
 		},
+		"campaignInUse": {
+			"domain": {
+				"scheduled": "The campaign \"{name}\" is scheduled to send from this domain. Unschedule the campaign first, then remove the domain.",
+				"sending": "The campaign \"{name}\" is still sending from this domain. You can remove it once the campaign has finished."
+			},
+			"property": {
+				"scheduled": "The campaign \"{name}\" is scheduled, and its segment filters on this field. Unschedule the campaign first, then delete the field.",
+				"sending": "The campaign \"{name}\" is still sending, and its segment filters on this field. You can delete the field once the campaign has finished."
+			},
+			"segment": {
+				"scheduled": "The campaign \"{name}\" is scheduled for this segment. Unschedule the campaign first, then delete the segment.",
+				"sending": "The campaign \"{name}\" is still starting to send to this segment. Try again in a moment."
+			},
+			"topic": {
+				"scheduled": "The campaign \"{name}\" is scheduled and picks its recipients with this topic. Unschedule the campaign first, then delete the topic.",
+				"sending": "The campaign \"{name}\" is still sending and picks its recipients with this topic. You can delete the topic once the campaign has finished."
+			}
+		},
 		"campaignRefusal": {
 			"accountBanned": "Sending is permanently disabled on this instance. Delivery health shows why, and a platform admin can lift it in the operator console.",
 			"accountSuspended": "Sending is suspended on this instance. Delivery health shows why, and a platform admin can lift it in the operator console.",
@@ -20677,8 +20698,11 @@
 			"noTemplate": "Choose the email this campaign sends before you send it.",
 			"notFound": "This campaign no longer exists.",
 			"scheduledInPast": "That time has already passed. Pick a time in the future.",
+			"segmentBroken": "The segment this campaign is sent to has a filter that no longer works, for example because its topic or contact field was deleted. Fix the segment, or choose another audience.",
+			"segmentDeleted": "The segment this campaign is sent to was deleted. Choose who gets it again.",
 			"senderNotAllowed": "\"{email}\" is not an approved campaign sender. Add it to the campaign senders, or allow custom senders.",
 			"templateDeleted": "The email this campaign sends was deleted. Restore it, or choose another one.",
+			"topicDeleted": "The topic this campaign is sent to was deleted. Choose who gets it again.",
 			"variantBTemplateDeleted": "The email for variant B of the A/B test was deleted. Restore it, or choose another one for variant B."
 		},
 		"deliveryHealth": {

@@ -7,6 +7,7 @@ import {
 	createTestContact,
 	createTestCampaign,
 	createTestEmailSend,
+	createTestSegment,
 } from './factories';
 import type { Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
@@ -223,6 +224,52 @@ describe('topics.remove', () => {
 			expect(await ctx.db.get(membershipId1!)).toBeNull();
 			expect(await ctx.db.get(membershipId2!)).toBeNull();
 		});
+	});
+
+	it.each([
+		['sending', 'its audience'],
+		['scheduled', 'its audience'],
+		['sending', 'a filter of its segment'],
+		['scheduled', 'a filter of its segment'],
+	] as const)('refuses while a %s campaign uses the topic as %s', async (status, use) => {
+		const t = convexTest(schema, modules);
+		const { topicId, membershipId, campaignId } = await t.run(async (ctx) => {
+			const topicId = await ctx.db.insert('topics', createTestTopic());
+			const contactId = await ctx.db.insert('contacts', createTestContact());
+			const membershipId = await ctx.db.insert('contactTopics', {
+				contactId,
+				topicId,
+				addedAt: Date.now(),
+			});
+			const filters = {
+				logic: 'AND' as const,
+				conditions: [{ kind: 'topic_membership' as const, topicId, operator: 'equals' as const }],
+			};
+			const segmentId = await ctx.db.insert('segments', createTestSegment({ filters }));
+			const campaignId = await ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					name: 'Spring sale',
+					status,
+					audience:
+						use === 'its audience'
+							? { kind: 'topic', topicId }
+							: {
+									kind: 'segment',
+									segmentId,
+									...(status === 'sending' ? { frozenFilters: filters } : {}),
+								},
+				})
+			);
+			return { topicId, membershipId, campaignId };
+		});
+
+		await expect(t.mutation(api.topics.topics.remove, { topicId })).rejects.toThrow(/Spring sale/);
+		expect(await t.run((ctx) => ctx.db.get(membershipId))).not.toBeNull();
+
+		await t.run((ctx) => ctx.db.patch(campaignId, { status: 'sent' }));
+		await t.mutation(api.topics.topics.remove, { topicId });
+		expect(await t.run((ctx) => ctx.db.get(topicId))).toBeNull();
 	});
 
 	it('should throw for non-existent topic', async () => {

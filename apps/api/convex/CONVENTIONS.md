@@ -1252,7 +1252,10 @@ dashboard's Recently deleted page:
 - The lifecycles refuse every transition of a deleted row, and a delete never
   leaves one on the send path: a scheduled campaign is unscheduled first, a
   sending one, an active automation and a template that a scheduled or sending
-  campaign uses are refused.
+  campaign uses are refused. The same check (`campaigns/inUse.ts`) guards what
+  is deleted for good: a topic, a segment, a contact property and a sending
+  domain. A new delete a person can trigger calls it; the workspace deletion
+  never does.
 - A deleted row is frozen: nothing rewrites it while it waits (saved-block
   propagation passes a deleted template by; restore catches up its links), and
   what hangs off it is not readable either: a public query keyed by the row or

@@ -4,6 +4,7 @@ import type { QueryCtx, MutationCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import type { Id, Doc } from '../_generated/dataModel';
 import {
+	getOrThrow,
 	throwInvalidInput,
 	throwAlreadyExists,
 	throwNotFound,
@@ -12,6 +13,7 @@ import {
 import { authedQuery, authedMutation } from '../lib/authedFunctions';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getOptional } from '../lib/env';
+import { inUseCopy, refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import {
 	externalReceivingProviderValidator,
 	receivingModeValidator,
@@ -193,6 +195,14 @@ export const remove = authedMutation({
 			hasPermission(session.role, 'organization:manage'),
 			'Only owners and admins can manage sending domains'
 		);
+		const domain = await getOrThrow(ctx, args.domainId, 'Domain');
+		// A removed domain loses its signing key, so mail still going out from it
+		// would leave unsigned or be refused by the provider.
+		await refuseWhileCampaignNeeds(ctx, {
+			needs: (campaign) => extractDomainOrNull(campaign.fromEmail ?? '') === domain.domain,
+			reason: 'domain_in_use',
+			copy: inUseCopy('domain', 'this domain'),
+		});
 		const outcome = await ctx.runMutation(internal.domains.lifecycle.remove, {
 			domainId: args.domainId,
 			userId: LIFECYCLE_USER_PUBLIC_MUTATION,

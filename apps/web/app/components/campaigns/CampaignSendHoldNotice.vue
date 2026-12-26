@@ -2,8 +2,8 @@
 /**
  * Why a sending campaign is not sending: the workspace's sending is suspended
  * or disabled, or the campaign paused itself on its own complaints or refused
- * addresses. Or, afterwards, that the hold outlasted the delivery deadline and
- * the rest was never mailed.
+ * addresses. Or, afterwards, that the hold outlasted the delivery deadline, or
+ * the campaign's topic or segment was lost, and the rest was never mailed.
  *
  * A campaign held by a suspension resumes by itself once sending is restored,
  * so the notice offers no action on the campaign; the account status lives on
@@ -31,13 +31,19 @@ const { isAdmin, canSendCampaigns } = usePermissions();
 
 const prefix = 'components.campaigns.campaignSendHoldNotice';
 
+const STOPPED_KEYS = {
+	suspended: 'stopped',
+	paused: 'stoppedPaused',
+	audience: 'stoppedAudience',
+} as const;
+
 const copy = computed(() => {
 	const hold = props.hold;
 	if (!hold) return null;
 	if (hold.kind === 'stopped') {
 		return {
 			title: t(`${prefix}.titleStopped`),
-			body: t(hold.cause === 'paused' ? `${prefix}.stoppedPaused` : `${prefix}.stopped`, {
+			body: t(`${prefix}.${STOPPED_KEYS[hold.cause]}`, {
 				date: formatDateTime(hold.at),
 				days: hold.holdDays,
 			}),

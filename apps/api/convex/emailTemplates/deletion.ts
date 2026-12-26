@@ -43,7 +43,8 @@ import {
 	type PurgeProgress,
 } from '../lib/softDelete';
 import type { ErasureBudget } from '../contacts/erasure/budget';
-import { throwInvalidState, throwNotFound } from '../_utils/errors';
+import { throwNotFound } from '../_utils/errors';
+import { refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import { resolveVariantBSource } from '../campaigns/sendPlanning';
 import { applyUsageCountDelta } from '../emailBlocks/module';
 import { reconcileRestoredLinks } from '../emailBlocks/consumers';
@@ -65,37 +66,6 @@ const TEMPLATE_IN_USE = {
 	},
 } as const;
 
-/** Refuse, naming the campaign, while a sending or scheduled one uses the template. */
-async function assertNoCampaignSends(
-	ctx: MutationCtx,
-	templateId: Id<'emailTemplates'>
-): Promise<void> {
-	for (const status of ['sending', 'scheduled'] as const) {
-		// bounded: campaigns going out or waiting for their start. Read to the end,
-		// because a campaign past a cap would lose its template unnoticed.
-		const campaigns = ctx.db
-			.query('campaigns')
-			.withIndex('by_deleted_at_and_status_and_updated_at', (q) =>
-				q.eq('deletedAt', undefined).eq('status', status)
-			);
-		for await (const campaign of campaigns) {
-			if (
-				campaign.emailTemplateId !== templateId &&
-				resolveVariantBSource(campaign).templateId !== templateId
-			) {
-				continue;
-			}
-			const copy = TEMPLATE_IN_USE[status];
-			throwInvalidState(copy.message(campaign.name), {
-				reason: 'template_in_use',
-				campaignId: campaign._id,
-				messageKey: copy.messageKey,
-				messageParams: { name: campaign.name },
-			});
-		}
-	}
-}
-
 /** Move a template to Recently deleted, unless a campaign is about to send it or sending it. */
 export async function softDeleteTemplate(
 	ctx: MutationCtx,
@@ -103,7 +73,13 @@ export async function softDeleteTemplate(
 	userId: string
 ): Promise<DeletionOutcome> {
 	if (template.deletedAt !== undefined) return 'unchanged';
-	await assertNoCampaignSends(ctx, template._id);
+	await refuseWhileCampaignNeeds(ctx, {
+		needs: (campaign) =>
+			campaign.emailTemplateId === template._id ||
+			resolveVariantBSource(campaign).templateId === template._id,
+		reason: 'template_in_use',
+		copy: TEMPLATE_IN_USE,
+	});
 
 	const deletedAt = Date.now();
 	await ctx.db.patch(template._id, { deletedAt, deletedBy: userId });

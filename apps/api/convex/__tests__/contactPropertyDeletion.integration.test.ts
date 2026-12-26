@@ -3,7 +3,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
-import { createTestContact } from './factories';
+import { createTestCampaign, createTestContact, createTestSegment } from './factories';
 import { modules } from './testModules';
 import { openWorkspaceDeletionFence } from './helpers/workspaceDeletionFence';
 import { PROPERTY_VALUES_PER_TRANSACTION } from '../contacts/propertyDeletion';
@@ -124,6 +124,48 @@ describe('contacts.properties.remove', () => {
 			expect(await ctx.db.system.query('_scheduled_functions').collect()).toHaveLength(0);
 		});
 	});
+
+	it.each(['sending', 'scheduled'] as const)(
+		'refuses while the segment of a %s campaign filters on the property',
+		async (status) => {
+			const t = batchLimitedHarness();
+			const propertyId = await seedProperty(t, 'plan');
+			const otherId = await seedProperty(t, 'other');
+			await t.run(async (ctx) => {
+				const filters = {
+					logic: 'AND' as const,
+					conditions: [
+						{
+							kind: 'contact_property' as const,
+							field: 'plan',
+							operator: 'equals' as const,
+							value: 'pro',
+						},
+					],
+				};
+				await ctx.db.insert(
+					'campaigns',
+					createTestCampaign({
+						name: 'Spring sale',
+						status,
+						audience: {
+							kind: 'segment',
+							segmentId: await ctx.db.insert('segments', createTestSegment({ filters })),
+							...(status === 'sending' ? { frozenFilters: filters } : {}),
+						},
+					})
+				);
+			});
+
+			await expect(t.mutation(api.contacts.properties.remove, { propertyId })).rejects.toThrow(
+				/Spring sale/
+			);
+			expect((await t.run((ctx) => ctx.db.get(propertyId)))?.deletionRequestedAt).toBeUndefined();
+			expect(await t.mutation(api.contacts.properties.remove, { propertyId: otherId })).toBe(
+				'deleted'
+			);
+		}
+	);
 
 	it('removes a column larger than one transaction in bounded batches, leaving other properties alone', async () => {
 		const t = batchLimitedHarness();

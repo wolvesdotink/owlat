@@ -13,6 +13,8 @@ import { topicListing } from './listing';
 import { redactContactCapabilityFields } from '../contacts/listing';
 import { validateStringLength, STRING_LIMITS } from '../lib/inputGuards';
 import { getOrThrow } from '../_utils/errors';
+import { audienceNeedsTopic } from '../campaigns/audienceDefinition';
+import { inUseCopy, refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import { trackEvent } from '../lib/posthogHelpers';
 import { batchGet } from '../_utils/batchLoader';
 import { getLiveContact } from '../lib/contactHelpers';
@@ -169,6 +171,11 @@ export const remove = authedMutation({
 			'Only owners and admins can manage topics'
 		);
 		await getOrThrow(ctx, args.topicId, 'Topic');
+		await refuseWhileCampaignNeeds(ctx, {
+			needs: (campaign) => audienceNeedsTopic(ctx, campaign.audience, args.topicId),
+			reason: 'topic_in_use',
+			copy: inUseCopy('topic', 'this topic'),
+		});
 
 		// Delete all memberships associated with this topic
 		const memberships = await ctx.db

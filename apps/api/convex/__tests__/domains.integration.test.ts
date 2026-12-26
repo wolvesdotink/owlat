@@ -2,7 +2,7 @@ import { convexTest } from 'convex-test';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
-import { createTestDomain, flushScheduled } from './factories';
+import { createTestCampaign, createTestDomain, flushScheduled } from './factories';
 import { expectScheduledFailure } from './helpers/scheduledFailures';
 import type { Id } from '../_generated/dataModel';
 
@@ -162,6 +162,32 @@ describe('domains.remove', () => {
 
 		await flushScheduled(t);
 	});
+
+	it.each(['sending', 'scheduled'] as const)(
+		'refuses while a %s campaign sends from the domain',
+		async (status) => {
+			const t = convexTest(schema, modules);
+			const { domainId, otherId } = await t.run(async (ctx) => {
+				await ctx.db.insert(
+					'campaigns',
+					createTestCampaign({ name: 'Spring sale', status, fromEmail: 'News@Example.com' })
+				);
+				return {
+					domainId: await ctx.db.insert('domains', createTestDomain({ domain: 'example.com' })),
+					otherId: await ctx.db.insert('domains', createTestDomain({ domain: 'other.example' })),
+				};
+			});
+
+			await expect(t.mutation(api.domains.domains.remove, { domainId })).rejects.toThrow(
+				/Spring sale/
+			);
+			await t.mutation(api.domains.domains.remove, { domainId: otherId });
+
+			expect(await t.run((ctx) => ctx.db.get(domainId))).not.toBeNull();
+			expect(await t.run((ctx) => ctx.db.get(otherId))).toBeNull();
+			await flushScheduled(t);
+		}
+	);
 
 	it('should throw for non-existent domain', async () => {
 		const t = convexTest(schema, modules);

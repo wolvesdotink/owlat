@@ -417,12 +417,26 @@ export const resolveCampaignPage = internalAction({
 			}
 		}
 
+		const hasSenderDomain = await ctx.runQuery(internal.campaigns.sendQueries.hasSenderDomain, {
+			fromEmail: campaign.fromEmail,
+		});
+
 		// COMMIT. The page, its enqueue, the checkpoint and the next hop, or nothing.
 		const committed = await ctx.runMutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 			campaignId,
 			read: { startedAt: job.startedAt, cursor: job.cursor },
-			...planPageBuckets({ context, contentBuckets, plannedSendTimes, now: Date.now() }),
-			page: { nextCursor: page.nextCursor, pageCandidates: page.pageCandidates },
+			...planPageBuckets({
+				context,
+				contentBuckets,
+				hasSenderDomain,
+				plannedSendTimes,
+				now: Date.now(),
+			}),
+			page: {
+				nextCursor: page.nextCursor,
+				pageCandidates: page.pageCandidates,
+				isAudienceLost: page.isAudienceLost,
+			},
 			planDay: { ...hop.planCheckpoint, enqueuedToday: hop.slice.enqueuedToday },
 		});
 		if (committed.kind !== 'committed') return { done: true, pageEnqueued: 0 };

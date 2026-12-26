@@ -17,6 +17,7 @@ import { readDefaultTimezone } from '../analytics/sendTimeProfileSync';
 import { senderPostalAddress } from '@owlat/shared/brandKit';
 import { getInstanceSettings } from '../lib/instanceSettings';
 import { getLive, isLive } from '../lib/softDelete';
+import { checkEmailDomainVerification } from '../domains/domains';
 
 /**
  * The set of email addresses a test/preview send may target: the org's own
@@ -135,6 +136,13 @@ export const getSingletonOrganizationId = internalQuery({
 	},
 });
 
+/** Whether the From address's domain still has its row. A lapsed verification keeps it. */
+export const hasSenderDomain = internalQuery({
+	args: { fromEmail: v.string() },
+	handler: async (ctx, args): Promise<boolean> =>
+		(await checkEmailDomainVerification(ctx, args.fromEmail)).exists,
+});
+
 // Internal query to get email template; one in Recently deleted reads as gone,
 // so a send never goes out with a deleted template.
 export const getEmailTemplate = internalQuery({
@@ -203,8 +211,8 @@ export async function freezeAudience(
 	}
 
 	const segment = await ctx.db.get(audience.segmentId);
-	// Segment deleted before send and no prior snapshot — nothing to freeze.
-	// Resolution will yield zero recipients (and log) rather than guess.
+	// Segment deleted and no prior snapshot: nothing to freeze. The pre-flight
+	// refuses this audience and the walk stops on it, so neither guesses.
 	if (!segment) return audience;
 
 	const frozen: StoredAudience = {

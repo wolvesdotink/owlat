@@ -62,6 +62,9 @@ describe('send failure fixes', () => {
 		expect(failureClassOfCode('AUTH_FAILED')).toBe('credentials');
 		expect(failureFixLink('credentials')).toEqual(refusalFixLink('no_delivery_provider'));
 		expect(failureFixLink('credentials')?.to).toBe('/dashboard/admin/delivery/transport');
+		expect(failureFixLink(failureClassOfCode('SENDER_DOMAIN_UNAVAILABLE'))).toEqual(
+			refusalFixLink('domain_not_verified')
+		);
 	});
 
 	it('offers no fix for a skip the system made on its own', () => {

@@ -7,9 +7,9 @@
 
 import type { DatabaseReader } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
-import { contactPropertyConditionModule } from './contact_property';
+import { contactPropertyConditionModule, distinctCustomFields } from './contact_property';
 import { emailActivityConditionModule } from './email_activity';
-import { topicMembershipConditionModule } from './topic_membership';
+import { distinctTopicIds, topicMembershipConditionModule } from './topic_membership';
 import type { Condition, ConditionKind, ConditionOfKind, ConditionTypeModule } from './types';
 import { isCoreConditionKind, isPluginConditionKind } from './catalog';
 
@@ -58,6 +58,21 @@ export function parseCondition(raw: unknown): Condition {
 		throw new Error(`Plugin condition kind "${kind}" is not evaluable in this context`);
 	}
 	throw new Error(`Unknown condition kind "${kind}"`);
+}
+
+// ============== References ==============
+
+/** The Topics and custom contact properties a condition set names. */
+export interface ConditionReferences {
+	readonly topicIds: ReadonlySet<string>;
+	readonly propertyKeys: ReadonlySet<string>;
+}
+
+export function conditionReferences(conditions: readonly Condition[]): ConditionReferences {
+	return {
+		topicIds: distinctTopicIds(conditions.filter((c) => c.kind === 'topic_membership')),
+		propertyKeys: distinctCustomFields(conditions.filter((c) => c.kind === 'contact_property')),
+	};
 }
 
 // ============== Multi-kind evaluation ==============

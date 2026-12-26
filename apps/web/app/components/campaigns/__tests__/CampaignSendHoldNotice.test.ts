@@ -37,7 +37,7 @@ type Hold =
 			count: number;
 			holdDays: number;
 	  }
-	| { kind: 'stopped'; cause: 'suspended' | 'paused'; at: number; holdDays: number };
+	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
 
 function render(hold: Hold | null | undefined) {
 	return mount(CampaignSendHoldNotice, {
@@ -133,6 +133,12 @@ describe('CampaignSendHoldNotice', () => {
 	it('names the pause, not a suspension, once nobody resumed it in time', () => {
 		const wrapper = render({ kind: 'stopped', cause: 'paused', at: SINCE, holdDays: 4 });
 		expect(wrapper.text()).toContain('the campaign stayed paused for 4 days');
+		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
+	});
+
+	it('names the lost topic or segment, not a suspension, when nobody could say who was left', () => {
+		const wrapper = render({ kind: 'stopped', cause: 'audience', at: SINCE, holdDays: 4 });
+		expect(wrapper.text()).toContain('the topic or segment this campaign is sent to was deleted');
 		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
 	});
 });

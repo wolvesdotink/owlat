@@ -1408,6 +1408,7 @@
 				"pausedSince": "Pausiert seit {date}",
 				"resume": "Versand fortsetzen",
 				"stopped": "Versand am {date} beendet: Der Versand blieb {days} Tage lang ausgesetzt, deshalb haben Empfänger, die diese Kampagne noch nicht erreicht hatte, keine Mail bekommen.",
+				"stoppedAudience": "Versand am {date} beendet: Das Thema oder Segment dieser Kampagne wurde gelöscht oder hat einen Filter, der nicht mehr funktioniert. Deshalb haben Empfänger, die sie noch nicht erreicht hatte, keine Mail bekommen.",
 				"stoppedPaused": "Versand am {date} beendet: Die Kampagne blieb {days} Tage lang pausiert, deshalb haben Empfänger, die sie noch nicht erreicht hatte, keine Mail bekommen.",
 				"title": "Versand angehalten",
 				"titlePaused": "Kampagne hat sich pausiert",
@@ -18534,6 +18535,7 @@
 				"providerUnavailable": "Fehler beim Anbieter",
 				"recipientRefused": "Adresse abgelehnt",
 				"sender": "Absender abgelehnt",
+				"senderDomainRemoved": "Versanddomain fehlt",
 				"sendingSuspended": "Versand gesperrt",
 				"softBounce": "Weicher Bounce",
 				"templateUnavailable": "E-Mail fehlt",
@@ -18559,6 +18561,7 @@
 				"providerUnavailable": "Beim Senden über den Zustellanbieter ist ein Fehler aufgetreten.",
 				"recipientRefused": "Der Anbieter hat abgelehnt, an diese Adresse zu senden. Den Grund findest du in den Fehlerdetails.",
 				"sender": "Der Anbieter hat die Absenderadresse oder ihre Domain abgelehnt. Die Domain muss verifiziert sein, bevor sie senden kann.",
+				"senderDomainRemoved": "Nicht verschickt, weil die Domain, von der diese Kampagne sendet, entfernt war, als die Nachricht fällig war.",
 				"sendingSuspended": "Der Versand war für diesen Workspace gesperrt, bis die Zustellfrist abgelaufen war.",
 				"softBounce": "Der empfangende Server hat die Nachricht vorerst abgewiesen, zum Beispiel weil das Postfach voll ist. Wenn Nachrichten an die Adresse selbst immer wieder so abgewiesen werden, pausiert Owlat sie von selbst.",
 				"templateUnavailable": "Nicht verschickt, weil die E-Mail dieser Kampagne gelöscht war oder keinen Inhalt hatte, als die Nachricht fällig war.",
@@ -20649,6 +20652,24 @@
 			"expired": "Die Aktion ist abgelaufen, bevor du sie freigegeben hast.",
 			"changed": "Das hat sich geändert, nachdem du es geöffnet hast. Prüf die neuen Angaben und gib es dann erneut frei."
 		},
+		"campaignInUse": {
+			"domain": {
+				"scheduled": "Die Kampagne \"{name}\" ist mit dieser Domain als Absender geplant. Hebe zuerst die Planung der Kampagne auf, dann kannst du die Domain entfernen.",
+				"sending": "Die Kampagne \"{name}\" sendet noch von dieser Domain. Du kannst sie entfernen, sobald die Kampagne fertig ist."
+			},
+			"property": {
+				"scheduled": "Die Kampagne \"{name}\" ist geplant, und ihr Segment filtert nach diesem Feld. Hebe zuerst die Planung der Kampagne auf, dann kannst du das Feld löschen.",
+				"sending": "Die Kampagne \"{name}\" sendet noch, und ihr Segment filtert nach diesem Feld. Du kannst das Feld löschen, sobald die Kampagne fertig ist."
+			},
+			"segment": {
+				"scheduled": "Die Kampagne \"{name}\" ist für dieses Segment geplant. Hebe zuerst die Planung der Kampagne auf, dann kannst du das Segment löschen.",
+				"sending": "Die Kampagne \"{name}\" beginnt gerade, an dieses Segment zu senden. Versuch es gleich noch einmal."
+			},
+			"topic": {
+				"scheduled": "Die Kampagne \"{name}\" ist geplant und wählt ihre Empfänger über dieses Thema aus. Hebe zuerst die Planung der Kampagne auf, dann kannst du das Thema löschen.",
+				"sending": "Die Kampagne \"{name}\" sendet noch und wählt ihre Empfänger über dieses Thema aus. Du kannst das Thema löschen, sobald die Kampagne fertig ist."
+			}
+		},
 		"campaignRefusal": {
 			"accountBanned": "Der Versand ist auf dieser Instanz dauerhaft gesperrt. Unter Zustellungsgesundheit siehst du den Grund; aufheben kann die Sperre eine Person mit Plattform-Admin-Rechten in der Betreiberkonsole.",
 			"accountSuspended": "Der Versand ist auf dieser Instanz ausgesetzt. Unter Zustellungsgesundheit siehst du den Grund; aufheben kann die Sperre eine Person mit Plattform-Admin-Rechten in der Betreiberkonsole.",
@@ -20677,8 +20698,11 @@
 			"noTemplate": "Wähle die E-Mail aus, die diese Kampagne sendet, bevor du sie sendest.",
 			"notFound": "Diese Kampagne gibt es nicht mehr.",
 			"scheduledInPast": "Dieser Zeitpunkt ist schon vorbei. Wähle einen Zeitpunkt in der Zukunft.",
+			"segmentBroken": "Das Segment, an das diese Kampagne geht, hat einen Filter, der nicht mehr funktioniert, zum Beispiel weil sein Thema oder Kontaktfeld gelöscht wurde. Korrigiere das Segment oder wähle andere Empfänger.",
+			"segmentDeleted": "Das Segment, an das diese Kampagne geht, wurde gelöscht. Wähle neu aus, wer sie bekommt.",
 			"senderNotAllowed": "\"{email}\" ist kein freigegebener Kampagnenabsender. Füge die Adresse zu den Kampagnenabsendern hinzu oder erlaube eigene Absender.",
 			"templateDeleted": "Die E-Mail, die diese Kampagne sendet, wurde gelöscht. Stelle sie wieder her oder wähle eine andere.",
+			"topicDeleted": "Das Thema, an das diese Kampagne geht, wurde gelöscht. Wähle neu aus, wer sie bekommt.",
 			"variantBTemplateDeleted": "Die E-Mail für Variante B des A/B-Tests wurde gelöscht. Stelle sie wieder her oder wähle eine andere für Variante B."
 		},
 		"deliveryHealth": {

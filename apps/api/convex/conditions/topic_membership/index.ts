@@ -15,7 +15,7 @@ const VALID_OPERATORS = new Set(['equals', 'not_equals']);
  * actually reads, the "bounded" scan would silently overrun the Convex
  * per-execution read limit.
  */
-function distinctTopicIds(conditions: readonly TopicMembershipCondition[]): Set<string> {
+export function distinctTopicIds(conditions: readonly TopicMembershipCondition[]): Set<string> {
 	const topicIds = new Set<string>();
 	for (const c of conditions) topicIds.add(c.topicId as string);
 	return topicIds;

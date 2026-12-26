@@ -10,7 +10,7 @@ import { resolveNextSendTime, isValidTimeZone } from '../lib/emailHelpers';
 import { personalizeSubject } from '../delivery/sendComposition';
 import type { PlannedSendTime } from './sendTimeOptimization';
 import type { HopSendContext, LanguageContent } from './pageDecision';
-import type { PageBucket, UnsendableRecipient } from './walkerCommit';
+import type { PageBucket, UnsendableReason, UnsendableRecipient } from './walkerCommit';
 
 // ─── Per-variant bucket plan ───────────────────────────────────────────
 
@@ -137,18 +137,25 @@ export interface ContentBucket {
 /**
  * Every bucket of a page as the page commit takes it. The cursor moves past the
  * page, so the recipients of a bucket without content are returned as
- * unsendable: the commit records them as failed, or nothing ever would.
+ * unsendable: the commit records them as failed, or nothing ever would. So is
+ * everyone when the sending domain was removed, because its signing key went
+ * with it and the mail would leave unsigned.
  */
 export function planPageBuckets(args: {
 	context: HopSendContext;
 	contentBuckets: ReadonlyArray<ContentBucket>;
+	hasSenderDomain: boolean;
 	plannedSendTimes?: ReadonlyMap<string, PlannedSendTime>;
 	now: number;
-}): { buckets: PageBucket[]; unsendable: UnsendableRecipient[] } {
+}): {
+	buckets: PageBucket[];
+	unsendable: UnsendableRecipient[];
+	unsendableReason: UnsendableReason;
+} {
 	const buckets: PageBucket[] = [];
 	const unsendable: UnsendableRecipient[] = [];
 	for (const { variant, recipients, content } of args.contentBuckets) {
-		if (content) {
+		if (content && args.hasSenderDomain) {
 			buckets.push(
 				planBucket({
 					...args.context,
@@ -171,5 +178,9 @@ export function planPageBuckets(args: {
 			});
 		}
 	}
-	return { buckets, unsendable };
+	return {
+		buckets,
+		unsendable,
+		unsendableReason: args.hasSenderDomain ? 'template' : 'sender_domain',
+	};
 }
