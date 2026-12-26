@@ -30,6 +30,7 @@ import PostboxComposerBody from '../PostboxComposerBody.vue';
 const role = ref<'owner' | 'admin' | 'editor'>('owner');
 const builderFits = ref(true);
 const query = vi.fn(async (): Promise<unknown> => []);
+const showToast = vi.fn();
 
 const ASSET = {
 	_id: 'asset-1',
@@ -44,6 +45,7 @@ beforeEach(() => {
 	role.value = 'owner';
 	builderFits.value = true;
 	query.mockReset().mockResolvedValue([]);
+	showToast.mockReset();
 	vi.stubGlobal('defineAsyncComponent', defineAsyncComponent);
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
 	vi.stubGlobal('usePostboxGhostGate', () => ({ ghostSuggestionsEnabled: ref(false) }));
@@ -51,6 +53,7 @@ beforeEach(() => {
 		can: (permission: Permission) => hasPermission(role.value, permission),
 	}));
 	vi.stubGlobal('useEmailBuilderViewport', () => builderFits);
+	vi.stubGlobal('useToast', () => ({ showToast }));
 	vi.stubGlobal('useBackendOperation', () => ({
 		run: vi.fn(async () => ({ ok: true, result: 'id-1' })),
 	}));
@@ -187,6 +190,26 @@ describe('PostboxComposerBody in Designer mode', () => {
 
 		expect(event.defaultPrevented).toBe(false);
 		expect(bodyBlocks.value.map((block) => block.id)).toEqual(['t1']);
+	});
+
+	it('says so when pasted text had a picture the mail cannot carry', async () => {
+		const { wrapper, bodyBlocks } = await mountBody([text('t1', '<p>Hi</p>')]);
+		const event = new Event('paste', { bubbles: true, cancelable: true });
+		const html = '<p>Look</p><img src="file:///C:/clip_image001.png">';
+		Object.assign(event, {
+			clipboardData: { items: [], getData: (type: string) => (type === 'text/html' ? html : '') },
+		});
+		wrapper.get('[data-block-id="t1"]').element.dispatchEvent(event);
+		await flushPromises();
+
+		expect(bodyBlocks.value.map((block) => (block.content as TextBlockContent).html)).toEqual([
+			'<p>Hi</p>',
+			'Look',
+		]);
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(
+			'A picture in the pasted text was left out. Add it with an image block.',
+			'warning'
+		);
 	});
 
 	it.each([

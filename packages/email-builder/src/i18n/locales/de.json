@@ -762,6 +762,9 @@
 				"help": "Angehakte Spalten sind auf dem Smartphone ausgeblendet. Eine Spalte bleibt immer sichtbar."
 			}
 		},
+		"paste": {
+			"droppedImages": "Ein Bild aus dem eingefügten Text wurde ausgelassen. Füge es mit einem Bild-Block hinzu. | {count} Bilder aus dem eingefügten Text wurden ausgelassen. Füge sie mit Bild-Blöcken hinzu."
+		},
 		"richText": {
 			"formatting": "Textformatierung",
 			"insertVariable": "Variable einfügen",

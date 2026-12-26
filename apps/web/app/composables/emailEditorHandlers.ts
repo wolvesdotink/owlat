@@ -121,6 +121,7 @@ export function createSavedBlockSaveHandler(
 export function provideEmailEditorHandlers(options: { uploadPastedImages?: boolean } = {}) {
 	const { t } = useI18n();
 	const { can } = usePermissions();
+	const { showToast } = useToast();
 	const { run: generateUploadUrl } = useBackendOperation(api.storage.files.generateUploadUrl, {
 		label: () => t('shared.useEmailEditorBridge.getUploadUrlOperation'),
 	});
@@ -155,6 +156,7 @@ export function provideEmailEditorHandlers(options: { uploadPastedImages?: boole
 	const saveBlock = createSavedBlockSaveHandler(createEmailBlock);
 
 	provideEmailBuilderHandlers({
+		onError: (message) => showToast(message, 'warning'),
 		uploadImage: options.uploadPastedImages === false ? undefined : uploadToLibrary,
 		pickFromMediaLibrary: (onSelect) => {
 			mediaPickerCallback = onSelect;
