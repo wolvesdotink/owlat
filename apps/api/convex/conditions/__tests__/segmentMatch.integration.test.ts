@@ -30,6 +30,36 @@ async function insertContact(ctx: MutationCtx, overrides: Record<string, unknown
 	return (await ctx.db.get(id))!;
 }
 
+describe('a membership whose topic is gone', () => {
+	it('counts as no membership, for the whole-column and the per-contact lookup', async () => {
+		const t = convexTest(schema, modules);
+		await t.run(async (ctx) => {
+			const contact = await insertContact(ctx);
+			const topicId = await ctx.db.insert('topics', { name: 'Gone', createdAt: Date.now() });
+			await ctx.db.insert('contactTopics', {
+				contactId: contact._id,
+				topicId,
+				addedAt: Date.now(),
+			});
+			const filters = parseSegmentFilters({
+				logic: 'AND',
+				conditions: [{ kind: 'topic_membership', topicId, operator: 'equals' }],
+			});
+			const matchesNow = async () => [
+				makeSegmentPredicate(
+					filters,
+					await preloadConditionsLookup(ctx, filters.conditions)
+				)(contact),
+				await evaluateAgainstContact(ctx, filters.conditions, filters.logic, contact),
+			];
+
+			expect(await matchesNow()).toEqual([true, true]);
+			await ctx.db.delete(topicId);
+			expect(await matchesNow()).toEqual([false, false]);
+		});
+	});
+});
+
 describe('makeSegmentPredicate (pure matcher)', () => {
 	it('AND requires every condition to match', async () => {
 		const t = convexTest(schema, modules);

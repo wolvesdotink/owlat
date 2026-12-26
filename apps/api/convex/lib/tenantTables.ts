@@ -47,6 +47,7 @@ export const TENANT_TABLES = [
 
 	// ── Contacts subtree (children first) ──
 	'contactPropertyValues',
+	'topicDeletionJobs',
 	'contactTopics',
 	'contactActivities',
 	'contactIdentities',

@@ -81,9 +81,10 @@ describe('conditionsLookupReadsPerBatch', () => {
 		expect(conditionsLookupReadsPerBatch([activity(), property('email')])).toBe(0);
 	});
 
-	it('charges nothing for topic_membership — its cost is entirely per contact', () => {
-		expect(conditionsLookupReadsPerBatch([topic('t1')])).toBe(0);
-		expect(conditionsLookupReadsPerBatch([topic('t1'), topic('t2')])).toBe(0);
+	it('charges one read per DISTINCT topic', () => {
+		expect(conditionsLookupReadsPerBatch([topic('t1')])).toBe(1);
+		expect(conditionsLookupReadsPerBatch([topic('t1'), topic('t1')])).toBe(1);
+		expect(conditionsLookupReadsPerBatch([topic('t1'), topic('t2')])).toBe(2);
 	});
 
 	it('charges one read per DISTINCT custom property', () => {
@@ -95,6 +96,6 @@ describe('conditionsLookupReadsPerBatch', () => {
 	it('sums across kinds', () => {
 		expect(
 			conditionsLookupReadsPerBatch([topic('t1'), topic('t2'), property('plan'), activity()])
-		).toBe(1);
+		).toBe(3);
 	});
 });

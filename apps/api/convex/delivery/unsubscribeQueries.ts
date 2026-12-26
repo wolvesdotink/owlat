@@ -8,6 +8,7 @@ import { normalizeEmail } from '../lib/inputGuards';
 import { afterEventSecond } from '../lib/clock';
 import { findLiveContactByEmail } from '../lib/contactHelpers';
 import { isAwaitingDoubleOptIn } from '../lib/marketingEligibility';
+import { batchGet } from '../_utils/batchLoader';
 import type { UnsubscribeOutcome } from '../topics/subscriptionContract';
 import { resolveWorkspaceLogo, type WorkspaceLogo } from '../workspaces/branding';
 import { resolveProviderMessageId } from './sendLifecycle/lookups';
@@ -243,16 +244,23 @@ async function applyRelayUnsubscribe(
 		.query('contactTopics')
 		.withIndex('by_contact', (q) => q.eq('contactId', contact._id))
 		.collect(); // bounded: one contact's topic memberships
-	const kept = new Set<Id<'contactTopics'>>();
+	const topics = await batchGet(
+		ctx,
+		memberships.map((membership) => membership.topicId)
+	);
+	let isAnyKept = false;
+	const removedTopicIds: Id<'topics'>[] = [];
 	for (const membership of memberships) {
-		if (membership.addedAt >= later && (await isCompletedOptIn(ctx, contact, membership))) {
-			kept.add(membership._id);
+		const topic = topics.get(membership.topicId);
+		// Left over from a deleted topic: neither kept nor there to be removed.
+		if (!topic) continue;
+		if (membership.addedAt >= later && isCompletedOptIn(contact, topic, membership)) {
+			isAnyKept = true;
+		} else {
+			removedTopicIds.push(topic._id);
 		}
 	}
-	if (kept.size === 0) return await applyPublicUnsubscribe(ctx, { contactId: contact._id });
-	const removedTopicIds = memberships
-		.filter((membership) => !kept.has(membership._id))
-		.map((membership) => membership.topicId);
+	if (!isAnyKept) return await applyPublicUnsubscribe(ctx, { contactId: contact._id });
 	if (removedTopicIds.length === 0) return skipped;
 	return await applyPublicUnsubscribe(ctx, { contactId: contact._id, topicIds: removedTopicIds });
 }
@@ -263,15 +271,14 @@ async function applyRelayUnsubscribe(
  * audience selector's own predicate, so an admin `skipDoi` subscribe counts as
  * completed exactly when it would be mailed.
  */
-async function isCompletedOptIn(
-	ctx: MutationCtx,
+function isCompletedOptIn(
 	contact: Doc<'contacts'>,
+	topic: Doc<'topics'>,
 	membership: Doc<'contactTopics'>
-): Promise<boolean> {
-	const topic = await ctx.db.get(membership.topicId);
+): boolean {
 	return !isAwaitingDoubleOptIn(
 		contact,
-		topic?.requireDoubleOptIn === true,
+		topic.requireDoubleOptIn === true,
 		membership.pendingDoiConfirmation
 	);
 }

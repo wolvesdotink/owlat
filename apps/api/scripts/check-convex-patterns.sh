@@ -82,18 +82,17 @@ filter_count=$(backend_modules | xargs -0 -r awk '
 # The baseline is the count of `.collect()` calls that are NEITHER take/paginate
 # -bounded NOR carry a `// bounded:` justification. These are the known-unbounded
 # scans left:
-#   1. topics/topics.ts                    remove → all `contactTopics` by_topic
-#   2. webhooks/endpoints.ts               deleteWebhook → all `webhookDeliveryLogs` by_webhook
-#   3. conditions/topic_membership         segment eval preloads all members by_topic
-#   4. conditions/contact_property         segment eval preloads all values by_property
-#   5. maintenance/updates.ts              recordUpdateStart → running `updateRun` rows
-#   6. mail/interpret/sendFailure.ts       dependentDispositions → items by_disposition_source
+#   1. webhooks/endpoints.ts               deleteWebhook → all `webhookDeliveryLogs` by_webhook
+#   2. conditions/topic_membership         segment eval preloads all members by_topic
+#   3. conditions/contact_property         segment eval preloads all values by_property
+#   4. maintenance/updates.ts              recordUpdateStart → running `updateRun` rows
+#   5. mail/interpret/sendFailure.ts       dependentDispositions → items by_disposition_source
 # The fan-out ones key on a secondary id (topic/property/webhook), so they are
 # genuinely unbounded, unlike the per-CONTACT cascade collects, which a single
 # person's bounded fan-out keeps small and which carry `// bounded:`. Fixing
 # them means batched self-rescheduling deletes and denormalized counts. Do NOT
 # slap `// bounded:` on these; fix one and lower the baseline with it.
-COLLECT_BASELINE=6
+COLLECT_BASELINE=5
 collect_count=$(backend_modules | xargs -0 -r awk '
 		function scan(   i) {
 			for (i = 1; i <= count; i++) {

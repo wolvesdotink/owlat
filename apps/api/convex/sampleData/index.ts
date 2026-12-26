@@ -117,7 +117,7 @@ export const deleteTaggedRows = internalMutation({
  * The contact cascade is owned by `permanentlyDeleteContactWithRelations`
  * (`lib/contactMutations.ts`) — the same helper the retention cron uses, and
  * per `schema/contacts.ts` the only sanctioned place that cascade lives. The
- * topic cascade mirrors `topics.remove`: memberships, then the topic.
+ * topic cascade deletes the memberships, then the topic.
  *
  * `decrementCount: false` because the seed loaders never incremented
  * the cached contact count in the first place; decrementing here would

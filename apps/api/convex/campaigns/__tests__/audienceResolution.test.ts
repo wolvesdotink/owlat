@@ -1043,6 +1043,21 @@ describe('Audience resolution — a transactional-only contact is not a segment 
 		expect(budgeted).toEqual({ total: 4, eligible: 3, completeness: 'exact' });
 	});
 
+	it('a membership left over from a deleted topic reaches nobody', async () => {
+		const t = convexTest(schema, modules);
+		const { segmentId, topicId } = await seedTransactionalContacts(t);
+		await t.run((ctx) => ctx.db.delete(topicId));
+
+		const resolved = await drainRecipientPages(t, { audience: { kind: 'segment', segmentId } });
+		expect(resolved.map((r) => r.email).sort()).toEqual([
+			'confirmed@shop.test',
+			'imported@shop.test',
+		]);
+
+		const counted = await t.run((ctx) => countAudience(ctx, { kind: 'topic', topicId }));
+		expect(counted).toEqual({ total: 0, eligible: 0, completeness: 'exact' });
+	});
+
 	it('a topic it belongs to still reaches it', async () => {
 		const t = convexTest(schema, modules);
 		const { topicId } = await seedTransactionalContacts(t);

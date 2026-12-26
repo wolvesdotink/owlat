@@ -418,7 +418,7 @@ describe('the topic an automation belongs to', () => {
 			[topicId]
 		);
 
-		// `topics.remove` deletes the memberships with the topic.
+		// `topics.remove` deletes the topic and its memberships.
 		await leave(t, contactId, topicId);
 		await t.run(async (ctx) => ctx.db.delete(topicId));
 		await advanceAndRun(t, 2 * DAY_MS);

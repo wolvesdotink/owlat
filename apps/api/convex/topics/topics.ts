@@ -26,6 +26,7 @@ import {
 	type RefreshOutcome as DoiRefreshOutcome,
 } from '../contacts/doiLifecycle';
 import { DOI_TOKEN_TTL_MS } from '../contacts/doiLifecycleReducer';
+import { startTopicDeletion } from './deletion';
 import { getTopicImpl, getTopicsForContactImpl, loadContactInTopicDetails } from './topicReads';
 import {
 	addContactArgs,
@@ -178,18 +179,7 @@ export const remove = authedMutation({
 			copy: inUseCopy('topic', 'this topic'),
 		});
 
-		// Delete all memberships associated with this topic
-		const memberships = await ctx.db
-			.query('contactTopics')
-			.withIndex('by_topic', (q) => q.eq('topicId', args.topicId))
-			.collect();
-
-		for (const membership of memberships) {
-			await ctx.db.delete(membership._id);
-		}
-
-		// Delete the topic itself
-		await ctx.db.delete(args.topicId);
+		await startTopicDeletion(ctx, args.topicId);
 	},
 });
 

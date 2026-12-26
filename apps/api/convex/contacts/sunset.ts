@@ -12,7 +12,7 @@ import type { Id } from '../_generated/dataModel';
 import { authedQuery, authedMutation } from '../lib/authedFunctions';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { recordAuditLog } from '../lib/auditLog';
-import { throwInvalidInput } from '../_utils/errors';
+import { getOrThrow, throwInvalidInput } from '../_utils/errors';
 import { globalSunsetPolicyRow, loadSunsetPolicyRows, toSunsetOverride } from './sunsetEngine';
 import { restoreSunsetSuppression, setSunsetExemption } from './sunsetRestore';
 import { SUNSET_POLICY_DEFAULTS, resolveSunsetPolicy } from './sunsetPolicy';
@@ -211,6 +211,9 @@ export const setSunsetPolicy = authedMutation({
 		if (suppressAfterDays !== undefined && suppressAfterDays < SUNSET_MIN_WINDOW_DAYS) {
 			throwInvalidInput(`The suppression window must be at least ${SUNSET_MIN_WINDOW_DAYS} days`);
 		}
+		// Reading the topic also makes a write that races its deletion conflict, so
+		// no override outlives its topic (`topics/deletion.ts`).
+		if (args.topicId !== undefined) await getOrThrow(ctx, args.topicId, 'Topic');
 
 		const now = Date.now();
 		const existing = await ctx.db
