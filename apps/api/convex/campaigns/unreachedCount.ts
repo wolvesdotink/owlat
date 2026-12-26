@@ -18,6 +18,7 @@ import { internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';
 import { COUNT_PAGE_SIZE, resolveRecipientPageImpl } from './audienceResolution';
 import { readSendJob } from './sendJob';
+import { makeVariantBucketer } from './sendPlanning';
 
 /** Count one page and schedule the next. A resume, or a new walk, ends the count. */
 export const countPage = internalMutation({
@@ -35,11 +36,21 @@ export const countPage = internalMutation({
 			// The pass without a bar: everyone eligible who has no send row.
 			engagement: { campaignId, pass: 'everyone', walkStartedAt: job.startedAt },
 		});
+		// A winner's walk skips the test group, also those the test never mailed.
+		let waiting = page.recipients;
+		if (job.variantMode === 'ab_winner') {
+			const bucketFor = makeVariantBucketer({
+				variantMode: 'ab_winner',
+				campaignId,
+				testFraction: job.testFraction ?? 0,
+			});
+			waiting = waiting.filter((recipient) => bucketFor(recipient._id) !== null);
+		}
 		await ctx.db.patch(job._id, {
 			unreached: {
 				startedAt,
 				cursor: page.nextCursor ?? unreached.cursor,
-				count: unreached.count + page.recipients.length,
+				count: unreached.count + waiting.length,
 				isComplete: page.nextCursor === null,
 			},
 		});

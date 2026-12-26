@@ -231,7 +231,13 @@ describe('campaign report while the send is still pending', () => {
 		const wrapper = mountReport(SENDING);
 		await wrapper.get('[data-testid="campaign-pause"]').trigger('click');
 		await flushPromises();
-		expect(toasts).toEqual(['Every mail has already left, so there is nothing to pause']);
+		expect(toasts).toEqual(['Nothing is waiting to be sent, so there is nothing to pause']);
+	});
+
+	it('offers no pause once a hold has ended the send', () => {
+		const stopped = { kind: 'stopped', at: SENT_AT, holdDays: 4 };
+		const wrapper = mountReport(SENDING, { hold: { ...stopped, cause: 'suspended' } });
+		expect(wrapper.find('[data-testid="campaign-pause"]').exists()).toBe(false);
 	});
 
 	it('shows a paused campaign with its counts and resumes it', async () => {

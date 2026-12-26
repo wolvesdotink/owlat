@@ -16454,7 +16454,7 @@
 			"paused": "Kampagne pausiert",
 			"resumed": "Kampagne wird fortgesetzt",
 			"pausedAgain": "Nicht fortgesetzt: Die Kampagne hat sich gerade selbst pausiert. Sieh dir zuerst ihren Bericht an",
-			"nothingLeft": "Alle Mails sind schon raus, es gibt nichts mehr zu pausieren",
+			"nothingLeft": "Es wartet nichts mehr auf den Versand, es gibt nichts zu pausieren",
 			"pauseOperation": "Kampagne pausieren",
 			"resumeOperation": "Kampagne fortsetzen"
 		},

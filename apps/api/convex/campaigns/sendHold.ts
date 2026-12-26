@@ -163,10 +163,16 @@ export function campaignSendHold(input: {
 
 /** What the report adds to a pause: who set it, and whom it keeps waiting. */
 interface PauseDetail {
-	/** The person who paused it; `null` when their profile is gone or it paused itself. */
+	/** The person who paused it, by name or email address; `null` when their profile is gone or it paused itself. */
 	pausedByName?: string | null;
 	/** Recipients without a send yet (`unreachedCount.ts`); absent before the count starts. */
 	unreached?: { count: number; isComplete: boolean };
+}
+
+/** A profile can have no name, and then its email address says who it was. */
+async function loadPersonName(ctx: QueryCtx, authUserId: string): Promise<string | null> {
+	const { name, email } = await loadProfileSummary(ctx, authUserId);
+	return name?.trim() || email;
 }
 
 // all-members: the hold notice on the campaign report, the same member-visible
@@ -182,9 +188,7 @@ export const getCampaignSendHold = campaignsQuery({
 		const pausedBy = campaign.sendPause?.pausedBy;
 		return {
 			...hold,
-			...(pausedBy === undefined
-				? {}
-				: { pausedByName: (await loadProfileSummary(ctx, pausedBy)).name }),
+			...(pausedBy === undefined ? {} : { pausedByName: await loadPersonName(ctx, pausedBy) }),
 			...(job?.unreached
 				? { unreached: { count: job.unreached.count, isComplete: job.unreached.isComplete } }
 				: {}),

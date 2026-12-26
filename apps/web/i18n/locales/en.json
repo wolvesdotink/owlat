@@ -16454,7 +16454,7 @@
 			"paused": "Campaign paused",
 			"resumed": "Campaign resumed",
 			"pausedAgain": "Not resumed: the campaign has just paused itself. Check its report first",
-			"nothingLeft": "Every mail has already left, so there is nothing to pause",
+			"nothingLeft": "Nothing is waiting to be sent, so there is nothing to pause",
 			"pauseOperation": "Pause campaign",
 			"resumeOperation": "Resume campaign"
 		},

@@ -1573,19 +1573,19 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 		expect(await countSends(t, data.campaignId)).toBe(6);
 	});
 
+	async function setAbuseStatus(
+		t: TestConvex<typeof schema>,
+		to: 'clean' | 'warned' | 'suspended'
+	) {
+		await t.mutation(internal.workspaces.abuseStatus.adminOverride, {
+			input: { to, at: Date.now(), reason: `set to ${to} by the test`, changedBy: 'test' },
+		});
+	}
+
 	// A suspension lands between two days of a multi-day plan. The walk must
 	// send nothing further while sending is not allowed, say so on the
 	// campaign, and pick up where it stopped once the suspension is lifted.
 	describe('a suspension after day one', () => {
-		async function setAbuseStatus(
-			t: TestConvex<typeof schema>,
-			to: 'clean' | 'warned' | 'suspended'
-		) {
-			await t.mutation(internal.workspaces.abuseStatus.adminOverride, {
-				input: { to, at: Date.now(), reason: `set to ${to} by the test`, changedBy: 'test' },
-			});
-		}
-
 		async function startDayOne(t: TestConvex<typeof schema>) {
 			const data = await setupWalker(t, 6);
 			await enableFeatures(t, ['campaigns']);
@@ -1947,6 +1947,14 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 		it('mails nobody further, then mails each waiting recipient once at the daily pace', async () => {
 			const t = convexTest(schema, modules);
 			const { campaignId, contactIds } = await start(t);
+			await t.run((ctx) =>
+				ctx.db.insert('userProfiles', {
+					authUserId: 'test-user',
+					email: 'owner@example.com',
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+				})
+			);
 			await hop(t, campaignId);
 			expect(await pause(t, campaignId)).toEqual({ isPaused: true });
 			// Clicked twice, or by two people.
@@ -1962,7 +1970,8 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				sent: 0,
 				count: 0,
 				holdDays: 4,
-				pausedByName: null,
+				// The profile has no name.
+				pausedByName: 'owner@example.com',
 				unreached: { count: 0, isComplete: false },
 			});
 			expect(await finishCount(t, campaignId)).toMatchObject({ count: 4, isComplete: true });
@@ -2062,6 +2071,51 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			expect(await auditActions(t)).toEqual([]);
 		});
 
+		it('has nothing to pause once a suspension has ended the send', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await start(t);
+			await t.run((ctx) => ctx.db.insert('instanceSettings', createTestInstanceSettings()));
+			await hop(t, campaignId);
+			await setAbuseStatus(t, 'suspended');
+			await nextDay(t);
+			await hop(t, campaignId);
+			// A mail of day one that the worker held back as well.
+			await t.run(async (ctx) => {
+				await ctx.db.patch((await ctx.db.query('emailSends').first())!._id, { status: 'queued' });
+			});
+			vi.setSystemTime(
+				new Date((await getJob(t, campaignId))!.holdStartedAt! + GOVERNED_MTA_MAX_MESSAGE_AGE_MS)
+			);
+			await hop(t, campaignId);
+			expect(await pause(t, campaignId)).toEqual({ isPaused: false });
+			expect(
+				await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })
+			).toMatchObject({ kind: 'stopped', cause: 'suspended' });
+		});
+
+		it('leaves the hold of a suspension as it is when a person resumes during it', async () => {
+			const t = convexTest(schema, modules);
+			const { campaignId } = await start(t);
+			await t.run((ctx) => ctx.db.insert('instanceSettings', createTestInstanceSettings()));
+			await hop(t, campaignId);
+			await pause(t, campaignId);
+			await setAbuseStatus(t, 'suspended');
+			await nextDay(t);
+			await hop(t, campaignId);
+			const held = (await getJob(t, campaignId))!;
+			expect(held.holdStartedAt).toBeDefined();
+			vi.setSystemTime(new Date(Date.now() + 60_000));
+
+			expect(await resume(t, campaignId)).toEqual({ isResumed: true });
+			expect(await getJob(t, campaignId)).toMatchObject({
+				holdStartedAt: held.holdStartedAt,
+				resumeAt: held.resumeAt,
+			});
+			await setAbuseStatus(t, 'clean');
+			await hop(t, campaignId);
+			expect(await countSends(t, campaignId)).toBe(4);
+		});
+
 		it('holds a send that was still being prepared', async () => {
 			const t = convexTest(schema, modules);
 			const { campaignId } = await setupWalker(t, 6);
@@ -2145,9 +2199,17 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 			await t.action(internal.campaigns.send.sendCampaignWinnerToRemainder, { campaignId });
 			await hop(t, campaignId);
 			expect(await countSends(t, campaignId)).toBe(testGroup);
+			// Someone of the test group whom the test did not mail gets no winner either.
+			await t.run(async (ctx) => {
+				await ctx.db.delete((await ctx.db.query('emailSends').first())!._id);
+			});
+			expect(await finishCount(t, campaignId)).toMatchObject({
+				count: contactIds.length - testGroup,
+				isComplete: true,
+			});
 			await resume(t, campaignId);
 			await hop(t, campaignId);
-			expect(await countSends(t, campaignId)).toBe(contactIds.length);
+			expect(await countSends(t, campaignId)).toBe(contactIds.length - 1);
 		});
 
 		it('keeps the rest of an A/B audience waiting when the winner is picked during the pause', async () => {

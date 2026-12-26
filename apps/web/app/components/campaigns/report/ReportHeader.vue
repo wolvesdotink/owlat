@@ -34,6 +34,8 @@ const props = defineProps<{
 	reportStatus: 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
 	/** Sending, but the campaign paused itself or a person paused it. */
 	isPaused?: boolean;
+	/** Sending, but a hold lasted too long and ended the send: nothing is left to pause. */
+	isStopped?: boolean;
 	hasSendStarted: boolean;
 	/** Everyone the campaign was addressed to, failed sends included. */
 	recipientCount: number;
@@ -52,7 +54,11 @@ const { canSendCampaigns } = usePermissions();
 // Read from the campaign, not from `isPaused`: a suspension hides the pause it
 // overlaps, and pausing twice would offer nothing.
 const canPause = computed(
-	() => canSendCampaigns.value && props.reportStatus === 'sending' && !props.campaign.sendPause
+	() =>
+		canSendCampaigns.value &&
+		props.reportStatus === 'sending' &&
+		!props.campaign.sendPause &&
+		!props.isStopped
 );
 
 const waitingHold = computed(() =>

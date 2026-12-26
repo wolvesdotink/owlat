@@ -94,13 +94,15 @@ export async function hasQueuedMail(ctx: QueryCtx, campaignId: Id<'campaigns'>):
  * Whether a pause would hold anything: a send that is still being prepared,
  * recipients the walk has not reached, the rest of an A/B test's audience, or
  * queued mail no transport has taken. Without any of them the campaign is only
- * waiting for answers, and calling it paused would be untrue.
+ * waiting for answers, and calling it paused would be untrue. The same goes for
+ * a send that a hold ended for good: nothing could resume it.
  */
 export async function hasMailToHold(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>
 ): Promise<boolean> {
 	const job = await readSendJob(ctx, campaign._id);
+	if (job?.holdExpiredAt !== undefined) return false;
 	// Picking the winner only schedules its walk: until that opens, the job is
 	// still the test's.
 	const isRemainderWaiting =

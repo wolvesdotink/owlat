@@ -277,6 +277,7 @@ const currentSnapshot = computed(() => ({
 					:campaign="campaign"
 					:report-status="reportStatus"
 					:is-paused="sendHold?.kind === 'paused'"
+					:is-stopped="sendHold?.kind === 'stopped' && sendHold.cause !== 'audience'"
 					:has-send-started="hasSendStarted"
 					:recipient-count="sendCounts.recipients"
 					:send-plan="sendPlan"

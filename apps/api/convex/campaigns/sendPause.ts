@@ -8,6 +8,7 @@ import { internal } from '../_generated/api';
 import { recordAuditLog } from '../lib/auditLog';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
+import { readSendingHold } from '../workspaces/abuseGate';
 import { throwInvalidState } from '../_utils/errors';
 import { campaignsMutation, campaignsQuery } from './_helpers';
 import { activeSendPause, hasMailToHold, startUnreachedCount } from './pauseGuard';
@@ -24,7 +25,8 @@ const UNSENT_READ_LIMIT = 2_000;
  * not passed the worker's check when this committed.
  *
  * A campaign that is already paused, by itself or by someone else, stays as it
- * is. `isPaused: false`: every mail is already out, so there is nothing to hold.
+ * is. `isPaused: false`: every mail is already out, or a hold that lasted too long
+ * ended the send, so there is nothing to hold.
  */
 export const pause = campaignsMutation({
 	args: { campaignId: v.id('campaigns') },
@@ -128,8 +130,13 @@ export const resume = campaignsMutation({
 
 		// A held walk re-checks every few minutes; the person is waiting now. The
 		// re-check already scheduled may overlap this hop, and the page commit lets
-		// only one of the two write.
-		if (job?.phase === 'resolving' && job.holdStartedAt !== undefined) {
+		// only one of the two write. A suspension still holds the walk, and its
+		// deadline counts from when the hold began, so that hold stays as it is.
+		if (
+			job?.phase === 'resolving' &&
+			job.holdStartedAt !== undefined &&
+			(await readSendingHold(ctx.db)) === null
+		) {
 			await ctx.db.patch(job._id, {
 				holdStartedAt: undefined,
 				resumeAt: undefined,
