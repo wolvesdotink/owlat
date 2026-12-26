@@ -85,6 +85,12 @@ describe('simulateEmailClient — colour scheme', () => {
 		);
 	});
 
+	it('shows the dark link colour in Outlook.com, which drops :not()', () => {
+		const shown = simulateEmailClient(html, 'outlookNew', { colorScheme: 'dark' }).html;
+		expect(shown).not.toContain(':not(');
+		expect(shown).toContain('[data-ogsc] .owlat-link{color:#93c5fd!important}');
+	});
+
 	const TEXT_TAGS = ['p', 'span', 'div', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 	it.each<[TargetClient, string]>([

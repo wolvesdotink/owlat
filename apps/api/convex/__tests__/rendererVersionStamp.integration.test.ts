@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 30 since nested headings are headings and text blocks carry their margins', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(30);
+	it('is 31 since coloured surfaces keep readable text in dark mode', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(31);
 	});
 });
 

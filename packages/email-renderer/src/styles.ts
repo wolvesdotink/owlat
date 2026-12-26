@@ -1,5 +1,11 @@
 import type { EmailTheme } from '@owlat/shared';
-import { normalizeCssColor, systemColorHex } from '@owlat/shared/cssColor';
+import {
+	contrastRatio,
+	normalizeCssColor,
+	parseCssColor,
+	systemColorHex,
+	type Rgba,
+} from '@owlat/shared/cssColor';
 import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import type { RenderContext } from './types';
 import { notMso } from './outlook';
@@ -104,15 +110,26 @@ const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])';
  */
 const ownTextColor = (ctx: RenderContext): string => cssColorOr(ctx.theme.bodyTextColor, '#333333');
 
+/** Whether the forced dark mode text colour stands out more on `background` than `ownTextColor`. */
+export const forcedTextReadsBetter = (background: Rgba, ctx: RenderContext): boolean => {
+	const contrast = (color: string): number => {
+		const ink = parseCssColor(color);
+		return ink ? contrastRatio(ink, background) : 0;
+	};
+	return contrast(darkModeColors(ctx).text) > contrast(ownTextColor(ctx));
+};
+
 /**
  * Text without a colour of its own, on a surface or a highlight that keeps its
  * light-mode background, gets the body text colour instead of inheriting the
- * forced one. A highlight on such a surface is left out: it inherits the
- * colour of the text around it, which that surface keeps.
+ * forced one, or the forced one where the author's HTML paints a dark surface.
+ * A highlight on such a surface is left out: it inherits the colour of the text
+ * around it, which that surface keeps.
  */
 const ownTextRules = (ctx: RenderContext): string => {
 	const color = ownTextColor(ctx);
 	return `.owlat-own-bg{color:${color}}
+.owlat-own-dark{color:${darkModeColors(ctx).text}}
 ${HIGHLIGHT}:not(.owlat-own-bg *){color:${color}}`;
 };
 
@@ -203,7 +220,8 @@ export const blockDarkColor = (
  *
  * Outlook.com (`[data-ogsc]`) recolours light backgrounds itself, so its
  * forced text colour keeps no exclusions for surfaces with their own
- * background; its rules use only CSS 3 selectors.
+ * background. It drops a selector with `:not()`, so its rules use none, and
+ * `markLinks` names the links that take the dark link colour.
  */
 export const getDarkModeMediaQuery = (ctx: RenderContext): string => {
 	const { bg, text, link } = darkModeColors(ctx);
@@ -224,7 +242,7 @@ img{opacity:0.9}
 [data-ogsc] .owlat-dark-bg{background-color:var(--dark-bg)!important}
 [data-ogsc] p,[data-ogsc] span,[data-ogsc] div,[data-ogsc] td,[data-ogsc] h1,[data-ogsc] h2,[data-ogsc] h3{color:${text}!important}
 ${outlookBlockText('owlat-dark-text')}{color:var(--dark-text)!important}
-[data-ogsc] a:not(.owlat-button){color:${link}!important}
+[data-ogsc] .owlat-link{color:${link}!important}
 [data-ogsc] .owlat-light-img{display:none!important}
 [data-ogsc] .owlat-dark-img{display:block!important}
 `;
@@ -242,10 +260,9 @@ const LIGHT_IMAGE_STYLES = `
 export const emailLinkColor = (theme: Pick<EmailTheme, 'linkColor'>): string =>
 	cssColorOr(theme.linkColor, '#2563eb');
 
-export const getLinkStyles = (ctx: RenderContext): string => {
-	const linkColor = ctx.darkMode ? darkModeColors(ctx).link : emailLinkColor(ctx.theme);
-	return `a{color:${linkColor}}`;
-};
+/** The dark preview too: its own rules recolour the links a dark mode recolours. */
+export const getLinkStyles = (ctx: RenderContext): string =>
+	`a{color:${emailLinkColor(ctx.theme)}}`;
 
 /**
  * The head rules every client applies to a Block at desktop width: the resets,

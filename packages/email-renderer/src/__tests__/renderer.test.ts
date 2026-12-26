@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GMAIL_CLIP_BYTES } from '@owlat/shared/emailLimits';
 import { renderEmailHtml, renderBlockFragment } from '../renderer';
+import type { RenderOptions } from '../types';
 import type {
 	ButtonBlockContent,
 	ColumnItem,
@@ -1030,9 +1031,117 @@ describe('dark mode overrides', () => {
 				/^a:where\(:not\(\.owlat-button\):not\(\.owlat-own-bg\):not\(\.owlat-own-bg \*\)/
 			),
 		]);
-		expect(selectorsSetting(html, 'color:#93c5fd!important', [])).toEqual([
-			'[data-ogsc] a:not(.owlat-button)',
+	});
+
+	it('gives an accordion cell its block’s dark background, or lets it keep its own colours', () => {
+		const accordion = (extra: Record<string, unknown> = {}) =>
+			renderEmailHtml([
+				{
+					id: 'acc',
+					type: 'accordion',
+					content: {
+						sections: [{ id: 's', title: 'Question', items: [darkText('answer')] }],
+						...extra,
+					},
+				} as unknown as EditorBlock,
+			]);
+		const cells = (html: string) => ({
+			header: /<td([^>]*)style="background-color:#f5f5f5/.exec(html)![1],
+			content: /<td([^>]*)style="background-color:#ffffff/.exec(html)![1],
+		});
+		const own = ' class="owlat-own-bg" ';
+		expect(cells(accordion())).toEqual({ header: own, content: own });
+		expect(cells(accordion({ darkTextColor: '#1e3a8a' }))).toEqual({ header: own, content: ' ' });
+		expect(cells(accordion({ darkBackgroundColor: '#1E293B' }))).toEqual({
+			header: own,
+			content: ' class="owlat-dark-bg owlat-dark-bg-1e293b" ',
+		});
+		const clear = { headerBackgroundColor: 'transparent', contentBackgroundColor: 'transparent' };
+		expect(accordion(clear)).not.toMatch(/class="[^"]*owlat-own-bg/);
+	});
+
+	it('keeps the label inside a progress bar white, unless its block has a dark text colour', () => {
+		const bar = (content: object) =>
+			renderEmailHtml([
+				{
+					id: 'bar',
+					type: 'progressBar',
+					content: { value: 50, showLabel: true, labelPosition: 'inside', ...content },
+				} as EditorBlock,
+			]);
+		expect(bar({})).toMatch(/class="owlat-own-bg"[^>]*><span/);
+		expect(bar({ darkTextColor: '#fde68a' })).not.toMatch(/class="[^"]*owlat-own-bg/);
+	});
+
+	it('lets coloured elements in text and raw HTML keep their colours', () => {
+		const attributes = (tag: string, options?: RenderOptions, content: object = {}) => {
+			const html = `${tag}x</p>`;
+			const [text, raw] = (['text', 'rawHtml'] as const).map((type) => {
+				const block = { id: type, type, content: { html, ...content } } as EditorBlock;
+				return /<p([^>]*)>x/.exec(renderEmailHtml([block], options))![1]!;
+			});
+			expect(/class="([^"]*)"/.exec(raw!)?.[1]).toBe(/class="([^"]*)"/.exec(text!)?.[1]);
+			return /class="([^"]*)"/.exec(raw!)?.[1];
+		};
+		const own = 'owlat-own-bg';
+		expect(attributes('<p style="background-color:#fef3c7">')).toBe(own);
+		expect(attributes('<p class="note" style="background:#fff">')).toBe(`${own} note`);
+		for (const value of [
+			'#ffffff !important',
+			'#ffffff none repeat scroll 0 0',
+			'url(https://example.com/red.png) no-repeat rgb(255, 255, 255)',
+			'linear-gradient(90deg, #ffffff, #000000)',
+		]) {
+			expect(attributes(`<p style="background:${value}">`), value).toBe(own);
+		}
+		const picture = 'background:url(https://example.com/red.png)';
+		expect(attributes(`<p style="${picture}">`)).toBeUndefined();
+		expect(attributes(`<p style="${picture};color:#ffffff">`)).toBe(own);
+		// Light text is the readable default on a dark surface.
+		expect(attributes('<p style="background:#1e3a8a">')).toBe(`${own} owlat-own-dark`);
+		expect(attributes('<p style="background:#1e3a8a;color:#fde68a">')).toBe(own);
+
+		for (const value of ['transparent', 'none', 'rgba(0,0,0,0.05)']) {
+			expect(attributes(`<p style="background:${value}">`)).toBeUndefined();
+		}
+		expect(attributes('<p style="color:#333333">')).toBeUndefined();
+		// The author's own dark colours were chosen for that background.
+		const light = '<p style="background-color:#fef3c7">';
+		expect(attributes(light, {}, { darkTextColor: '#111111' })).toBeUndefined();
+		const customCss = '@media (prefers-color-scheme:dark){p{background:#222!important}}';
+		expect(attributes(light, { customCss })).toBeUndefined();
+	});
+
+	it('names the links that take the dark link colour in Outlook.com', () => {
+		const link = (label: string, style = '') =>
+			`<a href="https://example.com"${style && ` style="${style}"`}>${label}</a>`;
+		const html = renderEmailHtml([
+			buttonBlock,
+			{
+				id: 'raw',
+				type: 'rawHtml',
+				content: {
+					html:
+						`<table><tr><td>${link('plain')}</td><td bgcolor="#dc2626"><table><tr><td>` +
+						`${link('nested', 'color:#ffffff')}</td></tr></table>${link('after')}</td></tr></table>` +
+						`${link('filled', 'background:#dc2626;color:#ffffff')}` +
+						`<span style="background-color:#ffff00">${link('highlighted')}</span>` +
+						`<a class="author" href="https://example.com">classed</a>`,
+				},
+			} as EditorBlock,
+			{
+				id: 'menu',
+				type: 'menu',
+				content: { align: 'left', items: [{ label: 'menu', url: 'https://example.com' }] },
+			} as EditorBlock,
 		]);
+		expect(selectorsSetting(html, 'color:#93c5fd!important', [])).toEqual([
+			'[data-ogsc] .owlat-link',
+		]);
+		const named = [...html.matchAll(/<a [^>]*class="([^"]*)"[^>]*>([^<]*)/g)]
+			.filter(([, classes]) => classes!.split(' ').includes('owlat-link'))
+			.map(([, , label]) => label);
+		expect(named).toEqual(['plain', 'classed', 'menu']);
 	});
 
 	it('repeats the dark text rules with bare :not() for engines without :where()', () => {

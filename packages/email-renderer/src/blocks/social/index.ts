@@ -125,11 +125,12 @@ export const renderSocialContent = (
 
 		if (!showLabels) {
 			// The row has a font size of 0, which would hide a blocked image's alt
-			// text, so the image sets its own text style.
-			const altStyle = `;font-size:${altFontSize(name, iconSize)}px;line-height:1.2;word-break:break-word;font-family:${fontFamily};color:${color}`;
+			// text, so the image sets its own text style. The colour comes from the
+			// link, which the dark styles recolour.
+			const altStyle = `;font-size:${altFontSize(name, iconSize)}px;line-height:1.2;word-break:break-word;font-family:${fontFamily}`;
 			return {
 				cells: '',
-				html: anchor('text-decoration:none', image(escapeAttr(name), altStyle)),
+				html: anchor(`color:${color};text-decoration:none`, image(escapeAttr(name), altStyle)),
 				width: iconSize,
 			};
 		}

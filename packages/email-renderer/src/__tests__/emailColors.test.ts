@@ -183,7 +183,7 @@ describe('a see-through colour', () => {
 			'<p style="background-color:#123456;background-color:rgba(1,2,3,0.5);color:rgba(0,0,0,.5)">x</p>';
 		const html = render(rawHtml(pasted));
 		expect(html).toContain(
-			'<p style="background-color:#123456;background-color:rgba(1,2,3,0.5);color:#091a2b;color:rgba(0,0,0,0.5)">'
+			'<p style="background-color:#123456;background-color:rgba(1,2,3,0.5);color:#091a2b;color:rgba(0,0,0,0.5)"'
 		);
 	});
 
@@ -209,7 +209,7 @@ describe('a see-through colour', () => {
 	it('is hex in a bgcolor attribute, and none when nothing is painted', () => {
 		const table = (color: string) =>
 			render(rawHtml(`<table><tr><td bgcolor="${color}">x</td></tr></table>`));
-		expect(table('rgba(0,0,0,0.5)')).toContain('<td bgcolor="#808080">');
+		expect(table('rgba(0,0,0,0.5)')).toContain('<td bgcolor="#808080"');
 		expect(table('transparent')).toContain('<td>x');
 	});
 

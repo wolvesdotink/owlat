@@ -20,7 +20,7 @@ import type { RenderContext } from '../../types';
 import { escapeHtml, escapeAttr, escapeCss } from '../../sanitize';
 import { stripHtml } from '../../helpers/text';
 import { px } from '../../helpers/padding';
-import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
+import { ownBackground } from '../../helpers/table';
 import {
 	checkShape,
 	isString,
@@ -72,10 +72,6 @@ const classAttr = (classes: readonly (string | false | undefined)[]): string => 
 	const present = classes.filter(Boolean);
 	return present.length > 0 ? ` class="${present.join(' ')}"` : '';
 };
-
-/** Whether a cell with this background keeps it, and so its text colour, in dark mode. */
-const ownBackground = (color: string | undefined): string | false =>
-	!!color && color !== 'transparent' && OWN_BACKGROUND_CLASS;
 
 /**
  * The grid column each cell starts in. A cell's position in its row is not its
@@ -136,8 +132,9 @@ export const renderTableContent = (content: TableBlockContent, ctx?: RenderConte
 	const headerStyle = (colIdx: number) =>
 		`${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};background-color:${headerBg};color:${headerColor};font-family:inherit;font-weight:700`;
 
+	// The dark styles recolour a span, but no caption.
 	const captionHtml = content.captionText
-		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666">${escapeHtml(content.captionText)}</caption>`
+		? `<caption style="text-align:left;caption-side:top;padding:0 0 8px 0;font-family:inherit;font-size:14px;color:#666"><span>${escapeHtml(content.captionText)}</span></caption>`
 		: '';
 
 	let colgroupHtml = '';

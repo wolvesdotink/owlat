@@ -4,8 +4,12 @@
  */
 import { onTestFinished } from 'vitest';
 import { renderEmailHtml, type RenderOptions, type TargetClient } from '@owlat/email-renderer';
-import { simulateEmailClient } from '@owlat/email-renderer/client-simulation';
+import {
+	simulateEmailClient,
+	type ClientSimulationOptions,
+} from '@owlat/email-renderer/client-simulation';
 import type { EditorBlock } from '@owlat/shared';
+import { composite, contrastRatio, parseCssColor, WHITE, type Rgba } from '@owlat/shared/cssColor';
 import { nextEvent } from './events';
 
 /** Percentages and collapsed borders do not land on whole pixels. */
@@ -98,16 +102,54 @@ export function unusedWidth(page: Document, selector: string): number {
 	return Math.round(contentBox(boxAround(el)!).width - el.getBoundingClientRect().width);
 }
 
+/** The solid colour behind the text in `el`. */
+const colorBehind = (el: Element): Rgba => {
+	const layers: Rgba[] = [];
+	for (let at: Element | null = el; at; at = at.parentElement) {
+		const layer = parseCssColor(getComputedStyle(at).backgroundColor);
+		if (!layer) throw new Error(`Unknown background of ${describeElement(at)}`);
+		layers.push(layer);
+		if (layer.a === 1) break;
+	}
+	return layers.reduceRight((under, layer) => composite(layer, under), WHITE);
+};
+
+/** Zero-width characters fill cells that hold no text. */
+const isText = (text: string): boolean => /[^\s\u200b-\u200d\ufeff]/.test(text);
+
+/**
+ * The colour contrast of every text in the email, and of the text shown for
+ * each blocked picture, in document order. Text a reader has to unfold counts.
+ */
+export function textContrasts(page: Document): { text: string; color: string; ratio: number }[] {
+	const found: { text: string; color: string; ratio: number }[] = [];
+	const nodes = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+	while (nodes.nextNode()) {
+		const node = nodes.currentNode;
+		const isElement = node instanceof page.defaultView!.Element;
+		const text = (isElement ? node.getAttribute('alt') : node.nodeValue)?.trim() ?? '';
+		if (!isText(text)) continue;
+		const el = isElement ? node : node.parentElement!;
+		const { color } = getComputedStyle(el);
+		const ink = parseCssColor(color);
+		if (!ink) throw new Error(`Unknown text colour of ${describeElement(el)}`);
+		const behind = colorBehind(el);
+		found.push({ text, color, ratio: contrastRatio(composite(ink, behind), behind) });
+	}
+	return found;
+}
+
 /** The email as `client` shows it in a window of `width` px. */
 export async function showEmail(
 	blocks: EditorBlock[],
 	client: TargetClient,
 	width: number,
-	options?: RenderOptions
+	options?: RenderOptions,
+	simulation?: ClientSimulationOptions
 ): Promise<Document> {
 	const frame = document.createElement('iframe');
 	frame.style.cssText = `display:block;border:0;width:${width}px;height:800px`;
-	frame.srcdoc = simulateEmailClient(renderEmailHtml(blocks, options), client).html;
+	frame.srcdoc = simulateEmailClient(renderEmailHtml(blocks, options), client, simulation).html;
 	const loaded = nextEvent(frame, 'load');
 	document.body.append(frame);
 	onTestFinished(() => frame.remove());

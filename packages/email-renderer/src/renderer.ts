@@ -12,6 +12,7 @@ import { renderBlock, renderBlockInFrame } from './blocks';
 import { getFragmentStyles } from './styles';
 import { applyThemeDefaults } from './blocks/_theme';
 import { withEmailColors, writeEmailColors } from './helpers/emailColors';
+import { markLinks } from './helpers/linkTransform';
 import { inlineCss } from './inliner';
 import { minifyHtml } from './minify';
 import { escapeJsonValue } from './sanitize';
@@ -320,7 +321,7 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 		}
 	}
 
-	let html = wrapDocument(bodyContent, ctx);
+	let html = wrapDocument(markLinks(bodyContent), ctx);
 
 	// CSS inlining pass: inline computed styles onto elements for Gmail/Yahoo compatibility
 	const shouldInline = options?.inlineCss !== false; // default: true

@@ -28,6 +28,13 @@ export { getColumnWidths };
  */
 export const OWN_BACKGROUND_CLASS = 'owlat-own-bg';
 
+/** The class of a cell with this background, if it keeps it, and so its text colour, in dark mode. */
+export const ownBackground = (color: string | undefined): string | false =>
+	!!color && color !== 'transparent' && OWN_BACKGROUND_CLASS;
+
+/** Next to `OWN_BACKGROUND_CLASS`: text without a colour of its own is light on it. */
+export const OWN_DARK_BACKGROUND_CLASS = 'owlat-own-dark';
+
 const HIDE_ON_MOBILE_CLASS = 'owlat-hide-mobile';
 
 const hidesOnMobile = (content: EditorBlock['content']): boolean =>
@@ -53,26 +60,47 @@ export const wrapMobileOnly = (html: string): string =>
 		`${MOBILE_ONLY_OPEN} style="display:none;max-height:0;overflow:hidden">${html}</div>`
 	);
 
+/** The classes that give an element one of its block's own dark colours. */
+const darkColorClasses = (
+	kind: 'background' | 'text',
+	color: string,
+	ctx: RenderContext
+): string[] => {
+	const variableClass = kind === 'background' ? 'owlat-dark-bg' : 'owlat-dark-text';
+	const literal = blockDarkColor(kind, color);
+	if (!literal) return [variableClass];
+	if (!ctx.darkColorRules.includes(literal.rules)) ctx.darkColorRules.push(literal.rules);
+	return [variableClass, literal.className];
+};
+
+/**
+ * The class attribute of a cell that covers a root block's section with
+ * `background`. The block's dark background would stay hidden under
+ * the cell, so the cell takes it too. A dark text colour alone was chosen for
+ * the background the cell has.
+ */
+export const coveringCellClass = (
+	content: CommonBlockProperties,
+	background: string,
+	ctx: RenderContext
+): string => {
+	if (content.darkBackgroundColor) {
+		return ` class="${darkColorClasses('background', content.darkBackgroundColor, ctx).join(' ')}"`;
+	}
+	const own = !content.darkTextColor && ownBackground(background);
+	return own ? ` class="${own}"` : '';
+};
+
 /**
  * Get CSS classes for responsive visibility, dark mode overrides, and custom CSS class.
  */
 const getBlockClasses = (block: EditorBlock, ctx: RenderContext): string[] => {
 	const c = block.content as CommonBlockProperties;
 	const classes = hidesOnMobile(block.content) ? [HIDE_ON_MOBILE_CLASS] : [];
-	const addDarkColor = (kind: 'background' | 'text', color: string): void => {
-		const literal = blockDarkColor(kind, color);
-		if (!literal) return;
-		classes.push(literal.className);
-		if (!ctx.darkColorRules.includes(literal.rules)) ctx.darkColorRules.push(literal.rules);
-	};
 	if (c.darkBackgroundColor) {
-		classes.push('owlat-dark-bg');
-		addDarkColor('background', c.darkBackgroundColor);
+		classes.push(...darkColorClasses('background', c.darkBackgroundColor, ctx));
 	}
-	if (c.darkTextColor) {
-		classes.push('owlat-dark-text');
-		addDarkColor('text', c.darkTextColor);
-	}
+	if (c.darkTextColor) classes.push(...darkColorClasses('text', c.darkTextColor, ctx));
 	if (c.cssClass && typeof c.cssClass === 'string') {
 		classes.push(escapeAttr(c.cssClass));
 	}

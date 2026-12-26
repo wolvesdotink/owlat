@@ -9,7 +9,7 @@
 
 import { fullSupport } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
-import { sanitizeRawHtml } from '../../sanitize';
+import { renderAuthorHtml } from '../../helpers/authorHtml';
 import { stripHtml } from '../../helpers/text';
 import { checkShape, isString } from '../../helpers/validation';
 import { describeRemovedMarkup } from './removedMarkup';
@@ -18,8 +18,8 @@ export const rawHtmlModule: BlockModule<'rawHtml'> = {
 	type: 'rawHtml',
 	placements: ['root'] as readonly Placement[],
 
-	html({ content }) {
-		return sanitizeRawHtml(content.html || '');
+	html({ content, ctx }) {
+		return renderAuthorHtml(content, ctx);
 	},
 
 	plaintext({ content }) {

@@ -12,7 +12,8 @@ import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
 import { stripHtml, extractLinks, underlineHeading } from '../../helpers/text';
-import { escapeCss, sanitizeRawHtml } from '../../sanitize';
+import { renderAuthorHtml } from '../../helpers/authorHtml';
+import { escapeCss } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
 import { wrapNestedItem } from '../../helpers/table';
@@ -176,12 +177,7 @@ export const textModule: BlockModule<'text'> = {
 	},
 
 	html({ block, content, ctx, placement }) {
-		// Rich-text `html` is author-supplied (contenteditable output or direct
-		// SDK/API writes) and is emitted verbatim into outbound email HTML and
-		// the in-app non-sandboxed editor canvas. Run it through the same
-		// allowlist sanitiser as the rawHtml block so event-handler attributes
-		// (onerror=…) and <script>/<iframe> are stripped at the render boundary.
-		const sanitizedHtml = sanitizeRawHtml(content.html || '');
+		const sanitizedHtml = renderAuthorHtml(content, ctx);
 		// Custom CSS that sets margins keeps the say, which an inline style would take.
 		const html = /\bmargin/i.test(ctx.customCss) ? sanitizedHtml : withTextMargins(sanitizedHtml);
 		const sanitized = {
