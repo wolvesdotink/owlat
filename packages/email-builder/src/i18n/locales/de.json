@@ -522,10 +522,6 @@
 				"text": "Text",
 				"layout": "Layout"
 			},
-			"backgroundColor": "Hintergrundfarbe der E-Mail",
-			"background": "Hintergrund",
-			"emailBackground": "Hintergrund der E-Mail",
-			"emailBackgroundField": "Hintergrund der E-Mail",
 			"blocks": "Blöcke der E-Mail",
 			"detachBlock": "{block} lösen",
 			"linkedBlock": "verknüpften Block",

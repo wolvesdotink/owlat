@@ -16,7 +16,6 @@ import DragHandle from './DragHandle.vue';
 import BlockPlaceholder from './BlockPlaceholder.vue';
 import BlockInsertPoint from './BlockInsertPoint.vue';
 import InlineTextEditor from './InlineTextEditor.vue';
-import CanvasBackgroundPicker from './CanvasBackgroundPicker.vue';
 import CanvasEmptyState from './CanvasEmptyState.vue';
 import { useDraggable } from 'vue-draggable-plus';
 import { LinkIcon } from '@coolicons/vue';
@@ -39,15 +38,12 @@ const props = defineProps<{
 	selectedBlockId: string | null;
 	selectedNestedItemId?: string | null;
 	theme: Required<EmailTheme>;
-	backgroundColor?: string;
 	inlineEditBlockId?: string | null;
 	variables?: Variable[];
 	/** Restrict the insertable palette to this allowlist (EmailBuilderConfig.blockTypes). Undefined = all. */
 	blockTypes?: BlockType[];
 	/** The canvas takes pasted images; otherwise they are left to the host. */
 	acceptsImagePaste?: boolean;
-	/** Leave out the background colour picker. */
-	hideBackgroundPicker?: boolean;
 	/** Other people on root blocks, keyed by block id (co-editing). */
 	remoteMarks?: Record<string, RemoteMark>;
 }>();
@@ -70,7 +66,6 @@ const emit = defineEmits<{
 	(e: 'open-link-dialog', blockId: string): void;
 	(e: 'paste-image', file: File): void;
 	(e: 'paste-rich-content', html: string): void;
-	(e: 'update:backgroundColor', value: string): void;
 }>();
 
 // The sheet's side padding (`px-10`) and a Block's border (`border-2`) lie
@@ -291,13 +286,8 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 		>
 			<div
 				class="relative rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.08)] px-10 py-6"
-				:style="{ backgroundColor: backgroundColor || '#ffffff' }"
+				:style="{ backgroundColor: theme.backgroundColor || '#ffffff' }"
 			>
-				<CanvasBackgroundPicker
-					v-if="!hideBackgroundPicker"
-					:color="backgroundColor"
-					@update="emit('update:backgroundColor', $event)"
-				/>
 				<!-- Its own surface: on a dark email background the subject went dark on dark. -->
 				<div
 					v-if="$slots['subject-fields']"

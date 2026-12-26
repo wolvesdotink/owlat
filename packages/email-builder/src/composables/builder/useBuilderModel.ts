@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue';
 import { normalizeBlockTreeIds } from '@owlat/shared/blockTree';
-import type { EditorBlock, EmailBuilderConfig } from '../../types';
+import type { EditorBlock } from '../../types';
 import { useBlockTreeVersion } from '../useBlockTreeVersion';
 
 /** The EmailBuilder props the editing state syncs with. */
@@ -8,8 +8,6 @@ interface BuilderModelProps {
 	blocks: EditorBlock[];
 	subject: string;
 	name: string;
-	backgroundColor?: string;
-	config?: EmailBuilderConfig;
 }
 
 /** The EmailBuilder `update:*` events the editing state emits. */
@@ -17,7 +15,6 @@ interface BuilderModelEmit {
 	(e: 'update:blocks', value: EditorBlock[]): void;
 	(e: 'update:subject', value: string): void;
 	(e: 'update:name', value: string): void;
-	(e: 'update:backgroundColor', value: string): void;
 }
 
 /**
@@ -34,8 +31,8 @@ export function canvasBlocksOf(blocks: readonly EditorBlock[]): EditorBlock[] {
 }
 
 /**
- * The builder's local editing state (blocks, name, subject, background), kept
- * in sync with its v-model props both ways.
+ * The builder's local editing state (blocks, name, subject), kept in sync with
+ * its v-model props both ways.
  */
 export function useBuilderModel(props: BuilderModelProps, emit: BuilderModelEmit) {
 	// ---------------------------------------------------------------------------
@@ -44,7 +41,6 @@ export function useBuilderModel(props: BuilderModelProps, emit: BuilderModelEmit
 	const canvasBlocks = ref<EditorBlock[]>([]);
 	const formName = ref('');
 	const formSubject = ref('');
-	const emailBackgroundColor = ref('#ffffff');
 
 	// Sync props → local
 	let lastEmittedBlocks: EditorBlock[] | null = null;
@@ -79,16 +75,6 @@ export function useBuilderModel(props: BuilderModelProps, emit: BuilderModelEmit
 		},
 		{ immediate: true }
 	);
-	// Seed the background from an explicit page-supplied value, else the org theme's
-	// configured background — otherwise the hardcoded white default masked the org
-	// theme background in both the editor preview and the test-send.
-	watch(
-		() => props.backgroundColor ?? props.config?.theme?.backgroundColor,
-		(v) => {
-			if (v && v !== emailBackgroundColor.value) emailBackgroundColor.value = v;
-		},
-		{ immediate: true }
-	);
 
 	// One counter for every change to the block tree; everything below that
 	// follows the canvas watches it instead of deep-watching the blocks.
@@ -105,7 +91,6 @@ export function useBuilderModel(props: BuilderModelProps, emit: BuilderModelEmit
 	);
 	watch(formSubject, (v) => emit('update:subject', v));
 	watch(formName, (v) => emit('update:name', v));
-	watch(emailBackgroundColor, (v) => emit('update:backgroundColor', v));
 
-	return { canvasBlocks, formName, formSubject, emailBackgroundColor, blocksVersion, bumpBlocks };
+	return { canvasBlocks, formName, formSubject, blocksVersion, bumpBlocks };
 }

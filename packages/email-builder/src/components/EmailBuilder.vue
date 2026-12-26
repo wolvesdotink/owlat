@@ -52,7 +52,6 @@ const {
 	canvasBlocks,
 	formName,
 	formSubject,
-	emailBackgroundColor,
 	theme,
 	showDataVariables,
 	showVariableDialog,
@@ -245,12 +244,10 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 				:selected-block-id="selectedBlockId"
 				:selected-nested-item-id="selectedNestedItemId"
 				:theme="theme"
-				:background-color="emailBackgroundColor"
 				:inline-edit-block-id="inlineEditBlockId"
 				:variables="variables"
 				:block-types="allowedBlockTypes"
 				:accepts-image-paste="acceptsImagePaste"
-				:hide-background-picker="isCompose"
 				:remote-marks="remoteMarks"
 				@update:blocks="canvasBlocks = $event"
 				@select="selectRoot"
@@ -266,7 +263,6 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 				@paste-image="handlePasteImage"
 				@paste-rich-content="handlePasteRichContent"
 				@insert-block-at="handleInsertBlockAt"
-				@update:background-color="emailBackgroundColor = $event"
 			>
 				<!-- Subject fields slot -->
 				<template v-if="!isCompose" #subject-fields>

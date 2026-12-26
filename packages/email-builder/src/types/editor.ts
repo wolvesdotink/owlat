@@ -51,8 +51,7 @@ export interface EmailBuilderConfig {
 	 * Editor mode: 'email' for full email templates, 'block' for saved blocks,
 	 * 'compose' for the body of a message whose composer owns the subject, saving,
 	 * leaving and sending. 'compose' leaves out the controls only a page can
-	 * answer (back, name, save, focus mode, send test) and the canvas colour,
-	 * which a message does not store.
+	 * answer (back, name, save, focus mode, send test).
 	 */
 	mode?: EmailBuilderMode;
 	/**
@@ -117,8 +116,6 @@ export interface EmailBuilderProps {
 	subject: string;
 	/** Email/template name (v-model:name) */
 	name: string;
-	/** Email body background color (v-model:backgroundColor) */
-	backgroundColor?: string;
 	/** Available variables for personalization */
 	variables: Variable[];
 	/** Configuration options */
@@ -164,7 +161,6 @@ export interface EmailBuilderEmits {
 	(e: 'update:blocks', value: EditorBlock[]): void;
 	(e: 'update:subject', value: string): void;
 	(e: 'update:name', value: string): void;
-	(e: 'update:backgroundColor', value: string): void;
 	(e: 'save'): void;
 	(e: 'back'): void;
 	(e: 'create-variable', variable: CreatedVariable): void;
