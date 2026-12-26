@@ -585,6 +585,8 @@ describe('delivery.nonCampaignIntake.intake — Auto-Submitted stamping', () => 
 		expect(envelopeInput?.['emailPurpose']).toBe('marketing');
 		expect(envelopeInput?.['messageType']).toBe('automation');
 		expect(envelopeInput?.['autoSubmittedType']).toBeUndefined();
+		// The step filled in the contact's values: the worker must not read markers.
+		expect(envelopeInput?.['isComposed']).toBe(true);
 	});
 
 	it('threads the site URL and the one-click flag onto an automation envelope, for the footer', async () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	computed,
+	inject,
 	ref,
 	shallowRef,
 	watch,
@@ -15,6 +16,12 @@ import { getSchema } from '../../schema';
 import { editorModuleFor } from '../../blocks';
 import type { BlockAttributeSchema, PropertyGroup as PropertyGroupType } from '../../schema/types';
 import { getToolbarFields } from '../../schema/toolbar';
+import { conditionGroup } from '../../schema/definitions/_shared';
+import {
+	CONDITION_CONTEXT_KEY,
+	conditionOf,
+	type ProvidedConditionContext,
+} from '../../utils/blockCondition';
 import { useToolbarPosition } from '../../composables/useToolbarPosition';
 import { getByPath } from '../../utils/propertyPath';
 import type { TextFormat } from '../../utils/textCommands';
@@ -75,7 +82,7 @@ const TAB_DEFS: TabDef[] = [
 	{
 		id: 'more',
 		icon: Slider1Icon,
-		match: ['Dark Mode', 'Responsive', 'Advanced', 'Dark', 'Mobile'],
+		match: ['Dark Mode', 'Responsive', 'Advanced', 'Dark', 'Mobile', 'Show Only If'],
 	},
 ];
 
@@ -134,16 +141,24 @@ const { positionStyles } = useToolbarPosition({
 // ---------------------------------------------------------------------------
 
 const schema = computed<BlockAttributeSchema | undefined>(() => getSchema(props.block.type));
-
 const isContainerType = computed(() => !!editorModuleFor(props.block.type)?.childrenView);
 
 const toolbarFields = computed(() => getToolbarFields(props.schema));
 
+// A condition no send decides here is still listed, so it can be removed.
+const conditions = inject<ProvidedConditionContext | undefined>(CONDITION_CONTEXT_KEY, undefined);
+const groups = computed<PropertyGroupType[]>(() => {
+	const condition = conditionOf(props.block);
+	const own = (schema.value?.groups ?? []).map((group) => ({ ...group, collapsed: false }));
+	return condition || conditions?.value.isHonoured(props.block.id)
+		? [...own, { ...conditionGroup, collapsed: !condition }]
+		: own;
+});
+
 /** Map of tabId → groups for the current block schema */
 const groupsByTab = computed(() => {
 	const map = new Map<string, PropertyGroupType[]>();
-	if (!schema.value) return map;
-	for (const group of schema.value.groups) {
+	for (const group of groups.value) {
 		const tabId = categoriseGroup(group);
 		if (!map.has(tabId)) map.set(tabId, []);
 		map.get(tabId)!.push(group);
@@ -176,9 +191,7 @@ const activeCategoryLabel = computed(() => {
 		: t('builder.toolbar.settings');
 });
 
-// ---------------------------------------------------------------------------
 // Sub-popover state
-// ---------------------------------------------------------------------------
 
 const activeCategory = ref<string | null>(null);
 
@@ -461,7 +474,7 @@ onUnmounted(() => {
 				<PropertyGroup
 					v-for="group in activeGroups"
 					:key="group.label"
-					:group="{ ...group, collapsed: false }"
+					:group="group"
 					:block="block"
 					:theme="theme"
 					:variables="variables"

@@ -24,12 +24,10 @@ export function composeTransactional(input: TransactionalComposeInput): Composer
 	// The stored body carries the email's conditions and repeats as regions;
 	// they resolve against this request's data, as its intake checked them,
 	// before its tokens are filled.
-	const html = personalizeBody(
-		input.template.htmlContent,
-		withUnsubscribeLink(vars, input.unsubscribeUrl),
-		{ escape: 'html' },
-		vars
-	);
+	const bodyVars = withUnsubscribeLink(vars, input.unsubscribeUrl);
+	const html = input.isComposed
+		? personalize(input.template.htmlContent, bodyVars, { escape: 'html' })
+		: personalizeBody(input.template.htmlContent, bodyVars, { escape: 'html' }, vars);
 
 	// Gmail FBL: the stream token keeps transactional and automation spam
 	// complaints in Postmaster buckets of their own, apart from `campaign` sends.

@@ -8,6 +8,7 @@
  * hand every member a live, unauthenticated view of shared email content.
  */
 
+import { CONDITION_REGION_END, conditionRegionStart } from '@owlat/shared/sendRegions';
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
@@ -121,7 +122,8 @@ describe('share link endpoints', () => {
 		return await t.run((ctx) =>
 			ctx.db.insert('emailTemplates', {
 				...createTestEmailTemplate(),
-				htmlContent: '<p>shared</p>',
+				// A conditional Block as it is stored: the share shows it, without markers.
+				htmlContent: `${conditionRegionStart({ variable: 'firstName', operator: 'exists' })}<p>shared</p>${CONDITION_REGION_END}`,
 			})
 		);
 	}

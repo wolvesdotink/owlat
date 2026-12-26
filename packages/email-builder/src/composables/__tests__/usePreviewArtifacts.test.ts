@@ -98,19 +98,16 @@ describe('usePreview — work per generation', () => {
 		expect(preview.plainTextSource.value).toBe('Hi {{firstName}}, welcome');
 	});
 
-	it.each([
-		['personalization', 'Always'],
-		['data', 'Always\n\nHi {{firstName}}'],
-	] as const)(
+	it.each(['personalization', 'data'] as const)(
 		'starts a manual text (%s) without what a preview value decided',
-		(variableType, source) => {
+		(variableType) => {
 			const greeting = textBlock('b', 'Hi {{firstName}}');
 			greeting.content.condition = { variable: 'firstName', operator: 'exists' };
 			const { preview } = setup([textBlock('a', 'Always'), greeting], variableType);
 			preview.togglePreviewMode();
 
 			expect(preview.plainText.value).toBe('Always\n\nHi Jane');
-			expect(preview.plainTextSource.value).toBe(source);
+			expect(preview.plainTextSource.value).toBe('Always\n\nHi {{firstName}}');
 		}
 	);
 

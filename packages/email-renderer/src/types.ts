@@ -58,7 +58,7 @@ export interface RenderOptions {
 	 * Leave each Block's condition and repeat for the send to resolve: the Block
 	 * is rendered once, between region markers (`@owlat/shared/sendRegions`),
 	 * instead of being dropped or repeated here. Only HTML that a send personalizes
-	 * per request sets it (a transactional email's stored body); `variableValues`
+	 * per recipient sets it (the body an email stores); `variableValues`
 	 * is then ignored for conditions and repeats.
 	 */
 	sendTimeBlockLogic?: boolean;

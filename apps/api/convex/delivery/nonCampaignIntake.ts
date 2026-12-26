@@ -369,6 +369,7 @@ export const intake = internalMutation({
 						htmlContent: args.html,
 						...(args.text !== undefined ? { plainTextContent: args.text } : {}),
 					},
+					isComposed: true,
 					// RFC 3834: an agent 1:1 reply IS an automatic reply to a
 					// specific inbound message, so it stamps
 					// `Auto-Submitted: auto-replied`. Automation steps are not a

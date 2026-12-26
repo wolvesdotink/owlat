@@ -1,8 +1,8 @@
 /**
  * Block conditions and repeats that a send resolves.
  *
- * A transactional email is rendered once, when it is saved, without the data a
- * send will carry. So the renderer leaves each conditional or repeated Block in
+ * An email is rendered once, when it is saved, without the recipient or the
+ * data a send will carry. So the renderer leaves each conditional or repeated Block in
  * the stored HTML and plain text between two markers, and every send keeps,
  * drops or repeats that region against its own variables before it fills the
  * `{{tokens}}`. The stored body therefore holds every branch: the content scan
@@ -102,6 +102,13 @@ export function evaluateBlockCondition(
 			return true;
 	}
 }
+
+/**
+ * What a campaign or an automation knows about its recipient, and so what a
+ * condition in one can ask about. A contact's own properties are not among the
+ * values these sends carry.
+ */
+export const CONTACT_CONDITION_VARIABLES: readonly string[] = ['email', 'firstName', 'lastName'];
 
 /** Most entries one repeated region renders, whatever its own `maxItems` says. */
 export const MAX_REPEAT_ITEMS = 500;

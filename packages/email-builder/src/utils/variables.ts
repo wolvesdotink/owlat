@@ -49,6 +49,11 @@ const SAMPLE_VALUES: Record<string, string> = {
 	phonenumber: '+1 555 0100',
 };
 
+const sampleKey = (key: string): string => key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+
+/** What a preview writes for a common contact field nobody gave a value for. */
+export const sampleValue = (key: string): string | undefined => SAMPLE_VALUES[sampleKey(key)];
+
 /** `first_name` / `firstName` → "First name" */
 function humanizeVariableKey(key: string): string {
 	const words = key
@@ -125,11 +130,7 @@ export function fillPreviewVariables(
 			// which is the whole difference between this and the send-time pass.
 			const value = String(
 				texts?.get(key) ??
-					(values[key] ||
-						(fallback ??
-							SAMPLE_VALUES[key.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()] ??
-							labels[key] ??
-							humanizeVariableKey(key)))
+					(values[key] || (fallback ?? sampleValue(key) ?? labels[key] ?? humanizeVariableKey(key)))
 			);
 			return encode ? encode(value, token) : value;
 		},

@@ -12,6 +12,7 @@ import type {
 import type { ParentContext } from './types';
 import DocumentBlock from './DocumentBlock.vue';
 import RemoteBlockMark from './RemoteBlockMark.vue';
+import BlockConditionBadge from './BlockConditionBadge.vue';
 import DragHandle from './DragHandle.vue';
 import BlockPlaceholder from './BlockPlaceholder.vue';
 import BlockInsertPoint from './BlockInsertPoint.vue';
@@ -20,6 +21,7 @@ import CanvasEmptyState from './CanvasEmptyState.vue';
 import { useDraggable } from 'vue-draggable-plus';
 import { LinkIcon } from '@coolicons/vue';
 import { blockAccessibleLabel } from '../../utils/blockLabel';
+import { conditionOf, describeCondition } from '../../utils/blockCondition';
 import { getBlock } from '../../registry';
 import { routeCanvasPaste } from '../../utils/canvasPaste';
 import { isEditableTarget, nextListboxIndex } from '../../utils/canvasListboxNav';
@@ -67,6 +69,18 @@ const emit = defineEmits<{
 	(e: 'paste-image', file: File): void;
 	(e: 'paste-rich-content', html: string): void;
 }>();
+
+/** The Block's condition as a sentence; empty when everyone sees the Block. */
+function conditionText(block: EditorBlock): string {
+	const condition = conditionOf(block);
+	return condition ? describeCondition(condition, props.variables ?? [], t) : '';
+}
+
+function blockName(block: EditorBlock): string {
+	return [blockAccessibleLabel(block, { t, label }), conditionText(block)]
+		.filter(Boolean)
+		.join('. ');
+}
 
 // The sheet's side padding (`px-10`) and a Block's border (`border-2`) lie
 // outside the email's width, so a Block has as much room as in the email and
@@ -320,7 +334,7 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 							:ref="(el) => setBlockRef(block.id, el as HTMLElement)"
 							role="group"
 							:aria-current="selectedBlockId === block.id ? 'true' : undefined"
-							:aria-label="blockAccessibleLabel(block, { t, label })"
+							:aria-label="blockName(block)"
 							:tabindex="blockTabIndex(block.id)"
 							:class="[
 								'relative group/block transition-[border-color,box-shadow] duration-(--motion-moderate) rounded-md eb-canvas-block',
@@ -353,6 +367,8 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 							/>
 
 							<RemoteBlockMark v-if="remoteMarks?.[block.id]" :mark="remoteMarks[block.id]!" />
+
+							<BlockConditionBadge v-if="conditionOf(block)" :text="conditionText(block)" />
 
 							<!-- Block type label -->
 							<div

@@ -106,6 +106,7 @@ export async function queueTestSend(
 					htmlContent: args.html,
 					...(args.text !== undefined ? { plainTextContent: args.text } : {}),
 				},
+				isComposed: true,
 				...(args.headers !== undefined ? { headers: args.headers } : {}),
 			},
 		}

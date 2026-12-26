@@ -35,6 +35,13 @@ const CHECKS: PresendCheck[] = [
 		],
 	},
 	{
+		id: 'conditions',
+		category: 'content',
+		status: 'warning',
+		summary: `${KEY}.conditions.canBeEmpty`,
+		items: [],
+	},
+	{
 		id: 'screening',
 		category: 'content',
 		status: 'pending',

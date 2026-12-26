@@ -17,7 +17,7 @@
  * language-suffix `(${lang})` indicator alongside.
  */
 
-import { personalize, withUnsubscribeLink } from '../personalization';
+import { personalize, personalizeBody, withUnsubscribeLink } from '../personalization';
 import type { TransformConfig } from '../transform';
 import type { ComposerOutput, TestComposeInput } from '../types';
 
@@ -25,10 +25,11 @@ export function composeTest(input: TestComposeInput): ComposerOutput {
 	const subject = personalize(input.template.subject, input.sampleContact, {
 		escape: 'header',
 	});
-	const html = personalize(
+	const html = personalizeBody(
 		input.template.htmlContent,
 		withUnsubscribeLink(input.sampleContact, input.footer?.unsubscribeUrl),
-		{ escape: 'html' }
+		{ escape: 'html' },
+		input.sampleContact
 	);
 
 	const headers: Record<string, string> = {};

@@ -99,6 +99,15 @@ export const webhookTables = {
 		// The delivery reconciler range-scans overdue pending/retrying rows.
 		.index('by_status_and_recover_after', ['status', 'recoverAfter']),
 
+	// One per deleted webhook whose delivery logs did not fit in the deleting
+	// transaction. Deleted after the last of them (`webhooks/deletion.ts`).
+	webhookDeletionJobs: defineTable({
+		// The id of a webhook that no longer exists.
+		webhookId: v.id('webhooks'),
+		createdAt: v.number(),
+		updatedAt: v.number(),
+	}).index('by_updated_at', ['updatedAt']),
+
 	// Webhook Payloads - raw webhook payloads for audit and dispute resolution
 	webhookPayloads: defineTable({
 		// Wire identifier of the route that accepted the request: an
