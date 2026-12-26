@@ -292,7 +292,8 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 			lower.includes('accountsuspended') ||
 			lower.includes('signaturedoesnotmatch') ||
 			lower.includes('invalidclienttokenid') ||
-			lower.includes('unrecognizedclient')
+			lower.includes('unrecognizedclient') ||
+			lower.includes('accessdenied')
 		) {
 			return EmailErrorCode.AUTH_FAILED;
 		}

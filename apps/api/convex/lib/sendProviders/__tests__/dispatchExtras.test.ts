@@ -103,9 +103,7 @@ function legacyExtras(providerKind: SendProviderKind, input: DispatchExtrasInput
 				messageType: input.messageType,
 				deliveryDomain: input.deliveryDomain,
 				routingLease: input.routingLease,
-				allowWarmupOverflow: Boolean(
-					input.messageType === 'campaign' && route?.warmupOverflowEnabled
-				),
+				allowWarmupOverflow: route?.warmupOverflowEnabled === true,
 				...(route?.ipPool ? { ipPool: route.ipPool as MtaIpPool } : {}),
 				...(engagementScore !== undefined ? { engagementScore } : {}),
 			}
@@ -149,7 +147,7 @@ const CORE_KINDS = [...LEGACY_KINDS, 'mandrill', 'emailit'] as const;
 const SITUATIONS: ReadonlyArray<{ name: string; input: DispatchExtrasInput }> = [
 	{ name: 'governed campaign, everything resolved', input: facts() },
 	{
-		name: 'transactional send (no warm-up overflow is ever granted)',
+		name: 'transactional send the route permits over the warm-up cap',
 		input: facts({ messageType: 'transactional', warmupOverflowEnabled: true }),
 	},
 	{
@@ -222,12 +220,12 @@ describe('mta extras', () => {
 		{ messageType: 'campaign', warmupOverflowEnabled: true, expected: true },
 		{ messageType: 'campaign', warmupOverflowEnabled: false, expected: false },
 		{ messageType: 'campaign', warmupOverflowEnabled: undefined, expected: false },
-		// A warming schedule paces campaigns; transactional mail never spends its
-		// overflow, whatever the route permits.
-		{ messageType: 'transactional', warmupOverflowEnabled: true, expected: false },
-		{ messageType: 'automation', warmupOverflowEnabled: true, expected: false },
+		// The lease was granted for this answer whatever kind of mail it is, and the
+		// MTA refuses a lease that does not match.
+		{ messageType: 'transactional', warmupOverflowEnabled: true, expected: true },
+		{ messageType: 'automation', warmupOverflowEnabled: true, expected: true },
 	] as const)(
-		'grants warm-up overflow to $messageType with route permission $warmupOverflowEnabled → $expected',
+		'hands $messageType the overflow answer $warmupOverflowEnabled → $expected',
 		({ messageType, warmupOverflowEnabled, expected }) => {
 			const extras = buildDispatchExtrasFor(
 				'mta',

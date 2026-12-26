@@ -45,7 +45,7 @@ import {
 	alignmentCheckValidator,
 	alignmentVerdictValidator,
 } from '../lib/validators/deliverability';
-import { configuredRelayKinds } from './relayConfiguration';
+import { configuredRelayKinds, splitRelayKinds } from './relayConfiguration';
 
 /**
  * Own bound for the readiness READ — a UI page size, deliberately not the cron's
@@ -237,7 +237,7 @@ export const listDueAlignmentTargets = internalQuery({
 		args
 	): Promise<{ targets: AlignmentTarget[]; continueCursor: string; isDone: boolean }> => {
 		const organizationId = await getSingletonOrganizationId(ctx);
-		const relayKinds = await configuredRelayKinds(ctx);
+		const relayKinds = await splitRelayKinds(ctx);
 		const page = await ctx.db
 			.query('domains')
 			.withIndex('by_status', (q) => q.eq('status', 'verified'))
@@ -415,6 +415,8 @@ export const getAlignmentArms = authedQuery({
 export const getAlignmentReadiness = authedQuery({
 	args: { domain: v.optional(v.string()) },
 	handler: async (ctx, args) => {
+		// A verdict outlives the split it was made for; nothing acts on it any more.
+		if ((await splitRelayKinds(ctx)).length === 0) return [];
 		const organizationId = await getSingletonOrganizationId(ctx);
 		const domainFilter = args.domain === undefined ? undefined : normalizeDomain(args.domain);
 		const rows = await ctx.db

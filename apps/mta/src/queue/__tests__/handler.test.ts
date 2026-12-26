@@ -36,6 +36,7 @@ vi.mock('../../intelligence/smtpResponse.js', () => ({
 vi.mock('../../intelligence/warming.js', () => ({
 	checkCap: vi.fn().mockResolvedValue({ allowed: true, sentToday: 0, dailyCap: Infinity }),
 	ensureWarmingReservation: vi.fn(),
+	getDailyCap: vi.fn().mockResolvedValue(Infinity),
 	releaseWarmingSlot: vi.fn().mockResolvedValue(undefined),
 	recordSend: vi.fn().mockResolvedValue(undefined),
 	recordBounce: vi.fn().mockResolvedValue(undefined),
@@ -796,6 +797,29 @@ describe('handleEmailJob', () => {
 		expect(sendToMx).not.toHaveBeenCalled();
 		expect(queue.add).not.toHaveBeenCalled();
 		expect(releaseWarmingSlot).toHaveBeenCalledWith(redis, oldReservation);
+	});
+
+	it('releases the renewed warming slot when the IP changes right before SMTP', async () => {
+		const { ensureWarmingReservation, releaseWarmingSlot } =
+			await import('../../intelligence/warming.js');
+		const { isIpEligibilityLeaseValid } = await import('../../scaling/ipPool.js');
+		const oldReservation = {
+			ip: '10.0.0.1',
+			messageId: 'msg-001',
+			utcDate: '2026-07-21',
+			expiresAt: Date.now() - 1,
+		};
+		const renewed = { ...oldReservation, utcDate: '2026-07-22', expiresAt: Date.now() + 60_000 };
+		vi.mocked(ensureWarmingReservation).mockResolvedValue({ allowed: true, reservation: renewed });
+		vi.mocked(isIpEligibilityLeaseValid).mockResolvedValueOnce(false);
+
+		await run(
+			createGovernedJob({
+				routingLease: { ...createGovernedJob().routingLease!, warmingReservation: oldReservation },
+			})
+		);
+
+		expect(releaseWarmingSlot).toHaveBeenCalledWith(redis, renewed);
 	});
 
 	it('delivers a final governed attempt after its old warming reservation becomes uncapped', async () => {

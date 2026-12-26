@@ -245,11 +245,24 @@ export async function saveRoute(
 		}
 	}
 
-	const routeId = await upsertRoute(ctx, args.messageType, {
-		strategy: args.strategy,
-		providers: args.providers,
-		ipPool: args.ipPool,
-		deliverabilityFallback: args.deliverabilityFallback,
+	return await writeRoute(ctx, args);
+}
+
+/**
+ * Store a route that is known to be valid, and set up the domains at its fallback.
+ * `saveRoute` checks what an editor sends; `fallbackProvider.ts` changes a stored
+ * route, whose other entries are not its business even when one is unusable now.
+ */
+export async function writeRoute(
+	ctx: MutationCtx,
+	args: ObjectType<typeof setRouteArgs>
+): Promise<Doc<'providerRoutes'>['_id']> {
+	const { messageType, strategy, providers, ipPool, deliverabilityFallback: fallback } = args;
+	const routeId = await upsertRoute(ctx, messageType, {
+		strategy,
+		providers,
+		ipPool,
+		deliverabilityFallback: fallback,
 	});
 	if (fallback?.isEnabled) {
 		await ctx.scheduler.runAfter(

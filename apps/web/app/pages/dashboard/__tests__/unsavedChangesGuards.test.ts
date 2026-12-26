@@ -151,6 +151,7 @@ const globalOptions = {
 		UiUnsavedChangesDialog: true,
 		DashboardListSkeleton: true,
 		DeliveryReferenceRelayNotice: true,
+		DeliverySendingFlowCard: true,
 		DeliveryRelayDomainStatus: true,
 		DeliveryProviderRouteSummary: true,
 		DeliveryProviderRouteProviderList: true,

@@ -15,6 +15,7 @@ import {
 	readEngagedSends,
 	type CampaignCounters,
 } from './campaignReportReads';
+import { sendStageOf } from './sendStage';
 import { hasClicked, hasOpened, hasReachedDelivered } from './sendEngagement';
 
 // Get a single email send by ID
@@ -34,6 +35,7 @@ export const get = authedQuery({
 
 		return {
 			...send,
+			state: sendStageOf(send),
 			// Use denormalized contact info
 			contact: {
 				email: send.contactEmail,
@@ -59,6 +61,7 @@ function statsFromCounters(counters: CampaignCounters, total: number) {
 		// two can add up to more than the recipients.
 		queued: Math.max(0, total - statsSent - statsFailed),
 		failed: statsFailed,
+		sentThroughFallback: counters.statsFallback,
 		delivered: deliveredOf(counters),
 		bounced: counters.statsBounced,
 		complained: counters.statsComplained,
@@ -91,6 +94,8 @@ export const getStatsByCampaign = authedQuery({
 			total: sends.length,
 			queued: 0,
 			failed: 0,
+			/** How many the fallback carried instead of the provider the route chose. */
+			sentThroughFallback: 0,
 			delivered: 0,
 			bounced: 0,
 			complained: 0,
@@ -118,6 +123,7 @@ export const getStatsByCampaign = authedQuery({
 			if (send.status === 'queued') stats.queued++;
 			else if (send.status === 'failed') stats.failed++;
 			else if (send.status === 'complained') stats.complained++;
+			if (send.fallbackReason) stats.sentThroughFallback++;
 
 			// Count hard vs soft bounces from bounceType (canonical encoding;
 			// see CONTEXT.md "Send status"). Sends written before the

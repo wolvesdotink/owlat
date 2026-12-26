@@ -285,6 +285,7 @@ type RecordTransportOutcomeResult =
 	| 'recorded'
 	| 'no_organization'
 	| 'no_assignment'
+	| 'carried_by_fallback'
 	| 'invalid_cell';
 
 /**
@@ -294,6 +295,10 @@ type RecordTransportOutcomeResult =
  * FAIL-SOFT BY CONSTRUCTION. A send with no assignment row — a seed shadow copy, a send enqueued
  * before this pipeline existed, a recipient whose cell could not be named — records NOTHING and
  * returns a reason. Measurement degrades; delivery never does.
+ *
+ * So does a send the fallback carried: its assignment names an arm that did not
+ * carry it, and either arm's numbers would describe the wrong transport. Only a
+ * deferral still counts, because it happened at the own server before that.
  */
 export async function recordTransportOutcomeForSend(
 	ctx: MutationCtx,
@@ -301,6 +306,9 @@ export async function recordTransportOutcomeForSend(
 ): Promise<RecordTransportOutcomeResult> {
 	const resolved = await resolveCellArmForSend(ctx, input.sendId);
 	if (!resolved.ok) return resolved.reason;
+	if (input.event !== 'deferred' && (await isCarriedByFallback(ctx, input.sendId))) {
+		return 'carried_by_fallback';
+	}
 
 	await recordTransportOutcomeForCell(ctx, {
 		organizationId: resolved.organizationId,
@@ -311,6 +319,13 @@ export async function recordTransportOutcomeForSend(
 		...(input.now !== undefined ? { now: input.now } : {}),
 	});
 	return 'recorded';
+}
+
+async function isCarriedByFallback(ctx: MutationCtx, sendId: string): Promise<boolean> {
+	const id =
+		ctx.db.normalizeId('emailSends', sendId) ?? ctx.db.normalizeId('transactionalSends', sendId);
+	const send = id ? await ctx.db.get(id) : null;
+	return send?.fallbackReason !== undefined;
 }
 
 /** Derived from the vocabulary, never re-spelled: one list, one wire contract. */

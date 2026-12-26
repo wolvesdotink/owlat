@@ -1,5 +1,7 @@
 import { v } from 'convex/values';
 import { bounceCauseValidator, bounceTypeValidator } from '../literalValidators';
+import { fallbackReasonValidator } from './fallbackReason';
+import { sendWaitingValidator } from './sendWaiting';
 
 /**
  * Send vocabulary shared by the two per-recipient send tables, `emailSends`
@@ -100,6 +102,13 @@ export const sendTrackingFields = {
 	// result. Stored as an open string; the kinds have one declaration,
 	// which is the catalog, so they are deliberately not re-listed here.
 	providerType: v.optional(v.string()),
+	// Why the fallback carried this email. Absent when `providerType` is the
+	// provider the route itself chose.
+	fallbackReason: v.optional(fallbackReasonValidator),
+	// What a `queued` send waits for and when it is tried next. Written by the
+	// send completion on every retry it schedules; gone once a transport has the
+	// message or the send is over.
+	waiting: v.optional(sendWaitingValidator),
 	// Correlation ID for end-to-end traceability (API request → send → webhook)
 	correlationId: v.optional(v.string()),
 	// Soft-delete fields: set on cascade from a soft-deleted contact, so the

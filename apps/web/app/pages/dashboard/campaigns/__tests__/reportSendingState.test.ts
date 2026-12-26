@@ -99,6 +99,7 @@ function mountReport(
 				UiSpinner: true,
 				UiEmptyState: true,
 				CampaignsUndoSendToast: true,
+				LazyCampaignsSendSplitBar: true,
 			},
 		},
 	});

@@ -58,6 +58,9 @@ export const instanceHotRowTables = {
 	//   - mtaHealth:    mtaHealth, the latest non-secret MTA /health snapshot,
 	//                   synced by a cron (`delivery/mtaHealth.ts`) so reactive
 	//                   Delivery surfaces can report infrastructure readiness.
+	//   - relaySafety:  relaySafety, the mail server's last word on whether the
+	//                   organization's mail may leave through the fallback
+	//                   (`delivery/relaySafety.ts`).
 	//   - deliveryTest: deliveryTestLastSucceededAt, the last successful
 	//                   Settings → Delivery test send (send-path-verified signal).
 	//   - imapLegacy:   legacyImapSeenAt, the last login through an IMAP server
@@ -75,6 +78,7 @@ export const instanceHotRowTables = {
 			v.literal('inbox'),
 			v.literal('sends'),
 			v.literal('mtaHealth'),
+			v.literal('relaySafety'),
 			v.literal('deliveryTest'),
 			v.literal('imapLegacy'),
 			v.literal('aiProvider')
@@ -86,6 +90,9 @@ export const instanceHotRowTables = {
 		dailySendCount: v.optional(v.number()),
 		dailySendCountResetAt: v.optional(v.number()),
 		mtaHealth: v.optional(mtaHealthSnapshotValidator),
+		relaySafety: v.optional(
+			v.object({ isRelayAllowed: v.optional(v.boolean()), observedAt: v.number() })
+		),
 		deliveryTestLastSucceededAt: v.optional(v.number()),
 		legacyImapSeenAt: v.optional(v.number()),
 		aiProviderAuthFailure: v.optional(

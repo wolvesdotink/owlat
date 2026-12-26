@@ -128,7 +128,6 @@ describe('resolveRoute — Mandrill under every strategy', () => {
 		expect(
 			resolveRoute(config, undefined, () => true, {
 				activeReasons: ['breaker_open'],
-				isWarmupOverflow: false,
 				isRelayDomainVerified: true,
 			})
 		).toEqual({
@@ -141,7 +140,6 @@ describe('resolveRoute — Mandrill under every strategy', () => {
 		expect(() =>
 			resolveRoute(config, undefined, (kind) => kind === 'mta', {
 				activeReasons: ['breaker_open'],
-				isWarmupOverflow: false,
 				isRelayDomainVerified: true,
 			})
 		).toThrow(/relay unavailable/i);

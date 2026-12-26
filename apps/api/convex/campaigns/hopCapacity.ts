@@ -22,12 +22,12 @@ export async function loadHopCapacity(
 		now,
 	}: {
 		readonly job: Doc<'campaignSendJobs'>;
-		readonly fromEmail: string;
+		readonly fromEmail: string | undefined;
 		readonly now: number;
 	}
 ) {
 	const isFirstOfDay = startsPlanDay(job, now);
-	if (isFirstOfDay) await readRelayAccounts(ctx, { fromEmail, now });
+	if (isFirstOfDay) await readRelayAccounts(ctx, { now, fromEmail });
 	const capacity = await ctx.runQuery(internal.campaigns.sendPlanQueries.getSendPlanCapacity, {
 		audience: job.audience,
 		fromEmail,
@@ -53,12 +53,9 @@ export async function loadHopCapacity(
 
 async function readRelayAccounts(
 	ctx: ActionCtx,
-	campaign: { readonly fromEmail: string; readonly now: number }
+	args: { readonly now: number; readonly fromEmail: string | undefined }
 ): Promise<void> {
-	const relays = await ctx.runQuery(
-		internal.campaigns.sendPlanQueries.listCampaignRelays,
-		campaign
-	);
+	const relays = await ctx.runQuery(internal.campaigns.sendPlanQueries.listCampaignRelays, args);
 	for (const providerType of relays) {
 		const isDue = await ctx.runMutation(internal.delivery.relayPacing.claimAccountRead, {
 			providerType,

@@ -245,6 +245,7 @@ export const MTA_EVENT_PARSERS = {
 		return {
 			kind: 'internal.circuit_breaker_tripped',
 			message: payload.message ?? 'high bounce rate',
+			at: payload.timestamp,
 			...(payload.bounceRate !== undefined ? { bounceRate: payload.bounceRate } : {}),
 		};
 	},

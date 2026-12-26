@@ -55,7 +55,18 @@ describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)
 		[550, '5.4.5 Undeliverable', EmailErrorCode.INVALID_RECIPIENT],
 		// A paused account, under the code of a refused message.
 		[554, 'Message rejected: Sending paused for this account.', EmailErrorCode.ACCOUNT_PAUSED],
-		[554, 'Message rejected: Email address is not verified.', EmailErrorCode.CONTENT_REJECTED],
+		// The relay does not know the sender, under the codes of a bad recipient.
+		[
+			554,
+			'Message rejected: Email address is not verified. The following identities failed the check in region EU-WEST-1: news@example.com',
+			EmailErrorCode.INVALID_SENDER,
+		],
+		[
+			550,
+			'The from address does not match a verified Sender Identity. Mail cannot be sent until this error is resolved.',
+			EmailErrorCode.INVALID_SENDER,
+		],
+		[553, '5.7.1 Sender address rejected: not owned by user api', EmailErrorCode.INVALID_SENDER],
 		[550, '5.2.1 This account is suspended', EmailErrorCode.INVALID_RECIPIENT],
 		// 5xx — permanent.
 		[530, '5.7.0 Authentication required', EmailErrorCode.AUTH_FAILED],
@@ -68,6 +79,12 @@ describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)
 		// Unmapped 5xx falls back to a content reject rather than retrying.
 		[556, 'Domain does not accept mail', EmailErrorCode.CONTENT_REJECTED],
 	];
+
+	it('reads the answer to RCPT as one about the recipient', () => {
+		const message = '5.7.1 Sender address rejected: not owned by user api';
+		expect(smtpReplyCodeToErrorCode(553, message, 'mail')).toBe(EmailErrorCode.INVALID_SENDER);
+		expect(smtpReplyCodeToErrorCode(553, message, 'rcpt')).toBe(EmailErrorCode.INVALID_RECIPIENT);
+	});
 
 	it.each(cases)('reply code %i (%s) → %s', (code, message, expected) => {
 		expect(smtpReplyCodeToErrorCode(code, message)).toBe(expected);

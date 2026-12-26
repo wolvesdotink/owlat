@@ -130,6 +130,33 @@ describe('Mandrill is the reference arm by configuration and by attribution', ()
 		expect((await armOutcomeTotals(t, 'own')).deferred).toBe(before.own.deferred + 1);
 		expect((await armOutcomeTotals(t, 'reference')).deferred).toBe(before.reference.deferred);
 	});
+
+	it('counts the relay deferral of a send it carried as the fallback for no arm', async () => {
+		const t = convexTest(schema, modules);
+		await seedMandrillMigration(t);
+		await seedAssignedSend(t, {
+			organizationId: ORG,
+			providerMessageId: 'mandrill-msg-overflow',
+			transport: 'mta',
+			arm: 'own',
+		});
+		await t.run(async (ctx) => {
+			const send = await ctx.db
+				.query('emailSends')
+				.withIndex('by_provider_message_id', (q) =>
+					q.eq('providerMessageId', 'mandrill-msg-overflow')
+				)
+				.unique();
+			await ctx.db.patch(send!._id, { fallbackReason: 'warmup_overflow' });
+		});
+
+		expect(
+			await t.mutation(internal.delivery.deferralOutcome.recordRelayDeferral, {
+				providerMessageId: 'mandrill-msg-overflow',
+				at: Date.now(),
+			})
+		).toBe('carried_by_fallback');
+	});
 });
 
 describe('a burst on the Mandrill arm does not move the own arm', () => {

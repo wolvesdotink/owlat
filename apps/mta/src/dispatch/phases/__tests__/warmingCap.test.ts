@@ -5,6 +5,8 @@ import type RealRedis from 'ioredis';
 vi.mock('../../../intelligence/warming.js', () => ({
 	checkCap: vi.fn(),
 	ensureWarmingReservation: vi.fn(),
+	getDailyCap: vi.fn(),
+	releaseWarmingSlot: vi.fn(),
 }));
 vi.mock('../../../monitoring/logger.js', () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -60,6 +62,7 @@ beforeEach(async () => {
 	vi.useFakeTimers();
 	// 00:10 UTC — the moment of the "burst at the start of the day" scenario.
 	vi.setSystemTime(new Date(`${UTC_DATE}T00:10:00.000Z`));
+	vi.mocked(warming.getDailyCap).mockResolvedValue(1000);
 	redis = new Redis() as unknown as RealRedis;
 	await redis.flushall();
 	await usePool([IP]);
@@ -150,15 +153,10 @@ describe('warmingCapPhase', () => {
 	});
 
 	/**
-	 * An attempt holding a live reservation already owns its per-IP slot.
-	 * None of the three gates may take that slot back.
+	 * An attempt holding a live reservation already owns its per-IP slot. Neither
+	 * the daily cap nor the pacing may take it back.
 	 */
-	it('never withholds an attempt that holds a live reservation', async () => {
-		await redis.hset(warmingProviderStateKey(IP, 'microsoft'), {
-			capMultiplier: '0.05',
-			sentToday: '5000',
-			sentTodayReset: UTC_DATE,
-		});
+	it('never holds an attempt with a live reservation at the daily cap or the pacing', async () => {
 		await redis.set(warmingBulkDailyKey(IP, UTC_DATE), '19000');
 		const ctx = makeCtx({ pool: 'campaign', providerKey: 'microsoft' });
 		const reservation = {
@@ -183,20 +181,76 @@ describe('warmingCapPhase', () => {
 			{ ip: IP, provider: 'microsoft', utcDate: UTC_DATE },
 			PROVIDER_WARMING_POLICY.retryPressureWindowTtlSeconds
 		);
-		// Gates 2 and 3 are skipped by design here, so their inputs must not even
-		// be read: two wasted keys and two extra chances to fail on the one path
-		// the phase has already promised capacity to.
-		const hmget = vi.spyOn(redis, 'hmget');
 
 		const out = await warmingCapPhase.run(deps, ctx);
 
 		expect(out.kind).toBe('continue');
 		if (out.kind !== 'continue') return;
 		expect(warming.checkCap).not.toHaveBeenCalled();
-		expect(hmget).not.toHaveBeenCalled();
-		// ...but the retry-backoff signal still reaches the outcome reducer.
+		// ...and the retry-backoff signal still reaches the outcome reducer.
 		expect(out.ctx.providerVolumePressure).toBe(1);
-		hmget.mockRestore();
+	});
+
+	describe('a reserved attempt whose mailbox provider takes no more today', () => {
+		function makeReservedCtx(successorAttempt: number): CtxWithIp {
+			const ctx = makeGovernedCtx({ pool: 'campaign', providerKey: 'microsoft' });
+			ctx.job.routingLease = {
+				token: 'lease-3',
+				destinationProvider: 'microsoft',
+				probe: false,
+				ip: ctx.ip,
+				warmingReservation: {
+					ip: ctx.ip,
+					messageId: ctx.job.messageId,
+					utcDate: UTC_DATE,
+					expiresAt: Date.now() + 60_000,
+				},
+			};
+			ctx.job.routingReentry = {
+				envelopeInput: { kind: 'campaign' },
+				retryState: {
+					attempt: successorAttempt,
+					startedAt: Date.now(),
+					idempotencyKey: ctx.job.messageId,
+				},
+			};
+			return ctx;
+		}
+
+		beforeEach(async () => {
+			await redis.hset(warmingProviderStateKey(IP, 'microsoft'), {
+				capMultiplier: '0.05',
+				sentToday: '5000',
+				sentTodayReset: UTC_DATE,
+			});
+		});
+
+		it('goes back to routing, which can choose the relay, and gives its slot up', async () => {
+			const ctx = makeReservedCtx(8);
+
+			expect(await warmingCapPhase.run(deps, ctx)).toMatchObject({
+				kind: 'routing_reentry',
+				reentryReason: 'warming_capacity_changed',
+			});
+			expect(warming.releaseWarmingSlot).toHaveBeenCalledWith(
+				redis,
+				ctx.job.routingLease!.warmingReservation
+			);
+			expect(warming.ensureWarmingReservation).not.toHaveBeenCalled();
+		});
+
+		it('waits here after its last routing try, because one more would fail the mail', async () => {
+			expect(await warmingCapPhase.run(deps, makeReservedCtx(9))).toMatchObject({
+				kind: 'defer',
+				delayMs: capDeferDelayMs(Date.now()),
+			});
+		});
+
+		it('waits here after its last routing try when its reservation cannot be renewed', async () => {
+			await redis.del(warmingProviderStateKey(IP, 'microsoft'));
+			vi.mocked(warming.ensureWarmingReservation).mockResolvedValueOnce({ allowed: false });
+			expect((await warmingCapPhase.run(deps, makeReservedCtx(9))).kind).toBe('defer');
+		});
 	});
 
 	it('hands a governed attempt back to routing when its reservation is gone', async () => {

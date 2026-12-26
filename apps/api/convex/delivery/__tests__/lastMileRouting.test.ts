@@ -97,7 +97,9 @@ describe('last-mile governance boundary', () => {
 			expect.objectContaining({ id: 'mta', kind: 'mta', instanceKey: null }),
 			expect.objectContaining({ requireProviderProbe: true }),
 			// The attempt's log-only correlation id, as a header beside the body.
-			'dsp_test'
+			'dsp_test',
+			// No fallback the message could use, so no answer that needs one.
+			[]
 		);
 	});
 
@@ -331,7 +333,7 @@ describe('last-mile governance boundary', () => {
 		it('calls an open breaker with nowhere to overflow to governance', async () => {
 			vi.stubEnv('MTA_API_URL', 'https://mta.test');
 			vi.stubEnv('MTA_API_KEY', 'key');
-			resolveMtaRoutingDecision.mockResolvedValue({ kind: 'relay', reason: 'breaker_open' });
+			resolveMtaRoutingDecision.mockResolvedValue({ kind: 'relay', reason: 'provider_breaker' });
 			// The relay route resolves to nothing usable, so the own arm was refused
 			// on evidence about this identity and there is no second arm to catch it —
 			// pressure on THIS identity, which is what gate 2 exists to see.
@@ -438,7 +440,7 @@ describe('last-mile governance boundary', () => {
 		// declines the message for warm-up overflow (or an open breaker) and the
 		// relay absorbs it. It is resolved AFTER the routing plan, which is
 		// exactly why it was the branch that lost the flag.
-		it.each(['warmup_overflow', 'breaker_open'] as const)(
+		it.each(['warmup_overflow', 'provider_breaker'] as const)(
 			'carries it on the %s relay fallback the MTA hands off to',
 			async (reason) => {
 				vi.stubEnv('MTA_API_URL', 'https://mta.test');
@@ -447,7 +449,6 @@ describe('last-mile governance boundary', () => {
 				const baseRoute = {
 					providerType: 'mta' as const,
 					source: 'org_config' as const,
-					warmupOverflowEnabled: true,
 				};
 				const relayRoute = { providerType: 'smtp' as const, source: 'org_config' as const };
 				const result = await resolveLastMileRouting(
@@ -480,7 +481,6 @@ describe('last-mile governance boundary', () => {
 			const baseRoute = {
 				providerType: 'mta' as const,
 				source: 'org_config' as const,
-				warmupOverflowEnabled: true,
 			};
 			const relayRoute = { providerType: 'smtp' as const, source: 'org_config' as const };
 			expect(

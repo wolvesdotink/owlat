@@ -17,6 +17,7 @@
  * not in it.
  */
 
+import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { getOptional } from '../lib/env';
 import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive_mix';
@@ -75,6 +76,29 @@ export async function configuredRelayKinds(ctx: RelayReadCtx): Promise<string[]>
 		kinds.add(envProvider);
 	}
 	return [...kinds].sort();
+}
+
+/** The strategies under which two providers carry the same stream at the same time. */
+const SPLIT_STRATEGIES: ReadonlySet<Doc<'providerRoutes'>['strategy']> = new Set([
+	'adaptive_mix',
+	'workload_split',
+]);
+
+/**
+ * The relays that share a stream with the own server right now.
+ *
+ * Narrower than {@link configuredRelayKinds}: a relay that only takes over when
+ * the own server cannot send is no second arm. Nothing measures it against the
+ * own one, so nothing has to be alike between the two.
+ */
+export async function splitRelayKinds(ctx: RelayReadCtx): Promise<string[]> {
+	const routes = await ctx.db.query('providerRoutes').take(PROVIDER_ROUTE_SCAN_LIMIT);
+	const kinds = routes
+		.filter((route) => SPLIT_STRATEGIES.has(route.strategy))
+		.flatMap((route) => route.providers)
+		.filter((provider) => provider.isEnabled && isRelayTransportKind(provider.providerType))
+		.map((provider) => provider.providerType);
+	return [...new Set(kinds)].sort();
 }
 
 /**

@@ -1,13 +1,8 @@
 'use node';
 
 import { ADAPTIVE_WARMING_POLICY } from '@owlat/shared/warming';
-import { SES_RELAY_PROOF_MAX_AGE_MS } from '@owlat/shared/deliveryProof';
 import { serializeDeliverabilityObservation } from '@owlat/shared/deliverabilityDiagnostics';
 import type { DeliverabilityCheckId } from '@owlat/shared/deliverabilityChecklist';
-import {
-	isFallbackRelayEligible,
-	routeCarriesEnabledRelay,
-} from '../lib/sendProviders/fallbackEligibility';
 import { detectIpProvider } from './checklistProviderDetection';
 import {
 	isMtaHealthFresh,
@@ -16,6 +11,7 @@ import {
 	STALE_MTA_HEALTH,
 } from './checklistSmtpProbe';
 import { observeDnsbl } from './checklistDnsblObservation';
+import { observeRelay } from './checklistRelayObservation';
 import { checklistTraits } from './checklistTraits';
 import { MTA_HEALTH_MAX_AGE_MS } from './mtaHealthFreshness';
 import {
@@ -250,121 +246,8 @@ export async function observeDeploymentCheck(
 			return context.warming && warmingFresh
 				? observeWarmup(context.warming)
 				: checklistObservation('mta.warming', 'warn', 'No warming state has been synced yet.');
-		case 'deployment.relay': {
-			// ASK THE CAPABILITY, don't name the provider. This used to require
-			// `relayProviderType === 'ses'` and an enabled `'ses'` route entry, which
-			// was true of the gate above it at the time — `setRoute` refused any other
-			// relay. It no longer does, so a deployment relaying through Mandrill (or
-			// a bring-your-own SMTP relay) had a fallback configured, identities
-			// provisioned and a checklist item that said "No verified relay fallback
-			// is configured" forever.
-			//
-			// TWO CONDITIONS, BOTH ASKED OF THE MODULE THAT OWNS THEM, so that "is
-			// this route a working fallback?" has one answer here and at save time.
-			// `isFallbackRelayEligible` is the predicate `setRoute` and `resolveRoute`
-			// gate on, and `routeCarriesEnabledRelay` is the pairing rule `setRoute`
-			// throws on. Between them they keep the row's free-form
-			// `relayProviderType` from crediting the OWN MTA (which a fallback moves
-			// traffic away from, never to), a retired kind, or a relay that is not a
-			// live arm of the route at all.
-			//
-			// `routeCarriesOwnArm` — `setRoute`'s THIRD precondition — is deliberately
-			// NOT asked. `setRoute` already refuses to save such a route, so re-asking
-			// it here can only re-judge rows persisted before that gate existed, and
-			// the item would then report "No verified relay fallback is configured"
-			// for a deployment whose configuration did not change and whose relay
-			// works. A checklist re-litigating a save-time shape it cannot fix is
-			// noise; a checklist re-using the save-time RULES is the point.
-			//
-			// READINESS, NOT ENV PRESENCE, and injected rather than read here.
-			// `isFallbackRelayEligible` takes its configured-ness from the caller
-			// precisely so the two askers cannot disagree; `setRoute` hands it
-			// `isSendProviderReady`, which for a plugin transport also resolves the
-			// mutable `send:transport` grant. This validator runs in the Node runtime
-			// with no `ctx`, so `delivery/checklist.ts` resolves that same predicate
-			// where a `ctx` exists and projects the answer onto the context. Reading
-			// `providerKindConfigured` here instead would agree with the mutation on
-			// every core kind and disagree on exactly the tier where it matters: a
-			// bundled plugin relay whose grant was revoked keeps its env vars, so
-			// `resolveRoute` stops using it as the fallback while this item goes on
-			// reporting the fallback relay ready.
-			//
-			// THIS HALF IS A DELIBERATE VERDICT CHANGE, and the only one the sweep
-			// makes to this item: the shipped gate asked nothing about credentials,
-			// so a deployment that rotated its relay's keys out kept reporting `pass`
-			// while `resolveRoute` had already stopped using the fallback. It now
-			// warns. That is the item's whole job — it is the readiness question —
-			// but it does flip a verdict for a deployment whose ROUTE did not change,
-			// so it is stated here rather than discovered.
-			const readyFallbackKinds = context.routes.flatMap((route) => {
-				const fallback = route.deliverabilityFallback;
-				if (fallback?.isEnabled !== true) return [];
-				const configured =
-					isFallbackRelayEligible(fallback.relayProviderType, (kind) =>
-						context.readyRelayKinds.includes(kind)
-					) && routeCarriesEnabledRelay(route.providers, fallback.relayProviderType);
-				return configured ? [fallback.relayProviderType] : [];
-			});
-			const routeReady = readyFallbackKinds.length > 0;
-			// A PROOF COUNTS ONLY FOR THE KIND ITS ROW NAMES. A deployment that
-			// switches its fallback to another relay KEEPS the old relay's rows, so a
-			// proof read that ignored whose rows they are would report a relay
-			// holding zero identities as fully proven — a false green exactly where
-			// the operator is asking whether the fallback will work. A relay with no
-			// rows of its own in the context reaches "the route is configured, the
-			// proof is absent", which is both true and the same warn a missing proof
-			// gets.
-			//
-			// EVERY configured relay, not merely one of them: a deployment can route
-			// its message types to different fallbacks, and a proof that covers one
-			// of them says nothing about the other. `every` fails closed on the
-			// mixed configuration; `some` would report the whole item green on the
-			// strength of the one relay this deployment can still read proofs for.
-			const proofKinds = [
-				...new Set(context.relayIdentities.map((identity) => identity.providerKind)),
-			];
-			const identitiesReady =
-				readyFallbackKinds.every((kind) => proofKinds.some((proofKind) => proofKind === kind)) &&
-				context.relayIdentities.length > 0 &&
-				context.relayIdentities.every(
-					(identity) =>
-						identity.isProviderVerified &&
-						identity.verifiedAt !== undefined &&
-						now - identity.verifiedAt <= SES_RELAY_PROOF_MAX_AGE_MS &&
-						(identity.spfProofState === 'not_applicable_manual_primary' ||
-							identity.verificationResults?.spf?.verified === true)
-				);
-			const pass = routeReady && identitiesReady;
-			return checklistObservation(
-				// The validator ID is a STABLE KEY, not a description: it is serialized
-				// into the evidence stored against past checklist runs, so renaming it
-				// would orphan that history for a deployment's own audit trail. The
-				// copy below is what an operator reads, and that no longer names a
-				// provider (the same call the routing error copy makes).
-				'provider-route.ses-relay-readiness',
-				pass ? 'pass' : 'warn',
-				pass
-					? 'The deliverability fallback relay is enabled and every relay identity has a current provider and SPF proof.'
-					: routeReady
-						? 'The deliverability fallback relay is enabled, but at least one domain proof is absent or stale.'
-						: 'No verified relay fallback is configured.',
-				// THE EVIDENCE SAYS WHOSE PROOF IT IS. A deployment that switched its
-				// fallback keeps the old relay's rows, so an unqualified list would read
-				// "at least one domain proof is absent or stale" beside
-				// `provider-verified=true` for every domain. The two leading facts name
-				// the proofs' kinds and the configured relay's, so a stored observation
-				// is self-explaining even when the rows and the route disagree.
-				[
-					`proof-kind=${proofKinds.join(',') || 'none'}`,
-					`configured-relay=${readyFallbackKinds.join(',') || 'none'}`,
-					...context.relayIdentities.flatMap((identity) => [
-						`domain-id=${identity.domainId}`,
-						`provider-verified=${identity.isProviderVerified}`,
-						`verified-at=${identity.verifiedAt ?? 'missing'}`,
-					]),
-				]
-			);
-		}
+		case 'deployment.relay':
+			return observeRelay(context, now);
 		case 'deployment.ipv6_address':
 			return checklistObservation(
 				'mta.ipv6-pool',

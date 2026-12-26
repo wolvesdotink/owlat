@@ -16,14 +16,7 @@ import {
 	takesCustodyOnAcceptance,
 } from '../lib/sendProviders/catalog';
 import { sendProviderDispatch } from '../lib/sendProviders/dispatch';
-import {
-	clampRetryAfterMs,
-	EmailErrorCode,
-	isRetryableErrorCode,
-	LOCAL_DEFER_MS,
-	namesUsedUpQuota,
-	RETRY_AFTER_MIN_MS,
-} from '../lib/sendProviders/errors';
+import { clampRetryAfterMs, LOCAL_DEFER_MS, RETRY_AFTER_MIN_MS } from '../lib/sendProviders/errors';
 import { defaultSendTransportId } from '../lib/sendProviders/transports';
 import { buildDispatchExtrasFor, type EmailSendParams } from '../lib/sendProviders';
 import { resolveLastMileRouting } from './lastMileRouting';
@@ -34,6 +27,7 @@ import {
 } from './workerEnvelope';
 import { heldRetryMs } from './sendRetryPlan';
 import type { DeliveryHold, SendWorkerOutcome } from './workerOutcome';
+import { isDefiniteRelayRefusal, temporaryRefusalHold } from './relayRefusal';
 import { waitForRelaySlot } from './relaySlot';
 import type { Id } from '../_generated/dataModel';
 import { recordSendResponseRefusal } from '../webhooks/providerSuppression';
@@ -249,6 +243,7 @@ export async function dispatchGovernedEmail(
 	}
 
 	const { providerKind, route, routingLease, relayReturnPathHost, requireDkimSignature } = routing;
+	const fallbackReason = route?.deliverabilityReason;
 	// A CAPABILITY, NOT A KIND. Both facts below are declared by the
 	// transport's catalog entry, so a new provider kind never edits this file:
 	//   · does its provider message id exist before the send (ours, not theirs)?
@@ -301,7 +296,7 @@ export async function dispatchGovernedEmail(
 		},
 		routingLease,
 		ipPool: route?.ipPool ?? request.ipPool,
-		warmupOverflowEnabled: route?.warmupOverflowEnabled,
+		warmupOverflowEnabled: routing.allowWarmupOverflow,
 		engagementScore,
 		relayReturnPathHost,
 		requireDkimSignature,
@@ -376,6 +371,7 @@ export async function dispatchGovernedEmail(
 			// this key is PRESENT, says which of the two meanings of "accepted"
 			// this was, and cannot be forgotten.
 			isCustodyHandoff: transportTakesCustody,
+			...(fallbackReason ? { fallbackReason } : {}),
 		};
 	}
 	// A refusal of a REPLAY says nothing about the attempt it replays: the MTA
@@ -432,26 +428,22 @@ export async function dispatchGovernedEmail(
 			}),
 		};
 	}
-	if (dispatched.result.notAccepted && isRetryableErrorCode(dispatched.result.errorCode)) {
-		// THE TRANSPORT SAID "NOT NOW", and provably holds no copy. A hold rather than
-		// churn: a daily quota or a full MTA queue frees up over hours, which eight
-		// attempts would not outlast, so the delivery deadline is the bound. The
-		// next attempt resolves its route afresh, so a failover route can move it to
-		// a healthy relay.
-		//
-		// `local`, never `governed`: the operator's relay account or mail server ran
-		// into its own limit. No receiver judged this identity, so gate 2 must not
-		// count it.
-		const { errorCode, errorMessage } = dispatched.result;
-		const isLimit = errorCode === EmailErrorCode.RATE_LIMIT;
-		const relayHold = () => {
-			if (errorCode === EmailErrorCode.ACCOUNT_PAUSED) return 'relay_account_paused';
-			if (!isLimit) return 'relay_unavailable';
-			return namesUsedUpQuota(errorMessage) ? 'relay_quota_used' : 'relay_throttled';
-		};
-		const mtaHold = isLimit ? 'mta_busy' : 'mta_unreachable';
+	// A hold rather than churn, for a transport that said "not now" as for a
+	// fallback that does not accept this deployment. The next attempt resolves its
+	// route afresh, so it asks our own server first and can find a healthy relay.
+	//
+	// `local`, never `governed`: the operator's relay account or mail server ran
+	// into its own limit. No receiver judged this identity, so gate 2 must not
+	// count it.
+	//
+	// A relay the operator chose as the route itself still fails the message on a
+	// refused login or sender: no other path exists that waiting could reopen.
+	const refusalHold =
+		temporaryRefusalHold(dispatched.result, transportTakesCustody) ??
+		(fallbackReason && isDefiniteRelayRefusal(dispatched.result) ? 'relay_refused' : null);
+	if (refusalHold) {
 		return transportHold({
-			hold: transportTakesCustody ? mtaHold : relayHold(),
+			hold: refusalHold,
 			retryAfterMs: dispatched.result.retryAfterMs,
 			...(transportTakesCustody ? {} : { providerType: dispatched.providerType }),
 		});

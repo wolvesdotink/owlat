@@ -1,10 +1,13 @@
 import { governedDeliveryDeadlineAt } from '@owlat/shared/routingReentry';
 import type { Infer } from 'convex/values';
 import type { envelopeInputValidator, retryStateValidator } from './workerEnvelope';
-import { deferralExhaustedBy, governedRetryDelayMs } from './sendRetryPlan';
+import { exhaustedDeferralFailure } from './exhaustedDeferral';
+import { governedRetryDelayMs } from './sendRetryPlan';
 import { isSendWorkerOutcome, type DeliveryHold, type SendWorkerOutcome } from './workerOutcome';
 import type { MarketingDispatchRefusalReason } from './marketingDispatchGate';
 import type { RelayWaitReason } from '../lib/validators/relayWait';
+import type { FallbackReason } from '../lib/validators/fallbackReason';
+import type { SendWaiting } from '../lib/validators/sendWaiting';
 import { InternalFailure } from '../_utils/errors';
 
 // ============================================================================
@@ -25,6 +28,7 @@ export type CompletionRunResult =
 export interface CompletionSendState {
 	readonly status: string;
 	readonly providerMessageId?: string;
+	readonly waiting?: SendWaiting;
 }
 
 /** Failures the plan names; the handler throws them, so its writes roll back. */
@@ -49,7 +53,12 @@ export type CompletionStep =
 			readonly errorCode: string;
 	  }
 	/** Close a park at its deadline, later or now. */
-	| { readonly kind: 'scheduleExpiry'; readonly runAt: number; readonly startedAt: number }
+	| {
+			readonly kind: 'scheduleExpiry';
+			readonly runAt: number;
+			readonly startedAt: number;
+			readonly waiting: SendWaiting;
+	  }
 	| { readonly kind: 'expireNow'; readonly startedAt: number }
 	/** Re-enter the governed workpool after a delay. */
 	| {
@@ -59,6 +68,8 @@ export type CompletionStep =
 			readonly retryState: Infer<typeof retryStateValidator>;
 			/** The provider the Send waits for, recorded for the people who wonder where their mail is. */
 			readonly relayWait?: { readonly providerType: string; readonly reason: RelayWaitReason };
+			/** Absent when the Send is no longer queued: the retry finds that out itself. */
+			readonly waiting?: SendWaiting;
 	  }
 	/** Record the custodian's identity on the still-queued Send. */
 	| {
@@ -67,7 +78,12 @@ export type CompletionStep =
 			readonly providerType: string;
 	  }
 	/** Transition the Send to `sent`. */
-	| { readonly kind: 'markSent'; readonly providerMessageId: string; readonly providerType: string }
+	| {
+			readonly kind: 'markSent';
+			readonly providerMessageId: string;
+			readonly providerType: string;
+			readonly fallbackReason?: FallbackReason;
+	  }
 	| { readonly kind: 'refuse'; readonly failure: CompletionRefusal };
 
 export interface CompletionPlan {
@@ -149,77 +165,6 @@ export const SKIPPED_RECIPIENT_ERROR_CODES: ReadonlySet<string> = new Set(
 	Object.values(SUPPRESSED_SEND_FAILURE).map((failure) => failure.code)
 );
 
-/**
- * How a deferral that ran out of budget is recorded: by what it was waiting
- * for, so the Send says why it never went out. A hold spends no routing
- * attempts, so only the deadline can end one.
- */
-const EXHAUSTED_HOLD_FAILURE = {
-	routing_policy: {
-		message:
-			'Delivery stayed on hold (an open delivery safety circuit or an unavailable relay) until the delivery deadline passed',
-		code: 'DELIVERY_HOLD_EXPIRED',
-	},
-	mta_unreachable: {
-		message: 'The mail server could not be reached before the delivery deadline passed',
-		code: 'MTA_UNREACHABLE',
-	},
-	mta_busy: {
-		message: 'The mail server had too much mail waiting until the delivery deadline passed',
-		code: 'MTA_BUSY',
-	},
-	sending_suspended: {
-		message: 'Sending stayed suspended for this workspace until the delivery deadline passed',
-		code: 'SENDING_SUSPENDED',
-	},
-	campaign_paused: {
-		message: 'The campaign stayed paused until the delivery deadline passed',
-		code: 'CAMPAIGN_PAUSED',
-	},
-	relay_throttled: {
-		message:
-			'The delivery provider kept declining the message for its rate limit until the delivery deadline passed',
-		code: 'RELAY_RATE_LIMITED',
-	},
-	relay_quota_used: {
-		message:
-			"The delivery provider's sending quota stayed used up until the delivery deadline passed",
-		code: 'RELAY_RATE_LIMITED',
-	},
-	relay_account_paused: {
-		message:
-			'The delivery provider kept sending paused for the account until the delivery deadline passed',
-		code: 'RELAY_ACCOUNT_PAUSED',
-	},
-	relay_unavailable: {
-		message:
-			'The delivery provider stayed temporarily unavailable until the delivery deadline passed',
-		code: 'RELAY_UNAVAILABLE',
-	},
-} as const satisfies Record<DeliveryHold, { message: string; code: string }>;
-
-const EXHAUSTED_DEFERRAL_FAILURE = {
-	attempts: {
-		message: 'Delivery was deferred on every routing attempt until the retry limit ran out',
-		code: 'ROUTING_RETRY_LIMIT_EXHAUSTED',
-	},
-	deadline: {
-		message: 'Delivery was deferred until the delivery deadline passed',
-		code: 'DELIVERY_DEADLINE_EXPIRED',
-	},
-} as const;
-
-function exhaustedDeferralFailure(
-	outcome: Extract<SendWorkerOutcome, { kind: 'deferred' }>,
-	now: number
-): CompletionStep {
-	const failure =
-		outcome.hold !== undefined
-			? EXHAUSTED_HOLD_FAILURE[outcome.hold]
-			: EXHAUSTED_DEFERRAL_FAILURE[deferralExhaustedBy(outcome, now)];
-	return fail(failure.message, failure.code);
-}
-
 const NONE: CompletionStep = { kind: 'none' };
 
 const plan = (step: CompletionStep, recordsDeferral = false): CompletionPlan => ({
@@ -278,6 +223,7 @@ export function completionReadsSend(outcome: SendWorkerOutcome): boolean {
 	return (
 		outcome.kind === 'awaitingFeedback' ||
 		outcome.kind === 'acceptanceUnknown' ||
+		outcome.kind === 'deferred' ||
 		(outcome.kind === 'accepted' && outcome.isCustodyHandoff)
 	);
 }
@@ -326,7 +272,7 @@ export function planCompletionOutcome(input: {
 		// as it does for any other queued send awaiting a terminal webhook — the
 		// deadline is the bound (`campaigns/lifecycle.ts:tryCompleteCampaign`).
 		case 'awaitingFeedback': {
-			if (!isQueued) return plan(NONE);
+			if (send?.status !== 'queued') return plan(NONE);
 			// This number becomes a scheduled time: a NaN would throw at `runAt`
 			// and a clock-skewed future one would park the row past the deadline
 			// it is supposed to be bounded by. The retry state's own start is
@@ -341,7 +287,16 @@ export function planCompletionOutcome(input: {
 			const deadlineAt = governedDeliveryDeadlineAt(startedAt);
 			return plan(
 				now < deadlineAt
-					? { kind: 'scheduleExpiry', runAt: deadlineAt, startedAt }
+					? {
+							kind: 'scheduleExpiry',
+							runAt: deadlineAt,
+							startedAt,
+							waiting: {
+								reason: 'confirmation',
+								since: send.waiting?.since ?? now,
+								providerType: outcome.providerType,
+							},
+						}
 					: { kind: 'expireNow', startedAt }
 			);
 		}
@@ -352,7 +307,7 @@ export function planCompletionOutcome(input: {
 		// intake question is closed under its own name.
 		case 'acceptanceUnknown': {
 			if (!isQueued) return plan(NONE);
-			const retry = retryStep(outcome, now, isEnvelopeStripped);
+			const retry = retryStep(outcome, send, now, isEnvelopeStripped);
 			if (retry !== null) return plan(retry);
 			return plan({
 				kind: 'failByProviderMessageId',
@@ -382,8 +337,10 @@ export function planCompletionOutcome(input: {
 			// Both bounds, attempts and deadline (`./sendRetryPlan`). Out of routing
 			// attempts, or past the cumulative delivery deadline, the wait itself
 			// ran out, which is a real non-delivery, recorded under what it waited for.
-			const retry = retryStep(outcome, now, isEnvelopeStripped);
-			return plan(retry ?? exhaustedDeferralFailure(outcome, now), recordsDeferral);
+			const retry = retryStep(outcome, send, now, isEnvelopeStripped);
+			if (retry) return plan(retry, recordsDeferral);
+			const failure = exhaustedDeferralFailure(outcome, now);
+			return plan(fail(failure.message, failure.code), recordsDeferral);
 		}
 
 		case 'accepted': {
@@ -392,6 +349,7 @@ export function planCompletionOutcome(input: {
 					kind: 'markSent',
 					providerMessageId: outcome.providerMessageId,
 					providerType: outcome.providerType,
+					...(outcome.fallbackReason ? { fallbackReason: outcome.fallbackReason } : {}),
 				});
 			}
 			// Intake is an accepted queue handoff, not remote acceptance. Keep the
@@ -438,6 +396,7 @@ const RELAY_WAIT_REASON: Partial<Record<DeliveryHold, RelayWaitReason>> = {
 	relay_throttled: 'rate',
 	relay_account_paused: 'paused',
 	relay_unavailable: 'unavailable',
+	relay_refused: 'refused',
 };
 
 /**
@@ -446,6 +405,7 @@ const RELAY_WAIT_REASON: Partial<Record<DeliveryHold, RelayWaitReason>> = {
  */
 function retryStep(
 	outcome: Extract<SendWorkerOutcome, { kind: 'deferred' | 'acceptanceUnknown' }>,
+	send: CompletionSendState | null,
 	now: number,
 	isEnvelopeStripped: boolean
 ): CompletionStep | null {
@@ -461,6 +421,19 @@ function retryStep(
 		retryState: outcome.retryState,
 		...(outcome.kind === 'deferred' && outcome.providerType !== undefined && reason
 			? { relayWait: { providerType: outcome.providerType, reason } }
+			: {}),
+		...(send?.status === 'queued'
+			? {
+					waiting: {
+						reason:
+							outcome.kind === 'acceptanceUnknown' ? 'confirmation' : (outcome.hold ?? 'routing'),
+						since: send.waiting?.since ?? now,
+						nextAttemptAt: now + delayMs,
+						...(outcome.kind === 'deferred' && outcome.providerType !== undefined
+							? { providerType: outcome.providerType }
+							: {}),
+					},
+				}
 			: {}),
 	};
 }

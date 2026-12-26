@@ -323,6 +323,36 @@ describe('DB-backed deliverability route verification', () => {
 		}
 	});
 
+	// A strategy can pick the fallback's provider itself. The base route is resolved
+	// without a signal, and it has to know the domain's proof like the first one.
+	it('resolves the base route through a relay the domain is proven at', async () => {
+		const t = await seedRouteState({ withSesIdentity: true });
+		await t.run(async (ctx) => {
+			const route = await ctx.db.query('providerRoutes').first();
+			if (!route) throw new Error('missing route');
+			await ctx.db.patch(route._id, {
+				strategy: 'priority_failover',
+				providers: [
+					{ providerType: 'ses', isEnabled: true },
+					{ providerType: 'mta', isEnabled: true },
+				],
+			});
+		});
+		const plan = await t.run((ctx) =>
+			resolveLastMileRoutePlanFromDb(ctx, 'campaign', {
+				to: 'person@outlook.com',
+				from: 'sender@example.com',
+				now: NOW,
+			})
+		);
+		expect(plan).toMatchObject({
+			route: { providerType: 'ses' },
+			baseRoute: { providerType: 'ses' },
+			fallback: { isUsable: true, takesOverflow: false },
+		});
+		expect(plan.deferralCode).toBeUndefined();
+	});
+
 	it('reports an unverified fallback relay as a deferral, not a failure', async () => {
 		const t = await seedRouteState({ withSesIdentity: false });
 

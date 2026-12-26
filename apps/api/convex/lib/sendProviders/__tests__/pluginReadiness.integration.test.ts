@@ -116,9 +116,7 @@ async function expectFallbackReadiness(
 	const ctx = fakeContext(fixture);
 	expect(await isDeliveryConfigured(ctx as never, messageType)).toBe(expectedReady);
 	expect(await resolveSendRouteFromDb(ctx as never, messageType)).toEqual(
-		expectedReady
-			? { providerType: pluginKind, source: 'env_fallback', warmupOverflowEnabled: false }
-			: null
+		expectedReady ? { providerType: pluginKind, source: 'env_fallback' } : null
 	);
 }
 
@@ -402,7 +400,6 @@ describe('enqueue provider selection matches worker selection', () => {
 		expect(await t.run(async (ctx) => resolveSendRouteFromDb(ctx, 'campaign'))).toEqual({
 			providerType: pluginKind,
 			source: 'env_fallback',
-			warmupOverflowEnabled: false,
 		});
 
 		const recipients = await t.run(async (ctx) => {

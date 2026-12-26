@@ -141,5 +141,8 @@ describe('Emailit transport', () => {
 		expect(emailitSendProvider.categorizeError('Emailit API call timed out')).toBe(
 			EmailErrorCode.SERVER_ERROR
 		);
+		expect(emailitSendProvider.categorizeError('Domain example.com is not verified', 422)).toBe(
+			EmailErrorCode.INVALID_SENDER
+		);
 	});
 });

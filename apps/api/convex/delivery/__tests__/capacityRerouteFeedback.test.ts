@@ -115,7 +115,7 @@ async function recordDay(
 }
 
 describe('the SHIPPED warmup_overflow reroute is what files the send under the reference arm', () => {
-	it('resolves to the own MTA while the cap has headroom, and to the relay once it is spent', async () => {
+	it('resolves to the own MTA, and to the relay once the mail server says the cap is spent', async () => {
 		const t = convexTest(schema, modules);
 		await seedRampCell(t, { organizationId: CAPACITY_ORG, ownShare: ASSIGNED_SHARE });
 		await seedWarming(t);
@@ -126,7 +126,10 @@ describe('the SHIPPED warmup_overflow reroute is what files the send under the r
 		expect(carried?.deliverabilityReason).toBeUndefined();
 
 		await spendWarmingCap(t);
-		const overflowed = await resolveShippedRoute(t);
+		// A synced count of the day says nothing about this message: only the mail
+		// server knows whether it has room, and its answer arrives as the reason.
+		expect((await resolveShippedRoute(t))?.providerType).toBe('mta');
+		const overflowed = await resolveShippedRoute(t, { forceRelayReason: 'warmup_overflow' });
 		// The shipped reactive half, executed: same configuration, same resolver,
 		// a spent cap — and the relay carries the send with the overflow reason.
 		expect(overflowed?.providerType).toBe('ses');
@@ -149,7 +152,7 @@ describe('the SHIPPED warmup_overflow reroute is what files the send under the r
 		// arm each day's volume is recorded under.
 		const carried = await resolveShippedRoute(t);
 		await spendWarmingCap(t);
-		const overflowed = await resolveShippedRoute(t);
+		const overflowed = await resolveShippedRoute(t, { forceRelayReason: 'warmup_overflow' });
 		if (!carried || !overflowed) throw new Error('the shipped resolver produced no route');
 
 		for (let dayOffset = 1; dayOffset <= 7; dayOffset += 1) {

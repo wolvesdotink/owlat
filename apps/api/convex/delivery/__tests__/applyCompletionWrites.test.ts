@@ -58,6 +58,8 @@ function retryState(sendId: Id<'emailSends'>, startedAt: number, attempt = 1) {
 interface Seed {
 	status?: 'queued' | 'sent';
 	providerMessageId?: string;
+	/** The Send already waits for the mail server, since an hour ago. */
+	isWaiting?: boolean;
 }
 
 interface Observed {
@@ -72,6 +74,9 @@ interface Observed {
 	jobs: string[];
 	/** Customer webhook events the completion fanned out. */
 	webhookEvents: string[];
+	/** What the queued Send says it waits for. */
+	waiting: string | null;
+	fallbackReason: string | null;
 	thrown: string | null;
 }
 
@@ -93,6 +98,11 @@ async function complete(
 	);
 	if (seed.providerMessageId === undefined) {
 		await t.run((ctx) => ctx.db.patch(sendId, { providerMessageId: undefined }));
+	}
+	if (seed.isWaiting) {
+		await t.run((ctx) =>
+			ctx.db.patch(sendId, { waiting: { reason: 'mta_unreachable', since: NOW - 3_600_000 } })
+		);
 	}
 	let thrown: string | null = null;
 	try {
@@ -123,6 +133,8 @@ async function complete(
 			webhookEvents: scheduled
 				.filter((job) => job.name === 'webhooks/deliveryQueries:enqueueFanoutDeliveries')
 				.map((job) => String((job.args[0] as { event: string }).event)),
+			waiting: send?.waiting ? `${send.waiting.reason}@${send.waiting.since - NOW}` : null,
+			fallbackReason: send?.fallbackReason ?? null,
 			thrown,
 		};
 	});
@@ -327,5 +339,62 @@ describe('applyCompletion — accepted', () => {
 			providerMessageId: 'msg-accepted',
 			providerType: 'ses',
 		});
+	});
+});
+
+describe('applyCompletion — what a Send says it waits for', () => {
+	const deferral = (startedAt: number) => (sendId: Id<'emailSends'>) => ({
+		kind: 'success' as const,
+		returnValue: {
+			kind: 'deferred',
+			deferralOrigin: 'local',
+			hold: 'no_sending_ip',
+			retryAfterMs: 60_000,
+			envelopeInput: envelope(sendId),
+			retryState: retryState(sendId, startedAt, 2),
+		},
+	});
+	const accepted = (isCustodyHandoff: boolean) =>
+		success({
+			kind: 'accepted',
+			providerMessageId: 'msg-accepted',
+			providerType: 'ses',
+			sendLatencyMs: 10,
+			isCustodyHandoff,
+			...(isCustodyHandoff ? {} : { fallbackReason: 'warmup_overflow' }),
+		});
+
+	it('names the newest reason and keeps the time the wait began', async () => {
+		expect((await complete({}, deferral(NOW))).waiting).toBe('no_sending_ip@0');
+		expect((await complete({ isWaiting: true }, deferral(NOW))).waiting).toBe(
+			'no_sending_ip@-3600000'
+		);
+	});
+
+	it('names an unconfirmed acceptance, which nobody will ask about again', async () => {
+		const observed = await complete({}, (sendId) => ({
+			kind: 'success' as const,
+			returnValue: {
+				kind: 'awaitingFeedback',
+				providerType: 'mandrill',
+				startedAt: NOW,
+				retryState: retryState(sendId, NOW),
+			},
+		}));
+		expect(observed.waiting).toBe('confirmation@0');
+	});
+
+	it('forgets it once a provider has the email or the Send ended', async () => {
+		for (const [result, status] of [
+			[accepted(true), 'queued'],
+			[accepted(false), 'sent'],
+			[deferral(EXPIRED), 'failed'],
+		] as const) {
+			expect(await complete({ isWaiting: true }, result)).toMatchObject({ status, waiting: null });
+		}
+	});
+
+	it('keeps on the Send why the fallback carried it', async () => {
+		expect((await complete({}, accepted(false))).fallbackReason).toBe('warmup_overflow');
 	});
 });

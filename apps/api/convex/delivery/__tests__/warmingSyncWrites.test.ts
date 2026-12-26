@@ -5,6 +5,7 @@
 
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readInstanceCounter } from '../../lib/instanceCounters';
 import schema from '../../schema';
 import betterAuthSchema from '../../betterAuth/schema';
 import { components, internal } from '../../_generated/api';
@@ -113,6 +114,28 @@ describe('syncWarmingState writes', () => {
 
 		expect(await warmingRows(t)).toHaveLength(1);
 		expect(await routeState(t, organizationId, 'gmail')).toBeNull();
+	});
+
+	it('stores whether the MTA allows relaying, but never over a newer stop', async () => {
+		const { t } = await harness();
+		const report = (generatedAt: number, isRelayAllowed: boolean) =>
+			fetchMock.mockImplementation(async () =>
+				Response.json({ ...reputation({ generatedAt, signals: [] }), isRelayAllowed })
+			);
+		const sync = async () => {
+			await t.action(internal.delivery.warmingSync.syncWarmingState, {});
+			return await t.run(
+				async (ctx) => (await readInstanceCounter(ctx.db, 'relaySafety')).relaySafety
+			);
+		};
+
+		report(NOW - 2_000, false);
+		expect(await sync()).toEqual({ isRelayAllowed: false, observedAt: NOW - 2_000 });
+		// Read before the stop, written after it.
+		report(NOW - 3_000, true);
+		expect(await sync()).toEqual({ isRelayAllowed: false, observedAt: NOW - 2_000 });
+		report(NOW - 1_000, true);
+		expect(await sync()).toEqual({ isRelayAllowed: true, observedAt: NOW - 1_000 });
 	});
 
 	it('writes nothing when the MTA rejects the read', async () => {

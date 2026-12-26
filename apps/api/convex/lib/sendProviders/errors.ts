@@ -190,6 +190,16 @@ export function namesPausedAccount(errorMessage: string): boolean {
 }
 
 /**
+ * Does a refusal say that the From address or its domain is not set up at the
+ * provider? Providers answer that under the codes of a bad message or a bad key.
+ */
+export function namesUnverifiedSender(errorMessage: string): boolean {
+	const unverifiedSender =
+		/\b(?:sender|from|domain|identity|identities|email address)\b.*\bnot (?:yet |been )?(?:verified|authori[sz]ed|allowed|permitted|owned)\b|\bnot match a verified sender\b/i;
+	return unverifiedSender.test(errorMessage);
+}
+
+/**
  * Bound a retry delay to `[RETRY_AFTER_MIN_MS, RETRY_AFTER_MAX_MS]`. The one
  * clamp every site that turns a remote answer into a schedule goes through.
  * An absent or non-finite value takes `fallbackMs`, which is clamped as well.

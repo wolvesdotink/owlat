@@ -413,6 +413,10 @@ export const templateTables = {
 		.index('by_kind_deleted_email', ['kind', 'deletedAt', 'email'])
 		.index('by_kind_deleted_status', ['kind', 'deletedAt', 'status'])
 		.index('by_kind_deleted_email_status', ['kind', 'deletedAt', 'email', 'status'])
+		// The "Outgoing mail" page (`delivery/outgoing.ts`): live sends newest first,
+		// all of them or one status, so a page reads no erased row.
+		.index('by_deleted_at', ['deletedAt'])
+		.index('by_deleted_at_and_status', ['deletedAt', 'status'])
 		.index('by_contact', ['contactId'])
 		.index('by_provider_message_id', ['providerMessageId'])
 		// Answers "does this inbound message already have a send?" as a point

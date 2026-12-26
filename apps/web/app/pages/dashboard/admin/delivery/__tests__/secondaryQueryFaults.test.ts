@@ -309,6 +309,7 @@ describe('the delivery hub page', () => {
 			UiSkeleton: true,
 			DeliveryMeasurementCoverageCard: true,
 			DeliveryReadinessPanel: true,
+			LazyDeliverySendingFlowCard: true,
 			DeliveryTransportCard: true,
 			DeliveryComplianceTelemetryCard: true,
 			DeliverySendingDetails: true,

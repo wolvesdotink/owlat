@@ -157,6 +157,23 @@ describe('reduceSent', () => {
 		expect(kinds).toContain('customer_webhook');
 	});
 
+	it('counts and keeps that the fallback carried the email', () => {
+		const sentWith = (fields: { fallbackReason?: 'sending_limit' }) =>
+			reduceSent(
+				campaignSend({ status: 'queued' }),
+				{ to: 'sent', at: 1, providerMessageId: 'pm-1', ...fields },
+				campaignRef,
+				'org'
+			);
+		const isFallbackOf = (result: ReturnType<typeof reduceSent>) =>
+			result.effects.flatMap((e) => (e.kind === 'campaign_stats_sent' ? [e.isFallback] : []));
+
+		const fallback = sentWith({ fallbackReason: 'sending_limit' });
+		expect(fallback.patch).toMatchObject({ fallbackReason: 'sending_limit' });
+		expect(isFallbackOf(fallback)).toEqual([true]);
+		expect(isFallbackOf(sentWith({}))).toEqual([false]);
+	});
+
 	it('re-firing sent on an already-sent row is a duplicate no-op (no effects)', () => {
 		const result = reduceSent(
 			campaignSend({ status: 'sent' }),

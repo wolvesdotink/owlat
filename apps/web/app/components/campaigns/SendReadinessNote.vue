@@ -14,9 +14,14 @@
  * when capacity could not be measured — a readiness line nobody can stand behind
  * is worse than no line.
  */
-import { sendReadinessNote, type SendingReadiness } from '~/lib/sendReadiness';
+import { fallbackAdvice, sendReadinessNote, type SendingReadiness } from '~/lib/sendReadiness';
 import { useLocalized } from '~/composables/useLocalized';
-import { CalendarClockCornerIcon, CircleCheckIcon, ClockIcon } from '@coolicons/vue';
+import {
+	CalendarClockCornerIcon,
+	CircleCheckIcon,
+	ClockIcon,
+	TriangleWarningIcon,
+} from '@coolicons/vue';
 
 // The caller's class (spacing) belongs on the note, not on the live region
 // that stays in the DOM while there is no note.
@@ -49,6 +54,8 @@ const note = computed(() =>
 	})
 );
 
+const advice = computed(() => fallbackAdvice(props.readiness, note.value?.tone));
+
 const TONE = {
 	ready: {
 		box: 'bg-success/10 border-success/20',
@@ -64,6 +71,11 @@ const TONE = {
 		box: 'bg-warning/10 border-warning/20',
 		icon: 'text-warning',
 		name: ClockIcon,
+	},
+	caution: {
+		box: 'bg-warning/10 border-warning/20',
+		icon: 'text-warning',
+		name: TriangleWarningIcon,
 	},
 } as const;
 
@@ -87,6 +99,12 @@ const tone = computed(() => TONE[note.value?.tone ?? 'ready']);
 				<p v-if="note.detail" class="text-sm text-text-secondary mt-0.5">
 					{{ message(note.detail) }}
 				</p>
+				<LazyCampaignsFallbackAdvice
+					v-if="advice"
+					:advice="advice"
+					:provider="readiness?.fallback?.label ?? null"
+					:audience-size="audienceSize ?? null"
+				/>
 			</div>
 		</div>
 	</div>

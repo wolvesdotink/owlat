@@ -230,7 +230,11 @@ describe('mtaHealth.record', () => {
 			snapshot: { status: 'unreachable', observedAt: unreachableAt },
 		});
 		const after = await stored(t);
-		expect(after?.mtaHealth).toEqual({ status: 'unreachable', observedAt: unreachableAt });
+		expect(after?.mtaHealth).toEqual({
+			status: 'unreachable',
+			observedAt: unreachableAt,
+			unreachableSince: unreachableAt,
+		});
 	});
 
 	it('re-stamps an unchanged snapshot once the re-stamp interval has passed', async () => {
@@ -333,5 +337,27 @@ describe('mtaHealth.record with a domain whose DKIM key the MTA lost', () => {
 		await t.mutation(internal.delivery.mtaHealth.record, { snapshot: held('no_key') });
 
 		expect((await t.run((ctx) => ctx.db.get(domainId)))?.status).toBe('pending');
+	});
+
+	it('remembers when an outage began until the server answers again', async () => {
+		const t = convexTest(schema, modules);
+		const record = (snapshot: Snapshot) =>
+			t.mutation(internal.delivery.mtaHealth.record, { snapshot });
+		const down = (at: number): Snapshot => ({ status: 'unreachable', observedAt: at });
+
+		await record(down(T0));
+		await record(down(T0 + MTA_HEALTH_RESTAMP_MS));
+		expect((await stored(t))?.mtaHealth).toEqual({
+			status: 'unreachable',
+			observedAt: T0 + MTA_HEALTH_RESTAMP_MS,
+			unreachableSince: T0,
+		});
+
+		const back = T0 + MTA_HEALTH_RESTAMP_MS + MTA_HEALTH_SYNC_INTERVAL_MS;
+		await record(poll(back));
+		expect((await stored(t))?.mtaHealth).not.toHaveProperty('unreachableSince');
+
+		await record(down(back + MTA_HEALTH_SYNC_INTERVAL_MS));
+		expect((await stored(t))?.mtaHealth?.unreachableSince).toBe(back + MTA_HEALTH_SYNC_INTERVAL_MS);
 	});
 });

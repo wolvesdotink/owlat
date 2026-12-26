@@ -638,6 +638,69 @@ describe('dispatchGovernedEmail', () => {
 			});
 		});
 
+		describe('a fallback that does not accept this deployment', () => {
+			const refusals = [
+				{ errorCode: 'INVALID_SENDER', errorMessage: 'The example.com domain is not verified' },
+				{ errorCode: 'AUTH_FAILED', errorMessage: 'API key is invalid' },
+			];
+			const chosenAsFallback = () =>
+				resolveLastMileRouting.mockResolvedValue({
+					kind: 'ready',
+					providerKind: 'ses',
+					route: {
+						providerType: 'ses',
+						source: 'deliverability_fallback',
+						deliverabilityReason: 'warmup_overflow',
+					},
+					organizationId: 'org-1',
+				});
+
+			it.each(refusals)('keeps the message after "$errorMessage"', async (refusal) => {
+				relayAnswers(refusal);
+				chosenAsFallback();
+
+				expect(await dispatchAfter(0)).toMatchObject({
+					kind: 'deferred',
+					hold: 'relay_refused',
+					providerType: 'ses',
+					deferralOrigin: 'local',
+					retryState: { attempt: 8 },
+				});
+			});
+
+			it.each(refusals)('still fails it at a chosen provider: "$errorMessage"', async (refusal) => {
+				relayAnswers(refusal);
+				await expect(dispatchAfter(0)).rejects.toThrow(refusal.errorMessage);
+			});
+
+			it('never sends again what the fallback may already have', async () => {
+				relayAnswers({ ...refusals[0], acceptanceUnknown: true });
+				chosenAsFallback();
+				expect(await dispatchAfter(0)).toMatchObject({ kind: 'awaitingFeedback' });
+			});
+
+			it('fails the message for what the fallback says about the recipient', async () => {
+				relayAnswers({ errorCode: 'INVALID_RECIPIENT', errorMessage: 'No such user' });
+				chosenAsFallback();
+				await expect(dispatchAfter(0)).rejects.toThrow('No such user');
+			});
+
+			it('records why the fallback carried a message it accepted', async () => {
+				chosenAsFallback();
+				sendProviderDispatch.mockResolvedValue({
+					result: { success: true, id: 'ses-1' },
+					providerType: 'ses',
+					latencyMs: 5,
+					attempts: 1,
+				});
+				expect(await dispatchAfter(0)).toMatchObject({
+					kind: 'accepted',
+					providerType: 'ses',
+					fallbackReason: 'warmup_overflow',
+				});
+			});
+		});
+
 		it.each([
 			{ waitedMs: 4 * 60_000, retryAfterMs: undefined, expected: 4 * 60_000 },
 			{ waitedMs: 5 * 3_600_000, retryAfterMs: undefined, expected: 10 * 60_000 },

@@ -69,7 +69,7 @@ async function seedRelayRoute(t: TestConvex<typeof schema>, kind: string): Promi
 	await t.run(async (ctx) => {
 		await ctx.db.insert('providerRoutes', {
 			messageType: 'campaign',
-			strategy: 'priority_failover',
+			strategy: 'adaptive_mix',
 			providers: [
 				{ providerType: 'mta', isEnabled: true },
 				{ providerType: kind, isEnabled: true },

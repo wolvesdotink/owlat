@@ -16,6 +16,7 @@
  * not have.
  */
 import { api } from '@owlat/api';
+import { sharesMailBetweenProviders } from '~/utils/providerRouteOptions';
 import { referenceRelayNotice } from '~/utils/referenceRelay';
 import { useLocalized } from '~/composables/useLocalized';
 import { TriangleWarningIcon } from '@coolicons/vue';
@@ -24,7 +25,21 @@ const { data: alignmentArms } = useOrganizationQuery(
 	api.delivery.alignmentPreflight.getAlignmentArms
 );
 
-const notice = computed(() => referenceRelayNotice(alignmentArms.value));
+/**
+ * Only where a provider shares mail with our own server. One that is merely the
+ * fallback is never compared with it, so a second one costs nothing. The migration
+ * guide shows the notice before there is a split, because it is about to set one up.
+ */
+const props = defineProps<{ splitOnly?: boolean }>();
+const { data: routes } = useOrganizationQuery(api.delivery.providerRoutes.listRoutes, () =>
+	props.splitOnly ? {} : undefined
+);
+
+const notice = computed(() =>
+	props.splitOnly && !sharesMailBetweenProviders(routes.value ?? [])
+		? null
+		: referenceRelayNotice(alignmentArms.value)
+);
 
 /**
  * The notice's own copy lives in `utils/referenceRelay` as i18n keys rather than

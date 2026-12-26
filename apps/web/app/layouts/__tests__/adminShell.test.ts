@@ -155,6 +155,7 @@ describe('the admin rail', () => {
 			'/dashboard/admin/delivery/dmarc',
 			'/dashboard/admin/delivery/webhooks',
 			'/dashboard/admin/delivery/provider-routing',
+			'/dashboard/admin/delivery/outgoing',
 			'/dashboard/admin/delivery/quarantine',
 			'/dashboard/admin/delivery/failed',
 			'/dashboard/admin/delivery/activity',

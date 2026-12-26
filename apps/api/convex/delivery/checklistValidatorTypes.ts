@@ -51,6 +51,11 @@ export type ChecklistVerificationContext = {
 	warming: Doc<'warmingState'> | null;
 	routes: Doc<'providerRoutes'>[];
 	relayIdentities: ChecklistRelayIdentity[];
+	/** The verified sending domains, with the relays an admin confirmed them for. */
+	verifiedDomains: readonly {
+		readonly domainId: string;
+		readonly confirmedRelayKinds: readonly string[];
+	}[];
 	tracking: Doc<'trackingDomains'>[];
 	postmaster: Doc<'googlePostmasterStats'> | null;
 	/**

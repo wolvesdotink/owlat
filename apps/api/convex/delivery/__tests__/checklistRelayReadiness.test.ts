@@ -85,7 +85,8 @@ function provenIdentity(
 function context(
 	routes: ChecklistVerificationContext['routes'],
 	relayIdentities: ChecklistVerificationContext['relayIdentities'] = [provenIdentity()],
-	readyRelayKinds: readonly string[] = []
+	readyRelayKinds: readonly string[] = [],
+	verifiedDomains: ChecklistVerificationContext['verifiedDomains'] = []
 ): ChecklistVerificationContext {
 	return {
 		domain: null,
@@ -93,6 +94,7 @@ function context(
 		warming: null,
 		routes,
 		relayIdentities,
+		verifiedDomains,
 		tracking: [],
 		postmaster: null,
 		readyRelayKinds,
@@ -317,5 +319,54 @@ describe('deployment.relay readiness — the rows say whose proof they are', () 
 			'configured-relay=mandrill',
 		]);
 		expect(await evidence([])).toEqual(['proof-kind=none', 'configured-relay=mandrill']);
+	});
+});
+
+describe('deployment.relay readiness — a relay that cannot be asked', () => {
+	const domain = (domainId: string, ...confirmedRelayKinds: string[]) => ({
+		domainId,
+		confirmedRelayKinds,
+	});
+	const observeResend = (
+		verifiedDomains: ChecklistVerificationContext['verifiedDomains'],
+		identities: ChecklistVerificationContext['relayIdentities'] = []
+	) =>
+		observeDeploymentCheck(
+			'deployment.relay',
+			context([route('resend', ['mta', 'resend'])], identities, ['resend'], verifiedDomains),
+			false
+		);
+
+	it('passes once an admin confirmed every verified domain, and says it is no proof', async () => {
+		const observation = await observeResend([domain('d1', 'resend'), domain('d2', 'resend')]);
+		expect(observation).toMatchObject({
+			status: 'pass',
+			diagnostic:
+				'The fallback provider is enabled, and an admin confirmed every verified domain for it.',
+		});
+		expect(observation.observedValues).toEqual([
+			'proof-kind=none',
+			'configured-relay=resend',
+			'domain-id=d1',
+			'proof=confirmed:resend',
+			'domain-id=d2',
+			'proof=confirmed:resend',
+		]);
+	});
+
+	it('ignores the leftover proof rows of a former fallback', async () => {
+		const stale = { ...provenIdentity(), isProviderVerified: false } as never;
+		expect(await observeResend([domain('d1', 'resend')], [stale])).toMatchObject({
+			status: 'pass',
+		});
+	});
+
+	it('warns while a domain is not confirmed, or there is none', async () => {
+		for (const domains of [[], [domain('d1')], [domain('d1', 'resend'), domain('d2', 'smtp')]]) {
+			expect(await observeResend(domains)).toMatchObject({
+				status: 'warn',
+				diagnostic: expect.stringContaining('not confirmed'),
+			});
+		}
 	});
 });

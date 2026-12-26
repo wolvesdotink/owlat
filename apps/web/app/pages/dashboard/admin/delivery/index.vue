@@ -261,6 +261,9 @@ const sendingDetail = computed(() => {
 			 pre-send steps here rather than re-listing them. -->
 		<DeliveryReadinessPanel class="mb-6" />
 
+		<!-- The way an email takes right now, and what happens when our server has no room. -->
+		<LazyDeliverySendingFlowCard compact class="mb-6" />
+
 		<!-- Transport detail below the readiness summary: which transport is live,
 			 its recent runtime health, and the single "Change transport" action that
 			 opens the in-app transport editor. -->

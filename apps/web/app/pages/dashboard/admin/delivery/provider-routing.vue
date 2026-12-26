@@ -285,9 +285,20 @@ watch(isEditDirty, (dirty) => setHasChanges(dirty), { immediate: true });
 
 		<!-- Content -->
 		<div v-else class="space-y-6">
-			<DeliveryReferenceRelayNotice />
+			<DeliveryReferenceRelayNotice split-only />
+
+			<DeliverySendingFlowCard />
 
 			<DeliveryRelayDomainStatus />
+
+			<div>
+				<h2 class="text-base font-medium text-text-primary">
+					{{ t('dashboard.admin.delivery.providerRouting.routesTitle') }}
+				</h2>
+				<p class="mt-1 text-text-secondary">
+					{{ t('dashboard.admin.delivery.providerRouting.routesLede') }}
+				</p>
+			</div>
 
 			<!-- Message-type route cards: an error in their place while a read has
 			     failed, never the "uses the default" line for every type. -->
@@ -421,7 +432,6 @@ watch(isEditDirty, (dirty) => setHasChanges(dirty), { immediate: true });
 					v-model:enabled="editFallbackEnabled"
 					v-model:relay="editFallbackRelay"
 					v-model:warmup-overflow="editWarmupOverflow"
-					:message-type="editMessageType"
 					:providers="editProviders"
 					:provider-label="providerLabel"
 				/>

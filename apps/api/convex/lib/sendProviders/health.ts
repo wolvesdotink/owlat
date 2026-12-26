@@ -22,6 +22,7 @@ import type { Doc } from '../../_generated/dataModel';
 import { internalMutation } from '../writeFence';
 import { countAcceptedSend } from './accountLimits';
 import { QUOTA_RETRY_AFTER_MS } from './errors';
+import { OWN_ARM_TRANSPORT_KIND } from './strategies/adaptive_mix';
 
 type HealthStatus = 'healthy' | 'degraded' | 'down';
 
@@ -35,6 +36,9 @@ const HEALTH_THRESHOLDS = {
 	/** Window size for rolling metrics (number of sends tracked) */
 	ROLLING_WINDOW: 100,
 } as const;
+
+/** How long our own server is passed over after its last failure. */
+const OWN_SERVER_RETRY_AFTER_MS = 5 * 60 * 1000;
 
 function calculateStatus(successRate: number, consecutiveFailures: number): HealthStatus {
 	if (
@@ -53,16 +57,28 @@ function calculateStatus(successRate: number, consecutiveFailures: number): Heal
  * The status routing reads: `down` while a provider has answered with nothing
  * but limits, so a failover route moves on to one that has room. Once the last
  * limit is as old as the wait for a used-up quota, the provider is asked again.
+ *
+ * Only an accepted message ends `down`, and a provider that is passed over gets
+ * none. Our own server is therefore asked again after a pause. A message it cannot
+ * take waits. Another provider may refuse one for good, so it stays `down`.
  */
 export function routableHealthStatus(
-	record: Pick<Doc<'providerHealth'>, 'status' | 'limitedInARow' | 'lastLimitedAt'>,
+	record: Pick<
+		Doc<'providerHealth'>,
+		'providerType' | 'status' | 'limitedInARow' | 'lastLimitedAt' | 'lastErrorAt'
+	>,
 	now: number
 ): HealthStatus {
 	const isAtItsLimit =
 		(record.limitedInARow ?? 0) >= HEALTH_THRESHOLDS.MAX_CONSECUTIVE_FAILURES &&
 		record.lastLimitedAt !== undefined &&
 		now - record.lastLimitedAt < QUOTA_RETRY_AFTER_MS;
-	return isAtItsLimit ? 'down' : record.status;
+	if (isAtItsLimit) return 'down';
+	const isDueAgain =
+		record.status === 'down' &&
+		record.providerType === OWN_ARM_TRANSPORT_KIND &&
+		now - (record.lastErrorAt ?? 0) >= OWN_SERVER_RETRY_AFTER_MS;
+	return isDueAgain ? 'degraded' : record.status;
 }
 
 /**

@@ -232,7 +232,7 @@ const inboundHeadingId = useId();
 				<!-- Exactly one reference relay, or the ramp has no single
 				     second arm to judge the own server against and every cell holds.
 				     Renders nothing in every healthy configuration, standalone included. -->
-				<DeliveryReferenceRelayNotice />
+				<DeliveryReferenceRelayNotice split-only />
 
 				<!-- Can-send status -->
 				<DeliveryTransportCanSendCard

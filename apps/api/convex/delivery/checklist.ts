@@ -39,7 +39,10 @@ import { checklistTraits, DEPLOYMENT_CHECK_IDS, DOMAIN_CHECK_IDS } from './check
 import { ipv6SendingAddresses, isIpv6CheckId, partitionIpv6Items } from './checklistIpv6';
 import { loadDeliverabilitySendPaths } from './checklistApplicability';
 import { OWN_SENDING_DOMAIN_PROVIDER_KIND, SENDING_DOMAIN_PROVIDERS } from '../domains/providers';
-import type { ChecklistRelayIdentity } from './checklistValidatorTypes';
+import type {
+	ChecklistRelayIdentity,
+	ChecklistVerificationContext,
+} from './checklistValidatorTypes';
 import { readyFallbackRelayKinds } from '../lib/sendProviders/fallbackRelays';
 import { readInstanceCounter } from '../lib/instanceCounters';
 import { readSndsCenterNote } from './sndsStanding';
@@ -112,6 +115,18 @@ async function loadRelayIdentities(ctx: QueryCtx): Promise<ChecklistRelayIdentit
 		})
 	);
 	return identities.flatMap((identity) => (identity ? [{ ...identity, providerKind }] : []));
+}
+
+async function loadVerifiedDomains(
+	ctx: QueryCtx
+): Promise<ChecklistVerificationContext['verifiedDomains']> {
+	const domains = await loadCenterDomains(ctx);
+	return domains
+		.filter((domain) => domain.status === 'verified')
+		.map((domain) => ({
+			domainId: domain._id,
+			confirmedRelayKinds: domain.confirmedRelayKinds ?? [],
+		}));
 }
 
 export function loopbackDomains(
@@ -427,28 +442,38 @@ export const getVerificationContext = internalQuery({
 		const needsRelay = dependencies.includes('relay');
 		const needsTracking = dependencies.includes('tracking');
 		const needsPostmaster = dependencies.includes('postmaster');
-		const [settings, warming, routes, relayIdentities, tracking, postmaster, readyRelayKinds] =
-			await Promise.all([
-				needsMtaHealth ? loadSettingsWithMtaHealth(ctx) : Promise.resolve(null),
-				needsWarming ? ctx.db.query('warmingState').first() : Promise.resolve(null),
-				needsRelay ? ctx.db.query('providerRoutes').take(10) : Promise.resolve([]),
-				needsRelay ? loadRelayIdentities(ctx) : Promise.resolve([]),
-				needsTracking ? loadTrackingDomains(ctx) : Promise.resolve([]),
-				domain && needsPostmaster
-					? ctx.db
-							.query('googlePostmasterStats')
-							.withIndex('by_domain_period', (q) => q.eq('domain', domain.domain))
-							.order('desc')
-							.first()
-					: Promise.resolve(null),
-				needsRelay ? readyFallbackRelayKinds(ctx) : Promise.resolve([]),
-			]);
+		const [
+			settings,
+			warming,
+			routes,
+			relayIdentities,
+			tracking,
+			postmaster,
+			readyRelayKinds,
+			verifiedDomains,
+		] = await Promise.all([
+			needsMtaHealth ? loadSettingsWithMtaHealth(ctx) : Promise.resolve(null),
+			needsWarming ? ctx.db.query('warmingState').first() : Promise.resolve(null),
+			needsRelay ? ctx.db.query('providerRoutes').take(10) : Promise.resolve([]),
+			needsRelay ? loadRelayIdentities(ctx) : Promise.resolve([]),
+			needsTracking ? loadTrackingDomains(ctx) : Promise.resolve([]),
+			domain && needsPostmaster
+				? ctx.db
+						.query('googlePostmasterStats')
+						.withIndex('by_domain_period', (q) => q.eq('domain', domain.domain))
+						.order('desc')
+						.first()
+				: Promise.resolve(null),
+			needsRelay ? readyFallbackRelayKinds(ctx) : Promise.resolve([]),
+			needsRelay ? loadVerifiedDomains(ctx) : Promise.resolve([]),
+		]);
 		return {
 			domain,
 			settings,
 			warming,
 			routes,
 			relayIdentities,
+			verifiedDomains,
 			tracking,
 			postmaster,
 			// THE READINESS HALF OF `deployment.relay`, resolved above because this

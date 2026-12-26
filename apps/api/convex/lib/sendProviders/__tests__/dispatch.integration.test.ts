@@ -90,6 +90,20 @@ describe('sendProviderDispatch — retry semantics', () => {
 		expect(scheduled[0]).toMatchObject({ providerType: 'mta', success: true });
 	});
 
+	it('a From domain the provider does not know is no result about its health', async () => {
+		const { ctx, scheduled } = buildFakeCtx();
+		vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValueOnce({
+			success: false,
+			errorMessage: 'domain is not verified',
+			errorCode: EmailErrorCode.INVALID_SENDER,
+		});
+
+		const out = await sendProviderDispatch(ctx as never, 'mta', sampleParams);
+
+		expect(out.result.success).toBe(false);
+		expect(scheduled).toEqual([]);
+	});
+
 	it('a durable test-preview attempt still records provider health', async () => {
 		const { ctx, scheduled } = buildFakeCtx();
 		vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValueOnce({

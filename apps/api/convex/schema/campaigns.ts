@@ -274,6 +274,10 @@ export const campaignTables = {
 		.index('by_campaign_and_status_and_provider', ['campaignId', 'status', 'providerMessageId'])
 		.index('by_provider_message_id', ['providerMessageId'])
 		.index('by_campaign_and_variant', ['campaignId', 'abVariant'])
+		// The "Outgoing mail" page (`delivery/outgoing.ts`): live sends newest first,
+		// all of them or one status, so a page reads no erased row.
+		.index('by_deleted_at', ['deletedAt'])
+		.index('by_deleted_at_and_status', ['deletedAt', 'status'])
 		// Global status index: lets systemHealth probe the queue depth (count of
 		// 'queued' sends) with a bounded .take() instead of scanning every send.
 		.index('by_status', ['status'])

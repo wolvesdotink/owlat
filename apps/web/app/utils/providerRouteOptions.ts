@@ -24,6 +24,19 @@ export function isControllerOwnedStrategy(strategy: string): boolean {
 }
 
 /**
+ * Do two providers carry the same mail at the same time on any of these routes? A
+ * fallback does not count: it only takes over, so nothing measures one against the
+ * other. Mirrors `SPLIT_STRATEGIES` in `delivery/relayConfiguration.ts`.
+ */
+export function sharesMailBetweenProviders(
+	routes: readonly { readonly strategy: string }[]
+): boolean {
+	return routes.some(
+		({ strategy }) => strategy === 'workload_split' || strategy === 'adaptive_mix'
+	);
+}
+
+/**
  * Label for any strategy, pickable or not — an i18n key, because this module is
  * a pure definition set; the screen rendering it runs the value through `t()`.
  */

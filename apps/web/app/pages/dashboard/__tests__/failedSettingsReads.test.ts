@@ -262,6 +262,7 @@ function mountForm(Page: Component): VueWrapper {
 			UiUnsavedChangesDialog: true,
 			UiConfirmationDialog: true,
 			PreferencesMailboxPicker: true,
+			DeliverySendingFlowCard: true,
 			UiModal: passthrough,
 			UiPageHeader: true,
 			UiSkeleton: true,

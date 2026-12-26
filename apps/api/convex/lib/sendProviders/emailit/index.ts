@@ -20,6 +20,7 @@ import {
 	isOpenServerError,
 	requestFailureOf,
 	unansweredAttempt,
+	namesUnverifiedSender,
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { relayAddresses } from '../mailboxAddresses';
@@ -174,7 +175,11 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 		}
 		if (lower.includes('api key') || lower.includes('unauthorized'))
 			return EmailErrorCode.AUTH_FAILED;
-		if (lower.includes('sender') || lower.includes('from address'))
+		if (
+			lower.includes('sender') ||
+			lower.includes('from address') ||
+			namesUnverifiedSender(message)
+		)
 			return EmailErrorCode.INVALID_SENDER;
 		if (lower.includes('recipient') || lower.includes('to address')) {
 			return EmailErrorCode.INVALID_RECIPIENT;

@@ -142,6 +142,7 @@ export const applyCompletion = internalMutation({
 				});
 				return;
 			case 'scheduleExpiry':
+				await ctx.db.patch(sendRef.id, { waiting: step.waiting });
 				await ctx.scheduler.runAt(
 					step.runAt,
 					internal.delivery.sendCompletion.expireUnconfirmedAcceptance,
@@ -155,6 +156,7 @@ export const applyCompletion = internalMutation({
 				});
 				return;
 			case 'scheduleRetry':
+				if (step.waiting) await ctx.db.patch(sendRef.id, { waiting: step.waiting });
 				if (step.relayWait) {
 					await recordRelayWait(ctx, {
 						...step.relayWait,
@@ -173,6 +175,8 @@ export const applyCompletion = internalMutation({
 				await ctx.db.patch(sendRef.id, {
 					providerMessageId: step.providerMessageId,
 					providerType: step.providerType,
+					// Our own server has it now, so nothing is waited for any more.
+					waiting: undefined,
 				});
 				return;
 			case 'markSent':
@@ -183,6 +187,7 @@ export const applyCompletion = internalMutation({
 						at: now,
 						providerMessageId: step.providerMessageId,
 						providerType: step.providerType,
+						...(step.fallbackReason ? { fallbackReason: step.fallbackReason } : {}),
 					},
 				});
 				return;

@@ -24,6 +24,7 @@ import {
 	isOpenServerError,
 	requestFailureOf,
 	unansweredAttempt,
+	namesUnverifiedSender,
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { bytesToBase64 } from '../../bytes';
@@ -207,6 +208,7 @@ export const resendSendProvider: SendProviderModule<'resend'> = {
 			lower.includes('invalid_from') ||
 			lower.includes('not_verified') ||
 			lower.includes('domain_not_verified') ||
+			namesUnverifiedSender(message) ||
 			(lower.includes('invalid') && (lower.includes('from') || lower.includes('sender')))
 		) {
 			return EmailErrorCode.INVALID_SENDER;

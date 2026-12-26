@@ -330,7 +330,9 @@ export async function validateReadyToSend(
 	// its last fresh health snapshot exactly as the Delivery hub judges it.
 	// Stale or missing health never refuses.
 	const mailServerBlock =
-		options.checkMailServer === false ? null : await assessCampaignMailServer(ctx, now);
+		options.checkMailServer === false
+			? null
+			: await assessCampaignMailServer(ctx, { now, fromEmail: campaign.fromEmail });
 	if (mailServerBlock) {
 		return refuse(
 			'mail_server_not_ready',

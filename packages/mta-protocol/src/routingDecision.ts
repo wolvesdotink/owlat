@@ -144,6 +144,8 @@ export const MTA_RELAY_DECISION_REASONS = [
 	'provider_probe_limit',
 	'provider_hysteresis',
 	'warmup_overflow',
+	'sending_limit',
+	'no_owned_ip',
 ] as const;
 
 export type MtaRelayDecisionReason = (typeof MTA_RELAY_DECISION_REASONS)[number];
@@ -153,6 +155,39 @@ const RELAY_DECISION_REASONS = new Set<string>(MTA_RELAY_DECISION_REASONS);
 /** Recognise one answered relay reason. A `Set`, so no inherited key matches. */
 export function isMtaRelayDecisionReason(reason: unknown): reason is MtaRelayDecisionReason {
 	return typeof reason === 'string' && RELAY_DECISION_REASONS.has(reason);
+}
+
+/**
+ * The relay reasons the MTA may only answer to a caller that asked for them.
+ *
+ * A backend from before one of these reasons does not recognise it and would
+ * treat the answer as a fault, which spends the message's few routing attempts.
+ * And the request body has no room for a new key, because an older MTA answers
+ * 400 to one. So the caller names them in a header, per message, and only when
+ * it has a relay the message can use. An older MTA ignores the header.
+ */
+export const MTA_OPT_IN_RELAY_REASONS = [
+	'sending_limit',
+	'no_owned_ip',
+] as const satisfies readonly MtaRelayDecisionReason[];
+
+export type MtaOptInRelayReason = (typeof MTA_OPT_IN_RELAY_REASONS)[number];
+
+export const MTA_ACCEPTED_RELAY_REASONS_HEADER = 'x-owlat-accepted-relay-reasons';
+
+/** The header to spread into a `/send/decision` request; nothing for no reason. */
+export function acceptedRelayReasonsHeader(
+	reasons: readonly MtaOptInRelayReason[]
+): Record<string, string> {
+	return reasons.length === 0 ? {} : { [MTA_ACCEPTED_RELAY_REASONS_HEADER]: reasons.join(',') };
+}
+
+/** Read the header; a reason this build does not know is dropped. */
+export function readAcceptedRelayReasons(
+	header: string | undefined
+): ReadonlySet<MtaOptInRelayReason> {
+	const named = new Set((header ?? '').split(',').map((reason) => reason.trim()));
+	return new Set(MTA_OPT_IN_RELAY_REASONS.filter((reason) => named.has(reason)));
 }
 
 /** The authenticated last-mile lease the MTA grants with an `mta` decision. */
@@ -194,6 +229,11 @@ export type MtaRoutingDecision =
 	| {
 			kind: 'defer';
 			retryAfterMs: number;
+			/**
+			 * What the MTA answered. Absent when it gave no answer this build
+			 * understood, which a caller must not mistake for one of the reasons.
+			 */
+			reason?: MtaDeferReason;
 			/**
 			 * An unconfigured, unreachable, slow or malformed decision endpoint is
 			 * `local`, and so is an ANSWER that reports our own infrastructure failing

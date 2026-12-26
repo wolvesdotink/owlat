@@ -16,6 +16,8 @@ export const orgCountPhase: Phase<CtxWithProviderPressure, CtxWithProviderPressu
 	async run(deps, ctx) {
 		const { organizationId, messageId } = ctx.job;
 		const limitCheck = await orgLimits.checkAndIncrement(deps.redis, organizationId, messageId);
-		return limitCheck.allowed ? { kind: 'continue', ctx } : overLimit(ctx, limitCheck.retryAfter);
+		return limitCheck.allowed
+			? { kind: 'continue', ctx }
+			: overLimit(deps, ctx, limitCheck.retryAfter);
 	},
 };

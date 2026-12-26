@@ -329,6 +329,14 @@ const currentSnapshot = computed(() => ({
 						:unsubscribed="campaign.statsUnsubscribed ?? 0"
 						:bounced="stats.bounced"
 					/>
+					<LazyCampaignsSendSplitBar
+						v-if="stats.sentThroughFallback > 0"
+						class="mt-6"
+						:own="Math.max(0, sentCount - stats.sentThroughFallback)"
+						:fallback="stats.sentThroughFallback"
+						:provider="null"
+						is-sent
+					/>
 					<CampaignReportFailures
 						v-if="hasUndelivered"
 						class="mt-4"

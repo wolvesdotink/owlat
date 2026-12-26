@@ -32,6 +32,8 @@ export const SEND_FAILURE_CLASSES = [
 	'providerUnavailable',
 	'deliveryHold',
 	'mailServerUnreachable',
+	'noSendingAddress',
+	'fallbackRefused',
 	'sendingSuspended',
 	'deferredTooLong',
 	'unconfirmed',
@@ -80,6 +82,8 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	RELAY_UNAVAILABLE: 'providerUnavailable',
 	DELIVERY_HOLD_EXPIRED: 'deliveryHold',
 	MTA_UNREACHABLE: 'mailServerUnreachable',
+	NO_SENDING_IP: 'noSendingAddress',
+	RELAY_REFUSED: 'fallbackRefused',
 	SENDING_SUSPENDED: 'sendingSuspended',
 	MTA_BUSY: 'deferredTooLong',
 	DELIVERY_DEADLINE_EXPIRED: 'deferredTooLong',
@@ -145,6 +149,7 @@ export function failureFixLink(failureClass: SendFailureClass): RefusalFixLink |
 	switch (failureClass) {
 		case 'credentials':
 		case 'transportMissing':
+		case 'fallbackRefused':
 			return refusalFixLink('no_delivery_provider');
 		case 'noFeedback':
 			return refusalFixLink('no_bounce_feedback');
@@ -154,6 +159,7 @@ export function failureFixLink(failureClass: SendFailureClass): RefusalFixLink |
 		case 'sendingSuspended':
 			return refusalFixLink('sending_not_allowed');
 		case 'mailServerUnreachable':
+		case 'noSendingAddress':
 			return refusalFixLink('mail_server_not_ready');
 		case 'deliveryHold':
 			return refusalFixLink('delivery_on_hold');

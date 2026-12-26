@@ -37,12 +37,15 @@
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
 import type { SendRouteFacts } from './route';
 import { loadSendRouteFacts, routingDeferralCode, selectRouteFromFacts } from './route';
-import { freshFallbackReasons, isGlobalBreakerOpenState } from './routeInputs';
-import { relayDomainVerified } from './relayDomainVerification';
+import {
+	freshFallbackReasons,
+	isGlobalBreakerOpenState,
+	relayDomainVerifiedFor,
+} from './routeInputs';
+import { fallbackUsability, type FallbackUsability } from './fallbackUsability';
 import type { ResolvedRoute } from './routing';
 import { OWN_ARM_TRANSPORT_KIND } from './strategies/adaptive_mix';
 import { isSendProviderKind, type SendProviderKind } from './types';
-import { extractDomainOrNull } from '@owlat/shared/address';
 import { extractOperationError } from '@owlat/shared/operationError';
 import {
 	DESTINATION_PROVIDER_KEYS,
@@ -72,13 +75,27 @@ import { getSingletonOrganizationId } from '../sessionOrganization';
  * relay entry.
  */
 async function resolveCampaignBase(
-	ctx: QueryCtx | MutationCtx
-): Promise<SendRouteFacts & { route: ResolvedRoute | null }> {
+	ctx: QueryCtx | MutationCtx,
+	options: { fromEmail?: string | undefined; now: number }
+): Promise<SendRouteFacts & { route: ResolvedRoute | null; fallback: FallbackUsability }> {
 	const facts = await loadSendRouteFacts(ctx, 'campaign');
+	// A strategy may select the fallback's relay itself, which needs the proof too.
+	const isRelayDomainVerified = await relayDomainVerifiedFor(
+		ctx,
+		facts.routeConfig,
+		options.fromEmail,
+		options.now
+	);
+	const fallback = fallbackUsability(
+		facts.routeConfig,
+		(kind) => facts.readyKinds.has(kind),
+		isRelayDomainVerified
+	);
 	try {
-		return { ...facts, route: selectRouteFromFacts(facts, 'campaign', undefined) };
+		const route = selectRouteFromFacts(facts, { activeReasons: [], isRelayDomainVerified });
+		return { ...facts, route, fallback };
 	} catch (error) {
-		if (routingDeferralCode(error)) return { ...facts, route: null };
+		if (routingDeferralCode(error)) return { ...facts, route: null, fallback };
 		throw error;
 	}
 }
@@ -157,19 +174,14 @@ export type WarmingCapVerdict =
 			 */
 			ownArmShare: OwnArmShareBounds;
 	  }
-	| { binds: false; why: DispatchNotBindingReason }
-	/** `relay` takes what is over the cap. */
-	| { binds: false; why: 'warmup_overflow_absorbs'; relay: SendProviderKind };
-
-/** The reasons that the dispatch surface alone decides. */
-type DispatchNotBindingReason = Exclude<WarmingCapNotBindingReason, 'warmup_overflow_absorbs'>;
+	| { binds: false; why: WarmingCapNotBindingReason };
 
 /**
  * The own arm's share of the campaign stream, or why the cap does not bind at
  * all — the two halves of the verdict that the dispatch surface decides, before
  * warm-up overflow is considered.
  */
-type CampaignDispatch = { ownArmShare: OwnArmShareBounds } | { why: DispatchNotBindingReason };
+type CampaignDispatch = { ownArmShare: OwnArmShareBounds } | { why: WarmingCapNotBindingReason };
 
 /**
  * Every strategy that puts a WHOLE audience on ONE transport: both bounds
@@ -451,9 +463,13 @@ export async function campaignWarmingCapBinds(
 	options: { fromEmail?: string | undefined; now: number }
 ): Promise<WarmingCapVerdict> {
 	// ONE pass over the route tables.
-	const { routeConfig, readyKinds, route: baseRoute } = await resolveCampaignBase(ctx);
+	const {
+		routeConfig,
+		readyKinds,
+		route: baseRoute,
+		fallback,
+	} = await resolveCampaignBase(ctx, options);
 
-	const fallbackConfig = routeConfig?.deliverabilityFallback;
 	// Enabled route entries that are also READY — `resolveRoute` filters entries
 	// through `isSendProviderReady`, so an enabled but credential-less SES entry
 	// alongside the MTA is not a route and must not turn this gate off. The
@@ -471,25 +487,13 @@ export async function campaignWarmingCapBinds(
 		strategy: routeConfig?.strategy,
 		enabledKinds,
 		baseRoute,
-		isEscapeHatchEnabled: fallbackConfig?.isEnabled === true,
+		isEscapeHatchEnabled: routeConfig?.deliverabilityFallback?.isEnabled === true,
 		now: options.now,
 	});
 	if ('why' in dispatch) return { binds: false, why: dispatch.why };
 	const bindingVerdict: WarmingCapVerdict = { binds: true, ownArmShare: dispatch.ownArmShare };
 
-	// Warm-up overflow needs EVERY link that `resolveRoute` needs before it will
-	// relay instead of throwing: the escape hatch on, overflow on, an SES relay,
-	// that relay ready and enabled as a route entry, and the From-domain's relay
-	// proof still current. Any missing link and the tail defers exactly as it
-	// would with no relay at all, so the cap still binds.
-	const relay = enabledKinds.find((kind) => kind === fallbackConfig?.relayProviderType);
-	if (!fallbackConfig?.isEnabled || !fallbackConfig.isWarmupOverflowEnabled || !relay) {
-		return bindingVerdict;
-	}
-	const fromDomain = options.fromEmail ? extractDomainOrNull(options.fromEmail) : null;
-	if (!fromDomain) return bindingVerdict;
-	const overflowAvailable = await relayDomainVerified(ctx, fromDomain, relay, options.now);
-	return overflowAvailable
-		? { binds: false, why: 'warmup_overflow_absorbs', relay }
-		: bindingVerdict;
+	// Without a fallback that can take the overflow (`fallbackUsability`), the
+	// tail waits at the own server, so the cap still binds.
+	return fallback.takesOverflow ? { binds: false, why: 'warmup_overflow_absorbs' } : bindingVerdict;
 }

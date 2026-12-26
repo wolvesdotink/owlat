@@ -11,6 +11,8 @@ import { v, type Infer } from 'convex/values';
  * `statsUnsubscribed` is deliberately not here: it is low frequency, off the
  * hot path, and stays a direct counter on the campaign row.
  *
+ * - `statsFallback`: the part of `statsSent` that the fallback provider carried
+ *   instead of the provider the route chose (`emailSends.fallbackReason`).
  * - `statsCancelled`: sends that were still in the queue when a person cancelled
  *   the rest of the campaign (`campaigns/sendCancel.ts`). In no other counter.
  * - `statsAutomatedOpened`: sends whose pixel was fetched by an automated
@@ -36,6 +38,7 @@ import { v, type Infer } from 'convex/values';
  */
 export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsSent',
+	'statsFallback',
 	'statsFailed',
 	'statsCancelled',
 	'statsDelivered',

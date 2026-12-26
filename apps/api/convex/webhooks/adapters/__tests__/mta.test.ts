@@ -490,6 +490,7 @@ describe('mtaAdapter.parseEvent', () => {
 			kind: 'internal.circuit_breaker_tripped',
 			message: 'high bounce rate',
 			bounceRate: 0.125,
+			at: 1700000000000,
 		});
 	});
 

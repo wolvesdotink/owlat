@@ -1,7 +1,7 @@
 /** Durable ownership transfer from an MTA worker back to governed Convex routing. */
 
 import type Redis from 'ioredis';
-import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
+import { admitGovernedRetry, GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import { isRecord } from '@owlat/shared/utils/guards';
 import type { MtaConfig } from '../config.js';
 import type { EmailJob, MtaWebhookEvent } from '../types.js';
@@ -10,7 +10,7 @@ import { queueConvexWebhook } from '../webhooks/convexNotifier.js';
 import { releaseJobContent } from './contentStore.js';
 import { releaseRoutingReservations } from './routingReservations.js';
 
-type RoutingReentryReason =
+export type RoutingReentryReason =
 	| 'routing_lease_stale'
 	| 'circuit_breaker_changed'
 	| 'warming_capacity_changed';
@@ -37,6 +37,18 @@ interface RoutingReentryHandoffReceipt {
 	timestamp: number;
 	reservedAt: number;
 	acceptedAt?: number;
+}
+
+/**
+ * Whether Convex may still route the message again. It gives one message a fixed
+ * number of routing tries and fails the message that asks for one more, so after
+ * the last try a message that merely has to wait does that here.
+ */
+export function canHandBackToRouting(job: EmailJob): boolean {
+	if (!job.routingReentryToken) return false;
+	// The attempt a job carries is already the number its successor would have.
+	const successor = job.routingReentry?.retryState;
+	return !successor || admitGovernedRetry(successor, Date.now()).attempts !== 'attempt_capped';
 }
 
 function handoffKey(jobId: string): string {
@@ -82,12 +94,6 @@ function parseReceipt(raw: string | null): RoutingReentryHandoffReceipt | null {
 		};
 	}
 	return null;
-}
-
-function classifyRoutingReentryReason(reason: string): RoutingReentryReason {
-	if (/warming/i.test(reason)) return 'warming_capacity_changed';
-	if (/circuit/i.test(reason)) return 'circuit_breaker_changed';
-	return 'routing_lease_stale';
 }
 
 function buildReentryEvent(job: EmailJob, receipt: RoutingReentryHandoffReceipt): MtaWebhookEvent {
@@ -151,7 +157,7 @@ async function completeHandoff(
 export async function handoffRoutingReentry(
 	job: EmailJob,
 	deps: { redis: Redis; config: MtaConfig },
-	reason: string,
+	reason: RoutingReentryReason,
 	jobId: string
 ): Promise<void> {
 	if (!job.workAttemptId) throw new Error('Missing routing re-entry context');
@@ -160,7 +166,7 @@ export async function handoffRoutingReentry(
 		state: 'reserved',
 		messageId: job.messageId,
 		workAttemptId: job.workAttemptId,
-		routingReentryReason: classifyRoutingReentryReason(reason),
+		routingReentryReason: reason,
 		timestamp: now,
 		reservedAt: now,
 	};

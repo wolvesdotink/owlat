@@ -21,6 +21,11 @@ import {
 	type ResolvedRoute,
 	type DeliverabilityRouteInput,
 } from './routing';
+import {
+	forcedFallbackReasonValidator,
+	type ForcedFallbackReason,
+} from '../validators/fallbackReason';
+import { fallbackUsability, type FallbackUsability } from './fallbackUsability';
 import type { MixContext } from './strategies';
 import { isShareSplitRoute } from './shareSplit';
 import {
@@ -29,7 +34,7 @@ import {
 	type PrecomputedRouteInputs,
 	type SendRouteAddressContext,
 } from './routeMixContext';
-import { deliverabilityInput } from './routeDeliverabilityInput';
+import { baseDeliverability, deliverabilityInput } from './routeDeliverabilityInput';
 import { relaysWithoutCampaignRoom } from './accountLimits';
 import { routableHealthStatus } from './health';
 import { relayReturnPathHostFor } from '../../delivery/relayReturnPath';
@@ -129,9 +134,10 @@ export async function resolveSendRouteFromDb(
 
 interface SendRouteResolution {
 	readonly route: ResolvedRoute | null;
-	/** Reusable by a second resolution of the same message (see `PrecomputedRouteInputs`). */
-	readonly mix: MixContext | undefined;
+	/** Reusable by a second resolution of the same message. */
+	readonly precomputed: PrecomputedRouteInputs;
 	readonly usedUpRelays: string[];
+	readonly fallback: FallbackUsability;
 }
 
 async function resolveSendRouteWithInputs(
@@ -163,15 +169,21 @@ async function resolveSendRouteWithInputs(
 	// was hoisted out of it.
 	const [deliverability, mix] = await Promise.all([
 		wantsDeliverability
-			? deliverabilityInput(ctx, routeConfig, messageType, addressContext, resolvedCell)
-			: undefined,
+			? deliverabilityInput(ctx, routeConfig, addressContext, resolvedCell)
+			: baseDeliverability(precomputed),
 		precomputed ? precomputed.mix : mixContextFor(ctx, routeConfig, addressContext, resolvedCell),
 	]);
 
+	const isRelayDomainVerified = deliverability?.isRelayDomainVerified === true;
 	return {
-		route: selectRouteFromFacts(facts, messageType, deliverability, mix),
-		mix,
+		route: selectRouteFromFacts(facts, deliverability, mix),
+		precomputed: { mix, isRelayDomainVerified },
 		usedUpRelays: facts.usedUpRelays,
+		fallback: fallbackUsability(
+			routeConfig,
+			(kind) => facts.readyKinds.has(kind),
+			isRelayDomainVerified
+		),
 	};
 }
 
@@ -222,7 +234,6 @@ export async function loadSendRouteFacts(
  */
 export function selectRouteFromFacts(
 	facts: SendRouteFacts,
-	messageType: MessageType,
 	deliverability?: DeliverabilityRouteInput,
 	/**
 	 * The per-recipient mix context. `undefined` for every caller that has no
@@ -231,21 +242,13 @@ export function selectRouteFromFacts(
 	 */
 	mix?: MixContext
 ): ResolvedRoute | null {
-	const resolved = resolveRoute(
+	return resolveRoute(
 		facts.routeConfig as ProviderRouteConfig | null,
 		facts.healthStatuses,
 		(kind) => facts.readyKinds.has(kind),
 		deliverability,
 		mix
 	);
-	if (!resolved) return null;
-	return {
-		...resolved,
-		warmupOverflowEnabled: Boolean(
-			messageType === 'campaign' &&
-			facts.routeConfig?.deliverabilityFallback?.isWarmupOverflowEnabled
-		),
-	};
 }
 
 /**
@@ -345,6 +348,8 @@ export async function resolveLastMileRoutePlanFromDb(
 	requireDkimSignature: boolean;
 	/** See `SendRouteFacts`. Absent when the message is deferred anyway. */
 	usedUpRelays?: string[];
+	/** Whether the fallback could carry this message. Absent like `usedUpRelays`. */
+	fallback?: FallbackUsability;
 }> {
 	const now = addressContext.now ?? Date.now();
 	const requireDkimSignature = await isDkimSignatureRequired(ctx, addressContext.from);
@@ -382,13 +387,8 @@ export async function resolveLastMileRoutePlanFromDb(
 	);
 	try {
 		// TWO resolutions of ONE message: the governed route and the base route
-		// the fallback is measured against. The mix context is a property of the
-		// message, not of the resolution, so it is resolved once by the first
-		// call and handed to the second — otherwise every governed send under
-		// `adaptive_mix` would pay a second assignment lookup and a second
-		// singleton-organization lookup for an answer it already has. Both go
-		// through the PRIVATE resolver: hand-off is an in-module concern, so the
-		// exported helper never has to widen for it.
+		// the fallback is measured against. What the first one read about the
+		// message (its arm, the domain's proof) is handed to the second.
 		const resolution = await resolveSendRouteWithInputs(
 			ctx,
 			messageType,
@@ -401,13 +401,14 @@ export async function resolveLastMileRoutePlanFromDb(
 				ctx,
 				messageType,
 				{ ...addressContext, baseOnly: true },
-				{ mix: resolution.mix }
+				resolution.precomputed
 			)
 		).route;
 		return {
 			route,
 			baseRoute,
 			usedUpRelays: resolution.usedUpRelays,
+			fallback: resolution.fallback,
 			isMtaGoverned: isHybrid || baseRoute?.providerType === OWN_ARM_TRANSPORT_KIND,
 			relayReturnPathHost,
 			requireDkimSignature,
@@ -460,7 +461,7 @@ export async function resolveGovernedRelayRouteFromDb(
 		to?: string;
 		from?: string;
 		sendId?: string;
-		forceRelayReason: 'breaker_open' | 'warmup_overflow';
+		forceRelayReason: ForcedFallbackReason;
 	}
 ): Promise<{ route: ResolvedRoute | null; deferralCode?: RoutingDeferralCode }> {
 	return await resolveSendRouteOrHoldFromDb(ctx, messageType, options);
@@ -472,7 +473,7 @@ export const resolveGovernedRelayRoute = internalQuery({
 		to: v.optional(v.string()),
 		from: v.optional(v.string()),
 		sendId: v.optional(v.string()),
-		forceRelayReason: v.union(v.literal('breaker_open'), v.literal('warmup_overflow')),
+		forceRelayReason: forcedFallbackReasonValidator,
 	},
 	handler: async (ctx, args) =>
 		await resolveGovernedRelayRouteFromDb(ctx, args.messageType, {

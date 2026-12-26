@@ -36,6 +36,7 @@ const modules = import.meta.glob('../**/*.*s');
 useMtaPreflightEnv();
 
 const FROM = 'sender@verified.example.com';
+const NO_FALLBACK = { state: 'none', label: null };
 
 describe('getSendingReadiness — what can go out today', () => {
 	it('quotes today and the day the cap next grows', async () => {
@@ -52,6 +53,7 @@ describe('getSendingReadiness — what can go out today', () => {
 			today: 50,
 			growsTo: 100,
 			growsAt: MIDNIGHT + DAY_MS,
+			fallback: NO_FALLBACK,
 		});
 	});
 
@@ -69,6 +71,7 @@ describe('getSendingReadiness — what can go out today', () => {
 			today: 0,
 			growsTo: 100,
 			growsAt: MIDNIGHT + DAY_MS,
+			fallback: NO_FALLBACK,
 		});
 	});
 
@@ -80,7 +83,11 @@ describe('getSendingReadiness — what can go out today', () => {
 		});
 
 		// Missing data never becomes "you can send to about 0 contacts today".
-		expect(readiness).toEqual({ capped: false, reason: 'no_projection' });
+		expect(readiness).toEqual({
+			capped: false,
+			reason: 'no_projection',
+			fallback: NO_FALLBACK,
+		});
 	});
 
 	it('answers without a From address, conservatively', async () => {
@@ -97,9 +104,21 @@ describe('getSendingReadiness — what can go out today', () => {
 });
 
 describe('getSendingReadiness — no cap to quote', () => {
-	it('quotes no cap when warm-up overflow to a VERIFIED relay absorbs the tail', async () => {
+	it.each([
+		// Nobody can plan the relay's part, so the walk queues everything at once.
+		{
+			days: 'is warming',
+			isWarming: true,
+			answer: { reason: 'fallback_limits_unknown', ownToday: 50 },
+		},
+		{
+			days: 'has no daily amount',
+			isWarming: false,
+			answer: { reason: 'warmup_overflow_absorbs' },
+		},
+	])('quotes no cap while a VERIFIED relay takes the tail and the own MTA $days', async (own) => {
 		const t = convexTest(schema, modules);
-		await seedWarmingState(t, { totalSentToday: 0 });
+		if (own.isWarming) await seedWarmingState(t, { totalSentToday: 0 });
 		await t.run(async (ctx) => {
 			await ctx.db.insert('domains', createTestDomain({ domain: 'verified.example.com' }));
 		});
@@ -123,7 +142,11 @@ describe('getSendingReadiness — no cap to quote', () => {
 
 		// The SAME verdict the binding gate reaches — a cap that does not bind must
 		// not be advertised as a limit on this send.
-		expect(readiness).toEqual({ capped: false, reason: 'warmup_overflow_absorbs' });
+		expect(readiness).toEqual({
+			capped: false,
+			...own.answer,
+			fallback: { state: 'ready', label: 'Amazon SES' },
+		});
 	});
 
 	/**
@@ -157,7 +180,11 @@ describe('getSendingReadiness — no cap to quote', () => {
 			fromEmail: FROM,
 		});
 
-		expect(readiness).toEqual({ capped: false, reason: 'dispatch_unknown' });
+		expect(readiness).toEqual({
+			capped: false,
+			reason: 'dispatch_unknown',
+			fallback: { state: 'unready', label: 'Amazon SES' },
+		});
 	});
 
 	it('quotes no cap when campaigns do not dispatch through the own MTA', async () => {
@@ -176,7 +203,11 @@ describe('getSendingReadiness — no cap to quote', () => {
 			fromEmail: FROM,
 		});
 
-		expect(readiness).toEqual({ capped: false, reason: 'not_own_mta' });
+		expect(readiness).toEqual({
+			capped: false,
+			reason: 'not_own_mta',
+			fallback: NO_FALLBACK,
+		});
 	});
 });
 

@@ -41,6 +41,7 @@ import {
 	InboxIcon,
 	KeyIcon,
 	LockIcon,
+	MailsIcon,
 	MonitorDownloadIcon,
 	PaletteIcon,
 	PaperPlaneIcon,
@@ -207,6 +208,14 @@ export const ADMIN_REGISTRY: readonly AdminEntry[] = [
 		path: `${ADMIN_ROOT}/delivery/provider-routing`,
 		titleKey: label('providerRouting'),
 		icon: RouteIcon,
+		area: 'delivery',
+	},
+	{
+		// Every email Owlat sends, with where it is and why it waits or failed.
+		id: 'outgoingMail',
+		path: `${ADMIN_ROOT}/delivery/outgoing`,
+		titleKey: label('outgoingMail'),
+		icon: MailsIcon,
 		area: 'delivery',
 	},
 	// Received mail the pipeline held back or could not process. It sits here,

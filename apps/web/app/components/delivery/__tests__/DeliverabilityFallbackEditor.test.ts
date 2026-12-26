@@ -32,7 +32,6 @@ function mountEditor(relay = 'resend', providers: ProviderEntry[] = DEFAULT_PROV
 			},
 		},
 		props: {
-			messageType: 'campaign',
 			providers,
 			providerLabel: (kind: string) => kind.toUpperCase(),
 			enabled: true,
@@ -84,6 +83,6 @@ describe('DeliverabilityFallbackEditor relay eligibility', () => {
 		await wrapper.vm.$nextTick();
 
 		expect(optionValues(wrapper)).toEqual([]);
-		expect(wrapper.text()).toContain('Enable a relay above first');
+		expect(wrapper.text()).toContain('Enable another provider above first');
 	});
 });

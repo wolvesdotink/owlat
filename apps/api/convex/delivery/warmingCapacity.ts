@@ -101,7 +101,7 @@ export interface WarmingCapacityOptions {
 	 * read it"; `null` means "the caller looked and there is no row", which
 	 * answers `null` (capacity unknown) exactly as the internal read would.
 	 */
-	warmingState?: Doc<'warmingState'> | null;
+	warmingState?: Doc<'warmingState'> | null | undefined;
 	/**
 	 * Count only the part of each daily cap that the MTA lets campaign mail use
 	 * (`bulkDailyCeiling`). The campaign planners set it. The ramp controller must
@@ -122,6 +122,8 @@ export interface WarmingCapacityOptions {
 export interface WarmingCapacityProjection {
 	remainingToday: number;
 	byDay: number[];
+	/** What the whole of today had room for before anything was sent. */
+	fullToday: number;
 	/** The mailbox providers that take only part of each day. Absent for none. */
 	providerShares?: ProviderShares;
 }
@@ -192,6 +194,19 @@ function sumRemainingToday(
 		);
 	}
 	return remainingToday;
+}
+
+/** The same IPs' caps of today, whole: what `sumRemainingToday` starts a day from. */
+function sumCapToday(
+	campaignIps: readonly WarmingIp[],
+	daysSinceSync: number,
+	dayOf: (cap: number) => number
+): number {
+	return campaignIps.reduce((sum, ip) => {
+		const syncedCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
+		const cap = daysSinceSync > 0 ? projectedCap(ip, daysSinceSync) : syncedCap;
+		return sum + dayOf(Number.isFinite(cap) ? cap : syncedCap);
+	}, 0);
 }
 
 /**
@@ -308,6 +323,8 @@ export async function loadWarmingCapacity(
 	const dayOf = options.isForCampaignMail ? bulkDailyCeiling : (cap: number) => cap;
 	const remainingToday = sumRemainingToday(sendingIps, daysSinceSync, dayOf);
 
+	const fullToday = sumCapToday(sendingIps, daysSinceSync, dayOf);
+
 	const byDay: number[] = [];
 	// Only today's slice is partially consumed; every later day is whole.
 	if (anchorDayOffset === 0) byDay.push(remainingToday);
@@ -337,5 +354,5 @@ export async function loadWarmingCapacity(
 	}
 	if (byDay.length === 0) return null;
 	const providerShares = narrowedProviderShares(sendingIps, dayOf);
-	return { remainingToday, byDay, ...(providerShares ? { providerShares } : {}) };
+	return { remainingToday, byDay, fullToday, ...(providerShares ? { providerShares } : {}) };
 }

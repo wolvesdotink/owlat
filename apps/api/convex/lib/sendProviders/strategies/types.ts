@@ -7,7 +7,7 @@
  * `select()`.
  */
 
-import type { ActionableDeliverabilitySignalSource } from '@owlat/shared/deliverabilityRouting';
+import type { FallbackReason } from '../../validators/fallbackReason';
 import type { SendProviderKind } from '../types';
 // Local import only: `strategies/index.ts` is the ONE public path to the mix
 // types, so a caller cannot end up importing the same type by two routes.
@@ -39,7 +39,6 @@ export interface ProviderHealthStatus {
 export interface ResolvedRoute {
 	providerType: SendProviderKind;
 	ipPool?: string;
-	warmupOverflowEnabled?: boolean;
 	// 'org_config' = chosen by a providerRoutes strategy; 'env_fallback' =
 	// derived from EMAIL_PROVIDER. There is no implicit 'default' (MTA) source:
 	// when nothing is configured, route resolution returns `null` (unconfigured),
@@ -54,13 +53,10 @@ export interface ResolvedRoute {
 	 */
 	mix?: MixAssignment;
 	/**
-	 * Why the deliverability fallback engaged. Derived from the SHARED signal
-	 * taxonomy rather than re-spelled here, so an added advisory source (which
-	 * must never surface as a routing verdict) cannot silently become a legal
-	 * reason: `route.ts`'s actionable filter is load-bearing by construction.
-	 * `warmup_overflow` is not a signal at all — it is the resolver's own reason.
+	 * Why the deliverability fallback engaged. An advisory signal source is not
+	 * one of these reasons, so it cannot surface as a routing verdict.
 	 */
-	deliverabilityReason?: ActionableDeliverabilitySignalSource | 'warmup_overflow';
+	deliverabilityReason?: FallbackReason;
 }
 
 export interface SendRouteStrategyModule<K extends SendRouteStrategyKind> {

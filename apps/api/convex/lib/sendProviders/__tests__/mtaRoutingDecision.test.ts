@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mtaSendProvider, resolveMtaRoutingDecision } from '../mta';
-import { MTA_DEFER_REASON_ORIGIN } from '@owlat/mta-protocol/routingDecision';
+import {
+	MTA_ACCEPTED_RELAY_REASONS_HEADER,
+	MTA_DEFER_REASON_ORIGIN,
+} from '@owlat/mta-protocol/routingDecision';
 import { ROUTING_LEASE_TOKEN_MAX_LENGTH } from '@owlat/shared';
 import { resolveSendTransport } from '../transports';
 
@@ -186,10 +189,25 @@ describe('MTA routing decision client', () => {
 				// The MTA's delay is honoured whoever is at fault — only the counting
 				// differs.
 				retryAfterMs: 30_000,
+				reason,
 				origin,
 			});
 		}
 	);
+
+	it('names the reasons it has a fallback for in a header, never in the body', async () => {
+		const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+		global.fetch = fetchMock as unknown as typeof fetch;
+		await resolveMtaRoutingDecision(MTA_TRANSPORT, decisionInput, undefined, ['no_owned_ip']);
+		await resolveMtaRoutingDecision(MTA_TRANSPORT, decisionInput);
+		const [named, silent] = fetchMock.mock.calls.map(
+			(call) => (call as unknown as [string, RequestInit])[1]
+		);
+		expect(named?.headers).toMatchObject({ [MTA_ACCEPTED_RELAY_REASONS_HEADER]: 'no_owned_ip' });
+		expect(silent?.headers).not.toHaveProperty(MTA_ACCEPTED_RELAY_REASONS_HEADER);
+		// An older MTA answers 400 to a body key it does not know.
+		expect(named?.body).toBe(silent?.body);
+	});
 
 	it('accepts exact decisions and bounds finite defer delays', async () => {
 		for (const [body, expected] of [
@@ -211,11 +229,11 @@ describe('MTA routing decision client', () => {
 			],
 			[
 				{ decision: 'defer', reason: 'global_safety', retryAfterMs: -1 },
-				{ kind: 'defer', retryAfterMs: 1_000, origin: 'governed' },
+				{ kind: 'defer', retryAfterMs: 1_000, reason: 'global_safety', origin: 'governed' },
 			],
 			[
 				{ decision: 'defer', reason: 'global_safety', retryAfterMs: 9_000_000 },
-				{ kind: 'defer', retryAfterMs: 3_600_000, origin: 'governed' },
+				{ kind: 'defer', retryAfterMs: 3_600_000, reason: 'global_safety', origin: 'governed' },
 			],
 		] as const) {
 			global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));

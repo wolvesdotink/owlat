@@ -2018,6 +2018,22 @@
 				"undo": "Undo",
 				"undoOperation": "Call back campaign send",
 				"undone": "Send called back. The campaign is a draft again."
+			},
+			"fallbackAdvice": {
+				"days": "Without a fallback provider this takes about {days} days.",
+				"moreThanDays": "Without a fallback provider this takes more than {days} days.",
+				"choose": "Without a fallback provider the rest waits for the next days.",
+				"finish": "{provider} is chosen as the fallback but cannot take this mail yet, so the rest waits.",
+				"link": {
+					"choose": "Choose a fallback provider",
+					"finish": "Finish the setup"
+				}
+			},
+			"sendSplitBar": {
+				"own": "Your mail server",
+				"fallback": "Fallback provider",
+				"planned": "Sent as planned",
+				"sentTitle": "How the emails went out"
 			}
 		},
 		"channels": {
@@ -3118,7 +3134,8 @@
 					"opened": "Opened",
 					"queued": "Queued",
 					"sent": "Sent",
-					"cancelled": "Cancelled"
+					"cancelled": "Cancelled",
+					"failed": "Failed"
 				}
 			}
 		},
@@ -3176,12 +3193,13 @@
 				"verifyNow": "Verify now"
 			},
 			"deliverabilityFallbackEditor": {
-				"escapeHatchHint": "Move only an affected destination-provider slice off owned IPs. The sending domain must be currently verified for the relay; credentials alone never count.",
-				"escapeHatchLabel": "Automatic relay escape hatch",
-				"noRelayEnabled": "Enable a relay above first — the escape hatch needs somewhere to move traffic to, and your own MTA is what it moves traffic away from.",
-				"relayHint": "Any enabled relay can be the escape hatch. Saving starts identity provisioning for that relay on every verified owned-MTA domain, but fallback cannot activate until each domain's DNS and provider status are verified — credentials alone never count. Publish the single merged apex SPF when one is shown; otherwise preserve the reviewed manual primary SPF. Never add a second SPF record.",
-				"relayLabel": "Verified relay",
-				"warmupOverflowLabel": "Send overflow above the owned-IP warming cap through this relay. Owned-IP counters and caps remain unchanged."
+				"escapeHatchHint": "Sends this mail when your own mail server cannot: it does not answer, its addresses are on hold, or a mailbox provider refuses it.",
+				"escapeHatchLabel": "Fallback provider",
+				"noRelayEnabled": "Enable another provider above first. Your own mail server cannot be its own fallback.",
+				"relayHint": "The sending domain has to be set up at the provider as well. Where Owlat can check that, saving starts the setup and shows the DNS records to publish. Publish the merged SPF record when one is shown, and never add a second one.",
+				"relayLabel": "Provider",
+				"warmupOverflowLabel": "Also use it when today's amount is used up",
+				"warmupOverflowHint": "Off: email over the daily amount waits for the next day. The daily amount of your own server stays the same either way."
 			},
 			"deliverabilityGuidance": {
 				"detected": "We detected {provider}.",
@@ -3591,7 +3609,7 @@
 			},
 			"providerRouteSummary": {
 				"ipPool": "IP pool: {pool}",
-				"relayFallback": "Automatic relay fallback: {provider}"
+				"relayFallback": "Fallback: {provider}"
 			},
 			"rampCellControls": {
 				"currentShare": "Currently at {share} on your own server.",
@@ -4073,6 +4091,121 @@
 					"notSet": "No webhook is subscribed to deliverability alerts",
 					"off": "Outbound webhooks are turned off"
 				}
+			},
+			"sendingFlow": {
+				"title": "How your email goes out",
+				"lede": "Your own mail server sends as much as it can. What it has no room for goes to a fallback provider, or waits if you have none.",
+				"messageType": "Message type",
+				"choose": "Choose a fallback provider",
+				"change": "Change the fallback",
+				"source": "Your email",
+				"target": "Recipients",
+				"nobody": "No provider set up",
+				"relayFirst": "Sends first. Your own mail server is not used for this mail.",
+				"own": {
+					"name": "Your mail server",
+					"state": {
+						"ready": "Ready",
+						"warming": "Building trust",
+						"blocked": "Cannot send",
+						"absent": "Not set up"
+					},
+					"meter": "{sent} of {cap} sent today",
+					"day": "Day {day} of {days}. The daily amount grows by itself.",
+					"halted": "The daily amount stays the same until delivery is clean again.",
+					"sent": "No email sent today, no daily amount to keep to | {count} email sent today, no daily amount to keep to | {count} emails sent today, no daily amount to keep to",
+					"shares": "Shares this mail: {providers}"
+				},
+				"fallback": {
+					"state": {
+						"ready": "Ready",
+						"limits_unknown": "Limit unknown",
+						"quota_used": "Used up for today",
+						"domain_unconfirmed": "Domain not ready",
+						"not_connected": "Not connected",
+						"not_on_route": "Not on the route",
+						"no_domain": "No domain yet"
+					},
+					"sent": "{sent} sent today",
+					"sentOf": "{sent} sent today, {max} allowed a day",
+					"held": "Does not take over"
+				},
+				"queue": {
+					"name": "The email waits",
+					"detail": "It goes out as soon as there is room again."
+				},
+				"trigger": {
+					"any": "Daily amount used up, or server cannot send",
+					"outage": "Server cannot send"
+				},
+				"stepsTitle": "What happens to an email",
+				"outgoingLink": "See all outgoing mail",
+				"steps": {
+					"none": "No provider is set up, so nothing can be sent. Set up your mail server or connect a provider first.",
+					"relayFirst": "The email goes to {provider}. Your own mail server is not used for this message type.",
+					"split": "Emails are divided between {providers}.",
+					"ownFirst": "The email goes to your own mail server first. It has built up enough trust to send without a daily amount.",
+					"warming": "The email goes to your own mail server first. The server is still building trust with mailbox providers, so it sends at most {cap} emails today.",
+					"blocked": {
+						"unreachable": "Your own mail server does not answer right now.",
+						"port25Blocked": "Your own mail server cannot send, because your host blocks port 25.",
+						"allIpsHeld": "Your own mail server cannot send right now, because all its addresses are on hold."
+					},
+					"overflow": "If the server has no room left today, or cannot send, {provider} sends the email instead. It does not have to wait.",
+					"growing": "The daily amount grows as your server earns trust. It then sends more itself, and {provider} less.",
+					"outages": "If the server cannot send, {provider} sends the email instead. If only today's amount is used up, the email waits for the next day.",
+					"outagesReady": "If the server cannot send, {provider} sends the email instead.",
+					"waits": "{provider} is chosen as the fallback but cannot take your email yet. Until it can, the rest waits.",
+					"waitsReady": "{provider} is chosen as the fallback but cannot take your email yet. If the server cannot send, the email waits.",
+					"queue": "When today's amount is used up, the rest waits for the next day. A large campaign can take many days this way. With a fallback provider the rest goes out right away.",
+					"queueReady": "If the server cannot send, the email waits until it can again.",
+					"deadline": "Owlat tries an email for 4 days. If it still cannot go out, it is marked as failed, with the reason. No email disappears: you find each one and its state under Outgoing mail.",
+					"held": {
+						"port25": "The server does not notice the block, so the emails stay with it and {provider} does not take over. Ask your host to open port 25. Until then, put {provider} first in the routes.",
+						"notAllowed": "{provider} only takes over if your server last reported that your sending is in good order. It did not, so the emails wait until the server answers again.",
+						"quotaUsed": "{provider} has sent all the campaign emails its limit allows for now. What your server has no room for waits until there is room again."
+					}
+				}
+			},
+			"fallbackProvider": {
+				"title": "When your mail server cannot send",
+				"lede": "Applies to all message types. The provider may charge you for the emails it sends.",
+				"saveOperation": "Change the fallback provider",
+				"saved": "Fallback provider changed",
+				"none": {
+					"label": "No fallback provider",
+					"hint": "Emails wait until your server has room. A large campaign can take many days."
+				},
+				"provider": {
+					"hint": "Sends what your server cannot, right away.",
+					"lost": "Its credentials are missing on the server."
+				},
+				"exception": {
+					"own": "{type}: has no fallback.",
+					"relay": "{type}: goes to {providers} first, so it keeps its own route. You can change it below.",
+					"split": "{type}: is divided between {providers}, so it keeps its own route. You can change it below.",
+					"none": "{type}: has no provider that can send."
+				},
+				"domains": {
+					"title": "Domains set up at {provider}",
+					"hint": "{provider} gives Owlat no way to check this. Add the domain there first, then confirm it here. Until you do, emails from that domain wait for your own server.",
+					"operation": "Confirm a domain",
+					"confirmed": "Confirmed",
+					"open": "Not confirmed",
+					"confirm": "It is set up",
+					"confirmFor": "Confirm that {domain} is set up at {provider}",
+					"undo": "Undo",
+					"undoFor": "{domain} is not set up at {provider}",
+					"unproven": "{provider} cannot send from {domains} yet. Publish the DNS records it needs; they are further down on this page."
+				},
+				"limitUnknown": "Owlat does not know how many emails {provider} lets you send a day. A large campaign is handed over at once, and what {provider} refuses waits.",
+				"enterLimit": "Enter the limit",
+				"connect": {
+					"label": "Connect another provider",
+					"provider": "Provider",
+					"placeholder": "Choose a provider"
+				},
+				"extend": "Use it there too"
 			}
 		},
 		"desktop": {
@@ -9548,7 +9681,7 @@
 						"link": "Delivery provider",
 						"title": "How routing works"
 					},
-					"lede": "Choose which email provider sends each message type, with failover and weighted workload-split across providers",
+					"lede": "See how your email goes out and who takes over when your own mail server cannot send it.",
 					"noWorkspace": {
 						"description": "Create or select a workspace to configure provider routing.",
 						"title": "No workspace selected"
@@ -9571,7 +9704,9 @@
 						"saved": "Provider route saved"
 					},
 					"usingDefault": "Using the default provider",
-					"usingDefaultNamed": "Using the default provider ({provider})"
+					"usingDefaultNamed": "Using the default provider ({provider})",
+					"routesTitle": "Routes by message type",
+					"routesLede": "For more control: choose the providers, their order and the fallback for each message type."
 				},
 				"transport": {
 					"canSend": {
@@ -9660,6 +9795,52 @@
 					"sendTest": "Send test",
 					"subscribedEvents": "Subscribed events",
 					"title": "Webhooks"
+				},
+				"outgoing": {
+					"title": "Outgoing mail",
+					"lede": "Every email Owlat sends, where it is, and why it waits or failed.",
+					"sourceLabel": "Kind of email",
+					"statusLabel": "State",
+					"source": {
+						"campaign": "Campaigns",
+						"single": "Single emails"
+					},
+					"status": {
+						"queued": "Not sent yet",
+						"failed": "Failed",
+						"bounced": "Bounced",
+						"all": "All"
+					},
+					"kind": {
+						"campaign": "Campaign",
+						"transactional": "Transactional",
+						"automation": "Automation",
+						"agent_reply": "Assistant reply",
+						"team_reply": "Team inbox reply"
+					},
+					"noSubject": "No subject",
+					"open": "Open the email to {recipient}",
+					"loadMore": "Load more",
+					"loading": "Loading outgoing mail",
+					"errorTitle": "Outgoing mail could not be loaded",
+					"empty": {
+						"queued": {
+							"title": "Nothing is waiting",
+							"body": "Every email has been handed over. A campaign that is spread over several days adds the next part here on its day."
+						},
+						"failed": {
+							"title": "No failed emails",
+							"body": "An email that could not be sent appears here with the reason."
+						},
+						"bounced": {
+							"title": "No bounced emails",
+							"body": "An email that the receiving server sent back appears here."
+						},
+						"all": {
+							"title": "No emails yet",
+							"body": "Emails appear here once Owlat sends them."
+						}
+					}
 				}
 			},
 			"index": {
@@ -16582,7 +16763,8 @@
 				"knowledgeGraph": "Graph explorer",
 				"responseTargets": "Response targets",
 				"responseAnalytics": "Response analytics",
-				"transactionalEmails": "Emails"
+				"transactionalEmails": "Emails",
+				"outgoingMail": "Outgoing mail"
 			},
 			"sections": {
 				"audience": "Audience",
@@ -18621,13 +18803,15 @@
 				"paused": "Mail is waiting: {provider} has paused sending for your account",
 				"quota": "Mail is waiting: the sending quota at {provider} is used up",
 				"rate": "Mail is waiting: {provider} takes it more slowly than Owlat sends it",
-				"unavailable": "Mail is waiting: {provider} is not taking mail right now"
+				"unavailable": "Mail is waiting: {provider} is not taking mail right now",
+				"refused": "Mail is waiting: {provider} does not accept it"
 			},
 			"body": {
 				"paused": "This is a pause of your {provider} account, not an outage. It ends when someone turns sending on again there, or when {provider} lifts it. Check the account and the messages {provider} sent you. Owlat asks again about once an hour and then sends the mail. Anything still waiting after four days is not sent.",
 				"quota": "This is a limit of your {provider} account, not an outage. Owlat keeps trying and sends the mail once {provider} takes it again. Anything still waiting after four days is not sent. If this happens often, ask {provider} for a higher quota.",
 				"rate": "Your {provider} account has a limit on how fast it takes mail. The rest goes out by itself, a little later. Anything still waiting after four days is not sent. If this happens often, ask {provider} for a higher rate.",
-				"unavailable": "{provider} answered with a temporary error or could not be reached. Owlat keeps trying and sends the mail once it answers again. Anything still waiting after four days is not sent. If this lasts, check the status page of {provider} and your transport settings."
+				"unavailable": "{provider} answered with a temporary error or could not be reached. Owlat keeps trying and sends the mail once it answers again. Anything still waiting after four days is not sent. If this lasts, check the status page of {provider} and your transport settings.",
+				"refused": "{provider} refuses this mail because of your account, for example because the sending domain is not confirmed there or a payment is open. Check the account. Owlat keeps trying and sends the mail once {provider} accepts it. Anything still waiting after four days is not sent."
 			},
 			"since": {
 				"any": "Waiting since {date}",
@@ -18821,7 +19005,9 @@
 				"transportMissing": "No delivery transport",
 				"unconfirmed": "Not confirmed",
 				"unknown": "Other error",
-				"unsubscribed": "Unsubscribed"
+				"unsubscribed": "Unsubscribed",
+				"noSendingAddress": "No address to send from",
+				"fallbackRefused": "Refused by the fallback provider"
 			},
 			"reasons": {
 				"addressUnsupported": "The mail server used for this send cannot handle addresses with characters outside plain ASCII, such as ü, in the sender or the recipient.",
@@ -18849,7 +19035,9 @@
 				"transportMissing": "No delivery transport was ready when the message was due, so it never left.",
 				"unconfirmed": "Owlat could not confirm whether the message went out. It was not sent again, so nobody gets it twice.",
 				"unknown": "The send failed for a reason Owlat does not recognize. The error details say more.",
-				"unsubscribed": "Skipped because the contact unsubscribed before the message went out. Owlat does this on its own."
+				"unsubscribed": "Skipped because the contact unsubscribed before the message went out. Owlat does this on its own.",
+				"noSendingAddress": "Your own mail server had no address it could send from until the delivery deadline passed. Addresses are held back while they are on a blocklist.",
+				"fallbackRefused": "The fallback provider refused your sender domain or its login until the delivery deadline passed. Check that the domain is set up there and that the login still works."
 			},
 			"showProviderText": "Show error details"
 		},
@@ -18881,7 +19069,15 @@
 				"headline": "No warm-up limit applies to this send",
 				"notOwnMta": "Campaigns go out through your configured sending provider, which is not subject to IP warm-up caps.",
 				"relayLimitsUnknown": "Campaigns go out through your delivery provider, and Owlat doesn't know its daily limit. If there is one, enter it under Settings → Email delivery → Delivery provider, so that a large campaign is spread over several days. Emails the provider still refuses after 4 days are not sent.",
-				"warmupOverflowAbsorbs": "Volume over your own daily IP cap goes out through your verified relay, so the whole audience can send in one go."
+				"warmupOverflowAbsorbs": "Your own mail server sends as much as it can today. {provider} sends the rest, so the whole audience gets the email in one go."
+			},
+			"split": {
+				"fits": "About {own} go out through your own mail server today. {provider} sends the rest.",
+				"paced": "Your audience of {audience} is larger, so it goes out over several days. Today about {own} go through your own mail server and {provider} takes what it can of the rest."
+			},
+			"fallbackUnknown": {
+				"headline": "{provider}'s daily limit is unknown",
+				"detail": "Your own mail server has room for about {own} emails today. {provider} gets the rest at once. If {provider} has a daily limit, an admin should enter it under Settings → Email delivery → Delivery provider, so that a large campaign is spread over several days. Emails {provider} still refuses after 4 days are not sent."
 			}
 		},
 		"senderAlignment": {
@@ -21095,6 +21291,49 @@
 				"complaint_rate": "complaint rate of marketing mail",
 				"complaint_rate_transactional": "complaint rate of transactional mail",
 				"gmail_spam_rate": "Gmail spam rate for {domain}"
+			}
+		},
+		"sendState": {
+			"anyProvider": "your provider",
+			"stage": {
+				"waiting": "Waiting",
+				"at_own_server": "Being delivered",
+				"awaiting_feedback": "Being delivered"
+			},
+			"now": {
+				"preparing": "In line. It goes out as soon as it is its turn.",
+				"at_own_server": "Your mail server has it and is delivering it.",
+				"awaiting_feedback": "Handed to {provider}, which has not confirmed it yet."
+			},
+			"waiting": {
+				"routing_policy": "Waiting for room at your own mail server",
+				"mta_unreachable": "Waiting for your own mail server, which does not answer",
+				"mta_busy": "Waiting for your own mail server, which has too much to do",
+				"no_sending_ip": "Waiting for a sending address, because all of them are on hold",
+				"sending_suspended": "Waiting, because sending is suspended",
+				"campaign_paused": "Waiting, because the campaign is paused",
+				"relay_throttled": "Waiting for {provider}, which takes mail more slowly than Owlat sends it",
+				"relay_quota_used": "Waiting for {provider}, because the quota there is used up",
+				"relay_account_paused": "Waiting for {provider}, which has paused your account",
+				"relay_unavailable": "Waiting for {provider}, which does not answer",
+				"relay_refused": "Waiting for {provider}, which does not accept mail from your account",
+				"routing": "Waiting for a provider that can take it",
+				"confirmation": "Handed to {provider}, which has not confirmed it yet"
+			},
+			"since": "Since {date}",
+			"nextTry": "Next try {date}",
+			"deadline": "Owlat tries until {date}. After that it is marked as failed.",
+			"route": "Provider: {provider}",
+			"routeFallback": "Provider: {provider}, as the fallback, because {reason}",
+			"fallbackReason": {
+				"breaker_open": "too many emails were failing on your own mail server",
+				"warmup_overflow": "your own mail server had no room left that day",
+				"sending_limit": "your own mail server had reached a sending limit",
+				"no_owned_ip": "your own mail server had no sending address",
+				"mta_unreachable": "your own mail server did not answer",
+				"ip_quarantined": "the sending address was on hold",
+				"dnsbl_listed": "the sending address was on a blocklist",
+				"persistent_defers": "the recipient's provider kept putting off your own mail server"
 			}
 		}
 	},

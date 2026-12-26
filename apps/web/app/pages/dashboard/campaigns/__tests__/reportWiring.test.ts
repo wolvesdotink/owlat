@@ -219,6 +219,7 @@ function mountReport(campaign: Record<string, unknown>) {
 				UiTrendChart: trendChartStub,
 				UiIconBox: true,
 				CampaignsUndoSendToast: true,
+				LazyCampaignsSendSplitBar: true,
 			},
 		},
 	});
@@ -374,6 +375,14 @@ describe('campaign report wiring', () => {
 			'Opened (25)',
 			'Clicked (0)',
 		]);
+	});
+
+	it('shows how many a fallback provider sent, and nothing without one', () => {
+		const splitBar = 'lazy-campaigns-send-split-bar-stub';
+		stats = { ...STATS, sentThroughFallback: 30 };
+		expect(mountReport(SENT).find(splitBar).attributes('fallback')).toBe('30');
+		stats = { ...STATS, sentThroughFallback: 0 };
+		expect(mountReport(SENT).find(splitBar).exists()).toBe(false);
 	});
 
 	it('counts the sends that could not be sent and the bounces, with their reasons', async () => {

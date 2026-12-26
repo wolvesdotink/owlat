@@ -283,6 +283,14 @@ export const DECISION_RELAY_REASON_BYTES: Record<MtaRelayDecisionReason, string>
 		decision: 'relay',
 		reason: 'warmup_overflow',
 	} satisfies MtaRoutingDecisionResponse),
+	sending_limit: JSON.stringify({
+		decision: 'relay',
+		reason: 'sending_limit',
+	} satisfies MtaRoutingDecisionResponse),
+	no_owned_ip: JSON.stringify({
+		decision: 'relay',
+		reason: 'no_owned_ip',
+	} satisfies MtaRoutingDecisionResponse),
 };
 
 /** Every `defer` decision, one per reason in `MTA_DEFER_REASON_ORIGIN`. */

@@ -168,7 +168,7 @@ export async function handleEmailJob(
 	}
 
 	if (piped.kind === 'routing_reentry') {
-		await handoffRoutingReentry(data, deps, piped.reason, String(job.id));
+		await handoffRoutingReentry(data, deps, piped.reentryReason, String(job.id));
 		return;
 	}
 
@@ -192,12 +192,8 @@ export async function handleEmailJob(
 	};
 	if (!(await isIpEligibilityLeaseValid(redis, eligibilityLease))) {
 		if (data.routingReentryToken) {
-			await handoffRoutingReentry(
-				data,
-				deps,
-				'Selected outbound IP eligibility changed before SMTP',
-				String(job.id)
-			);
+			// The pipeline may have renewed the warming reservation, on its own copy.
+			await handoffRoutingReentry(piped.ctx.job, deps, 'routing_lease_stale', String(job.id));
 			return;
 		}
 		await disposeDefer(

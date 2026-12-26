@@ -15,7 +15,10 @@ import {
 	readNarrowedProviders,
 	type NarrowedProvider,
 } from '../intelligence/warmingProviderStore.js';
-import { getState as getCircuitBreakerState } from '../intelligence/circuitBreaker.js';
+import {
+	getState as getCircuitBreakerState,
+	isRelayAllowedByGlobalBreaker,
+} from '../intelligence/circuitBreaker.js';
 import { getPoolStatus } from '../scaling/ipPool.js';
 import { masterKeyAuth } from '../auth/masterKeyAuth.js';
 import { getFcrdnsReadiness } from '../scaling/fcrdns.js';
@@ -319,13 +322,15 @@ export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono 
 			})
 		);
 
-		const organizationId = c.req.query('organizationId');
+		const organizationParam = c.req.query('organizationId');
+		const organizationId =
+			organizationParam && organizationParam.length <= 128 ? organizationParam : undefined;
 		const dnsblUnmeasuredByIp = new Map(
 			summaries.map((summary) => [summary.ip, summary.dnsblUnmeasured])
 		);
 		const signals = await routingSignals(
 			redis,
-			organizationId && organizationId.length <= 128 ? organizationId : undefined,
+			organizationId,
 			poolStatuses,
 			dnsblUnmeasuredByIp,
 			now
@@ -347,6 +352,11 @@ export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono 
 			// needs both lists verbatim to hand back exact IP_POOLS_* lines.
 			pools: { transactional: config.ipPools.transactional, campaign: config.ipPools.campaign },
 			routing: { generatedAt: now, signals },
+			// The backend keeps this answer for the time it cannot reach this server,
+			// when nobody else can say whether the organization's mail was stopped.
+			...(organizationId
+				? { isRelayAllowed: await isRelayAllowedByGlobalBreaker(redis, organizationId) }
+				: {}),
 		});
 	});
 

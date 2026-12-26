@@ -481,6 +481,7 @@ import type * as delivery_checklistLoopbackState from "../delivery/checklistLoop
 import type * as delivery_checklistMailFlowValidators from "../delivery/checklistMailFlowValidators.js";
 import type * as delivery_checklistProviderDetection from "../delivery/checklistProviderDetection.js";
 import type * as delivery_checklistRecords from "../delivery/checklistRecords.js";
+import type * as delivery_checklistRelayObservation from "../delivery/checklistRelayObservation.js";
 import type * as delivery_checklistRetention from "../delivery/checklistRetention.js";
 import type * as delivery_checklistSmtpProbe from "../delivery/checklistSmtpProbe.js";
 import type * as delivery_checklistSpfObservation from "../delivery/checklistSpfObservation.js";
@@ -505,6 +506,9 @@ import type * as delivery_dkimSignatureRequirement from "../delivery/dkimSignatu
 import type * as delivery_dnsblAccess from "../delivery/dnsblAccess.js";
 import type * as delivery_enqueue from "../delivery/enqueue.js";
 import type * as delivery_enqueueTestSend from "../delivery/enqueueTestSend.js";
+import type * as delivery_exhaustedDeferral from "../delivery/exhaustedDeferral.js";
+import type * as delivery_fallbackProvider from "../delivery/fallbackProvider.js";
+import type * as delivery_fallbackRouting from "../delivery/fallbackRouting.js";
 import type * as delivery_governedDispatch from "../delivery/governedDispatch.js";
 import type * as delivery_governedEnqueue from "../delivery/governedEnqueue.js";
 import type * as delivery_health from "../delivery/health.js";
@@ -524,6 +528,7 @@ import type * as delivery_nonCampaignIntake from "../delivery/nonCampaignIntake.
 import type * as delivery_observabilityStatus from "../delivery/observabilityStatus.js";
 import type * as delivery_observationFreshness from "../delivery/observationFreshness.js";
 import type * as delivery_otherCellHistory from "../delivery/otherCellHistory.js";
+import type * as delivery_outgoing from "../delivery/outgoing.js";
 import type * as delivery_pacedWarmingCapacity from "../delivery/pacedWarmingCapacity.js";
 import type * as delivery_postmaster from "../delivery/postmaster.js";
 import type * as delivery_preferences from "../delivery/preferences.js";
@@ -588,8 +593,10 @@ import type * as delivery_relayAccountRead from "../delivery/relayAccountRead.js
 import type * as delivery_relayConfiguration from "../delivery/relayConfiguration.js";
 import type * as delivery_relayLimitSettings from "../delivery/relayLimitSettings.js";
 import type * as delivery_relayPacing from "../delivery/relayPacing.js";
+import type * as delivery_relayRefusal from "../delivery/relayRefusal.js";
 import type * as delivery_relayReturnPath from "../delivery/relayReturnPath.js";
 import type * as delivery_relayReturnPathProbe from "../delivery/relayReturnPathProbe.js";
+import type * as delivery_relaySafety from "../delivery/relaySafety.js";
 import type * as delivery_relaySlot from "../delivery/relaySlot.js";
 import type * as delivery_relayWaits from "../delivery/relayWaits.js";
 import type * as delivery_routingReentry from "../delivery/routingReentry.js";
@@ -635,7 +642,10 @@ import type * as delivery_sendLifecycle_reducers from "../delivery/sendLifecycle
 import type * as delivery_sendLifecycle_sendTimeEffects from "../delivery/sendLifecycle/sendTimeEffects.js";
 import type * as delivery_sendLifecycle_sourceFinalization from "../delivery/sendLifecycle/sourceFinalization.js";
 import type * as delivery_sendLifecycle_types from "../delivery/sendLifecycle/types.js";
+import type * as delivery_sendLifecycle_validators from "../delivery/sendLifecycle/validators.js";
 import type * as delivery_sendRetryPlan from "../delivery/sendRetryPlan.js";
+import type * as delivery_sendStage from "../delivery/sendStage.js";
+import type * as delivery_sendingFlow from "../delivery/sendingFlow.js";
 import type * as delivery_sendingHoldAlertEmail from "../delivery/sendingHoldAlertEmail.js";
 import type * as delivery_sendingHoldAlerts from "../delivery/sendingHoldAlerts.js";
 import type * as delivery_sendingHoldLift from "../delivery/sendingHoldLift.js";
@@ -743,6 +753,7 @@ import type * as domains_providers_ses_returnPath from "../domains/providers/ses
 import type * as domains_providers_types from "../domains/providers/types.js";
 import type * as domains_queries from "../domains/queries.js";
 import type * as domains_recordStates from "../domains/recordStates.js";
+import type * as domains_relayConfirmation from "../domains/relayConfirmation.js";
 import type * as domains_requestedVerification from "../domains/requestedVerification.js";
 import type * as domains_returnPath from "../domains/returnPath.js";
 import type * as domains_returnPathProviders from "../domains/returnPathProviders.js";
@@ -1187,6 +1198,7 @@ import type * as lib_sendProviders_emailit_index from "../lib/sendProviders/emai
 import type * as lib_sendProviders_errors from "../lib/sendProviders/errors.js";
 import type * as lib_sendProviders_fallbackEligibility from "../lib/sendProviders/fallbackEligibility.js";
 import type * as lib_sendProviders_fallbackRelays from "../lib/sendProviders/fallbackRelays.js";
+import type * as lib_sendProviders_fallbackUsability from "../lib/sendProviders/fallbackUsability.js";
 import type * as lib_sendProviders_feedbackReadiness from "../lib/sendProviders/feedbackReadiness.js";
 import type * as lib_sendProviders_health from "../lib/sendProviders/health.js";
 import type * as lib_sendProviders_index from "../lib/sendProviders/index.js";
@@ -1200,6 +1212,7 @@ import type * as lib_sendProviders_mta_custody from "../lib/sendProviders/mta/cu
 import type * as lib_sendProviders_mta_index from "../lib/sendProviders/mta/index.js";
 import type * as lib_sendProviders_mta_ipPool from "../lib/sendProviders/mta/ipPool.js";
 import type * as lib_sendProviders_mta_refusal from "../lib/sendProviders/mta/refusal.js";
+import type * as lib_sendProviders_mta_routingDecision from "../lib/sendProviders/mta/routingDecision.js";
 import type * as lib_sendProviders_pluginEnvNamespace from "../lib/sendProviders/pluginEnvNamespace.js";
 import type * as lib_sendProviders_pluginProvider from "../lib/sendProviders/pluginProvider.js";
 import type * as lib_sendProviders_pluginTransportConfig from "../lib/sendProviders/pluginTransportConfig.js";
@@ -1277,6 +1290,7 @@ import type * as lib_validators_e2ee from "../lib/validators/e2ee.js";
 import type * as lib_validators_editLearning from "../lib/validators/editLearning.js";
 import type * as lib_validators_emailGeneration from "../lib/validators/emailGeneration.js";
 import type * as lib_validators_embedding from "../lib/validators/embedding.js";
+import type * as lib_validators_fallbackReason from "../lib/validators/fallbackReason.js";
 import type * as lib_validators_fields from "../lib/validators/fields.js";
 import type * as lib_validators_inboxAutoClose from "../lib/validators/inboxAutoClose.js";
 import type * as lib_validators_inboxSla from "../lib/validators/inboxSla.js";
@@ -1296,6 +1310,7 @@ import type * as lib_validators_relayWait from "../lib/validators/relayWait.js";
 import type * as lib_validators_responsePlan from "../lib/validators/responsePlan.js";
 import type * as lib_validators_send from "../lib/validators/send.js";
 import type * as lib_validators_sendTime from "../lib/validators/sendTime.js";
+import type * as lib_validators_sendWaiting from "../lib/validators/sendWaiting.js";
 import type * as lib_validators_senderHeuristics from "../lib/validators/senderHeuristics.js";
 import type * as lib_validators_softDelete from "../lib/validators/softDelete.js";
 import type * as lib_validators_teamReplyAttachment from "../lib/validators/teamReplyAttachment.js";
@@ -2759,6 +2774,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/checklistMailFlowValidators": typeof delivery_checklistMailFlowValidators;
 	"delivery/checklistProviderDetection": typeof delivery_checklistProviderDetection;
 	"delivery/checklistRecords": typeof delivery_checklistRecords;
+	"delivery/checklistRelayObservation": typeof delivery_checklistRelayObservation;
 	"delivery/checklistRetention": typeof delivery_checklistRetention;
 	"delivery/checklistSmtpProbe": typeof delivery_checklistSmtpProbe;
 	"delivery/checklistSpfObservation": typeof delivery_checklistSpfObservation;
@@ -2783,6 +2799,9 @@ declare const fullApi: ApiFromModules<{
 	"delivery/dnsblAccess": typeof delivery_dnsblAccess;
 	"delivery/enqueue": typeof delivery_enqueue;
 	"delivery/enqueueTestSend": typeof delivery_enqueueTestSend;
+	"delivery/exhaustedDeferral": typeof delivery_exhaustedDeferral;
+	"delivery/fallbackProvider": typeof delivery_fallbackProvider;
+	"delivery/fallbackRouting": typeof delivery_fallbackRouting;
 	"delivery/governedDispatch": typeof delivery_governedDispatch;
 	"delivery/governedEnqueue": typeof delivery_governedEnqueue;
 	"delivery/health": typeof delivery_health;
@@ -2802,6 +2821,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/observabilityStatus": typeof delivery_observabilityStatus;
 	"delivery/observationFreshness": typeof delivery_observationFreshness;
 	"delivery/otherCellHistory": typeof delivery_otherCellHistory;
+	"delivery/outgoing": typeof delivery_outgoing;
 	"delivery/pacedWarmingCapacity": typeof delivery_pacedWarmingCapacity;
 	"delivery/postmaster": typeof delivery_postmaster;
 	"delivery/preferences": typeof delivery_preferences;
@@ -2866,8 +2886,10 @@ declare const fullApi: ApiFromModules<{
 	"delivery/relayConfiguration": typeof delivery_relayConfiguration;
 	"delivery/relayLimitSettings": typeof delivery_relayLimitSettings;
 	"delivery/relayPacing": typeof delivery_relayPacing;
+	"delivery/relayRefusal": typeof delivery_relayRefusal;
 	"delivery/relayReturnPath": typeof delivery_relayReturnPath;
 	"delivery/relayReturnPathProbe": typeof delivery_relayReturnPathProbe;
+	"delivery/relaySafety": typeof delivery_relaySafety;
 	"delivery/relaySlot": typeof delivery_relaySlot;
 	"delivery/relayWaits": typeof delivery_relayWaits;
 	"delivery/routingReentry": typeof delivery_routingReentry;
@@ -2913,7 +2935,10 @@ declare const fullApi: ApiFromModules<{
 	"delivery/sendLifecycle/sendTimeEffects": typeof delivery_sendLifecycle_sendTimeEffects;
 	"delivery/sendLifecycle/sourceFinalization": typeof delivery_sendLifecycle_sourceFinalization;
 	"delivery/sendLifecycle/types": typeof delivery_sendLifecycle_types;
+	"delivery/sendLifecycle/validators": typeof delivery_sendLifecycle_validators;
 	"delivery/sendRetryPlan": typeof delivery_sendRetryPlan;
+	"delivery/sendStage": typeof delivery_sendStage;
+	"delivery/sendingFlow": typeof delivery_sendingFlow;
 	"delivery/sendingHoldAlertEmail": typeof delivery_sendingHoldAlertEmail;
 	"delivery/sendingHoldAlerts": typeof delivery_sendingHoldAlerts;
 	"delivery/sendingHoldLift": typeof delivery_sendingHoldLift;
@@ -3024,6 +3049,7 @@ declare const fullApi: ApiFromModules<{
 	"domains/providers/types": typeof domains_providers_types;
 	"domains/queries": typeof domains_queries;
 	"domains/recordStates": typeof domains_recordStates;
+	"domains/relayConfirmation": typeof domains_relayConfirmation;
 	"domains/requestedVerification": typeof domains_requestedVerification;
 	"domains/returnPath": typeof domains_returnPath;
 	"domains/returnPathProviders": typeof domains_returnPathProviders;
@@ -3478,6 +3504,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/sendProviders/errors": typeof lib_sendProviders_errors;
 	"lib/sendProviders/fallbackEligibility": typeof lib_sendProviders_fallbackEligibility;
 	"lib/sendProviders/fallbackRelays": typeof lib_sendProviders_fallbackRelays;
+	"lib/sendProviders/fallbackUsability": typeof lib_sendProviders_fallbackUsability;
 	"lib/sendProviders/feedbackReadiness": typeof lib_sendProviders_feedbackReadiness;
 	"lib/sendProviders/health": typeof lib_sendProviders_health;
 	"lib/sendProviders/index": typeof lib_sendProviders_index;
@@ -3491,6 +3518,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/sendProviders/mta/index": typeof lib_sendProviders_mta_index;
 	"lib/sendProviders/mta/ipPool": typeof lib_sendProviders_mta_ipPool;
 	"lib/sendProviders/mta/refusal": typeof lib_sendProviders_mta_refusal;
+	"lib/sendProviders/mta/routingDecision": typeof lib_sendProviders_mta_routingDecision;
 	"lib/sendProviders/pluginEnvNamespace": typeof lib_sendProviders_pluginEnvNamespace;
 	"lib/sendProviders/pluginProvider": typeof lib_sendProviders_pluginProvider;
 	"lib/sendProviders/pluginTransportConfig": typeof lib_sendProviders_pluginTransportConfig;
@@ -3568,6 +3596,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/validators/editLearning": typeof lib_validators_editLearning;
 	"lib/validators/emailGeneration": typeof lib_validators_emailGeneration;
 	"lib/validators/embedding": typeof lib_validators_embedding;
+	"lib/validators/fallbackReason": typeof lib_validators_fallbackReason;
 	"lib/validators/fields": typeof lib_validators_fields;
 	"lib/validators/inboxAutoClose": typeof lib_validators_inboxAutoClose;
 	"lib/validators/inboxSla": typeof lib_validators_inboxSla;
@@ -3587,6 +3616,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/validators/responsePlan": typeof lib_validators_responsePlan;
 	"lib/validators/send": typeof lib_validators_send;
 	"lib/validators/sendTime": typeof lib_validators_sendTime;
+	"lib/validators/sendWaiting": typeof lib_validators_sendWaiting;
 	"lib/validators/senderHeuristics": typeof lib_validators_senderHeuristics;
 	"lib/validators/softDelete": typeof lib_validators_softDelete;
 	"lib/validators/teamReplyAttachment": typeof lib_validators_teamReplyAttachment;

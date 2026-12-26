@@ -29,6 +29,7 @@ function mountTimeline(props: Record<string, unknown>) {
 			plugins: [createTestI18n()],
 			stubs: {
 				UiButton: true,
+				LazyDashboardSendStateNote: true,
 				NuxtLink: { props: ['to'], template: '<a :data-to="to"><slot /></a>' },
 			},
 		},

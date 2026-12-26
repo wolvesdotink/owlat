@@ -181,6 +181,7 @@ function mountPage(campaign: Record<string, unknown> | null, patch: Partial<Form
 			CampaignsABTestConfig: true,
 			CampaignsSendTimingOptions: true,
 			CampaignsCapacitySchedulePanel: true,
+			LazyCampaignsSendSplitBar: true,
 			CampaignsSendReadinessNote: true,
 			CampaignsTestEmailModal: true,
 			CampaignsCampaignCancelIntentDialog: true,

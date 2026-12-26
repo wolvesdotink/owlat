@@ -401,6 +401,7 @@ function buildPatch(
 				// Stats reset on each send — the Send lifecycle's
 				// `campaign_stats_*` effects then bump them per recipient.
 				statsSent: 0,
+				statsFallback: 0,
 				statsFailed: 0,
 				statsCancelled: 0,
 				statsDelivered: 0,

@@ -1367,8 +1367,9 @@ provably cannot finish before the MTA expires its queued tail is refused
 with `reason: 'exceeds_sending_capacity'` and a structured multi-day
 `capacityPlan` attached — capacity is a _schedule_, not an error. The
 gate FAILS OPEN in every direction: it only binds when the warming cap
-can actually strand the campaign (own-MTA campaign route, no warm-up
-overflow to a verified relay), and missing, stale, unbounded or
+can actually strand the campaign (own-MTA campaign route). A fallback
+relay that takes warm-up overflow adds its own daily share to the plan,
+or lifts the cap when nobody knows its limit. Missing, stale, unbounded or
 unmeasurable capacity all answer "allow".
 
 Producers of transition calls today (post-deepening):
