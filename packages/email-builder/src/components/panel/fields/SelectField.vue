@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { CheckIcon, ChevronDownIcon } from '@coolicons/vue';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
@@ -115,6 +116,10 @@ function close(restoreFocus: boolean) {
 	if (restoreFocus) triggerRef.value?.focus();
 }
 
+// A layer of its own, above the settings popover that holds the field: the first
+// Escape closes the list, the next one the popover.
+useEscapeLayer(isOpen, () => close(true));
+
 function onMenuKeydown(event: KeyboardEvent) {
 	const buttons = optionButtons();
 	const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -134,11 +139,6 @@ function onMenuKeydown(event: KeyboardEvent) {
 		case 'End':
 			event.preventDefault();
 			focusOption(buttons.length - 1);
-			break;
-		case 'Escape':
-			event.preventDefault();
-			event.stopPropagation();
-			close(true);
 			break;
 		case 'Tab':
 			event.preventDefault();

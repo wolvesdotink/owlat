@@ -32,6 +32,19 @@ const config: EmailBuilderConfig = {
 };
 
 const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);
+
+// The builder keeps its own canvas when blocks with the ids it last emitted come
+// in, so a design set from outside (a restored copy) would show the old text and
+// be overwritten by the next edit. Those start the builder over.
+const emitted = new WeakSet<EditorBlock[]>();
+const builderKey = ref(0);
+function onBuilderEdit(next: EditorBlock[]) {
+	emitted.add(toRaw(next));
+	blocks.value = next;
+}
+watch(blocks, (next) => {
+	if (!emitted.has(toRaw(next))) builderKey.value++;
+});
 </script>
 
 <template>
@@ -44,12 +57,14 @@ const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);
 	</EmailBuilderViewportGate>
 	<div v-else class="h-full" @input="builder?.syncInlineEdit()">
 		<EmailBuilder
+			:key="builderKey"
 			ref="builder"
-			v-model:blocks="blocks"
+			:blocks="blocks"
 			v-model:subject="subject"
 			name=""
 			:variables="[]"
 			:config="config"
+			@update:blocks="onBuilderEdit"
 		/>
 		<MediaPickerModal
 			v-model:open="showMediaPicker"

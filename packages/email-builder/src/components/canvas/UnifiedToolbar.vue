@@ -9,6 +9,7 @@ import {
 	type Component,
 	type Ref,
 } from 'vue';
+import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import type { EditorBlock, BlockType, Variable, EmailTheme } from '../../types';
 import { getSchema } from '../../schema';
 import type { BlockAttributeSchema, PropertyGroup as PropertyGroupType } from '../../schema/types';
@@ -184,6 +185,17 @@ const activeCategory = ref<string | null>(null);
 function toggleCategory(catId: string) {
 	activeCategory.value = activeCategory.value === catId ? null : catId;
 }
+
+// Escape closes the popover wherever the focus is: opening it leaves the focus on
+// its toolbar button. Inside it the fields get the key first (a variable picker
+// closes itself), then the popover's own handler.
+useEscapeLayer(
+	() => activeCategory.value !== null,
+	(event) => {
+		if (subPopoverEl.value?.contains(event.target as Node)) return false;
+		activeCategory.value = null;
+	}
+);
 
 // Close sub-popover on block change or inline edit toggle
 watch(

@@ -222,6 +222,69 @@ describe('PostboxComposerBody in Designer mode', () => {
 		expect(wrapper.get('[data-inline-text]').element).toBe(editor.element);
 	});
 
+	it('shows a design restored over an edited one, and types on from it', async () => {
+		const { wrapper, bodyBlocks } = await mountBody([text('t1', '<p>Hi</p>')]);
+		const type = async (html: string) => {
+			const block = wrapper.get('[data-block-id="t1"]');
+			await block.trigger('click');
+			await block.trigger('dblclick');
+			await flushPromises();
+			const editor = wrapper.get<HTMLElement>('[data-inline-text]');
+			const before = editor.element.innerHTML;
+			editor.element.innerHTML = html;
+			await editor.trigger('input');
+			await flushPromises();
+			return before;
+		};
+		await type('<p>Edited</p>');
+
+		bodyBlocks.value = [text('t1', '<p>Restored</p>')];
+		await flushPromises();
+		expect(wrapper.find('[data-inline-text]').exists()).toBe(false);
+		expect(await type('<p>Restored, then edited</p>')).toBe('<p>Restored</p>');
+		expect((bodyBlocks.value[0]!.content as TextBlockContent).html).toBe(
+			'<p>Restored, then edited</p>'
+		);
+	});
+
+	it('closes an open builder menu on Escape before the composer sees the key', async () => {
+		const { wrapper } = await mountBody([text('t1', '<p>Hi</p>'), imageBlock('i1')]);
+		// Stands for the composer's own Escape, a capture listener around the body.
+		const composerKeys = vi.fn();
+		document.addEventListener('keydown', composerKeys, true);
+		const escape = (on: Element) =>
+			on.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			);
+
+		await wrapper.get('[data-block-id="i1"]').trigger('click');
+		await flushPromises();
+		button('Content')!.click();
+		await flushPromises();
+		expect(button('Content')!.getAttribute('aria-expanded')).toBe('true');
+		escape(button('Content')!);
+		await flushPromises();
+		expect(button('Content')!.getAttribute('aria-expanded')).toBe('false');
+
+		const block = wrapper.get('[data-block-id="t1"]');
+		await block.trigger('click');
+		await block.trigger('dblclick');
+		await flushPromises();
+		const editor = wrapper.get<HTMLElement>('[data-inline-text]').element;
+		editor.innerHTML = '/';
+		window.getSelection()!.collapse(editor.firstChild, 1);
+		await wrapper.get('[data-inline-text]').trigger('input');
+		await flushPromises();
+		expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+		escape(editor);
+		await flushPromises();
+		expect(document.querySelector('[role="listbox"]')).toBeNull();
+		expect(wrapper.find('[data-inline-text]').exists()).toBe(true);
+
+		expect(composerKeys).not.toHaveBeenCalled();
+		document.removeEventListener('keydown', composerKeys, true);
+	});
+
 	it('keeps the design through plain writing and back', async () => {
 		const { wrapper, bodyBlocks, mode, errors } = await mountBody([text('t1', '<p>Hi</p>')]);
 		mode.value = 'simple';

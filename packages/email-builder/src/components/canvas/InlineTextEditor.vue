@@ -15,6 +15,7 @@ import {
 	removeTextRange,
 	useVariableTrigger,
 } from '../../composables/useVariableTrigger';
+import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { useRichText } from '@owlat/ui/composables/useRichText';
 import SlashCommandMenu, { orderSlashCommands, SLASH_MENU_ID } from './SlashCommandMenu.vue';
 import VariablePickerMenu from './VariablePickerMenu.vue';
@@ -49,6 +50,9 @@ const richText = useRichText({ editorRef: editorEl });
 
 // Slash commands
 const slashCommands = useSlashCommands();
+// A layer, not a branch of the editor's keydown: a host's Escape (a composer that
+// leaves the field) may listen above the editor in the capture phase.
+useEscapeLayer(slashCommands.isOpen, () => slashCommands.close());
 // The menu's display order; Enter and Tab confirm against it, not the registry
 // order, so they insert the highlighted row.
 const orderedSlashCommands = computed(() =>
@@ -197,12 +201,6 @@ function handleKeydown(event: KeyboardEvent) {
 				cleanupSlashText();
 				emit('slash-command-select', cmd);
 			}
-			return;
-		}
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			event.stopPropagation();
-			slashCommands.close();
 			return;
 		}
 		if (event.key === 'Tab') {

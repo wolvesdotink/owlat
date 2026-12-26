@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
+import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import { ChevronDownIcon, GlobeIcon } from '@coolicons/vue';
 import type { EmailClient, DevicePreset } from '../types';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
@@ -41,19 +42,18 @@ const clientButtonRef = ref<HTMLButtonElement | null>(null);
 const deviceButtonRef = ref<HTMLButtonElement | null>(null);
 
 // Escape closes an open list and puts focus back on the button that opened it.
-function onKeydown(event: KeyboardEvent) {
-	if (event.key !== 'Escape') return;
-	if (!showClientDropdown.value && !showDeviceDropdown.value) return;
-	event.preventDefault();
-	event.stopPropagation();
-	const opener = showClientDropdown.value ? clientButtonRef.value : deviceButtonRef.value;
-	closeDropdowns();
-	nextTick(() => opener?.focus());
-}
+useEscapeLayer(
+	() => showClientDropdown.value || showDeviceDropdown.value,
+	() => {
+		const opener = showClientDropdown.value ? clientButtonRef.value : deviceButtonRef.value;
+		closeDropdowns();
+		nextTick(() => opener?.focus());
+	}
+);
 </script>
 
 <template>
-	<div class="ep-selectors" @click.stop @keydown="onKeydown">
+	<div class="ep-selectors" @click.stop>
 		<!-- Client Selector -->
 		<div class="ep-selector">
 			<button
