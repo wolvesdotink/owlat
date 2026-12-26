@@ -132,7 +132,11 @@ export class TemplatesResource extends BaseResource {
 		return response.data.data;
 	}
 
-	/** Move a template to Recently deleted, where it can be restored in the app for 30 days. */
+	/**
+	 * Move a template to Recently deleted, where it can be restored in the app for 30 days.
+	 *
+	 * @throws {InvalidStateError} If a scheduled or sending campaign uses it (reason `template_in_use`)
+	 */
 	async delete(id: string): Promise<DeletedResource> {
 		const response = await this.http.delete<ApiResponse<DeletedResource>>(templatePath(id));
 		return response.data.data;

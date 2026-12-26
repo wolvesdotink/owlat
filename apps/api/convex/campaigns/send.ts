@@ -34,7 +34,7 @@ import {
 // enqueue. See CONTEXT.md "Campaign send orchestrator (module)".
 import { levelForScore } from '@owlat/email-scanner';
 import { scannedContentDigest, scannedSubject } from './sendCommit';
-import type { PageBucket } from './walkerCommit';
+import type { PageBucket, UnsendableRecipient } from './walkerCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
 import { planBucket } from './pageBucketPlan';
@@ -399,6 +399,7 @@ export const resolveCampaignPage = internalAction({
 		});
 
 		const buckets: PageBucket[] = [];
+		const unsendable: UnsendableRecipient[] = [];
 		if (page.recipients.length > 0) {
 			const template = await ctx.runQuery(internal.campaigns.sendQueries.getEmailTemplate, {
 				templateId: campaign.emailTemplateId,
@@ -414,7 +415,20 @@ export const resolveCampaignPage = internalAction({
 						language: bucket.language,
 					})
 				);
-				if (!content) continue;
+				if (!content) {
+					// The cursor moves past this page, so these recipients are recorded
+					// as failed here or never heard of again.
+					for (const recipient of bucket.recipients) {
+						unsendable.push({
+							contactId: recipient._id,
+							contactEmail: recipient.email,
+							contactFirstName: recipient.firstName,
+							contactLastName: recipient.lastName,
+							abVariant: bucket.variant,
+						});
+					}
+					continue;
+				}
 				buckets.push(
 					planBucket({
 						...context,
@@ -433,6 +447,7 @@ export const resolveCampaignPage = internalAction({
 			campaignId,
 			read: { startedAt: job.startedAt, cursor: job.cursor },
 			buckets,
+			unsendable,
 			page: { nextCursor: page.nextCursor, pageCandidates: page.pageCandidates },
 			planDay: { ...hop.planCheckpoint, enqueuedToday: hop.slice.enqueuedToday },
 		});

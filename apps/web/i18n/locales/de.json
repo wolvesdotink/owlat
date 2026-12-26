@@ -14489,6 +14489,10 @@
 				"createAndEdit": "Erstellen und bearbeiten",
 				"createOperation": "Vorlage erstellen",
 				"creating": "Wird erstellt…",
+				"deleteRefusal": {
+					"scheduled": "Die Kampagne \"{name}\" ist mit dieser Vorlage geplant. Hebe zuerst die Planung der Kampagne auf, dann kannst du die Vorlage löschen.",
+					"sending": "Die Kampagne \"{name}\" sendet diese Vorlage noch. Du kannst sie löschen, sobald die Kampagne fertig ist."
+				},
 				"empty": {
 					"description": "Lege mit „Neue Vorlage“ eine an. Du kannst mit einem fertigen Design beginnen.",
 					"filtered": {
@@ -18532,6 +18536,7 @@
 				"sender": "Absender abgelehnt",
 				"sendingSuspended": "Versand gesperrt",
 				"softBounce": "Weicher Bounce",
+				"templateUnavailable": "E-Mail fehlt",
 				"transportMissing": "Kein Versandweg",
 				"unconfirmed": "Nicht bestätigt",
 				"unknown": "Anderer Fehler",
@@ -18556,6 +18561,7 @@
 				"sender": "Der Anbieter hat die Absenderadresse oder ihre Domain abgelehnt. Die Domain muss verifiziert sein, bevor sie senden kann.",
 				"sendingSuspended": "Der Versand war für diesen Workspace gesperrt, bis die Zustellfrist abgelaufen war.",
 				"softBounce": "Der empfangende Server hat die Nachricht vorerst abgewiesen, zum Beispiel weil das Postfach voll ist. Wenn Nachrichten an die Adresse selbst immer wieder so abgewiesen werden, pausiert Owlat sie von selbst.",
+				"templateUnavailable": "Nicht verschickt, weil die E-Mail dieser Kampagne gelöscht war oder keinen Inhalt hatte, als die Nachricht fällig war.",
 				"transportMissing": "Als die Nachricht fällig war, war kein Versandweg bereit, deshalb ist sie nie rausgegangen.",
 				"unconfirmed": "Owlat konnte nicht bestätigen, ob die Nachricht rausgegangen ist. Sie wurde nicht noch einmal gesendet, damit niemand sie doppelt bekommt.",
 				"unknown": "Der Versand ist aus einem Grund fehlgeschlagen, den Owlat nicht kennt. Mehr dazu findest du in den Fehlerdetails.",

@@ -105,6 +105,39 @@ describe('validateReadyToSend pre-flight', () => {
 		expect(result.messageKey).toBe(PREFLIGHT_MESSAGE_KEYS.no_template.missing);
 	});
 
+	it('no_template — the variant B email of a content test was deleted', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		const variantBTemplateId = await seedTemplate(t);
+		const campaignId = await t.run(async (ctx) => {
+			await ctx.db.patch(variantBTemplateId, { deletedAt: Date.now() });
+			return await ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					status: 'draft',
+					emailTemplateId: templateId,
+					isABTest: true,
+					abTestConfig: {
+						testType: 'content',
+						variantBTemplateId,
+						splitPercentage: 20,
+						winnerCriteria: 'manual',
+					},
+				})
+			);
+		});
+
+		const result = await t.query(internal.campaigns.preflight.validateReadyToSendQuery, {
+			campaignId,
+		});
+
+		expect(result).toMatchObject({
+			ok: false,
+			reason: 'no_template',
+			messageKey: PREFLIGHT_MESSAGE_KEYS.no_template.deleted,
+		});
+	});
+
 	it('no_audience — campaign has no audience', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t);

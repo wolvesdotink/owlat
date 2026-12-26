@@ -14489,6 +14489,10 @@
 				"createAndEdit": "Create and edit",
 				"createOperation": "Create template",
 				"creating": "Creating…",
+				"deleteRefusal": {
+					"scheduled": "The campaign \"{name}\" is scheduled to send this template. Unschedule the campaign first, then delete the template.",
+					"sending": "The campaign \"{name}\" is still sending this template. You can delete it once the campaign has finished."
+				},
 				"empty": {
 					"description": "Start one with New template. You can begin from a ready-made design.",
 					"filtered": {
@@ -18532,6 +18536,7 @@
 				"sender": "Sender refused",
 				"sendingSuspended": "Sending suspended",
 				"softBounce": "Soft bounce",
+				"templateUnavailable": "Email missing",
 				"transportMissing": "No delivery transport",
 				"unconfirmed": "Not confirmed",
 				"unknown": "Other error",
@@ -18556,6 +18561,7 @@
 				"sender": "The provider refused the sender address or its domain. The domain has to be verified before it can send.",
 				"sendingSuspended": "Sending was suspended for this workspace until the delivery deadline passed.",
 				"softBounce": "The receiving server turned the message away for now, for example because the mailbox is full. When the address itself keeps bouncing like this, Owlat pauses it on its own.",
+				"templateUnavailable": "Not sent because the email this campaign sends had been deleted or had no content when the message was due.",
 				"transportMissing": "No delivery transport was ready when the message was due, so it never left.",
 				"unconfirmed": "Owlat could not confirm whether the message went out. It was not sent again, so nobody gets it twice.",
 				"unknown": "The send failed for a reason Owlat does not recognize. The error details say more.",

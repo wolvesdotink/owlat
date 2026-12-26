@@ -1251,7 +1251,8 @@ dashboard's Recently deleted page:
   back into its bucket.
 - The lifecycles refuse every transition of a deleted row, and a delete never
   leaves one on the send path: a scheduled campaign is unscheduled first, a
-  sending one and an active automation are refused.
+  sending one, an active automation and a template that a scheduled or sending
+  campaign uses are refused.
 - A deleted row is frozen: nothing rewrites it while it waits (saved-block
   propagation passes a deleted template by; restore catches up its links), and
   what hangs off it is not readable either: a public query keyed by the row or
