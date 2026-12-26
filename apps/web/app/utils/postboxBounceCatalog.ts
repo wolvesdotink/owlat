@@ -43,6 +43,7 @@ import {
 	HARD_BOUNCE_PATTERNS,
 	SENDER_LISTED_PATTERNS,
 	SOFT_BOUNCE_PATTERNS,
+	UNFINISHED_CHECK_PATTERNS,
 } from '@owlat/shared/bounceClassification';
 import type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 import type { HealthTone } from '~/utils/healthTone';
@@ -264,8 +265,10 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 	// A block list names the sending server whatever X.7.x code it comes under.
 	if (subject === 7 && isSenderListed(text)) return 'sender_blocked';
 	// X.7.25 is "reverse DNS validation failed" (RFC 7372). Under any other X.7.x
-	// the wording says it, and a temporary code does not make it pass by waiting.
-	if (subject === 7 && (detail === 25 || REVERSE_DNS_PATTERNS.test(text))) {
+	// the wording says it. A temporary code does not make it pass by waiting,
+	// unless the check itself is still open or the receiver only greylists.
+	const isOpen = klass === 4 && (UNFINISHED_CHECK_PATTERNS.test(text) || /gr[ea]ylist/i.test(text));
+	if (subject === 7 && !isOpen && (detail === 25 || REVERSE_DNS_PATTERNS.test(text))) {
 		return 'gmail_ip_identity';
 	}
 	if (klass === 4) {

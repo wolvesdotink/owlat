@@ -24,6 +24,10 @@ export const SOFT_BOUNCE_PATTERNS =
 export const SENDER_LISTED_PATTERNS =
 	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|\bbanned send(?:er|ing ip)\b/i;
 
+/** A temporary reply whose receiver could not finish its check, so it is no verdict yet. */
+export const UNFINISHED_CHECK_PATTERNS =
+	/\btemporary\b|\btemperror\b|\btime(?:d\s+)?out\b|\blookup\b/i;
+
 /**
  * Classify free-text bounce content as 'hard' (permanent) or 'soft' (temporary).
  * Soft wins ties and is the default for unrecognized text.

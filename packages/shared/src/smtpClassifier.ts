@@ -16,7 +16,7 @@
  * receiver's wording blames the same party whoever carried the mail.
  */
 
-import { SENDER_LISTED_PATTERNS } from './bounceClassification';
+import { SENDER_LISTED_PATTERNS, UNFINISHED_CHECK_PATTERNS } from './bounceClassification';
 import type { DestinationProviderKey } from './deliverabilityRouting';
 import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from './smtpBlockCategories';
 
@@ -204,9 +204,6 @@ const SENDER_BLOCK_PATTERNS = new RegExp(
 // again later" is also how a receiver greylists.
 const SETUP_FAULT_PATTERNS =
 	/\breverse dns\b|\brdns\b|\bno ptr\b|\bptr (?:resource )?record|\b(?:spf|dkim|dmarc) (?:(?:check|validation|verification|authentication) )?fail|\breject(?:ed)? due to policy (?:restrictions|violations)/;
-
-/** The receiver could not finish its check, so the reply is no verdict yet. */
-const UNFINISHED_CHECK_PATTERNS = /\btemporary\b|\btemperror\b|\btime(?:d )?out\b|\blookup\b/;
 
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =

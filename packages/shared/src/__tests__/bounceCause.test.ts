@@ -3,6 +3,7 @@ import {
 	readSmtpReply,
 	relayBounceCause,
 	reportedRefusalCause,
+	smtpRefusalCause,
 	smtpReplyEnhancedCode,
 } from '../bounceCause';
 
@@ -122,4 +123,19 @@ describe('relayBounceCause', () => {
 			'sender'
 		);
 	});
+});
+
+describe('smtpRefusalCause', () => {
+	it.each(['auth_required', 'gmail_tls_required'] as const)(
+		'blames us for %s at RCPT TO without an enhanced code',
+		(category) => {
+			expect(
+				smtpRefusalCause({
+					stage: undefined,
+					enhancedCode: undefined,
+					classification: { category },
+				})
+			).toBe('sender');
+		}
+	);
 });

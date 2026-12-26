@@ -84,6 +84,20 @@ describe('bounceCause — a missing PTR record', () => {
 		expect(explanation.action).toBe('shared.bounceCatalog.reverseDns.action');
 	});
 
+	it.each([
+		['451 4.7.1 Reverse DNS lookup timed out, please try again later', 'greylisted'],
+		['451 4.7.1 Greylisted, reverse DNS check pending', 'greylisted'],
+		['450 4.7.25 Temporary reverse DNS failure', 'temporary_failure'],
+	])('is not claimed while the check is still open: %j', (bounceMessage, cause) => {
+		expect(explainBounce({ bounceMessage })).toMatchObject({ cause, isRetryable: true });
+	});
+
+	it('is claimed by a permanent refusal however the check failed', () => {
+		expect(bounceCause({ bounceMessage: '550 5.7.1 Reverse DNS lookup failed' })).toBe(
+			'gmail_ip_identity'
+		);
+	});
+
 	it('keeps an SPF failure an SPF failure', () => {
 		expect(
 			bounceCause({ bounceMessage: '550 5.7.23 SPF fail for sender domain example.com' })

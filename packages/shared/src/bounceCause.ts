@@ -88,7 +88,8 @@ export function smtpRefusalCause(refusal: {
 	if (
 		SMTP_BLOCK_CATEGORIES.has(category) ||
 		isVolumePressureCategory(category) ||
-		category === 'auth_required'
+		category === 'auth_required' ||
+		category === 'gmail_tls_required'
 	) {
 		return 'sender';
 	}
