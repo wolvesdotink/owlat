@@ -137,7 +137,9 @@ route 55 pages/dashboard/campaigns/index.vue
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
 # colours single columns.
-route 367 pages/dashboard/campaigns/new.vue
+# The email check also opens from the transactional editor, as a lazy dialog. Code
+# it shares with this page is cut into chunks of its own, which compress less.
+route 371 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -225,7 +227,9 @@ route 42 pages/dashboard/send/blocks/index.vue
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
 # colours single columns.
-route 345 pages/dashboard/send/emails/[id]/edit.vue
+# The email check also opens from the transactional editor, as a lazy dialog. Code
+# it shares with this page is cut into chunks of its own, which compress less.
+route 349 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
@@ -241,7 +245,9 @@ route 160 pages/dashboard/send/emails/[id]/settings.vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The chunk it shares with the editor also holds the send's code for conditions
 # and repeats, which the editor's preview runs.
-route 162 pages/dashboard/send/emails/[id]/translations.vue
+# The email check also opens from the transactional editor, as a lazy dialog. Code
+# it shares with this page is cut into chunks of its own, which compress less.
+route 165 pages/dashboard/send/emails/[id]/translations.vue
 route 51 pages/dashboard/send/index.vue
 route 3 pages/dashboard/send/marketing/index.vue
 # Its drop zone tells a dragged file from dragged text.
@@ -263,7 +269,9 @@ route 32 pages/dashboard/send/media.vue
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
 # colours single columns.
-route 340 pages/dashboard/send/transactional/[id]/edit.vue
+# "Check email" and the block it shows load with the editor; the checks load with
+# their dialog, and the code both use is cut into chunks of its own.
+route 343 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -271,7 +279,9 @@ route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # The renderer also carries the dark colours of nested containers and columns.
 # The chunk it shares with the editor also holds the send's code for conditions
 # and repeats, which the editor's preview runs.
-route 162 pages/dashboard/send/transactional/[id]/translations.vue
+# The email check also opens from the transactional editor, as a lazy dialog. Code
+# it shares with this page is cut into chunks of its own, which compress less.
+route 165 pages/dashboard/send/transactional/[id]/translations.vue
 route 49 pages/dashboard/send/transactional/index.vue
 route 22 pages/dashboard/visualizations.vue
 route 9 pages/desktop/connect.vue
@@ -365,7 +375,7 @@ deferred 30 ../node_modules/.cache/owlat-i18n/areas/dashboard-preferences.de.jso
 # pages share the mailbox, notification and readiness copy, so cutting one off
 # would carry that shared copy in both chunks.
 deferred 28 ../node_modules/.cache/owlat-i18n/areas/dashboard-preferences.en.json
-deferred 16 ../node_modules/.cache/owlat-i18n/areas/dashboard-send-transactional.de.json
+deferred 19 ../node_modules/.cache/owlat-i18n/areas/dashboard-send-transactional.de.json
 deferred 15 ../node_modules/.cache/owlat-i18n/areas/dashboard-send-transactional.en.json
 deferred 15 ../node_modules/.cache/owlat-i18n/areas/dashboard-send.de.json
 deferred 13 ../node_modules/.cache/owlat-i18n/areas/dashboard-send.en.json
@@ -459,6 +469,9 @@ deferred 21 components/transactional/CreateEmailModal.vue
 deferred 19 components/transactional/SenderDialog.vue
 deferred 5 components/transactional/SenderRow.vue
 deferred 14 components/transactional/TemplateSenderCard.vue
+# The contrast and image checks use the renderer's block modules, colour helpers
+# and block validation, so the dialog loads the renderer the editor loads too.
+deferred 144 components/transactional/TransactionalCheckDialog.vue
 # It loads the editor's texts in English and German, which hold the advice the
 # block panel shows beside a field.
 deferred 29 components/transactional/TransactionalVariableExampleDialog.vue

@@ -58,6 +58,11 @@ function translatedHtml(json: string | undefined): string[] {
 	);
 }
 
+/** A transactional body's size plus what its send adds. */
+export function transactionalBytes(bodyBytes: number, showUnsubscribe: boolean): number {
+	return bodyBytes + (showUnsubscribe ? FOOTER_BYTES : 0);
+}
+
 /**
  * The size of a transactional email in its largest language. The stored HTML
  * holds a repeated Block once and every conditional Block, so a send with a
@@ -67,7 +72,7 @@ export function estimateTransactionalBytes(email: StoredTransactionalHtml): numb
 	const bodies = [email.htmlContent ?? '', ...translatedHtml(email.htmlTranslations)];
 	const encoder = new TextEncoder();
 	const largest = Math.max(...bodies.map((html) => encoder.encode(html).length));
-	return largest + (email.showUnsubscribe ? FOOTER_BYTES : 0);
+	return transactionalBytes(largest, email.showUnsubscribe === true);
 }
 
 const kb = (bytes: number) => Math.round(bytes / 1024);

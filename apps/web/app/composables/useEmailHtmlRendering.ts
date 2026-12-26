@@ -48,6 +48,9 @@ export function useEmailHtmlRendering() {
 			buildRenderOptions(email, organization, {
 				diffOutlines,
 				fontUrls: emailFontUrls(blocks, organization.theme),
+				// As the server stores it (`lib/publishableEmailRender.ts`): a transactional
+				// email holds every block, and each send decides what it shows.
+				sendTimeBlockLogic: email.variableType === 'data',
 			})
 		);
 	};
