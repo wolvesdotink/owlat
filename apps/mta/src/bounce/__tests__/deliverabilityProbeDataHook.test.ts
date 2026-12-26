@@ -7,6 +7,7 @@ vi.mock('@owlat/mail-auth', () => ({
 	verifyDkim: vi.fn(async () => ({
 		result: 'pass',
 		domain: 'example.test',
+		passingDomains: ['example.test'],
 		signatures: [{ verdict: 'pass', selector: 's1' }],
 	})),
 	evaluateDmarc: vi.fn(async () => ({ result: 'pass', policy: 'reject' })),

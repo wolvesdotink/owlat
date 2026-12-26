@@ -30,13 +30,14 @@ import { parseMessage } from '@owlat/mail-message';
 import type Redis from 'ioredis';
 import type { MtaConfig } from '../config.js';
 import { logger } from '../monitoring/logger.js';
-import { emailDomain } from '@owlat/shared/spfAlignment';
+import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';
 import { isPrivateOrLoopbackIp, unmapIpv4 } from '@owlat/shared/ipAddress';
 import { MAX_INBOUND_MESSAGE_BYTES } from '@owlat/shared/attachments';
 import { createConnectionLimiter } from '../lib/connectionSlots.js';
 import { checkSpf, evaluateDmarc, dnsDmarcLookup, verifyDkim } from '@owlat/mail-auth';
 import { createInboundAuthResolvers } from './inboundAuthResolver.js';
 import { verifyArcChain } from './inboundArc.js';
+import { spfFailReply } from './spfFailDecision.js';
 import { runPipeline } from './pipeline.js';
 import { mainPipeline } from './phases/index.js';
 import { dmarcFromIdentity } from '../inbound/parsedAddress.js';
@@ -205,10 +206,9 @@ export function buildOnConnect(config: MtaConfig) {
  * A plaintext transaction is refused when the dynamic inbound-TLS policy requires
  * encryption (RFC 3207). For a null reverse-path (`MAIL FROM:<>`), SPF evaluates
  * the RFC5321.HELO identity instead of skipping authentication (RFC 7208 §2.4).
- * When `inboundSpfEnabled` and the applicable identity returns `fail`, the
- * transaction is rejected (RFC 7208 §8.4). The full RFC 7208 §2.6 verdict is stashed on the
- * typed transaction state so `onData` can thread softfail / temperror / neutral
- * into the mailbox payload (RFC 8601).
+ * No verdict rejects here, a `fail` included: whether DKIM or a forwarder's ARC
+ * chain outweighs it is known only after DATA (see bounce/spfFailDecision.ts). The
+ * full RFC 7208 §2.6 verdict is stashed on the typed transaction state for `onData`.
  */
 export function buildOnMailFrom(
 	config: MtaConfig,
@@ -249,18 +249,10 @@ export function buildOnMailFrom(
 					emailDomain(address.address) || heloIdentity.trim().toLowerCase().replace(/\.$/, ''),
 			};
 
-			if (spfResult.result === 'fail') {
-				logger.warn(
-					{ remoteIp: session.remoteAddress, from: address.address, spf: spfResult },
-					'SPF check failed — rejecting'
-				);
-				return { code: 550, text: 'SPF authentication failed' };
-			}
-
-			if (spfResult.result === 'softfail') {
+			if (spfResult.result === 'fail' || spfResult.result === 'softfail') {
 				logger.info(
 					{ remoteIp: session.remoteAddress, from: address.address, spf: spfResult },
-					'SPF softfail — flagged but accepting'
+					'SPF did not pass, recorded for the decision after DATA'
 				);
 			}
 
@@ -282,7 +274,8 @@ export function buildOnMailFrom(
  * DMARC / ARC are evaluated over the raw bytes before parsing mangles
  * canonicalization, then the intake pipeline (parseFblOrDsn → resolveRoute →
  * attachmentMeta) classifies and the reducer runs the effects. The handler
- * ACKs by default, with a narrow transient-storage 451 exception — see
+ * ACKs by default. The exceptions are an SPF hard fail that nothing outweighs
+ * (`spfFailReply`) and the narrow transient-storage 451, see
  * {@link AckAndSwallowErrors}.
  */
 export function buildOnData(
@@ -342,6 +335,11 @@ export function buildOnData(
 				: undefined;
 			const dmarcResult = dmarc?.result;
 			const dmarcPolicy = dmarc?.policy;
+			// One domain stands for the message's DKIM result. A forwarder may have
+			// signed above the author, so an aligned signature is named first.
+			const dkimSigningDomain =
+				dkim?.passingDomains.find((domain) => isIdentifierAligned(domain, fromIdentity.domain)) ??
+				dkim?.domain;
 
 			const passingSignature = dkim?.signatures.find((signature) => signature.verdict === 'pass');
 			if (
@@ -374,6 +372,28 @@ export function buildOnData(
 			const arcSealerDomain = arcVerdict?.sealerDomain;
 			const arcAttestsOriginalPass = arcVerdict?.attestsOriginalPass;
 
+			// Before the pipeline, which reserves the dedup slot of a complaint: a refused
+			// forgery must not use up the slot of the genuine report.
+			const refusal = await spfFailReply(
+				{
+					spfResult,
+					fromDomain: fromIdentity.domain,
+					dkim,
+					dkimSigningDomain,
+					dmarcResult,
+					arc: arcVerdict,
+					rcptTo,
+				},
+				redis
+			);
+			if (refusal) {
+				logger.warn(
+					{ remoteIp: session.remoteAddress, envelopeFromDomain, dkimResult, dmarcResult, refusal },
+					'SPF failed and nothing else proves the sender, message not accepted'
+				);
+				return refusal;
+			}
+
 			const deps = { redis, config };
 			const piped = await runPipeline(deps, mainPipeline, {
 				parsed,
@@ -387,7 +407,7 @@ export function buildOnData(
 				arcAttestsOriginalPass,
 				spfResult,
 				envelopeFromDomain,
-				dkimSigningDomain: dkim?.domain,
+				dkimSigningDomain,
 				returnPath,
 			});
 
@@ -418,7 +438,7 @@ export function buildOnData(
 				arcAttestsOriginalPass,
 				spfResult,
 				envelopeFromDomain,
-				dkimSigningDomain: dkim?.domain,
+				dkimSigningDomain,
 				returnPath,
 			});
 

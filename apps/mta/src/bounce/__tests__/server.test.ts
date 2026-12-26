@@ -9,7 +9,7 @@
  *
  * Covered:
  *   - RFC 7208 §2.4: a NULL reverse-path authenticates the HELO identity.
- *   - RFC 7208 §8.4: a non-empty MAIL FROM that SPF-fails is rejected.
+ *   - An SPF hard fail is decided after DATA, together with DKIM, DMARC and ARC.
  *   - The dynamic inbound-TLS gate rejects a plaintext transaction.
  *   - The RCPT gate accepts the TLS-RPT rua system route and refuses an unrouted
  *     recipient `550`, and refuses an over-quota mailbox with the structured
@@ -32,6 +32,9 @@ vi.mock('@owlat/mail-auth', async (importOriginal) => {
 	return { ...actual, checkSpf: vi.fn() };
 });
 
+// What a message that passed the SPF decision is handed to.
+vi.mock('../attemptProcessor.js', () => ({ processBounceAttempt: vi.fn(async () => undefined) }));
+
 // Personal-mailbox lookup is a Redis cache read; stub it so each test steers the
 // RCPT path. `findRoute` itself stays real (the TLS-RPT system route lives there).
 vi.mock('../../inbound/mailboxResolver.js', () => ({
@@ -49,7 +52,12 @@ vi.mock('../../inbound/inboundTlsPolicy.js', () => ({
 
 import type Redis from 'ioredis';
 import type { SmtpAddress, SmtpSession, SmtpReply } from '@owlat/smtp-listener';
-import { buildOnMailFrom, buildOnRcptTo } from '../server.js';
+import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { signMessage } from '@owlat/mail-message';
+import { buildOnData, buildOnMailFrom, buildOnRcptTo } from '../server.js';
+import { processBounceAttempt } from '../attemptProcessor.js';
+import { toThrowingTxtResolver } from '../inboundAuthResolver.js';
 import { checkSpf } from '@owlat/mail-auth';
 import { findMailboxRoute } from '../../inbound/mailboxResolver.js';
 import { isInboundTlsRequired } from '../../inbound/inboundTlsPolicy.js';
@@ -163,19 +171,11 @@ describe('bounce onMailFrom SPF gate (PR-74)', () => {
 		);
 	});
 
-	it('rejects an explicit null sender when its HELO identity SPF fails', async () => {
-		vi.mocked(checkSpf).mockResolvedValue({ result: 'fail' });
-		const reply = await runMailFrom(makeConfig(), '<>');
-		expect(reply?.code).toBe(550);
-		expect(checkSpf).toHaveBeenCalledTimes(1);
-	});
-
-	it('rejects a non-empty MAIL FROM that SPF-fails (RFC 7208 §8.4)', async () => {
+	it('leaves an SPF fail to the decision after DATA', async () => {
 		vi.mocked(checkSpf).mockResolvedValue({ result: 'fail', explanation: 'not authorized' });
-		const reply = await runMailFrom(makeConfig(), 'spoofer@evil.test');
-		expect(checkSpf).toHaveBeenCalledTimes(1);
-		expect(reply?.code).toBe(550);
-		expect(String(reply?.text)).toMatch(/SPF/i);
+		expect(await runMailFrom(makeConfig(), 'sender@example.com')).toBeUndefined();
+		expect(await runMailFrom(makeConfig(), '<>')).toBeUndefined();
+		expect(checkSpf).toHaveBeenCalledTimes(2);
 	});
 
 	it('accepts a non-empty MAIL FROM that SPF-passes', async () => {
@@ -192,6 +192,157 @@ describe('bounce onMailFrom SPF gate (PR-74)', () => {
 		);
 		expect(reply).toBeUndefined();
 		expect(checkSpf).not.toHaveBeenCalled();
+	});
+});
+
+// ─── SPF hard fail, decided after DATA ────────────────────────────────────────
+
+describe('an SPF hard fail after DATA', () => {
+	const AUTHOR = 'author.example';
+	const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+		modulusLength: 2048,
+		publicKeyEncoding: { type: 'spki', format: 'der' },
+		privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+	});
+	const keyRecord = `v=DKIM1; k=rsa; p=${publicKey.toString('base64')}`;
+	const dkimKeys = {
+		[`s1._domainkey.${AUTHOR}`]: keyRecord,
+		's1._domainkey.forwarder.example': keyRecord,
+	};
+	const sign = (raw: Buffer, domainName: string) =>
+		signMessage(raw, { domainName, keySelector: 's1', privateKey });
+	const plain = Buffer.from(
+		`From: Alice <alice@${AUTHOR}>\r\nTo: me@owlat.test\r\nSubject: Hi\r\n` +
+			`Message-ID: <1@${AUTHOR}>\r\n\r\nHello\r\n`
+	);
+	const arcDir = new URL('../../../../../fixtures/sealed-mail/arc/', import.meta.url);
+	const arcKeys = JSON.parse(readFileSync(new URL('keys.json', arcDir), 'utf8')) as Record<
+		string,
+		string
+	>;
+	const arcMail = (name: string) => readFileSync(new URL(`${name}.eml`, arcDir));
+
+	/** One MAIL FROM + DATA pass; `dns` holds TXT records, an Error means SERVFAIL. */
+	async function receive(
+		message: Buffer,
+		dns: Record<string, string | Error> = {},
+		rcptTo = 'me@owlat.test'
+	): Promise<SmtpReply | undefined> {
+		const txt = async (name: string): Promise<string[][]> => {
+			const record = dns[name];
+			if (record instanceof Error) throw record;
+			return record === undefined ? [] : [[record]];
+		};
+		const resolvers = { spf: {}, dkim: txt, dmarcTxt: txt, arc: toThrowingTxtResolver(txt) };
+		const config = makeConfig({
+			inboundDkimEnabled: true,
+			inboundDmarcEnabled: true,
+			inboundArcEnabled: true,
+		});
+		const session = makeSession() as unknown as Parameters<ReturnType<typeof buildOnData>>[1];
+		const envelope = addr(`alice@${AUTHOR}`);
+		const refused = await buildOnMailFrom(
+			config,
+			fakeRedis,
+			resolvers as unknown as InboundAuthResolvers
+		)(envelope, session);
+		if (refused) return refused;
+		session.mailFrom = envelope;
+		session.rcptTo.push(addr(rcptTo));
+		return (
+			(await buildOnData(
+				config,
+				fakeRedis,
+				resolvers as unknown as InboundAuthResolvers
+			)(message, session)) ?? undefined
+		);
+	}
+	const dmarc = (policy: string) => ({ [`_dmarc.${AUTHOR}`]: `v=DMARC1; p=${policy}` });
+	const handedOn = () => vi.mocked(processBounceAttempt).mock.calls[0]?.[2];
+
+	beforeEach(() => {
+		vi.mocked(checkSpf).mockReset().mockResolvedValue({ result: 'fail' });
+		vi.mocked(processBounceAttempt).mockClear();
+		vi.mocked(isInboundTlsRequired).mockReset().mockResolvedValue(false);
+		vi.mocked(findMailboxRoute)
+			.mockReset()
+			.mockResolvedValue({ organizationId: 'org_1', usedBytes: 0 } as never);
+	});
+
+	it.each([
+		['a DMARC reject policy', dmarc('reject'), 'pass'],
+		['no DMARC record', {}, 'none'],
+	])('is outweighed by an aligned DKIM signature with %s', async (_case, records, result) => {
+		const reply = await receive(sign(plain, AUTHOR), { ...dkimKeys, ...records });
+		expect(reply).toBeUndefined();
+		expect(handedOn()).toMatchObject({
+			spfResult: 'fail',
+			dkimResult: 'pass',
+			dmarcResult: result,
+			dkimSigningDomain: AUTHOR,
+		});
+	});
+
+	it("reports the author's signature when the forwarder signed on top", async () => {
+		const reply = await receive(sign(sign(plain, AUTHOR), 'forwarder.example'), dkimKeys);
+		expect(reply).toBeUndefined();
+		expect(handedOn()?.dkimSigningDomain).toBe(AUTHOR);
+	});
+
+	it.each([
+		['no DMARC record', {}],
+		['a DMARC policy of none', dmarc('none')],
+		['a DMARC policy of quarantine', dmarc('quarantine')],
+		['a DMARC policy of reject', dmarc('reject')],
+		['a DMARC lookup that fails', { [`_dmarc.${AUTHOR}`]: new Error('SERVFAIL') }],
+	])('refuses mail without DKIM and with %s', async (_case, records) => {
+		const reply = await receive(plain, records);
+		expect(reply).toMatchObject({ code: 550, enhanced: '5.7.23' });
+		expect(processBounceAttempt).not.toHaveBeenCalled();
+	});
+
+	it("is not outweighed by a signature of somebody else's domain", async () => {
+		const reply = await receive(sign(plain, 'forwarder.example'), dkimKeys);
+		expect(reply?.code).toBe(550);
+	});
+
+	it('is not outweighed by an aligned signature that strict DMARC alignment rejects', async () => {
+		const subdomain = `news.${AUTHOR}`;
+		const reply = await receive(sign(plain, subdomain), {
+			[`s1._domainkey.${subdomain}`]: keyRecord,
+			[`_dmarc.${AUTHOR}`]: 'v=DMARC1; p=none; adkim=s',
+		});
+		expect(reply?.code).toBe(550);
+	});
+
+	it("asks for a retry while the author's DKIM key cannot be looked up", async () => {
+		const reply = await receive(sign(plain, AUTHOR), {
+			[`s1._domainkey.${AUTHOR}`]: Object.assign(new Error('SERVFAIL'), { code: 'ESERVFAIL' }),
+		});
+		expect(reply).toMatchObject({ code: 451, enhanced: '4.7.5' });
+		expect(processBounceAttempt).not.toHaveBeenCalled();
+	});
+
+	it('hands a mailbox message with an attesting ARC chain on for the trust decision', async () => {
+		expect(await receive(arcMail('valid-rescue'), arcKeys)).toBeUndefined();
+		expect(handedOn()).toMatchObject({
+			spfResult: 'fail',
+			arcCv: 'pass',
+			arcSealerDomain: 'lists.sourceforge.net',
+			arcAttestsOriginalPass: true,
+		});
+	});
+
+	it.each(['broken-ams', 'dmarc-fail-spf-pass'])(
+		'refuses an ARC chain that proves nothing: %s',
+		async (name) => {
+			expect((await receive(arcMail(name), arcKeys))?.code).toBe(550);
+		}
+	);
+
+	it('refuses an ARC-sealed message for an address that is not a mailbox', async () => {
+		vi.mocked(findMailboxRoute).mockResolvedValue(null);
+		expect((await receive(arcMail('valid-rescue'), arcKeys))?.code).toBe(550);
 	});
 });
 
