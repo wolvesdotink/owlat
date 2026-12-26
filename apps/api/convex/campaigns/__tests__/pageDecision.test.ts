@@ -296,7 +296,7 @@ describe('bucket content', () => {
 		});
 	});
 
-	it('skips a bucket whose template has no content in its language', () => {
+	it('has nothing to send for a bucket whose template is gone or has no HTML', () => {
 		expect(bucketContent(undefined, campaign(), null)).toBeNull();
 	});
 });

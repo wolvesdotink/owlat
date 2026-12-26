@@ -62,6 +62,7 @@ type Harness = TestConvex<typeof schema>;
 
 const ENQUEUE = 'delivery/enqueue:enqueueCampaignEmails';
 const HOP = 'campaigns/send:resolveCampaignPage';
+const FAIL = 'campaigns/walkerCommit:failUnsendableSends';
 
 interface SeedOptions {
 	recipients: number;
@@ -280,6 +281,41 @@ describe('resolveCampaignPage — what one page hop writes', () => {
 		);
 		expect(byInstant).toEqual(
 			new Map(zones.map((zone) => [resolveNextSendTime(zone, 9, 30, now), 2]))
+		);
+	});
+
+	it('records recipients whose template is gone as failed, with the reason', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, templateId } = await seedSending(t, { recipients: 520 });
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		await hop(t, campaignId);
+		await t.run(async (ctx) => ctx.db.patch(templateId, { deletedAt: Date.now() }));
+
+		const scheduled = await scheduledBy(t, () => hop(t, campaignId));
+
+		const walked = await readState(t, campaignId);
+		expect(walked.sends).toHaveLength(520);
+		expect(scheduled.filter((job) => job.name === ENQUEUE)).toEqual([]);
+		const [failing, ...others] = scheduled.filter((job) => job.name === FAIL);
+		expect(others).toEqual([]);
+		expect(failing?.args['emailSendIds']).toHaveLength(20);
+		expect(walked.job).toMatchObject({ phase: 'done', enqueuedCount: 520, enqueuedToday: 500 });
+		// Nothing was handed to delivery, so today's budget and count stay as they were.
+		expect(walked.daily).toBe(500);
+
+		// Ten rows a batch: the first one hands the rest to a second.
+		const fail = (job: Pending | undefined) => () =>
+			t.mutation(internal.campaigns.walkerCommit.failUnsendableSends, job?.args as never);
+		const next = (await scheduledBy(t, fail(failing))).filter((job) => job.name === FAIL);
+		expect(next.map((job) => (job.args['emailSendIds'] as unknown[]).length)).toEqual([10]);
+		const last = (await scheduledBy(t, fail(next[0]))).filter((job) => job.name === FAIL);
+		expect(last).toEqual([]);
+		const failed = (await readState(t, campaignId)).sends.filter(
+			(send) => send.status === 'failed'
+		);
+		expect(failed).toHaveLength(20);
+		expect(new Set(failed.map((send) => send.errorCode))).toEqual(
+			new Set(['TEMPLATE_UNAVAILABLE'])
 		);
 	});
 

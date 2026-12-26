@@ -6,11 +6,12 @@
  * The hop reads the job, the audience page, the route and each bucket's
  * content, and decides who goes out when; this mutation then writes all of it
  * in a single transaction: the page's `emailSends` rows, the enqueue chunks
- * for exactly the rows it inserted, the daily send count, the cursor advance,
- * the day's plan line, and either the next hop or, on an empty audience, the
- * campaign's completion. A hop that dies before its commit leaves the page
- * unwritten and the cursor where it was, so the re-driven hop sends it whole;
- * one that dies after it left nothing half done.
+ * for exactly the rows it inserted, the failure of the rows there is no content
+ * for, the daily send count, the cursor advance, the day's plan line, and
+ * either the next hop or, on an empty audience, the campaign's completion. A
+ * hop that dies before its commit leaves the page unwritten and the cursor
+ * where it was, so the re-driven hop sends it whole; one that dies after it
+ * left nothing half done.
  *
  * The commit re-checks the job the hop read: the same walk (`startedAt`, reset
  * by a re-fired send or the winner phase) at the same cursor, still
@@ -28,6 +29,8 @@ import { internalMutation } from '../lib/writeFence';
 import { sendTimeGroupValidator } from '../lib/validators/sendTime';
 import { campaignEnqueueEnvelopeFields, type CampaignEnqueueEmail } from '../delivery/enqueue';
 import { insertCampaignSends } from '../delivery/sends';
+import { applySendTransition } from '../delivery/sendLifecycle';
+import { abVariantValidator } from '../lib/literalValidators';
 import { transitionCampaign } from './lifecycle';
 import { decideHopStart, decidePageEnd } from './pageDecision';
 import { bumpDailySendCount, freezeAudience } from './sendQueries';
@@ -55,6 +58,13 @@ const LIFECYCLE_USER_ORCHESTRATOR = 'system:orchestrator';
  */
 const CAMPAIGN_ENQUEUE_CHUNK_SIZE = 50;
 
+/**
+ * Sends failed in ONE `failUnsendableSends` mutation. Each failure re-reads the
+ * whole campaign row, archived HTML included, for its completion check, so a
+ * larger batch can pass Convex's per-transaction read limit.
+ */
+const FAIL_UNSENDABLE_BATCH_SIZE = 10;
+
 const pageRecipientValidator = v.object({
 	contactId: v.id('contacts'),
 	email: v.string(),
@@ -80,6 +90,17 @@ const pageBucketValidator = v.object({
 
 export type PageBucket = Infer<typeof pageBucketValidator>;
 
+/** A recipient of the page whose template is gone or has no HTML. */
+const unsendableRecipientValidator = v.object({
+	contactId: v.id('contacts'),
+	contactEmail: v.string(),
+	contactFirstName: v.optional(v.string()),
+	contactLastName: v.optional(v.string()),
+	abVariant: v.optional(abVariantValidator),
+});
+
+export type UnsendableRecipient = Infer<typeof unsendableRecipientValidator>;
+
 /** Outcome of one page commit, mapped onto the hop's result by the action. */
 export type CampaignPageCommit =
 	| { kind: 'committed'; done: boolean; pageEnqueued: number }
@@ -91,6 +112,9 @@ export const commitCampaignPage = internalMutation({
 		/** The job the hop read its page at. */
 		read: v.object({ startedAt: v.number(), cursor: v.string() }),
 		buckets: v.array(pageBucketValidator),
+		// Optional: a hop of the previous release still running during the deploy
+		// does not send it. Required after release N+1.
+		unsendable: v.optional(v.array(unsendableRecipientValidator)),
 		page: v.object({ nextCursor: v.union(v.string(), v.null()), pageCandidates: v.number() }),
 		/** Today's plan line as it stood before this page. */
 		planDay: sendPlanStateValidator,
@@ -109,6 +133,7 @@ export const commitCampaignPage = internalMutation({
 		for (const bucket of args.buckets) {
 			pageEnqueued += await enqueueBucket(ctx, campaignId, bucket);
 		}
+		const pageFailed = await failUnsendable(ctx, campaignId, args.unsendable ?? []);
 
 		const end = decidePageEnd({
 			page: args.page,
@@ -117,7 +142,12 @@ export const commitCampaignPage = internalMutation({
 			planCheckpoint: args.planDay,
 		});
 		if (end.dailySendCount !== undefined) await bumpDailySendCount(ctx, end.dailySendCount);
-		const advanced = await advanceJob(ctx, campaignId, end.advance);
+		// A failed row is walked, so the walk's own count includes it. It uses none
+		// of the day's capacity, so the daily count and the day's budget do not.
+		const advanced = await advanceJob(ctx, campaignId, {
+			...end.advance,
+			pageEnqueued: pageEnqueued + pageFailed,
+		});
 		await writeSendPlanDay(ctx, campaignId, end.planDay, undefined);
 
 		if (!end.isLastPage) {
@@ -196,6 +226,58 @@ async function enqueueBucket(
 	}
 	return created.length;
 }
+
+/**
+ * Insert the rows of recipients there is no content for and schedule their
+ * failure: failing a send also writes stats, webhooks and the completion check,
+ * too much for a whole page beside its inserts. Returns the rows inserted.
+ */
+async function failUnsendable(
+	ctx: MutationCtx,
+	campaignId: Id<'campaigns'>,
+	recipients: readonly UnsendableRecipient[]
+): Promise<number> {
+	const created = await insertCampaignSends(
+		ctx,
+		recipients.map((recipient) => ({ campaignId, ...recipient }))
+	);
+	if (created.length > 0) {
+		await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
+			emailSendIds: created.map((row) => row.emailSendId),
+		});
+	}
+	return created.length;
+}
+
+/**
+ * Fail sends whose template had nothing to send when their page was walked. One
+ * batch schedules the next, because parallel batches would conflict on the
+ * campaign's stat shards.
+ */
+export const failUnsendableSends = internalMutation({
+	args: { emailSendIds: v.array(v.id('emailSends')) },
+	handler: async (ctx, { emailSendIds }): Promise<null> => {
+		for (const id of emailSendIds.slice(0, FAIL_UNSENDABLE_BATCH_SIZE)) {
+			await applySendTransition(
+				ctx,
+				{ kind: 'campaign', id },
+				{
+					to: 'failed',
+					at: Date.now(),
+					errorCode: 'TEMPLATE_UNAVAILABLE',
+					errorMessage: 'The email template was deleted or had no content when this send was due.',
+				}
+			);
+		}
+		const rest = emailSendIds.slice(FAIL_UNSENDABLE_BATCH_SIZE);
+		if (rest.length > 0) {
+			await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
+				emailSendIds: rest,
+			});
+		}
+		return null;
+	},
+});
 
 /** Outcome of the winner phase's commit, mapped onto its result by the action. */
 export type WinnerRemainderCommit = { kind: 'scheduled' } | { kind: 'skipped'; reason: string };

@@ -34,10 +34,9 @@ import {
 // enqueue. See CONTEXT.md "Campaign send orchestrator (module)".
 import { levelForScore } from '@owlat/email-scanner';
 import { scannedContentDigest, scannedSubject } from './sendCommit';
-import type { PageBucket } from './walkerCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
-import { planBucket } from './pageBucketPlan';
+import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
 
 // Internal action invoked by the per-minute scheduler tick to start sending
 // any due scheduled campaigns. Delegates to the orchestrator for each due
@@ -244,7 +243,7 @@ export const startCampaignSend = internalAction({
 //   2. Resolves ONE bounded page of the frozen Audience at the job's cursor
 //      via `resolveRecipientPage` (the same eligibility walk the count and the
 //      A/B path use).
-//   3. Plans that page per (language, variant) bucket (`planBucket`).
+//   3. Plans that page per (language, variant) bucket (`planPageBuckets`).
 //   4. Commits it once (`walkerCommit.ts:commitCampaignPage`): the rows
 //      (idempotently; a contact that already has one is skipped), their
 //      enqueue, the checkpoint advance, the daily send count, and either the
@@ -398,7 +397,7 @@ export const resolveCampaignPage = internalAction({
 			winningVariant: job.winningVariant,
 		});
 
-		const buckets: PageBucket[] = [];
+		const contentBuckets: ContentBucket[] = [];
 		if (page.recipients.length > 0) {
 			const template = await ctx.runQuery(internal.campaigns.sendQueries.getEmailTemplate, {
 				templateId: campaign.emailTemplateId,
@@ -414,17 +413,7 @@ export const resolveCampaignPage = internalAction({
 						language: bucket.language,
 					})
 				);
-				if (!content) continue;
-				buckets.push(
-					planBucket({
-						...context,
-						...content,
-						recipients: bucket.recipients,
-						abVariant: bucket.variant,
-						plannedSendTimes,
-						now: Date.now(),
-					})
-				);
+				contentBuckets.push({ ...bucket, content });
 			}
 		}
 
@@ -432,7 +421,7 @@ export const resolveCampaignPage = internalAction({
 		const committed = await ctx.runMutation(internal.campaigns.walkerCommit.commitCampaignPage, {
 			campaignId,
 			read: { startedAt: job.startedAt, cursor: job.cursor },
-			buckets,
+			...planPageBuckets({ context, contentBuckets, plannedSendTimes, now: Date.now() }),
 			page: { nextCursor: page.nextCursor, pageCandidates: page.pageCandidates },
 			planDay: { ...hop.planCheckpoint, enqueuedToday: hop.slice.enqueuedToday },
 		});
