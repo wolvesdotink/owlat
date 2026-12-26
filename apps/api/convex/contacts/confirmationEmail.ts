@@ -2,6 +2,7 @@
  * The double opt-in mail a pending signup is sent to confirm its address.
  */
 import { v, type ObjectType } from 'convex/values';
+import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { requireSystemSenderAddress } from '../lib/systemSender';
@@ -50,6 +51,20 @@ export async function sendDoiConfirmation(
 		return { success: false };
 	}
 
+	// The only check of this mail that covers a complaint: a relay does not have to
+	// know about it, and the built-in mail server lets system mail pass it, because
+	// it must not keep a member out of their account.
+	const delivery = await ctx.runQuery(
+		internal.contacts.confirmationEmailQueries.getConfirmationDelivery,
+		{ email: args.email, token: args.confirmationToken }
+	);
+	if (delivery.isSuppressed) {
+		logWarn(
+			`Double opt-in confirmation not sent: ${redactEmailAddress(args.email)} is on the suppression list`
+		);
+		return { success: false };
+	}
+
 	const locale = await ctx.runQuery(
 		internal.contacts.confirmationEmailQueries.getConfirmationLocale,
 		{ token: args.confirmationToken }
@@ -60,11 +75,17 @@ export async function sendDoiConfirmation(
 	// Send through the configured system transport (Send system email module).
 	// Routes to whatever delivery provider is configured (MTA / Resend / SES),
 	// so it does not need the built-in MTA to be running.
-	await ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, {
+	// A mail refused at the moment goes out later: until the token expires, another
+	// signup of the same contact shares it and is not mailed.
+	await ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, {
 		to: args.email,
 		from: formatFromAddress(fromEmail, fromName),
 		subject: linkEmailCopy(locale).subscription.subject(singleLine(teamName)),
 		content: subscriptionConfirmationEmail(args.firstName, confirmationUrl, teamName, locale),
+		// Not the token: the key ends up in logs and in the message id.
+		idempotencyKey: crypto.randomUUID(),
+		expiresAt: delivery.expiresAt,
+		confirmationToken: args.confirmationToken,
 	});
 
 	return { success: true };

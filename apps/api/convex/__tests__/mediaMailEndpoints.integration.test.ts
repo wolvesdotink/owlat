@@ -15,9 +15,14 @@ import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { internalAction } from '../_generated/server';
 import * as runtimeLog from '../lib/runtimeLog';
-import { systemMailArgs } from '../maintenance/systemMail';
+import { linkMailArgs, systemMailArgs } from '../maintenance/systemMail';
 import { resolveContact } from '../contacts/resolution';
-import { createTestInstanceSettings, createTestDomain } from './factories';
+import {
+	createTestBlockedEmail,
+	createTestContact,
+	createTestDomain,
+	createTestInstanceSettings,
+} from './factories';
 import { recordUploadedBlob } from './uploadFixtures.testlib';
 
 const session = vi.hoisted(() => ({
@@ -47,6 +52,13 @@ const modules = {
 	'../maintenance/systemMail.ts': async () => ({
 		sendSystemEmail: internalAction({
 			args: systemMailArgs,
+			handler: async (_ctx, args) => {
+				sent.push(args);
+				return null;
+			},
+		}),
+		sendLinkEmail: internalAction({
+			args: linkMailArgs,
 			handler: async (_ctx, args) => {
 				sent.push(args);
 				return null;
@@ -310,6 +322,57 @@ describe('system mail actions', () => {
 			defaultFromName: 'Owlat News',
 			defaultFromEmail: 'news@owlat.example',
 		});
+	});
+});
+
+describe('a double opt-in mail to a suppressed address', () => {
+	async function setup(reason: 'complained' | 'unengaged') {
+		vi.stubEnv('SITE_URL', 'https://owlat.example');
+		const t = convexTest(schema, modules);
+		const contactId = await t.run(async (ctx) => {
+			await ctx.db.insert(
+				'domains',
+				createTestDomain({ domain: 'owlat.example', status: 'verified', lastVerifiedAt: NOW })
+			);
+			await ctx.db.insert(
+				'instanceSettings',
+				createTestInstanceSettings({ defaultFromEmail: 'news@owlat.example' })
+			);
+			await ctx.db.insert(
+				'blockedEmails',
+				createTestBlockedEmail({ email: 'reader@example.com', reason })
+			);
+			return await ctx.db.insert(
+				'contacts',
+				createTestContact({
+					email: 'reader@example.com',
+					doiStatus: 'pending',
+					doiConfirmationToken: 'doi-token',
+				})
+			);
+		});
+		const send = () =>
+			t.action(internal.contacts.confirmationEmail.sendConfirmationEmail, {
+				email: 'Reader@example.com',
+				confirmationToken: 'doi-token',
+				siteUrl: 'https://owlat.example',
+			});
+		const resend = () => t.mutation(api.topics.topics.resendDoiConfirmation, { contactId });
+		return { send, resend };
+	}
+
+	it('is not sent after a complaint, and an admin who sends it again learns that', async () => {
+		vi.spyOn(runtimeLog, 'logWarn').mockImplementation(() => undefined);
+		const { send, resend } = await setup('complained');
+		expect(await send()).toEqual({ success: false });
+		expect(sent).toHaveLength(0);
+		expect(await resend()).toMatchObject({ success: false });
+	});
+
+	it('is sent to somebody who only stopped reading campaigns', async () => {
+		const { send } = await setup('unengaged');
+		expect(await send()).toEqual({ success: true });
+		expect(sent).toHaveLength(1);
 	});
 });
 
