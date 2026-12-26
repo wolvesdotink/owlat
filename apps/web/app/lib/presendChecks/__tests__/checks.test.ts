@@ -4,7 +4,7 @@
  * wrong key, or a key that lost its words, fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { renderEmailHtml } from '@owlat/email-renderer';
+import { moduleFor, registeredBlockTypes, renderEmailHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { createTestI18n, localizedWith } from '~/__tests__/i18n';
@@ -581,6 +581,117 @@ describe('contrast', () => {
 			['placeholderFill', '#dddddd / #ffffff'],
 			['column1', '#eeeeee / #ffffff'],
 		]);
+	});
+
+	it('flags what dark mode leaves unreadable in blocks other than text', () => {
+		const url = 'https://example.com';
+		const outlined = { text: 'Buy', url, backgroundColor: 'transparent', textColor: '#1f2937' };
+		const table = { headers: ['Plan'], rows: [['Basic'], ['Pro']], striped: true };
+		expect(
+			darkFindings([
+				block('button', 'button', outlined),
+				block('hero', 'hero', { items: [block('nestedButton', 'button', outlined)] }),
+				block('table', 'table', {
+					...table,
+					headerBackgroundColor: '#1e3a8a',
+					headerTextColor: '#1f2937',
+					stripeColor: '#1e3a8a',
+				}),
+				block('menu', 'menu', {
+					items: [{ label: 'Home', url }],
+					backgroundColor: '#ffffff',
+					darkTextColor: '#111111',
+				}),
+				block('list', 'list', {
+					items: ['One'],
+					textColor: '#333333',
+					backgroundColor: '#ffffff',
+					darkTextColor: '#eeeeee',
+				}),
+				block('accordion', 'accordion', {
+					headerBackgroundColor: 'transparent',
+					darkBackgroundColor: '#fafafa',
+					sections: [{ id: 's1', title: 'Question', items: [] }],
+				}),
+			])
+		).toEqual([
+			['button', '#1f2937 / #121212'],
+			['nestedButton', '#1f2937 / #121212'],
+			['table', '#1f2937 / #1e3a8a'],
+			['table', '#333333 / #1e3a8a'],
+			['menu', '#93c5fd / #ffffff'],
+			['list', '#eeeeee / #ffffff'],
+			['accordion', '#e4e4e7 / #fafafa'],
+		]);
+	});
+
+	it('gives no hint in dark mode for stored blocks that are incomplete', () => {
+		const broken: [string, Record<string, unknown>][] = [
+			['social', { showLabels: true }],
+			['social', { showLabels: true, links: [null] }],
+			['menu', { items: [null] }],
+			['list', { items: 'One' }],
+			['accordion', { sections: [null] }],
+			['table', { footerRow: {}, rows: ['One'] }],
+			['table', { headers: 'One', cells: [null, [null]] }],
+		];
+		expect(
+			darkFindings(broken.map(([type, content], index) => block(`b${index}`, type, content)))
+		).toEqual([]);
+	});
+
+	it('gives no hint in dark mode for a new block of any type', () => {
+		const blocks = registeredBlockTypes().map((type) => {
+			const defaults = moduleFor(type)!.createDefault?.(DEFAULT_EMAIL_THEME) ?? {};
+			return block(type, type, defaults as unknown as Record<string, unknown>);
+		});
+		expect(blocks.length).toBeGreaterThan(10);
+		expect(darkFindings(blocks)).toEqual([]);
+	});
+
+	it('gives no hint in dark mode where a colour is unknown or nothing is written', () => {
+		const url = 'https://example.com';
+		const picture = { backgroundImage: 'https://example.com/a.png' };
+		const dark = { textColor: '#1f2937' };
+		expect(
+			darkFindings([
+				block('hero', 'hero', {
+					...picture,
+					items: [block('onPicture', 'button', { ...dark, text: 'Buy', url })],
+				}),
+				block('gradient', 'button', {
+					...dark,
+					text: 'Buy',
+					url,
+					backgroundGradient: { direction: 'to right', stops: [] },
+				}),
+				block('seeThrough', 'button', {
+					...dark,
+					text: 'Buy',
+					url,
+					backgroundColor: 'rgba(0,0,0,0.4)',
+				}),
+				block('unlabelled', 'button', { ...dark, text: ' ', url }),
+				block('emptyCells', 'table', {
+					headers: [''],
+					rows: [['']],
+					cells: [[{ content: '', backgroundColor: '#1e3a8a' }]],
+					headerBackgroundColor: '#1e3a8a',
+				}),
+				block('box', 'container', {
+					backgroundColor: '#ffffff',
+					items: [
+						// A list cannot stand in a container, so nobody sees it.
+						block('notRendered', 'list', { items: ['One'], textColor: '#dddddd' }),
+					],
+				}),
+				block('icons', 'social', {
+					backgroundColor: '#ffffff',
+					darkTextColor: '#eeeeee',
+					links: [{ platform: 'github', url, enabled: true }],
+				}),
+			])
+		).toEqual([]);
 	});
 
 	it('ignores dark-mode colours on another nested block, as the renderer does', () => {

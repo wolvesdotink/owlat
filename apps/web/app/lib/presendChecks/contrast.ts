@@ -16,16 +16,29 @@
  *   a nested container and a column; on other nested Blocks those two fields do
  *   nothing.
  * - Everything else is the theme's text on the theme's dark background.
+ * - Links, menu and social labels among them, take the theme's link colour
+ *   wherever they do not stand on a fill that is kept.
+ * - What a Block paints under one of its texts (a table cell, an accordion
+ *   header) stays, and so does the colour on it. A button label keeps its colour
+ *   even where the button is see-through. `blockTexts` lists these texts.
  *
  * The theme's own pairs (text and links on the dark background) are checked once,
  * without a Block.
  *
  * Only `#rgb` / `#rrggbb` colours are measured; anything else (a gradient, an
- * image, a named colour) is skipped rather than guessed.
+ * image, a see-through colour) is skipped rather than guessed. In dark mode the
+ * Blocks are read with the theme's defaults, which write a named colour as hex.
  */
-import { getContrastRatio, plainColor } from '@owlat/email-renderer';
+import {
+	applyThemeDefaults,
+	getContrastRatio,
+	moduleFor,
+	plainColor,
+	type Placement,
+} from '@owlat/email-renderer';
 import { childBlockLists } from '@owlat/shared/blockTree';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
+import { blockTexts, type BlockText } from './blockTexts';
 import type { PresendItem } from './types';
 import { WCAG_AA_CONTRAST } from './types';
 
@@ -49,6 +62,8 @@ interface Surface {
 	background: string | null;
 	/** The colour dark mode gives the text here; `undefined` where text keeps its own. */
 	forcedText?: string | null;
+	/** The same for links, which can differ: a dark text colour alone leaves them out. */
+	forcedLink?: string | null;
 }
 
 /** `surface` with a fill painted over it. Text on such a fill keeps its own colour. */
@@ -75,18 +90,19 @@ function nestedInDark(content: Record<string, unknown>): Record<string, unknown>
 }
 
 /**
- * The surface a Block or column makes of the one around it. `themeText` is the
- * theme's dark-mode text colour for one dark mode restyles, else `undefined`.
+ * The surface a Block or column makes of the one around it. `restyledBy` is the
+ * page, with the theme's dark-mode colours, for one dark mode restyles.
  */
 function surfaceOf(
 	content: Record<string, unknown>,
 	around: Surface,
-	themeText: Surface['forcedText']
+	restyledBy: Surface | undefined,
+	root: boolean
 ): Surface {
 	const cover =
 		content['backgroundGradient'] || content['backgroundImage'] || content['overlayColor'];
 	const fill = fillOf(content['backgroundColor'], cover);
-	if (themeText === undefined) return painted(around, fill);
+	if (!restyledBy) return painted(around, fill);
 	const { darkBackgroundColor, darkTextColor } = content;
 	const background = cover
 		? null
@@ -95,7 +111,14 @@ function surfaceOf(
 			: fill === undefined
 				? around.background
 				: fill;
-	return { background, forcedText: darkTextColor ? solid(darkTextColor) : themeText };
+	// A nested surface with a dark-mode text colour alone keeps its fill, and with
+	// it the colour of its links.
+	const keepsLinks = !root && !darkBackgroundColor;
+	return {
+		background,
+		forcedText: darkTextColor ? solid(darkTextColor) : restyledBy.forcedText,
+		forcedLink: keepsLinks ? painted(around, fill).forcedLink : restyledBy.forcedLink,
+	};
 }
 
 /** The surface under child list `index` of `node`: a column or an accordion section paints its own. */
@@ -104,12 +127,13 @@ function childSurface(
 	index: number,
 	own: Surface,
 	restyled: boolean,
-	pageText: Surface['forcedText']
+	page: Surface
 ): Surface {
 	if (node.type === 'columns') {
 		const style = { ...node.content.columnStyles?.[index] };
-		const column = pageText === undefined ? style : nestedInDark(style);
-		return surfaceOf(column, own, hasDarkColors(column) ? pageText : undefined);
+		const dark = page.forcedText !== undefined;
+		const column = dark ? nestedInDark(style) : style;
+		return surfaceOf(column, own, dark && hasDarkColors(column) ? page : undefined, false);
 	}
 	if (node.type === 'accordion') {
 		const fill = fillOf(node.content.contentBackgroundColor || '#ffffff');
@@ -122,31 +146,57 @@ function childSurface(
 	return own;
 }
 
-/** Calls `visit` for every Block with the surface it makes, starting from the page. */
+/** A Block's content with the background of its section. A button's own fields paint the button. */
+function sectionContent(node: EditorBlock): Record<string, unknown> {
+	const content = node.content as unknown as Record<string, unknown>;
+	return node.type === 'button'
+		? {
+				...content,
+				backgroundColor: content['blockBackgroundColor'],
+				backgroundGradient: undefined,
+			}
+		: content;
+}
+
+/** Block types whose section background the renderer draws at the root only. */
+const ROOT_BACKGROUND = new Set(['columns', 'social']);
+
+/**
+ * Calls `visit` for every Block with the surface it makes, starting from the page.
+ * `resolve` makes of a stored Block the one to measure.
+ */
 function walkSurfaces(
 	blocks: readonly EditorBlock[],
 	page: Surface,
-	visit: (node: EditorBlock, surface: Surface) => void
+	visit: (node: EditorBlock, surface: Surface) => void,
+	resolve: (node: EditorBlock) => EditorBlock = (node) => node
 ) {
 	const dark = page.forcedText !== undefined;
-	const walk = (nodes: readonly EditorBlock[], around: Surface, root: boolean) => {
-		for (const node of nodes) {
+	const walk = (nodes: readonly EditorBlock[], around: Surface, placement: Placement) => {
+		const root = placement === 'root';
+		for (const saved of nodes) {
+			const node = resolve(saved);
+			// The renderer leaves out a Block of a type that may not stand here.
+			if (!(moduleFor(node.type)?.placements ?? ['root']).includes(placement)) continue;
 			const nestedContainer = !root && node.type === 'container';
-			const stored = node.content as unknown as Record<string, unknown>;
+			const stored = sectionContent(node);
 			const content = dark && nestedContainer ? nestedInDark(stored) : stored;
 			const restyled = dark && (root || nestedContainer) && hasDarkColors(content);
-			// Columns draw their shared background at the root only.
 			const surface =
-				node.type === 'columns' && !root
+				ROOT_BACKGROUND.has(node.type) && !root
 					? around
-					: surfaceOf(content, around, restyled ? page.forcedText : undefined);
+					: surfaceOf(content, around, restyled ? page : undefined, root);
 			visit(node, surface);
 			for (const [index, children] of childBlockLists(node).entries()) {
-				walk(children, childSurface(node, index, surface, restyled, page.forcedText), false);
+				walk(
+					children,
+					childSurface(node, index, surface, restyled, page),
+					node.type === 'columns' ? 'column' : 'container'
+				);
 			}
 		}
 	};
-	walk(blocks, page, true);
+	walk(blocks, page, 'root');
 }
 
 /** A ratio rounded down to one decimal, so 4.47 never reads as "4.5". */
@@ -197,7 +247,40 @@ export function lightContrastItems(
 	return items;
 }
 
-/** The dark-mode pairs that fail AA: the theme's own, then text Blocks on their surfaces. */
+/** The colours a Block's text has in dark mode, or `null` where one of them is unknown. */
+function darkPair(text: BlockText, surface: Surface): { color: string; background: string } | null {
+	const fill = fillOf(text.fill);
+	const background = fill === undefined ? surface.background : fill;
+	const forced =
+		text.kind === 'forced'
+			? surface.forcedText
+			: text.kind === 'label' || fill !== undefined
+				? undefined
+				: text.kind === 'link'
+					? surface.forcedLink
+					: surface.forcedText;
+	const color = forced === undefined ? solid(text.ink) : forced;
+	return color && background ? { color, background } : null;
+}
+
+/** One finding for every pair of colours in a Block that fails AA in dark mode. */
+function blockItems(
+	node: EditorBlock,
+	surface: Surface,
+	theme: Required<EmailTheme>
+): PresendItem[] {
+	const items = new Map<string, PresendItem>();
+	for (const text of blockTexts(node, theme)) {
+		const pair = darkPair(text, surface);
+		if (!pair) continue;
+		const ratio = getContrastRatio(pair.color, pair.background);
+		const label = `${pair.color} / ${pair.background}`;
+		if (ratio < WCAG_AA_CONTRAST) items.set(label, item(label, ratio, node.id));
+	}
+	return [...items.values()];
+}
+
+/** The dark-mode pairs that fail AA: the theme's own, then the Blocks' texts on their surfaces. */
 export function darkContrastItems(
 	blocks: readonly EditorBlock[],
 	theme: Required<EmailTheme>
@@ -214,8 +297,14 @@ export function darkContrastItems(
 		const ratio = getContrastRatio(darkLink, darkBg);
 		if (ratio < WCAG_AA_CONTRAST) items.push(item(`${darkLink} / ${darkBg}`, ratio));
 	}
-	walkSurfaces(blocks, { background: darkBg, forcedText: darkText }, (node, surface) => {
-		items.push(...textItem(node, surface, theme));
-	});
+	const page: Surface = { background: darkBg, forcedText: darkText, forcedLink: darkLink };
+	walkSurfaces(
+		blocks,
+		page,
+		(node, surface) => {
+			items.push(...textItem(node, surface, theme), ...blockItems(node, surface, theme));
+		},
+		(node) => applyThemeDefaults(node, { theme })
+	);
 	return items;
 }
