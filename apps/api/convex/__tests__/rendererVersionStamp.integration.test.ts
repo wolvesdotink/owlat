@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 41 since nested social blocks draw their box and inline `!important` has a plain copy', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(41);
+	it('is 44 since the text part names a link with an ampersand once', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(44);
 	});
 });
 

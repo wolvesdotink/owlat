@@ -55,9 +55,11 @@ export const extractLinks = (html: string): string =>
 		const url = (dq ?? sq ?? bare ?? '').trim();
 		const cleanLabel = stripHtml(label ?? '');
 		if (!url) return cleanLabel;
-		if (!cleanLabel || cleanLabel === url) return url;
+		// The label is decoded, so the address it is compared with has to be too.
+		const address = stripHtml(url);
+		if (!cleanLabel || cleanLabel === address) return url;
 		// `mailto:hi@example.com` labelled "hi@example.com" reads as a duplicate.
-		if (url === `mailto:${cleanLabel}` || url === `tel:${cleanLabel}`) return cleanLabel;
+		if (address === `mailto:${cleanLabel}` || address === `tel:${cleanLabel}`) return cleanLabel;
 		return `${cleanLabel} (${url})`;
 	});
 

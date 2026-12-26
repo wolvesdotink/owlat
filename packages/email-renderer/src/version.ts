@@ -171,5 +171,7 @@
  *      and margin. An author's inline style with `!important` comes after a
  *      copy without it, as custom CSS has since version 35, and after the
  *      styles it outranks. Other emails are unchanged.
+ *   44  The text part names the address of a link once when the link's text is
+ *      that address and holds an `&`. The HTML is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 41;
+export const EMAIL_RENDERER_VERSION = 44;
