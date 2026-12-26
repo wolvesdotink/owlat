@@ -2,8 +2,9 @@ import type { RenderContext } from './types';
 import { PREFERS_DARK_QUERY } from './simulators/colorScheme';
 import {
 	colorName,
-	DARK_TEXT_TAGS,
+	DARK_LINK_ELEMENTS,
 	darkModeColors,
+	darkTextElements,
 	HIGHLIGHT,
 	outlookBlockText,
 	ownTextDeclaration,
@@ -64,9 +65,9 @@ export const nestedDarkSurface = (
 	const rules = () =>
 		[
 			paint && `:is(${box})${paint}`,
-			`:is(${box}),${box} :is(${DARK_TEXT_TAGS.join(',')}):where(${outsideInner}${outsideHighlight}){color:${text}!important}`,
+			`:is(${box}),${box} ${darkTextElements()}:where(${outsideInner}${outsideHighlight}){color:${text}!important}`,
 			background &&
-				`${box} a:where(:not(.owlat-button)${outsideFills}${outsideHighlight}){color:${link}!important}`,
+				`${box} ${DARK_LINK_ELEMENTS}:where(${outsideFills}${outsideHighlight}){color:${link}!important}`,
 			`:where(${box}) ${HIGHLIGHT}:where(${outsideInner}){${ownTextDeclaration(ctx)}}`,
 		]
 			.filter(Boolean)

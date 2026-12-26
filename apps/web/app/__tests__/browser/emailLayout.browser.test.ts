@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+	renderEmailHtml,
 	clientSimulators,
 	moduleFor,
 	type RenderOptions,
@@ -720,6 +721,82 @@ describe('the default colours in dark mode', () => {
 		const colors = Array.from(page.querySelectorAll('a'), (link) => getComputedStyle(link).color);
 		const linkColor = 'rgb(147, 197, 253)';
 		expect(colors).toEqual([...Array(4).fill(linkColor), 'rgb(255, 255, 255)']);
+	});
+});
+
+describe('colours an author gave parts of a text in dark mode', () => {
+	const ink = 'rgb(31, 41, 55)';
+	const dark = '#1f2937';
+	const plain = `<ul style="color:${dark}"><li style="color:${dark}">list item</li></ul>
+		<blockquote style="color:${dark}">quote</blockquote>
+		<p><strong style="color:${dark}">bold</strong> <font color="${dark}">font tag</font></p>`;
+	const fontHighlight = `<p><font color="${dark}" style="background-color:#fef08a">own</font></p>`;
+	const links = [
+		'<b>part</b>',
+		'<span>part</span>',
+		`<span style="color:${dark}">part</span>`,
+		`<strong style="color:${dark}">part</strong>`,
+		`<font color="${dark}">part</font>`,
+		'<b style="background-color:transparent">part</b>',
+	].map((part) => `<p><a href="https://example.com">${part}</a></p>`);
+	const highlight = 'background-color:#fef08a;color:#1f2937';
+	const highlights = [
+		`<strong style="${highlight}">marked</strong>`,
+		`<strong style="${highlight}"><em style="color:${dark}">marked</em></strong>`,
+		`<a href="https://example.com" style="${highlight}"><b style="color:${dark}">marked</b></a>`,
+		`<mark><strong style="color:${dark}">marked</strong></mark>`,
+		`<mark><font color="${dark}">marked</font></mark>`,
+		`<a href="https://example.com"><mark><b style="color:${dark}">marked</b></mark></a>`,
+	].map((part) => `<p>${part}</p>`);
+	const html = [plain, ...links, ...highlights, fontHighlight].join('');
+	const surfaces: Record<string, (text: EditorBlock) => EditorBlock> = {
+		'a text block': (text) => text,
+		'a raw HTML block': () => inserted('rawHtml', { html }),
+		'a block with a dark text colour': ({ content }) =>
+			inserted('text', { ...content, darkTextColor: '#fde68a' }),
+		'a container with dark colours': (text) =>
+			inserted('container', { items: [text], darkBackgroundColor: '#1e293b' }),
+		'a container with a dark text colour': (text) =>
+			inserted('container', { items: [text], darkTextColor: '#fde68a' }),
+	};
+
+	it('are recoloured by rules an engine without :where() can parse', () => {
+		const fallback = /@supports not \(selector\(:where\(a\)\)\)\{([\s\S]*?\})\s*\}/;
+		const [, css] = fallback.exec(renderEmailHtml([inserted('text', { html })]))!;
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync(css!);
+		expect(css).not.toMatch(/:(?:is|where)\(/);
+		expect(sheet.cssRules).toHaveLength(css!.split('{').length - 1);
+	});
+
+	it.each<[string, TargetClient, RenderOptions]>([
+		['appleMail', 'appleMail', {}],
+		['samsungMail', 'samsungMail', {}],
+		['fastmail', 'fastmail', {}],
+		['the dark preview', 'appleMail', { darkMode: true }],
+	])('give way to the dark colours in %s', async (_name, client, options) => {
+		for (const [name, surface] of Object.entries(surfaces)) {
+			const page = await showEmail(
+				[surface(inserted('text', { html }))],
+				client,
+				DESKTOP_WIDTH,
+				options,
+				{ colorScheme: options.darkMode ? 'light' : 'dark' }
+			);
+			const texts = textContrasts(page);
+			const unreadable = texts.filter(({ ratio }) => ratio < MIN_CONTRAST);
+			expect(unreadable, name).toEqual([]);
+			const colors = (part: string) =>
+				texts.filter(({ text }) => text === part).map(({ color }) => color);
+			expect(colors('part'), name).toEqual(links.map(() => 'rgb(147, 197, 253)'));
+			expect(colors('marked'), name).toEqual(highlights.map(() => ink));
+		}
+	});
+
+	it('stay as they are in light mode', async () => {
+		const page = await showEmail([inserted('text', { html: plain })], 'appleMail', DESKTOP_WIDTH);
+		const colors = textContrasts(page).map(({ text, color }) => [text, color]);
+		expect(colors).toEqual(['list item', 'quote', 'bold', 'font tag'].map((text) => [text, ink]));
 	});
 });
 

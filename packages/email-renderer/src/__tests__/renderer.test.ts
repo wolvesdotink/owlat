@@ -819,6 +819,18 @@ describe('dark mode overrides', () => {
 		selectors: string[];
 		declarations: string;
 	}
+	/**
+	 * The dark selectors without the elements that have a colour of their own and
+	 * without the exception for links. `emailLayout.browser.test.ts` checks those in Chrome.
+	 */
+	const withoutOwnInk = (prelude: string) =>
+		prelude
+			.replace(
+				/,(?::where\()?\[style.*?font\[color\]\)?\)(?::where\(:not\(a\):not\(a \*\)\)|:not\(a\):not\(a \*\))/,
+				')'
+			)
+			.replace(/^:is\((a:where.*?),:where\(a.*?font\[color\]\)\)\)/, '$1')
+			.replace(/,a\S* :-webkit-any\(\[style.*$/, '');
 	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */
 	const expandTagList = (selector: string): string[] => {
 		const list = /:(?:is|-webkit-any)\(([a-z0-9,]+)\)/.exec(selector);
@@ -843,7 +855,9 @@ describe('dark mode overrides', () => {
 				const end = css.indexOf('}', i);
 				rules.push({
 					at: [...at],
-					selectors: head.split(/,(?![^(]*\))/).flatMap((s) => expandTagList(s.trim())),
+					selectors: withoutOwnInk(head)
+						.split(/,(?![^(]*\))/)
+						.flatMap((s) => expandTagList(s.trim())),
 					declarations: css.slice(i + 1, end).trim(),
 				});
 				i = end;
@@ -1006,7 +1020,7 @@ describe('dark mode overrides', () => {
 		expect(html).toMatch(/<a [^>]*class="owlat-button" style="[^"]*color:#ffffff/);
 		expect(selectorsSetting(html, 'color:#93c5fd!important')).toEqual([
 			expect.stringMatching(
-				/^a:where\(:not\(\.owlat-button\):not\(\.owlat-own-bg\):not\(\.owlat-own-bg \*\)/
+				/^a:where\(:not\(\.owlat-button\)\):where\(:not\(\.owlat-own-bg\):not\(\.owlat-own-bg \*\)/
 			),
 		]);
 	});

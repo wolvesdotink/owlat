@@ -13,6 +13,9 @@ import { OWN_BACKGROUND_CLASS, OWN_DARK_BACKGROUND_CLASS } from './table';
  */
 const START_TAG = /<(?!(?:span|img|hr|br|source)\b)[a-z][a-z0-9]*((?:[^>"]|"[^"]*")*)>/gi;
 
+/** The tags of highlighted words, apart from `span`, and of a link shown as a button. */
+const INLINE_TAG = /^<(?:a|b|strong|i|em|u|s|strike|small|sub|sup|code|font|mark)\b/i;
+
 /** Below this opacity the dark page behind the background decides what is readable. */
 const MIN_OPACITY = 0.5;
 
@@ -27,8 +30,8 @@ const firstColor = (value: string): Rgba | null => {
 	return null;
 };
 
-/** The classes of an element with these attributes, if it paints a background. */
-const surfaceClass = (attributes: string, ctx: RenderContext): string => {
+/** The classes of an element with these attributes, if it paints a background. A `<mark>` is yellow. */
+const surfaceClass = (attributes: string, isMark: boolean, ctx: RenderContext): string => {
 	const attribute = (name: string) =>
 		new RegExp(` ${name}="([^"]*)"`, 'i').exec(attributes)?.[1] ?? '';
 	let color = parseCssColor(attribute('bgcolor'));
@@ -42,6 +45,7 @@ const surfaceClass = (attributes: string, ctx: RenderContext): string => {
 		color = firstColor(value) ?? color;
 		if (/url\(/i.test(value)) hasPicture = true;
 	}
+	if (!color && isMark && !/background/i.test(attribute('style'))) return OWN_BACKGROUND_CLASS;
 	// What a picture looks like is unknown, so only a text colour set for it is kept.
 	if (!color || color.a < MIN_OPACITY)
 		return hasPicture && hasTextColor ? OWN_BACKGROUND_CLASS : '';
@@ -52,12 +56,15 @@ const surfaceClass = (attributes: string, ctx: RenderContext): string => {
 
 /**
  * Marks the elements of sanitized `html` that paint a background, such as a
- * coloured table cell, so dark mode leaves the text colours on them alone.
+ * coloured table cell, so dark mode leaves the text colours on them alone. With
+ * `onlyInline`, marks highlighted words and no larger surface.
  */
-const markSurfaces = (html: string, ctx: RenderContext): string =>
+const markSurfaces = (html: string, onlyInline: boolean, ctx: RenderContext): string =>
 	html.replace(START_TAG, (tag, attributes: string) => {
-		if (!/background|bgcolor/i.test(attributes)) return tag;
-		const className = surfaceClass(attributes, ctx);
+		const isMark = /^<mark\b/i.test(tag);
+		if (!isMark && !/background|bgcolor/i.test(attributes)) return tag;
+		if (onlyInline && !INLINE_TAG.test(tag)) return tag;
+		const className = surfaceClass(attributes, isMark, ctx);
 		if (!className) return tag;
 		return / class="/i.test(tag)
 			? tag.replace(/ class="/i, ` class="${className} `)
@@ -90,7 +97,8 @@ const dropLooseCells = (html: string): string => {
  * goes through the allowlist sanitizer here, at the render boundary.
  *
  * An author who gives a block a dark text colour, or writes dark styles in the
- * custom CSS, has chosen the text colours for dark mode, so nothing is marked.
+ * custom CSS, has chosen the text colours for dark mode, so only highlighted words
+ * keep theirs.
  */
 export const renderAuthorHtml = (
 	content: TextBlockContent | RawHtmlBlockContent,
@@ -99,5 +107,5 @@ export const renderAuthorHtml = (
 	const html = dropLooseCells(authorMarkup(content.html || ''));
 	const { darkTextColor } = content as CommonBlockProperties;
 	const hasDarkText = !!darkTextColor || /prefers-color-scheme/i.test(ctx.customCss);
-	return hasDarkText ? html : markSurfaces(html, ctx);
+	return markSurfaces(html, hasDarkText, ctx);
 };
