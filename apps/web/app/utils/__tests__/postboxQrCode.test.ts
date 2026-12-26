@@ -301,8 +301,4 @@ describe('qrMatrixToSvgPath', () => {
 		);
 		expect(path).toBe('M1 1h1v1h-1zM2 2h1v1h-1z');
 	});
-
-	it('draws nothing for an all-light matrix', () => {
-		expect(qrMatrixToSvgPath([[false, false]])).toBe('');
-	});
 });

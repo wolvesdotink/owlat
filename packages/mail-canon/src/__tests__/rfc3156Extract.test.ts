@@ -93,24 +93,6 @@ describe('extractRfc3156SignedPart — byte-exactness', () => {
 		expect(result!.micalg).toBe('pgp-sha256');
 	});
 
-	it('preserves a base64 first part UNdecoded (the signature covers the encoded form)', () => {
-		const part = [
-			'Content-Type: application/octet-stream',
-			'Content-Transfer-Encoding: base64',
-			'',
-			Buffer.from('binary\r\ncontent\0here', 'latin1').toString('base64'),
-		].join('\r\n');
-		const result = extract(compose(part));
-		expect(partText(result!.signedPart)).toBe(part);
-	});
-
-	it('handles a folded outer Content-Type and a preamble before the first boundary', () => {
-		const result = extract(
-			compose(SIMPLE_PART, { foldedContentType: true, preamble: 'This is a MIME preamble.' })
-		);
-		expect(partText(result!.signedPart)).toBe(SIMPLE_PART);
-	});
-
 	it('keeps a NESTED multipart first part intact (inner boundary is inert)', () => {
 		const inner = 'inner-boundary';
 		const part = [

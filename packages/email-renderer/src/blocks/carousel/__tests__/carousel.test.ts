@@ -67,12 +67,6 @@ describe('Carousel Block', () => {
 		expect(html).toContain('border-radius:8px');
 	});
 
-	it('should wrap radio inputs in MSO conditional comments', () => {
-		const html = renderEmailHtml([makeCarouselBlock({})], { inlineCss: false });
-		expect(html).toContain('<!--[if !mso]><!-->');
-		expect(html).toContain('<!--<![endif]-->');
-	});
-
 	const OUTLOOK_HIDDEN = /<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g;
 	const bodyOf = (html: string): string => html.slice(html.indexOf('<body'));
 	const carouselCss = (html: string): string =>

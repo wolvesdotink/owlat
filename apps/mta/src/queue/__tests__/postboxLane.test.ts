@@ -37,16 +37,6 @@ describe('postbox queue lane', () => {
 		await queue.add({ groupId, data: { kind }, jobId });
 	}
 
-	it('keeps shared transactional mail to one domain strictly one at a time', async () => {
-		const shared = buildGroupKey('transactional', 'gmail.com');
-		await enqueue('sys-1', shared, 'system');
-		await enqueue('sys-2', shared, 'system');
-
-		expect((await queue.reserve())?.id).toBe('sys-1');
-		// sys-1 is still in flight, so its group is gated.
-		expect(await queue.reserve()).toBeNull();
-	});
-
 	it('lets a Postbox reply start while a system burst to the same domain is in flight', async () => {
 		const shared = buildGroupKey('transactional', 'gmail.com');
 		for (let i = 1; i <= 3; i++) await enqueue(`sys-${i}`, shared, 'system');

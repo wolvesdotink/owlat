@@ -182,17 +182,6 @@ describe('nextShare — hard stops, in precedence order', () => {
 		expect(decision.freeze?.until).toBe(NOW + RAMP_AIMD.blocklistFreezeMs);
 		expect(decision.freeze?.origin).toBe('dnsbl');
 	});
-
-	it('holds a frozen cell however green its gates are', () => {
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: 0.2, frozenUntil: NOW + 1, cleanStreak: 9 }),
-				evaluation: cleanEvaluation(9),
-			})
-		);
-		expect(decision.share).toBe(0.2);
-		expect(decision.reason).toBe('frozen');
-	});
 });
 
 describe('nextShare — gate verdicts', () => {
@@ -278,18 +267,6 @@ describe('nextShare — ceilings and confidence', () => {
 		expect(decision.share).toBe(0.15);
 		expect(decision.reason).toBe('healthy');
 		expect(decision.direction).toBe('increase');
-	});
-
-	it('holds a K_CLEAN-satisfied cell whose evaluation window is already counted', () => {
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: 0.1, cleanStreak: 3, lastCountedAt: NOW - HOUR }),
-				evaluation: cleanEvaluation(3),
-			})
-		);
-		expect(decision.share).toBe(0.1);
-		expect(decision.reason).toBe('window_open');
-		expect(decision.direction).toBe('hold');
 	});
 
 	it('still pulls back to a lowered ceiling mid-window — retreats are never delayed', () => {

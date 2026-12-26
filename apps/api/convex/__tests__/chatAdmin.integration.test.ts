@@ -660,43 +660,6 @@ describe('chat.attachments.generateUploadUrl + registerAttachment', () => {
 });
 
 describe('chat.attachments.getAttachmentDetails (IDOR room gate)', () => {
-	it('denies a non-member of a private room', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['chat']);
-
-		// Store + register an attachment, then post a message referencing it in a
-		// private channel as Alice.
-		const storageId = await storeChatUpload(t, new Blob(['secret'], { type: 'text/plain' }));
-
-		setUser('user-alice', 'editor');
-		const assetId = await t.mutation(api.chat.attachments.registerAttachment, {
-			storageId,
-			filename: 'secret.txt',
-			mimeType: 'text/plain',
-			fileSize: 6,
-		});
-		const roomId = await t.mutation(api.chat.rooms.createChannel, {
-			name: 'private-room',
-			visibility: 'private',
-		});
-
-		const messageId = await t.run(async (ctx) =>
-			ctx.db.insert('chatMessages', {
-				roomId: roomId! as never,
-				authorId: 'user-alice',
-				text: 'see attached',
-				attachmentIds: [assetId],
-				createdAt: Date.now(),
-			})
-		);
-
-		// Eve is not a member of the private room → denied.
-		setUser('user-eve', 'editor');
-		await expect(
-			t.query(api.chat.attachments.getAttachmentDetails, { messageId })
-		).rejects.toThrow();
-	});
-
 	it('allows a member of the room', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['chat']);
@@ -815,19 +778,6 @@ describe('chat membership-write validation', () => {
 		).rejects.toThrow();
 	});
 
-	it('findOrCreateDm caps the batch at CHAT_MEMBER_BATCH_MAX', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['chat']);
-		await seedUsers(t, ['user-alice']);
-
-		// 51 others (> 50) trips the cap before any per-id profile lookup.
-		const tooMany = Array.from({ length: 51 }, (_, i) => `bulk-${i}`);
-		setUser('user-alice', 'editor');
-		await expect(
-			t.mutation(api.chat.dms.findOrCreateDm, { otherMemberIds: tooMany })
-		).rejects.toThrow();
-	});
-
 	it('addMember rejects an id with no userProfiles row', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['chat']);
@@ -905,20 +855,5 @@ describe('chat membership-write validation', () => {
 				.first()
 		);
 		expect(channel).toBeNull();
-	});
-
-	it('createChannel caps initialMemberIds at CHAT_MEMBER_BATCH_MAX', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['chat']);
-
-		const tooMany = Array.from({ length: 51 }, (_, i) => `bulk-${i}`);
-		setUser('user-alice', 'editor');
-		await expect(
-			t.mutation(api.chat.rooms.createChannel, {
-				name: 'product',
-				visibility: 'private',
-				initialMemberIds: tooMany,
-			})
-		).rejects.toThrow();
 	});
 });

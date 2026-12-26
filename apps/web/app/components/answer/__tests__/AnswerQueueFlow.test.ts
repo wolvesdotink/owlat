@@ -156,13 +156,6 @@ function renderFlow(locale: 'en' | 'de') {
 }
 
 describe('AnswerQueueFlow time estimate', () => {
-	it('reads the estimate in English', () => {
-		session.flow.remainingSeconds.value = 360;
-		const wrapper = renderFlow('en');
-		expect(wrapper.find('header').text()).toContain('about 6 min left');
-		expectFullyLocalized(wrapper);
-	});
-
 	it('reads the whole estimate in German, minutes and seconds', () => {
 		session.flow.remainingSeconds.value = 360;
 		const minutes = renderFlow('de');

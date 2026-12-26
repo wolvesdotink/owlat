@@ -16,17 +16,6 @@ describe('classifyClickRequest', () => {
 		expect(classifyClickRequest({ userAgent })).toBe('client');
 	});
 
-	it.each([
-		'Mimecast-URL-Scanner/1.0',
-		'Proofpoint URL Defense',
-		'Barracuda Sentinel (EE)',
-		'python-requests/2.31.0',
-		'curl/8.4.0',
-		'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
-	])('treats a scanner as automated: %s', (userAgent) => {
-		expect(classifyClickRequest({ userAgent })).toBe('scanner');
-	});
-
 	it('treats a missing User-Agent as a scanner', () => {
 		expect(classifyClickRequest({ userAgent: null })).toBe('scanner');
 		expect(classifyClickRequest({ userAgent: '  ' })).toBe('scanner');

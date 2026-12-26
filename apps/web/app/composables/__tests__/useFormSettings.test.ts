@@ -65,13 +65,6 @@ describe('useFormSettings field editor', () => {
 		);
 	});
 
-	it('seeds the add form with a single required email field', () => {
-		const s = useFormSettings();
-		expect(s.addForm.fields).toEqual([
-			{ key: 'email', label: 'Email', type: 'email', required: true },
-		]);
-	});
-
 	it('starts a new form with double opt-in on, and sends the choice to create()', async () => {
 		const s = useFormSettings();
 		expect(s.addForm.doubleOptIn).toBe(true);

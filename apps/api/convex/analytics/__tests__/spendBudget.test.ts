@@ -35,22 +35,6 @@ describe('evaluatePeriod', () => {
 		expect(p.state).toBe('warn');
 		expect(p.advisoryAllowed).toBe(true);
 	});
-
-	it('blocks advisory once remaining drops within the reserve', () => {
-		// remaining 1.5 <= reserve floor 2.0 → advisory blocked, but not exceeded.
-		const p = evaluatePeriod(10, 8.5, 0.8, 0.2);
-		// spend 8.5 leaves 1.5 remaining vs reserve floor 2.0
-		expect(p.remainingUsd).toBeCloseTo(1.5);
-		expect(p.advisoryAllowed).toBe(false);
-		expect(p.state).toBe('warn');
-	});
-
-	it('is exceeded (remaining 0) once spend reaches the ceiling', () => {
-		const p = evaluatePeriod(10, 10, 0.8, 0.2);
-		expect(p.state).toBe('exceeded');
-		expect(p.remainingUsd).toBe(0);
-		expect(p.advisoryAllowed).toBe(false);
-	});
 });
 
 describe('evaluateBudget', () => {

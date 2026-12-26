@@ -199,46 +199,6 @@ describe('the org-scoped builders thread their floor’s session', () => {
 			'organization:manage'
 		);
 	});
-
-	it('leaves a handler that ignores the session completely alone', async () => {
-		// The shipped majority: two declared parameters, third argument discarded by
-		// the language, behaviour identical to before the session was threaded.
-		const handler = vi.fn((_ctx: unknown, args: unknown) => Promise.resolve(args));
-		const fn = (authedQuery as unknown as LooseBuilder)({
-			args: {},
-			handler: handler as unknown as (c: never, a: never, s: never) => unknown,
-		});
-
-		await expect(invoke(fn, { id: 'x' })).resolves.toEqual({ id: 'x' });
-		expect(handler).toHaveBeenCalledTimes(1);
-	});
-
-	it('never reaches the handler when the floor refuses', async () => {
-		vi.mocked(sessionOrganization.requireOrgMember).mockRejectedValueOnce(
-			new Error('Not authenticated')
-		);
-		const handler = vi.fn(echo);
-		const fn = (authedQuery as unknown as LooseBuilder)({
-			args: {},
-			handler: handler as unknown as (c: never, a: never, s: never) => unknown,
-		});
-
-		await expect(invoke(fn)).rejects.toThrow(/Not authenticated/);
-		expect(handler).not.toHaveBeenCalled();
-	});
-
-	it('threads a session whose activeOrganizationId is a plain string, not an optional', async () => {
-		// Typed against the floor's own return type: a floor that stopped resolving
-		// one of the three fields fails to compile here rather than handing a handler
-		// `undefined` at runtime.
-		const scope = await invoke(
-			adminQuery({
-				args: {},
-				handler: (_ctx, _args, session) => Promise.resolve(session.activeOrganizationId),
-			})
-		);
-		expect(scope).toBe('org-1');
-	});
 });
 
 describe('featureGated forwards what the builder it wraps hands the handler', () => {

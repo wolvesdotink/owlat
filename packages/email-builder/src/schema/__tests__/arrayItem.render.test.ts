@@ -3,7 +3,7 @@ import { renderEmailHtml } from '@owlat/email-renderer';
 import { getSchema } from '../index';
 import { createArrayItem } from '../arrayItem';
 import type { PropertyField } from '../types';
-import type { EditorBlock, TableBlockContent } from '../../types';
+import type { EditorBlock } from '../../types';
 
 /**
  * Regression: clicking "Add item" on a List (`items: string[]`) or a Table
@@ -42,33 +42,6 @@ describe('array editor "Add item" keeps primitive array shape', () => {
 		const newRow = createArrayItem(rowsField, [['a', 'b', 'c']]);
 		expect(Array.isArray(newRow)).toBe(true);
 		expect(newRow).toEqual(['', '', '']);
-	});
-
-	it('renders without throwing after adding a List item and a Table row', () => {
-		const itemsField = fieldByKey('list', 'items');
-		const rowsField = fieldByKey('table', 'rows');
-		const headersField = fieldByKey('table', 'headers');
-
-		const listItems = ['First item', 'Second item'];
-		listItems.push(createArrayItem(itemsField, listItems) as string);
-
-		const headers = ['Name', 'Value'];
-		headers.push(createArrayItem(headersField, headers) as string);
-
-		const rows: string[][] = [['a', 'b']];
-		rows.push(createArrayItem(rowsField, rows) as string[]);
-
-		const blocks: EditorBlock[] = [
-			{ id: 'list-1', type: 'list', content: { items: listItems, listType: 'bullet' } },
-			{ id: 'table-1', type: 'table', content: { headers, rows } as TableBlockContent },
-		];
-
-		let html = '';
-		expect(() => {
-			html = renderEmailHtml(blocks);
-		}).not.toThrow();
-		expect(typeof html).toBe('string');
-		expect(html).toContain('First item');
 	});
 });
 

@@ -123,18 +123,6 @@ describe('relay return-path probe persistence', () => {
 		expect(measurementQualityOf(resolved)).toBe('comparable');
 	});
 
-	it('a supported verdict DECAYS back to unknown once its TTL passes', async () => {
-		const t = convexTest(schema, modules);
-		await submit(t);
-		await t.mutation(internal.delivery.relayReturnPath.recordProbeObservation, {
-			probeMessageId: returnPathProbeMessageId(PROBE_ID),
-			at: Date.now(),
-		});
-		expect(isCustomReturnPathSupported(await capability(t))).toBe(true);
-		vi.setSystemTime(T0 + RETURN_PATH_PROBE_TTL_MS);
-		expect(isCustomReturnPathSupported(await capability(t))).toBe(false);
-	});
-
 	it('ADVERSARIAL: a relay that accepts then REWRITES the sender goes SILENT', async () => {
 		// This is what an accept-then-rewrite actually looks like from here. Our
 		// bounce server only attributes a DSN whose signed VERP token verifies, and

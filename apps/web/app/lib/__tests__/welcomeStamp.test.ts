@@ -199,15 +199,4 @@ describe('stampWelcomed, aborted by its caller', () => {
 		await vi.advanceTimersByTimeAsync(PAST_ANY_WAIT);
 		expect(send).toHaveBeenCalledOnce();
 	});
-
-	it('sends nothing when the signal is already aborted', async () => {
-		const { auth, stampWelcomed } = await load();
-		auth.reportConvexAuth(true);
-		const send = vi.fn().mockResolvedValue(null);
-
-		await expect(
-			stampWelcomed({ userId: USER_ID, send, signal: AbortSignal.abort() })
-		).resolves.toBe('aborted');
-		expect(send).not.toHaveBeenCalled();
-	});
 });

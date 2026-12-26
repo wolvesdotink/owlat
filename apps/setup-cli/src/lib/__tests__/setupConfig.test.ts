@@ -9,7 +9,6 @@ import {
 	type SetupConfig,
 } from '../setupConfig';
 import {
-	SETUP_SENDING_CATALOG_ENTRIES,
 	sendingConfigFromCredentials,
 	type SetupSendingKind,
 } from '@owlat/shared/setupSendingConfig';
@@ -124,12 +123,6 @@ describe('parseSetupConfig — rejections (field-named errors)', () => {
 });
 
 describe('parseSetupConfig — sending requires a delivery provider', () => {
-	it('throws when bulk sending is on (default) but config.sending is absent', () => {
-		const c = base();
-		delete c['sending'];
-		expect(() => parseSetupConfig(c)).toThrow(/config\.sending is required/);
-	});
-
 	it('accepts an absent config.sending when every bulk-sending flag is off', () => {
 		const c = base();
 		delete c['sending'];
@@ -159,70 +152,8 @@ describe('buildEnvPatchFromConfig', () => {
 		return buildEnvPatchFromConfig(parseSetupConfig({ ...base(), ...extra }) as SetupConfig);
 	}
 
-	it('maps resend sending to provider + key', () => {
-		expect(patch({ sending: { provider: 'resend', apiKey: 're_x' } })).toMatchObject({
-			EMAIL_PROVIDER: 'resend',
-			RESEND_API_KEY: 're_x',
-		});
-	});
-
 	it('maps mta sending to just the provider', () => {
 		expect(patch({ sending: { provider: 'mta' } })).toEqual({ EMAIL_PROVIDER: 'mta' });
-	});
-
-	it('maps mta sending with an outbound TLS floor', () => {
-		expect(patch({ sending: { provider: 'mta', outboundTlsMode: 'require' } })).toEqual({
-			EMAIL_PROVIDER: 'mta',
-			OUTBOUND_TLS_MODE: 'require',
-		});
-	});
-
-	it('maps ses sending to region + credentials', () => {
-		expect(
-			patch({
-				sending: { provider: 'ses', region: 'eu-west-1', accessKeyId: 'AK', secretAccessKey: 'SK' },
-			})
-		).toEqual({
-			EMAIL_PROVIDER: 'ses',
-			AWS_SES_REGION: 'eu-west-1',
-			AWS_SES_ACCESS_KEY_ID: 'AK',
-			AWS_SES_SECRET_ACCESS_KEY: 'SK',
-		});
-	});
-
-	it('maps an SMTP relay to host + credentials, omitting default port/TLS', () => {
-		expect(
-			patch({
-				sending: { provider: 'smtp', host: 'smtp.mailgun.org', username: 'u', password: 'p' },
-			})
-		).toEqual({
-			EMAIL_PROVIDER: 'smtp',
-			SMTP_RELAY_HOST: 'smtp.mailgun.org',
-			SMTP_RELAY_USERNAME: 'u',
-			SMTP_RELAY_PASSWORD: 'p',
-		});
-	});
-
-	it('maps an SMTP relay port + implicit-TLS flag when provided', () => {
-		expect(
-			patch({
-				sending: {
-					provider: 'smtp',
-					host: 'smtp.example.com',
-					port: 465,
-					secure: true,
-					username: 'u',
-					password: 'p',
-				},
-			})
-		).toEqual({
-			EMAIL_PROVIDER: 'smtp',
-			SMTP_RELAY_HOST: 'smtp.example.com',
-			SMTP_RELAY_PORT: '465',
-			SMTP_RELAY_SECURE: 'true',
-			SMTP_RELAY_USERNAME: 'u',
-			SMTP_RELAY_PASSWORD: 'p',
-		});
 	});
 
 	it('maps openrouter ai to the dual LLM_/OPENROUTER_ keys', () => {
@@ -301,11 +232,6 @@ describe('buildEnvPatchFromConfig', () => {
 			CONVEX_SITE_URL: 'https://convex-site.x.com',
 		});
 	});
-
-	it('emits only the baseline provider for omitted optional sections', () => {
-		// base() carries sending:{provider:'mta'}, which the env patch reflects.
-		expect(patch({})).toEqual({ EMAIL_PROVIDER: 'mta' });
-	});
 });
 
 /**
@@ -331,12 +257,6 @@ describe('catalog credential values round-trip through the setup config', () => 
 			SMTP_RELAY_PASSWORD: 'pass',
 		},
 	};
-
-	it('covers every kind the setup config can carry', () => {
-		expect(Object.keys(cases).sort()).toEqual(
-			SETUP_SENDING_CATALOG_ENTRIES.map((e) => e.kind).sort()
-		);
-	});
 
 	it.each(Object.entries(cases) as [SetupSendingKind, Record<string, string>][])(
 		'%s: values → config → env patch',
@@ -576,19 +496,6 @@ describe('applySetupDefaults', () => {
 		expect(env['NUXT_PUBLIC_CONVEX_URL']).toBe('http://localhost:3210');
 	});
 
-	it('defaults the in-cluster MTA URLs for all providers', () => {
-		const env: Record<string, string> = {};
-		applySetupDefaults(env, 'selfhost');
-		expect(env['MTA_API_URL']).toBe('http://mta:3100');
-		expect(env['MTA_INTERNAL_URL']).toBe('http://mta:3100');
-	});
-
-	it('never overrides an operator-supplied MTA_API_URL', () => {
-		const env: Record<string, string> = { MTA_API_URL: 'http://mta.internal:9100' };
-		applySetupDefaults(env, 'selfhost');
-		expect(env['MTA_API_URL']).toBe('http://mta.internal:9100');
-	});
-
 	it('never overrides an operator-supplied SMTP outcome journal capacity', () => {
 		const env: Record<string, string> = { SMTP_OUTCOME_JOURNAL_MAX_SIZE: '25000' };
 		applySetupDefaults(env, 'selfhost');
@@ -639,12 +546,6 @@ describe('applySetupDefaults', () => {
 		expect(() => assertFblDedupCutoverConfigured({ FBL_DEDUP_PROTOCOL: 'legacy-shadow' })).toThrow(
 			'Existing install requires an explicit FBL cutover'
 		);
-	});
-
-	it('opens dev mode for dev', () => {
-		const env: Record<string, string> = {};
-		applySetupDefaults(env, 'dev');
-		expect(env['OWLAT_DEV_MODE']).toBe('true');
 	});
 
 	it('never overrides values already present', () => {

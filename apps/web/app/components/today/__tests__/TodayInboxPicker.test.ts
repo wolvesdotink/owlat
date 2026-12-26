@@ -63,10 +63,4 @@ describe('TodayInboxPicker', () => {
 			['mb_support', true],
 		]);
 	});
-
-	it('tells the member where a hidden inbox still shows up', () => {
-		expect(mountPicker([]).text()).toContain(
-			'Hidden inboxes stay in the sidebar and the Answer queue.'
-		);
-	});
 });

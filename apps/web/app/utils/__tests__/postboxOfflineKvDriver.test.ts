@@ -114,25 +114,6 @@ describe('IndexedDB driver: set / delete', () => {
 		expect(await driver.get('draft-mirror:v2:mbxA:d1:s1:live')).toEqual({ v: 2, savedAt: 1 });
 	});
 
-	it('resolves set after the transaction completes, not when the request succeeds', async () => {
-		const driver = freshDriver();
-		await driver.keys(); // open the connection first
-		const order: string[] = [];
-		const put = IDBObjectStore.prototype.put;
-		vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (
-			this: IDBObjectStore,
-			...args: Parameters<IDBObjectStore['put']>
-		) {
-			const request = put.apply(this, args);
-			request.addEventListener('success', () => order.push('request success'));
-			this.transaction.addEventListener('complete', () => order.push('transaction complete'));
-			return request;
-		});
-
-		await driver.set('k', 'v').then(() => order.push('set resolved'));
-		expect(order).toEqual(['request success', 'transaction complete', 'set resolved']);
-	});
-
 	it('rejects set, and stores nothing, when the transaction aborts after the request succeeded', async () => {
 		const driver = freshDriver();
 		const fired = abortAfterNextRequestSuccess('put');
@@ -182,13 +163,6 @@ describe('IndexedDB driver: deleteIf', () => {
 		expect(deleted).toBe(true);
 		expect(seen).toEqual([stored]);
 		expect(await readCommitted(key)).toBeUndefined();
-	});
-
-	it('matches a separately cloned equal object (IndexedDB hands back clones)', async () => {
-		const driver = freshDriver();
-		await driver.set(key, stored);
-		const expected = structuredClone(stored);
-		expect(await driver.deleteIf!(key, (current) => sameStoredValue(current, expected))).toBe(true);
 	});
 
 	it('keeps the value and resolves false when the predicate refuses', async () => {

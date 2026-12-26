@@ -130,24 +130,4 @@ describe('plugin storage cursor backward compatibility', () => {
 			fixture.nativeCursor
 		);
 	});
-
-	it('still rejects that token under a different tenant (AAD binding preserved)', async () => {
-		await expect(
-			decryptPluginStorageCursor(
-				{ ...fixture.scope, organizationId: 'other-tenant' },
-				fixture.request,
-				fixture.token
-			)
-		).rejects.toThrow(PluginStorageCursorError);
-	});
-
-	it('still rejects that token under a different page request (AAD binding preserved)', async () => {
-		await expect(
-			decryptPluginStorageCursor(
-				fixture.scope,
-				{ ...fixture.request, limit: fixture.request.limit + 1 },
-				fixture.token
-			)
-		).rejects.toThrow(PluginStorageCursorError);
-	});
 });

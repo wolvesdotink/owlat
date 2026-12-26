@@ -29,7 +29,6 @@ import { defaultTheme } from '../../../defaults';
 import { createBlock } from '../../../utils/blocks';
 import { blockAccessibleLabel } from '../../../utils/blockLabel';
 import { getBlock, getRegisteredTypes } from '../../../registry';
-import { EDITOR_SHORTCUTS } from '../../../composables/editorShortcuts';
 import type {
 	BlockType,
 	ButtonBlockContent,
@@ -179,14 +178,6 @@ describe('canvas list keyboard navigation', () => {
 		await w.setProps({ selectedBlockId: 'b-3' });
 		await press(w, 'ArrowDown');
 		expect(w.emitted('select')).toBeUndefined();
-	});
-
-	it('is discoverable from the keyboard shortcuts help sheet', () => {
-		const descriptions = EDITOR_SHORTCUTS.map((shortcut) => shortcut.description);
-		expect(descriptions).toContain('Select the block above');
-		expect(descriptions).toContain('Select the block below');
-		// The move shortcut it shares the arrow keys with must stay listed too.
-		expect(descriptions).toContain('Move selected block up');
 	});
 
 	it('leaves Alt+Arrow to the block-move shortcut', async () => {

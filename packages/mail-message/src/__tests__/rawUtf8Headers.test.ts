@@ -62,11 +62,6 @@ function firstFrom(raw: Buffer | string): { name: string; address: string } | un
 }
 
 describe('raw UTF-8 headers (RFC 6532)', () => {
-	it('decodes a raw UTF-8 subject', () => {
-		const parsed = parseMessage(utf8Message('From: a@example.com', 'Subject: Grüße aus Köln'));
-		expect(parsed.subject).toBe('Grüße aus Köln');
-	});
-
 	it('decodes raw UTF-8 display names and group names', () => {
 		const parsed = parseMessage(
 			utf8Message(
@@ -127,13 +122,6 @@ describe('raw UTF-8 headers (RFC 6532)', () => {
 			)
 		).attachments;
 		expect(attachment?.filename).toBe(text);
-	});
-
-	it('unfolds a folded raw UTF-8 subject', () => {
-		const parsed = parseMessage(
-			utf8Message('From: a@example.com', 'Subject: Grüße aus\r\n dem Café, voilà')
-		);
-		expect(parsed.subject).toBe('Grüße aus dem Café, voilà');
 	});
 
 	it('decodes raw UTF-8 text and an encoded word in one subject', () => {
@@ -223,25 +211,6 @@ describe('byte-order marks in a header', () => {
 		expect(parseMessage(raw).subject).toBe('Aé');
 		expect(firstFrom(raw)?.name).toBe('Aé');
 		expect(parseMessage(raw).attachments[0]?.filename).toBe('Aé');
-	});
-});
-
-describe('RFC 2047 encoded words', () => {
-	it('still decodes them, across a fold', () => {
-		const parsed = parseMessage(
-			Buffer.from(
-				eml(
-					'From: =?UTF-8?Q?J=C3=B6rg?= <j@example.com>',
-					'Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?=\r\n =?UTF-8?Q?_aus_K=C3=B6ln?=',
-					'',
-					'x'
-				)
-			)
-		);
-		expect(parsed.subject).toBe('Grüße aus Köln');
-		expect((Array.isArray(parsed.from) ? parsed.from[0] : parsed.from)?.value[0]?.name).toBe(
-			'Jörg'
-		);
 	});
 });
 

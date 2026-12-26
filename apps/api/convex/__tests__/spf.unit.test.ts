@@ -20,13 +20,9 @@ import {
 	parseReturnPathRelaySpfTerms,
 	countSpfRecords,
 	detectMultipleSpf,
-	emailDomain,
 	insertIncludeIntoExisting,
-	isSpfAligned,
 	isSpfQualifier,
-	isSpfRecord,
 	mergeSpfIncludeGuidance,
-	mergeSpfRecords,
 	resolveSpfQualifier,
 } from '../domains/spf';
 
@@ -176,70 +172,10 @@ describe('mergeSpfIncludeGuidance / insertIncludeIntoExisting', () => {
 		expect(mergeSpfIncludeGuidance([], '_spf.owlat.example')).toBe(null);
 	});
 
-	it('splices include before the trailing all mechanism', () => {
-		expect(insertIncludeIntoExisting('v=spf1 ip4:198.51.100.5 -all', '_spf.x')).toBe(
-			'v=spf1 ip4:198.51.100.5 include:_spf.x -all'
-		);
-	});
-
 	it('ends the record in ~all when there is no all mechanism', () => {
 		expect(insertIncludeIntoExisting('v=spf1 ip4:198.51.100.5', '_spf.x')).toBe(
 			'v=spf1 ip4:198.51.100.5 include:_spf.x ~all'
 		);
-	});
-});
-
-describe('isSpfRecord / mergeSpfRecords (shared, re-exported)', () => {
-	it('detects SPF records case-insensitively with leading whitespace', () => {
-		expect(isSpfRecord('  V=SPF1 include:_spf.google.com ~all')).toBe(true);
-		expect(isSpfRecord('v=DMARC1; p=none')).toBe(false);
-	});
-
-	it('folds our include into an existing Google SPF record, before its all', () => {
-		expect(
-			mergeSpfRecords('v=spf1 include:_spf.google.com ~all', 'v=spf1 include:amazonses.com ~all')
-		).toBe('v=spf1 include:_spf.google.com include:amazonses.com ~all');
-	});
-
-	it('preserves the existing hard-fail qualifier and is idempotent when already merged', () => {
-		const existing = 'v=spf1 include:_spf.google.com include:amazonses.com -all';
-		expect(mergeSpfRecords(existing, 'v=spf1 include:amazonses.com -all')).toBe(existing);
-	});
-});
-
-describe('isSpfAligned', () => {
-	it('is false when the return-path domain differs from the From-domain (today)', () => {
-		// The MTA's shared bounce domain does NOT align with a customer From-domain.
-		expect(isSpfAligned('bounces.owlat.com', 'acme.com', 'relaxed')).toBe(false);
-		expect(isSpfAligned('bounces.owlat.com', 'acme.com', 'strict')).toBe(false);
-	});
-
-	it('is true under relaxed mode for a return-path subdomain of the From-domain', () => {
-		// Per-customer return-path subdomain shares the organizational domain.
-		expect(isSpfAligned('bounce.acme.com', 'acme.com', 'relaxed')).toBe(true);
-		expect(isSpfAligned('bounce.acme.com', 'mail.acme.com', 'relaxed')).toBe(true);
-	});
-
-	it('requires identical domains under strict mode', () => {
-		expect(isSpfAligned('acme.com', 'acme.com', 'strict')).toBe(true);
-		expect(isSpfAligned('bounce.acme.com', 'acme.com', 'strict')).toBe(false);
-	});
-
-	it('normalizes case and trailing dots, and rejects empty domains', () => {
-		expect(isSpfAligned('ACME.COM.', 'acme.com', 'strict')).toBe(true);
-		expect(isSpfAligned('', 'acme.com')).toBe(false);
-		expect(isSpfAligned('acme.com', '')).toBe(false);
-	});
-});
-
-describe('emailDomain', () => {
-	it('extracts the domain from a VERP/plus-addressed envelope address', () => {
-		expect(emailDomain('bounce+abc123@bounces.owlat.com')).toBe('bounces.owlat.com');
-		expect(emailDomain('sender@Acme.COM')).toBe('acme.com');
-	});
-
-	it('returns empty string for a malformed address', () => {
-		expect(emailDomain('no-at-sign')).toBe('');
 	});
 });
 

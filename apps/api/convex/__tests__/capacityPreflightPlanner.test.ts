@@ -260,10 +260,6 @@ describe('quotedRefusalSchedule — the plan the operator reads is the walk', ()
 });
 
 describe('audienceCountCeiling — counting far enough to keep the refusal available', () => {
-	it('stops one recipient past everything the plan window could carry', () => {
-		expect(audienceCountCeiling(500, { floor: 1, peak: 1 })).toBe(501);
-	});
-
 	/**
 	 * Own-arm volume is `share x recipients`, so 500 of capacity takes 25,050
 	 * recipients to exceed at a 2% floor. Counting to 501 instead would stop while

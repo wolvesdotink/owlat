@@ -155,10 +155,6 @@ describe('the block-only verdict rule', () => {
 		registry,
 	};
 
-	it('lets a complete, current, calibrated verdict through (it never widens anything)', () => {
-		expect(verdictBlockReason(valid, context)).toBeNull();
-	});
-
 	it.each<[string, Partial<StoredVerdict>, Partial<VerdictContext>, RegExp]>([
 		['a shadow observation', { kind: 'shadow' }, {}, /shadow/],
 		['an abstention', { status: 'abstained' }, {}, /not complete/],

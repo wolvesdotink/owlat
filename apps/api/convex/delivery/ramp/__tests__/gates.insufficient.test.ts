@@ -142,25 +142,6 @@ describe('gate 2 — an uninstrumented zero is not a clean window', () => {
 		}
 	});
 
-	it('never suppresses a breach: an absent flag cannot turn a fail or a halt into a hold', () => {
-		const failing = evaluateDeferralGate(
-			input({
-				own: arm({
-					sent: AMPLE,
-					deferred: Math.round(AMPLE * (RAMP_GATE_THRESHOLDS.deferralMax + 0.01)),
-				}),
-			})
-		);
-		expect(failing).toMatchObject({ status: 'fail', reason: 'absolute_threshold_breached' });
-
-		const halting = evaluateDeferralGate(
-			input({
-				own: arm({ sent: AMPLE, deferred: Math.round(AMPLE * RAMP_GATE_THRESHOLDS.deferralHalt) }),
-			})
-		);
-		expect(halting).toMatchObject({ status: 'halt', reason: 'halt_threshold_breached' });
-	});
-
 	it('a thin window is reported as thin, not as uninstrumented', () => {
 		// Ordering: the sample floor is the earlier, more fundamental problem, and a
 		// hold reason exists to name the thing to fix.

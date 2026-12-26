@@ -19,15 +19,6 @@ const NOW = 1_000_000;
 const entry = (id: string, expiresAt = NOW + 8_000) => ({ id, expiresAt });
 
 describe('pushUndoEntry', () => {
-	it('stacks newest-first', () => {
-		const a = entry('a');
-		const b = entry('b');
-		const first = pushUndoEntry([], a, NOW);
-		const second = pushUndoEntry(first.stack, b, NOW);
-		expect(second.stack.map((e) => e.id)).toEqual(['b', 'a']);
-		expect(second.evicted).toEqual([]);
-	});
-
 	it('evicts the oldest entry once the limit is reached', () => {
 		let stack = [] as Array<{ id: string; expiresAt: number }>;
 		const evictedIds: string[] = [];

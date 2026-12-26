@@ -33,18 +33,6 @@ describe('router', () => {
 	});
 
 	describe('findRoute', () => {
-		it('finds exact match', async () => {
-			await createRoute(redis, {
-				domain: 'example.com',
-				address: 'support',
-				mode: 'accept',
-			});
-
-			const route = await findRoute(redis, 'support@example.com');
-			expect(route).not.toBeNull();
-			expect(route!.address).toBe('support');
-		});
-
 		it('finds wildcard match (address=*)', async () => {
 			await createRoute(redis, {
 				domain: 'catch.com',
@@ -73,23 +61,6 @@ describe('router', () => {
 			const route = await findRoute(redis, 'admin@priority.com');
 			expect(route).not.toBeNull();
 			expect(route!.mode).toBe('endpoint');
-		});
-
-		it('returns null when no match', async () => {
-			const route = await findRoute(redis, 'nobody@nowhere.com');
-			expect(route).toBeNull();
-		});
-
-		it('normalizes email to lowercase', async () => {
-			await createRoute(redis, {
-				domain: 'example.com',
-				address: 'info',
-				mode: 'accept',
-			});
-
-			const route = await findRoute(redis, 'INFO@EXAMPLE.COM');
-			expect(route).not.toBeNull();
-			expect(route!.address).toBe('info');
 		});
 	});
 

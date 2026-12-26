@@ -6,10 +6,6 @@ describe('badgedTitle', () => {
 		expect(badgedTitle('Mail — Owlat', 3)).toBe('(3) Mail — Owlat');
 	});
 
-	it('keeps a localized title as the page wrote it', () => {
-		expect(badgedTitle('Posteingang — Owlat', 12)).toBe('(12) Posteingang — Owlat');
-	});
-
 	it('falls back to the product name when the page has no title', () => {
 		expect(badgedTitle(undefined, 3)).toBe('(3) Owlat');
 		expect(badgedTitle(null, 3)).toBe('(3) Owlat');

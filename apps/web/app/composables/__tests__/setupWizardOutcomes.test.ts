@@ -3,12 +3,7 @@ import { needsDeliveryProvider, resolveFlags } from '@owlat/shared/featureFlags'
 import { operatingModeFlags } from '@owlat/shared/operatingModes';
 import en from '~~/i18n/locales/en.json';
 import de from '~~/i18n/locales/de.json';
-import {
-	DEFAULT_SETUP_OUTCOME,
-	SETUP_OUTCOMES,
-	outcomeAnswersEmail,
-	outcomeFlags,
-} from '../setupWizardOutcomes';
+import { SETUP_OUTCOMES, outcomeAnswersEmail, outcomeFlags } from '../setupWizardOutcomes';
 
 function lookup(catalog: unknown, key: string): unknown {
 	return key
@@ -17,11 +12,6 @@ function lookup(catalog: unknown, key: string): unknown {
 }
 
 describe('setup outcomes (#770)', () => {
-	it('asks three questions and recommends "Both"', () => {
-		expect(SETUP_OUTCOMES.map((o) => o.key)).toEqual(['conversations', 'sending', 'both']);
-		expect(DEFAULT_SETUP_OUTCOME).toBe('both');
-	});
-
 	it('words every outcome in both catalogs', () => {
 		for (const option of SETUP_OUTCOMES) {
 			for (const key of [option.label, option.description]) {

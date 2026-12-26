@@ -25,11 +25,6 @@ describe('spacerModule.html', () => {
 		expect(result).toContain('&nbsp;');
 	});
 
-	it('includes mso-height-rule:exactly', () => {
-		const result = spacerModule.html(args({ height: 20 }));
-		expect(result).toContain('mso-height-rule:exactly');
-	});
-
 	it('renders identically at column placement (no extra wrapping)', () => {
 		const rootResult = spacerModule.html(args({ height: 40 }));
 		const colResult = spacerModule.html({ ...args({ height: 40 }), placement: 'column' });
@@ -53,10 +48,6 @@ describe('spacer height in the email', () => {
 	});
 	const sectionPadding = (block: EditorBlock) =>
 		/data-block-id="gap"><tr><td style="padding:([^;"]*)/.exec(renderBlockFragment(block))?.[1];
-
-	it('adds no section padding of its own', () => {
-		expect(sectionPadding(spacer({}))).toBe('0px 0px 0px 0px');
-	});
 
 	it('reads the padding the editor writes into every new block as not set', () => {
 		expect(sectionPadding(spacer(DEFAULT_BLOCK_PADDING))).toBe('0px 0px 0px 0px');

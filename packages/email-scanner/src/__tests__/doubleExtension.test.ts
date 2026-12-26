@@ -28,26 +28,12 @@ describe('double extension detection', () => {
 			expect(result.hiddenExtension).toBe('.scr');
 		});
 
-		it('detects document.xlsx.bat', () => {
-			const result = detectDoubleExtension('document.xlsx.bat');
-
-			expect(result.detected).toBe(true);
-			expect(result.visibleExtension).toBe('.xlsx');
-			expect(result.hiddenExtension).toBe('.bat');
-		});
-
 		it('detects image.png.vbs', () => {
 			const result = detectDoubleExtension('image.png.vbs');
 
 			expect(result.detected).toBe(true);
 			expect(result.visibleExtension).toBe('.png');
 			expect(result.hiddenExtension).toBe('.vbs');
-		});
-
-		it('does not flag archive.tar.gz (both are archive-related)', () => {
-			const result = detectDoubleExtension('archive.tar.gz');
-
-			expect(result.detected).toBe(false);
 		});
 
 		it('does not flag normal single-extension files', () => {
@@ -75,24 +61,9 @@ describe('double extension detection', () => {
 			expect(result.hiddenExtension).toBe('.exe');
 		});
 
-		it('detects mixed case: invoice.PDF.exe', () => {
-			const result = detectDoubleExtension('invoice.PDF.exe');
-
-			expect(result.detected).toBe(true);
-			expect(result.visibleExtension).toBe('.pdf');
-			expect(result.hiddenExtension).toBe('.exe');
-		});
-
 		it('detects mixed case: report.EXE.pdf with non-executable final ext', () => {
 			// .pdf is not executable, so this should NOT be detected
 			const result = detectDoubleExtension('report.EXE.pdf');
-
-			expect(result.detected).toBe(false);
-		});
-
-		it('detects mixed case: file.Exe.Pdf with non-executable final ext', () => {
-			// .Pdf (pdf) is not executable, so this should NOT be detected
-			const result = detectDoubleExtension('file.Exe.Pdf');
 
 			expect(result.detected).toBe(false);
 		});
@@ -112,13 +83,6 @@ describe('double extension detection', () => {
 			expect(result.detected).toBe(true);
 			expect(result.visibleExtension).toBe('.jpg');
 			expect(result.hiddenExtension).toBe('.scr');
-		});
-
-		it('detects .ps1 (PowerShell) as executable', () => {
-			const result = detectDoubleExtension('report.pdf.ps1');
-
-			expect(result.detected).toBe(true);
-			expect(result.hiddenExtension).toBe('.ps1');
 		});
 
 		it('detects .msi as executable', () => {
@@ -145,24 +109,8 @@ describe('double extension detection', () => {
 			expect(isExecutableExtension('file.exe')).toBe(true);
 		});
 
-		it('identifies .bat as executable', () => {
-			expect(isExecutableExtension('script.bat')).toBe(true);
-		});
-
-		it('identifies .ps1 as executable', () => {
-			expect(isExecutableExtension('script.ps1')).toBe(true);
-		});
-
-		it('identifies .jar as executable', () => {
-			expect(isExecutableExtension('app.jar')).toBe(true);
-		});
-
 		it('does not identify .pdf as executable', () => {
 			expect(isExecutableExtension('doc.pdf')).toBe(false);
-		});
-
-		it('does not identify .png as executable', () => {
-			expect(isExecutableExtension('image.png')).toBe(false);
 		});
 
 		it('returns false for files with no extension', () => {

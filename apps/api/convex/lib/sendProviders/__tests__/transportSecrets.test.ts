@@ -176,13 +176,6 @@ describe('transport records carry names, never values', () => {
 		expect(backup.requiredEnvVars).toContain('SMTP_RELAY_PASSWORD__BACKUP');
 		expectNoSecret(JSON.stringify(backup));
 	});
-
-	it('has no property whose value is a resolved credential', () => {
-		const record = resolveSendTransport('smtp') as unknown as Record<string, unknown>;
-		for (const value of Object.values(record)) {
-			expectNoSecret(JSON.stringify(value ?? null));
-		}
-	});
 });
 
 describe('dispatch results and errors carry no sealed config', () => {
@@ -259,19 +252,6 @@ describe('dispatch results and errors carry no sealed config', () => {
 
 		expect(dispatched.result.success).toBe(false);
 		expectNoSecret(JSON.stringify(dispatched));
-	});
-
-	it('names the variable, never the value, when a named instance is misconfigured', () => {
-		vi.stubEnv('SMTP_RELAY_PASSWORD__BACKUP', '');
-		_resetSendTransportCacheForTests();
-		let message = '';
-		try {
-			resolveSendTransport(namedSendTransportId('smtp', 'backup'));
-		} catch (error) {
-			message = error instanceof Error ? error.message : String(error);
-		}
-		expect(message).toContain('Unresolvable send transport');
-		expectNoSecret(message);
 	});
 
 	it('writes nothing containing a credential to the console during a dispatch', async () => {

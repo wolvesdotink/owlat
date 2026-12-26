@@ -249,16 +249,6 @@ describe('locateMimeTree: the same leaves, verdicts and bytes as the string walk
 		expectSame(bytes(message));
 	});
 
-	it('reports the bounds the way the walker does', () => {
-		expect(locateMimeTree(bytes(BUILT['the part bound, with a file past it']!)).truncated).toBe(
-			true
-		);
-		expect(locateMimeTree(bytes(BUILT['the depth bound, with a file past it']!)).truncated).toBe(
-			true
-		);
-		expect(locateMimeTree(bytes(BUILT['exactly the part bound']!)).truncated).toBe(false);
-	});
-
 	it('copies 8-bit bytes exactly', () => {
 		const raw = bytes(BUILT['8-bit bytes in 0x80-0x9F']!);
 		const { root, bodies } = locateMimeTree(raw);

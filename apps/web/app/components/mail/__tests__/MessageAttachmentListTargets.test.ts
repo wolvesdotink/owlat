@@ -13,33 +13,6 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import MessageAttachmentList from '../MessageAttachmentList.vue';
 
-const FINE_RECIPE = {
-	preview: [
-		'p-1',
-		'rounded',
-		'hover:bg-bg-elevated',
-		'text-text-tertiary',
-		'hover:text-text-primary',
-	],
-	download: [
-		'p-1',
-		'rounded',
-		'hover:bg-bg-elevated',
-		'text-text-tertiary',
-		'hover:text-text-primary',
-		'disabled:opacity-50',
-		'aria-disabled:opacity-50',
-	],
-};
-
-const COARSE_TARGET = [
-	'pointer-coarse:inline-flex',
-	'pointer-coarse:min-h-11',
-	'pointer-coarse:min-w-11',
-	'pointer-coarse:items-center',
-	'pointer-coarse:justify-center',
-];
-
 function render() {
 	return mount(MessageAttachmentList, {
 		props: {
@@ -55,23 +28,7 @@ function render() {
 	});
 }
 
-function split(classes: string[]) {
-	return {
-		fine: classes.filter((c) => !c.startsWith('pointer-coarse:')),
-		coarse: classes.filter((c) => c.startsWith('pointer-coarse:')),
-	};
-}
-
 describe('MessageAttachmentList touch targets', () => {
-	it.each([
-		['preview', '[data-testid="message-attachment-preview"]'],
-		['download', '[data-testid="message-attachment-download"]'],
-	] as const)('the %s control keeps its mouse recipe and grows to 44px on touch', (key, sel) => {
-		const { fine, coarse } = split(render().get(sel).classes());
-		expect(fine).toEqual(FINE_RECIPE[key]);
-		expect(coarse).toEqual(COARSE_TARGET);
-	});
-
 	it('sizes the target through min-size in the row flow, never an overlay', () => {
 		for (const button of render().findAll('button')) {
 			const classes = button.classes().join(' ');

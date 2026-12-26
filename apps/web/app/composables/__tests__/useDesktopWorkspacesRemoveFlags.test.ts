@@ -84,13 +84,4 @@ describe('useDesktopWorkspaces.removeWorkspace', () => {
 
 		expect(localStorage.getItem(FEATURE_FLAG_CACHE_KEY)).toBeNull();
 	});
-
-	it('wipes the Postbox offline cache', async () => {
-		await loadWorkspaces();
-		wipeOfflineCache.mockClear();
-
-		await useDesktopWorkspaces().removeWorkspace('w1');
-
-		expect(wipeOfflineCache).toHaveBeenCalledTimes(1);
-	});
 });

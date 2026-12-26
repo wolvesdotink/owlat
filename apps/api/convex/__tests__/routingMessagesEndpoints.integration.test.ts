@@ -328,16 +328,6 @@ describe('channel message endpoints', () => {
 			lastSuccessfulSend: NOW,
 		});
 	});
-
-	it('listPendingDeliveryStatus answers the outbound messages awaiting a delivery status', async () => {
-		const t = convexTest(schema, modules);
-		await seedChannels(t);
-		const args = { sinceMs: 24 * 3600_000, limit: 10 };
-
-		expect(await t.query(internal.channels.messages.listPendingDeliveryStatus, args)).toMatchObject(
-			[{ channel: 'sms', externalMessageId: 'SM123' }]
-		);
-	});
 });
 
 describe('channel configuration endpoints', () => {

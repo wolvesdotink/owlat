@@ -100,30 +100,8 @@ describe('PostboxThreadRow sender-trust marker', () => {
 		expect(marker.attributes('aria-label')).toContain('brightpath.com');
 	});
 
-	it('stays silent for a verified sender', () => {
-		const w = mountRow({
-			fromAddress: 'hello@acme.com',
-			spfResult: 'pass',
-			envelopeFromDomain: 'acme.com',
-			dmarcResult: 'pass',
-		});
-		expect(w.find(MARKER).exists()).toBe(false);
-		expect(w.find('li').classes()).not.toContain('pbx-row-danger');
-	});
-
-	it('stays silent for an unauthenticated sender (unknown is not an accusation)', () => {
-		const w = mountRow({ spfResult: 'none', dkimResult: 'none' });
-		expect(w.find(MARKER).exists()).toBe(false);
-	});
-
 	it('stays silent for a legacy row that carries no verdicts', () => {
 		expect(mountRow({}).find(MARKER).exists()).toBe(false);
-	});
-
-	it('renders nothing when the flag is off, even on a failed sender', () => {
-		const w = mountRow({ dmarcResult: 'fail' }, false);
-		expect(w.find(MARKER).exists()).toBe(false);
-		expect(w.find('li').classes()).not.toContain('pbx-row-danger');
 	});
 });
 

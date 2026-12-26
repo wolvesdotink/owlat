@@ -216,18 +216,6 @@ describe('read on arrival: the depth of a display-only message', () => {
 		expect(thread.digestPendingSince).toEqual(expect.any(Number));
 	});
 
-	it('exact wording is read in full instead of gisted', async () => {
-		const t = setup();
-		const { source, messageId } = await arrive(t, {
-			category: 'notification',
-			text: 'Please note our new bank details for all future payments.',
-		});
-		await run(t, source);
-		expect(gistCalls()).toBe(0);
-		expect(extractions()).toBe(1);
-		expect((await snapshot(t, messageId)).record).toMatchObject({ depth: 'full' });
-	});
-
 	it('security mail is not read at all, terminally', async () => {
 		const t = setup();
 		const { source, messageId } = await arrive(t, {

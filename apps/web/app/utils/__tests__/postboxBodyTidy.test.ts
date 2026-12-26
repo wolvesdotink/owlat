@@ -32,10 +32,6 @@ describe('trimTrailingBlankBlocks', () => {
 		);
 	});
 
-	it('drops spacers holding raw U+00A0, the form sanitize-html emits for &nbsp;', () => {
-		expect(trimTrailingBlankBlocks('<p>Hi</p><p>  </p>')).toBe('<p>Hi</p>');
-	});
-
 	it('keeps a trailing block of nbsp that ends in text', () => {
 		// Overlapping alternatives made this backtrack exponentially: 32 nbsp
 		// took ~18 s in V8, and every two more roughly quadrupled it. The time

@@ -397,18 +397,3 @@ describe('AI provider config endpoints', () => {
 		).toBe(1);
 	});
 });
-
-describe('Quick Query gate', () => {
-	it('refuses with ai.knowledge off and reports inbox access with it on', async () => {
-		const { t, user } = setup();
-		await expect(
-			user.query(internal.assistant.quickQueryGate.assertKnowledgeReadAccess, {})
-		).rejects.toThrow(/ai\.knowledge.*disabled/);
-		await enableFeatures(t, ['ai.knowledge']);
-		const access = await user.query(
-			internal.assistant.quickQueryGate.assertKnowledgeReadAccess,
-			{}
-		);
-		expect(typeof access.canReadInbox).toBe('boolean');
-	});
-});

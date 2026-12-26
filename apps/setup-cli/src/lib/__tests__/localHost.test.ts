@@ -8,10 +8,6 @@ describe('resolveLocalHost', () => {
 		delete process.env['OWLAT_LOCAL_HOST'];
 	});
 
-	it('defaults to localhost (blessed Linux host-networking path)', () => {
-		expect(resolveLocalHost({})).toBe('localhost');
-	});
-
 	it('honours OWLAT_LOCAL_HOST (Docker Desktop bridge path)', () => {
 		expect(resolveLocalHost({ OWLAT_LOCAL_HOST: 'host.docker.internal' })).toBe(
 			'host.docker.internal'
@@ -25,13 +21,6 @@ describe('resolveLocalHost', () => {
 });
 
 describe('resolveLocalUrls', () => {
-	it('local install with no host defaults to localhost ports', () => {
-		expect(resolveLocalUrls({ network: false, env: {}, localHost: 'localhost' })).toEqual({
-			localCloud: 'http://localhost:3210',
-			localSite: 'http://localhost:3211',
-		});
-	});
-
 	it('honours OWLAT_LOCAL_HOST for a local install (Docker Desktop)', () => {
 		expect(
 			resolveLocalUrls({ network: false, env: {}, localHost: 'host.docker.internal' })

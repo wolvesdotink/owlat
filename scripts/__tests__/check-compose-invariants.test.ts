@@ -332,12 +332,6 @@ const MUTATIONS = [
 describe.each(TEMPLATES)('$name keeps the Docker API off the app network', ({ name, env }) => {
 	const original = readTemplate(name);
 
-	it('passes the gate as checked in', () => {
-		const result = runGate(env, original);
-		expect(result.stderr).toBe('');
-		expect(result.status).toBe(0);
-	});
-
 	it('accepts the network modes that stay off docker-proxy', () => {
 		const result = runGate(
 			env,

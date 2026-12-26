@@ -17,11 +17,6 @@ import {
 } from '../parser.js';
 
 describe('parseLine — basic command shape', () => {
-	it('returns null for empty input', () => {
-		expect(parseLine('')).toBeNull();
-		expect(parseLine('\r\n')).toBeNull();
-	});
-
 	it('returns null for single-token input (no command)', () => {
 		expect(parseLine('a001')).toBeNull();
 	});
@@ -73,12 +68,6 @@ describe('parseLine — quoted strings', () => {
 });
 
 describe('parseLine — parenthesized lists', () => {
-	it('keeps a top-level paren list as one opaque token', () => {
-		const result = parseLine('a001 FETCH 1:* (FLAGS UID INTERNALDATE)');
-		expect(result?.command).toBe('FETCH');
-		expect(result?.args).toEqual(['1:*', '(FLAGS UID INTERNALDATE)']);
-	});
-
 	it('handles nested parens in BODYSTRUCTURE-style requests', () => {
 		const result = parseLine('a001 FETCH 1 (BODY[HEADER.FIELDS (DATE FROM)])');
 		expect(result?.args).toEqual(['1', '(BODY[HEADER.FIELDS (DATE FROM)])']);
@@ -115,10 +104,6 @@ describe('unwrapParens', () => {
 });
 
 describe('parseList', () => {
-	it('splits a paren list on whitespace', () => {
-		expect(parseList('(FLAGS UID INTERNALDATE)')).toEqual(['FLAGS', 'UID', 'INTERNALDATE']);
-	});
-
 	it('handles tabs and multiple spaces', () => {
 		expect(parseList('(FLAGS\tUID  INTERNALDATE)')).toEqual(['FLAGS', 'UID', 'INTERNALDATE']);
 	});
@@ -181,14 +166,6 @@ describe('parseCommandWithLiterals', () => {
 });
 
 describe('parseUidSet', () => {
-	it('parses a single UID', () => {
-		expect(parseUidSet('5', 100)).toEqual([[5, 5]]);
-	});
-
-	it('parses a closed range', () => {
-		expect(parseUidSet('1:10', 100)).toEqual([[1, 10]]);
-	});
-
 	it('expands the * wildcard to maxUid in the upper bound', () => {
 		expect(parseUidSet('5:*', 100)).toEqual([[5, 100]]);
 	});
@@ -202,13 +179,6 @@ describe('parseUidSet', () => {
 			[1, 1],
 			[5, 5],
 			[10, 12],
-		]);
-	});
-
-	it('skips malformed parts instead of throwing', () => {
-		expect(parseUidSet('5,abc,7', 100)).toEqual([
-			[5, 5],
-			[7, 7],
 		]);
 	});
 

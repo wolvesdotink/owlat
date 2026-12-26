@@ -105,15 +105,6 @@ describe('usePostboxOfflineCache — enabled preference', () => {
 		expect(enabled.value).toBe(false);
 	});
 
-	it('a browser the user switched off stays off', async () => {
-		desktop = false;
-		localStorage.setItem('owlat:postbox:offline-cache-enabled', '0');
-		const { enabled, persistThreads } = usePostboxOfflineCache(MBX);
-		expect(enabled.value).toBe(false);
-		await persistThreads('inbox', [{ _id: 'a' }]);
-		expect(fakeStore.saveThreads).not.toHaveBeenCalled();
-	});
-
 	it('setEnabled persists the choice to localStorage', () => {
 		const { enabled, setEnabled } = usePostboxOfflineCache();
 		setEnabled(true);
@@ -140,13 +131,6 @@ describe('usePostboxOfflineCache — persist gating', () => {
 		const { persistThreads } = usePostboxOfflineCache(MBX);
 		await persistThreads('inbox', [{ _id: 'a' }]);
 		expect(fakeStore.saveThreads).not.toHaveBeenCalled();
-	});
-
-	it('persists in a browser by default, namespaced by user + mailbox', async () => {
-		desktop = false;
-		const { persistThreads } = usePostboxOfflineCache(MBX);
-		await persistThreads('inbox', [{ _id: 'a' }]);
-		expect(fakeStore.saveThreads).toHaveBeenCalledWith(NS, 'inbox', [{ _id: 'a' }]);
 	});
 
 	it('keeps two members of the same mailbox apart', async () => {

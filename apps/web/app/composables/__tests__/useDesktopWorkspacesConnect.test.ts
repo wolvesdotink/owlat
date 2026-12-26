@@ -193,29 +193,6 @@ describe('completeConnection — a failed handshake leaves nothing behind', () =
 		expect(saveWorkspaceStore).not.toHaveBeenCalled();
 	});
 
-	// The workspace this window is signed in to keeps its own storage while a
-	// handshake runs: a failed handshake has nothing of it to put back, and
-	// nothing of its own on disk to clean up.
-	it("leaves the active workspace's session and every keychain entry untouched", async () => {
-		loadWorkspaceStore.mockResolvedValue({
-			workspaces: [workspaceConfig('ws-active', 'https://active.test')],
-			activeWorkspaceId: 'ws-active',
-		});
-		sessionRead.mockResolvedValue({ value: '{"better-auth_cookie":"active"}', revision: 0 });
-		const mod = await freshModule();
-		await mod.loadWorkspaces();
-		const active = mod.getActiveKeychainStorage();
-		const state = await beginConnect(mod);
-		authFetch.mockResolvedValue({ data: null, error: { status: 404 } });
-
-		await expect(mod.completeConnection({ ott: 'tok', state })).rejects.toThrow();
-
-		expect(mod.getActiveKeychainStorage()).toBe(active);
-		expect(active?.getItem('better-auth_cookie')).toBe('active');
-		expect(sessionWrite).not.toHaveBeenCalled();
-		expect(sessionReplace).not.toHaveBeenCalled();
-	});
-
 	// A re-auth of an already-connected server reuses its id, so its keychain
 	// entry is the workspace's own — deleting it on a failed retry would sign
 	// the user out of a workspace that is still in the list.

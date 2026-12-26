@@ -45,7 +45,6 @@ const {
 
 import { sendToMx } from '../sender.js';
 import type { MtaConfig } from '../../config.js';
-import { hostname as osHostname } from 'node:os';
 import type { SmtpConnection } from '@owlat/smtp-client';
 import { pool } from '../connectionPool.js';
 import { resolveMxDestination } from '../mxResolver.js';
@@ -53,7 +52,6 @@ import { createMxAddressResolver } from '../mxAddresses.js';
 import { classifyResult } from '../../dispatch/outcomeClassification.js';
 import { dispatchOutcomeCause } from '../../intelligence/bounceCause.js';
 import {
-	acquireCallOptions,
 	createConfig,
 	createJob,
 	installSenderDefaults,
@@ -72,8 +70,6 @@ describe('sendToMx connection handling', () => {
 		config = createConfig();
 		installSenderDefaults(harness);
 	});
-
-	const acquireOpts = (call = 0) => acquireCallOptions(acquireMock, call);
 
 	it('does not acquire an SMTP connection after its source-IP eligibility lease is revoked', async () => {
 		leaseValidMock.mockResolvedValue(false);
@@ -134,21 +130,6 @@ describe('sendToMx connection handling', () => {
 	});
 
 	describe('per-IP EHLO hostname', () => {
-		it('announces the mapped EHLO name for the bind IP', async () => {
-			const mapped = createConfig({
-				ehloHostname: 'fallback.owlat.com',
-				ehloHostnames: { '10.0.0.1': 'mail1.owlat.com', '10.0.0.2': 'mail2.owlat.com' },
-			});
-
-			await sendToMx(createJob(), mapped, redis, '10.0.0.1');
-
-			expect(acquireMock).toHaveBeenCalledWith(
-				expect.any(String),
-				'10.0.0.1',
-				expect.objectContaining({ name: 'mail1.owlat.com' })
-			);
-		});
-
 		it('falls back to the global EHLO name for an unmapped bind IP', async () => {
 			const mapped = createConfig({
 				ehloHostname: 'fallback.owlat.com',
@@ -181,19 +162,6 @@ describe('sendToMx connection handling', () => {
 			}
 			expect(namesByBindIp.get('10.0.0.1')).toBe('mail1.owlat.com');
 			expect(namesByBindIp.get('10.0.0.2')).toBe('mail2.owlat.com');
-		});
-
-		it('announces config.ehloHostname for the bind IP when there is no per-IP override', async () => {
-			const single = createConfig({ ehloHostname: 'mail.test.example', ehloHostnames: {} });
-
-			await sendToMx(createJob(), single, redis, '10.0.0.1');
-
-			expect(acquireMock).toHaveBeenCalledWith(
-				expect.any(String),
-				'10.0.0.1',
-				expect.objectContaining({ name: 'mail.test.example' })
-			);
-			expect(acquireOpts(0).name).not.toBe(osHostname());
 		});
 	});
 

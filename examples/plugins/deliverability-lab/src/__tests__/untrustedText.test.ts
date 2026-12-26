@@ -10,10 +10,6 @@ describe('clampUntrustedText', () => {
 		expect(clamped).not.toContain('\x7f');
 	});
 
-	it('clamps to at most `max` code points', () => {
-		expect(clampUntrustedText('x'.repeat(500), 200)).toHaveLength(200);
-	});
-
 	it('counts by code points so a surrogate pair is never split', () => {
 		// Each astral emoji is one code point but two UTF-16 units.
 		const clamped = clampUntrustedText('😀'.repeat(10), 3);

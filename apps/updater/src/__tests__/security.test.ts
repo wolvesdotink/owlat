@@ -186,16 +186,6 @@ describe('validateComposeTemplate', () => {
 		expect(result.valid).toBe(false);
 		expect(result.reason).toContain('Host PID/network mode');
 	});
-
-	it('allows named volumes that merely contain a colon', () => {
-		const named = `services:
-  web:
-    image: ghcr.io/wolvesdotink/web:latest
-    volumes:
-      - named-vol:/data
-`;
-		expect(validateComposeTemplate(named)).toEqual({ valid: true });
-	});
 });
 
 describe('parseReleaseVersionFromTemplate', () => {

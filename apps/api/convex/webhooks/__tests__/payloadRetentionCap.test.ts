@@ -53,15 +53,6 @@ async function storedPayload(t: ReturnType<typeof convexTest>): Promise<string> 
 }
 
 describe('webhookPayloads retention cap', () => {
-	it('keeps a normal provider body verbatim', async () => {
-		const t = convexTest(schema, modules);
-		const body = JSON.stringify({ event: 'bounce', recipient: 'a@acme.test' });
-
-		await t.mutation(internal.webhooks.payloads.store, { source: 'ses', rawPayload: body });
-
-		expect(await storedPayload(t)).toBe(body);
-	});
-
 	it('retains an oversized body as a marked-truncated head instead of throwing', async () => {
 		const t = convexTest(schema, modules);
 		const body = 'x'.repeat(2 * 1024 * 1024);

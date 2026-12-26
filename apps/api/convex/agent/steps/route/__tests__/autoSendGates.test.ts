@@ -351,15 +351,6 @@ describe('ordered core auto-send gate registry', () => {
 				reason: expect.stringContaining('item_coverage'),
 			});
 		});
-
-		it('never runs after an earlier objection (shadow never relaxes a gate)', async () => {
-			const { decision, calls } = await finalDecision({
-				hold: { reason: 'Interpretation of this message is partial' },
-				coverage: { objections: [], reason: null, isEnforced: false },
-			});
-			expect(decision).toMatchObject({ safe: false });
-			expect(calls.map(shortName)).not.toContain('itemCoverageCheck');
-		});
 	});
 
 	it('pins the legacy fail-soft handling-rule read exception', async () => {

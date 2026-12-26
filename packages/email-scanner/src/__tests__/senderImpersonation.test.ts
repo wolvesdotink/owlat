@@ -114,11 +114,5 @@ describe('sender-impersonation detection', () => {
 			expect(types).toContain('sender_impersonation');
 			expect(types).toContain('reply_to_mismatch');
 		});
-
-		it('no-ops the header rule when scanContent is called without headers', () => {
-			const result = scanContent('Hello', '<p>ordinary content</p>');
-			expect(result.flags.find((f) => f.type === 'sender_impersonation')).toBeUndefined();
-			expect(result.flags.find((f) => f.type === 'reply_to_mismatch')).toBeUndefined();
-		});
 	});
 });

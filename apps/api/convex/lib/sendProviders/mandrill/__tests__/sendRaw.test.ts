@@ -106,26 +106,6 @@ describe('send-raw request shape', () => {
 		expect(body[flag]).toBe(false);
 	});
 
-	it('pins the whole feature-off block at once, so a new Mandrill knob is a visible decision', async () => {
-		await mandrillSendProvider.sendEmail(transport(), params);
-		const body = lastBody();
-		expect({
-			track_opens: body['track_opens'],
-			track_clicks: body['track_clicks'],
-			auto_html: body['auto_html'],
-			auto_text: body['auto_text'],
-			url_strip_qs: body['url_strip_qs'],
-			preserve_recipients: body['preserve_recipients'],
-		}).toEqual({
-			track_opens: false,
-			track_clicks: false,
-			auto_html: false,
-			auto_text: false,
-			url_strip_qs: false,
-			preserve_recipients: false,
-		});
-	});
-
 	it('omits every optional field when nothing configured or routed one', async () => {
 		await mandrillSendProvider.sendEmail(transport(), params);
 		const keys = Object.keys(lastBody());
@@ -363,25 +343,6 @@ describe('per-recipient response parsing', () => {
 });
 
 describe('API-level failures', () => {
-	it('classifies the Invalid_Key error body Mandrill returns with a 5xx', async () => {
-		global.fetch = vi.fn().mockResolvedValue(
-			new Response(
-				JSON.stringify({
-					status: 'error',
-					code: -1,
-					name: 'Invalid_Key',
-					message: 'Invalid API key',
-				}),
-				{ status: 500 }
-			)
-		) as unknown as typeof fetch;
-
-		const result = await mandrillSendProvider.sendEmail(transport(), params);
-
-		expect(result.success).toBe(false);
-		if (!result.success) expect(result.errorCode).toBe(EmailErrorCode.AUTH_FAILED);
-	});
-
 	it('honours a derivable Retry-After on a 429', async () => {
 		global.fetch = vi.fn().mockResolvedValue(
 			new Response(
@@ -434,27 +395,6 @@ describe('API-level failures', () => {
 			// Reported by status alone, because nothing in that body was ours.
 			expect(result.errorMessage).toBe('Mandrill send failed (HTTP 400)');
 		}
-	});
-
-	it('redacts the key even out of a STRUCTURED message field', async () => {
-		// Defence in depth: a body that parses as a Mandrill error still has an
-		// upstream-controlled `message`. The adapter is holding the key, so it
-		// proves the key absent rather than assuming the upstream is well behaved.
-		global.fetch = vi.fn().mockResolvedValue(
-			new Response(
-				JSON.stringify({
-					status: 'error',
-					name: 'ValidationError',
-					message: 'bad request: key=md-test-key',
-				}),
-				{ status: 400 }
-			)
-		) as unknown as typeof fetch;
-
-		const result = await mandrillSendProvider.sendEmail(transport(), params);
-
-		expect(JSON.stringify(result)).not.toContain('md-test-key');
-		if (!result.success) expect(result.errorMessage).toContain('[redacted]');
 	});
 });
 

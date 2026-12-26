@@ -347,11 +347,4 @@ describe('mergeThreadParticipants', () => {
 	it('dedupes in first-seen order and drops empty entries', () => {
 		expect(mergeThreadParticipants([ALICE, '', BOB, ALICE])).toEqual([ALICE, BOB]);
 	});
-
-	it('keeps the pinned address when the cap is already reached', () => {
-		const many = Array.from({ length: THREAD_PARTICIPANT_CAP + 5 }, (_, i) => `p${i}@example.com`);
-		const merged = mergeThreadParticipants(many, TEAM);
-		expect(merged).toHaveLength(THREAD_PARTICIPANT_CAP);
-		expect(merged[merged.length - 1]).toBe(TEAM);
-	});
 });

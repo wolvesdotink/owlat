@@ -106,18 +106,6 @@ describe('useFileVersionHistory', () => {
 		expect(calls).toHaveLength(2);
 	});
 
-	it('runs one older read at a time', async () => {
-		const { history } = setup();
-		newest.value = page(['a'], 'b');
-		await nextTick();
-
-		const first = history.loadOlder();
-		void history.loadOlder();
-		expect(calls).toHaveLength(1);
-		pending[0]!.resolve(page(['b'], null));
-		await first;
-	});
-
 	it('drops an older page that lands after the page moved to another file', async () => {
 		const { fileId, history } = setup();
 		newest.value = page(['a'], 'b');

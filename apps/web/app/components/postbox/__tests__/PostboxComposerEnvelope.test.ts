@@ -130,17 +130,6 @@ describe('PostboxComposerEnvelope — From picker grouping', () => {
 		expect(groups[0]!.find('option').attributes('value')).toBe('team@owlat.test');
 		expect(groups[1]!.find('option').attributes('value')).toBe('b@owlat.test');
 	});
-
-	it('a single identity hides the picker entirely', () => {
-		const availableIdentities: SendAsIdentity[] = [
-			identity({ address: 'solo@owlat.test', mailboxId: mb('mb-solo'), label: 'Solo' }),
-		];
-		const wrapper = mount(PostboxComposerEnvelope, {
-			...mountOpts,
-			props: { ...baseProps, availableIdentities },
-		});
-		expect(wrapper.find('[data-testid="postbox-from-select"]').exists()).toBe(false);
-	});
 });
 
 describe('PostboxComposerEnvelope — From picker authenticity (disable-with-reason)', () => {

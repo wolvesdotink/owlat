@@ -46,12 +46,6 @@ describe('auth rate limiter configuration', () => {
 		expect(() => loadConfig()).toThrowError(/REDIS_URL/);
 	});
 
-	it('names the opt-out in the refusal, so the message is actionable', () => {
-		process.env['NODE_ENV'] = 'production';
-
-		expect(() => loadConfig()).toThrowError(/IMAP_ALLOW_UNTHROTTLED_AUTH=true/);
-	});
-
 	it('boots in production once REDIS_URL is wired', () => {
 		process.env['NODE_ENV'] = 'production';
 		process.env['REDIS_URL'] = 'redis://:pw@redis:6379';

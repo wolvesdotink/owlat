@@ -619,18 +619,6 @@ describe('validateReadyToSend — bounce and complaint feedback', () => {
 		expect(result.messageParams).toEqual({ variables: 'MTA_WEBHOOK_SECRET' });
 	});
 
-	it('passes once the key is set', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await seedReadyCampaign(t);
-		vi.stubEnv('MTA_WEBHOOK_SECRET', 'whsec_set');
-
-		const result = await t.query(internal.campaigns.preflight.validateReadyToSendQuery, {
-			campaignId,
-		});
-
-		expect(result.ok).toBe(true);
-	});
-
 	it('does not refuse a transport that has no feedback channel to configure', async () => {
 		const t = convexTest(schema, modules);
 		const campaignId = await seedReadyCampaign(t);

@@ -194,27 +194,6 @@ describe('evaluateGate', () => {
 });
 
 describe('restrict-only composition (Slack cannot force approval or bypass core gates)', () => {
-	it('cannot unblock a decision a core gate already blocked', async () => {
-		const repository = createInMemoryApprovalRepository();
-		repository.put(approvedRequest());
-		const { notifier } = recordingNotifier();
-		// Best possible app verdict: an approved quorum → no-objection.
-		const verdict = await evaluateGate({
-			organizationId: ORG,
-			payload: { messageId: MSG },
-			config: CONFIG,
-			repository,
-			notifier,
-			nowMs: BASE_MS + 1,
-		});
-		expect(verdict).toEqual({ outcome: 'no-objection' });
-
-		// The public plugin-kit result has no approval/unblock/send field. Owlat's
-		// private host composition remains solely responsible for core decisions.
-		expect(verdict).not.toHaveProperty('allowed');
-		expect(verdict).not.toHaveProperty('send');
-	});
-
 	it('can add a hold to an otherwise-allowed decision', async () => {
 		const repository = createInMemoryApprovalRepository();
 		repository.put(

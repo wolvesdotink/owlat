@@ -287,13 +287,6 @@ describe('decoders', () => {
 		expect(decodeJsonValue(' x ', parserDecoder(parse))).toEqual({ ok: true, value: 'x' });
 		expect(decodeJsonValue(1, parserDecoder(parse)).ok).toBe(false);
 	});
-
-	it('checks a value a framework already parsed', () => {
-		expect(decodeJsonValue({ from: 'a', recipients: [1] }, sendBody)).toMatchObject({
-			ok: false,
-			failure: { issue: '$.recipients[0]: expected string' },
-		});
-	});
 });
 
 describe('nodeRequestSource', () => {

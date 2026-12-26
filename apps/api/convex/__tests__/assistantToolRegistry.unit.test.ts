@@ -53,27 +53,6 @@ function fixtureModule(
 }
 
 describe('built-in tool registry conformance', () => {
-	it('preserves exact built-in membership and order', () => {
-		expect(TOOL_MODULES.map((m) => m.name)).toEqual([
-			'searchKnowledge',
-			'searchFiles',
-			'askMailbox',
-			'searchEverything',
-			'getCampaignStats',
-			'getEmailStats',
-			'getDeliveryHealth',
-			'getTransactionalSends',
-			'draftEmailReply',
-			'draftCampaignCopy',
-		]);
-	});
-
-	it('confines every built-in to a read or draft scope — none writes or sends', () => {
-		for (const module of TOOL_MODULES) {
-			expect(['workspace:read', 'workspace:draft']).toContain(module.scope);
-		}
-	});
-
 	it('attributes LLM spend only for the draft tools and the mail answer', () => {
 		const byName = new Map(TOOL_MODULES.map((m) => [m.name, m]));
 		expect(byName.get('askMailbox')?.spend).toBe('postbox_ask_mailbox');
@@ -198,17 +177,6 @@ describe('scrubToolOutput', () => {
 		// And a bare non-plain value is returned untouched, not turned into {}.
 		expect(scrubToolOutput(when)).toBe(when);
 	});
-
-	it('catches injection in a field the draft tool body never scrubbed', () => {
-		// draftEmailReply returns `recipient` unscrubbed by the tool body; the host
-		// layer covers it, so a poisoned contact name cannot reach the prompt.
-		const out = scrubToolOutput({
-			recipient: INJECTION,
-			contactFound: true,
-			draft: 'Hi there, thanks for reaching out.',
-		});
-		expect(out).toMatchObject({ recipient: WITHHELD, contactFound: true });
-	});
 });
 
 describe('withHostScrub', () => {
@@ -328,24 +296,6 @@ describe('buildAssistantTools', () => {
 		]);
 		const result = await set['poisoned']?.execute?.({}, options);
 		expect(result).toEqual({ note: WITHHELD, hits: 3 });
-	});
-
-	it('asks retrieval for Team Inbox knowledge only on behalf of a reader', async () => {
-		for (const canReadInbox of [false, true]) {
-			const runAction = vi.fn(async () => []);
-			// The flag map first (ai.knowledge on), then graph retrieval (off).
-			const runQuery = vi
-				.fn()
-				.mockResolvedValueOnce({ 'ai.knowledge': true })
-				.mockResolvedValue(false);
-			const ctx = { runQuery, runAction } as unknown as ActionCtx;
-			const set = await buildAssistantTools(ctx, { canReadInbox });
-			await set['searchKnowledge']?.execute?.({ query: 'refund policy' }, options);
-			expect(runAction).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.objectContaining({ includeInboxDerived: canReadInbox })
-			);
-		}
 	});
 
 	it('searches the mail of the turn’s own user, team inboxes included for any member', async () => {

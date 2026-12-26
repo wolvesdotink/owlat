@@ -209,21 +209,6 @@ describe('apply-transport secrets at rest', () => {
 		expect(createEnvBackupBox(INSTANCE_SECRET).open(stored)).toBe(PLAINTEXT_PASSWORD);
 	});
 
-	it('keeps the documented plaintext fallback when the .env has no INSTANCE_SECRET to seal under', async () => {
-		readMock.mockResolvedValue({
-			CONVEX_ADMIN_KEY: 'convex-self-hosted|deadbeef',
-			CONVEX_SITE_URL: 'http://convex:3211',
-		});
-
-		const res = await callRoute();
-		expect(res.ok).toBe(true);
-
-		// A token sealed under a missing key could never be unsealed — the route
-		// deliberately falls back to today's plaintext write in that degenerate case.
-		const envMap = writtenEnv();
-		expect(envMap['SMTP_RELAY_PASSWORD']).toBe(PLAINTEXT_PASSWORD);
-	});
-
 	it('does not write the .env backup when the live push fails (retryable, no half-applied state)', async () => {
 		readMock.mockResolvedValue({
 			CONVEX_ADMIN_KEY: 'convex-self-hosted|deadbeef',

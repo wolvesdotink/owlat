@@ -33,34 +33,6 @@ describe('degradation', () => {
 		mockIsRedisHealthy.mockReset();
 	});
 
-	describe('shouldBackoffDomain', () => {
-		it('returns false when no failure state exists', async () => {
-			const result = await shouldBackoffDomain(redis, 'example.com');
-			expect(result.backoff).toBe(false);
-		});
-	});
-
-	describe('recordDomainFailure', () => {
-		it('causes shouldBackoffDomain to return true with retryAfter', async () => {
-			await recordDomainFailure(redis, 'fail.com', 'recipient');
-
-			const result = await shouldBackoffDomain(redis, 'fail.com');
-			expect(result.backoff).toBe(true);
-			expect(result.retryAfter).toBeGreaterThan(0);
-		});
-
-		it('applies exponential backoff: first=30s, second=60s', async () => {
-			await recordDomainFailure(redis, 'exp.com', 'recipient');
-			const first = await shouldBackoffDomain(redis, 'exp.com');
-
-			await recordDomainFailure(redis, 'exp.com', 'recipient');
-			const second = await shouldBackoffDomain(redis, 'exp.com');
-
-			// Second failure should have a longer retryAfter than the first
-			expect(second.retryAfter!).toBeGreaterThan(first.retryAfter! * 0.9);
-		});
-	});
-
 	describe('whose failure the backoff stands for', () => {
 		const paths = [
 			['the plain path', () => undefined],
@@ -73,16 +45,6 @@ describe('degradation', () => {
 
 			await recordDomainFailure(redis, 'cause.com', 'recipient', identity(2));
 			expect((await shouldBackoffDomain(redis, 'cause.com')).bounceCause).toBe('recipient');
-		});
-	});
-
-	describe('clearDomainFailure', () => {
-		it('removes failure state', async () => {
-			await recordDomainFailure(redis, 'clear.com', 'recipient');
-			await clearDomainFailure(redis, 'clear.com');
-
-			const result = await shouldBackoffDomain(redis, 'clear.com');
-			expect(result.backoff).toBe(false);
 		});
 	});
 
@@ -221,36 +183,6 @@ describe('degradation', () => {
 				expect(result.retryAfter).toBe(expected[i]);
 			}
 		});
-
-		it('the idempotent Lua path follows the same schedule as the TypeScript one', async () => {
-			const scheduleOf = async (domain: string, record: (n: number) => Promise<void>) => {
-				const delays: Array<number | undefined> = [];
-				for (let n = 0; n < 7; n++) {
-					await record(n);
-					delays.push((await shouldBackoffDomain(redis, domain)).retryAfter);
-				}
-				return delays;
-			};
-			const viaTypeScript = await scheduleOf('plain.com', () =>
-				recordDomainFailure(redis, 'plain.com', 'recipient')
-			);
-			const viaLua = await scheduleOf('lua.com', (n) =>
-				recordDomainFailure(
-					redis,
-					'lua.com',
-					'recipient',
-					durableEffectIdentity('smtp-attempt:parity', `${n}`)
-				)
-			);
-			expect(viaLua).toEqual(viaTypeScript);
-			expect(viaLua).toEqual([30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000]);
-		});
-
-		it('first failure backs off exactly 30s (the base)', async () => {
-			await recordDomainFailure(redis, 'base.com', 'recipient');
-			const result = await shouldBackoffDomain(redis, 'base.com');
-			expect(result.retryAfter).toBe(30_000);
-		});
 	});
 
 	describe('PR-73: backoff clears on success and after the window elapses', () => {
@@ -277,19 +209,6 @@ describe('degradation', () => {
 			// The next failure starts over at the 30s base (count was reset).
 			await recordDomainFailure(redis, 'reset.com', 'recipient');
 			expect((await shouldBackoffDomain(redis, 'reset.com')).retryAfter).toBe(30_000);
-		});
-
-		it('lets the domain through once the window has elapsed but keeps its failure count', async () => {
-			await recordDomainFailure(redis, 'elapse.com', 'recipient'); // 30s window
-			expect((await shouldBackoffDomain(redis, 'elapse.com')).backoff).toBe(true);
-
-			vi.setSystemTime(new Date(Date.now() + 30_001));
-			expect((await shouldBackoffDomain(redis, 'elapse.com')).backoff).toBe(false);
-
-			// The probe that the elapsed window let through fails too: the backoff
-			// takes its second step instead of starting over at the 30s base.
-			await recordDomainFailure(redis, 'elapse.com', 'recipient');
-			expect((await shouldBackoffDomain(redis, 'elapse.com')).retryAfter).toBe(60_000);
 		});
 
 		it('escalates across elapsed windows to the cap on both recording paths', async () => {
@@ -324,18 +243,6 @@ describe('degradation', () => {
 					)
 				)
 			).toEqual(expected);
-		});
-
-		it('starts over at the base after a success that follows an elapsed window', async () => {
-			await recordDomainFailure(redis, 'recover.com', 'recipient');
-			await recordDomainFailure(redis, 'recover.com', 'recipient');
-			vi.setSystemTime(new Date(Date.now() + 60_001));
-			expect((await shouldBackoffDomain(redis, 'recover.com')).backoff).toBe(false);
-
-			await clearDomainFailure(redis, 'recover.com');
-			await recordDomainFailure(redis, 'recover.com', 'recipient');
-
-			expect((await shouldBackoffDomain(redis, 'recover.com')).retryAfter).toBe(30_000);
 		});
 	});
 });

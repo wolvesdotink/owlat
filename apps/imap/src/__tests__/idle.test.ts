@@ -473,33 +473,6 @@ describe('diffIdle — pure RFC 3501 §7.4 response computation', () => {
 		expect(delta.uidNext).toBe(5);
 	});
 
-	it('emits EXISTS for a mixed window that nets to an *unchanged* count', () => {
-		// 1 append + 1 expunge → count stays 3 but UID 4 is new.
-		const delta = diffIdle({
-			...base,
-			prevUids: [1, 2, 3],
-			nextUids: [1, 2, 4],
-			prevTotal: 3,
-			nextTotal: 3,
-			nextUidNext: 5,
-		});
-		expect(delta.expunged).toEqual([3]);
-		expect(delta.exists).toBe(3);
-	});
-
-	it('resolves expunged UIDs to DESCENDING sequence numbers against the prior view', () => {
-		// Drop UID 2 (seq 2) and UID 4 (seq 4) from a 1,2,3,4 view.
-		const delta = diffIdle({
-			...base,
-			prevUids: [1, 2, 3, 4],
-			nextUids: [1, 3],
-			prevTotal: 4,
-			nextTotal: 2,
-		});
-		expect(delta.expunged).toEqual([4, 2]);
-		expect(delta.exists).toBeUndefined();
-	});
-
 	it('pushes a FETCH FLAGS line per changed pre-existing row at its current seq', () => {
 		const delta = diffIdle({
 			...base,

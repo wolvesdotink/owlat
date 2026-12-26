@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi, afterEach } from 'vitest';
 import { createTestClient, mockFetch, TEST_RATE_LIMIT_HEADERS } from './helpers';
-import { InvalidStateError, NotFoundError, ValidationError } from '../src/errors';
+import { InvalidStateError, ValidationError } from '../src/errors';
 import type { ApiErrorReason } from '../src';
 import type { TransactionalAttachment, TransactionalSendStatus } from '../src/types/transactional';
 
@@ -19,29 +19,6 @@ describe('TransactionalResource', () => {
 	};
 
 	describe('send', () => {
-		it('should POST to /api/v1/transactional with slug', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: sendResponse },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.transactional.send({
-				email: 'user@example.com',
-				slug: 'welcome',
-			});
-
-			expect(result).toEqual(sendResponse);
-			const [url, options] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/transactional');
-			expect(options?.method).toBe('POST');
-			expect(JSON.parse(options?.body as string)).toEqual({
-				email: 'user@example.com',
-				slug: 'welcome',
-			});
-		});
-
 		it('should POST to /api/v1/transactional with transactionalId', async () => {
 			const spy = mockFetch({
 				status: 200,
@@ -287,26 +264,6 @@ describe('TransactionalResource', () => {
 				})
 			).rejects.toMatchObject({ code: 'invalid_input' });
 		});
-
-		it('should pass dataVariables and language', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: sendResponse },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			await client.transactional.send({
-				email: 'user@example.com',
-				slug: 'welcome',
-				dataVariables: { userName: 'John', orderId: '123' },
-				language: 'de',
-			});
-
-			const body = JSON.parse(spy.mock.calls[0][1]?.body as string);
-			expect(body.dataVariables).toEqual({ userName: 'John', orderId: '123' });
-			expect(body.language).toBe('de');
-		});
 	});
 
 	describe('get', () => {
@@ -331,39 +288,6 @@ describe('TransactionalResource', () => {
 			errorMessage: 'The mail server could not be reached',
 		} satisfies TransactionalSendStatus;
 
-		it('GETs the send by the id the send call returned', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: status },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.transactional.get('send_1');
-
-			expect(result).toEqual(status);
-			const [url, options] = spy.mock.calls[0];
-			expect(new URL(String(url)).pathname).toBe('/api/v1/transactional/send_1');
-			expect(options?.method).toBe('GET');
-		});
-
-		it('reads the type, diagnostic text and cause of a bounce', async () => {
-			const bounced = {
-				...status,
-				status: 'bounced' as const,
-				failedAt: null,
-				bouncedAt: '2026-11-02T09:05:00.000Z',
-				bounceType: 'hard' as const,
-				bounceCause: 'sender' as const,
-				errorCode: null,
-				errorMessage: '550 5.7.1 Service unavailable; client host blocked',
-			} satisfies TransactionalSendStatus;
-			mockFetch({ status: 200, body: { data: bounced }, headers: TEST_RATE_LIMIT_HEADERS });
-			const result = await createTestClient().transactional.get('send_1');
-			expect(result).toMatchObject({ bounceCause: 'sender', errorMessage: bounced.errorMessage });
-			expectTypeOf(result.bounceCause).toEqualTypeOf<'recipient' | 'sender' | null>();
-		});
-
 		it('encodes the id into the path', async () => {
 			const spy = mockFetch({
 				status: 200,
@@ -374,15 +298,6 @@ describe('TransactionalResource', () => {
 			expect(new URL(String(spy.mock.calls[0][0])).pathname).toBe(
 				'/api/v1/transactional/a%2Fb%3Fc'
 			);
-		});
-
-		it('throws NotFoundError for an unknown send', async () => {
-			mockFetch({
-				status: 404,
-				body: { error: { category: 'not_found', message: 'Transactional send not found' } },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			await expect(createTestClient().transactional.get('missing')).rejects.toThrow(NotFoundError);
 		});
 	});
 

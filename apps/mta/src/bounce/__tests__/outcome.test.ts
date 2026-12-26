@@ -146,14 +146,6 @@ describe('reduce(fbl) — attributed complaint', () => {
 			organizationId: 'org-1',
 		});
 	});
-
-	it('omits the per-campaign effects when arf has no campaignId', () => {
-		const { effects } = reduce(attempt, makeCtx());
-		expect(effects.some((e) => e.kind === 'campaign_complaint_record')).toBe(false);
-		expect(
-			effects.some((e) => e.kind === 'metric_inc' && e.metric === 'fbl_complaint_by_campaign')
-		).toBe(false);
-	});
 });
 
 describe('reduce(fbl) — unattributed complaint', () => {

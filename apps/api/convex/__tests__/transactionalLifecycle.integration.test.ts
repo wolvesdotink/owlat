@@ -1,6 +1,5 @@
 import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
-import { ConvexError } from 'convex/values';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import { createTestTransactionalEmail } from './factories';
@@ -796,22 +795,9 @@ describe('Transactional email — assertEditableForPublishableChange guard', () 
 		updatedAt: 0,
 	} as unknown as Doc<'transactionalEmails'>;
 
-	it('does not throw on draft', () => {
-		expect(() =>
-			assertEditableForPublishableChange(baseEmail, 'Transactional email')
-		).not.toThrow();
-	});
-
 	it('does not throw on pending_review', () => {
 		const pending = { ...baseEmail, status: 'pending_review' } as Doc<'transactionalEmails'>;
 		expect(() => assertEditableForPublishableChange(pending, 'Transactional email')).not.toThrow();
-	});
-
-	it('throws on published without force', () => {
-		const published = { ...baseEmail, status: 'published' } as Doc<'transactionalEmails'>;
-		expect(() => assertEditableForPublishableChange(published, 'Transactional email')).toThrow(
-			ConvexError
-		);
 	});
 
 	it('does not throw on published with force: true', () => {

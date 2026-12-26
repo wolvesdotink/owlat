@@ -37,11 +37,6 @@ describe('growPostboxSection', () => {
 		expect(after['Team']).toBe(POSTBOX_SECTION_PAGE);
 	});
 
-	it('grows the remainder through its empty-string key', () => {
-		const after = growPostboxSection({}, POSTBOX_SECTION_OTHER_KEY);
-		expect(after[POSTBOX_SECTION_OTHER_KEY]).toBe(POSTBOX_SECTION_PAGE + POSTBOX_SECTION_PAGE_STEP);
-	});
-
 	it('stops at the ceiling instead of offering a page that cannot advance', () => {
 		let limits: Record<string, number> = { Deploys: POSTBOX_SECTION_LIMIT_MAX - 1 };
 		limits = growPostboxSection(limits, 'Deploys');

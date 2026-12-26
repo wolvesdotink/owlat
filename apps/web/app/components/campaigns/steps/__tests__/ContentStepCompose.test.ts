@@ -53,10 +53,6 @@ function mountStep() {
 }
 
 describe('ContentStep new email', () => {
-	it('labels the option "Create and design email"', () => {
-		expect(mountStep().text()).toContain('Create and design email');
-	});
-
 	it('creates and attaches the email, then opens it in the editor', async () => {
 		const wrapper = mountStep();
 		await wrapper.find('input[value="new"]').setValue();

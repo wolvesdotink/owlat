@@ -545,22 +545,6 @@ describe('markLabelRead', () => {
 		expect(await unreadOf(t, plain)).toHaveLength(plain.length);
 	});
 
-	it('skips snoozed labelled mail', async () => {
-		const t = convexTest(schema, modules);
-		const mailboxId = await seedPersonal(t);
-		const work = await seedLabel(t, mailboxId, 'work');
-		const [snoozed, plain] = await seedMessages(t, mailboxId, 'inbox', 2);
-		await setLabels(t, [snoozed!, plain!], [work]);
-		await t.run(async (ctx) => {
-			await ctx.db.patch(snoozed!, { snoozedUntil: Date.now() + 60 * 60 * 1000 });
-		});
-
-		const { batches } = await markLabelAllRead(t, mailboxId, work);
-
-		expect(batches.flat()).toEqual([plain]);
-		expect(await unreadOf(t, [snoozed!])).toEqual([snoozed]);
-	});
-
 	it("refuses a label from another mailbox, and a mailbox the caller can't read", async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedPersonal(t);

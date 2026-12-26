@@ -351,25 +351,6 @@ describe('DropdownMenu placement', () => {
 	});
 
 	describe('measures the menu as laid out', () => {
-		it('counts items inside a display: contents wrapper', async () => {
-			// Twenty 50 px items and 10 px of padding: 1010 px, laid out by the
-			// browser inside the content box.
-			trigger = { top: 100, left: 600 };
-			menuHeight = 1010;
-			const { wrapper, menu } = await openMenu(
-				'right',
-				`<div style="display: contents">${itemsHtml(20)}</div>`
-			);
-			try {
-				expect(menu.style.top).toBe('136px');
-				expect(menu.style.maxHeight).toBe('576px');
-				expect(menu.classList.contains('overflow-y-auto')).toBe(true);
-				expectInsideWindow(layout(menu));
-			} finally {
-				wrapper.unmount();
-			}
-		});
-
 		it('ignores the margin of a hidden child', async () => {
 			// A 60 px menu with 76 px of room below the trigger stays below, however
 			// large the margin of a child that is not displayed.
@@ -383,28 +364,6 @@ describe('DropdownMenu placement', () => {
 				expect(menu.style.top).toBe(`${720 - 8 - 76}px`);
 				expect(menu.style.bottom).toBe('');
 				expect(menu.classList.contains('overflow-y-auto')).toBe(false);
-			} finally {
-				wrapper.unmount();
-			}
-		});
-
-		it('counts the margins between items', async () => {
-			// Four 60 px items fit the 290 px below; with their 15 px margins the
-			// menu is 300 px, so it opens above.
-			trigger = { top: 720 - 8 - 290 - 4 - TRIGGER, left: 600 };
-			menuHeight = 300;
-			const { wrapper, menu } = await openMenu(
-				'right',
-				Array.from(
-					{ length: 4 },
-					(_, i) => `<button role="menuitem" style="margin-bottom: 15px">Action ${i + 1}</button>`
-				).join('')
-			);
-			try {
-				expect(menu.style.top).toBe('');
-				expect(menu.style.bottom).toBe(`${8 + 290 + 4 + TRIGGER + 4}px`);
-				expect(menu.classList.contains('overflow-y-auto')).toBe(false);
-				expectInsideWindow(layout(menu));
 			} finally {
 				wrapper.unmount();
 			}

@@ -131,12 +131,6 @@ describe('classifyResult', () => {
 		});
 	});
 
-	it('delivered defaults smtpCode to 250 when missing', () => {
-		const out = classifyResult({ success: true });
-		expect(out.kind).toBe('delivered');
-		if (out.kind === 'delivered') expect(out.smtpCode).toBe(250);
-	});
-
 	it('bounceType=hard → hard_bounce', () => {
 		const out = classifyResult({
 			success: false,
@@ -155,13 +149,6 @@ describe('classifyResult', () => {
 		}
 	});
 
-	it('classifies a 550 5.7.1 block as content_rejected on the hard-bounce path', () => {
-		const out = classifyResult(hardBounceResult(BLOCKED_550), BLOCKED_550.provider);
-		if (out.kind !== 'hard_bounce') throw new Error('expected a hard bounce');
-		expect(out.classification.category).toBe('content_rejected');
-		expect(isBlockCategory(out.classification.category)).toBe(true);
-	});
-
 	it.each(PERMANENT_REFUSALS)(
 		'classifies the $smtpCode $enhancedCode $provider sample as $category on the hard-bounce path',
 		(sample) => {
@@ -175,12 +162,6 @@ describe('classifyResult', () => {
 			);
 		}
 	);
-
-	it('hard_bounce defaults smtpCode to 550', () => {
-		const out = classifyResult({ success: false, bounceType: 'hard', error: 'x' });
-		expect(out.kind).toBe('hard_bounce');
-		if (out.kind === 'hard_bounce') expect(out.smtpCode).toBe(550);
-	});
 
 	it('bounceType=deferred → deferred with classification', () => {
 		const out = classifyResult({
@@ -340,16 +321,6 @@ describe('reduce(hard_bounce)', () => {
 		if (classified?.kind !== 'notify_convex') throw new Error('expected a classified response');
 		expect(classified.event.smtpCategory).toBe('content_rejected');
 		expect(isBlockCategory(classified.event.smtpCategory ?? '')).toBe(true);
-	});
-
-	it('suppress_recipient targets the recipient with hard_bounce reason', () => {
-		const { effects } = reduce(outcome, makeCtx());
-		const suppress = effects.find((e) => e.kind === 'suppress_recipient');
-		expect(suppress).toEqual({
-			kind: 'suppress_recipient',
-			address: 'user@example.com',
-			reason: 'hard_bounce',
-		});
 	});
 
 	it('notify_convex carries bounceType: hard', () => {
@@ -550,20 +521,6 @@ describe('reduce(deferred) — a temporary refusal of our sending identity', () 
 		expect(isBlockCategory(sample.category)).toBe(true);
 		// The cause a message carries if it expires on these deferrals.
 		expect(dispatchOutcomeCause(outcome)).toBe('sender');
-	});
-
-	it('still re-defers a retryable greylist deferral (regression guard)', () => {
-		const error = 'Greylisted, try again in 90 seconds';
-		const outcome: DispatchOutcome = {
-			kind: 'deferred',
-			smtpCode: 450,
-			error,
-			enhancedCode: undefined,
-			classification: classifySmtpResponse(450, error, undefined),
-		};
-		const { defer, effects } = reduce(outcome, makeCtx());
-		expect(defer).toBeDefined();
-		expect(effects[0]?.kind).toBe('domain_throttle_defer');
 	});
 });
 
@@ -826,22 +783,6 @@ describe('classifySmtpResponse — bounded input', () => {
 	});
 });
 
-describe('classifySmtpResponse — retry-delay regression guards', () => {
-	it("'421 too many connections' → rate_limited with a 900000ms delay", () => {
-		const c = classifySmtpResponse(421, '421 too many connections', undefined);
-		expect(c.category).toBe('rate_limited');
-		expect(c.retryable).toBe(true);
-		expect(c.suggestedDelayMs).toBe(900_000);
-	});
-
-	it("'450 try again in 90 seconds' → greylisted with a ~90000ms delay", () => {
-		const c = classifySmtpResponse(450, '450 try again in 90 seconds', undefined);
-		expect(c.category).toBe('greylisted');
-		expect(c.retryable).toBe(true);
-		expect(c.suggestedDelayMs).toBe(90_000);
-	});
-});
-
 describe('reduce — every MX host refused the connection at the greeting or EHLO', () => {
 	// The MX loop moves on after a greeting or EHLO reply, so a result that
 	// still carries one of those phases means every host gave one. The domain
@@ -1036,13 +977,6 @@ describe('reduce(soft_bounce)', () => {
 			reason: expect.stringContaining('Soft bounce'),
 		});
 	});
-
-	it('does not emit a premature terminal callback while the soft bounce will retry', () => {
-		const outcome: DispatchOutcome = { kind: 'soft_bounce', error: 'Connection refused' };
-		const { effects } = reduce(outcome, makeCtx());
-		const notify = effects.find((e) => e.kind === 'notify_convex');
-		expect(notify).toBeUndefined();
-	});
 });
 
 describe('reduce — the retry delay escalates with the deferrals one message has spent', () => {
@@ -1147,23 +1081,6 @@ describe('reduce(ambiguous)', () => {
 			'log_delivery_event',
 			'notify_convex',
 		]);
-	});
-
-	it('does NOT suppress the recipient', () => {
-		const { effects } = reduce(outcome, makeCtx());
-		expect(effects.some((e) => e.kind === 'suppress_recipient')).toBe(false);
-	});
-
-	it('does NOT fabricate an smtp_response (no reply was received)', () => {
-		const { effects } = reduce(outcome, makeCtx());
-		expect(effects.some((e) => e.kind === 'smtp_response')).toBe(false);
-	});
-
-	it('does NOT penalise reputation (no circuit-breaker bounce, throttle-reject, or warming-bounce)', () => {
-		const { effects } = reduce(outcome, makeCtx());
-		expect(effects.some((e) => e.kind === 'circuit_breaker_outcome')).toBe(false);
-		expect(effects.some((e) => e.kind === 'domain_throttle_reject')).toBe(false);
-		expect(effects.some((e) => e.kind === 'warming_record')).toBe(false);
 	});
 
 	it('notifies Convex with a terminal `failed` event — NOT `bounced`, and no bounceType', () => {

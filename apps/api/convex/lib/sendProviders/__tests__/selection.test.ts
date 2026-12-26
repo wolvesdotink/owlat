@@ -77,13 +77,6 @@ describe('resolveRoute — Mandrill under every strategy', () => {
 		};
 	}
 
-	it('single: the first enabled entry may be Mandrill', () => {
-		expect(resolveRoute(routeWith('single'))).toMatchObject({
-			providerType: 'mandrill',
-			source: 'org_config',
-		});
-	});
-
 	it('priority_failover: Mandrill leads, and health can fail over TO and FROM it', () => {
 		const config = routeWith('priority_failover');
 		expect(resolveRoute(config)).toMatchObject({ providerType: 'mandrill' });
@@ -100,46 +93,6 @@ describe('resolveRoute — Mandrill under every strategy', () => {
 		];
 		expect(
 			resolveRoute({ ...config, providers: [...config.providers].reverse() }, mtaDown)
-		).toMatchObject({ providerType: 'mandrill' });
-	});
-
-	it('workload_split: Mandrill takes its weighted share of the draws', () => {
-		const config = routeWith('workload_split');
-		const seen = new Set<string>();
-		for (let draw = 0; draw < 100; draw += 1) {
-			const resolved = resolveRoute(config);
-			expect(resolved).not.toBeNull();
-			seen.add(resolved!.providerType);
-		}
-		// Both arms appear over 100 even draws; a kind the split could not select
-		// would leave the set at exactly one member.
-		expect([...seen].sort()).toEqual(['mandrill', 'mta']);
-	});
-
-	it('adaptive_mix: Mandrill is the REFERENCE arm the share splits against', () => {
-		const config = routeWith('adaptive_mix');
-		// s = 0 is the migration's starting position: the whole cell goes to
-		// the account the deployment arrived with.
-		expect(
-			resolveRoute(config, undefined, () => true, undefined, {
-				kind: 'decide',
-				input: { cell: { ownShare: 0, mixVersion: 1 }, recipient: { contactId: 'c1' } },
-			})
-		).toMatchObject({ providerType: 'mandrill', source: 'org_config' });
-		// …and s = 1 is the end of it, with the own MTA carrying everything.
-		expect(
-			resolveRoute(config, undefined, () => true, undefined, {
-				kind: 'decide',
-				input: { cell: { ownShare: 1, mixVersion: 1 }, recipient: { contactId: 'c1' } },
-			})
-		).toMatchObject({ providerType: 'mta' });
-		// A RECORDED arm replays onto the same transport, which is what makes the
-		// enqueue-time assignment row and the dispatch-time route agree.
-		expect(
-			resolveRoute(config, undefined, () => true, undefined, {
-				kind: 'assigned',
-				arm: 'reference',
-			})
 		).toMatchObject({ providerType: 'mandrill' });
 	});
 

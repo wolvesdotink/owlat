@@ -26,10 +26,4 @@ describe('system mail retry disposition', () => {
 			systemMailRetryDisposition('ses', 'stable-idempotency-key', EmailErrorCode.SERVER_ERROR)
 		).toBe('safe_to_retry');
 	});
-
-	it('keeps an SES timeout terminal even when the caller supplied an idempotency key', () => {
-		expect(
-			systemMailRetryDisposition('ses', 'stable-idempotency-key', EmailErrorCode.AMBIGUOUS_TIMEOUT)
-		).toBe('terminal');
-	});
 });

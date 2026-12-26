@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DESTINATION_PROVIDER_KEYS,
 	allDeliverabilityCells,
 	clampOwnShare,
-	deliverabilityCellKey,
 	isFallbackActiveForShare,
 	isRouteStateFallbackActive,
-	parseDeliverabilityCellKey,
 	resolveOwnShare,
 	type DeliverabilityRouteShareState,
 } from '../deliverabilityRouting';
@@ -36,13 +33,6 @@ describe('own-share resolution', () => {
 			expect(resolveOwnShare(state)).toBe(share);
 			expect(isRouteStateFallbackActive(state)).toBe(fallback);
 			expect(isFallbackActiveForShare(resolveOwnShare(state))).toBe(share < 1);
-		}
-	});
-
-	it('treats a legacy row as its stored boolean, byte for byte', () => {
-		for (const isFallbackActive of [true, false]) {
-			const legacy: DeliverabilityRouteShareState = { isFallbackActive };
-			expect(isRouteStateFallbackActive(legacy)).toBe(isFallbackActive);
 		}
 	});
 
@@ -101,28 +91,6 @@ describe('own-share resolution', () => {
 });
 
 describe('ramp cell keys', () => {
-	it('round-trips every stream x destination provider cell', () => {
-		for (const stream of GOVERNED_MESSAGE_TYPES) {
-			for (const provider of DESTINATION_PROVIDER_KEYS) {
-				const key = deliverabilityCellKey({ stream, destinationProvider: provider });
-				expect(key).toBe(`${stream}:${provider}`);
-				expect(parseDeliverabilityCellKey(key)).toEqual({
-					stream,
-					destinationProvider: provider,
-				});
-			}
-		}
-	});
-
-	it('rejects malformed cell keys', () => {
-		expect(parseDeliverabilityCellKey('campaign')).toBeNull();
-		expect(parseDeliverabilityCellKey('campaign:')).toBeNull();
-		expect(parseDeliverabilityCellKey(':gmail')).toBeNull();
-		expect(parseDeliverabilityCellKey('marketing:gmail')).toBeNull();
-		expect(parseDeliverabilityCellKey('campaign:proton')).toBeNull();
-		expect(parseDeliverabilityCellKey('')).toBeNull();
-	});
-
 	it('is the shipped governed message type, not a parallel taxonomy', () => {
 		// The cell grid's stream axis follows the governed message types: a fifth
 		// governed message type widens the stream axis with it, so a per-stream

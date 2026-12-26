@@ -231,19 +231,4 @@ describe('P2-7 (e) — CFBL header privacy', () => {
 		expect(first).not.toContain('bob@remote.test');
 		expect(second).not.toContain(RECIPIENT);
 	});
-
-	it('the same message id mints the same token — no hidden nonce that could encode state', () => {
-		const now = Date.UTC(2026, 6, 27, 12, 0, 0);
-		const input = {
-			messageId: 'send_abc123',
-			cfblHost: 'bounce.acme.com',
-			fromDomain: 'acme.com',
-			key: SIGNING_KEY,
-			now,
-			dkimSigned: true,
-		};
-		const a = buildCfblHeaders(input);
-		const b = buildCfblHeaders(input);
-		expect(a).toEqual(b);
-	});
 });

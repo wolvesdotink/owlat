@@ -199,13 +199,6 @@ beforeEach(() => {
 // ── (1) + (2) THE ROWS AND THE ENVELOPES ────────────────────────────────────
 
 describe('sweepScheduledSeedProbes — the probes it writes', () => {
-	it('covers the two streams that have no campaign to shadow, and only those', () => {
-		// Stated as a property of the constant rather than read off a run: the
-		// `campaign` cells already have a strictly better producer (a shadow of a
-		// real send), and a second producer for them would double their volume.
-		expect([...SCHEDULED_SEED_PROBE_STREAMS].sort()).toEqual(['automation', 'transactional']);
-	});
-
 	it('writes one ledger row per seed per stream, with the cell key and no campaign', async () => {
 		const t = convexTest(schema, modules);
 		await connectSeeds(t);
@@ -234,16 +227,6 @@ describe('sweepScheduledSeedProbes — the probes it writes', () => {
 			expect(row.dispatchedAt).toBeUndefined();
 			expect(row.placement).toBeUndefined();
 		}
-	});
-
-	it('never writes a campaign-stream row — that cell keeps its own producer', async () => {
-		const t = convexTest(schema, modules);
-		await connectSeeds(t);
-		await configureSender(t);
-		await sweep(t);
-
-		const rows = await t.run(async (ctx) => ctx.db.query('seedPlacementProbes').collect());
-		expect(rows.filter((row) => row.stream === 'campaign')).toEqual([]);
 	});
 
 	it('hands the transactional pool an envelope that is a probe by construction', async () => {

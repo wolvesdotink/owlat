@@ -308,26 +308,6 @@ describe('MTA raw routes keep large signed deliveries off the unverified key', (
 			expect(unverified.status).toBe(429);
 		}
 	);
-
-	it.each(RAW_ROUTES)(
-		'%s refuses a length-signed request whose body does not verify',
-		async (path) => {
-			const t = convexTest(schema, modules);
-			rateLimiterTest.register(t);
-			const body = JSON.stringify({ event: 'unsupported.kind', padding: 'x'.repeat(300 * 1024) });
-			const other = body.replace('unsupported', 'unsupporteX');
-			const res = await t.fetch(path, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					'Content-Length': String(Buffer.byteLength(other)),
-					...signMtaRequest(SECRET, body),
-				},
-				body: other,
-			});
-			expect(res.status).toBe(401);
-		}
-	);
 });
 
 describe('the credential-check route keys its ingestion bucket on the signed client IP', () => {

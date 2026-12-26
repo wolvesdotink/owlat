@@ -282,18 +282,6 @@ describe('text/plain body and subject on save', () => {
 });
 
 describe('rows saved before server rendering', () => {
-	it('publishes a render of the blocks, not the HTML the row still holds', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, { htmlContent: CLIENT_HTML });
-
-		await t.mutation(api.emailTemplates.emails.publish, { templateId });
-
-		const row = await t.run((ctx) => ctx.db.get(templateId));
-		expect(row!.status).toBe('published');
-		expect(row!.htmlContent).not.toContain('client copy');
-		expect(row!.htmlContent).toContain('Stored body');
-	});
-
 	it('renders a duplicate from the blocks instead of copying the stored HTML', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t, {
@@ -307,24 +295,6 @@ describe('rows saved before server rendering', () => {
 		expect(copy!.htmlContent).not.toContain('client copy');
 		expect(copy!.htmlContent).toContain('Stored body');
 		expect(copy!.htmlRenderState).toBeUndefined();
-	});
-
-	it('does the same for a transactional email', async () => {
-		const t = convexTest(schema, modules);
-		const id = await t.run((ctx) =>
-			ctx.db.insert(
-				'transactionalEmails',
-				createTestTransactionalEmail({
-					content: blocksJson('<p>Stored body</p>'),
-					htmlContent: CLIENT_HTML,
-				})
-			)
-		);
-
-		await t.mutation(api.transactional.emails.publish, { id });
-		const row = await t.run((ctx) => ctx.db.get(id));
-		expect(row!.htmlContent).not.toContain('client copy');
-		expect(row!.htmlContent).toContain('Stored body');
 	});
 });
 

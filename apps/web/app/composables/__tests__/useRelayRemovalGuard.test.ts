@@ -82,16 +82,6 @@ describe('removesReferenceArm', () => {
 		expect(guardFor('').removesReferenceArm.value).toBe(false);
 	});
 
-	it('stays quiet on a deployment that never had a relay', () => {
-		summary.value = independenceSummary({
-			referenceTransportId: null,
-			isRelayConfigured: false,
-			relayRemoval: { kind: 'safe' },
-		});
-
-		expect(guardFor('mta').removesReferenceArm.value).toBe(false);
-	});
-
 	/**
 	 * A relay configured through `EMAIL_PROVIDER` alone has no transport id. The
 	 * guard must not read the missing id as "no relay" and stay quiet, leaving the

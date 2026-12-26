@@ -261,17 +261,6 @@ describe('sesAdapter.parseEvent', () => {
 		expect(event).toMatchObject({ kind: 'email.bounced', bounceType: 'soft' });
 	});
 
-	it('maps a Complaint to email.complained by provider message id', () => {
-		const event = sesAdapter.parseEvent(
-			notification({
-				notificationType: 'Complaint',
-				mail: { messageId: 'ses-msg-3' },
-				complaint: { complainedRecipients: [{ emailAddress: 'a@b.com' }] },
-			})
-		);
-		expect(event).toMatchObject({ kind: 'email.complained', providerMessageId: 'ses-msg-3' });
-	});
-
 	it('carries the complainer beside the message id when SES names exactly one', () => {
 		const event = sesAdapter.parseEvent(
 			notification({
@@ -312,13 +301,6 @@ describe('sesAdapter.parseEvent', () => {
 			})
 		);
 		expect(event).toMatchObject({ kind: 'email.complained', recipient: 'redacted@b.com' });
-	});
-
-	it('maps a Delivery to email.delivered', () => {
-		const event = sesAdapter.parseEvent(
-			notification({ notificationType: 'Delivery', mail: { messageId: 'ses-msg-4' }, delivery: {} })
-		);
-		expect(event).toMatchObject({ kind: 'email.delivered', providerMessageId: 'ses-msg-4' });
 	});
 
 	it('accepts the Configuration-Set `eventType` alias', () => {

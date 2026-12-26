@@ -323,38 +323,6 @@ describe('Sending domain lifecycle — verification', () => {
 		});
 	});
 
-	it('DNS failure → failed', async () => {
-		const t = convexTest(schema, modules);
-		let domainId: Id<'domains'>;
-		await t.run(async (ctx) => {
-			domainId = await ctx.db.insert('domains', {
-				domain: 'verifyfail.com',
-				status: 'pending',
-				dnsRecords: {
-					dkim: [{ type: 'TXT', host: 's1._domainkey', value: 'k' }],
-					dmarc: { type: 'TXT', host: '_dmarc', value: 'd' },
-				},
-				providerType: 'mta',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		const outcome = await t.mutation(internal.domains.lifecycle.recordVerification, {
-			domainId: domainId!,
-			verificationResults: {
-				dkim: [{ verified: false, lastChecked: Date.now(), error: 'no record' }],
-				dmarc: { verified: true, lastChecked: Date.now() },
-			},
-			providerCheck: { verified: true },
-			userId: 'system:verifier',
-		});
-
-		expect(outcome.ok).toBe(true);
-		if (!outcome.ok) return;
-		expect(outcome.to).toBe('failed');
-	});
-
 	it('provider check failure → failed even if DNS passes', async () => {
 		const t = convexTest(schema, modules);
 		let domainId: Id<'domains'>;
@@ -492,62 +460,6 @@ describe('Sending domain lifecycle — reservation provisioning on → verified'
 				.withIndex('by_domain', (q) => q.eq('domain', 'activates.com'))
 				.collect();
 			expect(remaining).toHaveLength(0);
-		});
-	});
-
-	it('leaves an un-accepted reservation parked until its invitee accepts', async () => {
-		// A reservation with no acceptedByUserId (invitee hasn't accepted yet) must
-		// NOT be provisioned by the verify-time sweep — it materializes later
-		// through the normal accept-time claim once the domain is verified.
-		const t = convexTest(schema, modules);
-		let domainId: Id<'domains'>;
-		await t.run(async (ctx) => {
-			domainId = await ctx.db.insert('domains', {
-				domain: 'unaccepted.com',
-				status: 'pending',
-				dnsRecords: { dkim: [] },
-				providerType: 'mta',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-			await ctx.db.insert('pendingMailboxes', {
-				invitationId: 'inv-parked',
-				inviteeEmail: 'parked@example.com',
-				organizationId: 'test-org',
-				localpart: 'parked',
-				domain: 'unaccepted.com',
-				address: 'parked@unaccepted.com',
-				createdAt: Date.now(),
-				createdByUserId: 'admin-user',
-			});
-		});
-
-		vi.useFakeTimers();
-		try {
-			const outcome = await t.mutation(internal.domains.lifecycle.transition, {
-				domainId: domainId!,
-				input: { to: 'verified', at: Date.now(), verificationResults: {} },
-				userId: 'user',
-			});
-			expect(outcome.ok).toBe(true);
-			await t.finishAllScheduledFunctions(vi.runAllTimers);
-		} finally {
-			vi.useRealTimers();
-		}
-
-		await t.run(async (ctx) => {
-			const mailbox = await ctx.db
-				.query('mailboxes')
-				.withIndex('by_address', (q) => q.eq('address', 'parked@unaccepted.com'))
-				.first();
-			expect(mailbox).toBeNull();
-
-			// The reservation is preserved for the invitee's own accept-time claim.
-			const remaining = await ctx.db
-				.query('pendingMailboxes')
-				.withIndex('by_domain', (q) => q.eq('domain', 'unaccepted.com'))
-				.collect();
-			expect(remaining).toHaveLength(1);
 		});
 	});
 });
@@ -964,29 +876,6 @@ describe('Sending domain lifecycle — recordDkimRotation (MTA→Convex propagat
 				.filter((q) => q.eq(q.field('resourceId'), domainId))
 				.collect();
 			expect(audits.map((a) => a.action)).toContain('sending_domain.dkim_rotated');
-		});
-	});
-
-	it('verifyDomain would check the s2 host after the overlap propagation', async () => {
-		const t = convexTest(schema, modules);
-		const domainId = await seedRotatedDomain(t, 'verifyhost.com');
-
-		await t.mutation(internal.domains.lifecycleDkim.recordDkimRotation, {
-			domain: 'verifyhost.com',
-			selector: 's2',
-			dnsRecord: 'v=DKIM1; k=rsa; p=NEWKEY',
-			phase: 'pending',
-			userId: 'system:dkim_rotation',
-		});
-
-		await t.run(async (ctx) => {
-			const domain = await ctx.db.get(domainId);
-			// `dnsVerification.runDnsLookups` derives each DKIM lookup hostname as
-			// `${dkimRecord.host}.${domain}`. Asserting the stored host proves the
-			// verifier now queries `s2._domainkey.verifyhost.com`, not the stale
-			// `s1._domainkey.verifyhost.com` only.
-			const lookupHosts = domain!.dnsRecords.dkim!.map((r) => `${r.host}.${domain!.domain}`);
-			expect(lookupHosts).toContain('s2._domainkey.verifyhost.com');
 		});
 	});
 

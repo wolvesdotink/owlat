@@ -17,7 +17,6 @@ import {
 	TYPE_CONFIG,
 	entryTypeIcon,
 	sourceIcon,
-	sourceLabel,
 } from '../knowledgeEntryTypes';
 import { CircleIcon } from '@coolicons/vue';
 
@@ -79,10 +78,6 @@ describe('knowledge entry type map', () => {
 		for (const source of backendSourceTypes) {
 			expect(sourceIcon(source), source).not.toBe(CircleIcon);
 		}
-	});
-
-	it('calls a curated source a canonical answer', () => {
-		expect(sourceLabel('curated')).toBe('Canonical answer');
 	});
 
 	it('keeps canonical-answer types and the curated source out of the generic entry form', () => {

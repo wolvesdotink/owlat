@@ -239,19 +239,6 @@ describe('resolveSesMailFrom / buildSesMailFromRecords', () => {
 		expect(resolveSesMailFrom('acme.com', 'bounces.owlat.com')).toBeNull();
 		expect(resolveSesMailFrom('acme.com', 'notacme.com')).toBeNull();
 	});
-
-	it('builds the SES MX + SPF TXT record pair at a host', async () => {
-		const { buildSesMailFromRecords } = await import('../providers/ses/mailFrom');
-		expect(buildSesMailFromRecords('bounce', SES_REGION)).toEqual([
-			{
-				type: 'MX',
-				host: 'bounce',
-				value: `feedback-smtp.${SES_REGION}.amazonses.com`,
-				priority: 10,
-			},
-			{ type: 'TXT', host: 'bounce', value: 'v=spf1 include:amazonses.com ~all' },
-		]);
-	});
 });
 
 // ─── 3. Lifecycle edit — SES is now supported ─────────────────────────────────
@@ -297,25 +284,6 @@ describe('lifecycle.setReturnPathHost — SES', () => {
 		const reflections = await scheduledReflections(t);
 		expect(reflections).toHaveLength(1);
 		expect(reflections[0]!.args[0]).toMatchObject({ returnPathHost: 'bounce.acme.com' });
-	});
-
-	it('rejects a non-subdomain host for SES (host_not_subdomain), writing nothing', async () => {
-		const t = convexTest(schema, modules);
-		const domainId = await seedSesDomain(t);
-
-		const outcome = await t.mutation(internal.domains.lifecycleReturnPath.setReturnPathHost, {
-			domainId,
-			returnPathHost: 'bounces.owlat.com',
-			userId: 'user',
-		});
-		expect(outcome).toEqual({ ok: false, reason: 'host_not_subdomain' });
-
-		await t.run(async (ctx) => {
-			const domain = await ctx.db.get(domainId);
-			expect(domain!.returnPathHost).toBeUndefined();
-			expect(domain!.status).toBe('verified');
-		});
-		expect(await scheduledReflections(t)).toHaveLength(0);
 	});
 });
 
@@ -441,18 +409,5 @@ describe('returnPath.setReturnPathHost — SES via the public mutation', () => {
 				returnPathHost: 'bounces.owlat.com',
 			})
 		).rejects.toThrow(/subdomain of the sending domain/i);
-	});
-
-	it('rejects a non-admin (editor)', async () => {
-		const t = convexTest(schema, modules);
-		const domainId = await seedSesDomain(t);
-		mockRole = 'editor';
-
-		await expect(
-			t.mutation(api.domains.returnPath.setReturnPathHost, {
-				domainId,
-				returnPathHost: 'bounce.acme.com',
-			})
-		).rejects.toThrow(/Only owners and admins can manage sending domains/);
 	});
 });

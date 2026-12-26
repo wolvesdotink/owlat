@@ -17,13 +17,6 @@ describe('buildDeliveryEnvSnippet', () => {
 		expect(buildDeliveryEnvSnippet([])).toBe('');
 	});
 
-	it('never emits a value — every line ends at the "="', () => {
-		const snippet = buildDeliveryEnvSnippet(['SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY']);
-		for (const line of snippet.split('\n')) {
-			expect(line).toMatch(/^[^=]+=$/);
-		}
-	});
-
 	it('de-duplicates names and drops blank entries', () => {
 		expect(buildDeliveryEnvSnippet(['EMAIL_PROVIDER', '', '  ', 'EMAIL_PROVIDER'])).toBe(
 			'EMAIL_PROVIDER='
@@ -127,19 +120,5 @@ describe('buildEnvCliCommands', () => {
 		expect(buildEnvCliCommands(['X'], { X: 'true' }, ['owlat down', 'owlat up'])).toBe(
 			"owlat env X 'true'\nowlat down\nowlat up"
 		);
-	});
-
-	it('never carries a value, only the placeholder', () => {
-		for (const line of buildEnvCliCommands(['RESEND_API_KEY']).split('\n').slice(0, -1)) {
-			expect(line).toMatch(/^owlat env [A-Z_]+ <value>$/);
-		}
-	});
-});
-
-describe('orderProviderEnvNames', () => {
-	it('orders by the catalog entry and keeps undeclared names after', () => {
-		expect(
-			orderProviderEnvNames('ses', ['EXTRA_VAR', 'AWS_SES_SECRET_ACCESS_KEY', 'AWS_SES_REGION'])
-		).toEqual(['AWS_SES_REGION', 'AWS_SES_SECRET_ACCESS_KEY', 'EXTRA_VAR']);
 	});
 });

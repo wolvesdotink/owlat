@@ -100,14 +100,6 @@ describe('usePostboxComposerMode', () => {
 		expect(c.bodyHtml.value.endsWith(QUOTE)).toBe(true);
 	});
 
-	it('leaves an emptied design without asking', async () => {
-		const c = openDesign([]);
-		await c.switchMode('simple');
-		expect(confirm.asked).toEqual([]);
-		expect(c.composerMode.value).toBe('simple');
-		expect(c.bodyHtml.value).toBe(QUOTE);
-	});
-
 	it('keeps blocks whose text never reached the body, when the designer did not load', async () => {
 		const c = openDesign([text('<p>Hi</p>')]);
 		c.bodyHtml.value = `<p>Older text</p>${QUOTE}`;

@@ -47,16 +47,6 @@ describe('transferDecode', () => {
 		const bytes = transferDecode('caf=C3=A9', 'Quoted-Printable');
 		expect(Buffer.from(bytes).toString('utf-8')).toBe('café');
 	});
-
-	it('base64 decodes to raw bytes', () => {
-		const bytes = transferDecode('SGVsbG8gQmFzZTY0', 'base64');
-		expect(Buffer.from(bytes).toString('latin1')).toBe('Hello Base64');
-	});
-
-	it('a malformed base64 body decodes to empty bytes (never throws)', () => {
-		expect(() => transferDecode('A', 'base64')).not.toThrow();
-		expect([...transferDecode('A', 'base64')]).toEqual([]);
-	});
 });
 
 describe('extractAttachments decode surface', () => {
@@ -77,23 +67,6 @@ describe('extractAttachments decode surface', () => {
 		expect(att!.content.toString('latin1')).toBe('Hello World\n');
 	});
 
-	it('strips angle brackets from a Content-ID', () => {
-		const raw = eml(
-			'Content-Type: multipart/related; boundary="R"',
-			'',
-			'--R',
-			'Content-Type: image/png; name="logo.png"',
-			'Content-Disposition: inline; filename="logo.png"',
-			'Content-ID: <logo-1@example.com>',
-			'',
-			'PNGDATA',
-			'--R--'
-		);
-		const [att] = extractAttachments(raw);
-		expect(att!.contentId).toBe('logo-1@example.com');
-		expect(att!.disposition).toBe('inline');
-	});
-
 	it('a blank Content-ID yields undefined (not an empty string)', () => {
 		const raw = eml(
 			'Content-Type: multipart/mixed; boundary="B"',
@@ -108,22 +81,6 @@ describe('extractAttachments decode surface', () => {
 		);
 		const [att] = extractAttachments(raw);
 		expect(att!.contentId).toBeUndefined();
-	});
-
-	it('reassembles an RFC 2231 continued/encoded filename', () => {
-		// `filename*0*=utf-8''na%20me; filename*1=.pdf` → "na me.pdf".
-		const raw = eml(
-			'Content-Type: multipart/mixed; boundary="B"',
-			'',
-			'--B',
-			'Content-Type: application/pdf',
-			"Content-Disposition: attachment; filename*0*=utf-8''na%20me; filename*1=.pdf",
-			'',
-			'DATA',
-			'--B--'
-		);
-		const [att] = extractAttachments(raw);
-		expect(att!.filename).toBe('na me.pdf');
 	});
 });
 

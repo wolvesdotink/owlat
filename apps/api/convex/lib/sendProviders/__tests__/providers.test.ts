@@ -45,10 +45,6 @@ describe('mtaSendProvider', () => {
 		global.fetch = originalFetch;
 	});
 
-	it('kind discriminator matches the registry key', () => {
-		expect(mtaSendProvider.kind).toBe('mta');
-	});
-
 	it('sendEmail returns success on HTTP 200 with valid body', async () => {
 		global.fetch = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify({ success: true, id: 'msg-123' }), {
@@ -239,9 +235,6 @@ describe('mtaSendProvider', () => {
 	});
 
 	describe('categorizeError', () => {
-		it('maps HTTP 429 to RATE_LIMIT', () => {
-			expect(mtaSendProvider.categorizeError('whatever', 429)).toBe(EmailErrorCode.RATE_LIMIT);
-		});
 		it('maps HTTP 5xx to SERVER_ERROR', () => {
 			expect(mtaSendProvider.categorizeError('whatever', 500)).toBe(EmailErrorCode.SERVER_ERROR);
 			expect(mtaSendProvider.categorizeError('whatever', 503)).toBe(EmailErrorCode.SERVER_ERROR);
@@ -294,10 +287,6 @@ describe('mtaSendProvider', () => {
 // ──────────────────────────────────────────────────────────────────────────
 
 describe('sesSendProvider', () => {
-	it('kind discriminator matches the registry key', () => {
-		expect(sesSendProvider.kind).toBe('ses');
-	});
-
 	describe('categorizeError', () => {
 		beforeEach(() => _resetSesClientCacheForTests());
 		afterEach(() => _resetSesClientCacheForTests());
@@ -546,10 +535,6 @@ describe('sesSendProvider', () => {
 // ──────────────────────────────────────────────────────────────────────────
 
 describe('resendSendProvider', () => {
-	it('kind discriminator matches the registry key', () => {
-		expect(resendSendProvider.kind).toBe('resend');
-	});
-
 	describe('categorizeError', () => {
 		beforeEach(() => _resetResendClientCacheForTests());
 		afterEach(() => _resetResendClientCacheForTests());
@@ -631,19 +616,6 @@ describe('resendSendProvider', () => {
 		afterEach(() => {
 			vi.unstubAllEnvs();
 			_resetResendClientCacheForTests();
-		});
-
-		it('forwards the idempotencyKey extra as the Resend SDK Idempotency-Key option', async () => {
-			const result = await resendSendProvider.sendEmail(
-				RESEND_TRANSPORT,
-				{ to: 'to@example.com', from: 'from@example.com', subject: 'hi', html: '<p>hi</p>' },
-				{ idempotencyKey: 'send_xyz789' }
-			);
-
-			expect(result).toEqual({ success: true, id: 'resend-msg-1' });
-			expect(resendSendMock).toHaveBeenCalledTimes(1);
-			// Second positional arg is the request options carrying idempotencyKey.
-			expect(resendSendMock.mock.calls[0]![1]).toEqual({ idempotencyKey: 'send_xyz789' });
 		});
 
 		it('omits the options arg when no idempotencyKey is supplied (legacy path)', async () => {

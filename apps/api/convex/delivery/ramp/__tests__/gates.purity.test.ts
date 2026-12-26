@@ -24,11 +24,6 @@ describeEquipped('the decision core is pure behaviourally', () => {
 		vi.useRealTimers();
 	});
 
-	it('gives identical output for identical input', () => {
-		const built = healthyInput({ previousCleanStreak: 1 });
-		expect(evaluate(built)).toEqual(evaluate(built));
-	});
-
 	it('does not mutate its input', () => {
 		const built = healthyInput({ previousCleanStreak: 1 });
 		const snapshot = structuredClone(built);

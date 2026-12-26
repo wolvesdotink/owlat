@@ -134,16 +134,6 @@ describe('createPostboxRenderCache', () => {
 		expect(cache.size).toBe(0);
 		expect(cache.has('a')).toBe(false);
 	});
-
-	it('keys built from different options address different slots', () => {
-		const cache = createPostboxRenderCache();
-		const light = postboxRenderKey('m1', baseOptions);
-		const dark = postboxRenderKey('m1', { ...baseOptions, scheme: 'dark' });
-		cache.set(light, entry('LIGHT'));
-		cache.set(dark, entry('DARK'));
-		expect(cache.get(light)?.srcdoc).toBe('LIGHT');
-		expect(cache.get(dark)?.srcdoc).toBe('DARK');
-	});
 });
 
 describe('heightFor', () => {

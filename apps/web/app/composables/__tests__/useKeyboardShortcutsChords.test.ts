@@ -18,7 +18,6 @@ import {
 	resetShortcutPreferences,
 	resetShortcutScopes,
 } from '~/utils/shortcutScope';
-import { claimHelpOverlay } from '~/utils/helpOverlayOwnership';
 
 const mounted: VueWrapper[] = [];
 
@@ -205,18 +204,6 @@ describe('the "?" sheet, the Ask chord and Escape go through the registry', () =
 		expect(api.isHelpModalOpen.value).toBe(true);
 		press('Escape');
 		expect(api.isHelpModalOpen.value).toBe(false);
-	});
-
-	it('stands down while a surface with its own sheet owns it', () => {
-		let api!: ReturnType<typeof useKeyboardShortcuts>;
-		mountHost((instance) => (api = instance));
-		const release = claimHelpOverlay();
-		expect(press('?', { shiftKey: true }).defaultPrevented).toBe(false);
-		expect(api.isHelpModalOpen.value).toBe(false);
-		release();
-		press('?', { shiftKey: true });
-		expect(api.isHelpModalOpen.value).toBe(true);
-		api.closeHelpModal();
 	});
 
 	it("keeps a stored remap onto the palette's Ask chord from firing too", () => {

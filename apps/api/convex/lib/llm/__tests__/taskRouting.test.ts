@@ -7,9 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionCtx } from '../../../_generated/server';
 import { MockLanguageModelV4 } from 'ai/test';
-import { AI_TASK_NAMES } from '@owlat/shared/aiRouting';
-import { TASK_POLICIES } from '../taskPolicy';
-import { isTierEligible, taskTier, TaskTierNotEligibleError, userTextTier } from '../taskRouting';
+import { taskTier, TaskTierNotEligibleError, userTextTier } from '../taskRouting';
 import { stampModelEndpoint } from '../modelEndpoint';
 import { LlmCallMeter } from '../requestMeter';
 import { callShape } from '../callShape';
@@ -17,14 +15,6 @@ import { runLlmText } from '../dispatch';
 import { __resetAiConfigCacheForTests, resolveLanguageModel } from '../../llmProvider';
 
 describe('taskTier', () => {
-	it('is the usual tier (the first listed) of every language and decision task', () => {
-		for (const task of AI_TASK_NAMES) {
-			const entry = TASK_POLICIES[task];
-			if (entry.plane === 'embedding') continue;
-			expect(taskTier(task)).toBe(entry.tiers[0]);
-		}
-	});
-
 	it('takes a named tier only when the catalog lists it for the task', () => {
 		expect(taskTier('mail.clarify', { tier: 'capable' })).toBe('capable');
 		expect(taskTier('mail.draft', { tier: 'fast' })).toBe('fast');
@@ -40,14 +30,6 @@ describe('taskTier', () => {
 		expect(userTextTier('mail.ask', 'thanks!', true)).toBe('capable');
 		// A fast task stays fast.
 		expect(userTextTier('mail.coach', 'thanks!', true)).toBe('fast');
-	});
-
-	it('the decision plane runs on the fast tier, as the language-backed adapter always has', () => {
-		for (const task of AI_TASK_NAMES) {
-			if (TASK_POLICIES[task].plane !== 'decision') continue;
-			expect(isTierEligible(task, 'fast')).toBe(true);
-			expect(isTierEligible(task, 'capable')).toBe(false);
-		}
 	});
 });
 

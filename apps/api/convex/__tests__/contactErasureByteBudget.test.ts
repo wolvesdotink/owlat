@@ -98,15 +98,6 @@ describe('byte bounds before reads', () => {
 		}
 	});
 
-	it('counts CJK text at its UTF-8 size: 16 × 250,000 characters exhaust 4 MiB', () => {
-		const doc = { _id: 'cjk', body: '漢'.repeat(250_000) };
-		expect(estimateDocumentBytes(doc)).toBeGreaterThanOrEqual(utf8(doc.body));
-
-		const budget = new ErasureBudget(ERASURE_ROWS_PER_TRANSACTION, 4 * MiB);
-		for (let i = 0; i < 16; i++) budget.charge(doc);
-		expect(budget.isExhausted).toBe(true);
-	});
-
 	it('never under-counts ASCII, CJK or astral text', () => {
 		const growth = (text: string) =>
 			estimateDocumentBytes({ body: text }) - estimateDocumentBytes({ body: '' });

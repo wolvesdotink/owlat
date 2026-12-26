@@ -332,25 +332,4 @@ describe('two transports of the same kind', () => {
 			},
 		]);
 	});
-
-	it('attributes each plugin instance to its own transport id and one shared kind', async () => {
-		// Health and measurement stay keyed by KIND (one row per kind, instances
-		// share it), while the dispatch result names the instance — the same split
-		// the core kinds above have.
-		const primary = await sendProviderDispatch(fakeDispatchCtx(), SENDBIRD_KIND, params);
-		const eu = await sendProviderDispatch(
-			fakeDispatchCtx(),
-			namedSendTransportId(SENDBIRD_KIND, 'eu'),
-			params
-		);
-
-		expect([primary, eu].map((dispatched) => dispatched.providerType)).toEqual([
-			'plugin.mail-pack.sendbird',
-			'plugin.mail-pack.sendbird',
-		]);
-		expect([primary, eu].map((dispatched) => dispatched.transportId)).toEqual([
-			'plugin.mail-pack.sendbird',
-			'plugin.mail-pack.sendbird#eu',
-		]);
-	});
 });

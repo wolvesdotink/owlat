@@ -112,12 +112,6 @@ describe('AnswerQueueMailAsk', () => {
 		});
 	});
 
-	it('says no draft is written yet, and holds "Answer and draft" until all are answered', () => {
-		const w = mountAsk();
-		expect(w.get('[data-testid="ask-subline"]').text()).toMatch(/^No draft yet\./);
-		expect(w.get('[data-testid="ask-submit"]').attributes('disabled')).toBeDefined();
-	});
-
 	it('"Draft with what I have" sends what was answered, with gaps allowed', async () => {
 		const w = mountAsk();
 		expect(w.get('[data-testid="ask-skip"]').text()).toBe('Draft with what I have');

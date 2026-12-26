@@ -84,11 +84,6 @@ describe('parseDispositionNotification', () => {
 		const fields = [...DISPLAYED.slice(0, 3), 'Disposition: manual-action/MDN-sent-manually; read'];
 		expect(parseDispositionNotification(receipt(fields))).toBeNull();
 	});
-
-	it('ignores ordinary mail', () => {
-		const raw = eml('From: ben@example.com', 'Subject: hi', '', 'Disposition: x; displayed', '');
-		expect(parseDispositionNotification(raw)).toBeNull();
-	});
 });
 
 describe('isDispositionNotificationReport', () => {

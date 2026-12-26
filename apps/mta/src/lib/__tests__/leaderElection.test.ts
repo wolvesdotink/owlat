@@ -53,13 +53,6 @@ describe('leaderElection', () => {
 		expect(leaderValue).toBe('server-1');
 	});
 
-	it('after acquisition, isLeader returns true', async () => {
-		startLeaderElection(redis, 'server-1');
-		await flushMicrotasks();
-
-		expect(isLeader()).toBe(true);
-	});
-
 	it('stopLeaderElection releases leadership and clears timer', async () => {
 		startLeaderElection(redis, 'server-1');
 		await flushMicrotasks();

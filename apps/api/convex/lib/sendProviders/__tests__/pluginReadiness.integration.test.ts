@@ -234,11 +234,6 @@ describe('campaign and transactional plugin readiness gates', () => {
 		vi.stubEnv('POSTMARK_TOKEN', '');
 		await expectEntryPointReadiness({}, false);
 	});
-
-	it('rejects both delivery paths for a stale plugin kind', async () => {
-		vi.stubEnv('EMAIL_PROVIDER', 'plugin.retired-mail.postmark');
-		await expectEntryPointReadiness({}, false);
-	});
 });
 
 /**

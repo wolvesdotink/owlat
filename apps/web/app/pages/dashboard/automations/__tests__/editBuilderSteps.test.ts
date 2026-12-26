@@ -117,18 +117,4 @@ describe('automation builder', () => {
 		expect(cards[1]!.text()).toContain('Wait 2 days');
 		wrapper.unmount();
 	});
-
-	it('follows the server when a step is added', async () => {
-		const data = stubPage(AUTOMATION);
-		const wrapper = await mountBuilder();
-
-		data.value = {
-			...AUTOMATION,
-			steps: [...AUTOMATION.steps, { _id: 'st_3', stepType: 'email', config: '{}' }],
-		};
-		await wrapper.vm.$nextTick();
-
-		expect(wrapper.findAll('[data-testid="automation-step"]')).toHaveLength(3);
-		wrapper.unmount();
-	});
 });

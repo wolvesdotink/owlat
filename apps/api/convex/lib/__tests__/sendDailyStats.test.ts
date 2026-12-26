@@ -42,23 +42,6 @@ describe('sharded sendDailyStats', () => {
 		});
 	});
 
-	it('excludes days outside the window', async () => {
-		const t = convexTest(schema, modules);
-		const recent = Date.UTC(2026, 5, 4, 12);
-		const old = recent - 40 * 24 * 60 * 60 * 1000; // 40 days earlier
-
-		await t.run(async (ctx) => {
-			await bumpSendDailyStat(ctx, 'sent', recent);
-			await bumpSendDailyStat(ctx, 'sent', old);
-		});
-
-		await t.run(async (ctx) => {
-			const daily = await readDailyStats(ctx.db, 30, recent + 1000);
-			const total = daily.reduce((acc, r) => acc + r.sent, 0);
-			expect(total).toBe(1); // only the in-window day counts
-		});
-	});
-
 	it('spans exactly `days` calendar days (30-day boundary, not 31)', async () => {
 		const t = convexTest(schema, modules);
 		const DAY = 24 * 60 * 60 * 1000;

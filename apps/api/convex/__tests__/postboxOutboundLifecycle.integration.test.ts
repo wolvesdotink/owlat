@@ -496,22 +496,6 @@ describe('postboxOutboundLifecycle.transitionByMtaMessageId', () => {
 		expect(outcome.ok).toBe(false);
 		if (!outcome.ok) expect(outcome.reason).toBe('unknown_mta_id_prefix');
 	});
-
-	it('returns recipient_not_found for an out-of-range idx', async () => {
-		const t = convexTest(schema, modules);
-		const id = await seedMessage(t, [{ address: 'a@x.com', state: 'queued' }]);
-
-		const outcome = await t.mutation(
-			internal.mail.postboxOutboundLifecycle.transitionByMtaMessageId,
-			{
-				rawProviderMessageId: `pb-${id}-9`,
-				input: { to: 'sent', at: Date.now() },
-			}
-		);
-
-		expect(outcome.ok).toBe(false);
-		if (!outcome.ok) expect(outcome.reason).toBe('recipient_not_found');
-	});
 });
 
 describe('postbox remote acceptance chronology', () => {

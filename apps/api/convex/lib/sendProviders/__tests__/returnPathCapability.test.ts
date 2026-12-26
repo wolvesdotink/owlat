@@ -79,12 +79,6 @@ describe('probe state machine', () => {
 		expect(state.reason).toBe('no_bounce_observed');
 	});
 
-	it('settles as unsupported when no bounce is ever observed', () => {
-		const state = nextProbeState(openProbe(), { kind: 'expired', at: T0 + 1 });
-		expect(state.status).toBe('unsupported');
-		expect(state.reason).toBe('no_bounce_observed');
-	});
-
 	it('ignores late events for an already-settled probe', () => {
 		const settled = nextProbeState(openProbe(), { kind: 'expired', at: T0 + 1 });
 		expect(nextProbeState(settled, { kind: 'observed', at: T0 + 2 })).toBe(settled);
@@ -298,12 +292,6 @@ describe('resolveReturnPathCapability', () => {
 		expect(isCustomReturnPathSupported(unresolvableReturnPathCapability)).toBe(false);
 		expect(measurementQualityOf(unresolvableReturnPathCapability)).toBe('degraded');
 	});
-
-	it('is total — no input combination throws', () => {
-		expect(() =>
-			resolveReturnPathCapability('smtp', openProbe(Number.NaN), Number.NaN)
-		).not.toThrow();
-	});
 });
 
 describe('a RE-PROBE does not revoke the verdict it is re-checking', () => {
@@ -397,13 +385,6 @@ describe('a RE-PROBE does not revoke the verdict it is re-checking', () => {
 		expect(resolved.capability).toBe('unknown');
 		expect(isCustomReturnPathSupported(resolved)).toBe(false);
 		expect(measurementQualityOf(resolved)).toBe('degraded');
-	});
-
-	it('a first-ever open probe still resolves to unknown', () => {
-		expect(
-			resolveReturnPathCapabilityForEntry(probeOnly, reProbe({ lastSettled: undefined }), T0)
-				.capability
-		).toBe('unknown');
 	});
 });
 

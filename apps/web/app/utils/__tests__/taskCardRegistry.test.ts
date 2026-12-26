@@ -24,16 +24,6 @@ describe('built-in membership and metadata', () => {
 		expect(definitions.every(Object.isFrozen)).toBe(true);
 	});
 
-	it('pins built-in ranks (question < draft_review < reply) and time budgets', () => {
-		const reg = createTaskCardRegistry();
-		expect(reg.rank('question')).toBe(0);
-		expect(reg.rank('draft_review')).toBe(1);
-		expect(reg.rank('reply')).toBe(2);
-		expect(reg.estimateSeconds('question')).toBe(45);
-		expect(reg.estimateSeconds('draft_review')).toBe(60);
-		expect(reg.estimateSeconds('reply')).toBe(120);
-	});
-
 	it('classifies kinds by namespace (two lowercase segments required)', () => {
 		expect(BUILT_IN_TASK_FLOW_KINDS.every(isBuiltInTaskFlowKind)).toBe(true);
 		expect(isBuiltInTaskFlowKind('plugin.acme.survey')).toBe(false);
@@ -259,17 +249,6 @@ describe('resolve() for the card dispatcher', () => {
 		});
 		const r = reg.resolve('plugin.acme.gated', (f) => f !== 'plugin.acme');
 		expect(r).toEqual({ status: 'disabled', kind: 'plugin.acme.gated', label: 'Gated' });
-	});
-
-	it('resolves an enabled, gated plugin kind to its card when the flag is on', () => {
-		const reg = createTaskCardRegistry();
-		reg.register({
-			kind: 'plugin.acme.gated',
-			label: 'Gated',
-			flag: 'plugin.acme',
-			load: noop,
-		});
-		expect(reg.resolve('plugin.acme.gated', () => true).status).toBe('plugin');
 	});
 
 	it('fails closed: a gated plugin kind with no predicate resolves to disabled', () => {

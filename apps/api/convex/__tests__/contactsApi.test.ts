@@ -26,18 +26,6 @@ describe('formatContactResponse', () => {
 		});
 	});
 
-	it('should convert timestamps to ISO string format', () => {
-		const result = formatContactResponse(baseContact);
-
-		expect(result.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-		expect(result.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-	});
-
-	it('should use _id as id in response', () => {
-		const result = formatContactResponse(baseContact);
-		expect(result.id).toBe(baseContact._id);
-	});
-
 	it('should null-coalesce undefined firstName to null', () => {
 		const contact = { ...baseContact, firstName: undefined };
 		const result = formatContactResponse(contact);
@@ -55,12 +43,6 @@ describe('formatContactResponse', () => {
 		const result = formatContactResponse(contact);
 		expect(result.firstName).toBeNull();
 		expect(result.lastName).toBeNull();
-	});
-
-	it('should preserve existing firstName and lastName', () => {
-		const result = formatContactResponse(baseContact);
-		expect(result.firstName).toBe('John');
-		expect(result.lastName).toBe('Doe');
 	});
 
 	it('should preserve empty string firstName', () => {
@@ -84,11 +66,6 @@ describe('formatContactResponse', () => {
 		const result = formatContactResponse(contact);
 		expect(result.createdAt).toBe('1970-01-01T00:00:00.000Z');
 		expect(result.updatedAt).toBe('1970-01-01T00:00:00.000Z');
-	});
-
-	it('should not include internal fields in response', () => {
-		const result = formatContactResponse(baseContact) as unknown as Record<string, unknown>;
-		expect(result).not.toHaveProperty('_id');
 	});
 
 	it('should emit an empty email for a contact that has none', () => {

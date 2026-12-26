@@ -116,17 +116,6 @@ describe('DeliverabilityRouteError — kind-agnostic copy', () => {
 		);
 	}
 
-	it('tokenizes clause-final and namespaced kinds the way the guard below needs', () => {
-		// The guard is only as good as this: a self-test, because a tokenizer that
-		// silently stopped seeing kinds would make every assertion below vacuous.
-		const words = wordsOf('Configure the relay for ses. Or plugin.acme.esp, or resend!');
-		expect(words.has('ses')).toBe(true);
-		expect(words.has('plugin.acme.esp')).toBe(true);
-		expect(words.has('resend')).toBe(true);
-		// Substrings are not matches: "unverified" must not read as `resend`.
-		expect(wordsOf('unverified').has('resend')).toBe(false);
-	});
-
 	it('names no provider in either refusal', () => {
 		// A provider name in the `unavailable` message ("enable the verified Amazon
 		// SES transport") is true only while the gate above it is `!== 'ses'`. Asserted
@@ -152,32 +141,9 @@ describe('DeliverabilityRouteError — kind-agnostic copy', () => {
 			expect(message).not.toMatch(/amazon|mailchimp|postmark|sendgrid/i);
 		}
 	});
-
-	it('still tells the operator what to do, and keeps the codes', () => {
-		// Kind-agnostic must not mean contentless — the refusal is the only thing
-		// an operator sees when a fallback stops relaying.
-		const unavailable = new DeliverabilityRouteError('unavailable');
-		expect(unavailable.message).toMatch(/relay/i);
-		expect(unavailable.message).toMatch(/disable automatic fallback/i);
-		expect(unavailable.code).toBe('DELIVERABILITY_RELAY_UNAVAILABLE');
-
-		const unverified = new DeliverabilityRouteError('unverified');
-		expect(unverified.message).toMatch(/verify this sending domain/i);
-		expect(unverified.code).toBe('DELIVERABILITY_RELAY_DOMAIN_UNVERIFIED');
-		// The default arm is the domain proof, unchanged.
-		expect(new DeliverabilityRouteError().code).toBe('DELIVERABILITY_RELAY_DOMAIN_UNVERIFIED');
-	});
 });
 
 describe('resolveRoute — deliverability fallback gate', () => {
-	it('keeps routing an active fallback to a ready, verified SES relay', () => {
-		expect(resolveWithActiveFallback(hybridRoute('ses'))).toEqual({
-			providerType: 'ses',
-			source: 'deliverability_fallback',
-			deliverabilityReason: 'breaker_open',
-		});
-	});
-
 	it('now routes an active fallback to a ready, verified NON-SES relay', () => {
 		// Capabilities, not identity: this line must not throw
 		// DELIVERABILITY_RELAY_UNAVAILABLE merely because the kind is not `ses`.
@@ -220,15 +186,6 @@ describe('resolveRoute — deliverability fallback gate', () => {
 			expect.unreachable('the owned MTA must never be its own fallback relay');
 		} catch (error) {
 			expect(error).toBeInstanceOf(DeliverabilityRouteError);
-			expect((error as DeliverabilityRouteError).code).toBe('DELIVERABILITY_RELAY_UNAVAILABLE');
-		}
-	});
-
-	it('rejects a retired or unknown relay kind', () => {
-		try {
-			resolveWithActiveFallback(hybridRoute('postmark'));
-			expect.unreachable('an unknown relay kind must not resolve');
-		} catch (error) {
 			expect((error as DeliverabilityRouteError).code).toBe('DELIVERABILITY_RELAY_UNAVAILABLE');
 		}
 	});

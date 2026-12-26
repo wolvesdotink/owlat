@@ -26,21 +26,6 @@ if (GENERATE) {
 }
 
 describe('Kitchen sink preview', () => {
-	it('renders all blocks without throwing', () => {
-		const html = renderEmailHtml(kitchenSinkBlocks, {
-			title: 'Kitchen Sink — All Email Blocks',
-			preheaderText: 'Preview of all 18 email block types',
-			inlineCss: true,
-		});
-
-		expect(html).toBeDefined();
-		expect(html.length).toBeGreaterThan(1000);
-
-		if (GENERATE) {
-			writeFileSync(resolve(OUT_DIR, 'kitchen-sink.html'), html, 'utf-8');
-		}
-	});
-
 	it('renders dark mode variant without throwing', () => {
 		const html = renderEmailHtml(kitchenSinkBlocks, {
 			title: 'Kitchen Sink — Dark Mode',

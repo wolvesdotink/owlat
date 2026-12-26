@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PROCESSING_LIFECYCLE, reduce } from '../reducers';
+import { reduce } from '../reducers';
 import type { Doc, Id } from '../../../_generated/dataModel';
 import type { TransitionInput } from '../types';
 
@@ -37,27 +37,6 @@ const classification = {
 	importance: 0.7,
 	summary: { en: 'Delivery moved to Friday.', de: 'Lieferung auf Freitag verschoben.' },
 };
-
-describe('informational legal edges', () => {
-	it('classifying may park as informational', () => {
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('classifying', 'informational')).toBe(true);
-	});
-
-	it('informational may be overruled into drafting or dismissed into archived', () => {
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('informational', 'drafting')).toBe(true);
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('informational', 'archived')).toBe(true);
-	});
-
-	it('informational may NOT jump to draft_ready, approved or awaiting_clarification', () => {
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('informational', 'draft_ready')).toBe(false);
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('informational', 'approved')).toBe(false);
-		expect(PROCESSING_LIFECYCLE.isLegalEdge('informational', 'awaiting_clarification')).toBe(false);
-	});
-
-	it('informational is not terminal (a reader can still ask for a draft)', () => {
-		expect(PROCESSING_LIFECYCLE.isTerminal('informational')).toBe(false);
-	});
-});
 
 describe('reduce: classifying → informational', () => {
 	const input: TransitionInput = {

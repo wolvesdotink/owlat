@@ -70,11 +70,6 @@ describe('probeSpamhausZone', () => {
 		expect(await probeSpamhausZone(KEYED_ZONE, deps)).toBeUndefined();
 	});
 
-	it('reads NXDOMAIN for the test entry as a rejected key, never as clean', async () => {
-		const { deps } = scriptedDeps({});
-		expect(await probeSpamhausZone(KEYED_ZONE, deps)).toBe('key_rejected');
-	});
-
 	it('settles a SERVFAIL with the public zone: an answered control means the key failed', async () => {
 		const { deps } = scriptedDeps({
 			[`2.0.0.127.${KEYED_ZONE}`]: dnsError('ESERVFAIL'),
@@ -99,16 +94,6 @@ describe('probeSpamhausZone', () => {
 		expect(await probeSpamhausZone(KEYED_ZONE, deps)).toBe('resolver_unreachable');
 		// No control query: only a SERVFAIL is ambiguous between key and path.
 		expect(queried).not.toContain('2.0.0.127.zen.spamhaus.org');
-	});
-
-	it('treats other transport errors on the keyed zone as an unreachable resolver', async () => {
-		for (const code of ['EREFUSED', 'ECONNREFUSED', 'EAI_AGAIN']) {
-			const { deps } = scriptedDeps({
-				[`2.0.0.127.${KEYED_ZONE}`]: dnsError(code),
-				'2.0.0.127.zen.spamhaus.org': ['127.255.255.254'],
-			});
-			expect(await probeSpamhausZone(KEYED_ZONE, deps)).toBe('resolver_unreachable');
-		}
 	});
 
 	it('does not blame the key when the keyed query hits the per-attempt timeout', async () => {

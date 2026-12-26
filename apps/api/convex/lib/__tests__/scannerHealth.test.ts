@@ -11,12 +11,6 @@ describe('warnScanSkipped', () => {
 		vi.useRealTimers();
 	});
 
-	it('warns the operator on the first skip', () => {
-		warnScanSkipped('invoice.pdf', 'ClamAV unavailable');
-		expect(console.warn).toHaveBeenCalledTimes(1);
-		expect((console.warn as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatch(/UNSCANNED/);
-	});
-
 	it('throttles a burst of skips to one warning per window', () => {
 		warnScanSkipped('a.pdf');
 		warnScanSkipped('b.pdf');

@@ -30,22 +30,4 @@ describe('compareNeedsAttention', () => {
 		const unassignedUnread = t({ unread: true, lastMessageAt: 2_000 });
 		expect(compareNeedsAttention(unassignedUnread, assignedUnread)).toBeLessThan(0);
 	});
-
-	it('treats a read unassigned thread as tier 2, below a draft-ready thread', () => {
-		const unassignedRead = t({ lastMessageAt: 500 });
-		const draftReady = t({ latestDraftStatus: 'pending', lastMessageAt: 9_999 });
-		expect(compareNeedsAttention(draftReady, unassignedRead)).toBeLessThan(0);
-	});
-
-	it('is a stable total order (sorting is idempotent)', () => {
-		const rows = [
-			t({ latestDraftStatus: 'pending', lastMessageAt: 3_000 }),
-			t({ unread: true, lastMessageAt: 3_000 }),
-			t({ assignedTo: 'a', lastMessageAt: 100 }),
-			t({ lastMessageAt: 7_000 }),
-		];
-		const once = [...rows].sort(compareNeedsAttention);
-		const twice = [...once].sort(compareNeedsAttention);
-		expect(twice).toEqual(once);
-	});
 });

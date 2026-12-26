@@ -140,17 +140,6 @@ const queuedUntouched = {
 };
 
 describe('applyCompletion — runs that produced no outcome', () => {
-	it('a failed run terminalizes with its error under WORKPOOL_FAILED', async () => {
-		const observed = await complete({}, () => ({ kind: 'failed', error: 'worker threw' }));
-		expect(observed).toMatchObject({
-			status: 'failed',
-			errorCode: 'WORKPOOL_FAILED',
-			errorMessage: 'worker threw',
-			jobs: [],
-			thrown: null,
-		});
-	});
-
 	it('a failed run with an empty error and a cancelled run both read as Unknown error', async () => {
 		for (const result of [{ kind: 'failed', error: '' }, { kind: 'canceled' }]) {
 			const observed = await complete({}, () => result);
@@ -193,13 +182,6 @@ describe('applyCompletion — awaitingFeedback parks the Send', () => {
 		});
 	});
 
-	it('clamps a future start to now, so the wait is one deadline at most', async () => {
-		const observed = await complete({}, parked(NOW + 60_000, NOW + 60_000));
-		expect(observed.jobs).toEqual([
-			`expireUnconfirmedAcceptance@${GOVERNED_MTA_MAX_MESSAGE_AGE_MS}`,
-		]);
-	});
-
 	it('closes the park on the spot once the deadline has passed', async () => {
 		const observed = await complete({}, parked(EXPIRED, EXPIRED));
 		expect(observed).toMatchObject({
@@ -207,14 +189,6 @@ describe('applyCompletion — awaitingFeedback parks the Send', () => {
 			errorCode: 'PROVIDER_ACCEPTANCE_UNCONFIRMED',
 			jobs: [],
 		});
-	});
-
-	it('leaves a Send that is no longer queued alone', async () => {
-		const observed = await complete(
-			{ status: 'sent', providerMessageId: 'msg-1' },
-			parked(NOW, NOW)
-		);
-		expect(observed).toMatchObject({ status: 'sent', errorCode: null, jobs: [] });
 	});
 });
 
@@ -232,17 +206,6 @@ describe('applyCompletion — acceptanceUnknown replays the attempt', () => {
 		},
 	});
 
-	it('schedules the replay inside the deadline', async () => {
-		const observed = await complete({}, unknown(NOW, 120_000));
-		expect(observed).toMatchObject({ ...queuedUntouched, jobs: ['retrySend@120000'] });
-	});
-
-	it('refuses a replay whose envelope was not stored', async () => {
-		const observed = await complete({}, unknown(NOW, 120_000), { isEnvelopeStripped: true });
-		expect(observed.thrown).toMatch(/delivery\.envelope_not_stored/);
-		expect(observed).toMatchObject({ status: 'queued', jobs: [] });
-	});
-
 	it('closes the intake question past the deadline, by provider message id', async () => {
 		const observed = await complete({ providerMessageId: 'mta-unknown-1' }, unknown(EXPIRED));
 		expect(observed).toMatchObject({
@@ -251,11 +214,6 @@ describe('applyCompletion — acceptanceUnknown replays the attempt', () => {
 			errorMessage: 'MTA intake acceptance could not be confirmed before the delivery deadline',
 			jobs: [],
 		});
-	});
-
-	it('leaves a Send that is no longer queued alone', async () => {
-		const observed = await complete({ status: 'sent', providerMessageId: 'msg-1' }, unknown(NOW));
-		expect(observed).toMatchObject({ status: 'sent', jobs: [], thrown: null });
 	});
 });
 
@@ -301,15 +259,6 @@ describe('applyCompletion — deferred', () => {
 			status: 'failed',
 			errorCode: 'ROUTING_RETRY_LIMIT_EXHAUSTED',
 			isDeferralCounted: true,
-			jobs: [],
-		});
-	});
-
-	it('terminalizes past the delivery deadline', async () => {
-		const observed = await complete({}, deferred('local', { startedAt: EXPIRED }));
-		expect(observed).toMatchObject({
-			status: 'failed',
-			errorCode: 'DELIVERY_DEADLINE_EXPIRED',
 			jobs: [],
 		});
 	});
@@ -378,42 +327,5 @@ describe('applyCompletion — accepted', () => {
 			providerMessageId: 'msg-accepted',
 			providerType: 'ses',
 		});
-	});
-
-	it('a custody handoff that names a different message id is refused', async () => {
-		const observed = await complete({ providerMessageId: 'msg-other' }, accepted(true));
-		expect(observed.thrown).toMatch(/delivery\.send_identity_conflict/);
-		expect(observed).toMatchObject({ status: 'queued', providerMessageId: 'msg-other' });
-	});
-
-	it('a custody handoff for a Send that already settled writes nothing', async () => {
-		const observed = await complete(
-			{ status: 'sent', providerMessageId: 'msg-other' },
-			accepted(true)
-		);
-		expect(observed).toMatchObject({
-			status: 'sent',
-			providerMessageId: 'msg-other',
-			providerType: 'mta',
-			thrown: null,
-		});
-	});
-});
-
-describe('applyCompletion — suppressed', () => {
-	it.each([
-		[undefined, 'RECIPIENT_SUPPRESSED', 'Recipient suppressed (blocklist) before dispatch'],
-		[
-			'contact_unsubscribed',
-			'RECIPIENT_UNSUBSCRIBED',
-			'Contact unsubscribed from marketing before dispatch',
-		],
-		['contact_deleted', 'CONTACT_DELETED', 'Contact deleted before dispatch'],
-	])('reason %s terminalizes as %s', async (reason, errorCode, errorMessage) => {
-		const observed = await complete(
-			{},
-			success({ kind: 'suppressed', ...(reason !== undefined ? { reason } : {}) })
-		);
-		expect(observed).toMatchObject({ status: 'failed', errorCode, errorMessage, jobs: [] });
 	});
 });

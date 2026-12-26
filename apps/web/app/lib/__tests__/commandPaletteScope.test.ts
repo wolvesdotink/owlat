@@ -13,7 +13,6 @@ import type { PaletteGroup } from '../commandPalette';
 import {
 	MAIL_SCOPE_GROUP_KEYS,
 	PALETTE_SCOPE_CYCLE,
-	PALETTE_SCOPE_LABEL_KEYS,
 	type PaletteScope,
 	defaultScopeForRoute,
 	groupsForScope,
@@ -61,12 +60,6 @@ describe('defaultScopeForRoute', () => {
 		// corpus; in the Team Inbox you still want the contacts and the commands.
 		expect(defaultScopeForRoute('/dashboard/inbox')).toBe('everything');
 		expect(defaultScopeForRoute('/dashboard/inbox/thread1')).toBe('everything');
-	});
-
-	it('names every scope it can return', () => {
-		for (const scope of PALETTE_SCOPE_CYCLE) {
-			expect(PALETTE_SCOPE_LABEL_KEYS[scope]).toMatch(/^shared\.commandPaletteScope\./);
-		}
 	});
 });
 

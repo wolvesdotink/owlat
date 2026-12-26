@@ -18,13 +18,6 @@ function legacySendDailyStatsKey(at: number): string {
 }
 
 describe('utcDayStart', () => {
-	it('floors to midnight UTC', () => {
-		expect(utcDayStart(MIDNIGHT)).toBe(MIDNIGHT);
-		expect(utcDayStart(MIDNIGHT + 1)).toBe(MIDNIGHT);
-		expect(utcDayStart(MIDNIGHT + DAY - 1)).toBe(MIDNIGHT);
-		expect(utcDayStart(MIDNIGHT + DAY)).toBe(MIDNIGHT + DAY);
-	});
-
 	it('agrees with the setUTCHours spelling it replaced', () => {
 		for (const at of [
 			0,

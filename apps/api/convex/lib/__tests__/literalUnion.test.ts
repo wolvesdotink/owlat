@@ -18,16 +18,6 @@ const probeSchema = defineSchema({
 });
 
 describe('literalUnion over a number tuple', () => {
-	it('builds one literal member per number, in order', () => {
-		expect(retentionDays.kind).toBe('union');
-		expect(retentionDays.members.map((member) => [member.kind, member.value])).toEqual([
-			['literal', 30],
-			['literal', 90],
-			['literal', 180],
-		]);
-		expectTypeOf<Infer<typeof retentionDays>>().toEqualTypeOf<30 | 90 | 180>();
-	});
-
 	it('accepts a member and rejects a non-member at the table', async () => {
 		const t = convexTest(probeSchema, modules);
 

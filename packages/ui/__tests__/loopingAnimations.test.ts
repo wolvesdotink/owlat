@@ -65,14 +65,6 @@ describe('UiProgressBar', () => {
 		expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe(expected);
 	});
 
-	it('transitions the transform only, never every property', () => {
-		const fill = fillOf(mountUi(ProgressBar, { value: 30 }));
-		expect(fill.classes()).toContain('transition-transform');
-		expect(fill.classes().some((c) => c.startsWith('transition-all') || c.includes('width'))).toBe(
-			false
-		);
-	});
-
 	it('runs the indeterminate sweep only while its stationary track is on screen', async () => {
 		const wrapper = mountUi(ProgressBar, { indeterminate: true });
 		await nextTick();

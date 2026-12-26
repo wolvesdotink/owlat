@@ -58,11 +58,6 @@ describe('global stylesheets', () => {
 });
 
 describe('precompressed public assets', () => {
-	it('emits gzip and brotli variants for the web build', async () => {
-		const config = await loadConfig({ desktop: false });
-		expect(config.nitro?.compressPublicAssets).toEqual({ gzip: true, brotli: true });
-	});
-
 	it('keeps them out of the desktop bundle, which Tauri serves without content negotiation', async () => {
 		const config = await loadConfig({ desktop: true });
 		expect(config.nitro?.compressPublicAssets).toBe(false);

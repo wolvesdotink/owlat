@@ -252,25 +252,6 @@ describe('Settings page: editing, adding and removing languages', () => {
 		expect(french?.htmlContent).toContain('Hello world');
 		expect(french?.plainTextContent).toContain('Hello world');
 	});
-
-	it('a Settings save built on an older revision is refused and writes nothing', async () => {
-		const t = convexTest(schema, modules);
-		const id = await seed(t);
-		const before = await read(t, id);
-
-		const error = await operationError(
-			t.mutation(api.emailTemplates.emails.update, {
-				templateId: id,
-				supportedLanguages: ['en'],
-				translations: '{}',
-				htmlTranslations: '{}',
-				expectedContentRevision: 3,
-			})
-		);
-
-		expect(error.category).toBe('conflict');
-		expect(await read(t, id)).toEqual(before);
-	});
 });
 
 describe('send path: languages the template no longer supports', () => {

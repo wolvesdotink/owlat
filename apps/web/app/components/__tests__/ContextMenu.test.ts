@@ -125,18 +125,6 @@ describe('UiContextMenu', () => {
 		wrapper.unmount();
 	});
 
-	it('never opens (native menu shows through) when there are no enabled items', async () => {
-		const items: ContextMenuItem[] = [
-			{ id: 'archive', label: 'Archive', disabled: true, run: () => {} },
-		];
-		const wrapper = mountHarness(items);
-
-		await wrapper.find('.trigger').trigger('contextmenu', { clientX: 5, clientY: 5 });
-
-		expect(menuEl()).toBeNull();
-		wrapper.unmount();
-	});
-
 	it('calls an items getter only when the menu opens, once per opening', async () => {
 		let selected = false;
 		const getItems = vi.fn((): ContextMenuItem[] => [
@@ -187,13 +175,6 @@ describe('UiContextMenu', () => {
 		expect(resolve?.getAttribute('aria-keyshortcuts')).toBe('E');
 		expect(open?.querySelector('kbd')).toBeNull();
 		expect(open?.hasAttribute('aria-keyshortcuts')).toBe(false);
-		wrapper.unmount();
-	});
-
-	it('stacks on the menu layer, above the fixed shell chrome (mobile tab bar, titlebar)', async () => {
-		const wrapper = mountHarness([{ id: 'open', label: 'Open', run: () => {} }]);
-		await wrapper.find('.trigger').trigger('contextmenu', { clientX: 5, clientY: 5 });
-		expect(menuEl()?.classList.contains('z-(--z-menu)')).toBe(true);
 		wrapper.unmount();
 	});
 

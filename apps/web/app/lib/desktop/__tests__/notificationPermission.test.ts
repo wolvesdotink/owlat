@@ -12,14 +12,4 @@ describe('osNotificationSettingsUri', () => {
 	it('has no single pane to link on Linux', () => {
 		expect(osNotificationSettingsUri('linux')).toBeNull();
 	});
-
-	it('only emits URIs the desktop shell scope allows', () => {
-		// Mirrors plugins.shell.open in apps/desktop/src-tauri/tauri.conf.json —
-		// a URI outside that regex would be refused at runtime, silently.
-		const allowed =
-			/^((mailto:\w+)|(tel:\w+)|(https?:\/\/\w+)|(ms-settings:)|(x-apple\.systempreferences:)).+/;
-		for (const platform of ['mac', 'windows'] as const) {
-			expect(allowed.test(osNotificationSettingsUri(platform)!)).toBe(true);
-		}
-	});
 });

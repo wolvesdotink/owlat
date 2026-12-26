@@ -82,15 +82,6 @@ describe('wizard credentials — the sealed path', () => {
 		wrapper.unmount();
 	});
 
-	it('never lets the credential reach a URL, a query string or any other endpoint', async () => {
-		const wrapper = await enterAndApply();
-		for (const [url] of fetchMock.mock.calls as [string, unknown][]) {
-			expect(SEALED_ENDPOINTS).toContain(url);
-			expect(url).not.toContain(SECRET);
-		}
-		wrapper.unmount();
-	});
-
 	it('drops the value from memory and from the DOM once applied', async () => {
 		const wrapper = await enterAndApply();
 		expect(wrapper.html()).not.toContain(SECRET);

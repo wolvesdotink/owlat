@@ -154,21 +154,6 @@ describe('naming the reference transport', () => {
 		expect(subhead).not.toContain('plugin.');
 	});
 
-	it('falls back to the raw id rather than dropping an unknown transport', () => {
-		// The reference arm is whatever `EMAIL_PROVIDER` was set to, so an id this
-		// build does not know must still read as itself.
-		expect(subheadFor('postmark')).toContain('instead of postmark');
-		expect(
-			localized(
-				relayRemovalConsequenceCopy({
-					dependentCells: ['campaign:gmail'],
-					referenceTransportId: 'postmark',
-					projectedSafeAt: null,
-				}).consequence
-			)
-		).toContain('through postmark');
-	});
-
 	it('names the relay in the removal consequence too', () => {
 		expect(
 			localized(

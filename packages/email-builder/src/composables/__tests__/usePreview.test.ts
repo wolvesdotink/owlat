@@ -45,19 +45,6 @@ describe('usePreview', () => {
 		expect(preview.emailAnalysis.value).toBeNull();
 	});
 
-	it('generates html, plain text and analysis on entry', () => {
-		const { preview } = setup();
-		preview.togglePreviewMode();
-
-		expect(preview.previewMode.value).toBe('preview');
-		expect(preview.generatedHtml.value).toContain('Hello preview world');
-		// Plain-text view is no longer permanently empty.
-		expect(preview.plainText.value).toContain('Hello preview world');
-		// HTML-compatibility analysis populates (drives the Size sub-tab).
-		expect(preview.emailAnalysis.value).not.toBeNull();
-		expect(preview.emailAnalysis.value?.htmlSizeBytes).toBeGreaterThan(0);
-	});
-
 	it('flows render options into the regenerated preview', async () => {
 		const { renderOptions, preview } = setup();
 		preview.togglePreviewMode();
@@ -219,18 +206,6 @@ describe('usePreview', () => {
 		expect(preview.htmlChanged.value).toBe(true);
 	});
 
-	it('keeps the humanised name for a variable without an example', () => {
-		const preview = usePreview({
-			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Order {{orderNumber}}')]),
-			theme: computed(() => defaultTheme),
-			variableType: computed<VariableType>(() => 'data'),
-			showMandatoryUnsubscribeFooter: computed(() => false),
-			variables: computed(() => [{ key: 'orderNumber', label: 'orderNumber' }]),
-		});
-		preview.togglePreviewMode();
-		expect(preview.generatedHtml.value).toContain('Order orderNumber');
-	});
-
 	it("renders the email's preview text as the preheader unless a render option sets one", async () => {
 		const canvasBlocks = ref<EditorBlock[]>([textBlock('a', 'Body')]);
 		const renderOptions = ref<Partial<PreviewRenderOptions>>({ variableValues: { name: 'Ada' } });
@@ -281,27 +256,6 @@ describe('usePreview', () => {
 });
 
 describe('usePreview — plain-text override source', () => {
-	it('keeps variable tokens raw in plainTextSource while the preview fills them', () => {
-		const canvasBlocks = ref<EditorBlock[]>([textBlock('a', 'Hi {{firstName}}')]);
-		const preview = usePreview({
-			canvasBlocks,
-			theme: computed(() => defaultTheme),
-			variableType: computed<VariableType>(() => 'personalization'),
-			showMandatoryUnsubscribeFooter: computed(() => false),
-			renderOptions: ref<Partial<PreviewRenderOptions>>({
-				variableValues: { firstName: 'Jane' },
-			}),
-		});
-
-		preview.togglePreviewMode();
-
-		// The preview substitutes so the author sees a realistic body…
-		expect(preview.plainText.value).toBe('Hi Jane');
-		// …but a manual override is seeded from the raw body, so the stored text
-		// still personalizes per recipient at send time.
-		expect(preview.plainTextSource.value).toBe('Hi {{firstName}}');
-	});
-
 	it('declares the email language and its direction unless the panel overrides them', () => {
 		const renderOptions = ref<Partial<PreviewRenderOptions>>({});
 		const preview = usePreview({

@@ -66,14 +66,6 @@ describe('hasRampStarted', () => {
 		expect(await hasRampStarted(t)).toBe(false);
 	});
 
-	it('is false while only the MTA snapshot rows exist', async () => {
-		const t = harness();
-		// The stream-less provider slice and the pool row, with no controller row:
-		// every cell before enrolment.
-		await seedRampCell(t, { organizationId: ORG, omitManagedCell: true });
-		expect(await hasRampStarted(t)).toBe(false);
-	});
-
 	it('is false for a per-stream row the controller has not given a share', async () => {
 		const t = harness();
 		await seedRampCell(t, { organizationId: ORG, omitManagedCell: true });

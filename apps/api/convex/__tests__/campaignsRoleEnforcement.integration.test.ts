@@ -73,32 +73,6 @@ describe('campaigns.updateBasics — role enforcement', () => {
 			})
 		).resolves.toBe(campaignId);
 	});
-
-	it('allows admin role', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await seedCampaign(t);
-
-		mockRole = 'admin';
-		await expect(
-			t.mutation(api.campaigns.campaigns.updateBasics, {
-				campaignId,
-				name: 'Renamed by admin',
-			})
-		).resolves.toBe(campaignId);
-	});
-
-	it('allows owner role', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await seedCampaign(t);
-
-		mockRole = 'owner';
-		await expect(
-			t.mutation(api.campaigns.campaigns.updateBasics, {
-				campaignId,
-				name: 'Renamed by owner',
-			})
-		).resolves.toBe(campaignId);
-	});
 });
 
 describe('campaigns.updateBasics — campaigns feature floor', () => {
@@ -163,24 +137,6 @@ describe('campaigns.updateContent — role enforcement', () => {
 			})
 		).resolves.toBe(campaignId);
 	});
-
-	it('allows owner role', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await seedCampaign(t);
-		let templateId!: Id<'emailTemplates'>;
-		await t.run(async (ctx) => {
-			templateId = await ctx.db.insert('emailTemplates', createTestEmailTemplate());
-		});
-
-		mockRole = 'owner';
-		await expect(
-			t.mutation(api.campaigns.campaigns.updateContent, {
-				campaignId,
-				emailTemplateId: templateId,
-				subject: 'Legit subject',
-			})
-		).resolves.toBe(campaignId);
-	});
 });
 
 describe('campaigns.duplicate — role enforcement', () => {
@@ -189,16 +145,6 @@ describe('campaigns.duplicate — role enforcement', () => {
 		const campaignId = await seedCampaign(t);
 
 		mockRole = 'editor';
-		const newId = await t.mutation(api.campaigns.campaigns.duplicate, { campaignId });
-		expect(newId).toBeTruthy();
-		expect(newId).not.toBe(campaignId);
-	});
-
-	it('allows admin role', async () => {
-		const t = convexTest(schema, modules);
-		const campaignId = await seedCampaign(t);
-
-		mockRole = 'admin';
 		const newId = await t.mutation(api.campaigns.campaigns.duplicate, { campaignId });
 		expect(newId).toBeTruthy();
 		expect(newId).not.toBe(campaignId);

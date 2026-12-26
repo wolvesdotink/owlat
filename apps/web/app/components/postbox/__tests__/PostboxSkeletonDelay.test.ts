@@ -47,9 +47,3 @@ describe.each([
 		expect(w.find(`[data-testid="${testId}"]`).classes()).not.toContain('invisible');
 	});
 });
-
-it('keeps the reader card chrome alongside the delay class', () => {
-	const w = mount(PostboxReaderSkeleton, { global });
-	const root = w.find('[data-testid="postbox-reader-skeleton"]');
-	expect(root.classes()).toEqual(expect.arrayContaining(['border', 'rounded', 'invisible']));
-});

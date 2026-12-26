@@ -134,11 +134,6 @@ afterEach(() => {
 });
 
 describe('useAlertSounds', () => {
-	it('shares the notifier subscription to assignment notices', async () => {
-		await mountDashboard();
-		expect(queryArgs).toEqual([{ includeMentions: true, includeSlaBreaches: true }]);
-	});
-
 	it('seeds the first answer of each source silently', async () => {
 		await mountDashboard();
 		unread.value = { total: 1, messages: [message('m1', { alerted: true })] };

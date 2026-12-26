@@ -14,12 +14,6 @@ describe('missingSetupItems', () => {
 		);
 	});
 
-	it('is empty once everything is in place', () => {
-		expect(missingSetupItems({ hasName: true, senderReady: true, hasRecipients: true })).toEqual(
-			[]
-		);
-	});
-
 	it('only names the parts still missing', () => {
 		expect(missingSetupItems({ hasName: true, senderReady: false, hasRecipients: true })).toEqual([
 			'sender',

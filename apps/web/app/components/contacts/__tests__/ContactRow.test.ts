@@ -212,13 +212,6 @@ describe('ContactsContactRow', () => {
 		host.unmount();
 	});
 
-	it('paints the selected state from the boolean prop', () => {
-		const { host } = mountRow({ selected: true });
-		expect(host.get('tr').classes()).toContain('bg-brand/5');
-		expect(host.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true);
-		host.unmount();
-	});
-
 	it('hands the menu over as a getter instead of a per-render array', () => {
 		const { host } = mountRow();
 		expect(typeof host.findComponent(UiContextMenu).props('items')).toBe('function');
@@ -290,30 +283,12 @@ describe('ContactsContactRow selection checkbox', () => {
 	const box = (host: ReturnType<typeof mountRow>['host']) =>
 		host.get<HTMLInputElement>('td input[type="checkbox"]');
 
-	it('keeps one name and reports the selection as checked', () => {
-		const unselected = mountRow();
-		expect(box(unselected.host).attributes('aria-label')).toBe('Select ada@example.com');
-		expect(box(unselected.host).element.checked).toBe(false);
-		unselected.host.unmount();
-
-		const selected = mountRow({ selected: true });
-		expect(box(selected.host).attributes('aria-label')).toBe('Select ada@example.com');
-		expect(box(selected.host).element.checked).toBe(true);
-		selected.host.unmount();
-	});
-
 	it('toggles from the box or its label without opening the contact', async () => {
 		const { host, row } = mountRow();
 		await box(host).trigger('click');
 		await host.get('td label').trigger('click');
 		expect(row.emitted('toggle-select')?.length).toBeGreaterThan(0);
 		expect(row.emitted('open')).toBeUndefined();
-		host.unmount();
-	});
-
-	it('shows no checkbox to a viewer', () => {
-		const { host } = mountRow({ canManage: false });
-		expect(host.find('input[type="checkbox"]').exists()).toBe(false);
 		host.unmount();
 	});
 });

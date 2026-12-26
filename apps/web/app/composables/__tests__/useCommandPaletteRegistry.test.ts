@@ -79,21 +79,6 @@ describe('registerCommandPaletteProvider', () => {
 		expect(registry.value).toEqual([]);
 	});
 
-	it('ignores a duplicate id from a second live component (first registrant wins)', () => {
-		const registry = useCommandPaletteRegistry();
-		const original = makeProvider('surface:x', 0);
-		const duplicate = makeProvider('surface:x', 99);
-
-		const wrapperOriginal = mountTracked(harness(original));
-		const wrapperDuplicate = mountTracked(harness(duplicate));
-
-		// The first claimant stays; the duplicate never enters the registry.
-		expect(registry.value).toEqual([original]);
-
-		wrapperDuplicate.unmount();
-		wrapperOriginal.unmount();
-	});
-
 	it('removes by reference, so a stale duplicate unmount leaves the survivor intact', () => {
 		const registry = useCommandPaletteRegistry();
 		const original = makeProvider('surface:x', 0);

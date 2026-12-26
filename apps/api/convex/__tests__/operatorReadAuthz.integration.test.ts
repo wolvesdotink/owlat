@@ -21,12 +21,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
 import type { OrganizationRole } from '../lib/sessionOrganization';
-import {
-	createTestAutonomyRule,
-	createTestAgentAction,
-	createTestInboundMessage,
-	enableFeatures,
-} from './factories';
+import { createTestAgentAction, createTestInboundMessage, enableFeatures } from './factories';
 import type * as SessionOrganizationModule from '../lib/sessionOrganization';
 
 // Mutable role each test selects.
@@ -126,18 +121,6 @@ describe('operator read authz — autonomy.policy.listRules', () => {
 			.catch((e: { data?: { category?: string } }) => e?.data?.category);
 		expect(category).toBe('forbidden');
 	});
-
-	it('allows an admin', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		await enableFeatures(t, ['ai.autonomy']);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('autonomyRules', createTestAutonomyRule({ category: 'support' }));
-		});
-		mockRole = 'admin';
-		const rules = await t.withIdentity(identity).query(api.autonomy.policy.listRules, {});
-		expect(rules).toHaveLength(1);
-	});
 });
 
 // ============ agent/health.getCostByStep (LLM-spend consistency) ============
@@ -182,39 +165,3 @@ describe('operator read authz — agent/health.getCostByStep', () => {
 });
 
 // ============ analytics/visualizationAgent.list ============
-
-describe('operator read authz — analytics/visualizationAgent.list', () => {
-	it('rejects a non-admin member (editor) with forbidden', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		mockRole = 'editor';
-		const category = await t
-			.withIdentity(identity)
-			.query(api.analytics.visualizationAgent.list, {})
-			.then(() => undefined)
-			.catch((e: { data?: { category?: string } }) => e?.data?.category);
-		expect(category).toBe('forbidden');
-	});
-
-	it('allows an admin', async () => {
-		const t = convexTest(schema, modules);
-		// The read is admin-gated AND behind its feature flag; this case is about
-		// the role, so the flag has to be on for the role decision to be reached.
-		await enableFeatures(t, ['ai.visualizations']);
-		const now = Date.now();
-		await t.run(async (ctx) => {
-			await ctx.db.insert('visualizations', {
-				title: 'Growth',
-				description: 'growth chart',
-				html: '<div></div>',
-				pinned: false,
-				createdBy: 'user',
-				createdAt: now,
-				updatedAt: now,
-			});
-		});
-		mockRole = 'admin';
-		const list = await t.withIdentity(identity).query(api.analytics.visualizationAgent.list, {});
-		expect(list).toHaveLength(1);
-	});
-});

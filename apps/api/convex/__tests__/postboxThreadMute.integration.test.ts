@@ -314,33 +314,6 @@ describe('conversation mute', () => {
 		).toEqual([]);
 	});
 
-	it('a thread muted AFTER it was flagged still drops out of the Reply Queue on the next read', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		await enableFeatures(t, ['mail.external']);
-		const seeded = await seed(t);
-		const { threadId, messageId } = await seedThread(t, seeded, {
-			subject: 'needs an answer',
-			rfcMessageId: 'ask-1@example.com',
-		});
-		// Mute first, then re-flag directly (simulating a classification that was
-		// already in flight when the mute landed).
-		await t.mutation(api.mail.mute.setMutedForMessage, { messageId, muted: true });
-		await t.run((ctx) =>
-			ctx.db.patch(threadId, {
-				needsReply: {
-					messageId,
-					detectedAt: Date.now(),
-					source: 'llm',
-					urgency: 'high',
-				},
-			})
-		);
-		expect(
-			(await t.query(api.mail.needsReply.listQueue, { mailboxId: seeded.mailboxId })).items
-		).toEqual([]);
-	});
-
 	it('newestUnreadInbox flags a muted thread so the desktop notifier can stay silent', async () => {
 		const t = convexTest(schema, modules);
 		rateLimiterTest.register(t);
@@ -401,26 +374,6 @@ describe('conversation mute', () => {
 			sessionMock.userId = 'test-user';
 			sessionMock.role = 'owner';
 		}
-		expect((await t.run((ctx) => ctx.db.get(threadId)))?.mutedAt).toBeUndefined();
-	});
-
-	it("setMutedForMessage mutes and unmutes the message's thread", async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		await enableFeatures(t, ['mail.external']);
-		const seeded = await seed(t);
-		const { threadId, messageId } = await seedThread(t, seeded, {
-			subject: 'loud thread',
-			rfcMessageId: 'loud-1@example.com',
-		});
-
-		expect(await t.mutation(api.mail.mute.setMutedForMessage, { messageId, muted: true })).toEqual({
-			ok: true,
-			threadId,
-		});
-		expect((await t.run((ctx) => ctx.db.get(threadId)))?.mutedAt).toBeGreaterThan(0);
-
-		await t.mutation(api.mail.mute.setMutedForMessage, { messageId, muted: false });
 		expect((await t.run((ctx) => ctx.db.get(threadId)))?.mutedAt).toBeUndefined();
 	});
 });

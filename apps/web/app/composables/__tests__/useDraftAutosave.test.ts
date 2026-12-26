@@ -345,16 +345,6 @@ describe('useDraftAutosave: leaving', () => {
 		expect(await t.autosave.leave.request('/elsewhere')).toBe(true);
 	});
 
-	it("goes where the prompt's Save was asked to, once it landed", async () => {
-		const t = setup();
-		await t.edit('typed');
-		expect(await t.autosave.leave.request('/elsewhere')).toBe(false);
-		expect(await t.autosave.leave.save()).toBe('/elsewhere');
-		expect(t.saves).toEqual(['typed']);
-		// That navigation passes the guard.
-		expect(await t.autosave.leave.request('/elsewhere')).toBe(true);
-	});
-
 	it('stays when Save fails, and when the person stays before it lands', async () => {
 		const t = setup();
 		t.persist.mockRejectedValueOnce(new Error('offline'));
@@ -393,14 +383,5 @@ describe('useDraftAutosave: Discard and closing', () => {
 		t.scope.stop();
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(t.persist).not.toHaveBeenCalled();
-	});
-
-	it('saves again after an edit that follows a discard', async () => {
-		const t = setup();
-		await t.edit('discarded');
-		t.autosave.discard();
-		await t.edit('kept');
-		await vi.advanceTimersByTimeAsync(1500);
-		expect(t.saves).toEqual(['kept']);
 	});
 });

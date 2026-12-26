@@ -27,6 +27,10 @@ it('collects shards without floors but fails merged coverage on a per-path regre
 			`import {packageCoverage} from ${JSON.stringify(join(root, 'vitest.shared.ts'))};export default {test:{include:['*.test.ts'],coverage:packageCoverage({include:['src/*.ts'],thresholds:{'src/target.ts':{lines:100}}})}};`
 		);
 		const cli = join(root, 'node_modules/vitest/vitest.mjs');
+		// This directory shares the repository's node_modules but has no lockfile, so a
+		// child with the module cache on takes the lockfile for changed and deletes the
+		// cache directory the suites running beside it read from.
+		const childEnv = { ...process.env, VITEST_FS_MODULE_CACHE: '0' };
 		for (const shard of [1, 2]) {
 			const run = spawnSync(
 				process.execPath,
@@ -34,13 +38,13 @@ it('collects shards without floors but fails merged coverage on a per-path regre
 				{
 					cwd: directory,
 					encoding: 'utf8',
-					env: { ...process.env, OWLAT_COVERAGE_COLLECT_ONLY: '1' },
+					env: { ...childEnv, OWLAT_COVERAGE_COLLECT_ONLY: '1' },
 					timeout: 60_000,
 				}
 			);
 			expect(run.status, run.stdout + run.stderr).toBe(0);
 		}
-		const env = { ...process.env };
+		const env: NodeJS.ProcessEnv = { ...childEnv };
 		delete env['OWLAT_COVERAGE_COLLECT_ONLY'];
 		const merge = spawnSync(process.execPath, [cli, '--merge-reports', '--coverage'], {
 			cwd: directory,

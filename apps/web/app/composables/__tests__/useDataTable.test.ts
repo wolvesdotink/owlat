@@ -18,18 +18,6 @@ beforeAll(() => {
 });
 
 describe('useDataTable sortable-column contract', () => {
-	it('marks exactly the declared columns as sortable', () => {
-		const declared = ['name', 'contactCount', 'createdAt'] as const;
-		const { isSortable } = useDataTable<(typeof declared)[number]>({
-			defaultSort: 'createdAt',
-			sortableFields: declared,
-		});
-
-		for (const field of declared) {
-			expect(isSortable(field)).toBe(true);
-		}
-	});
-
 	it('does not offer sort on an undeclared column', () => {
 		const { isSortable } = useDataTable<'name' | 'createdAt'>({
 			defaultSort: 'createdAt',

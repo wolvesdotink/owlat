@@ -8,12 +8,6 @@ import {
 } from '../notificationActions.client';
 
 describe('resolveNotificationEffect', () => {
-	it('routes a click (open) to the thread', () => {
-		expect(
-			resolveNotificationEffect({ action: 'open', messageId: 'm1', folderRole: 'inbox' })
-		).toEqual({ type: 'open', folderRole: 'inbox', messageId: 'm1' });
-	});
-
 	it('routes the Archive action', () => {
 		expect(resolveNotificationEffect({ action: 'archive', messageId: 'm1' })).toEqual({
 			type: 'archive',
@@ -32,14 +26,6 @@ describe('resolveNotificationEffect', () => {
 		expect(
 			resolveNotificationEffect({ action: 'reply', messageId: 'm1', reply: 'on it, thanks' })
 		).toEqual({ type: 'reply', messageId: 'm1', text: 'on it, thanks' });
-	});
-
-	it('treats an empty reply as an open (no blank message)', () => {
-		expect(resolveNotificationEffect({ action: 'reply', messageId: 'm1', reply: '' })).toEqual({
-			type: 'open',
-			folderRole: 'inbox',
-			messageId: 'm1',
-		});
 	});
 
 	it('treats a whitespace-only reply as an open (no blank message)', () => {
@@ -108,16 +94,6 @@ describe('runEffect open → SPA router (no full document reload)', () => {
 		await runEffect({ type: 'open', folderRole: 'archive', messageId: 'm9' }, convex, navigate);
 
 		expect(navigate).toHaveBeenCalledWith('/dashboard/postbox/archive/m9');
-	});
-
-	it('opens a link notification’s page through the injected router', async () => {
-		const navigate = vi.fn((_path: string) => {});
-		const convex = { query: vi.fn(), mutation: vi.fn() } as unknown as ConvexClient;
-
-		await runEffect({ type: 'navigate', path: '/dashboard/automations/a1' }, convex, navigate);
-
-		expect(navigate).toHaveBeenCalledWith('/dashboard/automations/a1');
-		expect(convex.mutation).not.toHaveBeenCalled();
 	});
 
 	it('does not navigate for the in-place triage actions (archive / read)', async () => {

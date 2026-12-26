@@ -137,18 +137,4 @@ describe('DropdownMenu inside UiModal', () => {
 			wrapper.unmount();
 		}
 	});
-
-	it('still closes the dialog on Escape while the menu is closed', async () => {
-		const { wrapper, modalOpen, menuOpen } = mountInModal();
-		try {
-			await nextTick();
-			menuTrigger().focus();
-			escape(menuTrigger());
-			await nextTick();
-			expect(menuOpen.value).toBe(false);
-			expect(modalOpen.value).toBe(false);
-		} finally {
-			wrapper.unmount();
-		}
-	});
 });

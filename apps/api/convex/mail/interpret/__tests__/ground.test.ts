@@ -70,10 +70,6 @@ describe('normalizeForQuote', () => {
 	it('composes combining marks, so decomposed and precomposed text match', () => {
 		expect(normalizeForQuote('Café')).toBe(normalizeForQuote('Café'));
 	});
-
-	it('keeps case', () => {
-		expect(normalizeForQuote('Friday')).not.toBe(normalizeForQuote('friday'));
-	});
 });
 
 describe('verifyQuote', () => {
@@ -623,11 +619,6 @@ describe('whole-string NFKC', () => {
 		expect(normalizeForQuote(segmented.canonicalText.slice(verdict.start, verdict.end))).toBe(
 			normalizeForQuote(quote)
 		);
-	});
-
-	it('equals whole-string NFKC on mixed text', () => {
-		const text = `Rechnung ${KA_HALF} ${GA_JAMO} ﬁnal Café ①`;
-		expect(normalizeForQuote(text)).toBe(text.normalize('NFKC'));
 	});
 });
 

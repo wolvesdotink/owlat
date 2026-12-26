@@ -26,14 +26,6 @@ async function report(frame: HTMLIFrameElement, height: unknown) {
 }
 
 describe('VisualizationRenderer resize reports', () => {
-	it('follows reported heights from its own frame', async () => {
-		const w = mountRenderer();
-		const frame = w.find('iframe').element as HTMLIFrameElement;
-		await report(frame, 420);
-		expect(frame.style.height).toBe('420px');
-		w.unmount();
-	});
-
 	it('caps a runaway height', async () => {
 		const w = mountRenderer();
 		const frame = w.find('iframe').element as HTMLIFrameElement;

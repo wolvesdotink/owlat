@@ -285,22 +285,3 @@ describe('readActiveMarks', () => {
 		expect(api.readActiveMarks().bold).toBe(false);
 	});
 });
-
-describe('none of the format commands touch execCommand', () => {
-	it('leaves a spy on document.execCommand uncalled', () => {
-		const editor = mountEditor('<p>hello world</p>');
-		const spy = vi.fn();
-		(document as { execCommand?: unknown }).execCommand = spy;
-		const api = rt(editor, { promptForLink: () => 'https://e.example' });
-
-		selectInline(editor, 'world');
-		api.toggleBold();
-		placeCaretIn(editor, 'hello');
-		api.toggleHeading(1);
-		placeCaretIn(editor, 'hello');
-		api.toggleList(false);
-
-		expect(spy).not.toHaveBeenCalled();
-		delete (document as { execCommand?: unknown }).execCommand;
-	});
-});

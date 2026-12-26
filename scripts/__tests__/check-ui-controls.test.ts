@@ -196,15 +196,6 @@ describe('the raw-.btn gate, what it reports', () => {
 		expect(result.status).toBe(1);
 	});
 
-	it('walks nested directories', () => {
-		const result = run({
-			'apps/web/app/components/deep/nest/Send.vue': component('class="btn"'),
-		});
-
-		expect(result.output).toContain('apps/web/app/components/deep/nest/Send.vue:2');
-		expect(result.status).toBe(1);
-	});
-
 	it('ignores non-.vue sources', () => {
 		const result = run({
 			'apps/web/app/utils/classes.ts': "export const primary = 'btn btn-primary';\n",

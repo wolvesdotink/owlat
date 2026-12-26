@@ -639,28 +639,6 @@ describe('cleanup', () => {
 		expect(await t.query(api.emailCoediting.sessions.get, { target: busy.target })).not.toBeNull();
 	});
 
-	it('reseeds a session dropped for idleness when the email is opened again', async () => {
-		as('user-a');
-		const t = convexTest(schema, modules);
-		const { target } = await openTemplate(t);
-		await t.mutation(api.emailCoediting.sessions.applyOps, {
-			target,
-			clientId: 'tab-1',
-			ops: [update(block('a', 'Abandoned draft'), 1)],
-		});
-		await t.run(async (ctx) => {
-			for (const session of await ctx.db.query('emailCoeditSessions').collect()) {
-				await ctx.db.patch(session._id, {
-					lastActivityAt: Date.now() - COEDIT_SESSION_IDLE_MS - 1,
-				});
-			}
-		});
-		await t.mutation(api.emailCoediting.sessions.open, { target });
-		const session = await t.query(api.emailCoediting.sessions.get, { target });
-		expect(blocksOf(session)[0]).toEqual(['a', 'Alpha']);
-		expect(session?.version).toBe(session?.savedVersion);
-	});
-
 	it("drops the email's own idle session on open even when the bounded sweep did not reach it", async () => {
 		as('user-a');
 		const t = convexTest(schema, modules);

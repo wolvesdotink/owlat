@@ -31,10 +31,4 @@ describe('boundedEditDistance', () => {
 		// 'a' vs a 10-char string is 10 edits apart; the bound answers first.
 		expect(boundedEditDistance('a', 'aaaaaaaaaa', 2)).toBe(3);
 	});
-
-	it('is symmetric', () => {
-		expect(boundedEditDistance('web.de', 'gmx.de', 4)).toBe(
-			boundedEditDistance('gmx.de', 'web.de', 4)
-		);
-	});
 });

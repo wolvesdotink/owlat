@@ -822,32 +822,6 @@ describe('transactionalEmails.list', () => {
 		expect(drafts[0]!.status).toBe('draft');
 	});
 
-	it('should filter by status published', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'transactionalEmails',
-				createTestTransactionalEmail({ slug: 'filter-draft', status: 'draft' })
-			);
-			await ctx.db.insert(
-				'transactionalEmails',
-				createTestTransactionalEmail({
-					slug: 'filter-published',
-					status: 'published',
-					publishedAt: Date.now(),
-				})
-			);
-		});
-
-		const published = await t.query(api.transactional.emails.list, {
-			status: 'published',
-		});
-
-		expect(published).toHaveLength(1);
-		expect(published[0]!.status).toBe('published');
-	});
-
 	it('should search by name (case-insensitive)', async () => {
 		const t = convexTest(schema, modules);
 

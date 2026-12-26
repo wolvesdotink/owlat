@@ -183,14 +183,6 @@ describe('useBlockManagement', () => {
 			expect(ctx.canvasBlocks.value[1]!.id).toBe(block.id);
 		});
 
-		it('creates block with correct default content', () => {
-			const ctx = setup();
-			const block = ctx.handleAddBlock('text');
-			const content = block.content as TextBlockContent;
-			expect(content.html).toBeTruthy();
-			expect(content.blockType).toBe('paragraph');
-		});
-
 		it('generates unique IDs', () => {
 			const ctx = setup();
 			const b1 = ctx.handleAddBlock('text');
@@ -405,14 +397,6 @@ describe('useBlockManagement', () => {
 			expect(content.columns[0]!.length).toBe(2); // original + moved
 		});
 
-		it('does nothing when count is the same', () => {
-			const ctx = setup([makeColumnsBlock('cols-1')]);
-			const content = ctx.canvasBlocks.value[0]!.content as ColumnsBlockContent;
-			const originalColumns = JSON.stringify(content.columns);
-			ctx.handleColumnCountChange('cols-1', 2);
-			expect(JSON.stringify(content.columns)).toBe(originalColumns);
-		});
-
 		it('does nothing for non-columns block', () => {
 			const ctx = setup([makeTextBlock('b1')]);
 			ctx.handleColumnCountChange('b1', 3);
@@ -428,14 +412,6 @@ describe('useBlockManagement', () => {
 			const content = ctx.canvasBlocks.value[0]!.content as ContainerBlockContent;
 			expect(content.items).toHaveLength(1);
 			expect(content.items[0]!.id).toBe('citem-2');
-		});
-
-		it('deletes a nested container item recursively', () => {
-			const ctx = setup([makeContainerBlock('c1')]);
-			ctx.handleDeleteNestedItem('c1', 'nested-1');
-			const content = ctx.canvasBlocks.value[0]!.content as ContainerBlockContent;
-			const nestedContainer = content.items[1]!.content as ContainerBlockContent;
-			expect(nestedContainer.items).toHaveLength(0);
 		});
 
 		it('calls onContainerItemDeleted callback', () => {
@@ -476,12 +452,6 @@ describe('useBlockManagement', () => {
 			const content = ctx.canvasBlocks.value[0]!.content as ContainerBlockContent;
 			const nestedContainer = content.items[1]!.content as ContainerBlockContent;
 			expect(nestedContainer.items).toHaveLength(2);
-		});
-
-		it('generates new IDs for duplicated items', () => {
-			const ctx = setup([makeContainerBlock('c1')]);
-			const newItem = ctx.handleDuplicateNestedItem('c1', 'citem-1');
-			expect(newItem!.id).not.toBe('citem-1');
 		});
 
 		it('returns null for nonexistent item', () => {

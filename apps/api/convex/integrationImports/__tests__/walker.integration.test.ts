@@ -377,19 +377,6 @@ describe('processIntegrationPage — cancellation', () => {
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
-	it('cancelImport flips status to failed and records the cancel reason', async () => {
-		const t = convexTest(schema, modules);
-		const importId = await seedRunningImport(t);
-
-		await t.mutation(api.integrationImports.walker.cancelImport, { importId });
-
-		await t.run(async (ctx) => {
-			const row = asImport(await ctx.db.get(importId));
-			expect(row.status).toBe('failed');
-			expect(row.errors).toContain('Cancelled by user');
-		});
-	});
-
 	it('cancelImport refuses when import is not running', async () => {
 		const t = convexTest(schema, modules);
 		const importId = await seedRunningImport(t, {

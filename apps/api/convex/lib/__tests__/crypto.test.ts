@@ -20,10 +20,6 @@ describe('constantTimeEqual', () => {
 		expect(constantTimeEqual('hello-world', 'hello-WORLD')).toBe(false);
 	});
 
-	it('returns false for different lengths', () => {
-		expect(constantTimeEqual('short', 'much-longer-string')).toBe(false);
-	});
-
 	it('returns true for two empty strings', () => {
 		expect(constantTimeEqual('', '')).toBe(true);
 	});

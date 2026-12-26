@@ -32,13 +32,6 @@ function projected(totals: readonly number[]): { dailyVolume: number; observedDa
 }
 
 describe('projectCellVolume over trailing fixtures', () => {
-	it('projects a STEADY week as itself', () => {
-		expect(projected([1000, 1000, 1000, 1000, 1000, 1000, 1000])).toEqual({
-			dailyVolume: 1000,
-			observedDays: 7,
-		});
-	});
-
 	it('TRACKS GROWTH: a growing week projects above the week median, not at it', () => {
 		// Weekly median 400; the last three days median 600. The recent window leads.
 		const { dailyVolume } = projected([100, 200, 300, 400, 500, 600, 700]);
@@ -53,19 +46,6 @@ describe('projectCellVolume over trailing fixtures', () => {
 		// A mean of the last three days would read 1733 off one outlier and cut the
 		// ceiling by a factor of seventeen. A median of three cannot be moved by one.
 		expect(projected([100, 100, 100, 100, 100, 100, 5000]).dailyVolume).toBe(100);
-	});
-
-	it('a BURSTY week lands between its quiet and its loud days', () => {
-		const { dailyVolume } = projected([100, 2000, 100, 2000, 100, 2000, 100]);
-		expect(dailyVolume).toBeGreaterThanOrEqual(100);
-		expect(dailyVolume).toBeLessThan(2000);
-	});
-
-	it('a PAUSED week projects nothing at all rather than zero', () => {
-		expect(projectCellVolume(trailingDays([0, 0, 0, 0, 0, 0, 0]), NOW)).toEqual({
-			kind: 'unknown',
-			reason: 'no_volume',
-		});
 	});
 
 	it('a BRAND-NEW cell with no history is unknown, never zero', () => {

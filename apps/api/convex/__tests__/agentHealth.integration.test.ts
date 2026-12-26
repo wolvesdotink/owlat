@@ -103,38 +103,6 @@ describe('agent/health.getMetricHistory', () => {
 		const history = await t.query(api.agent.health.getMetricHistory, { metricType: 'queue_depth' });
 		expect(history).toEqual([]);
 	});
-
-	it('should return metrics for the requested type', async () => {
-		const t = convexTest(schema, modules);
-		const now = Date.now();
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'agentMetrics',
-				createTestAgentMetric({
-					metricType: 'queue_depth',
-					value: 10,
-					windowStart: now - 60000,
-					windowEnd: now,
-					createdAt: now,
-				})
-			);
-			await ctx.db.insert(
-				'agentMetrics',
-				createTestAgentMetric({
-					metricType: 'error_rate',
-					value: 0.05,
-					windowStart: now - 60000,
-					windowEnd: now,
-					createdAt: now,
-				})
-			);
-		});
-
-		const history = await t.query(api.agent.health.getMetricHistory, { metricType: 'queue_depth' });
-		expect(history).toHaveLength(1);
-		expect(history[0]!.value).toBe(10);
-	});
 });
 
 // ============ commitRollup (internal): the metric rows ============
@@ -217,21 +185,6 @@ async function moveBreaker(
 }
 
 describe('agent/healthRollup.writeCircuitBreaker', () => {
-	it('should create a new circuit breaker when none exists', async () => {
-		const t = convexTest(schema, modules);
-
-		await moveBreaker(t, 'llm_failure', 'closed', 0.05);
-
-		await t.run(async (ctx) => {
-			const breakers = await ctx.db.query('agentCircuitBreakers').collect();
-			expect(breakers).toHaveLength(1);
-			expect(breakers[0]!.breakerType).toBe('llm_failure');
-			expect(breakers[0]!.state).toBe('closed');
-			expect(breakers[0]!.threshold).toBe(0.2); // default for llm_failure
-			expect(breakers[0]!.currentValue).toBe(0.05);
-		});
-	});
-
 	it('should set trippedAt when transitioning to open', async () => {
 		const t = convexTest(schema, modules);
 

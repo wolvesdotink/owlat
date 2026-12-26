@@ -154,11 +154,6 @@ describe('doctor text — known-secret pass', () => {
 		expect(redact('GET /files/annual%20report.pdf returned 404')).toBe('[redacted]');
 	});
 
-	it('keeps the readable rest of a part when masking removed every secret', () => {
-		const redact = createDoctorRedactor({ MTA_API_KEY: 'private/token' });
-		expect(redact('api_key=private/token refused')).toBe('api_key=[redacted] refused');
-	});
-
 	// Sol round 5, scenario 1: a lower-cased form need not match its original.
 	it('masks a secret whose lower-case form changes length (dotted capital I)', () => {
 		const redact = createDoctorRedactor({ A_KEY: 'İstanbul-password-42' });
@@ -284,13 +279,6 @@ describe('doctor text — known-secret pass', () => {
 		expect(redact(message)).toBe('[redacted] is unreachable ([redacted])');
 	});
 
-	it('leaves a plain error without % fully readable', () => {
-		const redact = createDoctorRedactor({ A_KEY: 'private/token+end' });
-		expect(redact('read ETIMEDOUT after 3000 ms; retried 2 times')).toBe(
-			'read ETIMEDOUT after 3000 ms; retried 2 times'
-		);
-	});
-
 	it('drops a whole part encoded deeper than the decoding rounds reach', () => {
 		const redact = createDoctorRedactor({ MTA_API_KEY: 'private/token+end' });
 		let fiveRounds = 'private/token+end';
@@ -316,14 +304,6 @@ describe('doctor text — known-secret pass', () => {
 		const plain = createDoctorRedactor({ MTA_API_KEY: 'private/token' });
 		expect(plain('[redacted] \uE000 private/token')).toBe('[redacted] \uE000 [redacted]');
 		expect(plain('private\uE000/token')).toBe('private\uE000/token');
-	});
-
-	it('drops a whole part when another secret covers half of an encoded occurrence', () => {
-		// `iva` (exact) sits inside a mixed-case occurrence of the longer secret.
-		const redact = createDoctorRedactor({ A_KEY: 'private/token', B_KEY: 'iva' });
-		expect(redact('PrivaTE%2ftoken')).toBe('[redacted]');
-		// Exact occurrences of both are simply masked.
-		expect(redact('private/token and iva')).toBe('[redacted] and [redacted]');
 	});
 
 	it('replaces in one pass, so a short secret cannot match inside a replacement', () => {

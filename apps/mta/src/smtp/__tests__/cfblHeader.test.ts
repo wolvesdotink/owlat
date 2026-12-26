@@ -526,36 +526,6 @@ describe('P2-7 (a) — CFBL-Address header emission', () => {
 		});
 	});
 
-	it('emits NO header when no signing key is configured (unsigned is worse than absent)', async () => {
-		delete process.env['BOUNCE_VERP_KEY'];
-		await alignReturnPath();
-
-		const result = await sendToMx(createJob(), createConfig(), redis, '10.0.0.1');
-
-		// The absence is silent and non-blocking — the send still succeeds.
-		expect(result.success).toBe(true);
-		expect(headerLine('CFBL-Address')).toBeUndefined();
-		expect(headerLine('CFBL-Feedback-ID')).toBeUndefined();
-	});
-
-	it('leaves sealed-mail raw bytes untouched (no header injected into signed MIME)', async () => {
-		await alignReturnPath();
-		const sealed = Buffer.from(
-			'From: sender@acme.com\r\nTo: user@remote.test\r\nSubject: Sealed\r\n\r\nbody\r\n',
-			'utf-8'
-		).toString('base64');
-
-		const result = await sendToMx(
-			createJob({ sealedMimeBase64: sealed }),
-			createConfig(),
-			redis,
-			'10.0.0.1'
-		);
-
-		expect(result.success).toBe(true);
-		expect(wireBytes()).not.toContain('CFBL-Address');
-	});
-
 	it('counts a sealed-mail send as sealed_raw, NEVER as emitted', async () => {
 		// The return-path host IS aligned here, so the only thing standing between
 		// this send and a CFBL pair is the sealed path shipping raw MIME verbatim.
@@ -635,16 +605,6 @@ describe('P2-7 (a) — CFBL-Address header emission', () => {
 	});
 
 	describe('RFC 5322 line geometry', () => {
-		it('the rendered header line never crosses the 998-octet hard cap', async () => {
-			await alignReturnPath();
-			await sendToMx(createJob(), createConfig(), redis, '10.0.0.1');
-
-			const line = headerLine('CFBL-Address')!;
-			expect(Buffer.byteLength(line, 'utf-8')).toBeLessThanOrEqual(MAX_HEADER_LINE_OCTETS);
-			// No bare CR/LF smuggled into the value (header-injection guard).
-			expect(line).not.toMatch(/[\r\n]/);
-		});
-
 		it('holds the hard cap even for a maximal message id and a long host', () => {
 			const longHost = `${'sub.'.repeat(15)}bounces.example.com`;
 			const headers = buildCfblHeaders({

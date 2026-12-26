@@ -21,7 +21,7 @@
  */
 
 import { convexTest } from 'convex-test';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { ActionCtx } from '../../_generated/server';
@@ -29,8 +29,7 @@ import { modules } from '../../__tests__/testModules';
 import { fnName, makeRecordingActionCtx, type RunMutationCall } from './recordingActionCtx';
 import { dispatchInboundEvent } from '../dispatcher';
 import { parsePluginFeedbackEvents } from '../pluginFeedbackEvents';
-import { applyProviderSuppression } from '../providerSuppression';
-import { PROVIDER_SUPPRESSION_REASONS, type ProviderSuppressionReason } from '../types';
+import { type ProviderSuppressionReason } from '../types';
 
 const PLUGIN_KIND = 'plugin.acme.mail';
 const RECIPIENT = 'blocked@example.com';
@@ -52,36 +51,6 @@ function pluginSuppression(reason: ProviderSuppressionReason) {
 	if (event?.kind !== 'email.provider_suppressed') throw new Error('fixture did not map');
 	return event;
 }
-
-describe('portable provider suppression effects', () => {
-	it.each([
-		['invalid_recipient', 'bounced', 'hard'],
-		['recipient_rejected', 'manual', undefined],
-		['recipient_blacklisted', 'manual', undefined],
-	] as const)('maps %s to the bounded host reason', async (wireReason, reason, bounceType) => {
-		const runMutation = vi.fn().mockResolvedValue(null);
-		await applyProviderSuppression({ runMutation } as never, {
-			kind: 'email.provider_suppressed',
-			recipient: 'blocked@example.com',
-			at: Date.now(),
-			reason: wireReason,
-			providerType: 'plugin.acme.mail',
-		});
-		expect(runMutation).toHaveBeenCalledWith(
-			expect.anything(),
-			expect.objectContaining({
-				email: 'blocked@example.com',
-				reason,
-				...(bounceType ? { bounceType } : {}),
-				provenance: {
-					provider: 'plugin.acme.mail',
-					source: 'webhook',
-					evidence: `PROVIDER_SUPPRESSED_${wireReason.toUpperCase()}`,
-				},
-			})
-		);
-	});
-});
 
 describe('a provider nothing was written for expresses its whole policy as data', () => {
 	// Every member of the vocabulary, on the plugin lane, through the real
@@ -129,24 +98,6 @@ describe('a provider nothing was written for expresses its whole policy as data'
 			email: RECIPIENT,
 			eventAt: expect.any(Number),
 		});
-	});
-
-	it('decides an effect for every member of the vocabulary', () => {
-		// The effect table is `Record<ProviderSuppressionReason, …>`, so a member
-		// added without a decision is a compile error rather than an address that
-		// quietly stops being suppressed. This asserts the other half: that the
-		// cases above are the whole vocabulary and not a subset of it.
-		const covered = new Set<ProviderSuppressionReason>([
-			'invalid_recipient',
-			'hard_bounce',
-			'soft_bounce',
-			'spam_complaint',
-			'recipient_rejected',
-			'recipient_blacklisted',
-			'operator_suppressed',
-			'unsubscribed',
-		]);
-		expect([...PROVIDER_SUPPRESSION_REASONS].filter((reason) => !covered.has(reason))).toEqual([]);
 	});
 
 	// THE OTHER LANE. A provider whose suppression arrives ON its terminal

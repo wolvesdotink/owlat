@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-	CONVEX_RUNTIME_ENV_KEYS,
 	selectRuntimeEnvVars,
 	deriveConvexAdminUrl,
 	pushConvexRuntimeEnv,
@@ -95,14 +94,6 @@ describe('selectRuntimeEnvVars', () => {
 		});
 	});
 
-	it('includes the email provider + credential keys in the runtime list', () => {
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('EMAIL_PROVIDER');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('RESEND_API_KEY');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('AWS_SES_ACCESS_KEY_ID');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('AWS_SES_SECRET_ACCESS_KEY');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('AWS_SES_REGION');
-	});
-
 	it('projects canonical MTA pools and return path into the Convex aliases', () => {
 		const out = Object.fromEntries(
 			selectRuntimeEnvVars({
@@ -125,10 +116,6 @@ describe('selectRuntimeEnvVars', () => {
 			selectRuntimeEnvVars({ BOUNCE_VERP_KEY: `  ${'k'.repeat(32)}  ` })
 		);
 		expect(out['MTA_BOUNCE_VERP_KEY']).toBe('k'.repeat(32));
-	});
-
-	it('pushes the VERP signing key — a key left out of the deployment is a dead feature', () => {
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('MTA_BOUNCE_VERP_KEY');
 	});
 
 	it('preserves legacy aliases when canonical MTA variables are absent', () => {

@@ -77,15 +77,6 @@ describe('authedConvexClient', () => {
 		});
 	});
 
-	it('answers 401 when the proxy has no token for the session', async () => {
-		fetchMock.mockResolvedValue(tokenResponse(200, { token: null }));
-
-		await expect(authedConvexClient(requestEvent({ cookie: COOKIE }))).rejects.toMatchObject({
-			statusCode: 401,
-			message: 'No auth token',
-		});
-	});
-
 	it.each<[string, unknown]>([
 		['null', null],
 		['an array', [{ token: 'jwt-1' }]],

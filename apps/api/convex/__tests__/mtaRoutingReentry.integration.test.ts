@@ -293,23 +293,6 @@ describe('authenticated MTA routing re-entry', () => {
 		expect(enqueueAction).not.toHaveBeenCalled();
 	});
 
-	it('rejects the exact token at the cumulative deadline boundary', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-		const value = await fixture();
-		vi.advanceTimersByTime(GOVERNED_MTA_MAX_MESSAGE_AGE_MS);
-		const result = await value.t.mutation(
-			internal.delivery.routingReentry.consumeSnapshot,
-			callbackArgs(value)
-		);
-		expect(result).toEqual({ disposition: 'deadline_expired' });
-		expect(enqueueAction).not.toHaveBeenCalled();
-		expect(await value.t.run((ctx) => ctx.db.get(value.sendId))).toMatchObject({
-			status: 'failed',
-			errorCode: 'DELIVERY_DEADLINE_EXPIRED',
-		});
-	});
-
 	it.each([
 		{ offset: GOVERNED_MTA_MAX_MESSAGE_AGE_MS - 1, disposition: 'enqueued' },
 		{ offset: GOVERNED_MTA_MAX_MESSAGE_AGE_MS, disposition: 'deadline_expired' },

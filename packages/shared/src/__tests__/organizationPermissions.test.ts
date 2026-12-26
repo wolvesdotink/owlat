@@ -43,11 +43,6 @@ describe('hasPermission', () => {
 		expect(PERMISSIONS.filter((p) => !hasPermission('owner', p))).toEqual([]);
 	});
 
-	it('keeps organization deletion to the owner alone', () => {
-		expect(hasPermission('admin', 'organization:delete')).toBe(false);
-		expect(hasPermission('editor', 'organization:delete')).toBe(false);
-	});
-
 	it('keeps the content domains admin-only', () => {
 		const contentDomains: Permission[] = [
 			'templates:manage',

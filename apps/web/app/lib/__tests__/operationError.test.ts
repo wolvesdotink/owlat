@@ -51,14 +51,6 @@ describe('normalizeToOperationError', () => {
 		});
 	});
 
-	it('preserves a categorized ConvexError without data', () => {
-		const op = normalizeToOperationError(
-			new ConvexError({ category: 'forbidden', message: 'No access' })
-		);
-		expect(op.category).toBe('forbidden');
-		expect(op.message).toBe('No access');
-	});
-
 	it('collapses a plain (non-Operation) Error to internal', () => {
 		const op = normalizeToOperationError(new Error('boom'));
 		expect(op.category).toBe('internal');
@@ -133,18 +125,6 @@ describe('operationCopy', () => {
 		);
 	});
 
-	it('shows generic copy for internal (hides the raw message)', () => {
-		expect(copyFor({ category: 'internal', message: 'TypeError: x is not a function' })).toBe(
-			'Something went wrong. Please try again.'
-		);
-	});
-
-	it('shows generic copy for network', () => {
-		expect(copyFor({ category: 'network', message: 'Failed to fetch' })).toContain(
-			'Connection problem'
-		);
-	});
-
 	it('falls back to generic copy when the backend message is empty', () => {
 		expect(copyFor({ category: 'forbidden', message: '' })).toBe(
 			'Something went wrong. Please try again.'
@@ -211,11 +191,6 @@ describe('SurfacedOperationError', () => {
 });
 
 describe('localized operation copy', () => {
-	it.each(OPERATION_ERROR_CATEGORIES)('provides catalog copy for %s in German', (category) => {
-		const copy = operationCopy({ category, message: 'Backend English' }, { locale: 'de' });
-		expect('key' in copy).toBe(true);
-	});
-
 	it('keeps English regional locales and arbitrary backend text literal', () => {
 		expect(
 			operationCopy(

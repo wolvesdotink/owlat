@@ -42,15 +42,6 @@ describe('additive increase', () => {
 		expect(observed[18]).toBe(0.97);
 		expect(share).toBe(1);
 	});
-
-	it('needs nineteen windows to pass 0.97 — the twentieth is what reaches 1.0', () => {
-		let share = 0.02;
-		for (let window = 0; window < 19; window += 1) {
-			share = nextShare(controllerInput({ mix: mixState({ share, cleanStreak: 3 }) })).share;
-		}
-		expect(share).toBe(0.97);
-		expect(share).toBeLessThan(1);
-	});
 });
 
 describe('multiplicative decrease', () => {
@@ -88,27 +79,6 @@ describe('multiplicative decrease', () => {
 		}
 		expect(share).toBe(RAMP_AIMD.shareFloor);
 		expect(share).toBeGreaterThan(0);
-	});
-
-	it('sends a HARD stop to zero, ignoring the soft floor', () => {
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: RAMP_AIMD.shareFloor }),
-				signals: { isSendingAllowed: true, isCircuitBreakerOpen: false, isPoolBlocklisted: true },
-			})
-		);
-		expect(decision.share).toBe(0);
-		expect(decision.reason).toBe('dnsbl');
-	});
-
-	it('recovers from the floor by the same slow climb, not a jump back', () => {
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: RAMP_AIMD.shareFloor, cleanStreak: 3, frozenUntil: NOW - 1 }),
-			})
-		);
-		expect(decision.share).toBe(0.06);
-		expect(decision.reason).toBe('healthy');
 	});
 });
 

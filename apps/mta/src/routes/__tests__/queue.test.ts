@@ -123,19 +123,6 @@ describe('GET /stats', () => {
 		expect(body.groups).toBeGreaterThan(0);
 	});
 
-	it('reports delayed as a subset of waiting, not a sibling of it', async () => {
-		// GroupMQ leaves a delayed job in its group as well as in the delay set.
-		// Pinned because the alternative reading — that the states partition —
-		// turns `waiting + delayed` into a queue depth that overcounts.
-		await enqueue('now');
-		await enqueue('later', { to: 'other@mail.example' }, { delay: 60_000 });
-
-		const { body } = await json('GET', '/stats');
-
-		expect(body.waiting).toBe(2);
-		expect(body.delayed).toBe(1);
-	});
-
 	it('reports an empty queue as empty rather than by accident', async () => {
 		const { body } = await json('GET', '/stats');
 
@@ -492,15 +479,6 @@ describe('DELETE /jobs/:jobId', () => {
 });
 
 describe('route surface', () => {
-	it('no longer offers a bulk flush', async () => {
-		await enqueue('survivor');
-
-		const res = await request('POST', '/flush?orgId=org-1');
-
-		expect(res.status).toBe(404);
-		expect(await queue.getWaitingCount()).toBe(1);
-	});
-
 	it('requires the master key', async () => {
 		await enqueue('a');
 

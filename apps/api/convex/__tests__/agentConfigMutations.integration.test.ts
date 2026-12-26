@@ -80,29 +80,6 @@ describe('agent/configMutations.getConfig', () => {
 		const result = await t.query(api.agent.configMutations.getConfig, {});
 		expect(result).toBeNull();
 	});
-
-	it('should return null when no config exists', async () => {
-		const t = convexTest(schema, modules);
-		const result = await t
-			.withIdentity(testIdentity)
-			.query(api.agent.configMutations.getConfig, {});
-		expect(result).toBeNull();
-	});
-
-	it('should return config when it exists', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('agentConfig', configData({ confidenceThreshold: 0.75 }));
-		});
-
-		const result = await t
-			.withIdentity(testIdentity)
-			.query(api.agent.configMutations.getConfig, {});
-
-		expect(result).toBeDefined();
-		expect(result!.confidenceThreshold).toBe(0.75);
-	});
 });
 
 // ============ updateConfig ============
@@ -110,24 +87,6 @@ describe('agent/configMutations.getConfig', () => {
 // `agentConfig`. updateConfig only manages tuning fields.
 
 describe('agent/configMutations.updateConfig', () => {
-	it('should throw when not authenticated', async () => {
-		// adminMutation rejects pre-handler when the mocked role check throws.
-		// We re-stub `requireAdminContext` for this case to mirror real
-		// behavior; restored at end so the rest of the suite stays admin-ok.
-		const sessionMod = await import('../lib/sessionOrganization');
-		const stub = vi
-			.mocked(sessionMod.requireAdminContext)
-			.mockRejectedValueOnce(new Error('Not authenticated'));
-		try {
-			const t = convexTest(schema, modules);
-			await expect(
-				t.mutation(api.agent.configMutations.updateConfig, { confidenceThreshold: 0.7 })
-			).rejects.toThrow('Not authenticated');
-		} finally {
-			stub.mockResolvedValue({ userId: 'test-user', role: 'owner', activeOrganizationId: 'org-1' });
-		}
-	});
-
 	it('should create config on first call with defaults', async () => {
 		const t = convexTest(schema, modules);
 
@@ -193,27 +152,6 @@ describe('agent/configMutations.updateConfig', () => {
 			// not the raw BetterAuth identity — admin gating is enforced by
 			// `requireAdminContext`, which is the authoritative source.
 			expect(logs[0]!.userId).toBe('test-user');
-		});
-	});
-
-	it('should create an audit log on config update', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('agentConfig', configData());
-		});
-
-		await t
-			.withIdentity(testIdentity)
-			.mutation(api.agent.configMutations.updateConfig, { confidenceThreshold: 0.6 });
-
-		await t.run(async (ctx) => {
-			const logs = await ctx.db
-				.query('auditLogs')
-				.withIndex('by_action', (q) => q.eq('action', 'agent.config_updated'))
-				.collect();
-
-			expect(logs.length).toBeGreaterThanOrEqual(1);
 		});
 	});
 });

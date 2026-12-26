@@ -21,7 +21,6 @@ import {
 	ANSWERED_RETENTION_MS,
 	MAX_TRACKED_ANSWERS,
 	reconcileAnsweredReply,
-	settleOwnerReply,
 } from '../answeredReply';
 import { runPostInsertInboundEffects } from '../deliveryPipeline/afterInsert';
 
@@ -583,37 +582,6 @@ describe('a reply sent from an external client', () => {
 
 		await syncIn(t, sentId);
 		await lateGeneration(t, c, c.askId);
-		expect((await thread(t, c)).needsReply).toBeUndefined();
-	});
-
-	it('keeps a draft a person wrote, and an AI draft a person touched', async () => {
-		const t = liveMailTest();
-		const c = await seedConversation(t);
-		const written = await seedDraft(t, c, { inReplyTo: c.askId, editedAt: T0 + 1_000 });
-		const touched = await seedDraft(t, c, {
-			inReplyTo: c.askId,
-			editedAt: T0 + 1_000,
-			ai: true,
-			human: true,
-		});
-		const sentId = await addMessage(t, c, { from: OWNER, at: T0 + 10_000, role: 'sent' });
-
-		await syncIn(t, sentId);
-
-		expect(await draftState(t, written)).toBe('live');
-		expect(await draftState(t, touched)).toBe('live');
-	});
-
-	it('settles the same way when a desktop client APPENDs it', async () => {
-		const t = liveMailTest();
-		const c = await seedConversation(t);
-		await flagWithSlot(t, c, c.askId);
-		const aiDraft = await seedDraft(t, c, { inReplyTo: c.askId, editedAt: T0 + 1_000, ai: true });
-		const sentId = await addMessage(t, c, { from: OWNER, at: T0 + 10_000, role: 'sent' });
-
-		await t.run(async (ctx) => settleOwnerReply(ctx, sentId));
-
-		expect(await draftState(t, aiDraft)).toBe('obsoleted');
 		expect((await thread(t, c)).needsReply).toBeUndefined();
 	});
 

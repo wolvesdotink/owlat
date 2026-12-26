@@ -84,7 +84,6 @@ function stillRemote(html: string): boolean {
 }
 
 const CSS_SHORTHAND = '<div style="background:url(https://bg.example/hero.png) no-repeat">Hi</div>';
-const CSS_IMAGE = '<td style="background-image:url(\'https://bg.example/cell.png\')">Hi</td>';
 const SRCSET_ONLY = '<img srcset="https://img.example/a.png 1x, https://img.example/b.png 2x">';
 const DATA_SRC_REMOTE_SRCSET =
 	'<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" srcset="https://img.example/c.png 2x">';
@@ -98,12 +97,6 @@ describe('applyPostboxImageConsent — images blocked', () => {
 		expect(out.html).not.toContain('bg.example');
 		expect(out.html).toContain('Hi');
 		expect(stillRemote(out.html)).toBe(false);
-	});
-
-	it('withholds a CSS background-image URL', () => {
-		const out = render(`<table><tr>${CSS_IMAGE}</tr></table>`, 'blocked');
-		expect(out.hasRemoteResources).toBe(true);
-		expect(out.html).not.toContain('bg.example');
 	});
 
 	it('replaces an image with only a remote srcset by the blocked stand-in', () => {

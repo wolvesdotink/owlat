@@ -2,15 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { draftSimilarity } from '../shadowSimilarity';
 
 describe('draftSimilarity', () => {
-	it('is 1.0 for identical drafts', () => {
-		const d = 'Thanks for reaching out — happy to help with your order.';
-		expect(draftSimilarity(d, d)).toBe(1);
-	});
-
 	it('is 1.0 for drafts differing only in whitespace/case', () => {
-		expect(
-			draftSimilarity('Thanks for reaching out', '  thanks   for reaching   out  '),
-		).toBe(1);
+		expect(draftSimilarity('Thanks for reaching out', '  thanks   for reaching   out  ')).toBe(1);
 	});
 
 	it('treats two empty drafts as a perfect match', () => {

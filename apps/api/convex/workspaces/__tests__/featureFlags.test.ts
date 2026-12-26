@@ -546,17 +546,6 @@ describe('organizations.featureFlags.setFeaturePack', () => {
 		});
 	});
 
-	it('throws for an unknown pack key', async () => {
-		const t = convexTest(schema, modules);
-
-		await expect(
-			t.mutation(api.workspaces.featureFlags.setFeaturePack, {
-				pack: 'not-a-real-pack',
-				value: true,
-			})
-		).rejects.toThrow(/Unknown feature pack/);
-	});
-
 	it.each([
 		['default-off enabled', 'plugin.policy-pack', true],
 		['default-on disabled', 'plugin.default-on', false],
@@ -703,15 +692,6 @@ describe('organizations.featureFlags.setAllInternal', () => {
 			expect(row?.featureFlags?.['inbox']).toBe(true);
 		});
 	});
-
-	it('rejects an unknown flag key', async () => {
-		const t = convexTest(schema, modules);
-		await expect(
-			t.mutation(internal.workspaces.featureFlags.setAllInternal, {
-				flags: { 'not.a.real.flag': true },
-			})
-		).rejects.toThrow(/Unknown feature flag/);
-	});
 });
 
 // ============================================================
@@ -779,12 +759,6 @@ describe('organizations.featureFlags.getFlagsConfigStatus', () => {
 
 		const status = await t.query(api.workspaces.featureFlags.getFlagsConfigStatus, {});
 		expect(status['ai']).toBeUndefined();
-	});
-
-	it('still reports the ai gap when neither env nor a stored config is present', async () => {
-		const t = convexTest(schema, modules);
-		const status = await t.query(api.workspaces.featureFlags.getFlagsConfigStatus, {});
-		expect(status['ai']).toEqual(['LLM_PROVIDER', 'LLM_API_KEY']);
 	});
 
 	it('reports a missing delivery provider for sending flags', async () => {

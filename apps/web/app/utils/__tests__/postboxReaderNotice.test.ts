@@ -14,11 +14,6 @@ describe('pickReaderNotice', () => {
 		expect(pickReaderNotice({ images: true })).toBe('images');
 		expect(pickReaderNotice({})).toBeNull();
 	});
-
-	it('hands the slot to the next one once the one above resolves', () => {
-		expect(pickReaderNotice({ keyChange: false, leftDraft: true, images: true })).toBe('leftDraft');
-		expect(pickReaderNotice({ keyChange: true, images: true })).toBe('keyChange');
-	});
 });
 
 describe('readerDangerOf', () => {

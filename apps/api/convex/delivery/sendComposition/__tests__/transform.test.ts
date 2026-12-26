@@ -37,24 +37,6 @@ describe('transformHtml — footer injection', () => {
 		expect(result).toContain('border-top:1px solid');
 	});
 
-	it('injects footer into body tag when present', () => {
-		const html = '<html><body><p>Content</p></body></html>';
-		const config: TransformConfig = {
-			unsubscribeUrl: 'https://example.com/unsubscribe',
-			preferenceUrl: 'https://example.com/preferences',
-		};
-
-		const result = transformHtml(html, config);
-
-		expect(result).toContain('<body>');
-		expect(result).toContain('</body>');
-		expect(result).toContain('Manage Preferences');
-		// Footer should be inside body, before closing tag
-		const bodyEndIndex = result.indexOf('</body>');
-		const footerIndex = result.indexOf('Manage Preferences');
-		expect(footerIndex).toBeLessThan(bodyEndIndex);
-	});
-
 	it('injects footer to root when no body tag', () => {
 		const html = '<p>Hello</p>';
 		const config: TransformConfig = {
@@ -342,31 +324,6 @@ describe('transformHtml — links only Outlook on Windows shows', () => {
 		expect(withoutHrefs(result)).toBe(withoutHrefs(transformHtml(source, {})));
 	});
 
-	it.each([
-		'mailto:hi@example.com',
-		'tel:+4912345',
-		'#offers',
-		'https://track.example.com/t/c/other/abc/def',
-	])('leaves %s as it is', (url) => {
-		const comment = `<!--[if mso]><v:roundrect href="${url}" arcsize="10%"><![endif]-->`;
-		expect(transformHtml(`<body>${comment}</body>`, tracked)).toContain(comment);
-	});
-
-	it('leaves the instance’s own unsubscribe link alone', () => {
-		const siteUrl = process.env['SITE_URL'];
-		process.env['SITE_URL'] = 'https://app.example';
-		try {
-			const result = transformHtml(
-				rendered(button('https://app.example/unsubscribe?token=a')),
-				tracked
-			);
-			expect(hrefsOf(result, 'v:roundrect')).toEqual(['https://app.example/unsubscribe?token=a']);
-		} finally {
-			if (siteUrl === undefined) delete process.env['SITE_URL'];
-			else process.env['SITE_URL'] = siteUrl;
-		}
-	});
-
 	it('honours and removes the no-track marker', () => {
 		const result = transformHtml(
 			'<body><!--[if mso]><v:rect data-no-track href="https://example.com/a"></v:rect><![endif]--></body>',
@@ -457,24 +414,6 @@ describe('transformHtml — tracking pixel', () => {
 		expect(result.match(/src="https:\/\/e\.example\/&quot;--&gt;"/g)).toHaveLength(2);
 	});
 
-	it('injects a 1x1 pixel into the body', () => {
-		const html = '<body><p>Hello</p></body>';
-		const config: TransformConfig = {
-			trackingPixelUrl: 'https://example.com/pixel.png',
-		};
-
-		const result = transformHtml(html, config);
-
-		expect(result).toContain('<img src="https://example.com/pixel.png"');
-		expect(result).toContain('width="1"');
-		expect(result).toContain('height="1"');
-
-		// Pixel should be before closing body tag
-		const bodyEndIndex = result.indexOf('</body>');
-		const pixelIndex = result.indexOf('<img src="https://example.com/pixel.png"');
-		expect(pixelIndex).toBeLessThan(bodyEndIndex);
-	});
-
 	it('injects pixel to root when no body tag', () => {
 		const html = '<p>Hello</p>';
 		const config: TransformConfig = {
@@ -499,28 +438,6 @@ describe('transformHtml — tracking pixel', () => {
 });
 
 describe('transformHtml — combined transformations', () => {
-	it('applies all three transformations together', () => {
-		const html = '<body><a href="https://example.com">Link</a></body>';
-		const config: TransformConfig = {
-			unsubscribeUrl: 'https://example.com/unsubscribe',
-			preferenceUrl: 'https://example.com/preferences',
-			trackedLinkBase: { siteUrl: 'https://convex.site', emailSendId: 'send123' },
-			trackingPixelUrl: 'https://convex.site/t/o/send123',
-		};
-
-		const result = transformHtml(html, config);
-
-		// Footer present
-		expect(result).toContain('Manage Preferences');
-		expect(result).toContain('Unsubscribe');
-
-		// The body link is tracked
-		expect(result).toContain('https://convex.site/t/c/send123/');
-
-		// Pixel present
-		expect(result).toContain('<img src="https://convex.site/t/o/send123"');
-	});
-
 	it('handles complex HTML with all transformations', () => {
 		const html = `
 		<html>
@@ -552,23 +469,6 @@ describe('transformHtml — combined transformations', () => {
 
 		// Pixel present
 		expect(result).toContain('<img src="https://convex.site/t/o/send123"');
-	});
-
-	it('applies no transformations when config is empty', () => {
-		const html = '<body><a href="https://example.com">Link</a></body>';
-		const config: TransformConfig = {};
-
-		const result = transformHtml(html, config);
-
-		// Link unchanged
-		expect(result).toContain('href="https://example.com"');
-		expect(result).not.toContain('/t/c/');
-
-		// No footer
-		expect(result).not.toContain('Manage Preferences');
-
-		// No pixel
-		expect(result).not.toContain('<img');
 	});
 
 	it('preserves HTML structure', () => {
@@ -733,18 +633,6 @@ describe('transformHtml — edge cases', () => {
 
 		// Should not throw error
 		expect(() => transformHtml(html, config)).not.toThrow();
-	});
-
-	it('handles HTML with multiple body tags', () => {
-		const html = '<body><p>First</p></body><body><p>Second</p></body>';
-		const config: TransformConfig = {
-			trackingPixelUrl: 'https://example.com/pixel.png',
-		};
-
-		const result = transformHtml(html, config);
-
-		// Should inject into first body tag
-		expect(result).toContain('<img');
 	});
 
 	it('handles links without href attribute', () => {

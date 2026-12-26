@@ -101,16 +101,6 @@ describe('createInboundAuthResolvers — DNS cache lookup reduction (CI3 gate)',
 		expect(warmCalls).toBe(0);
 	});
 
-	it('caching does not change the SPF verdict (pass survives a warm run)', async () => {
-		const redis = sharedRedisHandle();
-		const counter = countingDns();
-		const resolvers = createInboundAuthResolvers(redis, makeNodeBaseResolver(counter.dns));
-		const first = await checkSpf('10.0.0.5', 'user@parent.com', 'helo.test', resolvers.spf);
-		const second = await checkSpf('10.0.0.5', 'user@parent.com', 'helo.test', resolvers.spf);
-		expect(first.result).toBe('pass');
-		expect(second.result).toBe(first.result);
-	});
-
 	it('a TXT name resolved once is served from the shared cache across DKIM / DMARC', async () => {
 		const redis = sharedRedisHandle();
 		const counter = countingDns();

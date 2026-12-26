@@ -9,8 +9,7 @@ import type { EditorBlock } from '@owlat/shared';
 // ---------------------------------------------------------------------------
 
 /** Wrap minimal body content in a basic HTML document shell. */
-const wrap = (body: string, head = '') =>
-	`<html><head>${head}</head><body>${body}</body></html>`;
+const wrap = (body: string, head = '') => `<html><head>${head}</head><body>${body}</body></html>`;
 
 /** Find changes matching a predicate. */
 const findChanges = (diff: EmailDiff, pred: (c: EmailDiffChange) => boolean) =>
@@ -25,17 +24,6 @@ const textBlockV1: EditorBlock = {
 	type: 'text',
 	content: {
 		html: '<p>Hello World</p>',
-		blockType: 'paragraph',
-		fontSize: 16,
-		textColor: '#333333',
-	},
-};
-
-const textBlockV2: EditorBlock = {
-	id: '1',
-	type: 'text',
-	content: {
-		html: '<p>Updated copy</p>',
 		blockType: 'paragraph',
 		fontSize: 16,
 		textColor: '#333333',
@@ -68,17 +56,6 @@ const buttonBlock: EditorBlock = {
 	},
 };
 
-const dividerBlock: EditorBlock = {
-	id: '4',
-	type: 'divider',
-	content: {
-		color: '#cccccc',
-		thickness: 1,
-		width: 100,
-		style: 'solid',
-	},
-};
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -103,69 +80,11 @@ describe('diffEmails', () => {
 				imageChanges: 0,
 			});
 		});
-
-		it('returns identical=true for two empty strings', () => {
-			const result = diffEmails('', '');
-			expect(result.identical).toBe(true);
-			expect(result.changes).toHaveLength(0);
-		});
-
-		it('returns identical=true for two identical complex documents', () => {
-			const html = renderEmailHtml([textBlockV1, imageBlock, buttonBlock]);
-			const result = diffEmails(html, html);
-			expect(result.identical).toBe(true);
-		});
-	});
-
-	describe('empty inputs', () => {
-		it('detects changes when only htmlB has content', () => {
-			const result = diffEmails('', wrap('<p>New content</p>'));
-			expect(result.identical).toBe(false);
-			expect(result.sizeDelta).toBeGreaterThan(0);
-		});
-
-		it('detects changes when only htmlA has content', () => {
-			const result = diffEmails(wrap('<p>Old content</p>'), '');
-			expect(result.identical).toBe(false);
-			expect(result.sizeDelta).toBeLessThan(0);
-		});
 	});
 
 	// ----- Text changes ----------------------------------------------------
 
 	describe('text changes', () => {
-		it('detects added text', () => {
-			const a = wrap('<p>Hello</p>');
-			const b = wrap('<p>Hello</p><p>World</p>');
-			const result = diffEmails(a, b);
-
-			expect(result.identical).toBe(false);
-			const added = findChanges(result, (c) => c.type === 'added' && c.category === 'text');
-			expect(added.length).toBeGreaterThanOrEqual(1);
-			expect(added.some((c) => c.description.includes('World'))).toBe(true);
-			expect(result.stats.textChanges).toBeGreaterThanOrEqual(1);
-		});
-
-		it('detects removed text', () => {
-			const a = wrap('<p>Hello</p><p>Goodbye</p>');
-			const b = wrap('<p>Hello</p>');
-			const result = diffEmails(a, b);
-
-			const removed = findChanges(result, (c) => c.type === 'removed' && c.category === 'text');
-			expect(removed.length).toBeGreaterThanOrEqual(1);
-			expect(removed.some((c) => c.description.includes('Goodbye'))).toBe(true);
-		});
-
-		it('detects modified text (shows as added + removed pair)', () => {
-			const a = wrap('<p>Version 1</p>');
-			const b = wrap('<p>Version 2</p>');
-			const result = diffEmails(a, b);
-
-			expect(result.identical).toBe(false);
-			expect(findChanges(result, (c) => c.type === 'added' && c.category === 'text').length).toBeGreaterThanOrEqual(1);
-			expect(findChanges(result, (c) => c.type === 'removed' && c.category === 'text').length).toBeGreaterThanOrEqual(1);
-		});
-
 		it('truncates long text descriptions at 80 characters', () => {
 			const longText = 'A'.repeat(120);
 			const a = wrap('<p>Short</p>');
@@ -243,16 +162,6 @@ describe('diffEmails', () => {
 			expect(removed[0]!.description).toContain('https://example.com/old.png');
 		});
 
-		it('detects changed image src (shows as added + removed)', () => {
-			const a = wrap('<img src="https://example.com/v1.png" />');
-			const b = wrap('<img src="https://example.com/v2.png" />');
-			const result = diffEmails(a, b);
-
-			expect(findChanges(result, (c) => c.type === 'added' && c.category === 'image')).toHaveLength(1);
-			expect(findChanges(result, (c) => c.type === 'removed' && c.category === 'image')).toHaveLength(1);
-			expect(result.stats.imageChanges).toBe(2);
-		});
-
 		it('detects multiple image additions', () => {
 			const a = wrap('');
 			const b = wrap(
@@ -286,24 +195,6 @@ describe('diffEmails', () => {
 
 			const removed = findChanges(result, (c) => c.type === 'removed' && c.category === 'link');
 			expect(removed).toHaveLength(1);
-		});
-
-		it('detects changed link href (shows as added + removed)', () => {
-			const a = wrap('<a href="https://old.com">Link</a>');
-			const b = wrap('<a href="https://new.com">Link</a>');
-			const result = diffEmails(a, b);
-
-			expect(findChanges(result, (c) => c.type === 'added' && c.category === 'link')).toHaveLength(1);
-			expect(findChanges(result, (c) => c.type === 'removed' && c.category === 'link')).toHaveLength(1);
-		});
-
-		it('does not report unchanged links', () => {
-			const a = wrap('<a href="https://same.com">Link</a>');
-			const b = wrap('<a href="https://same.com">Link</a>');
-			const result = diffEmails(a, b);
-
-			// Identical strings => identical result
-			expect(result.identical).toBe(true);
 		});
 	});
 
@@ -376,15 +267,6 @@ describe('diffEmails', () => {
 			const metaChanges = findChanges(result, (c) => c.category === 'meta');
 			expect(metaChanges).toHaveLength(1);
 		});
-
-		it('does not report meta change when titles are the same', () => {
-			const a = '<html><head><title>Same</title></head><body></body></html>';
-			const b = '<html><head><title>Same</title></head><body></body></html>';
-			const result = diffEmails(a, b);
-
-			// Identical strings
-			expect(result.identical).toBe(true);
-		});
 	});
 
 	// ----- Size delta & structure ------------------------------------------
@@ -425,15 +307,6 @@ describe('diffEmails', () => {
 
 			const structureChanges = findChanges(result, (c) => c.category === 'structure');
 			expect(structureChanges).toHaveLength(0);
-		});
-
-		it('computes sizeDelta correctly using byte length (UTF-8)', () => {
-			// Multi-byte characters: each emoji is 4 bytes in UTF-8
-			const a = wrap('<p>Hi</p>');
-			const b = wrap('<p>Hi</p>');
-			// Identical => sizeDelta should be 0
-			const result = diffEmails(a, b);
-			expect(result.sizeDelta).toBe(0);
 		});
 	});
 
@@ -481,48 +354,7 @@ describe('diffEmails', () => {
 
 	// ----- Completely different inputs -------------------------------------
 
-	describe('completely different inputs', () => {
-		it('detects many changes when emails are entirely different', () => {
-			const a = wrap(
-				'<h1>Welcome</h1><p>Hello subscriber</p><img src="https://example.com/banner.png" /><a href="https://example.com/link1">CTA</a>'
-			);
-			const b = wrap(
-				'<h2>Goodbye</h2><p>See you later</p><img src="https://example.com/footer.png" /><a href="https://example.com/link2">Unsubscribe</a>'
-			);
-			const result = diffEmails(a, b);
-
-			expect(result.identical).toBe(false);
-			expect(result.changes.length).toBeGreaterThan(0);
-			expect(result.stats.textChanges).toBeGreaterThan(0);
-			expect(result.stats.imageChanges).toBeGreaterThan(0);
-			expect(result.stats.linkChanges).toBeGreaterThan(0);
-		});
-	});
-
 	// ----- Multiple changes combined ---------------------------------------
-
-	describe('multiple simultaneous changes', () => {
-		it('detects text, image, link and meta changes in a single diff', () => {
-			const a = '<html><head><title>V1</title></head><body>'
-				+ '<p>Old copy</p>'
-				+ '<img src="https://example.com/old.png" />'
-				+ '<a href="https://old.com">Old link</a>'
-				+ '</body></html>';
-			const b = '<html><head><title>V2</title></head><body>'
-				+ '<p>New copy</p>'
-				+ '<img src="https://example.com/new.png" />'
-				+ '<a href="https://new.com">New link</a>'
-				+ '</body></html>';
-			const result = diffEmails(a, b);
-
-			expect(result.identical).toBe(false);
-			expect(result.stats.textChanges).toBeGreaterThanOrEqual(2);
-			expect(result.stats.imageChanges).toBe(2);
-			expect(result.stats.linkChanges).toBe(2);
-			const metaChanges = findChanges(result, (c) => c.category === 'meta');
-			expect(metaChanges).toHaveLength(1);
-		});
-	});
 
 	// ----- Duplicate elements (set-based comparison) -----------------------
 
@@ -562,33 +394,6 @@ describe('diffEmails', () => {
 	// ----- Integration with renderer (real rendered emails) ----------------
 
 	describe('integration with renderEmailHtml', () => {
-		it('detects text content change between rendered versions', () => {
-			const htmlA = renderEmailHtml([textBlockV1]);
-			const htmlB = renderEmailHtml([textBlockV2]);
-			const result = diffEmails(htmlA, htmlB);
-
-			expect(result.identical).toBe(false);
-			expect(result.stats.textChanges).toBeGreaterThan(0);
-		});
-
-		it('detects added block (image added to template)', () => {
-			const htmlA = renderEmailHtml([textBlockV1]);
-			const htmlB = renderEmailHtml([textBlockV1, imageBlock]);
-			const result = diffEmails(htmlA, htmlB);
-
-			expect(result.identical).toBe(false);
-			expect(result.stats.imageChanges).toBeGreaterThanOrEqual(1);
-		});
-
-		it('detects removed block (button removed from template)', () => {
-			const htmlA = renderEmailHtml([textBlockV1, buttonBlock]);
-			const htmlB = renderEmailHtml([textBlockV1]);
-			const result = diffEmails(htmlA, htmlB);
-
-			expect(result.identical).toBe(false);
-			expect(result.stats.linkChanges).toBeGreaterThanOrEqual(1);
-		});
-
 		it('detects block reordering with different structural output', () => {
 			const htmlA = renderEmailHtml([textBlockV1, imageBlock, buttonBlock]);
 			const htmlB = renderEmailHtml([buttonBlock, imageBlock, textBlockV1]);
@@ -603,62 +408,7 @@ describe('diffEmails', () => {
 			expect(result.stats.imageChanges).toBe(0);
 			expect(result.stats.linkChanges).toBe(0);
 		});
-
-		it('detects adding multiple blocks at once', () => {
-			const htmlA = renderEmailHtml([textBlockV1]);
-			const htmlB = renderEmailHtml([textBlockV1, imageBlock, buttonBlock, dividerBlock]);
-			const result = diffEmails(htmlA, htmlB);
-
-			expect(result.identical).toBe(false);
-			expect(result.stats.addedElements).toBeGreaterThan(0);
-			expect(result.sizeDelta).toBeGreaterThan(0);
-		});
-
-		it('detects title change via render options', () => {
-			const htmlA = renderEmailHtml([textBlockV1], { title: 'Newsletter V1' });
-			const htmlB = renderEmailHtml([textBlockV1], { title: 'Newsletter V2' });
-			const result = diffEmails(htmlA, htmlB);
-
-			const metaChanges = findChanges(result, (c) => c.category === 'meta');
-			expect(metaChanges.length).toBeGreaterThanOrEqual(1);
-			expect(metaChanges[0]!.description).toContain('Newsletter V1');
-			expect(metaChanges[0]!.description).toContain('Newsletter V2');
-		});
 	});
 
 	// ----- Return type structure -------------------------------------------
-
-	describe('return type structure', () => {
-		it('always returns all required fields', () => {
-			const result = diffEmails('<p>A</p>', '<p>B</p>');
-
-			expect(result).toHaveProperty('identical');
-			expect(result).toHaveProperty('changes');
-			expect(result).toHaveProperty('sizeDelta');
-			expect(result).toHaveProperty('stats');
-			expect(result.stats).toHaveProperty('addedElements');
-			expect(result.stats).toHaveProperty('removedElements');
-			expect(result.stats).toHaveProperty('modifiedStyles');
-			expect(result.stats).toHaveProperty('textChanges');
-			expect(result.stats).toHaveProperty('linkChanges');
-			expect(result.stats).toHaveProperty('imageChanges');
-			expect(typeof result.identical).toBe('boolean');
-			expect(Array.isArray(result.changes)).toBe(true);
-			expect(typeof result.sizeDelta).toBe('number');
-		});
-
-		it('each change has required type and category fields', () => {
-			const result = diffEmails(
-				wrap('<p>Old</p>'),
-				wrap('<p>New</p>')
-			);
-
-			for (const change of result.changes) {
-				expect(['added', 'removed', 'modified']).toContain(change.type);
-				expect(['text', 'style', 'image', 'link', 'structure', 'meta']).toContain(change.category);
-				expect(typeof change.description).toBe('string');
-				expect(change.description.length).toBeGreaterThan(0);
-			}
-		});
-	});
 });

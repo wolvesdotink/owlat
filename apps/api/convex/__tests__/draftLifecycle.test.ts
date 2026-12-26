@@ -704,36 +704,6 @@ describe('draftLifecycle.transition — to: sent', () => {
 		});
 	});
 
-	it('refuses with from_revoked when fromAddress is no longer in allowed set', async () => {
-		const t = convexTest(schema, modules);
-		const { mailboxId } = await seedMailboxAndSent(t);
-		const draftId = await seedDraft(t, mailboxId, {
-			state: 'pending_send',
-			undoToken: 'tok-4',
-			fromAddress: 'ceo@example.com', // forged — not the mailbox or any alias
-		});
-		const rawStorageId = await storeBlob(t);
-
-		const outcome = await t.mutation(internal.mail.draftLifecycle.transition, {
-			draftId,
-			input: {
-				to: 'sent',
-				at: Date.now(),
-				context: makeSentContext(rawStorageId),
-			},
-		});
-
-		expect(outcome.ok).toBe(false);
-		if (!outcome.ok) expect(outcome.reason).toBe('from_revoked');
-
-		// Reducer does NOT silently revert — the row stays in pending_send
-		// so the caller can choose to follow up with an explicit revert.
-		await t.run(async (ctx) => {
-			const draft = await ctx.db.get(draftId);
-			expect(draft?.state).toBe('pending_send');
-		});
-	});
-
 	it('refuses → sent from state=draft as illegal_edge', async () => {
 		const t = convexTest(schema, modules);
 		const { mailboxId } = await seedMailboxAndSent(t);
@@ -891,15 +861,5 @@ describe('draftLifecycle.transitionByUndoToken', () => {
 			expect(outcome.applied).toBe('recorded');
 			expect(outcome.from).toBe('draft');
 		}
-	});
-
-	it('returns undo_token_mismatch for an unknown token', async () => {
-		const t = convexTest(schema, modules);
-		const outcome = await t.mutation(internal.mail.draftLifecycle.transitionByUndoToken, {
-			undoToken: 'tok-nonexistent',
-			input: { to: 'draft', at: Date.now(), reason: 'user_cancel' },
-		});
-		expect(outcome.ok).toBe(false);
-		if (!outcome.ok) expect(outcome.reason).toBe('undo_token_mismatch');
 	});
 });

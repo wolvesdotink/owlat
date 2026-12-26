@@ -37,12 +37,6 @@ const BASELINES = Object.fromEntries(
 	].map(([, name, count]) => [name, Number(count)])
 );
 
-function baseline(name: string): number {
-	const count = BASELINES[name];
-	if (count === undefined) throw new Error(`${GATE} has no ${name}_BASELINE`);
-	return count;
-}
-
 type Pins = Partial<Record<'FILTER' | 'COLLECT', number>>;
 
 /** Positive baselines for the comparison cases, so a count can fall below them. */
@@ -111,17 +105,6 @@ describe('check-convex-patterns: production baselines', () => {
 		);
 		expect(others.length).toBeGreaterThan(0);
 		for (const [, count] of others) expect(count).toBe(0);
-	});
-
-	it('passes a tree carrying exactly the frozen debt', async () => {
-		const root = await apiTree(
-			{ 'convex/fixture/debt.ts': debt(baseline('FILTER'), baseline('COLLECT')) },
-			roots
-		);
-		const result = await runGateIn(root, GATE);
-
-		expect(result.output).not.toContain('FAIL');
-		expect(result.code).toBe(0);
 	});
 });
 

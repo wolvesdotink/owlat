@@ -10,7 +10,6 @@
 
 import { describe, it, expect } from 'vitest';
 import { adaptiveMixStrategy, decideMixAssignment } from '../adaptive_mix';
-import type { MixCellState } from '../adaptive_mix';
 import type { ProviderEntry } from '../types';
 import {
 	assignAll,
@@ -65,19 +64,6 @@ describe('adaptive_mix — degenerate shares', () => {
 });
 
 describe('adaptive_mix — missing identity and missing rank', () => {
-	it('falls back to the sendId key when there is no contactId', () => {
-		const first = decideMixAssignment({
-			cell: { ownShare: 0.5, mixVersion: 1 },
-			recipient: { fallbackKey: 'send-abc' },
-		});
-		const again = decideMixAssignment({
-			cell: { ownShare: 0.5, mixVersion: 1 },
-			recipient: { fallbackKey: 'send-abc' },
-		});
-		expect(again).toEqual(first);
-		expect(first.basis).not.toBe('unidentified');
-	});
-
 	it('the sendId fallback is still an unbiased split', () => {
 		const sendIds = syntheticContactIds(20_000, 'snd');
 		const own = sendIds.filter(
@@ -112,12 +98,6 @@ describe('adaptive_mix — missing identity and missing rank', () => {
 		expect(emptyKey.arm).toBe('reference');
 	});
 
-	it('a missing engagement rank falls back to the random bucket, never to "own"', () => {
-		const assignments = assignAll(AUDIENCE, { ownShare: 0.2, mixVersion: 1 }, { campaignId: 'c' });
-		expect(assignments.some((a) => a.basis === 'stratified')).toBe(false);
-		expect(Math.abs(shareOfArm(assignments, 'own') - 0.2)).toBeLessThan(0.02);
-	});
-
 	it('a non-finite engagement rank is treated as unknown, not as the top', () => {
 		// The dangerous failure would be reading NaN/Infinity as "maximally
 		// engaged" and promoting the recipient to the own arm on no evidence.
@@ -129,21 +109,9 @@ describe('adaptive_mix — missing identity and missing rank', () => {
 			expect(decision.basis).toBe('random');
 		}
 	});
-
-	it('an empty-string identity is not an identity', () => {
-		const decision = decideMixAssignment({
-			cell: { ownShare: 0.5 },
-			recipient: { contactId: '', fallbackKey: '' },
-		});
-		expect(decision.basis).toBe('unidentified');
-	});
 });
 
 describe('adaptive_mix — strategy-level degeneracy', () => {
-	it('returns null with no enabled providers', () => {
-		expect(adaptiveMixStrategy.select([], undefined)).toBeNull();
-	});
-
 	it('returns null when no mix context is supplied, rather than guessing', () => {
 		// A caller with no recipient and no recorded arm (a health probe, a
 		// preflight check) gets NO answer, and falls back explicitly. Answering
@@ -250,15 +218,6 @@ describe('adaptive_mix — strategy-level degeneracy', () => {
 		}
 		// The guard is only meaningful if the slice was non-empty to begin with.
 		expect(sawSliceMember).toBe(true);
-	});
-
-	it('ignores an unknown destination provider by construction', () => {
-		// The cell axis never reaches the decision function: the classifier's
-		// answer selects WHICH cell's share is read, and an unclassifiable
-		// domain is dropped upstream. So an "unknown provider" is simply a cell
-		// with no state, which resolves to the default share of s = 1.
-		const noState: MixCellState = { ownShare: 1 };
-		expect(decideMixAssignment({ cell: noState, recipient: { contactId: 'c' } }).arm).toBe('own');
 	});
 
 	it('never throws on a hostile combination of inputs', () => {

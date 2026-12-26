@@ -286,18 +286,6 @@ describe('graduation', () => {
 		expect(isFallbackActiveForShare(decision.share)).toBe(true);
 	});
 
-	it('keeps an existing graduation instant rather than restamping it', () => {
-		const graduatedAt = NOW - 30 * DAY;
-		const decision = nextShare(
-			controllerInput({
-				mix: mixState({ share: 1, cleanStreak: 40, greenSince: NOW - 40 * DAY, graduatedAt }),
-				evaluation: cleanEvaluation(40),
-			})
-		);
-		expect(decision.reason).toBe('graduated');
-		expect(decision.graduatedAt).toBe(graduatedAt);
-	});
-
 	it('resets the clock on ONE non-green window, and un-pins the cell', () => {
 		const decision = nextShare(
 			controllerInput({

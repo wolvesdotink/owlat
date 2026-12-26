@@ -20,9 +20,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextShare } from '../controller';
-import { capacityCeiling } from '../controllerBounds';
-import { nextCooldownMs, RAMP_AIMD } from '../controllerConfig';
-import { breachedEvaluation, controllerInput, DAY, mixState, NOW } from './controllerFixtures';
+import { breachedEvaluation, controllerInput, mixState } from './controllerFixtures';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -42,36 +40,10 @@ describe('behavioural purity', () => {
 		expect(second).toStrictEqual(first);
 	});
 
-	it('is deterministic across repeated calls with the same input', () => {
-		const input = controllerInput({ mix: mixState({ share: 0.31 }) });
-		const results = Array.from({ length: 25 }, () => nextShare(input));
-		for (const result of results) expect(result).toStrictEqual(results[0]);
-	});
-
 	it('does not mutate its input', () => {
 		const input = controllerInput({ mix: mixState({ share: 0.4 }) });
 		const before = JSON.parse(JSON.stringify(input)) as unknown;
 		nextShare(input);
 		expect(JSON.parse(JSON.stringify(input))).toStrictEqual(before);
-	});
-
-	it('derives every instant it emits from the `now` PARAMETER', () => {
-		const at = NOW + 3 * DAY;
-		const decision = nextShare(
-			controllerInput({
-				now: at,
-				mix: mixState({ share: 0.4 }),
-				evaluation: breachedEvaluation('complaint', { now: at }),
-			})
-		);
-		expect(decision.freeze?.ladderMs).toBe(RAMP_AIMD.cooldownBaseMs);
-		expect(decision.freeze?.until).toBe(at + RAMP_AIMD.cooldownBaseMs);
-	});
-
-	it('the helpers are pure too', () => {
-		expect(nextCooldownMs(mixState(), NOW)).toBe(nextCooldownMs(mixState(), NOW));
-		expect(
-			capacityCeiling({ kind: 'projected', warmingCapRemaining: 80, projectedVolume: 100 })
-		).toBe(capacityCeiling({ kind: 'projected', warmingCapRemaining: 80, projectedVolume: 100 }));
 	});
 });

@@ -483,23 +483,6 @@ describe('opt-out: background writes honour the switch (#958)', () => {
 		expect(purge?.scannedCount).toBe(257);
 	});
 
-	it('an explicit off on an instance that is already off clears what was left behind', async () => {
-		const t = convexTest(schema, modules);
-		const mailboxId = await seedInbox(t);
-		const [message] = await seedMany(t, mailboxId, 1, 'left behind');
-
-		// Saving other settings does not start a sweep.
-		await t.mutation(api.workspaces.settings.update, { timezone: 'Europe/Berlin' });
-		await drain(t);
-		expect(await excerptOf(t, message!)).toBe('left behind');
-		expect(await purgeRow(t)).toBeNull();
-
-		await setIndexing(t, false);
-		await drain(t);
-		expect(await excerptOf(t, message!)).toBeUndefined();
-		expect((await purgeRow(t))?.status).toBe('completed');
-	});
-
 	it('a re-stated off joins a live sweep instead of starting a second one', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedInbox(t);

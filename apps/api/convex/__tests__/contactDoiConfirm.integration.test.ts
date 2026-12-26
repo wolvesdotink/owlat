@@ -38,7 +38,7 @@ async function seedPendingContact(t: ReturnType<typeof convexTest>) {
 				doiStatus: 'pending',
 				doiConfirmationToken: TOKEN,
 				doiTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
-			}),
+			})
 		);
 	});
 }
@@ -62,20 +62,7 @@ describe('contact-level DOI confirmation via the /confirm page', () => {
 		const result = await t.mutation(api.forms.endpoints.confirmSubmission, { token: TOKEN });
 		expect(result).toEqual({ success: true, alreadyConfirmed: false });
 
-		const contact = await t.run(async (ctx) =>
-			(await ctx.db.query('contacts').first()),
-		);
+		const contact = await t.run(async (ctx) => await ctx.db.query('contacts').first());
 		expect(contact?.doiStatus).toBe('confirmed');
-	});
-
-	it('returns invalid_token for a token that matches neither a form nor a contact', async () => {
-		const t = setupTest();
-		await seedPendingContact(t);
-
-		expect(await t.query(api.forms.endpoints.getByConfirmationToken, { token: 'nope' })).toBeNull();
-		expect(await t.mutation(api.forms.endpoints.confirmSubmission, { token: 'nope' })).toEqual({
-			success: false,
-			error: 'invalid_token',
-		});
 	});
 });

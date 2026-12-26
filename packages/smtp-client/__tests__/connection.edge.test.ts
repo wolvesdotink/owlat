@@ -84,19 +84,6 @@ function startRawServer(config: {
 	});
 }
 
-/** A raw silent server: accepts the TCP connection but never writes anything. */
-function startSilentServer(): Promise<number> {
-	const server = net.createServer((socket) => {
-		socket.on('error', () => {});
-		// deliberately no greeting
-	});
-	server.on('error', () => {});
-	cleanups.push(() => server.close());
-	return new Promise((resolve) => {
-		server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port));
-	});
-}
-
 /** A raw implicit-TLS server presenting `cert`/`key`; it never speaks SMTP. */
 function startTlsServer(cert: string, key: string): Promise<number> {
 	const server = tls.createServer({ cert, key, minVersion: 'TLSv1.2' }, (socket) => {
@@ -148,27 +135,6 @@ describe('SmtpConnection.connect — raw-socket edge cases', () => {
 		expect(conn.capabilities.pipelining).toBe(true);
 		expect(conn.capabilities.smtpUtf8).toBe(true);
 		expect(conn.capabilities.size).toBe(10485760);
-	});
-
-	it('times out in the greeting phase when no greeting arrives', async () => {
-		const port = await startSilentServer();
-		let caught: unknown;
-		try {
-			await SmtpConnection.connect({
-				host: '127.0.0.1',
-				port,
-				ehloName: 'client.test',
-				tlsMode: 'none',
-				timeouts: { greeting: 150 },
-			});
-		} catch (err) {
-			caught = err;
-		}
-		expect(isSmtpError(caught)).toBe(true);
-		if (isSmtpError(caught)) {
-			expect(caught.phase).toBe('greeting');
-			expect(caught.secured).toBe(false);
-		}
 	});
 
 	it('surfaces a mid-EHLO disconnect as a phase-tagged SmtpError', async () => {

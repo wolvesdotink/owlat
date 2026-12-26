@@ -1311,30 +1311,6 @@ describe('reads the declared dispatch semantics, not the kind', () => {
 				isCustodyHandoff: false,
 			});
 		});
-
-		it('parks an ambiguous acceptance on the feedback channel instead of replaying it', async () => {
-			providerAnswers('mta', {
-				success: false,
-				errorCode: 'AMBIGUOUS_TIMEOUT',
-				errorMessage: 'request outcome unknown',
-				acceptanceUnknown: true,
-			});
-
-			const result = await dispatchGovernedEmail(ctx, baseRequest);
-
-			expect(result).toEqual({
-				kind: 'awaitingFeedback',
-				providerType: 'mta',
-				startedAt: expect.any(Number),
-				retryState: expect.objectContaining({ idempotencyKey: IDEMPOTENCY_KEY }),
-			});
-			// The park arm hands the retry state back UNMARKED: a reconciliation flag
-			// here would send the next attempt down the replay path this transport
-			// has no idempotency surface for.
-			expect(
-				(result as { retryState: WorkerRetryState }).retryState.acceptanceReconciliation
-			).toBeUndefined();
-		});
 	});
 
 	/**

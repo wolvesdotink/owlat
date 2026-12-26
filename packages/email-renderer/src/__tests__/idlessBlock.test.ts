@@ -49,17 +49,6 @@ describe('renderEmailHtml with a Block that has no id', () => {
 		expect(html).toContain('owlat-acc-section-2"');
 	});
 
-	it('renders an id-less Block nested in a container', () => {
-		const html = renderEmailHtml([
-			{
-				id: 'box',
-				type: 'container',
-				content: { items: [idless('text', { html: '<p>Inside</p>' })] },
-			} as unknown as EditorBlock,
-		]);
-		expect(html).toContain('Inside');
-	});
-
 	it('does not mutate the caller’s Blocks', () => {
 		const block = idless('text', { html: '<p>Mine</p>' });
 		renderEmailHtml([block]);

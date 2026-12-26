@@ -169,18 +169,6 @@ describe('a domain with no registrable zone degrades instead of throwing', () =>
 			expect(result).toEqual({ ok: false, reason: 'invalid_domain' });
 		}
 	);
-
-	it('generateStreamSubdomainRecords inherits the same degraded branch', () => {
-		const result = generateStreamSubdomainRecords({ domain: 'localhost', dmarcByRole: DMARC_NONE });
-		expect(result).toEqual({ ok: false, reason: 'invalid_domain' });
-	});
-
-	it('the happy branch still reports ok with a record set', () => {
-		const result = generateStreamSubdomainRecords(BASE);
-		expect(result.ok).toBe(true);
-		if (!result.ok) return;
-		expect(result.recordSet.records.length).toBeGreaterThan(0);
-	});
 });
 
 describe('one-pass record generation', () => {

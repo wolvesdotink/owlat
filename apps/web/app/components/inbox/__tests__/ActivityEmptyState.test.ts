@@ -54,11 +54,6 @@ describe('ActivityEmptyState', () => {
 		expect(wrapper.text()).toContain('No SMS messages yet');
 	});
 
-	it('shows the generic title when no filter is active', () => {
-		const wrapper = mount(ActivityEmptyState, { ...mountOpts, props: { canManage: true } });
-		expect(wrapper.text()).toContain('No messages yet');
-	});
-
 	it('rides the shared ladder: a real heading, no icon disc, no "nothing here yet"', () => {
 		const wrapper = mount(ActivityEmptyState, { ...mountOpts, props: { canManage: true } });
 

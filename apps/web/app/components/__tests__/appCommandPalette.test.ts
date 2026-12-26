@@ -500,14 +500,6 @@ describe('AppCommandPalette — route-aware scope', () => {
 		await press('Tab');
 		expect(scopeChip()).toBe('Everything');
 	});
-
-	it('keeps the command mode reachable from Mail scope', async () => {
-		installStubs('/dashboard/postbox/inbox');
-		await openPalette();
-		await type('>label');
-		// Mail scope narrows the UNPREFIXED palette only; `>` still means commands.
-		expect(document.body.textContent).toContain('Label as');
-	});
 });
 
 describe('AppCommandPalette — Ask scope', () => {

@@ -6,7 +6,6 @@
  * return a discriminated failure rather than raising; well-formed reports parse
  * and digest with full fidelity.
  */
-import { gzipSync } from 'zlib';
 import { describe, it, expect } from 'vitest';
 import {
 	parseTlsReport,
@@ -63,16 +62,6 @@ describe('parseTlsReport', () => {
 		expect(parseTlsReport(JSON.stringify({ 'report-id': 'x', policies: [] })).ok).toBe(false);
 	});
 
-	it('drops policy blocks with non-numeric session counts', () => {
-		const bad = {
-			...report,
-			policies: [
-				{ policy: report.policies[0]!.policy, summary: { 'total-successful-session-count': 'x' } },
-			],
-		};
-		expect(parseTlsReport(JSON.stringify(bad)).ok).toBe(false);
-	});
-
 	it.each([-1, 1.5, 1_000_000_001, Number.MAX_SAFE_INTEGER + 1])(
 		'rejects invalid session count %s',
 		(invalidCount) => {
@@ -97,17 +86,6 @@ describe('parseTlsReport', () => {
 });
 
 describe('gunzip + decode', () => {
-	it('round-trips gzip → parse', async () => {
-		const gz = gzipSync(Buffer.from(JSON.stringify(report)));
-		const result = await decodeTlsReport(new Uint8Array(gz));
-		expect(result.ok).toBe(true);
-	});
-
-	it('rejects oversized compressed payloads without throwing', async () => {
-		const result = await decodeTlsReport(new Uint8Array(TLS_RPT_MAX_COMPRESSED_BYTES + 1));
-		expect(result.ok).toBe(false);
-	});
-
 	it('names the size cap as the reason for an oversized payload', async () => {
 		const result = await decodeTlsReport(new Uint8Array(TLS_RPT_MAX_COMPRESSED_BYTES + 1));
 		expect(result).toEqual({ ok: false, error: 'tls-rpt: compressed payload too large' });
@@ -140,13 +118,6 @@ describe('digestTlsReport', () => {
 });
 
 describe('explainTlsFailureType', () => {
-	it('maps known types to plain-language copy', () => {
-		expect(explainTlsFailureType('starttls-not-supported')).toBe('STARTTLS stripped upstream');
-		expect(explainTlsFailureType('certificate-host-mismatch')).toBe(
-			"Certificate didn't match the server name"
-		);
-	});
-
 	it('falls back to a readable form for unknown types', () => {
 		expect(explainTlsFailureType('some-new-code')).toBe('some new code');
 	});

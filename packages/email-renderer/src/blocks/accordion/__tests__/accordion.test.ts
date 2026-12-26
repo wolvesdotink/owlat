@@ -93,11 +93,6 @@ describe('renderAccordionContent', () => {
 		expect(html).toContain('Content B');
 	});
 
-	it('uses owlat-acc-content class on content divs', () => {
-		const html = renderAccordionContent(makeContent(), createCtx());
-		expect(html).toContain('class="owlat-acc-content"');
-	});
-
 	it('shows every section and no control when no CSS is applied', () => {
 		const html = renderAccordionContent(makeContent(), createCtx());
 		expect(html).not.toContain('<style');

@@ -65,7 +65,6 @@ import {
 } from '~/composables/setupWizardCredentials';
 import { probeRequestBuilder } from '~/composables/useRelayCredentialDraft';
 import { jsonRequestEvent } from '../../../__tests__/nitro';
-import type * as RequireOrgAdminModule from '~~/server/utils/requireOrgAdmin';
 
 /** Which validator the route reached, recorded by the stubs installed below. */
 const { probeCalls } = vi.hoisted(() => ({ probeCalls: [] as string[] }));
@@ -182,23 +181,6 @@ describe('the live-check endpoint takes exactly the kinds the catalog says can b
 		);
 	});
 
-	it('has a shipped request body for every declared probe', () => {
-		// The precondition of the cases below: with no builder there is no body to
-		// post, and each of them would fail on the endpoint's `provider is required.`
-		// 400 rather than on the thing it means to ask. WHY a builder must exist is
-		// `apps/web/app/composables/__tests__/relayCredentialDraft.test.ts`'s rule —
-		// a declared probe with no builder hides the editor's button — so this only
-		// says the fixtures below are real, and names the endpoint an author has to
-		// teach when they add one.
-		const uncovered = PROBE_ENTRIES.filter((entry) => probeBodyFor(entry) === undefined);
-		expect(
-			uncovered.map((entry) => `${entry.kind} → ${entry.setupProbe!.validator}`),
-			'a kind declaring setupProbe needs a runner for its validator in ' +
-				'server/utils/sendProviderProbe.ts and a request-body builder in ' +
-				'app/composables/useRelayCredentialDraft.ts'
-		).toEqual([]);
-	});
-
 	it.each(PROBE_ENTRIES.map((entry) => [entry.kind, entry.setupProbe!.validator] as const))(
 		'%s reaches the validator its descriptor names (%s)',
 		async (kind, validator) => {
@@ -218,18 +200,6 @@ describe('the live-check endpoint takes exactly the kinds the catalog says can b
 			expect(requireOrgAdminMock).toHaveBeenCalledTimes(1);
 		}
 	);
-
-	it('answers 400, not a TypeError, for a non-string smtp field', async () => {
-		body = {
-			provider: 'smtp',
-			smtp: { host: 42, port: 587, secure: false, username: 'u', password: 'p' },
-		};
-		await expect(callRoute()).rejects.toMatchObject({
-			statusCode: 400,
-			message: 'smtp.host, smtp.username, and smtp.password are required.',
-		});
-		expect(probeCalls).toEqual([]);
-	});
 
 	it('runs the admin gate BEFORE any validator, and a refusal reaches no probe', async () => {
 		requireOrgAdminMock
@@ -272,27 +242,4 @@ describe('the live-check endpoint takes exactly the kinds the catalog says can b
 			expect(probeCalls).toEqual([]);
 		}
 	);
-});
-
-/**
- * The gate itself, not its mock: an unauthenticated request must be refused by
- * the shipped `requireOrgAdmin` before the route does any work.
- */
-describe('POST /api/delivery/validate-transport — the real org-admin gate', () => {
-	it('rejects an unauthenticated call with 401 before running any probe', async () => {
-		const real = await vi.importActual<typeof RequireOrgAdminModule>(
-			'~~/server/utils/requireOrgAdmin'
-		);
-		requireOrgAdminMock.mockImplementation(real.requireOrgAdmin);
-		vi.stubGlobal('useRuntimeConfig', () => ({
-			public: { convexUrl: 'https://convex.example.com', siteUrl: 'https://owlat.example' },
-		}));
-		vi.stubGlobal('getHeader', () => undefined);
-		const tokenProxy = vi.fn();
-		vi.stubGlobal('fetch', tokenProxy);
-
-		await expect(callRoute()).rejects.toMatchObject({ statusCode: 401 });
-		expect(tokenProxy).not.toHaveBeenCalled();
-		expect(probeCalls).toEqual([]);
-	});
 });

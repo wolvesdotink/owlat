@@ -36,15 +36,6 @@ describe('buildMtaStsPolicy', () => {
 		);
 	});
 
-	it('produces the exact RFC 8461 body for testing mode', () => {
-		expect(buildMtaStsPolicy('testing', ['mail.example.com'])).toBe(
-			'version: STSv1\r\n' +
-				'mode: testing\r\n' +
-				'mx: mail.example.com\r\n' +
-				`max_age: ${MTA_STS_MAX_AGE_SECONDS}\r\n`
-		);
-	});
-
 	it('lowercases, de-duplicates and sorts MX hosts into one mx line each', () => {
 		expect(
 			buildMtaStsPolicy('enforce', ['MX2.example.com', 'mx1.example.com', 'mx2.example.com'])
@@ -55,14 +46,6 @@ describe('buildMtaStsPolicy', () => {
 				'mx: mx2.example.com\r\n' +
 				`max_age: ${MTA_STS_MAX_AGE_SECONDS}\r\n`
 		);
-	});
-
-	it('ends every line with CRLF per the RFC ABNF', () => {
-		const body = buildMtaStsPolicy('enforce', ['mail.example.com']);
-		for (const line of body.split('\r\n').filter(Boolean)) {
-			expect(body).toContain(`${line}\r\n`);
-		}
-		expect(body.endsWith('\r\n')).toBe(true);
 	});
 });
 

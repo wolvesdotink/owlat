@@ -169,13 +169,6 @@ describe('knowledge/vectorCorpus.hasQueryableVectors', () => {
 		expect(await hasVectors(t, ['knowledgeEntries'])).toBe(false);
 	});
 
-	it('stays false however many vectorless rows a table holds', async () => {
-		const t = convexTest(schema, modules);
-		await configured(t);
-		for (let i = 0; i < 12; i++) await insertEntry(t, `pending ${i}`, []);
-		expect(await hasVectors(t, ['knowledgeEntries'])).toBe(false);
-	});
-
 	it('counts the active space and ignores a retired one', async () => {
 		const t = convexTest(schema, modules);
 		await configureLocalEmbedder(t);

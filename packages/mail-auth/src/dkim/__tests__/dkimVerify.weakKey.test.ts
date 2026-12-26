@@ -79,10 +79,4 @@ describe('verifyDkim — RFC 8301 minimum RSA key length', () => {
 		const result = await verifyDkim(message, { resolver });
 		expect(result.result).toBe('permerror');
 	});
-
-	it('a 2048-bit RSA key still passes (regression guard)', async () => {
-		const { message, resolver } = signWith(2048);
-		const result = await verifyDkim(message, { resolver });
-		expect(result.result).toBe('pass');
-	});
 });

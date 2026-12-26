@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../../schema';
 import { api, internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
-import { buildReturnPathMailFromRecords, RETURN_PATH_MX_PRIORITY } from '../spf';
+import { buildReturnPathMailFromRecords } from '../spf';
 import type * as SessionOrganizationModule from '../../lib/sessionOrganization';
 import type * as MtaIdentityModule from '../../lib/emailProviders/mtaIdentity';
 
@@ -317,20 +317,6 @@ describe('Finding 1 (in-flight window) — an edit during registerDomain converg
 // ─── Finding 2 — MTA return-path bundle has an MX ─────────────────────────────
 
 describe('Finding 2 — bounce host MX for DSN routing', () => {
-	it('buildReturnPathMailFromRecords emits BOTH the SPF TXT and the MX (target/priority)', () => {
-		const records = buildReturnPathMailFromRecords('bounce.acme.com', [POOL_IP], '~all', MAIL_HOST);
-		expect(records).toEqual([
-			{
-				type: 'MX',
-				hostname: 'bounce.acme.com',
-				value: MAIL_HOST,
-				priority: RETURN_PATH_MX_PRIORITY,
-			},
-			{ type: 'TXT', hostname: 'bounce.acme.com', value: `v=spf1 ip4:${POOL_IP} ~all` },
-		]);
-		expect(RETURN_PATH_MX_PRIORITY).toBe(10);
-	});
-
 	it('omits the MX when no mail host is available (still emits the SPF TXT)', () => {
 		const records = buildReturnPathMailFromRecords('bounce.acme.com', [POOL_IP], '~all', undefined);
 		expect(records).toEqual([

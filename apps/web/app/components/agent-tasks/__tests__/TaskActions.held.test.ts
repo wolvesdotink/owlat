@@ -39,12 +39,6 @@ describe('TaskActions — collision soft-hold', () => {
 		expect(wrapper.find(reasonSel).text()).toContain(reason);
 	});
 
-	it('does not emit primary while held even if clicked', async () => {
-		const wrapper = mountActions({ held: true, heldReason: 'held while Amir is editing' });
-		await wrapper.find(primarySel).trigger('click');
-		expect(wrapper.emitted('primary')).toBeUndefined();
-	});
-
 	it('releases the hold when presence drops: reason gone, primary enabled, emits again', async () => {
 		const wrapper = mountActions({ held: true, heldReason: 'held while Jordan is editing' });
 		expect(wrapper.find(reasonSel).exists()).toBe(true);

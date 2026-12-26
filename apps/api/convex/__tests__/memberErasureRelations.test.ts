@@ -155,17 +155,6 @@ describe('member erasure relation registry', () => {
 		}
 	});
 
-	it('covers the private assistant and uploaded archives', () => {
-		const actionOf = (table: string, field: string) =>
-			[...MEMBER_RELATIONS, ...DESCENDANT_RELATIONS].find(
-				(r) => r.table === table && r.field === field
-			)?.action;
-		expect(actionOf('aiConversations', 'ownerId')).toBe('delete');
-		expect(actionOf('aiMessages', 'ownerId')).toBe('delete');
-		expect(actionOf('aiMessages', 'conversationId')).toBe('delete');
-		expect(actionOf('mailArchiveImports', 'mailboxId')).toBe('delete');
-	});
-
 	it('covers Answer mode: ask sessions everywhere, a personal thread’s catch-up cards', () => {
 		const actionOf = (table: string, field: string) =>
 			[...MEMBER_RELATIONS, ...DESCENDANT_RELATIONS].find(

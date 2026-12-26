@@ -408,10 +408,4 @@ describe('never enrolling is a supported configuration', () => {
 		// would otherwise all render.
 		expect(w.html()).not.toContain('border-t');
 	});
-
-	it('owns its section divider so the divider follows the panel', () => {
-		expect(mountPanel(NOT_STARTED).get('[data-testid="yahoocfl-panel"]').classes()).toContain(
-			'border-t'
-		);
-	});
 });

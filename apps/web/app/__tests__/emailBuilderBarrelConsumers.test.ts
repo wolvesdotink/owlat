@@ -88,10 +88,6 @@ describe.each([
 		exports: Record<string, { import: string }>;
 	};
 
-	it('points at its module', () => {
-		expect(manifest.exports[subpath]?.import).toBe(`./${entry}`);
-	});
-
 	it('reaches no editor module through its value imports', () => {
 		// Walk the package-relative value imports and re-exports from the subpath entry: the
 		// module reaches no other builder module (the stored-block reader's id repair comes

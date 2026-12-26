@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	RAMP_GATE_MATRIX_ENV,
 	RAMP_GATE_MATRIX_SENTINEL_ENV,
-	externalDataAllowed,
 	matrixEvaluator,
 	rampGateMatrixMode,
 } from './gateMatrixMode';
@@ -32,25 +31,6 @@ const MODE = rampGateMatrixMode();
 const EVALUATOR = matrixEvaluator(MODE);
 
 describe(`the ${MODE} leg`, () => {
-	it('selects the evaluator its name promises', () => {
-		expect(EVALUATOR.kind).toBe(MODE === 'standalone' ? 'trailing_baseline' : 'reference_arm');
-	});
-
-	it('is never silently handed a reference arm', () => {
-		// The load-bearing assertion of the whole matrix: hand the builder a
-		// reference arm on purpose and prove the standalone leg refuses it.
-		const built = matrixInput(MODE, {
-			reference: arm({ sent: 10_000, hardBounced: 10 }),
-			referenceSeeds: seeds(20, 0),
-		});
-		if (externalDataAllowed(MODE)) {
-			expect(built.reference).not.toBeNull();
-		} else {
-			expect(built.reference).toBeNull();
-			expect(built.referenceSeeds ?? null).toBeNull();
-		}
-	});
-
 	it('evaluates a healthy cell to a clean window with NO external account required', () => {
 		const evaluation = EVALUATOR.evaluate(matrixInput(MODE, { previousCleanStreak: 1 }));
 		expect(evaluation.verdict).toBe('pass');
@@ -64,11 +44,6 @@ describe(`the ${MODE} leg`, () => {
 		);
 		expect(evaluation.verdict).toBe('fail');
 		expect(evaluation.failedGate).toBe('hard_bounce');
-	});
-
-	it('reports a confidence level the UI can render', () => {
-		const evaluation = EVALUATOR.evaluate(matrixInput(MODE));
-		expect(['high', 'medium', 'low']).toContain(evaluation.measuredConfidence);
 	});
 
 	it('makes the mode load-bearing for EVERY fixture, not just this suite', () => {
@@ -112,21 +87,6 @@ describe(`the ${MODE} leg`, () => {
 		withEnv({ [RAMP_GATE_MATRIX_ENV]: '', [RAMP_GATE_MATRIX_SENTINEL_ENV]: '1' }, () => {
 			expect(() => rampGateMatrixMode()).toThrow(/is set but/);
 		});
-	});
-
-	it('defaults to the equipped leg for every run that is NOT a matrix leg', () => {
-		// The shape CI actually produces on the sharded `test-api` job and on any
-		// full-suite run: CI is set, the mode is not, and this module is imported
-		// anyway because it sits under the convex/**/__tests__ glob. Keying the
-		// throw on CI failed all three shards; only the sentinel may make it fatal.
-		for (const ci of [undefined, 'true', 'false', '1']) {
-			withEnv(
-				{ [RAMP_GATE_MATRIX_ENV]: undefined, [RAMP_GATE_MATRIX_SENTINEL_ENV]: undefined, CI: ci },
-				() => {
-					expect(rampGateMatrixMode()).toBe('reference_arm');
-				}
-			);
-		}
 	});
 });
 

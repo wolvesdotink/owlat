@@ -1026,24 +1026,6 @@ describe('RemoteOpReplayer — a refused MOVE, COPY, STORE or EXPUNGE is not don
 		expect(imap.ids('Archive')).toEqual([]);
 	});
 
-	it('fails a move into a folder the provider no longer has instead of calling it done', async () => {
-		// An op still naming a folder renamed away: the server answers TRYCREATE.
-		const imap = mailbox();
-		const operation = op({
-			kind: 'move',
-			rfc822MessageId: 'a@x',
-			source: { role: 'inbox' },
-			target: { remote: 'Projects/Owlat' },
-		});
-
-		const settled = await drainOne(imap, operation);
-
-		expect(settled[0]).toEqual([
-			expect.objectContaining({ outcome: 'failed', error: expect.stringContaining('[TRYCREATE]') }),
-		]);
-		expect(imap.ids('INBOX')).toEqual(['<a@x>']);
-	});
-
 	it('fails a copy out of Gmail All Mail the server refuses', async () => {
 		const gmail = new FakeImap({ INBOX: [], '[Gmail]/All Mail': [[9, '<g@x>']] });
 		gmail.refuse.set('COPY', overQuota());

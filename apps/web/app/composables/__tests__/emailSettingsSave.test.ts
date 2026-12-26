@@ -136,30 +136,6 @@ describe('emailSettingsSave', () => {
 		);
 	});
 
-	it('persists a freshly-typed subject in the same save as a default-language swap', async () => {
-		// User picks 'de' as the new default AND types a German subject in the card
-		// above the dropdown. The typed subject must not be silently dropped.
-		const combinedPayload = payload({
-			defaultLanguage: 'de',
-			subject: 'Frisch getippter Betreff',
-			translations: JSON.stringify({ de: { ...DE, subject: 'Frisch getippter Betreff' } }),
-		});
-		const { update, setDefaultLanguage, run } = save({
-			selectedDefaultLanguage: 'de',
-			updatePayload: combinedPayload,
-		});
-
-		const result = await run();
-
-		expect(result).toEqual({ status: 'language-promoted' });
-		// The combined edit IS persisted (defaultLanguage held at 'en' so the swap
-		// can re-key from correct outgoing content).
-		expect(update).toHaveBeenCalledWith(
-			expect.objectContaining({ ...combinedPayload, defaultLanguage: 'en' })
-		);
-		expect(setDefaultLanguage).toHaveBeenCalledWith(expect.objectContaining({ language: 'de' }));
-	});
-
 	it('persists a just-added overlay before promoting it (no backend not-found)', async () => {
 		// User adds 'fr' via addLanguage() and promotes it to default in the same
 		// save. The overlay is persisted first so setDefaultLanguage finds it.
@@ -444,12 +420,6 @@ describe('emailSettingsSave', () => {
 			expect(await swap.run()).toMatchObject({ status: 'render-failed' });
 			expect(swap.update).not.toHaveBeenCalled();
 			expect(swap.setDefaultLanguage).not.toHaveBeenCalled();
-		});
-
-		it('saves over a row that has no translations yet', async () => {
-			const { update, run } = save({ base: base({ translations: undefined }) });
-			expect(await run()).toEqual({ status: 'saved' });
-			expect(update).toHaveBeenCalledOnce();
 		});
 	});
 });

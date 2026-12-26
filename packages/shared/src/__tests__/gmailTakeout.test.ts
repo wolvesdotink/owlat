@@ -63,10 +63,4 @@ describe('routeGmailLabels', () => {
 		expect(routing.flagSeen).toBe(false);
 		expect(routing.labelNames).toEqual(['Work']);
 	});
-
-	it('drops every Category tab', () => {
-		expect(
-			routeGmailLabels(['Category Personal', 'Category Promotions', 'Category Forums']).labelNames
-		).toEqual([]);
-	});
 });

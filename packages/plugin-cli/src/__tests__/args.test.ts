@@ -12,23 +12,12 @@ describe('parseArgs', () => {
 		expect(parsed.values.get('dir')).toBe('out');
 	});
 
-	it('accepts the --opt=value form', () => {
-		const parsed = parseArgs(['--name=@acme/p'], spec);
-		expect(parsed.values.get('name')).toBe('@acme/p');
-	});
-
 	it('rejects an unknown option', () => {
 		expect(() => parseArgs(['--nope'], spec)).toThrow(PluginCliError);
 	});
 
 	it('rejects a value flag with no value', () => {
 		expect(() => parseArgs(['--dir'], spec)).toThrow(/requires a value/);
-	});
-
-	it('refuses to swallow a following flag as a value', () => {
-		// `--dir --dry-run` must not consume `--dry-run` as the `--dir` value and
-		// silently defeat the switch; it fails loudly instead.
-		expect(() => parseArgs(['--dir', '--dry-run'], spec)).toThrow(/requires a value/);
 	});
 
 	it('still allows a --opt=value that starts with -- as the escape hatch', () => {

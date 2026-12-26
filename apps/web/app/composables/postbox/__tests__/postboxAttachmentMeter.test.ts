@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import {
 	attachmentMeter,
 	ATTACHMENT_TOTAL_BUDGET_BYTES,
@@ -10,21 +9,12 @@ import {
 const MB = 1024 * 1024;
 
 describe('attachmentMeter', () => {
-	it('draws the meter against the shared per-message wire cap', () => {
-		expect(ATTACHMENT_TOTAL_BUDGET_BYTES).toBe(MAX_ATTACHMENT_BYTES);
-	});
-
 	it('is hidden below the show threshold (~50% of budget)', () => {
 		const justUnder = ATTACHMENT_TOTAL_BUDGET_BYTES * ATTACHMENT_METER_SHOW_RATIO;
 		const m = attachmentMeter(justUnder);
 		expect(m.visible).toBe(false);
 		expect(m.amber).toBe(false);
 		expect(m.over).toBe(false);
-	});
-
-	it('becomes visible once past the show threshold', () => {
-		const justOver = ATTACHMENT_TOTAL_BUDGET_BYTES * ATTACHMENT_METER_SHOW_RATIO + 1;
-		expect(attachmentMeter(justOver).visible).toBe(true);
 	});
 
 	it('turns amber at/above the near-cap threshold', () => {

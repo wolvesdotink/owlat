@@ -7,7 +7,6 @@ import {
 	rmSync,
 	statSync,
 	symlinkSync,
-	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,15 +54,6 @@ describe('startHeartbeat', () => {
 		expect(() => startHeartbeat({ path: '/private/hb', write, prepare })).toThrow('not private');
 		vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 3);
 		expect(write).not.toHaveBeenCalled();
-	});
-
-	it('beats once at start, so a fresh worker is healthy at the first probe', () => {
-		const write = vi.fn();
-		const stop = startHeartbeat({ path: '/hb', write, prepare: noPrepare });
-
-		expect(write).toHaveBeenCalledTimes(1);
-		expect(write).toHaveBeenCalledWith('/hb', '2026-10-21T12:00:00.000Z\n');
-		stop();
 	});
 
 	it('keeps beating while the worker is idle, with nothing else on the loop', () => {
@@ -183,13 +173,6 @@ describe('the heartbeat directory', () => {
 		mkdirSync(target, { mode: 0o700 });
 		const dir = join(shared, 'owlat-code-worker');
 		symlinkSync(target, dir);
-
-		expect(() => prepareHeartbeatDir(dir)).toThrow('not a private directory');
-	});
-
-	it('refuses a file in its place', () => {
-		const dir = join(shared, 'owlat-code-worker');
-		writeFileSync(dir, '');
 
 		expect(() => prepareHeartbeatDir(dir)).toThrow('not a private directory');
 	});

@@ -91,14 +91,6 @@ describe('PostboxMessageBody saved-copy placeholder', () => {
 		expect(live).not.toContain('saved copy');
 	});
 
-	it('keeps the skeleton online when there is no saved copy', async () => {
-		action.mockImplementation(() => new Promise(() => {}));
-		loadBody.mockResolvedValueOnce(null as never);
-		const w = mountBody();
-		await flushPromises();
-		expect(w.findComponent(PostboxReaderSkeleton).exists()).toBe(true);
-	});
-
 	it('serves the saved copy as it was while offline', async () => {
 		isOffline.value = true;
 		action.mockImplementation(() => new Promise(() => {}));

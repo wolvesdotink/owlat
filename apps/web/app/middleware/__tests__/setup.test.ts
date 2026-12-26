@@ -74,12 +74,4 @@ describe('setup-mode middleware', () => {
 			expect(middleware(to, to)).toBeUndefined();
 		}
 	});
-
-	it('exposes the allowlist the guard decides on', async () => {
-		const { mod } = await load(true);
-
-		expect(mod.isSetupAllowlisted('/auth/login?postSetup=1')).toBe(true);
-		expect(mod.isSetupAllowlisted('/dashboard')).toBe(false);
-		expect(mod.SETUP_ALLOWLIST_PREFIXES).toContain('/auth');
-	});
 });

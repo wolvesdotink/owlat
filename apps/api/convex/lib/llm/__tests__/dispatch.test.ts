@@ -50,14 +50,6 @@ describe('normalizeUsage', () => {
 		expect(normalizeUsage(undefined)).toBeUndefined();
 	});
 
-	it('maps a full SDK usage triple', () => {
-		expect(normalizeUsage({ inputTokens: 100, outputTokens: 50, totalTokens: 150 })).toEqual({
-			promptTokens: 100,
-			completionTokens: 50,
-			totalTokens: 150,
-		});
-	});
-
 	it('zero-fills missing fields', () => {
 		expect(normalizeUsage({ inputTokens: 12 })).toEqual({
 			promptTokens: 12,

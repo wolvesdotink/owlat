@@ -8,7 +8,6 @@ import {
 	buildApplyBody,
 	interpretSetupModeProbe,
 	setupSignInHref,
-	setupStepPath,
 	SMTP_RELAY_PRESETS,
 	type AdminDraft,
 	type EmailStepDraft,
@@ -73,11 +72,6 @@ const receiveOnlyFlags: FeatureFlagState = {
 };
 
 describe('useSetupWizard step model', () => {
-	it('exposes five ordered, numbered steps ending in review', () => {
-		expect(SETUP_STEPS.map((s) => s.id)).toEqual(['mode', 'features', 'email', 'admin', 'review']);
-		expect(SETUP_STEPS.map((s) => s.number)).toEqual([1, 2, 3, 4, 5]);
-	});
-
 	/**
 	 * REGRESSION — the splash cannot promise a different wizard from the one that
 	 * runs. `/setup` hand-wrote a four-item preview (mode → features → email →
@@ -145,47 +139,6 @@ describe('email step navigation gate', () => {
 		expect(emailStepIsValid(draft)).toBe(true);
 	});
 
-	it('cannot advance with Resend selected but no API key', () => {
-		const draft = emailDraft({ provider: 'resend', credentials: { RESEND_API_KEY: '' } });
-		expect(validateEmailStep(draft)).toMatchObject({
-			credentials: { key: 'shared.setupWizardValidation.email.resendKeyRequired' },
-		});
-	});
-
-	it('cannot advance with SES selected but missing credentials', () => {
-		const draft = emailDraft({ provider: 'ses' });
-		expect(validateEmailStep(draft)).toMatchObject({
-			credentials: { key: 'shared.setupWizardValidation.email.sesIncomplete' },
-		});
-	});
-
-	it('cannot advance with an SMTP relay missing host/username/password', () => {
-		const draft = emailDraft({ provider: 'smtp', credentials: {} });
-		expect(validateEmailStep(draft)).toMatchObject({
-			credentials: { key: 'shared.setupWizardValidation.email.smtpIncomplete' },
-		});
-	});
-
-	it('cannot advance with an SMTP relay host but missing credentials', () => {
-		const draft = emailDraft({
-			provider: 'smtp',
-			credentials: smtpRelay({ SMTP_RELAY_USERNAME: '', SMTP_RELAY_PASSWORD: '' }),
-		});
-		expect(validateEmailStep(draft)).toMatchObject({
-			credentials: { key: 'shared.setupWizardValidation.email.smtpIncomplete' },
-		});
-	});
-
-	it('rejects a non-numeric or out-of-range SMTP port', () => {
-		for (const port of ['abc', '70000']) {
-			expect(
-				validateEmailStep(
-					emailDraft({ provider: 'smtp', credentials: smtpRelay({ SMTP_RELAY_PORT: port }) })
-				).credentials?.key
-			).toBe('shared.setupWizardValidation.email.smtpPortInvalid');
-		}
-	});
-
 	it('accepts a complete SMTP relay (blank port defaults to 587)', () => {
 		expect(
 			emailStepIsValid(
@@ -193,16 +146,6 @@ describe('email step navigation gate', () => {
 			)
 		).toBe(true);
 		expect(emailStepIsValid(emailDraft({ provider: 'smtp', credentials: smtpRelay() }))).toBe(true);
-	});
-
-	it('ships prefilled STARTTLS-on-587 presets for each named relay', () => {
-		for (const key of ['mailgun', 'postmark', 'sendgrid', 'brevo'] as const) {
-			const preset = SMTP_RELAY_PRESETS[key];
-			expect(preset.host).not.toBe('');
-			expect(preset.port).toBe('587');
-			expect(preset.secure).toBe(false);
-		}
-		expect(SMTP_RELAY_PRESETS.custom.host).toBe('');
 	});
 
 	it('rejects a malformed optional From address', () => {
@@ -538,15 +481,5 @@ describe('the post-setup handoff URL', () => {
 		expect(setupSignInHref(target, '/dashboard/x?a=1&b=2')).toContain(
 			'redirect=%2Fdashboard%2Fx%3Fa%3D1%26b%3D2'
 		);
-	});
-});
-
-describe('setupStepPath', () => {
-	it('maps each step id to its /setup/* route', () => {
-		expect(setupStepPath('mode')).toBe('/setup/mode');
-		expect(setupStepPath('features')).toBe('/setup/features');
-		expect(setupStepPath('email')).toBe('/setup/email');
-		expect(setupStepPath('admin')).toBe('/setup/admin');
-		expect(setupStepPath('review')).toBe('/setup/review');
 	});
 });

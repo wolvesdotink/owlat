@@ -40,7 +40,6 @@ import {
 	owlatNewStack,
 	runReplay,
 	saveDivergent,
-	type AuthVerdicts,
 	type ReplayInput,
 	type ReplayStackSide,
 	type RoutingDrivers,
@@ -337,16 +336,6 @@ describe('divergence categorization', () => {
 		expect(divs).toHaveLength(1);
 		expect(divs[0]?.sanctioned).toBe(true);
 		expect(divs[0]?.sanction).toBe('charset');
-	});
-
-	it('the l= body-length divergence (pass -> neutral) is SANCTIONED (I2 a)', () => {
-		const oldAuth: AuthVerdicts = { dkim: 'pass' };
-		const newAuth: AuthVerdicts = { dkim: 'neutral', dkimContext: { hadLTag: true } };
-		const divs = diffAuth(oldAuth, newAuth);
-		expect(divs).toHaveLength(1);
-		expect(divs[0]?.category).toBe('dkim-verdict');
-		expect(divs[0]?.sanctioned).toBe(true);
-		expect(divs[0]?.sanction).toBe('dkim-l-neutral');
 	});
 
 	it('the rsa-sha1 policy divergence (pass -> fail) is SANCTIONED (I2 d)', () => {

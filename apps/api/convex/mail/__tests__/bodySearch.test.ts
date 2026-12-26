@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { api, internal } from '../../_generated/api';
-import { buildSearchBody, SEARCH_BODY_MAX_CHARS } from '../searchBody';
+import { buildSearchBody } from '../searchBody';
 import { modules, seedMailbox, seedFolder, seedMessage } from './helpers.testlib';
 
 const sessionMocks = vi.hoisted(() => ({
@@ -110,18 +110,6 @@ describe('buildSearchBody', () => {
 		expect(
 			buildSearchBody(undefined, '<head><title>Draft</title></head><p>Caf&#233; &#x20AC;5</p>')
 		).toBe('Caf\u00e9 \u20ac5');
-	});
-
-	it('caps the excerpt and backs up to a word boundary', () => {
-		const long = 'alpha bravo '.repeat(2000);
-		const excerpt = buildSearchBody(long, undefined);
-		expect(excerpt.length).toBeLessThanOrEqual(SEARCH_BODY_MAX_CHARS);
-		expect(excerpt.endsWith('alpha') || excerpt.endsWith('bravo')).toBe(true);
-	});
-
-	it('keeps a hard cut when the body has no word boundary to back up to', () => {
-		const blob = 'x'.repeat(SEARCH_BODY_MAX_CHARS + 100);
-		expect(buildSearchBody(blob, undefined)).toHaveLength(SEARCH_BODY_MAX_CHARS);
 	});
 
 	it('returns empty for a body that is only markup', () => {

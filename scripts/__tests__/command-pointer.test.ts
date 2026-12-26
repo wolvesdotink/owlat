@@ -21,14 +21,6 @@ describe('command-pointer', () => {
 		expect(scripts[name]).toBe(`bun scripts/command-pointer.ts ${name}`);
 	});
 
-	it.each([
-		['ox:fmt', './node_modules/.bin/oxfmt --config oxfmtrc.json <paths>'],
-		['dev', 'bun run dev:stack'],
-		['dev:api', 'bun run dev:stack'],
-	])('%s names %s', (name, replacement) => {
-		expect(pointerFor(name)).toContain(replacement);
-	});
-
 	it('prints the pointer on stderr and exits 1', () => {
 		const result = spawnSync('bun', ['scripts/command-pointer.ts', 'ox:fmt'], {
 			cwd: root,

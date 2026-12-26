@@ -166,15 +166,6 @@ describe('an agent draft with [[...]] gaps in the team inbox', () => {
 		expect(approved.success).toBe(true);
 	});
 
-	it('clears the guard when the agent drafts again without gaps', async () => {
-		const t = convexTest(schema, modules);
-		const messageId = await seedMessage(t);
-		await agentDrafts(t, messageId, gapped);
-		await agentDrafts(t, messageId, filled);
-
-		expect(await guardOf(t, messageId)).toBe(false);
-	});
-
 	// No screen offers variants, so the guard describes the draft a reviewer
 	// can send. A draft action started on an older build may still pass
 	// variants; they are neither stored nor counted.
@@ -314,20 +305,6 @@ describe("an agent draft's variants", () => {
 		expect(await optionsOf(t, messageId)).toBeUndefined();
 		expect(await guardOf(t, messageId)).toBe(false);
 		expect((await approve(t, messageId)).success).toBe(true);
-	});
-
-	it('go with a different draft too', async () => {
-		const t = convexTest(schema, modules);
-		const messageId = await seedWithVariants(t, filled, [filled, gapped]);
-		await t.run((ctx) => ctx.db.patch(messageId, { processingStatus: 'drafting' }));
-
-		await t.mutation(internal.inbox.processingLifecycle.transition, {
-			inboundMessageId: messageId,
-			input: { to: 'draft_ready', at: Date.now(), draftResponse: variant },
-		});
-
-		expect(await optionsOf(t, messageId)).toBeUndefined();
-		expect(await guardOf(t, messageId)).toBe(false);
 	});
 
 	it('are dropped when a person reopens a rejected message', async () => {

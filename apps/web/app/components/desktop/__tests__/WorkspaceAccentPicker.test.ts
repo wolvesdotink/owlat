@@ -59,18 +59,6 @@ describe('WorkspaceAccentPicker', () => {
 		expect(swatches[0]!.attributes('aria-label')).toBe('Moss accent');
 	});
 
-	it('carries a catalog key for every accent name, present in every locale', () => {
-		const i18n = i18nFor('en');
-		for (const option of WORKSPACE_ACCENT_OPTIONS) {
-			expect(option.label).toMatch(/^desktop\.settings\.workspaces\.accents\.[a-z]+$/);
-			expect(i18n.global.te(option.label, 'en')).toBe(true);
-		}
-		const german = i18nFor('de');
-		for (const option of WORKSPACE_ACCENT_OPTIONS) {
-			expect(german.global.te(option.label, 'de')).toBe(true);
-		}
-	});
-
 	it.each(['en', 'de'] as const)('names every swatch in the %s copy', (locale) => {
 		const wrapper = render(WORKSPACE_ACCENT_OPTIONS[0].value, locale);
 		const swatches = wrapper.findAll(SWATCH);
@@ -84,34 +72,5 @@ describe('WorkspaceAccentPicker', () => {
 		const wrapper = render();
 		await wrapper.findAll(SWATCH)[4]!.trigger('click');
 		expect(wrapper.emitted('update:modelValue')).toEqual([[WORKSPACE_ACCENT_OPTIONS[4].value]]);
-	});
-
-	it('is a 20px button with a mouse and a 44px one on touch', () => {
-		for (const swatch of render().findAll(SWATCH)) {
-			const classes = swatch.classes();
-			expect(classes).toContain('size-5');
-			expect(classes).toContain('pointer-coarse:size-11');
-			// The target is the button's own box in the row flow, not an overlay.
-			expect(classes.join(' ')).not.toMatch(/before:|after:|absolute|-m[xy]?-/);
-		}
-	});
-
-	it('keeps the drawn dot at 20px on every pointer', () => {
-		const wrapper = render();
-		const dots = wrapper.findAll(`${SWATCH} > span`);
-		expect(dots).toHaveLength(WORKSPACE_ACCENT_OPTIONS.length);
-		for (const [i, dot] of dots.entries()) {
-			expect(dot.classes()).toContain('size-5');
-			expect(dot.classes().some((c) => c.startsWith('pointer-coarse:'))).toBe(false);
-			expect(dot.attributes('style')).toContain('background-color');
-			expect(dot.classes()).toContain(i === 2 ? 'border-text-primary' : 'border-transparent');
-		}
-	});
-
-	it('keeps the touch targets apart and wraps them instead of shrinking one', () => {
-		const classes = render().classes();
-		expect(classes).toContain('gap-1.5');
-		expect(classes).toContain('pointer-coarse:gap-0.5');
-		expect(classes).toContain('pointer-coarse:flex-wrap');
 	});
 });

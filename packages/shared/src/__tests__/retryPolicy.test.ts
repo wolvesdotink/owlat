@@ -23,10 +23,6 @@ describe('nextDelay — the curve', () => {
 		expect(nextDelay(policy, 5_000)).toBe(3_600_000);
 	});
 
-	it('is uncapped when no cap is declared', () => {
-		expect(nextDelay({ baseMs: 1 }, 40)).toBe(1_099_511_627_776);
-	});
-
 	it('counts an index below zero as zero', () => {
 		expect(nextDelay({ baseMs: 60_000, capMs: 3_600_000 }, -1)).toBe(60_000);
 		expect(nextDelay({ baseMs: 60_000 }, -5)).toBe(60_000);

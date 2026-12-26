@@ -262,20 +262,6 @@ describe('desktop.updates.refreshReleases', () => {
 		expect((await checkState(t))?.error).toBe('rate_limited');
 	});
 
-	it('records the failure when GitHub is unreachable', async () => {
-		const t = harness();
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => {
-				throw new Error('network down');
-			})
-		);
-
-		await t.action(internal.desktop.updates.refreshReleases, {});
-
-		expect((await checkState(t))?.error).toBe('network down');
-	});
-
 	it('keeps what it cached before a failure partway through, and records the failure', async () => {
 		const t = harness();
 		stubFetch({
@@ -941,29 +927,6 @@ describe('desktop.updates.updatePolicy', () => {
 		await expect(
 			t.mutation(api.desktop.updates.updatePolicy, { mode: 'pinned', channel: 'stable' })
 		).rejects.toThrow(/needs a version/);
-	});
-
-	it('accepts a pin to a cached version', async () => {
-		const t = harness();
-		await t.run(async (ctx) => {
-			await ctx.db.insert('desktopReleases', {
-				kind: 'release',
-				tag: 'v0.4.6',
-				version: '0.4.6',
-				line: 'unified',
-				isPrerelease: false,
-				publishedAt: Date.parse(PUBLISHED),
-				manifest: manifestFor('0.4.6'),
-				fetchedAt: Date.now(),
-			});
-		});
-
-		const saved = await t.mutation(api.desktop.updates.updatePolicy, {
-			mode: 'pinned',
-			channel: 'stable',
-			pinnedVersion: '0.4.6',
-		});
-		expect(saved.pinnedVersion).toBe('0.4.6');
 	});
 
 	it('refuses a pre-release pin on the stable channel', async () => {

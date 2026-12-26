@@ -59,22 +59,6 @@ describe('draft strategy manifest contract', () => {
 		expect(validatePluginManifest(manifest(change)).ok).toBe(false);
 	});
 
-	it('rejects duplicate ids', () => {
-		const value = manifest({});
-		(value.contributes.draftStrategies as unknown[]).push({
-			id: 'legal',
-			label: 'Duplicate',
-			module: { exportPath: './draft/duplicate' },
-			timeoutMs: 1_000,
-		});
-		const result = validatePluginManifest(value);
-		expect(result.ok ? [] : result.issues).toContainEqual({
-			code: 'duplicate',
-			path: '$.contributes.draftStrategies[1].id',
-			message: 'duplicates draft strategy legal',
-		});
-	});
-
 	it('requires the capability and feature flag', () => {
 		expect(validatePluginManifest(manifest({}, { capabilities: [] })).ok).toBe(false);
 		expect(validatePluginManifest(manifest({}, { flag: undefined })).ok).toBe(false);

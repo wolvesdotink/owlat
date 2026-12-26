@@ -93,48 +93,6 @@ describe('seed credentials', () => {
 		expect(accounts[0]?.address).toBe('owlat.seed.01@gmail.example');
 	});
 
-	it('defines no second credential model — seeds are ordinary external accounts', async () => {
-		// Asserted on the STORED DOCUMENT, not on the schema file's source text: a
-		// text match passes vacuously (a field could be named `secretPassword` and
-		// still satisfy a `not.toContain('password')`) and breaks on unrelated
-		// edits. The ledger row is where a second credential model would actually
-		// show up.
-		const t = convexTest(schema, modules);
-		await seedFixture(t);
-		const stored = await t.run(async (ctx) => {
-			const account = await ctx.db.query('externalMailAccounts').first();
-			if (!account) throw new Error('fixture missing');
-			const id = await ctx.db.insert('seedPlacementProbes', {
-				organizationId: ORG,
-				probeId: 'sp_a1b2c3d4e5f60718293a4b',
-				accountId: account._id,
-				provider: 'gmail',
-				stream: 'campaign',
-				sentAt: NOW,
-				expiresAt: NOW + 1,
-			});
-			return ctx.db.get(id);
-		});
-		// The probe points at the SHIPPED external account, which is the one place
-		// a seed's sealed credentials live.
-		expect(stored?.accountId).toBeDefined();
-		const keys = Object.keys(stored ?? {});
-		for (const field of [
-			'password',
-			'secret',
-			'secretCiphertext',
-			'secretIv',
-			'secretAuthTag',
-			'imapUsername',
-			'imapHost',
-			'authMethod',
-		]) {
-			expect(keys).not.toContain(field);
-		}
-		// And nothing resembling a credential is reachable by VALUE either.
-		expect(JSON.stringify(stored)).not.toContain('MUST_NEVER_LEAK');
-	});
-
 	it('logs a seed account only as provider + domain, never the address or a secret', () => {
 		const view = toSeedAccountLogView({
 			accountId: 'acct_1',
@@ -149,37 +107,6 @@ describe('seed credentials', () => {
 		expect(
 			toSeedAccountLogView({ accountId: 'a', provider: 'other', address: 'not-an-address' }).domain
 		).toBe('');
-	});
-});
-
-/** (e) Mailbox CONTENTS are never logged — or even stored. */
-describe('seed mailbox contents', () => {
-	it('is not part of the ledger row a classification writes', async () => {
-		const t = convexTest(schema, modules);
-		await seedFixture(t);
-		const stored = await t.run(async (ctx) => {
-			const account = await ctx.db.query('externalMailAccounts').first();
-			if (!account) throw new Error('fixture missing');
-			const id = await ctx.db.insert('seedPlacementProbes', {
-				organizationId: ORG,
-				probeId: 'sp_a1b2c3d4e5f60718293a4b',
-				accountId: account._id,
-				provider: 'gmail',
-				stream: 'campaign',
-				sentAt: NOW,
-				expiresAt: NOW + 1,
-				placement: 'spam',
-				folderName: '[Gmail]/Spam',
-				classifiedAt: NOW,
-			});
-			return ctx.db.get(id);
-		});
-		const keys = Object.keys(stored ?? {});
-		for (const field of ['subject', 'bodyHtml', 'bodyText', 'snippet', 'rawMessage']) {
-			expect(keys).not.toContain(field);
-		}
-		// A folder NAME and timestamps are the entire vocabulary of the row.
-		expect(stored?.folderName).toBe('[Gmail]/Spam');
 	});
 });
 

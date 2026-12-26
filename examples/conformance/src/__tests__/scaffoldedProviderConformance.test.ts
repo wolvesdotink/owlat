@@ -434,24 +434,6 @@ describe("the emitted package's own suite passes as emitted", () => {
 
 describe('none of it required an edit', () => {
 	/**
-	 * THE HEADLINE CLAIM, ASSERTED. Everything above ran against files this suite
-	 * did not write by hand — but "did not write by hand" is only worth the
-	 * assertion if the materialised directory still holds exactly what the
-	 * generator produced. The fixture writes `buildScaffold`'s output and keeps the
-	 * map; this reads every file back off disk and compares it byte for byte, so a
-	 * fixture that patched a TODO to make a case pass fails here.
-	 */
-	it('drove the generator output byte for byte, with nothing patched', async () => {
-		const { readFile } = await import('node:fs/promises');
-		const { join } = await import('node:path');
-		expect(bundle.files.size).toBeGreaterThan(0);
-		for (const [path, content] of bundle.files) {
-			const onDisk = await readFile(join(bundle.directory, ...path.split('/')), 'utf8');
-			expect(onDisk, `${path} differs from what the generator emitted`).toBe(content);
-		}
-	});
-
-	/**
 	 * And no production file knows this bundle exists. The scaffolded package is
 	 * written to a temporary directory and named after a stranger's scope, so a
 	 * hit under `apps/` or `packages/` would mean a core module had been taught

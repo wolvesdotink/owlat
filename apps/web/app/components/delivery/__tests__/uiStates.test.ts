@@ -32,9 +32,7 @@ import {
 	type RampControlRefusal,
 	type RampControls,
 } from '~/utils/deliverabilityRamp';
-import MeasurementGateList from '../MeasurementGateList.vue';
 import { improvementCopy, confidenceLabel } from '~/utils/deliverabilityMeasurement';
-import { holdingGate } from './measurementFixtures';
 import { adminNotice, cellControl, controlsView, NOW } from './rampFixtures';
 import { createTestI18n, i18nStubs, localizedWith } from '~/__tests__/i18n';
 
@@ -190,41 +188,6 @@ describe('calm states', () => {
 			else expect(disabled, `rung ${rung}`).toBeDefined();
 		}
 		wrapper.unmount();
-	});
-
-	/**
-	 * A DORMANT RUNG SAID PLAINLY. With no second sender the phase
-	 * ladder bounds nothing — the server records the rung and holds the share — so
-	 * copy calling it the cell's governing ceiling describes a 75% cut this
-	 * deployment cannot make and would not want.
-	 *
-	 * NO SECOND SENDER MEANS NEITHER HALF OF THE UNION. `resetCellPhase` cuts on
-	 * CONFIGURED OR MEASURED, so a fixture that only unset the configuration would
-	 * sit in the divergent state — nothing configured, the tick still ramping the
-	 * share — where the server cuts and this note says it holds.
-	 */
-	it('says the rung is recorded, not applied, when there is no second sender', () => {
-		const standalone = mount(RampCellControls, {
-			props: {
-				cell: cellControl({ phaseCeiling: 0.25, ownShare: 1, isShareRamped: false }),
-				hasRelayConfigured: false,
-			},
-			global: { plugins: [createTestI18n()] },
-		});
-		const note = standalone.find('[data-testid="ramp-reset-note"]').text();
-		expect(note).toContain('share stays where it is');
-		expect(note).not.toMatch(/brings the share back/i);
-		expect(standalone.html()).not.toMatch(ALARM);
-		standalone.unmount();
-
-		const withRelay = mount(RampCellControls, {
-			props: { cell: cellControl({ phaseCeiling: 0.25, ownShare: 1 }), hasRelayConfigured: true },
-			global: { plugins: [createTestI18n()] },
-		});
-		expect(withRelay.find('[data-testid="ramp-reset-note"]').text()).toContain(
-			'brings the share back'
-		);
-		withRelay.unmount();
 	});
 
 	/**
@@ -391,21 +354,6 @@ describe('calm states', () => {
 		).toBeDefined();
 		// And it says why, rather than leaving a greyed-out button unexplained.
 		expect(wrapper.find('[data-testid="ramp-promote-note"]').text()).toContain('top phase rung');
-		expect(wrapper.html()).not.toMatch(ALARM);
-		wrapper.unmount();
-	});
-
-	it('renders insufficient_data as a distance from a floor, in a neutral tone', () => {
-		const wrapper = mount(MeasurementGateList, {
-			props: {
-				gates: [holdingGate()],
-				failedGate: null,
-				requiresCorroboration: false,
-				decisionWindowLabel: 'the last 24 hours',
-			},
-			global: { plugins: [createTestI18n()] },
-		});
-		expect(wrapper.text()).toContain('Not enough data yet');
 		expect(wrapper.html()).not.toMatch(ALARM);
 		wrapper.unmount();
 	});

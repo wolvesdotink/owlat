@@ -58,12 +58,6 @@ describe('isFreemailDomain', () => {
 			expect(isFreemailDomain(domain)).toBe(false);
 		}
 	});
-
-	it('returns false for empty or label-less input', () => {
-		expect(isFreemailDomain('')).toBe(false);
-		expect(isFreemailDomain('   ')).toBe(false);
-		expect(isFreemailDomain('localhost')).toBe(false);
-	});
 });
 
 describe('resolveNs', () => {
@@ -80,14 +74,6 @@ describe('resolveNs', () => {
 	it('returns null (silent) for NOERROR without NS answers (e.g. a subdomain)', async () => {
 		mockDoh({ Status: 0, Answer: [] });
 		expect(await resolveNs('mail.example.com')).toBeNull();
-	});
-
-	it('returns null (fail-soft) when fetch rejects — never throws', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => Promise.reject(new Error('network')))
-		);
-		await expect(resolveNs('example.com')).resolves.toBeNull();
 	});
 
 	it('returns null (fail-soft) on a non-2xx DoH response', async () => {

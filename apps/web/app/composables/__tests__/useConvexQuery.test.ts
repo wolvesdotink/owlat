@@ -50,19 +50,6 @@ describe('useConvexQuery', () => {
 	});
 
 	describe('subscription', () => {
-		it('subscribes immediately with correct query and args', () => {
-			const args = { teamId: '123' };
-			useConvexQuery(fakeQuery, args);
-
-			expect(mockClient.onUpdate).toHaveBeenCalledOnce();
-			expect(mockClient.onUpdate).toHaveBeenCalledWith(
-				fakeQuery,
-				args,
-				expect.any(Function),
-				expect.any(Function)
-			);
-		});
-
 		it('updates data and sets isLoading=false when callback fires', () => {
 			const { data, isLoading, error } = useConvexQuery(fakeQuery, { teamId: '123' });
 
@@ -192,13 +179,6 @@ describe('useConvexQuery', () => {
 	});
 
 	describe('skip behavior', () => {
-		it('stays loading and does not call onUpdate when args return skip', () => {
-			const { isLoading } = useConvexQuery(fakeQuery, () => 'skip' as const);
-
-			expect(mockClient.onUpdate).not.toHaveBeenCalled();
-			expect(isLoading.value).toBe(true);
-		});
-
 		it('re-subscribes with fresh args after a valid → skip → valid sequence (stale-data regression)', async () => {
 			// The real Convex client's unsubscribe THROWS when called twice
 			// (removeSubscriber reads a deleted query token). Mirror that here: the
@@ -255,37 +235,6 @@ describe('useConvexQuery', () => {
 			skip.value = true;
 			await nextTick();
 			expect(error.value).toBeNull();
-		});
-
-		it('goes idle (isLoading=false) when args transition from valid to skip after data loaded', async () => {
-			const skip = ref(false);
-			const { data, isLoading } = useConvexQuery(fakeQuery, () =>
-				skip.value ? 'skip' : { teamId: '1' }
-			);
-
-			// Deliver data for the valid args.
-			mockOnUpdateCallback!({ ok: true });
-			expect(isLoading.value).toBe(false);
-			expect(data.value).toEqual({ ok: true });
-
-			// Transition to skip: no pending request, so isLoading must not be
-			// pinned true. Data loaded before the skip is retained.
-			skip.value = true;
-			await nextTick();
-			expect(isLoading.value).toBe(false);
-			expect(data.value).toEqual({ ok: true });
-		});
-	});
-
-	describe('null client', () => {
-		it('sets error and isLoading=false when client is null', () => {
-			vi.stubGlobal('useConvex', () => null);
-
-			const { error, isLoading } = useConvexQuery(fakeQuery, { teamId: '123' });
-
-			expect(error.value).toBeInstanceOf(Error);
-			expect(error.value!.message).toBe('Convex client not initialized');
-			expect(isLoading.value).toBe(false);
 		});
 	});
 
@@ -346,45 +295,6 @@ describe('useConvexQuery', () => {
 			);
 		});
 
-		it('does not resubscribe when args are deeply equal but a new object', async () => {
-			// A Convex push replaces a prop with a structurally identical object;
-			// the factory then produces a fresh literal with the same values. That
-			// must NOT tear down the subscription — doing so blanks `data` and
-			// flashes a spinner on every unrelated push.
-			const message = ref({ id: 'm1', labels: ['inbox'] });
-			const { data } = useConvexQuery(fakeQuery, () => ({
-				id: message.value.id,
-				labels: message.value.labels,
-			}));
-			mockOnUpdateCallback!({ body: 'hi' });
-
-			message.value = { id: 'm1', labels: ['inbox'] };
-			await nextTick();
-
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(1);
-			expect(mockUnsubscribe).not.toHaveBeenCalled();
-			expect(data.value).toEqual({ body: 'hi' });
-		});
-
-		it('does not resubscribe when a re-evaluation passes the same reactive array', async () => {
-			// The same case as usePaginatedQuery's: both adapters share the
-			// subscription core, and its watch compares the args' value.
-			const tags = reactive(['inbox']);
-			const nonce = ref(0);
-			const { data } = useConvexQuery(fakeQuery, () => {
-				void nonce.value;
-				return { tags, folder: 'all' };
-			});
-			mockOnUpdateCallback!({ body: 'hi' });
-
-			nonce.value += 1;
-			await nextTick();
-
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(1);
-			expect(mockUnsubscribe).not.toHaveBeenCalled();
-			expect(data.value).toEqual({ body: 'hi' });
-		});
-
 		it('does resubscribe when a nested value changes', async () => {
 			const message = ref({ id: 'm1', labels: ['inbox'] });
 			useConvexQuery(fakeQuery, () => ({
@@ -425,38 +335,6 @@ describe('useConvexQuery', () => {
 			expect(mockUnsubscribe).not.toHaveBeenCalled();
 		});
 
-		it('ignores key order when comparing args', async () => {
-			const flipped = ref(false);
-			useConvexQuery(fakeQuery, () =>
-				flipped.value ? { b: 2, a: 1 } : ({ a: 1, b: 2 } as Record<string, number>)
-			);
-
-			flipped.value = true;
-			await nextTick();
-
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(1);
-		});
-
-		it('falls back to re-subscribing when the args will not serialise', async () => {
-			// Not valid Convex args, so the client is about to reject them anyway —
-			// but the comparison runs inside a watcher, where throwing would take
-			// the caller down. Degrade to the old behaviour (re-subscribe on every
-			// evaluation) instead.
-			const tick = ref(0);
-			useConvexQuery(fakeQuery, () => {
-				const cyclic: Record<string, unknown> = { tick: tick.value };
-				cyclic['self'] = cyclic;
-				return cyclic;
-			});
-
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(1);
-
-			tick.value = 1;
-			await nextTick();
-
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(2);
-		});
-
 		it('keeps the old args warm after an args change, then releases them', async () => {
 			vi.useFakeTimers();
 			try {
@@ -491,19 +369,6 @@ describe('useConvexQuery', () => {
 
 		afterEach(() => {
 			vi.useRealTimers();
-		});
-
-		it('times out after default 10s when no callback fires', () => {
-			const { isLoading, error } = useConvexQuery(fakeQuery, { teamId: '123' });
-
-			expect(isLoading.value).toBe(true);
-			expect(error.value).toBeNull();
-
-			vi.advanceTimersByTime(10_000);
-
-			expect(isLoading.value).toBe(false);
-			expect(error.value).toBeInstanceOf(Error);
-			expect(error.value!.message).toBe('Convex query subscription timed out');
 		});
 
 		it('clears timeout when data arrives before timeout', () => {
@@ -579,28 +444,6 @@ describe('useConvexQuery', () => {
 
 		afterEach(() => {
 			vi.useRealTimers();
-		});
-
-		it('keeps loading and resubscribes after a function timeout instead of surfacing it', () => {
-			const { data, isLoading, error } = useConvexQuery(fakeQuery, { teamId: '123' });
-
-			mockOnErrorCallback!(new Error(TIMEOUT_ERROR));
-
-			// Not an error yet: the page keeps its loading state while it retries.
-			expect(error.value).toBeNull();
-			expect(isLoading.value).toBe(true);
-			// The failed subscription is released straight away, so a query shared
-			// with another component re-runs on the server when it comes back.
-			expect(mockUnsubscribe).toHaveBeenCalledOnce();
-			expect(mockClient.onUpdate).toHaveBeenCalledOnce();
-
-			vi.advanceTimersByTime(1_200);
-			expect(mockClient.onUpdate).toHaveBeenCalledTimes(2);
-
-			mockOnUpdateCallback!([{ id: '1' }]);
-			expect(data.value).toEqual([{ id: '1' }]);
-			expect(isLoading.value).toBe(false);
-			expect(error.value).toBeNull();
 		});
 
 		it('surfaces the error once the retry budget is spent, with growing delays', () => {

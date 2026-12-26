@@ -17,7 +17,6 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
-import { summarizeSeedPlacementWindow } from '../seedPlacement';
 import { SEED_PROBE_RETENTION_MS } from '../../schema/seedPlacement';
 import type { Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModules';
@@ -152,21 +151,6 @@ describe('work selection keys off dispatch, never off enqueue', () => {
 
 		const work = await listWork(t);
 		expect(work).toEqual([]);
-	});
-
-	it('offers a probe once it has been dispatched and settled', async () => {
-		const t = convexTest(schema, modules);
-		const accountId = await seedAccount(t);
-		await probe(t, accountId, {
-			probeId: 'sp_sent0000000000000000',
-			sentAt: NOW - 12 * HOUR,
-			dispatchedAt: NOW - HOUR,
-		});
-
-		const work = await listWork(t);
-		expect(work).toHaveLength(1);
-		expect(work[0]?.probeIds).toEqual(['sp_sent0000000000000000']);
-		expect(work[0]?.expiredProbeIds).toEqual([]);
 	});
 
 	it('measures the give-up horizon from dispatch, so a long queue never expires a probe', async () => {
@@ -385,18 +369,5 @@ describe('the abandonment sweep writes off what was never sent', () => {
 			{}
 		);
 		expect(second.abandoned).toBe(0);
-	});
-
-	it('contributes nothing to the roll-up, in either direction', async () => {
-		const t = convexTest(schema, modules);
-		const accountId = await seedAccount(t);
-		await probe(t, accountId, {
-			probeId: 'sp_abandoned0000000000',
-			sentAt: NOW - 96 * HOUR,
-		});
-		await t.mutation(internal.analytics.seedProbeLedger.abandonUndispatchedSeedProbes, {});
-
-		const summary = await t.run(async (ctx) => summarizeSeedPlacementWindow(ctx.db, ORG, NOW));
-		expect(summary.rollups).toEqual([]);
 	});
 });

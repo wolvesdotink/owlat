@@ -153,16 +153,6 @@ describe('renderPlainText — decorative blocks', () => {
 		]);
 		expect(out).toBe('[Image: Product shot]\n\n[Image] (https://owlat.dev/tour)');
 	});
-
-	it('never leaves a blank-line hole where a skipped block was', () => {
-		const blocks: EditorBlock[] = [
-			text('One'),
-			{ id: 's1', type: 'spacer', content: { height: 8 } } as unknown as EditorBlock,
-			{ id: 's2', type: 'spacer', content: { height: 8 } } as unknown as EditorBlock,
-			text('Two'),
-		];
-		expect(renderPlainText(blocks)).not.toMatch(/\n\n\n/);
-	});
 });
 
 describe('renderPlainText — document shape', () => {

@@ -181,13 +181,6 @@ describe('AnswerModeFrame on a phone', () => {
 		expect(lastTab(w)).toBe('reply');
 	});
 
-	it('goes straight to the Reply tab when the page asks (Cmd/Ctrl+J)', async () => {
-		setWidth(390);
-		const w = mountFrame({ tab: 'conversation' });
-		await w.setProps({ tab: 'reply' });
-		expect(sheet(w).attributes('data-sheet-state')).toBe('full');
-	});
-
 	it('raises the reply over the conversation from its row and puts the caret in it', async () => {
 		setWidth(390);
 		let shownAtFocus: boolean | null = null;

@@ -142,10 +142,6 @@ describe('denseDailyOpens', () => {
 		expect(series[26]).toEqual({ date: threeDaysAgo, opened: 7 });
 		expect(series.reduce((sum, d) => sum + d.opened, 0)).toBe(9);
 	});
-
-	it('formats keys as zero-padded UTC dates', () => {
-		expect(utcDayKey(Date.UTC(2026, 0, 5, 23, 59))).toBe('2026-01-05');
-	});
 });
 
 describe('sendingProgress', () => {

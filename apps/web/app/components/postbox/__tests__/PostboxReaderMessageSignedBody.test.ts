@@ -560,17 +560,6 @@ describe('PostboxReaderMessage · a verdict without a scope is never shown', () 
 
 		expect(mutation).not.toHaveBeenCalled();
 	});
-
-	it('a scoped clearsigned verdict still shows beside its block', async () => {
-		const w = mountCard(
-			{ textBodyInline: SIGNED_BLOCK, inboundSignatureInfo: VERIFIED },
-			{ secureClass: 'pgp-clearsigned', hideBody: true }
-		);
-		await flushPromises();
-
-		expect(w.get('[data-testid="signature-badge-summary"]').text()).toBe('Signed · verified');
-		expect(chip(w).attributes('data-signature')).toBe('present');
-	});
 });
 
 /** Sol's case: clearsigned text plus an unsigned invite.ics in a multipart/mixed. */

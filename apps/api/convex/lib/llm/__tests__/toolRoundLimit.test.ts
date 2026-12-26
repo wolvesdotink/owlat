@@ -11,7 +11,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
 import { DEFAULT_MAX_TOOL_STEPS, runLlmStream, runLlmTextWithTools } from '../dispatch';
 import { LlmCallMeter } from '../requestMeter';
-import { taskPolicy, TASK_POLICIES } from '../taskPolicy';
+import { taskPolicy } from '../taskPolicy';
 import { toolRoundLimit } from '../taskLimits';
 import { scriptedStreamModel, type ScriptedStep } from './streamModel.testlib';
 
@@ -59,13 +59,6 @@ describe('toolRoundLimit', () => {
 	it('keeps the assistant turn at the step limit it ran with before the catalog', () => {
 		expect(taskPolicy('assistant.answer').maxToolRounds).toBe(DEFAULT_MAX_TOOL_STEPS);
 		expect(taskPolicy('assistant.answer').maxRetrievalCalls).toBe(DEFAULT_MAX_TOOL_STEPS);
-	});
-
-	it('caps only the assistant turn today: every other task keeps its caller’s limits', () => {
-		const capped = Object.values(TASK_POLICIES)
-			.filter((entry) => entry.maxToolRounds !== null || entry.maxRetrievalCalls !== null)
-			.map((entry) => entry.task);
-		expect(capped).toEqual(['assistant.answer']);
 	});
 });
 

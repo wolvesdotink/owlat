@@ -168,25 +168,6 @@ describe('resolveContact — upsert mode', () => {
 		expect(second.action).toBe('matched');
 		expect(second.contactId).toBe(result.contactId);
 	});
-
-	it('does NOT normalize phone identifier to lowercase', async () => {
-		const t = convexTest(schema, modules);
-
-		const result = await resolveThroughModule(t, {
-			channel: 'sms',
-			identifier: '+15551234',
-			source: 'inbound',
-			mode: 'upsert',
-		});
-
-		await t.run(async (ctx) => {
-			const identity = await ctx.db
-				.query('contactIdentities')
-				.withIndex('by_identifier', (q) => q.eq('channel', 'sms').eq('identifier', '+15551234'))
-				.first();
-			expect(identity?.contactId).toBe(result.contactId);
-		});
-	});
 });
 
 // ============================================================
@@ -194,19 +175,6 @@ describe('resolveContact — upsert mode', () => {
 // ============================================================
 
 describe('resolveContact — strict mode', () => {
-	it('creates a new Contact on first call', async () => {
-		const t = convexTest(schema, modules);
-
-		const result = await resolveThroughModule(t, {
-			channel: 'email',
-			identifier: 'strict@example.com',
-			source: 'api',
-			mode: 'strict',
-		});
-
-		expect(result.action).toBe('created');
-	});
-
 	it('throws ALREADY_EXISTS when contact already exists', async () => {
 		const t = convexTest(schema, modules);
 

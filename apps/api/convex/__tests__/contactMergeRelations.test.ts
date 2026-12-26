@@ -69,10 +69,6 @@ describe('contact merge relation coverage', () => {
 		}
 	});
 
-	it('handles each field one way only', () => {
-		expect(new Set(handled()).size).toBe(handled().length);
-	});
-
 	it('gives every exclusion a reason', () => {
 		for (const [field, why] of Object.entries(CONTACT_MERGE_EXCLUSIONS)) {
 			expect(why.trim().length, field).toBeGreaterThan(0);

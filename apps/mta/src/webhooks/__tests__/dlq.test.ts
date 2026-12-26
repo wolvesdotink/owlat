@@ -19,13 +19,10 @@ import {
 	WEBHOOK_DLQ_PROTECTED_KEY,
 } from '../dlq.js';
 import { createTestConfig } from '../../__tests__/helpers/fixtures.js';
-import { corruptDuePrefixIsQuarantined, exhaustedDuePrefixDrains } from './duePrefixCases.js';
 import type { MtaRoutingReentry } from '@owlat/mta-protocol';
 import type { MtaWebhookEvent } from '../../types.js';
 
 const TRANSPORT_FAILURE = { category: 'transport' } as const;
-/** A sweep page small enough for ioredis-mock's interpreted Lua. */
-const MOCK_SCAN_PAGE = { limit: 2, scanLimit: 10 };
 
 vi.mock('../../monitoring/logger.js', () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -50,14 +47,6 @@ describe('dlq', () => {
 	beforeEach(async () => {
 		redis = new Redis();
 		await redis.flushall();
-	});
-
-	describe('storeFailed', () => {
-		it('creates entry and returns dlqId', async () => {
-			const dlqId = await storeFailed(redis, createTestEvent(), TRANSPORT_FAILURE, config);
-			expect(dlqId).toBeTruthy();
-			expect(typeof dlqId).toBe('string');
-		});
 	});
 
 	it('evicts an ordinary row to admit a protected terminal outbox', async () => {
@@ -239,11 +228,6 @@ describe('dlq', () => {
 			expect(JSON.stringify(entry)).not.toContain(legacyErrorSentinel);
 			expect(entry).not.toHaveProperty('error');
 		});
-
-		it('returns null for non-existent dlqId', async () => {
-			const entry = await getEntry(redis, 'non-existent-id');
-			expect(entry).toBeNull();
-		});
 	});
 
 	describe('listFailed', () => {
@@ -261,16 +245,6 @@ describe('dlq', () => {
 	});
 
 	describe('removeOne', () => {
-		it('deletes entry and returns true', async () => {
-			const dlqId = await storeFailed(redis, createTestEvent(), TRANSPORT_FAILURE, config);
-
-			const removed = await removeOne(redis, dlqId);
-			expect(removed).toBe(true);
-
-			const entry = await getEntry(redis, dlqId);
-			expect(entry).toBeNull();
-		});
-
 		it('returns false for non-existent entry', async () => {
 			const removed = await removeOne(redis, 'does-not-exist');
 			expect(removed).toBe(false);
@@ -294,17 +268,6 @@ describe('dlq', () => {
 			expect(stats.total).toBe(0);
 			expect(stats.oldestTimestamp).toBeNull();
 			expect(stats.newestTimestamp).toBeNull();
-		});
-	});
-
-	describe('getAllIds', () => {
-		it('returns all IDs', async () => {
-			const id1 = await storeFailed(redis, createTestEvent(), TRANSPORT_FAILURE, config);
-			const id2 = await storeFailed(redis, createTestEvent(), TRANSPORT_FAILURE, config);
-
-			const ids = await getAllIds(redis);
-			expect(ids).toContain(id1);
-			expect(ids).toContain(id2);
 		});
 	});
 
@@ -332,16 +295,6 @@ describe('dlq', () => {
 				await redis.zadd(WEBHOOK_DLQ_DUE_KEY, createdAt + 60_000, id);
 			}
 		}
-
-		// The sweeper's own page, and its Lua argument lists, run against real
-		// Redis in dlq.integration.test.ts; here the same cases use a small page.
-		it('drains a legacy exhausted due prefix longer than one scan page without deleting inspectable rows', async () => {
-			await exhaustedDuePrefixDrains(redis, MOCK_SCAN_PAGE);
-		});
-
-		it('atomically quarantines a corrupt due prefix longer than one scan page and exposes valid work immediately', async () => {
-			await corruptDuePrefixIsQuarantined(redis, MOCK_SCAN_PAGE);
-		});
 
 		it('does not let list-side corrupt cleanup steal a live claim', async () => {
 			const id = 'claimed-corrupt';
@@ -465,26 +418,6 @@ describe('dlq', () => {
 					field.endsWith('metadata-cleanup')
 				)
 			).toEqual([]);
-		});
-
-		it('prevents a manual retry from racing an active automatic claim', async () => {
-			await seedRaw('manual-race', 0, 0);
-			const automatic = await claimOne(redis, 'manual-race', {
-				owner: 'sweeper',
-				now: 100_000,
-				requireDue: true,
-				enforceAutoLimit: true,
-				autoRetryLimit: 8,
-			});
-			const manual = await claimOne(redis, 'manual-race', {
-				owner: 'manual',
-				now: 100_001,
-				requireDue: false,
-				enforceAutoLimit: false,
-				autoRetryLimit: 8,
-			});
-			expect(automatic).not.toBeNull();
-			expect(manual).toBeNull();
 		});
 
 		it('makes discard win atomically over both success and failure settlement', async () => {

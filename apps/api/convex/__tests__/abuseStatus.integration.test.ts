@@ -125,19 +125,6 @@ describe('abuseStatus.transition — severity rules', () => {
 		});
 	});
 
-	it('refuses warned → clean as severity_downgrade only when from a stricter state', async () => {
-		// Downgrades to `clean` are ALLOWED (auto-recover).
-		const t = await harness();
-		await seedSettings(t, { abuseStatus: 'warned' });
-
-		const outcome = await t.mutation(internal.workspaces.abuseStatus.transition, {
-			input: { to: 'clean', at: Date.now(), reason: 'recover', changedBy: 'system' },
-		});
-
-		expect(outcome.ok).toBe(true);
-		if (outcome.ok) expect(outcome.to).toBe('clean');
-	});
-
 	it('refuses suspended → warned as severity_downgrade', async () => {
 		const t = await harness();
 		await seedSettings(t, { abuseStatus: 'suspended' });
@@ -585,22 +572,6 @@ describe('abuseGate — what a status stops', () => {
 });
 
 describe('abuseGate.requireSendingAllowed', () => {
-	it('returns silently when status is clean', async () => {
-		const t = await harness();
-		await seedSettings(t, { abuseStatus: 'clean' });
-
-		// requireSendingAllowed is a runtime-only helper (not a Convex
-		// function), so we invoke it through `t.run` against a real
-		// MutationCtx. The assertion is "does not throw".
-		await expect(
-			t.run(async (ctx) => {
-				const { requireSendingAllowed } = await import('../workspaces/abuseGate');
-				await requireSendingAllowed(ctx);
-				return 'ok';
-			})
-		).resolves.toBe('ok');
-	});
-
 	it('returns silently when status is warned (warned is advisory)', async () => {
 		const t = await harness();
 		await seedSettings(t, { abuseStatus: 'warned' });

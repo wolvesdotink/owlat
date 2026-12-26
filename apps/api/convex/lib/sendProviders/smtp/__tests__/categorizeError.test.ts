@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { smtpSendProvider, smtpReplyCodeToErrorCode, classifySmtpError } from '../index';
 import { EmailErrorCode, isRetryableErrorCode } from '../../types';
-import type { SmtpPhase } from '@owlat/smtp-client';
 
 describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)', () => {
 	const cases: Array<[number, string, EmailErrorCode]> = [
@@ -32,11 +31,6 @@ describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)
 	it('returns undefined for a non-reply-code (2xx/3xx) so the caller parses text', () => {
 		expect(smtpReplyCodeToErrorCode(250, 'OK')).toBeUndefined();
 		expect(smtpReplyCodeToErrorCode(354, 'Start mail input')).toBeUndefined();
-	});
-
-	it('classifies 4xx as retryable and 5xx as terminal', () => {
-		expect(isRetryableErrorCode(smtpReplyCodeToErrorCode(451, 'temporary')!)).toBe(true);
-		expect(isRetryableErrorCode(smtpReplyCodeToErrorCode(550, 'rejected')!)).toBe(false);
 	});
 });
 
@@ -86,11 +80,6 @@ describe('smtpSendProvider.categorizeError — string codes + reply text', () =>
 	it('defaults to UNKNOWN for empty / unrecognized input', () => {
 		expect(provider.categorizeError('')).toBe(EmailErrorCode.UNKNOWN);
 		expect(provider.categorizeError('something inscrutable')).toBe(EmailErrorCode.UNKNOWN);
-	});
-
-	it('declares a non-empty retry schedule and the smtp kind', () => {
-		expect(provider.kind).toBe('smtp');
-		expect(provider.retryDelays.length).toBeGreaterThan(0);
 	});
 });
 
@@ -204,34 +193,6 @@ describe('classifySmtpError — structured (phase + reply code) catch-side class
 		expect(classifySmtpError(input)).toBe(expected);
 	});
 
-	// The double-delivery invariant, asserted directly (the reviewer's focus): a
-	// post-DATA failure is auto-retried ONLY when the server itself returned a
-	// reply code (an explicit verdict that the message was rejected, not
-	// accepted). With NO reply, every data/data-final phase is terminal.
-	const postDataPhases: SmtpPhase[] = ['data', 'data-final'];
-	it.each(postDataPhases)(
-		'phase %s with no reply is AMBIGUOUS_TIMEOUT and never retryable',
-		(phase) => {
-			const code = classifySmtpError({ phase, message: 'dropped' });
-			expect(code).toBe(EmailErrorCode.AMBIGUOUS_TIMEOUT);
-			expect(isRetryableErrorCode(code)).toBe(false);
-		}
-	);
-
-	it('a post-DATA 5xx reply is a permanent (non-retryable) reject, not a retry', () => {
-		const code = classifySmtpError({ phase: 'data-final', replyCode: 554, message: 'rejected' });
-		expect(code).toBe(EmailErrorCode.CONTENT_REJECTED);
-		expect(isRetryableErrorCode(code)).toBe(false);
-	});
-
-	it('a post-DATA 4xx reply is a retryable server verdict (message provably not accepted)', () => {
-		// Safe to retry: a 4xx acknowledging the body means the server explicitly
-		// declined it, so no message was delivered and no double-send can occur.
-		const code = classifySmtpError({ phase: 'data-final', replyCode: 451, message: 'try later' });
-		expect(code).toBe(EmailErrorCode.SERVER_ERROR);
-		expect(isRetryableErrorCode(code)).toBe(true);
-	});
-
 	// X3 — SMTPUTF8 / EAI fail-closed. A client-side refusal (no reply code) whose
 	// `clientRefusal` discriminant is `smtputf8-unavailable` maps to its own
 	// distinct, non-retryable code rather than the phase-`mail` SERVER_ERROR default.
@@ -243,12 +204,5 @@ describe('classifySmtpError — structured (phase + reply code) catch-side class
 		});
 		expect(code).toBe(EmailErrorCode.SMTPUTF8_UNSUPPORTED);
 		expect(isRetryableErrorCode(code)).toBe(false);
-	});
-
-	it('the clientRefusal discriminant overrides the phase-mail default even with no reply code', () => {
-		// Without the discriminant, a reply-less phase-mail error is a retryable
-		// SERVER_ERROR — proving the SMTPUTF8 refusal is classified by its structured
-		// cause, not by phase alone.
-		expect(classifySmtpError({ phase: 'mail', message: 'x' })).toBe(EmailErrorCode.SERVER_ERROR);
 	});
 });

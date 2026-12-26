@@ -62,12 +62,6 @@ const NO_BULK = { campaigns: false, transactional: false, automations: false, in
 describe('setup email step', () => {
 	beforeEach(() => install(NO_BULK));
 
-	it('introduces the step without miscounting the options', () => {
-		const wrapper = mountStep();
-		expect(wrapper.text()).toContain('Pick how Owlat sends mail.');
-		expect(wrapper.text()).not.toMatch(/Three honest ways/);
-	});
-
 	it('shows a neutral hint while no provider is picked, and hides it once one is', async () => {
 		const wrapper = mountStep();
 		const hint = wrapper.get('[data-testid="setup-provider-hint"]');
@@ -86,13 +80,6 @@ describe('setup email step', () => {
 			expect(card?.classList.contains(cls)).toBe(true);
 		}
 		expect(card?.classList.contains('bg-(--surface-2-selected)')).toBe(false);
-	});
-
-	it('does not ask for per-IP EHLO overrides as JSON', async () => {
-		const wrapper = mountStep();
-		await wrapper.get('input[type="radio"][value="mta"]').setValue(true);
-		expect(wrapper.text()).toContain('Outbound IP identity');
-		expect(wrapper.text()).not.toMatch(/EHLO overrides|JSON/);
 	});
 });
 

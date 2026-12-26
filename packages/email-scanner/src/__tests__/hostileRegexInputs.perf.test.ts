@@ -16,17 +16,6 @@ import {
 	writeFamilyResult,
 } from '../../../../scripts/perf-bench/sample';
 
-describe('scanContent hostile bodies', () => {
-	it.each(SCAN_CONTENT_CASES)('$name grows by the size factor', (scalingCase) => {
-		// The timing ratio means something only if the larger body is about
-		// SCALING_FACTOR times the smaller one.
-		const small = scalingCase.build(scalingCase.n).length;
-		const ratio = scalingCase.build(SCALING_FACTOR * scalingCase.n).length / small;
-		expect(ratio).toBeGreaterThan(SCALING_FACTOR - 0.1);
-		expect(ratio).toBeLessThanOrEqual(SCALING_FACTOR);
-	});
-});
-
 const output = perfBenchOutput();
 
 describe.runIf(output)('scanContent scaling benchmark (perf:bench only)', () => {

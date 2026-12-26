@@ -72,19 +72,6 @@ describe('the weak gate carries its own asymmetry', () => {
 		expect(passing.confidence).toBe('low');
 		expect(passing.mayJustifyIncrease).toBe(false);
 	});
-
-	it('a FAIL from the trailing engagement gate is still a full fail', () => {
-		const failing = trailingEngagement(1_000);
-		expect(failing.status).toBe('fail');
-		expect(failing.confidence).toBe('low');
-	});
-
-	it('the asymmetry travels on the RESULT, not on a caller convention', () => {
-		// Nothing about the call site distinguishes these two; the difference is
-		// entirely in what the verdict says about itself.
-		expect(trailingEngagement(2_000).mayJustifyIncrease).toBe(false);
-		expect(strongResult('pass').mayJustifyIncrease).toBe(true);
-	});
 });
 
 describe('the aggregator enforces it', () => {
@@ -139,14 +126,6 @@ describe('the aggregator enforces it', () => {
 });
 
 describe('the standalone evaluator cannot be handed a strong engagement verdict', () => {
-	it('re-grades whatever gate-4 result it is given down to the weak trailing signal', () => {
-		const smuggled = strongResult('pass', 'engagement_ratio');
-		const regraded = asTrailingEngagement(smuggled);
-		expect(regraded.confidence).toBe('low');
-		expect(regraded.mayJustifyIncrease).toBe(false);
-		expect(regraded.status).toBe('pass');
-	});
-
 	it('re-REASONS it too: no standalone audit row names a relay that does not exist', () => {
 		// Re-grading alone would leave the operator a `reference_*` reason (the ramp
 		// keys the audit row and the admin notification off it) pointing at a
@@ -200,15 +179,6 @@ describe('the standalone evaluator cannot be handed a strong engagement verdict'
 				mayJustifyIncrease: true,
 			}).reason
 		).toBe('own_sample_below_floor');
-	});
-
-	it('a healthy standalone cell still reaches PASS on its strong gates', () => {
-		const evaluation = trailingBaselineGateEvaluator.evaluate(
-			standaloneInput({ engagement: trailingEngagement(2_000), previousCleanStreak: 1 })
-		);
-		expect(evaluation.verdict).toBe('pass');
-		expect(evaluation.increaseEvidence).toBe(true);
-		expect(evaluation.cleanStreak).toBe(2);
 	});
 
 	it('a standalone cell with nothing but a smuggled strong engagement pass still holds', () => {

@@ -76,22 +76,4 @@ describe('mail/imap/append:appendMessage snippet', () => {
 		const row = await appendAndRead({}, 'empty@owlat.test');
 		expect(row.snippet).toBe('');
 	});
-
-	it('no longer accepts a client snippet', async () => {
-		const { t, sentId, rawStorageId } = await setup();
-		await expect(
-			t.mutation(internal.mail.imap.append.appendMessage, {
-				folderId: sentId,
-				rawStorageId,
-				rawSize: 3,
-				rfc822MessageId: 'client-snippet@owlat.test',
-				fromAddress: ME,
-				toAddresses: ['alice@example.com'],
-				ccAddresses: [],
-				bccAddresses: [],
-				subject: 'Plan',
-				snippet: '--boundary-123 Content-Type: text/plain',
-			} as never)
-		).rejects.toThrow(/snippet/);
-	});
 });

@@ -10,7 +10,6 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from 'convex/server';
-import { IMAP_WIRE_VERSION } from '@owlat/shared/imapWire';
 import { copyModule } from '../copy/index.js';
 import { expungeModule } from '../expunge/index.js';
 import { moveModule } from '../move/index.js';
@@ -185,12 +184,6 @@ describe('UID EXPUNGE resolves its set against the folder', () => {
 		expect(h.calls('expungeFolder')[0]?.['uidSet']).toEqual([5, 7]);
 	});
 
-	it('tells the backend its wire version, so a contract change can refuse it before deleting', async () => {
-		const h = harness([{ uid: 5 }, { uid: 7, deleted: true }]);
-		await run(h, selected(2), uid, 'UID', ['EXPUNGE', '1:8']);
-		expect(h.calls('expungeFolder')[0]?.['imapWireVersion']).toBe(IMAP_WIRE_VERSION);
-	});
-
 	it('answers BAD for plain EXPUNGE with a set instead of treating it as UID EXPUNGE', async () => {
 		const h = harness(tenMessages);
 		const lines = await run(h, selected(10), expunge, 'EXPUNGE', ['1:3']);
@@ -253,13 +246,5 @@ describe('COPY and MOVE address sequence numbers unless prefixed with UID', () =
 			'* 1 EXPUNGE',
 			'a1 OK UID MOVE completed',
 		]);
-	});
-
-	it('MOVE lowers the selected message count by the messages it expunged', async () => {
-		const h = harness(sparse);
-		await run(h, selected(3), move, 'MOVE', ['1,3', 'Target']);
-		expect(h.deps.commit).toHaveBeenCalledTimes(1);
-		const [committed] = vi.mocked(h.deps.commit).mock.calls[0]!;
-		expect(committed.selected?.totalCount).toBe(1);
 	});
 });

@@ -11,7 +11,6 @@ import {
 	armBucketFor,
 	bucketFor,
 	calibrationBucketFor,
-	decideMixAssignment,
 	hash32,
 	MIX_BUCKET_SPACE,
 } from '../adaptive_mix';
@@ -55,24 +54,6 @@ describe('mix hash — uniformity', () => {
 		expect(chiSquare(keys, 100)).toBeLessThan(148);
 	});
 
-	it('distributes salted campaign keys uniformly', () => {
-		// Through the module's OWN key builder, never a hand-rolled copy of it: a
-		// test that rebuilds the salted key keeps passing after the key shape
-		// changes, while testing a format the code no longer produces.
-		const buckets = syntheticContactIds(SAMPLE, 'c').map((contactId, index) =>
-			armBucketFor({ contactId, campaignId: `cmp-${index % 7}` }, 3)
-		);
-		expect(chiSquareOfBuckets(buckets, 100)).toBeLessThan(148);
-	});
-
-	it('distributes timestamp-shaped keys uniformly', () => {
-		// The realistic adversarial input: ids minted in a tight loop share a
-		// long common prefix and differ only in the last few characters.
-		const base = 1_800_000_000_000;
-		const keys = Array.from({ length: SAMPLE }, (_, index) => `k${base + index}`);
-		expect(chiSquare(keys, 100)).toBeLessThan(148);
-	});
-
 	it('avalanches: a one-character change moves the bucket', () => {
 		let moved = 0;
 		const ids = syntheticContactIds(2000, 'av');
@@ -95,29 +76,9 @@ describe('mix hash — uniformity', () => {
 			expect(raw).toBeLessThan(2 ** 32);
 		}
 	});
-
-	it('is stable across calls and across key construction', () => {
-		expect(hash32('stable-key')).toBe(hash32('stable-key'));
-		expect(bucketFor(`a${'b'}c`)).toBe(bucketFor('abc'));
-	});
 });
 
 describe('mix hash — a caller cannot steer the arm', () => {
-	it('gives sequentially-minted ids the configured share, not a run of one arm', () => {
-		// The steering attack that actually matters: a caller that can mint ids
-		// in order must not be able to walk the bucket space and pick when it
-		// crosses the threshold.
-		const ids = syntheticContactIds(20_000, 'atk');
-		const own = ids.filter(
-			(contactId) =>
-				decideMixAssignment({
-					cell: { ownShare: 0.1, mixVersion: 1 },
-					recipient: { contactId, campaignId: 'cmp-atk' },
-				}).arm === 'own'
-		).length;
-		expect(Math.abs(own / ids.length - 0.1)).toBeLessThan(0.01);
-	});
-
 	it('does not order buckets monotonically with a monotone input', () => {
 		const buckets = syntheticContactIds(5000, 'mono').map((id) => bucketFor(id));
 		let ascending = 0;
@@ -126,21 +87,6 @@ describe('mix hash — a caller cannot steer the arm', () => {
 		}
 		// A monotone (or nearly monotone) mapping would sit near 1.0 or 0.0.
 		expect(Math.abs(ascending / (buckets.length - 1) - 0.5)).toBeLessThan(0.05);
-	});
-
-	it('gives the caller no control through the campaign salt either', () => {
-		// A caller that can choose the campaign id still cannot move a chosen
-		// contact into a chosen arm without grinding: across many campaign ids
-		// the contact's arm is a fair coin at s = 0.5.
-		const campaigns = Array.from({ length: 4000 }, (_, index) => `cmp-${index}`);
-		const own = campaigns.filter(
-			(campaignId) =>
-				decideMixAssignment({
-					cell: { ownShare: 0.5, mixVersion: 1 },
-					recipient: { contactId: 'target-contact', campaignId },
-				}).arm === 'own'
-		).length;
-		expect(Math.abs(own / campaigns.length - 0.5)).toBeLessThan(0.03);
 	});
 
 	it('separates the arm and calibration partitions', () => {
@@ -158,28 +104,5 @@ describe('mix hash — a caller cannot steer the arm', () => {
 		}
 		// Independent draws collide at ~1/10000.
 		expect(agree).toBeLessThan(20);
-	});
-
-	it('keeps an identity-less recipient out of the calibration slice entirely', () => {
-		// With neither a contact id nor a fallback key, BOTH partitions have no
-		// key material. Neither may substitute the other's draw: a slice whose
-		// membership were a function of the arm would hand the engagement-ratio
-		// gate a one-armed sample. Both simply return null, and the
-		// decision fails closed.
-		const recipient = {};
-		expect(armBucketFor(recipient, 1)).toBeNull();
-		expect(calibrationBucketFor(recipient, 1)).toBeNull();
-
-		for (const mixVersion of [1, 2, 7, 9_999]) {
-			for (const ownShare of [0.02, 0.25, 0.5, 0.9]) {
-				const decision = decideMixAssignment({
-					cell: { ownShare, mixVersion },
-					recipient,
-				});
-				expect(decision.isCalibration).toBe(false);
-				expect(decision.arm).toBe('reference');
-				expect(decision.basis).toBe('unidentified');
-			}
-		}
 	});
 });

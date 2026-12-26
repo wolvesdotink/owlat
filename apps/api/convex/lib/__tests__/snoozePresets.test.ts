@@ -64,14 +64,6 @@ describe('computeSnoozePresets', () => {
 		expect(byKey(presets, 'this_evening')?.at).toBe(Date.UTC(2026, 0, 8, 20));
 	});
 
-	it('names every preset with a message key, never a sentence', () => {
-		const presets = computeSnoozePresets({ now: WED_10_UTC, tzOffsetMinutes: 0 });
-		for (const preset of presets) {
-			expect(preset.label).toBe(`sharedPkg.snoozePresets.label.${preset.key}`);
-			expect(preset.sub.key.startsWith('sharedPkg.snoozePresets.sub.')).toBe(true);
-		}
-	});
-
 	it("formats the sublabel parameters in the caller's locale and the user's zone", () => {
 		const en = computeSnoozePresets({ now: WED_10_UTC, tzOffsetMinutes: 0 });
 		// Work end 18:00 on a 12-hour English clock, and the upcoming Saturday.

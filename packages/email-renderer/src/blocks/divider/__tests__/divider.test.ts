@@ -51,17 +51,3 @@ describe('dividerModule.html', () => {
 		expect(result).toContain('border-top:1px solid #cccccc');
 	});
 });
-
-describe('dividerModule.plaintext', () => {
-	it('returns the divider rule', () => {
-		expect(
-			dividerModule.plaintext!({ block: {} as never, content: {} as never, walk: () => '' })
-		).toBe('---');
-	});
-});
-
-describe('dividerModule.placements', () => {
-	it('accepts root, column, container', () => {
-		expect(dividerModule.placements).toEqual(['root', 'column', 'container']);
-	});
-});

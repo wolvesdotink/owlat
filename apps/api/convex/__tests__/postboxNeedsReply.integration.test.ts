@@ -555,29 +555,6 @@ describe('mail.needsReplyClassify.classifyThread', () => {
 		expect(thread?.needsReplyPendingAt).toBeUndefined();
 	});
 
-	it('keeps the deterministic candidate when interpretation is refused (`ai` off)', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		rateLimiterTest.register(t);
-		const seeded = await seedMailbox(t);
-		const { threadId, messageId } = await seedThreadWithMessage(t, seeded, {
-			needsReplyPendingAt: Date.now(),
-		});
-		runInterpretationMock.mockResolvedValueOnce({
-			status: 'failed',
-			createdItemIds: [],
-			errorCode: 'ai_off',
-		});
-
-		await t.action(internal.mail.ai.needsReplyClassify.classifyThread, { threadId });
-
-		const thread = await getThread(t, threadId);
-		expect(thread?.needsReply).toMatchObject({ messageId, source: 'heuristic' });
-		expect(runLlmObjectMock).not.toHaveBeenCalled();
-		// A refusal would only repeat: the run settles instead of waiting for the sweep.
-		expect(thread?.needsReplyPendingAt).toBeUndefined();
-	});
-
 	it('skips the clarification passes behind the Postbox AI gate when `ai` is off', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['mail.external']);

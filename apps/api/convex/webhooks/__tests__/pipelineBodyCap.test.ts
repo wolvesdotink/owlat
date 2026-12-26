@@ -55,17 +55,4 @@ describe('runInboundPipeline body cap (M13)', () => {
 		expect(res.status).toBe(413);
 		expect(adapter.verifySignature).not.toHaveBeenCalled();
 	});
-
-	it('lets a normal, within-cap body through to signature verification', async () => {
-		const adapter = makeAdapter();
-		const res = await runInboundPipeline(
-			mockCtx(),
-			fakeRequest({ 'Content-Length': '11' }, 'hello world'),
-			adapter
-		);
-		// Not blocked by the size gate — reaches verifySignature, which we stubbed
-		// to reject with 401.
-		expect(res.status).toBe(401);
-		expect(adapter.verifySignature).toHaveBeenCalledOnce();
-	});
 });

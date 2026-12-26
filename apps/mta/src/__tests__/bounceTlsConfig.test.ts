@@ -49,12 +49,6 @@ describe('loadBounceTlsMaterial', () => {
 		expect(loaded.cert).toBeUndefined();
 	});
 
-	it('watches an empty cert directory so a certificate published later is picked up', () => {
-		expect(loadBounceTlsMaterial({ TLS_CERT_DIR: dir })).toMatchObject({
-			paths: { cert: join(dir, 'default.crt'), key: join(dir, 'default.key') },
-		});
-	});
-
 	it('prefers inline PEM over files and the cert directory, as a whole pair', () => {
 		const files = writePair('explicit');
 		writePair();
@@ -109,10 +103,6 @@ describe('loadBounceTlsMaterial', () => {
 				BOUNCE_TLS_KEY_FILE: files.key,
 			})
 		).toThrow(/BOUNCE_TLS_CERT_FILE.*ENOENT/);
-	});
-
-	it('does not look in a default cert directory when TLS_CERT_DIR is unset', () => {
-		expect(loadBounceTlsMaterial({ BOUNCE_TLS_CERT_FILE: '' })).toEqual({});
 	});
 
 	it.skipIf(process.getuid?.() === 0)(

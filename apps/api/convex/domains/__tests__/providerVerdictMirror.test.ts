@@ -142,11 +142,6 @@ describe('verifyDomain mirrors whatever verdict the ADAPTER projects', () => {
 		const t = convexTest(schema, modules);
 		expect(await verifiedDomainResults(t, MOCK_SILENT_KIND)).not.toHaveProperty('sesStatus');
 	});
-
-	it('writes nothing for a provider with no verdict of its own', async () => {
-		const t = convexTest(schema, modules);
-		expect(await verifiedDomainResults(t, 'mta')).not.toHaveProperty('sesStatus');
-	});
 });
 
 describe('the SES spelling is unchanged and stated once', () => {

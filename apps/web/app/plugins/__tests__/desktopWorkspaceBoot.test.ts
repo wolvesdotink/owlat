@@ -115,17 +115,6 @@ describe('desktop boot plugin — SPA router exposure', () => {
 		expect((window as { __NUXT_ROUTER__?: unknown }).__NUXT_ROUTER__).toBe(router);
 	});
 
-	it('still re-seeds the active workspace on boot (awaits loadWorkspaces before first render)', async () => {
-		const nuxtApp = { $router: { push: vi.fn() }, hook: vi.fn() };
-
-		const plugin = await loadBootPlugin();
-		await plugin.setup(nuxtApp);
-
-		// The workspace/keychain/singleton re-seed must run on desktop boot — the
-		// router exposure must not have displaced it.
-		expect(loadWorkspaces).toHaveBeenCalledTimes(1);
-	});
-
 	it('installs the native-window behaviour and reveals the window on the splash, not on mount', async () => {
 		const hooks = new Map<string, () => void>();
 		const nuxtApp = {

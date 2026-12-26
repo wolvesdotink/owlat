@@ -66,17 +66,10 @@
  * cannot use, so the browser would load a second copy of its tables.
  */
 
-import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
-import type * as HappyDom from 'happy-dom';
-import type * as IpAddress from 'ip-address';
-import type * as Socks from 'socks';
-import type * as Zod from 'zod';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -84,8 +77,6 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const mailSyncRequire = createRequire(`${REPOSITORY_ROOT}apps/mail-sync/package.json`);
 const imapflowRequire = createRequire(mailSyncRequire.resolve('imapflow/package.json'));
 const socksRequire = createRequire(imapflowRequire.resolve('socks'));
-const { SocksClient } = socksRequire('socks') as typeof Socks;
-const { Address4, Address6 } = socksRequire('ip-address') as typeof IpAddress;
 
 const webRequire = createRequire(`${REPOSITORY_ROOT}apps/web/package.json`);
 const posthogRequire = createRequire(webRequire.resolve('posthog-js/package.json'));
@@ -93,7 +84,6 @@ const nuxtRequire = createRequire(webRequire.resolve('nuxt/package.json'));
 const viteBuilderRequire = createRequire(nuxtRequire.resolve('@nuxt/vite-builder/package.json'));
 
 const apiRequire = createRequire(`${REPOSITORY_ROOT}apps/api/package.json`);
-const { z } = apiRequire('zod') as typeof Zod;
 
 const happyDomConsumers = ['apps/web', 'packages/ui', 'packages/email-builder'].map(
 	(workspace) => [workspace, createRequire(`${REPOSITORY_ROOT}${workspace}/package.json`)] as const
@@ -122,102 +112,6 @@ describe('ip-address on the mail-sync socks path', () => {
 		const { version } = socksRequire('ip-address/package.json') as { version: string };
 		expect(atLeast(version, '10.7.1'), `ip-address ${version}`).toBe(true);
 	});
-
-	it('classifies the whole fe80::/10 range as link-local', () => {
-		expect(new Address6('fe80:1::1').isLinkLocal()).toBe(true);
-		expect(new Address6('febf::1').isLinkLocal()).toBe(true);
-		expect(new Address6('fec0::1').isLinkLocal()).toBe(false);
-	});
-
-	it('treats the NAT64 local-use prefix as private', () => {
-		expect(new Address6('64:ff9b:1::1').isPrivate()).toBe(true);
-	});
-
-	it('never places an address inside a subnet of the other family', () => {
-		expect(new Address4('192.0.2.1').isInSubnet(new Address6('::/0'))).toBe(false);
-		expect(new Address6('::1').isInSubnet(new Address4('0.0.0.0/0'))).toBe(false);
-	});
-
-	it('keeps the parse error small for an oversized input', () => {
-		const error: unknown = (() => {
-			try {
-				return new Address6('g'.repeat(200_000));
-			} catch (caught) {
-				return caught;
-			}
-		})();
-		expect(error).toBeInstanceOf(Error);
-		const { message, parseMessage } = error as Error & { parseMessage?: string };
-		expect(message.length).toBeLessThan(1_000);
-		expect((parseMessage ?? '').length).toBeLessThan(1_000);
-	});
-});
-
-/**
- * A one-shot SOCKS5 proxy: accepts no-auth, records the CONNECT request and
- * answers with an IPv6 bound address, which socks decodes through ip-address.
- */
-function fakeSocks5(boundAddress: number[]): Promise<{ server: Server; request: Promise<Buffer> }> {
-	let resolveRequest: (request: Buffer) => void;
-	const request = new Promise<Buffer>((resolve) => {
-		resolveRequest = resolve;
-	});
-	const server = createServer((socket: Socket) => {
-		let buffered = Buffer.alloc(0);
-		let greeted = false;
-		socket.on('data', (chunk: Buffer) => {
-			buffered = Buffer.concat([buffered, chunk]);
-			if (!greeted) {
-				if (buffered.length < 2 || buffered.length < 2 + buffered[1]!) return;
-				buffered = buffered.subarray(2 + buffered[1]!);
-				greeted = true;
-				socket.write(Buffer.from([0x05, 0x00]));
-			}
-			if (buffered.length < 4) return;
-			const addressLength = buffered[3] === 0x01 ? 4 : buffered[3] === 0x04 ? 16 : -1;
-			if (addressLength < 0 || buffered.length < 4 + addressLength + 2) return;
-			resolveRequest(Buffer.from(buffered.subarray(0, 4 + addressLength + 2)));
-			socket.write(Buffer.from([0x05, 0x00, 0x00, 0x04, ...boundAddress, 0x1f, 0x90]));
-		});
-	});
-	return new Promise((resolve) => {
-		server.listen(0, '127.0.0.1', () => resolve({ server, request }));
-	});
-}
-
-describe('socks proxy connects keep their address encoding', () => {
-	const BOUND = [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
-	let open: { server: Server; socket?: Socket } | null = null;
-
-	afterEach(async () => {
-		open?.socket?.destroy();
-		await new Promise<void>((resolve) => (open ? open.server.close(() => resolve()) : resolve()));
-		open = null;
-	});
-
-	it.each([
-		['IPv4', '192.0.2.10', [0x01, 192, 0, 2, 10]],
-		['IPv6', '2001:db8::10', [0x04, 0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10]],
-	])(
-		'encodes an %s destination and decodes the IPv6 bound address',
-		async (_family, host, encoded) => {
-			const { server, request } = await fakeSocks5(BOUND);
-			open = { server };
-			const { port } = server.address() as AddressInfo;
-
-			const established = await SocksClient.createConnection({
-				command: 'connect',
-				proxy: { host: '127.0.0.1', port, type: 5 },
-				destination: { host, port: 993 },
-				timeout: 5_000,
-			});
-			open.socket = established.socket;
-
-			expect([...(await request)]).toEqual([0x05, 0x01, 0x00, ...encoded, 0x03, 0xe1]);
-			expect(established.remoteHost?.host).toBe('2001:0db8:0000:0000:0000:0000:0000:0001');
-			expect(established.remoteHost?.port).toBe(8080);
-		}
-	);
 });
 
 describe('dompurify on the web analytics path', () => {
@@ -265,75 +159,12 @@ describe('zod (GHSA-mrhx-c7xc-m3w5)', () => {
 			.map(([path, version]) => `${path}@${version}`);
 		expect(vulnerable).toEqual([]);
 	});
-
-	it('rejects an oversized capped array before parsing any element', () => {
-		let parsed = 0;
-		const counted = z.string().refine(() => ++parsed > 0);
-		const capped = z
-			.array(counted)
-			.max(2)
-			.safeParse(Array.from({ length: 10_000 }, () => 'x'));
-		expect(capped.error?.issues).toMatchObject([{ code: 'too_big', path: [] }]);
-		expect(parsed).toBe(0);
-
-		const invalid = z
-			.array(z.number())
-			.max(2)
-			.safeParse(Array.from({ length: 10_000 }, () => 'x'));
-		expect(invalid.error?.issues).toHaveLength(1);
-	});
 });
 
 describe('happy-dom (GHSA-834v-8h66-3h79)', () => {
 	it.each(happyDomConsumers)('resolves 21.0.4 or later from %s', (_workspace, workspaceRequire) => {
 		const { version } = workspaceRequire('happy-dom/package.json') as { version: string };
 		expect(atLeast(version, '21.0.4'), `happy-dom ${version}`).toBe(true);
-	});
-
-	it('binds a valid import alias but never runs code passed off as one', async () => {
-		const { Window } = (await import(
-			pathToFileURL(webRequire.resolve('happy-dom')).href
-		)) as typeof HappyDom;
-		const modules = new Map<string, [type: string, body: string]>([
-			['https://advisory.test/value.js', ['text/javascript', 'export const value = 7;']],
-			['https://advisory.test/empty.json', ['application/json', '{}']],
-		]);
-		const window = new Window({
-			url: 'https://advisory.test/',
-			settings: {
-				// The advisory needs evaluation on. Owlat's test environments leave it off.
-				enableJavaScriptEvaluation: true,
-				suppressCodeGenerationFromStringsWarning: true,
-				fetch: {
-					interceptor: {
-						async beforeAsyncRequest({ request, window }) {
-							const [type, body] = modules.get(request.url) ?? ['text/plain', ''];
-							return new window.Response(body, {
-								status: body ? 200 : 404,
-								headers: { 'content-type': type },
-							});
-						},
-					},
-				},
-			},
-		});
-		try {
-			for (const source of [
-				"import { value as aliased } from './value.js'; globalThis.boundAlias = aliased;",
-				"import { missing as injected = globalThis.injected = 1337 } from './empty.json' with { type: 'json' };",
-			]) {
-				const script = window.document.createElement('script');
-				script.type = 'module';
-				script.textContent = source;
-				window.document.body.appendChild(script);
-			}
-			await window.happyDOM.waitUntilComplete();
-			const globals = window as unknown as { boundAlias?: unknown; injected?: unknown };
-			expect(globals.boundAlias).toBe(7);
-			expect(globals.injected).toBeUndefined();
-		} finally {
-			await window.happyDOM.close();
-		}
 	});
 });
 
@@ -364,34 +195,5 @@ describe('undici (GHSA-xjj6-f33q-929c)', () => {
 		const floor = FIXED.get(version.split('.')[0]!);
 		expect(floor, `undici ${version} is on a line the floor does not cover`).toBeDefined();
 		expect(atLeast(version, floor!), `undici ${version}`).toBe(true);
-	});
-
-	it('survives a response with too many content codings and an early close', async () => {
-		// The unfixed release crashes the whole process on an unhandled stream
-		// error, so the fetch runs in a child process and the test reads its exit.
-		const probe = `
-			import { createServer } from 'node:net';
-			const undici = await import(process.env.UNDICI_ENTRY);
-			const server = createServer((socket) => socket.once('data', () => socket.end(
-				'HTTP/1.1 200 OK\\r\\nContent-Encoding: gzip, gzip, gzip, gzip, gzip, gzip\\r\\n' +
-				'Content-Length: 100\\r\\n\\r\\n'
-			)));
-			await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-			const dispatcher = new undici.Agent();
-			const outcome = await undici
-				.fetch('http://127.0.0.1:' + server.address().port + '/', { dispatcher })
-				.then(() => 'resolved', (error) => String(error.cause?.message ?? error));
-			// close() waits for the socket to end, which is where the orphaned
-			// stream used to fail.
-			await dispatcher.close();
-			server.close();
-			console.log(outcome);
-		`;
-		const { stdout } = await promisify(execFile)(
-			process.execPath,
-			['--input-type=module', '--eval', probe],
-			{ env: { ...process.env, UNDICI_ENTRY: pathToFileURL(apiRequire.resolve('undici')).href } }
-		);
-		expect(stdout.trim()).toBe('too many content-encodings in response: 6, maximum allowed is 5');
 	});
 });

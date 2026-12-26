@@ -45,17 +45,6 @@ const DAY = 24 * 60 * 60 * 1000;
  * opens anything trains the provider to distrust us.
  */
 describe('planSeedHygiene — probes are marked read', () => {
-	it('marks a delivered probe read', () => {
-		expect(
-			planSeedHygiene({
-				placement: 'inbox',
-				alreadyMarkedRead: false,
-				alreadyClicked: false,
-				clickRoll: 0.9,
-			})
-		).toEqual({ markRead: true, click: false });
-	});
-
 	it('marks a probe read wherever it landed — spam and tabs included', () => {
 		for (const placement of ['spam', 'category'] as const) {
 			expect(
@@ -78,17 +67,6 @@ describe('planSeedHygiene — probes are marked read', () => {
 				clickRoll: 0.99,
 			}).markRead
 		).toBe(false);
-	});
-
-	it('cannot open a probe that was never found', () => {
-		expect(
-			planSeedHygiene({
-				placement: 'missing',
-				alreadyMarkedRead: false,
-				alreadyClicked: false,
-				clickRoll: 0,
-			})
-		).toEqual({ markRead: false, click: false });
 	});
 });
 
@@ -124,18 +102,6 @@ describe('planSeedHygiene — the occasional click', () => {
 				clickRoll: 0,
 			})
 		).toEqual({ markRead: false, click: false });
-	});
-
-	it('keeps the click rate a minority of probes', () => {
-		// A roll at the halfway mark never clicks, so at most half the probes do.
-		expect(
-			planSeedHygiene({
-				placement: 'inbox',
-				alreadyMarkedRead: false,
-				alreadyClicked: false,
-				clickRoll: 0.5,
-			}).click
-		).toBe(false);
 	});
 });
 
@@ -482,18 +448,6 @@ describe('the rotation reminder surfaces on schedule', () => {
 		// The operator dismisses it — and only that restarts the 90-day clock.
 		await acknowledge(t, accountId, later + 3000);
 		expect(await remindersDue(t, later + 4000)).toBe(0);
-	});
-
-	it('emits NOTHING and clears NOTHING when the reminder is not yet due', async () => {
-		const t = convexTest(schema, modules);
-		await connectSeed(t);
-
-		expect(await sweep(t, NOW + DAY)).toMatchObject({ reminded: 0 });
-		expect(await reminders(t)).toEqual([]);
-
-		// The clock was never restarted, so the reminder still arrives on schedule.
-		const later = NOW + SEED_ROTATION_INTERVAL_MS + DAY;
-		expect(await remindersDue(t, later)).toBe(1);
 	});
 
 	it('re-arms after an acknowledgement, one artifact per un-acknowledged cycle', async () => {

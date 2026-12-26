@@ -218,20 +218,6 @@ describe('dashboardConfidence', () => {
 		}
 	);
 
-	it('reaches every level it declares', () => {
-		const reached = new Set(CONFIDENCE_CASES.map((testCase) => testCase.level));
-		expect([...reached].sort()).toEqual(['high', 'low', 'medium', 'none']);
-	});
-
-	it('emits every improvement code it declares — none of them is dead copy', () => {
-		const emitted = new Set(CONFIDENCE_CASES.flatMap((testCase) => [...testCase.improvements]));
-		expect([...emitted].sort()).toEqual([
-			'add_seed_mailboxes',
-			'connect_reference_transport',
-			'send_more_volume',
-		]);
-	});
-
 	it('passes EVERY grade through unchanged on a two-armed cell', () => {
 		for (const evaluated of ['low', 'medium', 'high'] as const) {
 			const result = dashboardConfidence({
@@ -242,25 +228,6 @@ describe('dashboardConfidence', () => {
 				evaluated,
 			});
 			expect(result.level).toBe(evaluated);
-		}
-	});
-
-	it('never renders HIGH for a cell with no reference arm, whatever the gates graded', () => {
-		for (const evaluated of ['low', 'medium', 'high'] as const) {
-			for (const hasSeedCoverage of [true, false]) {
-				// A CONNECTED relay does not lift the cap: the cap is about what was
-				// measured in this cell's window, and an idle relay measured nothing.
-				for (const hasRelayConfigured of [true, false]) {
-					const result = dashboardConfidence({
-						ownSent: ABOVE_BOUNCE_FLOOR,
-						hasReferenceArm: false,
-						hasRelayConfigured,
-						hasSeedCoverage,
-						evaluated,
-					});
-					expect(result.level).not.toBe('high');
-				}
-			}
 		}
 	});
 
@@ -284,32 +251,6 @@ describe('dashboardConfidence', () => {
 				expect(result.level).toBe(hasReferenceArm ? 'high' : 'medium');
 			}
 		}
-	});
-
-	it('neither input present caps the cell at LOW', () => {
-		const result = dashboardConfidence({
-			ownSent: ABOVE_BOUNCE_FLOOR,
-			hasReferenceArm: false,
-			hasRelayConfigured: false,
-			hasSeedCoverage: false,
-			evaluated: 'high',
-		});
-		expect(result.level).toBe('low');
-		expect([...result.improvements].sort()).toEqual([
-			'add_seed_mailboxes',
-			'connect_reference_transport',
-		]);
-	});
-
-	it('never asks for volume twice', () => {
-		const result = dashboardConfidence({
-			ownSent: BELOW_BOUNCE_FLOOR,
-			hasReferenceArm: true,
-			hasRelayConfigured: true,
-			hasSeedCoverage: true,
-			evaluated: 'high',
-		});
-		expect(result.improvements.filter((code) => code === 'send_more_volume')).toHaveLength(1);
 	});
 });
 

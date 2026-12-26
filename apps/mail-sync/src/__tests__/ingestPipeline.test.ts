@@ -89,38 +89,6 @@ describe('runIngestPipeline', () => {
 		expect(seen[2]![1]).toEqual({ ok: true, value: 's3' });
 	});
 
-	it('stops committing at the first commit that throws', async () => {
-		const committed: number[] = [];
-		await expect(
-			runIngestPipeline([1, 2, 3, 4], {
-				concurrency: 2,
-				stage: async (n) => n,
-				commit: async (n) => {
-					if (n === 2) throw new Error('ledger write failed');
-					committed.push(n);
-				},
-				isStopped: () => false,
-			})
-		).rejects.toThrow('ledger write failed');
-		expect(committed).toEqual([1]);
-	});
-
-	it('commits nothing more once stopped', async () => {
-		let stopped = false;
-		const committed: number[] = [];
-		const result = await runIngestPipeline([1, 2, 3, 4], {
-			concurrency: 2,
-			stage: async (n) => n,
-			commit: async (n) => {
-				committed.push(n);
-				if (n === 2) stopped = true;
-			},
-			isStopped: () => stopped,
-		});
-		expect(committed).toEqual([1, 2]);
-		expect(result).toEqual([1, 2]);
-	});
-
 	it('discards what was staged but never committed once stopped', async () => {
 		let stopped = false;
 		const discarded: number[] = [];

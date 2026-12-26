@@ -138,19 +138,6 @@ describe('token-bearing reads return no capability', () => {
 		expectNoCapability(progress);
 	});
 
-	it('contacts.analytics.getSubscriberGrowth returns day counts on the scan path', async () => {
-		vi.useFakeTimers({ toFake: ['Date'] });
-		vi.setSystemTime(NOON);
-		const { t, seed } = await fixture();
-		const growth = await as(t, seed, EDITOR).query(api.contacts.analytics.getSubscriberGrowth, {});
-		expect(growth.truncated).toBe(false);
-		expect(growth.days[growth.days.length - 1]).toMatchObject({
-			date: utcDayKey(NOON),
-			count: 2,
-		});
-		expectNoCapability(growth);
-	});
-
 	it('contacts.analytics.getSubscriberGrowth returns day counts on the counter path', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(NOON);

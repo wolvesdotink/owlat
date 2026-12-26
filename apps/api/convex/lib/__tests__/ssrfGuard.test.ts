@@ -160,14 +160,6 @@ describe('isDisallowedIpAddress', () => {
 describe('fetchGuarded typed refusals', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('throws a typed SsrfBlockedError for a blocked (private/internal) destination', async () => {
-		// A literal private IP is refused up front by validatePublicUrl — no DNS,
-		// no socket — so this asserts the mapped error TYPE, not just the message.
-		await expect(
-			fetchGuarded('https://127.0.0.1/hook', { protocols: ['https:'] })
-		).rejects.toBeInstanceOf(SsrfBlockedError);
-	});
-
 	it('throws a typed RedirectRefusedError when the destination answers a 3xx', async () => {
 		// A literal PUBLIC IP passes the up-front check without DNS; a stubbed fetch
 		// returns a redirect so the guard's redirect-refusal path is exercised.

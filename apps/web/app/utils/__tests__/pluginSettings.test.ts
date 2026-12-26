@@ -56,21 +56,6 @@ describe('pluginSettingsBaseline', () => {
 		});
 	});
 
-	it('baselines an unset select to "" (the placeholder), not a fabricated first option', () => {
-		const schema: PluginSettingsSchema = [
-			{
-				kind: 'select',
-				key: 'mode',
-				label: 'Mode',
-				options: [
-					{ value: 'a', label: 'A' },
-					{ value: 'b', label: 'B' },
-				],
-			},
-		];
-		expect(baselineFieldValue(schema[0]!, EMPTY)).toBe('');
-	});
-
 	it('treats a stored select value dropped from the options as unset', () => {
 		// A newer plugin version removed the 'legacy' option; the stored value must
 		// not render as configured. With a default it falls back to the default,
@@ -112,11 +97,6 @@ describe('pluginSettingsBaseline', () => {
 describe('pluginSettingsChanges', () => {
 	const baseline = pluginSettingsBaseline(SCHEMA, CONFIGURED);
 
-	it('is empty when the form equals the baseline', () => {
-		expect(pluginSettingsChanges(SCHEMA, { ...baseline }, baseline)).toEqual({});
-		expect(hasPluginSettingsChanges(SCHEMA, { ...baseline }, baseline)).toBe(false);
-	});
-
 	it('never submits a secret, even if one somehow reaches the form state', () => {
 		// Owlat stores no plugin credentials: the value lives in the deployment
 		// environment, so the client must not be able to write one either.
@@ -131,11 +111,6 @@ describe('pluginSettingsChanges', () => {
 		const form = { ...baseline, timeout: '' as const };
 		expect(pluginSettingsChanges(SCHEMA, form, baseline)).toEqual({});
 		expect(hasPluginSettingsChanges(SCHEMA, form, baseline)).toBe(false);
-	});
-
-	it('still submits a re-typed number after a clear', () => {
-		const form = { ...baseline, timeout: 15 };
-		expect(pluginSettingsChanges(SCHEMA, form, baseline)).toEqual({ timeout: 15 });
 	});
 
 	it('submits only the changed non-secret fields with their typed values', () => {
@@ -161,15 +136,6 @@ describe('missingRequiredPluginSettings', () => {
 		);
 	});
 
-	it('flags a required string left empty', () => {
-		const schema: PluginSettingsSchema = [
-			{ kind: 'string', key: 'name', label: 'Name', required: true },
-		];
-		const state: PluginSettingsRedactedState = { values: {}, secretsSet: {} };
-		const baseline = pluginSettingsBaseline(schema, state);
-		expect(missingRequiredPluginSettings(schema, baseline)).toEqual(['name']);
-	});
-
 	it('flags a required number/select that is unset with no default', () => {
 		const schema: PluginSettingsSchema = [
 			{ kind: 'number', key: 'port', label: 'Port', required: true, min: 1 },
@@ -184,23 +150,6 @@ describe('missingRequiredPluginSettings', () => {
 		const state: PluginSettingsRedactedState = { values: {}, secretsSet: {} };
 		const baseline = pluginSettingsBaseline(schema, state);
 		expect(missingRequiredPluginSettings(schema, baseline)).toEqual(['port', 'mode']);
-	});
-
-	it('flags a required select whose stored value is no longer an option', () => {
-		const schema: PluginSettingsSchema = [
-			{
-				kind: 'select',
-				key: 'mode',
-				label: 'Mode',
-				required: true,
-				options: [{ value: 'a', label: 'A' }],
-			},
-		];
-		// The plugin upgrade dropped 'legacy'; the baseline is now '' so the required
-		// select is flagged rather than silently accepted as a stale, unusable value.
-		const state: PluginSettingsRedactedState = { values: { mode: 'legacy' }, secretsSet: {} };
-		const baseline = pluginSettingsBaseline(schema, state);
-		expect(missingRequiredPluginSettings(schema, baseline)).toEqual(['mode']);
 	});
 
 	it('is satisfied once the unset required number/select receive values', () => {

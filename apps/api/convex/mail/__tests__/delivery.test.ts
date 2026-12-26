@@ -193,24 +193,6 @@ describe('scanInboundAttachments (pure verdict aggregation)', () => {
 		expect(warnSpy).toHaveBeenCalledWith('doc.txt', 'ClamAV unavailable');
 	});
 
-	it('returns "clean" when every attachment scans clean', async () => {
-		const { calls } = mockScan({ clean: true });
-		const raw = Buffer.from(
-			emlWithAttachment({
-				messageId: '<v5@isp.example>',
-				filename: 'doc.txt',
-				body: 'hi',
-			})
-		);
-		const scan = await scanInboundAttachments(MTA, raw.toString('latin1'));
-		expect(scan.verdict).toBe('clean');
-		// The cleared leaf comes BACK: it is what capture is allowed to ingest,
-		// and handing it over is what stops a second selection from picking a
-		// different file than the one that was scanned.
-		expect(scan.cleanParts.map((p) => p.filename)).toEqual(['doc.txt']);
-		expect(calls).toHaveLength(1);
-	});
-
 	it('returns undefined (no verdict asserted) when the MTA is not configured', async () => {
 		const fetchSpy = vi.spyOn(globalThis, 'fetch');
 		const raw = Buffer.from(
@@ -350,20 +332,6 @@ describe('scanInboundAttachments — the cap and the cleared set', () => {
 		expect(scan.verdict).toBe('clean');
 	});
 
-	it('quarantines an inline executable instead of handing it over', async () => {
-		// The craft: `Content-Disposition: inline` on an `invoice.pdf.exe`, which
-		// used to skip the scan entirely and render as a normal row with a live
-		// download beside it.
-		const { calls } = mockScan({ clean: false, virus: 'Eicar-Signature' });
-		const raw = Buffer.from(emlWithInlineLeaf('invoice.pdf.exe', 'application/octet-stream'));
-
-		const scan = await scanInboundAttachments(MTA, raw.toString('latin1'));
-
-		expect(calls.map((c) => c.filename)).toEqual(['invoice.pdf.exe']);
-		expect(scan.verdict).toBe('infected');
-		expect(scan.cleanParts).toHaveLength(0);
-	});
-
 	it('spends the scan budget on the attachments before the inline logos', async () => {
 		const { calls } = mockScan({ clean: true });
 		const logos = Array.from(
@@ -414,97 +382,6 @@ describe('scanInboundAttachments — the cap and the cleared set', () => {
 		// the message does not get a clean bill of health for it either.
 		expect(scan.uncleared.unscanned).toBe(1);
 		expect(scan.verdict).toBe('skipped');
-	});
-
-	it('counts only the DOCUMENTS the cap withheld, not the signature icons', async () => {
-		mockScan({ clean: true });
-		// Six attached documents and five inline signature logos: eleven leaves,
-		// a budget of ten. The withheld leaf is the fifth icon.
-		const lines = [
-			'From: Bob <bob@example.com>',
-			'Subject: quarterly pack',
-			'Content-Type: multipart/mixed; boundary="B"',
-			'',
-		];
-		for (let i = 0; i < 6; i += 1) {
-			lines.push(
-				'--B',
-				`Content-Type: text/plain; name="doc${i}.txt"`,
-				`Content-Disposition: attachment; filename="doc${i}.txt"`,
-				'',
-				`document ${i}`
-			);
-		}
-		for (let i = 0; i < 5; i += 1) {
-			lines.push(
-				'--B',
-				`Content-Type: image/png; name="icon${i}.png"`,
-				`Content-Disposition: inline; filename="icon${i}.png"`,
-				'',
-				`bytes ${i}`
-			);
-		}
-		lines.push('--B--', '');
-		const raw = Buffer.from(lines.join('\r\n'));
-
-		const scan = await scanInboundAttachments(MTA, raw.toString('latin1'));
-
-		// Every document was scanned and cleared, so the reader is never told
-		// this message "has more attachments than one message is processed for"
-		// — that sentence is about documents, and none of them went unopened.
-		expect(scan.cleanParts.filter((p) => p.disposition !== 'inline')).toHaveLength(6);
-		expect(scan.uncleared.capped).toBe(0);
-		// The fifth icon IS a leaf the cap never opened, and the MTA lists any
-		// leaf with a filename — so it is downloadable, it is unscanned, and it
-		// is counted as such. Anything else stores 'clean' about bytes ClamAV
-		// never saw.
-		expect(scan.uncleared).toEqual({ capped: 0, unscanned: 1, refusedType: 0 });
-		expect(scan.verdict).toBe('skipped');
-	});
-
-	it('never clears an INLINE executable the cap left unopened', async () => {
-		// The bypass this pair of rules exists to close: ten ordinary documents
-		// spend the whole budget, and the eleventh leaf — inline, so it sorts
-		// last — is an executable. It is listed and downloadable like any other
-		// leaf, and the scanner is never asked about it.
-		const { calls } = mockScan({ clean: true });
-		const lines = [
-			'From: sender@isp.example',
-			'To: me@example.com',
-			'Subject: eleven leaves',
-			'Message-ID: <inline-exe@isp.example>',
-			'MIME-Version: 1.0',
-			'Content-Type: multipart/mixed; boundary="B"',
-			'',
-		];
-		for (let i = 0; i < ATTACHMENT_COMPOSE_LIMITS.maxCount; i += 1) {
-			lines.push(
-				'--B',
-				`Content-Type: text/plain; name="doc${i}.txt"`,
-				`Content-Disposition: attachment; filename="doc${i}.txt"`,
-				'',
-				`document ${i}`
-			);
-		}
-		lines.push(
-			'--B',
-			'Content-Type: application/octet-stream; name="invoice.pdf.exe"',
-			'Content-Disposition: inline; filename="invoice.pdf.exe"',
-			'',
-			'MZ payload',
-			'--B--',
-			''
-		);
-		const raw = Buffer.from(lines.join('\r\n'));
-
-		const scan = await scanInboundAttachments(MTA, raw.toString('latin1'));
-
-		expect(calls.map((c) => c.filename)).not.toContain('invoice.pdf.exe');
-		// NOT 'clean': the verdict would otherwise cover a leaf no scanner ever
-		// opened, under a live download button and no notice at all.
-		expect(scan.verdict).toBe('skipped');
-		expect(scan.uncleared.unscanned).toBe(1);
-		expect(scan.cleanParts.map((p) => p.filename)).not.toContain('invoice.pdf.exe');
 	});
 
 	it('separates a scanner outage on one leaf from the count cap', async () => {

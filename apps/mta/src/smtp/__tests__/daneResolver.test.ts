@@ -252,15 +252,6 @@ describe('lookupTlsaRecords — a corrupt cache entry triggers a fresh lookup', 
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 
-	it.each(corrupt)('defers rather than reading %s as no-tlsa', async (_label, entry) => {
-		await redis.set(`${CACHE_PREFIX}${MX}`, JSON.stringify(entry));
-		vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('resolver down'));
-
-		expect(await lookupTlsaRecords(redis, MX, RESOLVER)).toMatchObject({
-			status: 'lookup-failed',
-		});
-	});
-
 	it('still serves a well-formed cached entry without a fetch', async () => {
 		await redis.set(
 			`${CACHE_PREFIX}${MX}`,

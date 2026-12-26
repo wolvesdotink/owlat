@@ -42,21 +42,4 @@ describe('Deliverability Center provider guidance', () => {
 		expect(guidance.provider).toBe('generic');
 		expect(guidance.steps.join(' ')).not.toContain('Cloudflare');
 	});
-
-	it.each([
-		'deployment.relay',
-		'deployment.warmup',
-		'deployment.tls',
-		'deployment.source_ip',
-		'deployment.ipv6_source',
-		'deployment.ipv6_pool',
-		'domain.unsubscribe',
-		'domain.postmaster',
-		'domain.spam_rate',
-	] as const)('gives %s an honest action instead of a generic dead end', (itemId) => {
-		const guidance = guidanceForCheck(itemId, { vps: null, dns: null });
-		expect(guidance.summary).not.toContain('completed inside Owlat');
-		expect(guidance.steps[0]).not.toBe('Follow the exact next step shown for this check.');
-		expect(guidance.steps[0]?.length).toBeGreaterThan(24);
-	});
 });

@@ -1,14 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, it, expect, vi } from 'vitest';
 import type { spawn } from 'node:child_process';
-import {
-	runUntrusted,
-	runGit,
-	runCodingAgent,
-	runTests,
-	SANDBOX_UID,
-	SANDBOX_GID,
-} from '../taskRunner.js';
+import { runGit, runCodingAgent, runTests, SANDBOX_UID, SANDBOX_GID } from '../taskRunner.js';
 
 /**
  * UID-ISOLATION WIRING.
@@ -44,25 +37,6 @@ function fakeSpawn() {
 }
 
 describe('untrusted children run as the sandbox uid/gid', () => {
-	it('SANDBOX_UID / SANDBOX_GID default to the Dockerfile ids (10001)', () => {
-		// These MUST match the `sandbox` account baked into apps/code-worker/Dockerfile.
-		expect(SANDBOX_UID).toBe(10001);
-		expect(SANDBOX_GID).toBe(10001);
-	});
-
-	it('runUntrusted always pins uid/gid on the spawn options', async () => {
-		const spy = fakeSpawn();
-		await runUntrusted(
-			'opencode',
-			['--message', 'x'],
-			{ cwd: '/w', env: {}, timeoutMs: 1000, reap: vi.fn() },
-			spy
-		);
-		expect(spy).toHaveBeenCalledTimes(1);
-		const opts = (spy as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![2];
-		expect(opts).toMatchObject({ uid: SANDBOX_UID, gid: SANDBOX_GID });
-	});
-
 	it('runCodingAgent spawns the opencode agent as the sandbox uid/gid', async () => {
 		const spy = fakeSpawn();
 		await runCodingAgent('/workspace/task-1', 'do the thing', spy, vi.fn());

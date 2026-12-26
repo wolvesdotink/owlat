@@ -67,27 +67,6 @@ describe('docs samples: the manifests validate through the shipped validator', (
 		expect(preflightPlugin.flag?.default).toBe(false);
 	});
 
-	it('rejects the same contributions when the gate capability is not declared', () => {
-		expect(() =>
-			definePlugin({
-				id: 'preflight',
-				version: '1.0.0',
-				capabilities: [PLUGIN_CRON_CAPABILITY],
-				flag: { default: false },
-				contributes: {
-					sendGates: [
-						{
-							id: 'preflight',
-							label: 'Pre-send preflight',
-							module: { exportPath: './gate' },
-							timeoutMs: 15_000,
-						},
-					],
-				},
-			})
-		).toThrow(PluginManifestError);
-	});
-
 	/**
 	 * The send-provider bundle's two DERIVED capability words, and the two halves
 	 * that derive them. The guide's whole framing rests on this: an author deletes

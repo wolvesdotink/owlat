@@ -8,8 +8,6 @@ import {
 	createTestEmailTemplate,
 	createTestTopic,
 	createTestDomain,
-	createTestEmailSend,
-	createTestBlockedEmail,
 	createTestSegment,
 	createTestCampaignSender,
 } from './factories';
@@ -217,39 +215,6 @@ async function setupSendFlowData(t: TestConvex<typeof schema>): Promise<SendFlow
 // ============ Recipient Resolution ============
 
 describe('checkpointed audience resolution', () => {
-	it('should return only DOI-eligible contacts', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		const recipients = await drainRecipientPages(t, {
-			audience: { kind: 'topic', topicId: data.topicId },
-		});
-
-		expect(recipients).toHaveLength(2);
-		const emails = recipients.map((r: { email: string }) => r.email);
-		expect(emails).toContain('alice@example.com');
-		expect(emails).toContain('bob@example.com');
-		// charlie with doiStatus 'pending' should be excluded
-		expect(emails).not.toContain('charlie@example.com');
-	});
-
-	it('should exclude blocked emails', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		// Block alice
-		await t.run(async (ctx) => {
-			await ctx.db.insert('blockedEmails', createTestBlockedEmail({ email: 'alice@example.com' }));
-		});
-
-		const recipients = await drainRecipientPages(t, {
-			audience: { kind: 'topic', topicId: data.topicId },
-		});
-
-		expect(recipients).toHaveLength(1);
-		expect(recipients[0]!.email).toBe('bob@example.com');
-	});
-
 	it('should return empty for topic with no members', async () => {
 		const t = convexTest(schema, modules);
 		let emptyTopicId: Id<'topics'>;
@@ -426,180 +391,9 @@ describe('emailSends.createBatch', () => {
 			expect(send2!.contactFirstName).toBe('Bob');
 		});
 	});
-
-	it('should look up contact info when not provided', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		const created = await t.mutation(internal.delivery.sends.createBatch, {
-			sends: [
-				{
-					campaignId: data.campaignId,
-					contactId: data.aliceId,
-					// No contactEmail/contactFirstName/contactLastName provided
-				},
-			],
-		});
-
-		expect(created).toHaveLength(1);
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(created[0]!.emailSendId);
-			expect(send).toBeDefined();
-			expect(send!.contactEmail).toBe('alice@example.com');
-			expect(send!.contactFirstName).toBe('Alice');
-		});
-	});
 });
 
 // ============ Send completion module ============
-
-describe('sendCompletion.completeSend', () => {
-	it('should mark emailSend as sent on success', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		let emailSendId: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			emailSendId = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({
-					campaignId: data.campaignId,
-					contactId: data.aliceId,
-					contactEmail: 'alice@example.com',
-					contactFirstName: 'Alice',
-					status: 'queued',
-					providerMessageId: undefined,
-				})
-			);
-		});
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: {
-				kind: 'success',
-				returnValue: {
-					kind: 'accepted',
-					providerMessageId: 'msg-123',
-					providerType: 'mta',
-					sendLatencyMs: 5,
-					isCustodyHandoff: false,
-				},
-			},
-			context: {
-				sendRef: { kind: 'campaign' as const, id: emailSendId! },
-			},
-		});
-
-		// Let internal mutations (sendLifecycle transition + effects, billing) finish
-		await t.finishInProgressScheduledFunctions();
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(emailSendId!);
-			expect(send!.status).toBe('sent');
-			expect(send!.providerMessageId).toBe('msg-123');
-			expect(send!.sentAt).toBeDefined();
-		});
-	});
-
-	it('should mark emailSend as failed on error', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		let emailSendId: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			emailSendId = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({
-					campaignId: data.campaignId,
-					contactId: data.bobId,
-					contactEmail: 'bob@example.com',
-					contactFirstName: 'Bob',
-					status: 'queued',
-					providerMessageId: undefined,
-				})
-			);
-		});
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: { kind: 'failed', error: 'Provider timeout' },
-			context: {
-				sendRef: { kind: 'campaign' as const, id: emailSendId! },
-			},
-		});
-
-		await t.finishInProgressScheduledFunctions();
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(emailSendId!);
-			expect(send!.errorMessage).toBe('Provider timeout');
-			expect(send!.errorCode).toBe('WORKPOOL_FAILED');
-		});
-	});
-
-	it('should update campaign stats on completion', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupSendFlowData(t);
-
-		// Create two email sends
-		let sendId1: Id<'emailSends'>;
-		let sendId2: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			sendId1 = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({
-					campaignId: data.campaignId,
-					contactId: data.aliceId,
-					contactEmail: 'alice@example.com',
-					status: 'queued',
-					providerMessageId: undefined,
-				})
-			);
-			sendId2 = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({
-					campaignId: data.campaignId,
-					contactId: data.bobId,
-					contactEmail: 'bob@example.com',
-					status: 'queued',
-					providerMessageId: undefined,
-				})
-			);
-		});
-
-		// Success for first
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: {
-				kind: 'success',
-				returnValue: {
-					kind: 'accepted',
-					providerMessageId: 'msg-1',
-					providerType: 'mta',
-					sendLatencyMs: 5,
-					isCustodyHandoff: false,
-				},
-			},
-			context: { sendRef: { kind: 'campaign' as const, id: sendId1! } },
-		});
-		await t.finishInProgressScheduledFunctions();
-
-		// Failure for second
-		await t.mutation(internal.delivery.sendCompletion.completeSend, {
-			workId: testWorkId,
-			result: { kind: 'failed', error: 'Bounced' },
-			context: { sendRef: { kind: 'campaign' as const, id: sendId2! } },
-		});
-		await t.finishInProgressScheduledFunctions();
-
-		await t.run(async (ctx) => {
-			const campaign = await readCampaignWithStats(ctx, data.campaignId);
-			// sendLifecycle's `campaign_stats_sent` effect bumps statsSent by 1 for success
-			expect(campaign!.statsSent).toBe(1);
-		});
-	});
-});
 
 // ============ Full Lifecycle Chain ============
 

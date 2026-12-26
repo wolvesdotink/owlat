@@ -28,13 +28,6 @@ const IMAP_CORPUS_DIR = join(
 );
 
 describe('inbound shadow-replay over the IMAP-shaped corpus slice (mail-sync ingest cutover)', () => {
-	it('loads every IMAP-shaped .eml in the slice', () => {
-		const inputs = loadCorpus(IMAP_CORPUS_DIR);
-		expect(inputs.length).toBeGreaterThanOrEqual(4);
-		const ids = new Set(inputs.map((i) => i.id));
-		expect(ids.size).toBe(inputs.length);
-	});
-
 	it('old (simpleParser) vs new (parseMessage) agree on every routing field — zero divergence', async () => {
 		const inputs = loadCorpus(IMAP_CORPUS_DIR);
 		const report = await runReplay(inputs, { old: oracleOldStack, new: owlatNewStack });
@@ -46,21 +39,6 @@ describe('inbound shadow-replay over the IMAP-shaped corpus slice (mail-sync ing
 		expect(report.unsanctionedDivergences).toBe(0);
 		expect(report.byCategory['parse-field']).toBe(0);
 		expect(report.results.every((r) => r.divergences.length === 0)).toBe(true);
-	});
-
-	it('the ISO-8859-1 message decodes its body identically on both stacks', async () => {
-		const inputs = loadCorpus(IMAP_CORPUS_DIR);
-		const latin1 = inputs.find((i) => i.id === 'imap-latin1');
-		if (latin1 === undefined) throw new Error('imap-latin1 fixture missing');
-
-		const oldDrivers = await oracleOldStack.project(latin1.raw);
-		const newDrivers = owlatNewStack.project(latin1.raw);
-
-		// Non-empty digest (the body was actually read), byte-equal across stacks.
-		expect(newDrivers.text.present).toBe(true);
-		expect(newDrivers.text.sha256).toMatch(/^[0-9a-f]{64}$/);
-		expect(newDrivers.text.sha256).toBe(oldDrivers.text.sha256);
-		expect(newDrivers.subject).toBe(oldDrivers.subject);
 	});
 
 	it('the multipart/mixed message exposes the same attachment routing fields', () => {

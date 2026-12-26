@@ -77,11 +77,6 @@ describe('sidebar catalog coverage', () => {
 		...group.items.map(sidebarItemKey),
 	]);
 
-	it('gives every configured nav entry a catalog key', () => {
-		const missing = keys.filter((key) => !catalogs.en.has(key));
-		expect(missing).toEqual([]);
-	});
-
 	it('carries no catalog key for a nav entry that no longer exists', () => {
 		const configured = new Set(keys);
 		const orphaned = [...catalogs.en.keys()].filter(

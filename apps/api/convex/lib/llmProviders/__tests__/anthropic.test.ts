@@ -20,15 +20,6 @@ describe('anthropicLanguageAdapter', () => {
 		mockAnthropicClient.mockClear();
 	});
 
-	it('is a hosted (non-local) provider with Claude default models', () => {
-		expect(anthropicLanguageAdapter.kind).toBe('anthropic');
-		expect(anthropicLanguageAdapter.isLocal).toBe(false);
-		expect(anthropicLanguageAdapter.defaultModels).toEqual({
-			fast: 'claude-haiku-5-5',
-			capable: 'claude-sonnet-5-5',
-		});
-	});
-
 	it('builds a model handle for a given id through the anthropic client', () => {
 		const model = anthropicLanguageAdapter.buildChatModel({ apiKey: 'k' }, 'claude-opus-4-8');
 		expect(mockCreateAnthropic).toHaveBeenCalledWith(

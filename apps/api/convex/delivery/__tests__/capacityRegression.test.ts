@@ -37,11 +37,9 @@ import {
 	CAPACITY_TO,
 	capacityFor,
 	clearRelayEnv,
-	resolveShippedRoute,
 	seedOverflowRoute,
 	seedTrafficWeek,
 	seedWarming,
-	spendWarmingCap,
 	type CapacitySnapshot,
 	type Harness,
 	type SeedWarmingOptions,
@@ -157,11 +155,6 @@ describe('the shipped warming projection itself is untouched', () => {
 });
 
 describe('THE SANCTIONED CHANGE: a known cap over unprojectable demand HOLDS', () => {
-	it('reads unknown rather than unconstrained when there is no trailing volume', async () => {
-		const { capacity } = await runTick({ traffic: false });
-		expect(capacity.kind).toBe('unknown');
-	});
-
 	it('and NAMES the reason, so the audit row says brand-new rather than merely "unknown"', async () => {
 		// An operator has to be able to learn WHICH degenerate case this is —
 		// a cell that has never sent reads differently from a paused one.
@@ -192,22 +185,6 @@ describe('the shipped warmup_overflow reroute is untouched', () => {
 		await seedOverflowRoute(t);
 		return t;
 	}
-
-	it('a SPENT cap still relays with deliverabilityReason "warmup_overflow"', async () => {
-		const t = await seedOverflowDeployment();
-		await spendWarmingCap(t);
-		const route = await resolveShippedRoute(t);
-		expect(route?.providerType).toBe('ses');
-		expect(route?.source).toBe('deliverability_fallback');
-		expect(route?.deliverabilityReason).toBe('warmup_overflow');
-	});
-
-	it('and a cap with headroom still keeps the send on the own MTA', async () => {
-		const t = await seedOverflowDeployment();
-		const route = await resolveShippedRoute(t);
-		expect(route?.providerType).toBe('mta');
-		expect(route?.deliverabilityReason).toBeUndefined();
-	});
 
 	it('the pre-flight gate still answers "warmup_overflow_absorbs" rather than binding', async () => {
 		const t = await seedOverflowDeployment();

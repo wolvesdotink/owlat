@@ -29,11 +29,6 @@ describe('mapFolderRole', () => {
 		expect(mapFolderRole(undefined, path)).toBe(role);
 	});
 
-	it('is case-insensitive for heuristics', () => {
-		expect(mapFolderRole(undefined, 'sent')).toBe('sent');
-		expect(mapFolderRole(undefined, 'JUNK')).toBe('spam');
-	});
-
 	it('returns null for folders with no system role', () => {
 		expect(mapFolderRole(undefined, 'Newsletters')).toBeNull();
 		expect(mapFolderRole(undefined, 'Work/Projects')).toBeNull();

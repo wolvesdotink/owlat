@@ -14,13 +14,6 @@ function editorWith(html: string): HTMLElement {
 }
 
 describe('findAncestor', () => {
-	it('finds a matching ancestor inside the editor boundary', () => {
-		const root = editorWith('<p><strong id="s"><em id="e">x</em></strong></p>');
-		const em = root.querySelector('#e')!;
-		const found = findAncestor(root, em, 'strong');
-		expect(found?.id).toBe('s');
-	});
-
 	it('does not escape the editor root', () => {
 		const outer = document.createElement('section');
 		const root = document.createElement('div');

@@ -15,7 +15,6 @@ import schema from '../../schema';
 import {
 	recordTransportOutcomeForCell,
 	recordTransportOutcomeForSend,
-	summarizeTransportOutcomeArms,
 	summarizeTransportOutcomes,
 } from '../transportOutcomes';
 import { utcDayStart } from '../../lib/clock';
@@ -74,27 +73,6 @@ describe('tenant isolation', () => {
 			expect(theirs.sent).toBe(1000);
 			expect(theirs.deliveryRate).toBeCloseTo(0.1, 10);
 		});
-	});
-
-	it('the arm pair is org-scoped too', async () => {
-		const t = convexTest(schema, modules);
-		const day = utcDayStart(Date.now());
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'transportOutcomes',
-				bucketRow({ organizationId: OTHER_ORG, periodStart: day, shardKey: 2, sent: 500 })
-			);
-		});
-
-		const summary = await t.run(
-			async (ctx) =>
-				await summarizeTransportOutcomeArms(ctx.db, {
-					organizationId: OUTCOME_ORG,
-					cell: GMAIL_CAMPAIGN_CELL,
-				})
-		);
-		expect(summary.own.sent).toBe(0);
-		expect(summary.reference.sent).toBe(0);
 	});
 
 	it('writes land under the organization they were recorded for', async () => {

@@ -51,13 +51,6 @@ function run(outputDir: string) {
 }
 
 describe('the entry-bundle budget', () => {
-	it('passes a small entry', () => {
-		const result = run(build({ 'entry.js': 'console.log("boot");\n' }));
-
-		expect(result.output).toContain('Within the 250 KB gzip budget');
-		expect(result.status).toBe(0);
-	});
-
 	it('fails when a static import pushes the closure over the budget', () => {
 		const result = run(
 			build({

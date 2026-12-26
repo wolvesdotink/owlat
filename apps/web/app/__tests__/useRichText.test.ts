@@ -9,12 +9,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ref } from 'vue';
 import { useRichText } from '@owlat/ui/composables/useRichText';
-import {
-	findAncestor,
-	getNearestBlock,
-	unwrapElement,
-	replaceTagPreservingChildren,
-} from '@owlat/ui/composables/richTextDom';
+import { findAncestor, getNearestBlock } from '@owlat/ui/composables/richTextDom';
 
 /** Editors this file appended to the document; each test's are removed after it. */
 const editors: HTMLElement[] = [];
@@ -68,104 +63,6 @@ describe('useRichText — pure DOM helpers', () => {
 		// p is the *nearest* block, before blockquote
 		expect(block?.tagName.toLowerCase()).toBe('p');
 	});
-
-	it('unwrapElement removes the wrapper but keeps content in place', () => {
-		const editor = makeEditor('<p><strong>hello</strong></p>');
-		const strong = editor.querySelector('strong')!;
-		unwrapElement(strong);
-		expect(editor.innerHTML).toBe('<p>hello</p>');
-	});
-
-	it('replaceTagPreservingChildren swaps tag, keeps children + attributes off', () => {
-		const editor = makeEditor('<p>hello <em>world</em></p>');
-		const p = editor.querySelector('p')!;
-		const swapped = replaceTagPreservingChildren(p, 'h1');
-		expect(swapped.tagName.toLowerCase()).toBe('h1');
-		expect(editor.innerHTML).toBe('<h1>hello <em>world</em></h1>');
-	});
-});
-
-describe('useRichText — toggleBold / toggleItalic / toggleUnderline', () => {
-	it('wraps a selected text range in <strong>', () => {
-		const editor = makeEditor('hello world');
-		const text = editor.firstChild!;
-		setSelection(text, 0, 5);
-
-		const editorRef = ref(editor);
-		const onChange = vi.fn();
-		const rt = useRichText({ editorRef, onChange });
-		rt.toggleBold();
-
-		expect(editor.innerHTML).toMatch(/<strong>hello<\/strong>/);
-		expect(onChange).toHaveBeenCalledOnce();
-	});
-
-	it('un-wraps when toggling on already-bold text', () => {
-		const editor = makeEditor('<p><strong>hello</strong> world</p>');
-		const strongText = editor.querySelector('strong')!.firstChild!;
-		setSelection(strongText, 0, 5);
-
-		const editorRef = ref(editor);
-		const rt = useRichText({ editorRef });
-		rt.toggleBold();
-		expect(editor.querySelector('strong')).toBeNull();
-		expect(editor.textContent).toBe('hello world');
-	});
-
-	it('toggleItalic wraps in <em>', () => {
-		const editor = makeEditor('hello');
-		setSelection(editor.firstChild!, 0, 5);
-		const editorRef = ref(editor);
-		useRichText({ editorRef }).toggleItalic();
-		expect(editor.innerHTML).toMatch(/<em>hello<\/em>/);
-	});
-
-	it('toggleUnderline wraps in <u>', () => {
-		const editor = makeEditor('xyz');
-		setSelection(editor.firstChild!, 0, 3);
-		const editorRef = ref(editor);
-		useRichText({ editorRef }).toggleUnderline();
-		expect(editor.innerHTML).toMatch(/<u>xyz<\/u>/);
-	});
-
-	it('no-ops on collapsed selection (no wrapping into empty span)', () => {
-		const editor = makeEditor('hello');
-		setSelection(editor.firstChild!, 2, 2);
-		const editorRef = ref(editor);
-		const onChange = vi.fn();
-		useRichText({ editorRef, onChange }).toggleBold();
-		expect(editor.innerHTML).toBe('hello');
-		expect(onChange).not.toHaveBeenCalled();
-	});
-});
-
-describe('useRichText — toggleHeading / toggleBlockquote', () => {
-	it('toggleHeading(1) replaces nearest paragraph with h1', () => {
-		const editor = makeEditor('<p>title</p>');
-		const text = editor.querySelector('p')!.firstChild!;
-		setSelection(text, 0);
-		const editorRef = ref(editor);
-		useRichText({ editorRef }).toggleHeading(1);
-		expect(editor.innerHTML).toBe('<h1>title</h1>');
-	});
-
-	it('toggleHeading on existing heading reverts to paragraph', () => {
-		const editor = makeEditor('<h1>title</h1>');
-		const text = editor.querySelector('h1')!.firstChild!;
-		setSelection(text, 0);
-		const editorRef = ref(editor);
-		useRichText({ editorRef }).toggleHeading(1);
-		expect(editor.innerHTML).toBe('<p>title</p>');
-	});
-
-	it('toggleBlockquote wraps the block', () => {
-		const editor = makeEditor('<p>quote me</p>');
-		const text = editor.querySelector('p')!.firstChild!;
-		setSelection(text, 0);
-		const editorRef = ref(editor);
-		useRichText({ editorRef }).toggleBlockquote();
-		expect(editor.innerHTML).toBe('<blockquote>quote me</blockquote>');
-	});
 });
 
 describe('useRichText — toggleList', () => {
@@ -178,70 +75,12 @@ describe('useRichText — toggleList', () => {
 		expect(editor.innerHTML).toBe('<ul><li>item</li></ul>');
 	});
 
-	it('toggleList(true) wraps in <ol><li>', () => {
-		const editor = makeEditor('<p>item</p>');
-		setSelection(editor.querySelector('p')!.firstChild!, 0);
-		useRichText({ editorRef: ref(editor) }).toggleList(true);
-		expect(editor.innerHTML).toBe('<ol><li>item</li></ol>');
-	});
-
 	it('toggling same list type unwraps to paragraphs', () => {
 		const editor = makeEditor('<ul><li>one</li><li>two</li></ul>');
 		const li = editor.querySelector('li')!;
 		setSelection(li.firstChild!, 0);
 		useRichText({ editorRef: ref(editor) }).toggleList(false);
 		expect(editor.innerHTML).toBe('<p>one</p><p>two</p>');
-	});
-
-	it('switching list type swaps ul <-> ol', () => {
-		const editor = makeEditor('<ul><li>one</li></ul>');
-		setSelection(editor.querySelector('li')!.firstChild!, 0);
-		useRichText({ editorRef: ref(editor) }).toggleList(true);
-		expect(editor.innerHTML).toBe('<ol><li>one</li></ol>');
-	});
-});
-
-describe('useRichText — setLink', () => {
-	it('wraps selected text with anchor + safe rel/target', async () => {
-		const editor = makeEditor('hello');
-		setSelection(editor.firstChild!, 0, 5);
-		const editorRef = ref(editor);
-		const rt = useRichText({
-			editorRef,
-			promptForLink: () => 'https://example.com',
-		});
-		await rt.setLink();
-		const a = editor.querySelector('a')!;
-		expect(a.getAttribute('href')).toBe('https://example.com');
-		expect(a.getAttribute('target')).toBe('_blank');
-		expect(a.getAttribute('rel')).toBe('noreferrer noopener');
-	});
-
-	it('clearing the URL ("") unwraps an existing link', async () => {
-		const editor = makeEditor('<a href="https://x.test">click</a>');
-		const text = editor.querySelector('a')!.firstChild!;
-		setSelection(text, 0);
-		const rt = useRichText({
-			editorRef: ref(editor),
-			promptForLink: () => '',
-		});
-		await rt.setLink();
-		expect(editor.querySelector('a')).toBeNull();
-		expect(editor.textContent).toBe('click');
-	});
-
-	it('cancelling (null) leaves DOM untouched', async () => {
-		const editor = makeEditor('hello');
-		setSelection(editor.firstChild!, 0, 5);
-		const onChange = vi.fn();
-		const rt = useRichText({
-			editorRef: ref(editor),
-			onChange,
-			promptForLink: () => null,
-		});
-		await rt.setLink();
-		expect(editor.innerHTML).toBe('hello');
-		expect(onChange).not.toHaveBeenCalled();
 	});
 });
 

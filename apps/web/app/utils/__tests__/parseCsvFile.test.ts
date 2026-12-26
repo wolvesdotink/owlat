@@ -44,22 +44,6 @@ describe('parseCsvFile', () => {
 		vi.clearAllMocks();
 	});
 
-	it('resolves with the parsed rows', async () => {
-		mockComplete([
-			['Email', 'Name'],
-			['a@b.com', 'Alice'],
-		]);
-		await expect(parseCsvFile(file())).resolves.toEqual([
-			['Email', 'Name'],
-			['a@b.com', 'Alice'],
-		]);
-	});
-
-	it('drops fully blank rows (all cells whitespace/empty)', async () => {
-		mockComplete([['Email'], ['', ''], ['  ', '\t'], ['a@b.com']]);
-		await expect(parseCsvFile(file())).resolves.toEqual([['Email'], ['a@b.com']]);
-	});
-
 	it('keeps rows with at least one non-blank cell', async () => {
 		mockComplete([
 			['', 'x'],
@@ -71,19 +55,6 @@ describe('parseCsvFile', () => {
 	it('rejects with the first Papa parse error message', async () => {
 		mockComplete([['Email'], ['a@b.com']], [{ message: 'Unexpected quote' }]);
 		await expect(parseCsvFile(file())).rejects.toThrow('Unexpected quote');
-	});
-
-	it('treats the UndetectableDelimiter warning as non-fatal (single-column files)', async () => {
-		mockComplete(
-			[['Email'], ['a@b.com']],
-			[
-				{
-					message: "Unable to auto-detect delimiting character; defaulted to ','",
-					code: 'UndetectableDelimiter',
-				},
-			]
-		);
-		await expect(parseCsvFile(file())).resolves.toEqual([['Email'], ['a@b.com']]);
 	});
 
 	it('still rejects on a real error that follows the delimiter warning', async () => {

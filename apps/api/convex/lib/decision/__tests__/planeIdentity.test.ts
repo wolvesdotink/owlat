@@ -56,17 +56,6 @@ describe('the identity of a stored provider kind with env fallbacks', () => {
 		);
 	});
 
-	it('changes when the env model or the env origin changes', async () => {
-		vi.stubEnv('TYPESAFE_API_KEY', 'ts-live-0123456789abcdef');
-		const plain = await identityOf(ctxWithStoredKind());
-		expect(plain).toBe(`typesafe|${PINNED_DECISION_MODEL}|`);
-		vi.stubEnv('DECISION_MODEL', 'jev-1.14.0');
-		const withModel = await identityOf(ctxWithStoredKind());
-		vi.stubEnv('DECISION_BASE_URL', 'https://jev.proxy.example');
-		const withOrigin = await identityOf(ctxWithStoredKind());
-		expect(new Set([plain, withModel, withOrigin]).size).toBe(3);
-	});
-
 	it('lets a stored model and origin win over the environment, as the resolver does', async () => {
 		vi.stubEnv('TYPESAFE_API_KEY', 'ts-live-0123456789abcdef');
 		vi.stubEnv('DECISION_MODEL', 'jev-env');

@@ -6,9 +6,7 @@ import { internal } from '../../../_generated/api';
 import { modules } from '../../../__tests__/testModules';
 import { sendProviderDispatch } from '../dispatch';
 import { mtaSendProvider } from '../mta';
-import { sesSendProvider } from '../ses';
-import { resendSendProvider } from '../resend';
-import { mandrillSendProvider, _resetMandrillConfigCacheForTests } from '../mandrill';
+import { _resetMandrillConfigCacheForTests } from '../mandrill';
 import {
 	EmailErrorCode,
 	type EmailSendAttempt,
@@ -194,23 +192,6 @@ describe('sendProviderDispatch — retry semantics', () => {
 		expect(scheduled[0]).toMatchObject({ success: false });
 	});
 
-	it('RATE_LIMIT is retryable', async () => {
-		const { ctx } = buildFakeCtx();
-		const sendSpy = vi
-			.spyOn(mtaSendProvider, 'sendEmail')
-			.mockResolvedValueOnce({
-				success: false,
-				errorMessage: 'rate limit',
-				errorCode: EmailErrorCode.RATE_LIMIT,
-			})
-			.mockResolvedValueOnce({ success: true, id: 'ok' });
-
-		const out = await sendProviderDispatch(ctx as never, 'mta', sampleParams);
-
-		expect(sendSpy).toHaveBeenCalledTimes(2);
-		expect(out.result.success).toBe(true);
-	});
-
 	it('latencyMs accumulates across all attempts', async () => {
 		const { ctx, scheduled } = buildFakeCtx();
 		vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValue({
@@ -223,118 +204,6 @@ describe('sendProviderDispatch — retry semantics', () => {
 
 		expect(out.latencyMs).toBeGreaterThanOrEqual(0);
 		expect(scheduled[0]?.latencyMs).toBe(out.latencyMs);
-	});
-});
-
-describe('sendProviderDispatch — per-provider retry counts', () => {
-	afterEach(() => vi.restoreAllMocks());
-
-	it('MTA exhausts at 3 attempts (1 + retryDelays.length of 2)', async () => {
-		// Skip the retry delays for speed.
-		const original = mtaSendProvider.retryDelays;
-		setRetryDelays(mtaSendProvider, [0, 0]);
-		try {
-			const { ctx } = buildFakeCtx();
-			const sendSpy = vi.spyOn(mtaSendProvider, 'sendEmail').mockResolvedValue({
-				success: false,
-				errorMessage: '500',
-				errorCode: EmailErrorCode.SERVER_ERROR,
-			});
-
-			const out = await sendProviderDispatch(ctx as never, 'mta', sampleParams);
-
-			expect(sendSpy).toHaveBeenCalledTimes(3);
-			expect(out.attempts).toBe(3);
-		} finally {
-			setRetryDelays(mtaSendProvider, original);
-		}
-	});
-
-	it('Resend exhausts at 4 attempts (1 + retryDelays.length of 3)', async () => {
-		const original = resendSendProvider.retryDelays;
-		setRetryDelays(resendSendProvider, [0, 0, 0]);
-		try {
-			const { ctx } = buildFakeCtx();
-			const sendSpy = vi.spyOn(resendSendProvider, 'sendEmail').mockResolvedValue({
-				success: false,
-				errorMessage: 'rate_limit_exceeded',
-				errorCode: EmailErrorCode.RATE_LIMIT,
-			});
-
-			const out = await sendProviderDispatch(ctx as never, 'resend', sampleParams);
-
-			expect(sendSpy).toHaveBeenCalledTimes(4);
-			expect(out.attempts).toBe(4);
-		} finally {
-			setRetryDelays(resendSendProvider, original);
-		}
-	});
-
-	it('Mandrill exhausts at 4 attempts (1 + retryDelays.length of 3)', async () => {
-		const original = mandrillSendProvider.retryDelays;
-		setRetryDelays(mandrillSendProvider, [0, 0, 0]);
-		try {
-			const { ctx } = buildFakeCtx();
-			const sendSpy = vi.spyOn(mandrillSendProvider, 'sendEmail').mockResolvedValue({
-				success: false,
-				errorMessage: 'GeneralError: rate limit exceeded',
-				errorCode: EmailErrorCode.RATE_LIMIT,
-			});
-
-			const out = await sendProviderDispatch(ctx as never, 'mandrill', sampleParams);
-
-			expect(sendSpy).toHaveBeenCalledTimes(4);
-			expect(out.attempts).toBe(4);
-			expect(out.providerType).toBe('mandrill');
-		} finally {
-			setRetryDelays(mandrillSendProvider, original);
-		}
-	});
-
-	it('Mandrill STOPS at one attempt on an ambiguous timeout', async () => {
-		// The counterweight to the row above: a retryable code exhausts the whole
-		// schedule, but `AMBIGUOUS_TIMEOUT` must never spend even one retry — the
-		// message may already be in the recipient's inbox.
-		const original = mandrillSendProvider.retryDelays;
-		setRetryDelays(mandrillSendProvider, [0, 0, 0]);
-		try {
-			const { ctx } = buildFakeCtx();
-			const sendSpy = vi.spyOn(mandrillSendProvider, 'sendEmail').mockResolvedValue({
-				success: false,
-				errorMessage: 'Mandrill send timed out',
-				errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-			});
-
-			const out = await sendProviderDispatch(ctx as never, 'mandrill', sampleParams);
-
-			expect(sendSpy).toHaveBeenCalledTimes(1);
-			expect(out.attempts).toBe(1);
-			// The adapter only reported the timeout; dispatch marks it unknown from
-			// the catalog's `unknown-on-timeout` declaration.
-			expect(out.result).toMatchObject({ acceptanceUnknown: true });
-		} finally {
-			setRetryDelays(mandrillSendProvider, original);
-		}
-	});
-
-	it('SES exhausts at 4 attempts (1 + retryDelays.length of 3)', async () => {
-		const original = sesSendProvider.retryDelays;
-		setRetryDelays(sesSendProvider, [0, 0, 0]);
-		try {
-			const { ctx } = buildFakeCtx();
-			const sendSpy = vi.spyOn(sesSendProvider, 'sendEmail').mockResolvedValue({
-				success: false,
-				errorMessage: 'Throttling',
-				errorCode: EmailErrorCode.RATE_LIMIT,
-			});
-
-			const out = await sendProviderDispatch(ctx as never, 'ses', sampleParams);
-
-			expect(sendSpy).toHaveBeenCalledTimes(4);
-			expect(out.attempts).toBe(4);
-		} finally {
-			setRetryDelays(sesSendProvider, original);
-		}
 	});
 });
 

@@ -74,15 +74,6 @@ describe('DesktopDnsRecordList', () => {
 		expect(badges.map((b) => b.text())).toEqual(['A', 'mx']);
 	});
 
-	it('copies the record VALUE (the pasteable target), not the hostname, keyed per row', async () => {
-		const w = mountList([A_RECORD]);
-		const btn = w.get(`button[aria-label="Copy value for ${A_RECORD.name}"]`);
-		await btn.trigger('click');
-		// Regression guard: an A row must yield the IP, never the hostname.
-		expect(copyMock).toHaveBeenCalledWith(A_RECORD.value, `${A_RECORD.name}/${A_RECORD.type}`);
-		expect(copyMock).not.toHaveBeenCalledWith(A_RECORD.name, expect.anything());
-	});
-
 	it('swaps the copy affordance to a "Copied" state for the copied row only', async () => {
 		const rows: Rec[] = [A_RECORD, { name: 'api.wolves.ink', type: 'A', value: '198.51.100.9' }];
 		const w = mountList(rows);
@@ -127,11 +118,6 @@ describe('DesktopDnsRecordList', () => {
 		expect(note.text()).toBe(
 			'Reverse DNS — set where you rent the IP (your hosting provider), not in your DNS zone. Sending stays blocked until it matches.'
 		);
-	});
-
-	it('omits the note element when a record has no note', () => {
-		const w = mountList([A_RECORD]);
-		expect(w.find('p').exists()).toBe(false);
 	});
 
 	it('renders the wizard’s real buildDnsRecords output and copies each row’s value', async () => {

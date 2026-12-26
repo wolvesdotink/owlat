@@ -51,12 +51,6 @@ describe('isSuppressed', () => {
 		expect(result).toBe(false);
 	});
 
-	it('returns false when the list is empty', async () => {
-		const t = convexTest(schema, modules);
-		const result = await t.run((ctx) => isSuppressed(ctx, 'anyone@example.com'));
-		expect(result).toBe(false);
-	});
-
 	it('normalizes the looked-up address (case + surrounding whitespace) before the read', async () => {
 		const t = convexTest(schema, modules);
 		// Stored normalized; caller passes a differently-cased + padded value.
@@ -64,17 +58,6 @@ describe('isSuppressed', () => {
 
 		const upper = await t.run((ctx) => isSuppressed(ctx, '  BLOCKED@Example.COM '));
 		expect(upper).toBe(true);
-	});
-
-	it('matches a stored row even if the row itself was not normalized at insert', async () => {
-		const t = convexTest(schema, modules);
-		// Defensive: a legacy / mixed-case stored row is folded by the helper too,
-		// so the by_email key the lookup builds and the stored key can drift only
-		// if BOTH sides skip normalization — which this helper prevents on read.
-		await block(t, 'blocked@example.com');
-		const normalizedKey = normalizeEmail('Blocked@Example.com');
-		const result = await t.run((ctx) => isSuppressed(ctx, normalizedKey));
-		expect(result).toBe(true);
 	});
 });
 

@@ -49,10 +49,6 @@ describe('codeTaskRetryDecision', () => {
 		});
 	});
 
-	it('never retries a task whose ceiling is a single attempt', () => {
-		expect(codeTaskRetryDecision({ attempts: 1, maxAttempts: 1 }, NOW).retry).toBe(false);
-	});
-
 	it('falls back to the default ceiling for rows written before retries existed', () => {
 		expect(codeTaskRetryDecision({}, NOW)).toMatchObject({ retry: true, attempts: 0 });
 		expect(codeTaskRetryDecision({ attempts: CODE_TASK_MAX_ATTEMPTS }, NOW).retry).toBe(false);

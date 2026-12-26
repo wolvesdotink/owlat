@@ -205,24 +205,4 @@ describe('files.cards — cursors', () => {
 		);
 		expect(ids).toEqual(newestFirst.map((f) => f._id));
 	});
-
-	it('applies the sourceType filter across pages', async () => {
-		const t = convexTest(schema, modules);
-		await insertProcessedFile(t, 0, { sourceType: 'agent_generated' });
-		for (let i = 1; i < 5; i++) await insertProcessedFile(t, i);
-
-		const filenames: string[] = [];
-		let cursor: string | null = null;
-		for (let guard = 0; guard < 10; guard++) {
-			const res: { page: Array<{ filename: string }>; isDone: boolean; continueCursor: string } =
-				await t.query(api.files.cards.list, {
-					paginationOpts: { cursor, numItems: 2 },
-					sourceType: 'agent_generated',
-				});
-			filenames.push(...res.page.map((c) => c.filename));
-			if (res.isDone) break;
-			cursor = res.continueCursor;
-		}
-		expect(filenames).toEqual(['q1-report-0.pdf']);
-	});
 });

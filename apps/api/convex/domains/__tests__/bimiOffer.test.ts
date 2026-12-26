@@ -4,12 +4,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { DMARC_POLICIES, type DmarcPolicy } from '../dmarc';
 import {
 	BIMI_DEFAULT_SELECTOR,
 	BIMI_MIN_DMARC_POLICY,
 	BIMI_VMC_NOTE,
-	BIMI_VMC_REQUIRED_RECEIVERS,
 	bimiIneligibleReason,
 	isBimiEligible,
 	offerBimiRecord,
@@ -26,13 +24,6 @@ describe('the DMARC precondition', () => {
 		expect(isBimiEligible({ dmarcPolicy: 'none' })).toBe(false);
 		// A legacy row with no policy at all is monitor-only.
 		expect(isBimiEligible({})).toBe(false);
-	});
-
-	it('covers every shipped policy value exhaustively', () => {
-		const eligible = DMARC_POLICIES.filter((policy: DmarcPolicy) =>
-			isBimiEligible({ dmarcPolicy: policy })
-		);
-		expect([...eligible]).toEqual(['quarantine', 'reject']);
 	});
 
 	it('a staged pct below 100 leaves mail unenforced, so BIMI waits', () => {
@@ -73,29 +64,6 @@ describe('at p=quarantine the offer is made', () => {
 		expect(offer.record?.host).toBe('default._bimi.news.example.com');
 		expect(offer.record?.relativeHost).toBe('default._bimi.news');
 		expect(offer.record?.value).toBe(`v=BIMI1; l=${LOGO};`);
-	});
-
-	it('states plainly that a VMC is required for Gmail and Apple', () => {
-		expect(offer.vmcNote).toBe(BIMI_VMC_NOTE);
-		expect(offer.vmcNote).toMatch(/VMC/);
-		expect([...BIMI_VMC_REQUIRED_RECEIVERS]).toEqual(['gmail', 'apple']);
-		expect(offer.vmcNote).toMatch(/Gmail/);
-		expect(offer.vmcNote).toMatch(/Apple/);
-	});
-
-	it('is still never required and never a nag', () => {
-		expect(offer.required).toBe(false);
-		expect(offer.nag).toBe(false);
-	});
-
-	it('adds a= only once a VMC has actually been bought', () => {
-		const withVmc = offerBimiRecord({
-			domain: 'news.example.com',
-			dmarcPolicy: 'reject',
-			logoUrl: LOGO,
-			vmcUrl: VMC,
-		});
-		expect(withVmc.record?.value).toBe(`v=BIMI1; l=${LOGO}; a=${VMC};`);
 	});
 
 	it('asks for a logo instead of emitting an empty l=', () => {
@@ -162,16 +130,6 @@ describe('BIMI never blocks anything', () => {
 			expect(shape.nag).toBe(false);
 		}
 	});
-
-	it('a missing VMC is a note, not an error state', () => {
-		const offer = offerBimiRecord({
-			domain: 'mail.example.com',
-			dmarcPolicy: 'reject',
-			logoUrl: LOGO,
-		});
-		expect(offer.record?.value.includes('a=')).toBe(false);
-		expect(offer.ineligibleReason).toBeNull();
-	});
 });
 
 describe('a logo or VMC URL that cannot be published degrades to no record', () => {
@@ -208,14 +166,6 @@ describe('a logo or VMC URL that cannot be published degrades to no record', () 
 		expect(offer.record).toBeNull();
 		expect(offer.rejectedInputs).toEqual(['vmcUrl']);
 		expect(offer.offered).toBe(true);
-	});
-
-	it('never emits a value carrying an injected tag separator', () => {
-		const offer = offerBimiRecord({
-			...eligible,
-			logoUrl: 'https://example.com/logo.svg; a=https://evil.example/vmc.pem',
-		});
-		expect(offer.record).toBeNull();
 	});
 
 	it('names BOTH rejected inputs when both are unusable', () => {

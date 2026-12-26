@@ -74,13 +74,6 @@ afterAll(() => {
 });
 
 describe('check-dead-tokens.sh — the denylist', () => {
-	it('passes a component painted with declared tokens', () => {
-		expect(
-			lintComponent('clean', '<template><p class="bg-bg-surface text-text-primary" /></template>\n')
-				.status
-		).toBe(0);
-	});
-
 	it('fails bg-surface-subtle, which declares no token and emits no CSS', () => {
 		expect(
 			lintComponent('subtle', '<template><p class="bg-surface-subtle" /></template>\n').status

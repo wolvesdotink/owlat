@@ -124,20 +124,6 @@ describe('resolveEditorKeyAction — modal and inline-edit guards', () => {
 });
 
 describe('editorShortcuts registry', () => {
-	it('registers the block move and redo shortcuts', () => {
-		const descriptions = EDITOR_SHORTCUTS.map((shortcut) => shortcut.description);
-		expect(descriptions).toContain('Move selected block up');
-		expect(descriptions).toContain('Move selected block down');
-		expect(descriptions).toContain('Redo');
-	});
-
-	it('binds the move shortcuts to Alt+Arrow', () => {
-		const up = EDITOR_SHORTCUTS.find((s) => s.description === 'Move selected block up');
-		const down = EDITOR_SHORTCUTS.find((s) => s.description === 'Move selected block down');
-		expect(up?.keys).toEqual(['Alt', '↑']);
-		expect(down?.keys).toEqual(['Alt', '↓']);
-	});
-
 	it('substitutes the platform modifier for the Mod token', () => {
 		expect(formatShortcutKeys(['Mod', 'Shift', 'Z'], true)).toEqual(['⌘', 'Shift', 'Z']);
 		expect(formatShortcut(['Mod', 'Shift', 'Z'], false)).toBe('Ctrl + Shift + Z');

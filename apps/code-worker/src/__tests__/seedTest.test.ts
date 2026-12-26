@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { runSeedTest, SeedTestInputError, SEED_TEST_MAX_SEEDS } from '../jobs/seedTest.js';
 import { main } from '../jobs/seedTestMain.js';
-import { BUILTIN_JOB_COMMANDS, resolveJobCommand } from '../pluginTaskRunner.js';
+import { resolveJobCommand } from '../pluginTaskRunner.js';
 
 interface SeedResult {
 	seeds: number;
@@ -98,12 +98,6 @@ describe('BUILTIN_JOB_COMMANDS — seed-test wiring', () => {
 		expect(spec?.args[0]).toMatch(/jobs\/seedTestMain\.js$/);
 		// The raw payload is a standalone argv element — never spliced into a string.
 		expect(spec?.args[1]).toBe(payload);
-	});
-
-	it('exposes seed-test as a host-controlled built-in, alongside selftest', () => {
-		expect(Object.keys(BUILTIN_JOB_COMMANDS)).toEqual(
-			expect.arrayContaining(['selftest', 'seed-test'])
-		);
 	});
 
 	it('does not run a seed-test for another plugin id or a malformed kind', () => {

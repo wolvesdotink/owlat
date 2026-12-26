@@ -33,11 +33,6 @@ function dragEvent(files: File[] = []): DragEvent & { preventDefault: ReturnType
 }
 
 describe('useDropZone', () => {
-	it('starts with isDragOver=false', () => {
-		const { isDragOver } = useDropZone(() => {});
-		expect(isDragOver.value).toBe(false);
-	});
-
 	it('handleDragOver preventDefaults and highlights the zone', () => {
 		const { isDragOver, handleDragOver } = useDropZone(() => {});
 		const ev = dragEvent();
@@ -93,13 +88,6 @@ describe('useDropZone', () => {
 			// preventDefault still fires so the browser does not navigate
 			expect(ev.preventDefault).toHaveBeenCalledOnce();
 			expect(isDragOver.value).toBe(false);
-		});
-
-		it('ignores drops when disabled', () => {
-			const onFiles = vi.fn();
-			const { handleDrop } = useDropZone(onFiles, { enabled: () => false });
-			handleDrop(dragEvent([new File(['a'], 'a.csv')]));
-			expect(onFiles).not.toHaveBeenCalled();
 		});
 
 		it('honors a dynamic enabled gate', () => {

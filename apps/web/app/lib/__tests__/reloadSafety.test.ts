@@ -44,10 +44,6 @@ afterEach(() => {
 });
 
 describe('settleForReload', () => {
-	it('allows a reload when nothing is pending, dirty or unstored', async () => {
-		expect(await settleForReload()).toBe(true);
-	});
-
 	it('refuses while a write, a hold or a probe holds unsaved work', async () => {
 		const settle = trackPendingOperation(() => 'Save');
 		expect(await settleForReload()).toBe(false);

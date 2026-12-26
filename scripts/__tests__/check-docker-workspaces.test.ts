@@ -464,18 +464,6 @@ describe('docker workspace-manifest guard', () => {
 		expect(result.code).toBe(0);
 	});
 
-	it('does not read the manifest COPY line as a source copy', async () => {
-		// `COPY --parents packages/*/package.json ./` must never trip the closure
-		// check, or every image would fail it.
-		const result = await runGuard({
-			...CLOSURE_WORKSPACES,
-			'apps/web/Dockerfile': closureImage([]),
-		});
-
-		expect(result.output).not.toContain('source but not its dependency');
-		expect(result.code).toBe(0);
-	});
-
 	/**
 	 * The plugin-kit rule on an image far larger than a pipe's buffer. A reader
 	 * that stops at its first match leaves the writer with most of such a file

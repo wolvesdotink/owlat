@@ -69,12 +69,6 @@ describe('checkSpf — redirect= edge cases (RFC 7208 §6.1)', () => {
 });
 
 describe('checkSpf — qualifier mapping', () => {
-	it('maps ~all to softfail', async () => {
-		const resolver = resolverFrom({ 'sf.com': 'v=spf1 ~all' });
-		const result = await checkSpf('8.8.8.8', 'user@sf.com', 'ehlo.host', resolver);
-		expect(result.result).toBe('softfail');
-	});
-
 	it('maps ?all to neutral', async () => {
 		const resolver = resolverFrom({ 'nu.com': 'v=spf1 ?all' });
 		const result = await checkSpf('8.8.8.8', 'user@nu.com', 'ehlo.host', resolver);

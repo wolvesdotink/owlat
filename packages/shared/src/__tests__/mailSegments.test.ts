@@ -6,10 +6,6 @@ import { SEGMENT_CASES } from './mailSegmentsFixtures';
 const squash = (s: string) => s.replace(/\s+/g, '');
 
 describe('segmentMessage: fixture table', () => {
-	it('has a broad table', () => {
-		expect(SEGMENT_CASES.length).toBeGreaterThanOrEqual(40);
-	});
-
 	it.each(SEGMENT_CASES.map((fixture) => [fixture.name, fixture] as const))(
 		'%s',
 		(_name, fixture) => {

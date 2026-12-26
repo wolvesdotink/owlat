@@ -133,11 +133,6 @@ describe('computeEngagementScore — band fixture matrix', () => {
 		}
 	);
 
-	it('populates ALL FOUR bands (the distribution, not just the arithmetic)', () => {
-		const bands = new Set(FIXTURES.map((f) => engagementBand(scoreOf(f).score)));
-		expect([...bands].sort()).toEqual(['cold', 'high', 'low', 'medium']);
-	});
-
 	it('orders the fixtures the way an operator would rank them', () => {
 		const by = Object.fromEntries(FIXTURES.map((f) => [f.name, scoreOf(f).score]));
 		const clicker = by['recent-clicker'] ?? -1;

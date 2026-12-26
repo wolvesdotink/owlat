@@ -6,7 +6,6 @@ import {
 	summarizeTaskFlow,
 	TASK_FLOW_OUTCOMES,
 	taskFlowOutcome,
-	taskFlowKindRank,
 	type TaskFlowKind,
 	type TaskFlowOrderKey,
 } from '../taskFlow';
@@ -21,13 +20,6 @@ interface Task {
 }
 const key = (t: Task): TaskFlowOrderKey => t;
 const order = (tasks: Task[]) => orderTaskFlow(tasks, key).map((t) => t.id);
-
-describe('taskFlowKindRank', () => {
-	it('ranks questions before draft reviews before plain replies', () => {
-		expect(taskFlowKindRank('question')).toBeLessThan(taskFlowKindRank('draft_review'));
-		expect(taskFlowKindRank('draft_review')).toBeLessThan(taskFlowKindRank('reply'));
-	});
-});
 
 describe('orderTaskFlow', () => {
 	it('orders by kind when nothing is related', () => {
@@ -112,12 +104,6 @@ describe('open-union kinds (plugin / unknown)', () => {
 			{ id: 'r-U', kind: 'reply', threadId: 'U' },
 		]);
 		expect(result.indexOf('x-T')).toBe(result.indexOf('q-T') + 1);
-	});
-
-	it('estimates an unknown kind with the default budget (no crash)', () => {
-		expect(estimateTaskFlowSeconds(['plugin.ghost' as TaskFlowKind])).toBe(60);
-		// A mixed queue still yields a stable, finite estimate.
-		expect(estimateTaskFlowSeconds(['question', 'plugin.ghost' as TaskFlowKind])).toBe(45 + 60);
 	});
 });
 

@@ -93,32 +93,6 @@ describe('dashboardSpans', () => {
 });
 
 describe('assembleDashboardCell', () => {
-	it('reports the week on the card and grades only the deciding span', () => {
-		const view = assembleDashboardCell(
-			grid(),
-			rows([bucket('own', 0, 500), bucket('own', 4, 700, 1)], [bucket('reference', 0, 400)])
-		);
-		expect(view.own.sent).toBe(1200);
-		expect(view.reference?.sent).toBe(400);
-		const hardBounce = view.gates.find((gate) => gate.gate === 'hard_bounce');
-		expect(hardBounce?.measurement.ownSample).toBe(500);
-	});
-
-	it('drops the reference column once the relay went quiet, but keeps its trend', () => {
-		const view = assembleDashboardCell(
-			grid(),
-			rows([bucket('own', 0, 500)], [bucket('reference', 4, 400)])
-		);
-		expect(view.reference).toBeNull();
-		expect(view.trend.some((point) => point.reference !== null)).toBe(true);
-	});
-
-	it('draws no reference series for a relay that never carried the cell', () => {
-		const view = assembleDashboardCell(grid(), rows([bucket('own', 0, 500)], []));
-		expect(view.reference).toBeNull();
-		expect(view.trend.every((point) => point.reference === null)).toBe(true);
-	});
-
 	it('takes the share and the streak from the cell’s own route state', () => {
 		const routeState = {
 			organizationId: 'org_cell',

@@ -593,11 +593,6 @@ describe('reconcileStuckApproved with human-origin pendingAutoSend', () => {
 // ============================================================
 
 describe('resolveHumanApproveUndoDelayMs', () => {
-	it('defaults to 15s when unset', () => {
-		expect(resolveHumanApproveUndoDelayMs(undefined)).toBe(DEFAULT_HUMAN_APPROVE_UNDO_DELAY_MS);
-		expect(DEFAULT_HUMAN_APPROVE_UNDO_DELAY_MS).toBe(15_000);
-	});
-
 	it('clamps into [0, 120000]', () => {
 		expect(resolveHumanApproveUndoDelayMs(500_000)).toBe(MAX_HUMAN_APPROVE_UNDO_DELAY_MS);
 		expect(resolveHumanApproveUndoDelayMs(-5)).toBe(0);

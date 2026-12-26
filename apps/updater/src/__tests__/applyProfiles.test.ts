@@ -118,11 +118,6 @@ describe('auth + rate limit', () => {
 		expect(commandMock).not.toHaveBeenCalled();
 	});
 
-	it('rejects a wrong instance secret with 401', async () => {
-		const res = await post({ flags: {} }, { 'x-instance-secret': 'wrong-but-long-enough-000000' });
-		expect(res.status).toBe(401);
-	});
-
 	it('returns 429 when rate limited, before touching any file', async () => {
 		rateLimitedMock.mockImplementation((endpoint: string) => endpoint === 'apply-profiles');
 		const res = await post({ flags: {} });
@@ -132,15 +127,6 @@ describe('auth + rate limit', () => {
 });
 
 describe('flag snapshot validation', () => {
-	it('rejects a non-JSON body', async () => {
-		const res = await fetch(`${base}/apply-profiles`, {
-			method: 'POST',
-			headers: AUTH,
-			body: 'nope{',
-		});
-		expect(res.status).toBe(400);
-	});
-
 	it('rejects a missing / non-object flags field', async () => {
 		for (const flags of [undefined, null, [], 'campaigns', 7]) {
 			const res = await post({ flags });

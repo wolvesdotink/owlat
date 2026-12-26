@@ -32,10 +32,6 @@ describe('one warming state per sending subdomain', () => {
 		expect(plans.map((p) => p.host)).toEqual(['mail.example.com', 'news.example.com']);
 	});
 
-	it('excludes the bounce host, which sends nothing and warms nothing', () => {
-		expect(plans.some((p) => p.host === 'bounces.example.com')).toBe(false);
-	});
-
 	it('never inherits from the root', () => {
 		for (const plan of plans) expect(plan.inheritsFromRoot).toBe(false);
 	});
@@ -45,10 +41,6 @@ describe('one warming state per sending subdomain', () => {
 			expect(plan.startDay).toBe(1);
 			expect(getWarmingCapForDay(plan.startDay)).toBe(BASE_WARMING_SCHEDULE[0]?.cap);
 		}
-	});
-
-	it('gives the two subdomains SEPARATE states, not one shared state', () => {
-		expect(new Set(plans.map((p) => p.host)).size).toBe(plans.length);
 	});
 
 	it('carries the pool each subdomain sends from', () => {

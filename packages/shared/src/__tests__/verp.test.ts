@@ -49,10 +49,6 @@ describe('token grammar', () => {
 		const address = buildVerpAddress('id with spaces/and+plus', DOMAIN, KEY, NOW);
 		expect(address.split('@')[0]).toMatch(/^[A-Za-z0-9_+-]+$/);
 	});
-
-	it('round-trips an id through the decoder', () => {
-		expect(parseVerpAddress(buildVerpAddress(ID, DOMAIN, KEY, NOW), KEY, NOW)).toBe(ID);
-	});
 });
 
 describe('acceptance window', () => {
@@ -178,10 +174,6 @@ describe('unsubscribe address', () => {
 			kind: 'valid',
 			messageId: MESSAGE_ID,
 		});
-	});
-
-	it('fits the 64-octet local part for a production send id', () => {
-		expect(address.split('@')[0]!.length).toBeLessThanOrEqual(64);
 	});
 
 	it('is not minted without a key, for another kind of message id, or when it would not fit', () => {

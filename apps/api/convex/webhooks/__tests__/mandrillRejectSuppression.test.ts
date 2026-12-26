@@ -34,11 +34,7 @@ import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import { modules } from '../../__tests__/testModules';
 import { fnName, makeRecordingActionCtx, type RunMutationCall } from './recordingActionCtx';
-import {
-	MANDRILL_REJECT_CODE_PREFIX,
-	mapMandrillEvent,
-	mandrillRejectSuppression,
-} from '../adapters/mandrill';
+import { mapMandrillEvent, mandrillRejectSuppression } from '../adapters/mandrill';
 import { dispatchInboundEvent } from '../dispatcher';
 
 const RECIPIENT = 'blocked@example.com';
@@ -79,14 +75,6 @@ async function dispatchReject(
 }
 
 describe('which reject reasons are recipient truths', () => {
-	// The mapping is keyed on the code the ADAPTER builds, so the two are pinned
-	// against each other rather than against a hand-written string: a change to
-	// the normalizer that stopped producing this prefix would silently turn every
-	// suppression below into a no-op.
-	it('reads the code the adapter actually emits', () => {
-		expect(rejectEvent('hard-bounce').errorCode).toBe(`${MANDRILL_REJECT_CODE_PREFIX}_HARD_BOUNCE`);
-	});
-
 	it.each([
 		['hard-bounce', 'bounced', 'hard'],
 		['soft-bounce', 'bounced', 'soft'],
@@ -182,22 +170,6 @@ describe('which reject reasons are recipient truths', () => {
 	it('mints no suppression for an error code without the reject prefix', () => {
 		expect(mandrillRejectSuppression('PROVIDER_ACCEPTANCE_UNCONFIRMED')).toBeUndefined();
 		expect(mandrillRejectSuppression('MANDRILL_REJECT')).toBeUndefined();
-	});
-
-	// THE DATA, NOT THE DISPATCHER. Every consequence above is carried on the
-	// event the adapter emitted; the shared table applies it without knowing which
-	// provider minted it, which is what makes the next provider's suppression
-	// policy a table in its own adapter rather than a line in the dispatcher.
-	it('carries the whole decision on the event the adapter emits', () => {
-		expect(rejectEvent('hard-bounce').suppression).toEqual({
-			reason: 'hard_bounce',
-			evidence: 'MANDRILL_REJECT_HARD_BOUNCE',
-		});
-		expect(rejectEvent('unsub').suppression).toEqual({
-			reason: 'unsubscribed',
-			evidence: 'MANDRILL_REJECT_UNSUB',
-		});
-		expect(rejectEvent('invalid-sender').suppression).toBeUndefined();
 	});
 
 	// The Send row still has to leave "sending" whatever the suppression decided,

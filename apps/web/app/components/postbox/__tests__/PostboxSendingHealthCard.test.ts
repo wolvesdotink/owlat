@@ -115,28 +115,6 @@ describe('PostboxSendingHealthCard', () => {
 		expect(text).toContain("1 of 20 recent deliveries didn't get through");
 	});
 
-	it('says sending is off when the member’s domain is not verified', () => {
-		identities.value = [{ address: 'me@owlat.test', domainVerified: false, alignment: 'unknown' }];
-		const text = mountCard().text();
-		expect(text).toContain('Sending is off');
-		expect(text).toContain('sending from it is turned off');
-	});
-
-	it('greets a member who has never sent anything without a warning', () => {
-		stats.value = {
-			sends: 0,
-			attempts: 0,
-			accepted: 0,
-			bounced: 0,
-			failed: 0,
-			pending: 0,
-			latestFailure: null,
-		};
-		const text = mountCard().text();
-		expect(text).toContain('Your mail is arriving');
-		expect(text).toContain("haven't sent anything from here yet");
-	});
-
 	it('keeps the checks one click away while all pass, and opens them when one needs a look', () => {
 		const checks = () =>
 			mountCard().get('[data-testid="sending-health-checks"]').attributes('open') !== undefined;

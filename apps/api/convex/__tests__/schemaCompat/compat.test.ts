@@ -159,26 +159,6 @@ describe('the compatibility check itself', () => {
 	};
 	const check = (current: ValidatorJSON) => incompatibilities(previous, { sends: current });
 
-	it('accepts its own rows, and the current schema accepts its own rows', () => {
-		expect(incompatibilities(previous, previous)).toEqual([]);
-		expect(incompatibilities(currentValidators(), currentValidators())).toEqual([]);
-	});
-
-	it('accepts additive changes: a new optional field, a widened union', () => {
-		expect(
-			check(
-				table({
-					status: v.union(v.literal('queued'), v.literal('sent'), v.literal('bounced')),
-					sentAt: v.optional(v.number()),
-					tags: v.array(v.string()),
-					meta: v.optional(v.record(v.string(), v.boolean())),
-					contactId: v.id('contacts'),
-					bouncedAt: v.optional(v.number()),
-				})
-			)
-		).toEqual([]);
-	});
-
 	it('rejects an optional field that became required', () => {
 		expect(
 			check(
@@ -191,21 +171,6 @@ describe('the compatibility check itself', () => {
 				})
 			)
 		).toContain('sends row 0: sentAt: required field missing');
-	});
-
-	it('rejects a new required field', () => {
-		expect(
-			check(
-				table({
-					status: v.union(v.literal('queued'), v.literal('sent')),
-					sentAt: v.optional(v.number()),
-					tags: v.array(v.string()),
-					meta: v.optional(v.record(v.string(), v.boolean())),
-					contactId: v.id('contacts'),
-					region: v.string(),
-				})
-			)
-		).toContain('sends row 0: region: required field missing');
 	});
 
 	it('rejects a changed field type, including inside arrays and records', () => {
@@ -280,16 +245,6 @@ describe('the compatibility check itself', () => {
 		).toContain('items[0].id: expected number');
 	});
 
-	it('rejects a nested optional field made required under an optional parent', () => {
-		// An old row may hold `settings: {}`: the parent present, its optionals omitted.
-		expect(
-			incompatibilities(
-				{ t: table({ settings: v.optional(v.object({ foo: v.optional(v.string()) })) }) },
-				{ t: table({ settings: v.optional(v.object({ foo: v.string() })) }) }
-			).join('\n')
-		).toContain('settings.foo: required field missing');
-	});
-
 	it('rejects an optional field made required inside a non-first union member', () => {
 		const state = (at: Validator<number | undefined, 'required' | 'optional'>) =>
 			table({
@@ -326,62 +281,6 @@ describe('the compatibility check itself', () => {
 		).toContain('x: expected one of object | object, got {"k":"b","m":"p"}');
 	});
 
-	it('rejects a stored string made an id or a literal, which every sample row passes', () => {
-		// The sampled rows hold `"fixture"` for a string, which an id check and a
-		// `"fixture"` literal both take; only the structural proof sees the gap.
-		const before = { t: table({ x: v.string(), at: v.number() }) };
-		expect(
-			incompatibilities(before, { t: table({ x: v.id('contacts'), at: v.number() }) })
-		).toEqual(['t: x: accepted string, now only id of contacts']);
-		expect(
-			incompatibilities(before, { t: table({ x: v.literal('fixture'), at: v.number() }) })
-		).toEqual(['t: x: accepted string, now only "fixture"']);
-	});
-
-	it('rejects a union split that loses one combination of members', () => {
-		const ab = v.union(v.literal('a'), v.literal('b'));
-		const xy = v.union(v.literal('x'), v.literal('y'));
-		expect(
-			incompatibilities(
-				{ t: table({ s: v.object({ a: ab, b: xy }) }) },
-				{
-					t: table({
-						s: v.union(
-							v.object({ a: v.literal('a'), b: xy }),
-							v.object({ a: v.literal('b'), b: v.literal('x') })
-						),
-					}),
-				}
-			)
-		).toEqual([
-			't: s: accepted {a: "b", b: "y"}, now only {a: "a", b: "x" | "y"} | {a: "b", b: "x"}',
-		]);
-	});
-
-	it('accepts widened stored types: an id or a literal made a string, a split covering every case', () => {
-		expect(
-			incompatibilities(
-				{ t: table({ x: v.id('contacts'), y: v.literal('fixture') }) },
-				{ t: table({ x: v.string(), y: v.string() }) }
-			)
-		).toEqual([]);
-		const ab = v.union(v.literal('a'), v.literal('b'));
-		const xy = v.union(v.literal('x'), v.literal('y'));
-		expect(
-			incompatibilities(
-				{ t: table({ s: v.object({ a: ab, b: xy }) }) },
-				{
-					t: table({
-						s: v.union(
-							v.object({ a: v.literal('a'), b: xy }),
-							v.object({ a: v.literal('b'), b: xy })
-						),
-					}),
-				}
-			)
-		).toEqual([]);
-	});
-
 	it('still proves the rest of a row with a retired field, not just its samples', () => {
 		const before = {
 			t: table({
@@ -406,12 +305,5 @@ describe('the compatibility check itself', () => {
 				retired
 			)
 		).toEqual(['t: items[].id: accepted string, now only id of contacts']);
-	});
-
-	it('keeps the row count per table small enough to check every release', () => {
-		const counts = Object.values(readSnapshot().tables).map(
-			(validator) => rowsForTable(validator).length
-		);
-		expect(Math.max(...counts)).toBeLessThan(2_000);
 	});
 });

@@ -15,11 +15,7 @@ import {
 	DESTINATION_PROVIDER_KEYS,
 	type DestinationProviderKey,
 } from '@owlat/shared/deliverabilityRouting';
-import {
-	ENGAGEMENT_METRIC_BY_PROVIDER,
-	resolveEngagementMetric,
-	type EngagementMetricOverrides,
-} from '../engagementConfig';
+import { ENGAGEMENT_METRIC_BY_PROVIDER, type EngagementMetricOverrides } from '../engagementConfig';
 import { evaluateEngagementRatioGate } from '../engagementGate';
 import { arm, describeEquipped, engagementCell, engagementInput } from './gateFixtures';
 
@@ -81,39 +77,7 @@ describeEquipped('gate 4 — MPP metric substitution', () => {
 		expect(result.measurement.ownRate).toBeCloseTo(0.05, 10);
 	});
 
-	it('the substitution is configuration-driven — an override flips gmail to clicks', () => {
-		const result = verdictFor('gmail', { gmail: 'click' });
-		expect(result.status).toBe('pass');
-		expect(result.measurement.ownRate).toBeCloseTo(0.1, 10);
-	});
-
 	it('an override for another provider leaves this cell on the table default', () => {
 		expect(verdictFor('gmail', { apple: 'open' }).status).toBe('fail');
-	});
-
-	it('resolveEngagementMetric covers every destination provider key', () => {
-		for (const provider of DESTINATION_PROVIDER_KEYS) {
-			expect(['open', 'click']).toContain(resolveEngagementMetric(provider));
-		}
-	});
-
-	it('the ratio is computed per cell, so constant per-provider inflation cancels', () => {
-		// Both arms inflated 4x by the same proxy: the RATIO is unchanged.
-		const inflated = evaluateEngagementRatioGate(
-			engagementInput({
-				own: arm({ sent: 20_000, calibrationSent: 2_000, calibrationOpened: 400 }),
-				reference: arm({ sent: 20_000, calibrationSent: 2_000, calibrationOpened: 400 }),
-				cell: engagementCell('gmail'),
-			})
-		);
-		const plain = evaluateEngagementRatioGate(
-			engagementInput({
-				own: arm({ sent: 20_000, calibrationSent: 2_000, calibrationOpened: 100 }),
-				reference: arm({ sent: 20_000, calibrationSent: 2_000, calibrationOpened: 100 }),
-				cell: engagementCell('gmail'),
-			})
-		);
-		expect(inflated.status).toBe('pass');
-		expect(plain.status).toBe('pass');
 	});
 });

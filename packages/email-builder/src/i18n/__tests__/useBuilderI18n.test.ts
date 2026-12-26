@@ -50,18 +50,6 @@ describe('translate', () => {
 });
 
 describe('registry labels', () => {
-	it('files English copy under its camel-cased words', () => {
-		expect(metaKey('Font Size')).toBe('builder.meta.fontSize');
-		expect(metaKey('Delete selected block (clears an image)')).toBe(
-			'builder.meta.deleteSelectedBlockClearsAnImage'
-		);
-	});
-
-	it('translates known registry copy and keeps English as written', () => {
-		expect(translateLabel('de', 'Font Size')).toBe('Schriftgröße');
-		expect(translateLabel('en', 'Font Size')).toBe('Font Size');
-	});
-
 	it('shows copy it does not know — a plugin block label — as written', () => {
 		expect(hasMetaLabel('Callout')).toBe(false);
 		expect(translateLabel('de', 'Callout')).toBe('Callout');

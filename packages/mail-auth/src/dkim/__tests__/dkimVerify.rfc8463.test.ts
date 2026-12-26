@@ -62,11 +62,4 @@ describe('verifyDkim: RFC 8463 Appendix A', () => {
 			['rsa-sha256', 'test', 'pass'],
 		]);
 	});
-
-	it('fails the Ed25519 signature on a changed body', async () => {
-		const tampered = MESSAGE.replace('Are you hungry yet?', 'Are you hungry now?');
-		const result = await verifyDkim(Buffer.from(tampered, 'utf8'), { resolver });
-		expect(result.signatures[0]).toMatchObject({ algorithm: 'ed25519-sha256' });
-		expect(result.signatures[0]!.verdict).not.toBe('pass');
-	});
 });

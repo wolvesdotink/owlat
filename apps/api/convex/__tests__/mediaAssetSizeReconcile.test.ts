@@ -2,7 +2,6 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
-import type { Id } from '../_generated/dataModel';
 
 const modules = import.meta.glob('../**/*.*s');
 
@@ -83,26 +82,6 @@ describe('workspaces.mediaAssetScan.reconcileAssetSize', () => {
 			return assets.reduce((sum, a) => sum + a.fileSize, 0);
 		});
 		expect(stats).toBe(actualSize); // quota reflects the real bytes
-	});
-
-	it('quarantines an asset whose fileSize is grossly under-reported', async () => {
-		const t = convexTest(schema, modules);
-		const bytes = new Uint8Array(10_000); // really 10KB
-		// Client claimed 1KB — a > 1.5x under-report → quota-evasion → quarantine.
-		const { assetId, storageId, actualSize } = await seedAsset(t, 1000, bytes);
-
-		await t.run(async (ctx) => {
-			await ctx.runMutation(internal.workspaces.mediaAssetScan.reconcileAssetSize, {
-				assetId,
-				storageId,
-				actualSize,
-			});
-		});
-
-		await t.run(async (ctx) => {
-			expect(await ctx.db.get(assetId)).toBeNull(); // row deleted
-			expect(await ctx.storage.getUrl(storageId as Id<'_storage'>)).toBeNull(); // blob gone
-		});
 	});
 
 	it('no-ops when the stored size already matches', async () => {

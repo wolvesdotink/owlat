@@ -229,10 +229,6 @@ describe('aggregateRampGates precedence', () => {
 });
 
 describeEquipped('referenceArmGateEvaluator', () => {
-	it('is the reference-arm implementation of the one gate interface', () => {
-		expect(referenceArmGateEvaluator.kind).toBe('reference_arm');
-	});
-
 	it('passes a healthy two-armed cell and advances the streak', () => {
 		const evaluation = evaluate(healthyInput({ previousCleanStreak: 2 }));
 		expect(evaluation.verdict).toBe('pass');

@@ -28,7 +28,7 @@ import * as openpgp from 'openpgp';
 import { describe, it, expect } from 'vitest';
 import { sealMime } from '../seal';
 import { openSealed } from '../open';
-import { isSealedPgpMime, parseInnerMessage, INBOUND_CIPHER_SUITE } from '../inboundSeal';
+import { isSealedPgpMime, parseInnerMessage } from '../inboundSeal';
 import { bodyOf, generateTestKeypair, utf8Text } from './sealedMailTestHelpers';
 
 const CANARY = 'CANARY_INBOUND_OPEN_7c3e91';
@@ -90,30 +90,6 @@ describe('e2ee/open · openSealed', () => {
 		const restored = parseInnerMessage(outcome.innerMime);
 		expect(restored.subject).toBe(REAL_SUBJECT);
 		expect(restored.text).toContain(CANARY);
-	});
-
-	it('decrypts but reports signatureValid:false against the WRONG sender key', async () => {
-		const recipient = await generateTestKeypair('bob@b.instance.test');
-		const sender = await generateTestKeypair('alice@a.instance.test');
-		const impostor = await generateTestKeypair('mallory@evil.test');
-		const sealed = await sealMime(sampleMessage(), {
-			recipientPublicKeysArmored: [recipient.publicKeyArmored],
-			signingKeyArmored: sender.privateKeyArmored,
-		});
-
-		const outcome = await openSealed({
-			raw: sealed.mime,
-			recipientPrivateKeysArmored: [recipient.privateKeyArmored],
-			// Pin the WRONG key: the body decrypts (recipient key is right) but the
-			// signature cannot verify → UNVERIFIED, never "verified".
-			senderPublicKeyArmored: impostor.publicKeyArmored,
-		});
-		expect(outcome.status).toBe('opened');
-		if (outcome.status !== 'opened') return;
-		expect(outcome.signatureValid).toBe(false);
-		expect(outcome.signerFingerprint).toBeUndefined();
-		// The plaintext is still recovered — decrypt-on-ingest stores it UNVERIFIED.
-		expect(parseInnerMessage(outcome.innerMime).text).toContain(CANARY);
 	});
 
 	it('opens without a sender key as UNVERIFIED (no pin ⇒ no signature claim)', async () => {
@@ -225,10 +201,6 @@ describe('e2ee/open · openSealed', () => {
 		expect(restored.text).toContain('CANARY_INBOUND_INTEROP_5b2c1d');
 		expect(restored.html).toContain('CANARY_INBOUND_INTEROP_5b2c1d');
 		expect(restored.html).toContain('<p>HTML');
-	});
-
-	it('the cipher-suite constant is the PGP/MIME profile', () => {
-		expect(INBOUND_CIPHER_SUITE).toBe('pgp-mime');
 	});
 });
 

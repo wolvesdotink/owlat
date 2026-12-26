@@ -100,15 +100,6 @@ describe('installImapShutdown', () => {
 		expect(exit).toHaveBeenCalledExactlyOnceWith(0);
 	});
 
-	it('exits 0 with no clients connected', async () => {
-		const { handle } = await startServer();
-		const exit = vi.fn();
-
-		await installImapShutdown(handle, { exit, signals: [] }).shutdown('SIGINT');
-
-		expect(exit).toHaveBeenCalledExactlyOnceWith(0);
-	});
-
 	it('sends the BYE once, even when shutdown and a second close race', async () => {
 		const { handle, port } = await startServer();
 		const client = await connectClient(port);

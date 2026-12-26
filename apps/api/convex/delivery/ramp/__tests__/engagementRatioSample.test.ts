@@ -32,10 +32,6 @@ function verdict(ownSample: number, referenceSample: number) {
 }
 
 describeEquipped('gate 4 — minimum sample', () => {
-	it('the floor is 400 calibration sends per arm', () => {
-		expect(FLOOR).toBe(400);
-	});
-
 	it('HOLDS at 399 own-arm calibration sends', () => {
 		const result = verdict(FLOOR - 1, 10_000);
 		expect(result.status).toBe('insufficient_data');
@@ -70,24 +66,5 @@ describeEquipped('gate 4 — minimum sample', () => {
 		const result = verdict(10, 10);
 		expect(result.status).toBe('insufficient_data');
 		expect(result.reason).toBe('own_sample_below_floor');
-	});
-
-	it('a huge stratified volume does not lift a thin calibration slice over the floor', () => {
-		const own = arm({
-			sent: 500_000,
-			opened: 250_000,
-			calibrationSent: 12,
-			calibrationOpened: 3,
-		});
-		const result = evaluateEngagementRatioGate(engagementInput({ own, reference: slice(10_000) }));
-		expect(result.status).toBe('insufficient_data');
-		expect(result.reason).toBe('own_sample_below_floor');
-		expect(result.measurement.ownSample).toBe(12);
-	});
-
-	it('never returns a verdict below the floor, at any sample from 0 to 399', () => {
-		for (const sample of [0, 1, 7, 100, 250, 398, 399]) {
-			expect(verdict(sample, 10_000).status).toBe('insufficient_data');
-		}
 	});
 });

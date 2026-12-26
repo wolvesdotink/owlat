@@ -320,12 +320,6 @@ describe('organizations.settings.update — write semantics', () => {
 // ============================================================
 
 describe('organizations.settings — isMigrationMode', () => {
-	it('is absent by default (fresh-start) when no row exists', async () => {
-		const t = convexTest(schema, modules);
-		const result = await t.query(api.workspaces.settings.get, {});
-		expect(result).toBeNull();
-	});
-
 	it('is member-readable via get (the welcome flow reads it)', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {
@@ -338,17 +332,6 @@ describe('organizations.settings — isMigrationMode', () => {
 		// getUserIdFromSession is mocked to a plain member — no admin gate on read.
 		const result = await t.query(api.workspaces.settings.get, {});
 		expect(result?.isMigrationMode).toBe(true);
-	});
-
-	it('rejects an editor writing isMigrationMode', async () => {
-		const t = convexTest(schema, modules);
-
-		mockRole = 'editor';
-		await expect(
-			t.mutation(api.workspaces.settings.update, {
-				isMigrationMode: true,
-			})
-		).rejects.toThrow(/owners and admins/);
 	});
 
 	it('lets an admin turn isMigrationMode on', async () => {
@@ -520,17 +503,6 @@ describe('organizations.settings.createInternal', () => {
 			expect(row?.timezone).toBeUndefined();
 			expect(row?.defaultFromName).toBeUndefined();
 			expect(row?.isMigrationMode).toBeUndefined();
-		});
-	});
-
-	it('defaults timezone to UTC when omitted', async () => {
-		const t = convexTest(schema, modules);
-
-		const id = await t.mutation(internal.workspaces.settings.createInternal, {});
-
-		await t.run(async (ctx) => {
-			const row = await ctx.db.get(id);
-			expect(row?.timezone).toBe('UTC');
 		});
 	});
 

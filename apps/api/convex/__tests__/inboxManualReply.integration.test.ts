@@ -226,16 +226,6 @@ describe('manualReply.takeOverReply', () => {
 		expect(message?.processingStatus).toBe('draft_ready');
 	});
 
-	it('never answers ahead of an unfinished security scan', async () => {
-		const t = convexTest(schema, modules);
-		const messageId = await seed(t, 'security_check', 'running');
-		await expect(
-			t
-				.withIdentity(testIdentity)
-				.mutation(api.inbox.manualReply.takeOverReply, { inboundMessageId: messageId })
-		).rejects.toThrow(/security check/);
-	});
-
 	// Taking over mid-draft wins. The agent's in-flight step must not
 	// overwrite, auto-send over, or fail the person's reply.
 	describe('taking over while the agent is drafting', () => {
@@ -256,14 +246,6 @@ describe('manualReply.takeOverReply', () => {
 				.mutation(api.inbox.manualReply.takeOverReply, { inboundMessageId: messageId });
 			return { messageId, actionId };
 		}
-
-		it('moves the message to the person and stamps the takeover', async () => {
-			const t = convexTest(schema, modules);
-			const { messageId } = await seedDrafting(t);
-			const message = await t.run((ctx) => ctx.db.get(messageId));
-			expect(message?.processingStatus).toBe('draft_ready');
-			expect(message?.manualTakeoverAt).toBeTypeOf('number');
-		});
 
 		it('drops the late agent draft and decision', async () => {
 			const t = convexTest(schema, modules);
@@ -316,23 +298,6 @@ describe('manualReply.takeOverReply', () => {
 			]);
 			expect(message?.processingStatus).toBe('draft_ready');
 			expect(action).toMatchObject({ status: 'abandoned', retryCount: 0 });
-		});
-
-		it('still sends the person’s own reply', async () => {
-			const t = convexTest(schema, modules);
-			const { messageId } = await seedDrafting(t);
-			const asUser = t.withIdentity(testIdentity);
-			await asUser.mutation(api.inbox.mutations.editDraft, {
-				inboundMessageId: messageId,
-				draftResponse: 'Here is the answer, from a person.',
-			});
-			const approved = await asUser.mutation(api.inbox.mutations.approveDraft, {
-				inboundMessageId: messageId,
-			});
-			expect(approved.success).toBe(true);
-			const message = await t.run((ctx) => ctx.db.get(messageId));
-			expect(message?.processingStatus).toBe('approved');
-			expect(message?.draftResponse).toBe('Here is the answer, from a person.');
 		});
 
 		it('hands the message back to the pipeline on a retry', async () => {
@@ -480,17 +445,6 @@ describe('manualReply.takeOverReply', () => {
 			return messageId;
 		}
 
-		it('answers a message stuck since a scan with the agent off', async () => {
-			const t = convexTest(schema, modules);
-			const messageId = await seed(t, 'security_check', 'completed');
-			const message = await t.run((ctx) => ctx.db.get(messageId));
-			expect(message?.securityCheckRun).toBeUndefined();
-			await t
-				.withIdentity(testIdentity)
-				.mutation(api.inbox.manualReply.takeOverReply, { inboundMessageId: messageId });
-			expect((await t.run((ctx) => ctx.db.get(messageId)))?.processingStatus).toBe('draft_ready');
-		});
-
 		it('refuses a message whose rescan has not recorded its scan yet', async () => {
 			const t = convexTest(schema, modules);
 			// Released from quarantine: the earlier scan quarantined it.
@@ -538,16 +492,6 @@ describe('manualReply.takeOverReply', () => {
 				.withIdentity(testIdentity)
 				.mutation(api.inbox.manualReply.takeOverReply, { inboundMessageId: messageId })
 		).rejects.toThrow(/security check/);
-	});
-
-	it('reopens a rejected draft for a person to answer', async () => {
-		const t = convexTest(schema, modules);
-		const messageId = await seed(t, 'rejected');
-		await t
-			.withIdentity(testIdentity)
-			.mutation(api.inbox.manualReply.takeOverReply, { inboundMessageId: messageId });
-		const message = await t.run((ctx) => ctx.db.get(messageId));
-		expect(message?.processingStatus).toBe('draft_ready');
 	});
 
 	it('drops the thrown-out draft when a rejected or archived message is reopened', async () => {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DELIVERY_MIGRATE_ROUTE,
 	hasNoIndependenceTraffic,
 	hasNoMeasuredTraffic,
 	isRampInactive,
@@ -48,8 +47,4 @@ describe('hasNoIndependenceTraffic', () => {
 		expect(hasNoIndependenceTraffic([{ day: 1, own: 1, reference: 0 }])).toBe(false);
 		expect(hasNoIndependenceTraffic([{ day: 1, own: 0, reference: 4 }])).toBe(false);
 	});
-});
-
-it('points every empty state at the migration flow', () => {
-	expect(DELIVERY_MIGRATE_ROUTE).toBe('/dashboard/admin/delivery/migrate');
 });

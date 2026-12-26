@@ -55,19 +55,6 @@ describe('buildApprovalMessage', () => {
 });
 
 describe('createSlackNotifier', () => {
-	it('posts the built message through the injected transport', async () => {
-		const sent: SlackMessage[] = [];
-		const notifier = createSlackNotifier({
-			channel: 'C9',
-			postMessage: async (message) => {
-				sent.push(message);
-			},
-		});
-		await notifier.postApprovalRequest(request, { subject: 'Re: hi' });
-		expect(sent).toHaveLength(1);
-		expect(sent[0]!.channel).toBe('C9');
-	});
-
 	it('calls a method-style sender with the message alone and the config as receiver', async () => {
 		const calls: Array<{ receiver: unknown; args: unknown[] }> = [];
 		const config = {

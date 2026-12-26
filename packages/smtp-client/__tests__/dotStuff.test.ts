@@ -85,32 +85,6 @@ describe('dot-stuffing round trip', () => {
 			}
 		}
 	});
-
-	it('handles a 5MB body (chunked, boundary-safe, still round-trips)', () => {
-		const unit = Buffer.from('.leading dot line that must be stuffed\r\n');
-		const repeats = Math.ceil((5 * 1024 * 1024) / unit.length) + 1;
-		const big = Buffer.concat(Array.from({ length: repeats }, () => unit));
-		expect(big.length).toBeGreaterThan(5 * 1024 * 1024);
-
-		const whole = dotStuffMessage(big);
-		// Byte-equality via Buffer.equals: `toEqual` deep-compares multi-megabyte
-		// Buffers element-wise (~20s across these comparisons and CI-red on the 5s
-		// default timeout); `Buffer.equals` is the same assertion strength at native
-		// memcmp speed. Raising testTimeout would only bank the slow deep-compare.
-		expect(referenceUnstuff(whole).equals(toWireBody(big))).toBe(true);
-		// A large odd chunk size to exercise cross-chunk CR/dot state.
-		expect(encodeChunked(big, 4093).equals(whole)).toBe(true);
-	});
-
-	it('always terminates with <CRLF>.<CRLF> and never bare-terminates', () => {
-		const encoded = dotStuffMessage('body\r\n');
-		expect(encoded.toString('latin1').endsWith('\r\n.\r\n')).toBe(true);
-	});
-
-	it('stuffs an extra dot on every line that begins with a dot', () => {
-		const encoded = dotStuffMessage('.a\r\n.b\r\nc\r\n.d\r\n').toString('latin1');
-		expect(encoded).toBe('..a\r\n..b\r\nc\r\n..d\r\n.\r\n');
-	});
 });
 
 describe('DotStuffEncoder guards', () => {

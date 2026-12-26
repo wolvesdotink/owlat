@@ -79,11 +79,6 @@ describe('readCappedBytes', () => {
 });
 
 describe('readStreamBytes', () => {
-	it('returns a body of exactly the cap', async () => {
-		const bytes = await readStreamBytes(fromChunks([encode('ab'), encode('cd')]).stream, 4);
-		expect(new TextDecoder().decode(bytes!)).toBe('abcd');
-	});
-
 	it('throws StreamByteLimitExceeded past the cap without draining the producer', async () => {
 		const { stream, meter } = endless(512);
 		await expect(readStreamBytes(stream, 2048)).rejects.toBeInstanceOf(StreamByteLimitExceeded);

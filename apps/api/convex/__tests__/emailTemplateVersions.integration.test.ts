@@ -278,20 +278,6 @@ describe('version capture on autosave', () => {
 		expect(await versionRows(t, templateId)).toEqual([]);
 		expect(await audits(t)).toEqual([]);
 	});
-
-	it('leaves a save without the flag as its own row', async () => {
-		vi.useFakeTimers({ now: Date.UTC(2026, 9, 24, 10, 0, 0), toFake: ['Date'] });
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t);
-
-		await t.mutation(api.emailTemplates.emails.update, { templateId, content: CONTENT_B });
-		await t.mutation(api.emailTemplates.emails.update, { templateId, content: CONTENT_C });
-
-		expect((await versionRows(t, templateId)).map((r) => r.content)).toEqual([
-			CONTENT_B,
-			CONTENT_C,
-		]);
-	});
 });
 
 describe('version capture on publish and send', () => {

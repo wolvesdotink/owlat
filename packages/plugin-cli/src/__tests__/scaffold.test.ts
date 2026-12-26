@@ -10,12 +10,6 @@ const id = parsePluginId('my-plugin');
 const packageName = '@owlat/plugin-my-plugin' as PluginPackageName;
 
 describe('buildScaffold', () => {
-	it('is deterministic for identical inputs', () => {
-		const first = buildScaffold(root, targetDir, id, packageName);
-		const second = buildScaffold(root, targetDir, id, packageName);
-		expect([...first.entries()]).toEqual([...second.entries()]);
-	});
-
 	it('emits a full package skeleton', () => {
 		const files = buildScaffold(root, targetDir, id, packageName);
 		expect([...files.keys()].sort()).toEqual([

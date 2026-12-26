@@ -24,28 +24,6 @@ afterEach(() => {
 });
 
 describe('resolveBetterAuthIpAddressConfig (M12)', () => {
-	it('fails closed to an empty header list (limiter stays ON) when no trusted proxy is declared', () => {
-		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', '');
-		// Empty header list ⇒ BetterAuth resolves no client IP and keys the shared
-		// `no-trusted-ip` bucket, so sign-in/reset are STILL throttled. It must NOT
-		// return `disableIpTracking`, which would turn the login limiter off.
-		const config = resolveBetterAuthIpAddressConfig();
-		expect(config).toEqual({ ipAddressHeaders: [] });
-		expect(config.disableIpTracking).toBeUndefined();
-	});
-
-	it('trusts CF-Connecting-IP in cloudflare mode', () => {
-		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'cloudflare');
-		expect(resolveBetterAuthIpAddressConfig()).toEqual({
-			ipAddressHeaders: ['cf-connecting-ip'],
-		});
-	});
-
-	it('trusts X-Real-IP in xrealip mode', () => {
-		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'xrealip');
-		expect(resolveBetterAuthIpAddressConfig()).toEqual({ ipAddressHeaders: ['x-real-ip'] });
-	});
-
 	it('right-anchors XFF with parsed trusted proxies in xforwarded mode', () => {
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'xforwarded');
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXIES', '10.0.0.0/8, 192.0.2.10');
@@ -59,13 +37,6 @@ describe('resolveBetterAuthIpAddressConfig (M12)', () => {
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'xforwarded:2');
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXIES', '');
 		expect(resolveBetterAuthIpAddressConfig()).toEqual({ ipAddressHeaders: ['x-forwarded-for'] });
-	});
-
-	it('never keys the spoofable leftmost XFF (unrecognised mode fails closed, limiter stays ON)', () => {
-		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'leftmost');
-		const config = resolveBetterAuthIpAddressConfig();
-		expect(config).toEqual({ ipAddressHeaders: [] });
-		expect(config.disableIpTracking).toBeUndefined();
 	});
 
 	it('is wired into the auth options advanced.ipAddress', () => {

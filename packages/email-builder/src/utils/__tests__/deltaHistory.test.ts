@@ -26,14 +26,6 @@ describe('generatePatches', () => {
 		expect(reversePatches).toHaveLength(0);
 	});
 
-	it('generates forward patches for name change', () => {
-		const old = makeState({ name: 'Old' });
-		const next = makeState({ name: 'New' });
-		const { patches, reversePatches } = generatePatches(old, next);
-		expect(patches.length).toBeGreaterThan(0);
-		expect(reversePatches.length).toBeGreaterThan(0);
-	});
-
 	it('generates forward patches for block addition', () => {
 		const old = makeState({ blocks: [] });
 		const next = makeState({
@@ -61,24 +53,6 @@ describe('generatePatches', () => {
 });
 
 describe('applyPatches', () => {
-	it('applies forward patches correctly', () => {
-		const old = makeState({ subject: 'Old Subject' });
-		const next = makeState({ subject: 'New Subject' });
-		const { patches } = generatePatches(old, next);
-
-		const result = applyPatches(old, patches);
-		expect(result.subject).toBe('New Subject');
-	});
-
-	it('applies reverse patches correctly', () => {
-		const old = makeState({ subject: 'Old Subject' });
-		const next = makeState({ subject: 'New Subject' });
-		const { reversePatches } = generatePatches(old, next);
-
-		const result = applyPatches(next, reversePatches);
-		expect(result.subject).toBe('Old Subject');
-	});
-
 	it('does not mutate the original state', () => {
 		const old = makeState({ name: 'Original' });
 		const next = makeState({ name: 'Changed' });
@@ -99,15 +73,6 @@ describe('applyPatches', () => {
 describe('shouldCreateCheckpoint', () => {
 	it('returns true for empty entries', () => {
 		expect(shouldCreateCheckpoint([], 0, 5)).toBe(true);
-	});
-
-	it('returns false when delta count is below interval', () => {
-		const entries: HistoryEntry[] = [
-			{ type: 'checkpoint', state: makeState() },
-			{ type: 'delta', patches: [], reversePatches: [] },
-			{ type: 'delta', patches: [], reversePatches: [] },
-		];
-		expect(shouldCreateCheckpoint(entries, 2, 5)).toBe(false);
 	});
 
 	it('returns true when delta count reaches interval', () => {

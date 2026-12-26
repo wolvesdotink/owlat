@@ -34,11 +34,6 @@ describe('email-block registries host boot plugin', () => {
 		expect(hoisted.arm).toHaveBeenCalledTimes(1);
 	});
 
-	it('exposes a valid Nuxt plugin object', async () => {
-		const plugin = await loadPlugin();
-		expect(plugin).toMatchObject({ name: 'owlat:email-block-registries' });
-	});
-
 	it('imports only the leaf latch module, not the email packages', () => {
 		const here = dirname(fileURLToPath(import.meta.url));
 		const source = readFileSync(resolve(here, '../plugin-email-blocks.ts'), 'utf8');

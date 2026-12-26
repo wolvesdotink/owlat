@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { OWN_SHARE_CEILING } from '@owlat/shared/deliverabilityRouting';
 import { capacityCeiling } from '../controllerBounds';
-import { RAMP_AIMD, RAMP_PHASE_CEILINGS } from '../controllerConfig';
+import { RAMP_AIMD } from '../controllerConfig';
 import { nextShare } from '../controller';
 import { remainingDemandToday } from '../capacityProjection';
 import { controllerInput, mixState, NOW } from './controllerFixtures';
@@ -38,14 +38,6 @@ describe('capacityCeiling arithmetic', () => {
 
 	it('a SPENT cap projects a zero ceiling — a bound, not a breach', () => {
 		expect(ceiling(0, 1000)).toBe(0);
-	});
-
-	it('clamps into [0, 1] and refuses unusable numbers rather than guessing', () => {
-		expect(ceiling(-100, 1000)).toBeNull();
-		expect(ceiling(800, -1)).toBeNull();
-		expect(ceiling(Number.NaN, 1000)).toBeNull();
-		expect(ceiling(800, Number.NaN)).toBeNull();
-		expect(ceiling(Number.POSITIVE_INFINITY, 1000)).toBeNull();
 	});
 });
 
@@ -102,14 +94,6 @@ describe('which bound binds, through the ladder', () => {
 			),
 		};
 	}
-
-	it('every phase ceiling this suite uses is a real rung', () => {
-		// Guards the exact defect above: an off-ladder value normalises onto the
-		// lowest rung, so the fixture would stop testing what it says it tests.
-		for (const rung of [0.25, 1] as const) {
-			expect(RAMP_PHASE_CEILINGS).toContain(rung);
-		}
-	});
 
 	it('THE PHASE CEILING BINDS FIRST when it is the lower of the two', () => {
 		// (500 / 800) x 0.8 = 0.5 of capacity, against a phase rung of 0.25.

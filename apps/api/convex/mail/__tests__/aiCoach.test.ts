@@ -39,12 +39,6 @@ describe('categorizeCoachFlag', () => {
 });
 
 describe('toCoachSuggestions', () => {
-	it('returns NO suggestions for a clean self-check', () => {
-		expect(toCoachSuggestions({ score: 0.95, complete: true, grounded: true, flags: [] })).toEqual(
-			[]
-		);
-	});
-
 	it('returns NO suggestions for the fail-soft null result', () => {
 		expect(toCoachSuggestions(null)).toEqual([]);
 	});

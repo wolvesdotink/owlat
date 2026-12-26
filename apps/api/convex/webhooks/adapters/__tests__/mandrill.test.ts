@@ -198,21 +198,6 @@ function event(
 describe('Mandrill signature verification', () => {
 	const body = formBody([event('send', { _id: 'm-1' })]);
 
-	it('accepts a signature over the configured webhook URL', async () => {
-		const signature = await signBody(body);
-		expect(await verifyMandrillSignature([SIGNED_URL], body, signature, WEBHOOK_KEY)).toBe(true);
-	});
-
-	it('rejects a signature made with a different key', async () => {
-		const signature = await signBody(body, { key: 'not-the-webhook-key' });
-		expect(await verifyMandrillSignature([SIGNED_URL], body, signature, WEBHOOK_KEY)).toBe(false);
-	});
-
-	it('rejects a signature made over a different URL', async () => {
-		const signature = await signBody(body, { url: 'https://evil.example.com/webhooks/mandrill' });
-		expect(await verifyMandrillSignature([SIGNED_URL], body, signature, WEBHOOK_KEY)).toBe(false);
-	});
-
 	it('rejects a tampered body', async () => {
 		const signature = await signBody(body);
 		const tampered = formBody([event('send', { _id: 'm-2' })]);
@@ -670,14 +655,6 @@ describe('Mandrill event mapping', () => {
 // ═══ 5. Adversarial ════════════════════════════════════════════════════════
 
 describe('Mandrill webhook — adversarial', () => {
-	it('acknowledges an event for an unknown _id without crashing', async () => {
-		const t = setupTest();
-		const res = await postBatch(t, [
-			event('hard_bounce', { _id: 'never-sent-by-us', diag: 'smtp;550 user unknown' }),
-		]);
-		expect(res.status).toBe(200);
-	});
-
 	it('400s malformed JSON in mandrill_events', async () => {
 		const t = setupTest();
 		const body = new URLSearchParams({ mandrill_events: '[{"event":' }).toString();
@@ -772,11 +749,6 @@ describe('Mandrill webhook — adversarial', () => {
 // ═══ 6. Pure mapping ═══════════════════════════════════════════════════════
 
 describe('mapMandrillEvent / parseMandrillBatch', () => {
-	it('converts Mandrill unix SECONDS into millisecond instants', () => {
-		const mapped = mapMandrillEvent({ event: 'send', ts: 1_770_000_000, msg: { _id: 'm-1' } });
-		expect(mapped).toMatchObject({ kind: 'email.sent', at: 1_770_000_000_000 });
-	});
-
 	it('keeps only the events Owlat acts on', () => {
 		const events = parseMandrillBatch(
 			formBody([

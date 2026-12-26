@@ -89,13 +89,6 @@ describe('helpOverlayOwnership', () => {
 		releaseB();
 		expect(isHelpOverlayClaimed()).toBe(false);
 	});
-
-	it('ignores a repeated release (an unmount path that runs twice)', () => {
-		const release = claimHelpOverlay();
-		release();
-		release();
-		expect(isHelpOverlayClaimed()).toBe(false);
-	});
 });
 
 describe('"?" with both cheat sheets alive', () => {

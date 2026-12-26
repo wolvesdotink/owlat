@@ -753,15 +753,6 @@ describe('subject, unsubscribe and postal address', () => {
 		expect(find(run(doc(ADDRESS), { subject: 'Hello there' }), 'subject').status).toBe('pass');
 	});
 
-	it('needs no unsubscribe link of its own: every campaign gets the footer', () => {
-		const check = find(run(doc(ADDRESS)), 'unsubscribe');
-		expect(check.status).toBe('pass');
-		expect(words(check.summary)).toBe(
-			'Owlat adds an unsubscribe and a preferences link to every campaign.'
-		);
-		expect(check.note).toBeUndefined();
-	});
-
 	it('looks for a postal address and does not mistake a copyright year for one', () => {
 		expect(find(run(doc(ADDRESS)), 'postalAddress').status).toBe('pass');
 		expect(

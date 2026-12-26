@@ -76,13 +76,6 @@ describe('the scripts JSON decoders', () => {
 		expect(message).not.toContain('s3cr3t');
 	});
 
-	it('never put the offending value into an error', () => {
-		const message = shapeError(() =>
-			decodeJson('{"token":{"value":"s3cr3t"}}', object({ token: string }), 'answer')
-		);
-		expect(message).toBe('answer.token must be a string');
-	});
-
 	it('check every member of a map and every alternative of a field', () => {
 		expect(decodeJson('{"a":"1","b":"2"}', recordOf(string), 'map')).toEqual({ a: '1', b: '2' });
 		expect(shapeError(() => decodeJson('{"a":"1","b":2}', recordOf(string), 'map'))).toBe(

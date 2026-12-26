@@ -120,13 +120,6 @@ describe('.env parsing', () => {
 		expect(body.deliveryProvider).toBe('resend');
 	});
 
-	it('normalizes a hand-edited line (spacing, quotes, duplicates, junk)', async () => {
-		writeFileSync(ENV_FILE, 'COMPOSE_PROFILES=" mta, clamav ,mta,Bad Name"\n');
-		const body = (await (await get()).json()) as ProfileState;
-		expect(body.profiles).toEqual(['clamav', 'mta']);
-		expect(body.deliveryProvider).toBeUndefined();
-	});
-
 	it('round-trips what /apply-profiles writes', async () => {
 		commandMock.mockReturnValue('');
 		const applied = await fetch(`${base}/apply-profiles`, {

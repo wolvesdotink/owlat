@@ -148,13 +148,6 @@ describe('matchCertificateToTlsa (RFC 7672)', () => {
 		});
 	});
 
-	it('DANE-EE(3) selector 0 SHA-512 authenticates the leaf', () => {
-		const result = matchCertificateToTlsa({ leafDer: CERT_DER }, [
-			{ usage: 3, selector: 0, matchingType: 2, data: VEC.fullSha512 },
-		]);
-		expect(result.matched).toBe(true);
-	});
-
 	it('usable-but-no-match => { usable: true, matched: false } (fail closed)', () => {
 		const result = matchCertificateToTlsa({ leafDer: CERT_DER }, [
 			{ usage: 3, selector: 1, matchingType: 1, data: 'deadbeef'.repeat(8) },

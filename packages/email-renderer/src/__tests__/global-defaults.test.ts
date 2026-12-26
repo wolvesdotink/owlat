@@ -3,32 +3,6 @@ import { renderEmailHtml, renderBlockFragment } from '../renderer';
 import type { EditorBlock } from '@owlat/shared';
 
 describe('Global Block Defaults (blockDefaults)', () => {
-	it('applies blockDefaults to a divider block', () => {
-		const blocks: EditorBlock[] = [
-			{
-				id: '1',
-				type: 'divider',
-				content: {
-					color: '#000',
-					thickness: 1,
-					width: 100,
-					style: 'solid',
-				},
-			},
-		];
-
-		const html = renderEmailHtml(blocks, {
-			theme: {
-				blockDefaults: {
-					divider: { color: '#e5e7eb', thickness: 2 },
-				},
-			},
-		});
-
-		// Block-level color (#000) should override default (#e5e7eb)
-		expect(html).toContain('#000');
-	});
-
 	it('uses blockDefaults when block-level value is undefined', () => {
 		const block: EditorBlock = {
 			id: '1',

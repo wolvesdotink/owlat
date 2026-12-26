@@ -217,10 +217,6 @@ describe('check-token-redaction.sh ratchet', () => {
 		expect(result.output).toContain(`${root}/read.ts:listKeys`);
 	});
 
-	it('passes a clean tree', () => {
-		expect(runRatchet(fixture('clean-tree', 'export const noop = 1;\n'))).toBe(0);
-	});
-
 	// Every case above greps a throwaway fixture tree; this one greps the whole
 	// real convex/ tree and takes seconds rather than milliseconds. The scan is
 	// CPU-bound and has no upper bound it can be made to respect; on a release

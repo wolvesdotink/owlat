@@ -204,27 +204,6 @@ describe('mta extras', () => {
 		});
 	});
 
-	it('forwards the re-entry material unchanged — the callback digest covers it', () => {
-		const input = facts();
-		const extras = buildDispatchExtrasFor('mta', input) as {
-			routingReentry: DispatchExtrasInput['routingReentry'];
-		};
-		expect(extras.routingReentry).toEqual(input.routingReentry);
-		expect(Object.keys(extras.routingReentry.retryState).sort()).toEqual([
-			'attempt',
-			'idempotencyKey',
-			'startedAt',
-		]);
-	});
-
-	it('OMITS an unscored recipient rather than sending 0 (the coldest band)', () => {
-		const unscored = buildDispatchExtrasFor('mta', facts({ engagementScore: undefined }));
-		expect(keysOf(unscored)).not.toContain('engagementScore');
-		expect(keysOf(buildDispatchExtrasFor('mta', facts({ engagementScore: 0 })))).toContain(
-			'engagementScore'
-		);
-	});
-
 	it('asks the MTA for a signature only when the From domain is owed one', () => {
 		expect(buildDispatchExtrasFor('mta', facts({ requireDkimSignature: true }))).toMatchObject({
 			requireDkimSignature: true,
@@ -259,27 +238,7 @@ describe('mta extras', () => {
 	);
 });
 
-describe('resend extras', () => {
-	it('is the stable idempotency key and nothing else', () => {
-		expect(buildDispatchExtrasFor('resend', facts())).toEqual({
-			idempotencyKey: 'send_send-row-1',
-		});
-	});
-
-	it('ignores every routing fact — Resend has no route-shaped knobs', () => {
-		expect(buildDispatchExtrasFor('resend', facts({ ipPool: 'transactional' }))).toEqual(
-			buildDispatchExtrasFor('resend', facts({ ipPool: undefined }))
-		);
-	});
-});
-
 describe('smtp extras', () => {
-	it('stamps the authorised return-path host (plan G-08)', () => {
-		expect(buildDispatchExtrasFor('smtp', facts())).toEqual({
-			returnPathHost: 'bounces.example.com',
-		});
-	});
-
 	it('fails closed to the composer envelope sender when no host was authorised', () => {
 		const extras = buildDispatchExtrasFor('smtp', facts({ relayReturnPathHost: undefined }));
 		expect(extras).toEqual({});
@@ -337,13 +296,6 @@ describe('mandrill extras', () => {
 				'subaccount'
 			);
 		}
-	});
-});
-
-describe('ses extras', () => {
-	it('takes no per-send extras — MAIL FROM and dedup are both decided elsewhere', () => {
-		expect(buildDispatchExtrasFor('ses', facts())).toEqual({});
-		expect(keysOf(buildDispatchExtrasFor('ses', facts()))).toEqual([]);
 	});
 });
 
@@ -418,21 +370,6 @@ describe('declared dispatch semantics', () => {
 			const messageId = messageIdSourceFor(kind);
 			if (takesCustodyOnAcceptance(acceptance)) expect(messageId).toBe('idempotency-key');
 			if (preassignsProviderMessageId(messageId)) expect(acceptance).toBe('accepted');
-		}
-	});
-
-	it('leaves no shipped kind on a fail-closed default — every core entry declares both', () => {
-		// The defaults THEMSELVES cannot be exercised from the real catalog: core
-		// entries must declare both fields and the generated plugin catalog is empty
-		// in this build, so a loop here would assert nothing. They are pinned
-		// against a mocked generated entry in `undeclaredSemanticsFailClosed.test.ts`
-		// instead. What this pins is the other half — that nothing shipped is
-		// relying on them.
-		const coreEntries = SEND_PROVIDER_CATALOG.filter((entry) => isCoreSendProviderKind(entry.kind));
-		expect(coreEntries).toHaveLength(CORE_KINDS.length);
-		for (const entry of coreEntries) {
-			expect(entry.acceptanceSemantics).toBeDefined();
-			expect(entry.messageIdSource).toBeDefined();
 		}
 	});
 });

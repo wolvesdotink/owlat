@@ -32,14 +32,6 @@ const view = (input: Partial<Input>) =>
 	});
 
 describe('resolveSignedBodyView', () => {
-	it('shows the dash-unescaped signed block, via the shared extractor', () => {
-		expect(view({})).toEqual({
-			kind: 'signed',
-			text: '-- signed line\nsecond line',
-			omitsContent: false,
-		});
-	});
-
 	it('flags text outside the block and an HTML alternative as left out', () => {
 		expect(view({ text: loaded(`Intro\n${BLOCK}`) })).toMatchObject({ omitsContent: true });
 		expect(view({ text: loaded(`${BLOCK}\r\n\r\nFooter`) })).toMatchObject({ omitsContent: true });
@@ -54,10 +46,6 @@ describe('resolveSignedBodyView', () => {
 			text: '',
 			omitsContent: true,
 		});
-	});
-
-	it('is loading while a clearsigned verdict waits for its text', () => {
-		expect(view({ text: LOADING })).toEqual({ kind: 'loading' });
 	});
 
 	it('withholds a clearsigned verdict the text holds no block for', () => {

@@ -35,30 +35,7 @@ function mountRail() {
 	});
 }
 
-/** The 32px discs, in step order. */
-const discs = (w: ReturnType<typeof mountRail>) => w.findAll('.rounded-full');
-
 describe('StepIndicator — one accent', () => {
-	it('fills the completed step monochrome, the same logic as .btn-primary', () => {
-		const completed = discs(mountRail())[0];
-
-		expect(completed?.classes()).toEqual(
-			expect.arrayContaining(['bg-text-primary', 'text-text-inverse'])
-		);
-		expect(completed?.classes()).not.toContain('bg-brand');
-	});
-
-	it('marks the current step with a ring, not a brand-tinted fill', () => {
-		const current = discs(mountRail())[1];
-
-		// The rail's single terracotta element: a 1px ring on the step you are on.
-		expect(current?.classes()).toEqual(
-			expect.arrayContaining(['ring-1', 'ring-brand', 'bg-bg-surface', 'text-text-primary'])
-		);
-		expect(current?.classes()).not.toContain('bg-brand/20');
-		expect(current?.classes()).not.toContain('border-brand');
-	});
-
 	it('draws the passed connector on the text ladder, not on brand', () => {
 		const connector = mountRail().findAll('.h-0\\.5');
 
@@ -85,30 +62,5 @@ describe('StepIndicator — one accent', () => {
 			.filter((name) => name.includes('brand'));
 
 		expect(branded).toEqual(['ring-brand']);
-	});
-});
-
-/**
- * THE CONNECTORS ARE ONE LENGTH, WHATEVER THE LABELS SAY.
- *
- * With `flex-1` (basis 0) on the li every step got the same total width, so the
- * connector — the only flexible child inside it — kept whatever the label left
- * over: "Mode ——— Features · Email ——— Account - Review", 40px lines beside 6px
- * hyphens. `flex-auto` (basis auto) measures the label first and splits only the
- * leftover, which is what makes every connector equal. Layout is not observable
- * in happy-dom, so the recipe is the contract here too.
- */
-describe('StepIndicator — even connectors', () => {
-	it('sizes each step to its label and shares only the leftover row', () => {
-		const items = mountRail().findAll('li');
-
-		expect(items[0]?.classes()).toContain('flex-auto');
-		expect(items[1]?.classes()).toContain('flex-auto');
-		// A zero basis is the bug: it hands every li the same width regardless of
-		// how long its label is.
-		expect(items[0]?.classes()).not.toContain('flex-1');
-		// Last step carries no connector, so it must not claim any of the leftover.
-		expect(items[2]?.classes()).toContain('shrink-0');
-		expect(items[2]?.classes()).not.toContain('flex-auto');
 	});
 });

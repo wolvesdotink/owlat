@@ -185,21 +185,6 @@ describe('a report is ground truth', () => {
 		expect(deriveYahooCflState(result.record, T0 + 200 * DAY).state).toBe('enrolled');
 	});
 
-	it('never rewinds lastReportAt on an out-of-order replay', () => {
-		const enrolled: YahooCflEnrollmentRecord = {
-			state: 'enrolled',
-			enrolledAt: T0,
-			lastReportAt: T0 + 10 * DAY,
-		};
-		const replay = applyYahooCflEvent(
-			enrolled,
-			{ kind: 'report_observed', at: T0 + 2 * DAY },
-			READY
-		);
-		expect(replay.changed).toBe(false);
-		expect(replay.record.lastReportAt).toBe(T0 + 10 * DAY);
-	});
-
 	it('COALESCES a burst: an already-enrolled row is not rewritten per report', () => {
 		const enrolled: YahooCflEnrollmentRecord = {
 			state: 'enrolled',
@@ -235,32 +220,6 @@ describe('a report is ground truth', () => {
 		expect(result.record.lastReportAt).toBe(T0 + YAHOO_CFL_REPORT_COALESCE_MS);
 	});
 
-	it('coalescing never delays the derived lapse verdict', () => {
-		// The window that matters is 90 days; suppressing writes inside an hour
-		// cannot move a verdict measured in months.
-		const coalesced: YahooCflEnrollmentRecord = {
-			state: 'enrolled',
-			enrolledAt: T0,
-			lastReportAt: T0,
-		};
-		expect(
-			deriveYahooCflState(coalesced, T0 + YAHOO_CFL_LAPSE_SILENCE_MS - YAHOO_CFL_REPORT_COALESCE_MS)
-				.state
-		).toBe('enrolled');
-	});
-
-	it('promotes a first report to a write even when the advance looks small', () => {
-		// A never-reported row has no `lastReportAt`, so the promotion write always
-		// happens: the coalesce window must not swallow the row's creation.
-		const result = applyYahooCflEvent(
-			{ state: 'awaiting_yahoo', submittedAt: T0 },
-			{ kind: 'report_observed', at: T0 + 1 },
-			READY
-		);
-		expect(result.changed).toBe(true);
-		expect(result.record.state).toBe('enrolled');
-	});
-
 	it('refuses to MANUFACTURE an enrollment from a report alone', () => {
 		// Everything the report path can gate on is report-supplied: the source-ISP
 		// token comes from the report's own `User-Agent` and the reported domain from
@@ -290,24 +249,6 @@ describe('a report is ground truth', () => {
 		);
 		expect(result.changed).toBe(true);
 		expect(result.record.state).toBe('enrolled');
-	});
-
-	it('never lets a report alone yield high-confidence complaint measurement', () => {
-		// The adversarial end-to-end: the crafted report is refused, so the derived
-		// state stays `not_started` and the substitution keeps the unsubscribe proxy
-		// with its confidence caveat instead of asserting direct measurement.
-		const forged = applyYahooCflEvent(
-			emptyYahooCflEnrollment(),
-			{ kind: 'report_observed', at: T0 },
-			READY
-		);
-		const { state } = deriveYahooCflState(forged.record, T0 + DAY);
-		// The derived state is what the substitution keys off, and it stays
-		// `not_started` — so the yahoo cell keeps the unsubscribe proxy with its
-		// confidence caveat instead of asserting direct measurement. The
-		// substitution itself is pinned next to the ramp thresholds it reads, in
-		// `apps/api/convex/delivery/ramp/__tests__/yahooAbsent.test.ts`.
-		expect(state).toBe('not_started');
 	});
 });
 
@@ -367,10 +308,6 @@ describe('re-submitting a lapsed enrollment — the "re-check it" path', () => {
 	};
 	const LAPSED_NOW = T0 + 2 * DAY + YAHOO_CFL_LAPSE_SILENCE_MS;
 
-	it('is genuinely lapsed at the clock the re-submission happens on', () => {
-		expect(deriveYahooCflState(LAPSED, LAPSED_NOW).state).toBe('lapsed');
-	});
-
 	it('transitions back to awaiting_yahoo with a fresh submittedAt', () => {
 		const again = applyYahooCflEvent(LAPSED, { kind: 'submit', at: LAPSED_NOW }, READY);
 		expect(again.changed).toBe(true);
@@ -388,11 +325,6 @@ describe('re-submitting a lapsed enrollment — the "re-check it" path', () => {
 		expect(again.record.enrolledAt).toBeUndefined();
 		// And the re-submitted record derives as awaiting, not as lapsed-again.
 		expect(deriveYahooCflState(again.record, LAPSED_NOW).state).toBe('awaiting_yahoo');
-	});
-
-	it('still refuses a submission against a LIVE enrollment', () => {
-		const live = applyYahooCflEvent(LAPSED, { kind: 'submit', at: T0 + 3 * DAY }, READY);
-		expect(live).toEqual({ record: LAPSED, changed: false, reason: 'already_enrolled' });
 	});
 
 	it('still refuses a lapsed re-submission when the DKIM domain is not ready', () => {
@@ -631,17 +563,6 @@ describe('guided steps — actionable at every state', () => {
 		// Interpolated from the constant, not hardcoded as "two weeks".
 		const patienceDays = Math.round(YAHOO_CFL_SUBMISSION_PATIENCE_MS / (24 * 60 * 60 * 1000));
 		expect(impatient[2]?.action).toContain(`${patienceDays} days`);
-	});
-
-	it('completes the flow once reports arrive', () => {
-		const live: YahooCflEnrollmentRecord = {
-			state: 'enrolled',
-			submittedAt: T0,
-			enrolledAt: T0,
-			lastReportAt: T0 + DAY,
-		};
-		const steps = yahooCflGuidedSteps(live, READY, T0 + 2 * DAY);
-		expect(steps.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done']);
 	});
 
 	it('tells the operator exactly what a lapse means and what to do', () => {

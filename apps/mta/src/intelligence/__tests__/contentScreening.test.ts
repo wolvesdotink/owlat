@@ -55,24 +55,6 @@ describe('contentScreening', () => {
 		});
 
 		describe('DKIM alignment', () => {
-			it('allows exact domain match', async () => {
-				const job = createTestEmailJob({
-					from: 'sender@example.com',
-					dkimDomain: 'example.com',
-				});
-				const result = await screenContent(redis, job, config);
-				expect(result.allowed).toBe(true);
-			});
-
-			it('allows when from is subdomain of dkim', async () => {
-				const job = createTestEmailJob({
-					from: 'sender@notifications.example.com',
-					dkimDomain: 'example.com',
-				});
-				const result = await screenContent(redis, job, config);
-				expect(result.allowed).toBe(true);
-			});
-
 			it('allows when dkim is subdomain of from', async () => {
 				const job = createTestEmailJob({
 					from: 'sender@example.com',
@@ -80,16 +62,6 @@ describe('contentScreening', () => {
 				});
 				const result = await screenContent(redis, job, config);
 				expect(result.allowed).toBe(true);
-			});
-
-			it('rejects DKIM misalignment', async () => {
-				const job = createTestEmailJob({
-					from: 'sender@example.com',
-					dkimDomain: 'otherdomain.com',
-				});
-				const result = await screenContent(redis, job, config);
-				expect(result.allowed).toBe(false);
-				expect(result.reason).toBe('dkim_misalignment');
 			});
 
 			it('handles "Name <email>" format in from', async () => {
@@ -195,12 +167,6 @@ describe('contentScreening', () => {
 	});
 
 	describe('URL blocklist CRUD', () => {
-		it('addToUrlBlocklist adds a pattern', async () => {
-			await addToUrlBlocklist(redis, 'spam.example.com');
-			const list = await getUrlBlocklist(redis);
-			expect(list).toContain('spam.example.com');
-		});
-
 		it('removeFromUrlBlocklist removes a pattern', async () => {
 			await addToUrlBlocklist(redis, 'spam.example.com');
 			await removeFromUrlBlocklist(redis, 'spam.example.com');

@@ -82,13 +82,6 @@ describe('preferences.shortcuts.update', () => {
 		});
 	});
 
-	it('does not open the mail settings door on that instance', async () => {
-		const t = convexTest(schema, modules);
-		await expect(
-			t.mutation(api.mail.settings.update, { autoAdvance: 'back-to-list' })
-		).rejects.toThrow();
-	});
-
 	it('patches only the keyboard fields of an existing row', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['mail.external']);

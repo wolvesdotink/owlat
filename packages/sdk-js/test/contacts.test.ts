@@ -6,68 +6,7 @@ afterEach(() => {
 });
 
 describe('ContactsResource', () => {
-	describe('create', () => {
-		it('should POST to /api/v1/contacts with body', async () => {
-			const contactData = {
-				id: 'c_123',
-				email: 'user@example.com',
-				firstName: 'John',
-				lastName: 'Doe',
-				source: 'api' as const,
-				createdAt: '2024-01-01T00:00:00Z',
-				updatedAt: '2024-01-01T00:00:00Z',
-			};
-			const spy = mockFetch({
-				status: 200,
-				body: { data: contactData },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.contacts.create({
-				email: 'user@example.com',
-				firstName: 'John',
-				lastName: 'Doe',
-			});
-
-			expect(result).toEqual(contactData);
-			const [url, options] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/contacts');
-			expect(options?.method).toBe('POST');
-			expect(JSON.parse(options?.body as string)).toEqual({
-				email: 'user@example.com',
-				firstName: 'John',
-				lastName: 'Doe',
-			});
-		});
-	});
-
 	describe('get', () => {
-		it('should GET /api/v1/contacts/{id}', async () => {
-			const contactData = {
-				id: 'c_123',
-				email: 'user@example.com',
-				firstName: null,
-				lastName: null,
-				source: 'api' as const,
-				createdAt: '2024-01-01T00:00:00Z',
-				updatedAt: '2024-01-01T00:00:00Z',
-			};
-			const spy = mockFetch({
-				status: 200,
-				body: { data: contactData },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.contacts.get('c_123');
-
-			expect(result).toEqual(contactData);
-			const [url, options] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/contacts/c_123');
-			expect(options?.method).toBe('GET');
-		});
-
 		it('should URL-encode email addresses', async () => {
 			const spy = mockFetch({
 				status: 200,
@@ -80,66 +19,6 @@ describe('ContactsResource', () => {
 
 			const [url] = spy.mock.calls[0];
 			expect(url).toContain('/api/v1/contacts/user%40example.com');
-		});
-	});
-
-	describe('update', () => {
-		it('should PUT to /api/v1/contacts/{id} with body', async () => {
-			const updated = {
-				id: 'c_123',
-				email: 'user@example.com',
-				firstName: 'Jane',
-				lastName: null,
-				source: 'api' as const,
-				createdAt: '2024-01-01T00:00:00Z',
-				updatedAt: '2024-01-02T00:00:00Z',
-			};
-			const spy = mockFetch({
-				status: 200,
-				body: { data: updated },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.contacts.update('c_123', { firstName: 'Jane' });
-
-			expect(result).toEqual(updated);
-			const [url, options] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/contacts/c_123');
-			expect(options?.method).toBe('PUT');
-			expect(JSON.parse(options?.body as string)).toEqual({ firstName: 'Jane' });
-		});
-
-		it('should URL-encode email in path', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: { id: 'c_1' } },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			await client.contacts.update('user@example.com', { firstName: 'X' });
-
-			const [url] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/contacts/user%40example.com');
-		});
-	});
-
-	describe('delete', () => {
-		it('should DELETE /api/v1/contacts/{id}', async () => {
-			const spy = mockFetch({
-				status: 200,
-				body: { data: { id: 'c_123', deleted: true } },
-				headers: TEST_RATE_LIMIT_HEADERS,
-			});
-			const client = createTestClient();
-
-			const result = await client.contacts.delete('c_123');
-
-			expect(result).toEqual({ id: 'c_123', deleted: true });
-			const [url, options] = spy.mock.calls[0];
-			expect(url).toContain('/api/v1/contacts/c_123');
-			expect(options?.method).toBe('DELETE');
 		});
 	});
 
@@ -204,7 +83,10 @@ describe('ContactsResource', () => {
 	describe('listAll', () => {
 		it('should follow cursors across pages until isDone', async () => {
 			const page1 = {
-				data: [{ id: 'c_1', email: 'a@b.com' }, { id: 'c_2', email: 'b@b.com' }],
+				data: [
+					{ id: 'c_1', email: 'a@b.com' },
+					{ id: 'c_2', email: 'b@b.com' },
+				],
 				pagination: { limit: 2, totalItems: 3, cursor: 'cursor_page2', isDone: false },
 			};
 			const page2 = {

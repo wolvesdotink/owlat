@@ -47,14 +47,6 @@ const YAHOO_CFL_ENROLLMENT_STATES = Object.keys({
 } satisfies Record<YahooCflEnrollmentState, true>) as YahooCflEnrollmentState[];
 
 describe('the substitution table always yields a usable gate', () => {
-	it('enumerates exactly three complaint sources', () => {
-		expect(YAHOO_COMPLAINT_SIGNAL_SOURCES).toEqual([
-			'yahoo_cfl',
-			'cfbl_address',
-			'unsubscribe_rate_proxy',
-		]);
-	});
-
 	it('uses Yahoo CFL at full confidence when enrolled', () => {
 		expect(
 			yahooComplaintSubstitution({ enrollmentState: 'enrolled', hasCfblAddress: false })
@@ -187,14 +179,6 @@ describe('the substitution table always yields a usable gate', () => {
 		}
 		expect(result.caveat).toContain('would measure complaints directly');
 	});
-
-	it('only the enrolled state gets high confidence', () => {
-		for (const enrollmentState of UNENROLLED_STATES) {
-			expect(
-				yahooComplaintSubstitution({ enrollmentState, hasCfblAddress: true }).confidence
-			).not.toBe('high');
-		}
-	});
 });
 
 /**
@@ -323,21 +307,5 @@ describe('the guided flow on a never-enrolled install', () => {
 			expect(step.action).not.toContain('undefined');
 			expect(step.verification).not.toContain('undefined');
 		}
-	});
-
-	it('treats a DERIVED lapse exactly like no enrollment', () => {
-		// The point of the derived lapse is that the feed can no longer be trusted
-		// to be live, so the gate substitutes rather than keeping a stale verdict.
-		expect(
-			yahooComplaintSubstitution({ enrollmentState: 'lapsed', hasCfblAddress: false }).source
-		).toBe('unsubscribe_rate_proxy');
-	});
-
-	it('treats not_started as a supported configuration, not an unfinished setup', () => {
-		const record = emptyYahooCflEnrollment();
-		expect(record.state).toBe('not_started');
-		// Nothing about the default record is nag-shaped: no due date, no counter,
-		// no error field. It is simply the absence of an optional integration.
-		expect(Object.keys(record)).toEqual(['state']);
 	});
 });

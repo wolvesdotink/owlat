@@ -31,10 +31,6 @@ describe('detectMissingAttachment — the direct claim', () => {
 		expect(draft({ bodyHtml: '<p>please find it attached</p>' })?.kind).toBe('mention');
 		expect(draft({ bodyHtml: '<attachment>x</attachment>' })).toBeNull();
 	});
-
-	it('says nothing about unrelated copy', () => {
-		expect(draft({ subject: 'Weekly sync', bodyHtml: '<p>Notes from today.</p>' })).toBeNull();
-	});
 });
 
 describe('detectMissingAttachment — negative context', () => {

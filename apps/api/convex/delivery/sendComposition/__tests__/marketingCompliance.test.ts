@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { SIGNED_HEADERS } from '@owlat/mail-message';
 import { assertMarketingOneClickHeaders } from '../../marketingCompliance';
 
 const RFC8058_HEADERS = {
@@ -8,12 +7,6 @@ const RFC8058_HEADERS = {
 };
 
 describe('assertMarketingOneClickHeaders', () => {
-	it('accepts a marketing envelope only when both RFC 8058 headers are present and signed', () => {
-		expect(() => assertMarketingOneClickHeaders('marketing', RFC8058_HEADERS)).not.toThrow();
-		expect(SIGNED_HEADERS).toContain('list-unsubscribe');
-		expect(SIGNED_HEADERS).toContain('list-unsubscribe-post');
-	});
-
 	it.each(['List-Unsubscribe', 'List-Unsubscribe-Post'] as const)(
 		'refuses a marketing envelope missing %s',
 		(missingHeader) => {

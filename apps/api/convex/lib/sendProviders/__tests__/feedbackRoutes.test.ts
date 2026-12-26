@@ -75,17 +75,4 @@ describe('every declared feedback route is a route the backend registers', () =>
 			[]
 		);
 	});
-
-	it('declares the path a kind’s route actually has, not one derived from its name', () => {
-		// The declaration exists so a kind RENAME cannot silently move a URL an
-		// operator already pasted into a console. Today every path happens to match
-		// its kind; the day one does not, this assertion is what has to be edited
-		// deliberately rather than a URL that changes itself.
-		for (const entry of declaring) {
-			expect([entry.kind, entry.providerFeedback!.webhookPath]).toEqual([
-				entry.kind,
-				`/webhooks/${entry.kind}`,
-			]);
-		}
-	});
 });

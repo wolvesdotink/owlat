@@ -49,21 +49,6 @@ async function seedMetric(t: ReturnType<typeof convexTest>, windowStart: number)
 }
 
 describe('sweepAgentMetrics', () => {
-	it('deletes rollup points past the 7-day window and keeps fresher ones', async () => {
-		const t = convexTest(schema, modules);
-		const now = Date.now();
-		const eightDaysAgo = now - 8 * DAY_MS;
-
-		await seedMetric(t, eightDaysAgo);
-		await seedMetric(t, now - 60000);
-
-		await t.mutation(internal.maintenance.retention.sweepAgentMetrics, {});
-
-		const metrics = await t.run(async (ctx) => await ctx.db.query('agentMetrics').collect());
-		expect(metrics).toHaveLength(1);
-		expect(metrics[0]!.windowStart).toBeGreaterThan(eightDaysAgo);
-	});
-
 	it('is bounded per tick and resumes until the backlog drains', async () => {
 		// Fake timers must be installed BEFORE the first mutation so the
 		// scheduler sees the fake clock (see inboundRetention.test.ts).

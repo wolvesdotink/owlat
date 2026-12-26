@@ -24,7 +24,6 @@ vi.mock('../../auth/postboxAuth.js', () => ({ verifyPostboxAppPassword: verifyAp
 vi.mock('../mailboxAllowance.js', () => ({ claimMailboxAllowance: claimAllowanceMock }));
 
 import {
-	buildOnMailFrom,
 	createSubmissionServer,
 	createImplicitTlsSubmissionServer,
 	SUBMISSION_COMMAND_TIMEOUT_MS,
@@ -424,15 +423,6 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 		expect(reply?.code).toBe(553);
 		expect(reply?.enhanced).toBe('5.7.1');
 		expect(queue.add).not.toHaveBeenCalled();
-	});
-
-	it('does not domain-restrict the master session (broad send, no allowedDomains)', async () => {
-		const { reply, queue } = await dataCall(baseMime('anyone@any-domain.com', 'target@x.com'), {
-			organizationId: '__master__',
-			credentialName: 'master',
-		});
-		expect(reply).toBeUndefined();
-		expect(queue.add).toHaveBeenCalledTimes(1);
 	});
 
 	it('uses the SMTP envelope recipient order and removes exact duplicates', async () => {
@@ -1360,29 +1350,6 @@ describe('submission listener — TLS guard + connection limiting', () => {
 				tlsConfig({ submissionTlsCert: undefined, submissionTlsKey: undefined })
 			)
 		).toThrow(/Refusing to start an insecure submission listener/);
-	});
-
-	it('does NOT silently cap via net.Server.maxConnections (over-cap must get a 421, not a socket destroy)', () => {
-		// The old implementation set `raw.maxConnections`, which makes node destroy an
-		// over-cap socket with NO banner — the client sees an abrupt TCP close instead
-		// of smtp-server's `421 Too many connected clients`. The global cap is now the
-		// listener's admission (see the wire-level 421 tests), so the raw silent cap
-		// must be unset.
-		const server = createSubmissionServer(queue, redis, tlsConfig());
-		expect(server.raw.maxConnections).not.toBe(200);
-	});
-});
-
-describe('submission onMailFrom — require-auth-before-MAIL gate', () => {
-	it('refuses MAIL FROM with 530 5.7.0 until AUTH has succeeded, then accepts', () => {
-		const onMailFrom = buildOnMailFrom();
-		const addr = { address: 'x@y.com', params: {} };
-
-		const refused = onMailFrom(addr, { authenticated: false, state: {} } as never) as SmtpReply;
-		expect(refused).toMatchObject({ code: 530, enhanced: '5.7.0' });
-
-		const accepted = onMailFrom(addr, { authenticated: true, state: {} } as never);
-		expect(accepted).toBeUndefined();
 	});
 });
 

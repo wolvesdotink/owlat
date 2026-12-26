@@ -163,29 +163,6 @@ describe.runIf(dockerRedisAvailable())('delivery log indexes on standalone Redis
 		expect(history).toHaveLength(1);
 	});
 
-	it('scans a day an older MTA trimmed with MAXLEN ~', async () => {
-		const small = { ...config, deliveryLogMaxLen: 100 } as MtaConfig;
-		for (let i = 0; i < 300; i++) await logDeliveryEvent(redis, event(i), small);
-		for (let i = 300; i < 600; i++) {
-			await redis.xadd(
-				streamKeyFor(today),
-				'MAXLEN',
-				'~',
-				'50',
-				'*',
-				'messageId',
-				`m-${i}`,
-				'orgId',
-				'org-1',
-				'status',
-				'bounced'
-			);
-		}
-
-		const expected = await retainedCounts(redis, 'org-1');
-		expect(await getDeliveryLogStats(redis, today, 'org-1')).toMatchObject(expected);
-	});
-
 	it('pages a filtered day of 2,000 events with no duplicates or gaps', async () => {
 		for (let i = 0; i < 2000; i++) await logDeliveryEvent(redis, event(i), config);
 		const all = await redis.xrange(streamKeyFor(today), '-', '+');

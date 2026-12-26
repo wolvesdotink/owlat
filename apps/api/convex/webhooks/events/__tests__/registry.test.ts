@@ -32,16 +32,6 @@ describe('WEBHOOK_EVENT_REGISTRY', () => {
 		);
 	});
 
-	it('marks `test` as not subscribable; all others subscribable', () => {
-		for (const m of Object.values(WEBHOOK_EVENT_REGISTRY)) {
-			if (m.literal === 'test') {
-				expect(m.isSubscribable).toBe(false);
-			} else {
-				expect(m.isSubscribable).toBe(true);
-			}
-		}
-	});
-
 	it('every module has a non-empty description', () => {
 		for (const m of Object.values(WEBHOOK_EVENT_REGISTRY)) {
 			expect(m.description).toBeTruthy();

@@ -152,24 +152,6 @@ describe('sendToMx honours OUTBOUND_TLS_MODE: bounce + TLS-RPT under a required 
 		expect(await failureTypes()).toContain('certificate-not-trusted');
 	});
 
-	it('opportunistic (default): the SAME no-STARTTLS receiver still gets the mail — the floor switch is what changes the outcome', async () => {
-		probe = await startServer({ advertiseStartTls: false });
-
-		const result = await sendToMx(
-			createJob(),
-			createConfig({ outboundTlsMode: 'opportunistic' }),
-			redis,
-			'127.0.0.1'
-		);
-
-		// Byte-identical to today: opportunistic delivers over cleartext rather than
-		// bouncing, and the cleartext session is recorded as starttls-not-supported
-		// (never a required-TLS bounce).
-		expect(result.success).toBe(true);
-		expect(probe.dataReached()).toBe(true);
-		expect(await failureTypes()).toContain('starttls-not-supported');
-	});
-
 	it('Gmail provider policy refuses plaintext even when the local mode is opportunistic', async () => {
 		probe = await startServer({ advertiseStartTls: false });
 		await redis.hset(

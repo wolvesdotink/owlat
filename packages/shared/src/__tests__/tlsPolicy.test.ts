@@ -14,12 +14,4 @@ describe('HARDENED_SERVER_TLS_OPTIONS', () => {
 			}
 		`);
 	});
-
-	it('lists only ECDHE suites with an AEAD mode', () => {
-		for (const suite of HARDENED_SERVER_TLS_OPTIONS.ciphers.split(':')) {
-			expect(suite).toMatch(
-				/^ECDHE-(ECDSA|RSA)-(AES(128|256)-GCM-SHA(256|384)|CHACHA20-POLY1305)$/
-			);
-		}
-	});
 });

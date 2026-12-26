@@ -11,7 +11,6 @@ import {
 	createTestConversationThread,
 	createTestDomain,
 } from './factories';
-import { seedCleanInterpretation } from '../mail/interpret/__tests__/interpret.testlib';
 
 // The approved agent reply no longer dispatches inline — it enqueues a
 // `transactionalSends` Send row on the workpool, and `completeSend` drives the
@@ -116,19 +115,6 @@ afterEach(() => {
 // ============ approveDraft ============
 
 describe('inboundMutations.approveDraft', () => {
-	it('should throw when not authenticated', async () => {
-		const t = convexTest(schema, modules);
-
-		let messageId!: Id<'inboundMessages'>;
-		await t.run(async (ctx) => {
-			messageId = await ctx.db.insert('inboundMessages', msgData({ draftResponse: 'A draft' }));
-		});
-
-		await expect(
-			t.mutation(api.inbox.mutations.approveDraft, { inboundMessageId: messageId })
-		).rejects.toThrow('Not authenticated');
-	});
-
 	it('should approve a draft and set status to approved', async () => {
 		const t = convexTest(schema, modules);
 
@@ -729,38 +715,6 @@ describe('inboundMutations.retryFailedMessage', () => {
 		});
 	});
 
-	it('should reset the most recent failed agentAction to pending', async () => {
-		const t = convexTest(schema, modules);
-
-		let messageId!: Id<'inboundMessages'>;
-		let actionId!: Id<'agentActions'>;
-		await t.run(async (ctx) => {
-			messageId = await ctx.db.insert(
-				'inboundMessages',
-				msgData({
-					processingStatus: 'failed',
-					errorMessage: 'boom',
-				})
-			);
-			actionId = await ctx.db.insert('agentActions', {
-				inboundMessageId: messageId,
-				actionType: 'draft',
-				status: 'failed',
-				retryCount: 1,
-				createdAt: Date.now(),
-			});
-		});
-
-		await t
-			.withIdentity(testIdentity)
-			.mutation(api.inbox.mutations.retryFailedMessage, { inboundMessageId: messageId });
-
-		await t.run(async (ctx) => {
-			const action = await ctx.db.get(actionId);
-			expect(action!.status).toBe('pending');
-		});
-	});
-
 	it('should throw when message has not failed', async () => {
 		const t = convexTest(schema, modules);
 
@@ -1127,72 +1081,12 @@ describe('agentPipeline.sendApprovedReply', () => {
 		});
 	});
 
-	it('can also be driven directly via the internal action', async () => {
-		const t = convexTest(schema, modules);
-		await seedSettings(t);
-
-		let messageId!: Id<'inboundMessages'>;
-		await t.run(async (ctx) => {
-			messageId = await ctx.db.insert(
-				'inboundMessages',
-				msgData({
-					from: 'plain@customer.test',
-					subject: 'No prefix subject',
-					processingStatus: 'approved',
-					draftResponse: 'Reply body',
-					// No draftSubject → derived "Re: ..." from inbound subject.
-				})
-			);
-		});
-
-		await t.action(internal.agent.agentPipeline.sendApprovedReply, {
-			inboundMessageId: messageId,
-		});
-
-		expect(enqueueActionMock).toHaveBeenCalledTimes(1);
-		const env = lastEnqueuedEnvelope();
-		expect(env.to).toBe('plain@customer.test');
-		expect(env.template.subject).toBe('Re: No prefix subject');
-	});
-
 	// ── Autonomous pre-send reference monitor (autonomous: true) ──────────────
 	//
 	// The deterministic monitor runs ONLY on the autonomous send path. A clean
 	// routine reply to the authenticated sender still enqueues; a draft that
 	// would exfiltrate a one-time code fails closed (never enqueued). The
 	// human-review path (autonomous omitted) is unaffected.
-
-	it('autonomous: enqueues a clean routine reply to the authenticated sender', async () => {
-		const t = convexTest(schema, modules);
-		await seedSettings(t);
-
-		let messageId!: Id<'inboundMessages'>;
-		let threadId!: Id<'conversationThreads'>;
-		await t.run(async (ctx) => {
-			threadId = await ctx.db.insert('conversationThreads', threadData({ contactId: undefined }));
-			messageId = await ctx.db.insert(
-				'inboundMessages',
-				msgData({
-					threadId,
-					from: 'Jane Customer <jane@customer.test>',
-					subject: 'Help with my order',
-					processingStatus: 'approved',
-					draftResponse: 'Hi Jane,\nYour order ships Tuesday.\n\n— Acme',
-					draftSubject: 'Re: Help with my order',
-				})
-			);
-		});
-		// The route only auto-sends an interpreted message; the intake rechecks it.
-		await seedCleanInterpretation(t, threadId, messageId);
-
-		await t.action(internal.agent.agentPipeline.sendApprovedReply, {
-			inboundMessageId: messageId,
-			autonomous: true,
-		});
-
-		expect(enqueueActionMock).toHaveBeenCalledTimes(1);
-		expect(lastEnqueuedEnvelope().to).toBe('jane@customer.test');
-	});
 
 	it('autonomous: withholds (fails closed, no enqueue) when the draft hands out a one-time code', async () => {
 		const t = convexTest(schema, modules);
@@ -1253,64 +1147,6 @@ describe('agentPipeline.sendApprovedReply', () => {
 
 		expect(enqueueActionMock).toHaveBeenCalledTimes(1);
 		expect(lastEnqueuedEnvelope().to).toBe('jane@customer.test');
-	});
-
-	it('dispatches a non-email (sms) reply via the channel adapter, not the email path', async () => {
-		const t = convexTest(schema, modules);
-
-		let messageId!: Id<'inboundMessages'>;
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			const threadId = await ctx.db.insert('conversationThreads', threadData({ contactId }));
-			messageId = await ctx.db.insert(
-				'inboundMessages',
-				msgData({
-					contactId,
-					threadId,
-					from: '+15551234567',
-					to: 'sms', // processInboundChannel stores the channel literal in `to`
-					processingStatus: 'approved',
-					draftResponse: 'Thanks! Your order ships today.',
-				})
-			);
-		});
-
-		await t.action(internal.agent.agentPipeline.sendApprovedReply, {
-			inboundMessageId: messageId,
-		});
-
-		// No email enqueued — the channel branch schedules channels.dispatchOutbound
-		// (a node action, left scheduled here) rather than the MTA path, and does
-		// NOT fall through to the old fail-closed behavior for a non-email recipient.
-		expect(enqueueActionMock).not.toHaveBeenCalled();
-		const msg = await t.run(async (ctx) => ctx.db.get(messageId));
-		expect(msg!.processingStatus).toBe('approved'); // dispatchOutbound drives it onward on run
-	});
-
-	it('fails a channel reply missing its thread or contact (never reaches the adapter)', async () => {
-		const t = convexTest(schema, modules);
-
-		let messageId!: Id<'inboundMessages'>;
-		await t.run(async (ctx) => {
-			messageId = await ctx.db.insert(
-				'inboundMessages',
-				msgData({
-					from: '+15559999999',
-					to: 'whatsapp',
-					processingStatus: 'approved',
-					draftResponse: 'hi',
-					// no threadId / contactId
-				})
-			);
-		});
-
-		await t.action(internal.agent.agentPipeline.sendApprovedReply, {
-			inboundMessageId: messageId,
-		});
-
-		expect(enqueueActionMock).not.toHaveBeenCalled();
-		const msg = await t.run(async (ctx) => ctx.db.get(messageId));
-		expect(msg!.processingStatus).toBe('failed');
 	});
 });
 

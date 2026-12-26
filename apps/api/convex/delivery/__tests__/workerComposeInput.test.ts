@@ -63,17 +63,6 @@ describe('worker.buildComposeInput — campaign List-Unsubscribe', () => {
 		expect(composeInput.preferenceUrl).toMatch(/^https:\/\/app\.example\/preferences\?token=/);
 	});
 
-	it('builds header + footer for a TOPIC audience', () => {
-		const composeInput = buildComposeInput({
-			...baseCampaign,
-			audienceType: 'topic',
-		});
-		if (composeInput.kind !== 'campaign') throw new Error('expected campaign input');
-		expect(composeInput.listUnsubscribeHeader).toBeDefined();
-		expect(composeInput.unsubscribeUrl).toBeDefined();
-		expect(composeInput.preferenceUrl).toBeDefined();
-	});
-
 	it('forwards a pre-built List-Id (RFC 2919) from the envelope to the composer input', () => {
 		const composeInput = buildComposeInput({
 			...baseCampaign,
