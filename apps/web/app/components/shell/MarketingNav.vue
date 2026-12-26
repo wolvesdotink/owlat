@@ -15,7 +15,7 @@ import {
 } from '@coolicons/vue';
 import { navIcon } from '~/lib/navIcons';
 import { sendingZones } from '~/lib/sidebarContext';
-import { campaignHref } from '~/utils/campaignDestination';
+import { campaignHref } from '@owlat/shared/campaignDestination';
 import { useNow } from '~/composables/useNow';
 
 /**
