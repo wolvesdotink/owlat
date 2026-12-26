@@ -7,12 +7,14 @@ import type {
 	Variable,
 	VariableType,
 } from '../types';
+import { withSentParts } from '../utils/previewSentParts';
 import { fillPreviewVariables } from '../utils/variables';
 import {
 	buildRenderOptions as buildEmailRenderOptions,
 	renderEmailHtml,
 	renderPlainText,
 	renderPlainTextOfEveryBlock,
+	resolveBlockLogic,
 	analyzeEmail,
 	getEmailHealthScore,
 	suggestOptimizations,
@@ -20,8 +22,8 @@ import {
 	diffEmails,
 	plainColor,
 } from '@owlat/email-renderer';
-import { htmlPrintsAddress } from '@owlat/email-renderer/send-footer';
-import { renderFooterSection } from '@owlat/email-renderer/send-section';
+import { footerText, textPrintsAddress } from '@owlat/email-renderer/send-footer';
+import { resolveSendRegions } from '@owlat/shared/sendRegions';
 import type {
 	RenderOptions,
 	TargetClient,
@@ -57,6 +59,10 @@ export interface UsePreviewOptions {
 	showMandatoryUnsubscribeFooter: ComputedRef<boolean>;
 	/** The company name and postal address the footer shows; see `EmailBuilderConfig`. */
 	senderAddress?: Ref<string | undefined> | ComputedRef<string | undefined>;
+	/** Show the "View in browser" line above the email; see `EmailBuilderConfig`. */
+	showViewInBrowser?: Ref<boolean> | ComputedRef<boolean>;
+	/** The author's own text/plain body, which goes out instead of the generated one. */
+	plainTextOverride?: Ref<string | undefined> | ComputedRef<string | undefined>;
 	renderOptions?: Ref<Partial<PreviewRenderOptions>>;
 	/** Available variables (for default preview values via their labels) */
 	variables?: Ref<Variable[]> | ComputedRef<Variable[]>;
@@ -88,6 +94,8 @@ export interface UsePreviewReturn {
 	 * variable substitution, and with no block decided by a preview value.
 	 */
 	plainTextSource: Ref<string>;
+	/** The footer the send adds below the text body; empty when it adds none. */
+	plainTextFooter: ComputedRef<string>;
 	/** The values the preview fills variables with, examples included. */
 	previewValues: ComputedRef<Record<string, string>>;
 	renderWarnings: Ref<string[]>;
@@ -134,6 +142,8 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		variableType,
 		showMandatoryUnsubscribeFooter,
 		senderAddress,
+		showViewInBrowser,
+		plainTextOverride,
 		renderOptions,
 		variables,
 		previewText,
@@ -178,7 +188,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 
 	/** The email's render options, with what the render options panel sets over them. */
 	const buildRenderOptions = (darkMode = false): RenderOptions => {
-		const { lang, preheaderText, ...panel } = renderOptions?.value ?? {};
+		const { lang, preheaderText, fontUrls = [], ...panel } = renderOptions?.value ?? {};
 		return buildEmailRenderOptions(
 			{
 				variableType: variableType.value,
@@ -188,7 +198,16 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 				isLightOnly: undefined,
 			},
 			{ theme: theme.value, assetBaseUrl: assetBaseUrl?.value },
-			{ ...panel, darkMode, variableValues: previewValues.value }
+			{
+				...panel,
+				// Added to the fonts the email loads, which the theme carries: the
+				// renderer takes one list or the other.
+				fontUrls: [...new Set([...theme.value.fontUrls, ...fontUrls])],
+				darkMode,
+				variableValues: previewValues.value,
+				// Decided in `fillVariables`, by the send's own code.
+				sendTimeBlockLogic: true,
+			}
 		);
 	};
 
@@ -196,35 +215,29 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// {{var}} tokens in its output (send-time personalization is a separate
 	// per-recipient backend pass), so the preview fills them here: user-set
 	// Variable Values first, then inline fallbacks, then generated defaults.
+	// Conditions and repeats are resolved in the same pass, as the send does it.
 	const fillVariables = (content: string, output: 'html' | 'text'): string => {
 		const labels: Record<string, string> = {};
 		for (const v of variables?.value ?? []) labels[v.key] = v.label;
-		return fillPreviewVariables(content, {
-			values: previewValues.value,
-			labels,
-			output,
-		});
+		return resolveSendRegions(content, regionValues(), (segment, item) =>
+			fillPreviewVariables(segment, { values: previewValues.value, labels, output, item })
+		);
 	};
 
-	/** The footer the send adds below the finished email, laid out as it does there. */
-	const withFooter = (html: string, opts: RenderOptions): string => {
-		if (!showMandatoryUnsubscribeFooter.value) return html;
-		const address = senderAddress?.value;
-		const footer = renderFooterSection(
-			{
-				width: opts.baseWidth || theme.value.baseWidth,
-				fontFamily: theme.value.fontFamily,
-				backgroundColor: plainColor(theme.value.backgroundColor) ?? '',
-			},
-			{
-				unsubscribeUrl: '#',
-				preferenceUrl: '#',
-				language: opts.lang ?? undefined,
-				senderAddress: htmlPrintsAddress(html, address) ? undefined : address,
+	/** The preview values, which are all text, with the lists that repeats iterate as lists. */
+	const regionValues = (): Record<string, unknown> => {
+		const values: Record<string, unknown> = { ...previewValues.value };
+		for (const { content } of canvasBlocks.value) {
+			const { variable } = content.repeat ?? {};
+			if (!variable || typeof values[variable] !== 'string') continue;
+			try {
+				const list: unknown = JSON.parse(values[variable]);
+				if (Array.isArray(list)) values[variable] = list;
+			} catch {
+				// Not a list, so the Block repeats zero times; the render warns about it.
 			}
-		);
-		const end = html.lastIndexOf('</body>');
-		return html.slice(0, end) + footer + html.slice(end);
+		}
+		return values;
 	};
 
 	// Generate HTML from blocks (synchronous)
@@ -234,9 +247,38 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		opts.onWarning = (msg: string) => warnings.push(msg);
 
 		const html = renderEmailHtml(canvasBlocks.value, opts);
+		// The render leaves repeats to the send, so it says nothing about a list that
+		// is missing, is none or is cut.
+		if (canvasBlocks.value.some(({ content }) => content.repeat)) {
+			resolveBlockLogic(canvasBlocks.value, previewValues.value, opts.onWarning);
+		}
 		renderWarnings.value = warnings;
-		return withFooter(fillVariables(html, 'html'), opts);
+		return withSentParts(fillVariables(html, 'html'), {
+			layout: {
+				width: opts.baseWidth || theme.value.baseWidth,
+				fontFamily: theme.value.fontFamily,
+				backgroundColor: plainColor(theme.value.backgroundColor) ?? '',
+			},
+			language: opts.lang ?? undefined,
+			showViewInBrowser: showViewInBrowser?.value ?? false,
+			showFooter: showMandatoryUnsubscribeFooter.value,
+			senderAddress: senderAddress?.value,
+		});
 	};
+
+	/** The text footer of the body that goes out, which may print the address itself. */
+	const plainTextFooter = computed(() => {
+		if (!showMandatoryUnsubscribeFooter.value) return '';
+		const body = plainTextOverride?.value?.trim() || plainText.value;
+		const address = senderAddress?.value;
+		const site = (assetBaseUrl?.value ?? '').replace(/\/+$/, '');
+		return footerText({
+			unsubscribeUrl: `${site}/unsubscribe`,
+			preferenceUrl: `${site}/preferences`,
+			language: renderOptions?.value?.lang ?? language?.value,
+			senderAddress: textPrintsAddress(body, address) ? undefined : address,
+		});
+	});
 
 	// Generate plain text from blocks. Variables are filled for the preview, but
 	// a caller seeding a manual override wants the raw `{{token}}` body — the
@@ -258,10 +300,11 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 
 	const generatePlainText = (options?: { fillVariables?: boolean }): string => {
 		const raw = renderRawPlainText();
-		return options?.fillVariables === false
-			? renderPlainTextSource(raw)
-			: fillVariables(raw, 'text');
+		return options?.fillVariables === false ? renderPlainTextSource(raw) : fillPlainText(raw);
 	};
+
+	// Trimmed as the send does: a Block left out at either end leaves its blank line.
+	const fillPlainText = (raw: string): string => fillVariables(raw, 'text').trim();
 
 	// Validate the Blocks once per content change. Health scoring validates
 	// with level 'soft'; the level only changes `valid`, never the issue list, so
@@ -361,7 +404,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const regenerate = () => {
 		const rawPlainText = renderRawPlainText();
 		plainTextSource.value = renderPlainTextSource(rawPlainText);
-		plainText.value = fillVariables(rawPlainText, 'text');
+		plainText.value = fillPlainText(rawPlainText);
 		validateContent();
 		renderedDark = previewDarkMode.value;
 		renderHtml();
@@ -419,6 +462,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		isGeneratingHtml,
 		plainText,
 		plainTextSource,
+		plainTextFooter,
 		previewValues,
 		renderWarnings,
 		emailAnalysis,

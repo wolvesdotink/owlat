@@ -380,6 +380,8 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		variableType,
 		showMandatoryUnsubscribeFooter,
 		senderAddress: computed(() => props.config?.senderAddress),
+		showViewInBrowser: computed(() => props.config?.showViewInBrowser ?? false),
+		plainTextOverride: computed(() => props.plainTextOverride),
 		variables: computed(() => props.variables),
 		previewText: computed(() => props.previewText),
 		language: computed(() => props.language),

@@ -28,6 +28,7 @@ const route = useRoute();
 const templateId = useRouteId<'emailTemplates'>();
 const { hasActiveOrganization } = useOrganizationContext();
 const { isFocusMode } = useFocusMode();
+const { isEnabled } = useFeatureFlag();
 const builderFits = useEmailBuilderViewport();
 
 // Fetch template data
@@ -341,6 +342,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 							brand,
 							showMandatoryUnsubscribeFooter: true,
 							senderAddress,
+							showViewInBrowser: isEnabled('campaigns.archive'),
 							showSettings: true,
 						}"
 						:language="template?.defaultLanguage"

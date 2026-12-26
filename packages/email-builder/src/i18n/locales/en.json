@@ -115,6 +115,7 @@
 				"edit": "Edit text",
 				"useGenerated": "Use generated",
 				"body": "Plain text body",
+				"footer": "Added below when the email is sent",
 				"none": "No plain text generated."
 			},
 			"views": {

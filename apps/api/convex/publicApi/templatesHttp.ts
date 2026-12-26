@@ -47,8 +47,12 @@ import {
 const templateIdFromPath = (request: Request, trailing: readonly string[] = []) =>
 	idFromPath(request, 'templates', 'template', trailing);
 
-/** Decode and check a body, or the 400 to answer. */
-async function readWrite(ctx: ActionCtx, request: Request) {
+/**
+ * Decode and check a body, or the 400 to answer. A write to an existing
+ * template (`templateId`) that leaves `isLightOnly` out keeps the stored
+ * choice, so the check renders with that one.
+ */
+async function readWrite(ctx: ActionCtx, request: Request, templateId?: string) {
 	const raw = await readJson(request);
 	if (raw instanceof Response) return { ok: false as const, response: raw };
 	const decoded = decodeRequest(templateRequestSchema, raw);
@@ -59,7 +63,15 @@ async function readWrite(ctx: ActionCtx, request: Request) {
 		};
 	}
 	const body: TemplateInput = decoded.value;
-	const content = prepareContent(body, 'personalization', await loadThemeInAction(ctx));
+	const stored =
+		templateId !== undefined && body.isLightOnly === undefined
+			? await ctx.runQuery(internal.publicApi.templates.getForApi, { templateId })
+			: null;
+	const content = prepareContent(
+		{ ...body, isLightOnly: body.isLightOnly ?? stored?.isLightOnly },
+		'personalization',
+		await loadThemeInAction(ctx)
+	);
 	if (!content.ok) return content;
 	return {
 		ok: true as const,
@@ -157,7 +169,7 @@ export const updateTemplate = createAuthenticatedHandler(
 		if (expectedRevision instanceof Response) return expectedRevision;
 		const whilePublished = whilePublishedParam(request);
 		if (whilePublished instanceof Response) return whilePublished;
-		const write = await readWrite(ctx, request);
+		const write = await readWrite(ctx, request, templateId);
 		if (!write.ok) return write.response;
 		try {
 			const outcome = await ctx.runMutation(internal.publicApi.templates.updateForApi, {

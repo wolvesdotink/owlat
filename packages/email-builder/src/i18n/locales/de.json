@@ -379,6 +379,7 @@
 				"edit": "Text bearbeiten",
 				"useGenerated": "Erzeugten Text verwenden",
 				"body": "Nur-Text-Inhalt",
+				"footer": "Wird beim Senden darunter ergänzt",
 				"none": "Kein Nur-Text erzeugt."
 			},
 			"views": {

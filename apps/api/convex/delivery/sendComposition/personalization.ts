@@ -1,9 +1,8 @@
-import { decodeHtmlEntities } from '@owlat/mail-message/text/htmlToPlainText';
 import { escapeHtml } from '@owlat/shared/html';
 import { matchTemplateVariables } from '@owlat/shared/templateVariables';
 import {
 	hasSendRegions,
-	ownValue,
+	repeatItemTokens,
 	resolveSendRegions,
 	type RepeatItemScope,
 	type SendRegionFill,
@@ -139,14 +138,12 @@ function fillVariables(
 const valueText = (value: unknown): string =>
 	Array.isArray(value) ? JSON.stringify(value) : String(value);
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
- * A segment inside a repeated region: `{{alias.field}}` takes the entry's
- * field (empty when the entry has none) and `{{$index}}` its position from 0,
- * under the same escape policy as every other value. The rest of the segment is
- * personalized as usual. The segment is split around the entry's tokens before
- * anything is filled, so no substituted value is read as a token.
+ * A segment inside a repeated region: the entry's own tokens
+ * (`repeatItemTokens`) are filled under the same escape policy as every other
+ * value, and the rest of the segment is personalized as usual. The segment is
+ * split around the entry's tokens before anything is filled, so no substituted
+ * value is read as a token.
  */
 function personalizeRepeatItem(
 	segment: string,
@@ -154,26 +151,15 @@ function personalizeRepeatItem(
 	variables: Record<string, unknown>,
 	options: { escape: EscapePolicy }
 ): string {
-	// Any field name the request may send, as the preview substitutes them.
-	const itemToken = new RegExp(
-		String.raw`\{\{(?:${escapeRegExp(item.alias)}\.([^{}]+)|\$index)\}\}`,
-		'g'
-	);
 	const write = valueWriter(segment, options);
 	const fill = (start: number, end?: number) =>
 		fillVariables(segment.slice(start, end), start, variables, options, write);
 	let out = '';
 	let last = 0;
-	for (const match of segment.matchAll(itemToken)) {
-		out += fill(last, match.index);
-		// The renderer HTML-escapes text, so a field name such as `a&b` reaches
-		// the HTML as `a&amp;b`.
-		const field =
-			match[1] !== undefined && options.escape === 'html' ? decodeHtmlEntities(match[1]) : match[1];
-		const value = field === undefined ? item.index : ownValue(item.fields, field);
-		const start = match.index;
-		last = start + match[0].length;
-		out += write(value === undefined || value === null ? '' : String(value), { start, end: last });
+	for (const token of repeatItemTokens(segment, item, { html: options.escape === 'html' })) {
+		out += fill(last, token.start);
+		out += write(token.text, token);
+		last = token.end;
 	}
 	return out + fill(last);
 }
