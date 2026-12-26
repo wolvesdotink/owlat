@@ -2,7 +2,8 @@
 /**
  * Toolbar actions for the transactional email editor — the lifecycle cluster
  * that lives in the builder's `#toolbar-actions` slot: the status pill, the
- * share-links popover, the translations jump, and the publish affordance.
+ * share-links popover, the email check, the translations jump, and the publish
+ * affordance.
  *
  * `pending_review` is a first-class state here, not a variant of draft: the
  * content scanner flagged the publish, so the template is NOT sendable until an
@@ -20,6 +21,7 @@ import type { Id } from '@owlat/api/dataModel';
 import {
 	CircleCheckIcon,
 	ClockIcon,
+	ListChecklistIcon,
 	PencilIcon,
 	RocketIcon,
 	RotateLeftIcon,
@@ -48,6 +50,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	/** Publish, or unpublish when already published. */
 	'toggle-publish': [];
+	/** Run the pre-send checks on the canvas. */
+	check: [];
 	/** Open the per-language translation manager for this email. */
 	translations: [];
 }>();
@@ -133,6 +137,17 @@ function onConfirmUnpublish() {
 		}}
 	</span>
 	<ShareLinksPopover :transactional-email-id="emailId" :has-unsaved-changes="hasChanges" />
+	<UiTooltip :text="t('dashboard.send.transactional.detail.edit.checkEmail')">
+		<UiButton variant="outline" size="sm" data-testid="editor-check-email" @click="emit('check')">
+			<template #iconLeft>
+				<ListChecklistIcon class="w-4 h-4" />
+			</template>
+			<!-- Icon-only below 2xl, where the builder toolbar is short of room. -->
+			<span class="max-2xl:sr-only">{{
+				t('dashboard.send.transactional.detail.edit.checkEmail')
+			}}</span>
+		</UiButton>
+	</UiTooltip>
 	<UiTooltip :text="t('dashboard.send.transactional.detail.edit.manageTranslations')">
 		<UiButton variant="outline" size="sm" @click="emit('translations')">
 			<template #iconLeft>

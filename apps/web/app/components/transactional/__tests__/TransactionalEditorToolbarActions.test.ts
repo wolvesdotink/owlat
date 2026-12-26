@@ -168,6 +168,14 @@ describe('TransactionalEditorToolbarActions — publish while dirty', () => {
 	});
 });
 
+describe('TransactionalEditorToolbarActions — email check', () => {
+	it('offers the check for a draft with unsaved changes, as it reads the canvas', async () => {
+		const w = mountToolbar({ hasChanges: true });
+		await publishButton(w, 'Check email').trigger('click');
+		expect(w.emitted('check')).toHaveLength(1);
+	});
+});
+
 describe('TransactionalEditorToolbarActions — awaiting review', () => {
 	it('is focusable and describes why there is nothing to do', async () => {
 		const w = mountToolbar({ hasChanges: false, isPendingReview: true });

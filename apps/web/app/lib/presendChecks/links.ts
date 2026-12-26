@@ -63,18 +63,35 @@ function probeUrl(href: string): string | null {
 	return withoutMergeTags(value);
 }
 
-export function planLinks(links: readonly ScannedLink[]): LinkPlan {
+/**
+ * `href` with the tags of a repeated block's entry (`{{line.url}}`, `{{$index}}`)
+ * written as plain ones, which the send fills in the same place.
+ */
+function withPlainItemTags(href: string, itemAliases: readonly string[]): string {
+	return itemAliases.length === 0
+		? href
+		: href.replace(/\{\{(?:([^{}.]+)\.[^{}]+|\$index)\}\}/g, (tag, alias?: string) =>
+				alias === undefined || itemAliases.includes(alias) ? '{{item}}' : tag
+			);
+}
+
+/** `itemAliases`: the names the email's repeated blocks give their entries. */
+export function planLinks(
+	links: readonly ScannedLink[],
+	itemAliases: readonly string[] = []
+): LinkPlan {
 	const probes = new Map<string, string>();
 	const malformed: LinkPlan['malformed'] = [];
 	let notProbed = 0;
 	for (const link of links) {
-		const reason = malformedReason(link.href);
+		const href = withPlainItemTags(link.href, itemAliases);
+		const reason = malformedReason(href);
 		if (reason) {
 			malformed.push({ href: link.href, reason });
 			continue;
 		}
-		if (!isWeb(link.href.trim())) continue;
-		const url = probeUrl(link.href);
+		if (!isWeb(href.trim())) continue;
+		const url = probeUrl(href);
 		if (!url || url.length > MAX_URL_CHARS) {
 			notProbed++;
 			continue;

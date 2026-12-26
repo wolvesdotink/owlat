@@ -235,6 +235,21 @@ describe('what happens to a picture happens to its email copy', () => {
 		});
 	});
 
+	it('is the file the public API lists, so an image block written through it shows everywhere', async () => {
+		const t = convexTest(schema, modules);
+		const assetId = await seedPicture(t);
+		const list = async () =>
+			(await t.query(internal.publicApi.media.listForApi, { limit: 10, cursor: null })).data;
+		expect(await list()).toMatchObject([
+			{ url: 'https://files.example.com/logo.svg', contentType: 'image/svg+xml', size: 6 },
+		]);
+
+		const copy = await addCopy(t, assetId, await upload(t));
+		expect(await list()).toMatchObject([
+			{ filename: 'logo.svg', url: copy.url, contentType: 'image/png', size: PNG.length },
+		]);
+	});
+
 	it('is the logo the brand kit puts into emails', async () => {
 		const t = convexTest(schema, modules);
 		const { assetId, copy } = await pictureWithCopy(t);

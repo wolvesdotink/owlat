@@ -14777,6 +14777,7 @@
 				"detail": {
 					"edit": {
 						"backToEmails": "Zurück zu den E-Mails",
+						"checkEmail": "E-Mail prüfen",
 						"loadError": "Diese E-Mail konnte nicht geladen werden",
 						"loading": "E-Mail wird geladen...",
 						"manageTranslations": "Übersetzungen verwalten",

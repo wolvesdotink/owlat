@@ -6,14 +6,16 @@
  * `run()` is called and again whenever what it sent changes after that: the
  * HTML, the subject, the sender or the link of the Gmail promotion.
  *
- * Shared by the campaign Review step (which runs it on arrival) and the email
- * editor's "Check email" (which runs it on demand, on the unsaved canvas).
+ * Shared by the campaign Review step (which runs it on arrival) and the "Check
+ * email" of the template and the transactional editor (which run it on demand,
+ * on the unsaved canvas).
  * A newer run always wins over an older one still in flight.
  */
 import { api } from '@owlat/api';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { EditorBlock } from '@owlat/shared';
 import { buildPresendChecks, scanForPresend, summarizePresend } from '~/lib/presendChecks/checks';
+import type { PresendInput } from '~/lib/presendChecks/input';
 import type { PresendRemote } from '~/lib/presendChecks/remote';
 import type { PresendCheck } from '~/lib/presendChecks/types';
 
@@ -21,6 +23,8 @@ export interface PresendSource {
 	html: string;
 	blocks: EditorBlock[];
 	subject: string;
+	/** Set for a transactional email; absent for a campaign or a template. */
+	transactional?: PresendInput['transactional'];
 	/** The From address the send would use, for the content screening. */
 	fromEmail?: string;
 	blockedReason?: string | null;
@@ -72,7 +76,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 
 	const scan = computed(() => {
 		const current = source();
-		return current ? scanForPresend(current.html, current.promotionLink) : null;
+		return current ? scanForPresend(current.html, current.promotionLink, current.blocks) : null;
 	});
 
 	async function run(): Promise<void> {
@@ -140,6 +144,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 			{
 				blocks: current.blocks,
 				subject: current.subject,
+				...(current.transactional ? { transactional: current.transactional } : {}),
 				theme: { ...DEFAULT_EMAIL_THEME, ...emailTheme.value },
 				...(senderAddress.value ? { senderAddress: senderAddress.value } : {}),
 				...(current.blockedReason !== undefined ? { blockedReason: current.blockedReason } : {}),

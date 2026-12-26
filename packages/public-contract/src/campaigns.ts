@@ -122,7 +122,10 @@ export const mediaAssetSchema = z.strictObject({
 	filename: z.string(),
 	contentType: z.string(),
 	size: z.number().int().meta({ description: 'Size in bytes.' }),
-	url: z.string().meta({ description: "The public address an image block's src takes." }),
+	url: z.string().meta({
+		description:
+			"The public address an image block's src takes. For an image that not every mail app shows, such as WebP, this is the PNG or JPEG copy made for emails, once the app has made one. contentType and size describe the same file.",
+	}),
 	alt: z.string().nullable(),
 	createdAt: isoTimestamp,
 });

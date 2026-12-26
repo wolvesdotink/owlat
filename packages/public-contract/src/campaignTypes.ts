@@ -118,7 +118,11 @@ export interface MediaAsset {
 	contentType: string;
 	/** Size in bytes. */
 	size: number;
-	/** The public address an image block's `src` takes. */
+	/**
+	 * The public address an image block's `src` takes. For an image that not every
+	 * mail app shows, such as WebP, this is the PNG or JPEG copy made for emails,
+	 * once the app has made one. `contentType` and `size` describe the same file.
+	 */
 	url: string;
 	/** Description for people who cannot see the image, or `null`. */
 	alt: string | null;

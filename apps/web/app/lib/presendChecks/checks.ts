@@ -7,6 +7,7 @@
  * refusal the send already makes today (`sending`), shown here so the list
  * says everything in one place.
  */
+import type { EditorBlock } from '@owlat/shared';
 import type { LocalizedText } from '~/utils/localizedText';
 import { findBlockIdContaining } from './blockLocator';
 import { darkContrastItems, lightContrastItems } from './contrast';
@@ -16,18 +17,25 @@ import type { PresendInput, PresendScan } from './input';
 import { hasPostalAddress } from './postalAddress';
 import { PRESEND_KEY as KEY, isProblem, probeReason, remoteUnavailable, verdict } from './remote';
 import { scanHtml } from './scanHtml';
-import { estimateDeliveredBytes, sizeVerdict } from './size';
+import { estimateDeliveredBytes, sizeVerdict, transactionalBytes } from './size';
 import { SUBJECT_MAX_CHARS, type PresendCheck, type PresendItem } from './types';
 
-export function scanForPresend(html: string, promotionLink?: string): PresendScan {
+export function scanForPresend(
+	html: string,
+	promotionLink?: string,
+	blocks: readonly EditorBlock[] = []
+): PresendScan {
 	const scanned = scanHtml(html);
+	const itemAliases = blocks.flatMap(({ content }) =>
+		content.repeat ? [content.repeat.itemAlias] : []
+	);
 	return {
 		html: scanned,
 		// First, so that the cap on probed links never drops it.
-		links: planLinks([
-			...(promotionLink ? [{ href: promotionLink, text: '' }] : []),
-			...scanned.links,
-		]),
+		links: planLinks(
+			[...(promotionLink ? [{ href: promotionLink, text: '' }] : []), ...scanned.links],
+			itemAliases
+		),
 		...(promotionLink ? { promotionLink } : {}),
 		...planImages([
 			...scanned.images.map((image) => image.src),
@@ -56,11 +64,17 @@ function sendingCheck(input: PresendInput): PresendCheck | null {
 			};
 }
 
-function sizeCheck(scan: PresendScan): PresendCheck {
+function sizeCheck({ transactional }: PresendInput, scan: PresendScan): PresendCheck {
+	const size = transactional
+		? sizeVerdict(
+				transactionalBytes(scan.html.bytes, transactional.showUnsubscribe),
+				transactional.showUnsubscribe
+			)
+		: sizeVerdict(estimateDeliveredBytes(scan.html));
 	return {
 		id: 'size',
 		category: 'size',
-		...sizeVerdict(estimateDeliveredBytes(scan.html)),
+		...size,
 		items: [],
 	};
 }
@@ -266,7 +280,7 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 	const sending = sendingCheck(input);
 	return [
 		...(sending ? [sending] : []),
-		sizeCheck(scan),
+		sizeCheck(input, scan),
 		linksCheck(input, scan),
 		linkSyntaxCheck(input, scan),
 		imageLoadCheck(input, scan),
@@ -281,8 +295,7 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 			: [contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme))]),
 		screeningCheck(input, scan),
 		subjectCheck(input),
-		unsubscribeCheck(),
-		postalAddressCheck(input, scan),
+		...(input.transactional ? [] : [unsubscribeCheck(), postalAddressCheck(input, scan)]),
 	];
 }
 
