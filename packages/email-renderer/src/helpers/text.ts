@@ -72,6 +72,9 @@ const HAS_SIGN_OR_DIGIT = /\w\P{L}+\w/u;
 /** A narrower word fits on a phone, also in a column of two that takes room from the other. */
 const PHONE_WORD_WIDTH = 240;
 
+/** Shorter words are ordinary ones, even where they do not fit in a narrow column. */
+const LONG_WORD_LENGTH = 20;
+
 /**
  * The styles that let a long address or word in `text` break where it does not
  * fit in `width` pixels or on a phone, or none when `text` holds neither. A
@@ -87,10 +90,12 @@ const PHONE_WORD_WIDTH = 240;
  * Outlook on Windows breaks no word for any of them, so the column grows there.
  */
 export const longWordStyles = (text: string, fontSize: number, width: number): string[] =>
-	(text.replace(/\{\{[^{}]*\}\}/g, '').match(UNBROKEN) ?? []).some(
-		(run) =>
-			(run.length * fontSize) / 2 > Math.min(width, PHONE_WORD_WIDTH) ||
-			(run.length >= 20 && HAS_SIGN_OR_DIGIT.test(run))
-	)
+	(text.replace(/\{\{[^{}]*\}\}/g, '').match(UNBROKEN) ?? []).some((run) => {
+		const runWidth = (run.length * fontSize) / 2;
+		return (
+			runWidth > PHONE_WORD_WIDTH ||
+			(run.length >= LONG_WORD_LENGTH && (runWidth > width || HAS_SIGN_OR_DIGIT.test(run)))
+		);
+	})
 		? ['word-break:break-word', 'word-wrap:anywhere']
 		: [];

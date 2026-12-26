@@ -55,6 +55,7 @@ describe('longWordStyles', () => {
 	it('lets a word break only when it is too wide for its column or most of a phone', () => {
 		expect(breaks('„Datenschutzbestimmungen“, bitte.')).toBe(false);
 		expect(breaks('Datenschutzbestimmungen', 16, 138)).toBe(true);
+		expect(breaks('Registrieren', 16, 90)).toBe(false);
 		expect(breaks('kontakt@example.com')).toBe(false);
 		expect(breaks('kontakt@example.com', 32)).toBe(true);
 		expect(breaks('Donaudampfschifffahrtsgesellschaft')).toBe(true);

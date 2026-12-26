@@ -144,7 +144,7 @@ const CASES: Record<string, LayoutCase> = {
 			columns('A B C D', {
 				columns: [
 					[text('A'), text('Datenschutzbestimmungen')],
-					[text('B'), button({ align: 'center', text: 'Nutzungsbedingungen' })],
+					[text('B'), button({ align: 'center', text: 'Datenschutzbestimmungen' })],
 					[text('C')],
 					[text('D')],
 				],
@@ -154,12 +154,6 @@ const CASES: Record<string, LayoutCase> = {
 		phone: 'A / B / C / D',
 		noCalc: 'A B / C D',
 		noCalcNarrow: 'A B C / D',
-	},
-	// On a phone the word fits only because its column takes room from the other,
-	// so it must not look breakable.
-	'a long word in a column that does not stack': {
-		blocks: [columns('Datenschutzbestimmungen B', { mobileStacking: false })],
-		desktop: 'Datenschutzbestimmungen B',
 	},
 	'plain columns': { blocks: [columns('A B')], desktop: 'A B', phone: 'A / B' },
 	'columns with a gap': {
@@ -408,6 +402,38 @@ const CASES: Record<string, LayoutCase> = {
 		noQueries: 'A',
 	},
 };
+
+/** The number of lines `word` takes. */
+const linesOf = (page: Document, word: string): number => {
+	const texts = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+	while (texts.nextNode()) {
+		if (texts.currentNode.nodeValue !== word) continue;
+		const range = page.createRange();
+		range.selectNodeContents(texts.currentNode);
+		return new Set(Array.from(range.getClientRects(), ({ top }) => top)).size;
+	}
+	throw new Error(`No ${word} in the email`);
+};
+
+describe('columns that do not stack', () => {
+	// On a phone these words fit only because their column takes room from the
+	// others, which it does for a word that cannot break.
+	it.each([
+		['Datenschutzbestimmungen', [text('Datenschutzbestimmungen')], 2],
+		['Benachrichtigungen', [text('Benachrichtigungen')], 3],
+		['Nutzungsbedingungen', [text('Nutzungsbedingungen')], 4],
+		['Registrieren', [button({ align: 'center', text: 'Registrieren' })], 4],
+	])('keep the ordinary word %s whole', async (word, items, count) => {
+		const others = Array.from({ length: count - 1 }, () => [text('B')]);
+		const row = columns('B '.repeat(count).trim(), {
+			mobileStacking: false,
+			columns: [items, ...others],
+		});
+		for (const width of [DESKTOP_WIDTH, PHONE_WIDTH]) {
+			expect(linesOf(await showEmail([row], 'appleMail', width), word), `at ${width}px`).toBe(1);
+		}
+	});
+});
 
 describe('the spacing of a text block', () => {
 	const html =
