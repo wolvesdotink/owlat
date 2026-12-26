@@ -13,7 +13,8 @@ import { handleEmailJob } from './handler.js';
 import type { MtaConfig } from '../config.js';
 import { logger } from '../monitoring/logger.js';
 import { recordWorkerHeartbeat, WORKER_HEARTBEAT_INTERVAL_MS } from '../routes/health.js';
-import { QUEUE_NAMESPACE } from './namespace.js';
+import { MAIL_CLASSES, mailClassOfGroup } from './mailClass.js';
+import { QUEUE_KEY_NAMESPACE, QUEUE_NAMESPACE } from './namespace.js';
 
 /** 30 s · 4ⁿ, capped at 2 h, for a handler error the handler did not expect. */
 const UNEXPECTED_ERROR_BACKOFF: RetryPolicy = { baseMs: 30_000, factor: 4, capMs: 7_200_000 };
@@ -43,16 +44,62 @@ export function unexpectedErrorBackoffMs(attempt: number): number {
 export const MAX_STALLED_COUNT = 3;
 
 /**
+ * How many groups a reserve looks through for one it can start. A group with
+ * more mail stays listed while one of its messages is in delivery, so the limit
+ * has to exceed the slots of all workers together. GroupMQ's 20 does not: with
+ * urgent groups in front, a free slot would never reach the campaign behind them.
+ */
+const RESERVE_SCAN_LIMIT = 500;
+
+/** The email queue: GroupMQ, with worker slots that go to the most urgent mail. */
+class EmailQueue extends Queue<EmailJob> {
+	/**
+	 * A worker that finishes a message takes the next one of the same group, as
+	 * long as there is one. A campaign to more domains than there are slots would
+	 * so keep every slot until a domain is done. When a group of a more urgent
+	 * class waits, the slot goes back instead, and the worker's next reserve takes
+	 * the first group in order.
+	 */
+	override async completeAndReserveNextWithMetadata(
+		...args: Parameters<Queue<EmailJob>['completeAndReserveNextWithMetadata']>
+	): ReturnType<Queue<EmailJob>['completeAndReserveNextWithMetadata']> {
+		const [id, groupId, result, meta] = args;
+		if (!(await this.isMoreUrgentMailReady(groupId))) {
+			return super.completeAndReserveNextWithMetadata(...args);
+		}
+		try {
+			await this.completeWithMetadata({ id, groupId }, result, meta);
+		} catch (err) {
+			// As in the method this replaces: the job stays reserved, and
+			// check-stalled.lua brings it back.
+			logger.error({ err, jobId: id }, 'Completing a job failed');
+		}
+		return null;
+	}
+
+	private async isMoreUrgentMailReady(groupId: string): Promise<boolean> {
+		const rank = MAIL_CLASSES.indexOf(mailClassOfGroup(groupId));
+		if (rank === 0) return false;
+		// Classes never overlap in the order, so the first group is the most urgent.
+		const [first] = await this.redis
+			.zrange(`${QUEUE_KEY_NAMESPACE}:ready`, 0, 0)
+			.catch((): string[] => []);
+		return first !== undefined && MAIL_CLASSES.indexOf(mailClassOfGroup(first)) < rank;
+	}
+}
+
+/**
  * Create the email queue
  */
 export function createEmailQueue(redis: Redis): Queue<EmailJob> {
-	return new Queue<EmailJob>({
+	return new EmailQueue({
 		redis,
 		namespace: QUEUE_NAMESPACE,
 		jobTimeoutMs: 120_000, // 2 min timeout per job (SMTP can be slow)
 		maxAttempts: 5,
 		keepCompleted: 1000,
 		keepFailed: 5000,
+		reserveScanLimit: RESERVE_SCAN_LIMIT,
 	});
 }
 

@@ -113,6 +113,7 @@ async function dataCall(
 			}
 		),
 		getJob: heldJob(queued),
+		getWaitingCount: vi.fn(async () => 0),
 	};
 	const receiptRedis = new Redis();
 	const recipients = envelope.recipients ?? [
@@ -144,6 +145,7 @@ function acceptingDataHarness() {
 			}
 		),
 		getJob: heldJob(queued),
+		getWaitingCount: vi.fn(async () => 0),
 	};
 	return {
 		queue,
@@ -451,6 +453,64 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 		]);
 	});
 
+	describe('while the queue is full', () => {
+		const postbox = {
+			organizationId: 'org1',
+			credentialName: 'postbox:jane@example.com',
+			postbox: {
+				mailboxId: 'mb1',
+				mailboxAddress: 'jane@example.com',
+				appPasswordId: 'ap1',
+				userId: 'u1',
+			},
+		};
+		const credential = { organizationId: 'org1', credentialName: 'cred' };
+
+		/** Submit one message to `recipients` with `depth` messages waiting. */
+		async function submit(
+			harness: ReturnType<typeof acceptingDataHarness>,
+			auth: AuthenticatedSession,
+			depth: number,
+			recipients = ['friend@x.com']
+		) {
+			// The intake reads the depth once a second.
+			vi.advanceTimersByTime(1_000);
+			harness.queue.getWaitingCount.mockResolvedValue(depth);
+			const session = makeSession({
+				authenticated: true,
+				state: { auth },
+				mailFrom: { address: 'jane@example.com' },
+				rcptTo: recipients.map((address) => ({ address })),
+			});
+			const raw = Buffer.from(baseMime('jane@example.com', 'friend@x.com'));
+			return (await harness.onData(raw, session as never)) as SmtpReply | undefined;
+		}
+
+		beforeEach(async () => {
+			await new Redis().flushall();
+			vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+		});
+
+		it.each([
+			{ who: 'a credential', auth: credential, depth: 9_000, code: undefined },
+			{ who: 'a credential', auth: credential, depth: 9_001, code: 452 },
+			{ who: 'a mailbox', auth: postbox, depth: 10_000, code: undefined },
+			{ who: 'a mailbox', auth: postbox, depth: 10_001, code: 452 },
+		])('answers $code to $who with $depth messages waiting', async ({ auth, depth, code }) => {
+			const harness = acceptingDataHarness();
+			expect((await submit(harness, auth, depth))?.code).toBe(code);
+			expect(harness.queue.add).toHaveBeenCalledTimes(code ? 0 : 1);
+		});
+
+		it('accepts the repeat of a message it already took', async () => {
+			const harness = acceptingDataHarness();
+			expect(await submit(harness, postbox, 0)).toBeUndefined();
+			expect(await submit(harness, postbox, 10_001)).toBeUndefined();
+			expect((await submit(harness, postbox, 10_001, ['new@x.com']))?.code).toBe(452);
+			expect(harness.queue.add).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	it('reconciles partial fan-out and retries only the missing recipient', async () => {
 		const receiptRedis = new Redis();
 		await receiptRedis.flushall();
@@ -467,6 +527,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 				}
 			),
 			getJob: heldJob(queued),
+			getWaitingCount: vi.fn(async () => 0),
 		};
 		const auth = { organizationId: 'org1', credentialName: 'cred' };
 		const session = makeSession({
@@ -513,6 +574,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 				}
 			),
 			getJob: heldJob(queued),
+			getWaitingCount: vi.fn(async () => 0),
 		};
 		const session = makeSession({
 			authenticated: true,
@@ -552,6 +614,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 				}
 			),
 			getJob: heldJob(queued),
+			getWaitingCount: vi.fn(async () => 0),
 		};
 		const session = makeSession({
 			authenticated: true,

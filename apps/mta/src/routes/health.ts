@@ -21,6 +21,9 @@ import { getIpv6SpfReadiness } from '../scaling/ipv6SpfReadiness.js';
 import { getSourceAddressReadiness } from '../scaling/sourceAddressReadiness.js';
 import { getEgressAddressReadiness } from '../scaling/egressAddressReadiness.js';
 import { probeDelayedQueue } from '../queue/delayedOrphans.js';
+import { countWaitingByClass } from '../queue/inspect.js';
+import { QUEUE_LIMITS } from '../queue/intakeLimit.js';
+import { MAIL_CLASSES, type MailClass } from '../queue/mailClass.js';
 import { logger } from '../monitoring/logger.js';
 import { readDkimSigningHolds, type DkimSigningHold } from '../smtp/dkimSigningHold.js';
 
@@ -122,6 +125,32 @@ export function dkimSigningReadiness(held: DkimSigningHold[]): {
 	return { status: held.length > 0 ? 'held' : 'ok', held };
 }
 
+/**
+ * What waits in the queue, and which mail is refused because of it. Like the
+ * delay set, a full queue does not degrade the MTA: a large campaign fills its
+ * share in normal operation, and what keeps the queue from draining is reported
+ * on its own.
+ */
+export function queueIntakeReadiness(waitingByClass: Record<MailClass, number>): {
+	waiting: number;
+	intake: Record<MailClass, { waiting: number; limit: number; isFull: boolean }>;
+} {
+	const waiting = MAIL_CLASSES.reduce((sum, mailClass) => sum + waitingByClass[mailClass], 0);
+	const readiness = (mailClass: MailClass) => ({
+		waiting: waitingByClass[mailClass],
+		limit: QUEUE_LIMITS[mailClass],
+		isFull: waiting > QUEUE_LIMITS[mailClass],
+	});
+	return {
+		waiting,
+		intake: {
+			personal: readiness('personal'),
+			transactional: readiness('transactional'),
+			bulk: readiness('bulk'),
+		},
+	};
+}
+
 // Worker heartbeat tracking
 const WORKER_HEARTBEAT_KEY = 'mta:worker:heartbeat';
 /**
@@ -157,7 +186,6 @@ export async function recordWorkerHeartbeat(redis: Redis, serverId: string): Pro
 export function createHealthHandler(
 	redis: Redis,
 	config: MtaConfig,
-	queue: Queue<EmailJob>,
 	currentSmtpTlsCert: () => string | undefined = () => config.bounceServerTlsCert
 ) {
 	return async (c: Context) => {
@@ -222,10 +250,11 @@ export function createHealthHandler(
 		// leak in the retry ladder is not a reason to tell an operator their
 		// delivery path is down, and the two failures want different answers.
 		// It is loud where it belongs — the MTA's own log, and `owlat doctor`.
-		const [queueProbe, waiting] = await Promise.all([
+		const [queueProbe, waitingByClass] = await Promise.all([
 			probeDelayedQueue(redis),
-			queue.getWaitingCount(),
+			countWaitingByClass(redis),
 		]);
+		const intake = queueIntakeReadiness(waitingByClass);
 		if (queueProbe.status === 'orphaned') {
 			logger.warn(
 				queueProbe,
@@ -266,7 +295,7 @@ export function createHealthHandler(
 			smtpOutbound: smtpProbe,
 			smtpTls,
 			dkimSigning,
-			queue: { ...queueProbe, waiting },
+			queue: { ...queueProbe, ...intake },
 		});
 	};
 }

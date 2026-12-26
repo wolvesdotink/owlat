@@ -9,6 +9,7 @@ import type { TlsRptQueue } from '../tlsRptReport.js';
 import type { EmailJob } from '../../types.js';
 import type { SmtpTlsCause } from '@owlat/smtp-client';
 import { classifyTlsFailure, stsAttributedResultType } from '../tlsFailureClassification.js';
+import { intakeOrderMs } from '../../queue/mailClass.js';
 import { promoteIntakeReceipt } from '../../routes/sendReceipt.js';
 
 const { resolveMock } = vi.hoisted(() => ({ resolveMock: vi.fn() }));
@@ -529,7 +530,8 @@ describe('tlsRpt', () => {
 
 			dnsWithRua({ 'example.com': 'mailto:tls-reports@example.com' });
 
-			const added: Array<{ groupId: string; data: EmailJob; jobId?: string }> = [];
+			const added: Array<{ groupId: string; data: EmailJob; jobId?: string; orderMs?: number }> =
+				[];
 			const queue: TlsRptQueue = {
 				add: vi.fn(async (opts) => {
 					added.push(opts);
@@ -555,6 +557,8 @@ describe('tlsRpt', () => {
 			expect(added).toHaveLength(1);
 			const job = added[0]!.data;
 			expect(added[0]!.jobId).toBe(job.intakeReceiptId);
+			// Ordered like the other transactional mail it shares a group with.
+			expect(added[0]!.orderMs).toBeLessThan(intakeOrderMs({ ipPool: 'campaign' }));
 			await promoteIntakeReceipt(redis as never, job);
 			expect(await redis.get(`mta:work-attempts:${job.intakeReceiptId}`)).toContain(
 				'"state":"accepted"'

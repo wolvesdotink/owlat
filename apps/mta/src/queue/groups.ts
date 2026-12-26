@@ -15,12 +15,12 @@ export { extractDomain } from '@owlat/shared';
  * "{lane}:{ipPool}:{recipientDomain}" for a job on a dedicated lane.
  *
  * GroupMQ runs one job at a time per group, so the key decides what a message
- * waits behind. The pool keeps IP pools apart; the lane keeps person-to-person
- * Postbox mail out of the queue that system, API and governed-fallback mail
- * share, so a transactional burst to gmail.com cannot hold back a reply to a
- * gmail.com address. The lane only splits the FIFO: the per-IP per-domain rate
- * throttle and the per-MX connection cap are keyed by IP, domain and host, so
- * both lanes still draw on the same politeness budget for a domain.
+ * waits behind. The pool keeps IP pools apart; the lane keeps Postbox and system
+ * mail out of the group that API and submission mail share, so a transactional
+ * burst to gmail.com cannot hold back a reply to a gmail.com address. The lane
+ * only splits the FIFO: the per-IP per-domain rate throttle and the per-MX
+ * connection cap are keyed by IP, domain and host, so all lanes still draw on the
+ * same politeness budget for a domain.
  */
 export function buildGroupKey(
 	ipPool: IpPoolType,

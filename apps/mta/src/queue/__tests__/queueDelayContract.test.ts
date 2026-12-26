@@ -17,7 +17,11 @@
  *    and skipped the `ZREM` when the hash was gone — which is precisely the
  *    six-million-member state that had to be cleared by hand.
  *
- * 3. A Redis restart does not wedge the queue. GroupMQ memoises each script's
+ * 3. A job that waits for its delay holds nothing else up, neither the rest of
+ *    its group nor another group. Retries carry any order, also one written by
+ *    another version of the MTA, so the queue cannot rely on them sorting last.
+ *
+ * 4. A Redis restart does not wedge the queue. GroupMQ memoises each script's
  *    SHA per client object and only ever calls EVALSHA, so once the server
  *    forgets the script every queue operation fails NOSCRIPT for good.
  */
@@ -175,6 +179,96 @@ describe('queue delay contract', () => {
 		expect(await queue.promoteDelayedJobs()).toBe(0);
 
 		expect(await redis.zrange(DELAYED_KEY, '0', '-1')).toEqual(['not-due']);
+	});
+
+	describe('while a job waits for its delay', () => {
+		const READY_KEY = `groupmq:${NAMESPACE}:ready`;
+		const PROMOTERS = {
+			'the bulk promoter': () => queue.promoteDelayedJobs(),
+			'the scheduler': () => queue.promoteDelayedJobsBounded(),
+		};
+
+		/** A job that sorts first by its order, but is not due for a minute. */
+		const addDelayedFirst = () =>
+			queue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'delayed', orderMs: 1, delay: 60_000 });
+
+		it('runs the rest of its group', async () => {
+			await addDelayedFirst();
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting' });
+			expect((await queue.reserve())?.id).toBe('waiting');
+			expect(await queue.reserve()).toBeNull();
+		});
+
+		it('runs the rest of the group of a job that failed and backs off', async () => {
+			const root = await reserveRoot();
+			await queue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'waiting' });
+			await queue.retry(root, 60_000);
+			expect((await queue.reserve())?.id).toBe('waiting');
+		});
+
+		// An idle worker reserves in batches, which takes the group off the ready list
+		// for as long as the job runs.
+		it.each([
+			{ end: 'fails and backs off', free: () => queue.retry('first', 60_000) },
+			{ end: 'stalled too often', free: () => queue.checkStalledJobs(Date.now() + 300_000, 0, 1) },
+		])('runs the rest of the group of a batch-reserved job that $end', async ({ free }) => {
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'first' });
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting' });
+			expect((await queue.reserveBatch(8)).map((job) => job.id)).toEqual(['first']);
+			await free();
+			expect((await queue.reserve())?.id).toBe('waiting');
+		});
+
+		it('comes back ahead of the job that was queued right after it', async () => {
+			// Of one order, and numbered where 14 digits of the score cannot tell them
+			// apart: that is what Lua prints by default.
+			await redis.set(`groupmq:${NAMESPACE}:seq:0`, '159');
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'first', orderMs: 3 });
+			await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'second', orderMs: 3 });
+			expect((await queue.reserve())?.id).toBe('first');
+			await queue.retry('first', 60_000);
+			await redis.zadd(DELAYED_KEY, String(Date.now() - 1_000), 'first');
+			await queue.promoteDelayedJobsBounded();
+			expect((await queue.reserve())?.id).toBe('first');
+		});
+
+		it.each(Object.keys(PROMOTERS) as (keyof typeof PROMOTERS)[])(
+			'lists its group through %s, whichever job of it runs first',
+			async (promoter) => {
+				await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting', orderMs: 1 });
+				await queue.add({ groupId: GROUP, data: { rung: 1 }, jobId: 'delayed', delay: 60_000 });
+				await redis.del(READY_KEY);
+				await redis.zadd(DELAYED_KEY, String(Date.now() - 1_000), 'delayed');
+				await PROMOTERS[promoter]();
+				expect((await queue.reserve())?.id).toBe('waiting');
+			}
+		);
+
+		it.each(Object.keys(PROMOTERS) as (keyof typeof PROMOTERS)[])(
+			'gives it its place by order once it is due, through %s',
+			async (promoter) => {
+				await addDelayedFirst();
+				await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: 'waiting' });
+				await redis.zadd(DELAYED_KEY, String(Date.now() - 1_000), 'delayed');
+				expect(await PROMOTERS[promoter]()).toBe(1);
+				expect((await queue.reserve())?.id).toBe('delayed');
+			}
+		);
+
+		it('does not list its group as ready after another job of it completes', async () => {
+			for (const isChaining of [true, false]) {
+				const root = await reserveRoot(`root-${isChaining}`);
+				// Listed with the order of this job, which the chain then takes.
+				await queue.add({ groupId: GROUP, data: { rung: 0 }, jobId: `next-${isChaining}` });
+				const meta = completionMeta();
+				const next = await queue.completeAndReserveNextWithMetadata(root, GROUP, null, meta);
+				expect(next?.id).toBe(`next-${isChaining}`);
+				await addDelayedFirst();
+				if (isChaining) await queue.completeAndReserveNextWithMetadata(next!.id, GROUP, null, meta);
+				else await queue.completeWithMetadata(next!, null, meta);
+				expect(await redis.zrange(READY_KEY, '0', '-1')).toEqual([]);
+			}
+		});
 	});
 
 	it('keeps enqueuing after a restart empties the script cache', async () => {

@@ -10,7 +10,7 @@ import { Queue } from 'groupmq';
 import type Redis from 'ioredis';
 import { withLuaScripting } from '../../__tests__/helpers/luaScriptedRedisMock.js';
 import { QUEUE_NAMESPACE } from '../namespace.js';
-import { readDelayedRunAt, scanWaitingByDomain } from '../inspect.js';
+import { countWaitingByClass, readDelayedRunAt, scanWaitingByDomain } from '../inspect.js';
 
 let redis: InstanceType<typeof RedisMock>;
 let queue: Queue<{ n: number }>;
@@ -87,6 +87,25 @@ describe('scanWaitingByDomain', () => {
 		const scan = await scanWaitingByDomain(redis as unknown as Redis, 'acme.test', 50);
 
 		expect(scan).toEqual({ jobIds: [], waiting: 0, groups: 0 });
+	});
+});
+
+describe('countWaitingByClass', () => {
+	it('counts each class across its domains, retries included', async () => {
+		await add('c-1', 'campaign:acme.test');
+		await add('c-2', 'campaign:other.test', { delay: 60_000 });
+		await add('c-3', 'bulk:transactional:acme.test');
+		await add('t-1', 'transactional:acme.test');
+		await add('pb-1', 'postbox:transactional:acme.test');
+		await add('sys-1', 'system:transactional:acme.test');
+
+		const counts = await countWaitingByClass(redis as unknown as Redis);
+		expect(counts).toEqual({ personal: 2, transactional: 1, bulk: 3 });
+	});
+
+	it('answers zero for an empty queue', async () => {
+		const counts = await countWaitingByClass(redis as unknown as Redis);
+		expect(counts).toEqual({ personal: 0, transactional: 0, bulk: 0 });
 	});
 });
 

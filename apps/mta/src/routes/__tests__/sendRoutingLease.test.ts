@@ -7,9 +7,7 @@ import type { EmailJob } from '../../types.js';
 import type { AuthContext } from '../../server.js';
 
 vi.mock('../../scaling/degradation.js', () => ({
-	checkSystemHealth: vi
-		.fn()
-		.mockResolvedValue({ redisHealthy: true, backpressure: false, allIpsBlocked: false }),
+	checkSystemHealth: vi.fn().mockResolvedValue({ redisHealthy: true, allIpsBlocked: false }),
 }));
 
 const { createSendHandler } = await import('../send.js');
@@ -74,7 +72,11 @@ async function request(options: {
 	mode?: 'governed' | 'postbox' | 'system';
 	auth?: AuthContext;
 }) {
-	const queue = { add: vi.fn().mockResolvedValue({ id: 'message-1' }) };
+	const queue = {
+		add: vi.fn().mockResolvedValue({ id: 'message-1' }),
+		getJob: vi.fn().mockRejectedValue(new Error('Job work-attempt-1 not found')),
+		getWaitingCount: async () => 0,
+	};
 	const redis = {
 		zcard: vi.fn().mockResolvedValue(0),
 		llen: vi.fn().mockResolvedValue(0),

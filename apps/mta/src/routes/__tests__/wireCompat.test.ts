@@ -107,9 +107,7 @@ vi.mock('../../auth/masterKeyAuth.js', () => ({
 	},
 }));
 vi.mock('../../scaling/degradation.js', () => ({
-	checkSystemHealth: vi
-		.fn()
-		.mockResolvedValue({ redisHealthy: true, backpressure: false, allIpsBlocked: false }),
+	checkSystemHealth: vi.fn().mockResolvedValue({ redisHealthy: true, allIpsBlocked: false }),
 }));
 
 const { createRoutingDecisionHandler } = await import('../routingDecision.js');
@@ -315,6 +313,7 @@ async function intake(options: {
 	const queue = {
 		add: vi.fn().mockResolvedValue({ id: options.queueId ?? REQUEST.workAttemptId }),
 		getJob: vi.fn().mockResolvedValue(null),
+		getWaitingCount: async () => 0,
 	};
 	const redis = {
 		zcard: vi.fn().mockResolvedValue(0),
@@ -417,6 +416,7 @@ async function postboxIntake(body: string) {
 	const queue = {
 		add: vi.fn().mockResolvedValue({ id: 'pb-queue-1' }),
 		getJob: vi.fn().mockResolvedValue(null),
+		getWaitingCount: async () => 0,
 	};
 	const redis = {
 		zcard: vi.fn().mockResolvedValue(0),
@@ -529,6 +529,7 @@ async function systemIntake(body: string) {
 	const queue = {
 		add: vi.fn().mockResolvedValue({ id: 'sys-queue-1' }),
 		getJob: vi.fn().mockResolvedValue(null),
+		getWaitingCount: async () => 0,
 	};
 	const redis = {
 		zcard: vi.fn().mockResolvedValue(0),
@@ -586,6 +587,7 @@ describe('system send intake', () => {
 		const queue = {
 			add: vi.fn().mockResolvedValue({ id: 'sys-queue-1' }),
 			getJob: vi.fn().mockResolvedValue(null),
+			getWaitingCount: async () => 0,
 		};
 		const redis = {
 			zcard: vi.fn().mockResolvedValue(0),

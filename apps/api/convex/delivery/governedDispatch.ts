@@ -353,7 +353,8 @@ export async function dispatchGovernedEmail(
 		};
 	}
 	// A refusal of a REPLAY says nothing about the attempt it replays: the MTA
-	// checks its queue and Redis before it looks for an accepted receipt.
+	// refuses while it cannot reach its Redis, which holds the receipt, and while
+	// its queue is full and the first post is still being queued.
 	const isAcceptanceOpen =
 		dispatched.result.acceptanceUnknown === true ||
 		(retryState.acceptanceReconciliation === true && dispatched.result.notAccepted === true);

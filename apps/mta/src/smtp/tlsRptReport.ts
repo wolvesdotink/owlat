@@ -17,6 +17,7 @@ import type { EmailJob } from '../types.js';
 import { isRecord } from '@owlat/shared/utils/guards';
 import { buildGroupKey, extractDomain } from '../queue/groups.js';
 import { enqueueReconciledIntake } from '../queue/intakeEnqueue.js';
+import { intakeOrderMs } from '../queue/mailClass.js';
 import { TLS_RPT_PREFIX, type TlsPolicyType } from './tlsRpt.js';
 
 // ─── Prometheus Metrics ─────────────────────────────────────────────
@@ -405,7 +406,11 @@ export async function generateAndSendReports(
 					};
 
 					const groupId = buildGroupKey('transactional', extractDomain(recipient));
-					await enqueueReconciledIntake(queue, redis, { groupId, data: job });
+					await enqueueReconciledIntake(queue, redis, {
+						groupId,
+						data: job,
+						orderMs: intakeOrderMs(job),
+					});
 
 					stats.sent++;
 					tlsReportsSent.inc();

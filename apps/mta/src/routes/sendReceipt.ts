@@ -1,6 +1,7 @@
 /** Durable MTA intake receipts used to reconcile a lost POST /send response. */
 
 import type { Context } from 'hono';
+import type { Queue } from 'groupmq';
 import type Redis from 'ioredis';
 import type { AuthContext } from '../server.js';
 import type { EmailJob } from '../types.js';
@@ -54,6 +55,37 @@ export async function hasAcceptedIntakeReceipt(
 ): Promise<boolean> {
 	const receipt = parseIntakeReceipt(await redis.get(key));
 	return receipt?.state === 'accepted' && receipt.messageId === messageId;
+}
+
+/**
+ * Whether this message was accepted before, so a repeat gets the same answer.
+ * A receipt can still say `reserved` for a message that is in the queue, when
+ * the process ended between the two writes; the job is then the proof, and the
+ * receipt is completed from it.
+ */
+export async function isAcceptedIntake(
+	queue: Pick<Queue<EmailJob>, 'getJob'>,
+	redis: Redis,
+	intakeReceiptId: string,
+	messageId: string
+): Promise<boolean> {
+	const key = intakeReceiptKey(intakeReceiptId);
+	const raw = await redis.get(key);
+	if (!raw) return false;
+	const receipt = parseIntakeReceipt(raw);
+	if (receipt && receipt.messageId !== messageId) return false;
+	if (receipt?.state === 'accepted') return true;
+	const queued = await queue.getJob(intakeReceiptId).catch(() => null); // rejects for an unknown id
+	if (queued) {
+		await redis.set(
+			key,
+			JSON.stringify({ state: 'accepted', messageId, acceptedAt: Date.now() }),
+			'PX',
+			GOVERNED_MTA_MAX_MESSAGE_AGE_MS
+		);
+	}
+	// Read again: a worker may have accepted and finished it in between.
+	return hasAcceptedIntakeReceipt(redis, key, messageId);
 }
 
 /**

@@ -13,7 +13,8 @@ import { isJobNotFound } from './jobNotFound.js';
 export interface ReconciledIntakeOptions {
 	groupId: string;
 	data: EmailJob & { intakeReceiptId: string };
-	orderMs?: number;
+	/** `intakeOrderMs` of the job. GroupMQ's own default is the order of no class. */
+	orderMs: number;
 	delay?: number;
 }
 
@@ -109,7 +110,7 @@ export async function enqueueReconciledIntake(
 			groupId: options.groupId,
 			data: options.data,
 			jobId: intakeReceiptId,
-			...(options.orderMs === undefined ? {} : { orderMs: options.orderMs }),
+			orderMs: options.orderMs,
 			...(options.delay === undefined ? {} : { delay: options.delay }),
 		});
 		return { deduplicated: false };
