@@ -11,6 +11,10 @@ import type schema from '../../schema';
 import { readSealedBlobBytes } from '../../lib/sealedBlob';
 import { internal } from '../../_generated/api';
 import type { Doc, Id } from '../../_generated/dataModel';
+import type { ActionCtx } from '../../_generated/server';
+import { dispatchInboundEvent } from '../../webhooks/dispatcher';
+import type { InboundEvent } from '../../webhooks/types';
+import { sendForwards } from '../forwardDelivery';
 import type { MtaSendRequest } from '@owlat/mta-protocol/send';
 import {
 	liveMailTest,
@@ -369,6 +373,171 @@ describe('a forward that finally fails', () => {
 		});
 		expect(posts).toEqual([]);
 		expect(await notices(t)).toHaveLength(1);
+	});
+});
+
+describe('a forward the MTA took', () => {
+	type Failure = Extract<InboundEvent, { kind: 'email.bounced' | 'email.failed' }>;
+	type Report<E> = E extends unknown ? Omit<E, 'providerMessageId' | 'at'> : never;
+	const bounceReport = internal.mail.forwardBounce.report;
+	/** The MTA reports `failure` for the first forward it took. */
+	const report = (t: Harness, failure: Report<Failure>) =>
+		dispatchInboundEvent(
+			{
+				runAction: (ref: typeof bounceReport, args: FunctionArgs<typeof bounceReport>) =>
+					t.action(ref, args),
+			} as unknown as ActionCtx,
+			{ ...failure, providerMessageId: posts[0]!.messageId, at: Date.now() } as Failure
+		);
+	const text = async (t: Harness, notice: Doc<'mailMessages'>) =>
+		t.run(async (ctx) => {
+			const bytes = await readSealedBlobBytes(ctx.storage, notice.rawStorageId);
+			return parseMessage(Buffer.from(bytes!)).text;
+		});
+	const hardBounce = {
+		kind: 'email.bounced',
+		bounceType: 'hard',
+		bounceMessage: '550 5.1.1\r\n no such user',
+	} as const;
+
+	it.each(['personal', 'shared'] as const)(
+		'and that bounces later leaves one notice in a %s mailbox',
+		async (scope) => {
+			const t = liveMailTest();
+			const args = await delivered(t, { scope }, ['One@example.com', 'two@example.com']);
+			await t.action(hook, args);
+			await report(t, hardBounce);
+			await report(t, hardBounce);
+			const [notice, ...others] = await notices(t);
+			expect(others).toEqual([]);
+			expect(notice).toMatchObject({
+				role: 'inbox',
+				subject: 'Not forwarded to One@example.com',
+			});
+			expect(await text(t, notice!)).toContain('It could not be delivered: 550 5.1.1 no such user');
+			expect(posts).toHaveLength(2);
+		}
+	);
+
+	it('and that a filter asked for leaves a notice too', async () => {
+		const t = liveMailTest();
+		const args = { ...(await delivered(t)), filterForwardTo: ['kept@example.com'] };
+		await t.run((ctx) =>
+			ctx.db.insert('mailFilters', {
+				mailboxId: args.mailboxId,
+				name: 'forward',
+				isEnabled: true,
+				priority: 1,
+				conditions: [],
+				actions: [{ type: 'forward', forwardTo: 'kept@example.com' }],
+				stopProcessing: false,
+				createdAt: NOW,
+				updatedAt: NOW,
+			})
+		);
+		await t.action(hook, args);
+		await report(t, {
+			kind: 'email.failed',
+			errorCode: 'RECIPIENT_SUPPRESSED',
+			errorMessage: 'Recipient suppressed by MTA policy',
+		});
+		const [notice] = await notices(t);
+		expect(await text(t, notice!)).toContain('This address refused earlier mail');
+	});
+
+	it.each<[string, Report<Failure>]>([
+		[
+			'the connection broke at the end',
+			{ kind: 'email.failed', errorCode: 'ambiguous_post_data', errorMessage: 'reset' },
+		],
+		[
+			'the bounce is a soft one',
+			{ kind: 'email.bounced', bounceType: 'soft', bounceMessage: 'reset' },
+		],
+	])('is not called lost when %s', async (_why, failure) => {
+		const t = liveMailTest();
+		await t.action(hook, await delivered(t, {}, ['one@example.com']));
+		await report(t, failure);
+		const [notice] = await notices(t);
+		expect(notice!.subject).toBe('Perhaps not forwarded to one@example.com');
+		expect(await text(t, notice!)).toContain('This is what the mail system reported: reset');
+	});
+
+	it('leaves no notice while a relay still tries', async () => {
+		const t = liveMailTest();
+		await t.action(hook, await delivered(t, {}, ['one@example.com']));
+		await report(t, {
+			kind: 'email.bounced',
+			bounceType: 'soft',
+			bounceMessage: 'Reporting-MTA: dns; mx.example.com\r\nAction: delayed\r\nStatus: 4.4.1',
+		});
+		expect(await notices(t)).toEqual([]);
+	});
+
+	it.each(['message', 'rule'] as const)('leaves no notice when its %s is gone', async (gone) => {
+		const t = liveMailTest();
+		const args = await delivered(t, {}, ['one@example.com']);
+		await t.action(hook, args);
+		await t.run(async (ctx) => {
+			const rule = await ctx.db.query('mailForwarding').first();
+			await ctx.db.delete(gone === 'message' ? args.messageId : rule!._id);
+		});
+		await report(t, hardBounce);
+		expect(await notices(t)).toEqual([]);
+	});
+});
+
+describe('a forward that could not be prepared', () => {
+	it('waits while no mail server is configured, on the first try and later', async () => {
+		const t = liveMailTest();
+		const args = await delivered(t, {}, ['one@example.com']);
+		const queue = jobs(t);
+		vi.stubEnv('MTA_API_KEY', '');
+		await t.action(hook, args);
+		await queue.runNext();
+		expect(posts).toEqual([]);
+		vi.stubEnv('MTA_API_KEY', 'key');
+		await queue.runNext();
+		expect(sentTo()).toEqual(['one@example.com']);
+		expect(await queue.pending()).toEqual([]);
+	});
+
+	it.each([
+		['on the first try', undefined],
+		['on a later one', { targets: ['one@example.com'], since: NOW - HOUR, attempt: 3 }],
+		['on the third day', { targets: ['one@example.com'], since: NOW - 70 * HOUR, attempt: 9 }],
+	])('is tried again when the database does not answer %s', async (_when, heldForwards) => {
+		const t = liveMailTest();
+		const args = await delivered(t, {}, ['one@example.com']);
+		const [waiting, ...others] = await sendForwards(
+			{
+				runQuery: () => Promise.reject(new Error('the database does not answer')),
+			} as unknown as ActionCtx,
+			{ baseUrl: 'https://mta.test', apiKey: 'key' },
+			{ ...args, heldForwards },
+			async () => false
+		);
+		expect(others).toEqual([]);
+		expect(waiting!.runAt).toBeGreaterThanOrEqual(NOW + 60_000);
+		expect(waiting!.heldForwards).toEqual({ since: NOW, ...heldForwards });
+		expect(posts).toEqual([]);
+
+		await t.action(hook, { ...args, heldForwards: waiting!.heldForwards });
+		expect(sentTo()).toEqual(['one@example.com']);
+	});
+
+	it('is given up after three days', async () => {
+		const t = liveMailTest();
+		const args = await delivered(t, {}, ['one@example.com']);
+		const waiting = await sendForwards(
+			{
+				runQuery: () => Promise.reject(new Error('the database does not answer')),
+			} as unknown as ActionCtx,
+			null,
+			{ ...args, heldForwards: { targets: ['one@example.com'], since: NOW - 3 * DAY } },
+			async () => false
+		);
+		expect(waiting).toEqual([]);
 	});
 });
 

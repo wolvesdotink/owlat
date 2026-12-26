@@ -22,11 +22,16 @@ import { internal } from '../_generated/api';
 import type { ActionCtx } from '../_generated/server';
 import { receiveInboundMail } from '../inbox/receiveInbound';
 import { isAllowedSnsHost } from './adapters/ses';
-import { isPostboxMessageId, isReturnPathProbeMessageId } from '../delivery/messageIdRouting';
+import {
+	forwardedMessageIdOf,
+	isPostboxMessageId,
+	isReturnPathProbeMessageId,
+} from '../delivery/messageIdRouting';
 import type { TransitionOutcome } from '../delivery/sendLifecycle';
 import { withTimeout } from '../lib/inputGuards';
 import { logError, logWarn } from '../lib/runtimeLog';
 import { dispatchComplaint } from './complaintDispatch';
+import { dispatchForwardFailure } from './forwardFailureDispatch';
 import { dispatchOnce } from './inboundEventClaims';
 import { applyFailureSuppression, applyProviderSuppression } from './providerSuppression';
 import { withinSendingScope } from './sendingScope';
@@ -134,6 +139,7 @@ const DISPATCH: DispatchTable = {
 		// `reduceFailed` applies no recipient suppression and no reputation penalty,
 		// because the receiver may have accepted the message and the address is very
 		// likely valid.
+		if (forwardedMessageIdOf(e.providerMessageId)) return await dispatchForwardFailure(ctx, e);
 		if (isPostboxMessageId(e.providerMessageId)) {
 			await ctx.runMutation(internal.mail.postboxOutboundLifecycle.transitionByMtaMessageId, {
 				rawProviderMessageId: e.providerMessageId,
@@ -182,6 +188,7 @@ const DISPATCH: DispatchTable = {
 			});
 			return;
 		}
+		if (forwardedMessageIdOf(e.providerMessageId)) return await dispatchForwardFailure(ctx, e);
 		if (isPostboxMessageId(e.providerMessageId)) {
 			// Postbox does not distinguish hard/soft at the per-recipient level —
 			// the Send lifecycle's `bounceType` is a campaign-side concern (drives

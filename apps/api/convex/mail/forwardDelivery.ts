@@ -13,9 +13,9 @@ import { isRecord } from '@owlat/shared';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import type { ActionCtx } from '../_generated/server';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
-import { logEvent } from '../lib/runtimeLog';
+import { logError, logEvent } from '../lib/runtimeLog';
 import { loadForwardContent, type ForwardContent } from './forwardContent';
 import { fileForwardFailure } from './forwardFailureFiling';
 import type { ForwardFailureReason } from './forwardFailure';
@@ -29,7 +29,7 @@ import { uploadContent } from './outbound/dispatch';
  * letter before the hash keeps `parsePostboxMtaId` from reading the hash as a
  * recipient index of a sent message.
  */
-function forwardMessageId(messageId: string, target: string): string {
+export function forwardMessageId(messageId: string, target: string): string {
 	const hash = createHash('sha256').update(target.toLowerCase()).digest('hex').slice(0, 16);
 	return `pb-fwd-${messageId}-t${hash}`;
 }
@@ -132,8 +132,11 @@ export async function forwardToTarget(
  */
 const HELD_FORWARD_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** How soon a forward is tried again when it could not be counted. */
+/** How soon a forward is tried again when it could not be counted, or its message not read. */
 const UNCOUNTED_FORWARD_RETRY_MS = 60 * 1000;
+
+/** Longest wait between two tries to read a message. */
+const UNREAD_FORWARD_MAX_WAIT_MS = 30 * 60 * 1000;
 
 /**
  * Held forwards of one mailbox all wait for the same moment and write the same
@@ -143,8 +146,8 @@ const HELD_FORWARD_SPREAD_MS = 5 * 60 * 1000;
 
 /** Forwards of one message that wait for a later run. */
 export const heldForwardsValidator = v.object({
-	/** Lower case. */
-	targets: v.array(v.string()),
+	/** Lower case. Absent when the first run could not read where to forward to. */
+	targets: v.optional(v.array(v.string())),
 	/** When the message was first forwarded or held. */
 	since: v.number(),
 	/**
@@ -206,15 +209,46 @@ async function currentFilterTargets(
 	);
 }
 
+/** Where the message goes in this run, and the message; null when nothing is left to send. */
+async function loadForwards(
+	ctx: ActionCtx,
+	args: {
+		mailboxId: Id<'mailboxes'>;
+		messageId: Id<'mailMessages'>;
+		mailboxAddress: string;
+		filterForwardTo?: string[];
+		heldForwards?: HeldForwards;
+	}
+): Promise<{ targets: string[]; message: Doc<'mailMessages'> } | null> {
+	const held = args.heldForwards;
+	const filterTargets = held ? await currentFilterTargets(ctx, args) : (args.filterForwardTo ?? []);
+	if (!filterTargets) return null;
+	const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
+		mailboxId: args.mailboxId,
+	});
+	const targets = forwardTargets({
+		candidates: [...forwarding.map((r) => r.forwardTo), ...filterTargets],
+		mailboxAddress: args.mailboxAddress,
+		heldTargets: held?.targets,
+	});
+	if (targets.length === 0) return null;
+	const message = await ctx.runQuery(internal.mail.outboundQueries.getMessage, {
+		messageId: args.messageId,
+	});
+	// Null when it was deleted before it was forwarded.
+	return message && { targets, message };
+}
+
 /**
  * Forward a delivered message to every target its mailbox still has room for
  * under the sending limit. Returns the forwards that wait, with the moment to
- * try them again: those over the limit and those the MTA did not take. A forward
- * that is given up leaves a notice in the mailbox.
+ * try them again: those over the limit, those the MTA did not take (`mta` is null
+ * when none is configured), and all of them when the message could not be read.
+ * A forward that is given up leaves a notice in the mailbox.
  */
 export async function sendForwards(
 	ctx: ActionCtx,
-	mta: MtaConfig,
+	mta: MtaConfig | null,
 	args: Omit<Parameters<typeof forwardToTarget>[1], 'messageId' | 'content' | 'since'> & {
 		bodyText?: string;
 		bodyHtml?: string;
@@ -227,30 +261,52 @@ export async function sendForwards(
 ): Promise<Array<{ runAt: number; heldForwards: HeldForwards }>> {
 	const held = args.heldForwards;
 	const since = held?.since ?? Date.now();
-	const filterTargets = held ? await currentFilterTargets(ctx, args) : (args.filterForwardTo ?? []);
-	if (!filterTargets) return [];
-	const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
-		mailboxId: args.mailboxId,
-	});
-	const targets = forwardTargets({
-		candidates: [...forwarding.map((r) => r.forwardTo), ...filterTargets],
-		mailboxAddress: args.mailboxAddress,
-		heldTargets: held?.targets,
-	});
-	if (targets.length === 0) return [];
-	const message = await ctx.runQuery(internal.mail.outboundQueries.getMessage, {
-		messageId: args.messageId,
-	});
-	// Deleted before it was forwarded.
-	if (!message) return [];
+	const failed: Array<{ target: string; reason: ForwardFailureReason; detail?: string }> = [];
+	const fileFailures = async () => {
+		for (const failure of failed) {
+			await fileForwardFailure(ctx, { ...args, ...failure, since }).catch((err) =>
+				logError('[Forward] could not file the notice about a failed forward', err)
+			);
+		}
+	};
+	let loaded: Awaited<ReturnType<typeof loadForwards>>;
+	try {
+		loaded = await loadForwards(ctx, args);
+	} catch (err) {
+		// Nothing runs a failed action again. The wait grows with the age.
+		const waitMs = Math.floor((Date.now() - since) / 4);
+		const runAt =
+			Date.now() +
+			Math.min(Math.max(waitMs, UNCOUNTED_FORWARD_RETRY_MS), UNREAD_FORWARD_MAX_WAIT_MS);
+		const isGivenUp = runAt - since > HELD_FORWARD_MAX_AGE_MS;
+		logEvent(
+			isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
+			{
+				outcome: isGivenUp ? 'dropped' : 'held',
+				detail: {
+					mailbox: redactEmailAddress(args.mailboxAddress),
+					reason: 'not_read',
+					error: err instanceof Error ? err.message : String(err),
+				},
+			},
+			isGivenUp ? 'error' : 'warn'
+		);
+		if (!isGivenUp) return [{ runAt, heldForwards: { ...held, since } }];
+		failed.push(
+			...(held?.targets ?? []).map((target) => ({ target, reason: 'unavailable' }) as const)
+		);
+		await fileFailures();
+		return [];
+	}
+	if (!loaded) return [];
+	const { targets, message } = loaded;
 	const attempt = held?.attempt ?? 0;
 	// Read once for all targets, and only when one of them may be sent to.
 	let loading: Promise<ForwardContent> | undefined;
-	const loadContent = () =>
-		(loading ??= loadForwardContent(ctx, mta, message, args, attempt >= LAST_RETRIED_ATTEMPT));
+	const loadContent = (config: MtaConfig) =>
+		(loading ??= loadForwardContent(ctx, config, message, args, attempt >= LAST_RETRIED_ATTEMPT));
 	const overLimit: string[] = [];
 	const notTaken: string[] = [];
-	const failed: Array<{ target: string; reason: ForwardFailureReason; detail?: string }> = [];
 	let limitRetryAt: number | undefined;
 	let heldReason: 'mailbox_limit' | 'not_counted' = 'mailbox_limit';
 	let mtaDelayMs = 0;
@@ -285,8 +341,9 @@ export async function sendForwards(
 		};
 		let refusal: MtaPostRefusal | null;
 		try {
+			if (!mta) throw new Error('no mail server is configured');
 			const requireDkimSignature = await isDkimSignatureRequired();
-			const content = await loadContent();
+			const content = await loadContent(mta);
 			refusal = await forwardToTarget(
 				mta,
 				{ ...args, content, since, requireDkimSignature },
@@ -362,6 +419,6 @@ export async function sendForwards(
 			});
 		}
 	}
-	for (const failure of failed) await fileForwardFailure(ctx, { ...args, ...failure, since });
+	await fileFailures();
 	return waiting;
 }

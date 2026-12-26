@@ -140,8 +140,8 @@ export const runPostDelivery = internalAction({
 		// Filter-level "Forward to…" action targets (mail/filters.ts), forwarded
 		// alongside the account-level mailForwarding rules.
 		filterForwardTo: v.optional(v.array(v.string())),
-		// A later run for the forwards the mailbox's sending limit held back or the
-		// MTA did not take. Such a run sends no vacation reply, because the first
+		// A later run for the forwards the mailbox's sending limit held back, the MTA
+		// did not take, or whose message could not be read. Such a run sends no vacation reply, because the first
 		// run already decided that.
 		heldForwards: v.optional(heldForwardsValidator),
 		// A later run for the vacation reply the MTA did not take. Such a run
@@ -166,7 +166,7 @@ export const runPostDelivery = internalAction({
 			}));
 
 		// ── Forwarding (account-level rules + filter "Forward to…" actions) ──
-		if (!automated && mta && !args.heldReply) {
+		if (!automated && !args.heldReply) {
 			for (const { runAt, heldForwards } of await sendForwards(
 				ctx,
 				mta,

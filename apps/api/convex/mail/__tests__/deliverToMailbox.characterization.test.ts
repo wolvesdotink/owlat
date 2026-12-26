@@ -142,6 +142,24 @@ describe('deliverToMailbox: skipped deliveries', () => {
 		expect(await hookJobs(t)).toHaveLength(0);
 	});
 
+	it('keeps in the trash, and forwards, what a filter forwards and discards', async () => {
+		const t = liveMailTest();
+		const { mailboxId } = await seedInbox(t);
+		const trashId = await seedFolder(t, mailboxId, 'trash');
+		await addFilter(t, mailboxId, [
+			{ type: 'forward', forwardTo: 'archive@owlat.example' },
+			{ type: 'discard' },
+		]);
+
+		await deliver(t);
+		expect((await messages(t))[0]?.folderId).toBe(trashId);
+		const [job] = await hookJobs(t);
+		expect(job?.args[0]).toMatchObject({
+			filterForwardTo: ['archive@owlat.example'],
+			isAutoReplyAllowed: false,
+		});
+	});
+
 	it('skips when the mailbox has no folder to file into', async () => {
 		const t = liveMailTest();
 		await seedMailbox(t, { address: ADDRESS });

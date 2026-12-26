@@ -1,6 +1,8 @@
 /**
  * The notice a mailbox gets when a forward finally failed: why, for which
- * message and which address.
+ * message and which address. Everyone who reads the mailbox sees it, so in a
+ * team inbox the whole team does: each of them may be waiting for that mail to
+ * be handled elsewhere. The sender of the message is never told.
  *
  * It is filed straight into the inbox, like the daily brief
  * (`briefEmail.ts`), and not sent: the usual reason is an MTA that takes no
@@ -12,19 +14,30 @@ import { DAY } from '@convex-dev/rate-limiter';
 import { v } from 'convex/values';
 import { escapeHtml } from '@owlat/shared/html';
 import type { AppLocale } from '@owlat/shared/appLocales';
+import type { Id } from '../_generated/dataModel';
 import { internalQuery } from '../_generated/server';
 import { rateLimiter } from '../lib/rateLimiter';
 import { systemEmailBcp47, systemEmailLocale } from '../lib/systemEmailCopy';
 import { internalMutation } from '../lib/writeFence';
 import { insertDeliveredMessage } from './deliveryPipeline/insert';
 
-/** The MTA took nothing for days, answered no, or the mailbox stayed over its limit. */
-export type ForwardFailureReason = 'unavailable' | 'refused' | 'limit';
+/**
+ * Before the MTA took it: it took nothing for days, answered no, or the mailbox
+ * stayed over its limit. After: the message bounced, may have been lost, or was
+ * never sent because the address refused earlier mail.
+ */
+export type ForwardFailureReason =
+	| 'unavailable'
+	| 'refused'
+	| 'limit'
+	| 'bounced'
+	| 'uncertain'
+	| 'suppressed';
 
 export interface ForwardFailure {
 	target: string;
 	reason: ForwardFailureReason;
-	/** What the MTA answered, for `refused`. */
+	/** What the MTA or the receiving server answered. */
 	detail?: string;
 	fromAddress: string;
 	subject: string;
@@ -35,6 +48,8 @@ export interface ForwardFailure {
 interface FailureCopy {
 	subject: (target: string) => string;
 	intro: (target: string) => string;
+	/** Subject and intro when the message may have arrived. */
+	uncertain: { subject: (target: string) => string; intro: (target: string) => string };
 	message: (failure: { subject: string; from: string; at: string }) => string;
 	reason: Record<ForwardFailureReason, (detail: string) => string>;
 	advice: string;
@@ -44,6 +59,10 @@ const COPY: Record<AppLocale, FailureCopy> = {
 	en: {
 		subject: (target) => `Not forwarded to ${target}`,
 		intro: (target) => `Owlat could not forward this message to ${target}:`,
+		uncertain: {
+			subject: (target) => `Perhaps not forwarded to ${target}`,
+			intro: (target) => `Owlat forwarded this message to ${target}, but it may not have arrived:`,
+		},
 		message: ({ subject, from, at }) => `“${subject}” from ${from}, received ${at} UTC`,
 		reason: {
 			unavailable: () =>
@@ -51,6 +70,10 @@ const COPY: Record<AppLocale, FailureCopy> = {
 			refused: (detail) => `The mail server refused it: ${detail}`,
 			limit: () =>
 				'This mailbox was at its sending limit for three days, so Owlat has stopped trying.',
+			bounced: (detail) => `It could not be delivered: ${detail}`,
+			uncertain: (detail) => `This is what the mail system reported: ${detail}`,
+			suppressed: () =>
+				'This address refused earlier mail, so the mail server does not send to it any more.',
 		},
 		advice:
 			'The message is still in this mailbox and you can forward it yourself. Other messages may be missing at this address too: you get this notice at most once a day for each address.',
@@ -58,6 +81,11 @@ const COPY: Record<AppLocale, FailureCopy> = {
 	de: {
 		subject: (target) => `Nicht weitergeleitet an ${target}`,
 		intro: (target) => `Owlat konnte diese Nachricht nicht an ${target} weiterleiten:`,
+		uncertain: {
+			subject: (target) => `Vielleicht nicht weitergeleitet an ${target}`,
+			intro: (target) =>
+				`Owlat hat diese Nachricht an ${target} weitergeleitet, aber sie ist vielleicht nicht angekommen:`,
+		},
 		message: ({ subject, from, at }) => `„${subject}“ von ${from}, empfangen am ${at} UTC`,
 		reason: {
 			unavailable: () =>
@@ -65,6 +93,10 @@ const COPY: Record<AppLocale, FailureCopy> = {
 			refused: (detail) => `Der Mailserver hat sie abgelehnt: ${detail}`,
 			limit: () =>
 				'Dieses Postfach war drei Tage lang an seinem Versandlimit. Owlat versucht es nicht weiter.',
+			bounced: (detail) => `Sie konnte nicht zugestellt werden: ${detail}`,
+			uncertain: (detail) => `Das hat das Mailsystem gemeldet: ${detail}`,
+			suppressed: () =>
+				'Diese Adresse hat frühere Mail abgelehnt, deshalb sendet der Mailserver nichts mehr an sie.',
 		},
 		advice:
 			'Die Nachricht liegt weiter in diesem Postfach, und du kannst sie selbst weiterleiten. An dieser Adresse können auch andere Nachrichten fehlen: Du bekommst diesen Hinweis pro Adresse höchstens einmal am Tag.',
@@ -78,8 +110,9 @@ export function forwardFailureNotice(
 ): { subject: string; bodyText: string; bodyHtml: string } {
 	const locale = systemEmailLocale(storedLocale ?? undefined);
 	const copy = COPY[locale];
+	const heading = failure.reason === 'uncertain' ? copy.uncertain : copy;
 	const lines = [
-		copy.intro(failure.target),
+		heading.intro(failure.target),
 		copy.message({
 			subject: failure.subject,
 			from: failure.fromAddress,
@@ -89,11 +122,11 @@ export function forwardFailureNotice(
 				timeZone: 'UTC',
 			}),
 		}),
-		copy.reason[failure.reason](failure.detail ?? ''),
+		copy.reason[failure.reason](failure.detail || '–'),
 		copy.advice,
 	];
 	return {
-		subject: copy.subject(failure.target),
+		subject: heading.subject(failure.target),
 		bodyText: lines.join('\n\n'),
 		bodyHtml: lines.map((line) => `<p>${escapeHtml(line)}</p>`).join(''),
 	};
@@ -110,6 +143,52 @@ export const ownerLocale = internalQuery({
 			.withIndex('by_auth_user_id', (q) => q.eq('authUserId', mailbox.userId))
 			.first();
 		return profile?.locale ?? null;
+	},
+});
+
+/**
+ * A forwarded message and every address its mailbox has a forwarding rule or a
+ * filter for, switched on or not: the forward left before it was switched off.
+ * Null when the message is gone.
+ */
+export const loadForwarded = internalQuery({
+	args: { messageId: v.string() },
+	handler: async (
+		ctx,
+		args
+	): Promise<{
+		mailboxId: Id<'mailboxes'>;
+		mailboxAddress: string;
+		fromAddress: string;
+		subject: string;
+		since: number;
+		targets: string[];
+	} | null> => {
+		const messageId = ctx.db.normalizeId('mailMessages', args.messageId);
+		const message = messageId && (await ctx.db.get(messageId));
+		const mailbox = message && (await ctx.db.get(message.mailboxId));
+		if (!mailbox) return null;
+		const rules = await ctx.db
+			.query('mailForwarding')
+			.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
+			.collect(); // bounded: one mailbox's forwarding rules
+		const filters = await ctx.db
+			.query('mailFilters')
+			.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
+			.collect(); // bounded: one mailbox's filters
+		return {
+			mailboxId: mailbox._id,
+			mailboxAddress: mailbox.address,
+			fromAddress: message.fromAddress,
+			subject: message.subject,
+			since: message._creationTime,
+			targets: [
+				...rules.map((rule) => rule.forwardTo),
+				...filters
+					.flatMap((filter) => filter.actions)
+					.flatMap(({ type, forwardTo }) => (type === 'forward' && forwardTo ? [forwardTo] : [])),
+			],
+		};
 	},
 });
 

@@ -17,7 +17,8 @@
  *      the insert, the scheduled hook and the ingest action get.
  *
  * Who decides the folder, strongest first:
- *   1. A `discard` filter: the message is dropped, spam or not.
+ *   1. A `discard` filter: the message is dropped, spam or not. One that also
+ *      forwards does not drop it, it files into Trash under 4.
  *   2. A "never goes to Spam" rule of the mailbox takes a spam verdict off a
  *      message that provably comes from the sender it names and carries no sign
  *      of harm (`../senderTrust.ts`). It lifts nothing else on this list, and
