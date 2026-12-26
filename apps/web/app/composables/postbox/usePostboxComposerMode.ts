@@ -12,6 +12,7 @@ import type { Ref } from 'vue';
 import type { EditorBlock } from '@owlat/email-builder';
 import { splitAnswerBody } from '@owlat/shared/answerMode';
 import { isDesignText, unmarkDesignText } from '~/utils/postboxDesignBody';
+import { isPlainDesign } from '~/utils/postboxDesignSync';
 import type { ComposerMode } from './usePostboxCompose';
 
 export function usePostboxComposerMode(opts: {
@@ -26,20 +27,11 @@ export function usePostboxComposerMode(opts: {
 	const { composerMode, bodyHtml, bodyBlocks, bodyPending } = opts;
 	let isAsking = false;
 
-	/** Whether plain writing can hold the whole design; unknown counts as no. */
-	async function losesNothing(): Promise<boolean> {
-		if (bodyBlocks.value.length === 0) return true;
-		// With the designer on screen this is loaded already.
-		const sync = await import('~/utils/postboxDesignSync').catch(() => null);
-		return sync?.isPlainDesign(bodyBlocks.value) ?? false;
-	}
-
 	async function leaveDesign(): Promise<void> {
 		// Blocks whose text the body does not hold (the designer never loaded) stay.
-		const holdsDesign = () => isDesignText(splitAnswerBody(bodyHtml.value).fresh);
-		if (holdsDesign()) {
+		if (isDesignText(splitAnswerBody(bodyHtml.value).fresh)) {
 			const mayLeave =
-				(await losesNothing()) ||
+				isPlainDesign(bodyBlocks.value) ||
 				(await confirm({
 					title: t('components.postbox.postboxComposer.leaveDesignConfirm.title'),
 					body: t('components.postbox.postboxComposer.leaveDesignConfirm.body'),

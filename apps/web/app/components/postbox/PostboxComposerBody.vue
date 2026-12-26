@@ -15,6 +15,7 @@ import type {
 	SnippetInsertOptions,
 } from '~/composables/postbox/usePostboxSnippetPicker';
 import { splitAnswerBody } from '@owlat/shared/answerMode';
+import { createDesignSync } from '~/utils/postboxDesignSync';
 import PostboxComposerDesignTail from './PostboxComposerDesignTail.vue';
 import UiSkeletonText from '@owlat/ui/components/ui/SkeletonText.vue';
 
@@ -92,6 +93,7 @@ function bindEditorRef(editor: unknown) {
 				v-model:body-html="bodyHtml"
 				v-model:subject="subject"
 				:inline-image-sources="inlineImageSources"
+				:create-sync="createDesignSync"
 				@return-to-writing="emit('return-to-writing')"
 			/>
 		</div>

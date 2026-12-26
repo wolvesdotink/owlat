@@ -27,7 +27,14 @@ const LazyEmailBuilder = defineAsyncComponent(() =>
 	import('@owlat/email-builder').then((m) => m.EmailBuilder)
 );
 
-const props = defineProps<{ inlineImageSources: InlineImageSources }>();
+const props = defineProps<{
+	inlineImageSources: InlineImageSources;
+	/**
+	 * From the composer, which loads the renderer it needs anyway. Imported here, in
+	 * a chunk of its own, it would split the renderer's chunk for every page.
+	 */
+	createSync: typeof createDesignSync;
+}>();
 const emit = defineEmits<{ (e: 'return-to-writing'): void }>();
 
 const blocks = defineModel<EditorBlock[]>('blocks', { required: true });
@@ -68,9 +75,8 @@ watch(blocks, (next) => {
 	if (!emitted.has(toRaw(next))) builderKey.value++;
 });
 
-// The renderer the sync needs is loaded beside the builder, not with this chunk.
-// The builder waits for it, so the text it starts with is not a change its Undo
-// could take away.
+// The builder waits for the first pass, so the text it starts with is not a change
+// its Undo could take away.
 const sync = shallowRef<ReturnType<typeof createDesignSync> | null>(null);
 function settle() {
 	if (!sync.value) return;
@@ -79,8 +85,8 @@ function settle() {
 	if (settled.bodyHtml !== bodyHtml.value) bodyHtml.value = settled.bodyHtml;
 }
 watch([blocks, bodyHtml, edits], settle);
-void import('~/utils/postboxDesignSync').then((module) => {
-	sync.value = module.createDesignSync();
+onMounted(() => {
+	sync.value = props.createSync();
 	settle();
 });
 </script>

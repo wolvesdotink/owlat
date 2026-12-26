@@ -14,9 +14,9 @@
  *    AI draft that replaces the written text or is taken back out. A copy of the
  *    draft that brings its own blocks is left as it is.
  *
- * Loaded with the builder, never by the composer itself.
+ * Part of the composer, which already loads the renderer to preview what is sent.
  */
-// Types only: the designer loads the builder on its own, and imports this module.
+// Types only: the builder is loaded when a design opens, not with the composer.
 import type { EditorBlock, TextBlockContent } from '@owlat/email-builder';
 import { toRaw } from 'vue';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
