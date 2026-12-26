@@ -66,12 +66,11 @@ export const isMailStillWanted = internalQuery({
 		if (await isFormTokenDisabled(ctx, token)) return false;
 		const signups = await waitingSignups(ctx, token).take(MAX_SIGNUPS_PER_TOKEN);
 		if (signups.length === 0) return true;
-		// The latest signup always counts. An older one that got its own mail under
-		// an earlier token does not: that mail is not the one being tried again.
+		// A signup that got its own mail under an earlier token does not wait for
+		// this one. When all did, the mail is a resend, which is for all of them.
 		const issuedAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
-		const waiting = signups.filter(
-			(signup, index) => index === 0 || (signup.confirmationEmailSentAt ?? 0) >= issuedAt
-		);
+		const current = signups.filter((signup) => (signup.confirmationEmailSentAt ?? 0) >= issuedAt);
+		const waiting = current.length > 0 ? current : signups;
 		const forms = await batchGet(
 			ctx,
 			waiting.map((signup) => signup.formEndpointId)

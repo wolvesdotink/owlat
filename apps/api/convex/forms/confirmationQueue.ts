@@ -87,8 +87,8 @@ export const sendOrDelay = internalMutation({
 
 /**
  * Send a confirmation mail that waited, unless it was overtaken: the contact
- * confirmed, opted out or was deleted, or a resend replaced the token (and
- * mailed the new one itself).
+ * confirmed, opted out or was deleted, the token lapsed, or a resend replaced
+ * the token (and mailed the new one itself).
  *
  * If the form was turned off or deleted meanwhile, the mail is dropped and its
  * token lapses, unless a signup through another form waits for the same mail.
@@ -105,6 +105,7 @@ export const sendDelayed = internalMutation({
 		const contact = await ctx.db.get(args.contactId);
 		if (!contact?.email || contact.deletedAt !== undefined) return { sent: false };
 		if (contact.doiConfirmationToken !== args.token) return { sent: false };
+		if ((contact.doiTokenExpiresAt ?? Infinity) < Date.now()) return { sent: false };
 
 		const form = await ctx.db.get(args.formEndpointId);
 		const dropped = !isOnSince(form, args.queuedAt);

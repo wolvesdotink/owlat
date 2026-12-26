@@ -478,6 +478,16 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 			expect(await takenLater()).toBe(0);
 		});
 
+		it('sends a resent link while any form of the signups it carried over is on', async () => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			const earlier = { submittedAt: ISSUED - 1, confirmationEmailSentAt: ISSUED - 1 };
+			await t.run(async (ctx) => {
+				await addSignup(ctx, contactId, { isActive: true }, earlier);
+				await addSignup(ctx, contactId, { isActive: false }, earlier);
+			});
+			expect(await takenLater()).toBe(1);
+		});
+
 		it('sends a resent link although the form was off for a while before the resend', async () => {
 			const { t, contactId, takenLater } = await refusedConfirmation();
 			// The first mail was still waiting when the form was turned off.

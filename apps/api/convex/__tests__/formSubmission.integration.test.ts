@@ -1025,6 +1025,17 @@ describe('confirmation mail cap per form', () => {
 		});
 	});
 
+	it('does not send a waiting mail whose link lapsed before its slot came', async () => {
+		const t = setup();
+		const { args, contactId } = await oneWaiting(t);
+		await t.run((ctx) => ctx.db.patch(contactId, { doiTokenExpiresAt: NOW - 1 }));
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+	});
+
 	it('does not count a signup whose own, earlier mail already went out', async () => {
 		const t = setup();
 		const other = await createForm(t, { doubleOptIn: true });
