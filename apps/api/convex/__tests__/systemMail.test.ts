@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionCtx } from '../_generated/server';
 import { attemptSystemEmail } from '../maintenance/systemMail';
 import { EmailErrorCode } from '../lib/sendProviders';
+import { paragraphsEmail } from '../lib/systemEmails';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -23,7 +24,7 @@ describe('system mail attempt outcomes', () => {
 				to: 'admin@example.test',
 				from: 'Owlat <noreply@example.test>',
 				subject: 'Deliverability regression',
-				html: '<p>Regression</p>',
+				content: paragraphsEmail('Deliverability regression', undefined, ['Regression']),
 				idempotencyKey: 'stable-attempt-key',
 			})
 		).resolves.toEqual({
@@ -62,7 +63,7 @@ describe('system mail attempt outcomes', () => {
 				to: 'admin@example.test',
 				from: 'Owlat <noreply@example.test>',
 				subject: 'Reset your password',
-				html: '<p>Reset</p>',
+				content: paragraphsEmail('Reset your password', undefined, ['Reset']),
 			});
 			await vi.runAllTimersAsync();
 			const outcome = await pending;

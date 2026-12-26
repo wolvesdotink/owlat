@@ -117,6 +117,26 @@ describe('workspaces.mediaAssets.countUsage', () => {
 		expect(count).toBe(1);
 	});
 
+	it('counts a picture used as a background, a slide, a thumbnail or an icon', async () => {
+		const t = convexTest(schema, modules);
+		const { assetId, storageId } = await seedAsset(t);
+		const src = 'https://files.example.com/expired-link';
+		const contents = [
+			{ backgroundImage: src, backgroundImageStorageId: storageId, items: [] },
+			{ images: [{ src, storageId }] },
+			{ images: [{ src: '', thumbnailSrc: src, thumbnailStorageId: storageId }] },
+			{ thumbnailUrl: src, thumbnailStorageId: storageId },
+			{ links: [{ platform: 'github', iconUrl: src, iconStorageId: storageId }] },
+			{ src: '', srcset: `${src} 2x`, srcsetStorageId: storageId },
+		];
+		for (const content of contents) {
+			await insertBlock(t, JSON.stringify({ blocks: [{ type: 'any', content }] }));
+		}
+
+		const { count } = await t.query(api.workspaces.mediaAssets.countUsage, { assetId });
+		expect(count).toBe(contents.length);
+	});
+
 	it('returns 0 when the asset is referenced nowhere', async () => {
 		const t = convexTest(schema, modules);
 		const { assetId } = await seedAsset(t);

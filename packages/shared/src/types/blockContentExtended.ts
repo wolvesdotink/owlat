@@ -133,6 +133,10 @@ export interface VideoBlockContent
 		ConditionalOption {
 	/** Thumbnail image URL (https). */
 	thumbnailUrl: string;
+	/** Set by the media library for a picture picked as `thumbnailUrl`. Leave it out for an external URL. */
+	thumbnailStorageId?: string;
+	/** Set by the media library for a picture picked as `thumbnailUrl`. Leave it out for an external URL. */
+	thumbnailMediaAssetId?: string;
 	/** Where a click leads, such as the video's page. */
 	videoUrl: string;
 	/** Alternative text of the thumbnail. */
@@ -274,11 +278,19 @@ export interface MenuBlockContent
 export interface CarouselImage {
 	/** Image URL (https). */
 	src: string;
+	/** Set by the media library for a picture picked as `src`. Leave it out for an external URL. */
+	storageId?: string;
+	/** Set by the media library for a picture picked as `src`. Leave it out for an external URL. */
+	mediaAssetId?: string;
 	alt: string;
 	/** Where a click on the slide leads. */
 	linkUrl?: string;
 	/** Smaller image for the thumbnail strip. */
 	thumbnailSrc?: string;
+	/** Set by the media library for a picture picked as `thumbnailSrc`. Leave it out for an external URL. */
+	thumbnailStorageId?: string;
+	/** Set by the media library for a picture picked as `thumbnailSrc`. Leave it out for an external URL. */
+	thumbnailMediaAssetId?: string;
 }
 
 /**
@@ -338,6 +350,10 @@ export interface ListBlockContent
 	bulletSize?: number;
 	/** Custom icon URL for 'icon' list type */
 	iconUrl?: string;
+	/** Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL. */
+	iconStorageId?: string;
+	/** Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL. */
+	iconMediaAssetId?: string;
 	/** Text font size */
 	fontSize?: number;
 	/** Text color */

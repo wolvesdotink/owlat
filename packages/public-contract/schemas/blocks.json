@@ -345,6 +345,14 @@
 							"description": "Responsive image srcset for retina/HiDPI displays. Belongs to `src` only, not to `darkSrc`.",
 							"type": "string"
 						},
+						"srcsetStorageId": {
+							"description": "Set by the media library for a picture picked as `srcset`. Leave it out for an external URL.",
+							"type": "string"
+						},
+						"srcsetMediaAssetId": {
+							"description": "Set by the media library for a picture picked as `srcset`. Leave it out for an external URL.",
+							"type": "string"
+						},
 						"sizes": {
 							"description": "Sizes attribute for responsive images",
 							"type": "string"
@@ -1431,6 +1439,14 @@
 							"description": "Background image URL for hero-like sections",
 							"type": "string"
 						},
+						"backgroundImageStorageId": {
+							"description": "Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL.",
+							"type": "string"
+						},
+						"backgroundImageMediaAssetId": {
+							"description": "Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL.",
+							"type": "string"
+						},
 						"backgroundPosition": {
 							"description": "Background image position",
 							"type": "string",
@@ -1562,6 +1578,14 @@
 					"properties": {
 						"backgroundImage": {
 							"description": "Background image URL (https).",
+							"type": "string"
+						},
+						"backgroundImageStorageId": {
+							"description": "Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL.",
+							"type": "string"
+						},
+						"backgroundImageMediaAssetId": {
+							"description": "Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL.",
 							"type": "string"
 						},
 						"backgroundPosition": {
@@ -2100,6 +2124,14 @@
 					"properties": {
 						"thumbnailUrl": {
 							"description": "Thumbnail image URL (https).",
+							"type": "string"
+						},
+						"thumbnailStorageId": {
+							"description": "Set by the media library for a picture picked as `thumbnailUrl`. Leave it out for an external URL.",
+							"type": "string"
+						},
+						"thumbnailMediaAssetId": {
+							"description": "Set by the media library for a picture picked as `thumbnailUrl`. Leave it out for an external URL.",
 							"type": "string"
 						},
 						"videoUrl": {
@@ -2822,6 +2854,14 @@
 							"description": "Custom icon URL for 'icon' list type",
 							"type": "string"
 						},
+						"iconStorageId": {
+							"description": "Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL.",
+							"type": "string"
+						},
+						"iconMediaAssetId": {
+							"description": "Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL.",
+							"type": "string"
+						},
 						"fontSize": {
 							"description": "Text font size",
 							"type": "number"
@@ -3183,6 +3223,14 @@
 					"description": "Image URL (https).",
 					"type": "string"
 				},
+				"storageId": {
+					"description": "Set by the media library for a picture picked as `src`. Leave it out for an external URL.",
+					"type": "string"
+				},
+				"mediaAssetId": {
+					"description": "Set by the media library for a picture picked as `src`. Leave it out for an external URL.",
+					"type": "string"
+				},
 				"alt": {
 					"type": "string"
 				},
@@ -3192,6 +3240,14 @@
 				},
 				"thumbnailSrc": {
 					"description": "Smaller image for the thumbnail strip.",
+					"type": "string"
+				},
+				"thumbnailStorageId": {
+					"description": "Set by the media library for a picture picked as `thumbnailSrc`. Leave it out for an external URL.",
+					"type": "string"
+				},
+				"thumbnailMediaAssetId": {
+					"description": "Set by the media library for a picture picked as `thumbnailSrc`. Leave it out for an external URL.",
 					"type": "string"
 				}
 			},
@@ -3409,6 +3465,14 @@
 				},
 				"iconUrl": {
 					"description": "Custom icon URL",
+					"type": "string"
+				},
+				"iconStorageId": {
+					"description": "Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL.",
+					"type": "string"
+				},
+				"iconMediaAssetId": {
+					"description": "Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL.",
 					"type": "string"
 				}
 			},

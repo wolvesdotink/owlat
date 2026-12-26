@@ -8,7 +8,7 @@ export const heroSchema: BlockAttributeSchema = {
 		{
 			label: 'Background',
 			fields: [
-				{ key: 'backgroundImage', label: 'Background Image', type: 'url', placeholder: 'https://' },
+				{ key: 'backgroundImage', label: 'Background Image', type: 'image' },
 				{
 					key: 'backgroundPosition',
 					label: 'Position',
@@ -44,7 +44,15 @@ export const heroSchema: BlockAttributeSchema = {
 						{ label: 'Fluid Height', value: 'fluid-height' },
 					],
 				},
-				{ key: 'height', label: 'Height', type: 'number', min: 100, max: 800, unit: 'px', showWhen: { key: 'mode', value: 'fixed-height' } },
+				{
+					key: 'height',
+					label: 'Height',
+					type: 'number',
+					min: 100,
+					max: 800,
+					unit: 'px',
+					showWhen: { key: 'mode', value: 'fixed-height' },
+				},
 				{
 					key: 'verticalAlign',
 					label: 'Vertical Align',

@@ -101,7 +101,8 @@ export function blockContentExcerpt(block: EditorBlock, i18n: BlockLabelI18n = E
 		}
 		case 'hero': {
 			const hero = content as HeroBlockContent;
-			return fileNameFromUrl(hero.backgroundImage ?? '');
+			// The address of a library picture ends in an id, which names nothing.
+			return hero.backgroundImageStorageId ? '' : fileNameFromUrl(hero.backgroundImage ?? '');
 		}
 		case 'list':
 			return joinItems((content as ListBlockContent).items ?? []);

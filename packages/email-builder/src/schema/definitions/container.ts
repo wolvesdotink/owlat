@@ -15,7 +15,7 @@ export const containerSchema: BlockAttributeSchema = {
 			label: 'Style',
 			fields: [
 				{ key: 'backgroundColor', label: 'Background Color', type: 'color' },
-				{ key: 'backgroundImage', label: 'Background Image', type: 'url', placeholder: 'https://' },
+				{ key: 'backgroundImage', label: 'Background Image', type: 'image' },
 				{
 					key: 'backgroundPosition',
 					label: 'Image Position',
@@ -38,7 +38,14 @@ export const containerSchema: BlockAttributeSchema = {
 					showWhen: { key: 'backgroundImage', value: true },
 				},
 				{ key: 'backgroundGradient', label: 'Gradient', type: 'gradient' },
-				{ key: 'borderRadius', label: 'Border Radius', type: 'number', min: 0, max: 50, unit: 'px' },
+				{
+					key: 'borderRadius',
+					label: 'Border Radius',
+					type: 'number',
+					min: 0,
+					max: 50,
+					unit: 'px',
+				},
 				{ key: 'borderWidth', label: 'Border Width', type: 'number', min: 0, max: 10, unit: 'px' },
 				{ key: 'borderColor', label: 'Border Color', type: 'color' },
 				{

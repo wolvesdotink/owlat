@@ -12,8 +12,10 @@
  * only makes a file reachable from one more place, which keeps its messages in
  * more chunks (or in the boot catalog). An edge the scan misses could leave a
  * message out of the chunk its screen loads, so the matching is deliberately
- * loose: any identifier or kebab-case word anywhere in a file, comments and
- * strings included, counts as a use.
+ * loose: any identifier or kebab-case word in a file, strings included, counts
+ * as a use. Only comments that own their lines are left out. Prose that mentions
+ * a screen renders nothing, and one such mention in a file every route loads
+ * would put that screen's whole copy in the boot catalog.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, normalize, relative } from 'node:path';
@@ -178,6 +180,14 @@ function exportedNames(roots: SourceRoots, file: string, source: string, depth =
 	return names;
 }
 
+/**
+ * A comment that starts its line: `// ...`, a block comment, `<!-- ... -->`. One
+ * that follows code on its line stays, because telling it from a string or a
+ * regular expression (`'https://...'`) takes a parser. Code after the end of a
+ * block comment is kept.
+ */
+const OWN_LINE_COMMENT = /^[ \t]*(?:\/\/.*|\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->)/gm;
+
 /** Every identifier and kebab-case word in a file, lower-cased, with and without a `Lazy` prefix. */
 function wordsOf(source: string): Set<string> {
 	const words = new Set<string>();
@@ -228,7 +238,7 @@ export function buildSourceGraph(roots: SourceRoots): SourceGraph {
 			const target = resolveImport(roots, file, match[1]!);
 			if (target) targets.add(target);
 		}
-		for (const word of wordsOf(source)) {
+		for (const word of wordsOf(source.replace(OWN_LINE_COMMENT, ''))) {
 			for (const target of components.get(word) ?? []) targets.add(target);
 			for (const target of autoImports.get(word) ?? []) targets.add(target);
 		}

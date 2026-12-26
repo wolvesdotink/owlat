@@ -18,6 +18,7 @@ import {
 	seedMessage,
 	type MailboxSeed,
 } from '../mail/__tests__/helpers.testlib';
+import type { SystemEmailContent } from '../lib/systemEmails';
 import { betterAuthModules } from './testModules';
 
 vi.mock('../lib/sessionOrganization', async () => {
@@ -31,7 +32,9 @@ vi.mock('../lib/sessionOrganization', async () => {
 	};
 });
 
-const mailed = vi.hoisted(() => [] as Array<{ to: string; subject: string; html: string }>);
+const mailed = vi.hoisted(
+	() => [] as Array<{ to: string; subject: string; content: SystemEmailContent }>
+);
 vi.mock('../maintenance/systemMail', async () => {
 	const { internalAction } = await import('../_generated/server');
 	return {
@@ -532,10 +535,16 @@ describe('the notice', () => {
 		]);
 		expect(mailed.find((mail) => mail.to === 'owner@example.com')).toMatchObject({
 			subject: 'Owlat: a@owlat.test has reached its sending limit',
-			html: expect.stringContaining('21 October 2026 at 09:00 UTC'),
+			content: {
+				lang: 'en',
+				sections: expect.arrayContaining([
+					{ kind: 'text', html: expect.stringContaining('21 October 2026 at 09:00 UTC') },
+				]),
+			},
 		});
-		expect(mailed.find((mail) => mail.to === 'admin@example.com')?.subject).toBe(
-			'Owlat: a@owlat.test hat das Versandlimit erreicht'
-		);
+		expect(mailed.find((mail) => mail.to === 'admin@example.com')).toMatchObject({
+			subject: 'Owlat: a@owlat.test hat das Versandlimit erreicht',
+			content: { lang: 'de' },
+		});
 	});
 });

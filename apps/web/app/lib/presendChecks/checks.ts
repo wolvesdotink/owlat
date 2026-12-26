@@ -29,7 +29,11 @@ export function scanForPresend(html: string): PresendScan {
 	return {
 		html: scanned,
 		links: planLinks(scanned.links),
-		...planImages([...scanned.images.map((image) => image.src), ...scanned.backgrounds]),
+		...planImages([
+			...scanned.images.map((image) => image.src),
+			...scanned.backgrounds,
+			...scanned.srcsets,
+		]),
 	};
 }
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderSystemEmail } from '../../lib/systemEmailRender';
 import {
 	REGRESSION_EMAIL_RETRY_DELAYS_MS,
 	deliverRegressionEmailHandler,
@@ -150,7 +151,9 @@ describe('deliverability regression email retry policy', () => {
 			{ organizationId: 'org', identity: 'incident' },
 			test.dependencies
 		);
-		const html = vi.mocked(test.dependencies.sendEmail).mock.calls[0]?.[1].html;
+		const { html } = renderSystemEmail(
+			vi.mocked(test.dependencies.sendEmail).mock.calls[0]![1].content
+		);
 		expect(html).toContain('also shows this alert in the app');
 		expect(html).toContain('push notification');
 	});
@@ -178,9 +181,11 @@ describe('deliverability regression email retry policy', () => {
 		expect(byRecipient['de@example.test']).toMatchObject({
 			subject: 'Owlat: Zustellbarkeit verschlechtert',
 		});
-		expect(byRecipient['de@example.test']!.html).toContain('Zustellbarkeitsprüfung');
+		const { html } = renderSystemEmail(byRecipient['de@example.test']!.content);
+		expect(html).toContain('lang="de"');
+		expect(html).toContain('Zustellbarkeitsprüfung');
 		// The check's own message is quoted as recorded, escaped.
-		expect(byRecipient['de@example.test']!.html).toContain('PTR regressed &lt;unsafe&gt;');
+		expect(html).toContain('PTR regressed &lt;unsafe&gt;');
 		expect(byRecipient['en@example.test']).toMatchObject({
 			subject: 'Owlat deliverability regression detected',
 		});
@@ -266,7 +271,7 @@ describe('deliverability regression email retry policy', () => {
 		expect(firstPayload).toMatchObject({ to: 'old@example.test' });
 		expect(secondPayload).toMatchObject({ to: 'new@example.test' });
 		expect(secondPayload?.idempotencyKey).not.toBe(firstPayload?.idempotencyKey);
-		expect(firstPayload?.html).toContain('&lt;unsafe&gt;');
+		expect(renderSystemEmail(firstPayload!.content).html).toContain('&lt;unsafe&gt;');
 	});
 
 	it('persists partial results and retries only the failed stable user id', async () => {

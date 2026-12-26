@@ -114,6 +114,10 @@ export interface ImageBlockContent
 	fluidOnMobile?: boolean;
 	/** Responsive image srcset for retina/HiDPI displays. Belongs to `src` only, not to `darkSrc`. */
 	srcset?: string;
+	/** Set by the media library for a picture picked as `srcset`. Leave it out for an external URL. */
+	srcsetStorageId?: string;
+	/** Set by the media library for a picture picked as `srcset`. Leave it out for an external URL. */
+	srcsetMediaAssetId?: string;
 	/** Sizes attribute for responsive images */
 	sizes?: string;
 	/**

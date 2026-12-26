@@ -51,7 +51,14 @@ export const imageSchema: BlockAttributeSchema = {
 			label: 'Retina / Dark',
 			collapsed: true,
 			fields: [
-				{ key: 'srcset', label: 'Srcset', type: 'text', placeholder: 'image@2x.png 2x' },
+				{
+					key: 'srcset',
+					label: 'Srcset',
+					type: 'image',
+					descriptor: '2x',
+					placeholder: 'image@2x.png 2x',
+					helpText: 'A picture you pick is used on high-resolution screens (2x).',
+				},
 				{ key: 'sizes', label: 'Sizes', type: 'text', placeholder: '(max-width: 600px) 100vw' },
 				{ key: 'darkSrc', label: 'Dark Mode Image', type: 'image' },
 			],

@@ -167,7 +167,7 @@ describe('the heading font of the theme', () => {
 		const source = text(`<${tag} align="center">Title</${tag}><p>Body</p>`);
 		const html = render(source, { inlineCss: false });
 		expect(html).toContain(`<${tag} align="center" style="${INLINE}">Title</${tag}>`);
-		expect(html).toContain('<p>Body</p>');
+		expect(html).toContain('<p style="margin:1em 0">Body</p>');
 	});
 
 	it('keeps the other styles of a heading inside a text block, and a font of its own', () => {

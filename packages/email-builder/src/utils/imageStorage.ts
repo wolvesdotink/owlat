@@ -1,21 +1,35 @@
-const IMAGE_STORAGE_KEY_BY_SOURCE = {
-	src: 'storageId',
-	darkSrc: 'darkStorageId',
-} as const;
-const IMAGE_ASSET_KEY_BY_SOURCE = {
-	src: 'mediaAssetId',
-	darkSrc: 'darkMediaAssetId',
-} as const;
+import { pictureIdentityKeys } from '@owlat/shared/blockPictures';
+import type { PropertyField } from '../schema/types';
+import type { ImageUploadResult } from '../types';
 
-/**
- * Resolve the durable storage-identity property paired with an image source
- * property. Keeping this map in one place prevents primary and dark-mode image
- * updates from drifting apart.
- */
-export function storageIdentityKeyForImageSource(sourceKey: string): string | undefined {
-	return IMAGE_STORAGE_KEY_BY_SOURCE[sourceKey as keyof typeof IMAGE_STORAGE_KEY_BY_SOURCE];
+type PictureField = Pick<PropertyField, 'key' | 'descriptor'>;
+
+/** The address of `field` and the fields that name its library file, always written together. */
+function pictureContent(
+	field: PictureField,
+	address: string,
+	picture?: ImageUploadResult
+): Record<string, unknown> {
+	const identity = pictureIdentityKeys(field.key);
+	return {
+		[field.key]: address,
+		...(identity && {
+			[identity.storageId]: picture?.storageId,
+			[identity.mediaAssetId]: picture?.mediaAssetId,
+		}),
+	};
 }
 
-export function mediaAssetIdentityKeyForImageSource(sourceKey: string): string | undefined {
-	return IMAGE_ASSET_KEY_BY_SOURCE[sourceKey as keyof typeof IMAGE_ASSET_KEY_BY_SOURCE];
+/** What to write for an uploaded picture or one picked from the library. */
+export function pickedPicture(
+	field: PictureField,
+	picture: ImageUploadResult
+): Record<string, unknown> {
+	const { url } = picture;
+	return pictureContent(field, field.descriptor ? `${url} ${field.descriptor}` : url, picture);
+}
+
+/** What to write for a typed address: it no longer is the library file picked before. */
+export function typedPicture(field: PictureField, address: string): Record<string, unknown> {
+	return pictureContent(field, address);
 }
