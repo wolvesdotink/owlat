@@ -11712,6 +11712,7 @@
 					"expiresSoon": "Expires soon",
 					"mailFailed": "The email was not sent: {reason}. Share the invite link yourself, or resend the email.",
 					"mailUnconfirmed": "It is not certain that the email went out. Share the invite link yourself, or resend the email.",
+					"noSystemSender": "No sender address for system emails",
 					"resend": "Resend invitation email",
 					"resendShort": "Resend",
 					"revoke": "Revoke invitation",

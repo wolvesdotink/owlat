@@ -11712,6 +11712,7 @@
 					"expiresSoon": "Läuft bald ab",
 					"mailFailed": "Die E-Mail wurde nicht gesendet: {reason}. Teile den Einladungslink selbst oder sende die E-Mail erneut.",
 					"mailUnconfirmed": "Es ist nicht sicher, ob die E-Mail rausgegangen ist. Teile den Einladungslink selbst oder sende die E-Mail erneut.",
+					"noSystemSender": "Keine Absenderadresse für System-E-Mails",
 					"resend": "Einladungs-E-Mail erneut senden",
 					"resendShort": "Erneut senden",
 					"revoke": "Einladung widerrufen",

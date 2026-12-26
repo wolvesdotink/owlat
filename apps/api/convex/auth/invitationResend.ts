@@ -22,7 +22,6 @@ import { components } from '../_generated/api';
 import { internalQuery } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { adminMutation, adminQuery } from '../lib/authedFunctions';
-import type { SystemMailFailureCode } from '../lib/systemMailOutcome';
 import { throwRateLimited } from '../_utils/errors';
 
 // A single invitation may trigger at most one send email (initial or resend) per
@@ -114,6 +113,9 @@ export const recordMailFailure = internalMutation({
 	},
 });
 
+/** Kept apart from `CONFIGURATION`, a missing transport: it is fixed in another place. */
+const NO_SYSTEM_SENDER = 'NO_SYSTEM_SENDER';
+
 /**
  * Note that an invitation could not be mailed because the install has no sender.
  * No mail left, so the resend cooldown is neither started nor reset.
@@ -121,18 +123,17 @@ export const recordMailFailure = internalMutation({
 export const recordNoSender = internalMutation({
 	args: { invitationId: v.string(), organizationId: v.string() },
 	handler: async (ctx, { invitationId, organizationId }): Promise<void> => {
-		const mailErrorCode = 'CONFIGURATION' satisfies SystemMailFailureCode;
 		const row = await ctx.db
 			.query('invitationResends')
 			.withIndex('by_invitation', (q) => q.eq('invitationId', invitationId))
 			.first();
-		if (row) await ctx.db.patch(row._id, { mailErrorCode });
+		if (row) await ctx.db.patch(row._id, { mailErrorCode: NO_SYSTEM_SENDER });
 		else {
 			await ctx.db.insert('invitationResends', {
 				invitationId,
 				organizationId,
 				lastSentAt: 0,
-				mailErrorCode,
+				mailErrorCode: NO_SYSTEM_SENDER,
 			});
 		}
 	},

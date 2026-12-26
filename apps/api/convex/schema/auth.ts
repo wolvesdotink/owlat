@@ -324,8 +324,8 @@ export const authTables = {
 		organizationId: v.string(),
 		// 0 while no mail was handed over yet.
 		lastSentAt: v.number(),
-		// Why the last invite email was given up on (`SystemMailFailureCode`). Absent
-		// while it is on its way or still tried again; sending anew clears it.
+		// Why the last invite email was given up on (`SystemMailFailureCode`, or
+		// NO_SYSTEM_SENDER). Absent while it is on its way or still tried again; sending anew clears it.
 		mailErrorCode: v.optional(v.string()),
 	}).index('by_invitation', ['invitationId']),
 };

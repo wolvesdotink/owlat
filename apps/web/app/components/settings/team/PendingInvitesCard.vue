@@ -39,9 +39,12 @@ function mailFailureText(invite: OrganizationInvitation): string | null {
 	const failure = props.mailFailures.find(({ invitationId }) => invitationId === invite.id);
 	if (!failure) return null;
 	const failureClass = failureClassOfCode(failure.errorCode);
-	return failureClass === 'unconfirmed'
-		? t('dashboard.admin.team.invites.mailUnconfirmed')
-		: t('dashboard.admin.team.invites.mailFailed', { reason: t(failureLabelKey(failureClass)) });
+	if (failureClass === 'unconfirmed') return t('dashboard.admin.team.invites.mailUnconfirmed');
+	const reasonKey =
+		failure.errorCode === 'NO_SYSTEM_SENDER'
+			? 'dashboard.admin.team.invites.noSystemSender'
+			: failureLabelKey(failureClass);
+	return t('dashboard.admin.team.invites.mailFailed', { reason: t(reasonKey) });
 }
 
 const isInviteExpired = (invite: OrganizationInvitation) =>

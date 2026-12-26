@@ -247,18 +247,25 @@ describe('team page', () => {
 		wrapper.unmount();
 	});
 
-	it('says at the pending invite that its email never went out, and why', () => {
-		mailFailures = [
-			{ invitationId: 'inv_open', errorCode: 'CONFIGURATION' },
-			{ invitationId: 'inv_gone', errorCode: 'AMBIGUOUS_TIMEOUT' },
-		];
+	it.each([
+		[
+			'CONFIGURATION',
+			'The email was not sent: No delivery transport. Share the invite link yourself, or resend the email.',
+		],
+		[
+			'NO_SYSTEM_SENDER',
+			'The email was not sent: No sender address for system emails. Share the invite link yourself, or resend the email.',
+		],
+		[
+			'AMBIGUOUS_TIMEOUT',
+			'It is not certain that the email went out. Share the invite link yourself, or resend the email.',
+		],
+	])('says at the pending invite what became of its email: %s', (errorCode, note) => {
+		mailFailures = [{ invitationId: 'inv_open', errorCode }];
 		const wrapper = mountPage();
 		expect(
-			wrapper.findAll('[data-testid="invite-mail-failure"]').map((note) => note.text())
-		).toEqual([
-			'The email was not sent: No delivery transport. Share the invite link yourself, or resend the email.',
-			'It is not certain that the email went out. Share the invite link yourself, or resend the email.',
-		]);
+			wrapper.findAll('[data-testid="invite-mail-failure"]').map((line) => line.text())
+		).toEqual([note]);
 		wrapper.unmount();
 	});
 

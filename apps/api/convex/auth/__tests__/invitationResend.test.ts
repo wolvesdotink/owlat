@@ -315,7 +315,7 @@ describe('invitationResend — a mail that never left', () => {
 		setAdminSession();
 		const t = convexTest(schema, modules);
 		await t.mutation(internal.auth.invitationResend.recordNoSender, throttle);
-		expect(await failures(t)).toEqual([{ invitationId: 'inv-1', errorCode: 'CONFIGURATION' }]);
+		expect(await failures(t)).toEqual([{ invitationId: 'inv-1', errorCode: 'NO_SYSTEM_SENDER' }]);
 		await t.mutation(internal.auth.invitationResend.enforceResendThrottle, throttle);
 		expect(await failures(t)).toEqual([]);
 	});
