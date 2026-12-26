@@ -227,6 +227,63 @@ async function narrowToReachableFamilies(
 	return reachable.length > 0 ? reachable : ips;
 }
 
+/** The IPs a pool's mail may leave from now, in configured order. */
+async function eligiblePoolIps(
+	redis: Redis,
+	pool: IpPoolType,
+	config: IpPoolConfig,
+	reachableFamilies?: () => Promise<ReadonlySet<IpAddressFamily> | null>
+): Promise<string[]> {
+	const activeIps = new Set(await redis.smembers(IP_POOL_ACTIVE));
+	const isActive = (ip: string) => activeIps.has(ip);
+	// A campaign pool with no eligible IP borrows the transactional pool's
+	// (`campaignSendingIps`, the rule the API's capacity pre-flight measures
+	// by), so bulk mail is never parked behind addresses an install has not
+	// made ready (a campaign IP without PTR, SPF or a local binding). The job
+	// keeps its `campaign` label, so the borrowed IP still paces it through
+	// warm-up and holds the transactional reserve against it.
+	const selection =
+		pool === 'campaign'
+			? campaignSendingIps(config, isActive)
+			: { ips: config[pool].filter(isActive), isBorrowed: false };
+	const availableIps = selection.ips;
+	if (
+		selection.isBorrowed &&
+		availableIps.length > 0 &&
+		Date.now() - lastCampaignBorrowWarnAt >= BORROW_WARN_INTERVAL_MS
+	) {
+		lastCampaignBorrowWarnAt = Date.now();
+		logger.warn(
+			{ pool, borrowedFrom: 'transactional' },
+			'No eligible IPs in the campaign pool; sending campaign mail from transactional IPs'
+		);
+	}
+	if (availableIps.length === 0) {
+		logger.error({ pool }, 'No eligible IPs available for pool; delivery remains queued');
+		return [];
+	}
+	return narrowToReachableFamilies(availableIps, reachableFamilies);
+}
+
+async function readEligibilityLease(redis: Redis, ip: string): Promise<IpEligibilityLease> {
+	const generation = Number((await redis.hget(IP_POOL_ELIGIBILITY_GENERATIONS, ip)) ?? 0);
+	return { ip, eligibilityGeneration: generation };
+}
+
+/** The pool's other eligible IPs, for a message its own IP has no room for. */
+export async function otherIpLeases(
+	redis: Redis,
+	pool: IpPoolType,
+	config: IpPoolConfig,
+	exceptIp: string,
+	reachableFamilies?: () => Promise<ReadonlySet<IpAddressFamily> | null>
+): Promise<IpEligibilityLease[]> {
+	const ips = await eligiblePoolIps(redis, pool, config, reachableFamilies);
+	return Promise.all(
+		ips.filter((ip) => ip !== exceptIp).map((ip) => readEligibilityLease(redis, ip))
+	);
+}
+
 export async function selectIpWithLease(
 	redis: Redis,
 	pool: IpPoolType,
@@ -235,11 +292,11 @@ export async function selectIpWithLease(
 	/** The address families the destination's MX hosts have (smtp/mxAddresses.ts). */
 	reachableFamilies?: () => Promise<ReadonlySet<IpAddressFamily> | null>
 ): Promise<IpEligibilityLease | null> {
-	const configuredLocally = new Set([...config.transactional, ...config.campaign]);
-	const activeIps = new Set(await redis.smembers(IP_POOL_ACTIVE));
 	let selectedIp: string | undefined;
 
 	if (dedicatedIp) {
+		const configuredLocally = new Set([...config.transactional, ...config.campaign]);
+		const activeIps = new Set(await redis.smembers(IP_POOL_ACTIVE));
 		const normalizedDedicatedIp = normalizeIpAddress(dedicatedIp);
 		if (
 			normalizedDedicatedIp &&
@@ -252,34 +309,8 @@ export async function selectIpWithLease(
 			return null;
 		}
 	} else {
-		const isActive = (ip: string) => activeIps.has(ip);
-		// A campaign pool with no eligible IP borrows the transactional pool's
-		// (`campaignSendingIps`, the rule the API's capacity pre-flight measures
-		// by), so bulk mail is never parked behind addresses an install has not
-		// made ready (a campaign IP without PTR, SPF or a local binding). The job
-		// keeps its `campaign` label, so the borrowed IP still paces it through
-		// warm-up and holds the transactional reserve against it.
-		const selection =
-			pool === 'campaign'
-				? campaignSendingIps(config, isActive)
-				: { ips: config[pool].filter(isActive), isBorrowed: false };
-		let availableIps = selection.ips;
-		if (
-			selection.isBorrowed &&
-			availableIps.length > 0 &&
-			Date.now() - lastCampaignBorrowWarnAt >= BORROW_WARN_INTERVAL_MS
-		) {
-			lastCampaignBorrowWarnAt = Date.now();
-			logger.warn(
-				{ pool, borrowedFrom: 'transactional' },
-				'No eligible IPs in the campaign pool; sending campaign mail from transactional IPs'
-			);
-		}
-		if (availableIps.length === 0) {
-			logger.error({ pool }, 'No eligible IPs available for pool; delivery remains queued');
-			return null;
-		}
-		availableIps = await narrowToReachableFamilies(availableIps, reachableFamilies);
+		const availableIps = await eligiblePoolIps(redis, pool, config, reachableFamilies);
+		if (availableIps.length === 0) return null;
 		if (availableIps.length === 1) selectedIp = availableIps[0];
 		else {
 			const counter = await redis.incr(`${COUNTER_PREFIX}${pool}`);
@@ -289,8 +320,7 @@ export async function selectIpWithLease(
 	}
 
 	if (!selectedIp) return null;
-	const generation = Number((await redis.hget(IP_POOL_ELIGIBILITY_GENERATIONS, selectedIp)) ?? 0);
-	const lease = { ip: selectedIp, eligibilityGeneration: generation };
+	const lease = await readEligibilityLease(redis, selectedIp);
 	return (await isIpEligibilityLeaseValid(redis, lease)) ? lease : null;
 }
 

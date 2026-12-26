@@ -10,6 +10,9 @@
  *  3. intraday pacing for bulk traffic, so a day's cap is spread across the day
  *     instead of being emptied in the first ten minutes.
  *
+ * A message its IP has no room for leaves from another IP of the pool that has,
+ * and waits in this queue when none does.
+ *
  * An attempt that already holds a live warming reservation OWNS its slot: the
  * routing layer promised it capacity, and withholding it here would strand the
  * reservation in the zset until TTL and could expire the routing lease. Such an
@@ -30,8 +33,12 @@ import {
 	readWarmingCapGateInputs,
 } from '../../intelligence/warmingProviderStore.js';
 import { logger } from '../../monitoring/logger.js';
+import { releaseRoutingReservations } from '../../queue/routingReservations.js';
+import { isIpEligibilityLeaseValid, otherIpLeases } from '../../scaling/ipPool.js';
+import { reachableFamiliesOf } from '../../smtp/mxAddresses.js';
 import type { DispatchTerminal, Phase } from '../pipeline.js';
-import type { CtxWithIp, CtxWithProviderPressure } from '../types.js';
+import { acquireDomainSlot } from './acquireSlot.js';
+import type { CtxWithIp, CtxWithProviderPressure, PhaseDeps } from '../types.js';
 
 /**
  * Deferral applied when a RESERVATION could not be refreshed.
@@ -45,14 +52,142 @@ import type { CtxWithIp, CtxWithProviderPressure } from '../types.js';
  */
 const RESERVATION_DEFER_DELAY_MS = 300_000;
 
+type Hold = Extract<DispatchTerminal, { kind: 'defer' }>;
+type LimitVerdict = { kind: 'continue'; ctx: CtxWithProviderPressure } | Hold;
+
+/** The three daily limits of the IP the ctx names. */
+async function checkDailyLimits(
+	deps: PhaseDeps,
+	ctx: CtxWithIp,
+	now: number
+): Promise<LimitVerdict> {
+	const providerKey = ctx.destination.providerKey;
+	const utcDate = utcDateKey(now);
+	const ref = { ip: ctx.ip, provider: providerKey, utcDate };
+
+	// Gate 1 and the inputs to gates 2/3 are independent reads, so they go out
+	// together; the gate-2/3 inputs are only INTERPRETED once gate 1 has
+	// yielded the authoritative daily cap.
+	const [warmingCap, gateInputs] = await Promise.all([
+		warming.checkCap(deps.redis, ctx.ip),
+		readWarmingCapGateInputs(deps.redis, ref),
+	]);
+	if (!warmingCap.allowed) {
+		logger.debug(
+			{ ip: ctx.ip, sentToday: warmingCap.sentToday, dailyCap: warmingCap.dailyCap },
+			'Warming cap reached — deferring'
+		);
+		// THE NEXT CAP WINDOW, not a blind five minutes: the daily budget almost
+		// never changes before the UTC day rolls over, so re-asking every 300 s
+		// buys nothing but Redis re-queue churn. `capDeferDelayMs` bounds that
+		// wait, because "almost never" is not "never" — a schedule advance, a new
+		// IP or the ramp's pace dial can widen the cap intraday, and a parked
+		// backlog must not sit out capacity that already exists.
+		return {
+			kind: 'defer',
+			delayMs: capDeferDelayMs(now),
+			reason: `Warming cap reached for IP ${ctx.ip}`,
+		};
+	}
+
+	const providerCap = providerCapVerdict(gateInputs, warmingCap.dailyCap);
+	if (!providerCap.allowed) {
+		logger.debug(
+			{
+				ip: ctx.ip,
+				providerKey,
+				sentToday: providerCap.sentToday,
+				providerCap: providerCap.providerCap,
+				capMultiplier: providerCap.capMultiplier,
+			},
+			'Per-provider warming cap reached — deferring'
+		);
+		return {
+			kind: 'defer',
+			delayMs: capDeferDelayMs(now),
+			reason: `Warming cap reached for IP ${ctx.ip} at ${providerKey}`,
+		};
+	}
+
+	// Pacing shapes the BULK pool against a BULK-only counter. Feeding it the
+	// per-IP total would let transactional volume — which is exempt from
+	// pacing and holds its own headroom — defer a small campaign.
+	const pacing = evaluateIntradayPacing({
+		dailyCap: warmingCap.dailyCap,
+		bulkSentToday: ctx.pool === 'campaign' ? gateInputs.bulkSentToday : 0,
+		dayElapsedFraction: utcDayElapsedFraction(now),
+		pool: ctx.pool,
+	});
+	if (!pacing.allowed) {
+		logger.debug(
+			{ ip: ctx.ip, allowance: pacing.allowance, ceiling: pacing.ceiling },
+			'Intraday pacing allowance reached — deferring'
+		);
+		return {
+			kind: 'defer',
+			delayMs: pacing.retryAfterMs,
+			reason: `Intraday pacing allowance reached for IP ${ctx.ip}`,
+		};
+	}
+
+	// Carried on the context so the pure outcome reducer can lengthen this
+	// attempt's retry backoff without a Redis dependency of its own, and so
+	// every warming record books into the day these gates just measured.
+	return {
+		kind: 'continue',
+		ctx: { ...ctx, providerVolumePressure: gateInputs.volumePressure, utcDate },
+	};
+}
+
 /**
- * Withhold this attempt. A governed attempt carrying a re-entry token goes back
- * to the routing layer (which may pick a different IP); everything else defers.
+ * The IP is over one of its daily limits: send from another IP of the pool that
+ * has room, or hold the message.
+ *
+ * A governed message is held here too rather than handed back to routing.
+ * Routing takes no warming slot for it, so it would answer with this MTA again
+ * at once, and a wait that can last until tomorrow would use up the message's
+ * few routing tries within seconds and fail it for good.
  */
-function withhold(ctx: CtxWithIp, reason: string, delayMs: number): DispatchTerminal {
-	return ctx.job.routingReentryToken
-		? { kind: 'routing_reentry', reason }
-		: { kind: 'defer', delayMs, reason };
+async function moveOrHold(
+	deps: PhaseDeps,
+	ctx: CtxWithIp,
+	held: Hold,
+	now: number
+): Promise<LimitVerdict | DispatchTerminal> {
+	// Held behind an IP that can no longer send, a message would never reach the
+	// check before SMTP that lets routing choose a relay instead.
+	if (ctx.job.routingReentryToken && !(await isIpEligibilityLeaseValid(deps.redis, ctx))) {
+		return { kind: 'routing_reentry', reason: `Outbound IP ${ctx.ip} is no longer eligible` };
+	}
+
+	let shortest = held;
+	const others = ctx.dedicatedIp
+		? []
+		: await otherIpLeases(
+				deps.redis,
+				ctx.pool,
+				deps.config.ipPools,
+				ctx.ip,
+				reachableFamiliesOf(ctx.destination.mx, {
+					allowPrivate: deps.config.allowPrivateMxTargets === true,
+				})
+			);
+	for (const lease of others) {
+		const candidate = { ...ctx, ...lease };
+		let verdict = await checkDailyLimits(deps, candidate, now);
+		if (verdict.kind === 'continue') {
+			// The slot this attempt holds is for the IP it leaves.
+			const slot = await acquireDomainSlot(deps, candidate);
+			if (!slot) return verdict;
+			verdict = slot;
+		}
+		if (verdict.delayMs < shortest.delayMs) shortest = verdict;
+	}
+
+	// The breaker's few half-open probes go to mail that can leave now; the next
+	// run reserves again.
+	await releaseRoutingReservations(ctx.job, deps);
+	return shortest;
 }
 
 export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
@@ -60,9 +195,6 @@ export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 	async run(deps, ctx) {
 		const providerKey = ctx.destination.providerKey;
 		const now = Date.now();
-		const utcDate = utcDateKey(now);
-
-		const ref = { ip: ctx.ip, provider: providerKey, utcDate };
 
 		const reservation = ctx.job.routingLease?.warmingReservation;
 		if (reservation?.ip === ctx.ip) {
@@ -75,11 +207,12 @@ export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 				readProviderVolumePressure(deps.redis, ctx.ip, providerKey),
 			]);
 			if (!current.allowed) {
-				return withhold(
-					ctx,
-					`Warming reservation unavailable for IP ${ctx.ip}`,
-					RESERVATION_DEFER_DELAY_MS
-				);
+				// Only a message that may overflow to a relay holds a reservation, so
+				// routing has somewhere else to send it.
+				const reason = `Warming reservation unavailable for IP ${ctx.ip}`;
+				return ctx.job.routingReentryToken
+					? { kind: 'routing_reentry', reason }
+					: { kind: 'defer', delayMs: RESERVATION_DEFER_DELAY_MS, reason };
 			}
 			const routingLease = { ...ctx.job.routingLease! };
 			if (current.reservation) {
@@ -95,78 +228,12 @@ export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 					...ctx,
 					job: { ...ctx.job, routingLease },
 					providerVolumePressure: volumePressure,
-					utcDate,
+					utcDate: utcDateKey(now),
 				},
 			};
 		}
 
-		// Gate 1 and the inputs to gates 2/3 are independent reads, so they go out
-		// together; the gate-2/3 inputs are only INTERPRETED once gate 1 has
-		// yielded the authoritative daily cap.
-		const [warmingCap, gateInputs] = await Promise.all([
-			warming.checkCap(deps.redis, ctx.ip),
-			readWarmingCapGateInputs(deps.redis, ref),
-		]);
-		if (!warmingCap.allowed) {
-			logger.debug(
-				{ ip: ctx.ip, sentToday: warmingCap.sentToday, dailyCap: warmingCap.dailyCap },
-				'Warming cap reached — deferring'
-			);
-			// THE NEXT CAP WINDOW, not a blind five minutes: the daily budget almost
-			// never changes before the UTC day rolls over, so re-asking every 300 s
-			// buys nothing but Redis re-queue churn. `capDeferDelayMs` bounds that
-			// wait, because "almost never" is not "never" — a schedule advance, a new
-			// IP or the ramp's pace dial can widen the cap intraday, and a parked
-			// backlog must not sit out capacity that already exists.
-			return withhold(ctx, `Warming cap reached for IP ${ctx.ip}`, capDeferDelayMs(now));
-		}
-
-		const providerCap = providerCapVerdict(gateInputs, warmingCap.dailyCap);
-		if (!providerCap.allowed) {
-			logger.debug(
-				{
-					ip: ctx.ip,
-					providerKey,
-					sentToday: providerCap.sentToday,
-					providerCap: providerCap.providerCap,
-					capMultiplier: providerCap.capMultiplier,
-				},
-				'Per-provider warming cap reached — deferring'
-			);
-			return withhold(
-				ctx,
-				`Warming cap reached for IP ${ctx.ip} at ${providerKey}`,
-				capDeferDelayMs(now)
-			);
-		}
-
-		// Pacing shapes the BULK pool against a BULK-only counter. Feeding it the
-		// per-IP total would let transactional volume — which is exempt from
-		// pacing and holds its own headroom — defer a small campaign.
-		const pacing = evaluateIntradayPacing({
-			dailyCap: warmingCap.dailyCap,
-			bulkSentToday: ctx.pool === 'campaign' ? gateInputs.bulkSentToday : 0,
-			dayElapsedFraction: utcDayElapsedFraction(now),
-			pool: ctx.pool,
-		});
-		if (!pacing.allowed) {
-			logger.debug(
-				{ ip: ctx.ip, allowance: pacing.allowance, ceiling: pacing.ceiling },
-				'Intraday pacing allowance reached — deferring'
-			);
-			return withhold(
-				ctx,
-				`Intraday pacing allowance reached for IP ${ctx.ip}`,
-				pacing.retryAfterMs
-			);
-		}
-
-		// Carried on the context so the pure outcome reducer can lengthen this
-		// attempt's retry backoff without a Redis dependency of its own, and so
-		// every warming record books into the day these gates just measured.
-		return {
-			kind: 'continue',
-			ctx: { ...ctx, providerVolumePressure: gateInputs.volumePressure, utcDate },
-		};
+		const verdict = await checkDailyLimits(deps, ctx, now);
+		return verdict.kind === 'continue' ? verdict : moveOrHold(deps, ctx, verdict, now);
 	},
 };

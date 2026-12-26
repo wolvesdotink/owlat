@@ -55,6 +55,7 @@ vi.mock('../../intelligence/contentScreening.js', () => ({
 vi.mock('../../scaling/ipPool.js', () => ({
 	selectIpWithLease: vi.fn().mockResolvedValue({ ip: '10.0.0.1', eligibilityGeneration: 1 }),
 	isIpEligibilityLeaseValid: vi.fn().mockResolvedValue(true),
+	otherIpLeases: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../scaling/poolRules.js', () => ({
 	resolvePool: vi.fn().mockResolvedValue({ pool: 'transactional' }),
@@ -284,6 +285,7 @@ describe('handleEmailJob', () => {
 			eligibilityGeneration: 1,
 		});
 		vi.mocked(ip.isIpEligibilityLeaseValid).mockResolvedValue(true);
+		vi.mocked(ip.otherIpLeases).mockResolvedValue([]);
 
 		const pr = await import('../../scaling/poolRules.js');
 		vi.mocked(pr.resolvePool).mockResolvedValue({ pool: 'transactional' });
@@ -1350,6 +1352,22 @@ describe('handleEmailJob', () => {
 
 		expect(queue.add).toHaveBeenCalledTimes(1);
 		expectJitteredDelay(queue.add.mock.calls[0]![0].delay as number, capDeferDelayMs(Date.now()));
+	});
+
+	it('holds a governed job over the warming cap in the queue and frees its breaker probes', async () => {
+		const { checkCap } = await import('../../intelligence/warming.js');
+		const { releaseHalfOpenProbe } = await import('../../intelligence/circuitBreaker.js');
+		const { notifyConvex } = await import('../../webhooks/convexNotifier.js');
+		vi.mocked(checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
+		const job = createGovernedJob();
+
+		await run(job);
+
+		expect(notifyConvex).not.toHaveBeenCalled();
+		expect(releaseHalfOpenProbe).toHaveBeenCalledTimes(2);
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		// Still pinned: a blocked IP is what sends the job back to routing later.
+		expect(queue.add.mock.calls[0]![0].data).toMatchObject({ routingLease: job.routingLease });
 	});
 
 	it('stops minting successors once a message has spent its defer budget', async () => {
