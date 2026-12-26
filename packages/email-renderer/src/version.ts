@@ -148,5 +148,9 @@
  *      background and text colour, and a highlight keeps the text colour of
  *      its block instead of the email's. A social icon can have a dark mode
  *      picture. An email that uses none of these is unchanged.
+ *   35  An inline style with `!important` comes after a copy without it, so it
+ *      also works in GMX, WEB.DE, Orange and Outlook on Windows. That is the
+ *      reset of tables with borders, the separate borders of rounded tables,
+ *      and custom CSS that uses `!important`.
  */
-export const EMAIL_RENDERER_VERSION = 34;
+export const EMAIL_RENDERER_VERSION = 35;

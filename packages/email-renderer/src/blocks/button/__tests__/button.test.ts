@@ -116,7 +116,9 @@ describe('the corners of a button with a border', () => {
 	// Browsers ignore `border-radius` on a cell with collapsed borders. The reset
 	// is `!important`, so only an inline `!important` outranks it.
 	it('are round, because its table keeps separate borders', () => {
-		expect(tableStyle(render({}))).toBe('border-collapse:separate!important');
+		expect(tableStyle(render({}))).toBe(
+			'border-collapse:separate;border-collapse:separate!important'
+		);
 	});
 
 	it.each([{ borderRadius: 0 }, { buttonBorderWidth: 0 }, { buttonBorderStyle: 'none' as const }])(
