@@ -12,6 +12,9 @@
 
 const INLINE_IMAGE = 'img[data-inline-cid]';
 
+/** How the Content-ID of a picture pasted into the composer ends. */
+export const INLINE_CONTENT_ID_SUFFIX = '@owlat.inline';
+
 /**
  * The editor's HTML as the draft stores it: `innerHTML`, minus the display
  * `src` of every inline image. Clones only when there is an image to strip.

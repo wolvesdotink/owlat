@@ -29,7 +29,10 @@
 
 /* Answer mode keeps the quoted original in the body (the draft and the sent
    message are unchanged) and only folds it out of sight in the editor. A
-   passage the person chose to quote stays in view. */
-.pbx-quote-folded .postbox-basic-editor .gmail_quote:not(.owlat_selected_quote) {
+   passage the person chose to quote stays in view. An open design shows the
+   quote below the builder, folded the same way. */
+.pbx-quote-folded
+	:is(.postbox-basic-editor, .postbox-design-tail)
+	.gmail_quote:not(.owlat_selected_quote) {
 	display: none;
 }

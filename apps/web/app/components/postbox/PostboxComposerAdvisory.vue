@@ -10,9 +10,13 @@ const bodyHtml = defineModel<string>('bodyHtml', { required: true });
 
 defineProps<{
 	aiEnabled: boolean;
+	/** A revision is one text; it would replace the whole layout of an open design. */
+	designOpen: boolean;
 	mailboxId: Id<'mailboxes'>;
 	inReplyToMessageId?: Id<'mailMessages'>;
 }>();
+
+const { t } = useI18n();
 
 // Plain-text flatten of the live draft — the self-check critiques prose, not
 // HTML tags. Client-only (the composer never SSRs); empty on the server so
@@ -28,10 +32,7 @@ const coachDraftText = computed(() => {
 // plain text; escape it and preserve line breaks so the rewritten draft replaces
 // the body without injecting markup. Only runs on an explicit Apply.
 function applyRevisedBody(text: string) {
-	const escaped = text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;');
+	const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	bodyHtml.value = escaped
 		.split(/\n/)
 		.map((line) => (line.length ? line : '<br>'))
@@ -51,8 +52,15 @@ function applyRevisedBody(text: string) {
 	<!-- Freeform whole-draft revise ("make it half the length", "add that the
 	     invoice is attached"), streamed progressively. Advisory: replaces the
 	     body only on Apply; hidden when AI is off or the draft is empty. -->
+	<p
+		v-if="aiEnabled && coachDraftText && designOpen"
+		class="px-3 pb-2 text-xs text-text-tertiary"
+		data-testid="revise-needs-writing"
+	>
+		{{ t('components.postbox.postboxComposer.reviseNeedsWriting') }}
+	</p>
 	<AiReviseBox
-		v-if="aiEnabled && coachDraftText"
+		v-else-if="aiEnabled && coachDraftText"
 		class="px-3 pb-2"
 		surface="compose"
 		:ai-enabled="aiEnabled"

@@ -66,3 +66,39 @@ describe('stripSignatureBlock', () => {
 		expect(stripSignatureBlock(withA)).toBe('<p>Body</p>');
 	});
 });
+
+describe('a signature in a reply', () => {
+	const QUOTE =
+		'<br><br><div class="gmail_quote"><div>On Monday, Jonas wrote:</div>' +
+		'<blockquote>Could you send the invoice?</blockquote></div>';
+	const SELECTED =
+		'<div class="gmail_quote owlat_selected_quote"><blockquote>Which?</blockquote></div>';
+
+	it('goes before the quoted mail', () => {
+		expect(applySignatureToBody(`<p>Hi</p>${QUOTE}`, SIG_A)).toBe(
+			`<p>Hi</p>${wrapSignatureBlock(SIG_A)}${QUOTE}`
+		);
+	});
+
+	it('goes after a passage the person chose to quote', () => {
+		expect(applySignatureToBody(`<p>Hi</p>${SELECTED}${QUOTE}`, SIG_A)).toBe(
+			`<p>Hi</p>${SELECTED}${wrapSignatureBlock(SIG_A)}${QUOTE}`
+		);
+	});
+
+	it('is swapped and removed without touching the quoted mail', () => {
+		const nested = '<div><div>Ada</div><div>Owlat</div></div>';
+		const signed = `<p>Hi</p>${wrapSignatureBlock(nested)}${QUOTE}`;
+		expect(applySignatureToBody(signed, SIG_B)).toBe(
+			`<p>Hi</p>${wrapSignatureBlock(SIG_B)}${QUOTE}`
+		);
+		expect(applySignatureToBody(signed, '')).toBe(`<p>Hi</p>${QUOTE}`);
+	});
+
+	it('leaves a signature inside the quoted mail alone', () => {
+		const theirs = `<br><br><div class="gmail_quote"><p>Hi</p>${wrapSignatureBlock(SIG_B)}</div>`;
+		expect(applySignatureToBody(`<p>Hi</p>${theirs}`, SIG_A)).toBe(
+			`<p>Hi</p>${wrapSignatureBlock(SIG_A)}${theirs}`
+		);
+	});
+});

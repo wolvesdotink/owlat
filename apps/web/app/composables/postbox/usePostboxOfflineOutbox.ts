@@ -308,7 +308,7 @@ export function usePostboxOfflineOutbox(mailboxId?: MaybeRefOrGetter<string | un
 			bccAddresses: p.bccAddresses,
 			subject: p.subject,
 			bodyHtml: p.bodyHtml,
-			bodyBlocks: p.composerMode === 'full' ? p.bodyBlocks : undefined,
+			bodyBlocks: p.bodyBlocks,
 			composerMode: p.composerMode,
 			followUpRemindAt: p.followUpRemindAt ?? null,
 		});

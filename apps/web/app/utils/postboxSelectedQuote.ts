@@ -38,20 +38,25 @@ const LEADING_SELECTED_QUOTE = new RegExp(
 	'i'
 );
 
+/**
+ * Offset just past the `</div>` that closes the `<div>` whose content starts at
+ * `from`, or null when the markup is unbalanced.
+ */
+export function divBlockEnd(html: string, from: number): number | null {
+	const tags = /<(\/?)div\b[^>]*>/gi;
+	tags.lastIndex = from;
+	let depth = 1;
+	for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+		depth += tag[1] ? -1 : 1;
+		if (depth === 0) return tag.index + tag[0].length;
+	}
+	return null;
+}
+
 /** Offset just past the selected-quote block starting at `from`, or null. */
 function selectedQuoteBlockEnd(html: string, from: number): number | null {
-	const rest = html.slice(from);
-	const open = LEADING_SELECTED_QUOTE.exec(rest);
-	if (!open) return null;
-	const tags = /<(\/?)div\b[^>]*>/gi;
-	tags.lastIndex = open[0].length;
-	let depth = 1;
-	for (let tag = tags.exec(rest); tag; tag = tags.exec(rest)) {
-		depth += tag[1] ? -1 : 1;
-		if (depth === 0) return from + tag.index + tag[0].length;
-	}
-	// Unbalanced markup: not a block this can step over.
-	return null;
+	const open = LEADING_SELECTED_QUOTE.exec(html.slice(from));
+	return open ? divBlockEnd(html, from + open[0].length) : null;
 }
 
 /**

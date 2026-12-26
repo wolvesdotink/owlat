@@ -14,6 +14,8 @@ import type {
 	EditorSnippet,
 	SnippetInsertOptions,
 } from '~/composables/postbox/usePostboxSnippetPicker';
+import { splitAnswerBody } from '@owlat/shared/answerMode';
+import PostboxComposerDesignTail from './PostboxComposerDesignTail.vue';
 import UiSkeletonText from '@owlat/ui/components/ui/SkeletonText.vue';
 
 const PostboxComposerDesigner = defineAsyncComponent(() => import('./PostboxComposerDesigner.vue'));
@@ -41,6 +43,10 @@ const bodyBlocks = defineModel<EditorBlock[]>('bodyBlocks', { required: true });
 const subject = defineModel<string>('subject', { required: true });
 
 const { t } = useI18n();
+/** What an open design does not hold: the signature and the quoted or forwarded mail. */
+const designTail = computed(() =>
+	props.composerMode === 'full' ? splitAnswerBody(bodyHtml.value).tail : ''
+);
 // Inline ghost-text autocomplete: gated by the `ai` flag AND the per-user
 // toggle; the subject line is the bounded thread context for the prompt.
 const { ghostSuggestionsEnabled } = usePostboxGhostGate();
@@ -79,10 +85,22 @@ function bindEditorRef(editor: unknown) {
 		:snippets="snippets"
 		:snippet-insert="snippetInsert"
 	/>
-	<PostboxComposerDesigner
-		v-else
-		v-model:blocks="bodyBlocks"
-		v-model:subject="subject"
-		@return-to-writing="emit('return-to-writing')"
-	/>
+	<div v-else class="flex h-full flex-col">
+		<div class="min-h-0 flex-1">
+			<PostboxComposerDesigner
+				v-model:blocks="bodyBlocks"
+				v-model:body-html="bodyHtml"
+				v-model:subject="subject"
+				:inline-image-sources="inlineImageSources"
+				@return-to-writing="emit('return-to-writing')"
+			/>
+		</div>
+		<!-- Here and not in the designer's chunk: the editor above brings the
+		     sanitizer it needs already. -->
+		<PostboxComposerDesignTail
+			v-if="designTail"
+			:html="designTail"
+			:inline-image-sources="inlineImageSources"
+		/>
+	</div>
 </template>

@@ -294,8 +294,7 @@ export function usePostboxComposeAutosave(opts: AutosaveOptions) {
 	 * (ordinary saves), or a fixed snapshot (Restore).
 	 */
 	async function write(
-		take: () => ReturnType<typeof snapshot> & { bodyBlocks?: string },
-		acknowledgedAs: () => ReturnType<typeof snapshot> = () => snapshot()
+		take: () => ReturnType<typeof snapshot>
 	): Promise<BackendOperationResult<Id<'mailDrafts'>>> {
 		// Unreachable from the composer, which checks readiness first and tells
 		// the user why; kept so no path can ever write unloaded defaults.
@@ -312,7 +311,7 @@ export function usePostboxComposeAutosave(opts: AutosaveOptions) {
 		const ai = aiWrittenOf(bodyHtml, fields.bodyHtml);
 		// What this write acknowledges, fixed now: the fields keep changing while
 		// it is out, and a later edit must not count as saved by it.
-		const key = JSON.stringify(acknowledgedAs());
+		const key = JSON.stringify(fields);
 		isSaving.value = true;
 		try {
 			const result = await updateDraft.run({
@@ -333,23 +332,13 @@ export function usePostboxComposeAutosave(opts: AutosaveOptions) {
 	}
 
 	/**
-	 * Restore's write: exactly the restored snapshot `restored` (the wire
-	 * snapshot plus the restored blocks, sent even in simple mode, once), queued
-	 * behind every earlier write. Later edits queue behind it.
+	 * Restore's write: exactly the restored snapshot, queued behind every earlier
+	 * write. Later edits queue behind it.
 	 */
 	function persistRestored(
-		restored: ReturnType<typeof snapshot> & { bodyBlocks: string }
+		restored: ReturnType<typeof snapshot>
 	): Promise<BackendOperationResult<Id<'mailDrafts'>>> {
-		// As the live fields read back (composeDraftFields): simple mode without
-		// a design leaves the empty list out.
-		const isBlank = restored.composerMode === 'simple' && restored.bodyBlocks === '[]';
-		const acknowledgedWire = { ...restored, bodyBlocks: isBlank ? undefined : restored.bodyBlocks };
-		return enqueue(() =>
-			write(
-				() => restored,
-				() => acknowledgedWire
-			)
-		);
+		return enqueue(() => write(() => restored));
 	}
 
 	/**

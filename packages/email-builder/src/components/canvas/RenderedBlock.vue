@@ -5,10 +5,12 @@
  * Default-slot children stay in the page, so Vue, drag and drop and the caret
  * work on them; they show wherever the HTML has a `<slot>`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { canvasBlockStyles } from '@owlat/email-renderer';
 import type { EmailTheme } from '../../types';
 import { LINK_ATTRIBUTE, parseCanvasFragment, patchChildren } from '../../utils/canvasFragment';
+import { showHostImages } from '../../utils/hostImages';
+import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import variableTagCss from '../../styles/variable-tag.css?raw';
 
 const props = defineProps<{
@@ -19,6 +21,8 @@ const props = defineProps<{
 }>();
 
 const host = ref<HTMLElement | null>(null);
+const handlers = inject(EmailBuilderHandlersKey, null);
+const shownHtml = computed(() => showHostImages(props.html, handlers?.imageUrl));
 
 // `all:initial` stops what the page would pass down (its font, colour, dark
 // colour scheme); what remains is what an email's body passes down. A link
@@ -42,13 +46,13 @@ function paint() {
 	if (style.textContent !== css.value) style.textContent = css.value;
 	// The section cell of a root Block passes this font to the nested ones.
 	body.style.fontFamily = props.theme.fontFamily;
-	const fragment = parseCanvasFragment(props.html);
+	const fragment = parseCanvasFragment(shownHtml.value);
 	props.decorate?.(fragment);
 	patchChildren(body, fragment);
 }
 
 onMounted(paint);
-watch([() => props.html, css, () => props.theme.fontFamily, () => props.decorate], paint);
+watch([shownHtml, css, () => props.theme.fontFamily, () => props.decorate], paint);
 </script>
 
 <template>

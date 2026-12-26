@@ -5336,6 +5336,12 @@
 					"body": "The draft is deleted, along with its attachments. This can't be undone.",
 					"confirm": "Discard draft"
 				},
+				"leaveDesignConfirm": {
+					"title": "Leave the design?",
+					"body": "Plain writing keeps the text. Layout, image blocks, buttons and colors are removed from the message.",
+					"confirm": "Keep only the text"
+				},
+				"reviseNeedsWriting": "To revise the text with AI, return to writing.",
 				"scheduledPending": "Scheduled to send"
 			},
 			"postboxComposerAttachments": {
@@ -5353,6 +5359,12 @@
 				"sizeOf": "{used} of {budget}"
 			},
 			"postboxComposerDesigner": {
+				"tailLabel": "Below the design",
+				"tailNote": {
+					"both": "Your signature and the original mail go out below the design. To shorten the mail, return to writing.",
+					"original": "The original mail goes out below the design. To shorten it, return to writing.",
+					"signature": "Your signature goes out below the design. You can change it in the ⋯ menu."
+				},
 				"uploadNote": "Images you add here are kept in the media library, where everyone in your organization can see them."
 			},
 			"postboxComposerEnvelope": {

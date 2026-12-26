@@ -78,7 +78,13 @@ async function save(
 	t: T,
 	r: Reply,
 	body: string,
-	extra: { aiText?: string; bodyText?: string; toAddresses?: string[]; subject?: string } = {}
+	extra: {
+		aiText?: string;
+		bodyText?: string;
+		bodyBlocks?: string;
+		toAddresses?: string[];
+		subject?: string;
+	} = {}
 ): Promise<void> {
 	await t.mutation(api.mail.drafts.update, {
 		draftId: r.draftId,
@@ -91,6 +97,7 @@ async function save(
 		followUpRemindAt: null,
 		...(extra.aiText !== undefined ? { aiText: extra.aiText } : {}),
 		...(extra.bodyText !== undefined ? { bodyText: extra.bodyText } : {}),
+		...(extra.bodyBlocks !== undefined ? { bodyBlocks: extra.bodyBlocks } : {}),
 	});
 }
 
@@ -139,6 +146,16 @@ describe('an AI draft no person touched', () => {
 		expect(row.aiAuthored?.text).toBe(AI_TEXT);
 		expect(row.humanTouchedAt).toBeUndefined();
 		expect(await answerAndCheck(t, r)).toBe(true);
+	});
+
+	it('is not touched by the empty design every save names', async () => {
+		const t = convexTest(schema, modules);
+		const r = await openReply(t);
+
+		await save(t, r, aiBody(AI_TEXT), { aiText: AI_TEXT, bodyBlocks: '[]' });
+		await save(t, r, aiBody(AI_TEXT), { aiText: AI_TEXT, bodyBlocks: '[]' });
+
+		expect((await draftRow(t, r)).humanTouchedAt).toBeUndefined();
 	});
 
 	it('includes a plain-text body that is the same AI text', async () => {

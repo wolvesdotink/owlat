@@ -95,7 +95,11 @@ export async function provenancePatch(
 		write.bodyHtml !== undefined || write.bodyText !== undefined || write.bodyBlocks !== undefined;
 	if (isBodyWrite) {
 		const stored = await openMailDraftBody(draft);
-		if (write.bodyBlocks !== undefined && write.bodyBlocks !== (stored.bodyBlocks ?? '')) {
+		// A draft that never had a design stores none; the composer names it as the empty list.
+		if (
+			write.bodyBlocks !== undefined &&
+			(write.bodyBlocks || '[]') !== (stored.bodyBlocks || '[]')
+		) {
 			bodyChanged = true;
 		}
 		if (write.bodyHtml !== undefined) {

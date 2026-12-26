@@ -5336,6 +5336,12 @@
 					"body": "Der Entwurf wird mit seinen Anhängen gelöscht. Das lässt sich nicht rückgängig machen.",
 					"confirm": "Entwurf verwerfen"
 				},
+				"leaveDesignConfirm": {
+					"title": "Layout verlassen?",
+					"body": "Beim Schreiben bleibt nur der Text. Anordnung, Bildblöcke, Buttons und Farben werden aus der Nachricht entfernt.",
+					"confirm": "Nur den Text behalten"
+				},
+				"reviseNeedsWriting": "Um den Text mit KI zu überarbeiten, geh zurück zum Schreiben.",
 				"scheduledPending": "Senden ist geplant"
 			},
 			"postboxComposerAttachments": {
@@ -5353,6 +5359,12 @@
 				"sizeOf": "{used} von {budget}"
 			},
 			"postboxComposerDesigner": {
+				"tailLabel": "Unter dem Layout",
+				"tailNote": {
+					"both": "Deine Signatur und die ursprüngliche Mail stehen beim Senden unter dem Layout. Um die Mail zu kürzen, geh zurück zum Schreiben.",
+					"original": "Die ursprüngliche Mail steht beim Senden unter dem Layout. Zum Kürzen geh zurück zum Schreiben.",
+					"signature": "Deine Signatur steht beim Senden unter dem Layout. Ändern kannst du sie im Menü ⋯."
+				},
 				"uploadNote": "Bilder, die du hier hinzufügst, liegen in der Medienbibliothek. Dort sehen sie alle in deiner Organisation."
 			},
 			"postboxComposerEnvelope": {

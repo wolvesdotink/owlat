@@ -28,6 +28,7 @@ import { computed, ref, type Ref } from 'vue';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import type { BackendOperationResult } from '~/composables/useBackendOperation';
+import type { ComposerMode } from './usePostboxCompose';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
 import { freshDraftText, replaceAnswerText, splitAnswerBody } from '~/utils/answerDraft';
 import { setAiWrittenText } from '~/utils/postboxAiWrittenText';
@@ -69,6 +70,7 @@ export interface AnswerComposerApi {
 
 export function usePostboxComposerAnswerApi(opts: {
 	bodyHtml: Ref<string>;
+	composerMode: Readonly<Ref<ComposerMode>>;
 	attachments: Ref<ComposerAttachment[]>;
 	followUpRemindAt: Ref<number | null>;
 	addFiles: (files: File[]) => Promise<void>;
@@ -111,6 +113,9 @@ export function usePostboxComposerAnswerApi(opts: {
 		},
 		streamAiDraft(text) {
 			keepWrittenBefore();
+			// The builder starts over for text it did not write, so an open design
+			// gets the draft once, when it is settled.
+			if (opts.composerMode.value === 'full') return;
 			opts.bodyHtml.value = replaceAnswerText(opts.bodyHtml.value, text);
 			setAiWrittenText(opts.bodyHtml, text);
 		},
