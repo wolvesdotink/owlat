@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 32 since long addresses break inside their column', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(32);
+	it('is 33 since a button with a border has round corners', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(33);
 	});
 });
 

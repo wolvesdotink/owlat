@@ -102,6 +102,21 @@ export function unusedWidth(page: Document, selector: string): number {
 	return Math.round(contentBox(boxAround(el)!).width - el.getBoundingClientRect().width);
 }
 
+/** Every table and cell whose collapsed border is drawn square in spite of its corner radius. */
+export function squaredCorners(page: Document): string[] {
+	return Array.from(page.body.querySelectorAll('*'))
+		.filter((el) => {
+			const style = getComputedStyle(el);
+			return (
+				/^table(?:-cell)?$/.test(style.display) &&
+				style.borderCollapse === 'collapse' &&
+				style.borderTopLeftRadius !== '0px' &&
+				style.borderTopWidth !== '0px'
+			);
+		})
+		.map(describeElement);
+}
+
 /** The solid colour behind the text in `el`. */
 const colorBehind = (el: Element): Rgba => {
 	const layers: Rgba[] = [];

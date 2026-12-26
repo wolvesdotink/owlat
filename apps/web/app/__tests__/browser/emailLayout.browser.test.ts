@@ -25,6 +25,7 @@ import {
 	arrangement,
 	overflowingElements,
 	showEmail,
+	squaredCorners,
 	textContrasts,
 	unusedWidth,
 } from './emailLayout';
@@ -543,6 +544,40 @@ const DEFAULT_BLOCKS: Record<BlockType, () => EditorBlock[]> = {
 		inserted('progressBar', { labelPosition: 'inside' }),
 	],
 };
+
+describe('rounded borders', () => {
+	const frame = { ...border, borderRadius: 12 };
+	const nested = () => [
+		text('A', frame),
+		button({ align: 'center', buttonBorderWidth: 2 }),
+		block('container', { ...frame, items: [text('B')] }),
+	];
+
+	it.each(CLIENTS)('have no square corners in %s', async (client) => {
+		const everyType = Object.entries(DEFAULT_BLOCKS).flatMap(([type, defaults]) =>
+			defaults().map(({ content }) =>
+				block(type as BlockType, { ...content, ...frame, buttonBorderWidth: 2 })
+			)
+		);
+		const page = await showEmail(
+			[
+				...everyType,
+				button({ borderRadius: 12, buttonBorderWidth: 2 }),
+				block('container', { ...frame, items: nested() }),
+				...[true, false].map((mobileStacking) =>
+					columns('A B', {
+						mobileStacking,
+						columnStyles: [frame, frame],
+						columns: [nested(), nested()],
+					})
+				),
+			],
+			client,
+			DESKTOP_WIDTH
+		);
+		expect(squaredCorners(page)).toEqual([]);
+	});
+});
 
 /** Text contrast WCAG asks for at small sizes. */
 const MIN_CONTRAST = 4.5;

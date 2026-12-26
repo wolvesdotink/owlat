@@ -105,6 +105,43 @@ describe('renderButtonContent', () => {
 	});
 });
 
+describe('the corners of a button with a border', () => {
+	const render = (content: Partial<ButtonBlockContent>): string =>
+		renderEmailHtml([
+			{
+				id: 'b',
+				type: 'button',
+				content: {
+					text: 'Order',
+					url: 'https://example.com',
+					backgroundColor: '#007bff',
+					textColor: '#ffffff',
+					align: 'center',
+					borderRadius: 8,
+					buttonBorderWidth: 2,
+					paddingX: 24,
+					paddingY: 12,
+					...content,
+				},
+			},
+		]);
+	const tableStyle = (html: string): string | undefined =>
+		/<table [^>]* style="([^"]*)">\s*<tr>\s*<td style="[^"]*border-radius:8px/.exec(html)?.[1];
+
+	// Browsers ignore `border-radius` on a cell with collapsed borders. The reset
+	// is `!important`, so only an inline `!important` outranks it.
+	it('are round, because its table keeps separate borders', () => {
+		expect(tableStyle(render({}))).toBe('border-collapse:separate!important');
+	});
+
+	it.each([{ borderRadius: 0 }, { buttonBorderWidth: 0 }, { buttonBorderStyle: 'none' as const }])(
+		'need no separate borders with %o',
+		(content) => {
+			expect(render(content)).not.toContain('border-collapse:separate');
+		}
+	);
+});
+
 /** What Outlook on Windows parses: its own conditional blocks, without the ones hidden from it. */
 const asOutlook = (html: string): string =>
 	html

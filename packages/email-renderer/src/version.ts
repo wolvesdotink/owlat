@@ -142,5 +142,7 @@
  *      blocks have under theirs. In dark mode it gives way to a dark background
  *      of the block. A long address or word in a text, list or button breaks
  *      where it does not fit.
+ *   33  A button with a border and a corner radius has a round border in the
+ *      clients that follow `border-radius`. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 32;
+export const EMAIL_RENDERER_VERSION = 33;
