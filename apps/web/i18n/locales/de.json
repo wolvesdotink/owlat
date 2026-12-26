@@ -14597,6 +14597,7 @@
 						"title": "E-Mail-Einstellungen",
 						"toasts": {
 							"defaultLanguageUpdated": "Standardsprache aktualisiert",
+							"defaultLanguageUpdatedTextKept": "Standardsprache aktualisiert. Deine selbst geschriebene Nur-Text-Version bleibt bei {language} und wird wieder verwendet, wenn {language} die Standardsprache ist.",
 							"missingOverlay": "Füge eine Übersetzung für {language} hinzu, bevor du diese Sprache zur Standardsprache machst.",
 							"saved": "Einstellungen erfolgreich gespeichert"
 						},

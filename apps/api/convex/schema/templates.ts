@@ -78,6 +78,11 @@ export const templateTables = {
 		// own column so the editor can tell "overridden" from "generated" and
 		// offer a revert.
 		plainTextOverride: v.optional(v.string()),
+		// Hand-written text/plain bodies of languages that are not the default,
+		// by language code. `plainTextOverride` belongs to the default language
+		// alone, so a change of default moves it here and brings the new
+		// default's back (`setDefaultLanguagePatch`). Never sent from here.
+		parkedPlainText: v.optional(v.record(v.string(), v.string())),
 		type: emailTemplateTypeValidator,
 		status: v.union(v.literal('draft'), v.literal('published')),
 		publishedAt: v.optional(v.number()),

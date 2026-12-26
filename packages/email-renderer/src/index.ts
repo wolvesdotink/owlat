@@ -27,7 +27,12 @@ export { blockEmphasis, innerHeadingFont } from './blocks/text';
 export { forceColorScheme } from './simulators/colorScheme';
 export { socialIconUrl, socialTextColor } from './blocks/social';
 export { spacerPadding } from './blocks/spacer';
-export { renderPlainText, resolvePlainText, hasPlainTextOverride } from './plaintext';
+export {
+	renderPlainText,
+	renderPlainTextOfEveryBlock,
+	resolvePlainText,
+	hasPlainTextOverride,
+} from './plaintext';
 export { renderDraftBodies } from './draftBodies';
 export type { DraftBodies, DraftBodySource, RenderDraftBodiesOptions } from './draftBodies';
 export { validateBlocks, ValidationError } from './validator';

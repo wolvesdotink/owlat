@@ -14597,6 +14597,7 @@
 						"title": "Email settings",
 						"toasts": {
 							"defaultLanguageUpdated": "Default language updated",
+							"defaultLanguageUpdatedTextKept": "Default language updated. The plain-text version you wrote stays with {language} and is used again when {language} is the default.",
 							"missingOverlay": "Add a {language} translation before making it the default language.",
 							"saved": "Settings saved successfully"
 						},

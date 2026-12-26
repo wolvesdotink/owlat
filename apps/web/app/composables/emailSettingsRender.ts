@@ -173,13 +173,12 @@ export function promoteLanguage(
 
 /**
  * Everything the send path reads for `state` once `language` is its default:
- * the new default's HTML and text/plain body (the author's own text wins, as
- * in the editor), and every other language's HTML.
+ * the new default's HTML and generated text/plain body, and every other
+ * language's HTML.
  */
 export function renderSwappedDelivery(
 	state: SettingsLanguageState,
 	language: string,
-	plainTextOverride: string | undefined,
 	renderOptions: SharedRenderOptions
 ): SwappedDelivery {
 	const { renderBlocksToHtml, renderBlocksToPlainText } = useEmailHtmlRendering();
@@ -191,7 +190,7 @@ export function renderSwappedDelivery(
 			language,
 			previewText: swapped.previewText,
 		}),
-		plainTextContent: renderBlocksToPlainText(blocks, plainTextOverride),
+		plainTextContent: renderBlocksToPlainText(blocks, undefined),
 		htmlTranslations: renderHtmlTranslations(swapped, renderOptions),
 		rendererVersion: EMAIL_RENDERER_VERSION,
 	};

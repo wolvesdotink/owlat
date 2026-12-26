@@ -22,7 +22,11 @@
 import type { EditorBlock } from '@owlat/email-builder';
 import { toRaw } from 'vue';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
-import { renderPlainText, sanitizeEditorHtml } from '@owlat/email-renderer';
+import {
+	renderPlainText,
+	renderPlainTextOfEveryBlock,
+	sanitizeEditorHtml,
+} from '@owlat/email-renderer';
 import { aiTextToHtml, splitAnswerBody } from '@owlat/shared/answerMode';
 import { resolveInlineImageSrcs } from '@owlat/shared/inlineImages';
 import { composeRandomId } from '~/composables/postbox/usePostboxComposeNav';
@@ -84,7 +88,7 @@ function nestedPictures(block: EditorBlock): string {
 function layoutText(block: EditorBlock): string {
 	let html = '';
 	let words: string[] = [];
-	for (const line of renderPlainText([block]).split('\n')) {
+	for (const line of renderPlainTextOfEveryBlock([block]).split('\n')) {
 		if (!PLACEHOLDER_LINE.test(line.trim())) {
 			words.push(line);
 			continue;

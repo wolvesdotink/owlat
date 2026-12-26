@@ -5,8 +5,11 @@ import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 interface PlainTextSources {
 	/** Plain text generated from the block document, with preview variables filled. */
 	plainText: string;
-	/** The generated plain text without preview variable substitution. */
-	plainTextSource: string;
+	/**
+	 * The generated plain text without preview variable substitution. Empty when
+	 * only a preview value shows any block; absent when the host has none.
+	 */
+	plainTextSource?: string;
 	/** The author's manual text/plain body; empty string when none is stored. */
 	plainTextOverride: string;
 }
@@ -55,7 +58,7 @@ export function usePlainTextOverride(props: PlainTextSources, update: (value: st
 
 	function startPlainTextOverride() {
 		// Seed from the UNFILLED generated body so variable tokens survive editing.
-		const seed = props.plainTextSource || props.plainText;
+		const seed = props.plainTextSource ?? props.plainText;
 		isEditingPlainText.value = true;
 		plainTextDraft.value = seed;
 		update(seed);

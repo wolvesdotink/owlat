@@ -150,6 +150,49 @@ describe('Settings page: default-language change', () => {
 		expect(english?.htmlContent).not.toContain('Hallo Welt');
 	});
 
+	it('keeps a hand-written text with its language, and brings it back with it', async () => {
+		const t = convexTest(schema, modules);
+		const id = await seed(t, {
+			plainTextOverride: 'Written by hand',
+			plainTextContent: 'Written by hand',
+		});
+		const promote = (language: string) =>
+			t.mutation(api.emailTemplates.i18n.setDefaultLanguage, { templateId: id, language });
+
+		await promote('de');
+		let row = await read(t, id);
+		expect(row?.plainTextOverride).toBeUndefined();
+		expect(row?.plainTextContent).toContain('Hallo Welt');
+		expect(row?.parkedPlainText).toEqual({ en: 'Written by hand' });
+
+		await promote('en');
+		row = await read(t, id);
+		expect(row?.plainTextOverride).toBe('Written by hand');
+		expect(row?.plainTextContent).toBe('Written by hand');
+		expect(row?.parkedPlainText).toBeUndefined();
+	});
+
+	it('drops the hand-written text of a language that is removed', async () => {
+		const t = convexTest(schema, modules);
+		const parked = { parkedPlainText: { de: 'Von Hand' } };
+
+		const removed = await seed(t, parked);
+		await t.mutation(api.emailTemplates.i18n.removeTranslation, {
+			templateId: removed,
+			language: 'de',
+		});
+		expect((await read(t, removed))?.parkedPlainText).toBeUndefined();
+
+		// The Settings page removes a language by saving without its overlay.
+		const saved = await seed(t, parked);
+		await t.mutation(api.emailTemplates.emails.update, {
+			templateId: saved,
+			supportedLanguages: ['en'],
+			translations: '{}',
+		});
+		expect((await read(t, saved))?.parkedPlainText).toBeUndefined();
+	});
+
 	it('keeps the outgoing default supported, so its recipients still get it', async () => {
 		const t = convexTest(schema, modules);
 		// The Settings page lets the default's own pill be removed.

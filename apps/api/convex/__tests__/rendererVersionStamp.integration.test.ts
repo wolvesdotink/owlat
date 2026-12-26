@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 36 since long words break in tables, menus and accordions', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(36);
+	it('is 37 since the text part follows conditions and repeats', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(37);
 	});
 });
 
@@ -224,9 +224,12 @@ describe('publish', () => {
 		expect(row?.rendererVersion).toBe(CURRENT_RENDERER_VERSION);
 	});
 
-	it("re-renders a row's own HTML with the server's version", async () => {
+	it("re-renders a row's own HTML and text with the server's version", async () => {
 		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, RENDERED_V1);
+		const templateId = await seedTemplate(t, {
+			...RENDERED_V1,
+			plainTextContent: 'From version 1',
+		});
 
 		await t.mutation(api.emailTemplates.emails.publish, {
 			templateId,
@@ -236,6 +239,7 @@ describe('publish', () => {
 
 		const row = await t.run((ctx) => ctx.db.get(templateId));
 		expect(row?.status).toBe('published');
+		expect(row?.plainTextContent).toBe('Hello');
 		expect(row?.rendererVersion).toBe(CURRENT_RENDERER_VERSION);
 	});
 });

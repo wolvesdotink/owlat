@@ -51,7 +51,12 @@ describe('the body beside a design', () => {
 		} as typeof image;
 		const body = bodyOf(text('<p>Hi</p>'), picture, createBlock('divider', defaultTheme), {
 			...container,
-			content: { ...container.content, items: [picture, text('<p>Friday</p>')] },
+			content: {
+				...container.content,
+				items: [picture, text('<p>Friday</p>')],
+				// Nothing decides a condition here, so its words are kept.
+				condition: { variable: 'plan', operator: 'exists' },
+			},
 		} as typeof container);
 		expect(body).toContain('[Image: Logo]');
 		expect(unmarkDesignText(body)).toBe('<p>Hi</p><p>Friday</p>');

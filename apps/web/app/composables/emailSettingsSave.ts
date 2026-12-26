@@ -50,8 +50,6 @@ export interface EmailSettingsUpdatePayload {
 export interface EmailSettingsBase {
 	/** Default-language block JSON; the page does not edit it. */
 	content: string;
-	/** The author's own text/plain body, which a language swap keeps. */
-	plainTextOverride: string | undefined;
 	/**
 	 * The row's stored `translations`. The form's payload replaces the whole
 	 * blob, so a save over one that cannot be read is refused: it would drop
@@ -231,7 +229,6 @@ export async function emailSettingsSave(
 		renderSwappedDelivery(
 			languageStateOf(args.base, persistedPayload, args.persistedDefaultLanguage),
 			args.selectedDefaultLanguage,
-			args.base.plainTextOverride,
 			args.renderOptions
 		)
 	);

@@ -47,7 +47,7 @@ type EmailTemplateTransitionInput =
 			at: number;
 			htmlContent: string;
 			htmlTranslations?: string;
-			/** Set when the publish stores the caller's HTML (`publishedHtml`). */
+			/** Set when the publish stores the caller's HTML (`publishedRender`). */
 			rendererVersion?: number;
 	  }
 	| { to: 'draft'; at: number };

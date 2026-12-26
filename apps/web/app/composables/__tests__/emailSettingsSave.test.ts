@@ -46,7 +46,6 @@ const payload = (
 
 const base = (overrides: Partial<EmailSettingsBase> = {}): EmailSettingsBase => ({
 	content: CONTENT,
-	plainTextOverride: undefined,
 	translations: JSON.stringify({ de: DE }),
 	revision: 7,
 	...overrides,
@@ -342,18 +341,6 @@ describe('emailSettingsSave', () => {
 			await run();
 
 			expect(Object.keys(htmlTranslationsOf(setDefaultLanguage.mock.calls[0]![0]))).toEqual(['en']);
-		});
-
-		it("keeps the author's own text body across a swap", async () => {
-			const { setDefaultLanguage, run } = save({
-				selectedDefaultLanguage: 'de',
-				updatePayload: payload({ defaultLanguage: 'de' }),
-				base: base({ plainTextOverride: 'Handgeschrieben' }),
-			});
-
-			await run();
-
-			expect(setDefaultLanguage.mock.calls[0]![0].plainTextContent).toBe('Handgeschrieben');
 		});
 
 		it.each([
