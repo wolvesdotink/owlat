@@ -376,30 +376,34 @@ describe('a forward that finally fails', () => {
 	});
 });
 
-describe('a forward the MTA took', () => {
-	type Failure = Extract<InboundEvent, { kind: 'email.bounced' | 'email.failed' }>;
-	type Report<E> = E extends unknown ? Omit<E, 'providerMessageId' | 'at'> : never;
-	const bounceReport = internal.mail.forwardBounce.report;
-	/** The MTA reports `failure` for the first forward it took. */
-	const report = (t: Harness, failure: Report<Failure>) =>
-		dispatchInboundEvent(
-			{
-				runAction: (ref: typeof bounceReport, args: FunctionArgs<typeof bounceReport>) =>
-					t.action(ref, args),
-			} as unknown as ActionCtx,
-			{ ...failure, providerMessageId: posts[0]!.messageId, at: Date.now() } as Failure
-		);
-	const text = async (t: Harness, notice: Doc<'mailMessages'>) =>
-		t.run(async (ctx) => {
-			const bytes = await readSealedBlobBytes(ctx.storage, notice.rawStorageId);
-			return parseMessage(Buffer.from(bytes!)).text;
-		});
-	const hardBounce = {
-		kind: 'email.bounced',
-		bounceType: 'hard',
-		bounceMessage: '550 5.1.1\r\n no such user',
-	} as const;
+type Failure = Extract<InboundEvent, { kind: 'email.bounced' | 'email.failed' }>;
+type Report<E> = E extends unknown ? Omit<E, 'providerMessageId' | 'at'> : never;
+const bounceReport = internal.mail.forwardBounce.report;
+/** The MTA reports `failure` for a message it took, the first forward unless named. */
+const report = (
+	t: Harness,
+	failure: Report<Failure>,
+	providerMessageId = posts[0]!.messageId
+): Promise<unknown> =>
+	dispatchInboundEvent(
+		{
+			runAction: (ref: typeof bounceReport, args: FunctionArgs<typeof bounceReport>) =>
+				t.action(ref, args),
+		} as unknown as ActionCtx,
+		{ ...failure, providerMessageId, at: Date.now() } as Failure
+	);
+const text = async (t: Harness, notice: Doc<'mailMessages'>) =>
+	t.run(async (ctx) => {
+		const bytes = await readSealedBlobBytes(ctx.storage, notice.rawStorageId);
+		return parseMessage(Buffer.from(bytes!)).text;
+	});
+const hardBounce = {
+	kind: 'email.bounced',
+	bounceType: 'hard',
+	bounceMessage: '550 5.1.1\r\n no such user',
+} as const;
 
+describe('a forward the MTA took', () => {
 	it.each(['personal', 'shared'] as const)(
 		'and that bounces later leaves one notice in a %s mailbox',
 		async (scope) => {
@@ -445,33 +449,26 @@ describe('a forward the MTA took', () => {
 		expect(await text(t, notice!)).toContain('This address refused earlier mail');
 	});
 
-	it.each<[string, Report<Failure>]>([
-		[
-			'the connection broke at the end',
-			{ kind: 'email.failed', errorCode: 'ambiguous_post_data', errorMessage: 'reset' },
-		],
-		[
-			'the bounce is a soft one',
-			{ kind: 'email.bounced', bounceType: 'soft', bounceMessage: 'reset' },
-		],
-	])('is not called lost when %s', async (_why, failure) => {
+	it('is not called lost when the connection broke at the end', async () => {
 		const t = liveMailTest();
 		await t.action(hook, await delivered(t, {}, ['one@example.com']));
-		await report(t, failure);
+		await report(t, {
+			kind: 'email.failed',
+			errorCode: 'ambiguous_post_data',
+			errorMessage: 'reset',
+		});
 		const [notice] = await notices(t);
 		expect(notice!.subject).toBe('Perhaps not forwarded to one@example.com');
 		expect(await text(t, notice!)).toContain('This is what the mail system reported: reset');
 	});
 
-	it('leaves no notice while a relay still tries', async () => {
+	it('is called lost when the other side gave up over a temporary problem', async () => {
 		const t = liveMailTest();
 		await t.action(hook, await delivered(t, {}, ['one@example.com']));
-		await report(t, {
-			kind: 'email.bounced',
-			bounceType: 'soft',
-			bounceMessage: 'Reporting-MTA: dns; mx.example.com\r\nAction: delayed\r\nStatus: 4.4.1',
-		});
-		expect(await notices(t)).toEqual([]);
+		await report(t, { kind: 'email.bounced', bounceType: 'soft', bounceMessage: '4.4.7' });
+		const [notice] = await notices(t);
+		expect(notice!.subject).toBe('Not forwarded to one@example.com');
+		expect(await text(t, notice!)).toContain('It could not be delivered: 4.4.7');
 	});
 
 	it.each(['message', 'rule'] as const)('leaves no notice when its %s is gone', async (gone) => {
@@ -483,6 +480,71 @@ describe('a forward the MTA took', () => {
 			await ctx.db.delete(gone === 'message' ? args.messageId : rule!._id);
 		});
 		await report(t, hardBounce);
+		expect(await notices(t)).toEqual([]);
+	});
+});
+
+describe('mail sent from a mail app', () => {
+	const submittedId = (mailboxId: string) => `pb-smtp-${mailboxId}-${'0123456789abcdef'.repeat(4)}`;
+	const recipient = 'Pia@example.net';
+
+	it.each(['personal', 'shared'] as const)(
+		'leaves one notice in a %s mailbox when it does not arrive',
+		async (scope) => {
+			const t = liveMailTest();
+			const { mailboxId } = await delivered(t, { scope });
+			for (const again of [1, 2]) {
+				await report(t, { ...hardBounce, recipient }, submittedId(mailboxId));
+				expect(await notices(t), `report ${again}`).toHaveLength(1);
+			}
+			const [notice] = await notices(t);
+			expect(notice).toMatchObject({
+				role: 'inbox',
+				flagSeen: false,
+				subject: `Not delivered to ${recipient}`,
+			});
+			expect(await text(t, notice!)).toContain('It could not be delivered: 550 5.1.1 no such user');
+		}
+	);
+
+	it('says so when it may have arrived, and when the address refused earlier mail', async () => {
+		const t = liveMailTest();
+		const { mailboxId } = await delivered(t);
+		const id = submittedId(mailboxId);
+		const failed = { kind: 'email.failed', errorMessage: 'reset' } as const;
+		await report(t, { ...failed, errorCode: 'ambiguous_post_data', recipient }, id);
+		await report(t, { ...failed, errorCode: 'RECIPIENT_SUPPRESSED', recipient: 'b@c.example' }, id);
+		const subjects = (await notices(t)).map((notice) => notice.subject);
+		expect(subjects.sort()).toEqual([
+			'Not delivered to b@c.example',
+			`Perhaps not delivered to ${recipient}`,
+		]);
+	});
+
+	it('is told apart from a forward to the same address on the same day', async () => {
+		const t = liveMailTest();
+		const args = await delivered(t, {}, [recipient]);
+		await t.action(hook, args);
+		await report(t, hardBounce);
+		await report(t, { ...hardBounce, recipient }, submittedId(args.mailboxId));
+		expect(await notices(t)).toHaveLength(2);
+	});
+
+	it.each([
+		[
+			'the mailbox is gone',
+			async (t: Harness, id: Id<'mailboxes'>) => t.run((ctx) => ctx.db.delete(id)),
+		],
+		['the recipient is not known', async () => {}],
+	])('leaves no notice when %s', async (why, change) => {
+		const t = liveMailTest();
+		const { mailboxId } = await delivered(t);
+		await change(t, mailboxId);
+		await report(
+			t,
+			{ ...hardBounce, ...(why.includes('recipient') ? {} : { recipient }) },
+			submittedId(mailboxId)
+		);
 		expect(await notices(t)).toEqual([]);
 	});
 });

@@ -150,6 +150,10 @@
 			"types": "./src/forwardMessageId.ts",
 			"import": "./src/forwardMessageId.ts"
 		},
+		"./submittedMessageId": {
+			"types": "./src/submittedMessageId.ts",
+			"import": "./src/submittedMessageId.ts"
+		},
 		"./verp": {
 			"types": "./src/verp.ts",
 			"import": "./src/verp.ts"

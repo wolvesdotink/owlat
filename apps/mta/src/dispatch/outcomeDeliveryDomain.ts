@@ -1,3 +1,4 @@
+import { submittedRecipient } from '../bounce/lateFailure.js';
 import type { DispatchEffect } from './effects.js';
 import type { OutcomeReduction } from './outcome.js';
 import type { AttemptCtx } from './types.js';
@@ -14,7 +15,15 @@ export function applyDeliveryDomainPolicy(
 	const correlation = ctx.job.correlationId ? { correlationId: ctx.job.correlationId } : {};
 	const authenticatedEffects = reduction.effects.map((effect): DispatchEffect =>
 		effect.kind === 'notify_convex'
-			? { ...effect, event: { ...effect.event, deliveryDomain, ...correlation } }
+			? {
+					...effect,
+					event: {
+						...effect.event,
+						...submittedRecipient(ctx.job),
+						deliveryDomain,
+						...correlation,
+					},
+				}
 			: effect
 	);
 	if (deliveryDomain !== 'member_test') {
