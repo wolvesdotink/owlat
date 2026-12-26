@@ -820,12 +820,15 @@ describe('dark mode overrides', () => {
 		declarations: string;
 	}
 	/**
-	 * The dark selectors without the elements that have a colour of their own.
-	 * `emailLayout.browser.test.ts` checks those in Chrome.
+	 * The dark selectors without the elements that have a colour of their own and
+	 * without the exception for links. `emailLayout.browser.test.ts` checks those in Chrome.
 	 */
 	const withoutOwnInk = (prelude: string) =>
 		prelude
-			.replace(/,(?::where\()?\[style.*?font\[color\]:not\(a \*\)\)?\)/, ')')
+			.replace(
+				/,(?::where\()?\[style.*?font\[color\]\)?\)(?::where\(:not\(a\):not\(a \*\)\)|:not\(a\):not\(a \*\))/,
+				')'
+			)
 			.replace(/^:is\((a:where.*?),:where\(a.*?font\[color\]\)\)\)/, '$1')
 			.replace(/,a\S* :-webkit-any\(\[style.*$/, '');
 	/** `:is(p,td):not(…)` as the `p:not(…)` and `td:not(…)` it stands for. */

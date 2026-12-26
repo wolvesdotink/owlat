@@ -13,8 +13,8 @@ import { OWN_BACKGROUND_CLASS, OWN_DARK_BACKGROUND_CLASS } from './table';
  */
 const START_TAG = /<(?!(?:span|img|hr|br|source)\b)[a-z][a-z0-9]*((?:[^>"]|"[^"]*")*)>/gi;
 
-/** The tags of highlighted words, apart from `span`. */
-const INLINE_TAG = /^<(?:b|strong|i|em|u|s|strike|small|sub|sup|code|font|mark)\b/i;
+/** The tags of highlighted words, apart from `span`, and of a link shown as a button. */
+const INLINE_TAG = /^<(?:a|b|strong|i|em|u|s|strike|small|sub|sup|code|font|mark)\b/i;
 
 /** Below this opacity the dark page behind the background decides what is readable. */
 const MIN_OPACITY = 0.5;
@@ -45,8 +45,8 @@ const surfaceClass = (attributes: string, isMark: boolean, ctx: RenderContext): 
 		color = firstColor(value) ?? color;
 		if (/url\(/i.test(value)) hasPicture = true;
 	}
-	// What a picture looks like is unknown, so only a text colour set for it is kept.
 	if (!color && isMark && !/background/i.test(attribute('style'))) return OWN_BACKGROUND_CLASS;
+	// What a picture looks like is unknown, so only a text colour set for it is kept.
 	if (!color || color.a < MIN_OPACITY)
 		return hasPicture && hasTextColor ? OWN_BACKGROUND_CLASS : '';
 	return !hasTextColor && forcedTextReadsBetter(color, ctx)

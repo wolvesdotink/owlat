@@ -1,18 +1,28 @@
 /*
  * In dark mode, a quoted mail or signature that brings colours of its own lies on
- * light paper, as it goes out: its colours were chosen for a light page. A class
- * or attribute would be sent with the HTML. So would a `background-color`, which
- * Chrome copies onto text joined with the line above, so the paper is a gradient.
- * The values are the light theme's.
+ * light paper, as it goes out: its colours were chosen for a light page. The values
+ * are the light theme's.
+ *
+ * The HTML here is what is sent, so nothing may be added to it. Chrome also copies
+ * a `background-color` onto text joined with the line above, and an inline
+ * `background` overrides an image. The paper is therefore an inset shadow.
  */
 .dark
 	.postbox-basic-editor
 	> :deep(
 		:is(
 			[style*='color']:not(blockquote),
-			[style*='background'],
+			[style*='background']:not(
+				[style*='transparent'],
+				[style*='background:none'],
+				[style*='background: none']
+			),
 			[bgcolor],
-			:has([style*='color']:not(blockquote), [style*='background'], [bgcolor])
+			:has(
+				[style*='color']:not(blockquote),
+				[style*='background']:not([style*='transparent']),
+				[bgcolor]
+			)
 		)
 	) {
 	--color-text-primary: #171717;
@@ -21,19 +31,24 @@
 	--color-border-subtle: #f0f0f0;
 	--color-bg-surface: #f4f4f4;
 	color: var(--color-text-primary);
+	/* Wider than the box, but sideways only: above and below is light text. */
+	box-shadow:
+		inset 0 0 0 100vmax #fcfcfc,
+		-0.375rem 0 #fcfcfc,
+		0.375rem 0 #fcfcfc;
 }
-/* The gradient would cover a background of the element's own. */
+/* The shadow would cover a background of the element's own. */
 .dark
 	.postbox-basic-editor
 	> :deep(
 		:is(
-			[style*='color']:not(blockquote),
-			:has([style*='color']:not(blockquote), [style*='background'], [bgcolor])
-		):not([bgcolor], [style*='background']:not([style*='transparent']))
+			[bgcolor],
+			[style*='background']:not(
+				[style*='transparent'],
+				[style*='background:none'],
+				[style*='background: none']
+			)
+		)
 	) {
-	background-image: linear-gradient(#fcfcfc, #fcfcfc);
-	/* Sideways only: above and below, it would lie behind the light text there. */
-	box-shadow:
-		-0.375rem 0 #fcfcfc,
-		0.375rem 0 #fcfcfc;
+	box-shadow: none;
 }

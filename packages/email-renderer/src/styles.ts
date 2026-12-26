@@ -110,30 +110,29 @@ export const HIGHLIGHT = 'span[style*="background"]:not([style*="transparent"])'
  */
 const ownTextColor = (ctx: RenderContext): string => cssColorOr(ctx.theme.bodyTextColor, '#333333');
 
-/** Leaves out an element that paints a background, which keeps its pair of colours. */
-const UNPAINTED = ':not([style*="background"]:not([style*="transparent"]))';
-
-/** Elements with a text colour of their own outside links: a list item, a bold word, a quote. */
-const OWN_INK = `[style*="color"]:not(a):not(a *)${UNPAINTED},font[color]:not(a *)`;
-
-/** Parts of a link with a text colour of their own. */
-const OWN_LINK_INK = `[style*="color"]${UNPAINTED},font[color]`;
+/**
+ * Any element with a text colour of its own, such as a list item, a bold word or
+ * a quote. One that paints a background keeps its pair of colours.
+ */
+const OWN_INK =
+	'[style*="color"]:not([style*="background"]:not([style*="transparent"])),font[color]';
 
 /**
  * The elements the dark styles give the text colour, as one selector with the
- * specificity of a bare tag. `legacyWebKit` leaves out `:where()`, which it
- * cannot parse.
+ * specificity of a bare tag. What is inside a link takes the link's colour.
+ * `legacyWebKit` leaves out `:where()`, which it cannot parse. It also cannot
+ * parse a space inside `:-webkit-any()`, not even within a `:not()`.
  */
 export const darkTextElements = (legacyWebKit = false): string =>
 	legacyWebKit
-		? `:-webkit-any(${DARK_TEXT_TAGS.join(',')},${OWN_INK})`
-		: `:is(${DARK_TEXT_TAGS.join(',')},:where(${OWN_INK}))`;
+		? `:-webkit-any(${DARK_TEXT_TAGS.join(',')},${OWN_INK}):not(a):not(a *)`
+		: `:is(${DARK_TEXT_TAGS.join(',')},:where(${OWN_INK})):where(:not(a):not(a *))`;
 
 /**
  * Links and their coloured parts, with the specificity of a bare tag. Button
  * anchors (`.owlat-button`) keep their label colour on their own fill.
  */
-export const DARK_LINK_ELEMENTS = `:is(a:where(:not(.owlat-button)),:where(a:not(.owlat-button) :is(${OWN_LINK_INK})))`;
+export const DARK_LINK_ELEMENTS = `:is(a:where(:not(.owlat-button)),:where(a:not(.owlat-button) :is(${OWN_INK})))`;
 
 const INK = '--owlat-ink';
 
@@ -214,7 +213,7 @@ const darkTextRules = (
 	const exclusions = exclude(OWN_COLOR_EXCLUSIONS, legacyWebKit);
 	const anchor = 'a:not(.owlat-button)';
 	const link = legacyWebKit
-		? `${anchor}${exclusions},${anchor} :-webkit-any(${OWN_LINK_INK})${exclusions}`
+		? `${anchor}${exclusions},${anchor} :-webkit-any(${OWN_INK})${exclusions}`
 		: `${DARK_LINK_ELEMENTS}${exclusions}`;
 	return `${textTag}{color:${colors.text}!important}
 .owlat-dark-text,.owlat-dark-text ${textTag}{color:var(--dark-text)!important}

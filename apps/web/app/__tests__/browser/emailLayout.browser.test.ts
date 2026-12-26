@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+	renderEmailHtml,
 	clientSimulators,
 	moduleFor,
 	type RenderOptions,
@@ -732,6 +733,8 @@ describe('colours an author gave parts of a text in dark mode', () => {
 	const fontHighlight = `<p><font color="${dark}" style="background-color:#fef08a">own</font></p>`;
 	const links = [
 		'<b>part</b>',
+		'<span>part</span>',
+		`<span style="color:${dark}">part</span>`,
 		`<strong style="color:${dark}">part</strong>`,
 		`<font color="${dark}">part</font>`,
 		'<b style="background-color:transparent">part</b>',
@@ -740,6 +743,7 @@ describe('colours an author gave parts of a text in dark mode', () => {
 	const highlights = [
 		`<strong style="${highlight}">marked</strong>`,
 		`<strong style="${highlight}"><em style="color:${dark}">marked</em></strong>`,
+		`<a href="https://example.com" style="${highlight}"><b style="color:${dark}">marked</b></a>`,
 		`<mark><strong style="color:${dark}">marked</strong></mark>`,
 		`<mark><font color="${dark}">marked</font></mark>`,
 		`<a href="https://example.com"><mark><b style="color:${dark}">marked</b></mark></a>`,
@@ -752,7 +756,18 @@ describe('colours an author gave parts of a text in dark mode', () => {
 			inserted('text', { ...content, darkTextColor: '#fde68a' }),
 		'a container with dark colours': (text) =>
 			inserted('container', { items: [text], darkBackgroundColor: '#1e293b' }),
+		'a container with a dark text colour': (text) =>
+			inserted('container', { items: [text], darkTextColor: '#fde68a' }),
 	};
+
+	it('are recoloured by rules an engine without :where() can parse', () => {
+		const fallback = /@supports not \(selector\(:where\(a\)\)\)\{([\s\S]*?\})\s*\}/;
+		const [, css] = fallback.exec(renderEmailHtml([inserted('text', { html })]))!;
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync(css!);
+		expect(css).not.toMatch(/:(?:is|where)\(/);
+		expect(sheet.cssRules).toHaveLength(css!.split('{').length - 1);
+	});
 
 	it.each<[string, TargetClient, RenderOptions]>([
 		['appleMail', 'appleMail', {}],
