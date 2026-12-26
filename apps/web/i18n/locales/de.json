@@ -3812,6 +3812,28 @@
 				"stepFailed": "fehlgeschlagen",
 				"nextHint": "Weiter wird frei, sobald dieser Schritt gelaufen ist."
 			},
+			"relayLimitsCard": {
+				"title": "Versandgrenzen",
+				"subtitle": "Owlat verschickt nicht schneller, als die Grenzen hier erlauben. Kampagnen nutzen höchstens {share} jeder Grenze, damit andere Mails weiter rausgehen.",
+				"saveOperation": "Versandgrenzen speichern",
+				"change": "Ändern",
+				"changeFor": "Versandgrenzen für {provider} ändern",
+				"maxPerSecond": "E-Mails pro Sekunde",
+				"maxPer24Hours": "E-Mails in 24 Stunden",
+				"noLimit": "Keine Grenze",
+				"rate": "Bis zu {count}",
+				"quota": "{sent} von {max} verbraucht",
+				"noQuota": "{sent} verschickt, keine Grenze",
+				"source": {
+					"manual": "Owlat kann die Grenzen von {provider} nicht auslesen. Trag ein, was dein Tarif erlaubt.",
+					"pending": "Owlat liest diese Grenzen aus deinem Konto bei {provider}, sobald es wieder Mails verschickt.",
+					"read": "Aus deinem Konto bei {provider} gelesen, {time}.",
+					"failed": "Owlat konnte die Grenzen nicht aus deinem Konto bei {provider} lesen. Prüfe, ob der Schlüssel sie lesen darf (bei Amazon SES: ses:GetSendQuota), oder trag sie hier ein."
+				},
+				"formHint": "Lass ein Feld leer, wenn es keine Grenze gibt.",
+				"formHintRead": "Lass ein Feld leer, um nur das zu nutzen, was {provider} meldet. Trägst du etwas ein, gilt der niedrigere Wert.",
+				"problem": "Gib eine ganze Zahl zwischen {min} und {max} ein oder lass das Feld leer."
+			},
 			"transportCredentialFields": {
 				"implicitTls": "Implizites TLS (Port 465). Für STARTTLS auf {port} deaktiviert lassen.",
 				"port": "Port",

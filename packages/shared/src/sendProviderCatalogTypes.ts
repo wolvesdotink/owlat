@@ -370,6 +370,11 @@ export interface SendProviderCatalogEntryShape {
 	 * `tagsFeedbackProvenanceFor` — see {@link FeedbackProvenanceTagging}.
 	 */
 	readonly tagsFeedbackProvenance?: FeedbackProvenanceTagging;
+	/**
+	 * Can the account's own sending limits (rate and 24 hour quota) be read with
+	 * the transport's credentials? Absent ⇒ no, and an operator enters them.
+	 */
+	readonly reportsAccountLimits?: boolean;
 	/** Pre-apply reachability check, when one exists — see {@link SendProviderSetupProbe}. */
 	readonly setupProbe?: SendProviderSetupProbe;
 }

@@ -358,6 +358,10 @@ const inboundHeadingId = useId();
 					</div>
 				</UiCard>
 
+				<!-- What the account at each relay in use may send. Also with our own
+				     server as the provider: a route can still name a relay. -->
+				<DeliveryRelayLimitsCard />
+
 				<!-- Our own MTA sending from several IPs with different PTR names:
 				     the per-IP EHLO table, handed over as EHLO_HOSTNAMES. -->
 				<DeliveryEhloOverridesCard v-if="hasOwnProvider" />

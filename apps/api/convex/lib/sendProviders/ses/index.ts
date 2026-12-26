@@ -19,13 +19,14 @@
  * importer is the `'use node'` `providers/composition.ts`.
  */
 
-import { SendRawEmailCommand, type SESClient } from '@aws-sdk/client-ses';
+import { GetSendQuotaCommand, SendRawEmailCommand, type SESClient } from '@aws-sdk/client-ses';
 import { composeMessage } from '@owlat/mail-message';
 import { buildSesClient } from '../../emailProviders/sesIdentity';
 import { withTimeout } from '../../inputGuards';
 import {
 	EmailErrorCode,
 	httpStatusToErrorCode,
+	type AccountLimitsReading,
 	type EmailSendAttempt,
 	type EmailSendParams,
 	type SendProviderModule,
@@ -46,6 +47,7 @@ import type { SendTransportRecord } from '../transports';
 
 /** Upper bound on a single SES send call. Once it passes, acceptance is open. */
 const SES_SEND_TIMEOUT_MS = 30_000;
+const SES_QUOTA_TIMEOUT_MS = 10_000;
 const SES_SEND_TIMEOUT_MESSAGE = 'SES send timed out';
 
 // One client per CONFIGURED TRANSPORT, not one per deployment: two `ses`
@@ -222,6 +224,22 @@ export const sesSendProvider: SendProviderModule<'ses'> = {
 					: {}),
 			};
 		}
+	},
+
+	async readAccountLimits(transport: SendTransportRecord): Promise<AccountLimitsReading> {
+		const quota = await withTimeout(
+			getSesClient(transport).send(new GetSendQuotaCommand({})),
+			SES_QUOTA_TIMEOUT_MS,
+			'SES quota read timed out'
+		);
+		// SES writes "no limit" as -1.
+		const limit = (value: number | undefined) =>
+			value !== undefined && value > 0 ? value : undefined;
+		return {
+			maxPerSecond: limit(quota.MaxSendRate),
+			maxPer24Hours: limit(quota.Max24HourSend),
+			sentLast24Hours: quota.SentLast24Hours ?? 0,
+		};
 	},
 
 	/**

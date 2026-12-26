@@ -30,6 +30,7 @@ import {
 	type SendRouteAddressContext,
 } from './routeMixContext';
 import { deliverabilityInput } from './routeDeliverabilityInput';
+import { isCampaignQuotaUsed } from './accountLimits';
 import { routableHealthStatus } from './health';
 import { relayReturnPathHostFor } from '../../delivery/relayReturnPath';
 import { isDkimSignatureRequired } from '../../delivery/dkimSignatureRequirement';
@@ -184,10 +185,18 @@ export async function loadSendRouteFacts(
 		.first();
 
 	const healthRecords = await ctx.db.query('providerHealth').collect(); // bounded: providerHealth has one row per provider kind (3 today)
+	// Only campaigns stop short of the quota, so only their route needs to know.
+	const limits = messageType === 'campaign' ? await ctx.db.query('relayLimits').collect() : []; // bounded: at most one row per provider kind
 	const now = Date.now();
+	const hasNoRoom = (h: Doc<'providerHealth'>) =>
+		isCampaignQuotaUsed(
+			limits.find((row) => row.providerType === h.providerType) ?? null,
+			h.sentByHour,
+			now
+		);
 	const healthStatuses: ProviderHealthStatus[] = healthRecords.map((h) => ({
 		providerType: h.providerType,
-		status: routableHealthStatus(h, now),
+		status: hasNoRoom(h) ? 'down' : routableHealthStatus(h, now),
 		successRate: h.successRate,
 	}));
 	// TOTAL over the ENABLED entries of `routeConfig.providers` + the env default

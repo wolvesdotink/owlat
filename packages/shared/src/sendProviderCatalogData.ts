@@ -101,6 +101,8 @@ export const CORE_SEND_PROVIDER_CATALOG = [
 		// SNS notifications are SES's own report about a message we handed it;
 		// nothing of ours annotates them, so there is no provenance tag to read.
 		tagsFeedbackProvenance: false,
+		// `GetSendQuota`. The key needs the right to call it, so a refusal is normal.
+		reportsAccountLimits: true,
 		// No `setupProbe`: SES has no cheap pre-apply check, and the shipped endpoints refuse to
 		// pretend otherwise — the live send test after applying is its proof.
 	},

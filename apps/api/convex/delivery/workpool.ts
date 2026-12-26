@@ -10,8 +10,10 @@ import { components } from '../_generated/api';
  * - campaignEmailPool: 20 sends in flight, for bulk marketing campaigns
  *
  * These bound CONCURRENCY, not a rate: 20 sends of 100 ms each are 200 per
- * second, more than many relay accounts accept. A relay that answers with its
- * rate limit or quota is waited out by `delivery/governedDispatch.ts`.
+ * second, more than many relay accounts accept. `delivery/relayPacing.ts` slows
+ * the sends to an account whose limits are known, inside the worker. A relay that
+ * still answers with its rate limit or quota is waited out by
+ * `delivery/governedDispatch.ts`.
  *
  * Producers do not call `enqueueAction` on these pools directly: they go
  * through `delivery/governedEnqueue.ts`, which owns the worker reference and

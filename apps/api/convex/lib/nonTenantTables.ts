@@ -70,6 +70,8 @@ export const NON_TENANT_TABLES = [
 	'providerHealth',
 	// Which relay mail waits for, and since when: no address, no Send.
 	'relayWaits',
+	// What the relay account of this deployment may send.
+	'relayLimits',
 	'warmingState',
 	'mtaIpReadinessAlerts',
 	// Deployment-scoped transport capability fact: does this send transport let us
