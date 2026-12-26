@@ -9,9 +9,9 @@
 
 import { v } from 'convex/values';
 import { adminMutation } from '../lib/authedFunctions';
-import { recordAuditLog } from '../lib/auditLog';
 import { isConfirmableRelayKind } from '../lib/sendProviders/relayDomainVerification';
 import { throwInvalidInput, throwNotFound } from '../_utils/errors';
+import { patchDomainRecords } from './lifecycle';
 
 export const confirmRelayDomain = adminMutation({
 	args: {
@@ -32,20 +32,21 @@ export const confirmRelayDomain = adminMutation({
 			throwInvalidInput('Verify the domain in Owlat before confirming it at a provider');
 		}
 		if (wasConfirmed === isConfirmed) return { isConfirmed };
-		await ctx.db.patch(domainId, {
-			confirmedRelayKinds: isConfirmed ? [...others, providerType] : others,
-			updatedAt: Date.now(),
-		});
-		await recordAuditLog(ctx, {
-			userId: session.userId,
-			organizationId: session.activeOrganizationId,
-			action: isConfirmed
-				? 'sending_domain.relay_confirmed'
-				: 'sending_domain.relay_confirmation_removed',
-			resource: 'sending_domain',
-			resourceId: domainId,
-			details: { domain: domain.domain, providerType },
-		});
+		await patchDomainRecords(
+			ctx,
+			domain,
+			{
+				confirmedRelayKinds: isConfirmed ? [...others, providerType] : others,
+				updatedAt: Date.now(),
+			},
+			{
+				userId: session.userId,
+				action: isConfirmed
+					? 'sending_domain.relay_confirmed'
+					: 'sending_domain.relay_confirmation_removed',
+				details: { domain: domain.domain, providerType },
+			}
+		);
 		return { isConfirmed };
 	},
 });
