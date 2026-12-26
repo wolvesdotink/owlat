@@ -3,7 +3,7 @@
  * split out of ./index.ts to keep it under the ~500 LOC file-size ratchet.
  */
 
-import { isCredentialSolicitation } from '../../../inbox/clarificationSlots';
+import { isCredentialSolicitation } from '../../../inbox/credentialSolicitation';
 
 const MAX_OPTION_CHARS = 80;
 const MAX_OPTIONS = 4;

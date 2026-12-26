@@ -12,6 +12,7 @@
 
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
+import type { BetterAuthOptions } from 'better-auth/minimal';
 
 export const tables = {
 	user: defineTable({
@@ -198,5 +199,24 @@ export const tables = {
 };
 
 const schema = defineSchema(tables);
+
+/**
+ * What the component's functions need from the Better Auth options: which
+ * fields are unique. `createApi` reads nothing else from them. The core tables
+ * bring their own unique fields, so only what a plugin or a renamed table adds
+ * is listed. `authSchemaParity.test.ts` compares this with the real options in
+ * `auth/auth.ts`, so a new plugin with a unique field fails there until it is
+ * added here.
+ */
+export const uniquenessOptions = {
+	plugins: [
+		{
+			id: 'organization',
+			schema: {
+				organization: { fields: { slug: { type: 'string', required: true, unique: true } } },
+			},
+		},
+	],
+} satisfies BetterAuthOptions;
 
 export default schema;

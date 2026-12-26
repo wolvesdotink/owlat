@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getAuthTables } from 'better-auth/db';
+import type { BetterAuthOptions } from 'better-auth/minimal';
 import type { ActionCtx } from '../../_generated/server';
 import { createAuthOptions } from '../auth';
-import { tables } from '../../betterAuth/schema';
+import { tables, uniquenessOptions } from '../../betterAuth/schema';
 
 /**
  * `convex/betterAuth/schema.ts` is a HAND-MAINTAINED mirror of the tables
@@ -72,5 +73,48 @@ describe('betterAuth component schema mirrors the derived auth tables', () => {
 		expect(mirrorFields('twoFactor')).toEqual(
 			expect.arrayContaining(['failedVerificationCount', 'lockedUntil'])
 		);
+	});
+});
+
+/**
+ * The component enforces uniqueness from `uniquenessOptions`, not from the real
+ * options, because loading `auth/auth.ts` there is too slow (see
+ * `betterAuth/adapter.ts`). Nothing at runtime notices a unique field that is
+ * missing from that list, so the two are compared here, on everything the
+ * adapter reads: stored names of unique fields, unique indexes, and the names
+ * behind the (providerId, accountId) check.
+ */
+function enforcedConstraints(options: BetterAuthOptions) {
+	const derived = getAuthTables(options);
+	const constraints: Record<string, { fields: string[]; indexes: string[][] }> = {};
+	for (const table of Object.values(derived)) {
+		const stored = (field: string) => table.fields[field]?.fieldName ?? field;
+		const fields = Object.keys(table.fields)
+			.filter((field) => table.fields[field]?.unique)
+			.map(stored)
+			.sort();
+		const indexes = (table.indexes ?? [])
+			.filter((index) => index.unique)
+			.map((index) => index.fields.map(stored));
+		if (fields.length > 0 || indexes.length > 0) {
+			constraints[table.modelName] = { fields, indexes };
+		}
+	}
+	const account = derived['account'];
+	return {
+		constraints,
+		account: account && {
+			modelName: account.modelName,
+			providerId: account.fields['providerId']?.fieldName,
+			accountId: account.fields['accountId']?.fieldName,
+		},
+	};
+}
+
+describe('betterAuth component uniqueness mirrors the real auth options', () => {
+	it('enforces the same unique fields and indexes', () => {
+		const real = enforcedConstraints(createAuthOptions(ctx) as unknown as BetterAuthOptions);
+		expect(real.constraints['organization']?.fields).toEqual(['slug']);
+		expect(enforcedConstraints(uniquenessOptions)).toEqual(real);
 	});
 });

@@ -872,7 +872,9 @@ walks the value imports (`import type` is ignored) of `schema.ts` and
 `schema/*.ts` and fails when they reach `_generated/api`,
 `_generated/server` or `lib/sessionOrganization`, and it fails when a
 `lib/validators/` module loads anything outside its leaf set. The schema may
-still import leaf catalogs such as `auditActions/catalog`.
+still import leaf catalogs such as `auditActions/catalog`. The same script
+keeps `betterAuth/adapter.ts` from loading anything outside `betterAuth/`,
+because every session check evaluates that module on a cold start.
 
 When a function's arguments are most of a table's row, do not retype the
 fields. Export the table's field record from its schema file and pass it to

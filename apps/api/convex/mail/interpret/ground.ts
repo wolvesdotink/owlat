@@ -37,7 +37,7 @@
 
 import type { SegmentKind, SegmentedMessage } from '@owlat/shared/mailSegments';
 import { detectInjection } from '../../agent/steps/security_scan/patterns';
-import { isCredentialSolicitation } from '../../inbox/clarificationSlots';
+import { isCredentialSolicitation } from '../../inbox/credentialSolicitation';
 import { matchQuote, type NormalizedText, type QuoteFailureReason } from './quoteMatch';
 import { forwardDelegation, type Delegation } from './delegation';
 

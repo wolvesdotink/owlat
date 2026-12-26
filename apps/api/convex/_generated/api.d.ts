@@ -843,6 +843,7 @@ import type * as inbox_clarificationMemoryMatch from "../inbox/clarificationMemo
 import type * as inbox_clarificationReminders from "../inbox/clarificationReminders.js";
 import type * as inbox_clarificationSlots from "../inbox/clarificationSlots.js";
 import type * as inbox_clarifyJudge from "../inbox/clarifyJudge.js";
+import type * as inbox_credentialSolicitation from "../inbox/credentialSolicitation.js";
 import type * as inbox_cronRegistration from "../inbox/cronRegistration.js";
 import type * as inbox_decisionFeedback from "../inbox/decisionFeedback.js";
 import type * as inbox_draftRevisions from "../inbox/draftRevisions.js";
@@ -3092,6 +3093,7 @@ declare const fullApi: ApiFromModules<{
 	"inbox/clarificationReminders": typeof inbox_clarificationReminders;
 	"inbox/clarificationSlots": typeof inbox_clarificationSlots;
 	"inbox/clarifyJudge": typeof inbox_clarifyJudge;
+	"inbox/credentialSolicitation": typeof inbox_credentialSolicitation;
 	"inbox/cronRegistration": typeof inbox_cronRegistration;
 	"inbox/decisionFeedback": typeof inbox_decisionFeedback;
 	"inbox/draftRevisions": typeof inbox_draftRevisions;

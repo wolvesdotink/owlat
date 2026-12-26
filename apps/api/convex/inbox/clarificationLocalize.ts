@@ -32,7 +32,7 @@ import type { LanguageModel } from 'ai';
 import { APP_LOCALES } from '../lib/convexValidators';
 import { runLlmObject, type LlmTextResult } from '../lib/llm/dispatch';
 import { partialUsageOf } from '../lib/llm/partialUsage';
-import { isCredentialSolicitation } from './clarificationSlots';
+import { isCredentialSolicitation } from './credentialSolicitation';
 import { interfaceRegisterRules } from '../mail/ai/interfaceLanguage';
 import { rethrowAdmissionRefusal } from '../lib/llm/admissionPort';
 

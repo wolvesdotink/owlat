@@ -5,7 +5,7 @@
  * import at runtime is loaded with them, so a validator that lives next to a
  * mutation drags that module, and `_generated/api` or the BetterAuth session
  * read behind it, into the schema's graph. That is an import cycle waiting to
- * happen. Two rules, walked over VALUE imports only (`import type` and
+ * happen. Three rules, walked over VALUE imports only (`import type` and
  * `export type` are erased and never followed):
  *
  *   1. The transitive closure of the schema never reaches `_generated/api`,
@@ -15,6 +15,10 @@
  *   2. `lib/validators/*.ts` is a leaf: its closure stays inside
  *      `lib/validators/`, `convex/values`, `@owlat/*` and the few leaf
  *      modules listed in `VALIDATOR_LEAF_DEPENDENCIES`.
+ *   3. `betterAuth/adapter.ts` stays inside `betterAuth/`, and loads only
+ *      `convex/*` and `@convex-dev/better-auth`. Every session check calls it,
+ *      and a cold call evaluates its whole graph within one second of user
+ *      time. Better Auth itself is several times the rest of that graph.
  *
  * The rules live in `convex/CONVENTIONS.md` ("Validators").
  *
@@ -53,6 +57,9 @@ const VALIDATOR_LEAF_DEPENDENCIES = [
 ];
 
 const VALIDATORS_DIR = 'lib/validators/';
+
+const AUTH_COMPONENT_DIR = 'betterAuth/';
+const AUTH_COMPONENT_ADAPTER = `${AUTH_COMPONENT_DIR}adapter.ts`;
 
 const { check, expectEmpty, report } = createChecker();
 
@@ -148,6 +155,28 @@ expectEmpty(
 	[...outsideLeaf.map(([, chain]) => chain.join(' -> ')), ...foreignPackages],
 	`${VALIDATORS_DIR} loads a module outside its leaf set (convex/values, @owlat/*, ` +
 		`${VALIDATORS_DIR}, ${VALIDATOR_LEAF_DEPENDENCIES.join(', ')}):`
+);
+
+// Rule 3: the session read's component stays small.
+const componentClosure = existsSync(join(convexRoot, AUTH_COMPONENT_ADAPTER))
+	? closure([AUTH_COMPONENT_ADAPTER])
+	: new Map<string, string[]>();
+// Only the imports that leave the folder: what lies behind them follows from one.
+const outsideComponent = [...componentClosure].filter(
+	([module, chain]) =>
+		!module.startsWith(AUTH_COMPONENT_DIR) && chain.at(-2)?.startsWith(AUTH_COMPONENT_DIR)
+);
+const componentPackages = [...componentClosure.keys()]
+	.filter((module) => module.startsWith(AUTH_COMPONENT_DIR))
+	.flatMap((module) =>
+		edgesOf(module)
+			.packages.filter((name) => !name.startsWith('convex/') && name !== '@convex-dev/better-auth')
+			.map((name) => `${module} -> ${name}`)
+	);
+expectEmpty(
+	[...outsideComponent.map(([, chain]) => chain.join(' -> ')), ...componentPackages],
+	`${AUTH_COMPONENT_ADAPTER} loads more than its own folder, convex/* and ` +
+		'@convex-dev/better-auth. Every session check pays for that on a cold start:'
 );
 
 report(

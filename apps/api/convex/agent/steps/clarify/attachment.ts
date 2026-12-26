@@ -27,7 +27,7 @@ import {
 	type AttachmentSuggestions,
 } from '../../../inbox/attachmentSuggest';
 import { detectAttachmentRequest, MATCH_FLOOR } from '../../../inbox/attachmentMatch';
-import { isCredentialSolicitation } from '../../../inbox/clarificationSlots';
+import { isCredentialSolicitation } from '../../../inbox/credentialSolicitation';
 import { detectInjection } from '../security_scan/patterns';
 import { NOT_READY_OPTION } from '../../../inbox/clarificationAnswers';
 import { translationTargets } from '../../../inbox/clarificationLocalize';

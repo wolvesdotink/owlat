@@ -21,7 +21,7 @@
 import type { Infer } from 'convex/values';
 import { formatDraftGap } from '@owlat/shared/answerMode';
 import { pickAttachmentSuggestion, MATCH_FLOOR } from '../../inbox/attachmentMatch';
-import { isCredentialSolicitation } from '../../inbox/clarificationSlots';
+import { isCredentialSolicitation } from '../../inbox/credentialSolicitation';
 import { detectInjection } from '../../agent/steps/security_scan/patterns';
 import { formatPromisedDay, resolveFollowUpAt, weekdayAfter } from './composeDraftDates';
 import { NOT_READY_OPTION, hasUsableAnswer } from '../../inbox/clarificationAnswers';
