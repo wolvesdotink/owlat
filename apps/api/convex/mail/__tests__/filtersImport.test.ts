@@ -169,6 +169,58 @@ describe('importGmailFilters', () => {
 		expect(await filtersIn(t, mailboxId)).toHaveLength(0);
 	});
 
+	it('leaves out a never-spam rule for a sender it may not trust, not the whole import', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailboxWithFolders(t);
+		const result = await t.mutation(api.mail.filtersImport.importGmailFilters, {
+			mailboxId,
+			filters: [
+				{
+					name: 'Never spam: gmail.com',
+					conditions: [{ field: 'from', op: 'domainIs', value: 'gmail.com' }],
+					actions: [{ type: 'neverSpam' }],
+				},
+				STRIPE_FILTER,
+			],
+		});
+		expect(result).toMatchObject({ created: 1, skipped: 1 });
+		expect((await filtersIn(t, mailboxId)).map((filter) => filter.name)).toEqual([
+			STRIPE_FILTER.name,
+		]);
+	});
+
+	it('creates a never-spam rule, and leaves it out where the provider decides what is spam', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailboxWithFolders(t);
+		const filters = [
+			STRIPE_FILTER,
+			{
+				name: 'Never spam: example.com',
+				conditions: [{ field: 'from' as const, op: 'domainIs' as const, value: 'example.com' }],
+				actions: [{ type: 'neverSpam' as const }],
+			},
+		];
+		const importInto = () =>
+			t.mutation(api.mail.filtersImport.importGmailFilters, { mailboxId, filters });
+
+		expect(await importInto()).toMatchObject({ created: 2, skipped: 0 });
+		expect((await filtersIn(t, mailboxId))[1]).toMatchObject({
+			conditions: [{ field: 'from', op: 'domainIs', value: 'example.com' }],
+			actions: [{ type: 'neverSpam' }],
+		});
+
+		await t.run(async (ctx) => {
+			for (const filter of await ctx.db.query('mailFilters').collect()) {
+				await ctx.db.delete(filter._id);
+			}
+			await ctx.db.patch(mailboxId, { kind: 'external' });
+		});
+		expect(await importInto()).toMatchObject({ created: 1, skipped: 1 });
+		expect((await filtersIn(t, mailboxId)).map((filter) => filter.name)).toEqual([
+			STRIPE_FILTER.name,
+		]);
+	});
+
 	it('appends after the mailbox existing filters rather than reordering them', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailboxWithFolders(t);

@@ -211,14 +211,14 @@ export const campaignTables = {
 			'status',
 			'startRefusal.refusedAt',
 		])
-		// Today's Upcoming band: live scheduled campaigns, soonest first, so a
-		// Recently deleted row never takes a place on the page.
+		// Today's Upcoming band: live (not deleted) scheduled campaigns, soonest first.
 		.index('by_deleted_at_and_status_and_scheduled_at', ['deletedAt', 'status', 'scheduledAt'])
 		.index('by_status_sent_at', ['status', 'sentAt'])
 		// Live sends newest first (overview, comparisons, assistant stats): the
 		// range skips Recently deleted rows before any limit is applied.
 		.index('by_deleted_at_and_status_and_sent_at', ['deletedAt', 'status', 'sentAt'])
 		.index('by_archive_token', ['archiveToken'])
+		.index('by_gmail_promotion_image', ['gmailPromotion.image.mediaAssetId'])
 		// SEALED-AT-REST NOTE (Sealed Mail E8b): `searchableText` indexes campaign
 		// METADATA (name, subject), not a sealed 1:1 message body — campaigns are the
 		// plaintext broadcast plane and are out of E8b's at-rest sealing scope.

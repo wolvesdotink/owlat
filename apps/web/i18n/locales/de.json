@@ -1624,6 +1624,7 @@
 					"notChecked": "Nicht verifiziert: {count} (personalisiert, oder die Website lehnt automatische Prüfungen ab).",
 					"pass": "Jeder geprüfte Link funktioniert ({count}).",
 					"pending": "Alle Links werden geprüft …",
+					"promotion": "{url} (Link des Bildes im Gmail-Angebot)",
 					"personalizedOnly": "Alle Links werden pro Empfänger personalisiert und lassen sich vorab nicht prüfen."
 				},
 				"markReviewed": "Als geprüft markieren",
@@ -7015,7 +7016,7 @@
 				"cancel": "Import abbrechen",
 				"chooseFile": "Datei wählen",
 				"filtersAction": "Filter importieren (.xml)",
-				"filtersHelp": "Exportiere deine Filter in den Gmail-Einstellungen und wähle die .xml-Datei. Regeln mit Label, Archivieren, Papierkorb, Stern oder Als-gelesen kommen mit; alles andere wird aufgelistet, damit du es neu anlegen kannst.",
+				"filtersHelp": "Exportiere deine Filter in den Gmail-Einstellungen und wähle die .xml-Datei. Regeln mit Label, Archivieren, Papierkorb, Stern, Als-gelesen oder Nie-in-den-Spam kommen mit; alles andere wird aufgelistet, damit du es neu anlegen kannst.",
 				"filtersTitle": "Gmail-Filter",
 				"filtersUntranslated": "{count} Regeln konnten nicht übernommen werden:",
 				"help": "Bis 64 MB pro Datei. Du kannst diese Seite schließen — der Import läuft weiter.",
@@ -20718,9 +20719,11 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"neverSpamCriteria": "soll nur bei einem Teil der Mails eines Absenders nie im Spam landen (nach Größe, Mailingliste oder ausgeschlossenem Wort); das kann Owlat nicht genauso prüfen",
+				"neverSpamSender": "soll nie im Spam landen; dafür braucht es genau eine vollständige Absenderadresse oder eine Domain, die sich nicht alle teilen wie gmail.com",
 				"noActions": "tut nichts, was Owlat ausführen kann",
 				"noConditions": "prüft nichts, was Owlat testen kann",
-				"unsupportedAction": "leitet weiter oder überschreibt die Spam-Einstufung — das richtet ein Import nicht für dich ein",
+				"unsupportedAction": "leitet weiter oder sortiert in eine Gmail-Kategorie; das richtet ein Import nicht für dich ein",
 				"unsupportedCriteria": "nutzt eine Größenregel, für die Owlat kein Feld hat"
 			}
 		},

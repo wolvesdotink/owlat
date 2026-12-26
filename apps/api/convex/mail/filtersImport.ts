@@ -20,10 +20,12 @@
 import { v } from 'convex/values';
 import { postboxMutation } from './_helpers';
 import type { Id } from '../_generated/dataModel';
+import { namesTrustableSender } from '@owlat/shared/senderTrust';
 import { throwForbidden } from '../_utils/errors';
 import { requireMailboxAccess } from './permissions';
 import { resolveLabelPath } from './labelsTree';
 import { validateFilterForSave } from './filterValidation';
+import { runsDeliveryRules } from './hostedDeliveryRules';
 
 /** Filters accepted in one import. Gmail's own limit is well under this. */
 const MAX_IMPORTED_FILTERS = 100;
@@ -36,7 +38,14 @@ const importedConditionValidator = v.object({
 		v.literal('body'),
 		v.literal('hasAttachment')
 	),
-	op: v.union(v.literal('contains'), v.literal('notContains'), v.literal('isTrue')),
+	op: v.union(
+		v.literal('contains'),
+		v.literal('notContains'),
+		v.literal('isTrue'),
+		// The two ways a `neverSpam` rule may name its sender.
+		v.literal('equals'),
+		v.literal('domainIs')
+	),
 	value: v.optional(v.string()),
 });
 
@@ -45,7 +54,8 @@ const importedActionValidator = v.object({
 		v.literal('addLabel'),
 		v.literal('moveToFolder'),
 		v.literal('markRead'),
-		v.literal('markFlagged')
+		v.literal('markFlagged'),
+		v.literal('neverSpam')
 	),
 	/** For `addLabel` — a label PATH; missing segments are created. */
 	labelName: v.optional(v.string()),
@@ -103,7 +113,7 @@ export const importGmailFilters = postboxMutation({
 			}
 
 			const actions: Array<{
-				type: 'addLabel' | 'moveToFolder' | 'markRead' | 'markFlagged';
+				type: 'addLabel' | 'moveToFolder' | 'markRead' | 'markFlagged' | 'neverSpam';
 				labelId?: Id<'mailLabels'>;
 				folderId?: Id<'mailFolders'>;
 			}> = [];
@@ -129,6 +139,15 @@ export const importGmailFilters = postboxMutation({
 					// half that matters.
 					if (!folder) continue;
 					actions.push({ type: 'moveToFolder', folderId: folder._id });
+					continue;
+				}
+				// The provider of a connected mailbox decides what is spam, and a client
+				// can hold an older list of shared domains. Drop the action, like a
+				// missing folder: a refusal would lose the whole import.
+				if (
+					action.type === 'neverSpam' &&
+					(!runsDeliveryRules(owned.mailbox) || !namesTrustableSender(incoming))
+				) {
 					continue;
 				}
 				actions.push({ type: action.type });

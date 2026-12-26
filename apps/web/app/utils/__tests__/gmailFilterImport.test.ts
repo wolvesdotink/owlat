@@ -103,6 +103,96 @@ describe('parseGmailFiltersXml', () => {
 		]);
 	});
 
+	it.each([
+		['Sender@Example.com', { field: 'from', op: 'equals', value: 'sender@example.com' }],
+		['example.com', { field: 'from', op: 'domainIs', value: 'example.com' }],
+		['@example.com', { field: 'from', op: 'domainIs', value: 'example.com' }],
+		['*@example.com', { field: 'from', op: 'domainIs', value: 'example.com' }],
+	])('takes over "Never send it to Spam" for %s', (from, condition) => {
+		const plan = parseGmailFiltersXml(feed(entry({ from, shouldNeverSpam: 'true' })));
+		expect(plan).toEqual({
+			filters: [
+				{
+					// The name the reader gives the same rule, so neither adds a second one.
+					name: `Never spam: ${condition.value}`,
+					conditions: [condition],
+					actions: [{ type: 'neverSpam' }],
+				},
+			],
+			untranslated: [],
+		});
+	});
+
+	it('keeps the rest of a never-spam filter as it is, with its other criteria on both', () => {
+		const plan = parseGmailFiltersXml(
+			feed(
+				entry({ from: 'example.com', subject: 'Invoice', label: 'Bills', shouldNeverSpam: 'true' })
+			)
+		);
+		const invoice = { field: 'subject', op: 'contains', value: 'Invoice' };
+		expect(plan.filters).toEqual([
+			{
+				name: 'Never spam: from: example.com, subject: Invoice',
+				conditions: [{ field: 'from', op: 'domainIs', value: 'example.com' }, invoice],
+				actions: [{ type: 'neverSpam' }],
+			},
+			{
+				name: 'from: example.com, subject: Invoice',
+				conditions: [{ field: 'from', op: 'contains', value: 'example.com' }, invoice],
+				actions: [{ type: 'addLabel', labelName: 'Bills' }],
+			},
+		]);
+		expect(plan.untranslated).toEqual([]);
+	});
+
+	it('reports a never-spam filter that names no one sender, and still brings its label', () => {
+		const plan = parseGmailFiltersXml(
+			feed(
+				entry({ from: 'gmail.com', shouldNeverSpam: 'true' }),
+				entry({ from: 'a@example.com OR b@example.com', shouldNeverSpam: 'true' }),
+				entry({ subject: 'Invoice', label: 'Bills', shouldNeverSpam: 'true' })
+			)
+		);
+		expect(plan.filters.map((filter) => filter.actions)).toEqual([
+			[{ type: 'addLabel', labelName: 'Bills' }],
+		]);
+		expect(plan.untranslated.map((rule) => rule.reasonKey)).toEqual(
+			Array(3).fill('shared.gmailFilterImport.reason.neverSpamSender')
+		);
+	});
+
+	it('trusts no more mail than a never-spam filter with a size or an excluded word did', () => {
+		const sender = { from: 'example.com', shouldNeverSpam: 'true' };
+		const plan = parseGmailFiltersXml(
+			feed(
+				entry({ ...sender, size: '1048576', sizeOperator: 's_sl' }),
+				entry({ ...sender, 'hasTheWord:list': 'news.example.com' }),
+				entry({ ...sender, doesNotHaveTheWord: 'unsubscribe', label: 'Bills' })
+			)
+		);
+		expect(plan.filters.map((filter) => filter.actions)).toEqual([
+			[{ type: 'addLabel', labelName: 'Bills' }],
+		]);
+		expect(plan.untranslated.map((rule) => rule.reasonKey)).toEqual(
+			Array(3).fill('shared.gmailFilterImport.reason.neverSpamCriteria')
+		);
+		// An operator without a size limits nothing.
+		expect(
+			parseGmailFiltersXml(feed(entry({ ...sender, sizeOperator: 's_sl', sizeUnit: 's_smb' })))
+		).toMatchObject({ filters: [{ actions: [{ type: 'neverSpam' }] }], untranslated: [] });
+	});
+
+	it.each(['-alice@example.com', '-example.com', '-*@example.com'])(
+		'does not trust the sender a never-spam filter excludes: %s',
+		(from) => {
+			const plan = parseGmailFiltersXml(feed(entry({ from, shouldNeverSpam: 'true' })));
+			expect(plan.filters).toEqual([]);
+			expect(plan.untranslated[0]?.reasonKey).toBe(
+				'shared.gmailFilterImport.reason.neverSpamSender'
+			);
+		}
+	);
+
 	it('reports a rule whose only criterion Owlat cannot express', () => {
 		const plan = parseGmailFiltersXml(
 			feed(entry({ size: '1048576', sizeOperator: 's_sl', label: 'Big' }))

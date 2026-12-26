@@ -85,6 +85,12 @@ export const list = authedQuery({
 const MEDIA_SCAN_LIMIT = 20_000;
 
 /**
+ * Campaigns counted for one picture. Each row can carry its whole archived page,
+ * so this read is kept far below what the index would allow.
+ */
+const PROMOTION_USES_LIMIT = 50;
+
+/**
  * Get total count and total bytes for the organization's media library. The
  * summed `fileSize` is the server-reconciled blob size (set by
  * `scanAssetBytes` → `reconcileAssetSize` shortly after upload), not the
@@ -114,8 +120,8 @@ export const getStats = authedQuery({
 export const countUsageArgs = { assetId: v.id('mediaAssets') };
 
 /**
- * Count how many email templates, transactional emails and saved blocks
- * reference a media asset (the per-asset "usage" figure shown in the library
+ * Count how many email templates, transactional emails, saved blocks and
+ * campaigns reference a media asset (the per-asset "usage" figure shown in the library
  * detail panel).
  *
  * Library images are inserted with the asset's `storageId` recorded in the
@@ -126,7 +132,8 @@ export const countUsageArgs = { assetId: v.id('mediaAssets') };
  * the identical signal and is scanned too. A block written through the public
  * API or typed by hand names the image by its address alone, so the asset's
  * `url` counts as well, and so do the translations of an email. An email that
- * shows the picture's email copy names that file's id and address instead.
+ * shows the picture's email copy names that file's id and address instead. A
+ * campaign that shows the picture in its Gmail promotion names the asset itself.
  * Bounded by `MEDIA_SCAN_LIMIT` for the same reason `getStats` is: the template
  * set is operator-curated, and the cap keeps an outsized library from blowing
  * the per-query read budget.
@@ -140,19 +147,26 @@ export async function countAssetUsage(ctx: QueryCtx, assetId: Id<'mediaAssets'>)
 	const names = (text: string | undefined) =>
 		text !== undefined && needles.some((needle) => text.includes(needle));
 
-	const [templates, transactional, blocks] = await Promise.all([
+	const [templates, transactional, blocks, promotions] = await Promise.all([
 		ctx.db.query('emailTemplates').take(MEDIA_SCAN_LIMIT),
 		ctx.db.query('transactionalEmails').take(MEDIA_SCAN_LIMIT),
 		ctx.db.query('emailBlocks').take(MEDIA_SCAN_LIMIT),
+		// Recently deleted ones count, like deleted templates: they can come back.
+		ctx.db
+			.query('campaigns')
+			.withIndex('by_gmail_promotion_image', (q) =>
+				q.eq('gmailPromotion.image.mediaAssetId', asset._id)
+			)
+			.take(PROMOTION_USES_LIMIT),
 	]);
 
 	// The brand kit's logo is a use too: deleting it takes the logo out of
 	// every new email.
 	const brandKit = (await getInstanceSettings(ctx.db))?.brandKit;
-	let count =
-		brandKit?.logoMediaAssetId === asset._id || brandKit?.logoDarkMediaAssetId === asset._id
-			? 1
-			: 0;
+	let count = promotions.length;
+	if (brandKit?.logoMediaAssetId === asset._id || brandKit?.logoDarkMediaAssetId === asset._id) {
+		count++;
+	}
 	for (const t of templates) {
 		if (names(t.content) || names(t.translations)) count++;
 	}

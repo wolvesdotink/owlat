@@ -5,6 +5,7 @@
  * Migrated from apps/api/convex/lib/contentScanner.ts with enhancements.
  */
 
+import { organizationalDomain } from '@owlat/shared/spfAlignment';
 import type { ContentFlag } from '../types.js';
 import { registerContentRule } from './rule.js';
 import { decodeHtmlEntities } from './htmlEntities.js';
@@ -131,6 +132,16 @@ function normalizeHref(href: string): string {
 }
 
 /**
+ * A host without a leading `www.` when both names have the same owner. Below a
+ * public suffix (`www.github.io`) `www` is somebody's own name and stays.
+ */
+function withoutWww(host: string): string {
+	if (!host.startsWith('www.')) return host;
+	const bare = host.slice('www.'.length);
+	return organizationalDomain(host) === organizationalDomain(bare) ? bare : host;
+}
+
+/**
  * Scan URLs for phishing patterns, URL shorteners, and anchor mismatches.
  */
 export function scanPhishingUrls(html: string): ContentFlag[] {
@@ -184,7 +195,7 @@ export function scanExtractedUrls(urls: Array<{ href: string; text: string }>): 
 		// Check for anchor text / href mismatch (phishing pattern)
 		if (text) {
 			const textDomain = extractDomain(text.startsWith('http') ? text : `https://${text}`);
-			if (textDomain && domain !== textDomain && text.includes('.')) {
+			if (textDomain && withoutWww(domain) !== withoutWww(textDomain) && text.includes('.')) {
 				flags.push({
 					type: 'url_mismatch',
 					severity: 'high',

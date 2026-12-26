@@ -163,6 +163,29 @@ describe('links', () => {
 		expect(scan.links.notProbed).toBe(1);
 	});
 
+	it('checks the link of the Gmail promotion and says where it is', () => {
+		const sale = 'https://example.com/sale';
+		const remote = done({ links: [{ url: sale, status: 'broken', httpStatus: 404 }] });
+		const linksOf = (body: string, blocks: EditorBlock[] = []) =>
+			find(
+				buildPresendChecks(
+					{ blocks, subject: 'Hi', theme: DEFAULT_EMAIL_THEME, remote },
+					scanForPresend(doc(body), sale)
+				),
+				'links'
+			);
+		// The email itself has no link at all.
+		const [item] = linksOf('<p>Hi</p>').items;
+		expect(words(item!.label)).toBe(`${sale} (link of the image in the Gmail promotion)`);
+		expect(item!.blockId).toBeUndefined();
+
+		// The same page linked in the email: its Block is the place to look.
+		const anchor = `<a href="${sale}">sale</a>`;
+		expect(linksOf(anchor, [text('t1', `<p>${anchor}</p>`)]).items).toEqual([
+			{ label: sale, reason: expect.anything(), blockId: 't1' },
+		]);
+	});
+
 	it('says so when the server half could not run', () => {
 		const links = find(run(html, { remote: { status: 'failed' } }), 'links');
 		expect(links.status).toBe('skipped');
