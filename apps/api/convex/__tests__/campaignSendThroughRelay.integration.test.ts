@@ -220,6 +220,28 @@ describe('a campaign larger than the daily quota of its relay', () => {
 		expect(await walkDay(t, campaignId)).toBe(40);
 	});
 
+	it('does not take the progress of another campaign off its own share of the day', async () => {
+		const t = await setUp({ resend: { operator: operator({ maxPer24Hours: 2_000 }) } });
+		const slow = await start(t, 1_000);
+		// A second campaign halves the day, and has queued its 900 before this one goes on.
+		await t.run(async (ctx) => {
+			const { _id, _creationTime, ...campaign } = (await ctx.db.get(slow))!;
+			const campaignId = await ctx.db.insert('campaigns', campaign);
+			const job = (await ctx.db.query('campaignSendJobs').first())!;
+			const { _id: _job, _creationTime: _created, ...fields } = job;
+			await ctx.db.insert('campaignSendJobs', { ...fields, campaignId });
+		});
+		expect((await hop(t, slow)).pageEnqueued).toBe(500);
+		await relayAccepts(t, 'resend');
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('providerHealth').first())!;
+			const [bucket] = row.sentByHour!;
+			await ctx.db.patch(row._id, { sentByHour: [{ ...bucket!, count: 500 + 900 }] });
+		});
+
+		expect((await hop(t, slow)).pageEnqueued).toBe(400);
+	});
+
 	it('counts the audience once there is room, when others have used up the first day', async () => {
 		const t = await setUp({ ses: null });
 		readAccountLimits.mockResolvedValueOnce({ maxPer24Hours: 100, sentLast24Hours: 500 });

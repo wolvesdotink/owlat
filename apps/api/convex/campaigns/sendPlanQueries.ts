@@ -21,7 +21,7 @@ import { campaignsQuery } from './_helpers';
 import { audienceValidator } from './audience';
 import { countAudience } from './audienceCandidates';
 import { totalPlannableCapacity } from './capacityPlan';
-import { loadCampaignDayCapacity, type CampaignDayCapacity } from './dayCapacity';
+import { loadCampaignDayCapacity } from './dayCapacity';
 import { campaignSendPlanProgress, type CampaignSendPlanProgress } from './sendPlanProgress';
 import { getLive } from '../lib/softDelete';
 import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
@@ -43,8 +43,8 @@ const LISTED_PLAN_LIMIT = 50;
 
 interface SendPlanCapacity {
 	readonly capacityByDay: number[];
-	/** Absent without a known limit, when `capacityByDay` is empty. */
-	readonly limitedBy?: CampaignDayCapacity['limitedBy'];
+	/** What relays still take today, for all walks together. Set when they limit the day. */
+	readonly relayRoomToday?: number;
 	/** Walks in flight that `capacityByDay` is shared between. */
 	readonly walks: number;
 	/**
@@ -118,7 +118,11 @@ export const getSendPlanCapacity = internalQuery({
 		// it can go out, until the oldest reaches its delivery deadline.
 		const walks = projection === null ? 1 : await countActiveWalks(ctx);
 		const capacityByDay = (projection?.byDay ?? []).map((cap) => Math.ceil(cap / walks));
-		const day = { capacityByDay, limitedBy: projection?.limitedBy, walks };
+		const day = {
+			capacityByDay,
+			walks,
+			...(projection?.limitedBy === 'relay' ? { relayRoomToday: projection.remainingToday } : {}),
+		};
 		// The count stops at what can be planned at all. With no room on any day it
 		// would stop at once, and the walk would keep that number for good.
 		const plannable = projection === null ? 0 : totalPlannableCapacity(projection.byDay);

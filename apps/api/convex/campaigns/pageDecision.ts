@@ -133,7 +133,9 @@ export function startsPlanDay(job: Job, now: number): boolean {
  * What is left of a relay's day falls with every accepted message, this walk's
  * own included. Taking the day's counter off that as well would charge each
  * message twice, so the day keeps the number it started with. What the relay
- * still takes now bounds it, for the other mail that uses the account.
+ * still takes now bounds it, for the other mail that uses the account. That bound
+ * is the relay's whole remainder and not this walk's share of it: the share also
+ * shrinks when another campaign has merely sent more of its own part.
  *
  * The number only ever falls. When a limit drops during the day, the mail that
  * waits is not in the relay's count yet, so a start that stayed high would let
@@ -145,12 +147,17 @@ function capacityOfDay(
 	now: number
 ): { readonly byDay: readonly number[]; readonly planDayCapacity: number | undefined } {
 	const [left, ...later] = capacity.capacityByDay;
-	if (left === undefined || capacity.limitedBy !== 'relay') {
+	const { relayRoomToday } = capacity;
+	if (left === undefined || relayRoomToday === undefined) {
 		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
 	}
 	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
 	const fullDay = later[0] ?? left;
-	const today = Math.min(job.planDayCapacity ?? fullDay, fullDay, left + (job.enqueuedToday ?? 0));
+	const today = Math.min(
+		job.planDayCapacity ?? fullDay,
+		fullDay,
+		relayRoomToday + (job.enqueuedToday ?? 0)
+	);
 	return { byDay: [today, ...later], planDayCapacity: today };
 }
 

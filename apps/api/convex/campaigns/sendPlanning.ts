@@ -191,8 +191,8 @@ export interface SendPlanCapacity {
 	readonly plannedTotal: number | null;
 	readonly isPlannedTotalLowerBound?: boolean;
 	readonly isPlannedTotalCounted: boolean;
-	/** What limits the day; a relay's is counted live (`pageDecision.ts:capacityOfDay`). */
-	readonly limitedBy?: 'warmup' | 'relay';
+	/** What relays still take today, counted live (`pageDecision.ts:capacityOfDay`). */
+	readonly relayRoomToday?: number;
 	/** The campaign's mail still waiting from earlier days, when it was counted. */
 	readonly carriedOver?: number;
 }
