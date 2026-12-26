@@ -5347,8 +5347,8 @@ segment branch and the multi-Segment cron consume the _pure predicate_ (so
 they can interleave eligibility filtering / share one scan and lookup
 across Segments), while the simple preview/count callers want the
 conveniences. The send path does NOT use the lenient conveniences — it
-composes the pure core so it can log-and-resolve-zero on corrupt filters
-(a silent zero means a Campaign reaches nobody) rather than swallow.
+composes the pure core so it can stop on corrupt filters instead of reading
+them as a Segment that matches nobody.
 
 Replaces the five open-coded copies of "preload lookup → per-Contact
 AND/OR combine": `lib/segmentEvaluation.ts:evaluateSegmentCount` and
