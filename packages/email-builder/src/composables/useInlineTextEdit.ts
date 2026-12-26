@@ -30,6 +30,8 @@ export interface UseInlineTextEditReturn {
 	linkDialogIsEditing: Ref<boolean>;
 	enterInlineEdit: (blockId: string) => void;
 	exitInlineEdit: () => void;
+	/** End the edit without writing its text to the block. */
+	dropInlineEdit: () => void;
 	syncInlineEdit: () => void;
 	handleInlineFormat: (command: TextFormat | 'createLink') => void;
 	openLinkDialog: () => void;
@@ -74,16 +76,21 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 			const isEmpty = !holdsPicture && html.replace(/<[^>]*>/g, '').trim() === '';
 			if (isEmpty && onDeleteBlock) {
 				onDeleteBlock(inlineEditBlockId.value);
-				inlineEditBlockId.value = null;
-				inlineEditorRef.value = null;
+				dropInlineEdit();
 				return;
 			}
 
 			commitHtml(inlineEditBlockId.value, html);
 		}
 
+		dropInlineEdit();
+	}
+
+	function dropInlineEdit() {
 		inlineEditBlockId.value = null;
 		inlineEditorRef.value = null;
+		// Without an editor the dialog has nothing to put its link in.
+		closeLinkDialog();
 	}
 
 	function commitHtml(blockId: string, html: string) {
@@ -148,11 +155,8 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 
 	function applyLink(url: string | null) {
 		const root = inlineEditorRef.value?.el;
-		if (!root) return;
-		root.focus();
-		restoreSelection();
-		setTextLink(root, url);
 		closeLinkDialog();
+		if (root) setTextLink(root, url);
 	}
 
 	const handleLinkApply = (url: string) => applyLink(url);
@@ -162,9 +166,13 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		showLinkDialog.value = false;
 		linkDialogInitialUrl.value = '';
 		linkDialogIsEditing.value = false;
+		// The dialog's field took the focus and, with it, the selection.
+		const root = inlineEditorRef.value?.el;
+		if (root) {
+			root.focus();
+			restoreSelection();
+		}
 		savedSelection = null;
-		// Re-focus editor
-		inlineEditorRef.value?.el?.focus();
 	}
 
 	return {
@@ -176,6 +184,7 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		linkDialogIsEditing,
 		enterInlineEdit,
 		exitInlineEdit,
+		dropInlineEdit,
 		syncInlineEdit,
 		handleInlineFormat,
 		openLinkDialog,

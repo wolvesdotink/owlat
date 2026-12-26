@@ -25,7 +25,7 @@ interface UseBuilderInsertCommandsOptions {
 	blockManagement: Pick<UseBlockManagementReturn, 'handleAddBlock' | 'handleInsertBlockAtSlot'>;
 	inlineEdit: Pick<
 		UseInlineTextEditReturn,
-		'enterInlineEdit' | 'exitInlineEdit' | 'openLinkDialog'
+		'enterInlineEdit' | 'exitInlineEdit' | 'openLinkDialog' | 'showLinkDialog'
 	>;
 	handlers: EmailBuilderHandlers;
 	handleSavedBlockSelect: (block: SavedBlock) => void;
@@ -50,7 +50,7 @@ export function useBuilderInsertCommands({
 	const { blockState, selectedRootId, isEditable, selectNestedItem } = selection;
 	const { selectedBlockId, handleSelectBlock, clearSelection: clearBlockSelection } = blockState;
 	const { handleAddBlock, handleInsertBlockAtSlot } = blockManagement;
-	const { enterInlineEdit, exitInlineEdit, openLinkDialog } = inlineEdit;
+	const { enterInlineEdit, exitInlineEdit, openLinkDialog, showLinkDialog } = inlineEdit;
 	const reportDroppedImages = useDroppedImagesNotice();
 
 	// Inline edit handlers. Text at any depth is edited in place; text inside a
@@ -82,7 +82,9 @@ export function useBuilderInsertCommands({
 	}
 
 	function handleExitInlineEdit() {
-		exitInlineEdit();
+		// The link dialog takes the focus from the editor that its link goes into,
+		// and gives it back when it closes.
+		if (!showLinkDialog.value) exitInlineEdit();
 	}
 
 	// Add text block from placeholder click

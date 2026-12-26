@@ -73,7 +73,9 @@ watch(
 		:aria-label="t('builder.variables.title')"
 		class="absolute z-[100] min-w-[200px] max-w-[280px] max-h-60 overflow-y-auto bg-bg-elevated border border-border-subtle rounded-lg shadow-[0_4px_6px_-1px_rgba(0,0,0,0.15),0_2px_4px_-2px_rgba(0,0,0,0.15)] p-1 animate-eb-slide-up"
 		:style="{ top: `${position.top}px`, left: `${position.left}px` }"
+		@mousedown.prevent
 	>
+		<!-- A press beside the options, or on the scrollbar, leaves the focus in the text. -->
 		<div class="py-1.5 px-2 text-2xs font-bold uppercase tracking-[0.05em] text-text-tertiary">
 			{{ t('builder.variables.title') }}
 		</div>

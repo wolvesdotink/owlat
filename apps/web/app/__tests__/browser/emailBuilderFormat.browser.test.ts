@@ -4,7 +4,7 @@
  * drag have no counterpart in happy-dom.
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { flushPromises } from '@vue/test-utils';
 import type { TextBlockContent } from '@owlat/email-builder';
 import { CHIP, mountBuilder, openText, press, text } from './emailBuilderHarness';
@@ -158,6 +158,18 @@ describe.each(Object.entries(ROUTES))('formatting through the %s', (_route, open
 	});
 });
 
+/** Open the canvas's link dialog, and leave it open for longer than the editor waits out a blur. */
+async function openLinkDialog(format: (label: Label) => Promise<void>) {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	onTestFinished(() => void vi.useRealTimers());
+	await format('Link');
+	const input = document.querySelector<HTMLInputElement>('#link-url')!;
+	expect(document.activeElement).toBe(input);
+	await vi.runOnlyPendingTimersAsync();
+	vi.useRealTimers();
+	return input;
+}
+
 describe.each(Object.entries(ROUTES))('links through the %s', (route, open) => {
 	/** Answer the canvas's dialog, or the panel's prompt. */
 	async function link(format: (label: Label) => Promise<void>, url: string) {
@@ -168,12 +180,7 @@ describe.each(Object.entries(ROUTES))('links through the %s', (route, open) => {
 			prompt.mockRestore();
 			return offered;
 		}
-		await format('Link');
-		const input = await vi.waitFor(() => {
-			const el = document.querySelector<HTMLInputElement>('#link-url');
-			expect(document.activeElement).toBe(el);
-			return el!;
-		});
+		const input = await openLinkDialog(format);
 		const offered = input.value;
 		if (url) {
 			await userEvent.fill(input, url);
@@ -225,6 +232,49 @@ describe.each(Object.entries(ROUTES))('links through the %s', (route, open) => {
 		select(editor, [1, 1]);
 		await link(format, '#top');
 		expect(await save()).toBe(html);
+	});
+});
+
+describe('the focus while text is edited on the canvas', () => {
+	it.each<[string, () => Promise<void>]>([
+		['Cancel', () => userEvent.click(page.getByRole('button', { name: 'Cancel' }))],
+		['Close dialog', () => userEvent.click(page.getByRole('button', { name: 'Close dialog' }))],
+		['Escape', () => userEvent.keyboard('{Escape}')],
+		['a click beside it', () => userEvent.click(document.body, { position: { x: 5, y: 5 } })],
+	])('goes back to the selected text when the link dialog is left with %s', async (_how, leave) => {
+		const { editor, save, format } = await ROUTES['canvas shortcut']('<p>one two three</p>');
+		select(editor, [0, 4], [0, 7]);
+		await openLinkDialog(format);
+		await leave();
+		await flushPromises();
+		expect(document.activeElement).toBe(editor);
+		expect(String(window.getSelection())).toBe('two');
+		await userEvent.keyboard('2');
+		expect(await save()).toBe('<p>one 2 three</p>');
+	});
+
+	it('stays in the text when a toolbar button is pressed', async () => {
+		const { editor } = await ROUTES['canvas toolbar']('<p>one two three</p>');
+		select(editor, [0, 4], [0, 7]);
+		const centre = page.getByRole('button', { name: 'Align center' });
+		await userEvent.click(centre);
+		await expect.element(centre).toHaveAttribute('aria-pressed', 'true');
+		expect(document.activeElement).toBe(editor);
+		expect(String(window.getSelection())).toBe('two');
+	});
+
+	it.each([
+		['block', ' /', 'Block types'],
+		['variable', ' @', 'Variables'],
+	])('stays in the text when the %s menu is pressed beside its options', async (_, typed, name) => {
+		const { wrapper } = await mountBuilder([text('<p>one</p>')]);
+		await wrapper.setProps({ variables: [{ key: 'firstName', label: 'First name' }] });
+		const editor = await openText();
+		await userEvent.keyboard(typed);
+		const menu = page.getByRole('listbox', { name });
+		await userEvent.click(menu, { position: { x: 12, y: 12 } });
+		expect(document.activeElement).toBe(editor);
+		await expect.element(menu).toBeVisible();
 	});
 });
 

@@ -381,3 +381,68 @@ describe('EmailBuilder inline editing of root text Blocks', () => {
 		expect(lastDraft(w)[1]!.id).toBe('second');
 	});
 });
+
+describe('EmailBuilder link dialog over the inline editor', () => {
+	/** An open editor whose link dialog has had the focus for longer than a blur is waited out. */
+	async function openDialog() {
+		const w = await mountBuilder([text('first', '<p>First</p>')]);
+		await doubleClick(w, 'first');
+		const editor = inlineEditorIn(w, 'first').element as HTMLElement;
+		typeInto(editor, '<p>Typed</p>');
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		openEditor(w).vm.$emit('open-link-dialog');
+		await flushPromises();
+		expect(document.activeElement).toBe(input());
+		await vi.runOnlyPendingTimersAsync();
+		return { w, editor };
+	}
+	const input = () => document.querySelector<HTMLInputElement>('#link-url');
+	const button = (label: string) =>
+		[...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(
+			(el) => el.textContent?.trim() === label
+		)!;
+
+	it('keeps the edit open under the dialog, and a later blur still saves it', async () => {
+		const { w, editor } = await openDialog();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
+
+		button('Cancel').click();
+		await flushPromises();
+		expect(input()).toBeNull();
+		expect(document.activeElement).toBe(editor);
+		expect(w.emitted('update:blocks')).toBeUndefined();
+
+		editor.blur();
+		await vi.runOnlyPendingTimersAsync();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(false);
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
+	});
+
+	it.each([
+		['the host commits the text', (w: VueWrapper) => (w.vm as any).commitInlineEdit(), 'Typed'],
+		[
+			'a step is undone',
+			(w: VueWrapper) => w.findComponent({ name: 'EditorHeader' }).vm.$emit('undo'),
+			'First',
+		],
+	])('closes with the edit when %s', async (_, endEdit, html) => {
+		const { w } = await openDialog();
+		endEdit(w);
+		await flushPromises();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(false);
+		expect(input()).toBeNull();
+		expect(htmlOf(lastDraft(w), 'first')).toBe(`<p>${html}</p>`);
+	});
+
+	it.each([
+		['Undo', { key: 'z', ctrlKey: true }],
+		['Backspace', { key: 'Backspace' }],
+	])('keeps %s on one of its buttons off the canvas', async (_, key) => {
+		const { w } = await openDialog();
+		button('Cancel').dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true }));
+		await flushPromises();
+		expect(input()).not.toBeNull();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
+		expect(w.emitted('update:blocks')).toBeUndefined();
+	});
+});

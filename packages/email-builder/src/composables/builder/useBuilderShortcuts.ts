@@ -5,6 +5,7 @@ import type { MoveDirection } from '../../utils/blockMove';
 
 interface UseBuilderShortcutsOptions {
 	isInlineEditing: Ref<boolean> | ComputedRef<boolean>;
+	isLinkDialogOpen: Ref<boolean>;
 	activeBlock: ComputedRef<EditorBlock | null>;
 	exitInlineEdit: () => void;
 	undo: () => void;
@@ -24,6 +25,9 @@ export function useBuilderShortcuts(options: UseBuilderShortcutsOptions) {
 	// Global shortcuts. The routing itself lives in utils/editorKeyboard so it is
 	// testable without the editor; here we only dispatch.
 	function handleKeydown(event: KeyboardEvent) {
+		// The text under the dialog is still being edited: a key pressed on one of
+		// the dialog's buttons must not undo that edit or delete its block.
+		if (options.isLinkDialogOpen.value) return;
 		const action = resolveEditorKeyAction(event, {
 			isInlineEditing: isInlineEditing.value,
 			isShortcutsDialogOpen: showShortcutsDialog.value,
