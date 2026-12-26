@@ -14,7 +14,7 @@
  * cell's `RampControllerInput` — lives in the sibling `rampControllerInputs.ts`,
  * so this file is only the load-call-write shell.
  *
- * BOUNDED PER TICK. The cell grid is stream x destinationProvider (15 cells).
+ * BOUNDED PER TICK. The cell grid is stream x destinationProvider.
  * Each tick takes a slice, writes it, and self-schedules for the next slice, so
  * one mutation's read and write set stays small however the grid grows.
  *
@@ -44,6 +44,7 @@ import { isStreamSendingAllowed } from '../workspaces/abuseGate';
 import { loadStreamlessRouteState } from '../lib/deliverabilityRouteState';
 import { recordAuditLog } from '../lib/auditLog';
 import { recordMixDecision } from './rampMixDecisions';
+import { loadOtherHistoryStart } from './otherCellHistory';
 import { loadCellInput, resolveRampOrganizationId } from './rampControllerInputs';
 import { mailStreamOfCell } from './rampHardStops';
 import { summarizeSeedPlacementSweeps } from '../analytics/seedPlacement';
@@ -122,7 +123,7 @@ export const runRampController = internalMutation({
 		const isKillSwitchEngaged = settings?.isRampControllerPaused === true;
 
 		// Cell-independent, so it is read ONCE for the whole slice rather than once
-		// per cell: the pool row carries the same verdict for all fifteen cells.
+		// per cell: the pool row carries the same verdict for every cell.
 		const pool = await loadStreamlessRouteState(ctx, organizationId, 'all');
 
 		// AT MOST THREE ROWS, READ ONCE for the whole slice: the per-stream
@@ -161,9 +162,11 @@ export const runRampController = internalMutation({
 
 		// WHICH INTEGRATIONS THIS DEPLOYMENT HAS, read ONCE per tick: every entry but
 		// the reference arm is deployment-level, so reading it per cell would repeat
-		// the same four index lookups fifteen times. The substitution table
+		// the same four index lookups once per cell. The substitution table
 		// is what turns it into each cell's constants — see `rampControllerInputs.ts`.
 		const presence = await loadRampDeploymentPresence(ctx, { organizationId, now });
+
+		const otherHistoryStart = await loadOtherHistoryStart(ctx);
 
 		const slice = cells.slice(slicePlan.start, slicePlan.end);
 		let evaluated = 0;
@@ -176,6 +179,7 @@ export const runRampController = internalMutation({
 					capacity,
 					seeds,
 					presence,
+					otherHistoryStart,
 					isKillSwitchEngaged,
 					isSendingPermitted: isStreamSendingAllowed(settings, mailStreamOfCell(cell)),
 					presets,

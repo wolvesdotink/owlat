@@ -44,6 +44,34 @@ describe('MX-derived destination provider identity', () => {
 		});
 	});
 
+	it('counts GMX, WEB.DE, mail.com and the domains hosted there as one provider', () => {
+		expect(providerFromMxHostnames(['mx00.emig.gmx.net', 'mx01.emig.gmx.net'])).toBe('gmx');
+		expect(providerFromMxHostnames(['mx-ha02.web.de', 'mx-ha03.web.de'])).toBe('gmx');
+		expect(providerFromMxHostnames(['mx00.mail.com.', 'mx01.mail.com.'])).toBe('gmx');
+		// IONOS hosting is a sister company with no published shared limit.
+		expect(providerFromMxHostnames(['mx00.kundenserver.de', 'mx01.kundenserver.de'])).toBe('other');
+		expect(providerFromMxHostnames(['mx00.ionos.de'])).toBe('other');
+		expect(providerFromMxHostnames(['mx.gmx.net.attacker.example'])).toBe('other');
+		expect(providerFromMxHostnames(['mx.notweb.de'])).toBe('other');
+	});
+
+	it('counts T-Online and the customer domains Telekom hosts as one provider', () => {
+		expect(providerFromMxHostnames(['mx00.t-online.de', 'mx01.t-online.de'])).toBe('tonline');
+		expect(providerFromMxHostnames(['smtp-01.tld.t-online.de'])).toBe('tonline');
+		expect(providerFromMxHostnames(['mx00.magenta.de'])).toBe('tonline');
+		expect(providerFromMxHostnames(['mailin.ng.telekom.net'])).toBe('other');
+
+		const { providerKey, throttleKey } = destinationFromMx('example.com', {
+			status: 'deliverable',
+			source: 'mx',
+			hosts: [{ exchange: 'smtp-01.tld.t-online.de', priority: 10 }],
+		});
+		expect({ providerKey, throttleKey }).toEqual({
+			providerKey: 'tonline',
+			throttleKey: 'tonline',
+		});
+	});
+
 	it('rolls Workspace domains into one Gmail throttle bucket without changing queue FIFO groups', async () => {
 		const redis = new Redis() as unknown as RealRedis;
 		const lookup = vi.fn(async (domain: string) => [

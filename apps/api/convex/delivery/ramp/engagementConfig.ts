@@ -42,6 +42,8 @@ export const ENGAGEMENT_METRIC_BY_PROVIDER: Readonly<
 	yahoo: 'open',
 	// MPP pre-fetches every pixel: opens here measure Apple, not us.
 	apple: 'click',
+	gmx: 'open',
+	tonline: 'open',
 	other: 'open',
 };
 

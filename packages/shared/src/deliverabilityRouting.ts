@@ -5,7 +5,19 @@ import {
 } from './routingDispatch';
 import { isRecord } from './utils/guards';
 
-export const DESTINATION_PROVIDER_KEYS = ['gmail', 'microsoft', 'yahoo', 'apple', 'other'] as const;
+/**
+ * `gmx` is GMX, WEB.DE and mail.com, `tonline` is Deutsche Telekom's T-Online.
+ * `./germanMx` names their MX hosts and says why each counts as one provider.
+ */
+export const DESTINATION_PROVIDER_KEYS = [
+	'gmail',
+	'microsoft',
+	'yahoo',
+	'apple',
+	'gmx',
+	'tonline',
+	'other',
+] as const;
 
 export type DestinationProviderKey = (typeof DESTINATION_PROVIDER_KEYS)[number];
 export type DeliverabilitySignalProvider = DestinationProviderKey | 'all';
@@ -333,6 +345,17 @@ export function normalizeDestinationDomain(domain: string): string {
 	return domain.trim().toLowerCase().replace(/\.$/, '');
 }
 
+const GMX_DOMAINS: ReadonlySet<string> = new Set([
+	'gmx.de',
+	'gmx.net',
+	'gmx.at',
+	'gmx.ch',
+	'gmx.com',
+	'gmx.eu',
+	'web.de',
+	'mail.com',
+]);
+
 /**
  * Conservative address-domain classifier used before an MX-derived observation
  * exists. Custom-domain Google/Microsoft tenants deliberately remain `other`.
@@ -356,5 +379,7 @@ export function destinationProviderForDomain(domain: string): DestinationProvide
 		return 'yahoo';
 	if (normalized === 'icloud.com' || normalized === 'me.com' || normalized === 'mac.com')
 		return 'apple';
+	if (GMX_DOMAINS.has(normalized)) return 'gmx';
+	if (normalized === 't-online.de' || normalized === 'magenta.de') return 'tonline';
 	return 'other';
 }

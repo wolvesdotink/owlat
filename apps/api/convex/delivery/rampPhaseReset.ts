@@ -126,7 +126,7 @@ export const resetCellPhase = adminMutation({
 			// reset is a deliberate restart at one: a cell dropped from 1.0 to 0.25
 			// that kept its old anchor would arrive on the low rung with that rung's
 			// dwell already served, and the standalone promotion route — the only route
-			// a yahoo/apple/other cell has — would hand the ceiling straight back.
+			// a cell other than gmail or microsoft has — would hand the ceiling straight back.
 			phaseCeilingSince: now,
 			// THE OTHER TWO EVIDENCE CLOCKS RESTART TOO, on both paths and for the
 			// same reason: they measure the stretch this reset declares untrusted.

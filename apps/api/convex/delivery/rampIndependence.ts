@@ -130,7 +130,7 @@ export interface IndependenceSummary {
  *
  * `sent` is a RAW COUNTER, so it is read through `safeOutcomeCount` — the same
  * sanitiser the one summarizer applies — rather than re-summarized per day per
- * cell, which would run the full derivation 900 times to read one field. No rate
+ * cell, which would run the full derivation once per cell and day to read one field. No rate
  * is computed here; every rate on the delivery screens still comes off the
  * summarizer.
  */
@@ -148,10 +148,10 @@ async function readIndependenceSeries(
 	// visited exactly once by the per-day fold below (the note in
 	// `analytics/transportOutcomes.ts` is about re-reading ONE cell's index per
 	// window, which this does not do). What is available is concurrency — awaiting
-	// them in a loop made thirty round trips serial for no reason.
+	// them in a loop would make every round trip serial for no reason.
 	//
 	// The reference arm is not read at all on a standalone deployment: there is no
-	// second arm, so those fifteen ranges could only ever come back empty.
+	// second arm, so those ranges could only ever come back empty.
 	// THE SKIP KEYS ON "IS THERE A RELAY AT ALL", never on "is there exactly one
 	// to name": under the narrower reading a two-relay deployment would skip
 	// the reads, and the relay's sends would go missing from the denominator rather

@@ -54,13 +54,15 @@ async function confirmDisconnectSeed() {
 const detailsOpen = ref(false);
 const showConnect = ref(false);
 const selectedProvider = ref<DestinationProviderKey | null>(null);
-// Computed rather than a frozen array: four of the five labels are product names
-// and the fifth is a translated word, which a locale switch has to reach.
+// Computed rather than a frozen array: most labels are product names, but the
+// last is a translated word, which a locale switch has to reach.
 const providerOptions = computed<Array<{ key: DestinationProviderKey; label: string }>>(() => [
 	{ key: 'gmail', label: 'Gmail' },
 	{ key: 'microsoft', label: 'Microsoft' },
 	{ key: 'yahoo', label: 'Yahoo' },
 	{ key: 'apple', label: 'Apple' },
+	{ key: 'gmx', label: 'GMX / WEB.DE' },
+	{ key: 'tonline', label: 'T-Online' },
 	{ key: 'other', label: t('components.delivery.deliveryMeasurementCoverageCard.providers.other') },
 ]);
 const selectedMailProvider = computed<MailProvider>(() => {

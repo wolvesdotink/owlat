@@ -16788,22 +16788,28 @@
 				"automation": {
 					"apple": "Automation → Apple",
 					"gmail": "Automation → Gmail",
+					"gmx": "Automation → GMX / WEB.DE",
 					"microsoft": "Automation → Microsoft",
 					"other": "Automation → Everywhere else",
+					"tonline": "Automation → T-Online",
 					"yahoo": "Automation → Yahoo"
 				},
 				"campaign": {
 					"apple": "Campaign → Apple",
 					"gmail": "Campaign → Gmail",
+					"gmx": "Campaign → GMX / WEB.DE",
 					"microsoft": "Campaign → Microsoft",
 					"other": "Campaign → Everywhere else",
+					"tonline": "Campaign → T-Online",
 					"yahoo": "Campaign → Yahoo"
 				},
 				"transactional": {
 					"apple": "Transactional → Apple",
 					"gmail": "Transactional → Gmail",
+					"gmx": "Transactional → GMX / WEB.DE",
 					"microsoft": "Transactional → Microsoft",
 					"other": "Transactional → Everywhere else",
+					"tonline": "Transactional → T-Online",
 					"yahoo": "Transactional → Yahoo"
 				}
 			},
@@ -16864,8 +16870,10 @@
 			"provider": {
 				"apple": "Apple",
 				"gmail": "Gmail",
+				"gmx": "GMX / WEB.DE",
 				"microsoft": "Microsoft",
 				"other": "Everywhere else",
+				"tonline": "T-Online",
 				"yahoo": "Yahoo"
 			},
 			"seed": {
@@ -16895,6 +16903,11 @@
 				"namedRelay": "How your own server compares with {relay} on the same traffic. Read-only — nothing here changes your sending.",
 				"relays": "How your own server compares with the relays carrying the same traffic on the same traffic. Read-only — nothing here changes your sending.",
 				"standalone": "What your own server is sending, and how much of it is measurable. Read-only — nothing here changes your sending."
+			},
+			"unnamedCell": {
+				"automation": "Automation → {provider}",
+				"campaign": "Campaign → {provider}",
+				"transactional": "Transactional → {provider}"
 			},
 			"verdict": {
 				"blockMessages": "{rate} of the {sample} classified SMTP responses in the checks’ window were block messages, against a limit of {threshold}.",
@@ -17721,9 +17734,9 @@
 					"unavailable": "The PTR hostname does not resolve back to this sending IP. The last blocklist check got no answer, so it's unknown whether this IP is listed."
 				},
 				"genericPtr": {
-					"critical": "Forward DNS is valid, but this provider-default PTR can hurt sending reputation. A critical DNS blocklist currently excludes this IP from delivery.",
-					"degraded": "Forward DNS is valid, but this provider-default PTR can hurt sending reputation. A non-critical DNS blocklist currently lists this IP.",
-					"unavailable": "Forward DNS is valid, but this provider-default PTR can hurt sending reputation. The last blocklist check got no answer, so it's unknown whether this IP is listed."
+					"critical": "Forward DNS is valid, but the PTR is your server host's default name, which GMX and WEB.DE usually refuse. A critical DNS blocklist currently excludes this IP from delivery.",
+					"degraded": "Forward DNS is valid, but the PTR is your server host's default name, which GMX and WEB.DE usually refuse. A non-critical DNS blocklist currently lists this IP.",
+					"unavailable": "Forward DNS is valid, but the PTR is your server host's default name, which GMX and WEB.DE usually refuse. The last blocklist check got no answer, so it's unknown whether this IP is listed."
 				},
 				"lookupError": {
 					"critical": "DNS could not be verified right now. A critical DNS blocklist currently excludes this IP from delivery.",
@@ -17760,7 +17773,7 @@
 			"identity": {
 				"ehloMismatch": "The PTR hostname does not match the EHLO hostname announced by the MTA.",
 				"forwardMismatch": "The PTR hostname does not resolve back to this sending IP.",
-				"genericPtr": "Forward DNS is valid, but this provider-default PTR can hurt sending reputation.",
+				"genericPtr": "Forward DNS is valid, but the PTR is your server host's default name. GMX and WEB.DE will probably refuse mail sent directly from this IP, and other providers trust it less. Mail that goes out through a relay is not affected.",
 				"lookupError": "DNS could not be verified right now.",
 				"noPtr": "No PTR record exists for this sending IP.",
 				"notFqdn": "The PTR record is not a valid fully qualified hostname.",
@@ -19793,6 +19806,8 @@
 				"microsoft": "Microsoft",
 				"yahoo": "Yahoo",
 				"apple": "Apple",
+				"gmx": "GMX and WEB.DE",
+				"tonline": "T-Online",
 				"other": "other providers"
 			},
 			"automationStalled": {
@@ -20815,7 +20830,7 @@
 						"title": "Prove you own your server's address"
 					},
 					"ptr_nongeneric": {
-						"impact": "Provider-default hostnames are a strong low-reputation signal.",
+						"impact": "GMX and WEB.DE usually refuse mail from a server that still has its host's default name, and other providers trust it less.",
 						"title": "Give your mail server a trustworthy name"
 					},
 					"relay": {

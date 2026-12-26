@@ -204,7 +204,7 @@ export async function observeDeploymentCheck(
 				pass
 					? 'No outbound PTR matches a provider-default pattern.'
 					: identityFresh
-						? 'An outbound PTR is provider-generic.'
+						? "An outbound PTR is still the server host's default name. GMX and WEB.DE will probably refuse mail sent directly from that address."
 						: staleIdentity,
 				[...providerSummaryValues, ...identityObservations(selectedAddresses, detectedProviders)]
 			);

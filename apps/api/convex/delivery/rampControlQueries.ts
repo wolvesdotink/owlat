@@ -46,7 +46,7 @@ import {
 /** How many decisions the drill-down timeline shows at once. */
 const DECISION_PAGE_SIZE = 50;
 /**
- * How many time-ordered rows the grid reads to find fifteen cells' latest
+ * How many time-ordered rows the grid reads to find every cell's latest
  * decisions. One tick writes at most one row per cell, so a page this size
  * covers several ticks and the per-cell fallback below almost never fires.
  */
@@ -161,7 +161,7 @@ async function latestDecision(
 /**
  * The newest decision for EVERY cell, in one bounded page.
  *
- * ONE PAGE, NOT FIFTEEN READS. The controller writes at most one row per cell
+ * ONE PAGE, NOT ONE READ PER CELL. The controller writes at most one row per cell
  * per tick, so the newest few ticks of `by_org_time` already contain every
  * cell's latest row; walking that page newest-first and keeping the first row
  * seen per cell answers the whole grid from a single index read.
@@ -223,7 +223,7 @@ export const getRampControls = authedQuery({
 		// ONE DEPLOYMENT READING FOR THE WHOLE GRID. The presence map is a property
 		// of the deployment, not of a cell, so folding it once and crossing it with
 		// each cell's own reference arm is the controller's own sequence — and
-		// asking it fifteen times would let two rows of one screen answer off two
+		// asking it once per cell would let two rows of one screen answer off two
 		// different readings.
 		const deploymentPresence = await loadRampDeploymentPresence(ctx, { organizationId, now });
 
@@ -283,7 +283,7 @@ export const getRampControls = authedQuery({
  * stands now, the same test `isRampManaged` makes above; a `mixDecisions` row is
  * the ramp having run inside the retention window, which keeps the row listed
  * after a controller outage let the route-state lease lapse. Both reads are
- * bounded: one indexed `first()` and the organization's ~21 route-state rows.
+ * bounded: one indexed `first()` and the organization's few dozen route-state rows.
  */
 // all-members: a single boolean about the caller's organization's ramp; no
 // shares, credentials or recipient identities leave the server.

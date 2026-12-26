@@ -28,6 +28,7 @@ import { RAMP_AIMD } from '../ramp/controllerConfig';
 import { ENGAGEMENT_GATE_THRESHOLDS } from '../ramp/engagementConfig';
 import { RAMP_GATE_SAMPLE_FLOORS } from '../ramp/gateConfig';
 import type { DeliverabilityDashboard } from '../deliverabilityDashboard';
+import { MIGRATION as PROVIDER_SPLIT } from '../../migrations/0078_seed_german_provider_cells';
 import { modules } from '../../__tests__/testModules';
 
 const DASHBOARD_ORG = 'org_dashboard';
@@ -426,6 +427,53 @@ describe('getDeliverabilityDashboard — window composition', () => {
 	});
 });
 
+describe('getDeliverabilityDashboard — `other` after a provider split', () => {
+	const DAY = 24 * 60 * 60 * 1000;
+
+	/** `other` at 0.5 % hard bounces today, over a month at 0.3 % with the split providers in it. */
+	async function otherHardBounceGate(splitAt: number | null) {
+		const t = convexTest(schema, modules);
+		const cell = deliverabilityCellKey({ stream: 'campaign', destinationProvider: 'other' });
+		const today = utcDayStart(Date.now());
+		await t.run(async (ctx) => {
+			for (let day = 8; day < 28; day++) {
+				const periodStart = today - day * DAY;
+				const row = { sent: 3_000, delivered: 2_991, hardBounced: 9 };
+				await ctx.db.insert('transportOutcomes', bucket({ cell, periodStart, ...row }));
+			}
+			await ctx.db.insert(
+				'transportOutcomes',
+				bucket({ cell, periodStart: today, sent: 1_200, delivered: 1_194, hardBounced: 6 })
+			);
+			if (splitAt === null) return;
+			await ctx.db.insert('migrationRuns', {
+				migration: PROVIDER_SPLIT,
+				introducedIn: '0.6.30',
+				status: 'completed',
+				generation: 1,
+				pageCount: 1,
+				scannedCount: 0,
+				changedCount: 0,
+				startedAt: splitAt,
+				updatedAt: splitAt,
+				completedAt: splitAt,
+			});
+		});
+		const dashboard = await t.query(
+			api.delivery.deliverabilityDashboard.getDeliverabilityDashboard,
+			{}
+		);
+		return dashboard.cells
+			.find((entry) => entry.cellKey === cell)
+			?.gates.find((gate) => gate.gate === 'hard_bounce');
+	}
+
+	it('does not report a breach against the history it shared, as the controller does not', async () => {
+		expect(await otherHardBounceGate(null)).toMatchObject({ reason: 'trailing_baseline_breached' });
+		expect((await otherHardBounceGate(Date.now() - DAY))?.status).not.toBe('fail');
+	});
+});
+
 describe('getDeliverabilityDashboard — states are the feature', () => {
 	it('renders a standalone deployment cleanly: no reference arm, no failure', async () => {
 		const t = convexTest(schema, modules);
@@ -446,7 +494,7 @@ describe('getDeliverabilityDashboard — states are the feature', () => {
 		// is keyed to this field and not to the id beside it, which is also null on
 		// a deployment relaying through two kinds.
 		expect(dashboard.isRelayConfigured).toBe(false);
-		expect(dashboard.cells).toHaveLength(15);
+		expect(dashboard.cells).toHaveLength(21);
 		for (const cell of dashboard.cells) {
 			expect(cell.reference).toBeNull();
 			expect(cell.verdict).not.toBe('fail');

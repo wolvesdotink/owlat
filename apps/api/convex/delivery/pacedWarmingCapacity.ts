@@ -62,6 +62,7 @@ export async function loadPacedWarmingCapacity(
 	const multiplier = await loadCampaignPaceMultiplier(ctx, {
 		organizationId: await resolveOrganizationId(ctx),
 		stream: 'campaign',
+		now: options.now,
 	});
 	// The unmodified dial is the overwhelmingly common reading, and it must not
 	// cost the projection a rebuild — nor round it.

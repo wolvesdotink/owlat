@@ -230,4 +230,13 @@ export const MIGRATION_MANIFEST: readonly MigrationManifestEntry[] = [
 		startsItself: true,
 		run: internal.migrations['0077_backfill_template_name_sort_key'].run,
 	},
+	{
+		migration: '0078_seed_german_provider_cells',
+		introducedIn: '0.6.30',
+		dependsOn: [],
+		isSteppingStone: false,
+		// Its cron starts it on every install, before the first campaign that uses the new cells.
+		startsItself: true,
+		run: internal.migrations['0078_seed_german_provider_cells'].run,
+	},
 ];

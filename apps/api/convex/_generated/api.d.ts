@@ -505,6 +505,7 @@ import type * as delivery_mtaHealthFreshness from "../delivery/mtaHealthFreshnes
 import type * as delivery_nonCampaignIntake from "../delivery/nonCampaignIntake.js";
 import type * as delivery_observabilityStatus from "../delivery/observabilityStatus.js";
 import type * as delivery_observationFreshness from "../delivery/observationFreshness.js";
+import type * as delivery_otherCellHistory from "../delivery/otherCellHistory.js";
 import type * as delivery_pacedWarmingCapacity from "../delivery/pacedWarmingCapacity.js";
 import type * as delivery_postmaster from "../delivery/postmaster.js";
 import type * as delivery_preferences from "../delivery/preferences.js";
@@ -1832,6 +1833,7 @@ import type * as migrations_0074_backfill_review_queue_counts from "../migration
 import type * as migrations_0075_register_system_sender_domain from "../migrations/0075_register_system_sender_domain.js";
 import type * as migrations_0076_backfill_member_profiles from "../migrations/0076_backfill_member_profiles.js";
 import type * as migrations_0077_backfill_template_name_sort_key from "../migrations/0077_backfill_template_name_sort_key.js";
+import type * as migrations_0078_seed_german_provider_cells from "../migrations/0078_seed_german_provider_cells.js";
 import type * as migrations_admin from "../migrations/admin.js";
 import type * as migrations_cronRegistration from "../migrations/cronRegistration.js";
 import type * as migrations_manifest from "../migrations/manifest.js";
@@ -2726,6 +2728,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/nonCampaignIntake": typeof delivery_nonCampaignIntake;
 	"delivery/observabilityStatus": typeof delivery_observabilityStatus;
 	"delivery/observationFreshness": typeof delivery_observationFreshness;
+	"delivery/otherCellHistory": typeof delivery_otherCellHistory;
 	"delivery/pacedWarmingCapacity": typeof delivery_pacedWarmingCapacity;
 	"delivery/postmaster": typeof delivery_postmaster;
 	"delivery/preferences": typeof delivery_preferences;
@@ -4071,6 +4074,7 @@ declare const fullApi: ApiFromModules<{
 	"migrations/0075_register_system_sender_domain": typeof migrations_0075_register_system_sender_domain;
 	"migrations/0076_backfill_member_profiles": typeof migrations_0076_backfill_member_profiles;
 	"migrations/0077_backfill_template_name_sort_key": typeof migrations_0077_backfill_template_name_sort_key;
+	"migrations/0078_seed_german_provider_cells": typeof migrations_0078_seed_german_provider_cells;
 	"migrations/admin": typeof migrations_admin;
 	"migrations/cronRegistration": typeof migrations_cronRegistration;
 	"migrations/manifest": typeof migrations_manifest;

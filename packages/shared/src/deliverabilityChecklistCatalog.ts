@@ -92,7 +92,7 @@ export const DELIVERABILITY_CHECKLIST = [
 		'Give your mail server a trustworthy name',
 		'Non-generic PTR',
 		'reputation',
-		'Provider-default hostnames are a strong low-reputation signal.',
+		"GMX and WEB.DE usually refuse mail from a server that still has its host's default name, and other providers trust it less.",
 		`${VPS}#the-outbound-ip-readiness-checklist`,
 		['deployment.ptr'],
 		true,

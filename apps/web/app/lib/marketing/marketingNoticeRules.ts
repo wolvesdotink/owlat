@@ -11,6 +11,8 @@
  * so a toast and a phone notification about the same thing read the same.
  */
 
+import { DESTINATION_PROVIDER_KEYS } from '@owlat/shared/deliverabilityRouting';
+
 export type MarketingNoticeKind =
 	| 'campaign_finished'
 	| 'campaign_reminder'
@@ -67,7 +69,7 @@ export interface MarketingNoticePresentation {
 }
 
 const PREFIX = 'shared.marketingNotices';
-const PROVIDERS = new Set(['gmail', 'microsoft', 'yahoo', 'apple', 'other']);
+const PROVIDERS: ReadonlySet<string> = new Set(DESTINATION_PROVIDER_KEYS);
 
 /** Minutes left until a reminder's start, at least one. */
 export function minutesUntil(scheduledAt: number, now: number): number {

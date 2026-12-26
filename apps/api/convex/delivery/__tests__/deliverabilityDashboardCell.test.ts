@@ -53,6 +53,7 @@ function grid(overrides: Partial<DashboardGridFacts> = {}): DashboardGridFacts {
 	return {
 		now: NOW,
 		spans: dashboardSpans(NOW),
+		otherHistoryStart: -Infinity,
 		isRelayConfigured: true,
 		routeStates: new Map(),
 		deploymentPresence: {

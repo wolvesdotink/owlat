@@ -159,7 +159,7 @@ function shareFields(
 		// downward phase reset), so a row that reached its rung any other way
 		// (seeded, hand-patched, or written before the column existed) would carry
 		// none — and dwell is one of the four conditions on the
-		// standalone promotion route, the ONLY route a yahoo/apple/other cell has.
+		// standalone promotion route, the ONLY route a cell other than gmail or microsoft has.
 		// Left absent, that cell could never be promoted again by anyone. Adopting
 		// the row's creation instant (never `now`, which would restart the dwell on
 		// every hourly tick) makes the anchor explicit and stable, and matches what

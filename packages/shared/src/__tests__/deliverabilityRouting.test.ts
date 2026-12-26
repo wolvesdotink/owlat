@@ -116,6 +116,8 @@ describe('deliverability routing DTO', () => {
 	it('classifies only conservative consumer-provider domains', () => {
 		expect(destinationProviderForDomain('GMAIL.COM.')).toBe('gmail');
 		expect(destinationProviderForDomain('outlook.com')).toBe('microsoft');
+		expect(destinationProviderForDomain('web.de')).toBe('gmx');
+		expect(destinationProviderForDomain('t-online.de')).toBe('tonline');
 		expect(destinationProviderForDomain('company-on-google.example')).toBe('other');
 	});
 });

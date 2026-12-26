@@ -51,7 +51,7 @@ async function tick(t: Harness, args: { cursor?: number }) {
 }
 
 describe('the slice a cursor selects', () => {
-	// The managed cell (campaign x gmail) is the first cell of the 15-cell grid.
+	// The managed cell (campaign x gmail) is the first cell of the 21-cell grid.
 	it.each([
 		{ cursor: undefined, evaluated: 1, next: 5 },
 		{ cursor: 0, evaluated: 1, next: 5 },
@@ -77,7 +77,7 @@ describe('the slice a cursor selects', () => {
 		expect(decisions).toHaveLength(row.evaluated);
 	});
 
-	it.each([10, 12])('the last slice (cursor %s) schedules nothing', async (cursor) => {
+	it.each([16, 20])('the last slice (cursor %s) schedules nothing', async (cursor) => {
 		const t = convexTest(schema, modules);
 		await seedRampCell(t, { organizationId: ORG });
 
@@ -85,7 +85,7 @@ describe('the slice a cursor selects', () => {
 		expect(await scheduledContinuations(t)).toEqual([]);
 	});
 
-	it.each([15, 99])('a cursor past the grid (%s) reads and writes nothing', async (cursor) => {
+	it.each([21, 99])('a cursor past the grid (%s) reads and writes nothing', async (cursor) => {
 		const t = convexTest(schema, modules);
 		await seedRampCell(t, { organizationId: ORG });
 		const before = await readManagedCell(t);

@@ -235,7 +235,7 @@ function enrollmentMessage(args: {
  *
  * `phaseCeilingSince` is stamped WITH the rung it belongs to. The dwell clock
  * measures time served at a rung and it is one of the four conditions on the
- * standalone promotion route — the only route a yahoo/apple/other cell has — so a
+ * standalone promotion route — the only route a cell other than gmail or microsoft has — so a
  * cell enrolled without an anchor would depend on a backfill to ever be
  * promotable.
  *

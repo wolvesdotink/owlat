@@ -48,6 +48,7 @@ import {
 	summarizeSmtpBlockObservation,
 } from '../analytics/smtpResponseCategories';
 import { RAMP_AIMD } from './ramp/controllerConfig';
+import { trailingBaselineSince } from './otherCellHistory';
 import { readHardStopSignals } from './rampHardStops';
 import { referenceArmGateEvaluator, trailingBaselineGateEvaluator } from './ramp/gateEvaluation';
 import {
@@ -203,6 +204,8 @@ export async function loadCellInput(
 		 * cell's own outcome rows.
 		 */
 		presence: RampDeploymentPresence;
+		/** From `loadOtherHistoryStart`, read once per tick by the caller. */
+		otherHistoryStart: number;
 		isKillSwitchEngaged: boolean;
 		isSendingPermitted: boolean;
 		/**
@@ -253,7 +256,11 @@ export async function loadCellInput(
 		since: now - ENGAGEMENT_RECENT_MS,
 	});
 	const ownPriorBaseline = summarizeTransportOutcomeBuckets(ownBuckets, {
-		since: now - ENGAGEMENT_BASELINE_MS,
+		since: trailingBaselineSince(
+			cell.destinationProvider,
+			now - ENGAGEMENT_BASELINE_MS,
+			args.otherHistoryStart
+		),
 		until: now - ENGAGEMENT_RECENT_MS,
 	});
 	const reference = await summarizeTransportOutcomes(ctx.db, {

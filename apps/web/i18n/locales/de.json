@@ -16788,22 +16788,28 @@
 				"automation": {
 					"apple": "Automation → Apple",
 					"gmail": "Automation → Gmail",
+					"gmx": "Automation → GMX / WEB.DE",
 					"microsoft": "Automation → Microsoft",
 					"other": "Automation → Überall sonst",
+					"tonline": "Automation → T-Online",
 					"yahoo": "Automation → Yahoo"
 				},
 				"campaign": {
 					"apple": "Kampagne → Apple",
 					"gmail": "Kampagne → Gmail",
+					"gmx": "Kampagne → GMX / WEB.DE",
 					"microsoft": "Kampagne → Microsoft",
 					"other": "Kampagne → Überall sonst",
+					"tonline": "Kampagne → T-Online",
 					"yahoo": "Kampagne → Yahoo"
 				},
 				"transactional": {
 					"apple": "Transaktional → Apple",
 					"gmail": "Transaktional → Gmail",
+					"gmx": "Transaktional → GMX / WEB.DE",
 					"microsoft": "Transaktional → Microsoft",
 					"other": "Transaktional → Überall sonst",
+					"tonline": "Transaktional → T-Online",
 					"yahoo": "Transaktional → Yahoo"
 				}
 			},
@@ -16864,8 +16870,10 @@
 			"provider": {
 				"apple": "Apple",
 				"gmail": "Gmail",
+				"gmx": "GMX / WEB.DE",
 				"microsoft": "Microsoft",
 				"other": "Überall sonst",
+				"tonline": "T-Online",
 				"yahoo": "Yahoo"
 			},
 			"seed": {
@@ -16895,6 +16903,11 @@
 				"namedRelay": "Wie dein eigener Server im Vergleich zu {relay} auf demselben Verkehr abschneidet. Nur zur Ansicht — nichts hier verändert deinen Versand.",
 				"relays": "Wie dein eigener Server im Vergleich zu den Relays abschneidet, die denselben Verkehr tragen, auf demselben Verkehr. Nur zur Ansicht — nichts hier verändert deinen Versand.",
 				"standalone": "Was dein eigener Server versendet und wie viel davon messbar ist. Nur zur Ansicht — nichts hier verändert deinen Versand."
+			},
+			"unnamedCell": {
+				"automation": "Automation → {provider}",
+				"campaign": "Kampagne → {provider}",
+				"transactional": "Transaktional → {provider}"
 			},
 			"verdict": {
 				"blockMessages": "{rate} der {sample} klassifizierten SMTP-Antworten im Prüffenster waren Blockmeldungen, bei einem Grenzwert von {threshold}.",
@@ -17721,9 +17734,9 @@
 					"unavailable": "Der PTR-Hostname löst nicht auf diese Versand-IP zurück auf. Die letzte Sperrlistenprüfung hat keine Antwort erhalten, deshalb ist unbekannt, ob diese IP gelistet ist."
 				},
 				"genericPtr": {
-					"critical": "Das Forward-DNS ist gültig, aber dieser Standard-PTR des Anbieters kann der Versandreputation schaden. Eine kritische DNS-Sperrliste schließt diese IP derzeit von der Zustellung aus.",
-					"degraded": "Das Forward-DNS ist gültig, aber dieser Standard-PTR des Anbieters kann der Versandreputation schaden. Eine nicht kritische DNS-Sperrliste führt diese IP derzeit.",
-					"unavailable": "Das Forward-DNS ist gültig, aber dieser Standard-PTR des Anbieters kann der Versandreputation schaden. Die letzte Sperrlistenprüfung hat keine Antwort erhalten, deshalb ist unbekannt, ob diese IP gelistet ist."
+					"critical": "Das Forward-DNS ist gültig, aber der PTR ist noch der Standardname deines Server-Hosters. GMX und WEB.DE lehnen solche Namen meist ab. Eine kritische DNS-Sperrliste schließt diese IP derzeit von der Zustellung aus.",
+					"degraded": "Das Forward-DNS ist gültig, aber der PTR ist noch der Standardname deines Server-Hosters. GMX und WEB.DE lehnen solche Namen meist ab. Eine nicht kritische DNS-Sperrliste führt diese IP derzeit.",
+					"unavailable": "Das Forward-DNS ist gültig, aber der PTR ist noch der Standardname deines Server-Hosters. GMX und WEB.DE lehnen solche Namen meist ab. Die letzte Sperrlistenprüfung hat keine Antwort erhalten, deshalb ist unbekannt, ob diese IP gelistet ist."
 				},
 				"lookupError": {
 					"critical": "Das DNS konnte gerade nicht verifiziert werden. Eine kritische DNS-Sperrliste schließt diese IP derzeit von der Zustellung aus.",
@@ -17760,7 +17773,7 @@
 			"identity": {
 				"ehloMismatch": "Der PTR-Hostname stimmt nicht mit dem von der MTA angekündigten EHLO-Hostnamen überein.",
 				"forwardMismatch": "Der PTR-Hostname löst nicht auf diese Versand-IP zurück auf.",
-				"genericPtr": "Das Forward-DNS ist gültig, aber dieser Standard-PTR des Anbieters kann der Versandreputation schaden.",
+				"genericPtr": "Das Forward-DNS ist gültig, aber der PTR ist noch der Standardname deines Server-Hosters. GMX und WEB.DE lehnen Mails, die direkt von dieser IP kommen, wahrscheinlich ab, und andere Anbieter vertrauen ihr weniger. Mails über ein Relay betrifft das nicht.",
 				"lookupError": "Das DNS konnte gerade nicht verifiziert werden.",
 				"noPtr": "Für diese Versand-IP existiert kein PTR-Eintrag.",
 				"notFqdn": "Der PTR-Eintrag ist kein gültiger voll qualifizierter Hostname.",
@@ -19793,6 +19806,8 @@
 				"microsoft": "Microsoft",
 				"yahoo": "Yahoo",
 				"apple": "Apple",
+				"gmx": "GMX und WEB.DE",
+				"tonline": "T-Online",
 				"other": "andere Anbieter"
 			},
 			"automationStalled": {
@@ -20815,7 +20830,7 @@
 						"title": "Weise nach, dass die Adresse deines Servers dir gehört"
 					},
 					"ptr_nongeneric": {
-						"impact": "Standard-Hostnamen des Anbieters sind ein starkes Signal für geringe Reputation.",
+						"impact": "GMX und WEB.DE lehnen Mails von einem Server mit dem Standardnamen seines Hosters meist ab, und andere Anbieter vertrauen ihm weniger.",
 						"title": "Gib deinem Mailserver einen vertrauenswürdigen Namen"
 					},
 					"relay": {

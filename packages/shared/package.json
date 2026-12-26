@@ -506,6 +506,10 @@
 			"types": "./src/externalReceiving.ts",
 			"import": "./src/externalReceiving.ts"
 		},
+		"./germanMx": {
+			"types": "./src/germanMx.ts",
+			"import": "./src/germanMx.ts"
+		},
 		"./microsoftMx": {
 			"types": "./src/microsoftMx.ts",
 			"import": "./src/microsoftMx.ts"

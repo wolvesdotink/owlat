@@ -29,6 +29,7 @@
 
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '@owlat/api';
+import { isDestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import { formatNumber, formatPercentage } from '~/utils/formatters';
 import { transportIdLabel } from '~/utils/transportState';
 import type { LocalizedText } from '~/utils/localizedText';
@@ -149,6 +150,8 @@ const PROVIDER_LABELS = {
 	microsoft: 'shared.deliverabilityMeasurement.provider.microsoft',
 	yahoo: 'shared.deliverabilityMeasurement.provider.yahoo',
 	apple: 'shared.deliverabilityMeasurement.provider.apple',
+	gmx: 'shared.deliverabilityMeasurement.provider.gmx',
+	tonline: 'shared.deliverabilityMeasurement.provider.tonline',
 	other: 'shared.deliverabilityMeasurement.provider.other',
 } as const;
 
@@ -169,8 +172,17 @@ export function providerLabel(
  * frame with two slots, because a slot could only be filled with the OTHER
  * entries' keys — and a key interpolated into a sentence renders as itself. The
  * pair is closed and exhaustive on both axes, so every combination has a name.
+ *
+ * Except across releases: a desktop app older than its server can receive a
+ * provider this build does not know. That cell is named by its provider key.
  */
 export function cellLabel(cell: DeliverabilityDashboardCell['cell']): LocalizedText {
+	if (!isDestinationProviderKey(cell.destinationProvider)) {
+		return {
+			key: `shared.deliverabilityMeasurement.unnamedCell.${cell.stream}`,
+			params: { provider: cell.destinationProvider },
+		};
+	}
 	return `shared.deliverabilityMeasurement.cell.${cell.stream}.${cell.destinationProvider}`;
 }
 

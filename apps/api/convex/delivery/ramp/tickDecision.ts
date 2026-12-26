@@ -34,7 +34,7 @@ import {
 	type PaceUtilisationReading,
 } from './paceTypes';
 
-/** Cells evaluated per tick. The grid is 15; three ticks cover it. */
+/** Cells evaluated per tick. The grid is 21; five ticks cover it. */
 export const RAMP_CELLS_PER_TICK = 5;
 
 /** The cells one tick evaluates, as indices into the stable cell grid. */

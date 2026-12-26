@@ -303,7 +303,7 @@ Effects:
   with `activityType: 'topic_confirmed'`. Closes the silent drift
   bug where none of the four pre-deepening paths wrote this row.
 - `contact_activity({ literal: 'doi_attested', metadata: {
-attestSource } })` — fires only on the admin-attest path
+  attestSource } })` — fires only on the admin-attest path
   (`to: 'confirmed'` with `source: 'admin_attest'`). One row, not
   per-topic — at attest time the contact typically has no
   DOI-required memberships yet (the **Contact import (module)** runs
@@ -323,7 +323,7 @@ attestSource } })` — fires only on the admin-attest path
   `doiConsentEpisode`; a carry page that finds a later episode stops, and
   the rows it had not reached stay pending on their old token.
 - `audit_log({ action: 'doi.admin_attested', contactId, details: {
-attestSource } })` — fires only on the admin-attest path. The
+  attestSource } })` — fires only on the admin-attest path. The
   audit action is new in `auditActions/catalog.ts`. The
   token-keyed confirm path emits its own audit action through the
   existing effect surface.
@@ -403,7 +403,7 @@ module:
   field-copies in every case — schema-as-contract is enough).
 - **Display half** — `apps/web/app/composables/contactActivities/<literal>/index.ts`
   exporting a `ContactActivityEditorModule<L>`: `displayConfig:
-{ icon, label, color }` plus `formatDescription(metadata) → string`
+  { icon, label, color }` plus `formatDescription(metadata) → string`
   for the activity-timeline UI.
 
 Both halves are keyed by literal and dispatched by typed registries —
@@ -509,10 +509,10 @@ row's status is the `action` returned by the **Contact resolution
 Single entry point:
 
 - `importBatch({ rows, source, handleDuplicates, topicAssignments?,
-doiAttest?, siteUrl? })` — internal mutation. Returns
+  doiAttest?, siteUrl? })` — internal mutation. Returns
   `{ imported, updated, skipped, failed, errors, addedToTopics,
-propertiesSet, propertiesAutoRegistered, propertiesSkipped,
-activitiesRecorded }`.
+  propertiesSet, propertiesAutoRegistered, propertiesSkipped,
+  activitiesRecorded }`.
 
 Row shape:
 `{ email, firstName?, lastName?, language?, properties?:
@@ -532,8 +532,8 @@ Per-row order of operations (the ordering is load-bearing):
    `'created'`; `'property_updated'` when property values were
    written against an existing contact.
 5. When `doiAttest` is set: **DOI lifecycle (module)** `transition({
-to: 'confirmed', source: 'admin_attest', attestSource:
-doiAttest.attestSource })`. Must precede step 6 so DOI-required
+   to: 'confirmed', source: 'admin_attest', attestSource:
+   doiAttest.attestSource })`. Must precede step 6 so DOI-required
    topic memberships activate immediately rather than triggering a
    confirmation email.
 
@@ -550,7 +550,7 @@ Property-key policy (gated by `source`):
 - `'csv' | 'api'` (operator-driven): unknown keys → skip the write,
   surface one batch-level summary line in `errors[]` (e.g.
   `"Property 'COMPANY' is not registered; values dropped for 5
-rows."`), increment `propertiesSkipped`. The contact otherwise
+  rows."`), increment `propertiesSkipped`. The contact otherwise
   imports normally.
 - `'mailchimp' | 'stripe'` (integration-driven): unknown keys →
   insert a `contactProperties` row with `autoRegistered: true`,
@@ -669,7 +669,7 @@ Exports an `IntegrationImportProviderModule<K>` with:
   **Integration import walker**'s `startIntegrationImport`
   mutation calls this before scheduling the first page.
 - `fetchPage({ config, cursor }) → { rows, nextCursor | null,
-totalEstimate? }` — provider API call. Cursor is opaque
+  totalEstimate? }` — provider API call. Cursor is opaque
   (`''` = first page); adapter interprets internally (Mailchimp
   parses to numeric offset; Stripe uses as `starting_after`).
   Throws `RetryableProviderError` on 429 / 502-504 / network blip
@@ -725,7 +725,7 @@ Responsibilities the per-provider adapter doesn't carry:
 Two entry points:
 
 - `startIntegrationImport({ provider, config, handleDuplicates,
-topicId? })` — public mutation. Validates the provider's
+  topicId? })` — public mutation. Validates the provider's
   config via `providerFor(provider).validateConfig(config)`,
   validates the optional `topicId`, refuses if any
   `integrationImports` row is `'running'`, inserts the row, and
@@ -734,7 +734,7 @@ topicId? })` — public mutation. Validates the provider's
   (`IntegrationProviderConfig`); a new provider adds one
   branch to the validator.
 - `processIntegrationPage({ importId, provider, config, cursor
-})` — internal action. Status-check → adapter.fetchPage with
+  })` — internal action. Status-check → adapter.fetchPage with
   retry → `importBatch` → progress patch → schedule next or
   complete.
 
@@ -860,10 +860,10 @@ Unsubscribe effects:
   admin-remove paths wrote no activity row.
 - `patch_contact_updated_at` — fires on every successful unsubscribe.
 - `increment_campaign_unsubscribed_stats` — fires on `source:
-'public_email_link'`. Increments `campaigns.statsUnsubscribed` on
+  'public_email_link'`. Increments `campaigns.statsUnsubscribed` on
   the most-recent `emailSends` row for the Contact.
 - `fire_topic_unsubscribed_webhook` — fires on `source:
-'public_email_link' | 'preferences_page'`. Schedules
+  'public_email_link' | 'preferences_page'`. Schedules
   `webhooks/scheduleFanout` for the `topic.unsubscribed` **Webhook event**
   with the array of removed topics (`unsubscribeAllForContact` aggregates;
   `unsubscribe` / `unsubscribeMany` emit one webhook per call with the
@@ -880,10 +880,10 @@ Invariants:
   — returns `{ ok: false, reason: 'contact_soft_deleted' }`. Mirrors the
   **Contact resolution (module)**'s skip-soft-deleted invariant.
 - Already-member subscribe is a no-op returning `{ action:
-'already_member' }` — does not re-fire triggers, does not re-patch
+  'already_member' }` — does not re-fire triggers, does not re-patch
   counts, does not re-request DOI.
 - Already-non-member unsubscribe is a no-op returning `{ action:
-'not_member' }` — does not write an activity row, does not fire the
+  'not_member' }` — does not write an activity row, does not fire the
   webhook, does not decrement the count.
 - `subscribe` / `subscribeMany` return `{ action, doiToken? }` per
   inserted membership; `doiToken` is populated when the `request_doi`
@@ -958,7 +958,7 @@ rows land directly in a terminal state at create time, so the legal-edges
   then through the **Topic subscription (module)** `subscribe()` when
   `form.topicId` is set, then writes one `formSubmissions` row. Returns
   `{ ok: true, submissionId, action, contactId? }` where `action ∈
-'spam' | 'invalid' | 'duplicate' | 'pending_confirmation' | 'success'`,
+  'spam' | 'invalid' | 'duplicate' | 'pending_confirmation' | 'success'`,
   or `{ ok: false, reason: 'form_not_found' | 'form_inactive' }` for
   pre-classification gates.
 * `markConfirmedByToken({ token, contactId })` — patches
@@ -968,7 +968,7 @@ rows land directly in a terminal state at create time, so the legal-edges
   `doiLifecycle.transitionByConfirmationToken` commits. Idempotent on
   re-confirm. Returns `{ ok: true, finalized, continued }` or
   `{ ok: false, reason: 'no_submission_for_token' | 'already_confirmed'
-| 'invalid_state' }`.
+  | 'invalid_state' }`.
 * `carryPendingSubmissions({ contactId, fromToken, toToken, episode })`
   (`forms/pendingConfirmations.ts`) — moves the contact's
   `pending_confirmation` rows from a replaced token to the new one, paged
@@ -1118,7 +1118,7 @@ Five entry points:
   status is `pending | verified | failed` (not `registering`);
   fires `run_dns_verification`.
 - `recordVerification({ domainId, verificationResults,
-providerCheck })` — verifier callback. Reducer combines DNS
+  providerCheck })` — verifier callback. Reducer combines DNS
   results + provider check to derive `verified | failed | pending`
   and transitions.
 - `remove({ domainId })` — fires `delete_with_provider`,
@@ -1961,13 +1961,13 @@ reducer per kind returning `{ patch, effects, applied }`, and a
 already-in-state attempts. Four entry points:
 
 - `create({ name, type, subject?, previewText?, content?,
-defaultLanguage?, linkedBlockIds? })` — validates input, inserts the
+  defaultLanguage?, linkedBlockIds? })` — validates input, inserts the
   row at `'draft'` with `contentBlockVersion` and `rendererVersion`
   populated uniformly across all three pre-existing create shells,
   fires `update_block_usage_counts` if `linkedBlockIds` is set,
   `audit_log`.
 - `transition({ templateId, input })` — `input` is `{ to: 'published',
-htmlContent, htmlTranslations?, rendererVersion? } | { to: 'draft' }`. Idempotent on
+  htmlContent, htmlTranslations?, rendererVersion? } | { to: 'draft' }`. Idempotent on
   same-state transitions (`already_in_state` outcome, no re-patch).
 - `duplicate({ sourceTemplateId })` — clones source row fields with
   `name → "<source.name> (Copy)"`, `status: 'draft'`, fresh timestamps.
@@ -2102,18 +2102,18 @@ lifecycle owns every transition after.
 Single entry point:
 
 - `dispatch({ templateLookup, email, dataVariables?, language?,
-attachmentRefs? })` — internal mutation. `templateLookup` is a
+  attachmentRefs? })` — internal mutation. `templateLookup` is a
   discriminated union `{ kind: 'id', id } | { kind: 'slug', slug }`;
   `attachmentRefs` carries already-resolved storage references
   `{ filename, contentType?, url, storageId? }`. Returns one of:
   - `{ ok: true, sendId, contactId, contactCreated, language,
-queued: true }`
+    queued: true }`
   - `{ ok: false, reason, detail? }` where `reason` is the shared
     `SendIntakeRejectionReason` (`'abuse_blocked' |
-'no_delivery_provider' | 'recipient_blocked'`) plus this intake's own
+    'no_delivery_provider' | 'recipient_blocked'`) plus this intake's own
     `'template_not_found' | 'template_not_published' |
-'template_no_content' | 'sender_not_configured' | 'domain_unverified' |
-'invalid_variables'`.
+    'template_no_content' | 'sender_not_configured' | 'domain_unverified' |
+    'invalid_variables'`.
 
 The HTTP shell pre-validates input before calling `dispatch`:
 JSON-shape validation (required fields, types, email format, language
@@ -2138,7 +2138,7 @@ Per-call order of operations:
 4. Validate `dataVariables` against
    `transactionalEmail.dataVariablesSchema` → `invalid_variables`.
 5. **Contact resolution (module)** (`mode: 'upsert'`, `source:
-'transactional'`) — closes the previously open-coded contact upsert
+   'transactional'`) — closes the previously open-coded contact upsert
    with race-retry `try/catch` hack at
    `transactionalApiHttp.ts:484-512`.
 6. Language resolution (request → contact → template default → `'en'`).
@@ -2160,7 +2160,7 @@ Per-call order of operations:
     consolidating into the module closes the drift seam where any
     future non-HTTP shell would miss it.
 11. Enqueue through `enqueueGovernedSend(ctx, { kind: 'transactional',
-id: sendId }, { envelopeInput })` (`delivery/governedEnqueue.ts`), which
+    id: sendId }, { envelopeInput })` (`delivery/governedEnqueue.ts`), which
     picks the transactional pool and wires `onComplete: completeSend` with
     the `sendRef` context.
 
@@ -2275,10 +2275,10 @@ transactional-workpool enqueue, same `ok`-discriminated outcome.
 Single entry point:
 
 - `intake({ kind, email, contactId?, automationId?, inboundMessageId?,
-transactionalEmailId?, subject, html, from, replyTo?, headers?,
-listUnsubscribe?, convexSiteUrl? })` — internal mutation. Returns
+  transactionalEmailId?, subject, html, from, replyTo?, headers?,
+  listUnsubscribe?, convexSiteUrl? })` — internal mutation. Returns
   `{ ok: true, sendId, queued: true }` or `{ ok: false, reason,
-detail? }` with `reason: SendIntakeRejectionReason`. `subject` and
+  detail? }` with `reason: SendIntakeRejectionReason`. `subject` and
   `html` are PRE-RENDERED by the caller and carry no `dataVariables`.
 
 Two per-kind policy tables, both total by construction (`satisfies
@@ -2355,7 +2355,7 @@ skeleton — typed `TransitionInput`, `LEGAL_EDGES`, reducer, effects,
 `TransitionOutcome`. Four entry points:
 
 - `create({ name, slug, subject?, content?, dataVariablesSchema?,
-defaultLanguage? })` — validates slug format and uniqueness, inserts
+  defaultLanguage? })` — validates slug format and uniqueness, inserts
   the row at `'draft'`, fires `audit_log`.
 - `transition({ transactionalEmailId, input })` — `input` is the
   discriminated `to`-union including the admin kinds. Suspicious-scan
@@ -2404,7 +2404,7 @@ Producers of transition calls today (post-deepening):
   `lifecycle.duplicate`
 - `transactional/emails.ts:remove` delegates to `lifecycle.remove`
 - (Future) the admin approve/reject surface (`pending_review →
-published`, `pending_review → draft`) lands as a follow-up — the
+  published`, `pending_review → draft`) lands as a follow-up — the
   legal-edges graph ships with the edges in place so the surface plugs
   in without re-litigating the graph.
 
@@ -2669,7 +2669,7 @@ Two V8 entry points (registry-dispatched):
   to write `emailSends.personalizedSubject` (SNAPSHOT field per
   CONVENTIONS.md) at enqueue time without composing the full envelope.
 - `composeForSend({ kind, ... }) → { subject, html, headers,
-attachmentRefs, transformConfig }` — full composition. Used by the
+  attachmentRefs, transformConfig }` — full composition. Used by the
   worker (`emailWorker.sendSingleEmail`) and by the synchronous
   test-send paths in `emailsSending.ts`. `transformConfig` is the
   fully-resolved set of inputs the Node transform half needs
@@ -2744,7 +2744,7 @@ Replaces the open-coded blocks in:
   `:225-275` that personalize subject + html per type.
 - `emails.ts:309` (archive snapshot's open-coded
   `replaceVariables(template.htmlContent, { email:'', firstName:'',
-lastName:'' })`) and `:562` (the enqueue-time SNAPSHOT subject
+  lastName:'' })`) and `:562` (the enqueue-time SNAPSHOT subject
   personalization that today re-runs personalization the worker will
   re-run again at send).
 - `emailsSending.ts:86-87, 185-186` (test-send personalization that
@@ -2780,7 +2780,7 @@ Closes drift bugs:
   explicitly; transactional / test / archive_snapshot returning an
   empty `transformConfig` is the visible policy.
 - The placeholder-contact magic string `{ email:'', firstName:'',
-lastName:'' }` for archive snapshots lives at one call site
+  lastName:'' }` for archive snapshots lives at one call site
   (`emails.ts:309`) and risks divergence if a second archive path
   ships. Under the module: the placeholder lives once inside
   `archive_snapshot/index.ts`.
@@ -2980,7 +2980,7 @@ entry points:
   `send` mutation (`→ pending_send` / `→ scheduled`), the dispatch
   action (`→ sent` on success, `→ draft, reason: 'from_revoked'`
   when the claim-time from-address check fails, `→ draft,
-reason: 'scan_blocked'` on ClamAV malware verdict), and the
+  reason: 'scan_blocked'` on ClamAV malware verdict), and the
   cron rearm path for overdue scheduled drafts.
 - `transitionByUndoToken({ undoToken, input })` — external-key
   path. Sole consumer: the public `drafts.cancelPendingSend`
@@ -3000,7 +3000,7 @@ Effects per kind:
   of the scheduler hop; the cron at
   `mail/outboundCron.dispatchOverdueDrafts` re-arms missed runs.
 - `audit_log('postbox_draft.send_initiated', mailboxId, draftId,
-{ sendAt, undoSendDelayMs })`. One literal for both kinds; the
+  { sendAt, undoSendDelayMs })`. One literal for both kinds; the
   `details.sendAt` discriminates.
 
 `→ draft` (revert):
@@ -3036,16 +3036,16 @@ Effects per kind:
 - `delete_draft_row({ draftId })` — terminal. The row is gone after
   this effect.
 - `audit_log('postbox_draft.sent', mailboxId, draftId,
-{ messageId, recipientCount })`.
+  { messageId, recipientCount })`.
 
 Invariants:
 
 - The reducer for `→ sent` re-runs the from-address binding check
   inside the reducer (not as an effect) — if the address is no
   longer allowed, the kind is rejected with `outcome: { ok: false,
-reason: 'from_revoked' }` and the caller (the dispatch action)
+  reason: 'from_revoked' }` and the caller (the dispatch action)
   must instead call `transition({ to: 'draft', reason:
-'from_revoked' })` explicitly. The reducer never silently
+  'from_revoked' })` explicitly. The reducer never silently
   downgrades a transition kind.
 - `transitionByUndoToken` skips entries whose `state` is `'draft'`
   with `outcome: { ok: false, reason: 'already_draft' }` —
@@ -3219,7 +3219,7 @@ inside one helper, all "post-attempt" in scope:
   terminal with `acceptanceUnknown` (`'unknown-on-timeout'`).
 - Health recording — writes to `providerHealth` via the **Send provider
   health (module)**'s `recordSendResult({ providerType, success,
-latencyMs })`. Runs after every terminal outcome (success or
+  latencyMs })`. Runs after every terminal outcome (success or
   exhausted retries), uniformly across all callers. Closes the
   silent-drift bug where test sends (`emails.sendEmail`,
   `emailsSending.testSend`) and the automation email step today bypass
@@ -3263,7 +3263,7 @@ Exports a `SendRouteStrategyModule<K>` with:
 
 - `kind: K`.
 - `select(entries: ProviderEntry[], healthStatuses?:
-ProviderHealthStatus[]) → ResolvedRoute | null` — pure function. The
+  ProviderHealthStatus[]) → ResolvedRoute | null` — pure function. The
   routing entry point `resolveRoute(routeConfig, healthStatuses)`
   shrinks to: validate the config, look up the strategy module via
   `strategyFor(routeConfig.strategy)`, call `select()`, return the
@@ -3684,7 +3684,7 @@ per kind returning `{ patch, effects, applied }`, and a
 thread-not-found attempts. Three entry points:
 
 - `findOrCreateForEmail({ contactId, contactIdentifier, subject,
-normalizedSubject, inReplyTo?, references? })` — runs the
+  normalizedSubject, inReplyTo?, references? })` — runs the
   three-strategy thread-match cascade (`In-Reply-To` header →
   `References` header → normalized-subject + `contactIdentifier`
   composite index) and creates a new row if none match. **Implicitly**
@@ -3699,9 +3699,9 @@ normalizedSubject, inReplyTo?, references? })` — runs the
   touch closed threads and forked instead. Same return shape.
 - `transition({ threadId, input })` — direct path for non-intake writes.
   `input` is `{ kind: 'inbound_activity'; occurredAt } | { kind:
-'status_change'; to: ConversationThreadStatus; source } | { kind:
-'assignment_change'; assignedTo?: string; source } | { kind:
-'draft_status_change'; latestDraftStatus }`. Used by the **Inbox
+  'status_change'; to: ConversationThreadStatus; source } | { kind:
+  'assignment_change'; assignedTo?: string; source } | { kind:
+  'draft_status_change'; latestDraftStatus }`. Used by the **Inbox
   processing lifecycle (module)**'s `set_thread_draft_status`
   effect-runner (delegates to this entry instead of patching the row
   directly) and by the user-facing `assignThread` / `updateThreadStatus`
@@ -3865,7 +3865,7 @@ Effects:
   surfaces (`recordStepBegin` / `recordStepEnd` / `recordStepFail`) are
   exposed for the **Agent walker**'s in-state step calls.
 - `complete_agent_action(actionId, output?, tokenUsage?, durationMs?,
-modelUsed?)` — fires on transitions _out of_ pipeline-phase states
+  modelUsed?)` — fires on transitions _out of_ pipeline-phase states
   on success.
 - `fail_agent_action(actionId, errorMessage)` — fires on `to: 'failed'`
   carrying the in-progress action's id.
@@ -3986,7 +3986,7 @@ self-scheduled `runStep` hop. Two entry points:
   `lifecycle.transition` with the step result merged in, optionally
   schedules a next `runStep`), or `done` (calls `recordStepEnd` and
   stops). On exception, calls `lifecycle.transition({ to: 'failed',
-failingActionId })`.
+  failingActionId })`.
 
 Retry semantics are _whole-pipeline restart_ (same as today's reducer
 intent): when the cron transitions a failed message to `received`, the
@@ -4012,12 +4012,12 @@ so every LLM caller across the deployment shares the same
 dispatch + token-usage extraction surface. Two entry points:
 
 - `runLlmText({ model, messages | { prompt, system? }, temperature? })
-→ { text, tokenUsage, modelUsed }` — wraps `generateText`. Accepts
+  → { text, tokenUsage, modelUsed }` — wraps `generateText`. Accepts
   either a `messages` array or a `{ prompt, system? }` pair as a
   discriminated input; translation-style and visualization-style
   callers both fit without separate entry points.
 - `runLlmObject({ model, schema, prompt, temperature? }) →
-{ object, tokenUsage, modelUsed }` — wraps `generateObject`.
+  { object, tokenUsage, modelUsed }` — wraps `generateObject`.
 
 Callers: the **Agent walker** (for the two LLM-based **Agent step
 (module)** kinds — `classify` and `draft`), `emailTemplates/translate.ts`,
@@ -4383,9 +4383,10 @@ The vocabulary of the measured migration onto Owlat's own MTA.
 **Deliverability cell**:
 The unit every deliverability decision is made in: one
 `${stream}:${destinationProvider}` pair. Three streams (`campaign`,
-`transactional`, `automation` — the governed message types) × five destination
-providers (`gmail`, `microsoft`, `yahoo`, `apple`, `other`) = fifteen cells,
-enumerated by `allDeliverabilityCells()`. Each axis is declared exactly once,
+`transactional`, `automation` — the governed message types) × the destination
+providers (`gmail`, `microsoft`, `yahoo`, `apple`, `gmx` for GMX, WEB.DE and
+mail.com, `tonline` for T-Online, `other`), enumerated by
+`allDeliverabilityCells()`. Each axis is declared exactly once,
 but not in the same file. The destination axis is `DESTINATION_PROVIDER_KEYS` in
 `packages/shared/src/deliverabilityRouting.ts`. The stream axis IS the governed
 message type: `GOVERNED_MESSAGE_TYPES` in
@@ -4395,7 +4396,7 @@ lets `route.ts` pass a message type straight into a cell lookup and what makes a
 fourth governed message type widen the ramp grid instead of silently missing
 every per-stream row. Every consumer — the Convex controller, the MTA's shaping
 profiles and warming store, the dashboard — reads the axes from those
-declarations, so a sixth destination provider propagates or fails the build.
+declarations, so a new destination provider propagates or fails the build.
 Gmail and Yahoo judge a sender differently, and a transactional receipt and a
 Tuesday newsletter earn different tolerance from both, so a single global "how
 are we doing" number is the thing this grain exists to refuse.
@@ -4574,7 +4575,7 @@ terminal-without-override attempts. Two entry points:
   rolling-stats enforcement, and any future internal escalator.
 - `adminOverride({ to, reason, changedBy })` — admin-only path,
   bypasses all severity rules. Only caller: `platformAdmin/mutations.ts:
-setOrganizationStatus` (auth-gated by `requirePlatformAdmin`).
+  setOrganizationStatus` (auth-gated by `requirePlatformAdmin`).
 
 Effects:
 
@@ -5180,7 +5181,7 @@ Block module:
 
 - **Walker half** — `apps/api/convex/automations/steps/<kind>/index.ts`
   exporting a `StepModule<T, C>`: `parseConfig`, `execute(ctx, args) →
-StepOutcome`, optional `entryDelay(config) → ms` (only `delay`
+  StepOutcome`, optional `entryDelay(config) → ms` (only `delay`
   implements).
 - **Editor half** — `apps/web/app/composables/automations/steps/<kind>/index.ts`
   exporting a `StepEditorModule<T, C>`: label, description, color,
@@ -5240,9 +5241,9 @@ The canonical shape used by both segment evaluation and the automation
 
 - `{ kind: 'contact_property'; field; operator; value }` — `operator` ∈
   `equals | not_equals | contains | not_contains | gt | lt | gte | lte
-| is_empty | not_empty`.
+  | is_empty | not_empty`.
 - `{ kind: 'email_activity'; field: 'opened' | 'clicked';
-operator: 'is_true' | 'is_false' }`.
+  operator: 'is_true' | 'is_false' }`.
 - `{ kind: 'topic_membership'; topicId; operator: 'equals' | 'not_equals' }`.
 
 One persisted shape across segments (`segments.filters[].condition`) and
@@ -5390,7 +5391,7 @@ lifecycle** sense; the shell wraps one request/response and exits.
 Single entry point:
 
 - `publicTokenEndpoint({ path, method, rateLimit, cors?, body?,
-resultMode }, handler) → httpAction` — declarative route + typed
+  resultMode }, handler) → httpAction` — declarative route + typed
   handler. The shell extracts the token, runs the rate-limit gate,
   parses the body, and invokes the handler with a typed
   `{ token, body, request }` context. The handler returns a typed
@@ -5408,10 +5409,10 @@ Configuration:
   before the handler runs.
 - `rateLimit`: a `PublicRateLimitKind` literal —
   `'subscriptionManagement' | 'doiConfirmation' | 'formSubmission' |
-'emailTracking'`. Shell invokes `checkPublicRateLimit` keyed by
+  'emailTracking'`. Shell invokes `checkPublicRateLimit` keyed by
   `getClientIp(request)` and returns `rateLimitedResponse` on miss.
 - `cors`: `'GET, OPTIONS' | 'POST, OPTIONS' | 'GET, POST, OPTIONS' |
-false`. Shell owns the `OPTIONS` preflight uniformly; `false` opts
+  false`. Shell owns the `OPTIONS` preflight uniformly; `false` opts
   out (RFC 8058 one-click unsubscribe — not a browser-fetch path).
 - `body`: `'none' | 'json' | 'formData'`. `'json'` parses and size-
   checks to 100 KB; `'formData'` accepts JSON / urlencoded / multipart
@@ -5423,7 +5424,7 @@ Result modes:
 
 - `'action'`: handler returns
   `{ ok: true, data: T } | { ok: false, reason: string, status?:
-number }`. Shell maps `ok: false` to a 4xx (default 400) with the
+  number }`. Shell maps `ok: false` to a 4xx (default 400) with the
   locked envelope `{ error: { message: reason, code: reason } }`. Used
   by one-click unsub, form submit, prefs update, DOI confirm.
 - `'outcome'`: handler returns
@@ -5749,9 +5750,9 @@ aggregate (collides with the Postbox `outbound.state` aggregate-derivation).
   unsubscribe link). The form-submission path reaches the module
   through `addContact` (membership is inserted at submission time,
   before DOI confirmation); the pre-deepening `forms/endpoints.ts:
-confirmSubmission` fallback insert is deleted. The module's `source`
+  confirmSubmission` fallback insert is deleted. The module's `source`
   discriminator (`'admin' | 'form' | 'import' | 'public_api' |
-'automation' | 'public_email_link' | 'preferences_page'`) is the
+  'automation' | 'public_email_link' | 'preferences_page'`) is the
   one place where "which side effects fire for which trigger" lives
   — admin-remove now writes the `topic_unsubscribed` Contact activity
   row it was silently missing; public-link unsubscribe still owns the
@@ -5770,7 +5771,7 @@ confirmSubmission` fallback insert is deleted. The module's `source`
   (writing one of five status literals: `spam`, `invalid`, `duplicate`,
   `pending_confirmation`, or `success`), and `markConfirmedByToken`
   for the only post-create transition (`pending_confirmation →
-success`). The submit HTTP handler at `forms/apiHttp.ts` is the only
+  success`). The submit HTTP handler at `forms/apiHttp.ts` is the only
   caller of `submit`; the form-confirm HTTP handler at
   `forms/endpoints.ts` chains `doiLifecycle.transitionByConfirmationToken`
   → `submission.markConfirmedByToken` for the confirm path — each
@@ -5815,17 +5816,17 @@ success`). The submit HTTP handler at `forms/apiHttp.ts` is the only
   (`security_scan → context_retrieval → classify → clarify → draft → route`) plus
   the cron-driven `Agent walker.retryStep` — drives the pipeline-phase
   transitions (`received → security_check → classifying → drafting →
-draft_ready`); the _human review path_ (`inbox/mutations.ts:
-approveDraft / rejectDraft / releaseFromQuarantine / blockSender`)
+  draft_ready`); the _human review path_ (`inbox/mutations.ts:
+  approveDraft / rejectDraft / releaseFromQuarantine / blockSender`)
   drives the post-pipeline transitions (`draft_ready → approved → sent |
-rejected`, plus `quarantined → received` and `* → archived`). The seam
+  rejected`, plus `quarantined → received` and `* → archived`). The seam
   between the two populations is `quarantined → received` (release
   restarts the agent pipeline via `Agent walker.start`) and `failed →
-received` (cron retry restarts the affected step via `Agent walker.
-retryStep`) — both routed through the same lifecycle module so the
+  received` (cron retry restarts the affected step via `Agent walker.
+  retryStep`) — both routed through the same lifecycle module so the
   agentAction reset + processingStatus advance happens atomically. The
   thread-state machine (`conversationThreads.status: open/waiting/
-resolved/closed`) is independent of inbox processing — driven only by
+  resolved/closed`) is independent of inbox processing — driven only by
   the `updateThreadStatus` mutation, not by this lifecycle.
 - The deployment has exactly one **Abuse status** at any time, stored
   on the singleton `instanceSettings` row. The **Abuse status (module)**
@@ -5851,7 +5852,7 @@ resolved/closed`) is independent of inbox processing — driven only by
   the event carries one — by exactly one operation in the **Sending
   reputation (module)**, the only writer of the unified scope-
   discriminated `sendingReputation` table. A single `summarize(reader,
-scope)` is the only summarizer of the window; both the public auth-
+  scope)` is the only summarizer of the window; both the public auth-
   shell reads and the platform-admin reads cross it (the shell-vs-engine
   split of the **Listing engine**), and derived rate/risk is computed on
   read, never stored. One producer today: the **Send lifecycle (module)**'s
@@ -5960,7 +5961,7 @@ scope)` is the only summarizer of the window; both the public auth-
   the Campaign lifecycle's `pending_review → sending` admin surface
   (the edges land in the graph now; the surface lands as follow-up).
   Both tables share one `assertEditableForPublishableChange(row, noun,
-force?)` guard (`lib/publishableEmail.ts`, beside the shared publish,
+  force?)` guard (`lib/publishableEmail.ts`, beside the shared publish,
   duplicate and editor-patch helpers) consumed by every mutation that touches publishable
   content (`subject`, `previewText`, `content`, `htmlContent`, `slug`,
   `type`, `defaultLanguage`, all translation-related fields), forcing
@@ -6095,7 +6096,7 @@ force?)` guard (`lib/publishableEmail.ts`, beside the shared publish,
 > IDLE returns with `completion` pending and owns its own poll timer;
 > the pump calls `session.onClientLine('DONE')` when it sees the bare
 > DONE on the next line. APPEND returns with `awaitingLiteral: { bytes:
-N }` and the pump absorbs N bytes into `onLiteralBytes` before the
+> N }` and the pump absorbs N bytes into `onLiteralBytes` before the
 > session resolves. The pump never special-cases IDLE or APPEND — the
 > session declares its shape and the pump routes accordingly."
 
