@@ -171,5 +171,8 @@
  *      and margin. An author's inline style with `!important` comes after a
  *      copy without it, as custom CSS has since version 35, and after the
  *      styles it outranks. Other emails are unchanged.
+ *   42  A quote and a nested list start and end on lines of their own in the
+ *      text part. In the HTML, the words on both sides of such an edge no
+ *      longer count as one long word. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 41;
+export const EMAIL_RENDERER_VERSION = 42;

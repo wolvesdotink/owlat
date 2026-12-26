@@ -160,6 +160,15 @@ describe('resolveSnippetBody', () => {
 		expect(hasGaps).toBe(true);
 	});
 
+	it('reports a gap that is only in the address of a link', () => {
+		const { html, hasGaps } = resolveSnippetBody(
+			'<p><a href="https://example.com/track?order={{order}}">Track it</a></p>',
+			{ context }
+		);
+		expect(html).toContain('href="https://example.com/track?order=[[order]]"');
+		expect(hasGaps).toBe(true);
+	});
+
 	it('has no gaps when everything resolves', () => {
 		expect(resolveSnippetBody('<p>Hi {{firstName}}</p>', { context }).hasGaps).toBe(false);
 	});

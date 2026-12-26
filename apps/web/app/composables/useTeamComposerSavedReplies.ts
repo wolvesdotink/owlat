@@ -19,6 +19,7 @@
  */
 
 import { shallowRef, type Ref } from 'vue';
+import { hasDraftGaps } from '@owlat/shared/answerMode';
 import { htmlToPlainText } from '@owlat/shared/html';
 import type { SuggestionListHandle } from '@owlat/ui/utils/listboxField';
 import { anchorToElementBox, type PopoverAnchorTarget } from '@owlat/ui/utils/popoverAnchor';
@@ -118,7 +119,8 @@ export function useTeamComposerSavedReplies(opts: {
 		opts.body.value = `${value.slice(0, range.start)}${text}${value.slice(range.end)}`;
 		opts.touched.value = true;
 		recordUse(reply._id);
-		if (resolved.hasGaps) gapGuarded.value = true;
+		// The text holds no link addresses, so a gap in one is not in this reply.
+		if (hasDraftGaps(text)) gapGuarded.value = true;
 		if (reply.attachmentCount) {
 			showToast(t('shared.savedReplies.teamFilesNotAttached', { name: reply.name }), 'info');
 		}

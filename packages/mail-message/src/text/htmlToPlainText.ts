@@ -17,7 +17,8 @@
  *    the shape a snippet, a search excerpt or a prompt wants;
  *  - `preserveBreaks: true`: the readable plain-text alternative. `<br>`,
  *    `</div>`, `</li>` and `</tr>` become a newline, `</p>` and `</h1-6>` a
- *    blank line, other tags vanish, and three or more newlines squeeze to two.
+ *    blank line, a quote or list starts and ends on a line of its own, other
+ *    tags vanish, and three or more newlines squeeze to two.
  *
  * Every regex here is linear in the input: no nested or overlapping
  * quantifiers, and every tag pattern either always succeeds from its `<` or
@@ -42,6 +43,9 @@ export interface HtmlToPlainTextOptions {
 	meter?: { chars: number };
 }
 
+/** Marks a block edge while tags are removed. A NUL in the input is replaced first, as browsers do. */
+const BLOCK_EDGE = '\0';
+
 /** Opening of a comment or of an element whose content is never visible text. */
 const HIDDEN_OPEN = /<!--|<(script|style|head)(?=[\s/>])/gi;
 
@@ -61,6 +65,8 @@ const HIDDEN_CLOSE: Record<string, RegExp> = {
 const TAG = /<[a-zA-Z/!?][^>]*(?:>|$)/g;
 
 const LINE_BREAK_TAG = /<br\b[^<>]*>|<\/(?:div|li|tr)\s*>/gi;
+/** Edges of a block that may sit inside a line of text, like a list in a list item. */
+const NESTED_BLOCK_TAG = /<\/?(?:blockquote|ol|ul)(?=[\s/>])[^<>]*>/gi;
 const PARAGRAPH_END_TAG = /<\/(?:p|h[1-6])\s*>/gi;
 
 const ENTITY = /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi;
@@ -157,15 +163,27 @@ export function dropHiddenContent(
 	return pieces.join('');
 }
 
+/** Break each line at its block edges, unless the line already starts or ends there. */
+function breakAtBlockEdges(text: string): string {
+	return text
+		.split('\n')
+		.flatMap((line) =>
+			line.includes(BLOCK_EDGE) ? line.split(BLOCK_EDGE).filter((part) => part.trim()) : line
+		)
+		.join('\n');
+}
+
 /** Visible text of an HTML fragment. See the module header for the rules. */
 export function htmlToPlainText(html: string, options: HtmlToPlainTextOptions = {}): string {
 	if (!html) return '';
 	if (options.preserveBreaks) {
 		const text = dropHiddenContent(html, '', options.meter)
+			.replaceAll('\0', '\ufffd')
 			.replace(LINE_BREAK_TAG, '\n')
 			.replace(PARAGRAPH_END_TAG, '\n\n')
+			.replace(NESTED_BLOCK_TAG, BLOCK_EDGE)
 			.replace(TAG, '');
-		return decodeHtmlEntities(text)
+		return breakAtBlockEdges(decodeHtmlEntities(text))
 			.replace(/\n{3,}/g, '\n\n')
 			.trim();
 	}

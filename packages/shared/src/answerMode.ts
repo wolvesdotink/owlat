@@ -7,7 +7,12 @@
  * gap placeholders a "draft with gaps" leaves behind.
  */
 
-import { escapeHtmlWithBreaks, htmlToPlainText } from './html';
+import {
+	decodeHtmlEntities,
+	dropHiddenContent,
+	escapeHtmlWithBreaks,
+	htmlToPlainText,
+} from './html';
 
 /**
  * The error a "Draft with AI" stream ends with when the draft would need a fact
@@ -74,6 +79,29 @@ export function findDraftGaps(text: string): DraftGap[] {
 /** Whether `text` still holds a gap placeholder. */
 export function hasDraftGaps(text: string): boolean {
 	return findDraftGaps(text).length > 0;
+}
+
+/** The start tag of a link; an unclosed one runs to the end, so no text is scanned twice. */
+const LINK_TAG = /<a(?=[\s/])(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'>])*/gi;
+/** A link tag's `href` value. The last two branches step over the quoted values of other attributes. */
+const LINK_TARGET =
+	/(?<=[\s"'/])href\s*=\s*(?:"([^"]*)"?|'([^']*)'?|([^\s"'>]+))|"[^"]*"?|'[^']*'?/gi;
+
+/** The decoded address a link's start tag gives; browsers read the first `href` only. */
+function linkTargetOf(tag: string): string {
+	for (const [, double, single, bare] of tag.matchAll(LINK_TARGET)) {
+		const target = double ?? single ?? bare;
+		if (target !== undefined) return decodeHtmlEntities(target);
+	}
+	return '';
+}
+
+/** Every gap placeholder in the addresses of the links in `html`, in order. The text does not show them. */
+export function findLinkGaps(html: string): DraftGap[] {
+	if (!html.includes('[[') && !html.includes('&#')) return [];
+	return [...dropHiddenContent(html, '').matchAll(LINK_TAG)].flatMap(([tag]) =>
+		findDraftGaps(linkTargetOf(tag))
+	);
 }
 
 /** The placeholder for a missing fact, as the drafter writes it. */
