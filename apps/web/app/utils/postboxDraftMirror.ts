@@ -27,10 +27,9 @@ import type { DraftComposerMode, DraftFields } from './postboxDraftFields';
  * The mirrored slice of composer state: everything a person types. Attachments
  * and the From identity are server-owned and never mirrored or restored.
  *
- * Unlike autosave's wire snapshot (`composeDraftFields`, which leaves an empty
- * list out in simple mode so plain writing never clears stored blocks), the
- * mirror always records the blocks the composer holds, in every mode, and the
- * row's blocks are normalized the same way. So the comparison is like for like.
+ * Like autosave's wire snapshot (`composeDraftFields`), the mirror always records
+ * the blocks the composer holds, in every mode, and the row's blocks are
+ * normalized the same way. So the comparison is like for like.
  */
 export interface MirrorFields {
 	toAddresses: string[];

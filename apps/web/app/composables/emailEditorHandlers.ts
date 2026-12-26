@@ -1,5 +1,10 @@
 import { ref } from 'vue';
-import type { EditorBlock, ImageUploadResult, SavedBlock } from '@owlat/email-builder';
+import type {
+	EditorBlock,
+	EmailBuilderHandlers,
+	ImageUploadResult,
+	SavedBlock,
+} from '@owlat/email-builder';
 // The leaf, not the barrel: the composer's designer loads the builder on its own.
 import { provideEmailBuilderHandlers } from '@owlat/email-builder/handlers';
 import { api } from '@owlat/api';
@@ -126,7 +131,12 @@ export function createSavedBlockSaveHandler(
  * `uploadPastedImages: false` leaves an image pasted on the canvas to the host.
  * Uploading one puts it in the media library, which every member can browse.
  */
-export function provideEmailEditorHandlers(options: { uploadPastedImages?: boolean } = {}) {
+export function provideEmailEditorHandlers(
+	options: {
+		uploadPastedImages?: boolean;
+		imageUrl?: EmailBuilderHandlers['imageUrl'];
+	} = {}
+) {
 	const { t } = useI18n();
 	const { can } = usePermissions();
 	const { showToast } = useToast();
@@ -169,6 +179,7 @@ export function provideEmailEditorHandlers(options: { uploadPastedImages?: boole
 	provideEmailBuilderHandlers({
 		onError: (message) => showToast(message, 'warning'),
 		uploadImage: options.uploadPastedImages === false ? undefined : uploadToLibrary,
+		imageUrl: options.imageUrl,
 		pickFromMediaLibrary: (onSelect) => {
 			mediaPickerCallback = onSelect;
 			showMediaPicker.value = true;

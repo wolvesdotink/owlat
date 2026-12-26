@@ -85,6 +85,12 @@ export interface EmailBuilderHandlers {
 	 * the host.
 	 */
 	uploadImage?: (file: File) => Promise<ImageUploadResult>;
+	/**
+	 * The URL to show an image from whose address a browser cannot load, such as a
+	 * picture attached to the message (`cid:…`). For the screen only: the block
+	 * keeps the address. `undefined` leaves the image as it is.
+	 */
+	imageUrl?: (src: string) => string | undefined;
 	/** Pick an image from the media library (optional). Calls onSelect with the result. */
 	pickFromMediaLibrary?: (onSelect: (result: ImageUploadResult) => void) => void;
 	/** Saved blocks integration (optional) */

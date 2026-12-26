@@ -10,6 +10,7 @@ export function useTextClipboard(options: {
 	inlineOnly: () => boolean;
 }) {
 	const reportDroppedImages = useDroppedImagesNotice();
+	const handlers = inject(EmailBuilderHandlersKey, null);
 
 	function onCopy(event: ClipboardEvent) {
 		if (options.editorEl.value) copyFromEditor(event, options.editorEl.value);
@@ -18,7 +19,8 @@ export function useTextClipboard(options: {
 	function onPaste(event: ClipboardEvent) {
 		const root = options.editorEl.value;
 		if (!root) return;
-		reportDroppedImages(pasteIntoEditor(event, root, options.inlineOnly() ? 'inline' : 'text'));
+		const target = options.inlineOnly() ? 'inline' : 'text';
+		reportDroppedImages(pasteIntoEditor(event, root, target, handlers?.imageUrl));
 	}
 
 	return { onCopy, onPaste };

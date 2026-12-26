@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@owlat/api/dataModel';
-import type { ComposerMode, ComposerSeed } from '~/composables/postbox/usePostboxCompose';
+import type { ComposerSeed } from '~/composables/postbox/usePostboxCompose';
 import type { BeforeReady } from '~/composables/postbox/usePostboxComposeRow';
 import {
 	usePostboxComposerAnswerFrame,
@@ -9,6 +9,7 @@ import {
 import { usePostboxComposerAnswerApi } from '~/composables/postbox/usePostboxComposerAnswerApi';
 import { usePostboxComposerGaps } from '~/composables/postbox/usePostboxComposerGaps';
 import { usePostboxComposerHandoff } from '~/composables/postbox/usePostboxComposerHandoff';
+import { usePostboxComposerMode } from '~/composables/postbox/usePostboxComposerMode';
 import { usePostboxComposerSendChoice } from '~/composables/postbox/usePostboxComposerSendChoice';
 import { convertReplyToReplyAll } from '~/utils/postboxReplyDefault';
 import { mailboxComposerTarget } from '~/utils/composerTarget';
@@ -164,11 +165,7 @@ function onApplyReplyAll() {
 	ccAddresses.value = converted.cc;
 }
 
-function switchMode(target: ComposerMode) {
-	// The mode decides which body goes out; it waits for the saved one to load.
-	if (bodyPending.value) return;
-	composerMode.value = target;
-}
+const { switchMode } = usePostboxComposerMode({ composerMode, bodyHtml, bodyBlocks, bodyPending });
 
 function onSignatureChange(event: Event) {
 	const target = event.target as HTMLSelectElement;
@@ -251,6 +248,7 @@ const { gapCount } = usePostboxComposerGaps({ rootEl, bodyHtml });
 const savedReplies = usePostboxComposerSnippets(props.seed, compose, { rootEl, basicEditor });
 const { answerApi, footerStatus, gapsHoldSend } = usePostboxComposerAnswerApi({
 	bodyHtml,
+	composerMode,
 	attachments,
 	followUpRemindAt,
 	addFiles,
@@ -416,6 +414,7 @@ function onKeydown(event: KeyboardEvent) {
 			<PostboxComposerAdvisory
 				v-model:body-html="bodyHtml"
 				:ai-enabled="aiRewriteEnabled"
+				:design-open="composerMode === 'full'"
 				:mailbox-id="seed.mailboxId"
 				:in-reply-to-message-id="seed.inReplyToMessageId"
 			/>

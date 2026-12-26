@@ -52,14 +52,16 @@ describe('composeDraftFields', () => {
 		expect(fields.composerMode).toBe(mode);
 	});
 
-	it('writes an empty list only in full mode, so plain writing clears no stored blocks', () => {
-		const empty = (mode: DraftComposerMode) => ({
-			...fieldRefs(mode),
-			bodyBlocks: ref<EditorBlock[]>([]),
-		});
-		expect(composeDraftFields(empty('full')).bodyBlocks).toBe('[]');
-		expect(composeDraftFields(empty('simple')).bodyBlocks).toBeUndefined();
-	});
+	it.each(['full', 'simple'] as const)(
+		'writes the empty list in %s mode, so a design that was emptied does not come back',
+		(mode) => {
+			const fields = composeDraftFields({
+				...fieldRefs(mode),
+				bodyBlocks: ref<EditorBlock[]>([]),
+			});
+			expect(fields.bodyBlocks).toBe('[]');
+		}
+	);
 
 	it('copies the recipient lists, so a later edit cannot reach the snapshot', () => {
 		const refs = fieldRefs('simple');

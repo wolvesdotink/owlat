@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { shallowRef, computed, inject, onMounted, onUnmounted, nextTick } from 'vue';
 import {
 	emailLinkColor,
 	innerHeadingFont,
@@ -15,6 +15,8 @@ import type {
 } from '../../types';
 import { isHeadingBlock } from '../../utils/blocks';
 import { EDITABLE_MARK } from '../../utils/canvasFragment';
+import { showHostImages } from '../../utils/hostImages';
+import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { useSlashCommands } from '../../composables/useSlashCommands';
 import {
 	menuPosition,
@@ -48,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 const editorEl = shallowRef<HTMLElement | null>(null);
+const handlers = inject(EmailBuilderHandlersKey, null);
 const wrapperEl = shallowRef<HTMLElement | null>(null);
 let blurTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -281,8 +284,9 @@ function handleKeydown(event: KeyboardEvent) {
 // contenteditable.
 onMounted(() => {
 	if (editorEl.value) {
-		editorEl.value.innerHTML = sanitizeEditorHtml(
-			(props.block.content as TextBlockContent).html || ''
+		editorEl.value.innerHTML = showHostImages(
+			sanitizeEditorHtml((props.block.content as TextBlockContent).html || ''),
+			handlers?.imageUrl
 		);
 		nextTick(() => {
 			editorEl.value?.focus();

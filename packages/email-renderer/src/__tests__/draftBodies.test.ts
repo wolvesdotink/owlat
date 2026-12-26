@@ -221,3 +221,68 @@ describe('renderDraftBodies as person-to-person mail', () => {
 		expect(html).toContain('src="https://mail.example.com/social-icons/badge/github.png"');
 	});
 });
+
+describe('a design in a reply or a forward', () => {
+	const text = (html: string) => ({ id: 't', type: 'text', content: { html } });
+	const divider = { id: 'd', type: 'divider', content: { color: '#dddddd', thickness: 1 } };
+	const SIGNATURE = '<br><br><div data-postbox-signature="true"><p>Ines Ortiz</p></div>';
+	const QUOTE =
+		'<br><br><div class="gmail_quote"><div>On Monday, Jonas wrote:</div>' +
+		'<blockquote class="gmail_quote"><p>Could you send the invoice?</p></blockquote></div>';
+	const WRITTEN = '<div data-postbox-design="true"><p>Here it is</p></div>';
+	const design = (bodyHtml: string, ...blocks: object[]) => ({
+		composerMode: 'full',
+		bodyBlocks: JSON.stringify(blocks),
+		bodyHtml,
+	});
+	const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
+
+	it.each([
+		['of text alone', [text('<p>Here it is</p>')]],
+		['with a layout', [text('<p>Here it is</p>'), divider]],
+	])('sends a design %s, then the signature, then the quote, once each', (_name, blocks) => {
+		const { html, text: plain } = renderDraftBodies(
+			design(`${WRITTEN}${SIGNATURE}${QUOTE}`, ...blocks)
+		);
+		for (const body of [html, plain]) {
+			const order = ['Here it is', 'Ines Ortiz', 'On Monday, Jonas wrote:', 'Could you send'];
+			expect(order.map((part) => count(body, part))).toEqual([1, 1, 1, 1]);
+			const at = order.map((part) => body.indexOf(part));
+			expect(at).toEqual([...at].sort((a, b) => a - b));
+		}
+		// One document, with all of it in the body.
+		expect(count(html, '</body>')).toBe(1);
+		expect(html.indexOf('Could you send')).toBeLessThan(html.indexOf('</body>'));
+	});
+
+	it('keeps the quoted mail light in dark mode, where its own colours stay readable', () => {
+		const { html } = renderDraftBodies(design(QUOTE, text('<p>Here it is</p>'), divider), {
+			darkMode: true,
+		});
+		const surface = html.lastIndexOf('owlat-own-bg', html.indexOf('On Monday'));
+		expect(surface).toBeGreaterThan(html.indexOf('Here it is'));
+	});
+
+	it('strips active markup from the quote', () => {
+		const { html } = renderDraftBodies(
+			design('<div class="gmail_quote"><p onclick="x()">Hi</p><script>x()</script></div>', divider)
+		);
+		expect(html).toContain('<p>Hi</p>');
+		expect(html).not.toMatch(/<script|onclick/);
+	});
+
+	it('renders a design without a quote as it is', () => {
+		const blocks = [text('<p>Here it is</p>'), divider];
+		expect(renderDraftBodies(design(WRITTEN, ...blocks))).toEqual(
+			renderDraftBodies(design('', ...blocks))
+		);
+	});
+
+	it('still sends the plain text a person wrote by hand', () => {
+		const { text: plain } = renderDraftBodies({
+			...design(QUOTE, text('<p>Here it is</p>')),
+			bodyText: 'By hand',
+		});
+		expect(plain).toBe('By hand');
+	});
+});

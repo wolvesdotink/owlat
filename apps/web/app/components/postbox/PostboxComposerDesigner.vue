@@ -9,10 +9,16 @@
  * composer, instead of going to the media library everyone can browse. And
  * text is written to the blocks as it is typed, so autosave, Send and leaving
  * never miss what is still in an open text editor.
+ *
+ * The design holds what a person writes. The signature and the quoted or
+ * forwarded mail stay in `bodyHtml`, and the body shows them below the builder; see
+ * `utils/postboxDesignSync`, which also takes over the text that was there first.
  */
 import type { EditorBlock, EmailBuilder, EmailBuilderConfig } from '@owlat/email-builder';
 import { provideEmailEditorHandlers } from '~/composables/emailEditorHandlers';
+import type { InlineImageSources } from '~/composables/postbox/usePostboxInlineImages';
 import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
+import type { createDesignSync } from '~/utils/postboxDesignSync';
 
 // Imported dynamically although this component is lazy too: a static import here
 // makes the bundler merge the builder with modules that small dialogs share, and
@@ -21,15 +27,28 @@ const LazyEmailBuilder = defineAsyncComponent(() =>
 	import('@owlat/email-builder').then((m) => m.EmailBuilder)
 );
 
+const props = defineProps<{
+	inlineImageSources: InlineImageSources;
+	/**
+	 * From the composer, which loads the renderer it needs anyway. Imported here, in
+	 * a chunk of its own, it would split the renderer's chunk for every page.
+	 */
+	createSync: typeof createDesignSync;
+}>();
 const emit = defineEmits<{ (e: 'return-to-writing'): void }>();
 
 const blocks = defineModel<EditorBlock[]>('blocks', { required: true });
+const bodyHtml = defineModel<string>('bodyHtml', { required: true });
 const subject = defineModel<string>('subject', { required: true });
 
 const { t } = useI18n();
 const builderFits = useEmailBuilderViewport();
 const { showMediaPicker, onMediaPickerSelect } = provideEmailEditorHandlers({
 	uploadPastedImages: false,
+	imageUrl: (src) =>
+		src.startsWith('cid:')
+			? props.inlineImageSources.urls.get(src.slice('cid:'.length))
+			: undefined,
 });
 
 const config: EmailBuilderConfig = {
@@ -44,12 +63,31 @@ const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);
 // be overwritten by the next edit. Those start the builder over.
 const emitted = new WeakSet<EditorBlock[]>();
 const builderKey = ref(0);
+// The builder emits the same array for every edit after its first, which the
+// model does not count as a change.
+const edits = ref(0);
 function onBuilderEdit(next: EditorBlock[]) {
 	emitted.add(toRaw(next));
 	blocks.value = next;
+	edits.value++;
 }
 watch(blocks, (next) => {
 	if (!emitted.has(toRaw(next))) builderKey.value++;
+});
+
+// The builder waits for the first pass, so the text it starts with is not a change
+// its Undo could take away.
+const sync = shallowRef<ReturnType<typeof createDesignSync> | null>(null);
+function settle() {
+	if (!sync.value) return;
+	const settled = sync.value({ blocks: blocks.value, bodyHtml: bodyHtml.value });
+	if (settled.blocks !== blocks.value) blocks.value = settled.blocks;
+	if (settled.bodyHtml !== bodyHtml.value) bodyHtml.value = settled.bodyHtml;
+}
+watch([blocks, bodyHtml, edits], settle);
+onMounted(() => {
+	sync.value = props.createSync();
+	settle();
 });
 </script>
 
@@ -63,6 +101,7 @@ watch(blocks, (next) => {
 	</EmailBuilderViewportGate>
 	<div v-else class="h-full" @input="builder?.syncInlineEdit()">
 		<LazyEmailBuilder
+			v-if="sync"
 			:key="builderKey"
 			ref="builder"
 			:blocks="blocks"
@@ -72,6 +111,7 @@ watch(blocks, (next) => {
 			:config="config"
 			@update:blocks="onBuilderEdit"
 		/>
+
 		<MediaPickerModal
 			v-model:open="showMediaPicker"
 			:upload-note="t('components.postbox.postboxComposerDesigner.uploadNote')"

@@ -1,14 +1,12 @@
 /**
- * The composer body in Designer mode, with the REAL email builder: it injects
- * its handlers from an ancestor and throws without them, which a stubbed
- * builder never shows. Covered here: the builder opens, what it offers in a
- * personal mail, who may upload and save blocks, and that a design (the text
- * still being typed included) reaches the composer's blocks and survives a
- * round trip through plain writing.
+ * The composer body in Designer mode, with the REAL email builder. Covered here:
+ * the builder opens, what it offers in a personal mail, who may upload and save
+ * blocks, and that a design (the text still being typed included) reaches the
+ * composer's blocks and survives a round trip through plain writing. What the
+ * message held before is in `PostboxComposerBodyDesignText.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineAsyncComponent, defineComponent, h, onErrorCaptured, ref } from 'vue';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import {
 	EmailBuilder,
 	createBlock,
@@ -17,123 +15,19 @@ import {
 	type ImageBlockContent,
 	type TextBlockContent,
 } from '@owlat/email-builder';
-import UiIconBox from '@owlat/ui/components/ui/IconBox.vue';
-import UiInput from '@owlat/ui/components/ui/Input.vue';
-import UiTabs from '@owlat/ui/components/ui/Tabs.vue';
-import { hasPermission, type Permission } from '@owlat/shared/organizationPermissions';
-import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
-import { useEmailImageCopy } from '~/composables/useEmailImageCopy';
-import type { ComposerMode } from '~/composables/postbox/usePostboxCompose';
-import EmailBuilderViewportGate from '~/components/email/EmailBuilderViewportGate.vue';
 import MediaPickerModal from '~/components/MediaPickerModal.vue';
-import PostboxComposerBody from '../PostboxComposerBody.vue';
+import {
+	ASSET,
+	builderFits,
+	button,
+	mountBody,
+	role,
+	showToast,
+	stubDesignHost,
+	text,
+} from './composerBodyDesignHarness';
 
-const role = ref<'owner' | 'admin' | 'editor'>('owner');
-const builderFits = ref(true);
-const query = vi.fn(async (): Promise<unknown> => []);
-const showToast = vi.fn();
-
-const ASSET = {
-	_id: 'asset-1',
-	url: 'https://files.example.com/team.png',
-	storageId: 'storage-1',
-	filename: 'team.png',
-	mimeType: 'image/png',
-	fileSize: 10,
-};
-
-beforeEach(() => {
-	role.value = 'owner';
-	builderFits.value = true;
-	query.mockReset().mockResolvedValue([]);
-	showToast.mockReset();
-	vi.stubGlobal('defineAsyncComponent', defineAsyncComponent);
-	vi.stubGlobal('useI18n', i18nStubs.useI18n);
-	vi.stubGlobal('usePostboxGhostGate', () => ({ ghostSuggestionsEnabled: ref(false) }));
-	vi.stubGlobal('usePermissions', () => ({
-		can: (permission: Permission) => hasPermission(role.value, permission),
-	}));
-	vi.stubGlobal('useEmailBuilderViewport', () => builderFits);
-	vi.stubGlobal('useToast', () => ({ showToast }));
-	vi.stubGlobal('useEmailImageCopy', useEmailImageCopy);
-	vi.stubGlobal('useBackendOperation', () => ({
-		run: vi.fn(async () => ({ ok: true, result: 'id-1' })),
-	}));
-	vi.stubGlobal('requireConvex', () => ({ query }));
-	vi.stubGlobal('useDebouncedSearch', () => ({ searchQuery: ref(''), debouncedSearch: ref('') }));
-	vi.stubGlobal('usePaginatedQuery', () => ({
-		results: ref([ASSET]),
-		status: ref('Exhausted'),
-		loadMore: vi.fn(),
-		isLoading: ref(false),
-	}));
-	vi.stubGlobal('useDropZone', () => ({
-		isDragOver: ref(false),
-		handleDragOver: vi.fn(),
-		handleDragLeave: vi.fn(),
-		handleDrop: vi.fn(),
-	}));
-});
-
-function text(id: string, html: string): EditorBlock {
-	const block = createBlock('text', defaultTheme);
-	return { ...block, id, content: { ...block.content, html } } as EditorBlock;
-}
-
-/** The composer around the body: it owns the mode and the blocks. */
-async function mountBody(blocks: EditorBlock[] = [], startMode: ComposerMode = 'full') {
-	const bodyBlocks = ref<EditorBlock[]>(blocks);
-	const mode = ref<ComposerMode>(startMode);
-	const errors: string[] = [];
-	const wrapper = mount(
-		defineComponent({
-			setup() {
-				onErrorCaptured((error) => {
-					errors.push(error.message);
-					return false;
-				});
-				return () =>
-					h(PostboxComposerBody, {
-						mailboxId: 'mbx-1' as never,
-						composerMode: mode.value,
-						bodyPending: false,
-						inlineImageSources: { scope: 'draft-1', urls: new Map() },
-						persistentToolbar: false,
-						rewriteEnabled: false,
-						embedImage: async () => null,
-						onRemoveEmbeddedImage: () => {},
-						bindEditor: () => {},
-						bodyHtml: '<p>Hello</p>',
-						'onUpdate:bodyHtml': () => {},
-						subject: 'Team lunch',
-						'onUpdate:subject': () => {},
-						bodyBlocks: bodyBlocks.value,
-						'onUpdate:bodyBlocks': (next: EditorBlock[]) => (bodyBlocks.value = next),
-						onReturnToWriting: () => (mode.value = 'simple'),
-					});
-			},
-		}),
-		{
-			attachTo: document.body,
-			global: {
-				plugins: [createTestI18n()],
-				components: { EmailBuilderViewportGate, MediaPickerModal, UiIconBox, UiInput, UiTabs },
-				stubs: { PostboxBasicEditor: true },
-				mocks: { formatCompactFileSize: (bytes: number) => `${bytes} B` },
-			},
-		}
-	);
-	await vi.dynamicImportSettled();
-	await flushPromises();
-	return { wrapper, bodyBlocks, mode, errors };
-}
-
-/** A button by its accessible name, wherever it is (teleported toolbars included). */
-function button(name: string): HTMLButtonElement | undefined {
-	return [...document.querySelectorAll('button')].find(
-		(el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim() === name
-	);
-}
+beforeEach(stubDesignHost);
 
 /** Open the media picker from the image block's settings. */
 async function browseImages() {

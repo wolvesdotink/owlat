@@ -11,6 +11,7 @@ import {
 } from '@owlat/ui/utils/pastedHtml';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import { CARET_SPACER } from '../composables/useVariableTrigger';
+import { pastedHostImages, showHostImages, type ImageUrl } from './hostImages';
 
 const COPY_MARK = 'data-owlat-text';
 
@@ -162,7 +163,8 @@ function insertAtSelection(root: HTMLElement, html: string): void {
 export function pasteIntoEditor(
 	event: ClipboardEvent,
 	root: HTMLElement,
-	target: PasteTarget
+	target: PasteTarget,
+	imageUrl?: ImageUrl
 ): number {
 	const data = event.clipboardData;
 	if (!data) return 0;
@@ -178,6 +180,7 @@ export function pasteIntoEditor(
 	event.preventDefault();
 	// A host that attaches pasted files would add the picture of the same text.
 	event.stopPropagation();
-	insertAtSelection(root, sanitizeEditorHtml(pasted.html));
+	const html = pastedHostImages(pasted.html, data.getData('text/html'), imageUrl);
+	insertAtSelection(root, showHostImages(sanitizeEditorHtml(html), imageUrl));
 	return pasted.droppedImages;
 }

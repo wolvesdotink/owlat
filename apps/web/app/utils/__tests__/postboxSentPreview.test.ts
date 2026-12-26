@@ -86,6 +86,23 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 		expect(new URL(url).protocol).toBe('https:');
 	});
 
+	it('shows the ones inside a design the same way', () => {
+		const part = 'a1@owlat.inline';
+		const design = {
+			composerMode: 'full',
+			bodyBlocks: JSON.stringify([
+				{
+					id: 't',
+					type: 'text',
+					content: { html: `<p>Logo</p><img src="cid:${part}" alt="Logo">` },
+				},
+			]),
+		};
+		const preview = buildSentPreview(design, ORIGIN, (cid) => (cid === part ? url : undefined));
+		expect(imgOf(preview.html)).toContain(`src="${url.replace(/&/g, '&amp;')}"`);
+		expect(imgOf(buildSentPreview(design, ORIGIN).html)).not.toContain('src=');
+	});
+
 	it('leaves one whose URL is not known yet without a src', () => {
 		const preview = buildSentPreview(draft, ORIGIN, () => undefined);
 		expect(imgOf(preview.html)).not.toContain('src=');

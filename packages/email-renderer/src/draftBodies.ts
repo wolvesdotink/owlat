@@ -1,4 +1,5 @@
 import type { EditorBlock } from '@owlat/shared';
+import { splitAnswerBody } from '@owlat/shared/answerMode';
 import { renderBlockFragment, renderEmailHtml } from './renderer';
 import { resolvePlainText } from './plaintext';
 import { withVisiblePreview } from './preheader';
@@ -82,11 +83,35 @@ function isRenderableBlock(value: unknown): value is EditorBlock {
 }
 
 /**
+ * What follows a design (signature, quoted or forwarded mail) as its last Block.
+ *
+ * The background is its own, so it stays light in dark mode: a quoted mail
+ * brings colours chosen for a light page, and the design's forced dark text
+ * colour would make parts of it unreadable.
+ */
+function tailBlock(html: string): EditorBlock {
+	return {
+		id: 'postbox-tail',
+		type: 'text',
+		content: {
+			html,
+			blockType: 'paragraph',
+			fontSize: 16,
+			textColor: '#374151',
+			lineHeight: 1.5,
+			backgroundColor: '#ffffff',
+		},
+	};
+}
+
+/**
  * Resolve the final HTML + plain-text bodies for a draft.
  *
  *   - composerMode='full': bodyBlocks holds the block document built by the
  *     @owlat/email-builder; render it through the pipeline directly. A design
- *     of nothing but text goes out as a plain mail (`isPlainMail`).
+ *     of nothing but text goes out as a plain mail (`isPlainMail`). The
+ *     signature and the quoted or forwarded mail are not part of the design:
+ *     they are the tail of bodyHtml and follow it (`tailBlock`).
  *   - composerMode='simple' (or unset): bodyHtml holds rich-text HTML from the
  *     in-house PostboxBasicEditor, always a plain mail.
  */
@@ -109,13 +134,16 @@ export function renderDraftBodies(
 		try {
 			const blocks = parseDraftBlocks(draft.bodyBlocks);
 			if (blocks.length > 0) {
+				const { tail } = splitAnswerBody(draft.bodyHtml ?? '');
+				const all = tail ? [...blocks, tailBlock(tail)] : blocks;
 				const html = isPlainMail(blocks)
 					? renderPlainMail(
-							blocks.map((block) => renderBlockFragment(block, renderOptions)).join(''),
+							blocks.map((block) => renderBlockFragment(block, renderOptions)).join('') +
+								sanitizeRawHtml(tail),
 							renderOptions
 						)
-					: withVisiblePreview(renderEmailHtml(blocks, renderOptions));
-				const text = resolvePlainText(blocks, draft.bodyText);
+					: withVisiblePreview(renderEmailHtml(all, renderOptions));
+				const text = resolvePlainText(all, draft.bodyText);
 				return { html, text };
 			}
 		} catch (err) {

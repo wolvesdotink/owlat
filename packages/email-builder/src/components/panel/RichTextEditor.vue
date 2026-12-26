@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import UiTooltip from '@owlat/ui/components/ui/Tooltip.vue';
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import { computed, inject, ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRichText } from '@owlat/ui/composables/useRichText';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import type { Variable } from '../../types';
+import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { useTextClipboard } from '../../composables/useTextClipboard';
+import { showHostImages, writtenHostImages } from '../../utils/hostImages';
 import { lockChips } from '../../utils/textClipboard';
 import { insertVariableChip, useVariableTrigger } from '../../composables/useVariableTrigger';
 import {
@@ -53,11 +55,16 @@ const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent
 const modKey = computed(() => (isMac ? '⌘' : label('Ctrl')));
 const shortcutTitle = (key: string, letter: string) => `${t(key)} (${modKey.value}+${letter})`;
 
+const handlers = inject(EmailBuilderHandlersKey, null);
+const shownHtml = (stored: string) =>
+	showHostImages(sanitizeEditorHtml(stored), handlers?.imageUrl);
+const storedHtml = (shown: string) => sanitizeEditorHtml(writtenHostImages(shown));
+
 // Sync content from prop to editor. Stored HTML is sanitized before it enters
 // the live contenteditable, on mount and on every prop change.
 onMounted(() => {
 	if (editorRef.value) {
-		editorRef.value.innerHTML = sanitizeEditorHtml(props.value);
+		editorRef.value.innerHTML = shownHtml(props.value);
 	}
 });
 
@@ -71,9 +78,8 @@ watch(
 	(newVal) => {
 		if (newVal === lastEmitted) return;
 		lastEmitted = null;
-		const safe = sanitizeEditorHtml(newVal);
-		if (editorRef.value && sanitizeEditorHtml(editorRef.value.innerHTML) !== safe) {
-			editorRef.value.innerHTML = safe;
+		if (editorRef.value && storedHtml(editorRef.value.innerHTML) !== sanitizeEditorHtml(newVal)) {
+			editorRef.value.innerHTML = shownHtml(newVal);
 		}
 		if (isSourceMode.value) {
 			sourceValue.value = newVal;
@@ -82,7 +88,7 @@ watch(
 );
 
 function emitSanitized(html: string) {
-	lastEmitted = sanitizeEditorHtml(html);
+	lastEmitted = storedHtml(html);
 	emit('update', lastEmitted);
 }
 
@@ -127,8 +133,7 @@ function toggleSourceMode() {
 	// the prop watcher (the echo of what was just emitted is skipped) fills it.
 	if (leavingSource) {
 		nextTick(() => {
-			if (editorRef.value)
-				editorRef.value.innerHTML = lastEmitted ?? sanitizeEditorHtml(props.value);
+			if (editorRef.value) editorRef.value.innerHTML = shownHtml(lastEmitted ?? props.value);
 		});
 	}
 }

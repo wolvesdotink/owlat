@@ -28,9 +28,11 @@ import { computed, ref, type Ref } from 'vue';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import type { BackendOperationResult } from '~/composables/useBackendOperation';
+import type { ComposerMode } from './usePostboxCompose';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
 import { freshDraftText, replaceAnswerText, splitAnswerBody } from '~/utils/answerDraft';
 import { setAiWrittenText } from '~/utils/postboxAiWrittenText';
+import { unmarkDesignText } from '~/utils/postboxDesignBody';
 import { formatTime } from '~/utils/formatters';
 import { insertSelectedQuote } from '~/utils/postboxSelectedQuote';
 
@@ -69,6 +71,7 @@ export interface AnswerComposerApi {
 
 export function usePostboxComposerAnswerApi(opts: {
 	bodyHtml: Ref<string>;
+	composerMode: Readonly<Ref<ComposerMode>>;
 	attachments: Ref<ComposerAttachment[]>;
 	followUpRemindAt: Ref<number | null>;
 	addFiles: (files: File[]) => Promise<void>;
@@ -110,6 +113,9 @@ export function usePostboxComposerAnswerApi(opts: {
 			return saved.ok ? saved.result : null;
 		},
 		streamAiDraft(text) {
+			// The builder starts over for text it did not write, so an open design
+			// gets the draft once, when it is settled. Until then it can be edited.
+			if (opts.composerMode.value === 'full') return;
 			keepWrittenBefore();
 			opts.bodyHtml.value = replaceAnswerText(opts.bodyHtml.value, text);
 			setAiWrittenText(opts.bodyHtml, text);
@@ -130,8 +136,15 @@ export function usePostboxComposerAnswerApi(opts: {
 			}
 		},
 		discardAiDraft() {
-			const { tail } = splitAnswerBody(opts.bodyHtml.value);
-			opts.bodyHtml.value = `${writtenBefore ?? ''}${tail}`;
+			// Null: nothing went in. A draft streamed beside an open design is held
+			// back until it is settled, and can be taken back before that.
+			if (writtenBefore !== null) {
+				const { tail } = splitAnswerBody(opts.bodyHtml.value);
+				// The design it was written in may have been left since.
+				const isDesign = opts.composerMode.value === 'full';
+				const written = isDesign ? writtenBefore : unmarkDesignText(writtenBefore);
+				opts.bodyHtml.value = `${written}${tail}`;
+			}
 			writtenBefore = null;
 			aiDraft.value = null;
 			setAiWrittenText(opts.bodyHtml, null);

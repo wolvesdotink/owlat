@@ -1,11 +1,17 @@
 import { ref, shallowRef, computed, type Ref, type ShallowRef, type ComputedRef } from 'vue';
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '../types';
+import { writtenHostImages } from '../utils/hostImages';
 
 export interface UseInlineTextEditOptions {
 	activeBlock: ComputedRef<EditorBlock | null>;
 	onUpdate: (blockId: string, key: string, value: unknown) => void;
 	onDeleteBlock?: (blockId: string) => void;
+	/**
+	 * Whether a text block that holds only a picture stays. In a message, a picture
+	 * can stand in the text, and deleting its block would take it out of the mail.
+	 */
+	keepsPictures?: boolean;
 }
 
 export interface UseInlineTextEditReturn {
@@ -29,7 +35,7 @@ export interface UseInlineTextEditReturn {
  * Manages inline text editing state for the email builder canvas.
  */
 export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineTextEditReturn {
-	const { activeBlock, onUpdate, onDeleteBlock } = options;
+	const { activeBlock, onUpdate, onDeleteBlock, keepsPictures } = options;
 
 	const inlineEditBlockId = ref<string | null>(null);
 	const inlineEditorRef = shallowRef<{ el: HTMLElement } | null>(null);
@@ -57,7 +63,8 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 			const html = inlineEditorRef.value.el.innerHTML;
 
 			// Auto-delete empty text blocks on blur
-			const isEmpty = !html || html === '<br>' || html.replace(/<[^>]*>/g, '').trim() === '';
+			const holdsPicture = keepsPictures && /<img\b/i.test(html);
+			const isEmpty = !holdsPicture && html.replace(/<[^>]*>/g, '').trim() === '';
 			if (isEmpty && onDeleteBlock) {
 				onDeleteBlock(inlineEditBlockId.value);
 				inlineEditBlockId.value = null;
@@ -76,7 +83,7 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		// Belt-and-suspenders: scrub contenteditable output before it is
 		// persisted, so a pasted `<img onerror=…>`/`<script>` never reaches
 		// storage. The renderer sanitises again at the email boundary.
-		const committed = sanitizeEditorHtml(html);
+		const committed = sanitizeEditorHtml(writtenHostImages(html));
 		// Closing without a change commits nothing: rewriting the block would
 		// count as an edit, and a host that held a newer server copy back
 		// while the editor was open could no longer follow it.

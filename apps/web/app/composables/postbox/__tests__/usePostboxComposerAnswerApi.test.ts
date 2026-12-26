@@ -45,6 +45,7 @@ beforeEach(() => {
 function setup(body = `<p>my notes</p>${QUOTE}`) {
 	const state = {
 		bodyHtml: ref(body),
+		composerMode: ref<'simple' | 'full'>('simple'),
 		attachments: ref<{ storageId: string; filename: string; contentType: string; size: number }[]>(
 			[]
 		),
@@ -90,6 +91,46 @@ describe('usePostboxComposerAnswerApi', () => {
 		expect(answerApi.aiDraft.value).toBe('Hi Jonas,\n\nattached.');
 		expect(state.flush).toHaveBeenCalled();
 		expect(run).toHaveBeenCalledWith({ draftId: 'd1', aiBaseline: 'Hi Jonas,\n\nattached.' });
+	});
+
+	it('hands an open design the settled AI draft only, not every streamed piece', async () => {
+		const { answerApi, state } = setup();
+		state.composerMode.value = 'full';
+		answerApi.streamAiDraft('Hi Jo');
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
+		await answerApi.applyAiDraft('Hi Jonas');
+		expect(state.bodyHtml.value).toBe(`<p>Hi Jonas</p>${QUOTE}`);
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
+	});
+
+	it('puts back what was typed in the design while the AI draft was written', async () => {
+		const { answerApi, state } = setup();
+		state.composerMode.value = 'full';
+		answerApi.streamAiDraft('AI');
+		state.bodyHtml.value = `<p>my notes and more</p>${QUOTE}`;
+		await answerApi.applyAiDraft('AI text');
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes and more</p>${QUOTE}`);
+	});
+
+	it('leaves the text alone when a draft is taken back that never went in', () => {
+		const { answerApi, state } = setup();
+		state.composerMode.value = 'full';
+		answerApi.streamAiDraft('AI');
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
+	});
+
+	it('puts text of a design back as plain writing once the design was left', async () => {
+		const { answerApi, state } = setup(
+			`<div data-postbox-design="true"><p>my notes</p></div>${QUOTE}`
+		);
+		state.composerMode.value = 'full';
+		await answerApi.applyAiDraft('AI text');
+		state.composerMode.value = 'simple';
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
 	});
 
 	it('records the offer the AI draft copies with its baseline', async () => {

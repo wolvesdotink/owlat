@@ -22,6 +22,7 @@ import {
 	usePostboxComposeExpected,
 	type ExpectedAttachmentRequest,
 } from './usePostboxComposeExpected';
+import { INLINE_CONTENT_ID_SUFFIX } from '~/utils/postboxInlineImageSrc';
 import { appendShareLinkBlock, shareLinkBlockHtml } from '~/utils/postboxShareLink';
 
 // Per-file attachment ceiling for user-facing copy, derived from the shared cap
@@ -226,7 +227,7 @@ export function usePostboxComposeAttachments(opts: {
 			typeof crypto !== 'undefined' && 'randomUUID' in crypto
 				? crypto.randomUUID().replace(/-/g, '')
 				: Math.random().toString(36).slice(2) + Date.now().toString(36);
-		return `${rand}@owlat.inline`;
+		return `${rand}${INLINE_CONTENT_ID_SUFFIX}`;
 	}
 
 	/**

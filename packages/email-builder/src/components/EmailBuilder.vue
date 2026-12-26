@@ -11,7 +11,7 @@
  * The editing logic is wired in `useEmailBuilder` from the composables in
  * `composables/builder/`; this component renders it.
  */
-import { ref, computed } from 'vue';
+import { ref, computed, inject } from 'vue';
 // The builder's keyframes and variable-chip style load with the builder chunk,
 // not with every page of the host app.
 import '../styles/utilities.css';
@@ -40,6 +40,8 @@ import {
 import SavedBlockPickerMenu from './canvas/SavedBlockPickerMenu.vue';
 import UiConfirmationDialog from '@owlat/ui/components/ui/ConfirmationDialog.vue';
 import { useBuilderI18n } from '../i18n/useBuilderI18n';
+import { EmailBuilderHandlersKey } from '../composables/useEmailBuilderHandlers';
+import { showHostImages } from '../utils/hostImages';
 
 const { t } = useBuilderI18n();
 
@@ -176,6 +178,9 @@ const documentCanvasRef = ref<InstanceType<typeof DocumentCanvas> | null>(null);
 const canvasInnerElement = computed(
 	() => (documentCanvasRef.value?.canvasInnerElement ?? null) as HTMLElement | null
 );
+
+const handlers = inject(EmailBuilderHandlersKey, null);
+const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handlers?.imageUrl));
 </script>
 
 <template>
@@ -322,7 +327,7 @@ const canvasInnerElement = computed(
 		<!-- Preview mode -->
 		<div v-if="previewMode !== 'edit'" class="flex-1 overflow-hidden">
 			<PreviewPanel
-				:html="previewHtml"
+				:html="shownPreviewHtml"
 				:sent-html="previewSentHtml"
 				:subject="previewSubject"
 				:preheader="previewPreheader"

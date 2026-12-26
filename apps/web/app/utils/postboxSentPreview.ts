@@ -15,6 +15,7 @@
 
 import { renderDraftBodies, type DraftBodySource } from '@owlat/email-renderer';
 import { resolveInlineImageSrcs } from '@owlat/shared/inlineImages';
+import { INLINE_CONTENT_ID_SUFFIX } from './postboxInlineImageSrc';
 
 export type SentPreviewPaneId = 'html' | 'plain' | 'dark';
 
@@ -66,7 +67,25 @@ export function buildSentPreview(
 		: draft;
 	const light = renderDraftBodies(source, { assetBaseUrl });
 	const dark = renderDraftBodies(source, { assetBaseUrl, darkMode: true });
-	return { html: light.html, dark: dark.html, text: light.text };
+	const shown = (html: string) => showDesignImages(html, inlineImageUrl);
+	return { html: shown(light.html), dark: shown(dark.html), text: light.text };
+}
+
+/**
+ * The same images inside a design. Its Blocks name them as the mail does
+ * (`cid:X`), so the renderer keeps the reference and the rendered document is
+ * the place to change it.
+ */
+function showDesignImages(
+	html: string,
+	inlineImageUrl: (contentId: string) => string | undefined
+): string {
+	const marked = html.replace(/(<img\b[^>]*?)\ssrc="cid:([^"]+)"/gi, (image, start, contentId) =>
+		String(contentId).endsWith(INLINE_CONTENT_ID_SUFFIX)
+			? `${start} data-inline-cid="${contentId}"`
+			: image
+	);
+	return resolveInlineImageSrcs(marked, inlineImageUrl);
 }
 
 /**

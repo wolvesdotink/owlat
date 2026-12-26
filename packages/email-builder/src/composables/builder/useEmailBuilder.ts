@@ -249,6 +249,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		activeBlock,
 		onUpdate: blockCommands.handleBlockPropertyUpdate,
 		onDeleteBlock: blockCommands.handleDeleteInlineEditedBlock,
+		keepsPictures: Boolean(handlers.imageUrl),
 	});
 	const { inlineEditBlockId, inlineEditorRef, exitInlineEdit } = inlineEdit;
 
