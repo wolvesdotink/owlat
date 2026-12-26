@@ -53,8 +53,9 @@ export async function fetchSpfRecords(domain: string): Promise<string[]> {
  * foreign one that our value would collide with. Returns:
  *
  *  - `null` when no SPF record exists (safe to publish ours as-is), or when the
- *    existing record already carries every mechanism of ours and ends in `~all`
- *    or `-all` (no change), or on any lookup/parse error (fail-soft).
+ *    existing record already carries every mechanism of ours and its only `all`,
+ *    at its end, is `~all` or `-all` (no change), or on any lookup/parse error
+ *    (fail-soft).
  *  - `{ existing, merged }` otherwise — `merged` folds our mechanisms into the
  *    existing record and gives it an ending our own SPF check accepts.
  */

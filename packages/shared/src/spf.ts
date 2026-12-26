@@ -89,8 +89,9 @@ const REDIRECT_RE = /^redirect=/i;
  *     carries over who may send but not the target's ending, which this function
  *     cannot look up. `-all` is the one ending that cannot be weaker than it.
  *
- * Idempotent: a record that already carries every mechanism of `ours` and ends
- * in `~all` or `-all` comes back unchanged (whitespace-normalised).
+ * Idempotent: a record that already carries every mechanism of `ours` and whose
+ * only `all`, at its end, is `~all` or `-all` comes back unchanged
+ * (whitespace-normalised).
  */
 export function mergeSpfRecords(existing: string, ours: string): string {
 	const published = existing
