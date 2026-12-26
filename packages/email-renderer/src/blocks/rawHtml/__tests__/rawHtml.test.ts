@@ -61,6 +61,38 @@ describe('rawHtml: what the author is told about removed markup', () => {
 	});
 });
 
+describe('rawHtml: rounded borders on tables', () => {
+	const rounded = 'border:1px solid #1e3a8a;border-radius:12px';
+	const table = (style: string, cell = '') =>
+		`<table style="${style}"><tr><td style="${cell}">a</td></tr></table>`;
+
+	it('says how to keep them, which the head style collapses', () => {
+		const html = table(rounded);
+		expect(codes(html)).toEqual(['RAWHTML_SQUARE_CORNERS']);
+		expect(message(html, 'RAWHTML_SQUARE_CORNERS')).toContain('border-collapse:separate!important');
+		expect(codes(table('', rounded))).toEqual(['RAWHTML_SQUARE_CORNERS']);
+		expect(codes(table(`${rounded};border-collapse:separate`))).toEqual(['RAWHTML_SQUARE_CORNERS']);
+	});
+
+	it.each([
+		'border:1px solid red;border-radius:0 0 12px 12px',
+		'border: 0.5px solid red; border-radius: 0.5rem',
+		'border-style:solid;border-width:0 1px;border-radius:12px',
+	])('says so for %s', (style) => {
+		expect(codes(table(style))).toEqual(['RAWHTML_SQUARE_CORNERS']);
+	});
+
+	it('says nothing where the corners are round or there is no border to round', () => {
+		expect(codes(table(`${rounded};border-collapse:separate!important`))).toEqual([]);
+		expect(codes(table('border-collapse: separate !important', rounded))).toEqual([]);
+		expect(codes(table('border-radius:12px;background-color:#fef3c7'))).toEqual([]);
+		expect(codes(table('border: none; border-radius: 12px'))).toEqual([]);
+		expect(codes(table('border: 1px solid red; border-radius: 0'))).toEqual([]);
+		expect(codes(table('border:0 solid #1e3a8a;border-radius:12px'))).toEqual([]);
+		expect(codes(`<div style="${rounded}">a</div>`)).toEqual([]);
+	});
+});
+
 describe('text: strikethrough', () => {
 	it('reaches the sent email', () => {
 		const text = {

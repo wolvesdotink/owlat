@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditorBlock } from '@owlat/shared';
-import { analyzeEmail, suggestOptimizations } from '../analyzer';
+import { analyzeEmail } from '../analyzer';
 import { getEmailHealthScore } from '../emailHealthScore';
 import { renderEmailHtml } from '../renderer';
 import { validateBlocks } from '../validator';
@@ -132,11 +132,5 @@ describe('analysis and health score', () => {
 		const short = [text({ html: 'Hello' })];
 		expect(advice(short)).toEqual([]);
 		expect(getEmailHealthScore(short, renderEmailHtml(short)).deliverability).toBe(100);
-	});
-
-	it('does not suggest classes for inline styles, which most clients need', () => {
-		const many = Array.from({ length: 30 }, (_, i) => ({ ...text(), id: `t${i}` }));
-		const suggested = suggestOptimizations(renderEmailHtml(many)).map((s) => s.description);
-		expect(suggested.filter((s) => s.includes('CSS classes'))).toEqual([]);
 	});
 });

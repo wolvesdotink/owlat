@@ -42,9 +42,6 @@ const german = flatten(de as Catalog);
  */
 const IDENTICAL_BY_DESIGN = new Set([
 	'builder.analysis.health.outlook',
-	'builder.analysis.size.breakdown.vml',
-	'builder.analysis.size.breakdown.text',
-	'builder.analysis.size.breakdown.markup',
 	'builder.analysis.size.links',
 	'builder.preview.devices.desktop',
 	'builder.preview.devices.tablet',
@@ -105,7 +102,9 @@ describe('builder message catalogs', () => {
 			.filter(([key, message]) => german.get(key) === message && !IDENTICAL_BY_DESIGN.has(key))
 			.map(([key]) => key);
 		expect(untranslated).toEqual([]);
-		const stale = [...IDENTICAL_BY_DESIGN].filter((key) => german.get(key) !== english.get(key));
+		const stale = [...IDENTICAL_BY_DESIGN].filter(
+			(key) => !english.has(key) || german.get(key) !== english.get(key)
+		);
 		expect(stale).toEqual([]);
 	});
 

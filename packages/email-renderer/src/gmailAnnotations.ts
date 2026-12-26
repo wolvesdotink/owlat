@@ -32,7 +32,7 @@ const checked = <T extends string | number>(
 ): T | undefined => {
 	if (value === undefined || value === '') return undefined;
 	if (passes(value)) return value;
-	warn(`Gmail annotation: ${field} left out, it must be ${rule}.`);
+	warn(`${field} left out, it must be ${rule}.`);
 	return undefined;
 };
 
@@ -83,9 +83,7 @@ const discountOffer = (offer: GmailDiscountOffer, warn: Warn) => {
 		availabilityEnds: date('availabilityEnds'),
 	};
 	if (!badge.description && !badge.discountCode && !badge.availabilityEnds) {
-		warn(
-			'Gmail annotation: discountOffer left out, it needs a description, discountCode or availabilityEnds.'
-		);
+		warn('discountOffer left out, it needs a description, discountCode or availabilityEnds.');
 		return undefined;
 	}
 
@@ -98,9 +96,7 @@ const discountOffer = (offer: GmailDiscountOffer, warn: Warn) => {
 		return jsonLd('DiscountOffer', { ...badge, ...dealCard });
 	}
 	if (Object.values(dealCard).some(Boolean)) {
-		warn(
-			'Gmail annotation: deal card left out, it needs a description and an offerPageUrl or merchantHomepageUrl.'
-		);
+		warn('deal card left out, it needs a description and an offerPageUrl or merchantHomepageUrl.');
 	}
 	return jsonLd('DiscountOffer', badge);
 };
@@ -115,7 +111,7 @@ const promotionCard = (card: GmailPromotionCard, warn: Warn) => {
 	);
 	const url = checked(warn, 'url', card.url, isWebUrl, WEB_URL_RULE);
 	if (!image || !url) {
-		warn('Gmail annotation: promotion card left out, it needs an image and a url.');
+		warn('card left out, it needs an image and a url.');
 		return undefined;
 	}
 
@@ -129,7 +125,7 @@ const promotionCard = (card: GmailPromotionCard, warn: Warn) => {
 	);
 	const priced = price !== undefined && priceCurrency !== undefined;
 	if (!priced && (price ?? priceCurrency ?? card.discountValue) !== undefined) {
-		warn('Gmail annotation: price left out, it needs both price and priceCurrency.');
+		warn('price left out, it needs both price and priceCurrency.');
 	}
 	return {
 		image,
@@ -151,33 +147,36 @@ const promotionCard = (card: GmailPromotionCard, warn: Warn) => {
 
 const promotionCards = (input: GmailPromotionCard[], warn: Warn) => {
 	const images = new Set<string>();
-	const usable = input.flatMap((entry) => {
-		const card = promotionCard(entry, warn);
+	const usable = input.flatMap((entry, index) => {
+		const name = `promotion card ${index + 1}`;
+		const warnOfCard: Warn = (message) => warn(input.length > 1 ? `${name}: ${message}` : message);
+		const card = promotionCard(entry, warnOfCard);
 		if (!card) return [];
 		if (images.has(card.image)) {
-			warn('Gmail annotation: promotion card left out, its image is on another card.');
+			warnOfCard('card left out, its image is on another card.');
 			return [];
 		}
 		images.add(card.image);
-		return [card];
+		return [{ ...card, name }];
 	});
 	if (usable.length > MAX_CARDS) {
-		warn(`Gmail annotation: only the first ${MAX_CARDS} promotion cards are kept.`);
+		warn(`only the first ${MAX_CARDS} promotion cards are kept.`);
 	}
 	const cards = usable.slice(0, MAX_CARDS);
 
 	// Gmail shows headlines, and prices, on every card of a carousel or on none.
 	const onEveryCard = (field: 'headline' | 'price'): boolean => {
-		const count = cards.filter((card) => card[field] !== undefined).length;
-		if (count > 0 && count < cards.length) {
-			warn(`Gmail annotation: ${field} left out, every card of a carousel needs one.`);
+		const without = cards.filter((card) => card[field] === undefined);
+		if (without.length > 0 && without.length < cards.length) {
+			const names = without.map(({ name }) => name).join(', ');
+			warn(`${field} left out, every card of a carousel needs one. Missing on ${names}.`);
 		}
-		return count === cards.length;
+		return without.length === 0;
 	};
 	const headlines = onEveryCard('headline');
 	const prices = onEveryCard('price');
 
-	return cards.map(({ image, url, headline, ...price }, index) =>
+	return cards.map(({ name: _name, image, url, headline, ...price }, index) =>
 		jsonLd('PromotionCard', {
 			image,
 			url,
@@ -192,9 +191,10 @@ const promotionCards = (input: GmailPromotionCard[], warn: Warn) => {
 /** The `<script>` for the document head, or '' when there is nothing to annotate. */
 export const gmailAnnotationsScript = (
 	annotations: GmailAnnotations | undefined,
-	warn: Warn
+	onWarning: Warn
 ): string => {
 	if (!annotations) return '';
+	const warn: Warn = (message) => onWarning(`Gmail annotation: ${message}`);
 
 	const logo = checked(warn, 'logo', annotations.logo, isHttpsUrl, 'an https URL');
 	const offer = annotations.discountOffer && discountOffer(annotations.discountOffer, warn);

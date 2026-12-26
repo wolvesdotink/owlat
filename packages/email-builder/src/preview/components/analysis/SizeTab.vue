@@ -24,56 +24,6 @@ const formattedSize = computed(() => {
 	return `${kb.toFixed(1)} KB`;
 });
 
-const sizeBreakdownBars = computed(() => {
-	if (!props.emailAnalysis?.sizeBreakdown) return [];
-	const bd = props.emailAnalysis.sizeBreakdown;
-	const total = bd.totalBytes || 1;
-	return [
-		{
-			id: 'styles',
-			label: t('builder.analysis.size.breakdown.styles'),
-			bytes: bd.styleBlockBytes,
-			pct: (bd.styleBlockBytes / total) * 100,
-			color: 'var(--ep-brand)',
-		},
-		{
-			id: 'vml',
-			label: t('builder.analysis.size.breakdown.vml'),
-			bytes: bd.msoConditionalBytes,
-			pct: (bd.msoConditionalBytes / total) * 100,
-			color: 'var(--ep-warning)',
-		},
-		{
-			id: 'images',
-			label: t('builder.analysis.size.breakdown.images'),
-			bytes: bd.imageTagBytes,
-			pct: (bd.imageTagBytes / total) * 100,
-			color: 'var(--ep-success)',
-		},
-		{
-			id: 'text',
-			label: t('builder.analysis.size.breakdown.text'),
-			bytes: bd.textContentBytes,
-			pct: (bd.textContentBytes / total) * 100,
-			color: 'var(--ep-text-secondary)',
-		},
-		{
-			id: 'whitespace',
-			label: t('builder.analysis.size.breakdown.whitespace'),
-			bytes: bd.whitespaceBytes,
-			pct: (bd.whitespaceBytes / total) * 100,
-			color: 'var(--ep-text-tertiary)',
-		},
-		{
-			id: 'markup',
-			label: t('builder.analysis.size.breakdown.markup'),
-			bytes: bd.markupOverheadBytes,
-			pct: (bd.markupOverheadBytes / total) * 100,
-			color: 'var(--ep-error)',
-		},
-	].filter((b) => b.bytes > 0);
-});
-
 function formatBytes(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
 	return `${(bytes / 1024).toFixed(1)} KB`;
@@ -112,23 +62,6 @@ function formatBytes(bytes: number): string {
 			</span>
 		</div>
 
-		<!-- Breakdown bars -->
-		<div v-if="sizeBreakdownBars.length > 0" class="ep-size-breakdown">
-			<div class="ep-size-breakdown-title">{{ t('builder.analysis.size.breakdownTitle') }}</div>
-			<div v-for="bar in sizeBreakdownBars" :key="bar.id" class="ep-size-breakdown-item">
-				<div class="ep-size-breakdown-label">
-					<span>{{ bar.label }}</span>
-					<span class="ep-size-breakdown-value">{{ formatBytes(bar.bytes) }}</span>
-				</div>
-				<div class="ep-size-breakdown-track">
-					<div
-						class="ep-size-breakdown-fill"
-						:style="[meterFillStyle(bar.pct), { background: bar.color }]"
-					></div>
-				</div>
-			</div>
-		</div>
-
 		<!-- Quick stats -->
 		<div class="ep-size-stats">
 			<div class="ep-size-stat">
@@ -146,21 +79,6 @@ function formatBytes(bytes: number): string {
 			<div class="ep-size-stat">
 				<span class="ep-size-stat-label">{{ t('builder.analysis.size.tableDepth') }}</span>
 				<span class="ep-size-stat-value">{{ emailAnalysis.tableNestingDepth }}</span>
-			</div>
-		</div>
-
-		<!-- Optimization suggestions -->
-		<div v-if="emailAnalysis.optimizations?.length" class="ep-size-optimizations">
-			<div class="ep-size-optimizations-title">
-				{{ t('builder.analysis.size.optimizations') }}
-			</div>
-			<div
-				v-for="(opt, idx) in emailAnalysis.optimizations"
-				:key="idx"
-				class="ep-size-optimization"
-			>
-				<span class="ep-size-opt-desc">{{ opt.description }}</span>
-				<span class="ep-size-opt-savings">~{{ formatBytes(opt.estimatedSavings) }}</span>
 			</div>
 		</div>
 	</template>
@@ -194,8 +112,7 @@ function formatBytes(bytes: number): string {
 
 /* Full-width fills slid in from the left (the `.ui-meter-fill` recipe): a new
  * analysis moves composited layers instead of re-laying-out the panel. */
-.ep-size-bar-fill,
-.ep-size-breakdown-fill {
+.ep-size-bar-fill {
 	height: 100%;
 	width: 100%;
 	transform: translateX(calc(var(--ui-meter-value, 0) * 1% - 100%));
@@ -241,47 +158,6 @@ function formatBytes(bytes: number): string {
 	color: var(--ep-text-tertiary);
 }
 
-.ep-size-breakdown {
-	margin-bottom: 16px;
-}
-
-.ep-size-breakdown-title,
-.ep-size-optimizations-title {
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--ep-text-tertiary);
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	margin-bottom: 8px;
-}
-
-.ep-size-breakdown-item {
-	margin-bottom: 6px;
-}
-
-.ep-size-breakdown-label {
-	display: flex;
-	justify-content: space-between;
-	font-size: 11px;
-	color: var(--ep-text-secondary);
-	margin-bottom: 3px;
-}
-
-.ep-size-breakdown-value {
-	color: var(--ep-text-tertiary);
-}
-
-.ep-size-breakdown-track {
-	height: 3px;
-	background: var(--ep-bg-overlay);
-	border-radius: 2px;
-	overflow: hidden;
-}
-
-.ep-size-breakdown-fill {
-	border-radius: 2px;
-}
-
 .ep-size-stats {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
@@ -308,28 +184,5 @@ function formatBytes(bytes: number): string {
 	font-size: 16px;
 	font-weight: 600;
 	color: var(--ep-text-primary);
-}
-
-.ep-size-optimization {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 6px 0;
-	font-size: 12px;
-	border-bottom: 1px solid var(--ep-border-subtle);
-}
-
-.ep-size-optimization:last-child {
-	border-bottom: none;
-}
-
-.ep-size-opt-desc {
-	color: var(--ep-text-secondary);
-}
-
-.ep-size-opt-savings {
-	color: var(--ep-success);
-	font-weight: 500;
-	flex-shrink: 0;
 }
 </style>

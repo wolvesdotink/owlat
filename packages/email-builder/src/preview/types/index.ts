@@ -41,28 +41,6 @@ export interface CompatibilityReport {
 // ============================================================
 
 /**
- * Email size breakdown from renderer's analyzeEmail()
- */
-export interface PreviewEmailSizeBreakdown {
-	totalBytes: number;
-	styleBlockBytes: number;
-	msoConditionalBytes: number;
-	imageTagBytes: number;
-	textContentBytes: number;
-	whitespaceBytes: number;
-	markupOverheadBytes: number;
-}
-
-/**
- * Optimization suggestion from renderer
- */
-export interface PreviewOptimizationSuggestion {
-	description: string;
-	estimatedSavings: number;
-	category: 'minification' | 'vml' | 'css' | 'images' | 'content';
-}
-
-/**
  * Email analysis result from renderer's analyzeEmail()
  */
 export interface PreviewEmailAnalysis {
@@ -75,8 +53,6 @@ export interface PreviewEmailAnalysis {
 	textToImageRatio: number;
 	displayNoneCount: number;
 	warnings: string[];
-	sizeBreakdown?: PreviewEmailSizeBreakdown;
-	optimizations?: PreviewOptimizationSuggestion[];
 	exceedsGmailCssLimit?: boolean;
 	styleBlockSizeBytes?: number;
 	cssValidationIssues?: string[];

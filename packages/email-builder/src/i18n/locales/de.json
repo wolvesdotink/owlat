@@ -338,22 +338,12 @@
 				"outlook": "Outlook"
 			},
 			"size": {
-				"breakdown": {
-					"styles": "Stile",
-					"images": "Bilder",
-					"whitespace": "Leerraum",
-					"vml": "VML",
-					"text": "Text",
-					"markup": "Markup"
-				},
 				"total": "Gesamtgröße",
 				"gmailClip": "Gmail wird diese E-Mail kürzen.",
 				"cssLimit": "CSS ist größer als 16 KB (16.384 Zeichen). Gmail entfernt den Style-Block, der die Grenze überschreitet, und alle danach.",
-				"breakdownTitle": "Größe nach Bestandteilen",
 				"images": "Bilder",
 				"textToImage": "Text:Bild",
 				"tableDepth": "Tabellentiefe",
-				"optimizations": "Optimierungsvorschläge",
 				"empty": "Keine Größenanalyse verfügbar.",
 				"links": "Links"
 			},

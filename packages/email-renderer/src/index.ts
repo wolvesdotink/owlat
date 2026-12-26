@@ -20,7 +20,7 @@ export type {
 	TemplateDiff,
 	TemplateDiffSide,
 } from './templateDiff';
-export { analyzeEmail, suggestOptimizations } from './analyzer';
+export { analyzeEmail } from './analyzer';
 export { getEmailHealthScore } from './emailHealthScore';
 export { emailLinkColor } from './styles';
 export { applyThemeDefaults } from './blocks/_theme';
@@ -88,7 +88,7 @@ export type {
 	GmailDiscountOffer,
 	GmailPromotionCard,
 } from './types';
-export type { EmailAnalysis, EmailSizeBreakdown, OptimizationSuggestion } from './analyzer';
+export type { EmailAnalysis } from './analyzer';
 export type { ValidationIssue, ValidateOptions } from './validator';
 export {
 	escapeHtml,

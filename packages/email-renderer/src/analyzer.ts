@@ -11,32 +11,6 @@ import {
 } from '@owlat/shared/emailLimits';
 import { cssCode } from './simulators/css';
 
-export interface EmailSizeBreakdown {
-	/** Total HTML size in bytes */
-	totalBytes: number;
-	/** Size of <style> block content in bytes */
-	styleBlockBytes: number;
-	/** Size of MSO/VML conditional content in bytes */
-	msoConditionalBytes: number;
-	/** Size of all <img> tags in bytes */
-	imageTagBytes: number;
-	/** Size of visible text content in bytes */
-	textContentBytes: number;
-	/** Size of whitespace (spaces, newlines, tabs) in bytes */
-	whitespaceBytes: number;
-	/** Size of HTML tags and attributes (excluding above categories) in bytes */
-	markupOverheadBytes: number;
-}
-
-export interface OptimizationSuggestion {
-	/** What the optimization does */
-	description: string;
-	/** Estimated bytes saved */
-	estimatedSavings: number;
-	/** Category of optimization */
-	category: 'minification' | 'vml' | 'css' | 'images' | 'content';
-}
-
 export interface EmailAnalysis {
 	/** Total HTML size in bytes */
 	htmlSizeBytes: number;
@@ -56,10 +30,6 @@ export interface EmailAnalysis {
 	displayNoneCount: number;
 	/** Warnings and recommendations */
 	warnings: string[];
-	/** Detailed size breakdown by content category */
-	sizeBreakdown?: EmailSizeBreakdown;
-	/** Optimization suggestions with estimated savings */
-	optimizations?: OptimizationSuggestion[];
 	/** Whether all <style> blocks together exceed Gmail's 16,384-character CSS limit */
 	exceedsGmailCssLimit?: boolean;
 	/** Size of the content of all <style> blocks in bytes */
@@ -108,44 +78,22 @@ const getLinkCount = (html: string): number => {
 };
 
 /**
- * Strip HTML down to its visible text: drop <style>/<script> (and optionally
- * comments), remove tags, decode the basic entities, collapse whitespace, trim.
- *
- * The two call sites differ in three deliberate ways, so each is a flag:
- *  - `stripComments` — remove `<!-- ... -->` before dropping tags
- *  - `tagReplacement` — what a stripped tag leaves behind (' ' vs '')
- *  - `decodeAllEntities` — also turn numeric (`&#123;`) and named (`&copy;`)
- *    entities into spaces
+ * Extract visible text content from HTML: drop <style> and <script>, remove
+ * tags and entities, collapse whitespace.
  */
-const stripToText = (
-	html: string,
-	opts: { stripComments?: boolean; tagReplacement?: string; decodeAllEntities?: boolean } = {}
-): string => {
-	const { stripComments = false, tagReplacement = ' ', decodeAllEntities = false } = opts;
-	let s = html
+const getTextContent = (html: string): string =>
+	html
 		.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-		.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
-	if (stripComments) {
-		s = s.replace(/<!--[\s\S]*?-->/g, '');
-	}
-	s = s
-		.replace(/<[^>]+>/g, tagReplacement)
+		.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+		.replace(/<[^>]+>/g, ' ')
 		.replace(/&nbsp;/gi, ' ')
 		.replace(/&amp;/gi, '&')
 		.replace(/&lt;/gi, '<')
-		.replace(/&gt;/gi, '>');
-	if (decodeAllEntities) {
-		s = s.replace(/&#\d+;/g, ' ').replace(/&\w+;/g, ' ');
-	}
-	return s.replace(/\s+/g, ' ').trim();
-};
-
-/**
- * Extract visible text content from HTML (strip tags, decode entities).
- */
-const getTextContent = (html: string): string => {
-	return stripToText(html, { decodeAllEntities: true });
-};
+		.replace(/&gt;/gi, '>')
+		.replace(/&#\d+;/g, ' ')
+		.replace(/&\w+;/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
 
 /**
  * Count display:none occurrences beyond the expected preheader divs.
@@ -155,113 +103,6 @@ const getDisplayNoneCount = (html: string): number => {
 	const total = matches ? matches.length : 0;
 	// The preheader takes two of them.
 	return Math.max(0, total - 2);
-};
-
-/**
- * Calculate email size breakdown by content category.
- */
-const getSizeBreakdown = (html: string): EmailSizeBreakdown => {
-	const encoder = new TextEncoder();
-	const totalBytes = encoder.encode(html).length;
-
-	// Style block
-	const styleMatch = html.match(/<style>[\s\S]*?<\/style>/gi);
-	const styleBlockBytes = styleMatch
-		? styleMatch.reduce((sum, s) => sum + encoder.encode(s).length, 0)
-		: 0;
-
-	// MSO/VML conditional content
-	const msoMatch = html.match(/<!--\[if[^\]]*\]>[\s\S]*?<!\[endif\]-->/gi);
-	const msoConditionalBytes = msoMatch
-		? msoMatch.reduce((sum, s) => sum + encoder.encode(s).length, 0)
-		: 0;
-
-	// Image tags
-	const imgMatch = html.match(/<img[^>]*>/gi);
-	const imageTagBytes = imgMatch
-		? imgMatch.reduce((sum, s) => sum + encoder.encode(s).length, 0)
-		: 0;
-
-	// Text content (strip all tags)
-	const textOnly = stripToText(html, { stripComments: true, tagReplacement: '' });
-	const textContentBytes = encoder.encode(textOnly).length;
-
-	// Whitespace
-	const whitespaceOnly = html.replace(/[^\s]/g, '');
-	const whitespaceBytes = encoder.encode(whitespaceOnly).length;
-
-	// Markup overhead = total - everything else
-	const markupOverheadBytes = Math.max(
-		0,
-		totalBytes -
-			styleBlockBytes -
-			msoConditionalBytes -
-			imageTagBytes -
-			textContentBytes -
-			whitespaceBytes
-	);
-
-	return {
-		totalBytes,
-		styleBlockBytes,
-		msoConditionalBytes,
-		imageTagBytes,
-		textContentBytes,
-		whitespaceBytes,
-		markupOverheadBytes,
-	};
-};
-
-/**
- * Generate optimization suggestions based on the email HTML.
- */
-export const suggestOptimizations = (html: string): OptimizationSuggestion[] => {
-	const suggestions: OptimizationSuggestion[] = [];
-	const breakdown = getSizeBreakdown(html);
-
-	// Minification savings estimate
-	if (breakdown.whitespaceBytes > 1024) {
-		suggestions.push({
-			description: 'Minify HTML to collapse whitespace and remove comments',
-			estimatedSavings: Math.round(breakdown.whitespaceBytes * 0.7),
-			category: 'minification',
-		});
-	}
-
-	// VML/MSO savings
-	if (breakdown.msoConditionalBytes > 2048) {
-		const kb = Math.round(breakdown.msoConditionalBytes / 1024);
-		suggestions.push({
-			description: `Remove VML/MSO conditional blocks (${kb}KB). Only do this if Outlook rendering is not a priority.`,
-			estimatedSavings: breakdown.msoConditionalBytes,
-			category: 'vml',
-		});
-	}
-
-	// CSS savings. The renderer's own rules are several KB, so only CSS that
-	// nears Gmail's limit is worth a suggestion.
-	if (breakdown.styleBlockBytes > GMAIL_CSS_WARNING_CHARS) {
-		suggestions.push({
-			description: 'Inline CSS and remove the <style> block for clients that strip it anyway',
-			estimatedSavings: Math.round(breakdown.styleBlockBytes * 0.4),
-			category: 'css',
-		});
-	}
-
-	// Image tag optimization
-	const dataUriMatches = html.match(/src="data:[^"]+"/gi);
-	if (dataUriMatches) {
-		const dataUriBytes = dataUriMatches.reduce((sum, s) => sum + s.length, 0);
-		if (dataUriBytes > 2048) {
-			suggestions.push({
-				description: 'Replace inline data URIs with hosted image URLs',
-				estimatedSavings: dataUriBytes,
-				category: 'images',
-			});
-		}
-	}
-
-	return suggestions;
 };
 
 /** Brace counts outside comments and strings, and whether a string stays open. */
@@ -290,10 +131,7 @@ const withoutOwnMachinery = (html: string): string =>
 /**
  * Analyze rendered email HTML for potential issues.
  */
-export const analyzeEmail = (
-	html: string,
-	options?: { subjectLine?: string; includeBreakdown?: boolean }
-): EmailAnalysis => {
+export const analyzeEmail = (html: string, options?: { subjectLine?: string }): EmailAnalysis => {
 	const htmlSizeBytes = new TextEncoder().encode(html).length;
 	const exceedsGmailClip = htmlSizeBytes > GMAIL_CLIP_THRESHOLD;
 	const tableNestingDepth = getTableNestingDepth(html);
@@ -432,7 +270,7 @@ export const analyzeEmail = (
 		warnings.push(`CSS syntax issues: ${cssValidationIssues.join('; ')}`);
 	}
 
-	const result: EmailAnalysis = {
+	return {
 		htmlSizeBytes,
 		exceedsGmailClip,
 		tableNestingDepth,
@@ -446,12 +284,4 @@ export const analyzeEmail = (
 		styleBlockSizeBytes,
 		cssValidationIssues: cssValidationIssues.length > 0 ? cssValidationIssues : undefined,
 	};
-
-	// Include detailed breakdown on request
-	if (options?.includeBreakdown) {
-		result.sizeBreakdown = getSizeBreakdown(html);
-		result.optimizations = suggestOptimizations(html);
-	}
-
-	return result;
 };
