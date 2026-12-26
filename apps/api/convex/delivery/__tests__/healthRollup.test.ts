@@ -182,6 +182,42 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 		});
 	});
 
+	it('names a full mail server queue and hands the card its numbers, until the report is stale', async () => {
+		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
+		const t = convexTest(schema, modules);
+		const fullQueue = {
+			refuses: 'transactional',
+			waiting: 9_100,
+			bulkWaiting: 8_000,
+			limit: 9_000,
+		} as const;
+		const now = Date.now();
+		await t.run(async (ctx) => {
+			await ctx.db.insert('instanceSettings', {
+				mtaHealth: { status: 'ok', fullQueue, observedAt: now },
+				createdAt: now,
+			});
+		});
+		expect(await t.query(api.delivery.health.getDeliveryHealth, {})).toEqual({
+			level: 'error',
+			reasonCode: 'mta_queue_full_transactional',
+			reasonParams: { waiting: '9100', campaigns: '8000' },
+		});
+		const summary = await t.query(api.delivery.status.getTransportSummary, {});
+		expect(summary.fullQueue).toEqual(fullQueue);
+
+		await t.run(async (ctx) => {
+			const settings = await ctx.db.query('instanceSettings').first();
+			const observedAt = now - MTA_HEALTH_MAX_AGE_MS - 1;
+			await ctx.db.patch(settings!._id, {
+				mtaHealth: { ...settings!.mtaHealth!, observedAt },
+			});
+		});
+		const { reasonCode } = await t.query(api.delivery.health.getDeliveryHealth, {});
+		expect(reasonCode).not.toBe('mta_queue_full_transactional');
+		expect((await t.query(api.delivery.status.getTransportSummary, {})).fullQueue).toBeNull();
+	});
+
 	it('returns error when the sending provider is unconfigured', async () => {
 		setEnv({});
 		const t = convexTest(schema, modules);

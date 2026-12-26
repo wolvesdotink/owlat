@@ -71,6 +71,20 @@ export const mtaHealthSnapshotValidator = v.object({
 	dkimSigningHeld: v.optional(
 		v.array(v.object({ domain: v.string(), cause: v.string(), since: v.number() }))
 	),
+	// The MTA's queue holds too much to take every kind of mail. Absent while it
+	// has room, so the changing number of waiting messages does not write the row on
+	// every poll, and from an MTA that does not report its limits. `refuses` is the
+	// least urgent mail it still turns away: `transactional` includes bulk mail.
+	fullQueue: v.optional(
+		v.object({
+			refuses: v.union(v.literal('bulk'), v.literal('transactional'), v.literal('all')),
+			waiting: v.number(),
+			// Campaign and automation mail among `waiting`.
+			bulkWaiting: v.number(),
+			// Refused above this many waiting messages.
+			limit: v.number(),
+		})
+	),
 	observedAt: v.number(),
 });
 

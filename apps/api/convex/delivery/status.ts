@@ -40,7 +40,7 @@ import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive
 import { outboundTransportFacts } from '../lib/outboundAlignment';
 import { loadTransactionalSender } from '../transactional/senderResolution';
 import type { Doc } from '../_generated/dataModel';
-import { mtaInfrastructureState } from './health';
+import { currentFullQueue, mtaInfrastructureState } from './health';
 import { missingFeedbackVariablesFor } from '../lib/sendProviders/feedbackReadiness';
 import { providerFeedbackFor } from '../providers/feedback';
 import {
@@ -267,6 +267,7 @@ export const getTransportSummary = authedQuery({
 		// DKIM `d=` / return-path domains (DNS-facing values, never credentials).
 		const facts = outboundTransportFacts();
 		const { mtaHealth } = await readInstanceCounter(ctx.db, 'mtaHealth');
+		const now = Date.now();
 		const usesOwnMtaAnywhere =
 			provider === OWN_ARM_TRANSPORT_KIND ||
 			routes.some((route) =>
@@ -290,7 +291,8 @@ export const getTransportSummary = authedQuery({
 			// The built-in MTA's posture whenever any route or the default carries
 			// mail through it, classified exactly as the Delivery health roll-up
 			// classifies it, so the readiness panel and the header chip agree.
-			mailServer: usesOwnMtaAnywhere ? mtaInfrastructureState(mtaHealth, Date.now()) : null,
+			mailServer: usesOwnMtaAnywhere ? mtaInfrastructureState(mtaHealth, now) : null,
+			fullQueue: usesOwnMtaAnywhere ? currentFullQueue(mtaHealth, now) : null,
 			alignment: {
 				kind: facts.kind,
 				returnPathDomain: facts.returnPathDomain,

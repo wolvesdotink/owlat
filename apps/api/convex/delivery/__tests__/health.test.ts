@@ -70,6 +70,33 @@ const REASON_PATHS: ReadonlyArray<{
 	{ inputs: { mtaInfrastructure: 'degraded' }, level: 'error', reasonCode: 'mta_degraded' },
 	{ inputs: { mtaInfrastructure: 'unreachable' }, level: 'error', reasonCode: 'mta_unreachable' },
 	{ inputs: { mtaInfrastructure: 'stale' }, level: 'warn', reasonCode: 'mta_stale' },
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'bulk', waiting: 8_412, bulkWaiting: 8_300, limit: 8_000 },
+		},
+		level: 'warn',
+		reasonCode: 'mta_queue_full_campaigns',
+		reasonParams: { waiting: '8412', campaigns: '8300' },
+	},
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'transactional', waiting: 9_050, bulkWaiting: 700, limit: 9_000 },
+		},
+		level: 'error',
+		reasonCode: 'mta_queue_full_transactional',
+		reasonParams: { waiting: '9050', campaigns: '700' },
+	},
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'all', waiting: 10_001, bulkWaiting: 8_000, limit: 10_000 },
+		},
+		level: 'error',
+		reasonCode: 'mta_queue_full',
+		reasonParams: { waiting: '10001', campaigns: '8000' },
+	},
 	{ inputs: { mtaInfrastructure: 'unchecked' }, level: 'warn', reasonCode: 'mta_unchecked' },
 	{ inputs: { sendingIps: 'all_held' }, level: 'error', reasonCode: 'ips_all_held' },
 	{ inputs: { sendingIps: 'some_held' }, level: 'warn', reasonCode: 'ips_some_held' },
@@ -133,6 +160,14 @@ describe('rollUpDeliveryHealth', () => {
 
 	it('treats ready sending IPs as ok', () => {
 		expect(rollUpDeliveryHealth({ ...HEALTHY, sendingIps: 'ready' }).level).toBe('ok');
+	});
+
+	it('names what keeps the queue from draining before the full queue', () => {
+		const fullQueue = { refuses: 'all', waiting: 10_001, bulkWaiting: 0, limit: 10_000 } as const;
+		for (const mtaInfrastructure of ['degraded', 'signing_held', 'unreachable'] as const) {
+			const { reasonCode } = rollUpDeliveryHealth({ ...HEALTHY, mtaInfrastructure, fullQueue });
+			expect(reasonCode).not.toBe('mta_queue_full');
+		}
 	});
 
 	// --- worst-of across dimensions ---

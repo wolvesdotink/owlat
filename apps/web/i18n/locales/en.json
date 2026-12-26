@@ -3702,6 +3702,11 @@
 				},
 				"error": "Couldn’t load the sending transport just now. Reload to try again.",
 				"eyebrow": "Sending transport",
+				"fullQueue": {
+					"action": "Open deliverability",
+					"body": "Nothing in the queue is lost. Owlat tries refused mail again by itself: campaign and transactional mail for up to four days, personal mail for about an hour. Hold off on new campaigns until the number falls. If it does not fall, check for held sending IPs or a slow warm-up.",
+					"title": "Queue full: {waiting} messages are waiting, the limit is {limit}"
+				},
 				"lastChecked": "Checked {when}",
 				"loading": "Checking how this instance sends…",
 				"setUpSending": "Set up sending"
@@ -20672,6 +20677,9 @@
 				"mtaUnreachable": "Mail server health endpoint is unreachable",
 				"mtaStale": "Mail server health check is stale",
 				"mtaUnchecked": "Mail server health has not been checked yet",
+				"mtaQueueFullCampaigns": "The mail server's queue is full: {waiting} messages are waiting, {campaigns} of them from campaigns and automations. New campaign mail waits until there is room",
+				"mtaQueueFullTransactional": "The mail server's queue is full: {waiting} messages are waiting, {campaigns} of them from campaigns and automations. New campaign and transactional mail waits until there is room",
+				"mtaQueueFull": "The mail server's queue is full: {waiting} messages are waiting, {campaigns} of them from campaigns and automations. No new mail is accepted until there is room",
 				"ipsAllHeld": "Every sending IP is held back",
 				"ipsSomeHeld": "Some sending IPs are held back",
 				"domainFailed": "A sending domain failed verification",

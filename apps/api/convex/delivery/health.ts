@@ -96,6 +96,8 @@ export interface DeliveryHealthInputs {
 	transactionalSender?: 'missing' | 'unverified' | null;
 	/** The sending domains the MTA holds mail for, when `mtaInfrastructure` is `signing_held`. */
 	heldSigningDomains?: readonly string[];
+	/** The MTA's full queue (`currentFullQueue`). Optional: absent means it has room. */
+	fullQueue?: MtaFullQueue | null;
 }
 
 /** How the built-in MTA's last health snapshot reads right now. */
@@ -108,6 +110,7 @@ export type MtaInfrastructureState =
 	| 'unchecked';
 
 type MtaHealthSnapshot = Infer<typeof mtaHealthSnapshotValidator>;
+type MtaFullQueue = NonNullable<MtaHealthSnapshot['fullQueue']>;
 
 /**
  * Classify the stored MTA health snapshot. A missing snapshot has not been
@@ -125,6 +128,17 @@ export function mtaInfrastructureState(
 	if (snapshot.dkimSigningHeld?.length) return 'signing_held';
 	if (snapshot.status === 'ok') return 'healthy';
 	return snapshot.status;
+}
+
+/**
+ * The full queue of a healthy MTA. Any other state is what to fix first: it is
+ * why the queue does not drain, or the report is too old to go by.
+ */
+export function currentFullQueue(
+	snapshot: MtaHealthSnapshot | undefined | null,
+	now: number
+): MtaFullQueue | null {
+	return mtaInfrastructureState(snapshot, now) === 'healthy' ? (snapshot?.fullQueue ?? null) : null;
 }
 
 export interface DeliveryHealthRollup {
@@ -226,9 +240,28 @@ function warmupHealth(isHalted: boolean): DeliveryHealthRollup {
 	return isHalted ? verdict('warn', 'warmup_halted') : HEALTHY;
 }
 
+const FULL_QUEUE_VERDICT = {
+	bulk: verdict('warn', 'mta_queue_full_campaigns'),
+	transactional: verdict('error', 'mta_queue_full_transactional'),
+	all: verdict('error', 'mta_queue_full'),
+} as const satisfies Record<MtaFullQueue['refuses'], DeliveryHealthRollup>;
+
+/**
+ * Full-queue dimension. Campaigns that wait for room are how a large mailing
+ * goes out, so that only warns; mail a person waits for being refused is an error.
+ */
+function fullQueueHealth(queue: MtaFullQueue | null | undefined): DeliveryHealthRollup {
+	if (!queue) return HEALTHY;
+	return {
+		...FULL_QUEUE_VERDICT[queue.refuses],
+		reasonParams: { waiting: String(queue.waiting), campaigns: String(queue.bulkWaiting) },
+	};
+}
+
 function mtaHealth(
 	status: DeliveryHealthInputs['mtaInfrastructure'],
-	heldSigningDomains: readonly string[] = []
+	heldSigningDomains: readonly string[] = [],
+	fullQueue?: MtaFullQueue | null
 ): DeliveryHealthRollup {
 	switch (status) {
 		case 'signing_held':
@@ -247,6 +280,8 @@ function mtaHealth(
 			return verdict('warn', 'mta_stale');
 		case 'unchecked':
 			return verdict('warn', 'mta_unchecked');
+		case 'healthy':
+			return fullQueueHealth(fullQueue);
 		default:
 			return HEALTHY;
 	}
@@ -296,7 +331,7 @@ export function rollUpDeliveryHealth(inputs: DeliveryHealthInputs): DeliveryHeal
 		abuseStatusHealth(inputs.abuseStatus, inputs.stopScope),
 		providerHealth(inputs.canSend, inputs.streamsWithoutTransport ?? []),
 		feedbackHealth(inputs.streamsWithoutFeedback ?? []),
-		mtaHealth(inputs.mtaInfrastructure, inputs.heldSigningDomains),
+		mtaHealth(inputs.mtaInfrastructure, inputs.heldSigningDomains, inputs.fullQueue),
 		sendingIpHealth(inputs.sendingIps),
 		domainHealth(inputs.domainStatuses),
 		senderHealth(inputs.transactionalSender),
@@ -351,7 +386,8 @@ export async function loadDeliveryHealth(ctx: QueryCtx): Promise<DeliveryHealthR
 			)
 		);
 	const { mtaHealth: snapshot } = await readInstanceCounter(ctx.db, 'mtaHealth');
-	const mtaInfrastructure = usesMta ? mtaInfrastructureState(snapshot, Date.now()) : null;
+	const now = Date.now();
+	const mtaInfrastructure = usesMta ? mtaInfrastructureState(snapshot, now) : null;
 
 	const streams = await streamHealthInputs(ctx, routes);
 	return rollUpDeliveryHealth({
@@ -359,6 +395,7 @@ export async function loadDeliveryHealth(ctx: QueryCtx): Promise<DeliveryHealthR
 		domainStatuses: domains.map((d) => d.status),
 		canSend,
 		mtaInfrastructure,
+		fullQueue: currentFullQueue(snapshot, now),
 		...streams,
 		...(mtaInfrastructure === 'signing_held'
 			? { heldSigningDomains: snapshot?.dkimSigningHeld?.map((held) => held.domain) ?? [] }
