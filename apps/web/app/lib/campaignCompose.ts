@@ -50,6 +50,8 @@ export interface ReviewCampaignData {
 	emailBodyHtml?: string | null;
 	/** The attached email's stored Blocks (JSON), for the pre-send checks' "Show me". */
 	emailContent?: string;
+	/** The page the picture of the Gmail promotion opens, for the pre-send checks. */
+	promotionLink?: string;
 	// A/B Test data
 	abTestEnabled: boolean;
 	abTestType: 'subject' | 'content';

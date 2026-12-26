@@ -19,25 +19,32 @@
  * without a DOM, and a hand-rolled scanner over a known-shape feed has no XML
  * entity expansion to worry about at all.
  *
+ * "NEVER SEND IT TO SPAM" BECOMES A RULE OF ITS OWN. Owlat's version has to name
+ * one full address or one domain exactly, while the imported rule matches a From
+ * line that contains the text. One rule for both would label or archive less
+ * mail than the Gmail filter did.
+ *
  * WHAT DOES NOT TRANSLATE IS REPORTED, NOT DROPPED. Gmail has vocabulary Owlat
- * has no equivalent for (its size operators, "never send to spam",
- * auto-forwarding). A filter that ends up with no condition or no action Owlat
- * can honour is returned in {@link GmailFilterImportPlan.untranslated} with the
- * property that defeated it, so the card can say which rules the user still has
- * to rebuild instead of quietly importing three of their eleven filters.
+ * has no equivalent for (its size operators, auto-forwarding). A filter that
+ * ends up with no condition or no action Owlat can honour is returned in
+ * {@link GmailFilterImportPlan.untranslated} with the property that defeated it,
+ * so the card can say which rules the user still has to rebuild instead of
+ * quietly importing three of their eleven filters.
  */
+
+import { trustableAddress, trustableDomain } from '@owlat/shared/senderTrust';
 
 /** Fields an imported condition can test. Mirrors `mail/filtersImport.ts`. */
 export type ImportedFilterField = 'from' | 'to' | 'subject' | 'body' | 'hasAttachment';
 
 export interface ImportedFilterCondition {
 	field: ImportedFilterField;
-	op: 'contains' | 'notContains' | 'isTrue';
+	op: 'contains' | 'notContains' | 'isTrue' | 'equals' | 'domainIs';
 	value?: string;
 }
 
 export interface ImportedFilterAction {
-	type: 'addLabel' | 'moveToFolder' | 'markRead' | 'markFlagged';
+	type: 'addLabel' | 'moveToFolder' | 'markRead' | 'markFlagged' | 'neverSpam';
 	labelName?: string;
 	folderRole?: 'archive' | 'trash' | 'spam';
 }
@@ -119,7 +126,14 @@ const CRITERIA: ReadonlyArray<
  * is what {@link untranslatableReason} decides.
  */
 const UNSUPPORTED_CRITERIA = ['size', 'sizeOperator', 'hasTheWord:list'] as const;
-const UNSUPPORTED_ACTIONS = ['forwardTo', 'shouldNeverSpam', 'smartLabelToApply'] as const;
+/**
+ * Criteria that narrow a Gmail filter and get lost or loosened on the way here
+ * (an excluded word is looked for in the body only). A never-spam rule without
+ * them would trust mail the filter left alone. `sizeOperator` is not one: an
+ * export can carry it without a size, and then it limits nothing.
+ */
+const LOOSENED_CRITERIA = ['size', 'hasTheWord:list', 'doesNotHaveTheWord'] as const;
+const UNSUPPORTED_ACTIONS = ['forwardTo', 'smartLabelToApply'] as const;
 
 function untranslatableReason(found: Map<string, string>, hasConditions: boolean): string {
 	if (!hasConditions) {
@@ -178,6 +192,39 @@ function actionsOf(found: Map<string, string>): ImportedFilterAction[] {
 	return actions;
 }
 
+/** The From condition a never-spam rule needs, or null when Gmail's names no one sender. */
+function trustedSenderCondition(from: string | undefined): ImportedFilterCondition | null {
+	// Gmail writes a whole domain as `example.com`, `@example.com` or `*@example.com`.
+	const sender = from?.trim().replace(/^\*@/, '@');
+	// A leading minus means everyone but this sender.
+	if (sender?.startsWith('-')) return null;
+	const address = trustableAddress(sender);
+	if (address) return { field: 'from', op: 'equals', value: address };
+	const domain = trustableDomain(sender);
+	return domain ? { field: 'from', op: 'domainIs', value: domain } : null;
+}
+
+/** The rule that keeps the sender of a Gmail filter out of Spam, or why there is none. */
+function neverSpamFilter(
+	found: Map<string, string>,
+	conditions: ImportedFilterCondition[]
+): ImportedFilter | { reasonKey: string } {
+	const sender = trustedSenderCondition(found.get('from'));
+	if (!sender) return { reasonKey: 'shared.gmailFilterImport.reason.neverSpamSender' };
+	if (LOOSENED_CRITERIA.some((key) => found.get(key)?.trim())) {
+		return { reasonKey: 'shared.gmailFilterImport.reason.neverSpamCriteria' };
+	}
+	const others = conditions.filter((condition) => condition.field !== 'from');
+	// Named like the rule the reader writes for a sender, so that an import does
+	// not add a second one.
+	const subject = others.length === 0 ? sender.value : describe(found);
+	return {
+		name: `Never spam: ${subject}`.slice(0, 120),
+		conditions: [sender, ...others],
+		actions: [{ type: 'neverSpam' }],
+	};
+}
+
 /**
  * Translate a Gmail filter export.
  *
@@ -195,6 +242,13 @@ export function parseGmailFiltersXml(xml: string): GmailFilterImportPlan {
 		if (found.size === 0) continue;
 		const conditions = conditionsOf(found);
 		const actions = actionsOf(found);
+		const isNeverSpam = conditions.length > 0 && isTrue(found.get('shouldNeverSpam'));
+		if (isNeverSpam) {
+			const rule = neverSpamFilter(found, conditions);
+			if ('reasonKey' in rule) untranslated.push({ description: describe(found), ...rule });
+			else filters.push(rule);
+			if (actions.length === 0) continue;
+		}
 		if (conditions.length === 0 || actions.length === 0) {
 			untranslated.push({
 				description: describe(found),

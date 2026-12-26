@@ -1624,6 +1624,7 @@
 					"notChecked": "Not verified: {count} (personalized, or the site refused an automated check).",
 					"pass": "Every checked link works ({count}).",
 					"pending": "Checking every link…",
+					"promotion": "{url} (link of the image in the Gmail promotion)",
 					"personalizedOnly": "Every link is personalized per recipient, so none could be checked ahead of time."
 				},
 				"markReviewed": "Mark as reviewed",
@@ -7015,7 +7016,7 @@
 				"cancel": "Cancel import",
 				"chooseFile": "Choose a file",
 				"filtersAction": "Import filters (.xml)",
-				"filtersHelp": "Export your filters from Gmail settings and pick the .xml file. Rules that label, archive, trash, star or mark read come across; the rest are listed so you can rebuild them.",
+				"filtersHelp": "Export your filters from Gmail settings and pick the .xml file. Rules that label, archive, trash, star, mark read or keep a sender out of Spam come across; the rest are listed so you can rebuild them.",
 				"filtersTitle": "Gmail filters",
 				"filtersUntranslated": "{count} rules could not be brought across:",
 				"help": "Up to 64 MB per file. You can close this page — the import keeps running.",
@@ -20718,9 +20719,11 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"neverSpamCriteria": "never goes to Spam only for some of a sender's mail, by size, mailing list or a word it must not contain, which Owlat can't check the same way",
+				"neverSpamSender": "never goes to Spam, which needs one full sender address or one domain that is not shared by everyone, like gmail.com",
 				"noActions": "does nothing Owlat can do",
 				"noConditions": "matches on nothing Owlat can test",
-				"unsupportedAction": "forwards or overrides spam, which an import will not set up for you",
+				"unsupportedAction": "forwards mail or sorts it into a Gmail category, which an import will not set up for you",
 				"unsupportedCriteria": "uses a size rule Owlat has no field for"
 			}
 		},

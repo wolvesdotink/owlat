@@ -194,6 +194,7 @@ const presendSource = computed(() => {
 		subject: props.data.campaignSubject,
 		fromEmail: props.data.fromEmail.trim(),
 		blockedReason: sendBlockedReason.value,
+		promotionLink: props.data.promotionLink,
 	};
 });
 const {

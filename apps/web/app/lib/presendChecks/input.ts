@@ -19,4 +19,6 @@ export interface PresendInput {
 export interface PresendScan extends ImagePlan {
 	html: ScannedHtml;
 	links: LinkPlan;
+	/** The link of the picture in the campaign's Gmail promotion, which the HTML does not hold. */
+	promotionLink?: string;
 }

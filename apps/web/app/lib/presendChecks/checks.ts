@@ -19,11 +19,16 @@ import { scanHtml } from './scanHtml';
 import { estimateDeliveredBytes, sizeVerdict } from './size';
 import { SUBJECT_MAX_CHARS, type PresendCheck, type PresendItem } from './types';
 
-export function scanForPresend(html: string): PresendScan {
+export function scanForPresend(html: string, promotionLink?: string): PresendScan {
 	const scanned = scanHtml(html);
 	return {
 		html: scanned,
-		links: planLinks(scanned.links),
+		// First, so that the cap on probed links never drops it.
+		links: planLinks([
+			...(promotionLink ? [{ href: promotionLink, text: '' }] : []),
+			...scanned.links,
+		]),
+		...(promotionLink ? { promotionLink } : {}),
 		...planImages([
 			...scanned.images.map((image) => image.src),
 			...scanned.backgrounds,
@@ -79,10 +84,15 @@ function linksCheck(input: PresendInput, scan: PresendScan): PresendCheck {
 		.filter((result) => isProblem(result.status))
 		.map((result) => {
 			const href = probes.get(result.url) ?? result.url;
+			const blockId = findBlockIdContaining(input.blocks, href);
 			return {
-				label: href,
+				// No Block to show means the sender has to be told where the link is.
+				label:
+					!blockId && href === scan.promotionLink
+						? { key: `${KEY}.links.promotion`, params: { url: href } }
+						: href,
 				reason: probeReason(result),
-				blockId: findBlockIdContaining(input.blocks, href),
+				blockId,
 			};
 		});
 	const unverified =

@@ -4,7 +4,7 @@
  * source) and the server round trip for links, images and the MTA's content
  * screening (`emailTemplates.presendChecksActions.run`), which runs when
  * `run()` is called and again whenever what it sent changes after that: the
- * HTML, the subject or the sender.
+ * HTML, the subject, the sender or the link of the Gmail promotion.
  *
  * Shared by the campaign Review step (which runs it on arrival) and the email
  * editor's "Check email" (which runs it on demand, on the unsaved canvas).
@@ -24,6 +24,8 @@ export interface PresendSource {
 	/** The From address the send would use, for the content screening. */
 	fromEmail?: string;
 	blockedReason?: string | null;
+	/** The link of the picture in the campaign's Gmail promotion, probed with the email's own. */
+	promotionLink?: string;
 }
 
 /**
@@ -41,16 +43,20 @@ const SCREENABLE_HTML_CHARS = 1024 * 1024;
 export const PRESEND_RECHECK_DELAY_MS = 800;
 
 /** Everything the server round trip reads: the probes come from the HTML. */
-type RemoteInputs = Pick<PresendSource, 'html' | 'subject' | 'fromEmail'>;
+type RemoteInputs = Pick<PresendSource, 'html' | 'subject' | 'fromEmail' | 'promotionLink'>;
 
-const remoteInputs = ({ html, subject, fromEmail }: PresendSource): RemoteInputs => ({
-	html,
-	subject,
-	fromEmail,
+const remoteInputs = (source: PresendSource): RemoteInputs => ({
+	html: source.html,
+	subject: source.subject,
+	fromEmail: source.fromEmail,
+	promotionLink: source.promotionLink,
 });
 
 const sameInputs = (a: RemoteInputs, b: RemoteInputs) =>
-	a.html === b.html && a.subject === b.subject && a.fromEmail === b.fromEmail;
+	a.html === b.html &&
+	a.subject === b.subject &&
+	a.fromEmail === b.fromEmail &&
+	a.promotionLink === b.promotionLink;
 
 export function usePresendChecks(source: () => PresendSource | null) {
 	// The organization theme the email was rendered with: the contrast checks
@@ -66,7 +72,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 
 	const scan = computed(() => {
 		const current = source();
-		return current ? scanForPresend(current.html) : null;
+		return current ? scanForPresend(current.html, current.promotionLink) : null;
 	});
 
 	async function run(): Promise<void> {
@@ -115,7 +121,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 	watch(
 		() => {
 			const current = source();
-			return current ? [current.html, current.subject, current.fromEmail] : null;
+			return current ? Object.values(remoteInputs(current)) : null;
 		},
 		() => {
 			const current = source();

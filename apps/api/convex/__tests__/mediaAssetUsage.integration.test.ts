@@ -2,7 +2,11 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
-import { createTestEmailTemplate, createTestTransactionalEmail } from './factories';
+import {
+	createTestCampaign,
+	createTestEmailTemplate,
+	createTestTransactionalEmail,
+} from './factories';
 import type { Id } from '../_generated/dataModel';
 
 /**
@@ -105,6 +109,30 @@ describe('workspaces.mediaAssets.countUsage', () => {
 
 		const { count } = await t.query(api.workspaces.mediaAssets.countUsage, { assetId });
 		expect(count).toBe(4);
+	});
+
+	it('counts the campaigns that show the picture in their Gmail promotion', async () => {
+		const t = convexTest(schema, modules);
+		const { assetId } = await seedAsset(t);
+		const { assetId: other } = await seedAsset(t);
+		const promotion = (mediaAssetId: Id<'mediaAssets'>) => ({
+			timeZone: 'UTC',
+			image: { mediaAssetId, link: 'https://example.com/sale' },
+		});
+		await t.run(async (ctx) => {
+			for (const campaign of [
+				{ gmailPromotion: promotion(assetId) },
+				{ gmailPromotion: promotion(assetId), status: 'sent' as const },
+				{ gmailPromotion: promotion(other) },
+				{ gmailPromotion: { timeZone: 'UTC', discountCode: 'SALE' } },
+				{},
+			]) {
+				await ctx.db.insert('campaigns', createTestCampaign(campaign));
+			}
+		});
+
+		const { count } = await t.query(api.workspaces.mediaAssets.countUsage, { assetId });
+		expect(count).toBe(2);
 	});
 
 	it('counts a picture used as a background, a slide, a thumbnail or an icon', async () => {

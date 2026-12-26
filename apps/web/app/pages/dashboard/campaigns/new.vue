@@ -313,6 +313,7 @@ const reviewData = computed(() => {
 					? persistedTemplate.value!.htmlContent!
 					: null,
 		emailContent: persistedTemplate.value?.content,
+		promotionLink: c?.gmailPromotion?.image?.link,
 		abTestEnabled: setup?.abTestEnabled ?? !!cfg,
 		abTestType: setup?.abTestType ?? cfg?.testType ?? 'subject',
 		abVariantBSubject: setup?.abVariantBSubject ?? cfg?.variantBSubject ?? '',

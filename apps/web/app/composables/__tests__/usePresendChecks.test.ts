@@ -88,6 +88,22 @@ describe('usePresendChecks', () => {
 		expect(status(presend, 'screening')).toBe('skipped');
 	});
 
+	it('probes the link of the Gmail promotion, and again when it changes', async () => {
+		vi.useFakeTimers();
+		const { source, presend } = setup({ promotionLink: 'https://example.com/sale' });
+		void presend.run();
+		await flushPromises();
+		expect(action.mock.calls[0]![1].links).toEqual([
+			'https://example.com/sale',
+			'https://example.com/a',
+		]);
+
+		source.value = { ...source.value, promotionLink: 'https://example.com/new' };
+		await nextTick();
+		await vi.advanceTimersByTimeAsync(PRESEND_RECHECK_DELAY_MS);
+		expect(action.mock.calls[1]![1].links).toContain('https://example.com/new');
+	});
+
 	it('lets the newest run win and reads a failure as "could not run"', async () => {
 		let resolveFirst: (value: unknown) => void = () => {};
 		action
