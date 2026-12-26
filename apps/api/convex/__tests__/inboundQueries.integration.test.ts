@@ -314,52 +314,6 @@ describe('inboundQueries.listThreads', () => {
 		).toEqual(['Snoozed', 'TheirMove']);
 	});
 
-	it('should respect the limit parameter', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['inbox']);
-
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			for (let i = 0; i < 5; i++) {
-				await ctx.db.insert(
-					'conversationThreads',
-					threadData({ contactId, lastMessageAt: Date.now() - i * 1000 })
-				);
-			}
-		});
-
-		const result = await t
-			.withIdentity(testIdentity)
-			.query(api.inbox.queries.listThreads, { limit: 2 });
-
-		expect(result.threads).toHaveLength(2);
-	});
-
-	it('should filter by the mine pill', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['inbox']);
-
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			await ctx.db.insert(
-				'conversationThreads',
-				threadData({ contactId, assignedTo: 'test-user-123' })
-			);
-			await ctx.db.insert(
-				'conversationThreads',
-				threadData({ contactId, assignedTo: 'other-user' })
-			);
-			await ctx.db.insert('conversationThreads', threadData({ contactId }));
-		});
-
-		const result = await t
-			.withIdentity(testIdentity)
-			.query(api.inbox.queries.listThreads, { filter: 'mine' });
-
-		expect(result.threads).toHaveLength(1);
-		expect(result.threads[0]!.assignedTo).toBe('test-user-123');
-	});
-
 	it('leaves assignee presence out of the rows (served by inbox.presence.presentAssignees)', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['inbox']);

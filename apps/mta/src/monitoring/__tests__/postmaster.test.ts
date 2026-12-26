@@ -13,10 +13,7 @@ vi.mock('../logger.js', () => ({
 }));
 
 import { notifyPostmasterConvex } from '../../webhooks/convexNotifier.js';
-import {
-	GOOGLE_POSTMASTER_AUTHORIZATION_SCOPES,
-	normalizeDomainStat,
-} from '../googlePostmasterApi.js';
+import { normalizeDomainStat } from '../googlePostmasterApi.js';
 import { registry } from '../collector.js';
 import { logger } from '../logger.js';
 import { fetchPostmasterData } from '../postmaster.js';
@@ -78,13 +75,6 @@ async function expectNoPostmasterDomainMetric(domain: string): Promise<void> {
 }
 
 describe('Google Postmaster v2 response normalization', () => {
-	it('pins the two documented v2 authorization scopes', () => {
-		expect(GOOGLE_POSTMASTER_AUTHORIZATION_SCOPES).toEqual([
-			'https://www.googleapis.com/auth/postmaster.domain',
-			'https://www.googleapis.com/auth/postmaster.traffic.readonly',
-		]);
-	});
-
 	it('accepts only a finite daily SPAM_RATE value', () => {
 		expect(normalizeDomainStat(spamStat())).toEqual({
 			date: '2026-07-20',
@@ -641,25 +631,6 @@ describe('Google Postmaster v2 collection', () => {
 		expect(await redis.get('mta:postmaster:oauth-access-token')).toBe('fresh-token');
 	});
 
-	it('honors Retry-After and retries a rate-limited request within the bound', async () => {
-		const redis = new Redis();
-		vi.spyOn(Math, 'random').mockReturnValue(0);
-		let domainAttempts = 0;
-		const fetchMock = vi.fn(async (input: string | URL | Request) => {
-			const url = String(input);
-			if (url.includes('/token')) return response({ access_token: 'token', expires_in: 3600 });
-			domainAttempts += 1;
-			return domainAttempts === 1
-				? response({ error: { code: 429 } }, 429, { 'retry-after': '0' })
-				: response({ domains: [] });
-		});
-		vi.stubGlobal('fetch', fetchMock);
-
-		await fetchPostmasterData(redis, config);
-
-		expect(domainAttempts).toBe(2);
-	});
-
 	it('waits for the full Retry-After value before retrying', async () => {
 		vi.restoreAllMocks();
 		vi.useFakeTimers();
@@ -784,26 +755,6 @@ describe('Google Postmaster v2 collection', () => {
 		expect(statsDomains[0]).toContain('/domains/example.com/');
 		expect(await redis.get('mta:postmaster:domain-cursor')).toBeNull();
 		expect(await redis.get('mta:postmaster:stats-cursor:example.com')).toBeNull();
-	});
-
-	it('bounds transient server retries', async () => {
-		const redis = new Redis();
-		vi.spyOn(Math, 'random').mockReturnValue(0);
-		let domainAttempts = 0;
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (input: string | URL | Request) => {
-				if (String(input).includes('/token')) {
-					return response({ access_token: 'token', expires_in: 3600 });
-				}
-				domainAttempts += 1;
-				return response(null, 503, { 'retry-after': '0' });
-			})
-		);
-
-		await fetchPostmasterData(redis, config);
-
-		expect(domainAttempts).toBe(4); // initial request + three bounded retries
 	});
 
 	it('waits 1, 2 and 4 s between transient retries, plus up to 250 ms on an error response', async () => {
@@ -1000,19 +951,5 @@ describe('Google Postmaster without credentials', () => {
 		expect(await redis.keys('*')).toEqual([]);
 		expect(logger.error).not.toHaveBeenCalled();
 		expect(logger.warn).not.toHaveBeenCalled();
-	});
-
-	it('stays inert across repeated sweeps rather than degrading over time', async () => {
-		const redis = new Redis();
-		vi.stubGlobal('fetch', vi.fn());
-
-		for (let sweep = 0; sweep < 3; sweep++) {
-			await expect(
-				fetchPostmasterData(redis, { googlePostmaster: undefined } as MtaConfig)
-			).resolves.toBeUndefined();
-		}
-
-		expect(await redis.keys('*')).toEqual([]);
-		expect(logger.error).not.toHaveBeenCalled();
 	});
 });

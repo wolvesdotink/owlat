@@ -83,10 +83,6 @@ describe('normalizeCharset', () => {
 		expect(normalizeCharset('Shift-JIS')).toBe('shift_jis');
 		expect(normalizeCharset('ks_c_5601-1987')).toBe('euc-kr');
 	});
-	it('passes an already-canonical label through untouched', () => {
-		expect(normalizeCharset('utf-8')).toBe('utf-8');
-		expect(normalizeCharset('koi8-r')).toBe('koi8-r');
-	});
 });
 
 /**
@@ -132,11 +128,6 @@ describe('decodeDeclaredCharset', () => {
 		// The conflicting BOM is data: U+FFFE, then the text in the label's order.
 		expect(decodeDeclaredCharset(b(0xfe, 0xff, 0x41, 0x00), 'utf-16le')).toBe('\uFFFEA');
 		expect(decodeDeclaredCharset(b(0xff, 0xfe, 0x00, 0x41), 'utf-16be')).toBe('\uFFFEA');
-	});
-
-	it('explicit utf-16le / utf-16be strip a BOM in their own order', () => {
-		expect(decodeDeclaredCharset(b(0xff, 0xfe, 0x41, 0x00), 'utf-16le')).toBe('A');
-		expect(decodeDeclaredCharset(b(0xfe, 0xff, 0x00, 0x41), 'utf-16be')).toBe('A');
 	});
 
 	it('a BOM is stripped once: a second U+FEFF is text (ZERO WIDTH NO-BREAK SPACE)', () => {

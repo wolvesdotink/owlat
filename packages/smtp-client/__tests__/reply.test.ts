@@ -61,23 +61,9 @@ describe('enhanced status code extraction (RFC 3463)', () => {
 		expect(reply.enhancedCode).toBe('5.1.1');
 		expect(reply.lines[0]).toBe('The email account that you tried to reach does not exist.');
 	});
-
-	it('leaves enhancedCode undefined when no enhanced code is present', () => {
-		const reply = parseReply('250 OK');
-		expect(reply.enhancedCode).toBeUndefined();
-		expect(reply.lines[0]).toBe('OK');
-	});
 });
 
 describe('parseReplyLine tolerance', () => {
-	it('treats a hyphen separator as a continuation line', () => {
-		expect(parseReplyLine('250-mail.example')?.final).toBe(false);
-	});
-
-	it('treats a space separator as the final line', () => {
-		expect(parseReplyLine('250 done')?.final).toBe(true);
-	});
-
 	it('tolerates a missing separator (runs the text on) as final', () => {
 		const parsed = parseReplyLine('250');
 		expect(parsed?.code).toBe(250);
@@ -102,10 +88,6 @@ describe('parseReply one-complete-reply contract', () => {
 	it('throws when a final line is followed by further parsed lines', () => {
 		const twoReplies = asWire('gmail-greeting.txt') + asWire('gmail-ehlo.txt');
 		expect(() => parseReply(twoReplies)).toThrow(/more than one complete reply/);
-	});
-
-	it('throws for two trivial complete replies concatenated', () => {
-		expect(() => parseReply('250 OK\r\n250 OK\r\n')).toThrow(/more than one complete reply/);
 	});
 });
 

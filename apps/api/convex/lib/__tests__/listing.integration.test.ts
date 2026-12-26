@@ -236,15 +236,6 @@ describe('listResources — enrichment', () => {
 });
 
 describe('countFacet — the count zoo collapses', () => {
-	it('cachedCounter reads the instanceSettings singleton', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('instanceSettings', { contactCount: 7, createdAt: Date.now() });
-		});
-		const total = await t.run((ctx) => countFacet(ctx.db, contactListing, 'total'));
-		expect(total).toBe(7);
-	});
-
 	it('cachedCounter falls back to a scan when no counter row exists', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {

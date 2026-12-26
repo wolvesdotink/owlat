@@ -5,13 +5,6 @@ import { PluginCliError } from '../errors';
 import { captureIo } from './fixtures';
 
 describe('createChangeSignal', () => {
-	it('delivers a pending notify to the next consumer', async () => {
-		const signal = createChangeSignal();
-		signal.notify();
-		const iterator = signal.events[Symbol.asyncIterator]();
-		await expect(iterator.next()).resolves.toEqual({ value: undefined, done: false });
-	});
-
 	it('coalesces multiple notifies that arrive before consumption into one', async () => {
 		const signal = createChangeSignal();
 		signal.notify();

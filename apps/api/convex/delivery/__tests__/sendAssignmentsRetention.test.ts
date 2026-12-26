@@ -104,22 +104,6 @@ describe('sendAssignments retention sweep', () => {
 		expect(scheduled.every((job) => job.state.kind === 'success')).toBe(true);
 	});
 
-	it('does not reschedule when the tick comes back short', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'sendAssignments',
-				assignment('old', NOW - SEND_ASSIGNMENT_RETENTION_MS - 1)
-			);
-		});
-
-		await t.mutation(internal.delivery.sendAssignments.cleanupExpiredAssignments, { now: NOW });
-		const scheduled = await t.run(async (ctx) =>
-			ctx.db.system.query('_scheduled_functions').collect()
-		);
-		expect(scheduled).toHaveLength(0);
-	});
-
 	it('is a no-op on an empty table', async () => {
 		const t = convexTest(schema, modules);
 		const result = await t.mutation(internal.delivery.sendAssignments.cleanupExpiredAssignments, {

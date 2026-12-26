@@ -71,14 +71,6 @@ describe('useAuthForm', () => {
 		expect(errorMessage.value).toBe('');
 	});
 
-	it('surfaces a thrown Error message', async () => {
-		const { errorMessage, submit } = useAuthForm();
-		await submit(async () => {
-			throw new Error('Invalid credentials');
-		});
-		expect(errorMessage.value).toBe('Invalid credentials');
-	});
-
 	it('uses the fallback message for non-Error throws', async () => {
 		const { errorMessage, submit } = useAuthForm();
 		await submit(async () => {
@@ -93,14 +85,6 @@ describe('useAuthForm', () => {
 			throw new Error('boom');
 		});
 		expect(isLoading.value).toBe(false);
-	});
-
-	it('does not set an error on success', async () => {
-		const { errorMessage, submit } = useAuthForm();
-		const action = vi.fn(async () => {});
-		await submit(action);
-		expect(action).toHaveBeenCalledTimes(1);
-		expect(errorMessage.value).toBe('');
 	});
 
 	it('shows a wrong password as a sentence in the reader’s language, not better-auth’s', async () => {

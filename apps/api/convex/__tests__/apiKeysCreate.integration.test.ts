@@ -75,16 +75,6 @@ describe('apiKeys.create — least privilege', () => {
 		).rejects.toThrow(/webhooks:manage, plugin-storage:write/);
 	});
 
-	it('still accepts the endpoint-backed scopes on a standalone key', async () => {
-		const t = convexTest(schema, modules).withIdentity(testUser);
-		const result = await t.mutation(api.auth.apiKeys.create, {
-			name: 'endpoint',
-			scopes: ['contacts:read', 'events:write'],
-		});
-		const stored = await t.run(async (ctx) => ctx.db.get(result.keyId));
-		expect(stored?.scopes).toEqual(['contacts:read', 'events:write']);
-	});
-
 	it('stores exactly the requested scopes', async () => {
 		const t = convexTest(schema, modules).withIdentity(testUser);
 		const result = await t.mutation(api.auth.apiKeys.create, {

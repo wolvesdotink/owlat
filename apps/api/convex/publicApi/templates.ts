@@ -77,7 +77,12 @@ function toTemplate(row: Doc<'emailTemplates'>): Template {
 			};
 		}
 	}
-	return { ...toSummary(row), blocks: blocksOf(row.content), translations };
+	return {
+		...toSummary(row),
+		blocks: blocksOf(row.content),
+		translations,
+		isLightOnly: row.isLightOnly ?? null,
+	};
 }
 
 export const listForApi = internalQuery({
@@ -120,6 +125,8 @@ const editableFieldsValidator = v.object({
 	/** The translation overlays as stored JSON. */
 	translations: v.string(),
 	defaultLanguage: v.string(),
+	/** Left out, the stored choice stays. */
+	isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 });
 
 type EditableFields = Infer<typeof editableFieldsValidator>;

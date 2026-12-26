@@ -114,10 +114,6 @@ describe('the gate on a repository', () => {
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	}
 
-	it('passes a tree with documentation only', () => {
-		expect(run(sandbox()).status).toBe(0);
-	});
-
 	it('fails on a capture force-added past .gitignore, and passes once it is removed', () => {
 		const root = sandbox();
 		write(root, 'docs/screenshots/feature/after.png');

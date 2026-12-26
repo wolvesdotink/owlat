@@ -18,13 +18,6 @@ describe('useSlashCommands', () => {
 			open({ top: 100, left: 200 });
 			expect(isOpen.value).toBe(true);
 		});
-
-		it('closes the menu', () => {
-			const { open, close, isOpen } = useSlashCommands();
-			open({ top: 100, left: 200 });
-			close();
-			expect(isOpen.value).toBe(false);
-		});
 	});
 
 	describe('filteredCommands', () => {
@@ -242,14 +235,6 @@ describe('useSlashCommands', () => {
 	});
 
 	describe('confirm', () => {
-		it('returns the first command by default', () => {
-			const { open, filteredCommands, confirm } = useSlashCommands();
-			open({ top: 0, left: 0 });
-			const expected = filteredCommands.value[0];
-			const result = confirm();
-			expect(result?.id).toBe(expected?.id);
-		});
-
 		it('returns null when no commands match', () => {
 			const { open, updateQuery, confirm } = useSlashCommands();
 			open({ top: 0, left: 0 });

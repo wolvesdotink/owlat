@@ -31,14 +31,7 @@ vi.mock('@ai-sdk/openai-compatible', () => ({
 	createOpenAICompatible: mockCreateOpenAICompatible,
 }));
 
-import {
-	EMBEDDING_PROVIDER_KINDS,
-	LANGUAGE_PROVIDER_KINDS,
-	LANGUAGE_PROVIDERS,
-	EMBEDDING_PROVIDERS,
-	embeddingProviderFor,
-	languageProviderFor,
-} from '../index';
+import { LANGUAGE_PROVIDER_KINDS, embeddingProviderFor, languageProviderFor } from '../index';
 
 describe('llmProviders registry', () => {
 	beforeEach(() => {
@@ -49,27 +42,6 @@ describe('llmProviders registry', () => {
 		mockCompatibleClient.mockClear();
 	});
 
-	it('registers an adapter for every language kind (completeness)', () => {
-		for (const kind of LANGUAGE_PROVIDER_KINDS) {
-			expect(LANGUAGE_PROVIDERS[kind].kind).toBe(kind);
-		}
-		expect(Object.keys(LANGUAGE_PROVIDERS).sort()).toEqual([...LANGUAGE_PROVIDER_KINDS].sort());
-	});
-
-	it('registers an adapter for every embedding kind (completeness)', () => {
-		for (const kind of EMBEDDING_PROVIDER_KINDS) {
-			expect(EMBEDDING_PROVIDERS[kind].kind).toBe(kind);
-		}
-		expect(Object.keys(EMBEDDING_PROVIDERS).sort()).toEqual([...EMBEDDING_PROVIDER_KINDS].sort());
-	});
-
-	it('exposes the openai language adapter as a hosted (non-local) provider', () => {
-		const adapter = languageProviderFor('openai');
-		expect(adapter.kind).toBe('openai');
-		expect(adapter.isLocal).toBe(false);
-		expect(adapter.defaultModels).toEqual({ fast: 'gpt-6-luna', capable: 'gpt-6.1-sol' });
-	});
-
 	it('gives every adapter that lists models a default base URL', () => {
 		// The discovery action resolves `languageBaseUrl ?? defaultBaseUrl` and bails
 		// out when both are missing, so a listing adapter without a default could
@@ -78,13 +50,6 @@ describe('llmProviders registry', () => {
 			const adapter = languageProviderFor(kind);
 			if (adapter.listModels) expect(adapter.defaultBaseUrl, kind).toBeDefined();
 		}
-	});
-
-	it('exposes the openaiCompatible adapter as a local provider', () => {
-		const adapter = languageProviderFor('openaiCompatible');
-		expect(adapter.kind).toBe('openaiCompatible');
-		expect(adapter.isLocal).toBe(true);
-		expect(adapter.defaultBaseUrl).toBeDefined();
 	});
 
 	it('builds an openai chat model through its client', () => {

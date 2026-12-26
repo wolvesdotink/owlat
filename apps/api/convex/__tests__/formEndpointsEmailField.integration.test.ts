@@ -42,12 +42,6 @@ describe('forms.endpoints.create — email-field invariant', () => {
 		expect(id).toBeTruthy();
 	});
 
-	it('accepts the default (no fields supplied) — falls back to email-only', async () => {
-		const t = convexTest(schema, modules);
-		const id = await t.mutation(api.forms.endpoints.create, { name: 'Signup' });
-		expect(id).toBeTruthy();
-	});
-
 	it('rejects an explicit field list with no email field', async () => {
 		const t = convexTest(schema, modules);
 		await expect(

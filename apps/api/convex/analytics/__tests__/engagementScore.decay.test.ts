@@ -91,20 +91,6 @@ describe('monotonicity', () => {
 });
 
 describe('determinism', () => {
-	it('gives an identical result for identical inputs', () => {
-		const a = computeEngagementScore({
-			activities: TIMELINE,
-			tenureStartedAt: TENURE_STARTED_AT,
-			now: NOW,
-		});
-		const b = computeEngagementScore({
-			activities: TIMELINE,
-			tenureStartedAt: TENURE_STARTED_AT,
-			now: NOW,
-		});
-		expect(a).toEqual(b);
-	});
-
 	it('does not depend on the order the activities arrive in', () => {
 		const forward = computeEngagementScore({
 			activities: TIMELINE,

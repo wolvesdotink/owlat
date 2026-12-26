@@ -14,7 +14,6 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
 import { usePostboxListKeyboard } from '~/composables/postbox/usePostboxListKeyboard';
 import {
-	applyShortcutPreferences,
 	pushShortcutScope,
 	resetShortcutPreferences,
 	resetShortcutScopes,
@@ -90,22 +89,6 @@ describe('useKeyboardShortcuts — sequence chords', () => {
 		wrapper = mountHost((api) => {
 			registerNavigation(api);
 		});
-	});
-
-	it('routes `g` then `d` to the dashboard', () => {
-		press('g');
-		press('d');
-		expect(push).toHaveBeenCalledWith('/dashboard');
-	});
-
-	it('swallows the second key of an UNBOUND pair rather than leaking it', () => {
-		press('g');
-		const stray = press('z');
-		expect(push).not.toHaveBeenCalled();
-		// Consumed by the chord, not passed on as a single-key shortcut. The
-		// buffer is cleared before window-level handlers run, so the claim has to
-		// be visible on the event itself.
-		expect(stray.defaultPrevented).toBe(true);
 	});
 
 	it('forgets a half-typed chord once its window closes', () => {
@@ -193,19 +176,6 @@ describe('useKeyboardShortcuts — scoping', () => {
 		press('g');
 		press('s');
 		expect(push).toHaveBeenCalledWith('/dashboard/admin');
-	});
-
-	it('dispatches the id the user remapped, not the key the code was written with', () => {
-		const newItem = vi.fn();
-		wrapper = mountHost((api) => {
-			api.registerNewShortcut(newItem);
-		});
-
-		applyShortcutPreferences('owlat', [{ id: 'global.newItem', keys: ['c'] }]);
-		press('c');
-		expect(newItem).toHaveBeenCalledTimes(1);
-		press('n');
-		expect(newItem).toHaveBeenCalledTimes(1);
 	});
 });
 

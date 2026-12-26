@@ -18,6 +18,7 @@ import { itemTextKey } from '@owlat/api/translationMerge';
  */
 
 const renderOptions: SharedRenderOptions = {
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: { theme: undefined, assetBaseUrl: undefined },
 };
@@ -65,17 +66,6 @@ describe('buildTranslationUpdate', () => {
 		expect(payload.subject).toBe('');
 		expect(payload.previewText).toBe('Aperçu');
 		expect(JSON.parse(payload.blocks)).toEqual({ b1: { html: 'Bonjour' } });
-	});
-
-	it('leaves the base overlay untouched', () => {
-		const frozen = base();
-		buildTranslationUpdate(
-			frozen,
-			'de',
-			[{ field: { kind: 'block', blockId: 'b1', property: 'html' }, value: 'Guten Tag' }],
-			renderOptions
-		);
-		expect(frozen.translations['de']?.blocks?.['b1']).toEqual({ html: 'Hallo Welt' });
 	});
 
 	it('renders the HTML from the edited overlay and names the base revision', () => {

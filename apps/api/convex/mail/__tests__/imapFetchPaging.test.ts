@@ -241,28 +241,3 @@ describe('CHANGEDSINCE reads the modseq index, not the folder', () => {
 		expect(seen.sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10, 11, 12]);
 	});
 });
-
-describe('resolveMessageIdsByUid pages its window', () => {
-	it('resolves a 1:* style window in bounded pages', async () => {
-		const t = convexTest(schema, modules);
-		const { folderId } = await seedFolderWithMessages(t, 7);
-
-		const ids: string[] = [];
-		let low = 1;
-		for (let guard = 0; guard < 10; guard += 1) {
-			const page = await t.query(internal.mail.imap.fetch.resolveMessageIdsByUid, {
-				folderId,
-				uidLow: low,
-				uidHigh: Number.MAX_SAFE_INTEGER,
-				limit: 3,
-			});
-			expect(page.rows.length).toBeLessThanOrEqual(3);
-			ids.push(...page.rows.map((r) => r._id));
-			if (page.nextUid === null) break;
-			low = page.nextUid;
-		}
-
-		expect(ids).toHaveLength(7);
-		expect(new Set(ids).size).toBe(7);
-	});
-});

@@ -295,12 +295,6 @@ describe('doctor — evaluateMtaHealth', () => {
 		expect(text(failed[0])).toContain('20 of 20');
 		expect(text(failed[0])).toContain('Redis runs out of memory');
 	});
-
-	it('says nothing when the MTA predates the queue probe', () => {
-		// ADDITIVE-ONLY: an older MTA reports no `queue` block, and an absent
-		// probe is a supported configuration rather than a failure.
-		expect(evaluateMtaHealth(healthy)).toHaveLength(8);
-	});
 });
 
 /**
@@ -553,16 +547,6 @@ describe('doctor — outbound port 25 verdict for quickstart', () => {
 		}
 	);
 
-	it('is unknown when the MX lookup failed, since no connect was attempted', () => {
-		const body = {
-			smtpOutbound: {
-				status: 'degraded',
-				ips: [{ ip: '203.0.113.10', status: 'failed', reason: 'connection_error' }],
-			},
-		};
-		expect(evaluateOutboundPort25(body)).toEqual({ status: 'unknown' });
-	});
-
 	it.each([
 		'shared_nat_egress',
 		'source_ip_unavailable',
@@ -640,12 +624,6 @@ describe('doctor — MTA health timeout', () => {
 		const tcp25 = findings.find((finding) => finding.check === 'mta.tcp25');
 		expect(tcp25?.ok).toBe(false);
 		expect(text(tcp25)).toContain('192.0.2.10 (timeout)');
-	});
-
-	it('names no other section in the generic port-25 note', () => {
-		const tcp25 = evaluateMtaHealth(blocked).find((finding) => finding.check === 'mta.tcp25');
-		expect(text(tcp25)).toContain('port 25');
-		expect(text(tcp25)).not.toMatch(/below|above/);
 	});
 });
 

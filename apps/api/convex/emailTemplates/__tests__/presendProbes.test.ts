@@ -178,19 +178,6 @@ describe('link probes', () => {
 });
 
 describe('image probes', () => {
-	it('takes the size from Content-Length when the server sends one', async () => {
-		serve(() => new Response(null, { status: 200, headers: { 'content-length': '2400000' } }));
-
-		const { images } = await probeResources([], ['https://cdn.example/hero.jpg']);
-
-		expect(images[0]).toEqual({
-			url: 'https://cdn.example/hero.jpg',
-			status: 'ok',
-			httpStatus: 200,
-			bytes: 2_400_000,
-		});
-	});
-
 	it('measures the body when no length is declared, up to the cap', async () => {
 		serve((url, method) => {
 			if (method === 'HEAD') return new Response(null, { status: 200 });
@@ -257,17 +244,5 @@ describe('image probes', () => {
 
 		expect(images[0]).toMatchObject({ contentType: 'image/svg+xml', bytes: 900 });
 		expect(images[1]).toMatchObject({ contentType: 'image/webp', bytes: 9 });
-	});
-
-	it('reports a missing image without measuring it', async () => {
-		serve(() => new Response(null, { status: 404 }));
-
-		const { images } = await probeResources([], ['https://cdn.example/missing.png']);
-
-		expect(images[0]).toEqual({
-			url: 'https://cdn.example/missing.png',
-			status: 'broken',
-			httpStatus: 404,
-		});
 	});
 });

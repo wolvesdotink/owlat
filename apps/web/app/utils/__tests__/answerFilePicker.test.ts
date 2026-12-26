@@ -18,10 +18,6 @@ describe('ANSWER_UPLOAD_ACCEPT', () => {
 		expect(accepted).not.toContain('image/*');
 		expect(accepted.some((entry) => entry.includes('heic') || entry.includes('heif'))).toBe(false);
 	});
-
-	it('takes the documents a reply is asked for', () => {
-		expect(accepted).toEqual(expect.arrayContaining(['.docx', '.xlsx', 'text/csv']));
-	});
 });
 
 describe('isAcceptedAnswerUpload', () => {

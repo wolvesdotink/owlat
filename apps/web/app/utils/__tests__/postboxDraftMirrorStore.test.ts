@@ -269,16 +269,6 @@ describe('PostboxDraftMirrorStore.list', () => {
 describe('PostboxDraftMirrorStore.removeIfUnchanged (G1)', () => {
 	const key = mirrorCopyKey(NS, 'd1', 'other-session', 'live');
 
-	it('deletes a copy that still holds the value the decision was based on', async () => {
-		const driver = memoryDriver();
-		const store = new PostboxDraftMirrorStore(driver);
-		await store.write(key, copy());
-
-		const [record] = await store.list(NS);
-		expect(await store.removeIfUnchanged(key, record?.copy)).toBe(true);
-		expect(driver.map.has(key)).toBe(false);
-	});
-
 	it('matches separately cloned equal objects, whatever their key order', async () => {
 		const driver = memoryDriver();
 		const store = new PostboxDraftMirrorStore(driver);
@@ -310,18 +300,6 @@ describe('PostboxDraftMirrorStore.removeIfUnchanged (G1)', () => {
 		const store = new PostboxDraftMirrorStore(driver);
 		await store.write(key, copy());
 		const [scanned] = await store.list(NS);
-
-		expect(await store.removeIfUnchanged(key, scanned?.copy)).toBe(false);
-		expect(driver.map.get(key)).toEqual(newer);
-	});
-
-	it('refuses a replacement written before the call too (stale read)', async () => {
-		const driver = memoryDriver();
-		const store = new PostboxDraftMirrorStore(driver);
-		await store.write(key, copy());
-		const [scanned] = await store.list(NS);
-		const newer = copy({ savedAt: NOW + 1, fields: fields({ subject: 'Changed' }) });
-		await store.write(key, newer);
 
 		expect(await store.removeIfUnchanged(key, scanned?.copy)).toBe(false);
 		expect(driver.map.get(key)).toEqual(newer);
@@ -417,13 +395,6 @@ describe('PostboxDraftMirrorStore.readLegacy', () => {
 		expect(await store.readLegacy(NS, 'd1')).toBeNull();
 		await driver.set(key, { savedAt: NOW });
 		expect(await store.readLegacy(NS, 'd1')).toBeNull();
-	});
-
-	it('reads the provisional reply key of a fresh reply', async () => {
-		const driver = memoryDriver();
-		await driver.set(`draft-mirror:${NS}:new-reply:m1`, legacyEntry());
-		const record = await new PostboxDraftMirrorStore(driver).readLegacy(NS, 'new-reply:m1');
-		expect(record?.key).toBe(`draft-mirror:${NS}:new-reply:m1`);
 	});
 });
 

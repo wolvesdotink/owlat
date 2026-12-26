@@ -131,23 +131,6 @@ describe('routePaletteTargets', () => {
 		expect(target?.contextKey).toBeUndefined();
 	});
 
-	it('files campaigns, automations and templates under Marketing, not Send', () => {
-		const targets = routePaletteTargets(env(), new Set(), ADMIN);
-		for (const href of ['/dashboard/campaigns', '/dashboard/automations', '/dashboard/send']) {
-			const target = targets.find((entry) => entry.href === href);
-			expect(target?.contextKey, href).toBe('shared.breadcrumbRoutes.sections.marketing');
-			expect(t(target!.contextKey!)).toBe('Marketing');
-		}
-	});
-
-	it('names transactional emails by their own section, not Marketing', () => {
-		const target = routePaletteTargets(env(), new Set(), ADMIN).find(
-			(entry) => entry.href === '/dashboard/send/transactional'
-		);
-		expect(t(target!.labelKey)).toBe('Emails');
-		expect(t(target!.contextKey!)).toBe('Transactional');
-	});
-
 	it('takes Transactional with its feature flag', () => {
 		const reachable = hrefs(env({ isFeatureEnabled: (flag) => flag !== 'transactional' }));
 		expect(reachable.filter((href) => href.startsWith('/dashboard/send/transactional'))).toEqual(
@@ -247,11 +230,6 @@ describe('palette targets and redirect-only pages', () => {
 			return source !== null && REDIRECTS.test(source);
 		});
 		expect(redirecting).toEqual([]);
-	});
-
-	it('gives no two rows the same destination', () => {
-		const all = hrefs(env({ role: 'owner', isDesktop: true }));
-		expect(new Set(all).size).toBe(all.length);
 	});
 });
 

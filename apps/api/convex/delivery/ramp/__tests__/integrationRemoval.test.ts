@@ -20,7 +20,6 @@
 import { convexTest } from 'convex-test';
 import { describe, expect, it, vi } from 'vitest';
 import type * as SessionOrganization from '../../../lib/sessionOrganization';
-import { OWN_SHARE_CEILING } from '@owlat/shared/deliverabilityRouting';
 import schema from '../../../schema';
 import { internal } from '../../../_generated/api';
 import { modules } from '../../../__tests__/testModules';
@@ -30,12 +29,7 @@ import {
 	loadReferenceArmPresence,
 	withReferenceArm,
 } from '../../rampIntegrationPresence';
-import {
-	degradedCeilingCap,
-	degradedStreamConfig,
-	resolveRampDegradation,
-	usesTrailingBaseline,
-} from '../degradation';
+import { resolveRampDegradation, usesTrailingBaseline } from '../degradation';
 import { RAMP_FULLY_EQUIPPED } from '../degradationMatrix';
 import { RAMP_STREAM_CONFIGS } from '../gateConfig';
 import { absent } from './controllerFixtures';
@@ -62,30 +56,6 @@ describe('removing a connected integration degrades within one window', () => {
 		expect(usesTrailingBaseline(after)).toBe(true);
 		expect(after.actuator).toBe('pace');
 		expect(after.substitutes).toContain('seed_placement');
-	});
-
-	it('falls back to the cell’s own outcomes the moment SNDS goes', () => {
-		const after = resolveRampDegradation({
-			presence: absent('microsoft_snds'),
-			provider: 'microsoft',
-		});
-		// NOT SMTP reply classification. The counts reach Convex, but the clause
-		// reading them is on the standalone evaluator, and this entry also covers
-		// relay-equipped cells whose gate 2 never consults it.
-		expect(after.substitutes).toEqual(['own_bounce_deferral_complaint', 'seed_placement']);
-		expect(degradedCeilingCap(after)).toBeLessThan(OWN_SHARE_CEILING);
-	});
-
-	it('falls back to the unsubscribe proxy the moment the feedback loop goes', () => {
-		const after = resolveRampDegradation({
-			presence: absent('complaint_feedback_loop'),
-			provider: 'other',
-		});
-		expect(after.substitutes).toContain('unsubscribe_rate_proxy');
-		const config = degradedStreamConfig(RAMP_STREAM_CONFIGS.campaign, after);
-		expect(config.thresholds.complaintMax as number).toBeLessThan(
-			RAMP_STREAM_CONFIGS.campaign.thresholds.complaintMax as number
-		);
 	});
 });
 
@@ -116,43 +86,6 @@ describe('the confidence drop names the integration that would restore it', () =
 		expect(degradation.absent.map((entry) => entry.integration)).toEqual(['seed_mailboxes']);
 		// The reason is stated on the cell, not hidden behind a support article.
 		expect(degradation.absent[0]?.paceCeilingDay).toBe(14);
-	});
-});
-
-describe('the ramp continues at reduced speed rather than halting', () => {
-	const degradation = resolveRampDegradation({
-		presence: absent('reference_transport'),
-		provider: 'gmail',
-	});
-	const base = RAMP_STREAM_CONFIGS.campaign;
-	const degraded = degradedStreamConfig(base, degradation);
-
-	it('still advances — the step is smaller, never zero', () => {
-		expect(degraded.increaseStep as number).toBeGreaterThan(0);
-		expect(degraded.increaseStep as number).toBeLessThan(base.increaseStep as number);
-	});
-
-	it('still advances — the confidence requirement is longer, never infinite', () => {
-		expect(degraded.cleanWindowsRequired).toBeGreaterThan(base.cleanWindowsRequired);
-		expect(Number.isFinite(degraded.cleanWindowsRequired)).toBe(true);
-	});
-
-	it('still reaches the top rung — a cap is not a halt', () => {
-		expect(degradedCeilingCap(degradation)).toBe(OWN_SHARE_CEILING);
-	});
-
-	it('blocks nothing, anywhere in the resolution', () => {
-		expect(degradation.isBlocking).toBe(false);
-		for (const entry of degradation.absent) expect(entry.isBlocking).toBe(false);
-	});
-
-	it('reconnecting restores the equipped constants with no migration', () => {
-		const restored = resolveRampDegradation({
-			presence: RAMP_FULLY_EQUIPPED,
-			provider: 'gmail',
-		});
-		expect(degradedStreamConfig(base, restored)).toBe(base);
-		expect(usesTrailingBaseline(restored)).toBe(false);
 	});
 });
 

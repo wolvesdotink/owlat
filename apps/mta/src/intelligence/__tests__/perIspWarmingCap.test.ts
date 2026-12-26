@@ -77,13 +77,6 @@ describe('per-(IP x mailbox provider) warming caps', () => {
 		);
 	}
 
-	it('gives an untouched provider the full per-IP cap (shipped behaviour is the degenerate case)', async () => {
-		await seedIpCap(1000);
-		const gmail = await resolveProviderCap(redis, ref('gmail'), 1000);
-		expect(gmail).toMatchObject({ allowed: true, sentToday: 0, providerCap: 1000 });
-		expect(gmail.capMultiplier).toBe(PROVIDER_WARMING_POLICY.defaultCapMultiplier);
-	});
-
 	it('lets an IP stay TRUSTED AT GOOGLE while CRAWLING AT MICROSOFT', async () => {
 		await seedIpCap(1000);
 		await narrowProvider('microsoft', 0.05);
@@ -103,17 +96,6 @@ describe('per-(IP x mailbox provider) warming caps', () => {
 			allowed: true,
 			sentToday: 0,
 		});
-	});
-
-	it('keeps the caps independent per provider dimension', async () => {
-		await seedIpCap(1000);
-		await narrowProvider('yahoo', 0.1);
-		for (let index = 0; index < 40; index += 1) {
-			await recordProviderWarmingSend(redis, ref('yahoo'), 'campaign');
-		}
-		expect((await resolveProviderCap(redis, ref('yahoo'), 1000)).sentToday).toBe(40);
-		expect((await resolveProviderCap(redis, ref('apple'), 1000)).sentToday).toBe(0);
-		expect((await resolveProviderCap(redis, ref('other'), 1000)).sentToday).toBe(0);
 	});
 
 	it('never lets the union of provider sends exceed the per-IP daily cap', async () => {

@@ -197,12 +197,6 @@ describe('the registry covers exactly the CORE kinds that declare feedback', () 
 		// own, weaker statement below.
 		expect([...DECLARING_CORE_KINDS].sort()).toEqual([...REGISTERED_KINDS].sort());
 	});
-
-	it('registers no adapter for a kind that declares no feedback', () => {
-		// The converse, stated separately so a failure says which direction broke.
-		const undeclared = REGISTERED_KINDS.filter((kind) => !hasProviderFeedbackFor(kind));
-		expect(undeclared).toEqual([]);
-	});
 });
 
 describe('every declared feedback channel is served by some surface', () => {

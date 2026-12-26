@@ -56,11 +56,12 @@ const message = useLocalized();
 /**
  * The one send control a sending row offers. A campaign that paused itself has
  * no Resume here: its numbers are on the report, where "Review" leads, and the
- * person should see them first.
+ * person should see them first. Cancelling the rest is there too, for it names
+ * how many people it is about.
  */
 const sendControl = computed(() => {
-	const { status, sendPause } = props.row.campaign;
-	if (!canSendCampaigns.value || status !== 'sending') return null;
+	const { status, sendPause, sendCancel } = props.row.campaign;
+	if (!canSendCampaigns.value || status !== 'sending' || sendCancel) return null;
 	if (!sendPause) {
 		return {
 			id: 'pause',
@@ -158,6 +159,9 @@ const metaLine = computed(() => {
 			? t(`${meta}.scheduledFor`, { at: formatDateTime(c.scheduledAt) })
 			: t(`${meta}.scheduled`);
 	}
+	if (c.sendCancel) {
+		return t(`${meta}.restCancelled`, { at: formatDateTime(c.sendCancel.cancelledAt) });
+	}
 	// The status chip already names these states; the meta line only adds
 	// detail it does not carry.
 	if (c.status === 'sending' && row.sendPlan) {
@@ -246,7 +250,7 @@ const hasMetrics = computed(() => props.row.openRate != null || props.row.clickR
 								:is="row.statusBadge.icon"
 								:class="[
 									'w-3 h-3',
-									row.campaign.status === 'sending'
+									row.campaign.status === 'sending' && !row.campaign.sendCancel
 										? 'animate-spin motion-reduce:animate-none'
 										: '',
 								]"

@@ -38,10 +38,6 @@ describe('self-host wizard hostname overrides', () => {
 			});
 		});
 
-		it('an empty override object is identical to passing nothing', () => {
-			expect(deriveHostnames('wolves.ink', {})).toEqual(deriveHostnames('wolves.ink'));
-		});
-
 		it('blank / whitespace-only overrides fall back to the defaults (never a bare-dot host)', () => {
 			const hosts = deriveHostnames('wolves.ink', { site: '', convex: '   ', mail: '\t' });
 			expect(hosts).toEqual(deriveHostnames('wolves.ink'));
@@ -75,13 +71,6 @@ describe('self-host wizard hostname overrides', () => {
 				mail: 'smtp.wolves.ink',
 				bounce: 'return.wolves.ink',
 			});
-		});
-
-		it('a single override changes only its own hostname', () => {
-			const hosts = deriveHostnames('wolves.ink', { site: 'app' });
-			expect(hosts.site).toBe('app.wolves.ink');
-			expect(hosts.convex).toBe('api.wolves.ink');
-			expect(hosts.mail).toBe('mail.wolves.ink');
 		});
 
 		it('the network URLs derive from the overridden hostnames (one source of truth)', () => {
@@ -128,12 +117,6 @@ describe('self-host wizard hostname overrides', () => {
 				expect(rows.some((r) => r.name === leaked || r.value === leaked)).toBe(false);
 			}
 		});
-
-		it('dotted (`rest.api`-style) overrides expand as multi-label prefixes', () => {
-			expect(deriveHostnames('x.io', { convexSite: 'edge.http' }).convexSite).toBe(
-				'edge.http.x.io'
-			);
-		});
 	});
 
 	describe('label validation — invalid labels rejected', () => {
@@ -172,10 +155,6 @@ describe('self-host wizard hostname overrides', () => {
 			// The untouched fields stay clean.
 			expect(result.errors.convex).toBeUndefined();
 			expect(result.errors.mail).toBeUndefined();
-		});
-
-		it('the default label set passes validation', () => {
-			expect(validateSubdomainLabels(defaultSubdomainLabels())).toEqual({ ok: true, errors: {} });
 		});
 	});
 

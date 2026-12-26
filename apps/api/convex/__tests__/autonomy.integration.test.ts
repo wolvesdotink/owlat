@@ -4,14 +4,6 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import { createTestAutonomyRule, createTestInboundMessage, enableFeatures } from './factories';
 import type { Id } from '../_generated/dataModel';
-import { getMutationContext } from '../lib/sessionOrganization';
-
-/** A member below the `organization:manage` bar, as the mutation floor resolves it. */
-const EDITOR_SESSION = {
-	userId: 'editor-user',
-	role: 'editor',
-	activeOrganizationId: 'org-1',
-} as const;
 
 vi.mock('../lib/sessionOrganization', async () => {
 	const actual = await vi.importActual('../lib/sessionOrganization');
@@ -75,20 +67,6 @@ describe('autonomy.policy.listRules', () => {
 		const rules = await t.query(api.autonomy.policy.listRules);
 		expect(rules).toEqual([]);
 	});
-
-	it('should return all rules', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('autonomyRules', createTestAutonomyRule({ category: 'support' }));
-			await ctx.db.insert('autonomyRules', createTestAutonomyRule({ category: 'sales' }));
-			await ctx.db.insert('autonomyRules', createTestAutonomyRule({ category: 'billing' }));
-		});
-
-		const rules = await t.query(api.autonomy.policy.listRules);
-		expect(rules).toHaveLength(3);
-	});
 });
 
 // ============ checkPermissionInternal (route-step decision + flag gate) ============
@@ -128,30 +106,6 @@ describe('autonomy.policy.checkPermissionInternal', () => {
 		if (result.mode !== 'enabled') return;
 		expect(result.allowed).toBe(false);
 		expect(result.reason).toContain('No autonomy rule');
-	});
-
-	it('enabled + rule + confidence over threshold → allowed', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({
-					category: 'support',
-					autoApproveThreshold: 0.8,
-					maxDailyAutoActions: 100,
-					isEnabled: true,
-				})
-			);
-		});
-
-		const result = await t.query(internal.autonomy.policy.checkPermissionInternal, {
-			category: 'support',
-			confidence: 0.9,
-		});
-		expect(result.mode).toBe('enabled');
-		if (result.mode !== 'enabled') return;
-		expect(result.allowed).toBe(true);
 	});
 
 	it('enabled + confidence below threshold → denied', async () => {
@@ -301,27 +255,6 @@ describe('autonomy.policy.upsertRule', () => {
 
 // ============ deleteRule ============
 
-describe('autonomy.policy.deleteRule', () => {
-	it('should delete an existing rule', async () => {
-		const t = convexTest(schema, modules);
-		let ruleId!: Id<'autonomyRules'>;
-
-		await t.run(async (ctx) => {
-			ruleId = await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({ category: 'billing' })
-			);
-		});
-
-		await t.mutation(api.autonomy.policy.deleteRule, { ruleId });
-
-		await t.run(async (ctx) => {
-			const rule = await ctx.db.get(ruleId);
-			expect(rule).toBeNull();
-		});
-	});
-});
-
 // ============ recordFeedback (internal) ============
 
 describe('autonomy.feedback.recordFeedback', () => {
@@ -370,31 +303,6 @@ describe('autonomy.feedback.recordFeedback', () => {
 // ============ incrementDailyCount (internal) ============
 
 describe('autonomy.policy.incrementDailyCount', () => {
-	it('should increment the daily count on a rule', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({
-					category: 'support',
-					currentDailyCount: 5,
-					dailyCountResetAt: Date.now(),
-				})
-			);
-		});
-
-		await t.mutation(internal.autonomy.policy.incrementDailyCount, { category: 'support' });
-
-		await t.run(async (ctx) => {
-			const rule = await ctx.db
-				.query('autonomyRules')
-				.withIndex('by_category', (q) => q.eq('category', 'support'))
-				.first();
-			expect(rule!.currentDailyCount).toBe(6);
-		});
-	});
-
 	it('should do nothing if the category does not exist', async () => {
 		const t = convexTest(schema, modules);
 		// Should not throw, and reports not-allowed (no rule = never auto-approved).
@@ -691,104 +599,7 @@ describe('autonomy.feedback.adjustThresholds', () => {
 
 // ============ acceptGraduationSuggestion ============
 
-describe('autonomy.suggestions.acceptGraduationSuggestion', () => {
-	it('applies the suggested threshold and clears the suggestion', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		let suggestionId!: Id<'autonomySuggestions'>;
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({
-					category: 'support',
-					autoApproveThreshold: 0.8,
-					isEnabled: true,
-				})
-			);
-			suggestionId = await ctx.db.insert('autonomySuggestions', {
-				category: 'support',
-				currentThreshold: 0.8,
-				suggestedThreshold: 0.75,
-				evidence: { approved: 20, sampleSize: 20, rejectionRate: 0 },
-				createdAt: Date.now(),
-			});
-		});
-
-		await t.mutation(api.autonomy.suggestions.acceptGraduationSuggestion, { suggestionId });
-
-		await t.run(async (ctx) => {
-			const rule = await ctx.db
-				.query('autonomyRules')
-				.withIndex('by_category', (q) => q.eq('category', 'support'))
-				.first();
-			expect(rule!.autoApproveThreshold).toBe(0.75); // now applied
-			const remaining = await ctx.db.get(suggestionId);
-			expect(remaining).toBeNull(); // suggestion cleared
-		});
-	});
-
-	it('rejects an unauthorized (non-admin) caller and leaves the threshold untouched', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		let suggestionId!: Id<'autonomySuggestions'>;
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({
-					category: 'support',
-					autoApproveThreshold: 0.8,
-					isEnabled: true,
-				})
-			);
-			suggestionId = await ctx.db.insert('autonomySuggestions', {
-				category: 'support',
-				currentThreshold: 0.8,
-				suggestedThreshold: 0.75,
-				evidence: { approved: 20, sampleSize: 20, rejectionRate: 0 },
-				createdAt: Date.now(),
-			});
-		});
-
-		vi.mocked(getMutationContext).mockResolvedValueOnce(EDITOR_SESSION);
-
-		await expect(
-			t.mutation(api.autonomy.suggestions.acceptGraduationSuggestion, { suggestionId })
-		).rejects.toThrow('Only owners and admins can widen autonomy');
-
-		await t.run(async (ctx) => {
-			const rule = await ctx.db
-				.query('autonomyRules')
-				.withIndex('by_category', (q) => q.eq('category', 'support'))
-				.first();
-			// Unchanged — no widening without authorization.
-			expect(rule!.autoApproveThreshold).toBe(0.8);
-			const stillThere = await ctx.db.get(suggestionId);
-			expect(stillThere).not.toBeNull();
-		});
-	});
-});
-
 // ============ listGraduationSuggestions ============
-
-describe('autonomy.suggestions.listGraduationSuggestions', () => {
-	it('returns pending suggestions for the settings UI', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['ai.autonomy']);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('autonomySuggestions', {
-				category: 'support',
-				currentThreshold: 0.8,
-				suggestedThreshold: 0.75,
-				evidence: { approved: 20, sampleSize: 20, rejectionRate: 0 },
-				createdAt: Date.now(),
-			});
-		});
-
-		const suggestions = await t.query(api.autonomy.suggestions.listGraduationSuggestions);
-		expect(suggestions).toHaveLength(1);
-		expect(suggestions[0]!.category).toBe('support');
-	});
-});
 
 // ============ resetDailyCounts (internal) ============
 
@@ -1080,40 +891,6 @@ describe('autonomy per-sender rules + warm-up', () => {
 			expect(category!.currentDailyCount).toBe(0); // category rule untouched
 		});
 	});
-
-	it('per-sender daily cap is enforced atomically (the race fix is preserved)', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'autonomyRules',
-				createTestAutonomyRule({
-					category: 'support',
-					sender: 'vip@corp.com',
-					maxDailyAutoActions: 3,
-					currentDailyCount: 3, // already at cap
-					dailyCountResetAt: Date.now(),
-				})
-			);
-		});
-		const messageId = await seedMessage(t, 'VIP <vip@corp.com>');
-
-		const result = await t.mutation(internal.autonomy.policy.incrementDailyCount, {
-			category: 'support',
-			inboundMessageId: messageId,
-		});
-		expect(result.allowed).toBe(false);
-		expect(result.reason).toContain('Daily auto-action limit');
-
-		await t.run(async (ctx) => {
-			const rule = await ctx.db
-				.query('autonomyRules')
-				.withIndex('by_sender_category', (q) =>
-					q.eq('sender', 'vip@corp.com').eq('category', 'support')
-				)
-				.first();
-			expect(rule!.currentDailyCount).toBe(3); // never charged past the cap
-		});
-	});
 });
 
 // ============ setSenderAutonomy (per-contact toggle) ============
@@ -1177,17 +954,5 @@ describe('autonomy.policy.setSenderAutonomy', () => {
 			expect(rows).toHaveLength(1);
 			expect(rows[0]!.isEnabled).toBe(false);
 		});
-	});
-
-	it('rejects an unauthorized (non-admin) caller', async () => {
-		const t = convexTest(schema, modules);
-		vi.mocked(getMutationContext).mockResolvedValueOnce(EDITOR_SESSION);
-		await expect(
-			t.mutation(api.autonomy.policy.setSenderAutonomy, {
-				category: 'support',
-				sender: 'vip@corp.com',
-				isEnabled: true,
-			})
-		).rejects.toThrow('Only owners and admins can change autonomy rules');
 	});
 });

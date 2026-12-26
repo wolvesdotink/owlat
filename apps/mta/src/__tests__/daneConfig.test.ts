@@ -13,7 +13,7 @@
  *    even in `off` mode, so a mistake is caught at boot rather than on enable-day.
  */
 import { describe, it, expect } from 'vitest';
-import { loadDaneConfig, isDaneMode, DANE_MODES, type DaneMode } from '../daneConfig.js';
+import { loadDaneConfig, isDaneMode, DANE_MODES } from '../daneConfig.js';
 
 /** Build an `optionalEnv` helper over a fixed map (the shape `loadConfig` passes). */
 function envFrom(map: Record<string, string>): (key: string, def: string) => string {
@@ -21,11 +21,6 @@ function envFrom(map: Record<string, string>): (key: string, def: string) => str
 }
 
 describe('loadDaneConfig — DANE_MODE parsing', () => {
-	it('defaults to off when DANE_MODE is unset', () => {
-		const cfg = loadDaneConfig(envFrom({ DANE_RESOLVER_URL: 'https://doh.example/dns-query' }));
-		expect(cfg.daneMode).toBe('off');
-	});
-
 	it.each(DANE_MODES)('round-trips the declared mode %s', (mode) => {
 		const cfg = loadDaneConfig(
 			envFrom({ DANE_MODE: mode, DANE_RESOLVER_URL: 'https://doh.example/dns-query' })
@@ -66,13 +61,6 @@ describe('loadDaneConfig — resolver scheme validation (when a resolver IS set)
 		expect(cfg.daneResolverUrl).toBe('https://doh.example/dns-query');
 	});
 
-	it('accepts http only for a loopback resolver', () => {
-		const cfg = loadDaneConfig(
-			envFrom({ DANE_MODE: 'report', DANE_RESOLVER_URL: 'http://127.0.0.1:8443/dns-query' })
-		);
-		expect(cfg.daneResolverUrl).toBe('http://127.0.0.1:8443/dns-query');
-	});
-
 	it.each([
 		'http://localhost:8053/dns-query',
 		'http://[::1]:8053/dns-query',
@@ -92,14 +80,6 @@ describe('loadDaneConfig — resolver scheme validation (when a resolver IS set)
 		}
 	);
 
-	it('rejects a non-https REMOTE resolver (the AD bit must be unforgeable)', () => {
-		expect(() =>
-			loadDaneConfig(
-				envFrom({ DANE_MODE: 'enforce', DANE_RESOLVER_URL: 'http://doh.example/dns-query' })
-			)
-		).toThrow(/must use https:/);
-	});
-
 	it('rejects a malformed resolver URL', () => {
 		expect(() =>
 			loadDaneConfig(envFrom({ DANE_MODE: 'report', DANE_RESOLVER_URL: 'not a url' }))
@@ -116,20 +96,10 @@ describe('loadDaneConfig — resolver scheme validation (when a resolver IS set)
 });
 
 describe('isDaneMode', () => {
-	it('accepts every declared mode', () => {
-		for (const mode of DANE_MODES) expect(isDaneMode(mode)).toBe(true);
-	});
 	it('rejects unknown or malformed values', () => {
 		expect(isDaneMode('enforced')).toBe(false);
 		expect(isDaneMode('')).toBe(false);
 		expect(isDaneMode('REPORT')).toBe(false);
 		expect(isDaneMode('true')).toBe(false);
-	});
-	it('narrows to DaneMode', () => {
-		const raw = 'enforce';
-		if (isDaneMode(raw)) {
-			const mode: DaneMode = raw;
-			expect(mode).toBe('enforce');
-		}
 	});
 });

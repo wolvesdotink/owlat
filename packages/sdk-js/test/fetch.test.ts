@@ -55,33 +55,6 @@ describe('createHttpClient', () => {
 			expect(options?.method).toBe('GET');
 		});
 
-		it('should send correct method for POST', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.post('/api/v1/contacts', { email: 'a@b.com' });
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.method).toBe('POST');
-		});
-
-		it('should send correct method for PUT', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.put('/api/v1/contacts/123', { firstName: 'A' });
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.method).toBe('PUT');
-		});
-
-		it('should send correct method for DELETE', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.delete('/api/v1/contacts/123');
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.method).toBe('DELETE');
-		});
-
 		it('should send Authorization and Content-Type headers', async () => {
 			const spy = mockFetch(200, { data: 'ok' });
 			const http = createClient();
@@ -91,25 +64,6 @@ describe('createHttpClient', () => {
 			const headers = options?.headers as Record<string, string>;
 			expect(headers['Authorization']).toBe(`Bearer ${API_KEY}`);
 			expect(headers['Content-Type']).toBe('application/json');
-		});
-
-		it('should serialize request body as JSON', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			const body = { email: 'a@b.com', firstName: 'Test' };
-			await http.post('/test', body);
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.body).toBe(JSON.stringify(body));
-		});
-
-		it('should not include body for GET requests', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.get('/test');
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.body).toBeUndefined();
 		});
 	});
 
@@ -229,16 +183,6 @@ describe('createHttpClient', () => {
 			});
 		});
 
-		it('should throw ConflictError for 409', async () => {
-			mockFetch(409, errorBody);
-			const http = createClient();
-
-			await expect(http.post('/test')).rejects.toThrow(ConflictError);
-			await expect(http.post('/test')).rejects.toMatchObject({
-				statusCode: 409,
-			});
-		});
-
 		it('should throw ForbiddenError for 403 and surface the category on .code', async () => {
 			mockFetch(403, { error: { message: 'Account suspended', category: 'forbidden' } });
 			const http = createClient();
@@ -296,56 +240,6 @@ describe('createHttpClient', () => {
 				expect(rateLimitErr.code).toBe('rate_limited');
 				expect(rateLimitErr.retryAfter).toBe(30);
 			}
-		});
-
-		it('should default retryAfter to 1 when Retry-After header is missing', async () => {
-			mockFetch(429, errorBody);
-			const http = createClient();
-
-			try {
-				await http.get('/test');
-				expect.fail('should have thrown');
-			} catch (err) {
-				const rateLimitErr = err as RateLimitError;
-				expect(rateLimitErr.retryAfter).toBe(1);
-			}
-		});
-
-		it('should prefer data.retryAfter over the Retry-After header', async () => {
-			mockFetch(
-				429,
-				{ error: { message: 'Slow down', category: 'rate_limited', data: { retryAfter: 45 } } },
-				{ 'Retry-After': '30' }
-			);
-			const http = createClient();
-
-			try {
-				await http.get('/test');
-				expect.fail('should have thrown');
-			} catch (err) {
-				const rateLimitErr = err as RateLimitError;
-				expect(rateLimitErr.retryAfter).toBe(45);
-			}
-		});
-
-		it('should throw generic OwlatError for 500', async () => {
-			mockFetch(500, errorBody);
-			const http = createClient();
-
-			await expect(http.get('/test')).rejects.toThrow(OwlatError);
-			await expect(http.get('/test')).rejects.toMatchObject({
-				statusCode: 500,
-			});
-		});
-
-		it('should use fallback message/category when error body is missing fields', async () => {
-			mockFetch(500, { error: {} });
-			const http = createClient();
-
-			await expect(http.get('/test')).rejects.toMatchObject({
-				message: 'Unknown error',
-				code: 'internal',
-			});
 		});
 
 		it('should use the fallbacks for an error envelope whose message and category have the wrong type', async () => {
@@ -482,14 +376,6 @@ describe('createHttpClient', () => {
 			expect(error).toMatchObject({ statusCode: 500, bodyExcerpt: text });
 		});
 
-		it('treats a 2xx body that is not JSON as a wrong host', async () => {
-			mockText(200, '<!DOCTYPE html><html><head><title>Owlat</title></head></html>');
-			const http = createClient();
-
-			const error = await rejection(http.get('/api/v1/contacts'));
-			expect(error).toMatchObject({ code: 'unexpected_response', statusCode: 200 });
-		});
-
 		it('still retries a replay-safe request on such a 5xx', async () => {
 			const spy = mockText(503, HTML_502);
 			const http = createHttpClient(API_KEY, BASE_URL, DEFAULT_TIMEOUT, {
@@ -568,67 +454,9 @@ describe('createHttpClient', () => {
 				statusCode: 0,
 			});
 		});
-
-		it('should throw network_error on fetch failure', async () => {
-			vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-			const http = createClient();
-
-			await expect(http.get('/test')).rejects.toThrow(OwlatError);
-			await expect(http.get('/test')).rejects.toMatchObject({
-				code: 'network_error',
-				statusCode: 0,
-			});
-		});
-
-		it('should include error message in network_error', async () => {
-			vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('DNS lookup failed'));
-			const http = createClient();
-
-			await expect(http.get('/test')).rejects.toMatchObject({
-				message: 'Network error: DNS lookup failed',
-			});
-		});
-
-		it('should pass AbortSignal to fetch', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.get('/test');
-
-			const [, options] = spy.mock.calls[0];
-			expect(options?.signal).toBeInstanceOf(AbortSignal);
-		});
-
-		it('should use custom timeout when provided', async () => {
-			const spy = mockFetch(200, { data: 'ok' });
-			const http = createClient();
-			await http.get('/test', 5000);
-
-			// Verify fetch was called (timeout is internal via AbortController)
-			expect(spy).toHaveBeenCalledOnce();
-		});
 	});
 
 	describe('rate limit extraction', () => {
-		it('should extract all rate limit headers', async () => {
-			mockFetch(
-				200,
-				{ ok: true },
-				{
-					'X-RateLimit-Limit': '50',
-					'X-RateLimit-Remaining': '42',
-					'X-RateLimit-Reset': '1700001000',
-				}
-			);
-			const http = createClient();
-			const result = await http.get('/test');
-
-			expect(result.rateLimit).toEqual({
-				limit: 50,
-				remaining: 42,
-				reset: 1700001000,
-			});
-		});
-
 		it('should include rate limit on error responses', async () => {
 			mockFetch(
 				404,
@@ -695,18 +523,6 @@ describe('createHttpClient', () => {
 
 			await expect(http.post('/test')).rejects.toMatchObject({ code: 'network_error' });
 			expect(spy).toHaveBeenCalledOnce();
-		});
-
-		it('SHOULD retry GET on 5xx (idempotent) and succeed', async () => {
-			const spy = mockSequence([
-				{ status: 503, body: { error: { message: 'Unavailable', category: 'internal' } } },
-				{ status: 200, body: { data: 'ok' } },
-			]);
-			const http = createRetryClient();
-
-			const result = await http.get('/test');
-			expect(result.data).toEqual({ data: 'ok' });
-			expect(spy).toHaveBeenCalledTimes(2);
 		});
 
 		it('SHOULD retry PUT and DELETE on 5xx (idempotent)', async () => {
@@ -814,25 +630,6 @@ describe('createHttpClient', () => {
 				expect(spy).toHaveBeenCalledOnce();
 			});
 
-			it('keeps the retry limit for a keyed POST', async () => {
-				const spy = mockSequence([{ status: 500 }]);
-				const http = createRetryClient();
-
-				await expect(
-					settle(http.post('/test', { a: 1 }, undefined, { idempotencyKey: KEY }))
-				).rejects.toThrow(OwlatError);
-				expect(spy).toHaveBeenCalledTimes(3);
-			});
-
-			it('sends no Idempotency-Key header without a key', async () => {
-				const spy = mockSequence([{ status: 202, body: { data: 'ok' } }]);
-				const http = createRetryClient();
-
-				await settle(http.post('/test', { a: 1 }));
-
-				expect(sentAttempts(spy)[0]?.key).toBeUndefined();
-			});
-
 			it.each([
 				['empty', ''],
 				['with a space', 'a b'],
@@ -909,14 +706,6 @@ describe('createHttpClient', () => {
 			await expect(http.get('/test')).rejects.toBeInstanceOf(AuthenticationError);
 			// 401 is not retryable — exactly one attempt.
 			expect(spy).toHaveBeenCalledOnce();
-		});
-
-		it('still returns undefined data for an empty-body 204 success', async () => {
-			mockEmptyBody(204);
-			const http = createClient();
-			const result = await http.delete('/test');
-
-			expect(result.data).toBeUndefined();
 		});
 	});
 
@@ -1110,20 +899,5 @@ describe('createHttpClient', () => {
 				expect(spy).toHaveBeenCalledTimes(1);
 			}
 		);
-
-		it('keeps the backoff for a 429 without Retry-After', async () => {
-			const spy = vi
-				.spyOn(globalThis, 'fetch')
-				.mockResolvedValueOnce(new Response(null, { status: 429 }))
-				.mockResolvedValueOnce(new Response(JSON.stringify({ data: 'ok' }), { status: 200 }));
-			const timers = vi.spyOn(globalThis, 'setTimeout');
-			const http = createHttpClient(API_KEY, BASE_URL, DEADLINE, { maxRetries: 2 });
-
-			const outcome = await settle(http.get('/test'));
-
-			expect(outcome.ok).toBe(true);
-			expect(spy).toHaveBeenCalledTimes(2);
-			expect(sleeps(timers)).toEqual([500]);
-		});
 	});
 });

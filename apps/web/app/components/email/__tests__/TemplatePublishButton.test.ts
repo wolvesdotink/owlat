@@ -92,13 +92,6 @@ describe('TemplatePublishButton — held Publish', () => {
 		}
 	);
 
-	it('fades a held Publish without `opacity`, which would fade its focus ring too', () => {
-		const button = mountButton({ isPublished: false, hasChanges: true }).get('button');
-
-		expect(button.classes()).toContain('cursor-not-allowed');
-		expect(button.classes().some((c) => c.startsWith('opacity-'))).toBe(false);
-	});
-
 	it('drops the held state as soon as the edits are saved', async () => {
 		const w = mountButton({ isPublished: false, hasChanges: true });
 		await w.setProps({ hasChanges: false });

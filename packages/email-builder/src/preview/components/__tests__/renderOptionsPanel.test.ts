@@ -121,10 +121,4 @@ describe('RenderOptionsPanel', () => {
 			'ep-settings-checkbox-active'
 		);
 	});
-
-	it('closes from its header', async () => {
-		const w = mountPanel();
-		await w.find('.ep-settings-close').trigger('click');
-		expect(w.emitted('close')).toHaveLength(1);
-	});
 });

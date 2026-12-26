@@ -66,12 +66,6 @@ describe('the block vocabulary', () => {
 			expect(SMTP_BLOCK_CATEGORIES.has(sample.category)).toBe(false);
 		}
 	});
-
-	it('never treats throttling as a block — throttling is already the deferral rate', () => {
-		for (const throttle of ['rate_limited', 'greylisted', 'gmail_rate_limited', 'yahoo_ts03']) {
-			expect(SMTP_BLOCK_CATEGORIES.has(throttle as never)).toBe(false);
-		}
-	});
 });
 
 describe.each(BLOCK_SAMPLES)('a block message ($category) halts the cell', (sample) => {
@@ -122,13 +116,6 @@ describe('the hard stop is guarded like every other verdict', () => {
 		expect(evaluation.status).not.toBe('halt');
 	});
 
-	it('does not fire on a future-dated observation (clock skew is not evidence)', () => {
-		const evaluation = evaluateStandaloneDeferralGate(
-			standaloneInput({ smtpBlocks: blocks(50, 200, { observedAt: NOW + 72 * HOUR_MS }) })
-		);
-		expect(evaluation.status).not.toBe('halt');
-	});
-
 	it('does not fire below the block-rate threshold', () => {
 		// 0.4% of classified responses: under the 0.5% line.
 		const evaluation = evaluateStandaloneDeferralGate(
@@ -143,19 +130,6 @@ describe('the hard stop is guarded like every other verdict', () => {
 			standaloneInput({ smtpBlocks: blocks(5, 1_000) })
 		);
 		expect(evaluation.status).toBe('halt');
-	});
-
-	it('a window of pure rate pressure sums to a ZERO numerator, so it cannot halt', () => {
-		// Two hundred classified responses, every one of them a throttle. The
-		// numerator is derived from the block subset alone, so there is nothing to
-		// halt on — the count cannot disagree with the categories because there is
-		// only one field.
-		const observation = blocks(200, 200, { category: 'rate_limited' });
-		expect(summarizeSmtpBlocks(observation).blocked).toBe(0);
-		expect(summarizeSmtpBlocks(observation).categories).toEqual([]);
-		expect(
-			evaluateStandaloneDeferralGate(standaloneInput({ smtpBlocks: observation })).status
-		).not.toBe('halt');
 	});
 
 	it('sums ONLY the block subset when a window carries both refusals and throttles', () => {

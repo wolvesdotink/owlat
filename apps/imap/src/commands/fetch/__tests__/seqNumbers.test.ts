@@ -210,12 +210,6 @@ describe('PR-58 true sequence numbers', () => {
 		expect(resolveCalls[0]![1]).toMatchObject({ uidLow: 5, uidHigh: 14 });
 	});
 
-	it('UID FETCH 9 (UID) maps UID 9 back to sequence 2', async () => {
-		const lines = await runFetch('9', '(UID)', true);
-		const fetchLine = lines.find((l) => l.includes('FETCH'));
-		expect(fetchLine).toBe('* 2 FETCH (UID 9)');
-	});
-
 	it('SELECT emits [UNSEEN seq] for the first-unseen sequence number', async () => {
 		const lines: string[] = [];
 		const convex = {

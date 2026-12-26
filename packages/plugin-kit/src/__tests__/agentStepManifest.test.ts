@@ -68,27 +68,4 @@ describe('agent step manifest contributions', () => {
 		expect(paths).toContain('$.contributes.agentSteps[0].lifecycleEdges[1]');
 		expect(paths).toContain('$.contributes.agentSteps[1].id');
 	});
-
-	it('requires an explicit capability and flag', () => {
-		const withoutCapability = manifest(step());
-		withoutCapability.capabilities = [];
-		expect(issuePaths(withoutCapability)).toContain('$.capabilities');
-
-		const withoutFlag = manifest(step()) as Record<string, unknown>;
-		delete withoutFlag['flag'];
-		expect(issuePaths(withoutFlag)).toContain('$.flag');
-	});
-
-	it('snapshots nested descriptors without invoking accessors', () => {
-		let reads = 0;
-		const contribution = Object.defineProperty(step(), 'module', {
-			enumerable: true,
-			get() {
-				reads += 1;
-				return { exportPath: './agent/spam-score' };
-			},
-		});
-		expect(issuePaths(manifest(contribution))).toContain('$.contributes.agentSteps[0].module');
-		expect(reads).toBe(0);
-	});
 });

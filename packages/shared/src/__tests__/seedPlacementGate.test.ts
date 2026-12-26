@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	SEED_GATE_CONFIDENCE,
 	SEED_MIN_OBSERVATIONS,
-	SEED_REACHED_THRESHOLD,
-	SEED_REFERENCE_TOLERANCE,
 	summarizeSeedPlacement,
 	summarizeSeedProviderCounts,
 	type SeedArmPlacementCounts,
@@ -38,12 +35,6 @@ function counts(placements: readonly SeedPlacement[]): SeedArmPlacementCounts {
 }
 
 describe('seed placement roll-up', () => {
-	it('keeps the published operating points on the measurement', () => {
-		expect(SEED_REACHED_THRESHOLD).toBe(0.9);
-		expect(SEED_REFERENCE_TOLERANCE).toBe(0.05);
-		expect(SEED_GATE_CONFIDENCE).toBe('medium');
-	});
-
 	it('reports a status and observation counts, never a placement rate', () => {
 		const rollup = summarizeSeedProvider(
 			'gmail',

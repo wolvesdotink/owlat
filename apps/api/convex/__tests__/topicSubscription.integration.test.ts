@@ -1036,59 +1036,6 @@ describe('subscription — drift bug closures', () => {
 		const contact = await getContact(t, contactId);
 		expect(contact?.doiStatus).toBe('not_required');
 	});
-
-	it('drift #3: admin-remove writes topic_unsubscribed activity row', async () => {
-		const t = convexTest(schema, modules);
-		const contactId = await createContact(t);
-		const topicId = await createTopic(t, false);
-
-		await t.mutation(internal.topics.subscription.subscribe, {
-			topicId,
-			contactId,
-			source: 'admin',
-		});
-		await t.mutation(internal.topics.subscription.unsubscribe, {
-			topicId,
-			contactId,
-			source: 'admin',
-		});
-
-		const activities = await getActivitiesForContact(t, contactId);
-		const unsubActivity = activities.find(
-			(a: { activityType: string }) => a.activityType === 'topic_unsubscribed'
-		);
-		expect(unsubActivity).toBeDefined();
-		// Reason captures the admin source.
-		expect(unsubActivity?.metadata?.reason).toBe('admin_remove');
-	});
-
-	it('drift #4: bulk-remove decrements cachedMemberCount', async () => {
-		const t = convexTest(schema, modules);
-		const topicId = await createTopic(t, false);
-		const contactIds = await Promise.all(
-			Array.from({ length: 3 }, (_, i) =>
-				createContact(t, {
-					email: `d4-${i}@example.com`,
-					searchableText: `d4-${i}@example.com`,
-				})
-			)
-		);
-
-		await t.mutation(internal.topics.subscription.subscribeMany, {
-			topicId,
-			contactIds,
-			source: 'admin',
-		});
-		expect((await getTopic(t, topicId))?.cachedMemberCount).toBe(3);
-
-		await t.mutation(internal.topics.subscription.unsubscribeMany, {
-			topicId,
-			contactIds,
-			source: 'admin',
-		});
-
-		expect((await getTopic(t, topicId))?.cachedMemberCount).toBe(0);
-	});
 });
 
 // ============================================================

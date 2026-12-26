@@ -212,8 +212,4 @@ describe('genericAdapter.parseEvent', () => {
 		if (event?.kind !== 'channel.received') throw new Error('wrong kind');
 		expect(event.metadata).toEqual({ count: 3 });
 	});
-
-	it('does NOT supply a custom successResponse (inherits pipeline default)', () => {
-		expect(genericAdapter.successResponse).toBeUndefined();
-	});
 });

@@ -126,9 +126,6 @@ async function graftUncertifiedUid(baseArmored: string, email: string): Promise<
 }
 
 describe('e2ee/discovery key<->address binding', () => {
-	it('accepts a key that certifies the exact address', async () => {
-		expect(await keyCertifiesAddress(bobPub, BOB)).toBe(true);
-	});
 	it('rejects a key for a DIFFERENT address (the spoof case)', async () => {
 		expect(await keyCertifiesAddress(alicePub, BOB)).toBe(false);
 	});

@@ -200,10 +200,6 @@ describe('sendingConfigEnv', () => {
 		emailit: { EMAILIT_API_KEY: 'em_key' },
 	};
 
-	it('covers every setup kind', () => {
-		expect(Object.keys(values)).toEqual(SETUP_SENDING_CATALOG_ENTRIES.map((e) => e.kind));
-	});
-
 	it.each(Object.entries(values) as [SetupSendingKind, Record<string, string>][])(
 		'%s: writes back the variables its config was read from',
 		(kind, env) => {

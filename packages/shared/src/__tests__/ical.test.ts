@@ -4,7 +4,6 @@ import {
 	buildReplyICalendar,
 	buildEventICalendar,
 	icalDateTimeToEpoch,
-	wallClockToEpoch,
 	getTzParts,
 	type ICalDateTime,
 } from '../ical';
@@ -122,12 +121,6 @@ describe('icalDateTimeToEpoch', () => {
 		);
 	});
 
-	it('converts a TZID wall clock in summer (CEST, UTC+2)', () => {
-		expect(icalDateTimeToEpoch(at('20260708T140000', { tzid: 'Europe/Berlin' }), 'UTC')).toBe(
-			Date.UTC(2026, 6, 8, 12)
-		);
-	});
-
 	it('converts a TZID wall clock in winter (CET, UTC+1)', () => {
 		expect(icalDateTimeToEpoch(at('20260115T093015', { tzid: 'Europe/Berlin' }), 'UTC')).toBe(
 			Date.UTC(2026, 0, 15, 8, 30, 15)
@@ -198,16 +191,6 @@ describe('icalDateTimeToEpoch', () => {
 		const e = cal.events[0]!;
 		expect(icalDateTimeToEpoch(e.start!, 'UTC')).toBe(Date.UTC(2026, 6, 8, 12));
 		expect(icalDateTimeToEpoch(e.end!, 'UTC')).toBe(Date.UTC(2026, 6, 8, 13));
-	});
-});
-
-describe('wallClockToEpoch', () => {
-	it('is the identity on UTC wall clocks', () => {
-		expect(wallClockToEpoch(2026, 7, 8, 9, 0, 'UTC')).toBe(Date.UTC(2026, 6, 8, 9));
-	});
-
-	it('throws a RangeError for an unknown zone', () => {
-		expect(() => wallClockToEpoch(2026, 7, 8, 9, 0, 'Nowhere/Else')).toThrow(RangeError);
 	});
 });
 

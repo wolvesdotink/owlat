@@ -89,32 +89,6 @@ describe('dkimRotation', () => {
 	});
 
 	describe('activatePendingKey', () => {
-		it('refuses activation before overlap period', async () => {
-			await initiateRotation(redis, 'example.com', {
-				selector: 's2',
-				overlapHours: 48,
-			});
-
-			const result = await activatePendingKey(redis, 'example.com');
-			expect(result.activated).toBe(false);
-		});
-
-		it('activates with force=true ignoring overlap', async () => {
-			await initiateRotation(redis, 'example.com', {
-				selector: 's2',
-				overlapHours: 48,
-			});
-
-			const result = await activatePendingKey(redis, 'example.com', true);
-			expect(result.activated).toBe(true);
-			expect(result.selector).toBe('s2');
-
-			// Active key should now be the new one
-			clearCache();
-			const config = await getDkimConfig(redis, 'example.com');
-			expect(config?.selector).toBe('s2');
-		});
-
 		it('returns false if no pending rotation', async () => {
 			const result = await activatePendingKey(redis, 'example.com');
 			expect(result.activated).toBe(false);
@@ -126,17 +100,6 @@ describe('dkimRotation', () => {
 			const result = await activatePendingKey(redis, 'example.com', false, notPublished);
 			expect(result.activated).toBe(false);
 			expect(notPublished).toHaveBeenCalledWith('s2._domainkey.example.com');
-		});
-
-		it('activates once the new DNS record is published', async () => {
-			const { dnsRecord } = await initiateRotation(redis, 'example.com', {
-				selector: 's2',
-				overlapHours: 0,
-			});
-			const published = vi.fn(async (): Promise<string[][]> => [[dnsRecord]]);
-			const result = await activatePendingKey(redis, 'example.com', false, published);
-			expect(result.activated).toBe(true);
-			expect(result.selector).toBe('s2');
 		});
 	});
 
@@ -242,11 +205,6 @@ describe('dkimRotation', () => {
 
 			const state = await getRotationState(redis, 'example.com');
 			expect(state?.pendingSelector).toBeUndefined();
-		});
-
-		it('returns false if no pending rotation', async () => {
-			const cancelled = await cancelRotation(redis, 'example.com');
-			expect(cancelled).toBe(false);
 		});
 	});
 

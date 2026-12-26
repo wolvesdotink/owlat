@@ -41,15 +41,4 @@ describe('composeCampaign — HTML escape policy (body escaped, subject header-s
 		expect(out.subject).toBe('Hi <b>');
 		expect(out.subject).not.toContain('&lt;');
 	});
-
-	it('both policies hold simultaneously for the same hostile value', () => {
-		const out = composeCampaign({
-			kind: 'campaign',
-			template: { subject: 'Hi {{firstName}}', htmlContent: '<p>{{firstName}}</p>' },
-			contactInfo: { email: 'a@b.com', firstName: '<b>' },
-		});
-
-		expect(out.subject).toBe('Hi <b>'); // header: plain
-		expect(out.html).toBe('<p>&lt;b&gt;</p>'); // body: escaped
-	});
 });

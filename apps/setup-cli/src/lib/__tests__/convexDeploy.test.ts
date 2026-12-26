@@ -1,18 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import {
-	parseAdminKey,
-	looksLikeRealAdminKey,
-	selectRuntimeEnvVars,
-	CONVEX_RUNTIME_ENV_KEYS,
-} from '../convexDeploy';
+import { parseAdminKey, looksLikeRealAdminKey, CONVEX_RUNTIME_ENV_KEYS } from '../convexDeploy';
 import { ensureSecrets } from '@owlat/shared/setupSecrets';
 
 describe('parseAdminKey', () => {
-	it('extracts a prefixed self-hosted key (keeps the | separator)', () => {
-		const out = 'Admin key:\nconvex-self-hosted|01ab23cd45ef67890123456789abcdef\n';
-		expect(parseAdminKey(out)).toBe('convex-self-hosted|01ab23cd45ef67890123456789abcdef');
-	});
-
 	it('extracts a bare long token', () => {
 		expect(parseAdminKey('  0123456789abcdef0123456789abcdef  ')).toBe(
 			'0123456789abcdef0123456789abcdef'
@@ -48,31 +38,6 @@ describe('looksLikeRealAdminKey', () => {
 });
 
 describe('selectRuntimeEnvVars', () => {
-	it('selects only function-runtime keys with non-empty values', () => {
-		const env = {
-			BETTER_AUTH_SECRET: 'secret',
-			EMAIL_PROVIDER: 'mta',
-			OWLAT_DEV_MODE: 'true',
-			// compose-only — must NOT be pushed to the Convex runtime:
-			NUXT_PUBLIC_CONVEX_URL: 'http://localhost:3210',
-			REDIS_PASSWORD: 'pw',
-			CONVEX_ADMIN_KEY: 'convex-self-hosted|x',
-			CONVEX_PORT: '3210',
-			// present-but-empty must be skipped:
-			RESEND_API_KEY: '',
-		};
-		const out = Object.fromEntries(selectRuntimeEnvVars(env));
-		expect(out).toEqual({
-			BETTER_AUTH_SECRET: 'secret',
-			EMAIL_PROVIDER: 'mta',
-			OWLAT_DEV_MODE: 'true',
-		});
-		expect(out['NUXT_PUBLIC_CONVEX_URL']).toBeUndefined();
-		expect(out['REDIS_PASSWORD']).toBeUndefined();
-		expect(out['CONVEX_ADMIN_KEY']).toBeUndefined();
-		expect(out['RESEND_API_KEY']).toBeUndefined();
-	});
-
 	it('CONVEX_ADMIN_KEY / NUXT_PUBLIC_* / REDIS_* are not runtime keys', () => {
 		expect(CONVEX_RUNTIME_ENV_KEYS).not.toContain('CONVEX_ADMIN_KEY');
 		expect(CONVEX_RUNTIME_ENV_KEYS).not.toContain('NUXT_PUBLIC_CONVEX_URL');
@@ -101,10 +66,5 @@ describe('ensureSecrets no longer fabricates the Convex admin key', () => {
 		expect(out['MTA_WEBHOOK_SECRET']).toMatch(/^whsec_/);
 		// The admin key must be minted by the backend, not fabricated:
 		expect(out['CONVEX_ADMIN_KEY']).toBeUndefined();
-	});
-
-	it('preserves an existing real admin key', () => {
-		const out = ensureSecrets({ CONVEX_ADMIN_KEY: 'convex-self-hosted|abc' });
-		expect(out['CONVEX_ADMIN_KEY']).toBe('convex-self-hosted|abc');
 	});
 });

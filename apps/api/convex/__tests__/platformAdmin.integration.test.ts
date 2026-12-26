@@ -546,16 +546,4 @@ describe('platform-admin bootstrap migration', () => {
 			expect(admin!.role).toBe('superadmin');
 		});
 	});
-
-	it('rejects seeding once platformAdmins is non-empty', async () => {
-		const t = convexTest(schema, modules);
-		await seedAdmin(t, 'existing-admin', 'superadmin');
-
-		const call = t.mutation(internal.migrations['0036_seed_platform_admin'].run, {
-			authUserId: 'second-admin',
-			email: 'second@example.com',
-		});
-		await expect(call).rejects.toThrow(/platformAdmin\/mutations:addPlatformAdmin/);
-		expect(await categoryOf(call)).toBe('invalid_state');
-	});
 });

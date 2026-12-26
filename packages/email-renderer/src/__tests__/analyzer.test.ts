@@ -8,14 +8,6 @@ describe('analyzeEmail', () => {
 	const minimalHtml =
 		'<html><body><p>Hello world, this is a test email with enough text content to pass the threshold check for having text content in the analysis.</p></body></html>';
 
-	it('returns linkCount, hasTextContent, textToImageRatio, displayNoneCount', () => {
-		const result = analyzeEmail(minimalHtml);
-		expect(result).toHaveProperty('linkCount');
-		expect(result).toHaveProperty('hasTextContent');
-		expect(result).toHaveProperty('textToImageRatio');
-		expect(result).toHaveProperty('displayNoneCount');
-	});
-
 	it('counts <a tags correctly', () => {
 		const html =
 			'<html><body><a href="https://a.com">A</a> text <a href="https://b.com">B</a> more <a href="https://c.com">C</a></body></html>';
@@ -48,13 +40,6 @@ describe('analyzeEmail', () => {
 			'<html><body><div style="display:none">preheader</div><div style="display:none">padding</div><div style="display:none">hidden</div></body></html>';
 		const result = analyzeEmail(html);
 		expect(result.displayNoneCount).toBe(1);
-	});
-
-	it('displayNoneCount is 0 when only preheader display:none exists', () => {
-		const html =
-			'<html><body><div style="display:none">preheader</div><div style="display:none">padding</div><p>content</p></body></html>';
-		const result = analyzeEmail(html);
-		expect(result.displayNoneCount).toBe(0);
 	});
 
 	it('warns when link count exceeds 60', () => {

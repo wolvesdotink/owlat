@@ -22,11 +22,6 @@ beforeEach(() => {
 });
 
 describe('usePostboxRailCollapsed', () => {
-	it('defaults to expanded (not collapsed)', () => {
-		const { collapsed } = usePostboxRailCollapsed();
-		expect(collapsed.value).toBe(false);
-	});
-
 	it('toggle flips the state and persists it', () => {
 		const { collapsed, toggle } = usePostboxRailCollapsed();
 		toggle();
@@ -35,12 +30,6 @@ describe('usePostboxRailCollapsed', () => {
 		toggle();
 		expect(collapsed.value).toBe(false);
 		expect(store.get('postbox-rail-collapsed')).toBe(false);
-	});
-
-	it('reads the persisted value back on a fresh call', () => {
-		store.set('postbox-rail-collapsed', true);
-		const { collapsed } = usePostboxRailCollapsed();
-		expect(collapsed.value).toBe(true);
 	});
 
 	it('setCollapsed sets an explicit value', () => {

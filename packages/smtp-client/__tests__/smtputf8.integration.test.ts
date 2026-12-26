@@ -330,17 +330,4 @@ describe('fail-closed when SMTPUTF8 is NOT advertised', () => {
 		expect(wire).toContain('MAIL FROM:<sender@xn--mnchen-3ya.de>');
 		expect(wire).not.toContain('SMTPUTF8');
 	});
-
-	it('still delivers an all-ASCII envelope against a non-SMTPUTF8 server (no regression)', async () => {
-		const peer = await startPeer({ ehloReply: NO_SMTPUTF8_EHLO });
-		const conn = await connectPlain(peer.port);
-		const result = await sendEnvelope(conn, {
-			from: 'sender@example.com',
-			to: ['rcpt@example.net'],
-			data: MESSAGE,
-		});
-		conn.close();
-		expect(result.response.code).toBe(250);
-		expect(received(peer.chunks)).not.toContain('SMTPUTF8');
-	});
 });

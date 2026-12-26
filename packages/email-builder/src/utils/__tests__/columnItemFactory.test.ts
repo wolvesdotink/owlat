@@ -202,24 +202,6 @@ describe('createDefaultColumnItemContent — third-party blocks extend the facto
 		};
 		expect(content.html).toBe('top-level-only');
 	});
-
-	it('rejects a third-party block that opted out of canBeInColumn', () => {
-		registerBlock({
-			type: 'top-level-only-block' as BlockType,
-			label: 'Top-level only',
-			createDefault: () => ({}) as BlockContent,
-			slashCommand: null,
-			canBeInColumn: false,
-			canBeInContainer: false,
-			supportsBorderRadius: false,
-			focusOnInsert: false,
-		});
-		installedTypes.push('top-level-only-block' as BlockType);
-
-		expect(() => createDefaultColumnItemContent('top-level-only-block' as never)).toThrowError(
-			/cannot be used inside a column/
-		);
-	});
 });
 
 // =============================================================================

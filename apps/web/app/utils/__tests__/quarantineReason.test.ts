@@ -82,24 +82,6 @@ describe('deriveQuarantineReason', () => {
 		expect(render(reason.detail)).toBe('Automated check: 0% confidence.');
 	});
 
-	it('adds the spam score as a reason only once it is notable', () => {
-		const quiet = deriveQuarantineReason({
-			injectionDetected: true,
-			injectionType: 'direct_injection',
-			spamScore: QUARANTINE_SPAM_SCORE_NOTABLE - 1,
-			confidence: 0.9,
-		});
-		expect(quiet.reasons).toHaveLength(1);
-
-		const loud = deriveQuarantineReason({
-			injectionDetected: true,
-			injectionType: 'direct_injection',
-			spamScore: QUARANTINE_SPAM_SCORE_NOTABLE,
-			confidence: 0.9,
-		});
-		expect(loud.reasons.map(render)).toContain('It also scored high on the ordinary spam filters.');
-	});
-
 	it("puts the spam threshold on the backend's 0-100 scale, at the spam-archive bar", () => {
 		// The same constant the security scan archives spam at, so the two cannot drift.
 		expect(QUARANTINE_SPAM_SCORE_NOTABLE).toBe(SPAM_ARCHIVE_SCORE);

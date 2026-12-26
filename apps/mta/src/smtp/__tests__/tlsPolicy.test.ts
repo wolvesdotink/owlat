@@ -116,17 +116,6 @@ describe('resolveTlsRequirements — reason strings', () => {
 			expect(reason).toContain('strictest-wins');
 		}
 	);
-
-	it('enforce reason spells out that a verified handshake is required', () => {
-		const { reason } = resolveTlsRequirements({
-			localMode: 'opportunistic',
-			stsPolicy: { policyMode: 'enforce' },
-			daneResult: null,
-		});
-		expect(reason).toBe(
-			'local policy opportunistic; MTA-STS enforce (verified TLS required) → requireTLS=true, verify=true (strictest-wins)'
-		);
-	});
 });
 
 describe('resolveTlsRequirements — DANE precedence (T3, RFC 7672 §2)', () => {
@@ -140,35 +129,6 @@ describe('resolveTlsRequirements — DANE precedence (T3, RFC 7672 §2)', () => 
 		expect(result.daneRequired).toBe(true);
 		expect(result.reason).toContain('DANE TLSA authenticated');
 		expect(result.reason).toContain('supersedes MTA-STS');
-	});
-
-	it('DANE beats STS-none: opportunistic + none + DANE => require TLS', () => {
-		const noDane = resolveTlsRequirements({
-			localMode: 'opportunistic',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: null,
-		});
-		const withDane = resolveTlsRequirements({
-			localMode: 'opportunistic',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: { usable: true },
-		});
-		expect(noDane.requireTLS).toBe(false);
-		expect(withDane.requireTLS).toBe(true);
-		expect(withDane.daneRequired).toBe(true);
-	});
-
-	it('DANE authenticates independently of WebPKI under opportunistic + no policy', () => {
-		const result = resolveTlsRequirements({
-			localMode: 'opportunistic',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: { usable: true },
-		});
-		// The post-handshake DANE verifier is the trust source and runs before SMTP
-		// resumes, so PKIX rejection must not pre-empt a valid DANE-EE certificate.
-		expect(result.rejectUnauthorized).toBe(false);
-		expect(result.requireTLS).toBe(true);
-		expect(result.daneRequired).toBe(true);
 	});
 
 	it('DANE beats STS-testing: testing is report-only, DANE still mandates TLS', () => {

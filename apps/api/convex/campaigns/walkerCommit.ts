@@ -366,6 +366,7 @@ export const commitWinnerRemainder = internalMutation({
 	handler: async (ctx, { campaignId }): Promise<WinnerRemainderCommit> => {
 		const campaign = await ctx.db.get(campaignId);
 		if (!campaign) return { kind: 'skipped', reason: 'Campaign not found' };
+		if (campaign.sendCancel) return { kind: 'skipped', reason: 'The rest was cancelled' };
 		if (!campaign.isABTest || !campaign.abWinner) {
 			return { kind: 'skipped', reason: 'Campaign is not an A/B test or winner not declared' };
 		}

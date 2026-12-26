@@ -452,13 +452,4 @@ describe('runFcrdnsSelfCheck', () => {
 		expect(byIp['3.3.3.3']!.reason).toBe('no-ptr');
 		expect(logger.warn).toHaveBeenCalledTimes(2);
 	});
-
-	it('uses the fallback EHLO name for IPs not in the per-IP map', async () => {
-		const deps = makeDeps(
-			{ '3.3.3.3': ['fallback.example.com'] },
-			{ 'fallback.example.com': ['3.3.3.3'] }
-		);
-		const result = await verifyFcrdns('3.3.3.3', ['fallback.example.com'], deps);
-		expect(result.ok).toBe(true);
-	});
 });

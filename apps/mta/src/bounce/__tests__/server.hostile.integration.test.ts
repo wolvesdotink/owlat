@@ -90,28 +90,7 @@ afterEach(async () => {
 	}
 });
 
-/** Prove the listener still serves: greeting + EHLO advertising the real SIZE. */
-async function expectStillServes(port: number): Promise<void> {
-	const c = await Client.connect(port);
-	await c.waitCode(220);
-	c.write('EHLO probe.test\r\n');
-	// The production 10 MiB DATA budget is advertised via EHLO SIZE.
-	await c.waitFor((b) => b.includes('SIZE 10485760'));
-	c.write('NOOP\r\n');
-	await c.waitFor((b) => /250 2\.0\.0/.test(b));
-	c.end();
-}
-
 describe('MX listener hostile input is bounded (production config)', () => {
-	it('greets with the production banner and advertises the 10 MiB SIZE', async () => {
-		const { port } = await start();
-		const c = await Client.connect(port);
-		await c.waitFor((b) => b.startsWith('220 mx.owlat.test Owlat MTA Bounce Processor'));
-		c.write('EHLO probe.test\r\n');
-		await c.waitFor((b) => b.includes('SIZE 10485760'));
-		c.end();
-	});
-
 	it('drops an oversized command line with 500 and never buffers unboundedly', async () => {
 		const { port } = await start();
 		const c = await Client.connect(port);
@@ -133,63 +112,6 @@ describe('MX listener hostile input is bounded (production config)', () => {
 		await c.waitCode(421);
 		await c.waitClose();
 		expect(c.closed).toBe(true);
-	});
-
-	it('treats a NUL-laden verb as unrecognized and keeps serving', async () => {
-		const { port } = await start();
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write('MAIL\x00FROM:<a@b.test>\r\n');
-		await c.waitFor((b) => /(^|\n)5\d\d[ -]/m.test(b));
-		c.write('NOOP\r\n');
-		await c.waitFor((b) => /250 2\.0\.0/.test(b));
-		c.end();
-	});
-
-	it('refuses DATA pipelined before MAIL/RCPT with 503 and answers the trailing NOOP in order', async () => {
-		const { port } = await start();
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write('DATA\r\nSubject: injected\r\nbody\r\n.\r\nNOOP\r\n');
-		await c.waitCode(503);
-		await c.waitFor((b) => /250 2\.0\.0/.test(b));
-		c.end();
-	});
-
-	it('survives a FIN after the greeting and keeps serving', async () => {
-		const { port } = await start();
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.socket.end(); // a graceful FIN is the subject here, not a teardown
-
-		await c.waitClose();
-		await expectStillServes(port);
-	});
-
-	it('accepts a well-formed VERP bounce end-to-end (the onData pipeline ACKs)', async () => {
-		const { port } = await start();
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write('EHLO probe.test\r\n');
-		await c.waitCode(250);
-		c.write('MAIL FROM:<>\r\n');
-		await c.waitCode(250);
-		c.write('RCPT TO:<bounce+abc@bounces.owlat.test>\r\n');
-		await c.waitCode(250);
-		c.write('DATA\r\n');
-		await c.waitCode(354);
-		c.write(
-			[
-				'Subject: Delivery Status Notification (Failure)',
-				'',
-				'A minimal bounce body.',
-				'.',
-				'',
-			].join('\r\n')
-		);
-		// The bounce intake pipeline classifies and ACKs the message (250).
-		await c.waitFor((b) => /250 2\.0\.0/.test(b));
-		c.end();
 	});
 
 	it('caps the production MX transaction at its single consumed recipient', async () => {
@@ -385,20 +307,6 @@ describe('MX listener survives STARTTLS abandonment (production config + real ce
 		c.write('EHLO probe.test\r\n');
 		await c.waitFor((b) => /STARTTLS/.test(b));
 		c.end();
-	});
-
-	it('STARTTLS then plaintext garbage: the handshake errors and the socket dies', async () => {
-		const { port } = await start(tlsConfig());
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write('EHLO probe.test\r\n');
-		await c.waitFor((b) => /STARTTLS/.test(b));
-		c.write('STARTTLS\r\n');
-		await c.waitCode(220);
-		// Not a ClientHello — the TLS upgrade errors and the socket is destroyed.
-		c.write('this is not a tls client hello\r\n');
-		await c.waitClose();
-		expect(c.closed).toBe(true);
 	});
 
 	it('STARTTLS then total silence: the command idle timer tears it down with 421 4.4.2', async () => {

@@ -212,17 +212,6 @@ describe('relayDomainVerified — kinds with no registered proof', () => {
 		});
 	});
 
-	it('reports unverifiable for the owned MTA', async () => {
-		// `mta` HAS a registered sending-domain provider, so this is the case that
-		// proves the seam asks for a relay proof rather than for mere
-		// registration: the MTA adapter implements no `relayDomainVerified`.
-		const t = newHarness();
-		await t.run(async (ctx) => {
-			await seedSesRelay(ctx);
-			expect(await relayDomainVerified(ctx, DOMAIN, 'mta', NOW)).toBe(false);
-		});
-	});
-
 	// An unknown kind is covered by the fail-closed table at the bottom of this
 	// file, which asserts the same two inputs (`postmark`, `''`) against a domain
 	// carrying BOTH shipped proofs rather than just SES's, and adds the

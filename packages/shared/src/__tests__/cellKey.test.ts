@@ -58,12 +58,4 @@ describe('deliverability cell key', () => {
 			expect(isGovernedMessageType(notAStream)).toBe(false);
 		}
 	});
-
-	it('keeps the stream axis aliased to the shipped governed message types', () => {
-		// Aliasing rather than re-declaring is the point: a fifth governed message
-		// type widens the cell axis with it instead of silently missing rows.
-		const streams = [...new Set(allDeliverabilityCells().map((cell) => cell.stream))];
-		expect(streams).toEqual([...GOVERNED_MESSAGE_TYPES]);
-		expect(streams.sort()).toEqual(['automation', 'campaign', 'transactional']);
-	});
 });

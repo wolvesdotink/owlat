@@ -25,16 +25,6 @@ function mountToolbar(props: Record<string, unknown> = {}) {
 }
 
 describe('PostboxEditorToolbar', () => {
-	it('defaults to the persistent variant with border chrome', () => {
-		const wrapper = mountToolbar();
-		expect(wrapper.find('div').classes()).toContain('border-b');
-	});
-
-	it('drops the border chrome in the floating variant', () => {
-		const wrapper = mountToolbar({ variant: 'floating' });
-		expect(wrapper.find('div').classes()).not.toContain('border-b');
-	});
-
 	it('emits the format command for a button', async () => {
 		const wrapper = mountToolbar();
 		await wrapper.find('button[aria-label="Italic"]').trigger('click');

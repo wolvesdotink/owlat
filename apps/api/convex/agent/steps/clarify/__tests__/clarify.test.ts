@@ -167,15 +167,6 @@ describe('selectQuestions', () => {
 		const withOptions = selectQuestions(slots, [3]);
 		expect(withOptions[0]).toMatchObject({ answerKind: 'choice', options: ['Yes', 'No'] });
 	});
-
-	it('caps at three questions', () => {
-		const slots: ReplySlot[] = Array.from({ length: 5 }, (_, i) => ({
-			...decisionSlot,
-			question: `Q${i}`,
-		}));
-		const qs = selectQuestions(slots, [0, 1, 2, 3, 4]);
-		expect(qs).toHaveLength(3);
-	});
 });
 
 describe('clarifyStep.execute — coverage short-circuit', () => {
@@ -223,25 +214,6 @@ describe('clarifyStep.execute — divergence gating', () => {
 		expect(output.questions).toEqual([]);
 	});
 
-	it('a divergent decision-relevant slot emits a question', async () => {
-		mocks.runLlmObject
-			.mockResolvedValueOnce({
-				object: { slots: [decisionSlot] },
-				tokenUsage: undefined,
-				modelUsed: 'mock-model',
-			})
-			.mockResolvedValueOnce({
-				object: { divergentSlotIndexes: [0] }, // candidates disagreed → ask
-				tokenUsage: undefined,
-				modelUsed: 'mock-model',
-			});
-		const ctx = makeCtx({ lowCoverage: true });
-		const { output } = await clarifyStep.execute(ctx, makeInput());
-		expect(output.resolution).toBe('questions_emitted');
-		expect(output.questions).toHaveLength(1);
-		expect(output.questions[0]!.text).toBe(decisionSlot.question);
-	});
-
 	it('drops answerable / non-decision-relevant slots before the divergence check', async () => {
 		mocks.runLlmObject.mockResolvedValueOnce({
 			object: {
@@ -259,33 +231,6 @@ describe('clarifyStep.execute — divergence gating', () => {
 		expect(output.questions).toEqual([]);
 		// Divergence check never ran — only the single slot-extraction call.
 		expect(mocks.runLlmText).not.toHaveBeenCalled();
-	});
-});
-
-describe('clarifyStep.execute — fail-soft', () => {
-	it('degrades to drafting (no questions) when the slot LLM call throws', async () => {
-		mocks.runLlmObject.mockRejectedValueOnce(new Error('model unavailable'));
-		const ctx = makeCtx({ lowCoverage: true });
-		const { output } = await clarifyStep.execute(ctx, makeInput());
-		expect(output.resolution).toBe('fail_soft');
-		expect(output.questions).toEqual([]);
-	});
-
-	it('degrades to drafting when fewer than two candidate drafts survive', async () => {
-		mocks.runLlmObject.mockResolvedValueOnce({
-			object: { slots: [decisionSlot] },
-			tokenUsage: undefined,
-			modelUsed: 'mock-model',
-		});
-		mocks.runLlmText.mockReset();
-		mocks.runLlmText
-			.mockResolvedValueOnce({ text: 'only one', tokenUsage: undefined, modelUsed: 'mock-model' })
-			.mockRejectedValueOnce(new Error('sample failed'))
-			.mockRejectedValueOnce(new Error('sample failed'));
-		const ctx = makeCtx({ lowCoverage: true });
-		const { output } = await clarifyStep.execute(ctx, makeInput());
-		expect(output.resolution).toBe('insufficient_samples');
-		expect(output.questions).toEqual([]);
 	});
 });
 

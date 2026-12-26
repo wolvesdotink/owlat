@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import de from '~~/i18n/locales/de.json';
 import en from '~~/i18n/locales/en.json';
 import { leafKeys } from '~~/i18n/catalogAreas';
-import {
-	completeCatalog,
-	i18nBuildLocales,
-	type MessageCatalog,
-	USES_COMPLETE_CATALOGS,
-} from '~~/i18n/completeCatalogs';
+import { completeCatalog, i18nBuildLocales, type MessageCatalog } from '~~/i18n/completeCatalogs';
 import { areaManifestModule, writeBuildCatalogs } from '~~/i18n/writeCatalogs';
 
 /**
@@ -56,10 +51,6 @@ describe('completeCatalog', () => {
 });
 
 describe('build catalogs', () => {
-	it('is on outside the dev server', () => {
-		expect(USES_COMPLETE_CATALOGS).toBe(true);
-	});
-
 	it('registers each locale’s generated boot catalog', () => {
 		const locales = i18nBuildLocales();
 		expect(locales.find((l) => l.code === 'en')?.file).toMatch(

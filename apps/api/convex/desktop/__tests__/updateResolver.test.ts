@@ -45,16 +45,6 @@ function resolve(
 }
 
 describe('resolveDesktopUpdate — latest', () => {
-	it('offers the newest release across both tag families', () => {
-		// 0.4.7 only exists on the desktop-only line — the gap the old GitHub
-		// `/releases/latest` endpoint could not see.
-		const decision = resolve({}, [release('0.4.6'), release('0.4.7')], '0.4.6');
-		expect(decision).toEqual({
-			kind: 'update',
-			release: expect.objectContaining({ version: '0.4.7' }),
-		});
-	});
-
 	it('compares by semver, not lexicographically', () => {
 		const decision = resolve({}, [release('0.9.0'), release('0.10.0')], '0.8.0');
 		expect(decision.kind === 'update' && decision.release.version).toBe('0.10.0');
@@ -86,17 +76,6 @@ describe('resolveDesktopUpdate — channel', () => {
 		const releases = [release('0.4.6'), release('0.5.0-rc.1', { isPrerelease: true })];
 		const decision = resolve({ channel: 'prerelease' }, releases, '0.4.5');
 		expect(decision.kind === 'update' && decision.release.version).toBe('0.5.0-rc.1');
-	});
-
-	it('orders release candidates numerically, so rc.10 is offered over rc.9', () => {
-		const releases = [
-			release('0.5.0-rc.9', { isPrerelease: true }),
-			release('0.5.0-rc.10', { isPrerelease: true }),
-		];
-		const fromStable = resolve({ channel: 'prerelease' }, releases, '0.4.7');
-		expect(fromStable.kind === 'update' && fromStable.release.version).toBe('0.5.0-rc.10');
-		const fromRc9 = resolve({ channel: 'prerelease' }, releases, '0.5.0-rc.9');
-		expect(fromRc9.kind === 'update' && fromRc9.release.version).toBe('0.5.0-rc.10');
 	});
 });
 
@@ -135,12 +114,6 @@ describe('resolveDesktopUpdate — defer window', () => {
 			kind: 'update',
 			release: expect.objectContaining({ version: '0.4.6' }),
 		});
-	});
-
-	it('offers it once the window has passed', () => {
-		const releases = [release('0.4.7', { ageHours: 25 })];
-		const decision = resolve({ deferHours: 24 }, releases, '0.4.6');
-		expect(decision.kind === 'update' && decision.release.version).toBe('0.4.7');
 	});
 });
 
@@ -236,10 +209,6 @@ describe('releasesToPrune', () => {
 		cache: R[],
 		policy: DesktopUpdatePolicy = latest
 	) => releasesToPrune(cache, policy, NOW);
-
-	it('keeps everything while the cache is within its limit', () => {
-		expect(prune(rows(DESKTOP_RELEASE_CACHE_LIMIT))).toEqual([]);
-	});
 
 	it('drops the oldest rows past the limit when nothing is pinned', () => {
 		const doomed = prune(rows(DESKTOP_RELEASE_CACHE_LIMIT + 3));

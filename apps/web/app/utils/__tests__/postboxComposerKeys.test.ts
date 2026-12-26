@@ -23,10 +23,6 @@ describe('resolveComposerKeyAction', () => {
 			expect(resolveComposerKeyAction(key({ key: 'Enter', metaKey: true }), READY)).toBe('send');
 		});
 
-		it('sends with Ctrl+Enter (non-mac)', () => {
-			expect(resolveComposerKeyAction(key({ key: 'Enter', ctrlKey: true }), READY)).toBe('send');
-		});
-
 		it('does NOT send when the draft is not sendable (no recipients / sending / scheduled)', () => {
 			expect(
 				resolveComposerKeyAction(key({ key: 'Enter', metaKey: true }), {

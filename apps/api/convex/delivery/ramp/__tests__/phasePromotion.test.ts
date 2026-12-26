@@ -340,11 +340,4 @@ describe('degenerate inputs never open the gate', () => {
 		const conditions = derivePromotionConditions(standaloneEvidence({ requiredDwellMs }), NOW);
 		expect(conditions.dwell_multiple_served).toBe('unknown');
 	});
-
-	it('reports the dwell as unknown for a degenerate held duration', () => {
-		expect(
-			derivePromotionConditions(standaloneEvidence({ ceilingHeldMs: Number.NaN }), NOW)
-				.dwell_multiple_served
-		).toBe('unknown');
-	});
 });

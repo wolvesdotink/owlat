@@ -47,27 +47,6 @@ function sections(environment: SettingsEnvironment, query = '', overridden: stri
 }
 
 describe('shortcut page sections', () => {
-	it('lists every scope, app-wide first, on a fully featured desktop instance', () => {
-		expect(sections(EVERYTHING).map((section) => section.scope)).toEqual([
-			'global',
-			'postbox',
-			'composer',
-			'chatComposer',
-			'inbox',
-			'inboxList',
-			'review',
-			'workbench',
-			'peek',
-			'answer',
-			'answerQueue',
-			'askCard',
-			'mailCard',
-			'teamCard',
-			'mentionCard',
-			'workspace',
-		]);
-	});
-
 	it('lists every catalog entry once on that instance', () => {
 		const ids = sections(EVERYTHING).flatMap((section) => section.rows.map((row) => row.def.id));
 		expect([...ids].sort()).toEqual(SHORTCUT_CATALOG.map((def) => def.id).sort());

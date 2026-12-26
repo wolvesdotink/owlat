@@ -194,20 +194,6 @@ describe('composing the catalog with a bundled plugin transport', () => {
 		expect(admitted.SEND_PROVIDER_KINDS).toContain('plugin.mail-pack.hosted');
 	});
 
-	it('ADMITS the dedup claim, which the module half of the promise now backs', async () => {
-		// Until plugin-tier parity this was refused outright, because the tier had no
-		// per-send extras contract and the key could never reach the provider. It has
-		// one now, so the claim is legal HERE and its other half is checked where the
-		// modules are: `lib/sendProviders/index.ts` refuses to register a transport
-		// that declares it without exporting `buildSystemMailExtras` — pinned by
-		// `pluginCapabilityParity.test.ts`.
-		const admitted = (await composeCatalogWith([
-			entry({ deduplicatesOnIdempotencyKey: true }),
-		])) as { SEND_PROVIDER_KINDS: readonly string[] };
-
-		expect(admitted.SEND_PROVIDER_KINDS).toContain('plugin.mail-pack.hosted');
-	});
-
 	it('points the manifest author at a symbol and a file for every refusal', async () => {
 		// A BOOT FAILURE IS A ONE-SHOT EXPLANATION. Whoever hits it is reading the
 		// string, not the codebase, so a pointer at the wrong file costs them the

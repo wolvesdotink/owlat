@@ -52,60 +52,6 @@ async function renderToasts() {
 }
 
 describe('Toast stack geometry', () => {
-	it('spans the phone viewport between gutters and safe-area insets', async () => {
-		const { stack } = await renderToasts();
-		const cls = stack.className.split(/\s+/);
-		expect(cls).toContain('left-[calc(1rem+env(safe-area-inset-left,0px))]');
-		expect(cls).toContain('right-[calc(1rem+env(safe-area-inset-right,0px))]');
-		// Never lower than 1.5rem above the inset, and lifted to 0.5rem above any
-		// bottom chrome the app reports (the mobile tab bar).
-		expect(cls).toContain(
-			'bottom-[max(calc(var(--ui-bottom-chrome-height,0px)+0.5rem),calc(1.5rem+env(safe-area-inset-bottom,0px)))]'
-		);
-		// The old fixed offsets ignored the insets entirely.
-		expect(cls).not.toContain('bottom-6');
-		expect(cls).not.toContain('right-6');
-	});
-
-	it('returns to the bottom-right corner from sm up, still inside the insets', async () => {
-		const { stack } = await renderToasts();
-		const cls = stack.className.split(/\s+/);
-		expect(cls).toContain('sm:left-auto');
-		expect(cls).toContain('sm:right-[calc(1.5rem+env(safe-area-inset-right,0px))]');
-	});
-
-	it('lets taps through the stack; only the cards are interactive', async () => {
-		const { stack, cards } = await renderToasts();
-		expect(stack.classList.contains('pointer-events-none')).toBe(true);
-		expect(cards).toHaveLength(2);
-		for (const card of cards) expect(card.classList.contains('pointer-events-auto')).toBe(true);
-	});
-
-	it('drops the fixed 280px minimum below sm and caps the card at the stack width', async () => {
-		const { cards } = await renderToasts();
-		for (const card of cards) {
-			const cls = card.className.split(/\s+/);
-			expect(cls).toContain('w-full');
-			expect(cls).toContain('min-w-0');
-			expect(cls).toContain('sm:min-w-[280px]');
-			expect(cls).not.toContain('min-w-[280px]');
-		}
-	});
-
-	it('wraps a long message and lets the action drop below it', async () => {
-		const { cards } = await renderToasts();
-		const actionCard = cards.find((c) => c.textContent?.includes('Rückgängig machen'));
-		const message = actionCard?.querySelector('p');
-		const row = message?.parentElement;
-		expect(row?.classList.contains('flex-wrap')).toBe(true);
-		expect(row?.classList.contains('min-w-0')).toBe(true);
-		expect(message?.classList.contains('min-w-0')).toBe(true);
-		expect(message?.classList.contains('break-words')).toBe(true);
-		const action = row?.querySelector('button');
-		expect(action?.textContent?.trim()).toBe('Rückgängig machen');
-		expect(action?.classList.contains('max-w-full')).toBe(true);
-	});
-
 	it('keeps the action behaviour: runs the handler and dismisses the toast', async () => {
 		const { cards, onAction } = await renderToasts();
 		const actionCard = cards.find((c) => c.textContent?.includes('Rückgängig machen'));

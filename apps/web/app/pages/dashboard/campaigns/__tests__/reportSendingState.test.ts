@@ -38,6 +38,7 @@ const ZERO_STATS = {
 const calls: [string, unknown][] = [];
 const toasts: string[] = [];
 let results: Record<string, unknown> = {};
+const confirm = vi.fn();
 
 function mountReport(
 	campaign: Record<string, unknown>,
@@ -68,6 +69,7 @@ function mountReport(
 				error: ref(null),
 			};
 		},
+		useConfirm: () => confirm,
 		useToast: () => ({ showToast: (message: string) => toasts.push(message) }),
 		useConvexQuery: (reference: FunctionReference<'query'>, args: () => unknown) => {
 			const name = getFunctionName(reference);
@@ -107,6 +109,7 @@ beforeEach(() => {
 	calls.length = 0;
 	toasts.length = 0;
 	results = {};
+	confirm.mockReset().mockResolvedValue(true);
 });
 
 describe('campaign report while the send is still pending', () => {
@@ -276,6 +279,57 @@ describe('campaign report while the send is still pending', () => {
 		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
 		await flushPromises();
 		expect(toasts[1]).toContain('Not resumed');
+	});
+
+	it('names how many people miss the mail before it cancels the rest', async () => {
+		const sendPause = { reason: 'manual', pausedAt: SENT_AT, sent: 6, count: 0 };
+		const wrapper = mountReport(
+			{ ...SENDING, sendPause },
+			{
+				hold: {
+					kind: 'paused',
+					...sendPause,
+					holdDays: 4,
+					unreached: { count: 10, isComplete: true },
+				},
+				unsentMail: {
+					sent: 6,
+					atMailServer: 0,
+					isAtMailServerFloor: false,
+					queued: 2,
+					isQueuedFloor: false,
+				},
+			}
+		);
+		const cancelRest = async () => {
+			await wrapper.get('[data-testid="campaign-cancel-rest"]').trigger('click');
+			await flushPromises();
+		};
+
+		confirm.mockResolvedValueOnce(false);
+		await cancelRest();
+		expect(confirm.mock.calls[0]?.[0].body).toContain('12 people who are waiting');
+		expect(calls).toEqual([]);
+
+		results = { 'campaigns/sendCancel:cancelRest': { isCancelled: true } };
+		await cancelRest();
+		expect(calls).toEqual([['campaigns/sendCancel:cancelRest', { campaignId: CAMPAIGN_ID }]]);
+
+		// Someone resumed it between the page and the click.
+		results = { 'campaigns/sendCancel:cancelRest': { isCancelled: false } };
+		await cancelRest();
+		expect(toasts).toEqual([
+			'The rest of the campaign is cancelled',
+			'Not cancelled: the campaign was resumed, or nobody is waiting any more',
+		]);
+	});
+
+	it.each(['sending', 'sent'])('does not call a cancelled rest %s', (status) => {
+		const sendCancel = { cancelledAt: SENT_AT, cancelledBy: 'user_1' };
+		const wrapper = mountReport({ ...SENDING, status, sendCancel });
+		expect(wrapper.text()).toContain('Rest cancelled');
+		expect(wrapper.text()).not.toContain('Sending since');
+		expect(wrapper.find('[data-testid="campaign-pause"]').exists()).toBe(false);
 	});
 
 	it('keeps the finished report exactly as it was', () => {

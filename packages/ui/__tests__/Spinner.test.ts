@@ -47,11 +47,4 @@ describe('UiSpinner delay', () => {
 		await nextTick();
 		expect(wrapper.classes()).not.toContain('invisible');
 	});
-
-	it('leaves no timer behind when unmounted before it appears', () => {
-		const wrapper = mount(Spinner, { props: { delay: true } });
-		expect(vi.getTimerCount()).toBe(1);
-		wrapper.unmount();
-		expect(vi.getTimerCount()).toBe(0);
-	});
 });

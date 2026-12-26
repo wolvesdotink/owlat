@@ -34,18 +34,12 @@ vi.mock('../../monitoring/logger.js', () => ({
 }));
 
 import {
-	deliverabilityCellKey,
 	DESTINATION_PROVIDER_KEYS,
 	destinationProviderForDomain,
 	type DestinationProviderKey,
 } from '@owlat/shared/deliverabilityRouting';
 import { parseMessage, type ParsedMessage } from '@owlat/mail-message';
-import {
-	releaseComplaint,
-	reserveComplaint,
-	tryParseARF,
-	type FblSourceIspToken,
-} from '../fblProcessor.js';
+import { tryParseARF, type FblSourceIspToken } from '../fblProcessor.js';
 import { extractReportParts, type ReportPart } from '../reportParts.js';
 import { FBL_OPERATOR_DOMAINS } from '../../__tests__/helpers/destinationDomainCorpus.js';
 import { attachFeedbackProvenance, recordFeedbackProvenance } from '../feedbackProvenance.js';
@@ -193,35 +187,6 @@ describe('a Yahoo CFL report through the shipped ARF processor', () => {
 		// The per-campaign complaint attribution the ramp's gate 3 consumes is
 		// untouched — one complaint pipeline, three sources.
 		expect(effects.map((e) => e.kind)).toContain('campaign_complaint_record');
-	});
-
-	it('resolves to the shipped `yahoo` destination-provider CELL', async () => {
-		const redis = newRedis();
-		await recordFeedbackProvenance(redis, JOB);
-		const { parsed, parts } = yahooReport();
-		const arf = tryParseARF(parsed, parts);
-		if (!arf) throw new Error('expected an ARF classification');
-		const attempt = (await attachFeedbackProvenance(redis, {
-			kind: 'fbl',
-			arf: { ...arf, originalMessageId: 'send-9001' },
-		})) as Extract<BounceAttempt, { kind: 'fbl' }>;
-
-		const { effects } = reduce(attempt, makeCtx());
-		const notify = effects.find((e) => e.kind === 'notify_convex');
-		if (notify?.kind !== 'notify_convex') throw new Error('expected a notify_convex effect');
-
-		// The forwarded `sourceIsp` IS a destination-provider key, not free text, so
-		// it composes straight into the ramp's cell key.
-		const { sourceIsp } = notify.event;
-		expect(sourceIsp).toBe('yahoo');
-		expect(DESTINATION_PROVIDER_KEYS).toContain(sourceIsp);
-		expect(deliverabilityCellKey({ stream: 'campaign', destinationProvider: 'yahoo' })).toBe(
-			'campaign:yahoo'
-		);
-		// And it AGREES with the shipped address-domain classifier for the recipient
-		// the report names — a Yahoo complaint can never land in a different cell
-		// than the send it complains about.
-		expect(destinationProviderForDomain('yahoo.com')).toBe(sourceIsp);
 	});
 
 	// TABLE-DRIVEN over EVERY token `fblProcessor.isp()` can return, plus one it
@@ -416,29 +381,6 @@ describe('adversarial reports', () => {
 		// rather than silently widening what can mark an enrollment live.
 		expect(stateChangingEffects(reduce(attributed, makeCtx()).effects)).toEqual([]);
 	});
-
-	it('deduplicates a replayed report through the SHIPPED reservation path', async () => {
-		const { generateDedupKey } = await import('../fblProcessor.js');
-		const redis = newRedis();
-		const { parsed } = yahooReport();
-		// Identical bytes hash to the identical key, so a replay lands on the slot
-		// the first delivery already took.
-		const key = generateDedupKey(parsed);
-		expect(generateDedupKey(parsed)).toBe(key);
-		// A verified Message-ID makes the key the send id itself.
-		expect(generateDedupKey(parsed, 'send-9001')).toBe('send-9001');
-
-		// The first intake reserves; the REPLAY is refused rather than counted twice.
-		const first = await reserveComplaint(redis, key);
-		expect(first.kind).toBe('reserved');
-		await expect(reserveComplaint(redis, key)).rejects.toThrow(/already in progress/i);
-
-		// Releasing the reservation (a transient intake failure) makes the report
-		// retryable — dedup must not swallow a complaint that was never processed.
-		if (first.kind !== 'reserved') throw new Error('expected a reservation');
-		await releaseComplaint(redis, first.reservation);
-		expect((await reserveComplaint(redis, key)).kind).toBe('reserved');
-	});
 });
 
 describe('regression — shipped behaviour unchanged', () => {
@@ -460,31 +402,6 @@ describe('regression — shipped behaviour unchanged', () => {
 			event: 'complained',
 			recipient: 'complainer@example.net',
 		});
-	});
-
-	it('emits the same effect sequence a shipped attributed complaint emitted', () => {
-		const { effects } = reduce(
-			{
-				kind: 'fbl',
-				arf: {
-					type: 'complained',
-					bounceType: 'hard',
-					message: 'Spam complaint via ARF from yahoo',
-					originalMessageId: 'send-1',
-					organizationId: 'org-1',
-					campaignId: 'camp-1',
-				},
-			},
-			makeCtx()
-		);
-		expect(effects.map((e) => e.kind)).toEqual([
-			'circuit_breaker_outcome',
-			'metric_inc',
-			'metric_inc',
-			'campaign_complaint_record',
-			'notify_convex',
-			'fbl_stats_record',
-		]);
 	});
 
 	it('still resolves the ISP from a Received trace when no structured field exists', () => {

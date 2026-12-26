@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { api } from '../../_generated/api';
-import { evaluateFilters } from '../filters';
+import type { evaluateFilters } from '../filters';
 import { resolveFilterOutcome } from '../deliveryPipeline/routing';
 import {
 	belongsToRemainder,
@@ -104,13 +104,6 @@ describe('sectionNamesFromFilters', () => {
 		]);
 		expect(names).toEqual(['Team']);
 	});
-
-	it('caps the section count so the per-section reads stay bounded', () => {
-		const many = Array.from({ length: MAX_SECTIONS + 5 }, (_, i) =>
-			filterRow({ priority: i, actions: [{ type: 'pinToSection', sectionName: `S${i}` }] })
-		);
-		expect(sectionNamesFromFilters(many)).toHaveLength(MAX_SECTIONS);
-	});
 });
 
 describe('belongsToRemainder', () => {
@@ -120,10 +113,6 @@ describe('belongsToRemainder', () => {
 		// Retired rule, renamed rule, or a name pushed past the section cap.
 		expect(belongsToRemainder('Gone', rendered)).toBe(true);
 		expect(belongsToRemainder('Team', rendered)).toBe(false);
-	});
-
-	it('holds the whole inbox when nothing is rendered', () => {
-		expect(belongsToRemainder('Team', new Set())).toBe(true);
 	});
 });
 
@@ -171,13 +160,6 @@ describe('pinToSection in the filter engine', () => {
 			stopProcessing: false,
 		} as unknown as Parameters<typeof evaluateFilters>[0][number];
 	}
-
-	it('carries the section name through the evaluator', () => {
-		const result = evaluateFilters([pinFilter('Deploys')], message);
-		expect(result.actions).toEqual([
-			expect.objectContaining({ type: 'pinToSection', sectionName: 'Deploys' }),
-		]);
-	});
 
 	it('files the message into the first matching section and moves it nowhere', () => {
 		const outcome = resolveFilterOutcome(

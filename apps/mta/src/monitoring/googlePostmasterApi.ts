@@ -67,12 +67,6 @@ const DELIVERY_ERROR_METRIC_NAMES: ReadonlySet<string> = new Set(
 	)
 );
 
-/** Scopes that must be granted when the operator creates the offline refresh token. */
-export const GOOGLE_POSTMASTER_AUTHORIZATION_SCOPES = [
-	'https://www.googleapis.com/auth/postmaster.domain',
-	'https://www.googleapis.com/auth/postmaster.traffic.readonly',
-] as const;
-
 export interface PostmasterDomainWire {
 	name: string;
 	permission: 'OWNER' | 'ADMIN' | 'READER';

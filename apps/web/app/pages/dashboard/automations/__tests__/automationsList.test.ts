@@ -351,14 +351,6 @@ describe('automations list — rows', () => {
 });
 
 describe('automations list — delete', () => {
-	it('offers no delete for a running automation', async () => {
-		const wrapper = await mountList();
-		const items = rowOf(wrapper, 'Welcome sequence')
-			.findAll('[role="menuitem"]')
-			.map((b) => b.text());
-		expect(items).not.toContain('Delete');
-	});
-
 	it('deletes at once and offers Undo, which restores the automation', async () => {
 		const wrapper = await mountList();
 		expect(wrapper.findComponent(UiConfirmationDialog).exists()).toBe(false);

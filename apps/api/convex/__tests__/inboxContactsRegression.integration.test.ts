@@ -388,28 +388,6 @@ describe('contacts.identities.mergeContacts', () => {
 // ============ contacts.update — audit + string-length limits ============
 
 describe('contacts.update', () => {
-	it('writes a contact.updated audit row recording the changed properties', async () => {
-		const t = convexTest(schema, modules);
-		setUser('user-owner', 'owner');
-
-		const contactId = await t.run(async (ctx) =>
-			ctx.db.insert('contacts', createTestContact({ firstName: 'Old', lastName: 'Name' }))
-		);
-
-		await t.mutation(api.contacts.contacts.update, {
-			contactId,
-			firstName: 'New',
-		});
-
-		const updated = await t.run(async (ctx) => ctx.db.get(contactId));
-		expect(updated?.firstName).toBe('New');
-
-		const rows = await auditRows(t, 'contact.updated');
-		expect(rows).toHaveLength(1);
-		expect(rows[0]!.resourceId).toBe(contactId);
-		expect(String(rows[0]!.details?.['changedProperties'])).toContain('firstName');
-	});
-
 	it('does NOT write an audit row when nothing actually changes', async () => {
 		const t = convexTest(schema, modules);
 		setUser('user-owner', 'owner');

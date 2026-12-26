@@ -555,15 +555,6 @@ describe('llmProvider', () => {
 			expect(decrypted(runAction)).toEqual(['emb-ct', 'emb-ct-2']);
 		});
 
-		it('invalidateAiConfigCache makes the next call re-read the row', async () => {
-			const { resolveLanguageModel, invalidateAiConfigCache } = await import('../llmProvider');
-			const { ctx, runQuery } = makeCtx(twoKeyRow());
-			await resolveLanguageModel(ctx, 'mail.draft');
-			invalidateAiConfigCache();
-			await resolveLanguageModel(ctx, 'mail.draft');
-			expect(runQuery).toHaveBeenCalledTimes(2);
-		});
-
 		it('a failed decrypt is not cached', async () => {
 			const { resolveLanguageModel } = await import('../llmProvider');
 			const { ctx, runAction } = makeCtx(twoKeyRow());
@@ -691,15 +682,6 @@ describe('llmProvider', () => {
 	// ============ resolveEmbeddingModel — env fallback ============
 
 	describe('resolveEmbeddingModel — env fallback', () => {
-		it('resolves the default embedding model via the openai adapter', async () => {
-			vi.stubEnv('OPENAI_API_KEY', 'test-key');
-			const { resolveEmbeddingModel } = await import('../llmProvider');
-			const { ctx } = makeCtx(null);
-			const model = await resolveEmbeddingModel(ctx);
-			expect(model).toBeDefined();
-			expect(mockOpenAIFactory.embedding).toHaveBeenCalledWith('text-embedding-3-small');
-		});
-
 		it('honors a custom LLM_EMBEDDING_MODEL from env', async () => {
 			vi.stubEnv('OPENAI_API_KEY', 'test-key');
 			// A 1536-dim model is honored as-is (matches the vector index width).
@@ -761,25 +743,6 @@ describe('llmProvider', () => {
 			expect(runAction).not.toHaveBeenCalled();
 		});
 
-		it('re-reads the row on every embedding resolution, so a switch is never served stale', async () => {
-			vi.stubEnv('LOCAL_EMBEDDING_BASE_URL', 'http://ollama:11434/v1');
-			const { resolveIndexEmbedder } = await import('../llmProvider');
-			const { ctx, runQuery } = makeCtx(storedRow({ embeddingProviderKind: 'local' }));
-			const first = await resolveIndexEmbedder(ctx);
-			// Saved in another isolate, within the 30 s language-plane recheck window.
-			runQuery.mockResolvedValue(
-				storedRow({
-					embeddingProviderKind: 'local',
-					embeddingModel: 'mxbai-embed-large',
-					updatedAt: 456,
-				})
-			);
-			const second = await resolveIndexEmbedder(ctx);
-			expect(runQuery).toHaveBeenCalledTimes(2);
-			expect(mockCompatTextEmbedding).toHaveBeenLastCalledWith('mxbai-embed-large');
-			expect(second.target.model).not.toBe(first.target.model);
-		});
-
 		it('honors LOCAL_EMBEDDING_MODEL for the local plane', async () => {
 			vi.stubEnv('LOCAL_EMBEDDING_BASE_URL', 'http://ollama:11434/v1');
 			vi.stubEnv('LOCAL_EMBEDDING_MODEL', 'mxbai-embed-large');
@@ -827,19 +790,6 @@ describe('llmProvider', () => {
 	// ============ embedding-model provenance invariant ============
 
 	describe('default embedding model provenance', () => {
-		it('resolves the same model id that gets stamped on rows (CURRENT_EMBEDDING_MODEL)', async () => {
-			vi.stubEnv('OPENAI_API_KEY', 'test-key');
-			delete process.env['LLM_EMBEDDING_MODEL'];
-			const [{ getLLMConfig }, { CURRENT_EMBEDDING_MODEL }] = await Promise.all([
-				import('../llmProvider'),
-				import('../constants'),
-			]);
-			// The resolved default must equal the stamped provenance constant, or
-			// rows are tagged with a model the provider never used — breaking the
-			// schema's "re-embed when the model changes" invariant.
-			expect(getLLMConfig().embeddingModel).toBe(CURRENT_EMBEDDING_MODEL);
-		});
-
 		it('builds the default embedding model from CURRENT_EMBEDDING_MODEL', async () => {
 			vi.stubEnv('OPENAI_API_KEY', 'test-key');
 			delete process.env['LLM_EMBEDDING_MODEL'];

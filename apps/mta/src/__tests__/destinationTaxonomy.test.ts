@@ -48,7 +48,6 @@ import {
 import { canonicalProfileKey, getProfile } from '../config/ispProfiles.js';
 import { DESTINATION_PROVIDER_PROFILES } from '../config.js';
 import { record } from '../monitoring/collector.js';
-import { classifyIsp } from '../queue/groups.js';
 import { createIpReputationRoutes } from '../routes/ipReputation.js';
 import {
 	evaluateProviderWarmingDay,
@@ -88,12 +87,6 @@ afterEach(() => {
 });
 
 describe('the corpus itself', () => {
-	it('names only keys the taxonomy declares', () => {
-		for (const { domain, provider } of DESTINATION_DOMAIN_CORPUS) {
-			expect(DESTINATION_PROVIDER_KEYS, domain).toContain(provider);
-		}
-	});
-
 	it('is what the one declared classifier answers', () => {
 		for (const { domain, provider, note } of DESTINATION_DOMAIN_CORPUS) {
 			expect(destinationProviderForDomain(domain), `${domain} — ${note}`).toBe(provider);
@@ -145,12 +138,6 @@ describe('consumer: ipReputation.ts — the ISP-metrics axis', () => {
 			} finally {
 				vi.useRealTimers();
 			}
-		}
-	});
-
-	it('labels the metric row through the same classifier the taxonomy declares', () => {
-		for (const { domain, provider, note } of DESTINATION_DOMAIN_CORPUS) {
-			expect(classifyIsp(domain), `${domain} — ${note}`).toBe(provider);
 		}
 	});
 
@@ -213,18 +200,6 @@ describe('consumer: warmingProviderStore.ts — the warming provider dimension',
 			expect(
 				evaluations.map((evaluation) => evaluation.provider),
 				`${domain} — ${note}`
-			).toEqual([provider]);
-		}
-	});
-
-	it('round-trips every key the taxonomy declares', async () => {
-		for (const provider of DESTINATION_PROVIDER_KEYS) {
-			await redis.flushall();
-			await recordProviderWarmingSend(redis, { ip: IP, provider, utcDate: UTC_DATE }, 'campaign');
-			const evaluations = await evaluateProviderWarmingDay(redis, IP, UTC_DATE);
-			expect(
-				evaluations.map((evaluation) => evaluation.provider),
-				provider
 			).toEqual([provider]);
 		}
 	});

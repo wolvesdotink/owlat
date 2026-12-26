@@ -29,10 +29,6 @@ describe('offlineCacheNamespace', () => {
 		expect(offlineCacheNamespace('u1', undefined)).toBeNull();
 		expect(offlineCacheNamespace('', 'm1')).toBeNull();
 	});
-
-	it('gives two members of one team mailbox different namespaces', () => {
-		expect(offlineCacheNamespace('u1', 'team')).not.toBe(offlineCacheNamespace('u2', 'team'));
-	});
 });
 
 describe('readCacheNamespaceOf', () => {

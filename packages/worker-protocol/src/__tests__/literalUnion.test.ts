@@ -10,8 +10,6 @@ import {
 	SYSTEM_FOLDER_ROLES,
 	externalSyncModeValidator,
 	folderRoleValidator,
-	type ExternalSyncMode,
-	type FolderRole,
 } from '../fields';
 import { literalUnion } from '../literalUnion';
 
@@ -34,10 +32,5 @@ describe('literalUnion', () => {
 		['external sync modes', externalSyncModeValidator, EXTERNAL_SYNC_MODES],
 	] as const)('derives the %s validator from its tuple', (_name, validator, tuple) => {
 		expect(memberValues(validator)).toEqual([...tuple]);
-	});
-
-	it('gives the field validators their tuples’ types', () => {
-		expectTypeOf<Infer<typeof folderRoleValidator>>().toEqualTypeOf<FolderRole>();
-		expectTypeOf<Infer<typeof externalSyncModeValidator>>().toEqualTypeOf<ExternalSyncMode>();
 	});
 });

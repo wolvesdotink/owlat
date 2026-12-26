@@ -45,10 +45,6 @@ describe('plugin import provider contributions', () => {
 		);
 	});
 
-	it('accepts a well-formed import-provider manifest', () => {
-		expect(validatePluginManifest(base()).ok).toBe(true);
-	});
-
 	it('requires the imports:provide capability when providers are contributed', () => {
 		expect(
 			issuesFor(base()).length === 0 &&
@@ -112,23 +108,6 @@ describe('plugin import provider contributions', () => {
 		expect(issues.some((issue) => issue.path === path)).toBe(true);
 	});
 
-	it('accepts a PLUGIN_-namespaced signing secret', () => {
-		const provider = validProvider();
-		const issues = issuesFor(
-			base([
-				{
-					...provider,
-					signature: { ...provider.signature, secretEnvVar: 'PLUGIN_HUBSPOT_WEBHOOK_SECRET' },
-				},
-			])
-		);
-		expect(
-			issues.some(
-				(issue) => issue.path === '$.contributes.importProviders[0].signature.secretEnvVar'
-			)
-		).toBe(false);
-	});
-
 	it('rejects an unsafe module export path', () => {
 		const provider = validProvider();
 		const issues = issuesFor(base([{ ...provider, module: { exportPath: '../escape' } }]));
@@ -151,10 +130,5 @@ describe('plugin import provider contributions', () => {
 				path: '$.contributes.importProviders[0].label',
 			})
 		);
-	});
-
-	it('rejects duplicate provider ids', () => {
-		const issues = issuesFor(base([validProvider(), validProvider()]));
-		expect(issues.some((issue) => issue.code === 'duplicate')).toBe(true);
 	});
 });

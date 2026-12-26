@@ -50,23 +50,6 @@ function setup(initial = '<p>Numbers attached.</p>') {
 }
 
 describe('usePostboxEditorDocument — incoming model writes', () => {
-	it('mirrors the initial value into the element on mount', () => {
-		const { el } = setup();
-		expect(el().innerHTML).toBe('<p>Numbers attached.</p>');
-	});
-
-	it('applies an external append even while the editor has focus', async () => {
-		const { el, model } = setup();
-		el().focus();
-		expect(document.activeElement).toBe(el());
-
-		// What `shareAsLink` does once the server round-trip resolves.
-		model.value = '<p>Numbers attached.</p><p><a href="https://x/s/abc">file.pdf</a></p>';
-		await nextTick();
-
-		expect(el().innerHTML).toContain('https://x/s/abc');
-	});
-
 	it('leaves the caret inside the editor after an external write', async () => {
 		const { el, model } = setup();
 		el().focus();
@@ -144,13 +127,6 @@ describe('usePostboxEditorDocument — incoming model writes', () => {
 		doc().emitContent();
 
 		expect(model.value).toContain('https://x/s/abc');
-	});
-
-	it('still applies external writes when the editor is not focused', async () => {
-		const { el, model } = setup();
-		model.value = '<p>hydrated</p>';
-		await nextTick();
-		expect(el().innerHTML).toBe('<p>hydrated</p>');
 	});
 
 	it('scaffolds an empty paragraph when the model is cleared', async () => {

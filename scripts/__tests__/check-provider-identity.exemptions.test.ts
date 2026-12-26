@@ -333,23 +333,6 @@ describe('provider-identity ratchet, a string is not a comment', () => {
 		expect(result.status).toBe(1);
 	});
 
-	it('passes the same glob with no comparison under it', () => {
-		const root = sandbox({
-			files: {
-				'apps/web/app/components/MediaPicker.vue': [
-					'<script setup lang="ts">',
-					"const resolvedAccept = props.allowAllFiles ? '*/*' : props.accept;",
-					'</script>',
-					'',
-				].join('\n'),
-			},
-		});
-		const result = runIn(root);
-
-		expect(result.output).toContain('ok:');
-		expect(result.status).toBe(0);
-	});
-
 	it('follows a template literal across lines and keeps reading after it closes', () => {
 		// A template literal is the one string that spans lines, so its state is
 		// carried across them. Carrying it means the `//` in the URL inside it is

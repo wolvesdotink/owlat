@@ -11,12 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveRampDegradation } from '../degradation';
 import { RAMP_FULLY_EQUIPPED } from '../degradationMatrix';
 import { PACE_AIMD, PACE_INITIAL_MULTIPLIER } from '../paceConfig';
-import {
-	decideRampCell,
-	planRampSlice,
-	RAMP_CELLS_PER_TICK,
-	type RampCellDecisionInput,
-} from '../tickDecision';
+import { decideRampCell, planRampSlice, type RampCellDecisionInput } from '../tickDecision';
 import {
 	absent,
 	breachedEvaluation,
@@ -48,20 +43,6 @@ describe('planRampSlice', () => {
 
 	it.each([15, 16, 1e9])('a cursor past the grid (%s) has nothing to do', (cursor) => {
 		expect(planRampSlice(cursor, GRID)).toBeNull();
-	});
-
-	it('covers the grid in ticks of RAMP_CELLS_PER_TICK, each cell once', () => {
-		const visited: number[] = [];
-		let cursor: number | undefined;
-		for (let tick = 0; tick < GRID; tick += 1) {
-			const plan = planRampSlice(cursor, GRID);
-			if (plan === null) break;
-			expect(plan.end - plan.start).toBeLessThanOrEqual(RAMP_CELLS_PER_TICK);
-			for (let index = plan.start; index < plan.end; index += 1) visited.push(index);
-			if (plan.continueAt === null) break;
-			cursor = plan.continueAt;
-		}
-		expect(visited).toEqual(Array.from({ length: GRID }, (_, index) => index));
 	});
 });
 

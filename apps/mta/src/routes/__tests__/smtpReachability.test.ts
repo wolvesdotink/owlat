@@ -110,21 +110,6 @@ describe('probeSmtpReachability', () => {
 		);
 	});
 
-	it('reports every source IP failed when MX resolution fails', async () => {
-		const result = await probeSmtpReachability(
-			['203.0.113.10'],
-			deps({ resolveMx: vi.fn().mockRejectedValue(new Error('SERVFAIL')) })
-		);
-
-		expect(result.status).toBe('degraded');
-		expect(result.targetMx).toBeUndefined();
-		expect(result.ips[0]).toMatchObject({
-			ip: '203.0.113.10',
-			status: 'failed',
-			reason: 'connection_error',
-		});
-	});
-
 	it.each([
 		['fails', { resolveMx: vi.fn().mockRejectedValue(new Error('SERVFAIL')) }],
 		['returns no records', { resolveMx: vi.fn().mockResolvedValue([]) }],

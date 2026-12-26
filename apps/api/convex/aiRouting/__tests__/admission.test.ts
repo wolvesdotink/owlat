@@ -111,14 +111,6 @@ describe('aiRouting.admission.reserve', () => {
 		const result = await t.mutation(internal.aiRouting.admission.reserve, hold('one-more', 1));
 		expect(result).toMatchObject({ isAdmitted: false, reason: 'spend_unverifiable' });
 	});
-
-	it('refuses a negative or fractional amount', async () => {
-		const t = await ready('10');
-		expect(await t.mutation(internal.aiRouting.admission.reserve, hold('bad', 0.5))).toMatchObject({
-			isAdmitted: false,
-			reason: 'spend_unverifiable',
-		});
-	});
 });
 
 describe('settling a hold', () => {

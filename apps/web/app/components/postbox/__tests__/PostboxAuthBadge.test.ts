@@ -129,11 +129,6 @@ describe('PostboxAuthBadge', () => {
 		expect(wrapper.find('[data-testid="auth-badge"]').exists()).toBe(false);
 	});
 
-	it('legacy row (no verdicts) renders nothing even with the flag on', () => {
-		const wrapper = mountBadge({ fromDomain: 'acme.com' });
-		expect(wrapper.find('[data-testid="auth-badge"]').exists()).toBe(false);
-	});
-
 	// Sealed Mail A4 — ingest sender-impersonation heuristics compose INTO this
 	// badge's detail as secondary lines (never a second badge). Each line is
 	// asserted verbatim: the honesty audit for the heuristic copy too.

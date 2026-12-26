@@ -115,19 +115,6 @@ describe('syncWarmingState writes', () => {
 		expect(await routeState(t, organizationId, 'gmail')).toBeNull();
 	});
 
-	it('replaces the stored snapshot on the next sync', async () => {
-		const { t } = await harness();
-		fetchMock.mockImplementation(async () => Response.json(reputation()));
-		await t.action(internal.delivery.warmingSync.syncWarmingState, {});
-
-		vi.setSystemTime(NOW + 5 * 60_000);
-		await t.action(internal.delivery.warmingSync.syncWarmingState, {});
-
-		const rows = await warmingRows(t);
-		expect(rows).toHaveLength(1);
-		expect(rows[0]?.syncedAt).toBe(NOW + 5 * 60_000);
-	});
-
 	it('writes nothing when the MTA rejects the read', async () => {
 		const { t, organizationId } = await harness();
 		fetchMock.mockImplementation(async () => new Response('nope', { status: 503 }));

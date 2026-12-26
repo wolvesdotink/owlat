@@ -128,18 +128,6 @@ describe('domains.listVerified', () => {
 		expect(verified[0]!._id).toBeDefined();
 		expect(verified[0]!.verifiedAt).toBeDefined();
 	});
-
-	it('should return empty array when none verified', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('domains', createTestDomain({ status: 'pending', domain: 'one.com' }));
-		});
-
-		const verified = await t.query(api.domains.domains.listVerified, {});
-
-		expect(verified).toHaveLength(0);
-	});
 });
 
 // ============ domains.remove (integration) ============

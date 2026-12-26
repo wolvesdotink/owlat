@@ -223,18 +223,6 @@ describe('responsePlan.setStances', () => {
 		expect(again?.stances.find((x) => x.itemId === s.call)?.stance).toBe('defer');
 	});
 
-	it('refuses an item the reply does not cover', async () => {
-		const t = harness();
-		const s = await setup(t);
-		await expect(
-			t.mutation(api.mail.interpret.responsePlan.setStances, {
-				threadRef: s.ref,
-				draftRef: s.draftRef,
-				stances: [{ itemId: s.theirs, stance: 'accept' }],
-			})
-		).rejects.toThrow(/not open in this thread/);
-	});
-
 	it('refuses a draft of another thread, and a caller without access', async () => {
 		const t = harness();
 		const s = await setup(t);

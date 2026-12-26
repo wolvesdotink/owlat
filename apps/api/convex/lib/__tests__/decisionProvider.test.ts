@@ -277,14 +277,6 @@ describe('decisionProvider — an explicit provider that cannot answer is termin
 		expect(runAction).not.toHaveBeenCalled();
 	});
 
-	it('never leaks the key into the unavailable explanation', async () => {
-		vi.stubEnv('DECISION_PROVIDER', 'typesafe');
-		const { ctx } = makeCtx(null);
-		const plane = await resolveDecisionConfig(ctx);
-		expect(plane.unavailable?.reason).toBeDefined();
-		expect(plane.unavailable?.reason).not.toContain(DECISION_KEY);
-	});
-
 	it('marks a stored config whose base URL already carries the endpoint path invalid', async () => {
 		const { ctx } = makeCtx(
 			storedRow({

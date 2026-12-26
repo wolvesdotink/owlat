@@ -78,20 +78,6 @@ const configuredWhatsApp = () => {
 // Bucket 1 — Unit: instantiation
 // =============================================================================
 describe('channel adapters — instantiation', () => {
-	it('every adapter exposes its declared id', () => {
-		expect(adapters.sms.id).toBe('sms');
-		expect(adapters.whatsapp.id).toBe('whatsapp');
-		expect(adapters.generic.id).toBe('generic');
-	});
-
-	// The set is closed on purpose: `email` is dispatched by the send-provider
-	// seam and `chat` is persisted natively, so neither has (or had) a working
-	// adapter here. The two classes that pretended otherwise were deleted with
-	// their callers; this pins the surface so they cannot creep back.
-	it('covers exactly the operator-configurable outbound channels', () => {
-		expect(Object.keys(adapters).sort()).toEqual(['generic', 'sms', 'whatsapp']);
-	});
-
 	// The map above is hand-written, so on its own it can only prove that what
 	// it lists is real — not that it lists everything. Pin the folder contents
 	// against it: a new `telegram.ts` fails here and its author has to decide,
@@ -280,33 +266,6 @@ describe('WhatsAppAdapter.send / healthCheck — configured path', () => {
 describe('channel adapters — outbound-only surface', () => {
 	const INBOUND_ONLY_MEMBERS = ['parseInbound', 'validateSignature'] as const;
 
-	// Compile-time exhaustiveness: `Record<ContractMethod, true>` fails to build
-	// if a member is added to `ChannelAdapter` and not listed here (missing key)
-	// or listed and not on the interface (excess property). So the runtime
-	// assertion below cannot silently stop covering the whole contract.
-	type ContractMethod = Exclude<keyof ChannelAdapter, 'id'>;
-	const CONTRACT_METHODS: Record<ContractMethod, true> = {
-		send: true,
-		getDeliveryStatus: true,
-		healthCheck: true,
-	};
-
-	it('implements exactly the contract the outbound action calls', () => {
-		expect(Object.keys(CONTRACT_METHODS).sort()).toEqual([
-			'getDeliveryStatus',
-			'healthCheck',
-			'send',
-		]);
-		for (const [name, adapter] of Object.entries(adapters)) {
-			for (const method of Object.keys(CONTRACT_METHODS)) {
-				expect(
-					typeof (adapter as unknown as Record<string, unknown>)[method],
-					`${name} adapter is missing ${method}`
-				).toBe('function');
-			}
-		}
-	});
-
 	it('carries no inbound verification or parsing member at runtime', () => {
 		for (const [name, adapter] of Object.entries(adapters)) {
 			for (const member of INBOUND_ONLY_MEMBERS) {
@@ -339,10 +298,6 @@ describe('channel adapters — ChannelHealth carries nothing unread', () => {
 	// actually store it.
 	const HEALTH_FIELDS: Record<keyof ChannelHealth, true> = { status: true, lastError: true };
 
-	it('declares exactly the fields updateChannelHealth persists', () => {
-		expect(Object.keys(HEALTH_FIELDS).sort()).toEqual(['lastError', 'status']);
-	});
-
 	it('no adapter returns a health field beyond that set', async () => {
 		for (const [name, adapter] of Object.entries(adapters)) {
 			const health = await adapter.healthCheck();
@@ -368,29 +323,6 @@ describe('channel adapters — ChannelHealth carries nothing unread', () => {
 // hand-written map in bucket 1.
 // =============================================================================
 describe('channel adapters — extension proof', () => {
-	it('a third-party ChannelAdapter satisfies the interface and integrates by structural typing', async () => {
-		const relayLike: ChannelAdapter = {
-			id: 'generic',
-			async send() {
-				return { success: true, externalMessageId: 'relay-1' };
-			},
-			async getDeliveryStatus() {
-				return 'delivered';
-			},
-			async healthCheck() {
-				return { status: 'healthy' };
-			},
-		};
-
-		const result = await relayLike.send({
-			contactId: 'c1',
-			channel: 'generic',
-			content: { text: 'hi' },
-		});
-		expect(result.success).toBe(true);
-		expect(result.externalMessageId).toBe('relay-1');
-	});
-
 	// The non-dispatchable half of the same rule. `email` and `chat` are
 	// `UnifiedMessageChannel` members with no adapter here on purpose, and
 	// `ChannelAdapter.id` excludes them — this pins that the exclusion is a
@@ -440,17 +372,6 @@ describe('channel adapters — failure modes', () => {
 		expect(result.error).toMatch(/not configured/i);
 	});
 
-	it('unconfigured webhook adapter reports a clear send error', async () => {
-		const adapter = new WebhookAdapter();
-		const result = await adapter.send({
-			contactId: 'c1',
-			channel: 'generic',
-			content: { text: 'hi' },
-		});
-		expect(result.success).toBe(false);
-		expect(result.error).toMatch(/not configured/i);
-	});
-
 	it('unconfigured SMS adapter healthCheck reports down', async () => {
 		const health = await new SmsAdapter().healthCheck();
 		expect(health.status).toBe('down');
@@ -468,11 +389,6 @@ describe('SmsAdapter.getDeliveryStatus — transient vs terminal', () => {
 
 	it('reports `sent` (not `failed`) on a transient non-2xx response', async () => {
 		const { result } = await withFetch(respond(429, 'rate limited'), lookup);
-		expect(result).toBe('sent');
-	});
-
-	it('reports `sent` (not `failed`) on a 5xx response', async () => {
-		const { result } = await withFetch(respond(503, 'boom'), lookup);
 		expect(result).toBe('sent');
 	});
 

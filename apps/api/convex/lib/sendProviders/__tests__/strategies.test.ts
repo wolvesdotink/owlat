@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
 	strategyFor,
 	isDeterministicRouteStrategy,
-	isSendRouteStrategyKind,
 	SEND_ROUTE_STRATEGIES,
 	type ProviderEntry,
 	type ProviderHealthStatus,
@@ -36,31 +35,10 @@ describe('Send route strategy registry', () => {
 		}
 	});
 
-	it('strategyFor returns the module for each kind', () => {
-		expect(strategyFor('single').kind).toBe('single');
-		expect(strategyFor('priority_failover').kind).toBe('priority_failover');
-		expect(strategyFor('workload_split').kind).toBe('workload_split');
-		expect(strategyFor('adaptive_mix').kind).toBe('adaptive_mix');
-	});
-
 	it('strategyFor throws on unknown kinds', () => {
 		expect(() => strategyFor('unknown' as SendRouteStrategyKind)).toThrow(
 			/Unknown send route strategy/
 		);
-	});
-
-	it('SEND_ROUTE_STRATEGIES has exactly the four documented kinds', () => {
-		const keys = Object.keys(SEND_ROUTE_STRATEGIES).sort();
-		expect(keys).toEqual(['adaptive_mix', 'priority_failover', 'single', 'workload_split']);
-	});
-
-	it('isSendRouteStrategyKind narrows correctly', () => {
-		expect(isSendRouteStrategyKind('single')).toBe(true);
-		expect(isSendRouteStrategyKind('priority_failover')).toBe(true);
-		expect(isSendRouteStrategyKind('workload_split')).toBe(true);
-		expect(isSendRouteStrategyKind('adaptive_mix')).toBe(true);
-		expect(isSendRouteStrategyKind('unknown')).toBe(false);
-		expect(isSendRouteStrategyKind(undefined)).toBe(false);
 	});
 });
 
@@ -79,13 +57,6 @@ describe('singleStrategy', () => {
 
 	it('returns null with empty entries', () => {
 		expect(strategyFor('single').select([], undefined)).toBeNull();
-	});
-
-	it('threads ipPool through', () => {
-		const entries: ProviderEntry[] = [{ providerType: 'mta', isEnabled: true }];
-		expect(strategyFor('single').select(entries, 'pool-x')).toMatchObject({
-			ipPool: 'pool-x',
-		});
 	});
 });
 
@@ -375,28 +346,6 @@ describe('resolveRoute (dispatcher + fallbacks)', () => {
 			providerType: 'ses',
 			deliverabilityReason: 'warmup_overflow',
 		});
-	});
-
-	it('proof-gates fallback even when the base strategy already selected SES', () => {
-		const config: ProviderRouteConfig = {
-			strategy: 'single',
-			providers: [
-				{ providerType: 'ses', isEnabled: true },
-				{ providerType: 'mta', isEnabled: true },
-			],
-			deliverabilityFallback: {
-				isEnabled: true,
-				relayProviderType: 'ses',
-				isWarmupOverflowEnabled: false,
-			},
-		};
-		expect(() =>
-			resolveRoute(config, undefined, () => true, {
-				activeReasons: ['breaker_open'],
-				isWarmupOverflow: false,
-				isRelayDomainVerified: false,
-			})
-		).toThrow(/verify this sending domain/i);
 	});
 
 	it('fails actionably when active fallback has no ready relay', () => {

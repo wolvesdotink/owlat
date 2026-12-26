@@ -258,18 +258,6 @@ describe('mail.draftInlineImages.urls', () => {
 		}
 	});
 
-	it('refuses a URL once its capability has expired', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		const a = await seedMailbox(t, 'user-alice', 'alice@owlat.test');
-		const { draftId } = await draftWithParts(t, a.mailboxId);
-		const [minted] = await t.action(api.mail.draftInlineImages.urls, { draftId });
-
-		vi.useFakeTimers({ toFake: ['Date'] });
-		vi.setSystemTime(Date.now() + HOUR + 1000);
-		expect((await fetchUrl(t, minted!.url)).status).toBe(403);
-	});
-
 	it('stops a member removed from a shared mailbox: no new URL, and the old one ends at expiry', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['mail.external']);

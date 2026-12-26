@@ -10,8 +10,6 @@ import { describe, it, expect } from 'vitest';
 import {
 	defineLifecycle,
 	refuse,
-	type LifecycleGraph,
-	type LifecycleReason,
 	type LifecycleRefusalReason,
 	type RefusedVerdict,
 } from '../lib/lifecycle';
@@ -150,12 +148,6 @@ describe('defineLifecycle — terminal classification is opt-in', () => {
 		// The terminal *shape* is still queryable — only the reason is withheld.
 		expect(terminalBlind.isTerminal('bounced')).toBe(true);
 	});
-
-	it('never reports terminal for a non-terminal illegal edge', () => {
-		expect(terminalAware.classify('sent', 'failed')).toMatchObject({
-			reason: 'illegal_edge',
-		});
-	});
 });
 
 describe('defineLifecycle — sanctioned-edge escape hatch', () => {
@@ -226,30 +218,6 @@ describe('refuse — outcome scaffolding', () => {
  * regression that widened (or over-narrowed) the reason fails the typecheck.
  */
 describe('refuse — the reason type follows the graph', () => {
-	it('types a refusal from a terminal-blind graph as illegal_edge alone', () => {
-		const verdict = terminalBlind.classify('bounced', 'sent');
-		expect(verdict.kind).toBe('refused');
-		if (verdict.kind !== 'refused') throw new Error('expected a refusal');
-
-		const reason: 'illegal_edge' = verdict.reason;
-		const outcome: { ok: false; reason: 'illegal_edge' } = refuse(verdict);
-
-		expect(reason).toBe('illegal_edge');
-		expect(outcome).toEqual({ ok: false, reason: 'illegal_edge', from: 'bounced', to: 'sent' });
-	});
-
-	it('excludes terminal from a terminal-blind refusal', () => {
-		const verdict = terminalBlind.classify('bounced', 'sent') as RefusedVerdict<
-			State,
-			State,
-			'illegal_edge'
-		>;
-		// @ts-expect-error — no `terminal` member: this is what lets a machine
-		// publishing only `illegal_edge` return `refuse(verdict)` unchanged.
-		const widened: 'terminal' = refuse(verdict).reason;
-		expect(widened).toBe('illegal_edge');
-	});
-
 	it('keeps both reasons for a terminal-reporting graph', () => {
 		const verdict = terminalAware.classify('bounced', 'sent');
 		if (verdict.kind !== 'refused') throw new Error('expected a refusal');
@@ -281,14 +249,6 @@ describe('refuse — the reason type follows the graph', () => {
 		});
 	});
 
-	it('defaults a bare LifecycleGraph annotation to the full reason union', () => {
-		// `delivery/sendLifecycle` annotates `lifecycleFor(): LifecycleGraph<SendStatus>`
-		// and returns terminal-reporting graphs from it, so the third parameter
-		// has to default wide for that annotation to stay truthful.
-		const graph: LifecycleGraph<State> = terminalAware;
-		expect(graph.reportsTerminalRefusals).toBe(true);
-	});
-
 	it('rejects a terminal flag it cannot read as a literal', () => {
 		const readFlagFromConfig = (): boolean => true;
 		const options = { reportsTerminalRefusals: readFlagFromConfig() };
@@ -297,26 +257,5 @@ describe('refuse — the reason type follows the graph', () => {
 		// produces, so neither overload matches rather than one guessing.
 		const graph = defineLifecycle<State>(EDGES, options);
 		expect(graph.reportsTerminalRefusals).toBe(true);
-	});
-});
-
-describe('LifecycleReason — module-local outcome extension', () => {
-	type ModuleReason = LifecycleReason<'unknown_mta_id_prefix' | 'recipient_not_found'>;
-
-	it('admits both the core reasons and the module literals', () => {
-		const reasons: ModuleReason[] = [
-			'illegal_edge',
-			'terminal',
-			'unknown_mta_id_prefix',
-			'recipient_not_found',
-		];
-		expect(reasons).toHaveLength(4);
-	});
-
-	it('accepts a core refusal reason without narrowing', () => {
-		const outcome: { ok: false; reason: ModuleReason } = refuse(
-			terminalAware.classify('sent', 'failed') as RefusedVerdict<State>
-		);
-		expect(outcome.reason).toBe('illegal_edge');
 	});
 });

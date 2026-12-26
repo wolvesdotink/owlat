@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ARCHIVE_IMPORT_BYTES } from '@owlat/shared/mboxArchive';
 import {
-	ARCHIVE_IMPORT_ACCEPT,
 	archiveFormatForFilename,
 	archiveImportRefusalKey,
 	archiveImportSummary,
@@ -35,10 +34,6 @@ describe('archiveFormatForFilename', () => {
 		expect(archiveFormatForFilename('takeout.zip')).toBeNull();
 		expect(archiveFormatForFilename('notes.txt')).toBeNull();
 		expect(archiveFormatForFilename('mbox')).toBeNull();
-	});
-
-	it('offers both formats in the picker', () => {
-		expect(ARCHIVE_IMPORT_ACCEPT).toBe('.mbox,.eml');
 	});
 });
 

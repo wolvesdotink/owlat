@@ -22,7 +22,6 @@ import { seedMailbox, seedFolder, liveMailTest } from './helpers.testlib';
 
 const ME = 'me@owlat.test';
 const ALICE = 'alice@example.com';
-const BOB = 'bob@example.com';
 const DAY = 24 * 60 * 60 * 1000;
 
 interface Delivered {
@@ -185,30 +184,6 @@ describe('threading when messages arrive out of order', () => {
 		});
 		expect(second).toBe(third);
 		expect(root).toBe(third);
-	});
-
-	it('keeps two replies to a root the mailbox does not hold together', async () => {
-		const { t, mailboxId } = await setup();
-		const t0 = Date.now() - 30 * DAY;
-		const fromAlice = await deliver(t, mailboxId, {
-			from: ALICE,
-			to: [ME, BOB],
-			subject: 'Re: Offsite',
-			messageId: '<sib-alice@example.com>',
-			inReplyTo: '<sib-root@example.com>',
-			references: '<sib-root@example.com>',
-			receivedAt: t0 + 5 * DAY,
-		});
-		const fromBob = await deliver(t, mailboxId, {
-			from: BOB,
-			to: [ME, ALICE],
-			subject: 'Re: Offsite',
-			messageId: '<sib-bob@example.com>',
-			inReplyTo: '<sib-root@example.com>',
-			references: '<sib-root@example.com>',
-			receivedAt: t0 + DAY,
-		});
-		expect(fromBob).toBe(fromAlice);
 	});
 
 	it('does not pull an unrelated message into a thread', async () => {

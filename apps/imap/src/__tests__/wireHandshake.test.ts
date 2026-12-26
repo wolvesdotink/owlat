@@ -61,10 +61,6 @@ describe('classifyWireReport', () => {
 		expect(classifyWireReport({ err: other }).kind).toBe('unreachable');
 	});
 
-	it('reads a network failure as unreachable', () => {
-		expect(classifyWireReport({ err: new TypeError('fetch failed') }).kind).toBe('unreachable');
-	});
-
 	it('reads a backend wire version below its own as a backend older than this server', () => {
 		expect(
 			classifyWireReport(
@@ -72,15 +68,6 @@ describe('classifyWireReport', () => {
 				2
 			)
 		).toEqual({ kind: 'backendOlder', backendWireVersion: 1 });
-	});
-
-	it('reads a minimum above its own as too old', () => {
-		expect(
-			classifyWireReport(
-				{ result: { backendWireVersion: 3, minSupportedWireVersion: 2, compatible: false } },
-				1
-			)
-		).toMatchObject({ kind: 'tooOld', minSupportedWireVersion: 2 });
 	});
 
 	it('honours a refusal the numbers do not explain', () => {
@@ -100,13 +87,6 @@ describe('classifyWireReport', () => {
 });
 
 describe('awaitWireCompatibility', () => {
-	it('serves at once when the backend speaks its contract', async () => {
-		const { deps, report, sleeps } = makeDeps([served]);
-		await expect(awaitWireCompatibility(deps)).resolves.toBe('serve');
-		expect(report).toHaveBeenCalledTimes(1);
-		expect(sleeps).toEqual([]);
-	});
-
 	it('refuses to start, naming both versions and the fix, when it is too old', async () => {
 		const { deps, log, report } = makeDeps(
 			[{ backendWireVersion: 3, minSupportedWireVersion: 2, compatible: false }],

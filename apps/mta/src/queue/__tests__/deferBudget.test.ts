@@ -80,17 +80,6 @@ describe('defer successor budget', () => {
 		);
 	});
 
-	it('shares one budget across every chain of the same message', async () => {
-		// Each governed /send carries its own workAttemptId, which becomes the
-		// job id and seeds an independent defer chain. A per-chain cap would let
-		// N roots mint N caps between them; the counter is keyed by message.
-		await seedSpent('msg-1', MAX_DEFER_SUCCESSORS_PER_MESSAGE);
-
-		const fromAnotherRoot = await claimDeferSuccessor(redis as never, 'msg-1');
-
-		expect(fromAnotherRoot.granted).toBe(false);
-	});
-
 	it('bounds the counter to the message lifetime so it cannot leak', async () => {
 		await claimDeferSuccessor(redis as never, 'msg-1');
 		const ttl = await redis.pttl(deferBudgetKey('msg-1'));

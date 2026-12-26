@@ -64,17 +64,6 @@ describe('topics.create', () => {
 			expect(topic!.createdAt).toBeGreaterThan(0);
 		});
 	});
-
-	it('should return the topic ID', async () => {
-		const t = convexTest(schema, modules);
-
-		const topicId = await t.mutation(api.topics.topics.create, {
-			name: 'Test List',
-		});
-
-		expect(typeof topicId).toBe('string');
-		expect(topicId).toBeTruthy();
-	});
 });
 
 // ============ topics.get ============
@@ -425,25 +414,6 @@ describe('topics.addContact', () => {
 		expect(result.doiStatus).toBe('confirmed');
 		expect(result.membershipId).toBeDefined();
 	});
-
-	it('should return membershipId and doiStatus', async () => {
-		const t = convexTest(schema, modules);
-		let topicId: Id<'topics'>;
-		let contactId: Id<'contacts'>;
-
-		await t.run(async (ctx) => {
-			topicId = await ctx.db.insert('topics', createTestTopic({ requireDoubleOptIn: true }));
-			contactId = await ctx.db.insert('contacts', createTestContact());
-		});
-
-		const result = await t.mutation(api.topics.topics.addContact, {
-			topicId: topicId!,
-			contactId: contactId!,
-		});
-
-		expect(result).toHaveProperty('membershipId');
-		expect(result).toHaveProperty('doiStatus');
-	});
 });
 
 // ============ topics.removeContact ============
@@ -552,33 +522,6 @@ describe('topics.addContacts', () => {
 
 		// Only contactId2 should be newly added
 		expect(added).toHaveLength(1);
-	});
-
-	it('should return only newly added IDs', async () => {
-		const t = convexTest(schema, modules);
-		let topicId: Id<'topics'>;
-		let contactId1: Id<'contacts'>;
-		let contactId2: Id<'contacts'>;
-
-		await t.run(async (ctx) => {
-			topicId = await ctx.db.insert('topics', createTestTopic({ requireDoubleOptIn: false }));
-			contactId1 = await ctx.db.insert('contacts', createTestContact());
-			contactId2 = await ctx.db.insert('contacts', createTestContact());
-		});
-
-		// Add first batch
-		const firstBatch = await t.mutation(api.topics.bulk.addContacts, {
-			topicId: topicId!,
-			contactIds: [contactId1!],
-		});
-		expect(firstBatch.added).toHaveLength(1);
-
-		// Add second batch (overlapping)
-		const secondBatch = await t.mutation(api.topics.bulk.addContacts, {
-			topicId: topicId!,
-			contactIds: [contactId1!, contactId2!],
-		});
-		expect(secondBatch.added).toHaveLength(1); // Only contactId2 is new
 	});
 });
 

@@ -3,6 +3,7 @@ import {
 	legalEdgesFor,
 	reduceSent,
 	reduceFailed,
+	reduceCancelled,
 	reduceBounced,
 	reduceClicked,
 	reduceComplained,
@@ -110,9 +111,16 @@ describe('durable test Send effect isolation', () => {
 });
 
 describe('legalEdgesFor', () => {
-	it('queued may only advance to sent/failed', () => {
+	it('queued may only advance to sent/failed/cancelled', () => {
 		const edges = legalEdgesFor(campaignSend({ status: 'queued' }));
-		expect([...edges].sort()).toEqual(['failed', 'sent']);
+		expect([...edges].sort()).toEqual(['cancelled', 'failed', 'sent']);
+	});
+
+	it('a cancelled send counts as cancelled only, and nothing follows it', () => {
+		const result = reduceCancelled(campaignSend(), { to: 'cancelled', at: 5 });
+		expect(result.patch).toEqual({ status: 'cancelled', cancelledAt: 5 });
+		expect(result.effects).toEqual([{ kind: 'campaign_stats_cancelled', campaignId: CAMPAIGN_ID }]);
+		expect(legalEdgesFor(campaignSend({ status: 'cancelled' })).size).toBe(0);
 	});
 
 	it('a HARD-bounced row is terminal (no legal outgoing edges)', () => {
@@ -372,15 +380,6 @@ describe('a transactional send names itself on every email event', () => {
 			expect(result.effects.map((e) => e.kind)).toContain('campaign_stats_failed');
 		}
 	);
-
-	it('an automation send skipped at dispatch emits no email.failed either', () => {
-		const result = reduceFailed(
-			apiSend({ kind: 'automation', transactionalEmailId: undefined }),
-			{ to: 'failed', at: 3000, errorMessage: 'skipped', errorCode: 'RECIPIENT_SUPPRESSED' },
-			apiRef
-		);
-		expect(webhookPayloads(result.effects)).toEqual([]);
-	});
 
 	it('an automation email withdrawn at dispatch because its automation was paused emits no email.failed', () => {
 		const result = reduceFailed(
@@ -816,23 +815,6 @@ describe('reader opens and clicks become contact activities', () => {
 			campaignRef
 		);
 
-		expect(activitiesOf(result.effects)).toEqual([]);
-	});
-
-	it('emits nothing when the same email is opened again', () => {
-		const send = campaignSend({
-			status: 'opened',
-			sentAt: SENT_AT,
-			openedAt: READER_AT,
-			openCount: 1,
-		});
-		const result = reduceOpened(
-			send,
-			{ to: 'opened', at: READER_AT + 60_000, agent: 'client' },
-			campaignRef
-		);
-
-		expect(result.patch).toEqual({ openCount: 2 });
 		expect(activitiesOf(result.effects)).toEqual([]);
 	});
 

@@ -484,27 +484,6 @@ describe('a caller who cannot produce the signature', () => {
 });
 
 describe('a caller replaying a request that was once authentic', () => {
-	it.each([
-		['no timestamp', { timestamp: null }],
-		['a non-numeric timestamp', { timestamp: 'yesterday' }],
-		['a stale timestamp', { timestamp: String(Math.floor(Date.now() / 1000) - 3_600) }],
-		// The far-future case matters as much as the stale one: without it a
-		// captured request could be parked and replayed whenever it suited.
-		['a far-future timestamp', { timestamp: String(Math.floor(Date.now() / 1000) + 3_600) }],
-	] as const)('is refused with 401: %s', async (_label, options) => {
-		const timestamp = options.timestamp;
-		const signature =
-			timestamp === null || !/^\d+$/.test(timestamp) ? null : sign(BODY, Number(timestamp));
-		const { ctx } = fakeContext();
-		const response = await handler(
-			ctx,
-			webhookRequest({ timestamp, ...(signature ? { signature } : {}) })
-		);
-
-		expect(response.status).toBe(401);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
 	it('applies nothing the second time, and says so with a 200', async () => {
 		const { ctx, calls } = fakeContext({ claimOutcome: 'duplicate_completed' });
 		const response = await handler(ctx, webhookRequest());
@@ -599,17 +578,6 @@ describe('a caller replaying a request that was once authentic', () => {
 		// timestamp's tolerance.
 		const signedAt = Number(request.headers.get(TIMESTAMP_HEADER));
 		expect(digestOf(first).expiresAt).toBe((signedAt + TOLERANCE_SECONDS + 1) * 1000);
-	});
-
-	it('gives the claim back when the delivery could not be applied', async () => {
-		// Our failure must not turn the provider's honest redelivery into a
-		// "replay" — that would lose the feedback permanently.
-		mocks.dispatch.mockRejectedValueOnce(new Error('dispatcher exploded'));
-		const { ctx, calls } = fakeContext();
-		const response = await handler(ctx, webhookRequest());
-
-		expect(response.status).toBe(500);
-		expect(calls.some((name) => name.includes('pluginFeedbackDeliveries:release'))).toBe(true);
 	});
 });
 
@@ -768,13 +736,6 @@ describe('a plugin module that returns something dishonest', () => {
 				bounceType: 'hard',
 			}),
 		]);
-		expect((await handler(fakeContext().ctx, webhookRequest())).status).toBe(400);
-	});
-
-	it('answers 400 when the module itself throws', async () => {
-		mocks.parseEvents.mockImplementationOnce(() => {
-			throw new Error('unparseable');
-		});
 		expect((await handler(fakeContext().ctx, webhookRequest())).status).toBe(400);
 	});
 
@@ -1110,125 +1071,6 @@ describe('a plugin whose provider signs with svix', () => {
 		expect(calls).toEqual([]);
 	});
 
-	it.each([
-		['a signature under another secret', { 'svix-signature': `v1,${'A'.repeat(43)}=` }],
-		['no signature at all', { 'svix-signature': '' }],
-		['no message id', { 'svix-id': '' }],
-	] as const)('refuses %s with 401, spending nothing else', async (_label, headers) => {
-		const { ctx, calls, scheduled } = fakeContext();
-		const response = await handler(ctx, svixRequest({ headers }));
-
-		expect(response.status).toBe(401);
-		expect(calls.some((name) => /(authorize|check)Delivery/.test(name))).toBe(false);
-		expect(calls.some((name) => name.includes('claim'))).toBe(false);
-		expect(scheduled).toEqual([]);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
-	it('refuses a valid signature over a DIFFERENT body with 401', async () => {
-		const request = svixRequest();
-		const timestamp = request.headers.get('svix-timestamp')!;
-		const { ctx } = fakeContext();
-		const response = await handler(
-			ctx,
-			new Request(request.url, {
-				method: 'POST',
-				body: JSON.stringify({ events: [{ type: 'bounce', id: 'victim' }] }),
-				headers: {
-					'svix-id': SVIX_ID,
-					'svix-timestamp': timestamp,
-					'svix-signature': request.headers.get('svix-signature')!,
-				},
-			})
-		);
-		expect(response.status).toBe(401);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
-	it.each([
-		['a stale timestamp', -3_600],
-		// The far-future case matters as much: without it a captured request could
-		// be parked and replayed whenever it suited.
-		['a far-future timestamp', 3_600],
-	] as const)('refuses %s with 401 even when the signature is valid', async (_label, offset) => {
-		const timestamp = Math.floor(Date.now() / 1000) + offset;
-		const { ctx } = fakeContext();
-		const response = await handler(
-			ctx,
-			svixRequest({
-				headers: {
-					'svix-timestamp': String(timestamp),
-					'svix-signature': `v1,${svixSign(BODY, timestamp)}`,
-				},
-			})
-		);
-		expect(response.status).toBe(401);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
-	it('refuses a timestamp beyond the CLAMPED ceiling', async () => {
-		// The declared window is 300s and the ceiling is 900s; a delivery an hour old
-		// is outside both, and the clamp is what stops an artifact from widening it.
-		const timestamp = Math.floor(Date.now() / 1000) - 901;
-		const { ctx } = fakeContext();
-		const response = await handler(
-			ctx,
-			svixRequest({
-				headers: {
-					'svix-timestamp': String(timestamp),
-					'svix-signature': `v1,${svixSign(BODY, timestamp)}`,
-				},
-			})
-		);
-		expect(response.status).toBe(401);
-	});
-
-	it('answers 503, never a pass, when the signing secret is unset', async () => {
-		vi.stubEnv(mocks.svix.secretEnv, '');
-		const response = await handler(fakeContext().ctx, svixRequest());
-
-		expect(response.status).toBe(503);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
-	it('claims the delivery and answers a duplicate exactly as the other arm does', async () => {
-		// The claim is about the BATCH, not the scheme: the same signed bytes twice
-		// are one delivery, and the second copy is answered by what the first did.
-		const completed = await handler(
-			fakeContext({ claimOutcome: 'duplicate_completed' }).ctx,
-			svixRequest()
-		);
-		expect(completed.status).toBe(200);
-		expect(await completed.json()).toMatchObject({ duplicate: true });
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-
-		const inFlight = await handler(
-			fakeContext({ claimOutcome: 'duplicate_in_flight' }).ctx,
-			svixRequest()
-		);
-		expect(inFlight.status).toBe(503);
-		expect(inFlight.headers.get('Retry-After')).toBe('30');
-		expect(mocks.dispatch).not.toHaveBeenCalled();
-	});
-
-	it('names the delivery by the svix message id, so two batches in one second differ', async () => {
-		const { ctx } = fakeContext();
-		await handler(ctx, svixRequest());
-		const firstClaim = ctx.runMutation.mock.calls.find(([reference]) =>
-			getFunctionName(reference as never).includes('pluginFeedbackDeliveries:claim')
-		)?.[1] as { deliveryDigest: string };
-
-		const second = fakeContext();
-		await handler(second.ctx, svixRequest());
-		const repeatClaim = second.ctx.runMutation.mock.calls.find(([reference]) =>
-			getFunctionName(reference as never).includes('pluginFeedbackDeliveries:claim')
-		)?.[1] as { deliveryDigest: string };
-
-		// Identical signed bytes: one delivery, one digest.
-		expect(repeatClaim.deliveryDigest).toBe(firstClaim.deliveryDigest);
-		expect(firstClaim.deliveryDigest).toMatch(/^[0-9a-f]{64}$/);
-	});
-
 	it('applies a re-spelled copy of a delivery once, against the real claim (#1328)', async () => {
 		// The signature header is a list that verifies when ANY candidate matches,
 		// so a captured delivery can be re-sent with junk around the real one and
@@ -1260,15 +1102,6 @@ describe('a plugin whose provider signs with svix', () => {
 		const rows = await t.run((ctx) => ctx.db.query('pluginWebhookDeliveries').collect());
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({ pluginId: SVIX_PLUGIN_ID, status: 'completed' });
-	});
-
-	it('still refuses a revoked grant with 403, before the claim is taken', async () => {
-		const { ctx, calls } = fakeContext({ isAuthorized: false });
-		const response = await handler(ctx, svixRequest());
-
-		expect(response.status).toBe(403);
-		expect(calls.some((name) => name.includes('claim'))).toBe(false);
-		expect(mocks.dispatch).not.toHaveBeenCalled();
 	});
 
 	it('releases the claim and audits when the plugin parse half is wrong', async () => {

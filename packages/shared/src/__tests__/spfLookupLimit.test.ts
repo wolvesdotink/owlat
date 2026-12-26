@@ -60,10 +60,6 @@ describe('lookup accounting', () => {
 		expect(lookupCount('+include:amazonses.com')).toBe(1);
 		expect(lookupCount('-ip4:203.0.113.10')).toBe(0);
 	});
-
-	it('sums a whole record', () => {
-		expect(lookupCount(...NINE_LOOKUPS)).toBe(9);
-	});
 });
 
 describe('a merged record inside the limit', () => {

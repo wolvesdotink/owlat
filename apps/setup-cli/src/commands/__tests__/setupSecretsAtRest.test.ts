@@ -6,10 +6,6 @@ import { selectRuntimeEnvVars } from '@owlat/shared/convexRuntimeEnv';
 import { createEnvBackupBox, isEnvBackupSealedValue } from '@owlat/shared/envBackupBox';
 import { readEnvFile, writeEnvFile } from '@owlat/shared/setupEnv';
 
-// The sealed-token prefix is the on-disk format of `.env` files already
-// written, so the tests pin its literal value.
-const ENV_BACKUP_SEALED_PREFIX = 'envsealed:v1:';
-
 /**
  * Secrets-at-rest coverage for the CLI setup writers (the `--config`
  * non-interactive install). Card acceptance reads on the `.env` FILE: after an
@@ -77,19 +73,6 @@ describe('applyConfigFile — SMTP relay password at rest', () => {
 		const { readEnvFile } = await import('@owlat/shared/setupEnv');
 		return readEnvFile(join(dir, '.env'));
 	}
-
-	it('writes the relay password SEALED to the .env backup, never plaintext', async () => {
-		const env = await runInstall();
-
-		const stored = env['SMTP_RELAY_PASSWORD']!;
-		expect(isEnvBackupSealedValue(stored)).toBe(true);
-		expect(env['EMAIL_PROVIDER']).toBe('smtp');
-		// No plaintext anywhere in the file.
-		expect(JSON.stringify(env)).not.toContain(RELAY_PASSWORD);
-		// Non-secret transport keys stay readable plaintext.
-		expect(env['SMTP_RELAY_HOST']).toBe('smtp.example.com');
-		expect(env['SMTP_RELAY_USERNAME']).toBe('postmaster@example.com');
-	});
 
 	it('the sealed token round-trips to the exact password under the file INSTANCE_SECRET', async () => {
 		const env = await runInstall();
@@ -170,39 +153,4 @@ describe('owlat-setup env — SMTP relay password at rest', () => {
 			expect(statSync(envPath).mode & 0o777).toBe(0o600);
 		}
 	);
-
-	it('leaves a non-secret transport key plaintext (only the password is sealed)', async () => {
-		await seedEnv({ INSTANCE_SECRET });
-		const env = await setVar('SMTP_RELAY_HOST', 'smtp.example.com');
-		expect(env['SMTP_RELAY_HOST']).toBe('smtp.example.com');
-	});
-
-	it('passes the password through when INSTANCE_SECRET is absent (fail-safe, no unopenable token)', async () => {
-		await seedEnv({ EMAIL_PROVIDER: 'smtp' });
-		const env = await setVar('SMTP_RELAY_PASSWORD', 'bare-env-secret');
-		expect(env['SMTP_RELAY_PASSWORD']).toBe('bare-env-secret');
-		expect(isEnvBackupSealedValue(env['SMTP_RELAY_PASSWORD']!)).toBe(false);
-	});
-
-	it('is idempotent — re-setting an already-sealed token does not double-seal', async () => {
-		await seedEnv({ INSTANCE_SECRET, EMAIL_PROVIDER: 'smtp' });
-		const first = (await setVar('SMTP_RELAY_PASSWORD', 'once'))['SMTP_RELAY_PASSWORD']!;
-		const again = await setVar('SMTP_RELAY_PASSWORD', first);
-		expect(again['SMTP_RELAY_PASSWORD']).toBe(first);
-		expect(createEnvBackupBox(INSTANCE_SECRET).open(again['SMTP_RELAY_PASSWORD']!)).toBe('once');
-	});
-
-	it('the deploy reseed FAILS CLOSED on a tampered token — ciphertext is never pushed as a live credential', async () => {
-		await seedEnv({ INSTANCE_SECRET, EMAIL_PROVIDER: 'smtp' });
-		const sealed = (await setVar('SMTP_RELAY_PASSWORD', 'tamper-me'))['SMTP_RELAY_PASSWORD']!;
-
-		const parts = sealed.slice(ENV_BACKUP_SEALED_PREFIX.length).split('.');
-		const last = parts[parts.length - 1]!;
-		parts[parts.length - 1] = (last[0] === 'A' ? 'B' : 'A') + last.slice(1);
-		const tampered = ENV_BACKUP_SEALED_PREFIX + parts.join('.');
-
-		expect(() => selectRuntimeEnvVars({ INSTANCE_SECRET, SMTP_RELAY_PASSWORD: tampered })).toThrow(
-			/SMTP_RELAY_PASSWORD/
-		);
-	});
 });

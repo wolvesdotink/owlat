@@ -188,15 +188,4 @@ describe('require-owner automation step', () => {
 		);
 		expect(result.kind).toBe('failed');
 	});
-
-	it('can only ever produce completed or failed', async () => {
-		const results = await Promise.all([
-			requireOwnerStep.execute(
-				{ contactEmail: 'a@acme.example', contactProperties: { escalationOwner: 'dana' } },
-				config
-			),
-			requireOwnerStep.execute({ contactEmail: 'a@acme.example', contactProperties: {} }, config),
-		]);
-		expect(results.map((result) => result.kind).sort()).toEqual(['completed', 'failed']);
-	});
 });

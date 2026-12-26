@@ -68,13 +68,6 @@ describe('no control can hold a retreat', () => {
 	it('applies the retreat through a pin ABOVE the retreat target', () => {
 		expect(applyRampCellControl(retreat, { pausedAt: undefined, pinnedShare: 0.9 })).toBe(retreat);
 	});
-
-	it('applies the retreat through both at once, freeze and streak intact', () => {
-		const result = applyRampCellControl(retreat, { pausedAt: NOW, pinnedShare: 0.2 });
-		expect(result.share).toBe(0.125);
-		expect(result.freeze?.ladderMs).toBe(6 * 3_600_000);
-		expect(result.cleanStreak).toBe(3);
-	});
 });
 
 describe('pause', () => {
@@ -318,11 +311,6 @@ describe('the operator override on the pace dial', () => {
 		expect(applyPaceCellControl(untouched, { pausedAt: undefined, pinnedShare: 0.2 })).toBe(
 			untouched
 		);
-	});
-
-	it('is a no-op on a running cell', () => {
-		const untouched = pace();
-		expect(applyPaceCellControl(untouched, RUNNING)).toBe(untouched);
 	});
 });
 

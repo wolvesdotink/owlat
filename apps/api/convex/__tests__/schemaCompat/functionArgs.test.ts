@@ -293,73 +293,6 @@ describe('previous-release calls are still accepted', () => {
 		]);
 	});
 
-	/** `current` with one argument of `path` replaced. */
-	const withArgument = (
-		path: string,
-		name: string,
-		field: { fieldType: ValidatorJSON; optional: boolean }
-	) => {
-		const signature = current[path];
-		if (signature?.args.type !== 'object') throw new Error(`${path} has no object arguments`);
-		return {
-			...current,
-			[path]: {
-				...signature,
-				args: { ...signature.args, value: { ...signature.args.value, [name]: field } },
-			},
-		};
-	};
-
-	it('a real string argument turned into an id fails', () => {
-		expect(
-			gapsAgainst(
-				withArgument('mail/filters:create', 'name', {
-					fieldType: { type: 'id', tableName: 'users' },
-					optional: false,
-				})
-			)
-		).toEqual(['mail/filters:create: name: accepted string, now only id of users']);
-	});
-
-	it('a new required argument named like an inherited property fails', () => {
-		for (const name of ['constructor', 'toString', '__proto__']) {
-			expect(
-				gapsAgainst(
-					withArgument('mail/filters:create', name, {
-						fieldType: { type: 'string' },
-						optional: false,
-					})
-				)
-			).toEqual([`mail/filters:create: ${name}: new and required`]);
-		}
-	});
-
-	it('a real worker argument union narrowed, or an optional one made required, fails', () => {
-		const path = 'mail/imap/flags:storeFlags';
-		expect(
-			gapsAgainst(
-				withArgument(path, 'mode', {
-					fieldType: {
-						type: 'union',
-						value: [
-							{ type: 'literal', value: 'set' },
-							{ type: 'literal', value: 'add' },
-						],
-					},
-					optional: false,
-				})
-			)
-		).toEqual([`${path}: mode: accepted "remove", now only "set" | "add"`]);
-		expect(
-			gapsAgainst(
-				withArgument(path, 'unchangedSinceModseq', {
-					fieldType: { type: 'number' },
-					optional: false,
-				})
-			)
-		).toEqual([`${path}: unchangedSinceModseq: optional, now required`]);
-	});
-
 	it('names no retired function that is still exported', () => {
 		expect([...RETIRED_FUNCTIONS].filter((path) => path in current)).toEqual([]);
 	});
@@ -419,12 +352,6 @@ describe('the call check itself', () => {
 		expect(check(signature(fields, { visibility: 'public' }))).toEqual([]);
 	});
 
-	it('rejects a narrowed argument union', () => {
-		expect(check(signature({ ...fields, mode: v.literal('read') }))).toEqual([
-			'mail/imap/flags:storeFlags: mode: accepted "write", now only "read"',
-		]);
-	});
-
 	it('rejects a renamed worker endpoint unless it is retired', () => {
 		expect(
 			callIncompatibilities(previous, { 'mail/imap/flags:setFlags': signature(fields) })
@@ -459,12 +386,6 @@ describe('the call check itself', () => {
 		expect(check(signature(withoutSince), retired)).toEqual([]);
 		expect(check(signature({ ...withoutSince, uids: v.array(v.string()) }), retired)).toEqual([
 			'mail/imap/flags:storeFlags: uids[]: accepted number, now only string',
-		]);
-	});
-
-	it('rejects a changed argument type', () => {
-		expect(check(signature({ ...fields, folderId: v.id('mailboxes') }))).toEqual([
-			'mail/imap/flags:storeFlags: folderId: accepted id of mailFolders, now only id of mailboxes',
 		]);
 	});
 

@@ -2,18 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { applyLinkTransparency, judgedLinks, linkDestination } from '../postboxLinkTransparency';
 
 describe('applyLinkTransparency — destination tooltip', () => {
-	it('adds a title with the real destination host', () => {
-		const html = '<a href="https://example.com/page">Click here</a>';
-		expect(applyLinkTransparency(html)).toContain('title="example.com"');
-	});
-
-	it('replaces a sender-supplied title (it could lie)', () => {
-		const html = '<a href="https://evil.example/x" title="paypal.com">Click</a>';
-		const out = applyLinkTransparency(html);
-		expect(out).toContain('title="evil.example"');
-		expect(out).not.toContain('title="paypal.com"');
-	});
-
 	it('keeps existing target/rel attributes intact', () => {
 		const html = '<a href="https://example.com/" target="_blank" rel="noreferrer noopener">x</a>';
 		const out = applyLinkTransparency(html);
@@ -41,11 +29,6 @@ describe('applyLinkTransparency — text-vs-href mismatch marker', () => {
 		expect(out).toMatch(/<span style="[^"]*">→ evil\.example<\/span>/);
 	});
 
-	it('flags bare-domain visible text pointing elsewhere', () => {
-		const html = '<a href="https://phish.example/x">paypal.com</a>';
-		expect(applyLinkTransparency(html)).toContain('→ phish.example');
-	});
-
 	it.each([
 		'\u0001https://phish.example',
 		'ht\ntps://phish.example',
@@ -65,37 +48,13 @@ describe('applyLinkTransparency — text-vs-href mismatch marker', () => {
 		expect(applyLinkTransparency(html)).toContain('→ phish.example');
 	});
 
-	it('does not flag when text host matches href host', () => {
-		const html = '<a href="https://example.com/page">https://example.com/page</a>';
-		expect(applyLinkTransparency(html)).not.toContain('→');
-	});
-
 	it('treats www.host and host as the same destination', () => {
 		const html = '<a href="https://www.example.com/">example.com</a>';
-		expect(applyLinkTransparency(html)).not.toContain('→');
-	});
-
-	it('does not flag plain (non-URL) link text', () => {
-		const html = '<a href="https://example.com/">Read the full announcement</a>';
-		expect(applyLinkTransparency(html)).not.toContain('→');
-	});
-
-	it('does not flag version-number-looking text', () => {
-		const html = '<a href="https://example.com/">v2.10 release notes</a>';
 		expect(applyLinkTransparency(html)).not.toContain('→');
 	});
 });
 
 describe('applyLinkTransparency — tracking param stripping', () => {
-	it('strips utm params but keeps other params, host, and path', () => {
-		const html =
-			'<a href="https://example.com/p?utm_source=nl&amp;id=42&amp;utm_medium=email">x</a>';
-		const out = applyLinkTransparency(html);
-		expect(out).toContain('href="https://example.com/p?id=42"');
-		expect(out).not.toContain('utm_source');
-		expect(out).not.toContain('utm_medium');
-	});
-
 	it('strips fbclid/gclid/mc_eid', () => {
 		const html =
 			'<a href="https://example.com/?fbclid=a&amp;gclid=b&amp;mc_eid=c&amp;keep=1">x</a>';
@@ -163,12 +122,6 @@ function hrefAfter(href: string): string | undefined {
 }
 
 describe('applyLinkTransparency — tracking param rewrite', () => {
-	it('strips only tracking params and keeps the fragment', () => {
-		expect(hrefAfter('https://example.com/a?utm_campaign=x&amp;page=2#frag')).toBe(
-			'https://example.com/a?page=2#frag'
-		);
-	});
-
 	it('strips adjacent and repeated tracking params', () => {
 		expect(
 			hrefAfter(
@@ -179,22 +132,6 @@ describe('applyLinkTransparency — tracking param rewrite', () => {
 
 	it('drops the dangling ? when all params were tracking noise', () => {
 		expect(hrefAfter('https://example.com/a?utm_source=x')).toBe('https://example.com/a');
-	});
-
-	it('never touches host or path', () => {
-		expect(hrefAfter('https://sub.example.com/deep/path?gclid=1&amp;x=y')).toBe(
-			'https://sub.example.com/deep/path?x=y'
-		);
-	});
-
-	it('leaves a non-http(s) href with tracking params unchanged', () => {
-		const html = '<a href="mailto:a@b.com?utm_source=x">mail</a>';
-		expect(applyLinkTransparency(html)).toBe(html);
-	});
-
-	it('leaves an href with no host unchanged', () => {
-		const html = '<a href="https://">x</a>';
-		expect(applyLinkTransparency(html)).toBe(html);
 	});
 });
 

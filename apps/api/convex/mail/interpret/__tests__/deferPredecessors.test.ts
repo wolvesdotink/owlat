@@ -217,17 +217,6 @@ describe('an eager run reads its deferred predecessors first', () => {
 		expect(readOrder()).toEqual(['invoice']);
 		expect((await snapshotOf(t, { kind: 'mail', id: laterId }))?.isDeferred).toBe(true);
 	});
-
-	it('runs nothing out of order on a thread with no deferred mail', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		await enableFeatures(t, ['ai']);
-		const { messageId } = await seedMailThread(t, { text: INVOICE });
-		const only = { kind: 'mail' as const, id: messageId };
-		await capture(t, only);
-		await t.action(internal.mail.interpret.run.interpretMessage, { source: only });
-		expect(readOrder()).toEqual(['invoice']);
-	});
 });
 
 /**

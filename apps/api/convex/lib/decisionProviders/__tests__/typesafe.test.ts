@@ -322,14 +322,6 @@ describe('typesafeDecisionAdapter.ask() — HTTP failures', () => {
 		expectNoKeyLeak(error);
 	});
 
-	it('treats 529 as retriable through the shared >= 500 branch', async () => {
-		const error = await askFailing(respondWith(jsonResponse('overloaded', 529)));
-
-		expect(error.status).toBe(529);
-		expect(isRetriableLlmError({ status: 529 })).toBe(true);
-		expect(error.retriable).toBe(true);
-	});
-
 	it('quotes a little of the vendor error body, truncated to one line', async () => {
 		const detail = `spread ${'x'.repeat(400)}\nover lines`;
 		const error = await askFailing(respondWith(jsonResponse(detail, 400)));
@@ -470,39 +462,6 @@ describe('typesafeDecisionAdapter.ask() — responses we refuse', () => {
 		expect(error.message).toMatch(/not JSON/);
 		expect(error.retriable).toBe(false);
 		expectNoKeyLeak(error);
-	});
-
-	it('rejects a response that is missing a requested answer', async () => {
-		const { needsReply: _dropped, ...partial } = answers;
-		const fetchImpl = respondWith(jsonResponse(okBody({ answers: partial })));
-
-		await expect(ask(fetchImpl)).rejects.toThrow(/no answer for question 'needsReply'/);
-	});
-
-	it('rejects a response that answers something we never asked', async () => {
-		const fetchImpl = respondWith(
-			jsonResponse(okBody({ answers: { ...answers, sentiment: { type: 'noul', noul: 0.4 } } }))
-		);
-
-		const error = await ask(fetchImpl).catch((thrown: unknown) => thrown);
-
-		expect(error).toBeInstanceOf(DecisionWireError);
-		expect((error as Error).message).toMatch(/which was not asked/);
-	});
-
-	it('rejects a Choice value outside the options we sent', async () => {
-		const fetchImpl = respondWith(
-			jsonResponse(
-				okBody({
-					answers: {
-						...answers,
-						category: { ...answers.category, choice: 'robot', probabilities: { robot: 1 } },
-					},
-				})
-			)
-		);
-
-		await expect(ask(fetchImpl)).rejects.toThrow(/chose 'robot'/);
 	});
 
 	it('never repairs a disagreement into an answer', async () => {

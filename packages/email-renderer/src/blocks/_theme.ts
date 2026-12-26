@@ -1,7 +1,20 @@
-import type { EditorBlock } from '@owlat/shared';
+import type { CommonBlockProperties, EditorBlock, ImageBlockContent } from '@owlat/shared';
 import type { RenderContext } from '../types';
 import { withEmailColors } from '../helpers/emailColors';
 import { moduleFor } from './_registry';
+
+/** What a block shows in dark mode only. A light-only email has no rules that would use it. */
+const DARK_FIELDS = [
+	'darkBackgroundColor',
+	'darkTextColor',
+	'darkSrc',
+] as const satisfies readonly (keyof CommonBlockProperties | keyof ImageBlockContent)[];
+
+const withoutDarkFields = (content: Record<string, unknown>): Record<string, unknown> => {
+	const light = { ...content };
+	for (const field of DARK_FIELDS) delete light[field];
+	return light;
+};
 
 /**
  * Apply theme defaults to a block's content before rendering. Root blocks and
@@ -50,5 +63,6 @@ export const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): Edit
 		content = merged;
 	}
 
+	if (ctx.isLightOnly) content = withoutDarkFields(content);
 	return { ...block, content: withEmailColors(content) } as unknown as EditorBlock;
 };

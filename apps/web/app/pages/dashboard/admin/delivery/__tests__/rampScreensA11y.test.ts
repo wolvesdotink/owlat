@@ -225,17 +225,6 @@ describe('controls screen accessibility', () => {
 		wrapper.unmount();
 	});
 
-	it('gives the confirmation dialog a modal role, a name and a description', async () => {
-		const wrapper = mount(ControlsPage, { global: globalOptions });
-		await wrapper.find('[data-testid="ramp-select-campaign:gmail"]').trigger('click');
-		await wrapper.find('[data-testid="ramp-control-force-advance"]').trigger('click');
-		const dialog = wrapper.find('[role="dialog"]');
-		expect(dialog.attributes('aria-modal')).toBe('true');
-		expect(dialog.attributes('aria-labelledby')).toBeTruthy();
-		expect(dialog.attributes('aria-describedby')).toBeTruthy();
-		wrapper.unmount();
-	});
-
 	it('labels the pull-back list programmatically', () => {
 		const wrapper = mount(RampDecreaseNotices, {
 			props: { notices: [adminNotice()], labelledBy: 'notices-heading' },

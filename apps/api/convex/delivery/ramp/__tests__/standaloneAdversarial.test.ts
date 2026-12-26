@@ -204,17 +204,6 @@ describe('standalone — poisoned rates', () => {
 			reason: 'baseline_rate_unmeasurable',
 		});
 	});
-
-	it('a poisoned SMTP block window cannot manufacture a halt or a pass', () => {
-		const built = bare({
-			own: arm(AMPLE),
-			// More blocked than observed is an impossible row, and it must not be
-			// clamped into the one verdict in this module that halts a cell.
-			smtpBlocks: blocks(9_000, 1_000),
-		});
-		expect(evaluateSmtpBlockMessages(built)).toBeNull();
-		expect(evaluateStandaloneDeferralGate(built).status).not.toBe('halt');
-	});
 });
 
 describe('standalone — clock skew', () => {

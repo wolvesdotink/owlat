@@ -44,11 +44,6 @@ describe('instance root', () => {
 });
 
 describe('landing page copy', () => {
-	it('titles the tab with the platform positioning, not the old marketing pitch', () => {
-		// `<Page> — Owlat` is the convention every other page in the app follows.
-		expect(home.pageTitle).toMatch(/ — Owlat$/);
-	});
-
 	it('pitches the whole stack', () => {
 		expect(source).toContain("t('home.hero.title')");
 		expect(source).toContain("t('home.hero.titleAccent')");

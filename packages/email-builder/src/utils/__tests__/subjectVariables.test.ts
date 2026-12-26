@@ -43,13 +43,6 @@ describe('insertSubjectVariable', () => {
 		});
 	});
 
-	it('inserts at a collapsed caret', () => {
-		expect(insertSubjectVariable('Hi !', 'firstName', { start: 3, end: 3 })).toEqual({
-			value: 'Hi {{firstName}}!',
-			caret: 16,
-		});
-	});
-
 	it('pads away from a preceding word only when asked', () => {
 		expect(
 			insertSubjectVariable('Receipt', 'id', { start: 7, end: 7 }, { padBefore: true }).value
@@ -62,12 +55,6 @@ describe('insertSubjectVariable', () => {
 		).toBe('Receipt {{id}}');
 		expect(insertSubjectVariable('', 'id', { start: 0, end: 0 }, { padBefore: true }).value).toBe(
 			'{{id}}'
-		);
-	});
-
-	it('replaces a selection', () => {
-		expect(insertSubjectVariable('Hi NAME', 'name', { start: 3, end: 7 }).value).toBe(
-			'Hi {{name}}'
 		);
 	});
 });

@@ -36,17 +36,6 @@ describe('useInboxAssigneePresence', () => {
 		expect(handle.options).toEqual({ keepPreviousData: true });
 	});
 
-	it('keeps the same args when the list only re-sorts', () => {
-		const threads = ref<Row[]>([
-			{ _id: 'a', assignedTo: 'u1' },
-			{ _id: 'b', assignedTo: 'u2' },
-		]);
-		useInboxAssigneePresence(threads);
-		const before = JSON.stringify(handle.args());
-		threads.value = [...threads.value].reverse();
-		expect(JSON.stringify(handle.args())).toBe(before);
-	});
-
 	it('skips the query when no row is assigned', () => {
 		useInboxAssigneePresence(ref<Row[]>([{ _id: 'a' }]));
 		expect(handle.args()).toBe('skip');

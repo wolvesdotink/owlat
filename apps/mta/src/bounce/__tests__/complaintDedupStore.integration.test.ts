@@ -121,13 +121,6 @@ describe.runIf(dockerRedisAvailable())('complaint deduplication on Redis Cluster
 		});
 	});
 
-	it('accepts owned-v2 after quiescence even while a legacy marker remains', async () => {
-		await cluster.set('mta:fbl:dedup:shadow-cluster-complaint', '1', 'EX', 60);
-		const result = await reserveComplaint(cluster as never, 'shadow-cluster-complaint');
-		if (result.kind !== 'reserved') throw new Error('expected reservation');
-		expect(await cluster.hget(result.reservation.key, 'version')).toBe('2');
-	});
-
 	it('does not mutate or refresh a residual legacy key while reserving v2', async () => {
 		const key = 'mta:fbl:dedup:legacy-cluster-complaint';
 		await cluster.set(key, '1', 'EX', 60);

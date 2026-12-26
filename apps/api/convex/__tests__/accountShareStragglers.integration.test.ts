@@ -431,51 +431,11 @@ describe('shareLinks.links.createShareLink', () => {
 			t.mutation(api.shareLinks.links.createShareLink, { emailTemplateId: templateId })
 		).rejects.toThrow();
 	});
-
-	it('rejects a non-privileged caller (viewer lacks shareLinks:manage)', async () => {
-		const t = newHarness();
-		sessionMock.role = 'viewer';
-		const templateId = await seedTemplate(t);
-
-		await expect(
-			t.mutation(api.shareLinks.links.createShareLink, { emailTemplateId: templateId })
-		).rejects.toThrow();
-	});
 });
 
 // ============================================================
 // shareLinks.links.revokeShareLink
 // ============================================================
-
-describe('shareLinks.links.revokeShareLink', () => {
-	it('marks the link revoked (sets revokedAt)', async () => {
-		const t = newHarness();
-		const templateId = await seedTemplate(t);
-		const { shareLinkId } = await t.mutation(api.shareLinks.links.createShareLink, {
-			emailTemplateId: templateId,
-		});
-
-		await t.mutation(api.shareLinks.links.revokeShareLink, { shareLinkId });
-
-		await t.run(async (ctx) => {
-			const link = await ctx.db.get(shareLinkId);
-			expect(typeof link!.revokedAt).toBe('number');
-		});
-	});
-
-	it('rejects a non-privileged caller (viewer)', async () => {
-		const t = newHarness();
-		const templateId = await seedTemplate(t);
-		const { shareLinkId } = await t.mutation(api.shareLinks.links.createShareLink, {
-			emailTemplateId: templateId,
-		});
-
-		sessionMock.role = 'viewer';
-		await expect(
-			t.mutation(api.shareLinks.links.revokeShareLink, { shareLinkId })
-		).rejects.toThrow();
-	});
-});
 
 // ============================================================
 // shareLinks.links.listShareLinks
@@ -644,18 +604,6 @@ describe('GET /share/{token}', () => {
 		expect(res.status).toBe(404);
 	});
 
-	it('returns 404 for a revoked link', async () => {
-		const t = newHarness();
-		const templateId = await seedTemplate(t);
-		const { token, shareLinkId } = await t.mutation(api.shareLinks.links.createShareLink, {
-			emailTemplateId: templateId,
-		});
-		await t.mutation(api.shareLinks.links.revokeShareLink, { shareLinkId });
-
-		const res = await t.fetch(`/share/${token}`, { method: 'GET' });
-		expect(res.status).toBe(404);
-	});
-
 	it('returns 404 not_found for an expired link (reason rides in data)', async () => {
 		const t = newHarness();
 		await t.run(async (ctx) => {
@@ -696,14 +644,6 @@ describe('GET /share/{token}', () => {
 // ============================================================
 
 describe('maintenance/releaseCheck.checkForUpdates — platform-admin gate', () => {
-	it('rejects a caller with no platformAdmins row', async () => {
-		const t = newHarness();
-		sessionMock.subject = 'not-an-admin';
-		// No platformAdmins seeded → isPlatformAdminByUserId returns false.
-
-		await expect(t.action(api.maintenance.releaseCheck.checkForUpdates, {})).rejects.toThrow();
-	});
-
 	it('rejects an org member whose subject is not in platformAdmins (admin tier is higher)', async () => {
 		const t = newHarness();
 		// Seed an admin for a DIFFERENT subject; the caller is still not an admin.

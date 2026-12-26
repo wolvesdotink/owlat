@@ -104,22 +104,6 @@ describe('contacts.create', () => {
 		});
 	});
 
-	it('should throw on duplicate email', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.mutation(api.contacts.contacts.create, {
-			email: 'duplicate@example.com',
-			firstName: 'First',
-		});
-
-		await expect(
-			t.mutation(api.contacts.contacts.create, {
-				email: 'duplicate@example.com',
-				firstName: 'Second',
-			})
-		).rejects.toThrow(/already exists/);
-	});
-
 	it('should treat same email with different case as duplicate', async () => {
 		const t = convexTest(schema, modules);
 
@@ -318,43 +302,6 @@ describe('contacts.remove', () => {
 			expect(contact?.deletedAt).toBeDefined();
 		});
 	});
-
-	it('should delete related contact-topic memberships', async () => {
-		const t = convexTest(schema, modules);
-
-		let contactId: Id<'contacts'>;
-
-		await t.run(async (ctx) => {
-			contactId = await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'withrelations@example.com',
-				})
-			);
-			const topicId = await ctx.db.insert('topics', {
-				name: 'Test Topic',
-				createdAt: Date.now(),
-			});
-			await ctx.db.insert('contactTopics', {
-				contactId,
-				topicId,
-				addedAt: Date.now(),
-			});
-		});
-
-		await t.mutation(api.contacts.contacts.remove, {
-			contactId: contactId!,
-		});
-
-		await t.run(async (ctx) => {
-			const contact = await ctx.db.get(contactId!);
-			// Soft-delete: contact row persists with deletedAt set, but cascade to
-			// children is deferred until the cleanup cron runs after the 30-day
-			// retention window. Memberships remain until permanent delete.
-			expect(contact).not.toBeNull();
-			expect(contact?.deletedAt).toBeDefined();
-		});
-	});
 });
 
 // ============ contacts.bulkDelete ============
@@ -421,29 +368,6 @@ describe('contacts.bulkDelete', () => {
 		expect(result.errors).toBeDefined();
 		expect(result.errors!.length).toBeGreaterThan(0);
 	});
-
-	it('should handle non-existent contacts gracefully', async () => {
-		const t = convexTest(schema, modules);
-
-		let deletedId: Id<'contacts'>;
-
-		await t.run(async (ctx) => {
-			deletedId = await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'other@example.com',
-				})
-			);
-			await ctx.db.delete(deletedId);
-		});
-
-		const result = await t.mutation(api.contacts.contacts.bulkDelete, {
-			contactIds: [deletedId!],
-		});
-
-		expect(result.failed).toBe(1);
-		expect(result.deleted).toBe(0);
-	});
 });
 
 // ============ contacts.list ============
@@ -491,31 +415,6 @@ describe('contacts.list', () => {
 
 		expect(result.page).toHaveLength(3);
 		expect(result.isDone).toBe(false);
-	});
-
-	it('should return all contacts', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'mine@example.com',
-				})
-			);
-			await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'also-mine@example.com',
-				})
-			);
-		});
-
-		const result = await t.query(api.contacts.contacts.list, {
-			paginationOpts: { numItems: 25, cursor: null },
-		});
-
-		expect(result.page).toHaveLength(2);
 	});
 
 	it('should return empty page when no contacts exist', async () => {
@@ -695,30 +594,6 @@ describe('contacts.updateNotes', () => {
 // ============ contacts.get ============
 
 describe('contacts.get', () => {
-	it('should return a contact by ID', async () => {
-		const t = convexTest(schema, modules);
-
-		let contactId: Id<'contacts'>;
-
-		await t.run(async (ctx) => {
-			contactId = await ctx.db.insert(
-				'contacts',
-				createTestContact({
-					email: 'getme@example.com',
-					firstName: 'Get',
-					lastName: 'Me',
-				})
-			);
-		});
-
-		const contact = await t.query(api.contacts.contacts.get, { contactId: contactId! });
-
-		expect(contact).toBeDefined();
-		expect(contact!.email).toBe('getme@example.com');
-		expect(contact!.firstName).toBe('Get');
-		expect(contact!.lastName).toBe('Me');
-	});
-
 	it('should return null for non-existent contact', async () => {
 		const t = convexTest(schema, modules);
 

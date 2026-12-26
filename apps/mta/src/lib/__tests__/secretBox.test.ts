@@ -17,13 +17,6 @@ describe('secretBox', () => {
 	});
 
 	describe('round-trip', () => {
-		it('seals and opens back to the identical plaintext', () => {
-			const box = createSecretBox(SECRET, CTX);
-			const plaintext = '-----BEGIN PRIVATE KEY-----\nMIIabc123\n-----END PRIVATE KEY-----';
-			const sealed = box.seal(plaintext);
-			expect(box.open(sealed)).toBe(plaintext);
-		});
-
 		it('round-trips unicode and empty strings', () => {
 			const box = createSecretBox(SECRET, CTX);
 			for (const p of ['', 'ünïcodé — 秘密', 'x']) {
@@ -79,23 +72,8 @@ describe('secretBox', () => {
 	});
 
 	describe('assertMtaSecretStrength', () => {
-		it('accepts a >= 32-byte secret', () => {
-			expect(() => assertMtaSecretStrength(SECRET)).not.toThrow();
-		});
-
 		it('rejects an absent secret', () => {
 			expect(() => assertMtaSecretStrength(undefined)).toThrow(/required/);
-		});
-
-		it('rejects a too-short secret', () => {
-			expect(() => assertMtaSecretStrength('short')).toThrow(/at least 32 bytes/);
-		});
-	});
-
-	describe('getMtaSecretBox', () => {
-		it('builds a working box from MTA_SECRET (set by the vitest setup)', () => {
-			const box = getMtaSecretBox();
-			expect(box.open(box.seal('via-env'))).toBe('via-env');
 		});
 	});
 

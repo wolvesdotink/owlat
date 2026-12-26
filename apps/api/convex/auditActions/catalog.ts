@@ -39,6 +39,7 @@ export const AUDIT_ACTION_LITERALS = [
 	action('campaign.flagged_for_review'),
 	action('campaign.review_approved'),
 	action('campaign.review_rejected'),
+	action('campaign.send_cancelled'),
 	action('campaign.send_paused'),
 	action('campaign.send_resumed'),
 	// AB test — sibling lifecycle, transitions fire from

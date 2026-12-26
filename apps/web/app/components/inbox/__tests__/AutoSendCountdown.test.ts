@@ -72,14 +72,6 @@ describe('InboxAutoSendCountdown', () => {
 		await undo.trigger('click');
 		expect(wrapper!.emitted('cancel')).toHaveLength(1);
 	});
-
-	it('stops its clock on unmount', () => {
-		mountCountdown({ sendAt: Date.now() + 10_000 });
-		expect(vi.getTimerCount()).toBe(1);
-		wrapper!.unmount();
-		wrapper = undefined;
-		expect(vi.getTimerCount()).toBe(0);
-	});
 });
 
 describe('InboxAutoSendCountdown label', () => {

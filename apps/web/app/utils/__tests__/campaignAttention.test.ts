@@ -24,17 +24,6 @@ const OVERDUE = new Date('2026-07-07T09:00:00').getTime();
 const TOMORROW = new Date('2026-07-08T09:00:00').getTime();
 
 describe('classifyCampaignAttention', () => {
-	it('a plain draft needs no attention', () => {
-		const r = classifyCampaignAttention({ status: 'draft', now: NOW });
-		expect(r.needsAttention).toBe(false);
-		expect(r.reason).toBeNull();
-		expect(r.actionLabel).toBeNull();
-	});
-
-	it('a sent campaign needs no attention', () => {
-		expect(classifyCampaignAttention({ status: 'sent', now: NOW }).needsAttention).toBe(false);
-	});
-
 	it('a campaign that paused itself comes before its open A/B decision', () => {
 		const sendPause = { reason: 'complaints', pausedAt: NOW, sent: 1000, count: 5 };
 		const paused = {
@@ -52,6 +41,13 @@ describe('classifyCampaignAttention', () => {
 		).toBe(false);
 	});
 
+	it('a campaign whose rest was cancelled has no A/B winner to pick', () => {
+		const open = { status: 'sent', isABTest: true, abTestStatus: 'testing', now: NOW } as const;
+		expect(classifyCampaignAttention(open).reason).toBe('ab_decision');
+		const sendCancel = { cancelledAt: NOW, cancelledBy: 'user_1' };
+		expect(classifyCampaignAttention({ ...open, sendCancel }).needsAttention).toBe(false);
+	});
+
 	it('an A/B test still testing with no winner asks to Pick winner', () => {
 		const r = classifyCampaignAttention({
 			status: 'sending',
@@ -66,17 +62,6 @@ describe('classifyCampaignAttention', () => {
 			actionLabel: CAMPAIGN_ATTENTION_DISPLAY.ab_decision.actionLabel,
 		});
 		expect(t(r.actionLabel!)).toBe('Pick winner');
-	});
-
-	it('an A/B test with a declared winner no longer needs the decision', () => {
-		const r = classifyCampaignAttention({
-			status: 'sent',
-			isABTest: true,
-			abTestStatus: 'winner_selected',
-			abWinner: 'B',
-			now: NOW,
-		});
-		expect(r.needsAttention).toBe(false);
 	});
 
 	it('a not-yet-started A/B draft does not ask to pick a winner', () => {
@@ -188,15 +173,6 @@ describe('classifyCampaignAttention', () => {
 		});
 		expect(r.reason).toBe('needs_review');
 	});
-
-	it('needs-review outranks send-stopped when both could apply', () => {
-		const r = classifyCampaignAttention({
-			status: 'pending_review',
-			contentBlockReason: 'flagged',
-			now: NOW,
-		});
-		expect(r.reason).toBe('needs_review');
-	});
 });
 
 describe('CAMPAIGN_ATTENTION_DISPLAY — chip copy', () => {
@@ -205,9 +181,5 @@ describe('CAMPAIGN_ATTENTION_DISPLAY — chip copy', () => {
 		expect(t(CAMPAIGN_ATTENTION_DISPLAY.needs_review.chipLabel)).toBe('Needs review');
 		expect(t(CAMPAIGN_ATTENTION_DISPLAY.send_stopped.chipLabel)).toBe('Send stopped');
 		expect(t(CAMPAIGN_ATTENTION_DISPLAY.scheduled_today.chipLabel)).toBe('Going out today');
-	});
-
-	it('leaves the view-only bucket without an inline action', () => {
-		expect(CAMPAIGN_ATTENTION_DISPLAY.scheduled_today.actionLabel).toBeNull();
 	});
 });

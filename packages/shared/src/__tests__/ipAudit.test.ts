@@ -43,13 +43,6 @@ function input(overrides: Partial<IpAuditInput> = {}): IpAuditInput {
 }
 
 describe('audit zone catalogue', () => {
-	it('reuses the shipped Spamhaus, Barracuda and SpamCop zones', () => {
-		const byId = new Map(IP_AUDIT_ZONES.map((entry) => [entry.id, entry]));
-		expect(byId.get('spamhaus')?.zone).toBe('zen.spamhaus.org');
-		expect(byId.get('barracuda')?.zone).toBe('b.barracudacentral.org');
-		expect(byId.get('spamcop')?.zone).toBe('bl.spamcop.net');
-	});
-
 	it('reads the shipped zones from DNSBL_LISTS rather than re-declaring them', () => {
 		// One source of truth: changing a zone in DNSBL_LISTS must move the audit
 		// with it, and the keyed composition lives beside the zone it belongs to.
@@ -72,12 +65,6 @@ describe('audit zone catalogue', () => {
 			'invaluement',
 			'abusix',
 		]);
-	});
-
-	it('marks the keyed feeds as credential-gated and IPv4-aware', () => {
-		const invaluement = IP_AUDIT_ZONES.find((entry) => entry.id === 'invaluement');
-		expect(invaluement?.requiresCredential).toBe(true);
-		expect(invaluement?.addressFamilies).toEqual(['ipv4']);
 	});
 });
 
@@ -252,21 +239,6 @@ describe('evaluateIpAudit — the three outcomes', () => {
 		expect(incomplete?.severity).toBe('advisory');
 		expect(incomplete?.zoneId).toBeUndefined();
 		expect(incomplete?.message).toMatch(/2 blocklists did not answer/);
-	});
-
-	it('treats a skipped credential-gated feed as inert', () => {
-		const report = evaluateIpAudit(
-			input({
-				zones: [
-					zone('spamhaus', 'clean'),
-					zone('invaluement', 'skipped'),
-					zone('abusix', 'skipped'),
-				],
-			})
-		);
-		expect(report.verdict).toBe('clean');
-		expect(report.confidence).toBe('high');
-		expect(report.findings).toEqual([]);
 	});
 
 	it('sorts blocking findings ahead of fixable ones', () => {

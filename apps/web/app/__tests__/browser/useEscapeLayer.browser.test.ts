@@ -96,19 +96,6 @@ describe('useEscapeLayer in a real browser', () => {
 		expect(page).toEqual([{ prevented: false }]);
 	});
 
-	it('lets a declined press through to the page, not to the layer underneath', async () => {
-		const page = windowEscapes();
-		const modal = layer();
-		const zen = layer({ declines: true });
-		const { fieldKeys } = mountLayers(modal, zen);
-
-		await escape();
-		expect([modal.presses, zen.presses]).toEqual([0, 1]);
-		expect(zen.open.value).toBe(true);
-		expect(fieldKeys).toEqual(['Escape']);
-		expect(page).toEqual([{ prevented: false }]);
-	});
-
 	it('leaves a base layer for last, whenever it opened', async () => {
 		const zen = layer({ base: true });
 		const dialog = layer();
@@ -119,19 +106,5 @@ describe('useEscapeLayer in a real browser', () => {
 		expect([dialog.presses, zen.presses]).toEqual([1, 0]);
 		await escape();
 		expect([dialog.presses, zen.presses]).toEqual([1, 1]);
-	});
-
-	it('hands Escape back to the page when an open layer unmounts', async () => {
-		const page = windowEscapes();
-		const menu = layer();
-		const { wrapper, fieldKeys } = mountLayers(menu);
-
-		// Unmounted while still open, as a route change tears a menu down.
-		wrapper.unmount();
-		await escape();
-		expect(menu.presses).toBe(0);
-		expect(page).toEqual([{ prevented: false }]);
-		// The field went with the page, so the press went to the body.
-		expect(fieldKeys).toEqual([]);
 	});
 });

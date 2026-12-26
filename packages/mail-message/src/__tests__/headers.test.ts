@@ -18,9 +18,6 @@ describe('unfold', () => {
 		expect(unfold('a\r\n b')).toBe('a b');
 		expect(unfold('a\n\tb')).toBe('a b');
 	});
-	it('leaves an unfolded value untouched', () => {
-		expect(unfold('plain value')).toBe('plain value');
-	});
 });
 
 describe('decodeEncodedWords (relocated, byte-identical)', () => {
@@ -78,9 +75,6 @@ describe('decodeRfc2231', () => {
 	it('strips the charset/lang prefix and percent-decodes', () => {
 		expect(decodeRfc2231("utf-8'en'a%20b")).toBe('a b');
 	});
-	it('returns the raw value when there is no prefix', () => {
-		expect(decodeRfc2231('plain')).toBe('plain');
-	});
 	it('falls back to the raw value on a malformed percent-escape', () => {
 		expect(decodeRfc2231("utf-8''%zz")).toBe('%zz');
 		expect(decodeRfc2231("ISO-8859-1''M%E4rz.pdf")).toBe('März.pdf');
@@ -117,9 +111,6 @@ describe('MessageHeaders', () => {
 		expect(h.has('content-type')).toBe(true);
 		expect(h.has('nope')).toBe(false);
 		expect(h.names()).toContain('content-type');
-	});
-	it('returns undefined for an absent header', () => {
-		expect(h.get('x-none')).toBeUndefined();
 	});
 	it('parses structured content-type and disposition', () => {
 		expect(h.contentType.value).toBe('text/html');

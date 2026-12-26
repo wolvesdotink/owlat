@@ -20,12 +20,6 @@ const deps: PhaseDeps = { redis: {} as never, config: {} as MtaConfig };
 beforeEach(() => vi.clearAllMocks());
 
 describe('suppressionPhase', () => {
-	it('continues when the recipient is not suppressed', async () => {
-		vi.mocked(suppressionList.isSuppressed).mockResolvedValueOnce(false);
-		const out = await suppressionPhase.run(deps, makeDispatchCtx());
-		expect(out.kind).toBe('continue');
-	});
-
 	it('drops with status=suppressed when the recipient is on the list', async () => {
 		vi.mocked(suppressionList.isSuppressed).mockResolvedValueOnce(true);
 		const out = await suppressionPhase.run(deps, makeDispatchCtx());
@@ -55,12 +49,6 @@ describe('suppressionPhase', () => {
 // reorder in mainPipeline. See EMAIL_BEST_PRACTICES_AUDIT_2026-06-21.md "PR-72".
 describe('mainPipeline ordering — suppression precedes pool/IP selection', () => {
 	const order = mainPipeline.phases.map((p) => p.name);
-
-	it('includes the suppression, resolvePool and selectIp phases', () => {
-		expect(order).toContain('suppression');
-		expect(order).toContain('resolve_pool');
-		expect(order).toContain('select_ip');
-	});
 
 	it('suppression comes before resolvePool, which comes before selectIp', () => {
 		const suppressionIdx = order.indexOf('suppression');

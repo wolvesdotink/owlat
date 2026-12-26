@@ -64,6 +64,7 @@ async function compare() {
 			blocks: parseSnapshotBlocks(snapshot.content),
 			subject: snapshot.subject,
 			previewText: snapshot.previewText ?? '',
+			isLightOnly: snapshot.isLightOnly ?? null,
 		};
 		after.value = {
 			label: t(`${KEY}.nowLabel`),
@@ -71,6 +72,7 @@ async function compare() {
 			blocks: parseSnapshotBlocks(template.content),
 			subject: template.subject,
 			previewText: template.previewText ?? '',
+			isLightOnly: template.isLightOnly ?? null,
 		};
 	} catch {
 		if (ticket !== request) return;

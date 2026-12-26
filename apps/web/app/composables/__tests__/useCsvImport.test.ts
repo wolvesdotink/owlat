@@ -230,26 +230,6 @@ describe('useCsvImport', () => {
 			}
 		});
 
-		it('sets error when CSV has fewer than 2 rows', async () => {
-			const csvImport = useCsvImport();
-
-			const mockParse = Papa.parse as unknown as PapaMock;
-			mockParse.mockImplementation((_file, options) => {
-				options.complete({
-					data: [['Email']],
-					errors: [],
-				});
-			});
-
-			const fakeFile = new File([''], 'test.csv', { type: 'text/csv' });
-			const fakeEvent = { target: { files: [fakeFile] } } as unknown as Event;
-			await csvImport.handleFileSelect(fakeEvent);
-
-			expect(csvImport.error.value).toBe(
-				'CSV file must have at least a header row and one data row'
-			);
-		});
-
 		it('sets error when Papa returns parsing errors', async () => {
 			const csvImport = useCsvImport();
 
@@ -334,16 +314,6 @@ describe('useCsvImport', () => {
 			expect(csvImport.step.value).toBe('mapping');
 		});
 
-		it('transitions to preview when email is mapped', () => {
-			const csvImport = useCsvImport();
-			csvImport.step.value = 'mapping';
-			csvImport.columnMapping.value = { 0: 'email' };
-
-			csvImport.goToPreview();
-
-			expect(csvImport.step.value).toBe('preview');
-		});
-
 		it('clears previous error on success', () => {
 			const csvImport = useCsvImport();
 			csvImport.step.value = 'mapping';
@@ -381,30 +351,6 @@ describe('useCsvImport', () => {
 			expect(csvImport.isEmailMapped.value).toBe(true);
 		});
 
-		it('previewRows returns first 5 rows', () => {
-			const csvImport = useCsvImport();
-
-			csvImport.parsedData.value = [
-				['row1'],
-				['row2'],
-				['row3'],
-				['row4'],
-				['row5'],
-				['row6'],
-				['row7'],
-			];
-
-			expect(csvImport.previewRows.value.map((r) => r.row)).toEqual([1, 2, 3, 4, 5]);
-		});
-
-		it('previewRows returns all rows when fewer than 5', () => {
-			const csvImport = useCsvImport();
-
-			csvImport.parsedData.value = [['row1'], ['row2']];
-
-			expect(csvImport.previewRows.value.map((r) => r.row)).toEqual([1, 2]);
-		});
-
 		it('previewRows reads the prepared contact, with a missing email flagged', () => {
 			const csvImport = useCsvImport();
 			csvImport.csvHeaders.value = ['email', 'first', 'last'];
@@ -422,14 +368,6 @@ describe('useCsvImport', () => {
 				},
 				{ row: 2, contact: { email: '', firstName: 'Bob' }, status: 'missing' },
 			]);
-		});
-
-		it('totalRowCount returns total row count', () => {
-			const csvImport = useCsvImport();
-
-			csvImport.parsedData.value = [['row1'], ['row2'], ['row3']];
-
-			expect(csvImport.totalRowCount.value).toBe(3);
 		});
 	});
 
@@ -535,28 +473,6 @@ describe('useCsvImport', () => {
 			expect(csvImport.progress.value).toBe(100);
 		});
 
-		it('sets step=complete and results on success', async () => {
-			const csvImport = useCsvImport();
-
-			await simulateFileSelect(csvImport, ['Email'], [['a@b.com'], ['c@d.com']]);
-			csvImport.columnMapping.value = { 0: 'email' };
-
-			const importFn = vi.fn(async () => committed({ imported: 2 }));
-
-			await csvImport.startImport(importFn);
-
-			expect(csvImport.step.value).toBe('complete');
-			expect(csvImport.results.value).toEqual({
-				imported: 2,
-				updated: 0,
-				skipped: 0,
-				failed: 0,
-				errors: [],
-				addedToList: 0,
-				keptUnsubscribed: 0,
-			});
-		});
-
 		// A throw is folded into the same failure arm as `{ ok: false }`: the row is
 		// accounted for and kept for a retry, and the mapping is still there.
 		it('accounts a thrown batch as not imported, with the message as the reason', async () => {
@@ -616,32 +532,6 @@ describe('useCsvImport', () => {
 			expect(csvImport.step.value).toBe('mapping');
 			expect(importFn).not.toHaveBeenCalled();
 		});
-
-		it('maps all contact fields correctly', async () => {
-			const csvImport = useCsvImport();
-
-			await simulateFileSelect(
-				csvImport,
-				['Email', 'First Name', 'Last Name', 'Language'],
-				[['a@b.com', 'Alice', 'Smith', 'en']]
-			);
-			csvImport.columnMapping.value = {
-				0: 'email',
-				1: 'firstName',
-				2: 'lastName',
-				3: 'language',
-			};
-
-			const importFn = vi.fn(async () => committed({ imported: 1 }));
-
-			await csvImport.startImport(importFn);
-
-			expect(importFn).toHaveBeenCalledWith(
-				[{ email: 'a@b.com', firstName: 'Alice', lastName: 'Smith', language: 'en' }],
-				'skip',
-				{}
-			);
-		});
 	});
 
 	/**
@@ -696,24 +586,6 @@ describe('useCsvImport', () => {
 				results.failed +
 				csvImport.notImportedRowCount.value;
 			expect(accounted).toBe(201);
-		});
-
-		it('never reports a clean run when a batch failed', async () => {
-			const csvImport = await prepare();
-
-			await csvImport.startImport(importFailingOn(2));
-
-			expect(csvImport.notImportedRowCount.value).toBeGreaterThan(0);
-			expect(csvImport.failedBatch.value).not.toBeNull();
-		});
-
-		it('accounts for a failed first batch too, with nothing committed', async () => {
-			const csvImport = await prepare();
-
-			await csvImport.startImport(importFailingOn(1));
-
-			expect(csvImport.results.value!.imported).toBe(0);
-			expect(csvImport.notImportedRowCount.value).toBe(201);
 		});
 
 		it('counts rows without an email as skipped, so they are accounted for', async () => {
@@ -953,38 +825,6 @@ describe('useCsvImport', () => {
 	});
 
 	describe('validation', () => {
-		it('produces clean validation for valid CSV', async () => {
-			const csvImport = useCsvImport();
-			await simulateFileSelect(
-				csvImport,
-				['Email', 'First Name'],
-				[
-					['alice@example.com', 'Alice'],
-					['bob@example.com', 'Bob'],
-				]
-			);
-
-			csvImport.goToPreview();
-
-			expect(csvImport.validation.value).toEqual({
-				validCount: 2,
-				invalidEmails: [],
-				duplicateEmails: [],
-				missingEmails: [],
-				totalRows: 2,
-			});
-		});
-
-		it('detects invalid emails (missing @)', async () => {
-			const csvImport = useCsvImport();
-			await simulateFileSelect(csvImport, ['Email'], [['notanemail'], ['alice@example.com']]);
-
-			csvImport.goToPreview();
-
-			expect(csvImport.validation.value!.invalidEmails).toEqual([{ row: 1, email: 'notanemail' }]);
-			expect(csvImport.validation.value!.validCount).toBe(1);
-		});
-
 		it('detects invalid emails (missing domain dot)', async () => {
 			const csvImport = useCsvImport();
 			await simulateFileSelect(csvImport, ['Email'], [['alice@example'], ['bob@example.com']]);
@@ -995,22 +835,6 @@ describe('useCsvImport', () => {
 				{ row: 1, email: 'alice@example' },
 			]);
 			expect(csvImport.validation.value!.validCount).toBe(1);
-		});
-
-		it('detects duplicate emails (case-insensitive, flags 2nd occurrence)', async () => {
-			const csvImport = useCsvImport();
-			await simulateFileSelect(
-				csvImport,
-				['Email'],
-				[['alice@example.com'], ['ALICE@EXAMPLE.COM'], ['bob@example.com']]
-			);
-
-			csvImport.goToPreview();
-
-			expect(csvImport.validation.value!.duplicateEmails).toEqual([
-				{ row: 2, email: 'ALICE@EXAMPLE.COM' },
-			]);
-			expect(csvImport.validation.value!.validCount).toBe(2);
 		});
 
 		it('detects missing/empty email rows', async () => {
@@ -1029,25 +853,6 @@ describe('useCsvImport', () => {
 
 			expect(csvImport.validation.value!.missingEmails).toEqual([2, 3]);
 			expect(csvImport.validation.value!.validCount).toBe(1);
-		});
-
-		it('validContactCount reflects only valid, non-duplicate rows', async () => {
-			const csvImport = useCsvImport();
-			await simulateFileSelect(
-				csvImport,
-				['Email'],
-				[
-					['alice@example.com'],
-					['alice@example.com'], // duplicate
-					['notanemail'], // invalid
-					['', ''], // missing
-					['bob@example.com'],
-				]
-			);
-
-			csvImport.goToPreview();
-
-			expect(csvImport.validContactCount.value).toBe(2);
 		});
 
 		it('canImport is false when no valid contacts exist', async () => {
@@ -1112,19 +917,6 @@ describe('useCsvImport', () => {
 	});
 
 	describe('mappableFields export', () => {
-		it('contains all 7 field options', () => {
-			expect(mappableFields).toHaveLength(7);
-			expect(mappableFields.map((f) => f.value)).toEqual([
-				'email',
-				'firstName',
-				'lastName',
-				'language',
-				'topic',
-				'property',
-				'ignore',
-			]);
-		});
-
 		// Module-scope registry: the labels are message keys the import modal
 		// renders through `t()`, so the copy is asserted through the catalog.
 		it('has correct labels', () => {

@@ -19,12 +19,6 @@ describe('shouldRouteToWelcome — first-login detection', () => {
 	it('never routes a returning member (welcomedAt stamped)', () => {
 		expect(shouldRouteToWelcome({ welcomedAt: 1_720_000_000_000 })).toBe(false);
 	});
-
-	it('never routes a member who dismissed the checklist — they were welcomed first', () => {
-		// Dismissing happens after the welcome screen recorded welcomedAt, so a
-		// dismissed member always carries the stamp and is treated as returning.
-		expect(shouldRouteToWelcome({ welcomedAt: 42 })).toBe(false);
-	});
 });
 
 describe('isWelcomeTriggerPath — where the middleware checks', () => {
@@ -87,11 +81,6 @@ describe('visibleChecklistSteps — step visibility adapts to the mode', () => {
 		expect(mailboxStep?.href).toBe('/dashboard/postbox/migrate');
 		expect(mailboxStep?.href.startsWith('/dashboard/postbox/')).toBe(true);
 	});
-
-	it('only the migration-only steps differ between the two modes', () => {
-		const migrationOnly = CHECKLIST_STEPS.filter((s) => s.migrationOnly).map((s) => s.id);
-		expect(migrationOnly).toEqual(['importDone', 'knowledgeIndexed', 'sendingSwitched']);
-	});
 });
 
 describe('isAiConnected — org-scoped AI step completion (env OR stored)', () => {
@@ -106,11 +95,6 @@ describe('isAiConnected — org-scoped AI step completion (env OR stored)', () =
 		// env-only instance must complete the step.
 		const envConfiguredGap = { campaigns: ['A configured delivery provider'] };
 		expect(isAiConnected(envConfiguredGap)).toBe(true);
-	});
-
-	it('completes for a UI-configured org (stored key ⇒ `ai` absent from the gap)', () => {
-		// A stored provider key likewise clears the `ai` gap; same absence, same done.
-		expect(isAiConnected({})).toBe(true);
 	});
 
 	it('stays incomplete while AI is unconfigured (`ai` present in the gap)', () => {

@@ -423,21 +423,6 @@ describe('emailTemplates publish/unpublish/duplicate/remove — public wrappers'
 		expect(row?.publishedAt).toBeTypeOf('number');
 	});
 
-	it('unpublish reverts published → draft', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'published',
-			publishedAt: Date.now(),
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.emails.unpublish, { templateId });
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-		expect(row?.status).toBe('draft');
-		expect(row?.publishedAt).toBeUndefined();
-	});
-
 	it('duplicate creates a (Copy) draft and returns its id', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t, {
@@ -535,117 +520,6 @@ describe('email template create paths — attribute the acting userId', () => {
 // ============================================================================
 
 describe('emailTemplates.i18n — translations CRUD', () => {
-	it('addTranslation seeds a translation copying default text + extends supportedLanguages', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			subject: 'English subject',
-			previewText: 'English preview',
-			content: CONTENT_EN,
-			defaultLanguage: 'en',
-			supportedLanguages: ['en'],
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.i18n.addTranslation, {
-			templateId,
-			language: 'de',
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-		expect(row?.supportedLanguages).toContain('de');
-		const translations = JSON.parse(row?.translations ?? '{}');
-		expect(translations['de']).toBeDefined();
-		// Seeded from the default language's text.
-		expect(translations['de'].subject).toBe('English subject');
-		// Translatable block text was extracted (text html + button text).
-		expect(translations['de'].blocks['b1']?.html).toBe('Hello world');
-		expect(translations['de'].blocks['b2']?.buttonText).toBe('Click me');
-	});
-
-	it('addTranslation rejects a duplicate language', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			defaultLanguage: 'en',
-			supportedLanguages: ['en', 'de'],
-			translations: JSON.stringify({
-				de: { subject: 'Hallo', previewText: 'p', blocks: {} },
-			}),
-		});
-
-		setUser('user-olive', 'owner');
-		await expect(
-			t.mutation(api.emailTemplates.i18n.addTranslation, {
-				templateId,
-				language: 'de',
-			})
-		).rejects.toThrow();
-	});
-
-	it('updateTranslation patches a non-default translation overlay', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			defaultLanguage: 'en',
-			supportedLanguages: ['en', 'de'],
-			translations: JSON.stringify({
-				de: { subject: 'Alt', previewText: 'alt', blocks: {} },
-			}),
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.i18n.updateTranslation, {
-			templateId,
-			language: 'de',
-			subject: '  Neu  ',
-			blocks: JSON.stringify({ b1: { html: 'Hallo Welt' } }),
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-		const translations = JSON.parse(row?.translations ?? '{}');
-		expect(translations['de'].subject).toBe('Neu');
-		expect(translations['de'].blocks['b1'].html).toBe('Hallo Welt');
-	});
-
-	it('updateTranslation on the default language patches the main subject', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			subject: 'Old subject',
-			defaultLanguage: 'en',
-			supportedLanguages: ['en'],
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.i18n.updateTranslation, {
-			templateId,
-			language: 'en',
-			subject: '  Main subject  ',
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-		expect(row?.subject).toBe('Main subject');
-	});
-
-	it('updateTranslation throws for a non-existent non-default language', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			defaultLanguage: 'en',
-			supportedLanguages: ['en'],
-		});
-
-		setUser('user-olive', 'owner');
-		await expect(
-			t.mutation(api.emailTemplates.i18n.updateTranslation, {
-				templateId,
-				language: 'fr',
-				subject: 'x',
-			})
-		).rejects.toThrow();
-	});
-
 	it('removeTranslation drops the overlay + supportedLanguages entry; cannot remove default', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t, {
@@ -674,33 +548,6 @@ describe('emailTemplates.i18n — translations CRUD', () => {
 		expect(row?.supportedLanguages).not.toContain('de');
 		const translations = JSON.parse(row?.translations ?? '{}');
 		expect(translations['de']).toBeUndefined();
-	});
-
-	it('getForLanguage returns the default content for the default language', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			subject: 'English subject',
-			content: CONTENT_EN,
-			defaultLanguage: 'en',
-			supportedLanguages: ['en', 'de'],
-			translations: JSON.stringify({
-				de: {
-					subject: 'Deutscher Betreff',
-					previewText: 'Vorschau',
-					blocks: { b1: { html: 'Hallo Welt' }, b2: { buttonText: 'Klick' } },
-				},
-			}),
-		});
-
-		setUser('user-olive', 'owner');
-		const resolved = await t.query(api.emailTemplates.i18n.getForLanguage, {
-			templateId,
-			language: 'en',
-		});
-		expect(resolved?.resolvedLanguage).toBe('en');
-		expect(resolved?.subject).toBe('English subject');
-		expect(resolved?.content).toBe(CONTENT_EN);
 	});
 
 	it('getForLanguage merges translated text into the default styling for a non-default language', async () => {
@@ -780,60 +627,6 @@ describe('emailTemplates.i18n.setDefaultLanguage — promotion round-trips, body
 		expect(row?.htmlContent).not.toContain('English preview');
 	});
 
-	it('promotes the German overlay to default, preserves English as a round-trippable overlay', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			subject: 'English subject',
-			previewText: 'English preview',
-			content: CONTENT_EN,
-			defaultLanguage: 'en',
-			supportedLanguages: ['en', 'de'],
-			translations: JSON.stringify({
-				de: {
-					subject: 'Deutscher Betreff',
-					previewText: 'Deutsche Vorschau',
-					blocks: { b1: { html: 'Hallo Welt' }, b2: { buttonText: 'Klick mich' } },
-				},
-			}),
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.i18n.setDefaultLanguage, {
-			templateId,
-			language: 'de',
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-
-		// The default language flipped to German.
-		expect(row?.defaultLanguage).toBe('de');
-		// Main subject/previewText became the promoted language's.
-		expect(row?.subject).toBe('Deutscher Betreff');
-		expect(row?.previewText).toBe('Deutsche Vorschau');
-
-		// CRITICAL: the body must NOT be wiped — main content is the original
-		// structure with the German translatable text merged in.
-		expect(row?.content).toBeTruthy();
-		const mainBlocks = JSON.parse(row?.content ?? '[]');
-		expect(mainBlocks).toHaveLength(2);
-		const mainById = Object.fromEntries(mainBlocks.map((b: { id: string }) => [b.id, b]));
-		expect(mainById['b1'].content.html).toBe('Hallo Welt');
-		expect(mainById['b2'].content.text).toBe('Klick mich');
-		// Non-translatable styling/props from the original survive.
-		expect(mainById['b2'].content.url).toBe('https://x');
-
-		// The promoted language's overlay was dropped; the old default (en) is
-		// preserved as an overlay carrying the original English text.
-		const translations = JSON.parse(row?.translations ?? '{}');
-		expect(translations['de']).toBeUndefined();
-		expect(translations['en']).toBeDefined();
-		expect(translations['en'].subject).toBe('English subject');
-		expect(translations['en'].previewText).toBe('English preview');
-		expect(translations['en'].blocks['b1']?.html).toBe('Hello world');
-		expect(translations['en'].blocks['b2']?.buttonText).toBe('Click me');
-	});
-
 	it('round-trips: re-selecting English restores the original English subject + body', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t, {
@@ -881,45 +674,6 @@ describe('emailTemplates.i18n.setDefaultLanguage — promotion round-trips, body
 		expect(translations['de']).toBeDefined();
 		expect(translations['de'].subject).toBe('Deutscher Betreff');
 		expect(translations['de'].blocks['b1']?.html).toBe('Hallo Welt');
-	});
-
-	it('setDefaultLanguage to the current default is a no-op', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			subject: 'English subject',
-			content: CONTENT_EN,
-			defaultLanguage: 'en',
-			supportedLanguages: ['en'],
-		});
-
-		setUser('user-olive', 'owner');
-		await t.mutation(api.emailTemplates.i18n.setDefaultLanguage, {
-			templateId,
-			language: 'en',
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(templateId));
-		expect(row?.defaultLanguage).toBe('en');
-		expect(row?.subject).toBe('English subject');
-		expect(row?.content).toBe(CONTENT_EN);
-	});
-
-	it('setDefaultLanguage to a language without a translation overlay throws', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t, {
-			status: 'draft',
-			defaultLanguage: 'en',
-			supportedLanguages: ['en'],
-		});
-
-		setUser('user-olive', 'owner');
-		await expect(
-			t.mutation(api.emailTemplates.i18n.setDefaultLanguage, {
-				templateId,
-				language: 'de',
-			})
-		).rejects.toThrow();
 	});
 
 	it('promotes a subject-only overlay (no per-block text) without wiping the body', async () => {

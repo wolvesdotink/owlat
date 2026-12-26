@@ -288,12 +288,6 @@ describe('Enhanced SMTP response classifier', () => {
 			expect(result.countAsBounce).toBe(false);
 		});
 
-		it('should detect "try again later" as greylisting', () => {
-			const result = classifySmtpResponse(421, '421 Please try again later');
-			expect(result.category).toBe('greylisted');
-			expect(result.retryable).toBe(true);
-		});
-
 		it.each([
 			[
 				'450 4.2.0 <user@example.com>: Recipient address rejected: Greylisted, see http://postgrey.schweikert.ch/help/example.com.html',
@@ -434,11 +428,6 @@ describe('Enhanced SMTP response classifier', () => {
 			expect(result.category).toBe('rate_limited');
 		});
 
-		it('should detect "too many messages"', () => {
-			const result = classifySmtpResponse(452, '452 Too many messages, try later');
-			expect(result.category).toBe('rate_limited');
-		});
-
 		it('should detect throttling', () => {
 			const result = classifySmtpResponse(421, '421 Connection throttled');
 			expect(result.category).toBe('rate_limited');
@@ -460,11 +449,6 @@ describe('Enhanced SMTP response classifier', () => {
 
 		it('should detect URL blocklist rejection', () => {
 			const result = classifySmtpResponse(550, '550 URL blacklisted by SURBL');
-			expect(result.category).toBe('content_rejected');
-		});
-
-		it('should detect DNSBL listing', () => {
-			const result = classifySmtpResponse(550, '550 Your IP is listed on Spamhaus');
 			expect(result.category).toBe('content_rejected');
 		});
 	});

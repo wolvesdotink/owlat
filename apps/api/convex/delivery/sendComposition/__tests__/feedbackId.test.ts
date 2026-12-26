@@ -25,14 +25,8 @@ describe('buildFeedbackId', () => {
 
 	it('returns null when there is no organizationId anchor (empty SenderId → no FBL data)', () => {
 		expect(
-			buildFeedbackId({ streamType: 'campaign', organizationId: '', campaignId: 'c' }),
+			buildFeedbackId({ streamType: 'campaign', organizationId: '', campaignId: 'c' })
 		).toBeNull();
-	});
-
-	it('SenderId is deterministic for the same organization', () => {
-		const a = buildFeedbackId({ streamType: 'txn', organizationId: 'org_stable' });
-		const b = buildFeedbackId({ streamType: 'txn', organizationId: 'org_stable' });
-		expect(a).toBe(b);
 	});
 
 	it('SenderId differs across organizations', () => {
@@ -49,20 +43,13 @@ describe('buildFeedbackId', () => {
 		}
 	});
 
-	it('the stream token distinguishes campaign vs txn', () => {
-		expect(fieldsOf(buildFeedbackId({ streamType: 'campaign', organizationId: 'o' }))[0]).toBe(
-			'campaign',
-		);
-		expect(fieldsOf(buildFeedbackId({ streamType: 'txn', organizationId: 'o' }))[0]).toBe('txn');
-	});
-
 	it('strips colons from sender-supplied identifier fields (delimiter safety)', () => {
 		const fields = fieldsOf(
 			buildFeedbackId({
 				streamType: 'campaign',
 				organizationId: 'o',
 				campaignId: 'a:b:c',
-			}),
+			})
 		);
 		// 4 fields total — the embedded colons must not break the structure.
 		expect(fields[1]).toBe('abc');

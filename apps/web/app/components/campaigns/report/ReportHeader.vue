@@ -30,6 +30,7 @@ const props = defineProps<{
 		scheduledAt?: number;
 		startHold?: StoredStartHold;
 		sendPause?: object;
+		sendCancel?: object;
 	};
 	reportStatus: 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
 	/** Sending, but the campaign paused itself or a person paused it. */
@@ -58,6 +59,7 @@ const canPause = computed(
 		canSendCampaigns.value &&
 		props.reportStatus === 'sending' &&
 		!props.campaign.sendPause &&
+		!props.campaign.sendCancel &&
 		!props.isStopped
 );
 
@@ -74,6 +76,15 @@ const statusBadge = computed(() => {
 			label: t('shared.campaignStartHold.title'),
 			icon: ClockIcon,
 			tone: 'bg-warning/10 text-warning',
+			spin: false,
+		};
+	}
+	// It ends as `sent`, but a plain "Sent" would say that everyone got it.
+	if (props.campaign.sendCancel) {
+		return {
+			label: t(`${prefix}.restCancelled`),
+			icon: CircleCloseIcon,
+			tone: 'bg-bg-elevated text-text-secondary',
 			spin: false,
 		};
 	}
@@ -131,9 +142,12 @@ const timingLine = computed(() => {
 		case 'sent':
 			return t(`${prefix}.sentAt`, { date: formatDateTime(props.campaign.sentAt) });
 		case 'sending':
-			return t(props.isPaused ? `${prefix}.startedOn` : `${prefix}.startedAt`, {
-				date: formatDateTime(props.campaign.sentAt),
-			});
+			return t(
+				props.isPaused || props.campaign.sendCancel ? `${prefix}.startedOn` : `${prefix}.startedAt`,
+				{
+					date: formatDateTime(props.campaign.sentAt),
+				}
+			);
 		case 'scheduled':
 			return t(`${prefix}.scheduledFor`, { date: formatDateTime(props.campaign.scheduledAt) });
 		case 'cancelled':

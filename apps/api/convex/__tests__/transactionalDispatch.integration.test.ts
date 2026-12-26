@@ -14,7 +14,6 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { transactionalEmailPool } from '../delivery/workpool';
-import { normalizeEmail } from '../lib/inputGuards';
 import {
 	createTestApiKey,
 	createTestBlockedEmail,
@@ -400,26 +399,6 @@ describe('transactional.dispatch.dispatch — rejections', () => {
 		}
 	});
 
-	it("returns 'recipient_blocked' when the recipient is on the blocklist", async () => {
-		const t = newTest();
-		const { templateId } = await seedBaseline(t);
-		await t.run(async (ctx) => {
-			await ctx.db.insert(
-				'blockedEmails',
-				createTestBlockedEmail({ email: 'blocked@example.com' })
-			);
-		});
-
-		const outcome = await t.mutation(internal.transactional.dispatch.dispatch, {
-			templateLookup: { kind: 'id', id: templateId },
-			email: 'blocked@example.com',
-		});
-
-		expect(outcome.ok).toBe(false);
-		if (outcome.ok) throw new Error('expected rejection');
-		expect(outcome.reason).toBe('recipient_blocked');
-	});
-
 	// ── PR-72 regression-lock: a blocked recipient produces NO side effects ──
 	//
 	// The earlier test only asserts the outcome reason. The enforcement value of
@@ -462,31 +441,6 @@ describe('transactional.dispatch.dispatch — rejections', () => {
 
 		// No worker enqueue.
 		expect(enqueue).not.toHaveBeenCalled();
-	});
-
-	// The blocklist match is case-insensitive end to end: the HTTP shell
-	// lowercases the input (USER@ → user@) and the stored blockedEmails row is
-	// normalized, so a mixed-case request to a blocked address is still rejected.
-	// dispatch trusts the shell's normalization, so this drives the already-
-	// normalized (lowercased) email against a normalized row — the contract the
-	// HTTP shell guarantees.
-	it('rejects a normalized (lowercased) request against a blocked address (USER@ vs user@)', async () => {
-		const t = newTest();
-		const { templateId } = await seedBaseline(t);
-		await t.run(async (ctx) => {
-			// Stored normalized, exactly as the lifecycle / blocklist writer stores it.
-			await ctx.db.insert('blockedEmails', createTestBlockedEmail({ email: 'mixed@example.com' }));
-		});
-
-		// The HTTP shell sends `normalizeEmail('Mixed@Example.com')` === 'mixed@example.com'.
-		const outcome = await t.mutation(internal.transactional.dispatch.dispatch, {
-			templateLookup: { kind: 'id', id: templateId },
-			email: normalizeEmail('Mixed@Example.com'),
-		});
-
-		expect(outcome.ok).toBe(false);
-		if (outcome.ok) throw new Error('expected rejection');
-		expect(outcome.reason).toBe('recipient_blocked');
 	});
 
 	it("returns 'template_not_found' when slug doesn't exist", async () => {

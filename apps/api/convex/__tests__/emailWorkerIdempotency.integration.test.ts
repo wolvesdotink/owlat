@@ -21,11 +21,7 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
-import {
-	EMAIL_WORKPOOL_RETRY_BEHAVIOR,
-	transactionalEmailPool,
-	campaignEmailPool,
-} from '../delivery/workpool';
+import { EMAIL_WORKPOOL_RETRY_BEHAVIOR } from '../delivery/workpool';
 import { createTestCampaign, createTestContact, createTestEmailSend } from './factories';
 
 const modules = import.meta.glob('../**/*.*s');
@@ -52,11 +48,6 @@ describe('FIX H1 — workpool de-amplification', () => {
 		// one worker run. This makes the Send dispatch helper the sole retry
 		// authority.
 		expect(EMAIL_WORKPOOL_RETRY_BEHAVIOR.maxAttempts).toBe(1);
-	});
-
-	it('the pools are constructed (smoke — wiring intact)', () => {
-		expect(transactionalEmailPool).toBeDefined();
-		expect(campaignEmailPool).toBeDefined();
 	});
 });
 

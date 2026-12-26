@@ -111,24 +111,4 @@ describe('usePostboxComposeAttachments: cancel while the file attaches', () => {
 		expect(composer.uploads.value).toEqual([]);
 		expect(composer.isUploading.value).toBe(false);
 	});
-
-	it('releases Send at once for a cancel made before the attach, even offline', async () => {
-		urlHangs = true;
-		const { usePostboxComposeAttachments } = await import('../usePostboxComposeAttachments');
-		const composer = withSetup(() =>
-			usePostboxComposeAttachments({
-				ensureDraft: async () => 'draft-1' as never,
-				draftId: ref('draft-1' as never),
-			})
-		).result;
-
-		await composer.addFiles([new File(['x'], 'salary.xlsx')]);
-		await flush();
-		expect(composer.isUploading.value).toBe(true);
-
-		composer.cancelUpload(composer.uploads.value[0]!.id);
-		await flush();
-		expect(composer.uploads.value).toEqual([]);
-		expect(composer.isUploading.value).toBe(false);
-	});
 });

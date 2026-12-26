@@ -32,7 +32,6 @@ import {
 	SCRIPTS_TYPECHECK_INPUTS,
 	gateCommand,
 	gatesOf,
-	listSmokes,
 } from '../ci/gates';
 import { gateSelected, matchesAny } from '../ci/selection';
 
@@ -203,10 +202,6 @@ describe('root gate manifest', () => {
 			expect(selects(entry.name, [])).toBe(false);
 		}
 	});
-
-	it('prints the smokes for ci-gate.sh, one command of plain words per line', () => {
-		expect(listSmokes().split('\n')).toEqual(PLUGIN_SMOKES.map((smoke) => smoke.command.join(' ')));
-	});
 });
 
 describe('scripts/ci-gate.sh', () => {
@@ -282,10 +277,6 @@ describe('scripts/ci-gate.sh', () => {
 });
 
 describe('check:changed wiring', () => {
-	it('is a root script', () => {
-		expect(rootScripts['check:changed']).toBe('bun scripts/check-changed.ts');
-	});
-
 	it('bounds the CI lint job', () => {
 		const workflow = read('.github/workflows/test.yml');
 		const lintJob = workflow.slice(

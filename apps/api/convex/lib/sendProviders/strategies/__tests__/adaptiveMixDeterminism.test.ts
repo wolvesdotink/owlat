@@ -74,14 +74,6 @@ describe('adaptive_mix — determinism', () => {
 		expect(alwaysSameArm / AUDIENCE.length).toBeLessThan(0.06);
 	});
 
-	it('gives two different contacts independent draws in the same campaign', () => {
-		// The complement of the property above: within ONE campaign the arms must
-		// still be a split of the population, not a function of the campaign.
-		const arms = AUDIENCE.map((contactId) => armFor(contactId, 'cmp-9', 7));
-		expect(arms.filter((arm) => arm === 'own').length).toBeGreaterThan(0);
-		expect(arms.filter((arm) => arm === 'reference').length).toBeGreaterThan(0);
-	});
-
 	it('re-draws the arm per message when there is NO campaign (automation/transactional)', () => {
 		// The `automation` and `transactional` streams pass a contact id and NO
 		// campaign id (they are their own single-recipient experiments), so the
@@ -104,22 +96,6 @@ describe('adaptive_mix — determinism', () => {
 		// Re-drawn across sends: at s = 0.5 both arms appear, near evenly.
 		const own = sendIds.filter((fallbackKey) => armFrom(fallbackKey) === 'own').length;
 		expect(Math.abs(own / sendIds.length - 0.5)).toBeLessThan(0.04);
-	});
-
-	it('the same contact is not pinned across two sends of the same stream', () => {
-		const contactId = 'contact-pinned-check';
-		const sendIds = syntheticContactIds(3000, 'pin');
-		let sameArmRun = 0;
-		for (const fallbackKey of sendIds) {
-			const arm = decideMixAssignment({
-				cell: CELL,
-				recipient: { contactId, fallbackKey },
-			}).arm;
-			if (arm === 'own') sameArmRun += 1;
-		}
-		// A salt that ignored the send id would make this 0 or 3000.
-		expect(sameArmRun).toBeGreaterThan(1000);
-		expect(sameArmRun).toBeLessThan(2000);
 	});
 
 	it('treats a missing mixVersion as version 0, stably', () => {

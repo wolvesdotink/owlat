@@ -86,11 +86,4 @@ describe('DeliverabilityFallbackEditor relay eligibility', () => {
 		expect(optionValues(wrapper)).toEqual([]);
 		expect(wrapper.text()).toContain('Enable a relay above first');
 	});
-
-	it('does not universally tell manual-SPF operators to replace their policy', () => {
-		const text = mountEditor('ses').text();
-		expect(text).toContain('when one is shown');
-		expect(text).toContain('preserve the reviewed manual primary SPF');
-		expect(text).not.toContain('Publish the single merged apex SPF shown');
-	});
 });

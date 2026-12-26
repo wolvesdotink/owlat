@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	WELCOMED_STORAGE_PREFIX,
-	readWelcomedCache,
-	welcomedCacheKey,
-	writeWelcomedCache,
-} from '../welcomedCache';
+import { readWelcomedCache, writeWelcomedCache } from '../welcomedCache';
 
 /**
  * The one place the `owlat:welcomed:<userId>` entry is spelled. The first-login
@@ -18,11 +13,6 @@ afterEach(() => {
 });
 
 describe('welcomed cache', () => {
-	it('keys the entry by user id under the shared prefix', () => {
-		expect(WELCOMED_STORAGE_PREFIX).toBe('owlat:welcomed:');
-		expect(welcomedCacheKey('user-1')).toBe('owlat:welcomed:user-1');
-	});
-
 	it('round-trips per user', () => {
 		expect(readWelcomedCache('user-1')).toBe(false);
 

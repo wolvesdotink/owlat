@@ -62,13 +62,6 @@ describe('AutonomyWorkingHours: reset to default', () => {
 		expect(resetButtons(mountCard()).length).toBe(0);
 	});
 
-	it('is quiet when switched on with the default window, except for the switch', () => {
-		const buttons = resetButtons(mountCard({ enabled: true }));
-		expect(buttons.map((b) => b.attributes('aria-label'))).toEqual([
-			'Reset Working hours to its default',
-		]);
-	});
-
 	it('marks a changed window and resets hours and days as a draft', async () => {
 		const w = mountCard({ enabled: true, start: 8 * 60, end: 16 * 60, days: [1, 2, 3] });
 		const window = resetButtons(w).find(

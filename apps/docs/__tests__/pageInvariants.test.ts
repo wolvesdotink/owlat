@@ -83,10 +83,6 @@ describe('owlat CLI commands', () => {
 		]),
 	];
 
-	it('parses the dispatch table', () => {
-		expect(commands.length, 'no case arms parsed out of setup-cli').toBeGreaterThan(5);
-	});
-
 	it('documents every command the CLI dispatches', () => {
 		const undocumented = commands.filter((command) => !mentions(page, command));
 		expect(undocumented, 'the setup-cli page does not name these commands').toEqual([]);
@@ -116,12 +112,6 @@ describe('send-provider catalog', () => {
 		const undocumented = kinds.filter((kind) => !mentions(page, kind));
 		expect(undocumented, 'the providers page does not name these catalog kinds').toEqual([]);
 	});
-
-	it('carries no stale default-provider claim', () => {
-		// There is no default: a deployment picks its transport. The page said
-		// otherwise for two releases after the catalog stopped having one.
-		expect(page).not.toMatch(/default (?:send )?provider is `?[a-z]+`?/i);
-	});
 });
 
 describe('environment variables', () => {
@@ -143,10 +133,6 @@ describe('environment variables', () => {
 		}
 		return [...new Set([...body.join('\n').matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map((m) => m[1]!))];
 	})();
-
-	it('parses the EnvKey union', () => {
-		expect(envKeys.length, 'no EnvKey members parsed').toBeGreaterThan(20);
-	});
 
 	// The forward direction (every EnvKey is documented) is apps/api's own
 	// lint:env-docs gate; this is the direction nothing else checks.

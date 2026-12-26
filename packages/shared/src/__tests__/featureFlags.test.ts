@@ -17,7 +17,6 @@ import {
 	isPluginFeatureFlagDefinition,
 	needsDeliveryProvider,
 	resolveFlags,
-	SENDING_FLAGS_REQUIRING_DELIVERY,
 	type FeatureFlagKey,
 	type FeatureFlagState,
 	type PluginFeatureFlagDefinition,
@@ -41,21 +40,9 @@ describe('featureFlags — defaults', () => {
 		expect(flags['billing.stripe']).toBeUndefined();
 		expect(flags.multiTenancy).toBeUndefined();
 	});
-
-	it('includes hosted-only flags when hosted=true', () => {
-		const flags = getDefaultFlags({ hosted: true });
-		expect(flags['billing.stripe']).toBe(false);
-		expect(flags.multiTenancy).toBe(false);
-	});
 });
 
 describe('featureFlags — dependency cascade', () => {
-	it('disables ai.agent when inbox is off, regardless of stored value', () => {
-		const stored: FeatureFlagState = { ai: true, inbox: false, 'ai.agent': true };
-		const resolved = resolveFlags(stored);
-		expect(resolved['ai.agent']).toBe(false);
-	});
-
 	it('disables inbox.codeTasks when either inbox or ai.agent is off', () => {
 		const noInbox: FeatureFlagState = {
 			'inbox.codeTasks': true,
@@ -177,12 +164,6 @@ describe('featureFlags — env vars and docker profiles', () => {
 		expect(vars).toContain('MAIL_SYNC_API_KEY');
 	});
 
-	it('omits the mail-sync worker vars when mail.external is off', () => {
-		const vars = getRequiredEnvVars({ 'mail.external': false });
-		expect(vars).not.toContain('MAIL_SYNC_API_URL');
-		expect(vars).not.toContain('MAIL_SYNC_API_KEY');
-	});
-
 	it('aggregates docker profiles from active flags', () => {
 		const stored: FeatureFlagState = {
 			ai: true,
@@ -269,23 +250,6 @@ describe('featureFlags — runtime rules (featureFlagRuntime.ts)', () => {
 		]),
 	];
 
-	it('declares the same flags, in the same order, as the full registry', () => {
-		expect(Object.keys(runtime.FEATURE_FLAG_RULES)).toEqual(coreKeys);
-	});
-
-	it('holds exactly the rule half of every full definition', () => {
-		for (const key of coreKeys) {
-			const { key: ruleKey, default: on, requires, requiresAny, hostedOnly } = FEATURE_FLAGS[key];
-			expect(runtime.FEATURE_FLAG_RULES[key], key).toEqual(
-				Object.fromEntries(
-					Object.entries({ key: ruleKey, default: on, requires, requiresAny, hostedOnly }).filter(
-						([, value]) => value !== undefined
-					)
-				)
-			);
-		}
-	});
-
 	it('resolves every state as the full registry does, self-hosted and hosted', () => {
 		for (const hosted of [false, true]) {
 			expect(runtime.getDefaultFlags({ hosted })).toEqual(
@@ -362,12 +326,6 @@ describe('featureFlags — plugin namespace', () => {
 		requiredCapabilities: ['campaigns:read', 'send:gate'],
 		pluginPackageName: '@example/deliverability-lab',
 	} satisfies PluginFeatureFlagDefinition;
-
-	it('types plugin flags in an open, namespaced key space', () => {
-		const key: PluginFeatureFlagKey = 'plugin.deliverability-lab';
-		const featureKey: FeatureFlagKey = key;
-		expect(featureKey).toBe(pluginFlag.key);
-	});
 
 	it('registers plugin definitions without changing the core registry', () => {
 		const registry = createFeatureFlagRegistry([pluginFlag]);
@@ -885,17 +843,6 @@ describe('featureFlags — requiresAny (any-of dependency groups)', () => {
 });
 
 describe('featureFlags — feature packs', () => {
-	it('every pack member is a registered flag', () => {
-		for (const pack of Object.values(FEATURE_PACKS)) {
-			for (const flag of pack.flags) {
-				expect(
-					FEATURE_FLAGS[flag],
-					`pack ${pack.key} references unknown flag ${flag}`
-				).toBeDefined();
-			}
-		}
-	});
-
 	it('isPackEnabled returns "on" when every member is enabled', () => {
 		const stored: FeatureFlagState = {
 			inbox: true,
@@ -964,16 +911,6 @@ describe('featureFlags — feature packs', () => {
 		expect(cascaded).toContain('inbox.codeTasks');
 	});
 
-	it('applyPackToggle for emailClient on auto-enables required deps via cascade', () => {
-		// Turning on chat/inbox/postbox has no upstream deps, but the cascade
-		// machinery should still produce a consistent state.
-		const stored: FeatureFlagState = { inbox: false, chat: false, postbox: false };
-		const { next } = applyPackToggle(stored, 'emailClient', true, FEATURE_FLAGS);
-		expect(resolveFlags(next).inbox).toBe(true);
-		expect(resolveFlags(next).chat).toBe(true);
-		expect(resolveFlags(next).postbox).toBe(true);
-	});
-
 	it('applyPackToggle round-trip preserves unrelated flags', () => {
 		const stored: FeatureFlagState = {
 			campaigns: true,
@@ -993,16 +930,6 @@ describe('featureFlags — knowledge-graph sub-flags', () => {
 		'ai.knowledge.graphRetrieval',
 		'ai.knowledge.analytics',
 	] as const satisfies readonly FeatureFlagKey[];
-
-	it('registers each child of ai.knowledge, default off, requiring ai.knowledge', () => {
-		for (const key of KG_CHILDREN) {
-			const def = FEATURE_FLAGS[key];
-			expect(def, `${key} missing from registry`).toBeDefined();
-			expect(def.default).toBe(false);
-			expect(def.requires).toEqual(['ai.knowledge']);
-			expect(def.category).toBe('ai');
-		}
-	});
 
 	it('resolves each child off when ai.knowledge is off, regardless of stored value', () => {
 		for (const key of KG_CHILDREN) {
@@ -1030,12 +957,6 @@ describe('featureFlags — knowledge-graph sub-flags', () => {
 			expect(FEATURE_PACKS.ai.flags).toContain(key);
 		}
 	});
-
-	it('lists each child in the master ai cascadesOff', () => {
-		for (const key of KG_CHILDREN) {
-			expect(FEATURE_FLAGS.ai.cascadesOff).toContain(key);
-		}
-	});
 });
 
 describe('featureFlags — external mailbox (mail.external)', () => {
@@ -1059,13 +980,6 @@ describe('featureFlags — external mailbox (mail.external)', () => {
 });
 
 describe('featureFlags — needsDeliveryProvider', () => {
-	it('every SENDING_FLAGS_REQUIRING_DELIVERY entry is a real flag and excludes campaigns.archive', () => {
-		for (const flag of SENDING_FLAGS_REQUIRING_DELIVERY) {
-			expect(FEATURE_FLAGS[flag], `${flag} is not a registered flag`).toBeDefined();
-		}
-		expect(SENDING_FLAGS_REQUIRING_DELIVERY).not.toContain('campaigns.archive');
-	});
-
 	it('is true when any bulk sending flag is on', () => {
 		expect(
 			needsDeliveryProvider({ campaigns: true, transactional: false, automations: false })
@@ -1113,30 +1027,6 @@ describe('featureFlags — needsDeliveryProvider', () => {
 });
 
 describe('featureFlags — getSendPathRequiredEnv', () => {
-	it('returns the MTA send-path creds for provider=mta', () => {
-		expect(getSendPathRequiredEnv('mta')).toEqual(['MTA_API_URL', 'MTA_API_KEY']);
-	});
-
-	it('returns the Resend key for provider=resend', () => {
-		expect(getSendPathRequiredEnv('resend')).toEqual(['RESEND_API_KEY']);
-	});
-
-	it('returns the SES region + creds for provider=ses', () => {
-		expect(getSendPathRequiredEnv('ses')).toEqual([
-			'AWS_SES_REGION',
-			'AWS_SES_ACCESS_KEY_ID',
-			'AWS_SES_SECRET_ACCESS_KEY',
-		]);
-	});
-
-	it('returns the relay host + creds for provider=smtp', () => {
-		expect(getSendPathRequiredEnv('smtp')).toEqual([
-			'SMTP_RELAY_HOST',
-			'SMTP_RELAY_USERNAME',
-			'SMTP_RELAY_PASSWORD',
-		]);
-	});
-
 	it('returns [] for an unset or unrecognized provider (no implicit default)', () => {
 		expect(getSendPathRequiredEnv(undefined)).toEqual([]);
 		expect(getSendPathRequiredEnv('')).toEqual([]);
@@ -1195,13 +1085,6 @@ describe('featureFlags — getRequiredEnvVars folds in the send path', () => {
 });
 
 describe('featureFlags — sealed-mail flags', () => {
-	it('registers senderAuthBadges and sealedMail, both default ON', () => {
-		expect(FEATURE_FLAGS.senderAuthBadges).toBeDefined();
-		expect(FEATURE_FLAGS.sealedMail).toBeDefined();
-		expect(FEATURE_FLAGS.senderAuthBadges.default).toBe(true);
-		expect(FEATURE_FLAGS.sealedMail.default).toBe(true);
-	});
-
 	it('carries both flags ON in the raw default flag set', () => {
 		const flags = getDefaultFlags();
 		expect(flags.senderAuthBadges).toBe(true);

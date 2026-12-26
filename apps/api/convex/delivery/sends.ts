@@ -73,7 +73,11 @@ export const get = authedQuery({
 export const getStatsByCampaign = authedQuery({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args) => {
-		const sends = await loadCampaignSendsForReport(ctx, args.campaignId);
+		// Mail withdrawn with the rest of a cancelled campaign was addressed to nobody
+		// in the end; the report's cancel notice counts it (`campaigns/sendHold.ts`).
+		const sends = (await loadCampaignSendsForReport(ctx, args.campaignId)).filter(
+			(send) => send.status !== 'cancelled'
+		);
 
 		const stats = {
 			total: sends.length,

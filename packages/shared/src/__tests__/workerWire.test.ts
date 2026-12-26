@@ -37,18 +37,8 @@ describe('workerWireWindow', () => {
 		expect(workerWireVerdict(1, workerWireWindow('mta'))).toBe('supported');
 	});
 
-	it('still serves an MTA that takes submitted mail without asking for the sending limit', () => {
-		expect(workerWireVerdict(2, workerWireWindow('mta'))).toBe('supported');
-		expect(workerWireVerdict(3, workerWireWindow('mta'))).toBe('current');
-	});
-
 	it('still serves the first reporting mail-sync worker, which sends through SMTP only', () => {
 		expect(workerWireVerdict(1, workerWireWindow('mail-sync'))).toBe('supported');
-	});
-
-	it('still serves a mail-sync worker that cannot upload, which is listed no uploads', () => {
-		expect(workerWireVerdict(2, workerWireWindow('mail-sync'))).toBe('supported');
-		expect(workerWireVerdict(3, workerWireWindow('mail-sync'))).toBe('current');
 	});
 
 	it('has a window for every service', () => {

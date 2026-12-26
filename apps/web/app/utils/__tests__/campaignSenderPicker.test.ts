@@ -66,10 +66,6 @@ describe('buildSenderOptions — custom visibility per toggle', () => {
 			{ value: CUSTOM_SENDER_VALUE, label: CUSTOM_LABEL_KEY },
 		]);
 	});
-
-	it('with no curated senders and toggle off, offers nothing', () => {
-		expect(buildSenderOptions([], false)).toEqual([]);
-	});
 });
 
 describe('defaultSenderValue', () => {

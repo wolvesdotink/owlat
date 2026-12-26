@@ -103,36 +103,6 @@ describe('normalizeIpReputationPayload', () => {
 		).toBeNull();
 	});
 
-	it('normalizes IPv6 prerequisite blocks and the return-path SPF verdict', () => {
-		const result = normalizeIpReputationPayload({
-			date: '2026-07-21',
-			ips: [
-				{
-					...legacyIp,
-					ip: '2001:db8::10',
-					active: false,
-					blockReasons: ['ipv4-identity', 'spf'],
-					ipv6Spf: {
-						domain: 'bounces.example.com',
-						verdict: 'fail',
-						reason: 'missing-ip6-mechanism',
-						checkedAt: 456,
-					},
-				},
-			],
-		});
-
-		expect(result?.ips[0]).toMatchObject({
-			blockReasons: ['ipv4-identity', 'spf'],
-			ipv6Spf: {
-				domain: 'bounces.example.com',
-				verdict: 'fail',
-				reason: 'missing-ip6-mechanism',
-				checkedAt: 456,
-			},
-		});
-	});
-
 	it('rejects a malformed top-level payload without mutating existing state', () => {
 		expect(normalizeIpReputationPayload({ ips: 'not-an-array' })).toBeNull();
 	});

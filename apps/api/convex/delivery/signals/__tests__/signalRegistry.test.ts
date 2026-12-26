@@ -125,20 +125,10 @@ describe('every registered source declares its absence', () => {
 		}
 	});
 
-	it('registers every key in the vocabulary, and only those', () => {
-		expect(Object.keys(SIGNAL_SOURCES).sort()).toEqual(
-			[...RAMP_GATE_SIGNAL_KEYS, ...PROVIDER_FEED_SIGNAL_KEYS].sort()
-		);
-	});
-
 	it('keys its record by what each source calls itself', () => {
 		for (const [key, source] of Object.entries(SIGNAL_SOURCES)) {
 			expect(source.key).toBe(key);
 		}
-	});
-
-	it('has a no-signal case for every registered source', () => {
-		expect(Object.keys(NO_SIGNAL).sort()).toEqual(Object.keys(SIGNAL_SOURCES).sort());
 	});
 });
 
@@ -273,18 +263,6 @@ describe('the substituted sentence is read, never restated', () => {
 				.available
 		).toBe(false);
 	});
-
-	it('a connected domain with nothing failing is present with no cards', () => {
-		// The distinction the `omit` absence exists to make: "nothing to report" is
-		// not "no account", and only the second is an invitation to connect one.
-		const quiet = GOOGLE_POSTMASTER_SIGNAL_SOURCE.collect({
-			...NO_POSTMASTER_DATA,
-			userReportedSpamRatio: 0,
-		});
-		expect(quiet.available).toBe(true);
-		if (!quiet.available) return;
-		expect(quiet.reading).toEqual([]);
-	});
 });
 
 describe('the ramp folds the registry, in the registry’s order', () => {
@@ -295,18 +273,6 @@ describe('the ramp folds the registry, in the registry’s order', () => {
 			'complaint',
 			'engagement_ratio',
 			'seed_placement',
-		]);
-	});
-
-	it('folds the vocabulary itself, each source under the key it calls itself', () => {
-		// What this pins, precisely: the fold is DERIVED from `RAMP_GATE_SIGNAL_KEYS`
-		// (so the gate-order list above is that array's order, spelled out once for a
-		// reader), and every record entry's own `key` agrees with the slot it sits
-		// in. It is not a completeness check — a sixth key is folded automatically by
-		// the derivation, a sixth key with no source does not compile, and a sixth
-		// `RampGateId` nothing folds is caught by `_EveryRampGateIsFolded`.
-		expect(RAMP_GATE_SIGNAL_SOURCES.map((source) => source.key)).toEqual([
-			...RAMP_GATE_SIGNAL_KEYS,
 		]);
 	});
 

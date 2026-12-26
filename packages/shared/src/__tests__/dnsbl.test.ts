@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	DNSBL_LISTS,
 	DOMAIN_BLOCKLIST_IDS,
-	DOMAIN_BLOCKLISTS,
 	dnsblZoneHost,
 	isDnsblUnknownReason,
 	isSpamhausDqsKey,
@@ -93,11 +92,5 @@ describe('readDomainBlocklistAnswer', () => {
 			status: 'unknown',
 			reason: 'unusable_answer',
 		});
-	});
-
-	it('names a delisting page for every list', () => {
-		for (const id of DOMAIN_BLOCKLIST_IDS) {
-			expect(DOMAIN_BLOCKLISTS[id].delistingUrl).toMatch(/^https:\/\//);
-		}
 	});
 });

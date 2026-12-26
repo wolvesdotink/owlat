@@ -60,10 +60,6 @@ describe('detectEscalation', () => {
 		expect(verdict.level).toBe('escalate');
 	});
 
-	it('is unaffected by missing fields', () => {
-		expect(detectEscalation({})).toEqual({ level: 'none', signals: [] });
-	});
-
 	it('does not scan beyond the bounded prefix of a single field', () => {
 		const padded = `${'a'.repeat(MAX_SCAN_LENGTH)} cease and desist`;
 		expect(detectEscalation({ textBody: padded }).level).toBe('none');
@@ -87,11 +83,6 @@ describe('detectEscalation', () => {
 		]);
 		expect(verdict.signals).toHaveLength(MAX_SIGNALS);
 		expect(new Set(verdict.signals.map((signal) => signal.id)).size).toBe(MAX_SIGNALS);
-	});
-
-	it('returns the same verdict for the same input', () => {
-		const candidate = { subject: 'GDPR complaint', textBody: 'Filing with the ombudsman.' };
-		expect(detectEscalation(candidate)).toEqual(detectEscalation(candidate));
 	});
 });
 

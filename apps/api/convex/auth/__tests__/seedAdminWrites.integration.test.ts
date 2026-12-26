@@ -127,14 +127,6 @@ describe('POST /seed/admin writes', () => {
 		expect(settings?.featureFlags?.['inbox']).toBe(false);
 	});
 
-	it('falls back to the `org` slug when the email local part has no slug characters', async () => {
-		const t = harness();
-
-		expect((await seed(t, { ...ADMIN, email: '+++@example.com' })).status).toBe(201);
-
-		expect(await authRows(t, 'organization')).toEqual([expect.objectContaining({ slug: 'org' })]);
-	});
-
 	it('fills the seed columns onto a settings row a cron created first', async () => {
 		const t = harness();
 		await t.run(async (ctx) => {

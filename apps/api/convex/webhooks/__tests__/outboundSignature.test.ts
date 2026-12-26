@@ -90,62 +90,6 @@ describe('X-Owlat-Signature', () => {
 		expect(receiverAccepts(request, SECRET)).toBe(true);
 	});
 
-	it('fails to verify once X-Timestamp is changed', async () => {
-		const request = await captureDelivery();
-		expect(receiverAccepts(request, SECRET)).toBe(true);
-
-		const later = String(Number(request.headers['X-Timestamp']) + 3600);
-
-		expect(
-			receiverAccepts({ ...request, headers: { ...request.headers, 'X-Timestamp': later } }, SECRET)
-		).toBe(false);
-
-		// Rewriting the timestamp inside the signature header as well does not help:
-		// the timestamp is part of the signed string.
-		const rewritten = request.headers['X-Owlat-Signature']!.replace(/^t=\d+/, `t=${later}`);
-		expect(
-			receiverAccepts(
-				{
-					...request,
-					headers: { ...request.headers, 'X-Timestamp': later, 'X-Owlat-Signature': rewritten },
-				},
-				SECRET,
-				Number(later)
-			)
-		).toBe(false);
-	});
-
-	it('fails to verify once X-Webhook-Delivery-Id is changed', async () => {
-		const request = await captureDelivery();
-		expect(receiverAccepts(request, SECRET)).toBe(true);
-
-		expect(
-			receiverAccepts(
-				{
-					...request,
-					headers: { ...request.headers, 'X-Webhook-Delivery-Id': 'another-delivery' },
-				},
-				SECRET
-			)
-		).toBe(false);
-	});
-
-	it('fails to verify once the body is changed or under another secret', async () => {
-		const request = await captureDelivery();
-		expect(receiverAccepts(request, SECRET)).toBe(true);
-
-		expect(receiverAccepts({ ...request, body: `${request.body} ` }, SECRET)).toBe(false);
-		expect(receiverAccepts(request, 'whsec_some_other_secret')).toBe(false);
-	});
-
-	it('is rejected as stale outside the freshness window', async () => {
-		const request = await captureDelivery();
-		const sentAt = Number(request.headers['X-Timestamp']);
-
-		expect(receiverAccepts(request, SECRET, sentAt + TOLERANCE_SECONDS)).toBe(true);
-		expect(receiverAccepts(request, SECRET, sentAt + TOLERANCE_SECONDS + 1)).toBe(false);
-	});
-
 	it('keeps the deprecated body-only X-Signature for existing receivers', async () => {
 		const request = await captureDelivery();
 

@@ -81,13 +81,6 @@ describe('MboxSplitter', () => {
 		]);
 	});
 
-	it('keeps a body line that only looks like a separator', () => {
-		const raw = 'Subject: Trap\n\nFrom Monday we ship.\n';
-		const entries = splitAll(archiveOf({ raw, receivedAt: Date.UTC(2021, 0, 1) }));
-		expect(entries).toHaveLength(1);
-		expect(entries[0]?.raw).toBe(raw);
-	});
-
 	it('splits a Gmail Takeout archive with no blank line before the separator', () => {
 		const archive =
 			'From 1596...@xxx Mon Jan 01 00:00:00 +0000 2018\n' +

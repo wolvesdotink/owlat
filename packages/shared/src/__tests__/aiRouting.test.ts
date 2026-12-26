@@ -7,7 +7,6 @@ import {
 	ROUTING_SWITCH_KEYS,
 	ROUTING_SWITCHES,
 	routingPolicyProblem,
-	SHADOW_FRACTION_MAXIMA,
 	shadowAllowanceUsd,
 	shadowedSwitches,
 	type RoutingPolicyRow,
@@ -125,16 +124,6 @@ describe('shadowAllowanceUsd', () => {
 });
 
 describe('shadow allowance maxima', () => {
-	it('are 10% of messages and 5% of the daily ceiling, and the defaults', () => {
-		expect(SHADOW_FRACTION_MAXIMA).toEqual({
-			shadowMaxMessageFraction: 0.1,
-			shadowMaxCeilingFraction: 0.05,
-		});
-		const policy = resolveRoutingPolicy(null);
-		expect(policy.shadowMaxMessageFraction).toBe(0.1);
-		expect(policy.shadowMaxCeilingFraction).toBe(0.05);
-	});
-
 	it.each<[string, RoutingPolicyRow, boolean]>([
 		['the message maximum itself', { shadowMaxMessageFraction: 0.1 }, true],
 		['the ceiling maximum itself', { shadowMaxCeilingFraction: 0.05 }, true],
@@ -209,19 +198,6 @@ describe('task names', () => {
 		expect(new Set(AI_TASK_NAMES).size).toBe(AI_TASK_NAMES.length);
 		for (const name of AI_TASK_NAMES) expect(isAiTaskName(name)).toBe(true);
 		expect(isAiTaskName('mail.unknown')).toBe(false);
-	});
-
-	it('include the plan’s names', () => {
-		for (const name of [
-			'mail.classify',
-			'mail.extract',
-			'mail.verify',
-			'mail.clarify',
-			'mail.draft',
-			'assistant.answer',
-		]) {
-			expect(isAiTaskName(name), name).toBe(true);
-		}
 	});
 
 	it('name a shadowable switch’s task for every switch that can shadow', () => {

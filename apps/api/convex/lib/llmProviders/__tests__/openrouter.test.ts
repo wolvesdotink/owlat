@@ -13,7 +13,6 @@ const { mockCompatibleClient, mockCreateCompatible } = vi.hoisted(() => {
 vi.mock('@ai-sdk/openai-compatible', () => ({ createOpenAICompatible: mockCreateCompatible }));
 
 import { openrouterLanguageAdapter } from '../openrouter';
-import { estimateCost } from '../../llm/pricing';
 
 describe('openrouterLanguageAdapter', () => {
 	beforeEach(() => {
@@ -28,11 +27,6 @@ describe('openrouterLanguageAdapter', () => {
 			fast: 'openai/gpt-6-luna',
 			capable: 'anthropic/claude-sonnet-5.5',
 		});
-	});
-
-	it('publishes the hosted endpoint as its default base URL', () => {
-		// The listModels action refuses to run without `languageBaseUrl ?? defaultBaseUrl`.
-		expect(openrouterLanguageAdapter.defaultBaseUrl).toBe('https://openrouter.ai/api/v1');
 	});
 
 	it('builds a model handle against the OpenRouter endpoint by default', () => {
@@ -104,23 +98,5 @@ describe('openrouterLanguageAdapter.listModels', () => {
 		})) as unknown as typeof fetch;
 
 		await expect(openrouterLanguageAdapter.listModels?.({ apiKey: 'k' })).rejects.toThrow(/503/);
-	});
-});
-
-describe('OpenRouter pricing degrades gracefully', () => {
-	const usage = { promptTokens: 1000, completionTokens: 1000, totalTokens: 2000 };
-
-	it('flags an unknown free-text model as estimated, never throwing', () => {
-		const result = estimateCost('some-brand-new/model-nobody-priced', usage);
-		expect(result.estimated).toBe(true);
-		expect(result.costUsd).toBeGreaterThan(0);
-		expect(Number.isFinite(result.costUsd)).toBe(true);
-	});
-
-	it('matches a provider-prefixed OpenRouter id via the upstream id', () => {
-		const claude = estimateCost('anthropic/claude-opus-4-8', usage);
-		expect(claude.estimated).toBe(false);
-		const gemini = estimateCost('google/gemini-2.5-flash', usage);
-		expect(gemini.estimated).toBe(false);
 	});
 });

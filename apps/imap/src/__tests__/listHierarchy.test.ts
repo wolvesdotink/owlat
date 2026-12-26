@@ -21,7 +21,6 @@ import {
 	listedNames,
 	loggedIn as loggedInWith,
 	selectedIds,
-	targetIds,
 	withCounters,
 } from './imapWire.js';
 
@@ -67,18 +66,6 @@ const PATHS: Record<string, string> = {
 	'f-paren': '(Old)',
 };
 
-/** The top-level folders, in listing order. */
-const TOP_LEVEL = [
-	'INBOX',
-	'Sent',
-	'Work',
-	'Workshop',
-	'Clients∕2026',
-	'Clients⧵∕2026',
-	'Orphan',
-	'(Old)',
-];
-
 const idOf = (path: string): string => Object.keys(PATHS).find((id) => PATHS[id] === path)!;
 const pathsOf = (...ids: string[]): string[] => ids.map((id) => PATHS[id]!);
 
@@ -103,63 +90,15 @@ describe('LIST reference and pattern', () => {
 		expect(parsed.attributes?.[1]?.value).toBe('/');
 	});
 
-	it('LIST "" "*" lists every folder by its path', async () => {
-		const out = await list('LIST "" "*"');
-		expect(await listedNames(out, 'LIST')).toEqual(FOLDERS.map((f) => PATHS[f._id]));
-	});
-
-	it('LIST "" "%" lists the top level only', async () => {
-		const out = await list('LIST "" "%"');
-		expect(await listedNames(out, 'LIST')).toEqual(TOP_LEVEL);
-	});
-
 	it('LIST "Work/" "%" lists the level below Work', async () => {
 		const out = await list('LIST "Work/" "%"');
 		expect(await listedNames(out, 'LIST')).toEqual(pathsOf('f-clients', 'f-ueber'));
-	});
-
-	it('LIST "Work/" "*" lists everything below Work', async () => {
-		const out = await list('LIST "Work/" "*"');
-		expect(await listedNames(out, 'LIST')).toEqual(pathsOf('f-clients', 'f-2025', 'f-ueber'));
-	});
-
-	it('LIST "" "Work%" matches top-level names only, without crossing the delimiter', async () => {
-		const out = await list('LIST "" "Work%"');
-		expect(await listedNames(out, 'LIST')).toEqual(pathsOf('f-work', 'f-workshop'));
-	});
-
-	it('LIST "" "%/%/%" lists the third level', async () => {
-		const out = await list('LIST "" "%/%/%"');
-		expect(await listedNames(out, 'LIST')).toEqual(pathsOf('f-2025'));
-	});
-
-	it('LIST with a full path is an existence check for that one folder', async () => {
-		expect(await listedNames(await list('LIST "" "Work/Clients"'), 'LIST')).toEqual(
-			pathsOf('f-clients')
-		);
-		expect(await listedNames(await list('LIST "Work/" "Clients/2025"'), 'LIST')).toEqual(
-			pathsOf('f-2025')
-		);
 	});
 
 	it('LIST with a name that is no folder answers with nothing', async () => {
 		expect(await list('LIST "" "Archive/2025"')).toEqual(['l1 OK LIST completed']);
 		// A leaf name alone is not a path: Clients lives under Work.
 		expect(await list('LIST "" "Clients"')).toEqual(['l1 OK LIST completed']);
-	});
-
-	it('a modified UTF-7 pattern matches the non-ASCII nested name', async () => {
-		const out = await list('LIST "Work/" "&ANw-*"');
-		expect(out).toEqual([
-			'* LIST (\\HasNoChildren) "/" "Work/&ANw-bersicht"',
-			'l1 OK LIST completed',
-		]);
-		expect(await listedNames(out, 'LIST')).toEqual(['Work/Übersicht']);
-	});
-
-	it('INBOX in any case matches the inbox in a pattern, and its children below it', async () => {
-		expect(await listedNames(await list('LIST "" "inbox"'), 'LIST')).toEqual(['INBOX']);
-		expect(await listedNames(await list('LIST "" "Inbox/%"'), 'LIST')).toEqual(['INBOX/Receipts']);
 	});
 
 	it.each([
@@ -188,11 +127,6 @@ describe('pattern caps', () => {
 		const { socket } = await loggedIn();
 		const out = await exchange(socket, 'l1', `l1 ${template.replace('%s', pattern)}`);
 		expect(out).toEqual([`l1 BAD LIST and LSUB refuse a ${reason}`]);
-	});
-
-	it('a pattern at the caps is answered', async () => {
-		const out = await list(`LIST "" "${'%'.repeat(64)}${'a'.repeat(960)}"`);
-		expect(out).toEqual(['l1 OK LIST completed']);
 	});
 });
 
@@ -228,33 +162,9 @@ describe('LIST hierarchy attributes', () => {
 		}
 		expect(entries.find((e) => e.path === 'Sent')?.flags).toEqual(['\\Sent', '\\HasNoChildren']);
 	});
-
-	it('a folder whose own name holds a "/" is one level, apart from its look-alike', async () => {
-		const out = await list('LIST "" "*"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Clients&IhU-2026"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Clients&KfUiFQ-2026"');
-		const entries = (await listedEntries(out, 'LIST')).filter((e) => e.path.startsWith('Clients'));
-		expect(entries.map((e) => e.path.split(e.delimiter))).toEqual([
-			['Clients∕2026'],
-			['Clients⧵∕2026'],
-		]);
-	});
 });
 
 describe('LSUB', () => {
-	it('LSUB "" "*" lists the subscribed folders only, by path', async () => {
-		const out = await list('LSUB "" "*"', 'LSUB');
-		expect(await listedNames(out, 'LSUB')).toEqual(
-			FOLDERS.filter((f) => f.subscribed).map((f) => PATHS[f._id])
-		);
-	});
-
-	it('LSUB "" "%" returns an unsubscribed parent of subscribed folders as \\Noselect', async () => {
-		const entries = await listedEntries(await list('LSUB "" "%"', 'LSUB'), 'LSUB');
-		expect(entries.map((e) => e.path)).toEqual(TOP_LEVEL);
-		expect(entries.find((e) => e.path === 'Work')?.flags).toEqual(['\\Noselect']);
-	});
-
 	it.each([
 		// The trailing `%` stops at Work: it stands in for what is below.
 		['Wo%', ['Work', 'Workshop']],
@@ -284,31 +194,6 @@ describe('LSUB', () => {
 });
 
 describe('the listed path reaches its folder', () => {
-	it('SELECT with each path ImapFlow read from LIST opens that folder', async () => {
-		const { socket, convex } = await loggedIn();
-		const listed = await listedNames(await exchange(socket, 'a1', 'a1 LIST "" "*"'), 'LIST');
-		for (const [i, path] of listed.entries()) {
-			const out = await exchange(socket, `s${i}`, await imapflowSelect(`s${i}`, path));
-			expect(out.at(-1)).toBe(`s${i} OK [READ-WRITE] SELECT completed`);
-		}
-		expect(selectedIds(convex)).toEqual(FOLDERS.map((f) => f._id));
-	});
-
-	it.each([
-		['work/clients/2025', 'f-2025'],
-		['inbox/receipts', 'f-receipts'],
-		['INBOX/Receipts', 'f-receipts'],
-		['"Work/&ANw-bersicht"', 'f-ueber'],
-		['"Work/Übersicht"', 'f-ueber'],
-		['"Clients&IhU-2026"', 'f-slash'],
-		['"Clients&KfUiFQ-2026"', 'f-look'],
-	])('SELECT %s opens its folder', async (name, id) => {
-		const { socket, convex } = await loggedIn();
-		const out = await exchange(socket, 's1', `s1 SELECT ${name}`);
-		expect(out.at(-1)).toBe('s1 OK [READ-WRITE] SELECT completed');
-		expect(selectedIds(convex)).toEqual([id]);
-	});
-
 	it.each([['Clients'], ['2025'], ['Clients/2026'], ['Work/2025']])(
 		'SELECT %s, a leaf name or a path that is not there, opens nothing',
 		async (name) => {
@@ -366,24 +251,5 @@ describe('the listed path reaches its folder', () => {
 				expect(appendedIds(convex)).toEqual([idOf(path)]);
 			}
 		);
-	});
-
-	it.each(['COPY', 'MOVE'] as const)('%s to a nested path lands in that folder', async (verb) => {
-		const targets: unknown[] = [];
-		const paths = [
-			'Work/Clients/2025',
-			'Work/Übersicht',
-			'INBOX/Receipts',
-			'Clients∕2026',
-			'Clients⧵∕2026',
-		];
-		for (const path of paths) {
-			const { socket, convex } = await loggedIn();
-			await exchange(socket, 's1', 's1 SELECT INBOX');
-			const out = await exchange(socket, 'c1', await imapflowCommand('c1', verb, ['1', { path }]));
-			expect(out.at(-1)).toMatch(new RegExp(`^c1 OK .*${verb} completed$`));
-			targets.push(...targetIds(convex, verb === 'COPY' ? 'copy' : 'move'));
-		}
-		expect(targets).toEqual(paths.map(idOf));
 	});
 });

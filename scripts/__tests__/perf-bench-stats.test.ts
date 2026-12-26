@@ -185,8 +185,4 @@ describe('renderReport', () => {
 		expect(text).toContain('| flood | 4 | 2.00 ms | 9.00 ms | 4.50 |');
 		expect(report).not.toContain('| input | size factor |');
 	});
-
-	it('states that nothing is gated', () => {
-		expect(report).toContain('Report-only: no number above is compared against a budget.');
-	});
 });

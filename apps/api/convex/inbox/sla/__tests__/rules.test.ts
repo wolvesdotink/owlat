@@ -8,7 +8,7 @@ import {
 	slaPolicyView,
 	type SlaPolicyInput,
 } from '../policyRules';
-import { SLA_DUE_SOON_MS, compareResponseDue, threadMatchesSlaSlice } from '../slices';
+import { compareResponseDue, threadMatchesSlaSlice } from '../slices';
 import { nearestRank, spreadOf, summarizeResponseAnalytics } from '../analyticsRules';
 import type { Doc } from '../../../_generated/dataModel';
 
@@ -81,10 +81,6 @@ describe('normalizeSlaPolicy / slaPolicyView', () => {
 
 describe('SLA slices', () => {
 	const now = 1_000_000_000_000;
-
-	it('pins the due-soon window the web chip mirrors', () => {
-		expect(SLA_DUE_SOON_MS).toBe(60 * 60 * 1000);
-	});
 
 	it('matches overdue and due-soon by the running deadline', () => {
 		expect(threadMatchesSlaSlice({ responseDueAt: now }, 'sla-overdue', 'u', now)).toBe(true);

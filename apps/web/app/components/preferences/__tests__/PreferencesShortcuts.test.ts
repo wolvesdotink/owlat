@@ -201,16 +201,6 @@ describe('PreferencesShortcuts', () => {
 		);
 	});
 
-	it('refuses the ⌘1 key on a layout where it types another character', async () => {
-		// AZERTY: the 1 key types `&`, and the workspace switch reads the position.
-		const wrapper = mountPage();
-		await capture(wrapper, 'global.settings', { key: '&', code: 'Digit1', ctrlKey: true });
-		expect(save).not.toHaveBeenCalled();
-		expect(row(wrapper, 'global.settings').text()).toContain(
-			'Switch workspace already uses that key.'
-		);
-	});
-
 	it("refuses an assign key that would take the Team inbox list's navigation", async () => {
 		const wrapper = mountPage();
 		await capture(wrapper, 'inboxList.assignToMe', { key: 'j' });

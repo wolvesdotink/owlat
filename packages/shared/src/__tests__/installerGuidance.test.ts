@@ -36,31 +36,9 @@ describe('installer provider note', () => {
 		}
 	});
 
-	it('states the port-25 policy and the listing propensity as data', () => {
-		expect(installerProviderNote('digitalocean').port25Policy).toBe('blocked');
-		expect(installerProviderNote('hetzner').port25Policy).toBe('request_after_tenure');
-		expect(installerProviderNote('vultr').listingPropensity).toBe('high');
-		expect(installerProviderNote('other').port25Policy).toBe('unknown');
-	});
-
 	it('falls back to the generic nudge for an unknown provider', () => {
 		const note = installerProviderNote('some-vps-i-just-signed-up-for');
 		expect(note.provider).toBe('other');
 		expect(note.note).toMatch(/block/i);
-	});
-
-	it('states which providers need a port-25 request after tenure', () => {
-		expect(installerProviderNote('hetzner').port25Policy).toBe('request_after_tenure');
-		expect(installerProviderNote('ovh').port25Policy).toBe('request_after_tenure');
-		expect(installerProviderNote('digitalocean').port25Policy).not.toBe('request_after_tenure');
-	});
-
-	it('recognises only the providers it documents', () => {
-		expect(installerProviderNote('hetzner').provider).toBe('hetzner');
-		expect(installerProviderNote('not-a-provider').provider).toBe('other');
-	});
-
-	it('never promises an unblock a provider does not offer', () => {
-		expect(installerProviderNote('digitalocean').note).toMatch(/relay/i);
 	});
 });

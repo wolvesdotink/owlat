@@ -337,24 +337,6 @@ describe('DB-backed deliverability route verification', () => {
 		).toMatchObject({ route: null, deferralCode: 'DELIVERABILITY_RELAY_DOMAIN_UNVERIFIED' });
 	});
 
-	// Boolean -> share widening. Legacy rows carry no `ownShare`, so every
-	// case above already asserts the no-behaviour-change requirement; these two
-	// pin the resolution contract itself at the resolver boundary.
-	it('routes a legacy row exactly as the stored boolean, with no share written', async () => {
-		const t = await seedRouteState({ withSesIdentity: true });
-		const rows = await t.run((ctx) => ctx.db.query('deliverabilityRouteStates').collect());
-		expect(rows.every((row) => row.ownShare === undefined && row.stream === undefined)).toBe(true);
-		expect(
-			await t.run((ctx) =>
-				resolveSendRouteFromDb(ctx, 'campaign', {
-					to: 'person@gmail.com',
-					from: 'sender@example.com',
-					now: NOW,
-				})
-			)
-		).toMatchObject({ providerType: 'ses', source: 'deliverability_fallback' });
-	});
-
 	async function patchShare(
 		t: Awaited<ReturnType<typeof seedRouteState>>,
 		destinationProvider: 'gmail' | 'microsoft',

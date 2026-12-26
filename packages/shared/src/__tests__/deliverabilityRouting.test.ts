@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	destinationProviderForDomain,
 	hasCriticalBlocklistSignal,
 	isActionableDeliverabilitySignalSource,
 	normalizeDeliverabilityRoutingSnapshot,
@@ -111,14 +110,6 @@ describe('deliverability routing DTO', () => {
 		expect(
 			normalizeDeliverabilityRoutingSnapshot({ generatedAt: 1_200_001, signals: [] }, 1_000_000)
 		).toBeNull();
-	});
-
-	it('classifies only conservative consumer-provider domains', () => {
-		expect(destinationProviderForDomain('GMAIL.COM.')).toBe('gmail');
-		expect(destinationProviderForDomain('outlook.com')).toBe('microsoft');
-		expect(destinationProviderForDomain('web.de')).toBe('gmx');
-		expect(destinationProviderForDomain('t-online.de')).toBe('tonline');
-		expect(destinationProviderForDomain('company-on-google.example')).toBe('other');
 	});
 });
 

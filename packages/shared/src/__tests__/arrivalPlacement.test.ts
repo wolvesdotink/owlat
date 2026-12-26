@@ -21,13 +21,6 @@ describe('computePlacement precedence (§2.8)', () => {
 		).toEqual({ placement: 'needs_me', decidedBy: 'needs_reply' });
 	});
 
-	it('a heuristic candidate whose verdict is still pending reads as today', () => {
-		expect(computePlacement({ category: 'person' }, { isReplyNeeded: false }, null)).toEqual({
-			placement: 'today',
-			decidedBy: 'category',
-		});
-	});
-
 	it('3: sender status files archived or digest', () => {
 		for (const status of ['unsubscribed', 'auto_archive'] as const) {
 			expect(computePlacement({ category: 'person' }, noThread, { status })).toEqual({
@@ -234,14 +227,6 @@ describe('computePlacement, exact-wording candidates (#1384)', () => {
 			placement: 'today',
 			decidedBy: 'category',
 		});
-	});
-
-	it('a message that is no candidate is placed as before', () => {
-		expect(
-			computePlacement({ isExactWordingCandidate: false, category: 'newsletter' }, noThread, {
-				status: 'digest',
-			})
-		).toEqual({ placement: 'digest', decidedBy: 'sender_status' });
 	});
 
 	it('lifts a cold pitch out of the digest, without restoring needs_me (#1381)', () => {

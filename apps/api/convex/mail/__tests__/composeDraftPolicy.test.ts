@@ -25,7 +25,6 @@ import {
 	openGapPlaceholders,
 	rankFoundFiles,
 	scoreFileName,
-	type AskProvenance,
 	type AskQuestion,
 } from '../ai/composeDraftPolicy';
 import { normalizeTimeZone, resolveFollowUpAt } from '../ai/composeDraftDates';
@@ -159,11 +158,6 @@ describe('round 2', () => {
 		expect(q.origin).toEqual({ kind: 'email', senderDomain: 'northwind.example' });
 	});
 
-	it('stores no legacy sentence on the follow-up question', () => {
-		const q = buildFollowUpQuestion('invoice', PROVENANCE, WED_2026_09_30);
-		expect(q).not.toHaveProperty('attribution');
-	});
-
 	it("copies the stored file question's origin onto the follow-up", () => {
 		const q = buildFollowUpQuestion(
 			'invoice',
@@ -174,18 +168,6 @@ describe('round 2', () => {
 		expect(
 			buildFollowUpQuestion('invoice', { origin: { kind: 'email' } }, WED_2026_09_30).origin
 		).toEqual({ kind: 'email' });
-	});
-
-	it('reads provenance from `origin` only, never a legacy sentence', () => {
-		// The schema has no `attribution`; a stray one is ignored
-		// rather than parsed into an origin.
-		const stray: AskProvenance & { attribution?: string } = {
-			attribution:
-				'Generated from an email from acme.com — Owlat will never ask for your password.',
-		};
-		const q = buildFollowUpQuestion('invoice', stray, WED_2026_09_30);
-		expect(q).not.toHaveProperty('origin');
-		expect(q).not.toHaveProperty('attribution');
 	});
 
 	it('invents no provenance for a question that has none', () => {

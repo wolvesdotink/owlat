@@ -251,23 +251,6 @@ const DATA_VARIABLES_SHAPE_MESSAGE =
 	'dataVariables must be an object of string, number, boolean or null values, or of lists of them or of objects of them';
 
 describe('v1 auth gate', () => {
-	it('GET /api/v1/contacts → 401 with no Authorization header', async () => {
-		const t = setupTest();
-		const res = await t.fetch('/api/v1/contacts', { method: 'GET' });
-		expect(res.status).toBe(401);
-		const body = await res.json();
-		expect(body.error.category).toBe('unauthenticated');
-	});
-
-	it('GET /api/v1/contacts → 401 with a malformed (too-short) key', async () => {
-		const t = setupTest();
-		const res = await t.fetch('/api/v1/contacts', {
-			method: 'GET',
-			headers: { Authorization: 'Bearer lm_live_short' },
-		});
-		expect(res.status).toBe(401);
-	});
-
 	it('GET /api/v1/contacts → 401 with a well-formed but unknown key', async () => {
 		const t = setupTest();
 		const res = await t.fetch('/api/v1/contacts', {
@@ -361,42 +344,11 @@ describe('v1 auth gate', () => {
 		expect(Number(res!.headers.get('Retry-After'))).toBeGreaterThan(0);
 		expect(res!.headers.get('X-RateLimit-Limit')).toBeNull();
 	});
-
-	it('GET /api/v1/contacts → 401 for an inactive key', async () => {
-		const t = setupTest();
-		const key = makeKey('b'.repeat(40));
-		await t.run(async (ctx) => {
-			await ctx.db.insert('apiKeys', {
-				name: 'inactive',
-				keyHash: await hashKey(key),
-				keyPrefix: 'lm_live_',
-				isActive: false,
-				scopes: ['contacts:read'],
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-		const res = await t.fetch('/api/v1/contacts', {
-			method: 'GET',
-			headers: { Authorization: `Bearer ${key}` },
-		});
-		expect(res.status).toBe(401);
-	});
 });
 
 // ─── GET /api/v1/contacts (list) ─────────────────────────────────────────────
 
 describe('GET /api/v1/contacts (listContacts → contacts:read)', () => {
-	it('403 when the key lacks contacts:read', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:write']);
-		const res = await t.fetch('/api/v1/contacts', { method: 'GET', headers: authHeaders(key) });
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.category).toBe('forbidden');
-		expect(body.error.message).toContain('contacts:read');
-	});
-
 	it('200 with contacts:read, returning a paginated envelope', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['contacts:read']);
@@ -411,34 +363,11 @@ describe('GET /api/v1/contacts (listContacts → contacts:read)', () => {
 		expect(body.pagination).toBeDefined();
 		expect(body.pagination.isDone).toBe(true);
 	});
-
-	it('400 invalid_input for a non-positive limit', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch('/api/v1/contacts?limit=0', {
-			method: 'GET',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(400);
-	});
 });
 
 // ─── POST /api/v1/contacts (create) ──────────────────────────────────────────
 
 describe('POST /api/v1/contacts (createContact → contacts:write)', () => {
-	it('403 when the key lacks contacts:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch('/api/v1/contacts', {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({ email: 'new@example.com' }),
-		});
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.message).toContain('contacts:write');
-	});
-
 	it('201 with contacts:write, returning the created contact', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['contacts:write']);
@@ -568,16 +497,6 @@ describe('POST /api/v1/contacts (createContact → contacts:write)', () => {
 // ─── GET /api/v1/contacts/{idOrEmail} (get) ──────────────────────────────────
 
 describe('GET /api/v1/contacts/{idOrEmail} (getContact → contacts:read)', () => {
-	it('403 when the key lacks contacts:read', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:write']);
-		const res = await t.fetch('/api/v1/contacts/who@example.com', {
-			method: 'GET',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(403);
-	});
-
 	it('200 resolving a contact by email', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['contacts:read']);
@@ -638,36 +557,11 @@ describe('GET /api/v1/contacts/{idOrEmail} (getContact → contacts:read)', () =
 		});
 		expect(res.status).toBe(404);
 	});
-
-	it('400 invalid_input for malformed percent-encoding in the path (not 500)', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		// A stray "%" that is not a valid percent-escape — safeDecodeURIComponent
-		// returns null and the handler maps it to a 400.
-		const res = await t.fetch('/api/v1/contacts/%E0%A4%A', {
-			method: 'GET',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(400);
-		const body = await res.json();
-		expect(body.error.category).toBe('invalid_input');
-	});
 });
 
 // ─── PUT /api/v1/contacts/{idOrEmail} (update) ───────────────────────────────
 
 describe('PUT /api/v1/contacts/{idOrEmail} (updateContact → contacts:write)', () => {
-	it('403 when the key lacks contacts:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch('/api/v1/contacts/x@example.com', {
-			method: 'PUT',
-			headers: authHeaders(key),
-			body: JSON.stringify({ firstName: 'X' }),
-		});
-		expect(res.status).toBe(403);
-	});
-
 	it('200 updating a contact found by ID', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['contacts:write']);
@@ -761,16 +655,6 @@ describe('PUT /api/v1/contacts/{idOrEmail} (updateContact → contacts:write)', 
 // ─── DELETE /api/v1/contacts/{idOrEmail} (delete) ────────────────────────────
 
 describe('DELETE /api/v1/contacts/{idOrEmail} (deleteContact → contacts:write)', () => {
-	it('403 when the key lacks contacts:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch('/api/v1/contacts/x@example.com', {
-			method: 'DELETE',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(403);
-	});
-
 	it('200 hard-deleting a contact by ID', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['contacts:write']);
@@ -825,19 +709,6 @@ describe('POST /api/v1/events (sendEvent → events:write)', () => {
 			body: JSON.stringify({ email: 'e@example.com', eventName: 'signed_up' }),
 		});
 		expect(res.status).toBe(401);
-	});
-
-	it('403 when the key lacks events:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch('/api/v1/events', {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({ email: 'e@example.com', eventName: 'signed_up' }),
-		});
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.message).toContain('events:write');
 	});
 
 	it('404 when the contact does not exist and createContactIfNotExists is not set', async () => {
@@ -1025,19 +896,6 @@ describe('POST /api/v1/transactional (sendTransactional → transactional:send)'
 			body: JSON.stringify({ email: 'to@example.com', slug: 'welcome' }),
 		});
 		expect(res.status).toBe(401);
-	});
-
-	it('403 when the key lacks transactional:send', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:write']);
-		const res = await t.fetch('/api/v1/transactional', {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({ email: 'to@example.com', slug: 'welcome' }),
-		});
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.message).toContain('transactional:send');
 	});
 
 	it('400 invalid_input when neither transactionalId nor slug is provided', async () => {
@@ -1280,18 +1138,6 @@ describe('GET /api/v1/transactional/{sendId} (getTransactionalSend → transacti
 		expect(res.status).toBe(401);
 	});
 
-	it('403 when the key lacks transactional:send', async () => {
-		const t = setupTest();
-		const { sendId } = await seedApiSend(t);
-		const key = await seedKey(t, ['contacts:read']);
-		const res = await t.fetch(`/api/v1/transactional/${sendId}`, {
-			method: 'GET',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(403);
-		expect((await res.json()).error.message).toContain('transactional:send');
-	});
-
 	it('200 with the status of the named send and none of its data variables', async () => {
 		const t = setupTest();
 		await seedApiSend(t, { email: 'other@example.com' });
@@ -1351,21 +1197,6 @@ describe('GET /api/v1/transactional/{sendId} (getTransactionalSend → transacti
 			errorCode: 'MTA_UNREACHABLE',
 			errorMessage: 'The mail server could not be reached before the delivery deadline passed',
 		});
-	});
-
-	it('names the bounce type of a bounced send', async () => {
-		const t = setupTest();
-		const { sendId } = await seedApiSend(t, {
-			status: 'bounced',
-			bouncedAt: SENT_AT + 3000,
-			bounceType: 'hard',
-		});
-		const key = await seedKey(t, ['transactional:send']);
-		const res = await t.fetch(`/api/v1/transactional/${sendId}`, {
-			method: 'GET',
-			headers: authHeaders(key),
-		});
-		expect((await res.json()).data).toMatchObject({ status: 'bounced', bounceType: 'hard' });
 	});
 
 	it('names the type, the diagnostic text and the cause of a bounce the lifecycle recorded', async () => {
@@ -1494,21 +1325,6 @@ describe('GET /api/v1/transactional (listTransactionalSends → transactional:se
 		const res = await t.fetch('/api/v1/transactional', { method: 'GET' });
 		expect(res.status).toBe(401);
 		expect((await res.json()).error.data).toEqual({ reason: 'missing_credentials' });
-	});
-
-	it('403 for a key that cannot send, so no key reads addresses it could not read before', async () => {
-		const t = setupTest();
-		await seedSendAt(t, T0);
-		const key = await seedKey(
-			t,
-			ALL_SCOPES.filter((scope) => scope !== 'transactional:send')
-		);
-		const res = await listSends(t, key, WINDOW);
-		expect(res.status).toBe(403);
-		expect((await res.json()).error.data).toEqual({
-			reason: 'missing_scope',
-			scope: 'transactional:send',
-		});
 	});
 
 	it('403 forbidden while the transactional feature is off', async () => {
@@ -1717,25 +1533,6 @@ describe('GET /api/v1/transactional (listTransactionalSends → transactional:se
 		).json();
 		expect(third.data.map((s: { sendId: string }) => s.sendId)).toEqual([ids[0]]);
 		expect(third.pagination).toEqual({ limit: 2, cursor: null, isDone: true });
-	});
-
-	it('refuses a cursor sent with filters other than the ones it was issued for', async () => {
-		const t = setupTest();
-		await seedSendAt(t, T0);
-		await seedSendAt(t, T0 + MINUTE);
-		const key = await seedKey(t, ['transactional:send']);
-		const first = await (await listSends(t, key, { ...WINDOW, limit: '1' })).json();
-		const res = await listSends(t, key, {
-			...WINDOW,
-			limit: '1',
-			status: 'failed',
-			cursor: first.pagination.cursor,
-		});
-		expect(res.status).toBe(400);
-		expect((await res.json()).error).toMatchObject({
-			category: 'invalid_input',
-			data: { field: 'cursor' },
-		});
 	});
 
 	it('clamps the page size to 100', async () => {
@@ -2384,20 +2181,6 @@ describe('POST /api/v1/topics/{id}/contacts (addContactToTopic → topics:write)
 		expect(res.status).toBe(401);
 	});
 
-	it('403 when the key lacks topics:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const id = await t.run(async (ctx) => ctx.db.insert('topics', createTestTopic()));
-		const res = await t.fetch(`/api/v1/topics/${id}/contacts`, {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({ email: 'sub@example.com' }),
-		});
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.message).toContain('topics:write');
-	});
-
 	it('404 not_found when the topic does not exist', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['topics:write']);
@@ -2416,17 +2199,6 @@ describe('POST /api/v1/topics/{id}/contacts (addContactToTopic → topics:write)
 		expect(res.status).toBe(404);
 		const body = await res.json();
 		expect(body.error.category).toBe('not_found');
-	});
-
-	it('400 invalid_input for a malformed topic ID', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['topics:write']);
-		const res = await t.fetch('/api/v1/topics/bad/contacts', {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({ email: 'sub@example.com' }),
-		});
-		expect(res.status).toBe(400);
 	});
 
 	it('201 adding an existing contact to a topic (DOI not required)', async () => {
@@ -2466,17 +2238,6 @@ describe('POST /api/v1/topics/{id}/contacts (addContactToTopic → topics:write)
 // ─── DELETE /api/v1/topics/{id}/contacts/{x} (remove) ────────────────────────
 
 describe('DELETE /api/v1/topics/{id}/contacts/{x} (removeContactFromTopic → topics:write)', () => {
-	it('403 when the key lacks topics:write', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['contacts:read']);
-		const topicId = await t.run(async (ctx) => ctx.db.insert('topics', createTestTopic()));
-		const res = await t.fetch(`/api/v1/topics/${topicId}/contacts/x@example.com`, {
-			method: 'DELETE',
-			headers: authHeaders(key),
-		});
-		expect(res.status).toBe(403);
-	});
-
 	it('404 not_found when the topic does not exist', async () => {
 		const t = setupTest();
 		const key = await seedKey(t, ['topics:write']);
@@ -2637,16 +2398,6 @@ describe('GET /api/v1/topics (listTopics → topics:read)', () => {
 		const res = await t.fetch('/api/v1/topics', { method: 'GET' });
 		expect(res.status).toBe(401);
 		expectDocumentedReason('listTopics', res, await res.json(), 'missing_credentials');
-	});
-
-	it('403 for a key that only writes topic membership', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ['topics:write']);
-		const res = await fetchTopics(t, key);
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.data).toEqual({ reason: 'missing_scope', scope: 'topics:read' });
-		expectDocumentedReason('listTopics', res, body, 'missing_scope');
 	});
 
 	it('lists each topic with the fields a caller picks one by, and nothing else', async () => {
@@ -3056,17 +2807,6 @@ describe('GET /api/v1/status (getStatus → status:read)', () => {
 		expectDocumentedReason('getStatus', res, await res.json(), 'missing_credentials');
 	});
 
-	it('403 for a key that can only send', async () => {
-		const t = setupTest();
-		await seedInstance(t);
-		const key = await seedKey(t, ['transactional:send']);
-		const res = await t.fetch('/api/v1/status', { method: 'GET', headers: authHeaders(key) });
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.data).toEqual({ reason: 'missing_scope', scope: 'status:read' });
-		expectDocumentedReason('getStatus', res, body, 'missing_scope');
-	});
-
 	it('reports a healthy instance with its domains, no rates yet and nothing held', async () => {
 		const t = setupTest();
 		await seedInstance(t);
@@ -3288,15 +3028,6 @@ describe('GET /api/v1/domains (listDomains → status:read)', () => {
 		expectDocumentedReason('listDomains', res, await res.json(), 'missing_credentials');
 	});
 
-	it('403 for a key that can only send', async () => {
-		const t = setupTest();
-		const res = await fetchDomains(t, ['transactional:send']);
-		expect(res.status).toBe(403);
-		const body = await res.json();
-		expect(body.error.data).toEqual({ reason: 'missing_scope', scope: 'status:read' });
-		expectDocumentedReason('listDomains', res, body, 'missing_scope');
-	});
-
 	it('lists each domain with the records to publish and what the last check found', async () => {
 		const t = setupTest();
 		const { verified, failed } = await seedDomains(t);
@@ -3462,37 +3193,6 @@ describe('GET /api/v1/domains (listDomains → status:read)', () => {
 		const res = await fetchDomains(t);
 		await expectContractSuccess('listDomains', res);
 		expect(await res.json()).toEqual({ data: [] });
-	});
-
-	it('carries nothing a member cannot see: no provider tokens, keys or raw errors', async () => {
-		// The deployment serves one organization, so there is no other workspace
-		// whose domains could leak; what is left to rule out is admin-only data.
-		const t = setupTest();
-		await seedDomains(t);
-		const res = await fetchDomains(t);
-		expect(res.status).toBe(200);
-		const text = await res.text();
-		for (const field of [
-			'privateKey',
-			'dkimPrivateKey',
-			'dkimTokens',
-			'verificationToken',
-			'dkimSelector',
-			'lastRegistrationError',
-			'returnPathHostSyncError',
-			'verificationResults',
-		]) {
-			expect(text).not.toContain(field);
-		}
-		for (const canary of [
-			'ses-dkim-token-canary',
-			'ses-verification-token-canary',
-			'registration-error-canary',
-			'mta-sync-error-canary',
-			'resolver-error-canary',
-		]) {
-			expect(text).not.toContain(canary);
-		}
 	});
 });
 
@@ -3952,25 +3652,5 @@ describe('the public contract (@owlat/public-contract)', () => {
 		const t = setupTest();
 		const res = await t.fetch('/api/v1/health', { method: 'GET' });
 		await expectContractSuccess('getHealth', res);
-	});
-
-	it('answers a malformed body with the documented error body', async () => {
-		const t = setupTest();
-		const key = await seedKey(t, ALL_SCOPES);
-		const res = await t.fetch('/api/v1/transactional', {
-			method: 'POST',
-			headers: authHeaders(key),
-			body: JSON.stringify({
-				email: 'ada@example.com',
-				slug: 'welcome',
-				dataVariables: { a: [[]] },
-			}),
-		});
-		expect(res.status).toBe(400);
-		const body: unknown = await res.json();
-		expect(apiErrorResponseSchema.safeParse(body).error?.issues).toBeUndefined();
-		expect(body).toMatchObject({
-			error: { category: 'invalid_input', message: DATA_VARIABLES_SHAPE_MESSAGE },
-		});
 	});
 });

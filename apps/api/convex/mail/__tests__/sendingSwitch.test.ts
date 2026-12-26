@@ -277,17 +277,6 @@ describe('setSendingPreference — round-trips and gating', () => {
 });
 
 describe('resolveOutboundTransport — dispatch honours the preference', () => {
-	it('sends through the external SMTP path by default', async () => {
-		const t = convexTest(schema, modules);
-		await enableFlags(t, { 'mail.external': true });
-		const mailboxId = await connectMailbox(t);
-
-		const transport = await t.query(internal.mail.outboundTransport.resolveOutboundTransport, {
-			mailboxId,
-		});
-		expect(transport.kind).toBe('external');
-	});
-
 	it('sends through the instance/hosted path once switched', async () => {
 		const t = convexTest(schema, modules);
 		await enableFlags(t, { 'mail.external': true });

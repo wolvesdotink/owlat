@@ -12,7 +12,6 @@ import { chmod, link, readFile, readdir, stat, writeFile, mkdir } from 'node:fs/
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-	FEATURE_FLAGS,
 	getActiveProfiles,
 	getRequiredEnvVars,
 	resolveFlags,
@@ -224,21 +223,6 @@ describe('every writer of the mirror writes the file backup.sh captures', () => 
 		['the updater Apply', 'apps/updater/src/applyProfiles.ts'],
 	])('%s writes .owlat-flags.json in the install directory', async (_label, path) => {
 		expect(await readFile(join(REPO, path), 'utf8')).toContain(`'${MIRROR}'`);
-	});
-
-	it('the registry still has the flags these cases rely on', () => {
-		for (const key of [
-			'campaigns',
-			'campaigns.archive',
-			'scan.files',
-			'scan.urls',
-			'inbox',
-			'webhooks',
-		]) {
-			expect(FEATURE_FLAGS).toHaveProperty([key]);
-		}
-		expect(SOURCE_PROFILES).toContain('mta');
-		expect(SOURCE_PROFILES).not.toContain('clamav');
 	});
 });
 

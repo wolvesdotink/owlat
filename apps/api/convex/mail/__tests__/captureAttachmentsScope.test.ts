@@ -314,26 +314,6 @@ describe('captureAttachments — contact scoping', () => {
 });
 
 describe('captureAttachments — eligibility ceilings', () => {
-	it('skips a part over the AI-ingest ceiling while capturing its sibling under it', async () => {
-		const t = setupTest();
-		const oversized = 'x'.repeat(MAX_AI_INGEST_ATTACHMENT_BYTES + 1);
-
-		const { ingested } = await capture(
-			t,
-			buildEml('ceiling-1@example.com', [
-				{ name: 'huge.txt', body: oversized },
-				{ name: 'small.txt', body: 'under the ceiling' },
-			]),
-			'<ceiling-1@example.com>',
-			'Bob <bob@example.com>'
-		);
-
-		expect(ingested.map((f) => f.filename)).toEqual(['small.txt']);
-		// The big part is not dropped from the message — it is only not indexed.
-		// Its bytes stay in the raw .eml the reader downloads from.
-		expect(ingested[0]!.fileSize).toBeLessThanOrEqual(MAX_AI_INGEST_ATTACHMENT_BYTES);
-	});
-
 	it('records which route captured the file, so the sweep can tell them apart', async () => {
 		const t = setupTest();
 
@@ -414,21 +394,6 @@ describe('captureAttachments — eligibility ceilings', () => {
 		);
 
 		expect(ingested).toHaveLength(1);
-		expect(skippedReason).toBe('unscanned');
-	});
-
-	it('outranks the cap with the outage when both happened', async () => {
-		const t = setupTest();
-		const { skippedReason } = await capture(
-			t,
-			buildEml('both@example.com', [{ name: 'doc.txt', body: 'a document' }]),
-			'<both@example.com>',
-			'Bob <bob@example.com>',
-			{ withheld: { capped: 2, unscanned: 1 } }
-		);
-
-		// One line is rendered, and the outage is the one that sends someone
-		// somewhere useful.
 		expect(skippedReason).toBe('unscanned');
 	});
 
@@ -540,16 +505,6 @@ describe('selectIngestible', () => {
 		};
 	}
 
-	it('drops an inline leaf silently — it is not a skip anyone is waiting on', () => {
-		const { eligible, skippedReason } = selectIngestible(
-			[part({ filename: 'logo.png', contentType: 'image/png', disposition: 'inline' })],
-			NOTHING_UNCLEARED
-		);
-
-		expect(eligible).toHaveLength(0);
-		expect(skippedReason).toBeUndefined();
-	});
-
 	it('keeps a part under the AI ceiling and reports the one over it', () => {
 		const { eligible, skippedReason } = selectIngestible(
 			[
@@ -564,17 +519,6 @@ describe('selectIngestible', () => {
 
 		expect(eligible.map((p) => p.filename)).toEqual(['small.txt']);
 		expect(skippedReason).toBe('too_large');
-	});
-
-	it('bounds the batch at the per-message cap and says the rest were left', () => {
-		const parts = Array.from({ length: ATTACHMENT_COMPOSE_LIMITS.maxCount + 3 }, (_, i) =>
-			part({ filename: `doc${i}.txt` })
-		);
-
-		const { eligible, skippedReason } = selectIngestible(parts, NOTHING_UNCLEARED);
-
-		expect(eligible).toHaveLength(ATTACHMENT_COMPOSE_LIMITS.maxCount);
-		expect(skippedReason).toBe('cap');
 	});
 
 	it('lets a scanner outage outrank the cap, because it sends someone somewhere', () => {

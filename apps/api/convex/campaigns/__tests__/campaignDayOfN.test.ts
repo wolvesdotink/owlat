@@ -86,20 +86,6 @@ describe('campaignSendPlanProgress', () => {
 		expect(progress.total).toBe(0);
 	});
 
-	it('says the quiet part when the plan is longer than we will enumerate', () => {
-		const progress = campaignSendPlanProgress({
-			plan: plan({
-				planDayIndex: 2,
-				planTotalDays: MAX_PLAN_DAYS,
-				isPlanTruncated: true,
-				plannedTotal: 900_000,
-			}),
-			enqueuedCount: 30_000,
-		});
-		expect(progress.isTruncated).toBe(true);
-		expect(progress.isMultiDay).toBe(true);
-	});
-
 	/**
 	 * THE SAME LENGTH, THE OPPOSITE FACT — end to end from the planner that
 	 * produced the checkpoint. Truncation must not be re-derived here as

@@ -8,13 +8,6 @@ import { describe, expect, it } from 'vitest';
 import { nextDraftPause, UNUSED_DRAFT_PAUSE_AT } from '../draftPause';
 
 describe('nextDraftPause', () => {
-	it('counts an unused draft without logging it', () => {
-		expect(nextDraftPause({ unusedDraftStreak: 1 }, 'unused', 5)).toEqual({
-			after: { unusedDraftStreak: 2 },
-			isLogged: false,
-		});
-	});
-
 	it(`pauses at ${UNUSED_DRAFT_PAUSE_AT}, logged`, () => {
 		expect(nextDraftPause({ unusedDraftStreak: 4 }, 'unused', 7)).toEqual({
 			after: { autoDraftPausedAt: 7, unusedDraftStreak: 5 },

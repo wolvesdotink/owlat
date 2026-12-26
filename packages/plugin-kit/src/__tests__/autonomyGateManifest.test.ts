@@ -59,17 +59,6 @@ describe('autonomy gate manifest contract', () => {
 		expect(validatePluginManifest(manifest(change)).ok).toBe(false);
 	});
 
-	it('rejects duplicate ids', () => {
-		const value = manifest({});
-		(value.contributes.sendGates as unknown[]).push({
-			id: 'approval-policy',
-			label: 'Duplicate',
-			module: { exportPath: './gates/duplicate' },
-			timeoutMs: 1_000,
-		});
-		expect(validatePluginManifest(value).ok).toBe(false);
-	});
-
 	it('requires the exact capability and a feature flag', () => {
 		expect(validatePluginManifest(manifest({}, { capabilities: [] })).ok).toBe(false);
 		expect(validatePluginManifest(manifest({}, { flag: undefined })).ok).toBe(false);

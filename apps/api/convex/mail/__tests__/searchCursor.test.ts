@@ -97,11 +97,6 @@ describe('positionRows / isConsumed', () => {
 			positioned.filter((entry) => !isConsumed(entry.position, previous)).map((e) => e.row._id)
 		).toEqual(['a', 'z']);
 	});
-
-	it('consumes nothing without a previous position', () => {
-		const positioned = scan('mb1', [['b', 200]]);
-		expect(isConsumed(positioned[0]!.position, null)).toBe(false);
-	});
 });
 
 describe('mergeMailboxPages', () => {

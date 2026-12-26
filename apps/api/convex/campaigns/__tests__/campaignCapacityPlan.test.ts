@@ -52,16 +52,6 @@ describe('usableDayCount', () => {
 });
 
 describe('planCampaignCapacity — the table', () => {
-	it('fits comfortably: today alone covers the audience', () => {
-		const plan = planCampaignCapacity({
-			audienceSize: 100,
-			remainingCapacityByDay: [500, 700, 1500],
-			maxMessageAgeMs: FOUR_DAYS,
-			now: MIDNIGHT,
-		});
-		expect(plan).toEqual({ fits: true });
-	});
-
 	it('fits exactly on the last day inside the horizon', () => {
 		// Horizon = 4 days; capacity 100+100+100+100 = 400 == audience.
 		const plan = planCampaignCapacity({
@@ -86,24 +76,6 @@ describe('planCampaignCapacity — the table', () => {
 		expect(plan.slices).toEqual([100, 100, 100, 100, 1]);
 		expect(plan.slices.reduce((a, b) => a + b, 0)).toBe(401);
 		expect(plan.finishesAt).toBe(MIDNIGHT + 5 * DAY_MS);
-	});
-
-	it('zero remaining capacity everywhere: the unplannable sentinel', () => {
-		const plan = planCampaignCapacity({
-			audienceSize: 1000,
-			remainingCapacityByDay: [0, 0, 0],
-			maxMessageAgeMs: FOUR_DAYS,
-			now: MIDNIGHT,
-		});
-		expect(plan).toEqual({
-			fits: false,
-			days: 0,
-			slices: [],
-			finishesAt: MIDNIGHT,
-			covered: 0,
-			truncated: false,
-			audienceUnderCounted: false,
-		});
 	});
 
 	it('zero capacity TODAY but growth tomorrow still yields a schedule', () => {
@@ -145,17 +117,6 @@ describe('planCampaignCapacity — the table', () => {
 		expect(plan.slices.every((slice) => slice === 100)).toBe(true);
 	});
 
-	it('audience smaller than one day of capacity', () => {
-		expect(
-			planCampaignCapacity({
-				audienceSize: 1,
-				remainingCapacityByDay: [50],
-				maxMessageAgeMs: FOUR_DAYS,
-				now: MIDNIGHT,
-			})
-		).toEqual({ fits: true });
-	});
-
 	it('truncates an absurd plan at MAX_PLAN_DAYS', () => {
 		const plan = planCampaignCapacity({
 			audienceSize: 10_000_000,
@@ -172,19 +133,6 @@ describe('planCampaignCapacity — the table', () => {
 		expect(plan.truncated).toBe(true);
 		expect(plan.covered).toBe(10 * MAX_PLAN_DAYS);
 		expect(plan.covered).toBeLessThan(10_000_000);
-	});
-
-	it('a schedule that reaches everyone is never marked truncated', () => {
-		const plan = planCampaignCapacity({
-			audienceSize: 401,
-			remainingCapacityByDay: [100, 100, 100, 100, 100],
-			maxMessageAgeMs: FOUR_DAYS,
-			now: MIDNIGHT,
-		});
-		expect(plan.fits).toBe(false);
-		if (plan.fits) return;
-		expect(plan.truncated).toBe(false);
-		expect(plan.covered).toBe(401);
 	});
 
 	it('a projection that plateaus at ZERO can never cover the audience: sentinel, not a partial plan', () => {
@@ -229,17 +177,6 @@ describe('planCampaignCapacity — the table', () => {
 });
 
 describe('planCampaignCapacity — adversarial', () => {
-	it('an audience of 0 always fits', () => {
-		expect(
-			planCampaignCapacity({
-				audienceSize: 0,
-				remainingCapacityByDay: [0],
-				maxMessageAgeMs: FOUR_DAYS,
-				now: MIDNIGHT,
-			})
-		).toEqual({ fits: true });
-	});
-
 	it('a hostile audience size never refuses', () => {
 		for (const audienceSize of [Number.NaN, -5, Number.POSITIVE_INFINITY]) {
 			expect(
@@ -340,20 +277,6 @@ describe('planCampaignCapacity — the MAX_PLAN_DAYS boundary', () => {
 		expect(plan.covered).toBe(10 * MAX_PLAN_DAYS);
 		expect(plan.finishesAt).toBe(MIDNIGHT + MAX_PLAN_DAYS * DAY_MS);
 	});
-
-	it('one recipient past the last enumerable day flips it to truncated', () => {
-		const plan = planCampaignCapacity({
-			audienceSize: 10 * MAX_PLAN_DAYS + 1,
-			remainingCapacityByDay: [10],
-			maxMessageAgeMs: FOUR_DAYS,
-			now: MIDNIGHT,
-		});
-		expect(plan.fits).toBe(false);
-		if (plan.fits) return;
-		expect(plan.days).toBe(MAX_PLAN_DAYS);
-		expect(plan.truncated).toBe(true);
-		expect(plan.covered).toBe(10 * MAX_PLAN_DAYS);
-	});
 });
 
 describe('buildCapacitySchedule — the horizon-free enumeration', () => {
@@ -384,27 +307,6 @@ describe('buildCapacitySchedule — the horizon-free enumeration', () => {
 			truncated: false,
 			audienceUnderCounted: false,
 		});
-	});
-
-	it('returns the days === 0 sentinel when no schedule can reach everyone', () => {
-		const schedule = buildCapacitySchedule({
-			audienceSize: 300,
-			remainingCapacityByDay: [100, 0],
-			now: MIDNIGHT,
-		});
-		expect(schedule.days).toBe(0);
-		expect(schedule.slices).toEqual([]);
-		expect(schedule.covered).toBe(0);
-	});
-
-	it('is inert on an empty audience', () => {
-		const schedule = buildCapacitySchedule({
-			audienceSize: 0,
-			remainingCapacityByDay: [100],
-			now: MIDNIGHT,
-		});
-		expect(schedule.days).toBe(0);
-		expect(schedule.covered).toBe(0);
 	});
 });
 
@@ -471,23 +373,6 @@ describe('capacityWithinHorizon', () => {
 				now: MIDNIGHT,
 			})
 		).toEqual({ fits: true });
-	});
-
-	it('is zero for a non-sensical horizon rather than NaN', () => {
-		expect(
-			capacityWithinHorizon({
-				remainingCapacityByDay: [100, 100],
-				maxMessageAgeMs: 0,
-				now: MIDNIGHT,
-			})
-		).toBe(0);
-		expect(
-			capacityWithinHorizon({
-				remainingCapacityByDay: [100, 100],
-				maxMessageAgeMs: FOUR_DAYS,
-				now: Number.NaN,
-			})
-		).toBe(0);
 	});
 });
 

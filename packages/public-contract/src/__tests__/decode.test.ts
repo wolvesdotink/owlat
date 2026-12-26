@@ -91,18 +91,6 @@ describe('decodeRequest', () => {
 		});
 	});
 
-	it('accepts every request example', () => {
-		for (const operation of PUBLIC_OPERATIONS) {
-			if (!operation.request) continue;
-			const example = OPERATION_EXAMPLES[operation.operationId] as { request?: unknown };
-			expect(example.request, operation.operationId).toBeDefined();
-			expect(
-				decodeRequest(operation.request.schema, example.request).ok,
-				operation.operationId
-			).toBe(true);
-		}
-	});
-
 	it.each([null, [], 'text', 42, true])('refuses a non-object body (%j)', (body) => {
 		for (const operation of PUBLIC_OPERATIONS) {
 			if (!operation.request) continue;

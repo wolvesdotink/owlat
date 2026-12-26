@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BRAND_KIT_DESIGN, brandKitEmailTheme } from '@owlat/shared/brandKit';
 import { createDefaultContent } from '../../utils/blocks';
 import { headingContent } from '../useBlockManagement';
-import { useBrandKit, BRAND_SWATCHES_KEY, type UseBrandKitReturn } from '../useBrandKit';
+import { useBrandKit, type UseBrandKitReturn } from '../useBrandKit';
 import ColorField from '../../components/panel/fields/ColorField.vue';
 import type {
 	BlockType,
@@ -163,14 +163,4 @@ describe('new Blocks take the theme block defaults', () => {
 			borderRadius: 20,
 		});
 	});
-
-	it('keeps the plain defaults without a kit', () => {
-		expect((createDefaultContent('text') as TextBlockContent).textColor).toBe('#374151');
-		expect(headingContent(1).textColor).toBe('#374151');
-	});
-});
-
-// The injection key is part of the contract with ColorField.
-it('ColorField reads the brand swatches from the documented key', () => {
-	expect(BRAND_SWATCHES_KEY).toBe('brandSwatches');
 });

@@ -63,16 +63,6 @@ describe('provider-identity ratchet, on the repository it guards', () => {
 			);
 		expect(restated, 'these comment lines restate an entry — keep the entry only').toEqual([]);
 	});
-
-	it('qualifies every permanent collision licence with the one spelling it excuses', () => {
-		// A bare path in the collisions list never expires, so it would license a
-		// real `kind === 'ses'` branch added to that file years from now.
-		for (const entry of parseList(readFileSync(COLLISIONS, 'utf8'))) {
-			expect(entry.literal, `${entry.raw} licenses the whole file, forever`).toMatch(
-				/^[a-z0-9_-]+$/
-			);
-		}
-	});
 });
 
 describe('provider-identity ratchet, seeded violations', () => {

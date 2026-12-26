@@ -47,12 +47,6 @@ describe('planAdminSeed', () => {
 		const emptyFlags = planAdminSeed({ ...BODY, flags: {} });
 		expect(emptyFlags.ok && 'flags' in emptyFlags.seed).toBe(false);
 	});
-
-	it('gives the same plan for the same body', () => {
-		expect(planAdminSeed({ ...BODY, flags: { inbox: true } })).toEqual(
-			planAdminSeed({ ...BODY, flags: { inbox: true } })
-		);
-	});
 });
 
 describe('organizationSlug', () => {

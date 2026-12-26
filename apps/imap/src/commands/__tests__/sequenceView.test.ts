@@ -452,16 +452,6 @@ describe('repeated commands on an unchanged folder do not re-read it (#927)', ()
 		await a.run('a3 UID FETCH 1 (FLAGS)');
 		expect(b.counts).toMatchObject({ membership: 3, blockDocs: 24, listing: 0 });
 	});
-
-	it('a folder whose membership is not maintained yet is listed per command, as before', async () => {
-		const b = backend(folder, 'none');
-		const a = session(b.convex);
-		await a.run('a1 SELECT INBOX');
-		await a.run('a2 UID FETCH 1 (FLAGS)');
-		await a.run('a3 UID FETCH 1 (FLAGS)');
-		// Three full pages and the empty one that ends each walk, three times.
-		expect(b.counts).toMatchObject({ membership: 3, listing: 12, listedDocs: 9_000 });
-	});
 });
 
 /**

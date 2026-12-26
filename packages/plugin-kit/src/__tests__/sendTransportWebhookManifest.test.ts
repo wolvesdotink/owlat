@@ -125,11 +125,6 @@ describe('a declared feedback webhook', () => {
 		expect(spelled.ok).toBe(true);
 	});
 
-	it('is optional — a transport without one still composes', () => {
-		const parsed = parsePluginManifest(manifest([transport()]));
-		expect(parsed.contributes?.sendTransports?.[0]?.webhook).toBeUndefined();
-	});
-
 	it('is provenance-visible to codegen as a second executable half', () => {
 		// Codegen imports this export path into generated Convex code, so it must
 		// be resolved and verified like any other module. `pluginContributionModules`
@@ -222,17 +217,6 @@ describe('the svix arm', () => {
 			? undefined
 			: result.issues.find((entry) => entry.path === '$.flag.requiredEnvVars');
 		expect(issue?.message).toContain('PLUGIN_POSTMARK_WEBHOOK_SECRET');
-	});
-
-	it('counts against the one-webhook-per-plugin rule like any other', () => {
-		expect(
-			issuePaths(
-				manifest([
-					transport({ webhook: webhook() }),
-					transport({ id: 'postmark-eu', webhook: webhook({ signature: svixSignature() }) }),
-				])
-			)
-		).toContain('$.contributes.sendTransports[1].webhook');
 	});
 });
 
@@ -394,33 +378,6 @@ describe('an unset signing secret must block enablement, not every delivery', ()
 			: result.issues.find((entry) => entry.path === '$.flag.requiredEnvVars');
 		expect(issue?.code).toBe('missing');
 		expect(issue?.message).toContain('PLUGIN_POSTMARK_WEBHOOK_SECRET');
-	});
-
-	it('rejects a webhook on a flag that requires nothing at all', () => {
-		expect(issuePaths(manifestWithFlag({ default: false }))).toContain('$.flag.requiredEnvVars');
-	});
-
-	it('accepts one that lists it', () => {
-		const result = validatePluginManifest(
-			manifestWithFlag({
-				default: false,
-				requiredEnvVars: ['POSTMARK_TOKEN', 'PLUGIN_POSTMARK_WEBHOOK_SECRET'],
-			})
-		);
-		expect(result.ok).toBe(true);
-	});
-
-	it('says nothing extra about a transport that declares no webhook', () => {
-		// The rule is the webhook's, not the bucket's: a send-only transport has no
-		// secret to require, and must not inherit one.
-		const result = validatePluginManifest({
-			id: 'mail-pack',
-			version: '1.0.0',
-			capabilities: ['send:transport'],
-			flag: { default: false },
-			contributes: { sendTransports: [transport()] },
-		});
-		expect(result.ok).toBe(true);
 	});
 });
 

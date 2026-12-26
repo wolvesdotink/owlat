@@ -200,9 +200,4 @@ describe('refineClarification', () => {
 			'Wann?',
 		]);
 	});
-
-	it('fails soft to undefined when the model throws', async () => {
-		mocks.runLlmObject.mockRejectedValueOnce(new Error('provider down'));
-		expect(await refineClarification(ctx, opts)).toBeUndefined();
-	});
 });

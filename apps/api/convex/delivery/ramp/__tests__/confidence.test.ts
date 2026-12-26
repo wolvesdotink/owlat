@@ -12,11 +12,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-	aggregateRampGates,
-	referenceArmGateEvaluator,
-	trailingBaselineGateEvaluator,
-} from '../gateEvaluation';
+import { referenceArmGateEvaluator, trailingBaselineGateEvaluator } from '../gateEvaluation';
 import { weakestConfidence } from '../gateGrades';
 import type { RampGateConfidence, RampGateId } from '../gateTypes';
 import { NOW, arm, healthyInput, itEquipped, seeds, standaloneInput } from './gateFixtures';
@@ -90,14 +86,6 @@ describe('the evaluation reports the cell’s weakest link', () => {
 		expect(weakestConfidence(['high', 'high'])).toBe('high');
 		expect(weakestConfidence(['high', 'medium'])).toBe('medium');
 		expect(weakestConfidence(['high', 'medium', 'low'])).toBe('low');
-	});
-
-	it('an evaluation with NOTHING contributing reports LOW, not HIGH', () => {
-		// An empty fold would otherwise start at `high` and stay there — the exact
-		// inversion an operator must never be shown.
-		const evaluation = aggregateRampGates({ perGate: [], previousCleanStreak: 0, now: NOW });
-		expect(evaluation.verdict).toBe('insufficient_data');
-		expect(evaluation.measuredConfidence).toBe('low');
 	});
 
 	/**

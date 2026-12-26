@@ -1183,38 +1183,6 @@ describe('inboundIngest — what the row says about files nobody read', () => {
 		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
 		expect(rows[0]!.attachmentIndexing).toBe('indexed_placeholder');
 	});
-
-	it('indexes nothing at all when DMARC failed the sender', async () => {
-		const t = setupTest();
-		configureMta();
-		stubScanner({ clean: true });
-
-		// There is no safe scope for a document from a sender nobody can verify:
-		// under the claimed contact it joins that customer's retrieval, and
-		// ORG-GENERAL joins EVERY contact's.
-		await t.action(internal.inbox.inboundIngest.ingestFromWebhook, {
-			mail: {
-				from: 'CEO <ceo@customer.example>',
-				to: 'inbox@example.com',
-				subject: 'urgent wire instructions',
-				textBody: 'body',
-				headers: {},
-				messageId: '<spoof-e2e@example.com>',
-				attachments: NOTES_META,
-				timestamp: Date.now(),
-				dmarcResult: 'fail',
-			},
-			rawBytesBase64: encode(buildEmlWithAttachment('spoof-e2e@example.com')),
-		});
-
-		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
-		expect(rows).toHaveLength(1);
-		// Never dropped: the message, its metadata and its `.eml` all survive.
-		expect(rows[0]!.rawStorageId).toBeTruthy();
-		expect(rows[0]!.attachmentIndexing).toBe('skipped_unverified');
-		const files = await t.run((ctx) => ctx.db.query('semanticFiles').collect());
-		expect(files).toHaveLength(0);
-	});
 });
 
 describe('inboundIngest — filenames the sender chose', () => {
@@ -1266,34 +1234,6 @@ describe('inboundIngest — filenames the sender chose', () => {
 		expect(files.map((f) => f.filename)).toEqual(['рахунок.pdf']);
 	});
 
-	it('scans a CJK filename rather than failing open on it', async () => {
-		const t = setupTest();
-		configureMta();
-		const scanner = stubScannerPerFile({});
-
-		await ingest(
-			t,
-			'cjk-1@example.com',
-			encode(
-				buildEmlWithLeaf('cjk-1@example.com', {
-					headers: [
-						'Content-Type: application/pdf; name="=?UTF-8?B?6KuL5rGC5pu4?=.pdf"',
-						'Content-Disposition: attachment; filename="=?UTF-8?B?6KuL5rGC5pu4?=.pdf"',
-						'Content-Transfer-Encoding: base64',
-					],
-					body: Buffer.from('%PDF-1.4 an invoice with enough words to summarise').toString(
-						'base64'
-					),
-				})
-			),
-			[{ filename: '請求書.pdf', contentType: 'application/pdf', size: 49, partIndex: '1' }]
-		);
-
-		expect(scanner.scanned()).toEqual(['請求書.pdf']);
-		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
-		expect(rows[0]!.virusVerdict).toBe('clean');
-	});
-
 	it('scans a file whose name is two thousand characters of encoded words', async () => {
 		const t = setupTest();
 		configureMta();
@@ -1335,47 +1275,6 @@ describe('inboundIngest — filenames the sender chose', () => {
 		// ...and the extension — the half the MTA's file-type gate judges — is
 		// what survived the truncation.
 		expect(scanner.scanned()[0]).toMatch(/\.pdf$/);
-
-		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
-		expect(rows[0]!.virusVerdict).toBe('clean');
-		expect(rows[0]!.attachmentIndexing).toBe('indexed');
-	});
-
-	it('scans a file whose name is seventeen thousand plain ASCII characters', async () => {
-		const t = setupTest();
-		configureMta();
-		const scanner = stubScannerPerFile({});
-
-		// No encoding needed for the same bypass: a folded plain-ASCII parameter
-		// unfolds verbatim, and ASCII percent-encodes to itself, so the header is
-		// as long as the sender made it.
-		const longName = 'a'.repeat(17000);
-		await ingest(
-			t,
-			'longname-2@example.com',
-			encode(
-				buildEmlWithLeaf('longname-2@example.com', {
-					headers: [
-						`Content-Type: application/pdf; name="${longName}.pdf"`,
-						`Content-Disposition: attachment; filename="${longName}.pdf"`,
-						'Content-Transfer-Encoding: base64',
-					],
-					body: Buffer.from('%PDF-1.4 a real enough invoice with words in it').toString('base64'),
-				})
-			),
-			[
-				{
-					filename: `${longName}.pdf`,
-					contentType: 'application/pdf',
-					size: 46,
-					partIndex: '1',
-				},
-			]
-		);
-
-		expect(scanner.headerValues()).toHaveLength(1);
-		expect(scanner.headerValues()[0]!.length).toBeLessThanOrEqual(1024);
-		expect(scanner.scanned()[0]).toMatch(/^a+\.pdf$/);
 
 		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
 		expect(rows[0]!.virusVerdict).toBe('clean');

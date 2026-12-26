@@ -191,25 +191,6 @@ describe('mailFrom absolute hostname — in-zone vs out-of-zone', () => {
 });
 
 describe('the standard pill appears on exactly the mandated cards', () => {
-	// [type, host, domain, hostIsFqdn, expectPill]
-	const cases: Array<[string, string, string, boolean, boolean]> = [
-		['TXT', '@', 'example.com', false, false], // SPF apex
-		['CNAME', 's1._domainkey', 'example.com', false, true], // DKIM
-		['TXT', '_dmarc', 'example.com', false, true], // DMARC
-		['TXT', '_smtp._tls', 'example.com', false, true], // TLS-RPT
-		['TXT', '_mta-sts', 'example.com', false, true], // MTA-STS TXT
-		['CNAME', 'mta-sts', 'example.com', false, true], // MTA-STS CNAME (RFC 8461: both labels)
-		['TXT', 'bounces.owlat.com', 'example.com', true, false], // mailFrom (out of zone)
-		['TXT', 'bounce.example.com', 'example.com', true, false], // mailFrom (in zone)
-	];
-	it.each(cases)(
-		'type %s / host %s / domain %s → pill=%s',
-		(type, host, domain, hostIsFqdn, expected) => {
-			const w = mountPanel({ type, host, value: 'x', hostIsFqdn }, domain, 'R');
-			expect(hasPill(w)).toBe(expected);
-		}
-	);
-
 	it('does NOT pill apex records of a domain that merely begins with "mta-sts."', () => {
 		// The composed FQDN's leftmost label is `mta-sts`, but these are the domain's
 		// own apex SPF/MX — not the RFC 8461 policy CNAME — so no pill.

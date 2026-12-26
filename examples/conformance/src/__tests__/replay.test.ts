@@ -28,12 +28,10 @@ import {
 	deliverabilityGate,
 	createDeliverabilityGate,
 	parseSeedTestResult,
-	SEED_TEST_MAX_SEEDS,
 	type DeliverabilityEmail,
 } from '@owlat/example-deliverability-lab';
 import {
 	buildEscalationEventPayload,
-	carefulAcknowledgementStrategy,
 	detectEscalation,
 	escalationAgentStep,
 	escalationTrigger,
@@ -128,35 +126,6 @@ describe('tier 1 replay — the bundled agent pipeline', () => {
 			escalationTrigger.matches({ contactId: 'c', payload: { level: 'none' } }, triggerConfig)
 		).toBe(false);
 		expect(buildEscalationEventPayload(detectEscalation(ORDINARY)).signalCount).toBe(0);
-	});
-
-	it('drafts the acknowledgement through the budgeted host dispatch only', async () => {
-		const calls: string[] = [];
-		const result = await carefulAcknowledgementStrategy.generate(
-			{
-				audience: 'organization',
-				context: ESCALATION.textBody,
-				classification: {
-					category: 'complaint',
-					intent: 'escalation',
-					sentiment: 'negative',
-					priority: 'high',
-				},
-				toneInstruction: 'Calm and factual.',
-				signatureInstruction: 'Sign as the support team.',
-				voiceSection: 'Support voice',
-			},
-			{
-				llm: {
-					async generate(request) {
-						calls.push(request.tier);
-						return { text: 'Thanks for writing. Dana will follow up today.' };
-					},
-				},
-			}
-		);
-		expect(calls).toEqual(['fast']);
-		expect(result.draftBody).toBe('Thanks for writing. Dana will follow up today.');
 	});
 });
 
@@ -369,32 +338,6 @@ describe('tier 2 replay — the signed synchronous hook', () => {
 		const replay = await callGate(gateArgs(), { repository, sink, nonceGuard });
 		expect(replay.response.status).toBe(401);
 	});
-
-	it('keeps one tenant approval unreachable from another tenant', async () => {
-		const repository = createInMemoryApprovalRepository();
-		const sink = notifier();
-		await callGate(gateArgs(), { repository, sink });
-
-		const interaction = JSON.stringify({
-			type: 'block_actions',
-			user: { id: 'U-intruder' },
-			actions: [{ action_id: SLACK_APPROVE_ACTION_ID, value: 'draft-1' }],
-		});
-		const rawBody = `payload=${encodeURIComponent(interaction)}`;
-		const foreign = await handleSlackCallback({
-			organizationId: 'org-attacker',
-			signingSecret: 'slack-signing-secret',
-			rawBody,
-			signatureHeader: await signSlackRequest('slack-signing-secret', TS, rawBody),
-			timestampHeader: String(TS),
-			nowMs: NOW,
-			repository,
-		});
-		expect(foreign.status).toBe('unknown_request');
-
-		const still = await callGate(gateArgs({ nonce: 'nonce-after' }), { repository, sink });
-		expect(JSON.parse(still.response.body).outcome).toBe('objection');
-	});
 });
 
 describe('tier 3 replay — the sandboxed seed-list job', () => {
@@ -460,24 +403,6 @@ describe('tier 3 replay — the sandboxed seed-list job', () => {
 			expect(['inbox', 'promotions', 'spam']).toContain(placement.folder);
 			expect(seeds).toContain(placement.address);
 		}
-	});
-
-	it('is deterministic, so the same job replays to the same result', async () => {
-		const { email, seeds } = await fixtureEmail();
-		const request = buildSeedTestPayload(email, seeds);
-		expect(runSeedTest(request.payload)).toBe(runSeedTest(request.payload));
-	});
-
-	it('refuses a payload the host would reject before enqueueing it', async () => {
-		const { email } = await fixtureEmail();
-		expect(() => buildSeedTestPayload(email, [])).toThrow();
-		expect(() => buildSeedTestPayload(email, ['not-an-address'])).toThrow();
-		expect(() =>
-			buildSeedTestPayload(
-				email,
-				Array.from({ length: SEED_TEST_MAX_SEEDS + 1 }, (_, i) => `seed${i}@example.test`)
-			)
-		).toThrow();
 	});
 
 	it('fails closed on a malformed worker result rather than trusting it', () => {

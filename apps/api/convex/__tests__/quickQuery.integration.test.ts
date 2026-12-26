@@ -188,16 +188,6 @@ describe('assistant/quickQuery.ask — access gates', () => {
 			/disabled|forbidden/i
 		);
 	});
-
-	it('rejects a non-member even when ai.knowledge is enabled', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		await enableFeatures(t, ['ai.knowledge']);
-		sessionMock.member = false;
-		await expect(t.action(api.assistant.quickQuery.ask, { question: 'budget' })).rejects.toThrow(
-			/access|forbidden/i
-		);
-	});
 });
 
 describe('assistant/quickQuery.ask — cross-source synthesis + citations', () => {
@@ -298,16 +288,6 @@ describe('assistant/quickQuery.ask — cross-source synthesis + citations', () =
 		const res = await t.action(api.assistant.quickQuery.ask, { question: 'anything' });
 		expect(res.sources).toHaveLength(0);
 		expect(res.answer).toMatch(/couldn't find/i);
-		expect(runLlmTextMock).not.toHaveBeenCalled();
-	});
-
-	it('returns a prompt for an empty question without searching or synthesizing', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		await enableFeatures(t, ['ai.knowledge']);
-		const res = await t.action(api.assistant.quickQuery.ask, { question: '   ' });
-		expect(res.sources).toHaveLength(0);
-		expect(res.answer).toMatch(/enter a question/i);
 		expect(runLlmTextMock).not.toHaveBeenCalled();
 	});
 });

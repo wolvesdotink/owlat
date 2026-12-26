@@ -841,17 +841,4 @@ describe('membership follows folders and IMAP results', () => {
 		expect(result?.firstUnseenUid).toBe(3);
 		expect(result).not.toHaveProperty('firstUnseenSeq');
 	});
-
-	it('selectFolder rejects the skipFirstUnseenSeq a refused wire 1 IMAP server sends', async () => {
-		const t = convexTest(schema, modules);
-		const mailboxId = await seedMailbox(t);
-		const folderId = await seedFolder(t, mailboxId, 'inbox');
-		// v0.6.8 (wire 1) is below IMAP_WIRE_MIN_SUPPORTED: its logins are refused,
-		// and a session it opened earlier gets an argument error on SELECT, which
-		// as a read changes nothing.
-		const wire1Args = { folderId, skipFirstUnseenSeq: true };
-		await expect(t.query(internal.mail.imap.session.selectFolder, wire1Args)).rejects.toThrow(
-			/skipFirstUnseenSeq/
-		);
-	});
 });

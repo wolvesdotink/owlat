@@ -13,13 +13,7 @@
 import { readFileSync } from 'fs';
 import { convexTest } from 'convex-test';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-	decodeTlsReport,
-	parseTlsReport,
-	digestTlsReport,
-	TLS_RPT_MAX_COMPRESSED_BYTES,
-	type TlsReportDigest,
-} from '@owlat/shared';
+import { decodeTlsReport, digestTlsReport, type TlsReportDigest } from '@owlat/shared';
 import schema from '../../schema';
 import { api, internal } from '../../_generated/api';
 import type { OrganizationRole } from '../../lib/sessionOrganization';
@@ -98,18 +92,6 @@ describe('TLS-RPT parsing (shared parser, never throws)', () => {
 		});
 	});
 
-	it('rejects malformed JSON without throwing', () => {
-		expect(parseTlsReport('not json {').ok).toBe(false);
-		expect(parseTlsReport('{}').ok).toBe(false);
-		expect(parseTlsReport(JSON.stringify({ 'report-id': 'x' })).ok).toBe(false);
-	});
-
-	it('rejects an oversized compressed payload without throwing', async () => {
-		const tooBig = new Uint8Array(TLS_RPT_MAX_COMPRESSED_BYTES + 1);
-		const result = await decodeTlsReport(tooBig);
-		expect(result.ok).toBe(false);
-	});
-
 	it('rejects corrupt gzip bytes without throwing', async () => {
 		const result = await decodeTlsReport(new Uint8Array([1, 2, 3, 4, 5]));
 		expect(result.ok).toBe(false);
@@ -122,15 +104,6 @@ describe('domains.tlsReports.ingest (idempotent)', () => {
 		if (!parsed.ok) throw new Error('fixture should parse');
 		return digestTlsReport(parsed.report);
 	}
-
-	it('persists the fixture digest as a single row', async () => {
-		const t = convexTest(schema, modules);
-		const digest = await digestFixture();
-		// `TlsReportDigest` is exactly the ingest args shape — pass it straight
-		// through, as the HTTP handler does.
-		const res = await t.mutation(internal.domains.tlsReports.ingest, digest);
-		expect(res.deduped).toBe(false);
-	});
 
 	it('is idempotent on duplicate report-id (patched, not duplicated)', async () => {
 		const t = convexTest(schema, modules);

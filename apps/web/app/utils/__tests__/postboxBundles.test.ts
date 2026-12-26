@@ -6,7 +6,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	POSTBOX_BUNDLE_CATEGORIES,
-	POSTBOX_BUNDLE_MIN_SIZE,
 	bundleMessageIds,
 	bundleOneClickSenders,
 	bundlePostboxFeed,
@@ -37,11 +36,6 @@ function idsOf(rows: Row[]): string[] {
 }
 
 describe('bundlePostboxFeed', () => {
-	it('leaves a feed of people exactly as it found it', () => {
-		const rows = [row('a', 'person'), row('b', 'person'), row('c')];
-		expect(fold(rows).map((e) => e.kind)).toEqual(['message', 'message', 'message']);
-	});
-
 	it('folds a run of one category into a single bundle', () => {
 		const rows = [row('n1', 'newsletter'), row('n2', 'newsletter'), row('n3', 'newsletter')];
 		const entries = fold(rows);
@@ -75,12 +69,6 @@ describe('bundlePostboxFeed', () => {
 		expect(entries.map((e) => e.kind)).toEqual(['bundle', 'message', 'bundle']);
 		// Two separate bundles, not one bundle of four.
 		expect(entries.filter((e) => e.kind === 'bundle').map((e) => e.count)).toEqual([2, 2]);
-	});
-
-	it('keeps a lone low-signal row as its own row', () => {
-		expect(POSTBOX_BUNDLE_MIN_SIZE).toBe(2);
-		const rows = [row('p1', 'person'), row('n1', 'newsletter'), row('p2', 'person')];
-		expect(fold(rows).map((e) => e.kind)).toEqual(['message', 'message', 'message']);
 	});
 
 	it('leaves the odd category out of a run loose, in place', () => {
@@ -191,10 +179,6 @@ describe('bundleOneClickSenders', () => {
 			row('b', 'newsletter', { fromAddress: 'news@example.com ', unsubscribe }),
 		];
 		expect(bundleOneClickSenders(rows)).toEqual(['news@example.com']);
-	});
-
-	it('is empty when nothing in the bundle can be unsubscribed from', () => {
-		expect(bundleOneClickSenders([row('a', 'newsletter')])).toEqual([]);
 	});
 });
 

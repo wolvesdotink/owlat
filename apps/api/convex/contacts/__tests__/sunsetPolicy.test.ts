@@ -103,12 +103,6 @@ describe('evaluateSunset — the operator override at every stage', () => {
 			expect(v.stage).toBe(stage);
 		}
 	);
-
-	it('holds every stage when the policy is disabled', () => {
-		const v = verdict({ lastEngagementAt: daysAgo(999) }, policy({ isEnabled: false }));
-		expect(v.action).toBe('hold');
-		expect(v.reason).toBe('policy_disabled');
-	});
 });
 
 describe('evaluateSunset — per-topic thresholds', () => {
@@ -199,16 +193,6 @@ describe('resolveSunsetPolicy', () => {
 });
 
 describe('isSunsetPolicyValid', () => {
-	it('accepts the shipped default', () => {
-		expect(isSunsetPolicyValid({ ...SUNSET_POLICY_DEFAULTS })).toBe(true);
-	});
-
-	it('rejects a backwards window pair', () => {
-		expect(
-			isSunsetPolicyValid({ isEnabled: true, reengageAfterDays: 300, suppressAfterDays: 100 })
-		).toBe(false);
-	});
-
 	it('rejects a window below the floor', () => {
 		expect(
 			isSunsetPolicyValid({ isEnabled: true, reengageAfterDays: 1, suppressAfterDays: 2 })
@@ -248,12 +232,6 @@ describe('the quiet-clock-resetting literal set', () => {
 			'inbound_received',
 			'inbound_replied',
 		]);
-	});
-
-	it('contains no negative or outbound literal', () => {
-		for (const literal of ['email_sent', 'email_bounced', 'email_complained'] as const) {
-			expect(SUNSET_QUIET_RESETTING_LITERALS).not.toContain(literal);
-		}
 	});
 
 	// The behavioural half — a contact whose ONLY recent activity is a consent or

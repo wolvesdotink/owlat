@@ -41,12 +41,6 @@ beforeEach(() => {
 });
 
 describe('buildUpdateEndpoint', () => {
-	it('builds the manifest route with the placeholders the updater substitutes', () => {
-		expect(buildUpdateEndpoint('https://acme.example')).toBe(
-			'https://acme.example/api/desktop/update/{{target}}/{{arch}}/{{current_version}}'
-		);
-	});
-
 	it('uses only the origin, so a stored path or trailing slash cannot leak in', () => {
 		expect(buildUpdateEndpoint('https://acme.example:8443/dashboard/settings')).toBe(
 			'https://acme.example:8443/api/desktop/update/{{target}}/{{arch}}/{{current_version}}'

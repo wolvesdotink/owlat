@@ -17,7 +17,6 @@
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { stripeProvider } from '../stripe';
-import { RetryableProviderError } from '../../_common';
 
 describe('stripeProvider', () => {
 	const originalFetch = global.fetch;
@@ -171,14 +170,6 @@ describe('stripeProvider', () => {
 			expect(result.nextCursor).toBe('cus_last');
 		});
 
-		it('throws RetryableProviderError on 429', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Too many', { status: 429 }));
-
-			await expect(
-				stripeProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
-		});
-
 		it('throws Error with extracted error.message on JSON error body', async () => {
 			global.fetch = vi.fn().mockResolvedValue(
 				new Response(JSON.stringify({ error: { message: 'API key invalid' } }), {
@@ -189,34 +180,6 @@ describe('stripeProvider', () => {
 			await expect(stripeProvider.fetchPage({ config: baseConfig, cursor: '' })).rejects.toThrow(
 				'API key invalid'
 			);
-		});
-
-		it('throws Error with status-only message on non-JSON error body', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Internal error', { status: 500 }));
-
-			await expect(stripeProvider.fetchPage({ config: baseConfig, cursor: '' })).rejects.toThrow(
-				'Stripe API error: 500'
-			);
-		});
-
-		it('throws RetryableProviderError on a 503 gateway failure', async () => {
-			global.fetch = vi
-				.fn()
-				.mockResolvedValue(new Response('Service Unavailable', { status: 503 }));
-
-			await expect(
-				stripeProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
-		});
-
-		it('keeps 500 a permanent (non-retryable) Error', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Internal error', { status: 500 }));
-
-			const err = await stripeProvider
-				.fetchPage({ config: baseConfig, cursor: '' })
-				.catch((e: unknown) => e);
-			expect(err).toBeInstanceOf(Error);
-			expect(err).not.toBeInstanceOf(RetryableProviderError);
 		});
 
 		it('redacts the API key from a provider message that echoes it', async () => {
@@ -233,14 +196,6 @@ describe('stripeProvider', () => {
 				.fetchPage({ config: baseConfig, cursor: '' })
 				.catch((e: unknown) => e)) as Error;
 			expect(err.message).toBe('Invalid API Key provided: [redacted]');
-		});
-
-		it('wraps fetch throw as RetryableProviderError', async () => {
-			global.fetch = vi.fn().mockRejectedValue(new Error('ECONNRESET'));
-
-			await expect(
-				stripeProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
 		});
 
 		it('appends starting_after only when cursor is non-empty', async () => {

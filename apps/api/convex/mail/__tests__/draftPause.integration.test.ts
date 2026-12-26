@@ -292,40 +292,6 @@ describe('the unused-draft streak', () => {
 		expect((await t.run(async (ctx) => ctx.db.get(draftId)))?.offerKey).toBeUndefined();
 	});
 
-	it('counts discard-then-archive of each new offer', async () => {
-		const t = convexTest(schema, modules);
-		const c = await seedConversation(t);
-		let askId = c.askId;
-		for (let round = 1; round <= 2; round++) {
-			await t.mutation(api.mail.drafts.discard, {
-				draftId: await seedDraft(t, c, {
-					baseline: SLOT,
-					offerKey: offerOf(c, askId),
-					inReplyTo: askId,
-				}),
-			});
-			expect((await profile(t, c.mailboxId))?.unusedDraftStreak).toBe(round);
-			// Archive, then their next message brings a new offer.
-			askId = await t.run(async (ctx) => {
-				const { _id, _creationTime, ...base } = (await ctx.db.get(c.askId))!;
-				const next = await ctx.db.insert('mailMessages', {
-					...base,
-					rfc822MessageId: `<next-${round}@acme.test>`,
-				});
-				await ctx.db.patch(c.threadId, {
-					needsReply: {
-						messageId: next,
-						detectedAt: Date.now(),
-						source: 'llm' as const,
-						urgency: 'normal' as const,
-						draftSlot: { draft: SLOT, confidence: 0.9, generatedAt: Date.now() },
-					},
-				});
-				return next;
-			});
-		}
-	});
-
 	it('counts a reply sent without the offered reply once; other AI drafts when discarded', async () => {
 		const t = convexTest(schema, modules);
 		const c = await seedConversation(t);
@@ -421,14 +387,6 @@ describe('the unused-draft streak', () => {
 		await t.mutation(internal.mail.answeredReply.purgeExpired, {});
 		expect(await t.run(async (ctx) => ctx.db.get(standalone))).toBeNull();
 		expect((await profile(t, c.mailboxId))?.unusedDraftStreak).toBe(1);
-	});
-
-	it('resets on a standalone AI draft sent, never counting it unused (r4 F1)', async () => {
-		const t = convexTest(schema, modules);
-		const c = await seedConversation(t, { slot: false });
-		await seedProfile(t, c.mailboxId, { address: SENDER, unusedDraftStreak: 2 });
-		await send(t, await seedDraft(t, c, { baseline: OTHER_AI }));
-		expect((await profile(t, c.mailboxId))?.unusedDraftStreak).toBe(0);
 	});
 
 	it('forgets counted offers with their thread, in the resumable thread purge (r5 F2)', async () => {

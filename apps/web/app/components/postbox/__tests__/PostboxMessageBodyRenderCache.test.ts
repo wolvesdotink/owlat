@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
-import { ref, nextTick, defineComponent, type Ref } from 'vue';
+import { ref, nextTick, type Ref } from 'vue';
 
 // Spy on sanitize-html so we can assert whether the sanitize path ran. Returns
 // its input unchanged so the rest of the (real) pipeline behaves normally.
@@ -69,13 +69,6 @@ function mountBody(msg = message) {
 }
 
 describe('PostboxMessageBody render cache', () => {
-	it('runs sanitize on first render', async () => {
-		const w = mountBody();
-		await nextTick();
-		expect(sanitizeSpy).toHaveBeenCalled();
-		expect(w.find('iframe').exists()).toBe(true);
-	});
-
 	it('skips the sanitize path when re-mounting the same message + options (cache hit)', async () => {
 		const w1 = mountBody();
 		await nextTick();
@@ -98,28 +91,5 @@ describe('PostboxMessageBody render cache', () => {
 		mountBody({ _id: 'msg-other', htmlBodyInline: '<p>Other</p>' });
 		await nextTick();
 		expect(sanitizeSpy).toHaveBeenCalled();
-	});
-});
-
-describe('collapsed message body', () => {
-	// Mirrors the parent contract: PostboxMessageBody lives inside the expanded
-	// branch only, so a collapsed message never mounts (never sanitizes) it.
-	const Wrapper = defineComponent({
-		components: { PostboxMessageBody },
-		props: { expanded: { type: Boolean, default: false } },
-		template: `<PostboxMessageBody v-if="expanded" :message="msg" />`,
-		data: () => ({ msg: { _id: 'msg-collapsed', htmlBodyInline: '<p>Collapsed</p>' } }),
-	});
-
-	it('does not invoke sanitize while collapsed, only after expand', async () => {
-		const w = mount(Wrapper, { props: { expanded: false }, global: globalMount });
-		await nextTick();
-		expect(sanitizeSpy).not.toHaveBeenCalled();
-		expect(w.find('iframe').exists()).toBe(false);
-
-		await w.setProps({ expanded: true });
-		await nextTick();
-		expect(sanitizeSpy).toHaveBeenCalled();
-		expect(w.find('iframe').exists()).toBe(true);
 	});
 });

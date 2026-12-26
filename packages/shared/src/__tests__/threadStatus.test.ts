@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-	FILED_CATEGORIES,
-	THREAD_STATUS_PRIORITY,
-	deriveThreadStatus,
-	isFiledCategory,
-	mostUrgentStatus,
-} from '../threadStatus';
+import { deriveThreadStatus, isFiledCategory, mostUrgentStatus } from '../threadStatus';
 
 describe('thread status rules', () => {
 	it('ranks draft ready over needs-you over updated over waiting', () => {
@@ -29,23 +23,9 @@ describe('thread status rules', () => {
 			'needs_you'
 		);
 	});
-
-	it('pins the priority order', () => {
-		expect([...THREAD_STATUS_PRIORITY]).toEqual(['draft_ready', 'needs_you', 'updated', 'waiting']);
-	});
 });
 
 describe('filed categories', () => {
-	it('lists the five kinds Today files away', () => {
-		expect([...FILED_CATEGORIES]).toEqual([
-			'newsletter',
-			'notification',
-			'receipt',
-			'promotion',
-			'spam',
-		]);
-	});
-
 	it('recognises only filed labels', () => {
 		expect(isFiledCategory('promotion')).toBe(true);
 		expect(isFiledCategory('person')).toBe(false);

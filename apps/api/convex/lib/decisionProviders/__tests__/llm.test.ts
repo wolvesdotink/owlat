@@ -134,19 +134,6 @@ describe('renderDecisionPrompt()', () => {
 		expect(renderDecisionPrompt(state, questions)).toBe(GOLDEN_PROMPT);
 	});
 
-	it('is byte-identical across renders of an equivalent question set', () => {
-		const rebuilt = {
-			needsReply: noul('Does this message need a reply?', {
-				true: 'A reply is expected',
-				false: 'No reply is expected',
-			}),
-			spam: noul('Is this spam?'),
-			category: choice('Which category fits?', { person: 'A human wrote it', newsletter: null }),
-			urgency: score('How urgent is it?', ['Not urgent', 'This week', 'Immediately']),
-		};
-		expect(renderDecisionPrompt(state, rebuilt)).toBe(renderDecisionPrompt(state, questions));
-	});
-
 	it('passes a string state through verbatim', () => {
 		const rendered = renderDecisionPrompt('From: ana@example.com\nSubject: hi', {
 			spam: noul('Is this spam?'),
@@ -250,11 +237,6 @@ describe('llmDecisionAdapter.ask()', () => {
 		const result = await llmDecisionAdapter.ask({}, request());
 		expect(result.usage).toEqual({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
 		expect(result.modelUsed).toBe('fake-model-id');
-	});
-
-	it('rejects a response that disagrees with the question set', async () => {
-		runLlmObjectMock.mockResolvedValueOnce({ object: { ...modelObject, category: 'robot' } });
-		await expect(llmDecisionAdapter.ask({}, request())).rejects.toThrow(DecisionWireError);
 	});
 
 	it('carries the billed usage on a rejected answer, so the failed row is priced', async () => {

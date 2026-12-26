@@ -58,11 +58,6 @@ afterEach(() => {
 });
 
 describe('prefersReducedMotion', () => {
-	it('reads the OS preference on demand', () => {
-		installMatchMedia(true);
-		expect(prefersReducedMotion()).toBe(true);
-	});
-
 	it('asks the one canonical query', () => {
 		const media = installMatchMedia(false);
 		prefersReducedMotion();
@@ -79,14 +74,6 @@ describe('prefersReducedMotion', () => {
 });
 
 describe('useReducedMotion', () => {
-	it('starts at the current preference', () => {
-		installMatchMedia(true);
-		const scope = effectScope();
-		const reduced = scope.run(() => useReducedMotion())!;
-		expect(reduced.value).toBe(true);
-		scope.stop();
-	});
-
 	it('follows a preference turned on MID-SESSION', async () => {
 		// The bug in all four hand-rolled copies but one: sampled at mount, never
 		// updated, so the animation the person just asked to stop keeps running

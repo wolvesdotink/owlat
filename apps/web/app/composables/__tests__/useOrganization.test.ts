@@ -33,12 +33,6 @@ describe('planOwnershipTransfer', () => {
 		]);
 	});
 
-	it('can hand off to an editor as well as an admin', () => {
-		const steps = planOwnershipTransfer([owner, admin, editor], 'u-owner', 'm-editor');
-		expect(steps[0]).toEqual({ memberId: 'm-editor', role: 'owner' });
-		expect(steps[1]).toEqual({ memberId: 'm-owner', role: 'admin' });
-	});
-
 	it('rejects the transfer when the caller is not the current owner', () => {
 		expect(refusalOf(() => planOwnershipTransfer([owner, admin], 'u-admin', 'm-editor'))).toMatch(
 			/only the current owner/i

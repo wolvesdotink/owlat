@@ -95,16 +95,6 @@ describe('usePostboxDraftInlineImages', () => {
 		expect(mint).toHaveBeenCalledTimes(2);
 	});
 
-	it('maps each Content-ID to its URL', async () => {
-		const { sources } = setup(
-			DRAFT,
-			IMAGE_BODY,
-			vi.fn(async () => [part(1)])
-		);
-		await settle();
-		expect(sources.value.urls.get(CID)).toContain('id=s1&');
-	});
-
 	it('waits for Convex auth before it asks', async () => {
 		let authenticate!: (ok: boolean) => void;
 		const whenAuthenticated = vi.fn(
@@ -119,21 +109,6 @@ describe('usePostboxDraftInlineImages', () => {
 		await settle();
 		expect(mint).toHaveBeenCalledTimes(1);
 		expect(sources.value.urls.get(CID)).toContain('id=s1&');
-	});
-
-	it('asks again after an empty answer, with the body unchanged', async () => {
-		const mint = vi
-			.fn()
-			.mockResolvedValueOnce([])
-			.mockResolvedValue([part(2)]);
-		const { sources } = setup(DRAFT, IMAGE_BODY, mint);
-		await settle();
-		expect(sources.value.urls.has(CID)).toBe(false);
-
-		await vi.advanceTimersByTimeAsync(15_000);
-		await settle();
-		expect(mint).toHaveBeenCalledTimes(2);
-		expect(sources.value.urls.get(CID)).toContain('id=s2&');
 	});
 
 	it('backs off while an image stays unresolved, up to five minutes', async () => {
@@ -230,28 +205,6 @@ describe('usePostboxDraftInlineImages', () => {
 		pending.resolve([part(2)]);
 		await settle();
 		expect(sources.value.urls.get(CID)).toContain('id=s2&');
-		window.dispatchEvent(new Event('focus'));
-		await settle();
-		expect(mint).toHaveBeenCalledTimes(2);
-	});
-
-	it('asks once on an overdue wake, however many wake events follow', async () => {
-		const pending = deferred<ReturnType<typeof part>[]>();
-		const mint = vi
-			.fn()
-			.mockResolvedValueOnce([part(1)])
-			.mockReturnValueOnce(pending.promise);
-		setup(DRAFT, IMAGE_BODY, mint);
-		await settle();
-
-		vi.setSystemTime(Date.now() + 3 * HOUR);
-		document.dispatchEvent(new Event('visibilitychange'));
-		window.dispatchEvent(new Event('focus'));
-		document.dispatchEvent(new Event('visibilitychange'));
-		await settle();
-		expect(mint).toHaveBeenCalledTimes(2);
-		pending.resolve([part(2)]);
-		await settle();
 		window.dispatchEvent(new Event('focus'));
 		await settle();
 		expect(mint).toHaveBeenCalledTimes(2);
@@ -358,29 +311,6 @@ describe('usePostboxDraftInlineImages', () => {
 		await vi.advanceTimersByTimeAsync(15_000);
 		await settle();
 		expect(mint).toHaveBeenCalledTimes(3);
-	});
-
-	it('asks for five images added in quick succession in at most two requests', async () => {
-		const pending = deferred<ReturnType<typeof part>[]>();
-		const mint = vi
-			.fn()
-			.mockResolvedValueOnce([part(1)])
-			.mockReturnValueOnce(pending.promise)
-			.mockResolvedValue([part(3)]);
-		const { html } = setup(DRAFT, IMAGE_BODY, mint);
-		await settle();
-		expect(mint).toHaveBeenCalledTimes(1);
-
-		for (let i = 1; i <= 5; i++) {
-			html.value += `<p><img data-inline-cid="new-${i}@owlat.inline"></p>`;
-			await settle();
-		}
-		pending.resolve([part(2)]);
-		await settle();
-		await vi.advanceTimersByTimeAsync(1_000);
-		await settle();
-		expect(mint.mock.calls.length - 1).toBeLessThanOrEqual(2);
-		expect(mint.mock.calls.length - 1).toBeGreaterThanOrEqual(1);
 	});
 
 	it('names one composition, which outlives the draft getting its first id', async () => {

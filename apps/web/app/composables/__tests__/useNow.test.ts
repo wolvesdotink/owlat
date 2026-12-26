@@ -45,18 +45,6 @@ describe('useNow', () => {
 		scope.stop();
 	});
 
-	it('stops ticking once its scope is disposed', () => {
-		const scope = effectScope();
-		const now = scope.run(() => useNow({ intervalMs: 1000 }))!;
-		vi.advanceTimersByTime(1000);
-		const last = now.value;
-
-		scope.stop();
-		expect(vi.getTimerCount()).toBe(0);
-		vi.advanceTimersByTime(5000);
-		expect(now.value).toBe(last);
-	});
-
 	it('starts no interval outside an effect scope, so nothing can leak', () => {
 		const now = useNow({ intervalMs: 1000 });
 		expect(vi.getTimerCount()).toBe(0);

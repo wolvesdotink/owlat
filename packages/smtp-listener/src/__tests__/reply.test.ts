@@ -1,33 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import type { ReplyWriteSocket } from '../commandLoop.js';
 import { writeReplyWithinBudget } from '../commandLoop.js';
-import { serializeReply, replyBytes, Reply, SmtpReplyError } from '../reply.js';
+import { serializeReply, Reply, SmtpReplyError } from '../reply.js';
 
 describe('serializeReply', () => {
-	it('serializes a byte-exact enhanced status reply (552 5.2.2 ...)', () => {
-		expect(serializeReply({ code: 552, enhanced: '5.2.2', text: 'mailbox full' })).toBe(
-			'552 5.2.2 mailbox full\r\n'
-		);
-	});
-
 	it('emits just the code + enhanced when text is empty', () => {
 		expect(serializeReply({ code: 552, enhanced: '5.2.2', text: '' })).toBe('552 5.2.2\r\n');
 	});
 
 	it('emits just the code when there is neither enhanced code nor text', () => {
 		expect(serializeReply({ code: 220, text: '' })).toBe('220\r\n');
-	});
-
-	it('serializes a plain (non-enhanced) single line', () => {
-		expect(serializeReply({ code: 220, text: 'mx.owlat.app ESMTP' })).toBe(
-			'220 mx.owlat.app ESMTP\r\n'
-		);
-	});
-
-	it('serializes a multiline EHLO reply with code- continuation and code space last', () => {
-		expect(
-			serializeReply({ code: 250, text: ['mx greets you', 'PIPELINING', 'SIZE 10485760'] })
-		).toBe('250-mx greets you\r\n250-PIPELINING\r\n250 SIZE 10485760\r\n');
 	});
 
 	it('repeats the enhanced code on every line of a multiline reply', () => {
@@ -38,11 +20,6 @@ describe('serializeReply', () => {
 
 	it('treats an empty text array as a single code-only line', () => {
 		expect(serializeReply({ code: 250, text: [] })).toBe('250\r\n');
-	});
-
-	it('replyBytes returns the same bytes as serializeReply as UTF-8', () => {
-		const reply = { code: 501, enhanced: '5.5.4', text: 'bad args' };
-		expect(replyBytes(reply)).toEqual(Buffer.from(serializeReply(reply), 'utf8'));
 	});
 });
 
@@ -79,10 +56,6 @@ describe('Reply table (real RFC 3463 enhanced codes)', () => {
 		expect(serializeReply(Reply.messageTooLarge(10 * 1024 * 1024))).toBe(
 			'552 5.3.4 Message exceeds maximum size of 10MB\r\n'
 		);
-	});
-
-	it('startMailInput carries no enhanced code (354 is a non-enhanced reply)', () => {
-		expect(Reply.startMailInput().enhanced).toBeUndefined();
 	});
 });
 

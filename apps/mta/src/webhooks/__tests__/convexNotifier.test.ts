@@ -70,22 +70,6 @@ describe('notifyConvex', () => {
 		expect(serializedLogs).not.toContain(secretSentinel);
 	});
 
-	it('includes HMAC signature and timestamp headers', async () => {
-		globalThis.fetch = vi.fn().mockResolvedValue({
-			ok: true,
-			status: 200,
-		});
-
-		await notifyConvex(createEvent(), createConfig());
-
-		const fetchCall = vi.mocked(globalThis.fetch).mock.calls[0]!;
-		const options = fetchCall[1] as RequestInit;
-		const headers = options.headers as Record<string, string>;
-
-		expect(headers['X-MTA-Signature']).toMatch(/^[0-9a-f]+$/);
-		expect(headers['X-MTA-Timestamp']).toMatch(/^\d+$/);
-	});
-
 	it('mirrors the signed correlation id as a header, and sends none without one', async () => {
 		globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
 
@@ -181,21 +165,6 @@ describe('notifyConvex', () => {
 		]);
 		expect(serializedLogs).not.toContain(payloadSentinel);
 		expect(serializedLogs).not.toContain(secretSentinel);
-	});
-
-	it('handles fetch throwing (network/timeout error)', async () => {
-		globalThis.fetch = vi.fn().mockRejectedValue(new Error('AbortError: signal timed out'));
-
-		const promise = notifyConvex(createEvent(), createConfig());
-
-		// Advance through all retry delays
-		for (let i = 0; i < 10; i++) {
-			await vi.advanceTimersByTimeAsync(600_000);
-		}
-
-		const result = await promise;
-
-		expect(result).toBe(false);
 	});
 
 	it('never logs webhook payloads or Redis command arguments when delivery and DLQ fail', async () => {

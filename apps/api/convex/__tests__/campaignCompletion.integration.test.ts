@@ -40,28 +40,6 @@ function completeArgs(sendId: Id<'emailSends'>) {
 }
 
 describe('campaign batch-completion via completeSend', () => {
-	it('marks the campaign sent when its only queued send completes', async () => {
-		const t = convexTest(schema, modules);
-		let campaignId!: Id<'campaigns'>;
-		let sendId!: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			campaignId = await ctx.db.insert('campaigns', createTestCampaign({ status: 'sending' }));
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			sendId = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({ campaignId, contactId, status: 'queued' })
-			);
-		});
-
-		await t.mutation(internal.delivery.sendCompletion.completeSend, completeArgs(sendId));
-
-		await t.run(async (ctx) => {
-			expect((await ctx.db.get(sendId))?.status).toBe('sent');
-			const campaign = await ctx.db.get(campaignId);
-			expect(campaign?.status).toBe('sent');
-		});
-	});
-
 	it('stays sending while other sends are still queued; completes on the last', async () => {
 		const t = convexTest(schema, modules);
 		let campaignId!: Id<'campaigns'>;

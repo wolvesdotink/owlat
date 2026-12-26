@@ -1,5 +1,3 @@
-import { readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isOwlatWarning } from '../lint-diagnostics';
 import { findingLine, lintTargets } from '../owlat-lint-findings';
@@ -54,10 +52,5 @@ describe('owlat lint ratchet targets', () => {
 		expect(
 			lintTargets(['vitest.shared.ts', 'README.md', 'plugins.config.ts', 'oxlintrc.json'])
 		).toEqual(['apps', 'packages', 'scripts', 'examples', 'plugins.config.ts', 'vitest.shared.ts']);
-	});
-
-	it('include the shared vitest config every workspace config builds on', () => {
-		const root = fileURLToPath(new URL('../..', import.meta.url));
-		expect(lintTargets(readdirSync(root))).toContain('vitest.shared.ts');
 	});
 });

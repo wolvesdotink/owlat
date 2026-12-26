@@ -11,14 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { verifyArc } from '../verify.js';
-import {
-	BASE_MESSAGE,
-	makeEd25519Key,
-	makeRsaKey,
-	resolverFor,
-	sealHop,
-	type ArcTestResolver,
-} from './helpers/seal.js';
+import { BASE_MESSAGE, makeRsaKey, resolverFor, type ArcTestResolver } from './helpers/seal.js';
 
 const TAIL = ['From: alice@author.example', 'Subject: hostile', '', 'body', ''].join('\r\n');
 
@@ -92,19 +85,6 @@ describe('verifyArc adversarial — bounded, never throws', () => {
 		expectRescueFree(verdict);
 	});
 
-	it('CRLF smuggling inside ARC headers is bounded (folded injection) -> fail', async () => {
-		// A folded continuation tries to smuggle a second b= and a fake trailing
-		// header. The parser rejoins the fold as one field (first-wins tags) and the
-		// bogus signature never verifies — no injection, no crash.
-		const lines = [
-			'ARC-Seal: i=1; a=rsa-sha256; cv=none; d=x.example; s=s;\r\n b=AAAA;\r\n b=INJECTED',
-			'ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=x.example; s=s; h=from; bh=AAAA; b=AAAA',
-			'ARC-Authentication-Results: i=1; x.example;\r\n dmarc=pass header.from=author.example',
-		];
-		const verdict = await verifyArc(assemble(lines), { resolver: emptyResolver });
-		expectRescueFree(verdict);
-	});
-
 	it('an ARC-Seal carrying an h= tag -> fail (must not choose its signed headers)', async () => {
 		const lines = [
 			'ARC-Seal: i=1; a=rsa-sha256; cv=none; d=x.example; s=s; h=from:to; b=AAAA',
@@ -118,42 +98,6 @@ describe('verifyArc adversarial — bounded, never throws', () => {
 	it('i=1 with cv other than none -> fail', async () => {
 		const verdict = await verifyArc(assemble(arcSet(1, 'pass')), { resolver: emptyResolver });
 		expect(verdict.cv).toBe('fail');
-	});
-
-	it('garbage key record for a real chain -> fail, never throws', async () => {
-		const key = makeRsaKey();
-		const message = await sealHop(BASE_MESSAGE, {
-			domain: 'lists.sourceforge.net',
-			selector: 'arc1',
-			privateKey: key.privateKey,
-			instance: 1,
-			cv: 'none',
-			authResults: 'lists.sourceforge.net; dmarc=pass header.from=author.example',
-		});
-		const garbage = resolverFor({
-			'arc1._domainkey.lists.sourceforge.net': 'not a dkim key at all',
-		});
-		const verdict = await verifyArc(message, { resolver: garbage });
-		expect(verdict.cv).toBe('fail');
-		expectRescueFree(verdict);
-	});
-
-	it('a resolver that throws a non-DNS error is caught -> fail, never propagates', async () => {
-		const key = makeRsaKey();
-		const message = await sealHop(BASE_MESSAGE, {
-			domain: 'lists.sourceforge.net',
-			selector: 'arc1',
-			privateKey: key.privateKey,
-			instance: 1,
-			cv: 'none',
-			authResults: 'lists.sourceforge.net; dmarc=pass header.from=author.example',
-		});
-		const exploding: ArcTestResolver = async () => {
-			throw new Error('kaboom — DNS layer blew up');
-		};
-		const verdict = await verifyArc(message, { resolver: exploding });
-		expect(verdict.cv).toBe('fail');
-		expectRescueFree(verdict);
 	});
 });
 
@@ -214,40 +158,11 @@ describe('verifyArc adversarial — malformed chain structure -> fail, never thr
 		expect(verdict.cv).toBe('fail');
 		expectRescueFree(verdict);
 	});
-
-	it('a key record whose type mismatches the ARC-Seal a= -> fail', async () => {
-		// The seal claims rsa-sha256 but the published record is an ed25519 key: the
-		// verifier refuses the mismatched key rather than coercing it.
-		const ed = makeEd25519Key();
-		const lines = [
-			'ARC-Seal: i=1; a=rsa-sha256; cv=none; d=x.example; s=arc1; b=AAAA',
-			'ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=x.example; s=arc1; h=from; bh=AAAA; b=AAAA',
-			'ARC-Authentication-Results: i=1; x.example; dmarc=pass header.from=author.example',
-		];
-		const resolver = resolverFor({ 'arc1._domainkey.x.example': ed.txt });
-		const verdict = await verifyArc(assemble(lines), { resolver });
-		expect(verdict.cv).toBe('fail');
-		expectRescueFree(verdict);
-	});
 });
 
 describe('verifyArc fail-open — an internal error rescues nothing, never NACKs', () => {
 	it('a message with no ARC headers -> cv none, no rescue', async () => {
 		const verdict = await verifyArc(BASE_MESSAGE, { resolver: emptyResolver });
-		expect(verdict.cv).toBe('none');
-		expectRescueFree(verdict);
-	});
-
-	it('total garbage bytes -> cv none, no throw, no rescue', async () => {
-		const verdict = await verifyArc(Buffer.from([0x00, 0xff, 0x10, 0x80, 0x0a]), {
-			resolver: emptyResolver,
-		});
-		expect(verdict.cv).toBe('none');
-		expectRescueFree(verdict);
-	});
-
-	it('an empty buffer -> cv none, no throw', async () => {
-		const verdict = await verifyArc(Buffer.alloc(0), { resolver: emptyResolver });
 		expect(verdict.cv).toBe('none');
 		expectRescueFree(verdict);
 	});

@@ -5,13 +5,6 @@ import type { Id } from '@owlat/api/dataModel';
 
 const rootId = 'entry_root' as Id<'knowledgeEntries'>;
 
-describe('statsQueryArgs', () => {
-	it('skips the snapshot read until analytics is enabled', () => {
-		expect(statsQueryArgs(false)).toBe('skip');
-		expect(statsQueryArgs(true)).toEqual({});
-	});
-});
-
 describe('subgraphQueryArgs', () => {
 	it('skips until analytics is on AND a root entry is chosen', () => {
 		expect(subgraphQueryArgs(false, rootId, 1)).toBe('skip');

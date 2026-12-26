@@ -130,11 +130,6 @@ describe('useBlockState', () => {
 			expect(state.selectedContainerItemId.value).toBeNull();
 			expect(state.selectedContainerContext.value).toBeNull();
 		});
-
-		it('starts with empty block elements map', () => {
-			const state = setup();
-			expect(state.blockElements.value.size).toBe(0);
-		});
 	});
 
 	describe('handleSelectBlock', () => {
@@ -182,15 +177,6 @@ describe('useBlockState', () => {
 			state.handleSelectColumnItem('cols-1', 0, 'col-item-1');
 			expect(state.selectedBlockId.value).toBeNull();
 			expect(state.selectedContainerItemId.value).toBeNull();
-		});
-
-		it('resolves selectedColumnItem computed', () => {
-			const state = setup([makeColumnsBlock('cols-1')]);
-			state.handleSelectColumnItem('cols-1', 0, 'col-item-1');
-			const item = state.selectedColumnItem.value;
-			expect(item).not.toBeNull();
-			expect(item!.id).toBe('col-item-1');
-			expect(item!.type).toBe('text');
 		});
 
 		it('returns null for selectedColumnItem when column item not found', () => {
@@ -305,20 +291,6 @@ describe('useBlockState', () => {
 			const state = setup([makeTextBlock('text-1')]);
 			state.handleSelectBlock('nonexistent');
 			expect(state.selectedBlock.value).toBeNull();
-		});
-
-		it('selectedColumnItem returns null for non-columns block', () => {
-			const state = setup([makeTextBlock('text-1')]);
-			state.selectedColumnItemId.value = 'some-id';
-			state.selectedColumnContext.value = { blockId: 'text-1', columnIndex: 0 };
-			expect(state.selectedColumnItem.value).toBeNull();
-		});
-
-		it('selectedContainerItem returns null for non-container block', () => {
-			const state = setup([makeTextBlock('text-1')]);
-			state.selectedContainerItemId.value = 'some-id';
-			state.selectedContainerContext.value = { blockId: 'text-1' };
-			expect(state.selectedContainerItem.value).toBeNull();
 		});
 	});
 

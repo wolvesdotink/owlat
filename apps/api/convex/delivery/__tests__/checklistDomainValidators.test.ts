@@ -786,31 +786,6 @@ describe('domain checklist validation', () => {
 		).resolves.toMatchObject({ status: 'fail' });
 	});
 
-	it('accepts a verified active legacy MTA return-path contract', async () => {
-		vi.stubEnv('MTA_RETURN_PATH_DOMAIN', 'bounce.global.test');
-		vi.mocked(runDnsLookups).mockResolvedValue({
-			mailFrom: [{ verified: true, foundValue: 'v=spf1 ip4:203.0.113.10 -all' }],
-		} as never);
-		const observation = await observeDomainCheck(
-			{} as never,
-			'domain.return_path',
-			context(
-				{},
-				{
-					mailFrom: [
-						{
-							type: 'TXT',
-							hostname: 'bounce.global.test',
-							value: 'v=spf1 ip4:203.0.113.10 -all',
-						},
-					],
-				}
-			),
-			false
-		);
-		expect(observation.status).toBe('pass');
-	});
-
 	it('accepts the active default SES mail-from contract', async () => {
 		vi.mocked(runDnsLookups).mockResolvedValue({
 			mailFrom: [

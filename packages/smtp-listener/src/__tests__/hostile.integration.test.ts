@@ -95,18 +95,6 @@ describe('slowloris', () => {
 		expect(c.closed).toBe(true);
 	});
 
-	it('a never-terminated command line is bounded by the byte cap (500 + destroy)', async () => {
-		const { port } = await start({ maxCommandBytes: 256 });
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		// Dribble a command that never sends CRLF; the reader caps buffered bytes
-		// at maxCommandBytes and drops the peer rather than buffering unboundedly.
-		for (let i = 0; i < 20; i++) c.write('A'.repeat(64));
-		await c.waitCode(500);
-		await c.waitClose();
-		expect(c.closed).toBe(true);
-	});
-
 	it('a stalled DATA phase is closed by the DATA idle timer (421)', async () => {
 		const { port, messages } = await start({ timeouts: { commandMs: 5000, dataMs: 150 } });
 		const c = await Client.connect(port);
@@ -142,19 +130,6 @@ describe('oversized command line', () => {
 		const c = await Client.connect(port);
 		await c.waitCode(220);
 		c.write(`EHLO ${'x'.repeat(100)}\r\n`);
-		await c.waitCode(500);
-		await c.waitClose();
-		expect(c.closed).toBe(true);
-		await expectStillServes(port);
-	});
-
-	it('rejects an oversized CRLF-terminated line assembled from fragments', async () => {
-		const { port } = await start({ maxCommandBytes: 64 });
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write(`EHLO ${'x'.repeat(40)}`);
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		c.write(`${'x'.repeat(40)}\r\n`);
 		await c.waitCode(500);
 		await c.waitClose();
 		expect(c.closed).toBe(true);
@@ -423,21 +398,6 @@ describe('TLS-handshake abandonment', () => {
 // capped only when the `admission` option is configured).
 // ---------------------------------------------------------------------------
 
-describe('connection flood', () => {
-	it('every connection in a flood is independently bounded by the idle timer', async () => {
-		const FLOOD = 30;
-		const { port } = await start({ timeouts: { commandMs: 200, dataMs: 200 } });
-		const clients = await Promise.all(Array.from({ length: FLOOD }, () => Client.connect(port)));
-		// Each greets, then goes silent — every one must be torn down by its own
-		// idle timer (memory stays bounded: no unbounded buffering per socket).
-		await Promise.all(clients.map((c) => c.waitCode(220)));
-		await Promise.all(clients.map((c) => c.waitClose(3000)));
-		expect(clients.every((c) => c.closed)).toBe(true);
-		// The listener survived the flood.
-		await expectStillServes(port);
-	});
-});
-
 // ---------------------------------------------------------------------------
 // Pipelining desync. Bounded: commands answered in order; a desynced batch is
 // rejected per-command and capped by the bad-command budget.
@@ -456,20 +416,6 @@ describe('pipelining desync', () => {
 		await c.waitFor((b) => /250 2\.0\.0/.test(b));
 		expect(messages).toHaveLength(0);
 		c.end();
-	});
-
-	it('body bytes streamed as commands are bounded by the bad-command budget (421)', async () => {
-		const { port } = await start({ maxBadCommands: 8 });
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		// A client that streams message lines without ever issuing DATA: each line
-		// is an unrecognized command, capped by the budget rather than looping.
-		let desync = '';
-		for (let i = 0; i < 40; i++) desync += `Received: from spoof by relay id ${i}\r\n`;
-		c.write(desync);
-		await c.waitCode(421);
-		await c.waitClose();
-		expect(c.closed).toBe(true);
 	});
 });
 

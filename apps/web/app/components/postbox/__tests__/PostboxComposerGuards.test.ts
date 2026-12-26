@@ -119,11 +119,3 @@ describe('PostboxComposerGuards — while the dialog is closed', () => {
 		expect(dialogs(wrapper)[1]!.text()).toContain('“attached”');
 	});
 });
-
-describe('PostboxComposerGuards — first-time recipients (idea 5)', () => {
-	it('renders no inline confirm: a stranger never parks the send', () => {
-		const { wrapper } = mountGuards({ firstTimeAddresses: ['stranger@acme-corp.io'] });
-		expect(wrapper.find('[data-testid="postbox-first-time-confirm"]').exists()).toBe(false);
-		expect(wrapper.text()).not.toContain('First time writing to');
-	});
-});

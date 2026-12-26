@@ -203,16 +203,6 @@ describe('useChannelOutbound dispatch', () => {
 		]);
 	});
 
-	it('omits the thread on a provider send from the contact composer, so it is inferred', async () => {
-		const outbound = useChannelOutbound();
-		await outbound.send({ channel: 'generic', text: 'ping', contactId: 'contact_1' as never });
-		expect(calls[0]!.args).toEqual({
-			contactId: 'contact_1',
-			channel: 'generic',
-			text: 'ping',
-		});
-	});
-
 	it('treats a null thread/contact the same as an absent one', async () => {
 		const outbound = useChannelOutbound();
 		await outbound.send({

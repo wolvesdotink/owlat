@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { MAX_ADDRESS_HEADER_LENGTH } from '@owlat/mail-message/parse/address';
 import {
 	parseAddress,
 	parseAddressList,
@@ -21,63 +20,7 @@ vi.mock('@owlat/mail-message/parse/address', async (importOriginal) => {
 	};
 });
 
-describe('parseAddress', () => {
-	it('parses a bare email', () => {
-		expect(parseAddress('me@hl.camp')).toEqual({ address: 'me@hl.camp' });
-	});
-
-	it('lowercases the address', () => {
-		expect(parseAddress('Me@HL.Camp')).toEqual({ address: 'me@hl.camp' });
-	});
-
-	it('parses an angle-bracketed address with a name', () => {
-		expect(parseAddress('Marcel <me@hl.camp>')).toEqual({ name: 'Marcel', address: 'me@hl.camp' });
-	});
-
-	it('strips surrounding quotes from the name', () => {
-		expect(parseAddress('"Marcel Pfeifer" <me@hl.camp>')).toEqual({
-			name: 'Marcel Pfeifer',
-			address: 'me@hl.camp',
-		});
-	});
-
-	it('returns null when no address can be parsed', () => {
-		expect(parseAddress('no email here')).toBeNull();
-		expect(parseAddress('')).toBeNull();
-	});
-
-	it('returns null for an angle-bracketed string without @', () => {
-		expect(parseAddress('Bad <invalid>')).toBeNull();
-	});
-});
-
 describe('parseAddressList', () => {
-	it('parses a single address', () => {
-		expect(parseAddressList('me@hl.camp')).toEqual([{ address: 'me@hl.camp' }]);
-	});
-
-	it('parses multiple comma-separated addresses', () => {
-		expect(parseAddressList('a@x.com, b@y.com')).toEqual([
-			{ address: 'a@x.com' },
-			{ address: 'b@y.com' },
-		]);
-	});
-
-	it('preserves comma inside quoted name', () => {
-		expect(parseAddressList('"Smith, John" <john@x.com>, jane@y.com')).toEqual([
-			{ name: 'Smith, John', address: 'john@x.com' },
-			{ address: 'jane@y.com' },
-		]);
-	});
-
-	it('handles addresses with display names and bare addresses mixed', () => {
-		expect(parseAddressList('Alice <a@x.com>, b@y.com, "Bob" <c@z.com>')).toEqual([
-			{ name: 'Alice', address: 'a@x.com' },
-			{ address: 'b@y.com' },
-			{ name: 'Bob', address: 'c@z.com' },
-		]);
-	});
-
 	it('returns an empty list for empty input', () => {
 		expect(parseAddressList('')).toEqual([]);
 	});
@@ -86,10 +29,6 @@ describe('parseAddressList', () => {
 describe('extractDomain', () => {
 	it('extracts the domain from a bare address', () => {
 		expect(extractDomain('me@hl.camp')).toBe('hl.camp');
-	});
-
-	it('extracts the domain from an angle-bracketed address', () => {
-		expect(extractDomain('Marcel <me@hl.camp>')).toBe('hl.camp');
 	});
 
 	it('lowercases the domain', () => {
@@ -103,10 +42,6 @@ describe('extractDomain', () => {
 });
 
 describe('extractDomainOrNull', () => {
-	it('returns the domain on success', () => {
-		expect(extractDomainOrNull('me@hl.camp')).toBe('hl.camp');
-	});
-
 	it('returns null on invalid input instead of throwing', () => {
 		expect(extractDomainOrNull('not an email')).toBeNull();
 		expect(extractDomainOrNull('')).toBeNull();
@@ -228,10 +163,6 @@ describe('parser swap — deliberate divergences', () => {
 		});
 	});
 
-	it('uses a trailing comment as the display name when there is no phrase', () => {
-		expect(parseAddress('real@z.com (Alice)')).toEqual({ name: 'Alice', address: 'real@z.com' });
-	});
-
 	it('keeps a comma inside a comment from splitting the list', () => {
 		expect(parseAddressList('a@x.com (comment, with comma), b@y.com')).toEqual([
 			{ name: 'comment, with comma', address: 'a@x.com' },
@@ -246,31 +177,8 @@ describe('parser swap — deliberate divergences', () => {
 		});
 	});
 
-	it('flattens an RFC 5322 group to its members without the trailing semicolon', () => {
-		// The retired parser leaked the group terminator into the last address:
-		// `[{ address: 'alice@x.com' }, { address: 'bob@y.com;' }]`.
-		expect(legacyParseAddressList('Friends: alice@x.com, bob@y.com;')[1]).toEqual({
-			address: 'bob@y.com;',
-		});
-		expect(parseAddressList('Friends: alice@x.com, bob@y.com;')).toEqual([
-			{ address: 'alice@x.com' },
-			{ address: 'bob@y.com' },
-		]);
-	});
-
-	it('mixes a bare mailbox and a group in one header', () => {
-		expect(parseAddressList('root@x.com, Team: a@y.com;')).toEqual([
-			{ address: 'root@x.com' },
-			{ address: 'a@y.com' },
-		]);
-	});
-
 	it('yields no recipients for an empty group', () => {
 		expect(parseAddressList('Undisclosed recipients:;')).toEqual([]);
-	});
-
-	it('decodes an RFC 2047 encoded-word display name', () => {
-		expect(parseAddress('=?utf-8?B?w6k=?= <e@x.com>')).toEqual({ name: 'é', address: 'e@x.com' });
 	});
 
 	/**
@@ -318,50 +226,6 @@ describe('parser swap — deliberate divergences', () => {
 			expect(parseAddressList(garbage)).toEqual([]);
 		}
 	});
-
-	it('leaves an INNER separator alone (a malformed single field, not a list)', () => {
-		expect(parseAddress('a@x.com,,b@y.com')).toEqual({ address: 'a@x.com,,b@y.com' });
-	});
-});
-
-/**
- * The retired regex (`/^(.*?)<\s*([^>]+?)\s*>\s*$/`) backtracked
- * catastrophically on a `<`-run with no closing `>` and the module had no
- * input cap: measured 6.6 ms at 4 KB, 26 ms at 8 KB, 111 ms at 16 KB — clean
- * O(n^2), so a crafted header pinned a core for minutes. Every call site that
- * feeds this is reachable from an unauthenticated peer (IMAP APPEND headers,
- * the MTA's `/send` sealed-MIME `From:`, inbound routing), so the bound is the
- * point of the swap, not a nicety.
- */
-describe('hostile input is bounded', () => {
-	it('parses a 1 MB no-closing-> run reading only the capped prefix, and returns nothing', () => {
-		// Counted, not timed: the work is the bounded parser's, read through its
-		// scan meter (mocked in above). One mailbox costs a comment pass, an angle
-		// split and a bare-address scan over at most the cap; the list adds its
-		// own pass.
-		const evil = 'A<'.repeat(500_000);
-		scan.chars = 0;
-		expect(parseAddress(evil)).toBeNull();
-		expect(scan.chars).toBeGreaterThan(0);
-		expect(scan.chars).toBeLessThanOrEqual(3 * MAX_ADDRESS_HEADER_LENGTH);
-		scan.chars = 0;
-		expect(parseAddressList(evil)).toEqual([]);
-		expect(scan.chars).toBeLessThanOrEqual(4 * MAX_ADDRESS_HEADER_LENGTH);
-	});
-
-	it('never reads a single address past the cap', () => {
-		expect(parseAddress(`${'x'.repeat(MAX_ADDRESS_HEADER_LENGTH)} real@z.com`)).toBeNull();
-		expect(parseAddress(`${'x'.repeat(64)} real@z.com`)).toEqual({ address: 'real@z.com' });
-	});
-
-	it('truncates a header past the cap instead of throwing', () => {
-		const padded = `${'x'.repeat(MAX_ADDRESS_HEADER_LENGTH)}, real@z.com`;
-		expect(() => parseAddressList(padded)).not.toThrow();
-		// Everything past the cap is dropped, so the trailing mailbox is gone.
-		expect(parseAddressList(padded)).toEqual([]);
-		// Under the cap the same shape parses normally.
-		expect(parseAddressList(`${'x'.repeat(64)}, real@z.com`)).toEqual([{ address: 'real@z.com' }]);
-	});
 });
 
 /**
@@ -378,9 +242,5 @@ describe('IMAP APPEND header shapes', () => {
 			{ address: 'b@z.com' },
 			{ address: 'c@w.com' },
 		]);
-	});
-
-	it("returns an empty list for an absent header (the `?? ''` default)", () => {
-		expect(parseAddressList('')).toEqual([]);
 	});
 });

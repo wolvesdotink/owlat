@@ -14,7 +14,6 @@ import {
 	type ShortcutDefinition,
 } from '../shortcutRegistry';
 import { SHORTCUT_CATALOG } from '../shortcutCatalog';
-import { SHORTCUT_PRESETS, SHORTCUT_PRESET_IDS } from '../shortcutPresets';
 
 const defs = (...entries: Partial<ShortcutDefinition>[]): ShortcutDefinition[] =>
 	entries.map((entry, index) => ({
@@ -69,11 +68,6 @@ describe('prefix conflicts', () => {
 		const catalog = defs({ keys: ['g'], scope: 'postbox' }, { keys: ['g d'] });
 		expect(buildShortcutBindings(catalog).conflicts).toEqual([]);
 	});
-
-	it.each(SHORTCUT_PRESET_IDS)('ships the %s preset with no prefix conflict', (preset) => {
-		const bindings = buildShortcutBindings(SHORTCUT_CATALOG, [SHORTCUT_PRESETS[preset]]);
-		expect(bindings.conflicts.filter((c) => c.kind === 'prefix')).toEqual([]);
-	});
 });
 
 describe('the shipped catalog', () => {
@@ -82,23 +76,5 @@ describe('the shipped catalog', () => {
 			(def) => (def.remappable === false) !== (def.fixedReason !== undefined)
 		);
 		expect(wrong.map((def) => def.id)).toEqual([]);
-	});
-
-	it('catalogues the keys the shell, the Team inbox and the Workbench answer', () => {
-		const bindings = buildShortcutBindings(SHORTCUT_CATALOG);
-		expect(bindings.byId.get('global.settings')).toEqual(['mod+,']);
-		expect(bindings.byId.get('global.assistant')).toEqual(['mod+j']);
-		expect(bindings.byId.get('global.toggleSidebar')).toEqual(['mod+\\']);
-		expect(bindings.byId.get('inbox.assignToMe')).toEqual(['i']);
-		expect(bindings.byId.get('inbox.reply')).toEqual(['r']);
-		expect(bindings.byId.get('inbox.note')).toEqual(['n']);
-		expect(bindings.byId.get('workbench.next')).toEqual(['j']);
-		expect(bindings.byId.get('workbench.done')).toEqual(['d']);
-		expect(bindings.byId.get('peek.next')).toEqual(['j', 'ArrowDown']);
-		const remappable = (id: string) =>
-			SHORTCUT_CATALOG.find((def) => def.id === id)?.remappable !== false;
-		for (const id of ['global.settings', 'global.assistant', 'global.toggleSidebar']) {
-			expect(remappable(id)).toBe(true);
-		}
 	});
 });

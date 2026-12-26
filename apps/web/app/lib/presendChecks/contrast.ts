@@ -12,8 +12,9 @@
  * - A surface that paints a fill of its own keeps it, and all text on it keeps
  *   its light-mode colour.
  * - A root Block with a dark-mode background or text colour is restyled instead:
- *   text on it takes the Block's dark-mode text colour, else the theme's. On a
- *   nested Block those two fields do nothing.
+ *   text on it takes the Block's dark-mode text colour, else the theme's. So are
+ *   a nested container and a column; on other nested Blocks those two fields do
+ *   nothing.
  * - Everything else is the theme's text on the theme's dark background.
  *
  * The theme's own pairs (text and links on the dark background) are checked once,
@@ -22,7 +23,7 @@
  * Only `#rgb` / `#rrggbb` colours are measured; anything else (a gradient, an
  * image, a named colour) is skipped rather than guessed.
  */
-import { getContrastRatio } from '@owlat/email-renderer';
+import { getContrastRatio, plainColor } from '@owlat/email-renderer';
 import { childBlockLists } from '@owlat/shared/blockTree';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
 import type { PresendItem } from './types';
@@ -54,12 +55,38 @@ interface Surface {
 const painted = (surface: Surface, fill: string | null | undefined): Surface =>
 	fill === undefined ? surface : { background: fill };
 
-/** The surface `node` makes of the one around it. */
-function surfaceOf(content: Record<string, unknown>, around: Surface, restyled: boolean): Surface {
+const hasDarkColors = (content: Record<string, unknown>): boolean =>
+	!!(content['darkBackgroundColor'] || content['darkTextColor']);
+
+/**
+ * What dark mode makes of a nested container or a column: only plain colours
+ * count there, and a dark background takes the place of a gradient.
+ */
+function nestedInDark(content: Record<string, unknown>): Record<string, unknown> {
+	const plain = (value: unknown) =>
+		typeof value === 'string' ? (plainColor(value) ?? undefined) : undefined;
+	const darkBackgroundColor = plain(content['darkBackgroundColor']);
+	return {
+		...content,
+		darkBackgroundColor,
+		darkTextColor: plain(content['darkTextColor']),
+		backgroundGradient: darkBackgroundColor ? undefined : content['backgroundGradient'],
+	};
+}
+
+/**
+ * The surface a Block or column makes of the one around it. `themeText` is the
+ * theme's dark-mode text colour for one dark mode restyles, else `undefined`.
+ */
+function surfaceOf(
+	content: Record<string, unknown>,
+	around: Surface,
+	themeText: Surface['forcedText']
+): Surface {
 	const cover =
 		content['backgroundGradient'] || content['backgroundImage'] || content['overlayColor'];
 	const fill = fillOf(content['backgroundColor'], cover);
-	if (!restyled) return painted(around, fill);
+	if (themeText === undefined) return painted(around, fill);
 	const { darkBackgroundColor, darkTextColor } = content;
 	const background = cover
 		? null
@@ -68,14 +95,21 @@ function surfaceOf(content: Record<string, unknown>, around: Surface, restyled: 
 			: fill === undefined
 				? around.background
 				: fill;
-	return { background, forcedText: darkTextColor ? solid(darkTextColor) : around.forcedText };
+	return { background, forcedText: darkTextColor ? solid(darkTextColor) : themeText };
 }
 
 /** The surface under child list `index` of `node`: a column or an accordion section paints its own. */
-function childSurface(node: EditorBlock, index: number, own: Surface, restyled: boolean): Surface {
+function childSurface(
+	node: EditorBlock,
+	index: number,
+	own: Surface,
+	restyled: boolean,
+	pageText: Surface['forcedText']
+): Surface {
 	if (node.type === 'columns') {
-		const column = node.content.columnStyles?.[index];
-		return painted(own, fillOf(column?.backgroundColor, column?.backgroundImage));
+		const style = { ...node.content.columnStyles?.[index] };
+		const column = pageText === undefined ? style : nestedInDark(style);
+		return surfaceOf(column, own, hasDarkColors(column) ? pageText : undefined);
 	}
 	if (node.type === 'accordion') {
 		const fill = fillOf(node.content.contentBackgroundColor || '#ffffff');
@@ -97,15 +131,18 @@ function walkSurfaces(
 	const dark = page.forcedText !== undefined;
 	const walk = (nodes: readonly EditorBlock[], around: Surface, root: boolean) => {
 		for (const node of nodes) {
-			const content = node.content as unknown as Record<string, unknown>;
-			const restyled =
-				dark && root && !!(content['darkBackgroundColor'] || content['darkTextColor']);
+			const nestedContainer = !root && node.type === 'container';
+			const stored = node.content as unknown as Record<string, unknown>;
+			const content = dark && nestedContainer ? nestedInDark(stored) : stored;
+			const restyled = dark && (root || nestedContainer) && hasDarkColors(content);
 			// Columns draw their shared background at the root only.
 			const surface =
-				node.type === 'columns' && !root ? around : surfaceOf(content, around, restyled);
+				node.type === 'columns' && !root
+					? around
+					: surfaceOf(content, around, restyled ? page.forcedText : undefined);
 			visit(node, surface);
 			for (const [index, children] of childBlockLists(node).entries()) {
-				walk(children, childSurface(node, index, surface, restyled), false);
+				walk(children, childSurface(node, index, surface, restyled, page.forcedText), false);
 			}
 		}
 	};

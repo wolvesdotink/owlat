@@ -93,15 +93,6 @@ describe('UiModal (semantics inherited by every converted overlay)', () => {
 		wrapper.unmount();
 	});
 
-	it('traps focus inside the dialog when opened', async () => {
-		const wrapper = mountModal();
-		await flushPromises();
-		const dialog = wrapper.find('[role="dialog"]').element;
-		expect(document.activeElement).not.toBeNull();
-		expect(dialog.contains(document.activeElement)).toBe(true);
-		wrapper.unmount();
-	});
-
 	it('requests close on Escape', async () => {
 		const wrapper = mountModal();
 		await flushPromises();

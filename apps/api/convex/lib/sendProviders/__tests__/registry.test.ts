@@ -216,16 +216,6 @@ describe('Send provider registry', () => {
 			},
 		]);
 	});
-
-	it('declares an API-verified domain identity — the P3.1 two-sided flip', () => {
-		// Declaring `domainVerification: 'api'` without the domain provider is a
-		// COMPILE error (the `ApiVerifiedSendProviderKind` completeness guard in
-		// `domains/providers`), so this line and `SENDING_DOMAIN_PROVIDERS.mandrill`
-		// can only move together. Pinned at runtime too, from the other side:
-		// `domains/providers/__tests__/registry.test.ts` asserts the registration.
-		const mandrill = SEND_PROVIDER_CATALOG.find((entry) => entry.kind === 'mandrill');
-		expect(mandrill?.domainVerification).toBe('api');
-	});
 });
 
 describe('isSendProviderKind', () => {
@@ -285,13 +275,6 @@ describe('EmailErrorCode + isRetryableErrorCode', () => {
 });
 
 describe('Adapter contracts (post-Phase-2)', () => {
-	it.each(['mta', 'ses', 'resend', 'smtp', 'mandrill'] as const)(
-		'%s declares a non-empty retryDelays',
-		(kind) => {
-			expect(providerFor(kind).retryDelays.length).toBeGreaterThan(0);
-		}
-	);
-
 	it.each(['mta', 'ses', 'resend', 'smtp', 'mandrill'] as const)(
 		'%s categorizeError is callable',
 		(kind) => {

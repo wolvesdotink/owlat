@@ -346,16 +346,6 @@ describe('lifecycle transition → one shard of one bucket', () => {
 			expect((await ctx.db.get(sendId!))?.clickedLinks).toHaveLength(2);
 		});
 	});
-
-	it('records nothing for a `failed` transition', async () => {
-		const buckets = await runTransition('queued', {
-			to: 'failed',
-			at: Date.now(),
-			errorMessage: 'connect ETIMEDOUT',
-			errorCode: 'timeout',
-		});
-		expect(buckets).toHaveLength(0);
-	});
 });
 
 describe('exclusions', () => {

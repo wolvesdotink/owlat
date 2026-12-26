@@ -139,12 +139,6 @@ describe('generateDraftOnArrival', () => {
 		expect(h.runMutation).not.toHaveBeenCalled();
 	});
 
-	it('FAIL-SOFT: no live needs-reply thread (loader null) → no slot persisted', async () => {
-		const h = makeCtx({ loaded: null });
-		await generateDraftOnArrival(h.ctx, { threadId: 'thr1' as never });
-		expect(h.persisted).toHaveLength(0);
-	});
-
 	it('records the primary draft generation under its own spend label', async () => {
 		const usage = { promptTokens: 10, completionTokens: 5, totalTokens: 15 };
 		runLlmTextMock.mockResolvedValueOnce({

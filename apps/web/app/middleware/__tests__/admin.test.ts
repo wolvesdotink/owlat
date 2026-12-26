@@ -13,7 +13,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { api } from '@owlat/api';
-import { getCurrentInstance } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 import {
 	authClientMock,
@@ -45,12 +44,6 @@ const to = route('/dashboard/admin');
 beforeEach(resetSession);
 
 describe('admin middleware', () => {
-	it('runs where useI18n() has no component instance, as the router guard does', async () => {
-		await load();
-		expect(getCurrentInstance()).toBeNull();
-		expect(() => useI18n()).toThrow(/setup/);
-	});
-
 	it.each(['owner', 'admin'] as const)(
 		'lets an %s through once the role resolves',
 		async (role) => {

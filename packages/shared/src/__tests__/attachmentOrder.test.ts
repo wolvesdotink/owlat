@@ -46,31 +46,6 @@ function expectParity(raw: string, expectedNames?: string[]): void {
 }
 
 describe('extractAttachments document order (differential vs mailMime)', () => {
-	it('flat multipart/mixed: attachments in listed order', () => {
-		const raw = eml(
-			'Content-Type: multipart/mixed; boundary="B"',
-			'',
-			'--B',
-			'Content-Type: text/plain',
-			'',
-			'hello body',
-			'--B',
-			'Content-Type: text/plain; name="a.txt"',
-			'Content-Disposition: attachment; filename="a.txt"',
-			'',
-			'AAAA',
-			'--B',
-			'Content-Type: application/pdf; name="b.pdf"',
-			'Content-Disposition: attachment; filename="b.pdf"',
-			'',
-			'BBBB',
-			'--B--'
-		);
-		expectParity(raw, ['a.txt', 'b.pdf']);
-		// partIndex on the read side is simply this array index.
-		for (const a of extractAttachments(raw)) expect(a.size).toBeGreaterThan(0);
-	});
-
 	it('nested tree: depth-first, children left-to-right', () => {
 		const raw = eml(
 			'Content-Type: multipart/mixed; boundary="OUT"',

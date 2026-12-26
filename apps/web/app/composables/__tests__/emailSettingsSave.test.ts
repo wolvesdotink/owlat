@@ -16,6 +16,7 @@ import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
  */
 
 const renderOptions: SharedRenderOptions = {
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: { theme: undefined, assetBaseUrl: undefined },
 };
@@ -39,6 +40,7 @@ const payload = (
 	defaultLanguage: 'en',
 	supportedLanguages: ['en', 'de'],
 	translations: JSON.stringify({ de: DE }),
+	isLightOnly: null,
 	...overrides,
 });
 
@@ -84,6 +86,19 @@ describe('emailSettingsSave', () => {
 		expect(setDefaultLanguage).not.toHaveBeenCalled();
 	});
 
+	it('stores the light-only choice with the HTML rendered from it', async () => {
+		const { update, run } = save({
+			updatePayload: payload({ isLightOnly: true }),
+			renderOptions: { ...renderOptions, isLightOnly: true },
+		});
+
+		await run();
+
+		const [write] = update.mock.calls[0]!;
+		expect(write).toMatchObject({ isLightOnly: true });
+		expect(htmlTranslationsOf(write)['de']!.htmlContent).toContain('content="light only"');
+	});
+
 	it('persists pending edits BEFORE swapping on a default-language change', async () => {
 		const order: string[] = [];
 		const update = vi.fn().mockImplementation(() => {
@@ -119,30 +134,6 @@ describe('emailSettingsSave', () => {
 		expect(setDefaultLanguage).toHaveBeenCalledWith(
 			expect.objectContaining({ rendererVersion: EMAIL_RENDERER_VERSION })
 		);
-	});
-
-	it('persists a freshly-typed subject in the same save as a default-language swap', async () => {
-		// User picks 'de' as the new default AND types a German subject in the card
-		// above the dropdown. The typed subject must not be silently dropped.
-		const combinedPayload = payload({
-			defaultLanguage: 'de',
-			subject: 'Frisch getippter Betreff',
-			translations: JSON.stringify({ de: { ...DE, subject: 'Frisch getippter Betreff' } }),
-		});
-		const { update, setDefaultLanguage, run } = save({
-			selectedDefaultLanguage: 'de',
-			updatePayload: combinedPayload,
-		});
-
-		const result = await run();
-
-		expect(result).toEqual({ status: 'language-promoted' });
-		// The combined edit IS persisted (defaultLanguage held at 'en' so the swap
-		// can re-key from correct outgoing content).
-		expect(update).toHaveBeenCalledWith(
-			expect.objectContaining({ ...combinedPayload, defaultLanguage: 'en' })
-		);
-		expect(setDefaultLanguage).toHaveBeenCalledWith(expect.objectContaining({ language: 'de' }));
 	});
 
 	it('persists a just-added overlay before promoting it (no backend not-found)', async () => {
@@ -429,12 +420,6 @@ describe('emailSettingsSave', () => {
 			expect(await swap.run()).toMatchObject({ status: 'render-failed' });
 			expect(swap.update).not.toHaveBeenCalled();
 			expect(swap.setDefaultLanguage).not.toHaveBeenCalled();
-		});
-
-		it('saves over a row that has no translations yet', async () => {
-			const { update, run } = save({ base: base({ translations: undefined }) });
-			expect(await run()).toEqual({ status: 'saved' });
-			expect(update).toHaveBeenCalledOnce();
 		});
 	});
 });

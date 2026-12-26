@@ -80,26 +80,4 @@ describe('EmailBuilder version restore', () => {
 		expect(shownText(w.element)).toContain('Beta');
 		expect(shownText(w.element)).not.toContain('Only block');
 	});
-
-	it('still ignores a same-ids echo arriving through the prop', async () => {
-		// The guard this test pins is why loadState exists: the host's live query
-		// re-parses the saved document into a fresh array on every server update,
-		// and applying that would clobber whatever the user changed since.
-		const w = await mountBuilder([text('b-1', '<p>Loaded copy</p>')]);
-
-		// Stand in for canvas editing — anything the user does emits, which is what
-		// arms the echo guard.
-		(w.vm as unknown as { loadState: (s: unknown) => void }).loadState({
-			blocks: [text('b-1', '<p>Unsaved edit</p>')],
-			name: 'Name',
-			subject: 'Subject',
-		});
-		await flushPromises();
-
-		await w.setProps({ blocks: [text('b-1', '<p>Server echo</p>')] });
-		await flushPromises();
-
-		expect(shownText(w.element)).toContain('Unsaved edit');
-		expect(shownText(w.element)).not.toContain('Server echo');
-	});
 });

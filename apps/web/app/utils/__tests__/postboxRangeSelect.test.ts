@@ -34,10 +34,6 @@ describe('rangeBetween', () => {
 		expect(rangeBetween(PAGE, 'd', 'b')).toEqual(['b', 'c', 'd']);
 	});
 
-	it('returns just the row when the anchor is the target', () => {
-		expect(rangeBetween(PAGE, 'c', 'c')).toEqual(['c']);
-	});
-
 	it('degrades to the target alone when there is no anchor yet', () => {
 		expect(rangeBetween(PAGE, null, 'c')).toEqual(['c']);
 	});

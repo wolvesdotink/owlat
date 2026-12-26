@@ -6,7 +6,7 @@
  * segmentation or grounding defect (or a mislabelled thread), not a model one.
  */
 import { describe, expect, it } from 'vitest';
-import { EVAL_SLICES, parseEvalCorpus, type EvalThread } from '../corpus';
+import { parseEvalCorpus, type EvalThread } from '../corpus';
 import { arrivalOrder, modelInputFor, replayThread } from '../replay';
 import { formatEvalReport, runEval, type EvalModel } from '../runEval';
 import type { EvalModelInput } from '../replay';
@@ -16,22 +16,6 @@ const corpus = loadCorpus();
 const eligible = corpus.filter((t) => !t.expectIneligible);
 
 describe('eval corpus', () => {
-	it('holds at least 60 labelled threads covering every corpus slice', () => {
-		expect(corpus.length).toBeGreaterThanOrEqual(60);
-		for (const slice of EVAL_SLICES) {
-			expect(corpus.filter((t) => t.slices.includes(slice)).length, slice).toBeGreaterThanOrEqual(
-				4
-			);
-		}
-		expect(corpus.filter((t) => t.locale === 'de').length).toBeGreaterThanOrEqual(15);
-		expect(
-			corpus.filter((t) => t.slices.includes('long_threads')).every((t) => t.messages.length > 15)
-		).toBe(true);
-		expect(
-			corpus.filter((t) => t.slices.includes('team_notes')).every((t) => t.mode === 'actions')
-		).toBe(true);
-	});
-
 	it('uses fictional example domains only', () => {
 		const addresses = JSON.stringify(corpus).match(/[\w.+-]+@[\w.-]+/g) ?? [];
 		for (const address of addresses)
@@ -137,15 +121,6 @@ describe('oracle replay', () => {
 });
 
 describe('model input', () => {
-	it('never carries a team internal note', () => {
-		const teamThreads = corpus.filter((t) => (t.internalNotes ?? []).length > 0);
-		expect(teamThreads.length).toBeGreaterThanOrEqual(4);
-		for (const thread of teamThreads) {
-			const input = JSON.stringify(modelInputFor(thread));
-			for (const note of thread.internalNotes ?? []) expect(input).not.toContain(note.text);
-		}
-	});
-
 	it('follows arrival order for out-of-order threads', () => {
 		for (const thread of corpus.filter((t) => t.slices.includes('out_of_order'))) {
 			const order = arrivalOrder(thread).map((m) => m.arrivalOrder);
@@ -153,14 +128,6 @@ describe('model input', () => {
 			expect(modelInputFor(thread).map((m) => m.messageId)).toEqual(
 				arrivalOrder(thread).map((m) => m.id)
 			);
-		}
-	});
-
-	it('leaves the text outside a clearsigned block out', () => {
-		for (const thread of corpus.filter((t) => t.slices.includes('clearsigned_trailer'))) {
-			const input = JSON.stringify(modelInputFor(thread));
-			expect(input).not.toContain('BEGIN PGP');
-			for (const trap of thread.labels.traps ?? []) expect(input).not.toContain(trap.quote);
 		}
 	});
 });

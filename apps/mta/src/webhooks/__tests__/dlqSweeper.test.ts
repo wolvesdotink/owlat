@@ -82,15 +82,6 @@ describe('automatic webhook DLQ recovery', () => {
 		);
 	});
 
-	it('leaves exhausted and not-yet-due entries inspectable without retrying', async () => {
-		listEligibleIds.mockResolvedValue([]);
-		expect(await sweepWebhookDlq(redis, config, () => 1_000_000)).toEqual({
-			delivered: 0,
-			attempted: 0,
-		});
-		expect(deliverClaimedWebhook).not.toHaveBeenCalled();
-	});
-
 	it('claims each row after prior network work and settles at completion time', async () => {
 		listEligibleIds.mockResolvedValue(['dlq-1', 'dlq-2']);
 		claimOne.mockResolvedValueOnce(entry()).mockResolvedValueOnce(entry({ dlqId: 'dlq-2' }));

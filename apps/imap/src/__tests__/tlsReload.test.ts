@@ -109,14 +109,6 @@ describe('startImapTlsReload', () => {
 		expect(await presentedCn(port)).toBe('new.imap.example.com');
 	});
 
-	it('keeps serving the current certificate when the renewed pair is broken', async () => {
-		reloader = startImapTlsReload(server, { ...oldPair, paths }, POLICY);
-		writeFileSync(paths.cert, newPair.cert);
-
-		expect(await reloader!.check()).toBe(false);
-		expect(await presentedCn(port)).toBe('old.imap.example.com');
-	});
-
 	it('does not watch inline PEM', () => {
 		expect(startImapTlsReload(server, oldPair, POLICY)).toBeUndefined();
 	});

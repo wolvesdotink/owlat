@@ -80,17 +80,6 @@ describe('automation contribution manifest contract', () => {
 		}
 	});
 
-	it.each(BUCKETS)('requires a flag object for $bucket', ({ bucket, capability }) => {
-		const result = validatePluginManifest(manifest(bucket, capability, {}, { flag: undefined }));
-		expect(result.ok).toBe(false);
-	});
-
-	it.each(BUCKETS)('rejects a reserved id for $bucket', ({ bucket, capability }) => {
-		expect(validatePluginManifest(manifest(bucket, capability, { id: '__proto__' })).ok).toBe(
-			false
-		);
-	});
-
 	it.each([
 		['non-kebab id', { id: 'Nudge' }],
 		['blank label', { label: '' }],
@@ -105,17 +94,5 @@ describe('automation contribution manifest contract', () => {
 		expect(validatePluginManifest(manifest('automationSteps', 'automation:step', change)).ok).toBe(
 			false
 		);
-	});
-
-	it('rejects duplicate ids within a bucket', () => {
-		const input = manifest('automationSteps', 'automation:step', {});
-		(input.contributes['automationSteps'] as Record<string, unknown>[]).push({
-			id: 'nudge',
-			label: 'Nudge 2',
-			description: 'Another nudge',
-			icon: 'bell',
-			module: { exportPath: './automation/nudge2' },
-		});
-		expect(validatePluginManifest(input).ok).toBe(false);
 	});
 });

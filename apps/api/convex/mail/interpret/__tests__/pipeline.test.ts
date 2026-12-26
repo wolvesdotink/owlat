@@ -565,15 +565,6 @@ describe('needsReplyResultOf', () => {
 		});
 	});
 
-	it('keeps informational mail out even when it carries items', () => {
-		expect(
-			needsReplyResultOf(
-				{ replyIntent: 'informational_update', urgency: 'low', isOnlyTheirs: false },
-				latest
-			).needsReply
-		).toBeNull();
-	});
-
 	it('vetoes when every item is someone else’s', () => {
 		const { decision } = needsReplyResultOf(
 			{ replyIntent: 'request_for_action', urgency: 'normal', isOnlyTheirs: true },

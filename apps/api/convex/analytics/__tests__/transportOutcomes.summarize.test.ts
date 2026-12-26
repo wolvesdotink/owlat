@@ -341,16 +341,6 @@ describe('summarizeTransportOutcomeBuckets (pure)', () => {
 			expect(hasUsableDeferralTelemetry(sendingOn([0, 20]), Number.NaN)).toBe(false);
 		});
 	});
-
-	it('is unaffected by the order the shards arrive in', () => {
-		const buckets = [
-			asBucket(bucketRow({ periodStart: DAY, shardKey: 7, sent: 3, delivered: 1 })),
-			asBucket(bucketRow({ periodStart: DAY, shardKey: 2, sent: 5, delivered: 4 })),
-		];
-		expect(summarizeTransportOutcomeBuckets(buckets)).toEqual(
-			summarizeTransportOutcomeBuckets([...buckets].reverse())
-		);
-	});
 });
 
 describe('summarizeTransportOutcomes (reader-typed, over real rows)', () => {

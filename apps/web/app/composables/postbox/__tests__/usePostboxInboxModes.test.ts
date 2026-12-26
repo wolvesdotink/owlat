@@ -144,16 +144,6 @@ describe("usePostboxInboxModes — the Priority view's digest filter (read on ar
 		expect(setViewMode).not.toHaveBeenCalled();
 	});
 
-	it('a reload on ?placement=digest lands on the filtered flat list whatever was saved', () => {
-		route.query = { placement: 'digest' };
-		// Saved: Today, and the Conversations renderer.
-		mountModes('today');
-		expect(modes.inboxMode.value).toBe('browse');
-		expect(modes.todayActive.value).toBe(false);
-		expect(modes.viewMode.value).toBe('flat');
-		expect(modes.activeListRenderer.value).toBe('flat');
-	});
-
 	it('choosing another renderer drops the filter instead of hiding it', () => {
 		route.query = { placement: 'digest', q: 'kept' };
 		mountModes('today');

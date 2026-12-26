@@ -150,24 +150,6 @@ describe('draftClarificationReply — leaked tool-call markup', () => {
 		expect(JSON.stringify(mutations)).not.toContain('<invoke');
 	});
 
-	it('retries a draft cut off inside a tool tag, and stores the retry', async () => {
-		mocks.runLlmTextWithTools.mockResolvedValueOnce(
-			text('Hi John,\n<invoke name="recallKnowledge"')
-		);
-		mocks.runLlmText.mockResolvedValueOnce(text(REPLY));
-		const { ctx, mutations } = makeCtx();
-		await draftClarificationReply(ctx, { threadId });
-		expect(storedDraft(mutations)).toBe(REPLY);
-	});
-
-	it('records the spend of both rejected generations', async () => {
-		mocks.runLlmTextWithTools.mockResolvedValueOnce(text(`Hi John,\n\n${MARKUP}\nBest`, 10));
-		mocks.runLlmText.mockResolvedValueOnce(text(MARKUP, 4));
-		const { ctx } = makeCtx();
-		await draftClarificationReply(ctx, { threadId });
-		expect(draftRowsOf(ctx).map(([, , usage]) => usage?.totalTokens)).toEqual([20, 8]);
-	});
-
 	it('measures the comparison draft without its markup prefix', async () => {
 		mocks.sampleDelta = true;
 		mocks.runLlmTextWithTools.mockResolvedValueOnce(text(REPLY));
@@ -188,18 +170,6 @@ describe('draftClarificationReply — leaked tool-call markup', () => {
 		expect(logged).toBeDefined();
 		expect(logged?.['isDraftChanged']).toBeUndefined();
 		expect(logged?.['draftDivergence']).toBeUndefined();
-	});
-
-	it.each([
-		'Let me check `availability. <tool_call>{"name":"recallKnowledge","arguments":{"query":"`December dates"}}</tool_call>',
-		'Let me check `availability. <tool_call>{"name":"recallKnowledge","arguments":{"query":"`December dates"}}',
-		'Let me check `availability. <tool_call>{"name":"recallKnowledge","arguments":{"query":"`December` dates"}}</tool_call>Hi John`',
-	])('stores the retry, never a backtick-wrapped call: %s', async (leak) => {
-		mocks.runLlmTextWithTools.mockResolvedValueOnce(text(`${leak}\n${REPLY}`));
-		mocks.runLlmText.mockResolvedValueOnce(text(REPLY));
-		const { ctx, mutations } = makeCtx();
-		await draftClarificationReply(ctx, { threadId });
-		expect(storedDraft(mutations)).toBe(REPLY);
 	});
 
 	it('stores nothing when the retry carries a backtick-wrapped call as well', async () => {

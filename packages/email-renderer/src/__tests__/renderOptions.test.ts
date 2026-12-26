@@ -12,6 +12,7 @@ const email = {
 	variableType: 'personalization' as const,
 	language: 'ar',
 	previewText: 'New arrivals',
+	isLightOnly: undefined,
 };
 
 describe('buildRenderOptions', () => {
@@ -37,10 +38,21 @@ describe('buildRenderOptions', () => {
 	});
 
 	it('refuses a caller that leaves out a setting', () => {
-		// @ts-expect-error -- the language is missing
-		buildRenderOptions({ variableType: 'data', previewText: undefined }, organization);
-		// @ts-expect-error -- the preview text is missing
-		buildRenderOptions({ variableType: 'data', language: 'de' }, organization);
+		buildRenderOptions(
+			// @ts-expect-error -- the language is missing
+			{ variableType: 'data', previewText: undefined, isLightOnly: undefined },
+			organization
+		);
+		buildRenderOptions(
+			// @ts-expect-error -- the preview text is missing
+			{ variableType: 'data', language: 'de', isLightOnly: undefined },
+			organization
+		);
+		buildRenderOptions(
+			// @ts-expect-error -- the light-only choice is missing
+			{ variableType: 'data', language: 'de', previewText: undefined },
+			organization
+		);
 		// @ts-expect-error -- the asset base URL is missing
 		buildRenderOptions(email, { theme });
 		// @ts-expect-error -- the theme is missing

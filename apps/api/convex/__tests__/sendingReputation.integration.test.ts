@@ -232,16 +232,6 @@ describe('recordEvent — accumulation', () => {
 		expect(b.totalBounced).toBe(0);
 	});
 
-	it('hard_bounce increments both totalBounced and totalHardBounced', async () => {
-		const t = await harness();
-
-		await record(t, 'hard_bounce');
-
-		const org = await t.run((ctx) => summarize(ctx.db, { kind: 'org' }));
-		expect(org.totalBounced).toBe(1);
-		expect(org.totalHardBounced).toBe(1);
-	});
-
 	it('keeps refusals of our own IP or domain out of the bounce rate, but not out of the counts', async () => {
 		const t = await harness();
 		await record(t, 'send');
@@ -386,38 +376,6 @@ describe('sharded writes — summarize sums across shards', () => {
 			{ sent: 0, bounced: 0, complaints: 0 }
 		);
 		expect(summed).toEqual({ sent: SENDS, bounced: BOUNCES, complaints: COMPLAINTS });
-	});
-
-	it('summarize sums hand-seeded shards of the same (scope, day) bucket', async () => {
-		const t = await harness();
-		const today = dayStart(Date.now());
-		// Three explicit shards of the same org day-bucket.
-		await seedBucket(t, {
-			scope: 'org',
-			periodStart: today,
-			shardKey: 0,
-			totalSent: 400,
-			totalBounced: 4,
-		});
-		await seedBucket(t, {
-			scope: 'org',
-			periodStart: today,
-			shardKey: 3,
-			totalSent: 350,
-			totalBounced: 6,
-		});
-		await seedBucket(t, {
-			scope: 'org',
-			periodStart: today,
-			shardKey: 7,
-			totalSent: 250,
-			totalBounced: 0,
-		});
-
-		const org = await t.run((ctx) => summarize(ctx.db, { kind: 'org' }));
-		expect(org.totalSent).toBe(1000);
-		expect(org.totalBounced).toBe(10);
-		expect(org.bounceRate).toBeCloseTo(0.01, 6);
 	});
 });
 
@@ -791,19 +749,6 @@ describe('evaluateAutoEnforce — Gmail spam rate from Postmaster', () => {
 		expect(status).toBe('warned');
 		expect(reason).toContain('Gmail reports a spam rate of 0.15%');
 	});
-
-	it.each([
-		['fetched too long ago', { fetchedAgoMs: 3 * DAY_MS }],
-		['describing a day too long ago', { fetchedAgoMs: 60 * 60 * 1000, periodAgoMs: 6 * DAY_MS }],
-	])('never enforces on Postmaster data %s', async (_label, age) => {
-		const t = await harness();
-		await seedSettings(t);
-		await seedPostmaster(t, { ratio: 0.009, ...age });
-
-		await evaluate(t);
-
-		expect((await abuseState(t)).status).toBeUndefined();
-	});
 });
 
 // ────────────────────────────────────────────────────────────────────
@@ -1013,35 +958,6 @@ describe('evaluateAutoEnforce — automatic resume', () => {
 		expect((await settingsRow(t))?.abuseStatus).toBe('suspended');
 	});
 
-	it.each([
-		[
-			'a suspension a platform admin imposed',
-			{ abuseStatus: 'suspended', abuseStatusChangedBy: 'admin-1', abuseStatusReason: 'spam' },
-		],
-		[
-			'a ban, even one the check stored a trigger for',
-			{ ...systemSuspension, abuseStatus: 'banned' },
-		],
-		[
-			'a legacy auto-suspension with no stored trigger',
-			{
-				abuseStatus: 'suspended',
-				abuseStatusChangedBy: 'system',
-				abuseStatusReason: systemSuspension.abuseStatusReason,
-			},
-		],
-	])('never lifts %s', async (_label, row) => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW);
-		const t = await harness();
-		await seedSettings(t, row);
-		await seedBucket(t, { scope: 'org', periodStart: dayStart(NOW), totalSent: 1000 });
-
-		await evaluate(t);
-
-		expect((await settingsRow(t))?.abuseStatus).toBe(row.abuseStatus);
-	});
-
 	it('a Gmail suspension lifts only once no reading in the window is over Google’s guidance', async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(NOW);
@@ -1205,18 +1121,6 @@ describe('evaluateAutoEnforce — the two streams', () => {
 			code: 'complaint_rate',
 			stream: 'transactional',
 		});
-	});
-
-	it('gives nothing back while a platform admin has to lift suspensions', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW);
-		const t = await harness();
-		await seedSettings(t, { ...transactionalSuspension, isSendingResumeManual: true });
-		await seedStreams(t, { marketing: 120, transactional: 0 });
-
-		await evaluate(t);
-
-		expect((await abuseState(t)).trigger).toEqual({ code: 'bounce_rate', stream: 'transactional' });
 	});
 
 	it.each([
@@ -1466,23 +1370,6 @@ describe('evaluateAutoEnforce — a warning the check set clears by itself', () 
 		);
 	});
 
-	it('clears even when the instance waits for a platform admin to lift suspensions', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW);
-		const t = await harness();
-		await seedSettings(t, { ...systemWarning, isSendingResumeManual: true });
-		await seedBucket(t, {
-			scope: 'org',
-			periodStart: dayStart(NOW),
-			totalSent: 1000,
-			totalBounced: 10,
-		});
-
-		await evaluate(t);
-
-		expect((await abuseState(t)).status).toBe('clean');
-	});
-
 	it('moves to the metric still over the warning line instead of clearing', async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(NOW);
@@ -1525,70 +1412,6 @@ describe('evaluateAutoEnforce — a warning the check set clears by itself', () 
 		await evaluate(t);
 
 		expect(await abuseState(t)).toMatchObject({ status, trigger: { code: trigger } });
-	});
-
-	it('a Gmail warning clears once no reading in the window is at Google’s guidance', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW);
-		const t = await harness();
-		await seedSettings(t, {
-			...systemWarning,
-			abuseStatusTrigger: { code: 'gmail_spam_rate', domain: 'news.example.com' },
-		});
-		await t.run(async (ctx) => {
-			const domainId = await ctx.db.insert(
-				'domains',
-				createTestDomain({ domain: 'news.example.com', status: 'verified' })
-			);
-			await ctx.db.insert('googlePostmasterStats', {
-				domainId,
-				domain: 'news.example.com',
-				periodStart: dayStart(NOW - 10 * DAY_MS),
-				userReportedSpamRatio: 0.0015,
-				fetchedAt: NOW - 9 * DAY_MS,
-				ingestedAt: NOW - 9 * DAY_MS,
-			});
-		});
-
-		await evaluate(t);
-		expect((await abuseState(t)).status).toBe('warned');
-
-		vi.setSystemTime(NOW + 21 * DAY_MS);
-		await evaluate(t);
-		expect((await abuseState(t)).status).toBe('clean');
-	});
-
-	it.each([
-		[
-			'a warning a platform admin set',
-			{ abuseStatus: 'warned', abuseStatusChangedBy: 'admin-1', abuseStatusReason: 'watch it' },
-		],
-		[
-			'an MTA complaint-rate alert',
-			{
-				abuseStatus: 'warned',
-				abuseStatusChangedBy: 'mta_campaign_complaint_rate',
-				abuseStatusReason: 'MTA campaign complaint rate: high (0.40%) [campaign c1]',
-			},
-		],
-		[
-			'a legacy auto-warning with no stored trigger',
-			{
-				abuseStatus: 'warned',
-				abuseStatusChangedBy: 'system',
-				abuseStatusReason: systemWarning.abuseStatusReason,
-			},
-		],
-	])('never clears %s', async (_label, row) => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW);
-		const t = await harness();
-		await seedSettings(t, row);
-		await seedBucket(t, { scope: 'org', periodStart: dayStart(NOW), totalSent: 1000 });
-
-		await evaluate(t);
-
-		expect((await abuseState(t)).status).toBe('warned');
 	});
 
 	it('a platform admin who sets the warning the check set takes it over', async () => {

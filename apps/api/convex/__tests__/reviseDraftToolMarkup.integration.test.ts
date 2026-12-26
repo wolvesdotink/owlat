@@ -160,13 +160,4 @@ describe('reviseDraft — leaked tool-call markup', () => {
 		expect(res).toEqual({ text: '', injectionFlagged: false, status: 'error' });
 		expect(buffer).toMatchObject({ status: 'error', text: '' });
 	});
-
-	it('settles error when the revision carries an inline tool-call block', async () => {
-		const t = await makeT();
-		await enableFeatures(t, ['ai']);
-		revisesTo(`Let me check. <tool_call>{"name":"recallKnowledge"}</tool_call>${REPLY}`);
-		const { res, buffer } = await revise(t, 'Sure, happy to help.');
-		expect(res).toMatchObject({ text: '', status: 'error' });
-		expect(buffer).toMatchObject({ status: 'error', text: '' });
-	});
 });

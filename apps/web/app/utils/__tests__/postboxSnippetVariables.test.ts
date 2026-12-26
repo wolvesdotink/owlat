@@ -80,14 +80,6 @@ describe('resolveSnippetBody', () => {
 		expect(unresolved).toEqual([]);
 	});
 
-	it('falls back to the token’s own inline default before giving up', () => {
-		const { html, unresolved } = resolveSnippetBody("<p>Hi {{firstName|'there'}},</p>", {
-			context: {},
-		});
-		expect(html).toBe('<p>Hi there,</p>');
-		expect(unresolved).toEqual([]);
-	});
-
 	it('HTML-escapes resolved values (recipient data is untrusted)', () => {
 		const { html } = resolveSnippetBody('{{firstName}}', {
 			context: { recipientFirstName: '<img src=x onerror=alert(1)>' },

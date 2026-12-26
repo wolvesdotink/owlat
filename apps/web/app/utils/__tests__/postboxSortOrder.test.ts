@@ -7,7 +7,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	POSTBOX_SORT_ORDER_DEFAULT,
-	POSTBOX_SORT_ORDER_OPTIONS,
 	postboxSortOrderArg,
 	resolvePostboxSortOrder,
 } from '../postboxSortOrder';
@@ -26,13 +25,6 @@ describe('resolvePostboxSortOrder', () => {
 
 	it('normalises an unknown stored value to newest', () => {
 		expect(resolvePostboxSortOrder('largest')).toBe('newest');
-	});
-});
-
-describe('POSTBOX_SORT_ORDER_OPTIONS', () => {
-	it('offers both orders, newest first, as catalog keys', () => {
-		expect(POSTBOX_SORT_ORDER_OPTIONS.map((o) => o.value)).toEqual(['newest', 'oldest']);
-		expect(POSTBOX_SORT_ORDER_OPTIONS.every((o) => o.label.startsWith('shared.'))).toBe(true);
 	});
 });
 

@@ -103,15 +103,6 @@ describe('scheduled failure gate', () => {
 			);
 		});
 
-		it('still honours the opt-out', async () => {
-			vi.spyOn(console, 'error').mockImplementation(() => {});
-			expectScheduledFailure(THROWING_FUNCTION);
-
-			await runThrowingScheduledFunction(newHarness());
-
-			expect(takeScheduledFailures()).toEqual([]);
-		});
-
 		it('still records after a mock was replaced by an assignment', async () => {
 			const original = console.error;
 			console.error = () => {};

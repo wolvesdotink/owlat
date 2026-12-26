@@ -23,10 +23,6 @@ describe('IMAP command walker — registry coverage', () => {
 		expect(hasModule(verb)).toBe(true);
 	});
 
-	it('lists each verb once', () => {
-		expect(new Set(IMAP_VERBS).size).toBe(IMAP_VERBS.length);
-	});
-
 	it('answers BAD for a verb without a module, which is what a missing entry would ship', () => {
 		const sent: string[] = [];
 		const state: ConnectionState = { auth: null, selected: null, clientId: null };

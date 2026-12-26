@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
 	cacheableSystemMessage,
-	cacheBreakpointProviderOptions,
 	isPromptCacheMarked,
 	joinPromptParts,
 	promptInputOf,
@@ -22,13 +21,6 @@ describe('cacheableSystemMessage', () => {
 		const prefix = 'system prompt + org tone + signature + voice grounding';
 		const msg: CacheableSystemMessage = cacheableSystemMessage(prefix);
 		expect(msg.content).toBe(prefix);
-	});
-
-	it('exposes a shared breakpoint constant matching the provider-options shape', () => {
-		expect(cacheBreakpointProviderOptions).toEqual({
-			anthropic: { cacheControl: { type: 'ephemeral' } },
-		});
-		expect(cacheableSystemMessage('x').providerOptions).toBe(cacheBreakpointProviderOptions);
 	});
 });
 

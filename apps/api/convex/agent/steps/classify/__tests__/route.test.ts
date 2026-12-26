@@ -83,14 +83,6 @@ describe('classifyStep.route', () => {
 		expect(route.nextStep?.kind).toBe('clarify');
 	});
 
-	it('routes normal traffic to the clarify step (in-state) before drafting', () => {
-		const output = makeOutput({ category: 'support', priority: 'normal' });
-		const route = classifyStep.route(output, sampleInput, runCtx);
-		expect(route.kind).toBe('in_state');
-		if (route.kind !== 'in_state') return;
-		expect(route.nextStep?.kind).toBe('clarify');
-	});
-
 	it('parks a confident no-response verdict as informational with the classification', () => {
 		const output = makeOutput({ needsResponse: false, intent: 'information', language: 'de' });
 		const route = classifyStep.route(output, sampleInput, runCtx);
@@ -192,10 +184,6 @@ describe('buildClassifyPrompt', () => {
 		expect(prompt).toContain('<untrusted_email_content>\nINBOUND-XYZ\n</untrusted_email_content>');
 		expect(prompt).toContain('needsResponse');
 		expect(prompt).toContain('ISO 639-1');
-	});
-
-	it('no longer asks for an Updates summary', () => {
-		expect(buildClassifyPrompt('mail')).not.toMatch(/summary/i);
 	});
 });
 

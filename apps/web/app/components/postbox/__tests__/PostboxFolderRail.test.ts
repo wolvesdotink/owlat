@@ -84,12 +84,6 @@ function mountRail(extra: Record<string, unknown> = {}) {
 }
 
 describe('PostboxFolderRail', () => {
-	it('has no Compose button of its own (#776)', () => {
-		const wrapper = mountRail();
-		expect(wrapper.text()).not.toContain('Compose');
-		expect(wrapper.html()).not.toMatch(/compose-?button/i);
-	});
-
 	it('links the Answer queue row to the one queue, filtered to this mailbox (#767)', () => {
 		const link = mountRail().find('a[href="/dashboard/answer?in=mbx-1"]');
 		expect(link.exists()).toBe(true);

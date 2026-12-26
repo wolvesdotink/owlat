@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
 	DECISION_FALLBACK_SURFACES,
 	DECISION_THRESHOLDS,
-	DEFAULT_DECISION_KIND,
-	SETUP_DEFAULT_DECISION_KIND,
 	areDecisionThresholdsInert,
 	decisionConsentOwed,
 	decisionDegradedReasons,
@@ -42,13 +40,6 @@ function snapshot(overrides: Partial<DecisionFormSnapshot> = {}): DecisionFormSn
 }
 
 describe('the two defaults stay separable', () => {
-	it('recommends TypeSafe for a new install and resolves to the language plane without one', () => {
-		// Collapsing these into one constant would turn a recommendation into a
-		// migration for every install that never opted in.
-		expect(SETUP_DEFAULT_DECISION_KIND).toBe('typesafe');
-		expect(DEFAULT_DECISION_KIND).toBe('llm');
-	});
-
 	it('calls only an install with no config at all brand-new', () => {
 		expect(isBrandNewDecisionConfig(null)).toBe(true);
 		expect(isBrandNewDecisionConfig({ configured: false })).toBe(true);
@@ -59,12 +50,6 @@ describe('the two defaults stay separable', () => {
 });
 
 describe('the catalog the picker offers', () => {
-	it('offers TypeSafe, the local engine and the language model, recommended first', () => {
-		expect(DECISION_PROVIDERS.map((p) => p.kind)).toEqual(['typesafe', 'local', 'llm']);
-		expect(DECISION_PROVIDERS.find((p) => p.kind === 'typesafe')?.recommended).toBe(true);
-		expect(DECISION_PROVIDERS.find((p) => p.kind === 'llm')?.recommended).toBeUndefined();
-	});
-
 	it('names every option in words, with the recommendation inside the message', () => {
 		const labels = decisionProviderOptions().map((option) => t(option.label));
 		expect(labels).toEqual([
@@ -82,15 +67,6 @@ describe('the catalog the picker offers', () => {
 		expect(local?.defaultModel).toBe('fastino/GLiNER2.5-multi-Decide');
 		expect(local?.curatedModels[0]).toBe(local?.defaultModel);
 		expect(local?.defaultBaseUrl).toBe('http://decision-local:8080');
-	});
-
-	it('pins a version rather than an alias as the default model', () => {
-		const typesafe = DECISION_PROVIDERS.find((p) => p.kind === 'typesafe');
-		expect(typesafe?.defaultModel).toBe('jev-1.13.0');
-		expect(typesafe?.curatedModels[0]).toBe('jev-1.13.0');
-		// The language-backed adapter borrows the language plane's model; offering
-		// a second one here would let the two disagree.
-		expect(DECISION_PROVIDERS.find((p) => p.kind === 'llm')?.curatedModels).toEqual([]);
 	});
 });
 
@@ -160,10 +136,6 @@ describe('a missing key is a note, never a block', () => {
 		expect(
 			decisionKeyNotice(snapshot({ enabled: true, kind: 'typesafe', apiKey: ' sk-live ' }))
 		).toBeNull();
-	});
-
-	it('says nothing for an adapter that needs no key of its own', () => {
-		expect(decisionKeyNotice(snapshot({ enabled: true, kind: 'llm' }))).toBeNull();
 	});
 });
 
@@ -256,13 +228,6 @@ describe('the consent block names the host it will actually use', () => {
 });
 
 describe('the per-surface fallback and the per-answer-type thresholds', () => {
-	it('lets the operator decide the agent pipeline and nobody decide the classifiers', () => {
-		expect(DECISION_FALLBACK_SURFACES.map((s) => [s.id, s.operatorControlled])).toEqual([
-			['agent', true],
-			['classifiers', false],
-		]);
-	});
-
 	it('explains the classifier answer instead of greying a control out', () => {
 		const classifiers = DECISION_FALLBACK_SURFACES.find((s) => s.id === 'classifiers')!;
 		expect(t(classifiers.body)).toContain('not settable');

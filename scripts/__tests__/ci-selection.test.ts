@@ -50,7 +50,7 @@ describe('CI work selection', () => {
 			].map(task)
 		);
 		const groups = groupWorkspaces(workspaces);
-		expect(groups).toHaveLength(4);
+		expect(groups).toHaveLength(2);
 		expect(groups.flatMap((g) => g.workspaces.map((w) => w.name)).sort()).toEqual([
 			'docs',
 			'email-builder',
@@ -65,6 +65,7 @@ describe('CI work selection', () => {
 		const expected = expectedJobs({
 			groups: [],
 			images: [],
+			services: [],
 			api: false,
 			web: false,
 			mta: false,
@@ -108,7 +109,15 @@ describe('CI work selection', () => {
 		);
 		expect(imported).toContain('scripts/json.ts');
 		for (const file of imported) expect(desktopSpaSelected(false, false, [file]), file).toBe(true);
-		const selection = { groups: [], images: [], api: false, web: false, mta: false, java: false };
+		const selection = {
+			groups: [],
+			images: [],
+			services: [],
+			api: false,
+			web: false,
+			mta: false,
+			java: false,
+		};
 		expect(expectedJobs({ ...selection, desktopSpa: true })).toContain('desktop-spa');
 		expect(expectedJobs({ ...selection, desktopSpa: false })).not.toContain('desktop-spa');
 	});
@@ -116,6 +125,7 @@ describe('CI work selection', () => {
 		const selection = {
 			groups: [],
 			images: [],
+			services: [],
 			api: false,
 			mta: false,
 			java: false,
@@ -129,7 +139,7 @@ describe('CI work selection', () => {
 	it('selects the PR work the detect job and check:changed both report', () => {
 		const images = [
 			{ name: 'web', package: '@owlat/web', dockerfile: 'apps/web/Dockerfile' },
-			{ name: 'mta', package: '@owlat/mta', dockerfile: 'apps/mta/Dockerfile' },
+			{ name: 'mta', package: '@owlat/mta', dockerfile: 'apps/mta/Dockerfile', shared: true },
 		];
 		const coverage = coverageWorkspaces([task('api'), task('shared')]);
 		const selection = selectCiWork({
@@ -144,12 +154,18 @@ describe('CI work selection', () => {
 			api: true,
 			web: false,
 			mta: false,
-			images: [images[1]],
+			images: [],
+			services: [images[1]],
 			java: false,
 			desktopSpa: false,
 		});
 		const all = selectCiWork({ full: true, changed: [], coverage: [], affected: [], images });
-		expect(all).toMatchObject({ images, java: true, desktopSpa: true });
+		expect(all).toMatchObject({
+			images: [images[0]],
+			services: [images[1]],
+			java: true,
+			desktopSpa: true,
+		});
 		expect(
 			selectCiWork({
 				full: false,
@@ -158,7 +174,7 @@ describe('CI work selection', () => {
 				affected: [],
 				images,
 			})
-		).toMatchObject({ images, java: true });
+		).toMatchObject({ images: [images[0]], services: [images[1]], java: true });
 		// The Java suite checks the SDK against the contract's OpenAPI document.
 		expect(
 			selectCiWork({

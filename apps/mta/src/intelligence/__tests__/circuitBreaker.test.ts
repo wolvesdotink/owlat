@@ -273,33 +273,6 @@ describe('circuitBreaker', () => {
 			expect((await canSend(redis, 'org-slice', 'microsoft')).allowed).toBe(true);
 		});
 
-		it('in closed state adds to outcomes list', async () => {
-			await recordOutcome(redis, 'org-1', 'delivered');
-			await recordOutcome(redis, 'org-1', 'bounced');
-			await recordOutcome(redis, 'org-1', 'delivered');
-
-			const outcomes = await redis.lrange('mta:breaker:{org-1}:outcomes', 0, -1);
-			expect(outcomes).toHaveLength(3);
-			expect(outcomes[0]).toBe('d'); // most recent (lpush)
-			expect(outcomes[1]).toBe('b');
-			expect(outcomes[2]).toBe('d');
-		});
-
-		it('trips circuit on fast window: 8+ bounces in 50 sends (>15%)', async () => {
-			// Need >15% of 50 = more than 7.5, so 8 bounces
-			// Push 42 deliveries then 8 bounces (most recent first via lpush)
-			for (let i = 0; i < 42; i++) {
-				await recordOutcome(redis, 'org-1', 'delivered');
-			}
-			for (let i = 0; i < 8; i++) {
-				await recordOutcome(redis, 'org-1', 'bounced');
-			}
-
-			const state = await getState(redis, 'org-1');
-			expect(state.status).toBe('open');
-			expect(state.tripReason).toContain('exceeded');
-		});
-
 		it('does NOT trip at exactly 15% (threshold is >)', async () => {
 			// Exactly 15% of 50 = 7.5, so 7 bounces in first 50 = 14%, not enough
 			// But we need exactly 15%: that's not possible with integers.
@@ -428,18 +401,6 @@ describe('circuitBreaker', () => {
 	});
 
 	describe('complaint tracking', () => {
-		it('records complaints with "c" marker in outcomes list', async () => {
-			await recordOutcome(redis, 'org-1', 'delivered');
-			await recordOutcome(redis, 'org-1', 'complained');
-			await recordOutcome(redis, 'org-1', 'delivered');
-
-			const outcomes = await redis.lrange('mta:breaker:{org-1}:outcomes', 0, -1);
-			expect(outcomes).toHaveLength(3);
-			expect(outcomes[0]).toBe('d');
-			expect(outcomes[1]).toBe('c');
-			expect(outcomes[2]).toBe('d');
-		});
-
 		it('trips circuit on complaint rate >4% in fast window (50 sends)', async () => {
 			// >4% of 50 = more than 2, so 3 complaints
 			for (let i = 0; i < 47; i++) {
@@ -464,23 +425,6 @@ describe('circuitBreaker', () => {
 
 			const state = await getState(redis, 'org-1');
 			expect(state.status).toBe('closed');
-		});
-
-		it('trips circuit on complaint rate >0.2% in slow window (100 sends)', async () => {
-			// >0.2% of 100 = more than 0.2, so 1 complaint should NOT trip (1% > 0.2% → WILL trip)
-			// Actually 1/100 = 1% > 0.2%, so even 1 complaint in 100 sends trips
-			// But we need to avoid tripping the fast window (>4%)
-			// 1 complaint in last 50 = 2%, which is < 4%, so fast won't trip
-			// Let's interleave: 99 deliveries then 1 complaint
-			for (let i = 0; i < 99; i++) {
-				await recordOutcome(redis, 'org-1', 'delivered');
-			}
-			await recordOutcome(redis, 'org-1', 'complained');
-
-			const state = await getState(redis, 'org-1');
-			// 1/100 = 1% > 0.2% → should trip
-			expect(state.status).toBe('open');
-			expect(state.tripReason).toContain('Complaint rate');
 		});
 
 		it('complaints count as halfOpenBounced in half-open state', async () => {

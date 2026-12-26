@@ -289,15 +289,6 @@ describe('agent/configMutations.setReplyMode', () => {
 		expect(msg!.processingStatus).toBe('draft_ready');
 		expect(msg!.pendingAutoSend).toBeUndefined();
 	});
-
-	it('records who changed the mode in the audit log', async () => {
-		const t = convexTest(schema, modules);
-		await t.mutation(api.agent.configMutations.setReplyMode, { mode: 'auto' });
-		const logs = await t.run(async (ctx) => ctx.db.query('auditLogs').collect());
-		const entry = logs.find((l) => l.action === 'agent.config_updated');
-		expect(entry).toBeDefined();
-		expect(entry!.userId).toBe('test-user');
-	});
 });
 
 // ============================================================

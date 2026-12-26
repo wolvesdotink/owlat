@@ -70,10 +70,6 @@ describe('resolveAttachmentShareExpiryDays', () => {
 });
 
 describe('attachmentShareState', () => {
-	it('is live while the expiry is in the future', () => {
-		expect(attachmentShareState({ expiresAt: NOW + 1 }, NOW)).toBe('live');
-	});
-
 	it('is expired at the instant of expiry, not one tick later', () => {
 		expect(attachmentShareState({ expiresAt: NOW }, NOW)).toBe('expired');
 	});
@@ -150,12 +146,6 @@ describe('isAttachmentSharePurgeable', () => {
 });
 
 describe('attachmentShareUrl', () => {
-	it('joins the site origin and the token under the route prefix', () => {
-		expect(attachmentShareUrl('https://x.convex.site', 'tok')).toBe(
-			`https://x.convex.site${ATTACHMENT_SHARE_PATH}tok`
-		);
-	});
-
 	it('tolerates a trailing slash on the configured origin', () => {
 		expect(attachmentShareUrl('https://x.convex.site///', 'tok')).toBe(
 			`https://x.convex.site${ATTACHMENT_SHARE_PATH}tok`

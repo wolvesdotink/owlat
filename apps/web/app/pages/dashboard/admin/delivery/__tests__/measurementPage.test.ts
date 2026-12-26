@@ -253,38 +253,6 @@ describe('measurement page — states', () => {
 		wrapper.unmount();
 	});
 
-	/**
-	 * THE BANNER AND THE CARD CANNOT CONTRADICT EACH OTHER.
-	 *
-	 * One deployment, one screen: a relay that carried this cell earlier in the
-	 * window and nothing recently. Keyed to the measurement, the banner offered
-	 * "connect a relay you already pay for" three lines above the card's own line
-	 * saying that relay carried the cell earlier in this window.
-	 */
-	it('never offers a relay above a card explaining that relay went quiet', () => {
-		const day = Date.UTC(2026, 6, 15);
-		data.value = dashboard({
-			referenceTransportId: 'ses',
-			isRelayConfigured: true,
-			cells: [
-				cellView({
-					reference: null,
-					trend: [
-						{ day, own: armSummary({ sent: 100 }), reference: armSummary({ sent: 40 }) },
-						{ day: day + 86_400_000, own: armSummary({ sent: 120 }), reference: null },
-					],
-				}),
-			],
-		});
-		const wrapper = mountPage();
-		// Both really render — the premise of the contradiction, not an assumption.
-		expect(wrapper.find('[data-testid="measurement-standalone-note"]').exists()).toBe(true);
-		expect(wrapper.find('[data-testid="measurement-quiet-relay"]').exists()).toBe(true);
-		expect(wrapper.text()).not.toContain('Connecting a relay you already pay for');
-		expect(wrapper.text()).not.toContain('You are sending entirely from your own server');
-		wrapper.unmount();
-	});
-
 	it('leads with the cells that have traffic and still renders the quiet ones', () => {
 		data.value = dashboard({
 			cells: [

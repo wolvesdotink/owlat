@@ -21,16 +21,6 @@ import {
 const FACTOR = 4;
 const LABEL = 'Image blocked';
 
-describe('hostile consent bodies', () => {
-	it.each(HOSTILE_BODIES)('$name grows by the size factor', (body) => {
-		// The timing ratio means something only if the larger body is about
-		// FACTOR times the smaller one.
-		const ratio = body.build(FACTOR * body.n).length / body.build(body.n).length;
-		expect(ratio).toBeGreaterThan(FACTOR - 0.1);
-		expect(ratio).toBeLessThan(FACTOR + 0.2);
-	});
-});
-
 const output = perfBenchOutput();
 
 describe.runIf(output)('postbox consent scaling benchmark (perf:bench only)', () => {

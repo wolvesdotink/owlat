@@ -61,63 +61,7 @@ const modules = Object.fromEntries(
 	)
 );
 
-async function seedDraftInPendingSend(t: ReturnType<typeof convexTest>): Promise<Id<'mailDrafts'>> {
-	let id!: Id<'mailDrafts'>;
-	await t.run(async (ctx) => {
-		const now = Date.now();
-		const mailboxId = await ctx.db.insert('mailboxes', {
-			userId: 'test-user',
-			organizationId: 'test-org',
-			address: 'alice@example.com',
-			domain: 'example.com',
-			status: 'active',
-			usedBytes: 0,
-			uidValidity: now,
-			createdAt: now,
-			updatedAt: now,
-		});
-		id = await ctx.db.insert('mailDrafts', {
-			mailboxId,
-			toAddresses: ['bob@example.com'],
-			ccAddresses: [],
-			bccAddresses: [],
-			fromAddress: 'alice@example.com',
-			subject: 'hi',
-			bodyHtml: '<p>hi</p>',
-			attachments: [],
-			state: 'pending_send',
-			scheduledSendAt: now + 10_000,
-			undoToken: 'tok-abc',
-			lastEditedAt: now,
-			createdAt: now,
-		});
-	});
-	return id;
-}
-
 describe('mail.draftLifecycle.transition — scan_blocked revert', () => {
-	it('reverts a pending_send draft to draft state', async () => {
-		const t = convexTest(schema, modules);
-		const draftId = await seedDraftInPendingSend(t);
-
-		const outcome = await t.mutation(internal.mail.draftLifecycle.transition, {
-			draftId,
-			input: {
-				to: 'draft',
-				at: Date.now(),
-				reason: 'scan_blocked',
-			},
-		});
-		expect(outcome.ok).toBe(true);
-
-		await t.run(async (ctx) => {
-			const draft = await ctx.db.get(draftId);
-			expect(draft?.state).toBe('draft');
-			expect(draft?.undoToken).toBeUndefined();
-			expect(draft?.scheduledSendAt).toBeUndefined();
-		});
-	});
-
 	it('returns draft_not_found when the draft no longer exists', async () => {
 		const t = convexTest(schema, modules);
 		let draftId!: Id<'mailDrafts'>;

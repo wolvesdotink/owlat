@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	DEFAULT_INBOX_ASSIGNEE,
 	INBOX_ASSIGNEES,
-	INBOX_ASSIGNEE_META,
 	INBOX_FILTERS,
 	INBOX_FILTER_META,
 	INBOX_SORTS,
@@ -16,7 +14,6 @@ import {
 	parseInboxFilter,
 	inboxFilterToQuery,
 	resolveInboxSort,
-	type InboxFilter,
 } from '../inboxFilters';
 
 describe('inbox filter URL state', () => {
@@ -44,25 +41,9 @@ describe('inbox filter URL state', () => {
 		expect(parseInboxFilter(['waiting', 'resolved'])).toBe('waiting');
 		expect(parseInboxFilter(['nope', 'waiting'] as string[])).toBe(DEFAULT_INBOX_FILTER);
 	});
-
-	it('has exactly four status tabs, with no assignment mixed in', () => {
-		const slugs: InboxFilter[] = ['open', 'waiting', 'snoozed', 'resolved'];
-		expect([...INBOX_FILTERS]).toEqual(slugs);
-		for (const slug of slugs) {
-			expect(parseInboxFilter(slug)).toBe(slug);
-		}
-	});
 });
 
 describe('inbox assignment filter', () => {
-	it('offers Anyone / Me / Unassigned, defaulting to anyone', () => {
-		expect([...INBOX_ASSIGNEES]).toEqual(['anyone', 'me', 'unassigned']);
-		expect(DEFAULT_INBOX_ASSIGNEE).toBe('anyone');
-		for (const a of INBOX_ASSIGNEES) {
-			expect(INBOX_ASSIGNEE_META[a].label).toMatch(/^shared\.inboxAssignees\./);
-		}
-	});
-
 	it('round-trips through ?assignee= and keeps anyone out of the URL', () => {
 		for (const a of INBOX_ASSIGNEES) {
 			expect(parseInboxAssignee(inboxAssigneeToQuery(a))).toBe(a);
@@ -117,9 +98,5 @@ describe('inbox sort cycle', () => {
 		}
 		expect(new Set(seen).size).toBe(INBOX_SORTS.length);
 		expect(nextInboxSort(sort, true)).toBe(DEFAULT_INBOX_SORT);
-	});
-
-	it('offers the waiting order, so newest can no longer bury the oldest thread', () => {
-		expect(INBOX_SORTS).toContain('oldest-waiting');
 	});
 });

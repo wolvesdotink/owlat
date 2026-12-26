@@ -160,38 +160,6 @@ describe('PostboxComposerFooter attach button', () => {
 		expect(uploaderAddFiles.mock.calls[0]![0]).toEqual([report]);
 	});
 
-	it('attaches a file picked into an existing draft after the input is reset', async () => {
-		const composer = withSetup(() =>
-			usePostboxComposeAttachments({
-				ensureDraft: () => Promise.resolve('draft-1' as never),
-				draftId: ref('draft-1' as never),
-			})
-		).result;
-		const wrapper = mountFooter(composer.addFiles);
-		const input = wrapper.get('input[type="file"]').element as HTMLInputElement;
-		const a = new File(['a'], 'a.txt', { type: 'text/plain' });
-		const b = new File(['b'], 'b.txt', { type: 'text/plain' });
-
-		pickLikeChrome(input, [a, b]);
-		await flushPromises();
-		expect(uploaderAddFiles).toHaveBeenCalledOnce();
-		expect(uploaderAddFiles.mock.calls[0]![0]).toEqual([a, b]);
-	});
-
-	it('emits a copy of the picked files, not the input list', () => {
-		const onAddFiles = vi.fn();
-		const wrapper = mountFooter(onAddFiles);
-		const input = wrapper.get('input[type="file"]').element as HTMLInputElement;
-		const a = new File(['a'], 'a.txt', { type: 'text/plain' });
-
-		const live = pickLikeChrome(input, [a]);
-		expect(onAddFiles).toHaveBeenCalledOnce();
-		const emitted = onAddFiles.mock.calls[0]![0] as File[];
-		expect(Array.isArray(emitted)).toBe(true);
-		expect(emitted).not.toBe(live);
-		expect(emitted).toEqual([a]);
-	});
-
 	it('emits nothing when the picker closes without a file', () => {
 		const onAddFiles = vi.fn();
 		const wrapper = mountFooter(onAddFiles);

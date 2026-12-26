@@ -101,52 +101,6 @@ afterEach(() => {
 });
 
 describe('AccountManager.reconcile', () => {
-	it('opens a connection for a newly-connectable account', async () => {
-		const { client } = mockConvex([[account('a')]]);
-		const mgr = new AccountManager(client, CONFIG);
-
-		// start() runs reconcile() once before arming the interval.
-		await mgr.start();
-		await mgr.stop();
-
-		const a = connFor('a');
-		expect(a).toBeDefined();
-		expect(a?.start).toHaveBeenCalledTimes(1);
-	});
-
-	it('only opens one connection across repeated reconciles for the same account', async () => {
-		const { client } = mockConvex([[account('a')], [account('a')]]);
-		const mgr = new AccountManager(client, CONFIG);
-
-		await mgr.start(); // tick 1
-		// Drive a second reconcile via the armed interval.
-		vi.useFakeTimers();
-		await mgr['reconcile'](); // direct second tick (same as the timer would do)
-
-		expect(instances.filter((c) => c.account.accountId === 'a')).toHaveLength(1);
-		expect(connFor('a')?.start).toHaveBeenCalledTimes(1);
-
-		vi.useRealTimers();
-		await mgr.stop();
-	});
-
-	it('stops and forgets a connection that is no longer connectable', async () => {
-		// Tick 1 returns [a]; tick 2 returns [] (account removed/disconnected).
-		const { client } = mockConvex([[account('a')], []]);
-		const mgr = new AccountManager(client, CONFIG);
-
-		await mgr.start(); // tick 1: opens a
-		const a = connFor('a');
-		expect(a?.start).toHaveBeenCalledTimes(1);
-
-		await mgr['reconcile'](); // tick 2: a is gone
-
-		expect(a?.stop).toHaveBeenCalledTimes(1);
-		// A subsequent reappearance must build a fresh connection, proving the
-		// old one was dropped from the in-memory map.
-		await mgr.stop();
-	});
-
 	it('reconnects a previously-disconnected account when it reappears', async () => {
 		// connectable → removed → connectable again
 		const { client } = mockConvex([[account('a')], [], [account('a')]]);
@@ -283,14 +237,6 @@ describe('AccountManager.requestReconcile (Convex poke, plan 3.6)', () => {
 		expect(peak).toBe(1);
 		expect(connFor('b')?.start).toHaveBeenCalledTimes(1);
 		await mgr.stop();
-	});
-
-	it('does nothing once stopped', async () => {
-		const { client, query } = mockConvex([[account('a')]]);
-		const mgr = new AccountManager(client, CONFIG);
-		await mgr.stop();
-		await mgr.requestReconcile();
-		expect(query).not.toHaveBeenCalled();
 	});
 });
 

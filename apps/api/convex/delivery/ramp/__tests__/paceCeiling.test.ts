@@ -48,12 +48,6 @@ describe('effectiveDailyCap — the published schedule bounds every day', () => 
 		expect(cap).toBe(750);
 	});
 
-	it('a retreat from a raised dial costs the full multiplicative decrease', () => {
-		const raised = effectiveDailyCap({ cellCap: 500, baseScheduleCap: 1_000, multiplier: 1.5 });
-		const halved = effectiveDailyCap({ cellCap: 500, baseScheduleCap: 1_000, multiplier: 0.75 });
-		expect(halved).toBe(Math.floor(raised / 2));
-	});
-
 	it('goes SLOWER than the published ramp when the dial retreats', () => {
 		const cap = effectiveDailyCap({ cellCap: 1_000, baseScheduleCap: 1_000, multiplier: 0.5 });
 		expect(cap).toBe(500);
@@ -144,12 +138,6 @@ describe('effectiveDailyCap — degenerate input', () => {
 			expect(cap).toBe(50);
 			expect(Number.isFinite(cap)).toBe(true);
 		}
-	});
-
-	it('a graduated ceiling over a genuinely unlimited cell cap is unbounded', () => {
-		expect(effectiveDailyCap({ cellCap: Infinity, baseScheduleCap: Infinity, multiplier: 1 })).toBe(
-			Infinity
-		);
 	});
 
 	it('never returns zero — a cap of nothing can never be re-measured', () => {

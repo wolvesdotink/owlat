@@ -26,6 +26,7 @@ export interface CoeditSaveOverrides {
 	linkedBlockIds: string[];
 	attachments?: string;
 	showUnsubscribe?: boolean;
+	isLightOnly?: boolean | null;
 	previewText?: string;
 }
 
@@ -67,6 +68,9 @@ export async function loadCoeditSave(
 		if (typeof fields['showUnsubscribe'] === 'boolean') {
 			overrides.showUnsubscribe = fields['showUnsubscribe'];
 		}
+		const { isLightOnly } = fields;
+		if (isLightOnly === null || typeof isLightOnly === 'boolean')
+			overrides.isLightOnly = isLightOnly;
 		const previewText = text('previewText');
 		if (previewText !== undefined) overrides.previewText = previewText;
 	}

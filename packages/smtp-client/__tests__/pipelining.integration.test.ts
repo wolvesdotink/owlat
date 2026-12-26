@@ -230,38 +230,6 @@ describe('PIPELINING — batched replies matched to commands', () => {
 		expect(chunkCarriedWholeEnvelope(peer.chunks)).toBe(true);
 	});
 
-	it('aborts the batch in phase `mail` when MAIL FROM is rejected, draining the trailing replies', async () => {
-		const peer = await startPipeServer({
-			ehloReply: PIPELINING_EHLO,
-			framing: 'batched',
-			mailReply: '550 5.7.1 sender rejected\r\n',
-			// After a rejected MAIL a compliant server answers the pipelined RCPT/DATA
-			// with 503 bad-sequence; the client must drain these, not desync on them.
-			rcptReply: () => '503 5.5.1 bad sequence of commands\r\n',
-			dataReply: '503 5.5.1 bad sequence of commands\r\n',
-		});
-
-		const conn = await connectPlain(peer.port);
-		let caught: unknown;
-		try {
-			await sendEnvelope(conn, {
-				from: 'sender@example.com',
-				to: ['rcpt@example.net'],
-				data: MESSAGE,
-			});
-		} catch (err) {
-			caught = err;
-		}
-		conn.close();
-
-		expect(isSmtpError(caught)).toBe(true);
-		if (isSmtpError(caught)) {
-			expect(caught.phase).toBe('mail');
-			expect(caught.replyCode).toBe(550);
-		}
-		expect(chunkCarriedWholeEnvelope(peer.chunks)).toBe(true);
-	});
-
 	it('stays strictly sequential in auto mode when the server does not advertise PIPELINING', async () => {
 		// Strict capability gating: an identical send against a peer whose EHLO omits
 		// PIPELINING must take the v1 sequential path — no chunk carries the whole

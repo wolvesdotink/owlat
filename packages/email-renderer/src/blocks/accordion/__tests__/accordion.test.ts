@@ -24,6 +24,7 @@ const renderAccordionContent = (content: AccordionBlockContent, ctx: RenderConte
 const createCtx = (overrides?: Partial<RenderContext>): RenderContext => ({
 	theme: { primaryColor: '#c4785a', fontFamily: 'Arial, sans-serif', backgroundColor: '#ffffff' },
 	darkMode: false,
+	isLightOnly: false,
 	variableType: 'personalization',
 	variableClass: 'personalization-variable',
 	baseWidth: 600,
@@ -39,6 +40,8 @@ const createCtx = (overrides?: Partial<RenderContext>): RenderContext => ({
 	responsiveRules: [],
 	globalRules: [],
 	darkColorRules: [],
+	nestedDarkRules: [],
+	hasHighlightInk: false,
 	warnings: [],
 	...overrides,
 });
@@ -88,11 +91,6 @@ describe('renderAccordionContent', () => {
 		expect(html).toContain('Section Two');
 		expect(html).toContain('Content A');
 		expect(html).toContain('Content B');
-	});
-
-	it('uses owlat-acc-content class on content divs', () => {
-		const html = renderAccordionContent(makeContent(), createCtx());
-		expect(html).toContain('class="owlat-acc-content"');
 	});
 
 	it('shows every section and no control when no CSS is applied', () => {

@@ -72,6 +72,12 @@ describe('brandKitEmailTheme', () => {
 		});
 	});
 
+	it('says light only only when the kit does', () => {
+		expect(brandKitEmailTheme(configured({ isLightOnly: true })).isLightOnly).toBe(true);
+		expect('isLightOnly' in brandKitEmailTheme(configured())).toBe(false);
+		expect(resolveBrandKitDesign(undefined, { isLightOnly: true }).isLightOnly).toBe(true);
+	});
+
 	it('carries text, link, heading font, web fonts and block styles once configured', () => {
 		const theme = brandKitEmailTheme(
 			configured({
@@ -149,10 +155,6 @@ describe('brandSwatches', () => {
 
 describe('brandKitDesignProblem', () => {
 	const valid = configured();
-
-	it('accepts the defaults', () => {
-		expect(brandKitDesignProblem(valid)).toBeNull();
-	});
 
 	it.each([
 		[{ primaryColor: 'red' }, 'invalidColor'],

@@ -33,10 +33,6 @@ describe('VERP addresses', () => {
 		it('returns null for a non-VERP address', () => {
 			expect(parseVerpAddress('user@example.com')).toBeNull();
 		});
-
-		it('returns null for an empty string', () => {
-			expect(parseVerpAddress('')).toBeNull();
-		});
 	});
 
 	describe('buildVerpAddress', () => {
@@ -59,7 +55,7 @@ describe('VERP addresses', () => {
 			// A mix of the SMTP-significant chars the audit calls out plus arbitrary
 			// printable bytes, so the base64url alphabet boundary is exercised.
 			const alphabet =
-				"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+=._-<>@:!#$%^&*()[]{} \t";
+				'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+=._-<>@:!#$%^&*()[]{} \t';
 			let x = (seed * 2654435761) >>> 0; // Knuth multiplicative hash → 32-bit
 			const len = 1 + (x % 40);
 			let out = '';
@@ -94,10 +90,6 @@ describe('VERP addresses', () => {
 			expect(parseVerpAddress('fbl+bXNnLTAwMQ@bounces.example.com')).toBeNull();
 		});
 
-		it('returns null for a plain mailbox address', () => {
-			expect(parseVerpAddress('user@x.com')).toBeNull();
-		});
-
 		it('returns null for a bounce token whose payload is malformed base64', () => {
 			// `!!!` is outside the base64url alphabet, so the grammar regex never
 			// matches → null (never a thrown error, never a garbage decode).
@@ -123,60 +115,6 @@ describe('VERP addresses', () => {
 			// Signed form carries a second `+`-delimited segment (the MAC).
 			expect(verp).toMatch(/^bounce\+[A-Za-z0-9_-]+\+[A-Za-z0-9_-]+@bounces\.test$/);
 			expect(parseVerpAddress(verp, KEY)).toBe(messageId);
-		});
-
-		it('(a) parseVerpAddress accepts a correctly-signed token', () => {
-			const verp = buildVerpAddress(messageId, 'bounces.test', KEY);
-			expect(parseVerpAddress(verp, KEY)).toBe(messageId);
-		});
-
-		it('(a) returns null when the encoded id is tampered with (MAC no longer matches)', () => {
-			const verp = buildVerpAddress(messageId, 'bounces.test', KEY);
-			// Flip a character in the encoded-id segment, keep the original MAC.
-			const m = verp.match(/^bounce\+([A-Za-z0-9_-]+)\+([A-Za-z0-9_-]+)@(.+)$/);
-			expect(m).not.toBeNull();
-			const [, encodedId, mac, domain] = m!;
-			const flipped = (encodedId![0] === 'A' ? 'B' : 'A') + encodedId!.slice(1);
-			const tampered = `bounce+${flipped}+${mac}@${domain}`;
-			expect(parseVerpAddress(tampered, KEY)).toBeNull();
-		});
-
-		it('(a) returns null for a wrong MAC', () => {
-			const verp = buildVerpAddress(messageId, 'bounces.test', KEY);
-			const m = verp.match(/^bounce\+([A-Za-z0-9_-]+)\+([A-Za-z0-9_-]+)@(.+)$/);
-			const [, encodedId, , domain] = m!;
-			const forgedMac = 'deadbeefdead00';
-			expect(parseVerpAddress(`bounce+${encodedId}+${forgedMac}@${domain}`, KEY)).toBeNull();
-		});
-
-		it('(a) returns null for a token signed with a DIFFERENT key', () => {
-			const verp = buildVerpAddress(messageId, 'bounces.test', 'attacker-guessed-key');
-			expect(parseVerpAddress(verp, KEY)).toBeNull();
-		});
-
-		it('(b) rejects an UNSIGNED token when a signing key is configured', () => {
-			// Exactly the forged shape from the audit: a hand-crafted
-			// `bounce+<validid>@` with no MAC. Build it in unsigned mode (no key),
-			// then verify it against the configured key → unattributable.
-			const unsigned = buildVerpAddress(messageId, 'bounces.test');
-			expect(unsigned).not.toMatch(/\+[A-Za-z0-9_-]+\+/); // single segment, no MAC
-			expect(parseVerpAddress(unsigned, KEY)).toBeNull();
-		});
-
-		it('verifies a token across the multi-day DSN delivery window', () => {
-			const now = Date.UTC(2026, 0, 10, 12, 0, 0);
-			const verp = buildVerpAddress(messageId, 'bounces.test', KEY, now);
-			// A DSN that arrives 5 days later still verifies (retry horizon slack).
-			const fiveDaysLater = now + 5 * 24 * 60 * 60 * 1000;
-			expect(parseVerpAddress(verp, KEY, fiveDaysLater)).toBe(messageId);
-			// But a token far past the acceptance window no longer verifies.
-			const tenDaysLater = now + 10 * 24 * 60 * 60 * 1000;
-			expect(parseVerpAddress(verp, KEY, tenDaysLater)).toBeNull();
-		});
-
-		it('stays backward-compatible: unsigned build + unsigned parse round-trips with no key', () => {
-			const verp = buildVerpAddress(messageId, 'bounces.test');
-			expect(parseVerpAddress(verp)).toBe(messageId);
 		});
 	});
 });

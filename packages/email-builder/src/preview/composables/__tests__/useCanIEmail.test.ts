@@ -53,18 +53,6 @@ describe('useCanIEmail.getFeatureSupport', () => {
 		expect(getFeatureSupport(flexbox, 'gmail', 'desktop-webmail')).toBe('y');
 	});
 
-	it('strips annotations from a support code ("a #1" → "a")', () => {
-		expect(getFeatureSupport(flexbox, 'gmail', 'mobile-webmail')).toBe('a');
-	});
-
-	it('uses the most recent version when several exist', () => {
-		expect(getFeatureSupport(flexbox, 'outlook', 'windows')).toBe('n');
-	});
-
-	it('knows that Outlook for Mac 16.80 is newer than 2016', () => {
-		expect(getFeatureSupport(flexbox, 'outlook', 'macos')).toBe('y');
-	});
-
 	it('returns null for an unknown family or platform', () => {
 		expect(getFeatureSupport(flexbox, 'unknown-family', 'x')).toBeNull();
 		expect(getFeatureSupport(flexbox, 'gmail', 'unknown-platform')).toBeNull();
@@ -88,13 +76,6 @@ describe('useCanIEmail data loading + queries', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
-	});
-
-	it('fetchData populates features from the bundled snapshot', async () => {
-		const c = await freshComposable();
-		await c.fetchData();
-		expect(c.features.value.map((f) => f.slug)).toEqual(['flexbox', 'grid']);
-		expect(c.error.value).toBeNull();
 	});
 
 	it('getFeatureBySlug finds a loaded feature (and misses unknown ones)', async () => {

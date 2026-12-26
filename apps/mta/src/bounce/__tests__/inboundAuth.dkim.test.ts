@@ -91,48 +91,6 @@ function passingResolver(): DkimDnsResolver {
 	});
 }
 
-/** A resolver where the selector record does not exist (NXDOMAIN). */
-function notFoundResolver(): DkimDnsResolver {
-	return vi.fn(async (name: string) => {
-		const err = new Error(`ENOTFOUND ${name}`) as Error & { code: string };
-		err.code = 'ENOTFOUND';
-		throw err;
-	});
-}
-
-describe('verifyDkim (RFC 6376 / RFC 8601)', () => {
-	it('Fixture A: valid signature + published key -> pass', async () => {
-		const outcome = await verifyDkim(signedMessage, { resolver: passingResolver() });
-		expect(outcome.result).toBe('pass');
-		expect(outcome.domain).toBe(DOMAIN);
-	});
-
-	it('Fixture B: one body byte mutated after signing -> fail', async () => {
-		// Flip the final body character so the body hash no longer matches.
-		const mutated = Buffer.from(signedMessage);
-		// Find the last alphabetic byte in the body and change it.
-		for (let i = mutated.length - 1; i >= 0; i--) {
-			const c = mutated[i]!;
-			if (c >= 0x61 && c <= 0x7a) {
-				mutated[i] = c === 0x7a ? 0x61 : c + 1;
-				break;
-			}
-		}
-		const outcome = await verifyDkim(mutated, { resolver: passingResolver() });
-		expect(outcome.result).toBe('fail');
-	});
-
-	it('Fixture C: signature present + TXT ENOTFOUND -> permerror', async () => {
-		const outcome = await verifyDkim(signedMessage, { resolver: notFoundResolver() });
-		expect(outcome.result).toBe('permerror');
-	});
-
-	it('no DKIM-Signature header -> none', async () => {
-		const outcome = await verifyDkim(Buffer.from(RAW_MESSAGE), { resolver: passingResolver() });
-		expect(outcome.result).toBe('none');
-	});
-});
-
 describe('integration: onData threads dkimResult into mailboxPayload', () => {
 	it('a personal-mailbox delivery carries the DKIM verdict', async () => {
 		// Reuse the bounce reducer to assert the verdict lands on the

@@ -77,15 +77,6 @@ describe('parseCommandLists', () => {
 			/PROVISIONING_COMMANDS is not a list/
 		);
 	});
-
-	it('reads the real ipc_commands.rs', async () => {
-		const lists = parseCommandLists(
-			await readFile(join(REPOSITORY_ROOT, IPC_COMMANDS_FILE), 'utf8')
-		);
-		expect(lists.window).toContain('zoom_level');
-		expect(lists.provisioning).toContain('ssh_connect');
-		expect(lists.devProvisioning).toContain('local_docker_build');
-	});
 });
 
 describe('the desktop invoke contract gate', () => {

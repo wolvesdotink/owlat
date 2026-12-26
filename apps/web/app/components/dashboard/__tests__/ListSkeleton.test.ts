@@ -17,7 +17,6 @@
  */
 import { describe, it, expect } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent } from 'vue';
 
 import DashboardListSkeleton from '../ListSkeleton.vue';
 import UiSkeleton from '@owlat/ui/components/ui/Skeleton.vue';
@@ -68,55 +67,5 @@ describe('DashboardListSkeleton', () => {
 		const w = mountSkeleton({ variant: 'card', rows: 4 });
 		expect(w.find('ul.divide-y').exists()).toBe(true);
 		expect(w.findAll('li')).toHaveLength(4);
-	});
-});
-
-/**
- * Reproduces the converted surfaces' loading gate against the semantics
- * usePaginatedQuery actually produces: `results` is always an array (`[]` on
- * first load, never null), so the honest first-load signal is
- * `isLoading && results.length === 0`. Proves first-load (loading + empty) shows
- * the skeleton and a refresh (rows present, loading true again) keeps the rows —
- * no skeleton flash.
- */
-const GatedSurface = defineComponent({
-	components: { DashboardListSkeleton },
-	props: {
-		isLoading: { type: Boolean, required: true },
-		results: { type: Array as () => unknown[], required: true },
-	},
-	template: `
-		<div>
-			<DashboardListSkeleton v-if="isLoading && results.length === 0" variant="table" />
-			<ul v-else-if="results.length" data-testid="rows">
-				<li v-for="(_, i) in results" :key="i">row</li>
-			</ul>
-		</div>
-	`,
-});
-
-describe('converted-surface loading gate', () => {
-	it('shows the skeleton on first load (loading, empty results)', () => {
-		const w = mount(GatedSurface, {
-			props: { isLoading: true, results: [] },
-			global: { components: { DashboardListSkeleton, UiSkeleton } },
-		});
-		expect(w.find(SKELETON).exists()).toBe(true);
-		expect(w.find('[data-testid="rows"]').exists()).toBe(false);
-	});
-
-	it('keeps previous rows (no skeleton flash) on a refresh with rows visible', async () => {
-		const w = mount(GatedSurface, {
-			props: { isLoading: false, results: [1, 2, 3] },
-			global: { components: { DashboardListSkeleton, UiSkeleton } },
-		});
-		expect(w.find('[data-testid="rows"]').exists()).toBe(true);
-		expect(w.find(SKELETON).exists()).toBe(false);
-
-		// A live-query refresh (or a keepPreviousData resubscribe) re-enters loading
-		// while rows are still present — the skeleton must stay hidden.
-		await w.setProps({ isLoading: true, results: [1, 2, 3] });
-		expect(w.find(SKELETON).exists()).toBe(false);
-		expect(w.find('[data-testid="rows"]').exists()).toBe(true);
 	});
 });

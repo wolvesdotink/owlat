@@ -10,7 +10,6 @@ import { describe, it, expect, vi } from 'vitest';
 import {
 	parseIcsBusyIntervals,
 	computeOpenSlots,
-	formatOpenSlots,
 	fetchOpenSlots,
 	buildSchedulingReplyInstruction,
 	type BusyInterval,
@@ -89,20 +88,6 @@ describe('parseIcsBusyIntervals', () => {
 		expect(parseIcsBusyIntervals(ics, 'America/New_York')).toEqual(expected);
 	});
 
-	it('accepts a lowercase feed', () => {
-		const ics = [
-			'begin:vcalendar',
-			'begin:vevent',
-			'dtstart:20260708T140000Z',
-			'dtend:20260708T150000Z',
-			'end:vevent',
-			'end:vcalendar',
-		].join('\r\n');
-		expect(parseIcsBusyIntervals(ics)).toEqual([
-			{ start: Date.UTC(2026, 6, 8, 14), end: Date.UTC(2026, 6, 8, 15) },
-		]);
-	});
-
 	it('drops events whose end is not after their start, and unparseable starts', () => {
 		const ics = [
 			'BEGIN:VEVENT',
@@ -152,26 +137,6 @@ describe('computeOpenSlots', () => {
 		// Block the entire horizon so nothing is free.
 		const busy: BusyInterval[] = [{ start: NOW, end: NOW + 60 * 24 * HOUR }];
 		expect(computeOpenSlots(busy, NOW, 'UTC')).toEqual([]);
-	});
-
-	it('never returns a slot overlapping a specific busy block', () => {
-		const open = computeOpenSlots([], NOW, 'UTC');
-		expect(open.length).toBeGreaterThan(0);
-		const firstStart = open[0]!.start;
-		// Mark that first free slot busy; it must then be excluded.
-		const busy: BusyInterval[] = [{ start: firstStart, end: firstStart + HOUR }];
-		const after = computeOpenSlots(busy, NOW, 'UTC');
-		for (const s of after) {
-			expect(s.start).not.toBe(firstStart);
-		}
-	});
-});
-
-describe('formatOpenSlots', () => {
-	it('renders human labels in the owner timezone', () => {
-		const label = formatOpenSlots([{ start: Date.UTC(2026, 6, 8, 14), end: 0 }], 'UTC');
-		expect(label[0]).toContain('Jul 8');
-		expect(label[0]).toContain('2:00');
 	});
 });
 

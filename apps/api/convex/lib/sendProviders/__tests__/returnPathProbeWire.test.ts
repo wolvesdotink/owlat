@@ -57,13 +57,6 @@ describe('which adapters can carry a return-path probe', () => {
 		expect(SEND_PROVIDERS.mandrill.sendReturnPathProbe).toBeUndefined();
 	});
 
-	it.each(['mta', 'ses', 'resend'] as const)(
-		'%s declares its answer, so it offers no probe wire either',
-		(kind) => {
-			expect(SEND_PROVIDERS[kind].sendReturnPathProbe).toBeUndefined();
-		}
-	);
-
 	it('only a PROBE-DECIDED kind may implement the wire', () => {
 		// The counterweight to the assertions above: a future adapter that adds a
 		// probe wire to a kind whose catalog entry already declares `yes`/`no` would

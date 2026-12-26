@@ -24,6 +24,10 @@ let idle: Array<() => void> = [];
 beforeEach(() => {
 	idle = [];
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
+	vi.stubGlobal('useEmailTheme', () => ({
+		emailTheme: ref({}),
+		renderSettings: ref({ theme: {}, assetBaseUrl: undefined }),
+	}));
 	vi.stubGlobal('requestIdleCallback', (callback: () => void) => idle.push(callback));
 	loadRenderer.mockReset().mockResolvedValue(postboxRenderer);
 });

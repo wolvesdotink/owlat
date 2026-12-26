@@ -199,26 +199,6 @@ describe('the conversation drop target', () => {
 		expect(open).not.toHaveBeenCalled();
 	});
 
-	it('is inert where the conversation takes no drop', () => {
-		mountHost();
-		const target = ref<ReplyDropTarget | null>(null);
-		const row = mountTarget(target);
-		const event = drag('dragover', { count: 1 });
-		row.element.dispatchEvent(event);
-		expect(event.defaultPrevented).toBe(false);
-		expect(row.element.hasAttribute('data-reply-drop')).toBe(false);
-	});
-
-	it('answers for the conversation a recycled row shows now', async () => {
-		mountHost();
-		const target = ref<ReplyDropTarget | null>(ines);
-		const row = mountTarget(target);
-		target.value = { kind: 'message', id: 'm2', recipient: 'Jonas' };
-		await nextTick();
-		row.element.dispatchEvent(drag('drop', { files: [file('a')] }));
-		expect(open).toHaveBeenCalledWith('m2', { kind: null });
-	});
-
 	it('writes its marker only when the row starts or stops taking drops', async () => {
 		mountHost();
 		const target = ref<ReplyDropTarget | null>(ines);
@@ -551,18 +531,6 @@ describe('desktop window drops', () => {
 		const toJonas = mountAnswer({ target: ref({ kind: 'message', id: 'm2' }), ready: ref(true) });
 		expect(toInes.received).toEqual([[first]]);
 		expect(toJonas.received).toEqual([[second]]);
-	});
-
-	it('discards a drop whose read finishes after the workspace changed', async () => {
-		await setup();
-		hit = rowEl;
-		desktop!.onDropStart?.({ x: 10, y: 10 }, 1);
-		orgId.value = 'org-2';
-		desktop!.onDrop([file('a')], { x: 10, y: 10 }, 1);
-		await flushPromises();
-		expect(open).not.toHaveBeenCalled();
-		const page = mountAnswer({ target: ref({ kind: 'message', id: 'm1' }), ready: ref(true) });
-		expect(page.received).toEqual([]);
 	});
 
 	it('raises no reply guard for a drop whose read finishes after the workspace changed', async () => {

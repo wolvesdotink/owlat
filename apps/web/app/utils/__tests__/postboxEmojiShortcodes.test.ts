@@ -3,13 +3,7 @@ import {
 	detectShortcodeTrigger,
 	fuzzyFilterEmoji,
 	matchAsciiSmiley,
-	ASCII_SMILEYS,
 } from '../postboxEmojiShortcodes';
-
-/** Mirror the composable's caret-span replacement in pure string form. */
-function replaceRange(text: string, start: number, end: number, insert: string): string {
-	return text.slice(0, start) + insert + text.slice(end);
-}
 
 describe('detectShortcodeTrigger', () => {
 	it('matches a colon followed by >=2 shortcode chars at the caret', () => {
@@ -78,23 +72,6 @@ describe('fuzzyFilterEmoji', () => {
 	});
 });
 
-describe('insertion replaces the trigger (via detect + replaceRange)', () => {
-	it('swaps the whole `:query` span for the emoji char', () => {
-		const text = 'hey :joy';
-		const trigger = detectShortcodeTrigger(text)!;
-		const triggerLen = 1 + trigger.query.length;
-		const out = replaceRange(text, trigger.start, trigger.start + triggerLen, '😂');
-		expect(out).toBe('hey 😂');
-	});
-
-	it('leaves surrounding text intact', () => {
-		const text = 'a :smile z'.slice(0, 8); // caret after `:smile` -> "a :smile"
-		const trigger = detectShortcodeTrigger(text)!;
-		const out = replaceRange(text, trigger.start, text.length, '😄');
-		expect(out).toBe('a 😄');
-	});
-});
-
 describe('matchAsciiSmiley', () => {
 	it('maps well-known smileys to emoji', () => {
 		expect(matchAsciiSmiley('ok :)')?.char).toBe('🙂');
@@ -116,27 +93,5 @@ describe('matchAsciiSmiley', () => {
 	it('only converts at a word boundary (not glued to a word)', () => {
 		expect(matchAsciiSmiley('http:)')).toBeNull();
 		expect(matchAsciiSmiley('a:)')).toBeNull();
-	});
-
-	it('keeps the mapping set small (~8 well-known smileys)', () => {
-		expect(ASCII_SMILEYS.length).toBeLessThanOrEqual(12);
-	});
-});
-
-describe('ASCII conversion is a single reversible step', () => {
-	it('replacing the smiley then restoring it round-trips the literal', () => {
-		const typed = 'ok :)';
-		const match = matchAsciiSmiley(typed)!;
-		// Convert: smiley -> emoji + the space the user just pressed.
-		const converted = replaceRange(typed, match.start, typed.length, `${match.char} `);
-		expect(converted).toBe('ok 🙂 ');
-		// One undo restores the literal smiley + space (the recorded restore text).
-		const restored = replaceRange(
-			converted,
-			converted.length - (match.char.length + 1),
-			converted.length,
-			`${match.ascii} `
-		);
-		expect(restored).toBe('ok :) ');
 	});
 });

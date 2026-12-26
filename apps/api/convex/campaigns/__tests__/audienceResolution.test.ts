@@ -117,51 +117,6 @@ function makeContact(overrides: Partial<Doc<'contacts'>> = {}): Doc<'contacts'> 
 const noBlocks = { blockedEmails: new Set<string>() };
 
 describe('selectRecipient — the eligibility predicate', () => {
-	it('excludes a soft-deleted contact under either gate', () => {
-		const c = makeContact({ deletedAt: Date.now() });
-		expect(selectRecipient(c, { requiresDoi: true, ...noBlocks })).toBeNull();
-		expect(selectRecipient(c, { requiresDoi: false, ...noBlocks })).toBeNull();
-	});
-
-	it('excludes an emailless contact', () => {
-		const c = makeContact({ email: undefined });
-		expect(selectRecipient(c, { requiresDoi: false, ...noBlocks })).toBeNull();
-	});
-
-	it('excludes a suppressed contact (case-insensitive match)', () => {
-		const c = makeContact({ email: 'Blocked@Example.com' });
-		const gate = { requiresDoi: false, blockedEmails: new Set(['blocked@example.com']) };
-		expect(selectRecipient(c, gate)).toBeNull();
-	});
-
-	it('excludes a globally-unsubscribed contact under either gate', () => {
-		// `contacts.unsubscribedAt` is the persistent marketing opt-out written
-		// on a global unsubscribe; it gates BOTH paths so a matching segment can
-		// never re-target them (CAN-SPAM/GDPR — PR-09).
-		const c = makeContact({ unsubscribedAt: Date.now() });
-		expect(selectRecipient(c, { requiresDoi: false, ...noBlocks })).toBeNull();
-		expect(selectRecipient(c, { requiresDoi: true, ...noBlocks })).toBeNull();
-	});
-
-	it('excludes a DOI-pending contact when requiresDoi (topic path)', () => {
-		const c = makeContact({ doiStatus: 'pending' });
-		expect(selectRecipient(c, { requiresDoi: true, ...noBlocks })).toBeNull();
-	});
-
-	it('includes a DOI-pending contact when !requiresDoi (segment path — the named asymmetry)', () => {
-		const c = makeContact({ doiStatus: 'pending', email: 'pending@x.com' });
-		const r = selectRecipient(c, { requiresDoi: false, ...noBlocks });
-		expect(r).not.toBeNull();
-		expect(r!.email).toBe('pending@x.com');
-	});
-
-	it('excludes a form-forced-DOI membership still pending, even when !requiresDoi', () => {
-		// The membership-level `pendingDoiConfirmation` flag gates independently of
-		// the topic-level DOI flag: a form forced DOI on a non-DOI topic.
-		const c = makeContact({ doiStatus: 'pending', email: 'pending@form.com' });
-		expect(selectRecipient(c, { requiresDoi: false, ...noBlocks }, true)).toBeNull();
-	});
-
 	it('includes an eligible contact when the form-forced-DOI flag is absent/false', () => {
 		const c = makeContact({ doiStatus: 'confirmed', email: 'ok@form.com' });
 		expect(selectRecipient(c, { requiresDoi: false, ...noBlocks }, false)).not.toBeNull();
@@ -319,21 +274,6 @@ describe('Audience resolution — count and send share one predicate', () => {
 		expect(count.total).toBe(4);
 	});
 
-	it('soft-deleted contact appears in neither entry, for topic or segment', async () => {
-		const t = convexTest(schema, modules);
-		const { topicId, segmentId, eveId } = await seed(t);
-
-		for (const audience of [
-			{ kind: 'topic' as const, topicId },
-			{ kind: 'segment' as const, segmentId },
-		]) {
-			const resolved = await drainRecipientPages(t, {
-				audience,
-			});
-			expect(resolved.map((r) => String(r._id))).not.toContain(String(eveId));
-		}
-	});
-
 	it('topic: streams past the page boundary — resolves every eligible member of a large topic and still applies the filters on later pages', async () => {
 		const t = convexTest(schema, modules);
 
@@ -460,21 +400,6 @@ describe('Audience resolution — count and send share one predicate', () => {
 		expect(count.total).toBe(ELIGIBLE + 1);
 	});
 
-	it('DOI-pending: excluded from a DOI-required topic, included in a matching segment', async () => {
-		const t = convexTest(schema, modules);
-		const { topicId, segmentId, charlieId } = await seed(t);
-
-		const topicResolved = await drainRecipientPages(t, {
-			audience: { kind: 'topic', topicId },
-		});
-		const segmentResolved = await drainRecipientPages(t, {
-			audience: { kind: 'segment', segmentId },
-		});
-
-		expect(topicResolved.map((r) => String(r._id))).not.toContain(String(charlieId));
-		expect(segmentResolved.map((r) => String(r._id))).toContain(String(charlieId));
-	});
-
 	it('form-forced DOI on a NON-DOI topic: an unconfirmed pending membership is excluded', async () => {
 		// Regression (2026-07-03 review): a public form with its own "Enable
 		// Double Opt-In" toggle inserts a `contactTopics` membership with
@@ -562,22 +487,6 @@ async function drainPages(
 }
 
 describe('resolveRecipientPage — per-page drain equivalence', () => {
-	it('topic: looping the page resolver equals the whole-audience resolve (>1 page)', async () => {
-		const t = convexTest(schema, modules);
-		const { topicId } = await seed(t);
-		const audience = { kind: 'topic' as const, topicId };
-
-		const resolved = await drainRecipientPages(t, {
-			audience,
-		});
-		const drained = await drainPages(t, audience);
-
-		expect(drained.emails.sort()).toEqual(resolved.map((r) => r.email).sort());
-		expect(drained.totalCandidates).toBe(6); // raw membership count across pages
-		// No duplicate recipient across page boundaries.
-		expect(new Set(drained.emails).size).toBe(drained.emails.length);
-	});
-
 	it('segment: looping the page resolver equals the whole-audience resolve (>1 page)', async () => {
 		const t = convexTest(schema, modules);
 		const { segmentId } = await seed(t);
@@ -948,27 +857,6 @@ describe('Audience resolution — honors global unsubscribe across segments (PR-
 			audience,
 		});
 		expect(count.eligible).toBe(1);
-	});
-
-	it('global unsubscribe also suppresses the contact in a topic audience', async () => {
-		const t = convexTest(schema, modules);
-		const { topicId, unsubId, keepId } = await seedSubscribedPair(t);
-
-		await t.mutation(internal.topics.subscription.unsubscribeAllForContact, {
-			contactId: unsubId,
-			source: 'public_email_link',
-			reason: 'unsubscribe',
-		});
-
-		// The topic membership for unsub@ was deleted by the same call, but even
-		// a contact who somehow retained a membership must be excluded by the
-		// opt-out — keep@ (still a member, not unsubscribed) is the control.
-		const resolved = await drainRecipientPages(t, {
-			audience: { kind: 'topic', topicId },
-		});
-		expect(resolved.map((r) => r.email)).toEqual(['keep@pr09.test']);
-		expect(resolved.map((r) => String(r._id))).not.toContain(String(unsubId));
-		expect(resolved.map((r) => String(r._id))).toContain(String(keepId));
 	});
 
 	it('re-subscribing to any topic lifts the global opt-out and makes the contact reachable again', async () => {

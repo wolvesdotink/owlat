@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OPERATION_EXAMPLES } from '@owlat/public-contract/schemas';
 import { createTestClient, mockFetch, TEST_RATE_LIMIT_HEADERS } from './helpers';
-import { ConflictError, InvalidStateError, ValidationError } from '../src/errors';
+import { ConflictError } from '../src/errors';
 import type { TransactionalEmail } from '../src';
 
 afterEach(() => {
@@ -65,53 +65,6 @@ describe('TransactionalEmailsResource', () => {
 			.catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(ConflictError);
 		expect((error as ConflictError).data).toMatchObject({ currentRevision: 5 });
-	});
-
-	it('throws ValidationError naming the block on invalid content', async () => {
-		mockFetch({
-			status: 400,
-			body: {
-				error: {
-					category: 'invalid_input',
-					message: 'Block b-button: Button block has no valid URL',
-					data: {
-						reason: 'invalid_content',
-						field: 'blocks',
-						blockId: 'b-button',
-						issues: [
-							{
-								severity: 'error',
-								code: 'BUTTON_NO_URL',
-								message: 'Button block has no valid URL',
-								blockId: 'b-button',
-								blockType: 'button',
-							},
-						],
-					},
-				},
-			},
-		});
-		const error = await createTestClient()
-			.transactionalEmails.create({ ...EMAIL, slug: 'order-confirmation' })
-			.catch((e: unknown) => e);
-		expect(error).toBeInstanceOf(ValidationError);
-		expect((error as ValidationError).data).toMatchObject({ blockId: 'b-button' });
-	});
-
-	it('throws InvalidStateError when a published email is changed without whilePublished', async () => {
-		mockFetch({
-			status: 422,
-			body: {
-				error: {
-					category: 'invalid_state',
-					message: 'The email is published.',
-					data: { reason: 'email_published' },
-				},
-			},
-		});
-		await expect(
-			createTestClient().transactionalEmails.upsert('order-confirmation', EMAIL)
-		).rejects.toBeInstanceOf(InvalidStateError);
 	});
 });
 

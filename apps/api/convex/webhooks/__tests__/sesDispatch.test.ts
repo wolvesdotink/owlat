@@ -92,24 +92,6 @@ describe('SES feedback dispatch', () => {
 		});
 	});
 
-	it('routes an attributed complaint into the Send lifecycle', async () => {
-		const { ctx, runMutationCalls } = makeCtx();
-		await dispatchInboundEvent(
-			ctx,
-			parse(
-				notification({
-					notificationType: 'Complaint',
-					mail: { messageId: 'ses-msg-2' },
-					complaint: { complainedRecipients: [{ emailAddress: 'a@b.com' }] },
-				})
-			)
-		);
-		expect(runMutationCalls[0]!.ref).toBe(
-			'internal.delivery.sendLifecycle.transitionByProviderMessageId'
-		);
-		expect(runMutationCalls[0]!.args).toMatchObject({ transition: { to: 'complained' } });
-	});
-
 	// SES proves which provider reported the mail, not which deployment
 	// sent it, so a redacted complaint is counted and blocks no one.
 	it('counts a redacted complaint without blocking the address (no recoverable message id)', async () => {

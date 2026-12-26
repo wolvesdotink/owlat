@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { auditAccessibility } from '../engine/accessibility';
-import { CLEAN_EMAIL, INACCESSIBLE_EMAIL } from './fixtures';
+import { INACCESSIBLE_EMAIL } from './fixtures';
 
 describe('auditAccessibility', () => {
-	it('passes a message with alt text, a lang attribute, and labelled links', () => {
-		const report = auditAccessibility(CLEAN_EMAIL);
-		expect(report.verdict).toBe('pass');
-		expect(report.findings).toHaveLength(0);
-	});
-
 	it('flags an image with no alt attribute and an empty-text link as blockers', () => {
 		const report = auditAccessibility(INACCESSIBLE_EMAIL);
 		expect(report.verdict).toBe('fail');

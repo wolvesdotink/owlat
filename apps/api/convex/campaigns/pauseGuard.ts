@@ -101,6 +101,7 @@ export async function hasMailToHold(
 	ctx: MutationCtx,
 	campaign: Doc<'campaigns'>
 ): Promise<boolean> {
+	if (campaign.sendCancel) return false;
 	const job = await readSendJob(ctx, campaign._id);
 	if (job?.holdExpiredAt !== undefined) return false;
 	// Picking the winner only schedules its walk: until that opens, the job is
@@ -175,7 +176,9 @@ export async function recordPauseFeedback(
 /**
  * Start counting whom a pause keeps waiting (`unreachedCount.ts`), unless this
  * pause already does. A walk that is over has a row for every recipient; an A/B
- * test's walk leaves the rest of the audience to the winner's.
+ * test's walk leaves the rest of the audience to the winner's, so once it is over
+ * the count is of that rest alone. Which of these it is has to be read now: a
+ * cancel ends the walk while the count runs.
  */
 export async function startUnreachedCount(
 	ctx: MutationCtx,
@@ -183,12 +186,19 @@ export async function startUnreachedCount(
 ): Promise<void> {
 	const job = await readSendJob(ctx, campaignId);
 	if (!job || job.unreached) return;
-	const isWalkOver = job.phase === 'done' && job.variantMode !== 'ab_test';
+	const isWalkOver = job.phase === 'done';
+	const isRemainderOnly =
+		job.variantMode === 'ab_winner' || (job.variantMode === 'ab_test' && isWalkOver);
 	const startedAt = Date.now();
 	await ctx.db.patch(job._id, {
-		unreached: { startedAt, cursor: '', count: 0, isComplete: isWalkOver },
+		unreached: {
+			startedAt,
+			cursor: '',
+			count: 0,
+			isComplete: isWalkOver && job.variantMode !== 'ab_test',
+			...(isRemainderOnly ? { isRemainderOnly } : {}),
+		},
 	});
-	if (isWalkOver) return;
 	await ctx.scheduler.runAfter(0, internal.campaigns.unreachedCount.countPage, {
 		campaignId,
 		startedAt,

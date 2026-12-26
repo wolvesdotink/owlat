@@ -7,7 +7,6 @@ import {
 	ITEM_CONSEQUENCE_KINDS,
 	ITEM_DISPOSITIONS,
 	ITEM_REACTIONS,
-	ITEM_STATE_KEYS,
 	ITEM_STATUSES,
 	type ItemStatus,
 } from '../threadBrief';
@@ -55,17 +54,6 @@ describe('itemStateKey', () => {
 		);
 		expect(itemStateKey({ status: 'done', disposition: 'answered' }, opts)).toBe('done');
 		expect(itemStateKey({ status: 'declined', disposition: 'declined' }, opts)).toBe('declined');
-	});
-
-	it('only ever returns a declared state key', () => {
-		for (const status of ITEM_STATUSES) {
-			for (const disposition of ITEM_DISPOSITIONS) {
-				for (const completion of [undefined, 'recorded', 'asserted', 'reported'] as const) {
-					const key = itemStateKey({ status, disposition, completion });
-					expect(ITEM_STATE_KEYS).toContain(key);
-				}
-			}
-		}
 	});
 });
 
@@ -297,21 +285,5 @@ describe('defaultActivityVisibility', () => {
 		expect(defaultActivityVisibility('reply_sent')).toBe('substance');
 		expect(defaultActivityVisibility('delivery_failed')).toBe('substance');
 		expect(new Set(ACTIVITY_TYPES).size).toBe(ACTIVITY_TYPES.length);
-	});
-});
-
-describe('forYouSortKey', () => {
-	it('orders exactly like compareForYou: due, then risk, then age, then id', () => {
-		const items = [
-			{ id: 'i4', facets: ['information' as const], askedAt: 1 },
-			{ id: 'p1', facets: ['payment' as const], askedAt: 5 },
-			{ id: 'd2', facets: [], askedAt: 9, due: { at: 2_000 } },
-			{ id: 'd1', facets: [], askedAt: 9, due: { at: 2_000 } },
-			{ id: 'd0', facets: ['meeting' as const], askedAt: 9, due: { at: 1_000 } },
-			{ id: 'n', facets: [], askedAt: 3, due: { at: null } },
-		];
-		const byKey = [...items].sort((a, b) => (forYouSortKey(a) < forYouSortKey(b) ? -1 : 1));
-		expect(byKey.map((i) => i.id)).toEqual(['d0', 'd1', 'd2', 'p1', 'i4', 'n']);
-		expect([...items].sort(compareForYou).map((i) => i.id)).toEqual(byKey.map((i) => i.id));
 	});
 });

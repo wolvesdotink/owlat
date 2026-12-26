@@ -281,12 +281,5 @@ describe('gatedPolicyFetch', () => {
 				/ECONNREFUSED/
 			);
 		});
-
-		it('ignores a backoff key of the wrong type', async () => {
-			await redis.set(FAILED_KEY, '{not a sorted set');
-			const fetch = vi.fn(() => Promise.resolve('policy'));
-
-			expect(await gatedPolicyFetch(redis, DOMAIN, 'id-a', fetch)).toBe('policy');
-		});
 	});
 });

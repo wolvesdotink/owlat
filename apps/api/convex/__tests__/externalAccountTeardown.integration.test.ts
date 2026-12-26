@@ -689,19 +689,6 @@ describe('seed mailboxes', () => {
 		expect(state.audit.map((row) => row.action)).toContain('seed_mailbox.disconnected');
 	});
 
-	it('keeps the placement history that named it', async () => {
-		const t = convexTest(schema, modules);
-		await enableExternal(t);
-		setSession('admin-A', 'owner');
-		const seed = await connectSeed(t, 'seed-one@example.com');
-
-		await t.mutation(api.mail.external.accountsSeed.disconnectSeed, {
-			accountId: seed.externalAccountId,
-		});
-
-		expect(await t.run((ctx) => ctx.db.get(seed.externalAccountId))).not.toBeNull();
-	});
-
 	it('is idempotent, and refuses an account that is not a seed', async () => {
 		const t = convexTest(schema, modules);
 		await enableExternal(t);

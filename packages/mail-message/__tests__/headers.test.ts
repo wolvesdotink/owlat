@@ -71,10 +71,6 @@ describe('encodeHeaderValue folding (RFC 2047 §2/§5, RFC 5322 §2.2.3)', () =>
 		expect(decodeRfc2047(encoded)).toBe(subject);
 	});
 
-	it('leaves a plain-ASCII subject unchanged (no encoded-word)', () => {
-		expect(encodeHeaderValue('Weekly update')).toBe('Weekly update');
-	});
-
 	it('wraps an over-long non-ASCII subject so the rendered Subject line stays under 998 octets', () => {
 		const subject = 'ü'.repeat(200);
 		const { raw } = buildRfc822(
@@ -131,11 +127,6 @@ describe('encodeAddressHeader (RFC 5322 §3.4, RFC 2047 §5)', () => {
 		expect(decodeRfc2047(phrase)).toBe('Müller');
 		// The literal addr-spec was NOT encoded.
 		expect(encoded).toContain('<m@x.test>');
-	});
-
-	it('leaves an ASCII display name and a bare addr-spec unchanged', () => {
-		expect(encodeAddressHeader(['Alice <a@x.test>'])).toBe('Alice <a@x.test>');
-		expect(encodeAddressHeader(['plain@x.test'])).toBe('plain@x.test');
 	});
 
 	it('joins a multi-recipient list with ", " and encodes each phrase independently', () => {

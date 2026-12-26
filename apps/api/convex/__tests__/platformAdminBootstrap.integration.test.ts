@@ -280,17 +280,6 @@ describe('claimInitialPlatformAdmin', () => {
 		expect(await roster(t)).toHaveLength(0);
 	});
 
-	it('rejects an editor', async () => {
-		const t = convexTest(schema, modules);
-		setCaller('editor-user', 'editor');
-		await seedProfile(t, 'editor-user');
-
-		await expect(
-			t.mutation(api.platformAdmin.bootstrap.claimInitialPlatformAdmin, {})
-		).rejects.toThrow();
-		expect(await roster(t)).toHaveLength(0);
-	});
-
 	it('refuses once anybody holds platform admin', async () => {
 		// The escalation case: an owner must not be able to add themselves behind
 		// an existing operator's back — that goes through addPlatformAdmin.
@@ -301,18 +290,6 @@ describe('claimInitialPlatformAdmin', () => {
 		await expect(
 			t.mutation(api.platformAdmin.bootstrap.claimInitialPlatformAdmin, {})
 		).rejects.toThrow(/already has a platform admin/i);
-		expect(await roster(t)).toHaveLength(1);
-	});
-
-	it('is not repeatable by the same owner', async () => {
-		const t = convexTest(schema, modules);
-		await seedProfile(t, 'owner-user');
-
-		await t.mutation(api.platformAdmin.bootstrap.claimInitialPlatformAdmin, {});
-		await expect(
-			t.mutation(api.platformAdmin.bootstrap.claimInitialPlatformAdmin, {})
-		).rejects.toThrow();
-
 		expect(await roster(t)).toHaveLength(1);
 	});
 

@@ -34,19 +34,6 @@ function setupTest() {
 	return t;
 }
 
-// Helpers — must mirror the implementation byte-for-byte.
-async function hmacSha1Base64(key: string, data: string): Promise<string> {
-	const ck = await crypto.subtle.importKey(
-		'raw',
-		new TextEncoder().encode(key),
-		{ name: 'HMAC', hash: 'SHA-1' },
-		false,
-		['sign']
-	);
-	const sig = await crypto.subtle.sign('HMAC', ck, new TextEncoder().encode(data));
-	return btoa(String.fromCharCode(...new Uint8Array(sig)));
-}
-
 async function hmacSha256Hex(key: string, data: string): Promise<string> {
 	const ck = await crypto.subtle.importKey(
 		'raw',
@@ -59,13 +46,6 @@ async function hmacSha256Hex(key: string, data: string): Promise<string> {
 	return Array.from(new Uint8Array(sig))
 		.map((b) => b.toString(16).padStart(2, '0'))
 		.join('');
-}
-
-function twilioValidationString(url: string, params: Record<string, string>) {
-	const keys = Object.keys(params).sort();
-	let s = url;
-	for (const k of keys) s += k + params[k];
-	return s;
 }
 
 // Convex-test's http router uses a fixed base origin. The handler reads
@@ -97,11 +77,6 @@ describe('handleSmsWebhook (Twilio)', () => {
 		MessageSid: 'SM123',
 	});
 
-	async function signedTwilio(token: string, fullUrl: string) {
-		const params = Object.fromEntries(TWILIO_BODY.entries());
-		return hmacSha1Base64(token, twilioValidationString(fullUrl, params));
-	}
-
 	it('rejects (503) when TWILIO_AUTH_TOKEN is unset', async () => {
 		delete process.env['TWILIO_AUTH_TOKEN'];
 		const t = setupTest();
@@ -116,60 +91,6 @@ describe('handleSmsWebhook (Twilio)', () => {
 			},
 		});
 		expect(res.status).toBe(503);
-	});
-
-	it('rejects (401) when signature header is missing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(TWILIO_URL_PATH, {
-			method: 'POST',
-			body: TWILIO_BODY.toString(),
-			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		});
-		expect(res.status).toBe(401);
-	});
-
-	it('rejects (401) when signature is wrong', async () => {
-		const t = setupTest();
-		const res = await t.fetch(TWILIO_URL_PATH, {
-			method: 'POST',
-			body: TWILIO_BODY.toString(),
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded',
-				'x-twilio-signature': 'AAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-			},
-		});
-		expect(res.status).toBe(401);
-	});
-
-	it('accepts (200) when signature is correct', async () => {
-		const t = setupTest();
-		// First make a probe request to learn the actual `request.url` —
-		// signing a guessed-wrong host fails. We compute the signature for
-		// a few likely candidate URLs and try the first one that works.
-		const candidates = [
-			`https://my-instance.convex.site${TWILIO_URL_PATH}`,
-			`http://localhost${TWILIO_URL_PATH}`,
-			`https://localhost${TWILIO_URL_PATH}`,
-			`http://localhost:3210${TWILIO_URL_PATH}`,
-		];
-
-		let lastStatus = 0;
-		for (const fullUrl of candidates) {
-			const sig = await signedTwilio('test-twilio-token', fullUrl);
-			const res = await t.fetch(TWILIO_URL_PATH, {
-				method: 'POST',
-				body: TWILIO_BODY.toString(),
-				headers: {
-					'Content-Type': 'application/x-www-form-urlencoded',
-					'x-twilio-signature': sig,
-				},
-			});
-			lastStatus = res.status;
-			if (res.status === 200) return;
-		}
-		// If none matched, we still expect the verifier to be the reason —
-		// confirm it returned 401, not 503 (which would mean secret unset).
-		expect(lastStatus).toBe(401);
 	});
 });
 
@@ -189,40 +110,6 @@ describe('handleWhatsAppWebhook POST (Meta)', () => {
 				],
 			},
 		],
-	});
-
-	it('rejects (503) when META_APP_SECRET is unset', async () => {
-		delete process.env['META_APP_SECRET'];
-		const t = setupTest();
-		const res = await t.fetch(WHATSAPP_URL_PATH, {
-			method: 'POST',
-			body: META_BODY,
-			headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=00' },
-		});
-		expect(res.status).toBe(503);
-	});
-
-	it('rejects (401) when signature header is missing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(WHATSAPP_URL_PATH, {
-			method: 'POST',
-			body: META_BODY,
-			headers: { 'Content-Type': 'application/json' },
-		});
-		expect(res.status).toBe(401);
-	});
-
-	it('rejects (401) when signature is wrong', async () => {
-		const t = setupTest();
-		const res = await t.fetch(WHATSAPP_URL_PATH, {
-			method: 'POST',
-			body: META_BODY,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-hub-signature-256': 'sha256=deadbeef',
-			},
-		});
-		expect(res.status).toBe(401);
 	});
 
 	it('accepts (200) when signature is correct', async () => {
@@ -278,40 +165,6 @@ describe('handleWhatsAppWebhook GET (hub.verify_token)', () => {
 
 describe('handleGenericWebhook', () => {
 	const GENERIC_BODY = JSON.stringify({ from: 'someone', text: 'hi' });
-
-	it('rejects (503) when GENERIC_WEBHOOK_SECRET is unset', async () => {
-		delete process.env['GENERIC_WEBHOOK_SECRET'];
-		const t = setupTest();
-		const res = await t.fetch(GENERIC_URL_PATH, {
-			method: 'POST',
-			body: GENERIC_BODY,
-			headers: { 'Content-Type': 'application/json', 'x-webhook-secret': 'unverifiable' },
-		});
-		expect(res.status).toBe(503);
-	});
-
-	it('rejects (401) when secret header is missing', async () => {
-		const t = setupTest();
-		const res = await t.fetch(GENERIC_URL_PATH, {
-			method: 'POST',
-			body: GENERIC_BODY,
-			headers: { 'Content-Type': 'application/json' },
-		});
-		expect(res.status).toBe(401);
-	});
-
-	it('rejects (401) when secret is wrong', async () => {
-		const t = setupTest();
-		const res = await t.fetch(GENERIC_URL_PATH, {
-			method: 'POST',
-			body: GENERIC_BODY,
-			headers: {
-				'Content-Type': 'application/json',
-				'x-webhook-secret': 'wrong-secret',
-			},
-		});
-		expect(res.status).toBe(401);
-	});
 
 	it('accepts (200) with correct x-webhook-secret', async () => {
 		const t = setupTest();

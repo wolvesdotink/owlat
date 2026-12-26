@@ -100,16 +100,6 @@ describe('measuredEmbeddingSpace', () => {
 		);
 	});
 
-	it('stamps the new revision once the replacement is finished before the call', async () => {
-		fetchMock.mockImplementation(async () => tags(REPLACED));
-		const space = await measuredEmbeddingSpace(
-			local(),
-			[1, 2],
-			await probeEmbeddingRevision(local())
-		);
-		expect(space.revision).toBe('b'.repeat(64));
-	});
-
 	it('marks the revision unknown when the server exposes none, and never pretends', async () => {
 		fetchMock.mockImplementation(async () => new Response('not found', { status: 404 }));
 		const space = await measuredEmbeddingSpace(

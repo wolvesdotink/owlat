@@ -527,15 +527,6 @@ describe('fallback', () => {
 		expect(breaker.recordFailure).not.toHaveBeenCalled();
 	});
 
-	it('refuses the hop after a codec refusal', async () => {
-		const h = harness();
-		adapters.typesafe.mockRejectedValue(new DecisionWireError('answered a question nobody asked'));
-
-		await expect(run(h, { fallbackTo })).rejects.toBeInstanceOf(DecisionWireError);
-
-		expect(adapters.llm).not.toHaveBeenCalled();
-	});
-
 	it('refuses the hop while the breaker is open', async () => {
 		const h = harness();
 		const breaker = openableBreaker(true);

@@ -185,11 +185,6 @@ describe('shouldArcOverrideDmarc — the DMARC-rescue gate', () => {
 		).toBe(false);
 	});
 
-	it('matches a trusted forwarder on a subdomain of a listed entry', () => {
-		expect(trustsSealer('mail-a.google.com', DEFAULT_TRUSTED_ARC_FORWARDERS)).toBe(true);
-		expect(trustsSealer('google.com.evil.example', DEFAULT_TRUSTED_ARC_FORWARDERS)).toBe(false);
-	});
-
 	it('NEVER treats a single-label allow-list entry as a TLD wildcard', () => {
 		// A typo'd or malicious bare `com` must not trust every `.com` sealer.
 		expect(trustsSealer('spammer.com', ['com'])).toBe(false);

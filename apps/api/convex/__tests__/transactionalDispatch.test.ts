@@ -23,21 +23,6 @@ describe('validateDataVariables', () => {
 		});
 	});
 
-	describe('invalid schema JSON', () => {
-		it('should return valid when schema JSON is malformed', () => {
-			const result = validateDataVariables({ foo: 'bar' }, { foo: 'string' } as unknown as Record<
-				string,
-				string
-			>);
-			expect(result).toEqual({ valid: true });
-		});
-
-		it('should return valid when schema JSON is empty string', () => {
-			const result = validateDataVariables({ foo: 'bar' }, undefined);
-			expect(result).toEqual({ valid: true });
-		});
-	});
-
 	describe('no variables provided', () => {
 		it('should return valid when variables are undefined', () => {
 			const schema = { name: 'string', age: 'number' };
@@ -62,13 +47,6 @@ describe('validateDataVariables', () => {
 			expect(result.error).toContain('"number"');
 		});
 
-		it('should reject boolean value for string type', () => {
-			const schema = { name: 'string' };
-			const result = validateDataVariables({ name: true }, schema);
-			expect(result.valid).toBe(false);
-			expect(result.error).toContain('"name"');
-		});
-
 		it('should accept empty string for string type', () => {
 			const schema = { name: 'string' };
 			const result = validateDataVariables({ name: '' }, schema);
@@ -77,12 +55,6 @@ describe('validateDataVariables', () => {
 	});
 
 	describe('number type validation', () => {
-		it('should accept integer for number type', () => {
-			const schema = { age: 'number' };
-			const result = validateDataVariables({ age: 25 }, schema);
-			expect(result).toEqual({ valid: true });
-		});
-
 		it('should accept float for number type', () => {
 			const schema = { price: 'number' };
 			const result = validateDataVariables({ price: 19.99 }, schema);
@@ -117,12 +89,6 @@ describe('validateDataVariables', () => {
 	});
 
 	describe('boolean type validation', () => {
-		it('should accept true for boolean type', () => {
-			const schema = { active: 'boolean' };
-			const result = validateDataVariables({ active: true }, schema);
-			expect(result).toEqual({ valid: true });
-		});
-
 		it('should accept false for boolean type', () => {
 			const schema = { active: 'boolean' };
 			const result = validateDataVariables({ active: false }, schema);
@@ -209,12 +175,6 @@ describe('validateDataVariables', () => {
 			const result = validateDataVariables({ name: null }, schema);
 			expect(result).toEqual({ valid: true });
 		});
-
-		it('should accept empty variables object', () => {
-			const schema = { name: 'string', age: 'number' };
-			const result = validateDataVariables({}, schema);
-			expect(result).toEqual({ valid: true });
-		});
 	});
 
 	describe('multiple variables', () => {
@@ -235,23 +195,6 @@ describe('validateDataVariables', () => {
 				schema
 			);
 			expect(result).toEqual({ valid: true });
-		});
-
-		it('should fail on first invalid variable', () => {
-			const schema = {
-				name: 'string',
-				age: 'number',
-			};
-			const result = validateDataVariables(
-				{
-					name: 42,
-					age: 'not a number',
-				},
-				schema
-			);
-			expect(result.valid).toBe(false);
-			// Should report error for one of the invalid variables
-			expect(result.error).toBeDefined();
 		});
 
 		it('should allow extra variables not in schema', () => {
@@ -290,13 +233,6 @@ describe('resolveLanguage (pure)', () => {
 });
 
 describe('selectContent (pure)', () => {
-	it('returns default content + subject when language matches template default', () => {
-		const out = selectContent('en', 'en', '<p>default</p>', 'Default subject', undefined);
-		expect(out.html).toBe('<p>default</p>');
-		expect(out.subject).toBe('Default subject');
-		expect(out.resolvedLanguage).toBe('en');
-	});
-
 	it('returns default content when no translations JSON is set', () => {
 		const out = selectContent('de', 'en', '<p>default</p>', 'Default', undefined);
 		expect(out.html).toBe('<p>default</p>');

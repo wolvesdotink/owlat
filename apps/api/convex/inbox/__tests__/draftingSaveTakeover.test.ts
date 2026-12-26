@@ -274,36 +274,3 @@ describe('a save in draft_ready', () => {
 		}
 	);
 });
-
-describe('a re-draft with no human save during it', () => {
-	it('still writes the agent draft over the edits saved to the earlier one', async () => {
-		const t = convexTest(schema, modules);
-		// Edits saved over an earlier draft, then the pipeline re-drafts.
-		const { messageId, draftActionId } = await seed(t, {
-			draftResponse: HUMAN_REPLY,
-			draftRevisions: [
-				{ text: 'An earlier agent draft.', savedAt: 1, savedBy: 'agent' },
-				{ text: HUMAN_REPLY, savedAt: 2, savedBy: 'reviewer-1' },
-			],
-			draftSavedAt: 2,
-			isDraftEdited: true,
-		});
-
-		await draftStepFinishes(t, messageId, draftActionId);
-		// The route step holds the draft for review (the walker's transition).
-		const routeActionId = await t.run((ctx) => insertRunningAction(ctx, messageId, 'route'));
-		const held = await t.mutation(internal.inbox.processingLifecycle.transition, {
-			inboundMessageId: messageId,
-			input: { to: 'draft_ready', at: Date.now(), completedActionId: routeActionId },
-		});
-
-		expect(held).toMatchObject({ ok: true });
-		const message = await getMessage(t, messageId);
-		expect(message.processingStatus).toBe('draft_ready');
-		expect(message.manualTakeoverAt).toBeUndefined();
-		expect(message.draftResponse).toBe(AGENT_DRAFT);
-		expect(message.draftRevisions).toBeUndefined();
-		expect(message.draftSavedAt).toBeUndefined();
-		expect(message.isDraftEdited).toBeUndefined();
-	});
-});

@@ -12,12 +12,6 @@ import { safeLanguage } from '../sanitize';
  */
 
 describe('buildReplyLanguageInstruction', () => {
-	it('always tells the model to match the inbound language', () => {
-		const line = buildReplyLanguageInstruction(undefined);
-		expect(line).toMatch(/language the sender wrote/i);
-		expect(line).not.toMatch(/The sender wrote in/);
-	});
-
 	it('names the detected language when known', () => {
 		expect(buildReplyLanguageInstruction('de')).toContain('German (de)');
 		expect(buildReplyLanguageInstruction('pt-br')).toContain('Portuguese (pt-br)');

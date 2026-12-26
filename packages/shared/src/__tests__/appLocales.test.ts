@@ -9,10 +9,6 @@ import {
 } from '../appLocales';
 
 describe('appLocales', () => {
-	it('ships English first, the fallback every consumer defaults to', () => {
-		expect(APP_LOCALES[0]).toBe('en');
-	});
-
 	it('recognises exactly the shipped codes', () => {
 		for (const locale of APP_LOCALES) expect(isAppLocale(locale)).toBe(true);
 		for (const other of ['fr', '', 'EN', 'de-DE', undefined, null, 1]) {

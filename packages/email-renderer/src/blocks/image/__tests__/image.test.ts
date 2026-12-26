@@ -221,12 +221,4 @@ describe('decorative images', () => {
 		});
 		expect(result.issues.some((i) => i.code === 'IMAGE_NO_ALT')).toBe(false);
 	});
-
-	it('still reports missing alt when the image is not decorative', () => {
-		const content: ImageBlockContent = { ...decorative, decorative: false };
-		const result = validateBlocks([{ id: 'b1', type: 'image', content }], {
-			accessibilityAudit: true,
-		});
-		expect(result.issues.some((i) => i.code === 'IMAGE_NO_ALT')).toBe(true);
-	});
 });

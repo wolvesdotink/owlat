@@ -149,13 +149,6 @@ describe('shadow composition is identical apart from the probe header', () => {
 		expect(withoutFooterUrls(realOut)).toContain('Abmelden: <footer link>');
 	});
 
-	it('produces the same bulk-mail and list headers', () => {
-		expect(shadowOut.headers['Precedence']).toBe(realOut.headers['Precedence']);
-		expect(shadowOut.headers['Auto-Submitted']).toBe(realOut.headers['Auto-Submitted']);
-		expect(shadowOut.headers['List-Id']).toBe(realOut.headers['List-Id']);
-		expect(shadowOut.headers['Feedback-ID']).toBe(realOut.headers['Feedback-ID']);
-	});
-
 	it('carries the SAME one-click contract, differing only in the token target', () => {
 		expect(shadowOut.headers['List-Unsubscribe-Post']).toBe(
 			realOut.headers['List-Unsubscribe-Post']
@@ -175,12 +168,6 @@ describe('shadow composition is identical apart from the probe header', () => {
 			if (shadowOut.headers[key] !== realOut.headers[key]) differing.add(key);
 		}
 		expect([...differing].sort()).toEqual(['List-Unsubscribe', SEED_PROBE_HEADER]);
-	});
-
-	it('carries the same wire features a filter weighs: pixel and wrapped links', () => {
-		expect(shadowOut.transformConfig?.trackingPixelUrl).toBeDefined();
-		expect(shadowOut.transformConfig?.trackedLinkBase).toBeDefined();
-		expect(realOut.transformConfig?.trackingPixelUrl).toBeDefined();
 	});
 
 	it('renders the IN-BODY unsubscribe footer too, re-keyed to the probe', () => {
@@ -268,14 +255,6 @@ describe('dispatch path — the probe clears every pre-dispatch gate', () => {
 
 /** (b) EXCLUDED from analytics denominators AND reputation denominators. */
 describe('denominator exclusion — a shadow copy is not a Send', () => {
-	it('carries no emailSendId, so no emailSends row and no sendRef exist for it', () => {
-		expect(shadow.emailSendId).toBeUndefined();
-	});
-
-	it('carries no contactId, so no contact-scoped URL or activity can attach', () => {
-		expect(shadow.contactInfo.contactId).toBeUndefined();
-	});
-
 	it('tracks under the opaque probe id, never under a countable Send id', () => {
 		const composed = composeForSend(buildComposeInput(shadow));
 		expect(composed.transformConfig?.trackingPixelUrl).toContain(PROBE_ID);

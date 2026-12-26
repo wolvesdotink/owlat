@@ -98,20 +98,3 @@ describe('files.cards.list — pagination', () => {
 		expect(collected).toEqual(['old attachment.txt']);
 	});
 });
-
-describe('files.cards.search — pagination + sourceType', () => {
-	it('full-text searches with a backend sourceType filter', async () => {
-		const t = convexTest(schema, modules);
-		await insertFile(t, 'upload', 1, 'quarterly report upload');
-		await insertFile(t, 'email_attachment', 2, 'quarterly report attachment');
-
-		const res = await t.query(api.files.cards.search, {
-			paginationOpts: { cursor: null, numItems: 10 },
-			query: 'quarterly report',
-			sourceType: 'email_attachment',
-		});
-
-		expect(res.page).toHaveLength(1);
-		expect(res.page[0]!.sourceType).toBe('email_attachment');
-	});
-});

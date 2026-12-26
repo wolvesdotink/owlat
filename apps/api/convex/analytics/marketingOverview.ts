@@ -110,7 +110,7 @@ export const get = authedQuery({
 			latestRows.map(async (c) => {
 				const counts = countsOf(c);
 				const isSending = c.status === 'sending';
-				const progress = isSending ? await progressOf(ctx, c) : undefined;
+				const progress = isSending && !c.sendCancel ? await progressOf(ctx, c) : undefined;
 				return {
 					id: c._id,
 					name: c.name,
@@ -123,6 +123,7 @@ export const get = authedQuery({
 					bounced: counts.bounced,
 					isSending,
 					...(activeSendPause(c) ? { isPaused: true } : {}),
+					...(c.sendCancel ? { isRestCancelled: true } : {}),
 					...(progress === undefined ? {} : { progress }),
 				};
 			})

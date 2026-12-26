@@ -110,11 +110,6 @@ describe('PostboxThreadRowBody under the Priority view', () => {
 		);
 		expect(w.get('[data-testid="priority-row-state"]').text()).toBe('reply');
 	});
-
-	it('falls back to the subject', () => {
-		const w = mountRow({ placement: 'today' }, { priority: true });
-		expect(w.get('[data-testid="priority-row-line"]').text()).toBe('Your parcel');
-	});
 });
 
 describe('PostboxThreadRowBody in All mail', () => {

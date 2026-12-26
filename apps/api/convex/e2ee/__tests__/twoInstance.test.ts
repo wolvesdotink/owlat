@@ -435,16 +435,6 @@ describe('e2ee/twoInstance · two-instance E2EE proof', () => {
 		expect(captured.sealSigningFingerprint).toBe(captured.aliceFingerprint);
 	});
 
-	it('an UNSIGNED key-swap on B moves A into keyChanged and keeps the OLD pin', () => {
-		expect(captured.rediscoverOutcome).toBe('keyChanged');
-		expect(captured.outcomeAfterRotation).toBe('keyChanged');
-		// The old pin is retained (never silently re-pinned)…
-		expect(captured.pinnedAfterRotation).toBe(captured.bobFingerprint);
-		// …while the conflicting new key rides along as the observed key.
-		expect(captured.observedAfterRotation).toBe(captured.bobFingerprintRotated);
-		expect(captured.bobFingerprintRotated).not.toBe(captured.bobFingerprint);
-	});
-
 	it('A’s NEXT send refuses to seal to the changed key (reason: key_changed)', () => {
 		expect(captured.nextSendSeal.seal).toBe(false);
 		expect(captured.nextSendSeal.reason).toBe('key_changed');

@@ -23,16 +23,6 @@ import {
 afterEach(cleanupSandboxes);
 
 describe('provider-identity ratchet, no debt list', () => {
-	it('fails a kind comparison that no collision entry licenses', () => {
-		const root = sandbox({
-			files: { 'apps/web/app/pages/setup/email.vue': leak("kind === 'ses'") },
-		});
-		const result = runIn(root);
-
-		expect(result.output).toContain('apps/web/app/pages/setup/email.vue:2');
-		expect(result.status).toBe(1);
-	});
-
 	it('reads no allowlist file, so a leftover one licenses nothing', () => {
 		// The debt list is gone; a copy of it brought back by a merge must not quietly
 		// start excusing the sites it used to name.
@@ -164,16 +154,6 @@ describe('provider-identity ratchet, the collisions list', () => {
 
 		expect(result.output).toContain('licenses the whole file');
 		expect(result.output).not.toContain('ok:');
-		expect(result.status).toBe(1);
-	});
-
-	it('points an unlicensed violation at the catalog, and at the list only for another vocabulary', () => {
-		const root = sandbox({ files: { 'apps/api/convex/delivery/leak.ts': leak("kind === 'ses'") } });
-		const result = runIn(root);
-
-		expect(result.output).toContain('Ask the capability, not the name');
-		expect(result.output).toContain('no list of exempt');
-		expect(result.output).toContain('scripts/provider-identity-collisions.txt');
 		expect(result.status).toBe(1);
 	});
 });

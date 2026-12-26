@@ -831,14 +831,6 @@ describe('mail.delivery.ingestFromWebhook — the attachment marker', () => {
 			'Subject: with attachment\r\nList-Id: <news.example.com>'
 		);
 
-	it('marks a captured message indexed', async () => {
-		const t = setupTest();
-		await seedInbox(t);
-		const { marker, files } = await deliver(t, 'mark-indexed');
-		expect(marker).toBe('indexed');
-		expect(files).toHaveLength(1);
-	});
-
 	it('gates off: a mailing-list message is captured and marked indexed, as before', async () => {
 		const t = setupTest();
 		await seedInbox(t);

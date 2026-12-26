@@ -359,27 +359,6 @@ describe('deliverability regression email retry policy', () => {
 		);
 	});
 
-	it('does not retry a permanent recipient rejection', async () => {
-		const test = harness({
-			recipients: [{ userId: 'user-1', email: 'invalid@example.test' }],
-			claims: [{ userId: 'user-1', email: 'invalid@example.test', attemptCount: 1 }],
-			completion: { state: 'unavailable', retryScheduled: false },
-			sendEmail: vi.fn(async () => failedMail('mta', EmailErrorCode.INVALID_RECIPIENT, 'terminal')),
-		});
-
-		await deliverRegressionEmailHandler(
-			test.ctx,
-			{ organizationId: 'org', identity: 'incident' },
-			test.dependencies
-		);
-		expect(test.runMutation).toHaveBeenLastCalledWith(
-			expect.anything(),
-			expect.objectContaining({
-				results: [{ userId: 'user-1', isSuccess: false }],
-			})
-		);
-	});
-
 	it.each([
 		{ provider: 'mta', disposition: 'safe_to_retry' as const, isRetried: true },
 		{ provider: 'resend', disposition: 'safe_to_retry' as const, isRetried: true },

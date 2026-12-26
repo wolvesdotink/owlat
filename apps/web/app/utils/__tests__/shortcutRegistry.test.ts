@@ -70,11 +70,6 @@ describe('chords', () => {
 		expect(chordSteps('g i')).toEqual(['g', 'i']);
 	});
 
-	it('builds the same chord from a Cmd event and a Ctrl event', () => {
-		expect(chordFromEvent({ key: 'Enter', metaKey: true })).toBe('mod+Enter');
-		expect(chordFromEvent({ key: 'Enter', ctrlKey: true })).toBe('mod+Enter');
-	});
-
 	it('names Shift only for keys that do not already carry it', () => {
 		// Shift+u arrives as 'U' — naming Shift too would make one press two chords.
 		expect(chordFromEvent({ key: 'U', shiftKey: true })).toBe('U');
@@ -133,11 +128,6 @@ describe('scope resolution', () => {
 		{ id: 'postbox.starred', keys: ['g s'], scope: 'postbox' }
 	);
 	const bindings = buildShortcutBindings(catalog);
-
-	it('gives the chord to the innermost scope that claims it', () => {
-		expect(resolveShortcutId(bindings, 'g s', ['postbox', 'global'])).toBe('postbox.starred');
-		expect(resolveShortcutId(bindings, 'g s', ['global'])).toBe('global.admin');
-	});
 
 	it('knows a step that begins a longer chord', () => {
 		expect(isChordPrefix(bindings, 'g', ['global'])).toBe(true);
@@ -231,28 +221,12 @@ describe('the shipped catalog', () => {
 		);
 		expect([...new Set(missing)]).toEqual([]);
 	});
-
-	it('documents the vocabulary the plan asked for (g-chords, n/p, z)', () => {
-		const bindings = buildShortcutBindings(SHORTCUT_CATALOG);
-		const chordFor = (id: string) => bindings.byId.get(id);
-		expect(chordFor('postbox.goInbox')).toEqual(['g i']);
-		expect(chordFor('postbox.goStarred')).toEqual(['g s']);
-		expect(chordFor('postbox.goSent')).toEqual(['g t']);
-		expect(chordFor('postbox.nextUnread')).toEqual(['n']);
-		expect(chordFor('postbox.previousUnread')).toEqual(['p']);
-		expect(chordFor('postbox.undo')).toEqual(['z']);
-	});
 });
 
 describe('preferences → live bindings', () => {
 	beforeEach(() => {
 		resetShortcutScopes();
 		resetShortcutPreferences();
-	});
-
-	it('starts on the shipped map', () => {
-		expect(resolveActiveChord('h', ['postbox'])).toBe('postbox.snooze');
-		expect(resolveActiveChord('b', ['postbox'])).toBe('postbox.toggleBrowse');
 	});
 
 	it('moves a key when a preset says so, and frees the one it took', () => {

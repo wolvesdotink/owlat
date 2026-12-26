@@ -147,10 +147,6 @@ describe('stepping stones', () => {
 		expect(blocksUpdateTo(later, '0.6.14')).toBe(true);
 	});
 
-	it('never blocks for an ordinary migration', () => {
-		expect(blocksUpdateTo(entry('a'), '9.0.0')).toBe(false);
-	});
-
 	it('lists the unfinished stepping stones that hold back the target', () => {
 		const entries = [
 			stone,

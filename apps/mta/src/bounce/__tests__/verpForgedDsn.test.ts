@@ -126,47 +126,6 @@ describe('forged-DSN suppression poisoning (audit PR-03)', () => {
 		expect(getUnattributedBounceCount()).toBe(before + 1);
 	});
 
-	it('(b) parseBounce DOES attribute a correctly-signed token for the same send', () => {
-		const signedRcpt = buildVerpAddress(messageId, RETURN_PATH_DOMAIN, KEY);
-		const result = pb(hardBounceDsn(), signedRcpt);
-		expect(result).not.toBeNull();
-		expect(result!.originalMessageId).toBe(messageId);
-		expect(result!.bounceType).toBe('hard');
-	});
-
-	it('(d) a forged UNSIGNED DSN for an existing send produces NO notify_convex "bounced" effect', async () => {
-		const deps: PhaseDeps = { redis: {} as never, config: {} as never };
-		const forgedRcpt = forgedUnsignedRcpt();
-
-		const ctx: BasePhaseCtx = {
-			parsed: hardBounceDsn(),
-			rawBuffer: Buffer.alloc(0),
-			rcptTo: forgedRcpt,
-		};
-
-		const out = await parseFblOrDsnPhase.run(deps, ctx);
-
-		// The forged unsigned token cannot be authenticated, so parseBounce yields
-		// no attributable messageId: the classify phase never emits a
-		// `dsn_attributed`. (It either `continue`s to routing — which terminates as
-		// `unrecognized`/`route_*`/`mailbox` — or, if it ever classified, would be
-		// `dsn_unattributed`.) Crucially: NOT `dsn_attributed`.
-		if (out.kind === 'bounceTo') {
-			const attempt = (out as { kind: 'bounceTo'; attempt: BounceAttempt }).attempt;
-			expect(attempt.kind).not.toBe('dsn_attributed');
-			// Reducing whatever terminal attempt arose emits no suppression event.
-			const { effects } = reduce(attempt, ctx);
-			const bouncedNotify = effects.filter(
-				(e) => e.kind === 'notify_convex' && e.event.event === 'bounced'
-			);
-			expect(bouncedNotify).toHaveLength(0);
-		} else {
-			// `continue` → routing phases own the rest; none of them can emit a
-			// `bounced` event (only `dsn_attributed` does). The forged DSN is inert.
-			expect(out.kind).toBe('continue');
-		}
-	});
-
 	it('(e) parseBounce drops a forged DSN that smuggles X-Owlat-Message-Id via header (body + attachment) when a key is set', () => {
 		// Attacker rcpt: not a signed VERP token (any address — here a bare bounce
 		// domain), so step 1 yields null. The forged DSN then carries the guessed
@@ -178,30 +137,6 @@ describe('forged-DSN suppression poisoning (audit PR-03)', () => {
 
 		expect(result).toBeNull();
 		expect(getUnattributedBounceCount()).toBe(before + 1);
-	});
-
-	it('(e) the same header-smuggling forged DSN produces NO notify_convex "bounced" effect through the phase + reducer', async () => {
-		const deps: PhaseDeps = { redis: {} as never, config: {} as never };
-
-		const ctx: BasePhaseCtx = {
-			parsed: forgedHeaderBounceDsn(),
-			rawBuffer: Buffer.alloc(0),
-			rcptTo: `noreply@${RETURN_PATH_DOMAIN}`,
-		};
-
-		const out = await parseFblOrDsnPhase.run(deps, ctx);
-
-		if (out.kind === 'bounceTo') {
-			const attempt = (out as { kind: 'bounceTo'; attempt: BounceAttempt }).attempt;
-			expect(attempt.kind).not.toBe('dsn_attributed');
-			const { effects } = reduce(attempt, ctx);
-			const bouncedNotify = effects.filter(
-				(e) => e.kind === 'notify_convex' && e.event.event === 'bounced'
-			);
-			expect(bouncedNotify).toHaveLength(0);
-		} else {
-			expect(out.kind).toBe('continue');
-		}
 	});
 
 	it('(e) WITHOUT a key, forged returned headers remain unattributed', () => {

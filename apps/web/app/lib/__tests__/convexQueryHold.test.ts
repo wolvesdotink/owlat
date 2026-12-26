@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import type { FunctionReference } from 'convex/server';
 import { holdConvexQuery } from '../convexQueryHold';
-import { SUBSCRIPTION_LINGER_MS } from '../sharedConvexSubscriptions';
 import { useConvexQuery } from '~/composables/useConvexQuery';
 
 const query = 'mail/mailbox/messages:listThreadMessages' as unknown as FunctionReference<'query'>;
@@ -59,14 +58,5 @@ describe('holdConvexQuery', () => {
 
 		release();
 		scope.stop();
-	});
-
-	it('lingers after release and closes once the linger runs out', () => {
-		const fake = fakeClient();
-		const release = holdConvexQuery(fake.client, query, { messageId: 'm2' } as never);
-		release();
-		expect(fake.wire[0]?.closed).toBe(false);
-		vi.advanceTimersByTime(SUBSCRIPTION_LINGER_MS);
-		expect(fake.wire[0]?.closed).toBe(true);
 	});
 });

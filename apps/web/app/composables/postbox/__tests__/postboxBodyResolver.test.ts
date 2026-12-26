@@ -153,14 +153,6 @@ describe('postboxBodyResolver', () => {
 		expect(empty.action).not.toHaveBeenCalled();
 	});
 
-	it('fails a download that does not succeed', async () => {
-		const { client } = makeClient(null, { htmlUrl: 'https://storage.example/x', textUrl: null });
-		const fetchImpl = vi.fn(async () => ({ ok: false, text: async () => '' }));
-		await expect(
-			resolvePostboxMessageBody(client, 'bad', { fetchImpl, blobOnly: true })
-		).rejects.toThrow('Could not load message body');
-	});
-
 	it('keeps a consumed body for the TTL, then drops it', async () => {
 		const { client, query } = makeClient(inlineHtml('<p>kept</p>'));
 

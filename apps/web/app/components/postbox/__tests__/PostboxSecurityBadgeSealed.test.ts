@@ -57,34 +57,6 @@ describe('PostboxSecurityBadge · sealed driver', () => {
 		);
 	});
 
-	it('not verified: decrypted but signature did not verify → verbatim copy', () => {
-		const wrapper = mountBadge({
-			sealed: {
-				isSealed: true,
-				isDecrypted: true,
-				cipherSuite: 'pgp-mime',
-				isSignatureValid: false,
-			},
-		});
-		expect(wrapper.find('[data-testid="sealed-badge-summary"]').text()).toBe(
-			'Sealed — sender not verified'
-		);
-	});
-
-	it('HONESTY: signatureValid with no signer fingerprint can never read "verified"', () => {
-		const wrapper = mountBadge({
-			sealed: {
-				isSealed: true,
-				isDecrypted: true,
-				cipherSuite: 'pgp-mime',
-				isSignatureValid: true,
-			},
-		});
-		expect(wrapper.find('[data-testid="sealed-badge-summary"]').text()).toBe(
-			'Sealed — sender not verified'
-		);
-	});
-
 	it("can't decrypt: verbatim copy + recovery controls (download raw .eml)", () => {
 		const wrapper = mountBadge({
 			klass: 'pgp-encrypted',

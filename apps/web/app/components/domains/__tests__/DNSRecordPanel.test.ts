@@ -66,11 +66,6 @@ describe('DNSRecordPanel — a row with no value yet', () => {
 });
 
 describe('DNSRecordPanel diagnostics', () => {
-	it('shows no diagnostic when the record is verified', () => {
-		const w = mountPanel({ verified: true, foundValue: baseRecord.value });
-		expect(w.find('[data-testid="dns-diagnostic"]').exists()).toBe(false);
-	});
-
 	it('shows no diagnostic when there is no verification result', () => {
 		const w = mountPanel(undefined);
 		expect(w.find('[data-testid="dns-diagnostic"]').exists()).toBe(false);

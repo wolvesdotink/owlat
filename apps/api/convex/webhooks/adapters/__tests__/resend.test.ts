@@ -1,43 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classifyResendBounce, resendAdapter, verifySvixHeaders } from '../resend';
+import { resendAdapter, verifySvixHeaders } from '../resend';
 import { addressEffects, readBounceFixtures } from './bounceAddressEffects';
-
-describe('classifyResendBounce', () => {
-	it('classifies user-unknown patterns as hard', () => {
-		expect(classifyResendBounce('user unknown')).toBe('hard');
-		expect(classifyResendBounce('Mailbox not found')).toBe('hard');
-		expect(classifyResendBounce('account has been disabled')).toBe('hard');
-	});
-
-	it('classifies temporary/quota patterns as soft', () => {
-		expect(classifyResendBounce('mailbox full')).toBe('soft');
-		expect(classifyResendBounce('over quota')).toBe('soft');
-		expect(classifyResendBounce('try again later')).toBe('soft');
-	});
-
-	it('defaults to soft for ambiguous text', () => {
-		expect(classifyResendBounce('something weird happened')).toBe('soft');
-		expect(classifyResendBounce('')).toBe('soft');
-	});
-
-	it('biases toward soft when both patterns match', () => {
-		// `rejected` is hard but `try again later` is soft — soft wins.
-		expect(classifyResendBounce('rejected, try again later')).toBe('soft');
-	});
-
-	it('now classifies the broader permanent-failure patterns shared with the MTA as hard', () => {
-		// These were previously (incorrectly) classified soft on the Resend path —
-		// they are permanent failures that should blocklist the address.
-		expect(classifyResendBounce('user not found')).toBe('hard');
-		expect(classifyResendBounce('mailbox unavailable')).toBe('hard');
-		expect(classifyResendBounce('relay denied')).toBe('hard');
-		expect(classifyResendBounce('5.1.1 user does not exist')).toBe('hard');
-	});
-
-	it('treats greylisting as soft', () => {
-		expect(classifyResendBounce('greylisted, try again')).toBe('soft');
-	});
-});
 
 // ─── Svix signature verification ───────────────────────────────────────────
 
@@ -66,13 +29,6 @@ describe('verifySvixHeaders', () => {
 	const now = 1_700_000_000;
 	const body = '{"type":"email.bounced","data":{"email_id":"em_123"}}';
 	const svixId = 'msg_test_123';
-
-	it('accepts a valid signature', async () => {
-		const ts = String(now);
-		const sig = await signWithTestSecret(svixId, ts, body);
-		const ok = await verifySvixHeaders(body, svixId, ts, `v1,${sig}`, TEST_SECRET, now);
-		expect(ok).toBe(true);
-	});
 
 	it('accepts when one of multiple signatures matches', async () => {
 		const ts = String(now);

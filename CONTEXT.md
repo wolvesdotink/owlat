@@ -1298,9 +1298,17 @@ _Avoid_: Campaign state (vague), Send status (overloaded with
 A Campaign in `sending` that holds its remaining mail, because a person
 paused it or because its own complaints or refused addresses crossed a
 line. Not a **Campaign status**: the Campaign stays `sending` until a
-person resumes it or the hold runs out.
+person resumes it, cancels the rest, or the hold runs out.
 _Avoid_: Suspension (the whole instance's sending), Hold alone (also what
 a suspension or an open breaker does).
+
+**Cancelled rest**:
+The recipients of a paused Campaign who never get its mail because a person
+cancelled what was left. Final. The Campaign ends as `sent`, to fewer
+people than its audience, and those recipients count as neither failed nor
+bounced.
+_Avoid_: Cancelled campaign (the **Campaign status** of one that never
+started), Failed sends (nothing went wrong).
 
 **Campaign lifecycle (module)**:
 The module at `convex/campaigns/lifecycle.ts` that owns transitions of
@@ -2526,11 +2534,12 @@ own `Id<'mailMessages'>`, not by SendRef.
 
 **Send status**:
 The current state of a Send:
-`queued | sent | failed | delivered | opened | clicked | bounced | complained`.
+`queued | sent | failed | cancelled | delivered | opened | clicked | bounced | complained`.
 Legal edges:
 
 - `queued → sent` (worker accepted by provider)
 - `queued → failed` (worker errored; `errorCode` records why)
+- `queued → cancelled` (campaign Sends only: withdrawn with a **Cancelled rest**)
 - `sent → delivered` (provider webhook confirms acceptance)
 - `sent → bounced` / `delivered → bounced` (async hard or soft bounce)
 - `delivered → opened` (open pixel; subsequent opens increment `openCount`
@@ -2542,7 +2551,7 @@ Legal edges:
   re-stamped with `bounceType: 'hard'`) and `bounced(soft) → complained`
   (a soft-bounced address later complains)
 
-`complained` is terminal. `bounced` is terminal ONLY when the recorded bounce
+`complained` and `cancelled` are terminal. `bounced` is terminal ONLY when the recorded bounce
 is HARD (`bounceType: 'hard'`) — a permanent failure. A SOFT bounce (RFC 3463
 4.x.x transient, e.g. 5.2.2 mailbox-full) also lands in `bounced` but is
 NON-terminal: the same Send may later harden (`bounced(soft) → bounced(hard)`,

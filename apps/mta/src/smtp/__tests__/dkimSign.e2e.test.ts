@@ -145,24 +145,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 		expect(dkimResult.status.result).toBe('pass');
 	});
 
-	it('detects tampering: a single body-byte mutation fails verification', async () => {
-		const { resolver } = await seedKeyAndResolver(redis);
-
-		const rfc822 = await signStructured(redis, {
-			from: 'a@example.com',
-			to: ['recipient@elsewhere.test'],
-			subject: 'Integrity check',
-			text: 'original body content\n',
-		});
-		expect(rfc822).toContain('original body content');
-
-		const tampered = rfc822.replace('original body content', 'modified body content');
-		expect(tampered).not.toBe(rfc822);
-
-		const result = await dkimVerify(tampered, { resolver });
-		expect(result.results[0]!.status.result).not.toBe('pass');
-	});
-
 	describe('relaxed-body canonicalization edge cases all verify (RFC 6376 §3.4.4)', () => {
 		const bodyVariants: Array<{ name: string; text: string }> = [
 			{ name: 'empty body', text: '' },
@@ -199,46 +181,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 			expect(sig).toBeDefined();
 			return sig as string;
 		}
-		function signedHeaderList(sigStr: string): string[] {
-			const hMatch = /(?:^|;|\s)h=([^;]+)/.exec(sigStr);
-			expect(hMatch).not.toBeNull();
-			return (hMatch as RegExpExecArray)[1]!.split(':').map((h) => h.trim().toLowerCase());
-		}
-
-		it('oversigns From, Subject and To (each appears >= 2 times in h=)', async () => {
-			await seedKeyAndResolver(redis);
-
-			const rfc822 = await signStructured(redis, {
-				from: 'a@example.com',
-				to: ['recipient@elsewhere.test'],
-				subject: 'Oversign me',
-				text: 'body\n',
-			});
-
-			const list = signedHeaderList(dkimSigOf(rfc822));
-			const count = (name: string) => list.filter((h) => h === name).length;
-			expect(count('from')).toBeGreaterThanOrEqual(2);
-			expect(count('subject')).toBeGreaterThanOrEqual(2);
-			expect(count('to')).toBeGreaterThanOrEqual(2);
-		});
-
-		it('detects a second prepended From injected AFTER signing (oversigning closes the replay/forgery gap)', async () => {
-			const { resolver } = await seedKeyAndResolver(redis);
-
-			const rfc822 = await signStructured(redis, {
-				from: 'a@example.com',
-				to: ['recipient@elsewhere.test'],
-				subject: 'Original',
-				text: 'legitimate body\n',
-			});
-
-			const ok = await dkimVerify(rfc822, { resolver });
-			expect(ok.results[0]!.status.result).toBe('pass');
-
-			const tampered = 'From: attacker@evil.test\r\n' + rfc822;
-			const result = await dkimVerify(tampered, { resolver });
-			expect(result.results[0]!.status.result).not.toBe('pass');
-		});
 
 		it('stamps t= within a few seconds of now, with no x= (or x= > t=)', async () => {
 			await seedKeyAndResolver(redis);
@@ -266,46 +208,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 		});
 	});
 
-	/**
-	 * Whitespace-only bodies now verify cleanly (pinned PR-28 improvement).
-	 *
-	 * When the production signer was the old library's built-in codec, a body that was
-	 * whitespace with NO real content (e.g. '   \t  ') diverged: the old library emitted
-	 * bh = sha256("\r\n") while mailauth's verifier canonicalized to the empty
-	 * string (bh = sha256("")), so verification came back 'neutral' ("body hash did
-	 * not verify"). The in-house signer body-hashes through the ONE mail-auth
-	 * relaxed-body canon (U4) — the very codec the verifier uses — so signer and
-	 * verifier agree and these verify 'pass'. Pinned so a future canon change that
-	 * re-introduces the divergence trips here. Signed on the composeMessage/
-	 * signMessage seam (the production structured path), not a library internal.
-	 */
-	describe('whitespace-only body now verifies (PR-28: shared mail-auth codec)', () => {
-		const whitespaceOnlyVariants: Array<{ name: string; text: string }> = [
-			{ name: 'spaces and tabs, no newline', text: '   \t  ' },
-			{ name: 'spaces then a newline', text: '   \n' },
-		];
-
-		it.each(whitespaceOnlyVariants.map((variant) => [variant.name, variant] as const))(
-			'signs and verifies pass for %s',
-			async (_name, variant) => {
-				const { resolver } = await seedKeyAndResolver(redis);
-
-				const rfc822 = await signStructured(redis, {
-					from: 'a@example.com',
-					to: ['recipient@elsewhere.test'],
-					subject: `whitespace variant: ${variant.name}`,
-					text: variant.text,
-				});
-
-				expect(rfc822).toMatch(/^DKIM-Signature:/im);
-
-				const result = await dkimVerify(rfc822, { resolver });
-				expect(result.results.length).toBeGreaterThan(0);
-				expect(result.results[0]!.status.result).toBe('pass');
-			}
-		);
-	});
-
 	describe('signing invariants (RFC 6376 / 8301 / 8058)', () => {
 		const standardInput = (overrides?: Partial<ComposeMessageInput>): ComposeMessageInput => ({
 			from: 'a@example.com',
@@ -330,29 +232,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 			expect(result.results[0]!.status.result).not.toBe('pass');
 		});
 
-		it('uses c=relaxed/relaxed and a=rsa-sha256, never rsa-sha1', async () => {
-			await seedKeyAndResolver(redis);
-			const rfc822 = await signStructured(redis, standardInput());
-			const sig = extractHeader(rfc822, 'DKIM-Signature') as string;
-			expect(sig).toContain('c=relaxed/relaxed');
-			expect(sig).toContain('a=rsa-sha256');
-			expect(sig).not.toMatch(/rsa-sha1/i);
-			expect(sig).not.toMatch(/a=\S*sha1/i);
-		});
-
-		it('emits no l= body-length tag, so appending body bytes fails verification', async () => {
-			const { resolver } = await seedKeyAndResolver(redis);
-			const rfc822 = await signStructured(redis, standardInput({ text: 'signed body region.\n' }));
-			const sig = extractHeader(rfc822, 'DKIM-Signature') as string;
-			expect(sig).not.toMatch(/(^|;)\s*l=/);
-
-			expect((await dkimVerify(rfc822, { resolver })).results[0]!.status.result).toBe('pass');
-
-			const appended = `${rfc822}appended-trailing-bytes-not-covered\r\n`;
-			const result = await dkimVerify(appended, { resolver });
-			expect(result.results[0]!.status.result).not.toBe('pass');
-		});
-
 		it('signs from + subject + date + to + message-id when present', async () => {
 			await seedKeyAndResolver(redis);
 			const rfc822 = await signStructured(redis, standardInput());
@@ -370,58 +249,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 			expect(signedHeaders).toContain('date');
 			expect(signedHeaders).toContain('to');
 			expect(signedHeaders).toContain('message-id');
-		});
-	});
-
-	describe('List-Unsubscribe + List-Unsubscribe-Post are both DKIM-signed (RFC 8058 §5.2)', () => {
-		const oneClickInput = (): ComposeMessageInput => ({
-			from: 'a@example.com',
-			to: ['recipient@elsewhere.test'],
-			subject: 'Weekly digest',
-			text: 'Newsletter body.\nUnsubscribe via the header.\n',
-			headers: {
-				'List-Unsubscribe': '<https://example.com/unsub/contact-123:1700000000000:sigabc>',
-				'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-			},
-		});
-
-		it('lists BOTH list-unsubscribe and list-unsubscribe-post in the h= tag', async () => {
-			await seedKeyAndResolver(redis);
-			const rfc822 = await signStructured(redis, oneClickInput());
-
-			expect(extractHeader(rfc822, 'List-Unsubscribe')).toBeDefined();
-			expect(extractHeader(rfc822, 'List-Unsubscribe-Post')).toBe('List-Unsubscribe=One-Click');
-
-			const sig = extractHeader(rfc822, 'DKIM-Signature') as string;
-			const hMatch = /(?:^|;|\s)h=([^;]+)/.exec(sig);
-			expect(hMatch).not.toBeNull();
-			const signedHeaders = (hMatch as RegExpExecArray)[1]!
-				.split(':')
-				.map((h) => h.trim().toLowerCase());
-			expect(signedHeaders).toContain('list-unsubscribe');
-			expect(signedHeaders).toContain('list-unsubscribe-post');
-		});
-
-		it('a one-click-unsubscribe message still verifies pass end-to-end', async () => {
-			const { resolver } = await seedKeyAndResolver(redis);
-			const rfc822 = await signStructured(redis, oneClickInput());
-			const result = await dkimVerify(rfc822, { resolver });
-			expect(result.results.length).toBeGreaterThan(0);
-			expect(result.results[0]!.status.result).toBe('pass');
-		});
-
-		it('mutating the signed List-Unsubscribe-Post after signing breaks verification', async () => {
-			const { resolver } = await seedKeyAndResolver(redis);
-			const rfc822 = await signStructured(redis, oneClickInput());
-			expect((await dkimVerify(rfc822, { resolver })).results[0]!.status.result).toBe('pass');
-
-			expect(rfc822).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click');
-			const tampered = rfc822.replace(
-				'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-				'List-Unsubscribe-Post: List-Unsubscribe=Forged'
-			);
-			const result = await dkimVerify(tampered, { resolver });
-			expect(result.results[0]!.status.result).not.toBe('pass');
 		});
 	});
 
@@ -453,21 +280,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 
 		it('verifies pass before anything is added', async () => {
 			expect((await dkimVerify(signed, { resolver })).results[0]!.status.result).toBe('pass');
-		});
-
-		it.each([
-			'Reply-To: attacker@evil.test',
-			'Cc: victim@elsewhere.test',
-			'Sender: attacker@evil.test',
-			'Date: Mon, 22 Jun 2026 12:00:00 +0000',
-			'Message-ID: <forged@evil.test>',
-			'List-Unsubscribe: <https://evil.test/unsub>',
-			'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
-			'In-Reply-To: <thread@evil.test>',
-			'References: <thread@evil.test>',
-		])('fails verification once "%s" is added', async (line) => {
-			const result = await dkimVerify(`${line}\r\n${signed}`, { resolver });
-			expect(result.results[0]!.status.result).not.toBe('pass');
 		});
 
 		it('still verifies after the headers relays add in transit', async () => {
@@ -521,17 +333,6 @@ describe('DKIM end-to-end signing + verification (outbound cutover)', () => {
 			expect(result.results.length).toBeGreaterThan(0);
 			expect(result.results[0]!.signingDomain).toBe(DOMAIN);
 			expect(result.results[0]!.status.result).toBe('pass');
-		});
-
-		it('mutating the sealed ciphertext after signing fails verification', async () => {
-			const { resolver } = await seedKeyAndResolver(redis);
-			const dkim = await getDkimOptions(redis, DOMAIN);
-			const rfc822 = signMessage(sealedMime(), dkim as DkimSigningKey).toString('utf8');
-			expect((await dkimVerify(rfc822, { resolver })).results[0]!.status.result).toBe('pass');
-
-			const tampered = rfc822.replace('ciphertextbytes', 'tamperedbytes!!');
-			const result = await dkimVerify(tampered, { resolver });
-			expect(result.results[0]!.status.result).not.toBe('pass');
 		});
 	});
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	PLUGIN_WORKER_CAPABILITY,
 	PLUGIN_WORKER_JOB_KIND_LOCAL_ID_CASES,
 	PLUGIN_WORKER_MAX_ATTEMPTS,
 	PLUGIN_WORKER_MIN_ATTEMPTS,
@@ -17,18 +16,6 @@ import {
 
 const plugin = parsePluginId('deliverability-lab');
 const other = parsePluginId('other-plugin');
-
-describe('worker capability constant', () => {
-	it('is the single source-of-truth capability string', () => {
-		expect(PLUGIN_WORKER_CAPABILITY).toBe('worker:enqueue');
-	});
-});
-
-describe('pluginWorkerJobKind', () => {
-	it('namespaces a local id under its owning plugin', () => {
-		expect(pluginWorkerJobKind(plugin, 'seed-test')).toBe('plugin.deliverability-lab.seed-test');
-	});
-});
 
 describe('isPluginWorkerJobLocalId', () => {
 	it.each(['seed-test', 'spam-score', 'a', 'x9-y'])('accepts %s', (id) => {

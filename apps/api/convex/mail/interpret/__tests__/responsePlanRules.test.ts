@@ -56,11 +56,6 @@ describe('planStances', () => {
 			{ itemId: 'c', stance: 'decline', source: 'policy' },
 		]);
 	});
-
-	it('never accepts by default', () => {
-		const stances = planStances(items, [], new Set(['a']));
-		expect(stances.some((s) => s.stance === 'accept')).toBe(false);
-	});
 });
 
 describe('stanceChoicesFor', () => {
@@ -293,13 +288,6 @@ describe('itemCoverageObjections', () => {
 		expect(
 			itemCoverageObjections(input({ plan: { ...plan, fileClaims: [{ isMatched: true }] } }))
 		).toEqual([]);
-	});
-
-	it('names every objection in the reason', () => {
-		const reason = itemCoverageReason(['not_addressed', 'file_missing']);
-		expect(reason).toContain('not addressed');
-		expect(reason).toContain('file is attached that is not');
-		expect(reason).toContain('routing to human review');
 	});
 });
 

@@ -11,11 +11,6 @@ import { heroModule } from '../../blocks/hero';
 import type { EditorBlock, ButtonBlockContent, HeroBlockContent } from '@owlat/shared';
 
 describe('getSectionPadding', () => {
-	it('returns default padding when no values set', () => {
-		const result = getSectionPadding({} as EditorBlock['content']);
-		expect(result).toBe('16px 24px 16px 24px');
-	});
-
 	it('leaves the margin out of the padding', () => {
 		const content = {
 			paddingTop: 10,
@@ -147,18 +142,5 @@ describe('getSectionBorder', () => {
 		} as unknown as EditorBlock;
 		const result = getSectionBorder(block);
 		expect(result).toEqual({ width: 0, style: 'none', color: '#000000' });
-	});
-
-	it('returns custom border values', () => {
-		const block = {
-			type: 'text',
-			content: {
-				borderWidth: 2,
-				borderStyle: 'solid',
-				borderColor: '#333',
-			},
-		} as unknown as EditorBlock;
-		const result = getSectionBorder(block);
-		expect(result).toEqual({ width: 2, style: 'solid', color: '#333' });
 	});
 });

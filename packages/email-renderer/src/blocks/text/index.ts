@@ -14,6 +14,7 @@ import { transformHtmlLinks } from '../../helpers/linkTransform';
 import { extractLinks, longWordStyles, stripHtml, underlineHeading } from '../../helpers/text';
 import { renderAuthorHtml } from '../../helpers/authorHtml';
 import { escapeCss } from '../../sanitize';
+import { highlightInk } from '../../styles';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
 import { px } from '../../helpers/padding';
 import { styleAttr } from '../../helpers/inline-styles';
@@ -51,13 +52,15 @@ const baseStyles = (
 	content: TextBlockContent,
 	width: number,
 	includeMsoRule: boolean,
-	alignAllValues: boolean
+	alignAllValues: boolean,
+	ink: string
 ): string[] => {
 	const fontSize = px(content.fontSize, DEFAULT_FONT_SIZE);
 	const lineHeight = px(content.lineHeight, DEFAULT_LINE_HEIGHT);
 	const styles: string[] = [
 		`font-size:${fontSize}px`,
 		`color:${escapeCss(content.textColor)}`,
+		...(ink ? [ink] : []),
 		`line-height:${lineHeight}`,
 	];
 	if (includeMsoRule) styles.push('mso-line-height-rule:exactly');
@@ -122,21 +125,26 @@ const isHeading = (
 	content.blockType === 'h1' || content.blockType === 'h2' || content.blockType === 'h3';
 
 /** The text in an element of its own. */
-const renderElement = (content: TextBlockContent, width: number, alignAll: boolean): string => {
-	const styles = baseStyles(content, width, true, alignAll);
+const renderElement = (
+	content: TextBlockContent,
+	width: number,
+	alignAll: boolean,
+	ink: string
+): string => {
+	const styles = baseStyles(content, width, true, alignAll, ink);
 	const tag = isHeading(content) ? content.blockType : 'div';
 	if (tag !== 'div') styles.push('margin:0', 'padding:0');
 	return `<${tag}${textAttributes(content)}${styleAttr(styles)}>${content.html}</${tag}>`;
 };
 
-const renderInColumn = (content: TextBlockContent, width: number): string => {
+const renderInColumn = (content: TextBlockContent, width: number, ink: string): string => {
 	// A heading tag in the text would end the one around it, and with it the
 	// block's styles. Such a text has its own headings, so the cell carries the
 	// styles, and the bold the tag would bring.
 	if (isHeading(content) && !/<h[1-6]\b/i.test(content.html)) {
-		return wrapNestedItem(content, renderElement(content, width, true));
+		return wrapNestedItem(content, renderElement(content, width, true, ink));
 	}
-	const styles = baseStyles(content, width, false, true);
+	const styles = baseStyles(content, width, false, true, ink);
 	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
 	return wrapNestedItem(content, content.html, {
 		cellStyle: styles.join(';'),
@@ -191,9 +199,10 @@ export const textModule: BlockModule<'text'> = {
 		const transformed = ctx.linkTransform
 			? { ...sanitized, html: transformHtmlLinks(sanitized.html, 'text', block.id, ctx) }
 			: sanitized;
+		const ink = highlightInk(html, content.textColor, ctx);
 		return placement === 'root'
-			? renderElement(transformed, width, ctx.direction === 'rtl')
-			: renderInColumn(transformed, nestedItemContentWidth(content, width));
+			? renderElement(transformed, width, ctx.direction === 'rtl', ink)
+			: renderInColumn(transformed, nestedItemContentWidth(content, width), ink);
 	},
 
 	plaintext({ content }) {

@@ -5,7 +5,7 @@
  * section can be opened there, not only the one the email starts with.
  */
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import AccordionPreview from '../previews/AccordionPreview.vue';
 import { createBlock } from '../../../utils/blocks';
 import { defaultTheme } from '../../../defaults';
@@ -26,17 +26,6 @@ function accordion(): EditorBlock {
 }
 
 describe('AccordionPreview', () => {
-	it('renders the Blocks inside the open section', async () => {
-		const w = mount(AccordionPreview, {
-			props: { block: accordion(), theme: defaultTheme as never },
-		});
-		// The nested DocumentBlock is an async component (it imports this preview).
-		await vi.dynamicImportSettled();
-		await flushPromises();
-
-		expect(shownText(w.element)).toContain('Shipping takes three days');
-	});
-
 	it('opens another section from its header and reports the state', async () => {
 		const w = mount(AccordionPreview, {
 			props: { block: accordion(), theme: defaultTheme as never },

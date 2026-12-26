@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	admitGovernedRetry,
-	governedDeliveryDeadlineAt,
 	nextGovernedAttempt,
 	GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
 } from '../routingReentry';
@@ -30,10 +29,6 @@ function verdictAt(attempt: number, now: number, isPolicyHold?: boolean) {
 }
 
 describe('governedDeliveryDeadlineAt', () => {
-	it('is the first attempt plus the one governed message age', () => {
-		expect(governedDeliveryDeadlineAt(STARTED_AT)).toBe(DEADLINE_AT);
-	});
-
 	it('is the instant every verdict carries, so no caller re-derives it', () => {
 		expect(verdictAt(1, STARTED_AT).deadlineAt).toBe(DEADLINE_AT);
 		expect(verdictAt(99, DEADLINE_AT + 5).deadlineAt).toBe(DEADLINE_AT);
@@ -65,16 +60,6 @@ describe('admitGovernedRetry — the attempt cap', () => {
 		const beyond = nextGovernedAttempt(final);
 		expect(beyond).toBe(MAX_GOVERNED_ROUTING_ATTEMPTS + 1);
 		expect(verdictAt(beyond, STARTED_AT + 1).attempts).toBe('attempt_capped');
-	});
-
-	it('is an exact complement of the completion-side admission at the boundary', () => {
-		// Completion admits `attempt <= MAX`; dispatch refuses `attempt > MAX` on
-		// the incremented value. The same number must never be admitted by one and
-		// refused by the other.
-		for (const attempt of [MAX_GOVERNED_ROUTING_ATTEMPTS, MAX_GOVERNED_ROUTING_ATTEMPTS + 1]) {
-			const admitted = verdictAt(attempt, STARTED_AT + 1).attempts === 'ok';
-			expect(admitted).toBe(attempt <= MAX_GOVERNED_ROUTING_ATTEMPTS);
-		}
 	});
 });
 

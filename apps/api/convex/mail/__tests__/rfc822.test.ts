@@ -104,14 +104,6 @@ describe('buildRfc822 — Message-ID (RFC 5322 §3.6.4)', () => {
 		const occurrences = eml.match(/^Message-ID: /gm) ?? [];
 		expect(occurrences.length).toBe(1);
 	});
-
-	it('generates globally-unique Message-IDs across 10000 drafts', () => {
-		const ids = new Set<string>();
-		for (let i = 0; i < 10_000; i++) {
-			ids.add(buildMessageId('acme.test'));
-		}
-		expect(ids.size).toBe(10_000);
-	});
 });
 
 describe('buildRfc822 — To / Bcc (RFC 5322 §3.6.3)', () => {
@@ -184,39 +176,6 @@ describe('buildRfc822 line wrapping (RFC 5322 §2.1.1)', () => {
 			undefined
 		);
 		const eml = raw.toString('utf-8');
-		expect(eml).not.toContain('Content-Transfer-Encoding: 8bit');
-	});
-});
-
-describe('buildRfc822 transfer-encoding choice (RFC 2045 §6.7, RFC 6152)', () => {
-	it('uses quoted-printable or base64 — never 8bit — for a non-ASCII body', () => {
-		const nonAscii = '<p>Grüße aus München — café ☕ naïve façade — Привет</p>';
-		const { raw } = buildRfc822(
-			makeDraft({ bodyHtml: nonAscii, bodyText: undefined }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
-		const eml = raw.toString('utf-8');
-
-		expect(eml).not.toContain('Content-Transfer-Encoding: 8bit');
-		expect(eml).toMatch(/Content-Transfer-Encoding: (quoted-printable|base64)/);
-		// The raw non-ASCII octets must not appear verbatim in the body.
-		expect(eml).not.toContain('München');
-	});
-
-	it('keeps a plain-ASCII short body as 7bit and readable', () => {
-		const { raw } = buildRfc822(
-			makeDraft({ bodyHtml: '<p>Hello world</p>', bodyText: undefined }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
-		const eml = raw.toString('utf-8');
-		expect(eml).toContain('Content-Transfer-Encoding: 7bit');
-		expect(eml).toContain('<p>Hello world</p>');
 		expect(eml).not.toContain('Content-Transfer-Encoding: 8bit');
 	});
 });

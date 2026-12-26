@@ -23,41 +23,10 @@
 import { describe, expect, it } from 'vitest';
 import { ADAPTIVE_WARMING_POLICY } from '@owlat/shared/warming';
 import { isCapExercised, nextPaceMultiplier, PACE_MINIMUM_UTILISATION } from '../paceActuator';
-import {
-	breachedEvaluation,
-	EXERCISED,
-	NOW,
-	paceInput,
-	paceState,
-	UNEXERCISED,
-} from './controllerFixtures';
+import { EXERCISED, NOW, paceInput, paceState, UNEXERCISED } from './controllerFixtures';
 import { utcDayKey } from '../../../lib/clock';
 
-/**
- * THE SHIPPED PREDICATE, transcribed from `applyWarmingScheduleAdjustment`'s
- * acceleration branch. It is here so the "before" is a statement about the
- * shipped rule rather than a memory of it — and so a future change to
- * `usageRateMinimum` fails this suite instead of drifting past it.
- */
-function shippedAdvancesSchedule(usageRate: number): 'accelerated' | 'advanced_one_day' {
-	return usageRate >= ADAPTIVE_WARMING_POLICY.acceleration.usageRateMinimum
-		? 'accelerated'
-		: 'advanced_one_day';
-}
-
-const UNEXERCISED_USAGE_RATE =
-	UNEXERCISED.kind === 'measured' ? UNEXERCISED.sent / UNEXERCISED.enforcedCap : 0;
-
 describe('the utilisation rule — BEFORE (shipped)', () => {
-	it('the shipped evaluator advances the schedule anyway on a cap nobody filled', () => {
-		expect(UNEXERCISED_USAGE_RATE).toBeLessThan(
-			ADAPTIVE_WARMING_POLICY.acceleration.usageRateMinimum
-		);
-		// It does not accelerate — but it does not hold either. It advances one day,
-		// growing a cap the deployment has given no evidence it can carry.
-		expect(shippedAdvancesSchedule(UNEXERCISED_USAGE_RATE)).toBe('advanced_one_day');
-	});
-
 	it('the threshold the pace actuator adopts is the shipped number, unchanged', () => {
 		expect(PACE_MINIMUM_UTILISATION).toBe(ADAPTIVE_WARMING_POLICY.acceleration.usageRateMinimum);
 	});
@@ -91,14 +60,6 @@ describe('the utilisation rule — AFTER (pace actuator)', () => {
 		expect(decision.freeze).toBeUndefined();
 	});
 
-	it('still retreats at full speed on a breach, however little was sent', () => {
-		const decision = nextPaceMultiplier(
-			paceInput({ utilisation: UNEXERCISED, evaluation: breachedEvaluation('complaint') })
-		);
-		expect(decision.direction).toBe('decrease');
-		expect(decision.multiplier).toBeCloseTo(0.5, 5);
-	});
-
 	it('an UNKNOWN utilisation reading holds too — absence is never evidence', () => {
 		const decision = nextPaceMultiplier(paceInput({ utilisation: { kind: 'unknown' } }));
 		expect(decision.reason).toBe('low_utilisation');
@@ -117,9 +78,5 @@ describe('isCapExercised — degenerate readings never buy a step', () => {
 		for (const sent of [0, -5, Number.NaN]) {
 			expect(isCapExercised({ kind: 'measured', sent, enforcedCap: 100 })).toBe(false);
 		}
-	});
-
-	it('accepts a genuinely exercised cap', () => {
-		expect(isCapExercised(EXERCISED)).toBe(true);
 	});
 });

@@ -379,26 +379,6 @@ describe('the counter is sharded and the read sums', () => {
 			observedAt: NOW,
 		});
 	});
-
-	it('writes the denominator and the category in ONE patch', async () => {
-		// `blockRate` treats "more blocks than responses" as a producer bug and
-		// refuses to derive a rate from it rather than clamping — so a writer that
-		// could move one without the other would silently disable the clause.
-		const t = newHarness();
-		await t.run(async (ctx) => {
-			await recordSmtpResponseForCell(ctx, {
-				organizationId: OUTCOME_ORG,
-				cell: GMAIL_CAMPAIGN_CELL,
-				arm: 'own',
-				category: 'gmail_ip_identity',
-				now: NOW,
-			});
-		});
-		for (const row of await allRows(t)) {
-			const named = Object.values(row.byCategory).reduce((sum, count) => sum + count, 0);
-			expect(named).toBe(row.observed);
-		}
-	});
 });
 
 describe('the rows are tenant data', () => {

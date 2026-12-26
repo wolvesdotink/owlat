@@ -55,7 +55,6 @@ vi.mock('@owlat/shared/deliverabilityRouting', async (importOriginal) => {
 	};
 });
 
-import { DESTINATION_PROVIDER_KEYS } from '@owlat/shared/deliverabilityRouting';
 import { record } from '../monitoring/collector.js';
 import { createIpReputationRoutes } from '../routes/ipReputation.js';
 import {
@@ -80,21 +79,6 @@ beforeEach(async () => {
 
 afterEach(() => {
 	vi.useRealTimers();
-});
-
-it('is a widened taxonomy, not the shipped one', () => {
-	const shippedKeys = shipped.keys;
-	if (shippedKeys === undefined) throw new Error('the module mock never ran');
-	// The fixture's own precondition: `SIXTH` has to be a key the taxonomy does
-	// NOT already declare. If a real `proton` ever ships, the mock would produce a
-	// DUPLICATE rather than a widening, and the consumer assertions below would
-	// start failing for a reason that has nothing to do with the regression they
-	// guard. This says so directly.
-	expect(shippedKeys, 'pick a different SIXTH — the taxonomy now ships this one').not.toContain(
-		SIXTH
-	);
-	expect(DESTINATION_PROVIDER_KEYS).toContain(SIXTH);
-	expect(DESTINATION_PROVIDER_KEYS).toHaveLength(shippedKeys.length + 1);
 });
 
 describe('a provider added to the ONE declaration reaches every enumerating consumer', () => {

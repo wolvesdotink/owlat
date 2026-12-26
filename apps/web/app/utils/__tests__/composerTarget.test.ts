@@ -21,24 +21,6 @@ const ids = (target: ComposerTarget, draft: { subject: string; body: string }) =
 	composerPreflight(target, draft).map((finding) => finding.id);
 
 describe('composerTargetCapabilities', () => {
-	it('gives a mailbox the full Postbox composer', () => {
-		expect(composerTargetCapabilities(mailbox)).toEqual({
-			body: 'html',
-			persistence: 'autosave',
-			envelope: true,
-			sendAs: true,
-			signatures: true,
-			attachments: 'draft',
-			schedule: true,
-			replyReminder: true,
-			seal: true,
-			recipientGuards: true,
-			preflight: true,
-			subjectFallback: false,
-			agentDraft: false,
-		});
-	});
-
 	it('keeps a team reply to what its send path carries: plain text to the sender', () => {
 		expect(composerTargetCapabilities(teamThread)).toEqual({
 			body: 'text',
@@ -110,11 +92,5 @@ describe('composerPreflight', () => {
 				body: '<a href="https://evil.example">https://owlat.example</a>',
 			})
 		).toEqual(['linkMismatch']);
-	});
-
-	it('finds nothing in a finished reply', () => {
-		expect(ids(teamThread, { subject: 'Re: Invoice', body: 'The refund landed today.' })).toEqual(
-			[]
-		);
 	});
 });

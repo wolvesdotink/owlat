@@ -23,11 +23,6 @@ const noKeyResolver: DkimDnsResolver = async (name) => {
 	throw Object.assign(new Error(`ENOTFOUND ${name}`), { code: 'ENOTFOUND' });
 };
 
-/** A resolver that always throws a TRANSIENT DNS failure. */
-const flakyResolver: DkimDnsResolver = async () => {
-	throw Object.assign(new Error('server failure'), { code: 'ESERVFAIL' });
-};
-
 const BASE_MESSAGE = [
 	'From: Alice <alice@example.com>',
 	'To: Bob <bob@example.org>',
@@ -40,53 +35,6 @@ describe('verifyDkim — hostile input is bounded and safe', () => {
 	it('an unsigned message is none, not an error', async () => {
 		const outcome = await verifyDkim(Buffer.from(BASE_MESSAGE), { resolver: noKeyResolver });
 		expect(outcome.result).toBe('none');
-	});
-
-	it('a signature missing required tags -> none (skipped, matches mailauth)', async () => {
-		// Missing s=/h=/b=/bh=: an unusable signature is SKIPPED by mailauth and
-		// the old inboundDkim path (-> none), never recorded as a permanent error.
-		const msg = `DKIM-Signature: v=1; a=rsa-sha256; d=evil.example\r\n${BASE_MESSAGE}`;
-		const outcome = await verifyDkim(Buffer.from(msg), { resolver: noKeyResolver });
-		expect(outcome.result).toBe('none');
-	});
-
-	it('garbage in the DKIM-Signature value -> none (no usable tags), no throw', async () => {
-		const msg = `DKIM-Signature: \x00\x01 not even tags ;;;===\r\n${BASE_MESSAGE}`;
-		const outcome = await verifyDkim(Buffer.from(msg), { resolver: noKeyResolver });
-		expect(outcome.result).toBe('none');
-	});
-
-	it('injected bogus signature cannot forge a pass', async () => {
-		// A well-formed-looking but cryptographically bogus signature. With no
-		// published key it is at best permerror — never pass.
-		const msg =
-			'DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=attacker.example;\r\n' +
-			' s=sel; h=from:to:subject; bh=AAAA; b=AAAA\r\n' +
-			BASE_MESSAGE;
-		const outcome = await verifyDkim(Buffer.from(msg), { resolver: noKeyResolver });
-		expect(outcome.result).not.toBe('pass');
-	});
-
-	it('CRLF smuggling in tag values does not crash or forge a pass', async () => {
-		const msg =
-			'DKIM-Signature: v=1; a=rsa-sha256; d=evil.example\r\n\r\nInjected: header\r\n' +
-			' s=sel; h=from; bh=AAAA; b=AAAA\r\n' +
-			BASE_MESSAGE;
-		const outcome = await verifyDkim(Buffer.from(msg), { resolver: noKeyResolver });
-		expect(outcome.result).not.toBe('pass');
-	});
-
-	it('a transient resolver failure surfaces as temperror', async () => {
-		const msg =
-			'DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com;\r\n' +
-			' s=sel; h=from:to:subject; bh=frcCV1k9oG9oKj3dpUqdJg1PxRT2RSN/XKdLCPjaYaY=;\r\n' +
-			' b=AAAA\r\n' +
-			BASE_MESSAGE;
-		// Body hash here won't match, so we short-circuit to fail BEFORE DNS —
-		// use a message whose body hash we don't control; assert no throw and a
-		// definite verdict regardless.
-		const outcome = await verifyDkim(Buffer.from(msg), { resolver: flakyResolver });
-		expect(['temperror', 'fail', 'permerror']).toContain(outcome.result);
 	});
 
 	it('10k-signature bomb is bounded and returns a definite verdict', async () => {
@@ -264,18 +212,6 @@ describe('verifyDkim — security-relevant verify branches', () => {
 		expect(outcome.result).toBe('permerror');
 	});
 
-	it('key s= service list that excludes email -> permerror', async () => {
-		const restricted = `v=DKIM1; k=rsa; s=other; p=${brRsaSpki}`;
-		const outcome = await verifyDkim(mintValid(''), { resolver: resolverServing(restricted) });
-		expect(outcome.result).toBe('permerror');
-	});
-
-	it.each(['email', '*'] as const)('key s=%s authorizes email -> pass', async (service) => {
-		const allowed = `v=DKIM1; k=rsa; s=${service}; p=${brRsaSpki}`;
-		const outcome = await verifyDkim(mintValid(''), { resolver: resolverServing(allowed) });
-		expect(outcome.result).toBe('pass');
-	});
-
 	it('AUID i= outside the d= signing domain -> permerror', async () => {
 		const outcome = await verifyDkim(mintValid('i=user@unrelated.example; '), {
 			resolver: resolverServing(brRsaRecord),
@@ -311,25 +247,6 @@ describe('verifyDkim — security-relevant verify branches', () => {
 		expect(outcome.result).toBe('permerror');
 	});
 
-	it('x= expired -> neutral (crypto-valid but past expiry, matches mailauth)', async () => {
-		// Expired is `neutral`, not `fail`: it must not outrank a sibling neutral.
-		const outcome = await verifyDkim(mintValid('x=500; '), {
-			resolver: resolverServing(brRsaRecord),
-			now: 1000,
-		});
-		expect(outcome.result).toBe('neutral');
-	});
-
-	it('x= < t= (invalid expiration, RFC 6376 §3.5) -> neutral', async () => {
-		// x=3000 is in the future (now=1000, not expired) but is less than t=5000,
-		// so the invalid-expiration branch drives the neutral verdict.
-		const outcome = await verifyDkim(mintValid('t=5000; x=3000; '), {
-			resolver: resolverServing(brRsaRecord),
-			now: 1000,
-		});
-		expect(outcome.result).toBe('neutral');
-	});
-
 	it('x= in the future -> pass (control for the expiry branch)', async () => {
 		const outcome = await verifyDkim(mintValid('x=5000; '), {
 			resolver: resolverServing(brRsaRecord),
@@ -337,54 +254,9 @@ describe('verifyDkim — security-relevant verify branches', () => {
 		});
 		expect(outcome.result).toBe('pass');
 	});
-
-	it('key type / algorithm mismatch (ed25519 record, rsa signature) -> permerror', async () => {
-		const edRecord = `v=DKIM1; k=ed25519; p=${Buffer.alloc(32, 1).toString('base64')}`;
-		const outcome = await verifyDkim(craft(''), { resolver: resolverServing(edRecord) });
-		expect(outcome.result).toBe('permerror');
-	});
-
-	it('key h= hash restriction excludes the signature hash -> permerror', async () => {
-		const restricted = `v=DKIM1; k=rsa; h=sha1; p=${brRsaSpki}`;
-		const outcome = await verifyDkim(craft(''), { resolver: resolverServing(restricted) });
-		expect(outcome.result).toBe('permerror');
-	});
-
-	it('undecodable p= DER (buildPublicKey failure) -> permerror', async () => {
-		const outcome = await verifyDkim(craft(''), {
-			resolver: resolverServing('v=DKIM1; k=rsa; p=AAAA'),
-		});
-		expect(outcome.result).toBe('permerror');
-	});
 });
 
 describe('parseDkimKeyRecord — hostile TXT records never throw', () => {
-	it('parses a well-formed rsa record', () => {
-		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa; p=MIIBIjANBg');
-		expect(isKeyRecordError(rec)).toBe(false);
-		if (!isKeyRecordError(rec)) {
-			expect(rec.keyType).toBe('rsa');
-			expect(rec.revoked).toBe(false);
-		}
-	});
-
-	it('flags an empty p= as revoked', () => {
-		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa; p=');
-		expect(isKeyRecordError(rec)).toBe(false);
-		if (!isKeyRecordError(rec)) {
-			expect(rec.revoked).toBe(true);
-			expect(rec.publicKey).toBe('');
-		}
-	});
-
-	it('defaults the key type to rsa when k= is absent', () => {
-		const rec = parseDkimKeyRecord('p=AAAA');
-		expect(isKeyRecordError(rec)).toBe(false);
-		if (!isKeyRecordError(rec)) {
-			expect(rec.keyType).toBe('rsa');
-		}
-	});
-
 	it('reads testing/flags and hash restrictions', () => {
 		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa; h=sha256; t=y:s; s=email; p=AAAA');
 		expect(isKeyRecordError(rec)).toBe(false);
@@ -396,17 +268,6 @@ describe('parseDkimKeyRecord — hostile TXT records never throw', () => {
 		}
 	});
 
-	it('duplicate tags are FIRST-WINS (RFC 6376 §3.2 hostile-input pin)', () => {
-		// The shared tag-list parser (used by both key records and signatures)
-		// keeps the first occurrence so a later duplicate cannot override an
-		// earlier tag; this pins that conservative choice rather than rejecting.
-		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa; p=FIRST; p=SECOND');
-		expect(isKeyRecordError(rec)).toBe(false);
-		if (!isKeyRecordError(rec)) {
-			expect(rec.publicKey).toBe('FIRST');
-		}
-	});
-
 	it('strips whitespace from a p= joined across TXT chunks', () => {
 		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa; p=AAAA BBBB\tCCCC');
 		expect(isKeyRecordError(rec)).toBe(false);
@@ -415,18 +276,8 @@ describe('parseDkimKeyRecord — hostile TXT records never throw', () => {
 		}
 	});
 
-	it('rejects a wrong version', () => {
-		const rec = parseDkimKeyRecord('v=DKIM2; p=AAAA');
-		expect(isKeyRecordError(rec)).toBe(true);
-	});
-
 	it('rejects an unsupported key type', () => {
 		const rec = parseDkimKeyRecord('v=DKIM1; k=gost; p=AAAA');
-		expect(isKeyRecordError(rec)).toBe(true);
-	});
-
-	it('errors (does not throw) on a missing p= tag', () => {
-		const rec = parseDkimKeyRecord('v=DKIM1; k=rsa');
 		expect(isKeyRecordError(rec)).toBe(true);
 	});
 

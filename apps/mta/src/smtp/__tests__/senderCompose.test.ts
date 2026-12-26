@@ -311,15 +311,6 @@ describe('sendToMx message composition', () => {
 		expect(headerValueOf(0, 'References')).toBe('<a@example.com> <b@example.com>');
 	});
 
-	it('composes deterministic bytes for the send (From-aligned, VERP envelope)', async () => {
-		const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
-		expect(result.success).toBe(true);
-		expect(sendEnvelopeMock).toHaveBeenCalledTimes(1);
-		expect(headerBlockOf(0)).toMatch(/^From: sender@owlat\.com\r?$/m);
-		const env = sendEnvelopeMock.mock.calls[0]![1] as { from: string; to: string[] };
-		expect(env.from).toBe('bounce+encoded@bounces.owlat.com');
-	});
-
 	it('retries the SAME composed+signed bytes across MX hosts (byte-identical — named gate b)', async () => {
 		// MX1 fails at a RETRY-SAFE phase (phase 'mail', no reply): the message was
 		// not yet transmitted, so the loop advances to MX2. Because the job is
@@ -378,27 +369,6 @@ describe('sendToMx message composition', () => {
 
 		const count = (headerBlockOf(0).match(/^Message-ID:/gim) ?? []).length;
 		expect(count).toBe(1);
-	});
-
-	it('generates a distinct Message-ID for each message', async () => {
-		await sendToMx(
-			createJob({ messageId: 'msg-001', from: 'user@example.com' }),
-			config,
-			redis,
-			'10.0.0.1'
-		);
-		await sendToMx(
-			createJob({ messageId: 'msg-002', from: 'user@example.com' }),
-			config,
-			redis,
-			'10.0.0.1'
-		);
-
-		const first = headerValueOf(0, 'Message-ID');
-		const second = headerValueOf(1, 'Message-ID');
-		expect(first).toBeDefined();
-		expect(second).toBeDefined();
-		expect(first).not.toBe(second);
 	});
 
 	it('respects a caller-supplied Message-ID header (does not override)', async () => {

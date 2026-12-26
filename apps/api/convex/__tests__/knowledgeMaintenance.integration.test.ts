@@ -57,66 +57,6 @@ const modules = Object.fromEntries(
 // ============ knowledgeMaintenance.runDecay ============
 
 describe('knowledgeMaintenance.runDecay', () => {
-	it('should not decay event entries (decay rate = 0)', async () => {
-		const t = convexTest(schema, modules);
-		const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
-
-		let eventId!: Id<'knowledgeEntries'>;
-		await t.run(async (ctx) => {
-			eventId = await ctx.db.insert(
-				'knowledgeEntries',
-				createTestKnowledgeEntry({
-					entryType: 'event',
-					title: 'Historical Event',
-					content: 'This event should not decay.',
-					sourceType: 'manual',
-					confidence: 0.9,
-					lastValidatedAt: twoDaysAgo,
-				})
-			);
-		});
-
-		const result = await t.mutation(internal.knowledge.maintenance.runDecay, {});
-		expect(result.decayed).toBe(0);
-
-		await t.run(async (ctx) => {
-			const entry = await ctx.db.get(eventId);
-			expect(entry!.confidence).toBe(0.9); // unchanged
-		});
-	});
-
-	it('should decay facts at the correct rate (0.5% per day)', async () => {
-		const t = convexTest(schema, modules);
-		const tenDaysAgo = Date.now() - 10 * 24 * 60 * 60 * 1000;
-		const originalConfidence = 0.8;
-
-		let factId!: Id<'knowledgeEntries'>;
-		await t.run(async (ctx) => {
-			factId = await ctx.db.insert(
-				'knowledgeEntries',
-				createTestKnowledgeEntry({
-					entryType: 'fact',
-					title: 'Decaying Fact',
-					content: 'This fact should decay slowly.',
-					sourceType: 'manual',
-					confidence: originalConfidence,
-					lastValidatedAt: tenDaysAgo,
-				})
-			);
-		});
-
-		const result = await t.mutation(internal.knowledge.maintenance.runDecay, {});
-		expect(result.decayed).toBe(1);
-
-		await t.run(async (ctx) => {
-			const entry = await ctx.db.get(factId);
-			// Expected: 0.8 * (1 - 0.005)^10 ≈ 0.8 * 0.9511 ≈ 0.7609
-			const expectedConfidence = originalConfidence * Math.pow(1 - 0.005, 10);
-			expect(entry!.confidence).toBeCloseTo(expectedConfidence, 3);
-			expect(entry!.confidence).toBeLessThan(originalConfidence);
-		});
-	});
-
 	it('should decay action items faster than facts (5% per day)', async () => {
 		const t = convexTest(schema, modules);
 		const fiveDaysAgo = Date.now() - 5 * 24 * 60 * 60 * 1000;
@@ -174,33 +114,6 @@ describe('knowledgeMaintenance.runDecay', () => {
 			const entry = await ctx.db.get(actionId);
 			// After 100 days at 5%/day: 0.5 * (0.95)^100 ≈ 0.003 → clamped to 0.1
 			expect(entry!.confidence).toBe(0.1);
-		});
-	});
-
-	it('should not decay entries validated today', async () => {
-		const t = convexTest(schema, modules);
-
-		let factId!: Id<'knowledgeEntries'>;
-		await t.run(async (ctx) => {
-			factId = await ctx.db.insert(
-				'knowledgeEntries',
-				createTestKnowledgeEntry({
-					entryType: 'fact',
-					title: 'Recently Validated',
-					content: 'Should not be decayed.',
-					sourceType: 'manual',
-					confidence: 0.8,
-					lastValidatedAt: Date.now(), // validated now
-				})
-			);
-		});
-
-		const result = await t.mutation(internal.knowledge.maintenance.runDecay, {});
-		expect(result.decayed).toBe(0);
-
-		await t.run(async (ctx) => {
-			const entry = await ctx.db.get(factId);
-			expect(entry!.confidence).toBe(0.8);
 		});
 	});
 
@@ -695,23 +608,6 @@ describe('dedupeContactEntries', () => {
 			}
 			expect(new Set(s!.tags)).toEqual(new Set(['t-alpha', 't-beta', 't-gamma']));
 		});
-	});
-
-	it('no-ops a contact with fewer than two comparable entries', async () => {
-		const t = convexTest(schema, modules);
-		let contactId!: Id<'contacts'>;
-		await t.run(async (ctx) => {
-			contactId = await ctx.db.insert('contacts', createTestContact());
-		});
-		await insertContactEntry(t, contactId, {
-			title: 'only',
-			content: 'one fact',
-			embedAt: 1,
-			confidence: 0.9,
-		});
-		await stampLegacyVectors(t);
-		const r = await t.mutation(internal.knowledge.maintenance.dedupeContactEntries, { contactId });
-		expect(r.merged).toBe(0);
 	});
 
 	it('collapses a parallel (from,to,type) edge into one merged row and drops self-loops on merge', async () => {

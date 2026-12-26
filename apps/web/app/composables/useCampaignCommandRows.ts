@@ -50,6 +50,7 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 			contentBlockReason: campaign.contentBlockReason,
 			startRefusal: campaign.startRefusal,
 			sendPause: campaign.sendPause,
+			sendCancel: campaign.sendCancel,
 		});
 		const display = attention.reason ? CAMPAIGN_ATTENTION_DISPLAY[attention.reason] : null;
 		const openRate = rate(campaign.statsOpened, campaign.statsDelivered);
@@ -67,7 +68,7 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 			needsAttention: attention.needsAttention,
 			reason: attention.reason,
 			reasonChip: display ? { label: display.chipLabel, dot: display.dot } : null,
-			statusBadge: getStatusBadge(campaign.status),
+			statusBadge: getStatusBadge(campaign.status, campaign.sendCancel),
 			actionLabel: attention.actionLabel,
 			openRate,
 			clickRate,

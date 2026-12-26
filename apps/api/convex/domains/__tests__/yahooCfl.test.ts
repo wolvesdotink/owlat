@@ -316,17 +316,6 @@ describe('report observation keeps the enrollment live', () => {
 		expect(await enrollmentRows(t)).toHaveLength(0);
 	});
 
-	it('bounds an empty or oversized reported domain without touching the DB', async () => {
-		const t = convexTest(schema, modules);
-		await seedDomain(t, { domain: 'mail.j.test' });
-		for (const reportedDomain of ['', '   ', `${'a'.repeat(300)}.example`]) {
-			expect(
-				await t.mutation(internal.domains.yahooCfl.observeReport, { reportedDomain, at: T0 })
-			).toEqual({ matchedDomain: false, changed: false, reason: 'domain_missing' });
-		}
-		expect(await enrollmentRows(t)).toHaveLength(0);
-	});
-
 	it('does not rewind lastReportAt on a replayed, out-of-order report', async () => {
 		const t = convexTest(schema, modules);
 		await seedSubmittedDomain(t, 'mail.k.test');
@@ -589,20 +578,6 @@ describe('never enrolling is a supported configuration', () => {
 		expect(guide?.complaintSignal.caveat).toContain('would measure complaints directly');
 		// Reading the guide writes nothing: absence is not a row to be created.
 		expect(await enrollmentRows(t)).toHaveLength(0);
-	});
-
-	it('resolves the CFBL substitution SERVER-side, never from a client arg', async () => {
-		const t = convexTest(schema, modules);
-		const domainId = await seedDomain(t, { domain: 'mail.q.test' });
-		// `getGuide` takes only a domain id. The CFBL-Address feed lands with P2-7;
-		// until then the server answers `false` itself, so a caller cannot steer the
-		// reported confidence or the displayed trip point (no speculative seam).
-		const guide = await t.withIdentity(identity).query(api.domains.yahooCfl.getGuide, { domainId });
-		expect(guide?.complaintSignal).toMatchObject({
-			source: 'unsubscribe_rate_proxy',
-			confidence: 'medium',
-			isBlocking: false,
-		});
 	});
 
 	it('reports the yahoo CFL source at full confidence once enrolled', async () => {

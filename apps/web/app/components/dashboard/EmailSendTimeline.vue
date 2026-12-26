@@ -43,6 +43,8 @@ const props = defineProps<{
 	bouncedAt?: number;
 	complainedAt?: number;
 	failedAt?: number;
+	/** Withdrawn with the rest of its campaign. */
+	cancelledAt?: number;
 	openCount?: number;
 	clickedLinks?: ClickedLink[];
 	errorMessage?: string;
@@ -69,6 +71,7 @@ const statusConfig: Record<string, { icon: IconComponent; color: string }> = {
 	bounced: { icon: CircleCloseIcon, color: 'bg-error/10 text-error' },
 	complained: { icon: TriangleWarningIcon, color: 'bg-error/10 text-error' },
 	failed: { icon: CircleCloseIcon, color: 'bg-error/10 text-error' },
+	cancelled: { icon: CircleCloseIcon, color: 'bg-bg-surface text-text-secondary' },
 };
 
 const { t, locale } = useI18n();
@@ -115,9 +118,9 @@ const formatDelta = (fromTs: number, toTs: number): string => {
 		: t('components.dashboard.emailSendTimeline.duration.days', { days });
 };
 
-// Status progression order — bounced/complained/failed branch off
+// Status progression order — bounced/complained/failed/cancelled branch off
 const progressionOrder = ['queued', 'sent', 'delivered', 'opened', 'clicked'];
-const errorStatuses = ['bounced', 'complained', 'failed'];
+const errorStatuses = ['bounced', 'complained', 'failed', 'cancelled'];
 
 const timelineEvents = computed<TimelineEvent[]>(() => {
 	const events: TimelineEvent[] = [];
@@ -130,6 +133,7 @@ const timelineEvents = computed<TimelineEvent[]>(() => {
 		bounced: props.bouncedAt,
 		complained: props.complainedAt,
 		failed: props.failedAt,
+		cancelled: props.cancelledAt,
 	};
 
 	// Determine the highest reached status in the progression

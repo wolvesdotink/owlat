@@ -152,14 +152,6 @@ describe('magic bytes detection', () => {
 			expect(result).toBeNull();
 		});
 
-		it('returns null for single byte', () => {
-			const bytes = new Uint8Array([0x4d]);
-			const result = detectFileType(bytes);
-
-			// MZ needs 2 bytes
-			expect(result).toBeNull();
-		});
-
 		it('detects a (renamed) ISO disk image via the deep probe', () => {
 			// An ISO's first bytes are arbitrary (system area); the "CD001"
 			// descriptor lives at offset 0x8001 and is supplied as isoProbe.

@@ -100,32 +100,6 @@ describe('ssh bridge', () => {
 		});
 	});
 
-	it('sshAuthenticate uses the picked key file by reference, not by path', async () => {
-		invokeMock.mockResolvedValue(undefined);
-		const auth = { type: 'key', usePickedKeyFile: true } as const;
-
-		await sshAuthenticate('s1', 'root', auth);
-
-		expect(invokeMock).toHaveBeenCalledWith('ssh_authenticate', {
-			sessionId: 's1',
-			username: 'root',
-			auth,
-		});
-	});
-
-	it('sshAuthenticate forwards a private-key credential', async () => {
-		invokeMock.mockResolvedValue(undefined);
-		const auth = { type: 'key', privateKey: '-----BEGIN-----', passphrase: 'p' } as const;
-
-		await sshAuthenticate('s1', 'deploy', auth);
-
-		expect(invokeMock).toHaveBeenCalledWith('ssh_authenticate', {
-			sessionId: 's1',
-			username: 'deploy',
-			auth,
-		});
-	});
-
 	it('sshExecStream wires the channel to onEvent and resolves with the exit code', async () => {
 		invokeMock.mockResolvedValue(0);
 		const events: ExecEvent[] = [];

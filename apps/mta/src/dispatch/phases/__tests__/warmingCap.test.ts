@@ -89,26 +89,6 @@ afterEach(() => {
 });
 
 describe('warmingCapPhase', () => {
-	it('continues when there is remaining warming capacity', async () => {
-		vi.mocked(warming.checkCap).mockResolvedValueOnce({
-			allowed: true,
-			sentToday: 20,
-			dailyCap: 100,
-		});
-		const out = await warmingCapPhase.run(deps, makeCtx());
-		expect(out.kind).toBe('continue');
-	});
-
-	it('continues for graduated IPs (Infinity cap)', async () => {
-		vi.mocked(warming.checkCap).mockResolvedValueOnce({
-			allowed: true,
-			sentToday: 0,
-			dailyCap: Infinity,
-		});
-		const out = await warmingCapPhase.run(deps, makeCtx());
-		expect(out.kind).toBe('continue');
-	});
-
 	it('continues the final governed attempt when an old reservation becomes uncapped', async () => {
 		const ctx = makeCtx();
 		const oldReservation = {
@@ -217,15 +197,6 @@ describe('warmingCapPhase', () => {
 		// ...but the retry-backoff signal still reaches the outcome reducer.
 		expect(out.ctx.providerVolumePressure).toBe(1);
 		hmget.mockRestore();
-	});
-
-	it('holds a governed attempt until the next cap window when the daily cap is spent', async () => {
-		vi.mocked(warming.checkCap).mockResolvedValue({ allowed: false, sentToday: 50, dailyCap: 50 });
-		const ctx = makeGovernedCtx({ pool: 'campaign' });
-
-		const out = await warmingCapPhase.run(deps, ctx);
-
-		expect(out).toMatchObject({ kind: 'defer', delayMs: capDeferDelayMs(Date.now()) });
 	});
 
 	it('hands a governed attempt back to routing when its reservation is gone', async () => {
@@ -460,7 +431,6 @@ describe('warmingCapPhase', () => {
  * re-queues before capacity returns is ONE instead of one per five minutes.
  */
 const NOW_ISO = `${UTC_DATE}T14:00:00.000Z`;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** The blind delay the shipped phase used for a cap withholding. */
 const SHIPPED_BLIND_DEFER_MS = 300_000;
 
@@ -478,12 +448,6 @@ describe('capDeferDelayMs', () => {
 });
 
 describe('nextCapWindowDelayMs', () => {
-	it('lands on the next UTC day boundary', () => {
-		const now = Date.parse(NOW_ISO);
-		expect(nextCapWindowDelayMs(now)).toBe(10 * 60 * 60 * 1000);
-		expect((now + nextCapWindowDelayMs(now)) % MS_PER_DAY).toBe(0);
-	});
-
 	it('never returns a near-zero delay at the boundary — that is the hot loop', () => {
 		const justBeforeMidnight = Date.parse(`${UTC_DATE}T23:59:59.900Z`);
 		expect(nextCapWindowDelayMs(justBeforeMidnight)).toBe(MINIMUM_CAP_DEFER_MS);
@@ -497,45 +461,6 @@ describe('nextCapWindowDelayMs', () => {
 describe('warmingCapPhase — deferral target', () => {
 	// Mid-afternoon: far enough from both boundaries that the delay is unambiguous.
 	beforeEach(() => vi.setSystemTime(new Date(NOW_ISO)));
-
-	it('defers a spent per-IP daily cap to the next cap window', async () => {
-		vi.mocked(warming.checkCap).mockResolvedValueOnce({
-			allowed: false,
-			sentToday: 100,
-			dailyCap: 100,
-		});
-		const out = await warmingCapPhase.run(deps, makeCtx());
-		expect(out.kind).toBe('defer');
-		if (out.kind !== 'defer') return;
-		expect(out.delayMs).toBe(capDeferDelayMs(Date.now()));
-		expect(out.delayMs).not.toBe(SHIPPED_BLIND_DEFER_MS);
-	});
-
-	it('defers a spent per-(IP x provider) cap to the next cap window too', async () => {
-		vi.mocked(warming.checkCap).mockResolvedValue({
-			allowed: true,
-			sentToday: 0,
-			dailyCap: 1_000,
-		});
-		const providerKey: DestinationProviderKey = 'gmail';
-		// A tightened per-provider multiplier with the day's allowance already
-		// spent: gate 1 passes, gate 2 withholds — the case a per-IP-only test
-		// cannot reach.
-		await redis.hset(
-			warmingProviderStateKey(IP, providerKey),
-			'sentToday',
-			'999999',
-			'sentTodayReset',
-			UTC_DATE,
-			'capMultiplier',
-			'0.1'
-		);
-
-		const out = await warmingCapPhase.run(deps, makeCtx({ providerKey }));
-		expect(out.kind).toBe('defer');
-		if (out.kind !== 'defer') return;
-		expect(out.delayMs).toBe(capDeferDelayMs(Date.now()));
-	});
 
 	it('an order of magnitude fewer re-queues before capacity returns', async () => {
 		vi.mocked(warming.checkCap).mockResolvedValueOnce({

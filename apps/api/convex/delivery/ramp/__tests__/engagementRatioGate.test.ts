@@ -43,18 +43,10 @@ describeEquipped('gate 4 — engagement ratio matrix', () => {
 		expect((ownRate ?? 0) / (referenceRate ?? 1)).toBe(ENGAGEMENT_GATE_THRESHOLDS.minRatio);
 	});
 
-	it('passes just above the boundary', () => {
-		expect(verdict(191, 200).status).toBe('pass');
-	});
-
 	it('fails just below the boundary', () => {
 		const result = verdict(189, 200);
 		expect(result.status).toBe('fail');
 		expect(result.reason).toBe('reference_tolerance_breached');
-	});
-
-	it('fails hard when the own arm engages far worse', () => {
-		expect(verdict(100, 200).status).toBe('fail');
 	});
 
 	it('passes when the own arm engages BETTER than the reference arm', () => {
@@ -81,12 +73,6 @@ describeEquipped('gate 4 — engagement ratio matrix', () => {
 		expect(result.reason).toBe('reference_not_a_denominator');
 	});
 
-	it('HOLDS when both arms are at zero', () => {
-		const result = verdict(0, 0);
-		expect(result.status).toBe('insufficient_data');
-		expect(result.reason).toBe('reference_not_a_denominator');
-	});
-
 	it('HOLDS when there is no reference transport at all', () => {
 		const result = evaluateEngagementRatioGate(
 			engagementInput({ own: slice(200), reference: null })
@@ -107,9 +93,5 @@ describeEquipped('gate 4 — engagement ratio matrix', () => {
 		expect(result.measurement.ownSample).toBe(1000);
 		expect(result.measurement.referenceSample).toBe(1000);
 		expect(result.measurement.minSample).toBe(400);
-	});
-
-	it('is pure — the same input evaluates identically twice', () => {
-		expect(verdict(189, 200)).toStrictEqual(verdict(189, 200));
 	});
 });

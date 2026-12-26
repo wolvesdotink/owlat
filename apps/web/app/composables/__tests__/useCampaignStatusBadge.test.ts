@@ -40,4 +40,11 @@ describe('campaign status badge labels', () => {
 		expect(german.t(getStatusBadge('draft').label)).toBe('Entwurf');
 		expect(german.t(getStatusBadge('sent').label)).toBe('Versendet');
 	});
+
+	it('call neither a sending nor a sent campaign so once its rest was cancelled', () => {
+		const { getStatusBadge } = useCampaignStatusBadge();
+		for (const status of ['sending', 'sent'] as const) {
+			expect(translator('de').t(getStatusBadge(status, {}).label)).toBe('Rest abgebrochen');
+		}
+	});
 });

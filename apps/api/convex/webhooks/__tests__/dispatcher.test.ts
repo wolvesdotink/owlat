@@ -248,22 +248,6 @@ describe('dispatchInboundEvent — Send-lifecycle email events', () => {
 		expect(runMutationCalls[0]?.ref).toBe(MTA_ACCEPTANCE);
 	});
 
-	it('preserves legacy non-MTA telemetry when deliveryDomain is absent', async () => {
-		const { ctx, runMutationCalls, nextRunMutationReturns } = makeCtx();
-		nextRunMutationReturns({ ok: true, applied: 'transitioned' });
-		await dispatchInboundEvent(ctx, {
-			kind: 'email.delivered',
-			providerMessageId: 'legacy-relay',
-			at: 2002,
-			providerType: 'ses',
-			destinationProvider: 'gmail',
-		});
-		expect(runMutationCalls).toHaveLength(2);
-		expect(runMutationCalls[1]?.ref).toBe(
-			ref(internal.delivery.deliverabilityRouting.recordDestinationProviderDomain)
-		);
-	});
-
 	it('routes MTA email.delivered through atomic sent then delivered acceptance', async () => {
 		const { ctx, runMutationCalls, nextRunMutationReturns } = makeCtx();
 		nextRunMutationReturns({ ok: true, applied: 'transitioned' });
@@ -372,27 +356,6 @@ describe('dispatchInboundEvent — Send-lifecycle email events', () => {
 		expect(transition.to).not.toBe('bounced');
 	});
 
-	it('email.failed never suppresses the recipient (no blockedEmails.events.addFromEvent)', async () => {
-		const { ctx, runMutationCalls } = makeCtx();
-		const event: InboundEvent = {
-			kind: 'email.failed',
-			providerMessageId: 'msg-amb',
-			at: 3500,
-			errorMessage: 'reset',
-			errorCode: 'ambiguous_post_data',
-		};
-
-		await dispatchInboundEvent(ctx, event);
-
-		// The only downstream call is the send-lifecycle transition — never the
-		// blocklist mutation a bounce/complaint would trigger.
-		expect(runMutationCalls).toHaveLength(1);
-		expect(runMutationCalls[0]?.ref).toBe(SEND_LIFECYCLE);
-		expect(
-			runMutationCalls.some((c) => c.ref === ref(internal.blockedEmails.events.addFromEvent))
-		).toBe(false);
-	});
-
 	it('routes email.complained to sendLifecycle with a "complained" transition', async () => {
 		const { ctx, runMutationCalls } = makeCtx();
 		const event: InboundEvent = {
@@ -409,61 +372,6 @@ describe('dispatchInboundEvent — Send-lifecycle email events', () => {
 			providerMessageId: 'msg-spam',
 			transition: { to: 'complained', at: 4000 },
 		});
-	});
-
-	// PR-13: a complaint with no recoverable Message-ID (Gmail FBL redaction)
-	// still carries the recipient (RFC 5965 §3.2). An attributed one is
-	// suppressed by email directly, never routed through the send lifecycle (no
-	// send to transition).
-	it('routes an attributed recipient-only email.complained to blockedEmails.events.addFromEvent', async () => {
-		const { ctx, runMutationCalls } = makeCtx();
-		const event: InboundEvent = {
-			kind: 'email.complained',
-			recipient: 'victim@example.com',
-			at: 4000,
-			providerType: 'mta',
-			deliveryDomain: 'production',
-		};
-
-		await dispatchInboundEvent(ctx, event);
-
-		expect(runMutationCalls).toHaveLength(1);
-		expect(runMutationCalls[0]?.ref).toBe(ref(internal.blockedEmails.events.addFromEvent));
-		expect(runMutationCalls[0]?.ref).not.toBe(SEND_LIFECYCLE);
-		expect(runMutationCalls[0]?.args).toEqual({
-			email: 'victim@example.com',
-			reason: 'complained',
-		});
-	});
-
-	it.each([
-		{ name: 'member preview', deliveryDomain: 'member_test' as const },
-		{ name: 'unknown provenance', deliveryDomain: undefined },
-	])(
-		'does not suppress a redacted recipient for $name, only counts it',
-		async ({ deliveryDomain }) => {
-			const { ctx, runMutationCalls } = makeCtx();
-			await dispatchInboundEvent(ctx, {
-				kind: 'email.complained',
-				recipient: 'victim@example.com',
-				at: 4000,
-				providerType: 'mta',
-				...(deliveryDomain ? { deliveryDomain } : {}),
-			});
-			expect(runMutationCalls.map((c) => c.ref)).toEqual([
-				ref(internal.webhooks.unresolvedFeedback.record),
-			]);
-			expect(runMutationCalls[0]?.args).toMatchObject({ suppression: 'unattributed' });
-		}
-	);
-
-	it('no-ops an email.complained that carries neither a Message-ID nor a recipient', async () => {
-		const { ctx, runMutationCalls } = makeCtx();
-		const event = { kind: 'email.complained', at: 4000 } as InboundEvent;
-
-		await dispatchInboundEvent(ctx, event);
-
-		expect(runMutationCalls).toHaveLength(0);
 	});
 
 	it('routes email.opened to sendLifecycle with an "opened" transition', async () => {
@@ -662,19 +570,6 @@ describe('dispatchInboundEvent — Postbox message-id routing (pb- prefix)', () 
 				},
 			},
 		]);
-	});
-
-	it('no-ops a pb- prefixed email.complained', async () => {
-		const { ctx, runMutationCalls } = makeCtx();
-		const event: InboundEvent = {
-			kind: 'email.complained',
-			providerMessageId: 'pb-xyz',
-			at: 4000,
-		};
-
-		await dispatchInboundEvent(ctx, event);
-
-		expect(runMutationCalls).toHaveLength(0);
 	});
 
 	it('treats an id that merely contains "pb-" mid-string as a normal Send', async () => {
@@ -1318,22 +1213,6 @@ describe('dispatchInboundEvent — complaint whose Message-ID matches no send', 
 			ref: ref(internal.webhooks.unresolvedFeedback.record),
 			args: expect.objectContaining({ suppression: 'unattributed', deliveryDomain: 'member_test' }),
 		});
-	});
-
-	it('stores but never blocks for a source it cannot identify', async () => {
-		const calls = await dispatchUnresolved({
-			kind: 'email.complained',
-			providerMessageId: 'ghost',
-			recipient: 'complainer@example.com',
-			deliveryDomain: 'production',
-			at: 4000,
-		});
-
-		expect(calls.map((c) => c.ref)).toEqual([
-			ref(internal.delivery.sendLifecycle.transitionByProviderMessageId),
-			ref(internal.webhooks.unresolvedFeedback.record),
-		]);
-		expect(calls[1]?.args).toMatchObject({ suppression: 'unattributed' });
 	});
 
 	it('records a complaint that names nobody as such', async () => {

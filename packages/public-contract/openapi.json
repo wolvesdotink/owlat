@@ -2836,7 +2836,8 @@
 									"orderNumber": "A-1001",
 									"total": 42.5
 								},
-								"showUnsubscribe": false
+								"showUnsubscribe": false,
+								"isLightOnly": null
 							}
 						}
 					}
@@ -2928,7 +2929,8 @@
 												"orderNumber": "A-1001",
 												"total": 42.5
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"isLightOnly": null
 										},
 										"issues": [
 											{
@@ -3300,7 +3302,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"isLightOnly": null
 									}
 								}
 							}
@@ -3537,7 +3540,8 @@
 									"orderNumber": "A-1001",
 									"total": 42.5
 								},
-								"showUnsubscribe": false
+								"showUnsubscribe": false,
+								"isLightOnly": null
 							}
 						}
 					}
@@ -3635,7 +3639,8 @@
 												"orderNumber": "A-1001",
 												"total": 42.5
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"isLightOnly": null
 										},
 										"issues": [
 											{
@@ -4272,7 +4277,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"isLightOnly": null
 									}
 								}
 							}
@@ -4611,7 +4617,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"isLightOnly": null
 									}
 								}
 							}
@@ -6378,7 +6385,8 @@
 										}
 									}
 								},
-								"defaultLanguage": "en"
+								"defaultLanguage": "en",
+								"isLightOnly": null
 							}
 						}
 					}
@@ -6453,7 +6461,8 @@
 														}
 													}
 												}
-											}
+											},
+											"isLightOnly": null
 										},
 										"issues": []
 									}
@@ -6766,7 +6775,8 @@
 													}
 												}
 											}
-										}
+										},
+										"isLightOnly": null
 									}
 								}
 							}
@@ -6985,7 +6995,8 @@
 										}
 									}
 								},
-								"defaultLanguage": "en"
+								"defaultLanguage": "en",
+								"isLightOnly": null
 							}
 						}
 					}
@@ -7066,7 +7077,8 @@
 														}
 													}
 												}
-											}
+											},
+											"isLightOnly": null
 										},
 										"issues": []
 									}
@@ -7740,7 +7752,8 @@
 														}
 													}
 												}
-											}
+											},
+											"isLightOnly": null
 										},
 										"issues": [],
 										"operations": [
@@ -8139,7 +8152,8 @@
 													}
 												}
 											}
-										}
+										},
+										"isLightOnly": null
 									}
 								}
 							}
@@ -8453,7 +8467,8 @@
 													}
 												}
 											}
-										}
+										},
+										"isLightOnly": null
 									}
 								}
 							}
@@ -9037,7 +9052,8 @@
 											"dataVariableExamples": {
 												"firstName": "Ada"
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"isLightOnly": null
 										},
 										"issues": [],
 										"operations": [
@@ -10335,6 +10351,7 @@
 										"buttonPaddingX": 24,
 										"buttonPaddingY": 12,
 										"baseWidth": 600,
+										"isLightOnly": false,
 										"footerCompanyName": "Example Shop GmbH",
 										"footerAddress": "1 Example Street\n12345 Example City",
 										"footerSocialLinks": [
@@ -10514,6 +10531,7 @@
 								"buttonPaddingX": 24,
 								"buttonPaddingY": 12,
 								"baseWidth": 600,
+								"isLightOnly": false,
 								"footerCompanyName": "Example Shop GmbH",
 								"footerAddress": "1 Example Street\n12345 Example City",
 								"footerSocialLinks": [
@@ -10576,6 +10594,7 @@
 										"buttonPaddingX": 24,
 										"buttonPaddingY": 12,
 										"baseWidth": 600,
+										"isLightOnly": false,
 										"footerCompanyName": "Example Shop GmbH",
 										"footerAddress": "1 Example Street\n12345 Example City",
 										"footerSocialLinks": [
@@ -10845,6 +10864,7 @@
 											"name": "Spring launch",
 											"status": "draft",
 											"pause": null,
+											"restCancelled": null,
 											"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 											"subject": "Spring is here",
 											"fromName": "Example Shop",
@@ -11073,6 +11093,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11327,6 +11348,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -11570,6 +11592,7 @@
 										"name": "Spring launch",
 										"status": "draft",
 										"pause": null,
+										"restCancelled": null,
 										"templateId": "k97tmp4kq2n3v8r5s6d1f0g9h7j3k2m1",
 										"subject": "Spring is here",
 										"fromName": "Example Shop",
@@ -14707,6 +14730,10 @@
 						"minimum": 400,
 						"maximum": 800
 					},
+					"isLightOnly": {
+						"type": "boolean",
+						"description": "Whether emails go out without dark-mode styles, telling mail apps to show them light. A template or transactional email can choose otherwise with its own isLightOnly. Some apps darken mail all the same."
+					},
 					"footerCompanyName": {
 						"type": "string",
 						"description": "The company name above the postal address in the footer.",
@@ -14814,6 +14841,7 @@
 					"buttonPaddingX",
 					"buttonPaddingY",
 					"baseWidth",
+					"isLightOnly",
 					"footerCompanyName",
 					"footerAddress",
 					"footerSocialLinks",
@@ -14923,6 +14951,10 @@
 						"minimum": 400,
 						"maximum": 800
 					},
+					"isLightOnly": {
+						"type": "boolean",
+						"description": "Whether emails go out without dark-mode styles, telling mail apps to show them light. A template or transactional email can choose otherwise with its own isLightOnly. Some apps darken mail all the same."
+					},
 					"footerCompanyName": {
 						"type": "string",
 						"description": "The company name above the postal address in the footer.",
@@ -15018,6 +15050,36 @@
 						],
 						"description": "Set while a sending campaign is paused: by itself, because too many recipients reported it as spam or too many addresses were refused, or by a person (`manual`). A person resumes it in the app."
 					},
+					"restCancelled": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"cancelledAt": {
+										"type": "string",
+										"description": "ISO 8601 timestamp."
+									},
+									"notSent": {
+										"anyOf": [
+											{
+												"type": "integer"
+											},
+											{
+												"type": "null"
+											}
+										],
+										"description": "How many recipients did not get the mail, or null while they are counted."
+									}
+								},
+								"required": ["cancelledAt", "notSent"],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set when a person cancelled the rest of the campaign while it was being sent. The status is `sending` until the last mail is settled, then `sent`. A campaign cancelled before it started has the status `cancelled` instead."
+					},
 					"templateId": {
 						"type": ["string", "null"]
 					},
@@ -15109,6 +15171,7 @@
 					"name",
 					"status",
 					"pause",
+					"restCancelled",
 					"templateId",
 					"subject",
 					"fromName",
@@ -15308,6 +15371,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
 					},
 					"translations": {
 						"type": "object",
@@ -16220,6 +16287,10 @@
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
+					},
 					"translations": {
 						"type": "object",
 						"propertyNames": {
@@ -16404,6 +16475,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says. Left out is null.",
+						"type": ["boolean", "null"]
 					},
 					"language": {
 						"description": "The language to answer with. Defaults to the default language; a language without a translation falls back to it, as a send does.",
@@ -17330,6 +17405,10 @@
 							"$ref": "#/components/schemas/TemplateTranslation"
 						},
 						"description": "The other languages, keyed by language code."
+					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says.",
+						"type": ["boolean", "null"]
 					}
 				},
 				"required": [
@@ -17346,7 +17425,8 @@
 					"createdAt",
 					"updatedAt",
 					"blocks",
-					"translations"
+					"translations",
+					"isLightOnly"
 				],
 				"additionalProperties": false
 			},
@@ -17426,6 +17506,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
 					},
 					"previewText": {
 						"type": "string",
@@ -17766,6 +17850,10 @@
 					},
 					"showUnsubscribe": {
 						"type": "boolean"
+					},
+					"isLightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says.",
+						"type": ["boolean", "null"]
 					}
 				},
 				"required": [
@@ -17784,7 +17872,8 @@
 					"translations",
 					"dataVariablesSchema",
 					"dataVariableExamples",
-					"showUnsubscribe"
+					"showUnsubscribe",
+					"isLightOnly"
 				],
 				"additionalProperties": false
 			},

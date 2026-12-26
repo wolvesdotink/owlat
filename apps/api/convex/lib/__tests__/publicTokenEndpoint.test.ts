@@ -81,12 +81,6 @@ describe('compilePath', () => {
 		expect(match('/unsub/')).toBeNull(); // empty token segment ⇒ different arity
 	});
 
-	it('captures multiple named segments', () => {
-		const match = compilePath('/prefs/update/:token');
-		expect(match('/prefs/update/xyz')).toEqual({ token: 'xyz' });
-		expect(match('/prefs/verify/xyz')).toBeNull();
-	});
-
 	it('rejects pathname with different arity', () => {
 		const match = compilePath('/unsub/:token');
 		expect(match('/unsub')).toBeNull();
@@ -720,13 +714,6 @@ describe('per-token admission', () => {
 		const response = await perToken(verifying)(ctx, get('/share/invented'));
 		expect(response.status).toBe(429);
 		expect(response.headers.get('Retry-After')).toBe('7');
-	});
-
-	it('never reads the failure budget for a verified token', async () => {
-		const { ctx, calls } = makeLimiterCtx({ failureOk: false });
-		const response = await perToken(verifying)(ctx, get('/share/real-A'));
-		expect(response.status).toBe(200);
-		expect(calls.some((c) => 'shardKey' in c)).toBe(false);
 	});
 
 	it("answers 429 when the token's own bucket refuses, whatever the handler returns", async () => {

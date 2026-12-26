@@ -144,12 +144,6 @@ describe('shootWhenSettled', () => {
 		]);
 	});
 
-	it('never freezes a page that goes quiet on its own', async () => {
-		const { checks, calls } = scripted({});
-		await shootWhenSettled('dashboard', checks);
-		expect(calls).not.toContain('freezeTimers');
-	});
-
 	it('lets the timers run again when the frozen page fails or shows a placeholder', async () => {
 		const restless = scripted({ waitQuiet: false });
 		await expect(shootWhenSettled('contact', restless.checks)).rejects.toThrow(

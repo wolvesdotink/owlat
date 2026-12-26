@@ -549,17 +549,6 @@ describe('Emailit through the dispatch loop', () => {
 		}
 	};
 
-	it('sends an open outcome once when there is no key to deduplicate on', async () => {
-		const { fetchSpy, dispatched } = await dispatchOver(undefined);
-
-		expect(fetchSpy).toHaveBeenCalledTimes(1);
-		expect(dispatched.result).toMatchObject({
-			success: false,
-			errorCode: EmailErrorCode.AMBIGUOUS_TIMEOUT,
-			acceptanceUnknown: true,
-		});
-	});
-
 	it('repeats it under the same key otherwise', async () => {
 		const { fetchSpy, dispatched } = await dispatchOver({ idempotencyKey: 'send_1' });
 

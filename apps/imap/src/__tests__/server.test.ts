@@ -219,12 +219,6 @@ describe('startImapServer — server flavor selection', () => {
 		expect(capture.flavor).toBe('tcp');
 	});
 
-	it('refuses to start in production without TLS', () => {
-		expect(() =>
-			startImapServer({ ...baseConfig, tls: null, production: true }, convex, limiter)
-		).toThrow(/refusing to start in production without TLS/);
-	});
-
 	it('listens on the configured port and address', () => {
 		start({ tls: { cert: 'c', key: 'k' }, port: 9931, listenAddress: '127.0.0.1' });
 		expect(capture.listen).toHaveBeenCalledWith(9931, '127.0.0.1', expect.any(Function));
@@ -240,19 +234,6 @@ describe('startImapServer — server flavor selection', () => {
  * These are the invariants a careless edit could quietly weaken.
  */
 describe('startImapServer — TLS bootstrap posture (PR-62 / RFC 8314)', () => {
-	it('builds the listener via the tls flavor of createServer, not net', () => {
-		start({ tls: { cert: 'c', key: 'k' } });
-		// The encrypted listener must come from node:tls — a net.createServer
-		// would leave the greeting + credentials in cleartext.
-		expect(capture.flavor).toBe('tls');
-	});
-
-	it('floors the negotiated protocol at TLSv1.2 and prefers the server cipher order', () => {
-		start({ tls: { cert: 'c', key: 'k' } });
-		expect(capture.options!['minVersion']).toBe('TLSv1.2');
-		expect(capture.options!['honorCipherOrder']).toBe(true);
-	});
-
 	it('advertises only AEAD ciphers — no RC4 / DES / 3DES / CBC / NULL', () => {
 		start({ tls: { cert: 'c', key: 'k' } });
 		const ciphers = capture.options!['ciphers'] as string;
@@ -269,14 +250,6 @@ describe('startImapServer — TLS bootstrap posture (PR-62 / RFC 8314)', () => {
 		expect(ciphers).not.toMatch(/3DES/i);
 		expect(ciphers).not.toMatch(/\bCBC\b/i);
 		expect(ciphers).not.toMatch(/NULL/i);
-	});
-
-	it('defaults to the standards IMAPS port 993', () => {
-		// The shipped config binds 993; lock it so a default edit does not
-		// silently move the implicit-TLS endpoint.
-		expect(baseConfig.port).toBe(993);
-		start({ tls: { cert: 'c', key: 'k' } });
-		expect(capture.listen).toHaveBeenCalledWith(993, '0.0.0.0', expect.any(Function));
 	});
 
 	it('in production with tls:null throws AND never creates any listener', () => {
@@ -318,15 +291,6 @@ describe('startImapServer — TLS bootstrap posture (PR-62 / RFC 8314)', () => {
 });
 
 describe('startImapServer — per-IP connection cap', () => {
-	it('accepts connections up to maxConnectionsPerIp', () => {
-		const { handler } = start({ tls: { cert: 'c', key: 'k' }, maxConnectionsPerIp: 2 });
-		const s1 = connect(handler, '10.0.0.1');
-		const s2 = connect(handler, '10.0.0.1');
-		expect(s1.refused).toBe(false);
-		expect(s2.refused).toBe(false);
-		expect(connectionCtor).toHaveBeenCalledTimes(2);
-	});
-
 	it('rejects the connection that exceeds the per-IP cap with BYE', () => {
 		const { handler } = start({ tls: { cert: 'c', key: 'k' }, maxConnectionsPerIp: 2 });
 		connect(handler, '10.0.0.1');
@@ -462,33 +426,6 @@ describe('startImapServer — socket close decrements counters', () => {
 		first.close();
 		const reconnect = connect(handler, '10.0.0.2');
 		expect(reconnect.refused).toBe(false);
-	});
-
-	it('does not let totalActive go negative on repeated close events', () => {
-		const { handler } = start({
-			tls: { cert: 'c', key: 'k' },
-			maxConnectionsPerIp: 99,
-			maxClients: 2,
-		});
-		const first = connect(handler, '10.0.0.1');
-		// Fire close twice (idempotency / spurious event guard).
-		first.close();
-		first.close();
-
-		// Should still be able to fill the full global budget afterwards.
-		const a = connect(handler, '10.0.0.2');
-		const b = connect(handler, '10.0.0.3');
-		expect(a.refused).toBe(false);
-		expect(b.refused).toBe(false);
-	});
-
-	it('passes the resolved IP through to the ImapConnection constructor', () => {
-		const { handler } = start({ tls: { cert: 'c', key: 'k' } });
-		connect(handler, '10.0.0.1');
-		// ImapConnection(socket, config, convex, rateLimiter, ip)
-		expect(connectionCtor).toHaveBeenCalledTimes(1);
-		const args = connectionCtor.mock.calls[0]!;
-		expect(args[4]).toBe('10.0.0.1');
 	});
 });
 

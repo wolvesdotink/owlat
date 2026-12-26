@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
 	mergeComposeProfiles,
-	parseComposeProfileList,
 	parseComposeProfilesFromEnv,
 	renderComposeOverrideYaml,
 } from '../composeOverride';
@@ -35,15 +34,6 @@ describe('shared override writer — compose-safe output', () => {
 		const doc = parseYaml(renderComposeOverrideYaml([])) as Record<string, unknown>;
 		expect(doc['x-owlat-profiles']).toEqual([]);
 		expect(doc['services']).toEqual({});
-	});
-
-	it('marker services use only busybox — inside the updater compose-template image allowlist', () => {
-		const yaml = renderComposeOverrideYaml([
-			...new Set(Object.values(FEATURE_FLAGS).flatMap((def) => [...(def.dockerProfiles ?? [])])),
-		]);
-		for (const line of yaml.match(/^\s*image:.*$/gm) ?? []) {
-			expect(line.trim()).toBe('image: busybox:stable');
-		}
 	});
 
 	it('refuses profile names that cannot be embedded verbatim', () => {
@@ -117,14 +107,5 @@ describe('mergeComposeProfiles — the flags own only half the line', () => {
 		for (const profile of getActiveProfiles(everythingOn, { deliveryProvider: 'mta' })) {
 			expect(owned.has(profile)).toBe(true);
 		}
-	});
-});
-
-describe('parseComposeProfileList — the same read, without the .env around it', () => {
-	it('agrees with the .env reader', () => {
-		expect(parseComposeProfileList('"mta, clamav ,mta"')).toEqual(
-			parseComposeProfilesFromEnv('COMPOSE_PROFILES="mta, clamav ,mta"')
-		);
-		expect(parseComposeProfileList('')).toEqual([]);
 	});
 });

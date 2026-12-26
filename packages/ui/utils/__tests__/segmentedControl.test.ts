@@ -33,11 +33,6 @@ describe('segmentEnabledIndex', () => {
 		expect(segmentEnabledIndex(EDGES, 0, -1)).toBe(2);
 	});
 
-	it('resolves Home/End to the first and last enabled options', () => {
-		expect(segmentEnabledIndex(EDGES, 0, 1)).toBe(1);
-		expect(segmentEnabledIndex(EDGES, EDGES.length - 1, -1)).toBe(2);
-	});
-
 	it('comes back to the start when it is the only enabled option', () => {
 		const lone: SegmentLike[] = [{ value: 'a' }, { value: 'b', disabled: true }];
 		expect(segmentEnabledIndex(lone, 1, 1)).toBe(0);

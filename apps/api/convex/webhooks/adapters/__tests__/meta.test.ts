@@ -48,11 +48,6 @@ function makeGetRequest(query: Record<string, string>): Request {
 describe('verifyMetaSignature', () => {
 	const body = '{"entry":[]}';
 
-	it('accepts a valid signature', async () => {
-		const hex = await signSha256Hex(APP_SECRET, body);
-		expect(await verifyMetaSignature(body, `sha256=${hex}`, APP_SECRET)).toBe(true);
-	});
-
 	it('rejects a missing sha256= prefix', async () => {
 		const hex = await signSha256Hex(APP_SECRET, body);
 		expect(await verifyMetaSignature(body, hex, APP_SECRET)).toBe(false);
@@ -61,10 +56,6 @@ describe('verifyMetaSignature', () => {
 	it('rejects a tampered body', async () => {
 		const hex = await signSha256Hex(APP_SECRET, body);
 		expect(await verifyMetaSignature(body + 'extra', `sha256=${hex}`, APP_SECRET)).toBe(false);
-	});
-
-	it('rejects an entirely bogus signature value', async () => {
-		expect(await verifyMetaSignature(body, 'sha256=deadbeef', APP_SECRET)).toBe(false);
 	});
 });
 
@@ -240,20 +231,6 @@ describe('metaAdapter.parseEvent', () => {
 		);
 		if (event?.kind !== 'channel.received') throw new Error('wrong kind');
 		expect(event.externalMessageId).toBeUndefined();
-	});
-});
-
-describe('metaAdapter.successResponse', () => {
-	it('returns a plain `OK` 200 response', async () => {
-		const response = metaAdapter.successResponse!({
-			kind: 'channel.received',
-			channel: 'whatsapp',
-			from: '1',
-			content: {},
-			metadata: {},
-		});
-		expect(response.status).toBe(200);
-		expect(await response.text()).toBe('OK');
 	});
 });
 

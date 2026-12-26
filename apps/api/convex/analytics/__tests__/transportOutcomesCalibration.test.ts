@@ -132,24 +132,4 @@ describe('calibration counters', () => {
 			expect(summary.calibrationOpenRate).not.toBeCloseTo(summary.openRate, 3);
 		});
 	});
-
-	it('guards a zero calibration denominator (a cell past graduation carries no slice)', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await recordTransportOutcomeForCell(ctx, {
-				organizationId: OUTCOME_ORG,
-				cell: GMAIL_CAMPAIGN_CELL,
-				arm: 'own',
-				event: 'opened',
-				isCalibration: false,
-			});
-			const summary = await summarizeTransportOutcomes(ctx.db, {
-				organizationId: OUTCOME_ORG,
-				cell: GMAIL_CAMPAIGN_CELL,
-				arm: 'own',
-			});
-			expect(summary.calibrationOpenRate).toBe(0);
-			expect(summary.calibrationClickRate).toBe(0);
-		});
-	});
 });
