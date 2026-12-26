@@ -15848,7 +15848,60 @@
 			},
 			"reverseDnsBody": "Jede Versand-IP oben braucht einen PTR-Eintrag auf ihren EHLO-Hostnamen. Er wird dort gesetzt, wo du die IP mietest — in der Konsole deines Hosters —, nicht in deiner DNS-Zone. Das Setup prüft das vor dem Abschluss, und bis es passt, verlässt keine E-Mail den Server.",
 			"reverseDnsHeading": "Reverse DNS (PTR) — vor dem Abschluss einrichten",
-			"setupTokenHelp": "Wird vom Befehl „owlat setup“ ausgegeben, wenn dieser den Einrichtungsmodus aktiviert hat. Erforderlich, um den Anbieter zu prüfen und zu starten.",
+			"sendingCheck": {
+				"title": "Kann dieser Server selbst E-Mails versenden?",
+				"body": "Ein eigener MTA funktioniert nur, wenn dieser Server Port 25 nutzen darf, passendes Reverse DNS hat und auf keiner Blockliste steht. Prüfe das, bevor du wählst. Das Ergebnis ist ein Rat: Du kannst unten jede Option nehmen.",
+				"privacy": "Die Prüfung verbindet sich über Port 25 mit Gmail, Outlook und Yahoo, ohne eine E-Mail zu senden, und schlägt die öffentliche Adresse dieses Servers im DNS und auf öffentlichen Blocklisten nach.",
+				"run": "Diesen Server prüfen",
+				"running": "Wird geprüft…",
+				"again": "Erneut prüfen",
+				"missingToken": "Gib zuerst das Einrichtungs-Token ein, das `owlat setup` ausgegeben hat.",
+				"wrongToken": "Das ist nicht das Einrichtungs-Token, das `owlat setup` ausgegeben hat. Kopiere es noch einmal.",
+				"failed": "Die Prüfung wurde nicht fertig. Versuche es erneut oder wähle unten ohne sie eine Option.",
+				"couldNotCheck": "Konnte nicht geprüft werden",
+				"noAddress": "Die öffentliche Adresse dieses Servers war nicht zu ermitteln, deshalb konnte nichts dazu nachgeschlagen werden.",
+				"port25": {
+					"label": "Ausgehender Port 25",
+					"open": "Offen",
+					"blocked": "Gesperrt",
+					"unknown": "Konnte nicht geprüft werden. Das heißt nicht, dass er gesperrt ist."
+				},
+				"reverseDns": {
+					"label": "Reverse DNS (PTR)",
+					"ok": "{address} heißt {names}, und der Name zeigt zurück.",
+					"mismatch": "{address} heißt {names}, aber der Name zeigt nicht zurück.",
+					"missing": "{address} hat keinen Namen."
+				},
+				"blocklists": {
+					"label": "Blocklisten",
+					"listed": "Gelistet bei {lists}.",
+					"clean": "Nicht gelistet bei {lists}.",
+					"unknown": "Keine brauchbare Antwort von {lists}."
+				},
+				"relay": {
+					"title": "Nimm vorerst ein Relay",
+					"body": "E-Mails direkt von diesem Server kämen so, wie er jetzt ist, nicht zuverlässig an. Ein Relay wie Amazon SES oder ein SMTP-Relay versendet sie für dich."
+				},
+				"direct": {
+					"title": "Dieser Server kann selbst E-Mails versenden",
+					"body": "Ein eigener MTA und ein Relay sind beide eine gute Wahl. Beim eigenen MTA müssen der Reverse-DNS-Name und der EHLO-Hostname gleich sein."
+				},
+				"unknown": {
+					"title": "Nicht alles konnte geprüft werden",
+					"body": "Nichts gefunden, was den Versand von diesem Server verhindert. Ein Relay ist die sichere Wahl. Beim eigenen MTA prüfst du nach der Installation mit `owlat doctor` erneut."
+				},
+				"fixes": {
+					"title": "Um stattdessen von diesem Server zu versenden, ändere zuerst das:",
+					"port25": "Bitte deinen Hoster, den ausgehenden Port 25 für diesen Server freizugeben. Manche Hoster tun das nie.",
+					"noPtr": "Setze das Reverse DNS dieser Adresse in der Konsole deines Hosters auf deinen Mail-Hostnamen.",
+					"ptrMismatch": "Setze das Reverse DNS in der Konsole deines Hosters auf deinen Mail-Hostnamen und lass diesen Hostnamen per A-Eintrag auf diese Adresse zeigen.",
+					"noIpv4": "Füge eine öffentliche IPv4-Adresse hinzu. Viele Mailserver nehmen E-Mails nur über IPv4 an.",
+					"listed": "Bitte {list}, diese Adresse von der Liste zu nehmen, oder nutze eine andere Adresse.",
+					"listedByPolicy": "Spamhaus führt diese Adresse als eine, die nicht selbst E-Mails versenden soll. Beantrage bei Spamhaus eine Ausnahme oder bitte deinen Hoster darum.",
+					"listedNetwork": "Spamhaus sperrt das ganze Netz, zu dem diese Adresse gehört. Bitte deinen Hoster um eine Adresse in einem anderen Netz."
+				}
+			},
+			"setupTokenHelp": "Wird vom Befehl „owlat setup“ ausgegeben, wenn dieser den Einrichtungsmodus aktiviert hat. Erforderlich, um diesen Server und den Anbieter zu prüfen und um zu starten.",
 			"setupTokenLabel": "Einrichtungs-Token",
 			"smtpHostHelp": "Das Relay übernimmt die Zustellung, daher wird die Authentifizierung (SPF/DKIM) auf Seiten des Relays eingerichtet, nicht bei Owlat.",
 			"smtpPresetHint": "Füllt Server, Port und Verschlüsselung vor. Wähle „Custom“ für jeden anderen SMTP-Server.",

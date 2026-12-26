@@ -17,8 +17,8 @@
  * SPF and blocklist check would then be run for an address that never sends.
  */
 
-import { createSocket } from 'node:dgram';
 import { networkInterfaces } from 'node:os';
+import { detectDefaultRouteAddress } from '@owlat/shared/sendingPreflight';
 import type { EnvMap } from './env';
 
 export interface InterfaceAddress {
@@ -105,30 +105,6 @@ export function describeOutboundIpChoice(choice: OutboundIpChoice): string {
 	return `Sending pools default to ${choice.ip}, ${why}${others}`;
 }
 
-/**
- * The source address the kernel picks for a public IPv4 destination. A UDP
- * `connect` only runs the route lookup: no packet is sent, and no service is
- * asked. The destination is a documentation address, routed like any other
- * public one, through the default route.
- */
-export function detectDefaultRouteIpv4(): Promise<string | undefined> {
-	return new Promise((resolve) => {
-		const socket = createSocket('udp4');
-		const done = (address: string | undefined) => {
-			socket.close();
-			resolve(address);
-		};
-		socket.once('error', () => done(undefined));
-		socket.connect(9, '192.0.2.1', () => {
-			try {
-				done(socket.address().address);
-			} catch {
-				done(undefined);
-			}
-		});
-	});
-}
-
 function interfaceListing(): InterfaceAddress[] {
 	const listing: InterfaceAddress[] = [];
 	for (const [name, addresses] of Object.entries(networkInterfaces())) {
@@ -145,7 +121,7 @@ function interfaceListing(): InterfaceAddress[] {
 }
 
 export async function detectOutboundIpv4(): Promise<OutboundIpChoice | undefined> {
-	return chooseOutboundIpv4(interfaceListing(), await detectDefaultRouteIpv4());
+	return chooseOutboundIpv4(interfaceListing(), await detectDefaultRouteAddress('ipv4'));
 }
 
 /**

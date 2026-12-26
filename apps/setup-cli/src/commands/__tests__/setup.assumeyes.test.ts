@@ -40,7 +40,10 @@ vi.mock('../../lib/flagState', () => ({
 	saveFlagState: vi.fn(async () => {}),
 }));
 
+vi.mock('../setupSendingCheck', () => ({ checkSendingBeforeChoice: vi.fn() }));
+
 import * as clack from '@clack/prompts';
+import { checkSendingBeforeChoice } from '../setupSendingCheck';
 import { saveFlagState } from '../../lib/flagState';
 import { runSetup } from '../setup';
 import { assumeYesAdminFromEnv, buildAssumeYesConfig } from '../setupNonInteractive';
@@ -275,6 +278,8 @@ describe('runSetup --assume-yes', () => {
 
 		expect(code).toBe(0);
 		noPromptCalled();
+		// An unattended install makes no choice the network check could inform.
+		expect(checkSendingBeforeChoice).not.toHaveBeenCalled();
 		expect(saveFlagState).toHaveBeenCalledTimes(1);
 
 		const env = await readEnv(join(dir, '.env'));

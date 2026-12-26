@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ehloExchange, parseEhloClientAddress } from '../ehloProbe.js';
+import { ehloExchange, parseEhloClientAddress } from '../ehloProbe';
 
 describe('parseEhloClientAddress', () => {
 	it.each([
@@ -76,7 +76,7 @@ describe('ehloExchange', () => {
 		const port = await listen((socket) => socket.end('554 no service\r\n'));
 		await expect(
 			ehloExchange({ host: '127.0.0.1', port, ehloName: 'mail.example.com', timeoutMs: 5_000 })
-		).rejects.toMatchObject({ code: 'EPROTO' });
+		).rejects.toMatchObject({ code: 'EPROTO', connected: true });
 	});
 
 	it('rejects when the server closes before answering EHLO', async () => {
@@ -86,6 +86,16 @@ describe('ehloExchange', () => {
 		});
 		await expect(
 			ehloExchange({ host: '127.0.0.1', port, ehloName: 'mail.example.com', timeoutMs: 5_000 })
-		).rejects.toMatchObject({ code: 'ECONNRESET' });
+		).rejects.toMatchObject({ code: 'ECONNRESET', connected: true });
+	});
+
+	it('says so when the connection never opened', async () => {
+		const port = await listen(() => undefined);
+		const closed = once(server!, 'close');
+		server!.close();
+		await closed;
+		await expect(
+			ehloExchange({ host: '127.0.0.1', port, ehloName: 'mail.example.com', timeoutMs: 5_000 })
+		).rejects.toMatchObject({ code: 'ECONNREFUSED', connected: false });
 	});
 });

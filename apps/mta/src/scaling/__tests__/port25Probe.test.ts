@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MxRecord } from 'node:dns';
-import {
-	classifyPort25,
-	PORT25_PROBE_DOMAINS,
-	probePort25Egress,
-	type Port25TargetResult,
-} from '../port25Probe.js';
+import { classifyPort25, PORT25_PROBE_DOMAINS } from '@owlat/shared/port25';
+import { probePort25Egress, type Port25TargetResult } from '../port25Probe.js';
 import type { SmtpReachabilityDeps } from '../../routes/smtpReachability.js';
 
 function codedError(code: string): Error & { code: string } {
