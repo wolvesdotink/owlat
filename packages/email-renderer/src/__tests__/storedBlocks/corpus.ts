@@ -138,9 +138,9 @@ export function renderStoredFixture(fixture: StoredBlockFixture): RenderedFixtur
 		return bodies;
 	}
 	const blocks = decodeStoredBlocks(fixture);
-	// A transactional email leaves its conditions and repeats to the send, as
-	// its server render does (lib/publishableEmailRender.ts).
-	const sendTimeBlockLogic = fixture.field === 'transactionalEmails.content';
+	// An email leaves its conditions and repeats to the send, as its server
+	// render does (lib/publishableEmailRender.ts).
+	const sendTimeBlockLogic = true;
 	return {
 		html: renderEmailHtml(blocks, {
 			variableType: STORED_FIELDS[fixture.field],

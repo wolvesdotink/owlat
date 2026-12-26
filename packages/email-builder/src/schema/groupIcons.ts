@@ -9,6 +9,7 @@ import type { Component } from 'vue';
 import {
 	DatabaseIcon,
 	FileTextIcon,
+	FilterIcon,
 	GridIcon,
 	ImageIcon,
 	LayersIcon,
@@ -33,6 +34,7 @@ const iconMap: Record<string, Component> = {
 	Moon: MoonIcon,
 	Smartphone: MobileIcon,
 	Settings: SettingsIcon,
+	Filter: FilterIcon,
 
 	// Label-based mappings
 	Content: FileTextIcon,

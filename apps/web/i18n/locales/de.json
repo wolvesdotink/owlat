@@ -1585,6 +1585,11 @@
 			},
 			"presendChecks": {
 				"acknowledged": "Du hast diese Warnungen geprüft.",
+				"conditions": {
+					"canBeEmpty": "Jeder Block hat eine Bedingung. Wer keine davon erfüllt, bekommt eine E-Mail ohne Inhalt.",
+					"found": "Bedingungen, die du prüfen solltest: {count}",
+					"pass": "{count} Block ist nur für manche zu sehen. Die anderen Prüfungen schließen ihn ein. | {count} Blöcke sind nur für manche zu sehen. Die anderen Prüfungen schließen sie ein."
+				},
 				"contrastDark": {
 					"found": "Im Dark Mode schwer lesbar: {count}",
 					"pass": "Text bleibt im Dark Mode lesbar."
@@ -1639,6 +1644,7 @@
 				},
 				"markReviewed": "Als geprüft markieren",
 				"names": {
+					"conditions": "Bedingungen",
 					"contrastDark": "Kontrast im Dark Mode",
 					"contrastLight": "Kontrast",
 					"imageAlt": "Alt-Text",
@@ -1664,6 +1670,8 @@
 				"reasons": {
 					"blockedUrl": "passt auf das gesperrte Muster „{pattern}“",
 					"brokenMergeTag": "ein Platzhalter ist nicht geschlossen oder ungültig",
+					"conditionUnfinished": "Diese Bedingung hat noch nichts, womit sie vergleicht.",
+					"conditionUnknown": "Kampagnen und Automationen kennen nur E-Mail-Adresse, Vorname und Nachname. Dieser Wert fehlt deshalb bei allen.",
 					"emptyHref": "der Link hat keine Adresse",
 					"hashHref": "der Link zeigt auf „#“ und führt nirgendwohin",
 					"httpStatus": "die Website antwortet mit {status}",
@@ -1706,6 +1714,7 @@
 				"showAll": "Alle {count} anzeigen",
 				"showFewer": "Weniger anzeigen",
 				"showMe": "Anzeigen",
+				"showMeItem": "{item} im Editor zeigen",
 				"size": {
 					"clipped": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus, samt Abmelde-Fußzeile.",
 					"clippedNoFooter": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus.",
@@ -1720,8 +1729,7 @@
 				"unsubscribe": {
 					"footer": "Owlat fügt jeder Kampagne einen Abmelde- und einen Einstellungslink hinzu."
 				},
-				"warningsDontBlock": "Warnungen halten den Versand nicht auf. Markiere sie als geprüft oder sende trotzdem.",
-				"showMeItem": "{item} im Editor zeigen"
+				"warningsDontBlock": "Warnungen halten den Versand nicht auf. Markiere sie als geprüft oder sende trotzdem."
 			},
 			"reportHeadline": {
 				"aboveClick": "{open} geöffnet und {click} geklickt — Klickrate über deinem Durchschnitt.",

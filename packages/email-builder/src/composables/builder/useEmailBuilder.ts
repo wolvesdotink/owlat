@@ -15,6 +15,11 @@ import type {
 } from '../../types';
 import { locateBlock } from '../../utils/blockTree';
 import { BLOCK_FONTS_KEY } from '../../utils/fontOptions';
+import {
+	CONDITION_CONTEXT_KEY,
+	conditionVariables,
+	type ConditionContext,
+} from '../../utils/blockCondition';
 import { defaultTheme } from '../../defaults';
 import { useEmailBuilderHandlers } from '../useEmailBuilderHandlers';
 import { useFocusMode } from '../useFocusMode';
@@ -133,6 +138,18 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 
 	const variableType = computed<VariableType>(
 		() => props.config?.variableType ?? 'personalization'
+	);
+
+	// Only root Blocks: the renderer reads no condition of a nested one. A composed
+	// message goes to people the sender picks, so nothing is decided per recipient.
+	provide(
+		CONDITION_CONTEXT_KEY,
+		computed<ConditionContext>(() => ({
+			variables: conditionVariables(props.variables, variableType.value),
+			allowsOther: props.config?.mode === 'block',
+			isHonoured: (blockId) =>
+				!isCompose.value && canvasBlocks.value.some(({ id }) => id === blockId),
+		}))
 	);
 
 	// Data-variable authoring. Only the transactional editor (variableType: 'data')
@@ -291,7 +308,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	function selectBlock(blockId: string): boolean {
 		const location = locateBlock(canvasBlocks.value, blockId);
 		if (!location) return false;
-		if (preview.previewMode.value !== 'edit') preview.previewMode.value = 'edit';
+		if (preview.previewMode.value !== 'edit') preview.togglePreviewMode();
 		if (location.parent) selection.selectNestedItem(location.root.id, blockId);
 		else handleSelectBlock(blockId);
 		nextTick(() => {

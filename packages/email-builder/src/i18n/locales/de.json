@@ -238,10 +238,6 @@
 			"general": "Allgemein",
 			"blocks": "Blöcke",
 			"editing": "Bearbeiten",
-			"exists": "Existiert",
-			"doesNotExist": "Existiert nicht",
-			"equals": "Ist gleich",
-			"notEquals": "Ist ungleich",
 			"contains": "Enthält",
 			"tabletLandscape": "Tablet quer",
 			"tabletPortrait": "Tablet hochkant",
@@ -273,7 +269,12 @@
 			"thePictureMayFillTheWholeAreaInstead": "Das Bild füllt dort möglicherweise die ganze Fläche",
 			"thePositionHasNoEffectThePictureFillsTheWholeArea": "Die Position wirkt nicht, das Bild füllt die ganze Fläche",
 			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "Das Bild erscheint ohne die Überlagerung. Prüfe, ob der Text auf beiden lesbar ist.",
-			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Nur manche Mail-Apps auf iPhones können eine Tabelle scrollen. Die anderen quetschen sie auf die Bildschirmbreite. „Stapeln“ funktioniert in mehr Apps."
+			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Nur manche Mail-Apps auf iPhones können eine Tabelle scrollen. Die anderen quetschen sie auf die Bildschirmbreite. „Stapeln“ funktioniert in mehr Apps.",
+			"showOnlyIf": "Nur zeigen, wenn",
+			"isFilledIn": "Ist ausgefüllt",
+			"isEmpty": "Ist leer",
+			"isExactly": "Ist genau",
+			"isNot": "Ist nicht"
 		},
 		"analysis": {
 			"title": "Analyse",
@@ -478,7 +479,13 @@
 				"removeVariable": "{name} entfernen",
 				"removeVariableIndex": "Variable {index} entfernen"
 			},
-			"generating": "Vorschau wird erzeugt..."
+			"generating": "Vorschau wird erzeugt...",
+			"conditions": {
+				"leftOut": "{count} Block fehlt, weil die Werte der Vorschau seine Bedingung nicht erfüllen. | {count} Blöcke fehlen, weil die Werte der Vorschau ihre Bedingungen nicht erfüllen.",
+				"all": "Alle Blöcke sind zu sehen, egal was ihre Bedingung sagt.",
+				"showAll": "Alle Blöcke zeigen",
+				"showSent": "Zeigen, was versendet wird"
+			}
 		},
 		"shortcuts": {
 			"title": "Tastenkürzel"
@@ -640,13 +647,6 @@
 		},
 		"panel": {
 			"fontDefault": "Standard",
-			"condition": {
-				"variable": "Variable der Bedingung",
-				"variablePlaceholder": "Variablenname",
-				"operator": "Operator der Bedingung",
-				"value": "Wert der Bedingung",
-				"valuePlaceholder": "Wert"
-			},
 			"repeat": {
 				"arrayVariable": "Listenvariable",
 				"variable": "Für jedes Element dieser Variable wiederholen",
@@ -831,6 +831,29 @@
 			"preview": "Vorschau",
 			"usage": "Wird in der API-Nutzlast verwendet",
 			"create": "Variable anlegen"
+		},
+		"condition": {
+			"exists": "Nur wenn {variable} ausgefüllt ist",
+			"notExists": "Nur wenn {variable} leer ist",
+			"equals": "Nur wenn {variable} genau „{value}“ ist",
+			"notEquals": "Nur wenn {variable} nicht „{value}“ ist",
+			"contains": "Nur wenn {variable} „{value}“ enthält",
+			"other": "Hängt von {variable} ab",
+			"always": "Immer zeigen",
+			"variable": "Wert",
+			"otherVariable": "Anderer Wert...",
+			"variableName": "Name des Werts",
+			"operator": "Bedingung",
+			"value": "Vergleichen mit",
+			"booleanValue": "true oder false",
+			"caseCounts": "Groß- und Kleinschreibung zählt.",
+			"unfinished": "Trag ein, womit verglichen wird. Erst dann kann die Bedingung wirken.",
+			"missingHides": "Fehlt {variable} oder ist leer, fällt dieser Block weg.",
+			"missingShows": "Fehlt {variable} oder ist leer, wird dieser Block gezeigt.",
+			"unknown": "Diese E-Mail kennt „{variable}“ nicht, der Wert fehlt also bei allen.",
+			"noVariables": "Diese E-Mail hat keine Werte, die eine Bedingung abfragen kann. Lege zuerst eine Variable an.",
+			"ignoredHere": "Eine Bedingung wirkt hier nicht, sondern nur bei Blöcken, die direkt in einer E-Mail oder einem gespeicherten Block liegen.",
+			"remove": "Diesen Block immer zeigen"
 		}
 	}
 }

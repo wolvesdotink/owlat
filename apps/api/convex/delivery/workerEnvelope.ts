@@ -83,6 +83,8 @@ export const envelopeInputValidator = v.union(
 			plainTextContent: v.optional(v.string()),
 		}),
 		dataVariables: v.optional(dataVariablesRecord),
+		// See `TransactionalComposeInput.isComposed`.
+		isComposed: v.optional(v.boolean()),
 		attachmentRefs: v.optional(v.array(attachmentRefValidator)),
 		headers: v.optional(v.record(v.string(), v.string())),
 		autoSubmittedType: v.optional(v.union(v.literal('auto-generated'), v.literal('auto-replied'))),

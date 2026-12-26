@@ -18,6 +18,7 @@ import { hasPostalAddress } from './postalAddress';
 import { PRESEND_KEY as KEY, isProblem, probeReason, remoteUnavailable, verdict } from './remote';
 import { scanHtml } from './scanHtml';
 import { estimateDeliveredBytes, sizeVerdict, transactionalBytes } from './size';
+import { conditionsCheck } from './conditions';
 import { SUBJECT_MAX_CHARS, type PresendCheck, type PresendItem } from './types';
 
 export function scanForPresend(
@@ -278,6 +279,7 @@ function postalAddressCheck(input: PresendInput, scan: PresendScan): PresendChec
 /** Every check for one rendered email, in the order the panel lists them. */
 export function buildPresendChecks(input: PresendInput, scan: PresendScan): PresendCheck[] {
 	const sending = sendingCheck(input);
+	const conditions = conditionsCheck(input);
 	return [
 		...(sending ? [sending] : []),
 		sizeCheck(input, scan),
@@ -295,6 +297,7 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 			: [contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme))]),
 		screeningCheck(input, scan),
 		subjectCheck(input),
+		...(conditions ? [conditions] : []),
 		...(input.transactional ? [] : [unsubscribeCheck(), postalAddressCheck(input, scan)]),
 	];
 }

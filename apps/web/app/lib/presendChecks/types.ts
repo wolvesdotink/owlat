@@ -27,6 +27,7 @@ export type PresendCheckId =
 	| 'contrastLight'
 	| 'contrastDark'
 	| 'screening'
+	| 'conditions'
 	| 'subject'
 	| 'unsubscribe'
 	| 'postalAddress';

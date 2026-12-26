@@ -26,7 +26,7 @@ export const renderRequestSchema = requestBody({
 		.optional()
 		.meta({
 			description:
-				'transactional (the default) renders as a transactional email: variables are data variables, and conditions and repeats are resolved per send. template renders as a marketing template, whose variables are contact fields and whose conditions are decided on save.',
+				'transactional (the default) renders as a transactional email: variables are data variables, and conditions and repeats are resolved per send. template renders as a marketing template, whose variables are contact fields and whose conditions read the email, firstName and lastName of each contact.',
 		}),
 	subject: transactionalEmailInputShape.subject,
 	previewText: z

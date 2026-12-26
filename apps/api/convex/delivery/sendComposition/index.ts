@@ -30,6 +30,7 @@ import { composeTest } from './test';
 import { composeTransactional } from './transactional';
 import {
 	automationVariables,
+	contactConditionValues,
 	personalize,
 	personalizeBody,
 	withUnsubscribeLink,
@@ -103,13 +104,9 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 	// The footer `transformHtml` appends to the html is appended here too, so a
 	// reader of the text part has the same visible opt-out.
 	const stored = input.template.plainTextContent?.trim();
-	// A transactional text body resolves its conditions and repeats the way
-	// its html does; no other kind stores region markers.
-	const body = stored
-		? input.kind === 'transactional'
-			? personalizeBody(stored, bodyVariablesFor(input), { escape: 'plain' }, variablesFor(input))
-			: personalize(stored, bodyVariablesFor(input), { escape: 'plain' })
-		: htmlTextPart(composed.html);
+	// The text body resolves its conditions and repeats against the values the
+	// html does: the recipient's, without the link the send adds.
+	const body = stored ? textBody(stored, input) : htmlTextPart(composed.html);
 	const config = composed.transformConfig;
 	const text =
 		config?.unsubscribeUrl && config.preferenceUrl
@@ -187,6 +184,20 @@ function htmlTextPart(html: string): string {
 		htmlToPlainText(preheaderTextHtml(html) ?? '')
 	);
 }
+
+/** The stored text body, filled in. One composed before has no regions left to resolve. */
+function textBody(stored: string, input: ComposeInput): string {
+	const variables = bodyVariablesFor(input);
+	return input.kind === 'transactional' && input.isComposed
+		? personalize(stored, variables, { escape: 'plain' })
+		: personalizeBody(stored, variables, { escape: 'plain' }, conditionValuesFor(input));
+}
+
+/** What the conditions and repeats of the body read; each html composer reads the same. */
+const conditionValuesFor = (input: ComposeInput): Record<string, unknown> =>
+	input.kind === 'campaign' || input.kind === 'automation'
+		? contactConditionValues(input.contactInfo)
+		: variablesFor(input);
 
 /** The personalization variables this send kind substitutes into its subject. */
 function variablesFor(input: ComposeInput): Record<string, unknown> {

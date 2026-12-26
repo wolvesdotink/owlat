@@ -1,6 +1,7 @@
 import { escapeHtml } from '@owlat/shared/html';
 import { matchTemplateVariables } from '@owlat/shared/templateVariables';
 import {
+	CONTACT_CONDITION_VARIABLES,
 	hasSendRegions,
 	repeatItemTokens,
 	resolveSendRegions,
@@ -176,10 +177,10 @@ function regionFill(
 }
 
 /**
- * `personalize` for a body that may carry the region markers of a transactional
- * email's conditions and repeats (`@owlat/shared/sendRegions`): each region is
- * kept, dropped or repeated against `regionVariables` (the request's data, by
- * default the variables themselves), and no marker reaches the output. A body
+ * `personalize` for a body that may carry the region markers of an email's
+ * conditions and repeats (`@owlat/shared/sendRegions`): each region is kept,
+ * dropped or repeated against `regionVariables` (the request's data or the
+ * contact, by default the variables themselves), and no marker reaches the output. A body
  * without markers is personalized exactly as `personalize` does. A text body
  * with markers is trimmed, because a dropped region at either end leaves its
  * blank line behind.
@@ -194,6 +195,16 @@ export function personalizeBody(
 	const body = resolveSendRegions(content, regionVariables, regionFill(variables, options));
 	return options.escape === 'html' ? body : body.trim();
 }
+
+/**
+ * What a condition in a campaign or an automation can ask about. The contact
+ * info of some sends holds more, such as the contact's id, and a condition on
+ * that would come out differently in a test or the archive.
+ */
+export const contactConditionValues = (
+	contactInfo: Record<string, unknown>
+): Record<string, unknown> =>
+	Object.fromEntries(CONTACT_CONDITION_VARIABLES.map((name) => [name, contactInfo[name]]));
 
 /**
  * Whether `personalizeBody` would write more than `maxLength` characters. The

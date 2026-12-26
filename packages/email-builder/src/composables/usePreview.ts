@@ -10,6 +10,11 @@ import type {
 import { withSentParts } from '../utils/previewSentParts';
 import { fillPreviewVariables } from '../utils/variables';
 import {
+	countLeftOut,
+	previewConditionValues,
+	withoutConditions,
+} from '../utils/previewConditions';
+import {
 	buildRenderOptions as buildEmailRenderOptions,
 	renderEmailHtml,
 	renderPlainText,
@@ -96,6 +101,10 @@ export interface UsePreviewReturn {
 	plainTextFooter: ComputedRef<string>;
 	/** The values the preview fills variables with, examples included. */
 	previewValues: ComputedRef<Record<string, string>>;
+	/** Blocks whose condition the preview's values fail. */
+	leftOutBlocks: Ref<number>;
+	/** Show the Blocks with a condition whatever the values say. */
+	showsEveryBlock: Ref<boolean>;
 	renderWarnings: Ref<string[]>;
 	emailAnalysis: Ref<EmailAnalysis | null>;
 	healthScore: Ref<EmailHealthScore | null>;
@@ -155,6 +164,8 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	const isGeneratingHtml = ref(false);
 	const plainText = ref('');
 	const plainTextSource = ref('');
+	const leftOutBlocks = ref(0);
+	const showsEveryBlock = ref(false);
 	const renderWarnings = ref<string[]>([]);
 	const emailAnalysis = ref<EmailAnalysis | null>(null);
 	const healthScore = ref<EmailHealthScore | null>(null);
@@ -181,6 +192,9 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		...exampleValues.value,
 		...renderOptions?.value?.variableValues,
 	}));
+
+	const previewBlocks = (): EditorBlock[] =>
+		showsEveryBlock.value ? withoutConditions(canvasBlocks.value) : canvasBlocks.value;
 
 	/** The email's render options, with what the render options panel sets over them. */
 	const buildRenderOptions = (darkMode = false): RenderOptions => {
@@ -222,12 +236,13 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 
 	/** The preview values, which are all text, with the lists that repeats iterate as lists. */
 	const regionValues = (): Record<string, unknown> => {
-		const values: Record<string, unknown> = { ...previewValues.value };
+		const values = previewConditionValues(previewValues.value, variableType.value);
 		for (const { content } of canvasBlocks.value) {
 			const { variable } = content.repeat ?? {};
-			if (!variable || typeof values[variable] !== 'string') continue;
+			const text = variable && values[variable];
+			if (!variable || typeof text !== 'string') continue;
 			try {
-				const list: unknown = JSON.parse(values[variable]);
+				const list: unknown = JSON.parse(text);
 				if (Array.isArray(list)) values[variable] = list;
 			} catch {
 				// Not a list, so the Block repeats zero times; the render warns about it.
@@ -242,7 +257,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		const warnings: string[] = [];
 		opts.onWarning = (msg: string) => warnings.push(msg);
 
-		const html = renderEmailHtml(canvasBlocks.value, opts);
+		const html = renderEmailHtml(previewBlocks(), opts);
 		// The render leaves repeats to the send, so it says nothing about a list that
 		// is missing, is none or is cut.
 		if (canvasBlocks.value.some(({ content }) => content.repeat)) {
@@ -280,19 +295,15 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// a caller seeding a manual override wants the raw `{{token}}` body — the
 	// stored override is personalized per recipient at send time, so freezing a
 	// preview value into it would ship the same name to everyone. The same goes
-	// for blocks a preview value shows or hides: a template's seed holds what its
-	// save decides, without values; a transactional email decides per send, so
-	// its seed holds every block.
+	// for blocks a preview value shows or hides: each send decides about them, so
+	// the seed holds every block.
 	const renderPlainTextSource = (raw: string): string => {
 		const decided = canvasBlocks.value.some(({ content }) => content.condition || content.repeat);
 		if (!decided) return raw;
-		return variableType.value === 'data'
-			? renderPlainTextOfEveryBlock(canvasBlocks.value)
-			: renderPlainText(canvasBlocks.value);
+		return renderPlainTextOfEveryBlock(canvasBlocks.value);
 	};
 
-	const renderRawPlainText = (): string =>
-		renderPlainText(canvasBlocks.value, buildRenderOptions());
+	const renderRawPlainText = (): string => renderPlainText(previewBlocks(), buildRenderOptions());
 
 	const generatePlainText = (options?: { fillVariables?: boolean }): string => {
 		const raw = renderRawPlainText();
@@ -388,6 +399,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	// so each content change produces a complete, consistent preview. Plain text
 	// is rendered once and the substituted copy derived from it.
 	const regenerate = () => {
+		leftOutBlocks.value = countLeftOut(canvasBlocks.value, regionValues());
 		const rawPlainText = renderRawPlainText();
 		plainTextSource.value = renderPlainTextSource(rawPlainText);
 		plainText.value = fillPlainText(rawPlainText);
@@ -412,6 +424,7 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		} else {
 			previewMode.value = 'edit';
 			diffRequested.value = false;
+			showsEveryBlock.value = false;
 		}
 	};
 
@@ -426,6 +439,10 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 	watch(exampleValues, (next, previous) => {
 		if (previewMode.value === 'edit') return;
 		if (JSON.stringify(next) !== JSON.stringify(previous)) regenerate();
+	});
+
+	watch(showsEveryBlock, () => {
+		if (previewMode.value !== 'edit') regenerate();
 	});
 
 	// Re-render when render options change while in preview mode
@@ -450,6 +467,8 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		plainTextSource,
 		plainTextFooter,
 		previewValues,
+		leftOutBlocks,
+		showsEveryBlock,
 		renderWarnings,
 		emailAnalysis,
 		healthScore,

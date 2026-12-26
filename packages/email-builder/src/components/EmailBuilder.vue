@@ -25,6 +25,7 @@ import {
 // Components
 import EditorHeader from './EditorHeader.vue';
 import FocusModeOverlay from './FocusModeOverlay.vue';
+import PreviewConditionsBar from './PreviewConditionsBar.vue';
 import PreviewPanel from './PreviewPanel.vue';
 import DocumentCanvas from './canvas/DocumentCanvas.vue';
 import FloatingBlockSidebar from './canvas/FloatingBlockSidebar.vue';
@@ -135,6 +136,8 @@ const {
 	previewPlainText,
 	previewPlainTextSource,
 	previewPlainTextFooter,
+	previewLeftOutBlocks,
+	previewShowsEveryBlock,
 	previewRenderWarnings,
 	previewEmailAnalysis,
 	previewHealthScore,
@@ -326,8 +329,14 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 		/>
 
 		<!-- Preview mode -->
-		<div v-if="previewMode !== 'edit'" class="flex-1 overflow-hidden">
+		<div v-if="previewMode !== 'edit'" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+			<PreviewConditionsBar
+				v-if="previewLeftOutBlocks > 0"
+				v-model:shows-every-block="previewShowsEveryBlock"
+				:left-out="previewLeftOutBlocks"
+			/>
 			<PreviewPanel
+				class="flex-1 min-h-0"
 				:html="shownPreviewHtml"
 				:sent-html="previewSentHtml"
 				:subject="previewSubject"
