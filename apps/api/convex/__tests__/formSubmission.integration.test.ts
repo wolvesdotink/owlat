@@ -392,6 +392,63 @@ describe('submission.submit', () => {
 		expect(contact?.firstName).toBe('Ada');
 	});
 
+	it.each([
+		['de', 'de'],
+		[' de-AT ', 'de'],
+		['PT_br', 'pt'],
+		['fr', 'fr'],
+		['', undefined],
+		['german', undefined],
+		['d', undefined],
+		['de; drop', undefined],
+	])('gives a new contact the language of the page: %j → %j', async (pageLanguage, language) => {
+		const t = convexTest(schema, modules);
+		const formEndpointId = await createForm(t);
+
+		await t.mutation(internal.forms.submission.submit, {
+			formEndpointId,
+			submissionData: { email: 'reader@example.com', _language: pageLanguage },
+		});
+
+		const contact = await getContactByEmail(t, 'reader@example.com');
+		expect(contact).not.toBeNull();
+		expect(contact?.language).toBe(language);
+	});
+
+	it("does not store the browser's language", async () => {
+		const t = convexTest(schema, modules);
+		const formEndpointId = await createForm(t);
+
+		await t.mutation(internal.forms.submission.submit, {
+			formEndpointId,
+			submissionData: { email: 'reader@example.com' },
+			browserLocale: 'de',
+		});
+
+		const contact = await getContactByEmail(t, 'reader@example.com');
+		expect(contact).not.toBeNull();
+		expect(contact?.language).toBeUndefined();
+	});
+
+	it('leaves the language of an existing contact alone', async () => {
+		const t = convexTest(schema, modules);
+		const formEndpointId = await createForm(t);
+		await resolveThroughModule(t, {
+			channel: 'email',
+			identifier: 'returning@example.com',
+			source: 'api',
+			mode: 'upsert',
+			contactFields: { language: 'en' },
+		});
+
+		await t.mutation(internal.forms.submission.submit, {
+			formEndpointId,
+			submissionData: { email: 'returning@example.com', _language: 'de' },
+		});
+
+		expect((await getContactByEmail(t, 'returning@example.com'))?.language).toBe('en');
+	});
+
 	it("writes 'pending_confirmation' + records the DOI token for a DOI-required topic", async () => {
 		const t = convexTest(schema, modules);
 		rateLimiterTest.register(t);
