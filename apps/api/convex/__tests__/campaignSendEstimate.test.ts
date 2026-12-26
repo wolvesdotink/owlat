@@ -190,12 +190,12 @@ describe('getCampaignSendEstimate — day counts', () => {
 			recipientCount: 500,
 		});
 
-		expect(estimate.remainingToday).toBe(1_000);
+		expect(estimate.remainingToday).toBe(800);
 		expect(estimate.estimatedDays).toBe(1);
 	});
 
 	/**
-	 * A day-1 IP with today's cap spent projects 0 / 100 / 200 / 200 / 700 …, so
+	 * A day-1 IP with today's cap spent projects 0 / 100 / 160 / 160 / 560 …, so
 	 * 600 recipients land on the fifth calendar day — the SAME schedule the
 	 * binding gate refuses with. The two must never disagree.
 	 */

@@ -56,6 +56,8 @@ export const warmingIpFields = {
 	currentDay: v.number(),
 	dailyCap: v.number(),
 	sentToday: v.number(),
+	// The part of `sentToday` that was campaign mail. Absent for none, or unknown.
+	bulkSentToday: v.optional(v.number()),
 	bounceRate: v.number(),
 	deferralRate: v.number(),
 	pool: v.string(),

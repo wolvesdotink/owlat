@@ -20,8 +20,9 @@
  *    does not claim one. The error runs in BOTH directions, and each direction
  *    is deliberate:
  *
- *      · OPTIMISTIC — it assumes the whole per-IP cap is available to THIS
- *        campaign. Transactional and automation traffic share those IPs, so a
+ *      · OPTIMISTIC — it assumes that all an IP may send of campaign mail is
+ *        available to THIS campaign. Other campaigns and automations share those
+ *        IPs, and so does transactional mail beyond the part kept for it, so a
  *        busy deployment really has less. This is the direction that matters
  *        for the gate: it is what keeps the refusal conservative. A campaign
  *        the projection says cannot finish will not finish.
@@ -51,7 +52,11 @@
 
 import { campaignSendingIps } from '@owlat/shared/campaignIpPool';
 import { normalizeIpAddress } from '@owlat/shared/ipAddress';
-import { ADAPTIVE_WARMING_POLICY, getWarmingCapForDay } from '@owlat/shared/warming';
+import {
+	ADAPTIVE_WARMING_POLICY,
+	bulkDailyCeiling,
+	getWarmingCapForDay,
+} from '@owlat/shared/warming';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Doc } from '../_generated/dataModel';
 import { DAY_MS } from '../lib/constants';
@@ -97,6 +102,13 @@ export interface WarmingCapacityOptions {
 	 * answers `null` (capacity unknown) exactly as the internal read would.
 	 */
 	warmingState?: Doc<'warmingState'> | null;
+	/**
+	 * Count only the part of each daily cap that the MTA lets campaign mail use
+	 * (`bulkDailyCeiling`). The campaign planners set it. The ramp controller must
+	 * not: it keeps a reserve for transactional mail of its own, and would count
+	 * the same part twice.
+	 */
+	isForCampaignMail?: boolean;
 }
 
 /**
@@ -154,19 +166,30 @@ function campaignIps(warmingState: Doc<'warmingState'>): {
  * a cap spent yesterday would leave a multi-day send no capacity at the very
  * instant it resumes, on every day. Its `dailyCap` is that earlier day's as
  * well, so today's whole cap is projected from it (`projectedCap`).
+ *
+ * The MTA checks campaign mail against two limits: all mail of the IP against its
+ * cap, and campaign mail alone against its part of the cap (`dayOf`).
  */
-function sumRemainingToday(campaignIps: readonly WarmingIp[], daysSinceSync: number): number {
+function sumRemainingToday(
+	campaignIps: readonly WarmingIp[],
+	daysSinceSync: number,
+	dayOf: (cap: number) => number
+): number {
 	let remainingToday = 0;
 	for (const ip of campaignIps) {
 		const syncedCap = Number.isFinite(ip.dailyCap) ? ip.dailyCap : 0;
 		if (daysSinceSync > 0) {
 			const cap = projectedCap(ip, daysSinceSync);
 			// Only the MTA's health check lifts the cap of an IP that reaches day 30.
-			remainingToday += Number.isFinite(cap) ? cap : syncedCap;
+			remainingToday += dayOf(Number.isFinite(cap) ? cap : syncedCap);
 			continue;
 		}
 		const sentToday = Number.isFinite(ip.sentToday) ? ip.sentToday : 0;
-		remainingToday += Math.max(0, syncedCap - sentToday);
+		const bulkSentToday = ip.bulkSentToday ?? 0;
+		remainingToday += Math.max(
+			0,
+			Math.min(syncedCap - sentToday, dayOf(syncedCap) - bulkSentToday)
+		);
 	}
 	return remainingToday;
 }
@@ -269,7 +292,8 @@ export async function loadWarmingCapacity(
 		0,
 		Math.floor(options.now / DAY_MS) - Math.floor(warmingState.syncedAt / DAY_MS)
 	);
-	const remainingToday = sumRemainingToday(sendingIps, daysSinceSync);
+	const dayOf = options.isForCampaignMail ? bulkDailyCeiling : (cap: number) => cap;
+	const remainingToday = sumRemainingToday(sendingIps, daysSinceSync, dayOf);
 
 	const byDay: number[] = [];
 	// Only today's slice is partially consumed; every later day is whole.
@@ -282,7 +306,7 @@ export async function loadWarmingCapacity(
 		let projected = 0;
 		let unbounded = false;
 		for (const ip of sendingIps) {
-			const cap = projectedCap(ip, daysSinceSync + day);
+			const cap = dayOf(projectedCap(ip, daysSinceSync + day));
 			if (!Number.isFinite(cap)) {
 				unbounded = true;
 				break;
@@ -299,6 +323,6 @@ export async function loadWarmingCapacity(
 		byDay.push(projected);
 	}
 	if (byDay.length === 0) return null;
-	const providerShares = narrowedProviderShares(sendingIps);
+	const providerShares = narrowedProviderShares(sendingIps, dayOf);
 	return { remainingToday, byDay, ...(providerShares ? { providerShares } : {}) };
 }

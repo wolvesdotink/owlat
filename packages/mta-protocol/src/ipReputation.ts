@@ -70,6 +70,11 @@ export interface MtaIpReputationPayload {
 		 * is dropped, never allowed to reject the whole snapshot.
 		 */
 		narrowedProviders?: NarrowedProvider[];
+		/**
+		 * The part of `sent` that was campaign mail. Absent for none, and from an
+		 * MTA older than this field. Not part of the row guard either.
+		 */
+		bulkSent?: number;
 		pool: string;
 		active: boolean;
 		blockReasons?: IpReadinessBlockReason[];
@@ -271,6 +276,7 @@ export function normalizeIpReputationPayload(value: unknown) {
 			pool: ip.pool,
 			active: ip.active && !hasUnknownReason,
 			...(narrowedProviders.length > 0 ? { narrowedProviders } : {}),
+			...(typeof ip.bulkSent === 'number' && ip.bulkSent > 0 ? { bulkSentToday: ip.bulkSent } : {}),
 			...(Array.isArray(ip.blockReasons) ? { blockReasons } : {}),
 			...(typeof ip.dnsbl === 'string' ? { dnsbl: ip.dnsbl } : {}),
 			...(Array.isArray(ip.dnsblListings) ? { dnsblListings: ip.dnsblListings } : {}),

@@ -39,6 +39,7 @@ import {
 	WIRE_FIXTURE_NOW,
 } from '@owlat/mta-protocol/wireFixtures';
 import { normalizeIpReputationPayload } from '@owlat/mta-protocol/ipReputation';
+import { warmingBulkDailyKey } from '../../intelligence/warmingKeys.js';
 
 const canSend = vi.hoisted(() => vi.fn());
 const canSendScope = vi.hoisted(() => vi.fn());
@@ -661,6 +662,23 @@ describe('ip-reputation snapshot', () => {
 		expect(normalizeIpReputationPayload(payload)?.ips[0]?.narrowedProviders).toEqual([
 			{ provider: 'microsoft', capMultiplier: 0.25 },
 		]);
+	});
+
+	it('carries the campaign mail an address sent today, up to the stored row', async () => {
+		const today = new Date().toISOString().split('T')[0]!;
+		const redis = {
+			hget: () => Promise.resolve(null),
+			get: (key: string) =>
+				Promise.resolve(key === warmingBulkDailyKey('192.0.2.10', today) ? '37' : null),
+		} as unknown as Redis;
+		const config = {
+			ipPools: { transactional: [], campaign: ['192.0.2.10'] },
+		} as unknown as MtaConfig;
+		const app = new Hono();
+		app.route('/ip-reputation', createIpReputationRoutes(redis, config));
+
+		const payload: unknown = await (await app.request('/ip-reputation')).json();
+		expect(normalizeIpReputationPayload(payload)?.ips[0]?.bulkSentToday).toBe(37);
 	});
 
 	it('serves a snapshot the consumer’s normalizer accepts', async () => {

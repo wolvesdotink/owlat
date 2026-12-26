@@ -87,7 +87,7 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 		});
 		await seedCampaignCellShares(t, 0.5);
 
-		// 300 own-arm messages against 500 of horizon capacity: it fits, and it
+		// 300 own-arm messages against 420 of horizon capacity: it fits, and it
 		// fits MEASURABLY — `capacityKnown: true` is what separates this from the
 		// old "the env says SES, so nothing is known" pass.
 		expect(await assessCampaign(t, campaignId)).toEqual({ capacityKnown: true, fits: true });
@@ -122,11 +122,11 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 		});
 		await seedCampaignCellShares(t, 0.05);
 
-		// The gate: 30 own-arm messages against 500 of horizon capacity.
+		// The gate: 30 own-arm messages against 420 of horizon capacity.
 		expect(await assessCampaign(t, campaignId)).toEqual({ capacityKnown: true, fits: true });
 
 		// The advisory readout the campaign editor renders beside it: 600 against
-		// the same 0 / 100 / 200 / 200 / 700 projection.
+		// the same 0 / 100 / 160 / 160 / 560 projection.
 		const estimate = await t.query(api.analytics.reputationQueries.getCampaignSendEstimate, {
 			recipientCount: 600,
 		});
@@ -283,7 +283,7 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 			],
 		});
 		// Floor 0.9, peak 1: even the guaranteed 540 own-arm messages overrun the
-		// 500 the horizon carries, so the refusal is sound.
+		// 420 the horizon carries, so the refusal is sound.
 		await seedCampaignCellShares(t, 1, { gmail: 0.9 });
 
 		const result = await runPreflight(t, campaignId);
@@ -293,7 +293,7 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 		expect(result.reason).toBe('exceeds_sending_capacity');
 		// 600 recipients, never the 540 messages the verdict was decided on.
 		expect(result.capacityPlan?.covered).toBe(600);
-		expect(result.capacityPlan?.slices).toEqual([0, 100, 200, 200, 100]);
+		expect(result.capacityPlan?.slices).toEqual([0, 100, 160, 160, 180]);
 		expect(result.capacityPlan?.audienceUnderCounted).toBe(false);
 		expect(result.message).toContain('about 5 days');
 	});
@@ -342,7 +342,7 @@ describe('pre-flight capacity gate — adaptive_mix splits the audience, the env
 			now: MIDNIGHT,
 		});
 
-		// Six days over 0 / 100 / 200 / 200 / 700 / 700 — where the 700 own-arm
+		// Six days over 0 / 100 / 160 / 160 / 560 / 560 — where the 700 own-arm
 		// messages the verdict was decided on finish on day five.
 		expect(walkerPlan.days).toBe(6);
 		expect(result.capacityPlan?.days).toBe(walkerPlan.days);
