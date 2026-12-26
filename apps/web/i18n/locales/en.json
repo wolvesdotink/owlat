@@ -6815,6 +6815,7 @@
 				},
 				"emptyPlain": "The plain-text alternative is empty. Recipients whose client shows text/plain would see nothing.",
 				"hint": "Rendered by the same builder the send path uses, so this is what actually leaves the building.",
+				"loadFailed": "Couldn't load the preview. Check your connection and try again. If it keeps failing, reload the page.",
 				"panes": {
 					"dark": "Dark mode",
 					"html": "HTML",
@@ -15848,7 +15849,60 @@
 			},
 			"reverseDnsBody": "Every sending IP above needs a PTR record pointing at its EHLO hostname. You set it where you rent the IP — your hosting provider's console — not in your DNS zone. Setup checks it before it completes, and no mail leaves the server until it matches.",
 			"reverseDnsHeading": "Reverse DNS (PTR) — set this before you finish",
-			"setupTokenHelp": "Printed by the owlat setup command when it enabled setup mode. Required to verify the provider and launch.",
+			"sendingCheck": {
+				"title": "Can this server send mail itself?",
+				"body": "Running your own MTA works only if this server may use port 25, has matching reverse DNS and is not on a blocklist. Check it before you choose. The result is advice: you can pick any option below.",
+				"privacy": "The check connects to Gmail, Outlook and Yahoo on port 25 without sending mail, and looks this server's public address up in DNS and on public blocklists.",
+				"run": "Check this server",
+				"running": "Checking…",
+				"again": "Check again",
+				"missingToken": "Enter the setup token printed by `owlat setup` first.",
+				"wrongToken": "That is not the setup token `owlat setup` printed. Copy it again.",
+				"failed": "The check did not finish. Try again, or choose an option below without it.",
+				"couldNotCheck": "Could not check",
+				"noAddress": "This server's public address could not be read, so nothing could be looked up for it.",
+				"port25": {
+					"label": "Outgoing port 25",
+					"open": "Open",
+					"blocked": "Blocked",
+					"unknown": "Could not check. This does not mean it is blocked."
+				},
+				"reverseDns": {
+					"label": "Reverse DNS (PTR)",
+					"ok": "{address} is {names}, and the name points back.",
+					"mismatch": "{address} is {names}, but the name does not point back.",
+					"missing": "{address} has no name."
+				},
+				"blocklists": {
+					"label": "Blocklists",
+					"listed": "Listed by {lists}.",
+					"clean": "Not listed by {lists}.",
+					"unknown": "No usable answer from {lists}."
+				},
+				"relay": {
+					"title": "Use a relay for now",
+					"body": "Mail sent straight from this server would not arrive reliably as it is now. A relay such as Amazon SES or an SMTP relay sends it for you."
+				},
+				"direct": {
+					"title": "This server can send mail itself",
+					"body": "Your own MTA and a relay are both good choices. With your own MTA, the reverse DNS name and the EHLO hostname must be the same."
+				},
+				"unknown": {
+					"title": "Not everything could be checked",
+					"body": "Nothing found that stops this server from sending. A relay is the safe choice. With your own MTA, run `owlat doctor` after the install to check again."
+				},
+				"fixes": {
+					"title": "To send from this server instead, change this first:",
+					"port25": "Ask your hosting provider to open outgoing port 25 for this server. Some providers never do.",
+					"noPtr": "Set reverse DNS for this address to your mail hostname, in your hosting provider's console.",
+					"ptrMismatch": "Set reverse DNS to your mail hostname in your hosting provider's console, and point that hostname at this address with an A record.",
+					"noIpv4": "Add a public IPv4 address. Many mail servers accept mail over IPv4 only.",
+					"listed": "Ask {list} to remove this address from its list, or use another address.",
+					"listedByPolicy": "Spamhaus lists this address as one that should not send mail itself. Request an exclusion for it at Spamhaus, or ask your hosting provider to.",
+					"listedNetwork": "Spamhaus blocks the whole network this address belongs to. Ask your hosting provider for an address in another network."
+				}
+			},
+			"setupTokenHelp": "Printed by the owlat setup command when it enabled setup mode. Required to check this server, to verify the provider and to launch.",
 			"setupTokenLabel": "Setup token",
 			"smtpHostHelp": "The relay handles delivery, so authentication (SPF/DKIM) is set up on the relay's side, not Owlat's.",
 			"smtpPresetHint": "Prefills the server, port, and encryption. Pick Custom for any other SMTP server.",

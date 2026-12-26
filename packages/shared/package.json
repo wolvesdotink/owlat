@@ -426,6 +426,18 @@
 			"types": "./src/mailAuthPolicy.ts",
 			"import": "./src/mailAuthPolicy.ts"
 		},
+		"./ehloProbe": {
+			"types": "./src/ehloProbe.ts",
+			"import": "./src/ehloProbe.ts"
+		},
+		"./port25": {
+			"types": "./src/port25.ts",
+			"import": "./src/port25.ts"
+		},
+		"./sendingPreflight": {
+			"types": "./src/sendingPreflight.ts",
+			"import": "./src/sendingPreflight.ts"
+		},
 		"./ipAudit": {
 			"types": "./src/ipAudit.ts",
 			"import": "./src/ipAudit.ts"

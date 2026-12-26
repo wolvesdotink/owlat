@@ -14,10 +14,12 @@
  *    AI draft that replaces the written text or is taken back out. A copy of the
  *    draft that brings its own blocks is left as it is.
  *
- * Part of the composer, which already loads the renderer to preview what is sent.
+ * It brings the email renderer with it: load it with `loadPostboxRenderer`, never
+ * with a static import. What the composer reads with no design open is in
+ * `postboxDesignBody`.
  */
-// Types only: the builder is loaded when a design opens, not with the composer.
-import type { EditorBlock, TextBlockContent } from '@owlat/email-builder';
+// Types only: the designer loads the builder in a chunk of its own.
+import type { EditorBlock } from '@owlat/email-builder';
 import { toRaw } from 'vue';
 import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import { renderPlainText, sanitizeEditorHtml } from '@owlat/email-renderer';
@@ -30,6 +32,7 @@ import {
 	isDesignText,
 	markDesignText,
 	markPlaceholder,
+	TEXT_LOOK,
 	unmarkDesignText,
 } from './postboxDesignBody';
 
@@ -38,23 +41,6 @@ import {
  * that replaces it later finds it, also after the draft was reopened.
  */
 const WRITTEN_BLOCK_ID = 'postbox-written';
-
-/** The content of a new text Block in the builder, without its text. */
-export const TEXT_LOOK = {
-	blockType: 'paragraph',
-	fontSize: 16,
-	textColor: '#374151',
-	lineHeight: 1.5,
-	paddingTop: 16,
-	paddingRight: 24,
-	paddingBottom: 16,
-	paddingLeft: 24,
-	paddingLinked: false,
-	marginTop: 0,
-	marginRight: 0,
-	marginBottom: 0,
-	marginLeft: 0,
-} satisfies Omit<TextBlockContent, 'html'>;
 
 const CID_IMAGE = /(<img\b[^>]*?)\ssrc="cid:([^"]+)"/gi;
 const DIV_OPEN = /<div[^>]*/gi;
@@ -132,19 +118,6 @@ function blockText(block: EditorBlock): string {
 
 function designText(blocks: readonly EditorBlock[]): string {
 	return markDesignText(blocks.map(blockText).join(''));
-}
-
-/** Whether plain writing can hold all of a design: nothing but text in its default look. */
-export function isPlainDesign(blocks: readonly EditorBlock[]): boolean {
-	const plain: Record<string, unknown> = TEXT_LOOK;
-	return blocks.every(
-		(block) =>
-			block.type === 'text' &&
-			Object.entries(block.content).every(
-				([name, value]) =>
-					name === 'html' || name === 'blockType' || value === undefined || value === plain[name]
-			)
-	);
 }
 
 function copyOf(blocks: readonly EditorBlock[]): EditorBlock[] {

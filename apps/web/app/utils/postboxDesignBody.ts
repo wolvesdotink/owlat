@@ -8,10 +8,11 @@
  * on the server, the Coach, the draft list. The marker is how opening the
  * design again tells its own words from text written outside of it.
  *
- * A leaf without the email builder, because the composer reads it with no
- * design open.
+ * A leaf without the email builder or renderer, because the composer reads it
+ * with no design open.
  */
 
+import type { EditorBlock, TextBlockContent } from '@owlat/email-builder';
 import { divBlockEnd } from './postboxSelectedQuote';
 
 const OPEN = '<div data-postbox-design="true">';
@@ -51,4 +52,34 @@ export function unmarkDesignText(fresh: string): string {
 	const words =
 		end === null ? fresh.slice(OPEN.length) : fresh.slice(OPEN.length, end - CLOSE.length);
 	return `${words.replace(PLACEHOLDERS, '')}${afterDesignText(fresh)}`;
+}
+
+/** The content of a new text Block in the builder, without its text. */
+export const TEXT_LOOK = {
+	blockType: 'paragraph',
+	fontSize: 16,
+	textColor: '#374151',
+	lineHeight: 1.5,
+	paddingTop: 16,
+	paddingRight: 24,
+	paddingBottom: 16,
+	paddingLeft: 24,
+	paddingLinked: false,
+	marginTop: 0,
+	marginRight: 0,
+	marginBottom: 0,
+	marginLeft: 0,
+} satisfies Omit<TextBlockContent, 'html'>;
+
+/** Whether plain writing can hold all of a design: nothing but text in its default look. */
+export function isPlainDesign(blocks: readonly EditorBlock[]): boolean {
+	const plain: Record<string, unknown> = TEXT_LOOK;
+	return blocks.every(
+		(block) =>
+			block.type === 'text' &&
+			Object.entries(block.content).every(
+				([name, value]) =>
+					name === 'html' || name === 'blockType' || value === undefined || value === plain[name]
+			)
+	);
 }

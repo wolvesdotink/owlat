@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { ref, type Ref } from 'vue';
 import { getDefaultFlags } from '@owlat/shared/featureFlags';
+import type { SendingPreflight } from '@owlat/shared/sendingPreflight';
 import { installNuxtStubs, mountDashboardPage } from '~/__tests__/a11y';
 import { i18nStubs } from '~/__tests__/i18n';
 import { useSetupWizard } from '~/composables/useSetupWizard';
@@ -132,18 +133,14 @@ describe('setup email step, credentials from the catalog', () => {
 		expect(inputLabels(wrapper)).toEqual(expect.arrayContaining(labels));
 	});
 
-	it('asks for the setup token exactly when the selected kind declares a live check', async () => {
+	it('asks for the setup token once, whichever kind is selected', async () => {
 		const wrapper = mountStep();
-		for (const [kind, probed] of [
-			['resend', true],
-			['emailit', true],
-			['smtp', true],
-			['ses', false],
-			['mandrill', false],
-			['mta', false],
-		] as const) {
+		for (const kind of ['resend', 'smtp', 'ses', 'mta']) {
 			await wrapper.get(`input[type="radio"][value="${kind}"]`).setValue(true);
-			expect(inputLabels(wrapper).includes('Setup token'), kind).toBe(probed);
+			expect(
+				inputLabels(wrapper).filter((label) => label === 'Setup token'),
+				kind
+			).toHaveLength(1);
 		}
 	});
 
@@ -228,5 +225,95 @@ describe('setup email step, re-opened from a collected env', () => {
 		expect(inputByLabel(wrapper, 'Server host').attributes('disabled')).toBeUndefined();
 		expect(inputByLabel(wrapper, 'Port').element.value).toBe('2525');
 		expect(inputByLabel(wrapper, 'Username').element.value).toBe('postmaster');
+	});
+});
+
+describe('setup email step, checking this server', () => {
+	const BLOCKED: SendingPreflight = {
+		address: '192.0.2.10',
+		port25: 'blocked',
+		reverseDns: 'failed',
+		ptrNames: [],
+		blocklists: [
+			{ name: 'Spamhaus', status: 'unknown' },
+			{ name: 'SpamCop', status: 'clean' },
+		],
+		problems: [
+			{ id: 'port25_blocked', message: '', nextAction: '' },
+			{ id: 'no_ptr', message: '', nextAction: '' },
+		],
+		recommendation: 'relay',
+	};
+
+	beforeEach(() => install({ campaigns: true }));
+
+	async function runCheck(answer: () => Promise<unknown>) {
+		const fetchMock = vi.fn(answer);
+		vi.stubGlobal('$fetch', fetchMock);
+		const wrapper = mountStep();
+		await inputByLabel(wrapper, 'Transactional IPs').setValue('192.0.2.10');
+		await inputByLabel(wrapper, 'Setup token').setValue('stk_test');
+		await wrapper.get('[data-testid="sending-check-run"]').trigger('click');
+		await flushPromises();
+		return { wrapper, fetchMock };
+	}
+
+	it('asks for the setup token instead of calling the server without one', async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal('$fetch', fetchMock);
+		const wrapper = mountStep();
+		await wrapper.get('[data-testid="sending-check-run"]').trigger('click');
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(wrapper.text()).toContain('Enter the setup token printed by `owlat setup` first.');
+	});
+
+	it('recommends a relay with what to change, and leaves the choice alone', async () => {
+		const { wrapper, fetchMock } = await runCheck(async () => BLOCKED);
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/api/setup/sending-check',
+			expect.objectContaining({
+				headers: expect.objectContaining({ 'X-Setup-Token': 'stk_test' }),
+				body: { ips: '192.0.2.10' },
+			})
+		);
+		const result = wrapper.get('[data-testid="sending-check-result"]').text();
+		expect(result).toContain('Use a relay for now');
+		expect(result).toContain('Blocked');
+		expect(result).toContain('192.0.2.10 has no name.');
+		expect(result).toContain('Not listed by SpamCop. No usable answer from Spamhaus.');
+		expect(result).toContain('Ask your hosting provider to open outgoing port 25');
+		expect(result).toContain('Set reverse DNS for this address');
+		expect(
+			(wrapper.get('input[type="radio"][value="mta"]').element as HTMLInputElement).checked
+		).toBe(true);
+	});
+
+	it('says "could not check" without calling the port blocked', async () => {
+		const { wrapper } = await runCheck(async () => ({
+			...BLOCKED,
+			address: null,
+			port25: 'unknown',
+			reverseDns: 'unknown',
+			blocklists: [],
+			problems: [],
+			recommendation: 'unknown',
+		}));
+		const result = wrapper.get('[data-testid="sending-check-result"]').text();
+		expect(result).toContain('Not everything could be checked');
+		expect(result).toContain('This does not mean it is blocked.');
+		expect(result).toContain('public address could not be read');
+		expect(result).not.toContain('Use a relay for now');
+	});
+
+	it('still lets the operator go on when the check fails', async () => {
+		const { wrapper } = await runCheck(async () => {
+			throw new Error('offline');
+		});
+		expect(wrapper.text()).toContain('The check did not finish.');
+		await wrapper.get('input[type="radio"][value="mandrill"]').setValue(true);
+		await inputByLabel(wrapper, 'Mailchimp Transactional API key').setValue('md-123');
+		await wrapper.get('form').trigger('submit');
+		await flushPromises();
+		expect(state.get('setupEnv')?.value).toMatchObject({ EMAIL_PROVIDER: 'mandrill' });
 	});
 });
