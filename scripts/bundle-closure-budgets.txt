@@ -72,7 +72,7 @@ route 3 pages/dashboard/admin/instance/autonomy.vue
 # The logo picker on this page decides whether a picture needs a copy for emails,
 # so the list of formats and the composable that stores the copy load with it. The
 # drawing itself loads on demand (utils/emailImage.ts).
-route 155 pages/dashboard/admin/instance/brand-kit.vue
+route 157 pages/dashboard/admin/instance/brand-kit.vue
 route 25 pages/dashboard/admin/instance/channels.vue
 route 22 pages/dashboard/admin/instance/desktop-updates.vue
 route 3 pages/dashboard/admin/instance/email-theme.vue
@@ -120,8 +120,9 @@ route 36 pages/dashboard/campaigns/[id]/report.vue
 route 15 pages/dashboard/campaigns/[id]/sends/[sendId].vue
 route 55 pages/dashboard/campaigns/index.vue
 # The check before sending names picture formats some mail apps do not show, so the
-# list of formats loads with the page.
-route 354 pages/dashboard/campaigns/new.vue
+# list of formats loads with the page. That check uses the renderer, which brings
+# the list of mail clients and the simulator of each.
+route 356 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue
@@ -185,15 +186,16 @@ route 42 pages/dashboard/send/blocks/index.vue
 # Its picture picker decides whether a picture needs a copy for emails, so the list
 # of formats and the composable that stores the copy load with the page. The drawing
 # loads on demand (utils/emailImage.ts).
-route 333 pages/dashboard/send/emails/[id]/edit.vue
+# The renderer brings the list of mail clients and the simulator of each.
+route 335 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
-route 152 pages/dashboard/send/emails/[id]/settings.vue
+route 154 pages/dashboard/send/emails/[id]/settings.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
-route 156 pages/dashboard/send/emails/[id]/translations.vue
+route 158 pages/dashboard/send/emails/[id]/translations.vue
 route 51 pages/dashboard/send/index.vue
 route 3 pages/dashboard/send/marketing/index.vue
 route 30 pages/dashboard/send/media.vue
@@ -204,12 +206,13 @@ route 30 pages/dashboard/send/media.vue
 # Its picture picker decides whether a picture needs a copy for emails, so the list
 # of formats and the composable that stores the copy load with the page. The drawing
 # loads on demand (utils/emailImage.ts).
-route 328 pages/dashboard/send/transactional/[id]/edit.vue
+# The renderer brings the list of mail clients and the simulator of each.
+route 330 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
-route 156 pages/dashboard/send/transactional/[id]/translations.vue
+route 158 pages/dashboard/send/transactional/[id]/translations.vue
 route 49 pages/dashboard/send/transactional/index.vue
 route 22 pages/dashboard/visualizations.vue
 route 9 pages/desktop/connect.vue

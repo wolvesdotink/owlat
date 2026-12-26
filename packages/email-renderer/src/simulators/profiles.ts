@@ -41,6 +41,8 @@ const isOneOf = (property: string, names: readonly string[]): boolean =>
 
 const words = (list: string): string[] => list.split(/\s+/).filter(Boolean);
 
+const IMPORTANT = /!\s*important\s*$/i;
+
 /** Keeps every declaration except `properties` and those whose value matches `values`. */
 const without = (
 	properties: string,
@@ -52,6 +54,7 @@ const without = (
 		!isOneOf(property, dropped) &&
 		!(property.startsWith('--') && values?.test('var(')) &&
 		!values?.test(value) &&
+		!values?.test(value.replace(IMPORTANT, '').trimEnd()) &&
 		!(property === 'position' && position !== null && !position.test(value));
 };
 
@@ -79,6 +82,8 @@ interface BrowserClient {
 	keepSelector?: (selector: string) => boolean;
 	media?: (conditions: string) => string;
 	atRules?: string;
+	/** Drops a rule or `style` attribute that holds a comment. */
+	dropsCommented?: boolean;
 	dropTags?: string;
 	fontLinks?: boolean;
 	srcset?: boolean;
@@ -94,6 +99,7 @@ const browserClient = ({
 	keepSelector = everySelector,
 	media = everyMedia,
 	atRules = 'media supports keyframes font-face import',
+	dropsCommented = false,
 	dropTags = '',
 	fontLinks = false,
 	srcset = true,
@@ -103,7 +109,13 @@ const browserClient = ({
 	const keepDeclaration = without(drops, dropsValues ?? null, position ?? null);
 	return {
 		styles: 'all',
-		rules: { keepDeclaration, keepSelector, media, atRules: new Set(words(atRules)) },
+		rules: {
+			keepDeclaration,
+			keepSelector,
+			media,
+			atRules: new Set(words(atRules)),
+			dropsCommented,
+		},
 		keepInline: (_tag, property, value) => keepDeclaration(property, value),
 		dropTags: new Set(words(dropTags)),
 		fontLinks,
@@ -253,6 +265,68 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		dropTags: `${FORM_TAGS} ${MEDIA_TAGS} picture source`,
 		srcset: false,
 	}),
+	// GMX and WEB.DE on the web, which are one webmail under two names.
+	gmxWeb: {
+		...browserClient({
+			drops: `align-items animation aspect-ratio backdrop-filter background-blend-mode
+				background-clip background-origin background-size block-size border-block border-image
+				border-inline border-radius box-shadow clip-path color-scheme column-count filter
+				flex-direction flex-wrap font-kerning gap grid-template hyphenate-character
+				hyphenate-limit-chars inline-size inset justify-content margin-block margin-inline
+				mask-image max-inline-size min-block-size mix-blend-mode object-fit object-position
+				opacity orphans outline-offset padding-block padding-inline resize tab-size
+				text-decoration-color text-decoration-line text-decoration-skip-ink
+				text-decoration-style text-decoration-thickness text-emphasis text-orientation
+				text-overflow text-underline text-wrap transform user-select widows word-break
+				writing-mode`,
+			dropsValues:
+				/!\s*important|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
+			position: /^sticky/i,
+			dropTags: `${FORM_TAGS} button ${MEDIA_TAGS} picture source svg`,
+			srcset: false,
+		}),
+		styles: 'none',
+	},
+	gmxIos: browserClient({
+		drops: 'cursor resize user-select',
+		keepSelector: (selector) => !/:visited/i.test(selector),
+		fontLinks: true,
+	}),
+	gmxAndroid: browserClient({
+		drops: 'tab-size word-break',
+		keepSelector: (selector) =>
+			!/:(?:checked|default|focus|target|visited|:?placeholder)/i.test(selector),
+		atRules: 'media supports keyframes',
+		dropTags: `${FORM_TAGS} button ${MEDIA_TAGS} picture source svg`,
+		srcset: false,
+	}),
+	// The webmail and both apps, which differ in a few properties: what one of them
+	// supports stays. `inline-size` goes, because the newer of its two tests says so.
+	orange: browserClient({
+		drops: `accent-color align-items animation aspect-ratio backdrop-filter
+			background-blend-mode background-clip background-origin background-size block-size
+			border-image border-radius box-shadow box-sizing clip-path filter flex-direction
+			flex-wrap gap grid-template inline-size justify-content mix-blend-mode object-fit
+			object-position opacity outline resize scroll-snap text-decoration-skip-ink transform
+			transition visibility writing-mode`,
+		// `!important` counts only after a space; without one the declaration goes.
+		dropsValues:
+			/\S!important|\b(?:fit|max|min)-content\b|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
+		position: /^(?:relative|absolute)/i,
+		keepSelector: (selector) => !/:(?:checked|:?before|:?after|:?placeholder)/i.test(selector),
+		atRules: 'media supports',
+		dropsCommented: true,
+		dropTags: `form input ${MEDIA_TAGS} picture source`,
+		srcset: false,
+	}),
+	laPoste: {
+		...browserClient({
+			position: /^(?:relative|sticky)/i,
+			dropTags: `${FORM_TAGS} ${MEDIA_TAGS}`,
+		}),
+		styles: 'none',
+		dataImages: false,
+	},
 	hey: browserClient({
 		drops: 'color-scheme',
 		keepSelector: (selector) => !/:(?:checked|target)/i.test(selector),

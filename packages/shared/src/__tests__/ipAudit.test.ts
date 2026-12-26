@@ -33,7 +33,6 @@ function input(overrides: Partial<IpAuditInput> = {}): IpAuditInput {
 			zone('spamhaus', 'clean'),
 			zone('barracuda', 'clean'),
 			zone('spamcop', 'clean'),
-			zone('sorbs', 'clean'),
 			zone('invaluement', 'skipped'),
 			zone('abusix', 'skipped'),
 		],
@@ -65,10 +64,20 @@ describe('audit zone catalogue', () => {
 		expect(dnsblZoneHost(DNSBL_LISTS.spamhaus, undefined)).toBe('zen.spamhaus.org');
 	});
 
+	it('asks only blocklists that are still in service', () => {
+		expect(IP_AUDIT_ZONES.map((entry) => entry.id)).toEqual([
+			'spamhaus',
+			'barracuda',
+			'spamcop',
+			'invaluement',
+			'abusix',
+		]);
+	});
+
 	it('marks the keyed feeds as credential-gated and IPv4-aware', () => {
 		const invaluement = IP_AUDIT_ZONES.find((entry) => entry.id === 'invaluement');
 		expect(invaluement?.requiresCredential).toBe(true);
-		expect(IP_AUDIT_ZONES.find((entry) => entry.id === 'sorbs')?.addressFamilies).toEqual(['ipv4']);
+		expect(invaluement?.addressFamilies).toEqual(['ipv4']);
 	});
 });
 

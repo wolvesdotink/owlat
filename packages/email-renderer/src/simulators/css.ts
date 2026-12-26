@@ -117,6 +117,8 @@ export interface RuleFilter {
 	media: (conditions: string) => string;
 	/** Other at-rules the client reads, without the `@`. */
 	atRules: ReadonlySet<string>;
+	/** The client drops a rule that holds a comment. */
+	dropsCommented?: boolean;
 }
 
 /** Index of the `}` closing the block opened before `from`, or the end of the CSS. */
@@ -175,6 +177,11 @@ export const filterRules = (
 		i = close + 1;
 
 		if (!atRule) {
+			if (filter.dropsCommented && (prelude + body).includes('/*')) {
+				removed += filterDeclarations(cssCode(body).code, () => false).removed;
+				changed = true;
+				continue;
+			}
 			const all = splitList(prelude);
 			const selectors = all.filter(filter.keepSelector);
 			if (selectors.length < all.length) changed = true;

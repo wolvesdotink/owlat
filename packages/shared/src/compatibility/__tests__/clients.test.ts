@@ -35,7 +35,8 @@ describe('the list of mail clients', () => {
 		}
 	);
 
-	it('gives every published share to clients with compatibility data', () => {
+	it('weighs only shares of clients with compatibility data', () => {
+		expect(emailOpenShareColumns.map(({ percent }) => percent)).toContain(emailOpenShares.apple);
 		for (const { columns } of emailOpenShareColumns) expect(columns.length).toBeGreaterThan(0);
 		const total = Object.values(emailOpenShares).reduce((sum, share) => sum + share, 0);
 		expect(total).toBeLessThanOrEqual(100);

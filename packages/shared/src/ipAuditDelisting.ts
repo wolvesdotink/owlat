@@ -229,18 +229,6 @@ const ZONE_TEMPLATES: Record<Exclude<IpAuditZoneId, 'spamhaus'>, ZoneTemplate> =
 			'Confirmed unsubscribe handling completes within one send cycle.',
 		],
 	},
-	sorbs: {
-		label: 'SORBS',
-		removalUrl: 'https://www.sorbs.net/delisting/',
-		selfService: true,
-		causeKind: 'static',
-		fallbackCause:
-			'SORBS lists ranges by policy as often as by behaviour; dynamic-range entries are common on VPS addresses.',
-		remediation: [
-			'This address is statically assigned and used only for outbound mail.',
-			'Reverse DNS is published and forward-confirms.',
-		],
-	},
 	invaluement: {
 		label: 'Invaluement ivmSIP',
 		removalUrl: 'https://www.invaluement.com/lookup/',
