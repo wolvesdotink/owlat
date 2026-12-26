@@ -85,6 +85,19 @@ describe('filterDelivery', () => {
 		});
 		expect(filterDelivery(args(), [filter([{ type: 'discard' }])]).filter.isDiscarded).toBe(true);
 	});
+
+	it('files into Trash what one filter forwards and discards', () => {
+		const forward = { type: 'forward', forwardTo: 'archive@example.com' };
+		const both = filter([{ type: 'discard' }, forward]);
+		expect(filterDelivery(args(), [both]).filter).toMatchObject({
+			isDiscarded: false,
+			isTrashed: true,
+			filterForwardTo: ['archive@example.com'],
+		});
+		// Another filter's discard still drops the message.
+		const other = { ...filter([{ type: 'discard' }]), _id: 'filter-2' as Id<'mailFilters'> };
+		expect(filterDelivery(args(), [filter([forward]), other]).filter.isDiscarded).toBe(true);
+	});
 });
 
 describe('routeDelivery and targetFolderRole', () => {

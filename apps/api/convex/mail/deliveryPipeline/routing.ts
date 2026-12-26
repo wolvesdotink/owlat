@@ -66,8 +66,8 @@ export function resolveSpamVerdict(input: {
 /**
  * Reduce the user's matching filter rules to a delivery decision: an override
  * folder, flags, labels, an inbox section, filter-level forward targets, and the
- * two short-circuits (`discard` drops the message entirely; `delete` routes it
- * to Trash).
+ * two short-circuits (`discard` drops the message entirely; `delete`, or a
+ * `discard` in a filter that also forwards, routes it to Trash).
  *
  * MANUAL filters only: plain-language, Fix and AI-conditioned filters run in
  * the arrival rules hook after the insert (`mail/rules/rulesPass.ts`, §6.2).
@@ -89,6 +89,14 @@ export function resolveFilterOutcome(
 } {
 	const filters = allFilters.filter((filter) => !isHookFilter(filter));
 	const evalResult = evaluateFilters(filters, message);
+	// A forward is sent from the stored message, for days if it has to wait. So a
+	// filter that forwards and discards files into Trash instead of dropping. A
+	// discard by any other filter still drops the message.
+	const forwardingFilters = new Set(
+		evalResult.actions.filter((a) => a.type === 'forward' && a.forwardTo).map((a) => a.filterId)
+	);
+	const isForwardedToo = (action: { filterId?: Id<'mailFilters'> }) =>
+		forwardingFilters.has(action.filterId);
 	const moveAction = evalResult.actions.find((a) => a.type === 'moveToFolder');
 	// A message has ONE section — the first `pinToSection` in priority order wins,
 	// exactly like `moveToFolder`. Two rules that both claim a message are a
@@ -123,8 +131,10 @@ export function resolveFilterOutcome(
 		pinnedSection: pinAction?.sectionName,
 		// `discard` short-circuits — the caller drops the message entirely (and
 		// its staged storage blob) without writing it anywhere.
-		isDiscarded: evalResult.actions.some((a) => a.type === 'discard'),
-		isTrashed: evalResult.actions.some((a) => a.type === 'delete'),
+		isDiscarded: evalResult.actions.some((a) => a.type === 'discard' && !isForwardedToo(a)),
+		isTrashed: evalResult.actions.some(
+			(a) => a.type === 'delete' || (a.type === 'discard' && isForwardedToo(a))
+		),
 		folderId: moveAction?.folderId,
 		labelIds: evalResult.actions
 			.filter((a) => a.type === 'addLabel')
