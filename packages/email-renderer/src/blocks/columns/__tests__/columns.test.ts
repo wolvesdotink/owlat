@@ -119,10 +119,12 @@ describe('Enhanced Columns Block', () => {
 	/** The Outlook cell widths, in document order. */
 	const msoWidths = (html: string) =>
 		[...html.matchAll(/<!--\[if mso\]><td width="(\d+)"/g)].map((m) => Number(m[1]));
-	/** The CSS width and max-width of each column div, in document order. */
+	/** The width of each column div in a full row, in document order: its share and its pixels. */
 	const columnCss = (html: string) =>
 		[
-			...html.matchAll(/display:(?:inline-block|table-cell);width:([\d.]+%);max-width:(\d+)px/g),
+			...html.matchAll(
+				/display:(?:inline-block;.*?min-|table-cell;)width:([\d.]+%);max-width:(\d+)px/g
+			),
 		].map((m) => `${m[1]} ${m[2]}px`);
 
 	describe('custom widths', () => {
@@ -130,7 +132,7 @@ describe('Enhanced Columns Block', () => {
 			const html = renderEmailHtml([makeColumnsBlock({ columnWidths: [15, 85] })], {
 				inlineCss: false,
 			});
-			expect(columnCss(html)).toEqual(['15% 90px', '85% 510px']);
+			expect(columnCss(html)).toEqual(['15% 89px', '85% 509px']);
 			expect(msoWidths(html)).toEqual([90, 510]);
 		});
 
@@ -157,14 +159,14 @@ describe('Enhanced Columns Block', () => {
 				[makeColumnsBlock({ ratio: 'left-wide', columnWidths: [40, 50] })],
 				{ inlineCss: false }
 			);
-			expect(columnCss(html)).toEqual(['67% 402px', '33% 198px']);
+			expect(columnCss(html)).toEqual(['67% 401px', '33% 197px']);
 		});
 
 		it('renders a row without custom widths exactly as before', () => {
 			const html = renderEmailHtml([makeColumnsBlock({ ratio: 'left-wide' })], {
 				inlineCss: false,
 			});
-			expect(columnCss(html)).toEqual(['67% 402px', '33% 198px']);
+			expect(columnCss(html)).toEqual(['67% 401px', '33% 197px']);
 			expect(msoWidths(html)).toEqual([402, 198]);
 		});
 	});
@@ -172,7 +174,7 @@ describe('Enhanced Columns Block', () => {
 	describe('five columns', () => {
 		it('renders five equal columns of 120px at the 600px email width', () => {
 			const html = renderEmailHtml([fiveColumns()], { inlineCss: false });
-			expect(columnCss(html)).toEqual(Array(5).fill('20% 120px'));
+			expect(columnCss(html)).toEqual(Array(5).fill('20% 119px'));
 			expect(msoWidths(html)).toEqual([120, 120, 120, 120, 120]);
 			for (const n of [1, 2, 3, 4, 5]) expect(html).toContain(`Star ${n}`);
 		});
@@ -345,21 +347,17 @@ describe('Enhanced Columns Block', () => {
 		it('keeps each custom width with its column in an RTL row', () => {
 			const html = fragment(row(2, { columnWidths: [15, 85], direction: 'rtl' }));
 			expect(msoWidths(html)).toEqual([90, 510]);
-			expect(columnCss(html)).toEqual(['15% 90px', '85% 510px']);
+			expect(columnCss(html)).toEqual(['15% 89px', '85% 509px']);
 		});
 	});
 
 	describe('gap', () => {
-		/** Left padding, content width and right padding of each column at full width. */
-		const boxes = (html: string) =>
-			[
-				...html.matchAll(
-					/display:inline-block;width:[\d.]+%;max-width:(\d+)px;[^"]*"><div[^>]* style="padding:0 (\d+)px 0 (\d+)px;"/g
-				),
-			].map(([, width, right, left]) => ({
-				left: Number(left),
-				content: Number(width) - Number(left) - Number(right),
-				right: Number(right),
+		/** Share of the row and margins of each column, in percent. */
+		const shares = (html: string) =>
+			[...forBrowser(html).matchAll(/style="(display:inline-block;[^"]*)"/g)].map(([, style]) => ({
+				width: Number(/min-width:([\d.]+)%/.exec(style!)![1]),
+				left: Number(/margin-left:([\d.]+)%/.exec(style!)?.[1] ?? 0),
+				right: Number(/margin-right:([\d.]+)%/.exec(style!)?.[1] ?? 0),
 			}));
 
 		it.each([
@@ -373,19 +371,20 @@ describe('Enhanced Columns Block', () => {
 			({ count, ratio }) => {
 				const gap = 20;
 				const html = fragment(row(count, { ratio, columnGap: gap }));
-				const measured = boxes(html);
+				const measured = shares(html);
+				const gapShare = (gap / 600) * 100;
+				const presets = getColumnWidths(count, ratio).map(
+					(width) => Number.parseFloat(width) / 100
+				);
 				expect(measured).toHaveLength(count);
-				expect(measured[0]!.left).toBe(0);
-				expect(measured.at(-1)!.right).toBe(0);
-				const available = 600 - gap * (count - 1);
-				const shares = getColumnWidths(count, ratio).map((width) => Number.parseFloat(width) / 100);
-				for (const [i, box] of measured.entries()) {
-					if (i > 0) expect(measured[i - 1]!.right + box.left).toBe(gap);
-					expect(Math.abs(box.content - available * shares[i]!)).toBeLessThanOrEqual(1.5);
+				for (const [i, { width, left, right }] of measured.entries()) {
+					expect(left).toBe(0);
+					expect(right).toBeCloseTo(i < count - 1 ? gapShare : 0, 1);
+					expect(width).toBeCloseTo((100 - gapShare * (count - 1)) * presets[i]!, 1);
 				}
-				// The columns wrap onto a second line when their widths pass 100%.
-				const percents = columnCss(html).map((css) => Number.parseFloat(css));
-				expect(percents.reduce((sum, percent) => sum + percent, 0)).toBeLessThanOrEqual(100.001);
+				// The columns wrap onto a second line when the row passes 100%.
+				const total = measured.reduce((sum, { width, right }) => sum + width + right, 0);
+				expect(total).toBeLessThanOrEqual(100.001);
 			}
 		);
 
@@ -406,9 +405,7 @@ describe('Enhanced Columns Block', () => {
 		});
 
 		it('goes away where the columns stack', () => {
-			const stacking = render(row(2, { columnGap: 20 }));
-			expect(stacking.match(/class="owlat-col-gap"/g)).toHaveLength(2);
-			expect(stacking).toContain('.owlat-col-gap{padding:0!important}');
+			expect(render(row(2, { columnGap: 20 }))).toContain('.owlat-col{margin:0!important}');
 			const opted = render(
 				row(3, {
 					columnGap: 20,
@@ -423,13 +420,56 @@ describe('Enhanced Columns Block', () => {
 			).toHaveLength(1);
 		});
 
-		it('follows the visual order of an RTL row', () => {
-			const html = fragment(row(3, { columnGap: 20, direction: 'rtl' }));
-			expect(boxes(html).map(({ left, right }) => [left, right])).toEqual([
-				[13, 0],
-				[7, 7],
-				[0, 13],
-			]);
+		it('lies at the end of the line in the document, whichever way the row runs', () => {
+			const sides = (direction: 'ltr' | 'rtl', content: Partial<ColumnsBlockContent>) =>
+				shares(fragment(row(3, { columnGap: 20, ...content }), { direction })).map(
+					({ left, right }) => (left ? 'left' : right ? 'right' : 'none')
+				);
+			expect(sides('ltr', {})).toEqual(['right', 'right', 'none']);
+			expect(sides('ltr', { direction: 'rtl' })).toEqual(['none', 'right', 'right']);
+			expect(sides('ltr', { mobileStackOrder: 'reverse' })).toEqual(['none', 'right', 'right']);
+			expect(sides('rtl', {})).toEqual(['left', 'left', 'none']);
+		});
+	});
+
+	describe('stacking without a media query', () => {
+		/** The row width below which the first column's `calc()` fills the row. */
+		const threshold = (block: EditorBlock, options?: Parameters<typeof renderEmailHtml>[1]) =>
+			Number(/width:calc\(\((\d+)px - 100%\)\*999\)/.exec(render(block, options))![1]);
+
+		it("starts at the row's share of a window at the breakpoint", () => {
+			expect(threshold(row(2))).toBe(480);
+			expect(threshold(row(2, { paddingLeft: 50, paddingRight: 50 }))).toBe(400);
+			expect(threshold(row(2), { breakpoint: 400 })).toBe(400);
+		});
+
+		it('never starts at the full width of the email', () => {
+			expect(threshold(row(2), { breakpoint: 900 })).toBe(599);
+		});
+
+		it('gives a client that drops calc() widths that fit the full row', () => {
+			const html = fragment(row(3));
+			const pixels = columnCss(html).map((css) => Number(css.split(' ')[1]!.replace('px', '')));
+			expect(pixels.reduce((sum, width) => sum + width, 0)).toBeLessThan(600);
+		});
+
+		it('keeps the shares above the breakpoint in a client with media queries but no calc()', () => {
+			const html = render(row(2));
+			expect(html).toContain('<div class="owlat-cols-480" ');
+			expect(html).toContain(
+				'@media only screen and (min-width:481px){.owlat-cols-480 .owlat-col{width:0!important;'
+			);
+		});
+
+		it('leaves columns that do not stack alone', () => {
+			const optedOut = { stackOnMobile: false };
+			for (const content of [
+				{ mobileStacking: false },
+				{ mobileStacking: false, columnStyles: [{}, { stackOnMobile: true }] },
+				{ columnStyles: [optedOut, optedOut] },
+			]) {
+				expect(render(row(2, content))).not.toContain('calc(');
+			}
 		});
 	});
 
@@ -464,7 +504,7 @@ describe('Enhanced Columns Block', () => {
 			const html = forBrowser(fragment(row(2, { ...styled, columnGap: 20 })));
 			expect(html).toMatch(
 				new RegExp(
-					`padding:0 10px 0 0px;"><div class="owlat-own-bg" style="${box.replace(/[()]/g, '\\$&')}">`
+					`margin-right:3.33%;[^"]*"><div class="owlat-own-bg" style="${box.replace(/[()]/g, '\\$&')}">`
 				)
 			);
 		});

@@ -5,10 +5,11 @@
  * does not follow.
  *
  * To cover a layout, add an entry to `CASES`. Every case is laid out in every
- * client at desktop and phone width, and no element may stick out of its
+ * client at desktop, narrow and phone width, and no element may stick out of its
  * container. Name one-word texts in `desktop` and `phone` to check where they
  * stand (`A B` side by side, `A / B` below each other); one left out of a width
- * must not show there. Name an element in `fills` that must be as wide as its
+ * must not show there. The other three widths are for clients that follow less
+ * CSS and show something else. Name an element in `fills` that must be as wide as its
  * container. Use no remote images: the frame would wait for them.
  */
 import { describe, expect, it } from 'vitest';
@@ -22,17 +23,27 @@ interface LayoutCase {
 	desktop?: string;
 	/** Same as `desktop` when left out. */
 	phone?: string;
+	/** A phone without media queries. Same as `phone` when left out. */
+	noQueries?: string;
+	/** A phone without media queries and `calc()`. Same as `noQueries` when left out. */
+	noCalc?: string;
+	/** A narrow window without both. Same as `noCalc` when left out. */
+	noCalcNarrow?: string;
 	fills?: string;
 }
 
 const DESKTOP_WIDTH = 700;
+/** Wider than the breakpoint, but too narrow for the whole email. */
+const NARROW_WIDTH = 500;
 const PHONE_WIDTH = 375;
 
 const CLIENTS = [...clientSimulators.keys()] as TargetClient[];
 /** Runs on desktops only. */
 const NO_PHONE = new Set<TargetClient>(['outlookDesktop']);
-/** Ignore media queries, so a phone shows the desktop arrangement. */
+/** Ignore media queries. */
 const NO_MEDIA_QUERIES = new Set<TargetClient>(['gmailOtherAccount', 'thunderbird']);
+/** Ignores media queries and `calc()`. */
+const NO_CALC: TargetClient = 'gmailOtherAccount';
 
 let blockCount = 0;
 const block = (type: EditorBlock['type'], content: object): EditorBlock =>
@@ -95,6 +106,7 @@ const CASES: Record<string, LayoutCase> = {
 		blocks: [columns('A B C', { columnGap: 24, columnStyles: [box, box, box] })],
 		desktop: 'A B C',
 		phone: 'A / B / C',
+		noCalcNarrow: 'A B / C',
 	},
 	'uneven boxed columns with a gap': {
 		blocks: [columns('A B', { ratio: 'left-wide', columnGap: 16, columnStyles: [box, {}] })],
@@ -105,6 +117,8 @@ const CASES: Record<string, LayoutCase> = {
 		blocks: [columns('A B C D E', { columnGap: 10 })],
 		desktop: 'A B C D E',
 		phone: 'A / B / C / D / E',
+		noCalc: 'A B C / D E',
+		noCalcNarrow: 'A B C D / E',
 	},
 	'reversed boxed columns': {
 		blocks: [
@@ -131,6 +145,98 @@ const CASES: Record<string, LayoutCase> = {
 			}),
 		],
 		desktop: 'A B',
+		phone: 'A / B',
+		noQueries: 'A B',
+	},
+	'three columns': {
+		blocks: [columns('A B C')],
+		desktop: 'A B C',
+		phone: 'A / B / C',
+		noCalcNarrow: 'A B / C',
+	},
+	'four boxed columns with a gap': {
+		blocks: [columns('A B C D', { columnGap: 16, columnStyles: [box, box, box, box] })],
+		desktop: 'A B C D',
+		phone: 'A / B / C / D',
+		noCalc: 'A B / C D',
+		noCalcNarrow: 'A B C / D',
+	},
+	'four uneven columns with a gap': {
+		blocks: [columns('A B C D', { columnWidths: [10, 20, 30, 40], columnGap: 16 })],
+		desktop: 'A B C D',
+		phone: 'A / B / C / D',
+		noCalc: 'A B / C / D',
+		noCalcNarrow: 'A B C / D',
+	},
+	'four reversed columns with a gap': {
+		blocks: [columns('A B C D', { mobileStackOrder: 'reverse', columnGap: 16 })],
+		desktop: 'A B C D',
+		phone: 'D / C / B / A',
+		noCalc: 'C D / A B',
+		noCalcNarrow: 'B C D / A',
+	},
+	'right-to-left columns in a left-to-right email': {
+		blocks: [columns('A B', { direction: 'rtl', columnGap: 24, columnStyles: [box, box] })],
+		desktop: 'B A',
+		phone: 'A / B',
+	},
+	'reversed columns in a right-to-left email': {
+		blocks: [columns('A B', { mobileStackOrder: 'reverse', columnGap: 24 })],
+		options: { direction: 'rtl' },
+		desktop: 'B A',
+		phone: 'B / A',
+	},
+	'boxed columns of which one does not stack': {
+		blocks: [
+			columns('A B C', { columnGap: 24, columnStyles: [{ stackOnMobile: false }, box, box] }),
+		],
+		desktop: 'A B C',
+		phone: 'A / B / C',
+		noCalc: 'A B / C',
+	},
+	'columns that each do not stack': {
+		blocks: [
+			columns('A B C', {
+				columnGap: 24,
+				columnStyles: [box, box, box].map((style) => ({ ...style, stackOnMobile: false })),
+			}),
+		],
+		desktop: 'A B C',
+	},
+	'four columns that do not stack': {
+		blocks: [columns('A B C D', { mobileStacking: false, columnGap: 16 })],
+		desktop: 'A B C D',
+	},
+	// Its row is narrower than the breakpoint on a desktop too.
+	'columns in a container of half the width': {
+		blocks: [block('container', { maxWidth: 50, items: [columns('A B', { columnGap: 24 })] })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	// The container is a fraction of a pixel narrower than its rounded width.
+	'columns in a container in an email narrower than the breakpoint': {
+		blocks: [block('container', { maxWidth: 45, items: [columns('A B')] })],
+		options: { baseWidth: 450 },
+		desktop: 'A B',
+		phone: 'A / B',
+		noCalcNarrow: 'A B',
+	},
+	'columns with a gap from edge to edge': {
+		blocks: [columns('A B', { paddingLeft: 0, paddingRight: 0, columnGap: 24 })],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'uneven columns with a gap from edge to edge': {
+		blocks: [
+			columns('A B', { ratio: 'left-wide', paddingLeft: 0, paddingRight: 0, columnGap: 24 }),
+		],
+		desktop: 'A B',
+		phone: 'A / B',
+	},
+	'right-to-left columns with a gap from edge to edge': {
+		blocks: [columns('A B', { paddingLeft: 0, paddingRight: 0, columnGap: 24 })],
+		options: { direction: 'rtl' },
+		desktop: 'B A',
 		phone: 'A / B',
 	},
 	'boxed columns in a container': {
@@ -181,6 +287,7 @@ const CASES: Record<string, LayoutCase> = {
 		blocks: [text('A', DESKTOP_ONLY), text('B', MOBILE_ONLY)],
 		desktop: 'A',
 		phone: 'B',
+		noQueries: 'A',
 	},
 	'boxed columns for each screen': {
 		blocks: [
@@ -189,6 +296,7 @@ const CASES: Record<string, LayoutCase> = {
 		],
 		desktop: 'A B',
 		phone: 'C / D',
+		noQueries: 'A / B',
 	},
 	'a mobile-only container in full width': {
 		blocks: [
@@ -197,6 +305,7 @@ const CASES: Record<string, LayoutCase> = {
 		],
 		desktop: 'A',
 		phone: 'A / B',
+		noQueries: 'A',
 	},
 	'items for each screen in a column': {
 		blocks: [
@@ -210,6 +319,7 @@ const CASES: Record<string, LayoutCase> = {
 		],
 		desktop: 'A B',
 		phone: 'C / B',
+		noQueries: 'A / B',
 	},
 	'items for each screen in a container': {
 		blocks: [
@@ -220,25 +330,36 @@ const CASES: Record<string, LayoutCase> = {
 		],
 		desktop: 'A',
 		phone: 'B / C / D',
+		noQueries: 'A',
 	},
 };
 
-describe.each(Object.entries(CASES))('%s', (_name, { blocks, options, desktop, phone, fills }) => {
+describe.each(Object.entries(CASES))('%s', (_name, layout) => {
+	const { blocks, options, desktop, phone = desktop, fills } = layout;
+	const { noQueries = phone, noCalc = noQueries, noCalcNarrow = noCalc } = layout;
+	// Labels of the other widths too, so one that should be hidden is found.
+	const labels = `${desktop ?? ''} ${phone ?? ''}`.split(/[ /]+/).filter(Boolean);
+
 	it.each(CLIENTS)('fits in %s', async (client) => {
 		const expectLayout = async (width: number, expected: string | undefined) => {
 			const page = await showEmail(blocks, client, width, options);
 			expect(overflowingElements(page), `at ${width}px`).toEqual([]);
-			if (expected) {
-				// Labels of the other width too, so one that should be hidden here is found.
-				const labels = `${desktop ?? ''} ${phone ?? ''}`.split(/[ /]+/).filter(Boolean);
-				expect(arrangement(page, labels), `at ${width}px`).toBe(expected);
-			}
+			// A margin takes no part in the boxes above, but it can make the page scroll.
+			const { scrollWidth, clientWidth } = page.documentElement;
+			expect(scrollWidth, `page at ${width}px`).toBeLessThanOrEqual(clientWidth);
+			if (expected) expect(arrangement(page, labels), `at ${width}px`).toBe(expected);
 			// Outlook on Windows fills the shape around the label, not the link.
 			if (fills && client !== 'outlookDesktop') expect(unusedWidth(page, fills)).toBe(0);
 		};
 
 		await expectLayout(DESKTOP_WIDTH, desktop);
 		if (NO_PHONE.has(client)) return;
-		await expectLayout(PHONE_WIDTH, NO_MEDIA_QUERIES.has(client) ? desktop : (phone ?? desktop));
+		if (client === NO_CALC) {
+			await expectLayout(NARROW_WIDTH, noCalcNarrow);
+			await expectLayout(PHONE_WIDTH, noCalc);
+			return;
+		}
+		await expectLayout(NARROW_WIDTH, desktop);
+		await expectLayout(PHONE_WIDTH, NO_MEDIA_QUERIES.has(client) ? noQueries : phone);
 	});
 });
