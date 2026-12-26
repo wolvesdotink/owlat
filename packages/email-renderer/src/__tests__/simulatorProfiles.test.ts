@@ -88,6 +88,7 @@ const VALUES: Record<string, readonly [string, string]> = {
 const RARE: Record<string, readonly [string, string]> = {
 	'css-backdrop-filter': ['backdrop-filter', 'blur(1px)'],
 	'css-block-inline-size': ['inline-size', '10px'],
+	'css-function-light-dark': ['color', 'light-dark(red,blue)'],
 	'css-intrinsic-size': ['width', 'fit-content'],
 	'css-margin-inline-block': ['margin-inline', '4px'],
 	'css-mask-image': ['mask-image', 'none'],

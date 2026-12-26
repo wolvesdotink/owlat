@@ -101,6 +101,10 @@ describe('simulateEmailClient — what it reports', () => {
 		expect(shown('.a{color:red!important;margin:0}')).toContain('.a{margin:0}');
 		// A comment costs the whole rule, or the whole attribute.
 		expect(shown('.a{/* x */color:red}.b{margin:0}')).toContain('<style>.b{margin:0}</style>');
+		expect(
+			simulateEmailClient('<style>.a{color:red;/* dark: red */}</style>', 'orange')
+				.removedCssDeclarations
+		).toBe(1);
 		expect(simulateEmailClient('<p style="/* x */color:red">x</p>', 'orange').html).toBe(
 			'<p>x</p>'
 		);

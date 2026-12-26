@@ -178,7 +178,7 @@ export const filterRules = (
 
 		if (!atRule) {
 			if (filter.dropsCommented && (prelude + body).includes('/*')) {
-				removed += filterDeclarations(body, () => false).removed;
+				removed += filterDeclarations(cssCode(body).code, () => false).removed;
 				changed = true;
 				continue;
 			}

@@ -41,7 +41,7 @@ const isOneOf = (property: string, names: readonly string[]): boolean =>
 
 const words = (list: string): string[] => list.split(/\s+/).filter(Boolean);
 
-const IMPORTANT = /\s*!\s*important\s*$/i;
+const IMPORTANT = /!\s*important\s*$/i;
 
 /** Keeps every declaration except `properties` and those whose value matches `values`. */
 const without = (
@@ -54,7 +54,7 @@ const without = (
 		!isOneOf(property, dropped) &&
 		!(property.startsWith('--') && values?.test('var(')) &&
 		!values?.test(value) &&
-		!values?.test(value.replace(IMPORTANT, '')) &&
+		!values?.test(value.replace(IMPORTANT, '').trimEnd()) &&
 		!(property === 'position' && position !== null && !position.test(value));
 };
 
@@ -280,7 +280,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 				text-overflow text-underline text-wrap transform user-select widows word-break
 				writing-mode`,
 			dropsValues:
-				/!\s*important|\b(?:var|calc|clamp|max|min|rgba|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
+				/!\s*important|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
 			position: /^sticky/i,
 			dropTags: `${FORM_TAGS} button ${MEDIA_TAGS} picture source svg`,
 			srcset: false,
@@ -301,7 +301,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		srcset: false,
 	}),
 	// The webmail and both apps, which differ in a few properties: what one of them
-	// supports stays.
+	// supports stays. `inline-size` goes, because the newer of its two tests says so.
 	orange: browserClient({
 		drops: `accent-color align-items animation aspect-ratio backdrop-filter
 			background-blend-mode background-clip background-origin background-size block-size
@@ -311,7 +311,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 			transition visibility writing-mode`,
 		// `!important` counts only after a space; without one the declaration goes.
 		dropsValues:
-			/\S!important|\b(?:fit|max|min)-content\b|\b(?:var|calc|clamp|max|min|rgba|(?:linear|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
+			/\S!important|\b(?:fit|max|min)-content\b|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
 		position: /^(?:relative|absolute)/i,
 		keepSelector: (selector) => !/:(?:checked|:?before|:?after|:?placeholder)/i.test(selector),
 		atRules: 'media supports',
