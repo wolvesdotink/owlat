@@ -374,8 +374,8 @@ describe('forwards and vacation replies', () => {
 		const mailboxId = await mailboxWithSent(t);
 		await seedFolder(t, mailboxId, 'inbox');
 		const messageId = await seedMessage(t, mailboxId, { fromAddress: 'ines@example.com' });
-		await t.run((ctx) =>
-			ctx.db.insert('mailVacationResponders', {
+		await t.run(async (ctx) => {
+			await ctx.db.insert('mailVacationResponders', {
 				mailboxId,
 				isEnabled: true,
 				subject: 'Out of office',
@@ -383,8 +383,19 @@ describe('forwards and vacation replies', () => {
 				replyIntervalDays: 7,
 				createdAt: NOW,
 				updatedAt: NOW,
-			})
-		);
+			});
+			await ctx.db.insert('mailFilters', {
+				mailboxId,
+				name: 'Forward',
+				isEnabled: true,
+				priority: 1,
+				conditions: [],
+				actions: filterForwardTo.map((forwardTo) => ({ type: 'forward' as const, forwardTo })),
+				stopProcessing: false,
+				createdAt: NOW,
+				updatedAt: NOW,
+			});
+		});
 		return {
 			mailboxId,
 			mailboxAddress: 'a@owlat.test',

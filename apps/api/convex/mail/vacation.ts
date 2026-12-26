@@ -17,11 +17,13 @@
  *     RFC 5321 §4.5.5) or there is no sender address to reply to
  *   - skip if the responder window is currently outside [startAt, endAt]
  *   - skip if we've already replied to this return path or this `From:` address
- *     within `replyIntervalDays`
+ *     within `replyIntervalDays`, or a reply to one of them is still waiting
+ *     for the MTA
  */
 
 import { v } from 'convex/values';
-import { internalQuery } from '../_generated/server';
+import type { Id } from '../_generated/dataModel';
+import { internalQuery, type MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
@@ -30,6 +32,7 @@ import { throwForbidden, throwInvalidInput } from '../_utils/errors';
 import { pick } from '../lib/validators/fields';
 import { mailVacationRespondersFields } from '../schema/mailRules';
 import { assertRunsDeliveryRules } from './hostedDeliveryRules';
+import { chargeMailboxSend } from './sendingLimit';
 
 const DEFAULT_REPLY_INTERVAL_DAYS = 7;
 
@@ -128,51 +131,64 @@ export const internalLoad = internalQuery({
 	},
 });
 
-/** When any of these addresses last drew a reply; null when none has. */
-export const internalLastReplied = internalQuery({
-	args: {
-		mailboxId: v.id('mailboxes'),
-		senderEmails: v.array(v.string()),
-	},
-	handler: async (ctx, args) => {
-		let lastRepliedAt: number | null = null;
-		for (const senderEmail of args.senderEmails) {
-			const row = await ctx.db
-				.query('mailVacationLog')
-				.withIndex('by_mailbox_and_sender', (q) =>
-					q.eq('mailboxId', args.mailboxId).eq('senderEmail', senderEmail)
-				)
-				.first();
-			if (row) lastRepliedAt = Math.max(lastRepliedAt ?? 0, row.repliedAt);
-		}
-		return lastRepliedAt;
-	},
-});
+async function lastReplyTo(ctx: MutationCtx, mailboxId: Id<'mailboxes'>, senderEmail: string) {
+	return ctx.db
+		.query('mailVacationLog')
+		.withIndex('by_mailbox_and_sender', (q) =>
+			q.eq('mailboxId', mailboxId).eq('senderEmail', senderEmail)
+		)
+		.first();
+}
 
-export const internalRecordReply = internalMutation({
+/**
+ * Record a reply right before it is posted, unless one of its addresses drew
+ * one within `intervalMs`, and count it against the sending limit. Recording
+ * first is what keeps it the only reply: another message from the sender may
+ * arrive at the same moment, or while this reply waits for the MTA. A reply that
+ * never goes out gives the record back with {@link releaseReply}.
+ */
+export const claimReply = internalMutation({
 	args: {
 		mailboxId: v.id('mailboxes'),
-		// The address the reply went to and the `From:` address, without duplicates.
+		// The address the reply goes to and the `From:` address, without duplicates.
 		senderEmails: v.array(v.string()),
+		intervalMs: v.number(),
 	},
-	handler: async (ctx, args) => {
+	handler: async (
+		ctx,
+		args
+	): Promise<'claimed' | 'already_replied' | 'mailbox_inactive' | 'mailbox_limit'> => {
 		const now = Date.now();
+		const rows = [];
 		for (const senderEmail of args.senderEmails) {
-			const existing = await ctx.db
-				.query('mailVacationLog')
-				.withIndex('by_mailbox_and_sender', (q) =>
-					q.eq('mailboxId', args.mailboxId).eq('senderEmail', senderEmail)
-				)
-				.first();
-			if (existing) {
-				await ctx.db.patch(existing._id, { repliedAt: now });
-			} else {
+			const row = await lastReplyTo(ctx, args.mailboxId, senderEmail);
+			if (row && now - row.repliedAt < args.intervalMs) return 'already_replied';
+			rows.push({ senderEmail, row });
+		}
+		const mailbox = await ctx.db.get(args.mailboxId);
+		if (mailbox?.status !== 'active') return 'mailbox_inactive';
+		if (!(await chargeMailboxSend(ctx, mailbox._id, 1)).ok) return 'mailbox_limit';
+		for (const { senderEmail, row } of rows) {
+			if (row) await ctx.db.patch(row._id, { repliedAt: now });
+			else {
 				await ctx.db.insert('mailVacationLog', {
 					mailboxId: args.mailboxId,
 					senderEmail,
 					repliedAt: now,
 				});
 			}
+		}
+		return 'claimed';
+	},
+});
+
+/** The claimed reply never went out: the sender's next message may draw one. */
+export const releaseReply = internalMutation({
+	args: { mailboxId: v.id('mailboxes'), senderEmails: v.array(v.string()) },
+	handler: async (ctx, args) => {
+		for (const senderEmail of args.senderEmails) {
+			const row = await lastReplyTo(ctx, args.mailboxId, senderEmail);
+			if (row) await ctx.db.delete(row._id);
 		}
 	},
 });

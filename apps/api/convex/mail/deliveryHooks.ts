@@ -5,20 +5,17 @@
  * auto-reply. Runs as a Node action (scheduled by
  * `mailDelivery.deliverToMailbox`) so we can talk to the MTA over HTTP
  * and parse RFC 3834 anti-loop headers without dragging Node APIs into
- * the v8 isolate.
+ * the v8 isolate. What the MTA does not take waits: the action schedules
+ * itself again for just those forwards or that reply.
  */
 
 import { v } from 'convex/values';
-import type { MtaSendRequest } from '@owlat/mta-protocol/send';
 import { internalAction } from '../_generated/server';
 import { internal } from '../_generated/api';
-import { logEvent, logInfo } from '../lib/runtimeLog';
-import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
-import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import { isAutomatedMail } from '../lib/inboundClassification';
-import { sendForwards } from './forwardDelivery';
+import { heldForwardsValidator, sendForwards } from './forwardDelivery';
 import { getMtaConfig } from './mtaClient';
-import { FETCH_TIMEOUTS, fetchWithTimeout } from '../lib/fetchWithTimeout';
+import { sendVacationReply } from './vacationReply';
 
 /**
  * Pure RFC 3834 §2 / RFC 5321 §4.5.5 auto-reply gate.
@@ -143,10 +140,13 @@ export const runPostDelivery = internalAction({
 		// Filter-level "Forward to…" action targets (mail/filters.ts), forwarded
 		// alongside the account-level mailForwarding rules.
 		filterForwardTo: v.optional(v.array(v.string())),
-		// A later run for the forwards the mailbox's sending limit held back:
-		// their targets (lower case) and when they were first held. Such a run
-		// sends no vacation reply, because the first run already decided that.
-		heldForwards: v.optional(v.object({ targets: v.array(v.string()), since: v.number() })),
+		// A later run for the forwards the mailbox's sending limit held back or the
+		// MTA did not take. Such a run sends no vacation reply, because the first
+		// run already decided that.
+		heldForwards: v.optional(heldForwardsValidator),
+		// A later run for the vacation reply the MTA did not take. Such a run
+		// forwards nothing.
+		heldReply: v.optional(v.object({ attempt: v.number() })),
 		// The delivery's verdict on a vacation reply (trashed mail and forgeable
 		// return paths get none). Optional: a job scheduled by an older deployment
 		// has none, and then only the checks below apply.
@@ -155,8 +155,6 @@ export const runPostDelivery = internalAction({
 	handler: async (ctx, args) => {
 		const headers = (args.headers ?? {}) as Record<string, string>;
 		const automated = isAutomatedMail(headers);
-		const fromLower = args.fromAddress.toLowerCase();
-		const selfLower = args.mailboxAddress.toLowerCase();
 
 		const mta = getMtaConfig();
 		// Forwards and auto-replies both leave under the mailbox's own domain.
@@ -168,12 +166,16 @@ export const runPostDelivery = internalAction({
 			}));
 
 		// ── Forwarding (account-level rules + filter "Forward to…" actions) ──
-		if (!automated && mta) {
-			const rest = await sendForwards(ctx, mta, args, isDkimSignatureRequired);
-			if (rest) {
-				await ctx.scheduler.runAt(rest.runAt, internal.mail.deliveryHooks.runPostDelivery, {
+		if (!automated && mta && !args.heldReply) {
+			for (const { runAt, heldForwards } of await sendForwards(
+				ctx,
+				mta,
+				args,
+				isDkimSignatureRequired
+			)) {
+				await ctx.scheduler.runAt(runAt, internal.mail.deliveryHooks.runPostDelivery, {
 					...args,
-					heldForwards: rest.heldForwards,
+					heldForwards,
 				});
 			}
 		}
@@ -186,130 +188,25 @@ export const runPostDelivery = internalAction({
 		// spoofable `From:` header, so a DSN with `From: MAILER-DAEMON` and no
 		// Auto-Submitted header is skipped.
 		if (!shouldAutoReply(args)) return;
-
-		const responder = await ctx.runQuery(internal.mail.vacation.internalLoad, {
-			mailboxId: args.mailboxId,
-		});
-		if (!responder || !responder.isEnabled) return;
-
-		const now = Date.now();
-		if (responder.startAt && now < responder.startAt) return;
-		if (responder.endAt && now > responder.endAt) return;
-
-		// RFC 3834 §4: reply to the envelope return-path, not the spoofable
-		// `From:` header (falls back to `From:` on a legacy build that didn't
-		// thread the envelope). The null sender never reaches here — it is
-		// suppressed by shouldAutoReply above.
-		const replyTo = autoReplyRecipient({
-			fromAddress: args.fromAddress,
-			returnPath: args.returnPath,
-		});
-
-		// Dedup window, on both addresses: the one replied to, so changing the
-		// `From:` cannot draw more replies to it, and the `From:`, because a
-		// sender's return path can differ on every message (VERP, SRS, BATV).
-		const senderEmails = [...new Set([replyTo, fromLower])];
-		const lastRepliedAt = await ctx.runQuery(internal.mail.vacation.internalLastReplied, {
-			mailboxId: args.mailboxId,
-			senderEmails,
-		});
-		const intervalMs = responder.replyIntervalDays * 24 * 60 * 60 * 1000;
-		if (lastRepliedAt && now - lastRepliedAt < intervalMs) return;
-
-		if (!mta) {
-			logInfo('[Vacation] MTA not configured; skipping auto-reply');
-			return;
-		}
-
-		// RFC 3834 §3.1.5/§3.1.6: thread the reply onto the triggering message
-		// (In-Reply-To + References) so it isn't a thread-orphaning new message.
-		const threadingHeaders = autoReplyThreadingHeaders({
-			triggeringMessageId: args.triggeringMessageId,
-			triggeringReferences: args.triggeringReferences,
-		});
-
-		const correlationId = mintCorrelationId('vac');
-		try {
-			// checkpoint: counted before the post, and before the reply is recorded.
-			const charged = await ctx.runMutation(internal.mail.sendingLimit.charge, {
+		const waiting = await sendVacationReply(
+			ctx,
+			mta,
+			{
 				mailboxId: args.mailboxId,
-				recipientCount: 1,
+				mailboxAddress: args.mailboxAddress,
+				messageId: args.messageId,
+				replyTo: autoReplyRecipient(args),
+				fromAddress: args.fromAddress.toLowerCase(),
+				threadingHeaders: autoReplyThreadingHeaders(args),
+				attempt: args.heldReply?.attempt,
+			},
+			isDkimSignatureRequired
+		);
+		if (waiting) {
+			await ctx.scheduler.runAfter(waiting.delayMs, internal.mail.deliveryHooks.runPostDelivery, {
+				...args,
+				heldReply: { attempt: waiting.attempt },
 			});
-			if (!charged?.ok) {
-				// Not recorded as replied: the sender's next message gets the reply.
-				logEvent(
-					'postbox.vacation_reply.skipped',
-					{
-						correlationId,
-						outcome: 'skipped',
-						detail: {
-							mailbox: redactEmailAddress(args.mailboxAddress),
-							reason: 'mailbox_limit',
-						},
-					},
-					'warn'
-				);
-				return;
-			}
-			await fetchWithTimeout(
-				`${mta.baseUrl}/send/postbox`,
-				{
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						Authorization: `Bearer ${mta.apiKey}`,
-						...correlationHeader(correlationId, 'vac'),
-					},
-					// The third `/send/postbox` producer, bound to the same declaration
-					// as the forward above and `mail/outbound.ts`.
-					body: JSON.stringify({
-						messageId: `pb-vac-${args.mailboxId}-${now}-${Math.random().toString(36).slice(2, 8)}`,
-						from: args.mailboxAddress,
-						to: replyTo,
-						subject: responder.subject,
-						html: responder.bodyHtml ?? `<p>${responder.bodyText.replace(/\n/g, '<br>')}</p>`,
-						text: responder.bodyText,
-						headers: {
-							// RFC 3834 §5: marks this as an automatic reply so other
-							// responders won't reply back to it (loop prevention). This,
-							// not the non-standard `Precedence: auto_reply`, is the
-							// recognized signal — `Precedence` is dropped.
-							'Auto-Submitted': 'auto-replied',
-							'X-Auto-Response-Suppress': 'All',
-							// RFC 3834 §3.1.5 / §3.1.6: thread onto the triggering message.
-							...threadingHeaders,
-						},
-						ipPool: 'transactional',
-						organizationId: 'postbox',
-						dkimDomain: selfLower.split('@')[1] ?? 'localhost',
-						...((await isDkimSignatureRequired()) ? { requireDkimSignature: true } : {}),
-						allowedFromAddresses: [args.mailboxAddress.toLowerCase()],
-					} satisfies MtaSendRequest),
-				},
-				FETCH_TIMEOUTS.mtaIntake
-			);
-			await ctx.runMutation(internal.mail.vacation.internalRecordReply, {
-				mailboxId: args.mailboxId,
-				senderEmails,
-			});
-			logEvent('postbox.vacation_reply.sent', {
-				correlationId,
-				outcome: 'sent',
-				detail: {
-					mailbox: redactEmailAddress(args.mailboxAddress),
-					target: redactEmailAddress(replyTo),
-				},
-			});
-		} catch (err) {
-			logEvent(
-				'postbox.vacation_reply.failed',
-				{
-					correlationId,
-					outcome: 'failed',
-					detail: { error: err instanceof Error ? err.message : String(err) },
-				},
-				'error'
-			);
 		}
 	},
 });

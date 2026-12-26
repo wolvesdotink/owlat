@@ -156,7 +156,7 @@ describe('the Postbox forward', () => {
 		await forwardToTarget(
 			{ baseUrl: 'https://mta.test', apiKey: 'test-key' },
 			{
-				mailboxId: 'mailbox1',
+				messageId: 'message1',
 				mailboxAddress: 'me@owlat.test',
 				fromAddress: 'alice@external.example',
 				subject: 'Hello',
