@@ -102,7 +102,12 @@ export function useBuilderCoediting({
 		formName.value = next.name;
 		formSubject.value = next.subject;
 		const rootId = selectedRootId.value;
-		if (rootId && !canvasBlocks.value.some((block) => block.id === rootId)) clearSelection();
+		const editedId = inlineEditBlockId.value;
+		if (
+			(rootId && !canvasBlocks.value.some((block) => block.id === rootId)) ||
+			(editedId && !locateBlock(canvasBlocks.value, editedId))
+		)
+			clearSelection();
 	}
 
 	// Co-editing focus: which root is selected and which is open in the inline

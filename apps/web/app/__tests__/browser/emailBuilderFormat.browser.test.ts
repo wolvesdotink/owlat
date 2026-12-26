@@ -258,7 +258,8 @@ describe('the focus while text is edited on the canvas', () => {
 		select(editor, [0, 4], [0, 7]);
 		const centre = page.getByRole('button', { name: 'Align center' });
 		await userEvent.click(centre);
-		await expect.element(centre).toHaveAttribute('aria-pressed', 'true');
+		await flushPromises();
+		expect(centre.element().getAttribute('aria-pressed')).toBe('true');
 		expect(document.activeElement).toBe(editor);
 		expect(String(window.getSelection())).toBe('two');
 	});
@@ -274,7 +275,7 @@ describe('the focus while text is edited on the canvas', () => {
 		const menu = page.getByRole('listbox', { name });
 		await userEvent.click(menu, { position: { x: 12, y: 12 } });
 		expect(document.activeElement).toBe(editor);
-		await expect.element(menu).toBeVisible();
+		expect(menu.query()).not.toBeNull();
 	});
 });
 

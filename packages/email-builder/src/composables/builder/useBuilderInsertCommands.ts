@@ -25,7 +25,7 @@ interface UseBuilderInsertCommandsOptions {
 	blockManagement: Pick<UseBlockManagementReturn, 'handleAddBlock' | 'handleInsertBlockAtSlot'>;
 	inlineEdit: Pick<
 		UseInlineTextEditReturn,
-		'enterInlineEdit' | 'exitInlineEdit' | 'openLinkDialog' | 'showLinkDialog'
+		'enterInlineEdit' | 'exitInlineEdit' | 'syncInlineEdit' | 'openLinkDialog' | 'showLinkDialog'
 	>;
 	handlers: EmailBuilderHandlers;
 	handleSavedBlockSelect: (block: SavedBlock) => void;
@@ -50,7 +50,8 @@ export function useBuilderInsertCommands({
 	const { blockState, selectedRootId, isEditable, selectNestedItem } = selection;
 	const { selectedBlockId, handleSelectBlock, clearSelection: clearBlockSelection } = blockState;
 	const { handleAddBlock, handleInsertBlockAtSlot } = blockManagement;
-	const { enterInlineEdit, exitInlineEdit, openLinkDialog, showLinkDialog } = inlineEdit;
+	const { enterInlineEdit, exitInlineEdit, syncInlineEdit, openLinkDialog, showLinkDialog } =
+		inlineEdit;
 	const reportDroppedImages = useDroppedImagesNotice();
 
 	// Inline edit handlers. Text at any depth is edited in place; text inside a
@@ -83,8 +84,10 @@ export function useBuilderInsertCommands({
 
 	function handleExitInlineEdit() {
 		// The link dialog takes the focus from the editor that its link goes into,
-		// and gives it back when it closes.
-		if (!showLinkDialog.value) exitInlineEdit();
+		// and gives it back when it closes. The text is saved as after any other blur:
+		// someone else may take the block before the dialog closes.
+		if (showLinkDialog.value) syncInlineEdit();
+		else exitInlineEdit();
 	}
 
 	// Add text block from placeholder click

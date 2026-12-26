@@ -9,6 +9,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { childBlockLists } from '@owlat/shared/blockTree';
+import type { CoeditOp } from '@owlat/shared/coeditOps';
 import EmailBuilder from '../EmailBuilder.vue';
 import InlineTextEditor from '../canvas/InlineTextEditor.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
@@ -384,10 +385,10 @@ describe('EmailBuilder inline editing of root text Blocks', () => {
 
 describe('EmailBuilder link dialog over the inline editor', () => {
 	/** An open editor whose link dialog has had the focus for longer than a blur is waited out. */
-	async function openDialog() {
-		const w = await mountBuilder([text('first', '<p>First</p>')]);
-		await doubleClick(w, 'first');
-		const editor = inlineEditorIn(w, 'first').element as HTMLElement;
+	async function openDialog(blocks = [text('first', '<p>First</p>')], id = 'first') {
+		const w = await mountBuilder(blocks);
+		await doubleClick(w, id);
+		const editor = inlineEditorIn(w, id).element as HTMLElement;
 		typeInto(editor, '<p>Typed</p>');
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		openEditor(w).vm.$emit('open-link-dialog');
@@ -405,17 +406,19 @@ describe('EmailBuilder link dialog over the inline editor', () => {
 	it('keeps the edit open under the dialog, and a later blur still saves it', async () => {
 		const { w, editor } = await openDialog();
 		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
+		// Under the dialog the text is saved like after any other blur.
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
 
 		button('Cancel').click();
 		await flushPromises();
 		expect(input()).toBeNull();
 		expect(document.activeElement).toBe(editor);
-		expect(w.emitted('update:blocks')).toBeUndefined();
 
+		typeInto(editor, '<p>Typed more</p>');
 		editor.blur();
 		await vi.runOnlyPendingTimersAsync();
 		expect(inlineEditorIn(w, 'first').exists()).toBe(false);
-		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed more</p>');
 	});
 
 	it.each([
@@ -434,6 +437,17 @@ describe('EmailBuilder link dialog over the inline editor', () => {
 		expect(htmlOf(lastDraft(w), 'first')).toBe(`<p>${html}</p>`);
 	});
 
+	it.each<[string, CoeditOp<EditorBlock>]>([
+		['the text', { kind: 'update', block: block('container', 'box'), afterId: null }],
+		['the Block that holds it', { kind: 'delete', blockId: 'box' }],
+	])('closes with the edit when someone else removes %s', async (_, op) => {
+		const { w } = await openDialog(nestedDocument(), 'inBox');
+		(w.vm as any).applyRemoteOps([op]);
+		await flushPromises();
+		expect(input()).toBeNull();
+		expect((w.vm as any).isInlineEditing).toBe(false);
+	});
+
 	it.each([
 		['Undo', { key: 'z', ctrlKey: true }],
 		['Backspace', { key: 'Backspace' }],
@@ -443,6 +457,6 @@ describe('EmailBuilder link dialog over the inline editor', () => {
 		await flushPromises();
 		expect(input()).not.toBeNull();
 		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
-		expect(w.emitted('update:blocks')).toBeUndefined();
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
 	});
 });
