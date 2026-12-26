@@ -420,12 +420,13 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 		async function waitingSignup(
 			ctx: MutationCtx,
 			contactId: Id<'contacts'>,
-			form: { isActive: boolean }
+			form: { isActive: boolean; confirmationsDroppedAt?: number },
+			mailDueAt = NOW
 		) {
 			const formEndpointId = await ctx.db.insert('formEndpoints', {
 				name: 'Signup',
 				fields: [{ key: 'email', label: 'Email', type: 'email', required: true }],
-				isActive: form.isActive,
+				...form,
 				createdAt: NOW,
 				updatedAt: NOW,
 			});
@@ -435,7 +436,8 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 				data: {},
 				status: 'pending_confirmation',
 				confirmationToken: 'doi-1',
-				submittedAt: NOW,
+				confirmationEmailSentAt: mailDueAt,
+				submittedAt: Math.min(NOW, mailDueAt),
 			});
 		}
 
@@ -452,6 +454,22 @@ describe('sendLinkEmail — a refused mail is sent later', () => {
 				await waitingSignup(ctx, contactId, { isActive: false });
 			});
 			expect(await takenLater()).toBe(1);
+		});
+
+		it.each([
+			['got its own mail under an earlier link', { isActive: true }, NOW - 7 * 24 * 60 * MINUTE],
+			[
+				'was dropped while its mail waited',
+				{ isActive: true, confirmationsDroppedAt: NOW },
+				NOW + 1,
+			],
+		] as const)('does not send it for another form whose signup %s', async (_, form, dueAt) => {
+			const { t, contactId, takenLater } = await refusedConfirmation();
+			await t.run(async (ctx) => {
+				await waitingSignup(ctx, contactId, form, dueAt);
+				await waitingSignup(ctx, contactId, { isActive: false });
+			});
+			expect(await takenLater()).toBe(0);
 		});
 	});
 

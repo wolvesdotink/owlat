@@ -10,7 +10,7 @@ import { DOI_TOKEN_TTL_MS } from './doiLifecycleReducer';
 import { normalizeEmail } from '../lib/inputGuards';
 import { isSuppressed } from '../lib/suppression';
 import { batchGet } from '../_utils/batchLoader';
-import { MAX_SIGNUPS_PER_TOKEN } from '../forms/confirmationQueue';
+import { MAX_SIGNUPS_PER_TOKEN, wasConfirmationDropped } from '../forms/confirmationQueue';
 import { checkEmailDomainVerification } from '../domains/domains';
 
 /** The instance's default sender name and address, from its settings row. */
@@ -66,11 +66,20 @@ export const isMailStillWanted = internalQuery({
 		if (await isFormTokenDisabled(ctx, token)) return false;
 		const signups = await waitingSignups(ctx, token).take(MAX_SIGNUPS_PER_TOKEN);
 		if (signups.length === 0) return true;
+		// The latest signup always counts. An older one that got its own mail under
+		// an earlier token does not: that mail is not the one being tried again.
+		const issuedAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
+		const waiting = signups.filter(
+			(signup, index) => index === 0 || (signup.confirmationEmailSentAt ?? 0) >= issuedAt
+		);
 		const forms = await batchGet(
 			ctx,
-			signups.map((signup) => signup.formEndpointId)
+			waiting.map((signup) => signup.formEndpointId)
 		);
-		return signups.some((signup) => forms.get(signup.formEndpointId)?.isActive === true);
+		return waiting.some((signup) => {
+			const form = forms.get(signup.formEndpointId);
+			return form?.isActive === true && !wasConfirmationDropped(form, signup);
+		});
 	},
 });
 

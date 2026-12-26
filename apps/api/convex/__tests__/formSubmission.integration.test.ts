@@ -990,6 +990,38 @@ describe('confirmation mail cap per form', () => {
 		});
 	});
 
+	it('drops the shared mail while the forms feature is off', async () => {
+		const t = setup();
+		const { formId, args, contactId } = await oneWaiting(t);
+		const other = await createForm(t, { doubleOptIn: true });
+		await submitMany(t, other, ['late@example.com']);
+		await t.run(async (ctx) => {
+			await ctx.db.delete(formId);
+			await ctx.db.insert('instanceSettings', {
+				featureFlags: { forms: false },
+				createdAt: NOW,
+			});
+		});
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+		const contact = await t.run((ctx) => ctx.db.get(contactId));
+		expect(contact?.doiTokenExpiresAt).toBeLessThan(NOW + MINUTE);
+	});
+
+	it('drops a mail whose form was turned off and on again after its slot came', async () => {
+		const t = setup();
+		const { formId, args } = await oneWaiting(t);
+		await t.run((ctx) => ctx.db.patch(formId, { confirmationsDroppedAt: NOW + MINUTE }));
+
+		vi.setSystemTime(NOW + MINUTE);
+		expect(await t.mutation(internal.forms.confirmationQueue.sendDelayed, args)).toEqual({
+			sent: false,
+		});
+	});
+
 	it('does not count a signup whose own, earlier mail already went out', async () => {
 		const t = setup();
 		const other = await createForm(t, { doubleOptIn: true });

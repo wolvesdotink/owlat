@@ -159,7 +159,9 @@ export const update = formsMutation({
 		if (updates.doubleOptIn !== undefined) updateData['doubleOptIn'] = updates.doubleOptIn;
 
 		await ctx.db.patch(formEndpointId, updateData);
-		if (updates.isActive === false) await dropWaitingConfirmations(ctx, form, Date.now());
+		if (form.isActive && updates.isActive === false) {
+			await dropWaitingConfirmations(ctx, form, Date.now());
+		}
 
 		return formEndpointId;
 	},

@@ -37,8 +37,8 @@ export const formTables = {
 		// is due (forms/confirmationQueue.ts). In the past once none is waiting;
 		// absent while the cap was never reached.
 		confirmationsDelayedUntil: v.optional(v.number()),
-		// When the form was last turned off with confirmation mail waiting. Mail
-		// queued up to then is never sent, also after the form is back on.
+		// When the form was last turned off. Confirmation mail that its signups
+		// waited for then is never sent for them, also after the form is back on.
 		confirmationsDroppedAt: v.optional(v.number()),
 		// Timestamps
 		createdAt: v.number(),

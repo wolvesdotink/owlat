@@ -133,27 +133,28 @@ export const MAX_SIGNUPS_PER_TOKEN = 200;
  * Whether a signup through a form that is still on waits for the mail that
  * carries the contact's token. Every signup made while that mail waits shares
  * the token and gets no mail of its own, so the form that queued the mail does
- * not decide alone.
+ * not decide alone. Signups made before their form was last turned off do not
+ * count, also when it is back on.
  */
 async function isWaitingMailWanted(ctx: MutationCtx, contact: Doc<'contacts'>): Promise<boolean> {
 	const dueAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
-	// Rows carried over from an earlier token keep that token's send time, so the
-	// due time picks out the signups that wait for this mail.
-	const signups = await ctx.db
+	const latest = await ctx.db
 		.query('formSubmissions')
 		.withIndex('by_confirmation_token_and_status', (q) =>
 			q.eq('confirmationToken', contact.doiConfirmationToken).eq('status', 'pending_confirmation')
 		)
 		.order('desc')
-		.filter((q) => q.gte(q.field('confirmationEmailSentAt'), dueAt))
 		.take(MAX_SIGNUPS_PER_TOKEN);
+	// Rows carried over from an earlier token keep that token's send time, so the
+	// due time picks out the signups that wait for this mail.
+	const signups = latest.filter((signup) => (signup.confirmationEmailSentAt ?? 0) >= dueAt);
 	const forms = await batchGet(
 		ctx,
 		signups.map((signup) => signup.formEndpointId)
 	);
 	return signups.some((signup) => {
 		const form = forms.get(signup.formEndpointId);
-		return form?.isActive === true && !wasConfirmationDropped(form, signup);
+		return form?.isActive === true && (form.confirmationsDroppedAt ?? 0) < signup.submittedAt;
 	});
 }
 
@@ -187,17 +188,20 @@ export async function lapseDroppedToken(ctx: MutationCtx, contactId: Id<'contact
 }
 
 /**
- * Drop every confirmation mail the form still has waiting, and give it a fresh
- * bucket: the slots the dropped mail held would otherwise delay the signups
- * that come after the form is turned back on.
+ * Drop every confirmation mail the form's signups still wait for, and give it a
+ * fresh bucket: the slots the dropped mail held would otherwise delay the
+ * signups that come after the form is turned back on. The time is recorded also
+ * when the form has no mail of its own waiting, because its signups may wait for
+ * one another form queued. Call it only when the form goes from on to off.
  */
 export async function dropWaitingConfirmations(
 	ctx: MutationCtx,
 	form: Doc<'formEndpoints'>,
 	now: number
 ): Promise<void> {
+	await ctx.db.patch(form._id, { confirmationsDroppedAt: now });
 	if ((form.confirmationsDelayedUntil ?? 0) <= now) return;
-	await ctx.db.patch(form._id, { confirmationsDelayedUntil: now, confirmationsDroppedAt: now });
+	await ctx.db.patch(form._id, { confirmationsDelayedUntil: now });
 	await rateLimiter.reset(ctx, 'formConfirmationMail', { key: form._id });
 }
 
