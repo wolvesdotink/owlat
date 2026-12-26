@@ -32,7 +32,7 @@
  * measurement we could not take has never been grounds to withhold mail.
  */
 
-import { buildCapacitySchedule, MAX_PLAN_DAYS } from './capacityPlan';
+import { buildCapacitySchedule } from './capacityPlan';
 import { nextUtcDayStart, utcDayKey } from '../lib/clock';
 import { normalizeEngagementScore } from '../delivery/workerEnvelope';
 
@@ -40,7 +40,7 @@ import { normalizeEngagementScore } from '../delivery/workerEnvelope';
 export interface SendPlanState {
 	/** The `YYYY-MM-DD` UTC day the current slice belongs to. */
 	readonly planDayKey: string | undefined;
-	/** Recipients already enqueued on `planDayKey`. */
+	/** Mail `planDayKey` has to carry: carried over from earlier days, plus enqueued on it. */
 	readonly enqueuedToday: number | undefined;
 	/** 0-based index of the current day within the plan. */
 	readonly planDayIndex: number | undefined;
@@ -106,6 +106,13 @@ interface SendPlanSliceInput {
 	 * EMPTY means "no projection", which imposes no budget at all.
 	 */
 	readonly capacityByDay: readonly number[];
+	/**
+	 * Mail that is already waiting to go out, counted on the walk's first hop of a
+	 * day. It goes out under today's cap too, so it comes off today's slice:
+	 * adding a full slice on top of it every day would let the queue grow until
+	 * its oldest mail reaches its delivery deadline.
+	 */
+	readonly carriedOver?: number;
 	readonly now: number;
 }
 
@@ -133,7 +140,10 @@ interface SendPlanSlice {
 	 * `undefined` unless the day is exhausted.
 	 */
 	readonly resumeAt: number | undefined;
-	/** The counters to checkpoint, already rolled over if the day changed. */
+	/**
+	 * The counter to checkpoint: what today's cap already has to carry. On a new
+	 * day it starts at the mail that is still waiting.
+	 */
 	readonly enqueuedToday: number;
 }
 
@@ -180,11 +190,11 @@ export function remainingRecipients(
 export function planTodaysSlice(input: SendPlanSliceInput): SendPlanSlice {
 	const { state, capacityByDay, remaining, now } = input;
 	const dayKey = utcDayKey(now);
-	// DAY ROLLOVER. A checkpoint from a previous UTC day starts today at zero —
-	// the resume path, and the reason the walker survives being re-driven days
-	// later by the stuck-send watchdog.
+	// DAY ROLLOVER. A checkpoint from a previous UTC day starts today at the mail
+	// that is still waiting, usually none — the resume path, and the reason the
+	// walker survives being re-driven days later by the stuck-send watchdog.
 	const isSameDay = state.planDayKey !== undefined && state.planDayKey === dayKey && dayKey !== '';
-	const enqueuedToday = isSameDay ? sanitizeCount(state.enqueuedToday) : 0;
+	const enqueuedToday = sanitizeCount(isSameDay ? state.enqueuedToday : input.carriedOver);
 	// The index counts the days the PLAN WAS ACTIVE ON, not calendar days elapsed:
 	// a walk re-driven two days later resumes as the next day of the plan, which
 	// is what the operator-facing "day 2 of 4" means and what the slice budget
@@ -198,7 +208,11 @@ export function planTodaysSlice(input: SendPlanSliceInput): SendPlanSlice {
 	// runs past the day it finishes on.
 	const length = planLength({
 		remaining,
-		capacityByDay,
+		dayIndex,
+		// Today can still take what its cap has left after today's slice.
+		capacityByDay: capacityByDay.map((capacity, day) =>
+			day === 0 ? sanitizeCount(capacity) - enqueuedToday : capacity
+		),
 		carried: {
 			totalDays: sanitizeCount(state.planTotalDays),
 			isTruncated: state.isPlanTruncated === true,
@@ -265,10 +279,12 @@ interface PlanLength {
 }
 
 /**
- * How many days the plan spans, given what we know about how many recipients
- * are left. An unknown denominator carries the checkpoint's length forward
- * rather than inventing one; a LOWER-BOUND denominator computes a length that
- * can only be too short, so it may lengthen the plan and never shorten it.
+ * How many days the plan spans FROM ITS FIRST DAY, given what we know about how
+ * many recipients are left: the days already behind it plus the schedule of the
+ * rest, so "day 3 of 6" stays "of 6" while the audience shrinks. An unknown
+ * denominator carries the checkpoint's length forward rather than inventing
+ * one; a LOWER-BOUND denominator computes a length that can only be too short,
+ * so it may lengthen the plan and never shorten it.
  *
  * TRUNCATION COMES FROM THE SCHEDULE, never from comparing the length against
  * `MAX_PLAN_DAYS`: `buildCapacitySchedule` knows whether recipients were left
@@ -277,11 +293,12 @@ interface PlanLength {
  */
 function planLength(args: {
 	readonly remaining: RemainingRecipients;
+	readonly dayIndex: number;
 	readonly capacityByDay: readonly number[];
 	readonly carried: PlanLength;
 	readonly now: number;
 }): PlanLength {
-	const { remaining, capacityByDay, carried, now } = args;
+	const { remaining, dayIndex, capacityByDay, carried, now } = args;
 	if (remaining.kind === 'unknown') return carried;
 	const schedule = buildCapacitySchedule({
 		audienceSize: remaining.count,
@@ -294,7 +311,7 @@ function planLength(args: {
 	// whole rather than split across a carried length and a fresh truncation.
 	if (schedule.days <= 0) return carried;
 	const computed: PlanLength = {
-		totalDays: Math.min(MAX_PLAN_DAYS, schedule.days),
+		totalDays: dayIndex + schedule.days,
 		isTruncated: schedule.truncated,
 	};
 	if (remaining.kind !== 'atLeast') return computed;

@@ -29,6 +29,7 @@ import {
 	useMtaPreflightEnv,
 } from './preflightFixtures';
 import type { Id } from '../_generated/dataModel';
+import { MOCK_SINGLETON_ORG } from './sessionOrganizationMock';
 import { assessCampaignCapacity } from '../campaigns/capacityPreflight';
 
 vi.mock('../lib/sessionOrganization', async () => {
@@ -164,6 +165,92 @@ describe('the capacity gate never blocks the schedule mutation', () => {
 
 		const scheduled = await t.run(async (ctx) => await ctx.db.get(campaignId));
 		expect(scheduled?.status).toBe('scheduled');
+	});
+});
+
+describe('accepting a multi-day send', () => {
+	const SOON = MIDNIGHT + 60_000;
+
+	async function scheduleError(promise: Promise<unknown>): Promise<Record<string, unknown>> {
+		try {
+			await promise;
+		} catch (error) {
+			return (error as { data: { data: Record<string, unknown> } }).data.data;
+		}
+		throw new Error('expected the campaign to be refused');
+	}
+
+	it('schedules a campaign the gate refuses once the operator sends it over days', async () => {
+		const t = convexTest(schema, modules);
+		await seedWarmingState(t);
+		const campaignId = await seedSendableCampaign(t, 1_300);
+
+		const refusal = await scheduleError(
+			t.mutation(api.campaigns.scheduling.schedule, { campaignId, scheduledAt: SOON })
+		);
+		expect(refusal['reason']).toBe('exceeds_sending_capacity');
+
+		await t.mutation(api.campaigns.scheduling.schedule, {
+			campaignId,
+			scheduledAt: SOON,
+			sendOverDays: true,
+		});
+		const scheduled = await t.run(async (ctx) => await ctx.db.get(campaignId));
+		expect(scheduled?.status).toBe('scheduled');
+	});
+
+	it('still refuses a send that would not reach everyone within the longest plan', async () => {
+		const t = convexTest(schema, modules);
+		await seedWarmingState(t);
+		// An IP that never climbs the schedule, slowed to a quarter of its cap:
+		// about 12 recipients a day, so 60 days reach fewer than 900.
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('warmingState').first())!;
+			await ctx.db.patch(row._id, { ips: [{ ...row.ips[0]!, currentDay: -1_000 }] });
+			await ctx.db.insert('deliverabilityRouteStates', {
+				organizationId: MOCK_SINGLETON_ORG,
+				destinationProvider: 'gmail',
+				stream: 'campaign',
+				isFallbackActive: false,
+				signals: [],
+				paceMultiplier: 0.25,
+				snapshotGeneratedAt: MIDNIGHT,
+				expiresAt: MIDNIGHT + DAY_MS,
+				updatedAt: MIDNIGHT,
+			});
+		});
+		const campaignId = await seedSendableCampaign(t, 900);
+
+		const refusal = await scheduleError(
+			t.mutation(api.campaigns.scheduling.schedule, {
+				campaignId,
+				scheduledAt: SOON,
+				sendOverDays: true,
+			})
+		);
+
+		expect(refusal['reason']).toBe('exceeds_sending_capacity');
+		expect(refusal['capacityPlan']).toMatchObject({ truncated: true });
+	});
+
+	it('accepts the days only, not another refusal', async () => {
+		const t = convexTest(schema, modules);
+		await seedWarmingState(t);
+		const campaignId = await seedSendableCampaign(t, 1_300);
+		await t.run(async (ctx) => {
+			const sender = (await ctx.db.query('campaignSenders').first())!;
+			await ctx.db.delete(sender._id);
+		});
+
+		const refusal = await scheduleError(
+			t.mutation(api.campaigns.scheduling.schedule, {
+				campaignId,
+				scheduledAt: SOON,
+				sendOverDays: true,
+			})
+		);
+
+		expect(refusal['reason']).toBe('sender_not_allowed');
 	});
 });
 

@@ -16,7 +16,7 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { SendTimeHistogram } from '../analytics/sendTimeProfile';
 import { getListIdHeader } from '../delivery/sendComposition/listId';
-import { nextUtcDayStart } from '../lib/clock';
+import { nextUtcDayStart, utcDayKey } from '../lib/clock';
 import { governedDeliveryDeadlineAt } from '@owlat/shared';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import type { CampaignRecipient } from './audienceCandidates';
@@ -117,6 +117,14 @@ export function shouldCountAudience(job: Job): boolean {
 	return job.plannedTotal === undefined && job.isPlannedTotalCountAttempted !== true;
 }
 
+/**
+ * Count the mail that is already waiting to go out on this hop? Only the walk's
+ * first hop of a day does: the day's counter starts from it and carries it on.
+ */
+export function shouldCountCarriedOver(job: Job, now: number): boolean {
+	return job.planDayKey !== utcDayKey(now);
+}
+
 type SendPlanSlice = ReturnType<typeof planTodaysSlice>;
 
 /** The day checkpoint `sendJob.recordSendPlanDay` stores. */
@@ -154,6 +162,7 @@ export function decideHopPlan(input: {
 		state,
 		remaining: remainingRecipients(state, job.enqueuedCount),
 		capacityByDay: capacity.capacityByDay,
+		...(capacity.carriedOver === undefined ? {} : { carriedOver: capacity.carriedOver }),
 		now,
 	});
 	const planCheckpoint = buildPlanCheckpoint(state, slice, isPlannedTotalCounted(job, capacity));

@@ -24,6 +24,7 @@ import type * as SessionOrganization from '../../lib/sessionOrganization';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import { modules } from '../../__tests__/testModules';
+import { utcDayStart } from '../../lib/clock';
 import { DAY_MS } from '../../lib/constants';
 import { campaignWarmingCapBinds } from '../../lib/sendProviders/warmingCapGate';
 import { loadWarmingCapacity } from '../warmingCapacity';
@@ -105,6 +106,24 @@ describe('the shipped warming projection itself is untouched', () => {
 		);
 		expect(projection?.remainingToday).toBe(4000);
 		expect(projection?.byDay[0]).toBe(4000);
+	});
+
+	it("does not read yesterday's spent cap as today's after midnight", async () => {
+		const t = convexTest(schema, modules);
+		const midnight = utcDayStart(CAPACITY_NOW);
+		await seedWarming(t, { dailyCap: 1500, sentToday: 1500 });
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('warmingState').first())!;
+			await ctx.db.patch(row._id, { syncedAt: midnight - 60_000 });
+		});
+
+		const projection = await t.run(
+			async (ctx) => await loadWarmingCapacity(ctx, { now: midnight })
+		);
+
+		// Synced on schedule day 8, so today is day 9 and the cap grows on day 10.
+		expect(projection?.byDay.slice(0, 3)).toEqual([1500, 3000, 3000]);
+		expect(projection?.remainingToday).toBe(1500);
 	});
 
 	it('projects no growth for a halted IP until its clean days can have passed', async () => {
