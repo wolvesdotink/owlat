@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import type { PropertyGroup } from '../../schema/types';
 import type { EditorBlock, Variable, EmailTheme } from '../../types';
 import PropertyField from './PropertyField.vue';
@@ -27,8 +27,12 @@ const isCollapsed = ref(props.group.collapsed ?? false);
 
 const groupIcon = resolveGroupIcon(props.group);
 
+const root = ref<HTMLElement | null>(null);
+
+/** The last group of a panel opens below the edge of the scrolled area. */
 function toggleCollapse() {
 	isCollapsed.value = !isCollapsed.value;
+	if (!isCollapsed.value) nextTick(() => root.value?.scrollIntoView?.({ block: 'nearest' }));
 }
 
 function getFieldValue(key: string): unknown {
@@ -46,7 +50,7 @@ function isFieldVisible(field: { showWhen?: { key: string; value: unknown } }): 
 </script>
 
 <template>
-	<div class="border-b border-border-subtle transition-colors duration-(--motion-fast)">
+	<div ref="root" class="border-b border-border-subtle transition-colors duration-(--motion-fast)">
 		<button
 			v-if="!hideHeader"
 			class="flex items-center justify-between w-full py-2.5 pr-4 pl-4 bg-none border-none cursor-pointer select-none transition-colors duration-(--motion-fast) hover:bg-bg-surface-hover active:bg-bg-surface-hover"
