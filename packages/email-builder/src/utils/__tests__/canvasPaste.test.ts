@@ -5,7 +5,8 @@
 // apps/web/app/__tests__/browser/emailBuilderPaste.browser.test.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routeCanvasPaste } from '../canvasPaste';
-import { pasteIntoEditor } from '../textClipboard';
+import { writtenHostImages } from '../hostImages';
+import { copyFromEditor, pasteIntoEditor } from '../textClipboard';
 
 const PICTURE = new File(['x'], 'image.png', { type: 'image/png' });
 const CELLS = '<table><tr><td>Tea</td><td>3.50</td></tr></table>';
@@ -98,5 +99,33 @@ describe('routeCanvasPaste', () => {
 		const field = document.querySelector<HTMLElement>('[contenteditable]')!;
 		expect(pasteIntoEditor(event, field, 'text')).toBe(1);
 		expect(event.defaultPrevented).toBe(true);
+	});
+});
+
+describe('a picture only the host can show', () => {
+	it('keeps its written address when it is copied and pasted in the editor', () => {
+		const url = 'https://files.example.com/a1?expires=1';
+		const editor = document.createElement('div');
+		editor.innerHTML = `<img src="${url}" data-written-src="cid:a1@owlat.inline">`;
+		document.body.append(editor);
+		getSelection()!.selectAllChildren(editor);
+
+		const clipboard = new Map<string, string>();
+		const clipboardData = {
+			items: [],
+			setData: (type: string, value: string) => clipboard.set(type, value),
+			getData: (type: string) => clipboard.get(type) ?? '',
+		};
+		const event = (type: string) =>
+			Object.assign(new Event(type, { cancelable: true }), { clipboardData }) as never;
+		const execCommand = vi.fn();
+		vi.stubGlobal('document', Object.assign(document, { execCommand }));
+
+		copyFromEditor(event('copy'), editor);
+		pasteIntoEditor(event('paste'), editor, 'text', () => url);
+		editor.innerHTML = execCommand.mock.calls[0]![2] as string;
+		editor.remove();
+		expect(editor.querySelector('img')!.getAttribute('src')).toBe(url);
+		expect(writtenHostImages(editor.innerHTML)).toContain('src="cid:a1@owlat.inline"');
 	});
 });
