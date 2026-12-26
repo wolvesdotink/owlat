@@ -18,6 +18,7 @@ import type { InboundOrigin } from '../deliveryPipeline/insert';
 import { applySenderStatus, countSenderDelivery } from '../senders/delivery';
 import { countFirstOpen } from '../senders/opens';
 import type { ManualPassOutcome } from '../deliveryPipeline/routing';
+import type { LongBody } from '../filtersEval';
 import {
 	applyRuleAnswers,
 	listPendingRuleQuestions,
@@ -51,6 +52,8 @@ export interface EvaluateArrivalRulesArgs {
 	 * winners) and where it stopped processing. External sync has no manual pass.
 	 */
 	manualPass?: ManualPassOutcome;
+	/** The body parts too long to be on the row, for the conditions. */
+	longBody?: LongBody;
 }
 
 export interface EvaluateArrivalRulesResult {

@@ -38,7 +38,7 @@ import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
 import { isPersonalMailbox } from '../permissions';
 import { isFromMailboxOwner } from '../needsReplyHeuristic';
-import { evalMessageFromRow, filterConditionsMatch } from '../filtersEval';
+import { evalMessageFromRow, filterMatcher, withLongBody, type LongBody } from '../filtersEval';
 import { isHookFilter } from '../filterValidation';
 import { isCodeOrSignInMail } from '../interpret/eligibility';
 import { loadArrivalRecord } from '../arrival/records';
@@ -98,6 +98,7 @@ export async function runArrivalRulesPass(
 		mailboxId: Id<'mailboxes'>;
 		origin: Exclude<InboundOrigin, 'backfill'>;
 		manualPass?: ManualPassOutcome;
+		longBody?: LongBody;
 	}
 ): Promise<ArrivalRulesSeed> {
 	const { message } = args;
@@ -128,14 +129,13 @@ export async function runArrivalRulesPass(
 	const isCodeDetectorOn = await isCodeAutoArchiveOn(ctx, mailbox.userId);
 	if (filters.length === 0 && !isCodeDetectorOn) return withWinners(seed, winners);
 
-	const evalMessage = await evalMessageFromRow(ctx.db, message);
+	const stored = await evalMessageFromRow(ctx.db, message);
+	const isMet = filterMatcher(withLongBody(stored, args.longBody));
 	const plan = emptyRulePlan();
 	const matches: FilterMatch[] = [];
 	for (const filter of filters) {
 		const isMatched =
-			filter.conditions.length === 0
-				? filter.aiCondition !== undefined
-				: filterConditionsMatch(filter, evalMessage);
+			filter.conditions.length === 0 ? filter.aiCondition !== undefined : isMet(filter);
 		if (!isMatched) continue;
 		const revision = filterRevision(filter);
 		if (filter.aiCondition) {
@@ -170,7 +170,8 @@ export async function runArrivalRulesPass(
 
 	if (isCodeDetectorOn) {
 		const current = await ctx.db.get(message._id);
-		const text = `${evalMessage.bodyText ?? ''}`;
+		// A long mail is judged by its snippet: a code mail is short.
+		const text = stored.bodyText ?? message.snippet ?? '';
 		if (current && isCodeOrSignInMail({ subject: current.subject, text })) {
 			const delayed = await createDelayedArchive(ctx, {
 				message: current,

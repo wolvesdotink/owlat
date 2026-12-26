@@ -51,6 +51,21 @@ export const storedBodyFields = {
 };
 
 /**
+ * The parts of the body that went to a blob, as far as the filters read them
+ * (`mail/filtersEval.ts LongBody`): a mutation cannot open the blob. Never
+ * stored. Absent when both parts are inline, and from an older action.
+ */
+export const longBodyField = {
+	longBody: v.optional(
+		v.object({
+			text: v.optional(v.string()),
+			html: v.optional(v.string()),
+			isCut: v.boolean(),
+		})
+	),
+};
+
+/**
  * The hosted MX delivery mutation's arguments (`mail/delivery.ts:
  * deliverToMailbox`): what the ingest action staged and verified for one
  * message. Here so the delivery decisions (`./mailboxDecision.ts`) can name the
@@ -59,6 +74,7 @@ export const storedBodyFields = {
 export const mailboxDeliveryFields = {
 	...deliveredEnvelopeFields,
 	...storedBodyFields,
+	...longBodyField,
 	antiLoopHeaders: v.optional(v.record(v.string(), v.string())),
 	// Parsed List-Unsubscribe target (extracted at ingest by the caller).
 	unsubscribe: v.optional(mailUnsubscribeValidator),

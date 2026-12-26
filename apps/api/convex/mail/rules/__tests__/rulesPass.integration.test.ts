@@ -10,6 +10,7 @@ import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { convexTest } from 'convex-test';
 import { describe, expect, it } from 'vitest';
 import schema from '../../../schema';
+import { internal } from '../../../_generated/api';
 import { modules } from '../../__tests__/helpers.testlib';
 import { ARRIVAL_HOOK_STUBS, listArrivalAiQuestions } from '../../arrival/hooks';
 import { MAX_PENDING_AI_FILTERS } from '../rulesPass';
@@ -238,6 +239,61 @@ describe('the hook pass at external sync', () => {
 
 		const old = (await ingestSynced(t, accountId, { uid: 2, origin: 'backfill' }))!;
 		expect(await roleOf(t, old)).toBe('inbox');
+	});
+});
+
+describe('a condition on a body too long for the row', () => {
+	const html = `<p>${'All the news of the week. '.repeat(4000)}Invoice 4471 is due.</p>`;
+
+	it('is met on both live paths', async () => {
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		const hosted = await seedPersonalMailbox(t);
+		const external = await seedExternalMailbox(t);
+		for (const { mailboxId } of [hosted, external]) {
+			await seedFilter(t, mailboxId, {
+				conditions: [{ field: 'body', op: 'contains', value: 'invoice 4471' }],
+			});
+		}
+		const [{ address }] = await t.run(async (ctx) => [(await ctx.db.get(hosted.mailboxId))!]);
+		const envelope = {
+			from: 'Shop <news@shop.example>',
+			to: [address],
+			cc: [],
+			bcc: [],
+			subject: 'Autumn sale',
+			messageId: '<long@shop.example>',
+			attachments: [],
+		};
+		const header = Buffer.from('Subject: Autumn sale\r\n\r\nnews').toString('base64');
+		const delivered = await t.action(internal.mail.delivery.ingestFromWebhook, {
+			...envelope,
+			deliveryId: 'd-1',
+			rawBytesBase64: header,
+			recipientAddress: address,
+			htmlBody: html,
+		});
+		const rawStorageId = await t.run((ctx) => ctx.storage.store(new Blob(['raw'])));
+		const synced = await t.action(internal.mail.external.delivery.ingestExternalRaw, {
+			...envelope,
+			accountId: external.accountId,
+			folderRole: 'inbox',
+			remoteName: 'INBOX',
+			remoteUid: 1,
+			remoteUidValidity: 7,
+			rawStorageId,
+			rawSize: 3,
+			headerBlockBase64: header,
+			htmlBodyInline: html,
+			receivedAt: Date.now(),
+			origin: 'sync',
+		});
+		for (const result of [delivered, synced]) {
+			if (!('messageId' in result)) throw new Error('not stored');
+			const message = await messageOf(t, result.messageId);
+			expect(message.htmlBodyStorageId).toBeDefined();
+			expect(message.flagFlagged).toBe(true);
+		}
 	});
 });
 

@@ -39,9 +39,14 @@ import { applySenderStatusAtDelivery, evaluateArrivalRules } from '../arrival/ho
 import { getOrThrow } from '../../_utils/errors';
 import { settleSenderDelivery } from '../senders/delivery';
 import { advanceCursor } from './syncCursor';
-import { deliveredEnvelopeFields, storedBodyFields } from '../deliveryPipeline/ingestFields';
+import {
+	deliveredEnvelopeFields,
+	longBodyField,
+	storedBodyFields,
+} from '../deliveryPipeline/ingestFields';
 import { extractAntiLoopHeaders } from '../../lib/inboundClassification';
 import { buildSearchBody } from '../searchBody';
+import { longBodyOf } from '../filtersEval';
 import { splitBodyForStorage } from '../deliveryPipeline/ingest';
 import { base64ToBytes } from '../../lib/bytes';
 import { extractListUnsubscribe } from '@owlat/shared/listUnsubscribe';
@@ -85,6 +90,7 @@ export const ingestExternalMessage = internalMutation({
 		remoteUidValidity: v.number(),
 		...deliveredEnvelopeFields,
 		...storedBodyFields,
+		...longBodyField,
 		flagSeen: v.optional(v.boolean()),
 		flagFlagged: v.optional(v.boolean()),
 		// The provider's `\Draft` (an unsent draft outside the Drafts folder).
@@ -186,6 +192,7 @@ export const ingestExternalMessage = internalMutation({
 						message: await getOrThrow(ctx, messageId, 'Message'),
 						mailboxId: mailbox._id,
 						origin,
+						longBody: args.longBody,
 					})
 				: undefined;
 		// Sender status (§5): forward-synced Inbox mail from an unsubscribed or
@@ -437,6 +444,14 @@ export const ingestExternalRaw = internalAction({
 			textBodyStorageId: textBody.storageId,
 			htmlBodyInline: htmlBody.inline,
 			htmlBodyStorageId: htmlBody.storageId,
+			// Imported history runs through no rules.
+			longBody:
+				args.origin === 'sync'
+					? longBodyOf({
+							text: textBody.storageId && args.textBodyInline,
+							html: htmlBody.storageId && args.htmlBodyInline,
+						})
+					: undefined,
 			snippet,
 			searchBody,
 			messageId: args.messageId,
