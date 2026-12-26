@@ -535,7 +535,9 @@ describe('tlsRpt', () => {
 					added.push(opts);
 					return { id: opts.jobId ?? 'generated-id' };
 				}),
-				getJob: vi.fn(async () => null),
+				getJob: vi.fn(async (jobId) => {
+					throw new Error(`Job ${jobId} not found`);
+				}),
 			};
 
 			const fetchMock = vi.fn();
@@ -590,7 +592,10 @@ describe('tlsRpt', () => {
 					committed.set(opts.jobId!, opts);
 					throw new Error('queue response lost');
 				}),
-				getJob: vi.fn(async (jobId) => committed.get(jobId) ?? null),
+				getJob: vi.fn(async (jobId) => {
+					if (!committed.has(jobId)) throw new Error(`Job ${jobId} not found`);
+					return committed.get(jobId);
+				}),
 			};
 
 			const first = await generateAndSendReports(redis, 'Owlat MTA', 'postmaster@owlat.com', queue);

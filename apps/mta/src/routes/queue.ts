@@ -47,6 +47,7 @@ import { masterKeyAuth } from '../auth/masterKeyAuth.js';
 import { probeDelayedQueue } from '../queue/delayedOrphans.js';
 import { readDelayedRunAt, scanWaitingByDomain } from '../queue/inspect.js';
 import { releaseJobContent } from '../queue/contentStore.js';
+import { isJobNotFound } from '../queue/jobNotFound.js';
 
 /**
  * Ceiling on `/pending?limit=`. This endpoint exists to let an operator eyeball
@@ -126,16 +127,6 @@ function positiveIntParam(raw: string | undefined, fallback: number, max: number
 	const parsed = Number.parseInt(raw ?? '', 10);
 	if (!Number.isFinite(parsed) || parsed < 1) return fallback;
 	return Math.min(parsed, max);
-}
-
-/**
- * GroupMQ's `getJob` rejects rather than resolving null when the job hash is
- * gone. Match its message exactly: anything else — a dropped Redis connection,
- * a NOSCRIPT — must stay a 500 rather than be flattened into "no such job",
- * which is the class of confident wrong answer this file is being repaired for.
- */
-function isJobNotFound(err: unknown, jobId: string): boolean {
-	return err instanceof Error && err.message === `Job ${jobId} not found`;
 }
 
 export function createQueueRoutes(queue: Queue<EmailJob>, redis: Redis, config: MtaConfig) {

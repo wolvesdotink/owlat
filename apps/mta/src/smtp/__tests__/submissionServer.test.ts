@@ -92,6 +92,14 @@ function headerAddresses(raw: string, header: string): string[] {
 	return [...value.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+/gi)].map(([address]) => address!);
 }
 
+/** GroupMQ rejects for a job it does not hold; it never answers null. */
+function heldJob(queued: ReadonlyMap<string, unknown>) {
+	return vi.fn(async (jobId: string) => {
+		if (!queued.has(jobId)) throw new Error(`Job ${jobId} not found`);
+		return queued.get(jobId);
+	});
+}
+
 async function dataCall(
 	raw: string,
 	auth: AuthenticatedSession | undefined,
@@ -104,7 +112,7 @@ async function dataCall(
 				if (options.jobId) queued.set(options.jobId, options);
 			}
 		),
-		getJob: vi.fn(async (jobId: string) => queued.get(jobId) ?? null),
+		getJob: heldJob(queued),
 	};
 	const receiptRedis = new Redis();
 	const recipients = envelope.recipients ?? [
@@ -135,10 +143,11 @@ function acceptingDataHarness() {
 				queued.set(options.jobId!, options);
 			}
 		),
-		getJob: vi.fn(async (jobId: string) => queued.get(jobId) ?? null),
+		getJob: heldJob(queued),
 	};
 	return {
 		queue,
+		queued,
 		receiptRedis,
 		onData: buildOnData({ queue: queue as never, redis: receiptRedis as never, config, checkFile }),
 	};
@@ -457,7 +466,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 					queued.set(options.jobId!, options);
 				}
 			),
-			getJob: vi.fn(async (jobId: string) => queued.get(jobId) ?? null),
+			getJob: heldJob(queued),
 		};
 		const auth = { organizationId: 'org1', credentialName: 'cred' };
 		const session = makeSession({
@@ -503,7 +512,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 					queued.set(options.jobId!, options);
 				}
 			),
-			getJob: vi.fn(async (jobId: string) => queued.get(jobId) ?? null),
+			getJob: heldJob(queued),
 		};
 		const session = makeSession({
 			authenticated: true,
@@ -542,7 +551,7 @@ describe('submission onData — recipients, forgery guard, fan-out', () => {
 					throw new Error('response lost');
 				}
 			),
-			getJob: vi.fn(async (jobId: string) => queued.get(jobId) ?? null),
+			getJob: heldJob(queued),
 		};
 		const session = makeSession({
 			authenticated: true,
@@ -939,6 +948,83 @@ describe('what the recipients of a submitted message get', () => {
 		await releaseJobContent(store, queue.add.mock.calls[0]![0].data);
 		expect(await onData(Buffer.from(message), session as never)).toBeUndefined();
 		expect(await contentKeys(store)).toEqual([]);
+	});
+
+	describe('submitted again after the MTA died between the reservation and the queue', () => {
+		const sessionTo = (to: string[]) =>
+			makeSession({
+				authenticated: true,
+				state: { auth },
+				mailFrom: { address: 'ann@brand.com' },
+				rcptTo: to.map((address) => ({ address })),
+			});
+
+		/** Reservations exist for every recipient; the queue holds only the jobs of `queuedFor`. */
+		async function crashedSubmission(to: string[], queuedFor: string[] = []) {
+			const harness = acceptingDataHarness();
+			const { queue, queued, receiptRedis, onData } = harness;
+			expect(await onData(Buffer.from(message), sessionTo(to) as never)).toBeUndefined();
+			const jobs = queue.add.mock.calls.map(([options]) => options);
+			for (const { data, jobId } of jobs) {
+				if (!queuedFor.includes(data.to)) queued.delete(jobId!);
+				expect(await receiptRedis.get(`mta:work-attempts:${jobId}`)).toContain('"reserved"');
+			}
+			queue.add.mockClear();
+			return { ...harness, store: receiptRedis as unknown as RealRedis, jobs };
+		}
+
+		it('is accepted and queued once, under the same job id', async () => {
+			const { onData, queue, store, jobs } = await crashedSubmission(['b@x.com']);
+			const { jobId } = jobs[0]!;
+			await store.pexpire(`mta:work-attempts:${jobId}`, 60_000);
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toBeUndefined();
+			expect(queue.add).toHaveBeenCalledOnce();
+			expect(queue.add.mock.calls[0]![0].jobId).toBe(jobId);
+			// The worker needs the receipt, however long the job waits for it.
+			expect(await store.pttl(`mta:work-attempts:${jobId}`)).toBeGreaterThan(60_000);
+
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toBeUndefined();
+			expect(queue.add).toHaveBeenCalledOnce();
+		});
+
+		it('is queued only for the recipients whose job is missing', async () => {
+			const { onData, queue } = await crashedSubmission(recipients, ['b@x.com', 'd@z.com']);
+			expect(await onData(Buffer.from(message), sessionTo(recipients) as never)).toBeUndefined();
+			expect(queue.add.mock.calls.map(([{ data }]) => data.to)).toEqual([
+				'c@y.com',
+				'hidden@example.net',
+			]);
+		});
+
+		it('is stored again when the content of the first try is gone', async () => {
+			const { onData, queue, store, jobs } = await crashedSubmission(['b@x.com']);
+			await releaseJobContent(store, jobs[0]!.data);
+			expect(await contentKeys(store)).toEqual([]);
+
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toBeUndefined();
+			const job = queue.add.mock.calls[0]![0].data;
+			const { signedBytes } = await prepareSignedMessage(job, composeConfig, store as never);
+			expect(parseMessage(signedBytes)).toMatchObject({ text: '1 < 2 & done' });
+		});
+
+		it('is deferred, and not queued, while the queue cannot be read', async () => {
+			const { onData, queue } = await crashedSubmission(['b@x.com']);
+			queue.getJob.mockRejectedValueOnce(new Error('Connection is closed.'));
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toMatchObject({
+				code: 451,
+			});
+			expect(queue.add).not.toHaveBeenCalled();
+		});
+
+		it('is deferred when the queue does not take the job this time either', async () => {
+			const { onData, queue } = await crashedSubmission(['b@x.com']);
+			queue.add.mockRejectedValueOnce(new Error('queue unavailable'));
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toMatchObject({
+				code: 451,
+			});
+			expect(await onData(Buffer.from(message), sessionTo(['b@x.com']) as never)).toBeUndefined();
+			expect(queue.add).toHaveBeenCalledTimes(2);
+		});
 	});
 
 	it('is refused, not cut down, when a file must not go out', async () => {
