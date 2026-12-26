@@ -204,6 +204,27 @@ describe('the send context', () => {
 		expect(context.trackingBaseUrl).toBeUndefined();
 	});
 
+	it('links the archive until the campaign turns it off, not by the instance default', () => {
+		const linkOf = (archiveEnabled: boolean | undefined) => {
+			const walking = campaign({ archiveToken: 'tok', archiveEnabled });
+			return hopSendContext({
+				job: job(),
+				campaign: walking,
+				settings: hopSendSettings(job(), walking),
+				route: { providerType: 'mta' },
+				siteUrl: 'https://app.owlat.example',
+				convexSiteUrl: undefined,
+				trackingDomain: undefined,
+				organizationId: undefined,
+				topic: null,
+				defaultTimezone: undefined,
+			}).viewInBrowserUrl;
+		};
+		expect(linkOf(undefined)).toBe('https://app.owlat.example/archive?token=tok');
+		expect(linkOf(true)).toBe('https://app.owlat.example/archive?token=tok');
+		expect(linkOf(false)).toBeUndefined();
+	});
+
 	it('ignores the recipient timezone on the winner phase', () => {
 		const tz = campaign({ useRecipientTimezone: true, scheduledHour: 9, scheduledMinute: 0 });
 		expect(hopSendSettings(job(), tz).isTimezoneAware).toBe(true);

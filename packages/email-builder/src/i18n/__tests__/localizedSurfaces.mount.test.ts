@@ -211,6 +211,7 @@ describe('canvas accessible names', () => {
 describe('previewer analysis', () => {
 	const report: CompatibilityReport = {
 		testedClients: ['Outlook (Windows)'],
+		untestedFeatures: ['Hyphens'],
 		timestamp: new Date(0),
 		issues: [
 			{
@@ -254,6 +255,9 @@ describe('previewer analysis', () => {
 		expect(w.text()).toContain('1 Warnung');
 		expect(w.text()).toContain('CSS Grid wird von den meisten E-Mail-Programmen nicht unterstützt');
 		expect(w.text()).toContain('Max width funktioniert nicht in allen E-Mail-Programmen');
+		expect(w.text()).toContain(
+			'Can I Email hat diese Funktionen in Outlook (Windows) nicht getestet'
+		);
 		// Text the builder did not write is shown as written.
 		expect(w.text()).toContain('Host supplied note');
 	});

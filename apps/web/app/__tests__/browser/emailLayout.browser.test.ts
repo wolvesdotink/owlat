@@ -43,6 +43,8 @@ interface LayoutCase {
 	/** A narrow window without both. Same as `noCalc` when left out. */
 	noCalcNarrow?: string;
 	fills?: string;
+	/** What makes it fill is `!important`, so clients that drop that leave a gap. */
+	fillsByImportant?: boolean;
 }
 
 const DESKTOP_WIDTH = 700;
@@ -54,9 +56,14 @@ const CLIENTS = [...clientSimulators.keys()] as TargetClient[];
 /** Runs on desktops only. */
 const NO_PHONE = new Set<TargetClient>(['outlookDesktop']);
 /** Ignore media queries. */
-const NO_MEDIA_QUERIES = new Set<TargetClient>(['gmailOtherAccount', 'thunderbird']);
-/** Ignores media queries and `calc()`. */
-const NO_CALC: TargetClient = 'gmailOtherAccount';
+const NO_MEDIA_QUERIES = new Set<TargetClient>(['thunderbird', 'laPoste']);
+/**
+ * Ignore `calc()` too. Orange reads media queries, but drops the `!important` that
+ * every rule in ours carries.
+ */
+const NO_CALC = new Set<TargetClient>(['gmailOtherAccount', 'gmxWeb', 'orange']);
+/** Drop a declaration with `!important` the way the renderer writes it. */
+const NO_IMPORTANT = new Set<TargetClient>(['gmxWeb', 'orange']);
 
 let blockCount = 0;
 const block = (type: EditorBlock['type'], content: object): EditorBlock =>
@@ -331,6 +338,7 @@ const CASES: Record<string, LayoutCase> = {
 		],
 		desktop: 'A B',
 		fills: '.grid tbody',
+		fillsByImportant: true,
 	},
 	'full-width button': { blocks: [button()], fills: '.owlat-button' },
 	'full-width button with a border': {
@@ -619,7 +627,7 @@ describe('the default colours in dark mode', () => {
 });
 
 describe.each(Object.entries(CASES))('%s', (_name, layout) => {
-	const { blocks, options, desktop, phone = desktop, fills } = layout;
+	const { blocks, options, desktop, phone = desktop, fills, fillsByImportant } = layout;
 	const { noQueries = phone, noCalc = noQueries, noCalcNarrow = noCalc } = layout;
 	// Labels of the other widths too, so one that should be hidden is found.
 	const labels = `${desktop ?? ''} ${phone ?? ''}`.split(/[ /]+/).filter(Boolean);
@@ -633,12 +641,14 @@ describe.each(Object.entries(CASES))('%s', (_name, layout) => {
 			expect(scrollWidth, `page at ${width}px`).toBeLessThanOrEqual(clientWidth);
 			if (expected) expect(arrangement(page, labels), `at ${width}px`).toBe(expected);
 			// Outlook on Windows fills the shape around the label, not the link.
-			if (fills && client !== 'outlookDesktop') expect(unusedWidth(page, fills)).toBe(0);
+			const mayLeaveGap =
+				client === 'outlookDesktop' || (fillsByImportant && NO_IMPORTANT.has(client));
+			if (fills && !mayLeaveGap) expect(unusedWidth(page, fills)).toBe(0);
 		};
 
 		await expectLayout(DESKTOP_WIDTH, desktop);
 		if (NO_PHONE.has(client)) return;
-		if (client === NO_CALC) {
+		if (NO_CALC.has(client)) {
 			await expectLayout(NARROW_WIDTH, noCalcNarrow);
 			await expectLayout(PHONE_WIDTH, noCalc);
 			return;

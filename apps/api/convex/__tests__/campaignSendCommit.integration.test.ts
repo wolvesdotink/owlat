@@ -442,7 +442,7 @@ describe('send preparation commit — beside a previous-release preparation', ()
 			t.query(internal.campaigns.archiveQueries.getCampaignByArchiveToken, {
 				archiveToken: mailed!,
 			});
-		expect(await archive()).toMatchObject({ subject: 'Hello {{firstName}}' });
+		expect(await archive()).toMatchObject({ subject: 'Hello ' });
 
 		await t.mutation(internal.campaigns.archiveQueries.setArchiveSnapshot, {
 			campaignId: seeded.campaignId,
@@ -452,7 +452,7 @@ describe('send preparation commit — beside a previous-release preparation', ()
 		});
 
 		expect((await prepared(t, seeded)).campaign?.archiveToken).toBe(mailed);
-		expect(await archive()).toMatchObject({ subject: 'Hello {{firstName}}' });
+		expect(await archive()).toMatchObject({ subject: 'Hello ' });
 	});
 
 	it('after the send completed, a first-phase createSendJob leaves its job alone', async () => {

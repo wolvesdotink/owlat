@@ -17,6 +17,10 @@ export const emailClientFamilies = {
 	'samsung-email': 'Samsung Email',
 	protonmail: 'ProtonMail',
 	thunderbird: 'Thunderbird',
+	gmx: 'GMX',
+	'web-de': 'WEB.DE',
+	orange: 'Orange',
+	laposte: 'La Poste',
 	hey: 'HEY',
 	fastmail: 'Fastmail',
 } as const;
@@ -50,6 +54,8 @@ interface ClientEntry {
 	canIEmail: ReadonlyArray<readonly [family: string, platform: string]>;
 }
 
+// Can I Email has tested too little in T-Online and in the La Poste apps to list
+// them: a preview would show guesses.
 const clients = [
 	{
 		id: 'apple-mail-macos',
@@ -273,6 +279,98 @@ const clients = [
 		],
 	},
 	{
+		id: 'gmx-webmail',
+		family: 'gmx',
+		platform: 'desktop-webmail',
+		name: 'GMX (Web)',
+		quirks: ['Ignores style blocks'],
+		simulator: 'gmxWeb',
+		canIEmail: [['gmx', 'desktop-webmail']],
+	},
+	{
+		id: 'gmx-ios',
+		family: 'gmx',
+		platform: 'ios',
+		name: 'GMX (iOS)',
+		engine: 'WebKit',
+		simulator: 'gmxIos',
+		canIEmail: [['gmx', 'ios']],
+	},
+	{
+		id: 'gmx-android',
+		family: 'gmx',
+		platform: 'android',
+		name: 'GMX (Android)',
+		engine: 'Android WebView',
+		simulator: 'gmxAndroid',
+		canIEmail: [['gmx', 'android']],
+	},
+	{
+		id: 'web-de-webmail',
+		family: 'web-de',
+		platform: 'desktop-webmail',
+		name: 'WEB.DE (Web)',
+		quirks: ['Ignores style blocks'],
+		simulator: 'gmxWeb',
+		canIEmail: [['web-de', 'desktop-webmail']],
+	},
+	{
+		id: 'web-de-ios',
+		family: 'web-de',
+		platform: 'ios',
+		name: 'WEB.DE (iOS)',
+		engine: 'WebKit',
+		simulator: 'gmxIos',
+		canIEmail: [['web-de', 'ios']],
+	},
+	{
+		id: 'web-de-android',
+		family: 'web-de',
+		platform: 'android',
+		name: 'WEB.DE (Android)',
+		engine: 'Android WebView',
+		simulator: 'gmxAndroid',
+		canIEmail: [['web-de', 'android']],
+	},
+	{
+		id: 'orange-webmail',
+		family: 'orange',
+		platform: 'desktop-webmail',
+		name: 'Orange (Web)',
+		opens: 'orange',
+		simulator: 'orange',
+		canIEmail: [['orange', 'desktop-webmail']],
+	},
+	{
+		id: 'orange-ios',
+		family: 'orange',
+		platform: 'ios',
+		name: 'Orange (iOS)',
+		engine: 'WebKit',
+		opens: 'orange',
+		simulator: 'orange',
+		canIEmail: [['orange', 'ios']],
+	},
+	{
+		id: 'orange-android',
+		family: 'orange',
+		platform: 'android',
+		name: 'Orange (Android)',
+		engine: 'Android WebView',
+		opens: 'orange',
+		simulator: 'orange',
+		canIEmail: [['orange', 'android']],
+	},
+	{
+		id: 'laposte-webmail',
+		family: 'laposte',
+		platform: 'desktop-webmail',
+		name: 'La Poste (Web)',
+		quirks: ['Ignores style blocks'],
+		simulator: 'laPoste',
+		canIEmail: [['laposte', 'desktop-webmail']],
+	},
+	{
 		id: 'hey-webmail',
 		family: 'hey',
 		platform: 'desktop-webmail',
@@ -317,15 +415,15 @@ export const emailClientColumnName = (column: EmailClientColumn): string =>
 		.map((client) => client.name)
 		.join(', ');
 
-/** The columns behind each open share. */
-export const emailOpenShareColumns = (Object.keys(emailOpenShares) as EmailOpenShare[]).map(
-	(share) => ({
+/** The columns behind each open share that has any. */
+export const emailOpenShareColumns = (Object.keys(emailOpenShares) as EmailOpenShare[])
+	.map((share) => ({
 		percent: emailOpenShares[share],
 		columns: emailClientColumns.filter((column) =>
 			emailClients.some((client) => client.opens === share && client.support === column)
 		),
-	})
-);
+	}))
+	.filter(({ columns }) => columns.length > 0);
 
 /**
  * Reusable "supported in every client" baseline. Block modules spread this

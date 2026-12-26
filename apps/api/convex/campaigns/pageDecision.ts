@@ -25,6 +25,7 @@ import { planTodaysSlice, remainingRecipients } from './multiDaySendPlan';
 import {
 	buildPlanCheckpoint,
 	buildSendPlanState,
+	isArchivePublic,
 	isPlannedTotalCounted,
 	isTimezoneScheduled,
 	pageSizeForSlice,
@@ -267,9 +268,10 @@ export function hopSendContext(input: {
 		from: input.settings.from,
 		replyTo: campaign.replyTo,
 		audienceType: input.job.audience.kind,
-		// The archive token PREP wrote, so every page carries the same link.
+		// The archive token PREP wrote, so every page carries the same link. None
+		// once the archive was turned off part-way: the link would open nothing.
 		viewInBrowserUrl:
-			campaign.archiveToken && siteUrl
+			isArchivePublic(campaign) && siteUrl
 				? `${siteUrl}/archive?token=${campaign.archiveToken}`
 				: undefined,
 		providerType: input.route.providerType,
