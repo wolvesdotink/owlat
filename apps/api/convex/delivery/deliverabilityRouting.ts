@@ -21,8 +21,13 @@ export const DELIVERABILITY_SIGNAL_MAX_AGE_MS = 10 * 60 * 1000;
 const DELIVERABILITY_MIN_HEALTHY_MS = 15 * 60 * 1000;
 const DELIVERABILITY_FALLBACK_COOLDOWN_MS = 30 * 60 * 1000;
 const STATE_RETENTION_MS = 24 * 60 * 60 * 1000;
-/** How long a learned domain row overrides the static address-domain list. */
-export const DOMAIN_CLASSIFICATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * How long a learned domain row overrides the static address-domain list. Longer
+ * than a month, so a monthly newsletter still finds what the last one learned. A
+ * domain without a row counts as `other`. A domain that moved to another host is
+ * corrected by its next delivery, not by the expiry.
+ */
+const DOMAIN_CLASSIFICATION_RETENTION_MS = 35 * 24 * 60 * 60 * 1000;
 /**
  * How stale a CONFIRMING observation has to be before it is worth a write.
  *
@@ -162,8 +167,8 @@ function hasBreakerSignal(signals: ReadonlyArray<{ source: string }>): boolean {
 
 /**
  * Cache the MTA's MX-derived provider identity after a successful delivery.
- * Retries are idempotent by observation time, and the short retention means a
- * recipient domain's mail-hosting migration self-corrects without a backfill.
+ * Retries are idempotent by observation time. A recipient domain that moved to
+ * another host is corrected by the first delivery there, without a backfill.
  */
 export const recordDestinationProviderDomain = internalMutation({
 	args: {

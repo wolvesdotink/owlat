@@ -2,6 +2,8 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
+import { DAY_MS } from '../../lib/constants';
+import { resolveDestinationProvider } from '../../lib/sendProviders/destinationProvider';
 
 import { modules } from '../../__tests__/testModules';
 
@@ -121,6 +123,30 @@ describe('deliverability routing hysteresis', () => {
 			destinationProvider: 'gmail',
 			observedAt: now,
 		});
+	});
+
+	it('still knows a business domain when the next monthly newsletter goes out', async () => {
+		const t = convexTest(schema, modules);
+		const now = Date.now();
+		await t.run((ctx) =>
+			ctx.db.insert('transactionalSends', {
+				kind: 'transactional',
+				email: 'info@bakery.example',
+				status: 'delivered',
+				providerType: 'mta',
+				providerMessageId: 'mta-monthly',
+			})
+		);
+		await t.mutation(internal.delivery.deliverabilityRouting.recordDestinationProviderDomain, {
+			providerMessageId: 'mta-monthly',
+			destinationProvider: 'gmx',
+			observedAt: now,
+		});
+		expect(
+			await t.run((ctx) =>
+				resolveDestinationProvider(ctx, 'org-a', 'bakery.example', now + 31 * DAY_MS)
+			)
+		).toBe('gmx');
 	});
 
 	it('cools CONFIRMING observations so the classifier row is not patched once per delivery', async () => {

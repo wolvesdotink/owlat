@@ -4199,7 +4199,7 @@
 				"count": "{verified} von {total} gefunden"
 			},
 			"dnsRecordPanel": {
-				"coexistenceWarning": "Diese Domain veröffentlicht bereits einen SPF-Eintrag für einen anderen Mailanbieter. Pro Host ist nur ein {record}-Eintrag erlaubt (RFC 7208 §3.2) — ein zweiter macht SPF für deine gesamte Mail kaputt. Veröffentliche den zusammengeführten Eintrag unten statt des Werts oben. SPF erlaubt höchstens 10 DNS-Abfragen — prüfe, dass der zusammengeführte Eintrag darunter bleibt.",
+				"coexistenceWarning": "Diese Domain veröffentlicht bereits einen SPF-Eintrag. Pro Host ist nur ein {record}-Eintrag erlaubt (RFC 7208 §3.2) — ein zweiter macht SPF für deine gesamte Mail kaputt. Veröffentliche den zusammengeführten Eintrag unten statt des Werts oben. SPF erlaubt höchstens 10 DNS-Abfragen — prüfe, dass der zusammengeführte Eintrag darunter bleibt.",
 				"copyFoundValue": "Gefundenen Wert kopieren",
 				"copyFullName": "Vollständigen Namen kopieren",
 				"copyHost": "Host kopieren",

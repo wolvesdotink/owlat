@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The domain already publishes an SPF record for another sender. Publishing a
- * second `v=spf1` record is a PermError (RFC 7208 §3.2) that breaks SPF for
+ * The domain already publishes an SPF record without our mechanisms: another
+ * sender's, or one of ours from an earlier setup. Publishing a second `v=spf1` record is a PermError (RFC 7208 §3.2) that breaks SPF for
  * everyone, so this offers the single merged record instead. Split out of
  * `DNSRecordPanel`.
  */

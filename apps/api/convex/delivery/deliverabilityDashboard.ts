@@ -181,7 +181,7 @@ export const getDeliverabilityDashboard = authedQuery({
 		const grid: DashboardGridFacts = {
 			now,
 			spans,
-			otherHistoryStart: await loadOtherHistoryStart(ctx),
+			otherHistoryStart: await loadOtherHistoryStart(ctx, organizationId),
 			isRelayConfigured,
 			routeStates: await readRouteStatesByProvider(ctx, organizationId),
 			// THE DEPLOYMENT HALF OF THE SUBSTITUTION MAP, read ONCE for the whole grid

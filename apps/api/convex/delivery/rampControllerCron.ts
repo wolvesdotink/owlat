@@ -166,7 +166,7 @@ export const runRampController = internalMutation({
 		// is what turns it into each cell's constants — see `rampControllerInputs.ts`.
 		const presence = await loadRampDeploymentPresence(ctx, { organizationId, now });
 
-		const otherHistoryStart = await loadOtherHistoryStart(ctx);
+		const otherHistoryStart = await loadOtherHistoryStart(ctx, organizationId);
 
 		const slice = cells.slice(slicePlan.start, slicePlan.end);
 		let evaluated = 0;

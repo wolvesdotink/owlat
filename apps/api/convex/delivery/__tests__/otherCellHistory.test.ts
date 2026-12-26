@@ -124,9 +124,16 @@ describe('the `other` cell after the split', () => {
 
 	it('counts once no learned row can say `other` any more, and only for `other`', async () => {
 		const t = convexTest(schema, modules);
-		expect(await t.run((ctx) => loadOtherHistoryStart(ctx))).toBe(-Infinity);
+		await seedArmOutcomes(t, {
+			organizationId: ORG,
+			arm: 'reference',
+			destinationProvider: 'other',
+			dayOffset: 1,
+			sent: 1,
+		});
+		expect(await t.run((ctx) => loadOtherHistoryStart(ctx, ORG))).toBe(-Infinity);
 		await completeSplit(t, START);
-		const start = await t.run((ctx) => loadOtherHistoryStart(ctx));
+		const start = await t.run((ctx) => loadOtherHistoryStart(ctx, ORG));
 		expect(start).toBe(utcDayStart(START) + (7 + 1) * DAY_MS);
 
 		const since = START - 30 * DAY_MS;
@@ -134,5 +141,19 @@ describe('the `other` cell after the split', () => {
 		expect(trailingBaselineSince('gmail', since, start)).toBe(since);
 		// A month later the window has moved past the split and the bound is idle.
 		expect(trailingBaselineSince('other', START + 12 * DAY_MS, start)).toBe(START + 12 * DAY_MS);
+	});
+
+	it('has nothing to wait for on an install that starts with the cells', async () => {
+		const t = convexTest(schema, modules);
+		await completeSplit(t, START);
+		// Mail of the first day, and mail of another provider before it.
+		await seedArmOutcomes(t, {
+			organizationId: ORG,
+			arm: 'own',
+			destinationProvider: 'other',
+			sent: 500,
+		});
+		await seedArmOutcomes(t, { organizationId: ORG, arm: 'own', dayOffset: 1, sent: 500 });
+		expect(await t.run((ctx) => loadOtherHistoryStart(ctx, ORG))).toBe(-Infinity);
 	});
 });

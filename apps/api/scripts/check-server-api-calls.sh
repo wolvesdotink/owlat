@@ -40,10 +40,6 @@ ALLOWLIST=(
 	"convex/mcp/actionRun.ts|api.mail.messageActions.archive"
 	"convex/mcp/actionRun.ts|api.mail.messageActions.move"
 	"convex/mcp/actionRun.ts|api.mail.labels.toggleOnThread"
-	# NOT session-safe: campaign pre-flight also runs at a scheduled start.
-	# Listed only so this gate can land before that call moves to
-	# `checkEmailDomainVerification`; drop the entry with that change.
-	"convex/campaigns/preflight.ts|api.domains.domains.getEmailDomainVerificationStatus"
 )
 
 # Every call site as `<file>|<api reference>`, also when the reference sits on
