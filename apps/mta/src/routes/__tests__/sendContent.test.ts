@@ -16,7 +16,7 @@ import {
 } from '@owlat/mta-protocol/wireFixtures';
 import type { AuthEnv } from '../../__tests__/helpers/honoAuth.js';
 import type { EmailJob } from '../../types.js';
-import { CONTENT_STORE_MAX_BYTES, putContent, UPLOAD_HOLD_MS } from '../../queue/contentStore.js';
+import { CONTENT_STORE_LIMITS, putContent, UPLOAD_HOLD_MS } from '../../queue/contentStore.js';
 import { createSendHandler } from '../send.js';
 import { createSendContentHandler } from '../sendContent.js';
 
@@ -111,7 +111,13 @@ describe('POST /send/content', () => {
 	});
 
 	it('asks to try again while the store is full', async () => {
-		await putContent(redis, Buffer.alloc(CONTENT_STORE_MAX_BYTES), ['other'], UPLOAD_HOLD_MS);
+		await putContent(
+			redis,
+			Buffer.alloc(CONTENT_STORE_LIMITS.personal),
+			['other'],
+			UPLOAD_HOLD_MS,
+			'personal'
+		);
 		expect((await upload(`${FROM}\r\nhi`)).status).toBe(503);
 	});
 });

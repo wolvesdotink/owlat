@@ -74,7 +74,7 @@ export function createSendContentHandler(queue: Queue<EmailJob>, redis: Redis) {
 		if (!header.ok) return c.json({ error: AUTHORED_HEADER_ERRORS[header.error] }, 400);
 
 		try {
-			const contentId = await putContent(redis, bytes, messageIds, UPLOAD_HOLD_MS);
+			const contentId = await putContent(redis, bytes, messageIds, UPLOAD_HOLD_MS, 'personal');
 			return c.json({ success: true, contentId } satisfies MtaSendContentAccepted);
 		} catch (err) {
 			const isFull = err instanceof ContentStoreFullError;

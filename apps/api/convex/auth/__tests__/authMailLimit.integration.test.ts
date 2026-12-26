@@ -15,7 +15,7 @@ import { createAuth, createAuthOptions } from '../auth';
  * instance, as the route does.
  */
 
-type SentEmail = { to: string; subject: string };
+type SentEmail = { to: string; subject: string; idempotencyKey?: string; expiresAt?: number };
 
 const sent = vi.hoisted(() => [] as SentEmail[]);
 
@@ -164,6 +164,34 @@ describe('auth mail per recipient', () => {
 		vi.setSystemTime(Date.now() + 2 * MINUTE);
 		await requestReset(h, 'ada@owlat.example');
 		expect(sent).toHaveLength(4);
+	});
+
+	it('sends each link with its own key and the time it stops working', async () => {
+		const h = harness();
+		await h.createAccount('ada@owlat.example');
+		await requestReset(h, 'ada@owlat.example');
+		await requestReset(h, 'ada@owlat.example');
+		await requestVerification(h, 'ada@owlat.example');
+
+		for (const mail of sent) {
+			expect(mail).toMatchObject({
+				idempotencyKey: expect.any(String),
+				expiresAt: expect.any(Number),
+			});
+		}
+		expect(new Set(sent.map((mail) => mail.idempotencyKey)).size).toBe(3);
+		const reset = await h.post('/reset-password', {
+			token: resetToken(sent[0]!),
+			newPassword: 'a-brand-new-password',
+		});
+		expect(reset.status).toBe(200);
+
+		vi.setSystemTime(sent[1]!.expiresAt! + 1);
+		const expired = await h.post('/reset-password', {
+			token: resetToken(sent[1]!),
+			newPassword: 'another-new-password',
+		});
+		expect(expired.status).toBe(400);
 	});
 
 	it('counts each address and each kind of mail on its own', async () => {

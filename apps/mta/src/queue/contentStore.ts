@@ -15,9 +15,9 @@
  * message lifetime when it accepts that job. A recipient that is refused, or
  * never posted, lapses on its own.
  *
- * Budget. All stored content together stays under {@link CONTENT_STORE_MAX_BYTES}.
- * Past it, new content is refused, so the sender hears about it and tries
- * again, instead of the queue losing its Redis.
+ * Budget. All stored content together stays under {@link CONTENT_STORE_LIMITS}.
+ * Past the limit of its class, new content is refused, so the sender hears about
+ * it and tries again, instead of the queue losing its Redis.
  */
 
 import { createHash } from 'node:crypto';
@@ -27,9 +27,19 @@ import { GOVERNED_MTA_MAX_MESSAGE_AGE_MS } from '@owlat/shared';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { logger } from '../monitoring/logger.js';
 import type { EmailAttachment, EmailJob } from '../types.js';
+import type { MailClass } from './mailClass.js';
 
-/** Sized for the default 512 MB `REDIS_MAXMEMORY`, leaving the queue its room. */
-export const CONTENT_STORE_MAX_BYTES = 200 * 1024 * 1024;
+/**
+ * A class stores nothing new while the content of all classes together would
+ * exceed this. The highest limit is sized for the default 512 MB
+ * `REDIS_MAXMEMORY`, leaving the queue its room. Each step leaves the more urgent
+ * classes room for a message of the largest size (25 MiB, a third more as base64).
+ */
+export const CONTENT_STORE_LIMITS: Record<MailClass, number> = {
+	personal: 200 * 1024 * 1024,
+	transactional: 160 * 1024 * 1024,
+	bulk: 120 * 1024 * 1024,
+};
 
 /** How long an uploaded message waits for the intake to accept a holder's job. */
 export const UPLOAD_HOLD_MS = 20 * 60 * 1000;
@@ -123,7 +133,7 @@ if redis.call('ZREM', holders, ARGV[2]) == 0 then return 0 end
 return sync(ARGV[1])
 `;
 
-/** The store is at its budget; the same content may fit once other mail is delivered. */
+/** The store is at the limit of this mail's class; the same content may fit once other mail is delivered. */
 export class ContentStoreFullError extends Error {
 	constructor() {
 		super('The message store is full');
@@ -147,7 +157,8 @@ export async function putContent(
 	redis: Redis,
 	bytes: Buffer,
 	holders: readonly string[],
-	holdMs: number
+	holdMs: number,
+	mailClass: MailClass
 ): Promise<string> {
 	const id = createHash('sha256').update(bytes).digest('hex');
 	const now = Date.now();
@@ -160,7 +171,7 @@ export async function putContent(
 		String(now),
 		String(deadline),
 		String(bytes.length),
-		String(CONTENT_STORE_MAX_BYTES),
+		String(CONTENT_STORE_LIMITS[mailClass]),
 		...holders
 	);
 	if (Number(held) !== 1) throw new ContentStoreFullError();

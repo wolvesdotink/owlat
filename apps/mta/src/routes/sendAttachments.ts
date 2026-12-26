@@ -17,6 +17,7 @@ import {
 } from '@owlat/mta-protocol';
 import { safeAttachmentFilename } from '@owlat/mail-message';
 import { ACCEPTED_HOLD_MS, putContent } from '../queue/contentStore.js';
+import type { MailClass } from '../queue/mailClass.js';
 import type { EmailAttachment, EmailJob } from '../types.js';
 
 const LIMITS = {
@@ -99,14 +100,16 @@ export function readSendAttachments(
 export async function storeSendAttachments(
 	redis: Redis,
 	files: EmailAttachment[],
-	holder: string
+	holder: string,
+	mailClass: MailClass
 ): Promise<NonNullable<EmailJob['storedAttachments']>> {
 	return {
 		contentId: await putContent(
 			redis,
 			Buffer.from(JSON.stringify(files)),
 			[holder],
-			ACCEPTED_HOLD_MS
+			ACCEPTED_HOLD_MS,
+			mailClass
 		),
 		count: files.length,
 		bytes: files.reduce((sum, f) => sum + Buffer.byteLength(f.contentBase64, 'base64'), 0),

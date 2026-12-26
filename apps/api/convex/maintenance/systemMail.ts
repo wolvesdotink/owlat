@@ -1,9 +1,12 @@
 'use node';
 
 import { v } from 'convex/values';
+import { redactEmailAddress } from '@owlat/shared/logRedaction';
+import { nextDelay, type RetryPolicy } from '@owlat/shared/retryPolicy';
 import { internal } from '../_generated/api';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { getOptional } from '../lib/env';
+import { logWarn } from '../lib/runtimeLog';
 import {
 	EmailErrorCode,
 	buildSystemMailExtrasFor,
@@ -207,12 +210,63 @@ export const sendSystemEmail = internalAction({
 /** The body of `sendSystemEmail`: `attemptSystemEmail`, throwing on a failed attempt. */
 export async function sendSystemEmailOrThrow(ctx: ActionCtx, args: SystemMailArgs) {
 	const outcome = await attemptSystemEmail(ctx, args);
-	if (outcome.status === 'failed') {
-		throw new Error(
-			outcome.provider
-				? `System email send failed via ${outcome.provider} (${outcome.errorCode}): ${outcome.errorMessage}`
-				: outcome.errorMessage
-		);
-	}
+	if (outcome.status === 'failed') throw systemMailError(outcome);
 	return outcome;
 }
+
+function systemMailError(outcome: Extract<SystemMailAttemptOutcome, { status: 'failed' }>): Error {
+	return new Error(
+		outcome.provider
+			? `System email send failed via ${outcome.provider} (${outcome.errorCode}): ${outcome.errorMessage}`
+			: outcome.errorMessage
+	);
+}
+
+const LINK_MAIL_RETRY: RetryPolicy = { baseMs: 60_000, factor: 2, capMs: 10 * 60_000 };
+
+/** A link with less time left than this is not sent: the reader could hardly use it. */
+const LINK_MIN_REMAINING_MS = 10 * 60_000;
+
+/**
+ * Send a mail whose link expires, and keep trying while the transport refuses it
+ * and the link has time left. The person who asked is told to check their inbox
+ * and hears of no error, so a mail given up on is one they wait for in vain.
+ *
+ * All runs carry the caller's one key and only a failure that is safe to repeat
+ * is repeated, so one call delivers at most one mail. The caller charges the
+ * recipient's allowance before the call, which therefore also covers every retry.
+ */
+export const sendLinkEmail = internalAction({
+	args: {
+		...systemMailArgs,
+		idempotencyKey: v.string(),
+		expiresAt: v.number(),
+		/** Runs before this one; the caller leaves it out. */
+		attempt: v.optional(v.number()),
+	},
+	handler: async (ctx, args): Promise<null> => {
+		const { expiresAt, attempt = 0, ...mail } = args;
+		const latestStart = expiresAt - LINK_MIN_REMAINING_MS;
+		if (attempt > 0 && Date.now() > latestStart) {
+			logWarn(
+				`[SystemMail] gave up on a mail to ${redactEmailAddress(mail.to)}: its link is about to expire`
+			);
+			return null;
+		}
+		const outcome = await attemptSystemEmail(ctx, mail);
+		if (outcome.status === 'accepted') return null;
+
+		const delayMs = nextDelay(LINK_MAIL_RETRY, attempt);
+		if (outcome.retryDisposition === 'terminal' || Date.now() + delayMs > latestStart) {
+			throw systemMailError(outcome);
+		}
+		await ctx.scheduler.runAfter(delayMs, internal.maintenance.systemMail.sendLinkEmail, {
+			...args,
+			attempt: attempt + 1,
+		});
+		logWarn(
+			`[SystemMail] a mail to ${redactEmailAddress(mail.to)} was refused (${outcome.errorCode}); next try in ${delayMs / 60_000} min`
+		);
+		return null;
+	},
+});

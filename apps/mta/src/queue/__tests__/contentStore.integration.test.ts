@@ -9,7 +9,7 @@ import {
 } from '../../__tests__/helpers/redisStandalone.js';
 import {
 	acceptContentHolder,
-	CONTENT_STORE_MAX_BYTES,
+	CONTENT_STORE_LIMITS,
 	ContentStoreFullError,
 	putContent,
 	readContent,
@@ -35,7 +35,7 @@ describe.runIf(dockerRedisAvailable())('content store on standalone Redis', () =
 
 	it('keeps binary content for its accepted holder and leaves nothing behind', async () => {
 		const bytes = Buffer.from([0x00, 0xff, 0x0d, 0x0a, 0xc3, 0x28]);
-		const id = await putContent(redis, bytes, ['a', 'b'], UPLOAD_HOLD_MS);
+		const id = await putContent(redis, bytes, ['a', 'b'], UPLOAD_HOLD_MS, 'personal');
 		expect(await redis.pttl(`mta:{content}:data:${id}`)).toBeLessThanOrEqual(UPLOAD_HOLD_MS);
 
 		expect(await acceptContentHolder(redis, id, 'a')).toBe(true);
@@ -51,14 +51,16 @@ describe.runIf(dockerRedisAvailable())('content store on standalone Redis', () =
 	});
 
 	it('counts content that expired as gone', async () => {
-		const half = (fill: number) => Buffer.alloc(CONTENT_STORE_MAX_BYTES / 2 + 1, fill);
-		const id = await putContent(redis, half(1), ['a'], UPLOAD_HOLD_MS);
-		await expect(putContent(redis, half(2), ['b'], UPLOAD_HOLD_MS)).rejects.toBeInstanceOf(
-			ContentStoreFullError
-		);
+		const half = (fill: number) => Buffer.alloc(CONTENT_STORE_LIMITS.personal / 2 + 1, fill);
+		const id = await putContent(redis, half(1), ['a'], UPLOAD_HOLD_MS, 'personal');
+		await expect(
+			putContent(redis, half(2), ['b'], UPLOAD_HOLD_MS, 'personal')
+		).rejects.toBeInstanceOf(ContentStoreFullError);
 		// What the deadline leaves: the data and holders expired, the index entry past due.
 		await redis.del(`mta:{content}:data:${id}`, `mta:{content}:holders:${id}`);
 		await redis.zadd('mta:{content}:index', Date.now() - 1, id);
-		await expect(putContent(redis, half(2), ['b'], UPLOAD_HOLD_MS)).resolves.toHaveLength(64);
+		await expect(
+			putContent(redis, half(2), ['b'], UPLOAD_HOLD_MS, 'personal')
+		).resolves.toHaveLength(64);
 	});
 });

@@ -253,7 +253,13 @@ describe('sendToMx message composition', () => {
 			'--b--',
 			'',
 		].join('\r\n');
-		const contentId = await putContent(redis, Buffer.from(message), ['msg-001'], UPLOAD_HOLD_MS);
+		const contentId = await putContent(
+			redis,
+			Buffer.from(message),
+			['msg-001'],
+			UPLOAD_HOLD_MS,
+			'personal'
+		);
 		vi.mocked(getDkimOptions).mockResolvedValue({
 			domainName: 'owlat.com',
 			keySelector: 's1',
@@ -282,7 +288,8 @@ describe('sendToMx message composition', () => {
 			redis,
 			Buffer.from(JSON.stringify(files)),
 			['msg-001'],
-			UPLOAD_HOLD_MS
+			UPLOAD_HOLD_MS,
+			'personal'
 		);
 		await sendToMx(
 			createJob({ storedAttachments: { contentId, count: 1, bytes: 8 } }),

@@ -449,7 +449,12 @@ export function createSendHandler(
 
 		try {
 			if (files && mode === 'governed') {
-				job.storedAttachments = await storeSendAttachments(redis, files, queueIdentity);
+				job.storedAttachments = await storeSendAttachments(
+					redis,
+					files,
+					queueIdentity,
+					mailClassOf(job)
+				);
 			}
 			// GroupMQ identity is attempt-scoped. `job.data.messageId` remains the
 			// stable provider/VERP correlation id used by lifecycle webhooks.

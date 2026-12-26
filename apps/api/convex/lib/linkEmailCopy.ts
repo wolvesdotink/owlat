@@ -96,7 +96,7 @@ const EN: LinkEmailCopy = {
 		heading: 'Reset your password',
 		body: 'We received a request to reset the password for your account. Click the button below to choose a new password.',
 		cta: 'Reset Password',
-		note: "This link will expire in 1 hour. If you didn't request this, you can safely ignore this email.",
+		note: "This link expires 1 hour after it was requested. If you didn't request this, you can safely ignore this email.",
 	},
 	accountVerification: {
 		subject: 'Confirm your email address — Owlat',
@@ -104,7 +104,7 @@ const EN: LinkEmailCopy = {
 		body: (email) =>
 			`Click the button below to confirm ${email} and finish setting up your Owlat account. If you were invited to a team, you join it right after.`,
 		cta: 'Confirm email address',
-		note: "This link expires in 1 hour. If you didn't create an account, you can safely ignore this email.",
+		note: "This link expires 1 hour after it was requested. If you didn't create an account, you can safely ignore this email.",
 	},
 	changeLoginEmail: {
 		subject: 'Confirm your new email — Owlat',
@@ -167,7 +167,7 @@ const DE: LinkEmailCopy = {
 		heading: 'Passwort zurücksetzen',
 		body: 'Wir haben eine Anfrage erhalten, das Passwort für dein Konto zurückzusetzen. Klicke unten auf die Schaltfläche, um ein neues Passwort zu wählen.',
 		cta: 'Passwort zurücksetzen',
-		note: 'Dieser Link läuft in 1 Stunde ab. Falls du das nicht angefordert hast, kannst du diese E-Mail einfach ignorieren.',
+		note: 'Dieser Link läuft 1 Stunde nach der Anfrage ab. Falls du das nicht angefordert hast, kannst du diese E-Mail einfach ignorieren.',
 	},
 	accountVerification: {
 		subject: 'Bestätige deine E-Mail-Adresse — Owlat',
@@ -175,7 +175,7 @@ const DE: LinkEmailCopy = {
 		body: (email) =>
 			`Klicke unten auf die Schaltfläche, um ${email} zu bestätigen und die Einrichtung deines Owlat-Kontos abzuschließen. Falls du in ein Team eingeladen wurdest, trittst du ihm direkt danach bei.`,
 		cta: 'E-Mail-Adresse bestätigen',
-		note: 'Dieser Link läuft in 1 Stunde ab. Falls du kein Konto erstellt hast, kannst du diese E-Mail einfach ignorieren.',
+		note: 'Dieser Link läuft 1 Stunde nach der Anfrage ab. Falls du kein Konto erstellt hast, kannst du diese E-Mail einfach ignorieren.',
 	},
 	changeLoginEmail: {
 		subject: 'Bestätige deine neue E-Mail-Adresse — Owlat',

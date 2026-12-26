@@ -44,6 +44,8 @@ describe('doctor report — stable ids', () => {
 			  "compose.docker",
 			  "version.source",
 			  "version.record",
+			  "mta.queue_full",
+			  "mta.bulk_queue_full",
 			]
 		`);
 	});

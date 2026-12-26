@@ -25,11 +25,7 @@ import { PRIORITY_BANDS, priorityToOrderMs } from '../../intelligence/engagement
 import { logger } from '../../monitoring/logger.js';
 import { createTestConfig } from '../../__tests__/helpers/fixtures.js';
 import { ATTACHMENTS_UNSUPPORTED_ERROR } from '@owlat/mta-protocol';
-import {
-	CONTENT_STORE_MAX_BYTES,
-	readContent,
-	releaseJobContent,
-} from '../../queue/contentStore.js';
+import { CONTENT_STORE_LIMITS, readContent, releaseJobContent } from '../../queue/contentStore.js';
 import type { EmailJob } from '../../types.js';
 
 vi.mock('../../redis.js', () => ({
@@ -1098,7 +1094,7 @@ describe('POST /send — attachments', () => {
 		});
 
 		it('wait at the backend while the message store is full', async () => {
-			await store.set('mta:{content}:total', String(CONTENT_STORE_MAX_BYTES));
+			await store.set('mta:{content}:total', String(CONTENT_STORE_LIMITS.transactional));
 			const { res, queue } = await sendFiles([invite]);
 			expect(res.status).toBe(503);
 			expect(await res.json()).toMatchObject({ code: 'CONTENT_STORE_FULL' });
