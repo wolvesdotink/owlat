@@ -43,17 +43,18 @@ describe('what the composer and the signature list show', () => {
 		expect(sanitizePostboxHtml(html)).toBe(sent);
 	});
 
-	it('gives nothing an id, which could stand in for an element of the app', () => {
+	it('keeps no id or class that the app itself could know', () => {
 		for (const sanitize of [sanitizePostboxComposerHtml, sanitizePostboxHtml]) {
-			expect(sanitize('<p id="app">x</p>')).toBe('<p>x</p>');
+			expect(sanitize('<p id="app" class="fixed inset-0">x</p>')).toBe('<p>x</p>');
 		}
 	});
 
 	it('keeps the marks of the composer itself in the composer only', () => {
 		const html =
 			'<div data-postbox-signature="true">Ada</div>' +
+			'<div class="gmail_quote owlat_selected_quote">x</div>' +
 			'<img data-inline-cid="a@owlat.inline" src="blob:https://app.example.com/1" />';
 		expect(sanitizePostboxComposerHtml(html)).toBe(html);
-		expect(sanitizePostboxHtml(html)).toBe('<div>Ada</div><img />');
+		expect(sanitizePostboxHtml(html)).toBe('<div>Ada</div><div class="gmail_quote">x</div><img />');
 	});
 });

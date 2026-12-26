@@ -36,6 +36,7 @@ import { selectionCaretAnchor, type VirtualAnchor } from '@owlat/ui/utils/popove
 import { detectSnippetTrigger, rankSnippets } from '~/utils/postboxSnippets';
 import { isImeComposing } from '~/utils/imeComposition';
 import { spaceDictated } from '~/utils/dictation';
+import { sanitizePostboxHtml } from '~/utils/postboxSanitizeHtml';
 import {
 	promptedSnippetVariables,
 	resolveSnippetBody,
@@ -190,7 +191,8 @@ export function usePostboxSnippetPicker(opts: SnippetPickerOptions) {
 			gapLabel: insert?.gapLabel,
 			answers,
 		});
-		writeHtml(resolved.html);
+		// The command writes into the app's page, past the editor's own allowlist.
+		writeHtml(sanitizePostboxHtml(resolved.html));
 		opts.emitContent();
 		insert?.onInserted?.(snippet, resolved);
 	}

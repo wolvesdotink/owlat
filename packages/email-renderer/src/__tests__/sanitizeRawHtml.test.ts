@@ -439,9 +439,22 @@ describe('sanitizePersonalHtml', () => {
 		);
 		expect(sanitizeRawHtml(kept)).toBe(kept);
 	});
+
+	it('keeps the class of a quote and none the page around it could style', () => {
+		expect(
+			sanitizePersonalHtml(
+				'<div class="fixed gmail_quote inset-0"><a class="fixed inset-0 z-50">x</a></div>'
+			)
+		).toBe('<div class="gmail_quote"><a>x</a></div>');
+	});
 });
 
 describe('sanitizeForwardedHtml', () => {
+	it('keeps the class names, for the mail programs that read them', () => {
+		const html = '<div class="yahoo_quoted">x</div>';
+		expect(sanitizeForwardedHtml(html)).toBe(html);
+	});
+
 	it('keeps the pictures that travel with the message', () => {
 		const html =
 			'<img src="data:image/png;base64,AA==" /><img src="cid:a@example.com" />' +
