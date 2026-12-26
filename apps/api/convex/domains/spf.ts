@@ -374,8 +374,8 @@ export function mergeSpfIncludeGuidance(
 
 /**
  * Splice an `include:` mechanism into an existing `v=spf1 …` record, before the
- * trailing `…all` mechanism (or appended when there is no `all`). Thin wrapper
- * over the shared full-record merge so there is one splice implementation.
+ * trailing `…all` mechanism. Thin wrapper over the shared full-record merge, so
+ * there is one implementation of the splice and of the record's ending.
  */
 export function insertIncludeIntoExisting(existing: string, include: string): string {
 	return mergeSpfRecords(existing, `v=spf1 include:${include}`);

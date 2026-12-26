@@ -82,6 +82,14 @@ describe('computeSpfSuggestion', () => {
 		).toBeNull();
 	});
 
+	it('suggests a stronger ending when ours is there but the record ends in ?all', async () => {
+		mockDohTxt(['v=spf1 include:amazonses.com ?all']);
+		expect(await computeSpfSuggestion('example.com', 'v=spf1 include:amazonses.com ~all')).toEqual({
+			existing: 'v=spf1 include:amazonses.com ?all',
+			merged: 'v=spf1 include:amazonses.com ~all',
+		});
+	});
+
 	it('returns null (fail-soft) when fetch rejects', async () => {
 		vi.stubGlobal(
 			'fetch',
