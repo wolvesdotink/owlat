@@ -82,7 +82,7 @@ const getGmailAnnotations = (annotations: GmailAnnotations | undefined): string 
 	return `<script type="application/ld+json">${serialized}</script>`;
 };
 
-/** ` lang="…"` for the root element, or nothing when the language is unknown. */
+/** ` lang="…"` for an element, or nothing when the language is unknown. */
 export const getLanguageAttribute = (ctx: RenderContext): string =>
 	ctx.lang ? ` lang="${escapeAttr(ctx.lang)}"` : '';
 
@@ -91,8 +91,8 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext): string =>
 		ctx.darkMode ? (ctx.theme.darkModeBackgroundColor ?? '#121212') : ctx.theme.backgroundColor
 	);
 	const lang = getLanguageAttribute(ctx);
-	// On the content's wrapper as well as on `<html>`: a webmail that shows the
-	// message inside its own page drops the `<html>` element.
+	// Both on the content's wrapper as well as on `<html>`: a webmail that shows
+	// the message inside its own page drops the `<html>` element.
 	const dir = ctx.direction !== 'ltr' ? ` dir="${escapeAttr(ctx.direction)}"` : '';
 	const titleTag = ctx.title ? `<title>${escapeHtml(ctx.title)}</title>` : '<title></title>';
 	const fontImports = getFontImports(ctx.fontUrls);
@@ -105,5 +105,5 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext): string =>
 	// copy of this reset, so the outermost table carries it.
 	const textSizeAdjust = '-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%';
 
-	return `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${lang}${dir}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge">${darkModeMeta}${titleTag}${fontImports}${getOfficeDocumentSettings()}${outlookFonts}${styles}${gmailJsonLd}</head><body style="margin:0;padding:0;background-color:${bgColor}">${preheader}<center><table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" class="body-bg" style="${textSizeAdjust};background-color:${bgColor}"><tr><td align="center">${msoTableOpen(ctx.baseWidth)}<div class="owlat-wrap"${dir} style="max-width:${ctx.baseWidth}px;margin:0 auto">${bodyContent}</div>${msoTableClose()}</td></tr></table></center></body></html>`;
+	return `<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"${lang}${dir}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge">${darkModeMeta}${titleTag}${fontImports}${getOfficeDocumentSettings()}${outlookFonts}${styles}${gmailJsonLd}</head><body style="margin:0;padding:0;background-color:${bgColor}">${preheader}<center><table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" class="body-bg" style="${textSizeAdjust};background-color:${bgColor}"><tr><td align="center">${msoTableOpen(ctx.baseWidth)}<div class="owlat-wrap"${dir}${lang} style="max-width:${ctx.baseWidth}px;margin:0 auto">${bodyContent}</div>${msoTableClose()}</td></tr></table></center></body></html>`;
 };

@@ -229,6 +229,23 @@ function describeElement(el: HTMLElement): string {
 	return [el.localName, ...attributes, ...(link ? [`link=${link}`] : []), ...styles].join(' ');
 }
 
+/**
+ * An element of the text being edited, with the margins the browser shows it
+ * with (`all: revert`) written out, as the email writes them. That the two are
+ * the same distance is measured in `emailLayout.browser.test.ts`.
+ */
+function withBrowserMargins(el: HTMLElement): HTMLElement {
+	if (!el.matches('p, ul, ol')) return el;
+	const shown = el.cloneNode() as HTMLElement;
+	const defaults = el.matches('p')
+		? 'margin:1em 0'
+		: el.matches(':is(ul, ol) *')
+			? 'margin-top:0;margin-bottom:0'
+			: 'margin-top:1em;margin-bottom:1em';
+	shown.style.cssText = `${defaults};${el.style.cssText}`;
+	return shown;
+}
+
 /** Tailwind classes that would give one of the page's own elements a size. */
 const TAKES_SPACE = /^-?(?:[mp][trblxyse]?|border|min-h|h|w|gap|space-[xy])-(?!0$)/;
 
@@ -256,7 +273,7 @@ function outline(node: Node, takingSpace: string[] = [], depth = 0, inEditor = f
 		const isEmail = el.ownerDocument !== document || inEditor || (isInShadow && !isShadowBody);
 		if (isEmail && el.localName !== 'slot') {
 			return [
-				`${'  '.repeat(depth)}${describeElement(el)}`,
+				`${'  '.repeat(depth)}${describeElement(inEditor ? withBrowserMargins(el) : el)}`,
 				...outline(el, takingSpace, depth + 1, inEditor),
 			];
 		}

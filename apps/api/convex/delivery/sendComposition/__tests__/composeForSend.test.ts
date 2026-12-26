@@ -740,6 +740,64 @@ describe('composeForSend — {{unsubscribe_link}}', () => {
 	});
 });
 
+describe('composeForSend — the document title', () => {
+	const htmlContent = renderEmailHtml(
+		[{ id: 't', type: 'text', content: { html: 'Body', blockType: 'paragraph' } } as never],
+		{}
+	);
+	const titleOf = (input: Parameters<typeof composeForSend>[0]) =>
+		/<title>(.*?)<\/title>/.exec(composeForSend(input).html)?.[1];
+	const subject = "{{firstName|'Friend'}}, <sale> & more";
+	const contactInfo = { email: 'x@example.com', firstName: 'Tom & "Jo"' };
+	const title = 'Tom &amp; &quot;Jo&quot;, &lt;sale&gt; &amp; more';
+
+	it('is the subject each recipient gets, escaped for html', () => {
+		const template = { subject, htmlContent };
+		expect(titleOf({ kind: 'campaign', template, contactInfo })).toBe(title);
+		expect(titleOf({ kind: 'automation', template, contactInfo })).toBe(title);
+		expect(titleOf({ kind: 'transactional', template, dataVariables: contactInfo })).toBe(title);
+		expect(titleOf({ kind: 'test', template, sampleContact: contactInfo })).toBe(title);
+		// The next recipient of the same stored html has none of the first one's values.
+		const other = { email: 'y@example.com', firstName: 'Ada' };
+		expect(titleOf({ kind: 'campaign', template, contactInfo: other })).toBe(
+			'Ada, &lt;sale&gt; &amp; more'
+		);
+	});
+
+	it('names nobody in the public archive copy', () => {
+		expect(titleOf({ kind: 'archive_snapshot', template: { subject, htmlContent } })).toBe(
+			'Friend, &lt;sale&gt; &amp; more'
+		);
+	});
+
+	it('is kept when an already composed message is composed again under another subject', () => {
+		const first = composeForSend({
+			kind: 'test',
+			template: { subject, htmlContent },
+			sampleContact: contactInfo,
+		});
+		const template = { subject: `[TEST] ${first.subject}`, htmlContent: first.html };
+		expect(titleOf({ kind: 'transactional', template })).toBe(title);
+	});
+
+	it('takes a subject with replacement patterns as written, and stays out of the text part', () => {
+		const template = { subject: "Save $& and $' now", htmlContent };
+		expect(titleOf({ kind: 'transactional', template })).toBe('Save $&amp; and $&#39; now');
+		expect(composeForSend({ kind: 'transactional', template }).text).toBe('Body');
+	});
+
+	it('leaves html without an empty title in its head alone', () => {
+		for (const html of [
+			'<p>No head</p>',
+			'<html><head><title>Own</title></head><body>Hi</body></html>',
+			'<html><head></head><body><svg><title></title></svg></body></html>',
+		]) {
+			const template = { subject, htmlContent: html };
+			expect(composeForSend({ kind: 'transactional', template }).html).toBe(html);
+		}
+	});
+});
+
 describe('composeForSend — archive_snapshot', () => {
 	it('subject passed through raw, html personalized against empty placeholder', () => {
 		const composed = composeForSend({

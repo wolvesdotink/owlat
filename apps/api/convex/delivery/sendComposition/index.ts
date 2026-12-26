@@ -11,7 +11,7 @@
  */
 
 import { brandFooterTextHtml, POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
-import { htmlToPlainText } from '@owlat/shared/html';
+import { escapeHtml, htmlToPlainText } from '@owlat/shared/html';
 import {
 	preheaderTextHtml,
 	stripPreheaderHtml,
@@ -127,9 +127,26 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 		(POSTAL_ADDRESS_BLOCK_RE.test(shown) &&
 			printsEveryLine(htmlToPlainText(shown, { preserveBreaks: true }), lines)) ||
 		printsUnmarkedFooterBlock(shown, config?.senderAddress);
-	if (!config || !htmlPrintsAddress) return { ...composed, text };
+	const html = withSubjectTitle(composed.html, personalizeSubject(input));
+	if (!config || !htmlPrintsAddress) return { ...composed, html, text };
 	const { senderAddress: _printedByTheBody, ...transformConfig } = config;
-	return { ...composed, transformConfig, text };
+	return { ...composed, html, transformConfig, text };
+}
+
+const EMPTY_TITLE = '<title></title>';
+
+/**
+ * The html titled with the subject it goes out under. A stored body leaves its
+ * title empty, because only the send knows the subject: a campaign, a test
+ * variant and a language each have their own. A title that is already there is
+ * kept, so a message composed twice (an automation step, a test send) names the
+ * subject of the first pass.
+ */
+function withSubjectTitle(html: string, subject: string): string {
+	const start = html.indexOf(EMPTY_TITLE);
+	if (start === -1 || start > html.indexOf('</head>')) return html;
+	const end = start + EMPTY_TITLE.length;
+	return `${html.slice(0, start)}<title>${escapeHtml(subject)}</title>${html.slice(end)}`;
 }
 
 /**

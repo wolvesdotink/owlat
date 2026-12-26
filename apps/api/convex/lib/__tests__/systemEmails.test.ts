@@ -136,9 +136,8 @@ describe('system email generators', () => {
 		expect(html).not.toContain('Acme & <b>Co</b>');
 	});
 
-	// Byte-length regression guard: these exact sizes were verified byte-identical
-	// to the pre-refactor per-template generators for the same fixed inputs.
-	it('output is byte-length-stable for fixed inputs (faithful extraction)', () => {
+	// Byte-length regression guard: a change to the shared shell shows up here.
+	it('output is byte-length-stable for fixed inputs', () => {
 		expect(
 			generateInvitationEmailHtml(
 				'Acme & Co',
@@ -147,13 +146,13 @@ describe('system email generators', () => {
 				'https://x/accept?t=1',
 				'admin'
 			)
-		).toHaveLength(3317);
-		expect(generatePasswordResetEmailHtml('Jo <test>', 'https://x/reset?t=2')).toHaveLength(2987);
+		).toHaveLength(3327);
+		expect(generatePasswordResetEmailHtml('Jo <test>', 'https://x/reset?t=2')).toHaveLength(2997);
 		expect(
 			generateDeletionEmailHtml('u@x.com', 'Monday, June 1, 2026', 'https://x/cancel?t=3')
-		).toHaveLength(4733);
+		).toHaveLength(4743);
 		expect(
 			generateConfirmationEmailHtml('Anne & Bob', 'https://x/confirm?t=4', 'Team <b>')
-		).toHaveLength(3175);
+		).toHaveLength(3185);
 	});
 });

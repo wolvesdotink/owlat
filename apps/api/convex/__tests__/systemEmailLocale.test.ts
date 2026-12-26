@@ -95,9 +95,10 @@ describe('generateDeletionEmailHtml', () => {
 	});
 
 	it('marks the document language, so a screen reader pronounces it', () => {
-		expect(generateDeletionEmailHtml('a@b.test', SCHEDULED, CANCEL_URL, 'de')).toContain(
-			'<html lang="de">'
-		);
+		const html = generateDeletionEmailHtml('a@b.test', SCHEDULED, CANCEL_URL, 'de');
+		expect(html).toContain('<html lang="de">');
+		// A webmail drops the html element and keeps the content.
+		expect(html).toContain('<table role="presentation" lang="de"');
 	});
 
 	it('still escapes the recipient address it interpolates', () => {
