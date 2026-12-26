@@ -24,14 +24,14 @@ describe('groupActiveFeatures (#773)', () => {
 			'campaigns',
 			'inbox',
 			'ai.agent',
-			'scan.content',
+			'scan.files',
 			'ai',
 		] as FeatureFlagKey[];
 		expect(groupActiveFeatures(active)).toEqual([
 			{ pack: 'emailClient', flags: ['inbox'] },
 			{ pack: 'marketing', flags: ['campaigns'] },
 			{ pack: 'ai', flags: ['ai.agent', 'ai'] },
-			{ pack: 'other', flags: ['campaigns.archive', 'scan.content'] },
+			{ pack: 'other', flags: ['campaigns.archive', 'scan.files'] },
 		]);
 	});
 

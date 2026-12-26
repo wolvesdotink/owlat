@@ -528,7 +528,7 @@ docker profile mappings, and required env vars.
 
 ### Atomic flags
 
-- 26 flags across categories: sending, receiving, ai, integrations,
+- Flags are grouped into categories: sending, receiving, ai, integrations,
   security, deliverability, hosted-only.
 - `resolveFlags()` does fixed-point dependency resolution.
 - `applyToggle()` cascades on/off through the requirement graph.

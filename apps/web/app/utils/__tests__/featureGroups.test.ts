@@ -39,7 +39,7 @@ describe('groupFeatureFlags', () => {
 		);
 		expect(byKey.emailClient!.flags.map((d) => d.key)).toContain('mail.external');
 		expect(byKey.more!.flags.map((d) => d.key)).toEqual(
-			expect.arrayContaining(['webhooks', 'scan.content', 'domains.verification'])
+			expect.arrayContaining(['webhooks', 'scan.files', 'analytics.posthog'])
 		);
 	});
 

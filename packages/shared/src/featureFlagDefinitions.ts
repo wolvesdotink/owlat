@@ -312,11 +312,6 @@ const FEATURE_FLAG_DETAILS: { readonly [Key in CoreFeatureFlagKey]: CoreFeatureF
 			'Let members connect an AI client such as Claude Desktop, Claude Code or Cursor to their mail over MCP, with a token each member creates and can revoke. Any write it asks for waits for the member’s approval.',
 	},
 
-	'scan.content': {
-		category: 'security',
-		label: 'Content scanning',
-		description: 'Block obvious spam, phishing, and homoglyph attacks before sending.',
-	},
 	'scan.files': {
 		category: 'security',
 		label: 'File scanning (ClamAV)',
@@ -347,11 +342,6 @@ const FEATURE_FLAG_DETAILS: { readonly [Key in CoreFeatureFlagKey]: CoreFeatureF
 		label: 'PostHog analytics',
 		description: 'Pipe product events to a PostHog instance for funnel analysis.',
 		requiredEnvVars: ['POSTHOG_API_KEY', 'POSTHOG_HOST'],
-	},
-	'domains.verification': {
-		category: 'deliverability',
-		label: 'Domain verification',
-		description: 'Verify SPF, DKIM, and DMARC records before allowing a domain to send.',
 	},
 
 	'billing.stripe': {

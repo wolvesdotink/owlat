@@ -21395,12 +21395,6 @@
 					"description": "Echtzeit-Chat-Oberfläche neben dem Posteingang.",
 					"label": "Chat"
 				},
-				"domains": {
-					"verification": {
-						"description": "SPF-, DKIM- und DMARC-Einträge prüfen, bevor eine Domain senden darf.",
-						"label": "Domain-Verifizierung"
-					}
-				},
 				"forms": {
 					"description": "Anmelde- und Erfassungsformulare zum Einbetten auf externen Websites erzeugen.",
 					"label": "Einbettbare Formulare"
@@ -21454,10 +21448,6 @@
 					"label": "Persönliche Mail (Postbox)"
 				},
 				"scan": {
-					"content": {
-						"description": "Offensichtlichen Spam, Phishing und Homoglyphen-Angriffe vor dem Versand blockieren.",
-						"label": "Inhaltsprüfung"
-					},
 					"files": {
 						"description": "E-Mail-Anhänge über einen lokalen ClamAV-Daemon auf Schadsoftware prüfen.",
 						"label": "Dateiprüfung (ClamAV)"

@@ -1,7 +1,7 @@
 /**
  * What the setup wizard's review step shows, in the operator's terms.
  *
- * The review used to list raw flag keys (`campaigns.archive`, `scan.content`)
+ * The review used to list raw flag keys (`campaigns.archive`, `scan.files`)
  * as chips and leave Launch disabled with no reason next to it. This module
  * derives what the page needs instead:
  *
