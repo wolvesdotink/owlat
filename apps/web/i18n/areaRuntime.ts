@@ -18,6 +18,8 @@
  * (app/plugins/i18n-areas.client.ts) wires it to the router and the i18n instance.
  */
 
+import { LOCALE_COOKIE } from '@owlat/shared/appLocales';
+
 /** A route area: every path equal to `path` or, unless `exact`, below it. */
 export interface AreaRouteEntry {
 	readonly path: string;
@@ -29,9 +31,6 @@ export type AreaMessages = Record<string, unknown>;
 export type AreaChunkLoader = () => Promise<{ default: AreaMessages }>;
 /** Area → locale → the chunk's dynamic import. */
 export type AreaChunks = Readonly<Record<string, Readonly<Record<string, AreaChunkLoader>>>>;
-
-/** The cookie @nuxtjs/i18n and the language picker keep the chosen locale in. */
-export const LOCALE_COOKIE = 'owlat-locale';
 
 /**
  * The locale @nuxtjs/i18n will most likely settle on, for a download that has

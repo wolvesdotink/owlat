@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { APP_LOCALE_BCP47, APP_LOCALES, appLocaleOf, isAppLocale } from '../appLocales';
+import {
+	acceptedLocaleOf,
+	APP_LOCALE_BCP47,
+	APP_LOCALES,
+	appLocaleOf,
+	isAppLocale,
+	shippedLocaleOf,
+} from '../appLocales';
 
 describe('appLocales', () => {
 	it('ships English first, the fallback every consumer defaults to', () => {
@@ -28,5 +35,25 @@ describe('appLocales', () => {
 		expect(appLocaleOf('EN_us')).toBe('en');
 		expect(appLocaleOf('fr')).toBe('en');
 		expect(appLocaleOf('')).toBe('en');
+	});
+
+	it('tells a tag it does not ship from English', () => {
+		expect(shippedLocaleOf('de-AT')).toBe('de');
+		expect(shippedLocaleOf('en')).toBe('en');
+		for (const other of ['fr', '', '<b>', undefined, null, 1, {}]) {
+			expect(shippedLocaleOf(other)).toBeUndefined();
+		}
+	});
+
+	it('reads the shipped language a browser prefers', () => {
+		expect(acceptedLocaleOf('de-DE,de;q=0.9,en;q=0.8')).toBe('de');
+		expect(acceptedLocaleOf('fr-FR,en;q=0.4, de;q=0.7')).toBe('de');
+		expect(acceptedLocaleOf('en-US')).toBe('en');
+	});
+
+	it('reads nothing from a header that names no shipped language or does not parse', () => {
+		for (const header of ['fr,it;q=0.5', '*', '', ';;q=x,,', 'de;q=0', 'de;q=x', undefined, null]) {
+			expect(acceptedLocaleOf(header)).toBeUndefined();
+		}
 	});
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as emailRenderer from '@owlat/email-renderer';
+import { linkEmailCopy } from '../linkEmailCopy';
 import { renderSystemEmail } from '../systemEmailRender';
 import {
 	accountVerificationEmail,
@@ -29,16 +30,16 @@ afterEach(() => {
 const URL = 'https://owlat.example/verify?token=t1&callbackURL=%2Fdashboard';
 
 /** Every mail with a link, built with names that try to break out of it. */
-function linkMails(name: string): Record<string, SystemEmailContent> {
+function linkMails(name: string, locale: 'en' | 'de' = 'en'): Record<string, SystemEmailContent> {
 	return {
-		invitation: invitationEmail(name, name, name, URL, 'admin'),
-		inboxInvite: inboxInviteEmail(name, name, name, name, URL),
-		passwordReset: passwordResetEmail(name, URL),
-		accountVerification: accountVerificationEmail(name, name, URL),
-		changeLoginEmail: changeLoginEmailEmail(name, name, URL),
-		newLoginEmail: newLoginEmailVerificationEmail(name, name, URL),
+		invitation: invitationEmail(name, name, name, URL, 'admin', locale),
+		inboxInvite: inboxInviteEmail(name, name, name, name, URL, locale),
+		passwordReset: passwordResetEmail(name, URL, locale),
+		accountVerification: accountVerificationEmail(name, name, URL, locale),
+		changeLoginEmail: changeLoginEmailEmail(name, name, URL, locale),
+		newLoginEmail: newLoginEmailVerificationEmail(name, name, URL, locale),
 		deletion: deletionEmail(name, 'Sonntag, 15. Juni 2025', URL, 'de'),
-		subscription: subscriptionConfirmationEmail(name, URL, name),
+		subscription: subscriptionConfirmationEmail(name, URL, name, locale),
 	};
 }
 
@@ -59,7 +60,7 @@ describe('every mail with a link', () => {
 	});
 
 	it('keeps the button padded and the card at its width in Outlook on Windows', () => {
-		const { html } = renderSystemEmail(passwordResetEmail('Ada', URL));
+		const { html } = renderSystemEmail(passwordResetEmail('Ada', URL, 'en'));
 		expect(html).toContain('mso-padding-alt:14px 32px');
 		expect(html).toContain('<!--[if mso]><table width="540"');
 	});
@@ -81,9 +82,55 @@ describe('every mail with a link', () => {
 	});
 
 	it('leaves a placeholder in a name alone', () => {
-		const { html, text } = renderSystemEmail(passwordResetEmail('{{firstName}}', URL));
+		const { html, text } = renderSystemEmail(passwordResetEmail('{{firstName}}', URL, 'en'));
 		expect(html).toContain('Hi {{firstName}}');
 		expect(text).toContain('Hi {{firstName}}');
+	});
+});
+
+describe('the German mails with a link', () => {
+	const german = linkMails('Ada', 'de');
+
+	it('are German in the title, the HTML, the text part and the language they declare', () => {
+		const english = linkMails('Ada', 'en');
+		for (const [name, content] of Object.entries(german)) {
+			const { html, text } = renderSystemEmail(content);
+			expect(html, name).toMatch(/<html [^>]*lang="de"/);
+			expect(html, name).not.toContain('dir="rtl"');
+			expect(text, name).toContain('Oder kopiere diesen Link in deinen Browser:');
+			// "Sie" and "Ihr" would be the formal address the product does not use.
+			expect(text, name).not.toMatch(/\b(Sie|Ihre?[nmrs]?)\b/);
+			if (name === 'deletion') continue;
+			// No sentence is left in English.
+			expect(content.title, name).not.toBe(english[name]!.title);
+			const englishLines = new Set(renderSystemEmail(english[name]!).text.split('\n'));
+			const kept = text
+				.split('\n')
+				.filter((line) => /[a-z]/i.test(line) && englishLines.has(line))
+				.filter((line) => line !== URL && line !== 'Ada');
+			expect(kept, name).toEqual([]);
+		}
+	});
+
+	it('state the same link lifetimes as the English ones', () => {
+		const en = linkEmailCopy('en');
+		const de = linkEmailCopy('de');
+		const hours = ['passwordReset', 'accountVerification'] as const;
+		for (const name of hours) {
+			expect(en[name].note).toContain('1 hour');
+			expect(de[name].note).toContain('1 Stunde');
+		}
+		for (const name of ['invitation', 'inboxInvite'] as const) {
+			expect(en[name].note).toContain('7 days');
+			expect(de[name].note).toContain('7 Tagen');
+		}
+	});
+
+	it('name the role by its German label', () => {
+		const mail = invitationEmail('Acme', 'Sam', 's@acme.example', URL, 'member', 'de');
+		expect(renderSystemEmail(mail).text).toContain(
+			'Sam (s@acme.example) hat dich zu Acme eingeladen. Deine Rolle: Redakteur.'
+		);
 	});
 });
 
@@ -112,7 +159,7 @@ describe('when the renderer fails', () => {
 describe('the mails', () => {
 	it('title the document in the language of the text', () => {
 		const { html } = renderSystemEmail(
-			invitationEmail('Acme & Co', "O'Brien", 'o@acme.example', URL, 'admin')
+			invitationEmail('Acme & Co', "O'Brien", 'o@acme.example', URL, 'admin', 'en')
 		);
 		expect(html).toContain('<title>You&#39;re invited to join Acme &amp; Co</title>');
 		expect(html).toMatch(/<html [^>]*lang="en"/);
@@ -120,13 +167,15 @@ describe('the mails', () => {
 
 	it('name the "member" wire role by its app label', () => {
 		const text = (role: string) =>
-			renderSystemEmail(invitationEmail('Acme', 'Sam', 's@acme.example', URL, role)).text;
+			renderSystemEmail(invitationEmail('Acme', 'Sam', 's@acme.example', URL, role, 'en')).text;
 		expect(text('member')).toContain('has invited you to join Acme as an Editor.');
 		expect(text('admin')).toContain('has invited you to join Acme as an Admin.');
 	});
 
 	it('sign a subscription confirmation on behalf of the team', () => {
-		const { text } = renderSystemEmail(subscriptionConfirmationEmail('Anne', URL, 'Team & Co'));
+		const { text } = renderSystemEmail(
+			subscriptionConfirmationEmail('Anne', URL, 'Team & Co', 'en')
+		);
 		expect(text).toContain('Hi Anne,');
 		expect(text).toContain('Sent by Owlat on behalf of Team & Co');
 	});

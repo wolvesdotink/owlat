@@ -1,6 +1,7 @@
 import { v, type Infer } from 'convex/values';
 import { escapeHtml } from '@owlat/shared/html';
 import { appLocaleValidator, type AppLocale } from './appLocales';
+import { linkEmailCopy } from './linkEmailCopy';
 import { deletionEmailCopy, systemEmailLocale } from './systemEmailCopy';
 
 /**
@@ -45,9 +46,6 @@ export type SystemEmailContent = Infer<typeof systemEmailContentValidator>;
 /** Colours the sections' own markup uses; `systemEmailRender.ts` holds the rest. */
 const EMPHASIS_COLOR = '#f5f2ef';
 export const ACCENT_COLOR = '#c4785a';
-
-const DEFAULT_FOOTER = 'Sent by Owlat';
-const LINK_HINT = 'Or copy and paste this link into your browser:';
 
 /**
  * A value a person typed, on one line. A line break would start a new line in
@@ -98,33 +96,34 @@ export function invitationEmail(
 	inviterName: string,
 	inviterEmail: string,
 	acceptUrl: string,
-	role: string
+	role: string,
+	locale: AppLocale
 ): SystemEmailContent {
-	// BetterAuth's wire role is 'member', but every product surface calls that
-	// role 'Editor' — map to the app label so the email matches what the team page
-	// (and the accept screen) show. Other roles use their capitalized wire name.
-	const roleLabel = role === 'member' ? 'Editor' : role.charAt(0).toUpperCase() + role.slice(1);
-	const article = /^[aeiou]/i.test(roleLabel) ? 'an' : 'a';
+	const { invitation: copy, linkHint, footer } = linkEmailCopy(locale);
+	const roleLabel = copy.roles[role] ?? role.charAt(0).toUpperCase() + role.slice(1);
 	const orgName = singleLine(organizationName);
 
 	return {
-		title: `You're invited to join ${orgName}`,
-		lang: 'en',
+		title: copy.title(orgName),
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: "You're invited!" },
-			{ kind: 'subheading', text: `Join ${orgName} on Owlat` },
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: copy.subheading(orgName) },
 			{
 				kind: 'text',
-				html: `${strong(inviterName)} (${inlineText(inviterEmail)}) has invited you to join ${strong(orgName)} as ${article} ${strong(roleLabel, ACCENT_COLOR)}.`,
+				html: copy.body({
+					inviter: strong(inviterName),
+					email: inlineText(inviterEmail),
+					organization: strong(orgName),
+					role: strong(roleLabel, ACCENT_COLOR),
+					roleLabel,
+				}),
 			},
-			{ kind: 'text', html: 'Click the button below to accept the invitation and get started.' },
-			{ kind: 'action', label: 'Accept Invitation', url: acceptUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.",
-			},
+			{ kind: 'text', html: copy.next },
+			{ kind: 'action', label: copy.cta, url: acceptUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
@@ -139,51 +138,51 @@ export function inboxInviteEmail(
 	inviterName: string,
 	inviterEmail: string,
 	inboxAddress: string,
-	acceptUrl: string
+	acceptUrl: string,
+	locale: AppLocale
 ): SystemEmailContent {
+	const { inboxInvite: copy, invitation, linkHint, footer } = linkEmailCopy(locale);
 	return {
-		title: `You're invited to ${singleLine(inboxAddress)} on Owlat`,
-		lang: 'en',
+		title: copy.title(singleLine(inboxAddress)),
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: "You're invited to a team inbox" },
-			{ kind: 'subheading', text: `Join ${singleLine(organizationName)} on Owlat` },
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: invitation.subheading(singleLine(organizationName)) },
 			{
 				kind: 'text',
-				html: `${strong(inviterName)} (${inlineText(inviterEmail)}) invited you to the shared inbox ${strong(inboxAddress, ACCENT_COLOR)} in ${strong(organizationName)}.`,
+				html: copy.body({
+					inviter: strong(inviterName),
+					email: inlineText(inviterEmail),
+					inbox: strong(inboxAddress, ACCENT_COLOR),
+					organization: strong(organizationName),
+				}),
 			},
-			{
-				kind: 'text',
-				html: 'Accept below to create your account. The inbox will be ready and waiting in your sidebar.',
-			},
-			{ kind: 'action', label: 'Accept & join the inbox', url: acceptUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "This invitation will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.",
-			},
+			{ kind: 'text', html: copy.next },
+			{ kind: 'action', label: copy.cta, url: acceptUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
 /** Password reset. */
-export function passwordResetEmail(userName: string, resetUrl: string): SystemEmailContent {
+export function passwordResetEmail(
+	userName: string,
+	resetUrl: string,
+	locale: AppLocale
+): SystemEmailContent {
+	const { passwordReset: copy, greeting, linkHint, footer } = linkEmailCopy(locale);
 	return {
-		title: 'Reset your password',
-		lang: 'en',
+		title: copy.heading,
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: 'Reset your password' },
-			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
-			{
-				kind: 'text',
-				html: 'We received a request to reset the password for your account. Click the button below to choose a new password.',
-			},
-			{ kind: 'action', label: 'Reset Password', url: resetUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "This link will expire in 1 hour. If you didn't request this, you can safely ignore this email.",
-			},
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: greeting(singleLine(userName)) },
+			{ kind: 'text', html: copy.body },
+			{ kind: 'action', label: copy.cta, url: resetUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
@@ -193,25 +192,21 @@ export function passwordResetEmail(userName: string, resetUrl: string): SystemEm
 export function accountVerificationEmail(
 	userName: string,
 	email: string,
-	verifyUrl: string
+	verifyUrl: string,
+	locale: AppLocale
 ): SystemEmailContent {
+	const { accountVerification: copy, greeting, linkHint, footer } = linkEmailCopy(locale);
 	return {
-		title: 'Confirm your email address',
-		lang: 'en',
+		title: copy.heading,
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: 'Confirm your email address' },
-			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
-			{
-				kind: 'text',
-				html: `Click the button below to confirm ${strong(email)} and finish setting up your Owlat account. If you were invited to a team, you join it right after.`,
-			},
-			{ kind: 'action', label: 'Confirm email address', url: verifyUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "This link expires in 1 hour. If you didn't create an account, you can safely ignore this email.",
-			},
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: greeting(singleLine(userName)) },
+			{ kind: 'text', html: copy.body(strong(email)) },
+			{ kind: 'action', label: copy.cta, url: verifyUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
@@ -223,29 +218,22 @@ export function accountVerificationEmail(
 export function changeLoginEmailEmail(
 	userName: string,
 	newEmail: string,
-	verifyUrl: string
+	verifyUrl: string,
+	locale: AppLocale
 ): SystemEmailContent {
+	const { changeLoginEmail: copy, greeting, linkHint, footer } = linkEmailCopy(locale);
 	return {
-		title: 'Confirm your new email',
-		lang: 'en',
+		title: copy.heading,
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: 'Confirm your new email' },
-			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
-			{
-				kind: 'text',
-				html: `We received a request to change the email you use to sign in to ${strong(newEmail)}. Click the button below to approve the change.`,
-			},
-			{
-				kind: 'text',
-				html: `We'll then send a final confirmation link to ${inlineText(newEmail)}. Your login email stays the same until that link is followed.`,
-			},
-			{ kind: 'action', label: 'Approve email change', url: verifyUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "If you didn't request this change, you can safely ignore this email and your login email will not change.",
-			},
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: greeting(singleLine(userName)) },
+			{ kind: 'text', html: copy.body(strong(newEmail)) },
+			{ kind: 'text', html: copy.next(inlineText(newEmail)) },
+			{ kind: 'action', label: copy.cta, url: verifyUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
@@ -258,26 +246,22 @@ export function changeLoginEmailEmail(
 export function newLoginEmailVerificationEmail(
 	userName: string,
 	newEmail: string,
-	verifyUrl: string
+	verifyUrl: string,
+	locale: AppLocale
 ): SystemEmailContent {
+	const { newLoginEmail: copy, greeting, linkHint, footer } = linkEmailCopy(locale);
 	return {
-		title: 'Verify your new login email',
-		lang: 'en',
+		title: copy.heading,
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: 'Verify your new login email' },
-			{ kind: 'subheading', text: `Hi ${singleLine(userName)}` },
-			{
-				kind: 'text',
-				html: `You're almost done. Click the button below to confirm ${strong(newEmail)} and start using it to sign in to Owlat.`,
-			},
-			{ kind: 'text', html: 'Your login email only changes once you follow this link.' },
-			{ kind: 'action', label: 'Verify new email', url: verifyUrl, hint: LINK_HINT },
-			{
-				kind: 'note',
-				html: "If you didn't request this change, you can safely ignore this email and your login email will not change.",
-			},
+			{ kind: 'heading', text: copy.heading },
+			{ kind: 'subheading', text: greeting(singleLine(userName)) },
+			{ kind: 'text', html: copy.body(strong(newEmail)) },
+			{ kind: 'text', html: copy.next },
+			{ kind: 'action', label: copy.cta, url: verifyUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: DEFAULT_FOOTER,
+		footer,
 	};
 }
 
@@ -285,11 +269,8 @@ export function newLoginEmailVerificationEmail(
  * Account-deletion confirmation, in the recipient's own language, with the
  * cancel link.
  *
- * The first of these mails whose copy is translated (`lib/systemEmailCopy.ts`),
- * because it is the one this product sends about something irreversible: a
- * person who set the interface to German and then received an English warning
- * about their account being erased in 30 days is being asked to act on a
- * sentence they may not read.
+ * It is about something irreversible: a person who set the interface to German
+ * must not be asked to act on an English warning they may not read.
  */
 export function deletionEmail(
 	email: string,
@@ -325,23 +306,22 @@ export function deletionEmail(
 export function subscriptionConfirmationEmail(
 	firstName: string | undefined,
 	confirmationUrl: string,
-	teamName: string
+	teamName: string,
+	locale: AppLocale
 ): SystemEmailContent {
+	const { subscription: copy, linkHint } = linkEmailCopy(locale);
 	const team = singleLine(teamName);
 	return {
-		title: 'Confirm your subscription',
-		lang: 'en',
+		title: copy.heading,
+		lang: locale,
 		sections: [
-			{ kind: 'heading', text: 'Confirm your subscription' },
+			{ kind: 'heading', text: copy.heading },
 			{ kind: 'subheading', text: team },
-			{ kind: 'text', html: firstName ? `Hi ${inlineText(firstName)},` : 'Hi,' },
-			{
-				kind: 'text',
-				html: 'Thank you for signing up! Please confirm your email address by clicking the button below to complete your subscription.',
-			},
-			{ kind: 'action', label: 'Confirm subscription', url: confirmationUrl, hint: LINK_HINT },
-			{ kind: 'note', html: "If you didn't request this email, you can safely ignore it." },
+			{ kind: 'text', html: copy.greeting(firstName ? inlineText(firstName) : undefined) },
+			{ kind: 'text', html: copy.body },
+			{ kind: 'action', label: copy.cta, url: confirmationUrl, hint: linkHint },
+			{ kind: 'note', html: copy.note },
 		],
-		footer: `Sent by Owlat on behalf of ${team}`,
+		footer: copy.footer(team),
 	};
 }

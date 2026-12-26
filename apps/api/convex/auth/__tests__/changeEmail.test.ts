@@ -41,6 +41,8 @@ function ctxWithCapture(): { ctx: ActionCtx; sends: CapturedSend[] } {
 			sends.push(params);
 			return undefined;
 		}),
+		// Nobody saved a language.
+		runQuery: vi.fn(async () => []),
 		// The recipient limit: nothing is held back.
 		runMutation: vi.fn(async () => false),
 	} as unknown as ActionCtx;
@@ -72,7 +74,7 @@ describe('change-login-email wiring', () => {
 		const opts = createAuthOptions(captureCtx);
 
 		await opts.user.changeEmail.sendChangeEmailConfirmation({
-			user: { name: 'Owner', email: 'current@example.com' },
+			user: { id: 'user-1', name: 'Owner', email: 'current@example.com' },
 			newEmail: 'new@example.com',
 			url: 'https://app.example.com/verify-email?token=hop1',
 		});
@@ -102,7 +104,7 @@ describe('change-login-email wiring', () => {
 			JSON.stringify({ email: 'current@example.com', updateTo: 'new@example.com' })
 		).toString('base64url');
 		await opts.emailVerification!.sendVerificationEmail({
-			user: { name: 'Owner', email: 'new@example.com' },
+			user: { id: 'user-1', name: 'Owner', email: 'new@example.com' },
 			url: 'https://app.example.com/verify-email?token=hop2',
 			token: `header.${payload}.signature`,
 		});
@@ -117,6 +119,53 @@ describe('change-login-email wiring', () => {
 			'https://app.example.com/verify-email?token=hop2'
 		);
 		expect(renderSystemEmail(send.content).html).toContain('new@example.com');
+	});
+});
+
+describe('the language of an invitation', () => {
+	async function invite(options: { saved?: string; inbox?: boolean; request?: Request }) {
+		const { ctx: captureCtx, sends } = ctxWithCapture();
+		Object.assign(captureCtx, {
+			runQuery: async (_ref: unknown, args: { authUserIds?: string[] }) => {
+				if (!args.authUserIds) return options.inbox ? { inboxAddress: 'help@acme.example' } : null;
+				expect(args.authUserIds).toEqual(['inviter-1']);
+				return options.saved ? [{ authUserId: 'inviter-1', locale: options.saved }] : [];
+			},
+		});
+		const plugin = createAuthOptions(captureCtx).plugins.find(
+			(p) => p.id === 'organization'
+		) as unknown as {
+			options: { sendInvitationEmail: (data: unknown, request?: Request) => Promise<void> };
+		};
+		await plugin.options.sendInvitationEmail(
+			{
+				email: 'invitee@example.com',
+				organization: { id: 'org-1', name: 'Acme' },
+				inviter: { user: { id: 'inviter-1', name: 'Sam', email: 'sam@example.com' } },
+				invitation: { id: 'inv-1', role: 'editor' },
+			},
+			options.request
+		);
+		return sends[0]!;
+	}
+
+	it('is the one the inviter saved', async () => {
+		const german = await invite({ saved: 'de' });
+		expect(german.subject).toBe('Du bist zu Acme auf Owlat eingeladen');
+		expect(german.content.lang).toBe('de');
+		const inbox = await invite({ saved: 'de', inbox: true });
+		expect(inbox.subject).toBe('Sam hat dich zu help@acme.example eingeladen');
+		expect(inbox.content.lang).toBe('de');
+	});
+
+	it('else the one the inviter works in, else English', async () => {
+		const request = new Request('https://app.example.com/', {
+			headers: { cookie: 'a=b; owlat-locale=de' },
+		});
+		expect((await invite({ request })).content.lang).toBe('de');
+		expect((await invite({ saved: 'en', request })).content.lang).toBe('en');
+		expect((await invite({})).subject).toBe("You're invited to join Acme on Owlat");
+		expect((await invite({ saved: 'fr' })).content.lang).toBe('en');
 	});
 });
 
@@ -135,7 +184,8 @@ describe('auth mail sender', () => {
 				return undefined;
 			}),
 			runMutation,
-			runQuery: vi.fn(async () => null),
+			// Nobody saved a language, and no inbox was reserved for the invitee.
+			runQuery: vi.fn(async (_ref: unknown, args: object) => ('authUserIds' in args ? [] : null)),
 		} as unknown as ActionCtx;
 		return { ctx: captureCtx, sends, runMutation };
 	}
@@ -143,18 +193,18 @@ describe('auth mail sender', () => {
 	const hooks = {
 		'password reset': (opts: ReturnType<typeof createAuthOptions>) =>
 			opts.emailAndPassword.sendResetPassword({
-				user: { email: 'member@example.com' },
+				user: { id: 'user-1', email: 'member@example.com' },
 				token: 'reset-token',
 			}),
 		'change-email confirmation': (opts: ReturnType<typeof createAuthOptions>) =>
 			opts.user.changeEmail.sendChangeEmailConfirmation({
-				user: { email: 'member@example.com' },
+				user: { id: 'user-1', email: 'member@example.com' },
 				newEmail: 'new@example.com',
 				url: 'https://app.example.com/verify-email?token=t',
 			}),
 		verification: (opts: ReturnType<typeof createAuthOptions>) =>
 			opts.emailVerification!.sendVerificationEmail({
-				user: { email: 'member@example.com' },
+				user: { id: 'user-1', email: 'member@example.com' },
 				url: 'https://app.example.com/verify-email?token=t',
 				token: 'header.e30.signature',
 			}),
@@ -167,7 +217,7 @@ describe('auth mail sender', () => {
 			return plugin.options.sendInvitationEmail({
 				email: 'invitee@example.com',
 				organization: { id: 'org-1', name: 'Acme' },
-				inviter: { user: { name: 'Owner', email: 'owner@example.com' } },
+				inviter: { user: { id: 'user-1', name: 'Owner', email: 'owner@example.com' } },
 				invitation: { id: 'inv-1', role: 'editor' },
 			});
 		},

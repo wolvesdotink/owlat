@@ -8,23 +8,23 @@ afterEach(() => {
 
 /**
  * An action context whose first query answers the team's sender and whose
- * domain lookup answers `verified` for every address.
+ * domain lookup answers `verified` for every address. The mail is in English.
  */
 function captureCtx(
 	team: { name?: string; defaultFromEmail?: string } | null,
 	options: { isDomainVerified?: boolean } = {}
 ) {
 	const runAction = vi.fn(async () => undefined);
-	const runQuery = vi.fn(async (_ref: unknown, queryArgs?: { email?: string }) =>
-		queryArgs?.email === undefined
-			? team
-			: {
-					domain: queryArgs.email.split('@')[1] ?? '',
-					exists: true,
-					verified: options.isDomainVerified ?? true,
-					stale: false,
-				}
-	);
+	const runQuery = vi.fn(async (_ref: unknown, queryArgs: { email?: string; token?: string }) => {
+		if (queryArgs.token !== undefined) return 'en';
+		if (queryArgs.email === undefined) return team;
+		return {
+			domain: queryArgs.email.split('@')[1] ?? '',
+			exists: true,
+			verified: options.isDomainVerified ?? true,
+			stale: false,
+		};
+	});
 	return { ctx: { runAction, runQuery } as unknown as ActionCtx, runAction, runQuery };
 }
 

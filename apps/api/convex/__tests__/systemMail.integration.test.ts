@@ -48,7 +48,11 @@ describe('sendSystemEmail — MTA branch routes through sendProviderDispatch', (
 			to: 'user@example.com',
 			from: 'Owlat <noreply@mail.example.com>',
 			subject: 'Reset your password',
-			content: passwordResetEmail('Ada', 'https://owlat.example/auth/reset-password?token=t1'),
+			content: passwordResetEmail(
+				'Ada',
+				'https://owlat.example/auth/reset-password?token=t1',
+				'en'
+			),
 		});
 
 		expect(fetchSpy).toHaveBeenCalledTimes(1);

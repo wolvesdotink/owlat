@@ -37,6 +37,8 @@ describe('invitation identity verification with installed BetterAuth', () => {
 			};
 			const ctx = {
 				runQuery: vi.fn(async (_ref, args) => {
+					// Nobody saved a language.
+					if (args.authUserIds) return [];
 					const rows = db[args.model] ?? [];
 					return {
 						page: rows.filter((row) =>

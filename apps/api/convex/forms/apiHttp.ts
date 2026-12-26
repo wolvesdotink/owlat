@@ -13,6 +13,7 @@
  * factory's `raw` Response escape hatch — the shell layers CORS on top.
  */
 
+import { acceptedLocaleOf } from '@owlat/shared/appLocales';
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
@@ -70,6 +71,7 @@ function submit(
 		submissionData,
 		ipAddress: resolvedIp === 'unknown' ? undefined : resolvedIp,
 		userAgent: request.headers.get('User-Agent') || undefined,
+		browserLocale: acceptedLocaleOf(request.headers.get('Accept-Language')),
 	});
 }
 

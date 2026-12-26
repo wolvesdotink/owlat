@@ -6,8 +6,8 @@
  * nuxt.config lists it through `I18N_MODULES`, ahead of `@nuxtjs/i18n`, so the
  * boot catalogs exist before that module reads (and hashes) its locale files.
  */
+import { LOCALE_COOKIE } from '@owlat/shared/appLocales';
 import { addTemplate, addTypeTemplate, defineNuxtModule } from 'nuxt/kit';
-import { LOCALE_COOKIE } from './areaRuntime';
 import { i18nBuildLocales } from './completeCatalogs';
 import { AREA_MANIFEST_TYPES, areaManifestModule, writeBuildCatalogs } from './writeCatalogs';
 

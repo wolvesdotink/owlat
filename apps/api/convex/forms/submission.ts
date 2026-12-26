@@ -25,6 +25,7 @@
  */
 
 import { v } from 'convex/values';
+import { shippedLocaleOf, type AppLocale } from '@owlat/shared/appLocales';
 import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
@@ -33,7 +34,7 @@ import { createContact } from '../contacts/creation';
 import { requiresFreshConfirmation, type SubscribeOutcome } from '../topics/subscriptionContract';
 import { requestConfirmation } from '../topics/subscriptionOps';
 import { isValidEmail, normalizeEmail, STRING_LIMITS } from '../lib/inputGuards';
-import { jsonPrimitiveRecord } from '../lib/convexValidators';
+import { appLocaleValidator, jsonPrimitiveRecord } from '../lib/convexValidators';
 import { getOptional } from '../lib/env';
 import { logWarn } from '../lib/runtimeLog';
 import { isFeatureEnabled } from '../lib/featureFlags';
@@ -192,6 +193,8 @@ async function insertSubmission(
 		confirmationToken?: string;
 		/** Set while the mail with that token waits for the form's mail cap. */
 		confirmationDueAt?: number;
+		/** The language of that mail, when one is known. */
+		locale?: AppLocale;
 	}
 ): Promise<Id<'formSubmissions'>> {
 	const now = Date.now();
@@ -205,6 +208,7 @@ async function insertSubmission(
 		errorMessage: args.errorMessage,
 		confirmationToken: args.confirmationToken,
 		confirmationEmailSentAt: args.confirmationToken ? (args.confirmationDueAt ?? now) : undefined,
+		locale: args.confirmationToken ? args.locale : undefined,
 		submittedAt: now,
 	});
 
@@ -232,6 +236,13 @@ function extractContactFields(submissionData: Record<string, string>): {
 	return fields;
 }
 
+/**
+ * The hidden field a page names its language in. Like the honeypot it is not a
+ * configured field; the underscore keeps it apart from one named `language`,
+ * which a visitor fills in.
+ */
+const PAGE_LANGUAGE_FIELD = '_language';
+
 // ─── Entry points ──────────────────────────────────────────────────────────
 
 const submitArgsValidator = {
@@ -239,6 +250,8 @@ const submitArgsValidator = {
 	submissionData: jsonPrimitiveRecord,
 	ipAddress: v.optional(v.string()),
 	userAgent: v.optional(v.string()),
+	/** The shipped language the visitor's browser prefers. */
+	browserLocale: v.optional(appLocaleValidator),
 };
 
 /**
@@ -393,6 +406,7 @@ export const submit = internalMutation({
 		const confirmationToken =
 			subscribeResult?.action === 'pending_doi' ? subscribeResult.doiToken : contactsOnlyToken;
 
+		const contact = await ctx.db.get(contactId);
 		const submissionId = await insertSubmission(ctx, {
 			form,
 			status: action,
@@ -401,7 +415,11 @@ export const submit = internalMutation({
 			userAgent: args.userAgent,
 			contactId,
 			confirmationToken,
-			confirmationDueAt: waitingConfirmationDueAt(await ctx.db.get(contactId), Date.now()),
+			confirmationDueAt: waitingConfirmationDueAt(contact, Date.now()),
+			locale:
+				shippedLocaleOf(data[PAGE_LANGUAGE_FIELD]) ??
+				shippedLocaleOf(contact?.language) ??
+				args.browserLocale,
 		});
 
 		return {
