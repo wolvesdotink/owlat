@@ -348,6 +348,7 @@ export const MEMBER_RELATIONS: readonly MemberRelation[] = [
 		'Short-lived usage reservations released by their own sweep.'
 	),
 	rel('rampStreamPresets', 'updatedByUserId', 'retain', ORG_ATTRIBUTION),
+	rel('relayLimits', 'operator.updatedBy', 'retain', ORG_ATTRIBUTION),
 	rel('recipientKeys', 'verifiedBy', 'retain', ORG_ATTRIBUTION),
 	rel(
 		'automationRuns',

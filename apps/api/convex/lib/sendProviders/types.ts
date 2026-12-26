@@ -15,6 +15,7 @@ import type { MtaRoutingReentry } from '@owlat/mta-protocol/send';
 import { getOptional } from '../env';
 import { isSendProviderKind, type SendProviderKind } from './catalog';
 import type { EmailErrorCode, EmailSendAttempt } from './errors';
+import type { RelayLimits } from '../validators/relayLimits';
 import type { SystemMailExtrasCapableModule } from './systemMailExtras';
 import type { SendTransportId, SendTransportRecord } from './transports';
 
@@ -419,6 +420,12 @@ export interface ReturnPathProbeCapableModule {
 
 // ─── Adapter interface ─────────────────────────────────────────────────────
 
+/** What a provider reports about its account. */
+export interface AccountLimitsReading extends RelayLimits {
+	/** Messages the account sent in the last 24 hours, by any sender. */
+	sentLast24Hours: number;
+}
+
 export interface SendProviderModule<K extends SendProviderKind>
 	extends
 		ReturnPathProbeCapableModule,
@@ -467,6 +474,13 @@ export interface SendProviderModule<K extends SendProviderKind>
 	 * a module that needs a NEW fact adds a field there rather than a query here.
 	 */
 	buildDispatchExtras?(input: DispatchExtrasInput): ExtrasFor<K> | undefined;
+
+	/**
+	 * Ask the provider what the account behind `transport` may send. Present when
+	 * the catalog entry declares `reportsAccountLimits`. Throws when the provider
+	 * refuses or does not answer.
+	 */
+	readAccountLimits?(transport: SendTransportRecord): Promise<AccountLimitsReading>;
 
 	/**
 	 * Per-provider error-response parsing. The dispatch helper passes the raw

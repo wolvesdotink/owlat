@@ -20,6 +20,7 @@
 import { v } from 'convex/values';
 import type { Doc } from '../../_generated/dataModel';
 import { internalMutation } from '../writeFence';
+import { countAcceptedSend } from './accountLimits';
 import { QUOTA_RETRY_AFTER_MS } from './errors';
 
 type HealthStatus = 'healthy' | 'degraded' | 'down';
@@ -120,6 +121,7 @@ export const recordSendResult = internalMutation({
 				lastCheckedAt: now,
 				lastErrorAt: args.success ? undefined : now,
 				consecutiveFailures: args.success ? 0 : 1,
+				...(args.success ? { sentByHour: countAcceptedSend(undefined, now) } : {}),
 			});
 			return await ctx.db.get(id);
 		}
@@ -149,7 +151,13 @@ export const recordSendResult = internalMutation({
 			lastErrorAt: args.success ? record.lastErrorAt : now,
 			consecutiveFailures,
 			status,
-			...(args.success ? { limitedInARow: undefined, lastLimitedAt: undefined } : {}),
+			...(args.success
+				? {
+						limitedInARow: undefined,
+						lastLimitedAt: undefined,
+						sentByHour: countAcceptedSend(record.sentByHour, now),
+					}
+				: {}),
 		});
 	},
 });

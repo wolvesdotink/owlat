@@ -99,6 +99,7 @@ const globalOptions = {
 		DeliveryTestSendCard: true,
 		DeliveryEhloOverridesCard: true,
 		DeliveryBlocklistLookupsCard: true,
+		DeliveryRelayLimitsCard: true,
 		DeliverySignedWebhookCard: true,
 		DeliverySnsTopicCard: true,
 		DeliveryTlsReportCard: true,

@@ -11,7 +11,7 @@ import {
 	OWN_SEND_PROVIDER_KIND,
 	isOwnSendProviderKind,
 } from '@owlat/shared';
-import { SEND_PROVIDER_CATALOG } from '../catalog';
+import { SEND_PROVIDER_CATALOG, sendProviderCatalogEntry } from '../catalog';
 import { OWN_ARM_TRANSPORT_KIND } from '../strategies/adaptive_mix';
 
 describe('Send provider registry', () => {
@@ -81,6 +81,9 @@ describe('Send provider registry', () => {
 		// catalog suite, beside the fail-closed default the port checks read it
 		// through (`egressOf`).
 		'egress',
+		// Whether an account's limits can be read: checked below against the
+		// adapters that read them.
+		'reportsAccountLimits',
 		// Bundled plugin entries only; the built-ins carry neither.
 		'pluginId',
 		'requiredCapability',
@@ -101,6 +104,14 @@ describe('Send provider registry', () => {
 					'PINNED_FIELDS (with its value in the expectation below) or, if the shared ' +
 					'catalog suite already owns it, to EXCLUDED_FIELDS'
 			).toEqual([]);
+		}
+	});
+
+	it('says that an account reports its limits exactly where the adapter reads them', () => {
+		for (const { kind } of CORE_SEND_PROVIDER_CATALOG_ENTRIES) {
+			expect(providerFor(kind).readAccountLimits !== undefined, kind).toBe(
+				sendProviderCatalogEntry(kind).reportsAccountLimits === true
+			);
 		}
 	});
 

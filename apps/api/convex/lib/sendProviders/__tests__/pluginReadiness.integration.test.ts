@@ -98,6 +98,9 @@ function fakeContext({ isEnabled = true, isGranted = true }: ReadinessFixture = 
 				if (table === 'providerHealth') {
 					return { collect: vi.fn(async () => []) };
 				}
+				if (table === 'relayLimits') {
+					return { collect: vi.fn(async () => []) };
+				}
 				throw new TypeError(`Unexpected table: ${table}`);
 			}),
 		},

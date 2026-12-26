@@ -652,6 +652,126 @@ describe('dispatchGovernedEmail', () => {
 		});
 	});
 
+	describe('a relay account with known limits', () => {
+		const TAKE_SLOT = getFunctionName(internal.delivery.relayPacing.takeSlot);
+		const REFRESH = getFunctionName(internal.delivery.relayPacing.refreshAccount);
+		const calls = (name: string) =>
+			runMutation.mock.calls
+				.filter(([ref]) => getFunctionName(ref) === name)
+				.map(([, args]) => args);
+		const slotIs = (slot: () => unknown) =>
+			runMutation.mockImplementation(async (ref) =>
+				getFunctionName(ref) === TAKE_SLOT ? slot() : { token: 'reentry-token', ok: true }
+			);
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+			onTestFinished(() => {
+				runMutation.mockReset();
+				runMutation.mockResolvedValue({ token: 'reentry-token', expiresAt: Date.now() });
+			});
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+			});
+			sendProviderDispatch.mockResolvedValue({
+				result: { success: true, id: 'ses-1' },
+				providerType: 'ses',
+				latencyMs: 5,
+				attempts: 1,
+			});
+		});
+
+		it.each([
+			{ isRelayQuotaUsed: true, hold: 'relay_quota_used', wait: 3_600_000 },
+			{ isRelayQuotaUsed: undefined, hold: 'relay_throttled', wait: 90_000 },
+		])('holds the send as $hold without asking the relay', async (row) => {
+			const { isRelayQuotaUsed, hold, wait } = row;
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+				isRelayQuotaUsed,
+			});
+			slotIs(() => ({ kind: 'hold', retryAfterMs: 90_000 }));
+			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({
+				kind: 'deferred',
+				hold,
+				providerType: 'ses',
+				retryAfterMs: wait,
+				deferralOrigin: 'local',
+				retryState: { attempt: 1 },
+			});
+			expect(sendProviderDispatch).not.toHaveBeenCalled();
+			// The held campaign still has the account read again, and takes no slot.
+			expect(calls(REFRESH)).toHaveLength(isRelayQuotaUsed ? 1 : 0);
+			expect(calls(TAKE_SLOT)).toHaveLength(isRelayQuotaUsed ? 0 : 1);
+		});
+
+		it('holds for the quota even when the account read cannot be requested', async () => {
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+				isRelayQuotaUsed: true,
+			});
+			runMutation.mockImplementation(async (ref) => {
+				if (getFunctionName(ref) === REFRESH) throw new Error('write conflict');
+				return { token: 'reentry-token', ok: true };
+			});
+			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({
+				kind: 'deferred',
+				hold: 'relay_quota_used',
+			});
+			expect(sendProviderDispatch).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			{ messageType: 'campaign' as const, stream: 'campaign' },
+			{ messageType: 'transactional' as const, stream: 'transactional' },
+			{ messageType: 'automation' as const, stream: 'transactional' },
+		])('takes a $stream slot for $messageType mail', async ({ messageType, stream }) => {
+			slotIs(() => ({ kind: 'go', waitMs: 0 }));
+			await dispatchGovernedEmail(ctx, { ...baseRequest, messageType });
+			expect(calls(TAKE_SLOT)).toEqual([{ providerType: 'ses', stream }]);
+		});
+
+		it('hands the message over once its slot has come', async () => {
+			slotIs(() => ({ kind: 'go', waitMs: 4_000 }));
+			const sending = dispatchGovernedEmail(ctx, baseRequest);
+			await vi.advanceTimersByTimeAsync(3_999);
+			expect(sendProviderDispatch).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(await sending).toMatchObject({ kind: 'accepted', providerMessageId: 'ses-1' });
+		});
+
+		it('sends unpaced when no slot can be taken', async () => {
+			slotIs(() => {
+				throw new Error('write conflict');
+			});
+			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({ kind: 'accepted' });
+			expect(calls(TAKE_SLOT)).toHaveLength(1);
+		});
+
+		it('takes no slot for the built-in MTA, which paces itself', async () => {
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'mta',
+				route: null,
+				organizationId: 'org-1',
+				routingLease: 'lease-1',
+			});
+			slotIs(() => ({ kind: 'hold', retryAfterMs: 90_000 }));
+			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({ kind: 'accepted' });
+			expect(calls(TAKE_SLOT)).toHaveLength(0);
+		});
+	});
+
 	describe('an MTA that does not take the message', () => {
 		beforeEach(() => {
 			vi.useFakeTimers();
@@ -1132,6 +1252,7 @@ describe('a provider refusal that carries a suppression', () => {
 
 		expect(runMutation.mock.calls.map(([ref]) => getFunctionName(ref))).toEqual([
 			getFunctionName(internal.delivery.routingReentry.issueSnapshot),
+			getFunctionName(internal.delivery.relayPacing.takeSlot),
 			ADD_BLOCK,
 		]);
 	});

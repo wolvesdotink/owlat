@@ -34,7 +34,8 @@ import {
 	type WorkerRetryState,
 } from './workerEnvelope';
 import { heldRetryMs } from './sendRetryPlan';
-import type { SendWorkerOutcome } from './workerOutcome';
+import type { DeliveryHold, SendWorkerOutcome } from './workerOutcome';
+import { waitForRelaySlot } from './relaySlot';
 import type { Id } from '../_generated/dataModel';
 import { recordSendResponseRefusal } from '../webhooks/providerSuppression';
 import { mintCorrelationId } from '@owlat/shared/correlation';
@@ -308,6 +309,31 @@ export async function dispatchGovernedEmail(
 		...(request.listUnsubscribeMailto === true ? { listUnsubscribeMailto: true } : {}),
 		correlationId,
 	});
+	// Not a routing attempt: the delivery deadline alone bounds the wait.
+	const transportHold = (wait: {
+		readonly hold: DeliveryHold;
+		readonly retryAfterMs: number | undefined;
+		readonly providerType?: string;
+	}): GovernedDispatchResult => ({
+		...wait,
+		kind: 'deferred',
+		retryAfterMs: Math.max(
+			heldRetryMs(retryState.startedAt, Date.now()),
+			clampRetryAfterMs(wait.retryAfterMs, RETRY_AFTER_MIN_MS)
+		),
+		deferralOrigin: 'local',
+		envelopeInput: request.envelopeInput,
+		retryState: nextRetryState(retryState, { isPolicyHold: true }),
+	});
+	if (!transportTakesCustody) {
+		const wait = await waitForRelaySlot(
+			ctx,
+			providerKind,
+			request.messageType,
+			routing.isRelayQuotaUsed === true
+		);
+		if (wait) return transportHold({ ...wait, providerType: providerKind });
+	}
 	const dispatched = await sendProviderDispatch(
 		ctx,
 		// The SAME instance the routing pass graded for return-path capability.
@@ -423,18 +449,11 @@ export async function dispatchGovernedEmail(
 					namesUsedUpQuota(dispatched.result.errorMessage) ? 'relay_quota_used' : 'relay_throttled',
 					'relay_unavailable',
 				] as const);
-		return {
-			kind: 'deferred',
-			retryAfterMs: Math.max(
-				heldRetryMs(retryState.startedAt, Date.now()),
-				clampRetryAfterMs(dispatched.result.retryAfterMs, RETRY_AFTER_MIN_MS)
-			),
-			deferralOrigin: 'local',
+		return transportHold({
 			hold: dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT ? throttled : unavailable,
+			retryAfterMs: dispatched.result.retryAfterMs,
 			...(transportTakesCustody ? {} : { providerType: dispatched.providerType }),
-			envelopeInput: request.envelopeInput,
-			retryState: nextRetryState(retryState, { isPolicyHold: true }),
-		};
+		});
 	}
 	if (dispatched.result.acceptanceUnknown) {
 		// A CAPABILITY, NOT A KIND LIST. The question a park is waiting on is
