@@ -6,8 +6,8 @@
  * The hop reads the job, the audience page, the route and each bucket's
  * content, and decides who goes out when; this mutation then writes all of it
  * in a single transaction: the page's `emailSends` rows, the enqueue chunks
- * for exactly the rows it inserted, the failure of the rows there is no content
- * for, the daily send count, the cursor advance, the day's plan line, and
+ * for exactly the rows it inserted, the failure of the rows that cannot be
+ * sent, the daily send count, the cursor advance, the day's plan line, and
  * either the next hop or, on an empty audience, the campaign's completion. A
  * hop that dies before its commit leaves the page unwritten and the cursor
  * where it was, so the re-driven hop sends it whole; one that dies after it
@@ -90,7 +90,23 @@ const pageBucketValidator = v.object({
 
 export type PageBucket = Infer<typeof pageBucketValidator>;
 
-/** A recipient of the page whose template is gone or has no HTML. */
+/** Why recipients of a page are recorded as failed instead of enqueued. */
+const UNSENDABLE_FAILURE = {
+	template: {
+		errorCode: 'TEMPLATE_UNAVAILABLE',
+		errorMessage: 'The email template was deleted or had no content when this send was due.',
+	},
+	sender_domain: {
+		errorCode: 'SENDER_DOMAIN_UNAVAILABLE',
+		errorMessage: 'The sending domain had been removed when this send was due.',
+	},
+} as const;
+
+const unsendableReasonValidator = v.union(v.literal('template'), v.literal('sender_domain'));
+
+export type UnsendableReason = Infer<typeof unsendableReasonValidator>;
+
+/** A recipient of the page that cannot be sent to (see `UNSENDABLE_FAILURE`). */
 const unsendableRecipientValidator = v.object({
 	contactId: v.id('contacts'),
 	contactEmail: v.string(),
@@ -115,7 +131,13 @@ export const commitCampaignPage = internalMutation({
 		// Optional: a hop of the previous release still running during the deploy
 		// does not send it. Required after release N+1.
 		unsendable: v.optional(v.array(unsendableRecipientValidator)),
-		page: v.object({ nextCursor: v.union(v.string(), v.null()), pageCandidates: v.number() }),
+		/** Why `unsendable` cannot be sent; absent reads as `template`. */
+		unsendableReason: v.optional(unsendableReasonValidator),
+		page: v.object({
+			nextCursor: v.union(v.string(), v.null()),
+			pageCandidates: v.number(),
+			isAudienceLost: v.optional(v.literal(true)),
+		}),
 		/** Today's plan line as it stood before this page. */
 		planDay: sendPlanStateValidator,
 	},
@@ -133,7 +155,12 @@ export const commitCampaignPage = internalMutation({
 		for (const bucket of args.buckets) {
 			pageEnqueued += await enqueueBucket(ctx, campaignId, bucket);
 		}
-		const pageFailed = await failUnsendable(ctx, campaignId, args.unsendable ?? []);
+		const pageFailed = await failUnsendable(
+			ctx,
+			campaignId,
+			args.unsendable ?? [],
+			args.unsendableReason ?? 'template'
+		);
 
 		const end = decidePageEnd({
 			page: args.page,
@@ -149,6 +176,9 @@ export const commitCampaignPage = internalMutation({
 			pageEnqueued: pageEnqueued + pageFailed,
 		});
 		await writeSendPlanDay(ctx, campaignId, end.planDay, undefined);
+		if (args.page.isAudienceLost) {
+			await ctx.db.patch(start.job._id, { audienceLostAt: Date.now() });
+		}
 
 		if (!end.isLastPage) {
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.resolveCampaignPage, { campaignId });
@@ -228,14 +258,15 @@ async function enqueueBucket(
 }
 
 /**
- * Insert the rows of recipients there is no content for and schedule their
+ * Insert the rows of recipients that cannot be sent to and schedule their
  * failure: failing a send also writes stats, webhooks and the completion check,
  * too much for a whole page beside its inserts. Returns the rows inserted.
  */
 async function failUnsendable(
 	ctx: MutationCtx,
 	campaignId: Id<'campaigns'>,
-	recipients: readonly UnsendableRecipient[]
+	recipients: readonly UnsendableRecipient[],
+	reason: UnsendableReason
 ): Promise<number> {
 	const created = await insertCampaignSends(
 		ctx,
@@ -244,19 +275,23 @@ async function failUnsendable(
 	if (created.length > 0) {
 		await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
 			emailSendIds: created.map((row) => row.emailSendId),
+			reason,
 		});
 	}
 	return created.length;
 }
 
 /**
- * Fail sends whose template had nothing to send when their page was walked. One
+ * Fail sends that could not go out when their page was walked. One
  * batch schedules the next, because parallel batches would conflict on the
  * campaign's stat shards.
  */
 export const failUnsendableSends = internalMutation({
-	args: { emailSendIds: v.array(v.id('emailSends')) },
-	handler: async (ctx, { emailSendIds }): Promise<null> => {
+	args: {
+		emailSendIds: v.array(v.id('emailSends')),
+		reason: v.optional(unsendableReasonValidator),
+	},
+	handler: async (ctx, { emailSendIds, reason }): Promise<null> => {
 		for (const id of emailSendIds.slice(0, FAIL_UNSENDABLE_BATCH_SIZE)) {
 			await applySendTransition(
 				ctx,
@@ -264,8 +299,7 @@ export const failUnsendableSends = internalMutation({
 				{
 					to: 'failed',
 					at: Date.now(),
-					errorCode: 'TEMPLATE_UNAVAILABLE',
-					errorMessage: 'The email template was deleted or had no content when this send was due.',
+					...UNSENDABLE_FAILURE[reason ?? 'template'],
 				}
 			);
 		}
@@ -273,6 +307,7 @@ export const failUnsendableSends = internalMutation({
 		if (rest.length > 0) {
 			await ctx.scheduler.runAfter(0, internal.campaigns.walkerCommit.failUnsendableSends, {
 				emailSendIds: rest,
+				reason,
 			});
 		}
 		return null;

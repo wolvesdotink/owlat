@@ -9,6 +9,8 @@ import {
 	requestPropertyDeletion,
 	type PropertyDeletionView,
 } from './propertyDeletion';
+import { audienceNeedsProperty } from '../campaigns/audienceDefinition';
+import { inUseCopy, refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import type { Doc } from '../_generated/dataModel';
 
 type ListedProperty = Doc<'contactProperties'> & { deletion?: PropertyDeletionView | null };
@@ -104,6 +106,11 @@ export const remove = authedMutation({
 		requireContactsManage(session);
 
 		const property = await getOrThrow(ctx, args.propertyId, 'Property');
+		await refuseWhileCampaignNeeds(ctx, {
+			needs: (campaign) => audienceNeedsProperty(ctx, campaign.audience, property.key),
+			reason: 'property_in_use',
+			copy: inUseCopy('property', 'this contact field'),
+		});
 		return await requestPropertyDeletion(ctx, property, session.userId);
 	},
 });

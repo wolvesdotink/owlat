@@ -132,6 +132,10 @@ const campaignSendJobs = defineTable({
 	// than sending stale mail whenever the hold is lifted.
 	holdStartedAt: v.optional(v.number()),
 	holdExpiredAt: v.optional(v.number()),
+	// The walk ended early because the audience's topic or segment was gone or
+	// unreadable. Nobody can say who was left, so the report shows this instead of
+	// failed recipients.
+	audienceLostAt: v.optional(v.number()),
 	startedAt: v.number(),
 	updatedAt: v.number(),
 })

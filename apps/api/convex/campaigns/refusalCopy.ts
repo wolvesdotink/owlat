@@ -44,7 +44,12 @@ export const PREFLIGHT_MESSAGE_KEYS = {
 		deleted: 'shared.campaignRefusal.templateDeleted',
 		variantBDeleted: 'shared.campaignRefusal.variantBTemplateDeleted',
 	},
-	no_audience: { default: 'shared.campaignRefusal.noAudience' },
+	no_audience: {
+		default: 'shared.campaignRefusal.noAudience',
+		topicDeleted: 'shared.campaignRefusal.topicDeleted',
+		segmentDeleted: 'shared.campaignRefusal.segmentDeleted',
+		segmentBroken: 'shared.campaignRefusal.segmentBroken',
+	},
 	no_from_email: { default: 'shared.campaignRefusal.noFromEmail' },
 	no_delivery_provider: { default: 'shared.campaignRefusal.noDeliveryProvider' },
 	domain_not_verified: {

@@ -12,7 +12,7 @@ const BUILT_IN_FIELDS = new Set(['email', 'firstName', 'lastName', 'source']);
  * reads, the "bounded" scan would silently overrun the Convex per-execution read
  * limit.
  */
-function distinctCustomFields(conditions: readonly ContactPropertyCondition[]): Set<string> {
+export function distinctCustomFields(conditions: readonly ContactPropertyCondition[]): Set<string> {
 	const customFields = new Set<string>();
 	for (const c of conditions) {
 		if (!BUILT_IN_FIELDS.has(c.field)) customFields.add(c.field);

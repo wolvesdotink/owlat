@@ -11,6 +11,8 @@ export {
 	preloadConditionsLookup,
 	preloadConditionsLookupForContacts,
 	evaluateOne,
+	conditionReferences,
+	type ConditionReferences,
 } from './evaluation';
 
 export {

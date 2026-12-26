@@ -29,25 +29,22 @@ import type { QueryCtx } from '../_generated/server';
 import { audienceValidator, type StoredAudience } from './audience';
 import type { Doc } from '../_generated/dataModel';
 import { batchGet } from '../_utils/batchLoader';
-import { logWarn } from '../lib/runtimeLog';
 import { loadSuppressedAmong } from '../lib/suppression';
 import { contactMarketingIneligibility } from '../lib/marketingEligibility';
 import {
 	conditionsLookupReadsPerBatch,
 	conditionsLookupReadsPerContact,
 	preloadConditionsLookupForContacts,
-	parseSegmentFilters,
 	makeSegmentPredicate,
 } from '../conditions';
-import type { ParsedSegmentFilters } from '../conditions';
 import {
 	selectRecipient,
 	selectSegmentRecipient,
 	SEND_PAGE_SIZE,
 	type AudienceCount,
 	type CampaignRecipient,
-	type SegmentFilters,
 } from './audienceCandidates';
+import { loadAudienceDefinition } from './audienceDefinition';
 import {
 	audienceCountTarget,
 	findAudienceCountJob,
@@ -62,6 +59,8 @@ export interface ResolvedPage {
 	recipients: CampaignRecipient[];
 	nextCursor: string | null;
 	pageCandidates: number;
+	/** The audience's topic or segment is gone or unreadable, so nobody could be resolved. */
+	isAudienceLost?: true;
 }
 
 /**
@@ -136,6 +135,9 @@ async function pageSuppressionGate(
  * last. `pageCandidates` is the raw candidate count examined on this page
  * (topic memberships / segment matches), so summing it across pages preserves
  * the prior `total` semantics (`total - eligible` = honest excluded gap).
+ *
+ * An audience whose definition is lost resolves nobody and says so
+ * (`isAudienceLost`), so the walk does not take it for one that has ended.
  */
 export async function resolveRecipientPageImpl(
 	ctx: QueryCtx,
@@ -143,8 +145,13 @@ export async function resolveRecipientPageImpl(
 ): Promise<ResolvedPage> {
 	const { audience, cursor, numItems } = args;
 
-	if (audience.kind === 'topic') {
-		const topic = await ctx.db.get(audience.topicId);
+	const definition = await loadAudienceDefinition(ctx, audience);
+	if (definition.kind === 'lost') {
+		return { recipients: [], nextCursor: null, pageCandidates: 0, isAudienceLost: true };
+	}
+
+	if (definition.kind === 'topic') {
+		const { topic } = definition;
 		// membership + contact + suppression per candidate; topic get + paginate.
 		const pageSize = budgetedPageSize(numItems, {
 			fixedQueries: 2,
@@ -155,7 +162,7 @@ export async function resolveRecipientPageImpl(
 
 		const { page, isDone, continueCursor } = await ctx.db
 			.query('contactTopics')
-			.withIndex('by_topic', (q) => q.eq('topicId', audience.topicId))
+			.withIndex('by_topic', (q) => q.eq('topicId', topic._id))
 			.paginate({ cursor: cursor === '' ? null : cursor, numItems: pageSize });
 
 		const contacts = await batchGet(
@@ -166,7 +173,7 @@ export async function resolveRecipientPageImpl(
 			ctx,
 			[...contacts.values()].filter((c): c is Doc<'contacts'> => c !== null)
 		);
-		const gate = { requiresDoi: topic?.requireDoubleOptIn === true, blockedEmails };
+		const gate = { requiresDoi: topic.requireDoubleOptIn === true, blockedEmails };
 		const recipients: CampaignRecipient[] = [];
 		for (const membership of page) {
 			const contact = contacts.get(membership.contactId);
@@ -182,32 +189,14 @@ export async function resolveRecipientPageImpl(
 		};
 	}
 
-	let filters: SegmentFilters | null = audience.frozenFilters ?? null;
-	if (!filters) {
-		const segment = await ctx.db.get(audience.segmentId);
-		filters = segment ? (segment.filters as SegmentFilters) : null;
-	}
-	if (!filters) return { recipients: [], nextCursor: null, pageCandidates: 0 };
-
-	// Conditions are storage-validated (`segmentFiltersValidator`), so a parse
-	// failure means corrupt/legacy data, not user input. The Segment matching
-	// (module) throws on corrupt filters; the count path swallows that to zero,
-	// but the send entry logs first — a silent zero means the Campaign reaches
-	// nobody.
-	let parsedFilters: ParsedSegmentFilters;
-	try {
-		parsedFilters = parseSegmentFilters(filters);
-	} catch (err) {
-		logWarn('audienceResolution: segment filters failed to parse; resolving zero recipients', err);
-		return { recipients: [], nextCursor: null, pageCandidates: 0 };
-	}
-
+	const parsedFilters = definition.filters;
 	const lookupsPerContact = conditionsLookupReadsPerContact(parsedFilters.conditions);
 	const lookupSetup = conditionsLookupReadsPerBatch(parsedFilters.conditions);
 	const pageSize = budgetedPageSize(numItems, {
-		// segment get + paginate + the lookup's per-page set-up.
-		fixedQueries: 2 + lookupSetup,
-		fixedDocuments: 1 + lookupSetup,
+		// segment get + paginate + what the conditions name (at most one each) +
+		// the lookup's per-page set-up.
+		fixedQueries: 2 + parsedFilters.conditions.length + lookupSetup,
+		fixedDocuments: 1 + parsedFilters.conditions.length + lookupSetup,
 		queriesPerCandidate: lookupsPerContact + 2,
 		documentsPerCandidate: 1 + lookupsPerContact + 2,
 	});

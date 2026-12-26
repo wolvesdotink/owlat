@@ -16,6 +16,7 @@ export const SEND_FAILURE_CLASSES = [
 	'credentials',
 	'transportMissing',
 	'sender',
+	'senderDomainRemoved',
 	'recipientRefused',
 	'addressUnsupported',
 	'blocklisted',
@@ -65,6 +66,8 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	CAMPAIGN_PAUSED: 'campaignPaused',
 	// The campaign's template was deleted or had no HTML when its page was walked.
 	TEMPLATE_UNAVAILABLE: 'templateUnavailable',
+	// The campaign's sending domain was removed when its page was walked.
+	SENDER_DOMAIN_UNAVAILABLE: 'senderDomainRemoved',
 	CONTENT_REJECTED: 'content',
 	PROVIDER_REJECTED: 'providerRefused',
 	PROVIDER_FAILED: 'providerRefused',
@@ -143,6 +146,7 @@ export function failureFixLink(failureClass: SendFailureClass): RefusalFixLink |
 		case 'noFeedback':
 			return refusalFixLink('no_bounce_feedback');
 		case 'sender':
+		case 'senderDomainRemoved':
 			return refusalFixLink('domain_not_verified');
 		case 'sendingSuspended':
 			return refusalFixLink('sending_not_allowed');

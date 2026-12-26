@@ -163,6 +163,10 @@ export function createInstrumentedReader(
 			if (r) charge([r]);
 			return r;
 		},
+		/** Ids here are `<table>:<n>`; reads nothing, so it is not counted. */
+		normalizeId(table: string, id: string) {
+			return id.startsWith(`${table}:`) ? id : null;
+		},
 		query(table: string) {
 			return queryOver(table);
 		},

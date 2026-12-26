@@ -17,6 +17,7 @@ import { MAX_PLAN_DAYS, type CampaignCapacitySchedule } from './capacityPlan';
 import { getLive } from '../lib/softDelete';
 import { campaignsQuery } from './_helpers';
 import { resolveVariantBSource } from './sendPlanning';
+import { loadAudienceDefinition, type AudienceLoss } from './audienceDefinition';
 import {
 	preflightMessageKey,
 	type PreflightFailureReason,
@@ -176,6 +177,13 @@ function capacityRefusal(schedule: CampaignCapacitySchedule): PreflightFailure {
 
 type Ctx = MutationCtx | QueryCtx;
 
+const AUDIENCE_LOSS_MESSAGE: Record<AudienceLoss, string> = {
+	topicDeleted: 'The topic this campaign is sent to was deleted',
+	segmentDeleted: 'The segment this campaign is sent to was deleted',
+	segmentBroken:
+		'The segment this campaign is sent to has a filter that no longer works, for example because its topic or contact field was deleted',
+};
+
 const MAIL_SERVER_BLOCK_MESSAGE: Record<MailServerBlock, string> = {
 	unreachable:
 		'Cannot send campaign: the built-in mail server is not answering its health check, so the mail would wait in its queue. Check the mail server under Delivery.',
@@ -221,6 +229,10 @@ export async function validateReadyToSend(
 
 	if (!campaign.audience) {
 		return refuse('no_audience', 'default', 'Campaign must have an audience configured');
+	}
+	const definition = await loadAudienceDefinition(ctx, campaign.audience);
+	if (definition.kind === 'lost') {
+		return refuse('no_audience', definition.loss, AUDIENCE_LOSS_MESSAGE[definition.loss]);
 	}
 
 	if (!campaign.fromEmail) {

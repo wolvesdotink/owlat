@@ -21,7 +21,7 @@
  *
  * The send path (Audience resolution) does NOT use the conveniences — it builds
  * the predicate from the pure core so it can interleave eligibility filtering
- * in one walk and log-and-zero on corrupt data rather than silently swallow.
+ * in one walk and stop on corrupt data instead of reading it as nobody.
  */
 
 import { isRecord } from '@owlat/shared/utils/guards';

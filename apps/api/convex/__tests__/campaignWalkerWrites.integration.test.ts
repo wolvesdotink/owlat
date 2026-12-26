@@ -11,8 +11,9 @@
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
-import { internal } from '../_generated/api';
+import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
+import type { MutationCtx } from '../_generated/server';
 import {
 	createTestCampaign,
 	createTestCampaignSender,
@@ -74,10 +75,15 @@ interface SeedOptions {
 async function seedSending(
 	t: Harness,
 	options: SeedOptions
-): Promise<{ campaignId: Id<'campaigns'>; templateId: Id<'emailTemplates'> }> {
+): Promise<{
+	campaignId: Id<'campaigns'>;
+	templateId: Id<'emailTemplates'>;
+	topicId: Id<'topics'>;
+	domainId: Id<'domains'>;
+}> {
 	return await t.run(async (ctx) => {
 		await ctx.db.insert('instanceSettings', { createdAt: Date.now() });
-		await ctx.db.insert(
+		const domainId = await ctx.db.insert(
 			'domains',
 			createTestDomain({ domain: 'example.com', status: 'verified', lastVerifiedAt: Date.now() })
 		);
@@ -127,7 +133,7 @@ async function seedSending(
 				...options.campaign,
 			})
 		);
-		return { campaignId, templateId };
+		return { campaignId, templateId, topicId, domainId };
 	});
 }
 
@@ -317,6 +323,104 @@ describe('resolveCampaignPage — what one page hop writes', () => {
 		expect(new Set(failed.map((send) => send.errorCode))).toEqual(
 			new Set(['TEMPLATE_UNAVAILABLE'])
 		);
+	});
+
+	it('records recipients whose sending domain was removed as failed, and hands none to delivery', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, domainId } = await seedSending(t, { recipients: 520 });
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		await hop(t, campaignId);
+		await t.run(async (ctx) => ctx.db.delete(domainId));
+
+		const scheduled = await scheduledBy(t, () => hop(t, campaignId));
+
+		expect(scheduled.filter((job) => job.name === ENQUEUE)).toEqual([]);
+		const failing = scheduled.find((job) => job.name === FAIL);
+		expect(failing?.args['emailSendIds']).toHaveLength(20);
+		const next = (
+			await scheduledBy(t, () =>
+				t.mutation(internal.campaigns.walkerCommit.failUnsendableSends, failing?.args as never)
+			)
+		).find((job) => job.name === FAIL);
+		await t.mutation(internal.campaigns.walkerCommit.failUnsendableSends, next?.args as never);
+		const failed = (await readState(t, campaignId)).sends.filter(
+			(send) => send.status === 'failed'
+		);
+		expect(failed.map((send) => send.errorCode)).toEqual(
+			Array.from({ length: 20 }, () => 'SENDER_DOMAIN_UNAVAILABLE')
+		);
+	});
+
+	const loseAudience = {
+		'its topic is gone': async (ctx, { topicId }) => {
+			for await (const row of ctx.db
+				.query('contactTopics')
+				.withIndex('by_topic', (q) => q.eq('topicId', topicId))) {
+				await ctx.db.delete(row._id);
+			}
+			await ctx.db.delete(topicId);
+		},
+		'the topic its segment filters on is gone': async (ctx, { topicId }) =>
+			await ctx.db.delete(topicId),
+	} satisfies Record<
+		string,
+		(ctx: MutationCtx, seeded: Awaited<ReturnType<typeof seedSending>>) => Promise<void>
+	>;
+
+	it.each([
+		['its topic is gone', false],
+		['the topic its segment filters on is gone', true],
+	] as const)('stops the walk visibly when %s', async (cause, isSegment) => {
+		const t = convexTest(schema, modules);
+		const seeded = await seedSending(t, { recipients: 520, segment: isSegment });
+		const { campaignId, topicId } = seeded;
+		if (isSegment) {
+			await t.run(async (ctx) => {
+				const audience = (await ctx.db.get(campaignId))?.audience;
+				if (audience?.kind !== 'segment') throw new Error('expected a segment campaign');
+				await ctx.db.patch(audience.segmentId, {
+					filters: {
+						logic: 'AND',
+						conditions: [{ kind: 'topic_membership', topicId, operator: 'equals' }],
+					},
+				});
+			});
+		}
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		await hop(t, campaignId);
+		await t.run(async (ctx) => await loseAudience[cause](ctx, seeded));
+
+		const scheduled = await scheduledBy(t, () => hop(t, campaignId));
+
+		expect(scheduled.filter((job) => job.name === ENQUEUE || job.name === HOP)).toEqual([]);
+		const { job, sends } = await readState(t, campaignId);
+		expect(sends).toHaveLength(500);
+		expect(job).toMatchObject({ phase: 'done', audienceLostAt: Date.now() });
+		expect(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })).toMatchObject(
+			{ kind: 'stopped', cause: 'audience', at: Date.now() }
+		);
+	});
+
+	it('leaves out a contact who left the topic during the send without recording anything', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, topicId } = await seedSending(t, { recipients: 520 });
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		await hop(t, campaignId);
+		await t.run(async (ctx) => {
+			const last = await ctx.db
+				.query('contactTopics')
+				.withIndex('by_topic', (q) => q.eq('topicId', topicId))
+				.order('desc')
+				.first();
+			await ctx.db.delete(last!._id);
+		});
+
+		const scheduled = await scheduledBy(t, () => hop(t, campaignId));
+
+		expect(scheduled.filter((job) => job.name === FAIL)).toEqual([]);
+		const { job, sends } = await readState(t, campaignId);
+		expect(sends).toHaveLength(519);
+		expect(job?.audienceLostAt).toBeUndefined();
 	});
 
 	it('an empty audience completes the campaign in the same hop', async () => {

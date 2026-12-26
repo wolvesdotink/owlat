@@ -19,6 +19,8 @@ import {
 	type MutationSessionContext,
 } from '../lib/sessionOrganization';
 import { getOrThrow } from '../_utils/errors';
+import { audienceNeedsSegment } from '../campaigns/audienceDefinition';
+import { inUseCopy, refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import {
 	countMatchingContactsPage as countMatchingContactsPageImpl,
 	listMatchingContactsPage as listMatchingContactsPageImpl,
@@ -303,6 +305,11 @@ export async function removeSegment(
 	);
 
 	const existing = await getOrThrow(ctx, id, 'Segment');
+	await refuseWhileCampaignNeeds(ctx, {
+		needs: (campaign) => audienceNeedsSegment(campaign.audience, id),
+		reason: 'segment_in_use',
+		copy: inUseCopy('segment', 'this segment'),
+	});
 
 	await ctx.db.delete(id);
 

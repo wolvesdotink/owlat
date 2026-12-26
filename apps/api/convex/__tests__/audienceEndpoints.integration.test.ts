@@ -14,6 +14,7 @@ import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import type { segmentFiltersValidator } from '../lib/convexValidators';
+import { createTestCampaign } from './factories';
 
 const session = vi.hoisted(() => ({
 	role: 'owner' as 'owner' | 'admin' | 'editor',
@@ -105,6 +106,37 @@ async function written(t: T) {
 }
 
 describe('segment endpoints', () => {
+	it.each([
+		['scheduled', false],
+		['sending', false],
+		['sending', true],
+	] as const)(
+		'remove while a %s campaign targets the segment (filters copied: %s)',
+		async (status, isFrozen) => {
+			const { t, segmentId } = await seeded();
+			await t.run((ctx) =>
+				ctx.db.insert(
+					'campaigns',
+					createTestCampaign({
+						name: 'Spring sale',
+						status,
+						audience: {
+							kind: 'segment',
+							segmentId,
+							...(isFrozen ? { frozenFilters: acmeFilters } : {}),
+						},
+					})
+				)
+			);
+
+			const removal = t.mutation(api.segments.segments.remove, { id: segmentId });
+			if (isFrozen) await removal;
+			else await expect(removal).rejects.toThrow(/Spring sale/);
+
+			expect((await written(t)).segments).toHaveLength(isFrozen ? 0 : 1);
+		}
+	);
+
 	it('create, update and remove write the segment, log each write and refresh its count', async () => {
 		const { t } = await seeded();
 		const id = await t.mutation(api.segments.segments.create, {
