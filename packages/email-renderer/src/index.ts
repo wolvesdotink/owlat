@@ -76,6 +76,8 @@ export type {
 	EmailHealthScore,
 	EmailHealthRecommendation,
 	GmailAnnotations,
+	GmailDiscountOffer,
+	GmailPromotionCard,
 } from './types';
 export type { EmailAnalysis, EmailSizeBreakdown, OptimizationSuggestion } from './analyzer';
 export type { ValidationIssue, ValidateOptions } from './validator';

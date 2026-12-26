@@ -8,6 +8,7 @@ import { normalizeBlockTreeIds } from '@owlat/shared/blockTree';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { CanvasBlockOptions, RenderOptions, RenderContext } from './types';
 import { wrapDocument } from './boilerplate';
+import { gmailAnnotationsScript } from './gmailAnnotations';
 import { renderBlock, renderBlockInFrame } from './blocks';
 import { getFragmentStyles } from './styles';
 import { applyThemeDefaults } from './blocks/_theme';
@@ -113,7 +114,6 @@ export const createContext = (options: RenderOptions = {}): RenderContext => {
 		darkColorRules: [],
 		linkTransform: options.linkTransform,
 		warnings: [],
-		gmailAnnotations: options.gmailAnnotations,
 		diffOutlines: options.diffOutlines,
 	};
 };
@@ -314,6 +314,10 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 				.filter(Boolean)
 				.join('');
 
+	const gmailAnnotations = gmailAnnotationsScript(options?.gmailAnnotations, (message) =>
+		addWarning(ctx, message)
+	);
+
 	// Forward warnings to callback
 	if (options?.onWarning) {
 		for (const w of ctx.warnings) {
@@ -321,7 +325,7 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 		}
 	}
 
-	let html = wrapDocument(markLinks(bodyContent), ctx);
+	let html = wrapDocument(markLinks(bodyContent), ctx, gmailAnnotations);
 
 	// CSS inlining pass: inline computed styles onto elements for Gmail/Yahoo compatibility
 	const shouldInline = options?.inlineCss !== false; // default: true
