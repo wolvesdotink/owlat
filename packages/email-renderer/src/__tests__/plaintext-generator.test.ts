@@ -94,11 +94,11 @@ describe('renderPlainText — links', () => {
 		const out = renderPlainText([
 			text(
 				'<a href="https://owlat.dev/b">The &lt;b&gt; tag</a>, ' +
-					'<a href="https://owlat.dev/e">what &amp;amp; means</a>, <a>1 &lt; 2 &gt; 0</a>'
+					'<a href="https://owlat.dev/e">what &amp;amp; means</a>, <a href="">the &lt;i&gt; tag</a>'
 			),
 		]);
 		expect(out).toBe(
-			'The <b> tag (https://owlat.dev/b), what &amp; means (https://owlat.dev/e), 1 < 2 > 0'
+			'The <b> tag (https://owlat.dev/b), what &amp; means (https://owlat.dev/e), the <i> tag'
 		);
 	});
 
