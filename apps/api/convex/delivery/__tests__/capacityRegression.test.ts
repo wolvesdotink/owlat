@@ -192,7 +192,7 @@ describe('the shipped warmup_overflow reroute is untouched', () => {
 			async (ctx) =>
 				await campaignWarmingCapBinds(ctx, { fromEmail: CAPACITY_FROM, now: CAPACITY_NOW })
 		);
-		expect(verdict).toEqual({ binds: false, why: 'warmup_overflow_absorbs' });
+		expect(verdict).toEqual({ binds: false, why: 'warmup_overflow_absorbs', relay: 'ses' });
 	});
 
 	it('the last-mile forced reason still resolves the relay with the same reason', async () => {

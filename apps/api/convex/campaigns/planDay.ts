@@ -47,6 +47,22 @@ export function startsPlanDay(job: Job, now: number): boolean {
 }
 
 /**
+ * Has the walk still to learn how much of its mail waits for each provider? On
+ * the first hop of a day, and when a provider is narrowed later in the day.
+ */
+export function needsProviderCount(
+	job: Job,
+	capacity: Pick<SendPlanCapacity, 'providerShares'>,
+	now: number
+): boolean {
+	return (
+		capacity.providerShares !== undefined &&
+		job.variantMode !== 'ab_test' &&
+		(startsPlanDay(job, now) || job.enqueuedTodayByProvider === undefined)
+	);
+}
+
+/**
  * Today's part of the capacity, as `planTodaysSlice` meters it: what the day had
  * room for when it began.
  *
@@ -72,7 +88,8 @@ export function capacityOfDay(
 		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
 	}
 	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
-	const fullDay = later[0] ?? left;
+	// Without a later day `left` is only the rest of this one.
+	const fullDay = later[0] ?? job.planDayCapacity ?? left;
 	const today = Math.min(
 		job.planDayCapacity ?? fullDay,
 		fullDay,
@@ -97,6 +114,8 @@ export function providersOfDay(
 		return undefined;
 	}
 	const mail =
-		(startsPlanDay(job, now) ? capacity.carriedOverByProvider : job.enqueuedTodayByProvider) ?? {};
+		(needsProviderCount(job, capacity, now)
+			? capacity.carriedOverByProvider
+			: job.enqueuedTodayByProvider) ?? {};
 	return { room: providerRoomToday(providerShares, capacityToday, mail), mail };
 }

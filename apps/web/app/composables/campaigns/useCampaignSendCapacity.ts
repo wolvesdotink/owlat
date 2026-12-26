@@ -44,7 +44,8 @@ export function useCampaignSendCapacity(
 		() => {
 			const count = exactAudienceSize.value;
 			if (count === null) return undefined;
-			return { recipientCount: count };
+			const from = fromEmail.value.trim();
+			return { recipientCount: count, ...(isValidEmail(from) ? { fromEmail: from } : {}) };
 		}
 	);
 

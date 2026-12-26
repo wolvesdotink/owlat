@@ -5,7 +5,8 @@
  *
  * Mail through the own MTA is limited by its warm-up. Mail that goes through
  * relays alone is limited by the relays' accounts instead (`accountLimits.ts`),
- * and the warm-up of an MTA that carries no campaigns says nothing about it.
+ * and the warm-up of an MTA that carries no campaigns says nothing about it. With
+ * a relay that takes what is over the warm-up, a day carries both together.
  *
  * `null` is "no limit is known", which imposes no day budget. A relay that has a
  * daily limit nobody entered then refuses what is over it, and mail it still
@@ -25,12 +26,13 @@ import {
 	knownRelayLimits,
 	sentSince,
 } from '../lib/sendProviders/accountLimits';
-import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
 import type { SendProviderKind } from '../lib/sendProviders/types';
 
 type Ctx = MutationCtx | QueryCtx;
 
 export interface CampaignDayCapacity {
+	/** `relay` as soon as a relay's account is a part of the limit. */
 	readonly limitedBy: 'warmup' | 'relay';
 	/** Index 0 is what is left of today; the last day's rate goes on after the end. */
 	readonly byDay: readonly number[];
@@ -89,12 +91,39 @@ export async function loadRelayCapacity(
 	return { limitedBy: 'relay', byDay, remainingToday: byDay[0] ?? 0 };
 }
 
+interface WarmupOptions {
+	readonly now: number;
+	readonly warmingState?: Doc<'warmingState'> | null;
+}
+
+/**
+ * What the own MTA's warm-up and the relay that takes the rest carry together, or
+ * `null` when one of them has no known limit. A mailbox provider that the MTA is
+ * narrowed for takes its full part here, because the relay sends what is over.
+ */
+export async function loadOverflowCapacity(
+	ctx: Ctx,
+	relay: SendProviderKind,
+	options: WarmupOptions
+): Promise<CampaignDayCapacity | null> {
+	const account = await loadRelayCapacity(ctx, [relay], options.now);
+	const warmup = account && (await loadPacedWarmingCapacity(ctx, options));
+	if (!warmup) return null;
+	return {
+		limitedBy: 'relay',
+		byDay: warmup.byDay.map((own, day) => own + (account.byDay[Math.min(day, 1)] ?? 0)),
+		remainingToday: warmup.remainingToday + account.remainingToday,
+	};
+}
+
 export async function loadCampaignDayCapacity(
 	ctx: Ctx,
-	options: { now: number; warmingState?: Doc<'warmingState'> | null }
+	{ fromEmail, ...options }: WarmupOptions & { readonly fromEmail: string | undefined }
 ): Promise<CampaignDayCapacity | null> {
 	const relays = await loadCampaignRelays(ctx, options.now);
 	if (relays !== null) return await loadRelayCapacity(ctx, relays, options.now);
+	const overflow = await loadOverflowRelay(ctx, { fromEmail, now: options.now });
+	if (overflow !== null) return await loadOverflowCapacity(ctx, overflow, options);
 	const warmup = await loadPacedWarmingCapacity(ctx, options);
 	return warmup === null ? null : { limitedBy: 'warmup', ...warmup };
 }

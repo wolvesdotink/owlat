@@ -28,7 +28,7 @@ import { campaignSendPlanProgress, type CampaignSendPlanProgress } from './sendP
 import type { ProviderShares } from '../delivery/providerShares';
 import { resolveDestinationProvider } from '../lib/sendProviders/destinationProvider';
 import { getLive } from '../lib/softDelete';
-import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
 
 /**
  * Documents the plan's audience count may read. Deliberately SMALLER than the
@@ -81,6 +81,8 @@ export const getSendPlanCapacity = internalQuery({
 		audience: audienceValidator,
 		/** Skip the audience count once the walk already has a denominator. */
 		countAudienceSize: v.boolean(),
+		/** The campaign's sender, which decides whether a relay takes what is over the warm-up. */
+		fromEmail: v.optional(v.string()),
 		/** The hop's clock, so the capacity is of the day the hop plans. */
 		now: v.optional(v.number()),
 	},
@@ -118,7 +120,7 @@ export const getSendPlanCapacity = internalQuery({
 		//
 		// NO PROJECTION IS NOT A ZERO PROJECTION. An empty array is the planner's
 		// "unknown capacity" reading and imposes no budget at all.
-		const projection = await loadCampaignDayCapacity(ctx, { now });
+		const projection = await loadCampaignDayCapacity(ctx, { now, fromEmail: args.fromEmail });
 		// Every walk in flight fills its slice at the same midnight, so each one takes
 		// its share of the day: a whole day's cap each would queue mail faster than
 		// it can go out, until the oldest reaches its delivery deadline.
@@ -184,10 +186,15 @@ async function countActiveWalks(ctx: QueryCtx): Promise<number> {
 	return Math.max(1, campaigns.filter((campaign) => campaign?.status === 'sending').length);
 }
 
-/** The relays whose limits the day depends on; none while the own MTA carries campaigns. */
+/** The relays whose limits the day depends on; none while the own MTA carries campaigns alone. */
 export const listCampaignRelays = internalQuery({
-	args: { now: v.number() },
-	handler: async (ctx, { now }): Promise<string[]> => (await loadCampaignRelays(ctx, now)) ?? [],
+	args: { fromEmail: v.optional(v.string()), now: v.number() },
+	handler: async (ctx, { fromEmail, now }): Promise<string[]> => {
+		const relays = await loadCampaignRelays(ctx, now);
+		if (relays !== null) return relays;
+		const overflow = await loadOverflowRelay(ctx, { fromEmail, now });
+		return overflow === null ? [] : [overflow];
+	},
 });
 
 export interface WaitingPage {

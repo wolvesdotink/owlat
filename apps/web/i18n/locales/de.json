@@ -2798,6 +2798,7 @@
 				"pickPrompt": "Wähle die Gewinnervariante, die an den Rest der Zielgruppe gesendet wird.",
 				"pickVariant": "Variante {variant} wählen",
 				"points": "+{points} Pkt.",
+				"pointsLower": "{points} Pkt.",
 				"sampleCount": "die ersten {count} gesendeten",
 				"sentCount": "{count} gesendet",
 				"testType": {
@@ -2811,6 +2812,10 @@
 				"winnerChip": "Variante {variant} hat gewonnen",
 				"winnerSummary": "Variante {variant} hat mit {difference} höherer {metric} gewonnen.",
 				"winnerSummaryPicked": "Variante {variant} hat mit {difference} höherer {metric} gewonnen · ausgewählt nach {criteria} am {date}.",
+				"winnerSummaryLower": "Variante {variant} hat gewonnen, obwohl die {metric} {difference} niedriger ist.",
+				"winnerSummaryLowerPicked": "Variante {variant} hat gewonnen, obwohl die {metric} {difference} niedriger ist · ausgewählt nach {criteria} am {date}.",
+				"winnerSummaryEqual": "Variante {variant} hat gewonnen. Beide Varianten haben die gleiche {metric}.",
+				"winnerSummaryEqualPicked": "Variante {variant} hat gewonnen. Beide Varianten haben die gleiche {metric} · ausgewählt nach {criteria} am {date}.",
 				"confirmTitle": "Variante {variant} an den Rest der Zielgruppe senden?",
 				"confirmBody": "Damit endet der Test. Alle, die die Kampagne noch nicht bekommen haben, erhalten Variante {variant}. Den Gewinner kannst du danach nicht mehr ändern."
 			},

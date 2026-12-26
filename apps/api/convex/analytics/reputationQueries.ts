@@ -19,9 +19,10 @@ import { readSuspensionLift } from './reputationEvidence';
 import { sendingStopScope } from '../workspaces/abuseGate';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
 import type { ProviderShares } from '../delivery/providerShares';
-import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
 import { microsoftHeldIps, readSndsIpStandings } from '../delivery/sndsStanding';
 import { buildCapacitySchedule } from '../campaigns/capacityPlan';
+import { loadOverflowCapacity } from '../campaigns/dayCapacity';
 
 /** The reputation card's UI shape, or `null` when there's no in-window activity. */
 type ReputationDto = {
@@ -161,8 +162,11 @@ function slowProvidersOf(
 export const getCampaignSendEstimate = authedQuery({
 	args: {
 		recipientCount: v.number(),
+		/** Decides whether a relay takes what is over the warm-up; without it none does. */
+		fromEmail: v.optional(v.string()),
 	},
 	handler: async (ctx, args) => {
+		const now = Date.now();
 		const warmingState = await ctx.db.query('warmingState').first();
 
 		if (!warmingState) {
@@ -181,7 +185,14 @@ export const getCampaignSendEstimate = authedQuery({
 		// The warm-up sets no pace for campaigns that go through relays alone. The
 		// readiness line says how long the relays' accounts take
 		// (`campaigns/sendingReadiness.ts`).
-		if ((await loadCampaignRelays(ctx, Date.now())) !== null) {
+		// With a relay that takes what is over the warm-up, both carry the day, and
+		// there is no limit to plan with when the relay's is unknown.
+		const overflow = await loadOverflowRelay(ctx, { fromEmail: args.fromEmail, now });
+		const overflowCapacity =
+			overflow && (await loadOverflowCapacity(ctx, overflow, { now, warmingState }));
+		if (
+			overflow === null ? (await loadCampaignRelays(ctx, now)) !== null : overflowCapacity === null
+		) {
 			return {
 				totalDailyCap,
 				remainingToday: Math.max(0, totalDailyCap - totalSentToday),
@@ -216,8 +227,8 @@ export const getCampaignSendEstimate = authedQuery({
 		// than letting the projection read it again: one document charged instead
 		// of two, and — the reason that matters — the two halves of this answer
 		// cannot end up describing different rows.
-		const now = Date.now();
-		const projection = await loadPacedWarmingCapacity(ctx, { now, warmingState });
+		const projection =
+			overflowCapacity ?? (await loadPacedWarmingCapacity(ctx, { now, warmingState }));
 
 		// `null` is "capacity unknown" — the gate is equally undecided there, so the
 		// stale roll-up is only ever a DISPLAY fallback and can no longer contradict
