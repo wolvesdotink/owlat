@@ -135,6 +135,9 @@ const HELD_FORWARD_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 /** How soon a forward is tried again when it could not be counted, or its message not read. */
 const UNCOUNTED_FORWARD_RETRY_MS = 60 * 1000;
 
+/** Longest wait between two tries to read a message. */
+const UNREAD_FORWARD_MAX_WAIT_MS = 30 * 60 * 1000;
+
 /**
  * Held forwards of one mailbox all wait for the same moment and write the same
  * counters, so their runs are spread out to keep them from conflicting.
@@ -271,7 +274,10 @@ export async function sendForwards(
 		loaded = await loadForwards(ctx, args);
 	} catch (err) {
 		// Nothing runs a failed action again. The wait grows with the age.
-		const runAt = Date.now() + Math.max(UNCOUNTED_FORWARD_RETRY_MS, (Date.now() - since) / 4);
+		const waitMs = Math.floor((Date.now() - since) / 4);
+		const runAt =
+			Date.now() +
+			Math.min(Math.max(waitMs, UNCOUNTED_FORWARD_RETRY_MS), UNREAD_FORWARD_MAX_WAIT_MS);
 		const isGivenUp = runAt - since > HELD_FORWARD_MAX_AGE_MS;
 		logEvent(
 			isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',

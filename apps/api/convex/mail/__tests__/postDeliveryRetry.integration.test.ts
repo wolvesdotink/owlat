@@ -474,17 +474,14 @@ describe('a forward the MTA took', () => {
 		expect(await notices(t)).toEqual([]);
 	});
 
-	it('leaves no notice when its message or its rule is gone', async () => {
+	it.each(['message', 'rule'] as const)('leaves no notice when its %s is gone', async (gone) => {
 		const t = liveMailTest();
 		const args = await delivered(t, {}, ['one@example.com']);
 		await t.action(hook, args);
 		await t.run(async (ctx) => {
-			for (const rule of await ctx.db.query('mailForwarding').collect()) {
-				await ctx.db.delete(rule._id);
-			}
+			const rule = await ctx.db.query('mailForwarding').first();
+			await ctx.db.delete(gone === 'message' ? args.messageId : rule!._id);
 		});
-		await report(t, hardBounce);
-		await t.run((ctx) => ctx.db.delete(args.messageId));
 		await report(t, hardBounce);
 		expect(await notices(t)).toEqual([]);
 	});
@@ -508,6 +505,7 @@ describe('a forward that could not be prepared', () => {
 	it.each([
 		['on the first try', undefined],
 		['on a later one', { targets: ['one@example.com'], since: NOW - HOUR, attempt: 3 }],
+		['on the third day', { targets: ['one@example.com'], since: NOW - 70 * HOUR, attempt: 9 }],
 	])('is tried again when the database does not answer %s', async (_when, heldForwards) => {
 		const t = liveMailTest();
 		const args = await delivered(t, {}, ['one@example.com']);
