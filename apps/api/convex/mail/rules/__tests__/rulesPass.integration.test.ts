@@ -347,6 +347,36 @@ describe('R2 answers', () => {
 		expect(await operationsOf(t, mailboxId)).toHaveLength(0);
 	});
 
+	it.each(['spam', 'trash'] as const)(
+		'counts as no match for mail that has moved to %s since',
+		async (role) => {
+			const t = convexTest(schema, modules);
+			rateLimiterTest.register(t);
+			const { mailboxId, folders } = await seedPersonalMailbox(t);
+			const labelId = await seedLabel(t, mailboxId);
+			const filterId = await seedFilter(t, mailboxId, {
+				aiCondition: { question: 'Is this an invoice?', revision: 0 },
+				actions: [
+					{ type: 'addLabel', labelId },
+					{ type: 'markFlagged' },
+					{ type: 'placeInUpdates' },
+				],
+			});
+			const id = (await deliverHosted(t))!;
+			await t.run((ctx) => ctx.db.patch(id, { folderId: folders[role] }));
+			await answer(t, id, [{ filterId, revision: 0, answer: true }]);
+
+			const message = await messageOf(t, id);
+			expect(message.labelIds).toEqual([]);
+			expect(message.flagFlagged).toBe(false);
+			expect(await operationsOf(t, mailboxId)).toEqual([]);
+			const record = await recordOf(t, id);
+			expect(record?.pendingAiFilters).toBeUndefined();
+			expect(record?.rulePlacement).toBeUndefined();
+			expect(record?.filterMatches).toEqual([{ filterId, revision: 0, pass: 'ai', answer: null }]);
+		}
+	);
+
 	it('drops an answer for an edited rule (a new revision)', async () => {
 		const { t, mailboxId, filterId, id } = await pendingSetup();
 		await t.run(async (ctx) => await ctx.db.patch(filterId, { revision: 1 }));

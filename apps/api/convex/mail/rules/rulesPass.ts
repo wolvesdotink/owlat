@@ -28,7 +28,8 @@
  * THE ANSWERS ({@link applyRuleAnswers}) commit R2's per-message answers:
  * revision-checked against the pending entry and the filter, true answers
  * applied in priority order under `exclusiveWinners`, every answer recorded
- * in `filterMatches` (an unknown or failed answer is no match), the projection
+ * in `filterMatches` (an unknown or failed answer is no match, and so is any
+ * answer for mail that has moved to Spam or Trash since), the projection
  * refreshed. Idempotent: an answered question is no longer pending.
  *
  * Isolate-safe; not a Convex function.
@@ -55,7 +56,7 @@ export const MAX_PENDING_AI_FILTERS = 5;
 /** The code detector archives after a day (§6.4). */
 export const CODE_ARCHIVE_HOURS = 24;
 
-/** Folders whose mail the hook pass leaves alone. */
+/** Folders whose mail the hook pass and the late answers leave alone. */
 const UNEVALUATED_ROLES: ReadonlySet<string> = new Set(['spam', 'trash', 'sent', 'drafts']);
 
 type ArrivalRecord = Doc<'mailArrivalRecords'>;
@@ -212,6 +213,10 @@ export async function applyRuleAnswers(
 	const mailbox = await ctx.db.get(record.mailboxId);
 	if (!mailbox || !isPersonalMailbox(mailbox)) return;
 	const isFenced = isFencedThread(await ctx.db.get(message.threadId));
+	// Mail that went to Spam or Trash since delivery is left alone, as at arrival:
+	// a label or a star would show it among trusted mail.
+	const role = (await ctx.db.get(message.folderId))?.role;
+	const isIgnored = isFenced || (role !== undefined && UNEVALUATED_ROLES.has(role));
 	const pending = record.pendingAiFilters ?? [];
 	const answered = new Set<Id<'mailFilters'>>();
 	const matches: FilterMatch[] = [];
@@ -234,9 +239,9 @@ export async function applyRuleAnswers(
 			filterId: entry.filterId,
 			revision: entry.revision,
 			pass: 'ai',
-			answer: isCurrent && !isFenced ? answer.answer : null,
+			answer: isCurrent && !isIgnored ? answer.answer : null,
 		});
-		if (isCurrent && !isFenced && answer.answer === true) matched.push(filter);
+		if (isCurrent && !isIgnored && answer.answer === true) matched.push(filter);
 	}
 	if (answered.size === 0) return;
 

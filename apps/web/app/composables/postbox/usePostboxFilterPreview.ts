@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
-import type { FilterMatchType, MailFilterCondition } from './usePostboxFilters';
+import type { FilterAction, FilterMatchType, MailFilterCondition } from './usePostboxFilters';
 
 /** How long the rule has to rest before its preview is read again. */
 const PREVIEW_DELAY_MS = 300;
@@ -18,9 +18,13 @@ export function usePostboxFilterPreview(
 		mailboxId: Id<'mailboxes'>;
 		conditions: readonly MailFilterCondition[];
 		matchType: FilterMatchType;
+		actions: readonly FilterAction[];
 	}
 ) {
 	const previewOpen = ref(false);
+
+	/** Only this kind of filter acts on mail in Spam. Apart, so other action edits read nothing. */
+	const isSpamIncluded = computed(() => rule().actions.some(({ type }) => type === 'neverSpam'));
 
 	/** What the rule on screen would preview. */
 	const wanted = computed(() => {
@@ -37,6 +41,7 @@ export function usePostboxFilterPreview(
 			// Copies: the applied args must not change while the person types on.
 			conditions: usable.map((c) => ({ ...c })),
 			...(matchType === 'any' ? { matchType: 'any' as const } : {}),
+			...(isSpamIncluded.value ? { isSpamIncluded: true } : {}),
 		};
 	});
 

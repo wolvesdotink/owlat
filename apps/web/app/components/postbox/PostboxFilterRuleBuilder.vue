@@ -174,6 +174,7 @@ const { previewOpen, preview, previewSkipped, previewLoading, previewError, refe
 		mailboxId: props.mailboxId,
 		conditions: local.conditions,
 		matchType: local.matchType,
+		actions: local.actions,
 	}));
 
 // Each control in a row is named with its row, so a screen reader hears
