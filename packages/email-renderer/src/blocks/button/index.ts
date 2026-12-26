@@ -10,7 +10,7 @@ import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/ema
 import type { BlockModule, Placement } from '../_module';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { gradientFallbackColor, gradientToCss } from '../../helpers/gradient';
-import { wrapNestedItem } from '../../helpers/table';
+import { SEPARATE_BORDERS, wrapNestedItem } from '../../helpers/table';
 import { longWordStyles } from '../../helpers/text';
 import { getSectionBackground, px as toPx } from '../../helpers/padding';
 import { DEFAULT_BUTTON_FONT_SIZE, outlookButtonShell } from './outlook';
@@ -84,10 +84,12 @@ export const renderButtonContent = (
 	const paddingX = toPx(content.paddingX, 24);
 	const paddingY = toPx(content.paddingY, 12);
 	const buttonBorderWidth = toPx(content.buttonBorderWidth, 0);
+	const hasBorder = buttonBorderWidth > 0 && content.buttonBorderStyle !== 'none';
+	const borderRadius = toPx(content.borderRadius, 0);
 
 	const tdStyles: string[] = [
 		`background-color:${escapeCss(content.backgroundColor)}`,
-		`border-radius:${toPx(content.borderRadius, 0)}px`,
+		`border-radius:${borderRadius}px`,
 		'text-align:center',
 		// A columns row sets `line-height:0`, which the cell would inherit.
 		`font-size:${DEFAULT_BUTTON_FONT_SIZE}px`,
@@ -98,7 +100,7 @@ export const renderButtonContent = (
 		tdStyles.push(`background:${escapeCss(gradientToCss(content.backgroundGradient))}`);
 	}
 
-	if (buttonBorderWidth > 0 && content.buttonBorderStyle !== 'none') {
+	if (hasBorder) {
 		tdStyles.push(
 			`border:${buttonBorderWidth}px ${escapeCss(content.buttonBorderStyle || 'solid')} ${escapeCss(content.buttonBorderColor || '#000000')}`
 		);
@@ -143,7 +145,8 @@ export const renderButtonContent = (
 		availableWidth,
 		fontFamily: themeFont,
 	});
-	const table = openLayoutTable(` align="${tableAlign}"${tableWidth}`, '');
+	const tableStyle = styleAttr(hasBorder && borderRadius > 0 ? [SEPARATE_BORDERS] : []);
+	const table = openLayoutTable(` align="${tableAlign}"${tableWidth}${tableStyle}`, '');
 	const link = `<a href="${safeUrl}" target="${target}"${relAttr} class="owlat-button"${styleAttr(linkStyles)}>${escapeHtml(content.text)}</a>`;
 	return [
 		outlook.open,
