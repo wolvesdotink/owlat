@@ -6,7 +6,7 @@ import { v, type ObjectType } from 'convex/values';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { requireSystemSenderAddress } from '../lib/systemSender';
-import { generateDeletionEmailHtml } from '../lib/systemEmails';
+import { deletionEmail } from '../lib/systemEmails';
 import { deletionEmailCopy, systemEmailBcp47, systemEmailLocale } from '../lib/systemEmailCopy';
 import { appLocaleValidator } from '../lib/convexValidators';
 
@@ -46,16 +46,13 @@ export async function sendDeletionConfirmation(
 	// Build cancellation URL
 	const cancelUrl = `${args.siteUrl}/cancel-deletion?token=${encodeURIComponent(args.cancellationToken)}`;
 
-	// Generate email HTML
-	const html = generateDeletionEmailHtml(args.email, scheduledDate, cancelUrl, locale);
-
 	// Send through the configured system transport (Send system email module).
 	// Routes to whatever delivery provider is configured (MTA / Resend / SES).
 	await ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, {
 		to: args.email,
 		from,
 		subject: copy.subject,
-		html,
+		content: deletionEmail(args.email, scheduledDate, cancelUrl, locale),
 	});
 
 	return { success: true };

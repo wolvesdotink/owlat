@@ -21,6 +21,17 @@ describe('right-to-left documents', () => {
 		expect(render(text())).not.toContain('dir=');
 	});
 
+	it('declares the language on the content too, unless nobody knows it', () => {
+		const wrap = (lang: string | null | undefined, direction?: 'rtl') =>
+			/<div class="owlat-wrap"([^>]*) style=/.exec(
+				renderEmailHtml([text()], { lang, direction })
+			)?.[1];
+		expect(wrap('de')).toBe(' lang="de"');
+		expect(wrap('ar', 'rtl')).toBe(' dir="rtl" lang="ar"');
+		expect(wrap(undefined)).toBe(' lang="en"');
+		expect(wrap(null)).toBe('');
+	});
+
 	it('leaves default text to the document and keeps an explicit left alignment', () => {
 		expect(render(text(), 'rtl')).not.toContain('text-align:left');
 		expect(render(text('left'), 'rtl')).toContain('text-align:left');

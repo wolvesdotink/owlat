@@ -46,6 +46,15 @@ describe('renderPostboxBodyStage', () => {
 		expect(html).toContain('<p>Body</p>');
 	});
 
+	it('keeps the document title out of the body', () => {
+		const { html } = renderPostboxBodyStage(
+			input({
+				html: '<html><head><title>Hi Ada &amp; co</title></head><body><p>Body</p></body></html>',
+			})
+		);
+		expect(html).toBe('<p>Body</p>');
+	});
+
 	it('opens every link in a new context without referrer or opener', () => {
 		const { html } = renderPostboxBodyStage(
 			input({ html: '<a href="https://shop.example/x" target="_self" rel="opener">Shop</a>' })

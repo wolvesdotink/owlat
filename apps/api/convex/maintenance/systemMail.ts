@@ -13,6 +13,8 @@ import {
 import { sendProviderDispatch } from '../lib/sendProviders/dispatch';
 import { defaultSendTransportId } from '../lib/sendProviders/transports';
 import { recordSendResponseRefusal } from '../webhooks/providerSuppression';
+import { systemEmailContentValidator, type SystemEmailContent } from '../lib/systemEmails';
+import { renderSystemEmail } from '../lib/systemEmailRender';
 import {
 	systemMailRetryDisposition,
 	type SystemMailAttemptOutcome,
@@ -49,7 +51,8 @@ export const systemMailArgs = {
 	to: v.string(),
 	from: v.string(),
 	subject: v.string(),
-	html: v.string(),
+	/** What the mail says; its HTML and text part are rendered here. */
+	content: systemEmailContentValidator,
 	idempotencyKey: v.optional(v.string()),
 	replyTo: v.optional(v.string()),
 	// Small files a system message carries (a booking's `.ics` invite).
@@ -68,7 +71,7 @@ type SystemMailArgs = {
 	to: string;
 	from: string;
 	subject: string;
-	html: string;
+	content: SystemEmailContent;
 	idempotencyKey?: string;
 	replyTo?: string;
 	attachments?: { filename: string; contentType: string; contentBase64: string }[];
@@ -138,7 +141,7 @@ export async function attemptSystemEmail(
 				to: args.to,
 				from: args.from,
 				subject: args.subject,
-				html: args.html,
+				...renderSystemEmail(args.content),
 				...(args.replyTo ? { replyTo: args.replyTo } : {}),
 				headers: { 'Auto-Submitted': 'auto-generated' },
 				...(args.attachments?.length

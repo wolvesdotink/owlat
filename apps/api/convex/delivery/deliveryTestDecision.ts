@@ -11,6 +11,7 @@
 
 import { normalizeEmail } from '@owlat/shared';
 import { isValidEmail } from '../lib/inputGuards';
+import { paragraphsEmail, type SystemEmailContent } from '../lib/systemEmails';
 
 type DeliveryTestStageKey =
 	| 'provider_configuration'
@@ -76,7 +77,7 @@ export interface DeliveryTestMessage {
 	readonly to: string;
 	readonly from: string;
 	readonly subject: string;
-	readonly html: string;
+	readonly content: SystemEmailContent;
 }
 
 export type DeliveryTestStep =
@@ -193,9 +194,10 @@ export function nextDeliveryTestStep(facts: DeliveryTestFacts): DeliveryTestStep
 				to,
 				from: `${fromName} <${fromEmail}>`,
 				subject: 'Owlat delivery test',
-				html:
-					'<p>This is a test email from your Owlat instance.</p>' +
-					`<p>If you received it, your delivery provider (<strong>${provider}</strong>) is working.</p>`,
+				content: paragraphsEmail('Owlat delivery test', undefined, [
+					'This is a test email from your Owlat instance.',
+					`If you received it, your delivery provider (<strong>${provider}</strong>) is working.`,
+				]),
 			},
 		};
 	}

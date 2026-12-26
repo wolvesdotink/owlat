@@ -11,6 +11,7 @@ import { authedAction } from '../lib/authedFunctions';
 import { throwInvalidState } from '../_utils/errors';
 import { getOptional } from '../lib/env';
 import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive_mix';
+import { paragraphsEmail } from '../lib/systemEmails';
 import { internalAction } from '../_generated/server';
 import { authResultValidator } from '../lib/literalValidators';
 
@@ -80,9 +81,10 @@ export const start = authedAction({
 				to: recipient,
 				from: `Owlat deliverability probe <deliverability-probe@${startContext.domain}>`,
 				subject: 'Owlat end-to-end deliverability probe',
-				html:
-					'<p>This is an automated Owlat end-to-end deliverability probe.</p>' +
-					'<p>The configured probe receiver should return the correlation token with observed SPF, DKIM, DMARC, TLS, sending-IP, and PTR evidence.</p>',
+				content: paragraphsEmail('Owlat end-to-end deliverability probe', undefined, [
+					'This is an automated Owlat end-to-end deliverability probe.',
+					'The configured probe receiver should return the correlation token with observed SPF, DKIM, DMARC, TLS, sending-IP, and PTR evidence.',
+				]),
 			})) as { providerMessageId: string };
 			providerMessageId = accepted.providerMessageId;
 		} catch {

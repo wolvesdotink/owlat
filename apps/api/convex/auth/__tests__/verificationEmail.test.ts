@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { renderSystemEmail } from '../../lib/systemEmailRender';
 import { verificationEmailFor } from '../verificationEmail';
 
 /** An unsigned JWT with the given payload; only the payload is read. */
@@ -15,8 +16,8 @@ describe('verificationEmailFor', () => {
 			token: token({ email: 'new@owlat.example' }),
 		});
 		expect(mail.subject).toBe('Confirm your email address — Owlat');
-		expect(mail.html).toContain('Confirm email address');
-		expect(mail.html).not.toContain('login email');
+		expect(renderSystemEmail(mail.content).html).toContain('Confirm email address');
+		expect(renderSystemEmail(mail.content).html).not.toContain('login email');
 	});
 
 	it('keeps the change-email copy for the final hop of an email change', () => {
@@ -30,7 +31,7 @@ describe('verificationEmailFor', () => {
 			}),
 		});
 		expect(mail.subject).toBe('Verify your new login email — Owlat');
-		expect(mail.html).toContain('Verify new email');
+		expect(renderSystemEmail(mail.content).html).toContain('Verify new email');
 	});
 
 	it('falls back to the account copy for a token it cannot read', () => {

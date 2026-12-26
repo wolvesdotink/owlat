@@ -76,6 +76,48 @@ describe('theme defaults on nested blocks', () => {
 	});
 });
 
+describe('nested headings', () => {
+	const theme: Partial<EmailTheme> = { headingFontFamily: 'Georgia, serif' };
+	const render = (item: EditorBlock, parent: string) =>
+		renderBlockFragment(PARENTS[parent]!(item), { theme });
+
+	it.each(Object.keys(PARENTS))('are headings to a screen reader in a %s', (parent) => {
+		for (const blockType of ['h1', 'h2', 'h3']) {
+			const html = render(text('Heading', { blockType, fontSize: 20 }), parent);
+			const [, style, inner] =
+				new RegExp(`<${blockType} style="([^"]*)">(.*?)</${blockType}>`).exec(html) ?? [];
+			expect(inner).toBe('Heading');
+			// The tag brings the bold, and none of a client's own spacing.
+			expect(style).toContain('font-size:20px;color:#333333');
+			expect(style).toContain('font-family:Georgia, serif');
+			expect(style).toMatch(/;margin:0;padding:0$/);
+		}
+	});
+
+	it("keep the block's own font, phone size and marker on the heading", () => {
+		const content = { blockType: 'h2', fontFamily: 'Verdana', mobileFontSize: 18 };
+		const html = render(text('Heading', content), 'column');
+		expect(html).toMatch(/<h2 class="owlat-fs-18" style="[^"]*font-family:Verdana[^"]*">Heading</);
+		expect(html).not.toContain('Georgia');
+	});
+
+	it('do not go around a heading in their own text, which would end them', () => {
+		const html = render(text('<h3>Inner</h3>', { blockType: 'h2' }), 'column');
+		expect(html).not.toContain('<h2');
+		expect(html).toMatch(/<td style="[^"]*color:#333333[^"]*font-weight:bold"><h3[^>]*>Inner</);
+	});
+
+	it('take the dark text colour in Outlook.com, as the cell around them does', () => {
+		const html = renderEmailHtml([container([text('Heading', { blockType: 'h2' })])]);
+		const rule = /[^}]*\[data-ogsc\] td\b[^{]*\{[^}]*\}/.exec(html)?.[0];
+		for (const tag of ['h1', 'h2', 'h3']) expect(rule).toContain(`[data-ogsc] ${tag}`);
+	});
+
+	it('leave a nested paragraph in its cell', () => {
+		expect(render(text('Body'), 'column')).toMatch(/<td style="[^"]*font-size:16px[^"]*">Body</);
+	});
+});
+
 /** Every block type, filled so that it renders all its markup and shows a marker. */
 const SAMPLES: Record<BlockType, (extra: object) => EditorBlock[]> = {
 	text: (extra) => [text('Marker', extra)],

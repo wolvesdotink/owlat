@@ -127,5 +127,10 @@
  *   29  A block's own dark background and text colour also reach clients that
  *      follow dark styles but drop CSS variables, such as Outlook.com. An
  *      email whose blocks set neither is unchanged.
+ *   30  A heading in a column, container, hero or accordion section keeps its
+ *      heading tag. The content wrapper names the language. Paragraphs and
+ *      lists in a text block carry the margins browsers give them, unless the
+ *      author or the custom CSS sets margins. Headings take the dark text
+ *      colour in Outlook.com, as the text around them does.
  */
-export const EMAIL_RENDERER_VERSION = 29;
+export const EMAIL_RENDERER_VERSION = 30;

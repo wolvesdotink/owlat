@@ -1,6 +1,7 @@
 import {
-	generateAccountVerificationHtml,
-	generateNewEmailVerificationHtml,
+	accountVerificationEmail,
+	newLoginEmailVerificationEmail,
+	type SystemEmailContent,
 } from '../lib/systemEmails';
 
 /**
@@ -18,17 +19,17 @@ export function verificationEmailFor(params: {
 	user: { name?: string; email: string };
 	url: string;
 	token: string;
-}): { subject: string; html: string } {
+}): { subject: string; content: SystemEmailContent } {
 	const displayName = params.user.name || params.user.email;
 	if (isEmailChangeToken(params.token)) {
 		return {
 			subject: 'Verify your new login email — Owlat',
-			html: generateNewEmailVerificationHtml(displayName, params.user.email, params.url),
+			content: newLoginEmailVerificationEmail(displayName, params.user.email, params.url),
 		};
 	}
 	return {
 		subject: 'Confirm your email address — Owlat',
-		html: generateAccountVerificationHtml(displayName, params.user.email, params.url),
+		content: accountVerificationEmail(displayName, params.user.email, params.url),
 	};
 }
 

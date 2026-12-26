@@ -18,9 +18,18 @@ import { noticeLiveness } from '../marketing/noticeResolvers';
 import { _resetSingletonOrgCacheForTests } from '../lib/sessionOrganization';
 import type * as SsrfGuard from '../lib/ssrfGuard';
 import { fetchWithGuardedDispatcher } from '../lib/ssrfGuard';
+import { renderSystemEmail } from '../lib/systemEmailRender';
+import type { SystemEmailContent } from '../lib/systemEmails';
 import { newBetterAuthHarness } from './testModules';
 
-type SentMail = { to: string; subject: string; html: string; idempotencyKey?: string };
+type SentMail = {
+	to: string;
+	subject: string;
+	content: SystemEmailContent;
+	idempotencyKey?: string;
+};
+
+const htmlOf = (mail: SentMail): string => renderSystemEmail(mail.content).html;
 
 const transport = vi.hoisted(() => ({
 	sent: [] as SentMail[],
@@ -31,11 +40,12 @@ const transport = vi.hoisted(() => ({
 vi.mock('../maintenance/systemMail', async () => {
 	const { internalAction } = await import('../_generated/server');
 	const { v } = await import('convex/values');
+	const { systemEmailContentValidator } = await import('../lib/systemEmails');
 	const args = {
 		to: v.string(),
 		from: v.string(),
 		subject: v.string(),
-		html: v.string(),
+		content: systemEmailContentValidator,
 		idempotencyKey: v.optional(v.string()),
 		replyTo: v.optional(v.string()),
 		attachments: v.optional(v.any()),
@@ -276,10 +286,10 @@ describe('sending suspended and resumed on the alert channels', () => {
 		]);
 		const mail = transport.sent[0]!;
 		expect(mail.subject).toBe('Owlat: marketing sending is suspended');
-		expect(mail.html).toContain('Marketing sending on your Owlat instance is suspended.');
-		expect(mail.html).toContain('Transactional mail and replies still go out.');
-		expect(mail.html).toContain(SUSPEND_REASON);
-		expect(mail.html).toContain(
+		expect(htmlOf(mail)).toContain('Marketing sending on your Owlat instance is suspended.');
+		expect(htmlOf(mail)).toContain('Transactional mail and replies still go out.');
+		expect(htmlOf(mail)).toContain(SUSPEND_REASON);
+		expect(htmlOf(mail)).toContain(
 			'It lifts by itself once the bounce rate of marketing mail over the last 30 days is under 5%'
 		);
 	});
@@ -311,7 +321,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 		});
 		expect(transport.sent).toHaveLength(2);
 		expect(transport.sent[0]!.subject).toBe('Owlat: sending resumed');
-		expect(transport.sent[0]!.html).toContain(
+		expect(htmlOf(transport.sent[0]!)).toContain(
 			'The reputation check lifted the suspension by itself: Auto-cleared: bounce rate back under 5%'
 		);
 	});
@@ -332,7 +342,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 		expect(deliverabilityAlertResolvedWebhookSchema.parse(logs[1]!.payload).data).toMatchObject({
 			resolution: 'manual',
 		});
-		expect(transport.sent[0]!.html).toContain('A platform admin lifted it: list cleaned');
+		expect(htmlOf(transport.sent[0]!)).toContain('A platform admin lifted it: list cleaned');
 		// The lift held the evidence, so the next hourly check does not suspend again.
 		await t.mutation(internal.analytics.reputationCheck.evaluateAutoEnforce, {});
 		await settle(t);
@@ -435,7 +445,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 			'owner@example.com',
 		]);
 		expect(transport.sent[0]!.subject).toBe('Owlat: sending is now banned');
-		expect(transport.sent[0]!.html).toContain(
+		expect(htmlOf(transport.sent[0]!)).toContain(
 			'Sending on your Owlat instance was suspended and is now banned.'
 		);
 		const notices = await t.run((ctx) => ctx.db.query('marketingNotices').collect());
@@ -675,7 +685,7 @@ describe('sending suspended and resumed on the alert channels', () => {
 
 		const byRecipient = Object.fromEntries(transport.sent.map((mail) => [mail.to, mail]));
 		expect(byRecipient['admin@example.com']!.subject).toBe('Owlat: Marketing-Versand ausgesetzt');
-		expect(byRecipient['admin@example.com']!.html).toContain(
+		expect(htmlOf(byRecipient['admin@example.com']!)).toContain(
 			'Der Versand startet von selbst wieder, sobald die Bounce-Rate der Marketing-Mails der letzten 30 Tage unter 5 % liegt; aktuell sind es 12 %.'
 		);
 		expect(byRecipient['owner@example.com']!.subject).toBe('Owlat: marketing sending is suspended');
