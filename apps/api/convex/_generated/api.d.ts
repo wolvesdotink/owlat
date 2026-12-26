@@ -1036,7 +1036,6 @@ import type * as lib_graphAnalyticsCompute from "../lib/graphAnalyticsCompute.js
 import type * as lib_graphRank from "../lib/graphRank.js";
 import type * as lib_heldGapDraft from "../lib/heldGapDraft.js";
 import type * as lib_hostedCatalog from "../lib/hostedCatalog.js";
-import type * as lib_htmlLinks from "../lib/htmlLinks.js";
 import type * as lib_httpResponse from "../lib/httpResponse.js";
 import type * as lib_inboundClassification from "../lib/inboundClassification.js";
 import type * as lib_inboxStats from "../lib/inboxStats.js";
@@ -1775,6 +1774,7 @@ import type * as mail_trustedSenders from "../mail/trustedSenders.js";
 import type * as mail_unsubscribe from "../mail/unsubscribe.js";
 import type * as mail_vacation from "../mail/vacation.js";
 import type * as mail_vacationReply from "../mail/vacationReply.js";
+import type * as mail_visibleBody from "../mail/visibleBody.js";
 import type * as mail_webhookHttp from "../mail/webhookHttp.js";
 import type * as maintenance_backups from "../maintenance/backups.js";
 import type * as maintenance_counterBackfill from "../maintenance/counterBackfill.js";
@@ -3293,7 +3293,6 @@ declare const fullApi: ApiFromModules<{
 	"lib/graphRank": typeof lib_graphRank;
 	"lib/heldGapDraft": typeof lib_heldGapDraft;
 	"lib/hostedCatalog": typeof lib_hostedCatalog;
-	"lib/htmlLinks": typeof lib_htmlLinks;
 	"lib/httpResponse": typeof lib_httpResponse;
 	"lib/inboundClassification": typeof lib_inboundClassification;
 	"lib/inboxStats": typeof lib_inboxStats;
@@ -4033,6 +4032,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/unsubscribe": typeof mail_unsubscribe;
 	"mail/vacation": typeof mail_vacation;
 	"mail/vacationReply": typeof mail_vacationReply;
+	"mail/visibleBody": typeof mail_visibleBody;
 	"mail/webhookHttp": typeof mail_webhookHttp;
 }> & ApiFromModules<{
 	"maintenance/backups": typeof maintenance_backups;

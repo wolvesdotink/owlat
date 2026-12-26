@@ -26,7 +26,6 @@ import {
 import { isFreemailDomain } from '@owlat/shared/freemailDomains';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { DatabaseReader } from '../_generated/server';
-import { htmlLinks } from '../lib/htmlLinks';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
 import {
 	evalMessageFromRow,
@@ -35,6 +34,7 @@ import {
 	type EvalMessage,
 } from './filtersEval';
 import { isHookFilter } from './filterValidation';
+import { visibleBody } from './visibleBody';
 
 type Filter = Doc<'mailFilters'>;
 
@@ -110,15 +110,11 @@ export function trustHold(message: TrustEvidence, body: string | undefined): Tru
 	const hold = envelopeHold(message);
 	if (hold) return hold;
 	const fromDomain = emailDomain(message.fromAddress);
-	const html = body ?? '';
-	const isPhishing = hasPhishingSigns(
-		{ html, links: htmlLinks(html) },
-		{
-			from: message.fromAddress,
-			// Everyone at a shared mailbox domain could put a page there.
-			ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
-		}
-	);
+	const isPhishing = hasPhishingSigns(visibleBody(body ?? ''), {
+		from: message.fromAddress,
+		// Everyone at a shared mailbox domain could put a page there.
+		ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
+	});
 	return isPhishing ? 'phishing' : null;
 }
 
@@ -130,7 +126,7 @@ export async function storedTrustHold(
 	const hold = envelopeHold(message);
 	if (hold) return hold;
 	const body = await openStoredInlineBody(db, message);
-	return trustHold(message, body.html ?? body.text);
+	return trustHold(message, body.html || body.text);
 }
 
 /** An enabled filter that keeps the sender it names out of Spam. */

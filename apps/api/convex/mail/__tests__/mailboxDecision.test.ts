@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import sanitizeHtml from 'sanitize-html';
 import { applyLinkTransparency } from '@owlat/shared/postboxLinkTransparency';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
+import { splitQuotedHtml } from '@owlat/shared/quotedText';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { MailboxDeliveryArgs } from '../deliveryPipeline/ingestFields';
 import {
@@ -440,14 +441,35 @@ describe('a sender that never goes to Spam', () => {
 		'<a href="https://example.org%2F@evil.example/">example.org</a>',
 		'<a href="https://example.com%2F@evil.example/">example.org</a>',
 		'<a href="https&colon;//evil.example">example&period;org</a>',
+		'<a href="https://evil.example"><table><tr><td><a>example.org</a></td></tr></table></a>',
+		'<a href="https://evil.example"><table><tr><td>example.org<a></a>!</td></tr></table></a>',
+		'<p>Hi</p><!-- <blockquote><a href="https://evil.example">example.org</a></blockquote> -->',
+		'<p>Hi</p><textarea><blockquote><a href="https://evil.example">example.org</a></blockquote>',
 		...['&ensp;example.org', '&nbspexample.org', 'example&#46org', 'example&#x000002e;org'].map(
 			(text) => `<a href="https://evil.example">${text}</a>`
 		),
 	])('holds every link that the reader marks as misleading: %s', (html) => {
-		expect(applyLinkTransparency(sanitizeHtml(html, POSTBOX_SANITIZE_CONFIG))).toContain(
-			'→ evil.example'
-		);
+		const { fresh, quoted } = splitQuotedHtml(html);
+		const shown = [fresh, quoted].map((part) => sanitizeHtml(part, POSTBOX_SANITIZE_CONFIG));
+		expect(applyLinkTransparency(shown.join(''))).toContain('→ evil.example');
 		expect(place(spam({ htmlBodyInline: html }), [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it.each([
+		'<a href="https://evil.example">exam<b>ple</b>.org</a>',
+		'<a href="https://evil.example"><table><tr><td><a></a>example.org</td></tr></table></a>',
+		'<map><area href="https://evil.example" alt="example.org"></map>',
+		'<a href="https://evil.example">Sign in</a> Please confirm your pass<b>word</b>',
+	])('holds a disguise that the marker does not show: %s', (html) => {
+		expect(place(spam({ htmlBodyInline: html }), [NEWS, DOMAIN])).toBe('spam');
+	});
+
+	it.each([
+		'<a href="https://partner.example">Neu.<br>Info</a>',
+		'<a href="https://click.example/1">www.example.com</a> <p>See you soon</p>',
+		'<p>Hi</p><blockquote><a href="https://example.org/a">www.example.org</a></blockquote>',
+	])('lets an ordinary link through: %s', (html) => {
+		expect(place(spam({ htmlBodyInline: html }), [NEWS])).toBe('inbox');
 	});
 
 	it('lets a checked attachment through, with or without a malware scanner', () => {

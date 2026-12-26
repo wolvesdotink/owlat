@@ -128,11 +128,11 @@ describe('scanContent', () => {
 describe('hasPhishingSigns', () => {
 	const shop = { from: 'news@shop.example', ownDomain: 'shop.example' };
 	const link = (href: string, text: string) => ({ href, text });
-	const signs = (links: Array<{ href: string; text: string }>, sender = shop, html = '') =>
-		hasPhishingSigns({ html, links }, sender);
+	const signs = (links: Array<{ href: string; text: string }>, sender = shop, text = '') =>
+		hasPhishingSigns({ text, links }, sender);
 
 	it('overlooks spam wording and ordinary newsletter links', () => {
-		const wording = '<p>ACT NOW! Congratulations, you won. Free money!!!</p>';
+		const wording = 'ACT NOW! Congratulations, you won. Free money!!!';
 		expect(signs([link('https://shop.example/sale', 'Shop')], shop, wording)).toBe(false);
 		// A link that names the sender's own site and goes through a click tracker.
 		expect(
@@ -149,6 +149,7 @@ describe('hasPhishingSigns', () => {
 		'HTTPS://EXAMPLE.ORG',
 		'exam\u00ADple.org',
 		'example.org.',
+		'https://example.org"',
 	])('reports a single link that shows %s and goes elsewhere', (text) => {
 		expect(signs([link('https://a.evil.example', text)])).toBe(true);
 	});
@@ -185,7 +186,7 @@ describe('hasPhishingSigns', () => {
 	});
 
 	it('reports a request for a password only with a link that leaves the site', () => {
-		const request = '<p>Please verify your password.</p>';
+		const request = 'Please verify your password.';
 		expect(signs([link('https://evil.example/a', 'Sign in')], shop, request)).toBe(true);
 		expect(signs([link('https://my.shop.example/a', 'Sign in')], shop, request)).toBe(false);
 	});

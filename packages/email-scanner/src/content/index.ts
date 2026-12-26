@@ -144,7 +144,8 @@ export function scanContent(
  * shared file ("Offer.pdf", "Photos.zip") must not count as a site.
  */
 function shownSite(text: string): string | null {
-	const host = textClaimedHost(text);
+	// The URL parser keeps a quote mark after the name as part of the host.
+	const host = textClaimedHost(text)?.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/)?.[0];
 	return host && hasPublicSuffix(host) && !/^[^/]+\.zip$/i.test(text) ? host : null;
 }
 
@@ -182,9 +183,9 @@ function linkHost(rawHref: string): { host: string; written: string } | null {
  * Letters of another alphabet in a link's wording, or in an internationalised
  * sender domain, are no sign by themselves.
  *
- * `links` are the links of the whole body, found by an HTML parser and with
- * their character references decoded. This package has no parser, and a link a
- * browser shows but a pattern over the markup misses would go unchecked.
+ * `content` is what a person can see, found by an HTML parser and with character
+ * references decoded. This package has no parser, and a link that a browser
+ * shows but a pattern over the markup misses would go unchecked.
  *
  * `ownDomain` is the domain the message is proven to come from. A link that
  * opens that organisation's site is not a disguise, and neither is a link that
@@ -192,7 +193,7 @@ function linkHost(rawHref: string): { host: string; written: string } | null {
  * still checked.
  */
 export function hasPhishingSigns(
-	content: { html: string; links: ReadonlyArray<{ href: string; text: string }> },
+	content: { text: string; links: ReadonlyArray<{ href: string; text: string }> },
 	sender: { from?: string; ownDomain?: string }
 ): boolean {
 	const own = organizationalDomain(sender.ownDomain ?? '');
@@ -229,7 +230,7 @@ export function hasPhishingSigns(
 			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
 		);
 	if (isDisguised) return true;
-	const requests = scanProhibitedContent(stripHtml(capContentScanInput(content.html))).length;
+	const requests = scanProhibitedContent(content.text).length;
 	return requests > 1 || (requests > 0 && foreign.some((link) => link.target !== ''));
 }
 
