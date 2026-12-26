@@ -300,17 +300,18 @@ const COMMENT_OR_FONT_FACE = /\/\*[\s\S]*?(?:\*\/|$)|@font-face\s*\{[^{}]*\}/gi;
  * Both parts are sanitized after the split, which joins the text on both sides of
  * a rule. A space takes the rule's place, so two selectors stay apart.
  */
-const customStyleBlocks = (customCss: string): string => {
+const customStyleBlocks = (customCss: string): string[] => {
 	const fontFaces: string[] = [];
 	const rules = customCss.replace(COMMENT_OR_FONT_FACE, (match) => {
 		if (match.startsWith('/*')) return match;
 		fontFaces.push(match);
 		return ' ';
 	});
-	if (fontFaces.length === 0) return styleElement([sanitizeCss(rules)]);
-	return (
-		styleElement([sanitizeCss(rules).trim()]) + notMso(styleElement(fontFaces.map(sanitizeCss)))
-	);
+	if (fontFaces.length === 0) return [styleElement([sanitizeCss(rules)])];
+	return [
+		styleElement([sanitizeCss(rules).trim()]),
+		notMso(styleElement(fontFaces.map(sanitizeCss))),
+	];
 };
 
 /**
@@ -353,13 +354,17 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 	const own = (darkColorRules: readonly string[]) =>
 		[base, enhancements(darkColorRules)].map(styleElement).join('');
 	let room = GMAIL_CSS_LIMIT_CHARS - own([]).length;
-	// Author CSS that is over the limit by itself has no place to lose.
-	if (custom.length <= room) room -= custom.length;
+	// An author element that is over the limit by itself has no place to lose,
+	// and neither has one after it.
+	for (const element of custom) {
+		if (element.length > room) break;
+		room -= element.length;
+	}
 	const fitting = ctx.darkColorRules.filter((rules) => {
 		const size = rules.length + 1;
 		if (size > room) return false;
 		room -= size;
 		return true;
 	});
-	return own(fitting) + custom;
+	return own(fitting) + custom.join('');
 };

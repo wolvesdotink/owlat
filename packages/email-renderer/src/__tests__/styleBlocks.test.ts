@@ -179,6 +179,14 @@ describe('the dark colours of single blocks', () => {
 		expect(styles[1]).not.toContain('{color:#ff0037!important}');
 	});
 
+	it('leaves author rules their place when only their web fonts are over the limit', () => {
+		const rules = `.a{color:red}/*${'x'.repeat(10_000)}*/`;
+		const fontFace = `@font-face{font-family:A;src:url(https://example.com/${'a'.repeat(1_500)}.woff2)}`;
+		const styles = headStyles(manyColors, { customCss: rules + fontFace });
+		expect(styles[2]).toContain('.a{color:red}');
+		expect(styles.slice(0, 3).join('').length).toBeLessThanOrEqual(GMAIL_CSS_LIMIT_CHARS);
+	});
+
 	it('are written out when author CSS alone is over the limit', () => {
 		const customCss = `/*${'x'.repeat(GMAIL_CSS_LIMIT_CHARS)}*/`;
 		expect(headStyles(manyColors, { customCss })[1]).toContain('{color:#ff0010!important}');
