@@ -38,7 +38,7 @@ export function usePostboxComposerHandoff(opts: {
 	const snapshot = () => ({
 		draftId: opts.draftId.value ?? null,
 		toAddresses: [...opts.toAddresses.value],
-		// A design counts in either mode: plain writing keeps it one switch away.
+		// Blocks count in either mode: a design left before it loaded keeps them.
 		hasContent:
 			opts.bodyBlocks.value.length > 0 ||
 			answerDraftHasContent(opts.bodyHtml.value, opts.attachmentCount()),

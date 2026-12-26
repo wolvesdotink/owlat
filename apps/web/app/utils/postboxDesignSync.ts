@@ -11,18 +11,26 @@
  *    design's (`postboxDesignBody`);
  *  - body → blocks: text the design did not write goes into it. That is what was
  *    written before the design was opened, a share link added at the end, and an
- *    AI draft that replaces the written text or is taken back out.
+ *    AI draft that replaces the written text or is taken back out. A copy of the
+ *    draft that brings its own blocks is left as it is.
  *
  * Loaded with the builder, never by the composer itself.
  */
 // Types only: the designer loads the builder on its own, and imports this module.
 import type { EditorBlock, TextBlockContent } from '@owlat/email-builder';
+import { toRaw } from 'vue';
 import { renderPlainText, sanitizeEditorHtml } from '@owlat/email-renderer';
 import { aiTextToHtml, splitAnswerBody } from '@owlat/shared/answerMode';
 import { resolveInlineImageSrcs } from '@owlat/shared/inlineImages';
 import { composeRandomId } from '~/composables/postbox/usePostboxComposeNav';
 import { INLINE_CONTENT_ID_SUFFIX } from './postboxInlineImageSrc';
-import { isDesignText, markDesignText } from './postboxDesignBody';
+import {
+	afterDesignText,
+	isDesignText,
+	markDesignText,
+	markPlaceholder,
+	unmarkDesignText,
+} from './postboxDesignBody';
 
 /**
  * The Block that holds the text written outside the design. A fixed id, so text
@@ -48,7 +56,9 @@ export const TEXT_LOOK = {
 } satisfies Omit<TextBlockContent, 'html'>;
 
 const CID_IMAGE = /(<img\b[^>]*?)\ssrc="cid:([^"]+)"/gi;
-const DIV_OPEN = /<div\b[^>]*>/gi;
+const DIV_OPEN = /<div[^>]*/gi;
+/** A line of the text part that stands for a picture or a rule. */
+const PLACEHOLDER_LINE = /^(?:\[Image(?: \d+)?(?:: .*)?\](?: \(.*\))?|-{3,})$/;
 const BLOCK_START = /^\s*<(?:p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i;
 
 function textBlock(html: string, id?: string): EditorBlock {
@@ -83,21 +93,37 @@ function nestedPictures(block: EditorBlock): string {
 		.join('');
 }
 
+/** The words of a layout Block; what stands for a picture or a rule is marked. */
+function layoutText(block: EditorBlock): string {
+	let html = '';
+	let words: string[] = [];
+	for (const line of renderPlainText([block]).split('\n')) {
+		if (!PLACEHOLDER_LINE.test(line.trim())) {
+			words.push(line);
+			continue;
+		}
+		html += aiTextToHtml(words.join('\n')) + markPlaceholder(aiTextToHtml(line));
+		words = [];
+	}
+	return `${html}${aiTextToHtml(words.join('\n'))}${nestedPictures(block)}`;
+}
+
 /** The words of one Block as plain writing holds them. */
 function blockText(block: EditorBlock): string {
-	if (block.type !== 'text') {
-		return `${aiTextToHtml(renderPlainText([block]))}${nestedPictures(block)}`;
-	}
+	if (block.type !== 'text') return layoutText(block);
 	const { html = '', blockType } = block.content as { html?: string; blockType?: string };
 	if (!html) return '';
 	const text = html
 		.replace(CID_IMAGE, (image: string, start: string, cid: string) =>
 			cid.endsWith(INLINE_CONTENT_ID_SUFFIX) ? `${start} data-inline-cid="${cid}"` : image
 		)
-		// A quote pasted into the design is the design's: the body's tail starts at
-		// the first of these.
+		// A quote or signature pasted into the design is the design's. These names,
+		// anywhere in a tag, are where `splitAnswerBody` starts the tail, and text
+		// taken for the tail would be written again on every pass.
 		.replace(DIV_OPEN, (tag) =>
-			tag.replace(/\bgmail_quote\b/g, '').replace(/\sdata-postbox-signature(?:="[^"]*")?/g, '')
+			tag
+				.replace(/gmail_quote/gi, 'gmail-quote')
+				.replace(/data-postbox-signature/gi, 'data-signature')
 		);
 	if (blockType && blockType !== 'paragraph') return `<${blockType}>${text}</${blockType}>`;
 	return BLOCK_START.test(text) ? text : `<div>${text}</div>`;
@@ -132,26 +158,32 @@ export interface DesignBody {
 export function createDesignSync(): (current: DesignBody) => DesignBody {
 	/** The written part this design last wrote; null until the first call. */
 	let own: string | null = null;
-	/** The design as it was before text from outside replaced the written text. */
-	let replaced: { fresh: string; blocks: EditorBlock[] } | null = null;
+	/** The blocks it was written from. */
+	let ownBlocks: EditorBlock[] = [];
+	/**
+	 * The designs that text from outside replaced, by their written part. Putting
+	 * that text back (Discard on an AI draft) brings the whole design back.
+	 */
+	const replaced = new Map<string, EditorBlock[]>();
 
 	function takeIn(fresh: string, blocks: EditorBlock[]): EditorBlock[] {
-		if (replaced?.fresh === fresh) {
-			const { blocks: before } = replaced;
-			replaced = null;
-			return before;
-		}
-		if (own && fresh.startsWith(own)) {
-			const added = fresh.slice(own.length);
+		// Blocks that changed as well are a copy of the draft, whose marked text
+		// says what they say. On the first call the saved blocks are such a copy.
+		const isCopy = own === null || toRaw(blocks) !== toRaw(ownBlocks);
+		if (isDesignText(fresh) && blocks.length > 0 && (isCopy || (own && fresh.startsWith(own)))) {
+			const added = afterDesignText(fresh);
 			return hasContent(added) ? [...blocks, textBlock(added)] : blocks;
 		}
-		if (isDesignText(fresh)) return blocks;
-		if (own !== null) replaced ??= { fresh: own, blocks };
+		const earlier = isCopy ? undefined : replaced.get(fresh);
+		if (own !== null) replaced.set(own, ownBlocks);
+		if (earlier) return earlier;
+
 		const held = blocks.find((block) => block.id === WRITTEN_BLOCK_ID);
-		if (!hasContent(fresh)) {
-			return own !== null && held ? blocks.filter((block) => block !== held) : blocks;
+		const text = unmarkDesignText(fresh);
+		if (!hasContent(text)) {
+			return held && !isCopy ? blocks.filter((block) => block !== held) : blocks;
 		}
-		const written = textBlock(fresh, WRITTEN_BLOCK_ID);
+		const written = textBlock(text, WRITTEN_BLOCK_ID);
 		return held ? blocks.map((block) => (block === held ? written : block)) : [written, ...blocks];
 	}
 
@@ -159,6 +191,7 @@ export function createDesignSync(): (current: DesignBody) => DesignBody {
 		const { fresh, tail } = splitAnswerBody(bodyHtml);
 		const next = fresh === own ? blocks : takeIn(fresh, blocks);
 		own = designText(next);
+		ownBlocks = next;
 		return { blocks: next, bodyHtml: own === fresh ? bodyHtml : `${own}${tail}` };
 	};
 }

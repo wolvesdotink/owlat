@@ -350,7 +350,7 @@ describe('what the message already holds when the design opens', () => {
 		'<blockquote class="gmail_quote"><p>Could you send the invoice?</p></blockquote></div>';
 	const WRITTEN = '<p>Here it <b>is</b></p>';
 
-	const htmlOf = (block: EditorBlock | undefined) => (block?.content as TextBlockContent).html;
+	const htmlOf = (block: EditorBlock | undefined) => (block!.content as TextBlockContent).html;
 	const written = (bodyHtml: string) => splitAnswerBody(bodyHtml).fresh;
 	const below = (wrapper: VueWrapper) => wrapper.find('[data-testid="postbox-design-tail"]');
 

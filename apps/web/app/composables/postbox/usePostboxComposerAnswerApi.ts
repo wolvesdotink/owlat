@@ -32,6 +32,7 @@ import type { ComposerMode } from './usePostboxCompose';
 import type { ComposerAttachment } from './usePostboxComposeAttachments';
 import { freshDraftText, replaceAnswerText, splitAnswerBody } from '~/utils/answerDraft';
 import { setAiWrittenText } from '~/utils/postboxAiWrittenText';
+import { unmarkDesignText } from '~/utils/postboxDesignBody';
 import { formatTime } from '~/utils/formatters';
 import { insertSelectedQuote } from '~/utils/postboxSelectedQuote';
 
@@ -112,10 +113,10 @@ export function usePostboxComposerAnswerApi(opts: {
 			return saved.ok ? saved.result : null;
 		},
 		streamAiDraft(text) {
-			keepWrittenBefore();
 			// The builder starts over for text it did not write, so an open design
-			// gets the draft once, when it is settled.
+			// gets the draft once, when it is settled. Until then it can be edited.
 			if (opts.composerMode.value === 'full') return;
+			keepWrittenBefore();
 			opts.bodyHtml.value = replaceAnswerText(opts.bodyHtml.value, text);
 			setAiWrittenText(opts.bodyHtml, text);
 		},
@@ -136,7 +137,10 @@ export function usePostboxComposerAnswerApi(opts: {
 		},
 		discardAiDraft() {
 			const { tail } = splitAnswerBody(opts.bodyHtml.value);
-			opts.bodyHtml.value = `${writtenBefore ?? ''}${tail}`;
+			const before = writtenBefore ?? '';
+			// The design it was written in may have been left since.
+			const written = opts.composerMode.value === 'full' ? before : unmarkDesignText(before);
+			opts.bodyHtml.value = `${written}${tail}`;
 			writtenBefore = null;
 			aiDraft.value = null;
 			setAiWrittenText(opts.bodyHtml, null);

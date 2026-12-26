@@ -20,13 +20,13 @@ function textBlock(id: string, html: string): EditorBlock {
  * read.)
  */
 describe('useInlineTextEdit.exitInlineEdit — sanitizes before save', () => {
-	function setup(initialHtml: string, editorHtml: string) {
+	function setup(initialHtml: string, editorHtml: string, keepsPictures?: boolean) {
 		const block = textBlock('b1', initialHtml);
 		const activeBlock = computed<EditorBlock | null>(() => block);
 		const onUpdate = vi.fn();
 		const onDeleteBlock = vi.fn();
 
-		const edit = useInlineTextEdit({ activeBlock, onUpdate, onDeleteBlock });
+		const edit = useInlineTextEdit({ activeBlock, onUpdate, onDeleteBlock, keepsPictures });
 		edit.enterInlineEdit('b1');
 
 		const el = document.createElement('div');
@@ -96,6 +96,15 @@ describe('useInlineTextEdit.exitInlineEdit — sanitizes before save', () => {
 
 		expect(onDeleteBlock).toHaveBeenCalledWith('b1');
 		expect(onUpdate).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['keeps', true, 0],
+		['deletes', undefined, 1],
+	])('%s a block that holds only a picture (keepsPictures: %s)', (_verb, keeps, deleted) => {
+		const { edit, onDeleteBlock } = setup('<p>x</p>', '<img src="https://e.com/a.png">', keeps);
+		edit.exitInlineEdit();
+		expect(onDeleteBlock).toHaveBeenCalledTimes(deleted);
 	});
 });
 

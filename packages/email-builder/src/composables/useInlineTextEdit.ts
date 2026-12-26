@@ -7,6 +7,11 @@ export interface UseInlineTextEditOptions {
 	activeBlock: ComputedRef<EditorBlock | null>;
 	onUpdate: (blockId: string, key: string, value: unknown) => void;
 	onDeleteBlock?: (blockId: string) => void;
+	/**
+	 * Whether a text block that holds only a picture stays. In a message, a picture
+	 * can stand in the text, and deleting its block would take it out of the mail.
+	 */
+	keepsPictures?: boolean;
 }
 
 export interface UseInlineTextEditReturn {
@@ -30,7 +35,7 @@ export interface UseInlineTextEditReturn {
  * Manages inline text editing state for the email builder canvas.
  */
 export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineTextEditReturn {
-	const { activeBlock, onUpdate, onDeleteBlock } = options;
+	const { activeBlock, onUpdate, onDeleteBlock, keepsPictures } = options;
 
 	const inlineEditBlockId = ref<string | null>(null);
 	const inlineEditorRef = shallowRef<{ el: HTMLElement } | null>(null);
@@ -58,7 +63,8 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 			const html = inlineEditorRef.value.el.innerHTML;
 
 			// Auto-delete empty text blocks on blur
-			const isEmpty = !/<img\b/i.test(html) && html.replace(/<[^>]*>/g, '').trim() === '';
+			const holdsPicture = keepsPictures && /<img\b/i.test(html);
+			const isEmpty = !holdsPicture && html.replace(/<[^>]*>/g, '').trim() === '';
 			if (isEmpty && onDeleteBlock) {
 				onDeleteBlock(inlineEditBlockId.value);
 				inlineEditBlockId.value = null;

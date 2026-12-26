@@ -104,6 +104,27 @@ describe('usePostboxComposerAnswerApi', () => {
 		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
 	});
 
+	it('puts back what was typed in the design while the AI draft was written', async () => {
+		const { answerApi, state } = setup();
+		state.composerMode.value = 'full';
+		answerApi.streamAiDraft('AI');
+		state.bodyHtml.value = `<p>my notes and more</p>${QUOTE}`;
+		await answerApi.applyAiDraft('AI text');
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes and more</p>${QUOTE}`);
+	});
+
+	it('puts text of a design back as plain writing once the design was left', async () => {
+		const { answerApi, state } = setup(
+			`<div data-postbox-design="true"><p>my notes</p></div>${QUOTE}`
+		);
+		state.composerMode.value = 'full';
+		await answerApi.applyAiDraft('AI text');
+		state.composerMode.value = 'simple';
+		answerApi.discardAiDraft();
+		expect(state.bodyHtml.value).toBe(`<p>my notes</p>${QUOTE}`);
+	});
+
 	it('records the offer the AI draft copies with its baseline', async () => {
 		const { answerApi } = setup();
 		await answerApi.applyAiDraft('Hi Jonas', { offerKey: 'thr_1:msg_1' });
