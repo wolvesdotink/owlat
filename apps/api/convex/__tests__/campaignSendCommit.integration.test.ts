@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
-import { scannedContentDigest } from '../campaigns/sendCommit';
+import { campaignContentDigest } from '../campaigns/sendCommit';
+import { campaignVersions } from '../campaigns/sendPlanning';
 import type * as SendJobModule from '../campaigns/sendJob';
 import { createTestEmailTemplate } from './factories';
 import { type Harness, type Seeded, prepared, seed, start } from './helpers/campaignPreparation';
@@ -68,15 +69,18 @@ afterEach(() => {
 
 /** The digest `startCampaignSend` would send for the campaign as stored now. */
 async function currentDigest(t: Harness, { campaignId, templateId }: Seeded): Promise<string> {
-	const { subject, html } = await t.run(async (ctx) => {
-		const campaign = await ctx.db.get(campaignId);
-		const template = await ctx.db.get(templateId);
-		return {
-			subject: campaign?.subject ?? template?.subject ?? '',
-			html: template?.htmlContent ?? '',
-		};
+	return await t.run(async (ctx) => {
+		const campaign = (await ctx.db.get(campaignId))!;
+		const variantBId = campaign.abTestConfig?.variantBTemplateId;
+		return await campaignContentDigest(
+			campaign,
+			campaignVersions(
+				campaign,
+				(await ctx.db.get(templateId))!,
+				variantBId ? await ctx.db.get(variantBId as Id<'emailTemplates'>) : null
+			)
+		);
 	});
-	return await scannedContentDigest(subject, html);
 }
 
 async function commit(
@@ -552,6 +556,22 @@ describe('send preparation commit — template history', () => {
 		expect(await versionsOf(t, variantB)).toEqual([
 			expect.objectContaining({ trigger: 'send', createdBy: 'system:orchestrator' }),
 		]);
+	});
+
+	it('a variant B template edited during the scan is scanned again', async () => {
+		const t = convexTest(schema, modules);
+		const seeded = await seed(t, { isABTest: true });
+		const variantB = await contentTest(t, seeded);
+		const contentDigest = await currentDigest(t, seeded);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(variantB, { plainTextContent: 'Not scanned yet' });
+		});
+
+		const result = await commit(t, seeded, { status: 'sending', contentDigest });
+
+		expect(result.kind).toBe('rescan');
+		expect(await prepared(t, seeded)).toMatchObject(NOTHING_PREPARED);
+		expect(await versionsOf(t, variantB)).toEqual([]);
 	});
 
 	it('a blocked content test snapshots neither template', async () => {
