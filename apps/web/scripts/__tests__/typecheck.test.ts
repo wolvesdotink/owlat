@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * scripts/typecheck.ts keeps vue-tsc's build info between runs. The
  * compiler is a stand-in here: these cases check which file a run starts from
