@@ -48,6 +48,7 @@ import {
 	mediaAssetIdentityKeyForImageSource,
 	storageIdentityKeyForImageSource,
 } from '../../utils/imageStorage';
+import { isHeadingBlock } from '../../utils/blocks';
 import { withColumnOrder } from '../../utils/tableColumns';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
@@ -261,6 +262,7 @@ function emitDate(raw: string) {
 			v-else-if="field.type === 'richtext'"
 			:value="stringValue"
 			:variables="variables"
+			:inline-only="isHeadingBlock(block)"
 			@update="(val) => emit('update', val)"
 		/>
 

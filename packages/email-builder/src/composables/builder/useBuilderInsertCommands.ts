@@ -15,6 +15,7 @@ import { blockSlot, type BlockSlot } from '../../utils/blockTree';
 import { htmlToBlocks } from '../../utils/htmlToBlocks';
 import { headingContent, type UseBlockManagementReturn } from '../useBlockManagement';
 import type { UseInlineTextEditReturn } from '../useInlineTextEdit';
+import { useDroppedImagesNotice } from '../useTextClipboard';
 import type { useBuilderSelection } from './useBuilderSelection';
 
 interface UseBuilderInsertCommandsOptions {
@@ -50,6 +51,7 @@ export function useBuilderInsertCommands({
 	const { selectedBlockId, handleSelectBlock, clearSelection: clearBlockSelection } = blockState;
 	const { handleAddBlock, handleInsertBlockAtSlot } = blockManagement;
 	const { enterInlineEdit, exitInlineEdit, openLinkDialog } = inlineEdit;
+	const reportDroppedImages = useDroppedImagesNotice();
 
 	// Inline edit handlers. Text at any depth is edited in place; text inside a
 	// linked Block is not.
@@ -132,7 +134,8 @@ export function useBuilderInsertCommands({
 	// Paste image handler: create image block and upload
 	async function handlePasteImage(file: File) {
 		if (!handlers.uploadImage) return;
-		const newBlock = handleAddBlock('image');
+		const newBlock = handleAddBlock('image', selectedRootId.value ?? undefined);
+		handleSelectBlock(newBlock.id);
 		try {
 			const result = await handlers.uploadImage(file);
 			const idx = canvasBlocks.value.findIndex((b) => b.id === newBlock.id);
@@ -152,22 +155,16 @@ export function useBuilderInsertCommands({
 
 	// Paste rich content handler: convert HTML to blocks and insert
 	function handlePasteRichContent(html: string) {
-		const blocks = htmlToBlocks(html, theme.value);
+		const { blocks, droppedImages } = htmlToBlocks(html, theme.value);
+		reportDroppedImages(droppedImages);
 		if (blocks.length === 0) return;
 
 		// Insert after selected block, or append to end
-		const afterId = selectedBlockId.value ?? canvasBlocks.value[canvasBlocks.value.length - 1]?.id;
+		const selected = canvasBlocks.value.findIndex((b) => b.id === selectedRootId.value);
+		const index = selected === -1 ? canvasBlocks.value.length : selected + 1;
+		canvasBlocks.value = canvasBlocks.value.toSpliced(index, 0, ...blocks);
 
-		let insertAfterId = afterId;
-		for (const block of blocks) {
-			const idx = insertAfterId
-				? canvasBlocks.value.findIndex((b) => b.id === insertAfterId)
-				: canvasBlocks.value.length - 1;
-			canvasBlocks.value.splice(idx + 1, 0, block);
-			insertAfterId = block.id;
-		}
-
-		selectedBlockId.value = blocks[blocks.length - 1]!.id;
+		handleSelectBlock(blocks[blocks.length - 1]!.id);
 	}
 
 	// Add block from sidebar

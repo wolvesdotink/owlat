@@ -23,7 +23,7 @@ interface VariableTriggerMatch {
 }
 
 /** Zero-width space placed after a chip so the caret has somewhere to land. */
-const CARET_SPACER = '\u200B';
+export const CARET_SPACER = '\u200B';
 
 /**
  * Whether the text before `offset` ends in an open variable trigger.

@@ -3,8 +3,20 @@
  */
 import { describe, it, expect } from 'vitest';
 import { sanitizeRawHtml } from '@owlat/email-renderer';
-import { htmlToBlocks } from '../htmlToBlocks';
-import type { TextBlockContent, ImageBlockContent, EditorBlock } from '../../types';
+import { htmlToBlocks as convert } from '../htmlToBlocks';
+import type {
+	TextBlockContent,
+	ImageBlockContent,
+	EditorBlock,
+	TableBlockContent,
+} from '../../types';
+
+const htmlToBlocks = (html: string) => convert(html).blocks;
+/** The type of each block, with its HTML when it is text. */
+const outline = (html: string) =>
+	htmlToBlocks(html).map((block) =>
+		block.type === 'text' ? (block.content as TextBlockContent).html : block.type
+	);
 
 /** Helper: collect types from resulting blocks */
 function blockTypes(blocks: EditorBlock[]) {
@@ -33,8 +45,8 @@ describe('htmlToBlocks', () => {
 		const blocks = htmlToBlocks('<p>Hello <b>bold</b> and <i>italic</i></p>');
 		expect(blocks).toHaveLength(1);
 		const html = (blocks[0]!.content as TextBlockContent).html;
-		expect(html).toContain('<b>bold</b>');
-		expect(html).toContain('<i>italic</i>');
+		expect(html).toContain('<strong>bold</strong>');
+		expect(html).toContain('<em>italic</em>');
 	});
 
 	it('preserves links in a paragraph', () => {
@@ -104,29 +116,30 @@ describe('htmlToBlocks', () => {
 
 	// ── Lists ───────────────────────────────────────────────────────────────
 
-	it('converts unordered list items to text blocks with bullet prefix', () => {
-		const blocks = htmlToBlocks('<ul><li>Item A</li><li>Item B</li></ul>');
-		expect(blocks).toHaveLength(2);
-		// &bull; is decoded to • by the DOM
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('Item A');
-		expect((blocks[0]!.content as TextBlockContent).html).toMatch(/[•\u2022]|&bull;/);
-		expect((blocks[1]!.content as TextBlockContent).html).toContain('Item B');
-	});
-
-	it('converts ordered list items to text blocks with number prefix', () => {
-		const blocks = htmlToBlocks('<ol><li>First</li><li>Second</li></ol>');
-		expect(blocks).toHaveLength(2);
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('1. First');
-		expect((blocks[1]!.content as TextBlockContent).html).toContain('2. Second');
+	it('keeps a list in one text block, nesting, links and marks included', () => {
+		expect(
+			outline(
+				'<ul><li><a href="https://example.com">A</a></li><li><b>B</b><ul><li>C</li></ul></li></ul>'
+			)
+		).toEqual([
+			'<ul><li><a href="https://example.com">A</a></li><li><strong>B</strong><ul><li>C</li></ul></li></ul>',
+		]);
 	});
 
 	it('keeps ordered-list numbering aligned across an empty item', () => {
-		// An empty <li> still consumes an ordinal (browser behavior), so the
-		// item after it must be numbered 3, not 2.
-		const blocks = htmlToBlocks('<ol><li>First</li><li></li><li>Third</li></ol>');
-		expect(blocks).toHaveLength(2);
-		expect((blocks[0]!.content as TextBlockContent).html).toContain('1. First');
-		expect((blocks[1]!.content as TextBlockContent).html).toContain('3. Third');
+		expect(outline('<ol><li>First</li><li></li><li>Third</li></ol>')).toEqual([
+			'<ol><li>First</li><li></li><li>Third</li></ol>',
+		]);
+	});
+
+	it('keeps a link and bold text that stand outside a paragraph', () => {
+		expect(outline('<a href="https://example.com">Go</a> <b>now</b>')).toEqual([
+			'<a href="https://example.com">Go</a> <strong>now</strong>',
+		]);
+	});
+
+	it('turns a blank line into a spacer', () => {
+		expect(outline('<p>a</p><br><p>b</p>')).toEqual(['a', 'spacer', 'b']);
 	});
 
 	// ── Mixed content ───────────────────────────────────────────────────────
@@ -151,7 +164,7 @@ describe('htmlToBlocks', () => {
 			<p>Footer text</p>
 		`;
 		const blocks = htmlToBlocks(html);
-		expect(blockTypes(blocks)).toEqual(['text', 'text', 'text', 'divider', 'text']);
+		expect(blockTypes(blocks)).toEqual(['text', 'text', 'divider', 'text']);
 	});
 
 	// ── Google Docs ─────────────────────────────────────────────────────────
@@ -203,13 +216,21 @@ describe('htmlToBlocks', () => {
 
 	// ── Tables ──────────────────────────────────────────────────────────────
 
-	it('extracts text from table cells as text blocks', () => {
-		const html = `
-			<table><tr><td>Cell 1</td><td>Cell 2</td></tr></table>
-		`;
-		const blocks = htmlToBlocks(html);
-		expect(blocks).toHaveLength(2);
-		expect(blocks.every((b) => b.type === 'text')).toBe(true);
+	it('turns a table of values into a table block', () => {
+		const [block, ...rest] = htmlToBlocks(
+			'<table><tr><th>Item</th><th>Price</th></tr><tr><td>Tea &amp; milk</td><td>3.50</td></tr></table>'
+		);
+		expect(rest).toEqual([]);
+		const { headers, rows } = block!.content as TableBlockContent;
+		expect(headers).toEqual(['Item', 'Price']);
+		expect(rows).toEqual([['Tea & milk', '3.50']]);
+	});
+
+	it('unwraps a layout table into its text', () => {
+		expect(outline('<table><tr><td>Cell 1</td><td>Cell 2</td></tr></table>')).toEqual([
+			'Cell 1',
+			'Cell 2',
+		]);
 	});
 
 	// ── Sanitization ────────────────────────────────────────────────────────
@@ -221,15 +242,23 @@ describe('htmlToBlocks', () => {
 		expect(html).not.toContain('<script>');
 		expect(html).toContain('world');
 	});
-	it.each(['b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sub', 'sup', 'code'])(
-		'sends pasted <%s> formatting as the editor shows it',
-		(tag) => {
-			const [block] = htmlToBlocks(`<p>a <${tag}>b</${tag}></p>`);
-			const { html } = block!.content as TextBlockContent;
-			expect(html).toContain(`<${tag}>b</${tag}>`);
-			expect(sanitizeRawHtml(html)).toBe(html);
-		}
-	);
+	it.each([
+		['b', 'strong'],
+		['strong', 'strong'],
+		['i', 'em'],
+		['em', 'em'],
+		['u', 'u'],
+		['s', 's'],
+		['strike', 's'],
+		['sub', 'sub'],
+		['sup', 'sup'],
+		['code', 'code'],
+	])('sends pasted <%s> formatting as the editor shows it', (tag, written) => {
+		const [block] = htmlToBlocks(`<p>a <${tag}>b</${tag}></p>`);
+		const { html } = block!.content as TextBlockContent;
+		expect(html).toBe(`a <${written}>b</${written}>`);
+		expect(sanitizeRawHtml(html)).toBe(html);
+	});
 
 	it('drops javascript: links from imported text', () => {
 		const blocks = htmlToBlocks('<p>Go <a href="javascript:alert(1)">x</a></p>');
@@ -246,6 +275,19 @@ describe('htmlToBlocks', () => {
 		const para = (blocks[1]!.content as TextBlockContent).html;
 		expect(heading).not.toContain('onerror');
 		expect(para).not.toContain('position');
-		expect(para).toContain('color:red');
+		expect(para).toBe('s');
+	});
+
+	it('counts the pictures it leaves out', () => {
+		const { blocks, droppedImages } = convert(
+			'<p>a</p><img src="data:image/png;base64,AA"><img src="file:///tmp/a.png">'
+		);
+		expect(blocks).toHaveLength(1);
+		expect(droppedImages).toBe(2);
+	});
+
+	it('takes text copied in a text editor as it was, colours included', () => {
+		const html = '<p>a <span style="color:#ff0000">red</span></p><p>b</p>';
+		expect(outline(`<div data-owlat-text="">${html}</div>`)).toEqual([html]);
 	});
 });
