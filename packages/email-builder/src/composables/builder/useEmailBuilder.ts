@@ -259,8 +259,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	function stepHistory(step: () => void) {
 		if (!inlineEditBlockId.value) return step();
 		inlineEdit.syncInlineEdit();
-		inlineEditBlockId.value = null;
-		inlineEditorRef.value = null;
+		inlineEdit.dropInlineEdit();
 		void nextTick(step);
 	}
 	const undo = () => stepHistory(history.undo);
@@ -324,6 +323,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	// Global shortcuts and their help sheet
 	const { showShortcutsDialog } = useBuilderShortcuts({
 		isInlineEditing: inlineEdit.isInlineEditing,
+		isLinkDialogOpen: inlineEdit.showLinkDialog,
 		activeBlock,
 		exitInlineEdit,
 		undo,

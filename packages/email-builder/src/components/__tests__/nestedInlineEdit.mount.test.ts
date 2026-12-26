@@ -9,6 +9,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { childBlockLists } from '@owlat/shared/blockTree';
+import type { CoeditOp } from '@owlat/shared/coeditOps';
 import EmailBuilder from '../EmailBuilder.vue';
 import InlineTextEditor from '../canvas/InlineTextEditor.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
@@ -379,5 +380,83 @@ describe('EmailBuilder inline editing of root text Blocks', () => {
 
 		expect(lastDraft(w).map((b) => b.type)).toEqual(['divider', 'text']);
 		expect(lastDraft(w)[1]!.id).toBe('second');
+	});
+});
+
+describe('EmailBuilder link dialog over the inline editor', () => {
+	/** An open editor whose link dialog has had the focus for longer than a blur is waited out. */
+	async function openDialog(blocks = [text('first', '<p>First</p>')], id = 'first') {
+		const w = await mountBuilder(blocks);
+		await doubleClick(w, id);
+		const editor = inlineEditorIn(w, id).element as HTMLElement;
+		typeInto(editor, '<p>Typed</p>');
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		openEditor(w).vm.$emit('open-link-dialog');
+		await flushPromises();
+		expect(document.activeElement).toBe(input());
+		await vi.runOnlyPendingTimersAsync();
+		return { w, editor };
+	}
+	const input = () => document.querySelector<HTMLInputElement>('#link-url');
+	const button = (label: string) =>
+		[...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(
+			(el) => el.textContent?.trim() === label
+		)!;
+
+	it('keeps the edit open under the dialog, and a later blur still saves it', async () => {
+		const { w, editor } = await openDialog();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
+		// Under the dialog the text is saved like after any other blur.
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
+
+		button('Cancel').click();
+		await flushPromises();
+		expect(input()).toBeNull();
+		expect(document.activeElement).toBe(editor);
+
+		typeInto(editor, '<p>Typed more</p>');
+		editor.blur();
+		await vi.runOnlyPendingTimersAsync();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(false);
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed more</p>');
+	});
+
+	it.each([
+		['the host commits the text', (w: VueWrapper) => (w.vm as any).commitInlineEdit(), 'Typed'],
+		[
+			'a step is undone',
+			(w: VueWrapper) => w.findComponent({ name: 'EditorHeader' }).vm.$emit('undo'),
+			'First',
+		],
+	])('closes with the edit when %s', async (_, endEdit, html) => {
+		const { w } = await openDialog();
+		endEdit(w);
+		await flushPromises();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(false);
+		expect(input()).toBeNull();
+		expect(htmlOf(lastDraft(w), 'first')).toBe(`<p>${html}</p>`);
+	});
+
+	it.each<[string, CoeditOp<EditorBlock>]>([
+		['the text', { kind: 'update', block: block('container', 'box'), afterId: null }],
+		['the Block that holds it', { kind: 'delete', blockId: 'box' }],
+	])('closes with the edit when someone else removes %s', async (_, op) => {
+		const { w } = await openDialog(nestedDocument(), 'inBox');
+		(w.vm as any).applyRemoteOps([op]);
+		await flushPromises();
+		expect(input()).toBeNull();
+		expect((w.vm as any).isInlineEditing).toBe(false);
+	});
+
+	it.each([
+		['Undo', { key: 'z', ctrlKey: true }],
+		['Backspace', { key: 'Backspace' }],
+	])('keeps %s on one of its buttons off the canvas', async (_, key) => {
+		const { w } = await openDialog();
+		button('Cancel').dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true }));
+		await flushPromises();
+		expect(input()).not.toBeNull();
+		expect(inlineEditorIn(w, 'first').exists()).toBe(true);
+		expect(htmlOf(lastDraft(w), 'first')).toBe('<p>Typed</p>');
 	});
 });

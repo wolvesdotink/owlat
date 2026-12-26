@@ -287,6 +287,12 @@ function handleClickOutside(event: MouseEvent) {
 	activeCategory.value = null;
 }
 
+// While text is edited, the toolbar has only buttons that act on that text. A press
+// on one leaves the focus in the text, whose editor closes when it loses it.
+function keepTextFocus(event: MouseEvent) {
+	if (props.isInlineEditing) event.preventDefault();
+}
+
 onMounted(() => {
 	document.addEventListener('mousedown', handleClickOutside);
 });
@@ -305,7 +311,7 @@ onUnmounted(() => {
 			:aria-label="t('builder.toolbar.formatting')"
 			class="light fixed z-(--z-float) flex items-center gap-0.5 py-[5px] px-2 bg-bg-elevated/95 backdrop-blur-sm border border-border-subtle rounded-[10px] shadow-[0_4px_16px_rgba(0,0,0,0.12)] pointer-events-auto animate-eb-toolbar-enter"
 			:style="positionStyles"
-			@mousedown.stop
+			@mousedown.stop="keepTextFocus"
 		>
 			<!-- ===== Inline editing mode: formatting controls ===== -->
 			<template v-if="isInlineEditing && block.type === 'text'">

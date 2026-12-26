@@ -113,7 +113,9 @@ watch(() => props.selectedIndex, () => {
 			top: `${position.top}px`,
 			left: `${position.left}px`,
 		}"
+		@mousedown.prevent
 	>
+		<!-- A press beside the options, or on the scrollbar, leaves the focus in the text. -->
 		<div v-if="commands.length === 0" class="p-3 text-caption text-text-tertiary text-center">
 			{{ t('builder.canvas.noMatches') }}
 		</div>
