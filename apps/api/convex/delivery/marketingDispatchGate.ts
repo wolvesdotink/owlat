@@ -52,7 +52,8 @@
  * multi-day plan's earlier pages, must not leave while it lasts, and must not be
  * lost either: the worker returns a deferral that the completion re-enters.
  * A paused campaign (`campaigns/pauseGuard.ts`, `campaigns/sendPause.ts`) holds
- * its own envelopes the same way.
+ * its own envelopes the same way. Once a person cancels the rest of a campaign
+ * (`campaigns/sendCancel.ts`), its envelopes are refused for good.
  *
  * Point reads only: one `blockedEmails.by_email` lookup, one contact get and the
  * `instanceSettings` singleton, plus the campaign of a campaign envelope, for an automation Send the Send, its
@@ -77,7 +78,10 @@ import type { WorkerEnvelopeInput, WorkerRetryState } from './workerEnvelope';
 import type { DeliveryHold, SendWorkerOutcome } from './workerOutcome';
 
 /** Why the gate refuses an envelope, beside a blocklist hit (which carries none). */
-export type MarketingDispatchRefusalReason = MarketingIneligibility | 'automation_paused';
+export type MarketingDispatchRefusalReason =
+	| MarketingIneligibility
+	| 'automation_paused'
+	| 'campaign_cancelled';
 
 /** The worker's pre-dispatch refusal (see {@link checkMarketingDispatch}). */
 type MarketingDispatchRefusal = { kind: 'suppressed'; reason?: MarketingDispatchRefusalReason };
@@ -148,6 +152,10 @@ export const checkMarketingDispatch = internalQuery({
 		scope: v.optional(v.literal('transactional')),
 	},
 	handler: async (ctx, args): Promise<MarketingDispatchVerdict | null> => {
+		// A cancelled campaign's mail is withdrawn, whoever it was for: a refusal
+		// about the recipient would count it as a failed send.
+		const campaign = args.campaignId !== undefined ? await ctx.db.get(args.campaignId) : null;
+		if (campaign?.sendCancel) return { kind: 'suppressed', reason: 'campaign_cancelled' };
 		// Suppression first: it is final, so a suppressed recipient is settled
 		// now rather than held for days and refused afterwards.
 		if (await isSuppressed(ctx, args.email, { scope: args.scope })) return { kind: 'suppressed' };
@@ -181,7 +189,6 @@ export const checkMarketingDispatch = internalQuery({
 		}
 		if ((await readSendingHold(ctx.db)) !== null)
 			return { kind: 'held', hold: 'sending_suspended' };
-		const campaign = args.campaignId !== undefined ? await ctx.db.get(args.campaignId) : null;
 		return activeSendPause(campaign) ? { kind: 'held', hold: 'campaign_paused' } : null;
 	},
 });

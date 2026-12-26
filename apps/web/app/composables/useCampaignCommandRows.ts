@@ -50,6 +50,7 @@ export function useCampaignCommandRows(sources: CampaignCommandRowSources) {
 			contentBlockReason: campaign.contentBlockReason,
 			startRefusal: campaign.startRefusal,
 			sendPause: campaign.sendPause,
+			sendCancel: campaign.sendCancel,
 		});
 		const display = attention.reason ? CAMPAIGN_ATTENTION_DISPLAY[attention.reason] : null;
 		const openRate = rate(campaign.statsOpened, campaign.statsDelivered);

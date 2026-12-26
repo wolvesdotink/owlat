@@ -10,6 +10,7 @@ public class Campaign {
     private final String name;
     private final String status;
     private final CampaignPause pause;
+    private final CampaignRestCancelled restCancelled;
     private final String templateId;
     private final String subject;
     private final String fromName;
@@ -27,6 +28,7 @@ public class Campaign {
             @JsonProperty("name") String name,
             @JsonProperty("status") String status,
             @JsonProperty("pause") CampaignPause pause,
+            @JsonProperty("restCancelled") CampaignRestCancelled restCancelled,
             @JsonProperty("templateId") String templateId,
             @JsonProperty("subject") String subject,
             @JsonProperty("fromName") String fromName,
@@ -41,6 +43,7 @@ public class Campaign {
         this.name = name;
         this.status = status;
         this.pause = pause;
+        this.restCancelled = restCancelled;
         this.templateId = templateId;
         this.subject = subject;
         this.fromName = fromName;
@@ -69,6 +72,11 @@ public class Campaign {
     /** Set while a {@code sending} campaign is paused, else {@code null}. */
     public CampaignPause getPause() {
         return pause;
+    }
+
+    /** Set when a person cancelled the rest of the campaign while it was being sent, else {@code null}. */
+    public CampaignRestCancelled getRestCancelled() {
+        return restCancelled;
     }
 
     /** The template it sends, or {@code null} while none is chosen. */

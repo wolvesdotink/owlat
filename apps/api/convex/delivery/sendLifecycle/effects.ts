@@ -81,6 +81,10 @@ export type Effect =
 			campaignId: Id<'campaigns'>;
 	  }
 	| {
+			kind: 'campaign_stats_cancelled';
+			campaignId: Id<'campaigns'>;
+	  }
+	| {
 			kind: 'campaign_stats_delivered';
 			campaignId: Id<'campaigns'>;
 			at: number;
@@ -301,6 +305,10 @@ export async function applyEffects(
 			}
 			case 'campaign_stats_failed': {
 				await bumpCampaignStats(ctx, effect.campaignId, { statsFailed: 1 });
+				break;
+			}
+			case 'campaign_stats_cancelled': {
+				await bumpCampaignStats(ctx, effect.campaignId, { statsCancelled: 1 });
 				break;
 			}
 			case 'campaign_stats_delivered': {

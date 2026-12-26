@@ -125,6 +125,7 @@ const CAMPAIGN: Campaign = {
 	name: 'Spring launch',
 	status: 'draft',
 	pause: null,
+	restCancelled: null,
 	templateId: SUMMARY.id,
 	subject: 'Spring is here',
 	fromName: 'Example Shop',

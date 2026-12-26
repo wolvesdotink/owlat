@@ -47,6 +47,17 @@ export interface CampaignPause {
 	count: number;
 }
 
+/**
+ * A person cancelled the rest of a campaign while it was being sent. Its status
+ * is `sending` until the last mail is settled, then `sent`.
+ */
+export interface CampaignRestCancelled {
+	/** ISO 8601 timestamp. */
+	cancelledAt: string;
+	/** How many recipients did not get the mail, or `null` while they are counted. */
+	notSent: number | null;
+}
+
 /** A campaign: which template goes to whom, from which sender. */
 export interface Campaign {
 	id: string;
@@ -54,6 +65,8 @@ export interface Campaign {
 	status: CampaignStatus;
 	/** Set while a `sending` campaign is paused, else `null`. */
 	pause: CampaignPause | null;
+	/** Set when a person cancelled the rest of the campaign while it was being sent, else `null`. */
+	restCancelled: CampaignRestCancelled | null;
 	/** The template it sends, or `null` while none is chosen. */
 	templateId: string | null;
 	/** Replaces the template's subject, or `null` to use that one. */

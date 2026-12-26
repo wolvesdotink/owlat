@@ -1418,7 +1418,22 @@
 				"pausedCountsAtLeast": "{sent} gesendet, mindestens {waiting} warten noch.",
 				"pausedCounting": "{sent} gesendet. Es wird gezählt, wie viele noch warten.",
 				"pausedInTransit": "{count} weitere liegt schon beim Mailserver. | {count} weitere liegen schon beim Mailserver.",
-				"pausedInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver."
+				"pausedInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver.",
+				"titleCancelled": "Der Rest wurde abgebrochen",
+				"cancelledCounts": "An {sent} von {total} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} von {total} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
+				"cancelledCounting": "An {sent} Personen gesendet. Mindestens {count} haben die Mail nicht bekommen. Der Rest wird noch gezählt.",
+				"cancelledBy": "Abgebrochen von {name} am {date}",
+				"cancelledOn": "Abgebrochen am {date}",
+				"cancelRest": {
+					"action": "Rest abbrechen",
+					"title": "Den Rest dieser Kampagne abbrechen?",
+					"body": "{count} Person, die auf diese Mail wartet, bekommt sie nicht. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen. | {count} Personen, die auf diese Mail warten, bekommen sie nicht. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen.",
+					"bodyAtLeast": "Mindestens {count} Personen, die auf diese Mail warten, bekommen sie nicht. Die genaue Zahl wird noch ermittelt. Du kannst das nicht rückgängig machen und die Kampagne danach nicht fortsetzen.",
+					"keep": "Pausiert lassen",
+					"operation": "Rest einer Kampagne abbrechen",
+					"done": "Der Rest der Kampagne ist abgebrochen",
+					"notPaused": "Nicht abgebrochen: Die Kampagne ist nicht mehr pausiert"
+				}
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",
@@ -1477,7 +1492,8 @@
 						"atLeast": "Tag {day} von mindestens {totalDays}",
 						"moreThan": "Tag {day} von mehr als {totalDays}"
 					},
-					"pausedManual": "Pausiert am {at}"
+					"pausedManual": "Seit {at}",
+					"restCancelled": "Rest abgebrochen am {at}"
 				},
 				"moreActions": "Weitere Aktionen",
 				"openCampaign": "{name} öffnen",
@@ -2957,7 +2973,8 @@
 					"failed": "Fehlgeschlagen",
 					"opened": "Geöffnet",
 					"queued": "In Warteschlange",
-					"sent": "Gesendet"
+					"sent": "Gesendet",
+					"cancelled": "Abgebrochen"
 				},
 				"notReached": "Noch nicht erreicht",
 				"opensTotal": "{count} Öffnungen insgesamt",
@@ -12691,7 +12708,8 @@
 						"draft": "Entwurf",
 						"scheduled": "Geplant",
 						"sending": "Wird gesendet",
-						"paused": "Pausiert"
+						"paused": "Pausiert",
+						"restCancelled": "Rest abgebrochen"
 					},
 					"tabs": {
 						"bounced": "Unzustellbar ({count})",

@@ -50,6 +50,7 @@ export interface CampaignAttentionInput {
 	startRefusal?: object | null;
 	/** The campaign paused itself, or a person paused it. */
 	sendPause?: object | null;
+	sendCancel?: object | null;
 	/** Injectable clock for deterministic tests. Defaults to `Date.now()`. */
 	now?: number;
 }
@@ -151,6 +152,7 @@ export function classifyCampaignAttention(input: CampaignAttentionInput): Campai
 		input.isABTest === true &&
 		input.abTestStatus === 'testing' &&
 		input.abWinner == null &&
+		input.sendCancel == null &&
 		input.status !== 'draft'
 	) {
 		return needing('ab_decision');

@@ -10,27 +10,32 @@
  * the delivery hub, which is admin-only (`middleware/admin.ts`). A member gets
  * "ask an admin" instead of a link that would bounce them to Home. A paused
  * campaign goes on only when a person who may send campaigns resumes it here,
- * so the notice also says how many got the mail and how many wait for it.
+ * so the notice also says how many got the mail and how many wait for it. The
+ * same person can cancel the rest here, and then it says for good how many did
+ * not get the mail.
  */
 import type { FunctionReturnType } from 'convex/server';
 // TYPE-ONLY: the notice needs the query's return shape, never the client.
 import type { api } from '@owlat/api';
-import { CircleWarningIcon } from '@coolicons/vue';
+import { CircleCloseIcon, CircleWarningIcon } from '@coolicons/vue';
+import type { WaitingPeople } from '~/composables/useCampaignCancel';
 import { formatNumber, formatPercentage } from '~/utils/formatters';
 
 type SendHold = NonNullable<FunctionReturnType<typeof api.campaigns.sendHold.getCampaignSendHold>>;
 type PausedHold = Extract<SendHold, { kind: 'paused' }>;
+type CancelledHold = Extract<SendHold, { kind: 'cancelled' }>;
 type UnsentMail = FunctionReturnType<typeof api.campaigns.sendPause.getUnsentMail>;
 
 const props = defineProps<{
 	hold: SendHold | null | undefined;
-	/** What of a paused campaign has left and what waits; absent while it loads. */
+	/** What of a paused or cancelled campaign has left and what waits; absent while it loads. */
 	unsentMail?: UnsentMail;
 	isResuming?: boolean;
+	isCancelling?: boolean;
 }>();
 
 /** `resume` carries the start of the pause the notice shows. */
-const emit = defineEmits<{ resume: [pausedAt: number] }>();
+const emit = defineEmits<{ resume: [pausedAt: number]; cancelRest: [waiting: WaitingPeople] }>();
 
 const { t } = useI18n();
 const { isAdmin, canSendCampaigns } = usePermissions();
@@ -55,19 +60,40 @@ function pausedReason(hold: PausedHold): string | null {
 		: t(`${prefix}.pausedRefusals`, numbers);
 }
 
-/** "1,200 sent, 3,400 waiting": mail that is queued, plus people who have none yet. */
-function pausedCounts(hold: PausedHold): string | null {
+/** Mail that is queued, plus people who have none yet; `null` until it is known. */
+const waiting = computed<WaitingPeople | null>(() => {
+	const { hold, unsentMail: mail } = props;
+	if (hold?.kind !== 'paused' || !mail) return null;
+	return {
+		count: mail.queued + (hold.unreached?.count ?? 0),
+		isFloor: mail.isQueuedFloor || hold.unreached?.isComplete !== true,
+	};
+});
+
+/** "1,200 sent, 3,400 waiting." */
+function pausedCounts(): string | null {
 	const mail = props.unsentMail;
-	if (!mail) return null;
-	const waiting = mail.queued + (hold.unreached?.count ?? 0);
-	const isFloor = mail.isQueuedFloor || hold.unreached?.isComplete !== true;
-	const numbers = { sent: formatNumber(mail.sent), waiting: formatNumber(waiting) };
-	const counts = !isFloor
-		? t(`${prefix}.pausedCounts`, numbers)
-		: waiting === 0
-			? t(`${prefix}.pausedCounting`, numbers)
-			: t(`${prefix}.pausedCountsAtLeast`, numbers);
-	if (mail.atMailServer === 0) return counts;
+	if (!mail || !waiting.value) return null;
+	const { count, isFloor } = waiting.value;
+	const numbers = { sent: formatNumber(mail.sent), waiting: formatNumber(count) };
+	if (!isFloor) return withMailInTransit(t(`${prefix}.pausedCounts`, numbers));
+	return withMailInTransit(
+		t(count === 0 ? `${prefix}.pausedCounting` : `${prefix}.pausedCountsAtLeast`, numbers)
+	);
+}
+
+function cancelledCounts({ sent = 0, audienceSize = 0, notSent }: CancelledHold): string {
+	const count = formatNumber(notSent.count);
+	if (!notSent.isComplete) {
+		return withMailInTransit(t(`${prefix}.cancelledCounting`, { sent: formatNumber(sent), count }));
+	}
+	const numbers = { sent: formatNumber(sent), total: formatNumber(audienceSize), count };
+	return withMailInTransit(t(`${prefix}.cancelledCounts`, numbers, notSent.count));
+}
+
+function withMailInTransit(counts: string): string {
+	const mail = props.unsentMail;
+	if (!mail || mail.atMailServer === 0) return counts;
 	const atMailServer = t(
 		mail.isAtMailServerFloor ? `${prefix}.pausedInTransitAtLeast` : `${prefix}.pausedInTransit`,
 		{ count: formatNumber(mail.atMailServer) },
@@ -79,6 +105,17 @@ function pausedCounts(hold: PausedHold): string | null {
 const copy = computed(() => {
 	const hold = props.hold;
 	if (!hold) return null;
+	if (hold.kind === 'cancelled') {
+		const date = formatDateTime(hold.cancelledAt);
+		return {
+			title: t(`${prefix}.titleCancelled`),
+			body: null,
+			counts: cancelledCounts(hold),
+			since: hold.cancelledByName
+				? t(`${prefix}.cancelledBy`, { name: hold.cancelledByName, date })
+				: t(`${prefix}.cancelledOn`, { date }),
+		};
+	}
 	if (hold.kind === 'stopped') {
 		return {
 			title: t(`${prefix}.titleStopped`),
@@ -94,7 +131,7 @@ const copy = computed(() => {
 		return {
 			title: t(hold.reason === 'manual' ? `${prefix}.titleManualPause` : `${prefix}.titlePaused`),
 			body: pausedReason(hold),
-			counts: pausedCounts(hold),
+			counts: pausedCounts(),
 			next: t(`${prefix}.pausedNext`, { days: hold.holdDays }),
 			since: hold.pausedByName
 				? t(`${prefix}.pausedBy`, { name: hold.pausedByName, date })
@@ -113,6 +150,11 @@ const copy = computed(() => {
 	};
 });
 
+const isCancelled = computed(() => props.hold?.kind === 'cancelled');
+/** Cancelling names a number, so it waits until there is one. */
+const canCancel = computed(
+	() => waiting.value !== null && (waiting.value.count > 0 || !waiting.value.isFloor)
+);
 const pausedAt = computed(() => (props.hold?.kind === 'paused' ? props.hold.pausedAt : null));
 /** Whether the workspace's account status is the cause, which the delivery hub shows. */
 const isSuspension = computed(
@@ -126,10 +168,18 @@ const isSuspension = computed(
 	<div
 		v-if="copy"
 		role="status"
-		class="mb-8 flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm"
+		:class="[
+			'mb-8 flex items-start gap-3 rounded-lg border p-4 text-sm',
+			isCancelled ? 'border-border-subtle bg-bg-surface' : 'border-warning/30 bg-warning/10',
+		]"
 		data-testid="campaign-send-hold-notice"
 	>
-		<CircleWarningIcon class="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+		<CircleCloseIcon
+			v-if="isCancelled"
+			class="mt-0.5 h-4 w-4 shrink-0 text-text-secondary"
+			aria-hidden="true"
+		/>
+		<CircleWarningIcon v-else class="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
 		<div class="min-w-0 space-y-1">
 			<p class="font-medium text-text-primary">{{ copy.title }}</p>
 			<p v-if="copy.body" class="text-text-secondary">{{ copy.body }}</p>
@@ -143,16 +193,27 @@ const isSuspension = computed(
 			<p v-if="copy.next" class="text-text-secondary">{{ copy.next }}</p>
 			<p v-if="copy.since" class="text-text-tertiary">{{ copy.since }}</p>
 			<template v-if="pausedAt !== null">
-				<UiButton
-					v-if="canSendCampaigns"
-					size="sm"
-					class="mt-2"
-					:loading="isResuming"
-					data-testid="campaign-resume"
-					@click="emit('resume', pausedAt)"
-				>
-					{{ t('shared.campaignPause.resume') }}
-				</UiButton>
+				<div v-if="canSendCampaigns" class="mt-2 flex flex-wrap gap-2">
+					<UiButton
+						size="sm"
+						:loading="isResuming"
+						:disabled="isCancelling"
+						data-testid="campaign-resume"
+						@click="emit('resume', pausedAt)"
+					>
+						{{ t('shared.campaignPause.resume') }}
+					</UiButton>
+					<UiButton
+						size="sm"
+						variant="secondary"
+						:loading="isCancelling"
+						:disabled="!canCancel || isResuming"
+						data-testid="campaign-cancel-rest"
+						@click="waiting && emit('cancelRest', waiting)"
+					>
+						{{ t(`${prefix}.cancelRest.action`) }}
+					</UiButton>
+				</div>
 				<p v-else class="text-text-secondary">{{ t(`${prefix}.askSender`) }}</p>
 			</template>
 			<NuxtLink

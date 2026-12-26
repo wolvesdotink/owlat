@@ -26,6 +26,8 @@ import { campaignsQuery } from './_helpers';
 import { decideHopStart, decideWalkHold } from './pageDecision';
 import { activeSendPause, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
+import { summarizeCampaignStats } from './statShards';
+import { cancelledRest, readShortQueue, readUnsentMail } from './unsentMail';
 
 type SendPause = NonNullable<Doc<'campaigns'>['sendPause']>;
 type WalkHold = SendingHold | SendPause;
@@ -112,6 +114,8 @@ export const holdSendWalk = internalMutation({
  *     it (`reason: 'manual'`), and waits for a person to resume it. A suspension
  *     in force at the same time is shown first, because a resume would not send
  *     anything then.
+ *   - `cancelled`: a person cancelled the rest. Shown before everything else, and
+ *     kept once the campaign is `sent`.
  *   - `stopped`: the hold outlasted the delivery deadline and the walk ended;
  *     recipients it had not reached were not mailed. Or (`audience`) the topic
  *     or segment it is sent to was lost, with the same result.
@@ -119,20 +123,30 @@ export const holdSendWalk = internalMutation({
 export type CampaignSendHold =
 	| { kind: 'held'; status: SendingHold['status']; since?: number; holdDays: number }
 	| (Omit<SendPause, 'pausedBy'> & { kind: 'paused'; holdDays: number })
+	| { kind: 'cancelled'; cancelledAt: number; notSent: { count: number; isComplete: boolean } }
 	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
 
 /** How long a hold lasts before held mail is given up, in whole days, for the copy. */
 const HOLD_DAYS = Math.round(GOVERNED_MTA_MAX_MESSAGE_AGE_MS / DAY_MS);
 
 export function campaignSendHold(input: {
-	readonly campaign: Pick<Doc<'campaigns'>, 'status' | 'sendPause'>;
+	readonly campaign: Pick<
+		Doc<'campaigns'>,
+		'status' | 'sendPause' | 'sendCancel' | 'statsCancelled'
+	>;
 	readonly job: Pick<
 		Doc<'campaignSendJobs'>,
-		'holdStartedAt' | 'holdExpiredAt' | 'audienceLostAt'
+		'holdStartedAt' | 'holdExpiredAt' | 'audienceLostAt' | 'unreached'
 	> | null;
 	readonly hold: SendingHold | null;
+	/** See `cancelledRest`; only a cancelled campaign needs it. */
+	readonly queueLeft?: number | null;
 }): CampaignSendHold | null {
 	const { campaign, job } = input;
+	const notSent = cancelledRest(campaign, job?.unreached, input.queueLeft);
+	if (campaign.sendCancel && notSent) {
+		return { kind: 'cancelled', cancelledAt: campaign.sendCancel.cancelledAt, notSent };
+	}
 	if (job?.holdExpiredAt !== undefined) {
 		return {
 			kind: 'stopped',
@@ -169,6 +183,28 @@ interface PauseDetail {
 	unreached?: { count: number; isComplete: boolean };
 }
 
+/** What the report adds to a cancel: who did it, and how many of whom got the mail. */
+interface CancelDetail {
+	cancelledByName?: string | null;
+	sent?: number;
+	/** Everyone it was for: sent, failed, still with a mail server, or never reached. */
+	audienceSize?: number;
+}
+
+async function loadCancelDetail(
+	ctx: QueryCtx,
+	campaign: Doc<'campaigns'>,
+	notSent: number,
+	cancelledBy: string
+): Promise<CancelDetail> {
+	const { sent, atMailServer } = await readUnsentMail(ctx, campaign._id);
+	return {
+		cancelledByName: await loadPersonName(ctx, cancelledBy),
+		sent,
+		audienceSize: sent + (campaign.statsFailed ?? 0) + atMailServer + notSent,
+	};
+}
+
 /** A profile can have no name, and then its email address says who it was. */
 async function loadPersonName(ctx: QueryCtx, authUserId: string): Promise<string | null> {
 	const { name, email } = await loadProfileSummary(ctx, authUserId);
@@ -179,11 +215,28 @@ async function loadPersonName(ctx: QueryCtx, authUserId: string): Promise<string
 // surface as the send plan line beside it (see sendPlanQueries.ts).
 export const getCampaignSendHold = campaignsQuery({
 	args: { campaignId: v.id('campaigns') },
-	handler: async (ctx, args): Promise<(CampaignSendHold & PauseDetail) | null> => {
-		const campaign = await getLive(ctx, args.campaignId);
-		if (!campaign) return null;
+	handler: async (ctx, args): Promise<(CampaignSendHold & PauseDetail & CancelDetail) | null> => {
+		const stored = await getLive(ctx, args.campaignId);
+		if (!stored) return null;
+		// The counters on the campaign trail their shards by minutes, too long for
+		// someone who has just cancelled it.
+		const campaign = stored.sendCancel
+			? { ...stored, ...(await summarizeCampaignStats(ctx.db, args.campaignId)) }
+			: stored;
 		const job = await readSendJob(ctx, args.campaignId);
-		const hold = campaignSendHold({ campaign, job, hold: await readSendingHold(ctx.db) });
+		const hold = campaignSendHold({
+			campaign,
+			job,
+			hold: await readSendingHold(ctx.db),
+			queueLeft: stored.sendCancel ? await readShortQueue(ctx, args.campaignId) : null,
+		});
+		if (hold?.kind === 'cancelled' && campaign.sendCancel) {
+			const { cancelledBy } = campaign.sendCancel;
+			return {
+				...hold,
+				...(await loadCancelDetail(ctx, campaign, hold.notSent.count, cancelledBy)),
+			};
+		}
 		if (hold?.kind !== 'paused') return hold;
 		const pausedBy = campaign.sendPause?.pausedBy;
 		return {

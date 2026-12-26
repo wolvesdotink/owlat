@@ -52,6 +52,13 @@ describe('classifyCampaignAttention', () => {
 		).toBe(false);
 	});
 
+	it('a campaign whose rest was cancelled has no A/B winner to pick', () => {
+		const open = { status: 'sent', isABTest: true, abTestStatus: 'testing', now: NOW } as const;
+		expect(classifyCampaignAttention(open).reason).toBe('ab_decision');
+		const sendCancel = { cancelledAt: NOW, cancelledBy: 'user_1' };
+		expect(classifyCampaignAttention({ ...open, sendCancel }).needsAttention).toBe(false);
+	});
+
 	it('an A/B test still testing with no winner asks to Pick winner', () => {
 		const r = classifyCampaignAttention({
 			status: 'sending',

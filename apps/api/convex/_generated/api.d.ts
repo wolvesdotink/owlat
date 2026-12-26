@@ -272,6 +272,7 @@ import type * as campaigns_audienceCountState from "../campaigns/audienceCountSt
 import type * as campaigns_audienceDefinition from "../campaigns/audienceDefinition.js";
 import type * as campaigns_audienceResolution from "../campaigns/audienceResolution.js";
 import type * as campaigns_campaigns from "../campaigns/campaigns.js";
+import type * as campaigns_cancelledSends from "../campaigns/cancelledSends.js";
 import type * as campaigns_capacityPlan from "../campaigns/capacityPlan.js";
 import type * as campaigns_capacityPreflight from "../campaigns/capacityPreflight.js";
 import type * as campaigns_deletion from "../campaigns/deletion.js";
@@ -292,6 +293,7 @@ import type * as campaigns_preflight from "../campaigns/preflight.js";
 import type * as campaigns_refusalCopy from "../campaigns/refusalCopy.js";
 import type * as campaigns_scheduling from "../campaigns/scheduling.js";
 import type * as campaigns_send from "../campaigns/send.js";
+import type * as campaigns_sendCancel from "../campaigns/sendCancel.js";
 import type * as campaigns_sendCommit from "../campaigns/sendCommit.js";
 import type * as campaigns_sendHold from "../campaigns/sendHold.js";
 import type * as campaigns_sendJob from "../campaigns/sendJob.js";
@@ -312,6 +314,7 @@ import type * as campaigns_testSend from "../campaigns/testSend.js";
 import type * as campaigns_testSendCommit from "../campaigns/testSendCommit.js";
 import type * as campaigns_testSendContent from "../campaigns/testSendContent.js";
 import type * as campaigns_unreachedCount from "../campaigns/unreachedCount.js";
+import type * as campaigns_unsentMail from "../campaigns/unsentMail.js";
 import type * as campaigns_walkerCommit from "../campaigns/walkerCommit.js";
 import type * as channels_adapters_index from "../channels/adapters/index.js";
 import type * as channels_adapters_sms from "../channels/adapters/sms.js";
@@ -2507,6 +2510,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/audienceDefinition": typeof campaigns_audienceDefinition;
 	"campaigns/audienceResolution": typeof campaigns_audienceResolution;
 	"campaigns/campaigns": typeof campaigns_campaigns;
+	"campaigns/cancelledSends": typeof campaigns_cancelledSends;
 	"campaigns/capacityPlan": typeof campaigns_capacityPlan;
 	"campaigns/capacityPreflight": typeof campaigns_capacityPreflight;
 	"campaigns/deletion": typeof campaigns_deletion;
@@ -2527,6 +2531,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/refusalCopy": typeof campaigns_refusalCopy;
 	"campaigns/scheduling": typeof campaigns_scheduling;
 	"campaigns/send": typeof campaigns_send;
+	"campaigns/sendCancel": typeof campaigns_sendCancel;
 	"campaigns/sendCommit": typeof campaigns_sendCommit;
 	"campaigns/sendHold": typeof campaigns_sendHold;
 	"campaigns/sendJob": typeof campaigns_sendJob;
@@ -2547,6 +2552,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/testSendCommit": typeof campaigns_testSendCommit;
 	"campaigns/testSendContent": typeof campaigns_testSendContent;
 	"campaigns/unreachedCount": typeof campaigns_unreachedCount;
+	"campaigns/unsentMail": typeof campaigns_unsentMail;
 	"campaigns/walkerCommit": typeof campaigns_walkerCommit;
 }> & ApiFromModules<{
 	"channels/adapters/index": typeof channels_adapters_index;

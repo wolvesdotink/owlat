@@ -110,6 +110,7 @@ const contactName = computed(() => {
 					:bounced-at="send.bouncedAt"
 					:complained-at="send.complainedAt"
 					:failed-at="send.failedAt"
+					:cancelled-at="send.cancelledAt"
 					:open-count="send.openCount"
 					:clicked-links="send.clickedLinks"
 					:error-message="send.errorMessage"

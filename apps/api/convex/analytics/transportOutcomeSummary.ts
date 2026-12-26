@@ -149,7 +149,15 @@ export function transportOutcomeCounters(
  * `delivered >= opened` true by construction.
  */
 export function transportOutcomeEventForTransition(
-	to: 'sent' | 'failed' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'complained',
+	to:
+		| 'sent'
+		| 'failed'
+		| 'cancelled'
+		| 'delivered'
+		| 'opened'
+		| 'clicked'
+		| 'bounced'
+		| 'complained',
 	bounceType?: 'hard' | 'soft'
 ): TransportOutcomeEvent | null {
 	switch (to) {
@@ -163,6 +171,7 @@ export function transportOutcomeEventForTransition(
 		case 'opened':
 		case 'clicked':
 		case 'failed':
+		case 'cancelled':
 			return null;
 	}
 }

@@ -69,6 +69,7 @@ describe('campaigns', () => {
 		});
 
 		expect(changed.pause).toBeNull();
+		expect(changed.restCancelled).toBeNull();
 		await t.run((ctx) =>
 			ctx.db.patch(campaign.id as Id<'campaigns'>, {
 				status: 'sending',
@@ -80,7 +81,24 @@ describe('campaigns', () => {
 			pause: { reason: 'complaints', pausedAt: '2027-01-04T00:00:00.000Z', sent: 1000, count: 5 },
 		});
 		await t.run((ctx) =>
-			ctx.db.patch(campaign.id as Id<'campaigns'>, { status: 'draft', sendPause: undefined })
+			ctx.db.patch(campaign.id as Id<'campaigns'>, {
+				status: 'sent',
+				sendPause: undefined,
+				statsCancelled: 40,
+				sendCancel: {
+					cancelledAt: Date.UTC(2027, 0, 5),
+					cancelledBy: 'test-user',
+					unreached: 960,
+				},
+			})
+		);
+		expect(await success('getCampaign', await request(t, key, 'GET', path))).toMatchObject({
+			status: 'sent',
+			pause: null,
+			restCancelled: { cancelledAt: '2027-01-05T00:00:00.000Z', notSent: 1000 },
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(campaign.id as Id<'campaigns'>, { status: 'draft', sendCancel: undefined })
 		);
 
 		await success('deleteCampaign', await request(t, key, 'DELETE', path));

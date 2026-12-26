@@ -15,6 +15,7 @@ import CampaignReportContacts, {
 } from '~/components/campaigns/report/ReportContacts.vue';
 import CampaignReportHeader from '~/components/campaigns/report/ReportHeader.vue';
 import CampaignReportOpensTimeline from '~/components/campaigns/report/ReportOpensTimeline.vue';
+import { useCampaignCancel } from '~/composables/useCampaignCancel';
 import { useCampaignPause } from '~/composables/useCampaignPause';
 import { reportSendCounts, selectPreviousComparable } from '~/utils/campaignReport';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
@@ -42,6 +43,7 @@ const { run: declareWinner } = useBackendOperation(api.campaigns.abTest.declareA
 });
 
 const { pause: pauseCampaign, resume: resumeCampaign, isPausing, isResuming } = useCampaignPause();
+const { cancelRest, isCancelling } = useCampaignCancel();
 
 const { showToast: showNotification } = useToast();
 
@@ -116,16 +118,21 @@ const { data: sendPlan } = useConvexQuery(
 	})
 );
 
-// Whether a suspension or a pause of this campaign holds its mail, or ended its send. `null`
+// Whether a suspension or a pause of this campaign holds its mail, or ended its send,
+// or a person cancelled the rest. `null`
 // for every campaign sending normally.
 const { data: sendHold } = useConvexQuery(api.campaigns.sendHold.getCampaignSendHold, () => ({
 	campaignId: campaignId.value,
 }));
 
-// How much of a paused campaign has left and how much waits. Asked only while
-// it is paused: during a send it would re-read the queue on every mail.
+// How much of a paused campaign has left and how much waits, and what a mail
+// server still has after a cancel. Not asked during a send, when it would re-read
+// the queue on every mail.
 const { data: unsentMail } = useConvexQuery(api.campaigns.sendPause.getUnsentMail, () =>
-	sendHold.value?.kind === 'paused' ? { campaignId: campaignId.value } : 'skip'
+	sendHold.value?.kind === 'paused' ||
+	(sendHold.value?.kind === 'cancelled' && campaign.value?.status === 'sending')
+		? { campaignId: campaignId.value }
+		: 'skip'
 );
 
 // Fetch opens timeline
@@ -291,7 +298,9 @@ const currentSnapshot = computed(() => ({
 					:hold="sendHold"
 					:unsent-mail="unsentMail"
 					:is-resuming="isResuming"
+					:is-cancelling="isCancelling"
 					@resume="resumeCampaign(campaignId, $event)"
+					@cancel-rest="cancelRest(campaignId, $event)"
 				/>
 
 				<!-- The story first: one sentence, then the funnel it comes from. -->
@@ -348,6 +357,7 @@ const currentSnapshot = computed(() => ({
 					<CampaignAbComparison
 						:stats="abTestStats"
 						:is-selecting-winner="isSelectingWinner"
+						:is-rest-cancelled="campaign.sendCancel !== undefined"
 						@select-winner="handleSelectWinner"
 					/>
 				</div>
