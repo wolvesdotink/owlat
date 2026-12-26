@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 28 since headings are in the heading font of the theme', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(28);
+	it('is 29 since the dark colours of a block no longer need CSS variables', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(29);
 	});
 });
 

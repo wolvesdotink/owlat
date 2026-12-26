@@ -124,5 +124,8 @@
  *      defaults, and so are heading tags inside a text block. An email whose
  *      theme names none, or the body font, is unchanged. A quoted value in
  *      custom CSS no longer ends the style attribute it is inlined into.
+ *   29  A block's own dark background and text colour also reach clients that
+ *      follow dark styles but drop CSS variables, such as Outlook.com. An
+ *      email whose blocks set neither is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 28;
+export const EMAIL_RENDERER_VERSION = 29;
