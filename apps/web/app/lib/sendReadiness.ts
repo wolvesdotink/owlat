@@ -36,6 +36,11 @@ export type SendingReadiness =
 			relayPerDay?: number;
 	  };
 
+/** What the warm-up leaves for today. Limits of a delivery provider are not warm-up capacity. */
+export function warmupCapacityToday(readiness: SendingReadiness | null | undefined): number | null {
+	return readiness?.capped && readiness.relayPerDay === undefined ? readiness.today : null;
+}
+
 /**
  * How the note should read.
  * - `ready` — everything the operator is about to send fits today.

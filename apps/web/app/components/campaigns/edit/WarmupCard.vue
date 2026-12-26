@@ -3,7 +3,7 @@
 // and either the multi-day capacity plan or the send-time estimate. A halted
 // warm-up reads as halted, not as progress.
 import type { CampaignCapacitySchedulePlan } from '~/lib/campaignCapacityRefusal';
-import type { SendingReadiness } from '~/lib/sendReadiness';
+import { warmupCapacityToday, type SendingReadiness } from '~/lib/sendReadiness';
 import { WARMUP_DAYS, warmupDay } from '~/utils/deliveryHub';
 import { formatNumber } from '~/utils/formatters';
 import { meterFillStyle } from '@owlat/ui/utils/meterFill';
@@ -44,12 +44,7 @@ const isGraduated = computed(
 	() => props.warming.phase === 'graduated' && !props.capacityPlan && remainingToday.value === null
 );
 const day = computed(() => warmupDay(props.warming.ips ?? []));
-// Limits of a delivery provider are not warm-up capacity: the readiness note has them.
-const remainingToday = computed(() =>
-	props.readiness?.capped === true && props.readiness.relayPerDay === undefined
-		? props.readiness.today
-		: null
-);
+const remainingToday = computed(() => warmupCapacityToday(props.readiness));
 </script>
 
 <template>
