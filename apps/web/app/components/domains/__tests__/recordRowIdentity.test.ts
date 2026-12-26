@@ -90,6 +90,40 @@ function mountRow(domainOverrides: DomainOverrides = {}, isExpanded = false) {
 	});
 }
 
+describe('RecordRow — a DKIM key rotation that waits for its DNS record', () => {
+	const rotating = (isNewKeyPublished: boolean) => ({
+		status: 'verified',
+		verifiedAt: Date.now(),
+		dnsRecords: {
+			dkim: [
+				{ type: 'TXT', host: 's1._domainkey', value: 'v=DKIM1; k=rsa; p=OLD' },
+				{
+					type: 'TXT',
+					host: 's2._domainkey',
+					value: 'v=DKIM1; k=rsa; p=NEW',
+					rotationPending: true,
+				},
+			],
+		},
+		verificationResults: { dkim: [{ verified: true }, { verified: isNewKeyPublished }] },
+	});
+
+	it('is named on the closed row of a verified domain and explained in the open one', () => {
+		expect(mountRow(rotating(false)).find('[data-testid="dkim-rotation-hint"]').exists()).toBe(
+			true
+		);
+		const notice = mountRow(rotating(false), true).find('[data-testid="dkim-rotation-notice"]');
+		expect(notice.text()).toContain('DKIM 2 (new key)');
+	});
+
+	it('asks for nothing once the record is published, or without a rotation', () => {
+		for (const w of [mountRow(rotating(true), true), mountRow({}, true)]) {
+			expect(w.find('[data-testid="dkim-rotation-hint"]').exists()).toBe(false);
+			expect(w.find('[data-testid="dkim-rotation-notice"]').exists()).toBe(false);
+		}
+	});
+});
+
 describe('RecordRow — collapsed header identity', () => {
 	it('renders a "Sends as" sub-line with a concrete example address', () => {
 		const w = mountRow();

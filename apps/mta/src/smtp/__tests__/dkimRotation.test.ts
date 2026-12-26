@@ -101,6 +101,27 @@ describe('dkimRotation', () => {
 			expect(result.activated).toBe(false);
 			expect(notPublished).toHaveBeenCalledWith('s2._domainkey.example.com');
 		});
+
+		it('keeps the pending key for as long as its record is not published', async () => {
+			await initiateRotation(redis, 'example.com', { selector: 's2' });
+			expect(await redis.ttl('mta:dkim:pending:example.com')).toBe(-1);
+		});
+
+		it('cancels a rotation whose key is gone, so a new one can start', async () => {
+			const notify = vi.fn(async () => {});
+			await initiateRotation(redis, 'example.com', { selector: 's2', overlapHours: 0 });
+			await redis.del('mta:dkim:pending:example.com');
+
+			const unpublished = async (): Promise<string[][]> => [];
+			const result = await activatePendingKey(redis, 'example.com', false, unpublished, notify);
+
+			expect(result.activated).toBe(false);
+			expect(notify).toHaveBeenCalledWith(
+				expect.objectContaining({ selector: 's2', phase: 'cancelled' })
+			);
+			expect((await getRotationState(redis, 'example.com'))?.pendingSelector).toBeUndefined();
+			expect((await getDkimConfig(redis, 'example.com'))?.selector).toBe('s1');
+		});
 	});
 
 	describe('isPendingDnsPublished', () => {

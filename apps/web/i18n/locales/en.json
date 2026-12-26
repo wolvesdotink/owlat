@@ -4410,6 +4410,11 @@
 					"remove": "Remove Ed25519 DKIM key"
 				}
 			},
+			"dkimRotation": {
+				"hint": "New DKIM key: publish its DNS record",
+				"rowLabel": "{label} (new key)",
+				"notice": "{domain} has a new DKIM key. Publish the record {label} below, and the mail server switches to the key by itself. That happens two days after the key was created at the earliest. Until then your mail is signed with the current key, so leave the current record in place."
+			},
 			"sendingDnsSection": {
 				"authentication": {
 					"description": "SPF and DKIM prove Owlat may send as this domain; DMARC tells receivers what to do when a message fails those checks.",

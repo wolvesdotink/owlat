@@ -4410,6 +4410,11 @@
 					"remove": "Ed25519-DKIM-Schlüssel entfernen"
 				}
 			},
+			"dkimRotation": {
+				"hint": "Neuer DKIM-Schlüssel: DNS-Eintrag veröffentlichen",
+				"rowLabel": "{label} (neuer Schlüssel)",
+				"notice": "{domain} hat einen neuen DKIM-Schlüssel. Veröffentliche unten den Eintrag {label}, dann wechselt der Mailserver von selbst zu diesem Schlüssel, frühestens zwei Tage nachdem er erzeugt wurde. Bis dahin werden deine Mails mit dem aktuellen Schlüssel signiert. Lass den aktuellen Eintrag deshalb stehen."
+			},
 			"sendingDnsSection": {
 				"authentication": {
 					"description": "SPF und DKIM belegen, dass Owlat als diese Domain senden darf; DMARC sagt Empfängern, was mit einer Nachricht passiert, die diese Prüfungen nicht besteht.",
