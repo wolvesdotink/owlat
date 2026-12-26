@@ -135,13 +135,9 @@ route 55 pages/dashboard/campaigns/index.vue
 # as soon as the review step opens.
 # The preview shows the "View in browser" line and decides conditions and repeats
 # with the send's code.
-# The block panel shows what mail clients do with a value beside its field, and
-# colours single columns.
 # The email check also opens from the transactional editor, as a lazy dialog. Code
 # it shares with this page is cut into chunks of its own, which compress less.
-# Every block can carry a condition: its settings and their texts are part of the
-# block panel.
-route 373 pages/dashboard/campaigns/new.vue
+route 257 pages/dashboard/campaigns/new.vue
 route 66 pages/dashboard/chat.vue
 route 92 pages/dashboard/chat/[roomId].vue
 route 4 pages/dashboard/chat/index.vue

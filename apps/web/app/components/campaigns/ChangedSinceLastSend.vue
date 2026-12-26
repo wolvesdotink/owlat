@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
-import { parseSnapshotBlocks } from '@owlat/email-builder';
+import { parseStoredBlocks } from '@owlat/email-builder/stored-blocks';
 import type { CompareSide } from '~/components/email/TemplateCompareModal.vue';
 import { CircleCheckIcon, GitCompareIcon, HistoryIcon } from '@coolicons/vue';
 
@@ -61,7 +61,7 @@ async function compare() {
 		before.value = {
 			label: t(`${KEY}.lastSendLabel`),
 			detail: new Date(found.version.sentAt).toLocaleString(locale.value),
-			blocks: parseSnapshotBlocks(snapshot.content),
+			blocks: parseStoredBlocks(snapshot.content),
 			subject: snapshot.subject,
 			previewText: snapshot.previewText ?? '',
 			isLightOnly: snapshot.isLightOnly ?? null,
@@ -69,7 +69,7 @@ async function compare() {
 		after.value = {
 			label: t(`${KEY}.nowLabel`),
 			detail: template.name,
-			blocks: parseSnapshotBlocks(template.content),
+			blocks: parseStoredBlocks(template.content),
 			subject: template.subject,
 			previewText: template.previewText ?? '',
 			isLightOnly: template.isLightOnly ?? null,
