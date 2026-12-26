@@ -124,6 +124,27 @@ describe('useCampaignActions send now', () => {
 		expect(runs.map((run) => run.label)).toEqual(['Unschedule campaign', 'Schedule campaign']);
 	});
 
+	it('sends with the agreement, held for undo like any other send, when the plan is accepted', async () => {
+		const actions = makeActions('draft');
+		await actions.handleSendNow();
+		runs.length = 0;
+		armed.length = 0;
+		vi.setSystemTime(new Date('2026-03-10T09:05:00'));
+
+		await actions.acceptCapacityPlan();
+
+		const sendAt = Date.now() + SEND_UNDO_WINDOW_MS;
+		expect(labelled('Schedule campaign').map((run) => run.args)).toEqual([
+			{
+				campaignId: 'campaign_1',
+				scheduledAt: sendAt,
+				useRecipientTimezone: false,
+				sendOverDays: true,
+			},
+		]);
+		expect(armed).toEqual([expect.objectContaining({ sendAt })]);
+	});
+
 	it('arms nothing and goes nowhere when the schedule is refused', async () => {
 		vi.stubGlobal(
 			'useBackendOperation',

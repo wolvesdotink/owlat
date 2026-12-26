@@ -163,17 +163,20 @@ describe('useCampaignActions reschedule capacity refusal', () => {
 		audienceUnderCounted: false,
 	};
 	const claimedBy: string[] = [];
+	const runs: { label: string; args: unknown }[] = [];
 
 	beforeEach(() => {
 		claimedBy.length = 0;
+		runs.length = 0;
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-03-10T09:00:00'));
 		vi.stubGlobal('useI18n', () => i18n.global);
 		vi.stubGlobal('useRouter', () => ({ push: () => {} }));
 		vi.stubGlobal('useToast', () => ({ showToast: () => {} }));
 		vi.stubGlobal('useCampaignUndoSend', () => ({ arm: () => {} }));
-		// Every operation fails with the capacity refusal the backend throws, and
-		// hands it to the caller's `onError` the way `useBackendOperation` does.
+		// Every operation fails with the capacity refusal the backend throws, unless
+		// it carries the agreement to send over several days, and hands it to the
+		// caller's `onError` the way `useBackendOperation` does.
 		vi.stubGlobal(
 			'useBackendOperation',
 			(
@@ -183,8 +186,10 @@ describe('useCampaignActions reschedule capacity refusal', () => {
 					onError?: (error: OperationError) => boolean;
 				}
 			) => ({
-				run: async () => {
+				run: async (args: { sendOverDays?: boolean }) => {
 					const label = typeof options.label === 'function' ? options.label() : options.label;
+					runs.push({ label, args });
+					if (args.sendOverDays) return { ok: true, result: 'campaign_1' };
 					const error: OperationError = {
 						category: 'invalid_state',
 						message: 'This campaign is larger than your sending capacity allows in one go.',
@@ -202,7 +207,7 @@ describe('useCampaignActions reschedule capacity refusal', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('claims the refusal into capacitySchedule instead of a toast', async () => {
+	const makeScheduled = () => {
 		const actions = useCampaignActions({
 			campaignId: ref('campaign_1' as Id<'campaigns'>),
 			abTest: {
@@ -219,6 +224,27 @@ describe('useCampaignActions reschedule capacity refusal', () => {
 		});
 		actions.scheduledDate.value = '2026-03-10';
 		actions.scheduledTime.value = '10:00';
+		return actions;
+	};
+
+	it('repeats the refused reschedule with the agreement when the plan is accepted', async () => {
+		const actions = makeScheduled();
+		await actions.handleSchedule();
+		const refused = runs.at(-1)!;
+
+		await actions.acceptCapacityPlan();
+
+		expect(runs).toHaveLength(2);
+		expect(runs.at(-1)).toEqual({
+			label: 'Reschedule campaign',
+			args: { ...(refused.args as object), sendOverDays: true },
+		});
+		expect(refused.args).not.toHaveProperty('sendOverDays');
+		expect(actions.capacitySchedule.value).toBeNull();
+	});
+
+	it('claims the refusal into capacitySchedule instead of a toast', async () => {
+		const actions = makeScheduled();
 
 		await actions.handleSchedule();
 

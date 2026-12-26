@@ -13,7 +13,7 @@
  *    hop to the campaigns list, where the send you just fired isn't.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import type { Id } from '@owlat/api/dataModel';
 import { getFunctionName, type FunctionReference } from 'convex/server';
@@ -495,7 +495,8 @@ describe('ReviewStep send blockers', () => {
 		expect(note.text()).not.toContain('to fix this');
 	});
 
-	it('announces a capacity refusal as the multi-day schedule it offers', async () => {
+	/** Refuses every send for capacity, unless it carries the multi-day agreement. */
+	function refuseForCapacity() {
 		const refusal: OperationError = {
 			category: 'invalid_state',
 			message: 'This campaign is larger than your sending capacity allows in one go.',
@@ -516,19 +517,53 @@ describe('ReviewStep send blockers', () => {
 		vi.stubGlobal(
 			'useBackendOperation',
 			(_reference: unknown, options: { onError?: (error: OperationError) => boolean }) => ({
-				run: async () => {
+				run: async (args: Record<string, unknown>) => {
+					scheduleRuns.push(args);
+					if (args['sendOverDays']) return { ok: true, result: CAMPAIGN_ID };
 					options.onError?.(refusal);
 					return { ok: false };
 				},
 			})
 		);
+	}
+	const PANEL = 'campaigns-capacity-schedule-panel-stub';
+
+	it('announces a capacity refusal as the multi-day schedule it offers', async () => {
+		refuseForCapacity();
 		const wrapper = mountStep({ audienceCount: 12 });
 
 		await clickSend(wrapper);
 
-		const panel = wrapper.find('campaigns-capacity-schedule-panel-stub');
+		const panel = wrapper.find(PANEL);
 		expect(panel.attributes('role')).toBe('alert');
 		expect(wrapper.find('[data-testid="send-blocked-note"]').exists()).toBe(false);
+	});
+
+	it('sends over several days once the plan is accepted, without asking again', async () => {
+		refuseForCapacity();
+		const wrapper = mountStep({ audienceCount: 12 });
+		await clickSend(wrapper);
+		expect(pushed).toEqual([]);
+
+		(wrapper.findComponent(PANEL) as VueWrapper).vm.$emit('accept');
+		await flushPromises();
+
+		expect(scheduleRuns).toHaveLength(2);
+		expect(scheduleRuns[0]).not.toHaveProperty('sendOverDays');
+		expect(scheduleRuns[1]).toEqual({ ...scheduleRuns[0], sendOverDays: true });
+		expect(armed).toHaveLength(1);
+		expect(pushed).toEqual([`/dashboard/campaigns/${CAMPAIGN_ID}/report`]);
+	});
+
+	it('takes the plan away once the start it was asked about changes', async () => {
+		refuseForCapacity();
+		const wrapper = mountStep({ audienceCount: 12 });
+		await clickSend(wrapper);
+		expect(wrapper.find(PANEL).exists()).toBe(true);
+
+		await wrapper.findAll('input[type="radio"]')[1]!.setValue();
+
+		expect(wrapper.find(PANEL).exists()).toBe(false);
 	});
 });
 

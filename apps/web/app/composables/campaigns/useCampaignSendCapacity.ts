@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { api } from '@owlat/api';
 import { isValidEmail } from '@owlat/shared';
 import { formatNumber } from '~/utils/formatters';
@@ -102,6 +102,17 @@ export function useCampaignSendCapacity(
 		const preview = capacityPreviewRaw.value;
 		return preview && !preview.fits ? preview.schedule : null;
 	});
+
+	// The refused plan answers for the audience, sender and start it was asked
+	// about. Once one of them changes it is an answer to another question, and
+	// must not be there to accept. Compared by value: a save hands the form an
+	// equal audience in a new object.
+	watch(
+		() => JSON.stringify([audience.value, fromEmail.value.trim(), scheduledStartAt.value]),
+		() => {
+			capacitySchedule.value = null;
+		}
+	);
 
 	return {
 		warmingOverview,

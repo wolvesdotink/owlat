@@ -113,18 +113,20 @@ describe('capacityRefusalPlan', () => {
 
 describe('capacityScheduleHeadline', () => {
 	it('quotes the day count as the finish when the plan is complete', () => {
-		expect(render(capacityScheduleHeadline({ ...VALID_PLAN }))).toBe('Sending over 5 days');
+		expect(render(capacityScheduleHeadline({ ...VALID_PLAN }))).toBe(
+			'This send takes about 5 days'
+		);
 	});
 
 	it('quotes a floor when the audience is only known as a lower bound', () => {
 		expect(render(capacityScheduleHeadline({ ...VALID_PLAN, audienceUnderCounted: true }))).toBe(
-			'Sending over at least 5 days'
+			'This send takes at least 5 days'
 		);
 	});
 
 	it('never quotes the day count as a finish for a truncated enumeration', () => {
 		expect(render(capacityScheduleHeadline({ ...VALID_PLAN, truncated: true }))).toBe(
-			'Sending over more than 5 days'
+			'This send takes more than 5 days'
 		);
 	});
 
@@ -133,12 +135,12 @@ describe('capacityScheduleHeadline', () => {
 			render(
 				capacityScheduleHeadline({ ...VALID_PLAN, truncated: true, audienceUnderCounted: true })
 			)
-		).toBe('Sending over more than 5 days');
+		).toBe('This send takes more than 5 days');
 	});
 
 	it('says "day" in the singular', () => {
 		expect(render(capacityScheduleHeadline({ ...VALID_PLAN, days: 1, slices: [1] }))).toBe(
-			'Sending over 1 day'
+			'This send takes about 1 day'
 		);
 	});
 });
@@ -203,7 +205,7 @@ describe('capacity plan dates', () => {
 	describe('capacityFinishSentence', () => {
 		it('names the finish day when the plan knows one', () => {
 			expect(render(capacityFinishSentence(PLAN))).toBe(
-				'Everyone is reached by Friday, January 9.'
+				'Everyone should be reached by Friday, January 9.'
 			);
 		});
 
