@@ -22,7 +22,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { simpleParser } from 'mailparser';
 import { dkimVerify } from 'mailauth';
 
-import { composeMessage, type ComposeMessageInput } from '../src/compose/compose';
+import { buildRfc822, composeMessage, type ComposeMessageInput } from '../src/compose/compose';
+import { buildMessageId } from '../src/compose/messageId';
 import { signMessage, type DkimSigningKey } from '../src/compose/dkim';
 
 const DOMAIN = 'example.com';
@@ -231,5 +232,55 @@ describe('domains are IDN-normalized at composition (W6) — no SMTPUTF8 for a d
 			messageId: '<idn3@example.com>',
 		});
 		expect(headerValue(raw, 'From')).toBe('user@﷐.test');
+	});
+});
+
+describe('a message without an internationalized mailbox has an ASCII header', () => {
+	const base = {
+		from: 'a@münchen.example',
+		to: ['b@example.com'],
+		subject: 's',
+		text: 'x',
+		date: new Date('2026-06-21T12:00:00Z'),
+		boundarySeed: 'ascii-header',
+	};
+
+	it('writes the domain of a Message-ID in punycode', () => {
+		const ascii = '@xn--mnchen-3ya.example>';
+		expect(buildMessageId('münchen.example')).toContain(ascii);
+		expect(headerValue(composeMessage(base).raw, 'Message-ID')).toContain(ascii);
+		const given = composeMessage({ ...base, messageId: '<1@münchen.example>' });
+		expect(given.messageId).toBe(`<1${ascii}`);
+		expect(headerValue(given.raw, 'Message-ID')).toBe(`<1${ascii}`);
+	});
+
+	it('leaves out a threading id that is not ASCII, and the field when none is left', () => {
+		const some = composeMessage({
+			...base,
+			inReplyTo: '<ü@example.com>',
+			references: '<1@example.com> <ü@example.com> <2@example.com>',
+		}).raw;
+		expect(headerValue(some, 'References')).toBe('<1@example.com> <2@example.com>');
+		expect(headerBlock(some)).not.toContain('In-Reply-To');
+	});
+
+	it('writes the read receipt address in punycode', () => {
+		const { raw } = buildRfc822(
+			{
+				fromAddress: 'a@münchen.example',
+				toAddresses: ['b@example.com'],
+				ccAddresses: [],
+				bccAddresses: [],
+				subject: 's',
+				bodyHtml: '<p>x</p>',
+				dispositionNotificationTo: 'a@münchen.example',
+			},
+			[],
+			'<1@example.com>',
+			'<ü@example.com>',
+			undefined
+		);
+		expect(headerValue(raw, 'Disposition-Notification-To')).toBe('a@xn--mnchen-3ya.example');
+		expect(headerBlock(raw)).not.toContain('In-Reply-To');
 	});
 });

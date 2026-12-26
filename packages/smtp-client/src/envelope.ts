@@ -16,6 +16,8 @@
  * is shared with the AUTH / RSET layers in `transaction.ts`.
  */
 
+import { isAscii } from 'node:buffer';
+
 import { serializeMailFrom, serializeRcptTo, serializeData, hasCapability } from './commands';
 import type { SmtpConnection } from './connection';
 import { SmtpError, type SmtpErrorInit, type SmtpPhase } from './errors';
@@ -180,19 +182,25 @@ const NON_ASCII = /[^\x00-\x7F]/;
  * U-labels when it reaches the client genuinely needs SMTPUTF8, and keying only on
  * the local-part would fail OPEN (write the raw UTF-8 domain with no keyword). An
  * already-punycoded domain is pure ASCII (`xn--…`), so it never trips this and keeps
- * sending normally. Read structurally from the envelope bytes — never a message-text
- * sniff.
+ * sending normally.
+ *
+ * The message header counts too (RFC 6531 §3.2): the copy for an ASCII recipient
+ * may name an internationalized mailbox in To, Cc or Reply-To. The body does not,
+ * because it declares its own encoding.
  */
 export function envelopeRequiresSmtpUtf8(options: EnvelopeOptions): boolean {
-	if (NON_ASCII.test(options.from)) {
-		return true;
-	}
-	for (const recipient of options.to) {
-		if (NON_ASCII.test(recipient)) {
-			return true;
-		}
-	}
-	return false;
+	return hasNonAsciiAddress(options) || hasNonAsciiHeader(options.data);
+}
+
+function hasNonAsciiAddress(options: EnvelopeOptions): boolean {
+	return NON_ASCII.test(options.from) || options.to.some((recipient) => NON_ASCII.test(recipient));
+}
+
+/** Whether the message header, up to its first blank line, holds a non-ASCII byte. */
+function hasNonAsciiHeader(data: Buffer | string): boolean {
+	const end = data.indexOf('\r\n\r\n');
+	if (typeof data === 'string') return NON_ASCII.test(end === -1 ? data : data.slice(0, end));
+	return !isAscii(end === -1 ? data : data.subarray(0, end));
 }
 
 function shouldPipeline(mode: PipeliningMode | undefined, advertised: boolean): boolean {
@@ -241,8 +249,10 @@ export async function sendEnvelope(
 		throw new SmtpError({
 			phase: 'mail',
 			message:
-				'server does not advertise SMTPUTF8 (RFC 6531); refusing to send an internationalized ' +
-				'(non-ASCII) envelope address — there is no safe ASCII form for a UTF-8 mailbox or domain',
+				'server does not advertise SMTPUTF8 (RFC 6531); refusing to send ' +
+				(hasNonAsciiAddress(options)
+					? 'an internationalized (non-ASCII) envelope address — there is no safe ASCII form for a UTF-8 mailbox or domain'
+					: 'a message header that names an internationalized (non-ASCII) address'),
 			secured: conn.secured,
 			clientRefusal: 'smtputf8-unavailable',
 		});

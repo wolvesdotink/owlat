@@ -22,6 +22,7 @@ import {
 	unansweredAttempt,
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
+import { withAsciiDomains } from '../mailboxAddresses';
 import { transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 import { bytesToBase64 } from '../../bytes';
@@ -83,6 +84,7 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 			};
 		}
 
+		const { from, to, replyTo } = withAsciiDomains(params);
 		const abort = new AbortController();
 		try {
 			const response = await withTimeout(
@@ -94,12 +96,12 @@ export const emailitSendProvider: SendProviderModule<'emailit'> = {
 						...(extras?.idempotencyKey ? { 'Idempotency-Key': extras.idempotencyKey } : {}),
 					},
 					body: JSON.stringify({
-						from: params.from,
-						to: params.to,
+						from,
+						to,
 						subject: params.subject,
 						html: params.html,
 						...(params.text !== undefined ? { text: params.text } : {}),
-						...(params.replyTo ? { reply_to: params.replyTo } : {}),
+						...(replyTo ? { reply_to: replyTo } : {}),
 						...(params.headers && Object.keys(params.headers).length > 0
 							? { headers: params.headers }
 							: {}),

@@ -119,14 +119,33 @@ describe('prepareSubmittedMessage', () => {
 	});
 
 	it.each([
-		['Info <info@müller.example>', 'info@müller.example', 'Info'],
-		['Jörg <info@müller.example>', 'info@müller.example', 'Jörg'],
+		['Info <info@müller.example>', 'info@xn--mller-kva.example', 'Info'],
+		['Jörg <info@müller.example>', 'info@xn--mller-kva.example', 'Jörg'],
 		['Jörg, Info <jörg@example.com>', 'jörg@example.com', 'Jörg, Info'],
 	])('keeps the address of From: %s', (from, address, name) => {
 		const prepared = prepare(HEAD.replace('a@example.com', from) + '\r\n');
 		expect(prepared).toMatchObject({ ok: true, fromAddress: address });
 		const parsed = parseMessage(prepared.ok ? prepared.bytes : '').from;
 		expect(parsed).toMatchObject({ value: [{ name, address }] });
+	});
+
+	it('leaves nothing but a non-ASCII mailbox unencoded in the header', () => {
+		const out = sent(
+			HEAD.replace('b@example.org', 'b@müller.example, Bö <c@bücher.example>') +
+				'Content-Type: application/pdf; name="Jörgs Akte.pdf"; x=1\r\n' +
+				'Content-Disposition: attachment; filename=Übersicht.pdf\r\n' +
+				'Content-Description: Für dich\r\n\r\n%PDF-'
+		);
+		expect(out).not.toMatch(/[\x80-\xff]/);
+		const parsed = parseMessage(out);
+		expect(parsed.to).toMatchObject({
+			value: [
+				{ address: 'b@xn--mller-kva.example' },
+				{ name: 'Bö', address: 'c@xn--bcher-kva.example' },
+			],
+		});
+		expect(out).toContain("name*=UTF-8''J%C3%B6rgs%20Akte.pdf; x=1");
+		expect(out).toContain("filename*=UTF-8''%C3%9Cbersicht.pdf");
 	});
 
 	it('keeps every address of a long list with 8-bit names', () => {

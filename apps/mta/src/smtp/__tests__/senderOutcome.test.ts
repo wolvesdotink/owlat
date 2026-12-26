@@ -45,6 +45,8 @@ const {
 
 import { sendToMx } from '../sender.js';
 import type { MtaConfig } from '../../config.js';
+import { classifyResult } from '../../dispatch/outcome.js';
+import { dispatchOutcomeCause } from '../../intelligence/bounceCause.js';
 import {
 	createConfig,
 	createJob,
@@ -153,7 +155,8 @@ describe('sendToMx outcome classification', () => {
 			})
 		);
 
-		const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
+		const job = createJob({ to: '用户@gmail.com' });
+		const result = await sendToMx(job, config, redis, '10.0.0.1');
 
 		expect(result.success).toBe(false);
 		expect(result.bounceType).toBe('hard');
@@ -163,6 +166,22 @@ describe('sendToMx outcome classification', () => {
 		// along to make dispatch read it as a sender refusal.
 		expect(result.smtpPhase).toBeUndefined();
 		expect(sendEnvelopeMock).toHaveBeenCalledTimes(1);
+
+		// An ASCII recipient is refused only for another address in the message, so
+		// the outcome reads as ours and the recipient is not suppressed.
+		const other = await sendToMx(createJob(), config, redis, '10.0.0.1');
+		const outcome = classifyResult(other);
+		expect(outcome).toMatchObject({ kind: 'hard_bounce', smtpPhase: 'mail' });
+		expect(dispatchOutcomeCause(outcome)).toBe('sender');
+	});
+
+	it('offers a recipient at an internationalized domain in punycode', async () => {
+		const job = createJob({ to: 'info@müller.example' });
+		await sendToMx(job, config, redis, '10.0.0.1');
+		expect(sendEnvelopeMock).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ to: ['info@xn--mller-kva.example'] })
+		);
 	});
 
 	it('returns deferred on 4xx SMTP error', async () => {

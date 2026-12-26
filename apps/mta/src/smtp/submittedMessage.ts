@@ -53,6 +53,9 @@ const WITHHELD_FIELD = /^(?:bcc|resent-bcc|return-path|sender|cfbl-.*|x-owlat-.*
 
 const ADDRESS_FIELD = /^(?:from|to|cc|reply-to|disposition-notification-to|resent-.*)$/;
 
+/** Fields whose parameters may hold a file name. */
+const PARAMETER_FIELD = /^content-(?:type|disposition)$/;
+
 const NON_ASCII = /[\x80-\xff]/;
 const BASE64 = /^\s*base64/i;
 const QUOTED_PRINTABLE = /^\s*quoted-printable/i;
@@ -141,13 +144,12 @@ function outgoingField(field: string): { name: string; value: string; line: stri
 	const name = label.toLowerCase();
 	if (WITHHELD_FIELD.test(name)) return [];
 	const value = name === 'from' ? withQuotedName(original) : original;
-	// A parameter of a Content-* field cannot be an encoded word.
-	if (!NON_ASCII.test(value) || name.startsWith('content-')) {
-		return [{ name, value, line: `${label}:${value}` }];
-	}
+	if (!NON_ASCII.test(value)) return [{ name, value, line: `${label}:${value}` }];
 	const encoded = ADDRESS_FIELD.test(name)
 		? encodeNames(value)
-		: ` ${encodeHeaderValue(decodeRawHeaderValue(value), label.length + 2)}`;
+		: PARAMETER_FIELD.test(name)
+			? encodeParameters(value)
+			: ` ${encodeHeaderValue(decodeRawHeaderValue(value), label.length + 2)}`;
 	return [{ name, value, line: `${label}:${encoded}` }];
 }
 
@@ -170,16 +172,48 @@ function withQuotedName(value: string): string {
 }
 
 /**
- * An address field with its 8-bit names and comments as encoded words. They are
- * replaced in place, so a list of any length keeps every address. An address
- * itself has no encoded form and stays.
+ * A Content-Type or Content-Disposition with its 8-bit parameters in the RFC 2231
+ * form, since a parameter cannot be an encoded word.
+ */
+function encodeParameters(value: string): string {
+	return value
+		.replace(
+			/([^\s;="*]+)=("(?:[^"\\]|\\[^])*"|[^\s;"]+)/g,
+			(parameter: string, attribute: string, quoted: string) => {
+				if (!NON_ASCII.test(quoted)) return parameter;
+				const text = quoted.replace(/^"|"$/g, '').replace(/\\([^])/g, '$1');
+				return `${attribute}*=UTF-8''${percentEncode(Buffer.from(headerBytesToText(text)))}`;
+			}
+		)
+		.replace(/[\x80-\xff]/g, (byte) => percentEncode(Buffer.from(byte, 'latin1')));
+}
+
+function percentEncode(bytes: Buffer): string {
+	return bytes
+		.toString('latin1')
+		.replace(
+			/[^A-Za-z0-9._-]/g,
+			(byte) => `%${byte.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
+		);
+}
+
+/**
+ * An address field with its 8-bit names and comments as encoded words and its
+ * domains in punycode. They are replaced in place, so a list of any length keeps
+ * every address. The part before the @ has no encoded form and stays: only a
+ * server with SMTPUTF8 is given such a message.
  */
 function encodeNames(value: string): string {
 	return value.replace(
 		/(?:"(?:[^"\\]|\\[^])*(?:"|\\?$)|[^<>(),;:"@])+/g,
 		(phrase: string, offset: number) => {
-			const isAddress = value[offset - 1] === '@' || value[offset + phrase.length] === '@';
-			if (isAddress || !NON_ASCII.test(phrase)) return phrase;
+			if (!NON_ASCII.test(phrase) || value[offset + phrase.length] === '@') return phrase;
+			if (value[offset - 1] === '@') {
+				return phrase.replace(
+					/[^\s]+/,
+					(domain) => domainToASCII(headerBytesToText(domain)) || domain
+				);
+			}
 			const text = phrase.replace(/"((?:[^"\\]|\\[^])*)(?:"|\\?$)/g, (_quoted, inner: string) =>
 				inner.replace(/\\([^])/g, '$1')
 			);

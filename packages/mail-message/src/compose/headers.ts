@@ -102,12 +102,15 @@ function foldTokens(
  * cross the cap. A single token longer than the cap (a pathological msg-id) is
  * emitted as-is — there is no interior FWS to fold on, exactly as for a
  * whitespace-free ASCII subject.
+ *
+ * An id with a non-ASCII character (some senders write one) is left out: it has
+ * no encoded form, and one raw byte would tie the whole reply to SMTPUTF8.
  */
 export function foldMsgIdList(value: string, prefixOctets: number): string {
 	const tokens = escapeHeader(value)
 		.trim()
 		.split(/\s+/)
-		.filter((t) => t.length > 0);
+		.filter((t) => t.length > 0 && !NON_ASCII.test(t));
 	return foldTokens(tokens, ' ', prefixOctets, MAX_HEADER_LINE_OCTETS);
 }
 
@@ -204,6 +207,77 @@ export function encodeWords(text: string): string[] {
 	return words;
 }
 
+/** Extract the bare `addr-spec` (`m@x.test`) from an `addr-spec` or `name-addr` string. */
+export function addrSpec(addr: string): string {
+	const s = escapeHeader(addr).trim();
+	const lt = s.lastIndexOf('<');
+	const gt = s.lastIndexOf('>');
+	if (lt >= 0 && gt > lt) return s.slice(lt + 1, gt).trim();
+	return s;
+}
+
+// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
+const NON_ASCII = /[^\x00-\x7F]/;
+
+/**
+ * IDNA ToASCII (U-label → A-label / punycode) using the global WHATWG `URL`
+ * class — no `node:url` import, so mail-message keeps its pure import contract
+ * (node:crypto + @owlat/mail-canon only, pinned by
+ * scripts/check-cross-package-imports.sh). The `URL` constructor runs the same UAX-46 ToASCII the browser does and exposes
+ * the A-label form on `.hostname`. It THROWS on an undecodable label where
+ * `url.domainToASCII` returns `''`; we map both to the empty string so the
+ * caller's undecodable-label fallback semantics are identical (pinned by test).
+ */
+function idnToAscii(domain: string): string {
+	try {
+		return new URL(`http://${domain}`).hostname;
+	} catch {
+		return '';
+	}
+}
+
+/**
+ * IDN-normalize the DOMAIN of an `addr-spec` / `name-addr` to IDNA A-labels
+ * (punycode), preserving the display name and local-part exactly. A non-ASCII
+ * domain has a lossless ASCII downgrade (RFC 5890 U-label → A-label), so it never
+ * requires SMTPUTF8: `user@例え.test` becomes `user@xn--r8jz45g.test`
+ * (envelope domains are IDN-punycoded at composition), which also lets DNS MX
+ * resolution find it (RFC 6531 §3.7.1 needs A-labels). A non-ASCII LOCAL-PART is
+ * left untouched: no ASCII form exists for it, so it can only ride SMTPUTF8/EAI.
+ */
+export function idnNormalizeAddress(addr: string): string {
+	const lt = addr.lastIndexOf('<');
+	const gt = addr.lastIndexOf('>');
+	const hasAngle = lt >= 0 && gt > lt;
+	const spec = hasAngle ? addr.slice(lt + 1, gt) : addr;
+	const at = spec.lastIndexOf('@');
+	if (at < 0) return addr;
+	const local = spec.slice(0, at);
+	const domain = spec.slice(at + 1).trim();
+	if (!NON_ASCII.test(domain)) return addr; // already all-ASCII — nothing to normalize
+	const ascii = idnToAscii(domain);
+	if (ascii === '') return addr; // undecodable label — leave as-is (validation rejects it upstream)
+	const newSpec = `${local}@${ascii}`;
+	return hasAngle ? `${addr.slice(0, lt + 1)}${newSpec}${addr.slice(gt)}` : newSpec;
+}
+
+/**
+ * Does any addr-spec carry a non-ASCII LOCAL-PART? Such a local-part has no RFC
+ * 2047 / punycode fallback the composer can apply itself, so the message MUST ride
+ * as SMTPUTF8 / EAI (native UTF-8 headers). Domains are IDN-punycoded before this
+ * check (`idnNormalizeAddress`), so a domain-only-IDN address is all-ASCII here and
+ * does NOT trip EAI. A message whose only non-ASCII text is a display name or
+ * subject does NOT trip this either — those round-trip losslessly through RFC 2047
+ * encoded-words, so the encoded-word output is preserved and the golden corpus
+ * is unchanged. Callers pass the already-domain-normalized address list.
+ */
+export function messageRequiresEai(addresses: string[]): boolean {
+	for (const addr of addresses) {
+		if (NON_ASCII.test(addrSpec(addr))) return true;
+	}
+	return false;
+}
+
 /**
  * Encode an address-list header value (From / To / Cc) per RFC 5322 §3.4.
  *
@@ -259,13 +333,13 @@ function encodeSingleAddress(addr: string, eai: boolean): string {
 const PHRASE_SPECIALS = /[()<>[\]:;@\\,."]/;
 
 /**
- * Emit a native-UTF-8 (EAI) display-name phrase (RFC 6532 permits UTF-8 in a
- * header phrase). If it already carries surrounding DQUOTEs it is returned as the
- * composer wrote it; if it contains RFC 5322 `specials` it is wrapped in a
- * quoted-string with `"`/`\` backslash-escaped so the recovered structure matches
- * the input; otherwise the bare atom-run is returned verbatim.
+ * Emit a display-name phrase as it is written: ASCII, or native UTF-8 in an EAI
+ * message (RFC 6532). If it already carries surrounding DQUOTEs it is returned as
+ * the composer wrote it; if it contains RFC 5322 `specials` it is wrapped in a
+ * quoted-string with `"`/`\` backslash-escaped, because an unquoted `Acme, Inc.`
+ * reads as two mailboxes; otherwise the bare atom-run is returned verbatim.
  */
-function eaiPhrase(phrase: string): string {
+function quotedPhrase(phrase: string): string {
 	if (phrase.length >= 2 && phrase.startsWith('"') && phrase.endsWith('"')) {
 		return phrase;
 	}
@@ -279,19 +353,11 @@ function encodePhrase(phrase: string, reservedOctets: number, eai: boolean): str
 	if (phrase.length === 0) return '';
 	// eslint-disable-next-line no-control-regex -- the ASCII range starts at NUL
 	const isAscii = /^[\x00-\x7F]*$/.test(phrase);
-	if (isAscii && phrase.length + reservedOctets <= MAX_HEADER_LINE_OCTETS) {
-		// Short ASCII phrase: keep readable. (Surrounding quotes, if any, are
-		// preserved as the composer wrote them.)
-		return phrase;
-	}
-	if (eai && !isAscii) {
-		// SMTPUTF8 / EAI: keep the non-ASCII phrase as native UTF-8 rather than an
-		// RFC 2047 encoded-word, as long as the rendered address stays under the
-		// 998-octet hard cap. Measure the QUOTED output — eaiPhrase may add 2 DQUOTE
-		// octets plus one backslash per escaped `"`/`\`, so a near-cap phrase with
-		// specials can exceed the cap after quoting; if it would, fall through to the
-		// encoded-word path (which folds on CRLF + SP).
-		const rendered = eaiPhrase(phrase);
+	if (isAscii || eai) {
+		// Keep it readable: ASCII, or native UTF-8 in an SMTPUTF8 message. Measure the
+		// QUOTED output, which may add 2 DQUOTE octets plus one backslash per escaped
+		// `"`/`\`; past the 998-octet hard cap the encoded-word path below folds it.
+		const rendered = quotedPhrase(phrase);
 		if (Buffer.byteLength(rendered, 'utf-8') + reservedOctets <= MAX_HEADER_LINE_OCTETS) {
 			return rendered;
 		}

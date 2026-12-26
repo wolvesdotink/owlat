@@ -26,6 +26,10 @@ import { isSmtpError } from '../src/errors';
 
 const MESSAGE = ['From: sender@example.com', 'To: rcpt@example.net', '', 'body'].join('\r\n');
 
+const UTF8_HEADER_MESSAGE = Buffer.from(
+	'From: sender@example.com\r\nTo: rcpt@example.net, 用户@example.org\r\n\r\nbody'
+);
+
 interface PeerOptions {
 	/** EHLO response — advertise SMTPUTF8 here to enable the client's tagging path. */
 	ehloReply: string;
@@ -183,6 +187,19 @@ describe('SMTPUTF8 tagging when advertised', () => {
 		expect(/RCPT TO:[^\r\n]*SMTPUTF8/i.test(wire)).toBe(false);
 	});
 
+	it('tags an all-ASCII envelope whose message header is UTF-8', async () => {
+		// The copy for an ASCII recipient still names the internationalized one in To.
+		const peer = await startPeer({ ehloReply: SMTPUTF8_EHLO });
+		const conn = await connectPlain(peer.port);
+		await sendEnvelope(conn, {
+			from: 'sender@example.com',
+			to: ['rcpt@example.net'],
+			data: UTF8_HEADER_MESSAGE,
+		});
+		conn.close();
+		expect(received(peer.chunks)).toMatch(/MAIL FROM:<sender@example.com>[^\r\n]* SMTPUTF8\r\n/);
+	});
+
 	it('does NOT tag an all-ASCII envelope even when SMTPUTF8 is advertised', async () => {
 		const peer = await startPeer({ ehloReply: SMTPUTF8_EHLO });
 		const conn = await connectPlain(peer.port);
@@ -258,6 +275,36 @@ describe('fail-closed when SMTPUTF8 is NOT advertised', () => {
 		const wire = received(peer.chunks);
 		expect(wire).not.toContain('MAIL FROM');
 		expect(wire).not.toContain('münchen');
+	});
+
+	it('refuses a UTF-8 message header before any byte reaches the wire', async () => {
+		const peer = await startPeer({ ehloReply: NO_SMTPUTF8_EHLO });
+		const conn = await connectPlain(peer.port);
+		const sending = sendEnvelope(conn, {
+			from: 'sender@example.com',
+			to: ['rcpt@example.net'],
+			data: UTF8_HEADER_MESSAGE,
+		});
+		await expect(sending).rejects.toMatchObject({
+			phase: 'mail',
+			clientRefusal: 'smtputf8-unavailable',
+			message: expect.stringContaining('message header'),
+		});
+		conn.close();
+		expect(received(peer.chunks)).not.toContain('MAIL FROM');
+	});
+
+	it('still delivers UTF-8 that is only in the body', async () => {
+		const peer = await startPeer({ ehloReply: NO_SMTPUTF8_EHLO });
+		const conn = await connectPlain(peer.port);
+		const result = await sendEnvelope(conn, {
+			from: 'sender@example.com',
+			to: ['rcpt@example.net'],
+			data: `${MESSAGE} Grüße`,
+		});
+		conn.close();
+		expect(result.response.code).toBe(250);
+		expect(received(peer.chunks)).not.toContain('SMTPUTF8');
 	});
 
 	it('still delivers a punycode (xn--) ASCII-domain envelope against a non-SMTPUTF8 server', async () => {

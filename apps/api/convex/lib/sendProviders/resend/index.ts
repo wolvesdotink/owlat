@@ -27,6 +27,7 @@ import {
 } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { bytesToBase64 } from '../../bytes';
+import { refuseNonAsciiMailbox, withAsciiDomains } from '../mailboxAddresses';
 import { transportEnvRequired } from '../transportEnv';
 import type { SendTransportRecord } from '../transports';
 const RESEND_TIMEOUT_MS = 30_000;
@@ -86,19 +87,23 @@ export const resendSendProvider: SendProviderModule<'resend'> = {
 			};
 		}
 
+		const refused = refuseNonAsciiMailbox('Resend', params);
+		if (refused) return refused;
+		const { from, to, replyTo } = withAsciiDomains(params);
+
 		try {
 			const result = await withTimeout(
 				client.emails.send(
 					{
-						to: params.to,
-						from: params.from,
+						to,
+						from,
 						subject: params.subject,
 						html: params.html,
 						// The author's plain-text version (or a strip of the UNTRACKED
 						// html). Without it Resend derives its own text part from the
 						// tracked html, redirect links included.
 						text: params.text,
-						replyTo: params.replyTo,
+						replyTo,
 						headers:
 							params.headers && Object.keys(params.headers).length > 0 ? params.headers : undefined,
 						attachments: params.attachments?.map((a) => ({
