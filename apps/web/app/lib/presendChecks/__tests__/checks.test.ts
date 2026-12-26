@@ -613,6 +613,17 @@ describe('contrast', () => {
 		expect(dark.items[0]).toMatchObject({ label: '#333333 / #121212' });
 		expect(dark.items[0]!.blockId).toBeUndefined();
 	});
+
+	it('leaves dark mode out for HTML rendered light only, whatever the brand kit says now', () => {
+		const blocks = [text('t1', `<p>Hi</p>${ADDRESS}`)];
+		const ids = (rendered: boolean, brandKit: boolean) => {
+			const theme = { ...DEFAULT_EMAIL_THEME, lightOnly: brandKit };
+			const html = renderEmailHtml(blocks, { theme, lightOnly: rendered });
+			return run(html, { blocks, theme }).map((check) => check.id);
+		};
+		expect(ids(true, false)).not.toContain('contrastDark');
+		expect(ids(false, true)).toContain('contrastDark');
+	});
 });
 
 describe('content screening', () => {

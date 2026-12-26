@@ -15,7 +15,6 @@ import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import type { EditorBlock } from '@owlat/shared';
 import { buildPresendChecks, scanForPresend, summarizePresend } from '~/lib/presendChecks/checks';
 import type { PresendRemote } from '~/lib/presendChecks/remote';
-import { emailThemeWithChoice } from './useEmailTheme';
 import type { PresendCheck } from '~/lib/presendChecks/types';
 
 export interface PresendSource {
@@ -25,8 +24,6 @@ export interface PresendSource {
 	/** The From address the send would use, for the content screening. */
 	fromEmail?: string;
 	blockedReason?: string | null;
-	/** The email's own choice between light only and dark styles; unset follows the brand kit. */
-	lightOnly?: boolean | null;
 }
 
 /**
@@ -137,10 +134,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 			{
 				blocks: current.blocks,
 				subject: current.subject,
-				theme: {
-					...DEFAULT_EMAIL_THEME,
-					...emailThemeWithChoice(emailTheme.value, current.lightOnly),
-				},
+				theme: { ...DEFAULT_EMAIL_THEME, ...emailTheme.value },
 				...(senderAddress.value ? { senderAddress: senderAddress.value } : {}),
 				...(current.blockedReason !== undefined ? { blockedReason: current.blockedReason } : {}),
 				remote: remote.value,

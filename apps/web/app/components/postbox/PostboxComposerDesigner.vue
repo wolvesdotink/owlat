@@ -45,10 +45,13 @@ const { showMediaPicker, onMediaPickerSelect } = provideEmailEditorHandlers({
 			: undefined,
 });
 
-const config: EmailBuilderConfig = {
+const { emailTheme } = useEmailTheme();
+const config = computed<EmailBuilderConfig>(() => ({
 	mode: 'compose',
 	assetBaseUrl: currentConversationLinkOrigin() ?? undefined,
-};
+	// The one brand kit value a design is sent with; the rest is the default theme.
+	theme: { lightOnly: emailTheme.value.lightOnly === true },
+}));
 
 const builder = ref<InstanceType<typeof EmailBuilder> | null>(null);
 

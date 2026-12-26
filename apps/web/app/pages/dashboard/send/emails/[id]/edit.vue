@@ -195,7 +195,6 @@ function checkEmail() {
 		}),
 		blocks: snapshot,
 		subject: subject.value,
-		lightOnly: template.value?.lightOnly,
 	};
 	isPresendOpen.value = true;
 	void runPresendChecks();
