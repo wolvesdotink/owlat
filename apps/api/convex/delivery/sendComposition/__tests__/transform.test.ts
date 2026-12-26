@@ -4,6 +4,8 @@ import { getContrastRatio, renderEmailHtml } from '@owlat/email-renderer';
 import { getPreheaderHtml } from '@owlat/email-renderer/preheader';
 import { transformHtml, type TransformConfig } from '../transform';
 import { footerText } from '../footer';
+import { personalize } from '../personalization';
+import { decodeTrackedTarget } from '../trackingUrl';
 
 // transformHtml now HMAC-signs tracked links with UNSUBSCRIBE_SECRET (binding
 // the redirect target to its emailSendId to defeat open redirects). Provide a
@@ -297,8 +299,168 @@ describe('transformHtml — link tracking', () => {
 	});
 });
 
+describe('transformHtml — links only Outlook on Windows shows', () => {
+	const tracked: TransformConfig = {
+		trackedLinkBase: { siteUrl: 'https://track.example.com', emailSendId: 'send123' },
+	};
+	const TARGET = `https://example.com/buy?a=1&b=2&name={{firstName}}`;
+	const button = (url: string) => ({
+		id: 'b1',
+		type: 'button',
+		content: { text: 'Buy', url, borderRadius: 8, buttonWidth: '200px', align: 'center' },
+	});
+	const video = (videoUrl: string) => ({
+		id: 'v1',
+		type: 'video',
+		content: { videoUrl, thumbnailUrl: 'https://example.com/a.png', alt: 'Tour' },
+	});
+	const rendered = (...blocks: object[]) =>
+		personalize(
+			renderEmailHtml(blocks as never),
+			{ firstName: `Tom & "Jo" -->` },
+			{ escape: 'html' }
+		);
+	const hrefsOf = (html: string, tag: string) =>
+		[...html.matchAll(new RegExp(`<${tag}\\b[^>]*? href="([^"]*)"`, 'g'))].map((m) => m[1]!);
+	/** What differs from `before` once every link is taken out. */
+	const withoutHrefs = (html: string) => html.replace(/ href="[^"]*"/g, '');
+
+	it.each([
+		['button', 'v:roundrect', button(TARGET)],
+		['video thumbnail', 'v:group', video(TARGET)],
+	])('counts a click on the %s as the same link as elsewhere', (_name, shape, block) => {
+		const source = rendered(block);
+		const result = transformHtml(source, tracked);
+
+		const [drawn] = hrefsOf(result, shape);
+		const [anchor] = hrefsOf(result, 'a');
+		expect(drawn).toMatch(/^https:\/\/track\.example\.com\/t\/c\/send123\/[^/]+\/[^/]+$/);
+		expect(drawn).toBe(anchor);
+		expect(decodeTrackedTarget(drawn!.split('/')[6]!)).toBe(
+			'https://example.com/buy?a=1&b=2&name=Tom%20%26%20%22Jo%22%20--%3E'
+		);
+		expect(withoutHrefs(result)).toBe(withoutHrefs(transformHtml(source, {})));
+	});
+
+	it.each([
+		'mailto:hi@example.com',
+		'tel:+4912345',
+		'#offers',
+		'https://track.example.com/t/c/other/abc/def',
+	])('leaves %s as it is', (url) => {
+		const comment = `<!--[if mso]><v:roundrect href="${url}" arcsize="10%"><![endif]-->`;
+		expect(transformHtml(`<body>${comment}</body>`, tracked)).toContain(comment);
+	});
+
+	it('leaves the instance’s own unsubscribe link alone', () => {
+		const siteUrl = process.env['SITE_URL'];
+		process.env['SITE_URL'] = 'https://app.example';
+		try {
+			const result = transformHtml(
+				rendered(button('https://app.example/unsubscribe?token=a')),
+				tracked
+			);
+			expect(hrefsOf(result, 'v:roundrect')).toEqual(['https://app.example/unsubscribe?token=a']);
+		} finally {
+			if (siteUrl === undefined) delete process.env['SITE_URL'];
+			else process.env['SITE_URL'] = siteUrl;
+		}
+	});
+
+	it.each([
+		['on', tracked],
+		['off', {}],
+	])('honours and removes the no-track marker with tracking %s', (_name, config) => {
+		const result = transformHtml(
+			'<body><!--[if mso]><v:rect data-no-track href="https://example.com/a"></v:rect><![endif]--></body>',
+			config
+		);
+		expect(hrefsOf(result, 'v:rect')).toEqual(['https://example.com/a']);
+		expect(result).not.toContain('data-no-track');
+	});
+
+	it('keeps the comments byte for byte with tracking off', () => {
+		const source = rendered(button(TARGET), video(TARGET));
+		const comments = (html: string) => html.match(/<!--[\s\S]*?-->/g);
+		expect(comments(transformHtml(source, {}))).toEqual(comments(source));
+	});
+
+	it('rewrites links and nothing else, whatever surrounds them', () => {
+		const wrap = (inner: string) => `<body>${inner}</body>`;
+		const plain =
+			'<!-- <a href="https://example.com/a">note</a> -->' +
+			'<!--[if mso]><style>a[href="https://example.com/a"]{color:red}</style>' +
+			'<link href="https://example.com/a.css"><v:rect alt="\u{1F600} href=&quot;x&quot;"/><![endif]-->';
+		const result = transformHtml(
+			wrap(
+				`${plain}<!--[if (gte mso 9)|(IE)]><tr><td>\u{1F600}<A HREF=https://example.com/a?x=1&amp;y=--&gt;>go<V:RECT title='a>b' href='https://example.com/b'/></td></tr><![endif]-->`
+			),
+			tracked
+		);
+		expect(result).toContain(plain);
+		const targets = [...result.matchAll(/\/t\/c\/send123\/([^/"]+)\//g)].map((m) =>
+			decodeTrackedTarget(m[1]!)
+		);
+		expect(targets).toEqual(['https://example.com/a?x=1&y=-->', 'https://example.com/b']);
+		expect(result).toMatch(
+			/<tr><td>\u{1F600}<A href="[^"]+">go<V:RECT title='a>b' href="[^"]+"\/><\/td><\/tr><!\[endif\]-->/u
+		);
+	});
+
+	it('keeps an address that would end the comment inside it', () => {
+		const result = transformHtml(
+			'<body><!--[if mso]><v:rect href="https://example.com/a"></v:rect><![endif]--></body>',
+			{ trackedLinkBase: { siteUrl: 'https://t.example/"--><b>', emailSendId: 'send123' } }
+		);
+		expect(result).toContain('href="https://t.example/&quot;--&gt;&lt;b&gt;/t/c/send123/');
+		expect(result.match(/-->/g)).toHaveLength(1);
+	});
+});
+
 describe('transformHtml — tracking pixel', () => {
-	it('injects 1x1 pixel at end of body', () => {
+	const PIXEL_URL = 'https://example.com/t/o/send123';
+	const OUTLOOK_ONLY = /<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g;
+	const REST_ONLY = /<!--\[if !mso\]><!-->[\s\S]*?<!--<!\[endif\]-->/g;
+
+	it('gives every client exactly one picture, displayed and without a text', () => {
+		const result = transformHtml('<body><p>Hello</p></body>', { trackingPixelUrl: PIXEL_URL });
+
+		for (const seen of [result.replace(OUTLOOK_ONLY, ''), result.replace(REST_ONLY, '')]) {
+			const pictures = seen.match(/<img[^>]*>/g)!;
+			expect(pictures).toHaveLength(1);
+			expect(pictures[0]).toContain(`src="${PIXEL_URL}" width="1" height="1" alt=""`);
+			expect(seen).not.toMatch(/display:\s*none|visibility|opacity|overflow|mso-hide/);
+		}
+	});
+
+	it('loads before the content, so a clipped message still loads it', () => {
+		const result = transformHtml(`<body>${getPreheaderHtml('Spring sale')}<p>Hello</p></body>`, {
+			trackingPixelUrl: PIXEL_URL,
+			viewInBrowserUrl: 'https://app.example/archive?token=a',
+		});
+		const pixel = result.indexOf(PIXEL_URL);
+		// An inbox builds its preview from the hidden line at the very top.
+		expect(result.indexOf('Spring sale')).toBeLessThan(pixel);
+		expect(pixel).toBeLessThan(result.indexOf('View in browser'));
+	});
+
+	it('comes last in Outlook, which starts a paragraph for it', () => {
+		const result = transformHtml('<body><p>Hello</p></body>', {
+			trackingPixelUrl: PIXEL_URL,
+			unsubscribeUrl: 'https://app.example/unsubscribe?token=t',
+			preferenceUrl: 'https://app.example/preferences?token=p',
+		});
+		expect(result).toMatch(
+			/<!--\[if mso\]><p style="margin:0;font-size:1px;line-height:1px;mso-line-height-rule:exactly"><img [^>]*><\/p><!\[endif\]--><\/body>/
+		);
+	});
+
+	it('escapes its address for the attribute', () => {
+		const result = transformHtml('<body></body>', { trackingPixelUrl: 'https://e.example/"-->' });
+		expect(result.match(/src="https:\/\/e\.example\/&quot;--&gt;"/g)).toHaveLength(2);
+	});
+
+	it('injects a 1x1 pixel into the body', () => {
 		const html = '<body><p>Hello</p></body>';
 		const config: TransformConfig = {
 			trackingPixelUrl: 'https://example.com/pixel.png',
@@ -309,7 +471,6 @@ describe('transformHtml — tracking pixel', () => {
 		expect(result).toContain('<img src="https://example.com/pixel.png"');
 		expect(result).toContain('width="1"');
 		expect(result).toContain('height="1"');
-		expect(result).toContain('display:none');
 
 		// Pixel should be before closing body tag
 		const bodyEndIndex = result.indexOf('</body>');
@@ -337,19 +498,6 @@ describe('transformHtml — tracking pixel', () => {
 		const result = transformHtml(html, config);
 
 		expect(result).not.toContain('<img');
-	});
-
-	it('injects pixel with correct attributes', () => {
-		const html = '<body><p>Hello</p></body>';
-		const config: TransformConfig = {
-			trackingPixelUrl: 'https://example.com/t/o/send123',
-		};
-
-		const result = transformHtml(html, config);
-
-		expect(result).toMatch(
-			/<img src="https:\/\/example\.com\/t\/o\/send123" width="1" height="1" alt="" style="[^"]*display:none[^"]*"/
-		);
 	});
 });
 
@@ -458,9 +606,9 @@ describe('transformHtml — combined transformations', () => {
 
 		const result = transformHtml(html, config);
 
-		// Footer should appear before pixel (footer added first, pixel added last)
+		// Outlook's own pixel comes after the footer
 		const footerIndex = result.indexOf('Manage Preferences');
-		const pixelIndex = result.indexOf('<img src="https://convex.site/t/o/send123"');
+		const pixelIndex = result.lastIndexOf('<img src="https://convex.site/t/o/send123"');
 		expect(footerIndex).toBeLessThan(pixelIndex);
 
 		// Both should be inside body tag
