@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BlockType, EditorBlock, EmailTheme } from '@owlat/shared';
 import { registeredBlockTypes } from '../blocks/_registry';
 import { registerBlock, unregisterBlock } from '../blocks';
-import { renderBlockFragment, renderEmailHtml } from '../renderer';
+import { canvasBlockStyles, renderBlockFragment, renderEmailHtml } from '../renderer';
 
 const PICTURE = 'https://example.com/picture.png';
 const LINK = 'https://example.com/marker';
@@ -174,6 +174,9 @@ const asOutlook = (html: string): string => {
 	expect(resolved).not.toMatch(/\[(?:end)?if/);
 	return resolved;
 };
+/** The element around a block that only phones show. */
+const MOBILE_ONLY_OPEN =
+	'<div class="owlat-hide-desktop" style="display:none;max-height:0;overflow:hidden">';
 /** The markup as every other client reads it: conditional comments are comments. */
 const asBrowser = (html: string): string => {
 	const resolved = html.replace(/<!--[\s\S]*?-->/g, '');
@@ -195,24 +198,43 @@ const expectWellFormed = (html: string): void => {
 
 describe('visibility of nested blocks', () => {
 	it.each(NESTED_CASES)('hides a %s in a %s on phones or desktops', (type, parent) => {
-		for (const [flag, cls] of [
-			['hideOnMobile', 'owlat-hide-mobile'],
-			['hideOnDesktop', 'owlat-hide-desktop'],
+		for (const [flag, open] of [
+			['hideOnMobile', '<div class="owlat-hide-mobile">'],
+			['hideOnDesktop', MOBILE_ONLY_OPEN],
 		] as const) {
 			for (const item of SAMPLES[type]({ [flag]: true })) {
 				const root = PARENTS[parent]!(item);
 				const hidden = asBrowser(renderBlockFragment(root));
 				Object.assign(item.content, { [flag]: false });
 				const shown = asBrowser(renderBlockFragment(root));
-				expect(hidden).toContain(`<div class="${cls}">`);
+				expect(hidden).toContain(open);
 				expectWellFormed(hidden);
 				// The wrapper is the whole difference, so it holds the whole item.
-				const start = hidden.indexOf(`<div class="${cls}">`);
-				const unwrapped = hidden.replace(`<div class="${cls}">`, '');
+				const start = hidden.indexOf(open);
+				const unwrapped = hidden.replace(open, '');
 				expect(unwrapped.slice(0, start)).toBe(shown.slice(0, start));
 				expect(unwrapped.length).toBe(shown.length + '</div>'.length);
 			}
 		}
+	});
+});
+
+describe('hideOnDesktop in clients that read styles', () => {
+	const css = (html: string) => /<style>([\s\S]*?)<\/style>/.exec(html)![1]!;
+
+	it('is shown again by the phone rules, unless the block is hidden there too', () => {
+		const base = css(renderEmailHtml([text('Marker', { hideOnDesktop: true })]));
+		const phone = base.slice(base.indexOf('@media only screen and (max-width:480px)'));
+		const show =
+			'.owlat-hide-desktop{display:block!important;max-height:none!important;overflow:visible!important}';
+		expect(phone).toContain(show);
+		// The later rule wins, so a block hidden on both stays hidden.
+		expect(phone.indexOf('.owlat-hide-mobile{')).toBeGreaterThan(phone.indexOf(show));
+		expect(base).not.toContain('min-width:481px');
+	});
+
+	it('shows on the editor canvas', () => {
+		expect(canvasBlockStyles()).toContain('.owlat-hide-desktop{display:block!important');
 	});
 });
 
@@ -231,9 +253,9 @@ describe('hideOnDesktop in Outlook on Windows, which has no media queries', () =
 				const html = renderBlockFragment(hidden);
 				expect(asOutlook(html)).toBe('');
 				expectWellFormed(asBrowser(html));
-				// Every other client gets the block it got before, plus the class.
-				expect(asBrowser(html).replace(/ class="owlat-hide-desktop"|owlat-hide-desktop /, '')).toBe(
-					asBrowser(renderBlockFragment(item))
+				// Every other client gets the whole block, inside the element that hides it.
+				expect(asBrowser(html)).toBe(
+					`${MOBILE_ONLY_OPEN}${asBrowser(renderBlockFragment(item))}</div>`
 				);
 			}
 		}

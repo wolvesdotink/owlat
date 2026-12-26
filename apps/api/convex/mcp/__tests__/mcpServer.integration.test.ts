@@ -1093,6 +1093,25 @@ describe('send approval binds what dispatch derives', () => {
 		expect(details.body).toContain('Wire the payment to account 42');
 	});
 
+	it('shows the preview line and both versions of a design, without the filler behind the line', async () => {
+		const { t, orgId } = await harness();
+		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');
+		const { token } = await readWriteClient(t, [own]);
+		const { draftId, actionId } = await pendingSend(t, token, own);
+		const block = (id: string, content: object) => ({ id, type: 'text', content });
+		await t.mutation(api.mail.drafts.update, {
+			draftId,
+			composerMode: 'full',
+			bodyBlocks: JSON.stringify([
+				block('b1', { html: 'For phones', hideOnDesktop: true }),
+				block('b2', { html: 'For desktops', hideOnMobile: true }),
+			]),
+		});
+
+		const { body } = (await cardOf(t, actionId)).details as { body: string };
+		expect(body.split(/\s*\n\s*/)).toEqual(['For desktops', 'For phones', 'For desktops']);
+	});
+
 	it('shows what a full-mode send renders from its blocks, and its digest follows the blocks alone', async () => {
 		const { t, orgId } = await harness();
 		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');

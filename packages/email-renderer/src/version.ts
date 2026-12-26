@@ -109,5 +109,8 @@
  *      list the light picture's files, and is left out of Outlook on Windows,
  *      which draws hidden images. One without a usable address is left out
  *      everywhere.
+ *   25  A block hidden on desktop is hidden inline and shown by a phone media
+ *      query, so a client without media queries shows the desktop version
+ *      alone. The text part leaves such a block out.
  */
-export const EMAIL_RENDERER_VERSION = 24;
+export const EMAIL_RENDERER_VERSION = 25;

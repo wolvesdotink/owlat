@@ -18,8 +18,12 @@ import './blocks/_builtin-modules';
  *
  * Composite blocks recurse through `walk: renderBlockPlainText` in their
  * args, so the entire plaintext output is a single tree walk.
+ *
+ * A text part has no screen width, so it follows the desktop version, as
+ * clients without media queries do: a Block only phones show is left out.
  */
 const renderBlockPlainText = (block: EditorBlock): string => {
+	if ((block.content as CommonBlockProperties).hideOnDesktop) return '';
 	const mod = moduleFor(block.type);
 	return (
 		mod?.plaintext?.({

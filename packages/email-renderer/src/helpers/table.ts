@@ -11,7 +11,8 @@ import {
 } from './padding';
 import { getLayoutPadding, sectionWidth } from './contentWidth';
 import { gradientFallback, gradientToCss } from './gradient';
-import { centredBox } from '../outlook';
+import { centredBox, omitFromOutlook } from '../outlook';
+import { MOBILE_ONLY_OPEN } from '../preheader';
 import { escapeAttr, escapeCss } from '../sanitize';
 
 // Re-exported from @owlat/shared so existing renderer call sites keep importing
@@ -26,29 +27,37 @@ export { getColumnWidths };
  */
 export const OWN_BACKGROUND_CLASS = 'owlat-own-bg';
 
-const getVisibilityClasses = (content: EditorBlock['content']): string[] => {
-	const { hideOnMobile, hideOnDesktop } = content as CommonBlockProperties;
-	return [
-		...(hideOnMobile ? ['owlat-hide-mobile'] : []),
-		...(hideOnDesktop ? ['owlat-hide-desktop'] : []),
-	];
-};
+const HIDE_ON_MOBILE_CLASS = 'owlat-hide-mobile';
+
+const hidesOnMobile = (content: EditorBlock['content']): boolean =>
+	!!(content as CommonBlockProperties).hideOnMobile;
 
 /**
- * A nested item in the element that hides it on one kind of screen. Items draw
- * their own shells, so the element goes around whatever the item drew.
+ * A nested item in the element that hides it on phones. Items draw their own
+ * shells, so the element goes around whatever the item drew.
  */
-export const wrapNestedVisibility = (content: EditorBlock['content'], html: string): string => {
-	const classes = getVisibilityClasses(content);
-	return html && classes.length > 0 ? `<div class="${classes.join(' ')}">${html}</div>` : html;
-};
+export const wrapNestedVisibility = (content: EditorBlock['content'], html: string): string =>
+	html && hidesOnMobile(content) ? `<div class="${HIDE_ON_MOBILE_CLASS}">${html}</div>` : html;
+
+/**
+ * A block only phones show. It is hidden inline and shown by a media query, so
+ * a client without media queries shows the desktop version alone, also on a
+ * phone. Gmail in a phone's browser ignores `display:none`, but follows
+ * `max-height` and `overflow`. Outlook on Windows ignores all three on images
+ * and nested tables, so its markup leaves the block out.
+ */
+export const wrapMobileOnly = (html: string): string =>
+	html &&
+	omitFromOutlook(
+		`${MOBILE_ONLY_OPEN} style="display:none;max-height:0;overflow:hidden">${html}</div>`
+	);
 
 /**
  * Get CSS classes for responsive visibility, dark mode overrides, and custom CSS class.
  */
 const getBlockClasses = (block: EditorBlock): string[] => {
 	const c = block.content as CommonBlockProperties;
-	const classes = getVisibilityClasses(block.content);
+	const classes = hidesOnMobile(block.content) ? [HIDE_ON_MOBILE_CLASS] : [];
 	if (c.darkBackgroundColor) classes.push('owlat-dark-bg');
 	if (c.darkTextColor) classes.push('owlat-dark-text');
 	if (c.cssClass && typeof c.cssClass === 'string') {
@@ -145,12 +154,10 @@ export const wrapSection = (
 	if (paintsBackground && !c.darkBackgroundColor && !c.darkTextColor) {
 		classes.push(OWN_BACKGROUND_CLASS);
 	}
-	// With a margin cell around the section, hiding on one viewport hides that
-	// cell, so the margin goes with the block. Every other class stays on the
-	// table that carries the background.
-	const visibility: string[] = margin
-		? classes.filter((cls) => cls === 'owlat-hide-mobile' || cls === 'owlat-hide-desktop')
-		: [];
+	// With a margin cell around the section, hiding on phones hides that cell,
+	// so the margin goes with the block. Every other class stays on the table
+	// that carries the background.
+	const visibility: string[] = margin ? classes.filter((cls) => cls === HIDE_ON_MOBILE_CLASS) : [];
 	const boxClasses = classes.filter((cls) => !visibility.includes(cls));
 	const classAttr = boxClasses.length > 0 ? ` class="${boxClasses.join(' ')}"` : '';
 	const dataAttrs = getBlockDataAttrs(block);

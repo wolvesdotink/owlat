@@ -6,6 +6,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { renderEmailHtml } from '@owlat/email-renderer';
+import { preheaderTextHtml } from '@owlat/email-renderer/preheader';
+import type { EditorBlock } from '@owlat/shared';
+import { brandFooterTextHtml } from '@owlat/shared/brandKitBlocks';
 import { composeForSend } from '../index';
 import type { Id } from '../../../_generated/dataModel';
 
@@ -148,5 +152,48 @@ describe('composeForSend — text/plain part', () => {
 		});
 
 		expect(composed.text).toBe('Hi Jane');
+	});
+});
+
+describe('composeForSend — blocks only phones show', () => {
+	const textBlock = (html: string, content: object = {}) =>
+		({
+			id: html,
+			type: 'text',
+			content: { html, fontSize: 16, textColor: '#333333', ...content },
+		}) as unknown as EditorBlock;
+	const compose = (blocks: EditorBlock[], extra: object = {}) =>
+		composeForSend({
+			kind: 'campaign',
+			template: { subject: 'Hi', htmlContent: renderEmailHtml(blocks) },
+			contactInfo,
+			...extra,
+		});
+	const phone = (html: string) => textBlock(html, { hideOnDesktop: true });
+	const desktop = (html: string) => textBlock(html, { hideOnMobile: true });
+
+	it('stay out of a text part taken from the html and out of the inbox preview', () => {
+		const composed = compose([phone('Hi {{firstName}}, tap'), desktop('Hi {{firstName}}, click')]);
+
+		expect(composed.text).toBe('Hi Jane, click');
+		expect(preheaderTextHtml(composed.html)).toBe('Hi Jane, click');
+	});
+
+	it('fill the text part of an email with no other text', () => {
+		expect(compose([phone('Tap')]).text).toBe('Tap');
+	});
+
+	it('do not count as printing the postal address', () => {
+		const footer = {
+			unsubscribeUrl: 'https://example.com/u',
+			preferenceUrl: 'https://example.com/p',
+			senderAddress: 'Example Ltd\n1 Main Street',
+		};
+		const address = brandFooterTextHtml('Example Ltd', '1 Main Street');
+		const printed = compose([textBlock(address)], footer);
+		expect(printed.transformConfig?.senderAddress).toBeUndefined();
+		const onPhones = compose([textBlock('Hello'), phone(address)], footer);
+		expect(onPhones.transformConfig?.senderAddress).toBe(footer.senderAddress);
+		expect(onPhones.text).toContain('1 Main Street');
 	});
 });

@@ -62,7 +62,7 @@ export function overflowingElements(page: Document): string[] {
 
 /**
  * Where the one-word texts of `labels` stand, as a reader sees them: `A B` is
- * one line from left to right, `A / B` is B below A.
+ * one line from left to right, `A / B` is B below A, and a hidden one is left out.
  */
 export function arrangement(page: Document, labels: readonly string[]): string {
 	const texts = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
@@ -72,7 +72,8 @@ export function arrangement(page: Document, labels: readonly string[]): string {
 		if (!labels.includes(label)) continue;
 		const range = page.createRange();
 		range.selectNodeContents(texts.currentNode);
-		placed.push({ label, rect: range.getBoundingClientRect() });
+		const rect = range.getBoundingClientRect();
+		if (rect.height > 0) placed.push({ label, rect });
 	}
 	const lines: (typeof placed)[] = [];
 	for (const text of placed.sort((a, b) => a.rect.top - b.rect.top)) {

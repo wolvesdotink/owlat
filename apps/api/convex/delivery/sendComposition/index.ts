@@ -12,7 +12,12 @@
 
 import { brandFooterTextHtml, POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import { htmlToPlainText } from '@owlat/shared/html';
-import { preheaderTextHtml, stripPreheaderHtml } from '@owlat/email-renderer/preheader';
+import {
+	preheaderTextHtml,
+	stripPreheaderHtml,
+	withoutMobileOnlyHtml,
+	withVisiblePreview,
+} from '@owlat/email-renderer/preheader';
 
 import { composeArchiveSnapshot } from './archive_snapshot';
 import { composeAutomation } from './automation';
@@ -78,7 +83,8 @@ const COMPOSERS = {
  */
 export function composeForSend(input: ComposeInput): ComposeOutput {
 	const composer = COMPOSERS[input.kind] as ComposerFn<typeof input.kind>;
-	const composed = withoutBlankPreheader(composer(input));
+	const unblanked = withoutBlankPreheader(composer(input));
+	const composed = { ...unblanked, html: withVisiblePreview(unblanked.html) };
 	// The text/plain alternative, in preference order:
 	//  1. the template's `plainTextContent` — the author's manual override, or
 	//     the body generated from the block document at save time. It is
@@ -115,11 +121,12 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 				})}`
 			: body;
 	// Compared on the rendered text, so bold or a link inside an address line
-	// still counts as printing it.
+	// still counts as printing it. One only phones show does not count.
+	const shown = withoutMobileOnlyHtml(composed.html);
 	const htmlPrintsAddress =
-		(POSTAL_ADDRESS_BLOCK_RE.test(composed.html) &&
-			printsEveryLine(htmlToPlainText(composed.html, { preserveBreaks: true }), lines)) ||
-		printsUnmarkedFooterBlock(composed.html, config?.senderAddress);
+		(POSTAL_ADDRESS_BLOCK_RE.test(shown) &&
+			printsEveryLine(htmlToPlainText(shown, { preserveBreaks: true }), lines)) ||
+		printsUnmarkedFooterBlock(shown, config?.senderAddress);
 	if (!config || !htmlPrintsAddress) return { ...composed, text };
 	const { senderAddress: _printedByTheBody, ...transformConfig } = config;
 	return { ...composed, transformConfig, text };
@@ -138,13 +145,19 @@ function withoutBlankPreheader<T extends { html: string }>(composed: T): T {
 
 /**
  * The text part derived from the HTML, without the hidden preheader and its
- * padding. An email with no visible text (images only) gets the preheader line
+ * padding, and without the blocks only phones show unless they hold the only
+ * text. An email with no text at all (images only) gets the preheader line
  * instead: an empty text part would make the transport derive one from the
  * whole HTML, padding included.
  */
 function htmlTextPart(html: string): string {
-	const visible = htmlToPlainText(stripPreheaderHtml(html), { preserveBreaks: true });
-	return visible || htmlToPlainText(preheaderTextHtml(html) ?? '');
+	const body = stripPreheaderHtml(html);
+	const toText = (part: string) => htmlToPlainText(part, { preserveBreaks: true });
+	return (
+		toText(withoutMobileOnlyHtml(body)) ||
+		toText(body) ||
+		htmlToPlainText(preheaderTextHtml(html) ?? '')
+	);
 }
 
 /**
