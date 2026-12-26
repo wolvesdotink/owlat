@@ -4,6 +4,7 @@ import { LinkBreakIcon, LinkIcon } from '@coolicons/vue';
 import UiButton from '@owlat/ui/components/ui/Button.vue';
 import UiModal from '@owlat/ui/components/ui/Modal.vue';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
+import { withScheme } from '../../utils/textCommands';
 
 const { t } = useBuilderI18n();
 
@@ -32,10 +33,8 @@ onMounted(() => {
 function handleApply() {
 	const url = urlInput.value.trim();
 	if (!url) return;
-	// Auto-add https:// if missing protocol. A link that starts with a variable
-	// gets its scheme from the variable's value or fallback at send time.
-	const finalUrl = /^(https?:\/\/|mailto:|tel:|\{\{)/.test(url) ? url : `https://${url}`;
-	emit('apply', finalUrl);
+	if (url === props.initialUrl) emit('close');
+	else emit('apply', withScheme(url));
 }
 
 function handleKeydown(event: KeyboardEvent) {

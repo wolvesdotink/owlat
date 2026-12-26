@@ -2,6 +2,13 @@ import { ref, shallowRef, computed, type Ref, type ShallowRef, type ComputedRef 
 import { sanitizeEditorHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '../types';
 import { writtenHostImages } from '../utils/hostImages';
+import {
+	linkAtSelection,
+	setTextLink,
+	storedTextHtml,
+	toggleTextFormat,
+	type TextFormat,
+} from '../utils/textCommands';
 
 export interface UseInlineTextEditOptions {
 	activeBlock: ComputedRef<EditorBlock | null>;
@@ -24,7 +31,7 @@ export interface UseInlineTextEditReturn {
 	enterInlineEdit: (blockId: string) => void;
 	exitInlineEdit: () => void;
 	syncInlineEdit: () => void;
-	handleInlineFormat: (command: string, value?: string) => void;
+	handleInlineFormat: (command: TextFormat | 'createLink') => void;
 	openLinkDialog: () => void;
 	handleLinkApply: (url: string) => void;
 	handleLinkRemove: () => void;
@@ -83,14 +90,15 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		// Belt-and-suspenders: scrub contenteditable output before it is
 		// persisted, so a pasted `<img onerror=…>`/`<script>` never reaches
 		// storage. The renderer sanitises again at the email boundary.
-		const committed = sanitizeEditorHtml(writtenHostImages(html));
+		const committed = storedTextHtml(html);
 		// Closing without a change commits nothing: rewriting the block would
 		// count as an edit, and a host that held a newer server copy back
 		// while the editor was open could no longer follow it.
+		// The same goes for tags an older editor stored under another name.
 		const block = activeBlock.value;
-		const unchanged =
-			block?.id === blockId && (block.content as { html?: unknown }).html === committed;
-		if (!unchanged) onUpdate(blockId, 'html', committed);
+		const stored = block?.id === blockId && (block.content as { html?: unknown }).html;
+		if (stored === committed || stored === sanitizeEditorHtml(writtenHostImages(html))) return;
+		onUpdate(blockId, 'html', committed);
 	}
 
 	/**
@@ -102,17 +110,10 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		commitHtml(inlineEditBlockId.value, inlineEditorRef.value.el.innerHTML);
 	}
 
-	function handleInlineFormat(command: string, value?: string) {
+	function handleInlineFormat(command: TextFormat | 'createLink') {
 		if (!isInlineEditing.value || !inlineEditorRef.value?.el) return;
-
-		// Focus the editor to ensure selection is active
-		inlineEditorRef.value.el.focus();
-
-		if (command === 'createLink') {
-			openLinkDialog();
-		} else {
-			document.execCommand(command, false, value);
-		}
+		if (command === 'createLink') openLinkDialog();
+		else toggleTextFormat(inlineEditorRef.value.el, command);
 	}
 
 	function saveSelection() {
@@ -138,46 +139,24 @@ export function useInlineTextEdit(options: UseInlineTextEditOptions): UseInlineT
 		inlineEditorRef.value.el.focus();
 		saveSelection();
 
-		// Check if cursor is inside an existing link
-		const selection = window.getSelection();
-		let existingUrl = '';
-		let isEditing = false;
-
-		if (selection && selection.rangeCount > 0) {
-			let node: Node | null = selection.getRangeAt(0).commonAncestorContainer;
-			while (node && node !== (inlineEditorRef.value.el as Node)) {
-				if (node instanceof HTMLAnchorElement) {
-					// A variable link is offered as written: `href` would resolve it
-					// against the page URL. Other links keep the resolved form.
-					const written = node.getAttribute('href') ?? '';
-					existingUrl = written.startsWith('{{') ? written : node.href;
-					isEditing = true;
-					break;
-				}
-				node = node.parentNode;
-			}
-		}
-
-		linkDialogInitialUrl.value = existingUrl;
-		linkDialogIsEditing.value = isEditing;
+		const link = linkAtSelection(inlineEditorRef.value.el);
+		// As written: the `href` property resolves it against the page's own URL.
+		linkDialogInitialUrl.value = link?.getAttribute('href') ?? '';
+		linkDialogIsEditing.value = link !== null;
 		showLinkDialog.value = true;
 	}
 
-	function handleLinkApply(url: string) {
-		if (!inlineEditorRef.value?.el) return;
-		inlineEditorRef.value.el.focus();
+	function applyLink(url: string | null) {
+		const root = inlineEditorRef.value?.el;
+		if (!root) return;
+		root.focus();
 		restoreSelection();
-		document.execCommand('createLink', false, url);
+		setTextLink(root, url);
 		closeLinkDialog();
 	}
 
-	function handleLinkRemove() {
-		if (!inlineEditorRef.value?.el) return;
-		inlineEditorRef.value.el.focus();
-		restoreSelection();
-		document.execCommand('unlink');
-		closeLinkDialog();
-	}
+	const handleLinkApply = (url: string) => applyLink(url);
+	const handleLinkRemove = () => applyLink(null);
 
 	function closeLinkDialog() {
 		showLinkDialog.value = false;

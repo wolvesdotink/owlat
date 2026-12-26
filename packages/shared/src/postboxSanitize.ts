@@ -15,6 +15,7 @@
  */
 
 import type { IOptions } from 'sanitize-html';
+import { keepListStart } from './html';
 
 /** Subset of CSS properties safe to inline in email/signature HTML. */
 const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
@@ -106,9 +107,11 @@ export const POSTBOX_SANITIZE_CONFIG: IOptions = {
 		'picture',
 	],
 	disallowedTagsMode: 'discard',
+	transformTags: { ol: keepListStart },
 	allowedAttributes: {
 		a: ['href', 'title', 'name'],
 		img: ['src', 'srcset', 'alt', 'width', 'height', 'loading'],
+		ol: ['start'],
 		td: ['colspan', 'rowspan', 'align', 'valign', 'bgcolor', 'width', 'height'],
 		th: ['colspan', 'rowspan', 'align', 'valign', 'bgcolor', 'width', 'height'],
 		table: ['width', 'cellspacing', 'cellpadding', 'border', 'align', 'bgcolor'],

@@ -1,7 +1,8 @@
 /**
- * Rich-text editing primitives for `contenteditable` editors, shared by
- * `PostboxBasicEditor.vue` (webmail composer) and the campaign builder's
- * `InlineTextEditor.vue`.
+ * Rich-text editing primitives for a `contenteditable` editor, used by
+ * `PostboxBasicEditor.vue` (webmail composer). The email builder formats text
+ * with the browser's own commands instead (`textCommands.ts` there), because
+ * the DOM changes made here are not on the browser's undo stack.
  *
  * The composable returns DOM-mutating helpers bound to a caller-supplied editor
  * element ref. Format toggles (bold/italic/underline/heading/list/blockquote/
@@ -62,8 +63,8 @@ export interface UseRichTextOptions {
 	promptForLink?: (currentHref: string | null) => Promise<string | null> | string | null;
 	/**
 	 * Enable Notion-style markdown typing shortcuts (opt-in per consumer). Off by
-	 * default so non-Postbox consumers (e.g. the campaign builder inline editor)
-	 * are untouched. See {@link createMarkdownShortcuts} for the pattern set.
+	 * default so other consumers are untouched. See
+	 * {@link createMarkdownShortcuts} for the pattern set.
 	 */
 	patternShortcuts?: boolean;
 	/**

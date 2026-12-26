@@ -12,7 +12,7 @@ const LEGITIMATE = [
 	'<p><strong>Bold</strong> <em>italic</em> <b>b</b> <i>i</i> <u>under</u> <s>struck</s> <strike>old</strike></p>',
 	'<p><a href="https://example.com/path?q=1&amp;r=2" target="_blank" rel="noopener noreferrer">link</a> ',
 	'<a href="mailto:hello@example.com">mail</a> <a href="{{unsubscribeUrl}}">unsubscribe</a></p>',
-	'<ul><li>one</li><li><strong>two</strong></li></ul><ol><li>first</li></ol>',
+	'<ul><li>one</li><li><strong>two</strong></li></ul><ol><li>first</li></ol><ol start="3"><li>third</li></ol>',
 	'<p style="text-align:center"><span style="color:#ff0000">red</span> ',
 	'<span style="background-color:rgb(255, 255, 0)">marked</span> ',
 	'<span style="font-size:18px;font-weight:bold">big</span></p>',
@@ -49,6 +49,11 @@ describe('sanitizeEditorHtml — unsafe content', () => {
 		['<span data-other="1">x</span>', 'data-other'],
 		['<span contenteditable="true">x</span>', 'contenteditable'],
 		['<p contenteditable="false">x</p>', 'contenteditable'],
+		['<ol start="0"><li>x</li></ol>', 'start'],
+		['<ol start="-2"><li>x</li></ol>', 'start'],
+		['<ol start="3 onclick=alert(1)"><li>x</li></ol>', 'start'],
+		['<ol start="99999999999"><li>x</li></ol>', 'start'],
+		['<ul start="3"><li>x</li></ul>', 'start'],
 	])('removes %s', (input, marker) => {
 		expect(sanitizeEditorHtml(input)).not.toContain(marker);
 	});

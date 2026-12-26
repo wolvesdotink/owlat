@@ -286,4 +286,26 @@
 	}
 }
 
-/* === Variable chip (dynamic DOM content) === */
+/* === Text editors === */
+
+/* The panel's field shows headings and links with what an email gives them. */
+[data-panel-text] :is(h1, h2, h3, h4, h5, h6) {
+	font-weight: bold;
+}
+[data-panel-text] a {
+	text-decoration: underline;
+}
+
+/*
+ * While a text editor joins two paragraphs (`holdTextStyle`), its headings have
+ * the style of plain text. The browser writes the difference in size and weight
+ * onto the text that moves from one to the other. A variable nobody sets makes
+ * a property inherit; `inherit` itself would be written onto the text too.
+ */
+[data-text-joining] {
+	--eb-heading-font: var(--eb-unset) !important;
+}
+[data-text-joining] :is(h1, h2, h3, h4, h5, h6) {
+	font-size: var(--eb-unset);
+	font-weight: var(--eb-unset);
+}

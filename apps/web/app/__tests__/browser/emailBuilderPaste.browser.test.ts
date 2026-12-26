@@ -7,81 +7,17 @@
  * the paste lands, what it replaces, the caret after it and the undo step are
  * the browser's, and happy-dom has none of them.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import {
 	createBlock,
 	type ColumnItem,
 	type ColumnsBlockContent,
 	defaultTheme,
-	EmailBuilder,
-	EmailBuilderHandlersKey,
-	type EditorBlock,
-	type TextBlockContent,
 } from '@owlat/email-builder';
 import { PASTE_FIXTURES } from '@owlat/ui/utils/__tests__/pastedHtmlFixtures';
-
-const CHIP =
-	'<span class="variable-tag" data-variable="firstName" contenteditable="false">{{firstName}}</span>';
-
-const text = (html: string, patch: Partial<TextBlockContent> = {}): EditorBlock => {
-	const block = createBlock('text', defaultTheme);
-	return { ...block, id: 't1', content: { ...block.content, html, ...patch } } as EditorBlock;
-};
-
-async function mountBuilder(blocks: EditorBlock[]) {
-	const onError = vi.fn();
-	let current = blocks;
-	const wrapper = mount(EmailBuilder, {
-		attachTo: document.body,
-		props: {
-			blocks,
-			subject: 'Subject',
-			name: 'Name',
-			variables: [],
-			'onUpdate:blocks': (next: EditorBlock[]) => (current = next),
-		},
-		global: {
-			provide: { [EmailBuilderHandlersKey as symbol]: { onError } },
-			stubs: { EditorHeader: true, FloatingBlockSidebar: true, UnifiedToolbar: true },
-		},
-	});
-	await vi.dynamicImportSettled();
-	await flushPromises();
-	return {
-		wrapper,
-		onError,
-		blocks: () => current,
-		/**
-		 * The text block's HTML as saved when its editor closes, with the plain
-		 * space for Chrome's no-break one, and without the caret's landing places.
-		 */
-		async save() {
-			await userEvent.keyboard('{Escape}');
-			await flushPromises();
-			return (current[0]!.content as TextBlockContent).html
-				.replaceAll('\u00a0', ' ')
-				.replaceAll('\u200b', '')
-				.replaceAll('<br />', '<br>');
-		},
-	};
-}
-
-/** Open the text block, with the caret where a double-click leaves it: at the end. */
-async function openText(): Promise<HTMLElement> {
-	await userEvent.dblClick(document.querySelector('[data-block-id="t1"]')!);
-	const editor = await vi.waitFor(() => {
-		const el = document.querySelector<HTMLElement>('[data-inline-text]');
-		expect(document.activeElement).toBe(el);
-		return el!;
-	});
-	window.getSelection()!.selectAllChildren(editor);
-	window.getSelection()!.collapseToEnd();
-	return editor;
-}
-
-const press = (key: string) => userEvent.keyboard(`{Control>}${key}{/Control}`);
+import { CHIP, mountBuilder, openText, press, text } from './emailBuilderHarness';
 
 async function copyFromElsewhere(data: Record<string, string>) {
 	const answer = (event: ClipboardEvent) => {
@@ -167,6 +103,19 @@ describe('pasting into a text block', () => {
 		expect(await builder.save()).toBe('<p>Hi {{firstName}},</p><p>see you<br>soon</p>');
 	});
 
+	const lighter = 'x <span style="font-weight:normal">two</span> x';
+	it.each([
+		['<h2>one three</h2>', lighter, `<h2>one ${lighter}three</h2>`],
+		['<p>five</p>', `<h2>${lighter}</h2><p>four</p>`, `<p>five</p><h2>${lighter}</h2><p>four</p>`],
+	])('into %s keeps the weight a part of its own heading was given', async (html, own, pasted) => {
+		const builder = await mountBuilder([text(html)]);
+		const editor = await openText();
+		window.getSelection()!.collapse(editor.firstElementChild!.firstChild, 4);
+		await copyFromElsewhere({ 'text/html': `<div data-owlat-text="">${own}</div>` });
+		await press('v');
+		expect(await builder.save()).toBe(pasted);
+	});
+
 	it('loses nothing of what is cut and pasted inside the editor', async () => {
 		const html = `<p>Hi <strong>${CHIP}</strong>, <span style="color:#ff0000">red</span></p><ul><li>a<ul><li>b</li></ul></li></ul>`;
 		const builder = await mountBuilder([text(html)]);
@@ -184,7 +133,7 @@ describe('pasting into a text block', () => {
 		[
 			'<b>B</b>',
 			'<p>x<b style="color:#ff0000">end</b></p>',
-			'<p><strong>B!</strong><b style="color:#ff0000">end</b></p>',
+			'<p><strong>B!</strong><strong style="color:#ff0000">end</strong></p>',
 		],
 	])("joins %s to %s without the page's font or a lost chip", async (html, host, saved) => {
 		const builder = await mountBuilder([text(host)]);

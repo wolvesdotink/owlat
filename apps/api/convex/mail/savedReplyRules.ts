@@ -69,6 +69,7 @@ const MAX_VARIABLES = 20;
 const SAVED_REPLY_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 	...POSTBOX_SANITIZE_CONFIG,
 	transformTags: {
+		...POSTBOX_SANITIZE_CONFIG.transformTags,
 		img: (tagName, attribs) => {
 			if (!/^cid:/i.test(attribs['src']?.trim() ?? '')) return { tagName, attribs };
 			const { src: _cid, ...rest } = attribs;
