@@ -10146,7 +10146,7 @@
 					"darkMode": {
 						"title": "Dunkelmodus",
 						"lightOnly": "E-Mails nur hell verschicken",
-						"help": "Deine E-Mails gehen ohne dunkle Farben raus und bitten E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows.",
+						"help": "E-Mails gehen dann ohne dunkle Farben raus und bitten E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows.",
 						"scope": "Jede E-Mail kann in ihren Einstellungen etwas anderes festlegen. Eine schon gespeicherte E-Mail übernimmt eine Änderung hier, wenn du sie das nächste Mal speicherst oder veröffentlichst."
 					},
 					"errors": {

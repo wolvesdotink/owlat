@@ -334,7 +334,7 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 			const draftId = await seedDraft(t);
 			await t.run((ctx) => ctx.db.patch(draftId, { ...design, ...patch }));
 			await dispatch(t, draftId);
-			return mta.posts.at(-1)!.html;
+			return mta.posts[mta.posts.length - 1]!.html;
 		};
 		expect(await htmlOf({})).toContain('content="light only"');
 		const approved = await htmlOf({

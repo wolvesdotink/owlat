@@ -342,10 +342,13 @@ const buttonFields = [
 						class="card space-y-3"
 						aria-labelledby="brand-kit-dark-mode"
 					>
+						<h2 id="brand-kit-dark-mode" class="text-base font-medium text-text-primary">
+							{{ t('dashboard.admin.instance.brandKit.darkMode.title') }}
+						</h2>
 						<div class="flex items-center justify-between gap-4">
-							<h2 id="brand-kit-dark-mode" class="text-base font-medium text-text-primary">
-								{{ t('dashboard.admin.instance.brandKit.darkMode.title') }}
-							</h2>
+							<p class="text-sm font-medium text-text-primary">
+								{{ t('dashboard.admin.instance.brandKit.darkMode.lightOnly') }}
+							</p>
 							<div class="flex items-center gap-3">
 								<SettingsResetToDefault
 									:changed="isFieldChanged('lightOnly')"
@@ -361,9 +364,6 @@ const buttonFields = [
 								/>
 							</div>
 						</div>
-						<p class="text-sm text-text-primary">
-							{{ t('dashboard.admin.instance.brandKit.darkMode.lightOnly') }}
-						</p>
 						<p class="text-sm text-text-secondary">
 							{{ t('dashboard.admin.instance.brandKit.darkMode.help') }}
 						</p>

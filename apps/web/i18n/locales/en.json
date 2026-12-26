@@ -10146,7 +10146,7 @@
 					"darkMode": {
 						"title": "Dark mode",
 						"lightOnly": "Send emails light only",
-						"help": "Your emails go out without dark styles and ask email apps to keep their colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows.",
+						"help": "Emails then go out without dark styles and ask email apps to keep their colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows.",
 						"scope": "Each email can choose for itself in its settings. An email you already saved picks up a change here the next time you save or publish it."
 					},
 					"errors": {
