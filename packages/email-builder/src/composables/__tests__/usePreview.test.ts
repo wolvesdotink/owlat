@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { ref, computed, nextTick } from 'vue';
 import { usePreview, type PreviewRenderOptions } from '../usePreview';
 import { defaultTheme } from '../../defaults';
-import { renderFooterSection } from '@owlat/email-renderer/send-section';
+import {
+	renderFooterSection,
+	renderViewInBrowserSection,
+} from '@owlat/email-renderer/send-section';
 import type { EditorBlock, VariableType } from '../../types';
 
 /**
@@ -264,6 +267,115 @@ describe('usePreview', () => {
 		Object.assign(block.content, { postalAddress: true });
 		canvasBlocks.value = [block];
 		expect(preview.generateEmailHtml().match(/1 Example Street/g)).toHaveLength(1);
+	});
+
+	it('adds the footer to the text part, for the body that goes out', () => {
+		const senderAddress = ref<string | undefined>('Northwind\n1 Example Street');
+		const plainTextOverride = ref('');
+		const isFooterShown = ref(true);
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Body')]),
+			theme: computed(() => defaultTheme),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => isFooterShown.value),
+			senderAddress,
+			plainTextOverride,
+			language: ref('de'),
+			assetBaseUrl: ref('https://mail.example.com'),
+		});
+		preview.togglePreviewMode();
+		const links =
+			'Einstellungen verwalten: https://mail.example.com/preferences\n' +
+			'Abmelden: https://mail.example.com/unsubscribe';
+		expect(preview.plainText.value).toBe('Body');
+		expect(preview.plainTextSource.value).toBe('Body');
+		expect(preview.plainTextFooter.value).toBe(`Northwind\n1 Example Street\n\n${links}`);
+
+		plainTextOverride.value = 'Hi\nNorthwind\n1 Example Street';
+		expect(preview.plainTextFooter.value).toBe(links);
+		isFooterShown.value = false;
+		expect(preview.plainTextFooter.value).toBe('');
+	});
+
+	it('shows the view-in-browser line of a campaign behind the preheader', () => {
+		const previewText = ref<string | undefined>('Hi {{first_name}}');
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Opening words')]),
+			theme: computed(() => ({ ...defaultTheme, baseWidth: 640 })),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => true),
+			showViewInBrowser: ref(true),
+			previewText,
+			language: ref('de'),
+		});
+		const line = renderViewInBrowserSection(
+			{ width: 640, fontFamily: defaultTheme.fontFamily, backgroundColor: '#ffffff' },
+			'#',
+			'de'
+		);
+		expect(line).toContain('Im Browser ansehen');
+		const beforeLine = () => {
+			const [before, ...after] = preview.generateEmailHtml().split(line);
+			expect(after).toHaveLength(1);
+			return before!;
+		};
+		expect(beforeLine()).toContain('>Hi Alex</div>');
+		expect(beforeLine().endsWith('</span></div>')).toBe(true);
+
+		// An inbox shows the first text it finds, so the email's own goes first,
+		// without the footer's.
+		previewText.value = undefined;
+		expect(beforeLine()).toContain('>Opening words</div>');
+	});
+
+	it('adds the font URLs of the render options to those the email loads', () => {
+		const renderOptions = ref<Partial<PreviewRenderOptions>>({});
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Body')]),
+			theme: computed(() => ({
+				...defaultTheme,
+				fontUrls: ['https://fonts.example.com/brand.css'],
+			})),
+			variableType: computed<VariableType>(() => 'personalization'),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+			renderOptions,
+		});
+		renderOptions.value = { fontUrls: ['https://fonts.example.com/extra.css'] };
+		const html = preview.generateEmailHtml();
+		expect(html).toContain('https://fonts.example.com/brand.css');
+		expect(html).toContain('https://fonts.example.com/extra.css');
+	});
+
+	it("encodes a repeated entry's fields in links, and still warns about a list it cannot read", async () => {
+		const html =
+			'<a href="https://example.com/?q={{item.name}}&amp;i={{$index}}">{{item.name}}{{item.note}}</a>';
+		const block = textBlock('line', html);
+		Object.assign(block.content, { repeat: { variable: 'items', itemAlias: 'item' } });
+		const renderOptions = ref<Partial<PreviewRenderOptions>>({
+			variableValues: { items: JSON.stringify([{ name: 'Pens & <b>{{ink}}</b>' }]) },
+		});
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([block]),
+			theme: computed(() => defaultTheme),
+			variableType: computed<VariableType>(() => 'data'),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+			renderOptions,
+		});
+		preview.togglePreviewMode();
+		const query = `q=${encodeURIComponent('Pens & <b>{{ink}}</b>')}`;
+		expect(preview.generatedHtml.value).toContain(`https://example.com/?${query}&amp;i=0"`);
+		// An entry's value is text, and a field it lacks is empty.
+		expect(preview.generatedHtml.value).toContain('>Pens &amp; &lt;b&gt;{{ink}}&lt;/b&gt;</a>');
+		expect(preview.plainText.value).toContain(query);
+		expect(preview.renderWarnings.value).toEqual([]);
+
+		renderOptions.value = { variableValues: { items: 'Pens' } };
+		await nextTick();
+		expect(preview.generatedHtml.value).not.toContain('example.com');
+		expect(preview.plainText.value).toBe('');
+		expect(preview.renderWarnings.value).toEqual([
+			expect.stringContaining('"items" is not valid JSON'),
+		]);
 	});
 
 	it('puts the footer on the dark page in the dark preview', () => {

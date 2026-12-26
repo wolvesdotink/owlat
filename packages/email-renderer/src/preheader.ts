@@ -58,6 +58,12 @@ export function preheaderTextHtml(html: string): string | undefined {
 	return PREHEADER_RE.exec(html)?.[1];
 }
 
+/** Where the preheader and its padding end in the HTML, or undefined without one. */
+export function preheaderEndIndex(html: string): number | undefined {
+	const match = PREHEADER_RE.exec(html);
+	return match ? match.index + match[0].length : undefined;
+}
+
 /** Longer than the preview any common inbox shows next to a subject. */
 const PREVIEW_CHARS = 150;
 

@@ -10,6 +10,8 @@ interface PlainTextSources {
 	 * only a preview value shows any block; absent when the host has none.
 	 */
 	plainTextSource?: string;
+	/** The footer the send adds below the text body; empty when it adds none. */
+	plainTextFooter: string;
 	/** The author's manual text/plain body; empty string when none is stored. */
 	plainTextOverride: string;
 }
@@ -51,10 +53,14 @@ export function usePlainTextOverride(props: PlainTextSources, update: (value: st
 			: t('builder.preview.plainText.empty');
 	});
 
-	/** What the Text view shows: the author's body when set, else the generated one. */
-	const displayPlainText = computed(() =>
-		isPlainTextOverridden.value ? props.plainTextOverride : props.plainText
-	);
+	/**
+	 * What the Text view shows: the author's body when set, else the generated
+	 * one, and the footer the send adds to either.
+	 */
+	const displayPlainText = computed(() => {
+		const body = isPlainTextOverridden.value ? props.plainTextOverride : props.plainText;
+		return [body.trimEnd(), props.plainTextFooter].filter(Boolean).join('\n\n');
+	});
 
 	function startPlainTextOverride() {
 		// Seed from the UNFILLED generated body so variable tokens survive editing.

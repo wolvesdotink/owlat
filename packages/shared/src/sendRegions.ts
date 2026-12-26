@@ -21,6 +21,7 @@
  * Block, so the only markers are the ones it emitted.
  */
 
+import { decodeHtmlEntities } from '@owlat/mail-message/text/htmlToPlainText';
 import type { BlockCondition, BlockRepeat } from './types';
 
 const MARKER_SOURCE = String.raw`<!--owlat:(if|endif|each|endeach)(?: ([^\s>]*))?-->`;
@@ -123,6 +124,41 @@ export interface RepeatItemScope {
 	readonly fields: Readonly<Record<string, unknown>>;
 	/** The entry's position from 0, for `{{$index}}`. */
 	readonly index: number;
+}
+
+/** One token of a repeat's entry as written, and the text it becomes. */
+export interface RepeatItemToken {
+	readonly text: string;
+	readonly start: number;
+	readonly end: number;
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The tokens of `item` in a segment of its region, in order: `{{alias.field}}`
+ * takes the entry's field, empty when the entry has none, and `{{$index}}` its
+ * position from 0. Any field name the request may send is read. `html` is for
+ * rendered HTML, where a field name such as `a&b` is written as `a&amp;b`.
+ */
+export function repeatItemTokens(
+	segment: string,
+	item: RepeatItemScope,
+	{ html }: { html: boolean }
+): RepeatItemToken[] {
+	const pattern = new RegExp(
+		String.raw`\{\{(?:${escapeRegExp(item.alias)}\.([^{}]+)|\$index)\}\}`,
+		'g'
+	);
+	return [...segment.matchAll(pattern)].map((match) => {
+		const field = match[1] !== undefined && html ? decodeHtmlEntities(match[1]) : match[1];
+		const value = field === undefined ? item.index : ownValue(item.fields, field);
+		return {
+			text: value === undefined || value === null ? '' : String(value),
+			start: match.index,
+			end: match.index + match[0].length,
+		};
+	});
 }
 
 /** Fills one kept segment of the template; `item` is set inside a repeat. */

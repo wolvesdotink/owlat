@@ -47,6 +47,11 @@ export interface EmailBuilderConfig {
 	showMandatoryUnsubscribeFooter?: boolean;
 	/** The company name and postal address that footer shows (`senderPostalAddress`). */
 	senderAddress?: string;
+	/**
+	 * Show the "View in browser" line in the preview. Set it for emails a campaign
+	 * sends while campaigns keep a public archive copy.
+	 */
+	showViewInBrowser?: boolean;
 	/** Hide the subject field (default: true). Set to false to show subject field in editor header. */
 	hideSubject?: boolean;
 	/**

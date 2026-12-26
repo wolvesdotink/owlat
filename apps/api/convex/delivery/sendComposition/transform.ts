@@ -2,10 +2,9 @@
 
 import { createHmac } from 'node:crypto';
 import { openingTextPreheader } from '@owlat/email-renderer/preheader';
-import { viewInBrowserHtml } from '@owlat/email-renderer/send-footer';
 import {
 	renderFooterSection,
-	renderSendSection,
+	renderViewInBrowserSection,
 	type SendSectionLayout,
 } from '@owlat/email-renderer/send-section';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
@@ -206,11 +205,7 @@ export function transformHtml(html: string, config: TransformConfig): string {
 
 	// 0. Inject "View in browser" link at top of email
 	if (viewInBrowserUrl) {
-		const viewInBrowser = renderSendSection(
-			layout,
-			{ fontSize: 11, padding: '8px 24px' },
-			(color) => viewInBrowserHtml(viewInBrowserUrl, language, color)
-		);
+		const viewInBrowser = renderViewInBrowserSection(layout, viewInBrowserUrl, language);
 		const end = preheaderEnd(target);
 		// Without a preheader the link would be the preview, so the body's own
 		// opening text goes ahead of it.

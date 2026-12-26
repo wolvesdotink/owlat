@@ -94,9 +94,15 @@ type PreparedWrite =
 
 /**
  * Check a decoded body the way the editor would before saving it, and
- * serialise it as the row stores it.
+ * serialise it as the row stores it. A write to the email with this `slug`
+ * that leaves `isLightOnly` out keeps the stored choice, so the check renders
+ * with that one.
  */
-async function prepareWrite(ctx: ActionCtx, body: TransactionalEmailInput): Promise<PreparedWrite> {
+async function prepareWrite(
+	ctx: ActionCtx,
+	body: TransactionalEmailInput,
+	slug?: string
+): Promise<PreparedWrite> {
 	// Checked here as well as by the write, so a field name Convex cannot store
 	// is a 400 naming the variable rather than a refused mutation argument.
 	if (body.dataVariableExamples !== undefined) {
@@ -112,7 +118,15 @@ async function prepareWrite(ctx: ActionCtx, body: TransactionalEmailInput): Prom
 		}
 	}
 
-	const content = prepareContent(body, 'data', await loadThemeInAction(ctx));
+	const stored =
+		slug !== undefined && body.isLightOnly === undefined
+			? await ctx.runQuery(internal.publicApi.transactionalEmails.getForApi, { slug })
+			: null;
+	const content = prepareContent(
+		{ ...body, isLightOnly: body.isLightOnly ?? stored?.isLightOnly },
+		'data',
+		await loadThemeInAction(ctx)
+	);
 	if (!content.ok) return content;
 	return {
 		ok: true,
@@ -245,9 +259,9 @@ export const putTransactionalEmail = createAuthenticatedHandler(
 				'slug'
 			);
 		}
-		const prepared = await prepareWrite(ctx, decoded.value);
-		if (!prepared.ok) return prepared.response;
 		try {
+			const prepared = await prepareWrite(ctx, decoded.value, slug);
+			if (!prepared.ok) return prepared.response;
 			const outcome = await ctx.runMutation(internal.publicApi.transactionalEmails.putForApi, {
 				keyId: auth.keyId,
 				slug,

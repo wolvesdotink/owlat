@@ -14,6 +14,10 @@ interface UseBuilderPreviewOptions {
 	showMandatoryUnsubscribeFooter: ComputedRef<boolean>;
 	/** The company name and postal address the footer shows. */
 	senderAddress: ComputedRef<string | undefined>;
+	/** Show the "View in browser" line of a campaign. */
+	showViewInBrowser: ComputedRef<boolean>;
+	/** The author's own text/plain body. */
+	plainTextOverride: ComputedRef<string | undefined>;
 	variables: ComputedRef<Variable[]>;
 	/** The email's own preview text, rendered as the preheader. */
 	previewText: ComputedRef<string | undefined>;
@@ -35,6 +39,8 @@ export function useBuilderPreview({
 	variableType,
 	showMandatoryUnsubscribeFooter,
 	senderAddress,
+	showViewInBrowser,
+	plainTextOverride,
 	variables,
 	previewText,
 	language,
@@ -54,6 +60,8 @@ export function useBuilderPreview({
 		variableType,
 		showMandatoryUnsubscribeFooter,
 		senderAddress,
+		showViewInBrowser,
+		plainTextOverride,
 		renderOptions,
 		variables,
 		previewText,
@@ -104,6 +112,7 @@ export function useBuilderPreview({
 			() => theme.value.isLightOnly,
 			showMandatoryUnsubscribeFooter,
 			senderAddress,
+			showViewInBrowser,
 		],
 		() => {
 			if (previewMode.value !== 'edit') regenerateHtml();
@@ -127,6 +136,7 @@ export function useBuilderPreview({
 		isGeneratingHtml: preview.isGeneratingHtml,
 		previewPlainText: preview.plainText,
 		previewPlainTextSource: preview.plainTextSource,
+		previewPlainTextFooter: preview.plainTextFooter,
 		previewRenderWarnings: preview.renderWarnings,
 		previewEmailAnalysis: preview.emailAnalysis,
 		previewHealthScore: preview.healthScore,

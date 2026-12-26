@@ -100,6 +100,26 @@ describe('EmailPreviewer — Text view', () => {
 		await viewButton(w, 'Text').trigger('click');
 		expect(w.find<HTMLTextAreaElement>('textarea').element.value).toBe('Custom body');
 	});
+
+	it('shows the footer of the send below either body, and never in the editor', async () => {
+		const w = mountPreviewer({
+			plainText: 'Hi Alex',
+			plainTextSource: 'Hi {{firstName}}',
+			plainTextFooter: 'Unsubscribe: https://example.com',
+			allowPlainTextOverride: true,
+		});
+		await viewButton(w, 'Text').trigger('click');
+		expect(w.find('pre.ep-plaintext-block').text()).toBe(
+			'Hi Alex\n\nUnsubscribe: https://example.com'
+		);
+
+		await w.find('.ep-plaintext-action').trigger('click');
+		expect(w.emitted('update:plain-text-override')?.at(-1)).toEqual(['Hi {{firstName}}']);
+		expect(w.find<HTMLTextAreaElement>('textarea').element.value).toBe('Hi {{firstName}}');
+		expect(w.find('[data-testid="plain-text-footer"]').text()).toBe(
+			'Unsubscribe: https://example.com'
+		);
+	});
 });
 
 describe('EmailPreviewer — warnings and subject', () => {
