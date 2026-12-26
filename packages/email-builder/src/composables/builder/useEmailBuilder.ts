@@ -38,7 +38,6 @@ export interface EmailBuilderProps {
 	blocks: EditorBlock[];
 	subject: string;
 	name: string;
-	backgroundColor?: string;
 	variables: Variable[];
 	config?: EmailBuilderConfig;
 	isSaving?: boolean;
@@ -69,7 +68,6 @@ export interface EmailBuilderEmits {
 	(e: 'update:blocks', value: EditorBlock[]): void;
 	(e: 'update:subject', value: string): void;
 	(e: 'update:name', value: string): void;
-	(e: 'update:backgroundColor', value: string): void;
 	(e: 'save'): void;
 	(e: 'back'): void;
 	(e: 'settings'): void;
@@ -93,8 +91,10 @@ export interface EmailBuilderEmits {
  */
 export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmits) {
 	// Local state (synced with v-model props)
-	const { canvasBlocks, formName, formSubject, emailBackgroundColor, blocksVersion, bumpBlocks } =
-		useBuilderModel(props, emit);
+	const { canvasBlocks, formName, formSubject, blocksVersion, bumpBlocks } = useBuilderModel(
+		props,
+		emit
+	);
 
 	// ---------------------------------------------------------------------------
 	// Configuration
@@ -108,7 +108,6 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 			props.config?.theme?.headingFontFamily ??
 			props.config?.theme?.fontFamily ??
 			defaultTheme.headingFontFamily,
-		backgroundColor: emailBackgroundColor.value,
 	}));
 
 	const variableType = computed<VariableType>(
@@ -384,7 +383,6 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		canvasBlocks,
 		formName,
 		formSubject,
-		emailBackgroundColor,
 		theme,
 		showDataVariables,
 		showVariableDialog,

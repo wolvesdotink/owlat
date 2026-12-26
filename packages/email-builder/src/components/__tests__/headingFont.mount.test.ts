@@ -39,3 +39,23 @@ it.each<[string, EmailTheme | undefined, string]>([
 ])('headings on the canvas use %s', async (_name, theme, font) => {
 	expect((await canvasTheme(theme)).headingFontFamily).toBe(font);
 });
+
+// Nothing stores a background per email: the brand kit's is the one that is sent.
+it('the canvas is painted in the theme background, also when the theme loads late', async () => {
+	const wrapper = mount(EmailBuilder, {
+		props: { blocks: [], subject: 'Subject', name: 'Name', variables: [] },
+		global: {
+			provide: { [EmailBuilderHandlersKey as symbol]: {} },
+			stubs: { PreviewPanel: true, FloatingBlockSidebar: true },
+		},
+	});
+	await flushPromises();
+	await wrapper.setProps({
+		config: { theme: { backgroundColor: '#eef2ff' }, assetBaseUrl: undefined },
+	});
+
+	const sheet = wrapper.find<HTMLElement>('.document-canvas__inner > div');
+	expect(sheet.element.style.backgroundColor).toBe('#eef2ff');
+	expect(sheet.findAll('button').map((button) => button.text())).not.toContain('Background');
+	wrapper.unmount();
+});

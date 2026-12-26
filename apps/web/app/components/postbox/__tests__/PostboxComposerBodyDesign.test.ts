@@ -50,7 +50,7 @@ describe('PostboxComposerBody in Designer mode', () => {
 	it('offers no control the composer does not answer', async () => {
 		const { wrapper } = await mountBody([text('t1', '<p>Hi</p>')]);
 		expect(button('Undo (Ctrl + Z)')).toBeDefined();
-		for (const name of ['Back', 'Save', 'Enter focus mode', 'Email background color']) {
+		for (const name of ['Back', 'Save', 'Enter focus mode']) {
 			expect(button(name), name).toBeUndefined();
 		}
 		expect(wrapper.find('[data-testid="subject-fields"]').exists()).toBe(false);

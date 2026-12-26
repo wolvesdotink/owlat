@@ -259,10 +259,6 @@
 				"saved": "Saved",
 				"other": "Other"
 			},
-			"backgroundColor": "Email background color",
-			"background": "Background",
-			"emailBackground": "Email Background",
-			"emailBackgroundField": "Email background",
 			"blocks": "Email blocks",
 			"detachBlock": "Detach {block}",
 			"linkedBlock": "linked block",
