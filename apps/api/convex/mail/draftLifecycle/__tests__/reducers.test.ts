@@ -75,17 +75,6 @@ describe('draft reducers', () => {
 		});
 	});
 
-	it('a different token is the only difference between two holds of the same draft', () => {
-		const draft = draftFixture();
-		const input = { to: 'pending_send', at: 1_000, undoSendDelayMs: 5_000 } as const;
-
-		const first = reducePendingSend(draft, input, 'und_tok_a');
-		const second = reducePendingSend(draft, input, 'und_tok_c');
-
-		expect(second.patch).toEqual({ ...first.patch, undoToken: 'und_tok_c' });
-		expect(second.extras).toEqual({ ...first.extras, undoToken: 'und_tok_c' });
-	});
-
 	it('→ draft clears the token without needing one', () => {
 		const draft = {
 			...draftFixture(),

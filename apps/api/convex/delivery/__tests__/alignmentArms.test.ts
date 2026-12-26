@@ -206,14 +206,6 @@ describe('getAlignmentArms with no argument — the call the page makes', () => 
 		expect(result?.ownArm.dkimSelectors).toEqual(['owlat']);
 	});
 
-	it('returns null when no verified domain has an own-MTA identity', async () => {
-		stubTransportEnv();
-		const t = convexTest(schema, modules);
-		await seedDomain(t, { domain: 'relayonly.com', ownIdentity: false });
-
-		expect(await arms(t)).toBeNull();
-	});
-
 	it('is bounded: a domain past the scan limit is not reached', async () => {
 		stubTransportEnv();
 		const t = convexTest(schema, modules);

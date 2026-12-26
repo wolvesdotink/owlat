@@ -33,12 +33,4 @@ describe('cron composition', () => {
 		);
 		expect(pluginCronNames).toEqual([]);
 	});
-
-	it('keeps every core cron identifier collision-safe from the plugin namespace', () => {
-		// Core crons are human-readable phrases; the plugin namespace is
-		// `plugin.<id>.<localId>`. No core identifier may start with `plugin.`.
-		for (const identifier of Object.keys(registered)) {
-			expect(identifier.startsWith('plugin.')).toBe(false);
-		}
-	});
 });

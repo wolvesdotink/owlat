@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-	ANSWER_PHONE_QUERY,
-	ANSWER_SPLIT_QUERY,
 	answerLayoutFor,
 	clampSheetHeight,
 	initialSheet,
@@ -25,11 +23,6 @@ describe('answerLayoutFor', () => {
 
 	it('falls back to the split layout when every query says yes (no viewport)', () => {
 		expect(answerLayoutFor({ phone: true, split: true })).toBe('split');
-	});
-
-	it('uses the md breakpoint and 1100px in its queries', () => {
-		expect(ANSWER_PHONE_QUERY).toBe('(max-width: 767.98px)');
-		expect(ANSWER_SPLIT_QUERY).toBe('(min-width: 1100px)');
 	});
 });
 

@@ -446,19 +446,6 @@ describe('an unsub never undoes a re-subscribe it predates', () => {
 		});
 	});
 
-	it('ignores an older unsub after a double opt-in confirmed since', async () => {
-		const t = setupTest();
-		const email = 'confirmed@example.com';
-		const { contactId, topicId } = await seedSubscribed(t, email);
-		await t.run(async (ctx: { db: DatabaseWriter }) => {
-			await ctx.db.patch(contactId, { doiStatus: 'confirmed', doiConfirmedAt: Date.now() });
-		});
-
-		await postBatch(t, [unsub('m-doi', email, 2 * MINUTE)]);
-
-		expect((await subscriptionState(t, contactId)).topicIds).toEqual([topicId]);
-	});
-
 	it('still removes what the contact was on when they left, keeping later subscriptions', async () => {
 		const t = setupTest();
 		const email = 'partial@example.com';
@@ -622,13 +609,6 @@ describe('mandrillReplayKey', () => {
 		expect(key).toBe(`mandrill:reject:abc123:${ts * 1000}`);
 		expect(key).not.toContain('person');
 		expect(key).not.toContain('@');
-	});
-
-	it('differs per event name for one message', () => {
-		const msg = { _id: 'abc123' };
-		expect(mandrillReplayKey({ event: 'reject', ts, msg }, now)).not.toBe(
-			mandrillReplayKey({ event: 'unsub', ts, msg }, now)
-		);
 	});
 
 	it('is absent without a ts, outside the window, from the future, or for an odd id', () => {

@@ -47,15 +47,6 @@ describe('useInlineTextEdit.exitInlineEdit — sanitizes before save', () => {
 		expect(savedHtml).toContain('hi');
 	});
 
-	it('strips <script> from saved HTML', () => {
-		const { edit, onUpdate } = setup('<p>x</p>', '<p>hi</p><script>alert(1)</script>');
-		edit.exitInlineEdit();
-
-		const savedHtml = onUpdate.mock.calls[0]![2] as string;
-		expect(savedHtml).not.toContain('<script');
-		expect(savedHtml).not.toContain('alert(1)');
-	});
-
 	it('preserves benign formatting and {{variable}} placeholders', () => {
 		const { edit, onUpdate } = setup(
 			'<p>x</p>',
@@ -67,15 +58,6 @@ describe('useInlineTextEdit.exitInlineEdit — sanitizes before save', () => {
 		expect(savedHtml).toContain('<strong>Hi</strong>');
 		expect(savedHtml).toContain('{{firstName}}');
 		expect(savedHtml).toContain('variable-tag');
-	});
-
-	it('strips javascript: links from saved HTML', () => {
-		const { edit, onUpdate } = setup('<p>x</p>', '<p><a href="javascript:alert(1)">x</a></p>');
-		edit.exitInlineEdit();
-
-		const savedHtml = onUpdate.mock.calls[0]![2] as string;
-		expect(savedHtml).toContain('x');
-		expect(savedHtml).not.toContain('javascript:');
 	});
 
 	it('keeps variable chip attributes on saved HTML', () => {

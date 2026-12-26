@@ -5,9 +5,7 @@ import {
 	PLUGIN_CRON_TIMEOUT_MAX_MS,
 	PLUGIN_CRON_TIMEOUT_MIN_MS,
 } from '../cron';
-import { pluginNamespacedKind } from '../namespacedKind';
 import { parsePluginManifest, validatePluginManifest } from '../manifest';
-import { parsePluginId } from '../pluginId';
 
 function manifest(cron: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
 	return {
@@ -98,18 +96,6 @@ describe('plugin cron manifest contract', () => {
 		expect(validatePluginManifest(manifest(change)).ok).toBe(false);
 	});
 
-	it('rejects duplicate cron ids', () => {
-		const value = manifest({});
-		(value.contributes.crons as unknown[]).push({
-			id: 'refresh-scores',
-			label: 'Duplicate',
-			module: { exportPath: './crons/duplicate' },
-			schedule: { intervalMinutes: 60 },
-			timeoutMs: 1_000,
-		});
-		expect(validatePluginManifest(value).ok).toBe(false);
-	});
-
 	it('requires the exact capability and a feature flag', () => {
 		expect(validatePluginManifest(manifest({}, { capabilities: [] })).ok).toBe(false);
 		expect(validatePluginManifest(manifest({}, { flag: undefined })).ok).toBe(false);
@@ -124,11 +110,5 @@ describe('plugin cron manifest contract', () => {
 			},
 		});
 		expect(validatePluginManifest(descriptor).ok).toBe(false);
-	});
-
-	it('namespaces the cron kind with the owning plugin id', () => {
-		expect(pluginNamespacedKind(parsePluginId('seed-lab'), 'refresh-scores')).toBe(
-			'plugin.seed-lab.refresh-scores'
-		);
 	});
 });

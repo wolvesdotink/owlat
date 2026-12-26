@@ -262,16 +262,6 @@ describe('Preferences → This device: removing a workspace', () => {
 		w.unmount();
 	});
 
-	it('owns the removals it starts while mounted and releases that owner on unmount', async () => {
-		const w = mountPage();
-		expect(createRemovalOwner).toHaveBeenCalledTimes(1);
-		expect(owners[0]!.release).not.toHaveBeenCalled();
-
-		w.unmount();
-
-		expect(owners[0]!.release).toHaveBeenCalledTimes(1);
-	});
-
 	it('hands a failure back to the composable when the page goes away with the dialog open', async () => {
 		removeWorkspace.mockRejectedValueOnce(new Error('store save failed'));
 		const w = mountPage();

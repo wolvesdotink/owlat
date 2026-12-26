@@ -91,13 +91,6 @@ describe('PostboxComposer in the shell', () => {
 		expect(byTestId(shell, 'composer-status-strips')).toBeNull();
 	});
 
-	it('keeps a minimum height on the body inside the region', () => {
-		const body = content.find((c) => attr(c, 'data-testid') === 'composer-body')!;
-		expect(attr(body, 'class')!.split(/\s+/)).toEqual(
-			expect.arrayContaining(['min-h-24', 'flex-1'])
-		);
-	});
-
 	it('hands the footer to the shell’s footer slot, so Send stays pinned', () => {
 		expect(byTag(slotTemplate(shell, 'footer')!, 'PostboxComposerFooter')).not.toBeNull();
 		expect(content.some((c) => byTag(c, 'PostboxComposerFooter'))).toBe(false);

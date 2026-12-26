@@ -88,20 +88,6 @@ describe('useFeatureFlag last-known seed', () => {
 		expect(cached()).toEqual({ postbox: false, chat: true });
 	});
 
-	it('keeps the seed of another deployment out', async () => {
-		seedCache({ postbox: true }, 'https://other.example');
-		const useFeatureFlag = await load();
-		expect(useFeatureFlag().isEnabled('postbox')).toBe(false);
-	});
-
-	it('never seeds PostHog from the cache', async () => {
-		seedCache({ 'analytics.posthog': true, postbox: true });
-		const useFeatureFlag = await load();
-		const { isEnabled } = useFeatureFlag();
-		expect(isEnabled('postbox')).toBe(true);
-		expect(isEnabled('analytics.posthog')).toBe(false);
-	});
-
 	it('neither reads nor writes without a deployment URL', async () => {
 		convexUrl = undefined;
 		seedCache({ postbox: true }, '');

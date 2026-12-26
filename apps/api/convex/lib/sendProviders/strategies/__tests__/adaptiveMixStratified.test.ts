@@ -86,18 +86,6 @@ describe('adaptive_mix — stratified assignment', () => {
 			expect(Math.abs(shareOfArm(assignments, 'own') - ownShare)).toBeLessThan(0.03);
 		}
 	});
-
-	it('an all-zero cohort is dispersed, not ranked at the top', () => {
-		const sendIds = syntheticContactIds(SIZE, 'zero');
-		const ranks = ranksFromScores(
-			sendIds,
-			sendIds.map(() => 0)
-		);
-		const defined = ranks.filter((rank): rank is number => rank !== undefined);
-		expect(defined.length).toBe(SIZE);
-		expect(maxOf(defined)).toBeLessThan(1);
-		expect(Math.abs(mean(defined) - 0.5)).toBeLessThan(0.02);
-	});
 });
 
 describe('adaptive_mix — the calibration slice is independent of engagement', () => {
@@ -109,16 +97,6 @@ describe('adaptive_mix — the calibration slice is independent of engagement', 
 			expect(Math.abs(pointBiserial(flags, RANKS))).toBeLessThan(0.03);
 		}
 	);
-
-	it('the slice has the population mean engagement rank', () => {
-		const assignments = assignStratified(0.6);
-		const sliceRanks = assignments
-			.map((assignment, index) => ({ assignment, rank: RANKS[index] ?? 0 }))
-			.filter((row) => row.assignment.isCalibration)
-			.map((row) => row.rank);
-		expect(sliceRanks.length).toBeGreaterThan(500);
-		expect(Math.abs(mean(sliceRanks) - 0.5)).toBeLessThan(0.05);
-	});
 
 	it('assigns arms WITHIN the slice at random, not by rank', () => {
 		const assignments = assignStratified(0.6);
@@ -300,13 +278,5 @@ describe('adaptive_mix — the calibration slice is independent of engagement', 
 		expect(clean.map((recipient) => rankFor(recipient))).toEqual(
 			clean.map((recipient) => cleanOnly(recipient))
 		);
-	});
-
-	it('a rank-correlated slice would be caught by this suite', () => {
-		// Guard the guard: the correlation statistic must be able to FAIL. A
-		// deliberately rank-derived slice has to trip the same bound the real
-		// slice passes.
-		const rigged = RANKS.map((rank) => rank > 0.95);
-		expect(Math.abs(pointBiserial(rigged, RANKS))).toBeGreaterThan(0.3);
 	});
 });

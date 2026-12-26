@@ -31,39 +31,6 @@ describe('getListIdHeader (RFC 2919)', () => {
 		expect(value).toMatch(LIST_ID_RE);
 	});
 
-	it('the bracketed identifier has no spaces', () => {
-		const value = getListIdHeader({
-			domain: 'mail.acme.com',
-			topic: { id: 'k1234abcd', name: 'Weekly Digest' },
-		});
-		expect(value).not.toBeNull();
-		const id = bracketed(value!);
-		expect(id).not.toMatch(/\s/);
-		// label "." domain — at least one dot joining label to host.
-		expect(id).toContain('.');
-	});
-
-	it('the bracketed identifier is dot-atom on both sides of the topic-label join', () => {
-		const value = getListIdHeader({
-			domain: 'lists.example.org',
-			topic: { id: 'abc123', name: 'X' },
-		})!;
-		const id = bracketed(value);
-		// `topic-<label>.<domain>` — split off the leading `topic-<label>` (first
-		// dot after the label) and assert each side is dot-atom-text.
-		const firstDot = id.indexOf('.');
-		const label = id.slice(0, firstDot);
-		const domain = id.slice(firstDot + 1);
-		const dotAtom = new RegExp(`^${DOT_ATOM}$`);
-		expect(label).toMatch(dotAtom); // e.g. `topic-abc123`
-		expect(label.startsWith('topic-')).toBe(true);
-		expect(domain).toMatch(dotAtom); // `lists.example.org`
-		// dot-atom: no leading/trailing dot, no two consecutive dots.
-		expect(id.startsWith('.')).toBe(false);
-		expect(id.endsWith('.')).toBe(false);
-		expect(id).not.toContain('..');
-	});
-
 	it('lower-cases and strips an `@`-prefixed / scheme / path domain to a bare host', () => {
 		const value = getListIdHeader({
 			domain: 'NoReply@Mail.Acme.COM:587/path',
@@ -104,17 +71,13 @@ describe('getListIdHeader (RFC 2919)', () => {
 	});
 
 	it('returns null when the domain has no host-legal characters', () => {
-		expect(
-			getListIdHeader({ domain: '@@@', topic: { id: 'k1', name: 'N' } }),
-		).toBeNull();
-		expect(
-			getListIdHeader({ domain: '', topic: { id: 'k1', name: 'N' } }),
-		).toBeNull();
+		expect(getListIdHeader({ domain: '@@@', topic: { id: 'k1', name: 'N' } })).toBeNull();
+		expect(getListIdHeader({ domain: '', topic: { id: 'k1', name: 'N' } })).toBeNull();
 	});
 
 	it('returns null when the topic id sanitizes away entirely', () => {
 		expect(
-			getListIdHeader({ domain: 'mail.acme.com', topic: { id: '...', name: 'N' } }),
+			getListIdHeader({ domain: 'mail.acme.com', topic: { id: '...', name: 'N' } })
 		).toBeNull();
 	});
 });

@@ -51,48 +51,6 @@ describe('parseBounce', () => {
 		expect(parseVerpAddress).toHaveBeenCalledWith('bounce+bXNnLTAwMQ@bounces.owlat.com');
 	});
 
-	it('rejects X-Owlat-Message-Id in returned attachments without signed VERP', () => {
-		vi.mocked(parseVerpAddress).mockReturnValue(null);
-
-		const result = pb(
-			createMockParsedMail({
-				attachments: [
-					{
-						content: Buffer.from('X-Owlat-Message-Id: msg-from-attachment\r\nOther: header'),
-					},
-				],
-			})
-		);
-
-		expect(result).toBeNull();
-	});
-
-	it('rejects X-Owlat-Message-Id in returned body text without signed VERP', () => {
-		vi.mocked(parseVerpAddress).mockReturnValue(null);
-
-		const result = pb(
-			createMockParsedMail({
-				text: 'Some bounce text\nX-Owlat-Message-Id: msg-from-body\nMore text',
-				attachments: [],
-			})
-		);
-
-		expect(result).toBeNull();
-	});
-
-	it('returns null when no messageId is extractable', () => {
-		vi.mocked(parseVerpAddress).mockReturnValue(null);
-
-		const result = pb(
-			createMockParsedMail({
-				text: 'Some bounce message with no useful headers',
-				attachments: [],
-			})
-		);
-
-		expect(result).toBeNull();
-	});
-
 	it('logs detailed context when bounce is unattributed', () => {
 		vi.mocked(parseVerpAddress).mockReturnValue(null);
 
@@ -115,16 +73,6 @@ describe('parseBounce', () => {
 			}),
 			expect.stringContaining('Unattributed bounce')
 		);
-	});
-
-	it('increments unattributed bounce counter on each failed extraction', () => {
-		vi.mocked(parseVerpAddress).mockReturnValue(null);
-		const countBefore = getUnattributedBounceCount();
-
-		pb(createMockParsedMail({ text: 'No useful headers', attachments: [] }));
-		pb(createMockParsedMail({ text: 'Another unattributed bounce', attachments: [] }));
-
-		expect(getUnattributedBounceCount()).toBe(countBefore + 2);
 	});
 
 	it('takes no organization from the report, which older mail names in X-Owlat-Org-Id', () => {

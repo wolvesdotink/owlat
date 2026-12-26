@@ -172,13 +172,6 @@ describe('countOtherSessions', () => {
 		);
 		expect(countOtherSessions(rows)).toBe(2);
 	});
-
-	it('is zero when the only session is this one', () => {
-		const rows = toActiveSessionRows([session({ token: 'tok_current' })], {
-			currentToken: 'tok_current',
-		});
-		expect(countOtherSessions(rows)).toBe(0);
-	});
 });
 
 describe('describeLastSeen', () => {

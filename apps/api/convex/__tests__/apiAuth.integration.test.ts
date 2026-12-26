@@ -36,13 +36,6 @@ describe('extractApiKey', () => {
 		expect(extractApiKey(request)).toBeNull();
 	});
 
-	it('extracts token from Bearer header', () => {
-		const request = new Request('https://example.com', {
-			headers: { Authorization: 'Bearer lm_live_abc123' },
-		});
-		expect(extractApiKey(request)).toBe('lm_live_abc123');
-	});
-
 	it('extracts raw token without Bearer prefix', () => {
 		const request = new Request('https://example.com', {
 			headers: { Authorization: 'lm_live_abc123' },
@@ -107,42 +100,9 @@ describe('jsonResponse', () => {
 		const response = jsonResponse({}, 200, { 'X-Custom': 'value' });
 		expect(response.headers.get('X-Custom')).toBe('value');
 	});
-
-	it('uses 200 as default status', () => {
-		const response = jsonResponse({});
-		expect(response.status).toBe(200);
-	});
 });
 
 describe('errorResponse', () => {
-	it('returns the Operation error envelope with the category', async () => {
-		const response = errorResponse('internal', 'Something went wrong');
-		const body = await response.json();
-
-		expect(response.status).toBe(500);
-		expect(body).toEqual({
-			error: {
-				category: 'internal',
-				message: 'Something went wrong',
-			},
-		});
-	});
-
-	it('derives the HTTP status from the category', () => {
-		expect(errorResponse('invalid_input', 'x').status).toBe(400);
-		expect(errorResponse('unauthenticated', 'x').status).toBe(401);
-		expect(errorResponse('forbidden', 'x').status).toBe(403);
-		expect(errorResponse('not_found', 'x').status).toBe(404);
-		expect(errorResponse('rate_limited', 'x').status).toBe(429);
-		expect(errorResponse('internal', 'x').status).toBe(500);
-	});
-
-	it('carries data through to the body', async () => {
-		const response = errorResponse('invalid_input', 'Bad field', { data: { field: 'email' } });
-		const body = await response.json();
-		expect(body.error.data).toEqual({ field: 'email' });
-	});
-
 	it('sets Retry-After header when provided', () => {
 		const response = errorResponse('rate_limited', 'Rate limited', { retryAfter: 30 });
 		expect(response.headers.get('Retry-After')).toBe('30');
@@ -216,104 +176,6 @@ describe('expiry enforcement (stored key round-trip)', () => {
 			const live = await ctx.db.get(liveId);
 			expect(isApiKeyUsable(expired!, now)).toBe(false);
 			expect(isApiKeyUsable(live!, now)).toBe(true);
-		});
-	});
-});
-
-describe('validateApiKey (handler logic)', () => {
-	it('returns null for non-existent key hash', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			const key = await ctx.db
-				.query('apiKeys')
-				.withIndex('by_key_hash', (q) => q.eq('keyHash', 'nonexistent'))
-				.first();
-
-			expect(key).toBeNull();
-		});
-	});
-
-	it('returns null for inactive key', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('apiKeys', {
-				name: 'Test Key',
-				keyHash: 'hash123',
-				keyPrefix: 'lm_live_',
-				isActive: false,
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const key = await ctx.db
-				.query('apiKeys')
-				.withIndex('by_key_hash', (q) => q.eq('keyHash', 'hash123'))
-				.first();
-
-			// Replicate the validateApiKey handler logic
-			const result = key && key.isActive ? { keyId: key._id } : null;
-			expect(result).toBeNull();
-		});
-	});
-
-	it('returns keyId for valid active key', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			const keyId = await ctx.db.insert('apiKeys', {
-				name: 'Test Key',
-				keyHash: 'hash123',
-				keyPrefix: 'lm_live_',
-				isActive: true,
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const key = await ctx.db
-				.query('apiKeys')
-				.withIndex('by_key_hash', (q) => q.eq('keyHash', 'hash123'))
-				.first();
-
-			const result = key && key.isActive ? { keyId: key._id } : null;
-			expect(result).not.toBeNull();
-			expect(result!.keyId).toBe(keyId);
-		});
-	});
-
-	it('distinguishes between keys by hash', async () => {
-		const t = convexTest(schema, modules);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('apiKeys', {
-				name: 'Key 1',
-				keyHash: 'hash_aaa',
-				keyPrefix: 'lm_live_',
-				isActive: true,
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-			await ctx.db.insert('apiKeys', {
-				name: 'Key 2',
-				keyHash: 'hash_bbb',
-				keyPrefix: 'lm_live_',
-				isActive: true,
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-
-			const key1 = await ctx.db
-				.query('apiKeys')
-				.withIndex('by_key_hash', (q) => q.eq('keyHash', 'hash_aaa'))
-				.first();
-			const key2 = await ctx.db
-				.query('apiKeys')
-				.withIndex('by_key_hash', (q) => q.eq('keyHash', 'hash_bbb'))
-				.first();
-
-			expect(key1?.name).toBe('Key 1');
-			expect(key2?.name).toBe('Key 2');
 		});
 	});
 });

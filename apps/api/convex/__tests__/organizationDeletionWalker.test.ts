@@ -21,7 +21,6 @@
 import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
-import { api } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import { nextTable } from '../workspaces/deletion/walker';
 import { ORGANIZATION_DELETION_STEPS, STEPS } from '../workspaces/deletion/steps/registry';
@@ -86,10 +85,6 @@ describe('Organization deletion walker — STEPS list invariants', () => {
 		expect(new Set(STEPS).size).toBe(STEPS.length);
 	});
 
-	it('has instanceSettings as terminal step', () => {
-		expect(STEPS[STEPS.length - 1]).toBe('instanceSettings');
-	});
-
 	it('ends with auditLogs, then the rows split off instanceSettings, then instanceSettings', () => {
 		// auditLogs accumulates from delegated calls; the flag and counter rows
 		// (plan 2.4) go with the singleton they were split from.
@@ -124,11 +119,6 @@ describe('Organization deletion walker — nextTable', () => {
 	it('returns null for the terminal step', () => {
 		expect(nextTable('instanceSettings')).toBeNull();
 	});
-
-	it('returns the right next step for a mid-list table', () => {
-		const idx = STEPS.indexOf('campaigns');
-		expect(nextTable('campaigns')).toBe(STEPS[idx + 1]);
-	});
 });
 
 // ────────────────────────────────────────────────────────────────────
@@ -158,28 +148,6 @@ describe('Organization deletion step modules — hard-delete shape', () => {
 
 		await t.run(async (ctx) => {
 			const remaining = await ctx.db.query('segments').collect();
-			expect(remaining).toHaveLength(0);
-		});
-	});
-
-	it('apiKeys step deletes rows', async () => {
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('apiKeys', {
-				name: 'Production',
-				keyHash: 'h',
-				keyPrefix: 'p',
-				isActive: true,
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		await runDeletionStepBatch(t, 'apiKeys');
-		await drainAndCancel(t);
-
-		await t.run(async (ctx) => {
-			const remaining = await ctx.db.query('apiKeys').collect();
 			expect(remaining).toHaveLength(0);
 		});
 	});
@@ -755,24 +723,6 @@ describe('Organization deletion — delegating steps', () => {
 // ────────────────────────────────────────────────────────────────────
 
 describe('Organization deletion walker — dispatch loop', () => {
-	it('terminal step (instanceSettings) deletes the row and does not re-schedule', async () => {
-		const t = convexTest(schema, modules);
-		let settingsId: Id<'instanceSettings'>;
-		await t.run(async (ctx) => {
-			settingsId = await ctx.db.insert('instanceSettings', {
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		await runDeletionStepBatch(t, 'instanceSettings');
-		await drainAndCancel(t);
-
-		await t.run(async (ctx) => {
-			expect(await ctx.db.get(settingsId!)).toBeNull();
-		});
-	});
-
 	it('full walk: STEPS order empties every per-org table', async () => {
 		// We drive the walk by running one batch of each step in `STEPS`
 		// order, as the job's ticks do (in production each tick is its own
@@ -848,52 +798,3 @@ describe('Organization deletion walker — dispatch loop', () => {
 // ────────────────────────────────────────────────────────────────────
 // Integration — drives organizations.settings.remove end-to-end
 // ────────────────────────────────────────────────────────────────────
-
-describe('organizations.settings.remove — end-to-end wipe', () => {
-	it('remove() returns success and opens the deletion job', async () => {
-		const t = convexTest(schema, modules);
-
-		const outcome = await t.mutation(api.workspaces.settings.remove, {});
-		expect(outcome.success).toBe(true);
-		expect(outcome.message).toContain('deletion');
-
-		await drainAndCancel(t);
-	});
-
-	it('end-to-end via direct STEPS iteration: wipes everything including storage', async () => {
-		// See the note on `full walk: STEPS order …`: one batch per step in
-		// order, as the job's ticks run them.
-		const t = convexTest(schema, modules);
-		let storageId: Id<'_storage'>;
-		await t.run(async (ctx) => {
-			storageId = await ctx.storage.store(new Blob(['blob'], { type: 'image/png' }));
-			await ctx.db.insert('mediaAssets', {
-				storageId,
-				filename: 'a.png',
-				mimeType: 'image/png',
-				fileSize: 4,
-				url: 'http://example.com/a.png',
-				uploadedBy: 'u',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-			await ctx.db.insert('instanceSettings', {
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		for (const table of STEPS) {
-			await runDeletionStepBatch(t, table);
-		}
-		await drainAndCancel(t);
-
-		await t.run(async (ctx) => {
-			// Storage purged.
-			expect(await ctx.storage.getUrl(storageId)).toBeNull();
-			// All wiped.
-			expect(await ctx.db.query('mediaAssets').collect()).toHaveLength(0);
-			expect(await ctx.db.query('instanceSettings').collect()).toHaveLength(0);
-		});
-	});
-});

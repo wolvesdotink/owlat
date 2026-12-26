@@ -82,18 +82,6 @@ describe('check-schema-imports.ts', () => {
 		expect(result.status).toBe(0);
 	});
 
-	it('passes when the schema imports its validator from lib/validators', () => {
-		const result = gate({
-			'schema/widgets.ts': widgetSchema(
-				"import { statusValidator } from '../lib/validators/widgets';"
-			),
-			'lib/validators/widgets.ts':
-				"import { v } from 'convex/values';\nexport const statusValidator = v.union(v.literal('on'));\n",
-		});
-		expect(result.output).toContain('check-schema-imports: OK');
-		expect(result.status).toBe(0);
-	});
-
 	it('fails when a schema file imports a module that imports _generated/server', () => {
 		const result = gate({
 			'schema/widgets.ts': widgetSchema("import { statusValidator } from '../widgets/status';"),

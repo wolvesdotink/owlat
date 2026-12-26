@@ -175,6 +175,12 @@ export interface SocialLink {
 	iconStorageId?: string;
 	/** Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL. */
 	iconMediaAssetId?: string;
+	/** Icon shown in place of the other one in dark mode */
+	darkIconUrl?: string;
+	/** Set by the media library for a picture picked as `darkIconUrl`. Leave it out for an external URL. */
+	darkIconStorageId?: string;
+	/** Set by the media library for a picture picked as `darkIconUrl`. Leave it out for an external URL. */
+	darkIconMediaAssetId?: string;
 }
 
 /**

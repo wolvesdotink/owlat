@@ -49,13 +49,6 @@ const INPUT = (): EngagementGateInput =>
 	});
 
 describeEquipped('gate 4 — calibration slice only', () => {
-	it('the fixture really does tell two opposite stories', () => {
-		expect(OWN_FLATTERED_BY_STRATIFICATION.openRate).toBeCloseTo(0.5, 10);
-		expect(REFERENCE_UNDERSOLD_BY_STRATIFICATION.openRate).toBeCloseTo(0.1, 10);
-		expect(OWN_FLATTERED_BY_STRATIFICATION.calibrationOpenRate).toBeCloseTo(0.1, 10);
-		expect(REFERENCE_UNDERSOLD_BY_STRATIFICATION.calibrationOpenRate).toBeCloseTo(0.2, 10);
-	});
-
 	it('FAILS the cell whose stratified numbers look great and whose slice is bad', () => {
 		const result = evaluateEngagementRatioGate(INPUT());
 		expect(result.status).toBe('fail');

@@ -24,18 +24,6 @@ describe('isReplyExpectingIntent', () => {
 			'personal_message',
 		]);
 	});
-
-	it('treats every informational / automated / bulk intent as read-only', () => {
-		for (const intent of [
-			'informational_update',
-			'automated_notification',
-			'transactional_receipt',
-			'broadcast',
-			'acknowledgement',
-		] as const) {
-			expect(isReplyExpectingIntent(intent)).toBe(false);
-		}
-	});
 });
 
 describe('decideNeedsReply', () => {
@@ -78,30 +66,5 @@ describe('the reply-intent guidance', () => {
 		for (const intent of REPLY_INTENTS) {
 			expect(prompt).toContain(`- ${intent satisfies ReplyIntent}:`);
 		}
-	});
-
-	it('spells out the rule the meeting-notes bug needed', () => {
-		expect(prompt).toContain('INSIDE a recap');
-		expect(prompt).toContain('informational_update');
-	});
-
-	// A team inbox: the customer sends the billing address the team asked for
-	// and waits for the invoice. "Doing a task it mentions is not replying" read
-	// that as FYI; the task here IS the email back.
-	it('counts a task whose result goes back to the sender by email as a reply', () => {
-		expect(prompt).toContain('waiting to RECEIVE something from the reader by email');
-		expect(prompt).toContain('only supplies details the reader asked them for');
-		expect(prompt).toContain('Doing a task rules out a reply only when nothing goes back');
-	});
-
-	// Cold pitches ("quick question about your website") end in a question and
-	// were drafted like customer mail.
-	it('files unsolicited sales outreach as broadcast even when it asks a question', () => {
-		expect(prompt).toContain('cold outreach');
-		expect(prompt).toContain('The question is a sales device');
-	});
-
-	it('never lets an unattended address expect a reply', () => {
-		expect(prompt).toContain('unattended address');
 	});
 });

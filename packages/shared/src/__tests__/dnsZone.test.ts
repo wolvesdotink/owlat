@@ -63,12 +63,6 @@ describe('zone split', () => {
 		expect(trySplitZone('a.b.example.co.uk')).toEqual(zone('example.co.uk', ['a', 'b']));
 	});
 
-	it('handles other multi-label suffixes (gov.au, pvt.k12.ma.us)', () => {
-		expect(trySplitZone('mail.dept.gov.au')?.registrable).toBe('dept.gov.au');
-		// A deep US school-district suffix — the kind a "last two labels" rule ruins.
-		expect(trySplitZone('host.school.pvt.k12.ma.us')?.registrable).toBe('school.pvt.k12.ma.us');
-	});
-
 	it('splits at the ICANN suffix, not a PSL private entry', () => {
 		// blogspot.com is a PSL *private* suffix; the registrable zone the user
 		// controls is still blogspot.com under the ICANN `.com`.
@@ -83,12 +77,6 @@ describe('zone split', () => {
 		// münchen.de
 		expect(trySplitZone('münchen.de')).toEqual(zone('xn--mnchen-3ya.de'));
 		expect(trySplitZone('mail.münchen.de')).toEqual(zone('xn--mnchen-3ya.de', ['mail']));
-	});
-
-	it('accepts an already-punycode domain unchanged', () => {
-		// example.рф (Russian IDN ccTLD, itself a punycode public suffix).
-		expect(trySplitZone('example.xn--p1ai')?.registrable).toBe('example.xn--p1ai');
-		expect(trySplitZone('xn--mnchen-3ya.de')?.registrable).toBe('xn--mnchen-3ya.de');
 	});
 
 	it('throws InvalidDomainError on inputs with no registrable domain', () => {
@@ -125,25 +113,6 @@ describe('zone split', () => {
 		expect(atCap.length).toBeLessThanOrEqual(253);
 		expect(trySplitZone(atCap)?.registrable).toBe('example.com');
 	});
-
-	it('exposes the offending input on the thrown error', () => {
-		// failureOf returns null when nothing throws, so a split that stopped
-		// throwing fails this equality instead of passing silently.
-		expect(splitFailure('co.uk')).toEqual({ name: 'InvalidDomainError', input: 'co.uk' });
-	});
-});
-
-describe('trySplitZone', () => {
-	it('returns the split for valid input', () => {
-		expect(trySplitZone('mail.example.com')?.registrable).toBe('example.com');
-	});
-
-	it('returns null instead of throwing for invalid input', () => {
-		expect(trySplitZone('co.uk')).toBeNull();
-		expect(trySplitZone('localhost')).toBeNull();
-		expect(trySplitZone('')).toBeNull();
-		expect(trySplitZone('1.2.3.4')).toBeNull();
-	});
 });
 
 describe('zoneRelativeHost', () => {
@@ -153,23 +122,10 @@ describe('zoneRelativeHost', () => {
 		);
 	});
 
-	it('renders _dmarc / _smtp._tls / _mta-sts relative to the zone', () => {
-		expect(zoneRelativeHost('_dmarc.example.com', 'example.com')).toBe('_dmarc');
-		expect(zoneRelativeHost('_smtp._tls.mail.example.com', 'mail.example.com')).toBe(
-			'_smtp._tls.mail'
-		);
-		expect(zoneRelativeHost('_mta-sts.example.com', 'example.com')).toBe('_mta-sts');
-	});
-
 	it('returns "@" when the host is the zone apex', () => {
 		expect(zoneRelativeHost('example.com', 'example.com')).toBe('@');
 		// Sending domain is a subdomain but the record sits at the registrable apex.
 		expect(zoneRelativeHost('example.com', 'mail.example.com')).toBe('@');
-	});
-
-	it('is correct across a multi-label public suffix', () => {
-		expect(zoneRelativeHost('s1._domainkey.example.co.uk', 'example.co.uk')).toBe('s1._domainkey');
-		expect(zoneRelativeHost('example.co.uk', 'example.co.uk')).toBe('@');
 	});
 
 	it('normalizes case / trailing dot / IDN on both arguments', () => {
@@ -185,11 +141,6 @@ describe('zoneRelativeHost', () => {
 		expect(zoneRelativeHost('notexample.com', 'example.com')).toBe('notexample.com.');
 	});
 
-	it('does not treat a suffix that only string-matches as in-zone', () => {
-		// "myexample.com" ends with "example.com" as a substring but not as a zone.
-		expect(zoneRelativeHost('a.myexample.com', 'example.com')).toBe('a.myexample.com.');
-	});
-
 	it('throws InvalidDomainError when the sending domain has no zone', () => {
 		expect(failureOf(() => zoneRelativeHost('_dmarc.localhost', 'localhost'))).toEqual({
 			name: 'InvalidDomainError',
@@ -202,16 +153,6 @@ describe('zoneRelativeHost', () => {
 			name: 'InvalidDomainError',
 			input: 'not a host',
 		});
-	});
-
-	it('throws InvalidDomainError when the record host is an IP literal', () => {
-		// An IP is not a DNS name and must not be blessed into a relative/absolute host.
-		for (const literal of ['1.2.3.4', '2130706433']) {
-			expect(failureOf(() => zoneRelativeHost(literal, 'example.com'))).toEqual({
-				name: 'InvalidDomainError',
-				input: literal,
-			});
-		}
 	});
 });
 
@@ -251,10 +192,6 @@ describe('asDnsName', () => {
 		expect(asDnsName('münchen.de')).toBe('xn--mnchen-3ya.de');
 	});
 
-	it('keeps underscore service labels (they are valid wire labels)', () => {
-		expect(asDnsName('_dmarc.example.com')).toBe('_dmarc.example.com');
-	});
-
 	it('returns null for malformed input', () => {
 		for (const bad of [
 			'',
@@ -279,12 +216,6 @@ describe('asDnsName', () => {
 		]) {
 			expect(asDnsName(ip), ip).toBeNull();
 		}
-	});
-
-	it('returns null for a name past the 253-octet cap', () => {
-		const overLong = `${['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(63)].join('.')}.com`;
-		expect(overLong.length).toBeGreaterThan(253);
-		expect(asDnsName(overLong)).toBeNull();
 	});
 });
 

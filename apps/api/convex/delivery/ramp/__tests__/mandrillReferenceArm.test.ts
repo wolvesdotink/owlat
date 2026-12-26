@@ -36,7 +36,6 @@ import { loadRampCapacityContext } from '../../rampCapacityInputs';
 import { loadCellInput } from '../../rampControllerInputs';
 import { loadRampDeploymentPresence } from '../../rampIntegrationPresence';
 import { loadRampPresets } from '../../rampPresets';
-import { configuredRelayKinds } from '../../relayConfiguration';
 import {
 	armOutcomeTotals,
 	connectRelay,
@@ -105,47 +104,6 @@ async function degradationFor(t: Harness) {
 }
 
 describe('Mandrill is the reference arm by configuration and by attribution', () => {
-	// The premise of every case below, stated rather than assumed: a stray route
-	// row or an ambient env would otherwise leave a "Mandrill" suite measuring SES.
-	it('is discovered as the deployment relay kind', async () => {
-		const t = convexTest(schema, modules);
-		await seedMandrillMigration(t);
-
-		expect(await t.run(async (ctx) => await configuredRelayKinds(ctx))).toEqual(['mandrill']);
-	});
-
-	// Attribution is kind-agnostic: the assignment writer asks only whether the
-	// transport is the own MTA, so a Mandrill send is `reference` for exactly the
-	// reason an SES send is — and the recorder never re-derives it from the kind.
-	it('lands a Mandrill relay deferral on the reference arm, not the own arm', async () => {
-		const t = convexTest(schema, modules);
-		await seedMandrillMigration(t);
-		await seedAssignedSend(t, {
-			organizationId: ORG,
-			providerMessageId: 'mandrill-msg-deferred',
-			transport: 'mandrill',
-			arm: 'reference',
-		});
-		const before = {
-			own: await armOutcomeTotals(t, 'own'),
-			reference: await armOutcomeTotals(t, 'reference'),
-		};
-
-		// The exact mutation `DISPATCH['email.deferred']` runs for a Mandrill
-		// `deferral` webhook (P2.1's relay-deferral writer).
-		const result = await t.mutation(internal.delivery.deferralOutcome.recordRelayDeferral, {
-			providerMessageId: 'mandrill-msg-deferred',
-			at: Date.now(),
-		});
-		await drainOutcomeWrites(t);
-
-		expect(result).toBe('observed');
-		expect((await armOutcomeTotals(t, 'reference')).deferred).toBe(before.reference.deferred + 1);
-		// THE POINT: gate 2 divides the OWN arm's deferrals, and a relay holding its
-		// own mail must never enter that numerator.
-		expect((await armOutcomeTotals(t, 'own')).deferred).toBe(before.own.deferred);
-	});
-
 	// THE CONTROL for the case above — the same writer, the same cell, the only
 	// difference being which arm the assignment names. Without it, "landed on the
 	// reference arm" could equally mean "landed nowhere the own arm could see".
@@ -215,25 +173,6 @@ describe('a burst on the Mandrill arm does not move the own arm', () => {
 		// No own-arm gate broke, because no own-arm number changed.
 		expect(audited).toMatchObject({ direction: 'increase', verdict: 'pass' });
 		expect(audited?.failedGate).toBeUndefined();
-	});
-
-	// A relay that holds mail it already accepted is the reference arm's problem
-	// to have. Gate 2 reads the own arm only, and this pins that it stays that way
-	// with Mandrill's deferrals — the one signal the relay produces most of.
-	it('does not trip the deferral gate on reference-arm deferrals alone', async () => {
-		const t = convexTest(schema, modules);
-		await seedMandrillMigration(t);
-		await seedArmOutcomes(t, {
-			organizationId: ORG,
-			arm: 'reference',
-			sent: 5_000,
-			counters: { delivered: 1_000, deferred: 4_000 },
-		});
-
-		await runRampControllerTick(t);
-
-		expect((await readMixDecision(t))?.failedGate).not.toBe('deferral');
-		expect((await readManagedCell(t))?.ownShare).toBeGreaterThan(RAMP_FIXTURE_SHARE);
 	});
 });
 

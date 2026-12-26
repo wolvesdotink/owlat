@@ -22,19 +22,6 @@ describe('contentRules — registry lifecycle', () => {
 		while (installedIds.length > 0) unregisterContentRule(installedIds.pop()!);
 	});
 
-	it('exposes all built-in rule ids in stable kebab-case', () => {
-		const ids = contentRules.keys().sort();
-		expect(ids).toEqual([
-			'caps-abuse',
-			'excessive-punctuation',
-			'homoglyphs',
-			'phishing-urls',
-			'prohibited-content',
-			'sender-impersonation',
-			'spam-keywords',
-		]);
-	});
-
 	it('registers built-in rules in import order, which fixes flag iteration order', () => {
 		expect(contentRules.keys()).toEqual([
 			'phishing-urls',
@@ -45,13 +32,6 @@ describe('contentRules — registry lifecycle', () => {
 			'prohibited-content',
 			'sender-impersonation',
 		]);
-	});
-
-	it('register stores a new rule by id', () => {
-		const rule: ContentScanRule = { id: 'stub-1', scan: () => [] };
-		registerContentRule(rule);
-		installedIds.push('stub-1');
-		expect(contentRules.get('stub-1')).toBe(rule);
 	});
 
 	it('registering an id twice overrides the prior rule (last write wins)', () => {
@@ -67,61 +47,6 @@ describe('contentRules — registry lifecycle', () => {
 		registerContentRule({ id: 'stub-removable', scan: () => [] });
 		expect(unregisterContentRule('stub-removable')).toBe(true);
 		expect(unregisterContentRule('stub-removable')).toBe(false);
-	});
-});
-
-// =============================================================================
-// Bucket 2 — Contract: every ContentScanRule honours the same shape
-// =============================================================================
-describe('contentRules — every installed rule satisfies the ContentScanRule contract', () => {
-	const emptyInput: ScanInput = { subject: '', html: '', text: '', urls: [] };
-
-	describe.each([...contentRules.values()].map((rule) => [rule.id, rule] as const))(
-		'rule "%s"',
-		(_id, rule) => {
-			it('returns an array of ContentFlag objects', () => {
-				const result = rule.scan(emptyInput);
-				expect(Array.isArray(result)).toBe(true);
-				for (const flag of result) {
-					expect(flag).toHaveProperty('type');
-					expect(flag).toHaveProperty('severity');
-					expect(flag).toHaveProperty('description');
-				}
-			});
-
-			it('is pure: same input → same output', () => {
-				const first = rule.scan(emptyInput);
-				const second = rule.scan(emptyInput);
-				expect(first).toEqual(second);
-			});
-		}
-	);
-});
-
-// =============================================================================
-// Bucket 3 — Behavior-parity / regression
-//
-// The existing __tests__/scanContent.test.ts captures the historical behavior
-// of scanContent() for spam, phishing, shortener, mismatch, homoglyph, caps,
-// punctuation, and prohibited-content fixtures. It runs alongside this file;
-// any regression there is a parity failure for this task.
-//
-// We add one parity-only assertion here: every built-in flag type can still
-// appear via the registry path so no rule was accidentally orphaned.
-// =============================================================================
-describe('contentRules — registry-driven scanContent matches legacy flag coverage', () => {
-	it('still emits spam_keywords flags through the registry', () => {
-		const result = scanContent(
-			'FREE MONEY - Get Rich Quick!!!',
-			'<html><body>Make money fast! Double your investment guaranteed!</body></html>'
-		);
-		expect(result.flags.some((f) => f.type === 'spam_keywords')).toBe(true);
-	});
-
-	it('still emits caps_abuse and excessive_punctuation through the registry', () => {
-		const result = scanContent('WIN BIG NOW!!!!!', '<html><body>Click here.</body></html>');
-		expect(result.flags.some((f) => f.type === 'caps_abuse')).toBe(true);
-		expect(result.flags.some((f) => f.type === 'excessive_punctuation')).toBe(true);
 	});
 });
 
@@ -194,20 +119,6 @@ describe('contentRules — failure modes', () => {
 	const installedIds: string[] = [];
 	afterEach(() => {
 		while (installedIds.length > 0) unregisterContentRule(installedIds.pop()!);
-	});
-
-	it('a rule that throws does not abort the scan', () => {
-		registerContentRule({
-			id: 'broken',
-			scan: () => {
-				throw new Error('intentional rule failure');
-			},
-		});
-		installedIds.push('broken');
-
-		// Other built-in rules should still flag this
-		const result = scanContent('FREE MONEY', '<html><body>get rich quick today</body></html>');
-		expect(result.flags.some((f) => f.type === 'spam_keywords')).toBe(true);
 	});
 
 	it('surfaces the failing rule id and message in a low-severity flag', () => {

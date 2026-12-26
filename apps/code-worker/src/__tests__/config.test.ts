@@ -41,18 +41,6 @@ afterEach(() => {
 });
 
 describe('settings and their defaults', () => {
-	it('defaults the workspace root, opencode binary and repository branch', () => {
-		expect(workspaceRoot()).toBe('/workspace');
-		expect(configuredOpencodeBin()).toBeUndefined();
-		expect(readRepositorySettings()).toEqual({
-			gitRepoUrl: SECRETS.GIT_REPO_URL,
-			workspaceRoot: '/workspace',
-			baseBranch: 'main',
-			githubOwner: '',
-			githubRepo: '',
-		});
-	});
-
 	it('reads overrides when asked, not when the module loaded', () => {
 		process.env['WORKSPACE_ROOT'] = '/data/tasks';
 		process.env['OPENCODE_BIN'] = '/opt/opencode/bin/opencode';

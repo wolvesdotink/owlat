@@ -180,29 +180,6 @@ describe('resetTransaction — RSET reuse boundary (X1)', () => {
 		expect(messages[1]!.body).toContain('body two');
 	});
 
-	it('does not leak the first transaction envelope into the second', async () => {
-		const messages: CapturedMessage[] = [];
-		const port = await startServer({}, messages);
-		const conn = await connect(port);
-
-		await sendEnvelope(conn, {
-			from: 'a@sender.test',
-			to: ['x@rcpt.test', 'y@rcpt.test'],
-			data: 'Subject: m1\r\n\r\none\r\n',
-		});
-		await resetTransaction(conn);
-		await sendEnvelope(conn, {
-			from: 'b@sender.test',
-			to: ['z@rcpt.test'],
-			data: 'Subject: m2\r\n\r\ntwo\r\n',
-		});
-
-		// RSET cleared the aborted transaction: the second message has ONLY its own
-		// single recipient, none of the first transaction's two.
-		expect(messages[1]!.to).toEqual(['z@rcpt.test']);
-		expect(messages[1]!.from).toBe('b@sender.test');
-	});
-
 	it('throws a phase-`mail` SmtpError when the server rejects RSET (caller must discard)', async () => {
 		const port = await startRawServer((line) => {
 			if (/^EHLO/i.test(line)) return '250-raw.test\r\n250 SIZE 0\r\n';

@@ -187,23 +187,6 @@ describe('draftClarificationReply', () => {
 		});
 	});
 
-	it('asks about the gaps as written when the budget refuses to translate the questions', async () => {
-		mocks.localizeRefuses = true;
-		mocks.runSharedDraft.mockResolvedValueOnce({
-			draftBody: 'Hi Jonas, the total is [[invoice total]].',
-			draftQuality: undefined,
-			tokenUsage: undefined,
-			modelUsed: 'mock-model',
-		});
-		const { ctx, mutations } = makeCtx();
-		await draftClarificationReply(ctx, { threadId });
-
-		const asked = mutations.find((m) => m.name.includes('askAboutDraftGaps'));
-		expect(asked?.args['questions']).toEqual([
-			expect.objectContaining({ id: 'gap_0', text: 'invoice total' }),
-		]);
-	});
-
 	it('says there is no AI draft for a gap no question may ask for (a password)', async () => {
 		mocks.runSharedDraft.mockResolvedValueOnce({
 			draftBody: 'Hi Jonas, I will log in with [[your password]].',

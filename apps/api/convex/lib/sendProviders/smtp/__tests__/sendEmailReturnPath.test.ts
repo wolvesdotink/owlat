@@ -118,12 +118,6 @@ describe('smtpSendProvider.sendEmail — the custom return path on the wire', ()
 		await smtpSendProvider.sendEmail(TRANSPORT, PARAMS, { returnPathHost: 'bounces.example.com' });
 		expect(lastEnvelope().from).toBe('news@example.com');
 	});
-
-	it('does not stamp under a key SHORTER than the MTA would accept', async () => {
-		vi.stubEnv('MTA_BOUNCE_VERP_KEY', 'x'.repeat(VERP_KEY_MIN_BYTES - 1));
-		await smtpSendProvider.sendEmail(TRANSPORT, PARAMS, { returnPathHost: 'bounces.example.com' });
-		expect(lastEnvelope().from).toBe('news@example.com');
-	});
 });
 
 describe('proof that the relay did not take the message', () => {

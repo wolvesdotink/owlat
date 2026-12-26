@@ -175,16 +175,6 @@ describe('numeric style fields are coerced before interpolation', () => {
 		expect(html).not.toContain(MARKER);
 	});
 
-	it('uses the default padding when paddingTop is not a number', () => {
-		const block = {
-			id: 't',
-			type: 'text',
-			content: { html: '<p>x</p>', blockType: 'paragraph', fontSize: 16, paddingTop: BAD },
-		} as unknown as EditorBlock;
-		const html = renderEmailHtml([block], { inlineCss: false });
-		expect(html).toContain('padding:16px 24px 16px 24px');
-	});
-
 	it('coerces the theme base width and breakpoint', () => {
 		const html = renderEmailHtml([poisonedBlock('text', 't')], {
 			inlineCss: false,

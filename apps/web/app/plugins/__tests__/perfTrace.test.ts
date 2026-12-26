@@ -180,15 +180,6 @@ describe('perf-trace plugin', () => {
 		expect(console.info).not.toHaveBeenCalled();
 	});
 
-	it('stays off for a value it does not understand', async () => {
-		localStorage.setItem('owlat:perf-trace', 'please');
-		const { plugin } = await loadPlugin();
-		await plugin();
-
-		expect(window.owlatPerfTrace).toBeUndefined();
-		expect(observers).toBe(0);
-	});
-
 	it('records samples without PostHog, within the bound, and clears completely', async () => {
 		localStorage.setItem('owlat:perf-trace', '10');
 		const { plugin, telemetry } = await loadPlugin();

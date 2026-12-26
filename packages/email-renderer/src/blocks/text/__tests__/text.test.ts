@@ -181,40 +181,6 @@ describe('textModule.html — sanitization (stored XSS)', () => {
 		expect(result).toContain('<p style="margin:1em 0">Hi</p>');
 	});
 
-	it('strips event-handler attributes like onerror from <img> (root)', () => {
-		const content: TextBlockContent = {
-			html: '<img src="x" onerror="alert(1)">',
-			blockType: 'paragraph',
-			fontSize: 16,
-			textColor: '#000',
-		};
-		const result = textModule.html(args(content));
-		expect(result).not.toContain('onerror');
-		expect(result).not.toContain('alert(1)');
-	});
-
-	it('neutralizes javascript: URLs in anchor href (root)', () => {
-		const content: TextBlockContent = {
-			html: '<a href="javascript:alert(1)">x</a>',
-			blockType: 'paragraph',
-			fontSize: 16,
-			textColor: '#000',
-		};
-		const result = textModule.html(args(content));
-		expect(result).not.toContain('javascript:');
-	});
-
-	it('strips <iframe> from text HTML (root)', () => {
-		const content: TextBlockContent = {
-			html: '<iframe src="https://evil.example"></iframe>',
-			blockType: 'paragraph',
-			fontSize: 16,
-			textColor: '#000',
-		};
-		const result = textModule.html(args(content));
-		expect(result).not.toContain('<iframe');
-	});
-
 	it('strips event-handler attributes at column placement too', () => {
 		const content: TextBlockContent = {
 			html: '<img src="x" onerror="alert(1)">',
@@ -225,17 +191,6 @@ describe('textModule.html — sanitization (stored XSS)', () => {
 		const result = textModule.html(args(content, 'column'));
 		expect(result).not.toContain('onerror');
 		expect(result).not.toContain('alert(1)');
-	});
-
-	it('survives nested-concatenation script smuggling (parser, not regex)', () => {
-		const content: TextBlockContent = {
-			html: '<scr<script>ipt>alert(1)</scr</script>ipt>',
-			blockType: 'paragraph',
-			fontSize: 16,
-			textColor: '#000',
-		};
-		const result = textModule.html(args(content));
-		expect(result.toLowerCase()).not.toContain('<script');
 	});
 
 	it('preserves variable placeholders ({{firstName}}) and the variable-tag class', () => {

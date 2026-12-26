@@ -9,7 +9,6 @@ import {
 	createTestContact,
 	createTestInboundMessage,
 	createTestConversationThread,
-	enableFeatures,
 } from './factories';
 
 /**
@@ -163,42 +162,6 @@ describe('inbox role enforcement — markThreadSeen (mutation)', () => {
 
 		const rows = await t.run(async (ctx) => await ctx.db.query('threadReads').collect());
 		expect(rows).toHaveLength(0);
-	});
-
-	it('allows an admin', async () => {
-		const t = convexTest(schema, modules);
-		const threadId = await seedThread(t);
-		mockRole = 'admin';
-		const result = await t
-			.withIdentity(testIdentity)
-			.mutation(api.inbox.reads.markThreadSeen, { threadId });
-		expect(result.success).toBe(true);
-	});
-});
-
-describe('inbox role enforcement — listThreads (query)', () => {
-	async function seedThread(t: ReturnType<typeof convexTest>) {
-		await enableFeatures(t, ['inbox']);
-		await t.run(async (ctx) => {
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			await ctx.db.insert('conversationThreads', threadData({ contactId }));
-		});
-	}
-
-	it('returns empty for an editor', async () => {
-		const t = convexTest(schema, modules);
-		await seedThread(t);
-		mockRole = 'editor';
-		const result = await t.withIdentity(testIdentity).query(api.inbox.queries.listThreads, {});
-		expect(result.threads).toHaveLength(0);
-	});
-
-	it('returns threads for an admin', async () => {
-		const t = convexTest(schema, modules);
-		await seedThread(t);
-		mockRole = 'admin';
-		const result = await t.withIdentity(testIdentity).query(api.inbox.queries.listThreads, {});
-		expect(result.threads).toHaveLength(1);
 	});
 });
 

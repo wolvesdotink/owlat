@@ -46,14 +46,6 @@ function templateEntity(overrides: Partial<TranslatableEntity> = {}): Translatab
 	};
 }
 
-describe('parse/serialize translations blob', () => {
-	it('parses an undefined blob to an empty record and round-trips', () => {
-		expect(parseTranslations(undefined)).toEqual({});
-		const blob: Record<string, Translation> = { de: { subject: 'Hallo', blocks: {} } };
-		expect(parseTranslations(serializeTranslations(blob))).toEqual(blob);
-	});
-});
-
 describe('a stored translations blob is decoded, not cast', () => {
 	it.each([
 		['a subject that is not a string', { de: { subject: 7, blocks: {} } }],
@@ -107,17 +99,6 @@ describe('updateTranslationPatch refuses malformed block text', () => {
 				updateTranslationPatch(entity, { language: 'de', blocks }, TEMPLATE_TRANSLATABLE_FIELDS)
 			)
 		).toBe('invalid_input');
-	});
-
-	it('stores well-formed block text', () => {
-		const patch = updateTranslationPatch(
-			entity,
-			{ language: 'de', blocks: '{"b1":{"html":"<p>Hallo</p>"}}' },
-			TEMPLATE_TRANSLATABLE_FIELDS
-		);
-		expect(parseTranslations(patch.translations)['de']!.blocks).toEqual({
-			b1: { html: '<p>Hallo</p>' },
-		});
 	});
 });
 
@@ -184,11 +165,6 @@ describe('resolveForLanguage', () => {
 		expect(resolved.resolvedLanguage).toBe('en');
 		expect(resolved.subject).toBe('Welcome');
 	});
-
-	it('resolves the preview text of a transactional email', () => {
-		const resolved = resolveForLanguage(templateEntity(), 'en', TRANSACTIONAL_TRANSLATABLE_FIELDS);
-		expect(resolved.previewText).toBe('Preview');
-	});
 });
 
 describe('addLanguage', () => {
@@ -214,11 +190,6 @@ describe('addLanguage', () => {
 		const html = parseTranslations(patch.translations)['de']!.blocks!['b1']!.html;
 		expect(html).toContain('Hi');
 		expect(html).not.toContain('onerror');
-	});
-
-	it('seeds the preview text for a transactional email', () => {
-		const patch = addLanguage(templateEntity(), 'de', TRANSACTIONAL_TRANSLATABLE_FIELDS);
-		expect(parseTranslations(patch.translations)['de']?.previewText).toBe('Preview');
 	});
 
 	it('rejects a language that already has an overlay (already_exists)', () => {

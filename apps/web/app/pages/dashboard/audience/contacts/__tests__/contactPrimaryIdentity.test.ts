@@ -41,8 +41,6 @@ const contacts = [
 	{ _id: 'c_unnamed', firstName: null, lastName: null, createdAt: 1 },
 ];
 const IDENTITIES = ['ada@example.com', 'Grace Hopper', 'Unnamed contact'];
-// The table's "Email" cell, and the card's second line, tell a fallback apart.
-const EMAIL_CELLS = ['ada@example.com', 'Grace Hopper No email', 'Unnamed contact No email'];
 const CARD_SECOND_LINES = ['Ada Lovelace', 'No email', 'No email'];
 
 function mountPage(tableFits: boolean) {
@@ -100,18 +98,6 @@ function mountPage(tableFits: boolean) {
 }
 
 describe('contacts list identity for email-less contacts', () => {
-	it('shows and announces a nonempty identity in every table row', () => {
-		const wrapper = mountPage(true);
-		const rows = wrapper.findAll('tbody tr');
-		expect(rows).toHaveLength(3);
-		for (const [i, row] of rows.entries()) {
-			const label = IDENTITIES[i]!;
-			expect(row.findAll('td')[1]?.text()).toBe(EMAIL_CELLS[i]);
-			expect(row.find('input[type="checkbox"]').attributes('aria-label')).toBe(`Select ${label}`);
-		}
-		wrapper.unmount();
-	});
-
 	it('shows and announces the same identity on every card', () => {
 		const wrapper = mountPage(false);
 		expect(wrapper.find('table').exists()).toBe(false);

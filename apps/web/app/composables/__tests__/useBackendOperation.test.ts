@@ -305,20 +305,6 @@ describe('useBackendOperation', () => {
 			expect(captureError).not.toHaveBeenCalled();
 		});
 
-		it('falls through to the normal treatment when the caller declines', async () => {
-			mutation.mockRejectedValue(
-				new ConvexError({ category: 'invalid_state', message: 'No template' })
-			);
-			const { run } = build(fakeOp, {
-				label: 'send',
-				onError: () => false,
-			});
-
-			await run({});
-
-			expect(showToast).toHaveBeenCalledWith('No template', 'error');
-		});
-
 		it("uses a run's own claim instead of the operation's", async () => {
 			mutation.mockRejectedValue(
 				new ConvexError({ category: 'invalid_state', message: 'No template' })

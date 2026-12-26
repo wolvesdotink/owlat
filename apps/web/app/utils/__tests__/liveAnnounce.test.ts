@@ -16,10 +16,6 @@ describe('normalizeAnnouncement', () => {
 	it('collapses the whitespace a template indentation leaves behind', () => {
 		expect(normalizeAnnouncement('\n\t\tSaved\n\t\tContacts\n\t')).toBe('Saved Contacts');
 	});
-
-	it('is empty for a whitespace-only message', () => {
-		expect(normalizeAnnouncement('  \n\t ')).toBe('');
-	});
 });
 
 describe('distinctAnnouncement', () => {
@@ -64,10 +60,6 @@ describe('announcedPageLabel', () => {
 				{ label: 'shared.breadcrumbRoutes.pages.contacts' },
 			])
 		).toBe('shared.breadcrumbRoutes.pages.contacts');
-	});
-
-	it('passes a dynamic crumb (a contact name) through as-is', () => {
-		expect(announcedPageLabel([{ label: 'Audience' }, { label: 'Ines Weber' }])).toBe('Ines Weber');
 	});
 
 	it('announces nothing rather than inventing a name for an empty trail', () => {

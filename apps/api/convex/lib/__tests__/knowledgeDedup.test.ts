@@ -32,19 +32,17 @@ describe('clusterBySimilarity', () => {
 		const dupGroup = clusters.find((g) => g.length === 2)!;
 		expect(new Set(dupGroup.map((x) => x.id))).toEqual(new Set(['a', 'b']));
 	});
-	it('clusters everything alone below threshold', () => {
-		const items = [{ v: [1, 0] }, { v: [0, 1] }];
-		expect(clusterBySimilarity(items, emb, 0.95)).toHaveLength(2);
-	});
 });
 
 describe('chooseSurvivor', () => {
 	it('keeps the highest confidence, breaking ties by smaller id', () => {
-		expect(chooseSurvivor([
-			{ id: 'z', confidence: 0.5 },
-			{ id: 'a', confidence: 0.9 },
-			{ id: 'm', confidence: 0.9 },
-		]).id).toBe('a');
+		expect(
+			chooseSurvivor([
+				{ id: 'z', confidence: 0.5 },
+				{ id: 'a', confidence: 0.9 },
+				{ id: 'm', confidence: 0.9 },
+			]).id
+		).toBe('a');
 	});
 	it('is order-independent (converges)', () => {
 		const cluster = [

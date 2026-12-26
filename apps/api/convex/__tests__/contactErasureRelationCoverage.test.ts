@@ -311,14 +311,6 @@ afterEach(() => {
 });
 
 describe('every delete/unlink relation has a phase behind it', () => {
-	it('seeds a row for every declared relation', async () => {
-		const t = newHarness();
-		const seeded = await seedEveryClearingRelation(t, {});
-		const declared =
-			CONTACT_RELATIONS.filter(isClearing).length + DESCENDANT_RELATIONS.filter(isClearing).length;
-		expect(seeded.rows).toHaveLength(declared);
-	});
-
 	it('inline erasure (organization wipe, sample data) clears them all', async () => {
 		const t = newHarness();
 		const seeded = await seedEveryClearingRelation(t, {});

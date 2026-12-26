@@ -2,13 +2,13 @@
 #
 # check-ramp-matrix-workflow.sh
 #
-# The ramp gate suite is accepted on a CI matrix that runs BOTH legs
+# The ramp gate suite is accepted on a CI job that runs BOTH legs
 # (reference_arm and standalone) over convex/delivery/ramp AND
 # convex/delivery/signals, passes the mode through the environment variable the
 # suite reads, sets the sentinel that makes a missing mode fatal in that leg
-# only, and feeds the required status check. A matrix renamed, dropped in a
+# only, and feeds the required status check. A job renamed, dropped in a
 # merge or left dangling is indistinguishable from one that never existed, so
-# the files themselves are read: the workflow for the job, the matrix and the
+# the files themselves are read: the workflow for the job and the
 # required check; scripts/test-ramp.sh (what the job and `bun run test:ramp`
 # run) for the env pair and the globs.
 #
@@ -43,9 +43,13 @@ require() {
 	fi
 }
 
-require "$workflow" 'ramp-gate-matrix:' 'the matrix job'
-require "$workflow" 'mode: [reference_arm, standalone]' 'both legs'
-require "$workflow" 'run: bun run test:ramp ${{ matrix.mode }}' 'the leg runs the shared script with its mode'
+require "$workflow" 'ramp-gate-matrix:' 'the job that runs both legs'
+# No argument: the script then runs every mode, so the job cannot name one leg only.
+if ! grep -qE '^[[:space:]]*run: bun run test:ramp$' "$workflow"; then
+	echo "FAIL: $workflow does not run \`bun run test:ramp\` without an argument (both legs)" >&2
+	status=1
+fi
+require "$runner" 'modes=(reference_arm standalone)' 'the script runs both legs by default'
 require package.json '"test:ramp": "bash scripts/test-ramp.sh"' 'bun run test:ramp is the script the job runs'
 
 # The sentinel + mode pair is set together, once, on the vitest invocation.

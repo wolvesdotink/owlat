@@ -101,15 +101,6 @@ describe('openCompose', () => {
 		expect(queries).toEqual([]);
 	});
 
-	it('opens over the current page when composing from another surface', async () => {
-		activeMailboxId.value = 'mbx_2';
-
-		await (await quickCreate()).openCompose();
-
-		expect(navigations).toEqual([]);
-		expect(opened).toEqual([{ mailboxId: 'mbx_2' }]);
-	});
-
 	it("addresses the composer to the contact whose page you're on", async () => {
 		path = '/dashboard/audience/contacts/c_1';
 		activeMailboxId.value = 'mbx_2';

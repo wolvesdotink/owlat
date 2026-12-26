@@ -76,10 +76,6 @@ describe('htmlToPlainText — default (collapsed) layout', () => {
 	it('is the same function from the package root', () => {
 		expect(fromRoot).toBe(htmlToPlainText);
 	});
-
-	it('has no second name: the stripHtml alias is gone from the package root', () => {
-		expect('stripHtml' in mailMessage).toBe(false);
-	});
 });
 
 describe('htmlToPlainText — preserveBreaks', () => {

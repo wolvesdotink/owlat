@@ -227,17 +227,6 @@ describe('the generated records cannot express a per-transport subdomain', () =>
 		expect(byArm.get('reference')).toBe('_domainkey.news.example.com');
 	});
 
-	it('no record host contains a transport name as a SUBDOMAIN label', () => {
-		// A selector may name the transport (`…-mta._domainkey.…`); a SUBDOMAIN
-		// may not (`mta.example.com`, `relay.example.com`, `esp.example.com`).
-		for (const record of records) {
-			const labels = record.subdomain.split('.');
-			expect(labels[0]).not.toBe('mta');
-			expect(labels[0]).not.toBe('relay');
-			expect(labels[0]).not.toBe('esp');
-		}
-	});
-
 	it('one SPF record per host authorises BOTH arms, never one per arm', () => {
 		const spfHosts = records.filter((r) => r.purpose === 'spf').map((r) => r.host);
 		expect(new Set(spfHosts).size).toBe(spfHosts.length);

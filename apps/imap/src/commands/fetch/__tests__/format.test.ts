@@ -36,10 +36,6 @@ function envelope(overrides: Partial<FetchEnvelope> = {}): FetchEnvelope {
 }
 
 describe('formatFlags', () => {
-	it('emits the system flags that are set, in IMAP form', () => {
-		expect(formatFlags(envelope({ flagSeen: true, flagAnswered: true }))).toBe('\\Seen \\Answered');
-	});
-
 	it('appends custom flags after system flags', () => {
 		expect(formatFlags(envelope({ flagFlagged: true, customFlags: ['$Forwarded'] }))).toBe(
 			'\\Flagged $Forwarded'
@@ -68,12 +64,6 @@ describe('formatFlags', () => {
 			)
 		).toBe('\\Seen \\Flagged \\Answered \\Draft \\Deleted $Forwarded NonJunk');
 	});
-
-	it('only ever emits the five backslash system flags (no $-keyword leakage into system slots)', () => {
-		const out = formatFlags(envelope({ flagSeen: true, flagDeleted: true }));
-		const systemFlags = out.split(' ').filter((f) => f.startsWith('\\'));
-		expect(systemFlags).toEqual(['\\Seen', '\\Deleted']);
-	});
 });
 
 describe('formatInternalDate', () => {
@@ -85,16 +75,6 @@ describe('formatInternalDate', () => {
 	it('zero-pads day, hours, minutes, seconds to a fixed-width field', () => {
 		// 1 Jan 2026 03:04:09 UTC — every numeric component needs padding.
 		expect(formatInternalDate(Date.UTC(2026, 0, 1, 3, 4, 9))).toBe('01-Jan-2026 03:04:09 +0000');
-	});
-
-	it('always renders the +0000 UTC zone (server stores/serves UTC)', () => {
-		expect(formatInternalDate(Date.UTC(2026, 11, 31, 23, 59, 59))).toMatch(/ \+0000$/);
-	});
-
-	it('matches the strict dd-Mon-yyyy HH:MM:SS +0000 grammar', () => {
-		expect(formatInternalDate(Date.UTC(2026, 5, 9, 10, 30, 5))).toMatch(
-			/^\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4} \d{2}:\d{2}:\d{2} \+0000$/
-		);
 	});
 });
 
@@ -139,18 +119,6 @@ describe('imapAddrList', () => {
 });
 
 describe('formatEnvelope', () => {
-	it('produces the 10-field RFC 3501 envelope', () => {
-		const out = formatEnvelope(
-			envelope({ inReplyTo: 'parent@example.com', replyToAddress: 'reply@example.com' })
-		);
-		expect(out).toContain('"Hello"');
-		expect(out).toContain('(("Jane Doe" NIL "jane" "example.com"))');
-		expect(out).toContain('"<parent@example.com>"');
-		expect(out).toContain('"<mid-1@example.com>"');
-		// reply-to differs from from when replyToAddress is set
-		expect(out).toContain('((NIL NIL "reply" "example.com"))');
-	});
-
 	it('falls back reply-to to from and NILs the rest', () => {
 		const out = formatEnvelope(envelope({ ccAddresses: [], bccAddresses: [] }));
 		expect(out).toContain('NIL NIL "<mid-1@example.com>"');

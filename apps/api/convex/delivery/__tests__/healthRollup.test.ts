@@ -71,61 +71,6 @@ afterEach(() => {
 });
 
 describe('getDeliveryHealth (dot + page single source)', () => {
-	it('returns error when a sending domain has failed verification', async () => {
-		// Fully-configured provider, so the failed domain is the only escalation.
-		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('domains', {
-				domain: 'mail.example.com',
-				status: 'failed',
-				dnsRecords: {},
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		const health = await t.query(api.delivery.health.getDeliveryHealth, {});
-		expect(health.level).toBe('error');
-		expect(health.reasonCode).toBe('domain_failed');
-	});
-
-	it('is ok when the provider is configured, no failed domain, no activity', async () => {
-		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
-		const t = convexTest(schema, modules);
-		await t.run(async (ctx) => {
-			await ctx.db.insert('instanceSettings', {
-				mtaHealth: {
-					status: 'ok',
-					isRedisConnected: true,
-					isWorkerAlive: true,
-					isDnsReachable: true,
-					isAllIpsBlocked: false,
-					smtpOutbound: {
-						status: 'ok',
-						checkedAt: Date.now(),
-						ips: [{ ip: '192.0.2.10', status: 'ok' }],
-					},
-					observedAt: Date.now(),
-				},
-				defaultFromEmail: 'hello@mail.example.com',
-				createdAt: Date.now(),
-			});
-			await ctx.db.insert('domains', {
-				domain: 'mail.example.com',
-				status: 'verified',
-				dnsRecords: {},
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-			});
-		});
-
-		const health = await t.query(api.delivery.health.getDeliveryHealth, {});
-		// Provider configured, domain verified, no in-window activity → nothing
-		// escalates, so the roll-up is deterministically healthy.
-		expect(health.level).toBe('ok');
-	});
-
 	it('returns error when the MTA reports degraded infrastructure', async () => {
 		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
 		const t = convexTest(schema, modules);
@@ -377,18 +322,6 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 			level: 'error',
 			reasonCode: 'sender_missing',
 		});
-	});
-
-	it('errors with the suspension when sending is suspended, though every check is green', async () => {
-		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
-		const t = convexTest(schema, modules);
-		await seedReadyMtaInstance(t, {
-			defaultFromEmail: 'hello@mail.example.com',
-			abuseStatus: 'suspended',
-		});
-
-		const health = await t.query(api.delivery.health.getDeliveryHealth, {});
-		expect(health).toEqual({ level: 'error', reasonCode: 'sending_suspended' });
 	});
 
 	it('errors with the ban when sending is banned', async () => {

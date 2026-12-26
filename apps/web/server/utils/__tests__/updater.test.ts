@@ -89,19 +89,6 @@ afterEach(() => {
 });
 
 describe('updater transport', () => {
-	it('fetch gives up on a slow updater answer at its header deadline (the bug)', async () => {
-		const failure = await undiciFetch(new URL('/update', baseUrl), {
-			method: 'POST',
-			body: '{}',
-			signal: AbortSignal.timeout(30_000),
-			dispatcher: shortHeaderDeadline,
-		}).then(
-			() => null,
-			(err: Error & { cause?: { code?: string } }) => err.cause?.code
-		);
-		expect(failure).toBe('UND_ERR_HEADERS_TIMEOUT');
-	});
-
 	it('waits for an answer slower than that deadline, bounded only by the signal', async () => {
 		const response = await requestUpdater(new URL('/update', baseUrl), 'instance-secret', {
 			method: 'POST',

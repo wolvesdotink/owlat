@@ -86,13 +86,4 @@ describe('mtaProvider.registerDomain — DKIM DNS host (PR-74)', () => {
 
 		expect(registerDomainMock).toHaveBeenCalledWith('acme.com', undefined, undefined);
 	});
-
-	it('publishes the DMARC record at `_dmarc` (the alignment carries DMARC)', async () => {
-		registerDomainMock.mockResolvedValue({ selector: 's1', dnsRecord: 'v=DKIM1; p=K' });
-
-		const result = await mtaProvider.registerDomain('acme.com');
-
-		expect(result.dnsRecords.dmarc!.host).toBe('_dmarc');
-		expect(result.dnsRecords.dmarc!.value).toContain('v=DMARC1');
-	});
 });

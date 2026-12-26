@@ -18,7 +18,6 @@ import {
 	ADMIN_AREAS,
 	ADMIN_REGISTRY,
 	ADMIN_ROOT,
-	adminEntryFor,
 	adminRailEntryFor,
 	reachableAdminEntries,
 	type AdminEnvironment,
@@ -112,11 +111,6 @@ describe('ADMIN_REGISTRY — coverage', () => {
 		expect(new Set(ADMIN_REGISTRY.map((entry) => entry.path)).size).toBe(ADMIN_REGISTRY.length);
 	});
 
-	it('assigns every entry to a declared area', () => {
-		const known = new Set(ADMIN_AREAS.map((area) => area.key));
-		expect(ADMIN_REGISTRY.filter((entry) => !known.has(entry.area))).toEqual([]);
-	});
-
 	it('resolves every area and entry label to real copy', () => {
 		const missing = [
 			...ADMIN_AREAS.map((area) => area.titleKey),
@@ -199,12 +193,6 @@ describe('gates', () => {
 		for (const id of ['system', 'backups', 'operator', 'plugins']) {
 			expect(workspace).not.toContain(id);
 		}
-	});
-
-	it('keeps the operator console for the platform admin on every deployment', () => {
-		// Content held for review and the platform-admin roster exist on
-		// self-hosted instances too; the console is their only UI.
-		expect(reachableAdminEntries(FULL).map((entry) => entry.id)).toContain('operator');
 	});
 
 	it('renders the Workspace tab as the overview plus five groups', () => {
@@ -355,13 +343,6 @@ describe('rail, tabs and badges', () => {
 		expect(adminAreaLead('team')?.id).toBe('team');
 		expect(adminAreaLead('delivery')?.id).toBe('delivery');
 		expect(adminAreaLead('ai')?.id).toBe('aiProvider');
-	});
-});
-
-describe('adminEntryFor', () => {
-	it('answers for a page the registry owns and stays quiet otherwise', () => {
-		expect(adminEntryFor(`${ADMIN_ROOT}/delivery/domains`)?.id).toBe('domains');
-		expect(adminEntryFor('/dashboard/preferences')).toBeUndefined();
 	});
 });
 

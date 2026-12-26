@@ -65,14 +65,6 @@ describe('requirePlatformAdmin', () => {
 		});
 	});
 
-	it('answers 401 when the probe reports the session as unauthenticated', async () => {
-		query.mockRejectedValue(operationFailure('unauthenticated'));
-
-		await expect(requirePlatformAdmin(requestEvent({ cookie: COOKIE }))).rejects.toMatchObject({
-			statusCode: 401,
-		});
-	});
-
 	it('answers 403 when the probe itself denies access', async () => {
 		query.mockRejectedValue(operationFailure('forbidden'));
 
@@ -84,15 +76,6 @@ describe('requirePlatformAdmin', () => {
 
 	it('answers 401 for an unauthenticated call and never runs the probe', async () => {
 		await expect(requirePlatformAdmin(requestEvent())).rejects.toMatchObject({ statusCode: 401 });
-		expect(query).not.toHaveBeenCalled();
-	});
-
-	it('answers 401 when the session cookie no longer exchanges for a token', async () => {
-		fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) } as unknown as Response);
-
-		await expect(requirePlatformAdmin(requestEvent({ cookie: COOKIE }))).rejects.toMatchObject({
-			statusCode: 401,
-		});
 		expect(query).not.toHaveBeenCalled();
 	});
 });

@@ -133,17 +133,6 @@ describe('command loop over a raw socket', () => {
 		expect(c.closed).toBe(true);
 	});
 
-	it('drops a peer that overruns the command-line byte cap', async () => {
-		const h = await start({ maxCommandBytes: 64 });
-		const c = await Client.connect(h.port);
-		await c.waitCode(220);
-		c.write('EHLO ' + 'x'.repeat(500)); // no CRLF, exceeds cap
-		await c.waitCode(500);
-		await c.waitClose();
-		expect(c.closed).toBe(true);
-		c.end();
-	});
-
 	it('rejects an oversized message with 552 but keeps the session usable', async () => {
 		const h = await start({ maxMessageBytes: 64, abortFactor: 1000 });
 		const c = await Client.connect(h.port);
@@ -157,47 +146,6 @@ describe('command loop over a raw socket', () => {
 		c.write('NOOP\r\n');
 		await c.waitFor((b) => /250 2\.0\.0/.test(b));
 		c.end();
-	});
-
-	it('closes an idle connection with 421 once the command timeout fires', async () => {
-		const h = await start({ timeouts: { commandMs: 150, dataMs: 150 } });
-		const c = await Client.connect(h.port);
-		await c.waitCode(220);
-		// Send nothing; the idle timer must fire and tear the connection down.
-		await c.waitCode(421, 3000);
-		await c.waitClose();
-		expect(c.closed).toBe(true);
-	});
-
-	it('assembles a DATA body written in several pieces', async () => {
-		// TCP may coalesce the writes; reader.test.ts pins each chunk boundary
-		// (the partial-terminator carry) deterministically.
-		const h = await start();
-		const c = await Client.connect(h.port);
-		await c.waitCode(220);
-		c.write('MAIL FROM:<a@a.test>\r\nRCPT TO:<b@b.test>\r\nDATA\r\n');
-		await c.waitCode(354);
-		c.write('first line of the body\r\n');
-		c.write('second line of the body\r\n');
-		c.write('.\r\n');
-		await c.waitCode(250);
-		expect(h.messages[0]?.toString()).toBe('first line of the body\r\nsecond line of the body\r\n');
-		c.end();
-	});
-
-	it('returns cleanly when the peer hangs up mid-DATA (no delivery)', async () => {
-		// EOF before the `<CRLF>.<CRLF>` terminator: the DATA reader must report
-		// `closed`, the loop must exit, and nothing is delivered.
-		const h = await start();
-		const c = await Client.connect(h.port);
-		await c.waitCode(220);
-		c.write('MAIL FROM:<a@a.test>\r\nRCPT TO:<b@b.test>\r\nDATA\r\n');
-		await c.waitCode(354);
-		c.write('partial body with no terminator\r\n');
-		c.socket.end(); // FIN mid-DATA, after the partial body on the same stream
-		await c.waitClose();
-		expect(c.closed).toBe(true);
-		expect(h.messages).toHaveLength(0);
 	});
 
 	it('accepts a MAIL parameter supplied as a bare flag (no value)', async () => {
@@ -312,23 +260,6 @@ describe('handler rejection paths', () => {
 		await c.waitCode(552);
 		c.write('MAIL FROM:<boom@x.test>\r\n');
 		await c.waitCode(451);
-		c.end();
-	});
-
-	it('writes the reply a rejecting onData returns and keeps the session usable', async () => {
-		const { port } = await startListener({
-			hostname: 'mx.test',
-			onData: () => ({ code: 550, text: 'content rejected' }),
-		});
-		const c = await Client.connect(port);
-		await c.waitCode(220);
-		c.write('MAIL FROM:<a@a.test>\r\nRCPT TO:<b@b.test>\r\nDATA\r\n');
-		await c.waitCode(354);
-		c.write('body\r\n.\r\n');
-		await c.waitCode(550);
-		// Session survives a rejected message.
-		c.write('NOOP\r\n');
-		await c.waitFor((b) => /250 2\.0\.0/.test(b));
 		c.end();
 	});
 

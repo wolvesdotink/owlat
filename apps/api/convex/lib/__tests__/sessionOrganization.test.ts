@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { hasPermission } from '../sessionOrganization';
-import type { Permission, OrganizationRole } from '../sessionOrganization';
+import type { Permission } from '../sessionOrganization';
 
 const ALL_PERMISSIONS: Permission[] = [
 	'campaigns:send',
@@ -60,51 +60,5 @@ describe('hasPermission', () => {
 			const expected = EDITOR_ALLOWED.has(perm);
 			expect(hasPermission('editor', perm)).toBe(expected);
 		}
-	});
-
-	it('editors run the campaign pipeline (create/edit/schedule/send)', () => {
-		for (const perm of EDITOR_CAMPAIGN_PERMISSIONS) {
-			expect(hasPermission('editor', perm)).toBe(true);
-		}
-	});
-
-	it('editors can annotate contacts without gaining contact management', () => {
-		expect(hasPermission('editor', 'contacts:annotate')).toBe(true);
-		expect(hasPermission('editor', 'contacts:manage')).toBe(false);
-	});
-
-	it('admin-only surfaces stay locked to editors after the d4 campaign remap', () => {
-		// Re-assert the guardrail: opening campaigns to editors must NOT leak any
-		// adjacent admin capability (decision 8 — settings/domains/delivery/team/
-		// topics stay admin-only, and curating campaign senders is settings:manage).
-		const adminOnlyForEditors: Permission[] = [
-			'contacts:manage',
-			'segments:manage',
-			'media:manage',
-			'templates:manage',
-			'topics:manage',
-			'automations:manage',
-			'shareLinks:manage',
-			'imports:manage',
-			'organization:manage',
-			'settings:manage',
-			'organization:delete',
-		];
-		for (const perm of adminOnlyForEditors) {
-			expect(hasPermission('editor', perm)).toBe(false);
-			expect(hasPermission('admin', perm)).toBe(perm !== 'organization:delete');
-		}
-	});
-
-	it('campaigns:send now includes editors (curated-sender guardrail)', () => {
-		expect(hasPermission('owner', 'campaigns:send')).toBe(true);
-		expect(hasPermission('admin', 'campaigns:send')).toBe(true);
-		expect(hasPermission('editor', 'campaigns:send')).toBe(true);
-	});
-
-	it('organization:delete is owner-only', () => {
-		const roles: OrganizationRole[] = ['owner', 'admin', 'editor'];
-		const granted = roles.filter((r) => hasPermission(r, 'organization:delete'));
-		expect(granted).toEqual(['owner']);
 	});
 });

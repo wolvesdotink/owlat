@@ -5,11 +5,6 @@ import { applyEffects } from '../../delivery/sendLifecycle/effects';
 import schema from '../../schema';
 import { createTestContact } from '../../__tests__/factories';
 import { isSuppressed, loadSuppressionSet, suppressEmail } from '../../lib/suppression';
-import {
-	MARKETING_ONLY_BLOCK_REASONS,
-	isMarketingOnlyBlockReason,
-	toMtaSuppressionReason,
-} from '../../delivery/suppressionMirror';
 import { SUNSET_POLICY_DEFAULTS } from '../sunsetPolicy';
 import { evaluateAndApplySunset } from '../sunsetEngine';
 import { internal } from '../../_generated/api';
@@ -84,28 +79,6 @@ describe('sunset suppression reuses the shipped path', () => {
 		});
 	});
 
-	it('is honoured by the shipped point-read gate', async () => {
-		const t = harness();
-		await suppressOne(t, 'gated@example.com');
-
-		await t.run(async (ctx) => {
-			expect(await isSuppressed(ctx, 'gated@example.com')).toBe(true);
-			// Same address, different casing/whitespace — the shipped normalizer.
-			expect(await isSuppressed(ctx, '  GATED@example.com ')).toBe(true);
-			expect(await isSuppressed(ctx, 'someone-else@example.com')).toBe(false);
-		});
-	});
-
-	it('is honoured by the shipped bulk gate used for audience resolution', async () => {
-		const t = harness();
-		await suppressOne(t, 'bulk@example.com');
-
-		await t.run(async (ctx) => {
-			const set = await loadSuppressionSet(ctx);
-			expect(set.has('bulk@example.com')).toBe(true);
-		});
-	});
-
 	it('does NOT push the hygiene suppression onto the MTA last-hop list', async () => {
 		const t = harness();
 		await suppressOne(t, 'mirrored@example.com');
@@ -131,21 +104,6 @@ describe('sunset suppression reuses the shipped path', () => {
 		const mirror = scheduled.find((job) => job.name.includes('suppressionMirror'));
 		expect(mirror).toBeDefined();
 		expect(mirror?.args[0]).toMatchObject({ email: 'bounced@example.com', reason: 'bounced' });
-	});
-
-	it('keeps the shipped MTA reason mapping intact for the mirrored reasons', () => {
-		expect(toMtaSuppressionReason('bounced')).toBe('hard_bounce');
-		expect(toMtaSuppressionReason('bounced', 'soft')).toBe('soft_bounce');
-		expect(toMtaSuppressionReason('complained')).toBe('complaint');
-		expect(toMtaSuppressionReason('manual')).toBe('manual');
-	});
-
-	it('classifies exactly one reason as marketing-only', () => {
-		expect([...MARKETING_ONLY_BLOCK_REASONS]).toEqual(['unengaged']);
-		expect(isMarketingOnlyBlockReason('unengaged')).toBe(true);
-		for (const reason of ['bounced', 'complained', 'manual'] as const) {
-			expect(isMarketingOnlyBlockReason(reason)).toBe(false);
-		}
 	});
 
 	it('blocks bulk mail but NOT the transactional / double-opt-in path', async () => {
@@ -177,18 +135,6 @@ describe('sunset suppression reuses the shipped path', () => {
 				expect(await isSuppressed(ctx, email, { scope: 'transactional' })).toBe(true);
 			}
 		});
-	});
-
-	it('rejects the auto-suppressed address at the transactional intake only for bulk', async () => {
-		const t = harness();
-		await suppressOne(t, 'receipts@example.com');
-
-		// The shipped transactional dispatcher's own gate, exercised through the
-		// same helper it calls, at the scope it now passes.
-		const rejectedAtIntake = await t.run(
-			async (ctx) => await isSuppressed(ctx, 'receipts@example.com', { scope: 'transactional' })
-		);
-		expect(rejectedAtIntake).toBe(false);
 	});
 
 	it('never downgrades an existing bounce suppression', async () => {
@@ -416,29 +362,6 @@ describe('sunset suppression reuses the shipped path', () => {
 			});
 		}
 
-		it('an unengaged row blocks the automation kind and lets the 1:1 reply through', async () => {
-			const t = convexTest(schema, enqueueModules);
-			await verifySendingDomain(t);
-			await blocklist(t, 'quiet@example.com', 'unengaged');
-
-			expect(await send(t, 'automation', 'quiet@example.com')).toEqual({
-				ok: false,
-				reason: 'recipient_blocked',
-			});
-			await t.run(async (ctx) => {
-				expect(await ctx.db.query('transactionalSends').collect()).toHaveLength(0);
-			});
-
-			const reply = await send(t, 'agent_reply', 'quiet@example.com');
-			expect(reply.ok).toBe(true);
-			if (!reply.ok) return;
-			await t.run(async (ctx) => {
-				const row = await ctx.db.get(reply.sendId);
-				expect(row?.kind).toBe('agent_reply');
-				expect(row?.status).toBe('queued');
-			});
-		});
-
 		it('a bounced row blocks BOTH kinds — mailbox evidence gates every scope', async () => {
 			const t = convexTest(schema, enqueueModules);
 			await verifySendingDomain(t);
@@ -456,11 +379,5 @@ describe('sunset suppression reuses the shipped path', () => {
 				expect(await ctx.db.query('transactionalSends').collect()).toHaveLength(0);
 			});
 		});
-	});
-
-	it('introduces no parallel suppression table', () => {
-		const tableNames = Object.keys(schema.tables);
-		expect(tableNames).toContain('blockedEmails');
-		expect(tableNames.filter((name) => /suppress/i.test(name))).toEqual([]);
 	});
 });

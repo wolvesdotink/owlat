@@ -342,16 +342,6 @@ describe('pipeline endpoints', () => {
 });
 
 describe('processing actions', () => {
-	it('processFile without AI stores the extracted text and its search text', async () => {
-		const { t } = setup();
-		const fileId = await insertFile(t);
-
-		await t.action(internal.files.processing.processFile, { fileId });
-
-		expect(await row(t, fileId)).toMatchObject({ extractedText: BODY, embedding: [] });
-		expect((await row(t, fileId))?.searchableText).toContain('ABC-12345');
-	});
-
 	it('semanticSearch fuses the vector and full-text legs and keeps contact-scoped files out', async () => {
 		const { t } = setup();
 		const spaceId = await activeSpaceId(t);

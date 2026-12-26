@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 33 since a button with a border has round corners', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(33);
+	it('is 34 since nested surfaces take their dark colours', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(34);
 	});
 });
 

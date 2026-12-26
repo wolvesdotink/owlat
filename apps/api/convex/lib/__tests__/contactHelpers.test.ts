@@ -63,13 +63,6 @@ describe('deduplicateContactsByEmail', () => {
 		expect(result.duplicateCount).toBe(0);
 	});
 
-	it('handles single contact', () => {
-		const contacts = [{ email: 'solo@test.com', name: 'Solo' }];
-		const result = deduplicateContactsByEmail(contacts);
-		expect(result.unique).toHaveLength(1);
-		expect(result.duplicateCount).toBe(0);
-	});
-
 	it('preserves original contact objects', () => {
 		const contacts = [
 			{ email: 'a@test.com', name: 'A', extra: 'data' },

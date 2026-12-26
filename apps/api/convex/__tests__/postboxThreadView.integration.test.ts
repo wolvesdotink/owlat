@@ -107,11 +107,6 @@ async function as<R>(userId: string, role: 'owner' | 'editor', run: () => Promis
 }
 
 describe('mail/threadView', () => {
-	it('reads null until the viewer picks a view', async () => {
-		const { t, threadId } = await setup();
-		expect(await viewOf(t, threadId)).toBeNull();
-	});
-
 	it('stores the chat view and the way back on the caller’s viewer row', async () => {
 		const { t, threadId } = await setup();
 		await t.mutation(api.mail.threadView.set, { threadId, view: 'chat' });

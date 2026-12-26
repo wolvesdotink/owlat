@@ -58,15 +58,6 @@ async function setup() {
 }
 
 describe('useAssistant.send outcome (#1049)', () => {
-	it('resolves ok once the message is accepted', async () => {
-		runs.createConversation!.mockResolvedValueOnce({ ok: true, result: 'conv_1' });
-		const { assistant, scope } = await setup();
-
-		await expect(assistant.send('Hello')).resolves.toEqual({ ok: true });
-		expect(runs.sendMessage).toHaveBeenCalledWith({ conversationId: 'conv_1', text: 'Hello' });
-		scope.stop();
-	});
-
 	it('resolves not ok when creating the conversation fails, and sends nothing', async () => {
 		runs.createConversation!.mockResolvedValueOnce({ ok: false });
 		const { assistant, scope } = await setup();

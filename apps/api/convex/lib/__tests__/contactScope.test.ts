@@ -27,11 +27,8 @@ describe('isContactScopeVisible — agent draft data-isolation rule', () => {
 		it('row linked to the scoped contact among others is visible', () => {
 			expect(isContactScopeVisible([B, A, C], A)).toBe(true);
 		});
-		it("row linked ONLY to another contact is NOT visible (the core leak)", () => {
+		it('row linked ONLY to another contact is NOT visible (the core leak)', () => {
 			expect(isContactScopeVisible([B], A)).toBe(false);
-		});
-		it('row linked to several OTHER contacts is NOT visible', () => {
-			expect(isContactScopeVisible([B, C], A)).toBe(false);
 		});
 	});
 

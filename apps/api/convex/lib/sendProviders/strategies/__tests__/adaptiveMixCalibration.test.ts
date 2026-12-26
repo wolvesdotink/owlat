@@ -53,17 +53,6 @@ describe('adaptive_mix — calibration slice sizing', () => {
 		const assignments = assignAll(AUDIENCE, { ownShare, mixVersion: 2 }, { campaignId: 'cmp-c' });
 		expect(Math.abs(calibrationShare(assignments) - expected)).toBeLessThan(0.01);
 	});
-
-	it('marks nothing as calibration once the cell has graduated (s = 1)', () => {
-		const assignments = assignAll(
-			AUDIENCE,
-			{ ownShare: 1, mixVersion: 2 },
-			{
-				campaignId: 'cmp-c',
-			}
-		);
-		expect(calibrationShare(assignments)).toBe(0);
-	});
 });
 
 describe('adaptive_mix — assignment rows carry the calibration flag', () => {

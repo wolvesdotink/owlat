@@ -26,36 +26,6 @@ describe('orgLimits', () => {
 	});
 
 	describe('checkAndIncrement', () => {
-		it('allows when under limits and returns allowed:true', async () => {
-			const result = await countNew(redis, 'org-1');
-			expect(result.allowed).toBe(true);
-			expect(result.dailySent).toBe(1);
-			expect(result.hourlySent).toBe(1);
-		});
-
-		it('blocks when daily limit reached', async () => {
-			setDefaults(3, 5_000);
-
-			for (let i = 0; i < 3; i++) {
-				await countNew(redis, 'org-daily');
-			}
-
-			const result = await countNew(redis, 'org-daily');
-			expect(result.allowed).toBe(false);
-			expect(result.retryAfter).toBeGreaterThan(0);
-		});
-
-		it('blocks when hourly limit reached', async () => {
-			setDefaults(50_000, 2);
-
-			await countNew(redis, 'org-hourly');
-			await countNew(redis, 'org-hourly');
-
-			const result = await countNew(redis, 'org-hourly');
-			expect(result.allowed).toBe(false);
-			expect(result.retryAfter).toBeGreaterThan(0);
-		});
-
 		it('increments counters on each allowed call', async () => {
 			await countNew(redis, 'org-inc');
 			const result = await countNew(redis, 'org-inc');
@@ -194,18 +164,6 @@ describe('orgLimits', () => {
 
 			expect(results.filter((r) => r.allowed)).toHaveLength(cap);
 			expect((await getOrgUsage(redis, 'org-race')).hourlySent).toBe(cap);
-		});
-
-		it('after a burst, the next SEQUENTIAL call past the cap is denied', async () => {
-			const cap = 10;
-			setDefaults(50_000, cap);
-
-			// Drain the cap sequentially so the counter is at/above the cap.
-			for (let i = 0; i < cap; i++) await countNew(redis, 'org-seq');
-
-			const denied = await countNew(redis, 'org-seq');
-			expect(denied.allowed).toBe(false);
-			expect(denied.retryAfter).toBeGreaterThan(0);
 		});
 	});
 

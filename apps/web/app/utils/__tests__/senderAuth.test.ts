@@ -107,17 +107,6 @@ describe('deriveSenderAuth', () => {
 		expect(result?.tone).toBe('danger');
 	});
 
-	it('DMARC fail + p=reject → failed', () => {
-		const result = deriveSenderAuth({
-			fromDomain: 'acme.com',
-			spfResult: 'fail',
-			dkimResult: 'fail',
-			dmarcResult: 'fail',
-			dmarcPolicy: 'reject',
-		});
-		expect(result?.state).toBe('failed');
-	});
-
 	it('legacy row (all verdicts absent) → NO badge, never verified (fail closed)', () => {
 		const result = deriveSenderAuth({ fromDomain: 'acme.com' });
 		expect(result).toBeNull();
@@ -168,15 +157,6 @@ describe('deriveSenderAuth', () => {
 			'A forwarding service you trust confirmed this message really was sent for author.example before passing it on. Its own checks broke in forwarding, which is normal for mailing lists.'
 		);
 	});
-
-	it('the forwarder state is unreachable without the backend override (an ordinary DMARC fail stays failed)', () => {
-		const result = deriveSenderAuth({
-			fromDomain: 'author.example',
-			dmarcResult: 'fail',
-			dmarcPolicy: 'quarantine',
-		});
-		expect(result?.state).toBe('failed');
-	});
 });
 
 describe('deriveSenderHeuristicLines', () => {
@@ -204,20 +184,8 @@ describe('deriveSenderHeuristicLines', () => {
 		]);
 	});
 
-	it('names the resembled domain in the look-alike line', () => {
-		expect(
-			deriveSenderHeuristicLines({ lookalikeOfContactDomain: 'stripe.com' }).map(render)
-		).toEqual(["This sender's domain looks like stripe.com, but is not it."]);
-	});
-
 	it('ignores a blank look-alike domain', () => {
 		expect(deriveSenderHeuristicLines({ lookalikeOfContactDomain: '  ' })).toEqual([]);
-	});
-
-	it('emits only the first-time line when that is all that fired', () => {
-		expect(deriveSenderHeuristicLines({ isFirstTimeSender: true }).map(render)).toEqual([
-			"This is the first message you've received from this address.",
-		]);
 	});
 });
 

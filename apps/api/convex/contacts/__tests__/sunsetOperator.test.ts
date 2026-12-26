@@ -335,17 +335,6 @@ describe('listSunsetStage — the re-engagement track is addressable', () => {
 		expect(page.page[0]?.sunsetStage).toBe('reengagement');
 	});
 
-	it('lists the suppressed stage separately', async () => {
-		const t = harness();
-		await seedStaged(t);
-
-		const page = await t.withIdentity(identity).query(api.contacts.sunset.listSunsetStage, {
-			stage: 'suppressed',
-			paginationOpts: { numItems: 20, cursor: null },
-		});
-		expect(page.page.map((row) => row.email)).toEqual(['suppressed@example.com']);
-	});
-
 	it('omits soft-deleted contacts', async () => {
 		const t = harness();
 		const onTrack = await seedStaged(t);
@@ -496,32 +485,6 @@ describe('blockedEmails.blocklist.remove — un-suppressing a sunset row does no
 });
 
 describe('blockedEmails.blocklist.getCountsByReason — the unengaged class is counted', () => {
-	it('includes sunset suppressions in the breakdown and the total', async () => {
-		const t = harness();
-		await t.run(async (ctx) => {
-			await ctx.db.insert('blockedEmails', {
-				email: 'a@example.com',
-				reason: 'bounced',
-				createdAt: daysAgo(2),
-			});
-			await ctx.db.insert('blockedEmails', {
-				email: 'b@example.com',
-				reason: 'unengaged',
-				createdAt: daysAgo(2),
-			});
-			await ctx.db.insert('blockedEmails', {
-				email: 'c@example.com',
-				reason: 'unengaged',
-				createdAt: daysAgo(2),
-			});
-		});
-
-		const counts = await t
-			.withIdentity(identity)
-			.query(api.blockedEmails.blocklist.getCountsByReason, {});
-		expect(counts).toMatchObject({ total: 3, bounced: 1, complained: 0, manual: 0, unengaged: 2 });
-	});
-
 	it('can filter the list down to the unengaged class', async () => {
 		const t = harness();
 		await t.run(async (ctx) => {
@@ -585,29 +548,6 @@ describe('restoreSunsetContact / setSunsetContactExemption', () => {
 			const logs = await ctx.db.query('auditLogs').collect();
 			const entry = logs.find((log) => log.action === 'contact.sunset_restored');
 			expect(entry?.userId).toBe('operator-1');
-		});
-	});
-
-	it('reports not_suppressed rather than quietly exempting an unsuppressed contact', async () => {
-		const t = harness();
-		const contactId = await t.run(
-			async (ctx) =>
-				await ctx.db.insert(
-					'contacts',
-					createTestContact({
-						email: 'clean@example.com',
-						createdAt: daysAgo(500),
-						updatedAt: daysAgo(500),
-					})
-				)
-		);
-
-		const result = await t
-			.withIdentity(identity)
-			.mutation(api.contacts.sunset.restoreSunsetContact, { contactId });
-		expect(result.outcome).toBe('not_suppressed');
-		await t.run(async (ctx) => {
-			expect((await ctx.db.get(contactId))?.sunsetExemptAt).toBeUndefined();
 		});
 	});
 

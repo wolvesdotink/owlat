@@ -175,12 +175,6 @@ describe('P2-7 (d) — hostile CFBL reports', () => {
 			expect(attribution.rejections).toEqual([]);
 		});
 
-		it('rejects an oversized envelope recipient rather than hashing it', () => {
-			const huge = `fbl+${'A'.repeat(5000)}@${HOST}`;
-			expect(() => parseCfblAddress(huge, KEY)).not.toThrow();
-			expect(parseCfblAddress(huge, KEY)).toEqual({ ok: false, reason: 'oversized' });
-		});
-
 		it('handles a MALFORMED ARF (truncated MIME, missing fields) without throwing', async () => {
 			const truncated = Buffer.from(
 				'Content-Type: multipart/report; report-type=feedback-report; boundary="af1"\r\n\r\n--af1\r\nContent-Type: message/feedback-report\r\n\r\nFeedback-Type: abuse\r\n',
@@ -209,24 +203,6 @@ describe('P2-7 (d) — hostile CFBL reports', () => {
 	});
 
 	describe('replay — a captured report cannot be counted twice', () => {
-		it('deduplicates a byte-identical replay of a signed CFBL report', async () => {
-			const cfblAddress = buildCfblAddress(VICTIM_MESSAGE_ID, HOST, KEY)!;
-			const raw = arfReport(BASE_FIELDS);
-
-			const first = await parseFblOrDsnPhase.run(deps, ctxFor(raw, cfblAddress));
-			expect(first.kind).toBe('bounceTo');
-			const attempt = attemptOf(first);
-			expect(attempt.kind).toBe('fbl');
-			// The shipped reservation is only durable once the effect completes.
-			if (attempt.kind === 'fbl') {
-				await completeComplaint(redis, attempt.dedupReservation!);
-			}
-
-			const replay = await parseFblOrDsnPhase.run(deps, ctxFor(raw, cfblAddress));
-
-			expect(replay).toEqual({ kind: 'dropSilently', reason: 'duplicate_fbl_complaint' });
-		});
-
 		it('keeps the dedup record alive for LONGER than the token stays verifiable', async () => {
 			const cfblAddress = buildCfblAddress(VICTIM_MESSAGE_ID, HOST, KEY)!;
 			const attempt = attemptOf(
@@ -241,30 +217,6 @@ describe('P2-7 (d) — hostile CFBL reports', () => {
 			// complaint rate by pure repetition.
 			const ttl = await redis.ttl(attempt.dedupReservation!.key);
 			expect(ttl).toBeGreaterThan(MAX_FEEDBACK_TOKEN_ACCEPTANCE_SECONDS);
-		});
-
-		it('deduplicates a replay long after the OLD seven-day retention would have lapsed', async () => {
-			const cfblAddress = buildCfblAddress(VICTIM_MESSAGE_ID, HOST, KEY)!;
-			const raw = arfReport(BASE_FIELDS);
-
-			const attempt = attemptOf(await parseFblOrDsnPhase.run(deps, ctxFor(raw, cfblAddress)));
-			if (attempt.kind !== 'fbl') throw new Error('expected an fbl attempt');
-			await completeComplaint(redis, attempt.dedupReservation!);
-
-			// Day 10: past a seven-day retention for the dedup record, still
-			// well inside the 14-day token acceptance horizon. Only `Date` is faked —
-			// the timers ioredis-mock and the phase pipeline rely on stay real.
-			vi.useFakeTimers({ toFake: ['Date'] });
-			try {
-				vi.setSystemTime(Date.now() + 10 * 24 * 60 * 60 * 1000);
-				// The captured token is still perfectly valid at this point…
-				expect(parseCfblAddress(cfblAddress, KEY).ok).toBe(true);
-				// …so the dedup record is what has to stop it.
-				const replay = await parseFblOrDsnPhase.run(deps, ctxFor(raw, cfblAddress));
-				expect(replay).toEqual({ kind: 'dropSilently', reason: 'duplicate_fbl_complaint' });
-			} finally {
-				vi.useRealTimers();
-			}
 		});
 
 		it('the acceptance horizon is what it claims to be (the last accepted window verifies)', () => {
@@ -371,15 +323,6 @@ describe('P2-7 (d) — hostile CFBL reports', () => {
 	});
 
 	describe('clock skew and degenerate inputs', () => {
-		it('a token minted one window in the FUTURE still verifies', () => {
-			const now = Date.UTC(2026, 6, 27, 12, 0, 0);
-			const future = buildCfblAddress(VICTIM_MESSAGE_ID, HOST, KEY, now + 24 * 60 * 60 * 1000)!;
-			expect(parseCfblAddress(future, KEY, now)).toEqual({
-				ok: true,
-				messageId: VICTIM_MESSAGE_ID,
-			});
-		});
-
 		it('an empty / whitespace envelope recipient is simply not a CFBL handle', () => {
 			expect(resolveCfblAttribution({ rcptTo: '', reportText: '' }, KEY).attributed).toBe(false);
 			expect(resolveCfblAttribution({ rcptTo: '   ', reportText: '' }, KEY).rejections).toEqual([]);

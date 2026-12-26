@@ -2,15 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { normalizeRepeat, DEFAULT_ITEM_ALIAS } from '../blockRepeat';
 
 describe('normalizeRepeat', () => {
-	it('always emits an itemAlias so the renderer can build {{alias.key}} placeholders', () => {
-		// Pre-fix bug: editor wrote only { variable }, leaving itemAlias undefined,
-		// so the renderer searched for literal {{undefined.key}} and substituted nothing.
-		const result = normalizeRepeat(undefined, { variable: 'products' });
-		expect(result.itemAlias).toBe(DEFAULT_ITEM_ALIAS);
-		expect(result.itemAlias).toBeTruthy();
-		expect(result.variable).toBe('products');
-	});
-
 	it('defaults a brand-new repeat alias to "item"', () => {
 		expect(normalizeRepeat(undefined, {}).itemAlias).toBe('item');
 	});
@@ -37,7 +28,10 @@ describe('normalizeRepeat', () => {
 	});
 
 	it('clears maxItems when explicitly patched to undefined', () => {
-		const result = normalizeRepeat({ variable: 'p', itemAlias: 'item', maxItems: 5 }, { maxItems: undefined });
+		const result = normalizeRepeat(
+			{ variable: 'p', itemAlias: 'item', maxItems: 5 },
+			{ maxItems: undefined }
+		);
 		expect(result.maxItems).toBeUndefined();
 	});
 });

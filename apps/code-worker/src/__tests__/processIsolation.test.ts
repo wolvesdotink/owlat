@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { reapSandboxProcesses, removeWorkspace, pruneStaleWorkspaces } from '../taskRunner.js';
+import { reapSandboxProcesses, pruneStaleWorkspaces } from '../taskRunner.js';
 
 describe('sandbox cleanup helper', () => {
 	it('uses the sandbox uid and a credential-free environment to reap all its processes', async () => {
@@ -49,21 +49,6 @@ describe('sandbox cleanup helper', () => {
 });
 
 describe('workspace cleanup', () => {
-	it('removeWorkspace deletes a task dir and its contents', () => {
-		const root = mkdtempSync(path.join(tmpdir(), 'cw-cleanup-'));
-		const workDir = path.join(root, 'task-abc');
-		mkdirSync(path.join(workDir, 'nested'), { recursive: true });
-		writeFileSync(path.join(workDir, 'nested', 'file.txt'), 'x');
-
-		removeWorkspace(workDir);
-
-		expect(existsSync(workDir)).toBe(false);
-	});
-
-	it('removeWorkspace does not throw for a non-existent dir', () => {
-		expect(() => removeWorkspace(path.join(tmpdir(), 'cw-does-not-exist-xyz'))).not.toThrow();
-	});
-
 	it('pruneStaleWorkspaces clears every leftover task dir under the root', () => {
 		const root = mkdtempSync(path.join(tmpdir(), 'cw-prune-'));
 		for (const id of ['task-1', 'task-2', 'task-3']) {

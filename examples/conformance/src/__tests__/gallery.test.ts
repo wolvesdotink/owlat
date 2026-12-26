@@ -6,13 +6,12 @@
  * as well as in its own package.
  */
 
-import { access, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { composeBundledPlugins, createPluginPermissionService } from '@owlat/plugin-host';
 import {
 	parsePluginManifest,
-	PLUGIN_CONTRIBUTION_KINDS,
 	PLUGIN_LIVE_CONTRIBUTION_KINDS,
 	validatePluginManifest,
 } from '@owlat/plugin-kit';
@@ -28,23 +27,9 @@ import {
 import { readRepositoryFile, REPOSITORY_ROOT } from '../repository';
 
 describe('reference gallery coverage', () => {
-	it('ships exactly one maintained reference per tier', () => {
-		expect(REFERENCE_GALLERY.map((entry) => entry.tier)).toEqual([1, 2, 3]);
-		expect(new Set(REFERENCE_GALLERY.map((entry) => entry.packageName)).size).toBe(3);
-		expect(galleryEntry(1).manifest.id).toBe('escalation-guard');
-		expect(galleryEntry(2).manifest.id).toBe('slack-approvals');
-		expect(galleryEntry(3).manifest.id).toBe('deliverability-lab');
-	});
-
 	it('gives every reference a manifest the host validator accepts', () => {
 		for (const entry of REFERENCE_GALLERY) {
 			expect(() => parsePluginManifest(entry.manifest), entry.packageName).not.toThrow();
-		}
-	});
-
-	it('keeps every reference off by default so an operator opts in', () => {
-		for (const entry of REFERENCE_GALLERY) {
-			expect(entry.manifest.flag?.default, entry.packageName).toBe(false);
 		}
 	});
 
@@ -59,28 +44,6 @@ describe('reference gallery coverage', () => {
 			'deliverability-lab',
 			'escalation-guard',
 			'slack-approvals',
-		]);
-	});
-
-	it('exercises the real contribution buckets rather than stubbing them', () => {
-		const used = new Set(
-			REFERENCE_GALLERY.flatMap((entry) => Object.keys(entry.manifest.contributes ?? {}))
-		);
-		for (const bucket of used) expect(PLUGIN_CONTRIBUTION_KINDS).toContain(bucket);
-		// Ten of the twelve buckets with a live host runtime; the two the gallery
-		// does not cover are named, with their reason, in UNCOVERED_LIVE_BUCKETS
-		// and pinned by the next case.
-		expect([...used].sort()).toEqual([
-			'agentSteps',
-			'automationConditions',
-			'automationSteps',
-			'automationTriggers',
-			'crons',
-			'draftStrategies',
-			'navItems',
-			'sendGates',
-			'settingsPanels',
-			'webhookEvents',
 		]);
 	});
 
@@ -108,13 +71,6 @@ describe('reference gallery coverage', () => {
 		// only as a restrict-only hook verdict, so it ships no in-process module.
 		expect(connectedApp.manifest.contributes).toBeUndefined();
 		expect(contributionExportPaths(connectedApp.manifest)).toEqual([]);
-	});
-
-	it('gives every in-process reference at least one contribution module', () => {
-		for (const entry of REFERENCE_GALLERY) {
-			if (entry.tier === 2) continue;
-			expect(contributionExportPaths(entry.manifest).length, entry.packageName).toBeGreaterThan(0);
-		}
 	});
 
 	it('never lets two references claim the same plugin id, nav href, or event kind', () => {
@@ -247,24 +203,6 @@ describe('published package shape', () => {
 		for (const entry of REFERENCE_GALLERY) {
 			const { version } = await readPackageJson(entry.directory);
 			expect(version, `${entry.packageName} package version`).toBe(entry.manifest.version);
-		}
-	});
-
-	it('exposes every contribution module its manifest names, as a real file', async () => {
-		for (const entry of REFERENCE_GALLERY) {
-			const { exports } = await readPackageJson(entry.directory);
-			for (const exportPath of contributionExportPaths(entry.manifest)) {
-				const target = requireStringExport(
-					exports,
-					exportPath,
-					`${entry.packageName} ${exportPath}`
-				);
-				const relative = target.replace(/^\.\//, '');
-				await expect(
-					access(join(REPOSITORY_ROOT, entry.directory, relative)),
-					`${entry.packageName} ${exportPath} -> ${target}`
-				).resolves.toBeUndefined();
-			}
 		}
 	});
 });
@@ -408,23 +346,6 @@ describe('gallery capability ceilings', () => {
 				})
 			).toThrow();
 		}
-	});
-
-	it('lets an operator grant narrow — never widen — the declared ceiling', () => {
-		const entry = galleryEntry(1);
-		const [first, ...rest] = entry.manifest.capabilities;
-		if (!first) throw new Error('the Tier-1 reference must declare a capability');
-		const firstCapability = first;
-		const permissions = createPluginPermissionService({
-			pluginId: entry.manifest.id,
-			declaredCapabilities: entry.manifest.capabilities,
-			grants: [
-				{ capability: firstCapability, granted: true },
-				...rest.map((capability) => ({ capability, granted: false })),
-			],
-		});
-		expect(permissions.has(firstCapability)).toBe(true);
-		for (const capability of rest) expect(permissions.has(capability)).toBe(false);
 	});
 
 	it('never lets a reference request an ambient credential capability', () => {

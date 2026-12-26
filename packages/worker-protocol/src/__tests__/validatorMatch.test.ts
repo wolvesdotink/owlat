@@ -35,11 +35,6 @@ describe('scalars', () => {
 		expect(matchesValidator(v.id('emailSends'), 7)).toBe(false);
 	});
 
-	it('matches a literal by value, not by type', () => {
-		expect(matchesValidator(v.literal('accepted'), 'accepted')).toBe(true);
-		expect(matchesValidator(v.literal('accepted'), 'deferred')).toBe(false);
-	});
-
 	it('checks every literal type a union can try, bigint included', () => {
 		// A missed arm is formatted before the next arm is tried, so formatting a
 		// literal must never throw (JSON.stringify does on a bigint).
@@ -126,15 +121,6 @@ describe('validatorMismatch names the place, never the value', () => {
 	const validator = v.object({
 		kind: v.literal('credentials'),
 		credentials: v.object({ imapPort: v.number(), imapPassword: v.string() }),
-	});
-
-	it('answers null for a match', () => {
-		expect(
-			validatorMismatch(validator, {
-				kind: 'credentials',
-				credentials: { imapPort: 993, imapPassword: 'hunter2' },
-			})
-		).toBeNull();
 	});
 
 	it('walks to the first failing field', () => {

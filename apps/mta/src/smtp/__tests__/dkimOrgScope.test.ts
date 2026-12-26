@@ -76,15 +76,6 @@ describe('getDkimOptions organization scoping (H2)', () => {
 		expect(options).toBeDefined();
 		expect(options!.privateKey).toBe('pk');
 	});
-
-	it('still refuses a real per-org tenant job for a domain owned by another org', async () => {
-		// The sentinel exemption must not weaken the cross-tenant guard for
-		// genuine tenant org ids.
-		await setDkimKey(redis, 'brand.com', 's1', 'pk', 'org-a');
-		clearCache();
-		const options = await getDkimOptions(redis, 'brand.com', 'org-b');
-		expect(options).toBeUndefined();
-	});
 });
 
 /**

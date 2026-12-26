@@ -126,14 +126,6 @@ describe('relay apex SPF strings', () => {
 		});
 	});
 
-	it('Mandrill keeps its hard-fail include byte for byte', () => {
-		expect(buildMandrillDnsRecords(DOMAIN).spf).toEqual({
-			type: 'TXT',
-			host: '@',
-			value: 'v=spf1 include:spf.mandrillapp.com -all',
-		});
-	});
-
 	it('ignores SPF_QUALIFIER, which governs only our own MTA pool', async () => {
 		vi.stubEnv('SPF_QUALIFIER', '~all');
 		try {

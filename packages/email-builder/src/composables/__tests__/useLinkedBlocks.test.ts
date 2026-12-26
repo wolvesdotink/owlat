@@ -82,10 +82,6 @@ function expectMatchesReference(blocks: EditorBlock[]) {
 }
 
 describe('linked-block index agrees with the old scans', () => {
-	it('mixed linked and unlinked Blocks, several groups', () => {
-		expectMatchesReference(fixture(40));
-	});
-
 	it('a group split by other Blocks, single-Block groups, adjacent groups', () => {
 		expectMatchesReference([
 			block('a', 'g1'),

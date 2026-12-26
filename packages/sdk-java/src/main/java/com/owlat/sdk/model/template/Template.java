@@ -22,6 +22,27 @@ public class Template {
     private final String updatedAt;
     private final List<Map<String, Object>> blocks;
     private final Map<String, TemplateTranslation> translations;
+    private final Boolean isLightOnly;
+
+    /** A template without a light-only choice, as releases before it answered. */
+    public Template(
+            String id,
+            String name,
+            String type,
+            String status,
+            String subject,
+            String previewText,
+            String defaultLanguage,
+            List<String> languages,
+            int revision,
+            String publishedAt,
+            String createdAt,
+            String updatedAt,
+            List<Map<String, Object>> blocks,
+            Map<String, TemplateTranslation> translations) {
+        this(id, name, type, status, subject, previewText, defaultLanguage, languages, revision, publishedAt,
+                createdAt, updatedAt, blocks, translations, null);
+    }
 
     @JsonCreator
     public Template(
@@ -38,7 +59,8 @@ public class Template {
             @JsonProperty("createdAt") String createdAt,
             @JsonProperty("updatedAt") String updatedAt,
             @JsonProperty("blocks") List<Map<String, Object>> blocks,
-            @JsonProperty("translations") Map<String, TemplateTranslation> translations) {
+            @JsonProperty("translations") Map<String, TemplateTranslation> translations,
+            @JsonProperty("isLightOnly") Boolean isLightOnly) {
         this.id = id;
         this.name = name;
         this.type = type;
@@ -53,6 +75,7 @@ public class Template {
         this.updatedAt = updatedAt;
         this.blocks = blocks;
         this.translations = translations;
+        this.isLightOnly = isLightOnly;
     }
 
     public String getId() {
@@ -120,6 +143,15 @@ public class Template {
         return translations;
     }
 
+    /**
+     * {@code true} goes out without dark-mode styles, {@code false} with them. {@code null} follows
+     * the brand kit's {@code isLightOnly}.
+     */
+    @JsonProperty("isLightOnly")
+    public Boolean getLightOnly() {
+        return isLightOnly;
+    }
+
     /** This template's editable fields, to write back changed or unchanged. */
     public TemplateInput toInput() {
         return TemplateInput.builder(name)
@@ -128,6 +160,7 @@ public class Template {
                 .blocks(blocks)
                 .translations(translations)
                 .defaultLanguage(defaultLanguage)
+                .isLightOnly(isLightOnly)
                 .build();
     }
 }

@@ -92,15 +92,6 @@ async function htmlOf(t: TestConvex<typeof schema>, templateId: Id<'emailTemplat
 }
 
 describe('saved-block re-render of a marketing template is scanned', () => {
-	it('keeps the scanned HTML of a template a sending campaign uses when the block is blocked', async () => {
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t);
-		await seedCampaign(t, { status: 'sending', emailTemplateId: templateId });
-
-		await expect(patch(t, templateId, '<p>BLOCKED-MARKER</p>')).rejects.toThrow(/Content blocked/);
-		expect(await htmlOf(t, templateId)).toBe('<p>Scanned at prepare</p>');
-	});
-
 	it('never lets blocked content land, even on a template no campaign is sending', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t);

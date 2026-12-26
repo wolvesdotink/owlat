@@ -289,6 +289,10 @@ export type ColumnCount = 1 | 2 | 3 | 4 | 5;
  */
 export interface ColumnStyle {
 	backgroundColor?: string;
+	/** Background color of this column in dark mode */
+	darkBackgroundColor?: string;
+	/** Text color in this column in dark mode */
+	darkTextColor?: string;
 	paddingTop?: number;
 	paddingRight?: number;
 	paddingBottom?: number;

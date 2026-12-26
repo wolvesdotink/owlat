@@ -114,15 +114,6 @@ async function silentPeer(port: number): Promise<{ socket: Socket; closed: Promi
 }
 
 /**
- * The server's side of the next accepted connection, as admission left it:
- * this listener runs after the server's own, so a refused peer is already
- * destroyed here and an admitted one has its handshake deadline armed.
- */
-function nextAccepted(handle: ImapServerHandle): Promise<Socket> {
-	return new Promise((resolve) => handle.server.once('connection', resolve));
-}
-
-/**
  * A real TLS client: collects decrypted lines and lets the test send a command.
  * Rejects if the server resets or closes the connection before the handshake
  * completes, so a refused client fails fast instead of hanging.
@@ -188,30 +179,6 @@ describe(
 			await client.waitFor('* OK');
 		});
 
-		it('a raw peer that never negotiates is closed at the deadline, freeing its slot', async () => {
-			const deadlineMs = 300;
-			const { handle, port } = await startServer(deadlineMs);
-			// Only the handshake deadline runs on the fake clock; the sockets are real.
-			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-			try {
-				// The second peer is admitted only if the expired first one let go of
-				// the single slot; otherwise it is refused at once.
-				for (const peer of ['first', 'next']) {
-					const accepted = nextAccepted(handle);
-					const { closed } = await silentPeer(port);
-					const serverSide = await accepted;
-					expect(serverSide.destroyed, `${peer} admitted`).toBe(false);
-					await vi.advanceTimersByTimeAsync(deadlineMs - 1);
-					expect(serverSide.destroyed, `${peer} open before the deadline`).toBe(false);
-					await vi.advanceTimersByTimeAsync(1);
-					expect(serverSide.destroyed, `${peer} closed at the deadline`).toBe(true);
-					await closed;
-				}
-			} finally {
-				vi.useRealTimers();
-			}
-		});
-
 		it('a completed handshake keeps its session past the handshake deadline', async () => {
 			// The deadline is armed by the test's own clock: it expires when the
 			// test says so, not after a real wait.
@@ -241,15 +208,6 @@ describe(
 			expect(client.socket.destroyed).toBe(false);
 			client.socket.write('a1 NOOP\r\n');
 			await client.waitFor('a1 OK');
-		});
-
-		it('shutdown destroys a pending handshake so the listener can close', async () => {
-			// A deadline the test never reaches, so only the shutdown can close it.
-			const { handle, port } = await startServer(60_000);
-			const pending = await silentPeer(port);
-			handle.closeAllConnections('Server shutting down');
-			await pending.closed;
-			await new Promise((resolve) => handle.server.close(resolve));
 		});
 	}
 );

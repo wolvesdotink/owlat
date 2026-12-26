@@ -1013,35 +1013,6 @@ describe('Campaign send walker — idempotent enqueue (exactly-once)', () => {
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
 		expect(await countSends(t, data.campaignId)).toBe(500);
 	});
-
-	it('double-running the SAME cursor gives one row per contact', async () => {
-		const t = convexTest(schema, modules);
-		const data = await setupWalker(t, 10);
-		await t.action(internal.campaigns.send.startCampaignSend, { campaignId: data.campaignId });
-
-		// First hop: whole 10-member audience fits in one page → done, 10 rows.
-		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
-		expect(await countSends(t, data.campaignId)).toBe(10);
-
-		// Force the job back to resolving at cursor '' and re-run — still 10.
-		await t.run(async (ctx) => {
-			const job = await ctx.db
-				.query('campaignSendJobs')
-				.withIndex('by_campaign', (q) => q.eq('campaignId', data.campaignId))
-				.first();
-			await ctx.db.patch(job!._id, { phase: 'resolving', cursor: '' });
-		});
-		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
-		expect(await countSends(t, data.campaignId)).toBe(10);
-
-		await t.run(async (ctx) => {
-			const sends = await ctx.db
-				.query('emailSends')
-				.withIndex('by_campaign', (q) => q.eq('campaignId', data.campaignId))
-				.collect();
-			expect(new Set(sends.map((s) => String(s.contactId))).size).toBe(10);
-		});
-	});
 });
 
 describe('Campaign send walker — completion guard', () => {

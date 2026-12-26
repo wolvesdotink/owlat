@@ -28,6 +28,12 @@ export interface BlockFrame {
 export interface RenderOptions {
 	theme?: EmailTheme;
 	darkMode?: boolean;
+	/**
+	 * Send the email without dark styles and tell clients that it is light only.
+	 * Left out, `theme.isLightOnly` decides. It wins over `darkMode`: a client in
+	 * dark mode that follows the email shows it light.
+	 */
+	isLightOnly?: boolean;
 	variableType?: VariableType;
 	minify?: boolean;
 	/** Hidden preview text shown in inbox after subject line */
@@ -195,6 +201,8 @@ export interface EmailHealthScore {
 export interface RenderContext {
 	theme: Required<Pick<EmailTheme, 'primaryColor' | 'fontFamily' | 'backgroundColor'>> & EmailTheme;
 	darkMode: boolean;
+	/** No dark styles, and the email says so (`RenderOptions.isLightOnly`). */
+	isLightOnly: boolean;
 	variableType: VariableType;
 	variableClass: string;
 	baseWidth: number;
@@ -215,6 +223,10 @@ export interface RenderContext {
 	globalRules: string[];
 	/** The rules of each distinct dark colour set on a block (`blockDarkColor` in `styles.ts`). */
 	darkColorRules: string[];
+	/** Writes the rules of nested dark surfaces: by how deep they nest others, then by class. */
+	nestedDarkRules: Map<string, () => string>[];
+	/** Whether a text block names its colour for the highlights in it (`highlightInk`). */
+	hasHighlightInk: boolean;
 	/** Link URL transform function for UTM/tracking rewriting */
 	linkTransform?: (url: string, context: { blockType: string; blockId: string }) => string;
 	/** Warnings emitted during rendering */

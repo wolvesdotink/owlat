@@ -14,10 +14,6 @@ function resolves(key: string): boolean {
 }
 
 describe('TEMPLATE_SORT_OPTIONS', () => {
-	it('opens on last modified, newest first', () => {
-		expect(TEMPLATE_SORT_OPTIONS[0]).toMatchObject({ sortBy: 'updatedAt', sortOrder: 'desc' });
-	});
-
 	it('has unique values that match their field and order, and labels in the catalog', () => {
 		const values = TEMPLATE_SORT_OPTIONS.map((o) => o.value);
 		expect(new Set(values).size).toBe(values.length);

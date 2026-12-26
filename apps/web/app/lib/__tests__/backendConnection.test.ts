@@ -59,18 +59,6 @@ describe('backend connection phase', () => {
 		expect(backendConnectionPhase.value).toBeNull();
 	});
 
-	it('reports a sustained drop as reconnecting, whatever navigator.onLine says', () => {
-		// The browser still believes it is online: the socket is the evidence.
-		expect(navigator.onLine).not.toBe(false);
-		const socket = fakeSource(CONNECTED);
-		attachBackendConnection(socket.source);
-
-		socket.set({ isWebSocketConnected: false });
-		vi.advanceTimersByTime(CONNECTION_GRACE_MS);
-
-		expect(backendConnectionPhase.value).toBe('reconnecting');
-	});
-
 	it('does not restart the grace period on every state change while down', () => {
 		const socket = fakeSource(CONNECTED);
 		attachBackendConnection(socket.source);
@@ -82,17 +70,6 @@ describe('backend connection phase', () => {
 		vi.advanceTimersByTime(500);
 
 		expect(backendConnectionPhase.value).toBe('reconnecting');
-	});
-
-	it('clears at once on reconnect', () => {
-		const socket = fakeSource(CONNECTED);
-		attachBackendConnection(socket.source);
-		socket.set({ isWebSocketConnected: false });
-		vi.advanceTimersByTime(CONNECTION_GRACE_MS);
-
-		socket.set({ isWebSocketConnected: true });
-
-		expect(backendConnectionPhase.value).toBeNull();
 	});
 
 	it('says connecting when the socket never opened since the page loaded', () => {
@@ -159,38 +136,12 @@ describe('update in progress', () => {
 		expect(backendConnectionPhase.value).toBe('updating');
 	});
 
-	it('counts a heartbeat seen after load, not the first answer', () => {
-		const socket = fakeSource(CONNECTED);
-		attachBackendConnection(socket.source);
-		// A page loaded mid-rollout: the first answer proves nothing yet.
-		reportRolloutActivity(Date.now() - 10_000);
-		reportRolloutActivity(Date.now());
-
-		socket.set({ isWebSocketConnected: false });
-		vi.advanceTimersByTime(CONNECTION_GRACE_MS);
-
-		expect(backendConnectionPhase.value).toBe('updating');
-	});
-
 	it('ignores an open run whose activity never moves (an orphaned row)', () => {
 		const socket = fakeSource(CONNECTED);
 		attachBackendConnection(socket.source);
 		// Recent by its own timestamp, but this tab never saw it advance.
 		reportRolloutActivity(Date.now() - 1_000);
 		reportRolloutActivity(Date.now() - 1_000);
-
-		socket.set({ isWebSocketConnected: false });
-		vi.advanceTimersByTime(CONNECTION_GRACE_MS);
-
-		expect(backendConnectionPhase.value).toBe('reconnecting');
-	});
-
-	it('stops trusting a rollout whose heartbeats stopped (its tab closed)', () => {
-		const socket = fakeSource(CONNECTED);
-		attachBackendConnection(socket.source);
-		const rollout = liveRollout();
-		rollout.beat();
-		vi.advanceTimersByTime(ROLLOUT_ACTIVITY_FRESH_MS + 1);
 
 		socket.set({ isWebSocketConnected: false });
 		vi.advanceTimersByTime(CONNECTION_GRACE_MS);

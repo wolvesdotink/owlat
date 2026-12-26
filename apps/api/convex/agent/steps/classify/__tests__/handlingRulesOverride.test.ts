@@ -120,10 +120,4 @@ describe('classifyStep.execute — categorize override cannot widen auto-send', 
 			transition: { to: 'archived', reason: 'handling_rule_archive' },
 		});
 	});
-
-	it('an auto_archive rule still short-circuits regardless of category', async () => {
-		mockClassification({ category: 'support' });
-		const { output } = await classifyStep.execute(fakeCtx({ ...inert, autoArchive: true }), input);
-		expect(output.handlingRuleArchive).toBe(true);
-	});
 });

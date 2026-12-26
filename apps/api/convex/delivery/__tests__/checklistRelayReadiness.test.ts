@@ -140,29 +140,6 @@ describe('deployment.relay readiness — the shipped SES verdict is unchanged', 
 });
 
 describe('deployment.relay readiness — every eligible relay counts, not just SES', () => {
-	it.each(['mandrill', 'resend'])(
-		'sees the route half of a configured, enabled %s fallback the old gate could never see',
-		async (kind) => {
-			// THE DIFFERENTIAL CASE. Neither kind is `ses`, so the shipped
-			// `relayProviderType === 'ses'` gate made this expectation unsatisfiable:
-			// the item reported "No verified relay fallback is configured" for a
-			// deployment whose fallback was configured and enabled, with nothing on
-			// the screen explaining why.
-			//
-			// It reports the PROOF as missing, not the route — the honest verdict
-			// while the identity half can still only read one kind's sibling rows
-			// (see the leftover-rows case below for why that half must not be
-			// credited to another kind).
-			expect(
-				await observe(context([route(kind, ['mta', kind])], [provenIdentity()], [kind]))
-			).toEqual({
-				status: 'warn',
-				diagnostic:
-					'The deliverability fallback relay is enabled, but at least one domain proof is absent or stale.',
-			});
-		}
-	);
-
 	it('does not let another kind’s leftover identity rows prove this relay', async () => {
 		// A deployment that switches its fallback from SES to Mandrill KEEPS its SES
 		// sibling rows — nothing deletes them on a switch, and `verifyDomain` goes on

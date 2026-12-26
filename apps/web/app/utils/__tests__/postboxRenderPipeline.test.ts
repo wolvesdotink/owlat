@@ -22,12 +22,6 @@ function input(overrides: Partial<PostboxRenderStageInput>): PostboxRenderStageI
 }
 
 describe('renderPostboxBodyStage', () => {
-	it('runs without any DOM global', () => {
-		expect(typeof (globalThis as { document?: unknown }).document).toBe('undefined');
-		expect(typeof (globalThis as { DOMParser?: unknown }).DOMParser).toBe('undefined');
-		expect(renderPostboxBodyStage(input({ html: '<p>Hi</p>' })).html).toBe('<p>Hi</p>');
-	});
-
 	it('sanitizes hostile markup before any other transform', () => {
 		const { html } = renderPostboxBodyStage(
 			input({

@@ -26,25 +26,13 @@ describe('getOrThrow', () => {
 		expect(result).toBe(doc);
 	});
 
-	it('narrows the return type to the requested table (compile-time guard)', async () => {
-		const doc = { _id: 'x' } as unknown as Doc<'contacts'>;
-		const ctx = {
-			db: { get: async <TN extends TableNames>(_id: Id<TN>) => doc as unknown as Doc<TN> },
-		};
-		const contact = await getOrThrow(ctx, 'x' as Id<'contacts'>, 'Contact');
-		// Fails to compile if `T` ever widens to the full `TableNames` union again
-		// (i.e. if `ctx.db.get` reintroduces a second inference site for `T`).
-		const narrowed: Doc<'contacts'> = contact;
-		expect(narrowed).toBe(doc);
-	});
-
 	it('throws a not_found ConvexError when the document is null', async () => {
 		const ctx = {
 			db: { get: async <TN extends TableNames>(_id: Id<TN>): Promise<Doc<TN> | null> => null },
 		};
-		await expect(
-			getOrThrow(ctx, 'missing' as Id<'contacts'>, 'Contact'),
-		).rejects.toBeInstanceOf(ConvexError);
+		await expect(getOrThrow(ctx, 'missing' as Id<'contacts'>, 'Contact')).rejects.toBeInstanceOf(
+			ConvexError
+		);
 		try {
 			await getOrThrow(ctx, 'missing' as Id<'contacts'>, 'Contact');
 			expect.unreachable('should have thrown');

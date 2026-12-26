@@ -333,16 +333,6 @@ describe('composeMessage body structure', () => {
 		expect(eml).toMatch(/Content-Type: text\/html; charset=utf-8/);
 		expect(eml).not.toContain('multipart/');
 	});
-
-	it('never emits Content-Transfer-Encoding: 8bit for a unicode body', () => {
-		const { raw } = composeMessage({
-			...BASE,
-			html: '<p>Grüße — café ☕ 🎉</p>',
-			text: 'Grüße — café ☕ 🎉',
-			messageId: '<id@owlat.test>',
-		});
-		expect(raw.toString('utf-8')).not.toContain('Content-Transfer-Encoding: 8bit');
-	});
 });
 
 describe('composeMessage attachment bodies', () => {

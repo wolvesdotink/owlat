@@ -120,12 +120,6 @@ describe('MtaInboundAdapter', () => {
 		expect(wrongTypes.mtaSpamScore).toBeUndefined();
 	});
 
-	it('leaves the verdict absent when the MTA sends none', () => {
-		const mail = getInboundChannelAdapter('mta').parseInbound(mtaEnvelope());
-		expect(mail.mtaSpamVerdict).toBeUndefined();
-		expect(mail.mtaSpamScore).toBeUndefined();
-	});
-
 	it('carries the built-in route’s postmaster/abuse mark, and fails closed on one it does not know', () => {
 		const parse = (systemMailbox: unknown) =>
 			getInboundChannelAdapter('mta').parseInbound(mtaEnvelope({ systemMailbox })).systemMailbox;

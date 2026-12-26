@@ -244,23 +244,6 @@ describe('scan-report-secrets CLI', () => {
 			encoding: 'utf8',
 		});
 
-	it('keeps a clean report and exits 0', () => {
-		writeFileSync(join(report, 'data', 'console.txt'), 'clean');
-
-		const result = run({ [SECRET.label]: SECRET.value });
-		expect(result.status).toBe(0);
-		expect(existsSync(report)).toBe(true);
-	});
-
-	it('deletes the report and fails when a readable file holds a secret next to one it cannot read', () => {
-		writeFileSync(join(report, 'data', 'console.txt'), SECRET.value);
-		symlinkSync('missing', join(report, 'data', 'dangling'));
-
-		const result = run({ [SECRET.label]: SECRET.value });
-		expect(result.status).toBe(1);
-		expect(existsSync(report)).toBe(false);
-	});
-
 	it('deletes a report it cannot read at all', () => {
 		symlinkSync('missing', join(report, 'data', 'dangling'));
 

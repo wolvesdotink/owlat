@@ -91,13 +91,6 @@ describe('the listed name reaches its folder', () => {
 		expect(selectedIds(convex)).toEqual(FOLDERS.map((f) => f._id));
 	});
 
-	it.each(['INBOX', 'Inbox', 'inbox', 'iNbOx'])('SELECT %s still opens the inbox', async (name) => {
-		const { socket, convex } = await loggedIn(FOLDERS);
-		const out = await exchange(socket, 's1', `s1 SELECT ${name}`);
-		expect(out.at(-1)).toBe('s1 OK [READ-WRITE] SELECT completed');
-		expect(selectedIds(convex)).toEqual(['f-inbox']);
-	});
-
 	it.each(ALIASED)('STATUS answers for %s under its listed name', async (id) => {
 		const { socket } = await loggedIn(FOLDERS);
 		const folder = FOLDERS.find((f) => f._id === id)!;

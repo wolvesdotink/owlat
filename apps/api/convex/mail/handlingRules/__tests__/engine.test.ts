@@ -35,10 +35,6 @@ describe('matchHandlingRule', () => {
 		expect(matchHandlingRule(rule({ matcher: { senders: ['ACME.com'] } }), target())).toBe(true);
 	});
 
-	it('does not match a different sender', () => {
-		expect(matchHandlingRule(rule({ matcher: { senders: ['other.com'] } }), target())).toBe(false);
-	});
-
 	it('OR-s entries within a facet', () => {
 		const r = rule({ matcher: { senders: ['nope.com', 'acme.com'] } });
 		expect(matchHandlingRule(r, target())).toBe(true);

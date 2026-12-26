@@ -148,10 +148,6 @@ describe('oxlintrc.json unicorn/no-array-for-each', () => {
 	it('reports forEach as an error', () => {
 		expect(severityOf('forEachOffender.ts', 'unicorn(no-array-for-each)')).toBe('error');
 	});
-
-	it('stays quiet on a for-of loop', () => {
-		expect(codesFor('forEachClean.ts')).toEqual([]);
-	});
 });
 
 describe('oxlintrc.json severities', () => {

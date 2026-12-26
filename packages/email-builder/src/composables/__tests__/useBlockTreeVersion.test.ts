@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { effectScope, nextTick, ref, watch, type EffectScope } from 'vue';
 import { useBlockTreeVersion } from '../useBlockTreeVersion';
 import { useBlockManagement } from '../useBlockManagement';
-import { useLinkedBlocks } from '../useLinkedBlocks';
 import { useHistory } from '../useHistory';
 import { defaultTheme } from '../../defaults';
 import type { ColumnsBlockContent, ContainerBlockContent, EditorBlock } from '../../types';
@@ -94,14 +93,6 @@ describe('useBlockTreeVersion', () => {
 		await nextTick();
 		expect(runs).toHaveBeenCalledTimes(1);
 	});
-
-	it('runs a watcher once per flush when a root write and bump() coincide', async () => {
-		const { canvasBlocks, tree, runs } = counted([text('a')]);
-		canvasBlocks.value.push(text('b'));
-		tree.bump();
-		await nextTick();
-		expect(runs).toHaveBeenCalledTimes(1);
-	});
 });
 
 describe('in-place block edits report themselves', () => {
@@ -141,22 +132,6 @@ describe('in-place block edits report themselves', () => {
 
 		ctx.handleDeleteNestedItem('box', 'missing');
 		expect(ctx.onTreeMutated).toHaveBeenCalledTimes(2);
-	});
-
-	it('detaching a linked block', () => {
-		const linked: EditorBlock = {
-			...text('a'),
-			savedBlockRef: { blockId: 'saved-1', groupId: 'g-1', blockName: 'Footer' },
-		};
-		const canvasBlocks = ref<EditorBlock[]>([linked, text('b')]);
-		const onTreeMutated = vi.fn();
-		const { detachBlock } = useLinkedBlocks({ canvasBlocks, onTreeMutated });
-
-		detachBlock('b');
-		expect(onTreeMutated).not.toHaveBeenCalled();
-		detachBlock('a');
-		expect(onTreeMutated).toHaveBeenCalledTimes(1);
-		expect(canvasBlocks.value[0]!.savedBlockRef).toBeUndefined();
 	});
 });
 

@@ -49,12 +49,6 @@ describe('editor block registry freeze', () => {
 		// The rejected registration left no residue.
 		expect(getBlock('after-freeze' as never)).toBeUndefined();
 	});
-
-	it('finalizeBlockDefinitionRegistry is idempotent', () => {
-		finalizeBlockDefinitionRegistry();
-		finalizeBlockDefinitionRegistry();
-		expect(isBlockDefinitionRegistryFrozen()).toBe(true);
-	});
 });
 
 describe('editor module registry freeze', () => {

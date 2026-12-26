@@ -1,10 +1,5 @@
-import { truncateCodePoints } from '@owlat/shared/unicode';
 import { describe, expect, it } from 'vitest';
-import {
-	isDeclaredPluginCautionEdge,
-	parsePluginAgentStepResult,
-	PLUGIN_AGENT_STEP_INPUT_LIMITS,
-} from '../pluginStepRuntime';
+import { isDeclaredPluginCautionEdge, parsePluginAgentStepResult } from '../pluginStepRuntime';
 
 describe('hosted plugin agent step runtime boundary', () => {
 	it('retains only fixed host-owned summaries from valid outcomes', () => {
@@ -49,16 +44,6 @@ describe('hosted plugin agent step runtime boundary', () => {
 		expect(() => parsePluginAgentStepResult(result)).toThrow(TypeError);
 		expect(reads).toBe(0);
 	});
-
-	it.each(Object.values(PLUGIN_AGENT_STEP_INPUT_LIMITS))(
-		'truncates each input limit at exactly %i Unicode code points',
-		(limit) => {
-			const exact = `${'a'.repeat(limit - 1)}😀`;
-			expect(truncateCodePoints(exact, limit)).toBe(exact);
-			expect(truncateCodePoints(`${exact}界`, limit)).toBe(exact);
-			expect([...truncateCodePoints(`${exact}界`, limit)]).toHaveLength(limit);
-		}
-	);
 
 	it('matches only placement-safe, exactly declared edges', () => {
 		const edges = [{ kind: 'draft_review' as const, from: 'drafting', to: 'draft_ready' }];

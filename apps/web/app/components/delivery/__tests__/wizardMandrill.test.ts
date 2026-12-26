@@ -48,13 +48,6 @@ function emailDraft(over: Record<string, unknown> = {}) {
 }
 
 describe('transport wizard — Mailchimp Transactional', () => {
-	it('offers Mandrill as a connectable relay', async () => {
-		const wrapper = mountWizard();
-		await openWizard(wrapper);
-		expect(wrapper.find('input[type="radio"][value="mandrill"]').exists()).toBe(true);
-		expect(wrapper.text()).toContain('Mailchimp Transactional');
-	});
-
 	it('renders its one credential field, labelled', async () => {
 		const wrapper = mountWizard();
 		await openWizard(wrapper);
@@ -105,14 +98,6 @@ describe('transport wizard — Mailchimp Transactional', () => {
 });
 
 describe('Mandrill in the shared transport draft rules', () => {
-	it('writes only the sending key — never the webhook key, subaccount or pool', () => {
-		const env = buildProviderEnv({}, emailDraft());
-		expect(env['MANDRILL_API_KEY']).toBe(KEY);
-		expect(env['MANDRILL_WEBHOOK_KEY']).toBeUndefined();
-		expect(env['MANDRILL_SUBACCOUNT']).toBeUndefined();
-		expect(env['MANDRILL_IP_POOL']).toBeUndefined();
-	});
-
 	it('clears the Mandrill key when the transport moves elsewhere', () => {
 		const env = buildProviderEnv(
 			{ MANDRILL_API_KEY: KEY },

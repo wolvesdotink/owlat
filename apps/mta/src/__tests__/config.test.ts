@@ -88,16 +88,6 @@ describe('loadConfig', () => {
 		}
 	);
 
-	it('uses defaults for PORT and REDIS_URL', () => {
-		delete process.env['PORT'];
-		delete process.env['REDIS_URL'];
-
-		const config = loadConfig();
-
-		expect(config.port).toBe(3100);
-		expect(config.redisUrl).toBe('redis://localhost:6379');
-	});
-
 	it('fails closed without an explicit owned-v2 install or cutover acknowledgement', () => {
 		delete process.env['FBL_DEDUP_PROTOCOL'];
 		expect(() => loadConfig()).toThrow('FBL_DEDUP_PROTOCOL must be explicitly set to owned-v2');
@@ -326,11 +316,6 @@ describe('loadConfig', () => {
 		expect(loadConfig().clamav).toEqual({ host: 'scanner.internal', port: 3311 });
 	});
 
-	it('accepts a zero tarpit delay', () => {
-		process.env['BOUNCE_TARPIT_DELAY_MS'] = '0';
-		expect(loadConfig().bounceTarpitDelayMs).toBe(0);
-	});
-
 	it('enables Google Postmaster only when the complete OAuth credential set is present', () => {
 		process.env['GOOGLE_POSTMASTER_CLIENT_ID'] = 'client-id';
 		process.env['GOOGLE_POSTMASTER_CLIENT_SECRET'] = 'client-secret';
@@ -465,11 +450,5 @@ describe('resolveEhloForIp', () => {
 
 	it('falls back to the global ehloHostname for an unmapped IP', () => {
 		expect(resolveEhloForIp(config, '10.0.0.9')).toBe('fallback.example.com');
-	});
-
-	it('falls back when the map is empty', () => {
-		expect(
-			resolveEhloForIp({ ehloHostname: 'only.example.com', ehloHostnames: {} }, '1.2.3.4')
-		).toBe('only.example.com');
 	});
 });

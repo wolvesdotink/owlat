@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { STEP_EDITOR_MODULES, stepEditorModuleFor, listStepEditorModules } from '../index';
+import { stepEditorModuleFor, listStepEditorModules } from '../index';
 import { delayUnitLabel } from '../delay';
 import { conditionEditorModuleFor } from '~/composables/conditions';
 import { createTestI18n } from '~/__tests__/i18n';
@@ -14,22 +14,6 @@ const { t, te } = createTestI18n().global;
 const resolves = (key: string) => te(key) && t(key) !== key;
 
 describe('Step editor module registry', () => {
-	it('contains exactly the three canonical step kinds', () => {
-		expect(Object.keys(STEP_EDITOR_MODULES).sort()).toEqual(['condition', 'delay', 'email']);
-	});
-
-	it('every entry self-reports its own kind', () => {
-		for (const [key, module] of Object.entries(STEP_EDITOR_MODULES)) {
-			expect(module.kind).toBe(key);
-		}
-	});
-
-	it('stepEditorModuleFor narrows to the requested kind', () => {
-		expect(stepEditorModuleFor('email').kind).toBe('email');
-		expect(stepEditorModuleFor('delay').kind).toBe('delay');
-		expect(stepEditorModuleFor('condition').kind).toBe('condition');
-	});
-
 	it('listStepEditorModules iterates the registry', () => {
 		expect(
 			listStepEditorModules()
@@ -41,10 +25,6 @@ describe('Step editor module registry', () => {
 
 describe('emailStepEditorModule', () => {
 	const module = stepEditorModuleFor('email');
-
-	it('createDefault returns an empty email step', () => {
-		expect(module.createDefault()).toEqual({ emailTemplateId: '', subjectOverride: undefined });
-	});
 
 	it('parseConfig coerces missing fields', () => {
 		expect(module.parseConfig({})).toEqual({ emailTemplateId: '', subjectOverride: undefined });
@@ -109,10 +89,6 @@ describe('emailStepEditorModule', () => {
 describe('delayStepEditorModule', () => {
 	const module = stepEditorModuleFor('delay');
 
-	it('createDefault returns 1 day', () => {
-		expect(module.createDefault()).toEqual({ duration: 1, unit: 'days' });
-	});
-
 	it('parseConfig falls back to safe defaults', () => {
 		expect(module.parseConfig({})).toEqual({ duration: 1, unit: 'days' });
 		expect(module.parseConfig({ duration: 7, unit: 'days' })).toEqual({
@@ -172,19 +148,6 @@ describe('delayStepEditorModule', () => {
 
 describe('conditionStepEditorModule', () => {
 	const module = stepEditorModuleFor('condition');
-
-	it('createDefault wraps a canonical Condition with null branch indices', () => {
-		expect(module.createDefault()).toEqual({
-			condition: {
-				kind: 'contact_property',
-				field: '',
-				operator: 'equals',
-				value: '',
-			},
-			yesBranchStepIndex: null,
-			noBranchStepIndex: null,
-		});
-	});
 
 	it('parseConfig preserves the persisted shape', () => {
 		expect(

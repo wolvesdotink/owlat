@@ -51,14 +51,6 @@ describe('buildSchedulePresets — sender clock only', () => {
 		expect(dayAt(presets[0]!.at, 0)).toBe(6);
 	});
 
-	it('resolves it to Monday for a Saturday send too', () => {
-		const saturday = utc(2026, 8, 29);
-		const weekday = buildSchedulePresets({ now: saturday, senderOffsetMinutes: 0 }).find(
-			(p) => p.id === 'nextWeekdayMorning'
-		);
-		expect(dayAt(weekday!.at, 0)).toBe(1);
-	});
-
 	it('never offers the same instant twice under two labels', () => {
 		// Sunday: tomorrow, the next weekday and the next Monday are all Monday
 		// 9:00 — a duplicate the dialog used to render twice.

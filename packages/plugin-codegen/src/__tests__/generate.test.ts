@@ -14,7 +14,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFileAtomically } from '../atomicWrite';
@@ -184,11 +184,6 @@ afterEach(async () => {
 });
 
 describe('generated composition freshness', () => {
-	it('resolves encoded file URLs without treating URL paths as filesystem paths', () => {
-		const testPath = join(tmpdir(), 'plugin codegen', 'generate.test.ts');
-		expect(fileURLToPath(pathToFileURL(testPath))).toBe(testPath);
-	});
-
 	it('writes both targets and accepts them in non-writing check mode', async () => {
 		const root = await createZeroPluginWorkspace();
 

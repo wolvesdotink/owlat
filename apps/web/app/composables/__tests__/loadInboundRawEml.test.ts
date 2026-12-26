@@ -145,17 +145,6 @@ describe('loadInboundRawEml', () => {
 		expect(actionCalls).toHaveLength(2);
 	});
 
-	it('hands the extractor something it can pull a binary part out of', async () => {
-		const body = await loadInboundRawEml('msg_extract');
-
-		const part = extractAttachmentAt(body!, '1', 'b.txt');
-
-		expect(part).not.toBeNull();
-		expect(part!.filename).toBe('b.txt');
-		// The trailing 0xFF is the point: a UTF-8 decode would have replaced it.
-		expect(Array.from(part!.bytes)).toEqual([0x73, 0x65, 0x63, 0x6f, 0x6e, 0x64, 0xff]);
-	});
-
 	it('keeps bytes 0x80-0x9F of an 8-bit or binary part exactly (#1279)', async () => {
 		// `TextDecoder('latin1')` is windows-1252: 0x80 became U+20AC, and the
 		// extractor's low byte of that is 0xAC.

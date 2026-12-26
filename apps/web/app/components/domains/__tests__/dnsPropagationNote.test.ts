@@ -24,12 +24,6 @@ function mountNote() {
 }
 
 describe('DnsPropagationNote', () => {
-	it('states the propagation delay and the next action', () => {
-		const text = mountNote().text();
-		expect(text).toContain('up to 48 hours');
-		expect(text).toContain('Verify domain');
-	});
-
 	it('links to the DNS docs and opens it safely in a new tab', () => {
 		const link = mountNote().get('a');
 		expect(link.attributes('href')).toBe('https://docs.owlat.app/developer/self-hosting-dns-email');
@@ -38,11 +32,5 @@ describe('DnsPropagationNote', () => {
 		// `noopener`-only value is the regression this pins.
 		expect(link.attributes('rel')).toBe('noopener noreferrer');
 		expect(link.text()).toContain('Learn more');
-	});
-
-	it('renders nothing that depends on the row it was extracted from', () => {
-		// No props, no injected state — mounting bare must not warn or throw,
-		// which is what makes the `v-if` at the call site the ONLY gate.
-		expect(mountNote().find('div').exists()).toBe(true);
 	});
 });

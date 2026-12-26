@@ -80,11 +80,6 @@ describe('deriveAggregateState', () => {
 		expect(deriveAggregateState([r('queued'), r('sent'), r('queued')])).toBe('partial');
 	});
 
-	it('single recipient: state is the aggregate', () => {
-		expect(deriveAggregateState([r('sent')])).toBe('sent');
-		expect(deriveAggregateState([r('bounced')])).toBe('bounced');
-	});
-
 	it('empty array → queued (defensive — never written empty)', () => {
 		expect(deriveAggregateState([])).toBe('queued');
 	});

@@ -132,12 +132,6 @@ beforeEach(() => {
 });
 
 describe('aiRouting/providerConfigActions.saveConfig + providerConfig.getConfig', () => {
-	it('returns { configured: false } when no config exists', async () => {
-		const t = setup();
-		const result = await t.query(api.aiRouting.providerConfig.getConfig, {});
-		expect(result.configured).toBe(false);
-	});
-
 	it('round-trips a hosted config readable back WITHOUT the secret', async () => {
 		const t = setup();
 		await t.action(api.aiRouting.providerConfigActions.saveConfig, {

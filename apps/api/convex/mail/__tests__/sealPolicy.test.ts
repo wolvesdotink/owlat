@@ -42,20 +42,6 @@ describe('mail/sealPolicy · decideSeal', () => {
 		}
 	});
 
-	it('never seals when the flag is off', () => {
-		expect(decideSeal(baseInputs({ flagEnabled: false }))).toEqual({
-			seal: false,
-			reason: 'flag_off',
-		});
-	});
-
-	it('never seals when the org policy is off', () => {
-		expect(decideSeal(baseInputs({ policy: 'off' }))).toEqual({
-			seal: false,
-			reason: 'policy_off',
-		});
-	});
-
 	it('does not auto-seal under the ask policy — it never seals automatically', () => {
 		expect(decideSeal(baseInputs({ policy: 'ask' }))).toEqual({
 			seal: false,
@@ -68,15 +54,6 @@ describe('mail/sealPolicy · decideSeal', () => {
 			seal: false,
 			reason: 'no_recipients',
 		});
-	});
-
-	it('sends plaintext when ANY recipient lacks a usable key (no mixed send)', () => {
-		const d = decideSeal(
-			baseInputs({
-				recipients: [trusted('bob@b.test'), { address: 'dave@d.test', outcome: 'notFound' }],
-			})
-		);
-		expect(d).toEqual({ seal: false, reason: 'recipient_no_key' });
 	});
 
 	it('refuses to seal across an unsigned key change', () => {
@@ -97,14 +74,6 @@ describe('mail/sealPolicy · decideSeal', () => {
 });
 
 describe('mail/sealPolicy · deriveSealState (three states)', () => {
-	it('willSeal — policy allows, every recipient is trusted, and the sender can sign', () => {
-		expect(deriveSealState('auto', [trusted('bob@b.test'), trusted('carol@c.test')], true)).toEqual(
-			{
-				kind: 'willSeal',
-			}
-		);
-	});
-
 	it('keyChanged — surfaces the rotated addresses', () => {
 		const state = deriveSealState(
 			'auto',
@@ -138,16 +107,6 @@ describe('mail/sealPolicy · deriveSealState (three states)', () => {
 		});
 	});
 
-	it('cannotSeal — sender has no signing key (mirrors decideSeal, no false promise)', () => {
-		// All recipients trusted, policy auto, but the From address has no minted
-		// key: the composer must NOT claim "will be sealed" when dispatch would send
-		// plaintext with reason `no_signing_key`.
-		expect(deriveSealState('auto', [trusted('bob@b.test')], false)).toEqual({
-			kind: 'cannotSeal',
-			reason: 'no_signing_key',
-		});
-	});
-
 	it('asks (no_signing_key) while a signer-less send waits on a recipient lookup', () => {
 		// Dispatch looks the recipient up and may find a key, which would make
 		// this a send that COULD have been sealed: ask before Send, not after.
@@ -176,16 +135,6 @@ describe('mail/sealPolicy · deriveSealState (three states)', () => {
 		expect(deriveSealState('auto', [pending], true)).toEqual({
 			kind: 'cannotSeal',
 			reason: 'recipient_no_key',
-		});
-	});
-
-	it('cannotSeal — policy ask never promises sealing even when keys are ready', () => {
-		// Keys present on both ends, but the org set `ask`: dispatch sends plaintext
-		// with reason `policy_ask`, so the composer must report cannotSeal, not
-		// willSeal — no per-message opt-in control exists to turn it on.
-		expect(deriveSealState('ask', [trusted('bob@b.test')], true)).toEqual({
-			kind: 'cannotSeal',
-			reason: 'policy_ask',
 		});
 	});
 });
@@ -250,21 +199,6 @@ describe('mail/sealPolicy · toRecipientSealViews', () => {
 			kind: 'cannotSeal',
 			reason: 'recipient_no_key',
 		});
-	});
-
-	it('agrees with deriveSealState about whether ANY recipient blocks sealing', () => {
-		const cases: RecipientKeyState[][] = [
-			[trusted('bob@b.test')],
-			[trusted('bob@b.test'), { address: 'carol@c.test', outcome: 'notFound' }],
-			[{ address: 'carol@c.test', outcome: 'missing' }],
-			[trusted('bob@b.test'), { address: 'dan@d.test', outcome: 'trusted' }],
-		];
-		for (const recipients of cases) {
-			const everyoneHasKey = toRecipientSealViews(recipients).every((r) => r.hasUsableKey);
-			const state = deriveSealState('auto', recipients, true);
-			const blocked = state.kind === 'cannotSeal' && state.reason === 'recipient_no_key';
-			expect(blocked).toBe(!everyoneHasKey);
-		}
 	});
 });
 

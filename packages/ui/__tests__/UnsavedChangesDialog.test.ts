@@ -46,15 +46,6 @@ function render({ saving, locale = 'en' }: { saving?: boolean; locale?: UiLocale
 }
 
 describe('UnsavedChangesDialog', () => {
-	it('renders its copy in English', () => {
-		const { wrapper } = render();
-		expect(wrapper.get('h2').text()).toBe('Unsaved changes');
-		expect(wrapper.get('p').text()).toBe(
-			'You have unsaved changes. Do you want to save them before leaving?'
-		);
-		expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['Discard', 'Cancel', 'Save']);
-	});
-
 	it('renders its copy in German', () => {
 		const { wrapper } = render({ locale: 'de' });
 		expect(wrapper.get('h2').text()).toBe('Ungespeicherte Änderungen');

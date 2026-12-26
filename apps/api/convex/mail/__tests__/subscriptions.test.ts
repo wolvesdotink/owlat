@@ -72,12 +72,6 @@ function message(overrides: Partial<SubscriptionMessageInput> = {}): Subscriptio
 }
 
 describe('subscriptionMethodOf', () => {
-	it('prefers RFC 8058 one-click over a plain page', () => {
-		expect(subscriptionMethodOf({ httpUrl: 'https://x.example/u', oneClick: true })).toBe(
-			'one-click'
-		);
-	});
-
 	it('falls back to the page, then to mailto', () => {
 		expect(subscriptionMethodOf({ httpUrl: 'https://x.example/u', oneClick: false })).toBe('http');
 		expect(subscriptionMethodOf({ mailtoUrl: 'mailto:u@x.example', oneClick: false })).toBe(

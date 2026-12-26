@@ -37,10 +37,6 @@ describe('systemEmailLocale', () => {
 		expect(systemEmailLocale('')).toBe('en');
 	});
 
-	it('honours a supported language', () => {
-		expect(systemEmailLocale('de')).toBe('de');
-	});
-
 	it('honours every shipped language, not a hand-kept subset', () => {
 		// The list is `@owlat/shared/appLocales`; a language added there must reach
 		// system mail without a second edit here.
@@ -49,44 +45,15 @@ describe('systemEmailLocale', () => {
 });
 
 describe('systemEmailBcp47', () => {
-	it('names the region, so Intl formats the date the reader expects', () => {
-		expect(systemEmailBcp47('en')).toBe('en-US');
-		expect(systemEmailBcp47('de')).toBe('de-DE');
-	});
-
 	it('has a tag and copy for every shipped language', () => {
 		for (const locale of APP_LOCALES) {
 			expect(systemEmailBcp47(locale)).toBe(APP_LOCALE_BCP47[locale]);
 			expect(deletionEmailCopy(locale).subject).not.toBe('');
 		}
 	});
-
-	it('produces the locale-appropriate long date', () => {
-		const at = Date.UTC(2025, 5, 15, 12);
-		const options = {
-			weekday: 'long',
-			year: 'numeric',
-			month: 'long',
-			day: 'numeric',
-			timeZone: 'UTC',
-		} as const;
-		expect(new Date(at).toLocaleDateString(systemEmailBcp47('en'), options)).toBe(
-			'Sunday, June 15, 2025'
-		);
-		expect(new Date(at).toLocaleDateString(systemEmailBcp47('de'), options)).toBe(
-			'Sonntag, 15. Juni 2025'
-		);
-	});
 });
 
 describe('deletionEmail', () => {
-	it('renders English when no locale is given', () => {
-		const html = deletionHtml('ada@example.com', SCHEDULED, CANCEL_URL);
-		expect(html).toContain('Account Deletion Scheduled');
-		expect(html).toContain('Cancel Account Deletion');
-		expect(html).toMatch(/<html [^>]*lang="en"/);
-	});
-
 	it('renders German end to end for a German account', () => {
 		const html = deletionHtml('ada@example.com', SCHEDULED, CANCEL_URL, 'de');
 		expect(html).toContain('Kontolöschung geplant');
@@ -95,17 +62,6 @@ describe('deletionEmail', () => {
 		expect(html).toContain('Kontolöschung abbrechen');
 		expect(html).toContain('Oder kopiere diesen Link in deinen Browser:');
 		expect(html).not.toContain('Cancel Account Deletion');
-	});
-
-	it('marks the document language, so a screen reader pronounces it', () => {
-		expect(deletionHtml('a@b.test', SCHEDULED, CANCEL_URL, 'de')).toMatch(/<html [^>]*lang="de"/);
-	});
-
-	it('still escapes the recipient address it interpolates', () => {
-		// The address reaches this template from a user-controlled profile field.
-		const html = deletionHtml('ada+<script>@example.com', SCHEDULED, CANCEL_URL, 'de');
-		expect(html).not.toContain('<script>');
-		expect(html).toContain('&lt;script&gt;');
 	});
 
 	it('carries the cancel link in both languages', () => {

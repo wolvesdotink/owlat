@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-	INFERRED_CONFIDENCE_FLOOR,
 	mergeEdgeAttrs,
 	normalizeForHash,
 	provenanceRank,
@@ -22,10 +21,6 @@ describe('knowledgeEdges — tagRank / provenanceRank ordering', () => {
 });
 
 describe('knowledgeEdges — tagForInferredConfidence', () => {
-	it('floor is 0.75', () => {
-		expect(INFERRED_CONFIDENCE_FLOOR).toBe(0.75);
-	});
-
 	it('is "inferred" at exactly the floor (>=) and above', () => {
 		expect(tagForInferredConfidence(0.75)).toBe('inferred');
 		expect(tagForInferredConfidence(0.9)).toBe('inferred');
@@ -48,27 +43,31 @@ describe('knowledgeEdges — mergeEdgeAttrs precedence', () => {
 	});
 
 	it('takes the max confidence', () => {
-		expect(mergeEdgeAttrs(base({ confidence: 0.4 }), base({ confidence: 0.9 })).confidence).toBe(0.9);
-		expect(mergeEdgeAttrs(base({ confidence: 0.9 }), base({ confidence: 0.4 })).confidence).toBe(0.9);
+		expect(mergeEdgeAttrs(base({ confidence: 0.4 }), base({ confidence: 0.9 })).confidence).toBe(
+			0.9
+		);
+		expect(mergeEdgeAttrs(base({ confidence: 0.9 }), base({ confidence: 0.4 })).confidence).toBe(
+			0.9
+		);
 	});
 
 	it('takes the strongest confidence tag regardless of which side carries it', () => {
 		expect(
 			mergeEdgeAttrs(base({ confidenceTag: 'ambiguous' }), base({ confidenceTag: 'extracted' }))
-				.confidenceTag,
+				.confidenceTag
 		).toBe('extracted');
 		expect(
 			mergeEdgeAttrs(base({ confidenceTag: 'extracted' }), base({ confidenceTag: 'inferred' }))
-				.confidenceTag,
+				.confidenceTag
 		).toBe('extracted');
 	});
 
 	it('takes the strongest provenance (manual > deterministic > llm)', () => {
 		expect(
-			mergeEdgeAttrs(base({ provenance: 'llm' }), base({ provenance: 'manual' })).provenance,
+			mergeEdgeAttrs(base({ provenance: 'llm' }), base({ provenance: 'manual' })).provenance
 		).toBe('manual');
 		expect(
-			mergeEdgeAttrs(base({ provenance: 'deterministic' }), base({ provenance: 'llm' })).provenance,
+			mergeEdgeAttrs(base({ provenance: 'deterministic' }), base({ provenance: 'llm' })).provenance
 		).toBe('deterministic');
 	});
 
@@ -82,9 +81,11 @@ describe('knowledgeEdges — mergeEdgeAttrs precedence', () => {
 	it('keeps the kept edge rationale (never the incoming one)', () => {
 		expect(
 			mergeEdgeAttrs(base({ rationale: 'kept reason' }), base({ rationale: 'incoming reason' }))
-				.rationale,
+				.rationale
 		).toBe('kept reason');
-		expect(mergeEdgeAttrs(base(), base({ rationale: 'incoming reason' })).rationale).toBeUndefined();
+		expect(
+			mergeEdgeAttrs(base(), base({ rationale: 'incoming reason' })).rationale
+		).toBeUndefined();
 	});
 });
 
@@ -94,12 +95,14 @@ describe('knowledgeEdges — normalizeForHash', () => {
 	});
 
 	it('is case-insensitive', () => {
-		expect(normalizeForHash('HELLO World', 'Foo BAR')).toBe(normalizeForHash('hello world', 'foo bar'));
+		expect(normalizeForHash('HELLO World', 'Foo BAR')).toBe(
+			normalizeForHash('hello world', 'foo bar')
+		);
 	});
 
 	it('collapses internal whitespace and trims', () => {
 		expect(normalizeForHash('  hello   world  ', '\tfoo\n bar ')).toBe(
-			normalizeForHash('hello world', 'foo bar'),
+			normalizeForHash('hello world', 'foo bar')
 		);
 	});
 

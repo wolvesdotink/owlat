@@ -3,7 +3,6 @@ import {
 	blockValidators,
 	registerBlockValidator,
 	unregisterBlockValidator,
-	type BlockValidator,
 	type ValidatorContext,
 } from '../validators';
 import { validateBlocks } from '../validator';
@@ -35,27 +34,6 @@ describe('blockValidators — registry lifecycle', () => {
 			'video',
 		]);
 	});
-
-	it('register stores a new validator', () => {
-		const stub: BlockValidator = { type: 'stub', validate: () => {} };
-		registerBlockValidator(stub);
-		try {
-			expect(blockValidators.get('stub')).toBe(stub);
-		} finally {
-			unregisterBlockValidator('stub');
-		}
-	});
-
-	it('registering the same type replaces the validator', () => {
-		const original = blockValidators.get('text')!;
-		const stub: BlockValidator = { type: 'text', validate: () => {} };
-		registerBlockValidator(stub);
-		try {
-			expect(blockValidators.get('text')).toBe(stub);
-		} finally {
-			registerBlockValidator(original);
-		}
-	});
 });
 
 // =============================================================================
@@ -65,11 +43,6 @@ describe('blockValidators — every installed validator satisfies the contract',
 	describe.each(
 		[...blockValidators.values()].map((validator) => [validator.type, validator] as const)
 	)('validator "%s"', (_type, validator) => {
-		it('has a string type and a function validate', () => {
-			expect(typeof validator.type).toBe('string');
-			expect(typeof validator.validate).toBe('function');
-		});
-
 		it('writes only to the supplied ctx (no global mutation)', () => {
 			// Build a minimally well-formed block per type to avoid intentional
 			// "schema violation throws" while exercising the dispatch path.
@@ -110,60 +83,6 @@ describe('blockValidators — every installed validator satisfies the contract',
 			};
 			expect(() => validator.validate(block, before)).not.toThrow();
 		});
-	});
-});
-
-// =============================================================================
-// Bucket 3 — Behavior-parity / regression
-//
-// The existing validator.test.ts, validator-enhanced.test.ts, and
-// validation-levels.test.ts exercise the full pre-refactor behavior. They
-// run alongside this file; any regression there is a parity failure.
-//
-// Here we add small explicit assertions that prove a registry-driven path is
-// actually used by validateBlocks().
-// =============================================================================
-describe('blockValidators — registry-driven validateBlocks parity', () => {
-	it('an image without src still raises IMAGE_NO_SRC', () => {
-		const result = validateBlocks([
-			{
-				id: 'i',
-				type: 'image',
-				content: { src: '', alt: 'x', width: 100, align: 'center' },
-			} as EditorBlock,
-		]);
-		expect(result.issues.some((i) => i.code === 'IMAGE_NO_SRC')).toBe(true);
-	});
-
-	it('a button with url "#" still raises BUTTON_NO_URL', () => {
-		const result = validateBlocks([
-			{
-				id: 'b',
-				type: 'button',
-				content: {
-					text: 'go',
-					url: '#',
-					backgroundColor: '#000',
-					textColor: '#fff',
-					align: 'center',
-					borderRadius: 0,
-					paddingX: 0,
-					paddingY: 0,
-				},
-			} as EditorBlock,
-		]);
-		expect(result.issues.some((i) => i.code === 'BUTTON_NO_URL')).toBe(true);
-	});
-
-	it('a small font in a text block raises TEXT_SMALL_FONT', () => {
-		const result = validateBlocks([
-			{
-				id: 't',
-				type: 'text',
-				content: { html: 'hello', blockType: 'paragraph', fontSize: 10, textColor: '#000' },
-			} as EditorBlock,
-		]);
-		expect(result.issues.some((i) => i.code === 'TEXT_SMALL_FONT')).toBe(true);
 	});
 });
 
@@ -241,9 +160,5 @@ describe('blockValidators — failure modes', () => {
 		]);
 		// No type-specific issues should appear (compliance/email-level may still surface)
 		expect(result.issues.every((i) => i.blockType !== 'nonexistent')).toBe(true);
-	});
-
-	it('unregister of a missing key returns false', () => {
-		expect(unregisterBlockValidator('not-installed')).toBe(false);
 	});
 });

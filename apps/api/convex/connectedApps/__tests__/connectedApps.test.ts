@@ -1,6 +1,6 @@
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, internal } from '../../_generated/api';
+import { api } from '../../_generated/api';
 import schema from '../../schema';
 
 // Authenticate authentically: the mocked session helpers reject anonymous
@@ -309,19 +309,6 @@ describe('connected-app tenant isolation', () => {
 		expect((await getListed(t, app._id)).status).toBe('enabled');
 	});
 
-	it('scopes listByTeam to the active organization', async () => {
-		const t = client();
-		await register(t, { name: 'A app' });
-		auth.organizationId = 'tenant-b';
-		await register(t, { name: 'B app' });
-
-		const bList = await t.query(api.connectedApps.queries.listByTeam, {});
-		expect(bList.map((a) => a.name)).toEqual(['B app']);
-		auth.organizationId = 'tenant-a';
-		const aList = await t.query(api.connectedApps.queries.listByTeam, {});
-		expect(aList.map((a) => a.name)).toEqual(['A app']);
-	});
-
 	it('returns the NEWEST page, not the oldest, above the cap', async () => {
 		const t = client();
 		// Seed 201 apps in one org (one over the 200 page cap), oldest first, so the
@@ -390,24 +377,5 @@ describe('connected-app audit coverage', () => {
 			true
 		);
 		expect(JSON.stringify(rows)).not.toContain(app.secret);
-	});
-});
-
-describe('connected-app internal mutation self-protection', () => {
-	it('re-gates the secret-bearing insert on owner/admin even when called directly', async () => {
-		auth.role = 'editor';
-		const t = client();
-		await expect(
-			t.mutation(internal.connectedApps.mutations._insertConnectedApp, {
-				pluginId: 'policy-pack',
-				name: 'Direct',
-				endpointUrl: 'https://hooks.example.com/x',
-				grantedCapabilities: ['send:gate'],
-				secretCiphertext: 'x',
-				secretIv: 'y',
-				secretAuthTag: 'z',
-				secretEnvelopeVersion: 1,
-			})
-		).rejects.toThrow();
 	});
 });

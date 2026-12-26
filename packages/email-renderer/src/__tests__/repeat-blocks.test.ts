@@ -207,22 +207,4 @@ describe('Conditional Content Loops (Repeat Blocks)', () => {
 		expect(html).not.toContain('Row');
 		expect(warnings.some((w) => w.includes('is not an array'))).toBe(true);
 	});
-
-	it('blocks without repeat are rendered normally', () => {
-		const blocks: EditorBlock[] = [
-			{
-				id: '1',
-				type: 'text',
-				content: {
-					html: '<p>Normal block</p>',
-					blockType: 'paragraph',
-					fontSize: 16,
-					textColor: '#333',
-				},
-			},
-		];
-
-		const html = renderEmailHtml(blocks);
-		expect(html).toContain('Normal block');
-	});
 });

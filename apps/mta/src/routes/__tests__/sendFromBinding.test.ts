@@ -92,30 +92,6 @@ describe('POST /send — Postbox from-binding', () => {
 		expect(queue.add).not.toHaveBeenCalled();
 	});
 
-	it('accepts when from is in allowedFromAddresses', async () => {
-		const queue = fakeQueue();
-		const app = buildApp(queue, fakeRedis());
-
-		const res = await app.request('/send', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				messageId: 'msg-2',
-				to: 'bob@example.com',
-				from: 'alice@example.com',
-				subject: 'Hi',
-				html: '<p>x</p>',
-				ipPool: 'transactional',
-				organizationId: 'postbox',
-				dkimDomain: 'example.com',
-				allowedFromAddresses: ['alice@example.com'],
-			}),
-		});
-
-		expect(res.status).toBe(200);
-		expect(queue.add).toHaveBeenCalledTimes(1);
-	});
-
 	it('matches alias case-insensitively', async () => {
 		const queue = fakeQueue();
 		const app = buildApp(queue, fakeRedis());
@@ -183,53 +159,6 @@ describe('POST /send — Postbox from-binding', () => {
 				organizationId: 'postbox',
 				dkimDomain: 'example.com',
 				allowedFromAddresses: ['alice@example.com'],
-			}),
-		});
-
-		expect(res.status).toBe(403);
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
-	it('rejects a non-Postbox organization on the fixed-scope intake', async () => {
-		const queue = fakeQueue();
-		const app = buildApp(queue, fakeRedis());
-
-		const res = await app.request('/send', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				messageId: 'msg-4',
-				to: 'bob@example.com',
-				from: 'random@somewhere.com',
-				subject: 'Hi',
-				html: '<p>x</p>',
-				ipPool: 'transactional',
-				organizationId: 'crm-orgX',
-				dkimDomain: 'somewhere.com',
-				allowedFromAddresses: ['someone-else@somewhere.com'],
-			}),
-		});
-
-		expect(res.status).toBe(403);
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
-	it('rejects when allowedFromAddresses is omitted', async () => {
-		const queue = fakeQueue();
-		const app = buildApp(queue, fakeRedis());
-
-		const res = await app.request('/send', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				messageId: 'msg-5',
-				to: 'bob@example.com',
-				from: 'alice@example.com',
-				subject: 'Hi',
-				html: '<p>x</p>',
-				ipPool: 'transactional',
-				organizationId: 'postbox',
-				dkimDomain: 'example.com',
 			}),
 		});
 

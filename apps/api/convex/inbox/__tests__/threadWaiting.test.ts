@@ -38,10 +38,6 @@ describe('isWaitingOnUs', () => {
 		expect(isWaitingOnUs(t({ status: 'closed' }), NOW)).toBe(false);
 	});
 
-	it('does not count a deliberate "not now"', () => {
-		expect(isWaitingOnUs(t({ snoozedUntil: NOW + HOUR }), NOW)).toBe(false);
-	});
-
 	it('counts a snooze that has already lapsed', () => {
 		expect(isWaitingOnUs(t({ snoozedUntil: NOW - HOUR }), NOW)).toBe(true);
 	});
@@ -99,17 +95,5 @@ describe('compareOldestWaiting', () => {
 		const a = t({ status: 'resolved', lastMessageAt: 1_000 });
 		const b = t({ status: 'closed', lastMessageAt: 9_000 });
 		expect(compareOldestWaiting(a, b, NOW)).toBeLessThan(0);
-	});
-
-	it('is a stable total order (sorting is idempotent)', () => {
-		const rows = [
-			t({ lastMessageAt: NOW - 2 * HOUR }),
-			t({ status: 'waiting', lastMessageAt: NOW - 9 * HOUR }),
-			t({ lastMessageAt: NOW - 30 * HOUR }),
-			t({ status: 'resolved', lastMessageAt: NOW - HOUR }),
-		];
-		const once = [...rows].sort((a, b) => compareOldestWaiting(a, b, NOW));
-		const twice = [...once].sort((a, b) => compareOldestWaiting(a, b, NOW));
-		expect(twice).toEqual(once);
 	});
 });

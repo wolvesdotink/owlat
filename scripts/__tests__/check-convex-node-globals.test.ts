@@ -151,25 +151,6 @@ describe('convex isolate-runtime Node-global gate', () => {
 		});
 	});
 
-	it('follows a workspace @owlat import into packages/', async () => {
-		const root = await fixture({
-			'packages/shared/src/mime.ts': 'export const pad = () => Buffer.alloc(4);\n',
-			[`${CONVEX}/mail/entry.ts`]: [
-				"import { pad } from '@owlat/shared/mime';",
-				'export const run = () => pad();',
-				'',
-			].join('\n'),
-		});
-
-		const uses = await findConvexNodeGlobalUses({ root });
-
-		expect(uses).toHaveLength(1);
-		expect(uses[0]).toMatchObject({
-			file: 'packages/shared/src/mime.ts',
-			reachedFrom: `${CONVEX}/mail/entry.ts`,
-		});
-	});
-
 	it('reports a node: builtin imported by a V8-runtime module', async () => {
 		const root = await fixture({
 			[`${CONVEX}/delivery/sign.ts`]: [

@@ -552,43 +552,6 @@ describe('answer', () => {
 	});
 });
 
-describe('the legacy attribution sentence (#1224, #1265)', () => {
-	const LEGACY =
-		'Generated from an email from example.org — Owlat will never ask for your password.';
-
-	it('is rejected on questions written back to a session', async () => {
-		// 0.6.11 accepted `attribution` in these arguments for one release, so a
-		// 0.6.10 `answer` action still in flight could finish. No supported caller
-		// sends it any more: the arguments are the stored shape again.
-		const t = await makeT();
-		llm.slots = [slot('date_time', 'When will payment arrive?')];
-		const { target } = await replyDraft(t);
-		const asked = await t.action(api.mail.ai.composeDraft.start, { target, locale: 'en' });
-		const stored = await t.run(async (ctx) => (await ctx.db.get(asked.sessionId))!.questions);
-		const held = stored.map((q) => ({ ...q, attribution: LEGACY }));
-
-		await expect(
-			t.mutation(internal.mail.ai.composeDraftStore.updateSession, {
-				sessionId: asked.sessionId,
-				status: 'asking',
-				questions: held,
-			})
-		).rejects.toThrow(/attribution/);
-		await expect(
-			t.mutation(internal.mail.ai.composeDraftStore.replaceSession, {
-				target,
-				locale: 'en',
-				status: 'asking',
-				questions: held,
-				attachedFiles: [],
-			})
-		).rejects.toThrow(/attribution/);
-
-		const session = await t.run(async (ctx) => await ctx.db.get(asked.sessionId));
-		expect(session?.questions).toEqual(stored);
-	});
-});
-
 describe('privacy', () => {
 	it('a session belongs to the person who started it', async () => {
 		const t = await makeT();

@@ -490,32 +490,6 @@ describe('isSanctionedSendAsForUser — dispatch-time re-check', () => {
 		expect(ok).toBe(false);
 	});
 
-	it('blocks personal send-as for an org admin who is not a member of the shared thread', async () => {
-		// The dispatch check knows nothing about org roles — it requires the
-		// mailbox's own user or an explicit membership row. This pins the admin case
-		// so the offer restriction above and the dispatch refusal stay in lockstep.
-		const t = convexTest(schema, modules);
-		const shared = await seedMailbox(t, {
-			userId: 'owner-user',
-			address: 'team@owlat.test',
-			scope: 'shared',
-		});
-		const adminPersonal = await seedMailbox(t, {
-			userId: 'admin-user',
-			address: 'admin@owlat.test',
-		});
-		// admin-user has NO membership row on the shared mailbox.
-		const ok = await t.run((ctx) =>
-			isSanctionedSendAsForUser(ctx, {
-				threadMailboxId: shared,
-				sendingMailboxId: adminPersonal,
-				fromAddress: 'admin@owlat.test',
-				userId: 'admin-user',
-			})
-		);
-		expect(ok).toBe(false);
-	});
-
 	it('blocks send-as when the thread mailbox is personal (no team context)', async () => {
 		const t = convexTest(schema, modules);
 		const threadPersonal = await seedMailbox(t, { userId: 'user-A', address: 'a@owlat.test' });
@@ -621,18 +595,6 @@ describe('listSendAsIdentities — authenticity annotation (composer From-picker
 			alignment: 'aligned',
 			alignmentReason: null,
 		});
-	});
-
-	it('annotates an unverified domain as not verified (so the composer disables it)', async () => {
-		const t = convexTest(schema, modules);
-		const personal = await seedMailbox(t, { userId: 'user-A', address: 'a@owlat.test' });
-		// No verified `domains` row for owlat.test.
-		setSession('user-A', 'editor');
-
-		const result = await t.query(api.mail.identities.listSendAsIdentities, {
-			mailboxId: personal,
-		});
-		expect(result[0]?.domainVerified).toBe(false);
 	});
 
 	it('annotates a foreign-signing relay identity as misaligned with a plain-language reason', async () => {

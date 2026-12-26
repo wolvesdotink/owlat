@@ -12,7 +12,6 @@ import type { ContactActivityType } from '../../contactActivities/catalog';
 import { ENGAGEMENT_ACTIVITY_LITERALS } from '../engagementActivity';
 import {
 	BACKFILL_BATCH_SIZE,
-	BACKFILL_CONTACTS_PER_HOUR,
 	BACKFILL_MAX_BATCHES,
 	BACKFILL_READ_BUDGET_DOCS,
 	ENGAGEMENT_SCORE_STALE_MS,
@@ -90,11 +89,6 @@ describe('backfillEngagementScores — boundedness', () => {
 		expect(first).toEqual({ scanned: 3, rescored: 3, isDone: false, isBudgetExhausted: true });
 		const scored = (await scoresOf(t, ids)).filter((s) => s !== null);
 		expect(scored).toHaveLength(3);
-	});
-
-	it('defaults to a bounded batch rather than the whole table', () => {
-		expect(BACKFILL_BATCH_SIZE).toBeGreaterThan(0);
-		expect(BACKFILL_BATCH_SIZE).toBeLessThanOrEqual(500);
 	});
 
 	it('clamps an absurd caller-supplied batch size to the document budget', async () => {
@@ -217,10 +211,6 @@ describe('backfillEngagementScores — the self-chaining bound', () => {
 
 		const scored = (await scoresOf(t, ids)).filter((s) => s !== null);
 		expect(scored).toHaveLength(BACKFILL_BATCH_SIZE * 2);
-	});
-
-	it('states its per-tick capacity', () => {
-		expect(BACKFILL_CONTACTS_PER_HOUR).toBe(BACKFILL_BATCH_SIZE * BACKFILL_MAX_BATCHES);
 	});
 });
 

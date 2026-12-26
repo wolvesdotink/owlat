@@ -12,8 +12,8 @@
 # (`__tests__/gateMatrixMode.ts`). Every other vitest run leaves both unset and
 # gets the equipped leg.
 #
-#   bun run test:ramp                 both legs, one after the other
-#   bun run test:ramp standalone      one leg (the CI matrix runs one per job)
+#   bun run test:ramp                 both legs, one after the other (what CI runs)
+#   bun run test:ramp standalone      one leg
 #
 # `convex/delivery/signals` holds the registry the evaluators fold (the
 # signal registry), so each leg has to cover it or it loses the half of the suite that says

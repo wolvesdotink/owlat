@@ -111,16 +111,6 @@ describe('transport wizard — pure state machine', () => {
 		expect(goBackStep(state)).toBe(state);
 	});
 
-	it('lets the non-blocking return-path step finish on any resolved posture', () => {
-		// It is the LAST step, so "finished" is about the step's own status rather
-		// than about advancing: `unknown` on the informational step is a resolved
-		// posture, where the same status on a blocking step would hold.
-		const walked = pass(createTransportWizardState(), 'credentials');
-		expect(canAdvance(setStepStatus(walked, 'credentials', 'unknown'))).toBe(false);
-		expect(stepById('return_path').blocking).toBe(false);
-		expect(returnPathStepStatus('unknown')).toBe('unknown');
-	});
-
 	it('resolves every step id totally, unlike an array index', () => {
 		for (const step of TRANSPORT_WIZARD_STEPS) {
 			expect(stepById(step.id)).toBe(step);

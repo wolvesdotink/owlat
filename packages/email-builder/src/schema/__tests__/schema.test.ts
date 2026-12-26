@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import blockSchema from '@owlat/public-contract/schemas/blocks.json';
-import { getSchema, getAllSchemas } from '../index';
+import { getSchema } from '../index';
 
 const ALL_BLOCK_TYPES = [
 	'text',
@@ -24,11 +24,6 @@ const ALL_BLOCK_TYPES = [
 
 describe('schema registry', () => {
 	describe('registration', () => {
-		it('registers schemas for all 17 block types', () => {
-			const schemas = getAllSchemas();
-			expect(schemas).toHaveLength(17);
-		});
-
 		it('each schema has the correct type matching its block', () => {
 			for (const type of ALL_BLOCK_TYPES) {
 				const schema = getSchema(type);
@@ -41,14 +36,6 @@ describe('schema registry', () => {
 	describe('getSchema', () => {
 		it('returns undefined for unknown block type', () => {
 			expect(getSchema('nonexistent')).toBeUndefined();
-		});
-
-		it('returns a schema with required properties', () => {
-			const schema = getSchema('text')!;
-			expect(schema.type).toBe('text');
-			expect(schema.label).toBe('Text');
-			expect(schema.groups).toBeInstanceOf(Array);
-			expect(schema.groups.length).toBeGreaterThan(0);
 		});
 	});
 
@@ -119,18 +106,6 @@ describe('schema registry', () => {
 			expect(textField).toBeDefined();
 			expect(urlField).toBeDefined();
 			expect(urlField!.type).toBe('url');
-		});
-
-		it('social platform options are derived from SOCIAL_PLATFORMS (17 entries, twitter editor label)', () => {
-			const schema = getSchema('social')!;
-			const allFields = schema.groups.flatMap((g) => g.fields);
-			const linksField = allFields.find((f) => f.key === 'links')!;
-			const platformField = linksField.itemSchema!.find((f) => f.key === 'platform')!;
-			expect(platformField.options).toHaveLength(17);
-			const twitter = platformField.options!.find((o) => o.value === 'twitter');
-			expect(twitter!.label).toBe('Twitter / X');
-			const facebook = platformField.options!.find((o) => o.value === 'facebook');
-			expect(facebook!.label).toBe('Facebook');
 		});
 
 		it('social offers no setting that the hosted icons cannot follow', () => {

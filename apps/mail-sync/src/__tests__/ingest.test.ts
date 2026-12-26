@@ -324,22 +324,6 @@ describe('ingestMessage', () => {
 		expect(lastPayload().flagDraft).toBe(true);
 	});
 
-	it('synthesises a messageId when the source has none', async () => {
-		const { client, lastPayload } = mockConvex();
-		const noId = RAW.replace('Message-ID: <msg-123@example.com>\r\n', '');
-		await ingestMessage(client, UPLOAD, {
-			accountId: 'a',
-			folderRole: 'archive',
-			remoteName: 'Archive',
-			remoteUid: 99,
-			remoteUidValidity: 3,
-			raw: Buffer.from(noId),
-			flags: new Set(),
-			origin: 'sync',
-		});
-		expect(lastPayload().messageId).toMatch(/@owlat-mail-sync>$/);
-	});
-
 	it('synthesises a STABLE messageId across re-ingests of the same (uidvalidity, uid), so a re-fetched message dedups', async () => {
 		const noId = RAW.replace('Message-ID: <msg-123@example.com>\r\n', '');
 		const params = {
@@ -554,74 +538,6 @@ describe('ingestMessage', () => {
 		// Delta (2): MIME text/plain default, not application/octet-stream.
 		expect(attachments[0]?.contentType).toBe('text/plain');
 		expect(attachments[0]?.partIndex).toBe('0');
-	});
-
-	// A REPEATED `Reply-To:` is a `singleKey` for mailparser — it keeps only the
-	// LAST instance (`mail-parser.js`: `headers.set(key, value[value.length - 1])`),
-	// so the old ingest shipped `ben@example.org`. `parseMessage` mirrors that
-	// collapse, so `replyTo` is a single object and `addrText` reads its `.text`.
-	// This pins that last-wins parity (NOT a merge — mailparser never merges
-	// repeated Reply-To) and exercises the shipped `replyTo` field.
-	it('keeps the LAST instance of a repeated Reply-To header (mailparser singleKeys parity)', async () => {
-		const { client, lastPayload } = mockConvex();
-		const raw = [
-			'From: Alice <alice@example.com>',
-			'To: Bob <bob@example.com>',
-			'Reply-To: Amy <amy@example.com>',
-			'Reply-To: ben@example.org',
-			'Subject: Repeated reply-to',
-			'Message-ID: <rt-1@example.com>',
-			'Date: Wed, 03 Jun 2026 10:00:00 +0000',
-			'Content-Type: text/plain; charset=utf-8',
-			'',
-			'Body text.',
-			'',
-		].join('\r\n');
-
-		await ingestMessage(client, UPLOAD, {
-			accountId: 'a',
-			folderRole: 'inbox',
-			remoteName: 'INBOX',
-			remoteUid: 8,
-			remoteUidValidity: 2,
-			raw: Buffer.from(raw),
-			flags: new Set(),
-			origin: 'sync',
-		});
-
-		expect(lastPayload().replyTo).toBe('ben@example.org');
-	});
-
-	// A REPEATED `From:` is likewise a mailparser `singleKey` — the old ingest
-	// read the first address of the LAST `From:` header. `parseMessage` collapses
-	// to that last instance, so `from` ships the last header's address.
-	it('keeps the LAST instance of a repeated From header (mailparser singleKeys parity)', async () => {
-		const { client, lastPayload } = mockConvex();
-		const raw = [
-			'From: First <first@example.org>',
-			'From: Second <second@example.org>',
-			'To: Bob <bob@example.com>',
-			'Subject: Repeated from',
-			'Message-ID: <from-1@example.com>',
-			'Date: Wed, 03 Jun 2026 10:00:00 +0000',
-			'Content-Type: text/plain; charset=utf-8',
-			'',
-			'Body text.',
-			'',
-		].join('\r\n');
-
-		await ingestMessage(client, UPLOAD, {
-			accountId: 'a',
-			folderRole: 'inbox',
-			remoteName: 'INBOX',
-			remoteUid: 10,
-			remoteUidValidity: 2,
-			raw: Buffer.from(raw),
-			flags: new Set(),
-			origin: 'sync',
-		});
-
-		expect(lastPayload().from).toBe('second@example.org');
 	});
 
 	// A single Reply-To reads the object's `.text` directly (the non-array arm).

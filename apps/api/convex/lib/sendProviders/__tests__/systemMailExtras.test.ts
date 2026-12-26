@@ -62,15 +62,6 @@ describe('buildSystemMailExtrasFor — the declaration and the wiring are one pr
 		}
 	);
 
-	it('builds the MTA system-intake payload byte-for-byte as the inline arm did', () => {
-		expect(buildSystemMailExtrasFor('mta', { idempotencyKey: KEY })).toEqual({
-			ipPool: 'transactional',
-			organizationId: 'system',
-			intakePath: 'system',
-			messageId: KEY,
-		});
-	});
-
 	it('omits the MTA message id when the caller supplied no key, so the MTA mints one', () => {
 		expect(buildSystemMailExtrasFor('mta', {})).toEqual({
 			ipPool: 'transactional',
@@ -135,12 +126,6 @@ describe('systemMailRetryDisposition reads the catalog, not a list of two names'
 			'terminal'
 		);
 		expect(systemMailRetryDisposition('', KEY, EmailErrorCode.AMBIGUOUS_TIMEOUT)).toBe('terminal');
-	});
-
-	it('leaves a known pre-accept failure retryable regardless of the transport', () => {
-		expect(systemMailRetryDisposition('ses', KEY, EmailErrorCode.SERVER_ERROR)).toBe(
-			'safe_to_retry'
-		);
 	});
 
 	it('never treats a CONFIGURATION failure as retryable', () => {

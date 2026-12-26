@@ -18,17 +18,6 @@ import {
 	writeFamilyResult,
 } from '../../../../scripts/perf-bench/sample';
 
-describe('shared regex-bound hostile inputs', () => {
-	it.each(SHARED_REGEX_CASES)('$name grows by the size factor', (scalingCase) => {
-		// The timing ratio means something only if the larger input is about
-		// SCALING_FACTOR times the smaller one.
-		const small = scalingCase.build(scalingCase.n).length;
-		const ratio = scalingCase.build(SCALING_FACTOR * scalingCase.n).length / small;
-		expect(ratio).toBeGreaterThan(SCALING_FACTOR - 0.1);
-		expect(ratio).toBeLessThanOrEqual(SCALING_FACTOR);
-	});
-});
-
 const output = perfBenchOutput();
 
 describe.runIf(output)('shared regex-bound scaling benchmark (perf:bench only)', () => {

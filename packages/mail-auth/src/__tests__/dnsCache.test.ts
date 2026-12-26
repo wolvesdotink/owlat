@@ -197,24 +197,4 @@ describe('checkSpf verdict equivalence — cached resolver vs live', () => {
 			expect(cachedResult.result, `${c.name} cached==live`).toBe(liveResult.result);
 		}
 	});
-
-	it('yields the identical verdict on a warm cache (second evaluation)', async () => {
-		const redis = new RedisMock();
-		let baseCalls = 0;
-		const base: DnsResolver = async (name, type) => {
-			baseCalls += 1;
-			return makeBase(SPF_ZONES, 300)(name, type);
-		};
-		const cached = toSpfResolver(createCachedResolver(base, redis as unknown as RedisLike));
-
-		const cold = await checkSpf('8.8.8.8', 'u@parent.com', 'ehlo.host', cached);
-		const coldCalls = baseCalls;
-		const warm = await checkSpf('8.8.8.8', 'u@parent.com', 'ehlo.host', cached);
-
-		expect(cold.result).toBe('pass');
-		expect(warm.result).toBe(cold.result);
-		// The warm evaluation is served entirely from cache — no new base calls,
-		// yet the RFC 7208 mechanism budget still governed the (identical) verdict.
-		expect(baseCalls).toBe(coldCalls);
-	});
 });

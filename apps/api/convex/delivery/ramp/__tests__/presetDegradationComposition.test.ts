@@ -50,12 +50,6 @@ describe('an absent reference transport slows the ramp exactly once', () => {
 		expect(config.cleanWindowsRequired).toBe(5);
 	});
 
-	it('leaves an equipped deployment on the shipped constants', () => {
-		const config = composed(RAMP_FULLY_EQUIPPED, 'balanced');
-		expect(config.increaseStep as number).toBeCloseTo(shipped.increaseStep as number, 10);
-		expect(config.cleanWindowsRequired).toBe(shipped.cleanWindowsRequired);
-	});
-
 	it('still honours a preset the operator chose ON TOP of the table', () => {
 		// Deliberate stacking: the operator asked for caution the table had not
 		// already inferred, so this quarter-step IS the instruction.

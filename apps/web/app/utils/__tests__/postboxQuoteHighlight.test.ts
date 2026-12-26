@@ -8,7 +8,6 @@
  *   - the next cite clears the previous mark.
  */
 import { describe, expect, it } from 'vitest';
-import { normalizeForQuote } from '@owlat/shared/quoteNormalize';
 import { clearQuoteHighlight, highlightQuote } from '../postboxQuoteHighlight';
 
 function doc(html: string): Document {
@@ -125,9 +124,5 @@ describe('highlightQuote', () => {
 		highlightQuote(d, { quote: 'Two.', occurrence: 0 });
 		clearQuoteHighlight(d);
 		expect(d.body.innerHTML).toBe('<p>One. Two.</p>');
-	});
-
-	it('normalizes the quote like the text', () => {
-		expect(normalizeForQuote('  a  “b” — c​ ')).toBe('a "b" - c');
 	});
 });

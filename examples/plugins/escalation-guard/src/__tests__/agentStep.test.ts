@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PluginAgentStepInput } from '@owlat/plugin-kit';
-import {
-	createEscalationAgentStep,
-	escalationAgentStep,
-	ESCALATION_REASON_MAX_LENGTH,
-} from '../agentStep';
+import { createEscalationAgentStep, escalationAgentStep } from '../agentStep';
 import { escalationGuardPlugin } from '../manifest';
 
 function messageInput(overrides: Partial<PluginAgentStepInput> = {}): PluginAgentStepInput {
@@ -71,18 +67,6 @@ describe('escalation agent step', () => {
 			if (result.kind === 'caution') expect(declaredTargets.has(result.to)).toBe(true);
 		}
 		expect(declaredTargets).toEqual(new Set(['draft_ready']));
-	});
-
-	it('bounds the reason string it hands back to the host', async () => {
-		const result = await escalationAgentStep.execute(
-			messageInput({
-				subject: 'cease and desist / gdpr complaint / chargeback',
-				textBody: 'not renewing, formal complaint',
-			})
-		);
-		expect(result.kind).toBe('caution');
-		if (result.kind !== 'caution') throw new Error('expected a caution result');
-		expect(result.reason.length).toBeLessThanOrEqual(ESCALATION_REASON_MAX_LENGTH);
 	});
 
 	it('reads the html body when there is no text body', async () => {

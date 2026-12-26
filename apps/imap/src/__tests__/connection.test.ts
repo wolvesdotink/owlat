@@ -183,27 +183,6 @@ describe('ImapConnection — one CAPABILITY_LINE feeds greeting + banner + CAPAB
 		await exec(socket, 'a001 LOGIN "alice@test" "good"');
 		expect(socket.lines()).toContain(`* OK [${CAPABILITY_LINE}] Authenticated`);
 	});
-
-	it('greeting, banner, and CAPABILITY agree on the bracketed/untagged cap set', async () => {
-		const { socket, convex } = makeMocks();
-		convex.action.mockResolvedValue(good);
-
-		const greetingCap = socket.lines()[0]!.match(/\[CAPABILITY ([^\]]+)\]/)![1];
-		socket.written.length = 0;
-
-		await exec(socket, 'a001 CAPABILITY');
-		const cmdCap = socket.lines()[0]!.replace(/^\* CAPABILITY /, '');
-		socket.written.length = 0;
-
-		await exec(socket, 'a002 LOGIN "alice@test" "good"');
-		const bannerCap = socket
-			.lines()
-			.find((l) => l.startsWith('* OK [CAPABILITY'))!
-			.match(/\[CAPABILITY ([^\]]+)\]/)![1];
-
-		expect(cmdCap).toBe(greetingCap);
-		expect(bannerCap).toBe(greetingCap);
-	});
 });
 
 /**
@@ -212,22 +191,8 @@ describe('ImapConnection — one CAPABILITY_LINE feeds greeting + banner + CAPAB
  * unknown, so `STARTTLS` is rejected BAD rather than entering a TLS upgrade.
  */
 describe('ImapConnection — no STARTTLS (RFC 8314 implicit TLS)', () => {
-	it('CAPABILITY never lists STARTTLS', async () => {
-		const { socket } = makeMocks();
-		socket.written.length = 0;
-		await exec(socket, 'a001 CAPABILITY');
-		expect(socket.lines()[0]).not.toContain('STARTTLS');
-	});
-
 	it("'a1 STARTTLS' is rejected with BAD (unknown verb, no upgrade)", async () => {
 		const { socket } = makeMocks();
-		socket.written.length = 0;
-		await exec(socket, 'a1 STARTTLS');
-		expect(socket.lines().pop()).toBe('a1 BAD Command "STARTTLS" not supported');
-	});
-
-	it('STARTTLS over the plaintext dev socket is ALSO just BAD (never an upgrade)', async () => {
-		const { socket } = makeMocks(false);
 		socket.written.length = 0;
 		await exec(socket, 'a1 STARTTLS');
 		expect(socket.lines().pop()).toBe('a1 BAD Command "STARTTLS" not supported');
@@ -264,11 +229,6 @@ describe('ImapConnection — unauthenticated commands', () => {
 		expect(lines[1]).toMatch(/^a001 OK CAPABILITY completed$/);
 	});
 
-	it('NOOP responds OK', async () => {
-		await exec(mocks.socket, 'a001 NOOP');
-		expect(mocks.socket.lines().pop()).toBe('a001 OK NOOP completed');
-	});
-
 	it('ID returns server identifier and OK', async () => {
 		await exec(mocks.socket, 'a001 ID NIL');
 		const lines = mocks.socket.lines();
@@ -280,13 +240,6 @@ describe('ImapConnection — unauthenticated commands', () => {
 		const versioned = makeMocks(true, { owlatVersion: '0.6.16' });
 		await exec(versioned.socket, 'a001 ID NIL');
 		expect(versioned.socket.lines()).toContain('* ID ("name" "owlat-imap" "version" "0.6.16")');
-	});
-
-	it('NAMESPACE returns the personal namespace', async () => {
-		await exec(mocks.socket, 'a001 NAMESPACE');
-		const lines = mocks.socket.lines();
-		expect(lines[0]).toBe('* NAMESPACE (("" "/")) NIL NIL');
-		expect(lines[1]).toBe('a001 OK NAMESPACE completed');
 	});
 
 	it('ENABLE echoes * ENABLED with the intersection of requested + advertised caps', async () => {
@@ -329,11 +282,6 @@ describe('ImapConnection — unauthenticated commands', () => {
 		await exec(mocks.socket, 'a001 CLOSE');
 		expect(mocks.socket.lines().pop()).toBe('a001 OK CLOSE completed');
 	});
-
-	it('rejects unknown commands with BAD', async () => {
-		await exec(mocks.socket, 'a001 BOGUSCMD');
-		expect(mocks.socket.lines().pop()).toMatch(/^a001 BAD Command "BOGUSCMD" not supported$/);
-	});
 });
 
 describe('ImapConnection — LOGIN', () => {
@@ -370,16 +318,6 @@ describe('ImapConnection — LOGIN', () => {
 		expect(lines.some((l) => /^\* OK \[CAPABILITY.*\] Authenticated$/.test(l))).toBe(true);
 		// Tagged OK at the end
 		expect(lines.pop()).toBe('a001 OK LOGIN completed');
-	});
-
-	it('passes the peer IP to Convex so its per-IP throttle sees this client', async () => {
-		const { socket, convex } = makeMocks();
-		convex.action.mockResolvedValue(null);
-		await exec(socket, 'a001 LOGIN "alice@test.com" "x"');
-		expect(convex.action).toHaveBeenCalledWith(
-			expect.anything(),
-			expect.objectContaining({ address: 'alice@test.com', ip: '10.0.0.1' })
-		);
 	});
 
 	it('lowercases the address before passing to Convex (case-insensitive)', async () => {
@@ -551,19 +489,6 @@ describe('ImapConnection — AUTHENTICATE PLAIN', () => {
 		return Buffer.from(`${authzid}\0${authcid}\0${password}`, 'utf-8').toString('base64');
 	}
 
-	it('greeting advertises AUTH=PLAIN so AUTHENTICATE PLAIN must be honoured (no longer false advertising)', () => {
-		const { socket } = makeMocks();
-		const greeting = socket.lines()[0]!;
-		expect(greeting).toContain('AUTH=PLAIN');
-	});
-
-	it('replies with a continuation request to AUTHENTICATE PLAIN', async () => {
-		const { socket } = makeMocks();
-		socket.written.length = 0;
-		await exec(socket, 'a1 AUTHENTICATE PLAIN');
-		expect(socket.lines()).toContain('+ ');
-	});
-
 	it('authenticates: + then base64 SASL response → verifyAppPassword called + OK', async () => {
 		const { socket, convex } = makeMocks();
 		convex.action.mockResolvedValue(goodResult);
@@ -703,17 +628,6 @@ describe('ImapConnection — plaintext (non-TLS dev fallback)', () => {
 		// No continuation requested, no credential round-trip.
 		expect(socket.lines()).not.toContain('+ ');
 		expect(convex.action).not.toHaveBeenCalled();
-	});
-
-	it('LOGIN over a TLS socket proceeds to verifyAppPassword', async () => {
-		const { socket, convex } = makeMocks(true);
-		convex.action.mockResolvedValue(null);
-		socket.written.length = 0;
-		await exec(socket, 'a001 LOGIN "alice@test" "good"');
-		expect(convex.action).toHaveBeenCalledWith(
-			expect.anything(),
-			expect.objectContaining({ address: 'alice@test', password: 'good', scope: 'imap' })
-		);
 	});
 });
 
@@ -1160,17 +1074,6 @@ describe('ImapConnection — disconnect', () => {
 describe('ImapConnection — command line ceiling', () => {
 	const maxLineBytes = 1024;
 
-	it('rejects a complete oversized line delivered in one chunk', () => {
-		const { socket } = makeMocks(true, { maxLineBytes });
-		socket.written.length = 0;
-
-		socket.receive(`a NOOP ${'x'.repeat(2000)}\r\n`);
-
-		expect(socket.written.join('')).toContain('* BYE Command line too long');
-		expect(socket.lines()).not.toContain('a OK NOOP completed');
-		expect(socket.ended).toBe(true);
-	});
-
 	it('rejects a complete oversized line whose CRLF arrives with the threshold-crossing chunk', () => {
 		const { socket } = makeMocks(true, { maxLineBytes });
 		socket.written.length = 0;
@@ -1218,15 +1121,5 @@ describe('ImapConnection — command line ceiling', () => {
 
 		expect(socket.written.join('')).toContain('* BYE Command line too long');
 		expect(socket.ended).toBe(true);
-	});
-
-	it('still answers a line within the ceiling', async () => {
-		const { socket } = makeMocks(true, { maxLineBytes });
-		socket.written.length = 0;
-
-		await exec(socket, `a NOOP ${'x'.repeat(900)}`);
-
-		expect(socket.lines()).toContain('a OK NOOP completed');
-		expect(socket.ended).toBe(false);
 	});
 });

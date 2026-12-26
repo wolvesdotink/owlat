@@ -139,19 +139,4 @@ describe('the binding capacity pre-flight reads the pace dial', () => {
 			}).slices
 		);
 	});
-
-	it('an UNDIALED deployment gets exactly the shipped verdict', async () => {
-		const t = convexTest(schema, modules);
-		await seedWarmingState(t);
-		const audience = await seedTopicAudience(t);
-
-		const assessment = await assess(t, audience);
-		expect(assessment.capacityKnown).toBe(true);
-		expect(assessment.fits).toBe(false);
-		if (assessment.capacityKnown !== true || assessment.fits !== false) return;
-		// 600 recipients against 0 / 100 / 200 / 200 / 700 — the shipped fixture in
-		// preflightBinding.test.ts, unchanged by this piece.
-		expect(assessment.schedule.days).toBe(5);
-		expect(assessment.schedule.slices).toEqual([0, 100, 200, 200, 100]);
-	});
 });

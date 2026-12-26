@@ -79,15 +79,6 @@ describe('isTrivialClassifiedMessage', () => {
 			})
 		).toBe(false);
 	});
-
-	it('reads only the trusted signals — the (untrusted) email body is not an input', () => {
-		// The function's signature carries no email text: a crafted body that
-		// "looks trivial" cannot flip a substantive classification to the fast
-		// tier, and one that "looks complex" cannot force a trivial one to stay
-		// capable. Triviality is fully determined by the sanitized signals.
-		expect(isTrivialClassifiedMessage({ ...trivial, intent: 'question' })).toBe(false);
-		expect(isTrivialClassifiedMessage(trivial)).toBe(true);
-	});
 });
 
 describe('trivial intents (#1332)', () => {

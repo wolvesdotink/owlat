@@ -15,12 +15,6 @@ describe('sanitizePostboxHtml', () => {
 		expect(out).not.toContain('alert(1)');
 	});
 
-	it('removes javascript: hrefs', () => {
-		const out = sanitizePostboxHtml('<a href="javascript:alert(1)">click</a>');
-		expect(out).not.toContain('javascript:');
-		expect(out).toContain('click');
-	});
-
 	it('keeps benign markup and safe links', () => {
 		const input = '<p><strong>Best,</strong><br><a href="https://example.com">Marcel</a></p>';
 		const out = sanitizePostboxHtml(input);

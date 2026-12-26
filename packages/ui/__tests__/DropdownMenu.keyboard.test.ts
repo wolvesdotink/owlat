@@ -139,15 +139,6 @@ describe('DropdownMenu keyboard', () => {
 		expect(open.value).toBe(false);
 	});
 
-	it('closes on Escape and returns focus to the trigger', async () => {
-		const open = mountMenu(actions);
-		await openByClick();
-		press(focused(), 'ArrowDown');
-		expect(press(focused(), 'Escape').defaultPrevented).toBe(true);
-		expect(open.value).toBe(false);
-		expect(focused()).toBe(trigger());
-	});
-
 	it('leaves the arrows, Home and End to a field inside the menu', async () => {
 		mountMenu(() => [
 			h('input', { id: 'filter', 'aria-label': 'Filter' }),

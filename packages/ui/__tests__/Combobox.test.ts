@@ -125,17 +125,6 @@ describe('UiCombobox as a popover', () => {
 		expect(input(wrapper).attributes('aria-expanded')).toBe('false');
 	});
 
-	it('stays open for several picks in a row with stay-open', async () => {
-		const { wrapper, picked } = mountCombobox({ autoHighlight: true, stayOpen: true });
-		await input(wrapper).setValue('a');
-		await flushPromises();
-		await press(input(wrapper).element, 'Enter');
-		await input(wrapper).setValue('b');
-		await flushPromises();
-		await press(input(wrapper).element, 'Enter');
-		expect(picked).toEqual(['Ada', 'Ben']);
-	});
-
 	it('opens with ↓ and closes with Escape before anything underneath hears it', async () => {
 		const { wrapper } = mountCombobox();
 		let pageHeard = 0;

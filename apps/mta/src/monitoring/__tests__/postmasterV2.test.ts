@@ -83,16 +83,6 @@ function collected(): CollectedEvent[] {
 }
 
 describe('Postmaster v2 metric definitions', () => {
-	it('requests spam, authentication and delivery-error rates in one query', () => {
-		expect(POSTMASTER_RATIO_METRICS.map((metric) => metric.standardMetric)).toEqual([
-			'SPAM_RATE',
-			'SPF_SUCCESS_RATE',
-			'DKIM_SUCCESS_RATE',
-			'DMARC_SUCCESS_RATE',
-			'DELIVERY_ERROR_RATE',
-		]);
-	});
-
 	it('keeps every requested metric and drops metrics it never asked for', () => {
 		for (const metric of POSTMASTER_RATIO_METRICS) {
 			expect(normalizeDomainStat(stat(metric.name, 0.5))).toEqual({

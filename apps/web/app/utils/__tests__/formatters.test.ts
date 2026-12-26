@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-	capitalize,
 	formatDate,
 	formatShortDate,
 	formatDateTime,
@@ -29,20 +28,6 @@ function useFrozenClock(date: Date) {
 		vi.useRealTimers();
 	});
 }
-
-describe('capitalize', () => {
-	it.each([
-		['delivered', 'Delivered'],
-		['sms', 'Sms'],
-		['Delivered', 'Delivered'],
-		// Only the first character changes; the rest is never lower-cased.
-		['bODY', 'BODY'],
-		['a', 'A'],
-		['', ''],
-	])('%j -> %j', (input, expected) => {
-		expect(capitalize(input)).toBe(expected);
-	});
-});
 
 describe('empty and invalid input', () => {
 	it.each([

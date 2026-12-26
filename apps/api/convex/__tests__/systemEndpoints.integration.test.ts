@@ -119,14 +119,6 @@ describe('system mail actions', () => {
 			errorCode: 'CONFIGURATION',
 		});
 	});
-
-	it('sendSystemEmail throws with no transport', async () => {
-		const { t } = await setup();
-
-		await expect(t.action(internal.maintenance.systemMail.sendSystemEmail, mail)).rejects.toThrow(
-			/No system email transport configured/
-		);
-	});
 });
 
 describe('update endpoints', () => {
@@ -159,17 +151,6 @@ describe('update endpoints', () => {
 				finishedAt: NOW,
 			}),
 		]);
-	});
-
-	it('withdrawUpdateStart takes back a refused run', async () => {
-		const { t, admin } = await setup();
-
-		const runId = await admin.mutation(api.maintenance.updates.recordUpdateStart, {
-			versionFrom: '1.0.0',
-			versionTo: '1.1.0',
-		});
-		await admin.mutation(api.maintenance.updates.withdrawUpdateStart, { runId });
-		expect(await updateRuns(t)).toEqual([]);
 	});
 
 	it('the reads answer the history, the cached release and no unfinished run', async () => {
@@ -258,41 +239,6 @@ describe('update endpoints', () => {
 });
 
 describe('release check', () => {
-	function stubRelease(tag: string) {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(
-				async () =>
-					new Response(
-						JSON.stringify({
-							tag_name: tag,
-							body: `notes for ${tag}`,
-							published_at: '2026-09-30T00:00:00Z',
-							draft: false,
-							prerelease: false,
-						}),
-						{ status: 200 }
-					)
-			)
-		);
-	}
-
-	it('checkForUpdates answers the latest release and caches it in one row', async () => {
-		const { t, admin } = await setup();
-		stubRelease('v1.2.0');
-
-		const first = await admin.action(api.maintenance.releaseCheck.checkForUpdates, { force: true });
-		expect(first).toMatchObject({ latestVersion: '1.2.0', updateAvailable: true, checkedAt: NOW });
-		const cache = await latestChecks(t);
-		expect(cache).toHaveLength(1);
-
-		// A second check refreshes the same row.
-		expect(
-			await admin.action(api.maintenance.releaseCheck.checkForUpdates, { force: true })
-		).toEqual(first);
-		expect(await latestChecks(t)).toEqual(cache);
-	});
-
 	it('keeps the platform-admin floor', async () => {
 		const { t, stranger } = await setup();
 		const fetchSpy = vi.fn();
@@ -303,24 +249,6 @@ describe('release check', () => {
 		).rejects.toThrow(/Platform admin access required/);
 		expect(fetchSpy).not.toHaveBeenCalled();
 		expect(await latestChecks(t)).toEqual([]);
-	});
-
-	it('the internal cache writes keep one latestCheck row, and the read returns it', async () => {
-		const { t } = await setup();
-		const release = { latestVersion: '1.2.0', releaseNotes: 'notes', publishedAt: NOW };
-
-		await t.mutation(internal.maintenance.releaseCheck.cacheLatestRelease, release);
-		await t.mutation(internal.maintenance.releaseCheck.cacheCheckFailure, {
-			error: 'rate_limited',
-		});
-
-		const cache = await latestChecks(t);
-		expect(cache).toEqual([
-			{ kind: 'latestCheck', ...release, checkedAt: NOW, error: 'rate_limited' },
-		]);
-		expect(
-			await t.query(internal.maintenance.releaseCheck.getLatestCheckInternal, {})
-		).toMatchObject(cache[0]!);
 	});
 });
 

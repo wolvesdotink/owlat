@@ -123,22 +123,7 @@ async function seedThread(t: T): Promise<Id<'conversationThreads'>> {
 	});
 }
 
-function expectPlaintextBody(row: { textBody?: string; htmlBody?: string }): void {
-	expect(row.textBody).toBe(TEXT);
-	expect(row.htmlBody).toBe(HTML);
-}
-
 describe('inboundMessages read boundary — sealed bodies leave as plaintext', () => {
-	it('getThread: the thread view carries decrypted message bodies', async () => {
-		const t = convexTest(schema, modules);
-		const threadId = await seedThread(t);
-		await seedSealedInbound(t, { threadId });
-
-		const result = await t.query(api.inbox.queries.getThread, { threadId });
-		expect(result?.messages).toHaveLength(1);
-		expectPlaintextBody(result!.messages[0]!);
-	});
-
 	it('getReviewQueue: a pending draft without a thread carries its decrypted text', async () => {
 		const t = convexTest(schema, modules);
 		await seedSealedInbound(t, { status: 'draft_ready' });

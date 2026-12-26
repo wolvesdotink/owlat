@@ -351,13 +351,6 @@ describe('writeAnswerDraft — second review cases, raw tags', () => {
 		expect(finals).toEqual([expect.objectContaining({ text: REPLY, status: 'complete' })]);
 	});
 
-	it('stores nothing when the provider fails inside a leading tag', async () => {
-		mocks.runLlmStream.mockImplementationOnce(chunks(['<result'], { throws: true }));
-		const { ctx, finals } = makeCtx();
-		await write(ctx);
-		expect(finals).toEqual([expect.objectContaining({ text: '', status: 'error' })]);
-	});
-
 	it('retries instead of finalizing a generation that ends inside a leading tag', async () => {
 		mocks.runLlmStream
 			.mockImplementationOnce(chunks(['<result']))

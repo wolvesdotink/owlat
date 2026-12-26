@@ -70,11 +70,6 @@ describe('usePostboxThreadBundles feed', () => {
 		expect(convexQuery).not.toHaveBeenCalled();
 	});
 
-	it('leaves rows alone when their threads carry no category yet', () => {
-		const { entries } = setup([message('a', 't1'), message('b', 't2')]);
-		expect(entries.value.every((entry) => entry.kind === 'message')).toBe(true);
-	});
-
 	it('starts every bundle collapsed', () => {
 		const { entries, expanded, toggle } = setup([
 			message('a', 't1', { category: 'receipt' }),

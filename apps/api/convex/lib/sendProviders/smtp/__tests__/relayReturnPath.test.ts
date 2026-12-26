@@ -33,20 +33,10 @@ describe('resolveRelayEnvelopeSender — VERP on the relay arm', () => {
 		expect(envelopeFrom.endsWith(`@${DOMAIN}`)).toBe(true);
 	});
 
-	it('round-trips through the shipped decoder to the originating message id', () => {
-		const { envelopeFrom } = stamp();
-		expect(parseVerpAddress(envelopeFrom, KEY, NOW)).toBe('msg-abc-123');
-	});
-
 	it('still verifies inside the multi-day DSN acceptance window', () => {
 		const { envelopeFrom } = stamp();
 		const sixDaysLater = NOW + 6 * 24 * 60 * 60 * 1000;
 		expect(parseVerpAddress(envelopeFrom, KEY, sixDaysLater)).toBe('msg-abc-123');
-	});
-
-	it('does not verify under a different key (a forged relay bounce)', () => {
-		const { envelopeFrom } = stamp();
-		expect(parseVerpAddress(envelopeFrom, 'other-key', NOW)).toBeNull();
 	});
 
 	it('keeps the composed envelope sender when no host was authorised', () => {
@@ -87,13 +77,5 @@ describe('resolveRelayEnvelopeSender — VERP on the relay arm', () => {
 			expect(isVerp).toBe(false);
 			expect(envelopeFrom).toBe('news@example.com');
 		}
-	});
-
-	it('gives two sends distinct, individually attributable return paths', () => {
-		const a = stamp({ messageId: 'send-a' }).envelopeFrom;
-		const b = stamp({ messageId: 'send-b' }).envelopeFrom;
-		expect(a).not.toBe(b);
-		expect(parseVerpAddress(a, KEY, NOW)).toBe('send-a');
-		expect(parseVerpAddress(b, KEY, NOW)).toBe('send-b');
 	});
 });

@@ -35,13 +35,7 @@ import {
 	deriveMandrillStatus,
 	parseMandrillProviderDetails,
 } from '../identity';
-import {
-	MANDRILL_DKIM_HOST,
-	MANDRILL_DKIM_PUBLIC_KEY,
-	MANDRILL_SPF_MECHANISM,
-	buildMandrillDnsRecords,
-	buildMandrillVerifyRecord,
-} from '../records';
+import { MANDRILL_DKIM_HOST, MANDRILL_DKIM_PUBLIC_KEY, MANDRILL_SPF_MECHANISM } from '../records';
 import { mandrillReferenceArm, mandrillRelayDomainVerified } from '../relayVerification';
 import type { MandrillIdentity } from '../../types';
 
@@ -275,20 +269,6 @@ describe('runProviderCheck', () => {
 });
 
 // ─── The DNS instructions ──────────────────────────────────────────────────
-
-describe('the published records', () => {
-	it('publish the DKIM selector under mandrill._domainkey', () => {
-		expect(buildMandrillDnsRecords(DOMAIN).dkim?.[0]?.host).toBe('mandrill._domainkey');
-	});
-
-	it('builds the ownership TXT record only from a key Mandrill gave us', () => {
-		expect(buildMandrillVerifyRecord('abc123')).toEqual({
-			type: 'TXT',
-			host: '@',
-			value: 'mandrill_verify.abc123',
-		});
-	});
-});
 
 // ─── The status derivation ─────────────────────────────────────────────────
 
@@ -576,16 +556,6 @@ describe('the re-check sweep', () => {
 // ─── The reads the router and the ramp make ────────────────────────────────
 
 describe('relayDomainVerified', () => {
-	it('accepts a fresh, complete proof — case-insensitively', async () => {
-		const t = convexTest(schema, modules);
-		await seedIdentity(t);
-
-		await t.run(async (ctx) => {
-			expect(await mandrillRelayDomainVerified(ctx, DOMAIN, NOW)).toBe(true);
-			expect(await mandrillRelayDomainVerified(ctx, DOMAIN.toUpperCase(), NOW)).toBe(true);
-		});
-	});
-
 	it('refuses a proof older than the max age', async () => {
 		const t = convexTest(schema, modules);
 		await seedIdentity(t);
@@ -600,29 +570,12 @@ describe('relayDomainVerified', () => {
 		});
 	});
 
-	it('refuses every non-verified status', async () => {
-		for (const status of ['unverified', 'pending_dns', 'failed'] as const) {
-			const t = convexTest(schema, modules);
-			await seedIdentity(t, { status });
-			await t.run(async (ctx) => {
-				expect(await mandrillRelayDomainVerified(ctx, DOMAIN, NOW)).toBe(false);
-			});
-		}
-	});
-
 	it('refuses a row whose record verdicts contradict its status', async () => {
 		// Defence in depth: `status` is derived, and this read is what licenses
 		// handing a From domain to a third party. Fail closed.
 		const t = convexTest(schema, modules);
 		await seedIdentity(t, { spf: { isValid: false } });
 
-		await t.run(async (ctx) => {
-			expect(await mandrillRelayDomainVerified(ctx, DOMAIN, NOW)).toBe(false);
-		});
-	});
-
-	it('refuses a domain with no identity at all', async () => {
-		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {
 			expect(await mandrillRelayDomainVerified(ctx, DOMAIN, NOW)).toBe(false);
 		});

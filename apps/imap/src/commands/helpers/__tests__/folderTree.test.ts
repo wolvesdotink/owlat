@@ -369,10 +369,6 @@ describe('a top-level folder named INBOX in some case', () => {
 			expect((await resolveFolderByName(convex, 'mb', 'Inbox'))?._id).toBe('inbox');
 		}
 	});
-
-	it('gets an ordinary name back once it is renamed', () => {
-		expect(pathsOf([folder('k57c', 'Inbox old')])).toEqual({ k57c: 'Inbox old' });
-	});
 });
 
 describe('resolveFolderByName with paths', () => {

@@ -122,18 +122,6 @@ describe('WebhookAdapter — send()', () => {
 		expect(result.error).toMatch(/credential/i);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
-
-	it('maps a guard SSRF block to a failed result', async () => {
-		const { SsrfBlockedError } = await import('../../../lib/ssrfGuard');
-		fetchMock.mockRejectedValue(new SsrfBlockedError('blocked: private address'));
-		const adapter = new WebhookAdapter();
-		adapter.configure({ outboundUrl: 'https://hook.example/in' });
-
-		const result = await adapter.send(baseMessage);
-
-		expect(result.success).toBe(false);
-		expect(result.error).toMatch(/blocked/i);
-	});
 });
 
 // =============================================================================

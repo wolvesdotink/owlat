@@ -107,16 +107,6 @@ describe('workspaces.mediaAssets.countUsage', () => {
 		expect(count).toBe(4);
 	});
 
-	it('counts an asset embedded only in a saved block (not in any template)', async () => {
-		const t = convexTest(schema, modules);
-		const { assetId, storageId } = await seedAsset(t);
-
-		await insertBlock(t, contentReferencing(storageId));
-
-		const { count } = await t.query(api.workspaces.mediaAssets.countUsage, { assetId });
-		expect(count).toBe(1);
-	});
-
 	it('counts a picture used as a background, a slide, a thumbnail or an icon', async () => {
 		const t = convexTest(schema, modules);
 		const { assetId, storageId } = await seedAsset(t);

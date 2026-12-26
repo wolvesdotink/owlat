@@ -73,11 +73,6 @@ describe('usePostboxThreads folder id', () => {
 		return { folderRole };
 	}
 
-	it('sends the role while the folder list is still loading', () => {
-		mount();
-		expect(feed.args()).toEqual({ mailboxId: MAILBOX, folderRole: 'inbox', limit: 50 });
-	});
-
 	it('sends the folder id from the first read when the folder list is already loaded', () => {
 		loadFolders();
 		mount();

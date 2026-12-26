@@ -32,6 +32,7 @@ export { renderDraftBodies } from './draftBodies';
 export type { DraftBodies, DraftBodySource, RenderDraftBodiesOptions } from './draftBodies';
 export { validateBlocks, ValidationError } from './validator';
 export { getContrastRatio } from './validators';
+export { plainColor } from './styles';
 export { inlineCss } from './inliner';
 export {
 	registerBlock,

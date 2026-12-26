@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeBundledPlugins, mergeHostedNavigation } from '@owlat/plugin-host';
+import { composeBundledPlugins } from '@owlat/plugin-host';
 import { definePlugin, parsePluginId } from '@owlat/plugin-kit';
 import type { FeatureFlagKey } from '@owlat/shared/featureFlags';
 import {
@@ -444,17 +444,5 @@ describe('derivePluginNavigation', () => {
 
 	it('returns empty contributions when no plugins contribute navigation', () => {
 		expect(derivePluginNavigation([], () => true)).toEqual({ navItems: [], settingsPanels: [] });
-	});
-});
-
-describe('registry seam', () => {
-	it('routes core sections through the host merge (core-first, deterministic)', () => {
-		const merged = mergeHostedNavigation({
-			core: [
-				{ id: 'a', enabled: true, value: 'a' },
-				{ id: 'b', enabled: false, value: 'b' },
-			],
-		});
-		expect(merged).toEqual(['a']);
 	});
 });

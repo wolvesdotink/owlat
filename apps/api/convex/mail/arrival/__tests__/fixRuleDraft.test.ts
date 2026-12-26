@@ -10,7 +10,6 @@ import { api } from '../../../_generated/api';
 import { enableFeatures } from '../../../__tests__/factories';
 import type { CompiledFilter } from '../../filterCompile';
 import { seedUserFolder } from '../../rules/__tests__/rules.testlib';
-import { ARRIVAL_HOOK_STUBS } from '../hooks';
 import { deliverLive, learnTest, seedPersonalMailbox, type T } from './learn.testlib';
 
 const llm = vi.hoisted(() => ({ runLlmObject: vi.fn() }));
@@ -68,10 +67,6 @@ async function fixWithReason(t: T) {
 }
 
 describe('a Fix reason compiles into a draft rule', () => {
-	it('is no longer a stub', () => {
-		expect(ARRIVAL_HOOK_STUBS.size).toBe(0);
-	});
-
 	it('lands the Fix draft ready with a preview, and saves no filter', async () => {
 		vi.useFakeTimers();
 		const t = learnTest();

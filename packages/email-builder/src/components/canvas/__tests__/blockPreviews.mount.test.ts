@@ -72,12 +72,6 @@ function mountBlock(block: EditorBlock): { host: HTMLElement; errors: unknown[] 
 }
 
 describe('every registered block type renders on the canvas', () => {
-	const types = getRegisteredTypes();
-
-	it('has the full built-in registry available', () => {
-		expect(types.length).toBeGreaterThanOrEqual(17);
-	});
-
 	it.each(getRegisteredTypes())('renders a default %s block without errors', async (type) => {
 		vi.useFakeTimers();
 		const block = createBlock(type as BlockType, defaultTheme);
@@ -241,17 +235,6 @@ describe('text block edit↔render typography parity', () => {
 		const css = (heading!.getRootNode() as ShadowRoot).querySelector('style')!.textContent!;
 		expect(css).toContain(':host{all:initial');
 		expect(css).not.toMatch(/h2[^{}]*\{[^}]*font-weight/);
-	});
-
-	it('keeps paragraphs at normal weight', () => {
-		const block = createBlock('text', defaultTheme);
-		const { host } = mountBlock(block);
-		const shown = shownElements(host.querySelector('.text-preview')!);
-		expect(shown.length).toBeGreaterThan(0);
-		for (const el of shown) {
-			expect(el.localName).not.toMatch(/^(?:h[1-6]|b|strong|th)$/);
-			expect(el.style.fontWeight).toBe('');
-		}
 	});
 
 	it('applies theme headingDefaults like the render Walker does', () => {

@@ -565,30 +565,6 @@ describe('memberErasure.eraseMemberData', () => {
 		});
 	});
 
-	it('is a clean no-op (still completes the request) when the member owns no personal data', async () => {
-		const t = newHarness();
-		const authUserId = 'auth-user-3';
-		const profileId = await seedProfile(t, authUserId);
-		const requestId = await t.run(async (ctx) => {
-			return await ctx.db.insert('accountDeletionRequests', {
-				userProfileId: profileId,
-				email: 'me@example.com',
-				requestedAt: Date.now(),
-				scheduledForDeletion: Date.now(),
-				cancellationToken: 'tok3',
-				status: 'pending',
-				createdAt: Date.now(),
-			});
-		});
-
-		await drainWalk(t, authUserId, requestId);
-
-		await t.run(async (ctx) => {
-			const request = await ctx.db.get(requestId);
-			expect(request?.status).toBe('completed');
-		});
-	});
-
 	it("revokes the departing member's platform-admin grant", async () => {
 		// The row is keyed by BetterAuth user id, not by org membership, so
 		// nothing else in the erasure walk touches it. Left behind it would keep

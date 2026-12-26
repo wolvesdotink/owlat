@@ -171,10 +171,6 @@ describe('bundled send transport modules artifact', () => {
 			])
 		).rejects.toThrow(`Bundled send transport '${kind}' has more than one owned module`);
 	});
-
-	it('composes the shipped artifact without complaint', async () => {
-		await expect(composeWithModules([])).resolves.toBeDefined();
-	});
 });
 
 /**

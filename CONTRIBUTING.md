@@ -380,7 +380,7 @@ manual dispatch run the full set as a safety valve.
   - **Detect affected.** Asks Turborepo which workspaces the PR affects
     (`scripts/ci-select-affected.sh`) and feeds the matrices below. Every
     non-PR run selects everything.
-  - **Test group (1–4).** Duration-weighted groups run the small affected
+  - **Test group (1–2).** Duration-weighted groups run the small affected
     workspaces with bounded Turbo/Vitest concurrency. MTA retains its own
     runner and required Redis integration tests.
   - **Test api (shard 1–4/4)** and **Test web (shard 1–3/3)** (on
@@ -388,11 +388,12 @@ manual dispatch run the full set as a safety valve.
     per-path floor; the merge validates every report's commit, run, attempt
     and shard identity, then enforces all original thresholds. Successful
     reports from earlier attempts of the same run survive partial reruns.
+    The shards read the transformed modules the last nightly run cached.
   - **Test web (browser).** The real-browser component tests in Chrome
     (`bun run --cwd apps/web test:browser`), selected whenever the web suite
     is, outside the coverage shards.
-  - **Ramp gates (reference_arm | standalone).** The ramp-controller gate
-    suite twice: once equipped, once as a deployment with zero third-party
+  - **Ramp gates (reference_arm, standalone).** The ramp-controller gate
+    suite twice on one runner: once equipped, once as a deployment with zero third-party
     accounts. Never affected-filtered. Locally: `bun run test:ramp` runs both
     legs, `bun run test:ramp standalone` one.
   - **Lint** and **Typecheck**, on separate runners. `bun run ci:lint` (`scripts/ci-gate.sh lint`: the
@@ -403,8 +404,10 @@ manual dispatch run the full set as a safety valve.
     runners, **Lint (workspaces | gates | script-tests)**; locally,
     `bun run ci:lint gates` runs one of them.
   - **Docker Build (<image>).** Builds each affected image listed in
-    `.github/docker-images.json`; images marked `runtimeSmoke` also get their
-    packaged Node entry imported once. The web image's build is checked
+    `.github/docker-images.json`. Images marked `shared` build together in
+    **Docker Build (services)**, the others get a runner each. Images marked
+    `runtimeSmoke` (always `shared`) also get their packaged Node entry
+    imported once. The web image's build is checked
     against the [web bundle budgets](#web-bundle-budgets).
   - **Test (packages/sdk-java).** Maven `verify`, when `packages/sdk-java`
     changes.

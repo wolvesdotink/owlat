@@ -202,17 +202,4 @@ describe('campaigns.organization.listAttentionCandidates', () => {
 			expect.objectContaining({ name: 'refused draft', status: 'draft', startRefusal: refusal }),
 		]);
 	});
-
-	it('returns an empty list when nothing sits in a candidate status', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['campaigns']);
-
-		await t.run(async (ctx) => {
-			await ctx.db.insert('campaigns', createTestCampaign({ status: 'draft' }));
-			await ctx.db.insert('campaigns', createTestCampaign({ status: 'sent' }));
-		});
-
-		const candidates = await t.query(api.campaigns.organization.listAttentionCandidates, {});
-		expect(candidates).toEqual([]);
-	});
 });

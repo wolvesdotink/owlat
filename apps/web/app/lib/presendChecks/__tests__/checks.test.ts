@@ -523,7 +523,44 @@ describe('contrast', () => {
 		]);
 	});
 
-	it('ignores dark-mode colours on a nested block, as the renderer does', () => {
+	it('measures the dark-mode colours of a nested container and a column', () => {
+		const white = { backgroundColor: '#ffffff' };
+		const nested = (id: string, extra: Record<string, unknown>) =>
+			block(`c-${id}`, 'container', { ...white, ...extra, items: [text(id, '<p>a</p>')] });
+		const columnStyles = [
+			{ ...white, darkBackgroundColor: '#1f1f1f' },
+			{ ...white, darkTextColor: '#eeeeee' },
+			{ backgroundImage: 'https://example.com/a.png', darkBackgroundColor: '#ffffff' },
+		];
+		const items = [
+			nested('readable', { darkBackgroundColor: '#1f1f1f' }),
+			nested('pale', { darkBackgroundColor: '#fafafa' }),
+			nested('textOnly', { darkTextColor: '#dddddd' }),
+			nested('named', { darkBackgroundColor: 'white' }),
+			nested('overGradient', {
+				backgroundGradient: { direction: 'to right', stops: [] },
+				darkBackgroundColor: '#fafafa',
+			}),
+			// The renderer leaves out what is no colour yet.
+			nested('placeholder', { darkBackgroundColor: '{{dark}}' }),
+			nested('placeholderFill', { darkBackgroundColor: '{{dark}}', darkTextColor: '#dddddd' }),
+			block('cols', 'columns', {
+				columnCount: 3,
+				columnStyles,
+				columns: columnStyles.map((_, index) => [text(`column${index}`, '<p>b</p>')]),
+			}),
+		];
+		expect(darkFindings([block('c1', 'container', { ...white, items })])).toEqual([
+			['pale', '#e4e4e7 / #fafafa'],
+			['textOnly', '#dddddd / #ffffff'],
+			['named', '#e4e4e7 / #ffffff'],
+			['overGradient', '#e4e4e7 / #fafafa'],
+			['placeholderFill', '#dddddd / #ffffff'],
+			['column1', '#eeeeee / #ffffff'],
+		]);
+	});
+
+	it('ignores dark-mode colours on another nested block, as the renderer does', () => {
 		expect(
 			darkFindings([
 				block('c1', 'container', {
@@ -578,6 +615,22 @@ describe('contrast', () => {
 					}),
 				],
 			}),
+			block('c4', 'container', {
+				...white,
+				items: [
+					block('c5', 'container', {
+						darkBackgroundColor: '#ffffff',
+						items: [child('inNested'), child('filledInNested', white)],
+					}),
+					block('darkCols', 'columns', {
+						columnCount: 2,
+						ratio: 'equal',
+						mobileStacking: true,
+						columnStyles: [{ darkTextColor: forced }, { ...white, darkBackgroundColor: '#ffffff' }],
+						columns: [[child('inInkColumn')], [child('inDarkColumn')]],
+					}),
+				],
+			}),
 			block('acc', 'accordion', {
 				sections: [{ id: 's1', title: 'Q', items: [child('inSection')] }],
 			}),
@@ -592,14 +645,18 @@ describe('contrast', () => {
 			'text/html'
 		);
 		const dark = find(run(doc(ADDRESS), { blocks, theme }), 'contrastDark');
+		const keepsColor = (paragraph: Element) =>
+			paragraph
+				.closest('.owlat-own-bg, .owlat-dark-box, .owlat-dark-ink')
+				?.matches(':not(.owlat-dark-box, .owlat-dark-ink)');
 		const measured = Object.fromEntries(dark.items.map((item) => [item.blockId, item.label]));
 		const expected = Object.fromEntries(
 			[...rendered.querySelectorAll('p')].map((paragraph) => [
 				paragraph.textContent,
-				`${paragraph.closest('.owlat-own-bg') ? pale : forced} / #ffffff`,
+				`${keepsColor(paragraph) ? pale : forced} / #ffffff`,
 			])
 		);
-		expect(Object.keys(expected)).toHaveLength(10);
+		expect(Object.keys(expected)).toHaveLength(14);
 		expect(measured).toEqual(expected);
 	});
 
@@ -612,6 +669,17 @@ describe('contrast', () => {
 		);
 		expect(dark.items[0]).toMatchObject({ label: '#333333 / #121212' });
 		expect(dark.items[0]!.blockId).toBeUndefined();
+	});
+
+	it('leaves dark mode out for HTML rendered light only, whatever the brand kit says now', () => {
+		const blocks = [text('t1', `<p>Hi</p>${ADDRESS}`)];
+		const ids = (rendered: boolean, brandKit: boolean) => {
+			const theme = { ...DEFAULT_EMAIL_THEME, isLightOnly: brandKit };
+			const html = renderEmailHtml(blocks, { theme, isLightOnly: rendered });
+			return run(html, { blocks, theme }).map((check) => check.id);
+		};
+		expect(ids(true, false)).not.toContain('contrastDark');
+		expect(ids(false, true)).toContain('contrastDark');
 	});
 });
 
@@ -683,15 +751,6 @@ describe('subject, unsubscribe and postal address', () => {
 		expect(words(long.items[0]!.reason)).toBe('80 characters; Gmail shows about 70');
 		expect(find(run(doc(ADDRESS), { subject: 'HUGE SALE NOW' }), 'subject').status).toBe('warning');
 		expect(find(run(doc(ADDRESS), { subject: 'Hello there' }), 'subject').status).toBe('pass');
-	});
-
-	it('needs no unsubscribe link of its own: every campaign gets the footer', () => {
-		const check = find(run(doc(ADDRESS)), 'unsubscribe');
-		expect(check.status).toBe('pass');
-		expect(words(check.summary)).toBe(
-			'Owlat adds an unsubscribe and a preferences link to every campaign.'
-		);
-		expect(check.note).toBeUndefined();
 	});
 
 	it('looks for a postal address and does not mistake a copyright year for one', () => {

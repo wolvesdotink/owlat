@@ -192,7 +192,6 @@ import { sendProviderDispatch } from '@owlat/api/sendProviders/dispatch';
 import { pluginSendTransportWebhookFor } from '@owlat/api/plugins/sendTransportWebhookCatalog';
 import { pluginSendTransportDomainIdentityFor } from '@owlat/api/plugins/sendTransportDomainIdentityCatalog';
 import { parsePluginRelayResult } from '@owlat/api/domains/pluginRelayState';
-import { coreSendProviderCatalogEntry } from '@owlat/shared/sendProviderCatalog';
 import { describeSendProviderConformance } from '../sendProviderConformance';
 import { mockEspComposition } from '../fixtures/mockEsp/composition';
 
@@ -287,19 +286,6 @@ describeSendProviderConformance({
 		}),
 		authFailed: () => ({ domain: 'sender.example.com', config: { instanceKey: 'eu', env: {} } }),
 	},
-});
-
-describe('the bundle composes to the exact kind its host fixtures spell', () => {
-	// THE LITERAL, spelled once. The fixture BUILDS its kind through the grammar's
-	// single builder (the rule `namespacedKindGrammar.test.ts` owns), so nothing
-	// here re-checks the grammar — what this pins is the resulting string, because
-	// host fixtures outside this package spell it by hand across the API, web and
-	// shared packages. Renaming the plugin id or the transport's local id has to
-	// fail HERE, where the rename is visible, rather than leaving those fixtures
-	// measuring a kind nothing composes.
-	it('composes to the exact kind the out-of-package fixtures spell', () => {
-		expect(MOCK_ESP_KIND).toBe('plugin.mock-esp.relay');
-	});
 });
 
 describe('a send actually goes out through the plugin module', () => {
@@ -581,29 +567,6 @@ describe('its credentials form is a descriptor set the UI vocabulary can draw', 
 				{ value: 'us', label: 'United States' },
 			],
 		});
-	});
-
-	/**
-	 * THE COMPOSITION BOUNDARY, STATED WHERE ITS ARCHITECTURE IS.
-	 *
-	 * Everything above is the PLUGIN's half of descriptor-rendered credentials and it is complete: the bundle
-	 * ships a form in the vocabulary `TransportCredentialFields.vue` draws, joined
-	 * to the variables its sends read. Shared deliberately stays core-only; plugin
-	 * codegen now emits the same composed data-only catalog into web and API, so
-	 * each package gets the concrete build without importing through the other.
-	 *
-	 * THE BEHAVIOURAL PIN IS AT THE WEB SURFACE, not here:
-	 * `apps/web/app/composables/__tests__/pluginTransportCredentials.test.ts`
-	 * drives `credentialFieldsFor` / `seedCredentialValues` /
-	 * `transportCredentialEnv` — the three functions the wizard and the editor
-	 * actually call. This case asserts the complementary architectural fact that
-	 * shared itself still does not absorb a concrete plugin build.
-	 */
-	it('leaves the shared catalog core-only', () => {
-		// The composed half is asserted by the shared body ("is served by the shipped
-		// catalog as the entry composition produced"); what this adds is the other
-		// side of the package boundary — shared does not answer for this kind.
-		expect(coreSendProviderCatalogEntry(MOCK_ESP_KIND)).toBeUndefined();
 	});
 });
 

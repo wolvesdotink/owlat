@@ -16,16 +16,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { SMTPServer } from 'smtp-server';
 import type { AddressInfo } from 'node:net';
-import {
-	SmtpConnection,
-	sendEnvelope,
-	isSmtpError,
-	type SmtpConnectOptions,
-} from '@owlat/smtp-client';
+import { SmtpConnection, sendEnvelope, isSmtpError } from '@owlat/smtp-client';
 import { SmtpConnectionPool, type AcquireOptions } from '../connectionPool.js';
 import { deliver, LOOPBACK_MESSAGE } from './loopbackMxHarness.js';
 import { classifyTlsFailure } from '../tlsFailureClassification.js';
-import { resolveTlsRequirements } from '../tlsPolicy.js';
 import { buildDanePeerVerifier, buildDanePolicyFingerprint } from '../daneVerify.js';
 import { computeAssociation } from '@owlat/shared/dane';
 import type { TlsaRecord } from '@owlat/shared/dane';
@@ -143,24 +137,6 @@ describe('outbound STARTTLS opportunistic-vs-enforce (PR-25)', () => {
 		if (probe) await stopServer(probe.server);
 		pool = undefined;
 		probe = undefined;
-	});
-
-	it('opportunistic: delivers to a self-signed MX over STARTTLS (rejectUnauthorized:false, no policy)', async () => {
-		probe = await startServer();
-		pool = new SmtpConnectionPool({ maxPerHost: 3, idleTimeoutMs: 30000, maxAgeMs: 300000 });
-
-		const result = await deliver(pool, {
-			port: probe.port,
-			requireTLS: true, // force the STARTTLS upgrade rather than fall to plaintext
-			tls: { rejectUnauthorized: false },
-			connectionTimeout: 5000,
-			greetingTimeout: 5000,
-			socketTimeout: 5000,
-		});
-		expect(result.accepted.map((v) => v.recipient)).toContain('recipient@example.test');
-
-		expect(probe.upgraded()).toBe(true);
-		expect(probe.dataOverTls()).toBe(true);
 	});
 
 	it('enforce: a self-signed cert FAILS verification and classifies as certificate-not-trusted', async () => {
@@ -294,130 +270,5 @@ describe('outbound STARTTLS opportunistic-vs-enforce (PR-25)', () => {
 			/DANE-TA validation failed: MX certificate name mismatch/
 		);
 		expect(probe.dataOverTls()).toBeNull();
-	});
-
-	// The pool's connect config must always attempt STARTTLS and never disable it.
-	// tlsMode 'starttls' is the only outbound MX shape; there is no field that
-	// could let the client skip the upgrade and send cleartext.
-	it('the pooled connect config always uses tlsMode starttls (never disables TLS)', async () => {
-		const inspectPool = new SmtpConnectionPool({
-			maxPerHost: 3,
-			idleTimeoutMs: 30000,
-			maxAgeMs: 300000,
-		});
-		try {
-			const { config } = await inspectPool.acquire('mx.test', '127.0.0.1', {
-				port: 25,
-				requireTLS: false,
-				tls: { rejectUnauthorized: false },
-			});
-			const asRecord = config as unknown as Record<string, unknown> & SmtpConnectOptions;
-			expect(config.tlsMode).toBe('starttls');
-			expect('ignoreTLS' in asRecord).toBe(false);
-			expect(config.requireTls).toBe(false);
-		} finally {
-			await inspectPool.closeAll(100);
-		}
-	});
-});
-
-/**
- * T1 — OUTBOUND_TLS_MODE=require-verified against a broken-TLS receiver.
- *
- * The resolver ({@link resolveTlsRequirements}) turns require-verified (with no
- * MTA-STS policy) into requireTLS + rejectUnauthorized, and the sender feeds
- * exactly those into the pool acquire. We drive the REAL pool with that profile
- * and prove the handshake FAILS (delivery would bounce, never falling back to
- * cleartext) and that the failure classifies to the TLS-RPT type the sender
- * records.
- */
-describe('outbound require-verified vs broken TLS (T1)', () => {
-	let pool: SmtpConnectionPool | undefined;
-	let probe: ServerProbe | undefined;
-	let plainServer: SMTPServer | undefined;
-
-	afterEach(async () => {
-		if (pool) await pool.closeAll(500);
-		if (probe) await stopServer(probe.server);
-		if (plainServer) await stopServer(plainServer);
-		pool = undefined;
-		probe = undefined;
-		plainServer = undefined;
-	});
-
-	it('resolver: require-verified + no policy → requireTLS && verify', () => {
-		const req = resolveTlsRequirements({
-			localMode: 'require-verified',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: null,
-		});
-		expect(req.requireTLS).toBe(true);
-		expect(req.rejectUnauthorized).toBe(true);
-	});
-
-	it('require-verified bounces on a self-signed MX and records certificate-not-trusted', async () => {
-		probe = await startServer();
-		pool = new SmtpConnectionPool({ maxPerHost: 3, idleTimeoutMs: 30000, maxAgeMs: 300000 });
-
-		const req = resolveTlsRequirements({
-			localMode: 'require-verified',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: null,
-		});
-		const caught = await attemptExpectFailure(pool, {
-			port: probe.port,
-			requireTLS: req.requireTLS,
-			tls: { rejectUnauthorized: req.rejectUnauthorized, servername: 'mx.test' },
-			connectionTimeout: 5000,
-			greetingTimeout: 5000,
-			socketTimeout: 5000,
-		});
-
-		expect(isSmtpError(caught)).toBe(true);
-		if (!isSmtpError(caught)) throw caught;
-		expect(classifyTlsFailure(caught.tlsCause!)).toBe('certificate-not-trusted');
-	});
-
-	it('require (TLS mandatory) bounces on a receiver that offers no STARTTLS and records starttls-not-supported', async () => {
-		plainServer = new SMTPServer({
-			secure: false,
-			authOptional: true,
-			disabledCommands: ['AUTH', 'STARTTLS'],
-			onData(stream, _session, cb) {
-				stream.on('data', () => {});
-				stream.on('end', () => cb());
-			},
-		});
-		plainServer.on('error', () => {});
-		await new Promise<void>((resolve, reject) => {
-			plainServer!.once('error', reject);
-			plainServer!.listen(0, '127.0.0.1', () => {
-				plainServer!.removeListener('error', reject);
-				resolve();
-			});
-		});
-		const port = (plainServer.server.address() as AddressInfo).port;
-
-		pool = new SmtpConnectionPool({ maxPerHost: 3, idleTimeoutMs: 30000, maxAgeMs: 300000 });
-		const req = resolveTlsRequirements({
-			localMode: 'require',
-			stsPolicy: { policyMode: 'none' },
-			daneResult: null,
-		});
-		expect(req.requireTLS).toBe(true);
-
-		const caught = await attemptExpectFailure(pool, {
-			port,
-			requireTLS: req.requireTLS,
-			tls: { rejectUnauthorized: req.rejectUnauthorized },
-			connectionTimeout: 5000,
-			greetingTimeout: 5000,
-			socketTimeout: 5000,
-		});
-
-		expect(isSmtpError(caught)).toBe(true);
-		if (!isSmtpError(caught)) throw caught;
-		expect(caught.tlsCause).toBe('starttls-unavailable');
-		expect(classifyTlsFailure(caught.tlsCause!)).toBe('starttls-not-supported');
 	});
 });

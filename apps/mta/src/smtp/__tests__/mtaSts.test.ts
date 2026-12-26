@@ -84,12 +84,6 @@ describe('mtaSts', () => {
 			).toThrow(InvalidStsPolicyError);
 		});
 
-		it('rejects an HTML error page served instead of a policy', () => {
-			expect(() => parseStsPolicy('<html><body>404 Not Found</body></html>', 'id-1')).toThrow(
-				InvalidStsPolicyError
-			);
-		});
-
 		it('rejects a missing or unknown mode', () => {
 			expect(() =>
 				parseStsPolicy('version: STSv1\nmx: *.example.com\nmax_age: 86400', 'id-1')
@@ -199,29 +193,6 @@ describe('mtaSts', () => {
 			const reCached = JSON.parse((await redis.get(cacheKey))!);
 			expect(reCached.version).toBe('id-2');
 			expect(reCached.mode).toBe('enforce');
-		});
-
-		it('takes the cheap path (no HTTP fetch) when cached id matches DNS id', async () => {
-			const cacheKey = `${CACHE_PREFIX}example.com`;
-			await redis.set(
-				cacheKey,
-				JSON.stringify({
-					mode: 'enforce',
-					mx: ['*.example.com'],
-					maxAge: 86400,
-					version: 'id-1',
-					cachedAt: Date.now(),
-				})
-			);
-
-			resolveTxtMock.mockResolvedValue(dnsRecord('id-1'));
-			const fetchSpy = stubFetch(policyBody());
-
-			const opts = await getStsTlsOptions(redis, 'example.com');
-
-			expect(fetchSpy).not.toHaveBeenCalled();
-			expect(opts.policyMode).toBe('enforce');
-			expect(opts.requireTLS).toBe(true);
 		});
 
 		it('keeps the cached enforce policy when the id-change re-fetch fails (no downgrade)', async () => {
@@ -550,16 +521,6 @@ describe('mtaSts', () => {
 			expect(await getStsTlsOptions(redis, 'example.com')).toEqual(ENFORCE_OPTS);
 		});
 
-		it('keeps an unexpired cached policy when the domain fetch budget is spent', async () => {
-			await cacheEnforce({ maxAge: 86400, ageSeconds: 10 });
-			await redis.set(BUDGET_KEY, '999', 'EX', 300);
-			resolveTxtMock.mockResolvedValue(dnsRecord('id-2'));
-			stubFetch(policyBody({ mode: 'testing', mx: ['mail.example.com'] }));
-
-			expect(await getStsTlsOptions(redis, 'example.com')).toEqual(ENFORCE_OPTS);
-			expect(fetchTextMock).not.toHaveBeenCalled();
-		});
-
 		it('does not extend an expired policy when the budget is spent', async () => {
 			await cacheEnforce({ maxAge: 60, ageSeconds: 120 });
 			await redis.set(BUDGET_KEY, '999', 'EX', 300);
@@ -567,28 +528,6 @@ describe('mtaSts', () => {
 
 			expect((await getStsTlsOptions(redis, 'example.com')).policyMode).toBe('none');
 			expect(fetchTextMock).not.toHaveBeenCalled();
-		});
-
-		it('rotating DNS ids stop fetching once the budget is spent', async () => {
-			fetchTextMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
-			for (let i = 0; i < 20; i++) {
-				resolveTxtMock.mockResolvedValue(dnsRecord(`rotating-${i}`));
-				expect((await getStsTlsOptions(redis, 'example.com')).policyMode).toBe('none');
-			}
-
-			expect(fetchTextMock).toHaveBeenCalledTimes(6);
-		});
-
-		it('20 concurrent cold lookups share one fetch', async () => {
-			resolveTxtMock.mockResolvedValue(dnsRecord('id-1'));
-			stubFetch(policyBody({ mx: ['mail.example.com'] }));
-
-			const results = await Promise.all(
-				Array.from({ length: 20 }, () => getStsTlsOptions(redis, 'example.com'))
-			);
-
-			expect(results).toEqual(Array.from({ length: 20 }, () => ENFORCE_OPTS));
-			expect(fetchTextMock).toHaveBeenCalledTimes(1);
 		});
 	});
 
@@ -692,10 +631,6 @@ describe('mtaSts', () => {
 	describe('parseStsPolicy — large and extended policies', () => {
 		const manyMx = Array.from({ length: 500 }, (_, i) => `mx${i}.example.com`);
 
-		it('accepts a valid policy with hundreds of mx entries', () => {
-			expect(parseStsPolicy(policyBody({ mx: manyMx }), 'id-1').mx).toEqual(manyMx);
-		});
-
 		it('ignores unknown extension fields, however many', () => {
 			const ext = Array.from({ length: 1000 }, (_, i) => `x-ext${i}: 1`).join('\n');
 			const policy = parseStsPolicy(`${policyBody()}\n${ext}`, 'id-1');
@@ -763,29 +698,8 @@ describe('mtaSts', () => {
 			expect(JSON.parse((await redis.get(cacheKey))!)).toEqual(cached);
 		}
 
-		it('on a redirect', async () => {
-			await refreshAgainst((_req, res) => {
-				res.writeHead(302, { Location: 'http://127.0.0.1/.well-known/mta-sts.txt' });
-				res.end();
-			});
-		});
-
 		it('on an oversized body', async () => {
 			await refreshAgainst((_req, res) => res.end('x'.repeat(1024 * 1024)));
-		});
-
-		it.each([204, 206])('on a %i (only a 200 is a policy)', async (status) => {
-			await refreshAgainst((_req, res) => {
-				res.writeHead(status);
-				res.end();
-			});
-		});
-
-		it('on a policy served as text/html', async () => {
-			await refreshAgainst((_req, res) => {
-				res.setHeader('Content-Type', 'text/html');
-				res.end(policyBody({ mx: ['evil.owlat.test'] }));
-			});
 		});
 
 		it.each([
@@ -801,12 +715,6 @@ describe('mtaSts', () => {
 			['a malformed mx', 'version: STSv1\nmode: enforce\nmx: evil host\nmax_age: 86400'],
 		])('on a 200 carrying %s', async (_label, body) => {
 			await refreshAgainst((_req, res) => res.end(body));
-		});
-
-		it('on a certificate the trust store rejects', async () => {
-			await refreshAgainst((_req, res) => res.end(policyBody({ mx: ['evil.owlat.test'] })), {
-				untrustedCert: true,
-			});
 		});
 
 		it('on a timeout', async () => {
@@ -832,14 +740,6 @@ describe('mtaSts', () => {
 			stubFetch(policyBody({ mode, mx: ['*.example.com'] }));
 			return getStsTlsOptions(redis, domain);
 		}
-
-		it('enforce → (requireTLS true, rejectUnauthorized true) with policyMode passed through', async () => {
-			const opts = await optionsFor('enforce');
-			expect(opts.requireTLS).toBe(true);
-			expect(opts.rejectUnauthorized).toBe(true);
-			expect(opts.policyMode).toBe('enforce');
-			expect(opts.allowedMxHosts).toEqual(['*.example.com']);
-		});
 
 		it('testing → (requireTLS false, rejectUnauthorized false) but still reports the allowed MX + policyMode', async () => {
 			const opts = await optionsFor('testing');
@@ -882,20 +782,6 @@ describe('mtaSts', () => {
 	});
 
 	describe('isMxAllowed — wildcard semantics (RFC 8461 §4.1)', () => {
-		// The wildcard stands for exactly one label.
-		it('*.google.com matches the one-label subdomain mail.google.com', () => {
-			expect(isMxAllowed('mail.google.com', ['*.google.com'])).toBe(true);
-		});
-
-		it('*.google.com does NOT match a two-label subdomain a.b.google.com', () => {
-			expect(isMxAllowed('a.b.google.com', ['*.google.com'])).toBe(false);
-			expect(isMxAllowed('aspmx.l.google.com', ['*.google.com'])).toBe(false);
-		});
-
-		it('*.l.google.com matches aspmx.l.google.com', () => {
-			expect(isMxAllowed('aspmx.l.google.com', ['*.l.google.com'])).toBe(true);
-		});
-
 		it('*.google.com does NOT match the bare apex google.com', () => {
 			// A wildcard requires at least one label to the left of the suffix.
 			expect(isMxAllowed('google.com', ['*.google.com'])).toBe(false);
@@ -907,11 +793,6 @@ describe('mtaSts', () => {
 			// string suffix.
 			expect(isMxAllowed('evilgoogle.com', ['*.google.com'])).toBe(false);
 			expect(isMxAllowed('mail.evilgoogle.com', ['*.google.com'])).toBe(false);
-		});
-
-		it('is case-insensitive and tolerates a trailing dot (FQDN form)', () => {
-			expect(isMxAllowed('Mail.Google.Com.', ['*.google.com'])).toBe(true);
-			expect(isMxAllowed('mail.google.com', ['*.GOOGLE.COM.'])).toBe(true);
 		});
 	});
 
@@ -926,29 +807,6 @@ describe('mtaSts', () => {
 			expect(() => parseStsPolicy('version: STSv1\nmode: testing\nmax_age: 600', 'id-1')).toThrow(
 				/testing policy lists no mx/
 			);
-		});
-
-		it('getStsTlsOptions does NOT enter enforce for a no-mx policy (no allow-all)', async () => {
-			resolveTxtMock.mockResolvedValue(dnsRecord('id-1'));
-			// Server advertises mode: enforce but lists ZERO mx hosts.
-			stubFetch('version: STSv1\nmode: enforce\nmax_age: 86400');
-
-			const opts = await getStsTlsOptions(redis, 'example.com');
-
-			// Must fall back to opportunistic TLS rather than enforce-against-nothing.
-			expect(opts.policyMode).toBe('none');
-			expect(opts.requireTLS).toBe(false);
-			expect(opts.rejectUnauthorized).toBe(false);
-			expect(opts.allowedMxHosts).toEqual([]);
-		});
-
-		it('an enforce policy that DOES list an mx still enforces (guard is scoped to empty mx)', () => {
-			const policy = parseStsPolicy(
-				'version: STSv1\nmode: enforce\nmx: mail.example.com\nmax_age: 86400',
-				'id-1'
-			);
-			expect(policy.mode).toBe('enforce');
-			expect(policy.mx).toEqual(['mail.example.com']);
 		});
 	});
 

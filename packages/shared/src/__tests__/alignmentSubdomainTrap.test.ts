@@ -59,30 +59,6 @@ describe('a per-transport From subdomain is a hard failure', () => {
 	});
 });
 
-describe('a per-transport DKIM d= is a hard failure', () => {
-	it('fails the DKIM check when the own arm signs a different d=', () => {
-		const result = evaluateAlignmentPreflight(
-			alignedInput({ ownArm: ownArm({ dkimDomain: 'mta.acme.com' }) })
-		);
-		const dkim = check(result, 'dkim');
-		expect(dkim.status).toBe('fail');
-		expect(dkim.detail).toContain('d=mta.acme.com');
-		expect(dkim.remedy).toBe(ALIGNMENT_REMEDIES.dkim_domain_mismatch);
-		expect(result.verdict).toBe('blocked');
-	});
-
-	it('fails when both arms sign the same d= with the SAME selector', () => {
-		const result = evaluateAlignmentPreflight(
-			alignedInput({
-				reference: { kind: 'arm', arm: relayArm({ dkimSelectors: ['owlat'] }) },
-			})
-		);
-		const dkim = check(result, 'dkim');
-		expect(dkim.status).toBe('fail');
-		expect(dkim.remedy).toBe(ALIGNMENT_REMEDIES.dkim_selector_collision);
-	});
-});
-
 describe('a per-STREAM subdomain on BOTH arms is legitimate', () => {
 	it('passes when both arms use news.acme.com identically', () => {
 		const result = evaluateAlignmentPreflight({

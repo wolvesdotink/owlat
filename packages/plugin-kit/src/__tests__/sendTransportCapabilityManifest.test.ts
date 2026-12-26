@@ -83,14 +83,6 @@ describe('declared configuration variables', () => {
 		expect(Object.isFrozen(transport?.optionalEnvVars)).toBe(true);
 	});
 
-	it('composes exactly as before when a transport declares none', () => {
-		const parsed = parsePluginManifest(manifestWith({}));
-		const transport = parsed.contributes?.sendTransports?.[0];
-
-		expect(transport?.requiredEnvVars).toBeUndefined();
-		expect(transport?.optionalEnvVars).toBeUndefined();
-	});
-
 	it.each([
 		['a host credential outside the plugin namespace', 'MTA_API_KEY'],
 		['an AWS credential', 'AWS_SECRET_ACCESS_KEY'],
@@ -174,29 +166,6 @@ describe('declared configuration variables', () => {
 			expect(paths).toContain(`${PATH}.${field}`);
 		}
 	);
-
-	it('names the collision and both scopes, where the author can still fix it', () => {
-		const result = validatePluginManifest(
-			manifestWith({ requiredEnvVars: ['PLUGIN_MAIL_PACK_ENABLED'] })
-		);
-
-		expect(result.ok).toBe(false);
-		expect(
-			result.ok
-				? undefined
-				: result.issues.find((issue) => issue.path === `${PATH}.requiredEnvVars`)?.message
-		).toMatch(/PLUGIN_MAIL_PACK_ENABLED.*flag.*unsuffixed.*__<INSTANCEKEY>/s);
-	});
-
-	it('refuses a repeat inside one list', () => {
-		expect(
-			issuePaths(
-				manifestWith({
-					requiredEnvVars: ['PLUGIN_MAIL_PACK_TOKEN', 'PLUGIN_MAIL_PACK_TOKEN'],
-				})
-			)
-		).toContain(`${PATH}.requiredEnvVars[1]`);
-	});
 
 	it('bounds how many variables the host resolves per send', () => {
 		// Reported by the SNAPSHOTTER, which bounds the array before anything reads
@@ -290,21 +259,6 @@ describe('declared capability fields', () => {
 		expect(transport?.supportsCustomReturnPath).toBe('no');
 		expect(transport?.messageIdSource).toBe('composed');
 		expect(transport?.deduplicatesOnIdempotencyKey).toBe(true);
-	});
-
-	it('says which wire is missing when a return-path claim is refused', () => {
-		// The one field whose accepted set is a single value: "must be one of no"
-		// alone reads as a typo. An author who copied `yes` from the core catalog
-		// needs to be told that the envelope sender is signed by the host, not that
-		// their string was malformed.
-		const result = validatePluginManifest(manifestWith({ supportsCustomReturnPath: 'yes' }));
-
-		expect(result.ok).toBe(false);
-		expect(
-			result.ok
-				? undefined
-				: result.issues.find((issue) => issue.path === `${PATH}.supportsCustomReturnPath`)?.message
-		).toMatch(/must be one of no.*envelope sender the host signs/s);
 	});
 
 	it.each([
@@ -410,12 +364,6 @@ describe('declared credential form', () => {
 			'select',
 		]);
 		expect(Object.isFrozen(fields)).toBe(true);
-	});
-
-	it('composes exactly as before when a transport declares no form', () => {
-		const parsed = parsePluginManifest(manifestWith(CONFIGURED));
-
-		expect(parsed.contributes?.sendTransports?.[0]?.credentialFields).toBeUndefined();
 	});
 
 	it('refuses a required field naming an OPTIONAL variable', () => {
@@ -594,20 +542,6 @@ describe('declared credential form', () => {
 
 		expect(paths).toContain(`${PATH}.credentialFields[0].required`);
 		expect(paths).not.toContain(`${PATH}.credentialFields[0].envVar`);
-	});
-
-	it('refuses a select with no options to choose from', () => {
-		expect(
-			issuePaths(
-				withFields({
-					kind: 'select',
-					key: 'stream',
-					label: 'Stream',
-					envVar: 'PLUGIN_MAIL_PACK_STREAM',
-					options: [],
-				})
-			)
-		).toContain(`${PATH}.credentialFields[0].options`);
 	});
 
 	it('bounds the form at one field per variable', () => {

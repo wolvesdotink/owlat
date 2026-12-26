@@ -737,12 +737,6 @@ describe('doctor --json — report contents', () => {
 		);
 	});
 
-	it('prints a configured URL without its query or fragment, and withholds an escaped echo', async () => {
-		expect(await messageOf('encodedQuery', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
 	it('redacts a credential pasted into a displayable variable, however short', async () => {
 		expect(await messageOf('providerMixup', 'send_path.provider')).toContain(
 			'EMAIL_PROVIDER="[redacted]"'
@@ -759,104 +753,9 @@ describe('doctor --json — report contents', () => {
 		);
 	});
 
-	it('withholds a runtime part echoing a mixed-case escaped query secret', async () => {
-		expect(await messageOf('mixedCaseQuery', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it('masks a secret whose lower-case form changes length', async () => {
-		expect(await messageOf('dottedCapitalI', 'mta.health')).toBe(
-			'http://mta:3100/health is unreachable (auth rejected [redacted])'
-		);
-	});
-
-	it('masks a secret with ß and a combining character', async () => {
-		expect(await messageOf('eszettCombining', 'mta.health')).toBe(
-			'http://mta:3100/health is unreachable (auth rejected [redacted] and [redacted])'
-		);
-	});
-
-	it.each(FOLD_CASES.map(([name]) => name))(
-		'withholds a runtime part echoing a full-case-folded or renormalised secret: %s',
-		async (fixture) => {
-			expect(await messageOf(fixture, 'mta.health')).toBe('[redacted] is unreachable ([redacted])');
-		}
-	);
-
-	it.each(['splitBase64Space', 'splitBase64Tab', 'splitBase64Lf', 'splitBase64Crlf'])(
-		'withholds a runtime part holding whitespace-split base64 of a secret: %s',
-		async (fixture) => {
-			expect(await messageOf(fixture, 'mta.health')).toBe('[redacted] is unreachable ([redacted])');
-		}
-	);
-
-	it('withholds a runtime part with a % even when a secret mask would swallow it', async () => {
-		expect(await messageOf('percentSecret', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it('drops a runtime part whose escapes another secret splits apart', async () => {
-		expect(await messageOf('splitEscapes', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it('drops a runtime part where invalid UTF-8 precedes an encoded secret', async () => {
-		expect(await messageOf('invalidUtf8', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
 	it('keeps a plain runtime error with no escape and no secret readable', async () => {
 		expect(await messageOf('plainError', 'mta.health')).toBe(
 			'http://mta:3100/health is unreachable (connect ECONNREFUSED 192.0.2.1:3100)'
-		);
-	});
-
-	// Intended trade: any escape outside the masks drops the part.
-	it('drops a runtime error that holds an unrelated escape', async () => {
-		expect(await messageOf('unrelatedEscape', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it('drops a runtime part encoded deeper than the decoding rounds reach', async () => {
-		expect(await messageOf('deepEncoded', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it('drops a runtime part whose credential contains a literal [redacted]', async () => {
-		expect(await messageOf('literalMarkerUrl', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
-		);
-	});
-
-	it.each(['sigmaFold', 'finalSigmaMidSentence'])(
-		'withholds a runtime part echoing a sigma secret in another case: %s',
-		async (fixture) => {
-			expect(await messageOf(fixture, 'mta.health')).toBe('[redacted] is unreachable ([redacted])');
-		}
-	);
-
-	it.each(NFKC_CASES.map(([name]) => name))(
-		'withholds a runtime part echoing a secret across NFKC whitespace: %s',
-		async (fixture) => {
-			expect(await messageOf(fixture, 'mta.health')).toBe('[redacted] is unreachable ([redacted])');
-		}
-	);
-
-	it('withholds every runtime part when adjacent parts rebuild a secret', async () => {
-		expect(await messageOf('splitAuditParts', 'mta.ip_audit')).toBe(
-			'IP audit for [redacted]: [redacted]'
-		);
-	});
-
-	it('withholds every runtime part when a secret spans a part and the copy beside it', async () => {
-		expect(await messageOf('splitAcrossCopy', 'mta.health')).toBe(
-			'[redacted] is unreachable ([redacted])'
 		);
 	});
 

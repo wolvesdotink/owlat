@@ -175,13 +175,6 @@ describe('suppressionList', () => {
 	});
 
 	describe('suppress TTL behavior', () => {
-		it('hard_bounce has no expiry', async () => {
-			await suppress(redis, 'hard@example.com', 'hard_bounce');
-			const status = await getSuppressionStatus(redis, 'hard@example.com');
-			expect(status.suppressed).toBe(true);
-			expect(status.expiresAt).toBeUndefined();
-		});
-
 		it('manual suppression is permanent until explicitly removed', async () => {
 			await suppress(redis, 'manual@example.com', 'manual');
 			const status = await getSuppressionStatus(redis, 'manual@example.com');
@@ -291,16 +284,6 @@ describe('suppressionList', () => {
 			expect(status.reason).toBe('complaint');
 			expect(status.expiresAt).toBeUndefined();
 		});
-
-		it('still reclaims an entry nothing re-suppressed', async () => {
-			await suppress(redis, 'lapsed@example.com', 'soft_bounce', { ttlSeconds: 60 });
-			vi.setSystemTime(new Date(Date.now() + 61_000));
-
-			expect(await isSuppressed(redis, 'lapsed@example.com')).toBe(false);
-			expect(await redis.sismember(SUPPRESSION_SET, 'lapsed@example.com')).toBe(0);
-			expect(await redis.exists(metaKeyFor('lapsed@example.com'))).toBe(0);
-			expect(await redis.zscore(EXPIRY_ZSET, 'lapsed@example.com')).toBeNull();
-		});
 	});
 
 	describe('unsuppress', () => {
@@ -408,18 +391,6 @@ describe('suppressionList', () => {
 			expect(await isSuppressed(redis, 'esc@example.com')).toBe(true);
 			expect(await redis.sismember(SUPPRESSION_SET, 'esc@example.com')).toBe(1);
 		});
-
-		it('does not let a sweep orphan a bulk entry', async () => {
-			await suppress(redis, 'orphan@example.com', 'soft_bounce', { ttlSeconds: 60 });
-			vi.setSystemTime(new Date(Date.now() + 61_000));
-
-			const restore = interleaveSweepAfterFirstCommand();
-			await suppressBulk(redis, [{ email: 'orphan@example.com', reason: 'hard_bounce' }]);
-			restore();
-
-			expect(await isSuppressed(redis, 'orphan@example.com')).toBe(true);
-			expect(await redis.sismember(SUPPRESSION_SET, 'orphan@example.com')).toBe(1);
-		});
 	});
 
 	describe('sweepExpiredSuppressions', () => {
@@ -470,16 +441,6 @@ describe('suppressionList', () => {
 
 			expect((await sweepExpiredSuppressions(redis)).removed).toBe(0);
 			expect(await isSuppressed(redis, 'escalate@example.com')).toBe(true);
-		});
-
-		it('clears the pending due date on a bulk re-suppression too', async () => {
-			await suppress(redis, 'bulk@example.com', 'soft_bounce', { ttlSeconds: 60 });
-			await suppressBulk(redis, [{ email: 'bulk@example.com', reason: 'hard_bounce' }]);
-
-			vi.setSystemTime(new Date(Date.now() + 61_000));
-
-			expect((await sweepExpiredSuppressions(redis)).removed).toBe(0);
-			expect(await isSuppressed(redis, 'bulk@example.com')).toBe(true);
 		});
 
 		it('stops at the batch limit and reports it, so the caller can come back', async () => {

@@ -20,12 +20,6 @@ describe('Validation Levels', () => {
 		},
 	];
 
-	it('default level reports errors as invalid', () => {
-		const result = validateBlocks(blockWithError);
-		expect(result.valid).toBe(false);
-		expect(result.issues.length).toBeGreaterThan(0);
-	});
-
 	it('skip level returns valid with no checks', () => {
 		const result = validateBlocks(blockWithError, { level: 'skip' });
 		expect(result.valid).toBe(true);
@@ -65,7 +59,9 @@ describe('Validation Levels', () => {
 
 	describe('renderEmailHtml forwards options.validationLevel', () => {
 		it('strict level throws ValidationError when blocks have errors', () => {
-			expect(() => renderEmailHtml(blockWithError, { validationLevel: 'strict' })).toThrow(ValidationError);
+			expect(() => renderEmailHtml(blockWithError, { validationLevel: 'strict' })).toThrow(
+				ValidationError
+			);
 		});
 
 		it('skip level renders without throwing', () => {

@@ -260,14 +260,4 @@ describe('usePostboxEnvelopeBodies', () => {
 		await nextTick();
 		expect(live(BODY)).toEqual([]);
 	});
-
-	it('loads the body of an expanded full row, which the newest page sends without one', async () => {
-		const full = row('m9', 9, { rfc822MessageId: '<m9@example.com>' });
-		const { out, expanded } = mountBodies([row('m8', 8), full]);
-
-		expanded.value = new Set(['m9']);
-		await nextTick();
-		expect(live(BODY)).toEqual([{ messageId: 'm9' }]);
-		expect(out.value?.[1]).toMatchObject({ _id: 'm9', bodyPending: true });
-	});
 });

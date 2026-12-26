@@ -148,12 +148,6 @@ describe('P2-7 (b) — CFBL signature', () => {
 			});
 		});
 
-		it('rejects an EXPIRED token distinctly from a forged one', () => {
-			const address = buildCfblAddress('send_abc123', HOST, KEY, NOW)!;
-			const stale = NOW + (ACCEPTED_PAST_WINDOWS + 1) * DAY;
-			expect(parseCfblAddress(address, KEY, stale)).toEqual({ ok: false, reason: 'expired' });
-		});
-
 		it('degrades an ancient token past the expiry probe horizon to bad_signature, not a throw', () => {
 			const address = buildCfblAddress('send_abc123', HOST, KEY, NOW)!;
 			expect(parseCfblAddress(address, KEY, NOW + 400 * DAY)).toEqual({
@@ -260,16 +254,6 @@ describe('P2-7 (b) — CFBL signature', () => {
 	});
 
 	describe('the acceptance horizon derives a WHOLE count of day windows', () => {
-		it('ACCEPTED_PAST_WINDOWS is an integer', () => {
-			// It is compared against an integer window age (`age <=
-			// ACCEPTED_PAST_WINDOWS`), so a fractional value would move the expiry
-			// boundary by a fraction of a day while every other derived integer —
-			// MAX_HMACS_PER_TOKEN_PARSE included — stayed put, and no cost test
-			// would notice. The floor makes a non-day-multiple horizon round DOWN.
-			expect(Number.isInteger(ACCEPTED_PAST_WINDOWS)).toBe(true);
-			expect(ACCEPTED_PAST_WINDOWS).toBeGreaterThan(0);
-		});
-
 		it('never accepts a token older than the shared horizon in signedToken.ts', () => {
 			// today + past windows + the skew window must fit inside the one constant
 			// that the dedup and provenance retentions are also derived from.

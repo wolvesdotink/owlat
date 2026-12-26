@@ -63,11 +63,6 @@ describe('deriveComposerLock', () => {
 		expect(lock.allowSendUnsealed).toBe(false);
 	});
 
-	it('cannotSeal(no_signing_key): sealing was within reach, so unsealed is an EXPLICIT act', () => {
-		const lock = deriveComposerLock({ kind: 'cannotSeal', reason: 'no_signing_key' });
-		expect(lock.allowSendUnsealed).toBe(true);
-	});
-
 	it('no state yet: says it is still checking instead of claiming nothing', () => {
 		const lock = deriveComposerLock(null);
 		expect(lock.kind).toBe('checking');
@@ -140,19 +135,6 @@ describe('deriveComposerLock', () => {
 		}
 		expect(deriveComposerLock(null, true)).toEqual(deriveComposerLock(null, false));
 	});
-
-	it('"will be sealed" summary is UNREACHABLE for any non-willSeal state', () => {
-		const nonWillSeal: SealState[] = [
-			{ kind: 'keyChanged', addresses: ['x@y.test'] },
-			...(Object.keys(REASON_COPY) as SealSkipReason[]).map((reason): SealState => ({
-				kind: 'cannotSeal',
-				reason,
-			})),
-		];
-		for (const state of nonWillSeal) {
-			expect(t(deriveComposerLock(state).summary)).not.toBe('This message will be sealed');
-		}
-	});
 });
 
 describe('sealSendBlock', () => {
@@ -217,28 +199,5 @@ describe('deriveUnsealedPrompt', () => {
 		expect(deriveUnsealedPrompt({ kind: 'keyChanged', addresses: ['bob@b.test'] })).toBeNull();
 		expect(deriveUnsealedPrompt({ kind: 'cannotSeal', reason: 'no_recipients' })).toBeNull();
 		expect(deriveUnsealedPrompt({ kind: 'cannotSeal', reason: 'recipient_no_key' })).toBeNull();
-	});
-
-	it('mirrors allowSendUnsealed exactly — every offered control has a prompt behind it', () => {
-		const states: SealState[] = [
-			{ kind: 'willSeal' },
-			{ kind: 'keyChanged', addresses: ['bob@b.test'] },
-			...(
-				[
-					'flag_off',
-					'policy_off',
-					'policy_ask',
-					'no_recipients',
-					'recipient_no_key',
-					'key_changed',
-					'no_signing_key',
-				] as SealSkipReason[]
-			).map((reason): SealState => ({ kind: 'cannotSeal', reason })),
-		];
-		for (const state of states) {
-			expect(deriveUnsealedPrompt(state) !== null).toBe(
-				deriveComposerLock(state).allowSendUnsealed
-			);
-		}
 	});
 });

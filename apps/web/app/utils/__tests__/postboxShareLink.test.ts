@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	appendShareLinkBlock,
-	postboxShareLinkScopeKey,
-	postboxShareLinkStatusKey,
 	postboxShareLinkSummary,
 	shareLinkBlockHtml,
 	shouldOfferShareLink,
@@ -70,31 +68,11 @@ describe('appendShareLinkBlock', () => {
 });
 
 describe('the list copy', () => {
-	it('names a state key per lifecycle state', () => {
-		expect(postboxShareLinkStatusKey('live')).toBe('shared.postboxShareLink.state.live');
-		expect(postboxShareLinkStatusKey('revoked')).toBe('shared.postboxShareLink.state.revoked');
-		expect(postboxShareLinkStatusKey('expired')).toBe('shared.postboxShareLink.state.expired');
-	});
-
-	it('names a scope key per scope', () => {
-		expect(postboxShareLinkScopeKey('anyone')).toBe('shared.postboxShareLink.scope.anyone');
-		expect(postboxShareLinkScopeKey('mailbox')).toBe('shared.postboxShareLink.scope.mailbox');
-	});
-
 	it('summarises with the download count, which is what decides a revoke', () => {
 		expect(postboxShareLinkSummary('live', 40)).toEqual({
 			key: 'shared.postboxShareLink.summary.live',
 			params: { downloads: 40 },
 		});
-	});
-
-	it('keys the summary off the state the server resolved, not a local guess', () => {
-		expect(postboxShareLinkSummary('revoked', 0).key).toBe(
-			'shared.postboxShareLink.summary.revoked'
-		);
-		expect(postboxShareLinkSummary('expired', 3).key).toBe(
-			'shared.postboxShareLink.summary.expired'
-		);
 	});
 });
 

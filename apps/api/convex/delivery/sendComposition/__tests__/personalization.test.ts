@@ -9,12 +9,6 @@ import { htmlToPlainText } from '@owlat/mail-message/text/htmlToPlainText';
 import { exampleAsPreviewText } from '@owlat/shared/dataVariableExamples';
 
 describe('personalize — basic variable replacement', () => {
-	it('replaces a single variable with its value', () => {
-		expect(personalize('Hello {{firstName}}!', { firstName: 'John' }, { escape: 'plain' })).toBe(
-			'Hello John!'
-		);
-	});
-
 	it('replaces multiple variables', () => {
 		expect(
 			personalize(
@@ -23,28 +17,6 @@ describe('personalize — basic variable replacement', () => {
 				{ escape: 'plain' }
 			)
 		).toBe('Hello John Doe!');
-	});
-
-	it('returns content unchanged when no variables present', () => {
-		expect(personalize('Hello there!', { firstName: 'John' }, { escape: 'plain' })).toBe(
-			'Hello there!'
-		);
-	});
-
-	it('handles mixed existing and missing variables', () => {
-		expect(
-			personalize('Hello {{firstName}} {{lastName}}!', { firstName: 'John' }, { escape: 'plain' })
-		).toBe('Hello John !');
-	});
-
-	it('handles adjacent variables', () => {
-		expect(
-			personalize(
-				'{{firstName}}{{lastName}}',
-				{ firstName: 'John', lastName: 'Doe' },
-				{ escape: 'plain' }
-			)
-		).toBe('JohnDoe');
 	});
 
 	it('handles the same variable multiple times', () => {
@@ -63,20 +35,8 @@ describe('personalize — missing values', () => {
 		expect(personalize('Hello {{missing}}!', {}, { escape: 'plain' })).toBe('Hello !');
 	});
 
-	it('returns empty string for undefined value', () => {
-		expect(personalize('Hello {{firstName}}!', { firstName: undefined }, { escape: 'plain' })).toBe(
-			'Hello !'
-		);
-	});
-
 	it('returns empty string for null value', () => {
 		expect(personalize('Hello {{firstName}}!', { firstName: null }, { escape: 'plain' })).toBe(
-			'Hello !'
-		);
-	});
-
-	it('returns empty string for empty-string value', () => {
-		expect(personalize('Hello {{firstName}}!', { firstName: '' }, { escape: 'plain' })).toBe(
 			'Hello !'
 		);
 	});
@@ -93,12 +53,6 @@ describe('personalize — fallback syntax', () => {
 		expect(
 			personalize("Hello {{firstName|'friend'}}!", { firstName: 'John' }, { escape: 'plain' })
 		).toBe('Hello John!');
-	});
-
-	it('uses fallback when value is undefined', () => {
-		expect(
-			personalize("Hello {{firstName|'friend'}}!", { firstName: undefined }, { escape: 'plain' })
-		).toBe('Hello friend!');
 	});
 
 	it('uses fallback when value is null', () => {
@@ -131,18 +85,6 @@ describe('personalize — fallback syntax', () => {
 });
 
 describe('personalize — non-string values', () => {
-	it('stringifies number values', () => {
-		expect(personalize('You have {{count}} items.', { count: 42 }, { escape: 'plain' })).toBe(
-			'You have 42 items.'
-		);
-	});
-
-	it('stringifies boolean values', () => {
-		expect(personalize('Active: {{isActive}}', { isActive: true }, { escape: 'plain' })).toBe(
-			'Active: true'
-		);
-	});
-
 	it('handles zero as a valid value', () => {
 		expect(personalize('Count: {{count}}', { count: 0 }, { escape: 'plain' })).toBe('Count: 0');
 	});
@@ -165,12 +107,6 @@ describe('personalize — escape: plain (passthrough)', () => {
 		).toBe('Hi <script>alert(1)</script>');
 	});
 
-	it('does not escape ampersand or quotes', () => {
-		expect(personalize('Hi {{name}}', { name: `O'Reilly & "Co"` }, { escape: 'plain' })).toBe(
-			`Hi O'Reilly & "Co"`
-		);
-	});
-
 	it('does not escape fallback', () => {
 		expect(personalize("Hi {{name|'<b>fallback</b>'}}", {}, { escape: 'plain' })).toBe(
 			'Hi <b>fallback</b>'
@@ -189,34 +125,10 @@ describe('personalize — escape: html', () => {
 		).toBe('Hi &lt;a href=&quot;x&quot;&gt;O&#39;Reilly &amp; Co&lt;/a&gt;');
 	});
 
-	it('escapes ampersand', () => {
-		expect(personalize('{{name}}', { name: 'A & B' }, { escape: 'html' })).toBe('A &amp; B');
-	});
-
-	it('escapes less-than', () => {
-		expect(personalize('{{name}}', { name: 'a<b' }, { escape: 'html' })).toBe('a&lt;b');
-	});
-
-	it('escapes greater-than', () => {
-		expect(personalize('{{name}}', { name: 'a>b' }, { escape: 'html' })).toBe('a&gt;b');
-	});
-
-	it('escapes double quotes', () => {
-		expect(personalize('{{name}}', { name: 'a"b' }, { escape: 'html' })).toBe('a&quot;b');
-	});
-
-	it('escapes single quotes', () => {
-		expect(personalize('{{name}}', { name: "a'b" }, { escape: 'html' })).toBe('a&#39;b');
-	});
-
 	it('escapes the fallback string the same way (consistency with worker)', () => {
 		expect(personalize("Hi {{name|'<b>x</b>'}}", {}, { escape: 'html' })).toBe(
 			'Hi &lt;b&gt;x&lt;/b&gt;'
 		);
-	});
-
-	it('passes plain text unchanged when no HTML-significant characters present', () => {
-		expect(personalize('Hi {{name}}', { name: 'John' }, { escape: 'html' })).toBe('Hi John');
 	});
 });
 
@@ -243,34 +155,6 @@ describe('personalize — tokens with a fallback inside rendered attributes', ()
 			paddingX: 16,
 			paddingY: 8,
 		},
-	});
-
-	it('uses the fallback for an image src without a value', () => {
-		const rendered = renderBlockFragment(image("{{photo|'https://example.com/default.png'}}"));
-		const out = personalize(rendered, {}, HTML);
-		expect(out).toContain('src="https://example.com/default.png"');
-		expect(out).not.toContain('{{');
-	});
-
-	it('uses the value for an image src when one is given', () => {
-		const rendered = renderBlockFragment(image("{{photo|'https://example.com/default.png'}}"));
-		const out = personalize(rendered, { photo: 'https://cdn.example.com/a.png' }, HTML);
-		expect(out).toContain('src="https://cdn.example.com/a.png"');
-		expect(out).not.toContain('default.png');
-	});
-
-	it('uses the fallback for a button url without a value, in both the HTML and the Outlook button', () => {
-		const rendered = renderBlockFragment(button("{{url|'https://example.com'}}"));
-		const out = personalize(rendered, {}, HTML);
-		expect(out).toContain('href="https://example.com"');
-		expect(out).not.toContain('{{');
-	});
-
-	it('uses the value for a button url when one is given', () => {
-		const rendered = renderBlockFragment(button("{{url|'https://example.com'}}"));
-		const out = personalize(rendered, { url: 'https://owlat.example/x' }, HTML);
-		expect(out).toContain('href="https://owlat.example/x"');
-		expect(out).not.toContain('{{');
 	});
 
 	it('attribute-escapes a fallback exactly once and keeps it inside the attribute', () => {

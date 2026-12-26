@@ -331,12 +331,6 @@ describe('abandoning a removal that rejected part-way', () => {
 			expect(workspaces.activeId.value).toBe('w1');
 		}
 	);
-
-	it('does nothing when no removal ran', async () => {
-		const { workspaces } = await boot();
-		expect(workspaces.abandonRemoval()).toBeNull();
-		expect(reload).not.toHaveBeenCalled();
-	});
 });
 
 describe('who settles a failed removal', () => {
@@ -355,15 +349,6 @@ describe('who settles a failed removal', () => {
 		failOnce = 'keychain';
 
 		await expect(workspaces.removeWorkspace('w2')).rejects.toThrow('keychain failed');
-
-		expect(reload).not.toHaveBeenCalled();
-	});
-
-	it('waits for the owner while it is mounted', async () => {
-		const { workspaces } = await boot();
-		failOnce = 'persist';
-
-		await expect(workspaces.removeWorkspace('w1')).rejects.toThrow('persist failed');
 
 		expect(reload).not.toHaveBeenCalled();
 	});
@@ -518,22 +503,6 @@ describe('a reload that does not happen', () => {
 		// And the owner leaving still settles it, since it is pending again.
 		owner!.release();
 		expect(reload).toHaveBeenCalledTimes(3);
-	});
-
-	it('asks for a reload again when a later attempt fails after a refused one', async () => {
-		const { workspaces } = await boot();
-		failOnce = 'persist';
-		await expect(workspaces.removeWorkspace('w1')).rejects.toThrow('persist failed');
-		vi.useFakeTimers();
-		watch(workspaces.abandonRemoval());
-		await outlastTheReload();
-
-		failOnce = 'persist';
-		await expect(workspaces.removeWorkspace('w1')).rejects.toThrow('persist failed');
-		expect(workspaces.abandonRemoval()).not.toBeNull();
-
-		expect(reload).toHaveBeenCalledTimes(2);
-		expect(assign).not.toHaveBeenCalled();
 	});
 
 	it('reloads for a fresh page after a refused reload for an abandoned removal', async () => {

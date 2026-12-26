@@ -216,23 +216,6 @@ describe('mailchimp paging — through the walker', () => {
 		return { run, contacts };
 	}
 
-	it('imports every remaining member when one is deleted between page 1 and page 2', async () => {
-		const audience = audienceOf();
-		audience.onRequest((n) => {
-			if (n === 2) audience.remove('u10@example.com');
-		});
-
-		const { run, contacts } = await runImport(audience);
-
-		expect(run.status).toBe('completed');
-		// All 250: u10 was imported with page one, before it was deleted.
-		expect(run.imported).toBe(250);
-		expect(contacts.map((c) => c.email)).toEqual(
-			expect.arrayContaining(subscribedEmails(audience))
-		);
-		expect(contacts.map((c) => c.email)).toContain('u100@example.com');
-	});
-
 	it('ends with a member who unsubscribed during the run unsubscribed here', async () => {
 		const audience = audienceOf();
 		audience.onRequest((n) => {

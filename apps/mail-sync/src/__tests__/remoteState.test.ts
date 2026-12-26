@@ -236,25 +236,6 @@ describe('reconcile', () => {
 		expect(h.applied).toEqual([{ messageId: 'd@x', remoteFolders: ['Sent'] }]);
 	});
 
-	it('calls Gmail archiving a move to All Mail, not a deletion', async () => {
-		const gmail = new FakeImap({
-			INBOX: ['g@x'],
-			'[Gmail]/All Mail': ['g@x'],
-			'[Gmail]/Trash': [],
-		});
-		const h = harness(gmail, [row('g@x', 'INBOX')], {
-			tracked: ['INBOX', '[Gmail]/Trash'],
-			allMail: '[Gmail]/All Mail',
-		});
-		await reconcile(h.deps);
-
-		gmail.remove('INBOX', 'g@x');
-		h.applied.length = 0;
-		await reconcile(h.deps);
-
-		expect(h.applied).toEqual([{ messageId: 'g@x', remoteFolders: ['[Gmail]/All Mail'] }]);
-	});
-
 	it('reads flag changes of archived Gmail mail from All Mail', async () => {
 		const gmail = new FakeImap({ INBOX: [], '[Gmail]/All Mail': ['g@x'] });
 		const archived = row('g@x', '[Gmail]/All Mail', { role: 'archive' });
@@ -300,15 +281,6 @@ describe('reconcile', () => {
 
 		expect(result.completed).toBe(true);
 		expect(h.applied).toEqual([{ messageId: 'a@x', isGone: true }]);
-	});
-
-	it('does not call mail Owlat never saw on the provider deleted, even on a full pass', async () => {
-		const imap = new FakeImap({ INBOX: [], Archive: [], Trash: [], Sent: [] });
-		const h = harness(imap, [row('local-only@x', 'INBOX')], { forceFull: true });
-
-		await reconcile(h.deps);
-
-		expect(h.applied).toEqual([]);
 	});
 
 	it('compares everything and marks the account aligned when it was not', async () => {

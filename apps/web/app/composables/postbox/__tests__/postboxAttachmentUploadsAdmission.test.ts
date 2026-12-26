@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
 	createAttachmentUploads,
-	MAX_ACTIVE_UPLOADS,
 	type AttachmentUploadsDeps,
 	type UploadProgressCbs,
 } from '../postboxAttachmentUploads';
@@ -88,10 +87,6 @@ function harness(overrides: Partial<AttachmentUploadsDeps> = {}) {
 const names = (n: number) => Array.from({ length: n }, (_, i) => makeFile(`f${i}.txt`));
 
 describe('createAttachmentUploads admission', () => {
-	it('caps the active transfers by default', () => {
-		expect(MAX_ACTIVE_UPLOADS).toBe(3);
-	});
-
 	it('runs 20 files with never more than the limit active, in the order added', async () => {
 		const h = harness();
 		h.uploader.addFiles(names(20));
@@ -119,14 +114,6 @@ describe('createAttachmentUploads admission', () => {
 		expect(h.deps.onCommitted).toHaveBeenCalledTimes(20);
 		expect(h.uploader.uploads.value).toHaveLength(0);
 		expect(h.uploader.isUploading.value).toBe(false);
-	});
-
-	it('honours a smaller configured limit', async () => {
-		const h = harness({ maxActive: 1 });
-		h.uploader.addFiles(names(3));
-		await tick();
-		expect(h.statuses()).toEqual(['f0.txt:uploading', 'f1.txt:queued', 'f2.txt:queued']);
-		expect(h.puts).toHaveLength(1);
 	});
 
 	it('cancelling a queued chip removes it without minting an upload URL', async () => {

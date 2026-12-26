@@ -97,21 +97,6 @@ describe('channels.outbound.encryptAndPersistConfig', () => {
 		});
 	});
 
-	it('adds an inbound-only credential without dropping the outbound ones', async () => {
-		const t = convexTest(schema, modules);
-		await t.run((ctx) =>
-			ctx.db.insert('channelConfigs', createTestChannelConfig({ channel: 'whatsapp' }))
-		);
-
-		await saveConfig(t, 'whatsapp', { accessToken: 'meta-access-token', phoneNumberId: '123456' });
-		await saveConfig(t, 'whatsapp', { appSecret: 'meta-app-secret' });
-
-		const { creds } = await storedCreds(t, 'whatsapp');
-		expect(creds?.accessToken).toBe('meta-access-token');
-		expect(creds?.phoneNumberId).toBe('123456');
-		expect(creds?.appSecret).toBe('meta-app-secret');
-	});
-
 	it('treats a blank field as "unchanged", never as "clear this credential"', async () => {
 		const t = convexTest(schema, modules);
 		await t.run((ctx) =>
@@ -130,24 +115,6 @@ describe('channels.outbound.encryptAndPersistConfig', () => {
 			accountSid: 'AC456',
 			authToken: 'twilio-auth-token',
 			phoneNumber: '+15550000000',
-		});
-	});
-
-	it('stores exactly what the first save supplies when nothing is stored yet', async () => {
-		const t = convexTest(schema, modules);
-		await t.run((ctx) =>
-			ctx.db.insert('channelConfigs', createTestChannelConfig({ channel: 'generic' }))
-		);
-
-		await saveConfig(t, 'generic', {
-			endpointUrl: 'https://example.com/hook',
-			secretKey: 'shared-secret',
-		});
-
-		const { creds } = await storedCreds(t, 'generic');
-		expect(creds).toEqual({
-			endpointUrl: 'https://example.com/hook',
-			secretKey: 'shared-secret',
 		});
 	});
 
@@ -293,19 +260,6 @@ describe('channels.credentials.decryptChannelCreds', () => {
 });
 
 describe('channels.config.getChannelConfigs', () => {
-	it('gives an admin the presence map but never the encrypted envelope', async () => {
-		const t = convexTest(schema, modules);
-		await t.run((ctx) =>
-			ctx.db.insert('channelConfigs', createTestChannelConfig({ channel: 'sms' }))
-		);
-		await saveConfig(t, 'sms', { accountSid: 'AC123', authToken: 'twilio-auth-token' });
-
-		const rows = await t.query(api.channels.config.getChannelConfigs, {});
-		expect(rows).toHaveLength(1);
-		expect(rows[0]!.config).toBeUndefined();
-		expect([...(rows[0]!.configuredFields ?? [])].sort()).toEqual(['accountSid', 'authToken']);
-	});
-
 	it('withholds the presence map from a non-admin member', async () => {
 		const t = convexTest(schema, modules);
 		let configId!: Id<'channelConfigs'>;

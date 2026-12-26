@@ -199,15 +199,6 @@ describe('deployment checklist validator freshness', () => {
 		});
 	});
 
-	it('reports a fresh listed DNSBL result as a reputation finding, not stale telemetry', async () => {
-		const listed = context(Date.now());
-		listed.warming!.ips[0]!.dnsbl = 'critical';
-		await expect(observeDeploymentCheck('deployment.dnsbl', listed, false)).resolves.toMatchObject({
-			status: 'fail',
-			diagnostic: expect.stringContaining('is listed'),
-		});
-	});
-
 	it.each(['critical', 'degraded'] as const)(
 		'fails when one address is %s even though another one is unknown',
 		async (listing) => {

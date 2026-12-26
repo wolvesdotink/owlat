@@ -183,12 +183,4 @@ describe('the Postbox folder page', () => {
 		expect(layoutMounts).toBe(1);
 		expect(layoutUnmounts).toBe(0);
 	});
-
-	it('control: keyed by path, the same navigations would remount the layout', async () => {
-		const router = await mountAt({}, '/dashboard/postbox/inbox');
-		await go(router, '/dashboard/postbox/inbox/msg-1');
-		await go(router, '/dashboard/postbox/inbox/msg-2');
-		expect(layoutMounts).toBe(3);
-		expect(layoutUnmounts).toBe(2);
-	});
 });

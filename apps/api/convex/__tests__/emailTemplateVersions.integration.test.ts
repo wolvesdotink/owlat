@@ -278,20 +278,6 @@ describe('version capture on autosave', () => {
 		expect(await versionRows(t, templateId)).toEqual([]);
 		expect(await audits(t)).toEqual([]);
 	});
-
-	it('leaves a save without the flag as its own row', async () => {
-		vi.useFakeTimers({ now: Date.UTC(2026, 9, 24, 10, 0, 0), toFake: ['Date'] });
-		const t = convexTest(schema, modules);
-		const templateId = await seedTemplate(t);
-
-		await t.mutation(api.emailTemplates.emails.update, { templateId, content: CONTENT_B });
-		await t.mutation(api.emailTemplates.emails.update, { templateId, content: CONTENT_C });
-
-		expect((await versionRows(t, templateId)).map((r) => r.content)).toEqual([
-			CONTENT_B,
-			CONTENT_C,
-		]);
-	});
 });
 
 describe('version capture on publish and send', () => {
@@ -531,6 +517,21 @@ describe('latest send', () => {
 		expect(latest?.unchanged).toBe(true);
 		const rows = await versionRows(t, templateId);
 		expect(rows.filter((row) => row.trigger === 'send')).toHaveLength(2);
+	});
+
+	it('keeps a new send snapshot when only the light-only choice changed', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		await send(t, templateId);
+		await t.run(async (ctx) => ctx.db.patch(templateId, { isLightOnly: true }));
+		const latest = () => t.query(api.emailTemplates.versions.latestSend, { templateId });
+		expect((await latest())?.unchanged).toBe(false);
+		await send(t, templateId);
+		expect((await latest())?.unchanged).toBe(true);
+		const snapshot = await t.query(api.emailTemplates.versions.get, {
+			versionId: (await latest())!.version._id,
+		});
+		expect(snapshot.isLightOnly).toBe(true);
 	});
 
 	it('is null once retention evicted the send snapshot', async () => {

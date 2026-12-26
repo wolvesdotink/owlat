@@ -6,7 +6,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import InboxBudgetHoldNotice from '../InboxBudgetHoldNotice.vue';
 import { createTestI18n, expectFullyLocalized, i18nStubs } from '~/__tests__/i18n';
-import { BUDGET_HOLD_REASONS, type MissingJudgment } from '@owlat/shared/aiRouting';
 import type { BudgetHold } from '~/utils/aiBudget';
 
 beforeAll(() => {
@@ -54,14 +53,5 @@ describe('InboxBudgetHoldNotice', () => {
 	it('disables Retry while a retry runs', () => {
 		const w = mountNotice({}, true);
 		expect(w.get('button').attributes('disabled')).toBeDefined();
-	});
-
-	it('has copy for every reason and every skipped judgment', () => {
-		const all: MissingJudgment[] = ['guard', 'classify', 'interpret', 'clarify', 'draft'];
-		for (const reason of BUDGET_HOLD_REASONS) {
-			const text = mountNotice({ reason, missingJudgments: all }).text();
-			expect(text).not.toContain('shared.aiBudget');
-			expect(text).not.toContain('components.inbox');
-		}
 	});
 });

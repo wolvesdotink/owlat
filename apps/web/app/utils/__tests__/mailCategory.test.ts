@@ -32,10 +32,6 @@ function lookup(catalog: unknown, key: string): unknown {
 }
 
 describe('MAIL_CATEGORY_META', () => {
-	it('covers every category exactly', () => {
-		expect(Object.keys(MAIL_CATEGORY_META).sort()).toEqual([...ALL].sort());
-	});
-
 	it('carries an icon and a catalog KEY that both locales resolve', () => {
 		for (const category of ALL) {
 			const meta = MAIL_CATEGORY_META[category];

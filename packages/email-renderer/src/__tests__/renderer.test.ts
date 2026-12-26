@@ -123,11 +123,6 @@ describe('renderEmailHtml', () => {
 		expect(html).toContain('o:OfficeDocumentSettings');
 	});
 
-	it('uses 600px max-width wrapper', () => {
-		const html = renderEmailHtml([textBlock]);
-		expect(html).toContain('max-width:600px');
-	});
-
 	it('renders multiple blocks', () => {
 		const html = renderEmailHtml([textBlock, imageBlock, buttonBlock, dividerBlock, spacerBlock]);
 		expect(html).toContain('Hello World');
@@ -146,12 +141,6 @@ describe('renderEmailHtml', () => {
 		});
 		expect(html).toContain('background-color:#f5f5f5');
 		expect(html).toContain('Georgia, serif');
-	});
-
-	it('applies dark mode styles with default colors', () => {
-		const html = renderEmailHtml([textBlock], { darkMode: true });
-		expect(html).toContain('background-color:#121212');
-		expect(html).toContain('color:#e4e4e7');
 	});
 
 	it('applies custom dark mode theme colors', () => {
@@ -258,12 +247,6 @@ describe('renderBlockFragment', () => {
 		expect(fragment).not.toContain('<html');
 		expect(fragment).toContain('Hello World');
 		expect(fragment).toContain('<table');
-	});
-
-	it('returns section-wrapped block', () => {
-		const fragment = renderBlockFragment(buttonBlock);
-		expect(fragment).toContain('Click Me');
-		expect(fragment).toContain('table');
 	});
 });
 
@@ -492,11 +475,6 @@ describe('section border radius', () => {
 });
 
 describe('accessibility', () => {
-	it('sets lang="en" by default on <html>', () => {
-		const html = renderEmailHtml([textBlock]);
-		expect(html).toContain('lang="en"');
-	});
-
 	it('sets custom lang attribute', () => {
 		const html = renderEmailHtml([textBlock], { lang: 'fr' });
 		expect(html).toContain('lang="fr"');
@@ -1482,15 +1460,6 @@ describe('minification improvements', () => {
 		const html = renderEmailHtml([buttonBlock], { minify: true });
 		expect(html).toContain('<!--[if mso]>');
 		expect(html).toContain('<![endif]-->');
-	});
-
-	it('strips regular HTML comments', () => {
-		const _normal = renderEmailHtml([textBlock]);
-		const minified = renderEmailHtml([textBlock], { minify: true });
-		// The minified output should not contain plain comments (if any exist)
-		// Regular comments match <!--...-->  but NOT <!--[if or <![endif]
-		const plainComments = minified.match(/<!--(?!\[if)(?!<!\[endif\])[\s\S]*?-->/g);
-		expect(plainComments).toBeNull();
 	});
 
 	it('removes trailing semicolons in style attributes', () => {

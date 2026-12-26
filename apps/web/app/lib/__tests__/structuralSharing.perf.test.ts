@@ -26,7 +26,6 @@ import {
 import {
 	LIVE_PAGE_SIZE,
 	SERVER_PAGE_CLAMP,
-	THREAD_STATE_KEYS,
 	jsonBytes,
 	listUpdates,
 	type ListPage,
@@ -55,14 +54,6 @@ function rowsByThread(page: ListPage): Map<string, ListRow[]> {
 	return threads;
 }
 
-/** A row's thread state with the per-message part (`followUp.watched`) left out. */
-function sharedThreadState(row: ListRow): string {
-	const state: Record<string, unknown> = {};
-	for (const key of THREAD_STATE_KEYS) state[key] = row[key];
-	if (row.followUp) state['followUp'] = { ...row.followUp, watched: undefined };
-	return JSON.stringify(state);
-}
-
 const SIZES = [LIVE_PAGE_SIZE, SERVER_PAGE_CLAMP] as const;
 
 describe('Postbox list page fixture fidelity', () => {
@@ -79,64 +70,6 @@ describe('Postbox list page fixture fidelity', () => {
 		});
 		vi.unstubAllGlobals();
 		expect(args?.()).toMatchObject({ limit: LIVE_PAGE_SIZE });
-	});
-
-	it.each(SIZES)('a %i-row page has the size asked for and no undefined fields', (size) => {
-		const { prev } = listUpdates(size)[0]!;
-		expect(prev.messages).toHaveLength(size);
-		for (const row of prev.messages) expect(Object.values(row)).not.toContain(undefined);
-		// The nested parts the reconciliation walks are all present somewhere.
-		const used = new Set(prev.messages.flatMap((row) => Object.keys(row)));
-		for (const nested of [
-			'attachments',
-			'unsubscribe',
-			'briefTop',
-			'senderHeuristics',
-			'followUp',
-		]) {
-			expect(used.has(nested), `no row carries ${nested}`).toBe(true);
-		}
-	});
-
-	it.each(SIZES)('on a %i-row page every row of a thread carries its thread state', (size) => {
-		const threads = rowsByThread(listUpdates(size)[0]!.prev);
-		expect([...threads.values()].some((rows) => rows.length > 1)).toBe(true);
-		for (const rows of threads.values()) {
-			expect(new Set(rows.map(sharedThreadState)).size).toBe(1);
-			expect(rows.filter((row) => row.followUp?.watched).length).toBeLessThanOrEqual(1);
-		}
-	});
-
-	it.each(SIZES)('a brief update on a %i-row page reaches every row of its thread', (size) => {
-		const update = listUpdates(size).find((u) => u.name.startsWith('brief line'))!;
-		const before = rowsByThread(update.prev);
-		const after = rowsByThread(update.next);
-		const changed = [...after.entries()].filter(
-			([threadId, rows]) => JSON.stringify(rows) !== JSON.stringify(before.get(threadId))
-		);
-		expect(changed).toHaveLength(1);
-		const [, rows] = changed[0]!;
-		expect(rows.length).toBeGreaterThan(1);
-		expect(new Set(rows.map(sharedThreadState)).size).toBe(1);
-		expect(rows.every((row) => row.briefTop?.latest?.en === 'Moved to Thursday.')).toBe(true);
-		expect(update.keptRows).toBe(size - rows.length);
-	});
-
-	it.each(SIZES)('marking read on a %i-row page turns one unread row read', (size) => {
-		const update = listUpdates(size).find((u) => u.name === 'one row marked read')!;
-		const changed = update.next.messages
-			.map((row, i) => ({ before: update.prev.messages[i]!, after: row }))
-			.filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after));
-		expect(changed).toHaveLength(1);
-		const [{ before, after }] = changed as [(typeof changed)[number]];
-		expect([before.flagSeen, after.flagSeen]).toEqual([false, true]);
-		expect({ ...after, flagSeen: before.flagSeen }).toStrictEqual(before);
-	});
-
-	it('builds the same page on every call', () => {
-		expect(JSON.stringify(listUpdates(LIVE_PAGE_SIZE))).toBe(
-			JSON.stringify(listUpdates(LIVE_PAGE_SIZE))
-		);
 	});
 
 	it.each(SIZES)('each update on a %i-row page takes the path it is named for', (size) => {

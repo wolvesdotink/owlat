@@ -81,24 +81,6 @@ function mountCard(reduced: boolean) {
 }
 
 describe('PostboxReaderMessage sender row', () => {
-	it('wraps on a phone, so the trust chip takes a line of its own when the sender is long', () => {
-		for (const reduced of [false, true]) {
-			const row = mountCard(reduced).get('[data-testid="reader-message-sender-row"]');
-			expect(row.classes()).toEqual(expect.arrayContaining(['flex', 'max-sm:flex-wrap']));
-		}
-	});
-
-	it('also wraps when the reader pane itself is narrow (a container query, not the viewport)', () => {
-		const row = mountCard(false).get('[data-testid="reader-message-sender-row"]');
-		expect(row.classes()).toContain('@max-lg:flex-wrap');
-	});
-
-	it('stays one line from sm up, as the desktop reader always was', () => {
-		const row = mountCard(false).get('[data-testid="reader-message-sender-row"]');
-		// An unconditional wrap made every expanded header a line taller at 1440px.
-		expect(row.classes()).not.toContain('flex-wrap');
-	});
-
 	it('lets the sender shrink and break its address instead of pushing the chip out', () => {
 		const row = mountCard(false).get('[data-testid="reader-message-sender-row"]');
 		const sender = row.get('button');

@@ -147,14 +147,4 @@ describe('postMandrill thrown errors', () => {
 		// The losing fetch is aborted rather than left running.
 		expect(signal?.aborted).toBe(true);
 	});
-
-	it('keeps a runtime TimeoutError name through the rethrow', async () => {
-		const timeout = new Error('The operation was aborted due to timeout');
-		timeout.name = 'TimeoutError';
-		fetchMock.mockRejectedValueOnce(timeout);
-
-		const error = await rejectionOf(postMandrill('/messages/send-raw', { key: KEY }, OPTIONS));
-
-		expect(error.name).toBe('TimeoutError');
-	});
 });

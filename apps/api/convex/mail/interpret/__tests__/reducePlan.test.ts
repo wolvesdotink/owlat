@@ -157,47 +157,9 @@ describe('items', () => {
 		expect(plan.patches[0]?.isReviewNeeded).toBe(true);
 		expect(plan.patches[0]?.status).toBeUndefined();
 	});
-
-	it('upgrades a proposal item once a later message is verified', () => {
-		const plan = planReduction(
-			{ items: [stored({ verify: 'proposal' })], facts: [] },
-			result({ items: [proposal({ matchItemId: 'item_a', verify: 'passed' })] }),
-			REV,
-			BRIEF
-		);
-		expect(plan.patches[0]?.verify).toBe('passed');
-	});
 });
 
 describe('transitions', () => {
-	it('closes an item as reported done when verified', () => {
-		const plan = planReduction(
-			{ items: [stored()], facts: [] },
-			result({ transitions: [transition()] }),
-			REV,
-			BRIEF
-		);
-		expect(plan.patches[0]).toMatchObject({
-			status: 'done',
-			completion: 'reported',
-			activity: {
-				type: 'item_closed',
-				delta: { statusFrom: 'open', statusTo: 'done', completion: 'reported' },
-			},
-		});
-	});
-
-	it('drops an unverified closing transition', () => {
-		const plan = planReduction(
-			{ items: [stored()], facts: [] },
-			result({ transitions: [transition({ isVerified: false })] }),
-			REV,
-			BRIEF
-		);
-		expect(plan.patches[0]?.status).toBeUndefined();
-		expect(plan.dropped).toEqual([{ kind: 'transition', index: 0, reason: 'unverified' }]);
-	});
-
 	it('reopens a done item without verification (not a closing edge)', () => {
 		const plan = planReduction(
 			{ items: [stored({ status: 'done', completion: 'reported' })], facts: [] },

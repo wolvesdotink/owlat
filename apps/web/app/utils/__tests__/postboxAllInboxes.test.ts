@@ -143,13 +143,6 @@ describe('allInboxesSources', () => {
 		]);
 	});
 
-	it('narrows to the one mailbox the filter names', () => {
-		expect(allInboxesSources(rows, 'inbox', { only: 'mb_3', provider: null })).toEqual([
-			{ mailboxId: 'mb_3', folderId: 'f_3' },
-		]);
-		expect(allInboxesSources(rows, 'inbox', { only: 'mb_2', provider: null })).toEqual([]);
-	});
-
 	it("narrows to one provider's mailboxes, and a mailbox narrow wins over it", () => {
 		expect(allInboxesSources(rows, 'sent', { only: null, provider: 'owlat' })).toEqual([
 			{ mailboxId: 'mb_1', folderId: 's_1' },

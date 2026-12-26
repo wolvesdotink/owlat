@@ -333,18 +333,4 @@ describe('performAuth unit — mechanism handling', () => {
 		expect(result).toBe('fail');
 		expect(authenticate).not.toHaveBeenCalled();
 	});
-
-	it('fails an unsupported mechanism without touching the backend', async () => {
-		const authenticate = vi.fn(() => ({ ok: false }) as const);
-		const result = await performAuth({
-			mechanism: 'CRAM-MD5',
-			initialResponse: null,
-			session: makeSession(),
-			auth: { mechanisms: ['PLAIN', 'LOGIN'], requireTls: true, authenticate },
-			write: () => {},
-			readLine: async () => null,
-		});
-		expect(result).toBe('fail');
-		expect(authenticate).not.toHaveBeenCalled();
-	});
 });

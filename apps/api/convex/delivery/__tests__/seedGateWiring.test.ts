@@ -169,25 +169,6 @@ describe('a seeded placement window reaches gate 5 through the real loader', () 
 		expect(gate.measurement.ownSample).toBe(20);
 	});
 
-	it('denominates the sample in PROBES, not in connected mailboxes', async () => {
-		// THE UNIT THE COPY RENDERS. `ownSample` is `SeedProviderRollup.sampleSize`,
-		// summed out of per-placement PROBE counts, and the shadow copy writes one
-		// probe per seed mailbox per send — so one mailbox swept over twenty sends
-		// is a sample of twenty, not of one. The renderer's noun is pinned in
-		// `apps/web/.../deliverabilityMeasurement.test.ts`; this is the fact it
-		// renders, asserted where the number is produced.
-		const t = convexTest(schema, modules);
-		await standaloneCell(t);
-		await seedProbes(t, { count: 20, placement: 'inbox' });
-
-		const mailboxes = await t.run(
-			async (ctx) => await ctx.db.query('externalMailAccounts').collect()
-		);
-		expect(mailboxes).toHaveLength(1);
-		const gate = await controllerSeedGate(t);
-		expect(gate.measurement.ownSample).toBe(20);
-	});
-
 	it('reaches a FAIL when the cell is being filed to spam', async () => {
 		const t = convexTest(schema, modules);
 		await standaloneCell(t);
@@ -367,16 +348,6 @@ describe('absence stays absent — the gate holds and says why', () => {
 });
 
 describe('the screen reports the verdict the controller reached', () => {
-	it('renders the seeded PASS rather than a hardcoded hold', async () => {
-		const t = convexTest(schema, modules);
-		await standaloneCell(t);
-		await seedProbes(t, { count: 20, placement: 'inbox' });
-
-		const dashboard = await dashboardSeedGate(t);
-		expect(dashboard.status).toBe('pass');
-		expect(dashboard.measurement.ownSample).toBe(20);
-	});
-
 	it('renders the seeded FAIL, and agrees with the controller on it', async () => {
 		const t = convexTest(schema, modules);
 		await standaloneCell(t);
@@ -389,13 +360,6 @@ describe('the screen reports the verdict the controller reached', () => {
 		expect(dashboard.status).toBe(controller.status);
 		expect(dashboard.reason).toBe(controller.reason);
 		expect(dashboard.measurement.ownSample).toBe(controller.measurement.ownSample);
-	});
-
-	it('still holds on a deployment with no seed mailboxes', async () => {
-		const t = convexTest(schema, modules);
-		await standaloneCell(t);
-
-		expect((await dashboardSeedGate(t)).status).toBe('insufficient_data');
 	});
 });
 

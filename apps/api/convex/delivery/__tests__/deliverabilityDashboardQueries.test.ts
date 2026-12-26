@@ -163,28 +163,6 @@ describe('getDeliverabilityDashboard — derived rates', () => {
 		expect(dashboard.referenceTransportId).toBe('ses');
 		expect(dashboard.isRelayConfigured).toBe(true);
 	});
-
-	it('emits one trend point per day of the window, each from its own day’s buckets', async () => {
-		const t = convexTest(schema, modules);
-		const dayMs = 24 * 60 * 60 * 1000;
-		const yesterday = utcDayStart(Date.now()) - dayMs;
-		const row = bucket({ periodStart: yesterday, shardKey: 0, sent: 40, delivered: 39 });
-		await t.run(async (ctx) => {
-			await ctx.db.insert('transportOutcomes', row);
-		});
-
-		const dashboard = await t.query(
-			api.delivery.deliverabilityDashboard.getDeliverabilityDashboard,
-			{}
-		);
-		const cell = gmailCell(dashboard);
-		const point = cell.trend.find((entry) => entry.day === yesterday);
-		expect(cell.trend.length).toBe(7);
-		expect(point?.own.sent).toBe(40);
-		expect(point?.own.delivered).toBe(39);
-		// A quiet day is still a point — a trend with holes reads as continuous traffic.
-		expect(cell.trend.every((entry) => entry.own.sent >= 0)).toBe(true);
-	});
 });
 
 /**

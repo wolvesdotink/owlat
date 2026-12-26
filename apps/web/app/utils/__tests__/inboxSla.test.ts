@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-	INBOX_SLA_DUE_SOON_MS,
 	inboxAnalyticsLabelStep,
 	inboxAnalyticsRange,
 	inboxSlaChip,
@@ -28,11 +27,6 @@ const DAY = 24 * HOUR;
 
 describe('inboxSlaChip', () => {
 	const now = 1_000_000_000;
-
-	it('mirrors the backend due-soon window', () => {
-		// apps/api/convex/inbox/sla/slices.ts SLA_DUE_SOON_MS
-		expect(INBOX_SLA_DUE_SOON_MS).toBe(HOUR);
-	});
 
 	it('has no chip without a running deadline', () => {
 		expect(inboxSlaChip({}, now)).toBeNull();

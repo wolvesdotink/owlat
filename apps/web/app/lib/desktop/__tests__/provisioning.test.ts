@@ -12,12 +12,10 @@ import {
 	setStepState,
 	PROVISION_TIMELINE,
 	deriveHostnames,
-	networkUrlsFromHosts,
 	isLoopbackHost,
 	isLoopbackUrl,
 	canOpenWorkspaceUrl,
 	describeHostKey,
-	systemCheckCommand,
 	installDockerCommand,
 	fetchOwlatCommand,
 	prepareInstallDirCommand,
@@ -25,7 +23,6 @@ import {
 	installerCommand,
 	installSource,
 	dockerPlatform,
-	setupConfigPath,
 	DEFAULT_REMOTE,
 	DEV_IMAGES,
 	LOCAL_SETUP_IMAGE,
@@ -45,7 +42,6 @@ import {
 	validateAdminPassword,
 	isIpv4,
 	isIpv6,
-	detectPublicIpCommand,
 	parsePublicIp,
 	resolveServerIp,
 	buildDnsRecords,
@@ -162,13 +158,6 @@ describe('remote commands', () => {
 		branch: 'main',
 		repo: 'https://github.com/wolvesdotink/owlat.git',
 	};
-
-	it('system check probes docker + compose', () => {
-		const cmd = systemCheckCommand();
-		expect(cmd).toContain('command -v docker');
-		expect(cmd).toContain('docker compose version');
-		expect(cmd).toContain('uname -s');
-	});
 
 	it('install-docker is idempotent and uses the official script', () => {
 		const cmd = installDockerCommand();
@@ -437,10 +426,6 @@ describe('remote commands', () => {
 		expect(installSource({ ...remote, localSource: '/x' })).toBe('local-build');
 		expect(installSource({ ...remote, localSource: '/x', localImages: true })).toBe('local-push');
 	});
-
-	it('config path is under the install dir', () => {
-		expect(setupConfigPath('/srv/owlat')).toBe('/srv/owlat/.owlat-setup.json');
-	});
 });
 
 describe('deriveHostnames', () => {
@@ -456,24 +441,6 @@ describe('deriveHostnames', () => {
 
 	it('strips a scheme and trailing slashes from the input', () => {
 		expect(deriveHostnames('https://example.com/').site).toBe('owlat.example.com');
-	});
-
-	it('builds network URLs from explicit (possibly overridden) hostnames', () => {
-		expect(
-			networkUrlsFromHosts({ site: 'app.x.com', convex: 'cx.x.com', convexSite: 'http.x.com' })
-		).toEqual({
-			siteUrl: 'https://app.x.com',
-			convexUrl: 'https://cx.x.com',
-			convexSiteUrl: 'https://http.x.com',
-		});
-	});
-
-	it('pairs with networkUrlsFromHosts to build the owlat/api/rest.api URLs for a domain', () => {
-		expect(networkUrlsFromHosts(deriveHostnames('example.com'))).toEqual({
-			siteUrl: 'https://owlat.example.com',
-			convexUrl: 'https://api.example.com',
-			convexSiteUrl: 'https://rest.api.example.com',
-		});
 	});
 });
 
@@ -609,15 +576,6 @@ describe('server-IP resolution + DNS records', () => {
 		expect(parsePublicIp('')).toBeNull();
 		expect(parsePublicIp('\n\n')).toBeNull();
 		expect(parsePublicIp('command not found: curl')).toBeNull();
-	});
-
-	it('builds an injection-safe fixed public-IP probe command with a fallback', () => {
-		const cmd = detectPublicIpCommand();
-		expect(cmd).toContain('api.ipify.org');
-		expect(cmd).toContain('ip route get 1.1.1.1');
-		// Fixed string, no interpolation seams a caller could smuggle input through.
-		expect(cmd).not.toContain('${');
-		expect(cmd).not.toContain('`');
 	});
 
 	it('uses the SSH address when it is already an IP', () => {

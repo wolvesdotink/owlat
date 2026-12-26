@@ -33,11 +33,12 @@ const getFontImports = (fontUrls: string[]): string => {
 
 /**
  * Dark mode meta tags for email clients that support them.
- * - color-scheme: tells clients this email supports both light and dark
+ * - color-scheme: whether this email supports both light and dark, or light only
  * - supported-color-schemes: Apple Mail / iOS specific
  */
-const getDarkModeMeta = (): string => {
-	return '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">';
+const getDarkModeMeta = (ctx: RenderContext): string => {
+	const schemes = ctx.isLightOnly ? 'light only' : 'light dark';
+	return `<meta name="color-scheme" content="${schemes}"><meta name="supported-color-schemes" content="${schemes}">`;
 };
 
 /** ` lang="…"` for an element, or nothing when the language is unknown. */
@@ -56,7 +57,7 @@ export const wrapDocument = (bodyContent: string, ctx: RenderContext, headMarkup
 	const titleTag = ctx.title ? `<title>${escapeHtml(ctx.title)}</title>` : '<title></title>';
 	const fontImports = getFontImports(ctx.fontUrls);
 	const preheader = getPreheaderHtml(ctx.preheaderText);
-	const darkModeMeta = getDarkModeMeta();
+	const darkModeMeta = getDarkModeMeta(ctx);
 	const styles = buildStyleBlocks(ctx);
 	const outlookFonts = outlookFontRules(bodyContent, styles);
 	// Inherited by the whole email. Webmails drop `<body>`, and some the head's

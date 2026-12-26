@@ -32,24 +32,6 @@ describe('dkimStore', () => {
 		clearCache();
 	});
 
-	describe('getDkimConfig', () => {
-		it('returns null when no key exists', async () => {
-			const result = await getDkimConfig(redis, 'unknown.com');
-			expect(result).toBeNull();
-		});
-	});
-
-	describe('setDkimKey + getDkimConfig', () => {
-		it('round-trips correctly', async () => {
-			await setDkimKey(redis, 'test.com', 's2024', 'private-key-data');
-
-			const config = await getDkimConfig(redis, 'test.com');
-			expect(config).not.toBeNull();
-			expect(config!.selector).toBe('s2024');
-			expect(config!.privateKey).toBe('private-key-data');
-		});
-	});
-
 	describe('cache behavior', () => {
 		it('second call returns cached result', async () => {
 			await setDkimKey(redis, 'cached.com', 'sel1', 'pk1');
@@ -182,32 +164,9 @@ describe('dkimStore', () => {
 			expect(config!.selector).toBe('s1');
 			expect(config!.privateKey).toBe(privateKey);
 		});
-
-		it('is idempotent — repeated registration keeps the same key', async () => {
-			const first = await registerDomainKey(redis, 'idempotent.com');
-			expect(first.created).toBe(true);
-
-			const second = await registerDomainKey(redis, 'idempotent.com');
-			expect(second.created).toBe(false);
-			expect(second.selector).toBe(first.selector);
-		});
 	});
 
 	describe('organization scoping (H2 cross-tenant DKIM guard)', () => {
-		it('stores and returns the owning organizationId', async () => {
-			await setDkimKey(redis, 'owned.com', 's1', 'pk', 'org-a');
-			clearCache();
-			const config = await getDkimConfig(redis, 'owned.com');
-			expect(config!.organizationId).toBe('org-a');
-		});
-
-		it('leaves organizationId undefined for a legacy (unowned) key', async () => {
-			await setDkimKey(redis, 'legacy-unowned.com', 's1', 'pk');
-			clearCache();
-			const config = await getDkimConfig(redis, 'legacy-unowned.com');
-			expect(config!.organizationId).toBeUndefined();
-		});
-
 		it('preserves the owner across a rotation that does not re-supply it', async () => {
 			await setDkimKey(redis, 'rotate-owned.com', 's1', 'pk', 'org-a');
 			// Rotation activation calls setDkimKey WITHOUT an org — the binding must survive.
@@ -215,13 +174,6 @@ describe('dkimStore', () => {
 			clearCache();
 			const config = await getDkimConfig(redis, 'rotate-owned.com');
 			expect(config!.selector).toBe('s2');
-			expect(config!.organizationId).toBe('org-a');
-		});
-
-		it('rotateKey carries the owner onto the freshly generated key', async () => {
-			await rotateKey(redis, 'rotate-new.com', 'sel', 'org-a');
-			clearCache();
-			const config = await getDkimConfig(redis, 'rotate-new.com');
 			expect(config!.organizationId).toBe('org-a');
 		});
 

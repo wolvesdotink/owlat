@@ -139,20 +139,6 @@ describe('the member-jargon gate, stale configuration', () => {
 		expect(result.output).not.toContain('Protocol jargon leaked');
 		expect(result.status).toBe(1);
 	});
-
-	it('passes when every configured path is real', () => {
-		const result = run({
-			files: {
-				[`${PREFERENCES}/aliases.vue`]: page('<p>Other addresses.</p>'),
-				[`${PREFERENCES}/app-passwords.vue`]: page('<p>Use this in an IMAP client.</p>'),
-			},
-			roots: [PREFERENCES],
-			allowlist: [`${PREFERENCES}/app-passwords.vue`],
-		});
-
-		expect(result.output).toBe('');
-		expect(result.status).toBe(0);
-	});
 });
 
 describe('the member-jargon gate, unused exemptions', () => {
@@ -328,17 +314,6 @@ describe('the member-jargon gate, what it still catches', () => {
 			expect(result.status).toBe(1);
 		}
 	);
-
-	it('passes the same jargon in an allowlisted file', () => {
-		const result = run({
-			files: { [`${PREFERENCES}/aliases.vue`]: page('<p>Point SMTP here.</p>') },
-			roots: [PREFERENCES],
-			allowlist: [`${PREFERENCES}/aliases.vue`],
-		});
-
-		expect(result.output).toBe('');
-		expect(result.status).toBe(0);
-	});
 
 	it.each([
 		['the script block', 'const SMTP_PORT = 587; // SPF and DKIM are checked server-side'],

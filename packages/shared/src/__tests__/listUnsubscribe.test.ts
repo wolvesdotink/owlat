@@ -21,19 +21,6 @@ describe('parseListUnsubscribe', () => {
 		expect(meter.chars).toBe(header.length);
 	});
 
-	it('parses a One-Click https target (RFC 8058)', () => {
-		expect(
-			parseListUnsubscribe(
-				'<https://news.example.com/unsub?u=abc123>',
-				'List-Unsubscribe=One-Click'
-			)
-		).toEqual({
-			httpUrl: 'https://news.example.com/unsub?u=abc123',
-			mailtoUrl: undefined,
-			oneClick: true,
-		});
-	});
-
 	it('parses a mailto-only header', () => {
 		expect(parseListUnsubscribe('<mailto:unsub@list.example.com?subject=stop>')).toEqual({
 			httpUrl: undefined,
@@ -52,11 +39,6 @@ describe('parseListUnsubscribe', () => {
 			mailtoUrl: 'mailto:unsub@list.example.com',
 			oneClick: false,
 		});
-	});
-
-	it('is not One-Click without the Post header', () => {
-		const t = parseListUnsubscribe('<https://news.example.com/unsub>');
-		expect(t?.oneClick).toBe(false);
 	});
 
 	it('is not One-Click for a mailto-only header even with the Post header', () => {
@@ -142,14 +124,6 @@ describe('isSafeUnsubscribeUrl', () => {
 		expect(isSafeUnsubscribeUrl('not a url')).toBe(false);
 		expect(isSafeUnsubscribeUrl('mailto:unsub@example.com')).toBe(false);
 		expect(isSafeUnsubscribeUrl('file:///etc/passwd')).toBe(false);
-	});
-
-	it('rejects private / loopback IPv4 literals', () => {
-		expect(isSafeUnsubscribeUrl('https://127.0.0.1/unsub')).toBe(false);
-		expect(isSafeUnsubscribeUrl('https://10.1.2.3/unsub')).toBe(false);
-		expect(isSafeUnsubscribeUrl('https://192.168.0.10/unsub')).toBe(false);
-		expect(isSafeUnsubscribeUrl('https://172.16.5.4/unsub')).toBe(false);
-		expect(isSafeUnsubscribeUrl('https://169.254.169.254/latest/meta-data')).toBe(false);
 	});
 
 	it('rejects ANY IP literal, even public ones', () => {

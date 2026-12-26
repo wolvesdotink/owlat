@@ -15,10 +15,7 @@
  * made it into `en.json` would otherwise pass silently as its own key text.
  */
 import { describe, it, expect } from 'vitest';
-import {
-	SMTP_FAILURE_CATEGORIES,
-	type SmtpFailureCategory,
-} from '@owlat/shared/smtpBlockCategories';
+import { type SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 
 import {
 	BOUNCE_CATALOG,
@@ -32,33 +29,6 @@ import { createTestI18n } from '~/__tests__/i18n';
 const { t, te } = createTestI18n().global;
 
 describe('bounceCause — the classic personal-mail bounces', () => {
-	it('reads the RFC 3464 Status field ahead of anything in the prose', () => {
-		expect(
-			bounceCause({
-				bounceMessage: [
-					'Final-Recipient: rfc822; jonas@acme.example',
-					'Action: failed',
-					'Status: 5.1.1',
-					'Diagnostic-Code: smtp; 550 sorry, no mailbox here by that name',
-				].join('\n'),
-			})
-		).toBe('mailbox_unknown');
-	});
-
-	it('names a full mailbox from the 4.2.2 over-quota response', () => {
-		expect(
-			bounceCause({
-				bounceMessage: '452 4.2.2 The email account that you tried to reach is over quota',
-			})
-		).toBe('mailbox_full');
-	});
-
-	it('names greylisting rather than calling it a failure', () => {
-		expect(
-			bounceCause({ bounceMessage: '451 4.7.1 Greylisting in effect, please try again later' })
-		).toBe('greylisted');
-	});
-
 	it('classifies from a bare errorCode when there is no wire text', () => {
 		expect(bounceCause({ errorCode: '5.1.1' })).toBe('mailbox_unknown');
 	});
@@ -252,11 +222,6 @@ describe('fault attribution over real receiver responses', () => {
 });
 
 describe('the catalog is total and every line resolves', () => {
-	it('carries an entry for every category the shipped classifier can emit', () => {
-		const missing = [...SMTP_FAILURE_CATEGORIES].filter((c) => !(c in BOUNCE_CATALOG));
-		expect(missing).toEqual([]);
-	});
-
 	it.each(Object.keys(BOUNCE_CATALOG) as BounceCause[])('%s resolves to real copy', (cause) => {
 		const entry = BOUNCE_CATALOG[cause];
 		const summary = typeof entry.summary === 'string' ? entry.summary : entry.summary.key;

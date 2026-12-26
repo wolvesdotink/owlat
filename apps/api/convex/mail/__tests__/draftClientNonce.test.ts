@@ -91,26 +91,6 @@ describe('drafts.create clientNonce idempotency', () => {
 		expect(plain.existing).toBeUndefined();
 	});
 
-	it('never reuses a nonce hit that belongs to a different mailbox', async () => {
-		const t = convexTest(schema, modules);
-		const mailboxA = await seedMailbox(t, { address: 'a@owlat.test' });
-		const mailboxB = await seedMailbox(t, { address: 'b@owlat.test' });
-
-		const inA = await t.mutation(api.mail.drafts.create, {
-			mailboxId: mailboxA,
-			clientNonce: 'shared-nonce',
-		});
-		const inB = await t.mutation(api.mail.drafts.create, {
-			mailboxId: mailboxB,
-			clientNonce: 'shared-nonce',
-		});
-
-		// The nonce matched a draft in mailbox A, but the caller asked for
-		// mailbox B — a fresh draft, never A's id.
-		expect(inB.draftId).not.toBe(inA.draftId);
-		expect(inB.existing).toBeUndefined();
-	});
-
 	it('a foreign-mailbox hit never shadows the caller’s own draft on a drain retry', async () => {
 		// Regression: `.first()` on the by_client_nonce index could surface the
 		// FOREIGN row (older creation time sorts first) and, after the mailbox

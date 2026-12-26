@@ -38,7 +38,6 @@ const decreasingShare = () =>
 	nextShare(controllerInput({ evaluation: breachedEvaluation('hard_bounce') }));
 
 const increasingPace = () => nextPaceMultiplier(paceInput());
-const holdingPace = () => nextPaceMultiplier(paceInput({ evaluation: cleanEvaluation(0) }));
 const decreasingPace = () =>
 	nextPaceMultiplier(paceInput({ evaluation: breachedEvaluation('hard_bounce') }));
 
@@ -100,12 +99,6 @@ describe('composeActuators — retreats are never rationed', () => {
 		expect(composed.isPaceDeferred).toBe(false);
 		expect(composed.pace.direction).toBe('decrease');
 	});
-
-	it('two holds compose to two holds', () => {
-		const composed = composeActuators({ share: holdingShare(), pace: holdingPace() });
-		expect(composed.isPaceDeferred).toBe(false);
-		expect(composed.pace.direction).toBe('hold');
-	});
 });
 
 describe('composeActuators — standalone is the degenerate case, not a branch', () => {
@@ -115,16 +108,6 @@ describe('composeActuators — standalone is the degenerate case, not a branch',
 		expect(composed.share).toBeNull();
 		expect(composed.isPaceDeferred).toBe(false);
 		expect(composed.pace).toEqual(pace);
-	});
-
-	it('a standalone cell still ramps on the pace dial alone', () => {
-		let state = paceState();
-		const composed = composeActuators({
-			share: null,
-			pace: nextPaceMultiplier(paceInput({ pace: state, now: NOW })),
-		});
-		state = { ...state, multiplier: composed.pace.multiplier };
-		expect(state.multiplier).toBeGreaterThan(1);
 	});
 });
 

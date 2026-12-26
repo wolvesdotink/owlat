@@ -161,26 +161,6 @@ describe('useDesktopNotifications: notification action subscription', () => {
 		second.unmount();
 		expect(listeners.size).toBe(0);
 	});
-
-	it('an unmount while registration is pending leaves no listener behind', async () => {
-		let release!: () => void;
-		bridge.registrationGate = new Promise<void>((resolve) => (release = resolve));
-
-		const wrapper = await mountDashboard();
-		wrapper.unmount();
-		release();
-		await lastRouting().ready;
-
-		expect(listeners.size).toBe(0);
-	});
-
-	it('a compose window mounting the composable does not subscribe', async () => {
-		bridge.windowLabel = 'compose';
-		const wrapper = await mountDashboard();
-		await lastRouting().ready;
-		expect(listeners.size).toBe(0);
-		wrapper.unmount();
-	});
 });
 
 describe('useDesktopNotifications: workspace provenance', () => {

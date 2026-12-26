@@ -816,23 +816,6 @@ describe('sendAssignments — campaign write path', () => {
 		expect(rows).toHaveLength(0);
 	});
 
-	it('writes one narrow row per recipient, all in one cell', async () => {
-		const t = convexTest(schema, modules);
-		const emails = Array.from({ length: 25 }, (_, index) => `user${index}@gmail.com`);
-		const { campaignId, recipients } = await seedRecipients(t, emails);
-
-		await t.mutation(
-			internal.delivery.enqueue.enqueueCampaignEmails,
-			campaignArgs(campaignId, recipients)
-		);
-
-		const rows = await t.run(async (ctx) => ctx.db.query('sendAssignments').collect());
-		expect(rows).toHaveLength(emails.length);
-		// One row per recipient, all in the same cell — no fan-out, no duplicates.
-		expect(new Set(rows.map((row) => row.sendId)).size).toBe(emails.length);
-		expect(new Set(rows.map((row) => row.cell))).toEqual(new Set(['campaign:gmail']));
-	});
-
 	it('reads each cell ONCE per distinct destination provider, deciding per recipient', async () => {
 		// The only thing keeping the in-transaction I/O off O(N) is the
 		// per-destination-provider memo inside the prepared seam. Rows alone

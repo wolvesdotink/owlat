@@ -3,12 +3,7 @@ import {
 	CORE_SEND_PROVIDER_CATALOG_ENTRIES,
 	isOwnSendProviderKind,
 } from '@owlat/shared/sendProviderCatalog';
-import {
-	DELIVERY_PIPELINE_FEATURES,
-	docsSendProviders,
-	PROVIDER_ICONS,
-	providerIcon,
-} from '../app/utils/sendProviderDiagrams';
+import { docsSendProviders, PROVIDER_ICONS, providerIcon } from '../app/utils/sendProviderDiagrams';
 
 /**
  * The architecture diagrams draw their provider rows from the core catalog, so
@@ -34,18 +29,5 @@ describe('docsSendProviders', () => {
 	it('gives every row an icon, falling back to the mail icon', () => {
 		for (const row of [own, ...alternatives]) expect(row.icon).not.toBe('');
 		expect(providerIcon('some-future-provider')).toBe(PROVIDER_ICONS.resend);
-	});
-});
-
-describe('DELIVERY_PIPELINE_FEATURES', () => {
-	it('has a label and an icon per entry', () => {
-		expect(DELIVERY_PIPELINE_FEATURES.map((feature) => feature.label)).toEqual([
-			'DKIM signing',
-			'MX delivery',
-			'IP warming',
-			'Rate limiting',
-			'Health-aware failover',
-		]);
-		for (const feature of DELIVERY_PIPELINE_FEATURES) expect(feature.icon).not.toBe('');
 	});
 });

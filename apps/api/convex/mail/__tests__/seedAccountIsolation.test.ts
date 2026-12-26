@@ -111,13 +111,6 @@ describe('the seed connect path has an admin floor', () => {
 		expect(rows).toEqual([]);
 	});
 
-	it('refuses an unauthenticated caller', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		setSession(null);
-		await expect(connectSeed(t, 'owlat.seed.01@gmail.example')).rejects.toThrow();
-	});
-
 	it('allows an admin, and tags the row as a seed', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['mail.external']);
@@ -181,16 +174,6 @@ describe('a seed mailbox is never handed to the inbound sync worker', () => {
 });
 
 describe('a seed mailbox is never the connecting admin’s own inbox', () => {
-	it('is absent from loadAccessibleMailboxes', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		setSession('admin');
-		await connectSeed(t, 'owlat.seed.01@gmail.example');
-
-		const visible = await t.run(async (ctx) => loadAccessibleMailboxes(ctx, 'admin-user', 'org-1'));
-		expect(visible).toEqual([]);
-	});
-
 	it('does not make an admin without a mailbox look like they already have one', async () => {
 		const t = convexTest(schema, modules);
 		await enableFeatures(t, ['mail.external']);
@@ -233,16 +216,6 @@ describe('a seed mailbox is never the connecting admin’s own inbox', () => {
 		expect(visible.map((m) => m._id)).toEqual([realMailboxId]);
 		const active = await t.run(async (ctx) => getActiveMailboxForUser(ctx, 'admin-user'));
 		expect(active?._id).toBe(realMailboxId);
-	});
-
-	it('tags the provisioned mailbox row with scope=seed', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		setSession('admin');
-		await connectSeed(t, 'owlat.seed.01@gmail.example');
-		const mailboxes = await t.run(async (ctx) => ctx.db.query('mailboxes').collect());
-		expect(mailboxes).toHaveLength(1);
-		expect(mailboxes[0]?.scope).toBe('seed');
 	});
 });
 

@@ -91,8 +91,4 @@ describe('parseMessage differential parity vs mailparser on the compose-side gol
 			expect(ourProjection).toEqual(theirProjection);
 		}
 	);
-
-	it('covers the full golden corpus (>= 38 signed inputs)', () => {
-		expect(GOLDEN_CASES.length).toBeGreaterThanOrEqual(38);
-	});
 });

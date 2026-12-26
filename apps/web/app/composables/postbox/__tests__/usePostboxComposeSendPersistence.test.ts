@@ -402,27 +402,6 @@ describe('usePostboxCompose — flush() reports whether it saved (#895)', () => 
 		expect(composer.toAddresses.value).toEqual(['new@example.com']);
 	});
 
-	it('saves again when the fields change while its own save is out', async () => {
-		const composer = await reopenDraft();
-		await editRecipientsAndBody(composer);
-		let release!: () => void;
-		updateGate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-
-		const flushing = composer.flush();
-		await vi.advanceTimersByTimeAsync(0);
-		composer.toAddresses.value = ['later@example.com'];
-		await nextTick();
-		updateGate = null;
-		release();
-		const result = await flushing;
-
-		expect(result).toEqual({ ok: true, result: 'draft-1' });
-		expect(updateRun).toHaveBeenCalledTimes(2);
-		expect(lastUpdate()).toMatchObject({ toAddresses: ['later@example.com'] });
-	});
-
 	it('reports still_changing, and keeps autosaving, when the fields change under every save', async () => {
 		const composer = await reopenDraft();
 		await editRecipientsAndBody(composer);

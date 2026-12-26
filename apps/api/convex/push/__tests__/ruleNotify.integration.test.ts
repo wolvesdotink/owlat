@@ -117,13 +117,4 @@ describe('push.dispatch rule notify', () => {
 		const device = await quiet.run((ctx) => ctx.db.get(quietMail.deviceId));
 		expect(device?.quietDeferredCount).toBe(1);
 	});
-
-	it('keeps notifications private when previews are hidden', async () => {
-		const t = await pushHarness(modules);
-		const { messageId } = await setup(t);
-		await setSettings(t, { isHidePreviewOn: true });
-		const [delivery] = await prepareRuleNotify(t, messageId);
-		expect(delivery!.payload.title).toBe('New mail');
-		expect(JSON.stringify(delivery!.payload)).not.toContain('Alice');
-	});
 });

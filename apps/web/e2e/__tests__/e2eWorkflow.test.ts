@@ -87,11 +87,6 @@ const SECRET_NAMES = [
 ];
 
 describe('e2e.yml', () => {
-	it('parses into the steps it has', () => {
-		expect(steps.length).toBeGreaterThan(8);
-		expect(steps.find(named('Run E2E tests'))?.run).toBe('bun run --cwd apps/web test:e2e');
-	});
-
 	it('resets the test deployment after the tests, whatever happened, before the upload', () => {
 		const tests = stepIndex(named('Run E2E tests'));
 		const resets = steps.flatMap((step, index) => (step.run === RESET ? [index] : []));

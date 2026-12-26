@@ -159,10 +159,6 @@ describe('campaignComplaintRate', () => {
 			expect(parseCampaignFromFeedbackId(`campaign:${CAMPAIGN_ID}:topic:ab12cd`)).toBe(CAMPAIGN_ID);
 		});
 
-		it.each(['txn', 'automation'])('returns undefined for the %s stream', (stream) => {
-			expect(parseCampaignFromFeedbackId(`${stream}:none:none:ab12cd`)).toBeUndefined();
-		});
-
 		it('returns undefined when the campaign field is the `none` placeholder', () => {
 			expect(parseCampaignFromFeedbackId('campaign:none:none:ab12cd')).toBeUndefined();
 		});

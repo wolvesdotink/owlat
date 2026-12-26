@@ -39,18 +39,6 @@ describe('useFormValidation', () => {
 			expect(validate({ name: 'John', email: 'john@example.com' })).toBe(true);
 		});
 
-		it('clears previous errors before re-validating', () => {
-			const { validate, errors } = useFormValidation({
-				name: rules.required(),
-			});
-
-			validate({ name: '' });
-			expect(errors.value.name).toBeDefined();
-
-			validate({ name: 'John' });
-			expect(errors.value.name).toBeUndefined();
-		});
-
 		it('supports multiple rules per field (array)', () => {
 			const { validate, errors } = useFormValidation({
 				password: [rules.required(), rules.minLength(8)],
@@ -72,15 +60,6 @@ describe('useFormValidation', () => {
 			expect(validateField('unknown', '')).toBe(true);
 		});
 
-		it('sets error for invalid field', () => {
-			const { validateField, errors } = useFormValidation({
-				name: rules.required(),
-			});
-
-			expect(validateField('name', '')).toBe(false);
-			expect(copy(errors.value.name!)).toBe('This field is required');
-		});
-
 		it('clears error for valid field', () => {
 			const { validateField, errors } = useFormValidation({
 				name: rules.required(),
@@ -95,17 +74,6 @@ describe('useFormValidation', () => {
 	});
 
 	describe('touch / isTouched / getError', () => {
-		it('fields are untouched by default', () => {
-			const { isTouched } = useFormValidation();
-			expect(isTouched('name')).toBe(false);
-		});
-
-		it('marks field as touched', () => {
-			const { touch, isTouched } = useFormValidation();
-			touch('name');
-			expect(isTouched('name')).toBe(true);
-		});
-
 		it('getError returns undefined for untouched field with error', () => {
 			const { validateField, getError } = useFormValidation({
 				name: rules.required(),

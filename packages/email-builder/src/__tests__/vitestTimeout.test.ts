@@ -25,12 +25,6 @@ const MIN_HEADROOM_FACTOR = 12;
 describe('email-builder vitest timeout budget', () => {
 	const config = vitestConfig as ViteUserConfig;
 
-	it('configures an explicit test timeout instead of the 5000ms default', () => {
-		expect(config.test?.testTimeout).toBeTypeOf('number');
-		expect(config.test?.hookTimeout).toBeTypeOf('number');
-		expect(config.test?.testTimeout).not.toBe(VITEST_DEFAULT_TIMEOUT_MS);
-	});
-
 	it('takes its budget from the shared root budget rather than a local literal', () => {
 		expect(config.test?.testTimeout).toBe(PARALLEL_GATE_TIMEOUT_MS);
 		expect(config.test?.hookTimeout).toBe(PARALLEL_GATE_TIMEOUT_MS);

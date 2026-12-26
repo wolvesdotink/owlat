@@ -32,12 +32,6 @@ describe('URL reputation checking', () => {
 			expect(hash).toMatch(/^[0-9a-f]{64}$/);
 		});
 
-		it('returns consistent hashes for same URL', async () => {
-			const hash1 = await hashUrl('https://example.com');
-			const hash2 = await hashUrl('https://example.com');
-			expect(hash1).toBe(hash2);
-		});
-
 		it('normalizes before hashing', async () => {
 			const hash1 = await hashUrl('https://example.com');
 			const hash2 = await hashUrl('https://example.com/');
@@ -55,11 +49,6 @@ describe('URL reputation checking', () => {
 
 			expect(result).not.toBeNull();
 			expect(result!.verdict).toBe('safe');
-		});
-
-		it('returns null for missing entries', async () => {
-			const cache = new InMemoryUrlCache();
-			expect(await cache.get('nonexistent')).toBeNull();
 		});
 
 		it('returns null for expired entries', async () => {

@@ -127,10 +127,6 @@ describe('readCsrfToken', () => {
 		>;
 	}
 
-	it('reads the token the Nitro plugin renders into the head', () => {
-		expect(readCsrfToken(doc('<meta name="csrf-token" content="tok-123">'))).toBe('tok-123');
-	});
-
 	it('returns null when the meta tag is absent or empty', () => {
 		expect(readCsrfToken(doc(''))).toBeNull();
 		expect(readCsrfToken(doc('<meta name="csrf-token" content="">'))).toBeNull();

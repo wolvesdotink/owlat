@@ -45,11 +45,6 @@ describe('assertSingletonOrgInvariant', () => {
 		// between tests so each case re-exercises the DB path.
 		_resetSingletonOrgCacheForTests();
 	});
-	it('passes when exactly one organization exists and the session matches it', async () => {
-		const ctx = makeCtx([{ id: 'org_singleton' }]);
-
-		await expect(assertSingletonOrgInvariant(ctx, 'org_singleton')).resolves.toBeUndefined();
-	});
 
 	it('passes with a raw `_id`-only doc (current component shape — no `id` field)', async () => {
 		// The live adapter returns RAW component docs: current versions expose the
@@ -74,14 +69,6 @@ describe('assertSingletonOrgInvariant', () => {
 
 		await expect(assertSingletonOrgInvariant(ctx, 'org_a')).rejects.toThrow(
 			/Multi-organization mode is not supported/
-		);
-	});
-
-	it('throws when the session points at a different org than the singleton', async () => {
-		const ctx = makeCtx([{ id: 'org_singleton' }]);
-
-		await expect(assertSingletonOrgInvariant(ctx, 'org_stale_or_attacker')).rejects.toThrow(
-			/does not match the deployment singleton/
 		);
 	});
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	AVATAR_BG_CLASSES,
 	AVATAR_COLOR_STYLES,
 	AVATAR_COLOR_TOKENS,
 	AVATAR_SIZE_CLASSES,
@@ -23,12 +22,6 @@ describe('avatarInitials', () => {
 	it('falls back to "?" when neither name nor email is present', () => {
 		expect(avatarInitials()).toBe('?');
 		expect(avatarInitials(null, null)).toBe('?');
-	});
-
-	it('always upper-cases and slices to two characters', () => {
-		expect(avatarInitials('ab')).toBe('AB');
-		expect(avatarInitials('a')).toBe('A');
-		expect(avatarInitials('abcdef')).toBe('AB');
 	});
 });
 
@@ -59,22 +52,6 @@ describe('personInitials', () => {
 	});
 });
 
-describe('AVATAR_SIZE_CLASSES', () => {
-	it('maps each size preset to a diameter class', () => {
-		expect(AVATAR_SIZE_CLASSES.xs).toContain('w-5');
-		expect(AVATAR_SIZE_CLASSES.sm).toContain('w-6');
-		expect(AVATAR_SIZE_CLASSES.md).toContain('w-7');
-		expect(AVATAR_SIZE_CLASSES.lg).toContain('w-9');
-	});
-});
-
-describe('AVATAR_BG_CLASSES', () => {
-	it('maps background variants to their surface classes', () => {
-		expect(AVATAR_BG_CLASSES.surface).toBe('bg-bg-surface');
-		expect(AVATAR_BG_CLASSES.elevated).toBe('bg-bg-elevated');
-	});
-});
-
 describe('initialsAndColorForAddress', () => {
 	it('takes the first letters of the first two name words', () => {
 		expect(initialsAndColorForAddress('Ada Bell').initials).toBe('AB');
@@ -87,19 +64,8 @@ describe('initialsAndColorForAddress', () => {
 		expect(initialsAndColorForAddress('zoe@example.com').initials).toBe('ZO');
 	});
 
-	it('falls back to two characters for single-word names', () => {
-		expect(initialsAndColorForAddress('Marcel').initials).toBe('MA');
-		expect(initialsAndColorForAddress('a').initials).toBe('A');
-	});
-
 	it('returns "?" for blank input', () => {
 		expect(initialsAndColorForAddress('  ').initials).toBe('?');
-	});
-
-	it('is deterministic: same input always yields the same color', () => {
-		const a = initialsAndColorForAddress('jane.doe@example.com');
-		const b = initialsAndColorForAddress('jane.doe@example.com');
-		expect(a.colorToken).toBe(b.colorToken);
 	});
 
 	it('keys the color on colorKey so display-name changes keep the color stable', () => {

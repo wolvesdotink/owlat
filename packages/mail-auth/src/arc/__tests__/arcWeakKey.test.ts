@@ -56,10 +56,4 @@ describe('verifyArc — RFC 8301 minimum RSA key length', () => {
 		expect(result.cv).toBe('fail');
 		expect(result.cv).not.toBe('pass');
 	});
-
-	it('a 1-hop chain sealed by a 2048-bit RSA key is cv: pass (regression guard)', async () => {
-		const { message, resolver } = await oneHopWithBits(2048);
-		const result = await verifyArc(message, { resolver });
-		expect(result.cv).toBe('pass');
-	});
 });

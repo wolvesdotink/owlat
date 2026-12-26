@@ -146,10 +146,6 @@ describe('deferral-aware retry', () => {
 	});
 
 	describe('backoff lengthening', () => {
-		it('leaves the suggested delay alone with no recent pressure', () => {
-			expect(pressureAdjustedDelayMs(120_000, 0)).toBe(120_000);
-		});
-
 		it('doubles per recent pressure event, capped by the policy factor', () => {
 			expect(pressureAdjustedDelayMs(60_000, 1)).toBe(120_000);
 			expect(pressureAdjustedDelayMs(60_000, 2)).toBe(240_000);

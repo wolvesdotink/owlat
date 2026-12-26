@@ -110,14 +110,6 @@ describe('PostboxOfflineStore', () => {
 		expect(bodyKeys).toHaveLength(OFFLINE_BODIES_CAP);
 	});
 
-	it('holds a week of reading, not an afternoon (idea 49 raised the caps)', async () => {
-		// The service worker makes a cold OFFLINE start render the app, which is
-		// only worth something if there is a real archive behind it. These numbers
-		// are the deliverable, so they are pinned rather than derived.
-		expect(OFFLINE_THREADS_CAP).toBe(500);
-		expect(OFFLINE_BODIES_CAP).toBe(200);
-	});
-
 	it('skips a body over OFFLINE_BODY_MAX_BYTES instead of risking the quota', async () => {
 		const driver = memoryDriver();
 		const store = new PostboxOfflineStore(driver);

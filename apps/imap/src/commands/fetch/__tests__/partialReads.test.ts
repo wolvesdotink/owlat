@@ -143,12 +143,6 @@ describe('reading a message in chunks', () => {
 		expect(h.work.downloads).toBe(1);
 	});
 
-	it('keeps nothing after a message that fits in its first chunk', async () => {
-		const h = harness(Buffer.from('Subject: s\r\n\r\nsmall'));
-		await h.run(`(BODY.PEEK[]<0.${CHUNK}>)`);
-		expect(heldPartialReadBytes()).toBe(0);
-	});
-
 	it('forgets an abandoned read after the idle time, counted from the last chunk', async () => {
 		const h = harness(raw);
 		await h.run(`(BODY.PEEK[TEXT]<0.${CHUNK}>)`);

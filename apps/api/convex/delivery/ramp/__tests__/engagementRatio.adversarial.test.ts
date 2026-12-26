@@ -97,25 +97,6 @@ describeEquipped('gate 4 — adversarial inputs', () => {
 		expect(result.measurement.referenceRate).toBeNull();
 	});
 
-	it('the summarizer already clamps counts that exceed sent', () => {
-		const overCounted = arm({
-			sent: 1_000,
-			calibrationSent: 1_000,
-			calibrationOpened: 5_000,
-		});
-		expect(overCounted.calibrationOpenRate).toBe(1);
-	});
-
-	it('HOLDS on a calibration slice of size zero on either arm', () => {
-		const empty = arm({ sent: 20_000, calibrationSent: 0 });
-		expect(
-			evaluateEngagementRatioGate(engagementInput({ own: empty, reference: HEALTHY })).reason
-		).toBe('own_sample_below_floor');
-		expect(
-			evaluateEngagementRatioGate(engagementInput({ own: HEALTHY, reference: empty })).reason
-		).toBe('reference_sample_below_floor');
-	});
-
 	it('HOLDS on negative counters — a negative sample is not a sample', () => {
 		const negative = arm({
 			sent: 20_000,

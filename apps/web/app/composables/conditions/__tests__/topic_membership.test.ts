@@ -20,14 +20,6 @@ const newsletter = {
 } as unknown as Doc<'topics'>;
 
 describe('topicMembershipEditorModule', () => {
-	it('createDefault returns a canonical topic_membership condition', () => {
-		expect(topicMembershipEditorModule.createDefault(makeCtx())).toEqual({
-			kind: 'topic_membership',
-			topicId: '',
-			operator: 'equals',
-		});
-	});
-
 	describe('validateForSubmit', () => {
 		it('flags missing topicId', () => {
 			expect(

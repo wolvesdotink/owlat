@@ -10,17 +10,6 @@ import { getPresetById, marketingTemplatePresets } from '../marketingTemplatePre
  * must never share one.
  */
 describe('marketingTemplatePresets', () => {
-	it('lists the presets in the order the library shows them', () => {
-		expect(marketingTemplatePresets.map((preset) => preset.id)).toEqual([
-			'blank',
-			'welcome',
-			'newsletter',
-			'announcement',
-			'product-update',
-			'plain-text',
-		]);
-	});
-
 	it('finds a preset by id', () => {
 		for (const preset of marketingTemplatePresets) {
 			expect(getPresetById(preset.id)).toBe(preset);

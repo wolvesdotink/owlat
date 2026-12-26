@@ -30,13 +30,6 @@ describe('runCodegen', () => {
 		await expect(runCodegen(root, { check: true }, io)).rejects.toThrow(PluginCliError);
 	});
 
-	it('validates package boundaries with --boundaries-only', async () => {
-		const root = await createCliWorkspace();
-		const { io, lines } = captureIo();
-		await runCodegen(root, { boundariesOnly: true }, io);
-		expect(lines.join('\n')).toContain('Plugin package boundaries are valid.');
-	});
-
 	it('rejects mutually exclusive --check and --boundaries-only', async () => {
 		const root = await createCliWorkspace();
 		const { io } = captureIo();

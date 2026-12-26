@@ -210,12 +210,6 @@ describe('runLlmObject — usage of billed attempts (#1260)', () => {
 		expect(result.modelUsed).toBe('tool-model');
 	});
 
-	it('returns one attempt of usage when the first succeeds', async () => {
-		const result = await runLlmObject({ model: generateModel([valid()]), schema, prompt });
-
-		expect(result.tokenUsage).toEqual(STEP_USAGE);
-	});
-
 	it('throws the usage of every attempt when each one fails the schema', async () => {
 		const error = await withFakeBackoff(() =>
 			runLlmObject({

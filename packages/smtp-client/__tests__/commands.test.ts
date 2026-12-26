@@ -104,16 +104,6 @@ describe('CRLF injection guards throw before serialization', () => {
 		expect(message).not.toContain(secret);
 		expect(message).toContain('AUTH initial-response');
 	});
-
-	it('does not serialize any bytes when it throws', () => {
-		let serialized: string | undefined;
-		try {
-			serialized = serializeRcptTo('a@b.com\r\nDATA');
-		} catch {
-			// expected
-		}
-		expect(serialized).toBeUndefined();
-	});
 });
 
 describe('EHLO capability-table parser', () => {

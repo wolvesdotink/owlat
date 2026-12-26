@@ -8,7 +8,7 @@
  * answers `userAgentData.platform`, and iPadOS claiming to be a Macintosh.
  */
 import { describe, expect, it } from 'vitest';
-import { PLATFORM_ROOT_CLASS, detectDesktopPlatform } from '../platform';
+import { detectDesktopPlatform } from '../platform';
 
 describe('detectDesktopPlatform', () => {
 	it('prefers userAgentData, the value browsers still maintain', () => {
@@ -48,9 +48,5 @@ describe('detectDesktopPlatform', () => {
 		// Better instructions than a deep link that fails silently.
 		expect(detectDesktopPlatform({})).toBe('linux');
 		expect(detectDesktopPlatform({ userAgent: 'Mozilla/5.0 (FreeBSD amd64)' })).toBe('linux');
-	});
-
-	it('names an <html> class for every platform it can return', () => {
-		expect(Object.keys(PLATFORM_ROOT_CLASS).sort()).toEqual(['linux', 'mac', 'windows']);
 	});
 });

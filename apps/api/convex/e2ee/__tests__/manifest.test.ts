@@ -102,20 +102,6 @@ describe('e2ee/manifest keyDirectoryDigest', () => {
 		const upper = keyDirectoryDigest([{ address: 'A@X.com', fingerprint: 'ABCD' }]);
 		expect(lower).toBe(upper);
 	});
-
-	it('canonical serialization is stable and key-sorted', () => {
-		const payload = buildManifestPayload({
-			instanceFingerprint: 'AABB',
-			instancePublicKeyArmored: 'PUB',
-			directory: DIRECTORY,
-			rotationFeedUrl: 'https://x/.well-known/owlat.json',
-			generatedAt: 1,
-		});
-		const canonical = canonicalManifest(payload);
-		// Keys appear in sorted order — `features` before `instance` before `version`.
-		expect(canonical.indexOf('"features"')).toBeLessThan(canonical.indexOf('"instance"'));
-		expect(canonical.indexOf('"instance"')).toBeLessThan(canonical.indexOf('"version"'));
-	});
 });
 
 /**

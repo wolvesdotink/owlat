@@ -276,6 +276,22 @@ describe('picture fields of the other blocks', () => {
 			source: 'iconUrl',
 			storage: 'iconStorageId',
 		},
+		{
+			type: 'social',
+			key: 'links',
+			items: [
+				{ platform: 'github', url: 'https://example.com/a', enabled: true },
+				{ platform: 'mastodon', url: 'https://example.com/b', enabled: true },
+			],
+			field: 'Dark Mode Icon',
+			picked: {
+				darkIconUrl: PICKED.url,
+				darkIconStorageId: PICKED.storageId,
+				darkIconMediaAssetId: PICKED.mediaAssetId,
+			},
+			source: 'darkIconUrl',
+			storage: 'darkIconStorageId',
+		},
 	] as const)('$type items: $field goes to the item it belongs to', async (row) => {
 		const wrapper = mountField(row.type, row.key, row.items);
 		const [first, second] = row.items;
@@ -314,7 +330,7 @@ describe('picture fields of the other blocks', () => {
 				.flatMap((field) => field.itemSchema ?? [field])
 				.filter((field) => field.type === 'image')
 		);
-		expect(pictures).toHaveLength(10);
+		expect(pictures).toHaveLength(11);
 		for (const field of pictures) expect(pictureIdentityKeys(field.key), field.key).toBeDefined();
 	});
 });

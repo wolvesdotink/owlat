@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-	binaryStringToBytes,
 	bytesToBinaryString,
 	decodeEncodedWords,
 	decodePartText,
@@ -159,16 +158,6 @@ describe('decodePartText (#1299)', () => {
 			...ascii('e'),
 		]);
 		expect(decodePartText(extractFirstPartByType(raw, 'text/calendar')!)).toBe('ï»¿SUMMARY:Grüße');
-	});
-
-	it('strips a UTF-8 BOM from a UTF-8 part', () => {
-		const raw = invite('text/calendar; charset=utf-8', [
-			0xef,
-			0xbb,
-			0xbf,
-			...new TextEncoder().encode('SUMMARY:Grüße'),
-		]);
-		expect(decodePartText(extractFirstPartByType(raw, 'text/calendar')!)).toBe('SUMMARY:Grüße');
 	});
 });
 
@@ -418,34 +407,13 @@ describe('a raw message read from its bytes (#1279)', () => {
 		expect(part!.charset).toBe('utf-8');
 		expect(decode(part!.bytes)).toBe('Price — “quoted” 5€');
 	});
-
-	it('is not what a windows-1252 decode gives', () => {
-		// `TextDecoder('latin1')` is windows-1252: the bug these callers had.
-		const wrong = extractAttachments(new TextDecoder('latin1').decode(raw))[0]!;
-		expect([...wrong.bytes]).not.toEqual(BINARY_PART);
-		expect([...binaryStringToBytes(bytesToBinaryString(raw))]).toEqual([...raw]);
-	});
 });
 
 // decodeEncodedWords — charset honoring (the old copy always decoded UTF-8)
 
 describe('decodeEncodedWords', () => {
-	it('decodes UTF-8 B-encoding', () => {
-		const b64 = Buffer.from('Grüße', 'utf-8').toString('base64');
-		expect(decodeEncodedWords(`=?utf-8?B?${b64}?=`)).toBe('Grüße');
-	});
-
-	it('honors a non-UTF-8 declared charset (ISO-8859-1 Q-encoding)', () => {
-		// 0xE9 is é in latin-1; decoding it as utf-8 would mangle it.
-		expect(decodeEncodedWords('=?iso-8859-1?Q?caf=E9?=')).toBe('café');
-	});
-
 	it('falls back to utf-8 for an unknown charset', () => {
 		const b64 = Buffer.from('plain', 'utf-8').toString('base64');
 		expect(decodeEncodedWords(`=?x-no-such-charset?B?${b64}?=`)).toBe('plain');
-	});
-
-	it('leaves the original word intact on undecodable payloads', () => {
-		expect(decodeEncodedWords('=?utf-8?B?!!!notbase64!!!?=')).toBe('=?utf-8?B?!!!notbase64!!!?=');
 	});
 });

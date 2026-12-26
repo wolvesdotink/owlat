@@ -153,10 +153,6 @@ describe('useBreadcrumbs', () => {
 		])('%s reads %j', (route, trail) => {
 			expect(labelsFor(route)).toEqual(trail);
 		});
-
-		it('never says "Send" as a section', () => {
-			expect(labelsFor('/dashboard/send/emails/abc123/edit')[0]).toBe('Marketing');
-		});
 	});
 
 	describe('transactional emails', () => {

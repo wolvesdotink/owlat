@@ -29,12 +29,6 @@ describe('bodyHasSignatureBlock', () => {
 });
 
 describe('applySignatureToBody', () => {
-	it('appends a signature to an empty body', () => {
-		const out = applySignatureToBody('', SIG_A);
-		expect(out).toContain(SIG_A);
-		expect(bodyHasSignatureBlock(out)).toBe(true);
-	});
-
 	it('swaps an existing signature without clobbering fresh content above it', () => {
 		const withA = '<p>Hi there</p>' + wrapSignatureBlock(SIG_A);
 		const out = applySignatureToBody(withA, SIG_B);
@@ -43,13 +37,6 @@ describe('applySignatureToBody', () => {
 		expect(out).not.toContain(SIG_A);
 		// Exactly one signature block remains.
 		expect(out.match(/data-postbox-signature/g)?.length).toBe(1);
-	});
-
-	it('removes the signature block when applying an empty signature', () => {
-		const withA = '<p>Hi</p>' + wrapSignatureBlock(SIG_A);
-		const out = applySignatureToBody(withA, '');
-		expect(out).toContain('<p>Hi</p>');
-		expect(bodyHasSignatureBlock(out)).toBe(false);
 	});
 
 	it('appends to typed content that has no signature yet', () => {

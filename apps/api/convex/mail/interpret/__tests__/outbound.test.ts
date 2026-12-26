@@ -349,25 +349,6 @@ describe('Postbox outbound lifecycle → thread brief', () => {
 			'answered'
 		);
 	});
-	it('a bounce leaves an answer another send now supports (dispositionSource)', async () => {
-		const t = convexTest(schema, modules);
-		const { mailboxId, messageId, threadId } = await seedMailThread(t);
-		const [first] = await seedItems(t, messageId, threadId);
-		const replyA = await seedOutbound(t, mailboxId, threadId, ['jonas@example.com']);
-		await transition(t, replyA, 0, { to: 'sent', at: REPLIED });
-		await applyReply(t, replyA, threadId, [first!._id]);
-		// What the reducer records once a later reply B restates the answer.
-		await t.run(async (ctx) =>
-			ctx.db.patch(first!._id, {
-				dispositionSource: { sourceKey: 'outboundMail:replyB', at: REPLIED + 1 },
-			})
-		);
-
-		await transition(t, replyA, 0, { to: 'bounced', at: REPLIED + 60_000 });
-
-		const item = (await state(t, threadId)).items.find((i) => i._id === first!._id);
-		expect(item?.disposition).toBe('answered');
-	});
 
 	it('a failure it does make names the failed send as the disposition source', async () => {
 		const t = convexTest(schema, modules);

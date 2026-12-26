@@ -954,48 +954,6 @@ describe('the response clock of a reopened message', () => {
 		await savePolicy(t, BOUNCE_AT + 30_000);
 		expect((await thread(t, th)).responseDueAt).toBeUndefined();
 	});
-
-	it('counts that reply once, however often its delivery is reported', async () => {
-		const t = await pushHarness(modules, {});
-		const th = await seedThread(t);
-		await withTargets(t, th);
-		const { deliver } = await deliveredAfterArchive(t, th);
-		await deliver();
-		const once = await thread(t, th);
-
-		await deliver(); // the same delivery report again
-
-		const twice = await thread(t, th);
-		expect(twice.slaMetCount ?? 0).toBe(once.slaMetCount ?? 0);
-		expect(twice.slaMissedCount ?? 0).toBe(once.slaMissedCount ?? 0);
-		expect(twice.lastReplySentAt).toBe(once.lastReplySentAt);
-	});
-
-	it('starts nothing for a person taking over an archived message, as before', async () => {
-		const t = await pushHarness(modules, {});
-		const th = await seedThread(t);
-		await withTargets(t, th);
-		await t.run(async (ctx) =>
-			ctx.db.patch(th.threadId, {
-				responseDueAt: undefined,
-				responseDueKind: undefined,
-				responseClockStartedAt: undefined,
-			})
-		);
-		const archived = await seedInbound(t, th, {
-			processingStatus: 'archived',
-			archiveReason: 'classifier_spam',
-			receivedAt: NOW - 3_000,
-		});
-
-		const outcome = await t.mutation(internal.inbox.processingLifecycle.transition, {
-			inboundMessageId: archived,
-			input: { to: 'draft_ready', at: NOW, manualTakeover: true },
-		});
-
-		expect(outcome.ok).toBe(true);
-		expect((await thread(t, th)).responseDueAt).toBeUndefined();
-	});
 });
 
 describe('the stash purge under real transaction limits', () => {

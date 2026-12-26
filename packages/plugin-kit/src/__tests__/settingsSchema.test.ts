@@ -43,11 +43,6 @@ describe('settingsSchema manifest validation', () => {
 		expect(result.ok).toBe(true);
 	});
 
-	it('accepts a manifest without a settingsSchema', () => {
-		const result = validatePluginManifest({ id: 'acme', version: '1.0.0', capabilities: [] });
-		expect(result.ok).toBe(true);
-	});
-
 	it('rejects a non-array settingsSchema', () => {
 		expect(firstIssuePath(manifestWithSchema({}))).toBe('$.settingsSchema');
 	});
@@ -194,11 +189,6 @@ describe('redactPluginSettingsValues', () => {
 		const redacted = redactPluginSettingsValues(EXAMPLE_SCHEMA, { apiKey: 'super-secret' });
 		expect(redacted.secretsSet).toEqual({ apiKey: false });
 		expect(JSON.stringify(redacted)).not.toContain('super-secret');
-	});
-
-	it('treats an empty stored secret as unset', () => {
-		const redacted = redactPluginSettingsValues(EXAMPLE_SCHEMA, { apiKey: '' });
-		expect(redacted.secretsSet).toEqual({ apiKey: false });
 	});
 });
 

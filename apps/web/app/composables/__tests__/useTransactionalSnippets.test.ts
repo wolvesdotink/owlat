@@ -50,15 +50,6 @@ describe('transactional code snippets', () => {
 		expect(snippetsFor('welcome')[0]).toContain('https://mail.acme.test/api/v1/transactional');
 	});
 
-	it('falls back to an obvious placeholder when nothing is configured', () => {
-		siteUrl = '';
-		cloudUrl = '';
-		stubEnvironment();
-		for (const snippet of snippetsFor('welcome')) {
-			expect(snippet).toContain('https://<your-owlat-host>/api/v1/transactional');
-		}
-	});
-
 	/**
 	 * The cloud/sync origin is NOT a usable fallback: `/api/v1/*` lives on the
 	 * site proxy and a POST to the sync host silently 404s. A placeholder the

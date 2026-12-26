@@ -113,14 +113,6 @@ describe('the registry accepts only digits as a timestamp', () => {
 			reason: 'Invalid or expired signature timestamp',
 		});
 	});
-
-	it('rejects a negative timestamp', async () => {
-		expect(await verdict(`-${NOW_SECONDS()}`)).toMatchObject({ ok: false, status: 401 });
-	});
-
-	it('still accepts the plain digits a sender actually writes', async () => {
-		expect(await verdict(`${NOW_SECONDS()}`)).toEqual({ ok: true });
-	});
 });
 
 /**

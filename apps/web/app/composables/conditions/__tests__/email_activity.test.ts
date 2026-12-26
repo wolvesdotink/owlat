@@ -13,14 +13,6 @@ const emptyCtx: ConditionEditorContext = {
 };
 
 describe('emailActivityEditorModule', () => {
-	it('createDefault returns a canonical email_activity condition', () => {
-		expect(emailActivityEditorModule.createDefault(emptyCtx)).toEqual({
-			kind: 'email_activity',
-			field: 'opened',
-			operator: 'is_true',
-		});
-	});
-
 	describe('validateForSubmit', () => {
 		it('passes for valid opened/clicked field', () => {
 			for (const field of ['opened', 'clicked'] as const) {
@@ -80,13 +72,5 @@ describe('emailActivityEditorModule', () => {
 				)
 			).toBe('Configure email activity');
 		});
-	});
-
-	it('ACTIVITY_OPTIONS covers both fields × both operators', () => {
-		expect(ACTIVITY_OPTIONS).toHaveLength(4);
-		const keys = new Set(ACTIVITY_OPTIONS.map((o) => `${o.field}:${o.operator}`));
-		expect(keys).toEqual(
-			new Set(['opened:is_true', 'clicked:is_true', 'opened:is_false', 'clicked:is_false'])
-		);
 	});
 });

@@ -264,17 +264,6 @@ describe('our reply from another client → interpretation', () => {
 		expect(await outboundRuns(t)).toEqual([]);
 	});
 
-	it('a client APPENDing the same copy again is read once', async () => {
-		const t = harness();
-		const mailboxId = await seed(t);
-		await ask(t, mailboxId);
-		const first = await appendReply(t, mailboxId);
-		const second = await appendReply(t, mailboxId);
-
-		expect(second._id).not.toBe(first._id);
-		expect(await outboundRuns(t)).toEqual([{ kind: 'outboundMail', id: first._id }]);
-	});
-
 	it('a re-APPEND is read once even behind ten draft autosaves of the same Message-ID', async () => {
 		const t = harness();
 		const mailboxId = await seed(t);

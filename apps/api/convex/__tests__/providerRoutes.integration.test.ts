@@ -144,14 +144,6 @@ afterEach(() => {
 });
 
 describe('providerRoutes mutation contracts', () => {
-	it('setRoute returns a truthy id the UI can use as a success signal', async () => {
-		const t = convexTest(schema, modules).withIdentity(identity);
-
-		const id = await t.mutation(api.delivery.providerRoutes.setRoute, singleMtaRoute);
-
-		expect(id).toBeTruthy();
-	});
-
 	it('keeps a controller-owned strategy through an unrelated edit', async () => {
 		// The operator UI never OFFERS `adaptive_mix` — the ramp controller writes
 		// it — but a route already carrying it goes back through this mutation on

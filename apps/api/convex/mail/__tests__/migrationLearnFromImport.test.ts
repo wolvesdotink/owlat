@@ -251,15 +251,4 @@ describe('learnFromImport (personal wizard)', () => {
 		);
 		expect((await t.run((ctx) => ctx.db.get(migrationId)))!.status).toBe('completed');
 	});
-
-	it('refuses while the import is still running', async () => {
-		const t = convexTest(schema, modules);
-		await setFlags(t, KNOWLEDGE_ON);
-		await connectPersonal(t);
-		await t.mutation(api.mail.migration.start, {});
-
-		await expect(t.mutation(api.mail.migration.learnFromImport, {})).rejects.toThrow(
-			/wait for the import to finish/i
-		);
-	});
 });

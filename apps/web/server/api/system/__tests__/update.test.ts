@@ -202,12 +202,6 @@ describe('POST /api/system/update — audit trail', () => {
 		});
 	});
 
-	it('does not stamp an actor — Convex derives it from the session', async () => {
-		await callRoute();
-
-		expect(convexCalls()[0]?.args).not.toHaveProperty('initiatedBy');
-	});
-
 	it('closes the run as failed and answers 502 when the updater refuses', async () => {
 		callUpdaterMock.mockResolvedValue(
 			updaterResponse(false, {

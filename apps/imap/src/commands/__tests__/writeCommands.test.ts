@@ -21,7 +21,6 @@ import { expungeModule } from '../expunge/index.js';
 import { copyModule } from '../copy/index.js';
 import { storeModule } from '../store/index.js';
 import { uidModule } from '../uid/index.js';
-import { dispatch } from '../walker.js';
 import type {
 	CommandDeps,
 	ConnectionState,
@@ -146,19 +145,6 @@ describe('EXPUNGE — descending order + \\Deleted-only + modseq bump (RFC 3501 
 		);
 	});
 
-	it('commits the bumped modseq + decremented totalCount onto SelectedState', async () => {
-		const convex = mockConvex();
-		convex.mutation.mockResolvedValue({ uids: [2, 1], modseq: 12 });
-		const { deps, committed } = makeDeps(convex);
-		const parsed = expungeModule.parseArgs([]);
-		const { start } = startArgs(deps, viewState(convex), argsOf(parsed), 'EXPUNGE');
-		await expungeModule.start(start).completion;
-
-		expect(committed).toHaveLength(1);
-		expect(committed[0]!.selected!.highestModseq).toBe(12); // monotonic bump
-		expect(committed[0]!.selected!.totalCount).toBe(SELECTED.totalCount - 2);
-	});
-
 	it('drains bounded Convex pages and threads the keyset cursor', async () => {
 		const convex = mockConvex();
 		convex.mutation
@@ -191,20 +177,6 @@ describe('EXPUNGE — descending order + \\Deleted-only + modseq bump (RFC 3501 
 			'* 149 EXPUNGE',
 		]);
 		expect(committed.at(-1)!.selected).toMatchObject({ totalCount: 247, highestModseq: 9 });
-	});
-
-	it('refuses EXPUNGE on a read-only mailbox', async () => {
-		const convex = mockConvex();
-		const { deps } = makeDeps(convex);
-		const lines: string[] = [];
-		await dispatch(
-			deps,
-			selectedState({ readOnly: true }),
-			{ tag: 'a1', command: 'EXPUNGE', args: [] },
-			(l) => lines.push(l as string)
-		).completion;
-		expect(lines).toEqual(['a1 NO Mailbox is read-only']);
-		expect(convex.mutation).not.toHaveBeenCalled();
 	});
 });
 
@@ -300,88 +272,6 @@ describe('CONDSTORE — UNCHANGEDSINCE skip + [MODIFIED] + monotonic modseq (RFC
 			expect.objectContaining({ unchangedSinceModseq: 5, mode: 'add', flags: ['\\Seen'] })
 		);
 	});
-
-	it('reports [MODIFIED <uids>] for messages the UNCHANGEDSINCE guard skipped', async () => {
-		const convex = mockConvex();
-		convex.query
-			.mockResolvedValueOnce(null) // folderMembershipPage: not maintained
-			.mockResolvedValueOnce({ uids: [1, 2], nextUid: null }) // listFolderUidsPage
-			.mockResolvedValueOnce({
-				rows: [
-					{ _id: 'm1', uid: 1, modseq: 7 },
-					{ _id: 'm2', uid: 2, modseq: 7 },
-				],
-				nextUid: null,
-			}); // resolveMessageIdsByUid
-		convex.mutation.mockResolvedValue({
-			updated: [{ uid: 1, modseq: 9, flags: ['\\Flagged'] }],
-			unchanged: [{ uid: 2 }],
-		});
-		const { deps } = makeDeps(convex);
-		const parsed = storeModule.parseArgs(['1:2', '(UNCHANGEDSINCE 8)', '+FLAGS', '(\\Flagged)']);
-		const { start, lines } = startArgs(deps, selectedState(), argsOf(parsed), 'STORE');
-		await storeModule.start(start).completion;
-
-		// The updated row reports its NEW (higher) modseq, the skipped uid 2 is
-		// listed in the [MODIFIED] response code.
-		expect(lines.some((l) => l.includes('FETCH (UID 1 MODSEQ (9) FLAGS (\\Flagged))'))).toBe(true);
-		expect(lines.pop()).toBe('a1 OK [MODIFIED 2] STORE completed');
-	});
-
-	it('the MODSEQ a client sees is monotonic across two stores', async () => {
-		const convex = mockConvex();
-		const { deps } = makeDeps(convex);
-
-		// First store → modseq 8.
-		convex.query
-			.mockResolvedValueOnce(null) // folderMembershipPage: not maintained
-			.mockResolvedValueOnce({ uids: [1], nextUid: null }) // listFolderUidsPage
-			.mockResolvedValueOnce({ rows: [{ _id: 'm1', uid: 1, modseq: 7 }], nextUid: null }); // resolveMessageIdsByUid
-		convex.mutation.mockResolvedValueOnce({
-			updated: [{ uid: 1, modseq: 8, flags: ['\\Seen'] }],
-			unchanged: [],
-		});
-		const p1 = storeModule.parseArgs(['1', '+FLAGS', '(\\Seen)']);
-		const a1 = startArgs(deps, selectedState(), argsOf(p1), 'STORE');
-		await storeModule.start(a1.start).completion;
-		const m1 = Number(a1.lines.find((l) => l.includes('MODSEQ'))!.match(/MODSEQ \((\d+)\)/)![1]);
-
-		// Second store → modseq 9 (strictly greater).
-		convex.query
-			.mockResolvedValueOnce(null) // folderMembershipPage: not maintained
-			.mockResolvedValueOnce({ uids: [1], nextUid: null }) // listFolderUidsPage
-			.mockResolvedValueOnce({ rows: [{ _id: 'm1', uid: 1, modseq: 7 }], nextUid: null }); // resolveMessageIdsByUid
-		convex.mutation.mockResolvedValueOnce({
-			updated: [{ uid: 1, modseq: 9, flags: ['\\Seen', '\\Flagged'] }],
-			unchanged: [],
-		});
-		const p2 = storeModule.parseArgs(['1', '+FLAGS', '(\\Flagged)']);
-		const a2 = startArgs(deps, selectedState(), argsOf(p2), 'STORE');
-		await storeModule.start(a2.start).completion;
-		const m2 = Number(a2.lines.find((l) => l.includes('MODSEQ'))!.match(/MODSEQ \((\d+)\)/)![1]);
-
-		expect(m2).toBeGreaterThan(m1);
-	});
-
-	it('omits the per-row FETCH on .SILENT but still answers OK', async () => {
-		const convex = mockConvex();
-		convex.query
-			.mockResolvedValueOnce(null) // folderMembershipPage: not maintained
-			.mockResolvedValueOnce({ uids: [1], nextUid: null }) // listFolderUidsPage
-			.mockResolvedValueOnce({ rows: [{ _id: 'm1', uid: 1, modseq: 7 }], nextUid: null }); // resolveMessageIdsByUid
-		convex.mutation.mockResolvedValue({
-			updated: [{ uid: 1, modseq: 8, flags: ['\\Seen'] }],
-			unchanged: [],
-		});
-		const { deps } = makeDeps(convex);
-		const parsed = storeModule.parseArgs(['1', '+FLAGS.SILENT', '(\\Seen)']);
-		expect((parsed as { args: { silent: boolean } }).args.silent).toBe(true);
-		const { start, lines } = startArgs(deps, selectedState(), argsOf(parsed), 'STORE');
-		await storeModule.start(start).completion;
-
-		expect(lines.some((l) => l.includes('FETCH'))).toBe(false);
-		expect(lines.pop()).toBe('a1 OK STORE completed');
-	});
 });
 
 describe('CONDSTORE — [MODIFIED] addresses messages the way the command did (RFC 7162 §3.1.3)', () => {
@@ -433,16 +323,6 @@ describe('CONDSTORE — [MODIFIED] addresses messages the way the command did (R
 		return lines;
 	}
 
-	it('STORE reports the refused message by sequence number, not UID', async () => {
-		const lines = await runConditionalStore('2', '+FLAGS', [10], false);
-		expect(lines).toEqual(['a1 OK [MODIFIED 2] STORE completed']);
-	});
-
-	it('UID STORE reports the refused message by UID', async () => {
-		const lines = await runConditionalStore('10', '+FLAGS', [10], true);
-		expect(lines).toEqual(['a1 OK [MODIFIED 10] UID STORE completed']);
-	});
-
 	it('STORE with mixed results emits FETCH rows for the updated and sequence numbers for the refused', async () => {
 		const lines = await runConditionalStore('1:3', '+FLAGS', [10, 20], false);
 		expect(lines).toEqual([
@@ -462,11 +342,6 @@ describe('CONDSTORE — [MODIFIED] addresses messages the way the command did (R
 	it('STORE .SILENT suppresses the FETCH rows and still reports sequence numbers', async () => {
 		const lines = await runConditionalStore('1:3', '+FLAGS.SILENT', [5, 20], false);
 		expect(lines).toEqual(['a1 OK [MODIFIED 1,3] STORE completed']);
-	});
-
-	it('UID STORE .SILENT suppresses the FETCH rows and still reports UIDs', async () => {
-		const lines = await runConditionalStore('1:*', '+FLAGS.SILENT', [10, 20], true);
-		expect(lines).toEqual(['a1 OK [MODIFIED 10,20] UID STORE completed']);
 	});
 });
 

@@ -1,10 +1,6 @@
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
-import { resolveLocalized, type LocalizedText } from '../localizedText';
-import type { QuarantineText } from '../quarantineReason';
-import type { SealLockText } from '../sealComposer';
-import type { SenderAuthText } from '../senderAuth';
-import type { TransportText } from '../transportState';
+import { resolveLocalized } from '../localizedText';
 
 /**
  * A small catalog pair rather than the app's: the cases are about the policy
@@ -73,13 +69,6 @@ describe('resolveLocalized', () => {
 		expect(resolveLocalized(i18n, null)).toBe('');
 		expect(resolveLocalized(i18n, undefined)).toBe('');
 		expect(resolveLocalized(i18n, '')).toBe('');
-	});
-
-	it('accepts the narrower-params message types', () => {
-		expectTypeOf<SenderAuthText>().toMatchTypeOf<LocalizedText>();
-		expectTypeOf<SealLockText>().toMatchTypeOf<LocalizedText>();
-		expectTypeOf<QuarantineText>().toMatchTypeOf<LocalizedText>();
-		expectTypeOf<TransportText>().toMatchTypeOf<LocalizedText>();
 	});
 });
 

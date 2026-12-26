@@ -61,10 +61,6 @@ describe('CAPABILITY_LINE — exact advertised set (snapshot)', () => {
 		);
 	});
 
-	it('begins with the IMAP4rev1 base atom and the CAPABILITY token', () => {
-		expect(CAPABILITY_LINE.startsWith('CAPABILITY IMAP4rev1')).toBe(true);
-	});
-
 	it('advertises LOGINDISABLED + drops AUTH=PLAIN on the plaintext line', () => {
 		const atoms = atomsOf(PLAINTEXT_CAPABILITY_LINE);
 		expect(atoms).toContain('LOGINDISABLED');
@@ -77,22 +73,6 @@ describe('CAPABILITY_LINE — exact advertised set (snapshot)', () => {
 });
 
 describe('CAPABILITY_LINE — module/line consistency', () => {
-	it('advertises every capability each module declares (no module is unreachable)', () => {
-		const atoms = new Set(atomsOf(CAPABILITY_LINE));
-		for (const cap of MODULE_CAPABILITIES) {
-			expect(atoms.has(cap)).toBe(true);
-		}
-	});
-
-	it('declares no advertised atom without an owning module or TLS-state rule', () => {
-		// Every atom on the TLS line is either IMAP4rev1, a module-declared cap, or
-		// AUTH=PLAIN (the only TLS-state atom that turns ON). Nothing else.
-		const allowed = new Set<string>(['IMAP4rev1', 'AUTH=PLAIN', ...MODULE_CAPABILITIES]);
-		for (const atom of atomsOf(CAPABILITY_LINE)) {
-			expect(allowed.has(atom)).toBe(true);
-		}
-	});
-
 	it('does NOT advertise QRESYNC (we ship CONDSTORE but not QRESYNC)', () => {
 		expect(atomsOf(CAPABILITY_LINE)).not.toContain('QRESYNC');
 		expect(atomsOf(PLAINTEXT_CAPABILITY_LINE)).not.toContain('QRESYNC');

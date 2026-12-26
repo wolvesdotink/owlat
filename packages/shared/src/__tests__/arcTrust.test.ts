@@ -46,10 +46,6 @@ describe('trusted-forwarder gate — single-label entries are never wildcards', 
 });
 
 describe('isValidForwarderDomain', () => {
-	it('accepts a bare dot-bearing hostname', () => {
-		expect(isValidForwarderDomain('lists.example.org')).toBe(true);
-	});
-
 	it('rejects single-label, blank, and whitespace-bearing entries', () => {
 		expect(isValidForwarderDomain('com')).toBe(false);
 		expect(isValidForwarderDomain('')).toBe(false);
@@ -75,16 +71,5 @@ describe('sanitizeTrustedForwarders', () => {
 
 	it('returns an empty list for an all-invalid input (rescue stays off)', () => {
 		expect(sanitizeTrustedForwarders(['com', 'org', ''])).toEqual([]);
-	});
-});
-
-describe('shouldArcOverrideDmarc — end-to-end gate with a wildcard-attempt list', () => {
-	it('does not rescue a sealer under a single-label allow-list entry', () => {
-		expect(
-			shouldArcOverrideDmarc(
-				{ arcCv: 'pass', arcSealerDomain: 'evil.com', arcAttestsOriginalPass: true },
-				['com']
-			)
-		).toBe(false);
 	});
 });

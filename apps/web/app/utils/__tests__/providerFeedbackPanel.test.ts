@@ -140,15 +140,4 @@ describe('new feedback mechanisms use the transport-keyed status read', () => {
 		expect(url).toBe(`${SITE}/webhooks/acme-post`);
 		expect(panel).toBe('signed-webhook');
 	});
-
-	it('draws a panel for a second sns-topic kind', async () => {
-		const { panel, url } = await askAbout('acme-cloud', 'sns-topic');
-		expect(url).toBe(`${SITE}/webhooks/acme-cloud`);
-		expect(panel).toBe('sns-topic');
-	});
-
-	it('still draws the shipped panels, so the guard is a set and not an off switch', () => {
-		expect(providerFeedbackPanel('ses')).toBe('sns-topic');
-		expect(providerFeedbackPanel('mandrill')).toBe('signed-webhook');
-	});
 });

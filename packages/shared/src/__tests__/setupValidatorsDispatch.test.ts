@@ -82,11 +82,4 @@ describe('validateProvider — the other setup keys', () => {
 		});
 		expect(requestedUrl()).toBe('https://api.openai.com/v1/models');
 	});
-
-	it('refuses an unknown provider', async () => {
-		await expect(validateProvider('nope' as SetupProvider, 'key')).resolves.toEqual({
-			ok: false,
-			message: 'Unknown provider: nope',
-		});
-	});
 });

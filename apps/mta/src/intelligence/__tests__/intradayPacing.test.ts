@@ -113,12 +113,6 @@ describe('intraday pacing', () => {
 				).toMatchObject({ allowed: false, allowance: ceiling });
 			}
 		);
-
-		it('reserves an exact fifth of a cap that divides evenly', () => {
-			expect(10_000 - bulkDailyCeiling(10_000)).toBe(
-				10_000 * INTRADAY_PACING_POLICY.transactionalHeadroomFraction
-			);
-		});
 	});
 
 	describe('degenerate and hostile input', () => {

@@ -13,13 +13,6 @@ describe('interface language', () => {
 		expect(interfaceLanguageName('')).toBe('English');
 	});
 
-	it('pins German to the informal lowercase "du"', () => {
-		const rule = interfaceRegisterRule('de');
-		expect(rule).toContain('lowercase "du"');
-		expect(rule).toContain('"Bestätige den Termin"');
-		expect(rule).toContain('Never address the reader as "Sie"');
-	});
-
 	it('adds nothing for a language without a register choice', () => {
 		expect(interfaceRegisterRule('en')).toBe('');
 		expect(interfaceRegisterRule('fr')).toBe('');

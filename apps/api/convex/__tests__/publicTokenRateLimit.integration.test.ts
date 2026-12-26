@@ -267,14 +267,6 @@ describe('client network', () => {
 		expect(clientNetwork('unknown')).toBe('unknown');
 		expect(clientNetwork('not:an:address')).toBe('not:an:address');
 	});
-
-	it('gives every address in one /64 the same failure shard', () => {
-		const shard = failureShardKey('2001:db8:1:2::1');
-		for (const ip of ['2001:db8:1:2::ffff', '2001:db8:1:2:1:2:3:4']) {
-			expect(failureShardKey(ip)).toBe(shard);
-		}
-		expect(failureShardKey('::ffff:203.0.113.44')).toBe(failureShardKey('203.0.113.44'));
-	});
 });
 
 describe('failure shard keys', () => {

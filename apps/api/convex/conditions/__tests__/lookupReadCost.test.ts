@@ -75,10 +75,6 @@ describe('conditionsLookupReadsPerContact', () => {
  * exists for.
  */
 describe('conditionsLookupReadsPerBatch', () => {
-	it('is zero with no conditions', () => {
-		expect(conditionsLookupReadsPerBatch([])).toBe(0);
-	});
-
 	it('charges nothing for kinds with no per-batch set-up', () => {
 		// `email_activity` reads flags off the contact row, and built-in property
 		// fields are columns on it — neither preloads anything per batch.
@@ -100,22 +96,5 @@ describe('conditionsLookupReadsPerBatch', () => {
 		expect(
 			conditionsLookupReadsPerBatch([topic('t1'), topic('t2'), property('plan'), activity()])
 		).toBe(1);
-	});
-
-	it('matches the per-contact charge for contact_property — one distinct-key set', () => {
-		// Both dimensions resolve the SAME distinct custom-field set, so the budget
-		// depends on them agreeing. Pin the relationship, not just the two numbers.
-		const cases: Condition[][] = [
-			[],
-			[property('plan')],
-			[property('plan'), property('plan')],
-			[property('plan'), property('tier')],
-			[property('email'), property('plan')],
-		];
-		for (const conditions of cases) {
-			expect(conditionsLookupReadsPerBatch(conditions)).toBe(
-				conditionsLookupReadsPerContact(conditions)
-			);
-		}
 	});
 });

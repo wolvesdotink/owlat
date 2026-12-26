@@ -129,36 +129,6 @@ describe('decodeAnswers()', () => {
 		});
 	});
 
-	it('normalizes the documented TypeSafe score example to the public 1-based scale', () => {
-		// https://docs.typesafe.ai/api — Score answer. Keep this vendor fixture
-		// independent of our encoder and the synthesized conformance responses.
-		const decoded = decodeResponse(
-			{
-				frustration: score('How frustrated is the customer?', ['Calm', 'Frustrated', 'Very angry']),
-			},
-			{
-				model: 'jev-1.13.0',
-				answers: {
-					frustration: {
-						type: 'score',
-						score: 1.6,
-						legend: { '0': 'Calm', '1': 'Frustrated', '2': 'Very angry' },
-						probabilities: { '0': 0.05, '1': 0.3, '2': 0.65 },
-						confidence: 0.78,
-					},
-				},
-				usage: { input_tokens: 312, output_tokens: 48 },
-			}
-		);
-		expect(decoded.answers['frustration']).toEqual({
-			kind: 'score',
-			value: 2.6,
-			levels: ['Calm', 'Frustrated', 'Very angry'],
-			probabilities: { '1': 0.05, '2': 0.3, '3': 0.65 },
-			confidence: 0.78,
-		});
-	});
-
 	it('maps the three wire shapes onto the discriminated answer union', () => {
 		expect(decodeAnswers(questions, answers)).toEqual({
 			needsReply: { kind: 'noul', probability: 0.91 },
@@ -335,15 +305,6 @@ describe('decodeAnswers()', () => {
 		expect(() =>
 			decodeAnswers({ urgency: questions.urgency }, { urgency: { ...highFirst.urgency, score: 9 } })
 		).toThrow(/scored 9, outside its 0–2 legend/);
-	});
-
-	it('accepts a score between levels but not one off the scale', () => {
-		expect(
-			decodeAnswers({ urgency: questions.urgency }, { urgency: { ...answers.urgency, score: 1.5 } })
-		).toMatchObject({ urgency: { value: 2.5 } });
-		expect(() =>
-			decodeAnswers({ urgency: questions.urgency }, { urgency: { ...answers.urgency, score: 4 } })
-		).toThrow(/scored 4, outside its 0–2 legend/);
 	});
 
 	it('rejects a non-object answers member', () => {

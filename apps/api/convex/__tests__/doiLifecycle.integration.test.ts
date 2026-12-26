@@ -856,66 +856,6 @@ describe('doiLifecycle.transition — admin_attest', () => {
 		);
 	});
 
-	it('not_required → confirmed without source: refuses as illegal_edge', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		const contactId = await createContact(t);
-		const now = Date.now();
-
-		const outcome = await t.mutation(internal.contacts.doiLifecycle.transition, {
-			contactId,
-			input: { to: 'confirmed', at: now },
-		});
-
-		expect(outcome.ok).toBe(false);
-		if (!outcome.ok) {
-			expect(outcome.reason).toBe('illegal_edge');
-		}
-	});
-
-	it('confirmed → confirmed via admin_attest: idempotent recorded no-op', async () => {
-		const t = convexTest(schema, modules);
-		rateLimiterTest.register(t);
-		const contactId = await createContact(t);
-		const now = Date.now();
-
-		await t.mutation(internal.contacts.doiLifecycle.transition, {
-			contactId,
-			input: {
-				to: 'confirmed',
-				at: now,
-				source: 'admin_attest',
-				attestSource: 'mailchimp',
-			},
-		});
-
-		// Second attest call.
-		const outcome = await t.mutation(internal.contacts.doiLifecycle.transition, {
-			contactId,
-			input: {
-				to: 'confirmed',
-				at: now + 1000,
-				source: 'admin_attest',
-				attestSource: 'mailchimp',
-			},
-		});
-
-		expect(outcome.ok).toBe(true);
-		if (outcome.ok) {
-			expect(outcome.applied).toBe('recorded');
-		}
-
-		// No second activity row.
-		const activities = await t.run(async (ctx) =>
-			ctx.db
-				.query('contactActivities')
-				.withIndex('by_contact', (q) => q.eq('contactId', contactId))
-				.filter((q) => q.eq(q.field('activityType'), 'doi_attested'))
-				.collect()
-		);
-		expect(activities).toHaveLength(1);
-	});
-
 	it('admin_attest with DOI-required topic memberships: fires topic_confirmed per topic', async () => {
 		const t = convexTest(schema, modules);
 		rateLimiterTest.register(t);

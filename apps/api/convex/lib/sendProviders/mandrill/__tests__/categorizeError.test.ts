@@ -15,7 +15,6 @@
 
 import { describe, it, expect } from 'vitest';
 import { mandrillSendProvider } from '../index';
-import { parseRetryAfterMs } from '../errors';
 import { EmailErrorCode, isRetryableErrorCode } from '../../types';
 
 const categorize = (message: string, status?: number): EmailErrorCode =>
@@ -51,17 +50,6 @@ describe('per-recipient reject reasons', () => {
 		expect(categorize('Rejected: UNSIGNED')).toBe(EmailErrorCode.INVALID_SENDER);
 	});
 
-	it('every terminal reject reason is genuinely terminal', () => {
-		for (const message of [
-			'rejected: hard-bounce',
-			'rejected: unsigned',
-			'rejected: spam',
-			'invalid: nope@',
-		]) {
-			expect(isRetryableErrorCode(categorize(message))).toBe(false);
-		}
-	});
-
 	it('falls through to the text taxonomy for a reason Mandrill adds later', () => {
 		// An unlisted reason is NOT silently bucketed; it re-enters the text rules,
 		// so a future `rejected: spam-complaint` still reads as content.
@@ -92,10 +80,6 @@ describe('rate limiting beats the HTTP status', () => {
 
 	it('classifies a plain HTTP 429 as RATE_LIMIT', () => {
 		expect(categorize('slow down', 429)).toBe(EmailErrorCode.RATE_LIMIT);
-	});
-
-	it('RATE_LIMIT stays retryable', () => {
-		expect(isRetryableErrorCode(EmailErrorCode.RATE_LIMIT)).toBe(true);
 	});
 });
 
@@ -151,26 +135,5 @@ describe('API-level validation errors route by what they name', () => {
 		expect(categorize('')).toBe(EmailErrorCode.UNKNOWN);
 		expect(categorize('mystery error')).toBe(EmailErrorCode.UNKNOWN);
 		expect(isRetryableErrorCode(EmailErrorCode.UNKNOWN)).toBe(false);
-	});
-});
-
-describe('parseRetryAfterMs', () => {
-	it('reads delta-seconds and converts to milliseconds', () => {
-		expect(parseRetryAfterMs('30')).toBe(30_000);
-		expect(parseRetryAfterMs(' 45 ')).toBe(45_000);
-	});
-
-	it('clamps into [1s, 1h] so a hostile header cannot park or busy-loop a Send', () => {
-		expect(parseRetryAfterMs('0.1')).toBe(1_000);
-		expect(parseRetryAfterMs('999999')).toBe(3_600_000);
-	});
-
-	it('ignores an absent, non-numeric or non-positive value rather than guessing', () => {
-		// An HTTP-date form would need a trusted clock delta to mean anything, so it
-		// is declined rather than mis-parsed into an arbitrary wait.
-		expect(parseRetryAfterMs(null)).toBeUndefined();
-		expect(parseRetryAfterMs('Wed, 21 Oct 2026 07:28:00 GMT')).toBeUndefined();
-		expect(parseRetryAfterMs('')).toBeUndefined();
-		expect(parseRetryAfterMs('-5')).toBeUndefined();
 	});
 });

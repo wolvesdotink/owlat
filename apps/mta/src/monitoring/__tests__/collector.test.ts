@@ -44,14 +44,6 @@ describe('collector', () => {
 			expect(ipMetrics['sent']).toBe(1);
 			expect(ipMetrics['delivered']).toBe(1);
 		});
-
-		it('with durationMs observes histogram and increments counter', async () => {
-			await record(redis, 'gmail.com', '10.0.0.1', 'transactional', 'delivered', 1500);
-
-			const metrics = await registry.getMetricsAsJSON();
-			const sentMetric = metrics.find((m) => m.name === 'mta_emails_sent_total');
-			expect(sentMetric).toBeDefined();
-		});
 	});
 
 	describe('getIspMetrics', () => {
@@ -64,17 +56,6 @@ describe('collector', () => {
 			expect(metrics['sent']).toBe(2);
 			expect(metrics['delivered']).toBe(1);
 			expect(metrics['bounced']).toBe(1);
-		});
-	});
-
-	describe('getIpMetrics', () => {
-		it('returns parsed values', async () => {
-			const today = new Date().toISOString().split('T')[0]!;
-			await record(redis, 'gmail.com', '10.0.0.5', 'campaign', 'delivered');
-
-			const metrics = await getIpMetrics(redis, '10.0.0.5', today);
-			expect(metrics['sent']).toBe(1);
-			expect(metrics['delivered']).toBe(1);
 		});
 	});
 

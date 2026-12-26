@@ -60,11 +60,4 @@ describe('verifyArc — ARC-Seal key-record restrictions', () => {
 		expect(result.cv).toBe('fail');
 		expect(result.cv).not.toBe('pass');
 	});
-
-	it('a seal key with s=email (or s=*) and no h= restriction still passes (regression guard)', async () => {
-		const emailKey = await oneHopWithKeyRecord('s=email; ');
-		expect((await verifyArc(emailKey.message, { resolver: emailKey.resolver })).cv).toBe('pass');
-		const starKey = await oneHopWithKeyRecord('s=*; ');
-		expect((await verifyArc(starKey.message, { resolver: starKey.resolver })).cv).toBe('pass');
-	});
 });

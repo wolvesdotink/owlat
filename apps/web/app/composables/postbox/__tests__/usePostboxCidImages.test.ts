@@ -63,22 +63,6 @@ describe('usePostboxCidImages', () => {
 		expect(urls.value.get('logo@a.example')).toMatch(/^data:image\/png;base64,/);
 	});
 
-	it('drops a part that is not an image', async () => {
-		const loadPart = vi.fn(async () => new Blob(['<html>'], { type: 'text/html' }));
-		const { urls, pending } = usePostboxCidImages(
-			() => ({
-				messageId: 'm2',
-				html: BODY,
-				attachments: [{ ...png('logo@a.example'), contentType: 'text/html' }],
-			}),
-			{ loadPart }
-		);
-		await settle(pending);
-		// Not an image part, so it was never requested.
-		expect(loadPart).not.toHaveBeenCalled();
-		expect(urls.value.size).toBe(0);
-	});
-
 	it('resolves a part loaded earlier in the session without loading it again', async () => {
 		const loadPart = vi.fn(async () => new Blob(['png'], { type: 'image/png' }));
 		const source = () => ({

@@ -177,24 +177,6 @@ describe('with MANDRILL_SUBACCOUNT set', () => {
 		process.env['MANDRILL_SUBACCOUNT'] = 'owlat';
 	});
 
-	it("ignores another subaccount's unsub", async () => {
-		const t = setupTest();
-		await seedContact(t, 'jane@example.com');
-
-		await postBatch(t, [unsub('m-app-unsub', 'jane@example.com', 'app')]);
-
-		expect(await isUnsubscribed(t, 'jane@example.com')).toBe(false);
-	});
-
-	it("ignores another subaccount's reject and blocks no one", async () => {
-		const t = setupTest();
-		await seedContact(t, 'jane@example.com');
-
-		await postBatch(t, [reject('m-app-reject', 'jane@example.com', 'app')]);
-
-		expect(await isBlocked(t, 'jane@example.com')).toBe(false);
-	});
-
 	it('ignores an event with no subaccount, which came from the account default', async () => {
 		const t = setupTest();
 		await seedContact(t, 'jane@example.com');

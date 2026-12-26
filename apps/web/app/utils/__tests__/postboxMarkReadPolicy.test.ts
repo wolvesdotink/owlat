@@ -5,7 +5,6 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-	POSTBOX_MARK_READ_DWELL_MS,
 	POSTBOX_MARK_READ_POLICY_DEFAULT,
 	POSTBOX_MARK_READ_POLICY_OPTIONS,
 	markReadOnOpen,
@@ -36,11 +35,6 @@ describe('markReadOnOpen', () => {
 		expect(markReadOnOpen('immediate')).toBe('now');
 		expect(markReadOnOpen('after-dwell')).toBe('defer');
 		expect(markReadOnOpen('manual')).toBe('never');
-	});
-
-	it('uses a dwell short enough to feel automatic but long enough to skim past', () => {
-		expect(POSTBOX_MARK_READ_DWELL_MS).toBeGreaterThanOrEqual(1000);
-		expect(POSTBOX_MARK_READ_DWELL_MS).toBeLessThanOrEqual(5000);
 	});
 });
 

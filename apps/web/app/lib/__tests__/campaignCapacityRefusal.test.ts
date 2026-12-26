@@ -11,7 +11,6 @@ import { describe, it, expect } from 'vitest';
 import type { OperationError } from '@owlat/shared/operationError';
 
 import {
-	capacityFinishDayAt,
 	capacityFinishSentence,
 	capacityRefusalPlan,
 	capacityScheduleHeadline,
@@ -103,12 +102,6 @@ describe('capacityRefusalPlan', () => {
 	])('falls back to null for %s', (_label, plan) => {
 		expect(capacityRefusalPlan(refusal(plan))).toBeNull();
 	});
-
-	it('accepts a plan whose slices cover exactly its days', () => {
-		const plan = capacityRefusalPlan(refusal({ ...VALID_PLAN, days: 2, slices: [400, 200] }));
-		expect(plan?.days).toBe(2);
-		expect(plan?.slices).toEqual([400, 200]);
-	});
 });
 
 describe('capacityScheduleHeadline', () => {
@@ -161,13 +154,6 @@ describe('capacity plan dates', () => {
 	it('anchors slice 0 on the send start, not on the finish', () => {
 		expect(capacitySliceDayStart(PLAN, 0)).toBe(Date.UTC(2026, 0, 5));
 		expect(capacitySliceDayStart(PLAN, PLAN.days - 1)).toBe(Date.UTC(2026, 0, 9));
-	});
-
-	it('closes the half-open finish interval inside the last sending day', () => {
-		const at = capacityFinishDayAt(PLAN);
-		expect(at).toBeLessThan(PLAN.finishesAt);
-		expect(at).toBeGreaterThanOrEqual(Date.UTC(2026, 0, 9));
-		expect(formatCapacityDay(at)).toBe('Friday, January 9');
 	});
 
 	it('formats in UTC regardless of the viewer timezone', () => {

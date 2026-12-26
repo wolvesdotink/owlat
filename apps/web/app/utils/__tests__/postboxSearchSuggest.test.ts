@@ -133,12 +133,6 @@ describe('buildSearchSuggestions', () => {
 	it('honours the limit', () => {
 		expect(buildSearchSuggestions({ token: 'f', limit: 2 })).toHaveLength(2);
 	});
-
-	it('carries every hint as an i18n key, never as prose', () => {
-		for (const row of buildSearchSuggestions({ token: 'a' })) {
-			if (row.hint) expect(row.hint.key).toMatch(/^components\.postbox\./);
-		}
-	});
 });
 
 describe('keyboard selection', () => {

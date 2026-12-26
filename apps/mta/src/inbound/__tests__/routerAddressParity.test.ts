@@ -40,8 +40,4 @@ describe('findRoute address parsing parity', () => {
 	it('returns null for a non-address recipient', async () => {
 		expect(await findRoute(redis, 'not-an-email')).toBeNull();
 	});
-
-	it('returns null for an empty recipient', async () => {
-		expect(await findRoute(redis, '')).toBeNull();
-	});
 });

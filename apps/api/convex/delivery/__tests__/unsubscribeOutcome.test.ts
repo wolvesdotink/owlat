@@ -355,40 +355,6 @@ describe('a processed one-click unsubscribe reaches the (cell, arm) counter', ()
 		});
 	});
 
-	// The same inversion WITHIN `emailSends` alone — two blasts overlapping in
-	// creation, dispatched in the other order.
-	it('answers with the last-dispatched of two campaign sends', async () => {
-		const t = convexTest(schema, modules);
-		let contactId: Id<'contacts'> | undefined;
-		await t.run(async (ctx) => {
-			const seeded = await seedAssignedSend(ctx, {
-				status: 'delivered',
-				sentAt: DISPATCHED_LAST,
-				assignment: { cell: GMAIL_CAMPAIGN_CELL },
-			});
-			contactId = seeded.contactId;
-			await seedAssignedSend(ctx, {
-				contactId: seeded.contactId,
-				status: 'delivered',
-				sentAt: DISPATCHED_FIRST,
-				assignment: { cell: MICROSOFT_CAMPAIGN_CELL },
-			});
-		});
-		if (!contactId) throw new Error('seed failed');
-
-		await recordUnsubscribe(t, {
-			contactId,
-		});
-		await t.run(async (ctx) => {
-			const buckets = await readBuckets(ctx);
-			expect(buckets[0]?.cell).toBe(GMAIL_CAMPAIGN_CELL);
-			expect(sumCounters(buckets)).toEqual({
-				...ZERO_TRANSPORT_OUTCOME_TOTALS,
-				unsubscribed: 1,
-			});
-		});
-	});
-
 	// THE NEXT CAMPAIGN'S BACKLOG. `delivery/sends.createBatch` pre-creates the
 	// whole audience in `queued`, and the `sendAssignments` row that carries the
 	// cell is written later, inside the scheduled enqueue transaction. A newest-

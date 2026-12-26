@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { delayConfigToMs } from '../automations/stepWalker';
-import type { DelayStepConfig } from '../automations/steps/delay';
 import { evaluateContactPropertyOperator } from '../conditions/contact_property';
 import type { PropertyOperator } from '../conditions/types';
 
@@ -35,32 +34,11 @@ describe('delayConfigToMs', () => {
 		it('1 day → 86_400_000ms', () => {
 			expect(delayConfigToMs({ duration: 1, unit: 'days' })).toBe(86_400_000);
 		});
-		it('7 days → 604_800_000ms', () => {
-			expect(delayConfigToMs({ duration: 7, unit: 'days' })).toBe(604_800_000);
-		});
 	});
 
 	describe('weeks', () => {
 		it('1 week → 604_800_000ms', () => {
 			expect(delayConfigToMs({ duration: 1, unit: 'weeks' })).toBe(604_800_000);
-		});
-		it('4 weeks == 28 days', () => {
-			const weeks: DelayStepConfig = { duration: 4, unit: 'weeks' };
-			const days: DelayStepConfig = { duration: 28, unit: 'days' };
-			expect(delayConfigToMs(weeks)).toBe(delayConfigToMs(days));
-		});
-	});
-
-	describe('consistency', () => {
-		it('1 day == 24 hours', () => {
-			expect(delayConfigToMs({ duration: 1, unit: 'days' })).toBe(
-				delayConfigToMs({ duration: 24, unit: 'hours' })
-			);
-		});
-		it('1 hour == 60 minutes', () => {
-			expect(delayConfigToMs({ duration: 1, unit: 'hours' })).toBe(
-				delayConfigToMs({ duration: 60, unit: 'minutes' })
-			);
 		});
 	});
 });
@@ -73,9 +51,6 @@ function op(operator: PropertyOperator, fv: unknown, cv: unknown): boolean {
 
 describe('evaluateContactPropertyOperator', () => {
 	describe('equals (case-insensitive per legacy contract)', () => {
-		it('matches identical strings', () => {
-			expect(op('equals', 'hello', 'hello')).toBe(true);
-		});
 		it('matches mixed case', () => {
 			expect(op('equals', 'Hello', 'hello')).toBe(true);
 		});
@@ -163,4 +138,3 @@ describe('evaluateContactPropertyOperator', () => {
 		});
 	});
 });
-

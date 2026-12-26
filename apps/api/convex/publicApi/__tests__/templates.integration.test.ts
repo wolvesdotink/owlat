@@ -109,6 +109,27 @@ describe('marketing templates', () => {
 		expect(after.translations).toEqual(template.translations);
 	});
 
+	it('keeps a light-only choice a write leaves out, and clears it with null', async () => {
+		const t = setupTest();
+		const { key } = await seedKey(t, DRAFT_ONLY);
+		const template = await createTemplate(t, key, { ...TEMPLATE, isLightOnly: true });
+		expect(template.isLightOnly).toBe(true);
+		const stored = async () => (await rowOf(t, template.id))!;
+		expect((await stored()).htmlContent).not.toContain('prefers-color-scheme');
+		expect((await stored()).htmlTranslations).not.toContain('prefers-color-scheme');
+
+		const put = async (body: unknown) =>
+			(
+				await success(
+					'updateTemplate',
+					await request(t, key, 'PUT', `/api/v1/templates/${template.id}`, body)
+				)
+			).template;
+		expect((await put(TEMPLATE)).isLightOnly).toBe(true);
+		expect((await put({ ...TEMPLATE, isLightOnly: null })).isLightOnly).toBeNull();
+		expect((await stored()).htmlContent).toContain('prefers-color-scheme');
+	});
+
 	it('refuses a write built on an older revision', async () => {
 		const t = setupTest();
 		const { key } = await seedKey(t, DRAFT_ONLY);
@@ -342,7 +363,7 @@ describe('the content check renders what a write stores', () => {
 		};
 		const check = checkContent(
 			REPEATED,
-			{ variableType: 'data', language: 'ar', previewText: 'New arrivals' },
+			{ variableType: 'data', language: 'ar', previewText: 'New arrivals', isLightOnly: undefined },
 			theme
 		);
 		const { html } = renderPublishableEmail(

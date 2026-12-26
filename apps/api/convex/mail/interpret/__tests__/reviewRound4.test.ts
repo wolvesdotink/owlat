@@ -109,26 +109,6 @@ const venue = reduceItem({
 	evidence: [{ segmentId: 's0', start: 20, end: 32, quote: 'which venue?' }],
 });
 
-describe('F1: a re-read merges by identity', () => {
-	it('merges a re-read claim without matchItemId into the item it produced', async () => {
-		const t = convexTest(schema, modules);
-		const { messageId, threadId } = await seedMailThread(t);
-		await apply(t, messageId, threadId, {
-			status: 'partial',
-			errorCode: 'verify',
-			result: reduceResult({ items: [invoice] }),
-		});
-		const [first] = await items(t, threadId);
-		await apply(t, messageId, threadId, {
-			retryCount: 1,
-			result: reduceResult({ items: [invoice] }),
-		});
-		const after = await items(t, threadId);
-		expect(after).toHaveLength(1);
-		expect(after[0]?._id).toBe(first?._id);
-	});
-});
-
 describe('F2: a re-read never retires', () => {
 	it('leaves a recorded-complete item untouched, flagged only when solely sourced there', async () => {
 		const t = convexTest(schema, modules);

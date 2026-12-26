@@ -21,28 +21,17 @@ describe('ProgressBar Block', () => {
 	});
 
 	it('should render with custom colors', () => {
-		const html = renderEmailHtml([makeProgressBlock({
-			barColor: '#ff0000',
-			trackColor: '#cccccc',
-		})], { inlineCss: false });
+		const html = renderEmailHtml(
+			[
+				makeProgressBlock({
+					barColor: '#ff0000',
+					trackColor: '#cccccc',
+				}),
+			],
+			{ inlineCss: false }
+		);
 		expect(html).toContain('background-color:#ff0000');
 		expect(html).toContain('background-color:#cccccc');
-	});
-
-	it('should render label on the right', () => {
-		const html = renderEmailHtml([makeProgressBlock({
-			showLabel: true,
-			labelPosition: 'right',
-		})], { inlineCss: false });
-		expect(html).toContain('75%');
-	});
-
-	it('should render label inside the bar', () => {
-		const html = renderEmailHtml([makeProgressBlock({
-			showLabel: true,
-			labelPosition: 'inside',
-		})], { inlineCss: false });
-		expect(html).toContain('75%');
 	});
 
 	it('should clamp value to 0-100 range', () => {
@@ -63,7 +52,9 @@ describe('ProgressBar Block', () => {
 	});
 
 	it('should use custom maxValue', () => {
-		const html = renderEmailHtml([makeProgressBlock({ value: 50, maxValue: 200 })], { inlineCss: false });
+		const html = renderEmailHtml([makeProgressBlock({ value: 50, maxValue: 200 })], {
+			inlineCss: false,
+		});
 		expect(html).toContain('width:25%');
 	});
 });

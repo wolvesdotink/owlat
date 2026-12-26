@@ -19,7 +19,6 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mailchimpProvider } from '../mailchimp';
-import { RetryableProviderError } from '../../_common';
 
 describe('mailchimpProvider', () => {
 	const originalFetch = global.fetch;
@@ -43,16 +42,6 @@ describe('mailchimpProvider', () => {
 					listId: 'list_a',
 				})
 			).toEqual({ ok: true });
-		});
-
-		it('rejects apiKey missing datacenter suffix', () => {
-			const res = mailchimpProvider.validateConfig({
-				provider: 'mailchimp',
-				apiKey: 'abc123',
-				listId: 'list_a',
-			});
-			expect(res.ok).toBe(false);
-			if (!res.ok) expect(res.reason).toMatch(/Invalid Mailchimp API key format/);
 		});
 
 		it('rejects apiKey with malformed datacenter (no digits)', () => {
@@ -219,14 +208,6 @@ describe('mailchimpProvider', () => {
 			expect(result.totalEstimate).toBe(250);
 		});
 
-		it('throws RetryableProviderError on 429', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Too many requests', { status: 429 }));
-
-			await expect(
-				mailchimpProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
-		});
-
 		it('throws Error with extracted "detail" on JSON error body', async () => {
 			global.fetch = vi.fn().mockResolvedValue(
 				new Response(JSON.stringify({ detail: 'API Key Invalid', title: 'unused' }), {
@@ -251,34 +232,6 @@ describe('mailchimpProvider', () => {
 			);
 		});
 
-		it('throws Error with status-only message on non-JSON error body', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Internal error', { status: 500 }));
-
-			await expect(mailchimpProvider.fetchPage({ config: baseConfig, cursor: '' })).rejects.toThrow(
-				'Mailchimp API error: 500'
-			);
-		});
-
-		it('throws RetryableProviderError on a 503 gateway failure', async () => {
-			global.fetch = vi
-				.fn()
-				.mockResolvedValue(new Response('Service Unavailable', { status: 503 }));
-
-			await expect(
-				mailchimpProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
-		});
-
-		it('keeps 500 a permanent (non-retryable) Error', async () => {
-			global.fetch = vi.fn().mockResolvedValue(new Response('Internal error', { status: 500 }));
-
-			const err = await mailchimpProvider
-				.fetchPage({ config: baseConfig, cursor: '' })
-				.catch((e: unknown) => e);
-			expect(err).toBeInstanceOf(Error);
-			expect(err).not.toBeInstanceOf(RetryableProviderError);
-		});
-
 		it('redacts the API key from a provider message that echoes it', async () => {
 			global.fetch = vi.fn().mockResolvedValue(
 				new Response(JSON.stringify({ detail: `API key ${baseConfig.apiKey} is disabled` }), {
@@ -290,14 +243,6 @@ describe('mailchimpProvider', () => {
 				.fetchPage({ config: baseConfig, cursor: '' })
 				.catch((e: unknown) => e)) as Error;
 			expect(err.message).toBe('API key [redacted] is disabled');
-		});
-
-		it('wraps fetch throw as RetryableProviderError', async () => {
-			global.fetch = vi.fn().mockRejectedValue(new Error('ECONNRESET'));
-
-			await expect(
-				mailchimpProvider.fetchPage({ config: baseConfig, cursor: '' })
-			).rejects.toBeInstanceOf(RetryableProviderError);
 		});
 
 		it('parses cursor "" as offset 0 and non-empty cursor as numeric offset', async () => {

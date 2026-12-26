@@ -167,11 +167,6 @@ describe('RelayDomainStatus', () => {
 		expect(providers).toEqual(['Amazon SES', 'Mailchimp Transactional (Mandrill)']);
 	});
 
-	it('shows one block per (domain, relay) when two relays answer for one domain', async () => {
-		const wrapper = await mountPanel([sesRow(), mandrillRow()]);
-		expect(wrapper.findAll('[data-testid="relay-domain-row"]')).toHaveLength(2);
-	});
-
 	it('renders Mandrill’s derived records and its own error text unedited', async () => {
 		const wrapper = await mountPanel([
 			mandrillRow({

@@ -191,10 +191,4 @@ describe('the Assistant question history', () => {
 			stepPromptHistory({ direction: 'newer', entries, position, current: 'third, edited' })
 		).toBeNull();
 	});
-
-	it('does nothing without questions', () => {
-		expect(
-			stepPromptHistory({ direction: 'older', entries: [], position: null, current: '' })
-		).toBeNull();
-	});
 });

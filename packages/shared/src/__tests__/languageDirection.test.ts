@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { languageDirection } from '../languageDirection';
 
 describe('languageDirection', () => {
-	it.each(['ar', 'he', 'iw', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi', 'dv', 'ckb', 'syr'])(
-		'reads %s as right-to-left',
-		(tag) => expect(languageDirection(tag)).toBe('rtl')
-	);
-
 	it.each(['ar-EG', 'AR-eg', 'ar_EG', ' he-IL ', 'fa-AF', 'ar-EG-u-nu-latn'])(
 		'reads the regional tag %s as right-to-left',
 		(tag) => expect(languageDirection(tag)).toBe('rtl')

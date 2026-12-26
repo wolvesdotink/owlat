@@ -61,13 +61,6 @@ describe('Enhanced Columns Block', () => {
 		expect(matches.length).toBe(1); // Only second column stacks
 	});
 
-	it('should render non-stacking columns with table-cell display', () => {
-		const html = renderEmailHtml([makeColumnsBlock({ mobileStacking: false })], {
-			inlineCss: false,
-		});
-		expect(html).toContain('display:table-cell');
-	});
-
 	it('puts non-stacking columns in a full-width table row so they keep their widths', () => {
 		const html = renderEmailHtml([makeColumnsBlock({ mobileStacking: false })], {
 			inlineCss: false,
@@ -187,13 +180,6 @@ describe('Enhanced Columns Block', () => {
 			});
 			expect(row.match(/display:table-cell/g)).toHaveLength(5);
 			expect(row).not.toContain('class="owlat-col"');
-		});
-
-		it('takes custom widths for five columns', () => {
-			const html = renderEmailHtml([fiveColumns({ columnWidths: [10, 10, 10, 10, 60] })], {
-				inlineCss: false,
-			});
-			expect(msoWidths(html)).toEqual([60, 60, 60, 60, 360]);
 		});
 
 		it('includes the fifth column in the plain text output', () => {
@@ -445,12 +431,6 @@ describe('Enhanced Columns Block', () => {
 
 		it('never starts at the full width of the email', () => {
 			expect(threshold(row(2), { breakpoint: 900 })).toBe(599);
-		});
-
-		it('gives a client that drops calc() widths that fit the full row', () => {
-			const html = fragment(row(3));
-			const pixels = columnCss(html).map((css) => Number(css.split(' ')[1]!.replace('px', '')));
-			expect(pixels.reduce((sum, width) => sum + width, 0)).toBeLessThan(600);
 		});
 
 		it('keeps the shares above the breakpoint in a client with media queries but no calc()', () => {

@@ -336,20 +336,6 @@ describe('buildDraftSystemPrompt — audience seam', () => {
 			expect(prompt).not.toContain('leave the rest for a human reviewer');
 		}
 	});
-
-	it('only mentions recallKnowledge when the call passes that tool', () => {
-		const args = {
-			audience: 'the mailbox owner',
-			styleReference: "the owner's",
-			toneInstruction: '',
-			signatureInstruction: '',
-			voiceSection: '',
-		};
-		expect(buildDraftSystemPrompt({ ...args, hasRecallTool: true })).toContain('recallKnowledge');
-		expect(buildDraftSystemPrompt({ ...args, hasRecallTool: false })).not.toContain(
-			'recallKnowledge'
-		);
-	});
 });
 
 describe('runSharedDraft — reviewer notes become placeholders', () => {
@@ -536,12 +522,6 @@ describe('runSharedDraft — the spend of every outcome, recorded once (#1256)',
 		expect(runLlmObjectMock).not.toHaveBeenCalled();
 	});
 
-	it('records a failure that carries no usage as a request with no reported usage', async () => {
-		runLlmTextWithToolsMock.mockRejectedValueOnce(new Error('401 unauthorized'));
-		await expect(runSharedDraft(fakeCtx, tooled())).rejects.toThrow('401');
-		expect(draftSpend()).toEqual([[fakeCtx, 'dr', undefined, undefined]]);
-	});
-
 	it('records a successful draft once, and still returns its usage', async () => {
 		runLlmTextWithToolsMock.mockResolvedValueOnce({
 			text: REPLY,
@@ -565,24 +545,6 @@ describe('runSharedDraft — the spend of every outcome, recorded once (#1256)',
 			modelUsed: 'model-b',
 		});
 		await runSharedDraft(fakeCtx, tooled());
-		expect(draftSpend()).toEqual([
-			[fakeCtx, 'dr', usage(10), 'model-a'],
-			[fakeCtx, 'dr', usage(4), 'model-b'],
-		]);
-	});
-
-	it('still records each rejected attempt once when both are markup', async () => {
-		runLlmTextWithToolsMock.mockResolvedValueOnce({
-			text: '<invoke name="recallKnowledge"',
-			tokenUsage: usage(10) as never,
-			modelUsed: 'model-a',
-		});
-		runLlmTextMock.mockResolvedValueOnce({
-			text: 'Hi,\n<tool_call>{}</tool_call>',
-			tokenUsage: usage(4) as never,
-			modelUsed: 'model-b',
-		});
-		await expect(runSharedDraft(fakeCtx, tooled())).rejects.toThrow(/tool-call markup/);
 		expect(draftSpend()).toEqual([
 			[fakeCtx, 'dr', usage(10), 'model-a'],
 			[fakeCtx, 'dr', usage(4), 'model-b'],

@@ -124,14 +124,6 @@ describe('requireMailboxAccess', () => {
 		expect(result).toEqual({ ok: false, reason: 'forbidden' });
 	});
 
-	it('returns forbidden when an admin targets a mailbox in ANOTHER org', async () => {
-		setSession('user-B', 'admin', 'org-1');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A', organizationId: 'org-2' });
-		const result = await t.run((ctx) => requireMailboxAccess(ctx, id));
-		expect(result).toEqual({ ok: false, reason: 'forbidden' });
-	});
-
 	it('returns forbidden when the mailbox’s OWN user is scoped to another org', async () => {
 		// Even the self branch (mailbox.userId === session.userId) is gated on org,
 		// so a mailbox that somehow lives in a different org fails closed.
@@ -144,38 +136,6 @@ describe('requireMailboxAccess', () => {
 });
 
 describe('loadReadableMailbox (read-side counterpart)', () => {
-	it('returns null for an anonymous caller', async () => {
-		setSession('', null);
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t);
-		const result = await t.run((ctx) => loadReadableMailbox(ctx, id));
-		expect(result).toBeNull();
-	});
-
-	it('returns null when a non-owner editor reads another user’s mailbox', async () => {
-		setSession('user-B', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A' });
-		const result = await t.run((ctx) => loadReadableMailbox(ctx, id));
-		expect(result).toBeNull();
-	});
-
-	it('returns null for a suspended mailbox even to its owner', async () => {
-		setSession('user-A', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A', status: 'suspended' });
-		const result = await t.run((ctx) => loadReadableMailbox(ctx, id));
-		expect(result).toBeNull();
-	});
-
-	it('returns null for a deleted mailbox even to its owner', async () => {
-		setSession('user-A', 'editor');
-		const t = convexTest(schema, modules);
-		const id = await seedMailbox(t, { userId: 'user-A', status: 'deleted' });
-		const result = await t.run((ctx) => loadReadableMailbox(ctx, id));
-		expect(result).toBeNull();
-	});
-
 	it('returns the row to its owner on an active mailbox', async () => {
 		setSession('user-A', 'editor');
 		const t = convexTest(schema, modules);

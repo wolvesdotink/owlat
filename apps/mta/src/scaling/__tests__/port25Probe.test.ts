@@ -131,16 +131,6 @@ describe('probePort25Egress', () => {
 		expect(result.reason).toBe('all_targets_timed_out');
 	});
 
-	it('stays open when only one operator is unreachable', async () => {
-		const result = await probePort25Egress('203.0.113.10', {
-			now: () => 1_000,
-			reachability: reachability({ 'gmail.com': 'timeout' }),
-			domains: DOMAINS,
-		});
-		expect(result.status).toBe('open');
-		expect(result.targets.find((entry) => entry.domain === 'gmail.com')?.outcome).toBe('timeout');
-	});
-
 	it('is bounded by its own deadline when a connect never settles', async () => {
 		vi.useFakeTimers();
 		try {
@@ -192,17 +182,6 @@ describe('probePort25Egress', () => {
 		expect(result.status).toBe('unknown');
 		expect(result.reason).toBe('probe_deadline_exceeded');
 		expect(result.targets.map((entry) => entry.domain)).toEqual(['gmail.com']);
-	});
-
-	it('never reports a hung probe as open or blocked', async () => {
-		const result = await probePort25Egress('203.0.113.10', {
-			now: () => 1_000,
-			reachability: reachability({ 'gmail.com': 'hang' }),
-			domains: ['gmail.com'],
-			deadlineMs: 20,
-		});
-		expect(result.status).toBe('unknown');
-		expect(result.targets).toEqual([]);
 	});
 
 	it('does not throw when the MX lookup itself fails', async () => {

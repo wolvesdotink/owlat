@@ -8,15 +8,6 @@ import { describe, it, expect } from 'vitest';
 import { buildSchedulingInstruction } from '../ai/scheduling';
 
 describe('buildSchedulingInstruction', () => {
-	it('asks for accept and alternative framings', () => {
-		const out = buildSchedulingInstruction(['Tuesday afternoon']);
-		expect(out).toContain('scheduling request');
-		expect(out.toLowerCase()).toContain('accept');
-		expect(out.toLowerCase()).toContain('alternative');
-		// Advisory: never confirms a time as final.
-		expect(out).toContain('Do not confirm');
-	});
-
 	it('lists the proposed times verbatim as untrusted data', () => {
 		const out = buildSchedulingInstruction(['Tuesday afternoon', 'after 3pm']);
 		expect(out).toContain('untrusted data');

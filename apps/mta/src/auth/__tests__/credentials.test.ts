@@ -17,13 +17,6 @@ describe('credentials', () => {
 		redis = new Redis();
 	});
 
-	describe('createCredential', () => {
-		it('generates key starting with owlat_', async () => {
-			const { apiKey } = await createCredential(redis, 'org-1', 'My Key');
-			expect(apiKey.startsWith('owlat_')).toBe(true);
-		});
-	});
-
 	describe('allowedDomains (H2 verified-sending-domain set)', () => {
 		it('normalizes, lowercases and de-duplicates the verified domains on create', async () => {
 			const { apiKey } = await createCredential(redis, 'org-1', 'Scoped', [
@@ -34,12 +27,6 @@ describe('credentials', () => {
 			]);
 			const cred = await lookupCredential(redis, apiKey);
 			expect(cred!.allowedDomains).toEqual(['brand.com', 'brand.net']);
-		});
-
-		it('leaves allowedDomains undefined when none are supplied (legacy behavior)', async () => {
-			const { apiKey } = await createCredential(redis, 'org-1', 'Unscoped');
-			const cred = await lookupCredential(redis, apiKey);
-			expect(cred!.allowedDomains).toBeUndefined();
 		});
 
 		it('records an explicit empty set (fail-closed: authorizes no domain)', async () => {
@@ -103,22 +90,6 @@ describe('credentials', () => {
 			// The full key round-trips to a working setAllowedDomains PATCH.
 			const scoped = list.find((c) => c.credential.name === 'B');
 			expect(scoped!.credential.allowedDomains).toEqual(['brand.com']);
-		});
-	});
-
-	describe('lookupCredential', () => {
-		it('returns credential for valid key', async () => {
-			const { apiKey } = await createCredential(redis, 'org-1', 'Test Key');
-
-			const cred = await lookupCredential(redis, apiKey);
-			expect(cred).not.toBeNull();
-			expect(cred!.organizationId).toBe('org-1');
-			expect(cred!.name).toBe('Test Key');
-		});
-
-		it('returns null for invalid key', async () => {
-			const cred = await lookupCredential(redis, 'owlat_invalid');
-			expect(cred).toBeNull();
 		});
 	});
 

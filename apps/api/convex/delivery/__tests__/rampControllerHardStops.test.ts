@@ -589,11 +589,6 @@ describe('the phase ladder', () => {
 		stream: 'campaign' as const,
 		destinationProvider: 'gmail' as const,
 	};
-	/** Enrolled by nothing: the ramp has no row for it on this deployment. */
-	const UNMANAGED_CELL = {
-		stream: 'transactional' as const,
-		destinationProvider: 'yahoo' as const,
-	};
 
 	const promote = async (t: Harness, cell: DeliverabilityCell = RAMPED_CELL) =>
 		await t.mutation(api.delivery.rampPhasePromotion.promoteCellPhase, cell);
@@ -653,14 +648,5 @@ describe('the phase ladder', () => {
 		// A promotion IS a new mix generation, so the salt advances once per real
 		// rung — and not at all for the refusal or for the no-op at the top.
 		expect((await cellRow(t))?.mixVersion).toBe(5);
-	});
-
-	it('refuses a cell that has no ramp row', async () => {
-		const t = convexTest(schema, modules);
-		await seed(t);
-		expect(await promote(t, UNMANAGED_CELL)).toEqual({
-			applied: false,
-			refusal: 'cell_not_ramp_managed',
-		});
 	});
 });

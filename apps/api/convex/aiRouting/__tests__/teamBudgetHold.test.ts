@@ -10,7 +10,6 @@ import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { newHarness } from '../../__tests__/testModules';
 import { insertLlmUsage } from '../../analytics/ledgerInsert';
-import { missingJudgmentsAt } from '../teamBudgetHold';
 import { reconcileSpend } from './spend.testlib';
 
 afterEach(() => {
@@ -182,14 +181,5 @@ describe('aiRouting.teamBudgetHold.holdIfOverBudget', () => {
 		const rerun = await t.run((ctx) => ctx.db.get(id));
 		expect(rerun?.processingStatus).toBe('received');
 		expect(rerun?.budgetHold).toBeUndefined();
-	});
-});
-
-describe('missingJudgmentsAt', () => {
-	it('names the step and everything after it, the guard too when it could not run', () => {
-		expect(missingJudgmentsAt('clarify', {})).toEqual(['clarify', 'draft']);
-		expect(
-			missingJudgmentsAt('draft', { securityFlags: { guardUnavailable: true } } as never)
-		).toEqual(['guard', 'draft']);
 	});
 });

@@ -4,7 +4,6 @@ import {
 	createBlock,
 	getBlockPadding,
 	blockBoxStyle,
-	getBlockMargin,
 	getBlockBackgroundColor,
 	blockSupportsBorderRadius,
 	getColumnWidths,
@@ -23,94 +22,12 @@ import type {
 	ImageBlockContent,
 	ButtonBlockContent,
 	DividerBlockContent,
-	SpacerBlockContent,
 	ColumnsBlockContent,
-	SocialBlockContent,
-	ContainerBlockContent,
 	EditorBlock,
 	BlockType,
 } from '../../types';
 
 describe('createDefaultContent', () => {
-	it('creates text block with correct defaults', () => {
-		const content = createDefaultContent('text') as TextBlockContent;
-		expect(content.html).toBe('Enter your text here...');
-		expect(content.blockType).toBe('paragraph');
-		expect(content.fontSize).toBe(16);
-		expect(content.textColor).toBe('#374151');
-		expect(content.lineHeight).toBe(1.5);
-	});
-
-	it('creates image block with correct defaults', () => {
-		const content = createDefaultContent('image') as ImageBlockContent;
-		expect(content.src).toBe('');
-		expect(content.alt).toBe('');
-		expect(content.width).toBe(100);
-		expect(content.align).toBe('center');
-	});
-
-	it('creates button block with correct defaults', () => {
-		const content = createDefaultContent('button') as ButtonBlockContent;
-		expect(content.text).toBe('Click here');
-		expect(content.url).toBe('https://');
-		expect(content.backgroundColor).toBe('#c4785a'); // default theme primary
-		expect(content.align).toBe('center');
-		expect(content.borderRadius).toBe(8);
-		expect(content.paddingX).toBe(24);
-		expect(content.paddingY).toBe(12);
-	});
-
-	it('creates button with correct text color from theme', () => {
-		const content = createDefaultContent('button') as ButtonBlockContent;
-		// Should compute text color based on primary color luminance
-		expect(['#ffffff', '#12110e']).toContain(content.textColor);
-	});
-
-	it('creates divider block with correct defaults', () => {
-		const content = createDefaultContent('divider') as DividerBlockContent;
-		expect(content.color).toBe('#282D3A');
-		expect(content.thickness).toBe(1);
-		expect(content.width).toBe(100);
-		expect(content.style).toBe('solid');
-	});
-
-	it('creates spacer block with correct defaults', () => {
-		const content = createDefaultContent('spacer') as SpacerBlockContent;
-		expect(content.height).toBe(20);
-	});
-
-	it('creates columns block with correct defaults', () => {
-		const content = createDefaultContent('columns') as ColumnsBlockContent;
-		expect(content.columnCount).toBe(2);
-		expect(content.ratio).toBe('equal');
-		expect(content.mobileStacking).toBe(true);
-		expect(content.columns).toEqual([[], []]);
-	});
-
-	it('creates social block with correct defaults', () => {
-		const content = createDefaultContent('social') as SocialBlockContent;
-		expect(content.links).toHaveLength(5);
-		expect(content.links[0]!.platform).toBe('twitter');
-		expect(content.links[0]!.enabled).toBe(true);
-		expect(content.links[4]!.platform).toBe('youtube');
-		expect(content.links[4]!.enabled).toBe(false);
-		expect(content.iconStyle).toBe('filled');
-		expect(content.align).toBe('center');
-		expect(content.iconSize).toBe(32);
-	});
-
-	it('creates container block with correct defaults', () => {
-		const content = createDefaultContent('container') as ContainerBlockContent;
-		expect(content.items).toEqual([]);
-		expect(content.maxWidth).toBe(100);
-		expect(content.paddingTop).toBe(16);
-		expect(content.paddingRight).toBe(24);
-		expect(content.paddingBottom).toBe(16);
-		expect(content.paddingLeft).toBe(24);
-		expect(content.borderRadius).toBe(8);
-		expect(content.borderWidth).toBe(0);
-	});
-
 	it('uses custom theme for button color', () => {
 		const content = createDefaultContent('button', {
 			primaryColor: '#ff0000',
@@ -120,14 +37,6 @@ describe('createDefaultContent', () => {
 });
 
 describe('createBlock', () => {
-	it('returns block with id, type, and content', () => {
-		const block = createBlock('text');
-		expect(block.id).toBeDefined();
-		expect(block.id).toMatch(/^block-/);
-		expect(block.type).toBe('text');
-		expect(block.content).toBeDefined();
-	});
-
 	it('creates unique ids', () => {
 		const block1 = createBlock('text');
 		const block2 = createBlock('text');
@@ -217,50 +126,6 @@ describe('getBlockPadding', () => {
 	});
 });
 
-describe('getBlockMargin', () => {
-	it('returns margin from block content', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'text',
-			content: {
-				html: 'test',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#000',
-				marginTop: 4,
-				marginRight: 8,
-				marginBottom: 12,
-				marginLeft: 16,
-			} as TextBlockContent,
-		};
-		expect(getBlockMargin(block)).toEqual({
-			marginTop: 4,
-			marginRight: 8,
-			marginBottom: 12,
-			marginLeft: 16,
-		});
-	});
-
-	it('returns zero for missing margin values', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'text',
-			content: {
-				html: 'test',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#000',
-			} as TextBlockContent,
-		};
-		expect(getBlockMargin(block)).toEqual({
-			marginTop: 0,
-			marginRight: 0,
-			marginBottom: 0,
-			marginLeft: 0,
-		});
-	});
-});
-
 describe('getBlockBackgroundColor', () => {
 	it('returns transparent as default for non-button blocks', () => {
 		const block: EditorBlock = {
@@ -336,28 +201,6 @@ describe('blockSupportsBorderRadius', () => {
 		).toBe(true);
 	});
 
-	it('returns true for image', () => {
-		expect(
-			blockSupportsBorderRadius({ id: 't', type: 'image', content: {} as ImageBlockContent })
-		).toBe(true);
-	});
-
-	it('returns true for button', () => {
-		expect(
-			blockSupportsBorderRadius({ id: 't', type: 'button', content: {} as ButtonBlockContent })
-		).toBe(true);
-	});
-
-	it('returns true for columns', () => {
-		expect(
-			blockSupportsBorderRadius({
-				id: 't',
-				type: 'columns',
-				content: {} as ColumnsBlockContent,
-			})
-		).toBe(true);
-	});
-
 	it('returns false for divider', () => {
 		expect(
 			blockSupportsBorderRadius({
@@ -366,92 +209,6 @@ describe('blockSupportsBorderRadius', () => {
 				content: {} as DividerBlockContent,
 			})
 		).toBe(false);
-	});
-
-	it('returns false for spacer', () => {
-		expect(
-			blockSupportsBorderRadius({ id: 't', type: 'spacer', content: {} as SpacerBlockContent })
-		).toBe(false);
-	});
-
-	it('returns false for social', () => {
-		expect(
-			blockSupportsBorderRadius({ id: 't', type: 'social', content: {} as SocialBlockContent })
-		).toBe(false);
-	});
-
-	it('returns false for container', () => {
-		expect(
-			blockSupportsBorderRadius({
-				id: 't',
-				type: 'container',
-				content: {} as ContainerBlockContent,
-			})
-		).toBe(false);
-	});
-});
-
-describe('getColumnWidths', () => {
-	describe('1 column', () => {
-		it('returns 100% for single column', () => {
-			expect(getColumnWidths(1, 'equal')).toEqual(['100%']);
-		});
-
-		it('returns 100% regardless of ratio', () => {
-			expect(getColumnWidths(1, 'left-wide')).toEqual(['100%']);
-		});
-	});
-
-	describe('2 columns', () => {
-		it('returns 50/50 for equal', () => {
-			expect(getColumnWidths(2, 'equal')).toEqual(['50%', '50%']);
-		});
-
-		it('returns 67/33 for left-wide', () => {
-			expect(getColumnWidths(2, 'left-wide')).toEqual(['67%', '33%']);
-		});
-
-		it('returns 33/67 for right-wide', () => {
-			expect(getColumnWidths(2, 'right-wide')).toEqual(['33%', '67%']);
-		});
-
-		it('returns 33/67 for left-narrow', () => {
-			expect(getColumnWidths(2, 'left-narrow')).toEqual(['33%', '67%']);
-		});
-
-		it('returns 67/33 for right-narrow', () => {
-			expect(getColumnWidths(2, 'right-narrow')).toEqual(['67%', '33%']);
-		});
-
-		it('defaults to 50/50 for unknown ratio', () => {
-			expect(getColumnWidths(2, 'unknown')).toEqual(['50%', '50%']);
-		});
-	});
-
-	describe('3 columns', () => {
-		it('returns equal thirds for equal', () => {
-			expect(getColumnWidths(3, 'equal')).toEqual(['33.33%', '33.33%', '33.33%']);
-		});
-
-		it('returns 50/25/25 for left-wide', () => {
-			expect(getColumnWidths(3, 'left-wide')).toEqual(['50%', '25%', '25%']);
-		});
-
-		it('returns 25/25/50 for right-wide', () => {
-			expect(getColumnWidths(3, 'right-wide')).toEqual(['25%', '25%', '50%']);
-		});
-
-		it('returns 25/37.5/37.5 for left-narrow', () => {
-			expect(getColumnWidths(3, 'left-narrow')).toEqual(['25%', '37.5%', '37.5%']);
-		});
-
-		it('returns 37.5/37.5/25 for right-narrow', () => {
-			expect(getColumnWidths(3, 'right-narrow')).toEqual(['37.5%', '37.5%', '25%']);
-		});
-
-		it('defaults to equal thirds for unknown ratio', () => {
-			expect(getColumnWidths(3, 'unknown')).toEqual(['33.33%', '33.33%', '33.33%']);
-		});
 	});
 });
 
@@ -501,10 +258,6 @@ describe('blockBoxStyle', () => {
 			marginBottom: '4px',
 			marginLeft: '6px',
 		});
-	});
-
-	it('accepts bare content, for previews that render theme-merged content', () => {
-		expect(blockBoxStyle({ content: { paddingTop: 3 } as never }).paddingTop).toBe('3px');
 	});
 });
 

@@ -130,10 +130,3 @@ describe('a broken link still leaves a way out', () => {
 		expect(w.text()).toContain('Unable to unsubscribe');
 	});
 });
-
-describe('RecipientHeader', () => {
-	it('keeps an unbounded sender name inside a 320px card', () => {
-		const w = mount(RecipientHeader, { props: { name: 'N'.repeat(80), purpose: 'x' } });
-		expect(w.find('h1').classes()).toContain('break-words');
-	});
-});

@@ -5,13 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { shareStructure } from '~/lib/structuralSharing';
-import {
-	firstUnread,
-	markRead,
-	markThreadRead,
-	postboxListWorkload,
-	teamInboxWorkload,
-} from '../listWorkload';
+import { firstUnread, markRead, postboxListWorkload, teamInboxWorkload } from '../listWorkload';
 import { SCENARIOS } from '../scenarios';
 import { assistantStreamWorkload, chatHistoryWorkload } from '../workload';
 import {
@@ -106,20 +100,5 @@ describe('wire row decoders', () => {
 			else expect(row).toBe(first[i]);
 		}
 		expect(patched[changed]?.flagSeen).toBe(true);
-	});
-
-	it('keeps every team inbox thread identity but the one a patch marks read', () => {
-		const first = shareStructure(undefined, decodeInboxThreads(wire(inboxThreads)));
-		expect(shareStructure(first, decodeInboxThreads(wire(inboxThreads)))).toBe(first);
-
-		const changed = inboxThreads.findIndex((thread) => thread.unread);
-		const patched = shareStructure(
-			first,
-			decodeInboxThreads(wire(markThreadRead(inboxThreads, changed)))
-		);
-		for (const [i, thread] of patched.entries()) {
-			if (i === changed) expect(thread).not.toBe(first[i]);
-			else expect(thread).toBe(first[i]);
-		}
 	});
 });

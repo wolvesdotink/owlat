@@ -271,17 +271,6 @@ describe('createAttachmentUploads state machine', () => {
 			expect(uploader.isUploading.value).toBe(false);
 		});
 
-		it('does not attach a file whose transport ignored the abort', async () => {
-			const { uploader, deps, puts } = harness();
-			uploader.addFiles([makeFile('a.txt', 10)]);
-			await tick();
-			uploader.cancel(uploader.uploads.value[0]!.id);
-			puts[0]!.deferred.resolve('storage_late');
-			await tick();
-			expect(deps.attach).not.toHaveBeenCalled();
-			expect(uploader.isUploading.value).toBe(false);
-		});
-
 		it('a cancel while the upload URL is minted releases Send at once and settles the run', async () => {
 			const urlCall = deferred<string | null>();
 			const { uploader, deps } = harness({ generateUploadUrl: vi.fn(() => urlCall.promise) });

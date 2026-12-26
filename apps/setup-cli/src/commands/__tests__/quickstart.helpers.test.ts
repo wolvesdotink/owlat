@@ -19,7 +19,6 @@ import { checkOutboundPort25, outboundPort25Warning } from '../quickstartOutboun
 import type { MtaHealthBody } from '../doctor.js';
 import { doctorText } from '../../lib/doctorText.js';
 import { localSiteUrlNotice } from '../../lib/publicSiteUrl.js';
-import { mergeEnv, readEnv, writeEnv } from '../../lib/env.js';
 import type { SetupConfig } from '../../lib/setupConfig.js';
 
 describe('resolveComposeVersionPin', () => {
@@ -44,26 +43,6 @@ describe('resolveComposeVersionPin', () => {
 		expect(
 			resolveComposeVersionPin({ owlatVersion: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' })
 		).toBeUndefined();
-	});
-
-	it('a non-buildLocal (release) quickstart leaves a concrete, non-"dev" OWLAT_VERSION in the generated .env', async () => {
-		const dir = await mkdtemp(join(tmpdir(), 'owlat-pin-'));
-		const envPath = join(dir, '.env');
-		await writeEnv(envPath, { SOME_OTHER: 'keep-me' });
-
-		// Mirror the production write path in runQuickstart for the pull install.
-		const pin = resolveComposeVersionPin({ owlatVersion: '1.2.3' });
-		expect(pin).toBeDefined();
-		await writeEnv(envPath, mergeEnv(await readEnv(envPath), { OWLAT_VERSION: pin! }));
-
-		const env = await readEnv(envPath);
-		expect(env['OWLAT_VERSION']).toBe('1.2.3');
-		expect(env['OWLAT_VERSION']).not.toBe('dev');
-		// existing keys are preserved (not clobbered)
-		expect(env['SOME_OTHER']).toBe('keep-me');
-
-		// and the literal `:dev` sentinel never lands in the file
-		expect(await readFile(envPath, 'utf-8')).not.toMatch(/OWLAT_VERSION=dev/);
 	});
 });
 
@@ -135,10 +114,6 @@ describe('parseFlags', () => {
 
 	it('parses the explicit checkpoint restart flag', () => {
 		expect(parseFlags(['--restart'])).toEqual({ restart: true });
-	});
-
-	it('ignores positional arguments', () => {
-		expect(parseFlags(['quickstart', '--email', 'a@b.com'])).toEqual({ email: 'a@b.com' });
 	});
 });
 

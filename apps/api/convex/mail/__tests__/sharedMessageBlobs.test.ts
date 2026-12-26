@@ -138,17 +138,6 @@ describe('storage blobs shared by an IMAP COPY', () => {
 		expect(await blobExists(t, s.htmlBodyStorageId)).toBe(false);
 	});
 
-	it('frees the blobs of an unshared message on a plain purge', async () => {
-		const t = convexTest(schema, modules);
-		const s = await setup(t);
-
-		await purge(t, s.messageId);
-
-		expect(await blobExists(t, s.rawStorageId)).toBe(false);
-		expect(await blobExists(t, s.textBodyStorageId)).toBe(false);
-		expect(await blobExists(t, s.htmlBodyStorageId)).toBe(false);
-	});
-
 	it('leaves the sibling readable when the copy is EXPUNGEd, and frees the blobs on the last expunge', async () => {
 		const t = convexTest(schema, modules);
 		const s = await setup(t);

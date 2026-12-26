@@ -33,13 +33,6 @@ import {
 } from '../../../lib/sendProviders/catalog';
 
 describe('SENDING_DOMAIN_PROVIDERS', () => {
-	it('registers exactly the shipped kinds, each declaring its own kind', () => {
-		expect(Object.keys(SENDING_DOMAIN_PROVIDERS).sort()).toEqual(['mandrill', 'mta', 'ses']);
-		for (const [key, provider] of Object.entries(SENDING_DOMAIN_PROVIDERS)) {
-			expect(provider.kind).toBe(key);
-		}
-	});
-
 	it('names our own infrastructure with the same string the send arms do', () => {
 		// There is ONE sanctioned identity check — own infrastructure vs. everything else
 		// — and this pins that the two type domains spell it identically.

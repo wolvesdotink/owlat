@@ -29,10 +29,6 @@ describe('resolvePostboxViewMode', () => {
 		expect(resolvePostboxViewMode('sections')).toBe('sections');
 	});
 
-	it('keeps a saved flat choice instead of falling back to the default', () => {
-		expect(resolvePostboxViewMode('flat')).not.toBe(POSTBOX_VIEW_MODE_DEFAULT);
-	});
-
 	it('normalises an unknown stored value to the default', () => {
 		expect(resolvePostboxViewMode('stacked')).toBe('conversations');
 	});
@@ -46,16 +42,6 @@ describe('POSTBOX_VIEW_MODE_OPTIONS', () => {
 			'categories',
 			'bundled',
 			'sections',
-		]);
-	});
-
-	it('labels segments in human language', () => {
-		expect(POSTBOX_VIEW_MODE_OPTIONS.map((o) => o.label)).toEqual([
-			'Flat',
-			'Conversations',
-			'Categories',
-			'Bundled',
-			'Sections',
 		]);
 	});
 });

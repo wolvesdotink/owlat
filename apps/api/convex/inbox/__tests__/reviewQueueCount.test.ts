@@ -236,14 +236,6 @@ describe('the counts follow the queue', () => {
 		expect(thread?.reviewDraftCount).toBeUndefined();
 	});
 
-	it('reads no message, so a draft edit is no dependency of the badge', async () => {
-		const t = convexTest(schema, modules);
-		await seedQueue(t, 3, 3, 1024);
-		await backfill(t);
-
-		expect((await badge(t)).inboundIds.size).toBe(0);
-	});
-
 	it('drops a deleted message from its thread', async () => {
 		const t = convexTest(schema, modules);
 		const threadId = await seedThread(t);

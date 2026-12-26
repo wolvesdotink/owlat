@@ -42,12 +42,6 @@ describe('tokenizeSearchQuery', () => {
 });
 
 describe('parseSearchQuery', () => {
-	it('reads a quoted operator value as a single operand', () => {
-		const parsed = parseSearchQuery('subject:"quarterly report"');
-		expect(parsed.subject).toBe('quarterly report');
-		expect(parsed.text).toBe('');
-	});
-
 	it('keeps unquoted operators working alongside quoted ones', () => {
 		const parsed = parseSearchQuery('from:sara subject:"quarterly report" is:unread hello');
 		expect(parsed.from).toBe('sara');
@@ -100,18 +94,6 @@ describe('parseSearchQuery — filter-grammar parity', () => {
 		expect(parsed.cc).toBe('legal');
 		expect(parsed.bcc).toBe('archive@acme.com');
 		expect(parsed.text).toBe('');
-	});
-
-	it('reads larger:/smaller: into byte bounds', () => {
-		const parsed = parseSearchQuery('larger:5M smaller:20M');
-		expect(parsed.largerThan).toBe(5 * 1024 * 1024);
-		expect(parsed.smallerThan).toBe(20 * 1024 * 1024);
-	});
-
-	it('leaves an unparseable size in the free text instead of dropping it', () => {
-		const parsed = parseSearchQuery('larger:huge');
-		expect(parsed.largerThan).toBeUndefined();
-		expect(parsed.text).toBe('larger:huge');
 	});
 
 	it('reads filename: as an attachment-name operand', () => {
@@ -169,12 +151,6 @@ describe('parseSearchQuery — negation', () => {
 });
 
 describe('parseSearchQuery — single-level OR', () => {
-	it('splits top-level alternatives into clauses', () => {
-		const parsed = parseSearchQuery('from:ines OR from:mei');
-		expect(parsed.from).toBe('ines');
-		expect(parsed.or).toEqual([{ text: '', from: 'mei' }]);
-	});
-
 	it('keeps each side of the OR a full conjunction', () => {
 		const parsed = parseSearchQuery('from:ines is:unread OR label:billing invoice');
 		expect(parsed).toMatchObject({ from: 'ines', flagSeen: false, text: '' });

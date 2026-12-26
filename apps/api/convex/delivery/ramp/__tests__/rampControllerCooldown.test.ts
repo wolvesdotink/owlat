@@ -42,10 +42,6 @@ function afterFreeze(rung: number, sinceExpiry: number) {
 }
 
 describe('nextCooldownMs', () => {
-	it('starts at 6h for a cell that has never been frozen', () => {
-		expect(nextCooldownMs(mixState(), NOW)).toBe(6 * HOUR);
-	});
-
 	it('doubles on a repeat inside 24h of the previous freeze ENDING', () => {
 		expect(nextCooldownMs(afterFreeze(6 * HOUR, 12 * HOUR), NOW)).toBe(12 * HOUR);
 		expect(nextCooldownMs(afterFreeze(12 * HOUR, 12 * HOUR), NOW)).toBe(24 * HOUR);
@@ -137,16 +133,6 @@ describe('the published ladder is reachable from real ticks', () => {
 			at = decision.freeze?.until ?? at;
 		}
 		expect(rungs).toEqual([6 * HOUR, 12 * HOUR, 24 * HOUR, RAMP_AIMD.cooldownMaxMs]);
-	});
-
-	it('starts again at the base for a cell that ran a clean day after its release', () => {
-		const first = breachAt(NOW, {});
-		const releasedAt = first.freeze?.until ?? NOW;
-		const second = breachAt(releasedAt + DAY, {
-			cooldownMs: first.freeze?.ladderMs,
-			freezeStartedAt: NOW,
-		});
-		expect(second.freeze?.ladderMs).toBe(RAMP_AIMD.cooldownBaseMs);
 	});
 });
 

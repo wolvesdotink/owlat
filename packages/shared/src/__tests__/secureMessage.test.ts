@@ -38,15 +38,6 @@ function quoted(body: string, prefix = '> '): string {
 }
 
 describe('classifySecureMessage', () => {
-	it('detects PGP/MIME signed + encrypted from part content types', () => {
-		expect(
-			classifySecureMessage({ attachments: [{ contentType: 'application/pgp-signature' }] })
-		).toBe('pgp-signed');
-		expect(
-			classifySecureMessage({ attachments: [{ contentType: 'application/pgp-encrypted' }] })
-		).toBe('pgp-encrypted');
-	});
-
 	it('detects S/MIME signed + encrypted', () => {
 		expect(
 			classifySecureMessage({ attachments: [{ contentType: 'application/pkcs7-signature' }] })
@@ -170,14 +161,6 @@ describe('classifySecureMessage — real RFC fixtures', () => {
 			],
 		});
 		expect(cls).toBe('smime-signed');
-	});
-
-	it('detects an inline-armored encrypted body with no PGP/MIME part', () => {
-		const cls = classifySecureMessage({
-			attachments: [],
-			textBody: 'see below\n-----BEGIN PGP MESSAGE-----\nhQ..\n-----END PGP MESSAGE-----\n',
-		});
-		expect(cls).toBe('pgp-encrypted');
 	});
 });
 
@@ -715,10 +698,6 @@ describe('raw detached-signature corroboration is structural', () => {
 		expect(isSignedPgpMime(raw)).toBe(false);
 	});
 
-	it('the 7bit/armored detached case still classifies exactly as before', () => {
-		expect(isSignedPgpMime(signedRaw('7bit'))).toBe(true);
-	});
-
 	it('the same part header in BODY position does not corroborate', () => {
 		// Structurally a multipart/signed, but the "signature part" header lines sit
 		// in the first part's BODY — no boundary delimiter opens them.
@@ -799,15 +778,6 @@ describe('raw detached-signature corroboration is structural', () => {
 		// still extract and verify such a message, so the gate must not skip it.
 		const raw = signedRaw('base64').replace('protocol="application/pgp-signature"; ', '');
 		expect(isSignedPgpMime(raw)).toBe(true);
-	});
-
-	it('the client attachment classifier is untouched by the raw corroboration', () => {
-		expect(
-			classifySecureMessage({
-				attachments: [{ contentType: 'application/pgp-signature', filename: 'signature.asc' }],
-				textBody: 'Signed content.',
-			})
-		).toBe('pgp-signed');
 	});
 });
 

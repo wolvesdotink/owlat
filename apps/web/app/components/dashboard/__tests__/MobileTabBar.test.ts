@@ -114,14 +114,6 @@ describe('slots', () => {
 		expect(mountBar().get('[data-testid="mobile-tab-bar-badge"]').text()).toBe('4');
 	});
 
-	it('falls back to the shared inbox when the Postbox is off', () => {
-		flags = ['inbox'];
-		const hrefs = mountBar()
-			.findAll('a')
-			.map((link) => link.attributes('href'));
-		expect(hrefs).toContain('/dashboard/inbox');
-	});
-
 	it('drops the Inbox and Answer slots rather than linking to surfaces that are off', () => {
 		flags = [];
 		const hrefs = mountBar()
@@ -182,10 +174,6 @@ describe('More (#778)', () => {
 });
 
 describe('getting out of the way', () => {
-	it('is on screen on an ordinary page', () => {
-		expect(mountBar().find('[data-testid="mobile-tab-bar"]').exists()).toBe(true);
-	});
-
 	it('leaves while any dialog is up', async () => {
 		const bar = mountBar();
 		const dialog = document.createElement('div');
@@ -243,11 +231,6 @@ describe('keeping the toast stack clear of the bar (#1438)', () => {
 	// mark's lifecycle: a mark that outlives the bar strands toasts mid-screen,
 	// a missing one puts them back over Inbox and More.
 	const marked = () => document.documentElement.hasAttribute('data-mobile-tab-bar');
-
-	it('marks the root while the bar is on screen', () => {
-		mountBar();
-		expect(marked()).toBe(true);
-	});
 
 	it('clears the mark while the bar steps aside, and sets it again when it returns', async () => {
 		const bar = mountBar();

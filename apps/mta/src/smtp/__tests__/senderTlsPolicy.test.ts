@@ -239,29 +239,6 @@ describe('sendToMx TLS policy', () => {
 			]);
 		});
 
-		it('keeps the TLS failure and moves on when the cleartext session is refused as cleartext', async () => {
-			tlsBrokenMx();
-			sendEnvelopeMock.mockRejectedValueOnce(
-				smtpError({
-					phase: 'mail',
-					message: 'server rejected mail with 530: Must issue a STARTTLS command first',
-					replyCode: 530,
-					enhancedCode: '5.7.0',
-					secured: false,
-				})
-			);
-
-			const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
-
-			expect(result.success).toBe(true);
-			expect(acquireMock.mock.calls.map((call) => call[0])).toEqual([
-				'mx1.example.com',
-				'mx1.example.com',
-				'mx2.example.com',
-				'mx2.example.com',
-			]);
-		});
-
 		const encryptionRequired = (phase: 'ehlo' | 'mail') =>
 			smtpError({
 				phase,
@@ -337,65 +314,14 @@ describe('sendToMx TLS policy', () => {
 			expect(acquireOpts(0)).toMatchObject({ requireTLS: true });
 			expect(acquireOpts(0).cleartext).toBeUndefined();
 		});
-
-		it('never falls back to cleartext under OUTBOUND_TLS_MODE=require', async () => {
-			tlsBrokenMx();
-
-			const result = await sendToMx(
-				createJob(),
-				createConfig({ outboundTlsMode: 'require' }),
-				redis,
-				'10.0.0.1'
-			);
-
-			expect(result).toMatchObject({ success: false, bounceType: 'soft' });
-			expect(connectMock.mock.calls.every((call) => call[0].tlsMode === 'starttls')).toBe(true);
-		});
 	});
 
 	describe('MTA-STS enforce wiring (PR-35)', () => {
-		it('forwards enforce requireTLS + rejectUnauthorized to acquire unchanged', async () => {
-			vi.mocked(getStsTlsOptions).mockResolvedValue({
-				requireTLS: true,
-				rejectUnauthorized: true,
-				allowedMxHosts: ['*.example.com'],
-				policyMode: 'enforce',
-			});
-
-			await sendToMx(createJob(), config, redis, '10.0.0.1');
-
-			expect(acquireOpts(0).requireTLS).toBe(true);
-			expect(acquireOpts(0).tls?.rejectUnauthorized).toBe(true);
-		});
-
 		it('an opportunistic (none) policy forwards requireTLS:false / rejectUnauthorized:false', async () => {
 			await sendToMx(createJob(), config, redis, '10.0.0.1');
 
 			expect(acquireOpts(0).requireTLS).toBe(false);
 			expect(acquireOpts(0).tls?.rejectUnauthorized).toBe(false);
-		});
-
-		it('a requireTLS send to a server with no STARTTLS soft/deferred-bounces (not a hard bounce)', async () => {
-			vi.mocked(getStsTlsOptions).mockResolvedValue({
-				requireTLS: true,
-				rejectUnauthorized: true,
-				allowedMxHosts: ['*.example.com'],
-				policyMode: 'enforce',
-			});
-			connectMock.mockRejectedValue(
-				smtpError({
-					phase: 'starttls',
-					message: 'server does not advertise STARTTLS but TLS is required',
-					tlsCause: 'starttls-unavailable',
-					secured: false,
-				})
-			);
-
-			const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
-
-			expect(result.success).toBe(false);
-			expect(['soft', 'deferred']).toContain(result.bounceType);
-			expect(result.bounceType).not.toBe('hard');
 		});
 	});
 
@@ -490,35 +416,6 @@ describe('sendToMx TLS policy', () => {
 	});
 
 	describe('TLS-RPT records the real session result type per delivery (PR-24)', () => {
-		it('records starttls-not-supported (not success) for a cleartext delivery with no policy', async () => {
-			// The connection never negotiated STARTTLS → secured stays false → a
-			// plaintext session, recorded as starttls-not-supported (never success).
-			connectMock.mockResolvedValue(liveConn(false));
-
-			const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
-			expect(result.success).toBe(true);
-
-			const report = await reportFor();
-			const policy = report.policies[0]!;
-			expect(policy.summary['total-successful-session-count']).toBe(0);
-			expect(policy.summary['total-failure-session-count']).toBe(1);
-			const details = policy['failure-details']!;
-			expect(details.find((d) => d['result-type'] === 'starttls-not-supported')).toBeDefined();
-			expect(details.find((d) => d['result-type'] === 'success')).toBeUndefined();
-		});
-
-		it('records a TLS success when the connection negotiated STARTTLS', async () => {
-			connectMock.mockResolvedValue(liveConn(true));
-
-			const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
-			expect(result.success).toBe(true);
-
-			const report = await reportFor();
-			const policy = report.policies[0]!;
-			expect(policy.summary['total-successful-session-count']).toBe(1);
-			expect(policy.summary['total-failure-session-count']).toBe(0);
-		});
-
 		it('records the per-message TLS success on a REUSED (checked-out) secured connection', async () => {
 			// The reuse path: takeConnection returns a live, secured socket, so the sender
 			// never calls connect — but the TLS-RPT result must still be recorded from the

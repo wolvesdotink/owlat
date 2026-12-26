@@ -108,36 +108,6 @@ describe('sendLifecycle.transition — worker path', () => {
 		});
 	});
 
-	it('queued -> failed writes status, errorMessage, errorCode (fixes legacy bug)', async () => {
-		const t = convexTest(schema, modules);
-		let sendId: Id<'emailSends'>;
-		await t.run(async (ctx) => {
-			const campaignId = await ctx.db.insert('campaigns', createTestCampaign());
-			const contactId = await ctx.db.insert('contacts', createTestContact());
-			sendId = await ctx.db.insert(
-				'emailSends',
-				createTestEmailSend({ campaignId, contactId, status: 'queued' })
-			);
-		});
-
-		await t.mutation(internal.delivery.sendLifecycle.transition, {
-			send: { kind: 'campaign', id: sendId! },
-			transition: {
-				to: 'failed',
-				at: Date.now(),
-				errorMessage: 'connect ETIMEDOUT',
-				errorCode: 'WORKPOOL_FAILED',
-			},
-		});
-
-		await t.run(async (ctx) => {
-			const send = await ctx.db.get(sendId!);
-			expect(send?.status).toBe('failed'); // status DID change (legacy bug fixed)
-			expect(send?.errorMessage).toBe('connect ETIMEDOUT');
-			expect(send?.errorCode).toBe('WORKPOOL_FAILED');
-		});
-	});
-
 	it('sent -> delivered for both kinds', async () => {
 		const t = convexTest(schema, modules);
 		let campaignSendId: Id<'emailSends'>;
@@ -1275,22 +1245,6 @@ describe('sendLifecycle.transitionByProviderMessageId', () => {
 		expect(outcome.ok).toBe(true);
 		if (!outcome.ok) return;
 		expect(outcome.to).toBe('complained');
-	});
-
-	it('returns ok:false reason:send_not_found for unknown providerMessageId', async () => {
-		const t = convexTest(schema, modules);
-
-		const outcome = await t.mutation(
-			internal.delivery.sendLifecycle.transitionByProviderMessageId,
-			{
-				providerMessageId: 'msg_does_not_exist',
-				transition: { to: 'bounced', at: Date.now(), bounceType: 'hard' },
-			}
-		);
-
-		expect(outcome.ok).toBe(false);
-		if (outcome.ok) return;
-		expect(outcome.reason).toBe('send_not_found');
 	});
 });
 

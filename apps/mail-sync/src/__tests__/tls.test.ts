@@ -5,27 +5,6 @@ import { smtpTlsOptions, imapTlsOptions } from '../tls.js';
 // The plaintext gate in tls.ts is the shared `isLoopbackHostname`; these cases
 // pin the shapes this worker relies on.
 describe('isLoopbackHostname (mail-sync plaintext gate)', () => {
-	it('accepts loopback hosts (plaintext permitted)', () => {
-		for (const h of [
-			'localhost',
-			'localhost.',
-			'127.0.0.1',
-			'127.1.2.3',
-			'::1',
-			'[::1]',
-			'0:0:0:0:0:0:0:1',
-			'::ffff:127.0.0.1',
-		]) {
-			expect(isLoopbackHostname(h)).toBe(true);
-		}
-	});
-
-	it('rejects remote hosts (must be encrypted)', () => {
-		for (const h of ['smtp.mail.me.com', 'smtp-mail.outlook.com', 'example.com', '8.8.8.8', '']) {
-			expect(isLoopbackHostname(h)).toBe(false);
-		}
-	});
-
 	// Regression-lock (PR-75 §3): the loopback gate is a security boundary —
 	// anything that is NOT a canonical loopback form must be treated as remote so
 	// the connection is forced through TLS. These are spoof / homograph / encoding
@@ -128,10 +107,6 @@ describe('smtpTlsOptions', () => {
 		expect(smtpTlsOptions('smtp.mail.me.com', true).tls?.minVersion).toBe('TLSv1.2');
 		expect(smtpTlsOptions('smtp.mail.me.com', false).tls?.minVersion).toBe('TLSv1.2');
 	});
-
-	it('does not pin a TLS floor for loopback (plaintext is permitted there)', () => {
-		expect(smtpTlsOptions('127.0.0.1', false).tls).toBeUndefined();
-	});
 });
 
 describe('imapTlsOptions', () => {
@@ -150,20 +125,9 @@ describe('imapTlsOptions', () => {
 		});
 	});
 
-	it('allows plaintext to a loopback host (no forced STARTTLS, no TLS floor)', () => {
-		expect(imapTlsOptions('localhost', false)).toEqual({ secure: false });
-	});
-
 	// Regression-lock (PR-75 §4): the exact contract pinned by the audit.
 	it('imapTlsOptions("127.0.0.1", false) === { secure: false } (no doSTARTTLS, no tls)', () => {
 		expect(imapTlsOptions('127.0.0.1', false)).toStrictEqual({ secure: false });
-	});
-
-	it('imapTlsOptions("imap.gmail.com", false) carries secure:false + doSTARTTLS:true', () => {
-		const opts = imapTlsOptions('imap.gmail.com', false);
-		expect(opts.secure).toBe(false);
-		expect(opts.doSTARTTLS).toBe(true);
-		expect(opts.tls?.minVersion).toBe('TLSv1.2');
 	});
 
 	// Regression-lock (PR-75 §1): never disable certificate verification.

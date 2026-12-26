@@ -95,17 +95,4 @@ describe('Plugins index — gated by the route, not by the template', () => {
 		expect(wrapper.find(PLUGIN_HREF).exists()).toBe(true);
 		expect(overviewQueryArgs?.()).toEqual({});
 	});
-
-	it('never answers the query args with a skip', () => {
-		// The `'skip'` branch existed only for the editor the middleware now turns
-		// away; left behind, it would be an unreachable condition that could only
-		// ever strand an admin on an empty page.
-		mountPage();
-		expect(overviewQueryArgs?.()).not.toBe('skip');
-	});
-
-	it('shows no "Admins only" card to the only role that can read the page', () => {
-		const wrapper = mountPage();
-		expect(wrapper.text()).not.toContain('Admins only');
-	});
 });

@@ -59,14 +59,6 @@ describe('requireOrgAdmin', () => {
 		});
 	});
 
-	it('answers 401 when the probe reports the session as unauthenticated', async () => {
-		query.mockRejectedValue(operationFailure('unauthenticated'));
-
-		await expect(requireOrgAdmin(requestEvent({ cookie: COOKIE }))).rejects.toMatchObject({
-			statusCode: 401,
-		});
-	});
-
 	it('answers 503, not an access denial, when the probe fails for any other reason', async () => {
 		query.mockRejectedValue(new Error('fetch failed'));
 

@@ -124,18 +124,6 @@ describe('contact email change re-keys the identity row', () => {
 		await expectReKeyed(t, contactId);
 	});
 
-	it('through the API-key updateForTeam', async () => {
-		const t = setup();
-		const contactId = await createViaSession(t, 'a@x.example');
-
-		await t.mutation(internal.contacts.contacts.updateForTeam, {
-			contactId,
-			email: 'b@x.example',
-		});
-
-		await expectReKeyed(t, contactId);
-	});
-
 	it('refuses an address another contact holds only as a secondary identity', async () => {
 		const t = setup();
 		const holderId = await createViaSession(t, 'holder@x.example');

@@ -240,19 +240,6 @@ describe('POST /webhooks/mta-mailbox audit row', () => {
 		expect(summary['rawMessageBytes']).toBe(17_100);
 	});
 
-	it('does not call a parseable body unparseable just because its event is not a string', async () => {
-		const t = setupTest();
-		const body = JSON.stringify({ event: 42, timestamp: Date.now(), mailboxPayload: {} });
-
-		await postSigned(t, body);
-
-		const rows = await auditRows(t);
-		const summary = JSON.parse(rows[0]!.rawPayload) as Record<string, unknown>;
-		// 'unparseable' is the one label an operator reads as "the MTA sent us
-		// bytes that are not JSON" — this body is JSON.
-		expect(summary['event']).toBe('missing-event');
-	});
-
 	it('keeps a bounded head of a body it could not parse', async () => {
 		const t = setupTest();
 		const body = '<<<not json at all>>>';

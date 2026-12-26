@@ -4533,7 +4533,8 @@
 					"plainText": "der Nur-Text-Version",
 					"previewText": "dem Vorschautext",
 					"subject": "dem Betreff",
-					"unsubscribe": "der Abmelde-Einstellung"
+					"unsubscribe": "der Abmelde-Einstellung",
+					"isLightOnly": "der Dunkelmodus-Einstellung"
 				},
 				"inHistory": "Deine Version ist auch im Versionsverlauf gespeichert.",
 				"restore": "Meine zurückholen",
@@ -4575,6 +4576,15 @@
 				"subjectPlaceholder": "Betreffzeile der E-Mail eingeben",
 				"subtitle": "Betreffzeile und Vorschautext für deine Standardsprache",
 				"title": "Betreff & Vorschautext"
+			},
+			"lightOnlySelect": {
+				"label": "Dunkelmodus",
+				"brandKit": "Wie im Markenkit",
+				"brandKitLight": "Wie im Markenkit (nur hell)",
+				"brandKitDark": "Wie im Markenkit (mit dunklen Farben)",
+				"light": "Nur hell",
+				"dark": "Mit dunklen Farben",
+				"help": "„Nur hell“ verschickt diese E-Mail ohne dunkle Farben und bittet E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows."
 			},
 			"templateCompareModal": {
 				"blockTypes": {
@@ -4619,7 +4629,8 @@
 				"linksNone": "Keine Links geändert.",
 				"meta": {
 					"previewText": "Vorschautext",
-					"subject": "Betreff"
+					"subject": "Betreff",
+					"isLightOnly": "Dunkelmodus"
 				},
 				"parts": {
 					"copy": "Text",
@@ -10250,6 +10261,12 @@
 						"text": "Text",
 						"textHelp": "Überschriften und Fließtext.",
 						"title": "Farben"
+					},
+					"darkMode": {
+						"title": "Dunkelmodus",
+						"isLightOnly": "E-Mails nur hell verschicken",
+						"help": "E-Mails gehen dann ohne dunkle Farben raus und bitten E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows.",
+						"scope": "Jede E-Mail kann in ihren Einstellungen etwas anderes festlegen. Eine schon gespeicherte E-Mail übernimmt eine Änderung hier, wenn du sie das nächste Mal speicherst oder veröffentlichst."
 					},
 					"errors": {
 						"addressTooLong": "Die Anschrift ist zu lang.",
@@ -19152,6 +19169,10 @@
 				"brandColors": {
 					"title": "Markenfarben",
 					"keywords": "Farben, Markenfarbe, Primärfarbe, Linkfarbe, Palette, brand colors"
+				},
+				"brandDarkMode": {
+					"title": "Dunkelmodus von E-Mails",
+					"keywords": "Dunkelmodus, dark mode, nur hell, heller Modus, Farbschema, dunkle Farben, light only"
 				},
 				"transactionalSendLimits": {
 					"keywords": "versandlimit, ratenbegrenzung, 429, too many requests, empfängerlimit, tageslimit, transaktionslimit, drosselung, send limit, rate limit",

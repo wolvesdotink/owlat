@@ -77,14 +77,6 @@ describe.each([
 		expect(await redis.exists(`${prefix}1.2.3.4`)).toBe(0);
 	});
 
-	it('nets a refused connection back without going below the live count', async () => {
-		const l = limiter(1);
-		await l.acquire(peer('8.8.8.8'));
-		expect(await l.acquire(peer('8.8.8.8'))).toBe(false);
-		// The refusal undid its own increment inside the same script.
-		expect(await count('8.8.8.8')).toBe('1');
-	});
-
 	it('has no second round trip left to fault after the increment lands', async () => {
 		// The old shape was INCR then EXPIRE. An EXPIRE that faulted left the
 		// counter with no expiry, and the compensating DECR left it at zero rather

@@ -2,7 +2,6 @@ import { convexTest } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api } from '../_generated/api';
-import * as onboarding from '../auth/onboarding';
 import {
 	createTestApiKey,
 	createTestContact,
@@ -114,22 +113,6 @@ describe('auth/onboarding — instance-scoped dismissal', () => {
 		const rows = await base.run(async (ctx) => ctx.db.query('onboardingProgress').collect());
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.dismissed).toBe(true);
-	});
-});
-
-describe('auth/onboarding — dead code is deleted', () => {
-	it('no longer exports get / initialize / markStepComplete', () => {
-		const surface = onboarding as Record<string, unknown>;
-		expect(surface['get']).toBeUndefined();
-		expect(surface['initialize']).toBeUndefined();
-		expect(surface['markStepComplete']).toBeUndefined();
-	});
-
-	it('still exports the live functions', () => {
-		const surface = onboarding as Record<string, unknown>;
-		expect(surface['getWithActualProgress']).toBeDefined();
-		expect(surface['dismiss']).toBeDefined();
-		expect(surface['restore']).toBeDefined();
 	});
 });
 

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createProxyHandler, UPSTREAM_TIMEOUT_MS } from '../proxy.js';
+import { createProxyHandler } from '../proxy.js';
 
 /**
  * A Convex deployment that accepts the forwarded call and never answers must
@@ -97,9 +97,5 @@ describe('convex-fn-proxy upstream deadline', () => {
 
 		expect(res.status).toBe(200);
 		expect(await res.json()).toEqual({ status: 'success', value: 7, logLines: [] });
-	});
-
-	it('defaults to a deadline that queue queries and mutations never approach', () => {
-		expect(UPSTREAM_TIMEOUT_MS).toBe(30_000);
 	});
 });

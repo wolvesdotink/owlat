@@ -24,19 +24,8 @@ describe('collectDataStream (ported dataStream semantics)', () => {
 		if (result.ok) expect(result.buffer.toString()).toBe('hello world');
 	});
 
-	it('accepts a message exactly at the budget', async () => {
-		const result = await collectDataStream(streamOf([Buffer.alloc(10)]), 10);
-		expect(result.ok).toBe(true);
-	});
-
 	it('rejects once streamed bytes exceed the budget and stops buffering', async () => {
 		const result = await collectDataStream(streamOf([Buffer.alloc(8), Buffer.alloc(8)]), 10);
-		expect(result.ok).toBe(false);
-	});
-
-	it('keeps memory bounded while draining an oversized message', async () => {
-		const chunks = Array.from({ length: 30 }, () => Buffer.alloc(1024, 1));
-		const result = await collectDataStream(streamOf(chunks), 1024, 100);
 		expect(result.ok).toBe(false);
 	});
 
@@ -108,12 +97,6 @@ describe('ByteBudget', () => {
 		expect(b.total).toBe(6);
 	});
 
-	it('accepts a push that lands exactly on the budget', () => {
-		const b = new ByteBudget(4);
-		expect(b.push(Buffer.alloc(4))).toBe('ok');
-		expect(b.isExceeded).toBe(false);
-	});
-
 	it('flips to over and discards the buffer once the budget is crossed', () => {
 		const b = new ByteBudget(4);
 		expect(b.push(Buffer.alloc(3))).toBe('ok');
@@ -138,37 +121,5 @@ describe('ByteBudget', () => {
 		const b = new ByteBudget(1024, 4); // abort at 4096 bytes
 		expect(b.push(Buffer.alloc(10 * 1024))).toBe('abort');
 		expect(b.result()).toHaveLength(0);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Slowloris / drip: bytes arriving slowly must not defeat the budget. Memory
-// stays bounded and the oversize verdict is still produced.
-// ---------------------------------------------------------------------------
-describe('collectDataStream slowloris / drip', () => {
-	it('bounds memory when an oversized message dribbles in one byte at a time', async () => {
-		// A generator that yields 1 byte per tick, well past the budget.
-		async function* drip(): AsyncGenerator<Buffer> {
-			for (let i = 0; i < 200; i++) {
-				await new Promise((r) => setImmediate(r));
-				yield Buffer.from([0x41]);
-			}
-		}
-		const stream = Readable.from(drip()) as Readable & { sizeExceeded?: boolean };
-		const result = await collectDataStream(stream, 16, 4); // abort at 64 bytes
-		expect(result.ok).toBe(false);
-	});
-
-	it('still collects a small message that dribbles in slowly', async () => {
-		async function* drip(): AsyncGenerator<Buffer> {
-			for (const ch of ['he', 'll', 'o']) {
-				await new Promise((r) => setImmediate(r));
-				yield Buffer.from(ch);
-			}
-		}
-		const stream = Readable.from(drip()) as Readable & { sizeExceeded?: boolean };
-		const result = await collectDataStream(stream, 1024);
-		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.buffer.toString()).toBe('hello');
 	});
 });

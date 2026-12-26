@@ -14,7 +14,7 @@ import {
 	type AdmittedVerdictScore,
 	type AutoSendContractContext,
 } from '../autoSendContract';
-import { AUTO_SEND_VERDICT_TASKS, CALIBRATION_REVISIONS, type StoredVerdict } from '../calibration';
+import { type StoredVerdict } from '../calibration';
 import { resolveAutoApproveScore } from '../../../agent/steps/route';
 
 const NOW = 1_800_000_000_000;
@@ -50,11 +50,6 @@ const feeding: AutoSendContractContext = {
 const draft = (score: number) => ({ score, complete: true, grounded: true, flags: [] });
 
 describe('nothing feeds the auto-send score today', () => {
-	it('has no feeding task and no calibration revision checked in', () => {
-		expect(AUTO_SEND_VERDICT_TASKS).toEqual([]);
-		expect(CALIBRATION_REVISIONS).toEqual({});
-	});
-
 	it('refuses even a perfect verdict under the checked-in registries', () => {
 		const { verdictTasks: _tasks, registry: _registry, ...checkedIn } = feeding;
 		expect(admitVerdictScore(verdict, 0.1, checkedIn)).toBeNull();

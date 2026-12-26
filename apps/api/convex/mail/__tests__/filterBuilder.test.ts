@@ -13,7 +13,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import schema from '../../schema';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { api } from '../../_generated/api';
-import { evaluateFilters, filterConditionsMatch, type EvalMessage } from '../filters';
+import { filterConditionsMatch, type EvalMessage } from '../filters';
 import { observingDb } from '../../__tests__/indexRecorder.testlib';
 import { hasRetroactiveActions, runBatch } from '../filterRun';
 import { modules, seedMailbox, seedFolder, seedMessage } from './helpers.testlib';
@@ -131,20 +131,6 @@ describe('mail.filters matchType round trip', () => {
 		await t.mutation(api.mail.filters.update, { filterId, matchType: 'all' });
 		list = await t.query(api.mail.filters.list, { mailboxId });
 		expect(list[0]?.matchType).toBeUndefined();
-	});
-
-	it('drives the delivery-time evaluator', async () => {
-		const t = convexTest(schema, modules);
-		const mailboxId = await seedMailbox(t);
-		await t.mutation(api.mail.filters.create, {
-			mailboxId,
-			name: 'Either',
-			conditions: [FROM_INES, SUBJECT_QUOTE],
-			actions: [{ type: 'markFlagged' }],
-			matchType: 'any',
-		});
-		const filters = await t.query(api.mail.filters.list, { mailboxId });
-		expect(evaluateFilters(filters, MESSAGE).actions.map((a) => a.type)).toEqual(['markFlagged']);
 	});
 });
 

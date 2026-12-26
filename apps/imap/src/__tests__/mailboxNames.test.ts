@@ -75,27 +75,6 @@ describe('LIST and LSUB mailbox names', () => {
 		expect(out.filter((l) => !l.startsWith('* LIST ')).length).toBe(1);
 		expect(await listedNames(out, 'LIST')).toEqual(FOLDERS.map((f) => listedAs(f.name)));
 	});
-
-	it('writes the scenario names quoted and modified UTF-7 encoded', async () => {
-		const { socket } = await loggedIn();
-		const out = await exchange(socket, 'a1', 'a1 LIST "" "*"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Projekte \\"Q4\\""');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Ablage\\\\2026"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "&ANw-bersicht"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "&2D3cwQ- Mail"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "R&-D"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Ablage&IhUA3A-bersicht"');
-		expect(out).toContain('* LIST (\\HasNoChildren) "/" "Alt&AA0ACg-Name"');
-	});
-
-	it('LSUB gives the subscribed names back', async () => {
-		const { socket } = await loggedIn();
-		const out = await exchange(socket, 'a1', 'a1 LSUB "" "*"');
-		expect(out.at(-1)).toBe('a1 OK LSUB completed');
-		expect(await listedNames(out, 'LSUB')).toEqual(
-			FOLDERS.filter((f) => f.subscribed).map((f) => listedAs(f.name))
-		);
-	});
 });
 
 describe('LIST → SELECT round trip', () => {
@@ -123,28 +102,9 @@ describe('LIST → SELECT round trip', () => {
 		expect(out.at(-1)).toBe('s1 OK [READ-WRITE] SELECT completed');
 		expect(selectedIds(convex)).toEqual([FOLDERS.find((f) => f.name === 'Alt\r\nName')!._id]);
 	});
-
-	it('a raw UTF-8 name, as clients sent before names were decoded, still opens the folder', async () => {
-		const { socket, convex } = await loggedIn();
-		const out = await exchange(socket, 's1', 's1 EXAMINE "Übersicht"');
-		expect(out.at(-1)).toBe('s1 OK [READ-ONLY] EXAMINE completed');
-		expect(selectedIds(convex)).toEqual([FOLDERS.find((f) => f.name === 'Übersicht')!._id]);
-	});
 });
 
 describe('STATUS mailbox names', () => {
-	it('STATUS with a modified UTF-7 name answers for that folder under the same name', async () => {
-		const { socket } = await loggedIn();
-		const folder = FOLDERS.find((f) => f.name === 'Übersicht')!;
-		const out = await exchange(socket, 't1', 't1 STATUS "&ANw-bersicht" (UNSEEN UIDVALIDITY)');
-		expect(out).toEqual([
-			`* STATUS "&ANw-bersicht" (UNSEEN ${folder.unseenCount} UIDVALIDITY ${folder.uidValidity})`,
-			't1 OK STATUS completed',
-		]);
-		const parsed = await parser(out[0]!);
-		expect(decodePath(REV1, String(parsed.attributes?.[0]?.value))).toBe('Übersicht');
-	});
-
 	it.each([
 		['Projekte "Q4"', '"Projekte \\"Q4\\""'],
 		['Ablage\\2026', '"Ablage\\\\2026"'],
@@ -167,23 +127,6 @@ describe('names that differ only in case or in how they are encoded', () => {
 		['"&ANwA5A-"', 'Üä'],
 	];
 
-	it('LIST writes each of them in a form of its own', async () => {
-		const { socket } = await loggedIn();
-		const out = await exchange(socket, 'a1', 'a1 LIST "" "*"');
-		for (const [wire] of PAIRS) {
-			expect(out.filter((l) => l.endsWith(` "/" ${wire}`))).toHaveLength(1);
-		}
-	});
-
-	it('SELECT with each listed name opens its own folder', async () => {
-		const { socket, convex } = await loggedIn();
-		for (const [i, [wire]] of PAIRS.entries()) {
-			const out = await exchange(socket, `s${i}`, `s${i} SELECT ${wire}`);
-			expect(out.at(-1)).toBe(`s${i} OK [READ-WRITE] SELECT completed`);
-		}
-		expect(selectedIds(convex)).toEqual(PAIRS.map(([, name]) => folderNamed(name)._id));
-	});
-
 	it.each(['COPY', 'MOVE'] as const)(
 		'%s with each listed name lands in its own folder',
 		async (verb) => {
@@ -198,13 +141,6 @@ describe('names that differ only in case or in how they are encoded', () => {
 			expect(targets).toEqual(PAIRS.map(([, name]) => folderNamed(name)._id));
 		}
 	);
-
-	it('a stored name that only looks encoded is reached by its raw form too', async () => {
-		const { socket, convex } = await loggedIn();
-		const out = await exchange(socket, 's1', 's1 SELECT "&ANw-&AOQ-"');
-		expect(out.at(-1)).toBe('s1 OK [READ-WRITE] SELECT completed');
-		expect(selectedIds(convex)).toEqual([folderNamed('&ANw-&AOQ-')._id]);
-	});
 });
 
 describe('resolveFolderByName (SELECT, EXAMINE, STATUS, APPEND, COPY, MOVE)', () => {

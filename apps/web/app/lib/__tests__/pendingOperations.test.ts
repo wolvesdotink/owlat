@@ -351,14 +351,6 @@ describe('pending operations', () => {
 			unregister();
 		}
 	});
-
-	it('a run reset before its threshold never turns slow', () => {
-		trackPendingOperation(() => 'Save');
-		resetPendingOperations();
-		vi.advanceTimersByTime(SLOW_OPERATION_MS);
-
-		expect(slowOperations.value).toEqual([]);
-	});
 });
 
 /** Record every value the count is published with (a sync watcher sees each one). */

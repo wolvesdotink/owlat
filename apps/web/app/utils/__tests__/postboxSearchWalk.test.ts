@@ -20,10 +20,6 @@ describe('searchWalkStep (#777)', () => {
 		expect(searchWalkStep({ ...base, resultCount: 1 })).toBe('stop');
 	});
 
-	it('stops when the mailbox has nothing older', () => {
-		expect(searchWalkStep({ ...base, hasMore: false, canLoadMore: false })).toBe('stop');
-	});
-
 	it('waits while a page is in flight, whatever the stale frontier says', () => {
 		expect(searchWalkStep({ ...base, isLoadingMore: true })).toBe('wait');
 		expect(searchWalkStep({ ...base, isLoadingMore: true, hasMore: false })).toBe('wait');

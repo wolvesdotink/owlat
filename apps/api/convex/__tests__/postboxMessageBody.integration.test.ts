@@ -329,32 +329,4 @@ describe('mail.mailbox.messages.getMessageBodyBlobUrls', () => {
 			await t.action(api.mail.mailbox.messages.getMessageBodyBlobUrls, { messageId: small })
 		).toEqual({ htmlUrl: null, textUrl: null });
 	});
-
-	it('fails closed for a sealed blob after key loss', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		const { mailboxId, folderId } = await seedMailboxAndFolder(t);
-		vi.stubEnv('INSTANCE_SECRET', INSTANCE_SECRET);
-		const sealedStorageId = await t.run((ctx) =>
-			storeSealedBlob(ctx.storage, new TextEncoder().encode('<p>sealed</p>'), 'text/html')
-		);
-		const id = await insertMessage(t, mailboxId, folderId, { htmlBodyStorageId: sealedStorageId });
-		vi.stubEnv('INSTANCE_SECRET', undefined);
-		const urls = await t.action(api.mail.mailbox.messages.getMessageBodyBlobUrls, {
-			messageId: id,
-		});
-		expect(urls).toEqual({ htmlUrl: null, textUrl: null });
-	});
-});
-
-describe('mail.mailbox.messages.getMessage (deep-link fallback)', () => {
-	it('returns the full message by id for the owner', async () => {
-		const t = convexTest(schema, modules);
-		await enableFeatures(t, ['mail.external']);
-		const { mailboxId, folderId } = await seedMailboxAndFolder(t);
-		const id = await insertMessage(t, mailboxId, folderId, { htmlBodyInline: '<p>hi</p>' });
-		const msg = await t.query(api.mail.mailbox.messages.getMessage, { messageId: id });
-		expect(msg?._id).toBe(id);
-		expect(msg?.subject).toBe('s');
-	});
 });

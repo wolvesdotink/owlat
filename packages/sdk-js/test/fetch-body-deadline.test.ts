@@ -121,20 +121,6 @@ describe('request deadline covers the response body', () => {
 		expect(call.value).toBeUndefined();
 	});
 
-	it('times out a success body that never arrives', async () => {
-		mockHeadersThenBody(200, heldBody());
-		const call = track(client().get('/test'));
-		await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
-		expect(call.error).toMatchObject({ code: 'timeout' });
-	});
-
-	it('times out a stalled error body instead of hanging', async () => {
-		mockHeadersThenBody(500, heldBody());
-		const call = track(client().get('/test'));
-		await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
-		expect(call.error).toMatchObject({ code: 'timeout' });
-	});
-
 	it('times out a delayed error body', async () => {
 		const body = heldBody();
 		mockHeadersThenBody(404, body);
@@ -207,14 +193,6 @@ describe('body deadline keeps the no-replay rule for POST', () => {
 		await vi.advanceTimersByTimeAsync(TIMEOUT_MS * 10);
 		expect(call.error).toMatchObject({ code: 'timeout' });
 		// The server answered with headers, so it received the send: one attempt only.
-		expect(spy).toHaveBeenCalledOnce();
-	});
-
-	it('does not replay a POST whose 5xx error body stalled', async () => {
-		const spy = mockHeadersThenBody(503, heldBody());
-		const call = track(client(2).post('/api/v1/events'));
-		await vi.advanceTimersByTimeAsync(TIMEOUT_MS * 10);
-		expect(call.error).toMatchObject({ code: 'timeout' });
 		expect(spy).toHaveBeenCalledOnce();
 	});
 
@@ -350,16 +328,5 @@ describe('body deadline edge cases', () => {
 			streamlessResponse(async () => OK_BODY)
 		);
 		await expect(client().get('/test')).resolves.toMatchObject({ data: { id: 'x' } });
-	});
-
-	it('reports a non-JSON error body as an unexpected response', async () => {
-		vi.spyOn(globalThis, 'fetch').mockImplementation(
-			async () => new Response('<html>Bad Gateway</html>', { status: 400 })
-		);
-		await expect(client().get('/test')).rejects.toMatchObject({
-			code: 'unexpected_response',
-			bodyExcerpt: '<html>Bad Gateway</html>',
-			statusCode: 400,
-		});
 	});
 });

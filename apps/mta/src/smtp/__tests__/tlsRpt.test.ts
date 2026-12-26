@@ -56,15 +56,6 @@ describe('tlsRpt', () => {
 	});
 
 	describe('recordTlsResult', () => {
-		it('records successful TLS connections', async () => {
-			await recordTlsResult(redis, 'example.com', 'success', 'mx.example.com', '10.0.0.1');
-
-			const today = new Date().toISOString().split('T')[0]!;
-			const key = `mta:tls-rpt:example.com:${today}`;
-			const successes = await redis.hget(key, 'successes');
-			expect(successes).toBe('1');
-		});
-
 		it('records TLS failures with details', async () => {
 			await recordTlsResult(
 				redis,

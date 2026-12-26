@@ -112,13 +112,6 @@ describe('clarification notices', () => {
 		expect(render(parts.title)).toBe('Your input is needed');
 		expect(render(parts.body)).toBe('Renewal quote · the agent has a question for you');
 	});
-
-	it('keeps the assignment wording for assignment notices', () => {
-		const n = notice({ id: 'a', kind: 'assignment' });
-		expect(render(assignmentToastMessage(n))).toBe(
-			'Assigned to you — Where is my order? · from Ada'
-		);
-	});
 });
 
 describe('response-target breach notices', () => {

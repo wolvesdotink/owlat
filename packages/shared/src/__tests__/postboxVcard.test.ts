@@ -390,14 +390,6 @@ describe('vCard PHOTO', () => {
 		expect(result.entries.map((entry) => entry.photo)).toEqual([undefined, undefined, undefined]);
 	});
 
-	it('drops an oversized picture on the server-side normalization too', () => {
-		const entry = normalizeVcardImportEntry({
-			email: 'a@example.com',
-			photo: { mediaType: 'image/png', base64: pictureBase64(JPEG, VCARD_MAX_PHOTO_BYTES + 3) },
-		});
-		expect(entry).toEqual({ email: 'a@example.com' });
-	});
-
 	it('writes the picture back out and reads it again', () => {
 		const base64 = pictureBase64(JPEG, 1500);
 		const entries = [

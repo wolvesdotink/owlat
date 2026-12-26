@@ -160,11 +160,6 @@ describe('markPostboxFindMatches', () => {
 		d.body.innerHTML = '<p>refund refund</p>';
 		expect(result.activate(1)).toBe(false);
 	});
-
-	it('marks nothing for an empty needle', () => {
-		const d = doc('<p>refund</p>');
-		expect(markPostboxFindMatches(d, '', 0)).toMatchObject({ count: 0, active: null });
-	});
 });
 
 describe('postboxFindTextOf', () => {

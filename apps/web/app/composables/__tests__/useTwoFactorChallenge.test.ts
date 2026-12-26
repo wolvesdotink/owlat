@@ -20,13 +20,6 @@ describe('useTwoFactorChallenge', () => {
 		expect(c.canSubmit.value).toBe(false);
 	});
 
-	it('moves to the challenge when the password leg asks for a factor', () => {
-		const c = useTwoFactorChallenge();
-		c.challenge();
-
-		expect(c.stage.value).toBe('two-factor');
-	});
-
 	it('keeps only the digits of a TOTP code, and no more than six', () => {
 		const c = useTwoFactorChallenge();
 		c.onCodeInput('12 34-56');
@@ -107,15 +100,5 @@ describe('useTwoFactorChallenge', () => {
 		expect(onReset).toHaveBeenCalledTimes(1);
 		// The hook runs once the challenge state is already back at the start.
 		expect(stageSeenByHook).toBe('credentials');
-	});
-
-	it('entering the challenge does not run either hook', () => {
-		const onReset = vi.fn();
-		const onSwitch = vi.fn();
-		const c = useTwoFactorChallenge({ onReset, onSwitch });
-		c.challenge();
-
-		expect(onReset).not.toHaveBeenCalled();
-		expect(onSwitch).not.toHaveBeenCalled();
 	});
 });

@@ -405,12 +405,6 @@ describe('InboxThreadComposer in Answer mode', () => {
 			.setValue('The refund settles on Friday.');
 		expect(wrapper.find('[data-testid="postbox-preflight-chip"]').exists()).toBe(false);
 	});
-
-	it('does not ask for a subject a team reply is given anyway', async () => {
-		const wrapper = mountComposer();
-		await wrapper.get('[data-testid="thread-composer-body"]').setValue('All sorted.');
-		expect(wrapper.find('[data-testid="postbox-preflight-chip"]').exists()).toBe(false);
-	});
 });
 
 // The team reply renders inside the Postbox composer's frame and

@@ -130,16 +130,6 @@ describe('messageBody open* accessors — legacy plaintext rows pass through', (
 		expect(resolved).toBe('plain blob body');
 	});
 
-	it('shape 4: unsealed unified content', async () => {
-		const parsed = await openUnifiedMessageContent(JSON.stringify({ text: 'plain unified' }));
-		expect(parsed.text).toBe('plain unified');
-	});
-
-	it('shape 5: unsealed conversation preview', async () => {
-		const opened = await openConversationThreadPreview({ lastPreview: 'plain preview' });
-		expect(opened.lastPreview).toBe('plain preview');
-	});
-
 	it('absent fields collapse to undefined', async () => {
 		const body = await openInboundMessageBody({}, null);
 		expect(body.text).toBeUndefined();

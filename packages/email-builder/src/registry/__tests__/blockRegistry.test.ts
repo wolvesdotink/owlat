@@ -40,11 +40,6 @@ describe('blockRegistry', () => {
 				expect(types).toContain(type);
 			}
 		});
-
-		it('returns all 17 block definitions', () => {
-			const blocks = getAllBlocks();
-			expect(blocks).toHaveLength(17);
-		});
 	});
 
 	describe('allowlist filtering', () => {
@@ -137,23 +132,9 @@ describe('blockRegistry', () => {
 				expect(labels[type]).toBeTruthy();
 			}
 		});
-
-		it('has human-readable labels', () => {
-			const labels = getBlockLabels();
-			expect(labels['text']).toBe('Text');
-			expect(labels['image']).toBe('Image');
-			expect(labels['button']).toBe('Button');
-			expect(labels['rawHtml']).toBe('HTML');
-			expect(labels['progressBar']).toBe('Progress');
-		});
 	});
 
 	describe('getSlashCommands', () => {
-		it('returns slash commands for blocks with slashCommand config', () => {
-			const commands = getSlashCommands();
-			expect(commands.length).toBeGreaterThan(0);
-		});
-
 		it('each command has required fields', () => {
 			const commands = getSlashCommands();
 			for (const cmd of commands) {

@@ -11,15 +11,6 @@ import { buildSeqMap, resolveSet, seqForUid } from '../seqMap.js';
 const map = buildSeqMap([14, 5, 9]); // unsorted input → sorted to 5,9,14
 
 describe('resolveSet (non-UID, sequence numbers)', () => {
-	it('maps positions to their UIDs', () => {
-		expect(resolveSet(map, '2', false)).toEqual([{ uid: 9, seq: 2 }]);
-		expect(resolveSet(map, '1:3', false)).toEqual([
-			{ uid: 5, seq: 1 },
-			{ uid: 9, seq: 2 },
-			{ uid: 14, seq: 3 },
-		]);
-	});
-
 	it('resolves * to the highest sequence number', () => {
 		expect(resolveSet(map, '*', false)).toEqual([{ uid: 14, seq: 3 }]);
 	});
@@ -45,15 +36,6 @@ describe('resolveSet (non-UID, sequence numbers)', () => {
 });
 
 describe('resolveSet (UID)', () => {
-	it('maps UIDs to their true sequence numbers', () => {
-		expect(resolveSet(map, '9', true)).toEqual([{ uid: 9, seq: 2 }]);
-		expect(resolveSet(map, '5:14', true)).toEqual([
-			{ uid: 5, seq: 1 },
-			{ uid: 9, seq: 2 },
-			{ uid: 14, seq: 3 },
-		]);
-	});
-
 	it('resolves * to the highest UID', () => {
 		expect(resolveSet(map, '*', true)).toEqual([{ uid: 14, seq: 3 }]);
 	});

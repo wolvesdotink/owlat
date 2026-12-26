@@ -4533,7 +4533,8 @@
 					"plainText": "the plain-text version",
 					"previewText": "the preview text",
 					"subject": "the subject",
-					"unsubscribe": "the unsubscribe setting"
+					"unsubscribe": "the unsubscribe setting",
+					"isLightOnly": "the dark mode setting"
 				},
 				"inHistory": "Your version is also saved in version history.",
 				"restore": "Put mine back",
@@ -4575,6 +4576,15 @@
 				"subjectPlaceholder": "Enter email subject line",
 				"subtitle": "The subject line and preview text for your default language",
 				"title": "Subject & preview text"
+			},
+			"lightOnlySelect": {
+				"label": "Dark mode",
+				"brandKit": "Same as the brand kit",
+				"brandKitLight": "Same as the brand kit (light only)",
+				"brandKitDark": "Same as the brand kit (with dark styles)",
+				"light": "Light only",
+				"dark": "With dark styles",
+				"help": "“Light only” sends this email without dark styles and asks email apps to keep its colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows."
 			},
 			"templateCompareModal": {
 				"blockTypes": {
@@ -4619,7 +4629,8 @@
 				"linksNone": "No links changed.",
 				"meta": {
 					"previewText": "Preview text",
-					"subject": "Subject"
+					"subject": "Subject",
+					"isLightOnly": "Dark mode"
 				},
 				"parts": {
 					"copy": "Copy",
@@ -10250,6 +10261,12 @@
 						"text": "Text",
 						"textHelp": "Headings and body text.",
 						"title": "Colors"
+					},
+					"darkMode": {
+						"title": "Dark mode",
+						"isLightOnly": "Send emails light only",
+						"help": "Emails then go out without dark styles and ask email apps to keep their colors. Some apps darken email anyway, such as Gmail on iPhone and Outlook on Windows.",
+						"scope": "Each email can choose for itself in its settings. An email you already saved picks up a change here the next time you save or publish it."
 					},
 					"errors": {
 						"addressTooLong": "The address is too long.",
@@ -19152,6 +19169,10 @@
 				"brandColors": {
 					"title": "Brand colors",
 					"keywords": "brand colours, colors, colours, primary color, link color, palette, theme color"
+				},
+				"brandDarkMode": {
+					"title": "Dark mode of emails",
+					"keywords": "dark mode, light only email, light mode, color scheme, dark styles, brand kit"
 				},
 				"transactionalSendLimits": {
 					"keywords": "send limit, rate limit, 429, too many requests, recipient limit, daily limit, transactional limit, throttle, cap",

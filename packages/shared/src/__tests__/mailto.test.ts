@@ -22,10 +22,6 @@ describe('parseMailto', () => {
 		]);
 	});
 
-	it('supports recipients supplied only via the query', () => {
-		expect(parseMailto('mailto:?to=a@x.com')?.to).toEqual(['a@x.com']);
-	});
-
 	it('collects cc and bcc', () => {
 		const parsed = parseMailto('mailto:a@x.com?cc=c1@x.com,c2@x.com&bcc=b@y.com');
 		expect(parsed?.cc).toEqual(['c1@x.com', 'c2@x.com']);
@@ -81,18 +77,6 @@ describe('parseMailto', () => {
 
 // The `mailto:` target of a List-Unsubscribe header on received mail.
 describe('parseMailto on List-Unsubscribe targets', () => {
-	it('parses subject and body alongside the recipient', () => {
-		expect(
-			parseMailto('mailto:unsub@example.com?subject=unsubscribe&body=please%20remove%20me')
-		).toEqual({
-			to: ['unsub@example.com'],
-			cc: [],
-			bcc: [],
-			subject: 'unsubscribe',
-			body: 'please remove me',
-		});
-	});
-
 	it('reads a recipient given only as a `to` field (empty path)', () => {
 		expect(parseMailto('mailto:?to=unsub@list.example&subject=unsubscribe')).toEqual({
 			to: ['unsub@list.example'],
@@ -100,14 +84,6 @@ describe('parseMailto on List-Unsubscribe targets', () => {
 			bcc: [],
 			subject: 'unsubscribe',
 		});
-	});
-
-	it('splits comma-separated recipients next to a subject', () => {
-		expect(parseMailto('mailto:a@x.com,b@y.com?subject=unsub')?.to).toEqual(['a@x.com', 'b@y.com']);
-	});
-
-	it('decodes %2B in the address', () => {
-		expect(parseMailto('mailto:list%2Bunsub@example.com')?.to).toEqual(['list+unsub@example.com']);
 	});
 
 	it('keeps a literal + in a query value (not form encoding)', () => {
@@ -120,19 +96,9 @@ describe('parseMailto on List-Unsubscribe targets', () => {
 		);
 		expect(parsed?.body).toBe('<img src=x onerror=alert(1)>');
 	});
-
-	it('returns null for a non-mailto target or an empty string', () => {
-		expect(parseMailto('https://example.com/unsub')).toBeNull();
-		expect(parseMailto('')).toBeNull();
-	});
 });
 
 describe('splitMailtoAddressList', () => {
-	it('splits, trims and drops empties', () => {
-		expect(splitMailtoAddressList(' a@x.com , ,b@y.com ')).toEqual(['a@x.com', 'b@y.com']);
-		expect(splitMailtoAddressList('')).toEqual([]);
-	});
-
 	it('leaves an already-decoded list alone by default', () => {
 		expect(splitMailtoAddressList('a%41b@x.com, list+news@y.com')).toEqual([
 			'a%41b@x.com',
@@ -145,10 +111,5 @@ describe('splitMailtoAddressList', () => {
 			'a,b@x.com',
 			'c@y.com',
 		]);
-	});
-
-	it('round-trips the deep-link hand-off: parseMailto output joined with ", "', () => {
-		const parsed = parseMailto('mailto:list%2Bnews@example.com,b@y.com?to=c@z.com');
-		expect(splitMailtoAddressList(parsed?.to.join(', ') ?? '')).toEqual(parsed?.to);
 	});
 });

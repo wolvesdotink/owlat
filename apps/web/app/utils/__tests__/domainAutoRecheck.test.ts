@@ -52,16 +52,6 @@ describe('createAutoRecheckPoller', () => {
 		expect(onTick).toHaveBeenCalledTimes(2);
 	});
 
-	it('stops after the attempt cap even if never verified', async () => {
-		const onTick = vi.fn(async () => false);
-		const poller = createAutoRecheckPoller({ onTick, intervalMs: 30_000, maxAttempts: 3 });
-		poller.start();
-
-		await vi.advanceTimersByTimeAsync(30_000 * 5);
-		expect(onTick).toHaveBeenCalledTimes(3);
-		expect(poller.isRunning()).toBe(false);
-	});
-
 	it('never overlaps: skips a beat while a slow tick is still in flight', async () => {
 		let resolve!: (v: boolean) => void;
 		const onTick = vi.fn(

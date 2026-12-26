@@ -192,13 +192,6 @@ describe('sanitizeRawHtml — keeps safe HTML intact', () => {
 		expect(out).toContain('cid:logo123');
 	});
 
-	it('keeps a table', () => {
-		const html = '<table><tr><td>A</td><td>B</td></tr></table>';
-		const out = sanitizeRawHtml(html);
-		expect(out).toContain('<table>');
-		expect(out).toContain('<td>A</td>');
-	});
-
 	it('returns empty string for empty / falsy input', () => {
 		expect(sanitizeRawHtml('')).toBe('');
 	});

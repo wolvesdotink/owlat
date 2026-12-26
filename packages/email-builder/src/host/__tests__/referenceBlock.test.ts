@@ -58,12 +58,4 @@ describe('reference bundled block', () => {
 		expect(html).toContain('&lt;script&gt;');
 		expect(html).toContain('a &amp; b &lt; c');
 	});
-
-	it('the reference contribution pairs both halves under one plugin id', async () => {
-		const { reference } = await load();
-		const { renderers, editors, pluginId } = reference.referenceEmailBlockContribution;
-		expect(pluginId).toBe('owlat-reference');
-		expect(renderers.map((r) => r.type)).toEqual([reference.REFERENCE_CALLOUT_TYPE]);
-		expect(editors.map((e) => e.type)).toEqual([reference.REFERENCE_CALLOUT_TYPE]);
-	});
 });

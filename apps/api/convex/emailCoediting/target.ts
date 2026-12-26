@@ -138,6 +138,7 @@ export const TARGET_FIELDS: Record<CoeditTarget['type'], readonly CoeditField[]>
 		'plainTextOverride',
 		'attachments',
 		'showUnsubscribe',
+		'isLightOnly',
 	],
 };
 
@@ -164,6 +165,8 @@ export function rowFields(target: CoeditTarget, row: CoeditRow): Record<string, 
 		const email = row as Doc<'transactionalEmails'>;
 		fields['attachments'] = parseAttachments(email.attachments);
 		fields['showUnsubscribe'] = email.showUnsubscribe ?? false;
+		// `null`: the email follows the brand kit.
+		fields['isLightOnly'] = email.isLightOnly ?? null;
 		fields['previewText'] = email.previewText ?? '';
 	}
 	return fields;
@@ -181,6 +184,8 @@ export function isValidFieldValue(field: CoeditField, value: unknown): boolean {
 			return Array.isArray(value);
 		case 'showUnsubscribe':
 			return typeof value === 'boolean';
+		case 'isLightOnly':
+			return value === null || typeof value === 'boolean';
 	}
 }
 

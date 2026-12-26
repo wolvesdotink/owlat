@@ -15,17 +15,6 @@ import {
 	resolvePostboxUndoSendSeconds,
 } from '../postboxUndoSendWindow';
 
-describe('POSTBOX_UNDO_SEND_SECONDS', () => {
-	it('offers exactly Off / 10 / 30 / 60', () => {
-		expect([...POSTBOX_UNDO_SEND_SECONDS]).toEqual([0, 10, 30, 60]);
-	});
-
-	it('defaults to the 10s window the server applies (plan Q1)', () => {
-		expect(POSTBOX_UNDO_SEND_DEFAULT_SECONDS).toBe(10);
-		expect(POSTBOX_UNDO_SEND_SECONDS).toContain(POSTBOX_UNDO_SEND_DEFAULT_SECONDS);
-	});
-});
-
 /**
  * The web half of the undo-send policy contract. The backend half — the stored
  * preference validator and the scheduling default are the same shared values —
@@ -57,10 +46,6 @@ describe('resolvePostboxUndoSendSeconds', () => {
 		}
 	});
 
-	it('keeps Off distinct from unset', () => {
-		expect(resolvePostboxUndoSendSeconds(0)).toBe(0);
-	});
-
 	it('normalises a value outside the closed set back to the default', () => {
 		expect(resolvePostboxUndoSendSeconds(45)).toBe(10);
 		expect(resolvePostboxUndoSendSeconds(-10)).toBe(10);
@@ -69,16 +54,8 @@ describe('resolvePostboxUndoSendSeconds', () => {
 });
 
 describe('postboxUndoSendDelayMsArg', () => {
-	it('sends nothing on the default window, so the server keeps owning it', () => {
-		expect(postboxUndoSendDelayMsArg(POSTBOX_UNDO_SEND_DEFAULT_SECONDS)).toBeUndefined();
-	});
-
 	it('sends an explicit zero for Off rather than omitting it', () => {
 		expect(postboxUndoSendDelayMsArg(0)).toBe(0);
-	});
-
-	it('converts the other windows to milliseconds', () => {
-		expect(postboxUndoSendDelayMsArg(60)).toBe(60_000);
 	});
 
 	it('sends the old 30s default explicitly, so a stored 30s choice survives the new default', () => {

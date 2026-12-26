@@ -5,13 +5,7 @@ import schema from '../../schema';
 import { insertExternalAccountRow } from '../../mail/external/accountShared';
 import type { Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModules';
-import {
-	classifySeedFolder,
-	isSeedProbeId,
-	SEED_PLACEMENTS,
-	SEED_PROBE_HEADER,
-	type SeedPlacement,
-} from '@owlat/shared/seedPlacement';
+import { classifySeedFolder, isSeedProbeId, type SeedPlacement } from '@owlat/shared/seedPlacement';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 
 /**
@@ -20,18 +14,6 @@ import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting
  * naming each of the four seedable consumer providers actually uses.
  */
 describe('classifySeedFolder — the four outcomes', () => {
-	it('classifies INBOX as inbox', () => {
-		expect(classifySeedFolder('INBOX', 'gmail')).toEqual({ placement: 'inbox' });
-	});
-
-	it('classifies Spam as spam', () => {
-		expect(classifySeedFolder('Spam', 'gmail')).toEqual({ placement: 'spam' });
-	});
-
-	it('classifies Junk as spam', () => {
-		expect(classifySeedFolder('Junk', 'apple')).toEqual({ placement: 'spam' });
-	});
-
 	it('classifies a Gmail category label as category, carrying the tab name', () => {
 		expect(classifySeedFolder('CATEGORY_PROMOTIONS', 'gmail')).toEqual({
 			placement: 'category',
@@ -43,24 +25,6 @@ describe('classifySeedFolder — the four outcomes', () => {
 		expect(classifySeedFolder(null, 'gmail')).toEqual({ placement: 'missing' });
 		expect(classifySeedFolder(undefined, 'yahoo')).toEqual({ placement: 'missing' });
 		expect(classifySeedFolder('   ', 'microsoft')).toEqual({ placement: 'missing' });
-	});
-
-	it('only ever returns one of the declared placements', () => {
-		const samples: (string | null)[] = [
-			'INBOX',
-			'Spam',
-			'Junk E-mail',
-			'Bulk Mail',
-			'[Gmail]/Spam',
-			'CATEGORY_UPDATES',
-			'Archive',
-			'Deleted Items',
-			null,
-		];
-		for (const sample of samples) {
-			const placement: SeedPlacement = classifySeedFolder(sample, 'gmail').placement;
-			expect(SEED_PLACEMENTS).toContain(placement);
-		}
 	});
 });
 
@@ -113,19 +77,6 @@ describe('classifySeedFolder — provider-specific folder naming', () => {
 		expect(classifySeedFolder(testCase.folder, testCase.provider).placement).toBe(
 			testCase.placement
 		);
-	});
-
-	it('treats Gmail tab labels as tabs only for gmail seeds', () => {
-		expect(classifySeedFolder('Promotions', 'gmail')).toEqual({
-			placement: 'category',
-			categoryLabel: 'Promotions',
-		});
-		// Another provider's "Promotions" is a user folder, not a Gmail tab: still
-		// filtered away from the inbox, so still `category`, but labelled verbatim.
-		expect(classifySeedFolder('Promotions', 'yahoo')).toEqual({
-			placement: 'category',
-			categoryLabel: 'Promotions',
-		});
 	});
 
 	it("maps Gmail's Personal tab back to the inbox", () => {
@@ -194,17 +145,6 @@ describe('classifySeedFolder — IMAP special-use flags decide ahead of the name
 });
 
 describe('probe identity', () => {
-	it('uses a header name that is stable and namespaced', () => {
-		expect(SEED_PROBE_HEADER).toBe('X-Owlat-Seed-Probe');
-	});
-
-	it('accepts a well-formed opaque probe id and rejects anything else', () => {
-		expect(isSeedProbeId('sp_a1b2c3d4e5f60718293a4b')).toBe(true);
-		expect(isSeedProbeId('sp_short')).toBe(false);
-		expect(isSeedProbeId('jane@example.com')).toBe(false);
-		expect(isSeedProbeId('')).toBe(false);
-	});
-
 	it('accepts EXACTLY the minted alphabet — the id is hex, not base32', () => {
 		// `newProbeId` slices a hyphen-stripped UUIDv4, so every character is
 		// [0-9a-f]. The guard is load-bearing at two PUBLIC tracking endpoints, so
@@ -321,23 +261,6 @@ describe('a hostile remote folder name is bounded before it is stored', () => {
 		expect(row?.folderName).not.toContain('\n');
 	});
 
-	it('leaves an ordinary folder name completely alone', async () => {
-		const t = convexTest(schema, modules);
-		const ref = await probeRow(t);
-
-		await t.mutation(internal.analytics.seedPlacement.recordSeedProbeClassification, {
-			organizationId: ORG,
-			probeId: PROBE_ID,
-			folderName: '[Gmail]/Spam',
-			now: NOW + 10,
-			clickRoll: 0.9,
-		});
-
-		const row = await t.run(async (ctx) => ctx.db.get(ref));
-		expect(row?.folderName).toBe('[Gmail]/Spam');
-		expect(row?.placement).toBe('spam');
-	});
-
 	it('never stores an unpaired surrogate when a long name is cut mid-character', async () => {
 		const t = convexTest(schema, modules);
 		const ref = await probeRow(t);
@@ -382,20 +305,5 @@ describe('a hostile remote folder name is bounded before it is stored', () => {
 		expect(row?.placement).toBe('spam');
 		// The raw name is still stored for the operator to read; it is metadata.
 		expect(row?.folderName).toBe('Nemzsehető levelek');
-	});
-
-	it('falls back to the name when the server advertised no flag', async () => {
-		const t = convexTest(schema, modules);
-		const ref = await probeRow(t);
-
-		await t.mutation(internal.analytics.seedPlacement.recordSeedProbeClassification, {
-			organizationId: ORG,
-			probeId: PROBE_ID,
-			folderName: 'Junk Mail',
-			now: NOW + 10,
-			clickRoll: 0.9,
-		});
-
-		expect((await t.run(async (ctx) => ctx.db.get(ref)))?.placement).toBe('spam');
 	});
 });

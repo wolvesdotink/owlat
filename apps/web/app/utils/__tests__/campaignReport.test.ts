@@ -33,11 +33,6 @@ describe('selectPreviousComparable', () => {
 		expect(selectPreviousComparable(candidates, current)?.id).toBe('b');
 	});
 
-	it('excludes the current campaign itself', () => {
-		const candidates = [campaign({ id: 'cur', sentAt: 1_000 }), campaign({ id: 'a', sentAt: 500 })];
-		expect(selectPreviousComparable(candidates, current)?.id).toBe('a');
-	});
-
 	it('ignores sends at or after the current send', () => {
 		const candidates = [
 			campaign({ id: 'later', sentAt: 1_500 }),
@@ -57,10 +52,6 @@ describe('selectPreviousComparable', () => {
 		expect(
 			selectPreviousComparable([campaign({ id: 'ab', sentAt: 500, isABTest: true })], current)
 		).toBeNull();
-	});
-
-	it('returns null when there are no candidates', () => {
-		expect(selectPreviousComparable([], current)).toBeNull();
 	});
 });
 

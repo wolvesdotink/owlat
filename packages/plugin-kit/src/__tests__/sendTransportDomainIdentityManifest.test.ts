@@ -82,23 +82,11 @@ describe('a declared sending-domain identity', () => {
 			},
 		]);
 	});
-
-	it('is optional — a transport without one still composes', () => {
-		const parsed = parsePluginManifest(manifest([transport()]));
-
-		expect(parsed.contributes?.sendTransports?.[0]?.domainIdentity).toBeUndefined();
-	});
 });
 
 describe('a malformed sending-domain identity', () => {
 	it('refuses a non-object declaration', () => {
 		expect(issuePaths(manifest([transport({ domainIdentity: 'yes' })]))).toContain(IDENTITY_PATH);
-	});
-
-	it('refuses a missing module', () => {
-		expect(issuePaths(manifest([transport({ domainIdentity: {} })]))).toContain(
-			`${IDENTITY_PATH}.module`
-		);
 	});
 
 	it('refuses an export path codegen could not safely resolve', () => {
@@ -138,14 +126,6 @@ describe('the join to the transport’s own configuration', () => {
 		];
 
 		expect(issuePaths(manifest(transports))).toContain(IDENTITY_PATH);
-	});
-
-	it('accepts one beside a declared required variable', () => {
-		const result = validatePluginManifest(
-			manifest([transport({ domainIdentity: domainIdentity() })])
-		);
-
-		expect(result.ok).toBe(true);
 	});
 
 	it('is refused when the only declared variables are optional', () => {

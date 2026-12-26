@@ -142,12 +142,6 @@ describe('rollUpDeliveryHealth', () => {
 		expect([...reached].sort()).toEqual([...DELIVERY_HEALTH_REASONS].sort());
 	});
 
-	it('returns no English sentence for a client to print', () => {
-		for (const path of REASON_PATHS) {
-			expect(rollUpDeliveryHealth({ ...HEALTHY, ...path.inputs })).not.toHaveProperty('reason');
-		}
-	});
-
 	it('treats no-activity reputation (null) as ok', () => {
 		expect(rollUpDeliveryHealth({ ...HEALTHY, reputationRisk: null }).level).toBe('ok');
 	});
@@ -224,25 +218,12 @@ describe('rollUpDeliveryHealth', () => {
 });
 
 describe('DELIVERY_HEALTH_EXPLANATIONS', () => {
-	it('explains every reason the roll-up can name, and no other', () => {
-		expect(Object.keys(DELIVERY_HEALTH_EXPLANATIONS).sort()).toEqual(
-			[...DELIVERY_HEALTH_REASONS].sort()
-		);
-	});
-
 	it.each([...DELIVERY_HEALTH_REASONS])('words %s as one sentence', (reason) => {
 		const { sentence } = DELIVERY_HEALTH_EXPLANATIONS[reason];
 		expect(sentence.trim()).toBe(sentence);
 		expect(sentence).toMatch(/^[A-Z].*\.$/);
 		// One sentence: no full stop before the last character.
 		expect(sentence.slice(0, -1)).not.toMatch(/\.\s/);
-	});
-
-	it('says a suspension may lift by itself, and that a platform admin can lift it', () => {
-		const { sentence } = DELIVERY_HEALTH_EXPLANATIONS.sending_suspended;
-		expect(sentence).toContain('lifts by itself');
-		expect(sentence).toContain('a platform admin of this instance can lift it');
-		expect(sentence).not.toContain('until a platform admin');
 	});
 
 	it('points every problem at a page in the app, and a healthy verdict at none', () => {

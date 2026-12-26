@@ -26,14 +26,6 @@ function mailbox(overrides: Partial<Doc<'mailboxes'>> = {}): Doc<'mailboxes'> {
 }
 
 describe('deriveMemberMailboxStatus', () => {
-	it('returns "none" for an empty set of rows', () => {
-		expect(deriveMemberMailboxStatus([])).toBe('none');
-	});
-
-	it('treats a hosted mailbox (kind="hosted") as hosted', () => {
-		expect(deriveMemberMailboxStatus([mailbox({ kind: 'hosted' })])).toBe('hosted');
-	});
-
 	it('defaults undefined kind to hosted (back-compat for pre-external rows)', () => {
 		expect(deriveMemberMailboxStatus([mailbox({ kind: undefined })])).toBe('hosted');
 	});

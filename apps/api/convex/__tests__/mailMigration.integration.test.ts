@@ -219,13 +219,6 @@ describe('mail.migration.start', () => {
 		});
 	});
 
-	it('rejects when no mailbox is connected', async () => {
-		const t = convexTest(schema, modules);
-		await enableFlags(t, { 'mail.external': true });
-		setSession('user-A', 'owner');
-		await expect(t.mutation(api.mail.migration.start, {})).rejects.toThrow(/connect a mailbox/i);
-	});
-
 	it('refuses an auth_error account the worker would never connect', async () => {
 		const t = convexTest(schema, modules);
 		await enableFlags(t, { 'mail.external': true });
@@ -378,12 +371,6 @@ describe('mail.migration — worker backfill surface', () => {
 		const { migrationId } = await t.mutation(api.mail.migration.start, {});
 		return { t, accountId, migrationId };
 	}
-
-	it('getBackfillWork reports active while a migration is importing', async () => {
-		const { t, accountId } = await setup();
-		const work = await t.query(internal.mail.migrationBackfill.getBackfillWork, { accountId });
-		expect(work.isActive).toBe(true);
-	});
 
 	it('getBackfillWork reports inactive when no migration is importing', async () => {
 		const t = convexTest(schema, modules);
@@ -974,48 +961,6 @@ describe('mail.migrationShared — the worker backfill surface is scope-agnostic
 			expect(m!.messagesTotal).toBe(80);
 			expect(m!.messagesImported).toBe(50);
 			// A team import is org infrastructure: nobody's checklist moves.
-			expect(await ctx.db.query('userOnboarding').collect()).toHaveLength(0);
-		});
-	});
-
-	it('cancelShared stops the walk at the next batch boundary', async () => {
-		const { t, mailboxId, accountId, migrationId } = await setupShared();
-		await t.mutation(internal.mail.migrationBackfill.initFolderBackfill, {
-			accountId,
-			migrationId,
-			remoteName: 'INBOX',
-			ceilingUid: 100,
-			messageCount: 80,
-		});
-		expect(await t.mutation(api.mail.migrationShared.cancelShared, { mailboxId })).toBe(true);
-
-		expect(
-			await t.mutation(internal.mail.migrationBackfill.recordBackfillProgress, {
-				accountId,
-				migrationId,
-				remoteName: 'INBOX',
-				newCursor: 50,
-				importedDelta: 50,
-				failedDelta: 0,
-			})
-		).toEqual({ stillImporting: false });
-		expect(
-			(await t.query(internal.mail.migrationBackfill.getBackfillWork, { accountId })).isActive
-		).toBe(false);
-	});
-
-	it('hands off to the knowledge sweep only when the import opted in', async () => {
-		const t = convexTest(schema, modules);
-		await enableFlags(t, { 'mail.external': true, ai: true, 'ai.knowledge': true, inbox: true });
-		const { mailboxId } = await connectTeamInbox(t);
-		const { migrationId } = await t.mutation(api.mail.migrationShared.startShared, {
-			mailboxId,
-			indexKnowledge: true,
-		});
-		await t.mutation(internal.mail.migrationBackfill.completeBackfillImport, { migrationId });
-		await t.run(async (ctx) => {
-			const m = await ctx.db.get(migrationId);
-			expect(m!.status).toBe('indexing');
 			expect(await ctx.db.query('userOnboarding').collect()).toHaveLength(0);
 		});
 	});

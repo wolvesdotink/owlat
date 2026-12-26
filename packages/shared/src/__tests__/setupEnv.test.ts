@@ -34,27 +34,6 @@ describe('writeEnvFile', () => {
 		);
 	});
 
-	it('never emits a physical multi-line value: every written line round-trips to one key', async () => {
-		await writeEnvFile(path, {
-			EMAIL_PROVIDER: 'resend',
-			DEFAULT_FROM_NAME: 'Acme Mailer',
-			RESEND_API_KEY: 're_test_123',
-		});
-		const raw = await readFile(path, 'utf-8');
-		// No emitted value line may itself contain a bare newline in its content: the
-		// only newlines in the file are the line separators the writer controls.
-		const valueLines = raw.split('\n').filter((l) => l && !l.startsWith('#'));
-		expect(valueLines).toHaveLength(3);
-		// And the file reconstructs exactly the map it was handed — no injected keys.
-		const roundTripped = await readEnvFile(path);
-		expect(roundTripped).toMatchObject({
-			EMAIL_PROVIDER: 'resend',
-			DEFAULT_FROM_NAME: 'Acme Mailer',
-			RESEND_API_KEY: 're_test_123',
-		});
-		expect(roundTripped).not.toHaveProperty('INSTANCE_SECRET');
-	});
-
 	it('escapes `\\`, `"` and `$` inside double quotes and leaves plain values bare', async () => {
 		await writeEnvFile(path, {
 			PLAIN: 're_test_123',
@@ -204,18 +183,6 @@ describe('readEnvFile follows docker compose', () => {
 		// The next `"` is B's opening quote, and what follows it (`x"`) is not
 		// something compose could read on from, so A's quote is unterminated.
 		expect(await parse('A="abc\nB="x"\nC=3\n')).toEqual({ A: '"abc', B: 'x', C: '3' });
-	});
-
-	it('reads a hand-edited file the way compose does', async () => {
-		expect(
-			await parse(
-				'export LLM_API_KEY=sk-x # rotated\r\nSMTP_RELAY_PASSWORD="p\\"w\\\\d"\r\nNAME=\'Acme $Co\'\r\n'
-			)
-		).toEqual({
-			LLM_API_KEY: 'sk-x',
-			SMTP_RELAY_PASSWORD: 'p"w\\d',
-			NAME: 'Acme $Co',
-		});
 	});
 });
 

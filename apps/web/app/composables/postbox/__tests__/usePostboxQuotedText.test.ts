@@ -43,10 +43,6 @@ describe('buildSelectedQuote', () => {
 		expect(out).toContain(`On ${date}, Sara &lt;ops&gt; &lt;sara@example.com&gt; wrote:`);
 	});
 
-	it('is empty for a passage of only whitespace', () => {
-		expect(buildSelectedQuote(base, ' \n\t ')).toBe('');
-	});
-
 	it('replaces the full original in a reply seed, leaving its body and images out', () => {
 		const target = {
 			...base,

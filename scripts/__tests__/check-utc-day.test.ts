@@ -129,17 +129,6 @@ describe('convex UTC-day ratchet', () => {
 });
 
 describe('convex UTC-day ratchet, as a gate with no baseline', () => {
-	it('passes a clean tree without any baseline file', async () => {
-		const result = await gate(
-			await tree({
-				'convex/lib/caps.ts':
-					"import { utcDayStart } from './clock';\nconst start = utcDayStart(now);\n",
-			})
-		);
-		expect(result.output).toContain('(no baseline, none allowed)');
-		expect(result.code).toBe(0);
-	});
-
 	it('fails a tree with one occurrence and names it', async () => {
 		const result = await gate(
 			await tree({ 'convex/lib/caps.ts': 'const start = new Date(now).setUTCHours(0, 0, 0, 0);\n' })

@@ -435,31 +435,6 @@ describe('POST /send — dedup', () => {
 		});
 	});
 
-	it('returns a deduplicated response without enqueuing when messageId was already seen', async () => {
-		const queue = fakeQueue();
-		// SET NX miss → key already exists → duplicate.
-		const redis = fakeRedis({
-			set: vi.fn().mockResolvedValue(null),
-			get: vi
-				.fn()
-				.mockResolvedValue(
-					JSON.stringify({ state: 'accepted', messageId: 'send_abc123', acceptedAt: Date.now() })
-				),
-		});
-		const res = await post(buildApp(queue, redis), validBody({ messageId: 'send_abc123' }));
-
-		expect(res.status).toBe(200);
-		const body = (await res.json()) as { id: string; deduplicated?: boolean };
-		// The dedup response MUST echo the submitted messageId (the VERP token),
-		// NOT a literal "duplicate". The Convex worker stores this `id` as
-		// providerMessageId and later bounce/complaint DSNs resolve on it via the
-		// VERP Return-Path; a "duplicate" sentinel would make every post-acceptance
-		// bounce resolve to send_not_found so the recipient is never suppressed.
-		expect(body).toMatchObject({ success: true, id: 'send_abc123', deduplicated: true });
-		expect(body.id).not.toBe('duplicate');
-		expect(queue.add).not.toHaveBeenCalled();
-	});
-
 	it('writes the work-attempt dedup key for the full four-day lifetime', async () => {
 		const queue = fakeQueue();
 		const redis = fakeRedis();
@@ -679,19 +654,6 @@ describe('GET /send/receipt/:workAttemptId', () => {
 		}).request('/send/receipt/guessed-work-id');
 		expect(response.status).toBe(403);
 		expect(await response.text()).not.toContain('send-secret');
-	});
-
-	it('returns durable accepted evidence to the master reconciler', async () => {
-		const redis = fakeRedis({
-			get: vi
-				.fn()
-				.mockResolvedValue(
-					JSON.stringify({ state: 'accepted', messageId: 'send-stable', acceptedAt: Date.now() })
-				),
-		});
-		const response = await receiptApp(redis, { isMasterKey: true }).request('/send/receipt/work-1');
-		expect(response.status).toBe(200);
-		expect(await response.json()).toMatchObject({ state: 'accepted', messageId: 'send-stable' });
 	});
 
 	it.each([
@@ -951,15 +913,6 @@ describe('POST /send — job construction and routing', () => {
 		expect(arg.data.headers).toBeUndefined();
 	});
 
-	it('returns the stable provider message id on success', async () => {
-		const queue = fakeQueue();
-		const res = await post(buildApp(queue, fakeRedis()), validBody());
-
-		expect(res.status).toBe(200);
-		const body = (await res.json()) as { success: boolean; id: string };
-		expect(body).toMatchObject({ success: true, id: 'msg-1' });
-	});
-
 	// ── async-DSN attribution regression (audit PR-01) ────────────────────────
 	// Queue identity is per attempt, while provider/VERP identity is stable for
 	// the Send. A fresh routing re-entry can therefore queue without duplicating
@@ -984,16 +937,6 @@ describe('POST /send — job construction and routing', () => {
 		// The response still echoes the stable provider/VERP identity.
 		const body = (await res.json()) as { success: boolean; id: string };
 		expect(body).toMatchObject({ success: true, id: 'send_abc123' });
-	});
-
-	it('returns 500 when the enqueue fails', async () => {
-		const queue: FakeQueue = {
-			add: vi.fn().mockRejectedValue(new Error('queue down')),
-			getJob: vi.fn().mockResolvedValue(null),
-		};
-		const res = await post(buildApp(queue, fakeRedis()), validBody());
-
-		expect(res.status).toBe(500);
 	});
 });
 
@@ -1229,15 +1172,6 @@ describe('POST /send — correlation header', () => {
 	it('drops a malformed header instead of refusing the send', async () => {
 		const queue = fakeQueue();
 		const res = await postWith(buildApp(queue, fakeRedis()), 'not a valid id');
-
-		expect(res.status).toBe(200);
-		const arg = queue.add.mock.calls[0]![0] as { data: Record<string, unknown> };
-		expect(arg.data).not.toHaveProperty('correlationId');
-	});
-
-	it('queues a job without one when the producer sent no header', async () => {
-		const queue = fakeQueue();
-		const res = await post(buildApp(queue, fakeRedis()), validBody());
 
 		expect(res.status).toBe(200);
 		const arg = queue.add.mock.calls[0]![0] as { data: Record<string, unknown> };

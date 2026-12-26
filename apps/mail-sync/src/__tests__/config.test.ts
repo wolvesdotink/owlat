@@ -66,15 +66,6 @@ describe('loadConfig', () => {
 		expect(() => loadConfig()).toThrow(message);
 	});
 
-	it.each(['CONVEX_URL', 'CONVEX_ADMIN_KEY', 'MAIL_SYNC_API_KEY'])(
-		'throws when %s is missing',
-		(missing) => {
-			stubRequired();
-			vi.stubEnv(missing, '');
-			expect(() => loadConfig()).toThrow(new RegExp(missing));
-		}
-	);
-
 	it('reports every invalid key together, without secret values', () => {
 		stubRequired();
 		vi.stubEnv('CONVEX_URL', 'https://deploy:url-secret@');

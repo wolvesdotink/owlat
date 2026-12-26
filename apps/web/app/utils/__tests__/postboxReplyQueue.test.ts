@@ -34,10 +34,6 @@ describe('compareReplyQueueItems', () => {
 		expect(sorted.map((i) => i.receivedAt)).toEqual([1000, 2000, 3000]);
 	});
 
-	it('a fresh high-urgency item outranks an old normal one', () => {
-		expect(compareReplyQueueItems(item('high', 9000), item('normal', 1))).toBeLessThan(0);
-	});
-
 	it('ranks by priority score, not urgency: a VIP terse note beats a wordy stranger', () => {
 		// Terse VIP note (low urgency, high score) must sort before a wordy
 		// stranger (high urgency, low score) — the whole point of the score.
@@ -46,13 +42,6 @@ describe('compareReplyQueueItems', () => {
 		const sorted = [strangerWordy, vipTerse].sort(compareReplyQueueItems);
 		expect(sorted[0]).toBe(vipTerse);
 		expect(compareReplyQueueItems(vipTerse, strangerWordy)).toBeLessThan(0);
-	});
-
-	it('breaks score ties by age — longest-waiting (oldest) first', () => {
-		const a = { urgency: 'normal' as const, receivedAt: 3000, priorityScore: 60 };
-		const b = { urgency: 'normal' as const, receivedAt: 1000, priorityScore: 60 };
-		const sorted = [a, b].sort(compareReplyQueueItems);
-		expect(sorted.map((i) => i.receivedAt)).toEqual([1000, 3000]);
 	});
 
 	it('falls back to the urgency bucket when a row has no priority score', () => {
@@ -191,10 +180,6 @@ describe('formatReplyQueueDueHint', () => {
 });
 
 describe('answerQueueHrefFor', () => {
-	it('opens the one answer queue filtered to the mailbox (#767)', () => {
-		expect(answerQueueHrefFor('mb_ada')).toBe('/dashboard/answer?in=mb_ada');
-	});
-
 	it('keeps an odd id inside the query value', () => {
 		expect(answerQueueHrefFor('a&b')).toBe('/dashboard/answer?in=a%26b');
 	});

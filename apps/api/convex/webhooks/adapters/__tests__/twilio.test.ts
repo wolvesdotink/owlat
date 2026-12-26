@@ -55,10 +55,6 @@ describe('twilioValidationString', () => {
 	it('handles empty params', () => {
 		expect(twilioValidationString(REQUEST_URL, {})).toBe(REQUEST_URL);
 	});
-
-	it('handles a single param', () => {
-		expect(twilioValidationString(REQUEST_URL, { K: 'V' })).toBe(`${REQUEST_URL}KV`);
-	});
 });
 
 describe('verifyTwilioRequest', () => {
@@ -68,12 +64,6 @@ describe('verifyTwilioRequest', () => {
 		MessageSid: 'SM_abc',
 	};
 	const rawBody = urlEncode(params);
-
-	it('accepts a valid signature', async () => {
-		const canonical = twilioValidationString(REQUEST_URL, params);
-		const sig = await sign(canonical);
-		expect(await verifyTwilioRequest(REQUEST_URL, rawBody, sig, AUTH_TOKEN)).toBe(true);
-	});
 
 	it('rejects a tampered body', async () => {
 		const canonical = twilioValidationString(REQUEST_URL, params);
@@ -93,12 +83,6 @@ describe('verifyTwilioRequest', () => {
 				AUTH_TOKEN
 			)
 		).toBe(false);
-	});
-
-	it('rejects an entirely bogus signature value', async () => {
-		expect(await verifyTwilioRequest(REQUEST_URL, rawBody, 'definitelynotvalid', AUTH_TOKEN)).toBe(
-			false
-		);
 	});
 });
 

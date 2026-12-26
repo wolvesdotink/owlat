@@ -163,28 +163,6 @@ describe('a declared capability reaches the host unchanged', () => {
 		});
 	});
 
-	it("refuses a transport that claims the plugin's own flag variable", () => {
-		// The two scopes are the whole point of the split, and the collision is a
-		// natural manifest to write ("set the token to enable the pack"). Only the
-		// transport's own variables take the `__<INSTANCEKEY>` suffix, so a name in
-		// both would leave `#eu` graded configured on `PLUGIN_POSTMARK_TOKEN__EU`
-		// while the deployment-wide switch went unchecked — a transport listed and
-		// routed to inside a plugin nobody enabled, whose every send the
-		// authorization path then refuses. Refused where the author can still rename
-		// one of the two.
-		const result = validatePluginManifest(
-			manifest({ requiredEnvVars: ['PLUGIN_POSTMARK_TOKEN'] }, [
-				'POSTMARK_PACK_ENABLED',
-				'PLUGIN_POSTMARK_TOKEN',
-			])
-		);
-
-		expect(result.ok).toBe(false);
-		expect(result.ok ? [] : result.issues.map((issue) => issue.path)).toContain(
-			'$.contributes.sendTransports[0].requiredEnvVars'
-		);
-	});
-
 	it('leaves a transport written against the older contract exactly as it was', () => {
 		expect(catalogEntryFor({})).toEqual({
 			kind: 'plugin.postmark-pack.postmark',

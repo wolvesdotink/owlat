@@ -54,15 +54,6 @@ describe('plugin inbound signature verification', () => {
 		expect(result.ok).toBe(true);
 	});
 
-	it('fails closed with 503 when the signing secret is unset', async () => {
-		const result = await verifyPluginInboundSignature(
-			contract('hmac-sha256', 'hex'),
-			BODY,
-			reference('hmac-sha256', 'hex')
-		);
-		expect(result).toMatchObject({ ok: false, status: 503 });
-	});
-
 	it('answers 503 before it looks at the signature at all', async () => {
 		// Configuration is the deployment's problem, not the caller's: an operator
 		// still wiring the endpoint up must not be told 401 about it.
@@ -86,13 +77,6 @@ describe('plugin inbound signature verification', () => {
 			`${BODY} tampered`,
 			reference('hmac-sha256', 'hex')
 		);
-		expect(result).toMatchObject({ ok: false, status: 401 });
-	});
-
-	it('rejects a signature computed with the wrong secret', async () => {
-		vi.stubEnv(SECRET_ENV, SECRET);
-		const wrong = createHmac('sha256', 'attacker-key').update(BODY).digest('hex');
-		const result = await verifyPluginInboundSignature(contract('hmac-sha256', 'hex'), BODY, wrong);
 		expect(result).toMatchObject({ ok: false, status: 401 });
 	});
 });

@@ -26,7 +26,7 @@ export function coverageWorkspaces(tasks: Task[]): Workspace[] {
 }
 // Duration weights balance small suites; heavy suites have dedicated jobs.
 const weights: Record<string, number> = { 'email-builder': 4, shared: 3, docs: 3, 'plugin-kit': 2 };
-export function groupWorkspaces(workspaces: Workspace[], count = 4) {
+export function groupWorkspaces(workspaces: Workspace[], count = 2) {
 	const small = workspaces.filter((w) => !['api', 'web', 'mta', 'desktop'].includes(w.name));
 	const bins = Array.from({ length: Math.min(count, small.length) }, (_, id) => ({
 		id: id + 1,
@@ -79,13 +79,18 @@ export interface DockerImage {
 	name: string;
 	package: string;
 	dockerfile: string;
+	/** Builds in seconds from cache, so it shares one runner with the others like it. */
+	shared?: boolean;
 }
 export interface CiSelection<Image extends DockerImage = DockerImage> {
 	groups: ReturnType<typeof groupWorkspaces>;
 	api: boolean;
 	web: boolean;
 	mta: boolean;
+	/** Images that get a runner each. */
 	images: Image[];
+	/** Images built together on one runner. */
+	services: Image[];
 	java: boolean;
 	desktopSpa: boolean;
 }
@@ -103,17 +108,19 @@ export function selectCiWork<Image extends DockerImage>(input: {
 }): CiSelection<Image> {
 	const { full, changed, coverage, affected, images } = input;
 	const web = coverage.some((w) => w.name === 'web');
+	const selected =
+		full || changed.includes('.github/docker-images.json')
+			? images
+			: images.filter(
+					(image) => affected.includes(image.package) || changed.includes(image.dockerfile)
+				);
 	return {
 		groups: groupWorkspaces(coverage),
 		api: coverage.some((w) => w.name === 'api'),
 		web,
 		mta: coverage.some((w) => w.name === 'mta'),
-		images:
-			full || changed.includes('.github/docker-images.json')
-				? images
-				: images.filter(
-						(image) => affected.includes(image.package) || changed.includes(image.dockerfile)
-					),
+		images: selected.filter((image) => !image.shared),
+		services: selected.filter((image) => image.shared),
 		java: full || changed.some((file) => JAVA_SDK_INPUTS.some((input) => file.startsWith(input))),
 		desktopSpa: desktopSpaSelected(full, web, changed),
 	};
@@ -124,6 +131,7 @@ export function expectedJobs(selection: {
 	web: boolean;
 	mta: boolean;
 	images: unknown[];
+	services: unknown[];
 	java: boolean;
 	desktopSpa: boolean;
 }): string[] {
@@ -137,6 +145,7 @@ export function expectedJobs(selection: {
 		...(selection.web ? ['test-web', 'test-web-merge', 'test-web-browser'] : []),
 		...(selection.mta ? ['test-mta'] : []),
 		...(selection.images.length ? ['docker-build'] : []),
+		...(selection.services.length ? ['docker-build-services'] : []),
 		...(selection.java ? ['sdk-java'] : []),
 		...(selection.desktopSpa ? ['desktop-spa'] : []),
 	];

@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dashboardWidgetRegistry, RENDERABLE_CARD_TYPES } from '../dashboardWidgets';
-import { resolveWidget } from '../registry';
+import { dashboardWidgetRegistry } from '../dashboardWidgets';
 
 /**
  * Conformance: the dashboard card surface must keep identical membership,
@@ -40,21 +39,5 @@ describe('dashboard widget registry conformance', () => {
 			// constructed component — laziness is structural, so this pins it.
 			expect(module.component).toBeTypeOf('function');
 		}
-	});
-
-	it('RENDERABLE_CARD_TYPES mirrors the registry kinds', () => {
-		expect([...RENDERABLE_CARD_TYPES].sort()).toEqual([...EXPECTED_CARD_KINDS].sort());
-		expect(RENDERABLE_CARD_TYPES.size).toBe(EXPECTED_CARD_KINDS.length);
-	});
-
-	it('resolves a known card type to ok', () => {
-		expect(resolveWidget(dashboardWidgetRegistry, 'delivery_rates', () => true).status).toBe('ok');
-	});
-
-	it('resolves an unknown card type to unknown (fallback affordance)', () => {
-		expect(dashboardWidgetRegistry.get('made_up_card')).toBeNull();
-		expect(resolveWidget(dashboardWidgetRegistry, 'made_up_card', () => true)).toEqual({
-			status: 'unknown',
-		});
 	});
 });

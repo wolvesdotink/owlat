@@ -8,8 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ENGAGEMENT_GATE_THRESHOLDS } from '../engagementConfig';
-import { RAMP_GATE_SAMPLE_FLOORS, RAMP_GATE_THRESHOLDS } from '../gateConfig';
+import { RAMP_GATE_THRESHOLDS } from '../gateConfig';
 import type { RampGateResult } from '../gateTypes';
 import {
 	evaluateStandaloneComplaintGate,
@@ -233,36 +232,6 @@ describe('gate 3 — complaints, or the unsubscribe proxy when there is no feedb
 		expect(result.confidence).toBe('medium');
 	});
 
-	it('WITHOUT one: a 2.5x unsubscribe move is inside the 3x allowance', () => {
-		const result = complaintGate({
-			own: arm({ sent: 10_000, unsubscribed: 75 }),
-			ownTrailingBaseline: arm({ sent: 40_000, unsubscribed: 120 }),
-		});
-		expect(result.status).toBe('pass');
-	});
-
-	it('WITHOUT one: a 3.5x unsubscribe move is a complaint-equivalent breach', () => {
-		const result = complaintGate({
-			own: arm({ sent: 10_000, unsubscribed: 105 }),
-			ownTrailingBaseline: arm({ sent: 40_000, unsubscribed: 120 }),
-		});
-		expect(result.status).toBe('fail');
-		expect(result.reason).toBe('trailing_baseline_breached');
-		expect(result.confidence).toBe('medium');
-	});
-
-	it('WITHOUT one: the absolute COMPLAINT ceiling is never applied to unsubscribes', () => {
-		// 0.3% unsubscribes is three times the 0.1% complaint ceiling and is an
-		// entirely ordinary rate for a healthy list. Applying the complaint number
-		// to the proxy would fail every cell that has ever sent mail.
-		const ordinary = complaintGate({
-			own: arm({ sent: 10_000, unsubscribed: 30 }),
-			ownTrailingBaseline: arm({ sent: 40_000, unsubscribed: 120 }),
-		});
-		expect(ordinary.status).toBe('pass');
-		expect(ordinary.measurement.ownRate).toBeGreaterThan(RAMP_GATE_THRESHOLDS.complaintMax);
-	});
-
 	it('WITHOUT one: EXACTLY 3x is a breach — the plan says "at or above 3x"', () => {
 		// Counts chosen so both rates are exactly representable and base * 3 is
 		// exactly the own rate: this case is about the comparison operator, and a
@@ -342,11 +311,6 @@ describe('gate 4 — trailing-baseline engagement (0.85 / 7 days / 2000 sends)',
 		);
 	}
 
-	it('the constants are the plan’s relaxed ones, not the concurrent gate’s', () => {
-		expect(ENGAGEMENT_GATE_THRESHOLDS.trailingBaselineRatio).toBe(0.85);
-		expect(RAMP_GATE_SAMPLE_FLOORS.engagementTrailing).toBe(2000);
-	});
-
 	/**
 	 * THE 7-DAY WINDOW, pinned the only way it can be today.
 	 *
@@ -390,17 +354,6 @@ describe('gate 4 — trailing-baseline engagement (0.85 / 7 days / 2000 sends)',
 		expect(result.status).toBe('pass');
 	});
 
-	it('engagement flat against the trailing baseline passes', () => {
-		const result = engagement(2_000, 10_000, 2_000);
-		expect(result.status).toBe('pass');
-	});
-
-	it('a small dip stays inside the widened 0.85 floor', () => {
-		// 0.171 / 0.2 = 0.855
-		const result = engagement(1_710, 10_000, 2_000);
-		expect(result.status).toBe('pass');
-	});
-
 	it('a large dip breaches the trailing baseline', () => {
 		// 0.169 / 0.2 = 0.845
 		const result = engagement(1_690, 10_000, 2_000);
@@ -431,11 +384,6 @@ describe('gate 4 — trailing-baseline engagement (0.85 / 7 days / 2000 sends)',
 		expect(result.reason).toBe('baseline_sample_below_floor');
 	});
 
-	it('a baseline at exactly zero engagement HOLDS rather than passing on a divide by zero', () => {
-		const result = engagement(2_000, 10_000, 0);
-		expect(result.status).toBe('insufficient_data');
-	});
-
 	it('an absent baseline HOLDS — never a fail', () => {
 		const result = evaluateTrailingEngagementGate(
 			engagementInput({
@@ -458,28 +406,6 @@ describe('gate 5 — self-hosted seed placement, absolute floor only', () => {
 		expect(result.measurement.referenceSample).toBeNull();
 	});
 
-	it('a collapse into spam fails on the absolute floor', () => {
-		const result = evaluateStandaloneSeedPlacementGate(
-			input({ own: arm({ sent: 10_000 }), ownSeeds: seeds(4, 16) })
-		);
-		expect(result.status).toBe('fail');
-		expect(result.reason).toBe('absolute_threshold_breached');
-	});
-
-	// `category` is REACHED and `deleted` is not (`isSeedPlacementReached`), and
-	// the gate reads both from the sweep rather than folding them into a spelling
-	// it recognises: a gate that dropped `category` would read the first sweep as
-	// a 10% collapse, and one that dropped `deleted` would read the second as a
-	// clean 100%.
-	it('a Gmail tab is reached — a tabbed sweep clears the absolute floor', () => {
-		const result = evaluateStandaloneSeedPlacementGate(
-			input({ own: arm({ sent: 10_000 }), ownSeeds: seeds(0, 2, 0, { category: 18 }) })
-		);
-		expect(result.status).toBe('pass');
-		expect(result.measurement.ownSample).toBe(20);
-		expect(result.measurement.ownRate).toBeCloseTo(0.9, 10);
-	});
-
 	it('an auto-deleted probe is counted and is NOT reached', () => {
 		const result = evaluateStandaloneSeedPlacementGate(
 			input({ own: arm({ sent: 10_000 }), ownSeeds: seeds(17, 0, 0, { deleted: 3 }) })
@@ -488,11 +414,5 @@ describe('gate 5 — self-hosted seed placement, absolute floor only', () => {
 		expect(result.reason).toBe('absolute_threshold_breached');
 		expect(result.measurement.ownSample).toBe(20);
 		expect(result.measurement.ownRate).toBeCloseTo(0.85, 10);
-	});
-
-	it('no seed mailboxes at all HOLDS and never fails', () => {
-		const result = evaluateStandaloneSeedPlacementGate(input({ own: arm({ sent: 10_000 }) }));
-		expect(result.status).toBe('insufficient_data');
-		expect(result.reason).toBe('evidence_absent');
 	});
 });

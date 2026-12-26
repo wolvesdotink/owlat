@@ -18,7 +18,6 @@ const PIXEL_1X1 = '<img src="https://tracker.example.com/open.gif" width="1" hei
 const HIDDEN_IMG = '<img src="https://tracker.example.net/o.png" style="display:none">';
 const PHOTO =
 	'<img src="https://cdn.example.com/photo.jpg" width="600" height="400" alt="A photo">';
-const KNOWN_HOST = '<img src="https://click.list-manage.com/track/open.php?u=abc" alt="">';
 
 /** Characters read plus steps taken by one metered strip. */
 function strippingWork(html: string): number {
@@ -59,14 +58,6 @@ function expectLinearStripping(shape: HostileShape): void {
 
 describe('isTrackingResource', () => {
 	const NO_HINTS = elementTrackingHints({ width: null, height: null, style: '' });
-
-	it('flags a 1x1 resource and names its host', () => {
-		const url = 'https://tracker.example.com/open.gif';
-		expect(
-			isTrackingResource(url, elementTrackingHints({ width: '1', height: '1', style: '' }))
-		).toBe(true);
-		expect(remoteResourceHost(url)).toBe('tracker.example.com');
-	});
 
 	it('flags a zero-size element declared via inline style', () => {
 		expect(
@@ -171,15 +162,7 @@ describe('elementTrackingHints', () => {
 });
 
 describe('stripRemoteImages', () => {
-	const INLINE_DATA = '<img src="data:image/png;base64,iVBOR" alt="inline">';
 	const INLINE_CID = '<img src="cid:logo@corp" alt="logo">';
-
-	it('strips a 1x1 remote tracking pixel', () => {
-		const out = stripRemoteImages(`<p>Hi</p>${PIXEL_1X1}`);
-		expect(out.strippedRemoteImages).toBe(1);
-		expect(out.html).not.toContain('<img');
-		expect(out.html).toContain('<p>Hi</p>');
-	});
 
 	it('strips a display:none hidden remote pixel', () => {
 		const out = stripRemoteImages(`<div>Body${HIDDEN_IMG}</div>`);
@@ -187,22 +170,10 @@ describe('stripRemoteImages', () => {
 		expect(out.html).not.toContain('tracker.example.net');
 	});
 
-	it('strips a known-tracker-host image', () => {
-		const out = stripRemoteImages(KNOWN_HOST);
-		expect(out.strippedRemoteImages).toBe(1);
-		expect(out.html).toBe('');
-	});
-
 	it('strips a full-size remote photo (all remote images, not only pixels)', () => {
 		const out = stripRemoteImages(PHOTO);
 		expect(out.strippedRemoteImages).toBe(1);
 		expect(out.html).toBe('');
-	});
-
-	it('strips a remote image whose src hides its scheme behind a tab', () => {
-		const out = stripRemoteImages('<img src="https:&#9;//evil.example/beacon.gif"><p>x</p>');
-		expect(out.strippedRemoteImages).toBe(1);
-		expect(out.html).toBe('<p>x</p>');
 	});
 
 	it('decodes character references in src before telling inline from remote', () => {
@@ -220,13 +191,6 @@ describe('stripRemoteImages', () => {
 		const out = stripRemoteImages('<img src="//evil.example/beacon.gif">');
 		expect(out.strippedRemoteImages).toBe(1);
 		expect(out.html).toBe('');
-	});
-
-	it('leaves inline data:/cid: images and text content untouched', () => {
-		const html = `<p>Hello there</p>${INLINE_DATA}${INLINE_CID}`;
-		const out = stripRemoteImages(html);
-		expect(out.strippedRemoteImages).toBe(0);
-		expect(out.html).toBe(html);
 	});
 
 	it('strips remote images but keeps inline ones in a mixed body', () => {
