@@ -91,13 +91,14 @@ export { SIGNED_HEADERS } from './signedHeaders';
  * header that is absent when signing and not listed can be added to a replayed
  * copy freely (RFC 6376 §5.4, §8.15), so every header a replay could use to
  * change the message's meaning is here: who it is from and who answers it
- * (From, Sender, Reply-To), who it went to (To, Cc), what it says and when
- * (Subject, Date), which message and conversation it is (Message-ID,
- * In-Reply-To, References), and where the unsubscribe it carries lands (the
- * RFC 8058 pair, see {@link UNSUBSCRIBE_HEADERS}). BOTH CFBL fields join them because RFC 9477 defines no tiebreak
- * between duplicate CFBL fields: oversigning turns an added second instance into
- * a signature failure instead of an ambiguity a report generator resolves in the
- * attacker's favour. The argument applies equally to `cfbl-feedback-id`, which
+ * (From, Reply-To, and a Sender it carries, see {@link isOversigned}), who it
+ * went to (To, Cc), what it says and when (Subject, Date), which message and
+ * conversation it is (Message-ID, In-Reply-To, References), and where the
+ * unsubscribe it carries lands (the RFC 8058 pair, see
+ * {@link UNSUBSCRIBE_HEADERS}). BOTH CFBL fields join them because RFC 9477
+ * defines no tiebreak between duplicate CFBL fields: oversigning turns an added
+ * second instance into a signature failure instead of an ambiguity a report
+ * generator resolves in the attacker's favour. The argument applies equally to `cfbl-feedback-id`, which
  * §4.2 asks the report generator to copy into the report's `Feedback-ID` field
  * and which is the second authenticated attribution path.
  *
@@ -139,6 +140,24 @@ const OVERSIGNED_HEADERS: readonly string[] = [
  * can cover it with a signature of their own. The signed content stays ours.
  */
 const UNSUBSCRIBE_HEADERS: readonly string[] = ['list-unsubscribe', 'list-unsubscribe-post'];
+
+/**
+ * Whether a header of {@link OVERSIGNED_HEADERS} gets its extra slot in a message
+ * with the `present` fields.
+ *
+ * A Sender gets one only beside our own, so that no second one can be added. A
+ * message without a Sender leaves it open, because a mailing list may name itself
+ * there and would otherwise break our signature. The cost is that a replayed copy
+ * can carry a foreign Sender, which some mail apps show as "on behalf of". From
+ * stays protected, and DMARC looks at From alone.
+ */
+function isOversigned(name: string, present: ReadonlyMap<string, unknown>): boolean {
+	if (name === 'sender') return present.has('sender');
+	if (UNSUBSCRIBE_HEADERS.includes(name)) {
+		return UNSUBSCRIBE_HEADERS.some((header) => present.has(header));
+	}
+	return true;
+}
 
 /**
  * RFC 6376 §3.5 tag ordering for a `DKIM-Signature`. Mirrors `mailauth`'s
@@ -322,9 +341,8 @@ export function buildDkimSignatureLine(
 	// Then the oversign slots: list the name again. If a further instance exists
 	// it is canonicalized; otherwise the slot is a "null" header (nothing
 	// appended), the RFC 6376 §5.4 oversign that breaks any LATER-added instance.
-	const carriesUnsubscribe = UNSUBSCRIBE_HEADERS.some((name) => byName.has(name));
 	for (const name of OVERSIGNED_HEADERS) {
-		if (!carriesUnsubscribe && UNSUBSCRIBE_HEADERS.includes(name)) continue;
+		if (!isOversigned(name, byName)) continue;
 		const inst = takeNext(name);
 		hKeys.push(name);
 		if (inst) canonChunks.push(canonHeaderLine(inst));

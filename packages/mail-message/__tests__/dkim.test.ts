@@ -186,6 +186,7 @@ function referenceSign(raw: Buffer, key: DkimSigningKey, signTimeMs: number): st
 	const hasUnsubscribe = byName.has('list-unsubscribe') || byName.has('list-unsubscribe-post');
 	for (const name of OVERSIGNED_HEADERS) {
 		if (name.startsWith('list-unsubscribe') && !hasUnsubscribe) continue;
+		if (name === 'sender' && !byName.has('sender')) continue;
 		const inst = takeNext(name);
 		hKeys.push(name);
 		if (inst) canonChunks.push(tools.formatRelaxedLine(inst.line, '\r\n'));
@@ -355,8 +356,8 @@ describe('signMessage — bit-for-bit vs the current MTA signer (old wire-M3)', 
 		// lowercased, a hand-verifiable literal — pinned here independently of the
 		// reconstruction. A header the message does not carry (Reply-To, the CFBL
 		// pair, …) still gets its slot, so an instance added later breaks the
-		// signature. The unsubscribe pair is the exception: a message without it has
-		// no slot for it.
+		// signature. Sender and the unsubscribe pair are the exception: a message
+		// without them has no slot for them.
 		const raw = corpus().find((c) => c.name === 'raw empty body')!.raw;
 		const sig = buildDkimSignatureLine(raw, signingKey, SIGN_TIME_MS).replace(/\r\n[ \t]+/g, ' ');
 		const hList = /(?:^|;|\s)h=([^;]+)/
@@ -368,7 +369,6 @@ describe('signMessage — bit-for-bit vs the current MTA signer (old wire-M3)', 
 			'subject',
 			'to',
 			'from',
-			'sender',
 			'reply-to',
 			'subject',
 			'date',
@@ -464,19 +464,35 @@ describe('signMessage — three-way agreement (verifies under mailauth AND our v
 		expect(ours.result).not.toBe('pass');
 	});
 
+	/** Both verdicts for a message with the `own` fields that gets `added` in transit. */
+	const verdictsWithAdded = async (own: string, added: string) => {
+		const raw = `From: a@example.com\r\nTo: r@elsewhere.test\r\nSubject: S\r\n${own}\r\nbody\r\n`;
+		const signed = signMessage(Buffer.from(raw, 'utf8'), signingKey, SIGN_TIME_MS);
+		const sent = Buffer.concat([Buffer.from(added, 'utf8'), signed]);
+		const oracle = (await dkimVerify(sent.toString('binary'), {
+			resolver,
+		})) as unknown as MailauthVerifyResult;
+		return [oracle.results[0]!.status.result, (await verifyDkim(sent, { resolver })).result];
+	};
+
+	describe('Sender', () => {
+		const LIST = 'Sender: list-bounces@example.net\r\n';
+
+		it('may be added by a mailing list to a message that has none', async () => {
+			expect(await verdictsWithAdded('', LIST)).toEqual(['pass', 'pass']);
+		});
+
+		it('is rejected as a second one beside our own', async () => {
+			const own = 'Sender: office@example.com\r\n';
+			expect(await verdictsWithAdded(own, '')).toEqual(['pass', 'pass']);
+			expect(await verdictsWithAdded(own, LIST)).not.toContain('pass');
+		});
+	});
+
 	describe('List-Unsubscribe and List-Unsubscribe-Post', () => {
 		const LINK = 'List-Unsubscribe: <https://example.com/unsub/abc>\r\n';
 		const ONE_CLICK = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n';
 		const OTHER_LINK = 'List-Unsubscribe: <https://list.example.net/leave>\r\n';
-		const verdictsWithAdded = async (own: string, added: string) => {
-			const raw = `From: a@example.com\r\nTo: r@elsewhere.test\r\nSubject: S\r\n${own}\r\nbody\r\n`;
-			const signed = signMessage(Buffer.from(raw, 'utf8'), signingKey, SIGN_TIME_MS);
-			const sent = Buffer.concat([Buffer.from(added, 'utf8'), signed]);
-			const oracle = (await dkimVerify(sent.toString('binary'), {
-				resolver,
-			})) as unknown as MailauthVerifyResult;
-			return [oracle.results[0]!.status.result, (await verifyDkim(sent, { resolver })).result];
-		};
 
 		it('may be added by a mailing list to a message that has neither', async () => {
 			expect(await verdictsWithAdded('', OTHER_LINK)).toEqual(['pass', 'pass']);

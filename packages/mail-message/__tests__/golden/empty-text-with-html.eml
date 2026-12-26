@@ -1,12 +1,12 @@
 DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=owlat.test;
- h=From:Subject:Date:Message-ID:To:MIME-Version:Content-Type:Content-Transfer-Encoding:from:sender:reply-to:subject:date:message-id:in-reply-to:references:to:cc:cfbl-address:cfbl-feedback-id;
+ h=From:Subject:Date:Message-ID:To:MIME-Version:Content-Type:Content-Transfer-Encoding:from:reply-to:subject:date:message-id:in-reply-to:references:to:cc:cfbl-address:cfbl-feedback-id;
  q=dns/txt; s=golden2026; t=1760000000;
  bh=Daf93luLbxldTshD+R1Jh7PAZTiBhqbh50bGK4fMXR8=;
- b=cKJKLnM6vpobkPFWEzBNjtwYpB2au9azvnpGh6s6Kto9A79jHFIgm306/wIRyhbEngPwwUqvH
- 8ibPnGwpjoTOucaaBweT0Iad9dEFuE5VRsQ0sPn2KgHohC2lv5UwZCgLOxOq805F2jDeztVUf0S
- u0+HhCC0gQZx01tkWFr9pKwipOm0+oSgH9bPQNUiVaaREklpeOc7iJe8z4cs0/RLx1p/c9ENy07
- 9cVMEPxm91GinYRRA5CAEDGIsD+DTmyCPmIYV+xB5EjoyOrxldn3Uj8jc0Y7XwFps2VW3cglCRN
- trlXhb9IItS7El1OtX5IIRW5H5KFLioWHVX6cD8xermw==
+ b=DXlurRAbqhT/QyWPlUJHAtLLqhbqIwcgQiOJI3Xlb+hGg5jf6qiXaJ7HIOa7vj95GX+xfoH4v
+ cFB5a/kdePVVP+U4dSQ67HOlqsCS9SaDgVQ/frgIXw/U0DMwkGMXNU6jZ189h840A+W0Ax1D+4U
+ /snsICB5/PdZxvhDvpI0T2pxZ63EwRGVpGTcEedjU0iPclHTHmxIHBYGCPj9wXylCR7+CLa4CGh
+ eiLBFuYyWEsrPC63qTduJVPjNYQxm+ZlcvBA4GN+exZ12PJ+uTY9TKiv8ViSkfekHzfSFHHWgye
+ cawZ/bMoucm82Jo47qfLWJ+wC31K3XJOtXAdDkSNGBaA==
 Message-ID: <corpus-23@owlat.test>
 Date: Sat, 11 Jul 2026 09:30:00 +0000
 From: sender@owlat.test
