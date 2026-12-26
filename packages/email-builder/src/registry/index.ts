@@ -14,7 +14,6 @@ export {
 	getColumnItemTypes,
 	getContainerItemTypes,
 	getBorderRadiusTypes,
-	getBlockLabels,
 	getSlashCommands,
 	finalizeBlockDefinitionRegistry,
 	isBlockDefinitionRegistryFrozen,

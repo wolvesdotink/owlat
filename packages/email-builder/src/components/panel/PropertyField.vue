@@ -32,7 +32,6 @@ import HiddenColumnsField from './fields/HiddenColumnsField.vue';
 import RichTextEditor from './RichTextEditor.vue';
 import ArrayEditor from './ArrayEditor.vue';
 import BoxSidesEditor from './BoxSidesEditor.vue';
-import BorderEditor from './BorderEditor.vue';
 import GradientEditor from './GradientEditor.vue';
 
 // Shared UI
@@ -159,17 +158,6 @@ const fontFamilyOptions = computed(() => [
 		label: label(option.label),
 	})),
 ]);
-
-// A cleared datetime-local input reads '': new Date('') is Invalid Date and
-// toISOString() throws, so the field could never be emptied.
-function emitDate(raw: string) {
-	if (!raw) {
-		emit('update', '');
-		return;
-	}
-	const date = new Date(raw);
-	if (!Number.isNaN(date.getTime())) emit('update', date.toISOString());
-}
 </script>
 
 <template>
@@ -304,16 +292,6 @@ function emitDate(raw: string) {
 			@update="(val) => emit('update', val)"
 		/>
 
-		<!-- Date input -->
-		<input
-			v-else-if="field.type === 'date'"
-			type="datetime-local"
-			:aria-label="fieldLabel"
-			class="w-full py-2 px-2.5 text-caption pointer-coarse:text-base border border-border-strong rounded-lg bg-bg-surface text-text-primary outline-none eb-input-ring"
-			:value="stringValue ? stringValue.slice(0, 16) : ''"
-			@input="(e) => emitDate((e.target as HTMLInputElement).value)"
-		/>
-
 		<!-- Image upload -->
 		<ImageField
 			v-else-if="field.type === 'image'"
@@ -349,13 +327,6 @@ function emitDate(raw: string) {
 			prefix="margin"
 			:modes="['axis', 'individual']"
 			@update="(key, val) => $emit('update-keyed', key, val)"
-		/>
-
-		<!-- Border editor -->
-		<BorderEditor
-			v-else-if="field.type === 'border'"
-			:block="block"
-			@update="(key, val) => emit('update', val)"
 		/>
 
 		<!-- Gradient editor -->

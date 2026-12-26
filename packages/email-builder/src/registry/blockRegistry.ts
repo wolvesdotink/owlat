@@ -224,14 +224,6 @@ export function getBorderRadiusTypes(): string[] {
 		.map((d) => d.type);
 }
 
-export function getBlockLabels(): Record<string, string> {
-	const labels: Record<string, string> = {};
-	for (const def of getAllBlocks()) {
-		labels[def.type] = def.label;
-	}
-	return labels;
-}
-
 /**
  * Slash commands for blocks that declare one. Pass `allowed` to restrict to a
  * host-config allowlist (`EmailBuilderConfig.blockTypes`); omit for all.

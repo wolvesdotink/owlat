@@ -7,11 +7,6 @@ export {
 	createColumnItem,
 	getBlockPadding,
 	getBlockMargin,
-	getBlockBackgroundColor,
-	updateBlockBackgroundColor,
-	blockSupportsBorderRadius,
-	getBlockBorderRadius,
-	updateBlockBorderRadius,
 	getColumnWidths,
 	withColumnCount,
 	updateColumnsContent,
@@ -34,10 +29,8 @@ export {
 } from './deltaHistory';
 export {
 	type VersionSnapshotPayload,
-	serializeHistoryState,
 	deserializeVersionSnapshot,
 	parseSnapshotBlocks,
-	snapshotMatchesState,
 	formatSnapshotSize,
 } from './versionSnapshot';
 export { parseStoredBlocks } from './storedBlocks';

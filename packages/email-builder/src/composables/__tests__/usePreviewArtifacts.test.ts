@@ -5,7 +5,6 @@ import {
 	renderPlainText,
 	analyzeEmail,
 	getEmailHealthScore,
-	suggestOptimizations,
 	validateBlocks,
 	diffEmails,
 } from '@owlat/email-renderer';
@@ -27,7 +26,6 @@ vi.mock('@owlat/email-renderer', async (importOriginal) => {
 		'renderPlainText',
 		'analyzeEmail',
 		'getEmailHealthScore',
-		'suggestOptimizations',
 		'validateBlocks',
 		'diffEmails',
 	];
@@ -42,7 +40,6 @@ const renderer = {
 	renderPlainText,
 	analyzeEmail,
 	getEmailHealthScore,
-	suggestOptimizations,
 	validateBlocks,
 	diffEmails,
 };
@@ -95,7 +92,6 @@ describe('usePreview — work per generation', () => {
 			analyzeEmail: 1,
 			getEmailHealthScore: 1,
 			validateBlocks: 1,
-			suggestOptimizations: 0,
 		});
 		// One plaintext render still feeds both the filled preview and the raw source.
 		expect(preview.plainText.value).toBe('Hi Jane, welcome');
@@ -186,19 +182,6 @@ describe('usePreview — work per generation', () => {
 		expect(preview.validationIssues.value).toEqual(
 			validateBlocks(canvasBlocks.value, { accessibilityAudit: true }).issues
 		);
-		// Optimizations are derived on first read, and equal the eager value.
-		vi.clearAllMocks();
-		expect(preview.optimizations.value).toEqual(suggestOptimizations(html));
-	});
-
-	it('computes optimizations only when read', () => {
-		const { preview } = setup();
-		preview.togglePreviewMode();
-		preview.regenerate();
-		expect(calls().suggestOptimizations).toBe(0);
-		void preview.optimizations.value;
-		void preview.optimizations.value;
-		expect(calls().suggestOptimizations).toBe(1);
 	});
 });
 

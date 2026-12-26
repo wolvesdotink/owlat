@@ -20,15 +20,6 @@ export interface VersionSnapshotPayload {
 	subject: string;
 }
 
-/** Serialize the editor's working state into a storable snapshot payload. */
-export function serializeHistoryState(state: HistoryState): VersionSnapshotPayload {
-	return {
-		content: JSON.stringify(state.blocks),
-		name: state.name,
-		subject: state.subject,
-	};
-}
-
 /**
  * Parse a stored snapshot back into editor state.
  *
@@ -62,19 +53,6 @@ export function parseSnapshotBlocks(content: string): EditorBlock[] {
 	} catch {
 		return [];
 	}
-}
-
-/** Whether a snapshot differs from the current working state. */
-export function snapshotMatchesState(
-	snapshot: VersionSnapshotPayload,
-	state: HistoryState
-): boolean {
-	const serialized = serializeHistoryState(state);
-	return (
-		serialized.content === snapshot.content &&
-		serialized.name === snapshot.name &&
-		serialized.subject === snapshot.subject
-	);
 }
 
 /** Human-readable snapshot size for the history panel. */

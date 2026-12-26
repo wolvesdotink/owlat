@@ -91,29 +91,16 @@ export {
 	createColumnItem,
 	getBlockPadding,
 	getBlockMargin,
-	getBlockBackgroundColor,
-	updateBlockBackgroundColor,
-	blockSupportsBorderRadius,
-	getBlockBorderRadius,
-	updateBlockBorderRadius,
 	getColumnWidths,
-	serializeHistoryState,
 	deserializeVersionSnapshot,
 	parseSnapshotBlocks,
 	parseStoredBlocks,
-	snapshotMatchesState,
 	formatSnapshotSize,
 } from './utils';
 export type { VersionSnapshotPayload } from './utils';
 
 // Defaults
-export {
-	defaultPadding,
-	defaultMargin,
-	defaultBackgroundColor,
-	defaultBorderRadius,
-	defaultTheme,
-} from './defaults';
+export { defaultPadding, defaultMargin, defaultTheme } from './defaults';
 
 // Registry — legacy BlockDefinition API plus the new typed Editor module API.
 export {
@@ -125,7 +112,6 @@ export {
 	getColumnItemTypes,
 	getContainerItemTypes,
 	getBorderRadiusTypes,
-	getBlockLabels,
 	getSlashCommands,
 	finalizeBlockDefinitionRegistry,
 	isBlockDefinitionRegistryFrozen,
@@ -147,7 +133,6 @@ export {
 	type PropertyField,
 	type FieldType,
 	getSchema,
-	getAllSchemas,
 	getToolbarFields,
 } from './schema';
 

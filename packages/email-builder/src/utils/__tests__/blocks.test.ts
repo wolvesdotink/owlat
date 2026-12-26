@@ -4,8 +4,6 @@ import {
 	createBlock,
 	getBlockPadding,
 	blockBoxStyle,
-	getBlockBackgroundColor,
-	blockSupportsBorderRadius,
 	getColumnWidths,
 	updateColumnsContent,
 	withColumnCount,
@@ -123,92 +121,6 @@ describe('getBlockPadding', () => {
 		expect(padding.paddingBottom).toBe(16);
 		expect(padding.paddingLeft).toBe(24);
 		expect(padding.paddingLinked).toBe(false);
-	});
-});
-
-describe('getBlockBackgroundColor', () => {
-	it('returns transparent as default for non-button blocks', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'text',
-			content: {
-				html: 'test',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#000',
-			} as TextBlockContent,
-		};
-		expect(getBlockBackgroundColor(block)).toBe('transparent');
-	});
-
-	it('returns backgroundColor from non-button block', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'text',
-			content: {
-				html: 'test',
-				blockType: 'paragraph',
-				fontSize: 16,
-				textColor: '#000',
-				backgroundColor: '#ff0000',
-			} as TextBlockContent,
-		};
-		expect(getBlockBackgroundColor(block)).toBe('#ff0000');
-	});
-
-	it('returns blockBackgroundColor for button blocks', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'button',
-			content: {
-				text: 'Click',
-				url: 'https://',
-				backgroundColor: '#c4785a',
-				textColor: '#fff',
-				align: 'center',
-				borderRadius: 8,
-				paddingX: 24,
-				paddingY: 12,
-				blockBackgroundColor: '#00ff00',
-			} as ButtonBlockContent,
-		};
-		expect(getBlockBackgroundColor(block)).toBe('#00ff00');
-	});
-
-	it('returns transparent for button without blockBackgroundColor', () => {
-		const block: EditorBlock = {
-			id: 'test',
-			type: 'button',
-			content: {
-				text: 'Click',
-				url: 'https://',
-				backgroundColor: '#c4785a',
-				textColor: '#fff',
-				align: 'center',
-				borderRadius: 8,
-				paddingX: 24,
-				paddingY: 12,
-			} as ButtonBlockContent,
-		};
-		expect(getBlockBackgroundColor(block)).toBe('transparent');
-	});
-});
-
-describe('blockSupportsBorderRadius', () => {
-	it('returns true for text', () => {
-		expect(
-			blockSupportsBorderRadius({ id: 't', type: 'text', content: {} as TextBlockContent })
-		).toBe(true);
-	});
-
-	it('returns false for divider', () => {
-		expect(
-			blockSupportsBorderRadius({
-				id: 't',
-				type: 'divider',
-				content: {} as DividerBlockContent,
-			})
-		).toBe(false);
 	});
 });
 
