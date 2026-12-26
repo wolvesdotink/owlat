@@ -403,6 +403,7 @@ deferred 9 lib/postboxVcardTransfer.ts
 deferred 3 middleware/admin.ts
 deferred 8 middleware/auth.ts
 deferred 3 middleware/guest.ts
+deferred 3 middleware/link-locale.ts
 deferred 3 middleware/platform-admin.ts
 deferred 3 postboxCheckForMail
 # The editor cleans pasted text, and has to do it while the paste event runs: a
