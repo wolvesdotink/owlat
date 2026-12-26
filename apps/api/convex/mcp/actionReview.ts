@@ -12,6 +12,7 @@ import { stripPreheaderPadding } from '@owlat/email-renderer/preheader';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { openMailDraftBody } from '../lib/messageBody';
 import { sha256Hex } from '../lib/aiRouting/routeDigest';
+import { loadEmailTheme } from '../lib/publishableEmailRender';
 import type { MailApprovedSend } from '../lib/validators/mailContent';
 import { renderOutgoingBodies, threadingHeaders } from '../mail/outbound/derive';
 import { loadSealInputs } from '../mail/outboundQueries';
@@ -121,11 +122,12 @@ async function fromIdentity(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
  * computes it: the bodies through its renderer, the threading headers from
  * the live reply target, and the sealing from its seal decision on the
  * current key state. The review shows and digests these, and the approval run
- * binds the threading and sealing to the send (`approvedSendOf`).
+ * binds the threading, light-only setting and sealing to the send (`approvedSendOf`).
  */
 export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 	const opened = await openMailDraftBody(draft);
-	const rendered = renderOutgoingBodies(opened);
+	const lightOnly = (await loadEmailTheme(ctx))?.lightOnly === true;
+	const rendered = renderOutgoingBodies(opened, { lightOnly });
 	const original = draft.inReplyToMessageId ? await ctx.db.get(draft.inReplyToMessageId) : null;
 	const sealInputs = await loadSealInputs(ctx, draft.fromAddress, [
 		...draft.toAddresses,
@@ -134,6 +136,7 @@ export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 	]);
 	return {
 		rendered,
+		lightOnly,
 		original,
 		threading: threadingHeaders(original),
 		sealing: sealOutcomeOf(decideSeal(sealInputs)),
@@ -142,10 +145,11 @@ export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 
 /** The part of a send's inputs that dispatch reads again later, as the approval binds it. */
 export function approvedSendOf(
-	inputs: Pick<Awaited<ReturnType<typeof sendInputs>>, 'threading' | 'sealing'>
+	inputs: Pick<Awaited<ReturnType<typeof sendInputs>>, 'threading' | 'lightOnly' | 'sealing'>
 ): MailApprovedSend {
 	return {
 		...inputs.threading,
+		lightOnly: inputs.lightOnly,
 		sealing: inputs.sealing.isSealed
 			? { isSealed: true, keysDigest: inputs.sealing.keysDigest }
 			: { isSealed: false },

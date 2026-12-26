@@ -57,7 +57,12 @@ async function prepareWrite(
 	// so its author is told.
 	const check = checkContent(
 		body.blocks,
-		{ variableType: 'personalization', language: undefined, previewText: undefined },
+		{
+			variableType: 'personalization',
+			language: undefined,
+			previewText: undefined,
+			lightOnly: undefined,
+		},
 		await loadThemeInAction(ctx)
 	);
 	const refusal = contentRefusal(check);

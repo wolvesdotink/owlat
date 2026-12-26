@@ -129,6 +129,11 @@ export interface TransactionalEmail extends TransactionalEmailSummary {
 	dataVariableExamples: Record<string, DataVariableExample>;
 	/** Whether the email shows an unsubscribe link. */
 	showUnsubscribe: boolean;
+	/**
+	 * `true`: the email goes out without dark-mode styles. `false`: with them.
+	 * `null`: as the brand kit's `lightOnly` says.
+	 */
+	lightOnly: boolean | null;
 }
 
 /**
@@ -153,6 +158,11 @@ export interface TransactionalEmailInput {
 	/** Defaults to `en`. Cannot change while the email has translations. */
 	defaultLanguage?: string;
 	showUnsubscribe?: boolean;
+	/**
+	 * `true` sends the email without dark-mode styles, `false` with them, `null`
+	 * as the brand kit's `lightOnly` says. Left out, the stored choice stays.
+	 */
+	lightOnly?: boolean | null;
 }
 
 /** `POST /api/v1/transactional-emails`. */

@@ -72,6 +72,12 @@ describe('brandKitEmailTheme', () => {
 		});
 	});
 
+	it('says light only only when the kit does', () => {
+		expect(brandKitEmailTheme(configured({ lightOnly: true })).lightOnly).toBe(true);
+		expect('lightOnly' in brandKitEmailTheme(configured())).toBe(false);
+		expect(resolveBrandKitDesign(undefined, { lightOnly: true }).lightOnly).toBe(true);
+	});
+
 	it('carries text, link, heading font, web fonts and block styles once configured', () => {
 		const theme = brandKitEmailTheme(
 			configured({

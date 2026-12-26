@@ -194,6 +194,8 @@ export interface EditableEmailArgs {
 	name?: string;
 	subject?: string;
 	previewText?: string;
+	/** `null` clears the email's own choice, so it follows the brand kit again. */
+	lightOnly?: boolean | null;
 	content?: string;
 	htmlContent?: string;
 	// text/plain alternative shipped with the html. `plainTextContent` is the
@@ -215,6 +217,7 @@ export interface EditableEmailPatch {
 	name?: string;
 	subject?: string;
 	previewText?: string;
+	lightOnly?: boolean | undefined;
 	content?: string;
 	htmlContent?: string;
 	plainTextContent?: string;
@@ -242,6 +245,7 @@ const RENDER_INPUTS = [
 	'content',
 	'subject',
 	'previewText',
+	'lightOnly',
 	'htmlContent',
 	'htmlTranslations',
 	'plainTextContent',
@@ -326,6 +330,8 @@ export async function buildEditablePatch(
 		patch.plainTextOverride = args.plainTextOverride.trim() ? args.plainTextOverride : undefined;
 	}
 
+	// `undefined` in a patch removes the column.
+	if (args.lightOnly !== undefined) patch.lightOnly = args.lightOnly ?? undefined;
 	if (args.supportedLanguages !== undefined) patch.supportedLanguages = args.supportedLanguages;
 	if (args.translations === undefined && patch.content !== undefined) {
 		// The editor renews repeated Block ids on load: each renewed copy keeps
@@ -349,6 +355,7 @@ export async function buildEditablePatch(
 				content: patch.content ?? row.content,
 				subject: patch.subject ?? row.subject,
 				previewText: patch.previewText ?? row.previewText,
+				lightOnly: args.lightOnly !== undefined ? patch.lightOnly : row.lightOnly,
 				translations: patch.translations ?? row.translations,
 				supportedLanguages: patch.supportedLanguages ?? row.supportedLanguages,
 				defaultLanguage: patch.defaultLanguage ?? row.defaultLanguage,
@@ -435,6 +442,7 @@ export async function withRenderedTranslations<P extends TranslationRenderInputs
 			// A language swap patches `previewText: undefined` to clear the column,
 			// so the key's presence, not its value, says the patch sets it.
 			previewText: 'previewText' in patch ? patch.previewText : row.previewText,
+			lightOnly: row.lightOnly,
 			translations: patch.translations ?? row.translations,
 			supportedLanguages: patch.supportedLanguages ?? row.supportedLanguages,
 			defaultLanguage: patch.defaultLanguage ?? row.defaultLanguage,

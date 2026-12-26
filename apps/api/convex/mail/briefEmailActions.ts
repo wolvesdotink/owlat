@@ -204,7 +204,12 @@ async function renderAndDeliver(
 	const bodyHtml = renderEmailHtml(
 		blocks,
 		buildRenderOptions(
-			{ variableType: 'personalization', language: locale, previewText: undefined },
+			{
+				variableType: 'personalization',
+				language: locale,
+				previewText: undefined,
+				lightOnly: undefined,
+			},
 			organizationRenderSettings(undefined),
 			{ title: subject }
 		)

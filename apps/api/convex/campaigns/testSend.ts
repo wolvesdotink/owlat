@@ -220,6 +220,8 @@ export const sendTestEmailFromTemplate = authedAction({
 		subject: v.string(),
 		// Omitted, the stored preview text of the email.
 		previewText: v.optional(v.string()),
+		// Omitted, the stored light-only choice of the email; null follows the brand kit.
+		lightOnly: v.optional(v.union(v.boolean(), v.null())),
 		// The author's own text/plain body; omitted or empty, the generated one.
 		plainTextOverride: v.optional(v.string()),
 		testEmails: v.array(v.string()),
@@ -275,6 +277,7 @@ export const sendTestEmailFromTemplate = authedAction({
 			content: args.content,
 			subject: args.subject,
 			previewText: args.previewText,
+			lightOnly: args.lightOnly,
 			plainTextOverride: args.plainTextOverride,
 		});
 		const template = {

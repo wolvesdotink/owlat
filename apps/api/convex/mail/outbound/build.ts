@@ -148,6 +148,19 @@ export async function bufferDraftAttachments(
 }
 
 /**
+ * Whether a design goes out without dark-mode styles: as its owner approved it,
+ * else as the brand kit says. Only a design reads the setting, so other mail
+ * asks nothing.
+ */
+async function designIsLightOnly(ctx: ActionCtx, draft: DraftRow): Promise<boolean> {
+	if (!draft.bodyBlocks) return false;
+	const approved = draft.approvedSend?.lightOnly;
+	if (approved !== undefined) return approved;
+	const theme = await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {});
+	return theme?.lightOnly === true;
+}
+
+/**
  * Assemble the RFC 5322 message: mint the Message-ID, resolve the
  * In-Reply-To/References headers from the message being replied to, render the
  * final bodies through @owlat/email-renderer, and build the MIME.
@@ -184,9 +197,11 @@ export async function buildOutboundMime(
 	// Same derivation the composer's "Preview as sent" shows (idea 14) and the
 	// approval card of an AI client's send: one implementation in
 	// @owlat/email-renderer, so neither can drift from what goes on the wire.
-	const rendered = renderOutgoingBodies(draft, (err) =>
-		logError('[Outbound] Failed to parse block-based body, falling back to bodyHtml:', err)
-	);
+	const rendered = renderOutgoingBodies(draft, {
+		lightOnly: await designIsLightOnly(ctx, draft),
+		onBlockParseError: (err) =>
+			logError('[Outbound] Failed to parse block-based body, falling back to bodyHtml:', err),
+	});
 	draft.bodyHtml = rendered.html;
 	draft.bodyText = rendered.text;
 

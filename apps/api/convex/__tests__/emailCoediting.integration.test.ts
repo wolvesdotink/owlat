@@ -410,6 +410,7 @@ describe('saving a co-edited email', () => {
 			clientId: 'tab-1',
 			ops: [
 				{ kind: 'field', field: 'showUnsubscribe', value: 'true', baseVersion: 1 },
+				{ kind: 'field', field: 'lightOnly', value: 'true', baseVersion: 1 },
 				{
 					kind: 'field',
 					field: 'attachments',
@@ -425,6 +426,7 @@ describe('saving a co-edited email', () => {
 		});
 		const row = await t.run((ctx) => ctx.db.get(emailId));
 		expect(row?.showUnsubscribe).toBe(true);
+		expect(row?.lightOnly).toBe(true);
 		expect(JSON.parse(row!.attachments!)).toEqual([{ filename: 'a.pdf' }]);
 	});
 });

@@ -1018,6 +1018,7 @@ describe('send approval binds what dispatch derives', () => {
 		expect(sending!.approvedSend).toMatchObject({
 			inReplyToHeaderValue: '<other@example.com>',
 			referencesHeaderValue: '<root@example.com> <inserted@example.com> <other@example.com>',
+			lightOnly: false,
 		});
 	});
 

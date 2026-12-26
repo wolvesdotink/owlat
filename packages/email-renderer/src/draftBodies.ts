@@ -45,6 +45,11 @@ export interface RenderDraftBodiesOptions extends Pick<OrganizationRenderSetting
 	 * someone else. The stored-block corpus sets it.
 	 */
 	language?: string;
+	/**
+	 * The brand kit's light-only setting (`EmailTheme.lightOnly`). It applies to a
+	 * design. A plain mail has no dark styles and leaves the look to the client.
+	 */
+	lightOnly: boolean;
 	/** Render the dark-mode variant (the composer preview's third pane). */
 	darkMode?: boolean;
 	/**
@@ -122,7 +127,12 @@ export function renderDraftBodies(
 	// A draft stores no preview line, and its mail goes out in the renderer's
 	// default theme.
 	const renderOptions = buildRenderOptions(
-		{ variableType: 'personalization', language: options.language ?? null, previewText: undefined },
+		{
+			variableType: 'personalization',
+			language: options.language ?? null,
+			previewText: undefined,
+			lightOnly: undefined,
+		},
 		{ theme: undefined, assetBaseUrl: options.assetBaseUrl },
 		{ darkMode: options.darkMode ?? false, title: draft.subject }
 	);
@@ -142,7 +152,9 @@ export function renderDraftBodies(
 								sanitizeRawHtml(tail),
 							renderOptions
 						)
-					: withVisiblePreview(renderEmailHtml(all, renderOptions));
+					: withVisiblePreview(
+							renderEmailHtml(all, { ...renderOptions, lightOnly: options.lightOnly })
+						);
 				const text = resolvePlainText(all, draft.bodyText);
 				return { html, text };
 			}

@@ -9,7 +9,8 @@ import { preheaderTextHtml } from '../preheader';
 const renderDraftBodies = (
 	draft: DraftBodySource,
 	options: Partial<RenderDraftBodiesOptions> = {}
-) => renderBodies(draft, { assetBaseUrl: 'https://mail.example.com', ...options });
+) =>
+	renderBodies(draft, { assetBaseUrl: 'https://mail.example.com', lightOnly: false, ...options });
 
 /**
  * The shared derivation behind BOTH the outbound dispatch action and the
@@ -70,6 +71,22 @@ describe('renderDraftBodies', () => {
 		expect(bodies.text).toContain('Quarterly numbers');
 		expect(bodies.html).toContain('Detail');
 		expect(bodies.text).toContain('Detail');
+	});
+
+	it('sends a design light only when the brand kit says so, and a written mail as ever', () => {
+		const design = {
+			composerMode: 'full',
+			bodyBlocks: JSON.stringify([
+				{ id: 'b', type: 'button', content: { text: 'Open', url: 'https://example.com' } },
+			]),
+		};
+		expect(renderDraftBodies(design).html).toContain('prefers-color-scheme');
+		const light = renderDraftBodies(design, { lightOnly: true }).html;
+		expect(light).toContain('<meta name="color-scheme" content="light only">');
+		expect(light).not.toContain('prefers-color-scheme');
+		expect(renderDraftBodies(simpleDraft, { lightOnly: true })).toEqual(
+			renderDraftBodies(simpleDraft)
+		);
 	});
 
 	it('falls back to bodyHtml and reports when the blocks will not parse', () => {

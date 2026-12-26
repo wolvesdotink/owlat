@@ -20,6 +20,7 @@ public class BrandKitInput {
     private final Double buttonPaddingX;
     private final Double buttonPaddingY;
     private final Double baseWidth;
+    private final Boolean lightOnly;
     private final String footerCompanyName;
     private final String footerAddress;
     private final List<BrandKitSocialLink> footerSocialLinks;
@@ -37,6 +38,7 @@ public class BrandKitInput {
         this.buttonPaddingX = builder.buttonPaddingX;
         this.buttonPaddingY = builder.buttonPaddingY;
         this.baseWidth = builder.baseWidth;
+        this.lightOnly = builder.lightOnly;
         this.footerCompanyName = builder.footerCompanyName;
         this.footerAddress = builder.footerAddress;
         this.footerSocialLinks = builder.footerSocialLinks;
@@ -90,6 +92,10 @@ public class BrandKitInput {
         return baseWidth;
     }
 
+    public Boolean getLightOnly() {
+        return lightOnly;
+    }
+
     public String getFooterCompanyName() {
         return footerCompanyName;
     }
@@ -119,6 +125,7 @@ public class BrandKitInput {
         private Double buttonPaddingX;
         private Double buttonPaddingY;
         private Double baseWidth;
+        private Boolean lightOnly;
         private String footerCompanyName;
         private String footerAddress;
         private List<BrandKitSocialLink> footerSocialLinks;
@@ -192,6 +199,12 @@ public class BrandKitInput {
         /** Email content width in pixels. */
         public Builder baseWidth(double baseWidth) {
             this.baseWidth = baseWidth;
+            return this;
+        }
+
+        /** Whether emails go out without dark-mode styles, unless an email chooses otherwise. */
+        public Builder lightOnly(boolean lightOnly) {
+            this.lightOnly = lightOnly;
             return this;
         }
 

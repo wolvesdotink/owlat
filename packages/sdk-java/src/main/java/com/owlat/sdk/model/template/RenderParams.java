@@ -19,6 +19,7 @@ public class RenderParams {
     private final Map<String, String> dataVariablesSchema;
     private final Map<String, Object> dataVariables;
     private final Boolean darkMode;
+    private final Boolean lightOnly;
 
     private RenderParams(Builder builder) {
         this.kind = builder.kind;
@@ -31,6 +32,7 @@ public class RenderParams {
         this.dataVariablesSchema = builder.dataVariablesSchema;
         this.dataVariables = builder.dataVariables;
         this.darkMode = builder.darkMode;
+        this.lightOnly = builder.lightOnly;
     }
 
     /** {@code transactional} (the default) or {@code template}. */
@@ -74,6 +76,10 @@ public class RenderParams {
         return darkMode;
     }
 
+    public Boolean getLightOnly() {
+        return lightOnly;
+    }
+
     /** Render these blocks, as the editor stores them. */
     public static Builder builder(List<Map<String, Object>> blocks) {
         return new Builder(blocks);
@@ -90,6 +96,7 @@ public class RenderParams {
         private Map<String, String> dataVariablesSchema;
         private Map<String, Object> dataVariables;
         private Boolean darkMode;
+        private Boolean lightOnly;
 
         private Builder(List<Map<String, Object>> blocks) {
             this.blocks = blocks;
@@ -153,6 +160,12 @@ public class RenderParams {
         /** Also answer the HTML as a client in dark mode shows it. */
         public Builder darkMode(boolean darkMode) {
             this.darkMode = darkMode;
+            return this;
+        }
+
+        /** Renders without dark-mode styles, or with them. Left out, as the brand kit says. */
+        public Builder lightOnly(boolean lightOnly) {
+            this.lightOnly = lightOnly;
             return this;
         }
 

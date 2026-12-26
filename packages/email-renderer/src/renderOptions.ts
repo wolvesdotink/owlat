@@ -15,6 +15,11 @@ export interface EmailRenderSource {
 	language: string | null | undefined;
 	/** The inbox preview line, rendered as the hidden preheader. */
 	previewText: string | undefined;
+	/**
+	 * The email's own choice between light only and dark styles; `undefined`
+	 * leaves it to the brand kit (`EmailTheme.lightOnly`).
+	 */
+	lightOnly: boolean | undefined;
 }
 
 /** What a render takes from the organisation's settings. */
@@ -28,7 +33,7 @@ export interface OrganizationRenderSettings {
 /** What a caller may still choose for one render: a preview's settings, warnings, output form. */
 export type RenderOptionExtras = Omit<
 	RenderOptions,
-	'variableType' | 'lang' | 'preheaderText' | keyof OrganizationRenderSettings
+	'variableType' | 'lang' | 'preheaderText' | 'lightOnly' | keyof OrganizationRenderSettings
 >;
 
 /**
@@ -50,5 +55,6 @@ export function buildRenderOptions(
 		lang: email.language,
 		direction: extras.direction ?? languageDirection(email.language),
 		preheaderText: email.previewText,
+		lightOnly: email.lightOnly,
 	};
 }

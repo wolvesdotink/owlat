@@ -262,6 +262,12 @@ ${outlookBlockText('owlat-dark-text')}{color:var(--dark-text)!important}
 };
 
 /**
+ * What takes the place of the dark rules in a light-only email. A client that
+ * reads the property but not the `<meta>` tags learns it here.
+ */
+const LIGHT_ONLY_STYLES = ':root{color-scheme:light only;supported-color-schemes:light only}';
+
+/**
  * Which image of a light/dark pair shows without dark mode. Kept apart from the
  * dark rules, so a client that drops those still hides the dark image.
  */
@@ -376,7 +382,7 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 			? `${mobileQuery(ctx)}{\n${rejectedResponsive.join('\n')}\n}`
 			: '',
 		getDarkModeStyles(ctx),
-		getDarkModeMediaQuery(ctx),
+		ctx.lightOnly ? LIGHT_ONLY_STYLES : getDarkModeMediaQuery(ctx),
 		...darkColorRules,
 		getAnimationStyles(),
 	];

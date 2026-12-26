@@ -352,6 +352,7 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 					content: JSON.stringify([textBlock('b1', '<p>Saved text</p>')]),
 					previewText: 'Preview for {{firstName}}',
 					defaultLanguage: 'ar',
+					lightOnly: true,
 				})
 			);
 		});
@@ -380,6 +381,7 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		expect(sent.plainTextContent).toBe(personalized(saved.plainTextContent!));
 		expect(sent.htmlContent).toContain('Hi Sam');
 		expect(sent.htmlContent).toContain('dir="rtl"');
+		expect(sent.htmlContent).toContain('content="light only"');
 		expect(sent.htmlContent).not.toContain('onerror');
 	});
 

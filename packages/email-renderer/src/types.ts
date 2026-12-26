@@ -41,6 +41,12 @@ export interface BlockFrame {
 export interface RenderOptions {
 	theme?: EmailTheme;
 	darkMode?: boolean;
+	/**
+	 * Send the email without dark styles and tell clients that it is light only.
+	 * Left out, `theme.lightOnly` decides. It wins over `darkMode`: a client in
+	 * dark mode that follows the email shows it light.
+	 */
+	lightOnly?: boolean;
 	variableType?: VariableType;
 	minify?: boolean;
 	/** Hidden preview text shown in inbox after subject line */
@@ -164,6 +170,8 @@ export interface EmailHealthScore {
 export interface RenderContext {
 	theme: Required<Pick<EmailTheme, 'primaryColor' | 'fontFamily' | 'backgroundColor'>> & EmailTheme;
 	darkMode: boolean;
+	/** No dark styles, and the email says so (`RenderOptions.lightOnly`). */
+	lightOnly: boolean;
 	variableType: VariableType;
 	variableClass: string;
 	baseWidth: number;

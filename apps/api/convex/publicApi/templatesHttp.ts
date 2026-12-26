@@ -70,6 +70,7 @@ async function readWrite(ctx: ActionCtx, request: Request) {
 			content: content.content,
 			translations: content.translations,
 			defaultLanguage: content.defaultLanguage,
+			...(body.lightOnly !== undefined && { lightOnly: body.lightOnly }),
 		},
 		issues: content.issues,
 	};

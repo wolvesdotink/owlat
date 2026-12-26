@@ -95,6 +95,7 @@ export function toTransactionalEmail(row: Doc<'transactionalEmails'>): Transacti
 		dataVariablesSchema: { ...row.dataVariablesSchema },
 		dataVariableExamples: { ...row.dataVariableExamples },
 		showUnsubscribe: row.showUnsubscribe === true,
+		lightOnly: row.lightOnly ?? null,
 	};
 }
 
@@ -174,6 +175,8 @@ const editableFields = {
 	/** Left out, each stored example stays while it still matches its variable's type. */
 	dataVariableExamples: v.optional(dataVariableExamplesValidator),
 	showUnsubscribe: v.boolean(),
+	/** Left out, the stored choice stays. */
+	lightOnly: v.optional(v.union(v.boolean(), v.null())),
 };
 
 const editableFieldsValidator = v.object(editableFields);
@@ -206,6 +209,7 @@ async function replaceEditableFields(
 				dataVariableExamples: fields.dataVariableExamples,
 			}),
 			showUnsubscribe: fields.showUnsubscribe,
+			...(fields.lightOnly !== undefined && { lightOnly: fields.lightOnly }),
 			linkedBlockIds: await linkedSavedBlocks(ctx, fields.content),
 			forceWhilePublished,
 		},

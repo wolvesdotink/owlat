@@ -288,6 +288,18 @@ describe('diffTemplateVersions', () => {
 		expect(result.meta).toEqual([{ field: 'subject', before: 'Old', after: 'New' }]);
 	});
 
+	it('reports a changed light-only choice, and compares only versions that carry one', () => {
+		const blocks = [text('t1', '<p>Same</p>')];
+		const compare = (before?: boolean | null, after?: boolean | null) =>
+			diff(blocks, blocks, {
+				before: { ...(before === undefined ? {} : { lightOnly: before }) },
+				after: { ...(after === undefined ? {} : { lightOnly: after }) },
+			}).meta;
+		expect(compare(null, true)).toEqual([{ field: 'lightOnly', before: null, after: true }]);
+		expect(compare(true, true)).toEqual([]);
+		expect(compare(undefined, true)).toEqual([]);
+	});
+
 	it('does not mutate its input', () => {
 		const before = [text('dup', '<p>A</p>'), text('dup', '<p>B</p>')];
 		const snapshot = structuredClone(before);

@@ -44,6 +44,8 @@ export type RenderablePublishableEmail = {
 	 * and the content scan read them there. Never part of the text/plain body.
 	 */
 	previewText?: string;
+	/** Without dark-mode styles, or with them; absent, as the brand kit says. */
+	lightOnly?: boolean;
 	translations?: string;
 	supportedLanguages?: string[];
 	defaultLanguage?: string;
@@ -121,7 +123,12 @@ export function renderPublishableEmail(
 ): RenderedPublishableEmail {
 	const blocks = parseContentBlocks(row.content);
 	const options = storedRenderOptions(
-		{ variableType, language: row.defaultLanguage, previewText: row.previewText },
+		{
+			variableType,
+			language: row.defaultLanguage,
+			previewText: row.previewText,
+			lightOnly: row.lightOnly,
+		},
 		theme
 	);
 	const html = renderEmailHtml(blocks as Parameters<typeof renderEmailHtml>[0], options);
@@ -157,6 +164,7 @@ export function renderPublishableEmail(
 								// A language without its own preview text keeps the default's; the
 								// settings page stores an empty field as '', so that counts as none.
 								previewText: langTranslation.previewText || row.previewText,
+								lightOnly: row.lightOnly,
 							},
 							theme
 						)

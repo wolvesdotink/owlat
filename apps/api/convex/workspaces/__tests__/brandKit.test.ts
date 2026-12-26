@@ -156,6 +156,16 @@ describe('workspaces.brandKit.update', () => {
 		});
 	});
 
+	it('keeps the light-only setting when a page that does not know it saves', async () => {
+		const t = convexTest(schema, modules);
+		await t.mutation(api.workspaces.brandKit.update, { ...KIT, lightOnly: true });
+		await t.mutation(api.workspaces.brandKit.update, KIT);
+		expect((await t.query(api.workspaces.brandKit.get, {})).design.lightOnly).toBe(true);
+		expect((await t.run((ctx) => loadEmailTheme(ctx)))?.lightOnly).toBe(true);
+		await t.mutation(api.workspaces.brandKit.update, { ...KIT, lightOnly: false });
+		expect((await t.run((ctx) => loadEmailTheme(ctx)))?.lightOnly).toBeUndefined();
+	});
+
 	it('is refused to an editor', async () => {
 		const t = convexTest(schema, modules);
 		session.role = 'editor';

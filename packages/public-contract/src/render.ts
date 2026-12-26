@@ -8,7 +8,12 @@
 
 import { z } from 'zod';
 import { requestBody } from './common';
-import { contentIssueSchema, languageCode, transactionalEmailInputShape } from './templates';
+import {
+	contentIssueSchema,
+	languageCode,
+	lightOnlyDescription,
+	transactionalEmailInputShape,
+} from './templates';
 import { transactionalDataVariablesSchema } from './transactional';
 import { RENDER_KINDS, TRANSACTIONAL_EMAIL_STATUSES } from './types';
 
@@ -34,6 +39,12 @@ export const renderRequestSchema = requestBody({
 	blocks: transactionalEmailInputShape.blocks,
 	translations: transactionalEmailInputShape.translations,
 	defaultLanguage: transactionalEmailInputShape.defaultLanguage,
+	lightOnly: z
+		.boolean({ error: 'lightOnly must be a boolean or null' })
+		.nullish()
+		.meta({
+			description: `${lightOnlyDescription} Left out is null.`,
+		}),
 	language: languageCode('language must be a language code such as en').optional().meta({
 		description:
 			'The language to answer with. Defaults to the default language; a language without a translation falls back to it, as a send does.',

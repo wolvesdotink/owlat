@@ -24,6 +24,7 @@ public class TransactionalEmail {
     private final Map<String, String> dataVariablesSchema;
     private final Map<String, Object> dataVariableExamples;
     private final boolean showUnsubscribe;
+    private final Boolean lightOnly;
 
     /** An email without example values, as releases before them answered. */
     public TransactionalEmail(
@@ -46,6 +47,28 @@ public class TransactionalEmail {
                 updatedAt, blocks, translations, dataVariablesSchema, null, showUnsubscribe);
     }
 
+    /** An email without a light-only choice, as releases before it answered. */
+    public TransactionalEmail(
+            String id,
+            String slug,
+            String name,
+            String status,
+            String subject,
+            String defaultLanguage,
+            List<String> languages,
+            int revision,
+            String publishedAt,
+            String createdAt,
+            String updatedAt,
+            List<Map<String, Object>> blocks,
+            Map<String, EmailTranslation> translations,
+            Map<String, String> dataVariablesSchema,
+            Map<String, Object> dataVariableExamples,
+            boolean showUnsubscribe) {
+        this(id, slug, name, status, subject, defaultLanguage, languages, revision, publishedAt, createdAt,
+                updatedAt, blocks, translations, dataVariablesSchema, dataVariableExamples, showUnsubscribe, null);
+    }
+
     @JsonCreator
     public TransactionalEmail(
             @JsonProperty("id") String id,
@@ -63,7 +86,8 @@ public class TransactionalEmail {
             @JsonProperty("translations") Map<String, EmailTranslation> translations,
             @JsonProperty("dataVariablesSchema") Map<String, String> dataVariablesSchema,
             @JsonProperty("dataVariableExamples") Map<String, Object> dataVariableExamples,
-            @JsonProperty("showUnsubscribe") boolean showUnsubscribe) {
+            @JsonProperty("showUnsubscribe") boolean showUnsubscribe,
+            @JsonProperty("lightOnly") Boolean lightOnly) {
         this.id = id;
         this.slug = slug;
         this.name = name;
@@ -80,6 +104,7 @@ public class TransactionalEmail {
         this.dataVariablesSchema = dataVariablesSchema;
         this.dataVariableExamples = dataVariableExamples;
         this.showUnsubscribe = showUnsubscribe;
+        this.lightOnly = lightOnly;
     }
 
     /** The ID a send may name as {@code transactionalId}. */
@@ -164,6 +189,14 @@ public class TransactionalEmail {
         return showUnsubscribe;
     }
 
+    /**
+     * {@code true} goes out without dark-mode styles, {@code false} with them. {@code null} follows
+     * the brand kit's {@code lightOnly}.
+     */
+    public Boolean getLightOnly() {
+        return lightOnly;
+    }
+
     /** The editable fields of this email, ready for an upsert: the read is the export. */
     public TransactionalEmailInput toInput() {
         return TransactionalEmailInput.builder(name)
@@ -174,6 +207,7 @@ public class TransactionalEmail {
                 .dataVariableExamples(dataVariableExamples)
                 .defaultLanguage(defaultLanguage)
                 .showUnsubscribe(showUnsubscribe)
+                .lightOnly(lightOnly)
                 .build();
     }
 }

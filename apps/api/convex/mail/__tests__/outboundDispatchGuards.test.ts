@@ -12,7 +12,7 @@ import { parseMessage } from '@owlat/mail-message';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
-import type { Id } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import { modules } from '../../__tests__/testModulesWithoutNodeActions';
 import { seedFolder, seedMessage } from './helpers.testlib';
 
@@ -312,6 +312,36 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 	}
 	const outboundOf = async (t: T) =>
 		(await t.run((ctx) => ctx.db.query('mailMessages').first()))!.outbound!;
+
+	it("follows the brand kit's light-only setting in a design, or what its owner approved", async () => {
+		const t = convexTest(schema, modules);
+		const mta = fakeMta();
+		await t.run((ctx) =>
+			ctx.db.insert('instanceSettings', {
+				brandKit: { lightOnly: true },
+				createdAt: 1,
+				updatedAt: 1,
+			})
+		);
+		const design = {
+			composerMode: 'full' as const,
+			bodyHtml: '',
+			bodyBlocks: JSON.stringify([
+				{ id: 'b', type: 'button', content: { text: 'Open', url: 'https://example.com' } },
+			]),
+		};
+		const htmlOf = async (patch: Partial<Doc<'mailDrafts'>>) => {
+			const draftId = await seedDraft(t);
+			await t.run((ctx) => ctx.db.patch(draftId, { ...design, ...patch }));
+			await dispatch(t, draftId);
+			return mta.posts.at(-1)!.html;
+		};
+		expect(await htmlOf({})).toContain('content="light only"');
+		const approved = await htmlOf({
+			approvedSend: { lightOnly: false, sealing: { isSealed: false } },
+		});
+		expect(approved).toContain('prefers-color-scheme');
+	});
 
 	it('is the message in the Sent folder: files, inline images and every visible recipient', async () => {
 		const t = convexTest(schema, modules);

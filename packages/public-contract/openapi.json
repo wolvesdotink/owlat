@@ -2836,7 +2836,8 @@
 									"orderNumber": "A-1001",
 									"total": 42.5
 								},
-								"showUnsubscribe": false
+								"showUnsubscribe": false,
+								"lightOnly": null
 							}
 						}
 					}
@@ -2928,7 +2929,8 @@
 												"orderNumber": "A-1001",
 												"total": 42.5
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"lightOnly": null
 										},
 										"issues": [
 											{
@@ -3300,7 +3302,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"lightOnly": null
 									}
 								}
 							}
@@ -3537,7 +3540,8 @@
 									"orderNumber": "A-1001",
 									"total": 42.5
 								},
-								"showUnsubscribe": false
+								"showUnsubscribe": false,
+								"lightOnly": null
 							}
 						}
 					}
@@ -3635,7 +3639,8 @@
 												"orderNumber": "A-1001",
 												"total": 42.5
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"lightOnly": null
 										},
 										"issues": [
 											{
@@ -4272,7 +4277,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"lightOnly": null
 									}
 								}
 							}
@@ -4611,7 +4617,8 @@
 											"orderNumber": "A-1001",
 											"total": 42.5
 										},
-										"showUnsubscribe": false
+										"showUnsubscribe": false,
+										"lightOnly": null
 									}
 								}
 							}
@@ -6378,7 +6385,8 @@
 										}
 									}
 								},
-								"defaultLanguage": "en"
+								"defaultLanguage": "en",
+								"lightOnly": null
 							}
 						}
 					}
@@ -6453,7 +6461,8 @@
 														}
 													}
 												}
-											}
+											},
+											"lightOnly": null
 										},
 										"issues": []
 									}
@@ -6766,7 +6775,8 @@
 													}
 												}
 											}
-										}
+										},
+										"lightOnly": null
 									}
 								}
 							}
@@ -6985,7 +6995,8 @@
 										}
 									}
 								},
-								"defaultLanguage": "en"
+								"defaultLanguage": "en",
+								"lightOnly": null
 							}
 						}
 					}
@@ -7066,7 +7077,8 @@
 														}
 													}
 												}
-											}
+											},
+											"lightOnly": null
 										},
 										"issues": []
 									}
@@ -7740,7 +7752,8 @@
 														}
 													}
 												}
-											}
+											},
+											"lightOnly": null
 										},
 										"issues": [],
 										"operations": [
@@ -8139,7 +8152,8 @@
 													}
 												}
 											}
-										}
+										},
+										"lightOnly": null
 									}
 								}
 							}
@@ -8453,7 +8467,8 @@
 													}
 												}
 											}
-										}
+										},
+										"lightOnly": null
 									}
 								}
 							}
@@ -9037,7 +9052,8 @@
 											"dataVariableExamples": {
 												"firstName": "Ada"
 											},
-											"showUnsubscribe": false
+											"showUnsubscribe": false,
+											"lightOnly": null
 										},
 										"issues": [],
 										"operations": [
@@ -10335,6 +10351,7 @@
 										"buttonPaddingX": 24,
 										"buttonPaddingY": 12,
 										"baseWidth": 600,
+										"lightOnly": false,
 										"footerCompanyName": "Example Shop GmbH",
 										"footerAddress": "1 Example Street\n12345 Example City",
 										"footerSocialLinks": [
@@ -10514,6 +10531,7 @@
 								"buttonPaddingX": 24,
 								"buttonPaddingY": 12,
 								"baseWidth": 600,
+								"lightOnly": false,
 								"footerCompanyName": "Example Shop GmbH",
 								"footerAddress": "1 Example Street\n12345 Example City",
 								"footerSocialLinks": [
@@ -10576,6 +10594,7 @@
 										"buttonPaddingX": 24,
 										"buttonPaddingY": 12,
 										"baseWidth": 600,
+										"lightOnly": false,
 										"footerCompanyName": "Example Shop GmbH",
 										"footerAddress": "1 Example Street\n12345 Example City",
 										"footerSocialLinks": [
@@ -14707,6 +14726,10 @@
 						"minimum": 400,
 						"maximum": 800
 					},
+					"lightOnly": {
+						"type": "boolean",
+						"description": "Whether emails go out without dark-mode styles, telling mail apps to show them light. A template or transactional email can choose otherwise with its own lightOnly. Some apps darken mail all the same."
+					},
 					"footerCompanyName": {
 						"type": "string",
 						"description": "The company name above the postal address in the footer.",
@@ -14814,6 +14837,7 @@
 					"buttonPaddingX",
 					"buttonPaddingY",
 					"baseWidth",
+					"lightOnly",
 					"footerCompanyName",
 					"footerAddress",
 					"footerSocialLinks",
@@ -14922,6 +14946,10 @@
 						"description": "Email content width. In pixels.",
 						"minimum": 400,
 						"maximum": 800
+					},
+					"lightOnly": {
+						"type": "boolean",
+						"description": "Whether emails go out without dark-mode styles, telling mail apps to show them light. A template or transactional email can choose otherwise with its own lightOnly. Some apps darken mail all the same."
 					},
 					"footerCompanyName": {
 						"type": "string",
@@ -15308,6 +15336,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
 					},
 					"translations": {
 						"type": "object",
@@ -16220,6 +16252,10 @@
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
+					},
 					"translations": {
 						"type": "object",
 						"propertyNames": {
@@ -16404,6 +16440,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says. Left out is null.",
+						"type": ["boolean", "null"]
 					},
 					"language": {
 						"description": "The language to answer with. Defaults to the default language; a language without a translation falls back to it, as a send does.",
@@ -17330,6 +17370,10 @@
 							"$ref": "#/components/schemas/TemplateTranslation"
 						},
 						"description": "The other languages, keyed by language code."
+					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says.",
+						"type": ["boolean", "null"]
 					}
 				},
 				"required": [
@@ -17346,7 +17390,8 @@
 					"createdAt",
 					"updatedAt",
 					"blocks",
-					"translations"
+					"translations",
+					"lightOnly"
 				],
 				"additionalProperties": false
 			},
@@ -17426,6 +17471,10 @@
 					"defaultLanguage": {
 						"type": "string",
 						"pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says. Left out, the stored choice stays.",
+						"type": ["boolean", "null"]
 					},
 					"previewText": {
 						"type": "string",
@@ -17766,6 +17815,10 @@
 					},
 					"showUnsubscribe": {
 						"type": "boolean"
+					},
+					"lightOnly": {
+						"description": "true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says.",
+						"type": ["boolean", "null"]
 					}
 				},
 				"required": [
@@ -17784,7 +17837,8 @@
 					"translations",
 					"dataVariablesSchema",
 					"dataVariableExamples",
-					"showUnsubscribe"
+					"showUnsubscribe",
+					"lightOnly"
 				],
 				"additionalProperties": false
 			},

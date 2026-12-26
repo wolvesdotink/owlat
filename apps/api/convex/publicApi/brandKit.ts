@@ -47,6 +47,7 @@ const patchValidator = v.object({
 	buttonPaddingX: v.optional(v.number()),
 	buttonPaddingY: v.optional(v.number()),
 	baseWidth: v.optional(v.number()),
+	lightOnly: v.optional(v.boolean()),
 	footerCompanyName: v.optional(v.string()),
 	footerAddress: v.optional(v.string()),
 	footerSocialLinks: v.optional(

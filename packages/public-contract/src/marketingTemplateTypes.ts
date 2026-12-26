@@ -77,11 +77,17 @@ export interface Template extends TemplateSummary {
 	blocks: EmailBlock[];
 	/** The other languages, keyed by language code. */
 	translations: Record<string, TemplateTranslation>;
+	/**
+	 * `true`: the email goes out without dark-mode styles. `false`: with them.
+	 * `null`: as the brand kit's `lightOnly` says.
+	 */
+	lightOnly: boolean | null;
 }
 
 /**
  * The editable fields of a template. A write replaces all of them: a field
- * left out takes its default. The text/plain override keeps its value.
+ * left out takes its default, except `lightOnly`. The text/plain override
+ * keeps its value.
  */
 export interface TemplateInput {
 	name: string;
@@ -93,6 +99,11 @@ export interface TemplateInput {
 	translations?: Record<string, TemplateTranslationInput>;
 	/** Defaults to `en`. Cannot change while the template has translations. */
 	defaultLanguage?: string;
+	/**
+	 * `true` sends the email without dark-mode styles, `false` with them, `null`
+	 * as the brand kit's `lightOnly` says. Left out, the stored choice stays.
+	 */
+	lightOnly?: boolean | null;
 }
 
 /** What a create or update of a template answers. */
