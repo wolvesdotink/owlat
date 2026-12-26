@@ -197,6 +197,14 @@ export const commitPreparation = internalMutation({
 		});
 		if (verdict.archive) {
 			await writeArchiveSnapshot(ctx, campaignId, verdict.archive, now);
+		} else if (campaign.archiveToken !== undefined) {
+			// The token records that THIS send archives (`isArchivePublic`), so one
+			// left by an earlier start of the campaign must not publish its copy.
+			await ctx.db.patch(campaignId, {
+				archiveToken: undefined,
+				archiveHtmlContent: undefined,
+				archiveSubject: undefined,
+			});
 		}
 		// Freeze the segment so this send, and an A/B winner phase after it,
 		// resolve the exact Segment it targeted even if the Segment is edited.

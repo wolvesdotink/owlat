@@ -14,6 +14,7 @@
 				"checking": "Checking compatibility with {client}…",
 				"failed": "Could not check compatibility with {client}. Refresh the preview to try again.",
 				"findings": "Findings for {client}",
+				"untested": "Can I Email has not tested these features in {client}, so they may look different: {features}",
 				"errors": "{count} Error | {count} Errors",
 				"warnings": "{count} Warning | {count} Warnings",
 				"notes": "{count} Note | {count} Notes",
@@ -23,6 +24,7 @@
 					"flexbox": "Flexbox is not supported in Outlook (Windows) and some older clients",
 					"grid": "CSS Grid is not supported in most email clients",
 					"positioning": "Absolute/fixed positioning is poorly supported in email clients",
+					"styleBlocks": "This client ignores style blocks",
 					"mediaQueries": "This client ignores media queries and shows the desktop layout",
 					"backgroundImage": "This client does not show CSS background images",
 					"video": "Video elements are not supported in most email clients",
@@ -150,7 +152,7 @@
 				"dropped": {
 					"syntax": "{client} ignores the custom CSS, because it holds syntax this client cannot read. One such rule is enough to lose all of it.",
 					"limit": "{client} ignores the custom CSS, because the email's style blocks hold more than {limit} characters together.",
-					"account": "The Gmail app ignores style blocks for accounts of other providers. The mobile layout, dark mode, toggles and custom CSS are missing."
+					"none": "{client} ignores style blocks. The mobile layout, dark mode, toggles and custom CSS are missing."
 				},
 				"adjustments": "Removed {declarations} and {elements}, stripped {attributes}, blocked {images}.",
 				"declarations": "{count} style declaration | {count} style declarations",

@@ -86,7 +86,10 @@ export interface RenderOptions {
 	targetClient?: TargetClient;
 	/** Validation strictness level (default: 'soft') */
 	validationLevel?: ValidationLevel;
-	/** Gmail Promotions tab annotations (Schema.org/JSON-LD). Only affects Gmail (~30-40% of opens). */
+	/**
+	 * Annotations for the Promotions tab of consumer Gmail accounts. A value whose
+	 * format Gmail does not accept is left out and reported to `onWarning`.
+	 */
 	gmailAnnotations?: GmailAnnotations;
 	/**
 	 * Comparison previews only: outline these Blocks, by id, as the given kind
@@ -109,22 +112,63 @@ export interface CanvasBlockOptions extends RenderOptions {
 }
 
 /**
- * Gmail Promotions tab annotations using Schema.org JSON-LD.
- * Enables rich cards in Gmail's Promotions tab (images, deals, promo codes).
+ * Gmail Promotions tab annotations. The names below are the ones Gmail's markup
+ * uses: https://developers.google.com/workspace/gmail/promotab/reference
  */
 export interface GmailAnnotations {
-	/** URL of the logo image (minimum 144x144, square recommended) */
+	/** https URL of the sender's logo. */
 	logo?: string;
-	/** Description text shown in the promotion card */
+	/** The deal badge next to the subject line, or a deal card. */
+	discountOffer?: GmailDiscountOffer;
+	/**
+	 * Image previews in display order: one card is a single image, two to ten are
+	 * a product carousel. In a carousel every card needs its own image, all in one
+	 * aspect ratio, and headlines and prices show only when every card has one.
+	 */
+	promotionCards?: GmailPromotionCard[];
+}
+
+/** Needs at least one of `description`, `discountCode` and `availabilityEnds`. */
+export interface GmailDiscountOffer {
+	/**
+	 * The discount in at most 45 characters. Gmail recognizes English phrases such
+	 * as "20% off", "$25 off", "Buy 1 get 1 free" and "Free shipping". The wording
+	 * is not checked here.
+	 */
 	description?: string;
-	/** Discount code (e.g., "SAVE20") */
+	/** 4 to 20 characters from A-Z and 0-9, such as "SAVE20". */
 	discountCode?: string;
-	/** Availability end date (ISO 8601 format) */
+	/** ISO 8601 with seconds and an offset, such as "2028-08-24T18:44:37-07:00". */
+	availabilityStarts?: string;
+	/** Same format. Gmail does not bundle an email whose offer has expired. */
 	availabilityEnds?: string;
-	/** Featured image URL for the promotion card */
-	image?: string;
-	/** Deal description (e.g., "20% off") */
-	dealDescription?: string;
+	/**
+	 * Deal cards only: an extra shipping perk in at most 45 characters. Not for a
+	 * `description` that already offers free shipping.
+	 */
+	freeShippingDescription?: string;
+	/** With a `description`, makes a deal card with a "Shop now" button. */
+	offerPageUrl?: string;
+	/** Like `offerPageUrl`, which wins over it, with a "Visit site" button. */
+	merchantHomepageUrl?: string;
+}
+
+export interface GmailPromotionCard {
+	/**
+	 * https URL of a PNG or JPEG. A single image is 1.91:1; a carousel may use 4:5,
+	 * 1:1 or 1.91:1. Every recipient must get the same image URL.
+	 */
+	image: string;
+	/** The page a click on the image opens. */
+	url: string;
+	/** One or two lines under the image. */
+	headline?: string;
+	/** Original price, a positive number. Needs `priceCurrency`. */
+	price?: number;
+	/** ISO 4217 code, such as "USD". */
+	priceCurrency?: string;
+	/** Amount taken off `price`, not a percentage. At most `price`. */
+	discountValue?: number;
 }
 
 export interface EmailHealthRecommendation {
@@ -175,8 +219,6 @@ export interface RenderContext {
 	linkTransform?: (url: string, context: { blockType: string; blockId: string }) => string;
 	/** Warnings emitted during rendering */
 	warnings: string[];
-	/** Gmail Promotions tab JSON-LD annotations */
-	gmailAnnotations?: GmailAnnotations;
 	/** Blocks a comparison preview outlines, by id (`RenderOptions.diffOutlines`). */
 	diffOutlines?: Readonly<Record<string, BlockChangeKind>>;
 	/** `CanvasBlockOptions.renderChild`; only the editor canvas sets it. */

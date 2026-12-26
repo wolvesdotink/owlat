@@ -43,7 +43,7 @@ describe('applyClientSimulation', () => {
 	it('tells the Gmail app with another account from the one with a Google account', () => {
 		expect(applyClientSimulation(html, client('gmail-android')).html).toContain('.a{color:red}');
 		expect(applyClientSimulation(html, client('gmail-other-account')).droppedStyles).toEqual([
-			'account',
+			'none',
 		]);
 	});
 });

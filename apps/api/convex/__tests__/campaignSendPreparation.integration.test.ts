@@ -144,6 +144,31 @@ describe('startCampaignSend preparation — a clean verdict', () => {
 		expect(state.campaign?.archiveToken).toBeUndefined();
 	});
 
+	it('clears the snapshot of an earlier send when this one does not archive', async () => {
+		vi.stubEnv('SITE_URL', 'https://owlat.example');
+		const t = convexTest(schema, modules);
+		const seeded = await seed(t);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(seeded.campaignId, {
+				archiveToken: 'earlier-token',
+				archiveHtmlContent: '<p>Earlier</p>',
+				archiveSubject: 'Earlier',
+			});
+			const settings = await ctx.db.query('instanceSettings').first();
+			const featureFlags = { ...settings?.featureFlags, 'campaigns.archive': false };
+			if (settings) await ctx.db.patch(settings._id, { featureFlags });
+			else await ctx.db.insert('instanceSettings', { featureFlags, createdAt: Date.now() });
+		});
+
+		await start(t, seeded.campaignId);
+
+		const state = await prepared(t, seeded);
+		expect(state.jobs).toHaveLength(1);
+		expect(state.campaign?.archiveToken).toBeUndefined();
+		expect(state.campaign?.archiveHtmlContent).toBeUndefined();
+		expect(state.campaign?.archiveSubject).toBeUndefined();
+	});
+
 	it('an A/B campaign already testing opens an ab_test job', async () => {
 		const t = convexTest(schema, modules);
 		const seeded = await seed(t, { isABTest: true });

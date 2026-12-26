@@ -125,6 +125,14 @@ function issueMessage(issue: CompatibilityIssue): string {
 		>
 			{{ t('builder.analysis.compatibility.noIssues') }}
 		</AnalysisEmpty>
+		<p v-if="compatibilityReport.untestedFeatures.length > 0" class="ep-compat-untested">
+			{{
+				t('builder.analysis.compatibility.untested', {
+					client: compatibilityReport.testedClients.join(', '),
+					features: compatibilityReport.untestedFeatures.join(', '),
+				})
+			}}
+		</p>
 	</template>
 	<AnalysisEmpty v-else>
 		{{ t('builder.analysis.compatibility.refresh', { client: selectedClientName }) }}
@@ -187,6 +195,13 @@ function issueMessage(issue: CompatibilityIssue): string {
 
 .ep-compat-message {
 	font-size: 11px;
+	color: var(--ep-text-tertiary);
+}
+
+.ep-compat-untested {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.4;
 	color: var(--ep-text-tertiary);
 }
 
