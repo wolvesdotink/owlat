@@ -12,7 +12,8 @@ const TEXT_OPEN =
 const PADDING_OPEN =
 	'<div style="display:none;max-height:0;overflow:hidden" aria-hidden="true"><span style="font:0px/0 Arial">';
 /** Zero-width and non-breaking spaces that fill the preview, so no body text leaks into it. */
-const PADDING = `${PADDING_OPEN}${'&#847; &zwnj; &nbsp; &#8199; &#65279; '.repeat(30)}</span></div>`;
+const FILLER = '&#847; &zwnj; &nbsp; &#8199; &#65279; ';
+const PADDING = `${PADDING_OPEN}${FILLER.repeat(30)}</span></div>`;
 
 /**
  * Hidden preheader text, padded with zero-width spaces so email clients do not
@@ -23,13 +24,16 @@ export function getPreheaderHtml(text: string): string {
 	return `${TEXT_OPEN}${escapeHtml(text)}</div>${PADDING}`;
 }
 
-const PREHEADER_RE = new RegExp(
-	`${escapeRegExp(TEXT_OPEN)}([^<]*)</div>${escapeRegExp(PADDING_OPEN)}[^<]*</span></div>`
+/**
+ * The padding as any version of the renderer wrote it: stored and queued mail
+ * keeps the styles it was rendered with, so they must not decide. No author can
+ * write this, because the sanitizers drop `aria-hidden` and decode the filler.
+ * Changing either one leaves the preheader of every older email unrecognized.
+ */
+const PADDING_RE = new RegExp(
+	`<div[^<>]* aria-hidden="true"[^<>]*><span[^<>]*>(?:${FILLER})+</span></div>`
 );
-
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-}
+const PREHEADER_RE = new RegExp(`<div[^<>]*>([^<]*)</div>${PADDING_RE.source}`);
 
 /**
  * The HTML without the preheader {@link getPreheaderHtml} wrote, personalized
@@ -46,7 +50,7 @@ export function stripPreheaderHtml(html: string): string {
  * preheader cannot hide a line from someone who reviews the message.
  */
 export function stripPreheaderPadding(html: string): string {
-	return html.replace(PADDING, '');
+	return html.replace(PADDING_RE, '');
 }
 
 /** The preheader's own text as the HTML carries it (escaped), or undefined without one. */

@@ -101,6 +101,21 @@ describe('size (Gmail clipping)', () => {
 		const added = (href: string) => estimateDeliveredBytes(shape(href)) - shape(href).bytes;
 		expect(added('https://example.com/a')).toBeGreaterThan(added('mailto:a@example.com') + 130);
 	});
+
+	it('finds the links rendered blocks draw again for Outlook', () => {
+		const shop = 'https://example.com/shop';
+		const tour = 'https://example.com/tour';
+		const blocks = [
+			{
+				type: 'button',
+				content: { text: 'Shop', url: shop, borderRadius: 8, buttonWidth: '200px' },
+			},
+			{ type: 'video', content: { videoUrl: tour, thumbnailUrl: 'https://example.com/a.png' } },
+		].map((block, index) => ({ id: `b${index}`, ...block }) as EditorBlock);
+		const { html } = scanForPresend(renderEmailHtml(blocks));
+		expect(html.links.map((link) => link.href)).toEqual([shop, tour]);
+		expect(html.outlookLinks).toEqual([shop, tour]);
+	});
 });
 
 describe('links', () => {
