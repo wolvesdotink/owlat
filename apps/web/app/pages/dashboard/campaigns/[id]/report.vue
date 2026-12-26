@@ -15,6 +15,7 @@ import CampaignReportContacts, {
 } from '~/components/campaigns/report/ReportContacts.vue';
 import CampaignReportHeader from '~/components/campaigns/report/ReportHeader.vue';
 import CampaignReportOpensTimeline from '~/components/campaigns/report/ReportOpensTimeline.vue';
+import { useCampaignPause } from '~/composables/useCampaignPause';
 import { reportSendCounts, selectPreviousComparable } from '~/utils/campaignReport';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
@@ -40,19 +41,9 @@ const { run: declareWinner } = useBackendOperation(api.campaigns.abTest.declareA
 	label: () => t('dashboard.campaigns.detail.report.declareWinnerOperation'),
 });
 
-const { run: resumeCampaign, isLoading: isResuming } = useBackendOperation(
-	api.campaigns.sendPause.resume,
-	{ label: () => t('dashboard.campaigns.detail.report.resumeOperation') }
-);
+const { pause: pauseCampaign, resume: resumeCampaign, isPausing, isResuming } = useCampaignPause();
 
 const { showToast: showNotification } = useToast();
-
-// A campaign that paused itself goes on; the live query clears the notice.
-const handleResume = async () => {
-	if (isResuming.value) return;
-	const resumed = await resumeCampaign({ campaignId: campaignId.value });
-	if (resumed.ok) showNotification(t('dashboard.campaigns.detail.report.toasts.resumed'));
-};
 
 // Handle duplicate
 const isDuplicating = ref(false);
@@ -125,11 +116,17 @@ const { data: sendPlan } = useConvexQuery(
 	})
 );
 
-// Whether a suspension or the campaign's own pause holds its mail, or ended its send. `null`
+// Whether a suspension or a pause of this campaign holds its mail, or ended its send. `null`
 // for every campaign sending normally.
 const { data: sendHold } = useConvexQuery(api.campaigns.sendHold.getCampaignSendHold, () => ({
 	campaignId: campaignId.value,
 }));
+
+// How much of a paused campaign has left and how much waits. Asked only while
+// it is paused: during a send it would re-read the queue on every mail.
+const { data: unsentMail } = useConvexQuery(api.campaigns.sendPause.getUnsentMail, () =>
+	sendHold.value?.kind === 'paused' ? { campaignId: campaignId.value } : 'skip'
+);
 
 // Fetch opens timeline
 const { data: opensTimeline } = useConvexQuery(api.delivery.sends.getOpensTimeline, () => ({
@@ -284,10 +281,17 @@ const currentSnapshot = computed(() => ({
 					:recipient-count="sendCounts.recipients"
 					:send-plan="sendPlan"
 					:is-duplicating="isDuplicating"
+					:is-pausing="isPausing"
 					@duplicate="handleDuplicate"
+					@pause="pauseCampaign(campaignId)"
 				/>
 
-				<CampaignSendHoldNotice :hold="sendHold" :is-resuming="isResuming" @resume="handleResume" />
+				<CampaignSendHoldNotice
+					:hold="sendHold"
+					:unsent-mail="unsentMail"
+					:is-resuming="isResuming"
+					@resume="resumeCampaign(campaignId)"
+				/>
 
 				<!-- The story first: one sentence, then the funnel it comes from. -->
 				<div v-if="(hasSendStarted || isSendPending) && stats" class="card p-4 sm:p-6 mb-8">

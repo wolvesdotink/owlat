@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The campaign report's title block: Back, the name, which of the five states
 // the send is in (badge and timing line), the recipient count once the send has
-// started, the multi-day send plan and Duplicate. A scheduled start the start
-// gate is holding past its time reads as waiting, with why and until when. A
-// campaign that paused itself reads as paused; the notice below says why.
+// started, the multi-day send plan, Duplicate, and Pause while it is sending. A
+// scheduled start the start gate is holding past its time reads as waiting, with
+// why and until when. A paused campaign reads as paused; the notice below says
+// why and resumes it.
 import type { FunctionReturnType } from 'convex/server';
 // TYPE-ONLY: the header needs the send plan's shape, never the client.
 import type { api } from '@owlat/api';
@@ -28,9 +29,10 @@ const props = defineProps<{
 		sentAt?: number;
 		scheduledAt?: number;
 		startHold?: StoredStartHold;
+		sendPause?: object;
 	};
 	reportStatus: 'draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled';
-	/** Sending, but the campaign paused itself. */
+	/** Sending, but the campaign paused itself or a person paused it. */
 	isPaused?: boolean;
 	hasSendStarted: boolean;
 	/** Everyone the campaign was addressed to, failed sends included. */
@@ -39,11 +41,19 @@ const props = defineProps<{
 		| FunctionReturnType<typeof api.campaigns.sendPlanQueries.getCampaignSendPlan>
 		| undefined;
 	isDuplicating: boolean;
+	isPausing?: boolean;
 }>();
 
-const emit = defineEmits<{ duplicate: [] }>();
+const emit = defineEmits<{ duplicate: []; pause: [] }>();
 
 const { t } = useI18n();
+const { canSendCampaigns } = usePermissions();
+
+// Read from the campaign, not from `isPaused`: a suspension hides the pause it
+// overlaps, and pausing twice would offer nothing.
+const canPause = computed(
+	() => canSendCampaigns.value && props.reportStatus === 'sending' && !props.campaign.sendPause
+);
 
 const waitingHold = computed(() =>
 	props.reportStatus === 'scheduled'
@@ -185,6 +195,17 @@ const timingLine = computed(() => {
 				<CampaignSendPlanLine :progress="sendPlan" class="mt-1" />
 			</template>
 			<template #actions>
+				<UiButton
+					v-if="canPause"
+					variant="secondary"
+					class="gap-2"
+					:loading="isPausing"
+					data-testid="campaign-pause"
+					@click="emit('pause')"
+				>
+					<template #iconLeft><CirclePauseIcon class="w-4 h-4" /></template>
+					{{ t('shared.campaignPause.pause') }}
+				</UiButton>
 				<UiButton
 					variant="secondary"
 					class="gap-2"

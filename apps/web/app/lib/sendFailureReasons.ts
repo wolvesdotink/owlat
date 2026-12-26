@@ -62,7 +62,7 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	CONTACT_DELETED: 'contactDeleted',
 	// The automation was paused after it queued the email: withdrawn, not failed.
 	AUTOMATION_PAUSED: 'automationPaused',
-	// The campaign paused itself and nobody resumed it before the deadline.
+	// The campaign was paused and nobody resumed it before the deadline.
 	CAMPAIGN_PAUSED: 'campaignPaused',
 	// The campaign's template was deleted or had no HTML when its page was walked.
 	TEMPLATE_UNAVAILABLE: 'templateUnavailable',

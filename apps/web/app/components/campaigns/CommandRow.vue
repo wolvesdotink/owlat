@@ -12,7 +12,15 @@ import {
 	startHoldGivesUpAt,
 	startHoldRowMetaKey,
 } from '~/utils/campaignStartHold';
-import { ArrowRightIcon, CopyIcon, MoreVerticalIcon, SplitIcon, TrashIcon } from '@coolicons/vue';
+import {
+	ArrowRightIcon,
+	CirclePauseIcon,
+	CopyIcon,
+	MoreVerticalIcon,
+	PlayIcon,
+	SplitIcon,
+	TrashIcon,
+} from '@coolicons/vue';
 
 const props = defineProps<{ row: DecoratedRow }>();
 
@@ -21,13 +29,15 @@ const emit = defineEmits<{
 	runAction: [];
 	abResults: [];
 	duplicate: [];
+	pause: [];
+	resume: [];
 	delete: [];
 }>();
 
 const dropdownOpen = ref(false);
 
 const { t, te, locale } = useI18n();
-const { isAdmin } = usePermissions();
+const { isAdmin, canSendCampaigns } = usePermissions();
 const { formatPercentage, formatRelativeTime } = useFormat();
 // A held start counts down to when the wait gives up; minutes are enough.
 const now = useNow({ intervalMs: 60_000 });
@@ -42,12 +52,38 @@ const pointsFormat = computed(
  */
 const message = useLocalized();
 
+/**
+ * The one send control a sending row offers. A campaign that paused itself has
+ * no Resume here: its numbers are on the report, where "Review" leads, and the
+ * person should see them first.
+ */
+const sendControl = computed(() => {
+	const { status, sendPause } = props.row.campaign;
+	if (!canSendCampaigns.value || status !== 'sending') return null;
+	if (!sendPause) {
+		return {
+			id: 'pause',
+			label: t('shared.campaignPause.pause'),
+			icon: CirclePauseIcon,
+			run: () => emit('pause'),
+		};
+	}
+	if (sendPause.reason !== 'manual') return null;
+	return {
+		id: 'resume',
+		label: t('shared.campaignPause.resume'),
+		icon: PlayIcon,
+		run: () => emit('resume'),
+	};
+});
+
 // Right-click menu — the same verbs as the row's overflow dropdown + primary
 // action (one action source, two entry points; Delete is withheld mid-send,
 // mirroring the dropdown).
 const contextItems = computed<ContextMenuItem[]>(() => {
 	const items: ContextMenuItem[] = [
 		{ id: 'open', label: t('common.open'), icon: ArrowRightIcon, run: () => emit('open') },
+		...(sendControl.value ? [sendControl.value] : []),
 		{
 			id: 'duplicate',
 			label: t('common.duplicate'),
@@ -88,7 +124,8 @@ const metaLine = computed(() => {
 	const meta = 'components.campaigns.commandRow.meta';
 	if (startRefusal.value) return message(startRefusal.value.message);
 	if (row.reason === 'send_paused' && c.sendPause) {
-		const { reason, count, sent } = c.sendPause;
+		const { reason, count, sent, pausedAt } = c.sendPause;
+		if (reason === 'manual') return t(`${meta}.pausedManual`, { at: formatDateTime(pausedAt) });
 		const numbers = { count: formatNumber(count), sent: formatNumber(sent) };
 		return reason === 'complaints'
 			? t(`${meta}.pausedComplaints`, numbers)
@@ -307,7 +344,7 @@ const hasMetrics = computed(() => props.row.openRate != null || props.row.clickR
 						</button>
 					</UiTooltip>
 
-					<!-- Row overflow: Duplicate + Delete (preserved from the old list).
+					<!-- Row overflow: Pause or Resume while sending, Duplicate, Delete.
 					     Touch screens never hover, so there it stays visible. -->
 					<UiDropdownMenu v-model:open="dropdownOpen">
 						<template #trigger>
@@ -319,6 +356,14 @@ const hasMetrics = computed(() => props.row.openRate != null || props.row.clickR
 								<MoreVerticalIcon class="w-4 h-4" />
 							</button>
 						</template>
+						<UiDropdownMenuItem
+							v-if="sendControl"
+							:icon="sendControl.icon"
+							:data-testid="`campaign-row-${sendControl.id}`"
+							@click="sendControl.run()"
+						>
+							{{ sendControl.label }}
+						</UiDropdownMenuItem>
 						<UiDropdownMenuItem :icon="CopyIcon" @click="emit('duplicate')">
 							{{ t('common.duplicate') }}
 						</UiDropdownMenuItem>

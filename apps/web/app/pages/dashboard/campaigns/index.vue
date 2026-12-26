@@ -2,6 +2,7 @@
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import { useCampaignCommandRows } from '~/composables/useCampaignCommandRows';
+import { useCampaignPause } from '~/composables/useCampaignPause';
 import { useListPage } from '~/composables/useListPage';
 import { useMarketingDeleteUndo } from '~/composables/useMarketingDeleteUndo';
 import type { CampaignStatus } from '~/composables/useCampaignStatusBadge';
@@ -73,6 +74,7 @@ const { run: restoreCampaign } = useBackendOperation(api.campaigns.campaigns.res
 	label: () => t('dashboard.campaigns.index.restoreOperation'),
 });
 const { deleteWithUndo } = useMarketingDeleteUndo();
+const { pause: pauseCampaign, resume: resumeCampaign } = useCampaignPause();
 
 // Search (debounced, server-side), the delete and the `n` / Escape shortcuts.
 // No sort menu: the status tabs are how this list narrows down. A delete runs
@@ -365,6 +367,8 @@ async function handleDuplicate(id: Id<'campaigns'>) {
 					@run-action="runAttentionAction(row)"
 					@ab-results="openCampaign(row.campaign)"
 					@duplicate="handleDuplicate(row.campaign._id)"
+					@pause="pauseCampaign(row.campaign._id)"
+					@resume="resumeCampaign(row.campaign._id)"
 					@delete="list.openDelete(row.campaign)"
 				/>
 			</ul>

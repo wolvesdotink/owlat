@@ -362,6 +362,7 @@ export const MEMBER_RELATIONS: readonly MemberRelation[] = [
 	rel('emailSends', 'deletedBy', 'retain', ORG_ATTRIBUTION),
 	rel('transactionalSends', 'deletedBy', 'retain', ORG_ATTRIBUTION),
 	rel('campaigns', 'deletedBy', 'retain', ORG_ATTRIBUTION),
+	rel('campaigns', 'sendPause.pausedBy', 'retain', ORG_ATTRIBUTION),
 	rel('automations', 'deletedBy', 'retain', ORG_ATTRIBUTION),
 	rel('emailTemplates', 'deletedBy', 'retain', ORG_ATTRIBUTION),
 	rel('instanceSettings', 'abuseStatusChangedBy', 'retain', ORG_ATTRIBUTION),

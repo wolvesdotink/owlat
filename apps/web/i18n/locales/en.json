@@ -1403,16 +1403,22 @@
 				"heldSince": "On hold since {date}",
 				"heldSuspended": "Sending is suspended for this workspace, so this campaign is on hold. Messages that have not left yet go out once sending is restored. Anything still waiting after {days} days is not sent.",
 				"pausedComplaints": "This campaign paused itself after {count} spam complaints on {sent} messages ({rate}). Google and Yahoo ask senders to stay below 0.3%. Check that these people asked for this mail before you go on.",
-				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out. Anything still waiting after {days} days is not sent.",
+				"pausedNext": "Messages that have not left yet wait for you. Messages the mail server has already taken still go out and may arrive for a few more minutes. Anything still waiting after {days} days is not sent.",
 				"pausedRefusals": "This campaign paused itself because {count} of {sent} messages ({rate}) were refused: the address does not exist or takes no mail. An old or imported list is the usual cause. Clean it up before you go on.",
 				"pausedSince": "Paused since {date}",
-				"resume": "Resume sending",
 				"stopped": "Sending stopped on {date}: sending stayed suspended for {days} days, so recipients this campaign had not reached yet were not mailed.",
 				"stoppedAudience": "Sending stopped on {date}: the topic or segment this campaign is sent to was deleted or has a filter that no longer works, so recipients it had not reached yet were not mailed.",
 				"stoppedPaused": "Sending stopped on {date}: the campaign stayed paused for {days} days, so recipients it had not reached yet were not mailed.",
 				"title": "Sending on hold",
 				"titlePaused": "Campaign paused itself",
-				"titleStopped": "Sending stopped"
+				"titleStopped": "Sending stopped",
+				"titleManualPause": "Sending paused",
+				"pausedBy": "Paused by {name} on {date}",
+				"pausedCounts": "{sent} sent, {waiting} waiting.",
+				"pausedCountsAtLeast": "{sent} sent, at least {waiting} waiting.",
+				"pausedCounting": "{sent} sent. Counting how many are waiting.",
+				"pausedInTransit": "{count} more is already at the mail server. | {count} more are already at the mail server.",
+				"pausedInTransitAtLeast": "At least {count} more are already at the mail server."
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "at least {total}",
@@ -1470,7 +1476,8 @@
 						"about": "Day {day} of about {totalDays}",
 						"atLeast": "Day {day} of at least {totalDays}",
 						"moreThan": "Day {day} of more than {totalDays}"
-					}
+					},
+					"pausedManual": "Paused on {at}"
 				},
 				"moreActions": "More actions",
 				"openCampaign": "Open {name}",
@@ -12702,11 +12709,9 @@
 					},
 					"toasts": {
 						"duplicated": "Campaign duplicated successfully",
-						"winnerDeclared": "Variant {variant} declared as winner!",
-						"resumed": "Campaign resumed"
+						"winnerDeclared": "Variant {variant} declared as winner!"
 					},
 					"viewSendDetails": "View send details",
-					"resumeOperation": "Resume campaign",
 					"startedOn": "Started {date}"
 				},
 				"sends": {
@@ -16439,9 +16444,18 @@
 				"action": "Review"
 			},
 			"send_paused": {
-				"chip": "Paused itself",
+				"chip": "Paused",
 				"action": "Review"
 			}
+		},
+		"campaignPause": {
+			"pause": "Pause sending",
+			"resume": "Resume sending",
+			"paused": "Campaign paused",
+			"resumed": "Campaign resumed",
+			"nothingLeft": "Every mail has already left, so there is nothing to pause",
+			"pauseOperation": "Pause campaign",
+			"resumeOperation": "Resume campaign"
 		},
 		"campaignCapacityRefusal": {
 			"finish": {
@@ -18611,7 +18625,7 @@
 				"addressUnsupported": "The mail server used for this send cannot handle addresses with characters outside plain ASCII, such as ü, in the sender or the recipient.",
 				"automationPaused": "Not sent because its automation was paused before the message went out. Resuming the automation does not send it.",
 				"blocklisted": "Skipped because the address is on the blocklist. Owlat does this on its own, so there is nothing to do.",
-				"campaignPaused": "Not sent because the campaign had paused itself and nobody resumed it before the delivery deadline.",
+				"campaignPaused": "Not sent because the campaign was paused and nobody resumed it before the delivery deadline.",
 				"contactDeleted": "Skipped because the contact was deleted before the message went out.",
 				"content": "The provider refused the content of the message, for example as spam. Change the content before you send it again.",
 				"credentials": "The delivery provider refused Owlat's sending credentials or account, so nothing went out through it. Check the settings of the delivery transport.",
