@@ -359,12 +359,9 @@ export interface PluginSendTransportParams {
 /**
  * Typed terminal/retry semantics. Plugins never control host error text.
  *
- * `rate_limited` states that the provider did NOT take the message (a 429, a
- * 503): the host holds such a send and hands it over again for up to four days.
- * `ambiguous_timeout` and `temporary_failure` leave open whether it did (a lost
- * response, a bare 500): the host repeats those only for a transport that
- * declares `deduplicatesOnIdempotencyKey`, because a repeat could otherwise
- * deliver the message twice.
+ * `rate_limited` says the provider did NOT take the message (429, 503): the host sends it again
+ * for up to four days. `ambiguous_timeout` and `temporary_failure` leave that open (a bare 500):
+ * the host repeats them only if the transport declares `deduplicatesOnIdempotencyKey`.
  */
 export const PLUGIN_SEND_FAILURE_CODES = [
 	'rate_limited',
