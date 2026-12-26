@@ -21,6 +21,7 @@ import { styleAttr } from '../../helpers/inline-styles';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { wrapNestedItem } from '../../helpers/table';
 import { mobileRules, roundedCorners } from '../../helpers/clientSupport';
+import { boldByDefault, renderHeading } from './heading';
 import { withHeadingFont, withTextMargins } from './tagStyles';
 
 const LOGICAL_ALIGNMENT = 'Only values Owlat does not write are missing, such as start and end';
@@ -132,9 +133,10 @@ const renderElement = (
 	ink: string
 ): string => {
 	const styles = baseStyles(content, width, true, alignAll, ink);
-	const tag = isHeading(content) ? content.blockType : 'div';
-	if (tag !== 'div') styles.push('margin:0', 'padding:0');
-	return `<${tag}${textAttributes(content)}${styleAttr(styles)}>${content.html}</${tag}>`;
+	const attributes = textAttributes(content);
+	return isHeading(content)
+		? renderHeading(content.blockType, attributes, styles, content.html)
+		: `<div${attributes}${styleAttr(styles)}>${content.html}</div>`;
 };
 
 const renderInColumn = (content: TextBlockContent, width: number, ink: string): string => {
@@ -145,9 +147,9 @@ const renderInColumn = (content: TextBlockContent, width: number, ink: string): 
 		return wrapNestedItem(content, renderElement(content, width, true, ink));
 	}
 	const styles = baseStyles(content, width, false, true, ink);
-	if (isHeading(content) && !px(content.fontWeight, 0)) styles.push('font-weight:bold');
+	const cellStyles = isHeading(content) ? boldByDefault(styles) : styles;
 	return wrapNestedItem(content, content.html, {
-		cellStyle: styles.join(';'),
+		cellStyle: cellStyles.join(';'),
 		cellAttrs: textAttributes(content),
 	});
 };

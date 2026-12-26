@@ -162,5 +162,10 @@
  *   39  A table set to scroll does so in the engine of iPhones, instead of
  *      widening the email. Other phones that follow media queries break its
  *      words where they do not fit. Other emails are unchanged.
+ *   40  A paragraph or heading tag around the text of a heading block becomes
+ *      the heading itself, and other blocks in one stand in a `div` with a
+ *      heading role. The block's styles therefore reach a heading tag inside
+ *      it. Table rows and cells outside a table are dropped, their text stays.
+ *      Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 39;
+export const EMAIL_RENDERER_VERSION = 40;
