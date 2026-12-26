@@ -88,7 +88,8 @@ export function capacityOfDay(
 		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
 	}
 	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
-	const fullDay = later[0] ?? left;
+	// Without a later day `left` is only the rest of this one.
+	const fullDay = later[0] ?? job.planDayCapacity ?? left;
 	const today = Math.min(
 		job.planDayCapacity ?? fullDay,
 		fullDay,

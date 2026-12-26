@@ -191,8 +191,7 @@ export const getCampaignSendEstimate = authedQuery({
 		const overflowCapacity =
 			overflow && (await loadOverflowCapacity(ctx, overflow, { now, warmingState }));
 		if (
-			(overflow !== null && overflowCapacity === null) ||
-			(await loadCampaignRelays(ctx, now)) !== null
+			overflow === null ? (await loadCampaignRelays(ctx, now)) !== null : overflowCapacity === null
 		) {
 			return {
 				totalDailyCap,

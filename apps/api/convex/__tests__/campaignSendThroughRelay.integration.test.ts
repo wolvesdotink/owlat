@@ -359,6 +359,20 @@ describe('a campaign with a relay for what is over the warm-up', () => {
 		expect(await walkDay(t, campaignId)).toBe(140);
 	});
 
+	it('charges a message only once on the last day of the warm-up', async () => {
+		const t = await setUpOverflow({ operator: operator({ maxPer24Hours: 1_000 }) });
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('warmingState').first())!;
+			await ctx.db.patch(row._id, { ips: [{ ...row.ips[0]!, currentDay: 29, dailyCap: 600 }] });
+		});
+		const campaignId = await startVerified(t, 1_500);
+
+		// Campaigns get 480 of the 600, and 900 of what the relay takes.
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(500);
+		await relayAccepts(t, 'ses');
+		expect(await walkDay(t, campaignId)).toBe(880);
+	});
+
 	it('keeps to the warm-up while the sender is not verified for the relay', async () => {
 		const t = await setUpOverflow(null);
 		const campaignId = await start(t, 300);
